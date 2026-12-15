@@ -35,33 +35,21 @@ import {
   tintCharge,
   warmWeapons,
 } from "./rinweapons";
+import { type FormState, type Move, freshCore, UP, ARENA, CHAIN, INK, SKETCH_HOLD, INK_LONGER } from "./formstate";
+import { formStrike } from "./formstrike";
+import { formFinale } from "./formfinale";
 
 const V = T.Vector3,
-  { clamp, lerp, smoothstep: smooth } = T.MathUtils,
-  UP = new V(0, 1, 0);
+  { clamp, lerp, smoothstep: smooth } = T.MathUtils;
 export const ZEAL = 120,
   FORM_SECONDS = 12,
   BLADE_SECONDS = 20,
   SCAR_MAX = 6;
-// D2: Skyrend's black-and-white frames: the post pass's kind, frames held.
-// vfx-r53: timed on the clip (0.95 s, r48 0.73 s): white, the strokes inverted, the brush mass, white strokes on
-// black, the white line, inverted again.
-const INK: [number, number][] = [
-  [8, 4],
-  [9, 8],
-  [7, 9],
-  [5, 18],
-  [6, 12],
-  [9, 6],
-];
-const SKETCH_HOLD = 0.7; // vfx-r53: the line drawing holds as long as the clip's (0.42)
-const INK_LONGER = (57 - 12) / 60 + (SKETCH_HOLD - 0.42); // vfx-r53: seconds later than r44's ink and line drawing, for the hand-back
 const HOVER = 0.16,
   GLIDE = 1.45,
   STATURE = 1.18,
   SCAR_SECONDS = 15,
-  SCAR_TICK = 3,
-  ARENA = 11.4;
+  SCAR_TICK = 3;
 type Result = "ok" | "busy" | "no";
 type Input = "attack" | "Space" | Key;
 // Vow comes from the fourth basic hit, Rift from the heavy, Tide from the skill.
@@ -70,14 +58,6 @@ const BLADES = [
   { name: "Rift", buff: "Sunder" },
   { name: "Tide", buff: "Stillwater" },
 ] as const;
-// Sovereign basic chain: clip, damage per hit, Zeal per hit.
-const CHAIN: [Pose, number, number][] = [
-  ["Sov_Combo_1", 1500, 8],
-  ["Sov_Combo_2", 1750, 10],
-  ["Sov_Combo_3", 2300, 6],
-  ["Sov_Combo_4", 3000, 14],
-  ["Sov_Combo_5", 3400, 18],
-];
 // What she is shown doing between moves while she wears the form: the game's
 // own states keep their names, only the clip on the rig changes.
 const WORN: Partial<Record<Pose, Pose>> = {
@@ -94,7 +74,6 @@ const WORN: Partial<Record<Pose, Pose>> = {
   Walk_Stop: live ? "Sov_Glide_Stop" : "Sov_Idle",
   Hit_React: "Sov_Flinch",
 };
-type Move = { kind: string; clip: Pose; stage: number; count: number };
 
 export type Host = {
   scene: T.Scene;
@@ -476,59 +455,23 @@ export function dualForm(host: Host) {
         "Toggle Palette: " + (on ? "Azure Tempest" : "Havoc Crimson");
   }
 
-  const fresh = () => ({
-    // 0 = base, 1 = Sovereign. `left` > 0 with form 0 is the mid-form shift.
-    form: 0,
-    left: 0,
-    zeal: 0,
-    energy: 0,
-    sta: 100,
-    rest: 0,
-    scars: 0,
-    scarLeft: 0,
-    tickIn: 0,
-    alt: 0,
-    vy: 0,
-    air: false,
-    glide: false,
-    // Seconds of a scripted rise (the rising half of the enhanced heavy).
-    lift: 0,
-    // Plunge: the height it started from and the seconds until it lands.
-    fall: 0,
-    fallFrom: 0,
-    stasis: 0,
-    stage: 0,
-    chainLeft: 0,
-    // Windows for the follow-ups: heavy stage two, skill stage two.
-    heavy2: 0,
-    skill2: 0,
-    stature: 1,
-    buffs: [false, false, false],
-    last: "",
-  });
-  const s = fresh();
-  let move: Move | null = null;
+  const s = freshCore();
+  // The form's shared state that the modules split out of dualForm (src/formstate.ts) read and write.
+  const F: FormState = {
+    move: null,
+    // Skyrend's own clock: seconds since it began, and since the cleave landed.
+    // beat: the last of Skyrend's beats begun (D2); drawn: when the line drawing began.
+    fin: null,
+    streak: 0,
+    // D2: seconds left of the white line across the sky before the cut.
+    lineLeft: 0,
+    riftLeft: 0,
+    beamLeft: 0,
+  };
+  // (move: moved to F, src/formstate.ts)
   // ?formQA only: hold each impact frame this many frames, so one can be captured.
   const qa = { stretch: 1 };
-  // Skyrend's own clock: seconds since it began, and since the cleave landed.
-  // beat: the last of Skyrend's beats begun (D2); drawn: when the line drawing began.
-  let fin: {
-      t: number;
-      hit: number;
-      frames: number;
-      side: number;
-      beat: number;
-      drawn: number;
-      lance: boolean; // vfx-r42: the lance of light and the eye glint have fired
-      glint: boolean;
-      star: boolean; // vfx-r43: the white star at the wide shot has fired
-    } | null = null,
-    // D2: seconds left of the white line across the sky before the cut.
-    lineLeft = 0,
-    riftLeft = 0,
-    beamLeft = 0,
-    pending: { left: number; run: () => void }[] = [],
-    streak = 0;
+  let pending: { left: number; run: () => void }[] = [];
   const a = new V(),
     b = new V(),
     c = new V(),
@@ -646,7 +589,7 @@ export function dualForm(host: Host) {
       (mesh.material as T.ShaderMaterial).uniforms.mode.value = 4; // vfx-r33: the hair line (the fan is 5)
       mesh.position.copy(target).setY(5);
       mesh.quaternion.copy(camera.quaternion);
-      mesh.rotateZ(-0.62 * (fin?.side ?? 1));
+      mesh.rotateZ(-0.62 * (F.fin?.side ?? 1));
       mesh.scale.set(w, 90, 1);
     }
   }
@@ -657,7 +600,7 @@ export function dualForm(host: Host) {
     for (const mesh of [beam, beamInk]) {
       (mesh.material as T.ShaderMaterial).uniforms.mode.value = 5;
       mesh.quaternion.copy(camera.quaternion);
-      mesh.rotateZ(-0.3 * (fin?.side ?? 1));
+      mesh.rotateZ(-0.3 * (F.fin?.side ?? 1));
       fanUp.set(0, 1, 0).applyQuaternion(mesh.quaternion);
       mesh.position.copy(target).setY(1).addScaledVector(fanUp, size * 0.5);
       mesh.scale.set(size * open, size, 1);
@@ -667,7 +610,7 @@ export function dualForm(host: Host) {
       flare.position.copy(target).setY(1);
       flare.quaternion.copy(camera.quaternion);
       flare.rotateZ(i ? 0 : Math.PI / 2);
-      const g = 1 + 0.9 * clamp(1 - beamLeft / 0.85, 0, 1); // vfx-r42: the cross grows over the tear's hold
+      const g = 1 + 0.9 * clamp(1 - F.beamLeft / 0.85, 0, 1); // vfx-r42: the cross grows over the tear's hold
       flare.scale.set((i ? 0.07 : 0.11) * g, (i ? 9 : 34) * g, 1);
     });
   }
@@ -760,6 +703,8 @@ export function dualForm(host: Host) {
   };
   const later = (left: number, run: () => void) => pending.push({ left, run });
   const at = (h: number, out = a) => out.copy(target).setY(h);
+  // strike: src/formstrike.ts.
+  const { strike } = formStrike({ F, host, aim, reach, chainMarks, arcFacing, later, u1, pos, s, u2, target, fwd, shapes, starAt, vfx, at, b, side, scar, plant, plunge, cleave, asc, a, u3, arcAt, sigilAt, kit, zeal, fringe, c, scarHit, spread, fx, camera });
 
   // --- Gale Scar: stacks on the target that deal damage on a clock. ---
   function scar(n: number) {
@@ -839,7 +784,7 @@ export function dualForm(host: Host) {
     // The price of the form: down to half health, unless already below it.
     host.hp(Math.min(host.hp(), 6000));
     host.begin(host.play ? "Transform_In_Cine" : "Transform_In", 2); // vfx-r46: the staged clip with the director
-    move = null;
+    F.move = null;
     host.protect(1.1);
     host.pulse(0.5);
     sfx("drop", 1, 1, 0);
@@ -994,7 +939,7 @@ export function dualForm(host: Host) {
     s.stage = back ? 2 : 0;
     s.chainLeft = back ? clipInfo.Shift_In.duration + 0.7 : 0;
     host.begin(back ? "Shift_In" : "Shift_Out", back ? 0 : 2);
-    move = back
+    F.move = back
       ? { kind: "basic", clip: "Shift_In", stage: 2, count: 0 }
       : null;
     if (!back) host.chain(2);
@@ -1018,7 +963,7 @@ export function dualForm(host: Host) {
   }
   function start(kind: string, clip: Pose, stage = 1, mode = 0) {
     host.begin(clip, mode);
-    move = { kind, clip, stage, count: 0 };
+    F.move = { kind, clip, stage, count: 0 };
     gather(clip);
     sfx(asc() ? "cleave" : "gust", 1 + stage * 0.04, 0.8);
   }
@@ -1026,7 +971,7 @@ export function dualForm(host: Host) {
   // --- Input: null hands the press back to the classic moveset. ---
   function input(k: Input): Result | null {
     if (!host.enabled || !host.active()) return null;
-    if (fin) return "busy";
+    if (F.fin) return "busy";
     const state = host.state();
     if (state === "Hit_React") return k === "Shift" ? null : "busy";
     if (k === "Space") {
@@ -1040,7 +985,7 @@ export function dualForm(host: Host) {
       s.air = true;
       s.vy = 8.1;
       host.begin("Jump", 2);
-      move = null;
+      F.move = null;
       sfx("gust", 1.3, 0.7);
       fx.kick(pos, 0.7);
       kit.shock(pos, 1.6, 0.3);
@@ -1128,7 +1073,7 @@ export function dualForm(host: Host) {
       for (const blade of called) blade.fly = 0.26;
       if (called.length) sfx("chord", 1, 1, 0);
       host.begin("Katana_Plunge", 2);
-      move = {
+      F.move = {
         kind: "plunge",
         clip: "Katana_Plunge",
         stage: 1,
@@ -1144,7 +1089,7 @@ export function dualForm(host: Host) {
   // A classic move went through: it is no longer one of this kit's.
   function did(k: Input) {
     if (!host.enabled || !host.active()) return;
-    move = null;
+    F.move = null;
     if (k === "E") host.cd().E = 14;
     if (k === "attack" || k === "E") sfx("gust", k === "E" ? 0.85 : 1.08, 0.5);
     if (k === "Shift") dodgeTile(); // D2
@@ -1159,8 +1104,8 @@ export function dualForm(host: Host) {
   }
   function finisher(): Result {
     if (!host.free(true) && host.p() < 0.4) return "busy";
-    fin = { t: 0, hit: -1, frames: 0, side: 1, beat: 0, drawn: 0, lance: false, glint: false, star: false }; // vfx-r42
-    move = {
+    F.fin = { t: 0, hit: -1, frames: 0, side: 1, beat: 0, drawn: 0, lance: false, glint: false, star: false }; // vfx-r42
+    F.move = {
       kind: "finisher",
       clip: "Skyrend",
       stage: 1,
@@ -1172,431 +1117,12 @@ export function dualForm(host: Host) {
     s.glide = false;
     aim();
     // The wide shot sits on the arena-centre side of the pair.
-    fin.side = fwd.x * pos.z - fwd.z * pos.x > 0 ? -1 : 1;
+    F.fin.side = fwd.x * pos.z - fwd.z * pos.x > 0 ? -1 : 1;
     sfx("surge", 0.6, 1, 0);
     sfx("drop", 1.5, 0.6, 0);
     document.getElementById("hud")?.classList.add("cinematic");
     notice("Skyrend");
     return "ok";
-  }
-
-  // --- A hit event of the current clip. True: this kit dealt with it. ---
-  function strike(state: Pose, scale = 1): boolean {
-    if (!host.enabled || !host.active()) return false;
-    if (move && move.clip !== state) move = null;
-    aim();
-    const d = reach();
-    if (!move) {
-      // The classic moveset in her base form; the kit adds its marks to it.
-      // main.ts hands over the classic name (Combo_N) for Katana_Combo_N.
-      const stage = /^(?:Katana_)?Combo_(\d)$/.exec(state);
-      if (stage) chainMarks(+stage[1], host.p() < 0.3, d < 3.25); // D2
-      if (state === "Dodge_Counter") {
-        // vfx-r5: the entry (also the swap-in): two crossing glass crescents, then a chain of five
-        // rings to the target that bursts into a four-point star.
-        arcFacing(2.4, -0.6, 2.0, 0.3, 1.05, 1.2, 0.8);
-        later(0.07, () => arcFacing(2.4, Math.PI + 0.6, 2.0, 0.3, 1.05, 1.2, 0.8));
-        u1.copy(pos).setY(1.2 + s.alt);
-        u2.copy(target).sub(pos).setY(0);
-        if (u2.lengthSq() < 0.01) u2.copy(fwd);
-        const span = Math.min(6.5, Math.max(2.5, u2.length()));
-        shapes.ringChain(u1, u2.normalize(), 3, span / 3, 2.1); // vfx-r25: three larger vortices (ref-21)
-        later(0.32, () => starAt(1.3));
-        // Four quick cuts where the classic counter has one.
-        if (d < 3.4)
-          for (let i = 0; i < 4; i++)
-            later(i * 0.07, () => {
-              host.hit(1180, 6, i === 3, i === 3 ? 0.09 : 0.03);
-              sfx("gust", 1.2 + i * 0.1, 0.6);
-              vfx.cut(
-                at(1.2),
-                b.set(side.x, i % 2 ? 0.7 : -0.7, side.z),
-                3,
-                0.1,
-                0.2,
-                theme.light,
-              );
-            });
-        s.energy = Math.min(100, s.energy + 16);
-        return true;
-      }
-      if (
-        d < (state === "Combo_4" || state === "Skill_Resonance" ? 3.25 : 2.46)
-      ) {
-        s.energy = Math.min(
-          100,
-          s.energy +
-            (state === "Combo_4" ? 12 : state === "Skill_Resonance" ? 14 : 7) *
-              scale,
-        );
-        if (state === "Combo_4") {
-          scar(1);
-          plant(0);
-        }
-        if (state === "Skill_Resonance") {
-          scar(2);
-          plant(2);
-        }
-      }
-      return false;
-    }
-    const m = move;
-    m.count++;
-    if (m.kind === "plunge") return (plunge(m.count - 1), true);
-    if (m.kind === "finisher") return (cleave(), true);
-    if (m.kind === "heavy" && !asc()) {
-      // Base heavy: one wide sweep that leaves the Rift blade behind.
-      if (d < 3.6) {
-        host.hit(2050, 18, true);
-        s.energy = Math.min(100, s.energy + 12);
-      }
-      vfx.cut(
-        a.copy(pos).addScaledVector(fwd, 1.3).setY(1.05),
-        side,
-        6.5,
-        0.4,
-        0.3,
-        theme.core,
-      );
-      vfx.cut(a, side, 5, 0.12, 0.36, theme.light);
-      plant(1);
-      shapes.ripple(u1.copy(pos).setY(0), 0.5, 3, 0.42);
-      // D2: crystal panes stand up behind the target and break.
-      u2.copy(target).addScaledVector(fwd, 1.2).addScaledVector(side, -1.7).setY(0);
-      u3.copy(target).addScaledVector(fwd, 1.2).addScaledVector(side, 1.7).setY(0);
-      shapes.panels(u2, u3, 4, 1.25);
-      arcAt(2.8, 0.1, 2.6, 0.3, 1);
-      if (d < 3.6) starAt(1.1);
-      if (d < 3.6) {
-        shapes.glint(at(1.15, u1), 1.3, 0.22);
-        vfx.emit(SPARK, 16, u1, {
-          dir: side,
-          cone: 0.8,
-          speed: [5, 14],
-          color: theme.light,
-        });
-      }
-      return true;
-    }
-    if (m.kind === "skill" && !asc()) {
-      if (m.count === 1) {
-        // The falling cut marks her target.
-        if (d < 3.4) {
-          host.hit(1500, 10, false, 0.04);
-          s.energy = Math.min(100, s.energy + 6);
-          scar(1);
-          shapes.glint(at(1.3, u1), 1.1, 0.2);
-        }
-        vfx.cut(
-          a.copy(pos).addScaledVector(fwd, 1.2).setY(1.2),
-          b.set(side.x * 0.6, -0.8, side.z * 0.6),
-          5,
-          0.3,
-          0.28,
-          theme.core,
-          0.3,
-        );
-        vfx.cut(a, b, 4, 0.1, 0.34, theme.light);
-        // D2: a cage round the target, debris rising in it, two lances in a V.
-        sigilAt("cage", at(1.2, u2), 1.25, 0.6);
-        kit.particles.emit(at(0.3, u2), 1.1, 0.5, 110, true, undefined, theme.light);
-        for (const k of [-1, 1])
-          shapes.streak(
-            u2.copy(target).addScaledVector(side, 2.6 * k).setY(4.4),
-            at(1.1, u3),
-            0.11,
-            0.3,
-            1.1,
-          );
-        if (d < 3.4) starAt(0.9);
-      } else {
-        // D2: the cage bursts.
-        shapes.shards(at(1.2, u2), 36, 7, 0.6, 0.24);
-        if (d < 3.8) starAt(1.2);
-        // The point goes into the floor, and the Tide blade rises where it struck.
-        if (d < 3.8) {
-          host.hit(2700, 20, true, 0.1);
-          s.energy = Math.min(100, s.energy + 8);
-          scar(1);
-        }
-        plant(2);
-        aim();
-        u1.copy(pos).addScaledVector(fwd, 1.1).setY(0);
-        kit.slam(u1, 2.6);
-        shapes.fracture(u1, 3.2, 1.9);
-        shapes.ripple(u1, 0.5, 4.6, 0.6);
-        shapes.streak(u2.copy(u1).setY(3.2), u1, 0.4, 0.26);
-        vfx.shock(u2.copy(u1).setY(0.5), 0.8);
-        vfx.emit(SPARK, 20, u2, { dir: UP, cone: 0.9, speed: [3, 10] });
-      }
-      return true;
-    }
-    // Sovereign form from here on.
-    const near = d < 4.1;
-    a.copy(pos)
-      .addScaledVector(fwd, 1.5)
-      .setY(1.15 + s.alt);
-    if (m.kind === "basic") {
-      const [, power, gain] = CHAIN[m.stage - 1];
-      if (near) {
-        host.hit(
-          power * scale * (m.stage === 3 ? 1.1 : 1),
-          14 * scale,
-          m.stage > 3,
-        );
-        zeal(gain);
-      }
-      // Wide arcs: a dark stroke under a bright one, crossing on alternate stages.
-      b.set(side.x, m.stage % 2 ? 0.45 : -0.45, side.z);
-      if (m.stage === 3 && m.count === 2) b.y *= -1;
-      vfx.cut(a, b, 7.5, 0.5, 0.3, theme.core, 0.3);
-      vfx.cut(a, b, 6, 0.13, 0.36, theme.light);
-      // D2: a glass arc on every cut, a star on every hit.
-      // vfx-r9: a wide deep-blue band with a bright edge across the frame (ref-18), tilted per stage.
-      if (m.stage <= 3)
-        arcFacing(5, Math.PI / 2 + (b.y > 0 ? 0.22 : -0.22), 1.35, 0.32, 1.1, 0.3 + s.alt * 0.5, 1.6, true);
-      if (near) starAt(m.stage > 3 ? 1.3 : 1, 1.15 + s.alt * 0.5);
-      if (m.stage === 4) {
-        // Plates round the target, each firing one needle in a quick volley.
-        shapes.discs(at(1.3, u2), 5, 2.5, 0.85);
-        for (let i = 0; i < 5; i++) later(0.1 + i * 0.07, () => shapes.discFire(i));
-        if (!s.buffs[2]) kit.dome(at(0, u2), 3.6, 0.9, theme.edge);
-      }
-      if (m.stage === 5) {
-        // A blade falls inside a frame of squares; ice rises round it; a narrow bolt.
-        sigilAt("squares", at(0.04, u2), 2.2, 0.8);
-        shapes.streak(u2.copy(target).setY(9), at(0.2, u3), 0.45, 0.22, 1.2);
-        later(0.06, () => shapes.spikeCrown(at(0, u2), 1.9, 12));
-        vfx.pillar(at(0), 0.14, 10, 0.32, theme.light, 0, 0.9);
-        fringe(0.1);
-      }
-      if (near) {
-        shapes.glint(at(1.15 + s.alt * 0.5, u1), m.stage > 3 ? 1.7 : 1.1, 0.22);
-        vfx.emit(SPARK, 8 + m.stage * 3, u1, {
-          dir: b,
-          cone: 0.7,
-          speed: [5, 14],
-          color: theme.light,
-        });
-      }
-      if (m.stage === 3 && m.count === 2)
-        shapes.whirl(u1.copy(pos).setY(0), 2.3, 1.3, 0.5, 1.4, 2, 1.25);
-      if (m.stage === 4) {
-        shapes.fracture(u1.copy(pos).addScaledVector(fwd, 0.8), 4.6, 2.2);
-        shapes.ripple(u1, 0.8, 6, 0.7);
-        vfx.shock(u1.setY(0.5), 0.9);
-        kit.slam(c.copy(pos).addScaledVector(fwd, 0.8), 4.2);
-        vfx.split(c, fwd, 9, 2.6, 1.6);
-        if (s.buffs[2]) {
-          // Stillwater: the dome holds the target's clock nearly still.
-          s.stasis = 4;
-          kit.dome(target, 4.4, 4, theme.edge);
-          shapes.ripple(at(0, u1), 4.4, 4.4, 4);
-          vfx.rune(at(0.05), 4.4, 4, theme.light, 0.25);
-          sfx("chime", 0.5, 0.9);
-          notice("Stillwater");
-        }
-      }
-      if (m.stage === 5) {
-        vfx.cut(at(1.15), fwd, 13, 0.1, 0.45, theme.light);
-        shapes.streak(
-          u1
-            .copy(pos)
-            .addScaledVector(fwd, -1.5)
-            .setY(1.2 + s.alt),
-          u2.copy(target).addScaledVector(fwd, 4.5).setY(1.2),
-          0.55,
-          0.34,
-        );
-        shapes.ripple(at(0, u1), 0.5, 4.2, 0.5);
-        if (near) scarHit(true);
-        spread();
-      }
-      return true;
-    }
-    if (m.kind === "air") {
-      if (near) {
-        host.hit(m.stage === 2 ? 2300 : 1700, 12, m.stage === 2);
-        zeal(m.stage === 2 ? 14 : 10);
-      }
-      b.set(side.x, m.stage === 2 ? -0.9 : 0.3, side.z);
-      vfx.cut(a, b, 8, 0.45, 0.32, theme.core, 0.3);
-      vfx.cut(a, b, 6.5, 0.12, 0.38, theme.light);
-      kit.wake(c.copy(pos), fwd);
-      shapes.ripple(u1.copy(pos).setY(0), 0.5, 3.2, 0.45);
-      if (near) shapes.glint(at(1.2 + s.alt * 0.5, u1), 1.2, 0.22);
-      // D2: glass on the rising cut; the two crossing cuts fly on as waves, and
-      // she lands in a white-gold splash inside a ring of outward lances.
-      if (m.stage === 1) arcAt(2.5, 1.05, 2.2, 0.28, 1.05);
-      else {
-        u2.copy(pos).setY(1.1 + s.alt);
-        shapes.crossWaves(u2, fwd, 15, 3);
-        // vfx-r11: a deep-blue X of two wide bands facing the camera, crossing between her and the target (ref-19).
-        const reachX = Math.min(Math.max(d, 1.5), 4),
-          hX = 0.45 + s.alt * 0.4;
-        arcFacing(5, Math.PI / 2 + 0.56, 1.4, 0.36, 1.1, hX, reachX, true);
-        later(0.05, () => arcFacing(5, Math.PI / 2 - 0.56, 1.4, 0.36, 1.1, hX, reachX, true));
-        later(0.3, () => {
-          u2.copy(pos).setY(0.05);
-          vfx.emit(SPARK, 26, u2, { dir: UP, cone: 1.2, speed: [3, 9], color: "#fff0c8" });
-          vfx.emit(EMBER, 12, u2, { radius: 0.8, color: "#ffe2a0", alt: theme.light });
-          for (let i = 0; i < 6; i++) {
-            const an = (i / 6) * Math.PI * 2;
-            u3.set(Math.sin(an), 0, Math.cos(an));
-            vfx.cut(c.copy(u2).addScaledVector(u3, 1.7).setY(0.35), u3, 2.6, 0.08, 0.3, theme.light);
-          }
-        });
-      }
-      if (near) starAt(1.1, 1.2 + s.alt * 0.5);
-      if (m.stage === 2) shapes.fracture(at(0, u1), 2.8, 1.5);
-      if (m.stage === 2) {
-        if (near) scarHit(true);
-        spread();
-      }
-      return true;
-    }
-    if (m.kind === "heavy") {
-      if (m.stage === 1) {
-        if (d < 4.6) {
-          host.hit(3200, 22, true);
-          zeal(12);
-        }
-        vfx.cut(a, fwd, 9, 0.22, 0.34, theme.light);
-        vfx.cut(a, fwd, 7, 0.7, 0.28, theme.core, 0.4);
-        arcFacing(5.6, Math.PI / 2 - 0.12, 1.3, 0.36, 1.15, 0.25 + s.alt * 0.5, 1.8, true); // vfx-r9
-        kit.wake(c.copy(pos), fwd);
-        shapes.streak(
-          u1
-            .copy(pos)
-            .addScaledVector(fwd, -4)
-            .setY(1.1 + s.alt),
-          u2
-            .copy(pos)
-            .addScaledVector(fwd, 3.2)
-            .setY(1.1 + s.alt),
-          0.7,
-          0.34,
-        );
-        if (d < 4.6) shapes.glint(at(1.2, u1), 1.5, 0.24);
-        // D2: the floor cracks open behind her as she goes.
-        shapes.fracture(u2.copy(pos).addScaledVector(fwd, -1.3).setY(0), 1.6, 0.9);
-        later(0.07, () =>
-          shapes.fracture(u2.copy(pos).addScaledVector(fwd, -2.8).setY(0), 1.3, 0.8),
-        );
-        if (d < 4.6) starAt(1.2);
-      } else {
-        if (m.count === 1) {
-          // D2: the launching blow, the one warm white-gold of her kit.
-          vfx.emit(SPARK, 22, at(1.6, u2), {
-            dir: UP,
-            cone: 0.8,
-            speed: [4, 12],
-            color: "#fff0c8",
-          });
-          if (near) starAt(1.1, 1.8);
-        } else {
-          // D2: one very wide level wave with a dark ribbon along it, a shock ring.
-          arcAt(6, 0, 2.6, 0.34, 1.25, 2.4);
-          shapes.streak(
-            u2.copy(pos).addScaledVector(fwd, 2.2).addScaledVector(side, -5.5).setY(1.25 + s.alt),
-            u3.copy(pos).addScaledVector(fwd, 2.2).addScaledVector(side, 5.5).setY(1.25 + s.alt),
-            0.3,
-            0.3,
-            0.6,
-          );
-          vfx.shock(at(0.5, u2), 1.1);
-          fx.ring(at(0.1, u2), 6, 0.4, theme.edge);
-          fringe(0.11);
-          if (near) starAt(1.3);
-        }
-        if (near) {
-          host.hit(2100 * scale * 2, 12, m.count === 2);
-          zeal(8);
-        }
-        vfx.pillar(at(0), 0.7, 6.5, 0.6, theme.core, 0, 0.8);
-        if (m.count === 1) shapes.whirl(at(0, u1), 1.5, 3.2, 0.75, 1.6, 3, 0.7);
-        else shapes.glint(at(3, u1), 1.6, 0.26);
-        vfx.cut(
-          at(1.6 + m.count),
-          b.set(side.x * 0.35, 1, side.z * 0.35),
-          7,
-          0.4,
-          0.3,
-          theme.light,
-        );
-        if (m.count === 2) spread();
-      }
-      return true;
-    }
-    if (m.kind === "skill") {
-      if (m.stage === 1) {
-        if (d < 7) {
-          host.hit(1200, 10, false, 0.05);
-          zeal(10);
-        }
-        vfx.shock(at(1), 0.7);
-        // D2: a cross of two cuts on the target.
-        for (const k of [1, -1])
-          vfx.cut(at(1.2), b.set(side.x * k, 0.85, side.z * k), 6.2, 0.16, 0.3, theme.light);
-        starAt(1);
-        // The vortex stands over the target and tightens until Tidefall.
-        shapes.whirl(at(0, u1), 3.6, 2.2, 2.2, 1, 3, 0.55);
-        shapes.ripple(u1, 5.2, 0.8, 1);
-        kit.vortex(target, 2, 3, 1.4, theme.core, 0.7);
-        kit.particles.emit(
-          at(1, u1),
-          4.5,
-          1.1,
-          420,
-          true,
-          undefined,
-          theme.edge,
-        );
-      } else {
-        if (d < 5.2) {
-          host.hit(4200, 30, true, 0.16);
-          scarHit(true);
-        }
-        zeal(40);
-        spread();
-        host.pulse(0.8);
-        // The dark shell closes on the target; it never starts round the camera.
-        vfx.sphere(
-          at(1.2),
-          Math.min(3.6, camera.position.distanceTo(a) * 0.7),
-          0.5,
-          0.5,
-          theme.core,
-          1,
-        );
-        vfx.sphere(at(1.2), 0.5, 6, 0.55, theme.light);
-        shapes.streak(u1.copy(target).setY(12), at(0, u2), 1.5, 0.4, 1.3);
-        shapes.fracture(u2, 6.2, 2.6);
-        shapes.ripple(u2, 1, 8, 0.8);
-        shapes.glint(at(1.3, u1), 2.4, 0.28);
-        kit.slam(at(0, c), 5.4);
-        vfx.shock(at(1), 1.3);
-        vfx.emit(SPARK, 36, at(0.4), { dir: UP, cone: 0.9, speed: [4, 13] });
-        // D2: a dome and a frame of squares where she lands, then a ring that runs
-        // the arena raising thin pillars and stars where it passes.
-        kit.dome(at(0, u2), 3.2, 0.8, theme.edge);
-        sigilAt("squares", at(0.04, u2), 2.8, 0.9);
-        shapes.ripple(at(0, u2), 1, 12, 1);
-        fringe(0.12);
-        for (let i = 0; i < 8; i++) {
-          const an = i * 0.785 + 0.3,
-            r = 3 + (i % 4) * 2.1;
-          later(r / 12, () => {
-            u2.set(Math.cos(an) * r, 0, Math.sin(an) * r).add(target).setY(0);
-            if (u2.length() > ARENA) u2.setLength(ARENA);
-            vfx.pillar(u2, 0.05, 3.6, 0.32, theme.light, 0, 0);
-            shapes.star(u2.setY(1.3), 0.6);
-          });
-        }
-      }
-      return true;
-    }
-    return true;
   }
   // The plunge lands: one, two or three blades arrive with it.
   function plunge(n: number) {
@@ -1650,23 +1176,23 @@ export function dualForm(host: Host) {
   }
   // Skyrend lands.
   function cleave() {
-    if (!fin) return;
-    fin.hit = 0;
+    if (!F.fin) return;
+    F.fin.hit = 0;
     host.hit(15000 + 1800 * s.scars, 60, true, 0.2);
     host.shake(1);
     sfx("shatter", 1, 1.25, 0.03);
     // vfx-r33: the tear opens as a fan from the blow (was a straight band, 14 and 22 wide).
     fanAt((fanSize = 26), (fanOpen = 0.25)); // vfx-r38: 26 m, opening from a narrow sheaf; fanAt sets the cross
-    beamLeft = 1.1; // vfx-r53: the tear holds in colour as long as the clip (0.85); vfx-r44 (was 0.6)
-    lineLeft = 0;
+    F.beamLeft = 1.1; // vfx-r53: the tear holds in colour as long as the clip (0.85); vfx-r44 (was 0.6)
+    F.lineLeft = 0;
     // The scar in the floor runs along the cleave, through the target.
     aim();
     for (const mesh of [rift, riftInk]) {
       mesh.position.copy(target).setY(mesh === rift ? 0.05 : 0.04);
-      mesh.rotation.y = Math.atan2(fwd.x, fwd.z) + 0.5 * fin.side;
+      mesh.rotation.y = Math.atan2(fwd.x, fwd.z) + 0.5 * F.fin.side;
       mesh.scale.set(mesh === rift ? 1.1 : 1.9, 1, 17);
     }
-    riftLeft = 3.0; // vfx-r53: outlasts the longer tear, ink and line drawing (2.5)
+    F.riftLeft = 3.0; // vfx-r53: outlasts the longer tear, ink and line drawing (2.5)
     vfx.flare(at(1.4), theme.light, 140);
     shapes.fracture(at(0, u1), 8, 3);
     shapes.ripple(u1, 1, 11, 0.9);
@@ -1679,7 +1205,7 @@ export function dualForm(host: Host) {
       shapes.shards(u1.copy(at(1.2)).addScaledVector(c, k), 12, 9, 0.6, 0.5);
     // vfx-r38: one large blade wave arcing round the tear, facing the camera (were five crescents, r31/r32).
     u2.copy(camera.position).sub(target).normalize();
-    u3.copy(c).applyAxisAngle(u2, 0.5 * fin.side);
+    u3.copy(c).applyAxisAngle(u2, 0.5 * F.fin.side);
     shapes.glassArc(u1.copy(target).setY(1), u3, 9.5, 2.4, 0.75, 0, 0.75, u2, true);
   }
   // Colour comes back: shards, spray, and the form is spent.
@@ -1841,9 +1367,9 @@ export function dualForm(host: Host) {
         alt: +s.alt.toFixed(2),
         stature: +s.stature.toFixed(3),
         stasis: +(s.stasis > 0),
-        finisher: +!!fin,
-        rift: +(riftLeft > 0),
-        move: move?.kind ?? "",
+        finisher: +!!F.fin,
+        rift: +(F.riftLeft > 0),
+        move: F.move?.kind ?? "",
         state: host.state(),
         pose: posed,
         palette: theme.name,
@@ -1862,9 +1388,9 @@ export function dualForm(host: Host) {
     const on = host.active(),
       live = on && !host.busy();
     if (on) host.drain();
-    if (move && host.state() !== move.clip) move = null;
+    if (F.move && host.state() !== F.move.clip) F.move = null;
     // Sovereign clock: runs only while she wears the form and nothing has paused the fight.
-    if (asc() && live && !fin && (s.left -= dt) <= 0) revert();
+    if (asc() && live && !F.fin && (s.left -= dt) <= 0) revert();
     s.chainLeft = Math.max(0, s.chainLeft - dt);
     s.heavy2 = Math.max(0, s.heavy2 - dt);
     s.skill2 = Math.max(0, s.skill2 - dt);
@@ -1898,7 +1424,7 @@ export function dualForm(host: Host) {
     if (s.glide !== glided) {
       glided = s.glide;
       ease =
-        wears && !move
+        wears && !F.move
           ? {
               clip: glided ? "Sov_Glide_Start" : "Sov_Glide_Stop",
               t: 0,
@@ -1911,7 +1437,7 @@ export function dualForm(host: Host) {
     if (wears) {
       s.air = false;
       s.vy = s.fall = 0;
-      if (s.glide && ((s.sta -= dt * 14) <= 0 || fin)) {
+      if (s.glide && ((s.sta -= dt * 14) <= 0 || F.fin)) {
         s.sta = Math.max(0, s.sta);
         s.glide = false;
       }
@@ -1921,7 +1447,7 @@ export function dualForm(host: Host) {
         s.lift -= dt;
         goal += 1.5 * Math.sin(Math.PI * clamp(1 - s.lift / 0.72, 0, 1));
       }
-      if (fin)
+      if (F.fin)
         goal =
           HOVER +
           1.1 *
@@ -1930,7 +1456,7 @@ export function dualForm(host: Host) {
       s.alt = lerp(
         s.alt,
         goal,
-        1 - Math.exp(-dt * (s.lift > 0 || fin ? 14 : 5)),
+        1 - Math.exp(-dt * (s.lift > 0 || F.fin ? 14 : 5)),
       );
     } else if (s.fall > 0) {
       s.fall = Math.max(0, s.fall - dt);
@@ -1961,7 +1487,7 @@ export function dualForm(host: Host) {
     for (const blade of blades) {
       // vfx-r37: in the ultimate's opening, a blade not on the field hovers lit round her raised hand.
       const hover =
-        fin && fin.hit < 0 && blade.left <= 0 ? smooth(fin.t, 0, 0.12) * (1 - smooth(fin.t, 0.85, 1.05)) : 0;
+        F.fin && F.fin.hit < 0 && blade.left <= 0 ? smooth(F.fin.t, 0, 0.12) * (1 - smooth(F.fin.t, 0.85, 1.05)) : 0;
       blade.group.children[1].visible = blade.group.children[2].visible = hover <= 0;
       if (hover > 0) {
         const hl = bone("LeftHand"),
@@ -2058,7 +1584,7 @@ export function dualForm(host: Host) {
       (want - charge.katana) *
       (1 - Math.exp(-real * (want > charge.katana ? 9 : 3)));
     if (!asc() || !on) charge.lit = false;
-    else if (move) charge.lit = true;
+    else if (F.move) charge.lit = true;
     charge.great = clamp(
       charge.great + (charge.lit ? real / 0.55 : -real * 3),
       0,
@@ -2115,22 +1641,22 @@ export function dualForm(host: Host) {
     shapes.orbit(s.buffs, chestAt, +on);
     shapes.update(real, camera);
     // The floor scar burns for two and a half seconds, then dissolves.
-    rift.visible = riftInk.visible = riftLeft > 0;
-    if (riftLeft > 0) {
-      riftLeft -= real;
-      riftGlow.uniforms.fade.value = smooth(riftLeft, 0, 1.1);
-      riftInkFade.value = smooth(riftLeft, 0, 0.8) * 0.9;
+    rift.visible = riftInk.visible = F.riftLeft > 0;
+    if (F.riftLeft > 0) {
+      F.riftLeft -= real;
+      riftGlow.uniforms.fade.value = smooth(F.riftLeft, 0, 1.1);
+      riftInkFade.value = smooth(F.riftLeft, 0, 0.8) * 0.9;
     }
     beam.visible =
       beamInk.visible =
       flares[0].visible =
       flares[1].visible =
-        beamLeft > 0;
+        F.beamLeft > 0;
     // D2: before the cut, the beam is a white hair across the sky.
-    if (lineLeft > 0 && beamLeft <= 0) {
-      lineLeft -= real;
+    if (F.lineLeft > 0 && F.beamLeft <= 0) {
+      F.lineLeft -= real;
       beam.visible = beamInk.visible = true;
-      beamGlow.uniforms.fade.value = smooth(0.6 - lineLeft, 0, 0.12) * 1.3;
+      beamGlow.uniforms.fade.value = smooth(0.6 - F.lineLeft, 0, 0.12) * 1.3;
       beamInkFade.value = 0.35;
     }
     if (cube) cube.visible = cubeLeft > 0;
@@ -2151,244 +1677,33 @@ export function dualForm(host: Host) {
     if (galaxyAge >= 0) galaxyAge = asc() && galaxyAge < 1.18 ? galaxyAge + real : -1; // vfx-r59: 0.72-1.9 s
     galaxy.amount.value = galaxyAge < 0 ? 0 : Math.min(1, galaxyAge / 0.15, (1.18 - galaxyAge) / 0.25);
     held.left = Math.max(0, held.left - real);
-    if (beamLeft > 0) {
-      beamLeft -= real;
-      const u = clamp(beamLeft / 0.85, 0, 1);
+    if (F.beamLeft > 0) {
+      F.beamLeft -= real;
+      const u = clamp(F.beamLeft / 0.85, 0, 1);
       // vfx-r30: dimmer, so the tear keeps its colour instead of burning white.
       // vfx-r38: full through the tear's hold, gone before the line drawing (was fading from the first frame).
-      const hold = smooth(beamLeft, 0.2, 0.32);
+      const hold = smooth(F.beamLeft, 0.2, 0.32);
       beamGlow.uniforms.fade.value = hold * 0.95;
       beamInkFade.value = hold * 0.95;
       flareGlow.uniforms.fade.value = hold * 1.1;
       fanSize = 26 + (1 - u) * 8; // vfx-r38
-      fanOpen = 0.25 + 0.75 * smooth(0.85 - beamLeft, 0, 0.07);
+      fanOpen = 0.25 + 0.75 * smooth(0.85 - F.beamLeft, 0, 0.07);
     }
-    if (fin) finale(real);
-    if (beamLeft > 0) fanAt(fanSize, fanOpen); // vfx-r38; vfx-r33: after finale has placed the camera the fan faces
+    if (F.fin) finale(real);
+    if (F.beamLeft > 0) fanAt(fanSize, fanOpen); // vfx-r38; vfx-r33: after finale has placed the camera the fan faces
     drawHud(real);
   }
   // Skyrend's four beats. The gameplay camera is already set; this blends over it.
-  const TEAR = 0.7; // vfx-r53: the clip's hold (0.45); vfx-r44 (was 0.2) // vfx-r30: seconds the opened tear holds in colour before the ink frames
-  function finale(real: number) {
-    const f = fin!;
-    f.t += real;
-    const p = host.p(),
-      playing = host.state() === "Skyrend" && !host.busy();
-    aim();
-    // vfx-r31: the sky follows the storm grade (accents).
-    let weight = 1,
-      fov = 32,
-      roll = 0; // vfx-r43: the lens leans (radians)
-    // D2: seconds into the clip; the cut (hit) lands at 1.68 of its 2.84.
-    const tc = p * clipInfo.Skyrend.duration;
-    // vfx-r30: storm from 0.05 s until colour comes back (aftermath).
-    if (storm.after <= 0) storm.want = (playing && tc >= 0) || f.hit >= 0 ? 1 : 0; // vfx-r37 (was tc >= 0.05)
-    cine.hold(f.hit < 0 ? 0.55 : 0.35, f.hit < 0 && tc < 1.3 ? 0.7 : 0); // vfx-r45: bloom up, soft edge on the close shots
-    if (f.hit < 0 && tc < 0.32) { // vfx-r43 (was 0.4)
-      // Opening: close on her lifted hand, a sigil of squares turning over the palm.
-      const l = bone("LeftHand"),
-        r = bone("RightHand");
-      if (l && r) {
-        l.getWorldPosition(u1);
-        r.getWorldPosition(u2);
-        look.copy(u1.y > u2.y ? u1 : u2);
-      } else look.copy(chestAt).setY(chestAt.y + 0.5);
-      eye
-        .copy(look)
-        .addScaledVector(fwd, 1.2)
-        .addScaledVector(side, f.side * 0.6);
-      eye.y = look.y - 0.2;
-      fov = 30;
-      if (f.beat < 1) {
-        f.beat = 1;
-        host.cue?.("skyrend-open");
-        shapes.sigil("squares", u3.copy(look).setY(look.y + 0.12), 0.42, 0.5);
-        storm.level = Math.max(storm.level, 0.9); // vfx-r37: the storm is in from the first frame
-      }
-    } else if (f.hit < 0 && tc < 1.12) { // vfx-r43 (was 1.0)
-      // Beat one: a long lens on her, rising under the storm, blade to the sky;
-      // her echo blades streak as light across the sky behind her.
-      const u = smooth(tc, 0.32, 1.12);
-      eye
-        .copy(chestAt)
-        .addScaledVector(fwd, 1.55 - u * 0.15) // vfx-r48: close and low on her, as the clip (r45 2.5 m)
-        .addScaledVector(side, f.side * (0.95 + u * 0.25));
-      eye.y = chestAt.y - 0.7 + u * 0.2;
-      look.copy(chestAt).setY(chestAt.y + 0.5 + u * 0.25);
-      fov = 42 + 3 * u;
-      if (f.beat < 2) {
-        f.beat = 2;
-        host.cue?.("skyrend-sky");
-        const k = f.side;
-        for (let i = 0; i < 3; i++)
-          later(i * 0.12, () => {
-            u1.copy(pos)
-              .addScaledVector(fwd, -3 - i)
-              .addScaledVector(side, -7 * k)
-              .setY(6 + i * 1.2);
-            u2.copy(pos)
-              .addScaledVector(fwd, -2 - i)
-              .addScaledVector(side, 7 * k)
-              .setY(4.6 + i);
-            shapes.streak(u1, u2, 0.12, 0.42, 1.1);
-            cine.sword(u1, u2, 0.5, 1 - i * 0.15); // vfx-r45: a light sword flies along each streak
-          });
-        // A wide halo arc standing behind her.
-        u3.copy(chestAt).addScaledVector(fwd, -0.9).setY(chestAt.y + 0.5);
-        shapes.glassArc(u3, b.copy(fwd).negate(), 3.4, 3, 0.6, Math.PI / 2, 1.2);
-        // vfx-r50: lightning in the storm behind her, as the clip
-        for (let i = 0; i < 2; i++) {
-          u1.copy(pos)
-            .addScaledVector(fwd, -9 - i * 3)
-            .addScaledVector(side, (i ? -5 : 4) * k)
-            .setY(8 + i * 2);
-          cine.bolt(u1, 3.2 + i, 11 + i * 2, 0.75, i * 0.22);
-        }
-      }
-      // Wind crossing the lens.
-      if ((streak -= real) <= 0) {
-        streak = 0.09;
-        a.copy(eye).lerp(look, 0.3 + Math.random() * 0.3);
-        a.y += Math.random() * 1.6 - 0.6;
-        vfx.cut(
-          a,
-          b.copy(side).multiplyScalar(-f.side),
-          2.2 + Math.random() * 2,
-          0.025,
-          0.26,
-          theme.edge,
-        );
-      }
-      // vfx-r42: a lance of light from her raised hand straight up through the storm; the lens follows it up.
-      if (!f.lance && tc >= 0.8) { // vfx-r43 (was 0.72)
-        f.lance = true;
-        const l = bone("LeftHand"),
-          r = bone("RightHand");
-        if (l && r) {
-          l.getWorldPosition(u1);
-          r.getWorldPosition(u2);
-          if (u2.y > u1.y) u1.copy(u2);
-        } else u1.copy(chestAt).setY(chestAt.y + 0.8);
-        u1.y += 0.3;
-        u2.copy(u1).setY(u1.y + 42);
-        shapes.streak(u1, u2, 0.18, 0.8, 1.7);
-        shapes.glint(u1, 0.5, 0.25);
-      }
-      look.y += 1.1 * smooth(tc, 0.8, 1.08); // vfx-r48: less tilt this close (2)
-    } else if (f.hit < 0 && tc < 1.3) { // vfx-r43 (was 1.36)
-      // A quiet beat on her face, nothing new on screen.
-      const head = bone("Head");
-      if (head) head.getWorldPosition(look);
-      else look.copy(chestAt).setY(chestAt.y + 0.45);
-      eye
-        .copy(look)
-        .addScaledVector(fwd, 0.95 - 0.22 * smooth(tc, 1.12, 1.3)) // vfx-r42: a slow push in on her face (P3)
-        .addScaledVector(side, f.side * 0.35);
-      eye.y = look.y - 0.04;
-      fov = 24;
-      f.beat = 3;
-      // vfx-r42: a cold glint across her eyes before the cut.
-      if (!f.glint && tc >= 1.2) {
-        f.glint = true;
-        u1.copy(look).lerp(eye, 0.1);
-        u1.y += 0.05;
-        shapes.glint(u1, 0.13, 0.2);
-      }
-      // vfx-r42: a white wash that peaks as the cut to the wide shot comes (P3).
-      // vfx-r43: no white wash here any more; the clip goes to black after her face.
-    } else {
-      // Beat two: wide and low, the whole cleave in frame. A hair-thin white
-      // line runs across the sky, to open at the cut.
-      eye
-        .copy(pos)
-        .lerp(target, 0.5)
-        .addScaledVector(side, f.side * 8.4)
-        .addScaledVector(fwd, -1.6);
-      eye.y = 0.95;
-      look.copy(target).lerp(pos, 0.3).setY(2.7);
-      fov = 54 + 6 * smooth(tc, 1.42, 1.68); // vfx-r43 (was 60)
-      // vfx-r43: a black beat after her face, then a white star at her, small under the sky, and the lens leans.
-      if (f.hit < 0 && tc < 1.42) host.frame(10, 1);
-      if (!f.star && f.hit < 0 && tc >= 1.42) {
-        f.star = true;
-        vfx.flare(u2.copy(chestAt), theme.light, 170);
-        shapes.glint(u1.copy(chestAt), 3.6, 0.32);
-        cine.burst(u3.copy(chestAt), 2.4, 0.45); // vfx-r49: rays (r44 a ring)
-      }
-      roll =
-        0.17 * f.side * (f.hit < 0 ? smooth(tc, 1.42, 1.62) : 1 - smooth(f.hit, TEAR + 0.12, TEAR + 0.3));
-      // vfx-r38: at the cut the lens tilts up into the torn sky; it is back, behind the ink frames, before the line drawing.
-      if (f.hit >= 0) {
-        const up = smooth(f.hit, 0, 0.1) * (1 - smooth(f.hit, TEAR + 0.12, TEAR + 0.3));
-        look.y += 4.5 * up;
-        eye.y -= 0.35 * up;
-        fov += 8 * up;
-        roll += 0.27 * f.side * up; // vfx-r43: leant right over at the cut
-      }
-      if (f.beat < 4 && f.hit < 0) {
-        f.beat = 4;
-        lineLeft = 0.6;
-      }
-      if (f.hit >= 0) {
-        f.hit += real;
-        // vfx-r30: the opened tear holds in colour for TEAR seconds first.
-        // Beat three: four black-and-white frames, each held a few frames: a
-        // field of shards, one white vertical line, diagonal speed lines, the
-        // diagonal split. Then the arena as a line drawing, one beam to the enemy.
-        // vfx-r44: a white lance runs up out of the tear at its end.
-        if (f.hit - real < TEAR - 0.12 && f.hit >= TEAR - 0.12) {
-          c.set(0, 1, 0).applyQuaternion(beam.quaternion);
-          at(1.4, u1);
-          shapes.streak(u1, u2.copy(u1).addScaledVector(c, 30), 0.35, 0.3, 2);
-          shapes.glint(u1, 2.4, 0.25);
-          cine.burst(u1, 3.0, 0.3); // vfx-r53: rays round the lance, as the clip goes white
-        }
-        if (f.hit >= TEAR) f.frames++; // vfx-r30
-        let k = f.frames,
-          i = 0;
-        while (i < INK.length && k > INK[i][1] * qa.stretch) k -= INK[i++][1] * qa.stretch;
-        if (f.frames === 0) {
-          // vfx-r30: the tear, in colour.
-        } else if (i < INK.length) {
-          host.frame(INK[i][0], 1);
-          if (k === 1) host.cue?.("skyrend-ink", i);
-        } else if (!f.drawn) {
-          f.drawn = f.hit;
-          sketch(0.5);
-          shapes.streak(chestAt, at(1.3, u1), 0.2, 0.48, 1.2);
-        }
-        // Beat four: colour comes back.
-        else if (f.hit - f.drawn >= SKETCH_HOLD && riftLeft > 0 && asc()) aftermath(); // vfx-r53
-        weight = 1 - smooth(f.hit - TEAR - INK_LONGER, 0.75, 1.3); // vfx-r48: later by the longer ink frames // vfx-r30: later by the tear's hold
-      }
-    }
-    if (!playing && f.hit < 0) weight = 0;
-    quat.copy(camera.quaternion);
-    camera.position.lerp(eye, weight);
-    camera.lookAt(look);
-    aimed.copy(camera.quaternion);
-    camera.quaternion.copy(quat).slerp(aimed, weight);
-    if (f.hit < 0 && tc >= 0.32 && tc < 1.12) camera.rotateZ(-0.05 * f.side * weight);
-    camera.rotateZ(roll * weight); // vfx-r43
-    camera.fov = lerp(camera.fov, fov, weight);
-    camera.updateProjectionMatrix();
-    // D2: the sky line faces this frame's camera until the cut opens it.
-    if (lineLeft > 0 && beamLeft <= 0) skyLine(0.05);
-    if ((f.hit >= 0 && weight <= 0) || (!playing && f.hit < 0) || f.t > 6) {
-      if (asc() && f.hit >= 0) aftermath();
-      storm.want = 0; // vfx-r30: the sequence is over
-      fin = null;
-      move = null;
-      if (!host.busy()) hud?.classList.remove("cinematic");
-    }
-  }
+  const TEAR = 0.7;
+  // finale: src/formfinale.ts.
+  const { finale } = formFinale({ F, host, aim, storm, cine, bone, u1, u2, look, chestAt, eye, fwd, side, shapes, u3, later, pos, b, a, vfx, target, TEAR, c, beam, at, qa, sketch, asc, aftermath, quat, camera, aimed, skyLine, hud });
 
   function reset() {
-    Object.assign(s, fresh());
-    const cut = !!fin;
-    move = fin = null;
+    Object.assign(s, freshCore());
+    const cut = !!F.fin;
+    F.move = F.fin = null;
     pending = [];
-    riftLeft = beamLeft = lineLeft = cubeLeft = held.left = 0;
+    F.riftLeft = F.beamLeft = F.lineLeft = cubeLeft = held.left = 0;
     host.cue?.("stop"); // rin E: an interrupted sequence clears the overlay
     accent.fringe = accent.sketch = accent.white = 0;
     storm.level = storm.want = storm.after = 0; // vfx-r30
@@ -2444,7 +1759,7 @@ export function dualForm(host: Host) {
     const node = document.getElementById(id);
     if (node)
       node.onclick = () => {
-        if (host.enabled && host.active() && !host.busy() && !fin) run();
+        if (host.enabled && host.active() && !host.busy() && !F.fin) run();
         node.blur();
       };
   };
@@ -2513,7 +1828,7 @@ export function dualForm(host: Host) {
   /** The put-away to play when the game's clip `clip` runs out, or null for the
    * idle: after the last cut of a chain, when nothing is waiting to follow. */
   function after(clip: Pose, buffered: boolean): Pose | null {
-    if (!host.enabled || !host.active() || host.busy() || buffered || fin)
+    if (!host.enabled || !host.active() || host.busy() || buffered || F.fin)
       return null;
     if ((clip === "Combo_4" || clip === "Katana_Combo_4") && !asc())
       return "Katana_Flourish";
