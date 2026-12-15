@@ -5,6 +5,22 @@
     <title>Vesper · Resonance Training</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
+    <!-- cleanup-load: start every start-up model download at once (main.ts awaits them in order) -->
+    <link rel="preload" href="/assets/hero.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/blade.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/dummy.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/qingxiao/qingxiao.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/weapons/qingxiao_jian.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/rin/base.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/rin/sovereign.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/weapons/rin_katana.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/weapons/rin_greatsword.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/env/sanctuary.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/boss_fox/boss_fox.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/boss_fox/boss_fox_colossal.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/vfx/vfx_meshes.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/cinematics.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/kaede/kaede.glb" as="fetch" crossorigin />
   </head>
   <body>
     <canvas id="field"></canvas>

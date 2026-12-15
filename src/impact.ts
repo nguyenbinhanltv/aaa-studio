@@ -183,7 +183,7 @@ export async function impactKit(
       "flipbook_frequency_arcs",
       "flipbook_impact_burst",
       "ripple_normal",
-    ].map((x) => loader.loadAsync(base + x + ".png")),
+    ].map((x) => loader.loadAsync(base + x + ".webp")), // cleanup-load: lossless WebP of the PNG frames
   ] as const);
   const sheets = {
     havoc_ink: ink,
