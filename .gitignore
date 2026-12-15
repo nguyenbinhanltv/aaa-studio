@@ -4,8 +4,8 @@ work/
 *.log
 
 # cleanup stage 0 (2026-12-15): generated or large binary folders stay out of git
-exports/
-assets/
+/exports/
+/assets/
 tools/blender/out/
 *.zip
 *.blend

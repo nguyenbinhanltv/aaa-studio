@@ -1,0 +1,260 @@
+{
+ "base": [
+  {
+   "group": "SilkL",
+   "bones": [
+    "Silk01L",
+    "Silk02L",
+    "Silk03L",
+    "Silk04L",
+    "Silk05L",
+    "Silk06L",
+    "Silk07L",
+    "Silk08L",
+    "Silk09L"
+   ],
+   "kind": "hair"
+  },
+  {
+   "group": "SilkR",
+   "bones": [
+    "Silk01R",
+    "Silk02R",
+    "Silk03R",
+    "Silk04R",
+    "Silk05R",
+    "Silk06R",
+    "Silk07R",
+    "Silk08R",
+    "Silk09R"
+   ],
+   "kind": "hair"
+  },
+  {
+   "group": "HemF",
+   "bones": [
+    "HemF01",
+    "HemF02",
+    "HemF03",
+    "HemF04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemFL",
+   "bones": [
+    "HemFL01",
+    "HemFL02",
+    "HemFL03",
+    "HemFL04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemL",
+   "bones": [
+    "HemL01",
+    "HemL02",
+    "HemL03",
+    "HemL04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemBL",
+   "bones": [
+    "HemBL01",
+    "HemBL02",
+    "HemBL03",
+    "HemBL04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemB",
+   "bones": [
+    "HemB01",
+    "HemB02",
+    "HemB03",
+    "HemB04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemBR",
+   "bones": [
+    "HemBR01",
+    "HemBR02",
+    "HemBR03",
+    "HemBR04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemR",
+   "bones": [
+    "HemR01",
+    "HemR02",
+    "HemR03",
+    "HemR04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "HemFR",
+   "bones": [
+    "HemFR01",
+    "HemFR02",
+    "HemFR03",
+    "HemFR04"
+   ],
+   "kind": "hem"
+  },
+  {
+   "group": "TopsLFront",
+   "bones": [
+    "J_Sec_L_TopsUpperLegFront_01",
+    "J_Sec_L_TopsUpperLegFront_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "TopsLSide",
+   "bones": [
+    "J_Sec_L_TopsUpperLegSide_01",
+    "J_Sec_L_TopsUpperLegSide_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "TopsLBack",
+   "bones": [
+    "J_Sec_L_TopsUpperLegBack_01",
+    "J_Sec_R_TopsUpperLegBack_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "TopsRFront",
+   "bones": [
+    "J_Sec_R_TopsUpperLegFront_01",
+    "J_Sec_R_TopsUpperLegFront_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "TopsRSide",
+   "bones": [
+    "J_Sec_R_TopsUpperLegSide_01",
+    "J_Sec_R_TopsUpperLegSide_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "TopsRBack",
+   "bones": [
+    "J_Sec_R_TopsUpperLegBack_01",
+    "J_Sec_R_TopsUpperLegBack_end_1_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "SleeveLInside",
+   "bones": [
+    "J_Sec_L_TopsUpperArmInside_01",
+    "J_Sec_L_TopsUpperArmInside_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "SleeveLOutside",
+   "bones": [
+    "J_Sec_L_TopsUpperArmOutside_01",
+    "J_Sec_L_TopsUpperArmOutside_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "SleeveRInside",
+   "bones": [
+    "J_Sec_R_TopsUpperArmInside_01",
+    "J_Sec_R_TopsUpperArmInside_end_01"
+   ],
+   "kind": "cloth"
+  },
+  {
+   "group": "SleeveROutside",
+   "bones": [
+    "J_Sec_R_TopsUpperArmOutside_01",
+    "J_Sec_R_TopsUpperArmOutside_end_01"
+   ],
+   "kind": "cloth"
+  }
+ ],
+ "spec": {
+  "hair": {
+   "stiffness": 228,
+   "drag": 27,
+   "gravity": 1.5,
+   "air": 3,
+   "maxAngle": 0.38,
+   "radius": 0.02,
+   "collide": false,
+   "steady": true,
+   "maxTurn": 12,
+   "carry": 1.5
+  },
+  "hem": {
+   "stiffness": 90,
+   "drag": 7.8,
+   "gravity": 2,
+   "air": 5,
+   "maxAngle": 0.95,
+   "radius": 0.04,
+   "steady": true,
+   "maxTurn": 14,
+   "carry": 1.5
+  },
+  "cloth": {
+   "stiffness": 90,
+   "drag": 7.8,
+   "gravity": 5,
+   "air": 5,
+   "maxAngle": 0.6,
+   "radius": 0.04,
+   "steady": true,
+   "maxTurn": 14,
+   "carry": 1.5
+  }
+ },
+ "mixamo": {
+  "Hips": "J_Bip_C_Hips",
+  "Spine1": "J_Bip_C_Chest",
+  "Neck": "J_Bip_C_Neck",
+  "Head": "J_Bip_C_Head",
+  "LeftUpLeg": "J_Bip_L_UpperLeg",
+  "RightUpLeg": "J_Bip_R_UpperLeg",
+  "LeftLeg": "J_Bip_L_LowerLeg",
+  "RightLeg": "J_Bip_R_LowerLeg",
+  "LeftFoot": "J_Bip_L_Foot",
+  "RightFoot": "J_Bip_R_Foot",
+  "LeftArm": "J_Bip_L_UpperArm",
+  "RightArm": "J_Bip_R_UpperArm",
+  "LeftForeArm": "J_Bip_L_LowerArm",
+  "RightForeArm": "J_Bip_R_LowerArm",
+  "LeftHand": "J_Bip_L_Hand",
+  "RightHand": "J_Bip_R_Hand"
+ },
+ "capsules": [
+  [
+   "J_Bip_L_UpperLeg",
+   "J_Bip_L_LowerLeg",
+   0.085
+  ],
+  [
+   "J_Bip_R_UpperLeg",
+   "J_Bip_R_LowerLeg",
+   0.085
+  ]
+ ]
+}

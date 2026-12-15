@@ -1,0 +1,178 @@
+{
+  "base": [
+    {
+      "group": "HairBack",
+      "anchor": "Head",
+      "bones": [
+        "HairBack_1",
+        "HairBack_2",
+        "HairBack_3",
+        "HairBack_4",
+        "HairBack_5"
+      ],
+      "kind": "hair",
+      "radius": 0.1188,
+      "length": 0.6202
+    },
+    {
+      "group": "HairR",
+      "anchor": "Head",
+      "bones": [
+        "HairR_1",
+        "HairR_2",
+        "HairR_3",
+        "HairR_4"
+      ],
+      "kind": "hair",
+      "radius": 0.0126,
+      "length": 0.1925
+    },
+    {
+      "group": "CoatL",
+      "anchor": "Hips",
+      "bones": [
+        "CoatL_1",
+        "CoatL_2",
+        "CoatL_3",
+        "CoatL_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0438,
+      "length": 0.7167
+    },
+    {
+      "group": "CoatR",
+      "anchor": "Hips",
+      "bones": [
+        "CoatR_1",
+        "CoatR_2",
+        "CoatR_3",
+        "CoatR_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0395,
+      "length": 0.7191
+    },
+    {
+      "group": "CoatBackL",
+      "anchor": "Hips",
+      "bones": [
+        "CoatBackL_1",
+        "CoatBackL_2",
+        "CoatBackL_3",
+        "CoatBackL_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0956,
+      "length": 0.6732
+    },
+    {
+      "group": "CoatBackR",
+      "anchor": "Hips",
+      "bones": [
+        "CoatBackR_1",
+        "CoatBackR_2",
+        "CoatBackR_3",
+        "CoatBackR_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0914,
+      "length": 0.6728
+    }
+  ],
+  "sovereign": [
+    {
+      "group": "HairBack",
+      "anchor": "Head",
+      "bones": [
+        "HairBack_1",
+        "HairBack_2",
+        "HairBack_3",
+        "HairBack_4"
+      ],
+      "kind": "hair",
+      "radius": 0.0904,
+      "length": 0.2657
+    },
+    {
+      "group": "HairL",
+      "anchor": "Head",
+      "bones": [
+        "HairL_1",
+        "HairL_2",
+        "HairL_3",
+        "HairL_4"
+      ],
+      "kind": "hair",
+      "radius": 0.0087,
+      "length": 0.2443
+    },
+    {
+      "group": "HairR",
+      "anchor": "Head",
+      "bones": [
+        "HairR_1",
+        "HairR_2",
+        "HairR_3",
+        "HairR_4"
+      ],
+      "kind": "hair",
+      "radius": 0.0089,
+      "length": 0.2449
+    },
+    {
+      "group": "CapeL",
+      "anchor": "Spine2",
+      "bones": [
+        "CapeL_1",
+        "CapeL_2",
+        "CapeL_3",
+        "CapeL_4",
+        "CapeL_5"
+      ],
+      "kind": "cloth",
+      "radius": 0.0533,
+      "length": 1.1995
+    },
+    {
+      "group": "CapeR",
+      "anchor": "Spine2",
+      "bones": [
+        "CapeR_1",
+        "CapeR_2",
+        "CapeR_3",
+        "CapeR_4",
+        "CapeR_5"
+      ],
+      "kind": "cloth",
+      "radius": 0.0532,
+      "length": 1.2002
+    },
+    {
+      "group": "SkirtL",
+      "anchor": "Hips",
+      "bones": [
+        "SkirtL_1",
+        "SkirtL_2",
+        "SkirtL_3",
+        "SkirtL_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0808,
+      "length": 0.653
+    },
+    {
+      "group": "SkirtR",
+      "anchor": "Hips",
+      "bones": [
+        "SkirtR_1",
+        "SkirtR_2",
+        "SkirtR_3",
+        "SkirtR_4"
+      ],
+      "kind": "cloth",
+      "radius": 0.0766,
+      "length": 0.6963
+    }
+  ]
+}
