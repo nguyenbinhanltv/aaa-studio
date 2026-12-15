@@ -11,7 +11,7 @@ export function renderer() {
   const canvas = document.querySelector("canvas")!;
   const r = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false, // cleanup-r1: no MSAA; the composer's targets + SMAA do the anti-aliasing
     powerPreference: "high-performance",
   });
   r.shadowMap.enabled = true;
@@ -29,6 +29,7 @@ export function renderer() {
     depthBuffer: false,
   });
   const savedClear = new T.Color();
+  let tintKey: unknown = null; // cleanup-r1: tint key, parse the theme colour only when it changes
   const composer = new EffectComposer(r);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new T.Vector2(640, 360), 0.255, 0.24, 1.77);
@@ -180,7 +181,7 @@ export function renderer() {
     post.uniforms.kind.value = kind;
     post.uniforms.pulse.value = pulse;
     post.uniforms.ult.value = ult;
-    post.uniforms.tint.value.set(theme.core);
+    if (tintKey !== theme.core) post.uniforms.tint.value.set((tintKey = theme.core)); // cleanup-r1: tint parse
     const active = distortion.children.some((child) => child.visible);
     post.uniforms.refractOn.value = active ? 1 : 0;
     if (active) {

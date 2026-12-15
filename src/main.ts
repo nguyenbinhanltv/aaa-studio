@@ -536,9 +536,9 @@ async function start() {
     deal:(power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
     impact:(kind=0)=>{flash=2;flashKind=kind;pulse=1;jolt(.82,.4,-1)},
     protect:seconds=>invincible=Math.max(invincible,seconds)})
-  // Kaede (2): her slot shows from milestone 08 step 3; she plays once src/kaede.ts lands (step 4).
-  const kaedeReady=true
-  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap,()=>form.s.left>0,i=>i<2||kaedeReady)
+  // cleanup-r1: kaede slot always playable (the milestone-08 `kaedeReady` flag was always true).
+  const trailOff = location.search.includes("trail=0"); // cleanup-r1: read once, not every frame
+  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap,()=>form.s.left>0)
   // Rin's dual-form kit (src/dualform.ts). ?kit=classic and the showcase keep
   // the moveset it replaces.
   if (skins && query.has("formQA")) Object.assign(window, { __skins: skins });
@@ -612,7 +612,7 @@ async function start() {
   });
   function swap(index:number){
     if(paused||busy()||boss.won||cut.active||(story&&!life)||squad.active===index)return
-    if(index===2&&!kaedeReady)return
+    // cleanup-r1: dead guard removed (kaedeReady was always true)
     const outgoing=party.members[squad.active]
     if(!party.handoff(index,state,duration?elapsed/duration:0,{manifestLeft:form.s.left,scars:form.s.scars}))return
     if(index===2)kaedeRig.enter(squad.intro>0)
@@ -2608,7 +2608,7 @@ async function start() {
       dt,
       camera,
       squad.active === 0 &&
-        !location.search.includes("trail=0") &&
+        !trailOff && // cleanup-r1: trail query
         !!swings[state]?.some(([t0, t1]) => p >= t0 && p <= t1),
     );
     vfx.update(dt);

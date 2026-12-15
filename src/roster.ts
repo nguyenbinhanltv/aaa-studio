@@ -16,6 +16,10 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
  })
  const bars=$('twin').querySelectorAll('i')
  const set=(el:Element,text:string)=>{if(el.textContent!==text)el.textContent=text}
+ // cleanup-r1: write only changes. A style or title is written only when its value differs from the last one.
+ const last=new WeakMap<Element,Record<string,string>>()
+ const put=(el:Element,k:string,v:string)=>{let r=last.get(el);if(!r)last.set(el,r={});if(r[k]===v)return;r[k]=v
+  const h=el as HTMLElement;if(k==='title')h.title=v;else if(k==='transform')h.style.transform=v;else h.style.setProperty(k,v)}
  let current=-1
  const skill=$('abilities').querySelectorAll('button')
  return ()=>{
@@ -40,19 +44,19 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
       set($('stance'),s.trans?s.steps>=4?'Heaven’s Reckoning  ·  F':'Transcendence   '+s.steps+' / 4':s.form+'  ·  '+(s.flight?'Sword Flight':t.ascendant?'Ascendant':'Formless Heart Sword'))
       set($('power'),'STA  '+Math.floor(s.sta)+'     ·     Energy  '+s.energy+' / 125')
       $('flight').hidden=!s.flight
-      if(s.flight){set($('flight'),'Flight Qi   '+Math.ceil(s.qi));$('flight').style.setProperty('--qi',s.qi+'%')}
-      bars[0].style.transform='scaleX('+s.heart/100+')';bars[1].style.transform='scaleX('+s.cadence/100+')'
+      if(s.flight){set($('flight'),'Flight Qi   '+Math.ceil(s.qi));put($('flight'),'--qi',s.qi+'%')} // cleanup-r1: flight
+      put(bars[0],'transform','scaleX('+s.heart/100+')');put(bars[1],'transform','scaleX('+s.cadence/100+')')
    }
    for(const [i,c] of cards.entries()){
       const m=t.members[i]
       c.el.classList.toggle('active',s.active===i)
       c.el.classList.toggle('locked',!ready(i))
       c.el.classList.toggle('full',m.concerto===100)
-      c.ring.style.setProperty('--concerto',m.concerto+'%')
-      c.el.title=NAMES[i]+(ready(i)?' · '+m.hp+' HP · '+m.concerto+' Concerto':' · coming soon')
+      put(c.ring,'--concerto',m.concerto+'%') // cleanup-r1: cards
+      put(c.el,'title',NAMES[i]+(ready(i)?' · '+m.hp+' HP · '+m.concerto+' Concerto':' · coming soon'))
       set(c.badge,i===1?s.trans?'Transcendence':'Normal':i===0?(s.manifest>0||rinManifest())?'Manifest':'Base':ready(i)?'Reaper':'Locked')
       set(c.cd,s.active!==i&&s.swap>0&&ready(i)?s.swap.toFixed(1):'')
-      c.fill.style.transform='scaleX('+m.hp/12000+')'
+      put(c.fill,'transform','scaleX('+m.hp/12000+')') // cleanup-r1: hp bar
    }
  }
 }
