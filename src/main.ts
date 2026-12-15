@@ -322,6 +322,7 @@ async function start() {
   // studio-6: boss mode. The fighter stands back; the attack clock waits.
   let studioBoss = false;
   const studioSpot = new V();
+  const studioHome = new V(); // where the boss stood before it was a target
   const studioAnchor = new V();
   // The boss fight's sequences and story state: phase, finisher prompt, victory.
   const boss = bossCutsceneDirector(
@@ -1862,6 +1863,13 @@ async function start() {
               form.s.left = sovereign ? 1e6 : 0;
             }
           },
+          // studio-7: a fighter put on the stage stands there clean, without the swap's burst.
+          settle() {
+            party.settle();
+            fx.clear();
+            vfx.clear();
+            kit.clear();
+          },
           preview,
           view(frame) {
             studioView = frame;
@@ -1906,6 +1914,7 @@ async function start() {
           // studio-6: bosses.
           boss(kind: "tacet" | "fox" | null) {
             studioBoss = !!kind;
+            if (studioDummy) target.copy(studioHome);
             studioDummy = false;
             if (kind) {
               if (fox && fox.selected !== kind) fox.select(kind);
@@ -1933,6 +1942,9 @@ async function start() {
           enemy,
           target,
           dummy(on: boolean) {
+            // Off again: back to where the boss stood.
+            if (on && !studioDummy) studioHome.copy(target);
+            else if (!on && studioDummy) target.copy(studioHome);
             studioDummy = on;
             studioSolo = !on;
             if (on) {

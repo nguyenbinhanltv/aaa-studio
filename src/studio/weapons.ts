@@ -99,13 +99,14 @@ export function weaponStand(scene: T.Scene) {
     // Sit it 0.3 m above the ground, centred on the spot.
     box.getCenter(p);
     // The holder is at `at`, unturned: a world shift is a local one.
-    stand.position.set(at.x - p.x, 0.3 - box.min.y, at.z - p.z);
+    stand.position.set(at.x - p.x, at.y + 0.3 - box.min.y, at.z - p.z);
     holder.updateMatrixWorld(true);
     box.setFromObject(turn);
-    size.tall = box.max.y + 0.05;
-    size.center = (box.min.y + box.max.y) / 2;
+    // Heights above the stand's foot.
+    size.tall = box.max.y - at.y + 0.05;
+    size.center = (box.min.y + box.max.y) / 2 - at.y;
     // Close-up: the grip end (the lower third of a point-up blade).
-    size.hilt = box.min.y + (box.max.y - box.min.y) * 0.22;
+    size.hilt = box.min.y - at.y + (box.max.y - box.min.y) * 0.22;
     piece.traverse((m) => {
       if (!(m instanceof T.Mesh)) return;
       m.castShadow = false;
@@ -115,5 +116,10 @@ export function weaponStand(scene: T.Scene) {
     holder.visible = true;
     return size;
   }
-  return { at, size, show, holder };
+  /** Move the stand to another height. */
+  function lift(y: number) {
+    at.y = y;
+    holder.position.y = y;
+  }
+  return { at, size, show, holder, lift };
 }

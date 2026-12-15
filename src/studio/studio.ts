@@ -3,7 +3,7 @@
 // none of it. Plan: work/studio/PLAN.md.
 import * as T from "three";
 import "./studio.css";
-import { studioCamera, type Shot, type Subject } from "./camera";
+import { studioCamera, type Safe, type Shot, type Subject } from "./camera";
 import { studioStage, type Backdrop } from "./stage";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
@@ -11,6 +11,8 @@ import { FX, type Fx } from "./fxlist";
 import { WEAPONS, weaponStand } from "./weapons";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
+import { itemTree } from "./tree";
+import { vietnamese } from "./words";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -30,6 +32,8 @@ export interface StudioHost {
   form(): number;
   /** Put a fighter out (0 Rin, 1 Qingxiao) and, for Rin, hold a form. */
   pick(index: number, sovereign: boolean): void;
+  /** Drop the effects a swap leaves on the stage. */
+  settle(): void;
   /** The old inspector's clip demos ("idle", "combo1", ...). */
   preview(kind: string): void;
   /** Take over (or give back) the game camera. */
@@ -72,17 +76,18 @@ interface Item {
   group: string;
   name: string;
   sub: string;
-  tall: number;
+  /** Lowest and highest point and width (m) of the full shot; `low` and `high` are world heights. */
+  box: [low: number, high: number, wide: number];
 }
 const ITEMS: Item[] = [
-  { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", tall: 1.66 },
-  { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", tall: 1.66 },
-  { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", tall: 1.7 },
-  { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", tall: 2.4 },
-  { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", tall: 30 },
-  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", tall: 4 },
+  { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", box: [0, 1.66, 1.4] },
+  { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", box: [0, 1.66, 1.4] },
+  { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
+  { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
+  { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
+  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", box: [0.2, 2.4, 2.2] },
 ];
-for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, tall: 1 });
+for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
@@ -119,7 +124,8 @@ export function mount(host: StudioHost) {
   document.title = "Vesper · Studio";
   const headAt = new T.Vector3();
   let item = ITEMS[0];
-  const giantAt = new T.Vector3();
+  const giantAt = new T.Vector3(),
+    between = new T.Vector3();
   const isBoss = (it = item) => BOSSES.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const stand = weaponStand(host.scene);
@@ -131,17 +137,16 @@ export function mount(host: StudioHost) {
     }
     return (FX as Record<string, Fx[]>)[it.id] ?? [];
   };
-  // Boss sizes, measured the first time each is shown.
-  const measured = new Map<ItemId, number>();
   const subject: Subject = {
     get at() {
       if (weaponOf()) return stand.at;
       if (item.id === "colossus") return fox()?.colossal.getWorldPosition(giantAt) ?? host.target;
-      return isBoss() ? host.target : host.pos;
+      // With the target dummy out, the middle of the two.
+      return isBoss() ? host.target : dummyOn ? between.copy(host.pos).lerp(host.target, 0.5) : host.pos;
     },
     head() {
-      if (weaponOf()) return stand.size.hilt;
-      if (item.id === "tacet") return host.target.y + (measured.get("tacet") ?? item.tall) * 0.86;
+      if (weaponOf()) return stand.at.y + stand.size.hilt;
+      if (item.id === "tacet") return host.target.y + 2;
       if (isBoss()) {
         const h = fox()?.studio.head(item.id === "colossus");
         if (h) return h.getWorldPosition(headAt).y + (item.id === "colossus" ? 1.5 : 0.1);
@@ -150,11 +155,14 @@ export function mount(host: StudioHost) {
       // Qingxiao's head joint sits lower in her skull than Rin's.
       return headAt.y + (host.active() ? 0.13 : 0.06);
     },
-    tall: () => {
-      if (weaponOf()) return stand.size.tall;
-      // With the target dummy out, pull back to see both.
-      return (measured.get(item.id) ?? item.tall) * (dummyOn && !isBoss() ? 1.9 : 1);
+    box() {
+      if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: 0.5 };
+      const [low, high, wide] = item.box;
+      // With the target dummy out, stand back to see both.
+      return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
     },
+    // The giant's face is twelve times the size of a fighter's.
+    near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
     facing: () => {
       if (weaponOf()) return 0;
       if (item.id === "colossus") return fox()?.colossal.rotation.y ?? 0;
@@ -163,13 +171,9 @@ export function mount(host: StudioHost) {
       return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
     },
   };
-  function measure(id: ItemId) {
-    const o = id === "colossus" ? fox()?.colossal : host.enemy;
-    if (!o) return;
-    const box = new T.Box3().setFromObject(o);
-    if (!box.isEmpty()) measured.set(id, box.max.y - Math.max(box.min.y, id === "colossus" ? box.min.y : 0));
-  }
-  const cam = studioCamera(host.canvas, subject),
+  // The window minus the panels, kept up to date by fit() below.
+  const safe: Safe = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const cam = studioCamera(host.canvas, subject, () => safe),
     stage = studioStage(host.scene, host.arena);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
@@ -181,6 +185,7 @@ export function mount(host: StudioHost) {
     if (key !== markKey) {
       markKey = key;
       marks();
+      tree.counts((id) => (notes?.notes ?? []).filter((n) => n.item === id && n.status !== "done").length);
     }
     cam.frame(dt, eye, look, v);
   });
@@ -208,6 +213,7 @@ export function mount(host: StudioHost) {
         if (e.repeat) return;
         if (notes.writing) notes.close();
         else if (guide.shown) guide.close();
+        else if (tree.clear()) return;
         else if (open) show("");
         return;
       }
@@ -231,20 +237,7 @@ export function mount(host: StudioHost) {
     titleSub = el("span");
   title.append(el("i", "st-mark"), titleName, titleSub);
 
-  const tree = el("nav", "st-tree");
-  const rows = new Map<ItemId, HTMLButtonElement>();
-  let group = "";
-  for (const it of ITEMS) {
-    if (it.group !== group) {
-      group = it.group;
-      tree.append(el("small", "", group));
-    }
-    const b = el("button", "", it.name);
-    b.append(el("em", "", it.sub));
-    b.onclick = () => choose(it);
-    rows.set(it.id, b);
-    tree.append(b);
-  }
+  const tree = itemTree(ITEMS, (id) => choose(ITEMS.find((i) => i.id === id)!));
 
   const hints = el("div", "st-hints");
   hints.innerHTML = "<span>↔ Kéo để xoay</span><span>◎ Cuộn để zoom</span>";
@@ -306,6 +299,7 @@ export function mount(host: StudioHost) {
       if (n) p.append(n);
     }
   };
+  vietnamese();
   const anim = pane("Hoạt ảnh");
   const fx = pane("VFX");
   const fxHead = el("div", "chips st-fxhead"),
@@ -327,18 +321,16 @@ export function mount(host: StudioHost) {
     const n = el("button", "", label);
     n.dataset.backdrop = b;
     n.onclick = () => {
-      stage.set(b);
-      host.solo(b === "studio" && !dummyOn && !isBoss());
-      sync();
+      setBackdrop(b);
     };
     backdrop.append(n);
   }
   scene.append(backdrop);
   const look = el("div", "chips");
-  move(look, ["mapBloom"]);
+  move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages,
-  // bloom, resolution, cutscenes) all need the arena: they live here.
+  // cutscenes) all need the arena: they live here.
   const fight = el("div", "st-fight");
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug", "scenes"]);
   scene.append(fight);
@@ -362,7 +354,9 @@ export function mount(host: StudioHost) {
   const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
   noteButton.title = "Ghi chú tại khung hình này (N)";
   const tbar = el("div", "st-timeline");
-  shell.append(title, noteButton, tree, hints, bar, tbar, drawers);
+  // One bar: the camera's shots, then the clip's timeline.
+  tbar.append(bar);
+  shell.append(title, noteButton, tree.root, hints, tbar, drawers);
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
@@ -412,6 +406,17 @@ export function mount(host: StudioHost) {
     tbar,
   );
   document.body.append(shell);
+  // Where the subject may stand: right of the tree, above the bar, left of an open drawer.
+  function fit() {
+    const drawer = body.getBoundingClientRect();
+    safe.left = tree.root.getBoundingClientRect().right + 12;
+    safe.right = (drawer.width ? drawer.left : innerWidth) - 12;
+    safe.top = 26;
+    safe.bottom = tbar.getBoundingClientRect().top - 10;
+  }
+  const watch = new ResizeObserver(fit);
+  for (const n of [shell, tree.root, tbar, body]) watch.observe(n);
+  fit();
 
   // ---- VFX ------------------------------------------------------------------
   let lastFx: Fx | null = null,
@@ -471,6 +476,7 @@ export function mount(host: StudioHost) {
     }
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     target.classList.toggle("on", dummyOn);
+    target.disabled = isBoss() || !!weaponOf();
   }
   again.onclick = () => lastFx && runFx(lastFx);
   target.onclick = () => {
@@ -483,7 +489,7 @@ export function mount(host: StudioHost) {
   function sync() {
     titleName.textContent = item.name;
     titleSub.textContent = item.sub;
-    for (const [id, b] of rows) b.classList.toggle("on", id === item.id);
+    tree.select(item.id);
     for (const [s, b] of shotButtons) b.classList.toggle("on", s === cam.shot);
     spin.classList.toggle("on", cam.spin);
     for (const b of backdrop.children)
@@ -502,6 +508,26 @@ export function mount(host: StudioHost) {
         .map((n) => n.t!),
     );
   }
+  let weaponShown = false;
+  /** Show only what the item needs: nothing else stands in the background. */
+  function clean() {
+    const bare = stage.mode === "studio",
+      w = !!weaponOf();
+    // The colossal stands far back: the duel body would block it.
+    host.solo(item.id === "colossus" || (bare && !isBoss() && !dummyOn) || (bare && w));
+    stage.floor(!w);
+    // High above the turntable, so nobody stands behind a weapon.
+    const y = bare ? 300 : 0;
+    // A weapon's stage is far from the fighters': cut, do not fly there.
+    if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
+    if (w) stand.lift(y);
+    weaponShown = w;
+  }
+  function setBackdrop(b: Backdrop) {
+    stage.set(b);
+    clean();
+    sync();
+  }
   function handOff(to: ItemId, fx: string) {
     choose(ITEMS.find((i) => i.id === to)!);
     setTimeout(() => {
@@ -518,9 +544,7 @@ export function mount(host: StudioHost) {
     if (isBoss(it)) {
       host.boss(it.id === "tacet" ? "tacet" : "fox");
       fox()?.studio.pose(it.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
-      // The colossal stands far back: the duel body would block it.
-      if (it.id === "colossus") host.solo(true);
-      if (!measured.has(it.id)) setTimeout(() => (measure(it.id), cam.setShot(cam.shot)), 400);
+      clean();
     } else {
       if (wasBoss) {
         fox()?.studio.pose(null);
@@ -529,18 +553,20 @@ export function mount(host: StudioHost) {
       if (w) {
         // The weapon has the shot to itself; the fighter waits at home.
         host.preview("idle");
+        clean();
         lastFx = null;
         drawFx();
         sync();
         return;
       }
-      host.solo(stage.mode === "studio" && !dummyOn);
+      clean();
       host.pick(it.id === "qing" ? 1 : 0, it.id === "sov");
       host.preview("idle");
+      host.settle();
     }
     tl?.reset();
     lastFx = null;
-    if (dummyOn) host.dummy(true);
+    if (dummyOn && !isBoss()) host.dummy(true);
     drawFx();
     cam.setShot(cam.shot === "back" ? "back" : cam.shot);
     sync();
@@ -577,8 +603,7 @@ export function mount(host: StudioHost) {
         const it = ITEMS.find((i) => i.id === n.item);
         if (it && it !== item) choose(it);
         if (n.backdrop === "studio" || n.backdrop === "arena") {
-          stage.set(n.backdrop);
-          host.solo(n.backdrop === "studio" && !isBoss());
+          setBackdrop(n.backdrop);
         }
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
@@ -602,7 +627,7 @@ export function mount(host: StudioHost) {
     __studio: {
       choose: (id: ItemId) => choose(ITEMS.find((i) => i.id === id)!),
       shot: (s: Shot) => (cam.setShot(s), sync()),
-      backdrop: (b: Backdrop) => (stage.set(b), host.solo(b === "studio" && !dummyOn && !isBoss()), sync()),
+      backdrop: (b: Backdrop) => setBackdrop(b),
       fx: (id: string) => {
         const f = fxOf().find((x) => x.id === id);
         if (f) runFx(f);
@@ -617,6 +642,13 @@ export function mount(host: StudioHost) {
       weapon: () => ({ visible: stand.holder.visible, ...stand.size }),
       notes,
       tl,
+      safe,
+      view: () => ({
+        eye: cam.seen.eye.toArray(),
+        target: cam.seen.target.toArray(),
+        at: subject.at.toArray(),
+        box: subject.box(),
+      }),
       state: () => ({
         item: item.id,
         shot: cam.shot,

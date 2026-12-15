@@ -460,6 +460,14 @@ export function team(
     warm(false)
   }
 
+  /** studio-7: drop the swap's own effects (ghost, blades, trails). */
+  function settle() {
+    release = null
+    avatar.undepart()
+    xianxia.clear()
+    swarm.clear()
+  }
+
   function launch() {
     jumping = false
     jumpVel = 0
@@ -1583,6 +1591,7 @@ export function team(
     members,
     reset,
     handoff,
+    settle,
     manifest,
     launch,
     takeoff,

@@ -1156,6 +1156,14 @@ void main(){
     d.mixer.update(0)
   }
 
+  /** studio-7: no fading double left behind after a swap. */
+  function undepart() {
+    for (const d of doubles) {
+      d.left = 0
+      d.ghost.visible = false
+    }
+  }
+
   // Laps of the loop playing (gait plants, below).
   let loopLap = 0
   let loopP = 0
@@ -1453,6 +1461,7 @@ void main(){
     fly,
     select,
     depart,
+    undepart,
     update,
     warm,
     portrait,

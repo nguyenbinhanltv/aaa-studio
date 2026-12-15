@@ -73,5 +73,9 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[]) {
       return mode;
     },
     set,
+    /** The turntable's floor; a weapon hangs away from it. */
+    floor(on: boolean) {
+      floor.visible = shade.visible = on;
+    },
   };
 }

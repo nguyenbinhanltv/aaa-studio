@@ -95,32 +95,6 @@ html:not(.studio-backdrop) #studio {
   backdrop-filter: blur(8px);
   pointer-events: auto;
 }
-#studio .st-tree small {
-  color: var(--soft);
-  font-size: 11px;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  padding: 8px 8px 3px;
-}
-#studio .st-tree button {
-  text-align: left;
-  padding: 6px 8px;
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-}
-#studio .st-tree button em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--soft);
-}
-#studio .st-tree button.on {
-  background: var(--pick);
-  color: #fff !important;
-}
-#studio .st-tree button.on em {
-  color: #dfe7ff;
-}
 
 #studio .st-hints {
   position: absolute;
@@ -133,31 +107,6 @@ html:not(.studio-backdrop) #studio {
   font-size: 12px;
 }
 
-#studio .st-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 26px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  backdrop-filter: blur(8px);
-}
-#studio .st-bar button {
-  padding: 8px 14px;
-  border-radius: 8px;
-  white-space: nowrap;
-}
-#studio .st-bar button.on {
-  background: var(--ink);
-  color: #fff !important;
-}
-html:not(.studio-backdrop) #studio .st-bar button.on {
-  color: #111 !important;
-}
 
 #studio .st-drawers {
   position: absolute;
@@ -167,7 +116,7 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100vh - 152px);
 }
 #studio .st-tabs {
   width: max-content;
@@ -481,30 +430,6 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
 }
 
 /* ---- Timeline and clip list (step 4) ---- */
-#studio .st-bar {
-  bottom: 74px;
-}
-#studio .st-timeline {
-  position: absolute;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
-  width: min(900px, calc(100vw - 420px));
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  backdrop-filter: blur(8px);
-  pointer-events: auto;
-}
-#studio .st-timeline button {
-  padding: 4px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
 #studio .st-timeline button.on {
   background: var(--ink);
   color: #fff !important;
@@ -534,12 +459,6 @@ html:not(.studio-backdrop) #studio .st-timeline button.on {
   border-right: 5px solid transparent;
   border-top: 8px solid #ff2d55;
   transform: translateX(-5px);
-}
-#studio .st-tl-time {
-  min-width: 150px;
-  font-variant-numeric: tabular-nums;
-  color: var(--soft);
-  font-size: 12px;
 }
 #studio .st-tl-speed {
   display: flex;
@@ -617,14 +536,167 @@ html:not(.studio-backdrop) #studio .st-timeline button.on {
   cursor: default;
 }
 
-/* ---- The longer tree (bosses, weapons) scrolls above the hints ---- */
+/* ---- The tree: find box, folding groups, note counts ---- */
 #studio .st-tree {
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 110px);
+  box-sizing: border-box;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 #studio .st-tree > * {
   flex-shrink: 0;
+}
+#studio .st-find {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff66;
+  color: var(--ink);
+  font: inherit;
+}
+html:not(.studio-backdrop) #studio .st-find {
+  background: #ffffff14;
+}
+#studio .st-find::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+#studio .st-group {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 8px 3px;
+  color: var(--soft);
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+#studio .st-group::after {
+  content: "▾";
+  font-size: 14px;
+  line-height: 1;
+}
+#studio .st-group[aria-expanded="false"]::after {
+  content: "▸";
+}
+#studio .st-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-align: left;
+  line-height: 1.25;
+}
+#studio .st-item em {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--soft);
+}
+#studio .st-item.on {
+  background: var(--pick);
+  color: #fff !important;
+}
+#studio .st-item.on em {
+  color: #dfe7ff;
+}
+#studio .st-count:not(:empty) {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #ff2d55;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+}
+#studio .st-none {
+  margin: 8px;
+  color: var(--soft);
+}
+
+/* ---- One bar under the stage: shots, then the timeline ---- */
+#studio .st-timeline {
+  position: absolute;
+  left: 206px;
+  right: 22px;
+  bottom: 22px;
+  max-width: 1040px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+#studio .st-timeline button {
+  flex: none;
+  min-width: 28px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+#studio .st-bar {
+  display: flex;
+  gap: 2px;
+  margin-right: 4px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+}
+#studio .st-tl-time {
+  flex: none;
+  width: 142px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  font-size: 12px;
+}
+@media (max-width: 1279px) {
+  #studio .st-word {
+    display: none;
+  }
+  #studio .st-timeline .st-track {
+    min-width: 70px;
+  }
+}
+/* Where the tree needs the whole height, the guide (?) says how to turn and zoom. */
+@media (max-height: 859px) {
+  #studio .st-hints {
+    display: none;
+  }
+  #studio .st-tree {
+    max-height: calc(100vh - 92px);
+  }
+}
+
+/* In the arena the fight's own bottom row stands above the studio's bar. */
+html.studio-shell #hud > :is(#player, #abilities) {
+  translate: 0 -58px;
+}
+
+/* ---- Cảnh: what each of Suhsin's stages is ---- */
+#studio .st-body #foxDebug {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+#studio .st-body #foxDebug button {
+  width: 100%;
+  justify-content: space-between;
+}
+#studio .st-body #foxDebug em {
+  font-style: normal;
+  font-size: 11px;
+  color: #aab3c5;
 }
 
 /* ---- Guide card ---- */

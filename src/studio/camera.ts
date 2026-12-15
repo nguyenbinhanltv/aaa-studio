@@ -7,23 +7,35 @@ import * as T from "three";
 
 export type Shot = "full" | "portrait" | "back";
 
-/** What the camera frames: a ground position, a height and a facing. */
+/** What the camera frames: a ground position, its extents and a facing. */
 export interface Subject {
   /** Ground point under the subject. */
   at: T.Vector3;
   /** Where its head is (world y), for the portrait. */
   head(): number;
-  /** Its height (m), for the full shot. */
-  tall(): number;
+  /** Its lowest and highest point (world y) and its width (m), for the full shot. */
+  box(): { low: number; high: number; wide: number };
+  /** How far back the portrait stands (m). */
+  near(): number;
   /** The way it faces (radians about y, 0 = +z). */
   facing(): number;
 }
 
+/** The part of the window no panel covers (px). */
+export interface Safe {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 const { sin, cos, exp, min, max } = Math;
+/** Metres of height a 30° lens shows per metre of distance. */
+const LENS = 0.536;
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
-export function studioCamera(canvas: HTMLCanvasElement, subject: Subject) {
+export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: () => Safe) {
   let shot: Shot = "full",
     // Orbit around the subject, relative to the way it faces.
     yaw = 0.35,
@@ -35,18 +47,34 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject) {
     cp = pitch,
     cd = 3.6,
     ch = 0.95,
+    // How far the safe area's middle is from the window's (fractions of its height).
+    cx = 0,
+    cv = 0,
     ready = false,
     dragging: { x: number; y: number; id: number } | null = null;
-  const look = new T.Vector3();
+  const look = new T.Vector3(),
+    slide = new T.Vector3(),
+    seen = { eye: new T.Vector3(), target: new T.Vector3() };
 
-  /** Distance and look height of the current shot, before zoom. */
+  /** Distance and look height of the current shot, before zoom: the subject fills the safe area. */
   function framing() {
-    // The head sets the frame, so a fighter who hovers stays in it.
-    const head = subject.head(),
-      tall = Math.max(subject.tall(), head + 0.14);
-    if (shot === "portrait") return { d: 0.95, h: head - 0.02 };
-    // A 30° lens shows 0.54 m of height per metre of distance.
-    return { d: (tall * 1.2) / 0.536, h: tall * 0.52 };
+    const s = safe(),
+      H = innerHeight,
+      tall = max(0.3, (s.bottom - s.top) / H),
+      wide = max(0.3, (s.right - s.left) / H),
+      x = ((s.left + s.right) / 2 - innerWidth / 2) / H,
+      y = ((s.top + s.bottom) / 2 - H / 2) / H,
+      head = subject.head();
+    if (shot === "portrait") return { d: subject.near(), h: head - 0.02, x, y };
+    const b = subject.box(),
+      // A fighter who hovers stays in the frame.
+      high = max(b.high, head + 0.14);
+    return {
+      d: max(((high - b.low) * 1.14) / tall, (b.wide * 1.05) / wide) / LENS,
+      h: (high + b.low) / 2,
+      x,
+      y,
+    };
   }
 
   function setShot(next: Shot) {
@@ -105,6 +133,12 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject) {
       spin = on;
     },
     setShot,
+    /** The last frame's camera, for tests. */
+    seen,
+    /** Cut to the next view instead of easing to it. */
+    cut() {
+      ready = false;
+    },
     /** For notes: the view as numbers. */
     state() {
       return { shot, yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3), zoom: +zoom.toFixed(3) };
@@ -125,6 +159,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject) {
       cp = ease(cp, pitch, rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
+      cx = ease(cx, f.x, rate, dt);
+      cv = ease(cv, f.y, rate, dt);
       const a = subject.facing() + cy;
       look.set(subject.at.x, ch, subject.at.z);
       target.copy(look);
@@ -133,6 +169,13 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject) {
         look.y + sin(cp) * cd,
         look.z + cos(a) * cos(cp) * cd,
       );
+      // Slide the whole rig, so the subject lands in the middle of the safe area.
+      const m = cd * LENS;
+      slide.set(-cos(a) * cx * m - sin(a) * sin(cp) * cv * m, cos(cp) * cv * m, sin(a) * cx * m - cos(a) * sin(cp) * cv * m);
+      eye.add(slide);
+      target.add(slide);
+      seen.eye.copy(eye);
+      seen.target.copy(target);
       view.fov = 30;
     },
     dispose() {

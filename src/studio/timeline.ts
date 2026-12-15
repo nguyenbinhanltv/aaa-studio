@@ -65,8 +65,17 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     scrub = el("input", "st-scrub"),
     label = el("span", "st-tl-time", "—"),
     speeds = el("div", "st-tl-speed"),
-    loopB = el("button", "", "⟲ Lặp"),
-    stillB = el("button", "", "⊙ Tại chỗ");
+    loopB = el("button"),
+    stillB = el("button");
+  // On a narrow window only the icon shows (studio.css).
+  for (const [b, icon, word, what] of [
+    [loopB, "⟲", "Lặp", "Lặp lại clip"],
+    [stillB, "⊙", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ"],
+  ] as const) {
+    b.append(icon, el("span", "st-word", " " + word));
+    b.title = what;
+    b.setAttribute("aria-label", what);
+  }
   play.dataset.act = "play";
   back.dataset.act = "back";
   fwd.dataset.act = "fwd";
@@ -74,6 +83,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   stillB.dataset.act = "still";
   back.title = "Lùi 1 frame (←)";
   fwd.title = "Tới 1 frame (→)";
+  play.title = "Dừng hoặc chạy tiếp";
   scrub.type = "range";
   scrub.min = "0";
   scrub.step = String(1 / FPS);
@@ -166,11 +176,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     scrub.disabled = !clip;
     label.textContent = clip
       ? `${t.toFixed(2)} s · frame ${Math.round(t * FPS)}/${Math.round(dur * FPS)}`
-      : "Chọn một clip ở ngăn Hoạt ảnh";
+      : "Chưa chọn clip";
+    label.title = clip ? "" : "Chọn một clip ở ngăn Hoạt ảnh";
     play.textContent = stopped ? "▶" : "❚❚";
     for (const b of speeds.children) (b as HTMLElement).classList.toggle("on", Number((b as HTMLElement).dataset.speed) === speed);
     loopB.classList.toggle("on", loop);
+    loopB.setAttribute("aria-pressed", String(loop));
     stillB.classList.toggle("on", still);
+    stillB.setAttribute("aria-pressed", String(still));
     document.documentElement.dataset.studioClip = clip?.name ?? "";
   }
 

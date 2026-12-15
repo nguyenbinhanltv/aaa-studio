@@ -1521,6 +1521,8 @@ export async function foxBoss(
     studio: {
       pose(clip: string | null, big = false) {
         studioPose = clip ? { clip, t: 0, giant: big, run: true } : null;
+        // studio-7: she is simply there; the rise out of the mist is the fight's.
+        if (clip && big) giantRise.reset(1);
         if (!clip && !colossal.visible) return;
         if (!clip && stage === "off") colossal.visible = false;
       },
