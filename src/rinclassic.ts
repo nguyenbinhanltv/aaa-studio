@@ -1,8 +1,9 @@
 // Rin's classic kit: the moves of her first moveset (?kit=classic, and the ones the dual-form kit
 // still shares through main.ts). Moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7);
 // the code is unchanged except that the fight's shared state is read and written through `S`
-// (ClassicState), which main.ts owns. Everything else comes in once through the context.
+// (FightState, src/fightstate.ts), which main.ts owns. Everything else comes in once through the context.
 import * as T from "three";
+import type { FightState } from "./fightstate";
 import { type impactKit } from "./impact";
 import { type dualForm } from "./dualform";
 import { type actors, timing, travel, dodges, reach, type Pose, type ClipEvent } from "./actors";
@@ -10,7 +11,7 @@ import { type havoc, SPARK, EMBER, INK, PETAL } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
 import { draw } from "./ui";
-import { playSlot, sound, type Voice } from "./sound";
+import { playSlot, sound } from "./sound";
 import { disturb } from "./grove";
 import { type foxBoss } from "./foxboss";
 
@@ -39,28 +40,9 @@ export const staged = new Set<Pose>([
 export const classic = (s: Pose) =>
   s.startsWith("Katana_Combo_") ? (s.slice(7) as Pose) : s;
 
-/** The fight's state that the classic kit shares with main.ts. */
-export type ClassicState = {
-  state: Pose;
-  parry: boolean;
-  attackTime: number;
-  charge: number;
-  shatterIn: number;
-  duration: number;
-  life: number;
-  flash: number;
-  flashKind: number;
-  aoe: number;
-  pulse: number;
-  phasing: boolean;
-  riser: Voice | null;
-  pullAcc: number;
-  echoTime: number;
-  mistAcc: number;
-};
 /** What the kit uses from main.ts start(), handed over once. */
 export type ClassicCtx = {
-  S: ClassicState;
+  S: FightState;
   form: ReturnType<typeof dualForm>;
   warning: () => boolean;
   distance: () => number;

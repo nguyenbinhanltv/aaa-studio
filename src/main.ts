@@ -8,7 +8,9 @@ import {team} from './team'
 import {stringblade} from './stringblade'
 import {kaede} from './kaede'
 import { dualForm } from "./dualform";
-import { rinClassic, type ClassicState, staged, classic, VIOLET } from "./rinclassic";
+import { type FightState, type Action, GOLD, STOP_LIGHT, STOP_HEAVY } from "./fightstate";
+import { rinClassic, staged, classic, VIOLET } from "./rinclassic";
+import { combat } from "./combat";
 import { rinForms } from "./rinforms";
 import { renderer } from "./render";
 import {
@@ -46,7 +48,6 @@ import {
   sound,
   soundtrack,
   unlock,
-  type Voice,
 } from "./sound";
 
 const V = T.Vector3,
@@ -99,17 +100,12 @@ const flourish = new Set<Pose>(["Combo_1", "Combo_2", "Combo_3", "Combo_4"]),
   TAIL = 0.65;
 // rin B1: the kit's own chain (Katana_Combo_n) scores and sounds as Combo_n.
 for (let i = 1; i <= 4; i++) flourish.add(("Katana_Combo_" + i) as Pose);
-const GOLD = "#ffc64a";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
-// Hitstop tiers (seconds of frozen game time).
-const STOP_LIGHT = 0.05,
-  STOP_HEAVY = 0.072;
 // How long an early press is remembered before it is dropped.
 const BUFFER = 0.18;
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
   FLOOR = 0.38;
-type Action = "attack" | Key;
 type Result = "ok" | "busy" | "no";
 async function start() {
   const baking = warmAudio();
@@ -192,8 +188,8 @@ async function start() {
     return null;
   });
   const kit = await impactKit(scene, distortion, camera);
-  // Shared state of the fight that Rin's classic kit (src/rinclassic.ts) also reads and writes.
-  const S: ClassicState = {
+  // Shared state of the fight (src/fightstate.ts): the modules split out of start() read and write it.
+  const S: FightState = {
     state: "Idle_Graceful",
     parry: false,
     attackTime: 0,
@@ -210,8 +206,23 @@ async function start() {
     pullAcc: 0,
     echoTime: 0,
     mistAcc: 0,
-  };
-  // (shatterIn: moved to S, the shared state of src/rinclassic.ts)
+    scripted: false,
+    broken: 0,
+    pilot: null,
+    flinch: 0,
+    vib: 100,
+    stop: 0,
+    respawn: 0,
+    test: false,
+    invincible: 0,
+    hp: 12000,
+    buffered: null,
+    heading: Math.PI,
+    counter: 0,
+    // The open counter came from a parry (not a dodge).
+    riposte: false,
+};
+  // (shatterIn: moved to S, src/fightstate.ts)
   const stopFor = (name: string, index = 0) =>
     timing[name].strikes[index].hitstopMs / 1000;
   // Cutscenes: the director owns the camera, letterbox, time scales and lighting
@@ -240,8 +251,7 @@ async function start() {
   let cd = { Shift: 0, E: 0, Q: 0, F: 0, R: 0 };
   const { telegraph, phase, mode } = frequencyRing();
   let recovery = 1,
-    slowAge = 1,
-    heading = Math.PI;
+    slowAge = 1;
   const azimuth = new Spring(0.435),
     elevation = new Spring(0.102),
     boom = new Spring(4.25),
@@ -257,25 +267,16 @@ async function start() {
     kickY = new Recoil(820, 21),
     fovKick = new Recoil(300, 17);
   let trauma = 0;
-  let buffered: Action | null = null,
-    bufferLeft = 0;
+  let bufferLeft = 0;
   scene.add(telegraph);
   const warnLight = new T.PointLight(0xff1421, 0, 5);
   scene.add(warnLight);
-  let hp = 12000,
-    vib = 100,
-    broken = 0,
-    flinch = 0,
-    respawn = 0;
+  // (broken, flinch, vib, respawn, hp: moved to S, src/fightstate.ts)
   let yaw = 0.435,
     pitch = 0.102,
     locked = false,
-    slow = 0,
-    stop = 0;
-  let test = false,
-    invincible = 0,
-    counter = 0,
-    hold = 0,
+    slow = 0;
+  let hold = 0,
     held = false;
   let serial = 0,
     cursor = 0,
@@ -312,9 +313,7 @@ async function start() {
     speed = 0,
     paused = false;
   // A sequence is dealing its own damage (the only kind that lands during one).
-  let scripted = false,
-    // The open counter came from a parry (not a dodge).
-    riposte = false;
+  // (scripted, riposte: moved to S, src/fightstate.ts)
   const focus = new V(),
     eye = new V();
   // The live third-person rig: what cutscenes start from and blend back to.
@@ -370,21 +369,21 @@ async function start() {
       clip(name, yaw) {
         if (yaw === undefined) aim();
         else {
-          heading = yaw;
+          S.heading = yaw;
           facing.set(sin(yaw), 0, cos(yaw));
         }
-        hero.rotation.y = heading;
+        hero.rotation.y = S.heading;
         begin(name as Pose);
         if (squad.active === 2) kaedeRig.cine(name);
-        buffered = null;
+        S.buffered = null;
       },
       stance() {
         aim();
-        hero.rotation.y = heading;
+        hero.rotation.y = S.heading;
         S.duration = combo = chain = S.echoTime = slow = 0;
         S.state = "Idle_Graceful";
         S.phasing = held = false;
-        buffered = null;
+        S.buffered = null;
         phantom.visible = false;
         S.riser?.stop();
         S.riser = null;
@@ -407,11 +406,11 @@ async function start() {
       },
       jolt,
       pulse: (v) => (S.pulse = Math.max(S.pulse, v)),
-      flinch: (v) => (flinch = Math.max(flinch, v)),
+      flinch: (v) => (S.flinch = Math.max(S.flinch, v)),
       strike(power) {
-        scripted = true;
+        S.scripted = true;
         hit(power, 0, "heavy", true, 0, stopFor("Clash_Finisher"));
-        scripted = false;
+        S.scripted = false;
       },
       defeat: () => (S.life = 0),
       calm() {
@@ -421,12 +420,12 @@ async function start() {
       },
       life: () => S.life / 100000,
       stagger(seconds) {
-        broken = Math.max(broken, seconds);
-        vib = S.attackTime = 0;
+        S.broken = Math.max(S.broken, seconds);
+        S.vib = S.attackTime = 0;
       },
       recover() {
-        broken = 0;
-        vib = 100;
+        S.broken = 0;
+        S.vib = 100;
       },
       notice,
     },
@@ -441,7 +440,7 @@ async function start() {
     busy: () => busy(),
     face() {
       aim();
-      hero.rotation.y = heading;
+      hero.rotation.y = S.heading;
     },
     get state() {
       return S.state;
@@ -456,7 +455,7 @@ async function start() {
       return serial;
     },
     get counter() {
-      return counter;
+      return S.counter;
     },
     get phase() {
       return boss.phase;
@@ -483,10 +482,10 @@ async function start() {
       S.life = v;
     },
     get hp() {
-      return hp;
+      return S.hp;
     },
     set hp(v) {
-      hp = v;
+      S.hp = v;
     },
     get charge() {
       return S.charge;
@@ -501,23 +500,23 @@ async function start() {
       locked = v;
     },
     get test() {
-      return test;
+      return S.test;
     },
     set test(v) {
-      test = v;
+      S.test = v;
     },
   };
-  let pilot: ReturnType<typeof autopilot> | null = null;
+  // (pilot: moved to S, src/fightstate.ts)
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    seconds=>invincible=Math.max(invincible,seconds))
+    seconds=>S.invincible=Math.max(S.invincible,seconds))
   const squad=party.s
   // Kaede (squad index 2): her body and controls (src/kaede.ts), given the same hooks as Qingxiao's team.
   const kaedeRig=await kaede({scene,hero,target,device,kit,vfx,
     deal:(power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
     impact:(kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    protect:seconds=>invincible=Math.max(invincible,seconds)})
+    protect:seconds=>S.invincible=Math.max(S.invincible,seconds)})
   // cleanup-r1: kaede slot always playable (the milestone-08 `kaedeReady` flag was always true).
   const trailOff = location.search.includes("trail=0"); // cleanup-r1: read once, not every frame
   const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap,()=>form.s.left>0)
@@ -567,7 +566,7 @@ async function start() {
         begin(name, through ? (d + 2.2) / 6 : 1.2);
         S.phasing = through;
       } else begin(name, mode ? 0.02 : close(name, 1.7, 2.6));
-      combo = chain = counter = 0;
+      combo = chain = S.counter = 0;
     },
     idle() {
       S.duration = 0;
@@ -575,15 +574,15 @@ async function start() {
     },
     hit: (power, shred, heavy, hold) => hit(power, shred, "", heavy, 0, hold),
     erode,
-    hp: (v) => (v === undefined ? hp : (hp = v)),
+    hp: (v) => (v === undefined ? S.hp : (S.hp = v)),
     cd: () => cd,
-    protect: (seconds) => (invincible = Math.max(invincible, seconds)),
+    protect: (seconds) => (S.invincible = Math.max(S.invincible, seconds)),
     frame(kind, frames) {
       S.flash = frames;
       S.flashKind = kind;
     },
     shake: (weight) => jolt(weight, 0, -1),
-    freeze: (seconds) => (stop = Math.max(stop, seconds)),
+    freeze: (seconds) => (S.stop = Math.max(S.stop, seconds)),
     pulse: (v) => (S.pulse = Math.max(S.pulse, v)),
     chain(stage) {
       combo = stage;
@@ -598,10 +597,10 @@ async function start() {
     const outgoing=party.members[squad.active]
     if(!party.handoff(index,S.state,S.duration?elapsed/S.duration:0,{manifestLeft:form.s.left,scars:form.s.scars}))return
     if(index===2)kaedeRig.enter(squad.intro>0)
-    outgoing.hp=hp;cd=party.members[index].cd;hp=party.members[index].hp
-    aim();hero.rotation.y=heading;locked=true
-    S.duration=combo=chain=counter=stop=0
-    S.phasing=held=delayed=false;buffered=null;S.state='Idle_Graceful'
+    outgoing.hp=S.hp;cd=party.members[index].cd;S.hp=party.members[index].hp
+    aim();hero.rotation.y=S.heading;locked=true
+    S.duration=combo=chain=S.counter=S.stop=0
+    S.phasing=held=delayed=false;S.buffered=null;S.state='Idle_Graceful'
     wasBusy=true;carry=0;serial++
     if(squad.intro){slow=.35;slowAge=0;dilate(.35)}
     if(!index)begin('Dodge_Counter',.12)
@@ -643,27 +642,27 @@ async function start() {
     kickY.reset();
     fovKick.reset();
     trauma = S.aoe = bufferLeft = 0;
-    buffered = null;
+    S.buffered = null;
     S.riser?.stop();
     S.riser = null;
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
-    hero.rotation.y = heading = PI;
+    hero.rotation.y = S.heading = PI;
     enemy.rotation.y = 0;
     S.life = startLife;
-    vib = startVib;
-    hp = 12000;
+    S.vib = startVib;
+    S.hp = 12000;
     S.charge =
-      broken =
-      respawn =
-      flinch =
+      S.broken =
+      S.respawn =
+      S.flinch =
       S.attackTime =
-      invincible =
+      S.invincible =
       S.echoTime =
-      counter =
+      S.counter =
       hold =
       slow =
-      stop =
+      S.stop =
       S.pulse =
         0;
     S.parry = held = S.phasing = false;
@@ -676,11 +675,11 @@ async function start() {
   }
   reset();
   function toggleTest() {
-    test = !test;
+    S.test = !S.test;
     S.attackTime = 0;
     S.parry = false;
-    $("test").classList.toggle("on", test);
-    notice(test ? "Dodge the red flash" : "Free training");
+    $("test").classList.toggle("on", S.test);
+    notice(S.test ? "Dodge the red flash" : "Free training");
   }
   function help() {
     paused = !paused;
@@ -719,7 +718,7 @@ async function start() {
       if (fox.selected !== "fox") fox.select("fox");
       reset();
       if (el.dataset.fox === "torii") return;
-      if (!test) toggleTest();
+      if (!S.test) toggleTest();
       const islands=el.dataset.fox==="islands";
       const kind = (islands?"chase":el.dataset.fox) as "chase" | "colossal" | "duel";
       S.life = 100000 * (kind === "duel" ? 0.34 : 0.5);
@@ -806,7 +805,7 @@ async function start() {
     } else if (kind.startsWith("combo")) {
       aim();
       const name = form.chainClip(Number(kind.slice(-1))); // rin B1
-      counter = 0;
+      S.counter = 0;
       begin(name, close(name, 1.55, 2.6));
       combo = Number(kind.slice(-1)) % 4;
       chain = S.duration + 0.68;
@@ -916,7 +915,7 @@ async function start() {
   function aim() {
     facing.subVectors(target, pos).normalize();
     if (!facing.lengthSq()) facing.copy(forward);
-    heading = Math.atan2(facing.x, facing.z);
+    S.heading = Math.atan2(facing.x, facing.z);
   }
   // scale stretches or shrinks the clip's baked root travel to fit the gap.
   function begin(name: Pose, scale = 1) {
@@ -954,93 +953,21 @@ async function start() {
     return out;
   }
   const push = { x: 0, y: 0 };
-  // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
-  function hit(
-    power: number,
-    shred: number,
-    type = "",
-    heavy = false,
-    swing = 0,
-    hold?: number,
-  ) {
-    if (!S.life) return;
-    // Hits still in flight when a sequence takes over do not land.
-    if (boss.capturing() && !scripted) return;
-    // The fox's colossal set-piece: only a parried blow reaches her.
-    if (fox?.immune && type !== "parry") return;
-    const crit = !type && Math.random() < 0.24;
-    if(!scripted){power*=party.multiplier;party.reward()}
-    let n = Math.round(power * (crit ? 1.63 : 1) * (broken ? 1.42 : 1));
-    if (pilot?.execute) n = Math.max(n, S.life);
-    S.life = Math.max(Math.min(S.life, pilot?.floor ?? 0), S.life - n);
-    flinch = 1;
-    if (!broken) {
-      vib = Math.max(0, vib - shred * (pilot?.shred ?? 1));
-      if (!vib) {
-        broken = 3.6;
-        S.attackTime = 0;
-        notice("Vibration break");
-        playSlot("sfx_stagger_break", 1, 1.0);
-        heavy = true;
-        boss.broke();
-      }
-    }
-    impact.copy(target);
-    impact.y = 1.24;
-    fx.burst(
-      impact,
-      heavy ? 34 : 12,
-      type === "parry" ? "#ffd257" : theme.core,
-    );
-    if (type !== "parry") spray(heavy ? 44 : 20, heavy);
-    fx.number(impact, n, crit ? "crit" : type);
-    const parried = type === "parry",
-      weight = parried ? 0.85 : heavy ? 0.52 : crit ? 0.36 : 0.26;
-    stop = Math.max(stop, hold ?? (heavy ? STOP_HEAVY : STOP_LIGHT));
-    if (!parried) {
-      kit.star(impact, heavy ? 2.95 : 1.63);
-      kit.particles.emit(
-        impact,
-        heavy ? 3.8 : 2.28,
-        heavy ? 0.53 : 0.35,
-        heavy ? 256 : 116,
-        false,
-        bladeDir,
-      );
-    }
-    screen(tmp.subVectors(target, pos).normalize(), push);
-    jolt(weight, push.x * 0.6 + swing, heavy ? -0.9 : -0.3);
-    knock(
-      weight,
-      swing || Math.random() - 0.5,
-      parried ? "#ffd257" : crit ? theme.light : theme.edge,
-    );
-    if (heavy) playSlot("sfx_hit_heavy", 1, 0.96);
-    else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92);
-    if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
-    if (!S.life) {
-      // In the story the defeat sequence takes it from here.
-      if (!story) respawn = 2;
-      notice("Target defeated");
-      fx.ring(target, 5, 0.7);
-    }
-    // The fox stages her own phase two (src/foxboss.ts); only her defeat
-    // goes to the story's sequences.
-    if (fox?.selected !== "fox" || !S.life) boss.damaged();
-  }
   // Damage over time (Rin's Gale Scar): no hitstop, no shake, and it never
   // finishes the target or lands during a sequence.
   function erode(n: number) {
     if (S.life <= 1 || busy() || fox?.immune) return 0;
-    n = Math.min(Math.round(n * (broken ? 1.42 : 1)), S.life - 1);
+    n = Math.min(Math.round(n * (S.broken ? 1.42 : 1)), S.life - 1);
     S.life -= n;
-    flinch = Math.max(flinch, 0.3);
+    S.flinch = Math.max(S.flinch, 0.3);
     impact.copy(target).y = 1.55;
     fx.number(impact, n, "dot");
     if (fox?.selected !== "fox") boss.damaged();
     return n;
   }
-  const warning = () => test && !broken && S.life > 0 && S.attackTime > 2.25;
+  const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
+  // hit, parried, struck, defend: src/combat.ts.
+  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, kaedeRig, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
   // Directional sparks and ink thrown along the blade's travel at `impact`.
   function spray(n: number, heavy = false) {
     a.copy(bladeDir);
@@ -1079,16 +1006,16 @@ async function start() {
     }
     if (S.duration) {
       const cancel = clipInfo[S.state].cancel,
-        lunge = dodges.has(S.state) && counter > 0 && elapsed > 0.025,
+        lunge = dodges.has(S.state) && S.counter > 0 && elapsed > 0.025,
         recovering = cancel !== undefined && elapsed / S.duration >= leave(S.state); // rin C2
       if (!lunge && !recovering) return "busy";
     }
     aim();
-    empowered = counter > 0;
+    empowered = S.counter > 0;
     if (empowered) {
       // Dodge Counter: a low piercing lunge straight through the gap.
-      notice(riposte ? "Riposte" : "Dodge counter");
-      counter = combo = 0;
+      notice(S.riposte ? "Riposte" : "Dodge counter");
+      S.counter = combo = 0;
       begin("Dodge_Counter", close("Dodge_Counter", 1.7, 1.9));
       chain = S.duration + 0.68;
       fx.kick(pos, 0.9, facing);
@@ -1176,7 +1103,7 @@ async function start() {
         }
       } else {
         facing.copy(move.lengthSq() ? move : forward);
-        heading = Math.atan2(facing.x, facing.z);
+        S.heading = Math.atan2(facing.x, facing.z);
         dash.copy(facing);
       }
       begin(kind);
@@ -1185,10 +1112,10 @@ async function start() {
       if (perfect) {
         slow = 0.66;
         slowAge = 0;
-        counter = 1.6;
-        riposte = false;
+        S.counter = 1.6;
+        S.riposte = false;
         S.charge = Math.min(100, S.charge + 35);
-        invincible = 0.93;
+        S.invincible = 0.93;
         playSlot("sfx_perfect_dodge_slowmo", 1, 0.98);
         dilate(0.62);
         notice("Perfect dodge");
@@ -1202,7 +1129,7 @@ async function start() {
         vfx.after(0.05, () => imprint(1, 1.05, VIOLET));
         S.pulse = Math.max(S.pulse, 0.8);
       } else {
-        invincible = 0.26;
+        S.invincible = 0.26;
         playSlot("sfx_dodge_whoosh", 1.06, 0.88);
         vfx.after(0.03, () => imprint(0, 0.3));
       }
@@ -1234,7 +1161,7 @@ async function start() {
         begin("Ultimate_Liberation");
         S.riser?.stop();
         S.riser = sound("rise");
-        invincible = 3.1;
+        S.invincible = 3.1;
         S.pulse = 0.52;
         S.pullAcc = 0;
         // Mirror the cut-in so its wide shots orbit on the arena-centre side.
@@ -1258,11 +1185,11 @@ async function start() {
       if((a==='F'||a==='E')&&boss.finisher())return 'ok'
       if(a==='attack'&&!fromBuffer&&warning()&&S.parry&&S.attackTime>=2.75&&distance()<7){parried();party.parry();return 'ok'}
       const perfect=a==='Shift'&&warning()&&S.attackTime>2.78&&distance()<7
-      const result=party.input(a,counter>0,move,perfect,locked)
+      const result=party.input(a,S.counter>0,move,perfect,locked)
       if(result==='ok'){
-        if(perfect){counter=1.6;slow=.66;slowAge=0;nextAttack();playSlot('sfx_perfect_dodge_slowmo',1,.98);dilate(.52);notice('Perfect dodge');kit.dome(pos,5,.64)}
-        if(a==='attack')counter=0
-        if(a==='R'){stop=.092;S.flashKind=0;S.pulse=.55}
+        if(perfect){S.counter=1.6;slow=.66;slowAge=0;nextAttack();playSlot('sfx_perfect_dodge_slowmo',1,.98);dilate(.52);notice('Perfect dodge');kit.dome(pos,5,.64)}
+        if(a==='attack')S.counter=0
+        if(a==='R'){S.stop=.092;S.flashKind=0;S.pulse=.55}
       }
       return result
     }
@@ -1275,139 +1202,22 @@ async function start() {
   }
   function press(a: Action) {
     if (paused || busy() || boss.won) return;
-    buffered = attempt(a) === "busy" ? a : null;
+    S.buffered = attempt(a) === "busy" ? a : null;
     bufferLeft = BUFFER;
   }
   function flush(real: number) {
-    if (!buffered) return;
+    if (!S.buffered) return;
     // Hitstop does not eat into the window.
-    if (stop <= 0) bufferLeft -= real;
-    viaBuffer = buffered === "attack"; // rin C2
-    const r = bufferLeft <= 0 ? "no" : attempt(buffered, true);
+    if (S.stop <= 0) bufferLeft -= real;
+    viaBuffer = S.buffered === "attack"; // rin C2
+    const r = bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
     viaBuffer = false;
-    if (r !== "busy") buffered = null;
+    if (r !== "busy") S.buffered = null;
   }
   bind((k) => press(k));
   function nextAttack() {
     S.attackTime = 0;
     S.parry = !S.parry;
-  }
-  function defend(dt: number) {
-    if (!test || broken || !S.life || party.ultimate|| S.state === "Ultimate_Liberation") {
-      telegraph.visible = false;
-      warnLight.intensity = 0;
-      return;
-    }
-    S.attackTime += dt;
-    telegraph.visible = !!warning();
-    if (warning()) {
-      const t = clamp((S.attackTime - 2.25) / 0.89, 0, 1);
-      if (dt > 0 && S.attackTime - dt <= 2.25) {
-        playSlot(S.parry ? "sfx_boss_telegraph_parry" : "sfx_boss_telegraph_dodge", 1, 0.92);
-      }
-      telegraph.position.copy(target);
-      telegraph.position.y = 1.39;
-      telegraph.quaternion.copy(camera.quaternion);
-      phase.value = t;
-      mode.value = S.parry ? 1 : 0;
-      warnLight.position.copy(telegraph.position);
-      warnLight.position.z += 1.1;
-      warnLight.color.set(S.parry ? 0xffbb33 : 0xff0828).multiplyScalar(3);
-      warnLight.intensity = 6 + 4 * sin(t * 25);
-      if (S.attackTime >= 3.14) {
-        fx.ring(target, 8.7, 0.47, S.parry ? "#ffbb33" : "#ff1421");
-        if (!invincible && distance() < 7) {
-          hp = Math.max(0, hp - 1320);
-          aim();
-          if (squad.active === 1) party.hurt(false);
-          else if (squad.active === 2) kaedeRig.hurt();
-          else begin("Hit_React");
-          buffered = null;
-          stop = Math.max(stop, STOP_LIGHT);
-          screen(tmp.subVectors(pos, target).normalize(), push);
-          jolt(0.62, push.x, push.y - 0.4);
-          hurt("#ff2236");
-          playSlot("sfx_player_hurt", 0.96, 1.0);
-          impact.copy(pos);
-          impact.y = 1;
-          fx.burst(impact, 28, "#ff1218");
-          if (!hp) {
-            reset();
-            notice("Recovered");
-          }
-        }
-        nextAttack();
-      }
-    } else warnLight.intensity = 0;
-  }
-  // Damage to Rin from the fox's arena hazards (src/foxboss.ts): monoliths,
-  // erupting pillars, the void, the cataclysm wave. Same reaction as a strike.
-  function struck(amount: number, from: T.Vector3, heavy = false) {
-    if (invincible > 0 || !test || busy() || boss.won) return false;
-    hp = Math.max(0, hp - amount);
-    // A moment's grace so overlapping hazards do not stack on one stumble.
-    invincible = 0.4;
-    tmp.subVectors(from, pos).setY(0);
-    if (tmp.lengthSq() > 1e-4) {
-      facing.copy(tmp.normalize());
-      heading = Math.atan2(facing.x, facing.z);
-    }
-    if (squad.active === 1) party.hurt(heavy);
-    else if (squad.active === 2) kaedeRig.hurt();
-    else begin("Hit_React");
-    buffered = null;
-    stop = Math.max(stop, heavy ? STOP_HEAVY : STOP_LIGHT);
-    screen(tmp.subVectors(pos, from).setY(0).normalize(), push);
-    jolt(heavy ? 0.8 : 0.55, push.x, push.y - 0.4);
-    hurt("#ff2236");
-    playSlot("sfx_player_hurt", heavy ? 0.86 : 1.0, heavy ? 1.08 : 0.92);
-    impact.copy(pos);
-    impact.y = 1;
-    fx.burst(impact, heavy ? 40 : 28, "#ff1218");
-    if (!hp) {
-      reset();
-      notice("Recovered");
-    }
-    return true;
-  }
-  function parried() {
-    nextAttack();
-    S.charge = Math.min(100, S.charge + 46);
-    counter = 1.24;
-    riposte = true;
-    invincible = 0.48;
-    hit(5120, 68, "parry", true, 0, stopFor("Parry_Deflect"));
-    S.flash = 2;
-    S.flashKind = 0;
-    S.pulse = 1;
-    notice("Parry");
-    playSlot("sfx_parry_clang", 1, 1.04);
-    // Clash point between the blades: a four-point star, twin acoustic rings
-    // and molten sparks thrown back past Rin.
-    impact.lerp(tmp.copy(pos).setY(1.3), 0.35);
-    kit.star(impact, 4.3, GOLD);
-    kit.shock(impact, 5.3, 0.42, GOLD);
-    kit.particles.emit(impact, 4.3, 0.69, 674, false, b.set(0, 1, 0), GOLD);
-    vfx.cut(impact, across(0), 3.8, 0.17, 0.32, "#fff1c4");
-    vfx.cut(impact, across(PI / 2), 2.7, 0.14, 0.32, "#fff1c4");
-    vfx.cut(impact, across(PI / 4), 1.3, 0.07, 0.26, GOLD);
-    vfx.cut(impact, across(-PI / 4), 1.3, 0.07, 0.26, GOLD);
-    fx.ring(impact, 3, 0.4, "#ffb332", PI / 2);
-    const at = impact.clone();
-    vfx.after(0.07, () => fx.ring(at, 4.4, 0.5, "#ffd148", PI / 2));
-    fx.ring(target, 5, 0.5, "#ffcf42");
-    b.subVectors(pos, target).setY(0).normalize().setY(0.55);
-    vfx.emit(SPARK, 80, impact, {
-      dir: b,
-      cone: 0.6,
-      speed: [6, 19],
-      life: [0.3, 0.8],
-      gravity: 22,
-      color: "#ffa028",
-      alt: "#fff3c0",
-    });
-    vfx.flare(impact, GOLD, 70);
-    vfx.shock(impact, 0.9, 0.4);
   }
   // Clip events fire while she is being moved, before this frame's pose
   // exists: the blade is still where the last frame drew it. Anything that is
@@ -1434,7 +1244,7 @@ async function start() {
     if (!S.duration) {
       // Free movement (see locomotion.ts): start, loop, stop and pivot clips,
       // each moving her by its own root curve or a damped ground speed.
-      if (wasBusy) gait.reset(heading, moving ? carry : 0);
+      if (wasBusy) gait.reset(S.heading, moving ? carry : 0);
       wasBusy = false;
       const g = gait.update(
         dt,
@@ -1449,13 +1259,13 @@ async function start() {
       S.state = g.state;
       speed = g.speed;
       gaitP = g.p;
-      heading = g.heading;
+      S.heading = g.heading;
       pos.add(g.step);
       // The pivot turns her on its own curve.
-      if (g.snap) hero.rotation.y = heading;
+      if (g.snap) hero.rotation.y = S.heading;
       for (const e of g.events)
         if (e.name === "skid")
-          fx.kick(pos, 0.42, a.set(sin(heading), 0, cos(heading)));
+          fx.kick(pos, 0.42, a.set(sin(S.heading), 0, cos(S.heading)));
         else if (e.name === "tread") sound("step", 0.9, 0.2);
         else fire(e);
       if (S.state === "Run_Loop") {
@@ -1522,7 +1332,7 @@ async function start() {
         // She stays sheathed under the victory card.
         // rin A2: after a chain's last cut, the put-away flourish if nothing waits.
         const putAway =
-          S.state === "Victory_Sheathe" ? null : form.after(S.state, !!buffered);
+          S.state === "Victory_Sheathe" ? null : form.after(S.state, !!S.buffered);
         if (S.state === "Victory_Sheathe") elapsed = S.duration;
         else if (putAway) {
           S.state = putAway;
@@ -1540,7 +1350,7 @@ async function start() {
       }
     }
     hero.rotation.y +=
-      turn(hero.rotation.y, heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
+      turn(hero.rotation.y, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
     if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
     if (!S.phasing && distance() < 0.96)
       pos.copy(
@@ -1689,7 +1499,7 @@ async function start() {
         (tall() ? 0.16 : 0.34) +
         (tall() ? 0.3 : 0.53) * (1 - smooth(distance(), 1.2, 4.8));
       yaw += turn(yaw, angle);
-      if (locked) pitch = tall() ? 0.33 : (pilot?.pitch ?? 0.25);
+      if (locked) pitch = tall() ? 0.33 : (S.pilot?.pitch ?? 0.25);
     }
     // The chase runs toward -z: keep the camera behind her.
     if (fox?.chasing && !locked) yaw += turn(yaw, 0) * (1 - exp(-dt * 3));
@@ -1721,7 +1531,7 @@ async function start() {
     const fp = punch.to(dash, 30, dt);
     arm = boom.to(
       (4.25 + speed * 0.095 + (locked ? 0.65 : 0) + spread) *
-        (tall() ? 1 : (pilot?.boom ?? 1)) +
+        (tall() ? 1 : (S.pilot?.boom ?? 1)) +
         pb -
         fp * 0.45,
       13,
@@ -1759,7 +1569,7 @@ async function start() {
       // studio-6
       if (S.attackTime < 1.9) S.attackTime = 0;
       S.life = Math.max(S.life, 50000);
-      invincible = Math.max(invincible, 0.5);
+      S.invincible = Math.max(S.invincible, 0.5);
       pos.set(studioSpot.x, pos.y, studioSpot.z);
     }
     if (studioView && !cut.active) studioView(dt, eye, focus, gameView); // studio-2
@@ -1870,8 +1680,8 @@ async function start() {
   let heroDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
-    pilot?.update(real);
-    stop = Math.max(0, stop - real);
+    S.pilot?.update(real);
+    S.stop = Math.max(0, S.stop - real);
     // Delay the second cut on the presentation clock, including impact hold.
     if (S.shatterIn > 0 && (S.shatterIn -= real) <= 0 && !boss.capturing())
       shatterBurst();
@@ -1882,11 +1692,11 @@ async function start() {
     kickX.step(real);
     kickY.step(real);
     fovKick.step(real);
-    if (stop > 0) recovery = 0;
+    if (S.stop > 0) recovery = 0;
     else recovery = Math.min(1, recovery + real / 0.045);
     slowAge += real;
     const base =
-      stop > 0
+      S.stop > 0
         ? 0
         : real *
           (0.35 + 0.65 * smooth(recovery, 0, 1)) *
@@ -1897,23 +1707,23 @@ async function start() {
       wdt = base * cut.world * (party.timeFreeze ? 0.04 : 1);
     heroDt = dt;
     for (const k in cd) cd[k as Key] = Math.max(0, cd[k as Key] - dt);
-    invincible = Math.max(0, invincible - dt);
+    S.invincible = Math.max(0, S.invincible - dt);
     chain = Math.max(0, chain - dt);
-    counter = Math.max(0, counter - dt);
-    flinch *= exp(-wdt * 9);
-    if (broken > 0) {
-      broken -= wdt;
-      if (broken <= 0) {
-        broken = 0;
-        vib = 100;
+    S.counter = Math.max(0, S.counter - dt);
+    S.flinch *= exp(-wdt * 9);
+    if (S.broken > 0) {
+      S.broken -= wdt;
+      if (S.broken <= 0) {
+        S.broken = 0;
+        S.vib = 100;
       }
     }
-    if (respawn > 0) {
-      respawn -= wdt;
-      if (respawn <= 0) {
+    if (S.respawn > 0) {
+      S.respawn -= wdt;
+      if (S.respawn <= 0) {
         S.life = 100000;
-        vib = 100;
-        broken = 0;
+        S.vib = 100;
+        S.broken = 0;
       }
     }
     // Defeated, it stays on screen only while the victory sequence dissolves it.
@@ -1925,13 +1735,13 @@ async function start() {
       .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
       .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
       .normalize();
-    if (pilot?.drive) move.copy(pilot.drive);
+    if (S.pilot?.drive) move.copy(S.pilot.drive);
     // The fox's chase intermission runs her up the bridge (src/foxchase.ts).
     if (fox?.drive) move.copy(fox.drive);
     if (demo) script(dt);
     if (busy() || boss.won) move.set(0, 0, 0);
     // Nothing reaches Rin while a sequence has the controls.
-    if (busy()) invincible = Math.max(invincible, 0.25);
+    if (busy()) S.invincible = Math.max(S.invincible, 0.25);
     if (held) {
       hold += real;
       if (hold >= 0.32 && (squad.active===1?party.ready():squad.active!==2&&(form.on||S.charge>=100))) {
@@ -1959,7 +1769,7 @@ async function start() {
       speed = party.speed;
       S.state = "Idle_Graceful";
       S.duration = 0;
-      heading = hero.rotation.y;
+      S.heading = hero.rotation.y;
       wasBusy = true;
       if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
@@ -1968,7 +1778,7 @@ async function start() {
       speed = 0;
       S.state = "Idle_Graceful";
       S.duration = 0;
-      heading = hero.rotation.y;
+      S.heading = hero.rotation.y;
       wasBusy = true;
       if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
@@ -1993,9 +1803,9 @@ async function start() {
       sample.serial,
       sample.p,
       speed,
-      flinch,
+      S.flinch,
       // A performed construct takes its pose from the control rig alone.
-      !!broken && !boss.performing,
+      !!S.broken && !boss.performing,
       wdt,
     );
     // The fox boss (when selected) performs the same fight clock as the construct.
@@ -2004,13 +1814,13 @@ async function start() {
       attackTime: S.attackTime,
       warning: !!warning(),
       parry: S.parry,
-      broken: broken > 0,
+      broken: S.broken > 0,
       life: S.life / 100000,
-      flinch,
+      flinch: S.flinch,
       phase: boss.phase,
       hero: pos,
       capturing: busy(),
-      invincible: invincible > 0,
+      invincible: S.invincible > 0,
       airborne: dodges.has(S.state) && S.duration > 0,
       body: hero,
     });
@@ -2080,13 +1890,13 @@ async function start() {
       enemy,
       locked,
       S.life,
-      vib,
-      hp,
+      S.vib,
+      S.hp,
       squad.active===1?Math.min(squad.heart,squad.cadence):squad.active===2?kaedeRig.s.gauge:S.charge,
       cd,
       boss.prompt > 0
         ? "F · FINISHER"
-        : broken
+        : S.broken
           ? "BREAK"
           : warning()
             ? S.parry
@@ -2096,7 +1906,7 @@ async function start() {
       squad.active===1?{energy:squad.energy,ready:party.ready(),context:squad.flight||party.ascendant}:undefined,
       squad.active===2?kaedeRig.s.gauge:undefined,
     );
-    party.members[squad.active].hp=hp
+    party.members[squad.active].hp=S.hp
     showRoster()
     if (query.has("teamQA")) {
       canvas.dataset.team = JSON.stringify({
@@ -2209,9 +2019,9 @@ async function start() {
   $("loading").remove();
   if (showcase) {
     // Mid-fight, a couple of seconds in, camera settled: then hand over.
-    pilot = autopilot(rig);
+    S.pilot = autopilot(rig);
     for (let i = 0; i < PREROLL * showcase.fps; i++) tick(1 / showcase.fps);
-    install(tick, pilot);
+    install(tick, S.pilot);
     canvas.dataset.ready = "true";
     return;
   }
@@ -2231,7 +2041,7 @@ async function start() {
         p: S.duration ? elapsed / S.duration : gaitP,
         serial,
         dt: heroDt,
-        stop,
+        stop: S.stop,
         speed,
         tip: tipNow,
       }),
@@ -2334,15 +2144,15 @@ async function start() {
             if (kind) {
               if (fox && fox.selected !== kind) fox.select(kind);
               studioSolo = false;
-              if (!test) toggleTest();
+              if (!S.test) toggleTest();
               S.attackTime = 0;
               S.life = 100000;
-              broken = 0;
+              S.broken = 0;
               // Twelve metres in front of it: out of the shot, out of reach.
               const d = tmp.subVectors(pos, target).setY(0);
               if (d.lengthSq() < 0.01) d.set(0, 0, 1);
               studioSpot.copy(target).addScaledVector(d.normalize(), 12);
-            } else if (test) toggleTest();
+            } else if (S.test) toggleTest();
           },
           attack(parryIt: boolean) {
             S.parry = parryIt;
