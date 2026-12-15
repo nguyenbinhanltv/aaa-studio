@@ -44,6 +44,16 @@ Original Tripo Smart Mesh P1 outputs were decoded for Blender 5.3, normalized to
 
 `npm run build` type-checks and bundles to dist. `node tests/stress.mjs` (after a build) fires Echo, Forte and Liberation on top of each other three times and fails on any frame over 17 ms. `node tools/capture.mjs <dir> [combo,run,dodge,resonance,echo,forte,liberation,intro,counter]` films each move at 20 % speed for review; `?rate=0.2` in the URL does the same by hand. `npm test` builds, launches a temporary Vite preview and runs the combat smoke test in installed Chrome via Playwright Core. The test reports animation-frame intervals, verifies defense outcomes and cooldowns, and checks for browser and HTTP errors. Performance depends on GPU, display refresh and resolution.
 
+## Maintenance
+
+- **History:** a local git repository (no remote) holds `src/`, `tools/`, `tests/`, `public/` and the docs. `work/`, `dist/`, `exports/`, `/assets/` and `*.blend` stay out of it (`.gitignore`).
+- **Shared files change through patches:** `tools/patches/wire-*.py` make exact text swaps, keep a backup in `work/kit/backup-*/`, and undo with `--remove`. Re-running one that is already in does nothing.
+- **Full test gate:** `bash work/cleanup/suite.sh <name> [build|nobuild]` type-checks, builds into `work/<name>` (not `dist/`), then runs combat-assets, smoke, team, dualform, kaede, kaede-step6 and cutscenes headless and muted. The log goes to `work/cleanup/<name>.log`. Wrap perf runs in `bash work/studio/locked.sh …`. One test run at a time on this machine.
+- **Load and frame probes:** `node work/cleanup/loadtime.mjs work/<name> [runs] [mbps]` (throttled cold load), `node work/cleanup/probe-frame.mjs [devUrl]` (shader programs linked mid-fight, texture uploads per frame; it should report 0 programs), `node work/cleanup/profile.mjs [devUrl]` (CPU self time per frame by file and function).
+- **Asset compression** (`node tools/optimize-assets.mjs`, `--check`, `--remove`): only colour textures become WebP. Do not quantize positions or run gltfpack/meshopt on the character, weapon or VFX models: shaders read `position` in metres and the custom `_CORE`/`_FINISH` attributes, and those tools break them without any error. `index.html` preloads the big GLBs.
+- **Warm-up:** every material is compiled under the loading screen (`render.ts warmup()` also compiles hidden objects; each character and effect module has `warm(on)`). Give a new effect or character a `warm()` and check it with `probe-frame.mjs`.
+- **Where work stands:** `SESSION-STATE.md` (decisions, what shipped, what is open) and `work/cleanup/PLAN.md` (the clean-up plan and its progress).
+
 ## Visual and motion overhaul
 
 - `grove.ts` builds instanced leaf clusters, shadow casters, wind-driven grass, and falling leaves. Dashes and shockwaves feed a four-event disturbance buffer. `world.ts` handles atmospheric depth, stone wear, sunlight and the engraved floor.

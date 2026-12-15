@@ -37,21 +37,7 @@ const PREMULTIPLIED = {
   blendDst: T.OneMinusSrcAlphaFactor,
 } as const
 
-type VolleySword = {
-  mesh: T.Mesh
-  trailA: T.Mesh
-  trailB: T.Mesh
-  active: boolean
-  pierced: boolean
-  t: number
-  dur: number
-  p0: T.Vector3
-  ctrl: T.Vector3
-  p1: T.Vector3
-  rain: boolean
-  streak: boolean
-  scaleMul: number
-}
+// cleanup-r3: VolleySword type removed (the old volley pool, see below)
 
 type PierceSlot = {
   mesh: T.Mesh
@@ -169,74 +155,8 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
     return m
   })
 
-  // Tapered cross-ribbon energy + gold-spark trail behind volley/rain flying swords
-  const trailGeo = new T.PlaneGeometry(0.16, 1.95, 1, 8)
-  trailGeo.translate(0, -0.88, 0)
-  const trailMat = new T.ShaderMaterial({
-    ...PREMULTIPLIED,
-    uniforms: { time: timeU },
-    vertexShader: `
-      varying vec2 v;
-      void main() {
-        v = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader:
-      GLSL_NOISE +
-      `
-      uniform float time;
-      varying vec2 v;
-      void main() {
-        float taper = mix(0.22, 1.0, pow(v.y, 0.55));
-        float x = 1.0 - abs(v.x - 0.5) * 2.0 / max(taper, 0.05);
-        if (x <= 0.0) discard;
-        float tailN = qFbm(vec2(v.x * 4.0, v.y * 8.0 - time * 14.0));
-        float erosion = smoothstep(0.0, 0.42, v.y + (tailN - 0.5) * 0.26) * (1.0 - smoothstep(0.90, 1.0, v.y));
-        float core = pow(x, 2.4);
-        float wing = pow(x, 1.25);
-        float spark = smoothstep(0.76, 0.96, qNoise(vec2(v.x * 16.0, v.y * 28.0 - time * 26.0))) * smoothstep(0.15, 0.75, v.y);
-
-        vec3 ink = vec3(0.015, 0.06, 0.09);
-        vec3 cyan = vec3(0.18, 0.96, 0.92);
-        vec3 white = vec3(0.96, 1.0, 1.0);
-        vec3 gold = vec3(1.0, 0.83, 0.47);
-
-        vec3 rgb = mix(cyan, white, core * 0.78) * wing * 1.55 + gold * spark * 1.65;
-        float inkA = smoothstep(0.05, 0.55, wing) * (1.0 - core * 0.7) * erosion * 0.42;
-        gl_FragColor = vec4(ink * inkA + rgb * erosion, inkA);
-      }`,
-  })
-
-  // Pooled Darting Volley / Sky Rain / Converging Streak Spectral Swords (18 slots)
-  const volleys: VolleySword[] = Array.from({ length: 18 }, () => {
-    const mesh = new T.Mesh(spectralGeo, spectralMat)
-    const trailA = new T.Mesh(trailGeo, trailMat)
-    const trailB = new T.Mesh(trailGeo, trailMat)
-    trailB.rotation.y = Math.PI / 2
-    mesh.add(trailA, trailB)
-    mesh.frustumCulled = false
-    trailA.frustumCulled = false
-    trailB.frustumCulled = false
-    mesh.visible = false
-    mesh.renderOrder = 8
-    root.add(mesh)
-    return {
-      mesh,
-      trailA,
-      trailB,
-      active: false,
-      pierced: false,
-      t: 0,
-      dur: 0.42,
-      p0: new V(),
-      ctrl: new V(),
-      p1: new V(),
-      rain: false,
-      streak: false,
-      scaleMul: 1,
-    }
-  })
-  let volleyCursor = 0
+  // cleanup-r3: the 18-sword volley pool and its ribbon trail are gone. src/qingswarm.ts draws
+  // Qingxiao's volleys, rain and streaks (team.ts swarm.volley/rain/streak); nothing called these.
 
   // Crystalline Pierce Burst Pool (10 slots triggered on flying-sword impacts)
   const pierceGeo = new T.PlaneGeometry(1.75, 1.75)
@@ -775,72 +695,7 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
     convergence.visible = true
   }
 
-  function launchVolley(from: T.Vector3, to: T.Vector3, count = 3, spread = 1.85) {
-    tmpDir.subVectors(to, from).setY(0).normalize()
-    if (tmpDir.lengthSq() < 0.01) tmpDir.copy(FWD)
-    sideDir.set(-tmpDir.z, 0, tmpDir.x)
-    for (let i = 0; i < count; i++) {
-      const v = volleys[volleyCursor++ % volleys.length]
-      const k = count === 1 ? 0 : (i / (count - 1)) * 2 - 1
-      v.active = true
-      v.pierced = false
-      v.rain = false
-      v.streak = false
-      v.scaleMul = 1.02
-      v.t = -i * 0.038
-      v.dur = 0.32
-      v.p0
-        .copy(from)
-        .addScaledVector(sideDir, k * 1.05)
-        .add(tmpA.set(0, 1.48 + (1 - Math.abs(k)) * 0.42, 0))
-      v.ctrl
-        .lerpVectors(v.p0, to, 0.46)
-        .addScaledVector(sideDir, k * spread * 1.18)
-        .add(tmpA.set(0, 0.85 + Math.abs(k) * 0.52, 0))
-      v.p1.copy(to).addScaledVector(tmpDir, 0.72).add(tmpA.set(0, 1.18 + k * 0.28, 0))
-      v.mesh.visible = true
-    }
-  }
-
-  /** High-speed crisscrossing flying-sword streak slicing straight through the boss (Billows Stage B). */
-  function launchConvergingSlash(target: T.Vector3, index: number) {
-    const v = volleys[volleyCursor++ % volleys.length]
-    const ang = index * 2.18 + 0.45
-    const elev = 1.35 + ((index % 3) - 1) * 0.65
-    const dist = 5.4
-    v.active = true
-    v.pierced = false
-    v.rain = false
-    v.streak = true
-    v.scaleMul = 1.35
-    v.t = 0
-    v.dur = 0.20
-    v.p0.set(target.x + Math.cos(ang) * dist, Math.max(0.8, 1.9 + elev), target.z + Math.sin(ang) * dist)
-    v.ctrl.set(target.x + Math.cos(ang + 0.35) * 1.1, 1.35, target.z + Math.sin(ang + 0.35) * 1.1)
-    v.p1.set(target.x - Math.cos(ang) * dist * 0.82, Math.max(0.45, 1.15 - elev * 0.45), target.z - Math.sin(ang) * dist * 0.82)
-    v.mesh.visible = true
-  }
-
-  /** Cascading barrage of 12 giant translucent cyan flying swords plunging from the sky (Heaven's Reckoning). */
-  function launchRain(target: T.Vector3, count = 12) {
-    const n = Math.min(count, volleys.length)
-    for (let i = 0; i < n; i++) {
-      const v = volleys[volleyCursor++ % volleys.length]
-      const ang = (i / n) * Math.PI * 2 + (i % 2) * 0.22
-      const rad = 1.45 + (i % 3) * 0.95
-      v.active = true
-      v.pierced = false
-      v.rain = true
-      v.streak = false
-      v.scaleMul = i === 0 ? 1.85 : 1.48
-      v.t = -i * 0.022
-      v.dur = 0.38
-      v.p0.set(target.x + Math.cos(ang) * rad * 1.2, 8.2 + (i % 3) * 1.1, target.z + Math.sin(ang) * rad * 1.2)
-      v.ctrl.set(target.x + Math.cos(ang) * rad * 0.5, 4.1, target.z + Math.sin(ang) * rad * 0.5)
-      v.p1.set(target.x + Math.cos(ang) * (i === 0 ? 0.08 : 0.68), 0.08, target.z + Math.sin(ang) * (i === 0 ? 0.08 : 0.68))
-      v.mesh.visible = true
-    }
-  }
+  // cleanup-r3: launchVolley / launchConvergingSlash / launchRain removed (never called)
 
   function fireColossalBeam(origin: T.Vector3, target: T.Vector3) {
     beamT = 0
@@ -940,44 +795,7 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
       }
     }
 
-    // 2. Update Darting Volley / Rain / Converging Streak Spectral Swords
-    for (const v of volleys) {
-      if (!v.active) continue
-      v.t += dt
-      if (v.t < 0) {
-        v.mesh.visible = false
-        continue
-      }
-      const u = v.t / v.dur
-      if (u >= 1) {
-        v.active = false
-        v.mesh.visible = false
-        continue
-      }
-      v.mesh.visible = true
-      const inv = 1 - u
-      tmpA.copy(v.p0).multiplyScalar(inv * inv)
-      tmpA.addScaledVector(v.ctrl, 2 * inv * u)
-      tmpA.addScaledVector(v.p1, u * u)
-      v.mesh.position.copy(tmpA)
-
-      tmpB.copy(v.ctrl).sub(v.p0).multiplyScalar(2 * inv)
-      tmpC.copy(v.p1).sub(v.ctrl).multiplyScalar(2 * u)
-      tmpDir.addVectors(tmpB, tmpC).normalize()
-      if (tmpDir.lengthSq() > 0.001) {
-        tmpQ.setFromUnitVectors(UP, tmpDir)
-        v.mesh.quaternion.copy(tmpQ)
-      }
-      const s = v.scaleMul * (1 - 0.14 * u)
-      v.mesh.scale.setScalar(s)
-
-      // Trigger crystalline pierce burst as the sword strikes the target!
-      const impactGate = v.streak ? 0.48 : 0.88
-      if (!v.pierced && u >= impactGate) {
-        v.pierced = true
-        spawnPierce(tmpA, v.rain ? 1.85 : v.streak ? 1.65 : 1.15)
-      }
-    }
+    // 2. cleanup-r3: the old volley update loop was here
 
     // 3. Update Crystalline Pierce Bursts (billboarded to camera)
     for (const p of pierces) {
@@ -1076,10 +894,6 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
 
   function clear() {
     for (const m of fanSwords) m.visible = false
-    for (const v of volleys) {
-      v.active = false
-      v.mesh.visible = false
-    }
     for (const p of pierces) {
       p.t = 99
       p.mesh.visible = false
@@ -1103,7 +917,6 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
 
   function warm(on: boolean) {
     fanSwords[0].visible = on
-    volleys[0].mesh.visible = on
     pierces[0].mesh.visible = on
     pierces[0].mat.uniforms.prog.value = on ? 0.35 : 0
     runes[0].mesh.visible = on
@@ -1127,9 +940,6 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
     spawnRipple,
     spawnPierce,
     fireConvergence,
-    launchVolley,
-    launchConvergingSlash,
-    launchRain,
     fireColossalBeam,
     handOver,
     update,

@@ -7,7 +7,8 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 ## 1. Dự án
 
 - `D:\METAGRIT\aaa-game-threejs` — "Vesper • Resonance Training", Three.js 0.180 / Vite 7 / TS 5.9. Hai nhân vật chơi được: Rin và Qingxiao (user gọi là "Xiao"), đánh với boss.
-- **Không có git.** Không revert được gì; mọi thay đổi lớn phải tự backup trước (xem mục 6).
+- **Có git cục bộ từ 15-12** (không có remote; user duyệt ở đợt dọn dẹp `work/cleanup/PLAN.md`). Git theo dõi `src/`, `tools/`, `tests/`, `public/` và tài liệu; `work/`, `dist/`, `exports/` thì không. Quy ước vẫn giữ: sửa file chung qua `tools/patches/wire-*.py` có backup và `--remove` (xem mục 6). Chỉ commit file của mình; các agent khác có thể đang sửa dở.
+- **Đợt dọn dẹp + tối ưu (15–16/12):** tiến độ và số đo trong `work/cleanup/PLAN.md`; cách chạy bộ test đầy đủ và các công cụ đo ở README mục "Maintenance".
 - Nhiều agent cùng sửa một thư mục: Claude (session này và session vũ khí/boss cáo), Codex, AGY (Antigravity). Không ghi đè cả file của người khác, không restore cả file.
 - User làm việc bằng tiếng Việt.
 
