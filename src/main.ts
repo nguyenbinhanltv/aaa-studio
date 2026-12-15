@@ -1838,6 +1838,20 @@ async function start() {
     (window as unknown as { __cutin: unknown }).__cutin = cutin;
   requestAnimationFrame(loop);
   canvas.dataset.ready = "true";
+  // studio-8: a full-Concerto entrance needs someone to swap from: out for two
+  // frames, unseen, and back in. Anything else asked of the stage ends it first.
+  let entrant = -1;
+  function enterNow() {
+    if (entrant < 0) return;
+    const to = entrant;
+    entrant = -1;
+    party.settle();
+    party.members[squad.active].concerto = 100;
+    squad.swap = 0;
+    swap(to);
+    S.locked = false;
+    hero.visible = true;
+  }
   // studio-2: the studio shell, loaded only on /studio.
   if (studioPage)
     void import("./studio/studio")
@@ -1852,7 +1866,9 @@ async function start() {
           active: () => squad.active,
           form: () => form.s.form,
           pick(index: number, sovereign: boolean) {
+            enterNow();
             if (squad.active !== index) {
+              party.members[squad.active].concerto = 0;
               squad.swap = 0;
               swap(index);
             }
@@ -1865,7 +1881,9 @@ async function start() {
           },
           // studio-7: the fighter stands there clean: no swap's burst, no form or flight left from the last move.
           settle() {
+            enterNow();
             party.settle();
+            kaedeRig.settle();
             fx.clear();
             vfx.clear();
             kit.clear();
@@ -1882,6 +1900,10 @@ async function start() {
           clip() {
             // studio-4: Qingxiao's own action clock, when she is acting.
             const q = squad.active === 1 ? party.action : null;
+            if (squad.active === 2) {
+              const a = kaedeRig.s.act;
+              return a ? { name: a.clip, t: a.t, dur: a.dur } : { name: String(kaedeRig.clip) };
+            }
             return squad.active === 1
               ? q
                 ? { name: String(q.clip), t: q.t, dur: q.duration }
@@ -1889,16 +1911,18 @@ async function start() {
               : { name: S.state, t: S.duration ? S.elapsed : undefined, dur: S.duration || undefined };
           },
           clips: () =>
-            squad.active === 1
-              ? Object.entries(party.meta).map(([name, m]) => ({ name, dur: m.duration }))
+            squad.active
+              ? Object.entries(squad.active === 1 ? party.meta : kaedeRig.meta).map(([name, m]) => ({ name, dur: m.duration }))
               : (Object.keys(clipInfo) as Pose[]).map((name) => ({ name, dur: clipInfo[name].duration })),
           playClip(name: string) {
             if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
+            else if (squad.active === 2) kaedeRig.preview(name as Parameters<typeof kaedeRig.preview>[0]);
             else begin(name as Pose);
             studioAnchor.copy(pos);
           },
           seek(t: number) {
             if (squad.active === 0) S.elapsed = t;
+            else if (squad.active === 2) kaedeRig.seek(t);
             else if (party.action) party.action.t = t;
           },
           inPlace(on: boolean) {
@@ -1909,6 +1933,8 @@ async function start() {
           press(a: string) {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
+            if (a === "R" && squad.active === 2) kaedeRig.s.gauge = 100;
+            if (a === "Space") return void (squad.active === 2 && kaedeRig.input("Space", move, false));
             // studio-7: the attack that answers a perfect dodge.
             if (a === "counter") {
               S.counter = 1.6;
@@ -1916,6 +1942,21 @@ async function start() {
             }
             press(a as Action);
           },
+          // studio-8: the active fighter comes in on a full Concerto.
+          entrance() {
+            enterNow();
+            const to = squad.active;
+            party.members[to].concerto = 0;
+            squad.swap = 0;
+            swap(to ? 0 : 1);
+            if (squad.active === to) return;
+            entrant = to;
+            hero.visible = false;
+            party.settle();
+            kaedeRig.settle();
+            requestAnimationFrame(() => requestAnimationFrame(enterNow));
+          },
+          scythe: () => kaedeRig.scythe(),
           // studio-6: bosses.
           boss(kind: "tacet" | "fox" | null) {
             studioBoss = !!kind;

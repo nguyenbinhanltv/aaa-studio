@@ -677,6 +677,13 @@ html:not(.studio-backdrop) #studio .st-find {
   #studio .st-tree {
     max-height: calc(100vh - 92px);
   }
+  #studio .st-item {
+    padding-block: 1px;
+    line-height: 1.15;
+  }
+  #studio .st-group {
+    padding-top: 5px;
+  }
 }
 
 /* In the arena the fight's own bottom row stands above the studio's bar. */

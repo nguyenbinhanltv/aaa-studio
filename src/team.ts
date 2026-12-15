@@ -466,6 +466,11 @@ export function team(
     s.trans = s.flight = false
     s.steps = s.ground = s.air = s.alt = 0
     drawnIdleLeft = 0
+    s.aura = s.clarity = s.shadows = s.erosion = 0
+    if (s.manifest) {
+      s.manifest = 0
+      palette()
+    }
     avatar.undepart()
     xianxia.clear()
     swarm.clear()

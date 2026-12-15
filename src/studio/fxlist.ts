@@ -13,6 +13,8 @@ export interface FxHost {
   foxAttack(name: string, parry: boolean): void;
   /** One of the construct's strikes: parried (gold) or dodged (red). */
   strike(parry: boolean): void;
+  /** The fighter comes in on a full Concerto. */
+  entrance(): void;
 }
 type Step = [at: number, run: (h: FxHost) => void];
 export interface Fx {
@@ -21,6 +23,8 @@ export interface Fx {
   /** What the player does to get it. */
   how: string;
   steps: Step[];
+  /** Needs the target out: it plays round it, or only counts when it lands. */
+  target?: boolean;
   /** Puts Rin into the Sovereign form (the studio follows). */
   toSovereign?: boolean;
 }
@@ -28,10 +32,17 @@ export interface Fx {
 const tap = (a: string, at = 0): Step => [at, (h) => h.press(a)];
 const string = (n: number): Step[] => [[0, (h) => h.string(n)]];
 
+const concerto: Fx = {
+  id: "concerto",
+  name: "Ra sân (Concerto đầy)",
+  how: "Đổi sang khi Concerto của người trước đầy",
+  steps: [[0, (h) => h.entrance()]],
+};
+
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
 const scene = (name: string): Step[] => [[0, (h) => h.click(`scene-${name}`)]];
 
-export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
+export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet", Fx[]> = {
   rin: [
     { id: "chain", name: "Chuỗi đánh thường 1→4", how: "Chuột trái ×4", steps: [[0, (h) => h.preview("chain")]] },
     { id: "E", name: "Rift Dash (Resonance)", how: "E", steps: [tap("E")] },
@@ -39,7 +50,8 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
     { id: "F", name: "Forte (thanh nạp đầy)", how: "F", steps: [tap("F")] },
     { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [[0, (h) => h.preview("counter")]] },
     { id: "parry", name: "Đỡ đòn", how: "Chuột trái đúng nhịp", steps: [[0, (h) => h.preview("parry")]] },
-    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]] },
+    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]], target: true },
+    concerto,
     {
       id: "transform",
       name: "Biến hình Sovereign (cảnh)",
@@ -71,6 +83,14 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
       how: "F khi Qin Heart + Cadence đầy",
       steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05)],
     },
+    {
+      id: "trans",
+      name: "Chuỗi Ephemeral 1→4",
+      how: "Chuột trái ×4 sau Heavy Stringblade",
+      steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05), [0.3, (h) => h.string(4)]],
+      target: true,
+    },
+    concerto,
     { id: "dodge", name: "Né + phản đòn", how: "Né đúng nhịp rồi chuột trái", steps: [tap("Shift"), tap("counter", 0.32)] },
     { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.click("fly")]] },
     {
@@ -79,6 +99,15 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
       how: "R khi đầy năng lượng",
       steps: [[0, (h) => h.click("fillEnergy")], tap("R", 0.05)],
     },
+  ],
+  kaede: [
+    { id: "chain", name: "Chuỗi lưỡi hái 1→4", how: "Chuột trái ×4", steps: string(4) },
+    { id: "E", name: "Đòn nặng", how: "E", steps: [tap("E")] },
+    { id: "Q", name: "Echo (Q)", how: "Q", steps: [tap("Q")] },
+    { id: "R", name: "Crimson Harvest (tuyệt kỹ)", how: "R khi thanh Resonance đầy", steps: [tap("R")] },
+    { id: "dodge", name: "Né (để lại dư ảnh)", how: "Shift", steps: [tap("Shift")] },
+    { id: "jump", name: "Nhảy và tiếp đất", how: "Space", steps: [tap("Space")] },
+    concerto,
   ],
   suhsin: [
     { id: "claw", name: "Claw Arc (đỡ được)", how: "Đòn vàng", steps: foxAttack("Fox_Claw_Arc", true) },

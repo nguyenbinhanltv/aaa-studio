@@ -23,13 +23,14 @@ const report = {}
 // A new entry in src/studio/fxlist.ts has to be added here.
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
-  rin: { chain: four('Katana_Combo_'), E: 'Skill_Resonance', Q: echo, F: 'Katana_Heavy', dodge: 'Dodge_Counter', parry: 'Parry_Deflect', blades: { blades: 3 }, transform: 'Transform_In_Cine' },
+  rin: { chain: four('Katana_Combo_'), E: 'Skill_Resonance', Q: echo, F: 'Katana_Heavy', dodge: 'Dodge_Counter', parry: 'Parry_Deflect', blades: { blades: 3 }, concerto: 'Dodge_Counter', transform: 'Transform_In_Cine' },
   sov: { chain: four('Sov_Combo_'), E: 'Sov_Maelstrom', Q: echo, F: 'Sov_Lunge', dodge: 'Dodge_Forward', skyrend: 'Skyrend' },
-  qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
+  qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
+  kaede: { chain: four('Scythe_'), E: 'Scythe_Heavy', Q: echo, R: 'Scythe_4', dodge: 'Dodge_Back', jump: ['Jump', 'Land'], concerto: 'Scythe_Heavy' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge', intro: { scene: 'intro' }, phase2: { scene: 'phase2' }, clash: { scene: 'clash' }, victory: { scene: 'victory' } },
 }
-const ITEMS = ['rin', 'sov', 'qing', 'suhsin', 'colossus', 'tacet', 'w:katana', 'w:saya', 'w:great', 'w:greatSheath', 'w:echo', 'w:jian', 'w:jianSheath', 'w:jianSmall']
+const ITEMS = ['rin', 'sov', 'qing', 'kaede', 'suhsin', 'colossus', 'tacet', 'w:katana', 'w:saya', 'w:great', 'w:greatSheath', 'w:echo', 'w:jian', 'w:jianSheath', 'w:jianSmall', 'w:scythe']
 
 async function open(url, width = 1366, height = 768) {
   const page = await browser.newPage({ viewport: { width, height } })
@@ -118,7 +119,7 @@ try {
     const s = await page.evaluate(() => ({ stand: window.__studio.weapon(), giant: window.__fox.colossal.visible, active: window.__studio.state().active, form: window.__studio.state().form }))
     assert.equal(s.stand.visible, id[0] === 'w', 'weapon stand, on ' + id)
     assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
-    if (id === 'qing') assert.equal(s.active, 1, 'Qingxiao is not out')
+    if (id === 'qing' || id === 'kaede') assert.equal(s.active, id === 'qing' ? 1 : 2, 'not out: ' + id)
     if (id === 'rin' || id === 'sov') assert.deepEqual([s.active, s.form], [0, +(id === 'sov')], 'wrong fighter: ' + id)
     await shot(page, 'item-' + id)
   }
@@ -130,10 +131,11 @@ try {
     assert.deepEqual(await page.$$eval('.st-fx', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
     // The strings again with the target out: its hitstop slows them.
     const runs = Object.entries(want)
-    if (id === 'rin' || id === 'sov' || id === 'qing') runs.push(['chain', want.chain, true])
+    if (id === 'rin' || id === 'sov' || id === 'qing' || id === 'kaede') runs.push(['chain', want.chain, true])
     for (const [f, w, dummy] of runs) {
       await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
       await choose(id, 500)
+      if (!dummy) assert(!(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on'))), 'the target an entry brought out stays, before ' + f)
       const got = await page.evaluate(async ([f, w]) => {
         const c = document.querySelector('canvas'), clips = new Set(), from = window.__studio.now().name, t0 = performance.now()
         const boss = () => (window.__studio.state().item === 'suhsin' ? window.__fox.state().clip : window.__studio.now().name)
@@ -152,6 +154,8 @@ try {
       }, [f, w])
       assert(got.ok, `${id} ${f}${dummy ? ' on the target' : ''} did not show ${JSON.stringify(w)}: ${JSON.stringify(got)}`)
       report.vfx++
+      if (f === 'blades' || f === 'trans') assert(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on')), f + ' plays without its target')
+      if (f === 'concerto') assert.deepEqual(await page.evaluate(() => [window.__studio.state().active, window.__studio.state().item]), [{ rin: 0, qing: 1, kaede: 2 }[id], id], 'the entrance leaves someone else out')
       await wait(350)
       await shot(page, `fx-${id}-${f}`)
       if (w.scene) {
@@ -178,7 +182,7 @@ try {
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  for (const [id, clip, least] of [['rin', 'Combo_3', 55], ['qing', 'Stringblade_2', 40], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
+  for (const [id, clip, least] of [['rin', 'Combo_3', 55], ['qing', 'Stringblade_2', 40], ['kaede', 'Scythe_2', 20], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
     await choose(id)
     const n = await page.locator('.st-clip').count()
     assert(n >= least, `${id}: ${n} clips`)
@@ -204,6 +208,29 @@ try {
   await page.click('.st-timeline [data-act="still"]')
   await page.evaluate(() => window.__studio.tl.pick('Combo_1')); await wait(1600)
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Combo_1', 'a clip does not loop')
+
+  // Kaede's clips: a loop keeps going round, a frame looks the same however it was reached, and nothing is hit.
+  await choose('kaede')
+  await page.evaluate(() => window.__studio.tl.pick('Run_Loop')); await wait(1700)
+  const run = await page.evaluate(() => window.__studio.now())
+  assert(run.name === 'Run_Loop' && run.t < run.dur, 'Run_Loop: ' + JSON.stringify(run))
+  const pose = async (from, to) => {
+    await page.evaluate((from) => { window.__studio.tl.pick('Scythe_3'); window.__studio.tl.seek(from) }, from); await wait(120)
+    await page.evaluate((to) => window.__studio.tl.seek(to), to); await wait(120)
+    return page.evaluate(() => { const k = window.__qingQA.kaede; k.tip.updateWorldMatrix(true, false); return [12, 13, 14].map((i) => k.tip.matrixWorld.elements[i]) })
+  }
+  const [one, two, other] = [await pose(0.05, 0.6), await pose(1.1, 0.6), await pose(0.6, 0.05)]
+  const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
+  assert(apart(one, two) < 0.02, `one frame, two poses: ${one} and ${two}`)
+  assert(apart(one, other) > 0.3, `two frames, one pose: ${one} and ${other}`)
+  await choose('rin')
+
+  // 1, 2 and 3 choose in the tree, from a weapon or a boss too.
+  for (const [from, k, to, active] of [['w:scythe', '3', 'kaede', 2], ['suhsin', '2', 'qing', 1], ['kaede', '1', 'rin', 0]]) {
+    await choose(from); await key(k); await wait(500)
+    const s = await state()
+    assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `${k} on ${from}`)
+  }
 
   // Notes: write on a frame, come back to it, the answer, OK.
   const saved = () => JSON.parse(fs.readFileSync(path.join(notesDir, 'notes.json'), 'utf-8'))

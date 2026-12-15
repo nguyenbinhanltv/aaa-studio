@@ -26,11 +26,11 @@ export interface StudioHost {
   head(): T.Object3D;
   /** The Torii arena's own objects. */
   arena: T.Object3D[];
-  /** Who is out: 0 Rin, 1 Qingxiao. */
+  /** Who is out: 0 Rin, 1 Qingxiao, 2 Kaede. */
   active(): number;
   /** Rin's form: 0 base, 1 Sovereign. */
   form(): number;
-  /** Put a fighter out (0 Rin, 1 Qingxiao) and, for Rin, hold a form. */
+  /** Put a fighter out and, for Rin, hold a form. */
   pick(index: number, sovereign: boolean): void;
   /** Stand the fighter clean: no effects, flight or Transcendence left from before. */
   settle(): void;
@@ -56,6 +56,10 @@ export interface StudioHost {
   press(a: string): void;
   /** Stand the construct in front of the fighter as a target. */
   dummy(on: boolean): void;
+  /** The active fighter comes in on a full Concerto. */
+  entrance(): void;
+  /** Kaede's scythe alone, for the weapon stand. */
+  scythe(): T.Object3D;
   /** Boss mode: show this boss alone (the fighter stands back), or end it. */
   boss(kind: "tacet" | "fox" | null): void;
   /** Start one attack of the boss's fight clock: parried (gold) or dodged (red). */
@@ -72,7 +76,7 @@ export interface StudioHost {
   rematch(): void;
 }
 
-type ItemId = "rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
+type ItemId = "rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -85,11 +89,14 @@ const ITEMS: Item[] = [
   { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", box: [0, 1.66, 1.4] },
   { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", box: [0, 1.66, 1.4] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
+  { id: "kaede", group: "Nhân vật", name: "Kaede", sub: "Lưỡi hái", box: [0, 2.15, 3.7] }, // her scythe stands over her shoulder
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", box: [0.2, 2.4, 2.2] },
 ];
 for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
+// Keys 1, 2, 3: the game's squad order.
+const SQUAD: ItemId[] = ["rin", "qing", "kaede"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
@@ -130,7 +137,7 @@ export function mount(host: StudioHost) {
     between = new T.Vector3();
   const isBoss = (it = item) => BOSSES.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
-  const stand = weaponStand(host.scene);
+  const stand = weaponStand(host.scene, host.scythe);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
@@ -158,7 +165,7 @@ export function mount(host: StudioHost) {
       return headAt.y + (host.active() ? 0.13 : 0.06);
     },
     box() {
-      if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: 0.5 };
+      if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
       const [low, high, wide] = item.box;
       // With the target dummy out, stand back to see both.
       return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
@@ -228,7 +235,16 @@ export function mount(host: StudioHost) {
         return;
       }
       // Nothing reaches the stage from behind a card.
-      if (guide.shown || notes.writing) e.stopImmediatePropagation();
+      if (guide.shown || notes.writing) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      // The game would swap fighters behind the tree's back. (Shift+2, Shift+3: cutscenes.)
+      const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code);
+      if (n >= 0 && !e.shiftKey && !host.busy()) {
+        take();
+        if (!e.repeat && item.id !== SQUAD[n]) choose(ITEMS.find((i) => i.id === SQUAD[n])!);
+      }
     },
     true,
   );
@@ -424,7 +440,15 @@ export function mount(host: StudioHost) {
 
   // ---- VFX ------------------------------------------------------------------
   let lastFx: Fx | null = null,
-    dummyOn = false;
+    dummyOn = false,
+    // The user's own choice; an entry that needs the target brings it out for itself.
+    wanted = false;
+  function setDummy(on: boolean) {
+    if (on === dummyOn) return;
+    dummyOn = on;
+    host.dummy(on);
+    clean();
+  }
   const timers: number[] = [];
   const fxHost = {
     press: host.press,
@@ -452,6 +476,7 @@ export function mount(host: StudioHost) {
       beat();
     },
     preview: host.preview,
+    entrance: host.entrance,
     foxAttack(name: string, parry: boolean) {
       fox()?.studio.pose(null);
       fox()?.studio.next(name);
@@ -474,6 +499,7 @@ export function mount(host: StudioHost) {
     if (!isBoss() && !weaponOf()) {
       host.preview("idle");
       host.settle();
+      setDummy(wanted || !!f.target);
     }
     // The move plays on its own: no clip held or looped over it.
     if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
@@ -512,8 +538,8 @@ export function mount(host: StudioHost) {
   }
   again.onclick = () => lastFx && runFx(lastFx);
   target.onclick = () => {
-    dummyOn = !dummyOn;
-    host.dummy(dummyOn);
+    wanted = !dummyOn;
+    setDummy(wanted);
     drawFx();
   };
 
@@ -594,13 +620,15 @@ export function mount(host: StudioHost) {
         return;
       }
       clean();
-      host.pick(it.id === "qing" ? 1 : 0, it.id === "sov");
+      host.pick(Math.max(0, SQUAD.indexOf(it.id)), it.id === "sov");
       host.preview("idle");
       host.settle();
     }
     tl?.reset();
     lastFx = null;
-    if (dummyOn && !isBoss()) host.dummy(true);
+    dummyOn = wanted && !isBoss();
+    if (!isBoss()) host.dummy(dummyOn);
+    clean();
     drawFx();
     cam.setShot(cam.shot === "back" ? "back" : cam.shot);
     sync();
@@ -640,7 +668,7 @@ export function mount(host: StudioHost) {
           setBackdrop(n.backdrop);
         }
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
-        if (n.clip && n.clip !== "Idle_Graceful" && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
+        if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
         sync();
         toast("Về chỗ ghi chú " + n.id);
       },
@@ -668,8 +696,8 @@ export function mount(host: StudioHost) {
         return !!f;
       },
       dummy: (on: boolean) => {
-        dummyOn = on;
-        host.dummy(on);
+        wanted = on;
+        setDummy(on);
         drawFx();
       },
       spin: (on: boolean) => ((cam.spin = on), sync()),

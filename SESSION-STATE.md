@@ -42,8 +42,8 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 
 - **Studio `/studio`** (15-12, xong cả 9 bước của PLAN.md):
   - Mở `http://localhost:5173/studio` (dev) hoặc `/studio` trong bản build; `?studio` cũng được. Cách dùng: `work/studio/HUONG-DAN.md`.
-  - Có: nhân vật (Rin, Sovereign, Qingxiao: clip, thanh thời gian kéo từng frame, VFX từng chiêu, hình nộm); boss (Suhsin 7 clip + 4 đòn, dạng khổng lồ 3 clip, Tacet Construct 2 đòn + 4 cutscene); 8 vũ khí trên bàn xem; ghi chú có ảnh (phím N).
-  - Mã: `src/studio/*` (studio.ts, camera.ts, stage.ts, notes.ts, timeline.ts, fxlist.ts, weapons.ts, guide.ts, toast.ts, tree.ts, words.ts, studio.css; nâng cấp theo `work/studio/PLAN-3.md`, xong bước 1–5 ngày 16-12), `tools/vite-studio-notes.ts`, `tools/studio-notes-core.mjs`, CLI `node tools/studio-note.mjs list|set`. Nối vào game qua `tools/patches/wire-studio.py`, `-2` … `-6` (sửa `src/main.ts`, `src/team.ts`, `src/foxboss.ts`, `src/style.css`, `index.html`, `vite.config.ts`, `tests/smoke.mjs`, `tests/cutscenes.mjs`).
+  - Có: nhân vật (Rin, Sovereign, Qingxiao, Kaede: clip, thanh thời gian kéo từng frame, VFX từng chiêu, hình nộm); boss (Suhsin 7 clip + 4 đòn, dạng khổng lồ 3 clip, Tacet Construct 2 đòn + 4 cutscene); 9 vũ khí trên bàn xem; ghi chú có ảnh (phím N).
+  - Mã: `src/studio/*` (studio.ts, camera.ts, stage.ts, notes.ts, timeline.ts, fxlist.ts, weapons.ts, guide.ts, toast.ts, tree.ts, words.ts, studio.css; nâng cấp theo `work/studio/PLAN-3.md`, xong bước 1–6 ngày 16-12), `tools/vite-studio-notes.ts`, `tools/studio-notes-core.mjs`, CLI `node tools/studio-note.mjs list|set`. Nối vào game qua `tools/patches/wire-studio.py`, `-2` … `-6` (sửa `src/main.ts`, `src/team.ts`, `src/foxboss.ts`, `src/style.css`, `index.html`, `vite.config.ts`, `tests/smoke.mjs`, `tests/cutscenes.mjs`).
   - Game ở `/`: không tải mã studio (chunk `studio-*.js` 28 KB riêng), ẩn bảng dev và phím dev (T, I, X, B, ⇧2, 3, 4, C). `?qa`, `?teamQA`, `?formQA` vẫn bật lại.
   - Ghi chú của user nằm ở `work/studio/notes/` (`notes.json`, `notes.md`, ảnh `shots/`).
   - Kiểm cuối (15-12 khoảng 03:05) trên `work/dist-studio`: bộ test game đủ 8 phần qua, p99 8,5 ms; `work/studio/step1.mjs` … `step7.mjs` đều qua. Log: `work/studio/final.log`, `suite-final.log`.
@@ -81,7 +81,7 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 - **Test từng cái một**, không để game mở trong Browser pane khi đo khung hình:
   - `node tests/combat-assets.mjs` (không cần build)
   - `DIST=work/dist-form node tests/dualform.mjs`
-  - `node tests/studio.mjs work/dist-form` (studio `/studio`: mọi mục, mọi dòng VFX, thanh thời gian, ghi chú, phím; gần 3 phút)
+  - `node tests/studio.mjs work/dist-form` (studio `/studio`: mọi mục, mọi dòng VFX, thanh thời gian, ghi chú, phím; khoảng 3,5 phút)
   - Các test dùng `preview()` (`smoke`, `team`, `stress`, `cutscenes`) mặc định đọc `dist/`. Muốn chạy trên bản riêng: `sed 's/await preview({ preview:/await preview({ build: { outDir: "work\/dist-form" }, preview:/' tests/X.mjs > work/form-X.mjs`, chạy, rồi xóa.
   - `node work/kit/modes.mjs` — nạp `?story=0&rin=classic&formQA`, `?showcase`, `?story=0&kit=classic` trên `work/dist-form`.
 - **Xuất Xiao** (~40 s): `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --python tools/blender/qingxiao.py`, rồi `npx -y @gltf-transform/cli meshopt tools/blender/out/qingxiao-anim.glb public/assets/qingxiao/qingxiao.glb --level medium`.

@@ -49,7 +49,7 @@ export type KaedeMeta = {
   root?: { forward: number[]; side: number[] };
 };
 type Result = "ok" | "busy" | "no";
-type Kind = "combo" | "heavy" | "ult" | "dodge" | "jump" | "land" | "hurt" | "victory" | "intro" | "entry" | "cine";
+type Kind = "combo" | "heavy" | "ult" | "dodge" | "jump" | "land" | "hurt" | "victory" | "intro" | "entry" | "cine" | "preview";
 type Cue = { t: number; fire: () => void };
 type Act = { kind: Kind; clip: KaedeClip; t: number; dur: number; meta: KaedeMeta; hit: number; power: number; yaw: number;
   rf: number; rs: number; stage: number; cues: Cue[]; rate: number };
@@ -67,7 +67,7 @@ const HEAVY_REACH = 6;
 // damage per hit (team.ts strike(): Qingxiao's ground strings are ~1280 a stage)
 // entry: the swap-in strike (Scythe_1); the full one (concerto 100) is Scythe_Heavy at power ENTRY_FULL
 const WEIGHT: Record<Kind, number> = { combo: 1350, heavy: 2650, ult: 5200, dodge: 0, jump: 0, land: 0, hurt: 0, victory: 0, intro: 0,
-  entry: 1100, cine: 0 };
+  entry: 1100, cine: 0, preview: 0 };
 const ENTRY_FULL = 2.2;
 // the boss cutscenes' hero beats (cinematics.ts) in her clips, and the rate that puts her blow on the beat's impact
 const CINE: Record<string, [KaedeClip, number]> = {
@@ -282,6 +282,7 @@ export async function kaede(o: {
   }
 
   function input(k: "attack" | Key | "Space", move: T.Vector3, locked: boolean): Result {
+    if (s.act?.kind === "preview") s.act = null;
     const a = s.act;
     if (a && (a.kind === "ult" || a.kind === "victory" || a.kind === "intro" || a.kind === "cine")) return "busy";
     const free = !a || (a.meta.cancel !== undefined && a.t >= a.meta.cancel * a.dur) || a.kind === "land";
@@ -462,6 +463,16 @@ export async function kaede(o: {
     if (a) {
       const t0 = a.t;
       a.t += dt * a.rate;
+      if (a.kind === "preview") {
+        // a clip on its own: its travel, no hits
+        if (a.meta.loop) a.t %= a.dur;
+        travel(a);
+        if (a.t >= a.dur) {
+          s.act = null;
+          toIdle();
+        }
+        return;
+      }
       while (a.cues.length && a.cues[0].t <= a.t) a.cues.shift()!.fire();
       if (a.kind === "jump" && !s.airborne) {
         const leap = a.meta.vfxTrigger.find((e) => e.kind === "leap");
@@ -532,7 +543,44 @@ export async function kaede(o: {
   function enter(full: boolean) {
     entering = full ? 2 : 1;
   }
-  let entering = 0;
+  let entering = 0, quiet = false;
+  /** The studio: standing, gauge empty, no entry strike to come and no afterimage if she is leaving. */
+  function settle() {
+    entering = 0;
+    quiet = true;
+    reset();
+    s.act = null;
+    if (shown) toIdle();
+  }
+  /** The studio: her playing clip at `t` seconds, as that frame alone (no blend left over). */
+  function seek(t: number) {
+    const a = s.act;
+    if (!a) return;
+    const x = acts.get(a.clip)!;
+    for (const o of acts.values()) if (o !== x) o.stop();
+    x.stopFading().setEffectiveWeight(1).play();
+    x.paused = false;
+    x.enabled = true;
+    a.t = x.time = t;
+  }
+  /** The studio's weapon stand: her scythe alone, shaft up, drawn from her own body and materials. */
+  function scythe() {
+    const g = new T.Group(), b = new T.Bone();
+    g.add(b);
+    for (const body of bodies) {
+      if ((body.material as T.Material).name !== "07 Scythe toon") continue;
+      const { bones, boneInverses } = body.skeleton;
+      const m = new T.SkinnedMesh(body.geometry, body.material);
+      m.frustumCulled = false;
+      g.add(m);
+      g.updateMatrixWorld(true);
+      // every vertex follows the scythe's bone, which stands at the group's origin
+      m.bind(new T.Skeleton(bones.map(() => b), boneInverses.map((i) => i.clone())), body.bindMatrix);
+      kaedeOutline(m, table);
+    }
+    kaedeFrame(model, SUN, o.device.toneMappingExposure);
+    return g;
+  }
 
   /** Every frame: shown or not, the mixer, her height, her springs and her lights. */
   function visual(dt: number, active: boolean, bench: Record<Key, number>) {
@@ -563,11 +611,12 @@ export async function kaede(o: {
       } else {
         trail.clear();
         // her afterimage where she stood last frame (the swap has already moved the hero to the next one's mark)
-        if (playing) ghost.spawn(last, heading, s.alt, playing, acts.get(playing)!.time, 0.42, 1);
+        if (playing && !quiet) ghost.spawn(last, heading, s.alt, playing, acts.get(playing)!.time, 0.42, 1);
         s.act = null;
       }
       entering = 0;
     }
+    quiet = false;
     ghost.update(dt);
     if (!shown) return;
     clock += dt;
@@ -591,7 +640,7 @@ export async function kaede(o: {
     // the blade's trail through each smear window (a little before and after it), brighter for the heavy and the ult
     const a = s.act;
     let on = false;
-    if (a && (a.kind === "combo" || a.kind === "heavy" || a.kind === "ult" || a.kind === "entry" || a.kind === "cine"))
+    if (a && (a.kind === "combo" || a.kind === "heavy" || a.kind === "ult" || a.kind === "entry" || a.kind === "cine" || a.kind === "preview"))
       on = a.meta.smearWindow.some(([w0, w1]) => a.t >= w0 * a.dur - 0.07 && a.t <= w1 * a.dur + 0.035);
     tip.getWorldPosition(tipAt);
     hilt.getWorldPosition(hubAt).lerp(tipAt, 0.1);
@@ -653,10 +702,17 @@ export async function kaede(o: {
       trail.mesh.visible = on;
       if (on) model.updateMatrixWorld(true);
     },
-    /** for tests and the studio: play one clip as an action */
+    /** for tests and the studio: play one clip on its own */
     preview(clip: KaedeClip) {
-      start("intro", clip, 1, 0, 0.05);
+      s.airborne = false;
+      s.alt = s.vy = 0;
+      s.gait = "idle";
+      start("preview", clip, 1, 0, 0.05);
+      acts.get(clip)!.time = 0;
     },
+    settle,
+    seek,
+    scythe,
     get clip() {
       return s.act?.clip ?? playing;
     },
