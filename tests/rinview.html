@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Rig QA for Rin's two bodies: one pose of one clip, from any side.
+     Open through the dev server:
+     /tests/rinview.html?clip=Combo_2&t=0.4&form=1&yaw=40&pitch=8&dist=3.2&y=1
+     form: 0 base, 1 Sovereign, 0.5 mid-change; old=1 shows the rig's own mesh too. -->
+<meta charset="utf-8" />
+<title>Rin forms</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #20242c; overflow: hidden; }
+  #info { position: fixed; left: 8px; top: 6px; font: 12px monospace; color: #cfe; white-space: pre; }
+</style>
+<div id="info"></div>
+<script type="module">
+  import * as T from "three";
+  import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+  import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+  import { rinForms } from "/src/rinforms.ts";
+  const q = new URLSearchParams(location.search), n = (k, d) => (q.has(k) ? +q.get(k) : d);
+  const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  document.body.append(renderer.domElement);
+  const scene = new T.Scene();
+  scene.background = new T.Color("#262b35");
+  scene.add(new T.HemisphereLight("#dfe8ff", "#3a3440", 1.5));
+  const sun = new T.DirectionalLight("#fff4e0", 2.6);
+  sun.position.set(2.5, 5, 3.5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+  scene.add(sun);
+  const floor = new T.Mesh(new T.CircleGeometry(4, 48), new T.MeshStandardMaterial({ color: "#3a404c", roughness: 0.9 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor, new T.GridHelper(8, 16, "#556", "#445"));
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [rin, bladeFile] = await Promise.all(["hero", "blade"].map((f) => loader.loadAsync("/assets/" + f + ".glb")));
+  const hero = new T.Group(), model = rin.scene, blade = bladeFile.scene, fabric = new T.Group();
+  scene.add(hero);
+  hero.add(model);
+  model.getObjectByName("weapon_socket").add(blade);
+  const skins = await rinForms({ hero, model, blade, fabric });
+  if (q.get("old")) model.traverse((o) => o.isSkinnedMesh && ((o.visible = true), (o.material.transparent = true), (o.material.opacity = 0.45)));
+  window.__rin = { skins, model, hero };
+  const mixer = new T.AnimationMixer(model);
+  const name = q.get("clip") || "Idle_Graceful";
+  const clip = rin.animations.find((c) => c.name === name) || rin.animations[0];
+  const action = mixer.clipAction(clip);
+  action.play();
+  const camera = new T.PerspectiveCamera(n("fov", 30), innerWidth / innerHeight, 0.1, 50);
+  const form = n("form", 0);
+  skins.wear(form >= 0.5 ? 1 : 0);
+  hero.scale.setScalar(n("scale", 1));
+  let frame = 0;
+  const t0 = performance.now();
+  function tick() {
+    const t = q.has("t") ? n("t", 0) * clip.duration : ((performance.now() - t0) / 1000) % clip.duration;
+    action.time = t;
+    mixer.update(0);
+    // Settle the change of form at once, or hold it half way for form=0.5.
+    for (let i = 0; i < 60 && frame < 2; i++) skins.update(1 / 30);
+    if (form > 0 && form < 1) skins.warm(true);
+    skins.update(q.has("t") ? 0 : 1 / 60);
+    const yaw = (n("yaw", 25) * Math.PI) / 180, pitch = (n("pitch", 6) * Math.PI) / 180, dist = n("dist", 4.2), y = n("y", 0.95);
+    const root = model.getObjectByName("Hips").getWorldPosition(new T.Vector3());
+    camera.position.set(root.x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, root.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+    camera.lookAt(root.x, y, root.z);
+    renderer.render(scene, camera);
+    if (frame++ === 3) {
+      document.getElementById("info").textContent = `${clip.name} ${t.toFixed(2)}/${clip.duration.toFixed(2)}s  form ${form}\nclips: ${rin.animations.map((c) => c.name).join(" ")}`;
+      document.body.dataset.ready = "1";
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+</script>

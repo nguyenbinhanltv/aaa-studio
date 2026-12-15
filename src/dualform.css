@@ -1,0 +1,166 @@
+/* Rin's dual-form kit HUD (src/dualform.ts): three sigil blades, the Energy or
+   Zeal gauge with the form's clock, held buffs, energy and stamina, and the
+   Gale Scar badge on the target's bar. Everything animates by transform or
+   opacity only, so a change never costs more than a small repaint. */
+#formHud {
+  display: none;
+  position: relative;
+  width: 86%;
+  margin: 0 auto 5px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #eafaff;
+  text-shadow: 0 1px 3px #000b;
+}
+#hud.dual #formHud {
+  display: block;
+}
+#hud.dual #forte {
+  display: none;
+}
+#formHud .sigils {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 5px;
+}
+#formHud .sigils i {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  font: 700 9px/1 inherit;
+  font-style: normal;
+  color: #9fb4c8;
+  background: #101523c4;
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+#formHud .sigils i::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -4px 0;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(var(--left, 0));
+  transform-origin: left;
+}
+#formHud .sigils i.up {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 62%, #0b1440);
+  box-shadow:
+    inset 0 0 0 1px #fff9,
+    0 0 9px var(--accent);
+}
+/* Recalled: the blade is gone, its buff is held. */
+#formHud .sigils i.held {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+#formHud .gauge {
+  position: relative;
+  height: 9px;
+  background: #101523ad;
+  transform: skew(-18deg);
+  box-shadow: 0 1px 4px #1115;
+  overflow: hidden;
+}
+#formHud .gauge b {
+  position: absolute;
+  inset: 1px;
+  background: linear-gradient(90deg, var(--accent), #f1fdff);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+#formHud .gauge span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 7.5px;
+  transform: skew(18deg);
+}
+#formHud .gauge.ready {
+  box-shadow:
+    0 0 0 1px #fff,
+    0 0 12px var(--accent);
+}
+/* The twelve seconds, as a ring that empties; "II" while the clock is held. */
+#formHud .clock {
+  display: none;
+  position: absolute;
+  right: -34px;
+  top: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  place-items: center;
+  font: 700 10px/1 inherit;
+  letter-spacing: 0;
+  background:
+    radial-gradient(#0b1220 56%, transparent 58%),
+    conic-gradient(var(--accent) calc(var(--left, 0) * 360deg), #ffffff2e 0);
+}
+#formHud.timed .clock {
+  display: grid;
+}
+#formHud .buffs {
+  min-height: 11px;
+  margin-top: 3px;
+  text-align: center;
+  font-size: 8px;
+  color: var(--accent);
+}
+#formHud .bars {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+}
+#formHud .bars b {
+  height: 2px;
+  transform-origin: left;
+  background: #ffe9a8;
+}
+#formHud .bars b.energy {
+  background: var(--accent);
+}
+#scar {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: -15px;
+  padding: 1px 6px 2px;
+  font: 700 8.5px/1.2 inherit;
+  letter-spacing: 0.14em;
+  color: #eafaff;
+  background: #0b1440d9;
+  box-shadow: inset 0 0 0 1px #7eeaff99;
+}
+#scar.on {
+  display: block;
+}
+#scar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: #7eeaff;
+  transform: scaleX(var(--left, 0));
+  transform-origin: left;
+}
+/* Covenant: the mark bites harder and twice as often. */
+#scar.amp {
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    0 0 8px #28bcff;
+}
+.number.dot {
+  font-size: 15px;
+  color: #9fe9ff;
+}
+#panel #rinKit > button {
+  height: 28px;
+}

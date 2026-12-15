@@ -1,0 +1,936 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #121724;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  color: white;
+  user-select: none;
+}
+canvas,
+#hud,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+canvas {
+  touch-action: none;
+}
+#loading {
+  /* Not fully opaque, so the HUD underneath is still composited (and its
+     pipelines compiled) while loading. */
+  background: #141923fc;
+  display: grid;
+  place-items: center;
+  color: #e7dabf;
+  letter-spacing: 2px;
+}
+#hud {
+  --accent: #ff3054;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #0009;
+}
+button {
+  pointer-events: auto;
+  background: none;
+  font: inherit;
+  color: inherit;
+  border: none;
+  cursor: pointer;
+  text-shadow: inherit;
+  padding: 0;
+}
+button:hover {
+  color: #ffe3a8;
+  filter: brightness(1.23);
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  width: 100%;
+}
+#panel {
+  position: absolute;
+  top: 26px;
+  left: 30px;
+  width: 208px;
+  max-height: calc(100vh - 74px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: linear-gradient(100deg, #0c1421c4, #17203270 75%, transparent);
+  padding: 12px 12px 10px;
+  border-left: 2px solid #fbdfabbb;
+  backdrop-filter: blur(6px);
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+}
+#panel::-webkit-scrollbar {
+  display: none;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #ffffff38;
+  margin-bottom: 5px;
+}
+.heading svg {
+  width: 34px;
+  color: #ffe1a0;
+}
+.heading strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.35px;
+}
+small {
+  color: #f9da9a;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.3px;
+}
+.heading small {
+  font-size: 10px;
+  letter-spacing: 2.5px;
+}
+#panel button {
+  display: flex;
+  width: 92%;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  height: 31px;
+  text-align: left;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  font:
+    600 11px "Segoe UI",
+    sans-serif;
+  min-width: 21px;
+  height: 19px;
+  padding: 0 4px;
+  border: 1px solid #ffffff83;
+  border-radius: 4px;
+  background: #1117218a;
+  color: #fff;
+}
+#test i,
+#inspect i {
+  height: 14px;
+  width: 26px;
+  background: #12182588;
+  box-shadow: 0 0 0 1px #fff5;
+  border-radius: 12px;
+  margin-left: auto;
+  padding: 2px;
+}
+#test i:before,
+#inspect i:before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+}
+#test.on i,
+#inspect.on i {
+  background: var(--accent);
+}
+#test.on i:before,
+#inspect.on i:before {
+  margin-left: auto;
+}
+#theme b {
+  color: var(--accent);
+  margin-left: auto;
+  font-size: 21px;
+}
+aside {
+  position: absolute;
+  right: 31px;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+aside button {
+  margin-left: 8px;
+  width: 33px;
+  height: 33px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #fff8;
+  background: #0e141d7a;
+  font-size: 18px;
+}
+aside svg {
+  width: 21px;
+}
+#target,
+#lock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+  will-change: transform;
+}
+#target {
+  width: 194px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+#target small {
+  font-size: 11px;
+  margin-right: 5px;
+  letter-spacing: 0;
+}
+#target div,
+#hp,
+#forte {
+  margin: 6px auto 0;
+  background: #101523ad;
+  padding: 1px;
+  height: 7px;
+  box-shadow: 0 1px 4px #1115;
+  transform: skew(-18deg);
+}
+#target div + div {
+  height: 4px;
+  margin-top: 2px;
+  width: 91%;
+}
+#target em {
+  font: 700 11px "Segoe UI";
+  letter-spacing: 3px;
+  color: #ffe3a0;
+}
+i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+}
+#life {
+  background: #ff6264;
+}
+#vib {
+  background: #ffde9d;
+}
+#lock {
+  width: 35px;
+  height: 35px;
+  border: 2px solid white;
+  box-shadow:
+    0 0 9px #fff,
+    inset 0 0 5px white;
+  clip-path: polygon(
+    0 0,
+    30% 0,
+    50% 38%,
+    70% 0,
+    100% 0,
+    100% 30%,
+    62% 50%,
+    100% 70%,
+    100% 100%,
+    70% 100%,
+    50% 62%,
+    30% 100%,
+    0 100%,
+    0 70%,
+    38% 50%,
+    0 30%
+  );
+}
+#bars:after,
+#bars:before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: var(--bars, 0);
+  background: #080411;
+  pointer-events: none;
+}
+/* Paused mid-cutscene: the bars would otherwise crop the pause card. */
+#hud.paused + #bars {
+  display: none;
+}
+#bars:before {
+  top: 0;
+}
+#bars:after {
+  bottom: 0;
+}
+/* Skip hint, written on the lower bar itself so it needs no layer of its own. */
+#bars.skippable:after {
+  content: "SPACE  ·  SKIP";
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 34px;
+  overflow: hidden;
+  white-space: pre;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: #ffffff80;
+}
+/* Developer previews of the boss cutscenes. */
+:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) {
+  margin-top: 5px;
+  border-top: 1px solid #ffffff38;
+}
+:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  width: 92%;
+  height: 30px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: #f9da9a;
+  list-style: none;
+}
+:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary::-webkit-details-marker {
+  display: none;
+}
+:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary:after {
+  content: "–";
+  margin-left: auto;
+  font-size: 15px;
+  color: var(--accent);
+}
+:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix):not([open]) summary:after {
+  content: "+";
+}
+#audioMix .mix-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 30px;
+  align-items: center;
+  gap: 6px;
+  width: 92%;
+  height: 22px;
+  font-size: 11px;
+  color: #e6ecf5;
+}
+#audioMix .mix-row span {
+  text-align: right;
+  font-size: 10px;
+  color: #f9da9a;
+}
+#audioMix input[type="range"] {
+  pointer-events: auto;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#audioMix .mix-meta {
+  width: 92%;
+  padding: 2px 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: #a9b8cf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#panel #scenes button {
+  height: 28px;
+}
+/* Anim Inspector: playback rates and clip previews as rows of small chips. */
+#panel #inspector > button {
+  height: 28px;
+}
+#panel .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  width: 92%;
+  padding: 3px 0 4px;
+}
+#panel .chips button {
+  width: auto;
+  flex: 1 0 30%;
+  height: 22px;
+  padding: 0 2px;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: 10px;
+  letter-spacing: 0;
+  border: 1px solid #ffffff2e;
+  border-radius: 3px;
+  background: #1117215c;
+}
+#panel #slowmo button.on,
+#panel #bossPick button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#hud.cinematic:not(.paused) summary {
+  pointer-events: none;
+}
+/* Cutscene overlays. Each is one layer that exists (transparent) all session and
+   only ever animates opacity and transform, like the HUD; `.warm` shows them once
+   behind the loading screen so their first raster is not in the middle of a fight. */
+#title,
+#victory {
+  position: fixed;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity, transform;
+  text-shadow: 0 1px 4px #0009;
+}
+#title {
+  left: 8.5vw;
+  bottom: 23vh;
+  padding: 2px 0 4px 20px;
+  border-left: 3px solid #ff3054;
+  transform: translateX(-34px);
+  transition:
+    opacity 0.3s ease-in,
+    transform 0.3s ease-in;
+}
+#title.on,
+#title.warm {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.34s ease-out,
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#title small {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 4.5px;
+  text-transform: uppercase;
+}
+#title strong {
+  display: block;
+  margin: 3px 0 2px -2px;
+  font:
+    italic 600 clamp(34px, 4.6vw, 62px) / 1.08 Georgia,
+    serif;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #fff6e6;
+}
+#title span {
+  font-size: 13px;
+  letter-spacing: 2.2px;
+  color: #ffffffb8;
+}
+#victory {
+  left: 0;
+  right: 0;
+  top: 56%;
+  padding: 22px 0 24px;
+  text-align: center;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #0a0f1cb8 24% 76%,
+    transparent
+  );
+  border-image: linear-gradient(
+      90deg,
+      transparent,
+      #f9da9aa8 30% 70%,
+      transparent
+    )
+    1;
+  border-top: 1px solid;
+  border-bottom: 1px solid;
+  transform: translateY(14px);
+  transition:
+    opacity 0.25s ease-in,
+    transform 0.25s ease-in;
+}
+#victory.on,
+#victory.warm {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#victory small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+}
+#victory strong {
+  display: block;
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font:
+    italic 600 clamp(40px, 5.4vw, 72px) / 1.1 Georgia,
+    serif;
+  letter-spacing: 18px;
+  text-transform: uppercase;
+  color: #fff6e6;
+}
+#victory p {
+  margin: 4px 0 14px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #ffffffb0;
+}
+#victory b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+#victory button {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 26px 9px 14px;
+  border: 1px solid #f9da9a99;
+  background: #10172699;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+#victory.on button {
+  pointer-events: auto;
+}
+#victory button:hover {
+  background: #2a1d2fcc;
+  filter: none;
+}
+/* Cutscenes fade the HUD out and back in as ONE layer that exists all session.
+   Fading the children instead moves each onto a new layer mid-fight, and the
+   first raster there made Skia Graphite compile a pipeline for ~170 ms. */
+#hud {
+  will-change: opacity;
+}
+#hud.cinematic:not(.paused) {
+  animation: hud-out 0.16s ease-out forwards;
+}
+#hud.cinematic:not(.paused) button {
+  pointer-events: none;
+}
+#hud.reveal {
+  animation: hud-in 0.34s ease-out;
+}
+@keyframes hud-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hud-in {
+  from {
+    opacity: 0;
+  }
+}
+.defeated #lock,
+.defeated #target {
+  visibility: hidden;
+}
+#notice {
+  will-change: opacity;
+  position: absolute;
+  top: 9%;
+  width: 100%;
+  font-style: italic;
+  font-weight: 600;
+  color: #ffe2b3;
+  letter-spacing: 5px;
+  text-align: center;
+  font-size: 19px;
+  text-transform: uppercase;
+}
+#player {
+  position: absolute;
+  bottom: 31px;
+  width: min(300px, 26vw);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#hp {
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 2px;
+}
+#hp i {
+  background: linear-gradient(90deg, #69e7b3, #c6ffd8);
+}
+#forte {
+  height: 7px;
+  width: 86%;
+  mask: repeating-linear-gradient(
+    to right,
+    black 0 calc(20% - 3px),
+    transparent calc(20% - 3px) 20%
+  );
+}
+#forte i {
+  background: linear-gradient(90deg, var(--accent), #ffd3e2);
+}
+.caption {
+  display: flex;
+  margin-top: 5px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 13px;
+}
+.caption small {
+  letter-spacing: 0;
+}
+#health {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+footer {
+  position: absolute;
+  left: 30px;
+  bottom: 33px;
+  font-size: 12px;
+}
+footer kbd {
+  margin: 0 6px 0 12px;
+}
+footer kbd:first-child {
+  margin-left: 0;
+}
+#abilities {
+  position: absolute;
+  right: 38px;
+  bottom: 49px;
+  display: flex;
+  align-items: end;
+  gap: 15px;
+}
+.skill {
+  width: 58px;
+  aspect-ratio: 1;
+  position: relative;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  background: radial-gradient(#19202c95, #080a12e8);
+  box-shadow:
+    0 0 0 3px #151a2544,
+    inset 0 0 0 3px #151a2566,
+    inset 0 0 0 4px #fff4;
+  display: grid;
+  place-items: center;
+}
+.skill svg {
+  width: 70%;
+  filter: drop-shadow(0 1px 4px #fff4);
+  stroke-width: 1.55;
+}
+.skill.ready {
+  box-shadow:
+    0 0 10px #fff5,
+    inset 0 0 13px #ffffff38;
+  border-color: #fff;
+}
+.skill:last-child {
+  width: 73px;
+  background: radial-gradient(
+    color-mix(in srgb, var(--accent) 60%, #1a0e25),
+    #160e1c
+  );
+  border-color: #ffbdbb;
+}
+.skill:last-child.ready {
+  box-shadow:
+    0 0 17px var(--accent),
+    inset 0 0 13px var(--accent);
+}
+.skill kbd {
+  position: absolute;
+  top: 91%;
+  background: #101320db;
+  z-index: 1;
+}
+.skill i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 600 18px "Segoe UI";
+}
+.number {
+  position: fixed;
+  left: 0;
+  top: 0;
+  /* Always laid out on its own layer: moving a label is compositing, not raster,
+     and showing one never creates a layer mid-fight. */
+  opacity: 0;
+  will-change: transform, opacity;
+  font: bold italic 28px Georgia;
+  text-shadow:
+    0 1px 4px #130719,
+    0 0 6px #0004;
+}
+.crit {
+  color: #ffe5a3;
+  font-size: 38px;
+}
+.heavy {
+  color: #ffc2e4;
+  font-size: 42px;
+  text-shadow:
+    0 0 10px var(--accent),
+    0 2px 3px #180814;
+}
+.parry {
+  color: #fff4ae;
+  font-size: 46px;
+}
+#controls {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(95%, 455px);
+  background: #0d1424ef;
+  padding: 32px;
+  border-top: 2px solid #f9da9a;
+  line-height: 1.7;
+  box-shadow: 0 8px 70px #0006;
+}
+h2 {
+  font-weight: 400;
+  margin: 5px 0;
+}
+#controls button {
+  color: #ffe3a8;
+  border-top: 1px solid #fff4;
+  width: 100%;
+  padding: 14px 0 0;
+}
+@media (max-width: 1160px) {
+  #abilities {
+    transform-origin: bottom right;
+    transform: scale(0.8);
+    right: 20px;
+  }
+  footer {
+    font-size: 11px;
+    left: 15px;
+  }
+}
+@media (max-width: 940px) {
+  footer {
+    display: none;
+  }
+  #player {
+    left: 20px;
+    transform: none;
+    width: 32vw;
+  }
+  #panel {
+    transform-origin: top left;
+    transform: scale(0.8);
+    top: 12px;
+    left: 12px;
+  }
+}
+#player:before,
+footer:before,
+#target:before {
+  content: "";
+  position: absolute;
+  inset: -15px -28px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse closest-side,
+    #0b101cd1 25%,
+    #10142073 72%,
+    transparent 100%
+  );
+}
+footer,
+#player,
+#target {
+  isolation: isolate;
+  text-shadow:
+    0 1px 3px #05080f,
+    0 0 6px #030611;
+}
+#target {
+  width: 210px;
+  padding: 5px 8px;
+  line-height: 18px;
+}
+#target:before {
+  inset: -8px -35px;
+  background: radial-gradient(
+    ellipse closest-side,
+    #060c18bb 17%,
+    #090f1e66 61%,
+    transparent 100%
+  );
+}
+#target em {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffe495;
+  font-size: 12px;
+}
+#target em {
+  white-space: nowrap;
+}
+#target em:not(:empty) {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #100d10da 22% 78%,
+    transparent
+  );
+  padding: 4px 26px;
+}
+#hp i,
+#life,
+#vib {
+  position: relative;
+}
+/* Gauge fills animate scaleX every frame while draining; keep them off the
+   text-shadowed parent layer so they do not force it to re-raster. */
+#life,
+#vib,
+#hpFill,
+#chargeFill,
+.drain {
+  will-change: transform;
+}
+/* Hide by visibility so toggling lock-on keeps the compositor layers alive. */
+#target[hidden],
+#lock[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.drain {
+  position: absolute;
+  inset: 1px;
+  transform-origin: left;
+  background: #fff;
+}
+#player:before {
+  inset: -24px -58px;
+}
+footer:before {
+  inset: -18px -70px;
+}
+.skill.ready {
+  animation: pop 0.32s ease-out;
+}
+.skill.ready:is(:last-child, :nth-child(4)):after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--accent);
+  box-shadow:
+    0 0 11px var(--accent),
+    inset 0 0 6px var(--accent);
+  border-radius: 50%;
+  animation: charge 1.55s infinite alternate ease-in-out;
+}
+#forte.full i {
+  animation: charge 0.88s infinite alternate ease-in-out;
+}
+@keyframes charge {
+  from {
+    opacity: 0.69;
+  }
+  /* Opacity only: a brightness filter here made the compositor compile a
+     colour-matrix pipeline in the middle of a fight (a 25 ms frame). */
+  to {
+    opacity: 1;
+  }
+}
+/* Paint-only "ready" ring. A transform bounce promoted the shadowed button to its
+   own layer mid-fight, which made Skia Graphite stall ~80 ms compiling pipelines. */
+@keyframes pop {
+  0% {
+    outline: 2px solid #fff0;
+    outline-offset: -3px;
+  }
+  35% {
+    outline: 2px solid #fffc;
+  }
+  100% {
+    outline: 2px solid #fff0;
+    outline-offset: 9px;
+  }
+}
+
+/* Showcase capture (?showcase=1): the fight's own HUD and nothing else. */
+.showcase #panel,
+.showcase aside,
+.showcase footer,
+.showcase #rematch,
+.showcase #controls {
+  display: none;
+}
+.showcase #bars.skippable:after {
+  content: none;
+}
+.showcase,
+.showcase canvas {
+  cursor: none;
+}
+/* Vertical cut: the platform's own UI covers the top and the bottom of a reel,
+   so the HUD moves in from both (the trailer's typography takes the edges). */
+.showcase.portrait #notice {
+  top: 22.5%;
+  font-size: 15px;
+  letter-spacing: 4px;
+}
+.showcase.portrait #player {
+  left: 18px;
+  bottom: 266px;
+  width: 152px;
+}
+.showcase.portrait .caption {
+  font-size: 11px;
+}
+.showcase.portrait #health {
+  font-size: 10px;
+}
+/* ... and clear of the column of buttons down a reel's right edge. */
+.showcase.portrait #abilities {
+  right: 84px;
+  bottom: 258px;
+  transform: scale(0.72);
+}
+
+/* studio-1: the dev panel and the help card's dev lines belong to the studio
+   (/studio) and the test hooks; the game itself shows neither. */
+html:not(.dev-tools) #panel,
+html:not(.dev-tools) .dev-only {
+  display: none !important;
+}

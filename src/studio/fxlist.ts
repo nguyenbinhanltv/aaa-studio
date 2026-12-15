@@ -1,0 +1,96 @@
+// Studio VFX list (step 5): each entry plays the move that makes the effect,
+// through the same inputs the player uses, so what shows is the game's own VFX.
+export interface FxHost {
+  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled. */
+  press(a: string): void;
+  /** Click one of the old debug buttons by id (kit fills, flight, blades). */
+  click(id: string): void;
+  /** The old inspector demos ("chain", "counter", "parry", ...). */
+  preview(kind: string): void;
+  /** Suhsin's next attack, started on the fight clock with its own VFX. */
+  foxAttack(name: string, parry: boolean): void;
+  /** One of the construct's strikes: parried (gold) or dodged (red). */
+  strike(parry: boolean): void;
+}
+type Step = [at: number, run: (h: FxHost) => void];
+export interface Fx {
+  id: string;
+  name: string;
+  /** What the player does to get it. */
+  how: string;
+  steps: Step[];
+  /** Puts Rin into the Sovereign form (the studio follows). */
+  toSovereign?: boolean;
+}
+
+const tap = (a: string, at = 0): Step => [at, (h) => h.press(a)];
+const chain = (n: number, gap: number): Step[] => Array.from({ length: n }, (_, i) => tap("attack", i * gap));
+
+const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
+const scene = (name: string): Step[] => [[0, (h) => h.click(`scene-${name}`)]];
+
+export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
+  rin: [
+    { id: "chain", name: "Chuỗi đánh thường 1→4", how: "Chuột trái ×4", steps: [[0, (h) => h.preview("chain")]] },
+    { id: "E", name: "Rift Dash (Resonance)", how: "E", steps: [tap("E")] },
+    { id: "Q", name: "Echo Slam", how: "Q", steps: [tap("Q")] },
+    { id: "F", name: "Forte (thanh nạp đầy)", how: "F", steps: [tap("F")] },
+    { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [[0, (h) => h.preview("counter")]] },
+    { id: "parry", name: "Đỡ đòn", how: "Chuột trái đúng nhịp", steps: [[0, (h) => h.preview("parry")]] },
+    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]] },
+    {
+      id: "transform",
+      name: "Biến hình Sovereign (cảnh)",
+      how: "R khi đầy năng lượng",
+      steps: [[0, (h) => h.click("kitEnergy")], tap("R", 0.05)],
+      toSovereign: true,
+    },
+  ],
+  sov: [
+    { id: "chain", name: "Chuỗi Sovereign", how: "Chuột trái ×4", steps: chain(4, 0.42) },
+    { id: "E", name: "Skill Sovereign", how: "E", steps: [tap("E")] },
+    { id: "Q", name: "Echo (Sovereign)", how: "Q", steps: [tap("Q")] },
+    { id: "F", name: "Đòn nặng Sovereign", how: "F", steps: [tap("F")] },
+    { id: "dodge", name: "Né (Sovereign)", how: "Shift", steps: [tap("Shift")] },
+    {
+      id: "skyrend",
+      name: "Skyrend (tuyệt kỹ, cảnh)",
+      how: "R khi đủ 120 Zeal",
+      steps: [[0, (h) => h.click("kitZeal")], tap("R", 0.05)],
+    },
+  ],
+  qing: [
+    { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: chain(4, 0.36) },
+    { id: "E", name: "Severing Note (E)", how: "E", steps: [tap("E")] },
+    { id: "Q", name: "Echo (Q)", how: "Q", steps: [tap("Q")] },
+    {
+      id: "heavy",
+      name: "Heavy Stringblade",
+      how: "F khi Qin Heart + Cadence đầy",
+      steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05)],
+    },
+    { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [tap("Shift"), tap("attack", 0.32)] },
+    { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.click("fly")]] },
+    {
+      id: "R",
+      name: "Billows Beneath Heaven (Liberation)",
+      how: "R khi đầy năng lượng",
+      steps: [[0, (h) => h.click("fillEnergy")], tap("R", 0.05)],
+    },
+  ],
+  suhsin: [
+    { id: "claw", name: "Claw Arc (đỡ được)", how: "Đòn vàng", steps: foxAttack("Fox_Claw_Arc", true) },
+    { id: "dash", name: "Acrobatic Dash", how: "Đòn đỏ, phải né", steps: foxAttack("Fox_Acrobatic_Dash", false) },
+    { id: "summon", name: "Summon Burst", how: "Đòn đỏ", steps: foxAttack("Fox_Summon_Burst", false) },
+    { id: "spirit", name: "Spirit Unleash", how: "Đòn đỏ (khi khóa chặt)", steps: foxAttack("Fox_Spirit_Unleash", false) },
+  ],
+  colossus: [],
+  tacet: [
+    { id: "parry", name: "Đòn đỡ được", how: "Báo trước vàng", steps: [[0, (h) => h.strike(true)]] },
+    { id: "dodge", name: "Đòn phải né", how: "Báo trước đỏ", steps: [[0, (h) => h.strike(false)]] },
+    { id: "intro", name: "Cảnh mở màn", how: "Cutscene", steps: scene("intro") },
+    { id: "phase2", name: "Cảnh sang pha 2", how: "Cutscene", steps: scene("phase2") },
+    { id: "clash", name: "Cảnh Clash Finisher", how: "Cutscene", steps: scene("clash") },
+    { id: "victory", name: "Cảnh chiến thắng", how: "Cutscene", steps: scene("victory") },
+  ],
+};

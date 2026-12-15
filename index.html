@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vesper · Resonance Training</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="field"></canvas>
+    <div id="hud">
+      <section id="panel">
+        <div class="heading">
+          <svg viewBox="0 0 48 48">
+            <path d="M24 2 46 24 24 46 2 24Z M7 24h9l4-11 4 24 4-19 3 6h10" />
+          </svg>
+          <div>
+            <small>VESPER &nbsp; / &nbsp; 01</small
+            ><strong>Training Grounds</strong>
+          </div>
+        </div>
+        <button id="test"><kbd>T</kbd>Combat Test<i></i></button
+        ><button id="reset"><kbd>X</kbd>Reset Fight</button>
+        <button id="theme"><kbd>C</kbd><span>Havoc</span><b>◇</b></button>
+        <div class="chips" id="bossPick" aria-label="Boss">
+          <button data-boss="tacet" class="on">Boss: Tacet Construct</button
+          ><button data-boss="fox">Fox Incarnate</button>
+        </div>
+        <div class="chips" id="foxDebug" aria-label="Fox phase two">
+          <button data-fox="torii">Torii</button>
+          <button data-fox="chase">Bridge</button>
+          <button data-fox="islands">Grapple</button>
+          <button data-fox="colossal">Colossal</button>
+          <button data-fox="duel">Duel</button>
+          <button id="mapQuality" title="Cycle render resolution">Auto</button>
+          <button id="mapBloom" aria-pressed="true">Bloom on</button>
+        </div>
+        <details id="scenes" open>
+          <summary>Cutscenes</summary>
+          <button data-scene="intro"><kbd>B</kbd>Intro</button
+          ><button data-scene="phase2"><kbd>⇧2</kbd>Phase 2</button
+          ><button data-scene="clash"><kbd>⇧3</kbd>Clash Finisher</button
+          ><button data-scene="victory"><kbd>4</kbd>Victory</button>
+        </details>
+        <details id="rinKit">
+          <summary>Rin Dual-Form Kit</summary>
+          <button id="kitBlades">Summon All 3 Sigil Blades</button>
+          <button id="kitEnergy">Fill Resonance Energy (Transform)</button>
+          <button id="kitZeal">Fill 120 Zeal (Finisher)</button>
+          <button id="kitPalette">Toggle Palette: Azure Tempest</button>
+        </details>
+        <details id="qingKit">
+          <summary>Qingxiao Kit</summary>
+          <button id="toQing">Swap to Qingxiao</button>
+          <button id="fillForte">Fill Qin Heart + Sword Cadence (100/100)</button>
+          <button id="fly">Enter Sword Flight</button>
+          <button id="fillIntro">Fill Concerto (Intro Burst)</button>
+          <button id="fillEnergy">Fill Liberation Energy</button>
+        </details>
+        <details id="audioMix">
+          <summary>Audio Mix</summary>
+          <div class="mix-row">
+            <label for="volMaster">Master</label>
+            <input id="volMaster" type="range" min="0" max="100" value="85" />
+            <span id="volMasterVal">85%</span>
+          </div>
+          <div class="mix-row">
+            <label for="volBgm">BGM</label>
+            <input id="volBgm" type="range" min="0" max="100" value="72" />
+            <span id="volBgmVal">72%</span>
+          </div>
+          <div class="mix-row">
+            <label for="volSfx">SFX</label>
+            <input id="volSfx" type="range" min="0" max="100" value="92" />
+            <span id="volSfxVal">92%</span>
+          </div>
+          <button id="audioMuteBtn">Mute Audio</button>
+          <div id="audioMeta" class="mix-meta">Procedural · 41 slots</div>
+        </details>
+        <details id="inspector">
+          <summary>Anim Inspector</summary>
+          <button id="inspect"><kbd>I</kbd>Close-up Orbit<i></i></button>
+          <div class="chips" id="slowmo">
+            <button data-rate="1" class="on">1.0x</button
+            ><button data-rate="0.5">0.5x</button
+            ><button data-rate="0.25">0.25x</button>
+          </div>
+          <div class="chips">
+            <button data-clip="face">Face</button
+            ><button data-clip="idle">Idle</button
+            ><button data-clip="run">Run/Stop</button
+            ><button data-clip="sprint">Sprint</button
+            ><button data-clip="pivot">Pivot</button
+            ><button data-clip="eight">Figure 8</button
+            ><button data-clip="chain">Chain</button
+            ><button data-clip="combo1">Combo 1</button
+            ><button data-clip="combo2">Combo 2</button
+            ><button data-clip="combo3">Combo 3</button
+            ><button data-clip="combo4">Combo 4</button
+            ><button data-clip="dodge">Dodge</button
+            ><button data-clip="counter">Counter</button
+            ><button data-clip="parry">Parry</button
+            ><button data-clip="resonance">Resonance</button
+            ><button data-clip="echo">Echo</button
+            ><button data-clip="forte">Forte</button
+            ><button data-clip="liberation">Liberation</button>
+          </div>
+        </details>
+      </section>
+      <aside>
+        <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
+        ><button id="help" aria-label="Controls">?</button>
+      </aside>
+      <div id="target">
+        <small>Lv. 80</small> Tacet Construct
+        <div><i id="life"></i></div>
+        <div><i id="vib"></i></div>
+        <em></em>
+      </div>
+      <div id="lock"></div>
+      <div id="notice"></div>
+      <div id="roster" aria-label="Quick swap"></div>
+      <div id="player">
+        <div id="teamAura"></div>
+        <div id="hearts" hidden>
+        <div id="flight"></div>
+        <div id="stance"></div>
+        <div class="heart-label"><span id="qin"></span><span id="cadence"></span></div>
+        <div id="twin"><i></i><i></i></div>
+        <div id="power"></div>
+        </div>
+        <div id="forte"><i id="chargeFill"></i></div>
+        <div id="hp"><i id="hpFill"></i></div>
+        <div class="caption">
+          <small>Lv. 90</small> &nbsp; <span id="fighter">Rin</span><span id="health"></span>
+        </div>
+      </div>
+      <div id="abilities"></div>
+      <footer>
+        <kbd>WASD</kbd> Move <kbd>LMB</kbd> Attack <kbd>Tab</kbd> Lock on
+      </footer>
+      <div id="controls" hidden>
+        <small>FIELD MANUAL &nbsp; / &nbsp; 01</small>
+        <h2>Combat controls</h2>
+        <p>
+          WASD ・ Move &nbsp; / &nbsp; Hold Shift ・ Sprint after dodge &nbsp; / &nbsp; V ・ Walk<br />Alt ・ Free look
+          (mouse turns the camera) ・ Tab or middle-click to lock<br /><!-- studio-1 -->Click up to four
+          times to chain attacks
+        </p>
+        <p>
+          E ・ Rift dash &nbsp; / &nbsp; Q ・ Echo slam<br />F or hold attack ・
+          Forte at full charge<br />R ・ Resonance Liberation
+        </p>
+        <p>1 / 2 ・ Swap Rin / Qingxiao. Full Concerto triggers an Intro.<br />
+        Qingxiao ・ E during Basic 2–3 or counter launches Sword Flight.<br />
+        Shift ・ Glide &nbsp; / &nbsp; Space or E ・ Plunge<br />
+        F at full gauges ・ Transcend. Land four attacks then F to finish.<br />
+        Rin ・ Forte activates Azure Manifest.<span class="dev-only"> Shift+2 previews Phase 2.</span></p>
+        <p class="dev-only">
+          T ・ Enable practice attacks<br />Dodge red with Shift or right-click,
+          then counter with LMB.<br />Attack as the gold rings align to parry.
+        </p>
+        <button>Return to training &nbsp; [H]</button>
+      </div>
+    </div>
+    <div id="bars"></div>
+    <div id="title">
+      <small>Frequency Anomaly &nbsp;//&nbsp; Overlord Class</small>
+      <strong>Tacet Construct</strong>
+      <span>Warden of the silent court</span>
+    </div>
+    <div id="victory">
+      <small>Frequency Anomaly Silenced</small>
+      <strong>Victory</strong>
+      <p>
+        Clear time <b id="victoryTime">0:00</b> &nbsp;/&nbsp; Phase reached
+        <b id="victoryPhase">I</b>
+      </p>
+      <button id="rematch"><kbd>Enter</kbd>Rematch</button>
+    </div>
+    <div id="loading">V E S P E R &nbsp; / &nbsp; Synchronizing…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

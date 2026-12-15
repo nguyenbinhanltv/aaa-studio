@@ -1,0 +1,603 @@
+// The character studio at /studio: the game's engine with a viewer's shell.
+// Loaded on demand from src/main.ts (studio-2), so the game itself carries
+// none of it. Plan: work/studio/PLAN.md.
+import * as T from "three";
+import "./studio.css";
+import { studioCamera, type Shot, type Subject } from "./camera";
+import { studioStage, type Backdrop } from "./stage";
+import { studioNotes, type Note } from "./notes";
+import { timeline, type Clip } from "./timeline";
+import { FX, type Fx } from "./fxlist";
+import { WEAPONS, weaponStand } from "./weapons";
+
+/** What src/main.ts hands the studio. */
+export interface StudioHost {
+  scene: T.Scene;
+  canvas: HTMLCanvasElement;
+  /** The active fighter's ground position (moves with whoever is out). */
+  pos: T.Vector3;
+  /** Rin's rig root: its rotation is the active fighter's facing. */
+  hero: T.Object3D;
+  /** The active fighter's head bone, for the portrait. */
+  head(): T.Object3D;
+  /** The Torii arena's own objects. */
+  arena: T.Object3D[];
+  /** Who is out: 0 Rin, 1 Qingxiao. */
+  active(): number;
+  /** Rin's form: 0 base, 1 Sovereign. */
+  form(): number;
+  /** Put a fighter out (0 Rin, 1 Qingxiao) and, for Rin, hold a form. */
+  pick(index: number, sovereign: boolean): void;
+  /** The old inspector's clip demos ("idle", "combo1", ...). */
+  preview(kind: string): void;
+  /** Take over (or give back) the game camera. */
+  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void) | null): void;
+  /** Hide the boss. */
+  solo(on: boolean): void;
+  /** Playback rate (0 stops time); without an argument, just read it. */
+  rate(r?: number): number;
+  /** What the active fighter is playing: clip name, seconds in, length. */
+  clip(): { name: string; t?: number; dur?: number };
+  /** Every clip of the active fighter. */
+  clips(): Clip[];
+  /** Start one of them from its first frame. */
+  playClip(name: string): void;
+  /** Move the playing clip to `t` seconds. */
+  seek(t: number): void;
+  /** Hold the fighter where it stands (no root motion). */
+  inPlace(on: boolean): void;
+  /** A game input, cooldown and charge refilled. */
+  press(a: string): void;
+  /** Stand the construct in front of the fighter as a target. */
+  dummy(on: boolean): void;
+  /** Boss mode: show this boss alone (the fighter stands back), or end it. */
+  boss(kind: "tacet" | "fox" | null): void;
+  /** Start one attack of the boss's fight clock: parried (gold) or dodged (red). */
+  attack(parry: boolean): void;
+  /** The fight's attack clock: the telegraph runs 2.25 s .. 3.14 s. */
+  clock: number;
+  /** The boss's group (the construct, Suhsin's duel body inside it). */
+  enemy: T.Object3D;
+  /** Where the boss stands. */
+  target: T.Vector3;
+  notice(text: string): void;
+}
+
+type ItemId = "rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
+interface Item {
+  id: ItemId;
+  group: string;
+  name: string;
+  sub: string;
+  tall: number;
+}
+const ITEMS: Item[] = [
+  { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", tall: 1.66 },
+  { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", tall: 1.66 },
+  { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", tall: 1.7 },
+  { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", tall: 2.4 },
+  { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", tall: 30 },
+  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", tall: 4 },
+];
+for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, tall: 1 });
+// Groups the later steps fill.
+const LATER = ["Cutscene"];
+const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
+// Suhsin's studio handle (src/foxboss.ts, studio-6).
+interface FoxStudio {
+  pose(clip: string | null, big?: boolean): void;
+  readonly held: { clip: string; t: number; giant: boolean; run: boolean } | null;
+  seek(t: number): void;
+  run(on: boolean): void;
+  next(name: string): void;
+  clips(big: boolean): { name: string; dur: number; loop: boolean }[];
+  head(big: boolean): T.Object3D;
+}
+const fox = () =>
+  (window as unknown as { __fox?: { studio: FoxStudio; colossal: T.Object3D } }).__fox;
+// The construct's two strikes, as clips of its fight clock.
+const STRIKES: Clip[] = [
+  { name: "Strike_Parry", dur: 1.25 },
+  { name: "Strike_Dodge", dur: 1.25 },
+];
+
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls = "",
+  text = "",
+) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+};
+
+export function mount(host: StudioHost) {
+  const root = document.documentElement;
+  root.classList.add("studio-shell");
+  document.title = "Vesper · Studio";
+  const headAt = new T.Vector3();
+  let item = ITEMS[0];
+  const giantAt = new T.Vector3();
+  const isBoss = (it = item) => BOSSES.includes(it.id);
+  const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
+  const stand = weaponStand(host.scene);
+  const fxOf = (it = item): Fx[] => {
+    const w = weaponOf(it);
+    if (w?.hand) {
+      const [to, fx, label] = w.hand;
+      return [{ id: "hand", name: label, how: "Chuyển sang nhân vật", steps: [[0, () => handOff(to as ItemId, fx)]] }];
+    }
+    return (FX as Record<string, Fx[]>)[it.id] ?? [];
+  };
+  // Boss sizes, measured the first time each is shown.
+  const measured = new Map<ItemId, number>();
+  const subject: Subject = {
+    get at() {
+      if (weaponOf()) return stand.at;
+      if (item.id === "colossus") return fox()?.colossal.getWorldPosition(giantAt) ?? host.target;
+      return isBoss() ? host.target : host.pos;
+    },
+    head() {
+      if (weaponOf()) return stand.size.hilt;
+      if (item.id === "tacet") return host.target.y + (measured.get("tacet") ?? item.tall) * 0.86;
+      if (isBoss()) {
+        const h = fox()?.studio.head(item.id === "colossus");
+        if (h) return h.getWorldPosition(headAt).y + (item.id === "colossus" ? 1.5 : 0.1);
+      }
+      host.head().getWorldPosition(headAt);
+      // Qingxiao's head joint sits lower in her skull than Rin's.
+      return headAt.y + (host.active() ? 0.13 : 0.06);
+    },
+    tall: () => {
+      if (weaponOf()) return stand.size.tall;
+      // With the target dummy out, pull back to see both.
+      return (measured.get(item.id) ?? item.tall) * (dummyOn && !isBoss() ? 1.9 : 1);
+    },
+    facing: () => {
+      if (weaponOf()) return 0;
+      if (item.id === "colossus") return fox()?.colossal.rotation.y ?? 0;
+      if (isBoss()) return host.enemy.rotation.y;
+      // With the dummy out, three-quarter on: it stands in front of her.
+      return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
+    },
+  };
+  function measure(id: ItemId) {
+    const o = id === "colossus" ? fox()?.colossal : host.enemy;
+    if (!o) return;
+    const box = new T.Box3().setFromObject(o);
+    if (!box.isEmpty()) measured.set(id, box.max.y - Math.max(box.min.y, id === "colossus" ? box.min.y : 0));
+  }
+  const cam = studioCamera(host.canvas, subject),
+    stage = studioStage(host.scene, host.arena);
+  // Set up below, once the shell exists.
+  let tl: ReturnType<typeof timeline> | null = null;
+  let markKey = "";
+  host.view((dt, eye, look, v) => {
+    tl?.frame();
+    // Timeline ticks follow the clip and the notes.
+    const key = (tl?.clip ?? "") + "|" + (notes?.notes ?? []).map((n) => n.id + n.status).join();
+    if (key !== markKey) {
+      markKey = key;
+      marks();
+    }
+    cam.frame(dt, eye, look, v);
+  });
+
+  // ---- Shell ----------------------------------------------------------------
+  const shell = el("div");
+  shell.id = "studio";
+  const title = el("header", "st-title"),
+    titleName = el("strong"),
+    titleSub = el("span");
+  title.append(el("i", "st-mark"), titleName, titleSub);
+
+  const tree = el("nav", "st-tree");
+  const rows = new Map<ItemId, HTMLButtonElement>();
+  let group = "";
+  for (const it of ITEMS) {
+    if (it.group !== group) {
+      group = it.group;
+      tree.append(el("small", "", group));
+    }
+    const b = el("button", "", it.name);
+    b.append(el("em", "", it.sub));
+    b.onclick = () => choose(it);
+    rows.set(it.id, b);
+    tree.append(b);
+  }
+  for (const g of LATER) {
+    const s = el("small", "st-later", g);
+    s.title = "Có ở các bước sau";
+    tree.append(s);
+  }
+
+  const hints = el("div", "st-hints");
+  hints.innerHTML = "<span>↔ Kéo để xoay</span><span>◎ Cuộn để zoom</span>";
+
+  const bar = el("div", "st-bar");
+  const shots: [Shot, string][] = [
+    ["full", "Toàn thân"],
+    ["portrait", "Chân dung"],
+    ["back", "Phía sau"],
+  ];
+  const shotButtons = new Map<Shot, HTMLButtonElement>();
+  for (const [s, label] of shots) {
+    const b = el("button", "", label);
+    b.dataset.shot = s;
+    b.onclick = () => {
+      cam.setShot(s);
+      sync();
+    };
+    shotButtons.set(s, b);
+    bar.append(b);
+  }
+  let playing = false;
+  const play = el("button", "st-play", "▶ Idle");
+  play.dataset.act = "play";
+  play.onclick = () => {
+    playing = !playing;
+    host.preview(playing ? "combo1" : "idle");
+    sync();
+  };
+  const spin = el("button", "", "⟳ Xoay");
+  spin.dataset.act = "spin";
+  spin.onclick = () => {
+    cam.spin = !cam.spin;
+    sync();
+  };
+  bar.append(play, spin);
+
+  // Right-hand drawers. The old panel's sections move in whole, so their ids
+  // and the handlers src/main.ts gave them keep working.
+  const drawers = el("div", "st-drawers");
+  const tabs = el("div", "st-tabs"),
+    body = el("div", "st-body");
+  drawers.append(tabs, body);
+  const panes = new Map<string, HTMLElement>();
+  let open = "";
+  function pane(name: string) {
+    const t = el("button", "", name),
+      p = el("section");
+    p.dataset.pane = name;
+    p.hidden = true;
+    t.onclick = () => show(open === name ? "" : name);
+    t.dataset.tab = name;
+    tabs.append(t);
+    body.append(p);
+    panes.set(name, p);
+    return p;
+  }
+  function show(name: string) {
+    open = name;
+    for (const [n, p] of panes) p.hidden = n !== name;
+    for (const t of tabs.children) (t as HTMLElement).classList.toggle("on", (t as HTMLElement).dataset.tab === name);
+    body.hidden = !name;
+  }
+  const move = (p: HTMLElement, ids: string[]) => {
+    for (const id of ids) {
+      const n = document.getElementById(id);
+      if (n) p.append(n);
+    }
+  };
+  const anim = pane("Hoạt ảnh");
+  const old = el("details", "st-old");
+  old.append(el("summary", "", "Bài diễn cũ"));
+  move(old, ["inspector"]);
+  anim.append(old);
+  const fx = pane("VFX");
+  const fxHead = el("div", "chips st-fxhead"),
+    fxList = el("div", "st-fxlist"),
+    again = el("button", "", "↻ Phát lại"),
+    target = el("button", "", "◎ Mục tiêu");
+  again.dataset.act = "again";
+  target.dataset.act = "dummy";
+  target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
+  fxHead.append(again, target);
+  move(fxHead, ["mapBloom"]);
+  const kits = el("details", "st-old");
+  kits.append(el("summary", "", "Nút kit cũ"));
+  move(kits, ["rinKit", "qingKit"]);
+  fx.append(fxHead, fxList, kits);
+  const scene = pane("Cảnh");
+  const backdrop = el("div", "chips st-backdrop");
+  const backdrops: [Backdrop, string][] = [
+    ["studio", "Nền studio"],
+    ["arena", "Đấu trường"],
+  ];
+  for (const [b, label] of backdrops) {
+    const n = el("button", "", label);
+    n.dataset.backdrop = b;
+    n.onclick = () => {
+      stage.set(b);
+      host.solo(b === "studio" && !dummyOn && !isBoss());
+      sync();
+    };
+    backdrop.append(n);
+  }
+  scene.append(backdrop);
+  // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages,
+  // bloom, resolution, cutscenes) all need the arena: they live here.
+  const fight = el("div", "st-fight");
+  move(fight, ["test", "reset", "theme", "bossPick", "foxDebug", "scenes"]);
+  scene.append(fight);
+  const audio = pane("Âm thanh");
+  move(audio, ["audioMix"]);
+  const notePane = pane("Ghi chú");
+  for (const d of [anim, fx, audio])
+    for (const n of d.querySelectorAll("details")) n.open = true;
+  body.hidden = true;
+
+  const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
+  noteButton.title = "Ghi chú tại khung hình này (N)";
+  const tbar = el("div", "st-timeline");
+  shell.append(title, noteButton, tree, hints, bar, tbar, drawers);
+  // The construct's strike playing, for the timeline.
+  let strike = "";
+  const nowOf = (): { name: string; t?: number; dur?: number } => {
+    if (weaponOf()) return { name: "" };
+    if (item.id === "tacet") {
+      const c = host.clock;
+      return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
+    }
+    if (isBoss()) {
+      const h = fox()?.studio.held;
+      if (!h) return { name: "Fox_Idle_Float" };
+      const c = fox()!.studio.clips(h.giant).find((x) => x.name === h.clip);
+      const dur = c?.dur ?? 1;
+      return { name: h.clip, t: c?.loop ? h.t % dur : Math.min(h.t, dur), dur };
+    }
+    return host.clip();
+  };
+  tl = timeline(
+    {
+      clips: () => {
+        if (weaponOf()) return [];
+        if (item.id === "tacet") return STRIKES;
+        if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
+        return host.clips();
+      },
+      play: (name: string) => {
+        if (weaponOf()) return;
+        if (item.id === "tacet") {
+          strike = name;
+          host.attack(name === "Strike_Parry");
+        } else if (isBoss()) fox()?.studio.pose(name, item.id === "colossus");
+        else host.playClip(name);
+      },
+      now: nowOf,
+      seek: (t: number) => {
+        if (weaponOf()) return;
+        if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
+        else if (isBoss()) fox()?.studio.seek(t);
+        else host.seek(t);
+      },
+      rate: host.rate,
+      inPlace: (on: boolean) => {
+        if (!isBoss()) host.inPlace(on);
+      },
+    },
+    anim,
+    tbar,
+  );
+  document.body.append(shell);
+
+  // ---- VFX ------------------------------------------------------------------
+  let lastFx: Fx | null = null,
+    dummyOn = false;
+  const timers: number[] = [];
+  const fxHost = {
+    press: host.press,
+    preview: host.preview,
+    foxAttack(name: string, parry: boolean) {
+      fox()?.studio.pose(null);
+      fox()?.studio.next(name);
+      host.attack(parry);
+    },
+    strike(parry: boolean) {
+      // Through the timeline, so its bar follows the strike.
+      tl?.pick(parry ? "Strike_Parry" : "Strike_Dodge");
+    },
+    click(id: string) {
+      // "scene-<name>": one of the old cutscene buttons.
+      if (id.startsWith("scene-"))
+        document.querySelector<HTMLElement>(`[data-scene="${id.slice(6)}"]`)?.click();
+      else document.getElementById(id)?.click();
+    },
+  };
+  function runFx(f: Fx) {
+    lastFx = f;
+    // The move plays on its own: no clip held or looped over it.
+    if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
+    tl?.reset();
+    for (const t of timers.splice(0)) clearTimeout(t);
+    // Steps are in game seconds: slow motion stretches them.
+    const scale = 1 / Math.max(0.05, tl?.speed ?? 1);
+    for (const [at, run] of f.steps)
+      timers.push(window.setTimeout(() => run(fxHost), at * 1000 * scale));
+    if (f.toSovereign)
+      timers.push(
+        window.setTimeout(() => {
+          // The form is on: show it as the Sovereign item, held.
+          item = ITEMS.find((i) => i.id === "sov")!;
+          host.pick(0, true);
+          tl?.reset();
+          sync();
+        }, 400),
+      );
+    root.dataset.studioFx = f.id;
+    drawFx();
+  }
+  function drawFx() {
+    fxList.replaceChildren();
+    for (const f of fxOf()) {
+      const b = el("button", "st-fx");
+      b.dataset.fx = f.id;
+      b.append(el("span", "", f.name), el("em", "", f.how));
+      b.classList.toggle("on", lastFx === f);
+      b.onclick = () => runFx(f);
+      fxList.append(b);
+    }
+    again.disabled = !lastFx || !fxOf().includes(lastFx);
+    target.classList.toggle("on", dummyOn);
+  }
+  again.onclick = () => lastFx && runFx(lastFx);
+  target.onclick = () => {
+    dummyOn = !dummyOn;
+    host.dummy(dummyOn);
+    drawFx();
+  };
+
+  // ---- State ----------------------------------------------------------------
+  function sync() {
+    titleName.textContent = item.name;
+    titleSub.textContent = item.sub;
+    for (const [id, b] of rows) b.classList.toggle("on", id === item.id);
+    for (const [s, b] of shotButtons) b.classList.toggle("on", s === cam.shot);
+    play.textContent = playing ? "■ Dừng" : "▶ Đánh thử";
+    play.classList.toggle("on", playing);
+    spin.classList.toggle("on", cam.spin);
+    for (const b of backdrop.children)
+      (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.backdrop === stage.mode);
+    root.dataset.studioItem = item.id;
+    root.dataset.studioShot = cam.shot;
+    notes?.refresh();
+    marks();
+  }
+  // Ticks on the timeline where this clip has notes.
+  function marks() {
+    const c = tl?.clip;
+    tl?.markers(
+      (notes?.notes ?? [])
+        .filter((n) => n.item === item.id && n.clip === c && n.t !== undefined && n.status !== "done")
+        .map((n) => n.t!),
+    );
+  }
+  function handOff(to: ItemId, fx: string) {
+    choose(ITEMS.find((i) => i.id === to)!);
+    setTimeout(() => {
+      const f = fxOf().find((x) => x.id === fx);
+      if (f) runFx(f);
+    }, 600);
+  }
+  function choose(it: Item) {
+    const wasBoss = isBoss();
+    const w = weaponOf(it);
+    void stand.show(w ?? null).then(() => cam.setShot(cam.shot));
+    item = it;
+    playing = false;
+    strike = "";
+    if (isBoss(it)) {
+      host.boss(it.id === "tacet" ? "tacet" : "fox");
+      fox()?.studio.pose(it.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
+      // The colossal stands far back: the duel body would block it.
+      if (it.id === "colossus") host.solo(true);
+      if (!measured.has(it.id)) setTimeout(() => (measure(it.id), cam.setShot(cam.shot)), 400);
+    } else {
+      if (wasBoss) {
+        fox()?.studio.pose(null);
+        host.boss(null);
+      }
+      if (w) {
+        // The weapon has the shot to itself; the fighter waits at home.
+        host.preview("idle");
+        lastFx = null;
+        drawFx();
+        sync();
+        return;
+      }
+      host.solo(stage.mode === "studio" && !dummyOn);
+      host.pick(it.id === "qing" ? 1 : 0, it.id === "sov");
+      host.preview("idle");
+    }
+    tl?.reset();
+    lastFx = null;
+    if (dummyOn) host.dummy(true);
+    drawFx();
+    cam.setShot(cam.shot === "back" ? "back" : cam.shot);
+    sync();
+  }
+  // ---- Notes ----------------------------------------------------------------
+  let frozenAt = 1;
+  const notes = studioNotes(
+    {
+      canvas: host.canvas,
+      where() {
+        const c = nowOf();
+        return {
+          item: item.id,
+          itemName: item.name + " · " + item.sub,
+          clip: c.name,
+          t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
+          frame: c.t !== undefined ? Math.round(c.t * 30) : undefined,
+          speed: tl?.speed ?? (frozenAt || host.rate()),
+          backdrop: stage.mode,
+          palette: document.querySelector("#theme span")?.textContent ?? "",
+          camera: cam.state(),
+        };
+      },
+      freeze(on) {
+        if (on) {
+          frozenAt = host.rate();
+          host.rate(0);
+        } else {
+          host.rate(frozenAt);
+          frozenAt = 0;
+        }
+      },
+      restore(n: Note) {
+        const it = ITEMS.find((i) => i.id === n.item);
+        if (it && it !== item) choose(it);
+        if (n.backdrop === "studio" || n.backdrop === "arena") {
+          stage.set(n.backdrop);
+          host.solo(n.backdrop === "studio" && !isBoss());
+        }
+        if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
+        if (n.clip && n.clip !== "Idle_Graceful" && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
+        sync();
+        host.notice("Về chỗ ghi chú " + n.id);
+      },
+    },
+    notePane,
+    () => tabs.querySelector('[data-tab="Ghi chú"]'),
+  );
+  frozenAt = 0;
+  noteButton.onclick = () => void notes.open();
+
+  // The studio opens on a bare stage with Rin.
+  stage.set("studio");
+  host.solo(true);
+  const first = new URLSearchParams(location.search).get("item") as ItemId | null;
+  choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
+  // For tests and tools.
+  Object.assign(window, {
+    __studio: {
+      choose: (id: ItemId) => choose(ITEMS.find((i) => i.id === id)!),
+      shot: (s: Shot) => (cam.setShot(s), sync()),
+      backdrop: (b: Backdrop) => (stage.set(b), host.solo(b === "studio" && !dummyOn && !isBoss()), sync()),
+      fx: (id: string) => {
+        const f = fxOf().find((x) => x.id === id);
+        if (f) runFx(f);
+        return !!f;
+      },
+      dummy: (on: boolean) => {
+        dummyOn = on;
+        host.dummy(on);
+        drawFx();
+      },
+      spin: (on: boolean) => ((cam.spin = on), sync()),
+      weapon: () => ({ visible: stand.holder.visible, ...stand.size }),
+      notes,
+      tl,
+      state: () => ({
+        item: item.id,
+        shot: cam.shot,
+        backdrop: stage.mode,
+        active: host.active(),
+        form: host.form(),
+        cam: cam.state(),
+        pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
+      }),
+    },
+  });
+}

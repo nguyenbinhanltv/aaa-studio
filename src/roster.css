@@ -1,0 +1,31 @@
+#hud.billows #panel,#hud.billows #roster,#hud.billows #target,#hud.billows #player,#hud.billows #abilities,#hud.billows footer,#hud.billows #lock{opacity:0;pointer-events:none}
+#hud.billows button{pointer-events:none}
+#roster{position:absolute;right:2.35vw;top:36%;display:grid;gap:17px}
+.member{--tone:#88cbff;display:flex;align-items:center;justify-content:end;gap:9px;text-align:right;position:relative;padding:4px 12px;background:linear-gradient(90deg,transparent,#050d1e96);border-right:2px solid #ffffff40;transition:transform .2s}
+.member+.member{--tone:#72ffcd}
+.member+.member+.member{--tone:#ff5a6e}
+.member.locked{opacity:.5;filter:grayscale(.7);cursor:not-allowed}
+.member.active{border-color:var(--tone);background:linear-gradient(90deg,transparent,#061621cf);transform:translateX(-6px)}
+.member strong,.member em{display:block;font-size:14px;font-weight:600}
+.member em{font-size:10px;font-style:normal;letter-spacing:.09em;color:var(--tone);margin:3px 0 5px;text-transform:uppercase}
+.member span,.member b{height:3px;width:86px;display:block;background:#0008;transform-origin:left}
+.member b{background:var(--tone)}
+.member figure{margin:0;height:59px;width:59px;border-radius:50%;padding:3px;background:conic-gradient(var(--tone) var(--concerto),#c6dde54a 0);position:relative}
+.member img{width:100%;height:100%;transform:scaleY(-1);border-radius:50%;border:2px solid #091019}
+.member kbd{position:absolute;bottom:3px;right:6px;color:#fff;background:#15232d;border:1px solid var(--tone);font-size:11px}
+.member i:not(:empty){position:absolute;inset:2px;display:grid;place-items:center;background:#080c18b0;border-radius:50%;font-style:normal}
+.member.full figure{animation:resonate 1s infinite alternate}
+@keyframes resonate{to{box-shadow:0 0 16px var(--tone)}}
+#teamAura,#hearts{font-size:11px;font-weight:600;text-align:center;color:#c4ffee;text-shadow:0 1px 3px #000;letter-spacing:.04em}
+#teamAura:not(:empty),#hearts{background:linear-gradient(90deg,transparent,#031821c7 20% 80%,transparent);padding:5px 0}
+#stance{letter-spacing:.12em;font-size:10px;text-transform:uppercase}
+#power{white-space:pre;color:#fff}
+.heart-label{display:flex;justify-content:space-between;font-size:11px;margin:6px 0 4px}
+#twin{display:flex;gap:4px;background:#0008;transform:skew(-19deg);margin-bottom:6px}
+#twin i{width:50%;height:6px;background:linear-gradient(90deg,#00b797,#ceffe1);transform-origin:right}
+#twin i+i{background:linear-gradient(90deg,#fff,#59cce0);transform-origin:left}
+#flight{font-size:10px;padding:4px 0;margin-bottom:5px;background:linear-gradient(90deg,#00bea746 var(--qi),#07142298 0);border-bottom:1px solid #8fffe5}
+#panel{max-height:81vh;overflow-y:auto;scrollbar-width:thin}
+#panel #qingKit button{font-size:11px;text-align:left;min-height:24px;height:auto;padding:4px 8px;line-height:1.3}
+#qingKit summary{color:#9affe4}
+@media(max-width:980px){.member div{display:none} .member figure{width:48px;height:48px}#hearts{font-size:9px}#roster{right:10px}#hearts span{font-size:9px}}
