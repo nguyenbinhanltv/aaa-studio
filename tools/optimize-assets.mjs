@@ -25,6 +25,9 @@ const GLBS = [
   'weapons/rin_katana.glb',
   'weapons/rin_greatsword.glb',
   'weapons/qingxiao_jian.glb',
+  // cleanup loop r5: the fox's two bodies each carry the same 1.2 MB JPEG base colour
+  'boss_fox/boss_fox.glb',
+  'boss_fox/boss_fox_colossal.glb',
 ]
 // Flipbooks: PNG -> WebP beside them (impact.ts loads .webp once wire-cleanup-flipbooks.py is applied).
 const IMAGES = [
@@ -37,12 +40,11 @@ const IMAGES = [
 
 const mode = process.argv[2] || ''
 const gt = (...args) => execFileSync(npx, ['-y', '@gltf-transform/cli', ...args], { stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32' }).toString()
-const isDone = (file) => {
+const jsonOf = (file) => {
   const buf = fs.readFileSync(file)
-  const len = buf.readUInt32LE(12)
-  const json = buf.subarray(20, 20 + len).toString('utf8')
-  return json.includes('EXT_texture_webp')
+  return buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8')
 }
+const isDone = (file) => jsonOf(file).includes('EXT_texture_webp')
 const kb = (n) => (n / 1024).toFixed(0) + ' KB'
 
 fs.mkdirSync(backup, { recursive: true })
@@ -78,6 +80,13 @@ for (const rel of GLBS.filter(picked)) {
   if (!fs.existsSync(b)) fs.copyFileSync(file, b)
   const c = path.join(tmp, path.basename(rel, '.glb') + '.c.glb')
   gt('webp', file, c, '--slots', '{baseColorTexture,emissiveTexture}', '--quality', '90')
+  // A meshopt-packed original would come back with its geometry and animation unpacked (larger):
+  // keep the original's binary chunk byte for byte and splice in only the WebP images.
+  if (jsonOf(file).includes('EXT_meshopt_compression')) {
+    const sp = c.replace(/\.c\.glb$/, '.s.glb')
+    execFileSync('python', [path.join(root, 'tools/glb-splice-images.py'), file, c, sp], { stdio: 'inherit' })
+    fs.renameSync(sp, c)
+  }
   const s0 = fs.statSync(file).size, s1 = fs.statSync(c).size
   before += s0; after += s1
   fs.copyFileSync(c, file)
