@@ -7,7 +7,7 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 ## 1. Dự án
 
 - `D:\METAGRIT\aaa-game-threejs` — "Vesper • Resonance Training", Three.js 0.180 / Vite 7 / TS 5.9. Hai nhân vật chơi được: Rin và Qingxiao (user gọi là "Xiao"), đánh với boss.
-- **Có git cục bộ từ 15-12** (không có remote; user duyệt ở đợt dọn dẹp `work/cleanup/PLAN.md`). Git theo dõi `src/`, `tools/`, `tests/`, `public/` và tài liệu; `work/`, `dist/`, `exports/` thì không. Quy ước vẫn giữ: sửa file chung qua `tools/patches/wire-*.py` có backup và `--remove` (xem mục 6). Chỉ commit file của mình; các agent khác có thể đang sửa dở.
+- **Có git cục bộ từ 15-12** (không có remote; user duyệt ở đợt dọn dẹp `work/cleanup/PLAN.md`). Git theo dõi `src/`, `tools/`, `tests/`, `public/` và tài liệu; `work/`, `dist/`, `exports/` thì không. **Từ 16-12 (user duyệt): các patch `tools/patches/wire-*.py` đã cài được đóng băng ở tag git `patches-frozen`; quay lui bằng git, không dùng `--remove` nữa** (xem `tools/patches/FROZEN.md`). Sửa code mới thì sửa thẳng và commit nhỏ, chỉ commit file của mình; các agent khác có thể đang sửa dở.
 - **Đợt dọn dẹp + tối ưu (15–16/12):** tiến độ và số đo trong `work/cleanup/PLAN.md`; cách chạy bộ test đầy đủ và các công cụ đo ở README mục "Maintenance".
 - Nhiều agent cùng sửa một thư mục: Claude (session này và session vũ khí/boss cáo), Codex, AGY (Antigravity). Không ghi đè cả file của người khác, không restore cả file.
 - User làm việc bằng tiếng Việt.
@@ -88,7 +88,7 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 - **Xuất Rin** (~35 s): `blender -b --python tools/blender/rin_clips.py`, rồi meshopt `tools/blender/out/hero-anim.glb` → `public/assets/hero.glb`. `RIN_OUT`, `RIN_RAW` tương tự.
 - **Đo chuyển động**: `blender -b --python work/kit/rigaudit.py -- <file.glb> <out.json>`; so hai lần đo: `python work/kit/auditdiff.py a.json b.json plantedPct,slideSpeed,popDeg,lockedFrames`. Số đo đã lưu trong `work/kit/audit/` (`qingxiao.json` = mocap ghim chân, `qingxiao-keyed.json` = bản hiện tại).
 - **Âm thanh, không cần mở game**: `node tools/audio/render-sfx.mjs` (WAV + trang nghe + bảng số đo), `python tools/audio/spectro.py` (spectrogram), `node tools/audio/check-runtime.mjs work/dist-form` (worker, file được tải, tín hiệu qua bus và reverb; Chrome headless tắt tiếng).
-- **Hook trong file của người khác luôn nằm trong script chạy lại được** ở `tools/patches/` (thay chuỗi chính xác, có kiểm số lần khớp, giữ CRLF/LF).
+- **Hook trong file của người khác:** trước 16-12 luôn nằm trong script chạy lại được ở `tools/patches/`. Từ 16-12 các script đó đã đóng băng (`tools/patches/FROZEN.md`): sửa thẳng, commit từng thay đổi, quay lui bằng `git revert`.
 - **Máy này từ chối heredoc dài**: viết script ra file rồi chạy.
 - `?showcase` và `?rin=classic` phải luôn chạy được.
 

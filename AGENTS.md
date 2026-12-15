@@ -9,6 +9,10 @@ The user works next to these sessions and must not hear the game.
 - **When you finish**: close every game tab you opened and stop every dev or preview server you started, and say so in your report. A hidden tab keeps playing music.
 - Do not change the game's default audio mix or add a mute switch to the code for this.
 
+## Changing shared code
+
+The folder has local git (no remote). Since 2026-12-16 the `tools/patches/wire-*.py` scripts are frozen at tag `patches-frozen` (see `tools/patches/FROZEN.md`): edit files directly, commit each change on its own with only your own files, and undo with git, not `--remove`.
+
 ## Where things stand
 
 `SESSION-STATE.md` in this folder records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before starting work, and keep it current when asked to save state.
