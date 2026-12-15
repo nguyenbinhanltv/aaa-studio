@@ -5,6 +5,8 @@
 // work/studio/notes/); without that server they stay in this browser and can
 // be exported.
 
+import { toast } from "./toast";
+
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
   id: string;
@@ -149,6 +151,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
 
   // ---- Writing a note ---------------------------------------------------------
   let modal: HTMLElement | null = null;
+  const close = () => {
+    if (!modal) return;
+    modal.remove();
+    modal = null;
+    host.freeze(false);
+  };
   async function open() {
     if (modal) return;
     host.freeze(true);
@@ -211,11 +219,6 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     modal.append(card);
     document.body.append(modal);
     text.focus();
-    const close = () => {
-      modal?.remove();
-      modal = null;
-      host.freeze(false);
-    };
     cancel.onclick = close;
     const commit = async () => {
       if (!text.value.trim()) {
@@ -242,7 +245,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
         close();
-        flash("Đã lưu ghi chú" + (online ? "" : " (trong trình duyệt)"));
+        toast("Đã lưu ghi chú" + (online ? "" : " (trong trình duyệt)"));
       } catch (e) {
         save.disabled = false;
         hint.textContent = String(e);
@@ -351,12 +354,6 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     await put(online ? next : { ...next, thumb: n.thumb });
   }
 
-  function flash(s: string) {
-    const f = el("div", "st-flash", s);
-    document.body.append(f);
-    setTimeout(() => f.remove(), 1800);
-  }
-
   addEventListener(
     "keydown",
     (e) => {
@@ -372,6 +369,11 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   void load();
   return {
     open: () => open(),
+    close,
+    /** A note is being written. */
+    get writing() {
+      return !!modal;
+    },
     refresh: () => draw(),
     reload: () => load(),
     get notes() {

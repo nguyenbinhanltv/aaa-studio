@@ -9,6 +9,8 @@ import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
 import { FX, type Fx } from "./fxlist";
 import { WEAPONS, weaponStand } from "./weapons";
+import { studioGuide } from "./guide";
+import { toast } from "./toast";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -60,7 +62,8 @@ export interface StudioHost {
   enemy: T.Object3D;
   /** Where the boss stands. */
   target: T.Vector3;
-  notice(text: string): void;
+  /** A cutscene is playing (Esc skips it). */
+  busy(): boolean;
 }
 
 type ItemId = "rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
@@ -181,6 +184,44 @@ export function mount(host: StudioHost) {
     }
     cam.frame(dt, eye, look, v);
   });
+
+  // ---- Guide and keys -------------------------------------------------------
+  const guide = studioGuide();
+  const helpButton = document.getElementById("help") as HTMLButtonElement;
+  helpButton.title = "Hướng dẫn studio (?)";
+  helpButton.setAttribute("aria-label", "Hướng dẫn studio");
+  helpButton.onclick = () => guide.toggle();
+  // Ahead of the notes' and timeline's keys, and of the game's.
+  addEventListener(
+    "keydown",
+    (e) => {
+      const t = e.target as HTMLElement | null,
+        typing = t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && (t as HTMLInputElement).type === "text"),
+        take = () => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        };
+      if (e.code === "Escape") {
+        // The note's own box handles Esc; a cutscene is the game's to skip.
+        if (t?.tagName === "TEXTAREA" || (host.busy() && !guide.shown && !notes.writing)) return;
+        take();
+        if (e.repeat) return;
+        if (notes.writing) notes.close();
+        else if (guide.shown) guide.close();
+        else if (open) show("");
+        return;
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!notes.writing && (e.code === "KeyH" || e.key === "?")) {
+        take();
+        if (!e.repeat) guide.toggle();
+        return;
+      }
+      // Nothing reaches the stage from behind a card.
+      if (guide.shown || notes.writing) e.stopImmediatePropagation();
+    },
+    true,
+  );
 
   // ---- Shell ----------------------------------------------------------------
   const shell = el("div");
@@ -539,7 +580,7 @@ export function mount(host: StudioHost) {
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
         sync();
-        host.notice("Về chỗ ghi chú " + n.id);
+        toast("Về chỗ ghi chú " + n.id);
       },
     },
     notePane,

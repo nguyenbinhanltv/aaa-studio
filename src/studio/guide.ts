@@ -1,0 +1,88 @@
+// The studio's guide card (the ? button, ? or H). The long version is
+// work/studio/HUONG-DAN.md: keep the two in step.
+const SECTIONS: [string, [string, string][]][] = [
+  [
+    "Xem",
+    [
+      ["Kéo chuột", "Xoay quanh"],
+      ["Cuộn", "Zoom"],
+      ["← →", "Lùi hoặc tới 1 frame của clip đang chọn"],
+      ["C", "Đổi bảng màu"],
+      ["M", "Tắt hoặc bật tiếng"],
+    ],
+  ],
+  [
+    "Diễn chiêu",
+    [
+      ["Ngăn VFX", "Bấm tên chiêu: hồi chiêu và năng lượng đã nạp sẵn"],
+      ["E Q F R Shift", "Bấm chiêu như trong game, có hồi chiêu"],
+    ],
+  ],
+  [
+    "Ghi chú cho tôi sửa",
+    [
+      ["N", "Dừng hình và mở ghi chú"],
+      ["Kéo trên ảnh", "Khoanh chỗ cần sửa"],
+      ["Ctrl + Enter", "Lưu ghi chú"],
+      ["OK / Chưa được", "Đóng hoặc mở lại ghi chú đã sửa"],
+    ],
+  ],
+  [
+    "Đóng",
+    [
+      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở; bỏ qua cutscene"],
+      ["? hoặc H", "Mở hoặc đóng hướng dẫn này"],
+    ],
+  ],
+];
+
+export function studioGuide() {
+  let card: HTMLElement | null = null,
+    from: HTMLElement | null = null;
+  const el = (tag: string, cls = "", text = "") => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  function close() {
+    if (!card) return;
+    card.remove();
+    card = null;
+    from?.focus();
+  }
+  function open() {
+    if (card) return;
+    from = document.activeElement as HTMLElement | null;
+    card = el("div", "st-note st-guide");
+    const box = el("div", "st-guide-card");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "st-guide-title");
+    const title = el("h2", "", "Hướng dẫn studio");
+    title.id = "st-guide-title";
+    const cols = el("div", "st-guide-cols");
+    for (const [name, rows] of SECTIONS) {
+      const s = el("section"),
+        list = el("dl");
+      for (const [key, what] of rows) list.append(el("dt", "", key), el("dd", "", what));
+      s.append(el("h3", "", name), list);
+      cols.append(s);
+    }
+    const done = el("button", "st-primary", "Đóng") as HTMLButtonElement;
+    done.onclick = close;
+    box.append(title, cols, done);
+    card.append(box);
+    // A click beside the card closes it.
+    card.onclick = (e) => e.target === card && close();
+    document.body.append(card);
+    done.focus();
+  }
+  return {
+    close,
+    toggle: () => (card ? close() : open()),
+    get shown() {
+      return !!card;
+    },
+  };
+}

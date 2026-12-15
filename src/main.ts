@@ -305,7 +305,8 @@ async function start() {
     startVib = clamp(Number(query.get("vib")) || 100, 1, 100);
   // studio-1: /studio (or ?studio) is the character studio, where the dev panel
   // and the dev keys live. The test hooks (?qa, ?formQA, ?teamQA) keep them too.
-  const studio = /^\/studio(\/|$)/.test(location.pathname) || query.has("studio"),
+  const studioPage = /^\/studio(\/|$)/.test(location.pathname),
+    studio = studioPage || query.has("studio"),
     devTools = studio || ["qa", "formQA", "teamQA"].some((k) => query.has(k));
   document.documentElement.classList.toggle("studio", studio);
   document.documentElement.classList.toggle("dev-tools", devTools);
@@ -654,6 +655,8 @@ async function start() {
     notice(S.test ? "Dodge the red flash" : "Free training");
   }
   function help() {
+    // The studio shell has its own guide and never pauses the game (src/studio/guide.ts).
+    if (studioPage) return;
     S.paused = !S.paused;
     $("controls").hidden = !S.paused;
     // The pause card lives in the HUD: bring the HUD back if a cutscene hid it.
@@ -1199,7 +1202,7 @@ async function start() {
   // free-look: Alt locks the pointer; the mouse then turns the camera.
   const look = freeLook({
     canvas,
-    blocked: () => S.paused || busy() || boss.won,
+    blocked: () => studioPage || S.paused || busy() || boss.won,
     look(dx, dy) {
       if (S.locked || S.paused || cut.locked) return;
       yaw -= dx * 0.005;
@@ -1835,7 +1838,7 @@ async function start() {
   requestAnimationFrame(loop);
   canvas.dataset.ready = "true";
   // studio-2: the studio shell, loaded only on /studio.
-  if (/^\/studio(\/|$)/.test(location.pathname))
+  if (studioPage)
     void import("./studio/studio")
       .then((m) =>
         m.mount({
@@ -1941,7 +1944,7 @@ async function start() {
           solo(on: boolean) {
             studioSolo = on;
           },
-          notice,
+          busy,
         }),
       )
       .catch((e) => console.error("Studio failed to load", e));

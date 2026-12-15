@@ -1,5 +1,6 @@
 /* Character studio shell (/studio). Light, quiet chrome around the stage. */
 html.studio-shell #panel,
+html.studio-shell #notice,
 html.studio-shell #hud > footer {
   display: none !important;
 }
@@ -466,7 +467,7 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
 .st-flash {
   position: fixed;
   left: 50%;
-  top: 70px;
+  top: 24px;
   transform: translateX(-50%);
   z-index: 60;
   padding: 8px 16px;
@@ -624,4 +625,50 @@ html:not(.studio-backdrop) #studio .st-timeline button.on {
 }
 #studio .st-tree > * {
   flex-shrink: 0;
+}
+
+/* ---- Guide card ---- */
+.st-guide-card {
+  box-sizing: border-box;
+  width: min(760px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px 26px;
+  border-radius: 12px;
+  background: #fff;
+}
+.st-guide-card h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.st-guide-card h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2f6bff;
+}
+.st-guide-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px 28px;
+}
+.st-guide-card dl {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 5px 10px;
+  margin: 0;
+}
+.st-guide-card dt {
+  font-weight: 600;
+}
+.st-guide-card dd {
+  margin: 0;
+  color: #4b5366;
+}
+.st-guide-card > button {
+  margin-top: 18px;
+}
+.st-flash[hidden] {
+  display: none;
 }
