@@ -7,7 +7,7 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Kéo chuột", "Xoay quanh"],
       ["Cuộn", "Zoom"],
       ["← →", "Lùi hoặc tới 1 frame của clip đang chọn"],
-      ["C", "Đổi bảng màu"],
+      ["C", "Đổi bảng màu của Rin"],
       ["M", "Tắt hoặc bật tiếng"],
     ],
   ],

@@ -3,7 +3,7 @@
 export interface FxHost {
   /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled. */
   press(a: string): void;
-  /** Click one of the old debug buttons by id (kit fills, flight, blades). */
+  /** Click one of the game's debug buttons by id (kit fills, flight, blades); they stay in the hidden #panel. */
   click(id: string): void;
   /** The old inspector demos ("chain", "counter", "parry", ...). */
   preview(kind: string): void;

@@ -307,10 +307,6 @@ export function mount(host: StudioHost) {
     }
   };
   const anim = pane("Hoạt ảnh");
-  const old = el("details", "st-old");
-  old.append(el("summary", "", "Bài diễn cũ"));
-  move(old, ["inspector"]);
-  anim.append(old);
   const fx = pane("VFX");
   const fxHead = el("div", "chips st-fxhead"),
     fxList = el("div", "st-fxlist"),
@@ -320,10 +316,7 @@ export function mount(host: StudioHost) {
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
   fxHead.append(again, target);
-  const kits = el("details", "st-old");
-  kits.append(el("summary", "", "Nút kit cũ"));
-  move(kits, ["rinKit", "qingKit"]);
-  fx.append(fxHead, fxList, kits);
+  fx.append(fxHead, fxList);
   const scene = pane("Cảnh");
   const backdrop = el("div", "chips st-backdrop");
   const backdrops: [Backdrop, string][] = [
@@ -349,11 +342,21 @@ export function mount(host: StudioHost) {
   const fight = el("div", "st-fight");
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug", "scenes"]);
   scene.append(fight);
+  // C and the palette button go round all four of Rin's palettes. In the game
+  // her kit's own one (Azure Tempest) covers the rest, so C shows nothing there.
+  const themeButton = fight.querySelector<HTMLButtonElement>("#theme")!,
+    nextPalette = themeButton.onclick as () => void;
+  themeButton.onclick = () => {
+    const now = themeButton.querySelector("span")!.textContent,
+      azure = () => document.getElementById("kitPalette")?.click();
+    if (now === "Azure Tempest") return azure();
+    nextPalette();
+    if (now === "Spectro") azure();
+  };
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
-  for (const d of [anim, fx, audio])
-    for (const n of d.querySelectorAll("details")) n.open = true;
+  for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
   const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
