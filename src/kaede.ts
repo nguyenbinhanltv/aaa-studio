@@ -645,6 +645,14 @@ export async function kaede(o: {
     reset,
     cine,
     enter,
+    /** start-up warm-up (main.ts): her body, outline, afterimage and trail are drawn once under the
+     * loading screen, so their shaders and shadow variants never compile on the first swap to her */
+    warm(on: boolean) { // cleanup-r2: warm
+      holder.visible = on || shown;
+      ghost.warm(on);
+      trail.mesh.visible = on;
+      if (on) model.updateMatrixWorld(true);
+    },
     /** for tests and the studio: play one clip as an action */
     preview(clip: KaedeClip) {
       start("intro", clip, 1, 0, 0.05);

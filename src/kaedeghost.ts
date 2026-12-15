@@ -74,6 +74,11 @@ void main(){
       left = 0;
       root.visible = false;
     },
+    /** start-up warm-up: draw the afterimage once so its shader compiles under the loading screen */
+    warm(on: boolean) { // cleanup-r2: warm
+      left = 0;
+      root.visible = on;
+    },
     get left() {
       return Math.max(0, left);
     },

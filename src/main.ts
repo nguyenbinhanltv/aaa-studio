@@ -2662,6 +2662,7 @@ async function start() {
     animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
   telegraph.visible = true;
   party.warm(true)
+  kaedeRig.warm(true) // cleanup-r2: Kaede's shaders compile under the loading screen too
   form.warm(true);
   skins?.warm(true);
   kit.warm(true, hilt, tipNow);
@@ -2726,6 +2727,7 @@ async function start() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   telegraph.visible = false;
   party.warm(false)
+  kaedeRig.warm(false) // cleanup-r2
   form.warm(false);
   skins?.warm(false);
   kit.warm(false, hilt, tipNow);

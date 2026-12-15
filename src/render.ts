@@ -200,7 +200,23 @@ export function renderer() {
     composer.render();
   }
   async function warmup() {
+    // cleanup-r2: compile hidden objects too (VFX pools, trails, speed lines, other characters' effects), so
+    // nothing compiles on its first use mid-fight. Lights keep their state: the light count is part of
+    // every lit program, and a light shown here would compile programs the game never uses.
+    const seen = new Set<T.Object3D>(), flipped: [T.Object3D, boolean][] = [];
+    scene.traverseVisible((o) => seen.add(o));
+    scene.traverse((o) => {
+      if (seen.has(o)) return;
+      const want = !(o as T.Light).isLight;
+      if (o.visible !== want) flipped.push([o, o.visible]), (o.visible = want);
+    });
+    // Compile into the composer's target, as the game draws: on the canvas three would build the
+    // tone-mapped sRGB variant of every program, which play never uses.
+    const target = r.getRenderTarget();
+    r.setRenderTarget(composer.readBuffer);
     await r.compileAsync(scene, camera);
+    r.setRenderTarget(target);
+    for (const [o, v] of flipped) o.visible = v;
     camera.layers.enable(DISTORTION_LAYER);
     await r.compileAsync(distortion, camera);
     camera.layers.disable(DISTORTION_LAYER);
