@@ -32,7 +32,7 @@ export interface StudioHost {
   form(): number;
   /** Put a fighter out (0 Rin, 1 Qingxiao) and, for Rin, hold a form. */
   pick(index: number, sovereign: boolean): void;
-  /** Drop the effects a swap leaves on the stage. */
+  /** Stand the fighter clean: no effects, flight or Transcendence left from before. */
   settle(): void;
   /** The old inspector's clip demos ("idle", "combo1", ...). */
   preview(kind: string): void;
@@ -68,6 +68,8 @@ export interface StudioHost {
   target: T.Vector3;
   /** A cutscene is playing (Esc skips it). */
   busy(): boolean;
+  /** After the victory scene: the fight is on again (nothing if it was not won). */
+  rematch(): void;
 }
 
 type ItemId = "rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
@@ -179,6 +181,8 @@ export function mount(host: StudioHost) {
   let tl: ReturnType<typeof timeline> | null = null;
   let markKey = "";
   host.view((dt, eye, look, v) => {
+    // Only runs between cutscenes: a won fight is over, the studio is not.
+    host.rematch();
     tl?.frame();
     // Timeline ticks follow the clip and the notes.
     const key = (tl?.clip ?? "") + "|" + (notes?.notes ?? []).map((n) => n.id + n.status).join();
@@ -424,6 +428,29 @@ export function mount(host: StudioHost) {
   const timers: number[] = [];
   const fxHost = {
     press: host.press,
+    // On the strikes' own clock, not the wall's: hitstop, slow motion or a
+    // stalled frame would otherwise lose the last one.
+    string(n: number) {
+      let last = nowOf().name,
+        struck = 0,
+        wait = 0,
+        tries = 600;
+      const beat = () => {
+        const c = nowOf();
+        if (c.t !== undefined && c.name !== last) {
+          last = c.name;
+          struck++;
+          wait = 0.34;
+        }
+        if (struck >= n || !tries--) return;
+        if (!struck ? tries % 12 === 11 : (c.t ?? 9) >= wait) {
+          host.press("attack");
+          wait = (c.t ?? 0) + 0.1;
+        }
+        timers.push(window.setTimeout(beat, 16));
+      };
+      beat();
+    },
     preview: host.preview,
     foxAttack(name: string, parry: boolean) {
       fox()?.studio.pose(null);
@@ -443,6 +470,11 @@ export function mount(host: StudioHost) {
   };
   function runFx(f: Fx) {
     lastFx = f;
+    // Every entry starts from the same stance, whatever was played before it.
+    if (!isBoss() && !weaponOf()) {
+      host.preview("idle");
+      host.settle();
+    }
     // The move plays on its own: no clip held or looped over it.
     if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
     tl?.reset();
@@ -536,6 +568,8 @@ export function mount(host: StudioHost) {
     }, 600);
   }
   function choose(it: Item) {
+    // A move still being played out belongs to the item before.
+    for (const t of timers.splice(0)) clearTimeout(t);
     const wasBoss = isBoss();
     const w = weaponOf(it);
     void stand.show(w ?? null).then(() => cam.setShot(cam.shot));
@@ -643,6 +677,7 @@ export function mount(host: StudioHost) {
       notes,
       tl,
       safe,
+      now: nowOf,
       view: () => ({
         eye: cam.seen.eye.toArray(),
         target: cam.seen.target.toArray(),

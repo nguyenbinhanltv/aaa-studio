@@ -460,9 +460,12 @@ export function team(
     warm(false)
   }
 
-  /** studio-7: drop the swap's own effects (ghost, blades, trails). */
+  /** studio-7: on the ground, in her plain form, without a swap's or a move's leftovers. */
   function settle() {
     release = null
+    s.trans = s.flight = false
+    s.steps = s.ground = s.air = s.alt = 0
+    drawnIdleLeft = 0
     avatar.undepart()
     xianxia.clear()
     swarm.clear()

@@ -1,8 +1,10 @@
 // Studio VFX list (step 5): each entry plays the move that makes the effect,
 // through the same inputs the player uses, so what shows is the game's own VFX.
 export interface FxHost {
-  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled. */
+  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled; "counter" attacks as after a perfect dodge. */
   press(a: string): void;
+  /** A string of `n` basic attacks, each pressed as the one before it lets go. */
+  string(n: number): void;
   /** Click one of the game's debug buttons by id (kit fills, flight, blades); they stay in the hidden #panel. */
   click(id: string): void;
   /** The old inspector demos ("chain", "counter", "parry", ...). */
@@ -24,7 +26,7 @@ export interface Fx {
 }
 
 const tap = (a: string, at = 0): Step => [at, (h) => h.press(a)];
-const chain = (n: number, gap: number): Step[] => Array.from({ length: n }, (_, i) => tap("attack", i * gap));
+const string = (n: number): Step[] => [[0, (h) => h.string(n)]];
 
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
 const scene = (name: string): Step[] => [[0, (h) => h.click(`scene-${name}`)]];
@@ -47,7 +49,7 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
     },
   ],
   sov: [
-    { id: "chain", name: "Chuỗi Sovereign", how: "Chuột trái ×4", steps: chain(4, 0.42) },
+    { id: "chain", name: "Chuỗi Sovereign", how: "Chuột trái ×4", steps: string(4) },
     { id: "E", name: "Skill Sovereign", how: "E", steps: [tap("E")] },
     { id: "Q", name: "Echo (Sovereign)", how: "Q", steps: [tap("Q")] },
     { id: "F", name: "Đòn nặng Sovereign", how: "F", steps: [tap("F")] },
@@ -60,7 +62,7 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
     },
   ],
   qing: [
-    { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: chain(4, 0.36) },
+    { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: string(4) },
     { id: "E", name: "Severing Note (E)", how: "E", steps: [tap("E")] },
     { id: "Q", name: "Echo (Q)", how: "Q", steps: [tap("Q")] },
     {
@@ -69,7 +71,7 @@ export const FX: Record<"rin" | "sov" | "qing" | "suhsin" | "colossus" | "tacet"
       how: "F khi Qin Heart + Cadence đầy",
       steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05)],
     },
-    { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [tap("Shift"), tap("attack", 0.32)] },
+    { id: "dodge", name: "Né + phản đòn", how: "Né đúng nhịp rồi chuột trái", steps: [tap("Shift"), tap("counter", 0.32)] },
     { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.click("fly")]] },
     {
       id: "R",

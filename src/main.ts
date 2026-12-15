@@ -1863,7 +1863,7 @@ async function start() {
               form.s.left = sovereign ? 1e6 : 0;
             }
           },
-          // studio-7: a fighter put on the stage stands there clean, without the swap's burst.
+          // studio-7: the fighter stands there clean: no swap's burst, no form or flight left from the last move.
           settle() {
             party.settle();
             fx.clear();
@@ -1909,6 +1909,11 @@ async function start() {
           press(a: string) {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
+            // studio-7: the attack that answers a perfect dodge.
+            if (a === "counter") {
+              S.counter = 1.6;
+              a = "attack";
+            }
             press(a as Action);
           },
           // studio-6: bosses.
@@ -1957,6 +1962,12 @@ async function start() {
             studioSolo = on;
           },
           busy,
+          // studio-7: the victory scene ends the fight, which holds every control until a rematch.
+          rematch() {
+            if (!boss.won) return;
+            boss.reset();
+            S.life = 100000;
+          },
         }),
       )
       .catch((e) => console.error("Studio failed to load", e));
