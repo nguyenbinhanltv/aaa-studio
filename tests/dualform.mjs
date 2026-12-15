@@ -239,8 +239,15 @@ try {
   await until("air combo lands", (s) => s.alt < 0.4, 3000);
   // The finisher needs 120 Zeal.
   await click("kitZeal");
-  await press("R");
-  await until("finisher starts", (s) => s.finisher === 1);
+  // She may still be in the landing clip: R is then refused as busy and its
+  // 0.18 s buffer can run out first. Tap again, as a player would.
+  s = await form();
+  for (const t0 = Date.now(); s.finisher !== 1 && Date.now() - t0 < 4000; ) {
+    await press("R");
+    for (const t1 = Date.now(); Date.now() - t1 < 300; await delay(25))
+      if ((s = await form()).finisher === 1) break;
+  }
+  assert.equal(s.finisher, 1, "finisher starts: " + JSON.stringify(s));
   assert.equal(await page.locator("#hud.cinematic").count(), 1);
   s = await until("cleave", (s) => s.rift === 1, 5000);
   await shot("skyrend");
