@@ -21,6 +21,16 @@ export function renderer() {
   r.toneMappingExposure = 1;
   const camera = new T.PerspectiveCamera(50, 1, 0.06, 200),
     scene = new T.Scene();
+  // cleanup-r4: hidden direct children (ghost and afterimage pools, off-stage boss sets) skip the
+  // per-frame matrix pass; they are updated on the frame they are shown, and with force as before.
+  // three's own pass forces every child each frame (updateMatrix marks the scene dirty); this one
+  // does the same for shown children and reaches hidden ones only when the caller passes force.
+  scene.updateMatrixWorld = function (force?: boolean) {
+    if (this.matrixAutoUpdate) this.updateMatrix();
+    this.matrixWorld.copy(this.matrix);
+    this.matrixWorldNeedsUpdate = false;
+    for (const child of this.children) if (force || child.visible) child.updateMatrixWorld(true);
+  };
   // A signed, half-resolution vector field. The composer's HDR read buffer
   // supplies scene colour, so there is no second arena render.
   const distortion = new T.Scene();
