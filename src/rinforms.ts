@@ -37,6 +37,8 @@ import { forge } from "./weaponkit";
 import { dressRinWeapons, handOff } from "./rinweapons";
 
 export type Tone = { flash: { value: number }; rim: { value: T.Color } };
+/** vfx-r59: the galaxy suit on both bodies: amount 0..1 (set by src/dualform.ts), time for the twinkle. */
+export const galaxy = { amount: { value: 0 }, time: { value: 0 } };
 
 type Sample = { p: T.Vector3; q: T.Quaternion };
 type Joint = {
@@ -115,6 +117,8 @@ function toon(
       veilEdge: look.edge,
       flash: tone.flash,
       rimFlash: tone.rim,
+      galaxyOn: galaxy.amount, // vfx-r59
+      galaxyTime: galaxy.time,
     });
     s.vertexShader =
       "varying vec3 bindPoint;\n" +
@@ -124,6 +128,7 @@ function toon(
       );
     s.fragmentShader =
       "varying vec3 bindPoint;uniform float reveal,lumen,flash;uniform vec3 rimTint,veilEdge,rimFlash;\n" +
+      "uniform float galaxyOn,galaxyTime; // vfx-r59: the galaxy suit\n float gHash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}\n float gNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);\n  return mix(mix(mix(gHash(i),gHash(i+vec3(1,0,0)),f.x),mix(gHash(i+vec3(0,1,0)),gHash(i+vec3(1,1,0)),f.x),f.y),\n   mix(mix(gHash(i+vec3(0,0,1)),gHash(i+vec3(1,0,1)),f.x),mix(gHash(i+vec3(0,1,1)),gHash(i+vec3(1,1,1)),f.x),f.y),f.z);}\n float gStars(vec3 p,float s,float keep,float t){vec3 c=floor(p*s),f=fract(p*s)-.5;float h=gHash(c);\n  return step(keep,h)*smoothstep(.3,0.,length(f))*(.55+.45*sin(t*5.+h*60.));}\n" +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -159,6 +164,19 @@ function toon(
  lit*=1.-.5*smoothstep(.9,.975,edge);
  lit=lit/(1.+.39*lit);
  outgoingLight=lit+vec3(1.48,.48,.21)*flash+rimFlash*(.16+2.6*pow(edge,1.6))+veilEdge*seam*3.;
+ if(galaxyOn>.001){ // vfx-r59: the galaxy suit, a window on deep space clinging to her
+  vec3 gp=bindPoint;float gt=galaxyTime;
+  float n=gNoise(gp*1.6+vec3(0.,gt*.07,0.))*.55 // vfx-r62: body-sized clouds (r59 3.1, 7.3, 16)
+   +gNoise(gp*3.7-vec3(gt*.05))*.3+gNoise(gp*9.)*.15;
+  vec3 gal=mix(vec3(.004,.006,.035),vec3(.32,.06,.78),smoothstep(.36,.7,n)); // vfx-r60: saturated (r59 .16,.05,.38)
+  gal=mix(gal,vec3(.2,.75,1.6),smoothstep(.6,.82,n)); // vfx-r61: brighter clouds (r60 .08,.55,1.3 at .8)
+  gal+=vec3(.9,.94,1.)*(gStars(gp,9.,.72,gt)*3.+gStars(gp,3.6,.86,gt*.7)*5.
+   +gStars(gp,15.,.75,gt*1.3)*2.5 // vfx-r63: a denser middle layer
+  ); // vfx-r62: 11 and 28 cm cells (r61 4.5, 12)
+  {vec3 hc=fract(gp*3.6)-.5;gal+=vec3(.5,.7,1.2)*step(.86,gHash(floor(gp*3.6)))*exp(-length(hc)*7.)*1.2;} // vfx-r62: halo
+  gal+=vec3(.45,.75,1.3)*(pow(edge,2.6)*1.+smoothstep(.82,.9,edge)*.5);
+  outgoingLight=mix(outgoingLight,gal,galaxyOn);
+ }
  #include <opaque_fragment>`,
         );
   };
@@ -573,6 +591,7 @@ export async function rinForms(o: {
   function update(dt: number) {
     if (!on) return;
     clock += dt;
+    galaxy.time.value = clock; // vfx-r59
     // The second character's module shows the cloth again whenever Rin is on.
     o.fabric.visible = false;
     root.visible = o.model.visible;

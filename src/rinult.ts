@@ -172,7 +172,7 @@ export function rinCine(glow: Glow, add: Add) {
         const age = beam.len - beam.left;
         shaft.visible = true;
         shaft.scale.set(1.6, 15, 1.6); // vfx-r54 (r48 0.95)
-        shaftMat.uniforms.fade.value = Math.min(1, age / 0.15) * Math.min(1, beam.left / (beam.len / 3));
+        shaftMat.uniforms.fade.value = Math.min(1, age / 0.15) * Math.min(1, beam.left / (beam.len / 3)) * 0.65; // vfx-r60: the galaxy suit shows through
       } else shaft.visible = false;
       // Swords: point along their flight, broad side to the lens.
       for (const s of swords) {

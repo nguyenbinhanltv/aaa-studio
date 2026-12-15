@@ -23,6 +23,7 @@ import { formVfx } from "./formvfx";
 import type { Beat, Cutscene } from "./cutscene";
 import { RIN_TRANSFORM } from "./rincinematics";
 import { rinCine } from "./rinult"; // vfx-r45
+import { galaxy } from "./rinforms"; // vfx-r59
 import {
   chargeClock,
   echoMaterials,
@@ -279,6 +280,7 @@ export function dualForm(host: Host) {
     return o;
   };
   const cine = rinCine(glow, add); // vfx-r45: void, shaft, light swords, glass blade, lens
+  let galaxyAge = -1; // vfx-r59: seconds into the galaxy suit, -1 off
   let dressLater = 0; // vfx-r47: seconds before the Sovereign body may dissolve in (the clip changes at the flash)
   const cineHilt = new V(),
     cineTip = new V();
@@ -929,6 +931,7 @@ export function dualForm(host: Host) {
       host.cue?.("transform-depth");
       // A shaft of light from straight above; bubbles and motes rise round her.
       cine.shaft(pos, 1.0); // vfx-r45: a volumetric shaft (was two pillars)
+      galaxyAge = 0; // vfx-r59: her body turns to deep space until the swirl
       // vfx-r48: the dome's bubbles rise round her (rinult); no streaking motes or dark embers
     } else if (cue === "swirl") {
       // A rush through a bright cyan swirl.
@@ -2145,6 +2148,8 @@ export function dualForm(host: Host) {
     cine.track(cineHilt, cineTip);
     cine.update(real, camera); // vfx-r45
     if (dressLater > 0) dressLater -= real; // vfx-r47
+    if (galaxyAge >= 0) galaxyAge = asc() && galaxyAge < 1.18 ? galaxyAge + real : -1; // vfx-r59: 0.72-1.9 s
+    galaxy.amount.value = galaxyAge < 0 ? 0 : Math.min(1, galaxyAge / 0.15, (1.18 - galaxyAge) / 0.25);
     held.left = Math.max(0, held.left - real);
     if (beamLeft > 0) {
       beamLeft -= real;
@@ -2391,6 +2396,8 @@ export function dualForm(host: Host) {
     shapes.clear();
     cine.clear(); // vfx-r45
     dressLater = 0; // vfx-r47: clear
+    galaxyAge = -1; // vfx-r59: clear
+    galaxy.amount.value = 0;
     trailing = glided = false;
     ease = null;
     for (const blade of blades) blade.left = blade.fly = 0;
