@@ -46,6 +46,8 @@ const LABEL: Record<Status, string> = {
   done: "Xong",
   reopened: "Mở lại",
 };
+/** Which notes the list shows: not closed yet, the current item's, or all. */
+type Filter = "open" | "item" | "all";
 const API = "/__studio/notes";
 const LOCAL = "vesper_studio_notes_v1";
 
@@ -104,7 +106,7 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
 export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLElement | null) {
   let notes: Note[] = [],
     online = false,
-    filter: "all" | "item" = "all";
+    filter: Filter = "open";
 
   async function load() {
     try {
@@ -259,9 +261,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     which = el("div", "chips"),
     list = el("div", "st-notes"),
     foot = el("div", "st-notes-foot");
-  const filters: ["all" | "item", string][] = [
-    ["all", "Tất cả"],
+  const filters: [Filter, string][] = [
+    ["open", "Chưa xong"],
     ["item", "Mục đang xem"],
+    ["all", "Tất cả"],
   ];
   for (const [f, label] of filters) {
     const b = el("button", "", label);
@@ -281,9 +284,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     for (const b of which.children)
       (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.filter === filter);
     const item = host.where().item,
-      shown = notes.filter((n) => filter === "all" || n.item === item).slice().reverse();
+      shown = notes
+        .filter((n) => filter === "all" || (filter === "open" ? n.status !== "done" : n.item === item))
+        .reverse()
+        // Closed notes go last, each group newest first.
+        .sort((a, b) => +(a.status === "done") - +(b.status === "done"));
     list.replaceChildren();
-    if (!shown.length) list.append(el("p", "st-soon", "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
+    if (!shown.length) list.append(el("p", "st-soon", filter === "open" && notes.length ? "Không còn ghi chú nào chưa xong." : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
     for (const n of shown) {
       const card = el("div", "st-notecard " + n.status);
       card.dataset.note = n.id;
@@ -296,7 +303,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       }
       const words = el("div", "st-notecard-text");
       words.append(el("span", "st-pill", LABEL[n.status]), el("p", "", n.text), el("small", "", whereText(n)));
-      if (n.reply) words.append(el("small", "st-reply", "Đã sửa: " + n.reply));
+      if (n.reply) words.append(el("small", "st-reply", "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
       card.append(words);
       card.onclick = () => host.restore(n);
       if (n.status === "fixed") {

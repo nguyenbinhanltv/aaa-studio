@@ -101,9 +101,6 @@ html:not(.studio-backdrop) #studio {
   text-transform: uppercase;
   padding: 8px 8px 3px;
 }
-#studio .st-tree small.st-later {
-  opacity: 0.5;
-}
 #studio .st-tree button {
   text-align: left;
   padding: 6px 8px;
@@ -258,6 +255,10 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
   border-top: 1px solid #ffffff22;
   padding-top: 6px;
 }
+/* The old panel's key hints: the studio has the buttons. */
+#studio .st-body kbd {
+  display: none;
+}
 #studio .st-soon {
   color: #c9cfdc;
   margin: 4px 0;
@@ -340,6 +341,7 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 #studio .st-notecard-text p {
   margin: 0;
@@ -347,6 +349,8 @@ html:not(.studio-backdrop) #studio .st-bar button.on {
   font-size: 12px;
 }
 #studio .st-notecard-text small {
+  font-weight: 400;
+  letter-spacing: normal;
   color: #aab3c5;
   font-size: 11px;
 }
@@ -559,6 +563,7 @@ html:not(.studio-backdrop) #studio .st-timeline button.on {
   margin: 6px 0;
 }
 #studio .st-body button.st-clip {
+  flex: none;
   min-height: 0;
   padding: 4px 6px;
   border-radius: 5px;

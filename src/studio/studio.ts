@@ -80,8 +80,6 @@ const ITEMS: Item[] = [
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", tall: 4 },
 ];
 for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, tall: 1 });
-// Groups the later steps fill.
-const LATER = ["Cutscene"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
@@ -206,11 +204,6 @@ export function mount(host: StudioHost) {
     rows.set(it.id, b);
     tree.append(b);
   }
-  for (const g of LATER) {
-    const s = el("small", "st-later", g);
-    s.title = "Có ở các bước sau";
-    tree.append(s);
-  }
 
   const hints = el("div", "st-hints");
   hints.innerHTML = "<span>↔ Kéo để xoay</span><span>◎ Cuộn để zoom</span>";
@@ -232,21 +225,13 @@ export function mount(host: StudioHost) {
     shotButtons.set(s, b);
     bar.append(b);
   }
-  let playing = false;
-  const play = el("button", "st-play", "▶ Idle");
-  play.dataset.act = "play";
-  play.onclick = () => {
-    playing = !playing;
-    host.preview(playing ? "combo1" : "idle");
-    sync();
-  };
   const spin = el("button", "", "⟳ Xoay");
   spin.dataset.act = "spin";
   spin.onclick = () => {
     cam.spin = !cam.spin;
     sync();
   };
-  bar.append(play, spin);
+  bar.append(spin);
 
   // Right-hand drawers. The old panel's sections move in whole, so their ids
   // and the handlers src/main.ts gave them keep working.
@@ -294,7 +279,6 @@ export function mount(host: StudioHost) {
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
   fxHead.append(again, target);
-  move(fxHead, ["mapBloom"]);
   const kits = el("details", "st-old");
   kits.append(el("summary", "", "Nút kit cũ"));
   move(kits, ["rinKit", "qingKit"]);
@@ -316,6 +300,9 @@ export function mount(host: StudioHost) {
     backdrop.append(n);
   }
   scene.append(backdrop);
+  const look = el("div", "chips");
+  move(look, ["mapBloom"]);
+  scene.append(look);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages,
   // bloom, resolution, cutscenes) all need the arena: they live here.
   const fight = el("div", "st-fight");
@@ -454,8 +441,6 @@ export function mount(host: StudioHost) {
     titleSub.textContent = item.sub;
     for (const [id, b] of rows) b.classList.toggle("on", id === item.id);
     for (const [s, b] of shotButtons) b.classList.toggle("on", s === cam.shot);
-    play.textContent = playing ? "■ Dừng" : "▶ Đánh thử";
-    play.classList.toggle("on", playing);
     spin.classList.toggle("on", cam.spin);
     for (const b of backdrop.children)
       (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.backdrop === stage.mode);
@@ -485,7 +470,6 @@ export function mount(host: StudioHost) {
     const w = weaponOf(it);
     void stand.show(w ?? null).then(() => cam.setShot(cam.shot));
     item = it;
-    playing = false;
     strike = "";
     if (isBoss(it)) {
       host.boss(it.id === "tacet" ? "tacet" : "fox");
