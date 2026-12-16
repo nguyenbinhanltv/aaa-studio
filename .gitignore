@@ -11,3 +11,5 @@ tools/blender/out/
 *.blend
 *.blend1
 .claude/settings.local.json
+__pycache__/
+*.pyc
