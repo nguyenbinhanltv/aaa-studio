@@ -1,0 +1,77 @@
+// Are the documents still true? Checks README.md, SESSION-STATE.md, AGENTS.md and docs/*.md:
+//   - every path in backticks or in a command exists (placeholders such as <name> or * are skipped);
+//   - every file named without its folder exists somewhere in the project;
+//   - every relative link points at a file;
+//   - every ?switch in backticks is read somewhere in src/;
+//   - every `npm run x` is a script in package.json;
+//   - the clip and triangle counts in the table of docs/assets.md match the files.
+// Paths into folders outside git (work/, assets/raw/, dist/, exports/) are checked only where that
+// folder exists, so a fresh clone passes.
+//   node tools/test/docs.mjs
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const at = (p) => join(root, p)
+const read = (p) => readFileSync(at(p), 'utf8')
+const docs = ['README.md', 'SESSION-STATE.md', 'AGENTS.md', ...readdirSync(at('docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)]
+const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
+const source = walk('src').filter((f) => f.endsWith('.ts')).map(read).join('\n')
+const scripts = JSON.parse(read('package.json')).scripts
+const UNTRACKED = ['work', 'assets/raw', 'dist', 'exports']
+// Written by a command the document gives, so absent until someone runs it.
+const OUTPUTS = /^work\/(logs|dist-mine|rin-out|qx-out|\.perf-lock|sanctuary\.glb)/
+
+const names = new Set(['src', 'tests', 'tools', 'scripts', 'public'].flatMap(walk).map((f) => f.split('/').pop()))
+
+const problems = []
+let checked = 0
+const expect = (ok, doc, line, what) => { checked++; if (!ok) problems.push(`${doc}:${line}  ${what}`) }
+
+function glb(path) {
+  const buf = readFileSync(at(path))
+  const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
+  const triangles = (json.meshes ?? []).flatMap((m) => m.primitives).reduce((n, p) => n + (p.indices === undefined ? 0 : json.accessors[p.indices].count / 3), 0)
+  return { clips: json.animations?.length ?? 0, triangles }
+}
+
+for (const doc of docs) {
+  let fenced = false
+  read(doc).split(/\r?\n/).forEach((text, i) => {
+    const line = i + 1
+    if (text.startsWith('```') || text.trim().startsWith('```')) { fenced = !fenced; return }
+    const code = fenced ? [text] : [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    for (const part of code) {
+      for (const run of part.matchAll(/npm run ([\w:-]+)/g)) expect(run[1] in scripts, doc, line, `no npm script "${run[1]}"`)
+      for (const word of part.split(/[\s"'=]+/)) {
+        const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
+        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !existsSync(at(path))) expect(names.has(path) || doc === 'SESSION-STATE.md', doc, line, `no file named ${path}`)
+        if (!/^(src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
+        if (word.includes('<') || OUTPUTS.test(path)) continue
+        const outside = UNTRACKED.find((d) => path.startsWith(d + '/'))
+        if (outside && !existsSync(at(outside))) continue
+        expect(existsSync(at(path)), doc, line, `missing ${path}`)
+      }
+      for (const flag of fenced ? [] : part.matchAll(/[?&]([a-zA-Z]+)/g)) {
+        if (!part.startsWith('?') && !part.startsWith('http')) continue
+        const key = flag[1]
+        const used = new RegExp(`(has|get)\\(\\s*["']${key}["']|["']${key}["']\\]?\\.some|\\[\\?&\\]\\(?[\\w=|]*\\b${key}\\b|\\[[^\\]]*["']${key}["'][^\\]]*\\]\\.some`).test(source)
+        expect(used, doc, line, `no ?${key} in src/`)
+      }
+    }
+    for (const link of fenced ? [] : text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
+      if (/^[a-z]+:/.test(link[1])) continue
+      expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
+    }
+    const row = doc === 'docs/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
+    if (row && existsSync(at(row[1]))) {
+      const real = glb(row[1])
+      expect(real.clips === +row[2], doc, line, `${row[1]} has ${real.clips} clips, not ${row[2]}`)
+      expect(real.triangles === +row[3].replace(/,/g, ''), doc, line, `${row[1]} has ${real.triangles.toLocaleString('en-US')} triangles, not ${row[3]}`)
+    }
+  })
+}
+if (problems.length) console.log(problems.join('\n'))
+console.log(`${docs.length} documents, ${checked} facts checked, ${problems.length} wrong`)
+process.exitCode = problems.length ? 1 : 0
