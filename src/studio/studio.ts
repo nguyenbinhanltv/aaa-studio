@@ -8,7 +8,7 @@ import { studioStage, type Backdrop } from "./stage";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
 import { FX, type Fx } from "./fxlist";
-import { SCENES, grouped, type Kit } from "./clips";
+import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -29,10 +29,7 @@ export interface StudioHost {
   arena: T.Object3D[];
   /** Who is out: 0 Rin, 1 Qingxiao, 2 Kaede. */
   active(): number;
-  /** Rin's form: 0 base, 1 Sovereign. */
-  form(): number;
-  /** Put a fighter out and, for Rin, hold a form. */
-  pick(index: number, sovereign: boolean): void;
+  pick(index:number): void;
   /** Stand the fighter clean: no effects, flight or Transcendence left from before. */
   settle(): void;
   /** The old inspector's clip demos ("idle", "combo1", ...). */
@@ -41,8 +38,6 @@ export interface StudioHost {
   view(frame: (dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void, each: (raw: number) => number): void;
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
-  /** Rin's moveset on this page. */
-  kit: Kit;
   /** Cutscenes, from the fight's opening state. */
   movie: {
     start(id: string): void;
@@ -93,7 +88,7 @@ export interface StudioHost {
   rematch(): void;
 }
 
-type ItemId = "rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
+type ItemId = "rin" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -103,8 +98,7 @@ interface Item {
   box: [low: number, high: number, wide: number];
 }
 const ALL: Item[] = [
-  { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", box: [0, 1.66, 1.4] },
-  { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", box: [0, 1.66, 1.4] },
+  { id: "rin", group: "Nhân vật", name: "Rin", sub: "Golden Eclipse", box: [0, 1.83, 1.68] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
   { id: "kaede", group: "Nhân vật", name: "Kaede", sub: "Lưỡi hái", box: [0, 2.15, 3.7] }, // her scythe stands over her shoulder
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
@@ -152,9 +146,7 @@ export function mount(host: StudioHost) {
   const root = document.documentElement;
   root.classList.add("studio-shell");
   document.title = "Vesper · Studio";
-  // Only what this page's kit has: no Sovereign under ?kit=classic.
-  const mine = (kit?: Kit) => !kit || kit === host.kit;
-  const ITEMS = ALL.filter((i) => (i.id === "sov" ? mine("dual") : mine(SCENES.find((s) => "s:" + s.id === i.id)?.kit)));
+  const ITEMS=ALL;
   const headAt = new T.Vector3();
   let item = ITEMS[0];
   const giantAt = new T.Vector3(),
@@ -170,7 +162,7 @@ export function mount(host: StudioHost) {
       if (!ITEMS.some((i) => i.id === to)) return [];
       return [{ id: "hand", name: label, how: "Chuyển sang nhân vật", steps: [[0, () => handOff(to as ItemId, fx)]] }];
     }
-    return ((FX as Record<string, Fx[]>)[it.id] ?? []).filter((f) => mine(f.kit));
+    return ((FX as Record<string, Fx[]>)[it.id] ?? []);
   };
   const subject: Subject = {
     get at() {
@@ -192,6 +184,10 @@ export function mount(host: StudioHost) {
     },
     box() {
       if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
+      if(item.id==="rin"&&!dummyOn){
+        const clip=host.clip().name
+        if(/^(Held_Burst|Held_Skill_R|Ultimate_Liberation|Skill_Resonance)$/.test(clip))return {low:-.07,high:2.48,wide:3.4}
+      }
       const [low, high, wide] = item.box;
       // With the target dummy out, stand back to see both.
       return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
@@ -377,17 +373,7 @@ export function mount(host: StudioHost) {
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
   fxHead.append(again, target);
-  const kitLine = el("p", "st-kit"),
-    kitName = el("span", "", host.kit === "dual" ? "Kit đang chạy: Katana (mặc định)" : "Kit đang chạy: kit cũ"),
-    kitLink = el("a", "", host.kit === "dual" ? "Mở kit cũ" : "Mở kit Katana");
-  const other = new URL(location.href);
-  if (host.kit === "dual") other.searchParams.set("kit", "classic");
-  else other.searchParams.delete("kit");
-  other.searchParams.set("item", "rin");
-  kitLink.href = other.href;
-  kitLink.title = "Tải lại studio với bộ chiêu kia của Rin";
-  kitLine.append(kitName, kitLink);
-  fx.append(fxHead, kitLine, fxList);
+  fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
   const backdrop = el("div", "chips st-backdrop");
   const backdrops: [Backdrop, string][] = [
@@ -411,17 +397,6 @@ export function mount(host: StudioHost) {
   const fight = el("div", "st-fight");
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
   scene.append(fight);
-  // C and the palette button go round all four of Rin's palettes. In the game
-  // her kit's own one (Azure Tempest) covers the rest, so C shows nothing there.
-  const themeButton = fight.querySelector<HTMLButtonElement>("#theme")!,
-    nextPalette = themeButton.onclick as () => void;
-  themeButton.onclick = () => {
-    const now = themeButton.querySelector("span")!.textContent,
-      azure = () => document.getElementById("kitPalette")?.click();
-    if (now === "Azure Tempest") return azure();
-    nextPalette();
-    if (now === "Spectro") azure();
-  };
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
@@ -457,7 +432,7 @@ export function mount(host: StudioHost) {
     {
       clips: () => {
         if (weaponOf()) return [];
-        if (sceneOf()) return SCENES.filter((s) => mine(s.kit)).map((s) => s.clip);
+        if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
         return grouped(item.id, host.clips());
@@ -610,8 +585,6 @@ export function mount(host: StudioHost) {
     if (!isBoss() && !weaponOf()) {
       host.preview("idle");
       host.settle();
-      // Skyrend spends the form: put it back on.
-      if (item.id === "sov") host.pick(0, true);
       setDummy(wanted || !!f.target);
     }
     // The move plays on its own: no clip held or looped over it.
@@ -620,17 +593,6 @@ export function mount(host: StudioHost) {
     for (const [at, run] of f.steps)
       if (at) queue.push({ left: at, run: () => run(fxHost) });
       else run(fxHost);
-    if (f.toSovereign)
-      queue.push({
-        left: 0.4,
-        run() {
-          // The form is on: show it as the Sovereign item, held.
-          item = ITEMS.find((i) => i.id === "sov")!;
-          host.pick(0, true);
-          tl?.reset();
-          sync();
-        },
-      });
     root.dataset.studioFx = f.id;
     drawFx();
   }
@@ -641,8 +603,6 @@ export function mount(host: StudioHost) {
         b = el("button", "st-fx"),
         how = el("em", "", f.how);
       b.dataset.fx = f.id;
-      // Which of Rin's two kits it is part of.
-      if (item.id === "rin" || item.id === "sov") how.append(el("i", "st-kitmark " + (f.kit ?? ""), !f.kit && item.id === "rin" ? "cả hai kit" : f.kit === "classic" ? "kit cũ" : "kit Katana"));
       b.append(el("span", "", f.name), how);
       row.classList.toggle("on", lastFx === f);
       b.onclick = () => {
@@ -669,8 +629,6 @@ export function mount(host: StudioHost) {
         l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
         l.setAttribute("aria-label", `${f.name}: ${l.title}`);
         l.setAttribute("aria-pressed", String(looped === f));
-        // The transformation ends as another item: its scene is the one to loop.
-        l.disabled = !!f.toSovereign;
         l.onclick = () => {
           const on = looped !== f;
           looped = on ? f : null;
@@ -681,7 +639,6 @@ export function mount(host: StudioHost) {
       }
       fxList.append(row);
     }
-    kitLine.hidden = item.id !== "rin" && item.id !== "sov";
     if (!fxList.children.length)
       fxList.append(el("p", "st-soon", sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
@@ -800,7 +757,7 @@ export function mount(host: StudioHost) {
         return;
       }
       clean();
-      host.pick(Math.max(0, SQUAD.indexOf(it.id)), it.id === "sov");
+      host.pick(Math.max(0, SQUAD.indexOf(it.id)));
       host.preview("idle");
       host.settle();
     }
@@ -900,7 +857,6 @@ export function mount(host: StudioHost) {
         shot: cam.shot,
         backdrop: stage.mode,
         active: host.active(),
-        form: host.form(),
         cam: cam.state(),
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
       }),

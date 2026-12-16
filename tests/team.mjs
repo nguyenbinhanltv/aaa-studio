@@ -295,7 +295,7 @@ try {
   await key('1')
   await until('active', 0)
   await wait(135)
-  assert((await data()).manifest > 0 && (await data()).erosion > 0)
+  assert.equal((await data()).rinTake,'Held_Atk_02')
 
   await wait(870)
   await page.click('#fillIntro')
@@ -319,7 +319,7 @@ try {
   await key('1')
   await until('active', 0)
   assert(!(await data()).flight)
-  assert((await data()).manifest > 0)
+  assert.match((await data()).rinTake,/^Held_/)
 
   console.log(
     'Rotation passed',
@@ -519,7 +519,7 @@ try {
     )
   }
 
-  // 3. Verify the 41-slot combat audio system (procedural SFX, file BGM) + HUD Audio Mix + Fox Boss (Phase 1 / Chase / Colossal / Victory) + Rin Dual-Form
+  // 3. Verify the 36-slot combat audio system (procedural SFX, file BGM) + HUD Audio Mix + Fox Boss (Phase 1 / Chase / Colossal / Victory) + Rin Golden Eclipse
   await page.click('#audioMix summary')
   await page.evaluate(() => {
     window.__qingQA.setRate(1)
@@ -599,8 +599,8 @@ try {
     }
   })
 
-  assert.equal(audioReport.totalSlots, 41, `Expected 41 combat audio slots, got ${audioReport.totalSlots}`)
-  assert.equal(audioReport.sfxPlayed, 37)
+  assert.equal(audioReport.totalSlots, 36, `Expected 36 combat audio slots, got ${audioReport.totalSlots}`)
+  assert.equal(audioReport.sfxPlayed, 32)
   assert.deepEqual(audioReport.bgmVisited, [
     'bgm_phase1_duel',
     'bgm_chase_intermission',
@@ -617,7 +617,7 @@ try {
   assert.equal(Math.round(audioReport.persisted.bgm * 100), 55)
   assert.equal(Math.round(audioReport.persisted.sfx * 100), 80)
 
-  // Live check: Fox Boss Chase -> Colossal -> Crimson Duel & Rin Dual-Form Sovereign transform
+  // Live check: Fox Boss Chase -> Colossal -> Crimson Duel & Rin Golden Eclipse
   await page.click('[data-fox="chase"]')
   await wait(240)
   const chaseBgm = await page.evaluate(() => window.__qingQA.audio.getStatus().activeBgm)
@@ -633,26 +633,24 @@ try {
   await page.click('[data-boss="tacet"]')
   await wait(200)
   await key('1')
-  await page.click('#rinKit summary')
-  await page.click('#kitEnergy')
-  await wait(80)
+  await wait(1450)
   await key('r')
   await wait(260)
-  const rinSov = await page.evaluate(() => window.__qingQA.form.s.form)
-  assert.equal(rinSov, 1, `Expected Rin sovereign dual-form (1), got ${rinSov}`)
+  const rinTake = (await data()).rinTake
+  assert.equal(rinTake, 'Held_Burst')
 
   await shot('audiomix')
-  console.log('41-slot combat audio (procedural SFX, file BGM) + Fox (Chase/Colossal/Duel) + Rin Dual-Form verified:', {
+  console.log('36-slot combat audio (procedural SFX, file BGM) + Fox (Chase/Colossal/Duel) + Rin Golden Eclipse verified:', {
     slots: audioReport.totalSlots,
     mode: audioReport.status.mode,
     metaText: audioReport.metaText,
     chaseBgm,
     colossalBgm,
-    rinSov,
+    rinTake,
   })
 
   assert.deepEqual(errors, [])
-  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), 41 audio slots, and both swap directions passed with zero browser errors.')
+  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), 36 audio slots, and both swap directions passed with zero browser errors.')
 } catch (e) {
   console.log(errors, await data().catch(() => null))
   throw e

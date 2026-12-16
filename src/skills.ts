@@ -1,28 +1,20 @@
-// ability, melee, attempt, committed: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
-// work/cleanup/split-group.mjs. The code is as it was in main.ts, except that the fight's shared state
-// is read and written through `S` (FightState, src/fightstate.ts). Everything else comes in once,
-// through the context.
 import * as T from "three";
 import type { FightState } from "./fightstate";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
 import { type kaede } from "./kaede";
-import { type dualForm } from "./dualform";
 import { type Action, type Result, BUFFER } from "./fightstate";
-import { lastHit, leave } from "./cliptiming";
-import { type rinClassic, VIOLET } from "./rinclassic";
+import { combo, contactPhase } from "./golden/motion";
+const VIOLET = "#a62053";
 import { type combat } from "./combat";
-import { type actors, clipInfo, timing, dodges, reach, type Pose } from "./actors";
+import { type actors, clipInfo, dodges, reach, type Pose } from "./actors";
 import { type havoc, EMBER, INK } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
 import { cooldowns, notice, type Key } from "./ui";
 import { dilate, playSlot, sound } from "./sound";
-import { type cutsceneDirector } from "./cutscene";
-import { LIBERATION } from "./cinematics";
 import { type bossCutsceneDirector } from "./boss";
 import { type foxBoss } from "./foxboss";
-
 
 /** What these functions use from main.ts start(), handed over once. */
 export type SkillsCtx = {
@@ -32,14 +24,11 @@ export type SkillsCtx = {
   fox: Awaited<ReturnType<typeof foxBoss>> | null;
   aim: () => void;
   begin: (name: Pose, scale?: number) => void;
-  strike: ReturnType<typeof rinClassic>["strike"];
   close: (name: Pose, stop: number, most: number) => number;
   fx: ReturnType<typeof effects>;
   pos: T.Vector3;
   facing: T.Vector3;
-  form: ReturnType<typeof dualForm>;
   boss: ReturnType<typeof bossCutsceneDirector>;
-  command: Awaited<ReturnType<typeof actors>>["command"];
   phantom: Awaited<ReturnType<typeof actors>>["phantom"];
   right: T.Vector3;
   spectre: Awaited<ReturnType<typeof actors>>["spectre"];
@@ -53,37 +42,60 @@ export type SkillsCtx = {
   nextAttack: () => void;
   imprint: Awaited<ReturnType<typeof actors>>["imprint"];
   party: ReturnType<typeof team>;
-  director: ReturnType<typeof cutsceneDirector>;
-  target: T.Vector3;
-  gameView: { eye: T.Vector3; look: T.Vector3; fov: number; };
-  height: Awaited<ReturnType<typeof actors>>["height"];
   squad: ReturnType<typeof team>["s"];
   kaedeRig: Awaited<ReturnType<typeof kaede>>;
   parried: ReturnType<typeof combat>["parried"];
 };
 
 export function skills(ctx: SkillsCtx) {
-  const { S, warning, distance, fox, aim, begin, strike, close, fx, pos, facing, form, boss, command, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, director, target, gameView, height, squad, kaedeRig, parried } = ctx;
+  const {
+    S,
+    warning,
+    distance,
+    fox,
+    aim,
+    begin,
+    close,
+    fx,
+    pos,
+    facing,
+    boss,
+    phantom,
+    right,
+    spectre,
+    a,
+    vfx,
+    kit,
+    b,
+    forward,
+    dash,
+    move,
+    nextAttack,
+    imprint,
+    party,
+    squad,
+    kaedeRig,
+    parried,
+  } = ctx;
 
   function melee(buffered = false): Result {
     if (S.paused) return "no";
     // Parry stays a literal timing test: only a live press (never a buffered one) counts.
     if (
       !buffered &&
-      ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) ||
-        !!fox?.window()) &&
+      ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) || !!fox?.window()) &&
       S.state !== "Ultimate_Liberation" &&
       S.state !== "Hit_React"
     ) {
       aim();
       begin("Parry_Deflect");
-      strike();
+      parried();
       return "ok";
     }
     if (S.duration) {
       const cancel = clipInfo[S.state].cancel,
         lunge = dodges.has(S.state) && S.counter > 0 && S.elapsed > 0.025,
-        recovering = cancel !== undefined && S.elapsed / S.duration >= leave(S.state); // rin C2
+        recovering = cancel !== undefined && S.elapsed / S.duration >= cancel; // rin C2
       if (!lunge && !recovering) return "busy";
     }
     aim();
@@ -100,9 +112,9 @@ export function skills(ctx: SkillsCtx) {
       return "ok";
     }
     if (!S.chain) S.combo = 0;
-    const name = form.chainClip(S.combo + 1); // rin B1
+    const name = combo[S.combo % combo.length];
     begin(name, close(name, 1.55, 2.6));
-    S.combo = (S.combo + 1) % 4;
+    S.combo = (S.combo + 1) % combo.length;
     S.chain = S.duration + 0.68;
     return "ok";
   }
@@ -110,17 +122,8 @@ export function skills(ctx: SkillsCtx) {
   // Skills cancel a move once its last hit is out (or after a short commitment).
   function committed() {
     if (!S.duration) return false;
-    // rin A2: the put-away flourishes give way to anything from their first frame.
-    if (S.state === "Katana_Flourish" || S.state === "Sov_Flourish") return false;
-    const gate =
-      S.state === "Skill_Forte"
-        ? (clipInfo[S.state].cancel ?? 1)
-        : lastHit[S.state] !== undefined
-          ? lastHit[S.state]! + 0.02
-          : 0.23;
-    return S.elapsed / S.duration < gate;
+    return S.elapsed / S.duration < Math.min(1, contactPhase(S.state) + 0.02);
   }
-
   function ability(k: Key): Result {
     if (S.paused) return "no";
     // The finisher prompt takes F or E, whatever they would otherwise do.
@@ -128,8 +131,7 @@ export function skills(ctx: SkillsCtx) {
     if (S.state === "Ultimate_Liberation") return "busy";
     if (S.cd[k]) return S.cd[k] <= BUFFER ? "busy" : "no";
     if (k === "Q") {
-      // Echo: a one-handed command layered over the current move.
-      command();
+      // Echo is a party action and does not interrupt the native take.
       phantom.visible = true;
       S.echoTime = 0.94;
       phantom.position.copy(pos).addScaledVector(right, 1.12);
@@ -145,9 +147,8 @@ export function skills(ctx: SkillsCtx) {
       vfx.emit(INK, 10, a, { speed: [1, 3], color: VIOLET });
       vfx.flare(a, VIOLET, 30);
     } else if (k === "Shift") {
-      if (S.state === "Skill_Forte" && S.elapsed / S.duration < 0.57) return "busy";
-      const perfect =
-        (warning() && S.attackTime > 2.78 && distance() < 7) || !!fox?.window();
+      if (S.state === "Skill_Forte" && S.elapsed / S.duration < contactPhase(S.state)) return "busy";
+      const perfect = (warning() && S.attackTime > 2.78 && distance() < 7) || !!fox?.window();
       // Locked on she keeps her guard toward the construct and slips along the
       // input (a backstep without one); otherwise she turns and dashes.
       let kind: Pose = "Dodge_Forward";
@@ -159,9 +160,7 @@ export function skills(ctx: SkillsCtx) {
           kind = S.forced;
           dash
             .copy(kind === "Dodge_Left" || kind === "Dodge_Right" ? a : facing)
-            .multiplyScalar(
-              kind === "Dodge_Back" || kind === "Dodge_Right" ? -1 : 1,
-            );
+            .multiplyScalar(kind === "Dodge_Back" || kind === "Dodge_Right" ? -1 : 1);
           S.forced = null;
         } else if (move.lengthSq()) {
           dash.copy(move);
@@ -214,39 +213,25 @@ export function skills(ctx: SkillsCtx) {
       fx.kick(pos, perfect ? 0.8 : 0.5, dash);
     } else {
       if (committed()) return "busy";
-      if (k === "F" && S.charge < 100) {
-        notice("Charge Forte");
-        return "no";
-      }
       aim();
-      if (k === "E") {
-        // Iai dash: through the target when it is in reach, else a plain rush.
-        const d = distance(),
-          through = d < 9.5;
-        begin("Skill_Resonance", through ? (d + 2.2) / 6 : 1.2);
-        S.phasing = through;
-        S.shades = 0;
-        S.combo = 2;
-        S.chain = 1.4;
-      }
+      if (k === "E")
+        begin(
+          "Skill_Resonance",
+          Math.min(1.25, Math.max(0, distance() - 1.6) / reach("Skill_Resonance")),
+        );
       if (k === "F") {
+        if (S.charge < 100) {
+          notice("Charge Eclipse Strike");
+          return "no";
+        }
         S.charge = 0;
-        party.manifest()
-        begin("Skill_Forte", close("Skill_Forte", 1.4, 1.8));
-        playSlot("sfx_rin_manifest_transform", 1, 1.0);
+        begin("Skill_Forte");
       }
       if (k === "R") {
         begin("Ultimate_Liberation");
-        S.riser?.stop();
-        S.riser = sound("rise");
-        S.invincible = 3.1;
-        S.pulse = 0.52;
-        S.pullAcc = 0;
-        // Mirror the cut-in so its wide shots orbit on the arena-centre side.
-        director.play(LIBERATION, pos, target, gameView, {
-          mirror: facing.x * pos.z - facing.z * pos.x > 0,
-          lift: height,
-        });
+        S.invincible = S.duration;
+        S.pulse = 0.45;
+        sound("rise");
       }
     }
     S.cd[k] = cooldowns[k];
@@ -256,28 +241,47 @@ export function skills(ctx: SkillsCtx) {
   // Input buffer: a press that lands while the current move is still committed
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
   function attempt(a: Action, fromBuffer = false): Result {
-    if(squad.active===2&&a!=='Q'){
-      if((a==='F'||a==='E')&&boss.finisher())return 'ok'
-      return kaedeRig.input(a,move,S.locked)
+    if (squad.active === 2 && a !== "Q") {
+      if ((a === "F" || a === "E") && boss.finisher()) return "ok";
+      return kaedeRig.input(a, move, S.locked);
     }
-    if(squad.active===1&&a!=='Q'){
-      if((a==='F'||a==='E')&&boss.finisher())return 'ok'
-      if(a==='attack'&&!fromBuffer&&warning()&&S.parry&&S.attackTime>=2.75&&distance()<7){parried();party.parry();return 'ok'}
-      const perfect=a==='Shift'&&warning()&&S.attackTime>2.78&&distance()<7
-      const result=party.input(a,S.counter>0,move,perfect,S.locked)
-      if(result==='ok'){
-        if(perfect){S.counter=1.6;S.slow=.66;S.slowAge=0;nextAttack();playSlot('sfx_perfect_dodge_slowmo',1,.98);dilate(.52);notice('Perfect dodge');kit.dome(pos,5,.64)}
-        if(a==='attack')S.counter=0
-        if(a==='R'){S.stop=.092;S.flashKind=0;S.pulse=.55}
+    if (squad.active === 1 && a !== "Q") {
+      if ((a === "F" || a === "E") && boss.finisher()) return "ok";
+      if (
+        a === "attack" &&
+        !fromBuffer &&
+        warning() &&
+        S.parry &&
+        S.attackTime >= 2.75 &&
+        distance() < 7
+      ) {
+        parried();
+        party.parry();
+        return "ok";
       }
-      return result
+      const perfect = a === "Shift" && warning() && S.attackTime > 2.78 && distance() < 7;
+      const result = party.input(a, S.counter > 0, move, perfect, S.locked);
+      if (result === "ok") {
+        if (perfect) {
+          S.counter = 1.6;
+          S.slow = 0.66;
+          S.slowAge = 0;
+          nextAttack();
+          playSlot("sfx_perfect_dodge_slowmo", 1, 0.98);
+          dilate(0.52);
+          notice("Perfect dodge");
+          kit.dome(pos, 5, 0.64);
+        }
+        if (a === "attack") S.counter = 0;
+        if (a === "R") {
+          S.stop = 0.092;
+          S.flashKind = 0;
+          S.pulse = 0.55;
+        }
+      }
+      return result;
     }
-    // The finisher prompt takes F or E before any moveset does.
-    const own = boss.prompt > 0 ? null : form.input(a);
-    if (own) return own;
-    const result = a === "attack" ? melee(fromBuffer) : ability(a);
-    if (result === "ok") form.did(a);
-    return result;
+    return a === "attack" ? melee(fromBuffer) : ability(a);
   }
 
   return { ability, melee, attempt, committed };

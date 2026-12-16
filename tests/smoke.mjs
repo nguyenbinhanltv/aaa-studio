@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const server = await preview({ build: { outDir: process.env.DIST || "dist" }, preview: { host: "127.0.0.1", port: 4181 } });
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
+  headless:true, args:["--mute-audio"],
 });
 try {
   const page = await browser.newPage({
@@ -21,7 +22,7 @@ try {
   });
   // Story off: the fight's automatic cutscenes have their own test (cutscenes.mjs).
   // studio-1: the smoke run uses dev keys (C, B, T, X), which live in the studio.
-  await page.goto(server.resolvedUrls.local[0] + "?story=0&kit=classic&studio");
+  await page.goto(server.resolvedUrls.local[0] + "?story=0&studio");
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
     delay = (t) => page.waitForTimeout(t);
@@ -108,12 +109,12 @@ try {
   await shot("rush");
   await delay(480);
   await key("q");
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 14 && !(await page.locator(".skill:nth-child(4).ready").count()); i++) {
     await page.mouse.click(680, 380);
     await delay(420);
   }
   await page.waitForSelector(".skill:nth-child(4).ready", { timeout: 2400 });
-  await delay(430);
+  await delay(1500);
   await key("f");
   await delay(330);
   await shot("finisher");
@@ -121,7 +122,9 @@ try {
   await delay(1380);
   await key("r");
   await delay(620);
-  assert(await page.locator("#hud.cinematic").count());
+  // Golden Eclipse plays its burst directly in the arena.
+  assert(!(await page.locator("#hud.cinematic").count()));
+  assert(await page.locator(".skill:nth-child(5) i").textContent());
   await shot("liberation");
   await delay(1110);
   await shot("waves");

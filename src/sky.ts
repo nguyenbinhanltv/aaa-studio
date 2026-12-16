@@ -5,8 +5,6 @@ float noise2(vec2 p){vec2 f=fract(p);f=f*f*(3.-2.*f);vec2 i=floor(p);return mix(
 float fb(vec2 p){return noise2(p)*.5+noise2(p*2.1)*.26+noise2(p*4.3)*.14+noise2(p*9.)*.1;}`;
 
 export const billows={value:0}
-/** vfx-r31: Rin's Skyrend storm, 0..1 (night indigo cloud, cold-lit rims, lightning). */
-export const rinStorm = { value: 0 }; // vfx-r31
 export const eclipse = { value: 0 };
 // Boss phase two: 0..1 shift into the eclipse atmosphere, and the extra distance
 // the embers have drifted because of it (so their speed can change smoothly).
@@ -42,11 +40,11 @@ export function atmosphere(
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { time, ecl: eclipse, ph2: phase2,billows,tempest: rinStorm },
+      uniforms: { time, ecl: eclipse, ph2: phase2,billows },
       vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
       fragmentShader:
         noise +
-        `uniform float time,ecl,ph2,billows,tempest;varying vec3 ray;
+        `uniform float time,ecl,ph2,billows;varying vec3 ray;
  void main(){
  vec3 d=normalize(ray),sun=normalize(vec3(-.185,.232,-1.));float h=d.y;
  float mu=dot(sun,d),g=.815;
@@ -108,18 +106,6 @@ export function atmosphere(
  // Delicate descending jade-gold celestial mist streaks
  inkSky+=vec3(.32,1.,.94)*fil*step(.76,s)*smoothstep(.02,.14,h)*(1.-smoothstep(.18,.62,h))*.85;
  vec3 col=mix(mix(sky,night,ecl),inkSky,billows);
- // vfx-r31: Rin's Skyrend storm: night indigo cloud, cold-lit rims, a lightning flicker.
- if(tempest>.001){
- vec2 tq=q*.6+vec2(time*.05,-time*.02);
- float t1=fb(tq+fb(tq*1.7-time*.04)*1.1),t2=fb(tq*2.6+t1*1.3);
- vec3 tSky=mix(vec3(.012,.03,.09),vec3(.002,.006,.025),smoothstep(-.05,.6,h));
- vec3 tCloud=mix(vec3(.006,.012,.04),vec3(.05,.12,.32),smoothstep(.35,.75,t1));
- tCloud+=vec3(.35,.75,1.2)*(1.-smoothstep(.015,.09,abs(t1-.58)))*smoothstep(.02,.3,h)*.55;
- float bolt=step(.9,fract(sin(floor(time*7.)*12.9898)*43758.545));
- tCloud+=vec3(.4,.7,1.3)*bolt*smoothstep(.55,.8,t2)*.6;
- tSky=mix(tSky,tCloud,smoothstep(.25,.7,t1)*smoothstep(-.02,.25,h));
- tSky=mix(tSky,vec3(.02,.04,.1),1.-smoothstep(-.3,.01,h));
- col=mix(col,tSky,tempest);}
  gl_FragColor=vec4(col,1.);
  }`,
     }),
@@ -153,16 +139,15 @@ export function atmosphere(
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time, ecl: eclipse, billows, tempest: rinStorm },
+      uniforms: { time, ecl: eclipse, billows },
       vertexShader:
         "varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:
         noise +
-        `uniform float time,billows,tempest;varying vec3 p;void main(){
+        `uniform float time,billows;varying vec3 p;void main(){
  float n=fb(p.xy*.12+time*.014+fb(p.xy*.17-time*.022)*2.);
  float a=smoothstep(.22,.78,n)*smoothstep(14.,26.,length(p.xy))*(1.-smoothstep(62.,104.,length(p.xy)));
  vec3 col=mix(vec3(.49,.59,.734),mix(vec3(.03,.16,.20),vec3(.20,.92,.84),smoothstep(.35,.78,n)),billows);
- col=mix(col,vec3(.015,.035,.09),tempest);
  gl_FragColor=vec4(col,a*.87);}`,
     }),
   );

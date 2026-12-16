@@ -1,12 +1,6 @@
 import * as T from "three";
 
-// The NPR layer was rolled back at the user's request (14/12/2026 20:05): the
-// bodies render exactly as their own GLB materials. portrait() stays as a
-// no-op so the call sites in main.ts, rinforms.ts and stringblade.ts compile
-// unchanged. The removed layer is kept in work/kit/backup-npr/rollback-2005/.
-
-// The map, rig and combat clock are shared. Keep eye timing independent of
-// combat randomness, and keep Rin's two heads synchronized during a dissolve.
+// Keep eye timing independent of combat randomness. Golden Eclipse uses its own materials.
 export function expressionClock() {
   const point = new T.Vector3();
   let t = 0,

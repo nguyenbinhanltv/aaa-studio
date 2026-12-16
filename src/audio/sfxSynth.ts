@@ -84,13 +84,8 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_quick_swap_burst: -12.3,
   sfx_rin_slash_light: -14.3,
   sfx_rin_slash_heavy: -10.8,
-  sfx_rin_rift_dash: -11.5,
-  sfx_rin_sword_shadow_summon: -12.8,
-  sfx_rin_plunge_recall: -10,
-  sfx_rin_manifest_transform: -9,
-  sfx_rin_greatsword_cleave: -9,
-  sfx_rin_tidal_vortex: -12.8,
-  sfx_rin_sky_cleave_finisher: -9,
+  sfx_eclipse_rush: -11.5,
+  sfx_eclipse_drop: -9,
   sfx_qing_sheathe_draw: -13.5,
   sfx_qing_guqin_pluck_single: -9,
   sfx_qing_guqin_chord_gliss: -10,
@@ -480,7 +475,7 @@ const SFX: Record<SfxSlot, Build> = {
     )
   },
 
-  sfx_rin_rift_dash: (s, v) => {
+  sfx_eclipse_rush: (s, v) => {
     const top = [6000, 6800][v % 2]
     return render(0.36, (ch) => {
       const cs = s + ch * N
@@ -500,137 +495,7 @@ const SFX: Record<SfxSlot, Build> = {
     })
   },
 
-  sfx_rin_sword_shadow_summon: (s, v) => {
-    const base = [1318.5, 1480][v % 2]
-    const bar = metalModes({
-      base,
-      ratios: [1, 2.76, 5.4, 8.93],
-      seed: s,
-      decay: 3.6,
-      decayK: 0.55,
-      tilt: 0.9,
-      amp: 0.34,
-      spread: 0.8,
-    })
-    return render(0.95, (ch) => {
-      const cs = s + ch * N
-      const ring = modal(bar, ch)
-      const halo = mul(
-        band(cs, 3.5, base * 4),
-        kr((t) => ar(t, 0.07, 9)),
-      )
-      const shing = mul(
-        highNoise(cs + 1, 9000),
-        kr((t) => ar(t, 0.025, 18)),
-      )
-      return (t) => ring(t) + halo(t) * 0.06 + shing(t) * 0.09
-    })
-  },
-
-  sfx_rin_plunge_recall: (s) =>
-    render(
-      1.05,
-      (ch) => {
-        const cs = s + ch * N
-        const hit = 0.28
-        const rise = mul(
-          chord([392, 490, 588, 784, 1176], ch, 0.004, s),
-          kr((t) => (t < hit ? (t / hit) ** 1.8 : Math.exp(-(t - hit) * 13))),
-        )
-        const suck = mul(
-          band(cs, 1.2, (t) => glide(400, 5200, t / hit)),
-          kr((t) => (t < hit ? (t / hit) ** 2.2 : Math.exp(-(t - hit) * 140))),
-        )
-        const slam = at(hit, thump(140, 28, 0.4, 5, 2.4))
-        const crack = at(hit, mul(highNoise(cs + 1, 2800), dec(80)))
-        const crunch = at(
-          hit,
-          mul(
-            band(cs + 2, 0.9, (t) => glide(4200, 140, t / 0.35)),
-            dec(10),
-          ),
-        )
-        const debris = at(hit, mul(lowNoise(cs + 3, 120), dec(4)))
-        return (t) =>
-          rise(t) * 0.07 + suck(t) * 0.28 + slam(t) * 1.15 + crack(t) * 0.7 + crunch(t) * 0.55 + debris(t) * 0.28
-      },
-      { drive: 1.5 },
-    ),
-
-  sfx_rin_manifest_transform: (s) =>
-    render(
-      1.4,
-      (ch) => {
-        const cs = s + ch * N
-        const crack = mul(highNoise(cs, 3200), dec(60))
-        const sub = thump(150, 32, 0.9, 2.2, 1.9)
-        const rush = mul(
-          band(cs + 1, 0.8, (t) => glide(5400, 500, t / 0.6)),
-          kr((t) => ar(t, 0.01, 5)),
-        )
-        const halo = mul(
-          chord([440, 659.25, 880, 1318.5, 1975.5], ch, 0.0035, s),
-          kr((t) => ar(t, 0.12, 2.4)),
-        )
-        const lift = mul(
-          osc((t) => glide(220, 880, t / 0.5) * (ch ? 1.005 : 0.995)),
-          kr((t) => bell(t / 0.55, 1.2)),
-        )
-        const wash = mul(
-          lowNoise(cs + 2, (t) => glide(900, 260, t / 1.4)),
-          kr((t) => bell(t / 1.4, 0.8)),
-        )
-        return (t) =>
-          crack(t) * 0.55 + sub(t) + rush(t) * 0.4 + halo(t) * 0.1 + lift(t) * 0.12 + wash(t) * 0.22
-      },
-      { drive: 1.4 },
-    ),
-
-  sfx_rin_greatsword_cleave: (s, v) => {
-    const dur = 0.52
-    const hi = [1300, 1080][v % 2]
-    const dir = v % 2 ? 1 : -1
-    const hum = metalModes({
-      base: [176, 158][v % 2],
-      ratios: [1, 1.51, 2.29],
-      seed: s,
-      decay: 9,
-      amp: 0.1,
-      spread: 0.4,
-    })
-    return render(
-      dur,
-      (ch) => {
-        const cs = s + ch * N
-        const pan = panSweep(ch, -0.5 * dir, 0.5 * dir, dur)
-        const e = kr((t) => swell(t / dur, 0.45, 1.6, 1.4))
-        const f: Gen = (t) => 220 + (hi - 220) * bell(t / dur, 0.8)
-        const blade = band(cs, 1.3, f)
-        const air = lowNoise(cs + 1, (t) => f(t) * 0.6)
-        const whomp = at(dur * 0.3, thump(80, 40, 0.3, 9, 1.6))
-        const ring = modal(hum, ch)
-        return (t) => (blade(t) * 0.7 + air(t) * 0.5) * e(t) * pan(t) + whomp(t) * 0.55 + ring(t)
-      },
-      { drive: 1.2 },
-    )
-  },
-
-  sfx_rin_tidal_vortex: (s) =>
-    render(1.45, (ch) => {
-      const cs = s + ch * N
-      const e = kr((t) => swell(t / 1.45, 0.5, 1.3, 1.6))
-      // The swirl circles the listener: its position rotates with the same LFO that opens the filter.
-      const rot = kr((t) => panGain(ch, 0.7 * Math.sin(TAU * 2.6 * t)))
-      const deep = lowNoise(cs, (t) => 165 + 185 * Math.sin(TAU * 2.6 * t) ** 2, 1.2)
-      const swirl = band(cs + 1, 2.2, (t) => glide(520, 1900, t / 1.45) * (1 + 0.25 * Math.sin(TAU * 5.2 * t + ch)))
-      const spray = band(cs + 2, 0.7, (t) => glide(900, 3400, t / 1.45))
-      const sub = osc(55)
-      const pulse = kr((t) => 0.6 + 0.4 * Math.sin(TAU * 2.6 * t))
-      return (t) =>
-        (deep(t) * 0.9 + swirl(t) * 0.4 * rot(t) + spray(t) * 0.3 + sub(t) * pulse(t) * 0.3) * e(t)
-    }),
-
-  sfx_rin_sky_cleave_finisher: (s) => {
+  sfx_eclipse_drop: (s) => {
     const modes = [
       ...grainModes({
         seed: s,

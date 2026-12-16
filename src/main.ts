@@ -1,3 +1,5 @@
+import { freeLook } from './freelook';
+import { goldenGait,combo,contactPhase,takes } from "./golden/motion";
 import { showcase, autopilot, install, PREROLL, type Rig } from "./showcase";
 import "./style.css";
 import {expressionClock} from "./portrait"
@@ -7,18 +9,14 @@ import {roster} from './roster'
 import {team} from './team'
 import {stringblade} from './stringblade'
 import {kaede} from './kaede'
-import { dualForm } from "./dualform";
-import { type FightState, type Action, type Result, GOLD, STOP_LIGHT, STOP_HEAVY, BUFFER } from "./fightstate";
-import { lastHit, swings, leave, chainLeave } from "./cliptiming";
-import { rinClassic, staged, classic, VIOLET } from "./rinclassic";
+import { type FightState, type Action, BUFFER } from "./fightstate";
+const staged = new Set<Pose>(["Intro_Draw","Phase2_Brace","Clash_Finisher","Victory_Sheathe"]);
 import { skills } from "./skills";
 import { combat } from "./combat";
-import { rinForms } from "./rinforms";
 import { renderer } from "./render";
 import {
   actors,
   clipInfo,
-  timing,
   travel,
   drift,
   dodges,
@@ -26,14 +24,13 @@ import {
   type Pose,
   type ClipEvent,
 } from "./actors";
-import { havoc, SPARK, EMBER, INK, PETAL } from "./havoc";
+import { havoc, SPARK, EMBER, INK } from "./havoc";
 import { world } from "./world";
 import { effects } from "./fx";
 import { theme, cycle } from "./theme";
 import {
   bind,
   colors,
-  cooldowns,
   draw,
   notice,
   speaker,
@@ -58,23 +55,12 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
 import { Spring, Recoil } from "./motion";
-import { locomotion, RUN } from "./locomotion";
 import { frequencyRing } from "./parry";
 import { disturb } from "./grove";
 import { cutsceneDirector, heroLights } from "./cutscene";
-import { LIBERATION } from "./cinematics";
 import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
-import { live as rinLive } from "./rinblend"; // rin C2
-import { cutinLayer, type CutIn } from "./cutin"; // rin E
-import { freeLook } from "./freelook"; // free-look
-// A combo's closing flourish plays out only if the player does nothing: another
-// attack cancels it from the clip's own cancel point, movement from here on.
-const flourish = new Set<Pose>(["Combo_1", "Combo_2", "Combo_3", "Combo_4"]),
-  TAIL = 0.65;
-// rin B1: the kit's own chain (Katana_Combo_n) scores and sounds as Combo_n.
-for (let i = 1; i <= 4; i++) flourish.add(("Katana_Combo_" + i) as Pose);
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
@@ -91,17 +77,14 @@ async function start() {
     warmup,
     waves,
     device,
-    accent, // rin D2
   } = renderer();
 
   const {
-    hero,model,fabricGroup,blade,clips,
-    tone: heroTone,
+    hero,model,fabricGroup,blade,clips,native,
     enemy,
     animate,
     snap,
     imprint,
-    command,
     knock,
     hurt,
     phantom,
@@ -114,20 +97,11 @@ async function start() {
     tip,
     chest,
     head: headBone,
-    layers,
     stride: runPhase,
     blend,
-    reghost,
   } = await actors(scene);
   const expression=expressionClock()
   const jadeRig=await stringblade(scene,hero,model,blade,fabricGroup,clips,expression)
-  // Rin's two bodies ride the rig above. ?rin=classic and the showcase capture keep the old one.
-  const skins =
-    /[?&](rin=classic|showcase)\b/.test(location.search)
-      ? null
-      : await rinForms({ hero, model, blade, fabric: fabricGroup, tone: heroTone, expression });
-  // rin C2: dodge afterimages in the outline of the body she wears.
-  if (skins && rinLive) reghost(skins.bodies, () => (skins.mix >= 0.5 ? 1 : 0));
   const preWorld = new Set(scene.children);
   const environment = await world(scene, device, hero.position);
   // The Torii arena's own objects: the fox's phase two hides them in its void.
@@ -167,16 +141,12 @@ async function start() {
     parry: false,
     attackTime: 0,
     charge: 0,
-    shatterIn: 0,
     duration: 0,
     life: 100000,
     flash: 0,
     flashKind: 0,
     aoe: 0,
     pulse: 0,
-    phasing: false,
-    riser: null,
-    pullAcc: 0,
     echoTime: 0,
     mistAcc: 0,
     scripted: false,
@@ -204,11 +174,8 @@ async function start() {
     locked: false,
     slow: 0,
     slowAge: 1,
-    shades: 0,
   };
-  // (shatterIn: moved to S, src/fightstate.ts)
-  const stopFor = (name: string, index = 0) =>
-    timing[name].strikes[index].hitstopMs / 1000;
+  const stopFor = (name: string) => name === "Clash_Finisher" ? 0.14 : 0.07;
   // Cutscenes: the director owns the camera, letterbox, time scales and lighting
   // domain while one plays; `cut` is its live output.
   const director = cutsceneDirector({ floor: FLOOR, radius: ARENA }),
@@ -226,8 +193,6 @@ async function start() {
     impact = new V(),
     a = new V(),
     b = new V(),
-    c = new V(),
-    from = new V(),
     tipNow = new V(),
     tipPrev = new V(),
     bladeDir = new V(),
@@ -269,10 +234,9 @@ async function start() {
     gaitP = 0,
     wasBusy = false,
     // V toggles an unhurried walk.
-    walking = false,
-    carry = 0;
+    walking=false;
   const orbit = new Spring(3.05),
-    gait = locomotion(),
+    gait=goldenGait(),
     // Ground direction of the current dodge (not always where she faces).
     dash = new V(0, 0, 1);
   // Anim Inspector: close orbit camera, slow motion, scripted movement.
@@ -282,7 +246,6 @@ async function start() {
     dodgeTurn = 0,
     demo: null | { kind: string; t: number; yaw: number } = null,
     autoChain = 0;
-  let beat = 0;
   let delayed = false,
     dragging = false,
     speed = 0;
@@ -294,8 +257,6 @@ async function start() {
   const gameView = { eye, look: focus, fov: 52 };
   // ?story=0 turns the fight's automatic cutscenes off (tests, capture tools):
   // no intro on start or reset, no phase two, and the construct simply respawns.
-  // rin E: the video overlay for Rin's sequences, made once the fight is set up.
-  let cutin: CutIn | null = null;
   const query = new URLSearchParams(location.search),
     // studio-2: the studio page opens on a quiet stage, not the boss intro.
     story =
@@ -306,10 +267,10 @@ async function start() {
     startLife = 100000 * clamp(Number(query.get("hp")) || 1, 0.001, 1),
     startVib = clamp(Number(query.get("vib")) || 100, 1, 100);
   // studio-1: /studio (or ?studio) is the character studio, where the dev panel
-  // and the dev keys live. The test hooks (?qa, ?formQA, ?teamQA) keep them too.
+  // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
   const studioPage = /^\/studio(\/|$)/.test(location.pathname),
     studio = studioPage || query.has("studio"),
-    devTools = studio || ["qa", "formQA", "teamQA"].some((k) => query.has(k));
+    devTools = studio || ["qa", "teamQA"].some((k) => query.has(k));
   document.documentElement.classList.toggle("studio", studio);
   document.documentElement.classList.toggle("dev-tools", devTools);
   // studio-2: the studio shell (src/studio/) may drive the camera and hide the boss.
@@ -364,11 +325,9 @@ async function start() {
         hero.rotation.y = S.heading;
         S.duration = S.combo = S.chain = S.echoTime = S.slow = 0;
         S.state = "Idle_Graceful";
-        S.phasing = held = false;
+        held = false;
         S.buffered = null;
         phantom.visible = false;
-        S.riser?.stop();
-        S.riser = null;
       },
       finishClip() {
         if (!S.duration) return;
@@ -500,92 +459,34 @@ async function start() {
     impact:(kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
     protect:seconds=>S.invincible=Math.max(S.invincible,seconds)})
   // cleanup-r1: kaede slot always playable (the milestone-08 `kaedeReady` flag was always true).
-  const trailOff = location.search.includes("trail=0"); // cleanup-r1: read once, not every frame
-  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap,()=>form.s.left>0)
-  // Rin's dual-form kit (src/dualform.ts). ?kit=classic and the showcase keep
-  // the moveset it replaces.
-  if (skins && query.has("formQA")) Object.assign(window, { __skins: skins });
-  const form = dualForm({
-    scene,
-    camera,
-    hero,
-    hilt,
-    tip,
-    chest,
-    target,
-    canvas,
-    vfx,
-    kit,
-    fx,
-    // formvfx2: glass refraction
-    distortion,
-    // rin D2: screen accents, and her sequences through the cutscene director.
-    accent,
-    play: (sequence, on, end) =>
-      director.play(sequence, pos, target, gameView, {
-        mirror: facing.x * pos.z - facing.z * pos.x > 0,
-        lift: height,
-        on,
-        end,
-      }),
-    cue: (name, index) => cutin?.cue(name, index), // rin E
-    enabled: !showcase && query.get("kit") !== "classic",
-    wear: skins ? (amount) => skins.wear(amount) : undefined,
-    qa: query.has("formQA"),
-    active: () => squad.active === 0,
-    busy: () => S.paused || busy() || boss.won,
-    state: () => S.state,
-    p: () => (S.duration ? S.elapsed / S.duration : 0),
-    free: (skill) =>
-      skill
-        ? !committed()
-        : !S.duration || S.elapsed / S.duration >= leave(S.state), // rin C2
-    begin(name, mode = 0) {
-      aim();
-      if (mode === 1) {
-        const d = distance(),
-          through = d < 9.5;
-        begin(name, through ? (d + 2.2) / 6 : 1.2);
-        S.phasing = through;
-      } else begin(name, mode ? 0.02 : close(name, 1.7, 2.6));
-      S.combo = S.chain = S.counter = 0;
-    },
-    idle() {
-      S.duration = 0;
-      S.state = "Idle_Graceful";
-    },
-    hit: (power, shred, heavy, hold) => hit(power, shred, "", heavy, 0, hold),
-    erode,
-    hp: (v) => (v === undefined ? S.hp : (S.hp = v)),
-    cd: () => S.cd,
-    protect: (seconds) => (S.invincible = Math.max(S.invincible, seconds)),
-    frame(kind, frames) {
-      S.flash = frames;
-      S.flashKind = kind;
-    },
-    shake: (weight) => jolt(weight, 0, -1),
-    freeze: (seconds) => (S.stop = Math.max(S.stop, seconds)),
-    pulse: (v) => (S.pulse = Math.max(S.pulse, v)),
-    chain(stage) {
-      S.combo = stage;
-      S.chain = 1.3;
-    },
-    drain: () => (S.charge = 0),
-    press,
-  });
-  function swap(index:number){
-    if(S.paused||busy()||boss.won||cut.active||(story&&!S.life)||squad.active===index)return
+  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap)
+  function swap(index: number) {
+    if (S.paused || busy() || boss.won || cut.active || (story && !S.life) || squad.active === index)
+      return;
     // cleanup-r1: dead guard removed (kaedeReady was always true)
-    const outgoing=party.members[squad.active]
-    if(!party.handoff(index,S.state,S.duration?S.elapsed/S.duration:0,{manifestLeft:form.s.left,scars:form.s.scars}))return
-    if(index===2)kaedeRig.enter(squad.intro>0)
-    outgoing.hp=S.hp;S.cd=party.members[index].cd;S.hp=party.members[index].hp
-    aim();hero.rotation.y=S.heading;S.locked=true
-    S.duration=S.combo=S.chain=S.counter=S.stop=0
-    S.phasing=held=delayed=false;S.buffered=null;S.state='Idle_Graceful'
-    wasBusy=true;carry=0;serial++
-    if(squad.intro){S.slow=.35;S.slowAge=0;dilate(.35)}
-    if(!index)begin('Dodge_Counter',.12)
+    const outgoing = party.members[squad.active];
+    if (!party.handoff(index, S.state, S.duration ? S.elapsed / S.duration : 0)) return;
+    if (index === 0 && squad.intro > 0) S.charge = 100;
+    if (index === 2) kaedeRig.enter(squad.intro > 0);
+    outgoing.hp = S.hp;
+    S.cd = party.members[index].cd;
+    S.hp = party.members[index].hp;
+    aim();
+    hero.rotation.y = S.heading;
+    S.locked = true;
+    S.duration = S.combo = S.chain = S.counter = S.stop = 0;
+    held = delayed = false;
+    S.buffered = null;
+    S.state = "Idle_Graceful";
+    pos.y = 0;
+    wasBusy = true;
+    serial++;
+    if (squad.intro) {
+      S.slow = 0.35;
+      S.slowAge = 0;
+      dilate(0.35);
+    }
+    if (!index) begin("Dodge_Counter", 0.12);
   }
   function debugQ(run:()=>void){
     if(S.paused||busy()||boss.won||cut.active)return
@@ -599,14 +500,12 @@ async function start() {
   $('fillEnergy').onclick=()=>debugQ(()=>{squad.energy=125;S.cd.R=0})
   function reset() {
     party.reset();S.cd=party.members[0].cd;kaedeRig.reset()
-    form.reset();
     director.stop();
     boss.reset();
     S.locked = false;
     fx.clear();
     vfx.clear();
     kit.clear();
-    S.shatterIn = 0;
     S.flash = 0;
     recovery = 1;
     S.slowAge = 1;
@@ -625,8 +524,6 @@ async function start() {
     fovKick.reset();
     trauma = S.aoe = bufferLeft = 0;
     S.buffered = null;
-    S.riser?.stop();
-    S.riser = null;
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
     hero.rotation.y = S.heading = PI;
@@ -647,7 +544,7 @@ async function start() {
       S.stop =
       S.pulse =
         0;
-    S.parry = held = S.phasing = false;
+    S.parry = held = false;
     S.state = "Idle_Graceful";
     S.duration = S.combo = S.chain = 0;
     yaw = 0.435;
@@ -676,7 +573,6 @@ async function start() {
   // True while a boss cutscene holds the controls.
   const busy = () => boss.capturing();
   function cutscene(name: SceneName) {
-    cutin?.stop(); // rin E
     if (!S.paused) boss.play(name);
   }
   // Reset / Rematch: back to the start of the fight, through the intro.
@@ -785,13 +681,13 @@ async function start() {
       S.state = "Idle_Graceful";
     } else if (kind === "chain") {
       S.duration = S.combo = S.chain = 0;
-      autoChain = 4;
+      autoChain=combo.length;
     } else if (kind.startsWith("combo")) {
       aim();
-      const name = form.chainClip(Number(kind.slice(-1))); // rin B1
+      const name=combo[(Number(kind.slice(-1))-1)%combo.length];
       S.counter = 0;
       begin(name, close(name, 1.55, 2.6));
-      S.combo = Number(kind.slice(-1)) % 4;
+      S.combo = Number(kind.slice(-1)) % combo.length;
       S.chain = S.duration + 0.68;
     } else if (kind === "dodge") {
       S.forced = (
@@ -904,19 +800,18 @@ async function start() {
   // scale stretches or shrinks the clip's baked root travel to fit the gap.
   function begin(name: Pose, scale = 1) {
     if (S.state !== name) kit.particles.clear(true);
+    if(S.state==="Jump")pos.y=0;
     S.state = name;
     S.duration = clipInfo[name].duration;
     S.elapsed = cursor = 0;
     moveScale = scale;
-    S.phasing = false;
-    from.copy(pos);
     serial++;
   }
   // Step-in distance for a melee move: close the gap, never overshoot the target.
   function close(name: Pose, stop: number, most: number) {
     const authored = reach(name),
       gap = distance() - stop;
-    return gap > authored * most ? 1 : Math.max(0.08, gap / authored);
+    return !authored || gap > authored * most ? 1 : Math.max(0.08, gap / authored);
   }
   const camRight = new V(),
     camUp = new V();
@@ -937,18 +832,6 @@ async function start() {
     return out;
   }
   const push = { x: 0, y: 0 };
-  // Damage over time (Rin's Gale Scar): no hitstop, no shake, and it never
-  // finishes the target or lands during a sequence.
-  function erode(n: number) {
-    if (S.life <= 1 || busy() || fox?.immune) return 0;
-    n = Math.min(Math.round(n * (S.broken ? 1.42 : 1)), S.life - 1);
-    S.life -= n;
-    S.flinch = Math.max(S.flinch, 0.3);
-    impact.copy(target).y = 1.55;
-    fx.number(impact, n, "dot");
-    if (fox?.selected !== "fox") boss.damaged();
-    return n;
-  }
   const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
   // hit, parried, struck, defend: src/combat.ts.
   const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, kaedeRig, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
@@ -982,9 +865,7 @@ async function start() {
     if (!S.buffered) return;
     // Hitstop does not eat into the window.
     if (S.stop <= 0) bufferLeft -= real;
-    chainLeave.viaBuffer = S.buffered === "attack"; // rin C2
     const r = bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
-    chainLeave.viaBuffer = false;
     if (r !== "busy") S.buffered = null;
   }
   bind((k) => press(k));
@@ -992,34 +873,128 @@ async function start() {
     S.attackTime = 0;
     S.parry = !S.parry;
   }
-  // Clip events fire while she is being moved, before this frame's pose
-  // exists: the blade is still where the last frame drew it. Anything that is
-  // spawned on the blade waits here until the pose has been made.
-  const onBlade: (() => void)[] = [];
-  // Rin's classic kit (?kit=classic and the dual-form kit's shared moves): src/rinclassic.ts.
-  const { strike, shatterBurst, flurry, cleave, fire, channel, summon } = rinClassic({ S, form, warning, distance, fox, parried, hit, impact, target, vfx, across, a, pos, facing, kit, tmp, fx, stopFor, b, height, jolt, hero, c, onBlade, tipNow, chestAt, bladeDir, phantom, right, spectre });
-  // ability, melee, attempt, committed: src/skills.ts.
-  const { ability, melee, attempt, committed } = skills({ S, warning, distance, fox, aim, begin, strike, close, fx, pos, facing, form, boss, command, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, director, target, gameView, height, squad, kaedeRig, parried });
+  // Contact, VFX and the Studio cursor share the take's 60 Hz clock.
+  function fire(event: ClipEvent) {
+    if (event.name === "swing") {
+      playSlot(S.state === "Ultimate_Liberation" ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", 1, 1);
+      return;
+    }
+    if (event.name !== "hit" || staged.has(S.state) || squad.active !== 0) return;
+    const move = damage[S.state];
+    if (!move) return;
+    if ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) || fox?.window())
+      return parried();
+    const [amount, guard, range, hold] = move;
+    if (distance() > range) return;
+    const before = S.life;
+    hit(amount, guard, guard >= 18 ? "heavy" : "", guard >= 18, 0, hold);
+    if (S.life < before && S.state !== "Skill_Forte" && S.state !== "Ultimate_Liberation") {
+      S.charge = Math.min(100, S.charge + (S.state === "Skill_Resonance" ? 40 : 24));
+    }
+  }
+  const damage: Partial<Record<Pose, [damage: number, guard: number, range: number, hitStop: number]>> = {
+    Combo_1: [940, 10, 2.5, 0.045],
+    Combo_2: [1090, 12, 2.7, 0.05],
+    Combo_3: [2180, 20, 3.2, 0.075],
+    Dodge_Counter: [3550, 22, 3.5, 0.08],
+    Skill_Resonance: [4200, 30, 4, 0.085],
+    Skill_Forte: [3050, 23, 3.5, 0.08],
+    Ultimate_Liberation: [15000, 60, 12, 0.14],
+  };
+  function jump() {
+    if (!S.paused && !busy() && !boss.won && !S.duration) begin("Jump");
+  }
+  const VIOLET="#7a3cff";
+  // Echo belongs to the whole party, including Qingxiao and Kaede.
+  function summon(dt: number) {
+    if (S.echoTime <= 0) return;
+    const old = S.echoTime;
+    S.echoTime -= dt;
+    const t = 1 - S.echoTime / 0.94;
+    phantom.position.lerp(
+      tmp.copy(target).addScaledVector(right, 1.2),
+      1 - exp(-dt * 7),
+    );
+    phantom.position.y = 0.18 + Math.sin(Math.min(1, t / 0.57) * PI) * 2.3;
+    phantom.rotation.x = -0.66 + t * 1.4;
+    phantom.rotation.y = hero.rotation.y;
+    phantom.scale.setScalar(1.18);
+    spectre.fade.value = Math.min(1, S.echoTime * 3.2);
+    // Dark-violet mist streams off the Discord as it arcs over: 120 wisps a
+    // second whatever the frame rate.
+    S.mistAcc += dt * 60;
+    for (; S.mistAcc >= 1; S.mistAcc--) {
+      a.copy(phantom.position).y += 0.9;
+      vfx.emit(INK, 2, a, {
+        radius: 0.7,
+        speed: [0.2, 1.2],
+        gravity: -0.6,
+        life: [0.35, 0.75],
+        size: [0.07, 0.16],
+        color: VIOLET,
+      });
+      vfx.emit(EMBER, 1, a, { radius: 0.8, color: VIOLET, life: [0.4, 0.9] });
+    }
+    const contact = 0.94 - .54;
+    if (old > contact && S.echoTime <= contact) {
+      tmp.copy(phantom.position);
+      tmp.y = 0;
+      const at = tmp.clone();
+      // The slam: concentric rings, fissures racing outward, lingering embers.
+      kit.dome(at, 5.2, 0.68, VIOLET);
+      kit.slam(at, 3.6, VIOLET);
+      kit.smoke(at, 2.4);
+      vfx.fissure(tmp, 3.8, 2.3, VIOLET);
+      const base = Math.random() * 6;
+      for (let i = 0; i < 3; i++)
+        vfx.split(
+          tmp,
+          a.set(sin(base + i * 2.1), 0, cos(base + i * 2.1)),
+          5.5,
+          1.5,
+          1.9,
+          VIOLET,
+        );
+      vfx.emit(EMBER, 48, tmp, {
+        radius: 2.4,
+        up: 0.6,
+        speed: [0.1, 0.7],
+        life: [1.4, 2.9],
+        color: VIOLET,
+        alt: theme.edge,
+      });
+      a.copy(tmp).y = 0.3;
+      vfx.emit(SPARK, 30, a, {
+        dir: b.set(0, 1, 0),
+        cone: 0.9,
+        color: VIOLET,
+      });
+      vfx.shatter(a, 9, VIOLET, 5);
+      vfx.shock(a, 1);
+      vfx.flare(a.setY(1), VIOLET, 70);
+      disturb(tmp, 11);
+      fx.kick(tmp, 1.5);
+      S.aoe = Math.max(S.aoe, 0.7);
+      if (tmp.distanceTo(target) < 5) {
+        hit(3560, 32, "heavy", true, 0, stopFor("Skill_Echo"));
+      } else jolt(0.3, 0, -1);
+    }
+    if (S.echoTime <= 0) {
+      phantom.visible = false;
+      spectre.fade.value = 0;
+    }
+  }
+  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, boss, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, kaedeRig, parried });
   function step(dt: number) {
     const moving = move.lengthSq() > 0;
-    // Movement breaks a combo's closing flourish once the strike is spent.
-    if (
-      S.duration &&
-      moving &&
-      ((flourish.has(S.state) && S.elapsed / S.duration >= TAIL) ||
-        // rin A2: and the put-away flourishes from their first frame.
-        S.state === "Katana_Flourish" ||
-        S.state === "Sov_Flourish")
-    ) {
+    if(S.duration&&moving&&combo.includes(S.state)&&S.elapsed/S.duration >= (clipInfo[S.state].cancel??1)){
       S.duration = 0;
       S.state = "Idle_Graceful";
     }
     const p = S.duration ? S.elapsed / S.duration : 0;
     const lastP = S.duration ? Math.max(0, (S.elapsed - dt) / S.duration) : 0;
     if (!S.duration) {
-      // Free movement (see locomotion.ts): start, loop, stop and pivot clips,
-      // each moving her by its own root curve or a damped ground speed.
-      if (wasBusy) gait.reset(S.heading, moving ? carry : 0);
+      if(wasBusy)gait.reset(S.heading);
       wasBusy = false;
       const g = gait.update(
         dt,
@@ -1028,7 +1003,6 @@ async function start() {
           keys.has("ShiftRight") ||
           demo?.kind === "sprint" ||
           !!fox?.chasing,
-        runPhase(),
         walking && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
       );
       S.state = g.state;
@@ -1055,12 +1029,8 @@ async function start() {
     } else {
       speed = 0;
       wasBusy = true;
-      // She comes out of a dodge already running.
-      carry = dodges.has(S.state) ? RUN : 0;
-      const moved = (travel(S.state, p) - travel(S.state, lastP)) * moveScale;
-      // Root motion from the clip. Melee steps stop at arm's length; the iai
-      // dash is the one move allowed to pass through the target. A dodge
-      // travels along its own line, whichever way she is facing.
+        const moved = (travel(S.state, p) - travel(S.state, lastP)) * moveScale;
+      // Move on the native curve. A dodge follows the input direction.
       if (dodges.has(S.state))
         pos.addScaledVector(
           dash,
@@ -1072,29 +1042,11 @@ async function start() {
       else if (moved)
         pos.addScaledVector(
           facing,
-          moved > 0 && !S.phasing && !staged.has(S.state)
+          moved > 0 && !staged.has(S.state)
             ? Math.max(0, Math.min(distance() - 1.14, moved))
             : moved,
         );
-      if (S.state === "Skill_Resonance") {
-        // Three silhouettes left along the dash line.
-        const total = reach(S.state) * moveScale,
-          done = (travel(S.state, p) / reach(S.state)) * 3;
-        for (; S.shades < 3 && done >= S.shades + 0.4; S.shades++) {
-          imprint(
-            3,
-            0.36 + S.shades * 0.08,
-            theme.core,
-            a.copy(from).addScaledVector(facing, ((S.shades + 0.4) / 3) * total),
-          );
-          kit.dome(a, 1.58, 0.32);
-        }
-        if (p > 0.36 && S.phasing) {
-          S.phasing = false;
-          // She has crossed to the far side: bring the camera round with her.
-          if (tmp.subVectors(target, pos).dot(facing) < 0) follow = 0.7;
-        }
-      }
+      if(S.state==="Jump")pos.y=.88*Math.sin(Math.PI*Math.min(1,p));
       const events = clipInfo[S.state].events,
         token = serial;
       while (
@@ -1104,30 +1056,17 @@ async function start() {
       )
         fire(events[cursor++]);
       if (p >= 1 && token === serial) {
-        // She stays sheathed under the victory card.
-        // rin A2: after a chain's last cut, the put-away flourish if nothing waits.
-        const putAway =
-          S.state === "Victory_Sheathe" ? null : form.after(S.state, !!S.buffered);
-        if (S.state === "Victory_Sheathe") S.elapsed = S.duration;
-        else if (putAway) {
-          S.state = putAway;
-          S.duration = clipInfo[putAway].duration;
-          S.elapsed = cursor = 0;
-          moveScale = 1;
-          S.phasing = false;
-          from.copy(pos);
-          serial++;
-        } else {
+        if(S.state==="Victory_Sheathe") S.elapsed=S.duration;
+        else {
           S.duration = 0;
           S.state = "Idle_Graceful";
-          S.phasing = false;
         }
       }
     }
     hero.rotation.y +=
       turn(hero.rotation.y, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
     if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
-    if (!S.phasing && distance() < 0.96)
+    if (distance() < 0.96)
       pos.copy(
         tmp
           .subVectors(pos, target)
@@ -1180,10 +1119,7 @@ async function start() {
     }
     if(e.code==='Space'&&squad.active===2&&!S.paused&&!busy()&&!boss.won){e.preventDefault();kaedeRig.input('Space',move,S.locked)}
     if(e.code==='Space'&&squad.active===1&&!S.paused&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
-    if (e.code === "Space" && squad.active === 0 && form.on) {
-      e.preventDefault();
-      form.input("Space");
-    }
+    if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
     if (e.code === "Digit3") {
       if (!e.shiftKey) swap(2);
       else if (devTools) cutscene("clash"); // studio-1 (Shift: the 3 key is Kaede's)
@@ -1297,12 +1233,9 @@ async function start() {
       dt,
     );
     // Forward FOV punch while the Resonance Skill / counter lunge closes distance.
-    const dash =
-      S.state === "Skill_Resonance"
-        ? smooth(p, 0.12, 0.2) * (1 - smooth(p, 0.34, 0.62))
-        : S.state === "Dodge_Counter"
-          ? 0.75 * smooth(p, 0.06, 0.14) * (1 - smooth(p, 0.3, 0.6))
-          : 0;
+    const contact=contactPhase(S.state)
+    const dash = (S.state==="Skill_Resonance" || S.state==="Dodge_Counter")
+      ? smooth(p,contact*.23,contact*.7)*(1-smooth(p,contact,contact+.18)) : 0;
     const fp = punch.to(dash, 30, dt);
     arm = boom.to(
       (4.25 + speed * 0.095 + (S.locked ? 0.65 : 0) + spread) *
@@ -1315,7 +1248,7 @@ async function start() {
     focus
       .set(
         followX.to(pos.x + (target.x - pos.x) * bias, 37, dt),
-        1.32 + pb * 0.08 + squad.alt*.61 + (fox?.lift ?? 0),
+        (squad.active === 0 ? chestAt.y + .06 : 1.32) + pb * 0.08 + squad.alt*.61 + (fox?.lift ?? 0),
         followZ.to(pos.z + (target.z - pos.z) * bias, 37, dt),
       )
       .addScaledVector(right, shoulder.to(S.locked ? 0.55 : 1.01, 14, dt));
@@ -1331,7 +1264,7 @@ async function start() {
       const near = orbit.to(orbitAt, 12, dt);
       focus.set(
         followX.to(pos.x, 37, dt),
-        0.98 + 0.5 * height() + 0.56 * (1 - smooth(near, 0.9, 2.4)),
+        squad.active===0 ? T.MathUtils.lerp(headBone.getWorldPosition(tmp).y+.075, pos.y+.93+.5*height(),smooth(near,.9,2.4)) : 0.98 + 0.5 * height() + 0.56 * (1 - smooth(near, 0.9, 2.4)),
         followZ.to(pos.z, 37, dt),
       );
       eye.copy(focus).addScaledVector(forward, -near * cos(el));
@@ -1347,7 +1280,7 @@ async function start() {
       S.invincible = Math.max(S.invincible, 0.5);
       pos.set(studioSpot.x, pos.y, studioSpot.z);
     }
-    if (studioView && !cut.active && !studioScene) studioView(dt, eye, focus, gameView); // studio-2
+    if (studioView && !cut.active && !studioScene) studioView(dt || studioDt, eye, focus, gameView); // studio-2
     if (cut.active) director.update(heroDt, dt, gameView);
     const bars = cut.bars;
     const hidden = bars > 0.23 || busy() || boss.won;
@@ -1437,8 +1370,8 @@ async function start() {
     // The frame-rate readout is in real frames, whatever the playback rate.
     const wall = (now - last) * 0.001;
     last = now;
+    studioDt = Math.min(wall, 1/24);
     if (studioEach) raw = studioEach(raw); // studio-9
-    cutin?.frame(S.paused || !slowmo, rate * slowmo); // rin E (studio-9: time stopped stops the clips too)
     look.frame(); // free-look
     if (S.paused) return;
     frames++;
@@ -1453,15 +1386,12 @@ async function start() {
   }
   // Advance everything by `raw` seconds and render. The browser's frame clock
   // calls it in play; the capture script calls it in showcase mode.
-  let heroDt = 0;
+  let heroDt = 0, studioDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
     if (studioScene) studioSceneAt += real; // studio-9
     S.pilot?.update(real);
     S.stop = Math.max(0, S.stop - real);
-    // Delay the second cut on the presentation clock, including impact hold.
-    if (S.shatterIn > 0 && (S.shatterIn -= real) <= 0 && !boss.capturing())
-      shatterBurst();
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
     trauma = Math.max(0, trauma - real * 1.5);
@@ -1521,7 +1451,7 @@ async function start() {
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
     if (held) {
       hold += real;
-      if (hold >= 0.32 && (squad.active===1?party.ready():squad.active!==2&&(form.on||S.charge>=100))) {
+      if (hold >= 0.32 && (squad.active===1?party.ready():squad.active!==2&&S.charge>=100)) {
         press("F");
         held = false;
       }
@@ -1534,7 +1464,7 @@ async function start() {
     defend(
       busy() || boss.won || fox?.holding
         ? 0
-        : wdt * boss.tempo * (fox?.tempo ?? 1) * form.tempo,
+        : wdt * boss.tempo * (fox?.tempo ?? 1),
     );
     const sprinting =
       keys.has("ShiftLeft") ||
@@ -1563,17 +1493,12 @@ async function start() {
       if (squad.active === 2) kaedeRig.halt();
       step(dt);
     }
-    form.tick(dt, real);
     flush(real);
     // May start a sequence (and with it one of Rin's clips) this very frame.
     boss.update(real, base === 0);
     const p = S.duration ? S.elapsed / S.duration : 0;
     summon(wdt);
-    // Locked on, her head and shoulders favour the construct.
-    layers.look.copy(target).setY(1.62);
-    layers.lookWeight =
-      S.locked && S.life > 0 && !busy() && !boss.won && !staged.has(S.state) ? 1 : 0;
-    const sample=form.dress(party.sample(S.state,S.duration?p:gaitP,serial))
+    const sample=party.sample(S.state,S.duration?p:gaitP,serial);
     animate(
       dt,
       sample.pose,
@@ -1611,19 +1536,9 @@ async function start() {
     if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
-    for (const spawn of onBlade) spawn();
-    onBlade.length = 0;
-    // Forte charged: shard wings hover at her back until the gauge is spent.
-    vfx.wings(
-      squad.active===0&&S.charge >= 100 ? (S.duration ? 0.6 : 1) : 0,
-      chestAt,
-      hero.quaternion,
-    );
-    channel(dt, p);
     view(real, p, dt);
     party.lens()
-    form.view(real);
-    skins?.update(real);
+    native.present(camera);
     $("hud").classList.toggle("billows",party.ultimate)
     const foxStage = fox?.selected === "fox" ? fox.stage : "off";
     const bgmStage =
@@ -1651,13 +1566,7 @@ async function start() {
       Math.max(boss.eclipse, fox?.eclipse ?? 0),
       foxStage==="chase",fox?.chase.cool ?? 0,foxStage==="colossal"||foxStage==="lockdown",
     );
-    fx.update(
-      dt,
-      camera,
-      squad.active === 0 &&
-        !trailOff && // cleanup-r1: trail query
-        !!swings[S.state]?.some(([t0, t1]) => p >= t0 && p <= t1),
-    );
+    fx.update(dt,camera,false);
     vfx.update(dt);
     kit.update(dt,squad.active===1?jadeRig.hilt:squad.active===2?kaedeRig.hilt:hilt,tipNow);
     vfx.distortion(camera, waves);
@@ -1688,6 +1597,7 @@ async function start() {
     if (query.has("teamQA")) {
       canvas.dataset.team = JSON.stringify({
         ...squad,
+        rinTake: squad.active===0 ? native.take : undefined,
         life: S.life,
         cd: S.cd,
         roster: party.members,
@@ -1700,18 +1610,12 @@ async function start() {
     if (S.flash > 0) S.flash--;
   }
   // Touch every clip once so the mixer has bound all tracks before play starts.
-  (Object.keys(swings) as Pose[]).forEach((name, i) => {
-    if (name !== ("Skill_Echo" as Pose))
-      animate(0.2, name, -2 - i, 0.5, 0, 0, false);
-  });
-  command();
+    Object.keys(takes).forEach((name,i)=>animate(.2,name as Pose,-2-i,.5,0,0,false));
   for (let i = 0; i < 24; i++)
     animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
   telegraph.visible = true;
   party.warm(true)
   kaedeRig.warm(true) // cleanup-r2: Kaede's shaders compile under the loading screen too
-  form.warm(true);
-  skins?.warm(true);
   kit.warm(true, hilt, tipNow);
   warm(true);
   fox?.warm(true);
@@ -1775,8 +1679,6 @@ async function start() {
   telegraph.visible = false;
   party.warm(false)
   kaedeRig.warm(false) // cleanup-r2
-  form.warm(false);
-  skins?.warm(false);
   kit.warm(false, hilt, tipNow);
   warm(false);
   fox?.warm(false);
@@ -1808,7 +1710,7 @@ async function start() {
     (window as unknown as { __qa: unknown }).__qa = {
       scene,
       hero,
-      camera,render,device,expression,skins,jadeRig,fox,
+      camera,render,device,expression,jadeRig,fox,
       tick,
       preview,
       blend,
@@ -1835,17 +1737,12 @@ async function start() {
       audio: combatAudio,
       audioSlots: ALL_COMBAT_AUDIO_SLOTS,
       fox,
-      form,
       setRate: (r: number) => {
         slowmo = r;
       },
       getRate: () => slowmo,
     };
   }
-  // rin E: the overlay layer (none in the showcase or the rig QA, both above).
-  cutin = cutinLayer(canvas, query);
-  if (query.has("formQA"))
-    (window as unknown as { __cutin: unknown }).__cutin = cutin;
   requestAnimationFrame(loop);
   canvas.dataset.ready = "true";
   // studio-8: a full-Concerto entrance needs someone to swap from: out for two
@@ -1865,20 +1762,13 @@ async function start() {
   // studio-9: the cutscenes on the studio's stage. Each starts from the fight's opening state, so it looks the same every time.
   function sceneStart(name: string) {
     enterNow();
-    cutin?.stop();
     if (fox && fox.selected !== "tacet") fox.select("tacet");
     reset();
     if (S.test) toggleTest();
     studioBoss = studioDummy = studioSolo = false;
     studioScene = name;
     studioSceneAt = 0;
-    if (name === "transform") form.s.energy = 100;
-    else if (name === "skyrend") {
-      form.s.form = 1;
-      form.s.left = 1e6;
-      form.s.zeal = 120;
-    } else if (name !== "liberation") return cutscene(name as SceneName);
-    press("R");
+    cutscene(name as SceneName);
   }
   // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
   function sceneSeek(name: string, t: number) {
@@ -1889,13 +1779,11 @@ async function start() {
       for (let i = 0; i < 900 && studioSceneAt < t - 1e-4; i++) {
         const dt = Math.min(1 / 60, t - studioSceneAt);
         tick(dt);
-        cutin?.ahead(dt);
       }
     } finally {
       unseen = false;
       capture.on = log;
       if (!log) capture.log.length = 0;
-      cutin?.caughtUp();
     }
   }
   // studio-2: the studio shell, loaded only on /studio.
@@ -1910,8 +1798,7 @@ async function start() {
           head: () => (squad.active === 1 ? jadeRig.head : squad.active === 2 ? kaedeRig.head : headBone),
           arena: toriiStage,
           active: () => squad.active,
-          form: () => form.s.form,
-          pick(index: number, sovereign: boolean) {
+          pick(index:number){
             enterNow();
             if (squad.active !== index) {
               party.members[squad.active].concerto = 0;
@@ -1919,11 +1806,6 @@ async function start() {
               swap(index);
             }
             S.locked = false;
-            if (index === 0) {
-              // Hold the form for as long as the studio shows it.
-              form.s.form = sovereign ? 1 : 0;
-              form.s.left = sovereign ? 1e6 : 0;
-            }
           },
           // studio-7: the fighter stands there clean: no swap's burst, no form or flight left from the last move.
           settle() {
@@ -1943,7 +1825,6 @@ async function start() {
             (squad.active === 1 ? jadeRig.head : squad.active === 2 ? kaedeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
           },
-          kit: form.on ? "dual" : "classic",
           // studio-9: cutscenes.
           movie: {
             start: sceneStart,
@@ -1953,7 +1834,6 @@ async function start() {
             end() {
               if (!studioScene) return;
               studioScene = "";
-              cutin?.stop();
               reset();
             },
           },
@@ -1983,7 +1863,7 @@ async function start() {
                   hits: m.hitboxWindow.map((h) => h.start * m.duration),
                   swings: m.smearWindow.map(([a, b]) => [a * m.duration, b * m.duration] as [number, number]),
                 }))
-              : (Object.keys(clipInfo) as Pose[]).map((name) => {
+              : (Object.keys(takes) as Pose[]).map((name) => {
                   const { duration: dur, events } = clipInfo[name],
                     at = (kind: string) => events.filter((e) => e.name === kind).map((e) => e.t * dur),
                     ends = at("swingEnd"),
@@ -2017,7 +1897,7 @@ async function start() {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
             if (a === "R" && squad.active === 2) kaedeRig.s.gauge = 100;
-            if (a === "Space") return void (squad.active === 2 && kaedeRig.input("Space", move, false));
+            if(a==="Space")return void (squad.active===0?jump():squad.active===2&&kaedeRig.input("Space",move,false));
             // studio-7: the attack that answers a perfect dodge.
             if (a === "counter") {
               S.counter = 1.6;

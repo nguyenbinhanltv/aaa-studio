@@ -6,6 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { boneSpringChains, footLocks, type BoneChainSpec } from './secondary'
 import { Spring } from './motion'
 import type { Pose } from './actors'
+import {takeFor} from './golden/motion'
 import { jade } from './theme'
 import { dressQingxiao } from './weaponkit'
 import { flySword } from './flysword'
@@ -1155,7 +1156,7 @@ void main(){
       const copy = d.ghost.getObjectByName('flight_sword_anchor')
       if (copy) copy.visible = clipName === 'Outro_Depart' ? false : deck.visible
     }
-    const act = d.actions.get(clipName) ?? d.actions.get('Idle_Graceful')!
+    const act = d.actions.get(index===0 ? takeFor(clipName as Pose) : clipName) ?? d.actions.get('Idle_Graceful')!
     act.reset().setEffectiveTimeScale(rate).play()
     act.time = act.getClip().duration * Math.min(0.96, p)
     d.mixer.update(0)
@@ -1431,11 +1432,11 @@ void main(){
     const pmixer = new T.AnimationMixer(root)
     const idleClip = i
       ? qClips.find((c) => c.name === 'Idle_Graceful')!
-      : rinClips.find((c) => c.name === 'Idle_Graceful')!
+      : rinClips.find((c) => c.name === 'Held_Ready')!
     pmixer.clipAction(idleClip).play()
     pmixer.update(0.03)
     root.updateMatrixWorld(true)
-    const at = root.getObjectByName('Head')!.getWorldPosition(new V())
+    const at = (root.getObjectByName('J_Bip_C_Head') ?? root.getObjectByName('Head')!).getWorldPosition(new V())
     at.y += i ? 0.045 : 0.02
     cam.position.copy(at).add(new V(-0.20, 0.04, 0.76))
     cam.lookAt(at)

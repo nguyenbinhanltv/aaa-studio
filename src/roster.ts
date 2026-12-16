@@ -3,7 +3,7 @@ import type {team} from './team'
 import './roster.css'
 // Rin 0, Qingxiao 1, Kaede 2 (milestone 08: her slot is locked until `ready` says she plays)
 const NAMES=['Rin','Qingxiao','Kaede']
-export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)=>void,rinManifest:()=>boolean=()=>false,ready:(i:number)=>boolean=()=>true){
+export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)=>void,ready:(i:number)=>boolean=()=>true){
  const s=t.s
  const cards=photos.map((photo,i)=>{
   const el=document.createElement('button')
@@ -28,14 +28,13 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
      $('hearts').hidden=!q;$('forte').hidden=q;current=s.active
      set($('fighter'),NAMES[s.active]??'')
      const k=s.active===2
-     skill[2].title=q?'Severing Note':k?'Reaping Arc':'Rift dash'
-     skill[3].title=q?'Ephemeral Transcendence':k?'Forte':'Azure Tempest'
-     skill[4].title=q?'Billows Beneath Heaven':k?'Crimson Harvest':'Liberation'
+     skill[2].title=q?'Severing Note':k?'Reaping Arc':'Eclipse Ring'
+     skill[3].title=q?'Ephemeral Transcendence':k?'Forte':'Eclipse Strike'
+     skill[4].title=q?'Billows Beneath Heaven':k?'Crimson Harvest':'Blood Eclipse'
    }
    const status=[]
    if(s.aura>0)status.push('Aero Aura '+Math.ceil(s.aura)+'s')
    if(s.clarity>0)status.push("Heaven's Clarity "+Math.ceil(s.clarity)+'s')
-   if(s.shadows)status.push('Shadows ×'+s.shadows)
    if(s.erosion)status.push('Erosion ×'+s.erosion)
    set($('teamAura'),status.join('  ·  '))
    if(q){
@@ -54,7 +53,7 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
       c.el.classList.toggle('full',m.concerto===100)
       put(c.ring,'--concerto',m.concerto+'%') // cleanup-r1: cards
       put(c.el,'title',NAMES[i]+(ready(i)?' · '+m.hp+' HP · '+m.concerto+' Concerto':' · coming soon'))
-      set(c.badge,i===1?s.trans?'Transcendence':'Normal':i===0?(s.manifest>0||rinManifest())?'Manifest':'Base':ready(i)?'Reaper':'Locked')
+      set(c.badge,i===1?s.trans?'Transcendence':'Normal':i===0?'Eclipse':ready(i)?'Reaper':'Locked')
       set(c.cd,s.active!==i&&s.swap>0&&ready(i)?s.swap.toFixed(1):'')
       put(c.fill,'transform','scaleX('+m.hp/12000+')') // cleanup-r1: hp bar
    }

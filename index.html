@@ -6,15 +6,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
     <!-- cleanup-load: start every start-up model download at once (main.ts awaits them in order) -->
-    <link rel="preload" href="/assets/hero.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/blade.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/dummy.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/qingxiao/qingxiao.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/weapons/qingxiao_jian.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/rin/base.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/rin/sovereign.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/weapons/rin_katana.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/weapons/rin_greatsword.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/env/sanctuary.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/boss_fox/boss_fox.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/boss_fox/boss_fox_colossal.glb" as="fetch" crossorigin />
@@ -57,13 +51,6 @@
           ><button data-scene="phase2"><kbd>⇧2</kbd>Phase 2</button
           ><button data-scene="clash"><kbd>⇧3</kbd>Clash Finisher</button
           ><button data-scene="victory"><kbd>4</kbd>Victory</button>
-        </details>
-        <details id="rinKit">
-          <summary>Rin Dual-Form Kit</summary>
-          <button id="kitBlades">Summon All 3 Sigil Blades</button>
-          <button id="kitEnergy">Fill Resonance Energy (Transform)</button>
-          <button id="kitZeal">Fill 120 Zeal (Finisher)</button>
-          <button id="kitPalette">Toggle Palette: Azure Tempest</button>
         </details>
         <details id="qingKit">
           <summary>Qingxiao Kit</summary>
@@ -112,14 +99,13 @@
             ><button data-clip="combo1">Combo 1</button
             ><button data-clip="combo2">Combo 2</button
             ><button data-clip="combo3">Combo 3</button
-            ><button data-clip="combo4">Combo 4</button
             ><button data-clip="dodge">Dodge</button
             ><button data-clip="counter">Counter</button
             ><button data-clip="parry">Parry</button
-            ><button data-clip="resonance">Resonance</button
+            ><button data-clip="resonance">Eclipse Ring</button
             ><button data-clip="echo">Echo</button
-            ><button data-clip="forte">Forte</button
-            ><button data-clip="liberation">Liberation</button>
+            ><button data-clip="forte">Eclipse Strike</button
+            ><button data-clip="liberation">Blood Eclipse</button>
           </div>
         </details>
       </section>
@@ -160,18 +146,18 @@
         <h2>Combat controls</h2>
         <p>
           WASD ・ Move &nbsp; / &nbsp; Hold Shift ・ Sprint after dodge &nbsp; / &nbsp; V ・ Walk<br />Alt ・ Free look
-          (mouse turns the camera) ・ Tab or middle-click to lock<br /><!-- studio-1 -->Click up to four
+          (mouse turns the camera) ・ Tab or middle-click to lock<br /><!-- studio-1 -->Click up to three
           times to chain attacks
         </p>
         <p>
-          E ・ Rift dash &nbsp; / &nbsp; Q ・ Echo slam<br />F or hold attack ・
-          Forte at full charge<br />R ・ Resonance Liberation
+          E ・ Eclipse Ring &nbsp; / &nbsp; Q ・ Echo slam<br />F or hold attack ・
+          Eclipse Strike at full charge<br />R ・ Blood Eclipse
         </p>
-        <p>1 / 2 ・ Swap Rin / Qingxiao. Full Concerto triggers an Intro.<br />
+        <p>1 / 2 / 3 ・ Swap Rin / Qingxiao / Kaede. Full Concerto triggers an Intro.<br />
         Qingxiao ・ E during Basic 2–3 or counter launches Sword Flight.<br />
         Shift ・ Glide &nbsp; / &nbsp; Space or E ・ Plunge<br />
         F at full gauges ・ Transcend. Land four attacks then F to finish.<br />
-        Rin ・ Forte activates Azure Manifest.<span class="dev-only"> Shift+2 previews Phase 2.</span></p>
+        Rin ・ F performs the third strike.<span class="dev-only"> Shift+2 previews Phase 2.</span></p>
         <p class="dev-only">
           T ・ Enable practice attacks<br />Dodge red with Shift or right-click,
           then counter with LMB.<br />Attack as the gold rings align to parry.

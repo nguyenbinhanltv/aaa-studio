@@ -592,9 +592,7 @@ export function havoc(scene: T.Scene) {
     s.life = s.max = life;
   }
 
-  // -- shards (the first WINGS slots are Rin's Forte wings)
-  const WINGS = 8,
-    SHARDS = 56;
+  const SHARDS = 48;
   const shardGeo = new T.OctahedronGeometry(1, 0);
   const shardP = attribute(shardGeo, "iP", SHARDS, 2),
     shardC = attribute(shardGeo, "iC", SHARDS, 3);
@@ -605,7 +603,7 @@ export function havoc(scene: T.Scene) {
   shardMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const shardLive = [shardMesh.instanceMatrix, shardC, shardP]; // vfx-r39
   const shards = new Pool(
-    Array.from({ length: SHARDS - WINGS }, () => ({
+    Array.from({ length: SHARDS }, () => ({
       life: 0,
       max: 1,
       p: new V(),
@@ -637,18 +635,6 @@ export function havoc(scene: T.Scene) {
       s.life = s.max = rand(0.5, 1.1);
     }
   }
-  let wingAmount = 0,
-    wingShown = 0;
-  const wingAt = new V(),
-    wingQ = new T.Quaternion(),
-    wingE = new T.Euler();
-  /** Forte-ready wings: amount 0..1, anchored to Rin's upper back. */
-  function wings(amount: number, anchor: T.Vector3, facing: T.Quaternion) {
-    wingAmount = amount;
-    wingAt.copy(anchor);
-    wingQ.copy(facing);
-  }
-
   // -- particles
   const MOTES = 1200;
   const moteGeo = new T.InstancedBufferGeometry().copy(
@@ -818,46 +804,7 @@ export function havoc(scene: T.Scene) {
         sphereC.needsUpdate =
         sphereP.needsUpdate =
           true;
-    // Wings fan out behind the shoulders and breathe while Forte is charged.
     k = 0;
-    wingShown += (wingAmount - wingShown) * (1 - Math.exp(-dt * 7));
-    if (wingShown > 0.02) {
-      color.set(theme.edge);
-      for (let i = 0; i < WINGS; i++) {
-        const side = i % 2 ? 1 : -1,
-          j = i >> 1,
-          bob = Math.sin(time.value * 2.3 + i * 1.3) * 0.035;
-        a3.set(
-          side * (0.26 + j * 0.17),
-          0.2 + j * 0.2 + bob - (j === 3 ? 0.5 : 0),
-          -0.3 - j * 0.06,
-        ).applyQuaternion(wingQ);
-        obj.position.copy(wingAt).add(a3);
-        obj.quaternion
-          .copy(wingQ)
-          .multiply(
-            quat.setFromEuler(
-              wingE.set(-0.35, 0, -side * (0.5 + j * 0.33) + bob * 2),
-            ),
-          );
-        const len = (0.3 + j * 0.09 - (j === 3 ? 0.14 : 0)) * wingShown;
-        obj.scale.set(len * 0.16, len, len * 0.07);
-        obj.updateMatrix();
-        shardMesh.setMatrixAt(k, obj.matrix);
-        shardC.setXYZ(k, color.r, color.g, color.b);
-        shardP.setXY(k++, wingShown, i);
-      }
-      if (dt > 0 && Math.random() < dt * 26 * wingShown) {
-        a3.set(rand(-0.6, 0.6), rand(0.2, 0.8), -0.4)
-          .applyQuaternion(wingQ)
-          .add(wingAt);
-        emit(EMBER, 1, a3, {
-          color: theme.edge,
-          life: [0.5, 1],
-          speed: [0.1, 0.5],
-        });
-      }
-    }
     for (const s of shards.slots)
       if (s.life > 0 && (s.life -= dt) > 0) {
         s.v.multiplyScalar(Math.exp(-dt * 2.2));
@@ -924,7 +871,7 @@ export function havoc(scene: T.Scene) {
 
     for (const a of motes) a.life = 0;
     for (const w of waves) w.life = 0;
-    wingAmount = wingShown = lightPower = 0;
+    lightPower = 0;
     update(0);
   }
   // Put one of everything on screen so every program is compiled and linked
@@ -943,8 +890,6 @@ export function havoc(scene: T.Scene) {
     sphere(at, 0.5, 1, 1, theme.edge, 0);
     sphere(at, 0.5, 1, 1, theme.core, 1);
     shatter(at, 4);
-    wings(1, at, flat);
-    wingShown = 1;
     for (let kind = 0; kind < 4; kind++) emit(kind, 8, at);
     shock(at);
     flare(at, theme.core, 1);
@@ -960,7 +905,6 @@ export function havoc(scene: T.Scene) {
     pillar,
     sphere,
     shatter,
-    wings,
     emit,
     attract,
     after,

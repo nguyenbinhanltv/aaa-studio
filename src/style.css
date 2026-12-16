@@ -296,11 +296,11 @@ i {
   color: #ffffff80;
 }
 /* Developer previews of the boss cutscenes. */
-:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) {
+:is(#scenes, #inspector, #qingKit, #audioMix) {
   margin-top: 5px;
   border-top: 1px solid #ffffff38;
 }
-:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary {
+:is(#scenes, #inspector, #qingKit, #audioMix) summary {
   pointer-events: auto;
   cursor: pointer;
   display: flex;
@@ -314,16 +314,16 @@ i {
   color: #f9da9a;
   list-style: none;
 }
-:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary::-webkit-details-marker {
+:is(#scenes, #inspector, #qingKit, #audioMix) summary::-webkit-details-marker {
   display: none;
 }
-:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix) summary:after {
+:is(#scenes, #inspector, #qingKit, #audioMix) summary:after {
   content: "–";
   margin-left: auto;
   font-size: 15px;
   color: var(--accent);
 }
-:is(#scenes, #inspector, #qingKit, #rinKit, #audioMix):not([open]) summary:after {
+:is(#scenes, #inspector, #qingKit, #audioMix):not([open]) summary:after {
   content: "+";
 }
 #audioMix .mix-row {

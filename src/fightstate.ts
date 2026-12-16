@@ -1,7 +1,6 @@
 // The fight's shared state: the `S` object that src/main.ts start() owns and the modules split out of
-// it (src/rinclassic.ts, src/combat.ts) read and write. Fields are the former `let` variables of start().
+// it (src/skills.ts, src/combat.ts) read and write. Fields are the former `let` variables of start().
 import type { Pose } from "./actors";
-import type { Voice } from "./sound";
 import type { Key } from "./ui";
 import type { autopilot } from "./showcase";
 
@@ -23,16 +22,12 @@ export type FightState = {
   parry: boolean;
   attackTime: number;
   charge: number;
-  shatterIn: number;
   duration: number;
   life: number;
   flash: number;
   flashKind: number;
   aoe: number;
   pulse: number;
-  phasing: boolean;
-  riser: Voice | null;
-  pullAcc: number;
   echoTime: number;
   mistAcc: number;
   scripted: boolean;
@@ -59,5 +54,4 @@ export type FightState = {
   locked: boolean;
   slow: number;
   slowAge: number;
-  shades: number;
 };

@@ -3,7 +3,7 @@ import { type Pose, clipInfo } from './actors'
 import { type impactKit } from './impact'
 import { type Havoc } from './havoc'
 import { type Key, notice, colors } from './ui'
-import { theme, attune, jade, azure } from './theme'
+import { theme, attune, jade } from './theme'
 import { playSlot, setFlightWind, sound } from './sound'
 import { billows } from './sky'
 import { Spring } from './motion'
@@ -374,9 +374,7 @@ export function team(
     swap: 0,
     aura: 0,
     clarity: 0,
-    manifest: 0,
     erosion: 0,
-    shadows: 0,
     intro: 0,
     form: 'Sheathed',
     hits: 0,
@@ -392,7 +390,6 @@ export function team(
   let release: { left: number; index: number; drawn: boolean } | null = null
   let action: Move | null = null
   let time = 0
-  let shadowTimer = 0
   let refrain = 0
   let qClip: QClipName = 'Idle_Graceful'
   let qPhase = 0
@@ -402,20 +399,6 @@ export function team(
   let prevDrawn = false
   let libPluckStage = 0
 
-  const shadowGeo = new T.OctahedronGeometry(1)
-  const shades = Array.from({ length: 3 }, () => {
-    const m = new T.Mesh(
-      shadowGeo,
-      new T.MeshBasicMaterial({
-        color: new T.Color(azure.core).multiplyScalar(2.3),
-        transparent: true,
-        opacity: 0.82,
-      }),
-    )
-    m.scale.set(0.044, 0.68, 0.06)
-    scene.add(m)
-    return m
-  })
   const halo = new T.Mesh(
     new T.TorusGeometry(0.62, 0.009, 6, 64),
     new T.MeshBasicMaterial({
@@ -429,7 +412,7 @@ export function team(
   scene.add(halo)
 
   function palette() {
-    attune(s.active === 1 ? 1 : s.active === 2 ? 3 : s.manifest > 0 ? 2 : 0)
+    attune(s.active === 1 ? 1 : s.active === 2 ? 3 : 0)
     colors()
   }
 
@@ -438,7 +421,7 @@ export function team(
     members.forEach((m) => Object.assign(m, stats()))
     action = null
     release = null
-    refrain = shadowTimer = billows.value = 0
+    refrain = billows.value = 0
     qClip = 'Idle_Graceful'
     qPhase = 0
     qSmearing = false
@@ -466,11 +449,7 @@ export function team(
     s.trans = s.flight = false
     s.steps = s.ground = s.air = s.alt = 0
     drawnIdleLeft = 0
-    s.aura = s.clarity = s.shadows = s.erosion = 0
-    if (s.manifest) {
-      s.manifest = 0
-      palette()
-    }
+    s.aura = s.clarity = s.erosion = 0
     avatar.undepart()
     xianxia.clear()
     swarm.clear()
@@ -551,24 +530,11 @@ export function team(
     hero.rotation.y = Math.atan2(dir.x, dir.z)
   }
 
-  function addShadow() {
-    s.shadows = Math.min(3, s.shadows + 1)
-    s.erosion = Math.min(6, s.erosion + 1)
-    playSlot('sfx_rin_sword_shadow_summon', 1 + s.shadows * 0.06, 0.78)
-  }
-
-  function manifest() {
-    s.manifest = 14
-    addShadow()
-    palette()
-    notice('Azure Tempest · Manifest')
-  }
 
   function handoff(
     index: number,
     clip: Pose,
     p: number,
-    rinCarry?: { manifestLeft: number; scars: number },
   ) {
     if (index === s.active || s.swap > 0 || action?.kind === 'liberation') return false
     const old = members[s.active]
@@ -584,15 +550,6 @@ export function team(
       release = { left: next, index: s.active, drawn: !!action?.drawn }
     }
 
-    if (s.active === 0 && rinCarry) {
-      if (rinCarry.manifestLeft > 0) {
-        s.manifest = Math.max(s.manifest, rinCarry.manifestLeft)
-        if (s.shadows === 0) s.shadows = 1
-      }
-      if (rinCarry.scars > 0) {
-        s.erosion = Math.max(s.erosion, Math.min(6, rinCarry.scars))
-      }
-    }
 
     const useOutro =
       s.active === 1 &&
@@ -643,9 +600,6 @@ export function team(
         launch()
       }
       start('entry', full ? 'Intro_Tonality_Shift' : 'Stringblade_1', 1, undefined, full ? undefined : 0.42)
-    } else if (!index && full) {
-      manifest()
-      kit.vortex(pos, 1.4, 2, 0.42, azure.core)
     }
     notice(
       index === 2
@@ -655,7 +609,7 @@ export function team(
         : full
           ? index
             ? 'Tonality Shift'
-            : 'Azure Tempest · Sword Shadow'
+            : 'Golden Eclipse'
           : index
             ? 'Qingxiao · Stringblade'
             : 'Rin · Entry',
@@ -1218,7 +1172,6 @@ export function team(
       m.concerto = Math.min(100, m.concerto + 14)
       if (s.active === 1) s.energy = Math.min(125, s.energy + 17)
     }
-    if (s.active === 0 && s.manifest > 0) addShadow()
   }
 
   function tick(dt: number, real: number, move: T.Vector3, busy: boolean, sprint = false, walk = false) {
@@ -1232,10 +1185,6 @@ export function team(
     s.intro = Math.max(0, s.intro - real)
     s.aura = Math.max(0, s.aura - dt)
     s.clarity = Math.max(0, s.clarity - dt)
-    if (s.manifest > 0 && s.active === 0) {
-      s.manifest = Math.max(0, s.manifest - dt)
-      if (!s.manifest) palette()
-    }
     if (busy) {
       release = null
       if (action) {
@@ -1250,7 +1199,7 @@ export function team(
     if (release && (release.left -= real) <= 0) {
       const { index, drawn } = release
       release = null
-      vfx.cut(center.copy(target).setY(1.27), temp.set(0.77, 0.45, -0.3), 3.5, 0.14, 0.27, index === 1 ? jade.core : index === 2 ? '#ff3d5a' : azure.core)
+      vfx.cut(center.copy(target).setY(1.27), temp.set(0.77, 0.45, -0.3), 3.5, 0.14, 0.27, index === 1 ? jade.core : index === 2 ? '#ff3d5a' : '#ff174a')
       refrain = 1
       deal(920, 6, false, 0.022)
       refrain = 0
@@ -1258,15 +1207,6 @@ export function team(
         if (drawn) s.cadence = Math.min(100, s.cadence + 25)
         else s.heart = Math.min(100, s.heart + 29)
       }
-      if (!index && s.manifest) addShadow()
-    }
-    if (s.shadows && (shadowTimer -= dt) <= 0) {
-      shadowTimer = 1.45
-      refrain = 1
-      s.shadows--
-      vfx.cut(center.copy(target).setY(1.28), temp.set(0.6, 1, 0.2), 5, 0.13, 0.36, azure.core)
-      deal(540 + s.erosion * 106, 3, false, 0.01)
-      refrain = 0
     }
     if (s.active !== 1) {
       qSmearing = false
@@ -1541,19 +1481,6 @@ export function team(
     halo.visible = s.aura > 0 || s.clarity > 0
     halo.position.copy(pos).setY(0.23 + s.alt)
     halo.rotation.set(1.39, 0.12 * Math.sin(time * 4), time)
-    shades.forEach((m, i) => {
-      m.visible = i < s.shadows
-      m.position
-        .copy(target)
-        .add(
-          temp.set(
-            Math.sin(time * 2 + i * 2.09) * 1.34,
-            1.72 + 0.18 * Math.sin(i + time * 3),
-            Math.cos(time * 2 + i * 2.09) * 1.34,
-          ),
-        )
-      m.rotation.set(0.43, time * 2 + i * 2.09, -0.38)
-    })
   }
 
   function lens() {
@@ -1591,7 +1518,6 @@ export function team(
     guqin.warm(on)
     billows.value = on ? 1 : 0
     halo.visible = on
-    shades.forEach((m) => (m.visible = on))
   }
 
   return {
@@ -1600,7 +1526,6 @@ export function team(
     reset,
     handoff,
     settle,
-    manifest,
     launch,
     takeoff,
     hurt,
@@ -1641,7 +1566,7 @@ export function team(
       return !!action
     },
     get multiplier() {
-      return (s.aura > 0 ? 1.22 : 1) * (s.active === 1 || s.manifest ? 1 + 0.035 * s.erosion : 1)
+      return (s.aura > 0 ? 1.22 : 1) * (s.active === 1 ? 1 + 0.035 * s.erosion : 1)
     },
     get ascendant() {
       return !!action && (action.kind === 'counter' || (action.kind === 'ground' && [2, 3].includes(action.stage)))

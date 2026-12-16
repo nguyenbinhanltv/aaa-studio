@@ -1,4 +1,3 @@
-import type { Kit } from "./clips";
 
 // Studio VFX list (step 5): each entry plays the move that makes the effect,
 // through the same inputs the player uses, so what shows is the game's own VFX.
@@ -25,14 +24,10 @@ export interface Fx {
   /** What the player does to get it. */
   how: string;
   steps: Step[];
-  /** Only in this kit of Rin's; without it, in both. */
-  kit?: Kit;
   /** Seconds it takes, when it outlasts her clip. */
   lasts?: number;
   /** Needs the target out: it plays round it, or only counts when it lands. */
   target?: boolean;
-  /** Puts Rin into the Sovereign form (the studio follows). */
-  toSovereign?: boolean;
 }
 
 const tap = (a: string, at = 0): Step => [at, (h) => h.press(a)];
@@ -47,41 +42,17 @@ const concerto: Fx = {
 
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
 
-export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet", Fx[]> = {
+export const FX: Record<"rin" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet", Fx[]> = {
   rin: [
-    { id: "chain", name: "Chuỗi đánh thường 1→4", how: "Chuột trái ×4", steps: [[0, (h) => h.preview("chain")]] },
-    { id: "E", name: "Rift Dash (Resonance)", how: "E", steps: [tap("E")] },
-    { id: "Q", name: "Echo Slam", how: "Q", steps: [tap("Q")] },
-    { id: "skill", name: "Katana Skill", how: "E khi đứng sát mục tiêu", steps: [tap("E")], target: true, kit: "dual" },
-    { id: "F", name: "Đòn nặng Katana", how: "F", steps: [tap("F")], kit: "dual" },
-    { id: "forte", name: "Forte (thanh nạp đầy)", how: "F", steps: [tap("F")], kit: "classic" },
-    { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [[0, (h) => h.preview("counter")]] },
-    { id: "parry", name: "Đỡ đòn", how: "Chuột trái đúng nhịp", steps: [[0, (h) => h.preview("parry")]] },
-    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]], target: true, kit: "dual" },
+    { id:"chain", name:"Xích Kiếm · Liên kích", how:"Chuột trái ×3", steps:[[0,h=>h.preview("chain")]] },
+    { id:"E", name:"Vòng nhật thực", how:"E", steps:[tap("E")] },
+    { id:"Q", name:"Echo Slam", how:"Q", steps:[tap("Q")] },
+    { id:"F", name:"Đòn kết chuỗi", how:"F", steps:[tap("F")] },
+    { id:"R", name:"Huyết nhật", how:"R", steps:[tap("R")] },
+    { id:"dodge", name:"Né", how:"Shift", steps:[tap("Shift")] },
+    { id:"counter", name:"Phản đòn", how:"Sau khi né", steps:[tap("counter")] },
+    { id:"jump", name:"Nhảy", how:"Space", steps:[tap("Space")] },
     concerto,
-    {
-      id: "transform",
-      name: "Biến hình Sovereign (cảnh)",
-      how: "R khi đầy năng lượng",
-      steps: [[0, (h) => h.click("kitEnergy")], tap("R", 0.05)],
-      toSovereign: true,
-      kit: "dual",
-    },
-    { id: "R", name: "Resonance Liberation (cảnh)", how: "R", steps: [tap("R")], kit: "classic", lasts: 3.2 },
-  ],
-  sov: [
-    { id: "chain", name: "Chuỗi Sovereign", how: "Chuột trái ×4", steps: string(4) },
-    { id: "E", name: "Skill Sovereign", how: "E", steps: [tap("E")] },
-    { id: "Q", name: "Echo (Sovereign)", how: "Q", steps: [tap("Q")] },
-    { id: "F", name: "Đòn nặng Sovereign", how: "F", steps: [tap("F")] },
-    { id: "dodge", name: "Né (Sovereign)", how: "Shift", steps: [tap("Shift")] },
-    {
-      id: "skyrend",
-      name: "Skyrend (tuyệt kỹ, cảnh)",
-      how: "R khi đủ 120 Zeal",
-      steps: [[0, (h) => h.click("kitZeal")], tap("R", 0.05)],
-      lasts: 5,
-    },
   ],
   qing: [
     { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: string(4) },

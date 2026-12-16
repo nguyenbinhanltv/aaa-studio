@@ -26,7 +26,7 @@ const keys = Object.keys(cooldowns) as Key[];
 const buttons = keys.map((key, i) => {
   const el = document.createElement("button");
   el.className = "skill";
-  el.title = ["Dodge", "Echo", "Rift dash", "Forte", "Liberation"][i];
+  el.title = ["Dodge", "Echo", "Eclipse Ring", "Eclipse Strike", "Blood Eclipse"][i];
   el.innerHTML = svg(icons[i]) + "<i></i><kbd>" + key + "</kbd>";
   $("abilities").append(el);
   return { key, el, mask: el.querySelector("i")!, prev: "", ready: false };

@@ -18,13 +18,8 @@ export type CoreCombatSlot =
 export type RinKitSlot =
   | 'sfx_rin_slash_light'
   | 'sfx_rin_slash_heavy'
-  | 'sfx_rin_rift_dash'
-  | 'sfx_rin_sword_shadow_summon'
-  | 'sfx_rin_plunge_recall'
-  | 'sfx_rin_manifest_transform'
-  | 'sfx_rin_greatsword_cleave'
-  | 'sfx_rin_tidal_vortex'
-  | 'sfx_rin_sky_cleave_finisher'
+  | 'sfx_eclipse_rush'
+  | 'sfx_eclipse_drop'
 
 export type QingxiaoKitSlot =
   | 'sfx_qing_sheathe_draw'
@@ -241,7 +236,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     duckReleaseSec: 0.26,
   },
 
-  // ---- 3. Rin Dual-Form Kit (9 SFX)
+  // Golden Eclipse attacks and shared impact cues
   sfx_rin_slash_light: {
     id: 'sfx_rin_slash_light',
     category: 'rin',
@@ -264,8 +259,8 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     maxVoices: 3,
     cooldownMs: 35,
   },
-  sfx_rin_rift_dash: {
-    id: 'sfx_rin_rift_dash',
+  sfx_eclipse_rush: {
+    id: 'sfx_eclipse_rush',
     category: 'rin',
     bus: 'sfx',
     gain: 0.94,
@@ -275,71 +270,8 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     maxVoices: 2,
     cooldownMs: 55,
   },
-  sfx_rin_sword_shadow_summon: {
-    id: 'sfx_rin_sword_shadow_summon',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.82,
-    pitchSpread: 0.055,
-    gainSpread: 0.05,
-    variants: 2,
-    maxVoices: 4,
-    cooldownMs: 30,
-  },
-  sfx_rin_plunge_recall: {
-    id: 'sfx_rin_plunge_recall',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.98,
-    pitchSpread: 0.03,
-    gainSpread: 0.05,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 80,
-    duckDb: -4,
-    duckReleaseSec: 0.34,
-  },
-  sfx_rin_manifest_transform: {
-    id: 'sfx_rin_manifest_transform',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 1.05,
-    pitchSpread: 0.02,
-    gainSpread: 0.03,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 140,
-    duckDb: -5.5,
-    duckReleaseSec: 0.45,
-  },
-  sfx_rin_greatsword_cleave: {
-    id: 'sfx_rin_greatsword_cleave',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.96,
-    pitchSpread: 0.055,
-    gainSpread: 0.06,
-    variants: 2,
-    maxVoices: 3,
-    cooldownMs: 35,
-    duckDb: -2.5,
-    duckReleaseSec: 0.24,
-  },
-  sfx_rin_tidal_vortex: {
-    id: 'sfx_rin_tidal_vortex',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.94,
-    pitchSpread: 0.035,
-    gainSpread: 0.05,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 90,
-    duckDb: -3.5,
-    duckReleaseSec: 0.35,
-  },
-  sfx_rin_sky_cleave_finisher: {
-    id: 'sfx_rin_sky_cleave_finisher',
+  sfx_eclipse_drop: {
+    id: 'sfx_eclipse_drop',
     category: 'rin',
     bus: 'sfx',
     gain: 1.15,
@@ -592,8 +524,8 @@ export const LEGACY_SOUND_MAP: Readonly<Record<string, SfxSlot>> = {
   parry: 'sfx_parry_clang',
   warn: 'sfx_boss_telegraph_dodge',
   slow: 'sfx_perfect_dodge_slowmo',
-  lunge: 'sfx_rin_rift_dash',
+  lunge: 'sfx_eclipse_rush',
   qin: 'sfx_qing_guqin_pluck_single',
   windblade: 'sfx_qing_aero_slash',
-  drop: 'sfx_rin_sky_cleave_finisher',
+  drop: 'sfx_eclipse_drop',
 }
