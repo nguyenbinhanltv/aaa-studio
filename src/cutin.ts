@@ -268,6 +268,22 @@ export function cutinLayer(canvas: HTMLCanvasElement, query: URLSearchParams) {
     for (const [n, s] of stills) out[n] = { ready: s.ready, on: s.left > 0 };
     return out;
   }
-  return { play, still, stop, frame, cue, status };
+  // studio-9: the studio runs the game ahead unseen. The clips cannot play that
+  // fast: count what they miss, then jump them there in one go.
+  const missed = new Map<Clip, number>();
+  function ahead(seconds: number) {
+    for (const clip of clips.values()) if (clip.done) missed.set(clip, (missed.get(clip) ?? 0) + seconds);
+    for (const s of stills.values()) if (s.left > 0 && --s.left === 0) show(s.el, false, 0);
+  }
+  function caughtUp() {
+    for (const [clip, seconds] of missed) {
+      if (!clip.done) continue;
+      const t = clip.el.currentTime + seconds;
+      if (t >= clip.el.duration) finish(clip);
+      else clip.el.currentTime = t;
+    }
+    missed.clear();
+  }
+  return { play, still, stop, frame, cue, status, ahead, caughtUp };
 }
 export type CutIn = NonNullable<ReturnType<typeof cutinLayer>>;

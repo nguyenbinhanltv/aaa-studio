@@ -830,6 +830,8 @@ export async function actors(scene: T.Scene) {
     phantom,
     spectre,
     animate,
+    /** The studio: show the playing clip's own pose from the next frame on (no blend left over). */
+    snap: blendIn.snap,
     layers,
     /** Phase of the run cycle: 0 = left foot strikes, 0.5 = right. */
     stride: () => runLayer.action.time / runInfo.duration,

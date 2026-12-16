@@ -6,7 +6,9 @@ const SECTIONS: [string, [string, string][]][] = [
     [
       ["Kéo chuột", "Xoay quanh"],
       ["Cuộn", "Zoom"],
+      ["Space", "Dừng hoặc chạy tiếp"],
       ["← →", "Lùi hoặc tới 1 frame của clip đang chọn"],
+      ["[ ]", "Clip trước, clip sau"],
       ["1 2 3", "Chọn Rin, Qingxiao hoặc Kaede"],
       ["C", "Đổi bảng màu của Rin"],
       ["M", "Tắt hoặc bật tiếng"],
@@ -16,6 +18,8 @@ const SECTIONS: [string, [string, string][]][] = [
     "Diễn chiêu",
     [
       ["Ngăn VFX", "Bấm tên chiêu: hồi chiêu và năng lượng đã nạp sẵn"],
+      ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
+      ["Cutscene", "Chọn cảnh trong cây bên trái; kéo thanh thời gian để tua"],
       ["E Q F R Shift", "Bấm chiêu như trong game, có hồi chiêu"],
     ],
   ],
@@ -31,7 +35,7 @@ const SECTIONS: [string, [string, string][]][] = [
   [
     "Đóng",
     [
-      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở; bỏ qua cutscene"],
+      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở"],
       ["? hoặc H", "Mở hoặc đóng hướng dẫn này"],
     ],
   ],

@@ -48,8 +48,8 @@ const LABEL: Record<Status, string> = {
   done: "Xong",
   reopened: "Mở lại",
 };
-/** Which notes the list shows: not closed yet, the current item's, or all. */
-type Filter = "open" | "item" | "all";
+/** Which notes the list shows: not closed yet, the current item's, all, or those in one state. */
+type Filter = "open" | "item" | "all" | Status;
 const API = "/__studio/notes";
 const LOCAL = "vesper_studio_notes_v1";
 
@@ -268,9 +268,17 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     ["open", "Chưa xong"],
     ["item", "Mục đang xem"],
     ["all", "Tất cả"],
+    ["new", "Mới"],
+    ["working", "Đang sửa"],
+    ["fixed", "Chờ bạn xem"],
+    ["reopened", "Mở lại"],
+    ["done", "Xong"],
   ];
+  const passes = (n: Note, f: Filter, item: string) =>
+    f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
   for (const [f, label] of filters) {
     const b = el("button", "", label);
+    b.append(el("b", "st-n"));
     b.dataset.filter = f;
     b.onclick = () => {
       filter = f;
@@ -284,16 +292,22 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   pane.append(head, list, foot);
 
   function draw() {
-    for (const b of which.children)
-      (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.filter === filter);
-    const item = host.where().item,
-      shown = notes
-        .filter((n) => filter === "all" || (filter === "open" ? n.status !== "done" : n.item === item))
+    const item = host.where().item;
+    for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
+      const f = b.dataset.filter as Filter,
+        count = notes.filter((n) => passes(n, f, item)).length;
+      b.classList.toggle("on", f === filter);
+      b.querySelector(".st-n")!.textContent = String(count);
+      // A state nobody is in needs no button.
+      b.hidden = f in LABEL && !count && f !== filter;
+    }
+    const shown = notes
+        .filter((n) => passes(n, filter, item))
         .reverse()
         // Closed notes go last, each group newest first.
         .sort((a, b) => +(a.status === "done") - +(b.status === "done"));
     list.replaceChildren();
-    if (!shown.length) list.append(el("p", "st-soon", filter === "open" && notes.length ? "Không còn ghi chú nào chưa xong." : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
+    if (!shown.length) list.append(el("p", "st-soon", notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
     for (const n of shown) {
       const card = el("div", "st-notecard " + n.status);
       card.dataset.note = n.id;

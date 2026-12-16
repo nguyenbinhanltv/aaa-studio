@@ -42,6 +42,7 @@ import {
 } from "./ui";
 import {
   ALL_COMBAT_AUDIO_SLOTS,
+  capture,
   combatAudio,
   dilate,
   mute,
@@ -98,6 +99,7 @@ async function start() {
     tone: heroTone,
     enemy,
     animate,
+    snap,
     imprint,
     command,
     knock,
@@ -315,6 +317,12 @@ async function start() {
       | ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void)
       | null = null,
     studioSolo = false;
+  // studio-9: once a frame, before the game moves: may shorten the frame's time.
+  let studioEach: ((raw: number) => number) | null = null;
+  // studio-9: the cutscene on the studio's stage, how far into it, and a run ahead that is neither drawn nor heard.
+  let studioScene = "",
+    studioSceneAt = 0,
+    unseen = false;
   // studio-4: hold the fighter where a clip started (no root motion).
   let studioStill = false;
   // studio-5: the construct stands in as a target that never falls.
@@ -1330,7 +1338,7 @@ async function start() {
       eye.y = Math.max(focus.y + near * sin(el), FLOOR);
       gameView.fov = 40;
     }
-    if (studioStill && !cut.active) pos.set(studioAnchor.x, pos.y, studioAnchor.z); // studio-4
+    if (studioStill && !cut.active && !studioScene) pos.set(studioAnchor.x, pos.y, studioAnchor.z); // studio-4
     if (studioDummy && S.life < 50000) S.life = 100000; // studio-5
     if (studioBoss && !cut.active) {
       // studio-6
@@ -1339,7 +1347,7 @@ async function start() {
       S.invincible = Math.max(S.invincible, 0.5);
       pos.set(studioSpot.x, pos.y, studioSpot.z);
     }
-    if (studioView && !cut.active) studioView(dt, eye, focus, gameView); // studio-2
+    if (studioView && !cut.active && !studioScene) studioView(dt, eye, focus, gameView); // studio-2
     if (cut.active) director.update(heroDt, dt, gameView);
     const bars = cut.bars;
     const hidden = bars > 0.23 || busy() || boss.won;
@@ -1425,11 +1433,12 @@ async function start() {
   view(0, 0, 0);
   function loop(now: number) {
     requestAnimationFrame(loop);
-    const raw = (now - last) * 0.001 * rate * slowmo;
+    let raw = (now - last) * 0.001 * rate * slowmo;
     // The frame-rate readout is in real frames, whatever the playback rate.
     const wall = (now - last) * 0.001;
     last = now;
-    cutin?.frame(S.paused, rate * slowmo); // rin E
+    if (studioEach) raw = studioEach(raw); // studio-9
+    cutin?.frame(S.paused || !slowmo, rate * slowmo); // rin E (studio-9: time stopped stops the clips too)
     look.frame(); // free-look
     if (S.paused) return;
     frames++;
@@ -1447,6 +1456,7 @@ async function start() {
   let heroDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
+    if (studioScene) studioSceneAt += real; // studio-9
     S.pilot?.update(real);
     S.stop = Math.max(0, S.stop - real);
     // Delay the second cut on the presentation clock, including impact hold.
@@ -1651,7 +1661,7 @@ async function start() {
     vfx.update(dt);
     kit.update(dt,squad.active===1?jadeRig.hilt:squad.active===2?kaedeRig.hilt:hilt,tipNow);
     vfx.distortion(camera, waves);
-    draw(
+    if (!unseen) draw( // studio-9
       real,
       camera,
       enemy,
@@ -1686,7 +1696,7 @@ async function start() {
         rate: slowmo,
       });
     }
-    render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure);
+    if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure);
     if (S.flash > 0) S.flash--;
   }
   // Touch every clip once so the mixer has bound all tracks before play starts.
@@ -1852,6 +1862,42 @@ async function start() {
     S.locked = false;
     hero.visible = true;
   }
+  // studio-9: the cutscenes on the studio's stage. Each starts from the fight's opening state, so it looks the same every time.
+  function sceneStart(name: string) {
+    enterNow();
+    cutin?.stop();
+    if (fox && fox.selected !== "tacet") fox.select("tacet");
+    reset();
+    if (S.test) toggleTest();
+    studioBoss = studioDummy = studioSolo = false;
+    studioScene = name;
+    studioSceneAt = 0;
+    if (name === "transform") form.s.energy = 100;
+    else if (name === "skyrend") {
+      form.s.form = 1;
+      form.s.left = 1e6;
+      form.s.zeal = 120;
+    } else if (name !== "liberation") return cutscene(name as SceneName);
+    press("R");
+  }
+  // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
+  function sceneSeek(name: string, t: number) {
+    const log = capture.on;
+    unseen = capture.on = true;
+    try {
+      if (studioScene !== name || t < studioSceneAt - 1e-4) sceneStart(name);
+      for (let i = 0; i < 900 && studioSceneAt < t - 1e-4; i++) {
+        const dt = Math.min(1 / 60, t - studioSceneAt);
+        tick(dt);
+        cutin?.ahead(dt);
+      }
+    } finally {
+      unseen = false;
+      capture.on = log;
+      if (!log) capture.log.length = 0;
+      cutin?.caughtUp();
+    }
+  }
   // studio-2: the studio shell, loaded only on /studio.
   if (studioPage)
     void import("./studio/studio")
@@ -1889,8 +1935,27 @@ async function start() {
             kit.clear();
           },
           preview,
-          view(frame) {
+          view(frame, each) {
             studioView = frame;
+            studioEach = each;
+          },
+          tip: () => {
+            (squad.active === 1 ? jadeRig.head : squad.active === 2 ? kaedeRig.head : headBone).getWorldPosition(tmp);
+            return [...tipNow.toArray(), ...tmp.toArray()];
+          },
+          kit: form.on ? "dual" : "classic",
+          // studio-9: cutscenes.
+          movie: {
+            start: sceneStart,
+            seek: sceneSeek,
+            at: () => (studioScene ? studioSceneAt : undefined),
+            lens: () => [...camera.position.toArray(), camera.fov],
+            end() {
+              if (!studioScene) return;
+              studioScene = "";
+              cutin?.stop();
+              reset();
+            },
           },
           // studio-3: notes stop time and record the clip.
           rate(r?: number) {
@@ -1912,8 +1977,20 @@ async function start() {
           },
           clips: () =>
             squad.active
-              ? Object.entries(squad.active === 1 ? party.meta : kaedeRig.meta).map(([name, m]) => ({ name, dur: m.duration }))
-              : (Object.keys(clipInfo) as Pose[]).map((name) => ({ name, dur: clipInfo[name].duration })),
+              ? Object.entries(squad.active === 1 ? party.meta : kaedeRig.meta).map(([name, m]) => ({
+                  name,
+                  dur: m.duration,
+                  hits: m.hitboxWindow.map((h) => h.start * m.duration),
+                  swings: m.smearWindow.map(([a, b]) => [a * m.duration, b * m.duration] as [number, number]),
+                }))
+              : (Object.keys(clipInfo) as Pose[]).map((name) => {
+                  const { duration: dur, events } = clipInfo[name],
+                    at = (kind: string) => events.filter((e) => e.name === kind).map((e) => e.t * dur),
+                    ends = at("swingEnd"),
+                    starts = at("swing");
+                  // A second swing can begin before the first one's end is marked.
+                  return { name, dur, hits: at("hit"), swings: starts.map((a, i) => [a, Math.min(starts[i + 1] ?? dur, ends.find((b) => b > a) ?? dur)] as [number, number]) };
+                }),
           playClip(name: string) {
             if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
             else if (squad.active === 2) kaedeRig.preview(name as Parameters<typeof kaedeRig.preview>[0]);
@@ -1921,9 +1998,15 @@ async function start() {
             studioAnchor.copy(pos);
           },
           seek(t: number) {
-            if (squad.active === 0) S.elapsed = t;
-            else if (squad.active === 2) kaedeRig.seek(t);
-            else if (party.action) party.action.t = t;
+            // As that frame alone: with time stopped, a blend from the clip before would never end.
+            if (squad.active === 0) {
+              S.elapsed = t;
+              snap();
+            } else if (squad.active === 2) kaedeRig.seek(t);
+            else if (party.action) {
+              party.action.t = t;
+              party.snap();
+            }
           },
           inPlace(on: boolean) {
             studioStill = on;

@@ -880,6 +880,7 @@ export async function stringblade(
   let settleAge = 0
   let settling = false
   let snapNext = true
+  let snapped = false
 
   function unsettle() {
     for (let i = 0; i < settleBones.length; i++) settleBones[i].quaternion.copy(pureQ[i])
@@ -889,6 +890,10 @@ export async function stringblade(
   function settle(dt: number) {
     for (let i = 0; i < settleBones.length; i++) pureQ[i].copy(settleBones[i].quaternion)
     pureHips.copy(hipsBone.position)
+    if (snapped) {
+      snapped = settling = false
+      settleBase = -1
+    }
     if (settleBase >= 0) {
       settling = !snapNext
       if (settling) {
@@ -1463,6 +1468,10 @@ void main(){
     depart,
     undepart,
     update,
+    /** The studio: her playing clip's own pose, with no switch left to settle. */
+    snap() {
+      snapped = true
+    },
     warm,
     portrait,
     hilt: joint('blade_hilt'),

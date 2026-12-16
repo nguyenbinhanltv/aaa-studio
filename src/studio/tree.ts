@@ -53,6 +53,7 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     words.append(el("em", "", it.sub));
     b.append(words, count);
     b.dataset.item = it.id;
+    b.title = it.name + " · " + it.sub;
     b.onclick = () => choose(it.id);
     rows.set(it.id, { it, b, count });
     root.append(b);

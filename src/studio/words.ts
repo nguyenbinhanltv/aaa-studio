@@ -50,9 +50,6 @@ export function vietnamese() {
     colossal: ["Khổng lồ", "Dạng khổng lồ, còn nửa máu"],
     duel: ["Đấu tay đôi", "Màn cuối, còn một phần ba máu"],
   });
-  each("scene", { intro: "Mở màn", phase2: "Sang pha 2", clash: "Clash Finisher", victory: "Chiến thắng" });
-  const summary = document.querySelector("#scenes summary");
-  if (summary) summary.textContent = "Cutscene";
   live("mapBloom", { "Bloom on": "Bloom: bật", "Bloom off": "Bloom: tắt" });
   live("mapQuality", { Auto: "Độ nét: tự động", Full: "Độ nét: đầy đủ", "75%": "Độ nét: 75%" });
   document.getElementById("mapQuality")?.setAttribute("title", "Đổi độ phân giải khung hình");

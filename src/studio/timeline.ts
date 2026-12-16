@@ -1,16 +1,31 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
-// scrub bar with frame steps, speed, loop and "in place".
+// scrub bar with frame steps, speed, loop and "in place", and ticks where the
+// clip swings, hits or cuts.
 const FPS = 30;
 
 export interface Clip {
   name: string;
   dur: number;
+  /** What the list calls it, when not by its name. */
+  label?: string;
+  /** Heading it stands under in the list. */
+  group?: string;
+  /** Seconds into it: blows landing, the blade moving, camera cuts. */
+  hits?: number[];
+  swings?: [from: number, to: number][];
+  cuts?: number[];
 }
 export interface TimelineHost {
-  /** Every clip the active fighter can play. */
+  /** The clips on the list, in its order. */
   clips(): Clip[];
   /** Start a clip from its first frame. */
   play(name: string): void;
+  /** A clip the list leaves out (an old note's). */
+  hidden(name: string): Clip | undefined;
+  /** A cutscene: plays once unless told to loop, and stops on its last frame. */
+  scene(): boolean;
+  /** It has reached that frame. */
+  over(): boolean;
   /** What is playing: name, seconds in, length (none for loops and gait). */
   now(): { name: string; t?: number; dur?: number };
   /** Move the playing clip to `t` seconds. */
@@ -32,6 +47,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     speed = 1,
     stopped = false,
     loop = true,
+    loopScene = false,
     still = true,
     filter = "";
 
@@ -45,13 +61,15 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   search.onkeydown = (e) => e.stopPropagation();
   const rows = el("div", "st-clips");
   list.prepend(search, rows);
+  const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "")).toLowerCase().includes(filter));
   function drawList() {
     rows.replaceChildren();
-    for (const c of host.clips()) {
-      if (filter && !c.name.toLowerCase().includes(filter)) continue;
+    let group = "";
+    for (const c of shown()) {
+      if (c.group && c.group !== group) rows.append(el("h4", "st-clipgroup", (group = c.group)));
       const b = el("button", "st-clip");
       b.dataset.clip = c.name;
-      b.append(el("span", "", c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
+      b.append(el("span", "", c.label ?? c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
       b.classList.toggle("on", clip?.name === c.name);
       b.onclick = () => pick(c);
       rows.append(b);
@@ -83,7 +101,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   stillB.dataset.act = "still";
   back.title = "Lùi 1 frame (←)";
   fwd.title = "Tới 1 frame (→)";
-  play.title = "Dừng hoặc chạy tiếp";
+  play.title = "Dừng hoặc chạy tiếp (Space)";
   scrub.type = "range";
   scrub.min = "0";
   scrub.step = String(1 / FPS);
@@ -94,12 +112,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   ] as [number, string][]) {
     const b = el("button", "", text);
     b.dataset.speed = String(r);
-    b.onclick = () => {
-      speed = r;
-      if (!stopped) host.rate(speed);
-      sync();
-    };
+    b.onclick = () => setSpeed(r);
     speeds.append(b);
+  }
+  function setSpeed(r: number) {
+    speed = r;
+    if (!stopped) host.rate(speed);
+    sync();
   }
   const track = el("div", "st-track");
   track.append(scrub);
@@ -111,7 +130,21 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     host.play(c.name);
     host.rate(speed);
     drawList();
+    ticks();
     sync();
+  }
+  /** The clip before or after this one on the list, round its ends. */
+  function next(by: number) {
+    const all = shown();
+    if (!all.length) return;
+    const at = all.findIndex((c) => c.name === clip?.name);
+    pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
+    rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  }
+  /** Play or pause; a clip that has run out starts again. */
+  function toggle() {
+    if (clip && (stopped ? host.over() : host.now().name !== clip.name)) pick(clip);
+    else stop(!stopped);
   }
   function stop(on: boolean) {
     stopped = on;
@@ -132,7 +165,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     host.seek(t);
     sync();
   }
-  play.onclick = () => (clip ? stop(!stopped) : undefined);
+  play.onclick = toggle;
   back.onclick = () => step(-1);
   fwd.onclick = () => step(1);
   scrub.oninput = () => {
@@ -140,7 +173,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     seek(Number(scrub.value));
   };
   loopB.onclick = () => {
-    loop = !loop;
+    if (host.scene()) loopScene = !loopScene;
+    else loop = !loop;
     sync();
   };
   stillB.onclick = () => {
@@ -161,7 +195,16 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         e.preventDefault();
         e.stopImmediatePropagation();
         step(e.code === "ArrowLeft" ? -1 : 1);
+        return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const by = e.code === "BracketLeft" || e.key === "[" ? -1 : e.code === "BracketRight" || e.key === "]" ? 1 : 0;
+      if (!by && e.code !== "Space") return;
+      // Space would also press the button last clicked, or make her jump.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (by) next(by);
+      else if (!e.repeat) toggle();
     },
     true,
   );
@@ -180,11 +223,33 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     label.title = clip ? "" : "Chọn một clip ở ngăn Hoạt ảnh";
     play.textContent = stopped ? "▶" : "❚❚";
     for (const b of speeds.children) (b as HTMLElement).classList.toggle("on", Number((b as HTMLElement).dataset.speed) === speed);
-    loopB.classList.toggle("on", loop);
-    loopB.setAttribute("aria-pressed", String(loop));
+    const round = host.scene() ? loopScene : loop;
+    loopB.classList.toggle("on", round);
+    loopB.setAttribute("aria-pressed", String(round));
+    stillB.disabled = host.scene();
     stillB.classList.toggle("on", still);
     stillB.setAttribute("aria-pressed", String(still));
     document.documentElement.dataset.studioClip = clip?.name ?? "";
+  }
+  /** A mark on the track at `at` seconds; a click goes there. */
+  function mark(cls: string, at: number, title: string) {
+    const m = el("i", cls);
+    m.style.setProperty("--at", String(at / clip!.dur));
+    m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * FPS)}`;
+    m.onclick = () => {
+      stop(true);
+      seek(at);
+    };
+    track.append(m);
+    return m;
+  }
+  function ticks() {
+    track.querySelectorAll(".st-tl-tick").forEach((m) => m.remove());
+    if (!clip) return;
+    for (const [from, to] of clip.swings ?? [])
+      mark("st-tl-tick st-tl-swing", from, "Vung vũ khí").style.setProperty("--long", String((to - from) / clip.dur));
+    for (const t of clip.cuts ?? []) mark("st-tl-tick st-tl-cut", t, "Đổi góc máy");
+    for (const t of clip.hits ?? []) mark("st-tl-tick st-tl-hit", t, "Trúng đòn");
   }
 
   return {
@@ -194,6 +259,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       stopped = false;
       host.rate(speed);
       drawList();
+      ticks();
       sync();
     },
     /** Each frame: keep the clip looping and the bar in step. */
@@ -201,17 +267,21 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (!clip) return;
       const n = host.now();
       // The game ends a clip by going back to its idle: start it again.
-      if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
+      if (host.scene()) {
+        if (!stopped && host.over()) loopScene ? host.play(clip.name) : stop(true);
+      } else if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
       sync();
     },
     pick: (name: string) => {
-      const c = host.clips().find((x) => x.name === name);
+      const c = host.clips().find((x) => x.name === name) ?? host.hidden(name);
       if (c) pick(c);
       return !!c;
     },
     seek: (t: number) => (stop(true), seek(t)),
     stop,
     step,
+    toggle,
+    setSpeed,
     get clip() {
       return clip?.name ?? null;
     },
@@ -225,12 +295,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       // Notes on this clip, as ticks above the bar.
       track.querySelectorAll(".st-tl-mark").forEach((m) => m.remove());
       if (!clip) return;
-      for (const t of times) {
-        const m = el("i", "st-tl-mark");
-        m.style.setProperty("--at", String(t / clip.dur));
-        m.title = t.toFixed(2) + " s";
-        track.append(m);
-      }
+      for (const t of times) mark("st-tl-mark", t, "Ghi chú");
     },
   };
 }

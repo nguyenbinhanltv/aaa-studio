@@ -1610,6 +1610,7 @@ export function team(
     ready,
     input,
     previewClip,
+    snap: avatar.snap,
     /** studio-4: the action playing now (the studio scrubs its clock). */
     get action() { return action },
     sample,

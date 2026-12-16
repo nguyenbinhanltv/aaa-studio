@@ -94,6 +94,7 @@ export function inertia(bones: T.Object3D[], hips: T.Object3D) {
     legT = 0,
     lastDt = 0,
     pending = false,
+    snapped = false,
     needVelocity = false,
     active = false,
     touched = false;
@@ -131,6 +132,7 @@ export function inertia(bones: T.Object3D[], hips: T.Object3D) {
       const s = now();
       for (let i = 0; i < n; i++) raw[i].copy(bones[i].quaternion);
       rawP.copy(hips.position);
+      if (snapped) snapped = pending = active = false;
       if (pending) {
         pending = false;
         active = len > 0;
@@ -181,6 +183,10 @@ export function inertia(bones: T.Object3D[], hips: T.Object3D) {
       for (let i = 0; i < n; i++) shown[i].copy(bones[i].quaternion);
       shownP.copy(hips.position);
       blendStats.ms += now() - s;
+    },
+    /** The studio: the next frame is the clip's own pose, whatever was being blended away. */
+    snap() {
+      snapped = true;
     },
     get active() {
       return active || pending;

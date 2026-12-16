@@ -8,6 +8,7 @@ import { studioStage, type Backdrop } from "./stage";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
 import { FX, type Fx } from "./fxlist";
+import { SCENES, grouped, type Kit } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -36,8 +37,24 @@ export interface StudioHost {
   settle(): void;
   /** The old inspector's clip demos ("idle", "combo1", ...). */
   preview(kind: string): void;
-  /** Take over (or give back) the game camera. */
-  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void) | null): void;
+  /** Take over the game camera, and look in once a frame before the game moves (`each` returns the time to move it by). */
+  view(frame: (dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void, each: (raw: number) => number): void;
+  /** The active fighter's weapon point and head, for tests. */
+  tip(): number[];
+  /** Rin's moveset on this page. */
+  kit: Kit;
+  /** Cutscenes, from the fight's opening state. */
+  movie: {
+    start(id: string): void;
+    /** To `t` seconds; runs the game there unseen and silent. */
+    seek(id: string, t: number): void;
+    /** Seconds into it. */
+    at(): number | undefined;
+    /** Where its camera is, for tests. */
+    lens(): number[];
+    /** Leave it: both fighters back at their places. */
+    end(): void;
+  };
   /** Hide the boss. */
   solo(on: boolean): void;
   /** Playback rate (0 stops time); without an argument, just read it. */
@@ -70,13 +87,13 @@ export interface StudioHost {
   enemy: T.Object3D;
   /** Where the boss stands. */
   target: T.Vector3;
-  /** A cutscene is playing (Esc skips it). */
+  /** A cutscene holds the controls. */
   busy(): boolean;
   /** After the victory scene: the fight is on again (nothing if it was not won). */
   rematch(): void;
 }
 
-type ItemId = "rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}`;
+type ItemId = "rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -85,16 +102,17 @@ interface Item {
   /** Lowest and highest point and width (m) of the full shot; `low` and `high` are world heights. */
   box: [low: number, high: number, wide: number];
 }
-const ITEMS: Item[] = [
+const ALL: Item[] = [
   { id: "rin", group: "Nhân vật", name: "Rin", sub: "Dạng thường", box: [0, 1.66, 1.4] },
   { id: "sov", group: "Nhân vật", name: "Rin", sub: "Sovereign", box: [0, 1.66, 1.4] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
   { id: "kaede", group: "Nhân vật", name: "Kaede", sub: "Lưỡi hái", box: [0, 2.15, 3.7] }, // her scythe stands over her shoulder
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
-  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "Đòn và cảnh", box: [0.2, 2.4, 2.2] },
+  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
 ];
-for (const w of WEAPONS) ITEMS.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
+for (const s of SCENES) ALL.push({ id: `s:${s.id}`, group: "Cutscene", name: s.name, sub: s.sub, box: [0, 1.7, 3] });
+for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
 // Keys 1, 2, 3: the game's squad order.
 const SQUAD: ItemId[] = ["rin", "qing", "kaede"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
@@ -112,9 +130,12 @@ const fox = () =>
   (window as unknown as { __fox?: { studio: FoxStudio; colossal: T.Object3D } }).__fox;
 // The construct's two strikes, as clips of its fight clock.
 const STRIKES: Clip[] = [
-  { name: "Strike_Parry", dur: 1.25 },
-  { name: "Strike_Dodge", dur: 1.25 },
+  // The warning from 0.25 s, the blow at 1.14 s.
+  { name: "Strike_Parry", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
+  { name: "Strike_Dodge", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
 ];
+// The fight's own keys: a cutscene on the stage is not for playing in.
+const FIGHT_KEYS = /^(Key[QWERASDFTXBC]|Shift(Left|Right)|Tab|Digit4)$/;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -131,20 +152,25 @@ export function mount(host: StudioHost) {
   const root = document.documentElement;
   root.classList.add("studio-shell");
   document.title = "Vesper · Studio";
+  // Only what this page's kit has: no Sovereign under ?kit=classic.
+  const mine = (kit?: Kit) => !kit || kit === host.kit;
+  const ITEMS = ALL.filter((i) => (i.id === "sov" ? mine("dual") : mine(SCENES.find((s) => "s:" + s.id === i.id)?.kit)));
   const headAt = new T.Vector3();
   let item = ITEMS[0];
   const giantAt = new T.Vector3(),
     between = new T.Vector3();
   const isBoss = (it = item) => BOSSES.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
+  const sceneOf = (it = item) => (it.id.startsWith("s:") ? SCENES.find((s) => "s:" + s.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.scythe);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
       const [to, fx, label] = w.hand;
+      if (!ITEMS.some((i) => i.id === to)) return [];
       return [{ id: "hand", name: label, how: "Chuyển sang nhân vật", steps: [[0, () => handOff(to as ItemId, fx)]] }];
     }
-    return (FX as Record<string, Fx[]>)[it.id] ?? [];
+    return ((FX as Record<string, Fx[]>)[it.id] ?? []).filter((f) => mine(f.kit));
   };
   const subject: Subject = {
     get at() {
@@ -187,10 +213,14 @@ export function mount(host: StudioHost) {
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   let markKey = "";
-  host.view((dt, eye, look, v) => {
-    // Only runs between cutscenes: a won fight is over, the studio is not.
-    host.rematch();
+  let shownSpeed = 1;
+  function each(raw: number) {
     tl?.frame();
+    if (tl && tl.speed !== shownSpeed) {
+      // The rows' ½ and ¼ follow the bar's.
+      shownSpeed = tl.speed;
+      drawFx();
+    }
     // Timeline ticks follow the clip and the notes.
     const key = (tl?.clip ?? "") + "|" + (notes?.notes ?? []).map((n) => n.id + n.status).join();
     if (key !== markKey) {
@@ -198,8 +228,24 @@ export function mount(host: StudioHost) {
       marks();
       tree.counts((id) => (notes?.notes ?? []).filter((n) => n.item === id && n.status !== "done").length);
     }
+    const s = sceneOf();
+    if (s) {
+      if (seekTo !== null) host.movie.seek(s.id, seekTo);
+      seekTo = null;
+      // It stops on its last frame, before it hands back to the fight.
+      return Math.min(host.rate() ? raw : 0, Math.max(0, s.clip.dur - END - (host.movie.at() ?? 0)));
+    }
+    perform(Math.min(raw, 1 / 24));
+    return raw;
+  }
+  const END = 1 / 240;
+  // Where the scrub bar was last dragged to in a cutscene: one run a frame is enough.
+  let seekTo: number | null = null;
+  host.view((dt, eye, look, v) => {
+    // Only runs between cutscenes: a won fight is over, the studio is not.
+    host.rematch();
     cam.frame(dt, eye, look, v);
-  });
+  }, each);
 
   // ---- Guide and keys -------------------------------------------------------
   const guide = studioGuide();
@@ -218,8 +264,8 @@ export function mount(host: StudioHost) {
           e.stopImmediatePropagation();
         };
       if (e.code === "Escape") {
-        // The note's own box handles Esc; a cutscene is the game's to skip.
-        if (t?.tagName === "TEXTAREA" || (host.busy() && !guide.shown && !notes.writing)) return;
+        // The note's own box handles Esc; a cutscene the fight started is the game's to skip.
+        if (t?.tagName === "TEXTAREA" || (host.busy() && !sceneOf() && !guide.shown && !notes.writing)) return;
         take();
         if (e.repeat) return;
         if (notes.writing) notes.close();
@@ -241,7 +287,8 @@ export function mount(host: StudioHost) {
       }
       // The game would swap fighters behind the tree's back. (Shift+2, Shift+3: cutscenes.)
       const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code);
-      if (n >= 0 && !e.shiftKey && !host.busy()) {
+      if (sceneOf() && (FIGHT_KEYS.test(e.code) || (n >= 0 && e.shiftKey))) return take();
+      if (n >= 0 && !e.shiftKey && (!host.busy() || sceneOf())) {
         take();
         if (!e.repeat && item.id !== SQUAD[n]) choose(ITEMS.find((i) => i.id === SQUAD[n])!);
       }
@@ -330,7 +377,17 @@ export function mount(host: StudioHost) {
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
   fxHead.append(again, target);
-  fx.append(fxHead, fxList);
+  const kitLine = el("p", "st-kit"),
+    kitName = el("span", "", host.kit === "dual" ? "Kit đang chạy: Katana (mặc định)" : "Kit đang chạy: kit cũ"),
+    kitLink = el("a", "", host.kit === "dual" ? "Mở kit cũ" : "Mở kit Katana");
+  const other = new URL(location.href);
+  if (host.kit === "dual") other.searchParams.set("kit", "classic");
+  else other.searchParams.delete("kit");
+  other.searchParams.set("item", "rin");
+  kitLink.href = other.href;
+  kitLink.title = "Tải lại studio với bộ chiêu kia của Rin";
+  kitLine.append(kitName, kitLink);
+  fx.append(fxHead, kitLine, fxList);
   const scene = pane("Cảnh");
   const backdrop = el("div", "chips st-backdrop");
   const backdrops: [Backdrop, string][] = [
@@ -349,10 +406,10 @@ export function mount(host: StudioHost) {
   const look = el("div", "chips");
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
-  // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages,
-  // cutscenes) all need the arena: they live here.
+  // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
+  // need the arena: they live here. Its cutscene buttons are items in the tree.
   const fight = el("div", "st-fight");
-  move(fight, ["test", "reset", "theme", "bossPick", "foxDebug", "scenes"]);
+  move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
   scene.append(fight);
   // C and the palette button go round all four of Rin's palettes. In the game
   // her kit's own one (Azure Tempest) covers the rest, so C shows nothing there.
@@ -381,6 +438,8 @@ export function mount(host: StudioHost) {
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
     if (weaponOf()) return { name: "" };
+    const s = sceneOf();
+    if (s) return { name: s.id, t: Math.min(seekTo ?? host.movie.at() ?? 0, s.clip.dur), dur: s.clip.dur };
     if (item.id === "tacet") {
       const c = host.clock;
       return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
@@ -398,12 +457,33 @@ export function mount(host: StudioHost) {
     {
       clips: () => {
         if (weaponOf()) return [];
+        if (sceneOf()) return SCENES.filter((s) => mine(s.kit)).map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
-        return host.clips();
+        return grouped(item.id, host.clips());
+      },
+      hidden: (name: string) => (isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+      scene: () => !!sceneOf(),
+      over: () => {
+        const s = sceneOf();
+        return !!s && seekTo === null && (host.movie.at() ?? 0) >= s.clip.dur - 2 * END;
       },
       play: (name: string) => {
         if (weaponOf()) return;
+        if (looped) {
+          looped = null;
+          drawFx();
+        }
+        if (sceneOf()) {
+          seekTo = null;
+          // Another one from the list: the tree follows.
+          if (item.id !== `s:${name}`) {
+            item = ITEMS.find((i) => i.id === `s:${name}`)!;
+            sync();
+          }
+          host.movie.start(name);
+          return;
+        }
         if (item.id === "tacet") {
           strike = name;
           host.attack(name === "Strike_Parry");
@@ -413,7 +493,8 @@ export function mount(host: StudioHost) {
       now: nowOf,
       seek: (t: number) => {
         if (weaponOf()) return;
-        if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
+        if (sceneOf()) seekTo = t;
+        else if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
         else if (isBoss()) fox()?.studio.seek(t);
         else host.seek(t);
       },
@@ -442,14 +523,39 @@ export function mount(host: StudioHost) {
   let lastFx: Fx | null = null,
     dummyOn = false,
     // The user's own choice; an entry that needs the target brings it out for itself.
-    wanted = false;
+    wanted = false,
+    // The entry that plays again and again.
+    looped: Fx | null = null;
   function setDummy(on: boolean) {
     if (on === dummyOn) return;
     dummyOn = on;
     host.dummy(on);
     clean();
   }
-  const timers: number[] = [];
+  // What an entry still has to do, on the game's clock: pausing or slowing it holds these too.
+  let queue: { left: number; run: () => void }[] = [],
+    strikes: ((raw: number) => boolean) | null = null,
+    ran = 0,
+    rest = 0;
+  const drop = () => {
+    queue = [];
+    strikes = null;
+    looped = null;
+  };
+  function perform(raw: number) {
+    if (!raw) return;
+    for (const q of queue) q.left -= raw;
+    const due = queue.filter((q) => q.left <= 0);
+    queue = queue.filter((q) => q.left > 0);
+    for (const q of due) q.run();
+    if (strikes && !strikes(raw)) strikes = null;
+    if (!looped || looped !== lastFx) return;
+    // Again once the move is over and a short rest has passed.
+    ran += raw;
+    const idle = !queue.length && !strikes && !host.busy() && (isBoss() ? host.clock < 1.9 : nowOf().t === undefined);
+    rest = idle ? rest + raw : 0;
+    if (ran > (looped.lasts ?? 1.6) && rest > 0.6) runFx(looped);
+  }
   const fxHost = {
     press: host.press,
     // On the strikes' own clock, not the wall's: hitstop, slow motion or a
@@ -458,22 +564,24 @@ export function mount(host: StudioHost) {
       let last = nowOf().name,
         struck = 0,
         wait = 0,
-        tries = 600;
-      const beat = () => {
+        knock = 0,
+        spent = 0;
+      strikes = (raw) => {
         const c = nowOf();
+        knock -= raw;
         if (c.t !== undefined && c.name !== last) {
           last = c.name;
           struck++;
           wait = 0.34;
         }
-        if (struck >= n || !tries--) return;
-        if (!struck ? tries % 12 === 11 : (c.t ?? 9) >= wait) {
+        if (struck >= n || (spent += raw) > 10) return false;
+        if (!struck ? knock <= 0 : (c.t ?? 9) >= wait) {
           host.press("attack");
+          knock = 0.19;
           wait = (c.t ?? 0) + 0.1;
         }
-        timers.push(window.setTimeout(beat, 16));
+        return true;
       };
-      beat();
     },
     preview: host.preview,
     entrance: host.entrance,
@@ -484,57 +592,101 @@ export function mount(host: StudioHost) {
     },
     strike(parry: boolean) {
       // Through the timeline, so its bar follows the strike.
+      const keep = looped;
       tl?.pick(parry ? "Strike_Parry" : "Strike_Dodge");
+      looped = keep;
     },
     click(id: string) {
-      // "scene-<name>": one of the old cutscene buttons.
-      if (id.startsWith("scene-"))
-        document.querySelector<HTMLElement>(`[data-scene="${id.slice(6)}"]`)?.click();
-      else document.getElementById(id)?.click();
+      document.getElementById(id)?.click();
     },
   };
   function runFx(f: Fx) {
+    const again = looped === f;
+    drop();
+    if (again) looped = f;
     lastFx = f;
+    ran = rest = 0;
     // Every entry starts from the same stance, whatever was played before it.
     if (!isBoss() && !weaponOf()) {
       host.preview("idle");
       host.settle();
+      // Skyrend spends the form: put it back on.
+      if (item.id === "sov") host.pick(0, true);
       setDummy(wanted || !!f.target);
     }
     // The move plays on its own: no clip held or looped over it.
     if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
     tl?.reset();
-    for (const t of timers.splice(0)) clearTimeout(t);
-    // Steps are in game seconds: slow motion stretches them.
-    const scale = 1 / Math.max(0.05, tl?.speed ?? 1);
     for (const [at, run] of f.steps)
-      timers.push(window.setTimeout(() => run(fxHost), at * 1000 * scale));
+      if (at) queue.push({ left: at, run: () => run(fxHost) });
+      else run(fxHost);
     if (f.toSovereign)
-      timers.push(
-        window.setTimeout(() => {
+      queue.push({
+        left: 0.4,
+        run() {
           // The form is on: show it as the Sovereign item, held.
           item = ITEMS.find((i) => i.id === "sov")!;
           host.pick(0, true);
           tl?.reset();
           sync();
-        }, 400),
-      );
+        },
+      });
     root.dataset.studioFx = f.id;
     drawFx();
   }
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
-      const b = el("button", "st-fx");
+      const row = el("div", "st-fxrow"),
+        b = el("button", "st-fx"),
+        how = el("em", "", f.how);
       b.dataset.fx = f.id;
-      b.append(el("span", "", f.name), el("em", "", f.how));
-      b.classList.toggle("on", lastFx === f);
-      b.onclick = () => runFx(f);
-      fxList.append(b);
+      // Which of Rin's two kits it is part of.
+      if (item.id === "rin" || item.id === "sov") how.append(el("i", "st-kitmark " + (f.kit ?? ""), !f.kit && item.id === "rin" ? "cả hai kit" : f.kit === "classic" ? "kit cũ" : "kit Katana"));
+      b.append(el("span", "", f.name), how);
+      row.classList.toggle("on", lastFx === f);
+      b.onclick = () => {
+        looped = null;
+        runFx(f);
+      };
+      row.append(b);
+      if (!weaponOf()) {
+        for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {
+          const s = el("button", "st-mini", text),
+            on = lastFx === f && tl?.speed === r;
+          s.dataset.slow = String(r);
+          s.title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
+          s.setAttribute("aria-label", `${f.name}: ${s.title}`);
+          s.setAttribute("aria-pressed", String(on));
+          s.onclick = () => {
+            tl?.setSpeed(on ? 1 : r);
+            runFx(f);
+          };
+          row.append(s);
+        }
+        const l = el("button", "st-mini", "⟲");
+        l.dataset.loop = f.id;
+        l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
+        l.setAttribute("aria-label", `${f.name}: ${l.title}`);
+        l.setAttribute("aria-pressed", String(looped === f));
+        // The transformation ends as another item: its scene is the one to loop.
+        l.disabled = !!f.toSovereign;
+        l.onclick = () => {
+          const on = looped !== f;
+          looped = on ? f : null;
+          if (on) runFx(f);
+          else drawFx();
+        };
+        row.append(l);
+      }
+      fxList.append(row);
     }
+    kitLine.hidden = item.id !== "rin" && item.id !== "sov";
+    if (!fxList.children.length)
+      fxList.append(el("p", "st-soon", sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     target.classList.toggle("on", dummyOn);
-    target.disabled = isBoss() || !!weaponOf();
+    target.disabled = isBoss() || !!weaponOf() || !!sceneOf();
   }
   again.onclick = () => lastFx && runFx(lastFx);
   target.onclick = () => {
@@ -550,6 +702,8 @@ export function mount(host: StudioHost) {
     tree.select(item.id);
     for (const [s, b] of shotButtons) b.classList.toggle("on", s === cam.shot);
     spin.classList.toggle("on", cam.spin);
+    // A cutscene has its own camera.
+    for (const b of [...shotButtons.values(), spin]) b.disabled = !!sceneOf();
     for (const b of backdrop.children)
       (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.backdrop === stage.mode);
     root.dataset.studioItem = item.id;
@@ -572,7 +726,7 @@ export function mount(host: StudioHost) {
     const bare = stage.mode === "studio",
       w = !!weaponOf();
     // The colossal stands far back: the duel body would block it.
-    host.solo(item.id === "colossus" || (bare && !isBoss() && !dummyOn) || (bare && w));
+    host.solo(!sceneOf() && (item.id === "colossus" || (bare && !isBoss() && !dummyOn) || (bare && w)));
     stage.floor(!w);
     // High above the turntable, so nobody stands behind a weapon.
     const y = bare ? 300 : 0;
@@ -593,14 +747,39 @@ export function mount(host: StudioHost) {
       if (f) runFx(f);
     }, 600);
   }
+  // The backdrop to go back to: a cutscene is set in the arena.
+  let before: Backdrop = "studio";
   function choose(it: Item) {
     // A move still being played out belongs to the item before.
-    for (const t of timers.splice(0)) clearTimeout(t);
-    const wasBoss = isBoss();
+    drop();
+    const wasBoss = isBoss(),
+      wasScene = !!sceneOf(),
+      s = sceneOf(it);
+    seekTo = null;
+    if (wasScene && !s) {
+      host.movie.end();
+      stage.set(before);
+      cam.cut();
+    } else if (s && !wasScene) before = stage.mode;
     const w = weaponOf(it);
     void stand.show(w ?? null).then(() => cam.setShot(cam.shot));
     item = it;
     strike = "";
+    if (s) {
+      if (wasBoss) {
+        fox()?.studio.pose(null);
+        host.boss(null);
+      }
+      stage.set("arena");
+      lastFx = null;
+      dummyOn = false;
+      clean();
+      tl?.reset();
+      drawFx();
+      sync();
+      tl?.pick(s.id);
+      return;
+    }
     if (isBoss(it)) {
       host.boss(it.id === "tacet" ? "tacet" : "fox");
       fox()?.studio.pose(it.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
@@ -615,6 +794,7 @@ export function mount(host: StudioHost) {
         host.preview("idle");
         clean();
         lastFx = null;
+        tl?.reset();
         drawFx();
         sync();
         return;
@@ -706,6 +886,9 @@ export function mount(host: StudioHost) {
       tl,
       safe,
       now: nowOf,
+      looped: () => looped?.id ?? null,
+      lens: host.movie.lens,
+      tip: host.tip,
       view: () => ({
         eye: cam.seen.eye.toArray(),
         target: cam.seen.target.toArray(),

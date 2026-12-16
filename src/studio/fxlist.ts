@@ -1,3 +1,5 @@
+import type { Kit } from "./clips";
+
 // Studio VFX list (step 5): each entry plays the move that makes the effect,
 // through the same inputs the player uses, so what shows is the game's own VFX.
 export interface FxHost {
@@ -23,6 +25,10 @@ export interface Fx {
   /** What the player does to get it. */
   how: string;
   steps: Step[];
+  /** Only in this kit of Rin's; without it, in both. */
+  kit?: Kit;
+  /** Seconds it takes, when it outlasts her clip. */
+  lasts?: number;
   /** Needs the target out: it plays round it, or only counts when it lands. */
   target?: boolean;
   /** Puts Rin into the Sovereign form (the studio follows). */
@@ -40,17 +46,18 @@ const concerto: Fx = {
 };
 
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
-const scene = (name: string): Step[] => [[0, (h) => h.click(`scene-${name}`)]];
 
 export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet", Fx[]> = {
   rin: [
     { id: "chain", name: "Chuỗi đánh thường 1→4", how: "Chuột trái ×4", steps: [[0, (h) => h.preview("chain")]] },
     { id: "E", name: "Rift Dash (Resonance)", how: "E", steps: [tap("E")] },
     { id: "Q", name: "Echo Slam", how: "Q", steps: [tap("Q")] },
-    { id: "F", name: "Forte (thanh nạp đầy)", how: "F", steps: [tap("F")] },
+    { id: "skill", name: "Katana Skill", how: "E khi đứng sát mục tiêu", steps: [tap("E")], target: true, kit: "dual" },
+    { id: "F", name: "Đòn nặng Katana", how: "F", steps: [tap("F")], kit: "dual" },
+    { id: "forte", name: "Forte (thanh nạp đầy)", how: "F", steps: [tap("F")], kit: "classic" },
     { id: "dodge", name: "Né + phản đòn", how: "Shift rồi chuột trái", steps: [[0, (h) => h.preview("counter")]] },
     { id: "parry", name: "Đỡ đòn", how: "Chuột trái đúng nhịp", steps: [[0, (h) => h.preview("parry")]] },
-    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]], target: true },
+    { id: "blades", name: "3 Sigil Blade", how: "Kit", steps: [[0, (h) => h.click("kitBlades")]], target: true, kit: "dual" },
     concerto,
     {
       id: "transform",
@@ -58,7 +65,9 @@ export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus"
       how: "R khi đầy năng lượng",
       steps: [[0, (h) => h.click("kitEnergy")], tap("R", 0.05)],
       toSovereign: true,
+      kit: "dual",
     },
+    { id: "R", name: "Resonance Liberation (cảnh)", how: "R", steps: [tap("R")], kit: "classic", lasts: 3.2 },
   ],
   sov: [
     { id: "chain", name: "Chuỗi Sovereign", how: "Chuột trái ×4", steps: string(4) },
@@ -71,6 +80,7 @@ export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus"
       name: "Skyrend (tuyệt kỹ, cảnh)",
       how: "R khi đủ 120 Zeal",
       steps: [[0, (h) => h.click("kitZeal")], tap("R", 0.05)],
+      lasts: 5,
     },
   ],
   qing: [
@@ -119,9 +129,5 @@ export const FX: Record<"rin" | "sov" | "qing" | "kaede" | "suhsin" | "colossus"
   tacet: [
     { id: "parry", name: "Đòn đỡ được", how: "Báo trước vàng", steps: [[0, (h) => h.strike(true)]] },
     { id: "dodge", name: "Đòn phải né", how: "Báo trước đỏ", steps: [[0, (h) => h.strike(false)]] },
-    { id: "intro", name: "Cảnh mở màn", how: "Cutscene", steps: scene("intro") },
-    { id: "phase2", name: "Cảnh sang pha 2", how: "Cutscene", steps: scene("phase2") },
-    { id: "clash", name: "Cảnh Clash Finisher", how: "Cutscene", steps: scene("clash") },
-    { id: "victory", name: "Cảnh chiến thắng", how: "Cutscene", steps: scene("victory") },
   ],
 };
