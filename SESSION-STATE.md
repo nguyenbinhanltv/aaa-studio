@@ -18,7 +18,7 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 |---|---|
 | Render lại trailer | "Chưa cần". Không chạy `scripts/render-trailer.mjs` (script không có `--help`; cờ lạ sẽ render đè `exports/`). Các MP4/WAV trong `exports/` phải giữ nguyên. |
 | Chữ trên badge | "Giữ nguyên". |
-| `dist/` | Chỉ build khi user bảo. Lần gần nhất user bảo "Build dist/" là 14-12 15:33, sau bộ SFX tổng hợp. |
+| `dist/` | Chỉ build khi user bảo. Lần gần nhất user bảo là 16-12 (code ở commit `d21d0a1`, sau studio bước 8); trùng từng byte với bản đã test `work/dist-studio-p3`. |
 | VFX | Làm tương tự reference về chất lượng, không sao chép y nguyên nhân vật / chiêu / lời thoại của game khác. Không tải dữ liệu wiki hay file voice; SFX chỉ tổng hợp bằng Web Audio. |
 | Hiệu năng | Giữ 60–120 FPS. |
 | Tiếng game khi test | Phải tắt. Quy tắc đầy đủ trong `AGENTS.md`. |
@@ -36,7 +36,7 @@ File này để một session mới (account khác) đọc và làm tiếp mà k
 - **Âm thanh** (15:20): 37 SFX + `step`/`rise` tổng hợp bằng code, stereo 48 kHz, chạy trong worker lúc load (~2 s), có reverb dùng chung. BGM vẫn là 4 file `.ogg`. Chi tiết: README mục "Audio: synthesized effects, file music". User bảo "Build dist/" lúc 15:33: `dist/` build 15:33 đã có thay đổi này.
   - Bộ test đầy đủ đã chạy trên `work/dist-form` 15:11 và **qua hết** (combat-assets, dualform, smoke, stress, cutscenes, team, 3 chế độ, `tools/audio/check-runtime.mjs`): 120 FPS, p99 8,5 ms.
   - Chưa ai **nghe** bộ SFX mới: tôi chỉ soát bằng số đo và spectrogram. Nghe thử: mở `work/audio-preview/index.html`.
-- **`dist/`**: build lúc **15:33** theo lời user, trùng từng byte với `work/dist-form` 15:11 (`diff -rq`), tức là bản đã qua bộ test đầy đủ; `tools/audio/check-runtime.mjs dist` cũng qua. Gồm cả vũ khí mới (14:08–14:19) và animation Xiao dựng tay.
+- **`dist/`** (bản 14-12, đã được thay ngày 16-12, xem bảng trên): build lúc **15:33** theo lời user, trùng từng byte với `work/dist-form` 15:11 (`diff -rq`), tức là bản đã qua bộ test đầy đủ; `tools/audio/check-runtime.mjs dist` cũng qua. Gồm cả vũ khí mới (14:08–14:19) và animation Xiao dựng tay.
 - **Hook của tôi còn nguyên** (kiểm 14:35): `python tools/patches/wire-qxmotion.py` và `wire-qxkeyed.py` đều báo "already wired".
 - **Server**: lúc 15:33 có một dev server trên cổng 5173 (PID 20508), không phải của session này. Không còn file tạm `work/form-*.mjs`.
 
