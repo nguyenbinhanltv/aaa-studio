@@ -1,4 +1,4 @@
-# Trạng thái dự án (cập nhật 2026-12-16)
+# Trạng thái dự án (cập nhật 2026-12-17)
 
 File này chỉ giữ ba thứ: quyết định của user còn hiệu lực, việc còn mở, ai đang làm gì. Cách game hoạt động và cách làm việc nằm trong `README.md` và `docs/`; lịch sử nằm trong git (`git log`, bản cũ của file này: `git show beb0c4d:SESSION-STATE.md`).
 
@@ -22,16 +22,16 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | Studio | Ở `/studio`, có trong bản build, giao diện tiếng Việt; phím dev tắt trong game. |
 | Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
 | Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. |
-| Thay nhân vật | Bản dựng lại (Rin, Xiao) không thay nhân vật đang chơi được cho tới khi user duyệt bản cuối. |
+| Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
 | Patch cũ | `tools/patches/` đóng băng ở tag `patches-frozen`; giữ làm hồ sơ. Không chạy `--remove`. |
-| Chế độ cũ | `?showcase` và `?rin=classic` phải luôn chạy được. |
+| Chế độ cũ | Giữ `?showcase`. Các liên kết Rin cũ mở Golden Eclipse. |
 
 ## 2. Việc còn mở
 
 **Đang làm: dọn dẹp đợt 2** (`work/cleanup/PLAN-2.md`). Phần tài liệu xong 2026-12-16. Phần assets (A1–A7) chưa duyệt; A3–A5 sửa `kaede.glb` và `qingxiao.glb` nên cần user cho phép. Dọn `work/` (W1, W2) chờ user duyệt danh sách.
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
-- Rin cầm ngược kiếm, tay phải lỗi (`n20261215-121715-hx1`): user **mở lại** sau lần sửa đầu. "Kiếm hướng ra đằng trước mới đúng". Các lần sửa đã làm: `work/rin-grip/PLAN.md`.
+- Rin 08G dùng rig 93 xương, 18 clip gốc và Xích Kiếm Huyết Nhật Thực trong `src/golden/`. Xem [bộ chiêu](docs/characters.md).
 - Tay trái Xiao để sau người (`n20261215-123219-wy3`): đã sửa, chờ user xem.
 
 **Chờ user xem hoặc nghe:**
@@ -39,17 +39,16 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 - Animation Xiao dựng tay, sau lượt kiếm bay và lượt sửa tay.
 
 **VFX** (`work/vfx-loop/BACKLOG.md`):
-- Biến hình và Skyrend của Rin so với clip user gửi: điểm giống dừng ở khoảng 40% (mục 50).
 - HUD còn lộ ở vài khung của tuyệt kỹ (37); chớp trắng khi trúng đòn còn mạnh (42); giật 45–110 ms lẻ tẻ khi biến hình, chỉ thấy ở bản headless (43).
 
-**Test:** `tests/dualform.mjs` đang trượt vì một khung 167–200 ms lúc Rin chạy ở đầu bài (2026-12-16, 6/6 lần). Bản build cũ `work/dist-studio-p3` giống hệt từng byte cũng trượt, nên không phải do lần sửa tài liệu. Chưa rõ nguyên nhân; chạy lại khi máy rảnh trước khi sửa code.
+Kiểm tra Rin bằng `node tests/golden-eclipse.mjs` và `node tests/combat-assets.mjs`. Bài kiểm tra đổi nhân vật nằm ở `tests/team.mjs`.
 
 **Nhân vật:**
 - Xiao dựng lại từ concept (`work/xiao-rebuild/HANDOFF.md`): mốc 1 (mặt) đã duyệt. Mốc 2 (tóc) user chê "Output gì chán vậy", để Codex làm lại.
 - 9 clip Xiao vẫn là mocap; danh sách trong `docs/animation.md`.
 - Bảng phím trong game (`H`) chưa có Kaede.
 
-**Để sau có chủ ý:** bỏ mesh khỏi `hero.glb`; nhạc giải mã cả 4 bài vào RAM (~123 MB).
+**Để sau có chủ ý:** nhạc giải mã cả 4 bài vào RAM (~123 MB).
 
 ## 3. Ai đang làm gì
 

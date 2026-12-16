@@ -34,14 +34,14 @@ npm run dev
 | Space / Esc | Skip a cutscene that can be skipped |
 | Enter | Rematch from the Victory card |
 
-| | Rin | Rin, Sovereign form | Qingxiao | Kaede |
-|---|---|---|---|---|
-| **Click** | Four-hit katana chain | Five-stage greatsword chain, builds Zeal | Four-hit flying-sword chain | Four-strike scythe combo |
-| **E** | Skill | Maelstrom, again for Tidefall | Severing Note; in chain stages 2–3 or after a counter it lifts her onto the sword | Heavy strike |
-| **Q** | Echo: a second attacker strikes | Echo | | |
-| **F** | Heavy | Tidal lunge, click to rise | Transcendence, once both gauges are full | |
-| **R** | Transform, at 100 Energy | Swap back and forth; at 120 Zeal: Skyrend | Billows Beneath Heaven, at 125 Energy | Crimson Harvest, at a full gauge |
-| **Space** | Hop, click to plunge | Glide on / off | Jump; plunge from the sword | Jump |
+| | Rin Golden Eclipse | Qingxiao | Kaede |
+|---|---|---|---|
+| **Click** | Three-hit chain | Four-hit flying-sword chain | Four-strike scythe combo |
+| **E** | Eclipse Ring | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter | Heavy strike |
+| **Q** | Echo | Echo | Echo |
+| **F** | Eclipse Strike at 100 charge | Transcendence, once both gauges are full | |
+| **R** | Blood Eclipse | Billows Beneath Heaven at 125 Energy | Crimson Harvest at a full gauge |
+| **Space** | Jump | Jump or plunge from the sword | Jump |
 
 The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks, cutscene previews and gauge fillers are developer tools; they live in the studio.
 

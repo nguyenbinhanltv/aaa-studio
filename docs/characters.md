@@ -4,27 +4,21 @@ The squad is Rin (1), Qingxiao (2) and Kaede (3), managed by `src/team.ts`. Each
 
 User-facing names: the user calls Qingxiao "Xiao".
 
-## Rin
+## Rin Golden Eclipse 03
 
-`src/dualform.ts`. She has two forms. `?kit=classic` and the showcase play the moveset it replaced (`src/rinclassic.ts`), and `Q`, the dodge, the dash from range and the counter are still shared with it.
+The arena and Studio share the 08G LOD1 character and its 93-bone rig. The relic follows `J_Bip_R_Hand`. Movement clips keep the hand pose from `Held_Ready`. The game uses the chest and head anchors to frame Rin.
 
-| Input | Base form (katana) | Sovereign form (greatsword) |
+| Input | Action | Animation |
 | --- | --- | --- |
-| Click | Four hits. The fourth adds a Gale Scar stack and plants the **Vow** blade | Five stages that build Zeal |
-| Hold click or F | Heavy, 20 STA: plants the **Rift** blade | Tidal lunge, 20 STA; click inside the window for the rising cleave |
-| E | Skill, 14 s: plants the **Tide** blade. From more than 3.2 m away it is a dash that closes the distance | Maelstrom, then E or R for Tidefall |
-| Q | Echo, 9 s: a second attacker strikes without interrupting her | the same |
-| Space | Hop. A click in the air plunges and, for 30 STA, recalls every standing blade | Glide, draining STA. Clicks in the air: two sweeps, the second lands |
-| R | At 100 Resonance Energy: transform for 12 s; health drops to half | Below 120 Zeal: back to base with the clock held, R again to return. At 120: **Skyrend**, which ends the form |
+| Click | Three-hit chain | `Held_Atk_01` through `Held_Atk_03` |
+| Shift | Dash or directional dodge when locked on | `Dash`, `DodgeL`, `DodgeR`, `DodgeBack` |
+| E | Eclipse Ring closes the distance. Cooldown 4 s | `Held_Skill_R` |
+| F | Eclipse Strike spends 100 charge | `Held_Atk_03` |
+| R | Blood Eclipse. Cooldown 18 s | `Held_Burst` |
+| Q | Party Echo. Cooldown 9 s | Continues the current take |
+| Space | Jump | Vertical motion over the ready pose |
 
-- **Gale Scar** ticks every 3 s and cannot land the killing blow.
-- Each recalled blade leaves a buff until the form ends. **Covenant** (Vow): Gale Scar hits harder and more often. **Sunder** (Rift): hits spread the stack. **Stillwater** (Tide): the dome slows the target's attack clock, and hits no longer stagger her.
-
-**Bodies** (`src/rinforms.ts`). The base and Sovereign bodies have no clips. The rig in `hero.glb` plays every clip, blend and foot plant with its mesh hidden, and the body on show copies the pose: bone rotations away from rest, hips scaled by leg length, then a two-bone solve that puts each ankle over the rig's. With both hands on the grip, the left wrist keeps the rig's offset to the right. Hair and cloth swing on the chains listed in `public/assets/rin/chains.json`. `?rin=classic` and the showcase show the original body; afterimages always use its silhouette.
-
-**Weapons** (`src/rinweapons.ts`). Katana with scabbard, greatsword, its light sheath, and the echo blade used for the planted blades. Their finish is per vertex (`_FINISH`, `_CORE`), not per material.
-
-`src/cutin.ts` can lay prepared video clips over the transformation and Skyrend. The list in `src/cutinfiles.ts` is empty, so nothing is loaded.
+Studio exposes the 18 native takes under Hoạt ảnh. Use the effects tab to preview gameplay actions. The clash and victory scenes reuse `Held_Burst` and `T01` respectively.
 
 ## Qingxiao
 
@@ -60,6 +54,5 @@ User-facing names: the user calls Qingxiao "Xiao".
 
 ## Known gaps
 
-- Rin: the walk cross-fades into other gaits; pauldrons clip the upper arms when the arms are overhead; straps on the base body stretch in a high leg raise.
 - Qingxiao: `Victory_Sheathe` still has the sword in her hand. Nine clips are still motion capture (see [animation.md](animation.md)) and cross-fade with the keyed ones.
 - The help card in the game (`H`) lists only Rin and Qingxiao.

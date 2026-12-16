@@ -18,7 +18,7 @@ It checks the documents, type-checks, builds into `work/<name>`, runs every test
 
 ```sh
 npx vite build --outDir work/dist-mine --emptyOutDir
-DIST=work/dist-mine node tests/dualform.mjs
+node tests/golden-eclipse.mjs
 ```
 
 | Test | Covers |
@@ -26,11 +26,11 @@ DIST=work/dist-mine node tests/dualform.mjs
 | `tests/combat-assets.mjs` | Clip and event names, travel, hit windows, quaternion sides, effect meshes (no build needed) |
 | `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading |
-| `tests/dualform.mjs` | Rin's two forms, every move, bodies and ankles |
+| `tests/golden-eclipse.mjs` | Native 08G takes, grip, gameplay actions, Studio and asset requests |
 | `tests/kaede.mjs`, `tests/kaede-step6.mjs` | Kaede |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tools/test/modes.mjs` | `?rin=classic`, `?kit=classic`, `?showcase` and the trailer capture load and play without errors |
+| `tools/test/modes.mjs` | Showcase, trailer capture and old bookmarks |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/maps.mjs` (the fox's arenas), `tests/vistas.mjs` (pictures of the arena).
@@ -59,10 +59,7 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/m
 | `?story=0` | No automatic cutscenes |
 | `?hp=0.52`, `?vib=15` | Start the boss at that health (0–1) or vibration (0–100) |
 | `?rate=0.2` | The whole game in slow motion |
-| `?kit=classic`, `?rin=classic` | Rin's older moveset; her original body |
-| `?blend=classic` | Rin without the runtime smoothing |
-| `?cutin=0` | No video overlays |
 | `?studio` | Same as `/studio`, developer keys on |
 | `?qa` | The test steps the frames (`tools/rig-qa.mjs`) |
-| `?formQA`, `?teamQA` | State on `canvas.dataset`, and handles such as `window.__form` and `window.__qingQA` |
+| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` |
 | `?showcase=1&ratio=16x9` | Trailer capture, see [trailer.md](trailer.md) |

@@ -10,13 +10,13 @@ Everything is pooled, built once and compiled behind the loading screen. Colours
 | `src/curl.ts` | GPU particles on curl-noise paths |
 | `src/havoc.ts` | Cuts and spatial tears, sigils and floor cracks, pillars, spheres, shards, motes |
 | `src/fx.ts` | The blade ribbon, rings, sparks, damage numbers |
-| `src/formvfx.ts`, `src/formvfx2.ts`, `src/rinult.ts` | Shapes of Rin's dual-form kit, her transformation and Skyrend |
+| `src/golden/ritual.js`, `src/golden/corona.js` | Rin’s 08G eclipse, wings and feathers |
 | `src/qingvfx.ts`, `src/qingswarm.ts` | Qingxiao's ink-wash strings and small swords |
 | `src/kaedetrail.ts`, `src/kaedeghost.ts` | Kaede's scythe trail and afterimage |
-| `src/surfaces.ts`, `src/actors.ts` | Cel shading, the face and lids, hit flash, dissolve, Rin's afterimages |
+| `src/golden/npr.js`, `src/actors.ts` | Rin’s materials, hit flash and afterimages |
 | `src/render.ts` | Screen-space distortion, impact frames, the ultimate's grade, bloom |
 
-A move has three parts: an anticipation, a hit and a residue. The recipes sit next to the kits (`strike` in `src/formstrike.ts`, `fireVfx` in `src/team.ts`, and so on), and fire from the clip's events.
+Rin’s effect timing follows the 08G take in `src/golden/presentation.js`. Qingxiao uses `fireVfx` in `src/team.ts`.
 
 ## Adding an effect
 
@@ -25,7 +25,7 @@ A move has three parts: an anticipation, a hit and a residue. The recipes sit ne
 3. Give the module a `warm(on)` and call it from the warm-up. Check with `node tools/test/probe-frame.mjs`: 0 programs linked mid-fight.
 4. Draw a dark layer under the light. Pure additive light burns out to white under the bloom (threshold in `src/render.ts`).
 5. Keep large shapes off the line between the camera and the hero.
-6. Look at it in the studio (VFX panel, ½ and ¼ speed), then run `tests/dualform.mjs` or `tests/team.mjs` for the frame times.
+6. Look at it in the studio (VFX panel, ½ and ¼ speed), then run `tests/golden-eclipse.mjs` or `tests/team.mjs` for the frame times.
 
 ## Baked sources
 

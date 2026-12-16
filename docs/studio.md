@@ -2,7 +2,7 @@
 
 Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
 
-Game ở `/` không có nút dev và không tải mã studio. `?qa`, `?teamQA` và `?formQA` vẫn bật bảng dev như cũ.
+Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.
 
 ## Phím tắt
 
@@ -10,7 +10,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa`, `?teamQA` v
 - **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở.
 - **1 2 3:** chọn Rin, Qingxiao hoặc Kaede (từ boss hay vũ khí cũng được).
 - **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **[ ]** clip trước, clip sau.
-- **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Azure Tempest → Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
+- **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
 - **E Q F R Shift:** bấm chiêu như trong game, có hồi chiêu.
 
 ## Chọn mục (cây bên trái)
@@ -18,20 +18,16 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa`, `?teamQA` v
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.
 - Số đỏ cạnh một mục là số ghi chú chưa xong của mục đó.
-- **Nhân vật:** Rin, Rin Sovereign, Qingxiao, Kaede.
+- **Nhân vật:** Rin Golden Eclipse, Qingxiao, Kaede.
 - **Boss:**
   - Suhsin;
   - Suhsin dạng khổng lồ;
   - Tacet Construct.
-- **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng, Biến hình, Skyrend (xem phần Cutscene).
+- **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng (xem phần Cutscene).
 - **Vũ khí:**
-  - katana và vỏ;
-  - đại kiếm và vỏ;
-  - Echo Blade;
+  - Xích Kiếm Huyết Nhật Thực của Rin
   - kiếm, vỏ kiếm và kiếm bay của Qingxiao;
   - lưỡi hái của Kaede.
-
-Vỏ đại kiếm và Echo Blade trong game chỉ có hình khối, ánh sáng do shader vẽ. Ở studio chúng mang một lớp màu xanh sáng thay cho shader đó.
 
 ## Camera (đầu thanh dưới)
 
@@ -45,8 +41,7 @@ Vỏ đại kiếm và Echo Blade trong game chỉ có hình khối, ánh sáng 
 ## Hoạt ảnh (ngăn bên phải)
 
 - Danh sách clip của mục đang chọn, xếp theo nhóm, có ô tìm.
-  - Rin Sovereign chỉ có clip của dạng đó (`Sov_*` và Skyrend); các clip còn lại nằm ở mục Rin.
-  - Nhóm "Kit cũ" của Rin là clip chỉ bộ chiêu `?kit=classic` dùng.
+  - Rin Golden Eclipse có 18 clip gốc của bản 08G. Chọn một clip để tua và xem tư thế từng khung hình.
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
   - ▶/■ để chạy hoặc dừng;
@@ -68,11 +63,10 @@ Vỏ đại kiếm và Echo Blade trong game chỉ có hình khối, ánh sáng 
 
 - Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn.
 - **½ ¼** trên mỗi dòng: phát chiêu đó ở tốc độ chậm; bấm lần nữa để về 1x.
-- **⟲** trên mỗi dòng: lặp chiêu đó liên tục, bấm lần nữa hoặc chọn chiêu khác để thôi. Dòng "Biến hình Sovereign" không lặp được, hãy dùng mục Cutscene › Biến hình.
-- **Kit của Rin:** nhãn trên dòng ghi chiêu thuộc kit Katana (mặc định), kit cũ, hay cả hai. Danh sách chỉ hiện chiêu của kit đang chạy. "Mở kit cũ" tải lại studio với `?kit=classic`; ở đó không có Sovereign, và nhóm Cutscene có thêm Liberation.
+- Bấm **⟲** để lặp chiêu. Bấm lần nữa hoặc chọn chiêu khác để dừng lặp.
 - **↻ Phát lại:** phát lại chiêu vừa xem.
 - **◎ Mục tiêu:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
-  - Các dòng cần mục tiêu ("Katana Skill", "3 Sigil Blade", "Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
+  - Các dòng cần mục tiêu ("Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
 - **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin, Qingxiao và Kaede.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
