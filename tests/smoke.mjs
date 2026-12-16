@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";
-const server = await preview({ preview: { host: "127.0.0.1", port: 4181 } });
+const server = await preview({ build: { outDir: process.env.DIST || "dist" }, preview: { host: "127.0.0.1", port: 4181 } });
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
 });

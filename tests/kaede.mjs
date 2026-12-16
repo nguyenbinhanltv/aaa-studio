@@ -6,7 +6,7 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
-const outDir = process.argv[2] || 'dist'
+const outDir = process.argv[2] || process.env.DIST || 'dist'
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14191 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 const errors = []

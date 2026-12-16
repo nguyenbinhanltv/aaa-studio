@@ -142,7 +142,7 @@ console.log({
   totalSmears,
 })
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4189 } })
+const server = await preview({ build: { outDir: process.env.DIST || 'dist' }, preview: { host: '127.0.0.1', port: 4189 } })
 const browser = await chromium.launch({ channel: 'chrome' })
 const errors = []
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })

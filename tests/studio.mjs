@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const outDir = process.argv[2] || 'dist'
+const outDir = process.argv[2] || process.env.DIST || 'dist'
 const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 process.env.STUDIO_NOTES_DIR = notesDir // before Vite reads its config
 const { preview } = await import('vite')

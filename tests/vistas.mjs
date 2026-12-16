@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 mkdirSync("work/vistas", { recursive: true });
 const server = await preview({
+  build: { outDir: process.env.DIST || "dist" },
   preview: { host: "127.0.0.1", port: 4186, strictPort: true },
 });
 const browser = await chromium.launch({

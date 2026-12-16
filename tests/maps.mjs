@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
-const server = await preview({ preview: { host: "127.0.0.1", port: 4292 } });
+const server = await preview({ build: { outDir: process.env.DIST || "dist" }, preview: { host: "127.0.0.1", port: 4292 } });
 let browser;
 try {
   browser = await chromium.launch({

@@ -1,13 +1,13 @@
 // Kaede 08 step 6: her entry strike on swap-in (and the full one), her crimson theme, the afterimage on swap-out and
 // dodge, the sprint's stride, the scythe's glow with her gauge, and her clips in the boss cutscenes (phase 2, clash,
 // intro, victory). Headless and muted.
-//   node work/kaede08/tests/kaede-step6.mjs [outDir]       (default dist; SHOTS=1 for screenshots)
+//   node tests/kaede-step6.mjs [outDir]       (default dist; SHOTS=1 for screenshots)
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
-const outDir = process.argv[2] || 'dist'
+const outDir = process.argv[2] || process.env.DIST || 'dist'
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14192 } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 const errors = []

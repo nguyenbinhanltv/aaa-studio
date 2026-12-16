@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
+# build, then the three modes that must keep working. Headless and muted.
+#   bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
+# Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
+# On a busy machine the frame-time checks fail at random: compare with the previous build, run in turn.
+set -u
+cd "$(dirname "$0")/../.."
+[ $# -ge 1 ] || { sed -n 2,6p "$0"; exit 2; }
+export DIST="work/$1"
+MODE="${2:-build}"
+LOG="work/logs/$1.log"
+mkdir -p work/logs
+: > "$LOG"
+FAILED=()
+run() {
+  echo "=== $*" | tee -a "$LOG"
+  "$@" >> "$LOG" 2>&1
+  local rc=$?
+  echo "--- exit $rc" | tee -a "$LOG"
+  [ $rc = 0 ] || FAILED+=("$*")
+  return $rc
+}
+finish() {
+  if [ ${#FAILED[@]} = 0 ]; then echo "=== ALL PASSED" | tee -a "$LOG"; exit 0; fi
+  echo "=== FAILED: ${#FAILED[@]}" | tee -a "$LOG"
+  printf '  %s\n' "${FAILED[@]}" | tee -a "$LOG"
+  exit 1
+}
+if [ "$MODE" = build ]; then
+  run npx tsc --noEmit
+  run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
+fi
+[ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
+run node tests/combat-assets.mjs
+for t in smoke team dualform kaede kaede-step6 cutscenes studio; do run node "tests/$t.mjs"; done
+run node tools/test/modes.mjs "$DIST"
+finish
