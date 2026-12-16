@@ -25,12 +25,11 @@ const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
   rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Skill_Forte', R:'Ultimate_Liberation', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Dodge_Counter' },
   qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
-  kaede: { chain: four('Scythe_'), E: 'Scythe_Heavy', Q: echo, R: 'Scythe_4', dodge: 'Dodge_Back', jump: ['Jump', 'Land'], concerto: 'Scythe_Heavy' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }
 const SCENES = ['intro', 'phase2', 'clash', 'victory']
-const ITEMS = ['rin', 'qing', 'kaede', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:jianSheath', 'w:jianSmall', 'w:scythe']
+const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:jianSheath', 'w:jianSmall', 'w:scythe']
 
 async function open(url, width = 1366, height = 768) {
   const page = await browser.newPage({ viewport: { width, height } })
@@ -81,8 +80,7 @@ try {
     assert.deepEqual(page.chunks, [], 'the game loads studio code')
     assert(!(await seen(page, '#panel')) && !(await seen(page, '#studio')), 'the game shows a dev panel')
     const before = await state()
-    // Not 3: it swaps to Kaede, who has her own palette.
-    for (const k of ['c', 't', 'b', '4', 'Shift+Digit2']) { await page.keyboard.press(k); await page.waitForTimeout(150) }
+    for (const k of ['c', 't', 'b', '3', '4', 'Shift+Digit2', 'Shift+Digit3']) { await page.keyboard.press(k); await page.waitForTimeout(150) }
     await page.waitForTimeout(600)
     assert.deepEqual(await state(), before, 'a dev key works in the game')
     await page.keyboard.press('h'); await page.waitForTimeout(150)
@@ -140,7 +138,7 @@ try {
     const s = await page.evaluate(() => ({ stand: window.__studio.weapon(), giant: window.__fox.colossal.visible, active: window.__studio.state().active }))
     assert.equal(s.stand.visible, id[0] === 'w', 'weapon stand, on ' + id)
     assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
-    if (id === 'qing' || id === 'kaede') assert.equal(s.active, id === 'qing' ? 1 : 2, 'not out: ' + id)
+    if (id === 'qing') assert.equal(s.active, 1, 'not out: ' + id)
     if(id==='rin')assert.equal(s.active,0,'wrong fighter: '+id)
     await shot(page, 'item-' + id)
   }
@@ -152,7 +150,7 @@ try {
     assert.deepEqual(await page.$$eval('.st-fx', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
     // The strings again with the target out: its hitstop slows them.
     const runs = Object.entries(want)
-    if (id === 'rin' || id === 'qing' || id === 'kaede') runs.push(['chain', want.chain, true])
+    if (id === 'rin' || id === 'qing') runs.push(['chain', want.chain, true])
     for (const [f, w, dummy] of runs) {
       await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
       await choose(id, 500)
@@ -174,7 +172,7 @@ try {
       assert(got.ok, `${id} ${f}${dummy ? ' on the target' : ''} did not show ${JSON.stringify(w)}: ${JSON.stringify(got)}`)
       report.vfx++
       if (f === 'blades' || f === 'trans' || f === 'skill') assert(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on')), f + ' plays without its target')
-      if (f === 'concerto') assert.deepEqual(await page.evaluate(() => [window.__studio.state().active, window.__studio.state().item]), [{ rin: 0, qing: 1, kaede: 2 }[id], id], 'the entrance leaves someone else out')
+      if (f === 'concerto') assert.deepEqual(await page.evaluate(() => [window.__studio.state().active, window.__studio.state().item]), [{ rin: 0, qing: 1 }[id], id], 'the entrance leaves someone else out')
       await wait(350)
       await shot(page, `fx-${id}-${f}`)
       await wait(f === 'R' ? 6000 : 900)
@@ -247,7 +245,7 @@ try {
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  for (const [id, clip, least] of [['rin', 'Held_Atk_03', 18], ['qing', 'Stringblade_2', 40], ['kaede', 'Scythe_2', 20], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
+  for (const [id, clip, least] of [['rin', 'Held_Atk_03', 18], ['qing', 'Stringblade_2', 40], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
     await choose(id)
     const n = await page.locator('.st-clip').count()
     assert(n >= least, `${id}: ${n} clips`)
@@ -277,10 +275,10 @@ try {
   const order = await names0(), here = order.indexOf('Held_Atk_03')
   await key(']'); assert.equal((await line()).clip, order[here + 1], ']')
   await key('['); await key('['); assert.equal((await line()).clip, order[here - 1], '[')
-  for (const id of ['qing', 'kaede', 'suhsin', 'tacet']) {
+  for (const id of ['qing', 'suhsin', 'tacet']) {
     await choose(id); const g = await groups()
-    if (id === 'qing' || id === 'kaede') assert(g.length >= 4, id + ' groups: ' + g)
-    if (id === 'qing' || id === 'kaede' || id === 'tacet') { await page.evaluate((c) => window.__studio.tl.pick(c), { qing: 'Stringblade_3', kaede: 'Scythe_4', tacet: 'Strike_Parry' }[id]); await wait(150); assert.equal(await page.locator('.st-tl-hit').count(), id === 'tacet' ? 1 : 2, id + ' hit ticks') }
+    if (id === 'qing') assert(g.length >= 4, id + ' groups: ' + g)
+    if (id === 'qing' || id === 'tacet') { await page.evaluate((c) => window.__studio.tl.pick(c), { qing: 'Stringblade_3', tacet: 'Strike_Parry' }[id]); await wait(150); assert.equal(await page.locator('.st-tl-hit').count(), id === 'tacet' ? 1 : 2, id + ' hit ticks') }
   }
 
   // A VFX row: slow play, loop, and which kit it is from.
@@ -290,7 +288,7 @@ try {
   assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Skill_Resonance', true], '¼ on a row: ' + JSON.stringify(await now()))
   await page.click('.st-fxrow:has([data-fx="E"]) [data-slow="0.25"]'); await wait(200)
   assert.equal(await speed(), 1, '¼ again does not go back to full speed')
-  for (const [id, f, clip] of [['rin', 'F', 'Skill_Forte'], ['kaede', 'chain', 'Scythe_4'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
+  for (const [id, f, clip] of [['rin', 'F', 'Skill_Forte'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
     await choose(id)
     await page.click(`[data-loop="${f}"]`)
     const times = await page.evaluate(async ([clip, boss]) => {
@@ -327,18 +325,14 @@ try {
   await page.evaluate(() => window.__studio.tl.pick('Held_Atk_01')); await wait(1600)
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Held_Atk_01', 'a clip does not loop')
 
-  // Kaede's clips: a loop keeps going round, a frame looks the same however it was reached, and nothing is hit.
-  await choose('kaede')
-  await page.evaluate(() => window.__studio.tl.pick('Run_Loop')); await wait(1700)
-  const run = await page.evaluate(() => window.__studio.now())
-  assert(run.name === 'Run_Loop' && run.t < run.dur, 'Run_Loop: ' + JSON.stringify(run))
+  // A frame looks the same however it was reached.
   const pose = async (clip, from, to) => {
     await page.evaluate(([clip, from]) => { window.__studio.tl.pick(clip); window.__studio.tl.seek(from) }, [clip, from]); await wait(120)
     await page.evaluate((to) => window.__studio.tl.seek(to), to); await wait(120)
     return page.evaluate(() => window.__studio.tip())
   }
   const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
-  for (const [id, clip, t] of [['rin', 'Held_Atk_02', 31 / 60], ['qing', 'Stringblade_4', 0.35], ['kaede', 'Scythe_3', 0.6]]) {
+  for (const [id, clip, t] of [['rin', 'Held_Atk_02', 31 / 60], ['qing', 'Stringblade_4', 0.35]]) {
     await choose(id)
     const one = await pose(clip, 0.05, t), two = await pose(clip, t + 0.3, t), other = await pose(clip, t, 0.05)
     // Straight from the stance, as an old note opens it; and played there at full speed.
@@ -349,8 +343,8 @@ try {
   }
   await choose('rin')
 
-  // 1, 2 and 3 choose in the tree, from a weapon or a boss too.
-  for (const [from, k, to, active] of [['w:scythe', '3', 'kaede', 2], ['suhsin', '2', 'qing', 1], ['kaede', '1', 'rin', 0]]) {
+  // 1 and 2 choose in the tree, from a weapon or a boss too; 3 is nobody's.
+  for (const [from, k, to, active] of [['suhsin', '2', 'qing', 1], ['qing', '3', 'qing', 1], ['w:scythe', '1', 'rin', 0]]) {
     await choose(from); await key(k); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `${k} on ${from}`)

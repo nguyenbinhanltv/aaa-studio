@@ -27,11 +27,6 @@ const RULES: Record<string, Rules> = {
     ["Bay trên kiếm", /^Sword_/],
     [ENTER, /^(Intro|Outro|Victory)/],
   ],
-  kaede: [
-    [ATTACK, /^Scythe_/],
-    [GUARD, /^(Dodge|Hit)/],
-    [ENTER, /^(Intro|Victory)/],
-  ],
 };
 const ORDER = [MOVE, ATTACK, SKILL, "Transcendence", "Bay trên kiếm", GUARD, ENTER, "Biểu cảm", "Cutscene"];
 
@@ -40,7 +35,7 @@ export function grouped(item: string, clips: Clip[]): Clip[] {
   const rules = RULES[item];
   if (!rules) return clips;
   // A chain reads first in its group.
-  const chain = (c: Clip) => +!/(Combo|Stringblade|Scythe|Ephemeral)_\d/.test(c.name);
+  const chain = (c: Clip) => +!/(Combo|Stringblade|Ephemeral)_\d/.test(c.name);
   return clips
     .map((c) => ({ ...c, group: rules.find(([, what]) => what.test(c.name))?.[0] ?? MOVE }))
     .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group) || chain(a) - chain(b));

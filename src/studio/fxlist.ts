@@ -42,7 +42,7 @@ const concerto: Fx = {
 
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
 
-export const FX: Record<"rin" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet", Fx[]> = {
+export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
   rin: [
     { id:"chain", name:"Xích Kiếm · Liên kích", how:"Chuột trái ×3", steps:[[0,h=>h.preview("chain")]] },
     { id:"E", name:"Vòng nhật thực", how:"E", steps:[tap("E")] },
@@ -80,15 +80,6 @@ export const FX: Record<"rin" | "qing" | "kaede" | "suhsin" | "colossus" | "tace
       how: "R khi đầy năng lượng",
       steps: [[0, (h) => h.click("fillEnergy")], tap("R", 0.05)],
     },
-  ],
-  kaede: [
-    { id: "chain", name: "Chuỗi lưỡi hái 1→4", how: "Chuột trái ×4", steps: string(4) },
-    { id: "E", name: "Đòn nặng", how: "E", steps: [tap("E")] },
-    { id: "Q", name: "Echo (Q)", how: "Q", steps: [tap("Q")] },
-    { id: "R", name: "Crimson Harvest (tuyệt kỹ)", how: "R khi thanh Resonance đầy", steps: [tap("R")] },
-    { id: "dodge", name: "Né (để lại dư ảnh)", how: "Shift", steps: [tap("Shift")] },
-    { id: "jump", name: "Nhảy và tiếp đất", how: "Space", steps: [tap("Space")] },
-    concerto,
   ],
   suhsin: [
     { id: "claw", name: "Claw Arc (đỡ được)", how: "Đòn vàng", steps: foxAttack("Fox_Claw_Arc", true) },

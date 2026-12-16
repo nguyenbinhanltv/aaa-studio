@@ -10,12 +10,12 @@ Vite bundles Rin Golden Eclipse from `src/golden/`. Other models live under `pub
 |---|---:|---:|---|
 | `src/golden/Rin08G.glb` | 18 | 48,186 | Rin Golden Eclipse 03, LOD1 including the relic |
 | `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao |
-| `public/assets/kaede/kaede.glb` | 20 | 59,427 | Kaede. Her textures are separate, listed in `materials.json` |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
 | `public/assets/cinematics.glb` | 5 | 0 | Camera and construct tracks |
 | `public/assets/weapons/qingxiao_jian.glb` | 0 | 12,212 | The jian, the small sword, an unused scabbard |
+| `public/assets/weapons/scythe.glb` | 0 | 4,999 | The scythe, shown only in the studio |
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
@@ -25,7 +25,7 @@ Also included are the flipbooks in `public/assets/vfx/`, four music tracks in `p
 
 `node tools/optimize-assets.mjs` turns colour textures into WebP; `--check` lists the state. It only touches files that have none yet, so run it after a pipeline exports a file again.
 
-**Do not quantize positions or run gltfpack or `gltf-transform meshopt` on** the Golden Eclipse rig, the weapons or the effect meshes. Their shaders read `position` in metres and the custom attributes `_CORE` and `_FINISH`. Those tools break them without any error. The animated models (`qingxiao`, `kaede`, the fox) and the sanctuary are packed with meshopt, and their loaders expect it.
+**Do not quantize positions or run gltfpack or `gltf-transform meshopt` on** the Golden Eclipse rig, the weapons or the effect meshes. Their shaders read `position` in metres and the custom attributes `_CORE`, `_FINISH`, `_INKW` and `_INKC`. Those tools break them without any error. The animated models (`qingxiao`, the fox) and the sanctuary are packed with meshopt, and their loaders expect it.
 
 `gltf-transform webp` on a meshopt file writes the geometry back unpacked. `tools/glb-splice-images.py` puts the new images into the original file instead.
 
@@ -40,7 +40,6 @@ These write into `public/assets/` as soon as they run, and some are older than t
 | `tools/blender/sanctuary.py` | `crowns.json` and the PNG maps; the model goes to `work/sanctuary.glb` | yes |
 | `tools/blender/qingxiao.py` | event files unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
 | `tools/blender/weapons.py`, `tools/blender/weapons_tripo.py` | `public/assets/weapons/` | **no**, replaced by the steps below |
-| `tools/blender/kaede.py` | `kaede.glb` | **no**, see [animation.md](animation.md) |
 
 Rin's relic ships inside the 08G model. The jian uses `tools/blender/jian_v2.py` followed by `tools/blender/jian_v2_game.py`.
 
@@ -55,5 +54,6 @@ The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, 
 - `work/weapons/`: the jian and the other weapon sources
 - `work/kit/backup-flysword/`: the scabbard inside the jian file
 - `work/kit/backup-cleanup-2/`: textures before WebP
-- `work/rig07/`, `work/kaede08/`: Kaede's rig, clips and packing
+- `work/scythe07/`, `work/scythe07b/`, with `assets/raw/kaede-redux/Scythe07b.blend`: the scythe at full detail
+- `work/scythe-split/split.mjs`: cut the game's scythe out of Kaede's model (in git at `ba79aac`)
 - `work/studio/notes/`: the user's studio notes

@@ -12,7 +12,6 @@ Everything is pooled, built once and compiled behind the loading screen. Colours
 | `src/fx.ts` | The blade ribbon, rings, sparks, damage numbers |
 | `src/golden/ritual.js`, `src/golden/corona.js` | Rin’s 08G eclipse, wings and feathers |
 | `src/qingvfx.ts`, `src/qingswarm.ts` | Qingxiao's ink-wash strings and small swords |
-| `src/kaedetrail.ts`, `src/kaedeghost.ts` | Kaede's scythe trail and afterimage |
 | `src/golden/npr.js`, `src/actors.ts` | Rin’s materials, hit flash and afterimages |
 | `src/render.ts` | Screen-space distortion, impact frames, the ultimate's grade, bloom |
 

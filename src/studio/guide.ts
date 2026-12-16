@@ -9,7 +9,7 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Space", "Dừng hoặc chạy tiếp"],
       ["← →", "Lùi hoặc tới 1 frame của clip đang chọn"],
       ["[ ]", "Clip trước, clip sau"],
-      ["1 2 3", "Chọn Rin, Qingxiao hoặc Kaede"],
+      ["1 2", "Chọn Rin hoặc Qingxiao"],
       ["C", "Đổi bảng màu của Rin"],
       ["M", "Tắt hoặc bật tiếng"],
     ],

@@ -252,9 +252,9 @@ try {
 
   // The killing blow rolls straight into the victory sequence. (Starting this
   // low, the first hit sets off phase two; skip it and strike again.)
-  // On the classic moveset: the second strike below counts on its four second
-  // skill cooldown, where the dual-form kit's skill takes fourteen.
-  g = await open("?hp=0.02&kit=classic");
+  // The skill takes 4,200 of the 4,500 left; the next one, off its four second
+  // cooldown, finishes it.
+  g = await open("?hp=0.045");
   await g.scene("intro");
   await g.delay(300);
   await g.key("Space");

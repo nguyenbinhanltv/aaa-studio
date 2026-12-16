@@ -4,7 +4,7 @@
 
 - Rin uses the 08G tracks in `src/golden/Rin08G.glb`. The gameplay clock drives the mixer in `src/golden/player.ts`, including hitstop and Studio seeking.
 - `src/golden/motion.ts` maps the arena controls to native takes. It reads the 60 fps contact and cancel markers in `src/golden/motion.json`, scales the dash curve to the approach distance and derives gait speed from the authored travel.
-- Qingxiao and Kaede have separate events in `qingxiao-events.json` and `kaede-events.json`.
+- Qingxiao's events are in `qingxiao-events.json`.
 
 Rules learned the hard way:
 
@@ -34,8 +34,6 @@ npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/qingxiao.glb --
 - `QX_KEYED=0` exports motion capture only, `QX_KEYED=A,B` keys only those, `QX_RAW=1` skips foot planting, `QX_FLYSWORD=0` puts the sword back in her hand.
 - A retimed clip that can be cancelled later hits harder by its `power` in the events, so damage per second stays the same.
 - Keep lengths, hit times, cancel points and `power` when only the look changes.
-
-**Kaede**: the rig and clips come from `work/rig07/rebuild07.sh` (source `assets/raw/kaede-redux/Rig07.blend`), then `work/kaede08/events08.py`, `work/kaede08/pack08.mjs` and the check `work/kaede08/check08.mjs`. Do not run `tools/blender/kaede.py`: it is the first, replaced version, and on Windows it overwrites `kaede.glb`.
 
 **Fox**: `tools/blender/fox_boss.py -- duel` or `-- colossal` (clips in `fox_clips.py`) writes to `tools/blender/out/`; pack with meshopt.
 

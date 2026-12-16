@@ -27,7 +27,7 @@ export interface StudioHost {
   head(): T.Object3D;
   /** The Torii arena's own objects. */
   arena: T.Object3D[];
-  /** Who is out: 0 Rin, 1 Qingxiao, 2 Kaede. */
+  /** Who is out: 0 Rin, 1 Qingxiao. */
   active(): number;
   pick(index:number): void;
   /** Stand the fighter clean: no effects, flight or Transcendence left from before. */
@@ -70,8 +70,6 @@ export interface StudioHost {
   dummy(on: boolean): void;
   /** The active fighter comes in on a full Concerto. */
   entrance(): void;
-  /** Kaede's scythe alone, for the weapon stand. */
-  scythe(): T.Object3D;
   /** Boss mode: show this boss alone (the fighter stands back), or end it. */
   boss(kind: "tacet" | "fox" | null): void;
   /** Start one attack of the boss's fight clock: parried (gold) or dodged (red). */
@@ -88,7 +86,7 @@ export interface StudioHost {
   rematch(): void;
 }
 
-type ItemId = "rin" | "qing" | "kaede" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
+type ItemId = "rin" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -100,15 +98,14 @@ interface Item {
 const ALL: Item[] = [
   { id: "rin", group: "Nhân vật", name: "Rin", sub: "Golden Eclipse", box: [0, 1.83, 1.68] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
-  { id: "kaede", group: "Nhân vật", name: "Kaede", sub: "Lưỡi hái", box: [0, 2.15, 3.7] }, // her scythe stands over her shoulder
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
 ];
 for (const s of SCENES) ALL.push({ id: `s:${s.id}`, group: "Cutscene", name: s.name, sub: s.sub, box: [0, 1.7, 3] });
 for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
-// Keys 1, 2, 3: the game's squad order.
-const SQUAD: ItemId[] = ["rin", "qing", "kaede"];
+// Keys 1 and 2: the game's squad order.
+const SQUAD: ItemId[] = ["rin", "qing"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
@@ -154,7 +151,7 @@ export function mount(host: StudioHost) {
   const isBoss = (it = item) => BOSSES.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const sceneOf = (it = item) => (it.id.startsWith("s:") ? SCENES.find((s) => "s:" + s.id === it.id) : undefined);
-  const stand = weaponStand(host.scene, host.scythe);
+  const stand = weaponStand(host.scene);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
@@ -286,7 +283,7 @@ export function mount(host: StudioHost) {
       if (sceneOf() && (FIGHT_KEYS.test(e.code) || (n >= 0 && e.shiftKey))) return take();
       if (n >= 0 && !e.shiftKey && (!host.busy() || sceneOf())) {
         take();
-        if (!e.repeat && item.id !== SQUAD[n]) choose(ITEMS.find((i) => i.id === SQUAD[n])!);
+        if (!e.repeat && SQUAD[n] && item.id !== SQUAD[n]) choose(ITEMS.find((i) => i.id === SQUAD[n])!);
       }
     },
     true,

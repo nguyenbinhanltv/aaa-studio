@@ -1,6 +1,6 @@
 # Characters
 
-The squad is Rin (1), Qingxiao (2) and Kaede (3), managed by `src/team.ts`. Each keeps her own health and cooldowns. Hits fill the active hero's Concerto; at 100 the next swap plays an entrance attack.
+The squad is Rin (1) and Qingxiao (2), managed by `src/team.ts`. Each keeps her own health and cooldowns. Hits fill the active hero's Concerto; at 100 the next swap plays an entrance attack.
 
 User-facing names: the user calls Qingxiao "Xiao".
 
@@ -37,22 +37,10 @@ Studio exposes the 18 native takes under Hoạt ảnh. Use the effects tab to pr
 - **Small swords** (`src/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) last as long as the state that owns them; moves (volley, rain, orbit, pierce) take their swords from a formation first.
 - The file still contains an unused scabbard, hidden in the game.
 
-## Kaede
+## The scythe
 
-`src/kaede.ts`. Twenty clips, toon materials of her own (`src/kaedetoon.ts`), a scythe trail and a dissolving afterimage.
-
-| Input | Move |
-| --- | --- |
-| Click | Four-strike combo, `Scythe_1`–`Scythe_4` |
-| E | `Scythe_Heavy` |
-| R | Crimson Harvest, once her gauge is full |
-| Shift / Space | Dodge back, left or right (no forward roll) / jump |
-
-- She has no F or Q move. Each strike lands from the clip's own hitbox window in `kaede-events.json`.
-- Root motion is taken off the skeleton at load and applied to the hero from the events' `root` curves.
-- Her sounds come from `src/kaedesfx.ts`, synthesized like all others.
+`public/assets/weapons/scythe.glb`: 2.4 m, one mesh with its grip bone at the origin and `scythe_tip` / `scythe_hilt` markers. It belonged to Kaede, a third hero removed on 2026-12-17; the user kept the weapon. No hero carries it. The studio shows it on the weapon stand with its own toon material (`src/studio/scythetoon.ts`). Kaede's code and model are in git: `git show ba79aac:src/kaede.ts`.
 
 ## Known gaps
 
 - Qingxiao: `Victory_Sheathe` still has the sword in her hand. Nine clips are still motion capture (see [animation.md](animation.md)) and cross-fade with the keyed ones.
-- The help card in the game (`H`) lists only Rin and Qingxiao.

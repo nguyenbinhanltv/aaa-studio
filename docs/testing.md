@@ -27,7 +27,6 @@ node tests/golden-eclipse.mjs
 | `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading |
 | `tests/golden-eclipse.mjs` | Native 08G takes, grip, gameplay actions, Studio and asset requests |
-| `tests/kaede.mjs`, `tests/kaede-step6.mjs` | Kaede |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tools/test/modes.mjs` | Showcase, trailer capture and old bookmarks |

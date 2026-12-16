@@ -356,7 +356,7 @@ export function team(
   }
 
   const stats = () => ({ hp: 12000, cd: blank(), concerto: 0 })
-  const members = [stats(), stats(), stats()] // Rin 0, Qingxiao 1, Kaede 2 (milestone 08)
+  const members = [stats(), stats()] // Rin 0, Qingxiao 1
   const initial = () => ({
     active: 0,
     heart: 0,
@@ -412,7 +412,7 @@ export function team(
   scene.add(halo)
 
   function palette() {
-    attune(s.active === 1 ? 1 : s.active === 2 ? 3 : 0)
+    attune(s.active === 1 ? 1 : 0)
     colors()
   }
 
@@ -593,7 +593,6 @@ export function team(
     kit.wake(pos, dir)
     kit.shock(pos, full ? 5.7 : 2.5, 0.54)
     protect(0.47)
-    // Kaede (2) plays her own entry (src/kaede.ts enter(), called by main.ts swap())
     if (index === 1) {
       if (full) {
         s.qi = 100
@@ -602,17 +601,13 @@ export function team(
       start('entry', full ? 'Intro_Tonality_Shift' : 'Stringblade_1', 1, undefined, full ? undefined : 0.42)
     }
     notice(
-      index === 2
-        ? full
-          ? 'Kaede · Crimson Descent'
-          : 'Kaede · Entry'
-        : full
-          ? index
-            ? 'Tonality Shift'
-            : 'Golden Eclipse'
-          : index
-            ? 'Qingxiao · Stringblade'
-            : 'Rin · Entry',
+      full
+        ? index
+          ? 'Tonality Shift'
+          : 'Golden Eclipse'
+        : index
+          ? 'Qingxiao · Stringblade'
+          : 'Rin · Entry',
     )
     return true
   }
@@ -1199,7 +1194,7 @@ export function team(
     if (release && (release.left -= real) <= 0) {
       const { index, drawn } = release
       release = null
-      vfx.cut(center.copy(target).setY(1.27), temp.set(0.77, 0.45, -0.3), 3.5, 0.14, 0.27, index === 1 ? jade.core : index === 2 ? '#ff3d5a' : '#ff174a')
+      vfx.cut(center.copy(target).setY(1.27), temp.set(0.77, 0.45, -0.3), 3.5, 0.14, 0.27, index === 1 ? jade.core : '#ff174a')
       refrain = 1
       deal(920, 6, false, 0.022)
       refrain = 0

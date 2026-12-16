@@ -90,12 +90,6 @@ export function sound(type: string, rate = 1, gain = 1): AudioVoiceHandle {
   return { stop() {} }
 }
 
-// A buffer another module computed itself: same mix bus, same mute & voice caps.
-export function emit(buffer: AudioBuffer, rate = 1, gain = 1) {
-  if (capture.on) return
-  combatAudio.playBuffer(buffer, rate, gain)
-}
-
 export function setBgm(slot: BgmSlot, fadeSec = 0.35) {
   if (capture.on) return
   combatAudio.setBgm(slot, fadeSec)

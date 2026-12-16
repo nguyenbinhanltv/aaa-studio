@@ -8,7 +8,6 @@ import { impactKit } from "./impact";
 import {roster} from './roster'
 import {team} from './team'
 import {stringblade} from './stringblade'
-import {kaede} from './kaede'
 import { type FightState, type Action, BUFFER } from "./fightstate";
 const staged = new Set<Pose>(["Intro_Draw","Phase2_Brace","Clash_Finisher","Victory_Sheathe"]);
 import { skills } from "./skills";
@@ -317,7 +316,6 @@ async function start() {
         }
         hero.rotation.y = S.heading;
         begin(name as Pose);
-        if (squad.active === 2) kaedeRig.cine(name);
         S.buffered = null;
       },
       stance() {
@@ -453,21 +451,13 @@ async function start() {
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
     seconds=>S.invincible=Math.max(S.invincible,seconds))
   const squad=party.s
-  // Kaede (squad index 2): her body and controls (src/kaede.ts), given the same hooks as Qingxiao's team.
-  const kaedeRig=await kaede({scene,hero,target,device,kit,vfx,
-    deal:(power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
-    impact:(kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    protect:seconds=>S.invincible=Math.max(S.invincible,seconds)})
-  // cleanup-r1: kaede slot always playable (the milestone-08 `kaedeReady` flag was always true).
-  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1),'/assets/kaede/portrait.webp'],swap)
+  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1)],swap)
   function swap(index: number) {
     if (S.paused || busy() || boss.won || cut.active || (story && !S.life) || squad.active === index)
       return;
-    // cleanup-r1: dead guard removed (kaedeReady was always true)
     const outgoing = party.members[squad.active];
     if (!party.handoff(index, S.state, S.duration ? S.elapsed / S.duration : 0)) return;
     if (index === 0 && squad.intro > 0) S.charge = 100;
-    if (index === 2) kaedeRig.enter(squad.intro > 0);
     outgoing.hp = S.hp;
     S.cd = party.members[index].cd;
     S.hp = party.members[index].hp;
@@ -499,7 +489,7 @@ async function start() {
   $('fillIntro').onclick=()=>{party.members[squad.active].concerto=100}
   $('fillEnergy').onclick=()=>debugQ(()=>{squad.energy=125;S.cd.R=0})
   function reset() {
-    party.reset();S.cd=party.members[0].cd;kaedeRig.reset()
+    party.reset();S.cd=party.members[0].cd
     director.stop();
     boss.reset();
     S.locked = false;
@@ -834,7 +824,7 @@ async function start() {
   const push = { x: 0, y: 0 };
   const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
   // hit, parried, struck, defend: src/combat.ts.
-  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, kaedeRig, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
+  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
   // Directional sparks and ink thrown along the blade's travel at `impact`.
   function spray(n: number, heavy = false) {
     a.copy(bladeDir);
@@ -905,7 +895,7 @@ async function start() {
     if (!S.paused && !busy() && !boss.won && !S.duration) begin("Jump");
   }
   const VIOLET="#7a3cff";
-  // Echo belongs to the whole party, including Qingxiao and Kaede.
+  // Echo belongs to the whole party, including Qingxiao.
   function summon(dt: number) {
     if (S.echoTime <= 0) return;
     const old = S.echoTime;
@@ -984,7 +974,7 @@ async function start() {
       spectre.fade.value = 0;
     }
   }
-  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, boss, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, kaedeRig, parried });
+  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, boss, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
   function step(dt: number) {
     const moving = move.lengthSq() > 0;
     if(S.duration&&moving&&combo.includes(S.state)&&S.elapsed/S.duration >= (clipInfo[S.state].cancel??1)){
@@ -1117,13 +1107,9 @@ async function start() {
       if (!e.shiftKey) swap(1);
       else if (devTools) cutscene("phase2");
     }
-    if(e.code==='Space'&&squad.active===2&&!S.paused&&!busy()&&!boss.won){e.preventDefault();kaedeRig.input('Space',move,S.locked)}
     if(e.code==='Space'&&squad.active===1&&!S.paused&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
     if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
-    if (e.code === "Digit3") {
-      if (!e.shiftKey) swap(2);
-      else if (devTools) cutscene("clash"); // studio-1 (Shift: the 3 key is Kaede's)
-    }
+    if (devTools && e.code === "Digit3" && e.shiftKey) cutscene("clash");
     if (devTools && e.code === "Digit4") cutscene("victory");
     if (devTools && e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
@@ -1169,7 +1155,7 @@ async function start() {
     if (e.button === 0) {
       held = true;
       hold = 0;
-      delayed = (squad.active===1?party.ready():squad.active===2?false:S.charge===100) && !warning();
+      delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
       if (!delayed) press("attack");
     }
   };
@@ -1451,7 +1437,7 @@ async function start() {
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
     if (held) {
       hold += real;
-      if (hold >= 0.32 && (squad.active===1?party.ready():squad.active!==2&&S.charge>=100)) {
+      if (hold >= 0.32 && (squad.active===1?party.ready():S.charge>=100)) {
         press("F");
         held = false;
       }
@@ -1480,19 +1466,7 @@ async function start() {
       wasBusy = true;
       if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
-    } else if (squad.active === 2 && !busy()) {
-      kaedeRig.tick(dt, move, sprinting, walking && !sprinting);
-      speed = 0;
-      S.state = "Idle_Graceful";
-      S.duration = 0;
-      S.heading = hero.rotation.y;
-      wasBusy = true;
-      if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
-      if (distance() < 1) pos.sub(target).setLength(1).add(target);
-    } else {
-      if (squad.active === 2) kaedeRig.halt();
-      step(dt);
-    }
+    } else step(dt);
     flush(real);
     // May start a sequence (and with it one of Rin's clips) this very frame.
     boss.update(real, base === 0);
@@ -1528,10 +1502,9 @@ async function start() {
     });
     const giant=fox?.stage==="colossal"
     expression.advance(real,giant?fox!.colossal.position:target,giant?18:1.59,
-      S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:squad.active===2?kaedeRig.acting:S.duration>0))
+      S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:S.duration>0))
     party.visual(dt, real);
-    kaedeRig.visual(dt, squad.active === 2, party.members[2].cd);
-    const activeTip=squad.active===1?jadeRig.tip:squad.active===2?kaedeRig.tip:tip
+    const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
     if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
     tipPrev.copy(tipNow);
@@ -1557,7 +1530,7 @@ async function start() {
               : 0;
     soundtrack(bgmStage);
     // Close-ups get their own face and rim light, whatever the arena is doing.
-    ;(squad.active===1?jadeRig.head:squad.active===2?kaedeRig.head:headBone).getWorldPosition(a);
+    ;(squad.active===1?jadeRig.head:headBone).getWorldPosition(a);
     keyLight(cut.light, real, camera, a, cut.tint || theme.core);
     environment(
       wdt,
@@ -1568,7 +1541,7 @@ async function start() {
     );
     fx.update(dt,camera,false);
     vfx.update(dt);
-    kit.update(dt,squad.active===1?jadeRig.hilt:squad.active===2?kaedeRig.hilt:hilt,tipNow);
+    kit.update(dt,squad.active===1?jadeRig.hilt:hilt,tipNow);
     vfx.distortion(camera, waves);
     if (!unseen) draw( // studio-9
       real,
@@ -1578,7 +1551,7 @@ async function start() {
       S.life,
       S.vib,
       S.hp,
-      squad.active===1?Math.min(squad.heart,squad.cadence):squad.active===2?kaedeRig.s.gauge:S.charge,
+      squad.active===1?Math.min(squad.heart,squad.cadence):S.charge,
       S.cd,
       boss.prompt > 0
         ? "F · FINISHER"
@@ -1590,7 +1563,6 @@ async function start() {
               : "DODGE"
             : "",
       squad.active===1?{energy:squad.energy,ready:party.ready(),context:squad.flight||party.ascendant}:undefined,
-      squad.active===2?kaedeRig.s.gauge:undefined,
     );
     party.members[squad.active].hp=S.hp
     showRoster()
@@ -1615,7 +1587,6 @@ async function start() {
     animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
   telegraph.visible = true;
   party.warm(true)
-  kaedeRig.warm(true) // cleanup-r2: Kaede's shaders compile under the loading screen too
   kit.warm(true, hilt, tipNow);
   warm(true);
   fox?.warm(true);
@@ -1678,7 +1649,6 @@ async function start() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   telegraph.visible = false;
   party.warm(false)
-  kaedeRig.warm(false) // cleanup-r2
   kit.warm(false, hilt, tipNow);
   warm(false);
   fox?.warm(false);
@@ -1732,7 +1702,6 @@ async function start() {
     (window as unknown as { __qingQA: unknown }).__qingQA = {
       device,
       party,
-      kaede: kaedeRig, // milestone 08: work/kaede08/tests/kaede.mjs
       swap,
       audio: combatAudio,
       audioSlots: ALL_COMBAT_AUDIO_SLOTS,
@@ -1795,7 +1764,7 @@ async function start() {
           canvas,
           pos,
           hero,
-          head: () => (squad.active === 1 ? jadeRig.head : squad.active === 2 ? kaedeRig.head : headBone),
+          head: () => (squad.active === 1 ? jadeRig.head : headBone),
           arena: toriiStage,
           active: () => squad.active,
           pick(index:number){
@@ -1811,7 +1780,6 @@ async function start() {
           settle() {
             enterNow();
             party.settle();
-            kaedeRig.settle();
             fx.clear();
             vfx.clear();
             kit.clear();
@@ -1822,7 +1790,7 @@ async function start() {
             studioEach = each;
           },
           tip: () => {
-            (squad.active === 1 ? jadeRig.head : squad.active === 2 ? kaedeRig.head : headBone).getWorldPosition(tmp);
+            (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
           },
           // studio-9: cutscenes.
@@ -1845,10 +1813,6 @@ async function start() {
           clip() {
             // studio-4: Qingxiao's own action clock, when she is acting.
             const q = squad.active === 1 ? party.action : null;
-            if (squad.active === 2) {
-              const a = kaedeRig.s.act;
-              return a ? { name: a.clip, t: a.t, dur: a.dur } : { name: String(kaedeRig.clip) };
-            }
             return squad.active === 1
               ? q
                 ? { name: String(q.clip), t: q.t, dur: q.duration }
@@ -1857,7 +1821,7 @@ async function start() {
           },
           clips: () =>
             squad.active
-              ? Object.entries(squad.active === 1 ? party.meta : kaedeRig.meta).map(([name, m]) => ({
+              ? Object.entries(party.meta).map(([name, m]) => ({
                   name,
                   dur: m.duration,
                   hits: m.hitboxWindow.map((h) => h.start * m.duration),
@@ -1873,7 +1837,6 @@ async function start() {
                 }),
           playClip(name: string) {
             if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
-            else if (squad.active === 2) kaedeRig.preview(name as Parameters<typeof kaedeRig.preview>[0]);
             else begin(name as Pose);
             studioAnchor.copy(pos);
           },
@@ -1882,8 +1845,7 @@ async function start() {
             if (squad.active === 0) {
               S.elapsed = t;
               snap();
-            } else if (squad.active === 2) kaedeRig.seek(t);
-            else if (party.action) {
+            } else if (party.action) {
               party.action.t = t;
               party.snap();
             }
@@ -1896,8 +1858,7 @@ async function start() {
           press(a: string) {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
-            if (a === "R" && squad.active === 2) kaedeRig.s.gauge = 100;
-            if(a==="Space")return void (squad.active===0?jump():squad.active===2&&kaedeRig.input("Space",move,false));
+            if(a==="Space")return void (squad.active===0&&jump());
             // studio-7: the attack that answers a perfect dodge.
             if (a === "counter") {
               S.counter = 1.6;
@@ -1916,10 +1877,8 @@ async function start() {
             entrant = to;
             hero.visible = false;
             party.settle();
-            kaedeRig.settle();
             requestAnimationFrame(() => requestAnimationFrame(enterNow));
           },
-          scythe: () => kaedeRig.scythe(),
           // studio-6: bosses.
           boss(kind: "tacet" | "fox" | null) {
             studioBoss = !!kind;

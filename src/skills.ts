@@ -2,7 +2,6 @@ import * as T from "three";
 import type { FightState } from "./fightstate";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
-import { type kaede } from "./kaede";
 import { type Action, type Result, BUFFER } from "./fightstate";
 import { combo, contactPhase } from "./golden/motion";
 const VIOLET = "#a62053";
@@ -43,7 +42,6 @@ export type SkillsCtx = {
   imprint: Awaited<ReturnType<typeof actors>>["imprint"];
   party: ReturnType<typeof team>;
   squad: ReturnType<typeof team>["s"];
-  kaedeRig: Awaited<ReturnType<typeof kaede>>;
   parried: ReturnType<typeof combat>["parried"];
 };
 
@@ -74,7 +72,6 @@ export function skills(ctx: SkillsCtx) {
     imprint,
     party,
     squad,
-    kaedeRig,
     parried,
   } = ctx;
 
@@ -241,10 +238,6 @@ export function skills(ctx: SkillsCtx) {
   // Input buffer: a press that lands while the current move is still committed
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
   function attempt(a: Action, fromBuffer = false): Result {
-    if (squad.active === 2 && a !== "Q") {
-      if ((a === "F" || a === "E") && boss.finisher()) return "ok";
-      return kaedeRig.input(a, move, S.locked);
-    }
     if (squad.active === 1 && a !== "Q") {
       if ((a === "F" || a === "E") && boss.finisher()) return "ok";
       if (

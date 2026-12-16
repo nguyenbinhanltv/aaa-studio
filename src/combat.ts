@@ -7,7 +7,6 @@ import type { FightState } from "./fightstate";
 import { type autopilot } from "./showcase";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
-import { type kaede } from "./kaede";
 import { GOLD, STOP_LIGHT, STOP_HEAVY } from "./fightstate";
 import { type renderer } from "./render";
 import { type actors, travel, type Pose } from "./actors";
@@ -51,7 +50,6 @@ export type CombatCtx = {
   distance: () => number;
   aim: () => void;
   squad: ReturnType<typeof team>["s"];
-  kaedeRig: Awaited<ReturnType<typeof kaede>>;
   begin: (name: Pose, scale?: number) => void;
   hurt: Awaited<ReturnType<typeof actors>>["hurt"];
   reset: () => void;
@@ -65,7 +63,7 @@ export type CombatCtx = {
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, kaedeRig, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across } = ctx;
+  const { S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -170,7 +168,6 @@ export function combat(ctx: CombatCtx) {
           S.hp = Math.max(0, S.hp - 1320);
           aim();
           if (squad.active === 1) party.hurt(false);
-          else if (squad.active === 2) kaedeRig.hurt();
           else begin("Hit_React");
           S.buffered = null;
           S.stop = Math.max(S.stop, STOP_LIGHT);
@@ -204,7 +201,6 @@ export function combat(ctx: CombatCtx) {
       S.heading = Math.atan2(facing.x, facing.z);
     }
     if (squad.active === 1) party.hurt(heavy);
-    else if (squad.active === 2) kaedeRig.hurt();
     else begin("Hit_React");
     S.buffered = null;
     S.stop = Math.max(S.stop, heavy ? STOP_HEAVY : STOP_LIGHT);

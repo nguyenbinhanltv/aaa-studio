@@ -111,7 +111,6 @@ export function draw(
   cd: typeof cooldowns,
   warning: string,
   aero?:{energy:number,ready:boolean,context:boolean},
-  reaper?: number, // Kaede: her Resonance (0-100) fills R; F is only the finisher
 ) {
   msg -= dt;
   // Only touch styles that actually changed: every write invalidates the HUD.
@@ -131,10 +130,9 @@ export function draw(
   }
   for (const b of buttons) {
     const t = aero?.context&&b.key==='E'?0:cd[b.key]
-    const dark=reaper!==undefined&&b.key==='F'
-    const percent=reaper!==undefined&&b.key==='R'?reaper/100:aero&&b.key==='R'?aero.energy/125:b.key==='F'?(aero?(aero.ready?1:Math.min(.99,charge/100)):charge/100):1
-    const f=dark?1:t?t/(aero&&b.key==='R'?25:aero&&b.key==='E'?20:cooldowns[b.key]):1-percent
-    const label=dark?'':t>0?t.toFixed(1):f?Math.floor(percent*100)+'%':''
+    const percent=aero&&b.key==='R'?aero.energy/125:b.key==='F'?(aero?(aero.ready?1:Math.min(.99,charge/100)):charge/100):1
+    const f=t?t/(aero&&b.key==='R'?25:aero&&b.key==='E'?20:cooldowns[b.key]):1-percent
+    const label=t>0?t.toFixed(1):f?Math.floor(percent*100)+'%':''
     if (label === b.prev && b.el.dataset.init) continue;
     const wasInit = !!b.el.dataset.init;
     const nowReady = !f;

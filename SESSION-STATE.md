@@ -23,12 +23,13 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
 | Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. |
 | Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
+| Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. |
 | Patch cũ | `tools/patches/` đóng băng ở tag `patches-frozen`; giữ làm hồ sơ. Không chạy `--remove`. |
 | Chế độ cũ | Giữ `?showcase`. Các liên kết Rin cũ mở Golden Eclipse. |
 
 ## 2. Việc còn mở
 
-**Đang làm: dọn dẹp đợt 2** (`work/cleanup/PLAN-2.md`). Phần tài liệu xong 2026-12-16. Phần assets (A1–A7) chưa duyệt; A3–A5 sửa `kaede.glb` và `qingxiao.glb` nên cần user cho phép. Dọn `work/` (W1, W2) chờ user duyệt danh sách.
+**Đang làm: dọn dẹp đợt 2** (`work/cleanup/PLAN-2.md`). Phần tài liệu xong 2026-12-16. Phần assets (A1–A7) chưa duyệt; các mục sửa `qingxiao.glb` cần user cho phép; phần về `kaede.glb` không còn cần làm. Dọn `work/` (W1, W2) chờ user duyệt danh sách.
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
 - Rin 08G dùng rig 93 xương, 18 clip gốc và Xích Kiếm Huyết Nhật Thực trong `src/golden/`. Xem [bộ chiêu](docs/characters.md).
@@ -46,7 +47,6 @@ Kiểm tra Rin bằng `node tests/golden-eclipse.mjs` và `node tests/combat-ass
 **Nhân vật:**
 - Xiao dựng lại từ concept (`work/xiao-rebuild/HANDOFF.md`): mốc 1 (mặt) đã duyệt. Mốc 2 (tóc) user chê "Output gì chán vậy", để Codex làm lại.
 - 9 clip Xiao vẫn là mocap; danh sách trong `docs/animation.md`.
-- Bảng phím trong game (`H`) chưa có Kaede.
 
 **Để sau có chủ ý:** nhạc giải mã cả 4 bài vào RAM (~123 MB).
 

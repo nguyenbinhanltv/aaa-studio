@@ -1,16 +1,14 @@
 import { $ } from './ui'
 import type {team} from './team'
 import './roster.css'
-// Rin 0, Qingxiao 1, Kaede 2 (milestone 08: her slot is locked until `ready` says she plays)
-const NAMES=['Rin','Qingxiao','Kaede']
-export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)=>void,ready:(i:number)=>boolean=()=>true){
+// Rin 0, Qingxiao 1
+const NAMES=['Rin','Qingxiao']
+export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)=>void){
  const s=t.s
  const cards=photos.map((photo,i)=>{
   const el=document.createElement('button')
   el.className='member';el.onclick=()=>swap(i)
   el.innerHTML='<div><strong>'+NAMES[i]+'</strong><em></em><span><b></b></span></div><figure><img src="'+photo+'" alt=""><i></i></figure><kbd>'+(i+1)+'</kbd>'
-  // live portraits come from WebGL upside down (the CSS flips them back); a file is the right way up
-  if(!photo.startsWith('data:'))el.querySelector('img')!.style.transform='none'
   $('roster').append(el)
   return {el,fill:el.querySelector('b')!,badge:el.querySelector('em')!,cd:el.querySelector('i')!,ring:el.querySelector('figure')!}
  })
@@ -27,10 +25,9 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
    if(current!==s.active){
      $('hearts').hidden=!q;$('forte').hidden=q;current=s.active
      set($('fighter'),NAMES[s.active]??'')
-     const k=s.active===2
-     skill[2].title=q?'Severing Note':k?'Reaping Arc':'Eclipse Ring'
-     skill[3].title=q?'Ephemeral Transcendence':k?'Forte':'Eclipse Strike'
-     skill[4].title=q?'Billows Beneath Heaven':k?'Crimson Harvest':'Blood Eclipse'
+     skill[2].title=q?'Severing Note':'Eclipse Ring'
+     skill[3].title=q?'Ephemeral Transcendence':'Eclipse Strike'
+     skill[4].title=q?'Billows Beneath Heaven':'Blood Eclipse'
    }
    const status=[]
    if(s.aura>0)status.push('Aero Aura '+Math.ceil(s.aura)+'s')
@@ -49,12 +46,11 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
    for(const [i,c] of cards.entries()){
       const m=t.members[i]
       c.el.classList.toggle('active',s.active===i)
-      c.el.classList.toggle('locked',!ready(i))
       c.el.classList.toggle('full',m.concerto===100)
       put(c.ring,'--concerto',m.concerto+'%') // cleanup-r1: cards
-      put(c.el,'title',NAMES[i]+(ready(i)?' · '+m.hp+' HP · '+m.concerto+' Concerto':' · coming soon'))
-      set(c.badge,i===1?s.trans?'Transcendence':'Normal':i===0?'Eclipse':ready(i)?'Reaper':'Locked')
-      set(c.cd,s.active!==i&&s.swap>0&&ready(i)?s.swap.toFixed(1):'')
+      put(c.el,'title',NAMES[i]+' · '+m.hp+' HP · '+m.concerto+' Concerto')
+      set(c.badge,i===1?s.trans?'Transcendence':'Normal':'Eclipse')
+      set(c.cd,s.active!==i&&s.swap>0?s.swap.toFixed(1):'')
       put(c.fill,'transform','scaleX('+m.hp/12000+')') // cleanup-r1: hp bar
    }
  }

@@ -1,6 +1,6 @@
 # Vesper • Resonance Training
 
-A third-person action game in the browser: three heroes, two bosses, one arena that changes under them. Three.js 0.180 (WebGL2), TypeScript, Vite. Everything runs locally; playing needs no Blender and no account.
+A third-person action game in the browser: two heroes, two bosses, one arena that changes under them. Three.js 0.180 (WebGL2), TypeScript, Vite. Everything runs locally; playing needs no Blender and no account.
 
 ## Run it
 
@@ -26,7 +26,7 @@ npm run dev
 | V | Walk / run |
 | Alt | Free look: the mouse turns the camera |
 | Tab / middle mouse | Lock on |
-| 1 / 2 / 3 | Swap to Rin / Qingxiao / Kaede. A full Concerto triggers an entrance attack |
+| 1 / 2 | Swap to Rin / Qingxiao. A full Concerto triggers an entrance attack |
 | Left click | Attack chain. Click as the gold rings meet to parry; click after a perfect dodge to counter |
 | E / Q / F / R / Space | The hero's own moves, see below |
 | Hold left click | Same as F, when F is ready |
@@ -34,14 +34,14 @@ npm run dev
 | Space / Esc | Skip a cutscene that can be skipped |
 | Enter | Rematch from the Victory card |
 
-| | Rin Golden Eclipse | Qingxiao | Kaede |
-|---|---|---|---|
-| **Click** | Three-hit chain | Four-hit flying-sword chain | Four-strike scythe combo |
-| **E** | Eclipse Ring | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter | Heavy strike |
-| **Q** | Echo | Echo | Echo |
-| **F** | Eclipse Strike at 100 charge | Transcendence, once both gauges are full | |
-| **R** | Blood Eclipse | Billows Beneath Heaven at 125 Energy | Crimson Harvest at a full gauge |
-| **Space** | Jump | Jump or plunge from the sword | Jump |
+| | Rin Golden Eclipse | Qingxiao |
+|---|---|---|
+| **Click** | Three-hit chain | Four-hit flying-sword chain |
+| **E** | Eclipse Ring | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter |
+| **Q** | Echo | Echo |
+| **F** | Eclipse Strike at 100 charge | Transcendence, once both gauges are full |
+| **R** | Blood Eclipse | Billows Beneath Heaven at 125 Energy |
+| **Space** | Jump | Jump or plunge from the sword |
 
 The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks, cutscene previews and gauge fillers are developer tools; they live in the studio.
 
@@ -61,7 +61,7 @@ The full rules of each kit are in [docs/characters.md](docs/characters.md). Prac
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): the modules, the frame, bosses and arenas, cutscenes, performance rules
-- [docs/characters.md](docs/characters.md): kits, bodies and weapons of Rin, Qingxiao and Kaede
+- [docs/characters.md](docs/characters.md): kits, bodies and weapons of Rin and Qingxiao
 - [docs/animation.md](docs/animation.md): rigs, clips, events, how to export and how to measure motion
 - [docs/vfx.md](docs/vfx.md): effect systems and how to add an effect
 - [docs/audio.md](docs/audio.md): synthesized effects, file music

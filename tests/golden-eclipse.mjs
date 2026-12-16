@@ -73,7 +73,7 @@ try {
       await page.evaluate(() => __studio.shot("portrait"));
       await page.waitForTimeout(700);
       await shot("portrait");
-      for (const id of ["w:eclipse", "qing", "kaede", "rin"]) {
+      for (const id of ["w:eclipse", "w:scythe", "qing", "rin"]) {
         await choose(id);
         await page.waitForTimeout(450);
         assert.equal(await page.evaluate(() => __studio.state().item), id);
@@ -135,7 +135,6 @@ try {
       await shot("game");
       for (const [key, label] of [
         ["2", "Qingxiao"],
-        ["3", "Kaede"],
         ["1", "Rin"],
       ]) {
         await page.keyboard.press(key);

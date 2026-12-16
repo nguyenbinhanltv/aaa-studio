@@ -1146,7 +1146,6 @@ void main(){
 
   function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
     const d = doubles[index]
-    if (!d) return // Kaede (2) brings her own ghost (milestone 08)
     d.ghost.position.copy(hero.position)
     d.ghost.quaternion.copy(hero.quaternion)
     d.ghost.position.y += index ? q.position.y : 0
@@ -1174,7 +1173,7 @@ void main(){
   let loopLap = 0
   let loopP = 0
 
-  // index: Rin 0, Qingxiao 1, Kaede 2 (her body is src/kaede.ts's, milestone 08)
+  // index: Rin 0, Qingxiao 1
   function select(index: number) {
     const active = index === 1
     rin.visible = fabric.visible = index === 0

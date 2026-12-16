@@ -8,7 +8,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 
 - **?** hoặc **H** (hay nút **?** góc phải): mở hoặc đóng trang hướng dẫn ngay trong studio.
 - **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở.
-- **1 2 3:** chọn Rin, Qingxiao hoặc Kaede (từ boss hay vũ khí cũng được).
+- **1 2:** chọn Rin hoặc Qingxiao (từ boss hay vũ khí cũng được).
 - **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **[ ]** clip trước, clip sau.
 - **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
 - **E Q F R Shift:** bấm chiêu như trong game, có hồi chiêu.
@@ -18,7 +18,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.
 - Số đỏ cạnh một mục là số ghi chú chưa xong của mục đó.
-- **Nhân vật:** Rin Golden Eclipse, Qingxiao, Kaede.
+- **Nhân vật:** Rin Golden Eclipse, Qingxiao.
 - **Boss:**
   - Suhsin;
   - Suhsin dạng khổng lồ;
@@ -27,7 +27,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 - **Vũ khí:**
   - Xích Kiếm Huyết Nhật Thực của Rin
   - kiếm, vỏ kiếm và kiếm bay của Qingxiao;
-  - lưỡi hái của Kaede.
+  - lưỡi hái (chưa có nhân vật nào dùng).
 
 ## Camera (đầu thanh dưới)
 
@@ -67,9 +67,9 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 - **↻ Phát lại:** phát lại chiêu vừa xem.
 - **◎ Mục tiêu:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
   - Các dòng cần mục tiêu ("Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
-- **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin, Qingxiao và Kaede.
+- **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin và Qingxiao.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
-- **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
+- **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu (lưỡi hái không có nút này).
 - Nút bật/tắt Bloom nằm ở ngăn **Cảnh**.
 
 ## Ghi chú cho tôi sửa
