@@ -1,0 +1,51 @@
+# Acting, clip sets, and secondary motion
+
+Use this at checkpoint 7c, after the rig passes the range-of-motion gate. For combat timing and events, see [motion and VFX](motion-vfx.md).
+
+## Write performance rules first
+
+Write 4–6 rules that make this character recognizable before keying any clip.
+
+- Which part moves first, and by how long. Rin's eyes lead, her head follows after 0.08 s, and her mouth after 0.2 s.
+- The resting lid opening, and when it may change.
+- Which side of the face or body reveals and which hides.
+- What is never shown, such as teeth, and the single exception.
+- Which expression is saved for one special moment.
+
+Add 2–3 signature gestures that depend on this design's own parts, such as a collar, earring, glove, or weapon.
+
+## Plan the clips
+
+1. For each clip, list an ID, length, loop flag, four timed beats, its use in the game, and any external object such as a seat.
+2. Pose the real rig first. Check reach, clipping, and whether the camera can see the idea. Rin's collar hides her mouth only from 20–35° to her right.
+3. If concept boards are wanted, use those pose renders as construction guides. Keep sides, accessories, and camera fixed across panels.
+4. Get the list approved before building.
+
+A full set for one playable character can contain about 8 locomotion and transition clips, 12 expressions, and 6–9 interactions such as a greeting, a reaction to touch, a sit, and a dance. Scale it to the request.
+
+## Build
+
+- Put face and body in separate actions so they can be recombined. In combat, play only the face layer.
+- Sample at 60 fps. Keep one shared idle as the start and end of one-shots, including hair and cloth.
+- Stop the body first and let hair and cloth settle afterwards, about 0.3–0.6 s later.
+- Record travel distance and planted-foot intervals with each in-place locomotion clip.
+- Widen a joint limit for floor contact only if needed. Store the original limit and keep using it in the air.
+
+### Baked hair and cloth
+
+- Settle the simulation before the first frame.
+- Keep quaternions normalized and on one hemisphere.
+- Use hysteresis when a hem switches between lying on the floor and hanging. Without it, the hem flickers and sinks.
+- Limit velocity after contact correction. Do not let a contact push add a jump.
+- After repairing a loop seam, blend the frames that follow it too.
+
+A working example is `work/rin-express/anim/engine.py` in this project. Read it before writing a new solver, and record its hash if you copy it.
+
+## Check
+
+- **Jump test.** For every secondary bone tip, take the length of the second difference of position over three consecutive frames at 60 fps. List the worst frame per clip and look at it. Foot and loop checks do not catch this fault. Rin's first locomotion set had nearly perfect feet and jumps of up to 562 mm.
+- Measure foot slide after adding travel, floor depth of hems, hands against face and torso, cloth against legs, and forearm twist. Rank frames by these numbers, then review them by eye. Vertex counts depend on mesh density.
+- Check every LOD. Dense meshes can show contacts that light ones miss.
+- Compare the first and last frames of loops and one-shots, then play real transitions.
+- Watch at normal speed, at quarter speed, and as a black silhouette.
+- Report known contacts with clip and frame. Say which pairs were not tested.

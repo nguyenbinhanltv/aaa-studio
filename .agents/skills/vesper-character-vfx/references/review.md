@@ -1,0 +1,59 @@
+# Quality checks and handoff
+
+## Evidence by task
+
+- **Concept** — Present the main design, views, body landmarks, palette, and unresolved inconsistencies. For prompt-only requests, deliver the prompts and selection criteria.
+- **3D checkpoint** — Render actual geometry from the front, side, back, and three-quarter angle, plus close-ups of the current work. Compare at the same scale as the concept. Overlay only matching views. Record discrepancies, correct them, and render again with the same camera. Identify the master, LODs, and provisional materials.
+- **Motion** — Identify the reference source and distinguish a pose sheet, Blender proxy, generated reference, and production rig. For paired previews, check camera, frame rate, frame count, action timing, and support foot. Compare normal and slow playback. Check balance, foot contact, transitions, clipping, and hair and cloth motion during turns. Inspect facial close-ups, blinks, and lip sync on the exported model.
+- **VFX** — Compare clean and effect passes, hits and misses, chains and cancellations, freezes and resumes, and overlapping effects. Test 30, 60, and 120 FPS for skipped or repeated events. Separate simulated timing tests from measured runtime performance.
+- **Performance** — Compare before and after on the same device, camera, scene, resolution, and pixel ratio. Record p95 frame time, draw calls, triangles, memory, peak particle count, and console errors. A 60–120 FPS goal allows about 16.67–8.33 ms per full frame. Measure frame rate directly.
+
+## Gates
+
+Follow the checkpoint sequence in [SKILL.md](../SKILL.md). These four gates catch faults that single-part reviews miss.
+
+- **Whole figure, first look · after 3.** Assemble face, hair, and body. Render from the concept's own camera beside the concept. Ask directly whether the build matches the intended one, such as slim or broad, and whether the face and hair have the intended quality. Measure widths at shoulders, waist, hips, and knees at matching heights.
+- **Whole figure, second look · after 4.** Repeat with the real outfit. This is the last inexpensive point to change proportions.
+- **Face lock · after 6, before 7a.** An earlier face approval covers form and controls only. Review again with final hair, fringe shadow, and NPR light from the front, three-quarter, profile, and concept camera. Rotate the key light. Changing the head after this point reopens the rig.
+- **Range of motion · after 7a, before 7b.** Pose both hands overhead, hand to face, hand to heart, full elbow bend, deep bow, each knee at hip height, crossed-leg sit, kneel, long lunge, and full spin. Inspect fingertips, armpits, hips, knees, and bracelets. Reject stretched fingers and cloth that stays behind when the thigh rises.
+
+## Feedback and approvals
+
+- Compare three images at one camera: concept, previous version, new version.
+- When a proportion is rejected, do not guess in 3D twice. Make or request one 2D target that changes only that region, keep every other pixel identical, and get it approved. Fit the mesh to its traced contour and report the deviation in pixels. A front contour proves nothing about depth, so check the other angles separately.
+- For clay reviews, disable outlines and toon normals in memory. Edited normals can hide the nose and flatten gem facets.
+- Never overwrite an approved version. Record each approval in `APPROVED.md` with what it covers, what it leaves open, and the file's SHA-256. Visual approval does not authorize integration.
+- State which checks were not run. Good numbers do not replace visual review.
+
+Use the user's explicit approvals for the relevant design revision. The existence of an asset or proxy preview does not imply approval.
+
+## Starting thresholds
+
+These come from one character, Rin Golden Eclipse. Adjust them after the next one.
+
+| Measure | Target |
+| --- | --- |
+| Jaw contour against the approved target | Mean under 1 px at 1024 px |
+| Painted plate outline against the model | At least 97% overlap |
+| Color of one surface point across views | Median Delta E under 1 |
+| Surface covered by painted plates | At least 85% in the worst view |
+| Planted foot slide | Under 2 mm |
+| Secondary-motion jump at 60 fps | Under about 50 mm, except deliberately fast moves |
+| GLB vertices against Blender | Under 0.01 mm at sampled frames |
+
+## Brief handoff
+
+- **Version** — Character, form, source concept, and requested scope.
+- **Status** — Approved checkpoints, pending review, and paused work.
+- **Evidence** — Version-matched source paths, images, videos, or test results. For motion previews, include the preview method, active range, and beat sheet.
+- **Differences** — Corrections, assumptions, remaining limits, and untested items.
+- **Next step** — Work remaining or decision needed. State whether the playable asset changed.
+
+For a full delivery, check the packed Blender project, VRoid source if used, GLB, external textures if needed, clip and socket metadata, expression preview, viewer, comparison sheet, and performance report. For smaller tasks, supply only relevant outputs. Follow the audio and test cleanup rules in AGENTS.md.
+
+## Parallel agents
+
+- Give each agent its own output folder and read-only access to the others.
+- Hand over source hashes, the clip list, known defects, and a prompt that is ready to paste.
+- When copying another agent's code, record its hash. When shared code is fixed, tell everyone who copied it and name the outputs to rebuild. A copied simulation that missed a later fix once put jumps of up to 562 mm into five clips.
+- Ask before each paid or quota-limited generation batch. Make the most important images first.

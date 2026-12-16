@@ -1,5 +1,9 @@
 # Rules for agents working in this folder
 
+## Character and skill VFX
+
+For anime character design, modeling, animation or ability VFX, use the project skill [`$vesper-character-vfx`](.agents/skills/vesper-character-vfx/SKILL.md). Follow the requested stage and the user's latest approvals.
+
 ## Keep the game silent while testing
 
 The user works next to these sessions and must not hear the game.
