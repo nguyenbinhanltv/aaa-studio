@@ -8,7 +8,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 
 | Việc | Quyết định |
 |---|---|
-| `dist/` | Chỉ build khi user bảo. Lần gần nhất: 2026-12-16, từ commit `d21d0a1`. |
+| `dist/` | Chỉ build khi user bảo. Lần gần nhất: 2026-12-17, từ commit `432fd30`. |
 | `public/` | Ghi hoặc xóa file phải được duyệt. |
 | Trailer | "Chưa cần" render lại. Không chạy `scripts/render-trailer.mjs`; MP4/WAV trong `exports/` giữ nguyên. |
 | Chữ trên badge trailer | "Giữ nguyên". |
