@@ -23,7 +23,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
 | Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. |
 | Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
-| Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. |
+| Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. File nguồn ngoài git (Blender, VRM, ảnh duyệt) đã xóa hẳn theo lời user; chỉ còn nguồn của lưỡi hái. |
 | Patch cũ | `tools/patches/` đóng băng ở tag `patches-frozen`; giữ làm hồ sơ. Không chạy `--remove`. |
 | Chế độ cũ | Giữ `?showcase`. Các liên kết Rin cũ mở Golden Eclipse. |
 
