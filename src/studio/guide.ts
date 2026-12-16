@@ -1,5 +1,5 @@
 // The studio's guide card (the ? button, ? or H). The long version is
-// work/studio/HUONG-DAN.md: keep the two in step.
+// docs/studio.md: keep the two in step.
 const SECTIONS: [string, [string, string][]][] = [
   [
     "Xem",
