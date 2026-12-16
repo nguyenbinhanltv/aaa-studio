@@ -26,6 +26,9 @@ canvas {
   /* Not fully opaque, so the HUD underneath is still composited (and its
      pipelines compiled) while loading. */
   background: #141923fc;
+  /* Over the Fox chase's prompts (z-index 40, src/foxchase.ts), which are drawn
+     once while loading like everything else. */
+  z-index: 41;
   display: grid;
   place-items: center;
   color: #e7dabf;
