@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 export async function bundle(kind = "lab") {
-  if (!["lab", "arts", "brush", "tempest"].includes(kind))
+  if (!["lab", "arts", "brush", "tempest", "bloom"].includes(kind))
     throw Error("Invalid scene");
   const out = await build({
     entryPoints: [
