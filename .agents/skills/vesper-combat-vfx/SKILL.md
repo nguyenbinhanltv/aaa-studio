@@ -28,6 +28,8 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+For particles on animated skin, crystal breakage, uneven emission or recall toward moving targets, use [surface attachment and release](references/particle-release.md). Identify when ownership changes from the animated surface to independent world motion. Test a direction reversal and a paused release before adding particle count.
+
 For moving weapon infusions, flow maps, cylindrical seams or looping energy, use [surface flow](references/surface-flow.md). Separate the single readable charge front from repeating interior pigment. Check the attachment, motion direction and UV seam independently.
 
 For 3D vortices, hollow shields, effects that flatten during orbit or mist intersecting scenery, use [shape, parallax and soft contact](references/volume-contact.md). Choose geometry by the closest permitted camera view. Freeze the effect and orbit before changing shader detail. Keep gameplay boundaries independent of decorative depth fading.
