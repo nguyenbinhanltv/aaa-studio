@@ -25,6 +25,8 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+For weight at contact, hit stop, parries, surface response or chained damage, use [impact direction](references/impact-direction.md). Separate the receiving surface, confirmed outcome and clock for each layer. Compare the same swing across outcomes before adjusting brightness.
+
 For sword trails, combo overlap or strokes that feel weightless, start with [strike flow](references/strike-flow.md). Check the weapon path, pigment flow and decay separately. Compare the fastest follow-up before judging a single swing. Keep the active danger cue visible when retiring decorative layers.
 
 The priorities describe study order. Use the cheapest option that preserves the intended cue. The list is not a layer count.
