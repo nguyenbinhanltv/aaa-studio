@@ -1,5 +1,5 @@
 import { freeLook } from './freelook';
-import { goldenGait,combo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
+import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
 import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
 import { showcase, autopilot, install, PREROLL, type Rig } from "./showcase";
 import "./style.css";
@@ -167,6 +167,7 @@ async function start() {
     riposte: false,
     paused: false,
     elapsed: 0,
+    spill: 0,
     empowered: false,
     combo: 0,
     chain: 0,
@@ -1063,6 +1064,7 @@ async function start() {
   const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, boss, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
   function step(dt: number) {
     const moving = move.lengthSq() > 0;
+    S.spill = 0;
     if(S.duration&&moving&&combo.includes(S.state)&&S.elapsed/S.duration >= (clipInfo[S.state].cancel??1)){
       S.duration = 0;
       S.state = "Idle_Graceful";
@@ -1142,6 +1144,7 @@ async function start() {
       if (p >= 1 && token === serial) {
         if(S.state==="Victory_Sheathe") S.elapsed=S.duration;
         else {
+          S.spill = combo.includes(S.state) || eclipseCombo.includes(S.state) ? S.elapsed - S.duration : 0;
           S.duration = 0;
           S.state = "Idle_Graceful";
         }

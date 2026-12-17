@@ -56,6 +56,36 @@ export async function loadRin04() {
     key: Take = "Held_Ready",
     prevKey: Take = "Held_Ready";
   let restY = 0;
+  // Rin 001: a link between two takes whose poses already meet (A1's last frame is A2's first) gets no crossfade:
+  // blending a finished, frozen clip into an identical pose only stalls the blade for the blend (51 -> 1 m/s).
+  const tracksOf = new Map<string, { name: string; q: boolean; f: T.Interpolant }[]>();
+  const sampleOf = (clip: T.AnimationClip) => {
+    let list = tracksOf.get(clip.name);
+    if (!list) {
+      list = clip.tracks
+        .filter((t) => t.name.endsWith(".quaternion") || t.name.endsWith(".position"))
+        .map((t) => ({ name: t.name, q: t.name.endsWith(".quaternion"), f: (t as unknown as { createInterpolant(): T.Interpolant }).createInterpolant() }));
+      tracksOf.set(clip.name, list);
+    }
+    return list;
+  };
+  const ga = new T.Quaternion(), gb = new T.Quaternion();
+  /** largest bone difference between two take poses: [degrees, centimetres] */
+  function poseGap(a: T.AnimationClip, ta: number, b: T.AnimationClip, tb: number) {
+    const B = new Map(sampleOf(b).map((t) => [t.name, t]));
+    let deg = 0, cm = 0;
+    for (const t of sampleOf(a)) {
+      const u = B.get(t.name);
+      if (!u) continue;
+      const x = t.f.evaluate(ta), y = u.f.evaluate(tb);
+      if (t.q) {
+        ga.fromArray(x as unknown as number[]); gb.fromArray(y as unknown as number[]);
+        deg = Math.max(deg, T.MathUtils.radToDeg(ga.angleTo(gb)));
+      } else cm = Math.max(cm, 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]));
+    }
+    return [deg, cm];
+  }
+  const meets = new Map<string, boolean>();
   const point = new T.Vector3(),
     tmp = new Float32Array(44);
   function face(name: Take, time: number, out: Float32Array, w: number) {
@@ -82,6 +112,20 @@ export async function loadRin04() {
       }
       current = bank.get(next)!;
       if (previous === current) previous = undefined;
+      // seamless link: the outgoing take is in its last frame (the game ends it as it runs out, mid-tick)
+      // and its end pose is the incoming take's first pose
+      if (previous && !instant && previous.time >= previous.getClip().duration - 1.5 / 60) {
+        const id = prevKey + ">" + next;
+        let ok = meets.get(id);
+        if (ok === undefined) {
+          const [deg, cm] = poseGap(previous.getClip(), previous.getClip().duration, current.getClip(), 0);
+          meets.set(id, (ok = deg < 1.5 && cm < 1));
+        }
+        if (ok) {
+          previous.stop();
+          previous = undefined;
+        }
+      }
       current.reset().play();
       current.paused = true;
       elapsed = 0;

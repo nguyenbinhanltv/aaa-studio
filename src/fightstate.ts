@@ -46,6 +46,8 @@ export type FightState = {
   riposte: boolean;
   paused: boolean;
   elapsed: number;
+  /** seconds the clip that ended this tick ran past its end (0 on other ticks): a buffered chain press starts that far in */
+  spill: number;
   empowered: boolean;
   combo: number;
   chain: number;

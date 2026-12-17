@@ -104,12 +104,16 @@ export function skills(ctx: SkillsCtx) {
       S.chain = 0;
       return "ok";
     }
+    // Rin 001: a buffered press fires on the first tick after the gate, by then already part of a tick past it.
+    // The next swing starts that far in, so the blade does not stall for a tick at the link (51 -> 1 -> 19 m/s).
+    let carry = 0;
     if (S.duration) {
       const cancel = clipInfo[S.state].cancel,
         lunge = dodges.has(S.state) && S.counter > 0 && S.elapsed > 0.025,
         recovering = cancel !== undefined && S.elapsed / S.duration >= cancel; // rin C2
       if (!lunge && !recovering) return "busy";
-    }
+      if (buffered && recovering) carry = T.MathUtils.clamp(S.elapsed - cancel! * S.duration, 0, 1 / 30);
+    } else if (buffered) carry = T.MathUtils.clamp(S.spill, 0, 1 / 30);
     aim();
     S.empowered = S.counter > 0;
     if (S.empowered) {
@@ -130,6 +134,7 @@ export function skills(ctx: SkillsCtx) {
     // Rin04 (milestone 2): a target out of reach gets no pull-in; the swing whiffs in place.
     const cap = pull[takeFor(name)];
     begin(name, cap !== undefined && distance() - 1.55 > cap * 2.6 ? 0 : close(name, 1.55, 2.6));
+    S.elapsed = carry;
     S.combo = (S.combo + 1) % chain.length;
     S.chain = S.duration + 0.68;
     return "ok";
