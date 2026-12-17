@@ -1064,7 +1064,7 @@ export async function stringblade(
       activeLayer.action.time = Math.min(dur * 0.999, Math.max(0, p * dur))
       mixer.update(0)
     }
-    frost?.sync()
+    frost?.sync(dt, settleBase, snapNext || snapped)
     for (const [b, quat] of posedBones) quat.copy(b.quaternion)
     settle(dt)
   }

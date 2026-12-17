@@ -51,14 +51,87 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   }
   if (missing.length) console.warn('Frostblade: no clip for', missing.join(', '))
 
-  function sync() {
+  // Inertialized switches, as the old rig's settle() does: the old rig cuts weights at once and eases
+  // its own bones; this eases the new body's nodes from the pose shown last frame, each over a time
+  // scaled to how far it has to go (at least the pair's fade time, at most MAX). Root, hips and legs
+  // share one time so the feet do not slide against the hips.
+  const RATE = 15, SLIDE = 2.4, MAX = 0.28
+  const nodes = new Set<T.Object3D>()
+  for (const c of gltf.animations)
+    for (const tr of c.tracks) {
+      const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(tr.name)
+      const o = model.getObjectByName(nodeName)
+      if (o && propertyName !== 'scale' && o.name !== 'Root' && o.name !== 'Qingxiao_Sword') nodes.add(o)
+    }
+  const list = [...nodes]
+  const legs = list.map((o) => o.name === 'Hips' || /Leg|Foot|Toe/.test(o.name))
+  // Root is one fixed placement per clip (it lines the takes up as in the video) and Hips sits under it:
+  // the two are eased as one transform, the hips in the rig's space, or their large opposite offsets
+  // would drift apart mid-ease.
+  const root = model.getObjectByName('Root')!, hips = model.getObjectByName('Hips')!
+  const m4 = new T.Matrix4(), sc = new T.Vector3(), inv = new T.Matrix4()
+  const toRig = () => { m4.compose(hips.position, hips.quaternion, sc.set(1, 1, 1)).premultiply(root.matrix); m4.decompose(hips.position, hips.quaternion, sc) }
+  const fromRig = () => { m4.compose(hips.position, hips.quaternion, sc.set(1, 1, 1)).premultiply(inv.copy(root.matrix).invert()); m4.decompose(hips.position, hips.quaternion, sc) }
+  const shownQ = list.map((o) => o.quaternion.clone()), shownP = list.map((o) => o.position.clone())
+  const offQ = list.map(() => new T.Quaternion()), offP = list.map(() => new T.Vector3())
+  const offT = list.map(() => 0)
+  // the clip's own pose, kept apart from the eased one: a node a clip has no track for keeps its last value
+  const pureQ = list.map((o) => o.quaternion.clone()), pureP = list.map((o) => o.position.clone())
+  const id = new T.Quaternion(), step = new T.Quaternion()
+  // While easing, a sword in her hand goes with the hand (it is not eased on its own, or the two part).
+  const sword = model.getObjectByName('Qingxiao_Sword'), socket = model.getObjectByName('RightHand')?.children.find((c) => c.name.startsWith('weapon_socket')) // the sword has one too, so GLTFLoader renames this one
+  const pureSock = new T.Matrix4(), carry = new T.Matrix4(), wp = new T.Vector3()
+  let age = Infinity, primed = false
+
+  function sync(dt = 0, switchBase = -1, snap = false) {
     for (const { from, to } of pairs) {
       const w = from.enabled ? from.getEffectiveWeight() : 0
       to.setEffectiveWeight(w)
       const d = to.getClip().duration
       to.time = from.getClip().name === to.getClip().name ? Math.min(from.time, d) : (from.time / from.getClip().duration) * d
     }
+    if (primed) list.forEach((o, i) => { o.quaternion.copy(pureQ[i]); o.position.copy(pureP[i]) })
     mixer.update(0)
+    list.forEach((o, i) => { pureQ[i].copy(o.quaternion); pureP[i].copy(o.position) })
+    const switching = switchBase >= 0 && primed && !snap
+    const ease = !!sword && !!socket && (switching || age + Math.max(dt, 0) < MAX)
+    if (ease) {
+      model.updateMatrixWorld(true)
+      pureSock.copy(socket!.matrixWorld)
+    }
+    root.updateMatrix()
+    toRig()
+    if (switching) {
+      let legT = 0
+      list.forEach((o, i) => {
+        const q = offQ[i].copy(o.quaternion).invert().premultiply(shownQ[i])
+        if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w)
+        offP[i].subVectors(shownP[i], o.position)
+        const tq = (2 * Math.acos(Math.min(1, q.w))) / RATE, tp = offP[i].length() / SLIDE
+        offT[i] = T.MathUtils.clamp(Math.max(tq, tp), switchBase, MAX)
+        if (legs[i]) legT = Math.max(legT, offT[i])
+      })
+      list.forEach((_, i) => { if (legs[i]) offT[i] = legT })
+      age = 0
+    } else age += Math.max(dt, 0)
+    list.forEach((o, i) => {
+      if (age < offT[i]) {
+        const f = 1 - T.MathUtils.smoothstep(age / offT[i], 0, 1)
+        o.quaternion.premultiply(step.copy(id).slerp(offQ[i], f))
+        o.position.addScaledVector(offP[i], f)
+      }
+      shownQ[i].copy(o.quaternion)
+      shownP[i].copy(o.position)
+    })
+    fromRig()
+    if (ease && sword!.getWorldPosition(wp).distanceTo(wp.clone().setFromMatrixPosition(pureSock)) < 0.2) {
+      model.updateMatrixWorld(true)
+      carry.copy(socket!.matrixWorld).multiply(inv.copy(pureSock).invert()).multiply(sword!.matrixWorld)
+      carry.premultiply(inv.copy(sword!.parent!.matrixWorld).invert())
+      carry.decompose(sword!.position, sword!.quaternion, sc)
+      sword!.scale.copy(sc)
+    }
+    primed = true
   }
 
   return { model, sync, mixer }
