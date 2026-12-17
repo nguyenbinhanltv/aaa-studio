@@ -88,4 +88,4 @@ Spatial error is the sum of absolute coverage differences divided by total refer
 
 A separate CPU experiment integrated a 0.58-pixel axis-aligned band across 32 subpixel offsets against 512 shutter midpoints. At 1, 4 and 12 pixels of travel, four midpoint samples gave normalized absolute errors of 0.015, 0.066 and 1.075. Eight gave 0.004, 0.013 and 0.420. Increasing samples alone was a poor trade at the longest travel in this test. No GPU cost, battle readability or history implementation was validated.
 
-Next open question — when two translucent trails cross a moving opaque silhouette, how much ghosting remains after a current-only mask versus a mask covering both footprints? Compare at matched exposure and measure missing highlights alongside ghost duration before recommending a host strategy.
+See [crossing layers](crossing-layers.md) for a controlled current-only versus dual-footprint mask comparison. A real host still needs testing with motion reprojection, moving occluders and measured edge shimmer.

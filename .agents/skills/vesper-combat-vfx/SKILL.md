@@ -35,6 +35,11 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+- If the silhouette changes with draw order, compare [crossing layers](references/crossing-layers.md) and [guarded refraction](references/refraction-guard.md). Disable temporal history first.
+- For animated textures, check [tile isolation](references/atlas-isolation.md) before [motion interpolation](references/flipbook-warp.md). Add [six-way smoke lighting](references/six-way-smoke.md) only for directional response.
+- For angular glyphs, forks, uneven ground or spinning shards, use [seal distances](references/seal-distance.md), [branch timing](references/branch-timing.md), [ground breaks](references/ground-breaks.md) or [rigid fracture](references/rigid-fragments.md).
+- For unexplained frame spikes use [GPU cost attribution](references/gpu-attribution.md). Identify the limiting pass before lowering quality.
+
 For flickering diagonal highlights, camera zoom or ghost trails, use [motion filtering](references/motion-filtering.md). Isolate spatial coverage, motion during exposure and stale history before choosing a filter.
 
 For twisting energy ribbons, uneven spline spacing, closed-loop seams or disappearing thin highlights, use [swept ribbon geometry](references/swept-ribbons.md). Preserve authored weapon roll when two blade anchors already define the width.
