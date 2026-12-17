@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { takes, takeFor, blendFor, type Take, type Pose } from "./motion";
 import { shadeRin04 } from "./shade";
 import { presentation } from "./presentation";
+import { createRin04VFX } from "./vfx/stage";
 
 export async function loadRin04() {
   const gltf = await new GLTFLoader().loadAsync(new URL("./Rin04.glb", import.meta.url).href);
@@ -30,6 +31,8 @@ export async function loadRin04() {
     blade_tip: joint("Socket_Weapon_Tip"),
   };
   const view = presentation(scene, anchors);
+  // the approved Rin04 VFX (milestones 2, 4, 5, 6), drawn from the take and clip time each frame
+  const vfx = createRin04VFX(view, scene, animations);
   // Face controls: one float32 track of 44 values per clip frame.
   const tracks = new Map<string, Float32Array>();
   await Promise.all(
@@ -65,12 +68,18 @@ export async function loadRin04() {
       u = x - a;
     for (let j = 0; j < 44; j++) out[j] += w * (tr[a * 44 + j] * (1 - u) + tr[b * 44 + j] * u);
   }
+  let weight = 1;
   function advance(dt: number, name: Pose, serial: number, p: number) {
     const next = takeFor(name);
     if (next !== key || token !== serial || !current) {
-      previous?.stop();
-      previous = current;
-      prevKey = key;
+      // Switching mid-crossfade: blend out of whichever take still holds most of the pose
+      // (a one-tick idle between two chain moves must not become the blend source).
+      if (previous && current && weight < 0.5) current.stop();
+      else {
+        previous?.stop();
+        previous = current;
+        prevKey = key;
+      }
       current = bank.get(next)!;
       if (previous === current) previous = undefined;
       current.reset().play();
@@ -82,6 +91,7 @@ export async function loadRin04() {
     elapsed += dt;
     const m = takes[key];
     const w = instant || !previous ? 1 : T.MathUtils.smoothstep(elapsed, 0, blendFor(prevKey, key));
+    weight = w;
     instant = false;
     if (previous) {
       if (w === 1) {
@@ -108,11 +118,14 @@ export async function loadRin04() {
     tone,
     advance,
     effects: view.effects,
+    /** The VFX stage: ctx in, view (screen layer) out. */
+    stage: view,
+    vfx,
     get take() {
       return key;
     },
     present(camera: T.Camera) {
-      view.draw(camera, key, current!.time);
+      view.draw(camera, key, current!.time, token);
     },
     snap() {
       instant = true;
