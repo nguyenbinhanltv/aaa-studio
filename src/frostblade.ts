@@ -123,6 +123,41 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   const sword = model.getObjectByName('Qingxiao_Sword'), socket = model.getObjectByName('RightHand')?.children.find((c) => c.name.startsWith('weapon_socket')) // the sword has one too, so GLTFLoader renames this one
   const pureSock = new T.Matrix4(), carry = new T.Matrix4(), wp = new T.Vector3()
   let age = Infinity, primed = false
+  // The sword arm is eased by its hand instead (two-joint IK, Holden's analytic solve): per-joint easing
+  // swings an arm that has far to turn round a wide arc, which the blade tip draws as a loop. The hand's
+  // offset from the clip, in the character's space, decays along a straight line instead.
+  const upper = model.getObjectByName('RightArm'), fore = model.getObjectByName('RightForeArm'), hand = model.getObjectByName('RightHand')
+  const ikIdx = [upper, fore, hand].map((o) => list.indexOf(o!))
+  const pureH = new T.Matrix4(), lastH = new T.Matrix4(), mInv = new T.Matrix4()
+  const hP = new T.Vector3(), hQ = new T.Quaternion(), lP = new T.Vector3(), lQ = new T.Quaternion()
+  const offHP = new T.Vector3(), offHQ = new T.Quaternion(), mQ = new T.Quaternion()
+  const va = new T.Vector3(), vb = new T.Vector3(), vc = new T.Vector3(), vt = new T.Vector3()
+  const tgt = new T.Vector3(), ax0 = new T.Vector3(), ax1 = new T.Vector3(), ga = new T.Quaternion(), gb = new T.Quaternion()
+  const r0 = new T.Quaternion(), r1 = new T.Quaternion(), r2 = new T.Quaternion(), u = new T.Vector3(), w = new T.Vector3()
+  let ikT = 0
+  const acos = (x: number) => Math.acos(T.MathUtils.clamp(x, -1, 1))
+  function twoJoint(target: T.Vector3) {
+    upper!.getWorldPosition(va); fore!.getWorldPosition(vb); hand!.getWorldPosition(vc)
+    const lab = vb.distanceTo(va), lcb = vb.distanceTo(vc)
+    const lat = T.MathUtils.clamp(target.distanceTo(va), 1e-4, lab + lcb - 1e-4)
+    const ac = u.subVectors(vc, va).normalize(), ab = w.subVectors(vb, va).normalize()
+    const ac_ab_0 = acos(ac.dot(ab))
+    const ba_bc_0 = acos(vt.subVectors(va, vb).normalize().dot(ax1.subVectors(vc, vb).normalize()))
+    const at = vt.subVectors(target, va).normalize()
+    const ac_at_0 = acos(ac.dot(at))
+    const ac_ab_1 = acos((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))
+    const ba_bc_1 = acos((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb))
+    ax0.crossVectors(ac, ab); ax1.crossVectors(ac, at)
+    if (ax0.lengthSq() < 1e-10) return
+    ax0.normalize()
+    upper!.getWorldQuaternion(ga); fore!.getWorldQuaternion(gb)
+    r0.setFromAxisAngle(u.copy(ax0).applyQuaternion(mQ.copy(ga).invert()), ac_ab_1 - ac_ab_0)
+    r1.setFromAxisAngle(u.copy(ax0).applyQuaternion(mQ.copy(gb).invert()), ba_bc_1 - ba_bc_0)
+    if (ax1.lengthSq() > 1e-10) r2.setFromAxisAngle(u.copy(ax1).normalize().applyQuaternion(mQ.copy(ga).invert()), ac_at_0)
+    else r2.identity()
+    upper!.quaternion.multiply(r0.multiply(r2))
+    fore!.quaternion.multiply(r1)
+  }
 
   function sync(dt = 0, switchBase = -1, snap = false) {
     for (const { from, to } of pairs) {
@@ -139,6 +174,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     if (ease) {
       model.updateMatrixWorld(true)
       pureSock.copy(socket!.matrixWorld)
+      pureH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
     }
     root.updateMatrix()
     toRig()
@@ -153,6 +189,13 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
         if (legs[i]) legT = Math.max(legT, offT[i])
       })
       list.forEach((_, i) => { if (legs[i]) offT[i] = legT })
+      if (ease && ikIdx.every((k) => k >= 0)) {
+        pureH.decompose(hP, hQ, sc); lastH.decompose(lP, lQ, sc)
+        offHP.subVectors(lP, hP)
+        offHQ.copy(hQ).invert().premultiply(lQ)
+        if (offHQ.w < 0) offHQ.set(-offHQ.x, -offHQ.y, -offHQ.z, -offHQ.w)
+        ikT = Math.max(...ikIdx.map((k) => offT[k]))
+      } else ikT = 0
       age = 0
     } else age += Math.max(dt, 0)
     list.forEach((o, i) => {
@@ -165,6 +208,18 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       shownP[i].copy(o.position)
     })
     fromRig()
+    if (ease && age < ikT) {
+      model.updateMatrixWorld(true)
+      const f = 1 - T.MathUtils.smoothstep(age / ikT, 0, 1)
+      pureH.decompose(hP, hQ, sc)
+      hP.addScaledVector(offHP, f)
+      hQ.premultiply(step.copy(id).slerp(offHQ, f))
+      twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
+      fore!.updateWorldMatrix(true, false)
+      model.getWorldQuaternion(mQ)
+      hand!.quaternion.copy(hQ.premultiply(mQ)).premultiply(fore!.getWorldQuaternion(ga).invert())
+      ikIdx.forEach((k) => shownQ[k].copy(list[k].quaternion))
+    }
     if (ease && sword!.getWorldPosition(wp).distanceTo(wp.clone().setFromMatrixPosition(pureSock)) < 0.2) {
       model.updateMatrixWorld(true)
       carry.copy(socket!.matrixWorld).multiply(inv.copy(pureSock).invert()).multiply(sword!.matrixWorld)
@@ -172,6 +227,8 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       carry.decompose(sword!.position, sword!.quaternion, sc)
       sword!.scale.copy(sc)
     }
+    hand!.updateWorldMatrix(true, false)
+    lastH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
     primed = true
   }
 
