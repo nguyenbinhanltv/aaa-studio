@@ -83,6 +83,26 @@ try {
       const c = run(Math.round(5.2 * hz), 1 / hz);
       log["chain" + hz] = { ...c, charge: S.charge, marks: S.marks };
     }
+    // 1b. Dropped frames: a 0.1 s step every 10th frame. (Pause is the frame loop not calling
+    // tick at all, see loop() in src/main.ts; __qa.tick bypasses it.)
+    {
+      settle();
+      place(2.2);
+      S.life = 100000;
+      q.preview("chain");
+      const life0 = S.life;
+      let hits = 0,
+        life = S.life;
+      for (let i = 0; i < 360; i++) {
+        calm();
+        q.tick(i % 10 === 0 ? 0.1 : 1 / 60);
+        if (S.life < life) {
+          hits++;
+          life = S.life;
+        }
+      }
+      log.chainDrop = { hits, damage: life0 - life };
+    }
     // 2. Cancel gate: A1 then a second press k frames before / at / after A1 ends.
     log.gate = {};
     for (const early of [20, 10, 2, 0, -4]) {
@@ -97,10 +117,61 @@ try {
       });
       log.gate[early] = { pressedAt: total - early, a1Ends: total, a2Starts: started };
     }
+    // 2b. The same before / at / after test on the kit gates of E, C and B2: the follow-up press is
+    // an attack; nothing may start before the gate ("next"), a press inside the buffer must land.
+    log.gates = {};
+    for (const [first, key, setup] of [
+      ["Skill_Resonance", "E", () => (S.cd.E = 0)],
+      ["Dodge_Counter", "counter", null],
+      ["Eclipse_2", "eclipse", null],
+    ]) {
+      const next = { Skill_Resonance: 84, Dodge_Counter: 40, Eclipse_2: 38 }[first];
+      log.gates[first] = {};
+      for (const early of [20, 4, 0, -4]) {
+        settle();
+        place(2.2);
+        if (key === "eclipse") {
+          S.eclipse = 12;
+          S.combo = 1;
+          S.chain = 1;
+          q.preview("idle");
+          q.press("attack");
+          run(1);
+          let guard = 0;
+          while (S.state !== "Eclipse_2" && guard++ < 200) {
+            if (S.state === "Eclipse_1" && q.frame().p > 0.5) q.press("attack");
+            run(1);
+          }
+        } else if (key === "counter") q.preview("counter");
+        else {
+          setup?.();
+          q.press("E");
+        }
+        // Frames count the move's own clock (hit-stop holds it), as "next" does.
+        let gateAt = -1,
+          last = -1,
+          left = -1,
+          to = "";
+        run(220, 1 / 60, () => {
+          if (S.state === first) {
+            last = Math.round(S.elapsed * 60);
+            if (gateAt < 0 && last >= next - early) {
+              q.press("attack");
+              gateAt = last;
+            }
+          } else if (left < 0 && last >= 0) {
+            left = last;
+            to = S.state;
+          }
+        });
+        log.gates[first][early] = { pressedAt: gateAt, gate: next, left, to };
+      }
+    }
     // 3. Hồi Thực: pull back the clusters left by the chain.
     settle();
     place(2.2);
     S.life = 100000;
+    S.eclipse = 0;
     S.marks = 4;
     S.charge = 10;
     S.cd.F = 0;
@@ -120,8 +191,20 @@ try {
     log.eclipseChain = run(420);
     S.cd.E = 0;
     q.press("E");
-    log.nhat = run(90);
+    log.nhat = run(330);
     log.eclipseLeft = +S.eclipse.toFixed(2);
+    // Vặn Giờ: E again while the dial runs fires the remaining columns within 0.5 s.
+    S.eclipse = 12;
+    S.cd.E = 0;
+    q.press("E");
+    let twistAt = -1;
+    log.twist = run(160, 1 / 60, (i) => {
+      if (i === 75) {
+        q.press("E");
+        twistAt = S.life;
+      }
+    });
+    log.twistLeftAfter = S.dial ? S.dial.left : 0;
     // 5. Huyết Nhật: long take first, short (Held_Burst) after; +3000 inside Toàn Thực.
     settle();
     place(4);
@@ -167,6 +250,12 @@ try {
     assert.equal(c.hits, r.chain60.hits, hz + " Hz hit count");
   }
   assert.equal(r.chain60.hits, 13, "chain hits");
+  assert.equal(r.chainDrop.hits, 13, "chain hits with dropped frames");
+  for (const [move, g] of Object.entries(r.gates))
+    for (const [early, x] of Object.entries(g)) {
+      assert(x.left >= x.gate - 1, `${move} left at ${x.left} before its gate ${x.gate}`);
+      if (+early <= 4) assert(x.left <= x.gate + 6 && /Combo|Eclipse/.test(x.to), `${move} press ${early} early did not chain: ${JSON.stringify(x)}`);
+    }
   assert.equal(r.chain60.charge, 22, "chain Thực");
   assert.equal(r.chain60.marks, 4, "chain clusters");
   assert(r.recall.takes.includes("F") && r.recall.marks === 0, "recall");
@@ -174,6 +263,8 @@ try {
   assert(r.open.takes.includes("K") && r.open.eclipse > 10, "Khai Thực");
   for (const t of ["B1", "B2", "B3", "B4"]) assert(r.eclipseChain.takes.includes(t), "eclipse " + t);
   assert(r.nhat.takes.includes("N"), "Nhật Quỹ");
+  assert.equal(r.nhat.hits, 13, "Nhật Quỹ: main hit + 12 columns");
+  assert(r.twist.hits === 13 && r.twistLeftAfter === 0, "Vặn Giờ fires the rest within 0.5 s");
   assert(r.ultLong.takes.includes("R"), "long ult");
   assert.equal(r.ultLong.hits, 17, "long ult hits");
   // hit() adds its own crits and bonuses on top of the kit power.

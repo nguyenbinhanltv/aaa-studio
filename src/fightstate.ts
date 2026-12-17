@@ -62,4 +62,6 @@ export type FightState = {
   landed: boolean;
   /** Rin04: Hồi Thực in progress: clusters pulled so far of how many. */
   recall: { n: number; done: number; finished: boolean } | null;
+  /** Rin04: Nhật Quỹ's columns still to fire, seconds to the next, spacing, power factor. */
+  dial: { left: number; t: number; every: number; mul: number } | null;
 };

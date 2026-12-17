@@ -1,6 +1,6 @@
 import { freeLook } from './freelook';
 import { goldenGait,combo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
-import { KIT, RECALL, ECLIPSE } from "./rin04/kit";
+import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
 import { showcase, autopilot, install, PREROLL, type Rig } from "./showcase";
 import "./style.css";
 import {expressionClock} from "./portrait"
@@ -180,6 +180,7 @@ async function start() {
     ults: 0,
     landed: false,
     recall: null,
+    dial: null,
   };
   const stopFor = (name: string) => name === "Clash_Finisher" ? 0.14 : 0.07;
   // Cutscenes: the director owns the camera, letterbox, time scales and lighting
@@ -232,6 +233,7 @@ async function start() {
     held = false;
   // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
   let spin = 0;
+  let flashFrame = false;
   let serial = 0,
     cursor = 0,
     moveScale = 1,
@@ -552,6 +554,7 @@ async function start() {
     S.duration = S.combo = S.chain = 0;
     S.marks = S.eclipse = S.ults = 0;
     S.recall = null;
+    S.dial = null;
     rinMode.eclipse = false;
     yaw = 0.435;
     pitch = 0.102;
@@ -736,6 +739,31 @@ async function start() {
     mute();
     speaker(muted);
   };
+  // Display: "Giảm chớp" halves the white area and screen flashes (saved per origin).
+  const DISPLAY_KEY = "vesper_display_v1";
+  const display = { reduceFlash: false };
+  try {
+    Object.assign(display, JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "{}"));
+  } catch {}
+  const reduceBox = document.getElementById("reduceFlash") as HTMLInputElement | null;
+  if (reduceBox) {
+    reduceBox.checked = display.reduceFlash;
+    reduceBox.onchange = () => {
+      display.reduceFlash = reduceBox.checked;
+      localStorage.setItem(DISPLAY_KEY, JSON.stringify(display));
+    };
+  }
+  // At most 3 strong flashes a second, whatever asks for them (impact frames or the Rin04 stage).
+  const flashTimes: number[] = [];
+  let stageFlashOn = false;
+  function allowFlash(now: number) {
+    while (flashTimes.length && now - flashTimes[0] > 1) flashTimes.shift();
+    if (flashTimes.length >= 3) return false;
+    flashTimes.push(now);
+    return true;
+  }
+  const stageScreen = { dim: 1, flash: [0, 0, 0] as [number, number, number], invert: 0, blur: 0, at: [0.5, 0.5] as [number, number] };
+  const blurAtScreen = new V();
   // Audio Mix HUD sliders + dirty-checked status badge (persisted via localStorage).
   const volMaster = $("volMaster") as HTMLInputElement;
   const volBgm = $("volBgm") as HTMLInputElement;
@@ -886,7 +914,10 @@ async function start() {
   // Contact, VFX and the Studio cursor share the take's 60 Hz clock.
   function fire(event: ClipEvent) {
     if (event.name === "swing") {
-      playSlot(S.state === "Ultimate_Liberation" ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", 1, 1);
+      // Rin04: heavy swing for the heavy hit-stop tier, a darker pitch inside Toàn Thực.
+      const km = KIT[takeFor(S.state)],
+        heavy = km ? km.stop >= 0.075 : S.state === "Ultimate_Liberation";
+      playSlot(heavy ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", (heavy ? 0.97 : 1.04) * (S.eclipse > 0 ? 0.9 : 1), 1);
       return;
     }
     if (event.name !== "hit" || staged.has(S.state) || squad.active !== 0) return;
@@ -1091,8 +1122,15 @@ async function start() {
             ? Math.max(0, Math.min(distance() - 1.14, moved))
             : moved,
         );
-      if(S.state==="Jump")pos.y=.88*Math.sin(Math.PI*Math.min(1,p));
+      // Rin04's jump (JU) carries its height in the hips: the root stays on the floor.
       recallTick();
+      {
+        // Kit windows: Nguyệt Hoàn (E) frames 14-40 turn a blow aside, Khai Thực (K) is untouchable 6-60.
+        const take = takeFor(S.state),
+          f = S.elapsed * 60;
+        if ((take === "E" && f >= 14 && f <= 40) || (take === "K" && f >= 6 && f <= 60))
+          S.invincible = Math.max(S.invincible, 2 / 60);
+      }
       const events = clipInfo[S.state].events,
         token = serial;
       while (
@@ -1504,7 +1542,8 @@ async function start() {
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
     if (held) {
       hold += real;
-      if (hold >= 0.32 && (squad.active===1?party.ready():S.charge>=100)) {
+      // Rin04: holding the button is F too: Khai Thực when Thực is full, else Hồi Thực on the clusters.
+      if (hold >= 0.32 && (squad.active===1?party.ready():(S.charge>=100||S.marks>0)&&S.eclipse<=0)) {
         press("F");
         held = false;
       }
@@ -1515,9 +1554,20 @@ async function start() {
     // Toàn Thực runs out after 12 s.
     if (S.eclipse > 0 && (S.eclipse -= dt) <= 0) {
       S.eclipse = 0;
+      playSlot("sfx_eclipse_rush", 0.72, 0.5);
       notice("Toàn Thực ends");
     }
     rinMode.eclipse = S.eclipse > 0;
+    // Nhật Quỹ's columns fire on their own, one by one, wherever she goes.
+    if (S.dial && !boss.hold) {
+      S.dial.t -= dt;
+      while (S.dial && S.dial.t <= 0) {
+        if (distance() < KIT.N.range) hit(Math.round(DIAL.power * S.dial.mul), DIAL.guard, "", false, 0, 0.02);
+        playSlot("sfx_eclipse_drop", 1.35, 0.3);
+        if (--S.dial.left <= 0) S.dial = null;
+        else S.dial.t += S.dial.every;
+      }
+    }
     // Phase two quickens the construct's attack pattern.
     // The fox's colossal set-piece holds the clock; her lockdown speeds it up.
     defend(
@@ -1584,7 +1634,29 @@ async function start() {
     chest.getWorldPosition(chestAt);
     view(real, p, dt);
     party.lens()
-    native.present(camera);
+    {
+      // Rin04 stage: what the effects need from the fight, then the screen layer they ask for.
+      const st = native.stage;
+      st.ctx.foe.copy(target).setY(1.0);
+      st.ctx.landed = S.landed;
+      st.ctx.reduceFlash = display.reduceFlash;
+      st.ctx.base = hero.rotation.y - spin;
+      native.present(camera);
+      const sv = st.view,
+        now = performance.now() / 1000;
+      let fl = sv.flash * (display.reduceFlash ? 0.5 : 1);
+      const strong = fl > 0.35;
+      if (strong && !stageFlashOn && !allowFlash(now)) fl = 0.35;
+      stageFlashOn = strong;
+      stageScreen.dim = sv.dim;
+      stageScreen.flash = [fl * sv.flashC[0], fl * sv.flashC[1], fl * sv.flashC[2]];
+      stageScreen.invert = sv.invert * (display.reduceFlash ? 0.5 : 1);
+      stageScreen.blur = sv.blur;
+      if (sv.blurAt) {
+        blurAtScreen.copy(sv.blurAt).project(camera);
+        stageScreen.at = [blurAtScreen.x * 0.5 + 0.5, blurAtScreen.y * 0.5 + 0.5];
+      }
+    }
     $("hud").classList.toggle("billows",party.ultimate)
     const foxStage = fox?.selected === "fox" ? fox.stage : "off";
     const bgmStage =
@@ -1624,7 +1696,7 @@ async function start() {
       S.life,
       S.vib,
       S.hp,
-      squad.active===1?Math.min(squad.heart,squad.cadence):S.charge,
+      squad.active===1?Math.min(squad.heart,squad.cadence):S.eclipse>0?(S.eclipse/ECLIPSE.seconds)*100:S.charge,
       S.cd,
       boss.prompt > 0
         ? "F · FINISHER"
@@ -1634,7 +1706,11 @@ async function start() {
             ? S.parry
               ? "PARRY"
               : "DODGE"
-            : "",
+            : squad.active===0&&S.eclipse>0
+              ? "TOÀN THỰC " + Math.ceil(S.eclipse) + "s"
+              : squad.active===0&&S.marks>0
+                ? "CỤM ×" + S.marks
+                : "",
       squad.active===1?{energy:squad.energy,ready:party.ready(),context:squad.flight||party.ascendant}:undefined,
     );
     party.members[squad.active].hp=S.hp
@@ -1651,7 +1727,13 @@ async function start() {
         rate: slowmo,
       });
     }
-    if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure);
+    // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
+    if (S.flash > 0 && !flashFrame) {
+      if (!allowFlash(performance.now() / 1000)) S.flash = 0;
+      else if (display.reduceFlash) S.flash = Math.min(S.flash, 1);
+    }
+    flashFrame = S.flash > 0;
+    if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
     if (S.flash > 0) S.flash--;
   }
   // Touch every clip once so the mixer has bound all tracks before play starts.

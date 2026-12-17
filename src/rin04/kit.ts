@@ -31,7 +31,8 @@ export const KIT: Record<string, Move> = {
   A3: { clip: "A3", wind: 12, hits: [[200, 2], [200, 2], [200, 2], [200, 2], [900, 8]], range: 4, gain: 5, mark: 2, stop: L },
   A4: { clip: "A4", wind: 10, hits: [[600, 7], [700, 7]], range: 3.6, gain: 4, mark: 1, stop: L },
   A5: { clip: "A5", wind: 14, hits: [[1100, 11], [1300, 13]], range: 4, gain: 5, mark: 0, stop: H },
-  E: { clip: "E", wind: 14, next: 84, hits: [[1200, 9], [3000, 21]], range: 5, gain: 12, mark: 2, stop: H },
+  // E deals damage within 3 m (milestone 4 decision; the 2.6H ring is only the marker).
+  E: { clip: "E", wind: 14, next: 84, hits: [[1200, 9], [3000, 21]], range: 3, gain: 12, mark: 2, stop: H },
   F: { clip: "F", wind: 8, next: 62, hits: [], range: 9, gain: 0, mark: 0, stop: 0.02 },
   K: { clip: "K", wind: 12, next: 66, hits: [[1800, 18]], range: 5, gain: 0, mark: 0, stop: H },
   B1: { clip: "B1", wind: 6, next: 34, hits: [[650, 6], [650, 6]], range: 4.5, gain: 0, mark: 0, stop: L },
@@ -61,3 +62,6 @@ export const KIT: Record<string, Move> = {
 /** Hồi Thực: per cluster 420 power, 3 Thực; the pull ends on a 700/6 hit. */
 export const RECALL = { power: 420, gain: 3, first: 24, every: 3, last: 52, finish: [700, 6] as [number, number] };
 export const ECLIPSE = { seconds: 12, ultBonus: 3000 };
+/** Nhật Quỹ's dial: 12 columns, one every 20 frames from the main hit (one turn in 4 s);
+ *  E again (Vặn Giờ) fires the rest within 0.5 s, 15% stronger. */
+export const DIAL = { columns: 12, power: 320, guard: 2, every: 20 / 60, start: 40 / 60, twist: 0.5, boost: 1.15 };

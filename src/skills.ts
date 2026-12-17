@@ -4,7 +4,7 @@ import { type impactKit } from "./impact";
 import { type team } from "./team";
 import { type Action, type Result, BUFFER } from "./fightstate";
 import { combo, eclipseCombo, contactPhase, takeFor, pull, mode as rinMode } from "./rin04/motion";
-import { ECLIPSE } from "./rin04/kit";
+import { ECLIPSE, DIAL } from "./rin04/kit";
 const VIOLET = "#a62053";
 import { type combat } from "./combat";
 import { type actors, clipInfo, dodges, reach, type Pose } from "./actors";
@@ -87,7 +87,21 @@ export function skills(ctx: SkillsCtx) {
     ) {
       aim();
       begin("Parry_Deflect");
+      const before = S.charge;
       parried();
+      // Rin04 kit: Khóa Nguyệt gives 15 Thực and the next press goes straight into A4.
+      S.charge = Math.min(100, before + 15);
+      S.counter = 0;
+      S.riposte = false;
+      S.combo = 3;
+      S.chain = S.duration + 0.68;
+      return "ok";
+    }
+    // Rin04 kit: a click in the air is Nhật Lạc.
+    if (S.state === "Jump" && S.elapsed > 0.08) {
+      aim();
+      begin("Jump_Attack");
+      S.chain = 0;
       return "ok";
     }
     if (S.duration) {
@@ -131,6 +145,15 @@ export function skills(ctx: SkillsCtx) {
     // The finisher prompt takes F or E, whatever they would otherwise do.
     if ((k === "F" || k === "E") && boss.finisher()) return "ok";
     if (S.state === "Ultimate_Liberation") return "busy";
+    // Vặn Giờ: E while Nhật Quỹ's dial still runs fires the rest within 0.5 s, 15% stronger.
+    if (k === "E" && S.dial && S.dial.mul === 1) {
+      S.dial.every = DIAL.twist / S.dial.left;
+      S.dial.t = Math.min(S.dial.t, S.dial.every);
+      S.dial.mul = DIAL.boost;
+      playSlot("sfx_eclipse_rush", 1.25, 0.6);
+      notice("Vặn Giờ");
+      return "ok";
+    }
     if (S.cd[k]) return S.cd[k] <= BUFFER ? "busy" : "no";
     if (k === "Q") {
       // Echo is a party action and does not interrupt the native take.
@@ -217,7 +240,10 @@ export function skills(ctx: SkillsCtx) {
       if (committed()) return "busy";
       aim();
       if (k === "E") {
-        if (S.eclipse > 0) begin("Eclipse_Skill");
+        if (S.eclipse > 0) {
+          begin("Eclipse_Skill");
+          S.dial = { left: DIAL.columns, t: DIAL.start + DIAL.every, every: DIAL.every, mul: 1 };
+        }
         else
           begin(
             "Skill_Resonance",
@@ -233,7 +259,6 @@ export function skills(ctx: SkillsCtx) {
           begin("Eclipse_Open");
           S.eclipse = ECLIPSE.seconds;
           rinMode.eclipse = true;
-          S.invincible = Math.max(S.invincible, 54 / 60);
           playSlot("sfx_eclipse_drop", 1, 1);
           notice("Toàn Thực");
         } else if (S.marks > 0) {
