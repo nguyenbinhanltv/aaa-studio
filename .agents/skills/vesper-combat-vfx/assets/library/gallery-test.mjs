@@ -28,12 +28,19 @@ try {
   const ids = await p
     .locator("nav button")
     .evaluateAll((bs) => bs.map((b) => b.id));
-  assert.equal(ids.length, 17);
+  assert.equal(new Set(ids).size, 98);
+  await p.fill("#search", "impact-frame");
+  assert.equal(await p.locator("nav button:visible").count(), 2);
+  await p.fill("#search", "");
+  await p.selectOption("#category", "screen");
+  assert.equal(await p.locator("nav button:visible").count(), 2);
+  await p.selectOption("#category", "");
   for (const id of ids) {
     const result = await p.evaluate((id) => {
       const el = document.getElementById(id),
         time = document.getElementById("time");
       el.click();
+      document.getElementById("grid").checked = id !== "comic-ink-arcs";
       document.getElementById("replay").click();
       const t = time.value;
       const gl = document.querySelector("canvas").getContext("webgl2");
@@ -63,7 +70,12 @@ try {
       );
       let bright = 0;
       for (let i = 0; i < pixels.length; i += 4)
-        if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 99) bright++;
+        if (
+          id === "comic-ink-arcs"
+            ? pixels[i] < 100
+            : Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 99
+        )
+          bright++;
       return {
         t,
         bright,

@@ -1,8 +1,788 @@
 {
-  "contentVersion": "1e53cdeeea5c9e7e98d9dd80b9c031ac725e20f60a3d1a1b833b80527a0333fc",
+  "contentVersion": "203b64a58540d6e7f56258c96ee709a0f97f347d881c3dba5e217d47e5dfbf17",
   "license": "MIT; preserve the license notices embedded in every downloaded module.",
   "three": "0.187.0",
   "assets": [
+    {
+      "id": "fireball",
+      "name": "Blazing Fireball",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/fireball/",
+      "sha256": "fe3081b4d82770c54f2e0cfc947f38db5d62e0ef0ae033a8f24cb6729a84a0ff",
+      "url": "https://00gamedevs.com/downloads/effects/fireball.js"
+    },
+    {
+      "id": "plasma-bolt",
+      "name": "Plasma Dart",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/plasma-bolt/",
+      "sha256": "c7363bbf461d0441ac6632cc77fb0fac73d52823fa83f0ead0d12ce93e8fc7a2",
+      "url": "https://00gamedevs.com/downloads/effects/plasma-bolt.js"
+    },
+    {
+      "id": "ice-shard",
+      "name": "Frostcrystal Dart",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/ice-shard/",
+      "sha256": "1e4435794dfacfaea3852ca748dc14f6440d17ad1112ebba46c84913ceb02861",
+      "url": "https://00gamedevs.com/downloads/effects/ice-shard.js"
+    },
+    {
+      "id": "arcane-missile",
+      "name": "Runic Crystal Missiles",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/arcane-missile/",
+      "sha256": "ced2ec19df19aebe4ea93cd42279afeea55dce8cfa9017f8e147dc552617e0bf",
+      "url": "https://00gamedevs.com/downloads/effects/arcane-missile.js"
+    },
+    {
+      "id": "continuous-beam",
+      "name": "Threadwoven Beam",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/continuous-beam/",
+      "sha256": "339a746961c4eb6f6c26ef16ef144021caa6c18c54ba2b6485f520abb424051d",
+      "url": "https://00gamedevs.com/downloads/effects/continuous-beam.js"
+    },
+    {
+      "id": "pulse-beam",
+      "name": "Ringpulse Ray",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/pulse-beam/",
+      "sha256": "6b980dd02530c4f38c80ec23eb6b38633b6bc78078c06f0c5fea956287c39fad",
+      "url": "https://00gamedevs.com/downloads/effects/pulse-beam.js"
+    },
+    {
+      "id": "charged-beam",
+      "name": "Charged Light Cannon",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/charged-beam/",
+      "sha256": "4b32b2d2e344e1f0b032f380c2b597f92491c4b359e3e5056a7b7649a903b026",
+      "url": "https://00gamedevs.com/downloads/effects/charged-beam.js"
+    },
+    {
+      "id": "arc-ray",
+      "name": "Forked Lightning Stream",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/arc-ray/",
+      "sha256": "3d8ed333daa8af8bfc3932c5e462c847f298fdbc781b745d9cc4f30338943afd",
+      "url": "https://00gamedevs.com/downloads/effects/arc-ray.js"
+    },
+    {
+      "id": "healing-field",
+      "name": "Healing Sigil",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/healing-field/",
+      "sha256": "9e63dbcee743b22dcc7d5e5a200a1d55b6ea60c55e6c971cce3e6660c6db3696",
+      "url": "https://00gamedevs.com/downloads/effects/healing-field.js"
+    },
+    {
+      "id": "burning-ground",
+      "name": "Flame-Etched Ground",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/burning-ground/",
+      "sha256": "be7066be763daef65dcade042f65e23bee4a0c397075228f5a20a153cac6b64a",
+      "url": "https://00gamedevs.com/downloads/effects/burning-ground.js"
+    },
+    {
+      "id": "frost-field",
+      "name": "Sixfold Frost Sigil",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/frost-field/",
+      "sha256": "10ed9730655fc7c4556d5e57604962788098927fee8632d9fff667a9e03ae830",
+      "url": "https://00gamedevs.com/downloads/effects/frost-field.js"
+    },
+    {
+      "id": "magic-barrier",
+      "name": "Runic Mesh Barrier",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/magic-barrier/",
+      "sha256": "63d4eee8e1e1159c26d151c041e2d4657cebb6beae84a598edc3fb8f6c53d680",
+      "url": "https://00gamedevs.com/downloads/effects/magic-barrier.js"
+    },
+    {
+      "id": "fire-explosion",
+      "name": "White-Hot Fireburst",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.54,
+      "page": "https://00gamedevs.com/en/effects/fire-explosion/",
+      "sha256": "0c6580ed465b311f617927cfbccde3a2378729f3a50d80c65a90aafb6531e260",
+      "url": "https://00gamedevs.com/downloads/effects/fire-explosion.js"
+    },
+    {
+      "id": "energy-burst",
+      "name": "Lightning Arc Burst",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.54,
+      "page": "https://00gamedevs.com/en/effects/energy-burst/",
+      "sha256": "39f6cbe53f3391739c4a53a89bda1b09a68817ac5ae05cbb30589e1b40a28fe6",
+      "url": "https://00gamedevs.com/downloads/effects/energy-burst.js"
+    },
+    {
+      "id": "shockwave",
+      "name": "Dust-Raising Shockwave",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.54,
+      "page": "https://00gamedevs.com/en/effects/shockwave/",
+      "sha256": "780897f80b72180495a750e4ad24393f8dd3550fd8e44f1f91bd4e20be4306b0",
+      "url": "https://00gamedevs.com/downloads/effects/shockwave.js"
+    },
+    {
+      "id": "ice-shatter",
+      "name": "Shattering Frostburst",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.54,
+      "page": "https://00gamedevs.com/en/effects/ice-shatter/",
+      "sha256": "8ac404ad815b906c0d85fc7c2db02c0fcbf6d5d302b2cee8c7d1b0c18219509e",
+      "url": "https://00gamedevs.com/downloads/effects/ice-shatter.js"
+    },
+    {
+      "id": "wind-vortex",
+      "name": "Leaf-Swept Vortex",
+      "category": "vortex",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/wind-vortex/",
+      "sha256": "341c7066de4f6a4e55f3adf07ddbf78d25c95641656f259f6f02533fbc43f16c",
+      "url": "https://00gamedevs.com/downloads/effects/wind-vortex.js"
+    },
+    {
+      "id": "dust-devil",
+      "name": "Sand-Swept Vortex",
+      "category": "vortex",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/dust-devil/",
+      "sha256": "6e3c2faef3605046947aa944658180c79f7c59a6a9e554d58e35fc8d46b4b32d",
+      "url": "https://00gamedevs.com/downloads/effects/dust-devil.js"
+    },
+    {
+      "id": "fire-vortex",
+      "name": "Flame-Swept Vortex",
+      "category": "vortex",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/fire-vortex/",
+      "sha256": "80f5e34fa52b4ed907008aa5cb15601d2261577ca32fafc38503a42ff1743433",
+      "url": "https://00gamedevs.com/downloads/effects/fire-vortex.js"
+    },
+    {
+      "id": "energy-vortex",
+      "name": "Runic Ring Vortex",
+      "category": "vortex",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/energy-vortex/",
+      "sha256": "6376f5f2484badae8bd58143d82d109e844d945c99ef28fab8f1e1dfccf06a40",
+      "url": "https://00gamedevs.com/downloads/effects/energy-vortex.js"
+    },
+    {
+      "id": "smoke-column",
+      "name": "Billowing Smoke Column",
+      "category": "smoke",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/smoke-column/",
+      "sha256": "96046754aa39e104655f947d42c66d8de43c8f3ace2b6d2bf8a9f812f887f164",
+      "url": "https://00gamedevs.com/downloads/effects/smoke-column.js"
+    },
+    {
+      "id": "ground-fog",
+      "name": "Ground-Hugging Mist",
+      "category": "smoke",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/ground-fog/",
+      "sha256": "43a04bd567b33056edaf721532d5495264ed8ea72e5580a654b991dea5d7cffd",
+      "url": "https://00gamedevs.com/downloads/effects/ground-fog.js"
+    },
+    {
+      "id": "steam-jet",
+      "name": "Rising Steam Jet",
+      "category": "smoke",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/steam-jet/",
+      "sha256": "a69cf95b6b92cf23849b48dfa90a03529cbabd3384a927d0abb499394700d2c2",
+      "url": "https://00gamedevs.com/downloads/effects/steam-jet.js"
+    },
+    {
+      "id": "smoke-puff",
+      "name": "Dispersing Smoke Puff",
+      "category": "smoke",
+      "origin": null,
+      "seconds": 1.925,
+      "page": "https://00gamedevs.com/en/effects/smoke-puff/",
+      "sha256": "14dfbc44e8d38e698c15444d07da44b506fc7675251cb303fafe260220505fac",
+      "url": "https://00gamedevs.com/downloads/effects/smoke-puff.js"
+    },
+    {
+      "id": "flame-surge",
+      "name": "Surging Flame Tide",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.65,
+      "page": "https://00gamedevs.com/en/effects/flame-surge/",
+      "sha256": "fed611406ce1abfad3df2f91527a6b3c1dedb38209f7288a3548568a9f041cce",
+      "url": "https://00gamedevs.com/downloads/effects/flame-surge.js"
+    },
+    {
+      "id": "frost-wheel",
+      "name": "Crystal-Toothed Ice Wheel",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/frost-wheel/",
+      "sha256": "6dd05bd047294847059051cc982fdde235233c84a637f95cde177d9fd471481f",
+      "url": "https://00gamedevs.com/downloads/effects/frost-wheel.js"
+    },
+    {
+      "id": "arcane-matrix",
+      "name": "Floating Rune Matrix",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/arcane-matrix/",
+      "sha256": "b91f69829494cc2c8d5b736ef928ece6cd93d9634ed0b5f5cb5869b23d5b5b1a",
+      "url": "https://00gamedevs.com/downloads/effects/arcane-matrix.js"
+    },
+    {
+      "id": "thunder-strike",
+      "name": "Vortex Lightning Strike",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.43,
+      "page": "https://00gamedevs.com/en/effects/thunder-strike/",
+      "sha256": "8abd775f05004aa3302bd48e4a02c26bcad38a82a88ce9aec6009b9f7e4cdaa6",
+      "url": "https://00gamedevs.com/downloads/effects/thunder-strike.js"
+    },
+    {
+      "id": "radiant-beam",
+      "name": "Solar Halo Beam",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/radiant-beam/",
+      "sha256": "6a1f8ee7ef5ae96d055d4c4faa16997392470ab9be8a911b871b86165151ed12",
+      "url": "https://00gamedevs.com/downloads/effects/radiant-beam.js"
+    },
+    {
+      "id": "binding-curse",
+      "name": "Hooked Binding Sigil",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/binding-curse/",
+      "sha256": "e6ab23b4074c1c05b4e80d1b974fc6861cfc403780cdb3c6c2a421c02a3b830b",
+      "url": "https://00gamedevs.com/downloads/effects/binding-curse.js"
+    },
+    {
+      "id": "thorn-crown",
+      "name": "Thornvine Blossom Crown",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/thorn-crown/",
+      "sha256": "c235036f5c4768379876496fa1003548e2dcb46485c5270cd1bb9157f4711504",
+      "url": "https://00gamedevs.com/downloads/effects/thorn-crown.js"
+    },
+    {
+      "id": "shadow-glaive",
+      "name": "Afterimage Glaive",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/shadow-glaive/",
+      "sha256": "971b2a69089cee0f1b85068e36a182ea1a03b60f433e130d87e6212469b534a2",
+      "url": "https://00gamedevs.com/downloads/effects/shadow-glaive.js"
+    },
+    {
+      "id": "tidal-surge",
+      "name": "Breaking Tidal Surge",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.76,
+      "page": "https://00gamedevs.com/en/effects/tidal-surge/",
+      "sha256": "f9360ecd668ca298c336992914fab32334175fa6dc915a78d16f5e2e5f8451fa",
+      "url": "https://00gamedevs.com/downloads/effects/tidal-surge.js"
+    },
+    {
+      "id": "quicksand-seal",
+      "name": "Sand-Gathering Sigil",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/quicksand-seal/",
+      "sha256": "35c353482c441ff7c0a6a0a21502286f8d04a8589b807f3bd2be7e9361669a9c",
+      "url": "https://00gamedevs.com/downloads/effects/quicksand-seal.js"
+    },
+    {
+      "id": "astral-convergence",
+      "name": "Astral Ring Detonation",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.87,
+      "page": "https://00gamedevs.com/en/effects/astral-convergence/",
+      "sha256": "f563c880e3847076f2e12b65910e784f94432ec3a2ec92a355975ebe16c59004",
+      "url": "https://00gamedevs.com/downloads/effects/astral-convergence.js"
+    },
+    {
+      "id": "spiral-gale",
+      "name": "Spiraling Wind Spear",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/spiral-gale/",
+      "sha256": "b67e282a05975181aad27a9585da34df5341ed3017670b18292bcbe567093e93",
+      "url": "https://00gamedevs.com/downloads/effects/spiral-gale.js"
+    },
+    {
+      "id": "venom-pool",
+      "name": "Bubbling Venom Sigil",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/venom-pool/",
+      "sha256": "49db3aff545a972084b18af859e589a1f816e01b4e7885bf4f3777903e8cf4a4",
+      "url": "https://00gamedevs.com/downloads/effects/venom-pool.js"
+    },
+    {
+      "id": "magma-fissure",
+      "name": "Molten Vein Fissure",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1,
+      "page": "https://00gamedevs.com/en/effects/magma-fissure/",
+      "sha256": "69411cf579a77fc3864e644b2e09d159a905b8d8dd4f56a52e94b13ede4227a0",
+      "url": "https://00gamedevs.com/downloads/effects/magma-fissure.js"
+    },
+    {
+      "id": "prism-guard",
+      "name": "Prismatic Crystal Bulwark",
+      "category": "shield",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/prism-guard/",
+      "sha256": "e01121af65c905457bc03f6ea73044a37f0c133d64df1bc17a3d0d973839c650",
+      "url": "https://00gamedevs.com/downloads/effects/prism-guard.js"
+    },
+    {
+      "id": "prism-parry",
+      "name": "Prismatic Crystal Block",
+      "category": "shield",
+      "origin": null,
+      "seconds": 1,
+      "page": "https://00gamedevs.com/en/effects/prism-parry/",
+      "sha256": "2401a1f9effeaa0b7336c5fceabd40e42f8a7c8a89c701f2b3836bdc5edd8a2a",
+      "url": "https://00gamedevs.com/downloads/effects/prism-parry.js"
+    },
+    {
+      "id": "astral-gate",
+      "name": "Gate of Astral Tracery",
+      "category": "portal",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/astral-gate/",
+      "sha256": "5b049aca9598fea56eae12ee3be598241bbb00d4de82bbf2956ca9b96840180c",
+      "url": "https://00gamedevs.com/downloads/effects/astral-gate.js"
+    },
+    {
+      "id": "soul-siphon",
+      "name": "Dark Energy Siphon",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/soul-siphon/",
+      "sha256": "77618927d42f84961c63891dee09db3a100162c46af61159f04bd2d813de8efa",
+      "url": "https://00gamedevs.com/downloads/effects/soul-siphon.js"
+    },
+    {
+      "id": "revival-bloom",
+      "name": "Vitality Blossom",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.21,
+      "page": "https://00gamedevs.com/en/effects/revival-bloom/",
+      "sha256": "8a628f46188bb85273552aa6debbe691dd1679e6fb45c2179d7a79939cbe71ab",
+      "url": "https://00gamedevs.com/downloads/effects/revival-bloom.js"
+    },
+    {
+      "id": "frost-lance-rain",
+      "name": "Falling Frost Spear Array",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.32,
+      "page": "https://00gamedevs.com/en/effects/frost-lance-rain/",
+      "sha256": "e99c0029f7ed9457c98edbba1c324af38941985544c266ecdbc3d4c1689032f5",
+      "url": "https://00gamedevs.com/downloads/effects/frost-lance-rain.js"
+    },
+    {
+      "id": "venom-stream",
+      "name": "Corrosive Venom Jet",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/venom-stream/",
+      "sha256": "32778af3deeeb7805d40c18361c5d351f3e8f8d0683acd00aca37923505dc41f",
+      "url": "https://00gamedevs.com/downloads/effects/venom-stream.js"
+    },
+    {
+      "id": "painterly-grass",
+      "name": "Windswept Meadow",
+      "category": "environment",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/painterly-grass/",
+      "sha256": "7d8af473fde02c97bd8f8020d0c3900c16f7629d026e43397a41ebac0f6f2159",
+      "url": "https://00gamedevs.com/downloads/effects/painterly-grass.js"
+    },
+    {
+      "id": "dimensional-rend",
+      "name": "Rift-Shattering Slashes",
+      "category": "area",
+      "origin": null,
+      "seconds": 2.6,
+      "page": "https://00gamedevs.com/en/effects/dimensional-rend/",
+      "sha256": "2528e2fcf5ca7f8521b29dc258a65d17b1b91ccf0c20d6093903742802f056db",
+      "url": "https://00gamedevs.com/downloads/effects/dimensional-rend.js"
+    },
+    {
+      "id": "black-hole",
+      "name": "Luminous Vortex Black Hole",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/black-hole/",
+      "sha256": "12f10b854f8afe4e6b086d428fa96c787b60fd4375decb35c0652a3f8fd37c60",
+      "url": "https://00gamedevs.com/downloads/effects/black-hole.js"
+    },
+    {
+      "id": "azure-sweep",
+      "name": "Azure Blade Sweep",
+      "category": "area",
+      "origin": null,
+      "seconds": 1,
+      "page": "https://00gamedevs.com/en/effects/azure-sweep/",
+      "sha256": "ec1fe8909a81fff5eab804b7b01fd19c33ed03dc0c2c86cb73dac79801de55b2",
+      "url": "https://00gamedevs.com/downloads/effects/azure-sweep.js"
+    },
+    {
+      "id": "weapon-smear",
+      "name": "Gleaming Blade Trail",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/weapon-smear/",
+      "sha256": "dccd1ee0a102d4ee93efe50ea5cd0545423eb59fcccdada0d04590ebc7fa3adb",
+      "url": "https://00gamedevs.com/downloads/effects/weapon-smear.js"
+    },
+    {
+      "id": "spatial-sweep",
+      "name": "Riftblade Sweep",
+      "category": "area",
+      "origin": null,
+      "seconds": 1,
+      "page": "https://00gamedevs.com/en/effects/spatial-sweep/",
+      "sha256": "cb4f5d28c37fd84c569ae81c113beb504472b120609176ecd7e5973a918082ba",
+      "url": "https://00gamedevs.com/downloads/effects/spatial-sweep.js"
+    },
+    {
+      "id": "spatial-smear",
+      "name": "Riftblade Trail",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/spatial-smear/",
+      "sha256": "b2fc5a0570efd18d3ba4d86c71bf4f611bbb12e53c8a46f5c22de46014c8dde4",
+      "url": "https://00gamedevs.com/downloads/effects/spatial-smear.js"
+    },
+    {
+      "id": "darkchain-detonation",
+      "name": "Darkchain Sigil Rupture",
+      "category": "area",
+      "origin": null,
+      "seconds": 1.8,
+      "page": "https://00gamedevs.com/en/effects/darkchain-detonation/",
+      "sha256": "1a8373ada8cceaaafe4c3327fb4b8f100664131a924782445dde86758d2c6d33",
+      "url": "https://00gamedevs.com/downloads/effects/darkchain-detonation.js"
+    },
+    {
+      "id": "electric-magic-arrow-strike",
+      "name": "Golden-Bladed Lightning Arrow",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/electric-magic-arrow-strike/",
+      "sha256": "1f6da34782cb0ade2a487fd61ea9e3997c3066585b7c3d69bc38046d486d07f5",
+      "url": "https://00gamedevs.com/downloads/effects/electric-magic-arrow-strike.js"
+    },
+    {
+      "id": "golden-chain-rain",
+      "name": "Golden Chain Rain",
+      "category": "area",
+      "origin": null,
+      "seconds": 1.45,
+      "page": "https://00gamedevs.com/en/effects/golden-chain-rain/",
+      "sha256": "0223c7b6ea716acb65155b88a137da710b8b708d541dc0c4f648d3d7a252e29d",
+      "url": "https://00gamedevs.com/downloads/effects/golden-chain-rain.js"
+    },
+    {
+      "id": "billowing-airburst",
+      "name": "Billowing Airburst",
+      "category": "burst",
+      "origin": null,
+      "seconds": 1.95,
+      "page": "https://00gamedevs.com/en/effects/billowing-airburst/",
+      "sha256": "bae274bb9426cfb7abc599b0578c885742cff0d7effdfba15cbd5467f32aaed7",
+      "url": "https://00gamedevs.com/downloads/effects/billowing-airburst.js"
+    },
+    {
+      "id": "spell-indicator-circle",
+      "name": "Red Circle Spell Indicator",
+      "category": "area",
+      "origin": "circle-center",
+      "seconds": 2,
+      "page": "https://00gamedevs.com/en/effects/spell-indicator-circle/",
+      "sha256": "1f4d1f287ce9887e7656198541edaf4dee4680588b49ec9a34ef7b7fd4b7644a",
+      "url": "https://00gamedevs.com/downloads/effects/spell-indicator-circle.js"
+    },
+    {
+      "id": "spell-indicator-sector",
+      "name": "Red Sector Spell Indicator",
+      "category": "area",
+      "origin": "sector-apex",
+      "seconds": 2,
+      "page": "https://00gamedevs.com/en/effects/spell-indicator-sector/",
+      "sha256": "aa0f1fe63d5c62986837583f5909b7bc153b7797accccc4352a0b772cd91a7fa",
+      "url": "https://00gamedevs.com/downloads/effects/spell-indicator-sector.js"
+    },
+    {
+      "id": "spell-indicator-rectangle",
+      "name": "Red Rectangle Spell Indicator",
+      "category": "area",
+      "origin": "rectangle-center",
+      "seconds": 2,
+      "page": "https://00gamedevs.com/en/effects/spell-indicator-rectangle/",
+      "sha256": "96a957c4d4b4253f42c6411044563098b9a0115c804c17d2506088ccd4921c8a",
+      "url": "https://00gamedevs.com/downloads/effects/spell-indicator-rectangle.js"
+    },
+    {
+      "id": "sacred-relic-descent",
+      "name": "Sacred Relic Descent",
+      "category": "area",
+      "origin": "ground-impact-center",
+      "seconds": 3.0,
+      "page": "https://00gamedevs.com/en/effects/sacred-relic-descent/",
+      "sha256": "54fd3ffa39d16a4599cb16d4eb169d1d729d71c77779beb32a865d4d73fb2222",
+      "url": "https://00gamedevs.com/downloads/effects/sacred-relic-descent.js"
+    },
+    {
+      "id": "impact-frame",
+      "name": "Impact Frame",
+      "category": "screen",
+      "origin": null,
+      "seconds": 1,
+      "page": "https://00gamedevs.com/en/effects/impact-frame/",
+      "sha256": "047f1e2b5f8bd28140b6c75d4b0888451c7db8409eacf5ea845657503023c37e",
+      "url": "https://00gamedevs.com/downloads/effects/impact-frame.js"
+    },
+    {
+      "id": "verdant-restoration",
+      "name": "Verdant Restoration",
+      "category": "area",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/verdant-restoration/",
+      "sha256": "245234e9815f2434071c978cb4ce9ecbd22b4fdde6add5753e9dd79f199fe388",
+      "url": "https://00gamedevs.com/downloads/effects/verdant-restoration.js"
+    },
+    {
+      "id": "aegis-weave",
+      "name": "Aegis Weave",
+      "category": "shield",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/aegis-weave/",
+      "sha256": "32a26f0677784c22b048c5267ebc345cf05eb4b4b55e179d2a48f419bb1e65db",
+      "url": "https://00gamedevs.com/downloads/effects/aegis-weave.js"
+    },
+    {
+      "id": "sustained-arc",
+      "name": "Sustained Arc",
+      "category": "beam",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/sustained-arc/",
+      "sha256": "9e2181f7c4c535c231ab69366605189a90776d1559e0386300ad82e0b5cf76c7",
+      "url": "https://00gamedevs.com/downloads/effects/sustained-arc.js"
+    },
+    {
+      "id": "starblade-cataclysm",
+      "name": "Starblade Cataclysm",
+      "category": "beam",
+      "origin": "sword-bottom-center",
+      "seconds": 21,
+      "page": "https://00gamedevs.com/en/effects/starblade-cataclysm/",
+      "sha256": "89213787f21465008fc5f3992c437461906692b25d8ecaa51d3600578f4b2647",
+      "url": "https://00gamedevs.com/downloads/effects/starblade-cataclysm.js"
+    },
+    {
+      "id": "starblade-explosion",
+      "name": "Starfire Explosion",
+      "category": "burst",
+      "origin": "ground-impact-center",
+      "seconds": 2.15,
+      "page": "https://00gamedevs.com/en/effects/starblade-explosion/",
+      "sha256": "47e54ab7530e1bef6ba71f5e13c3169a061955f9f773eab91613f1d0373c81f1",
+      "url": "https://00gamedevs.com/downloads/effects/starblade-explosion.js"
+    },
+    {
+      "id": "interactive-ground-fog",
+      "name": "Interactive Ground Fog",
+      "category": "smoke",
+      "origin": null,
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/interactive-ground-fog/",
+      "sha256": "8818728a6b36ccf211eb5aa7f5139487676c7f6c4a199d91af64f0ca32983084",
+      "url": "https://00gamedevs.com/downloads/effects/interactive-ground-fog.js"
+    },
+    {
+      "id": "rolling-fireburst",
+      "name": "Rolling Flame Burst",
+      "category": "burst",
+      "origin": "ground-impact-center",
+      "seconds": 2.15,
+      "page": "https://00gamedevs.com/en/effects/rolling-fireburst/",
+      "sha256": "1e75685eb5ac3f3a12a6dd27a3bfe609644b5059bd10717165e3090de1e83e70",
+      "url": "https://00gamedevs.com/downloads/effects/rolling-fireburst.js"
+    },
+    {
+      "id": "comic-ink-arcs",
+      "name": "Comic Ink Arcs",
+      "category": "burst",
+      "origin": "arc-center",
+      "seconds": 0.78,
+      "page": "https://00gamedevs.com/en/effects/comic-ink-arcs/",
+      "sha256": "049e853cdee7458eb444fb340d56cf9a80ab29645eb940d11e3166232f67fbc1",
+      "url": "https://00gamedevs.com/downloads/effects/comic-ink-arcs.js"
+    },
+    {
+      "id": "ice-lance-study",
+      "name": "Ice Lance",
+      "category": "projectile",
+      "origin": null,
+      "seconds": 4.35,
+      "page": "https://00gamedevs.com/en/effects/ice-lance-study/",
+      "sha256": "c97602e96f6e64d539f46860a57f7f813cc3950566622b731b8bb9a7bb9fc38a",
+      "url": "https://00gamedevs.com/downloads/effects/ice-lance-study.js"
+    },
+    {
+      "id": "ice-shield-study",
+      "name": "Crystal Ice Shield",
+      "category": "shield",
+      "origin": null,
+      "seconds": 4.8,
+      "page": "https://00gamedevs.com/en/effects/ice-shield-study/",
+      "sha256": "15902e660db9baa4a2f7295a3e4cf16096bdd42ed812918f130e0f0e08e60cfb",
+      "url": "https://00gamedevs.com/downloads/effects/ice-shield-study.js"
+    },
+    {
+      "id": "ground-freeze-study",
+      "name": "Ground Ice Eruption",
+      "category": "area",
+      "origin": null,
+      "seconds": 5.2,
+      "page": "https://00gamedevs.com/en/effects/ground-freeze-study/",
+      "sha256": "4c2411bfa7e11e1a37573159dcce7ab5f5b5f4ecc50cb9dcbbec4a5d25ce171f",
+      "url": "https://00gamedevs.com/downloads/effects/ground-freeze-study.js"
+    },
+    {
+      "id": "anime-flame-shield",
+      "name": "Anime Flame Flow",
+      "category": "beam",
+      "origin": "fixed-local-nozzle-and-targets",
+      "seconds": 4,
+      "page": "https://00gamedevs.com/en/effects/anime-flame-shield/",
+      "sha256": "1e2214db165d006ea4466c90c97d11c80324e7bf50ae520e5e2a21a992a8cfd7",
+      "url": "https://00gamedevs.com/downloads/effects/anime-flame-shield.js"
+    },
+    {
+      "id": "ice-pillar-skill",
+      "name": "Ice Pillar Skill",
+      "category": "area",
+      "origin": null,
+      "seconds": 3.416666666666667,
+      "page": "https://00gamedevs.com/en/effects/ice-pillar-skill/",
+      "sha256": "29ed6e82bcce0f5da95cc974675916b13b9bd51475de49ee9757b7af76465522",
+      "url": "https://00gamedevs.com/downloads/effects/ice-pillar-skill.js"
+    },
+    {
+      "id": "arcane-arrow-rain",
+      "name": "Arcane Arrow Rain",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 6.5,
+      "page": "https://00gamedevs.com/en/effects/arcane-arrow-rain/",
+      "sha256": "dd73691ccd6b202095be39436c35b96558c82af35f7237255fe08b6e5730de84",
+      "url": "https://00gamedevs.com/downloads/effects/arcane-arrow-rain.js"
+    },
+    {
+      "id": "celestial-arrow-rain",
+      "name": "Celestial Arrow Rain",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 4.5,
+      "page": "https://00gamedevs.com/en/effects/celestial-arrow-rain/",
+      "sha256": "6a455fe32828e6b91a478af6822ec13be824b2db5368f280448504bff1876278",
+      "url": "https://00gamedevs.com/downloads/effects/celestial-arrow-rain.js"
+    },
+    {
+      "id": "hellfire-pillar",
+      "name": "Hellfire Pillar",
+      "category": "area",
+      "origin": "travel-path-midpoint",
+      "seconds": 4.2,
+      "page": "https://00gamedevs.com/en/effects/hellfire-pillar/",
+      "sha256": "16070530bfd910764b046c44a71d62b5f19df8a0b88951cbf53366886e2e7f1f",
+      "url": "https://00gamedevs.com/downloads/effects/hellfire-pillar.js"
+    },
+    {
+      "id": "energy-sword-wave",
+      "name": "Energy Sword Wave",
+      "category": "area",
+      "origin": "launch-point",
+      "seconds": 1.55,
+      "page": "https://00gamedevs.com/en/effects/energy-sword-wave/",
+      "sha256": "7ee6ca50a2666900ff8f35162e32dea858e0f8669c1f89fdbb536a5ee01ad552",
+      "url": "https://00gamedevs.com/downloads/effects/energy-sword-wave.js"
+    },
     {
       "id": "meteor-strike",
       "name": "Meteor Strike",
@@ -144,6 +924,16 @@
       "url": "https://00gamedevs.com/downloads/effects/fireworks-bloom.js"
     },
     {
+      "id": "thunderstorm",
+      "name": "Thunderstorm",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 10,
+      "page": "https://00gamedevs.com/en/effects/thunderstorm/",
+      "sha256": "0099b9a010dcad3df22d016610656a653d5c86893fbfe9bca9f6096ed2261940",
+      "url": "https://00gamedevs.com/downloads/effects/thunderstorm.js"
+    },
+    {
       "id": "five-thunder-lances",
       "name": "Ultimate Thunder Lance Array",
       "category": "area",
@@ -152,6 +942,16 @@
       "page": "https://00gamedevs.com/en/effects/five-thunder-lances/",
       "sha256": "959a7192d90a2c15904378828754c125edc50ec9fed9e0dc884e59cac8dcc7de",
       "url": "https://00gamedevs.com/downloads/effects/five-thunder-lances.js"
+    },
+    {
+      "id": "rainbow-black-hole",
+      "name": "Rainbow Black Hole",
+      "category": "area",
+      "origin": "singularity-center",
+      "seconds": 10,
+      "page": "https://00gamedevs.com/en/effects/rainbow-black-hole/",
+      "sha256": "dac681ef6d384033ac9b2d9a9d0fbcde0b35f827158efe93c10856a6f3d8822b",
+      "url": "https://00gamedevs.com/downloads/effects/rainbow-black-hole.js"
     },
     {
       "id": "watercolor-rose",
@@ -172,6 +972,16 @@
       "page": "https://00gamedevs.com/en/effects/stellar-explosion/",
       "sha256": "a98ca85d20b6c0fee73fa21aded87c4538c3f2719b1fc72465a9b16b42710d00",
       "url": "https://00gamedevs.com/downloads/effects/stellar-explosion.js"
+    },
+    {
+      "id": "impact-frame-2",
+      "name": "Impact Frame 2",
+      "category": "screen",
+      "origin": "viewport-center",
+      "seconds": 0.36666666666666664,
+      "page": "https://00gamedevs.com/en/effects/impact-frame-2/",
+      "sha256": "d015ddaa6998cf1a7065bdc7f23528eb5e01f1945bc611e8cf8114b935845b4f",
+      "url": "https://00gamedevs.com/downloads/effects/impact-frame-2.js"
     }
   ]
 }

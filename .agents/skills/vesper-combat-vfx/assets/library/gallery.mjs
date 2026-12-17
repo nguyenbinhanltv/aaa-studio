@@ -16,9 +16,32 @@ const light = new T.DirectionalLight(0xfff6e6, 2);
 light.position.set(4, 7, 3);
 scene.add(light);
 grid.position.y = -0.04;
-const list = Object.keys(shots).filter((id) =>
-  catalog.some((a) => a.id === id),
-);
+const views = {
+  "comic-ink-arcs": [0, 4, 0.22],
+  "impact-frame": [1.4, 7, 0.1],
+  "impact-frame-2": [1.4, 7, 0.15],
+  thunderstorm: [6, 38, 3],
+  "rainbow-black-hole": [3, 26, 4],
+  "arcane-arrow-rain": [4, 32, 3],
+  "celestial-arrow-rain": [3, 26, 2],
+  "starblade-cataclysm": [6, 46, 9],
+  "energy-sword-wave": [1, 17, 0.5, 1.1],
+  "interactive-ground-fog": [0, 27, 1.2],
+  "sacred-relic-descent": [3, 19, 1.4],
+  "anime-flame-shield": [2, 17, 1.3],
+  "hellfire-pillar": [3, 26, 2],
+};
+for (const { id, name, seconds, category } of catalog) {
+  const time = seconds >= 3 ? 1 : Math.min(0.5, seconds * 0.22);
+  shots[id] ??= [
+    name,
+    ...(views[id] ??
+      (id.startsWith("spell-indicator")
+        ? [0, 16, 1.2, 0, 1.1]
+        : [1, category === "beam" ? 13 : 11, time])),
+  ];
+}
+const list = Object.keys(shots);
 let active,
   t = 0,
   duration = 1,
@@ -40,7 +63,7 @@ function draw() {
     active.entry.name + "  ·  " + renderer.info.render.calls + " lượt vẽ";
 }
 function home() {
-  active.fx.group.scale.setScalar(
+  active.fx.group?.scale.setScalar(
     active.entry.id === "stellar-explosion" ? 0.018 : 1,
   );
   const [, h, r, , yaw = 0.44, pitch = 0.28] = shots[active.entry.id];
@@ -75,10 +98,12 @@ function select(id) {
   play(false);
   lock = true;
   active?.dispose();
+  scene.background.setHex(id === "comic-ink-arcs" ? 0xf8f2df : 0x070b14);
+  if (id.startsWith("impact-frame")) $("loop").checked = false;
   active = mount(id, scene);
   const { entry, fx } = active;
-  duration = fx.duration || entry.seconds;
-  t = shots[id][3];
+  duration = fx.visualDuration || fx.duration || entry.seconds;
+  t = Math.min(shots[id][3], duration * 0.9);
   $("time").max = duration;
   $("source").href = entry.page;
   document.querySelector("h1").textContent = shots[id][0];
@@ -96,10 +121,44 @@ function select(id) {
 for (const [i, id] of list.entries()) {
   const b = document.createElement("button");
   b.id = id;
-  b.innerHTML = "<i>" + String(i + 1).padStart(2, "0") + "</i>" + shots[id][0];
+  const entry = catalog.find((a) => a.id === id);
+  const index = document.createElement("i");
+  index.textContent = String(i + 1).padStart(2, "0");
+  b.append(index, shots[id][0]);
+  b.dataset.search = [id, entry.name, shots[id][0], entry.category]
+    .join(" ")
+    .toLowerCase();
+  b.title = entry.name + " · " + entry.category;
+  b.dataset.category = entry.category;
   b.onclick = () => select(id);
   document.querySelector("nav").append(b);
 }
+const groups = {
+  projectile: "Đạn",
+  beam: "Tia",
+  area: "Vùng",
+  burst: "Bùng nổ",
+  vortex: "Xoáy",
+  smoke: "Khói",
+  shield: "Khiên",
+  portal: "Cổng",
+  environment: "Môi trường",
+  screen: "Màn hình",
+};
+for (const key of new Set(catalog.map((a) => a.category)))
+  $("category").add(new Option(groups[key] ?? key, key));
+$("category").onchange = $("search").oninput = () => {
+  const query = $("search").value.trim().toLowerCase();
+  const category = $("category").value;
+  let count = 0;
+  for (const b of document.querySelectorAll("nav button")) {
+    b.hidden =
+      !b.dataset.search.includes(query) ||
+      (!!category && category !== b.dataset.category);
+    if (!b.hidden) count++;
+  }
+  $("empty").hidden = count > 0;
+};
 $("home").onclick = () => {
   home();
   draw();
@@ -109,7 +168,7 @@ $("play").onclick = () => {
   play(!playing);
 };
 $("replay").onclick = () => {
-  active.fx.reset();
+  active.reset();
   t = 0;
   play(true);
 };
@@ -133,7 +192,7 @@ function tick(now) {
     if (t >= duration) {
       if ($("loop").checked) {
         t %= duration;
-        active.fx.reset();
+        active.reset();
       } else {
         t = duration;
         play(false);

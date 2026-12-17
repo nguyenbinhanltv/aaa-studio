@@ -31,7 +31,7 @@ addEventListener('message',e=>{if(e.source===parent&&e.data==='pause'){const b=d
 </script>`;
   for (const [id] of tabs)
     pages[id] =
-      (id === "gallery" ? await gallery() : await bundle(id)) + bridge;
+      id === "gallery" ? await gallery() : (await bundle(id)) + bridge;
   return html.replace('"__STUDIO_DATA__"', () =>
     JSON.stringify({ tabs, pages }).replaceAll("<", "\\u003c"),
   );

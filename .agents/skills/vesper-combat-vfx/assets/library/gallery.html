@@ -47,6 +47,26 @@
       margin: 7px 0;
       font-size: 19px;
     }
+    nav button[hidden] {
+      display: none;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 12px;
+    }
+    .filters > * {
+      min-width: 0;
+      flex: 1 1 100px;
+    }
+    #search {
+      background: #182130;
+      border: 1px solid #334152;
+      border-radius: 7px;
+      padding: 9px;
+      color: inherit;
+    }
     nav {
       overflow: auto;
       scrollbar-width: thin;
@@ -205,6 +225,18 @@
       <h2>Thư viện chiêu thức</h2>
       <small>00GAMEDEVS · MIT</small>
     </header>
+    <div class="filters">
+      <input
+        id="search"
+        type="search"
+        placeholder="Tìm VFX"
+        aria-label="Tìm VFX"
+      />
+      <select id="category" aria-label="Nhóm VFX">
+        <option value="">Tất cả</option>
+      </select>
+    </div>
+    <small id="empty" hidden>Không tìm thấy VFX</small>
     <nav></nav>
     <a target="_blank" rel="noopener" id="source">Xem hiệu ứng gốc ↗</a>
   </aside>
