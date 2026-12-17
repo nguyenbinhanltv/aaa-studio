@@ -318,9 +318,56 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       carry.decompose(sword!.position, sword!.quaternion, sc)
       sword!.scale.copy(sc)
     }
+    deck(dt)
     hand!.updateWorldMatrix(true, false)
     lastH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
     primed = true
+  }
+
+  // In the sword-flight clips she stands with her feet some 0.4 m apart across the jian's line (about 53
+  // degrees off it), so neither foot is on the 6 cm blade (024-deck-gap). While one of those clips leads and
+  // the blade lies under her feet, the jian keeps the clip's height and bob but turns about the upright to
+  // run along the line between her feet (tip on the side it pointed) and slides across under their midpoint.
+  const lFoot = model.getObjectByName('LeftFoot'), rFoot = model.getObjectByName('RightFoot')
+  const dH = new T.Vector3(), dT = new T.Vector3(), dL = new T.Vector3(), dR = new T.Vector3(), dM = new T.Vector3()
+  const dDir = new T.Vector3(), dCur = new T.Vector3(), dPiv = new T.Vector3(), UP = new T.Vector3(0, 1, 0)
+  const dRot = new T.Matrix4(), dMove = new T.Matrix4(), dQ = new T.Quaternion()
+  let deckW = 0, turnS = 0
+  const deckShown = (model.userData.deck = { w: 0, turn: 0, slide: 0 }) // read by the QA probes
+  function deck(dt: number) {
+    let lead = 0, clip = ''
+    for (const { from } of pairs) { const w = from.enabled ? from.getEffectiveWeight() : 0; if (w > lead) { lead = w; clip = from.getClip().name } }
+    deckW += ((clip.startsWith('Sword_') ? 1 : 0) - deckW) * (1 - Math.exp(-Math.max(dt, 0) * 8))
+    deckShown.w = 0
+    if (deckW < 1e-3 || !sword || !lFoot || !rFoot) { turnS = 0; return }
+    model.updateMatrixWorld(true)
+    hilt.getWorldPosition(dH); tip.getWorldPosition(dT); lFoot.getWorldPosition(dL); rFoot.getWorldPosition(dR)
+    dM.addVectors(dL, dR).multiplyScalar(0.5)
+    dCur.subVectors(dT, dH); const len2 = dCur.lengthSq()
+    const u = T.MathUtils.clamp(dPiv.subVectors(dM, dH).dot(dCur) / (len2 || 1), 0, 1)
+    dPiv.copy(dH).addScaledVector(dCur, u)
+    // only while the blade is under her, not in her hand or rising to her feet
+    const under = dM.y - dPiv.y
+    const w = deckW * T.MathUtils.smoothstep(under, -0.05, 0.05) * (1 - T.MathUtils.smoothstep(under, 0.32, 0.5))
+    if (w < 1e-3) return
+    dCur.y = 0; dDir.subVectors(dR, dL); dDir.y = 0
+    if (dCur.lengthSq() < 1e-6 || dDir.lengthSq() < 1e-6) return
+    dCur.normalize(); dDir.normalize()
+    if (dDir.dot(dCur) < 0) dDir.negate()
+    const want = Math.atan2(dCur.x * dDir.z - dCur.z * dDir.x, dCur.dot(dDir)) * -1 * w // about +Y, from the blade to the feet line
+    // eased: when a clip change swings her stance round, the 1 m jian would whip its tip round with it
+    turnS += (want - turnS) * (1 - Math.exp(-Math.max(dt, 0) * 10))
+    const turn = turnS
+    dQ.setFromAxisAngle(UP, turn)
+    const rp = dL.copy(dPiv).applyQuaternion(dQ) // turn about the pivot: R, then put the pivot back
+    dRot.makeRotationFromQuaternion(dQ).setPosition(dPiv.x - rp.x, dPiv.y - rp.y, dPiv.z - rp.z)
+    dMove.makeTranslation((dM.x - dPiv.x) * w, 0, (dM.z - dPiv.z) * w)
+    const world = dMove.multiply(dRot).multiply(sword.matrixWorld)
+    world.premultiply(inv.copy(sword.parent!.matrixWorld).invert())
+    world.decompose(sword.position, sword.quaternion, sc)
+    sword.scale.copy(sc)
+    sword.updateMatrixWorld(true)
+    Object.assign(deckShown, { w, turn, slide: Math.hypot(dM.x - dPiv.x, dM.z - dPiv.z) })
   }
 
   // Trails and hit effects follow the new jian (src/main.ts reads these through the avatar).
