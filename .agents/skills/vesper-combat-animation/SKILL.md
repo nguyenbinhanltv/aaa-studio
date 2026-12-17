@@ -7,6 +7,14 @@ description: Research, choreograph and review Vesper combat animation in Blender
 
 Read AGENTS.md, SESSION-STATE.md and the [character skill](../vesper-character-vfx/SKILL.md). Match the requested scope to rig review at 7a, animation at 7c, export at 7d or gameplay at 8. Respond in Vietnamese. Run commands from the project root.
 
+## Specialist workflows
+
+- [Advanced character rigging](references/advanced-rig.md) for bind-space mismatch, twist, joint collapse and grip changes.
+- [Procedural combat](references/procedural.md) for constrained two-joint IK, competing goals and correction order.
+- [Anime combat direction](references/direction.md) for attacker and receiver staging, legibility and counterplay.
+- [Automatic GLB animation QA](references/audit.md) for sampling a self-contained candidate into a weapon and foot trace with [sample-glb.mjs](scripts/sample-glb.mjs).
+- [Visual feedback loop](references/visual-loop.md) for matched renders, diagnostic overlays and regression decisions.
+
 ## Choose a technique by symptom
 
 Use only the relevant section. Priorities guide investigation, not mandatory production steps.
