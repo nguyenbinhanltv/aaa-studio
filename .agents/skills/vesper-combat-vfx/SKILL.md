@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **Flow maps, synchronized ribbons, contact effects, refraction, shot timing, skinned summons, material changes, pooling or preset browsing**. Use [Cẩm Lý studies 51–60](references/koi.md) for reusable components, the synthetic clip and lifecycle checks. Preserve authored marker times and distinguish a sampled preview from live gameplay confirmation.
+
 - **Signature art direction, painted masks, elemental variants, dynamic light, preset exchange or visual benchmarks**. Use [Tam Ấn studies 41–50](references/trinity.md) for three original character studies, the texture editor and repeatable review. Distinguish display luma, renderer counts, readback timing and actual device GPU measurements.
 
 - **Slash direction, frame drawing, plasma, summoned spirits, world transitions, screen accents, clothing response, ultimate layering, material graphs or quality tiers**. Use [Long Ấn studies 31–40](references/wyrm.md) for research, shader tools and review. Keep the screen accent opt-in. Distinguish renderer counters from target-device timing.

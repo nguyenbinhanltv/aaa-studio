@@ -14,6 +14,7 @@ export async function bundle(kind = "lab") {
       "moon",
       "wyrm",
       "trinity",
+      "koi",
     ].includes(kind)
   )
     throw Error("Invalid scene");
