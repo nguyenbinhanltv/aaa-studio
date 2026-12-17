@@ -10,7 +10,7 @@ import {
 } from "./trinity-art.mjs";
 const S = T.MathUtils.smoothstep,
   V = T.Vector3;
-function champion(p) {
+export function champion(p) {
   const parts = [],
     dark = 0x181128,
     gold = 0xf4b956,

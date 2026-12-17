@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **Unified studio, shape language, brush editing, procedural fields, HDR, disintegration, instancing, aura paths, world transitions, party budgets or preset collections**. Start with [Vesper VFX Studio 61–70](references/studio.md). Use the offline shell to access all labs. Export secondary-room edits before switching. Preserve the difference between palette transfer and complete effect conversion.
+
 - **Flow maps, synchronized ribbons, contact effects, refraction, shot timing, skinned summons, material changes, pooling or preset browsing**. Use [Cẩm Lý studies 51–60](references/koi.md) for reusable components, the synthetic clip and lifecycle checks. Preserve authored marker times and distinguish a sampled preview from live gameplay confirmation.
 
 - **Signature art direction, painted masks, elemental variants, dynamic light, preset exchange or visual benchmarks**. Use [Tam Ấn studies 41–50](references/trinity.md) for three original character studies, the texture editor and repeatable review. Distinguish display luma, renderer counts, readback timing and actual device GPU measurements.
