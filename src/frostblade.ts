@@ -6,6 +6,7 @@
 // Its sword follows the clip (shown and hidden by the clip's scale); the old sword stays hidden.
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const FROSTBLADE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('xiao') === 'frostblade'
 export const FROSTBLADE_EVENTS = '/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
@@ -48,6 +49,91 @@ function celBody(src: T.MeshStandardMaterial) {
   return mat
 }
 
+// Line art (inverted hull): the body drawn once more, pushed out along smoothed normals and shown from
+// the back, in its own texture darkened, so the silhouette and the overlaps carry a thin ink line about
+// OUTLINE_PX wide at any distance. All body meshes share one skeleton, so they merge into one mesh, one
+// draw per texture. Smoothed normals (averaged over vertices at one place) keep the line whole at hard edges.
+const OUTLINE = { value: 0.0016 } // view-space width per metre of depth (~1.2 px at 720p, 1.8 px at 1080p)
+function outlineMaterial(src: T.MeshStandardMaterial) {
+  const mat = new T.MeshBasicMaterial({ map: src.map, color: new T.Color(0.42, 0.46, 0.56), side: T.BackSide })
+  mat.name = src.name + ' (outline)'
+  mat.customProgramCacheKey = () => 'qingxiao_frostblade_outline_v1'
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.outlineW = OUTLINE
+    sh.vertexShader = 'uniform float outlineW;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
+      mvPosition.xyz += normalize( normalMatrix * objectNormal ) * outlineW * min( -mvPosition.z, 12.0 );
+      gl_Position = projectionMatrix * mvPosition;`,
+    )
+  }
+  return mat
+}
+function addOutline(model: T.Object3D, body: (m: T.SkinnedMesh) => boolean) {
+  const parts: T.SkinnedMesh[] = []
+  model.traverse((o) => { if ((o as T.SkinnedMesh).isSkinnedMesh && body(o as T.SkinnedMesh)) parts.push(o as T.SkinnedMesh) })
+  if (!parts.length) return null
+  const first = parts[0]
+  const same = parts.filter((m) => m.skeleton === first.skeleton && m.bindMatrix.equals(first.bindMatrix) && m.parent === first.parent && m.matrix.equals(first.matrix))
+  const mats: T.Material[] = [], slot = new Map<T.Material, number>()
+  const geos = same.map((m) => {
+    const g = new T.BufferGeometry(), src = m.geometry
+    for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
+      const a = src.getAttribute(k)
+      const n = a.count * a.itemSize, arr = k === 'skinIndex' ? new Uint16Array(n) : new Float32Array(n)
+      for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) arr[i * a.itemSize + c] = a.getComponent(i, c)
+      g.setAttribute(k, new T.BufferAttribute(arr, a.itemSize))
+    }
+    g.setIndex(src.index ? Array.from(src.index.array) : [...Array(src.getAttribute('position').count).keys()])
+    const mat = m.material as T.MeshStandardMaterial
+    if (!slot.has(mat)) { slot.set(mat, mats.length); mats.push(outlineMaterial(mat)) }
+    g.userData.slot = slot.get(mat)!
+    return g
+  })
+  geos.sort((x, y) => x.userData.slot - y.userData.slot)
+  const geo = mergeGeometries(geos, false)
+  if (!geo) return null
+  let start = 0
+  geos.forEach((g, i) => {
+    const end = start + g.index!.count
+    if (i === geos.length - 1 || geos[i + 1].userData.slot !== g.userData.slot) {
+      const prev = geo.groups.length ? geo.groups[geo.groups.length - 1].start + geo.groups[geo.groups.length - 1].count : 0
+      geo.addGroup(prev, end - prev, g.userData.slot)
+    }
+    start = end
+  })
+  geos.forEach((g) => g.dispose())
+  // Smoothed normals: each vertex takes the sum of the normals of every vertex at the same place that faces
+  // the same way. Cloth here is mostly two-sided shells, where the two faces' normals would cancel out.
+  const pos = geo.getAttribute('position') as T.BufferAttribute, src = geo.getAttribute('normal') as T.BufferAttribute
+  const at = new Map<string, number[]>()
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`
+    const l = at.get(k)
+    if (l) l.push(i)
+    else at.set(k, [i])
+  }
+  const nrm = new Float32Array(pos.count * 3), a = new T.Vector3(), b = new T.Vector3(), sum = new T.Vector3()
+  for (const l of at.values())
+    for (const i of l) {
+      a.fromBufferAttribute(src, i)
+      sum.set(0, 0, 0)
+      for (const j of l) if (a.dot(b.fromBufferAttribute(src, j)) > 0) sum.add(b)
+      if (sum.lengthSq() < 1e-12) sum.copy(a)
+      sum.normalize()
+      nrm[i * 3] = sum.x; nrm[i * 3 + 1] = sum.y; nrm[i * 3 + 2] = sum.z
+    }
+  geo.setAttribute('normal', new T.BufferAttribute(nrm, 3))
+  const line = new T.SkinnedMesh(geo, mats)
+  line.name = 'Qingxiao_Frostblade_Outline'
+  line.matrix.copy(first.matrix); line.matrix.decompose(line.position, line.quaternion, line.scale)
+  line.frustumCulled = false
+  line.castShadow = line.receiveShadow = false
+  first.parent!.add(line)
+  line.bind(first.skeleton, first.bindMatrix)
+  return line
+}
+
 export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<string, Layer[]>) {
   const gltf = await new GLTFLoader().loadAsync('/assets/qingxiao-frostblade/qingxiao-frostblade.glb')
   const model = gltf.scene
@@ -71,6 +157,8 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       }
     }
   })
+  const body = new Set([...lit.values()])
+  addOutline(model, (m) => body.has(m.material as T.Material))
   q.add(model)
 
   const clips = new Map(gltf.animations.map((c) => [c.name, c]))
@@ -241,6 +329,8 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   function ghost(root: T.Object3D) {
     const body = root.getObjectByName('Qingxiao_Frostblade')
     if (!body) return null
+    const line = body.getObjectByName('Qingxiao_Frostblade_Outline')
+    if (line) line.visible = false // the double has its own dissolve look
     const gm = new T.AnimationMixer(body)
     const acts = new Map<string, T.AnimationAction>()
     return (from: T.AnimationAction) => {
