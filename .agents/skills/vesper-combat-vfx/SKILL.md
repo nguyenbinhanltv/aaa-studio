@@ -13,6 +13,10 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 - **Prototype or implement**. Select only the relevant numbered techniques below. Confirm renderer, scene units, effect owner, animation phase, hit authority and anchor availability before binding. Keep previews separate. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
 - **Diagnose**. Reproduce with a fixed camera, input sequence and seed. Isolate the failing layer. Use [timing and performance checks](references/verification.md) before adding complexity. Report unsupported paths and missing measurements.
 
+## Runnable library and review
+
+For an executable Three.js example, reusable shaders, slash geometry, particle presets, impact, cinematic pass, procedural textures or visual tests, use the [eight-module library guide](references/library.md). It maps the external sources to the [isolated lab](assets/library/lab.mjs) and [headless checks](assets/library/qa.mjs). Build the standalone HTML to a fresh preview path. Do not package the lab UI or test dependencies into gameplay. Treat the synthetic exercise separately from a rendered character or a hardware benchmark.
+
 ## Technique library
 
 The priorities describe study order. Use the cheapest option that preserves the intended cue. The list is not a layer count.
