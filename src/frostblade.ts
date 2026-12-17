@@ -6,7 +6,8 @@
 // Its sword follows the clip (shown and hidden by the clip's scale); the old sword stays hidden.
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
 import type { Expression } from './portrait'
 
 export const FROSTBLADE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('xiao') === 'frostblade'
@@ -447,6 +448,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // sword's frame (hilt at the origin, tip 0.478 up +Y, the blade's flat facing Z), so the swarm's formations,
   // trails and gather-from-hilt shader work unchanged. Only shape: the swarm draws it in its own crystal light,
   // with no texture lines (its parts use several maps).
+  const SMALL_TRIS = 500
   function smallSword(): { geometry: T.BufferGeometry; glowMap: null } | null {
     const jian = model.getObjectByName('Qingxiao_Sword'), h = model.getObjectByName('blade_hilt'), t = model.getObjectByName('blade_tip')
     if (!jian || !h || !t) return null
@@ -479,9 +481,18 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     const k = 0.478 / len, SLIM = 0.44, THIN = 0.6 // THIN: as thick as the old one (12 mm)
     const toSmall = new T.Matrix4().makeScale(SLIM, 1, THIN).multiply(new T.Matrix4().makeBasis(x, y, z).transpose()).scale(new T.Vector3(k, k, k)).multiply(new T.Matrix4().makeTranslation(-hp.x, -hp.y, -hp.z))
     merged.applyMatrix4(toSmall)
-    merged.computeBoundingBox()
-    merged.name = 'Qingxiao_Frostblade_Small'
-    return { geometry: merged, glowMap: null }
+    // Up to 48 fly at once, so the outline is welded and cut down to about SMALL_TRIS triangles, then drawn
+    // faceted (flat normals) like the cut crystal it is.
+    merged.deleteAttribute('uv'); merged.deleteAttribute('normal')
+    let shape = mergeVertices(merged, 1e-4)
+    const tris = shape.index!.count / 3
+    if (tris > SMALL_TRIS) shape = new SimplifyModifier().modify(shape, Math.max(0, shape.attributes.position.count - Math.round(SMALL_TRIS * 0.55)))
+    const out = shape.index ? shape.toNonIndexed() : shape
+    out.computeVertexNormals()
+    out.setAttribute('uv', new T.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2))
+    out.computeBoundingBox()
+    out.name = 'Qingxiao_Frostblade_Small'
+    return { geometry: out, glowMap: null }
   }
   // The direction the blade is thinnest across: of the two directions square to `along`, the one its
   // points spread least over (2x2 covariance in that plane).
