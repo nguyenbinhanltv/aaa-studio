@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
-const clocks = JSON.parse(readFileSync("src/golden/motion.json"));
+// Rin04 + W04 replaced 08G in the arena (milestone 7); the clocks are its clips.
+const clocks = JSON.parse(readFileSync("src/rin04/clips.json"));
 const server = await createServer({
   server: { host: "127.0.0.1", port: 5198, strictPort: true },
   logLevel: "error",
@@ -67,7 +68,7 @@ try {
         const now = await page.evaluate(() => __studio.now());
         assert.equal(now.name, name);
         assert(Math.abs(now.t - time) < 0.02, name + " seek " + now.t);
-        if (["Run", "Held_Ready", "Held_Atk_03", "Held_Burst", "Held_Skill_R", "DodgeL"].includes(name))
+        if (["RL", "Held_Ready", "A3", "Held_Burst", "E", "DodgeL"].includes(name))
           await shot(name);
       }
       await page.evaluate(() => __studio.shot("portrait"));
@@ -83,8 +84,13 @@ try {
     } else if (dest.includes("qa")) {
       const result = await page.evaluate(() => {
         const q = __qa,
-          arm = q.hero.getObjectByName("EclipseIV"),
-          fx = q.hero.getObjectByName("Golden Eclipse 08G");
+          arm = q.hero.getObjectByName("W04_Eclipse"),
+          hand = q.hero.getObjectByName("Socket_Hand_R"),
+          fx = q.hero.getObjectByName("Rin04 effects");
+        // W04 is its own skin, keyed beside her hand: in the basic chain it stays in the grip.
+        let grip = 0;
+        const a = new q.hero.position.constructor(),
+          b = new q.hero.position.constructor();
         const states = new Set();
         const frames = (n) => {
           for (let i = 0; i < n; i++) {
@@ -98,7 +104,10 @@ try {
           }
         };
         q.preview("chain");
-        frames(240);
+        for (let i = 0; i < 240; i++) {
+          frames(1);
+          grip = Math.max(grip, arm.getWorldPosition(a).distanceTo(hand.getWorldPosition(b)));
+        }
         q.preview("dodge");
         frames(65);
         q.preview("resonance");
@@ -109,20 +118,13 @@ try {
         fx.traverseVisible((o) => {
           if (o.isMesh) visible++;
         });
-        return { states: [...states], grip: arm.parent.name, visible, burst: q.frame() };
+        return { states: [...states], grip: +grip.toFixed(3), visible, burst: q.frame() };
       });
       console.log(result);
       await shot("combat");
-      assert.equal(result.grip, "J_Bip_R_Hand");
+      assert(result.grip < 0.3, "grip " + result.grip);
       assert(result.visible > 1);
-      for (const key of [
-        "Held_Atk_01",
-        "Held_Atk_02",
-        "Held_Atk_03",
-        "Held_Skill_R",
-        "Held_Burst",
-        "Dash",
-      ])
+      for (const key of ["A1", "A2", "A3", "E", "R", "S"])
         assert(result.states.includes(key), key);
     } else {
       await page.keyboard.down("w");
