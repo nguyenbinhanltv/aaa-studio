@@ -1,3 +1,4 @@
+import { duel } from "./duel.mjs";
 import * as T from "three";
 import { textures, random } from "./textures.mjs";
 import { energy } from "./shaders.mjs";
@@ -24,6 +25,7 @@ const tex = textures(),
   dust = particles({ mode: "vortex", count: 260, color: 0x36bdff }),
   core = new T.Mesh(new T.OctahedronGeometry(1, 0), energy(tex));
 core.scale.set(0.58, 1.18, 0.58);
+const showcase = duel(tex);
 const tilt = new T.Group();
 tilt.rotation.set(1.08, 0.1, 0.38);
 tilt.add(cut.mesh);
@@ -111,36 +113,42 @@ function draw() {
     smooth(t, 0, 0.45) *
     (1 - smooth(t, 1.25, 2.15)) *
     (mode === "cancel" ? 1 - smooth(t, 0.61, 0.89) : 1);
-  core.rotation.set(0.14, t * 1.9, 0.12);
-  core.visible = on.energy.checked;
-  core.material.uniforms.cut.value = 0.84 - charge * 0.99;
-  core.material.uniforms.age.value = t;
-  dust.mesh.material.uniforms.kind.value = Number($("variant").value);
-  dust.seek(t - 0.09);
-  dust.mesh.visible &&= on.dust.checked && !cancel;
-  cut.mesh.visible = on.slash.checked && !cancel && t > 0.45 && t < 1.4;
-  if (cut.mesh.visible) {
-    cut.arc(angle(t), 0.1 + 4.35 * smooth(t, 0.45, 0.81), 2.47, 0.79);
-    cut.mesh.material.uniforms.age.value = t;
-    cut.mesh.material.uniforms.gain.value = 1 - smooth(t, 1.04, 1.4);
+  const duelMode = $("scene").value === "duel";
+  $("variant").hidden = duelMode;
+  if (duelMode) {
+    showcase.render(renderer, target, post, camera, t, mode, on);
+  } else {
+    core.rotation.set(0.14, t * 1.9, 0.12);
+    core.visible = on.energy.checked;
+    core.material.uniforms.cut.value = 0.84 - charge * 0.99;
+    core.material.uniforms.age.value = t;
+    dust.mesh.material.uniforms.kind.value = Number($("variant").value);
+    dust.seek(t - 0.09);
+    dust.mesh.visible &&= on.dust.checked && !cancel;
+    cut.mesh.visible = on.slash.checked && !cancel && t > 0.45 && t < 1.4;
+    if (cut.mesh.visible) {
+      cut.arc(angle(t), 0.1 + 4.35 * smooth(t, 0.45, 0.81), 2.47, 0.79);
+      cut.mesh.material.uniforms.age.value = t;
+      cut.mesh.material.uniforms.gain.value = 1 - smooth(t, 1.04, 1.4);
+    }
+    hit.mesh.position
+      .set(Math.cos(0.1) * 2.29, Math.sin(0.1) * 2.29, 0)
+      .applyEuler(tilt.rotation);
+    hit.seek(age, confirmed);
+    renderer.info.reset();
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    point.copy(hit.mesh.position).project(camera);
+    origin.set(point.x * 0.5 + 0.5, point.y * 0.5 + 0.5);
+    post.render(
+      renderer,
+      target,
+      on.post.checked ? charge : 0,
+      on.post.checked && confirmed ? age : -1,
+      origin,
+    );
   }
-  hit.mesh.position
-    .set(Math.cos(0.1) * 2.29, Math.sin(0.1) * 2.29, 0)
-    .applyEuler(tilt.rotation);
-  hit.seek(age, confirmed);
-  renderer.info.reset();
-  renderer.setRenderTarget(target);
-  renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  point.copy(hit.mesh.position).project(camera);
-  origin.set(point.x * 0.5 + 0.5, point.y * 0.5 + 0.5);
-  post.render(
-    renderer,
-    target,
-    on.post.checked ? charge : 0,
-    on.post.checked && confirmed ? age : -1,
-    origin,
-  );
   $("stats").textContent =
     renderer.info.render.calls +
     " DRAW CALLS · " +
@@ -165,6 +173,17 @@ $("seek").oninput = () => {
   t = Number($("seek").value) / 1000;
   draw();
 };
+$("scene").onchange = () => {
+  const duelMode = $("scene").value === "duel";
+  document.querySelector("h1").textContent = duelMode
+    ? "Nhật thực"
+    : "Quỹ đạo lam";
+  on.energy.parentElement.lastChild.textContent = duelMode
+    ? "Vòng ấn"
+    : "Năng lượng";
+  draw();
+};
+$("scene").onchange();
 $("variant").onchange = $("layers").onchange = $("mode").onchange = draw;
 window.addEventListener("resize", draw);
 function tick(now) {

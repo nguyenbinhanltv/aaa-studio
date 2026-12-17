@@ -16,6 +16,8 @@ Pass an existing dedicated output directory to qa.mjs to write vesper-lab.png an
 
 ## Research to implementation
 
+The default scene is now [Nhật thực](eclipse.md). Select Quỹ đạo lam to reproduce the original crystal timeline below. The particle selector belongs to Quỹ đạo lam. The headless test also writes eclipse.png, eclipse-mobile.png, beat-520.png and beat-1100.png when a capture directory is supplied.
+
 ### 1 · [Energy shader](../assets/library/shaders.mjs)
 
 [Three.js color management](https://threejs.org/manual/pages/color-management.html) distinguishes data textures, linear shading and output conversion. The shared helper appends tone mapping and color-space chunks. Its fragment argument leaves main open. Use an ordinary linear intermediate target without a display conversion. Do not add a second output conversion after the lab final pass.

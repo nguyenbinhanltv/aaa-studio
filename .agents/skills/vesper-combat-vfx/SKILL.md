@@ -19,6 +19,8 @@ For an executable Three.js example, reusable shaders, slash geometry, particle p
 
 ## Technique library
 
+For layered anime strikes, manga impact, a jointed afterimage, a rune circle, curl particles, lightning, debris or an ultimate with an environment change, start with the [Eclipse exercise](references/eclipse.md). The lab opens on Nhật thực. Select Quỹ đạo lam for the original material and particle controls. Preserve the distinction between simulated confirmation and actual gameplay.
+
 The priorities describe study order. Use the cheapest option that preserves the intended cue. The list is not a layer count.
 
 - [P0 · 01–15](references/foundation.md) — stylized materials, UV motion and distortion, dissolve, Fresnel, gradients, noise, slash geometry, ribbon, flipbook, particles, events, impact, timing and hierarchy.

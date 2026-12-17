@@ -61,6 +61,33 @@ try {
       },
       { ms, mode, off },
     );
+  const duel = await frame(817);
+  console.log("Duel", duel);
+  assert.equal(duel.glError, 0);
+  if (process.argv[2])
+    await page.screenshot({ path: join(process.argv[2], "eclipse.png") });
+  for (const layer of ["energy", "slash", "dust", "hit", "post"])
+    assert.notEqual((await frame(817, "hit", layer)).hash, duel.hash, layer);
+  assert.equal(
+    (await frame(817, "miss")).hash,
+    (await frame(817, "hit", "hit")).hash,
+  );
+  assert.equal((await frame(817)).hash, duel.hash);
+  assert.equal(
+    (await frame(900, "cancel")).hash,
+    (await frame(900, "cancel", "slash")).hash,
+  );
+  assert.equal((await frame(0)).hash, (await frame(2200)).hash);
+  for (const ms of [520, 1100]) {
+    const f = await frame(ms);
+    assert.equal(f.glError, 0);
+    assert(f.white < 0.1);
+    if (process.argv[2])
+      await page.screenshot({
+        path: join(process.argv[2], "beat-" + ms + ".png"),
+      });
+  }
+  await page.selectOption("#scene", "orbit");
   const ref = await frame(817);
   console.log(ref);
   assert.equal(ref.glError, 0);
@@ -89,6 +116,12 @@ try {
   assert((await frame(860)).bright > 100);
   if (process.argv[2])
     await page.screenshot({ path: join(process.argv[2], "vesper-mobile.png") });
+  await page.selectOption("#scene", "duel");
+  await frame(805);
+  if (process.argv[2])
+    await page.screenshot({
+      path: join(process.argv[2], "eclipse-mobile.png"),
+    });
   assert.deepEqual(errors, []);
   console.log("WebGL2 checks passed");
 } finally {
