@@ -14,6 +14,40 @@ const STAND_IN: Record<string, string> = { Billows_Beneath_Heaven: 'Idle_Drawn' 
 
 type Layer = { action: T.AnimationAction; name: string }
 
+// The body parts come from the light working copy (work/xiao-rig/prep.py): their colour is an emission
+// texture, so in the game they were unlit and read flat and washed out under bloom. The texture becomes
+// the base colour of a lit cel material in the old Qingxiao's look: two-tone key light, a little of the
+// PBR light, a jade Fresnel rim, and the same soft roll-off.
+const JADE_RIM = { value: 0.14 }
+function celBody(src: T.MeshStandardMaterial) {
+  const mat = new T.MeshStandardMaterial({ map: src.emissiveMap, roughness: 0.78, metalness: 0.04, side: src.side, alphaTest: src.alphaTest, transparent: src.transparent })
+  mat.name = src.name + ' (cel)'
+  mat.customProgramCacheKey = () => 'qingxiao_frostblade_cel_v1'
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.jadeRim = JADE_RIM
+    s.fragmentShader =
+      'uniform float jadeRim;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 eye = normalize(vViewPosition);
+        vec3 keyDir = normalize(mat3(viewMatrix) * vec3(-0.38, 0.84, 0.42));
+        vec3 sunDir = normalize(mat3(viewMatrix) * vec3(-3.0, 12.0, -19.0));
+        vec3 base = diffuseColor.rgb;
+        float celStep = smoothstep(-0.07, 0.035, dot(normal, keyDir));
+        vec3 celTone = base * mix(vec3(0.62, 0.69, 0.78), vec3(1.09, 1.09, 1.08), celStep);
+        vec3 lit = mix(celTone, outgoingLight, 0.24) + reflectedLight.directSpecular * 0.3;
+        float edge = 1.0 - clamp(abs(dot(normal, eye)), 0.0, 1.0);
+        float crispRim = smoothstep(0.60, 0.84, edge) * (0.45 + 0.55 * smoothstep(-0.25, 0.45, dot(normal, sunDir)));
+        lit += vec3(0.22, 0.98, 0.92) * (pow(edge, 2.8) * (0.11 + jadeRim * 0.44) + crispRim * (0.30 + jadeRim * 0.48));
+        lit *= 1.0 - 0.28 * smoothstep(0.90, 0.98, edge);
+        outgoingLight = lit / (1.0 + 0.24 * lit);
+        #include <opaque_fragment>`,
+      )
+  }
+  return mat
+}
+
 export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<string, Layer[]>) {
   const gltf = await new GLTFLoader().loadAsync('/assets/qingxiao-frostblade/qingxiao-frostblade.glb')
   const model = gltf.scene
@@ -24,10 +58,17 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   hide(q)
   const hagoromo = scene.getObjectByName('Qingxiao_Hagoromo')
   if (hagoromo) hide(hagoromo)
+  const lit = new Map<T.Material, T.Material>()
   model.traverse((m) => {
     if ((m as T.Mesh).isMesh) {
-      m.castShadow = true
-      m.frustumCulled = false
+      const mesh = m as T.Mesh
+      mesh.castShadow = true
+      mesh.frustumCulled = false
+      const src = mesh.material as T.MeshStandardMaterial
+      if (src.emissiveMap && src.color.getHex() === 0) {
+        if (!lit.has(src)) lit.set(src, celBody(src))
+        mesh.material = lit.get(src)!
+      }
     }
   })
   q.add(model)
