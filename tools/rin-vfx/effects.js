@@ -24,6 +24,7 @@ export function createEffects() {
   const index = new Uint32Array(cap * 3);
   geom.setIndex(new T.BufferAttribute(index, 1).setUsage(T.DynamicDrawUsage));
   const material = new T.ShaderMaterial({
+    uniforms: { gain: { value: 1 } },
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -31,7 +32,7 @@ export function createEffects() {
     side: T.DoubleSide,
     vertexShader: `attribute vec4 ink;varying vec4 tint;varying vec2 v;
  void main(){tint=ink;v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec4 tint;varying vec2 v;
+    fragmentShader: `uniform float gain;varying vec4 tint;varying vec2 v;
  void main(){
  float d=abs(v.y);
  float band=exp(-d*6.)+.23*exp(-d*d*4.8);
@@ -40,10 +41,10 @@ export function createEffects() {
  vec3 c=tint.rgb*(band+fiber)+vec3(.78,.72,.66)*line;
  if(tint.a<0.){
    float glow=exp(-5.*(d*d+pow(abs(v.x*2.-1.),2.)));
-   gl_FragColor=vec4(tint.rgb*glow*(-tint.a),1.);
+   gl_FragColor=vec4(tint.rgb*glow*(-tint.a)*gain,1.);
    return;
  }
- gl_FragColor=vec4(c*tint.a,1.);
+ gl_FragColor=vec4(c*tint.a*gain,1.);
  }`,
   });
   material.forceSinglePass = true;

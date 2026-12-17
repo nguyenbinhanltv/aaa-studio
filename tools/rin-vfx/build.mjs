@@ -4,14 +4,14 @@ import { buildSync } from "esbuild";
 import { fileURLToPath } from "node:url";
 import { cues } from "./cues.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
-const out = path.resolve(process.argv[2] || "work/rin-fx");
-const track = fs.readFileSync(path.join(out, "track.json"), "utf8");
+const out = path.resolve(process.argv[2] || "work/rin-pure");
+const track = fs.readFileSync(path.join(out, "motion.json"), "utf8");
 const bundle = buildSync({
   entryPoints: [path.join(here, "preview.js")],
   bundle: true,
   write: false,
   minify: true,
-  define: { TRACK_DATA: track },
+  define: { TRACK_DATA: JSON.stringify(track) },
 }).outputFiles[0].text;
 fs.writeFileSync(
   path.join(out, "index.html"),
@@ -36,10 +36,3 @@ fs.writeFileSync(
       )
       .join("\n"),
 );
-if (process.argv[3])
-  fs.copyFileSync(
-    process.argv[3],
-    path.join(out, "rin1.mp4"),
-    fs.constants.COPYFILE_EXCL,
-  );
-console.log(cues.length, "accents");
