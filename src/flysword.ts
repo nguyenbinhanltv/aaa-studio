@@ -403,7 +403,10 @@ void main() {
         from.p.copy(cur.p)
         from.q.copy(cur.q)
         mix = 0
-      } else mix = 1
+      } else {
+        mix = 1
+        away = far // a sword that was gone starts at this move's own size, not the last flight's
+      }
     }
     if (wanted) {
       shownBy = serial
@@ -423,6 +426,7 @@ void main() {
       if (vis <= 0) {
         cur.p.copy(live.p)
         cur.q.copy(live.q)
+        away = 0
       }
     }
 
