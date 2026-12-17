@@ -28,6 +28,8 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+For 3D vortices, hollow shields, effects that flatten during orbit or mist intersecting scenery, use [shape, parallax and soft contact](references/volume-contact.md). Choose geometry by the closest permitted camera view. Freeze the effect and orbit before changing shader detail. Keep gameplay boundaries independent of decorative depth fading.
+
 For washed-out colors, lost silhouettes, emissive shaders or bloom, use [color and bloom](references/color-bloom.md). Compare a fixed pose over dark and light backgrounds with bloom disabled first. Check the colored body, perimeter and spill onto protected features separately.
 
 For weight at contact, hit stop, parries, surface response or chained damage, use [impact direction](references/impact-direction.md). Separate the receiving surface, confirmed outcome and clock for each layer. Compare the same swing across outcomes before adjusting brightness.
