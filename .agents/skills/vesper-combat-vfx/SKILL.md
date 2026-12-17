@@ -28,6 +28,8 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+For moving weapon infusions, flow maps, cylindrical seams or looping energy, use [surface flow](references/surface-flow.md). Separate the single readable charge front from repeating interior pigment. Check the attachment, motion direction and UV seam independently.
+
 For 3D vortices, hollow shields, effects that flatten during orbit or mist intersecting scenery, use [shape, parallax and soft contact](references/volume-contact.md). Choose geometry by the closest permitted camera view. Freeze the effect and orbit before changing shader detail. Keep gameplay boundaries independent of decorative depth fading.
 
 For washed-out colors, lost silhouettes, emissive shaders or bloom, use [color and bloom](references/color-bloom.md). Compare a fixed pose over dark and light backgrounds with bloom disabled first. Check the colored body, perimeter and spill onto protected features separately.
