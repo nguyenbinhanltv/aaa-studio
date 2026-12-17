@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **RGB mask painting, VAT, GPU particles, light shafts, stylized smoke, weapon ribbons, pose ghosts, portals, reactive foliage or shot tracks**. Use [Nguyệt Môn studies 21–30](references/moon.md) for the Three.js modules, export formats and offline checks. Verify external VAT layout and skinned snapshots against the actual source asset before claiming compatibility.
+
 - **Mesh deformation, painted dissolve, elemental motion, transformation aura, debris, grading or ultimate direction**. Follow [Tứ Linh studies 14–20](references/bloom.md) for the editable grayscale mask, four elemental studies and Three.js/GLSL modules. Separate the rigid preview from skinned-character integration and keep terrain collision under host control.
 
 - **Directed particles, branching lightning, screen distortion, ground telegraphs or cinematic ultimates**. Use [Thiên Lôi studies 09–13](references/tempest.md) for source-backed exercises, independent Three.js modules, a combined preview and verification. Keep the targeting rim stable and let the host own its camera and contact events.
