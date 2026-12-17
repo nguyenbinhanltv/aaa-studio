@@ -6,6 +6,8 @@ For anime character design, modeling, animation or ability VFX, use the project 
 
 For Vesper combat movesets, attack choreography, combo transitions or combat animation timing, also use [`$vesper-combat-animation`](.agents/skills/vesper-combat-animation/SKILL.md).
 
+For Vesper ability effects, weapon trails, impacts, cinematic VFX or combat effect performance, also use [`$vesper-combat-vfx`](.agents/skills/vesper-combat-vfx/SKILL.md).
+
 ## Keep the game silent while testing
 
 The user works next to these sessions and must not hear the game.

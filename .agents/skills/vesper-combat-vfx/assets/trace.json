@@ -1,0 +1,13 @@
+{
+  "toleranceMs": 17,
+  "events": [
+    {"ms": 0, "cast": "a", "type": "start"},
+    {"ms": 75, "cast": "a", "type": "open", "layer": "trail"},
+    {"ms": 120, "cast": "a", "type": "hit", "hit": "1", "target": "dummy"},
+    {"ms": 125, "cast": "a", "type": "impact", "hit": "1", "target": "dummy"},
+    {"ms": 180, "cast": "a", "type": "end"},
+    {"ms": 240, "cast": "a", "type": "close", "layer": "trail"},
+    {"ms": 300, "cast": "b", "type": "start"},
+    {"ms": 350, "cast": "b", "type": "cancel"}
+  ]
+}

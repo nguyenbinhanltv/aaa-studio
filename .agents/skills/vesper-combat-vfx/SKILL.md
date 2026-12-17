@@ -1,0 +1,29 @@
+---
+name: vesper-combat-vfx
+description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
+---
+
+# Vesper combat VFX
+
+Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill](../vesper-character-vfx/SKILL.md). Follow its current approvals, [socket and playback rules](../vesper-character-vfx/references/motion-vfx.md) and [review gates](../vesper-character-vfx/references/review.md). Use [combat animation](../vesper-combat-animation/SKILL.md) when investigating or changing action timing or choreography. For internet-only research use external evidence and avoid project analysis.
+
+## Route by deliverable
+
+- **Research or direction**. Start with [studio findings and design brief](references/direction.md). Distinguish sourced facts, proposed experiments and measured output. Never infer an engine implementation from video alone. Use original motifs.
+- **Prototype or implement**. Select only the relevant numbered techniques below. Confirm renderer, scene units, effect owner, animation phase, hit authority and anchor availability before binding. Keep previews separate. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
+- **Diagnose**. Reproduce with a fixed camera, input sequence and seed. Isolate the failing layer. Use [timing and performance checks](references/verification.md) before adding complexity. Report unsupported paths and missing measurements.
+
+## Technique library
+
+The priorities describe study order. Use the cheapest option that preserves the intended cue. The list is not a layer count.
+
+- [P0 · 01–15](references/foundation.md) — stylized materials, UV motion and distortion, dissolve, Fresnel, gradients, noise, slash geometry, ribbon, flipbook, particles, events, impact, timing and hierarchy.
+- [P1 · 16–30](references/advanced.md) — GPU particles, curl, fields, SDF, refraction, distortion, depth, soft particles, decals, bloom, radial blur, ghosts, lightning, waves and camera.
+- [P2 · 31–40](references/cinematic.md) — shafts, fog, raymarching, domains, fracture, disintegration, history, fluid simulation, grading and compositing.
+
+## Production loop
+
+1. Mark anticipation, motion, confirmed impact, secondary detail and dissipation against the approved action. For each selected layer specify owner, trigger, clock, space, end condition and reduced-cost equivalent. Distinguish misses, blocks and cancels.
+2. Block an unlit silhouette at gameplay distance and confirm boundaries. Add material motion, then particles, then optional post effects. Never hide weak targeting with a flash.
+3. For an actual preview deliver a matched clean and VFX take plus a beat sheet. For timing traces run the [audit](scripts/audit.mjs) using the [sample format](assets/trace.json). For a plan only, describe the tests without claiming a render.
+4. Test interruptions, repeated casts, target loss, frame skips, crowded scenes and restoration. Report actual device, clocks, effect cost and untested conditions. Keep game tests silent and clean up opened tabs and servers.
