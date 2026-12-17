@@ -7,6 +7,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Expression } from './portrait'
 
 export const FROSTBLADE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('xiao') === 'frostblade'
 export const FROSTBLADE_EVENTS = '/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
@@ -158,7 +159,8 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     }
   })
   const body = new Set([...lit.values()])
-  addOutline(model, (m) => body.has(m.material as T.Material))
+  // the face is left out: its shape keys (blinks, eyes) would leave the line behind
+  addOutline(model, (m) => body.has(m.material as T.Material) && !m.morphTargetInfluences?.length)
   q.add(model)
 
   const clips = new Map(gltf.animations.map((c) => [c.name, c]))
@@ -349,5 +351,37 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       gm.update(0)
     }
   }
-  return { model, sync, mixer, hilt, tip, ghost }
+  // The face's shape keys, driven by the game's expression clock (src/portrait.ts): she blinks on its
+  // timing, sets her face while she fights, and her eyes follow the target within reach of the eye keys.
+  let faceMesh: T.Mesh | null = null
+  model.traverse((o) => { if (!faceMesh && (o as T.Mesh).morphTargetDictionary?.Blink !== undefined) faceMesh = o as T.Mesh })
+  const head = model.getObjectByName('Head')
+  const keys = faceMesh ? (faceMesh as T.Mesh).morphTargetDictionary! : {}
+  const restHead = new T.Quaternion(), headQ = new T.Quaternion(), modelQ = new T.Quaternion()
+  const toT = new T.Vector3(), headP = new T.Vector3()
+  let rested = false
+  // Radians at which a Look key reaches EYE_MAX. Eyes alone turn comfortably about 15-20 degrees; a target
+  // much further round would take the head, so past 40 degrees the eyes let go of it (gone by 70).
+  const EYE_YAW = 0.45, EYE_PITCH = 0.3, EYE_MAX = 0.65, LET_GO = [0.7, 1.22] as const
+  function face(e: Expression) {
+    const w = (faceMesh as T.Mesh | null)?.morphTargetInfluences
+    if (!w || !head) return
+    const set = (k: string, v: number) => { const i = keys[k]; if (i !== undefined) w[i] = T.MathUtils.clamp(v, 0, 1) }
+    model.getWorldQuaternion(modelQ).invert()
+    headQ.copy(head.getWorldQuaternion(headQ)).premultiply(modelQ) // head in her own space
+    if (!rested) { restHead.copy(headQ); rested = true } // first pose seen stands for straight ahead
+    set('Blink', e.blink)
+    set('Focus', e.focus * 0.7)
+    set('BrowTense', e.focus * 0.35)
+    // target in the head's frame, laid back onto the resting head so +Z is ahead and +X her left
+    head.getWorldPosition(headP)
+    toT.subVectors(e.point, headP).applyQuaternion(modelQ).applyQuaternion(headQ.invert()).applyQuaternion(restHead)
+    const yaw = Math.atan2(toT.x, toT.z), pitch = Math.atan2(toT.y, Math.hypot(toT.x, toT.z))
+    const off = Math.acos(T.MathUtils.clamp(toT.z / (toT.length() || 1), -1, 1))
+    const k = e.weight * (1 - T.MathUtils.smoothstep(off, LET_GO[0], LET_GO[1]))
+    const look = (v: number) => Math.min(EYE_MAX, Math.max(0, v)) * k
+    set('LookLeft', look(yaw / EYE_YAW)); set('LookRight', look(-yaw / EYE_YAW))
+    set('LookUp', look(pitch / EYE_PITCH)); set('LookDown', look(-pitch / EYE_PITCH))
+  }
+  return { model, sync, mixer, hilt, tip, ghost, face }
 }

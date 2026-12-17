@@ -1297,6 +1297,7 @@ void main(){
     }
 
     expressionUpdate(dt)
+    frost?.face(expression)
     if (dt > 0) {
       springRig.update(dt, vel)
     }
