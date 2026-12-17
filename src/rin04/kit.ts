@@ -44,7 +44,7 @@ export const KIT: Record<string, Move> = {
   B3: { clip: "B3", wind: 8, next: 60, hits: Array.from({ length: 8 }, () => [210, 2] as [number, number]), range: 4.5, gain: 0, mark: 0, stop: L },
   B4: { clip: "B4", wind: 16, cue: 44, next: 96, hits: [[1600, 14], [2000, 16]], range: 5.5, gain: 0, mark: 0, stop: H },
   N: { clip: "N", wind: 10, next: 48, hits: [[600, 6]], range: 6, gain: 0, mark: 0, stop: 0.02 },
-  C: { clip: "C", wind: 6, next: 40, hits: [[1350, 9], [2200, 13]], range: 5, gain: 15, mark: 2, stop: H },
+  C: { clip: "C", wind: 6, cue: 2, next: 40, hits: [[1350, 9], [2200, 13]], range: 5, gain: 15, mark: 2, stop: H },
   P: { clip: "P", wind: 0, next: 22, hits: [[0, 0]], range: 7, gain: 15, mark: 0, stop: L },
   J: { clip: "J", wind: 6, next: 44, hits: [[1300, 12]], range: 2.6, gain: 5, mark: 1, stop: H },
   IN: { clip: "IN", wind: 8, cue: 21, next: 60, hits: [[2400, 18]], range: 4, gain: 20, mark: 2, stop: H },
