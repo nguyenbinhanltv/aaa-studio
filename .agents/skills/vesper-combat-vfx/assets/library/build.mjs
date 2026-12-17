@@ -5,7 +5,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 export async function bundle(kind = "lab") {
   if (
-    !["lab", "arts", "brush", "tempest", "bloom", "moon", "wyrm"].includes(kind)
+    ![
+      "lab",
+      "arts",
+      "brush",
+      "tempest",
+      "bloom",
+      "moon",
+      "wyrm",
+      "trinity",
+    ].includes(kind)
   )
     throw Error("Invalid scene");
   const out = await build({

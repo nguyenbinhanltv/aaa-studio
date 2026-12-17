@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **Signature art direction, painted masks, elemental variants, dynamic light, preset exchange or visual benchmarks**. Use [Tam Ấn studies 41–50](references/trinity.md) for three original character studies, the texture editor and repeatable review. Distinguish display luma, renderer counts, readback timing and actual device GPU measurements.
+
 - **Slash direction, frame drawing, plasma, summoned spirits, world transitions, screen accents, clothing response, ultimate layering, material graphs or quality tiers**. Use [Long Ấn studies 31–40](references/wyrm.md) for research, shader tools and review. Keep the screen accent opt-in. Distinguish renderer counters from target-device timing.
 
 - **RGB mask painting, VAT, GPU particles, light shafts, stylized smoke, weapon ribbons, pose ghosts, portals, reactive foliage or shot tracks**. Use [Nguyệt Môn studies 21–30](references/moon.md) for the Three.js modules, export formats and offline checks. Verify external VAT layout and skinned snapshots against the actual source asset before claiming compatibility.
