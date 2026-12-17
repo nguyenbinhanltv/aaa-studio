@@ -1,4 +1,4 @@
 interface:
   display_name: "Vesper Combat VFX"
-  short_description: "Design and test anime combat effects for Vesper in Three.js"
-  default_prompt: "Use $vesper-combat-vfx to design an original ability effect and plan its timing, readability and performance tests."
+  short_description: "Research, design and critique Three.js combat VFX"
+  default_prompt: "Use $vesper-combat-vfx to study combat VFX from external sources, derive an original visual direction and test its readability against gameplay cues."
