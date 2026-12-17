@@ -13,11 +13,18 @@ For a skill-only upgrade, change the requested skill and validate it in isolatio
 
 State what the player should see first, where it happens and when it stops being true. Identify one competing cue that must remain visible. Choose the route matching the requested deliverable.
 
-- **Learn or continue research**. Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Deepen one unresolved craft question with external evidence, an original application, a likely failure and a discriminating test. Record what changed in the advice when upgrading this skill. A request to continue learning stays on this route. Do not expand the toolset, UI or numbered roadmap by default.
+- **Learn or continue research**. In this research context “Tiếp tục” resumes the [research cycle](#research-cycle). Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Keep the deliverable within the skill.
 - **Match footage or adapt a screen-space study to 3D**. Use [reference matching](references/reference-matching.md). Distinguish visible motion, inferred depth and confirmed gameplay. For procedural-only requests keep source imagery out of the render path. Report timing, silhouette and spatial errors separately.
 - **Design**. Map the eye path and gameplay states before selecting techniques. Use the [worked example](references/critique.md#worked-example) as a reasoning pattern. Present only the requested stage.
 - **Review or revise**. Use [visual diagnosis](references/critique.md) to locate the earliest failed cue. Change one cause, compare at speed and use [verification](references/verification.md) for timing and cost. With no frames, describe hypotheses and tests only.
 - **Implement**. Confirm renderer, scene units, effect owner, phase, hit authority and anchors. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
+
+## Research cycle
+
+1. Inspect only skill guidance for gaps. Select 3–5 connected techniques around one visible failure. Prefer unresolved tests over repeated topics. Search the Internet in English, Chinese, Japanese and Korean, including relevant gameplay or technical videos. Cross-check primary sources.
+2. Label creator statements, artist practice, footage observations, hypotheses, original ports and test results. Metadata alone cannot support frame analysis. When frames are available follow [reference matching](references/reference-matching.md).
+3. Translate into an original Three.js/WebGL2 exercise with controls, competing choices, failure tests and cost tradeoffs. Validate fragile parts outside the project when feasible. Record the test conditions, artistic unknowns and the next open question.
+4. Correct conflicting guidance, link focused references here, validate only the skill and report the changed files, sources, results and limits in Vietnamese. Keep game files, runtime libraries and UI untouched.
 
 ## Production loop
 
@@ -27,6 +34,8 @@ State what the player should see first, where it happens and when it stops being
 4. Test interruptions, repeated casts, target loss, frame skips, crowded scenes and restoration. Report actual device, clocks, effect cost and untested conditions. Keep game tests silent and clean up opened tabs and servers.
 
 ## Look up techniques as needed
+
+For twisting energy ribbons, uneven spline spacing, closed-loop seams or disappearing thin highlights, use [swept ribbon geometry](references/swept-ribbons.md). Preserve authored weapon roll when two blade anchors already define the width.
 
 For particles on animated skin, crystal breakage, uneven emission or recall toward moving targets, use [surface attachment and release](references/particle-release.md). Identify when ownership changes from the animated surface to independent world motion. Test a direction reversal and a paused release before adding particle count.
 
