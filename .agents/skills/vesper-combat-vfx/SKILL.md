@@ -9,9 +9,12 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Start with the player's decision
 
+For a skill-only upgrade, change the requested skill and validate it in isolation. Keep implementation examples in its references. Leave external libraries, previews, gameplay and other agents' work untouched. If a previous request concerned a working effect, carry forward the lesson without resuming that implementation.
+
 State what the player should see first, where it happens and when it stops being true. Identify one competing cue that must remain visible. Choose the route matching the requested deliverable.
 
 - **Learn or continue research**. Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Deepen one unresolved craft question with external evidence, an original application, a likely failure and a discriminating test. Record what changed in the advice when upgrading this skill. A request to continue learning stays on this route. Do not expand the toolset, UI or numbered roadmap by default.
+- **Match footage or adapt a screen-space study to 3D**. Use [reference matching](references/reference-matching.md). Distinguish visible motion, inferred depth and confirmed gameplay. For procedural-only requests keep source imagery out of the render path. Report timing, silhouette and spatial errors separately.
 - **Design**. Map the eye path and gameplay states before selecting techniques. Use the [worked example](references/critique.md#worked-example) as a reasoning pattern. Present only the requested stage.
 - **Review or revise**. Use [visual diagnosis](references/critique.md) to locate the earliest failed cue. Change one cause, compare at speed and use [verification](references/verification.md) for timing and cost. With no frames, describe hypotheses and tests only.
 - **Implement**. Confirm renderer, scene units, effect owner, phase, hit authority and anchors. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
