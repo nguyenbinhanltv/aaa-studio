@@ -1,11 +1,21 @@
 ---
 name: vesper-combat-animation
-description: Research, choreograph, implement and review original anime combat movesets for Vesper in Blender and Three.js. Use for bộ chiêu, combo, nhịp đánh, né phản công, aerial attacks, weapon paths, hit timing and cancels. Use vesper-character-vfx alone for modeling, noncombat acting or effects-only work.
+description: Research, choreograph and review Vesper combat animation in Blender and Three.js. Use for bộ chiêu, combo, nhịp đánh, né phản công, combat IK/FK, RBF correctives, weapon trajectories, foot planting, cancels, motion warping, inertialization and combat locomotion matching. Use vesper-character-vfx alone for modeling, noncombat acting or effects-only work.
 ---
 
 # Vesper combat animation
 
-Read AGENTS.md, SESSION-STATE.md and the [character skill](../vesper-character-vfx/SKILL.md). Work at the requested scope within its checkpoints 7c, 7d and 8. Respond in Vietnamese. Use repository-relative paths from the project root for commands.
+Read AGENTS.md, SESSION-STATE.md and the [character skill](../vesper-character-vfx/SKILL.md). Match the requested scope to rig review at 7a, animation at 7c, export at 7d or gameplay at 8. Respond in Vietnamese. Run commands from the project root.
+
+## Choose a technique by symptom
+
+Use only the relevant section. Priorities guide investigation, not mandatory production steps.
+
+- **P0 — weightless attacks, missed contacts, sliding or delayed input**. Use [mechanics and controls](references/mechanics.md) for body mechanics, choreography, pose blocking, IK/FK, blade paths, cancel gates, motion warping and foot plants. Use the [trace analyzer](scripts/trace.mjs) with the documented world samples.
+- **P1 — joint collapse, flat expressions, unstable cloth or abrupt transitions**. Use [deformation and continuity](references/continuity.md) for correctives, RBF, facial acting, secondary motion and inertialization.
+- **P2 — locomotion coverage or database cost**. Use [motion selection](references/selection.md) to compare authored transitions, motion matching and learned motion matching. Preserve authored attack events.
+
+For external research, cite the studio or paper next to the finding. Separate observed practice from proposed Three.js adaptations. Do not infer a game's solver from its visuals. For an internet-only request use external sources for evidence and skip project inspection beyond required instructions and any requested skill edits.
 
 ## Select the deliverable
 
