@@ -8,6 +8,9 @@ export type Move = {
   clip: string;
   /** Frame the swing starts. */
   wind: number;
+  /** Frame the swing sound starts, when the blade's fast stretch comes later than `wind` (Rin 002): the whoosh's
+   *  loudest moment (light ~110 ms, heavy ~180 ms in) lands on the blade's fastest frame. Defaults to `wind`. */
+  cue?: number;
   /** First frame the next move may start (the clip's own end for chained takes). */
   next?: number;
   /** [power, guard] per hit, in clip order. */
@@ -29,7 +32,7 @@ export const KIT: Record<string, Move> = {
   A1: { clip: "A1", wind: 8, hits: [[360, 4], [580, 6]], range: 2.8, gain: 4, mark: 0, stop: L },
   A2: { clip: "A2", wind: 8, hits: [[430, 5], [660, 7]], range: 3.2, gain: 4, mark: 1, stop: L },
   A3: { clip: "A3", wind: 12, hits: [[200, 2], [200, 2], [200, 2], [200, 2], [900, 8]], range: 4, gain: 5, mark: 2, stop: L },
-  A4: { clip: "A4", wind: 10, hits: [[600, 7], [700, 7]], range: 3.6, gain: 4, mark: 1, stop: L },
+  A4: { clip: "A4", wind: 10, cue: 16, hits: [[600, 7], [700, 7]], range: 3.6, gain: 4, mark: 1, stop: L },
   A5: { clip: "A5", wind: 14, hits: [[1100, 11], [1300, 13]], range: 4, gain: 5, mark: 0, stop: H },
   // E deals damage within 3 m (milestone 4 decision; the 2.6H ring is only the marker).
   E: { clip: "E", wind: 14, next: 84, hits: [[1200, 9], [3000, 21]], range: 3, gain: 12, mark: 2, stop: H },
@@ -38,12 +41,12 @@ export const KIT: Record<string, Move> = {
   B1: { clip: "B1", wind: 6, next: 34, hits: [[650, 6], [650, 6]], range: 4.5, gain: 0, mark: 0, stop: L },
   B2: { clip: "B2", wind: 6, next: 38, hits: [[420, 4], [420, 4], [420, 5]], range: 5, gain: 0, mark: 0, stop: L },
   B3: { clip: "B3", wind: 8, next: 60, hits: Array.from({ length: 8 }, () => [210, 2] as [number, number]), range: 4.5, gain: 0, mark: 0, stop: L },
-  B4: { clip: "B4", wind: 16, next: 96, hits: [[1600, 14], [2000, 16]], range: 5.5, gain: 0, mark: 0, stop: H },
+  B4: { clip: "B4", wind: 16, cue: 44, next: 96, hits: [[1600, 14], [2000, 16]], range: 5.5, gain: 0, mark: 0, stop: H },
   N: { clip: "N", wind: 10, next: 48, hits: [[600, 6]], range: 6, gain: 0, mark: 0, stop: 0.02 },
   C: { clip: "C", wind: 6, next: 40, hits: [[1350, 9], [2200, 13]], range: 5, gain: 15, mark: 2, stop: H },
   P: { clip: "P", wind: 0, next: 22, hits: [[0, 0]], range: 7, gain: 15, mark: 0, stop: L },
   J: { clip: "J", wind: 6, next: 44, hits: [[1300, 12]], range: 2.6, gain: 5, mark: 1, stop: H },
-  IN: { clip: "IN", wind: 8, next: 60, hits: [[2400, 18]], range: 4, gain: 20, mark: 2, stop: H },
+  IN: { clip: "IN", wind: 8, cue: 21, next: 60, hits: [[2400, 18]], range: 4, gain: 20, mark: 2, stop: H },
   // Short Huyết Nhật from the second cast: Held_Burst, main contact at frame 103.
   Held_Burst: { clip: "Held_Burst", wind: 22, next: 164, hits: [[15000, 60]], range: 12, gain: 0, mark: 0, stop: 0.14, at: [103] },
   R: {
