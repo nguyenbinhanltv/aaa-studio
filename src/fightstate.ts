@@ -54,4 +54,12 @@ export type FightState = {
   locked: boolean;
   slow: number;
   slowAge: number;
+  /** Rin04: armour clusters left in the target, Toàn Thực seconds left, ultimates used this fight. */
+  marks: number;
+  eclipse: number;
+  ults: number;
+  /** Rin04: the current move has landed (Thực and clusters are counted once). */
+  landed: boolean;
+  /** Rin04: Hồi Thực in progress: clusters pulled so far of how many. */
+  recall: { n: number; done: number; finished: boolean } | null;
 };

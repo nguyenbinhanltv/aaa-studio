@@ -1,5 +1,6 @@
 import { freeLook } from './freelook';
-import { goldenGait,combo,contactPhase,takes } from "./golden/motion";
+import { goldenGait,combo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
+import { KIT, RECALL, ECLIPSE } from "./rin04/kit";
 import { showcase, autopilot, install, PREROLL, type Rig } from "./showcase";
 import "./style.css";
 import {expressionClock} from "./portrait"
@@ -17,6 +18,7 @@ import {
   actors,
   clipInfo,
   travel,
+  twist,
   drift,
   dodges,
   reach,
@@ -173,6 +175,11 @@ async function start() {
     locked: false,
     slow: 0,
     slowAge: 1,
+    marks: 0,
+    eclipse: 0,
+    ults: 0,
+    landed: false,
+    recall: null,
   };
   const stopFor = (name: string) => name === "Clash_Finisher" ? 0.14 : 0.07;
   // Cutscenes: the director owns the camera, letterbox, time scales and lighting
@@ -223,6 +230,8 @@ async function start() {
     pitch = 0.102;
   let hold = 0,
     held = false;
+  // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
+  let spin = 0;
   let serial = 0,
     cursor = 0,
     moveScale = 1,
@@ -314,13 +323,14 @@ async function start() {
           S.heading = yaw;
           facing.set(sin(yaw), 0, cos(yaw));
         }
-        hero.rotation.y = S.heading;
         begin(name as Pose);
+        hero.rotation.y = S.heading + spin;
         S.buffered = null;
       },
       stance() {
         aim();
         hero.rotation.y = S.heading;
+        spin = 0;
         S.duration = S.combo = S.chain = S.echoTime = S.slow = 0;
         S.state = "Idle_Graceful";
         held = false;
@@ -379,7 +389,7 @@ async function start() {
     busy: () => busy(),
     face() {
       aim();
-      hero.rotation.y = S.heading;
+      hero.rotation.y = S.heading + spin;
     },
     get state() {
       return S.state;
@@ -457,12 +467,13 @@ async function start() {
       return;
     const outgoing = party.members[squad.active];
     if (!party.handoff(index, S.state, S.duration ? S.elapsed / S.duration : 0)) return;
-    if (index === 0 && squad.intro > 0) S.charge = 100;
+    // Rin04: Thực comes from hits (Rạng Đông gives 20 when it lands), not from the swap itself.
     outgoing.hp = S.hp;
     S.cd = party.members[index].cd;
     S.hp = party.members[index].hp;
     aim();
     hero.rotation.y = S.heading;
+    spin = 0;
     S.locked = true;
     S.duration = S.combo = S.chain = S.counter = S.stop = 0;
     held = delayed = false;
@@ -476,7 +487,8 @@ async function start() {
       S.slowAge = 0;
       dilate(0.35);
     }
-    if (!index) begin("Dodge_Counter", 0.12);
+    // Rin enters on Rạng Đông (the kit's swap-in).
+    if (!index) begin("Swap_In", close("Swap_In", 1.55, 2.6));
   }
   function debugQ(run:()=>void){
     if(S.paused||busy()||boss.won||cut.active)return
@@ -517,6 +529,7 @@ async function start() {
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
     hero.rotation.y = S.heading = PI;
+    spin = 0;
     enemy.rotation.y = 0;
     S.life = startLife;
     S.vib = startVib;
@@ -537,6 +550,9 @@ async function start() {
     S.parry = held = false;
     S.state = "Idle_Graceful";
     S.duration = S.combo = S.chain = 0;
+    S.marks = S.eclipse = S.ults = 0;
+    S.recall = null;
+    rinMode.eclipse = false;
     yaw = 0.435;
     pitch = 0.102;
     phantom.visible = false;
@@ -794,6 +810,10 @@ async function start() {
     S.state = name;
     S.duration = clipInfo[name].duration;
     S.elapsed = cursor = 0;
+    // Keep her where she is facing now; the new clip's own yaw starts from here.
+    spin = twist(name, 0);
+    S.landed = false;
+    S.recall = null;
     moveScale = scale;
     serial++;
   }
@@ -870,16 +890,51 @@ async function start() {
       return;
     }
     if (event.name !== "hit" || staged.has(S.state) || squad.active !== 0) return;
-    const move = damage[S.state];
+    // Rin04: one hit per authored contact, numbers from the kit (src/rin04/kit.ts).
+    const kitMove = KIT[takeFor(S.state)];
+    const move: [number, number, number, number] | undefined = kitMove && event.i !== undefined
+      ? [...(kitMove.hits[event.i] ?? kitMove.hits[kitMove.hits.length - 1]), kitMove.range, kitMove.stops?.[event.i] ?? kitMove.stop]
+      : damage[S.state];
     if (!move) return;
     if ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) || fox?.window())
       return parried();
-    const [amount, guard, range, hold] = move;
+    let [amount, guard, range, hold] = move;
     if (distance() > range) return;
+    const last = kitMove && event.i === kitMove.hits.length - 1;
+    // Huyết Nhật used during Toàn Thực: +3000 on the last hit, then the state ends.
+    if (last && kitMove.clip === "R" || last && takeFor(S.state) === "Held_Burst") {
+      if (S.eclipse > 0) { amount += ECLIPSE.ultBonus; S.eclipse = 0; rinMode.eclipse = false; }
+    }
+    if (!amount) return;
     const before = S.life;
     hit(amount, guard, guard >= 18 ? "heavy" : "", guard >= 18, 0, hold);
-    if (S.life < before && S.state !== "Skill_Forte" && S.state !== "Ultimate_Liberation") {
+    if (S.life < before && kitMove && !S.landed) {
+      S.landed = true;
+      // Toàn Thực neither leaves clusters nor fills Thực.
+      if (S.eclipse <= 0) {
+        S.charge = Math.min(100, S.charge + kitMove.gain);
+        S.marks = Math.min(8, S.marks + kitMove.mark);
+      }
+    } else if (S.life < before && !kitMove && S.state !== "Skill_Forte" && S.state !== "Ultimate_Liberation") {
       S.charge = Math.min(100, S.charge + (S.state === "Skill_Resonance" ? 40 : 24));
+    }
+  }
+  // Hồi Thực: each cluster comes back on its own frame (24, 27, 30 ...), the pull ends at 52.
+  function recallTick() {
+    const r = S.recall;
+    if (!r || takeFor(S.state) !== "F" || squad.active !== 0) return;
+    const f = S.elapsed * 60;
+    while (r.done < r.n && f >= RECALL.first + RECALL.every * r.done) {
+      r.done++;
+      playSlot("sfx_hit_crit_spark", 1.25 + 0.04 * r.done, 0.45);
+      if (distance() < KIT.F.range) {
+        hit(RECALL.power, 2, "", false, 0, 0.02);
+        S.charge = Math.min(100, S.charge + RECALL.gain);
+      }
+    }
+    if (!r.finished && f >= RECALL.last) {
+      r.finished = true;
+      if (distance() < KIT.F.range) hit(RECALL.finish[0], RECALL.finish[1], "", false, 0, 0.045);
     }
   }
   const damage: Partial<Record<Pose, [damage: number, guard: number, range: number, hitStop: number]>> = {
@@ -1037,6 +1092,7 @@ async function start() {
             : moved,
         );
       if(S.state==="Jump")pos.y=.88*Math.sin(Math.PI*Math.min(1,p));
+      recallTick();
       const events = clipInfo[S.state].events,
         token = serial;
       while (
@@ -1053,8 +1109,19 @@ async function start() {
         }
       }
     }
-    hero.rotation.y +=
-      turn(hero.rotation.y, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
+    {
+      // Her heading is smoothed; the clip's own yaw (spin) rides on top of it. When a
+      // clip ends turned, she keeps that facing.
+      let base = hero.rotation.y - spin;
+      if (!S.duration && spin) {
+        base += spin;
+        S.heading += spin;
+        spin = 0;
+      }
+      base += turn(base, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
+      spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
+      hero.rotation.y = base + spin;
+    }
     if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 0.96)
       pos.copy(
@@ -1445,6 +1512,12 @@ async function start() {
     // Inspector: play the whole chain, each hit as soon as the last allows.
     if (autoChain && melee() === "ok") autoChain--;
     if (!boss.hold) S.elapsed += dt;
+    // Toàn Thực runs out after 12 s.
+    if (S.eclipse > 0 && (S.eclipse -= dt) <= 0) {
+      S.eclipse = 0;
+      notice("Toàn Thực ends");
+    }
+    rinMode.eclipse = S.eclipse > 0;
     // Phase two quickens the construct's attack pattern.
     // The fox's colossal set-piece holds the clock; her lockdown speeds it up.
     defend(
@@ -1685,6 +1758,8 @@ async function start() {
       preview,
       blend,
       clips: clipInfo,
+      fight: S,
+      press,
       frame: () => ({
         state: S.state,
         p: S.duration ? S.elapsed / S.duration : gaitP,

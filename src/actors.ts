@@ -6,9 +6,9 @@ import { theme } from "./theme";
 import { shade, contact } from "./surfaces";
 import { Spring, Recoil } from "./motion";
 import { noise } from "./world";
-import { clipInfo, type Pose } from "./golden/motion";
-export { clipInfo, type Pose, type ClipEvent } from "./golden/motion";
-import { loadGolden } from "./golden/player";
+import { clipInfo, type Pose } from "./rin04/motion";
+export { clipInfo, type Pose, type ClipEvent } from "./rin04/motion";
+import { loadRin04 as loadGolden } from "./rin04/player";
 const V = T.Vector3,
   Q = T.Quaternion;
 export function travel(name: Pose, p: number) {
@@ -19,6 +19,14 @@ export function travel(name: Pose, p: number) {
   return f[i] + (f[i + 1] - f[i]) * (x - i);
 }
 export const reach = (name: Pose) => travel(name, 1);
+// Root yaw of the clip at phase p (radians): the hero turns by it while the clip plays.
+export function twist(name: Pose, p: number) {
+  const f = clipInfo[name].turn;
+  if (!f) return 0;
+  const x = T.MathUtils.clamp(p, 0, 1) * (f.length - 1),
+    i = Math.min(f.length - 2, Math.floor(x));
+  return f[i] + (f[i + 1] - f[i]) * (x - i);
+}
 // The same for sideways travel (to her left), which only the side dodges have.
 export function drift(name: Pose, p: number) {
   const f = clipInfo[name].root?.side;

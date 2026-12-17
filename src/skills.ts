@@ -3,7 +3,8 @@ import type { FightState } from "./fightstate";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
 import { type Action, type Result, BUFFER } from "./fightstate";
-import { combo, contactPhase } from "./golden/motion";
+import { combo, eclipseCombo, contactPhase, takeFor, pull, mode as rinMode } from "./rin04/motion";
+import { ECLIPSE } from "./rin04/kit";
 const VIOLET = "#a62053";
 import { type combat } from "./combat";
 import { type actors, clipInfo, dodges, reach, type Pose } from "./actors";
@@ -109,9 +110,13 @@ export function skills(ctx: SkillsCtx) {
       return "ok";
     }
     if (!S.chain) S.combo = 0;
-    const name = combo[S.combo % combo.length];
-    begin(name, close(name, 1.55, 2.6));
-    S.combo = (S.combo + 1) % combo.length;
+    // Toàn Thực swaps the basic chain for B1–B4.
+    const chain = S.eclipse > 0 ? eclipseCombo : combo;
+    const name = chain[S.combo % chain.length];
+    // Rin04 (milestone 2): a target out of reach gets no pull-in; the swing whiffs in place.
+    const cap = pull[takeFor(name)];
+    begin(name, cap !== undefined && distance() - 1.55 > cap * 2.6 ? 0 : close(name, 1.55, 2.6));
+    S.combo = (S.combo + 1) % chain.length;
     S.chain = S.duration + 0.68;
     return "ok";
   }
@@ -211,21 +216,39 @@ export function skills(ctx: SkillsCtx) {
     } else {
       if (committed()) return "busy";
       aim();
-      if (k === "E")
-        begin(
-          "Skill_Resonance",
-          Math.min(1.25, Math.max(0, distance() - 1.6) / reach("Skill_Resonance")),
-        );
+      if (k === "E") {
+        if (S.eclipse > 0) begin("Eclipse_Skill");
+        else
+          begin(
+            "Skill_Resonance",
+            Math.min(1.25, Math.max(0, distance() - 1.6) / reach("Skill_Resonance")),
+          );
+      }
       if (k === "F") {
-        if (S.charge < 100) {
-          notice("Charge Eclipse Strike");
+        // Rin04: Thực full opens Toàn Thực; otherwise F pulls the clusters back (Hồi Thực).
+        if (S.eclipse > 0) return "no";
+        if (S.charge >= 100) {
+          S.charge = 0;
+          S.marks = 0;
+          begin("Eclipse_Open");
+          S.eclipse = ECLIPSE.seconds;
+          rinMode.eclipse = true;
+          S.invincible = Math.max(S.invincible, 54 / 60);
+          playSlot("sfx_eclipse_drop", 1, 1);
+          notice("Toàn Thực");
+        } else if (S.marks > 0) {
+          begin("Recall");
+          S.recall = { n: S.marks, done: 0, finished: false };
+          S.marks = 0;
+          playSlot("sfx_eclipse_rush", 1.2, 0.6);
+        } else {
+          notice("No clusters to recall");
           return "no";
         }
-        S.charge = 0;
-        begin("Skill_Forte");
       }
       if (k === "R") {
-        begin("Ultimate_Liberation");
+        // The long Huyết Nhật plays once a fight; later casts use the short take.
+        begin(S.ults++ === 0 ? "Ultimate_Liberation" : "Ultimate_Short");
         S.invincible = S.duration;
         S.pulse = 0.45;
         sound("rise");

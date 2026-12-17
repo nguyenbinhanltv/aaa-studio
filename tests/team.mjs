@@ -295,7 +295,7 @@ try {
   await key('1')
   await until('active', 0)
   await wait(135)
-  assert.equal((await data()).rinTake,'Held_Atk_02')
+  assert.equal((await data()).rinTake,'IN')
 
   await wait(870)
   await page.click('#fillIntro')
@@ -319,7 +319,7 @@ try {
   await key('1')
   await until('active', 0)
   assert(!(await data()).flight)
-  assert.match((await data()).rinTake,/^Held_/)
+  assert.match((await data()).rinTake,/^(IN|Held_)/)
 
   console.log(
     'Rotation passed',
@@ -637,7 +637,8 @@ try {
   await key('r')
   await wait(260)
   const rinTake = (await data()).rinTake
-  assert.equal(rinTake, 'Held_Burst')
+  // Huyết Nhật: the long take on the first cast of a fight, Held_Burst after.
+  assert.match(rinTake, /^(R|Held_Burst)$/)
 
   await shot('audiomix')
   console.log('36-slot combat audio (procedural SFX, file BGM) + Fox (Chase/Colossal/Duel) + Rin Golden Eclipse verified:', {

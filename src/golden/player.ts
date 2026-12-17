@@ -1,6 +1,6 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { Pose } from "../actors";
+import type { Pose } from "./motion";
 import { takes, takeFor, type Take } from "./motion";
 import { presentation } from "./presentation.js";
 
