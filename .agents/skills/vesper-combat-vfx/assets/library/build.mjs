@@ -4,12 +4,12 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 export async function bundle(kind = "lab") {
-  if (!["lab", "arts"].includes(kind)) throw Error("Invalid scene");
+  if (!["lab", "arts", "brush"].includes(kind)) throw Error("Invalid scene");
   const out = await build({
     entryPoints: [
       fileURLToPath(
         new URL(
-          kind === "arts" ? "./arts-lab.mjs" : "./lab.mjs",
+          kind === "lab" ? "./lab.mjs" : "./" + kind + "-lab.mjs",
           import.meta.url,
         ),
       ),

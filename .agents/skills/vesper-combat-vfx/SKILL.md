@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **Brush masks, flipbooks, slash arcs or hit feedback**. Use [studies 05–08](references/brush.md) for the interactive lab, PNG export, Three.js module and hit, miss and cancel comparisons.
+
 - **Research or direction**. Start with [studio findings and design brief](references/direction.md). Distinguish sourced facts, proposed experiments and measured output. Never infer an engine implementation from video alone. Use original motifs.
 - **Prototype or implement**. Select only the relevant numbered techniques below. Confirm renderer, scene units, effect owner, animation phase, hit authority and anchor availability before binding. Keep previews separate. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
 - **Diagnose**. Reproduce with a fixed camera, input sequence and seed. Isolate the failing layer. Use [timing and performance checks](references/verification.md) before adding complexity. Report unsupported paths and missing measurements.
