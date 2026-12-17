@@ -1,0 +1,177 @@
+{
+  "contentVersion": "1e53cdeeea5c9e7e98d9dd80b9c031ac725e20f60a3d1a1b833b80527a0333fc",
+  "license": "MIT; preserve the license notices embedded in every downloaded module.",
+  "three": "0.187.0",
+  "assets": [
+    {
+      "id": "meteor-strike",
+      "name": "Meteor Strike",
+      "category": "area",
+      "origin": "landing-point",
+      "seconds": 4.8,
+      "page": "https://00gamedevs.com/en/effects/meteor-strike/",
+      "sha256": "0e482fa7903d951c568a55dfd310e16d4f20de1cbad03007f41592076e51645a",
+      "url": "https://00gamedevs.com/downloads/effects/meteor-strike.js"
+    },
+    {
+      "id": "dark-pillar-burst",
+      "name": "Dark Pillar Burst",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 17.84,
+      "page": "https://00gamedevs.com/en/effects/dark-pillar-burst/",
+      "sha256": "ba582d6d73907d57ef19a1dcc47367cd237894797dbf3b724e8ddc8d91615aaa",
+      "url": "https://00gamedevs.com/downloads/effects/dark-pillar-burst.js"
+    },
+    {
+      "id": "flame-magic-bolt",
+      "name": "Flame Magic Bolt",
+      "category": "projectile",
+      "origin": "travel-path-midpoint",
+      "seconds": 3.4,
+      "page": "https://00gamedevs.com/en/effects/flame-magic-bolt/",
+      "sha256": "4bd82d94c43745e06895501ad53d233e78f7c628e32f136578a56b2df38b2791",
+      "url": "https://00gamedevs.com/downloads/effects/flame-magic-bolt.js"
+    },
+    {
+      "id": "lightning-fire-tornado",
+      "name": "Lightning Fire Tornado",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 15,
+      "page": "https://00gamedevs.com/en/effects/lightning-fire-tornado/",
+      "sha256": "c00fb5b80913d72f722cdd4fab1f1550e36e0cd90fb3f95c5c423f6682462736",
+      "url": "https://00gamedevs.com/downloads/effects/lightning-fire-tornado.js"
+    },
+    {
+      "id": "thousand-slashes",
+      "name": "Thousand Slashes",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 2.5,
+      "page": "https://00gamedevs.com/en/effects/thousand-slashes/",
+      "sha256": "3f8c7dfccb0c66bbbee0a296a4e5a587a4113ed819e5c6bcee84ba5eb34d089c",
+      "url": "https://00gamedevs.com/downloads/effects/thousand-slashes.js"
+    },
+    {
+      "id": "dark-lightning",
+      "name": "Dark Lightning",
+      "category": "area",
+      "origin": "ground-impact-center",
+      "seconds": 4.85,
+      "page": "https://00gamedevs.com/en/effects/dark-lightning/",
+      "sha256": "b0f35c076f8ccf11efa006871c3a92fe3983535e678a712e27af0aca6adb3507",
+      "url": "https://00gamedevs.com/downloads/effects/dark-lightning.js"
+    },
+    {
+      "id": "energy-blade-flying-slash",
+      "name": "Azure Blade Barrage",
+      "category": "area",
+      "origin": "ground-midpoint",
+      "seconds": 2.4,
+      "page": "https://00gamedevs.com/en/effects/energy-blade-flying-slash/",
+      "sha256": "856bdba61c0a58c0c242868f634f168b187b656bb48f777b9dbbf1f225aed050",
+      "url": "https://00gamedevs.com/downloads/effects/energy-blade-flying-slash.js"
+    },
+    {
+      "id": "hyperdimensional-meteor-arrow",
+      "name": "Hyperdimensional Meteor Arrow",
+      "category": "area",
+      "origin": "ground-level",
+      "seconds": 7.5,
+      "page": "https://00gamedevs.com/en/effects/hyperdimensional-meteor-arrow/",
+      "sha256": "e6470dfc71149acb9b678e115af6378cba924f2b07fcbcb8796e833ca41269b9",
+      "url": "https://00gamedevs.com/downloads/effects/hyperdimensional-meteor-arrow.js"
+    },
+    {
+      "id": "doomsday-meteor",
+      "name": "Colossal Doomsday Meteor Impact",
+      "category": "area",
+      "origin": "landing-point",
+      "seconds": 20.5,
+      "page": "https://00gamedevs.com/en/effects/doomsday-meteor/",
+      "sha256": "776b7763ca6053ff2a7c1054051a781d9f6e5a48c4784731e206711ec6f051ff",
+      "url": "https://00gamedevs.com/downloads/effects/doomsday-meteor.js"
+    },
+    {
+      "id": "fire-god-sword",
+      "name": "Fire God Sword Descent",
+      "category": "area",
+      "origin": "landing-point",
+      "seconds": 12.45,
+      "page": "https://00gamedevs.com/en/effects/fire-god-sword/",
+      "sha256": "09dcf88d0bbecbca589bfc581e85d378397851b9839264e25d160671553f5788",
+      "url": "https://00gamedevs.com/downloads/effects/fire-god-sword.js"
+    },
+    {
+      "id": "dark-gravity-sphere",
+      "name": "Dark Gravity Sphere",
+      "category": "area",
+      "origin": "impact-point",
+      "seconds": 5.5,
+      "page": "https://00gamedevs.com/en/effects/dark-gravity-sphere/",
+      "sha256": "232617fbcc98506b09669ef0bc773b3db9782486777e870f3c70ce2b9a838b1e",
+      "url": "https://00gamedevs.com/downloads/effects/dark-gravity-sphere.js"
+    },
+    {
+      "id": "dark-annihilation-beam",
+      "name": "Dark Annihilation Beam",
+      "category": "beam",
+      "origin": "ground-center",
+      "seconds": 7,
+      "page": "https://00gamedevs.com/en/effects/dark-annihilation-beam/",
+      "sha256": "f491ced794c6ffad97416080d41d62e6207297014042f1e3214a6457d4f09a1f",
+      "url": "https://00gamedevs.com/downloads/effects/dark-annihilation-beam.js"
+    },
+    {
+      "id": "colorful-big-explosion",
+      "name": "Rainbow Meteor",
+      "category": "area",
+      "origin": "impact-point",
+      "seconds": 2.65,
+      "page": "https://00gamedevs.com/en/effects/colorful-big-explosion/",
+      "sha256": "c359c9f95144e31660c0e37f605aa92f2f83a0a1ebdce2598d8ae48f19ee4303",
+      "url": "https://00gamedevs.com/downloads/effects/colorful-big-explosion.js"
+    },
+    {
+      "id": "fireworks-bloom",
+      "name": "Fireworks Bloom",
+      "category": "burst",
+      "origin": "ground-center",
+      "seconds": 5,
+      "page": "https://00gamedevs.com/en/effects/fireworks-bloom/",
+      "sha256": "7892e2a06ce07e155bb21738e2cd7b6fff5da95b97e2bbbe72c9140eeb77d0d1",
+      "url": "https://00gamedevs.com/downloads/effects/fireworks-bloom.js"
+    },
+    {
+      "id": "five-thunder-lances",
+      "name": "Ultimate Thunder Lance Array",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 8.8,
+      "page": "https://00gamedevs.com/en/effects/five-thunder-lances/",
+      "sha256": "959a7192d90a2c15904378828754c125edc50ec9fed9e0dc884e59cac8dcc7de",
+      "url": "https://00gamedevs.com/downloads/effects/five-thunder-lances.js"
+    },
+    {
+      "id": "watercolor-rose",
+      "name": "Watercolor Rose",
+      "category": "area",
+      "origin": "ground-center",
+      "seconds": 8,
+      "page": "https://00gamedevs.com/en/effects/watercolor-rose/",
+      "sha256": "4105966c8e35cd80b3ea7137af1b86a1f74114548deb02fe6e41db2f3f705ce9",
+      "url": "https://00gamedevs.com/downloads/effects/watercolor-rose.js"
+    },
+    {
+      "id": "stellar-explosion",
+      "name": "Stellar Explosion Magic",
+      "category": "burst",
+      "origin": "ground-center",
+      "seconds": 17.25,
+      "page": "https://00gamedevs.com/en/effects/stellar-explosion/",
+      "sha256": "a98ca85d20b6c0fee73fa21aded87c4538c3f2719b1fc72465a9b16b42710d00",
+      "url": "https://00gamedevs.com/downloads/effects/stellar-explosion.js"
+    }
+  ]
+}
