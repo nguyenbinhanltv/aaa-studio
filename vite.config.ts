@@ -1,5 +1,6 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs' // studio-1
 import { extname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
 
@@ -34,6 +35,12 @@ function scanAudioFolders(): Record<string, string[]> {
 // at studio/index.html for static hosting.
 function studioRoute(): Plugin {
   let outDir = ''
+  const atlasPage = 'studio/00gamedevs.html'
+  async function atlas() {
+    const builder = resolve('.agents/skills/vesper-combat-vfx/assets/library/gallery-build.mjs')
+    const { gallery } = await import(pathToFileURL(builder).href)
+    return gallery()
+  }
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     const m = req.url?.match(/^\/studio\/?(\?.*)?$/)
     if (m) req.url = '/index.html' + (m[1] ?? '')
@@ -46,6 +53,19 @@ function studioRoute(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(rewrite)
+      server.middlewares.use(async (req, res, next) => {
+        if (req.url?.split('?')[0] !== '/' + atlasPage) return next()
+        try {
+          const page = await atlas()
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(page)
+        } catch (error) {
+          next(error)
+        }
+      })
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: atlasPage, source: await atlas() })
     },
     configurePreviewServer(server) {
       server.middlewares.use(rewrite)

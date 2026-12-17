@@ -369,7 +369,10 @@ export function mount(host: StudioHost) {
   again.dataset.act = "again";
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
-  fxHead.append(again, target);
+  const atlas = el("button", "", "00GameDevs ↗");
+  atlas.title = "Mở thư viện VFX 00GameDevs trong tab riêng";
+  atlas.onclick = () => window.open("/studio/00gamedevs.html", "_blank", "noopener");
+  fxHead.append(again, target, atlas);
   fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
   const backdrop = el("div", "chips st-backdrop");
