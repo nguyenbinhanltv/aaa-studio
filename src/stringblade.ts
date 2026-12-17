@@ -1148,7 +1148,7 @@ void main(){
   const frostGhost = frost?.ghost(doubles[1].ghost) ?? null
 
   // The flying sword: shown, dissolved, flown and aimed by src/flysword.ts.
-  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost?.model.getObjectByName('halo_anchor') })
+  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost?.model.getObjectByName('halo_anchor'), swarm: frost?.small })
 
   function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
     const d = doubles[index]

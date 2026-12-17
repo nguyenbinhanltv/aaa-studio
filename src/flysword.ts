@@ -82,6 +82,8 @@ export function flySword(o: {
   /** `Qingxiao_Sword_Small` of qingxiao_jian.glb, and the jian dressQingxiao hung on the old sword. */
   small?: T.Mesh
   jian?: T.Object3D
+  /** The small swords' shape and line map, if not those of `small` (the new Qingxiao's, src/frostblade.ts). */
+  swarm?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null
   /** Where formations gather, if not the rig's own `halo_anchor` (the new Qingxiao's body, src/frostblade.ts). */
   anchor?: T.Object3D | null
 }) {
@@ -92,9 +94,9 @@ export function flySword(o: {
   const glow = { value: 0 }
   const anchor = o.anchor ?? o.rig.getObjectByName('halo_anchor') ?? null
   // What src/qingswarm.ts draws its small swords with (before any material here is swapped).
-  const smallSrc = o.small
+  const smallSrc = o.swarm ?? (o.small
     ? { geometry: o.small.geometry, glowMap: (o.small.material as T.MeshStandardMaterial).emissiveMap ?? null }
-    : null
+    : null)
   // The lead sword: the small sword on the same frame as the jian.
   let lead: T.Mesh | null = null
   if (on && o.small && o.jian) {
