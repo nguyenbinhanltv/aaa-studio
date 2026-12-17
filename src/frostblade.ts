@@ -363,16 +363,42 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // Radians at which a Look key reaches EYE_MAX. Eyes alone turn comfortably about 15-20 degrees; a target
   // much further round would take the head, so past 40 degrees the eyes let go of it (gone by 70).
   const EYE_YAW = 0.45, EYE_PITCH = 0.3, EYE_MAX = 0.65, LET_GO = [0.7, 1.22] as const
-  function face(e: Expression) {
+  // Faces that go with a move, held while its clip leads the blend and eased in fast and out slowly.
+  const MOOD: Record<string, Record<string, number>> = {
+    Hit_React: { Pain: 0.9, BrowTense: 0.3 },
+    Air_Hit_React: { Pain: 0.9, BrowTense: 0.3 },
+    Parry_Deflect: { Anger: 0.4, BrowTense: 0.5 },
+    Severing_Note_Judgement: { Anger: 0.3, Call: 0.4 },
+    Heavens_Reckoning: { Call: 0.75, BrowTense: 0.4 },
+    Billows_Beneath_Heaven: { Call: 0.6, BrowTense: 0.3 },
+    Intro_Tonality_Shift: { Call: 0.55 },
+    Victory_Sheathe: { Smile: 0.55, Calm: 0.35 },
+    Outro_Depart: { Calm: 0.5, Smile: 0.25 },
+  }
+  const moodKeys = [...new Set(Object.values(MOOD).flatMap((m) => Object.keys(m)))]
+  const mood: Record<string, number> = Object.fromEntries(moodKeys.map((k) => [k, 0]))
+  let moodClip = ''
+  function face(e: Expression, dt = 0) {
     const w = (faceMesh as T.Mesh | null)?.morphTargetInfluences
     if (!w || !head) return
     const set = (k: string, v: number) => { const i = keys[k]; if (i !== undefined) w[i] = T.MathUtils.clamp(v, 0, 1) }
     model.getWorldQuaternion(modelQ).invert()
     headQ.copy(head.getWorldQuaternion(headQ)).premultiply(modelQ) // head in her own space
     if (!rested) { restHead.copy(headQ); rested = true } // first pose seen stands for straight ahead
+    let lead = 0
+    for (const { from } of pairs) { const w = from.enabled ? from.getEffectiveWeight() : 0; if (w > lead) { lead = w; moodClip = from.getClip().name } }
+    const want = MOOD[moodClip] ?? {}
+    let strength = 0
+    for (const k of moodKeys) {
+      const target = want[k] ?? 0
+      mood[k] += (target - mood[k]) * (1 - Math.exp(-Math.max(dt, 0) * (target > mood[k] ? 14 : 6)))
+      strength = Math.max(strength, mood[k])
+    }
+    const fight = e.focus * (1 - Math.min(1, strength * 1.4)) // a mood takes the place of the fighting look
+    for (const k of moodKeys) if (k !== 'BrowTense') set(k, mood[k])
     set('Blink', e.blink)
-    set('Focus', e.focus * 0.7)
-    set('BrowTense', e.focus * 0.35)
+    set('Focus', fight * 0.7)
+    set('BrowTense', Math.max(fight * 0.35, mood.BrowTense))
     // target in the head's frame, laid back onto the resting head so +Z is ahead and +X her left
     head.getWorldPosition(headP)
     toT.subVectors(e.point, headP).applyQuaternion(modelQ).applyQuaternion(headQ.invert()).applyQuaternion(restHead)
