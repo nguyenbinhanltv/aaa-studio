@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { boneSpringChains, footLocks, type BoneChainSpec } from './secondary'
+import { FROSTBLADE, FROSTBLADE_EVENTS, attachFrostblade } from './frostblade'
 import { Spring } from './motion'
 import type { Pose } from './actors'
 import {takeFor} from './rin04/motion'
@@ -492,7 +493,7 @@ export async function stringblade(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [file, eventsRes, jianFile] = await Promise.all([
     loader.loadAsync('/assets/qingxiao/qingxiao.glb'),
-    fetch('/assets/qingxiao/qingxiao-events.json'),
+    fetch(FROSTBLADE ? FROSTBLADE_EVENTS : '/assets/qingxiao/qingxiao-events.json'),
     loader.loadAsync('/assets/weapons/qingxiao_jian.glb'),
   ])
   if (!eventsRes.ok) throw new Error('Missing /assets/qingxiao/qingxiao-events.json')
@@ -823,6 +824,9 @@ export async function stringblade(
     bank.set(name, layers)
   }
 
+  // Milestone 8: the new Qingxiao plays what this hidden rig plays (src/frostblade.ts).
+  const frost = FROSTBLADE ? await attachFrostblade(q, scene, bank) : null
+
   for (const req of QINGXIAO_CLIPS) {
     if (!bank.has(req)) throw new Error(`Missing Qingxiao GLB clip: ${req}`)
     if (!meta[req]) throw new Error(`Missing Qingxiao event metadata: ${req}`)
@@ -1060,6 +1064,7 @@ export async function stringblade(
       activeLayer.action.time = Math.min(dur * 0.999, Math.max(0, p * dur))
       mixer.update(0)
     }
+    frost?.sync()
     for (const [b, quat] of posedBones) quat.copy(b.quaternion)
     settle(dt)
   }
