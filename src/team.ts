@@ -28,6 +28,8 @@ const Q_RUN = 4.5
 const Q_SPRINT = 7.7
 // How far from her target Qingxiao stops when she attacks: the sword flies the rest (src/flysword.ts).
 const Q_STANDOFF = 3.6
+/** Frostblade attacks never step her closer to the target than this (m). */
+const FROST_CLOSEST = 0.9
 
 type Attack =
   | 'ground'
@@ -1309,10 +1311,17 @@ export function team(
     } else if (cur.kind !== 'liberation' && cur.kind !== 'preview') {
       face()
       avatar.lungeVel(cur.clip, p, lunge)
-      const gap = pos.distanceTo(target) - (cur.kind === 'judgement' || cur.kind === 'entry' || !avatar.fly.on ? 1.56 : Q_STANDOFF)
-      if (gap > 0) {
+      // Frostblade clips (?xiao=frostblade) strike with the sword in hand and carry their own travel,
+      // backward too: the approach still closes a gap, and no step takes her closer than CLOSEST.
+      const frost = (cur.meta as { source?: string }).source === 'frostblade'
+      const gap = pos.distanceTo(target) - (cur.kind === 'judgement' || cur.kind === 'entry' || !avatar.fly.on || frost ? 1.56 : Q_STANDOFF)
+      const assist = cur.kind === 'judgement' ? 24 : 9.5
+      if (frost) {
+        let step = lunge.x * dt
+        if (gap > 0) step = Math.max(step, Math.min(gap, assist * dt))
+        pos.addScaledVector(dir, Math.min(step, Math.max(0, pos.distanceTo(target) - FROST_CLOSEST)))
+      } else if (gap > 0) {
         const bakedFwd = Math.max(0, lunge.x)
-        const assist = cur.kind === 'judgement' ? 24 : 9.5
         const stepDist = Math.min(gap, Math.max(bakedFwd, assist) * dt)
         pos.addScaledVector(dir, stepDist)
       }
