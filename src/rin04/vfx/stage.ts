@@ -406,12 +406,15 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
       if (k <= 0) continue;
       const miss = opts.miss && f >= mv.hit - 1, cut = c !== undefined && c !== null && mv.start <= c && c < mv.hit;
       const D = designAt(f, mv, cal);
+      // game camera: the layout was fitted to the design camera (Rin small, grey stage, no bloom); scale it down round her body
+      const gk = api.storyboard ? null : api.game[mv.id];
+      if (gk) { D.m *= gk.size ?? 1; k *= gk.expo ?? 1; }
       const w = mv.win, peak = mv.hit + (w.peak_t - mv.t_ref) * 60;
       const we = env(f - peak, w.rise, Math.max(0, w.hold - 1), w.fall) * (miss || cut ? 0.15 : 1), hot = (cal.hot ?? 0) * we * opts.core;
       const fp = _foe.copy(CX.foe).setY(FLOOR + 1.0);
-      VW.play(mv, vt, D, { mul: k, expo: cal.expo ?? 1, tail: cal.tail ?? 1, hot, wenv: (cal.cap ?? 0.8) + (1 - (cal.cap ?? 0.8)) * we, all: V2._all, contact: !(miss || cut), miss: miss ? { foe: fp.clone(), r: MISS_R } : null });
+      VW.play(mv, vt, D, { cloud: gk?.cloud ?? 1, mul: k, expo: cal.expo ?? 1, tail: cal.tail ?? 1, hot, wenv: (cal.cap ?? 0.8) + (1 - (cal.cap ?? 0.8)) * we, all: V2._all, contact: !(miss || cut), miss: miss ? { foe: fp.clone(), r: MISS_R } : null });
       if (cal.flash && !(miss || cut)) { const at = fp.distanceTo(D.B) < 2.5 ? fp.clone() : D.B;
-        VW.flash(D, at, 150 * Math.sqrt(w.white), cal.flash * we * k * opts.core, (cal.fhot ?? 1) * we * k * opts.core); }
+        VW.flash(D, at, 150 * Math.sqrt(w.white) * (gk?.size ?? 1), cal.flash * (gk?.flash ?? 1) * we * k * opts.core, (cal.fhot ?? 1) * we * k * opts.core); }
       n++;
     }
     return n;
@@ -480,6 +483,14 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
   // and the clip-frame mapping for a check against the bones; `enabled` switches the layer off for a cost baseline
   const api = {
     enabled: true, storyboard: false, world, stats,
+    /** per V2 move, for the game camera only: size (layout scale round her body), expo, cloud (soft stamps), flash */
+    // Fitted 18/12/2026 (work/rin-kit04/game/fit7.mjs): the design camera framed Rin 30 px tall on a grey stage, so at the
+    // game camera K, B4 and N flooded the screen and hid her. Smaller round her body, fewer soft clouds, a little dimmer.
+    game: {
+      K: { size: 0.6, cloud: 0.5, expo: 0.8, flash: 0.6 },
+      B4: { size: 0.7, cloud: 0.3, expo: 0.85, flash: 0.6 },
+      N: { size: 0.8, cloud: 0.5, expo: 0.85, flash: 0.7 },
+    } as Record<string, { size?: number; expo?: number; cloud?: number; flash?: number }>,
     probe(take: string, f: number, name: string) {
       const clip = META.clips[take]; if (!clip || !DATA) return null;
       const keep = CX.clip; CX.clip = clip; const W = frameMatrix(clip, f, new T.Matrix4()).premultiply(model.matrixWorld);

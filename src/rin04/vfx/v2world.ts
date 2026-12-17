@@ -29,7 +29,7 @@ export function createV2World(rx) {
 const lift = (D, x, y, z = 0, out = V()) => out.copy(D.B).addScaledVector(D.R, (x - 800) * D.m * (D.sx ?? 1)).addScaledVector(D.U, -(y - 450) * D.m * (D.sy ?? 1)).addScaledVector(D.F, -z * D.m);
 const aniso = (D, O, P) => { const q = P.clone().sub(O), a = q.dot(D.R), b = q.dot(D.U); return P.addScaledVector(D.R, a * ((D.sx ?? 1) - 1)).addScaledVector(D.U, b * ((D.sy ?? 1) - 1)); };
   const sdir = (D, a, out = V()) => out.copy(D.R).multiplyScalar(cos(a)).addScaledVector(D.U, -sin(a));          // screen direction (y down) in the world
-  let miss = null, mul = 1;   // miss: { foe, r } drops contact pieces near the foe; mul: branch fade
+  let miss = null, mul = 1, cloudK = 1;   // cloudK: weight of the soft cloud stamps (type 0)   // miss: { foe, r } drops contact pieces near the foe; mul: branch fade
   const away = (p) => !miss || p.distanceTo(miss.foe) > miss.r;
   // V2 stroke(fn, steps, width, col, power) with fn(u) -> world point (and width scale)
   function stroke(pts, ws, width, col, power) { if (power * mul > 0.001) rx.strokePts(pts, ws, width, col, power * mul); }
@@ -127,6 +127,7 @@ const aniso = (D, O, P) => { const q = P.clone().sub(O), a = q.dot(D.R), b = q.d
   // V2 stamp(type, x, y, w, h, a, c, p, b, s) in 640 x 360 units: veils and stars face the camera, directional strokes
   // keep their world direction and turn their width to the camera
   function stamp(D, type, x, y, w, h, a, c, p, b = 0, s = 0) {
+    if (type === 0) p *= cloudK;
     if (p * mul <= 0.001) return;
     if (c === 3 && vclock > 64.6 && vclock < 79.3 && y < 132 && x > 340) return;      // V2's HUD mask
     const i = nStamp++, z = (hf(i * 7.3 + type) - 0.5) * (type === 0 ? 90 : 50);
@@ -195,7 +196,7 @@ const aniso = (D, O, P) => { const q = P.clone().sub(O), a = q.dot(D.R), b = q.d
   // one move at video time vt: the study keys (V2 weights .66 / .15 / .11) and accents, then the cues at V2's strip gain
   // opts: { contact: false drops beams/thorns/storms and contact sparks; miss: {foe, r}; mul: fade; study, strips: on/off }
   function play(mv, vt, D, opts = {}) {
-    miss = opts.miss || null; TAIL = opts.tail ?? 1; mul = (opts.mul ?? 1) * (opts.expo ?? 1); vclock = vt; nStamp = 0; rx.setHot(opts.hot ?? 0, opts.wenv ?? 1);
+    miss = opts.miss || null; cloudK = opts.cloud ?? 1; TAIL = opts.tail ?? 1; mul = (opts.mul ?? 1) * (opts.expo ?? 1); vclock = vt; nStamp = 0; rx.setHot(opts.hot ?? 0, opts.wenv ?? 1);
     const i = round(vt * 60), key = mv.keys[i];
     if (opts.study !== false && key?.length) { layer(D, key, 0.66); layer(D, mv.keys[i - 1], 0.15); layer(D, mv.keys[i + 1], 0.11); accents(D, vt); }
     if (opts.strips === false || !key?.length) return;
