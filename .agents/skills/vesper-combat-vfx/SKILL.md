@@ -9,6 +9,8 @@ Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill
 
 ## Route by deliverable
 
+- **Directed particles, branching lightning, screen distortion, ground telegraphs or cinematic ultimates**. Use [Thiên Lôi studies 09–13](references/tempest.md) for source-backed exercises, independent Three.js modules, a combined preview and verification. Keep the targeting rim stable and let the host own its camera and contact events.
+
 - **Brush masks, flipbooks, slash arcs or hit feedback**. Use [studies 05–08](references/brush.md) for the interactive lab, PNG export, Three.js module and hit, miss and cancel comparisons.
 
 - **Research or direction**. Start with [studio findings and design brief](references/direction.md). Distinguish sourced facts, proposed experiments and measured output. Never infer an engine implementation from video alone. Use original motifs.
