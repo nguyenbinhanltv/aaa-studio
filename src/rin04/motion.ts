@@ -130,7 +130,7 @@ function clock(name: Pose): ClipInfo {
   if (move) {
     const n = r.frames - 1;
     clip.cancel = (move.next ?? n) / n;
-    clip.events.push({ name: "swing", t: (move.cue ?? move.wind) / n });
+    for (const f of [move.cue ?? move.wind].flat()) clip.events.push({ name: "swing", t: f / n });
     if (move.hits.length) (move.at ?? r.hits).forEach((f, i) => clip.events.push({ name: "hit", t: f / n, i }));
     clip.events.push({ name: "swingEnd", t: clip.cancel });
     clip.events.sort((a, b) => a.t - b.t);

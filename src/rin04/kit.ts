@@ -9,8 +9,9 @@ export type Move = {
   /** Frame the swing starts. */
   wind: number;
   /** Frame the swing sound starts, when the blade's fast stretch comes later than `wind` (Rin 002): the whoosh's
-   *  loudest moment (light ~110 ms, heavy ~180 ms in) lands on the blade's fastest frame. Defaults to `wind`. */
-  cue?: number;
+   *  loudest moment (light ~110 ms, heavy ~180 ms in) lands on the blade's fastest frame. Defaults to `wind`.
+   *  Several frames for a move with several fast bursts (Rin 003: A2's follow-through, A5's opening and closing). */
+  cue?: number | number[];
   /** First frame the next move may start (the clip's own end for chained takes). */
   next?: number;
   /** [power, guard] per hit, in clip order. */
@@ -30,13 +31,13 @@ const L = 0.045,
   H = 0.08;
 export const KIT: Record<string, Move> = {
   A1: { clip: "A1", wind: 8, hits: [[360, 4], [580, 6]], range: 2.8, gain: 4, mark: 0, stop: L },
-  A2: { clip: "A2", wind: 8, hits: [[430, 5], [660, 7]], range: 3.2, gain: 4, mark: 1, stop: L },
+  A2: { clip: "A2", wind: 8, cue: [8, 31], hits: [[430, 5], [660, 7]], range: 3.2, gain: 4, mark: 1, stop: L },
   A3: { clip: "A3", wind: 12, hits: [[200, 2], [200, 2], [200, 2], [200, 2], [900, 8]], range: 4, gain: 5, mark: 2, stop: L },
   A4: { clip: "A4", wind: 10, cue: 16, hits: [[600, 7], [700, 7]], range: 3.6, gain: 4, mark: 1, stop: L },
-  A5: { clip: "A5", wind: 14, hits: [[1100, 11], [1300, 13]], range: 4, gain: 5, mark: 0, stop: H },
+  A5: { clip: "A5", wind: 14, cue: [0, 39], hits: [[1100, 11], [1300, 13]], range: 4, gain: 5, mark: 0, stop: H },
   // E deals damage within 3 m (milestone 4 decision; the 2.6H ring is only the marker).
   E: { clip: "E", wind: 14, next: 84, hits: [[1200, 9], [3000, 21]], range: 3, gain: 12, mark: 2, stop: H },
-  F: { clip: "F", wind: 8, next: 62, hits: [], range: 9, gain: 0, mark: 0, stop: 0.02 },
+  F: { clip: "F", wind: 8, cue: 43, next: 62, hits: [], range: 9, gain: 0, mark: 0, stop: 0.02 },
   K: { clip: "K", wind: 12, next: 66, hits: [[1800, 18]], range: 5, gain: 0, mark: 0, stop: H },
   B1: { clip: "B1", wind: 6, next: 34, hits: [[650, 6], [650, 6]], range: 4.5, gain: 0, mark: 0, stop: L },
   B2: { clip: "B2", wind: 6, next: 38, hits: [[420, 4], [420, 4], [420, 5]], range: 5, gain: 0, mark: 0, stop: L },
