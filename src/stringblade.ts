@@ -1479,8 +1479,8 @@ void main(){
     },
     warm,
     portrait,
-    hilt: joint('blade_hilt'),
-    tip: joint('blade_tip'),
+    hilt: frost?.hilt ?? joint('blade_hilt'),
+    tip: frost?.tip ?? joint('blade_tip'),
     head: joint('Head'),
   }
 }

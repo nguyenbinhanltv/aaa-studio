@@ -175,5 +175,8 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     primed = true
   }
 
-  return { model, sync, mixer }
+  // Trails and hit effects follow the new jian (src/main.ts reads these through the avatar).
+  const blade = model.getObjectByName('Qingxiao_Sword')!
+  const hilt = blade.getObjectByName('blade_hilt')!, tip = blade.getObjectByName('blade_tip')!
+  return { model, sync, mixer, hilt, tip }
 }
