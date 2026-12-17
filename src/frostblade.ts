@@ -378,6 +378,30 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   const moodKeys = [...new Set(Object.values(MOOD).flatMap((m) => Object.keys(m)))]
   const mood: Record<string, number> = Object.fromEntries(moodKeys.map((k) => [k, 0]))
   let moodClip = ''
+  // Head and neck turn toward the target as a layer over the clip, split 40/60 between Neck and Head, up to
+  // 34 degrees round and 17 up or down; the eyes take what is left. Past 80 degrees the head lets go (gone
+  // by 120), and it turns less while she attacks (the clip's own head work leads) or wears a mood.
+  const neck = model.getObjectByName('Neck')
+  const HEAD_YAW = 0.6, HEAD_PITCH = 0.3, HEAD_LET_GO = [1.4, 2.1] as const, NECK_SHARE = 0.4
+  const qTurn = new T.Quaternion(), qA = new T.Quaternion(), qB = new T.Quaternion(), qM = new T.Quaternion()
+  const qId = new T.Quaternion(), qPart = new T.Quaternion(), qPar = new T.Quaternion(), qW = new T.Quaternion()
+  const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0)
+  const headTurn = (model.userData.look = { yaw: 0, pitch: 0 }) // applied head turn, read by the QA probes
+  function turn(bone: T.Object3D, share: number) {
+    qPart.slerpQuaternions(qId, qTurn, share)
+    bone.parent!.getWorldQuaternion(qPar).invert()
+    bone.getWorldQuaternion(qW)
+    bone.quaternion.copy(qPar.multiply(qPart).multiply(qW))
+    bone.updateMatrixWorld(true)
+  }
+  // target relative to the head as it stands now, in the resting head's frame (+Z ahead, +X her left)
+  function aim(e: Expression) {
+    model.getWorldQuaternion(modelQ).invert()
+    headQ.copy(head!.getWorldQuaternion(headQ)).premultiply(modelQ)
+    head!.getWorldPosition(headP)
+    toT.subVectors(e.point, headP).applyQuaternion(modelQ).applyQuaternion(qA.copy(headQ).invert()).applyQuaternion(restHead)
+    return { yaw: Math.atan2(toT.x, toT.z), pitch: Math.atan2(toT.y, Math.hypot(toT.x, toT.z)), off: Math.acos(T.MathUtils.clamp(toT.z / (toT.length() || 1), -1, 1)) }
+  }
   function face(e: Expression, dt = 0) {
     const w = (faceMesh as T.Mesh | null)?.morphTargetInfluences
     if (!w || !head) return
@@ -399,11 +423,20 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     set('Blink', e.blink)
     set('Focus', fight * 0.7)
     set('BrowTense', Math.max(fight * 0.35, mood.BrowTense))
-    // target in the head's frame, laid back onto the resting head so +Z is ahead and +X her left
-    head.getWorldPosition(headP)
-    toT.subVectors(e.point, headP).applyQuaternion(modelQ).applyQuaternion(headQ.invert()).applyQuaternion(restHead)
-    const yaw = Math.atan2(toT.x, toT.z), pitch = Math.atan2(toT.y, Math.hypot(toT.x, toT.z))
-    const off = Math.acos(T.MathUtils.clamp(toT.z / (toT.length() || 1), -1, 1))
+    if (neck) {
+      const a = aim(e)
+      const wH = e.weight * (1 - T.MathUtils.smoothstep(a.off, HEAD_LET_GO[0], HEAD_LET_GO[1])) * (1 - 0.5 * e.focus) * (1 - Math.min(1, strength * 1.4))
+      const ease = 1 - Math.exp(-Math.max(dt, 0) * 6)
+      headTurn.yaw += (T.MathUtils.clamp(a.yaw, -HEAD_YAW, HEAD_YAW) * wH - headTurn.yaw) * ease
+      headTurn.pitch += (T.MathUtils.clamp(a.pitch, -HEAD_PITCH, HEAD_PITCH) * wH - headTurn.pitch) * ease
+      // the turn in the resting head's frame, carried into the world through the head as it stands
+      qB.setFromAxisAngle(Y, headTurn.yaw).multiply(qA.setFromAxisAngle(X, -headTurn.pitch))
+      model.getWorldQuaternion(qM).multiply(headQ).multiply(qA.copy(restHead).invert())
+      qTurn.copy(qM).multiply(qB).multiply(qM.invert())
+      turn(neck, NECK_SHARE)
+      turn(head, 1 - NECK_SHARE)
+    }
+    const { yaw, pitch, off } = aim(e) // the eyes look from the turned head
     const k = e.weight * (1 - T.MathUtils.smoothstep(off, LET_GO[0], LET_GO[1]))
     const look = (v: number) => Math.min(EYE_MAX, Math.max(0, v)) * k
     set('LookLeft', look(yaw / EYE_YAW)); set('LookRight', look(-yaw / EYE_YAW))
