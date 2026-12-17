@@ -1,5 +1,12 @@
 # Timing, sockets, and VFX in Three.js
 
+## Matching an approved reference
+
+- When the rig is pending, use the authorized current character or proxy for isolated VFX tests. Record the clip revision, camera and target distance. Map the actual sockets after the animation owner delivers the new rig. Recheck trajectories and contact on that revision.
+- Use the project's hit events as the shared clock. Preserve clip duration, hit-stop, cancel windows, weapon path and camera. Flag conflicting pose notes for the animation owner. Distinguish hit frame, light peak and fade. An extra visual burst does not add a hit.
+- Pair the reference on the left with the test on the right at a shared frame rate. Keep clean and effect takes with identical poses, framing and timing. Align the intended event, such as the gold cut, even when another layer dominates total coverage. Log the reference frame, any offset, lead-in and measurement window. If layers come from different moments, show separate comparisons and a combined timing proposal.
+- For Xiao use the kit's `hits`, `sizes_H`, `screen`, `screen_fx` and tolerances. Measure the HUD-free 1080p60 game take with `work/xiao-kit/measure.py`. Check length and thickness in world units separately (1 H = 1.72 m for Xiao). Distinguish core, halo and a lower bound caused by cropping. Check layer count, shape, lens effects and readability visually. Report isolated scene FPS separately from combat tests.
+
 ## Anchors
 
 Use Blender empties or bones attached to their parent nodes. For new assets, choose the relevant names from `Socket_Head`, `Socket_Chest`, `Socket_Hand_L`, `Socket_Hand_R`, `Socket_Foot_L`, `Socket_Foot_R`, `Socket_Weapon_Base`, `Socket_Weapon_Tip`, `Socket_Ground_Center`, `Socket_Aura`, and `Socket_Cast`. Record each parent, axis, offset, consuming clips, and fallback. Project the ground anchor onto the current surface when appropriate.

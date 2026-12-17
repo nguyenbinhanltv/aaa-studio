@@ -2,6 +2,8 @@
 
 ## Master and retopology
 
+For supplied, Tripo or Meshy models, start with [the imported master checks](generated-base.md). Apply the construction order below to missing or authorized replacement parts only. Preserve original controls and neutral proportions wherever the brief locks them.
+
 1. Keep the editable VRoid source when using it for the face. Take topology and base morphs from it, and shape the likeness in Blender instead of searching presets for an exact match. Apply every shape change to the Basis and to each expression. Refine the jaw, cheeks, lashes, eyes, and expressions in Blender. Preserve vertex order while editing shape keys. If topology changes, transfer the deltas and retest key expressions.
 2. Model the face, hair and head accessories, body, clothing, armor, and props in that order. Separate layers by construction, rigidity, and motion. Check thickness, lining, folds, trim, attachment points, and intersections. Build purposeful final geometry for the silhouette. Record the scale used, in millimeters per concept pixel, and reuse it. Write a part list at checkpoint 4.
 3. Preserve the high-detail master. After visual approval, retopologize a copy with edge loops around eyes, lips, shoulders, elbows, hips, and knees. Bake small details, preserve geometry that affects silhouettes or deformation, and atlas compatible materials together.
@@ -23,9 +25,9 @@
 | LOD0 close-ups | 60k–100k triangles |
 | LOD1 gameplay | 25k–45k triangles |
 | LOD2 distance | 10k–20k triangles |
-| Export rig | Under 95 bones, at most 94 |
+| Export rig | Follow the target rig contract. Rin used a 94-bone limit. Xiao's new rig permits twist bones and has no fixed bone count. |
 | Skinning | Up to four influences per vertex, normalized to a total weight of 1 |
-| Facial morphs | Approximately 30–60, preserving approved expressions and visemes |
+| Facial morphs | Preserve the approved set and names. For new work budget by required expressions, visemes and independent controls. |
 | Textures and materials | 2K–4K for primary surfaces, 5–10 slots depending on shader needs |
 
 Apply export budgets to the gameplay copy. Count exported outline meshes. Measure actual target-device costs before tuning LODs, texture resolutions, and draw calls. Explain trade-offs before reducing approved visual quality.
@@ -36,7 +38,7 @@ Separate base color, normals, AO and cavity, metallic masks, emission, and alpha
 
 ## Rigging and export
 
-- One tested budget uses 55 core bones for body, fingers, and face, 15 hair bones, 18 cloth bones, and 5 accessory bones, for 93 of 94. It left no room for front skirt bones. Before rigging, decide whether each front skirt panel follows the thigh behind it or gets its own chain, and reserve the bones. Count sockets exported as bones. Keep complex control rigs in Blender and recount the actual exported bones.
+- Rin used 55 core bones for body, fingers, and face, 15 hair bones, 18 cloth bones, and 5 accessory bones, for 93 of 94. It left no room for front skirt bones. Before rigging, decide whether each front skirt panel follows the thigh behind it or gets its own chain, and reserve the bones. Count sockets exported as bones. Keep complex control rigs in Blender and recount the actual exported bones.
 - Name secondary bones with `dtl_o_*`, such as `dtl_o_hair_back_01`, `dtl_o_skirt_front_01`, `dtl_o_cape_L_01`, and `dtl_o_cape_R_01`. Record root-to-tip order, anchors, rotation limits, stiffness, damping, and capsule collisions. Assign each motion to baking or runtime simulation. Reset on teleport. Test abrupt stops, turns, knee bends, jumps, and wind.
 - Pass the [range-of-motion gate](review.md) on the first rigged build, before making LODs. Scan weights as well. Hand vertices carry no hip or leg influence, and front cloth follows the thigh. A fault found later must be fixed in every copy.
 - Use meters and Z-up in Blender. Export glTF with Y-up. Record the forward axis and check it in the viewer. Finalize transforms before binding. Bake required constraint results. On reload, check rest pose, orientation, scale, and ground contact.
