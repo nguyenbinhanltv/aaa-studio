@@ -234,6 +234,16 @@ async function start() {
     held = false;
   // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
   let spin = 0;
+  // Rin 004: a Rin04 move turns her to the target on an eased warp that ends halfway to the first hit
+  // (Unreal Motion Warping: window from the start to the strike, rotation time multiplier 0.5), not by the
+  // exponential chase, which swung her 96 deg in the first tick of an attack on a target behind her.
+  let warpSerial = -1,
+    warpFrom = 0;
+  function warpTime() {
+    if (!KIT[takeFor(S.state)]) return 0;
+    const hit = clipInfo[S.state].events.find((e) => e.name === "hit");
+    return hit ? Math.min(10 / 60, Math.max(3 / 60, 0.5 * hit.t * S.duration)) : 0;
+  }
   let flashFrame = false;
   let serial = 0,
     cursor = 0,
@@ -1159,7 +1169,15 @@ async function start() {
         S.heading += spin;
         spin = 0;
       }
-      base += turn(base, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
+      const warp = S.duration ? warpTime() : 0;
+      if (warp) {
+        if (warpSerial !== serial) {
+          warpSerial = serial;
+          warpFrom = base;
+        }
+        const x = Math.min(1, S.elapsed / warp);
+        base = warpFrom + turn(warpFrom, S.heading) * x * x * (3 - 2 * x);
+      } else base += turn(base, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
       spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
       hero.rotation.y = base + spin;
     }
