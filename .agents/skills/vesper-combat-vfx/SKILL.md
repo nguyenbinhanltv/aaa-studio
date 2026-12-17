@@ -35,6 +35,8 @@ State what the player should see first, where it happens and when it stops being
 
 ## Look up techniques as needed
 
+For flickering diagonal highlights, camera zoom or ghost trails, use [motion filtering](references/motion-filtering.md). Isolate spatial coverage, motion during exposure and stale history before choosing a filter.
+
 For twisting energy ribbons, uneven spline spacing, closed-loop seams or disappearing thin highlights, use [swept ribbon geometry](references/swept-ribbons.md). Preserve authored weapon roll when two blade anchors already define the width.
 
 For particles on animated skin, crystal breakage, uneven emission or recall toward moving targets, use [surface attachment and release](references/particle-release.md). Identify when ownership changes from the animated surface to independent world motion. Test a direction reversal and a paused release before adding particle count.
