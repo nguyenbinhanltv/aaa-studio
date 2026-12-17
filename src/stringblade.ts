@@ -1143,8 +1143,9 @@ void main(){
     })
     ghost.visible = false
     scene.add(ghost)
-    return { ghost, mixer: ghostMixer, actions, fade, left: 0 }
+    return { ghost, mixer: ghostMixer, actions, fade, left: 0, act: null as T.AnimationAction | null }
   })
+  const frostGhost = frost?.ghost(doubles[1].ghost) ?? null
 
   // The flying sword: shown, dissolved, flown and aimed by src/flysword.ts.
   const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian })
@@ -1164,6 +1165,8 @@ void main(){
     act.reset().setEffectiveTimeScale(rate).play()
     act.time = act.getClip().duration * Math.min(0.96, p)
     d.mixer.update(0)
+    d.act = act
+    if (index) frostGhost?.(act)
   }
 
   /** studio-7: no fading double left behind after a swap. */
@@ -1218,6 +1221,7 @@ void main(){
       if (d.left > 0) {
         d.left -= real
         d.mixer.update(real)
+        if (d === doubles[1] && d.act) frostGhost?.(d.act)
         d.fade.value = Math.min(1, Math.max(0, d.left / 0.22))
       }
     }

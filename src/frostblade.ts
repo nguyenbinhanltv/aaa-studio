@@ -235,5 +235,29 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // Trails and hit effects follow the new jian (src/main.ts reads these through the avatar).
   const blade = model.getObjectByName('Qingxiao_Sword')!
   const hilt = blade.getObjectByName('blade_hilt')!, tip = blade.getObjectByName('blade_tip')!
-  return { model, sync, mixer, hilt, tip }
+  // The departing Quick-Swap double (stringblade.ts) is a clone of the old rig, so it holds a copy of
+  // this body too, frozen in whatever pose it had when cloned. This drives that copy with the same
+  // clip the double's hidden old rig plays, at the same point.
+  function ghost(root: T.Object3D) {
+    const body = root.getObjectByName('Qingxiao_Frostblade')
+    if (!body) return null
+    const gm = new T.AnimationMixer(body)
+    const acts = new Map<string, T.AnimationAction>()
+    return (from: T.AnimationAction) => {
+      const name = from.getClip().name
+      let a = acts.get(name)
+      if (!a) {
+        const clip = clips.get(name) ?? clips.get(STAND_IN[name] ?? '')
+        if (!clip) return
+        a = gm.clipAction(clip)
+        a.play()
+        acts.set(name, a)
+      }
+      for (const o of acts.values()) o.setEffectiveWeight(o === a ? 1 : 0)
+      const d = a.getClip().duration // timed as sync() times the live body
+      a.time = a.getClip().name === name ? Math.min(from.time, d) : (from.time / from.getClip().duration) * d
+      gm.update(0)
+    }
+  }
+  return { model, sync, mixer, hilt, tip, ghost }
 }
