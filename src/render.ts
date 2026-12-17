@@ -56,11 +56,17 @@ export function renderer() {
       aspect: { value: 1 },
       wave: { value: [new T.Vector4(), new T.Vector4()] },
       tint: { value: new T.Color() },
+      // Rin04 stage screen layer (src/rin04/presentation.ts view): dim, coloured flash, invert, radial blur.
+      sdim: { value: 1 },
+      sflash: { value: new T.Vector3() },
+      sinv: { value: 0 },
+      sblur: { value: 0 },
+      sblurAt: { value: new T.Vector2(0.5, 0.5) },
     },
     vertexShader:
       "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     // Shockwave refraction, chromatic pulse, grade, eclipse domain and impact flash.
-    fragmentShader: `uniform sampler2D tDiffuse,field;uniform float refractOn;uniform vec3 tint;uniform float pulse,ult,flash,kind,aspect;uniform vec4 wave[2];varying vec2 v;
+    fragmentShader: `uniform sampler2D tDiffuse,field;uniform float refractOn;uniform vec3 tint;uniform float pulse,ult,flash,kind,aspect,sdim,sinv,sblur;uniform vec3 sflash;uniform vec2 sblurAt;uniform vec4 wave[2];varying vec2 v;
  void main(){vec2 uv=v;
  for(int i=0;i<2;i++){vec4 w=wave[i];if(w.w>.001){vec2 d=uv-w.xy;d.x*=aspect;float l=length(d);
   uv-=d/max(l,1e-4)*exp(-pow((l-w.z)*9.,2.))*w.w*.035*vec2(1./aspect,1.);}}
@@ -71,6 +77,8 @@ export function renderer() {
  c*=mix(vec3(.85,.945,1.11),vec3(1.075,1.02,.935),smoothstep(.07,.93,y));
  c=max(vec3(0.),c-.004)*(1.-dot(p,p)*.79);
  c=mix(c,mix(vec3(y),c,.6)*(vec3(.44,.2,.3)+tint*vec3(.8,.5,.4)),ult);
+ if(sblur>.001){vec2 bd=(uv-sblurAt)*sblur*.06;vec3 bs=c;for(int i=1;i<14;i++)bs+=texture2D(tDiffuse,uv-bd*float(i)).rgb;c=bs/14.;}
+ c=c*sdim+sflash;if(sinv>.001)c=mix(c,1.-clamp(c,0.,1.),sinv);
  if(flash>.5){float m=1.5/(1.+y*11.);
   if(kind>4.5){vec2 q=vec2((v.x-.5)*aspect,v.y-.5);float sil=step(.36,y);
    // vfx-r34: graphic ink frames converging on her (no scene threshold): radial brush strokes (5, and 9
@@ -159,7 +167,13 @@ export function renderer() {
     flash = 0,
     kind = 0,
     exposure = 1,
+    stage?: { dim: number; flash: [number, number, number]; invert: number; blur: number; at: [number, number] },
   ) {
+    post.uniforms.sdim.value = stage?.dim ?? 1;
+    post.uniforms.sflash.value.set(...(stage?.flash ?? [0, 0, 0]));
+    post.uniforms.sinv.value = stage?.invert ?? 0;
+    post.uniforms.sblur.value = stage?.blur ?? 0;
+    if (stage) post.uniforms.sblurAt.value.set(...stage.at);
     r.toneMappingExposure = exposure;
     post.uniforms.flash.value = flash;
     post.uniforms.kind.value = kind;
