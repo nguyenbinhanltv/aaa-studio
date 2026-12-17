@@ -19,6 +19,8 @@ For an executable Three.js example, reusable shaders, slash geometry, particle p
 
 ## Technique library
 
+For original six-family presets (Kiếm thuật, Huyết thực, Phi kiếm, Nguyên tố, Trọng lực or Tuyệt kỹ), start with [Lục thức 04](references/arts.md). Choose by gameplay shape and clock. Use its 14 isolated previews for direction and its [cast factory](assets/library/arts.mjs) for experiments. Keep simulated contact and camera ownership separate from gameplay.
+
 For 00GameDevs exports, an existing reusable spell, or a comparison across attack families, consult [Atlas 03](references/atlas.md) before authoring another shader. Its separate offline gallery includes 17 verified MIT exports. Use the manifest and source license, then select only the needed module for production. Follow the [combat art-direction experiments](references/atlas.md#art-direction-experiments) when improving readability, density or perceived scale. Treat gallery framing as preview-only.
 
 For layered anime strikes, manga impact, a jointed afterimage, a rune circle, curl particles, lightning, debris or an ultimate with an environment change, start with the [Eclipse exercise](references/eclipse.md). The lab opens on Nhật thực. Select Quỹ đạo lam for the original material and particle controls. Preserve the distinction between simulated confirmation and actual gameplay.

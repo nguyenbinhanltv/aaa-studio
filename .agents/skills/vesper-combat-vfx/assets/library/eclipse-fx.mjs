@@ -75,13 +75,14 @@ export function crescent(map) {
   return mesh;
 }
 
-export function sigil() {
+export function sigil(dye = new T.Color(1, 0.425, 0.084)) {
   return new T.Mesh(
     new T.PlaneGeometry(5.5, 5.5),
     shader(
       plane,
       `
  varying vec2 v;uniform float age,gain;
+ uniform vec3 dye;
  float band(float d,float w){return 1.-smoothstep(w,w+max(.001,fwidth(d)),abs(d));}
  void main(){
  vec2 p=v*2.-1.;float r=length(p),a=atan(p.y,p.x)+age*.18;
@@ -92,9 +93,9 @@ export function sigil() {
  float rune=band(abs(local.x)+abs(local.y)-.036,.002)+band(local.x,.001)*band(local.y,.043);
  float tri=band(r*cos(mod(a,1.047198)-.523599)-.69,.001);
  float star=band(r*cos(mod(a+.523599,1.047198)-.523599)-.69,.001);
- gl_FragColor=vec4(vec3(1.,.425,.084),gain*(.55*rings+.67*rune+.33*(tri+star)));
+ gl_FragColor=vec4(dye,gain*(.55*rings+.67*rune+.33*(tri+star)));
  `,
-      { age: 0, gain: 1 },
+      { age: 0, gain: 1, dye },
     ),
   );
 }

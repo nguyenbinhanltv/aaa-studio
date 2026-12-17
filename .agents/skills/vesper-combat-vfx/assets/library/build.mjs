@@ -3,9 +3,17 @@ import { dirname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-export async function bundle() {
+export async function bundle(kind = "lab") {
+  if (!["lab", "arts"].includes(kind)) throw Error("Invalid scene");
   const out = await build({
-    entryPoints: [fileURLToPath(new URL("./lab.mjs", import.meta.url))],
+    entryPoints: [
+      fileURLToPath(
+        new URL(
+          kind === "arts" ? "./arts-lab.mjs" : "./lab.mjs",
+          import.meta.url,
+        ),
+      ),
+    ],
     bundle: true,
     write: false,
     minify: true,
@@ -20,7 +28,10 @@ export async function bundle() {
     ),
     "utf8",
   );
-  return readFileSync(new URL("./lab.html", import.meta.url), "utf8").replace(
+  return readFileSync(
+    new URL("./" + kind + ".html", import.meta.url),
+    "utf8",
+  ).replace(
     "/*BUNDLE*/",
     () =>
       "/*" +
@@ -34,4 +45,4 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url) &&
   process.argv[2]?.endsWith(".html")
 )
-  writeFileSync(process.argv[2], await bundle(), { flag: "wx" });
+  writeFileSync(process.argv[2], await bundle(process.argv[3]), { flag: "wx" });
