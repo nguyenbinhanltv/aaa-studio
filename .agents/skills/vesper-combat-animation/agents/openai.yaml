@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vesper Combat Animation"
+  short_description: "Design and review Vesper combat moves in Blender and Three.js"
+  default_prompt: "Use $vesper-combat-animation to plan a combat move for Vesper and check its timing against the current gameplay data."
