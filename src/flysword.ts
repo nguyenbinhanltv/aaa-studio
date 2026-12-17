@@ -82,13 +82,15 @@ export function flySword(o: {
   /** `Qingxiao_Sword_Small` of qingxiao_jian.glb, and the jian dressQingxiao hung on the old sword. */
   small?: T.Mesh
   jian?: T.Object3D
+  /** Where formations gather, if not the rig's own `halo_anchor` (the new Qingxiao's body, src/frostblade.ts). */
+  anchor?: T.Object3D | null
 }) {
   const ctrl = o.rig.getObjectByName('sword_ctrl')
   const socket = o.rig.getObjectByName('weapon_socket')
   const on = !!ctrl && !!socket
   const show = { value: 0 }
   const glow = { value: 0 }
-  const anchor = o.rig.getObjectByName('halo_anchor') ?? null
+  const anchor = o.anchor ?? o.rig.getObjectByName('halo_anchor') ?? null
   // What src/qingswarm.ts draws its small swords with (before any material here is swapped).
   const smallSrc = o.small
     ? { geometry: o.small.geometry, glowMap: (o.small.material as T.MeshStandardMaterial).emissiveMap ?? null }
@@ -457,6 +459,7 @@ void main() {
   if (typeof location !== 'undefined' && location.search.includes('teamQA'))
     (window as unknown as { __flySword: unknown }).__flySword = {
       sword: o.sword,
+      anchor,
       meshes,
       state: () => ({
         on,
