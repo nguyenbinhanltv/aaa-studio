@@ -4864,6 +4864,13 @@
    ],
    "vfxTrigger": [
     {
+     "t": 0.10625,
+     "kind": "slash",
+     "params": {
+      "heavy": false
+     }
+    },
+    {
      "t": 0.175,
      "kind": "launch"
     },
@@ -4876,15 +4883,15 @@
      }
     },
     {
-     "t": 0.208333,
-     "kind": "slash",
-     "params": {
-      "heavy": false
-     }
-    },
-    {
      "t": 0.229167,
      "kind": "smear"
+    },
+    {
+     "t": 0.24125,
+     "kind": "slash",
+     "params": {
+      "heavy": true
+     }
     },
     {
      "t": 0.275,
@@ -4892,13 +4899,6 @@
      "params": {
       "count": 4,
       "spread": 1.9
-     }
-    },
-    {
-     "t": 0.354167,
-     "kind": "slash",
-     "params": {
-      "heavy": true
      }
     },
     {
@@ -7510,15 +7510,15 @@
      }
     },
     {
-     "t": 0.373333,
-     "kind": "smear"
-    },
-    {
-     "t": 0.373333,
+     "t": 0.3272,
      "kind": "slash",
      "params": {
       "heavy": true
      }
+    },
+    {
+     "t": 0.373333,
+     "kind": "smear"
     },
     {
      "t": 0.4228,
@@ -16369,15 +16369,15 @@
      }
     },
     {
-     "t": 0.298246,
-     "kind": "smear"
-    },
-    {
-     "t": 0.298246,
+     "t": 0.237894,
      "kind": "slash",
      "params": {
       "heavy": true
      }
+    },
+    {
+     "t": 0.298246,
+     "kind": "smear"
     },
     {
      "t": 0.355789,
