@@ -12,8 +12,6 @@ import type { Expression } from './portrait'
 import { footLocks } from './secondary'
 
 export const FROSTBLADE_EVENTS = '/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
-// Clips the new kit has no take for yet: shown with this stand-in so the body never drops to its bind pose.
-const STAND_IN: Record<string, string> = { Billows_Beneath_Heaven: 'Idle_Drawn' }
 
 type Layer = { action: T.AnimationAction; name: string }
 
@@ -55,7 +53,13 @@ function celBody(src: T.MeshStandardMaterial) {
 // enemies and the arena carry none, and the near-black ink line set her apart from them.
 
 export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<string, Layer[]>) {
-  const gltf = await new GLTFLoader().loadAsync('/assets/qingxiao-frostblade/qingxiao-frostblade.glb')
+  // Body-only handoff from tools/xiao-ultimate-clip.mjs. Swords are world-space VFX.
+  const loader = new GLTFLoader()
+  const [gltf, ultimate] = await Promise.all([
+    loader.loadAsync('/assets/qingxiao-frostblade/qingxiao-frostblade.glb'),
+    loader.loadAsync(new URL('./xiao-ultimate.glb', import.meta.url).href),
+  ])
+  gltf.animations.push(ultimate.animations[0])
   const model = gltf.scene
   model.name = 'Qingxiao_Frostblade'
   // Hide the old body, weapons and bone-driven cloth; layers are never touched by the old code,
@@ -84,7 +88,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   const pairs: { from: T.AnimationAction; to: T.AnimationAction }[] = []
   const missing: string[] = []
   for (const [name, layers] of bank) {
-    const clip = clips.get(name) ?? clips.get(STAND_IN[name] ?? '')
+    const clip = clips.get(name)
     if (!clip) {
       missing.push(name)
       continue
@@ -469,7 +473,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       const name = from.getClip().name
       let a = acts.get(name)
       if (!a) {
-        const clip = clips.get(name) ?? clips.get(STAND_IN[name] ?? '')
+        const clip = clips.get(name)
         if (!clip) return
         a = gm.clipAction(clip)
         a.play()
@@ -674,7 +678,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       const toeFloor = rest ? Math.min(...rest.flat().map((v) => v[0])) : 0
       const ankleFloor = rest ? Math.min(...rest.flat().map((v) => v[1])) : 0
       for (const [name] of bank) {
-        const clip = clips.get(name) ?? clips.get(STAND_IN[name] ?? '')
+        const clip = clips.get(name)
         // Not the gait loops: their stride does not match the speed she is moved at, so a held foot is
         // dragged loose each step (run 0.27 -> 0.56 m/s p50 with it); stride matching is its own job.
         if (!clip || name.startsWith('Sword_') || /^(Walk|Run_Loop|Sprint_Loop)$/.test(name)) continue

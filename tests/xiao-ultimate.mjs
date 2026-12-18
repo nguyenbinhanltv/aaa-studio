@@ -1,0 +1,125 @@
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+const out = process.env.MOVIE ? 'work/xiao-ultimate-a/live' : 'work/xiao-ultimate-a/live/reduced'
+mkdirSync(out, { recursive: true })
+const server = await createServer({ server: { host: '127.0.0.1', port: 5297, open: false }, logLevel: 'error' })
+await server.listen()
+let browser
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+  const page = await browser.newPage({
+    viewport: process.env.MOVIE ? { width: 1280, height: 720 } : { width: 960, height: 540 },
+  })
+  if (!process.env.MOVIE) {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(() => localStorage.setItem('vesper_display_v1', JSON.stringify({ reduceFlash: true })))
+  }
+  const errors = []
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.text().includes('No target node')) {
+      errors.push(m.text())
+      if (errors.length <= 3) console.error(m.text().slice(0, 690))
+    }
+  })
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  await page.goto(server.resolvedUrls.local[0] + '?story=0&qa&teamQA')
+  await page.waitForFunction(() => !!window.__qa, null, { timeout: 90000 })
+  if (!process.env.MOVIE) await page.evaluate(() => document.getElementById('mapBloom')?.click())
+  await page.evaluate(() => {
+    const { tick, press, party } = window.__qa
+    document.querySelector('#fillEnergy').click()
+    for (let i = 0; i < 32; i++) tick(1 / 24)
+    press('R')
+    if (!party.ultimate) throw Error('Xiao failed to cast ' + JSON.stringify(party.s))
+  })
+  const frames = await page.evaluate((capture) => {
+    const { tick, device, party, scene, fight } = window.__qa
+    const root = scene.getObjectByName('Xiao · Thiên Sương Vạn Kiếm')
+    const snaps = [],
+      marks = [0.31, 0.57, 0.8, 0.917, 1.006, 1.64, 2.058, 2.138, 2.253, 2.61, 2.82]
+    let i = 0,
+      previous = 0,
+      life = fight.life,
+      damageEvents = 0
+    const initial = fight.life
+    while (party.ultimate && i++ < 230) {
+      tick(1 / (capture ? 60 : 30))
+      const t = party.action?.t ?? 3
+      if (fight.life < life) damageEvents++
+      life = fight.life
+      if (party.action && party.action.hitCursor !== damageEvents) throw Error('contact mismatch at ' + t)
+      if (!Number.isFinite(root.matrixWorld.determinant())) throw Error('invalid transform')
+      const snap = t >= marks[0]
+      if (snap) marks.shift()
+      if (snap || capture)
+        snaps.push({
+          i,
+          t,
+          visible: root.visible,
+          cursor: party.action?.hitCursor,
+          programs: device.info.programs.length,
+          hit: fight.life < initial,
+          data: device.domElement.toDataURL('image/jpeg', 0.94).split(',')[1],
+        })
+      if (t === previous && party.action && !root.visible) throw Error('lost on hold')
+      previous = t
+    }
+    return {
+      snaps,
+      damageEvents,
+      active: party.ultimate,
+      visible: root.visible,
+      energy: party.s.energy,
+      hits: party.s.hits,
+      cd: party.members[1].cd.R,
+    }
+  }, !!process.env.MOVIE)
+  for (const { i, data } of frames.snaps)
+    writeFileSync(out + '/' + String(i).padStart(3, '0') + '.jpg', Buffer.from(data, 'base64'))
+  const info = frames.snaps.map(({ data, ...r }) => r)
+  writeFileSync(out + '/frames.json', JSON.stringify(info))
+  delete frames.snaps
+  console.log(
+    frames,
+    info.length,
+    info.map((r) => r.cursor).filter((x, i, a) => !i || x !== a[i - 1]),
+    'programs',
+    new Set(info.map((r) => r.programs)),
+  )
+  assert.equal(frames.damageEvents, 11)
+  assert.equal(new Set(info.map((r) => r.programs)).size, 1)
+  await page.evaluate(() => {
+    const { party, tick, press, scene } = window.__qa
+    const root = scene.getObjectByName('Xiao · Thiên Sương Vạn Kiếm')
+    document.querySelector('#fillEnergy').click()
+    press('R')
+    tick(1 / 30)
+    if (!root.visible || party.action.hitCursor !== 0) throw Error('second cast failed')
+    // An out-of-range cast gets no contact star, ice or damage. Drive the
+    // party clock directly so normal arena clamping cannot invalidate the test.
+    const { hero, fight, camera } = window.__qa
+    const hp = fight.life
+    hero.position.set(50, 0, 50)
+    const move = hero.position.clone().setScalar(0)
+    for (let i = 0; i < 66; i++) party.tick(1 / 30, 1 / 30, move, false)
+    party.lens(true)
+    const ground = root.getObjectByName('Frost fracture')
+    if (!party.ultimate || fight.life !== hp || ground.visible) throw Error('unconfirmed fracture')
+    if (!camera.projectionMatrix.elements.every(Number.isFinite)) throw Error('invalid lens')
+    party.reset()
+    tick(1 / 30)
+    if (root.visible) throw Error('reset left VFX visible')
+  })
+  assert.equal(errors.length, 0)
+  assert(!frames.active && !frames.visible && frames.hits === 10 && frames.energy === 0 && frames.cd > 21)
+  assert(info.some((r) => r.cursor === 11 && r.hit && r.visible))
+} finally {
+  await browser?.close()
+  await server.close()
+}

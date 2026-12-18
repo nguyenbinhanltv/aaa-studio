@@ -27,7 +27,7 @@ export function roster(t:ReturnType<typeof team>,photos:string[],swap:(i:number)
      set($('fighter'),NAMES[s.active]??'')
      skill[2].title=q?'Severing Note':'Eclipse Ring'
      skill[3].title=q?'Ephemeral Transcendence':'Eclipse Strike'
-     skill[4].title=q?'Billows Beneath Heaven':'Blood Eclipse'
+     skill[4].title=q?'Thiên Sương Vạn Kiếm':'Blood Eclipse'
    }
    const status=[]
    if(s.aura>0)status.push('Aero Aura '+Math.ceil(s.aura)+'s')

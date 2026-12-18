@@ -1310,7 +1310,9 @@ void main(){
 
     jadeRim.value = charged ? 0.68 : 0.16
     deck.visible = flying
-    fly.update(dt, clipName, phase, serial, drawn)
+    // The ultimate owns its blades. The legacy hilt glow otherwise floats between actors.
+    if (clipName === 'Billows_Beneath_Heaven') fly.rest()
+    else fly.update(dt, clipName, phase, serial, drawn)
 
     if (flying) {
       // Zero 1-frame lag: place flying Jian cleanly beneath true sandal soles (ankle + toe bottom)
@@ -1489,6 +1491,7 @@ void main(){
     hilt: frost.hilt,
     tip: frost.tip,
     head: joint('Head'),
+    sealFinger: frost.model.getObjectByName('RightHandMiddle3') ?? frost.model.getObjectByName('RightHand')!,
   }
 }
 

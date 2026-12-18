@@ -5,6 +5,7 @@ import { type Havoc } from './havoc'
 import { type Key, notice, colors } from './ui'
 import { theme, attune, jade } from './theme'
 import { playSlot, setFlightWind, sound } from './sound'
+import { frostHeaven } from './tsvk/heaven'
 import { billows } from './sky'
 import { Spring } from './motion'
 import {
@@ -85,7 +86,7 @@ const QX_STRING_CLIPS = new Set<QClipName>([
   'Victory_Sheathe',
 ])
 /** qxvfx: the clips that keep the floor formation, and its scale. */
-const QX_RUNE_CLIPS = new Set<QClipName>(['Severing_Note_Judgement', 'Heavens_Reckoning', 'Billows_Beneath_Heaven'])
+const QX_RUNE_CLIPS = new Set<QClipName>(['Severing_Note_Judgement', 'Heavens_Reckoning'])
 const QX_RUNE_SCALE = 0.6
 const QX_DIR = new T.Vector3()
 const QX_FWD = new T.Vector3()
@@ -111,10 +112,11 @@ export function team(
   kit: Awaited<ReturnType<typeof impactKit>>,
   vfx: Havoc,
   avatar: Awaited<ReturnType<typeof stringblade>>,
-  deal: (power: number, shred: number, heavy: boolean, stop: number) => void,
+  deal: (power: number, shred: number, heavy: boolean, stop: number) => boolean,
   impact: (kind?: number) => void,
   protect: (time: number) => void,
 ) {
+  const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven)
   const guqin = strings(scene)
   const xianxia = qingxiaoVfx(scene, avatar.swordGeo)
   // The small flying swords (src/qingswarm.ts) take over the spectral swords of qingvfx.ts.
@@ -153,8 +155,6 @@ export function team(
   const temp = new V()
   const arcAxis = new V()
   const glide = new V()
-  const look = new V()
-  const eye = new V()
   const lunge = new T.Vector2()
 
   // Grounded locomotion state machine using Qingxiao's own exported root/speed curves.
@@ -399,7 +399,7 @@ export function team(
   let qSmearing = false
   let previewLoop: QClipName | null = null
   let prevDrawn = false
-  let libPluckStage = 0
+  let confirmed = 0
 
   const halo = new T.Mesh(
     new T.TorusGeometry(0.62, 0.009, 6, 64),
@@ -429,7 +429,7 @@ export function team(
     qSmearing = false
     previewLoop = null
     prevDrawn = false
-    libPluckStage = 0
+    confirmed = 0
     wasActing = true
     lateralBank = 0
     drawnIdleLeft = 0
@@ -656,7 +656,10 @@ export function team(
     if (meta.swordFlightState === 'enter') launch()
     const stanceShift = drawn !== prevDrawn
     prevDrawn = drawn
-    if (kind === 'liberation') libPluckStage = 0
+    if (clip === 'Billows_Beneath_Heaven') {
+      confirmed = 0
+      swarm.clear()
+    }
     const quietStart =
       kind === 'preview' ||
       kind === 'dodge' ||
@@ -673,7 +676,7 @@ export function team(
       kind === 'victory'
     if (!quietStart) {
       const isSkill = kind === 'judgement' || kind === 'ascend' || kind === 'entry' || kind === 'heavy' || kind === 'reckoning' || kind === 'liberation'
-      // qxvfx: no strings at a move's start; a skill's guqin event draws them, the Liberation close-up its own.
+      // Guqin events only draw strings on the clips in QX_STRING_CLIPS.
       if (stanceShift || isSkill) {
         kit.wavePulse(center.copy(pos).setY(1.12 + s.alt), isSkill ? 4.6 : 3.1, 0.34, isSkill ? 0.009 : 0.0055)
       }
@@ -813,7 +816,7 @@ export function team(
     }
     if (k === 'R') {
       if (cd.R > 0 || s.energy < 125 || s.alt > 1.75) {
-        notice(cd.R ? 'Billows cooling down' : 'Requires 125 Energy near ground')
+        notice(cd.R ? 'Thiên Sương Vạn Kiếm đang hồi' : 'Requires 125 Energy near ground')
         return 'no'
       }
       jumping = false
@@ -831,8 +834,7 @@ export function team(
       start('liberation', 'Billows_Beneath_Heaven', 1)
       protect(2.55)
       chord()
-      kit.particles.emit(pos, 7, 1.85, 2700, true)
-      notice('Billows Beneath Heaven')
+      notice('Thiên Sương Vạn Kiếm')
       return 'ok'
     }
     if (k === 'F') {
@@ -932,9 +934,15 @@ export function team(
 
   function fireVfx(a: Move, ev: QVfxTrigger) {
     const p = ev.params ?? {}
+    // Preserve sound cues, but let the new action-clock layer own all sword/ground visuals.
+    if (a.clip === 'Billows_Beneath_Heaven') {
+      if (ev.kind === 'volley' && a.kind !== 'preview') playSlot('sfx_qing_flying_sword_volley', 1, 0.82)
+      if (ev.kind === 'beam' && a.kind !== 'preview') playSlot('sfx_qing_liberation_burst', 1, 1.04)
+      if (ev.kind !== 'guqin' && ev.kind !== 'slash') return
+    }
     switch (ev.kind) {
       case 'guqin':
-        // qxvfx: strings for skills only, over the target when it is in reach (the Liberation close-up draws its own).
+        // Strings for skills only, over the target when it is in reach.
         if (QX_STRING_CLIPS.has(a.clip)) {
           const onTarget = a.clip !== 'Victory_Sheathe' && pos.distanceTo(target) < 9
           center.copy(onTarget ? target : pos).setY(onTarget ? 1.24 : 1.18 + s.alt)
@@ -957,10 +965,9 @@ export function team(
         }
         break
       case 'rune': {
-        // qxvfx: the floor formation only for Judgement, Reckoning and the Liberation, smaller and dimmer.
+        // Only Judgement and Reckoning keep the floor formation.
         if (!QX_RUNE_CLIPS.has(a.clip)) break
-        const lib = a.clip === 'Billows_Beneath_Heaven'
-        xianxia.spawnRune(target, Number(p.radius ?? 5.2) * QX_RUNE_SCALE, Number(p.life ?? 1.6), 1.15, lib ? 0.6 : 0.45)
+        xianxia.spawnRune(target, Number(p.radius ?? 5.2) * QX_RUNE_SCALE, Number(p.life ?? 1.6), 1.15, 0.45)
         break
       }
       case 'rain':
@@ -1015,6 +1022,11 @@ export function team(
 
   function strike(a: Move, i: number, hb: QHitboxWindow) {
     if (a.kind === 'preview') {
+      if (a.clip === 'Billows_Beneath_Heaven') {
+        confirmed |= 1 << i
+        if (hb.final) heaven.anchor(target)
+        return
+      }
       if (hb.arc) {
         hero.updateMatrixWorld()
         center.fromArray(hb.arc.c).applyMatrix4(hero.matrixWorld)
@@ -1031,8 +1043,6 @@ export function team(
     const near = pos.distanceTo(target) < (r ? 24 : a.drawn ? 4.8 : 6.3)
     center.copy(near ? target : pos).setY(1.24)
     if (r && !final) s.hits++
-    // qxvfx: hits re-pluck the strings in the Liberation only, narrower and with a small sound-wave ring.
-    if (r && (final || i % 2 === 0)) guqin.play(center, camera, 7.5, (i + a.stage) * 1.91, 0, 0.45)
 
     if (hb.shape === 'pierce' && !r) {
       swarm.pierce(pos, near ? target : temp.copy(pos).addScaledVector(a.dir, 3.6), s.alt)
@@ -1046,26 +1056,10 @@ export function team(
     } else if (!r) {
       qxCut(vfx, camera, center, null, null, 0, (i + a.stage) * 2.38, slam ? 7 : 4.6, slam ? 0.11 : 0.075)
     }
-    swarm.struck(a.kind, a.stage, near ? target : null, pos, s.alt)
+    if (!r) swarm.struck(a.kind, a.stage, near ? target : null, pos, s.alt)
     if (a.kind === 'judgement' && near) xianxia.spawnPierce(center, 0.8) // vfx-r2: a small star where Judgement lands
 
     if (r) {
-      const angle = (i + a.stage) * 2.38
-      temp.set(Math.cos(angle), Math.sin(angle), 0.17).applyQuaternion(camera.quaternion)
-      const isGoldCut = !final && i % 3 === 1
-      vfx.cut(
-        center,
-        temp,
-        final ? 20 : 13.5, // vfx-r8: the last cut thinner, shorter and cyan
-        final ? 0.5 : 0.14,
-        final ? 0.8 : 0.36,
-        final ? jade.edge : isGoldCut ? '#ffd478' : jade.edge,
-        final ? 0.48 : 0.34,
-        final ? 0.30 : 0.24,
-      )
-      if (!final) {
-        swarm.streak(target, i)
-      }
       playSlot('sfx_qing_guqin_pluck_single', [1, 1.125, 1.33, 1.5, 1.875][i % 5] * (i < 5 ? 1 : 2), 0.66)
       if (!final && i % 2 === 0) playSlot('sfx_qing_aero_slash', 1.24, 0.52)
     } else if (a.kind === 'trans' || a.kind === 'transCounter' || a.kind === 'judgement' || a.kind === 'ascend' || a.kind === 'heavy') {
@@ -1083,35 +1077,18 @@ export function team(
         0.18,
       )
     }
-    // vfx-r8: the Liberation's last hit smaller and in cyan (video under 1% near-white); the block below
-    // keeps Heaven's Reckoning and plunges as they were.
     if (final) {
-      // vfx-r14: one ring fewer and the others smaller; overlapping rings saturated to white.
-      kit.slam(target, 3.6, jade.edge)
-      kit.dome(target, 5.6, 0.72, jade.edge)
-      kit.shock(target, 7.0, 0.6, '#ffd478', 0.07)
-      kit.wavePulse(target, 9.0, 0.56, 0.018)
       chord()
       playSlot('sfx_qing_liberation_burst', 0.96, 1.0)
-      kit.bolts(center, 8, 9)
-      kit.particles.emit(center, 8.4, 1.12, 2048)
     }
     if (slam && !final) {
-      // qxvfx: the Liberation's last hit at about two thirds of its old size (Reckoning unchanged).
-      kit.slam(target, finish ? 6.2 : final ? 6.4 : 3.6)
-      kit.dome(target, finish ? 6.4 : final ? 8.4 : 5.4, finish ? 0.66 : 0.72)
-      kit.shock(target, finish ? 7.2 : final ? 8.0 : 3.8, 0.62)
-      if (finish || final) {
-        kit.shock(target, final ? 11.0 : 10.6, final ? 0.86 : 0.72, '#ffd478', 0.07)
-        kit.wavePulse(target, final ? 11.0 : 9.8, 0.56, final ? 0.018 : 0.024)
-      }
+      kit.slam(target, finish ? 6.2 : 3.6)
+      kit.dome(target, finish ? 6.4 : 5.4, finish ? 0.66 : 0.72)
+      kit.shock(target, finish ? 7.2 : 3.8, 0.62)
       if (a.kind === 'plunge') land(true)
-      if (final) {
-        chord()
-        playSlot('sfx_qing_liberation_burst', 0.96, 1.0)
-        kit.bolts(center, 10, 11)
-        kit.particles.emit(center, 10.2, 1.12, 3072)
-      } else if (finish) {
+      if (finish) {
+        kit.shock(target, 10.6, 0.72, '#ffd478', 0.07)
+        kit.wavePulse(target, 9.8, 0.56, 0.024)
         chord()
         playSlot('sfx_qing_heavens_reckoning', 1, 1.0)
         kit.bolts(center, 8, 9.5)
@@ -1154,12 +1131,16 @@ export function team(
                       ? 2730
                       : Math.round(1280 / Math.max(1, a.meta.hitboxWindow.length))
     const clarityMul = s.clarity > 0 ? 1.18 : 1
-    deal(
+    const landed = deal(
       weight * (a.meta.power ?? 1) * (s.trans ? 1.36 : 1) * clarityMul,
       final || finish ? 38 : a.kind === 'entry' && s.intro > 0 ? 48 : r ? 2 : 9,
       slam || !!hb.heavy,
       hb.hitstopMs / 1000,
     )
+    if (r && landed) {
+      confirmed |= 1 << i
+      if (final) heaven.anchor(target)
+    }
   }
 
   function reward() {
@@ -1445,20 +1426,21 @@ export function team(
       moveSpeed,
       lateralBank,
     )
+    const casting = a?.clip === 'Billows_Beneath_Heaven'
     xianxia.update(
       dt,
       s.active === 1,
       pos,
       hero.quaternion,
       s.alt,
-      s.trans,
+      s.trans && !casting,
       s.steps,
       s.flight,
-      a?.kind === 'liberation',
+      false,
       camera,
     )
-    swarm.update(dt, s.active === 1, pos, hero.quaternion, s.alt, s.trans, s.flight,
-      s.flight && (qClip === 'Sword_Glide_Start' || qClip === 'Sword_Glide_Loop'), a?.kind === 'liberation')
+    swarm.update(dt, s.active === 1, pos, hero.quaternion, s.alt, s.trans && !casting, s.flight,
+      s.flight && (qClip === 'Sword_Glide_Start' || qClip === 'Sword_Glide_Loop'), false)
     guqin.update(dt)
     // vfx-r22: the speed lines follow her dashes: Judgement, Sword_Dodge and the flight glide.
     {
@@ -1482,40 +1464,25 @@ export function team(
               : clamp(glide.length() / 6.5, 0.12, 0.58)
         : 0
     setFlightWind(s.active === 1 && s.flight && !previewLoop, flightGlide)
-    halo.visible = s.aura > 0 || s.clarity > 0
+    halo.visible = !casting && (s.aura > 0 || s.clarity > 0)
     halo.position.copy(pos).setY(0.23 + s.alt)
     halo.rotation.set(1.39, 0.12 * Math.sin(time * 4), time)
   }
 
-  function lens() {
+  function lens(reduced = false) {
     const a = action
     billows.value = 0
     if (s.intro > 0) camera.rotateZ(0.136 * Math.sin((Math.PI * s.intro) / 0.35))
-    if (a?.kind !== 'liberation') return
-    const t = a.t
-    const amount = smooth(t, 0, 0.16) * (1 - smooth(t, 0.66, 1.02))
-    billows.value = smooth(t, 0, 0.28) * (1 - smooth(t, 1.88, 2.50))
-    avatar.head.getWorldPosition(look)
-    eye.copy(pos).add(temp.set(0.24, 0, 0.84).applyQuaternion(hero.quaternion)).setY(look.y - 0.04)
-    camera.position.lerp(eye, amount)
-    const quat = camera.quaternion.clone()
-    camera.lookAt(look.addScaledVector(dir, 0.02).add(temp.set(0, -0.06, 0)))
-    camera.quaternion.slerp(quat, 1 - amount)
-    camera.rotateZ(amount * -0.05)
-    if (t > 0.10 && t < 0.80) {
-      const pluckBeat = t > 0.60 ? 3 : t > 0.36 ? 2 : 1
-      temp.copy(look).addScaledVector(dir, 0.28).add(center.set(0, -0.14, 0))
-      if (pluckBeat !== libPluckStage) {
-        libPluckStage = pluckBeat
-        guqin.play(temp, camera, 3.2, 0.16 - t * 0.26, 0.024, 0) // qxvfx: strings only, no ring over the lens
-      } else {
-        guqin.track(temp, camera, 3.2, 0.16 - t * 0.26)
-      }
+    if (s.active !== 1 || a?.clip !== 'Billows_Beneath_Heaven') {
+      heaven.hide()
+      return
     }
-    camera.updateMatrixWorld()
+    billows.value = smooth(a.t, 0, .43) * (1 - smooth(a.t, 2.32, 2.88))
+    heaven.update(a.t, pos, target, a.dir, confirmed, reduced, a.kind === 'liberation')
   }
 
   function warm(on: boolean) {
+    heaven.warm(on)
     avatar.warm(on)
     xianxia.warm(on)
     swarm.warm(on)

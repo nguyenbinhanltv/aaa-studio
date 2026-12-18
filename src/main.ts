@@ -392,7 +392,11 @@ async function start() {
     story,
   );
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
-    (power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
+    (power,shred,heavy,freeze)=>{
+      const life = S.life
+      hit(power,shred,'',heavy,0,freeze)
+      return S.life < life
+    },
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
     seconds=>S.invincible=Math.max(S.invincible,seconds))
   const squad=party.s
@@ -1583,7 +1587,7 @@ async function start() {
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
     view(real, p, dt);
-    party.lens()
+    party.lens(display.reduceFlash)
     {
       // Rin04 stage: what the effects need from the fight, then the screen layer they ask for.
       const st = native.stage;
@@ -1600,6 +1604,11 @@ async function start() {
       if (strong && !stageFlashOn && !allowFlash(now)) fl = 0.35;
       stageFlashOn = strong;
       stageScreen.dim = sv.dim;
+      if (party.ultimate && !cut.active) {
+        const t = party.action!.t
+        const fold = smooth(t, 1.95, 2.076) * (1 - smooth(t, 2.076, 2.136))
+        stageScreen.dim *= 1 - (display.reduceFlash ? .26 : .74) * fold
+      }
       stageScreen.flash = [fl * sv.flashC[0], fl * sv.flashC[1], fl * sv.flashC[2]];
       stageScreen.invert = sv.invert * (display.reduceFlash ? 0.5 : 1);
       stageScreen.blur = sv.blur;
@@ -1627,7 +1636,8 @@ async function start() {
     soundtrack(bgmStage);
     // Close-ups get their own face and rim light, whatever the arena is doing.
     ;(squad.active===1?jadeRig.head:headBone).getWorldPosition(a);
-    keyLight(cut.light, real, camera, a, cut.tint || theme.core);
+    const frostLight = party.ultimate && !cut.active
+    keyLight(frostLight ? .32 : cut.light, real, camera, a, frostLight ? '#71ceff' : cut.tint || theme.core);
     environment(
       wdt,
       cut.domain,
@@ -1778,7 +1788,7 @@ async function start() {
     (window as unknown as { __qa: unknown }).__qa = {
       scene,
       hero,
-      camera,render,device,expression,jadeRig,fox,
+      camera,render,device,expression,jadeRig,fox,party,
       tick,
       preview,
       blend,

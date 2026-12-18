@@ -108,7 +108,7 @@ export function combat(ctx: CombatCtx) {
     const parried = type === "parry",
       weight = parried ? 0.85 : heavy ? 0.52 : crit ? 0.36 : 0.26;
     S.stop = Math.max(S.stop, hold ?? (heavy ? STOP_HEAVY : STOP_LIGHT));
-    if (!parried) {
+    if (!parried && !party.ultimate) {
       kit.star(impact, heavy ? 2.95 : 1.63);
       kit.particles.emit(
         impact,
