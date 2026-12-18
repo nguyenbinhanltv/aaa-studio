@@ -878,6 +878,13 @@
      "kind": "smear"
     },
     {
+     "t": 0.29,
+     "kind": "slash",
+     "params": {
+      "heavy": false
+     }
+    },
+    {
      "t": 0.302632,
      "kind": "volley",
      "params": {
@@ -888,13 +895,6 @@
     {
      "t": 0.350877,
      "kind": "smear"
-    },
-    {
-     "t": 0.395263,
-     "kind": "slash",
-     "params": {
-      "heavy": false
-     }
     }
    ],
    "footLocks": [
@@ -1349,15 +1349,15 @@
      }
     },
     {
-     "t": 0.236111,
-     "kind": "smear"
-    },
-    {
-     "t": 0.279167,
+     "t": 0.195834,
      "kind": "slash",
      "params": {
       "heavy": true
      }
+    },
+    {
+     "t": 0.236111,
+     "kind": "smear"
     },
     {
      "t": 0.285417,
