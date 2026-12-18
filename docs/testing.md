@@ -34,6 +34,7 @@ node tests/golden-eclipse.mjs
 | `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game, on Qingxiao alone and without downloading Rin |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
+| `tools/studio/manifest.mjs` | Every model's bytes, triangles, joints, blendshapes, clips and textures, against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` (`npm run studio:assets`). `tools/studio/manifest-test.mjs` checks the tool itself |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/maps.mjs` (the fox's arenas), `tests/vistas.mjs` (pictures of the arena).
 

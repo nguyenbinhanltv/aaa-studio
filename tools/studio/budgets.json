@@ -1,0 +1,42 @@
+{
+  "_about": "Budgets for tools/studio/manifest.mjs, measured 2026-12-18 with about 10% headroom. `joints` is exact: a rig change must update it on purpose. `required: false` because the models of 5 MB or more are not in git and a fresh clone has to pass.",
+  "default": {
+    "kind": "model",
+    "maxBytes": 8388608,
+    "maxTexture": 2048,
+    "extensions": ["EXT_meshopt_compression", "KHR_mesh_quantization", "EXT_texture_webp", "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_materials_clearcoat", "KHR_texture_transform"]
+  },
+  "assets": {
+    "src/rin04/Rin04.glb": {
+      "kind": "character",
+      "required": false,
+      "maxBytes": 37748736,
+      "maxTriangles": 170000,
+      "joints": 183,
+      "maxTexture": 2048,
+      "minClips": 45,
+      "clips": ["Held_Ready", "Walk", "Run", "A1", "A2", "A3", "A4", "A5", "E", "F", "K", "B1", "B2", "B3", "B4", "N", "C", "P", "J", "IN", "Held_Burst", "R", "DodgeL", "DodgeR", "DodgeBack"],
+      "extensions": ["EXT_texture_webp", "KHR_materials_clearcoat", "KHR_materials_emissive_strength", "KHR_materials_unlit", "EXT_meshopt_compression"]
+    },
+    "public/assets/qingxiao-frostblade/qingxiao-frostblade.glb": {
+      "kind": "character",
+      "required": false,
+      "maxBytes": 35651584,
+      "maxTriangles": 370000,
+      "joints": 160,
+      "maxTexture": 4096,
+      "minClips": 46,
+      "clips": ["Idle_Graceful", "Stringblade_1", "Stringblade_2", "Stringblade_3", "Stringblade_4", "Severing_Note_Judgement", "Heavy_Stringblade", "Heavens_Reckoning", "Intro_Tonality_Shift", "Dodge_Ground", "Dodge_Counter", "Sword_Flight_Takeoff", "Plunge", "Parry_Deflect", "Outro_Depart"],
+      "extensions": ["EXT_texture_webp", "KHR_materials_emissive_strength"]
+    },
+    "public/assets/qingxiao/qingxiao.glb": { "kind": "character-rig", "maxBytes": 3145728, "joints": 114, "minClips": 47, "clips": ["Billows_Beneath_Heaven", "Idle_Graceful"] },
+    "src/xiao-performance.glb": { "kind": "animation", "maxBytes": 1048576, "maxTriangles": 0, "minClips": 46, "clips": ["Idle_Graceful", "Stringblade_1", "Heavens_Reckoning"] },
+    "src/xiao-ultimate.glb": { "kind": "animation", "maxBytes": 1048576, "maxTriangles": 0, "clips": ["Billows_Beneath_Heaven"] },
+    "public/assets/boss_fox/boss_fox.glb": { "kind": "boss", "maxBytes": 1572864, "maxTriangles": 32000, "joints": 115, "clips": ["Fox_Idle_Float", "Fox_Claw_Arc", "Fox_Acrobatic_Dash", "Fox_Summon_Burst", "Fox_Spirit_Unleash", "Fox_Stagger", "Fox_Defeat"] },
+    "public/assets/boss_fox/boss_fox_colossal.glb": { "kind": "boss", "maxBytes": 1258291, "maxTriangles": 18000, "joints": 74, "clips": ["Colossal_Beckon_Vortex", "Colossal_Cataclysm_Slam", "Colossal_Cradle_Orb"] },
+    "public/assets/dummy.glb": { "kind": "boss", "maxBytes": 786432, "maxTriangles": 13000 },
+    "public/assets/cinematics.glb": { "kind": "camera", "maxBytes": 131072, "maxTriangles": 0, "clips": ["Boss_Awaken", "Boss_Enrage", "Boss_Clash", "Boss_Fall", "Intro_Dolly"] },
+    "public/assets/env/sanctuary.glb": { "kind": "environment", "maxBytes": 1572864, "maxTriangles": 62000 },
+    "public/assets/vfx/vfx_meshes.glb": { "kind": "vfx", "maxBytes": 786432, "maxTriangles": 24000 }
+  }
+}
