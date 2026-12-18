@@ -181,6 +181,91 @@ export async function loadRin04() {
     fkTip.setFromMatrixPosition(held.copy(mats[hiltIx]).multiply(gM).multiply(tipIn));
   }
   let gripped = false;
+  // Rin 031: A1 and A2 slid their planted feet 30-56 cm inside the clips (round 26). While a take plays alone and its
+  // baked foot socket is planted (within 2.5 cm of its lowest, vertical < 0.3 m/s), the foot holds the world x/z where
+  // it landed: two-bone IK on the leg in the knee's own plane, the foot keeping its animated orientation, faded in and
+  // out over `fade`; past `reach` (a turn or lunge) the anchor is dragged along at that distance. A3 is locked too, so
+  // a plant carried over the seamless A2 -> A3 link is not released (and slid back) in A3's first frames.
+  const LOCKED = new Set<string>(["A1", "A2", "A3"]);
+  const feet = { on: true, reach: 0.25, fade: 4 / 60 };
+  scene.userData.footLock = feet;
+  const legs = (["L", "R"] as const).map((s) => {
+    const up = joint(`J_Bip_${s}_UpperLeg`), low = joint(`J_Bip_${s}_LowerLeg`), foot = joint(`J_Bip_${s}_Foot`);
+    return { name: `Socket_Foot_${s}`, sock: joint(`Socket_Foot_${s}`), bones: [up, low, foot], base: [up, low, foot].map((b) => b.quaternion.clone()), left: [up, low, foot].map((b) => b.quaternion.clone()), anchor: new T.Vector3(), held: false, w: 0 };
+  });
+  const plants = new Map<string, boolean[][]>();
+  function plantsOf(take: Take) {
+    const known = plants.get(take);
+    if (known) return known;
+    const n = Math.round(takes[take].duration * 60) + 1, out: boolean[][] = [];
+    for (const leg of legs) {
+      const h: number[] = [];
+      for (let f = 0; f < n; f++) {
+        const a = vfx.probe(take, f, leg.name), g = vfx.probe(take, f, "Socket_Ground_Center");
+        if (!a || !g) return null; // the baked keys are still loading
+        h.push(a[1] - g[1]);
+      }
+      const low = Math.min(...h);
+      out.push(h.map((y, f) => y - low < 0.025 && Math.abs(y - h[f ? f - 1 : 1]) * 60 < 0.3));
+    }
+    plants.set(take, out);
+    return out;
+  }
+  const lfS = new T.Vector3(), lfH = new T.Vector3(), lfK = new T.Vector3(), lfA = new T.Vector3(), lfT = new T.Vector3(), lfK2 = new T.Vector3(), lfD = new T.Vector3(), lfV = new T.Vector3(), lfF = new T.Vector3(), lfG = new T.Vector3();
+  const lqD = new T.Quaternion(), lqW = new T.Quaternion(), lqP = new T.Quaternion(), lqF = new T.Quaternion();
+  function turn(bone: T.Object3D, from: T.Vector3, to: T.Vector3) {
+    lqD.setFromUnitVectors(from.normalize(), to.normalize());
+    bone.getWorldQuaternion(lqW);
+    bone.parent!.getWorldQuaternion(lqP);
+    bone.quaternion.copy(lqP.invert().multiply(lqD).multiply(lqW));
+    bone.updateWorldMatrix(false, true);
+  }
+  /** the mixer only writes a value that changed since its last tick: a leg it left alone gets its take pose back */
+  function unlockFeet() {
+    for (const leg of legs)
+      leg.bones.forEach((b, i) => (b.quaternion.equals(leg.left[i]) ? b.quaternion.copy(leg.base[i]) : leg.base[i].copy(b.quaternion)));
+  }
+  function lockFeet(dt: number) {
+    const P = feet.on && LOCKED.has(key) && !previous ? plantsOf(key) : null;
+    const f = Math.round(current!.time * 60);
+    legs.forEach((leg, i) => {
+      const down = !!P && !!P[i][Math.min(P[i].length - 1, f)];
+      leg.sock.getWorldPosition(lfS);
+      if (down && !leg.held) leg.anchor.copy(lfS);
+      leg.held = down;
+      const far = Math.hypot(lfS.x - leg.anchor.x, lfS.z - leg.anchor.z);
+      if (down && far > feet.reach) leg.anchor.sub(lfS).multiplyScalar(feet.reach / far).add(lfS);
+      if (dt > 0) leg.w = T.MathUtils.clamp(leg.w + ((down ? 1 : -1) * dt) / feet.fade, 0, 1);
+      if (leg.w > 0) {
+        const [up, low, foot] = leg.bones;
+        // the ankle moves by the socket's offset to the anchor (x/z only: the clip keeps its height)
+        lfT.set(leg.anchor.x - lfS.x, 0, leg.anchor.z - lfS.z).multiplyScalar(leg.w);
+        up.getWorldPosition(lfH);
+        low.getWorldPosition(lfK);
+        foot.getWorldPosition(lfA);
+        foot.getWorldQuaternion(lqF);
+        lfT.add(lfA);
+        const a = lfH.distanceTo(lfK), b = lfK.distanceTo(lfA);
+        const c = T.MathUtils.clamp(lfH.distanceTo(lfT), Math.abs(a - b) + 1e-4, a + b - 1e-4);
+        lfD.subVectors(lfT, lfH).normalize();
+        lfV.subVectors(lfK, lfH);
+        lfV.addScaledVector(lfD, -lfV.dot(lfD));
+        if (lfV.lengthSq() > 1e-10) {
+          lfV.normalize();
+          const cos = (a * a + c * c - b * b) / (2 * a * c), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+          lfK2.copy(lfH).addScaledVector(lfD, a * cos).addScaledVector(lfV, a * sin);
+          turn(up, lfF.subVectors(lfK, lfH), lfG.subVectors(lfK2, lfH));
+          low.getWorldPosition(lfK);
+          foot.getWorldPosition(lfA);
+          turn(low, lfF.subVectors(lfA, lfK), lfG.subVectors(lfT, lfK));
+          low.getWorldQuaternion(lqP);
+          foot.quaternion.copy(lqP.invert().multiply(lqF));
+          foot.updateWorldMatrix(false, true);
+        }
+      }
+      leg.bones.forEach((b, k) => leg.left[k].copy(b.quaternion));
+    });
+  }
   const planned = new Map<string, [number, number]>();
   let blendNow = 0, entryOff = 0, entryCatch = 0;
   /** [blend seconds, entry offset seconds] for a switch from `previous` (frozen) into `current` */
@@ -329,6 +414,7 @@ export async function loadRin04() {
     const t = T.MathUtils.clamp(p, 0, 1) * m.duration;
     current.time = entryOff ? Math.min(m.duration, t + entryOff * (1 - T.MathUtils.smoothstep(t, 0, entryCatch))) : t;
     mixer.update(0);
+    unlockFeet();
     if (previous && w < 1 && entry.grip) {
       gripMix(chainFor(previous.getClip()), previous.time, chainFor(current.getClip()), current.time, w);
       hiltNode.updateWorldMatrix(true, false);
@@ -345,7 +431,9 @@ export async function loadRin04() {
     face(key, current.time, tmp, w);
     if (previous) face(prevKey, previous.time, tmp, 1 - w);
     param.set(tmp);
+    scene.parent?.updateWorldMatrix(true, false);
     scene.updateMatrixWorld(true);
+    lockFeet(dt);
   }
   advance(0, "Idle_Graceful", 0, 0);
   restY = anchors.Hips.getWorldPosition(point).y;
