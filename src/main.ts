@@ -1587,7 +1587,7 @@ async function start() {
     const giant=fox?.stage==="colossal"
     expression.advance(real,giant?fox!.colossal.position:target,giant?18:1.59,
       S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:S.duration>0))
-    party.visual(dt, real);
+    party.visual(dt, real, S.echoTime, display.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
     if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();

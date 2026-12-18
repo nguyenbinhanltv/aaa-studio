@@ -250,13 +250,15 @@ void main() {
       fragmentShader: `
         varying vec2 vInfo;
         void main() {
-          // A hairline of white along the path of the tip in a narrow cyan glow, a faint sheet towards the grip.
           float s = vInfo.y;
-          float core = pow(vInfo.x, 60.) * 1.5;
-          float edge = pow(vInfo.x, 10.) * .5;
-          float sheet = pow(vInfo.x, 3.) * .05;
-          if (s * (core + edge + sheet) < .004) discard;
-          gl_FragColor = vec4((vec3(.14, .86, .82) * (edge + sheet) + vec3(.92, 1., .98) * core) * s, 1.);
+          float u = vInfo.x;
+          float core = smoothstep(.941, .997, u);
+          float brush = pow(u, 3.) * (.13 + .09*sin(u*47. + s*8.));
+          float split = abs(u - .79 + .061*sin(7.*s));
+          float filament = 1.-smoothstep(.004,.012+fwidth(u),split);
+          vec3 body = vec3(.036,.58,1.27)*(.67*pow(u,8.) + brush);
+          vec3 seam = mix(vec3(.32,1.18,1.51),vec3(1.62,1.16,.55),s)*filament*.47;
+          gl_FragColor = vec4((body + seam + vec3(1.26,1.82,2.1)*core)*s,1.);
         }`,
     }),
   )
