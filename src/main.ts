@@ -949,7 +949,9 @@ async function start() {
     }
     if (!amount) return;
     const before = S.life;
-    hit(amount, guard, guard >= 18 ? "heavy" : "", guard >= 18, 0, hold);
+    // Rin 024: a heavy-stop move's last contact (A5, B4, C, J, E) froze 80 ms on the light hit sound; it now sounds heavy
+    // too, so the freeze and the sound agree (sound only: numbers, sparks and shake stay on the guard rule).
+    hit(amount, guard, guard >= 18 ? "heavy" : "", guard >= 18, 0, hold, !!kitMove && last && hold >= 0.075);
     if (S.life < before && kitMove && !S.landed) {
       S.landed = true;
       // Toàn Thực neither leaves clusters nor fills Thực.

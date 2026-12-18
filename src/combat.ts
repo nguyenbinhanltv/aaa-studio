@@ -73,6 +73,8 @@ export function combat(ctx: CombatCtx) {
     heavy = false,
     swing = 0,
     hold?: number,
+    /** the heavy impact sound without the heavy number, sparks and shake (a kit's finishing contact) */
+    loud = false,
   ) {
     if (!S.life) return;
     // Hits still in flight when a sequence takes over do not land.
@@ -126,7 +128,7 @@ export function combat(ctx: CombatCtx) {
       swing || Math.random() - 0.5,
       parried ? "#ffd257" : crit ? theme.light : theme.edge,
     );
-    if (heavy) playSlot("sfx_hit_heavy", 1, 0.96);
+    if (heavy || loud) playSlot("sfx_hit_heavy", 1, 0.96);
     else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92);
     if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
     if (!S.life) {
