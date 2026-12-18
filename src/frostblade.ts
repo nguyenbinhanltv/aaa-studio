@@ -225,6 +225,36 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // offset from the clip, in the character's space, decays along a straight line instead.
   const upper = model.getObjectByName('RightArm'), fore = model.getObjectByName('RightForeArm'), hand = model.getObjectByName('RightHand')
   const ikIdx = [upper, fore, hand].map((o) => list.indexOf(o!))
+  // The forearm's twist helper turns 0.8 of the hand's twist about the forearm in every clip (049, fit
+  // r = 1.000 both sides). The hand IK below turns the hand but left the helper at the clip's value, so
+  // the wrist skin no longer followed the hand; the helper is set from the hand the IK leaves.
+  const twistB = model.getObjectByName('hlp_RightForeArmTwist'), twAx = new T.Vector3(), twQ = new T.Quaternion(), twIdx = twistB ? list.indexOf(twistB) : -1
+  const TW_K = 0.8
+  if (hand) twAx.copy(hand.position).normalize()
+  // While the IK holds the hand its twist can run past the clip's range (into Ephemeral_1 it turned 200
+  // deg from the forearm, then the clip took it back): the helper takes the turn nearest the clip's own
+  // and moves no faster than TW_RATE, so neither a wrap round 180 deg nor the end of the IK flings it.
+  const TW_RATE = T.MathUtils.degToRad(2000)
+  let refTw = 0, twTarget = 0, twShown = NaN, twSet = false
+  const rawTw = (q: T.Quaternion) => 2 * Math.atan2(q.x * twAx.x + q.y * twAx.y + q.z * twAx.z, q.w)
+  const nearTw = (a: number, ref: number) => a - 2 * Math.PI * Math.round((a - ref) / (2 * Math.PI))
+  function followTwist() {
+    if (!twistB || !hand) return
+    twTarget = TW_K * nearTw(rawTw(hand.quaternion), refTw); twSet = true
+  }
+  function settleTwist(dt: number) {
+    if (!twistB) return
+    if (!twSet) twTarget = nearTw(rawTw(twistB.quaternion), Number.isNaN(twShown) ? 0 : twShown)
+    twSet = false
+    if (Number.isNaN(twShown)) twShown = twTarget
+    twShown += T.MathUtils.clamp(twTarget - twShown, -TW_RATE * dt, TW_RATE * dt)
+    // only the twist is changed: the clip's helper also leans up to 13 deg off the axis, and that is kept
+    const d = twShown - nearTw(rawTw(twistB.quaternion), twShown)
+    if (Math.abs(d) > 1e-3) {
+      twistB.quaternion.multiply(twQ.setFromAxisAngle(twAx, d))
+      if (twIdx >= 0) shownQ[twIdx].copy(twistB.quaternion)
+    }
+  }
   // The hand's target is the clip's hand in her own space, so the reach holds only once her shoulder is back
   // where the clip puts it too: the reach runs until every eased node above the arm has settled. Timed on
   // the arm alone it ended while her spine was still easing, the arm locked straight reaching for a hand
@@ -370,10 +400,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
         hP.copy(shoulder).add(rel)
       } else hP.addScaledVector(offHP, f)
       hQ.premultiply(step.copy(id).slerp(offHQ, f))
+      refTw = nearTw(rawTw(hand!.quaternion), 0)
       twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
       fore!.updateWorldMatrix(true, false)
       model.getWorldQuaternion(mQ)
       hand!.quaternion.copy(hQ.premultiply(mQ)).premultiply(fore!.getWorldQuaternion(ga).invert())
+      followTwist()
       ikIdx.forEach((k) => shownQ[k].copy(list[k].quaternion))
     }
     if (ease && sword!.getWorldPosition(wp).distanceTo(wp.clone().setFromMatrixPosition(pureSock)) < 0.2) {
@@ -385,6 +417,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     }
     deck(dt)
     grow(dt)
+    settleTwist(dt)
     hand!.updateWorldMatrix(true, false)
     lastH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
     upper!.getWorldPosition(lastS).applyMatrix4(mInv)
