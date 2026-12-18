@@ -60,6 +60,8 @@ The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, 
 
 ## Pipeline inputs kept in `work/`
 
+To slim a finished milestone folder (drop EXR, caches and frame sequences, keep `.blend`, GLB, ZIP, films and review sheets): `node tools/work-prune.mjs <folder>` lists what would go, `--apply` deletes it for good.
+
 `work/` is scratch space outside git, but these are inputs. Do not delete them in a clean-up:
 
 - `work/rin-kit04/game/`: Rin04's export and pack scripts and the source `.blend`
