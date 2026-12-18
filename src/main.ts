@@ -1886,6 +1886,8 @@ async function start() {
           pick(index:number){
             enterNow();
             if (squad.active !== index) {
+              // A move still playing ends first: Qingxiao's R refuses the handoff, and the list must show who is on stage.
+              preview("idle");
               party.members[squad.active].concerto = 0;
               squad.swap = 0;
               swap(index);
@@ -1899,6 +1901,18 @@ async function start() {
             fx.clear();
             vfx.clear();
             kit.clear();
+            // Rin's Toàn Thực, clusters and dial outlast the move that opened them (12 s): an entry starts without them.
+            S.eclipse = S.marks = 0;
+            S.recall = null;
+            S.dial = null;
+            rinMode.eclipse = false;
+            // Full health for the construct every move hits: at half its phase-two cutscene would take over the stage.
+            S.life = 100000;
+            // Home, as a new fight starts: clips with travel (the motion lab plays them all, Qingxiao's flight among them)
+            // leave the fighter elsewhere, even below the floor.
+            pos.set(0, 0, 3.4);
+            hero.rotation.y = S.heading = PI;
+            studioAnchor.copy(pos);
           },
           preview,
           view(frame, each) {

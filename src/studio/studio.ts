@@ -246,7 +246,7 @@ export function mount(host: StudioHost) {
   host.view((dt, eye, look, v) => {
     // Only runs between cutscenes: a won fight is over, the studio is not.
     host.rematch();
-    cam.frame(dt, eye, look, v);
+    cam.frame(replay.camera(dt), eye, look, v);
   }, each);
 
   // ---- Guide and keys -------------------------------------------------------
@@ -663,12 +663,17 @@ export function mount(host: StudioHost) {
     measuring = true;
     void measureAll().finally(() => (measuring = false));
   });
+  /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
+  function fresh(f: Fx) {
+    void runFx(f);
+    cam.cut();
+  }
   /** Play one entry twice in fixed steps and compare the pictures `frames` steps in. */
   async function replayCheck(id: string, frames = 45) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
-    const one = () => replay.capture(() => void runFx(f), frames);
+    const one = () => replay.capture(() => fresh(f), frames);
     const a = await one();
     await new Promise((r) => setTimeout(r, 1500));
     const b = await one();

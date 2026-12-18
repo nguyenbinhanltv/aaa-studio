@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -262,6 +262,35 @@ try {
     await page.click('#studio [data-tab="Cảnh"]')
     assert(/\/\?studio$/.test(url), 'battle opens ' + url)
     report.battle = url.replace(base, '/')
+  }
+
+  // ---- Post-plan 1: every entry starts clean, Rin's eclipse included ----
+  if (want('reset')) {
+    // A move still playing does not keep its fighter on stage: Qingxiao's R refuses a plain swap.
+    await choose('qing')
+    await page.evaluate(() => window.__studio.fx('R'))
+    await wait(2600)
+    await choose('rin')
+    const joints = (await page.evaluate(() => window.__studio.rig.info())).skeletons.map((s) => s.joints)
+    say('rin chosen during Xiao R:', joints)
+    assert(joints.includes(183) && !joints.includes(160), 'picked Rin during Xiao R, still on stage: ' + joints)
+    await wait(2000)
+    // A move with travel leaves her elsewhere; the next entry starts at home again (0, 3.4).
+    await page.evaluate(() => window.__studio.fx('dodge'))
+    await wait(1200)
+    const moved = await page.evaluate(() => window.__studio.state().pos)
+    await page.evaluate(() => window.__studio.fx('E'))
+    const home = await page.evaluate(() => window.__studio.state().pos)
+    say('rin after a dodge', moved, 'next entry from', home)
+    assert(Math.hypot(home[0], home[1] - 3.4) < 0.01, 'the next entry does not start at home: ' + home)
+    await wait(2500)
+    // F opens Toàn Thực for 12 s; the next run of F must not start inside it.
+    const r = await page.evaluate(() => window.__studio.replay.check('F', 45))
+    say('rin F twice after settle', JSON.stringify(r.runs))
+    assert(r.runs.changed < 0.15, 'Rin F still starts from a different state: ' + JSON.stringify(r.runs))
+    // Every move of every part so far hit the construct; at half health its phase-two cutscene would take the stage.
+    assert(!(await page.evaluate(() => document.getElementById('bars').classList.contains('skippable'))), 'a cutscene plays in the studio')
+    report.reset = r
   }
 
   assert.deepEqual(errors, [])

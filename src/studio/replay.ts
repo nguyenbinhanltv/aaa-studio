@@ -22,6 +22,8 @@ export interface Difference {
 export function studioReplay(canvas: HTMLCanvasElement) {
   // Steps left before the game holds still; null: real time.
   let left: number | null = null;
+  // This frame is one of the fixed steps.
+  let stepping = false;
   let reached: (() => void) | null = null;
   const small = document.createElement("canvas");
   small.width = W;
@@ -30,6 +32,7 @@ export function studioReplay(canvas: HTMLCanvasElement) {
 
   /** Called once a frame before the game moves, with the real time; returns the time to move by. */
   function step(raw: number) {
+    stepping = left !== null && left > 0;
     if (left === null) return raw;
     if (left > 0) {
       left--;
@@ -84,6 +87,11 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     /** Fixed steps are on. */
     get fixed() {
       return left !== null;
+    },
+    /** The studio camera's time this frame: the fixed step while a run plays, so it eases the same way every run
+     *  (the game gives it the wall clock when its own time stops, as in hit-stop); real time otherwise. */
+    camera(dt: number) {
+      return stepping ? STEP : dt;
     },
   };
 }
