@@ -292,6 +292,11 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   let ikT = 0
   const acos = (x: number) => Math.acos(T.MathUtils.clamp(x, -1, 1))
   const SOFT = 0.95
+  // The solve starts each frame from the arm it left the frame before, blended with the clip's by the ease:
+  // started from the clip's arm alone, the hand could lie almost opposite its target, where the shortest
+  // turn onto it changes axis from frame to frame and rolled the forearm 24 deg in a frame into
+  // Ephemeral_1 (052). At the end of the ease the start is the clip's arm again.
+  const solvedU = new T.Quaternion(), solvedF = new T.Quaternion()
   function twoJoint(target: T.Vector3) {
     upper!.getWorldPosition(va); fore!.getWorldPosition(vb); hand!.getWorldPosition(vc)
     const lab = vb.distanceTo(va), lcb = vb.distanceTo(vc)
@@ -417,7 +422,9 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       } else hP.addScaledVector(offHP, f)
       hQ.premultiply(step.copy(id).slerp(offHQ, f))
       refTw = nearTw(rawTw(hand!.quaternion), 0)
+      if (age > 0) { upper!.quaternion.slerp(solvedU, f); fore!.quaternion.slerp(solvedF, f) }
       twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
+      solvedU.copy(upper!.quaternion); solvedF.copy(fore!.quaternion)
       fore!.updateWorldMatrix(true, false)
       model.getWorldQuaternion(mQ)
       hand!.quaternion.copy(hQ.premultiply(mQ)).premultiply(fore!.getWorldQuaternion(ga).invert())
