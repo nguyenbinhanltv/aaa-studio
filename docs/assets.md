@@ -15,7 +15,6 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
 | `public/assets/cinematics.glb` | 5 | 0 | Camera and construct tracks |
-| `public/assets/weapons/qingxiao_jian.glb` | 0 | 6,212 | The jian and the small sword |
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
@@ -54,9 +53,9 @@ These write into `public/assets/` as soon as they run, and some are older than t
 | `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then the WebP into `public/assets/vfx/` | yes |
 | `tools/blender/sanctuary.py` | `crowns.json` and the PNG maps; the model goes to `work/sanctuary.glb` | yes |
 | `tools/blender/qingxiao.py` | event files unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
-| `tools/blender/weapons_tripo.py` | `public/assets/weapons/` | **no**, replaced by the steps below; `jian_v2.py` still imports its helpers |
+| `tools/blender/weapons_tripo.py` | the weapons folder under public/assets, which no longer exists | **no**: no weapon file ships any more; `jian_v2.py` still imports its helpers |
 
-Rin's W04 sword ships inside `src/rin04/Rin04.glb`. The jian uses `tools/blender/jian_v2.py` followed by `tools/blender/jian_v2_game.py`.
+Rin's W04 sword ships inside `src/rin04/Rin04.glb`. Xiao's old jian file (qingxiao_jian.glb, in the weapons folder under public/assets) left the game on 2026-12-18: it was still downloaded but never drawn, since her swords are built in code (`src/spirit-jian.ts`, `src/sword-rig.ts`). The file is in git before that day; `tools/blender/jian_v2.py` and `tools/blender/jian_v2_game.py` are what built it.
 
 The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 
@@ -75,4 +74,4 @@ To slim a finished milestone folder (drop EXR, caches and frame sequences, keep 
 - `work/boss_fox/fox-rigged.glb`: the fox
 - `work/weapons/`: the jian and the other weapon sources
 - `work/kit/backup-cleanup-2/`: textures before WebP
-- `work/scythe07/`, `work/scythe07b/`, with `assets/raw/kaede-redux/Scythe07b.blend`, and `work/scythe-split/split.mjs`: the sources of the scythe, which left the project on 2026-12-18 (the shipped file is in git before that day: `git show ed0f902:public/assets/weapons/scythe.glb`)
+- The scythe left the project on 2026-12-18 and its sources outside git (the scythe07, scythe07b and scythe-split work folders and the kaede-redux raw folder) were deleted the same day at the user's word. The shipped file is in git before that day: `git show ed0f902:public/assets/weapons/scythe.glb`. The list of deleted files is `work/cleanup/lists/scythe-sources-2026-12-18.txt`.
