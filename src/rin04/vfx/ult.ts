@@ -149,5 +149,50 @@ export function makeUlt({ T, scene, PREMUL, cams, cal, shot }) {
       }
     }
   }
-  return { R, reset: () => { ecl.visible = false; } };
+  // ---- Rin 033 · R short (Held_Burst, the second cast; control back at f164). No video of its own: R's arc condensed onto
+  //      this take's gesture, the left hand raised f18-80 and the two fingers brought down on the contact f103 (R5 in R).
+  //      The rim gathers in the sky beyond the foe while the hand rises (R5), the disc slides over it as the hand comes
+  //      down (R3), a point blooms on the rim, the contact bursts on the foe with R6's big sun and R8's floor wave, gold
+  //      ash falls after (R9). Screen flash kept under R8's (0.35 vs 0.55).
+  function S(f, m, F, V) {
+    const env = F.env, sm = F.sm, hs = F.hash, fo = F.foe().clone(), G = fo.clone().setY(0.02);
+    if (!m.sky) {
+      const d = fo.clone().sub(F.camera.position).setY(0);
+      if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
+      m.sky = fo.clone().addScaledVector(d.normalize(), 9).add(F.V(0, 7, 0));
+    }
+    const rise = sm(18, 80, f), down = sm(78, 102, f), out = 1 - sm(120, 152, f);
+    V.dim *= 1 - 0.32 * rise * (1 - sm(110, 150, f));
+    if (f >= 14 && f < 152) {
+      const flare = env(f - 103, 1, 4, 30), pt = env(f - 101, 3, 1, 5);
+      eclipse(F, m.sky, 2.4 * (0.8 + 0.2 * rise), { rim: (0.3 + 1.3 * rise + 2.0 * flare) * out, cor: (0.2 + 0.7 * rise + 1.0 * flare) * out, black: 1,
+        cover: 1 - down, rimW: 0.01 + 0.008 * rise, pt: 3 * pt, ptA: 0.75, ptR: 0.03 + 0.3 * pt, seed: 11 });
+    }
+    // gold threads off the raised hand while it climbs
+    if (f >= 18 && f < 104) {
+      const hn = hand(F, f), k = rise * (1 - sm(98, 104, f));
+      for (let i = 0; i < 10; i++) { const t = (f * 0.9 + i * 7) % 18 / 18; F.spark(hn.clone().add(F.V((hs(i) - 0.5) * 0.12, 0.05 + 0.5 * t, (hs(i * 3) - 0.5) * 0.12)), F.V(0, 0.18 + 0.1 * hs(i * 5), 0), 0.01, mul(i % 3 ? GOLDW : RUBYW, 0.35 * k * (1 - t))); }
+    }
+    // the contact: R6's big sun on the foe, R8's floor wave from under it
+    if (f >= 101 && f < 150) {
+      const e = env(f - 103, 2, 6, 24), body = fo.clone().setY(1.0);
+      V.flash += 0.35 * e; V.flashC = [1, 0.88, 0.62];
+      F.burst(body, 2.6, 2.6, 0, { cA: GOLDW, cB: GOLD, gain: 1.1 * e, rays: 18, coreR: 0.18, rayLen: 0.95, ring: 0.55, ringW: 0.025, sharp: 30, seed: 61 });
+      F.burst(body, 0.9, 0.9, 0.4, { cA: WHITE, cB: RUBY, gain: 0.8 * env(f - 103, 1, 2, 10), rays: 10, coreR: 0.2, rayLen: 0.9, ring: 0.4, ringW: 0.03, sharp: 24, seed: 62 });
+      const w = sm(103, 135, f), lg = sm(101, 105, f), R0 = 0.5 + 9 * w;
+      F.disc(G, R0, { cA: GOLDW, cB: GOLD, gain: (0.9 * (1 - w) + 0.15) * lg * (1 - sm(132, 148, f)), ring: 0.93, ringW: 0.03, fill: 0.06 });
+      F.disc(G, R0 * 0.82, { cA: GOLD, cB: GOLD, gain: 0.5 * (1 - w) * lg, ring: 0.9, ringW: 0.015 });
+    }
+    // gold ash and a few black shards over the foe until control returns
+    if (f >= 104 && f < 166) {
+      const k = 1 - sm(150, 166, f);
+      for (let i = 0; i < 20; i++) {
+        const t = ((f - 104) * (0.012 + 0.01 * hs(i)) + hs(i * 3)) % 1, a = hs(i * 7) * 6.28, r = 0.6 + 2.2 * hs(i * 11);
+        const p = fo.clone().add(F.V(Math.cos(a) * r, 3.2 - 3.0 * t, Math.sin(a) * r));
+        if (i % 5 === 0) F.spike(p, F.V(Math.sin(i + f * 0.05), Math.cos(i * 2.0), 0.3).normalize(), 0.02 + 0.02 * hs(i), 0.06 + 0.05 * hs(i * 2), 0.04 * k, 0, 1);
+        else F.spark(p, F.V(0.02, -0.06 - 0.05 * hs(i), 0), 0.008 + 0.01 * hs(i), mul(i % 4 ? GOLDW : RUBYW, 0.5 * k * (1 - t)));
+      }
+    }
+  }
+  return { R, S, reset: () => { ecl.visible = false; } };
 }

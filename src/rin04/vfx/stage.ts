@@ -371,7 +371,8 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
     return memo[f0];
   }
   const ULT = makeUlt({ T, scene: fxGroup, PREMUL, cams: (f) => cams(f), cal: META.groups.m6?.cal, shot });
-  const MOVES = { ...HAND, R: ULT.R };
+  // Rin 033: R short (Held_Burst) draws ULT.S; like R it is a cinematic, kept whole on a miss
+  const MOVES = { ...HAND, R: ULT.R, Held_Burst: ULT.S };
   const RX = createRinFX(fxGroup, CAM, { cap: 120000, brushes: 1024, crystals: 192, ribbon: 8000 }), VW = createV2World(RX);
   const dcam = new T.PerspectiveCamera();
   function designAt(f, mv, cal) {
@@ -464,14 +465,14 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
       const r = runs[i], fr = r.cancelAt + (clock - r.since);
       if (fr - r.cancelAt > Math.max(CANCEL_FADE, FADE) + 1) { runs.splice(i, 1); continue; }
       CX.foe.copy(ctx.foe);
-      enter(r, fr, { cancelAt: r.cancelAt, miss: r.id !== "R" && !r.landed, core }, view);
+      enter(r, fr, { cancelAt: r.cancelAt, miss: r.id !== "R" && r.id !== "Held_Burst" && !r.landed, core }, view);
     }
     if (cur) {
       cur.f = f; cur.landed = ctx.landed;
       frameMatrix(cur.clip, f, cur.W).premultiply(model.matrixWorld);
       CX.foe.copy(ctx.foe);
       // R's layer plays whether the hits land or not (the m6 stage dropped it on a miss)
-      enter(cur, f, { cancelAt: null, miss: cur.id !== "R" && !ctx.landed, core }, view);
+      enter(cur, f, { cancelAt: null, miss: cur.id !== "R" && cur.id !== "Held_Burst" && !ctx.landed, core }, view);
     }
     const rs = RX.end();
     for (const k in pools) pools[k].forEach((e, i) => { if (i >= used[k]) e.mesh.visible = false; });
