@@ -38,7 +38,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Hoạt ảnh (ngăn bên phải)
 
 - Danh sách clip của mục đang chọn, xếp theo nhóm, có ô tìm.
-  - Rin có 45 clip của Rin04. Chọn một clip để tua và xem tư thế từng khung hình.
+  - Rin có 45 clip của Rin04, chia 7 nhóm: Di chuyển, Đánh thường, Kỹ năng, Toàn Thực, Né đỡ trúng đòn, Ra sân thắng trận, Biểu cảm. Mỗi dòng ghi tên chiêu theo bảng animation đã duyệt, mã clip đứng sau (ví dụ "Hồng Ấn · A1"). Chọn một clip để tua và xem tư thế từng khung hình.
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
   - ▶/■ để chạy hoặc dừng;
@@ -78,6 +78,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
    - Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
    - Danh sách mở ra ở bộ lọc **Chưa xong**. Bấm **Tất cả** để xem cả ghi chú đã đóng, hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc riêng. Số bên cạnh là số ghi chú.
 4. Khi tôi sửa xong, ghi chú chuyển sang "Đã sửa". Bạn bấm **OK** để đóng, hoặc **Chưa được** để mở lại.
+5. Ghi chú viết cho một mục đã bỏ khỏi Studio (ví dụ bản Rin cũ) nằm dưới tiêu đề **Mục đã bỏ khỏi Studio**. Bấm vào nó không đưa đi đâu; bấm **Đóng ghi chú** để đóng.
 
 ## Ngăn Cảnh và Âm thanh
 
