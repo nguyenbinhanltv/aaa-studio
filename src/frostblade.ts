@@ -225,6 +225,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // offset from the clip, in the character's space, decays along a straight line instead.
   const upper = model.getObjectByName('RightArm'), fore = model.getObjectByName('RightForeArm'), hand = model.getObjectByName('RightHand')
   const ikIdx = [upper, fore, hand].map((o) => list.indexOf(o!))
+  // The hand's target is the clip's hand in her own space, so the reach holds only once her shoulder is back
+  // where the clip puts it too: the reach runs until every eased node above the arm has settled. Timed on
+  // the arm alone it ended while her spine was still easing, the arm locked straight reaching for a hand
+  // it could not touch and then snapped back bent (Ephemeral_4 into Sword_Flight_Loop, 76 deg, 044-forte).
+  const ikUp: number[] = []
+  for (let o = upper?.parent; o && o !== model; o = o.parent) { const k = list.indexOf(o); if (k >= 0) ikUp.push(k) }
   const pureH = new T.Matrix4(), lastH = new T.Matrix4(), mInv = new T.Matrix4()
   const hP = new T.Vector3(), hQ = new T.Quaternion(), lP = new T.Vector3(), lQ = new T.Quaternion()
   const offHP = new T.Vector3(), offHQ = new T.Quaternion(), mQ = new T.Quaternion()
@@ -322,7 +328,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
         offHP.subVectors(lP, hP)
         offHQ.copy(hQ).invert().premultiply(lQ)
         if (offHQ.w < 0) offHQ.set(-offHQ.x, -offHQ.y, -offHQ.z, -offHQ.w)
-        ikT = Math.max(...ikIdx.map((k) => offT[k]))
+        ikT = Math.max(...ikIdx.map((k) => offT[k]), ...ikUp.map((k) => offT[k]))
       } else ikT = 0
       age = 0
     } else age += Math.max(dt, 0)
