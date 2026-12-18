@@ -364,7 +364,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
           varying vec2 vUv;
           void main() {
             vUv = uv;
-            float s = clamp(prog * 3.5, 0., 1.);
+            float s = clamp(prog * 6., 0., 1.); // full length in 50 ms (the video's line is whole by its second frame)
             vec3 p = mix(ends[0], mix(ends[0], ends[1], s), uv.y);
             vec3 axis = ends[1] - ends[0];
             vec3 c = cross(axis, cameraPosition - p);
@@ -378,7 +378,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
           void main() {
             float x = 1. - abs(vUv.x - .5) * 2.;
             float ends = smoothstep(0., .18, vUv.y) * smoothstep(1., .7, vUv.y);
-            float env = 1. - smoothstep(.35, 1., prog);
+            float env = 1. - smoothstep(.45, 1., prog);
             float k = (pow(x, 6.) * 2.2 + pow(x, 1.6) * .35) * ends * env;
             gl_FragColor = vec4(mix(vec3(.2, .95, .9), vec3(.96, 1., 1.), pow(x, 8.)) * k, 1.);
           }`,
@@ -741,12 +741,14 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   function pierce(from: T.Vector3, to: T.Vector3, alt: number) {
     const l = lines[lineCursor++ % lines.length]
     l.t = 0
-    l.dur = 0.26
+    // Xiao 055: as long and as lasting as xiao.mp4's A1 line (it crosses the screen from behind her, about
+    // 3 H, and holds bright ~0.2 s); was 0.26 s and 1.7 H, from 0.8 m in front of her to 2.4 m past the target.
+    l.dur = 0.3
     tdir.subVectors(to, from).setY(0)
     if (tdir.lengthSq() < 1e-4) tdir.set(0, 0, 1)
     tdir.normalize()
-    l.a.copy(from).setY(1.25 + alt).addScaledVector(tdir, 0.8)
-    l.b.copy(to).setY(Math.max(0.9, to.y)).addScaledVector(tdir, 2.4)
+    l.a.copy(from).setY(1.25 + alt).addScaledVector(tdir, -1.0)
+    l.b.copy(to).setY(Math.max(0.9, to.y)).addScaledVector(tdir, 1.8)
     l.width.value = 0.34
     l.mesh.visible = true
     fx.spawnPierce(a.copy(to).setY(Math.max(0.9, to.y)), 0.9)
