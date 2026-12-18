@@ -108,7 +108,7 @@ export async function loadRin04() {
   // - dodge entry frame: A3 and A5 leave the blade on dodge f8 / f3, and blending to f0 swung it back and through the
   //   flip again (zigzag). The dodge then starts at the nearest of its first frames and catches up with the clip.
   const DODGE = new Set<Take>(["S", "DodgeL", "DodgeR", "DodgeBack"] as Take[]);
-  const entry = { speed: 40, most: 0.3, match: 12, on: true, check: false, clear: () => planned.clear(), log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; top: number; err: number; ms: number }[] };
+  const entry = { speed: 40, most: 0.3, match: 12, on: true, check: false, grip: true, clear: () => planned.clear(), log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; top: number; err: number; ms: number }[] };
   scene.userData.entryBlend = entry;
   const tipNode = anchors.blade_tip, hiltNode = anchors.blade_hilt;
   const tipA = new T.Vector3(), tipB = new T.Vector3(), hilt0 = new T.Vector3(), tip0 = new T.Vector3();
@@ -157,6 +157,30 @@ export async function loadRin04() {
     fkTip.setFromMatrixPosition(mats[tipIx]);
     fkHilt.setFromMatrixPosition(mats[hiltIx]);
   }
+  // Rin 027: the weapon is its own animated root, not a child of the hand, so a crossfade mixed hand and blade apart
+  // and the sword slid 4-6 cm in her grip (A2 -> dodge). While two takes blend, the blade keeps the grip: its pose in
+  // hand space is mixed between the two takes and carried by the blended hand.
+  const wIx = chain.indexOf(relic);
+  const gA = new T.Matrix4(), gB = new T.Matrix4(), gM = new T.Matrix4(), held = new T.Matrix4(), tipIn = new T.Matrix4();
+  const gpA = new T.Vector3(), gqA = new T.Quaternion(), gsA = new T.Vector3(), gpB = new T.Vector3(), gqB = new T.Quaternion(), gsB = new T.Vector3();
+  function grip(a: Ch[], ta: number, out: T.Matrix4) {
+    fk(a, ta, a, ta, 0);
+    return out.copy(mats[hiltIx]).invert().multiply(mats[wIx]);
+  }
+  function gripMix(a: Ch[], ta: number, b: Ch[], tb: number, wb: number) {
+    grip(a, ta, gA).decompose(gpA, gqA, gsA);
+    grip(b, tb, gB).decompose(gpB, gqB, gsB);
+    return gM.compose(gpA.lerp(gpB, wb), gqA.slerp(gqB, wb), gsA.lerp(gsB, wb));
+  }
+  /** fk with the blade held in the hand while two takes blend (what `advance` draws) */
+  function fkHeld(a: Ch[], ta: number, b: Ch[], tb: number, wb: number) {
+    if (!entry.grip || wb <= 0 || wb >= 1) return fk(a, ta, b, tb, wb);
+    gripMix(a, ta, b, tb, wb);
+    fk(a, ta, b, tb, wb);
+    tipIn.copy(mats[wIx]).invert().multiply(mats[tipIx]);
+    fkTip.setFromMatrixPosition(held.copy(mats[hiltIx]).multiply(gM).multiply(tipIn));
+  }
+  let gripped = false;
   const planned = new Map<string, [number, number]>();
   let blendNow = 0, entryOff = 0, entryCatch = 0;
   /** [blend seconds, entry offset seconds] for a switch from `previous` (frozen) into `current` */
@@ -170,7 +194,7 @@ export async function loadRin04() {
     let err = 0;
     if (entry.check) cur.reset().play();
     const pose = (wPrev: number, t: number) => {
-      fk(A, tPrev, B, t, 1 - wPrev);
+      fkHeld(A, tPrev, B, t, 1 - wPrev);
       if (!entry.check) return;
       // test mode: the mixer's own pose, for the largest difference
       prev.setEffectiveWeight(wPrev);
@@ -305,6 +329,18 @@ export async function loadRin04() {
     const t = T.MathUtils.clamp(p, 0, 1) * m.duration;
     current.time = entryOff ? Math.min(m.duration, t + entryOff * (1 - T.MathUtils.smoothstep(t, 0, entryCatch))) : t;
     mixer.update(0);
+    if (previous && w < 1 && entry.grip) {
+      gripMix(chainFor(previous.getClip()), previous.time, chainFor(current.getClip()), current.time, w);
+      hiltNode.updateWorldMatrix(true, false);
+      held.copy(scene.matrixWorld).invert().multiply(hiltNode.matrixWorld).multiply(gM);
+      held.decompose(relic.position, relic.quaternion, relic.scale);
+      gripped = true;
+    } else if (gripped) {
+      // the mixer only writes a value that changed since its last tick: put the take's own blade pose back
+      fk(chainFor(current.getClip()), current.time, chainFor(current.getClip()), current.time, 0);
+      mats[wIx].decompose(relic.position, relic.quaternion, relic.scale);
+      gripped = false;
+    }
     tmp.fill(0);
     face(key, current.time, tmp, w);
     if (previous) face(prevKey, previous.time, tmp, 1 - w);
