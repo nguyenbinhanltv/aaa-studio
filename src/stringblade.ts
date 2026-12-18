@@ -1,3 +1,4 @@
+import { swordRig } from './sword-rig'
 import {portrait as bindPortrait, type Expression} from "./portrait"
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -1064,6 +1065,7 @@ export async function stringblade(
       activeLayer.action.time = Math.min(dur * 0.999, Math.max(0, p * dur))
       mixer.update(0)
     }
+    blades.restore()
     frost.sync(dt, settleBase, snapNext || snapped)
     for (const [b, quat] of posedBones) quat.copy(b.quaternion)
     settle(dt)
@@ -1147,8 +1149,9 @@ void main(){
   })
   const frostGhost = frost.ghost(doubles[1].ghost)
 
-  // The flying sword: shown, dissolved, flown and aimed by src/flysword.ts.
-  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small, held: { blade: frost.model.getObjectByName('Qingxiao_Sword')!, on: frost.held } })
+  // Create the visible sword after cloning the swap doubles. The old rig stays masked.
+  const blades = swordRig(q, frost.model)
+  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small })
 
   function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
     const d = doubles[index]
@@ -1300,6 +1303,7 @@ void main(){
 
     expressionUpdate(dt)
     frost.face(expression, dt)
+    blades.pose(clipName, cm, phase, flying, drawn && !charged)
     if (dt > 0) {
       springRig.update(dt, vel)
     }
@@ -1488,8 +1492,9 @@ void main(){
     },
     warm,
     portrait,
-    hilt: frost.hilt,
-    tip: frost.tip,
+    hilt: blades.hilt,
+    tip: blades.tip,
+    bladeStyle: blades.style,
     head: joint('Head'),
     sealFinger: frost.model.getObjectByName('RightHandMiddle3') ?? frost.model.getObjectByName('RightHand')!,
   }

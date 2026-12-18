@@ -95,12 +95,12 @@ export function team(
   /** Qingxiao fights alone: she is the fighter from the start and there is no one to swap to. */
   solo = false,
 ) {
-  const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven)
+  const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven, avatar.bladeStyle)
   const guqin = strings(scene)
-  const arts = swordplay(scene, hero, target, camera, avatar.sealFinger)
+  const arts = swordplay(scene, hero, target, camera, avatar.sealFinger, avatar.bladeStyle)
   const xianxia = qingxiaoVfx(scene, avatar.swordGeo)
   // The small flying swords (src/qingswarm.ts) take over the spectral swords of qingvfx.ts.
-  const swarm = qingSwarm(scene, xianxia, avatar.fly)
+  const swarm = qingSwarm(scene, xianxia, avatar.fly, avatar.bladeStyle)
   // vfx-r22: speed lines at the screen edge while Xiao dashes (PLAN-video step E; the FOV kick is main.ts's).
   const dashLinesMat = new T.ShaderMaterial({
     transparent: true,

@@ -1,16 +1,13 @@
+import type { BladeStyleConfig } from './blade-style'
 /**
  * Qingxiao's small flying swords (work/xiao-ref/PLAN.md, 5.3 and 5.6).
  *
- * Every small sword is one instance of a single InstancedMesh drawn with the
- * mesh `Qingxiao_Sword_Small` of public/assets/weapons/qingxiao_jian.glb (264
- * triangles), so 48 of them cost one draw call. Their trails are one more
- * mesh, rewritten each frame. They replace the spectral sword array and the
- * volleys of src/qingvfx.ts, which drew the old sword's mesh (5,483 triangles)
- * as one mesh per sword.
+ * One procedural spirit jian, two instanced passes sharing the same matrices.
+ * Trails are batched separately. The Ultimate runs its own larger ranks.
  *
  * Formations, kept while the state that calls for them lasts:
  *   fan    Transcendence: six swords behind her back, hilts gathered at the
- *          waist, tips fanned up and out over 110 degrees.
+ *          waist, tips fanned up and out over roughly 124 degrees.
  *   halo   Billows Beneath Heaven: 24 swords in a ring behind her, tips to the
  *          centre.
  *   hip    Sword Flight: four short swords standing round her hips.
@@ -104,7 +101,7 @@ type Blade = {
 type Effects = { spawnPierce(at: T.Vector3, size?: number, shape?: PierceShape): void; handOver?(): void }
 type Source = { small?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null; anchor?: T.Object3D | null }
 
-export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
+export function qingSwarm(scene: T.Scene, fx: Effects, src: Source, style: BladeStyleConfig) {
   const root = new T.Group()
   root.name = 'qingxiao_swarm'
   scene.add(root)
@@ -124,6 +121,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   swords.instanceMatrix.setUsage(T.DynamicDrawUsage)
   swords.frustumCulled = false
   swords.renderOrder = 8
+  style.pair(swords)
   swords.count = 0
   root.add(swords)
 
@@ -756,6 +754,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
     back.copy(fwd).negate()
     if (src.anchor && active) src.anchor.getWorldPosition(anchor)
     else anchor.copy(heroPos).add(a.set(0, 1.38 + alt, 0)).addScaledVector(back, 0.12)
+    anchor.add(a.copy(style.offset).applyQuaternion(heroQ))
     gather.copy(anchor).addScaledVector(back, 0.25)
 
     if (!on) return
@@ -986,6 +985,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   }
 
   function clear() {
+    time.value = 0
     for (const bl of blades) {
       bl.mode = Mode.Off
       bl.hn = 0

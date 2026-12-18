@@ -1,3 +1,4 @@
+import type { BladeStyleConfig } from './blade-style'
 import * as T from 'three'
 import type { QClipName, QClipMeta } from './stringblade'
 import { spiritJian, spiritFinish } from './spirit-jian'
@@ -59,7 +60,7 @@ function filament() {
   return { geometry, points, segments }
 }
 
-export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, camera: T.Camera, hand: T.Object3D) {
+export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, camera: T.Camera, hand: T.Object3D, style: BladeStyleConfig) {
   const root = new T.Group()
   root.name = 'Xiao · Kiếm khí'
   scene.add(root)
@@ -88,6 +89,7 @@ export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, came
   star.name = 'Confirmed contact'
   const blades = add(new T.InstancedMesh(blade, spiritFinish(), 76), 5)
   blades.name = 'Forte ranks'
+  style.pair(blades)
   const fragments = add(new T.InstancedMesh(jian(), iceMaterial(crystalBody), 54), 9)
   for (const m of [blades, fragments]) m.material.side = T.FrontSide
   const iris = sheet(pressureHalo, 4)
@@ -132,6 +134,7 @@ export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, came
   }
   function reset() {
     root.visible = false
+    elapsed = 0
     impactAge = departure = Infinity
     travel = 0
     last.copy(hero.position)

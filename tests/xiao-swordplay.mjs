@@ -49,6 +49,46 @@ try {
       return [name, fx.visible && star.visible]
     }
     const live = [attack(true), attack(false)]
+    const rig = hero.getObjectByName('sword_rig_root')
+    const prop = hero.getObjectByName('Qingxiao_Sword')
+    const sword = rig.getObjectByName('Xiao spirit jian')
+    const clock = sword.material.uniforms.uProgress
+    let pairs = 0
+    scene.traverse((o) => {
+      if (o.name !== 'Sword qi') return
+      if (
+        o.material.uniforms.uProgress !== clock ||
+        o.parent.material.uniforms.uProgress !== clock ||
+        o.material.blending === o.parent.material.blending ||
+        o.instanceMatrix !== o.parent.instanceMatrix
+      )
+        throw Error('unpaired pass on ' + o.parent.name)
+      pairs++
+    })
+    if (pairs !== 9) throw Error('sword passes ' + pairs)
+    for (let o = rig; o; o = o.parent) if (/Hand|socket/.test(o.name)) throw Error('hand parent')
+    function replay(hz) {
+      party.settle()
+      hero.position.copy(start)
+      party.previewClip('Stringblade_1')
+      const poses = []
+      for (let i = 1; i <= hz / 2; i++) {
+        step(1 / hz)
+        if (i % (hz / 10) === 0)
+          poses.push(
+            ...rig.position.toArray(),
+            ...sword.parent.parent.quaternion.toArray(),
+            sword.parent.rotation.y,
+            clock.value,
+          )
+      }
+      return poses
+    }
+    const samples = replay(60)
+    for (const hz of [30, 120, 60]) {
+      const next = replay(hz)
+      if (!samples.every((v, i) => Math.abs(v - next[i]) < 1e-6)) throw Error('replay ' + hz)
+    }
     const names = Object.keys(party.meta).filter((n) => n !== 'Billows_Beneath_Heaven')
     const rates = [30, 60, 120].map((hz) => {
       let hits = 0,
@@ -63,6 +103,7 @@ try {
         for (let i = 0; i < frames; i++) {
           const before = a?.hitCursor
           step(1 / hz)
+          if (prop.visible || !rig.matrixWorld.elements.every(Number.isFinite)) throw Error('rig ' + name)
           if (swords.visible && name === 'Heavens_Reckoning') peak = Math.max(peak, swords.count)
           if (a && a.hitCursor > before) {
             if (!fx.visible || !star.visible) throw Error(name + ' contact ' + i + ' @' + hz)
@@ -75,7 +116,7 @@ try {
       return { hz, hits, peak }
     })
     party.settle()
-    return { live, count: names.length, rates, hidden: !fx.visible }
+    return { pairs, live, count: names.length, rates, hidden: !fx.visible }
   })
   console.log(results)
   assert.deepEqual(errors, [])

@@ -1,3 +1,5 @@
+import { spiritJian, spiritFinish } from '../spirit-jian'
+import type { BladeStyleConfig } from '../blade-style'
 import * as T from 'three'
 import { jian, forgedSword, cut } from './forms'
 import { swordHost, shafts, strings } from './myriad'
@@ -24,7 +26,7 @@ const ease = (t: number, a: number, b: number) => T.MathUtils.smoothstep(t, a, b
 const hash = (i: number) => T.MathUtils.euclideanModulo(Math.sin(i * 78.419 + 1.52) * 43758.5453, 1)
 
 // One pool per party. All tracks sample the action clock, including during hit-stop.
-export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T.Object3D, meta: QClipMeta) {
+export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T.Object3D, meta: QClipMeta, style: BladeStyleConfig) {
   const root = new T.Group()
   root.name = 'Xiao · Thiên Sương Vạn Kiếm'
   scene.add(root)
@@ -35,7 +37,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const spearAngles = [0.27, 0.12, -0.11, 0.53]
   const plane = new T.PlaneGeometry()
   const blade = jian(),
-    flying = forgedSword(false),
+    flying = spiritJian(true),
     ribbon = cut()
   function add<B extends T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(mesh: B, order: number) {
     mesh.renderOrder = order
@@ -60,15 +62,14 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const thread = sheet(strings, 4, true)
   const halo = sheet(sunSeal, 1, true)
   halo.name = 'Nhật Luân'
-  const edge = swordSurface(false)
-  const court = add(new T.InstancedMesh(flying, iceMaterial(edge), 12), 3)
+  const court = add(new T.InstancedMesh(flying, spiritFinish(), 12), 3)
   court.name = 'Thiên Phạt'
   const floor = sheet(floorIce, 2, true)
   floor.name = 'Frost fracture'
   floor.rotation.x = -Math.PI / 2
   floor.position.y = 0.034
-  const sentinels = add(new T.InstancedMesh(flying, iceMaterial(edge), 2), 4)
-  const array = add(new T.InstancedMesh(flying, iceMaterial(edge), 10), 4)
+  const sentinels = add(new T.InstancedMesh(flying, spiritFinish(), 2), 4)
+  const array = add(new T.InstancedMesh(flying, spiritFinish(), 10), 4)
   const sword = add(new T.Mesh(forgedSword(true), iceMaterial(swordSurface(true))), 5)
   const wake = sheet(plunge, 4, true)
   const sparks = add(new T.InstancedMesh(plane, iceMaterial(rupture, true), 32), 7)
@@ -115,6 +116,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   host.name = 'Myriad swords'
   const crown = add(swordHost(true, false), 2)
   crown.name = 'Sword corona'
+  for (const m of [court, sentinels, array, sword, host, crown]) style.pair(m)
   const sunbeams = sheet(shafts, 0, true)
   const slot = (mesh: typeof array, index: number, w: number, h: number) => {
     temp.scale.set(w, h, w)
@@ -210,6 +212,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     cinematic: boolean,
   ) {
     root.visible = true
+    style.uProgress.value = t / meta.duration
     // Never place a distant miss or its camera on an unreachable target.
     if (pos.distanceTo(target) < 24) base.copy(target)
     else base.copy(pos).addScaledVector(dir, 3.1)

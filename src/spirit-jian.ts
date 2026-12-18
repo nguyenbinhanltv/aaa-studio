@@ -48,78 +48,70 @@ export function spiritJian(rank = false) {
         vertex(i - 1, j + 1, t)
       }
   }
-  // Continuous cutting edges, two different blue bevels and a luminous spine.
+  // Forked tail, open drop and alternating strands of light around the edge.
+  const gold = [4, 3, 4, 5]
   forge(
     [
-      [0.008, 0.008, 0.003],
-      [0.048, 0.016, 0.006],
-      [0.082, 0.012, 0.005],
-      [0.379, 0.008, 0.0036],
-      [0.432, 0.006, 0.003],
+      [0.151, 0.008, 0.004],
+      [0.193, 0.014, 0.006],
+      [0.238, 0.011, 0.004],
+      [0.379, 0.007, 0.003],
       [0.478, 0, 0],
     ],
     [0, 1, 2, 2, 3, 0, 0, 1, 2, 2, 3, 0],
     true,
   )
-  const gold = [4, 5, 4, 5]
-  forge(
-    [
-      [-0.082, 0, 0],
-      [-0.067, 0.009, 0.007],
-      [-0.055, 0.005, 0.005],
-    ],
-    gold,
-  )
-  forge(
-    [
-      [-0.056, 0.005, 0.005],
-      [0.013, 0.006, 0.006],
-    ],
-    [3, 1],
-  )
-  forge(
-    [
-      [-0.055, 0.006, 0.006],
-      [-0.048, 0.006, 0.006],
-    ],
-    gold,
-  )
   for (const s of [-1, 1]) {
-    // Raised quillons curl out then back toward the tip.
     forge(
       [
-        [-0.004, 0, 0],
-        [0.012, 0.015, 0.008, 0.013 * s],
-        [0.029, 0.009, 0.006, 0.033 * s],
-        [0.054, 0, 0, 0.038 * s],
+        [-0.082, 0, 0, s * 0.012],
+        [-0.042, 0.005, 0.004, s * 0.009],
+        [-0.019, 0.007, 0.005, -s * 0.003, 0.004 * s],
+        [0.029, 0.004, 0.003, s * 0.009],
+        [0.087, 0, 0],
+      ],
+      [3, 0, 1, 2],
+    )
+    forge(
+      [
+        [-0.05, 0, 0, s * 0.013],
+        [0.003, 0.003, 0.003, s * 0.013],
+        [0.066, 0.004, 0.003, s * 0.003],
+        [0.084, 0.004, 0.003, s * 0.011],
+        [0.109, 0.0045, 0.004, s * 0.021],
+        [0.134, 0.004, 0.003, s * 0.019],
+        [0.164, 0.006, 0.004, s * 0.005],
+        [0.208, 0, 0],
       ],
       gold,
     )
     forge(
       [
-        [0.021, 0, 0, 0.028 * s],
-        [0.039, 0.005, 0.004, 0.029 * s],
-        [0.063, 0, 0, 0.025 * s],
+        [0.131, 0, 0, s * 0.036],
+        [0.17, 0.006, 0.004, s * 0.019],
+        [0.191, 0.006, 0.004, s * 0.013],
+        [0.23, 0, 0, s * 0.022],
       ],
-      [2, 3],
+      [0, 2, 3, 1],
     )
-    forge(
-      [
-        [0.006, 0.011, 0.004, 0, 0.005 * s],
-        [0.043, 0.009, 0.004, 0, 0.006 * s],
-        [0.106, 0, 0, 0, 0.005 * s],
-      ],
-      gold,
-    )
-    forge(
-      [
-        [0.003, 0, 0, 0, 0.011 * s],
-        [0.024, 0.009, 0.004, 0, 0.012 * s],
-        [0.054, 0, 0, 0, 0.01 * s],
-      ],
-      [2, 3],
-    )
+    const strand: Row[] = []
+    for (let i = 0; i <= 13; i++) {
+      const u = i / 13,
+        r = (1 - u) * 0.019,
+        a = 6.9 * u + 0.34,
+        w = 0.0038 * Math.sin(Math.PI * u)
+      strand.push([0.175 + 0.299 * u, w, w * 0.77, s * r * Math.sin(a), s * r * 0.65 * Math.cos(a)])
+    }
+    forge(strand, s > 0 ? [0, 2, 0, 3] : [4, 0, 2, 0])
   }
+  forge(
+    [
+      [0.086, 0, 0],
+      [0.107, 0.006, 0.004],
+      [0.135, 0, 0],
+    ],
+    [2, 0, 3, 0],
+  )
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   g.setAttribute('tone', new T.Float32BufferAttribute(tones, 1))
@@ -140,8 +132,12 @@ export function spiritFinish(swarm = false) {
       varying vec3 state;
       void main(){
         float y=${swarm ? '(position.y+.082)/.56' : '1.-position.y'};
-        vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);
-        vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+        mat4 transform=mat4(1.);
+        #ifdef USE_INSTANCING
+          transform=instanceMatrix;
+        #endif
+        vec4 mv=modelViewMatrix*transform*vec4(position,1.);
+        vec3 n=normalize(normalMatrix*mat3(transform)*normal);
         paint=vec3(tone,y,abs(dot(normalize(mv.xyz),n)));
         state=${swarm ? 'aState.xyz' : 'vec3(1.,1.,position.x)'};
         gl_Position=projectionMatrix*mv;
@@ -154,18 +150,18 @@ export function spiritFinish(swarm = false) {
         float t=paint.x,y=paint.y;
         float reveal=state.x*1.1-y;
         if(reveal<0.)discard;
-        vec3 c=t<.5?vec3(.54,1.49,2.05):
+        vec3 c=t<.5?vec3(.39,1.17,1.74):
                t<1.5?vec3(.014,.097,.23):
                t<2.5?vec3(.035,.94,1.8):
                t<3.5?vec3(.045,.35,.68):
-               t<4.5?vec3(1.18,.82,.43):vec3(.46,.27,.104);
+               t<4.5?vec3(1.09,.67,.29):vec3(.46,.27,.104);
         float sink=fract(.63*clock+state.z+phase*.18)*1.45-.19;
         float shine=1.-smoothstep(.0,.084,abs(y-sink));
         c*=.74+.26*paint.z;
         c+=(.12+.45*paint.z)*shine*vec3(.68,.92,1.);
         c+=vec3(.42,1.,1.35)*(1.-smoothstep(0.,.095,reveal));
         gl_FragColor=vec4(c*state.y*mix(.76,1.,light),min(.98,gain)*smoothstep(0.,.05,reveal));
-        #include <colorspace_fragment>
+
       }`,
   })
 }

@@ -3,7 +3,7 @@
 // qingxiao-frostblade-events.json). The old rig keeps running hidden: it holds the fight logic,
 // the clip bank and every fade. Each frame this copies the time and weight of every old action
 // onto the same clip of the new model, so the new body plays exactly what the game asks for.
-// Its sword follows the clip (shown and hidden by the clip's scale); the old sword stays hidden.
+// The combat jian is a sibling rig. The source prop stays hidden, including on doubles.
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { spiritJian } from './spirit-jian'
@@ -60,7 +60,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     loader.loadAsync(new URL('./xiao-performance.glb', import.meta.url).href),
   ])
   // Merge before creating live and departing actions. Keep foot plants,
-  // root motion, sword visibility keys and all clip extras on the source.
+  // root motion and clip extras on the source. Prop tracks are dropped below.
   const performances = new Map(performance.animations.map(c => [c.name,c]))
   for (const clip of gltf.animations) {
     const next = performances.get(clip.name)
@@ -90,8 +90,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       }
     }
   })
+  model.getObjectByName('Qingxiao_Sword')!.visible = false
   q.add(model)
 
+  // Keep the GLB available for inspection but never evaluate a grip or prop track.
+  for (const clip of gltf.animations)
+    clip.tracks = clip.tracks.filter(track => !/^(Qingxiao_Sword|sword_ctrl|weapon_socket[^.]*)\./.test(track.name))
   const clips = new Map(gltf.animations.map((c) => [c.name, c]))
   const mixer = new T.AnimationMixer(model)
   const pairs: { from: T.AnimationAction; to: T.AnimationAction }[] = []
@@ -143,10 +147,6 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // the clip's own pose, kept apart from the eased one: a node a clip has no track for keeps its last value
   const pureQ = list.map((o) => o.quaternion.clone()), pureP = list.map((o) => o.position.clone())
   const id = new T.Quaternion(), step = new T.Quaternion()
-  // While easing, a sword in her hand goes with the hand (it is not eased on its own, or the two part).
-  const sword = model.getObjectByName('Qingxiao_Sword'), socket = model.getObjectByName('RightHand')?.children.find((c) => c.name.startsWith('weapon_socket')) // the sword has one too, so GLTFLoader renames this one
-  const pureSock = new T.Matrix4(), carry = new T.Matrix4(), wp = new T.Vector3()
-  const pureS = new T.Vector3(1, 1, 1), pureSP = new T.Vector3(), pureSQ = new T.Quaternion()
   let age = Infinity, primed = false
   // The sword arm is eased by its hand instead (two-joint IK, Holden's analytic solve): per-joint easing
   // swings an arm that has far to turn round a wide arc, which the blade tip draws as a loop. The hand's
@@ -285,16 +285,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       to.time = from.getClip().name === to.getClip().name ? Math.min(from.time, d) : (from.time / from.getClip().duration) * d
     }
     if (primed) list.forEach((o, i) => { o.quaternion.copy(pureQ[i]); o.position.copy(pureP[i]) })
-    // grow() rescales and may move the jian after this; a clip with no track for it must not keep that
-    if (primed && sword) { sword.scale.copy(pureS); sword.position.copy(pureSP); sword.quaternion.copy(pureSQ) }
     mixer.update(0)
     list.forEach((o, i) => { pureQ[i].copy(o.quaternion); pureP[i].copy(o.position) })
-    if (sword) { pureS.copy(sword.scale); pureSP.copy(sword.position); pureSQ.copy(sword.quaternion) }
     const switching = switchBase >= 0 && primed && !snap
-    const ease = !!sword && !!socket && (switching || age + Math.max(dt, 0) < maxT)
+    const ease = (switching || age + Math.max(dt, 0) < maxT)
     if (ease) {
       model.updateMatrixWorld(true)
-      pureSock.copy(socket!.matrixWorld)
       pureH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
       upper!.getWorldPosition(pureSh).applyMatrix4(mInv)
     }
@@ -360,15 +356,6 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       followTwist()
       ikIdx.forEach((k) => shownQ[k].copy(list[k].quaternion))
     }
-    if (ease && sword!.getWorldPosition(wp).distanceTo(wp.clone().setFromMatrixPosition(pureSock)) < 0.2) {
-      model.updateMatrixWorld(true)
-      carry.copy(socket!.matrixWorld).multiply(inv.copy(pureSock).invert()).multiply(sword!.matrixWorld)
-      carry.premultiply(inv.copy(sword!.parent!.matrixWorld).invert())
-      carry.decompose(sword!.position, sword!.quaternion, sc)
-      sword!.scale.copy(sc)
-    }
-    deck(dt)
-    grow(dt)
     if (!twSet) devLive = false
     settleTwist(dt)
     hand!.updateWorldMatrix(true, false)
@@ -377,99 +364,6 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     primed = true
   }
 
-  // Outside its 'hand'/'ride' ranges a clip hides the jian by scaling it to 1e-4 (Severing_Note_Ascendant
-  // shrinks it over 20 ms at 0.65 s), but where the next range or clip shows it again it comes back at full
-  // size in one frame: under her feet as Sword_Flight_Loop starts, the tip 1.1 m from nothing (038-unsnap).
-  // A jian that pops in like that grows in place instead, over GROW_T (the old flying sword's APPEAR).
-  // The other way round, a clip hides it in 12 ms (Stringblade_4 at 62 ms, Severing_Note_Ascendant at
-  // 662 ms) or a switch to a clip that holds it hidden (every attack into Idle) drops it in one frame
-  // (039-hide-show): it shrinks out over SHRINK_T instead (the old flying sword's CUT), held where it was
-  // last shown, with her hand if it was in her hand, else with her body.
-  const GROW_T = 0.15, SHRINK_T = 0.12
-  let growAge = Infinity, shrinkAge = Infinity, lastScale = 0, fullScale = 0, nearHand = false
-  const growShown = (model.userData.grow = { n: 0, out: 0 }) // read by the QA probes
-  const gA = new T.Vector3(), gB = new T.Vector3()
-  const offHand = new T.Matrix4(), offBody = new T.Matrix4(), keep = new T.Matrix4(), gS = new T.Matrix4()
-  function grow(dt: number) {
-    if (!sword || !hand) return
-    sword.updateWorldMatrix(true, false)
-    hand.updateWorldMatrix(true, false)
-    // its size in her own space (the local scale is 1e-4 even when shown); hidden is 1e-4 of shown
-    const k = gA.setFromMatrixColumn(sword.matrixWorld, 0).length() / (gB.setFromMatrixColumn(model.matrixWorld, 0).length() || 1)
-    fullScale = Math.max(fullScale, k)
-    const shown = k > 0.5 * fullScale, gone = k < 0.05 * fullScale
-    if (dt > 0 && shown && lastScale < 0.05 * fullScale) { growAge = 0; shrinkAge = Infinity; growShown.n++ }
-    if (dt > 0 && gone && lastScale > 0.5 * fullScale) { shrinkAge = 0; growAge = Infinity; growShown.out++ }
-    lastScale = k
-    if (shown) {
-      // where it is shown, kept for a shrink: from her hand while near it, else from her body
-      nearHand = wp.setFromMatrixPosition(sword.matrixWorld).distanceTo(gA.setFromMatrixPosition(hand.matrixWorld)) < 0.25
-      offHand.copy(hand.matrixWorld).invert().multiply(sword.matrixWorld)
-      offBody.copy(model.matrixWorld).invert().multiply(sword.matrixWorld)
-    }
-    if (shrinkAge < SHRINK_T) {
-      const f = Math.max(1e-4, 1 - T.MathUtils.smoothstep(shrinkAge / SHRINK_T, 0, 1))
-      keep.copy(nearHand ? hand.matrixWorld : model.matrixWorld).multiply(nearHand ? offHand : offBody).multiply(gS.makeScale(f, f, f))
-      keep.premultiply(gS.copy(sword.parent!.matrixWorld).invert()).decompose(sword.position, sword.quaternion, sword.scale)
-      sword.updateMatrixWorld(true)
-      shrinkAge += Math.max(dt, 0)
-      return
-    }
-    if (growAge >= GROW_T) return
-    sword.scale.multiplyScalar(Math.max(1e-4, T.MathUtils.smoothstep(growAge / GROW_T, 0, 1)))
-    sword.updateMatrixWorld(true)
-    growAge += Math.max(dt, 0)
-  }
-
-  // In the sword-flight clips she stands with her feet some 0.4 m apart across the jian's line (about 53
-  // degrees off it), so neither foot is on the 6 cm blade (024-deck-gap). While one of those clips leads and
-  // the blade lies under her feet, the jian keeps the clip's height and bob but turns about the upright to
-  // run along the line between her feet (tip on the side it pointed) and slides across under their midpoint.
-  const lFoot = model.getObjectByName('LeftFoot'), rFoot = model.getObjectByName('RightFoot')
-  const dH = new T.Vector3(), dT = new T.Vector3(), dL = new T.Vector3(), dR = new T.Vector3(), dM = new T.Vector3()
-  const dDir = new T.Vector3(), dCur = new T.Vector3(), dPiv = new T.Vector3(), UP = new T.Vector3(0, 1, 0)
-  const dRot = new T.Matrix4(), dMove = new T.Matrix4(), dQ = new T.Quaternion()
-  let deckW = 0, turnS = 0
-  const deckShown = (model.userData.deck = { w: 0, turn: 0, slide: 0 }) // read by the QA probes
-  function deck(dt: number) {
-    let lead = 0, clip = ''
-    for (const { from } of pairs) { const w = from.enabled ? from.getEffectiveWeight() : 0; if (w > lead) { lead = w; clip = from.getClip().name } }
-    deckW += ((clip.startsWith('Sword_') ? 1 : 0) - deckW) * (1 - Math.exp(-Math.max(dt, 0) * 8))
-    deckShown.w = 0
-    if (deckW < 1e-3 || !sword || !lFoot || !rFoot) { turnS = 0; return }
-    model.updateMatrixWorld(true)
-    hilt.getWorldPosition(dH); tip.getWorldPosition(dT); lFoot.getWorldPosition(dL); rFoot.getWorldPosition(dR)
-    dM.addVectors(dL, dR).multiplyScalar(0.5)
-    dCur.subVectors(dT, dH); const len2 = dCur.lengthSq()
-    const u = T.MathUtils.clamp(dPiv.subVectors(dM, dH).dot(dCur) / (len2 || 1), 0, 1)
-    dPiv.copy(dH).addScaledVector(dCur, u)
-    // only while the blade is under her, not in her hand or rising to her feet
-    const under = dM.y - dPiv.y
-    const w = deckW * T.MathUtils.smoothstep(under, -0.05, 0.05) * (1 - T.MathUtils.smoothstep(under, 0.32, 0.5))
-    if (w < 1e-3) return
-    dCur.y = 0; dDir.subVectors(dR, dL); dDir.y = 0
-    if (dCur.lengthSq() < 1e-6 || dDir.lengthSq() < 1e-6) return
-    dCur.normalize(); dDir.normalize()
-    if (dDir.dot(dCur) < 0) dDir.negate()
-    const want = Math.atan2(dCur.x * dDir.z - dCur.z * dDir.x, dCur.dot(dDir)) * -1 * w // about +Y, from the blade to the feet line
-    // eased: when a clip change swings her stance round, the 1 m jian would whip its tip round with it
-    turnS += (want - turnS) * (1 - Math.exp(-Math.max(dt, 0) * 10))
-    const turn = turnS
-    dQ.setFromAxisAngle(UP, turn)
-    const rp = dL.copy(dPiv).applyQuaternion(dQ) // turn about the pivot: R, then put the pivot back
-    dRot.makeRotationFromQuaternion(dQ).setPosition(dPiv.x - rp.x, dPiv.y - rp.y, dPiv.z - rp.z)
-    dMove.makeTranslation((dM.x - dPiv.x) * w, 0, (dM.z - dPiv.z) * w)
-    const world = dMove.multiply(dRot).multiply(sword.matrixWorld)
-    world.premultiply(inv.copy(sword.parent!.matrixWorld).invert())
-    world.decompose(sword.position, sword.quaternion, sc)
-    sword.scale.copy(sc)
-    sword.updateMatrixWorld(true)
-    Object.assign(deckShown, { w, turn, slide: Math.hypot(dM.x - dPiv.x, dM.z - dPiv.z) })
-  }
-
-  // Trails and hit effects follow the new jian (src/main.ts reads these through the avatar).
-  const blade = model.getObjectByName('Qingxiao_Sword')!
-  const hilt = blade.getObjectByName('blade_hilt')!, tip = blade.getObjectByName('blade_tip')!
   // The departing Quick-Swap double (stringblade.ts) is a clone of the old rig, so it holds a copy of
   // this body too, frozen in whatever pose it had when cloned. This drives that copy with the same
   // clip the double's hidden old rig plays, at the same point.
@@ -656,16 +550,5 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     list.forEach((o, i) => { if (legs[i] && o !== hips) shownQ[i].copy(o.quaternion) })
   }
 
-  // Whether the new jian is in her hand now: the GLB's extras.sword ranges (three keeps them as
-  // clip.userData.sword) of the clip that weighs most. src/flysword.ts draws its trail only then.
-  function held() {
-    let best: T.AnimationAction | null = null, bw = 0.5
-    for (const { to } of pairs) { const w = to.getEffectiveWeight(); if (w > bw) { bw = w; best = to } }
-    if (!best) return false
-    const r = clips.get(best.getClip().name)?.userData.sword as [number, number, string][] | undefined
-    const t = best.time
-    return !!r?.some(([a, b, k]) => k === 'hand' && t >= a + 0.02 && t <= b - 0.02)
-  }
-
-  return { model, sync, mixer, hilt, tip, ghost, face, small, lock, held }
+  return { model, sync, mixer, ghost, face, small, lock }
 }
