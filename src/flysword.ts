@@ -42,6 +42,8 @@ export type FlyMeta = {
   swordShow?: [number, number][]
   swordAim?: { p: [number, number, number]; w: number[] }
   swordSmall?: boolean
+  /** Strike windows (phase). A jian swung in her hand trails only around these. */
+  hitboxWindow?: { start: number; end: number }[]
 }
 
 const APPEAR = 0.15
@@ -67,6 +69,14 @@ const JIAN_TIP = 1.11
 /** Trail: samples per frame, how long a sample lasts, how many are kept. */
 const SUB = 4
 const TRAIL_LIFE = 0.28
+/** A jian in her hand trails only around each strike, from BEFORE s ahead of its hit to AFTER s past its
+ *  end (not over the hitbox `arc`: that was taken from the old rig's sword, and the new jian's fastest
+ *  moment comes later), and fades longer: the video's arcs fade over 13-15 frames
+ *  (work/rin-xiao-loop/xiao/036-trail-life). EDGE eases each window in and out (s). */
+const HELD_LIFE = 0.42
+const HELD_BEFORE = 0.12
+const HELD_AFTER = 0.1
+const HELD_EDGE = 0.025
 const TRAIL_N = 160
 
 type Sampler = { evaluate(t: number): ArrayLike<number> }
@@ -213,7 +223,7 @@ void main() {
   // The blade trail (PLAN 5.5): two vertices per sample, hilt and tip, newest first.
   const tPos = new Float32Array(TRAIL_N * 2 * 3)
   const tInfo = new Float32Array(TRAIL_N * 2 * 2)
-  const ring = Array.from({ length: TRAIL_N }, () => ({ h: new T.Vector3(), t: new T.Vector3(), age: 0, k: 0 }))
+  const ring = Array.from({ length: TRAIL_N }, () => ({ h: new T.Vector3(), t: new T.Vector3(), age: 0, k: 0, life: TRAIL_LIFE }))
   let head = 0
   let count = 0
   const trailGeo = new T.BufferGeometry()
@@ -268,7 +278,7 @@ void main() {
   let trailSrc: T.Object3D | null = null
 
   /** Add SUB samples between last frame's blade pose and this one's. */
-  function sampleTrail(dt: number, mesh: T.Object3D, lo: number, hi: number, strength: number) {
+  function sampleTrail(dt: number, mesh: T.Object3D, lo: number, hi: number, strength: number, life = TRAIL_LIFE) {
     nowM.copy(mesh.matrixWorld)
     for (const r of ring) r.age += dt
     if (!hasPrev || strength <= 0) {
@@ -288,6 +298,7 @@ void main() {
       r.h.set(0, lo, 0).applyMatrix4(subM)
       r.t.set(0, hi, 0).applyMatrix4(subM)
       r.age = dt * (1 - u)
+      r.life = life
       // Faster blades leave brighter trails; a hovering one leaves none.
       const speed = r.t.distanceTo(lastTip) / Math.max(1e-4, dt / SUB)
       lastTip.copy(r.t)
@@ -297,13 +308,25 @@ void main() {
   }
   const sub = { p: new T.Vector3(), q: new T.Quaternion(), s: new T.Vector3() }
 
+  /** 0-1: how far inside one of the clip's strike windows this phase is (eased at both ends). */
+  function cut(meta: FlyMeta | undefined, phase: number) {
+    if (!meta?.hitboxWindow) return 0
+    const e = HELD_EDGE / meta.duration
+    let k = 0
+    for (const h of meta.hitboxWindow) {
+      const a = h.start - HELD_BEFORE / meta.duration, b = h.end + HELD_AFTER / meta.duration
+      k = Math.max(k, Math.min(T.MathUtils.smoothstep(phase, a - e, a + e), 1 - T.MathUtils.smoothstep(phase, b - e, b + e)))
+    }
+    return k
+  }
+
   function writeTrail() {
     let n = 0
     let lit = false
     for (let i = 0; i < count; i++) {
       const r = ring[(head - 1 - i + TRAIL_N * 2) % TRAIL_N]
-      if (r.age > TRAIL_LIFE) break
-      const fade = r.k * Math.pow(1 - r.age / TRAIL_LIFE, 1.6)
+      if (r.age > r.life) break
+      const fade = r.k * Math.pow(1 - r.age / r.life, 1.6)
       if (fade > 0.01) lit = true
       r.h.toArray(tPos, n * 6)
       r.t.toArray(tPos, n * 6 + 3)
@@ -460,7 +483,7 @@ void main() {
     if (src) {
       src.updateMatrixWorld()
       if (src === blade) sampleTrail(dt, blade, leading ? LEAD_HILT : JIAN_HILT, leading ? LEAD_TIP : JIAN_TIP, Math.min(1, vis * 1.4))
-      else sampleTrail(dt, src, JIAN_HILT, JIAN_TIP, 1)
+      else sampleTrail(dt, src, JIAN_HILT, JIAN_TIP, cut(meta, phase), HELD_LIFE)
     } else if (o.held && count) {
       // the new Qingxiao: a swing's streak fades out after the jian leaves her hand (the old rig clears it)
       for (const r of ring) r.age += dt
