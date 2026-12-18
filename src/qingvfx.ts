@@ -164,10 +164,10 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
       depthWrite: false,
       side: T.DoubleSide,
       blending: T.AdditiveBlending,
-      uniforms: { prog: { value: 0 }, seed: { value: 0 } },
+      uniforms: { prog: { value: 0 }, seed: { value: 0 }, rays: { value: 0 } },
       vertexShader: 'varying vec2 v; void main(){ v=uv*2.0-1.0; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: `
-        uniform float prog, seed;
+        uniform float prog, seed, rays;
         varying vec2 v;
         void main() {
           float r = length(v);
@@ -184,7 +184,14 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
           vec3 white = vec3(0.95, 1.0, 0.99);
           vec3 gold = vec3(1.10, 0.80, 0.34);
           vec3 col = white * (core * 1.15 + star * 0.85) + cyan * (star * 0.85 + diag * 0.95 + ring * 1.1) + gold * (ring * 1.05 + diag * 0.55);
-          gl_FragColor = vec4(col * env, clamp((star + diag + ring + core) * env, 0.0, 0.92));
+          // Xiao 056: xiao.mp4's A3 bursts into a dense spray of long thin rays (about 1.6 H across). 16 rays of
+          // random length (55-100 % of the radius), each a thin line ~6 cm wide, white along its spine.
+          float k = (atan(p.y, p.x) / 6.2831853 + 0.5) * 16.0, sec = floor(k);
+          float len = 0.55 + 0.45 * fract(sin(sec * 12.9898 + seed * 7.13) * 43758.5453);
+          float d = abs(fract(k) - 0.5) / 16.0 * 6.2831853 * r;
+          float spray = exp(-d * 28.0) * (1.0 - smoothstep(len * 0.55, len, r)) * smoothstep(0.08, 0.3, r) * rays;
+          col += white * pow(spray, 4.0) * 0.6 + vec3(0.32, 0.72, 1.0) * spray * 1.9; // blue-cyan, white only on the spine
+          gl_FragColor = vec4(col * env, clamp((star + diag + ring + core + spray) * env, 0.0, 0.92));
         }`,
     })
   const pierces: PierceSlot[] = Array.from({ length: 10 }, (_, i) => {
@@ -649,10 +656,11 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
   const heroVel = new V()
   let hasPrevHero = false
 
-  function spawnPierce(at: T.Vector3, size = 1.25) {
+  function spawnPierce(at: T.Vector3, size = 1.25, rays = 0) {
     const p = pierces[pierceCursor++ % pierces.length]
     p.t = 0
     p.dur = 0.26
+    p.mat.uniforms.rays.value = rays
     p.maxS = size
     p.mesh.position.copy(at)
     p.mesh.scale.setScalar(size * 0.35)

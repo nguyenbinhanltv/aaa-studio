@@ -95,7 +95,7 @@ type Blade = {
   h: number
 }
 
-type Effects = { spawnPierce(at: T.Vector3, size?: number): void; handOver?(): void }
+type Effects = { spawnPierce(at: T.Vector3, size?: number, rays?: number): void; handOver?(): void }
 type Source = { small?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null; anchor?: T.Object3D | null }
 
 const CRYSTAL = `
@@ -761,6 +761,9 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
       const at = target ?? hero
       pillar(at, kind === 'plunge' ? 0.62 : 0.5, 5.5, 0.62)
       drop(at, kind === 'plunge' ? 6 : 4, kind === 'plunge' ? 1.75 : 1.4)
+    } else if (kind === 'ground' && stage === 3 && target) {
+      // Xiao 056: A3's burst of long rays where it lands, ~1.6 H across at its brightest (scale ~1.0 x 1.6 x 1.75 m).
+      fx.spawnPierce(a.copy(target).setY(Math.max(0.9, target.y)), 1.6, 1)
     } else if (kind === 'air') {
       ring(a.copy(hero).setY(1.2 + alt), 1.75, stage === 1 ? 0.22 : -0.3, heroYaw() + (stage === 1 ? 0.3 : -0.4))
     }
