@@ -38,6 +38,7 @@
  * No allocation per frame.
  */
 import * as T from 'three'
+import { spiritFinish, spiritJian } from './spirit-jian'
 import type { PierceShape } from './qingvfx'
 
 // Xiao 058: hit star shapes from the kit (work/xiao-kit/kit.json, measured on xiao.mp4).
@@ -49,11 +50,11 @@ const MAX = 48
 /** Trail points kept per sword, one each 1/60 s. */
 const HIST = 10
 const STEP = 1 / 60
-/** The small sword's own length along +Y, metres (tools/blender/jian_v2.py). */
-const Y0 = -0.043
-const LEN = 0.521
-/** Drawn this much wider than long scale: at 2 cm the blade is a hairline a few metres away. */
-const WIDEN = 1.7
+/** Spirit jian extent in metres, along +Y. */
+const Y0 = -0.082
+const LEN = 0.56
+/** Keep both bevels visible at gameplay distance. */
+const WIDEN = 1.36
 
 const enum Mode {
   Off,
@@ -103,80 +104,19 @@ type Blade = {
 type Effects = { spawnPierce(at: T.Vector3, size?: number, shape?: PierceShape): void; handOver?(): void }
 type Source = { small?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null; anchor?: T.Object3D | null }
 
-const CRYSTAL = `
-  vec3 abyss = vec3(0.015, 0.11, 0.16);
-  vec3 celadon = vec3(0.07, 0.74, 0.70);
-  vec3 ice = vec3(0.30, 0.97, 0.94);
-  vec3 white = vec3(0.93, 1.0, 0.99);`
-
 export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   const root = new T.Group()
   root.name = 'qingxiao_swarm'
   scene.add(root)
   const time = { value: 0 }
 
-  const geometry =
-    src.small?.geometry ??
-    (() => {
-      const g = new T.ConeGeometry(0.012, LEN, 4)
-      g.translate(0, Y0 + LEN / 2, 0)
-      return g
-    })()
-  const glowMap = src.small?.glowMap ?? null
+  const geometry = src.small?.geometry ?? spiritJian()
   const on = !!src.small
   if (on) fx.handOver?.()
 
   // ------------------------------------------------------------------ swords
-  const bladeMat = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: T.DoubleSide,
-    blending: T.CustomBlending,
-    blendSrc: T.OneFactor,
-    blendDst: T.OneMinusSrcAlphaFactor,
-    uniforms: { time, glowMap: { value: glowMap }, useMap: { value: glowMap ? 1 : 0 } },
-    vertexShader: `
-      attribute vec4 aState;
-      varying vec3 vN, vV, vP;
-      varying vec2 vUv;
-      varying float vY, vShow, vGlow, vSeed;
-      void main() {
-        vUv = uv;
-        vP = position;
-        vY = clamp((position.y - (${Y0.toFixed(3)})) / ${LEN.toFixed(3)}, 0., 1.);
-        mat4 im = instanceMatrix;
-        vec4 mv = viewMatrix * modelMatrix * im * vec4(position, 1.);
-        vN = normalize(normalMatrix * mat3(im) * normal);
-        vV = normalize(-mv.xyz);
-        vShow = aState.x;
-        vGlow = aState.y;
-        vSeed = aState.z;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      uniform sampler2D glowMap;
-      uniform float useMap, time;
-      varying vec3 vN, vV, vP;
-      varying vec2 vUv;
-      varying float vY, vShow, vGlow, vSeed;
-      void main() {
-        // Gathers from the hilt to the tip in grains, a bright line on the edge of what is there.
-        float grain = fract(sin(dot(floor(vP * vec3(420., 150., 420.)), vec3(7.7, 1.3, 3.1)) + vSeed * 13.1) * 43758.5453);
-        float at = vY * .62 + grain * .38;
-        if (at > vShow * 1.04) discard;
-        float edge = smoothstep(.14, 0., vShow * 1.04 - at) * step(vShow, .995);
-        ${CRYSTAL}
-        float ndv = clamp(abs(dot(normalize(vN), normalize(vV))), 0., 1.);
-        float fres = pow(1. - ndv, 1.6);
-        vec3 lines = useMap > .5 ? texture2D(glowMap, vUv).rgb : vec3(0.);
-        float pulse = .8 + .2 * sin(time * 7. + vY * 9. + vSeed * 6.);
-        // vfx-r6: luminous cyan crystal from hilt to tip (the reference), not dark glass with a rim.
-        vec3 glow = mix(celadon, ice, .45 + .55 * fres) * (.6 + .6 * fres) + white * pow(fres, 3.) * .65 + lines * 1.7 * pulse;
-        glow = glow * vGlow + vec3(.42, 1., .92) * 2.4 * edge;
-        float body = .32 + .23 * (1. - ndv);
-        gl_FragColor = vec4(mix(abyss, celadon * .45, .5) * body + glow * .86, clamp(body * .86, 0., .8));
-      }`,
-  })
+  const bladeMat = spiritFinish(true)
+  bladeMat.uniforms.clock = time
   const state = new T.InstancedBufferAttribute(new Float32Array(MAX * 4), 4)
   state.setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('aState', state)
@@ -521,12 +461,17 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
     const now = time.value
     let size = 1
     if (kind === 'fan') {
-      const ang = (k - 0.5) * 1.92 + 0.04 * Math.sin(now * 2.1 + slot)
-      tp.copy(anchor).addScaledVector(up, -0.42).addScaledVector(back, 0.2)
-      tdir.copy(up).multiplyScalar(Math.cos(ang)).addScaledVector(right, Math.sin(ang)).addScaledVector(back, 0.3).normalize()
-      pos.copy(tp).addScaledVector(tdir, 0.18)
-      aim(q, tdir, back)
-      size = 2.05
+      const side = k < .5 ? -1 : 1
+      const tier = (Math.abs(slot - 2.5) - .5) * .5
+      const breath = Math.sin(now * 2.15 - tier * 1.6)
+      const ang = side * (.215 + tier * .87 + .018 * breath)
+      tp.copy(anchor).addScaledVector(up, -.48 + .037 * side).addScaledVector(back, .24 + .14 * tier + .063 * side)
+      tdir.copy(up).multiplyScalar(Math.cos(ang)).addScaledVector(right, Math.sin(ang))
+        .addScaledVector(back, .22 + tier * .37 + .058 * side).normalize()
+      pos.copy(tp).addScaledVector(tdir, .31 + .021 * breath).addScaledVector(right, side * .105)
+      tface.copy(back).addScaledVector(right, side * (.43 + .34 * tier))
+      aim(q, tdir, tface)
+      size = 2.12 - .54 * tier
     } else if (kind === 'halo') {
       const outer = slot % 2
       const ang = (slot / of) * Math.PI * 2 + now * 0.22

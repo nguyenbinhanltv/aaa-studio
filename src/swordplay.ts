@@ -1,7 +1,8 @@
 import * as T from 'three'
 import type { QClipName, QClipMeta } from './stringblade'
-import { forgedSword, cut, jian } from './tsvk/forms'
-import { iceMaterial, swordSurface, slash, pressure, flare, crystalBody } from './tsvk/ice'
+import { spiritJian, spiritFinish } from './spirit-jian'
+import { cut, jian } from './tsvk/forms'
+import { iceMaterial, slash, pressure, flare, crystalBody } from './tsvk/ice'
 import { strings } from './tsvk/myriad'
 
 const V = T.Vector3,
@@ -64,7 +65,7 @@ export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, came
   scene.add(root)
   const plane = new T.PlaneGeometry(),
     arc = cut(),
-    blade = forgedSword(false)
+    blade = spiritJian(true)
   const materials = new Set<T.ShaderMaterial>()
   function add<M extends T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(m: M, order: number) {
     root.add(m)
@@ -85,7 +86,7 @@ export function swordplay(scene: T.Scene, hero: T.Group, target: T.Vector3, came
   const threads = sheet(strings)
   const star = sheet(flare, 10)
   star.name = 'Confirmed contact'
-  const blades = add(new T.InstancedMesh(blade, iceMaterial(swordSurface(false)), 76), 5)
+  const blades = add(new T.InstancedMesh(blade, spiritFinish(), 76), 5)
   blades.name = 'Forte ranks'
   const fragments = add(new T.InstancedMesh(jian(), iceMaterial(crystalBody), 54), 9)
   for (const m of [blades, fragments]) m.material.side = T.FrontSide

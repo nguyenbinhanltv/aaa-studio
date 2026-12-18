@@ -6,8 +6,7 @@
 // Its sword follows the clip (shown and hidden by the clip's scale); the old sword stays hidden.
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
+import { spiritJian } from './spirit-jian'
 import type { Expression } from './portrait'
 import { footLocks } from './secondary'
 
@@ -586,76 +585,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     set('LookLeft', look(yaw / EYE_YAW)); set('LookRight', look(-yaw / EYE_YAW))
     set('LookUp', look(pitch / EYE_PITCH)); set('LookDown', look(-pitch / EYE_PITCH))
   }
-  // The small flying swords (src/qingswarm.ts) in the new design: the parts that make the jian's outline
-  // (blade and champagne quillons, 1,948 triangles of its 11,000; the grip would make them longer than the old ones) merged into one geometry in the old small
-  // sword's frame (hilt at the origin, tip 0.478 up +Y, the blade's flat facing Z), so the swarm's formations,
-  // trails and gather-from-hilt shader work unchanged. Only shape: the swarm draws it in its own crystal light,
-  // with no texture lines (its parts use several maps).
-  const SMALL_TRIS = 500
-  function smallSword(): { geometry: T.BufferGeometry; glowMap: null } | null {
-    const jian = model.getObjectByName('Qingxiao_Sword'), h = model.getObjectByName('blade_hilt'), t = model.getObjectByName('blade_tip')
-    if (!jian || !h || !t) return null
-    model.updateMatrixWorld(true)
-    const toJian = jian.matrixWorld.clone().invert()
-    const hp = h.getWorldPosition(new T.Vector3()).applyMatrix4(toJian), tp = t.getWorldPosition(new T.Vector3()).applyMatrix4(toJian)
-    const geos: T.BufferGeometry[] = []
-    const along = tp.clone().sub(hp).normalize()
-    let flat: T.Vector3 | null = null
-    jian.traverse((o) => {
-      const m = o as T.Mesh
-      const part = (m.parent === jian ? m.name : m.parent?.name ?? '') + ' ' + m.name
-      if (!m.isMesh || (m as T.SkinnedMesh).isSkinnedMesh || !/blade|quillon/i.test(part) || /fuller|tassel/i.test(part)) return
-      const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone())
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k)
-      if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2))
-      g.morphAttributes = {}
-      g.applyMatrix4(toJian.clone().multiply(m.matrixWorld))
-      if (!flat && /blade/i.test(part)) flat = thinAxis(g.attributes.position as T.BufferAttribute, along)
-      geos.push(g)
-    })
-    if (!geos.length) return null
-    const merged = mergeGeometries(geos, false)
-    if (!merged) return null
-    const y = tp.clone().sub(hp), len = y.length(); y.normalize()
-    const z = (flat ?? new T.Vector3(0, 0, 1)).clone().addScaledVector(y, -(flat ?? new T.Vector3(0, 0, 1)).dot(y)).normalize()
-    const x = new T.Vector3().crossVectors(y, z)
-    // Narrowed so one seen flat covers what the old small sword did (54 cm2), keeping the swarm to the video's
-    // measure (work/xiao-kit): at full width the quillons doubled its cyan on screen (021-small-sword).
-    const k = 0.478 / len, SLIM = 0.44, THIN = 0.6 // THIN: as thick as the old one (12 mm)
-    const toSmall = new T.Matrix4().makeScale(SLIM, 1, THIN).multiply(new T.Matrix4().makeBasis(x, y, z).transpose()).scale(new T.Vector3(k, k, k)).multiply(new T.Matrix4().makeTranslation(-hp.x, -hp.y, -hp.z))
-    merged.applyMatrix4(toSmall)
-    // Up to 48 fly at once, so the outline is welded and cut down to about SMALL_TRIS triangles, then drawn
-    // faceted (flat normals) like the cut crystal it is.
-    merged.deleteAttribute('uv'); merged.deleteAttribute('normal')
-    let shape = mergeVertices(merged, 1e-4)
-    const tris = shape.index!.count / 3
-    if (tris > SMALL_TRIS) shape = new SimplifyModifier().modify(shape, Math.max(0, shape.attributes.position.count - Math.round(SMALL_TRIS * 0.55)))
-    const out = shape.index ? shape.toNonIndexed() : shape
-    out.computeVertexNormals()
-    out.setAttribute('uv', new T.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2))
-    out.computeBoundingBox()
-    out.name = 'Qingxiao_Frostblade_Small'
-    return { geometry: out, glowMap: null }
-  }
-  // The direction the blade is thinnest across: of the two directions square to `along`, the one its
-  // points spread least over (2x2 covariance in that plane).
-  function thinAxis(pos: T.BufferAttribute, along: T.Vector3) {
-    const u = new T.Vector3(1, 0, 0)
-    if (Math.abs(u.dot(along)) > 0.9) u.set(0, 1, 0)
-    u.addScaledVector(along, -u.dot(along)).normalize()
-    const w = new T.Vector3().crossVectors(along, u), p = new T.Vector3(), c = new T.Vector3()
-    for (let i = 0; i < pos.count; i++) c.add(p.fromBufferAttribute(pos, i))
-    c.divideScalar(pos.count)
-    let uu = 0, ww = 0, uw = 0
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i).sub(c)
-      const a = p.dot(u), b = p.dot(w)
-      uu += a * a; ww += b * b; uw += a * b
-    }
-    const ang = 0.5 * Math.atan2(2 * uw, uu - ww) // the widest direction; the thin one is square to it
-    return u.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(w, Math.cos(ang)).normalize()
-  }
-  const small = smallSword()
+  const small = { geometry: spiritJian(), glowMap: null }
   // Planted feet. The old rig holds its feet where each move plants them (footLocks in secondary.ts), but
   // this body poses its legs from its own clips after that, so they skated: a planted toe moved at 1.6 m/s
   // p50 in the first Stringblade strike and 4.4 in the second, where the old rig's held at 0.02 and 0.11
