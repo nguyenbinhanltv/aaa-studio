@@ -107,3 +107,12 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Debt:** baselines stay in one browser, with no export to the repository yet.
 - **Auto-approved status:** passed.
 
+## Post-plan loop 3: the game's warm-up, move by move
+
+- **Proposed feature:** a gate that plays each of Qingxiao's moves once in the game and fails if any links a shader program.
+- **Rationale:** loop 2 saw programs link on the Studio's first pass (Xiao's entrance 5, chain, E and Ephemeral 1 each). `docs/architecture.md` says nothing compiles mid-fight. Whether the game itself breaks that rule was unknown: `tools/test/probe-frame.mjs` needs a dev server and gives one total for a time window, not a verdict per move.
+- **Implementation:** `tools/studio/warm-audit.mjs`: the build at `/?story=0` (Qingxiao alone, no Studio), headless and muted, `shaderSource` hooked before the page's scripts. It plays Stringblade 1–4, E, Q, the heavy, dodge, jump and R from rest, counts the programs each links with their shader names, and exits 1 on any. Added to `tools/test/suite.sh` and `docs/testing.md`.
+- **Verification:** `node tools/studio/warm-audit.mjs work/studio-lab` (34 s): 7 moves, 0 programs each. The game keeps its rule for these moves, so the links loop 2 saw happen only in the Studio.
+- **Debt:** Qingxiao's kit only: Rin's kit is not in the game at `/`, and the bosses are not played. Why the Studio linked programs the game does not: post-plan loop 4.
+- **Auto-approved status:** passed.
+
