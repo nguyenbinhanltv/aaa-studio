@@ -2,6 +2,8 @@
 
 Use [the offline shell](../assets/library/studio.html), [its builder](../assets/library/studio-build.mjs), [the composition editor](../assets/library/prism-lab.mjs) and [reusable modules](../assets/library/prism.mjs). The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
 
+**Frozen archive.** [Production boundaries](archive-policy.md) override all historical build, launch and edit instructions here.
+
 ## 61 | Shape language
 
 [Riot on clarity](https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/) describes how silhouettes and ability hierarchy aid recognition. Compare Thiên Hồ, Xích Diệm and Nguyệt Ảnh at normalized time 1.34. Identify the continuous arc, curling flame and broken facets in grayscale. Keep the leading sweep distinct from the returning upper stroke and the face visible between them. Disable bloom before judging the contour. Grayscale is a preview filter. Captured PNGs retain color.
