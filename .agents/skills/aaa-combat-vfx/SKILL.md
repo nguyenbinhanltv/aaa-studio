@@ -1,6 +1,6 @@
 ---
 name: aaa-combat-vfx
-description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, quy trình làm VFX từng bước, keyframe và video tham khảo, dựng lại real-time, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
+description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, quy trình làm VFX từng bước, keyframe và video tham khảo, dựng lại real-time, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, VFX tool selection, VACE, EmberGen, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
 ---
 
 # AAA Combat VFX
@@ -9,7 +9,7 @@ Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved mo
 
 ## Production contract
 
-For production, revisions and handoff of an effect, read the [13-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Each image or video generation run, paid or drawn from a quota, needs its own approval, with the count and cost stated first. Apply this rule over any shorter examples below.
+For production, revisions and handoff of an effect, read the [13-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Use the [tool choices and consent rules](references/vfx-sources.md) for each effect. Before every upload, generation, quota use or paid operation, show the inputs, destination, quantity and cost, ask for explicit permission and stop. Never retry automatically. Apply this rule over any shorter examples below.
 
 For skill maintenance, questions and research, deliver the requested material without starting effect production.
 

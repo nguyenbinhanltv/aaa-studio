@@ -29,43 +29,43 @@ bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs
 
 ## 02 · Keyframes
 
-Ask the image route for an edit of each still, never a new picture. Supply the still as the first reference.
+Choose a [tool for the current step](vfx-sources.md). Paint over each locked still locally or request an edit with the still as the first reference. Use the following prompt only for generation.
 
 > Edit the supplied game screenshot. Keep the character, pose, costume, weapon, camera, framing and arena exactly as they are. Add only the combat effect: [shape language of this character], [what happens at this beat], originating at [anchor] and reaching [extent in character heights]. Palette: [core], [body], [rim], [dark underlayer]. The effect must leave the character's face and the target's silhouette readable. No text, no interface, no new characters, no change of time of day.
 
-- Vary one thing per direction: shape language, scale, or density. Label the variants a to d.
+- Vary one thing per direction: shape language, scale, or density. Start with a single direction. Label additional approved variants b to d.
 - Write the shape language from the character's own design and the move's name. Do not name another game, its characters or its abilities in a prompt.
 - Reject a keyframe when the character's proportions, face, costume or weapon changed, when the camera or horizon moved, when the arena changed, or when the effect hides the contact point.
-- Keep the direction consistent across poses: generate later poses with the chosen earlier keyframe as a second reference.
+- Keep the direction consistent across poses: compare later poses against the chosen earlier keyframe. Supply it as a second reference only when supported and approved.
 
 Record in `keys.md` the route, model, prompt, references and the reason each variant was kept or rejected.
 
 ## 03 · Reference clip
 
-Prefer one clip for the whole action: supply `clean.mp4` as the motion reference and the approved keyframes as image references. Use a first-and-last-frame segment only where the stretch between two keyframes is at least as long as the route's shortest clip. Video routes have a shortest duration, often four seconds, that can exceed the action. Then let the clip hold its last pose, never ask for slow motion, and record the pairs of clip frame and video frame in `reference.map`.
+For manual R1, composite the approved drawings over the clean take at its exact frame rate and inspect each accent. For generated R1 prefer one clip for the whole action when the model supports the inputs: supply `clean.mp4` as the motion reference and the approved keyframes as image references. Use a first-and-last-frame segment only where the stretch between two keyframes is at least as long as the route's shortest clip. Video routes have a shortest duration, often four seconds, that can exceed the action. Then let the clip hold its last pose, never ask for slow motion, and record the pairs of clip frame and video frame in `reference.map`.
 
 > The character performs exactly the motion of the supplied reference video: [one line per beat with its time]. Camera locked, no cut, no zoom, no shake. The effect grows from the first frame to the last frame: [anticipation], [release], [contact at t seconds], [dissipation]. Speed is real time, no slow motion.
 
 - Ask for the shortest duration the route allows that covers the action. Note the generated frame rate.
 - Review at speed first, then frame by frame around each accent.
 - Reject a clip when the contact lands more than two video frames from the mapped kit frame and no simple offset fixes every accent, when the character changes, when the camera drifts, or when the effect appears before its cause.
-- Limit to three rounds. If no clip passes, keep the best keyframes as the target and continue as route R3 for timing.
+- Limit to three separately approved rounds. If no clip passes, show the best keyframes and propose R3 for timing. Wait for an explicit route change before continuing.
 
 Record in `ref.md` the route, model, duration, frame rate, segments, the clip-frame to video-frame pairs at each accent and what remains wrong.
 
 ## Routes on this machine
 
-Find the routes at step 00. Do not take them from an older brief.
+Check the [tool alternatives](vfx-sources.md) at step 00. The following are optional candidates only if installed and available.
 
 - **Image.** The Antigravity CLI (`agy`) through the `generate2dmedia` skill of agent-sprite-forge. Its capability check lists the routes that work and its ledger records what was spent.
 - **Video.** Dreamina through the `dreamina-canvas-cli` skill: `dreamina-canvas auth account --format json` for membership and credits, `dreamina-canvas model ls --type video` for models, modes and durations.
 - **Other providers** need a key the user sets in the environment, such as `FAL_KEY`. Check only whether the variable exists. Never ask for, print or type a key.
 
-When the route the user named is missing, say so in the brief and plan the round on the routes that exist.
+When a requested route is missing, show alternatives and wait for a choice.
 
 ## Cost
 
-Report before every run: route, model, number of outputs, resolution, duration and the price or quota it draws on. Prefer a draft tier for early rounds and one final pass at review resolution. Stop when the user has not approved the specific run.
+Apply the [per-operation approval rules](vfx-sources.md) even for free uploads. Report before every run: route, model, number of outputs, resolution, duration and the price or quota it draws on. Prefer a draft tier for early rounds and one final pass at review resolution. Stop when the user has not approved the specific run.
 
 ## What the clip is and is not
 

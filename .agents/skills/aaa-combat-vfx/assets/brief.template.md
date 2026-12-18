@@ -4,7 +4,7 @@ Step 00 of the [workflow](../references/workflow.md). Write it in the user's lan
 
 - **Effect id / clip / revision:**
 - **Existing effect:** none, or where it lives in the game and whether this brief revises or rebuilds it
-- **Route:** R1 generated reference · R2 supplied footage · R3 no reference
+- **Route:** R1 generated or hand-painted reference · R2 supplied footage · R3 no reference
 - **Scope:** what this assignment changes, and what it must not change (damage, motion, audio mix, shading, other effects)
 
 ## What the player reads
@@ -53,9 +53,13 @@ The targets known now: frame rate and the device it will be measured on. Draw ca
 
 The three to five clip frames to capture as stills, and the two cameras.
 
-## Generation plan (R1 only)
+## Tool choice
 
-The image route and video route found on this machine today, per [generated reference](../references/generated-reference.md), the number of outputs per round and the expected cost or quota. Nothing runs before the user approves that specific run.
+Use the [source table](../references/vfx-sources.md). Name the live technique, procedural-only constraint if any, local alternative, primary failure and acceptance test. Mark unverified capabilities.
+
+## Reference plan (R1 only)
+
+The approved still and clip tools, local or hosted, per [generated reference](../references/generated-reference.md), the number of outputs per round and the expected cost or quota. List files leaving the machine, provider, settings, unit rate, total and approval status. Wait for specific permission before each upload or generation.
 
 ## Open questions
 

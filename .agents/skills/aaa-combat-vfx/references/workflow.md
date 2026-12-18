@@ -16,11 +16,11 @@ First decide what the request is.
 
 When the user asks to make the effect of a move that already has one in the game, say so at the top of the brief and ask whether to revise it or rebuild it. In a rebuild the old effect stays in the game until step 12.
 
-Choose one reference route in the brief. Change it only with the user's agreement.
+Use the [tool decision table](vfx-sources.md) to choose a reference route and a separate real-time technique in the brief. Change it only with the user's agreement.
 
 | Route | Use when | Steps |
 | --- | --- | --- |
-| R1 · Generated reference | The target must be new, an image route and a video route are available and the user approves each run | 00–12 |
+| R1 · Generated or hand-painted reference | The target must be new, an image route and a video route are available and the user approves each run | 00–12 |
 | R2 · Supplied footage | The user provides a recording, or the project already holds footage the user approved for this move | 00, 01, 04–12. Run 04 with [reference matching](reference-matching.md). Take size, coverage and timing from the footage. Keep names, characters, patterns and hit frames original |
 | R3 · No reference | The user wants no reference, or generation is not approved | 00, 04–12. 00 adds a written shot description and a beat table |
 
@@ -50,7 +50,7 @@ When more than one route fits, propose one in the brief and ask. Numbers the use
 | --- | --- | --- | --- |
 | 00 · Brief | Fill the [brief template](../assets/brief.template.md): what the player must see first, where, and when it stops being true; the protected cue; key frames from the kit the game runs; palette roles; budget; route; scope. Find the generation routes if R1. Resolve conflicts with the kit first. | `brief.md`, `log.md` | The brief itself, the frame table and the open questions. |
 | 01 · Clean take | Run `capture.mjs` for the approved clip, per [generated reference](generated-reference.md): effects off, HUD hidden, audio muted, once from the gameplay camera and once from a fixed design camera. Export the key poses. Take the current effect's draw calls as the baseline if one exists. Check the poses against the kit frames. | `clean.mp4`, `camera.json`, `capture.json`, `pose-<frame>.png`, `old.mp4`, the same with `design-`, `baseline.md` | Pose stills with their frame numbers, both camera views and the baseline numbers. |
-| 02 · Keyframes | Paint the effect over each key pose with the image route, three or four directions per pose. Reject frames that change the character, camera or arena. Get approval for the run before generating. | `keys/<frame>-<a..d>.png`, `keys.md` | A sheet per pose with the clean still beside its variants, and the rejected ones with reasons. The user picks a direction. |
+| 02 · Keyframes | Paint the effect over each key pose with the image route, one direction first, with more only on request. Reject frames that change the character, camera or arena. Get approval for the run before generating. | `keys/<frame>-<a..d>.png`, `keys.md` | A sheet per pose with the clean still beside its variants, and the rejected ones with reasons. The user picks a direction. |
 | 03 · Reference clip | Join the chosen keyframes with the video route. Review at speed and around each accent. At most three rounds. Get approval for each run. | `ref.mp4`, `ref.md` | The clip, an accent sheet beside the clean poses, and what is still wrong. The user accepts it as the target. |
 | 04 · Breakdown | Split the target into layers. Record birth, peak and end, size in character heights, coverage, palette role, image points, depth constraint and evidence per the [effect spec](effect-spec.md). Measure the target with `measure.mjs` where it can be measured. `spec-check.mjs` exits 0. | `spec.json`, `target-measure.json` | The layer table, the annotated hero frame and every value marked inferred. |
 | 05 · Blockout | Build every layer as an unlit silhouette, written as a function of the frame. View at gameplay distance. Overlay on the target at each accent. `seek-check.mjs` exits 0, or the character's own VFX test passes when the effect uses the character's toolbox. | effect source, `block-<frame>.png` | Blockout beside the target at each accent, at gameplay distance, plus one orbit of the hero frame. |
@@ -86,7 +86,7 @@ An effect made before this workflow has no `spec.json`, clean take or log. Revis
 
 ## Rules that hold at every step
 
-- **Generation needs approval per run.** This covers each image or video run, paid per call or drawn from a subscription quota. Before asking, state the route, the number of outputs and the expected cost or quota. A chosen route is not an approval to spend. Reading an account, a model list or a quote spends nothing and needs no approval.
+- **Apply the [upload and spending gate](vfx-sources.md) per operation.** This covers each image or video run, paid per call or drawn from a subscription quota. Before asking, state the route, the number of outputs and the expected cost or quota. A chosen route is not an approval to spend. Use a read-only capability or price check only when known to be free and within scope.
 - **Footage stays out of the game.** Keyframes and clips live under `work/vfx-ref/`. The shipped effect uses geometry, shaders and generated noise. Check the asset requests of the standalone effect.
 - **Gameplay stays with the kit.** The kit is what the game runs: `src/<character>/kit.ts` and its clip table. Copies under `work/` are background; where they disagree, the shipped values win and the brief lists the difference. Contact frames, cancel points and power come from the kit. When the clip disagrees, fix the frame table or regenerate. Never move a hit to suit a picture.
 - **One view gives no depth.** Give each layer one constraint from [reference matching](reference-matching.md): weapon socket, ground, target frame, host path or a fixed distance.
