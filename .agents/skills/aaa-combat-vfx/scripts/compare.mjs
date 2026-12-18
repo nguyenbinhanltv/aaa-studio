@@ -1,6 +1,9 @@
 // Step 10 of references/workflow.md: the split movie (target left, real-time right), the accent sheet and the error table.
 // Usage: node compare.mjs --spec spec.json --ref ref.mp4 --take take.mp4 --out <dir>
 //          [--measure take-measure.json] [--take-lead 0] [--height 540] [--dry-run]
+//        node compare.mjs --spec spec.json --measure take-measure.json --out <dir>      table only, for a spec without a target
+//        node compare.mjs --strip before,after --dir <folder> --frames 23,27,31 [--out strip.png] [--height 270]
+// The strip puts the stills <name>-<frame>.png of capture.mjs in one row per name and one column per frame.
 // The take must be captured at the spec's fps. --take-lead is the number of video frames before clip frame 0.
 // The target is retimed through reference.map, so clip frame f of both halves sits on output frame f.
 // Exit 0: done, 1: ffmpeg failed, 2: bad input.
@@ -61,15 +64,41 @@ export function markdown(spec, rows) {
   return lines.join("\n") + "\n";
 }
 
+/** ffmpeg arguments for a sheet of stills: one row per name, one column per frame, from <dir>/<name>-<frame>.png. */
+export function strip(dir, names, frames, out, height = 270) {
+  const inputs = names.flatMap((n) => frames.flatMap((f) => ["-i", join(dir, n + "-" + f + ".png")]));
+  const cols = frames.length, cell = (r, c) => r * cols + c;
+  const stack = (kind, labels, to) => (labels.length > 1 ? labels.join("") + kind + "=inputs=" + labels.length : labels[0] + "null") + to;
+  const graph = [
+    ...names.flatMap((_, r) => frames.map((_, c) => `[${cell(r, c)}:v]scale=-2:${height}[s${cell(r, c)}]`)),
+    ...names.map((_, r) => stack("hstack", frames.map((_, c) => `[s${cell(r, c)}]`), `[r${r}]`)),
+    stack("vstack", names.map((_, r) => `[r${r}]`), "[v]"),
+  ].join(";");
+  return [...inputs, "-filter_complex", graph, "-map", "[v]", "-frames:v", "1", "-y", out];
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2), flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
     const need = (name) => flag(name) ?? (() => { throw Error("Missing " + name + ". Usage: node compare.mjs --spec spec.json --ref ref.mp4 --take take.mp4 --out <dir>"); })();
+    if (flag("--strip")) {
+      const dir = need("--dir"), names = flag("--strip").split(","), frames = need("--frames").split(",").map(Number), file = flag("--out") ?? join(dir, "strip.png");
+      const run = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...strip(dir, names, frames, file, +(flag("--height") ?? 270))], { stdio: "inherit" });
+      if (run.status !== 0) { process.exitCode = 1; throw Error("ffmpeg failed on " + file); }
+      console.log("Wrote " + file);
+      process.exit(0);
+    }
     const spec = JSON.parse(readFileSync(need("--spec"), "utf8"));
     const problems = check(spec).errors;
     if (problems.length) throw Error("Fix the spec first:\n" + problems.join("\n"));
-    if (spec.route === "R3") throw Error("Route R3 has no target clip to compare with");
     const out = need("--out");
+    if (!flag("--ref")) {
+      mkdirSync(out, { recursive: true });
+      writeFileSync(join(out, "compare.md"), markdown(spec, table(spec, JSON.parse(readFileSync(need("--measure"), "utf8")))));
+      console.log("Wrote " + join(out, "compare.md"));
+      process.exit(0);
+    }
+    if (spec.route === "R3") throw Error("Route R3 has no target clip: leave out --ref to write the table alone");
     const p = plan(spec, { ref: need("--ref"), take: need("--take"), out, lead: +(flag("--take-lead") ?? 0), height: +(flag("--height") ?? 540) });
     if (args.includes("--dry-run")) console.log(JSON.stringify(p, null, 2));
     else {

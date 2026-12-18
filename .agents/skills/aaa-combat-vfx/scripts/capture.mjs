@@ -5,10 +5,11 @@
 //     [--frames 14,27,66] [--pass both|clean|take] [--take-name take] [--distance 2.2] [--design "x,y,z,tx,ty,tz,fov"] [--no-video]
 //     [--config capture.json] [--port 5263] [--width 1280] [--height 720]
 // Writes clean.mp4, take.mp4, pose-<frame>.png, take-<frame>.png, camera.json and capture.json into --out. --take-name old
-// names the effect pass old.mp4 and old-<frame>.png, for the effect that is in the game before a rebuild. With --design the
+// names the effect pass old.mp4 and old-<frame>.png, for the effect that is in the game before a rebuild. capture.json keeps
+// one record per pass name, so a later pass under another name adds to it. camera.json follows the clean pass. With --design the
 // pictures come from that fixed world camera and every name gets the prefix design-. Headless and muted. It starts its own
 // server on --port and closes it. Exit 0: written, 1: the game or ffmpeg failed, 2: bad input.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -139,9 +140,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     if (record.clean && record.take && record.clean.clipFrame.join() !== record.take.clipFrame.join()) errors.push("The two passes did not play the same frames: the effect layer changes the game's timing, or the game is not deterministic");
     const base = record.clean ?? record.take, pickCam = byClipFrame(base.ticks, base.frames - 1).map((i, f) => ({ f, ...base.ticks[i].cam }));
-    writeFileSync(join(out, pre + "camera.json"), JSON.stringify({ space: "world", fps: 60, aspect: +(width / height).toFixed(4), width, height, fixed: !!design, character: flag("--character"), move: flag("--move"), state: base.state, distance, frames: pickCam }, null, 1) + "\n");
+    if (record.clean || !existsSync(join(out, pre + "camera.json"))) writeFileSync(join(out, pre + "camera.json"), JSON.stringify({ space: "world", fps: 60, aspect: +(width / height).toFixed(4), width, height, fixed: !!design, character: flag("--character"), move: flag("--move"), state: base.state, distance, frames: pickCam }, null, 1) + "\n");
     for (const r of Object.values(record)) { delete r.ticks; }
-    writeFileSync(join(out, pre + "capture.json"), JSON.stringify({ character: flag("--character"), move: flag("--move"), distance, width, height, errors, ...record }, null, 1) + "\n");
+    const recFile = join(out, pre + "capture.json");
+    let done = {};
+    try { const old = JSON.parse(readFileSync(recFile, "utf8")); if (old.character === flag("--character") && old.move === flag("--move")) done = old.passes ?? {}; } catch { /* first run in this folder */ }
+    for (const [pass, r] of Object.entries(record)) done[file(pass)] = { distance, errors, ...r };
+    writeFileSync(recFile, JSON.stringify({ character: flag("--character"), move: flag("--move"), width, height, passes: done }, null, 1) + "\n");
     console.log(JSON.stringify({ out, state: base.state, frames: base.frames, clean: record.clean && cost0(record.clean), take: record.take && cost0(record.take), errors }));
     failed = errors.length ? 1 : 0;
   } catch (error) {

@@ -106,6 +106,14 @@ console.log("Measure checks passed");
 
 // ---- Capture ----
 const { byClipFrame, dropped, cost } = await import("./capture.mjs");
+const { strip } = await import("./compare.mjs");
+{
+  const a = strip("d",["before","after"],[23,27],"d/strip.png",200), g = a[a.indexOf("-filter_complex")+1];
+  assert.equal(a.filter(x=>x === "-i").length,4);
+  assert(a[1].endsWith("before-23.png") && a[7].endsWith("after-27.png") && a.at(-1) === "d/strip.png");
+  assert(g.includes("[s0][s1]hstack=inputs=2[r0]") && g.includes("[r0][r1]vstack=inputs=2[v]") && g.includes("scale=-2:200"));
+  const one = strip("d",["after"],[27],"o.png"); assert(one[one.indexOf("-filter_complex")+1].endsWith("[s0]null[r0];[r0]null[v]"));
+}
 {
   // ticks 3 and 4 repeat clip frame 3 (hit-stop); tick 7 jumps from 5 to 7
   const ticks = [0,1,2,3,3,3,4,5,7,8].map((f,i)=>({f,calls:100+i,tris:10*i}));
