@@ -239,10 +239,17 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   const r0 = new T.Quaternion(), r1 = new T.Quaternion(), r2 = new T.Quaternion(), u = new T.Vector3(), w = new T.Vector3()
   let ikT = 0
   const acos = (x: number) => Math.acos(T.MathUtils.clamp(x, -1, 1))
+  const SOFT = 0.95
   function twoJoint(target: T.Vector3) {
     upper!.getWorldPosition(va); fore!.getWorldPosition(vb); hand!.getWorldPosition(vc)
     const lab = vb.distanceTo(va), lcb = vb.distanceTo(vc)
-    const lat = T.MathUtils.clamp(target.distanceTo(va), 1e-4, lab + lcb - 1e-4)
+    // Soft reach: past SOFT of full length the reach eases toward full length instead of locking the arm
+    // straight, so a target just out of reach no longer pins it and snaps it bent again once back in reach
+    // (Sword_Flight_Loop into Ephemeral_1 held it straight 80 ms then bent it 41 deg in a frame, 045-soft-ik).
+    const reach = lab + lcb, da = SOFT * reach, sp = reach - da
+    let lat = Math.max(target.distanceTo(va), 1e-4)
+    if (lat > da) lat = da + sp * (1 - Math.exp(-(lat - da) / sp))
+    lat = Math.min(lat, reach - 1e-4)
     const ac = u.subVectors(vc, va).normalize(), ab = w.subVectors(vb, va).normalize()
     const ac_ab_0 = acos(ac.dot(ab))
     const ba_bc_0 = acos(vt.subVectors(va, vb).normalize().dot(ax1.subVectors(vc, vb).normalize()))
