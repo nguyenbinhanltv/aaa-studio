@@ -925,6 +925,9 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
     moteFade = 0
     motes.visible = false
     hasPrevHero = false
+    // Nothing is left on screen, so the clock its swords and runes shimmer on starts again: the studio replays a move
+    // the same.
+    timeU.value = 0
   }
 
   function warm(on: boolean) {

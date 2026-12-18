@@ -251,8 +251,9 @@ try {
       const same = r.runs.changed <= 2 * floor + 0.002
       report.replay.push({ item: id, ...r, floor, same })
     }
-    // Rin's E replays the same: the check can say yes (the others are findings, STUDIO_LOOP_LOG.md loop 7).
-    assert(report.replay.find((r) => r.item === 'rin' && r.id === 'E').same, 'Rin E is not the same twice')
+    // All six replay the same since post-plan loop 5 (STUDIO_LOOP_LOG.md), each entry starting from the same state;
+    // the entries that still differ are listed there.
+    for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 
   // ---- Loop 8: the full fight from the studio ----

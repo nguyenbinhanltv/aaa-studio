@@ -1,9 +1,12 @@
 // The studio's replay check: does a move look the same every time it is played? In fixed-step mode each drawn frame
 // moves the game by exactly 1/60 s, whatever the real frame took; after `frames` steps the game holds still and the
-// picture is captured (downscaled). Two runs of the same move are compared pixel by pixel. What differs comes from
-// randomness or real-time clocks in the effects, or from the camera still settling.
+// picture is captured (downscaled). Two runs of the same move are compared pixel by pixel. The camera comes to rest on
+// the held pose, so what differs comes from randomness, or from clocks in the effects that do not start from the same
+// value each run.
 // Plan: STUDIO_PLAN.md, loop 7.
 const STEP = 1 / 60;
+// The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
+const HOLD = 1;
 const W = 320,
   H = 180;
 
@@ -107,9 +110,11 @@ export function studioReplay(canvas: HTMLCanvasElement) {
       return left !== null;
     },
     /** The studio camera's time this frame: the fixed step while a run plays, so it eases the same way every run
-     *  (the game gives it the wall clock when its own time stops, as in hit-stop); real time otherwise. */
+     *  (the game gives it the wall clock when its own time stops, as in hit-stop); a whole second a frame while the run
+     *  is held, so it comes to rest on the held pose before the picture, however long those frames took; real time
+     *  otherwise. */
     camera(dt: number) {
-      return stepping ? STEP : dt;
+      return stepping ? STEP : left !== null ? HOLD : dt;
     },
   };
 }

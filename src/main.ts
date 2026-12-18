@@ -1921,6 +1921,12 @@ async function start() {
             pos.set(0, 0, 3.4);
             hero.rotation.y = S.heading = PI;
             studioAnchor.copy(pos);
+            // The camera's shake from the last hit ends, and its jitter starts at the same phase: it is a sine of `clock`,
+            // the time since the page opened, so a replay run would otherwise shake at a different phase each time.
+            kickX.reset();
+            kickY.reset();
+            fovKick.reset();
+            trauma = clock = 0;
           },
           preview,
           view(frame, each) {
@@ -2036,7 +2042,12 @@ async function start() {
               const d = tmp.subVectors(pos, target).setY(0);
               if (d.lengthSq() < 0.01) d.set(0, 0, 1);
               studioSpot.copy(target).addScaledVector(d.normalize(), 12);
-            } else if (S.test) toggleTest();
+            } else {
+              // A fighter's moves land on the construct, as when the studio opened, not on the last boss looked at:
+              // Suhsin left selected kept floating and shedding embers into every later entry.
+              if (fox && fox.selected !== "tacet") fox.select("tacet");
+              if (S.test) toggleTest();
+            }
           },
           attack(parryIt: boolean) {
             S.parry = parryIt;

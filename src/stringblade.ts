@@ -1494,6 +1494,13 @@ void main(){
     snap() {
       snapped = true
     },
+    /** The studio: `name` now, from its first frame, snapped. Her idle loops on between entries and a move can end in
+     *  another clip (Heavy Stringblade in flight), so a move would otherwise blend in from a different pose each time. */
+    restart(name: QClipName) {
+      playClip(name, 0, activeSerial, 0)
+      if (activeLayer) activeLayer.action.time = 0
+      snapped = true
+    },
     warm,
     portrait,
     hilt: blades.hilt,

@@ -436,6 +436,12 @@ export function team(
     arts.reset()
     xianxia.clear()
     swarm.clear()
+    // Clocks of her own from 0, so a replay run draws them the same every time: the dash lines' dashes, and `time`,
+    // which bobs her flight height and turns the halo.
+    dashLinesMat.uniforms.k.value = dashLinesMat.uniforms.t.value = 0
+    dashLines.visible = false
+    time = 0
+    avatar.restart(idleClipNow())
   }
 
   function launch() {
