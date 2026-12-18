@@ -631,5 +631,16 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     list.forEach((o, i) => { if (legs[i] && o !== hips) shownQ[i].copy(o.quaternion) })
   }
 
-  return { model, sync, mixer, hilt, tip, ghost, face, small, lock }
+  // Whether the new jian is in her hand now: the GLB's extras.sword ranges (three keeps them as
+  // clip.userData.sword) of the clip that weighs most. src/flysword.ts draws its trail only then.
+  function held() {
+    let best: T.AnimationAction | null = null, bw = 0.5
+    for (const { to } of pairs) { const w = to.getEffectiveWeight(); if (w > bw) { bw = w; best = to } }
+    if (!best) return false
+    const r = clips.get(best.getClip().name)?.userData.sword as [number, number, string][] | undefined
+    const t = best.time
+    return !!r?.some(([a, b, k]) => k === 'hand' && t >= a + 0.02 && t <= b - 0.02)
+  }
+
+  return { model, sync, mixer, hilt, tip, ghost, face, small, lock, held }
 }

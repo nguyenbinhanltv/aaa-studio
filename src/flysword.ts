@@ -86,6 +86,9 @@ export function flySword(o: {
   swarm?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null
   /** Where formations gather, if not the rig's own `halo_anchor` (the new Qingxiao's body, src/frostblade.ts). */
   anchor?: T.Object3D | null
+  /** A jian swung in her hand (the new Qingxiao's, src/frostblade.ts): its trail is drawn while `on()`
+   *  and the flying sword is not out. Its blade runs along its own Y like the dressed jian's. */
+  held?: { blade: T.Object3D; on: () => boolean } | null
 }) {
   const ctrl = o.rig.getObjectByName('sword_ctrl')
   const socket = o.rig.getObjectByName('weapon_socket')
@@ -262,6 +265,7 @@ void main() {
   const sB = new T.Vector3()
   const lastTip = new T.Vector3()
   let hasPrev = false
+  let trailSrc: T.Object3D | null = null
 
   /** Add SUB samples between last frame's blade pose and this one's. */
   function sampleTrail(dt: number, mesh: T.Object3D, lo: number, hi: number, strength: number) {
@@ -447,12 +451,19 @@ void main() {
     const shadow = vis > 0.5
     for (const m of meshes) m.castShadow = shadow
 
-    // The trail of whichever blade is out.
+    // The trail of whichever blade is out, else of the one in her hand.
     const leading = !!lead?.visible
     const blade = leading ? lead : o.jian
-    if (blade && vis > 0.05) {
-      blade.updateMatrixWorld()
-      sampleTrail(dt, blade, leading ? LEAD_HILT : JIAN_HILT, leading ? LEAD_TIP : JIAN_TIP, Math.min(1, vis * 1.4))
+    const src = blade && vis > 0.05 ? blade : o.held?.on() ? o.held.blade : null
+    // A new source starts its own streak (no bridge from the last blade); what was drawn fades out.
+    if (src !== trailSrc) { hasPrev = false; trailSrc = src }
+    if (src) {
+      src.updateMatrixWorld()
+      if (src === blade) sampleTrail(dt, blade, leading ? LEAD_HILT : JIAN_HILT, leading ? LEAD_TIP : JIAN_TIP, Math.min(1, vis * 1.4))
+      else sampleTrail(dt, src, JIAN_HILT, JIAN_TIP, 1)
+    } else if (o.held && count) {
+      // the new Qingxiao: a swing's streak fades out after the jian leaves her hand (the old rig clears it)
+      for (const r of ring) r.age += dt
     } else clearTrail()
     writeTrail()
   }
