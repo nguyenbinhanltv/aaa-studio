@@ -44,10 +44,11 @@ for (const n of [
     assert(key in mesh.primitives[0].attributes);
 }
 for (const file of ["havoc_ink", "impact_burst", "frequency_arcs", "energy_slash"]) {
-  const png = asset("vfx/flipbook_" + file + ".png");
-  assert.equal(png.toString("ascii", 1, 4), "PNG");
-  assert.equal(png.readUInt32BE(16), 1024);
-  assert.equal(png.readUInt32BE(20), 1024);
+  // The game loads the lossless WebP (the PNG sources are in assets/raw/vfx). VP8L header: 14 bits each of width - 1 and height - 1.
+  const webp = asset("vfx/flipbook_" + file + ".webp");
+  assert.equal(webp.toString("ascii", 8, 16), "WEBPVP8L");
+  assert.equal(1 + (webp[21] | ((webp[22] & 0x3f) << 8)), 1024);
+  assert.equal(1 + ((webp[22] >> 6) | (webp[23] << 2) | ((webp[24] & 0x0f) << 10)), 1024);
 }
 console.log("Combat assets passed", {
   actions: rin.animations.length,

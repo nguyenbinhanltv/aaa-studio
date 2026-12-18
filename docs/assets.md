@@ -20,7 +20,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
-Also included are the flipbooks in `public/assets/vfx/`, four music tracks in `public/assets/bgm/`.
+Also included are the flipbooks in `public/assets/vfx/` (lossless WebP; their PNG sources are in `assets/raw/vfx/`, outside git and the build) and four music tracks in `public/assets/bgm/`.
 
 ## Models not in git
 
@@ -49,7 +49,8 @@ These write into `public/assets/` as soon as they run, and some are older than t
 | Script | Writes | Current? |
 |---|---|---|
 | `tools/blender/cam_rig.py` | `cinematics.glb` | yes |
-| `tools/blender/vfx_kit.py`, `tools/bake_flipbooks.py` | `public/assets/vfx/` | yes |
+| `tools/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
+| `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then the WebP into `public/assets/vfx/` | yes |
 | `tools/blender/sanctuary.py` | `crowns.json` and the PNG maps; the model goes to `work/sanctuary.glb` | yes |
 | `tools/blender/qingxiao.py` | event files unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
 | `tools/blender/weapons_tripo.py` | `public/assets/weapons/` | **no**, replaced by the steps below; `jian_v2.py` still imports its helpers |

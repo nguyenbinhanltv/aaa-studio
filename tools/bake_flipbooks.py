@@ -6,7 +6,7 @@ from PIL import Image
 from pathlib import Path
 from math import tau
 
-out=Path(__file__).resolve().parents[1]/'public/assets/vfx'
+out=Path(__file__).resolve().parents[1]/'assets/raw/vfx'  # sources; tools/optimize-assets.mjs makes the WebP the game loads
 out.mkdir(parents=True,exist_ok=True)
 N=256
 v,u=(np.indices((N,N),dtype='float32')+.5)/N

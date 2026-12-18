@@ -28,6 +28,6 @@ Rin’s effect timing follows the clip in `src/rin04/vfx/stage.ts`. Qingxiao use
 
 ## Baked sources
 
-`tools/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is flow, COLOR_0 edge coverage). `tools/bake_flipbooks.py` paints the four 4×4 atlases (R energy, G opacity, B erosion) and the ripple normal. Both are deterministic and write straight into `public/assets/vfx/`. The game loads the lossless WebP copies made by `tools/optimize-assets.mjs`.
+`tools/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is flow, COLOR_0 edge coverage). `tools/bake_flipbooks.py` paints the four 4×4 atlases (R energy, G opacity, B erosion) and the ripple normal. Both are deterministic. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, and `node tools/optimize-assets.mjs vfx/` makes the lossless WebP copies the game loads.
 
 Work notes of the last VFX round, with what is still weaker than the reference videos: `work/vfx-loop/BACKLOG.md`.
