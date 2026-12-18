@@ -1,11 +1,17 @@
 ---
 name: aaa-combat-vfx
-description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
+description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, quy trình làm VFX từng bước, keyframe và video tham khảo, dựng lại real-time, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
 ---
 
 # AAA Combat VFX
 
 Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved model and motion handoffs. Follow the [socket and playback rules](references/motion-vfx.md) and [effect review](references/effect-review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) for action timing, rigging or choreography. For internet-only research use external evidence and avoid project analysis.
+
+## Production contract
+
+For production, revisions and handoff of an effect, read the [13-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Each image or video generation run, paid or drawn from a quota, needs its own approval, with the count and cost stated first. Apply this rule over any shorter examples below.
+
+For skill maintenance, questions and research, deliver the requested material without starting effect production.
 
 ## Start with the player's decision
 
@@ -13,10 +19,11 @@ For a skill-only upgrade, change the requested skill and validate it in isolatio
 
 State what the player should see first, where it happens and when it stops being true. Identify one competing cue that must remain visible. Choose the route matching the requested deliverable.
 
+- **Produce one effect end to end**. Follow the [standard workflow](#standard-workflow), one approved step at a time.
 - **Learn or continue research**. In this research context “Tiếp tục” resumes the [research cycle](#research-cycle). Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Keep the deliverable within the skill.
-- **Match footage or adapt a screen-space study to 3D**. Use [reference matching](references/reference-matching.md). Distinguish visible motion, inferred depth and confirmed gameplay. For procedural-only requests keep source imagery out of the render path. Report timing, silhouette and spatial errors separately.
+- **Match footage or adapt a screen-space study to 3D**. Use [reference matching](references/reference-matching.md). When the target must be original, make it from the clean take with [generated reference](references/generated-reference.md). Distinguish visible motion, inferred depth and confirmed gameplay. For procedural-only requests keep source imagery out of the render path. Report timing, silhouette and spatial errors separately.
 - **Design**. Map the eye path and gameplay states before selecting techniques. Use the [worked example](references/critique.md#worked-example) as a reasoning pattern. Present only the requested stage.
-- **Review or revise**. Use [visual diagnosis](references/critique.md) to locate the earliest failed cue. Change one cause, compare at speed and use [verification](references/verification.md) for timing and cost. With no frames, describe hypotheses and tests only.
+- **Review or revise**. Use [visual diagnosis](references/critique.md) to locate the earliest failed cue. Change one cause, compare at speed and use [verification](references/verification.md) for timing and cost. When you have no frames and cannot capture any, describe hypotheses and tests only. For a change to an effect already in the game follow [revising an existing effect](references/workflow.md#revising-an-existing-effect).
 - **Implement**. Confirm renderer, scene units, effect owner, phase, hit authority and anchors. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.
 
 ## Research cycle
@@ -26,12 +33,21 @@ State what the player should see first, where it happens and when it stops being
 3. Translate into an original Three.js/WebGL2 exercise with controls, competing choices, failure tests and cost tradeoffs. Validate fragile parts outside the project when feasible. Record the test conditions, artistic unknowns and the next open question.
 4. Correct conflicting guidance, link focused references here, validate only the skill and report the changed files, sources, results and limits in Vietnamese. Keep game files, runtime libraries and UI untouched.
 
-## Production loop
+## Standard workflow
 
-1. Mark anticipation, motion, confirmed impact, secondary detail and dissipation against the approved action. For each selected layer specify owner, trigger, clock, space, end condition and reduced-cost equivalent. Distinguish misses, blocks and cancels.
-2. Block an unlit silhouette at gameplay distance and confirm boundaries. Add material motion, then particles, then optional post effects. Never hide weak targeting with a flash.
+Steps 00–12: brief, clean take, keyframes, reference clip, breakdown, blockout, material motion, particles, light and post, outcomes, compare, performance, integration. Choose the reference route in the brief: R1 generated reference, R2 supplied footage, R3 no reference. A change to an effect already in the game is a revision with one preview and one approval. The [workflow](references/workflow.md) lists each step's files and required preview.
+
+- 00–03 settle the target cheaply. Fill the [brief](assets/brief.template.md), capture a clean take, paint the effect over its key poses and join the approved keyframes into a clip, per [generated reference](references/generated-reference.md). Generated frames never enter the game.
+- 04 writes the [effect spec](references/effect-spec.md). [spec-check](scripts/spec-check.mjs) and [measure](scripts/measure.mjs) supply the checks and numbers.
+- 05–09 build the effect as a function of the clip frame per [frame authoring](references/frame-authoring.md). [seek-check](scripts/seek-check.mjs) must pass, or the character's own VFX test when the effect uses the character's toolbox.
+- 10–12 [compare](scripts/compare.mjs) with the target, measure cost and integrate per [verification](references/verification.md). Contact frames always come from the move's kit.
+
+Within the steps:
+
+1. At 00 and 04 mark anticipation, motion, confirmed impact, secondary detail and dissipation against the approved action. For each selected layer specify owner, trigger, clock, space, end condition and reduced-cost equivalent. Distinguish misses, blocks and cancels.
+2. At 05 block an unlit silhouette at gameplay distance and confirm boundaries. Add material motion at 06, then particles at 07, then optional post effects at 08. Never hide weak targeting with a flash.
 3. For an actual preview deliver a matched clean and VFX take plus a beat sheet. For timing traces run the [audit](scripts/audit.mjs) using the [sample format](assets/trace.json). For a plan only, describe the tests without claiming a render.
-4. Test interruptions, repeated casts, target loss, frame skips, crowded scenes and restoration. Report actual device, clocks, effect cost and untested conditions. Keep game tests silent and clean up opened tabs and servers.
+4. At 09 and 11 test interruptions, repeated casts, target loss, frame skips, crowded scenes and restoration. Report actual device, clocks, effect cost and untested conditions. Keep game tests silent and clean up opened tabs and servers.
 
 ## Look up techniques as needed
 

@@ -1,0 +1,62 @@
+# VFX brief · [character] · [move]
+
+Step 00 of the [workflow](../references/workflow.md). Write it in the user's language. One page.
+
+- **Effect id / clip / revision:**
+- **Existing effect:** none, or where it lives in the game and whether this brief revises or rebuilds it
+- **Route:** R1 generated reference · R2 supplied footage · R3 no reference
+- **Scope:** what this assignment changes, and what it must not change (damage, motion, audio mix, shading, other effects)
+
+## What the player reads
+
+1. **First:** the one thing the player must see first, where it is, and when it stops being true.
+2. **Protected cue:** the competing signal that must stay readable (enemy warning, the character's pose, the target's silhouette).
+3. **Outcomes:** what differs on hit, miss and cancel, and on block when this character's stage has one. Name the outcomes that do not exist for this move.
+
+## Frames from the kit
+
+| Frame | Time | What happens | Source |
+| ---: | ---: | --- | --- |
+| | | clip starts | clip table |
+| | | the swing starts | kit |
+| | | each contact, with power and hit-stop | kit |
+| | | the next move may start | kit |
+| | | clip ends | clip table |
+
+Use the fields of the kit the game runs (`src/<character>/kit.ts` and its clip table) with their own meaning, and add rows for the fields this kit has. Copies of the kit under `work/` are background: where they disagree, the shipped values go in the table and the difference goes in the open questions. Give the clip frame rate, clip length and cancel window. Name any frame the brief wants that the kit does not define. Read it from the clip at step 01 or ask for it. Do not invent it.
+
+## Shot description
+
+Three to five sentences: what builds, what travels, what lands, what is left behind. Shape language taken from this character's own design. No reference to another game's characters or abilities.
+
+## Palette roles
+
+| Role | Theme key or constant | Used for |
+| --- | --- | --- |
+| core | | |
+| body | | |
+| rim | | |
+| dark underlayer | | |
+
+Use a key of `src/theme.ts`, or the colour constant the character's effects already use when the theme has no palette for the character. No new colour values here.
+
+## Layers expected
+
+| Layer | Beat | Space | Anchor | Ends when |
+| --- | --- | --- | --- | --- |
+
+## Budget
+
+The targets known now: frame rate and the device it will be measured on. Draw calls, instances and peak screen coverage come from the baseline at step 01 unless the user sets them. Write "from baseline" until then.
+
+## Key poses for step 01
+
+The three to five clip frames to capture as stills, and the two cameras.
+
+## Generation plan (R1 only)
+
+The image route and video route found on this machine today, per [generated reference](../references/generated-reference.md), the number of outputs per round and the expected cost or quota. Nothing runs before the user approves that specific run.
+
+## Open questions
+
+Each one phrased so a single answer settles it.

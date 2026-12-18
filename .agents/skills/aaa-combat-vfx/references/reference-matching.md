@@ -12,6 +12,10 @@ Choose the requested outcome first. A fixed camera study can use screen coordina
 
 For a procedural-only request, retain editable paths, timing curves, size, orientation and palette roles. Keep footage and derived image layers outside the renderer. Avoid dense per-pixel data disguised as geometry. Verify the standalone effect with the recording absent, and inspect asset requests and shader inputs. Generated noise, depth buffers and host textures depend on the requested scope. A procedural-only effect does not inherently require zero textures.
 
+## Generated targets
+
+When the target was painted over a clean take and joined into a clip per [generated reference](generated-reference.md), the camera, the picture rectangle and the character's scale are on record. Skip camera fitting and use `camera.json` in the calibration below. The rest still applies: the clip is one view, generated motion can drift between keyframes and a bright frame is not a contact. Track against the poses of the clean take, convert frames with `reference.map` from the [effect spec](effect-spec.md) and label every distance along the view ray as inferred.
+
 ## Choose the constraint that supplies depth
 
 | Cue | Construction | Decisive check |

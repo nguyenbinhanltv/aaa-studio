@@ -17,6 +17,25 @@ For a real capture replace the sample path with a UTF-8 JSON trace. Use one mono
 - open and close describe tracked resource leases. Use an individual layer string per concurrent lease. A close may follow exit for a fading tail. The checker detects outstanding leases at trace end, not silent GPU leaks or an excessively long but closed tail.
 - Report individual delays. A logged spawn time measures scheduling only. To measure presentation use observed visible-frame timestamps. This script neither captures game events nor verifies shader output.
 
+## Spec, seek, measure and compare
+
+Run these for an effect built with the [workflow](workflow.md). Exit codes match the audit: 0 consistent, 1 problems found or a tool failed, 2 unreadable input.
+
+```powershell
+$d = ".agents/skills/aaa-combat-vfx"
+node "$d/scripts/spec-check.mjs" spec.json
+node "$d/scripts/seek-check.mjs" effect.mjs
+node "$d/scripts/measure.mjs" --spec spec.json --clean clean.mp4 --take take.mp4 --out take-measure.json
+node "$d/scripts/compare.mjs" --spec spec.json --ref ref.mp4 --take take.mp4 --out compare --measure take-measure.json
+```
+
+- spec-check runs at step 04. It checks frame order, beats, depth constraints, outcomes and the coverage budget. It cannot judge the design.
+- seek-check runs from step 05. It draws every frame for hit, miss and cancel, revisits frames in both directions and compares a cold jump with playing up to the frame. It needs no GPU and cannot see shader output.
+- measure reads what the effect adds to the clean take, per layer, inside the layer's `region`: first, peak and last frame above a fifth of the peak, coverage, and the long side of the bounding box in character heights at the target's distance. Use `--mode diff` for dark layers and `--target` for the reference clip. A generated clip repaints the whole picture, so its numbers are rough: confirm them on the frames. Layers that share a window are reported as `shared` and measured together. Thickness is not measured.
+- compare runs at step 10. Capture the take from the recorded camera at the spec's frame rate with the HUD hidden. The target is retimed through `reference.map`, so both halves show the same clip frame. Report per layer the timing error in frames and the length and coverage ratios. Show the accent sheet beside the numbers. Never merge them into one score.
+- Freeze at the hero frame and orbit to at least four positions, one of them low. A generated target has a single view, so the orbit is the only evidence of depth.
+- After warm-up, count the programs compiled during a fight. The expected number is zero.
+
 ## Compare matched renders
 
 Use identical camera, resolution, light, seed, hardware and simulation history. Replay from entry for stateful effects. Compare clean, core only, complete and reduced effects at the same input times. Inspect two frames on each side of release, contact and exit as well as normal-speed playback. Review whether warnings, pose and contact remain legible on bright and dark backgrounds. Check reduced motion and rapid recasts. Record any whiteout or flicker by time and affected region. A screenshot difference alone cannot establish readability or flash safety.
