@@ -7,8 +7,6 @@ import { studioNotes } from './tools/vite-studio-notes' // studio-3
 const VIRTUAL_AUDIO_ID = 'virtual:combat-audio-files'
 const RESOLVED_VIRTUAL_AUDIO_ID = '\0' + VIRTUAL_AUDIO_ID
 const AUDIO_EXTS = new Set(['.ogg', '.mp3', '.wav'])
-// Folders of recorded sound effects that the game no longer plays.
-const UNSHIPPED = [resolve('public/assets/audio'), resolve('public/assets/sfx')]
 
 function scanAudioFolders(): Record<string, string[]> {
   const map: Record<string, string[]> = {}
@@ -95,7 +93,6 @@ function combatAudioDiscovery(): Plugin {
 }
 
 export default defineConfig({
-  // Sound effects are procedural: recordings left in public/assets are not shipped.
   plugins: [
     studioRoute(), // studio-1
     studioNotes(), // studio-3
@@ -104,10 +101,7 @@ export default defineConfig({
       name: 'combat-assets',
       apply: 'build',
       writeBundle({ dir }) {
-        cpSync('public', dir!, {
-          recursive: true,
-          filter: (path) => !UNSHIPPED.includes(resolve(path)),
-        })
+        cpSync('public', dir!, { recursive: true })
       },
     },
   ],
