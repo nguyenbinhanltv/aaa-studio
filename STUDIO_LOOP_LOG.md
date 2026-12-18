@@ -40,3 +40,15 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Numbers:** Rin: 35 skinned meshes, 36 blendshapes over 11 meshes, 6 sockets. Xiao: 78 skinned meshes, 25 blendshapes on `LFace`, 4 sockets.
 - **Debt:** the heat map ignores custom vertex shaders (cloth or wind displacement in a body material), so a few panels of Rin's cloak show through. A held blendshape is let go when the item changes.
 - **Status:** passed.
+
+## Loop 4: motion lab (Animation Lab)
+
+- **Goal:** measure foot-skate and root travel per clip, in batch, with a graph and a trail in the scene.
+- **Changed:** `src/studio/motion.ts`, a "Chuyển động" section in the Lab drawer ("● Đo clip này", "▶ Quét tất cả", "Vết" for the root path and planted frames, "Xóa"), a foot-height graph (plant band, slides over 0.3 m/s marked), `timeline.still` getter in `src/studio/timeline.ts`, `rig.bones()`. `window.__studio.motion`.
+- **Rule:** a foot is planted when its lower point (ankle or toe) is within 2.5 cm of its lowest in the clip, moves vertically under 0.3 m/s (the game's own foot-lock rule, `src/rin04/player.ts`) and is within 20 cm of the fighter's ground point. "Slide" is planted travel as drawn; "skate" takes out the speed both planted feet share (the median planted velocity, column "mang"), which is the travel a clip drawn in place leaves out. The first 0.2 s (the blend from the stance before) is left out of clips longer than 0.6 s; the scan returns to the idle stance before each clip.
+- **Verified:** type-check, dead code; `node tests/studio-lab.mjs work/studio-lab motion` (161 s): feet found by name on both rigs; Rin 45 of 45 clips and Xiao 47 measured; idle slide and skate under 2 cm (Rin 0.6, Xiao 1.4); the run carries its feet (Rin 3.0 m/s, Xiao 4.7 m/s); the trail draws. Screenshots `work/studio-lab/shots/motion-*.jpg`.
+- **Found:**
+  - The Studio never moves Rin when a clip is played from the list, even with "Tại chỗ" off: her travel in `src/main.ts` (~line 1063) is keyed by gameplay pose names (`Combo_1`, …), not take ids (`A1`, `Dash`), and forward travel is clamped to the distance to the target. `docs/studio.md` says turning "Tại chỗ" off shows the travel. Left as is: the fix is in the fight loop other sessions are editing; the lab's "skate" works around it.
+  - Highest skate (cm, left/right): Rin `RS` 16.9/64.7, `T01` 0.8/23.3, `StepL` and `StepR` ~14–19, `IN` 15.1/18.9; Xiao `Run_Start` 23.6/7.0, `Dodge_Right` and `Dodge_Back` ~21, `Stringblade_1` 19.9/11.7, `Turn_Pivot_180` 17.9. Clips with travel in the game (dodges, steps, run start and stop) are likely lower in play, where the game moves the root and Rin's foot lock runs; these numbers are a shortlist to check, not a verdict.
+- **Debt:** the 20 cm floor check uses the fighter's ground point, so a clip that lifts the root (Xiao's flight) is judged against the lifted point. The median carry assumes one steady travel speed per clip.
+- **Status:** passed.

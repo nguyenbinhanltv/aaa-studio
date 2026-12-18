@@ -288,6 +288,10 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     get stopped() {
       return stopped;
     },
+    /** "Tại chỗ": the fighter is held where the clip started. */
+    get still() {
+      return still;
+    },
     get speed() {
       return speed;
     },

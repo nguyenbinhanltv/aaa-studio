@@ -344,6 +344,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       return i;
     },
     hold,
+    /** The first skeleton's bones (the body's). */
+    bones: () => (refresh(), bones()),
     /** A blendshape's value as last drawn. */
     value(mesh: string, shape: string) {
       const m = skins.find((s) => s.mesh.name === mesh)?.mesh;

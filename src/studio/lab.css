@@ -61,14 +61,17 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-#studio .lab-graph {
+/* The game styles every canvas as a full-screen layer (as studio.css says for the notes): not this one. */
+#studio canvas.lab-graph {
+  position: static;
   display: block;
   width: 100%;
   height: 120px;
   margin: 6px 0;
-  border: 1px solid var(--line);
+  border: 1px solid #ffffff24;
   border-radius: 6px;
-  background: #ffffff80;
+  background: #ffffff0d;
+  pointer-events: none;
 }
 #studio .lab-body select {
   max-width: 100%;

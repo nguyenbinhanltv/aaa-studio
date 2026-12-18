@@ -118,6 +118,41 @@ try {
     say('suhsin', JSON.stringify(boss.skeletons))
   }
 
+  // ---- Loop 4: motion lab ----
+  if (want('motion')) {
+    assert(await page.$('#studio [data-lab="Chuyển động"]'), 'no motion section')
+    report.motion = {}
+    for (const [id, idle] of [['rin', 'Held_Ready'], ['qing', 'Idle_Graceful']]) {
+      await choose(id)
+      const feet = await page.evaluate(() => window.__studio.motion.feet())
+      assert(feet, id + ': feet not found')
+      const clips = await page.evaluate(() => window.__studio.tl && document.querySelectorAll('#studio .st-clip').length)
+      const all = await page.evaluate(() => window.__studio.motion.scan())
+      say(id, all.length, 'clips scanned; feet', JSON.stringify(feet))
+      assert(all.length >= Math.min(clips, 40) - 2, `${id}: ${all.length} of ${clips} clips measured`)
+      for (const m of all) assert(m.frames >= 3 && m.feet.length === 2, `${id} ${m.clip}: ${m.frames} frames`)
+      const rest = all.find((m) => m.clip === idle)
+      assert(rest, `${id}: ${idle} not measured`)
+      assert(Math.max(rest.feet[0].slide, rest.feet[1].slide, rest.feet[0].skate, rest.feet[1].skate) < 2, `${id}: ${idle} slides ${JSON.stringify(rest.feet)}`)
+      // Clips from the list are drawn without the game's travel (STUDIO_LOOP_LOG.md, loop 4): recorded, not required.
+      const moved = all.filter((m) => m.travel > 0.5).length
+      // Locomotion drawn in place carries its feet: the lab must see that speed.
+      const run = all.find((m) => /^(Run|Run_Loop)$/.test(m.clip))
+      assert(run && run.carry > 1, id + ': run carry ' + JSON.stringify(run))
+      assert(await page.evaluate(() => window.__studio.motion.trail(true)), id + ': no trail')
+      if (process.env.SHOTS) {
+        await page.click('#studio [data-tab="Lab"]')
+        await page.click('#studio [data-lab="Chuyển động"]')
+        await wait(400)
+        await page.screenshot({ path: path.join(process.env.SHOTS, `motion-${id}.jpg`), type: 'jpeg', quality: 80 })
+        await page.click('#studio [data-tab="Lab"]')
+      }
+      await page.evaluate(() => window.__studio.motion.trail(false))
+      const worst = [...all].sort((a, b) => Math.max(...b.feet.map((f) => f.skate)) - Math.max(...a.feet.map((f) => f.skate)))
+      report.motion[id] = { clips: all.length, idle: rest.feet, moved, run: run.carry, worst: worst.slice(0, 8).map((m) => ({ clip: m.clip, skate: m.feet.map((f) => f.skate), slide: m.feet.map((f) => f.slide), carry: m.carry, planted: m.feet.map((f) => f.planted) })), all }
+    }
+  }
+
   assert.deepEqual(errors, [])
   fs.writeFileSync(path.join(outDir, 'studio-lab.json'), JSON.stringify(report, null, 1))
   say('studio-lab passed:', Object.keys(report).join(', '), '->', path.join(outDir, 'studio-lab.json'))

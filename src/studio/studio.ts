@@ -16,6 +16,7 @@ import { itemTree } from "./tree";
 import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
 import { studioRig } from "./rig";
+import { studioMotion } from "./motion";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -422,6 +423,20 @@ export function mount(host: StudioHost) {
   }
   const perf = studioPerf(host.scene, labSection("Hiệu năng"));
   const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`);
+  const motion = studioMotion(host.scene, labSection("Chuyển động"), {
+    pos: host.pos,
+    now: () => nowOf(),
+    play: (name) => !!tl?.pick(name),
+    inPlace: host.inPlace,
+    still: () => tl?.still ?? true,
+    // The fighters only: a boss's clips run on its own clock.
+    clips: () => (isBoss() || weaponOf() || sceneOf() ? [] : host.clips()),
+    bones: () => rig.bones(),
+    settle() {
+      host.preview("idle");
+      host.settle();
+    },
+  });
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
@@ -893,6 +908,7 @@ export function mount(host: StudioHost) {
       looped: () => looped?.id ?? null,
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
+      motion,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
