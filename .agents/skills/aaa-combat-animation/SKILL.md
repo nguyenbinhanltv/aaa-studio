@@ -1,6 +1,6 @@
 ---
 name: aaa-combat-animation
-description: Create and review Vesper character rigging, skin weights, facial controls, acting, locomotion, cloth and hair dynamics, animation and animated GLB delivery in Blender and Three.js. Use for bộ chiêu, combo, nhịp đánh, né phản công, combat IK/FK, RBF correctives, weapon trajectories, foot planting, cancels, motion warping and inertialization.
+description: Create and review Vesper character rigging, skin weights, facial controls, acting, locomotion, cloth and hair dynamics, animation and animated GLB delivery in Blender and Three.js. Use for bộ chiêu, combo, nhịp đánh, né phản công, combat IK/FK, RBF correctives, weapon trajectories, foot planting, cancels, motion warping, inertialization, AI movesets, AnyMove, fal.ai, dual-view capture, DINOv2 joint readers and motion retargeting.
 ---
 
 # AAA Combat Animation
@@ -9,7 +9,9 @@ description: Create and review Vesper character rigging, skin weights, facial co
 
 For production, revisions and handoff, read the [22-step workflow](references/workflow.md) first. Work on the current requested step and clip only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step or clip.** Preserve approved inputs. A technical pass never grants approval. Apply this rule over any shorter examples below.
 
-Use the [30 capabilities and tool contracts](references/capabilities.md) for the current task. P0–P2 are technique priorities, independent of step numbers. For skill maintenance, questions and research, deliver the requested material without starting character production.
+Use [P0–P2 capabilities 01–30](references/capabilities.md) or [P3 AnyMove, fal.ai and Blender 31–40](references/p3-anymove.md) within the current decision. Module numbers are independent of production steps. For skill maintenance, questions and research, deliver the requested material without starting character production.
+
+For AI movesets, dual-view capture, DINOv2, generated motion or a supplied AnyMove take, follow [P3 tool recipes](references/p3-tools.md). Use local inputs first. **Before every upload or credit-bearing operation, show the exact inputs, destination, quantity, rate, estimate and limits, ask the user and end the turn.** Approval of a preview or a budget does not authorize spending. Require fresh explicit permission for each submission, paid retry, alternative seed, model, training run or rented GPU. No unattended batch generation.
 
 Read AGENTS.md and SESSION-STATE.md. Use [rig, acting and export review](references/delivery.md) and the latest approved character handoff. Own rigging and all character motion, including noncombat acting. Use [motion prompts](references/motion-prompts.md) for requested previews. Route design or mesh changes to [character modeling](../aaa-character-3d/SKILL.md) and effects to [combat VFX](../aaa-combat-vfx/SKILL.md). Respond in Vietnamese. Run commands from the project root.
 

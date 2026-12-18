@@ -1,5 +1,7 @@
 # 30 animation capabilities
 
+This page covers P0–P2. For modules 31–40 and the separate spending gates see [P3 AI capture](p3-anymove.md).
+
 These are techniques for a single decision in the [22-step workflow](workflow.md). Choose by symptom. Never run the entire set on a character by default. Commands below assume the project root and a fresh candidate directory. Study results do not grant approval. Preserve target names, authored clocks and prior versions.
 
 ## P0 · Build and diagnose

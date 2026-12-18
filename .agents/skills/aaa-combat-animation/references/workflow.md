@@ -17,6 +17,8 @@ For new movesets approve the plan first. Take one representative attack through 
 
 ## Step matrix
 
+For AI-assisted production, use [P3](p3-anymove.md) as separate substeps of the active row. A paid operation has its own permission gate after its input preview. Approval of an action list, prompt, pose, take or previous charge cannot pay for another job. A source change invalidates dependent evidence. Work through one pilot, one take and one gate at a time.
+
 | Step | Work and self-check | Required preview before waiting |
 | --- | --- | --- |
 | 00 · Model analysis | Inventory meshes, topology, units, axes, rest/bind, weights, controls, existing actions, accessories and ownership. Flag model defects for the design skill. | Original model views, audit, protected inputs, risks and proposed scope. |
