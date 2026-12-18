@@ -242,6 +242,20 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     if (!twistB || !hand) return
     twTarget = TW_K * nearTw(rawTw(hand.quaternion), refTw); twSet = true
   }
+  // The hand's held orientation (in her own space) let the clip's forearm roll right round under it: into
+  // Ephemeral_1 and 2 the hand turned a whole 360 deg about her wrist against the clip's (050), the other
+  // switches at most 59. Its twist from the clip's is followed continuously and kept within TW_LIM, a limit
+  // that closes with the ease so the hand comes back to the clip's with no jump.
+  const TW_LIM = T.MathUtils.degToRad(75), clipHQ = new T.Quaternion(), devQ = new T.Quaternion()
+  let lastDev = 0, devLive = false
+  function limitTwist(f: number) {
+    if (!hand) return
+    devQ.copy(clipHQ).invert().premultiply(hand.quaternion) // hand's turn from the clip's, in the forearm's frame
+    const th = nearTw(rawTw(devQ), devLive ? lastDev : 0)
+    lastDev = th; devLive = true
+    const lim = TW_LIM * f, tc = T.MathUtils.clamp(th, -lim, lim)
+    if (tc !== th) hand.quaternion.premultiply(devQ.setFromAxisAngle(twAx, tc - th))
+  }
   function settleTwist(dt: number) {
     if (!twistB) return
     if (!twSet) twTarget = nearTw(rawTw(twistB.quaternion), Number.isNaN(twShown) ? 0 : twShown)
@@ -401,10 +415,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       } else hP.addScaledVector(offHP, f)
       hQ.premultiply(step.copy(id).slerp(offHQ, f))
       refTw = nearTw(rawTw(hand!.quaternion), 0)
+      clipHQ.copy(hand!.quaternion)
       twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
       fore!.updateWorldMatrix(true, false)
       model.getWorldQuaternion(mQ)
       hand!.quaternion.copy(hQ.premultiply(mQ)).premultiply(fore!.getWorldQuaternion(ga).invert())
+      limitTwist(f)
       followTwist()
       ikIdx.forEach((k) => shownQ[k].copy(list[k].quaternion))
     }
@@ -417,6 +433,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     }
     deck(dt)
     grow(dt)
+    if (!twSet) devLive = false
     settleTwist(dt)
     hand!.updateWorldMatrix(true, false)
     lastH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
