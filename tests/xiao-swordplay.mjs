@@ -53,6 +53,10 @@ try {
     const prop = hero.getObjectByName('Qingxiao_Sword')
     const sword = rig.getObjectByName('Xiao spirit jian')
     const clock = sword.material.uniforms.uProgress
+    const mount = rig.getObjectByName('Xiao · Ngự kiếm')
+    mount.geometry.computeBoundingBox()
+    const bounds = mount.geometry.boundingBox
+    if (bounds.max.z - bounds.min.z < 3 || bounds.max.x - bounds.min.x < 0.75) throw Error('undersized riding jian')
     let pairs = 0
     scene.traverse((o) => {
       if (o.name !== 'Sword qi') return
@@ -65,7 +69,7 @@ try {
         throw Error('unpaired pass on ' + o.parent.name)
       pairs++
     })
-    if (pairs !== 9) throw Error('sword passes ' + pairs)
+    if (pairs !== 10) throw Error('sword passes ' + pairs)
     for (let o = rig; o; o = o.parent) if (/Hand|socket/.test(o.name)) throw Error('hand parent')
     function replay(hz) {
       party.settle()
@@ -103,6 +107,9 @@ try {
         for (let i = 0; i < frames; i++) {
           const before = a?.hitCursor
           step(1 / hz)
+          if (mount.visible === rig.getObjectByName('velocity_aim').visible) throw Error('blade overlap ' + name)
+          if (i === 2 && ['Sword_Flight_Loop', 'Sword_Glide_Loop'].includes(name) && !mount.visible)
+            throw Error('missing ride')
           if (prop.visible || !rig.matrixWorld.elements.every(Number.isFinite)) throw Error('rig ' + name)
           if (swords.visible && name === 'Heavens_Reckoning') peak = Math.max(peak, swords.count)
           if (a && a.hitCursor > before) {

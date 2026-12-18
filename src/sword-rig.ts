@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { BladeStyleConfig } from './blade-style'
+import { skyJian } from './sky-jian'
 import { spiritJian, spiritFinish } from './spirit-jian'
 import type { QClipMeta } from './stringblade'
 
@@ -25,6 +26,8 @@ export function swordRig(q: T.Object3D, model: T.Object3D) {
   hero.position.y = -0.52
   bank.add(hero)
   style.pair(hero)
+  const mount = skyJian(style)
+  root.add(mount)
   const hilt = new T.Object3D(),
     tip = new T.Object3D()
   hilt.position.y = 0.12
@@ -128,13 +131,29 @@ export function swordRig(q: T.Object3D, model: T.Object3D) {
     const speed = dir.length() / 0.004
     dir.normalize().multiplyScalar(ease(speed, 1.5, 6) * cue)
     dir.add(a.set(side * 0.21, 0.84, 0.64).multiplyScalar(1 - dir.length())).normalize()
+    gimbal.visible = !ride
+    mount.visible = ride
+    const anchor = ride ? mount : hero
+    if (tip.parent !== anchor) {
+      anchor.add(hilt, tip)
+      hilt.position.set(0, ride ? 0 : 0.12, ride ? -0.74 : 0)
+      tip.position.set(0, ride ? 0 : 0.478, ride ? 1.82 : 0)
+    }
     if (ride) {
       q.worldToLocal(left.getWorldPosition(a))
       q.worldToLocal(right.getWorldPosition(b))
       root.position.lerpVectors(a, b, 0.5)
-      root.position.y = Math.min(a.y, b.y) - 0.112
+      root.position.y = Math.min(a.y, b.y) - 0.164
       dir.subVectors(a, b).setY(0).normalize()
-      if (dir.z < 0) dir.negate()
+      // Stay forward-facing as the feet cross during landing.
+      const yaw = Math.asin(T.MathUtils.clamp(dir.x * T.MathUtils.clamp(dir.z * 5, -1, 1), -0.48, 0.48))
+      mount.rotation.y = yaw
+      const deploy =
+        clip === 'Sword_Flight_Takeoff' ? ease(p, 0, 0.35) : clip === 'Sword_Flight_Land' ? 1 - ease(p, 0.18, 0.52) : 1
+      mount.scale.set(0.5 + 0.5 * deploy, 1, 0.32 + 0.68 * deploy)
+      mount.material.depthWrite = deploy >= 0.999
+      mount.material.uniforms.gain.value = deploy
+      mount.material.uniforms.flow.value = p
     }
     gimbal.quaternion.setFromUnitVectors(up, dir)
     bank.rotation.y = ride ? Math.PI * 0.5 : side * (0.23 + 0.84 * Math.sin(4 * t) * cue)
