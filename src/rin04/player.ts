@@ -99,6 +99,67 @@ export async function loadRin04() {
     for (let j = 0; j < 44; j++) out[j] += w * (tr[a * 44 + j] * (1 - u) + tr[b * 44 + j] * u);
   }
   let weight = 1;
+  // Rin 018 (approved 18/12/2026): every entry is sized to the blade's path, and a dodge may enter where the
+  // outgoing pose already is. Both act on the drawn pose only: root travel, i-frames, hits and timing are the game's.
+  // - blend length: the tip's path over the crossfade (sampled at 8 weights; joint rotations carry it on an arc,
+  //   longer than the straight gap) may not need more than `speed` m/s; smoothstep's top speed is 1.5 x path / time.
+  //   A2/A4 into the dodge, Jump into J and idle into Recall whipped the tip at 66-120 m/s in a 0.05-0.1 s blend.
+  // - dodge entry frame: A3 and A5 leave the blade on dodge f8 / f3, and blending to f0 swung it back and through the
+  //   flip again (zigzag). The dodge then starts at the nearest of its first frames and catches up with the clip.
+  const DODGE = new Set<Take>(["S", "DodgeL", "DodgeR", "DodgeBack"] as Take[]);
+  const entry = { speed: 40, most: 0.3, match: 12, on: true, log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; ms: number }[] };
+  scene.userData.entryBlend = entry;
+  const tipNode = anchors.blade_tip, hiltNode = anchors.blade_hilt;
+  const tipA = new T.Vector3(), tipB = new T.Vector3(), hilt0 = new T.Vector3(), tip0 = new T.Vector3();
+  const local = (node: T.Object3D, out: T.Vector3) => scene.worldToLocal(node.getWorldPosition(out));
+  const planned = new Map<string, [number, number]>();
+  let blendNow = 0, entryOff = 0, entryCatch = 0;
+  /** [blend seconds, entry offset seconds] for a switch from `previous` (frozen) into `current` */
+  function plan(prev: T.AnimationAction, cur: T.AnimationAction, from: Take, to: Take): [number, number] {
+    const id = from + "@" + Math.round(prev.time * 60) + ">" + to;
+    const hit = planned.get(id);
+    if (hit) return hit;
+    const t0 = performance.now();
+    const base = blendFor(from, to);
+    cur.reset().play();
+    const pose = (wPrev: number, t: number) => {
+      prev.setEffectiveWeight(wPrev);
+      cur.setEffectiveWeight(1 - wPrev);
+      cur.time = t;
+      mixer.update(0);
+      scene.updateMatrixWorld(true);
+    };
+    let off = 0;
+    if (DODGE.has(to) && !DODGE.has(from)) {
+      pose(1, 0);
+      local(tipNode, tip0);
+      local(hiltNode, hilt0);
+      const cost = (f: number) => {
+        pose(0, f / 60);
+        return local(tipNode, tipA).distanceTo(tip0) + local(hiltNode, tipB).distanceTo(hilt0);
+      };
+      let best = 0, low = cost(0);
+      const first = low;
+      for (let f = 1; f <= entry.match; f++) {
+        const c = cost(f);
+        if (c < low) (low = c), (best = f);
+      }
+      // only when f0 is clearly the wrong place to enter (from idle, A1, E or C it is the nearest)
+      if (best && first > 2 * low) off = best / 60;
+    }
+    let gap = 0;
+    for (let k = 0; k <= 8; k++) {
+      pose(1 - k / 8, off);
+      local(tipNode, k & 1 ? tipB : tipA);
+      if (k) gap += tipA.distanceTo(tipB);
+    }
+    const blend = Math.min(entry.most, Math.max(base, (1.5 * gap) / entry.speed));
+    const out: [number, number] = [blend, off];
+    planned.set(id, out);
+    entry.log.push({ from, to, at: Math.round(prev.time * 60), gap: +gap.toFixed(3), blend: +blend.toFixed(3), off: Math.round(off * 60), ms: +(performance.now() - t0).toFixed(2) });
+    if (entry.log.length > 64) entry.log.shift();
+    return out;
+  }
   function advance(dt: number, name: Pose, serial: number, p: number) {
     const next = takeFor(name);
     if (next !== key || token !== serial || !current) {
@@ -126,6 +187,13 @@ export async function loadRin04() {
           previous = undefined;
         }
       }
+      blendNow = 0;
+      entryOff = 0;
+      if (entry.on && previous && !instant) {
+        [blendNow, entryOff] = plan(previous, current, prevKey, next);
+        // catch up with the clip on a smoothstep: playback never drops below ~15% speed nor runs backwards
+        entryCatch = Math.max(10 / 60, 1.75 * entryOff);
+      }
       current.reset().play();
       current.paused = true;
       elapsed = 0;
@@ -134,7 +202,7 @@ export async function loadRin04() {
     }
     elapsed += dt;
     const m = takes[key];
-    const w = instant || !previous ? 1 : T.MathUtils.smoothstep(elapsed, 0, blendFor(prevKey, key));
+    const w = instant || !previous ? 1 : T.MathUtils.smoothstep(elapsed, 0, blendNow || blendFor(prevKey, key));
     weight = w;
     instant = false;
     if (previous) {
@@ -144,7 +212,8 @@ export async function loadRin04() {
       } else previous.setEffectiveWeight(1 - w);
     }
     current.setEffectiveWeight(w);
-    current.time = T.MathUtils.clamp(p, 0, 1) * m.duration;
+    const t = T.MathUtils.clamp(p, 0, 1) * m.duration;
+    current.time = entryOff ? Math.min(m.duration, t + entryOff * (1 - T.MathUtils.smoothstep(t, 0, entryCatch))) : t;
     mixer.update(0);
     tmp.fill(0);
     face(key, current.time, tmp, w);
