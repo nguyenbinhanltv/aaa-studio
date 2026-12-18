@@ -107,7 +107,7 @@ export async function loadRin04() {
   // - dodge entry frame: A3 and A5 leave the blade on dodge f8 / f3, and blending to f0 swung it back and through the
   //   flip again (zigzag). The dodge then starts at the nearest of its first frames and catches up with the clip.
   const DODGE = new Set<Take>(["S", "DodgeL", "DodgeR", "DodgeBack"] as Take[]);
-  const entry = { speed: 40, most: 0.3, match: 12, on: true, log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; ms: number }[] };
+  const entry = { speed: 40, most: 0.3, match: 12, on: true, log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; top: number; ms: number }[] };
   scene.userData.entryBlend = entry;
   const tipNode = anchors.blade_tip, hiltNode = anchors.blade_hilt;
   const tipA = new T.Vector3(), tipB = new T.Vector3(), hilt0 = new T.Vector3(), tip0 = new T.Vector3();
@@ -127,7 +127,9 @@ export async function loadRin04() {
       cur.setEffectiveWeight(1 - wPrev);
       cur.time = t;
       mixer.update(0);
-      scene.updateMatrixWorld(true);
+      // only the chains read below (the whole scene is updated once the real pose is set)
+      tipNode.updateWorldMatrix(true, false);
+      hiltNode.updateWorldMatrix(true, false);
     };
     let off = 0;
     if (DODGE.has(to) && !DODGE.has(from)) {
@@ -153,10 +155,42 @@ export async function loadRin04() {
       local(tipNode, k & 1 ? tipB : tipA);
       if (k) gap += tipA.distanceTo(tipB);
     }
-    const blend = Math.min(entry.most, Math.max(base, (1.5 * gap) / entry.speed));
+    let blend = Math.min(entry.most, Math.max(base, (1.5 * gap) / entry.speed));
+    // Rin 019: a far gap is played out tick by tick with the incoming clip running, as the game draws it (the pose
+    // gap alone left A2 -> dodge at 72 m/s, because the dodge's own blade flip runs inside the longer blend, and made
+    // EI -> P worse, its sweep starting inside the blend). The shortest length whose top tip speed stays within the
+    // clip's own (or `speed`) wins; failing that, the one with the lowest top.
+    let top = 0;
+    if (blend > base) {
+      const catchUp = Math.max(10 / 60, 1.75 * off);
+      const timeAt = (t: number) => (off ? t + off * (1 - T.MathUtils.smoothstep(t, 0, catchUp)) : t);
+      const run = (B: number, solo: boolean) => {
+        const n = Math.ceil((solo ? entry.most : B) * 60) + 1;
+        pose(solo ? 0 : 1, timeAt(0));
+        local(tipNode, tipA);
+        let most = 0;
+        for (let k = 1; k <= n; k++) {
+          const w = solo ? 1 : T.MathUtils.smoothstep(k / 60, 0, B);
+          pose(1 - w, timeAt(k / 60));
+          local(tipNode, k & 1 ? tipB : tipA);
+          most = Math.max(most, tipA.distanceTo(tipB) * 60);
+        }
+        return most;
+      };
+      const goal = Math.max(entry.speed, 1.1 * run(0, true));
+      let pick = base, low = Infinity;
+      for (const B of [base, 0.1, 0.15, 0.2, 0.25, entry.most]) {
+        if (B < base) continue;
+        const m = run(B, false);
+        if (m < low) (low = m), (pick = B);
+        if (m <= goal) break;
+      }
+      blend = pick;
+      top = low;
+    }
     const out: [number, number] = [blend, off];
     planned.set(id, out);
-    entry.log.push({ from, to, at: Math.round(prev.time * 60), gap: +gap.toFixed(3), blend: +blend.toFixed(3), off: Math.round(off * 60), ms: +(performance.now() - t0).toFixed(2) });
+    entry.log.push({ from, to, at: Math.round(prev.time * 60), gap: +gap.toFixed(3), blend: +blend.toFixed(3), off: Math.round(off * 60), top: +top.toFixed(1), ms: +(performance.now() - t0).toFixed(2) });
     if (entry.log.length > 64) entry.log.shift();
     return out;
   }
