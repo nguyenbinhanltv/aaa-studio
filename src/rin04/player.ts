@@ -1,4 +1,4 @@
-// Rin04 + W04 in the game, behind the same interface as src/golden/player.ts.
+// Rin04 + W04 in the game, behind the interface the 08G player had (src/golden/player.ts, removed in b61aad9).
 // One GLB (work/rin-kit04/game/export.py + pack.py): Claude's 183-bone rig with
 // every approved clip (milestones 1, 2, 4, 5, 6) and older M05 takes for roles the
 // new kit has no clip for. Clips are in place; root motion is in clips.json.

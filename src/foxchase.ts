@@ -1053,4 +1053,3 @@ export function foxChase(scene: T.Scene, vfx: Vfx, host: ChaseHost | null) {
     }),
   };
 }
-export type FoxChase = ReturnType<typeof foxChase>;

@@ -13,7 +13,7 @@ import META from "./data/meta.json";
 import { createRinFX } from "./rinfx";
 import { createV2World } from "./v2world";
 import { MOVES as MA } from "./moves-a";
-import { MOVES as M4 } from "./moves-m4";   // its V2_OFF (E, P, IN) is applied in vfxdata.py: those moves have no V2 data
+import { MOVES as M4 } from "./moves-m4";   // E, P and IN have no V2 data (vfxdata.py leaves them out)
 import { makeUlt } from "./ult";
 import type { StageCtx, StageView } from "../presentation";
 

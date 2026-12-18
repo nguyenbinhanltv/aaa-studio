@@ -854,36 +854,6 @@ html[data-studio-item^="s:"] #bars:after {
   border-color: var(--pick);
   color: #fff !important;
 }
-#studio .st-kit {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 2px 0;
-  color: #aab3c5;
-  font-size: 11px;
-}
-#studio .st-kit a {
-  pointer-events: auto;
-  color: #9fb8ff;
-}
-#studio .st-body .st-kitmark {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: #ffffff1a;
-  color: #c9d1e2;
-  font-style: normal;
-  font-size: 10px;
-}
-#studio .st-body .st-kitmark.dual {
-  background: #2f6bff66;
-  color: #e6edff;
-}
-#studio .st-body .st-kitmark.classic {
-  background: #c9822e66;
-  color: #ffe9cf;
-}
 #studio .st-n {
   margin-left: 5px;
   font-weight: 600;

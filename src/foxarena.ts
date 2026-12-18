@@ -870,4 +870,3 @@ export function lawArena(scene: T.Scene, vfx: Vfx) {
     tileWarn: (k: number) => warn[k],
   };
 }
-export type LawArena = ReturnType<typeof lawArena>;

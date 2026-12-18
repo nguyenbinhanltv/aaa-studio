@@ -21,7 +21,7 @@ Only the arm channels change; the body, the sword, events and timing stay.
 QX_ARMS=0 leaves the flying-sword pass as it was.
 
 install(flysword) is called by qingxiao.py right after it imports
-qingxiao_flysword; the hook is kept by tools/patches/wire-qxarms.py.
+qingxiao_flysword; the hook is kept by the removed tools/patches/wire-qxarms.py (tag patches-frozen).
 """
 import math
 import os

@@ -53,7 +53,7 @@ from qingxiao_clips import analyze_qingxiao_clip, build_qingxiao_clips  # noqa: 
 from qingxiao_mocap import QingxiaoMocapPipeline  # noqa: E402
 from qingxiao_keyed import replace as keyed  # noqa: E402
 import qingxiao_flysword as flysword  # noqa: E402
-import qingxiao_arms  # noqa: E402  (tools/patches/wire-qxarms.py)
+import qingxiao_arms  # noqa: E402  (the removed tools/patches/wire-qxarms.py (tag patches-frozen))
 
 qingxiao_arms.install(flysword)
 

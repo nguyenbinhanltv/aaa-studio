@@ -18,7 +18,7 @@ step when the body has left it behind:
 The legs are re-solved to the new ankles (two-bone IK, knee kept in its plane,
 foot keeps its world rotation). Nothing above the hips changes.
 
-Called from qingxiao_mocap.build_clip; hooks kept by tools/patches/wire-qxmotion.py.
+Called from qingxiao_mocap.build_clip; hooks kept by the removed tools/patches/wire-qxmotion.py (tag patches-frozen).
 """
 import math
 import os

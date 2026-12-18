@@ -21,7 +21,7 @@ not redone yet looks as it did.
 
 Hooks: qingxiao.py calls add_bones() after the mocap build and replace() after
 the hand-keyed pass, and its solver calls wrist(), finger() and place(). They
-are kept by tools/patches/wire-flysword.py. QX_FLYSWORD=0 switches all of it
+are kept by the removed tools/patches/wire-flysword.py (tag patches-frozen). QX_FLYSWORD=0 switches all of it
 off: the export is then the hand-held one.
 
 The clips are keyed in the seconds they play at. Length, hit times, cancel

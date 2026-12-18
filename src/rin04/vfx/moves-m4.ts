@@ -5,7 +5,7 @@
 // character tricks that are part of the moves: Bán Ảnh's dark posed afterimages and Viền Lửa's black mirrored shadow,
 // copied from vfx4/moves.js (same timing, colours and alpha).
 import { MOVES as OLD } from "./moves-m4old";
-export const V2_OFF = new Set(["E", "P", "IN"]);
+// E, P and IN have no V2 data: work/rin-kit04/game/vfxdata.py leaves them out.
 export const MOVES = {
   E: OLD.E,
   P: OLD.P,

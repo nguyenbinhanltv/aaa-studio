@@ -26,7 +26,6 @@ export function makeRng(seed: number) {
 
 export const clamp = (x: number, a = 0, b = 1) => (x < a ? a : x > b ? b : x)
 export const glide = (a: number, b: number, u: number) => a * Math.pow(b / a, clamp(u))
-export const lerp = (a: number, b: number, u: number) => a + (b - a) * clamp(u)
 
 // ---- envelopes (plain functions of time; wrap in kr() when used per sample)
 export const bell = (u: number, p = 1) => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** p)
@@ -57,15 +56,6 @@ export function kr(fn: Gen): Gen {
 
 /** Start a generator `offset` seconds late (it sees its own local time). */
 export const at = (offset: number, gen: Gen): Gen => (t) => (t < offset ? 0 : gen(t - offset))
-
-export const sum = (...parts: [Gen, number][]): Gen => {
-  const n = parts.length
-  return (t) => {
-    let v = 0
-    for (let i = 0; i < n; i++) v += parts[i][0](t) * parts[i][1]
-    return v
-  }
-}
 
 // ---- stereo placement: equal power, unity at centre
 export const panGain = (ch: Ch, p: number) =>

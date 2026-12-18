@@ -29,7 +29,7 @@ const GLBS = [
   'boss_fox/boss_fox.glb',
   'boss_fox/boss_fox_colossal.glb',
 ]
-// Flipbooks: PNG -> WebP beside them (impact.ts loads .webp once wire-cleanup-flipbooks.py is applied).
+// Flipbooks: PNG -> WebP beside them (impact.ts loads the .webp).
 const IMAGES = [
   'vfx/flipbook_havoc_ink.png',
   'vfx/flipbook_energy_slash.png',

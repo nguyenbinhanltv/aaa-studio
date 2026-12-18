@@ -100,7 +100,7 @@ function qxCut(vfx: Havoc, camera: T.Camera, at: T.Vector3, n: T.Vector3 | null,
   vfx.cut(at, QX_DIR.normalize(), len, width, 0.3, jade.edge)
 }
 
-/** vfx-r2: Judgement draws no strings: its guqin event plays the pluck only (see tools/patches/wire-vfx-r2.py). */
+/** vfx-r2: Judgement draws no strings: its guqin event plays the pluck only. */
 QX_STRING_CLIPS.delete('Severing_Note_Judgement')
 
 export function team(

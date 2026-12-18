@@ -15,7 +15,7 @@ Each clip is still keyed in its original seconds (qingxiao_clips.py, and NEW
 below); `retime` moves the keys, events, hit and plant tables onto the new
 timing. A clip not named in KEYED keeps its mocap version.
 
-Called from qingxiao.main(); the hook is kept by tools/patches/wire-qxmotion.py.
+Called from qingxiao.main(); the hook is kept by the removed tools/patches/wire-qxmotion.py (tag patches-frozen).
 QX_KEYED=0 leaves every clip on mocap, QX_KEYED=A,B keys only those.
 """
 import os

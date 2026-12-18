@@ -834,7 +834,7 @@ export async function stringblade(
 
   // The gait loops plant their feet as well (contact phases measured on the clips by
   // work/kit/qxcontact.mjs): matching the playback rate to the stride left a planted sole skating
-  // 0.5-3 m/s through each step (tools/patches/wire-qxanim.py).
+  // 0.5-3 m/s through each step.
   const GAIT_PLANTS: [QClipName, [string, number, number][]][] = [
     ['Walk', [['fl', 0, 0.238], ['fl', 0.571, 1], ['fr', 0.206, 0.746]]],
     ['Run_Loop', [['fl', 0, 0.162], ['fr', 0.514, 0.838]]],
@@ -855,7 +855,7 @@ export async function stringblade(
   let blendDur = 0.08
   const allLayers = [...bank.values()].flat()
 
-  // ---- Inertialized clip switches (tools/patches/wire-qxanim.py) ----
+  // ---- Inertialized clip switches ----
   // A switch gives the new clip full weight at once. What the mixer showed the frame before becomes a
   // per-bone offset that eases out over a time scaled to how far that bone has to go: at least the
   // pair's fade time, at most SETTLE_MAX. Weight-blending two far-apart poses (Idle_Graceful's right

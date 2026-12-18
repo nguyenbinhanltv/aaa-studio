@@ -8,7 +8,7 @@ import {
 } from './audio/combatAudioSlots'
 
 export { combatAudio }
-export type { BgmSlot, SfxSlot, AudioVoiceHandle as Voice }
+export type { BgmSlot, SfxSlot }
 export type { AudioEngineStatus, AudioMixState } from './audio/combatAudioEngine'
 export { ALL_COMBAT_AUDIO_SLOTS, BGM_SLOTS, COMBAT_AUDIO_SLOTS } from './audio/combatAudioSlots'
 
