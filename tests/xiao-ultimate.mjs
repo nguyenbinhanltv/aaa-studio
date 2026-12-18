@@ -45,6 +45,9 @@ try {
     const v2 = root.getObjectByName('Thiên Quang V2')
     const halo = root.getObjectByName('Nhật Luân')
     const court = root.getObjectByName('Thiên Phạt')
+    const rupture = root.getObjectByName('Sword rupture')
+    const shock = root.getObjectByName('Frost shock')
+    let radius = 0
     const snaps = [],
       marks = [0.31, 0.57, 0.8, 0.917, 1.006, 1.64, 2.058, 2.138, 2.253, 2.61, 2.82]
     let i = 0,
@@ -61,6 +64,15 @@ try {
       if (root.visible && v2.visible) {
         const f = v2.material.uniforms.phase.value
         phases.add(f < 450 ? 'launch' : f < 510 ? 'ink' : 'release')
+      }
+      if (root.visible && (rupture.visible || shock.visible)) {
+        if (damageEvents !== 11) throw Error('premature impact')
+        if (rupture.visible) phases.add('rupture')
+        if (shock.visible) {
+          if (!phases.has('rupture') || !(shock.scale.x >= radius)) throw Error('invalid shock propagation')
+          radius = shock.scale.x
+          phases.add('shock')
+        }
       }
       if (root.visible && court.visible) {
         if (damageEvents !== 11) throw Error('premature sword fall')
@@ -83,7 +95,8 @@ try {
       if (t === previous && party.action && !root.visible) throw Error('lost on hold')
       previous = t
     }
-    for (const phase of ['seal', 'launch', 'release', 'fall']) if (!phases.has(phase)) throw Error('missing ' + phase)
+    for (const phase of ['seal', 'launch', 'release', 'rupture', 'shock', 'fall'])
+      if (!phases.has(phase)) throw Error('missing ' + phase)
     if (phases.has('ink') !== capture) throw Error('incorrect ink flash mode')
     return {
       snaps,
@@ -124,6 +137,8 @@ try {
     const move = hero.position.clone().setScalar(0)
     for (let i = 0; i < 66; i++) party.tick(1 / 30, 1 / 30, move, false)
     party.lens(true)
+    if (root.getObjectByName('Sword rupture').visible || root.getObjectByName('Frost shock').visible)
+      throw Error('impact on miss')
     const ground = root.getObjectByName('Frost fracture')
     if (root.getObjectByName('Thiên Phạt').visible || root.getObjectByName('Thiên Quang V2').visible)
       throw Error('unconfirmed finisher')

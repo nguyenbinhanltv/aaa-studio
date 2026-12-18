@@ -190,3 +190,42 @@ export const pressure = `
   color=mix(cold,frost,band(d,.06*v.x));
   alpha=(smoothstep(0.,.12,width-d)+.35*band(d-width-.12,.014))*(1.-smoothstep(.42,1.,v.x));
 `
+
+// Streaks run along the descent axis, flanking the blade's dark fuller.
+export const plunge = `
+  float h=v.y;
+  float x=abs(p.x)/( .11+.89*sqrt(h) );
+  float grain=noise(vec2(p.x*51.,h*3.+clock*17.));
+  float streak=band(x-.51,.009)+.44*band(x-.63,.004);
+  float veil=exp(-abs(x-.51)*6.)*smoothstep(.24,.83,grain);
+  color=mix(gold,cold,smoothstep(.13,.58,h))+frost*streak;
+  alpha=(streak+.68*veil)*smoothstep(.0,.12,h)*(1.-smoothstep(.65,1.,h));
+`
+
+// Broken arcs on a flared 3D surface. Sample the cylinder around a
+// closed circle to avoid a moving discontinuity at the UV seam.
+export const shockFront = `
+  float a=v.x*6.283185;
+  vec2 dir=vec2(cos(a),sin(a));
+  float chip=noise(dir*13.+phase*1.5);
+  float curl=noise(dir*4.-phase*2.);
+  float h=.21+.41*curl+.18*chip;
+  float y=v.y-h;
+  float lip=band(y,.012)+.46*band(y+.086,.005);
+  float mist=exp(-abs(y)*7.)*smoothstep(.12,.75,chip);
+  float tips=smoothstep(.57,.89,chip)*smoothstep(.0,.08,y)*(1.-smoothstep(.08,.25,y));
+  color=mix(cold,frost,lip*.68)+blue*mist;
+  alpha=(lip+.49*mist+.53*tips)*smoothstep(.12,.64,curl+.2*chip)
+       *smoothstep(.0,.12,v.y)*(1.-smoothstep(.87,1.,v.y));
+`
+
+// A pointed, split nib rather than a symmetric lens star.
+export const rupture = `
+  float u=v.x;
+  float y=abs(p.y);
+  float w=(1.-u)*(.32+.68*smoothstep(.0,.21,u));
+  float rim=1.-smoothstep(.0,.13,y-w);
+  float split=band(y-.78*w-.14,.026)*(1.-smoothstep(.26,.84,u));
+  color=mix(vec3(3.6,1.18,.135), frost, smoothstep(.34,.91,phase)*.77);
+  alpha=(rim+.58*split)*smoothstep(.0,.21,u)*(1.-smoothstep(.35,1.,u));
+`

@@ -1,7 +1,20 @@
 import * as T from 'three'
 import { jian, cut } from './forms'
 import { sealMaterial, convergenceMaterial } from './thienQuang'
-import { iceMaterial, edge, crystalBody, skySplit, sunSeal, floorIce, slash, flare, pressure } from './ice'
+import {
+  iceMaterial,
+  edge,
+  crystalBody,
+  skySplit,
+  sunSeal,
+  floorIce,
+  slash,
+  flare,
+  pressure,
+  plunge,
+  shockFront,
+  rupture,
+} from './ice'
 import type { QClipMeta } from '../stringblade'
 
 const V = T.Vector3
@@ -18,6 +31,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const times = meta.hitboxWindow.map((h) => h.start * meta.duration)
   const end = times[times.length - 1]
   const materials = new Set<T.ShaderMaterial>()
+  const spearAngles = [0.27, 0.12, -0.11, 0.53]
   const plane = new T.PlaneGeometry()
   const blade = jian(),
     ribbon = cut()
@@ -52,6 +66,12 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const sentinels = add(new T.InstancedMesh(blade, iceMaterial(edge), 6), 4)
   const array = add(new T.InstancedMesh(blade, iceMaterial(edge), 10), 4)
   const sword = add(new T.Mesh(blade, iceMaterial(edge)), 5)
+  const wake = sheet(plunge, 4, true)
+  const sparks = add(new T.InstancedMesh(plane, iceMaterial(rupture, true), 32), 7)
+  sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  sparks.name = 'Sword rupture'
+  const shock = add(new T.Mesh(new T.CylinderGeometry(1, 0.66, 1, 96, 1, true), iceMaterial(shockFront, true)), 8)
+  shock.name = 'Frost shock'
   const crystal = add(new T.InstancedMesh(blade, iceMaterial(crystalBody), 52), 6)
   const debris = add(new T.InstancedMesh(blade, iceMaterial(crystalBody), 128), 8)
   for (const m of [array, sword, crystal, debris, sentinels, court]) {
@@ -83,7 +103,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const groundAnchor = new V()
   const iceSheet = new T.Group()
   root.add(iceSheet)
-  iceSheet.add(floor, crystal, court)
+  iceSheet.add(floor, crystal, court, shock)
   const lowMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const lowPower = matchMedia('(pointer: coarse)')
   const slot = (mesh: typeof array, index: number, w: number, h: number) => {
@@ -147,7 +167,10 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     const d = t - end
     const open = ease(t, 0.41, 0.83) * (1 - ease(d, 0.09, 0.54))
     const fold = ease(t, times[9], end - 0.06)
-    const drop = ease(t, end - 0.056, end)
+    // Align the point at contact without braking just before the hit.
+    const fallTime = T.MathUtils.clamp(1 + d / 0.122, 0, 1)
+    const drop = fallTime ** 2.4
+    const quiet = reduced || lowMotion.matches
     const landed = !!(confirmed & (1 << 10))
     const fade = 1 - ease(d, 0.23, 0.732)
     const light = reduced ? 0.54 : 1
@@ -189,7 +212,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         ? 462 + 4 * Math.min(2, Math.floor((t - inkStart) * 30))
         : 396 + 37 * sweep
     const envelope = landed
-      ? (0.73 + 0.17 * ease(d, 0, 0.12)) * (1 - wash)
+      ? (0.32 + 0.55 * ease(d, 0, 0.105)) * (1 - wash)
       : d >= 0
         ? 0
         : ease(t, lightStart, times[6]) * (0.48 + 0.29 * sweep)
@@ -293,14 +316,20 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       const reach = (i === 0 ? 0.46 : 0.79 + 0.036 * i) * (0.78 + 0.54 * p)
       mesh.scale.set(reach, reach * (1.48 - 0.65 * p), reach)
     }
-    show(sword, ease(t, end - 0.065, end - 0.017) * (1 - ease(d, 0.073, 0.3)), 1)
-    sword.position.set(-0.67 * (1 - drop), 1.24 + 3.61 * (1 - drop), 0)
+    show(sword, ease(d, -0.15, -0.089) * (1 - ease(d, 0.073, 0.3)), 1)
+    const drive = landed ? ease(d, 0.012, 0.104) : 0
+    const lift = 3.27 * (1 - drop) - 0.52 * drive
+    sword.position.set(-0.182 * lift, hitAt.y + lift, 0)
     sword.rotation.z = 0.18
-    sword.scale.set(0.79, 5.25, 0.79)
+    sword.scale.set(0.92, 5.55, 0.92)
+    show(wake, ease(d, -0.12, -0.039) * (1 - ease(d, 0.008, 0.133)) * (quiet ? 0.32 : 0.86))
+    wake.rotation.z = sword.rotation.z
+    wake.position.copy(sword.position).add(line.set(0, 2.6, -0.12).applyQuaternion(sword.quaternion))
+    wake.scale.set(4.62, 5.2, 1)
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
-    show(flash, Math.max(burst * 0.53, firstGlow * 0.68))
+    show(flash, Math.max(burst * 0.37, firstGlow * 0.68))
     flash.position.copy(hitAt)
     flash.position.z = 0.54
     flash.quaternion.copy(orientation)
@@ -336,6 +365,36 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       mesh.scale.setScalar(0.55 + 0.58 * release + 0.16 * j)
     }
     const ice = landed ? fade : 0
+    // The hit-stop pose already carries a golden fracture. Let the
+    // trailing edge catch up to each tip as the blue wave takes over.
+    const blast = 1 - Math.exp(-Math.max(0, d) * 15)
+    show(sparks, landed ? (quiet ? 0.3 : 0.91) * (1 - ease(d, 0.041, 0.226)) : 0, blast)
+    if (sparks.visible) {
+      sparks.count = lowPower.matches ? 18 : 32
+      for (let i = 0; i < sparks.count; i++) {
+        const side = i % 2 ? 1 : -1
+        const angle = i < 4 ? spearAngles[i] : hash(i + 23) * 1.91 - 0.74
+        const reach = i < 4 ? 4.6 - i * 0.38 : 1.26 + hash(i + 81) * 2.47
+        const start = 0.26 + reach * blast * 0.84 + 0.21 * hash(i + 19)
+        const length = reach * (1 - 0.79 * blast)
+        temp.rotation.set(0.08, 0.29 * (hash(i + 11) - 0.5), side > 0 ? angle : Math.PI - angle, 'YXZ')
+        temp.position
+          .set(start + length * 0.5, 0, 0)
+          .applyQuaternion(temp.quaternion)
+          .add(hitAt)
+        temp.position.z -= 0.12
+        temp.scale.set(length, (i < 4 ? 0.17 : 0.024 + 0.072 * hash(i + 48)) * (1 - 0.68 * blast), 1)
+        temp.updateMatrix()
+        sparks.setMatrixAt(i, temp.matrix)
+      }
+      sparks.instanceMatrix.needsUpdate = true
+    }
+    const front = 1 - Math.exp(-Math.max(0, d - 0.018) * 6.3)
+    show(shock, landed ? ease(d, 0.018, 0.067) * (1 - ease(d, 0.144, 0.391)) * (quiet ? 0.33 : 0.92) : 0, front)
+    const radius = 0.42 + 5.74 * front
+    const height = 1.63 - 1.14 * front
+    shock.scale.set(radius, height, radius)
+    shock.position.y = 0.045 + height * 0.5
     // Studio Thiên Phạt. Split the falling rank around the hero blade.
     // Each pair touches down later, following the ice front outwards.
     show(court, landed ? ease(d, 0.052, 0.13) * (1 - ease(d, 0.36, 0.63)) : 0, 0.71)
