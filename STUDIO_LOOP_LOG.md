@@ -61,3 +61,11 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Numbers:** Rin 13 clips with a cancel post, 55 hit-stops; Xiao 39 with a cancel post, 42 hit-stops.
 - **Debt:** dodge invulnerability windows are not marked: Rin's are in code paths of `src/main.ts`, not data. Xiao's foot locks (`src/secondary.ts`) are not shown either.
 - **Status:** passed.
+
+## Loop 6: shader lab (VFX Studio)
+
+- **Goal:** tune effect uniforms live, scrub an effect's life by its `uProgress`, and keep the values that work.
+- **Changed:** `src/studio/shaderlab.ts`, a "Shader" section in the Lab drawer: "Quét" lists every `ShaderMaterial` under the scene (visible ones first, ● / ○, then the pooled hidden ones), named by its own name or the nearest named object; a slider per number uniform (0..1 for `uProgress`), a colour input per colour; a held value is written again in `scene.onBeforeRender`, after the game's own per-frame write; "↺" gives one back, "Trả hết" all. Presets in localStorage (`studio_shader_presets_v1`) and "Tải JSON". `window.__studio.shader`.
+- **Verified:** type-check, dead code; `node tests/studio-lab.mjs work/studio-lab shader` (22 s): 2.6 s into Xiao's R, 302 shader materials, 21 visible, 22 with `uProgress`; `uProgress` of "Xiao · Thiên Sương Vạn Kiếm#4" held at 0.4321 reads 0.4321 after the game's frames; saved as a preset, released, loaded back to 0.4321; preset removed and nothing left held. Screenshot `work/studio-lab/shots/shader.jpg`.
+- **Debt:** materials patched with `onBeforeCompile` (most of the built-in-material effects) keep their uniforms in closures and are not listed. Vector uniforms are listed but not editable. Preset keys depend on scene order when two materials share a name (`#2`, `#3`).
+- **Status:** passed.

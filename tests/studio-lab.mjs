@@ -188,6 +188,51 @@ try {
     }
   }
 
+  // ---- Loop 6: shader lab ----
+  if (want('shader')) {
+    assert(await page.$('#studio [data-lab="Shader"]'), 'no shader section')
+    await choose('qing')
+    // Mid-way through the R: its effects are on stage.
+    await page.evaluate(() => window.__studio.fx('R'))
+    await wait(2600)
+    const list = await page.evaluate(() => window.__studio.shader.scan())
+    const shown = list.filter((m) => m.visible)
+    const progress = list.filter((m) => m.uniforms.some((u) => u.name === 'uProgress'))
+    say('shader:', list.length, 'materials,', shown.length, 'visible,', progress.length, 'with uProgress')
+    assert(list.length >= 10 && shown.length >= 1, `shader: ${list.length} / ${shown.length}`)
+    // A held number wins over the game's per-frame write, and a preset brings it back.
+    const target = progress[0] ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
+    const uniform = target.uniforms.find((u) => u.name === 'uProgress') ?? target.uniforms.find((u) => u.kind === 'number')
+    const r = await page.evaluate(async ([key, name]) => {
+      const s = window.__studio.shader, tick = () => new Promise((r) => setTimeout(r, 400))
+      s.hold(key, name, 0.4321)
+      await tick()
+      const heldValue = s.value(key, name)
+      s.save('lab-test')
+      s.release()
+      s.hold(key, name, 0.1)
+      s.release()
+      await tick()
+      const loaded = s.load('lab-test')
+      await tick()
+      const back = s.value(key, name)
+      s.remove('lab-test')
+      s.release()
+      return { heldValue, loaded, back, presets: s.presets(), held: s.held() }
+    }, [target.key, uniform.name])
+    assert(Math.abs(r.heldValue - 0.4321) < 1e-6, 'held ' + JSON.stringify(r))
+    assert(r.loaded >= 1 && Math.abs(r.back - 0.4321) < 1e-6, 'preset ' + JSON.stringify(r))
+    assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
+    report.shader = { materials: list.length, visible: shown.length, uProgress: progress.map((m) => m.key), tried: `${target.key}.${uniform.name}`, ...r }
+    if (process.env.SHOTS) {
+      await page.click('#studio [data-tab="Lab"]')
+      await page.click('#studio [data-lab="Shader"]')
+      await wait(300)
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'shader.jpg'), type: 'jpeg', quality: 80 })
+      await page.click('#studio [data-tab="Lab"]')
+    }
+  }
+
   assert.deepEqual(errors, [])
   fs.writeFileSync(path.join(outDir, 'studio-lab.json'), JSON.stringify(report, null, 1))
   say('studio-lab passed:', Object.keys(report).join(', '), '->', path.join(outDir, 'studio-lab.json'))

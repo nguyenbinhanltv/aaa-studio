@@ -18,6 +18,7 @@ import { studioPerf } from "./perf";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
 import { withGameplay } from "./ticks";
+import { studioShaderLab } from "./shaderlab";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -438,6 +439,7 @@ export function mount(host: StudioHost) {
       host.settle();
     },
   });
+  const shader = studioShaderLab(host.scene, labSection("Shader"));
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
@@ -910,6 +912,7 @@ export function mount(host: StudioHost) {
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
       motion,
+      shader,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
