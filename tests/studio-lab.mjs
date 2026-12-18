@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -291,6 +291,31 @@ try {
     // Every move of every part so far hit the construct; at half health its phase-two cutscene would take the stage.
     assert(!(await page.evaluate(() => document.getElementById('bars').classList.contains('skippable'))), 'a cutscene plays in the studio')
     report.reset = r
+  }
+
+  // ---- Post-plan 2: before and after ----
+  if (want('compare')) {
+    assert(await page.$('#studio [data-lab="So sánh"]'), 'no compare section')
+    await choose('rin')
+    const saved = await page.evaluate(() => window.__studio.compare.save('E'))
+    const same = await page.evaluate(() => window.__studio.compare.against('E'))
+    // A real change (the arena behind her) must show; then back.
+    await page.evaluate(() => window.__studio.backdrop('arena'))
+    await wait(800)
+    const changed = await page.evaluate(() => window.__studio.compare.against('E'))
+    await page.evaluate(() => window.__studio.backdrop('studio'))
+    say('compare', saved, 'frames; same', JSON.stringify(same.map((d) => d.changed)), 'arena', JSON.stringify(changed.map((d) => d.changed)))
+    assert(saved === 4 && same.length === 4, 'baseline ' + saved)
+    for (const d of same) assert(d.changed < 0.02, 'the same move against its own baseline: ' + JSON.stringify(same))
+    for (const d of changed) assert(d.changed > 0.2, 'a new backdrop does not show: ' + JSON.stringify(changed))
+    if (process.env.SHOTS) {
+      await page.click('#studio [data-tab="Lab"]')
+      await page.click('#studio [data-lab="So sánh"]')
+      await wait(300)
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'compare.jpg'), type: 'jpeg', quality: 80 })
+      await page.click('#studio [data-tab="Lab"]')
+    }
+    report.compare = { same, changed }
   }
 
   assert.deepEqual(errors, [])

@@ -99,3 +99,24 @@
   width: 2px;
   background: #22c55e;
 }
+#studio .lab-compare {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+#studio .lab-compare small {
+  grid-column: 1 / -1;
+  color: #c9cfdb;
+  font-size: 11px;
+}
+#studio canvas.lab-thumb {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 3px;
+  background: #ffffff0d;
+  pointer-events: none;
+}

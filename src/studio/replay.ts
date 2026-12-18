@@ -68,6 +68,23 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     left = null;
     return { frame, still };
   }
+  /** As `capture`, at several step counts of one run: it holds at each, takes the picture, and goes on. */
+  async function captureMany(start: () => void, steps: number[], settle = 30): Promise<Frame[]> {
+    const out: Frame[] = [];
+    let at = 0;
+    start();
+    for (const n of [...steps].sort((a, b) => a - b)) {
+      left = n - at;
+      at = n;
+      if (left > 0) await new Promise<void>((r) => (reached = r));
+      reached = null;
+      left = 0;
+      await frames(settle);
+      out.push(await grab());
+    }
+    left = null;
+    return out;
+  }
   function compare(a: Frame, b: Frame): Difference {
     let sum = 0,
       changed = 0;
@@ -82,6 +99,7 @@ export function studioReplay(canvas: HTMLCanvasElement) {
   return {
     step,
     capture,
+    captureMany,
     grab,
     compare,
     /** Fixed steps are on. */

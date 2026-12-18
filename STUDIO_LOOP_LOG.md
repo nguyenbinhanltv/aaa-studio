@@ -98,3 +98,12 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Verification:** the whole `tests/studio-lab.mjs` (all nine parts in one page, 327 s) passes; in it Rin's E twice changes 0 % (was 55 %). Part `reset`: Rin picked 2.6 s into Xiao's R shows Rin's 183-joint skeleton. On a build without the `pick()` line the same part fails ("still on stage: 160", Xiao's). Rin's F twice: 0.02 % changed (was 52.9 %). After the shader part, Rin's E twice: 0.07 % (was 4.9 %); after the rig part, 0 % (was 2.6 %).
 - **Auto-approved status:** passed.
 
+## Post-plan loop 2: before and after (So sánh)
+
+- **Proposed feature:** keep a move's pictures at fixed steps as a baseline. After a change (a shader preset, a clip, an effect's code), play it again and see baseline, now and the difference side by side.
+- **Rationale:** the shader lab (loop 6) changes an effect live and the replay check (loop 7) shows a Rin move replays to within 0.1 %. Nothing kept the "before" to compare with. Effect reviews in this repository are judged against a fixed reference (`work/xiao-kit`, the 1:1 rule), and a baseline per move gives each change one.
+- **Implementation:** `src/studio/compare.ts`, a "So sánh" section in the Lab drawer: a move picker, "Lưu mốc", "So với mốc", "Phát hai lần". Baselines live in IndexedDB (`studio-baselines`) as raw 320×180 pixels, keyed by item, move and steps. The grid shows baseline, now and difference (×4) at steps 15, 30, 45 and 60. Each capture starts after 1.5 s at rest. `replay.captureMany` holds the move at each step of one run. `window.__studio.compare`; `docs/studio.md`.
+- **Verification:** part `compare`: Rin's E against its own baseline changes 0.05 % / 0.05 % / 0.05 % / 0.09 % at steps 15 / 30 / 45 / 60 (limit 2 %); with the arena backdrop 94.9–97.5 % (must exceed 20 %). Screenshot `work/studio-lab/shots/compare.jpg`. The first version started the second run inside the tail of the first (1.7 % at step 15), its picker did not follow script calls, and its runs inherited the camera (post-plan loop 1): all fixed.
+- **Debt:** baselines stay in one browser, with no export to the repository yet.
+- **Auto-approved status:** passed.
+

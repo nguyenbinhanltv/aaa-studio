@@ -20,6 +20,7 @@ import { studioMotion } from "./motion";
 import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
 import { studioReplay } from "./replay";
+import { studioCompare } from "./compare";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -679,6 +680,16 @@ export function mount(host: StudioHost) {
     const b = await one();
     return { id, frames, runs: replay.compare(a.frame, b.frame), still: [a.still, b.still] };
   }
+  const compare = studioCompare(labSection("So sánh"), replay, {
+    entries: () => fxOf().filter((f) => f.id !== "hand").map((f) => ({ id: f.id, name: f.name })),
+    item: () => item.id,
+    run: (id) => {
+      const f = fxOf().find((x) => x.id === id);
+      looped = null;
+      if (f) fresh(f);
+    },
+    twice: replayCheck,
+  });
   perf.button("Xóa", "Xóa bảng số đo", () => perf.clear());
   perf.button("Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
   function drawFx() {
@@ -939,6 +950,7 @@ export function mount(host: StudioHost) {
       motion,
       shader,
       replay: { check: replayCheck, fixed: () => replay.fixed },
+      compare,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({

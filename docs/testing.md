@@ -31,7 +31,7 @@ node tests/golden-eclipse.mjs
 | `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests; the game itself asks for nothing of Rin's and keeps Qingxiao on stage (the name is older than Rin04) |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Vào trận" button, every entry starting clean; about 9 minutes. Numbers in `<build>/studio-lab.json` |
+| `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Vào trận" button, every entry starting clean, before/after baselines; about 10 minutes. Numbers in `<build>/studio-lab.json` |
 | `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game, on Qingxiao alone and without downloading Rin |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
