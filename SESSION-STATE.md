@@ -35,6 +35,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
 - Rin04 + W04 đã thay hẳn 08G (user xác nhận 2026-12-18): rig 183 xương, 45 clip, bộ chiêu ở `src/rin04/kit.ts`. Xem [bộ chiêu](docs/characters.md).
+- Vòng lặp Rin (`docs/prompts/rin-loop.md`) dừng sau vòng 47 theo lời user (2026-12-18); mọi thay đổi đã nằm trong `src/rin04` và `src/main.ts` (đến commit 8d2913d). Nhật ký ở `work/rin-xiao-loop/rin/STATE.md`, tổng kết `SUMMARY-33-40.md`. User chưa nghe/xem các thay đổi từ vòng 17.
 - Tay trái Xiao để sau người (`n20261215-123219-wy3`): đã sửa, chờ user xem.
 
 **Chờ user xem hoặc nghe:**
