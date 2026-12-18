@@ -1,10 +1,10 @@
 import * as T from "three";
 
 // Keep eye timing independent of combat randomness. Golden Eclipse uses its own materials.
-export function expressionClock() {
+export function expressionClock(initialSeed = 0x51494e47) {
   const point = new T.Vector3();
   let t = 0,
-    seed = (Date.now() | 1) >>> 0;
+    seed = initialSeed >>> 0;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -13,6 +13,13 @@ export function expressionClock() {
   let next = 1.4 + random() * 2,
     second = false;
   return Object.assign(state, {
+    reset() {
+      t = 0;
+      seed = initialSeed >>> 0;
+      next = 1.4 + random() * 2;
+      second = false;
+      state.blink = state.focus = state.weight = state.time = 0;
+    },
     advance(
       dt: number,
       boss: T.Vector3,
@@ -24,17 +31,17 @@ export function expressionClock() {
       point.y += height;
       t += dt;
       state.time = t;
+      // Schedule from the previous event, not the first frame after it.
+      while (t >= next + 0.21) {
+        second = !second && random() < 0.13;
+        next += 0.21 + (second ? 0.095 : 2.25 + random() * 3.65);
+      }
       const delay = t - next;
       if (delay < 0) state.blink = 0;
       else if (delay < 0.068)
         state.blink = T.MathUtils.smoothstep(delay, 0, 0.068);
       else if (delay < 0.21)
         state.blink = 1 - T.MathUtils.smoothstep(delay, 0.096, 0.21);
-      else {
-        state.blink = 0;
-        second = !second && random() < 0.13;
-        next = t + (second ? 0.095 : 2.25 + random() * 3.65);
-      }
       state.focus +=
         ((attack ? 1 : 0) - state.focus) *
         (1 - Math.exp(-dt * (attack ? 14 : 5)));

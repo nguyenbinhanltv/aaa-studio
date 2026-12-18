@@ -897,7 +897,7 @@ export async function stringblade(
     for (let i = 0; i < settleBones.length; i++) pureQ[i].copy(settleBones[i].quaternion)
     pureHips.copy(hipsBone.position)
     if (snapped) {
-      snapped = settling = false
+      snapped = settling = snapNext = false
       settleBase = -1
     }
     if (settleBase >= 0) {
@@ -1065,7 +1065,6 @@ export async function stringblade(
       activeLayer.action.time = Math.min(dur * 0.999, Math.max(0, p * dur))
       mixer.update(0)
     }
-    blades.restore()
     frost.sync(dt, settleBase, snapNext || snapped)
     for (const [b, quat] of posedBones) quat.copy(b.quaternion)
     settle(dt)
@@ -1197,12 +1196,14 @@ void main(){
     q.rotation.set(0, 0, 0)
     if (active) {
       springRig.reset()
+      expression.reset()
       snapNext = true
       settling = false
     }
   }
 
   let clock = 0
+  let groundedLast = false
 
   function update(
     dt: number,
@@ -1218,6 +1219,7 @@ void main(){
     serial: number,
     speed = 0,
     lateral = 0,
+    landed = 0,
   ) {
     for (const d of doubles) {
       d.ghost.visible = d.left > 0
@@ -1231,6 +1233,14 @@ void main(){
     hagoromo.mesh.visible = active
     if (!active) return
 
+    const resetActing = snapNext || snapped
+    if (resetActing) {
+      bankSpring.reset(0)
+      pitchSpring.reset(0)
+      prevHeading = hero.rotation.y
+      prev.copy(hero.position)
+      prev.y += alt
+    }
     playClip(clipName, phase, serial, dt, speed)
 
     clock += dt
@@ -1285,7 +1295,9 @@ void main(){
 
     // Grounded Foot-Lock IK: only engage when truly grounded (alt < 0.005) to prevent landing hip/leg snaps.
     const cm = meta[clipName]
-    if (!flying && alt < 0.005 && cm) {
+    const grounded = !flying && alt < 0.005
+    if (grounded && cm) {
+      const resetFeet = resetActing || !groundedLast
       const normP = cm.loop
         ? (activeLayer!.action.time % cm.duration) / cm.duration
         : phase
@@ -1296,16 +1308,17 @@ void main(){
         loopP = normP
       }
       const plantKey = cm.loop ? serial * 64 + (loopLap % 64) : serial
-      lock(dt, plantKey, normP, cm.footLocks, 0.142, angular)
+      lock(dt, plantKey, normP, cm.footLocks, 0.142, angular, 0, resetFeet)
       q.updateMatrixWorld(true)
-      frost.lock(dt, clipName, plantKey, normP, angular)
+      frost.lock(dt, clipName, plantKey, normP, angular, resetFeet)
     }
 
+    groundedLast = grounded
     expressionUpdate(dt)
-    frost.face(expression, dt)
+    const actingPhase = cm.loop ? (activeLayer!.action.time % cm.duration) / cm.duration : phase
+    frost.acting.pose(expression, dt, clipName, cm, actingPhase, serial, landed, resetActing)
     // Hover loops keep their playback time on the mixer, not on the attack clock.
-    const swordPhase = flying && cm.loop && clipName.startsWith('Sword_')
-      ? (activeLayer!.action.time % cm.duration) / cm.duration : phase
+    const swordPhase = flying && clipName.startsWith("Sword_") ? actingPhase : phase
     blades.pose(clipName, cm, swordPhase, flying, drawn && !charged)
     if (dt > 0) {
       springRig.update(dt, vel)

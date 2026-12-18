@@ -377,6 +377,7 @@ export function team(
   let qSmearing = false
   let previewLoop: QClipName | null = null
   let prevDrawn = false
+  let feedback = 0
   let confirmed = 0
 
   const halo = new T.Mesh(
@@ -613,6 +614,7 @@ export function team(
       face()
       travelDir.copy(dir)
     }
+    feedback = 0
     action = {
       kind,
       clip,
@@ -980,6 +982,7 @@ export function team(
 
   function strike(a: Move, i: number, hb: QHitboxWindow) {
     if (a.kind === 'preview') {
+      feedback |= 1 << i
       if (a.clip === 'Billows_Beneath_Heaven') {
         confirmed |= 1 << i
         if (hb.final) heaven.anchor(target)
@@ -1052,6 +1055,7 @@ export function team(
       slam || !!hb.heavy,
       hb.hitstopMs / 1000,
     )
+    if (landed && a === action) feedback |= 1 << i
     if (landed && !r) {
       arts.contact(a.clip, i)
       if (finish) impact(4)
@@ -1344,6 +1348,7 @@ export function team(
       qSerial,
       moveSpeed,
       lateralBank,
+      a ? feedback : 0,
     )
     const casting = a?.clip === 'Billows_Beneath_Heaven'
     arts.update(dt, qClip, avatar.meta[qClip], qPhase, a?.duration ?? avatar.meta[qClip].duration,

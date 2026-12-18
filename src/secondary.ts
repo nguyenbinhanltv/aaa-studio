@@ -96,8 +96,16 @@ export function footLocks(bone: Bone) {
     floor = -Infinity,
     spin = 0,
     lift = 0,
+    reset = false,
   ) => {
     for (const leg of legs) {
+      if (reset) {
+        leg.key = "";
+        leg.off.setScalar(0);
+        leg.bend.setScalar(0);
+        leg.primed = false;
+        leg.up = 0;
+      }
       leg.c.getWorldPosition(c);
       if (c.y < floor) {
         target.copy(c).setY(floor);

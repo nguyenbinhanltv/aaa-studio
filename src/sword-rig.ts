@@ -5,7 +5,6 @@ import { spiritJian, spiritFinish } from './spirit-jian'
 import type { QClipMeta } from './stringblade'
 
 const V = T.Vector3,
-  Q = T.Quaternion,
   up = new V(0, 1, 0)
 const ease = (t: number, a: number, b: number) => T.MathUtils.smoothstep(t, a, b)
 export function swordRig(q: T.Object3D, model: T.Object3D) {
@@ -34,30 +33,7 @@ export function swordRig(q: T.Object3D, model: T.Object3D) {
   tip.position.y = 0.478
   hero.add(hilt, tip)
   const bone = (name: string) => model.getObjectByName(name)!
-  const hand = bone('RightHand'),
-    index = bone('RightHandIndex3')
-  const changes: { node: T.Object3D; rest: T.Quaternion; base: T.Quaternion; delay: number }[] = []
-  model.traverse((node) => {
-    if (/^RightHand(Index|Middle|Ring|Pinky|Thumb)|^RightHand$|^dtl_o_(train|tail|sash|sleeve|lock)_/.test(node.name))
-      changes.push({
-        node,
-        rest: node.quaternion.clone(),
-        base: node.quaternion.clone(),
-        delay: Number(node.name.slice(-1)) || 1,
-      })
-  })
-  let applied = false
-  function restore() {
-    if (applied) for (const c of changes) c.node.quaternion.copy(c.base)
-    applied = false
-  }
-  const identity = new Q(),
-    a = new V(),
-    b = new V(),
-    dir = new V(),
-    target = new V(),
-    world = new Q(),
-    turn = new Q()
+  const a = new V(), b = new V(), dir = new V()
   const count = 15,
     pos = new T.BufferAttribute(new Float32Array(count * 6), 3)
   const ribbon = new T.BufferGeometry(),
@@ -168,36 +144,7 @@ export function swordRig(q: T.Object3D, model: T.Object3D) {
       }
       pos.needsUpdate = true
     }
-    for (const c of changes) {
-      const n = c.node
-      c.base.copy(n.quaternion)
-      if (n.name.startsWith('dtl')) {
-        let pulse = 0
-        for (const hit of hits) {
-          const lag = t - hit.start * meta.duration - 0.034 * c.delay
-          if (lag > 0) pulse += Math.exp(-7 * lag) * Math.sin(lag * 17)
-        }
-        n.rotateX(0.13 * pulse * cue)
-        n.rotateZ(side * 0.077 * pulse * cue)
-      } else if (n !== hand) {
-        const seal = /Index|Middle/.test(n.name)
-        n.quaternion.slerp(c.rest, seal ? 0.98 : 0.82)
-        if (!seal && !n.name.includes('Thumb')) n.rotateZ(0.35 * cue)
-      }
-    }
-    applied = true
-    if (cue > 0) {
-      hand.getWorldPosition(a)
-      index.getWorldPosition(b)
-      dir.subVectors(b, a).normalize()
-      target.set(0, 1.23, 3.2)
-      q.localToWorld(target).sub(a).normalize()
-      hand.parent!.getWorldQuaternion(world).invert()
-      turn.setFromUnitVectors(dir.applyQuaternion(world), target.applyQuaternion(world))
-      hand.quaternion.premultiply(turn.slerp(identity, 1 - 0.94 * cue))
-    }
-    model.updateMatrixWorld(true)
     root.updateMatrixWorld(true)
   }
-  return { style, restore, pose, hilt, tip }
+  return { style, pose, hilt, tip }
 }
