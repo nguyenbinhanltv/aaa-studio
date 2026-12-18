@@ -41,7 +41,7 @@ try {
     report.perf = {}
     for (const id of ['rin', 'qing']) {
       await choose(id)
-      // The first pass may meet a program the warm-up missed; the second must not.
+      // Nothing compiles mid-fight (docs/architecture.md): no move links a program, the first time or the second.
       const first = await page.evaluate(() => window.__studio.perf.all())
       const second = await page.evaluate(() => window.__studio.perf.all())
       say(id, first.length, 'moves measured twice')
@@ -50,8 +50,10 @@ try {
         assert(c.frames >= 10, `${c.label}: only ${c.frames} frames`)
         assert(c.calls.max > 0 && c.triangles.max > 0, `${c.label}: nothing drawn`)
       }
-      const compiled = second.filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`)
-      assert.deepEqual(compiled, [], `${id}: shader programs linked during a move on the second pass`)
+      for (const [pass, list] of [['first', first], ['second', second]]) {
+        const compiled = list.filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`)
+        assert.deepEqual(compiled, [], `${id}: shader programs linked during a move on the ${pass} pass`)
+      }
       report.perf[id] = second.map((c) => ({ label: c.label, s: c.seconds, p95: c.ms.p95, max: c.ms.max, slow: c.slow, calls: c.calls.max, tris: c.triangles.max, firstPassPrograms: first.find((f) => f.label === c.label)?.programs ?? null }))
     }
     // The drawer shows the live numbers and one row per record.

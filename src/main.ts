@@ -1709,6 +1709,13 @@ async function start() {
   for (let i = 0; i < 24; i++)
     animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
   telegraph.visible = true;
+  // studio-10: the studio's fill light (src/studio/stage.ts) is in the scene before the warm-up, at 0 until its backdrop
+  // shows: the light count is part of every lit program, so a light added later recompiles them on first use there.
+  const studioFill = studioPage ? new T.DirectionalLight(0xf4f6ff, 0) : null;
+  if (studioFill) {
+    studioFill.position.set(2, 3.5, 6);
+    scene.add(studioFill, studioFill.target);
+  }
   party.warm(true)
   kit.warm(true, hilt, tipNow);
   warm(true);
@@ -1882,6 +1889,7 @@ async function start() {
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
           arena: toriiStage,
+          fill: studioFill!,
           active: () => squad.active,
           pick(index:number){
             enterNow();

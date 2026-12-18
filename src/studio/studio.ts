@@ -34,6 +34,8 @@ export interface StudioHost {
   head(): T.Object3D;
   /** The Torii arena's own objects. */
   arena: T.Object3D[];
+  /** The backdrop's fill light, made before the warm-up (`src/main.ts` studio-10) and faded, never added. */
+  fill: T.DirectionalLight;
   /** Who is out: 0 Rin, 1 Qingxiao. */
   active(): number;
   pick(index:number): void;
@@ -209,7 +211,7 @@ export function mount(host: StudioHost) {
   // The window minus the panels, kept up to date by fit() below.
   const safe: Safe = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const cam = studioCamera(host.canvas, subject, () => safe),
-    stage = studioStage(host.scene, host.arena);
+    stage = studioStage(host.scene, host.arena, host.fill);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   let markKey = "";

@@ -1,6 +1,7 @@
 // Studio backdrop: a light seamless sweep, a soft floor disc with the
 // subject's shadow, and a front fill light. "Arena" puts the game's own
-// Torii stage back.
+// Torii stage back. The fill light is the game's (made before its warm-up)
+// and only faded here: adding or hiding a light recompiles every lit material.
 import * as T from "three";
 
 export type Backdrop = "studio" | "arena";
@@ -21,7 +22,7 @@ function sweep() {
   return tex;
 }
 
-export function studioStage(scene: T.Scene, arena: T.Object3D[]) {
+export function studioStage(scene: T.Scene, arena: T.Object3D[], fill: T.DirectionalLight) {
   const background = sweep(),
     group = new T.Group();
   group.name = "studio-stage";
@@ -39,9 +40,7 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[]) {
   shade.rotation.x = -Math.PI / 2;
   shade.position.y = 0.002;
   shade.receiveShadow = true;
-  const fill = new T.DirectionalLight(0xf4f6ff, 0.9);
-  fill.position.set(2, 3.5, 6);
-  group.add(floor, shade, fill, fill.target);
+  group.add(floor, shade);
   group.visible = false;
   scene.add(group);
 
@@ -66,6 +65,7 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[]) {
       scene.background = background;
     } else scene.background = saved;
     group.visible = on;
+    fill.intensity = on ? 0.9 : 0;
     document.documentElement.classList.toggle("studio-backdrop", on);
   }
   return {

@@ -260,16 +260,22 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
   const ghosts = []; let ghostUsed = 0;
   const clipByName = Object.fromEntries(animations.map((a) => [a.name, a]));
   const _gm = new T.Matrix4(), _mir = new T.Matrix4(), _off = new T.Vector3(), _c = new T.Vector3();
+  function addGhost() {
+    const g = cloneSkinned(model), mat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide });
+    // a faint dark copy: the 10 largest meshes (body, dress, hair, W04) carry the silhouette; the small parts would cost
+    // 25 more draw calls per ghost
+    const parts = []; g.traverse((q) => { if (q.isMesh) { q.material = mat; q.frustumCulled = false; q.renderOrder = 2; q.castShadow = q.receiveShadow = false; parts.push(q); } });
+    parts.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count).slice(GHOST_PARTS).forEach((q) => (q.visible = false));
+    g.matrixAutoUpdate = false; const mx = new T.AnimationMixer(g); world.add(g); ghosts.push({ g, mat, mx, anim: null, act: null });
+    return g;
+  }
+  // One ghost exists from the start, hidden, so the game's warm-up compiles its program (see the pools below).
+  addGhost().visible = false;
   function ghost(t, o = {}) {
     const anim = clipByName[CX.id]; if (!anim) return;
     if (ghostUsed >= ghosts.length) {
       if (ghosts.length >= 4) return;
-      const g = cloneSkinned(model), mat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide });
-      // a faint dark copy: the 10 largest meshes (body, dress, hair, W04) carry the silhouette; the small parts would cost
-      // 25 more draw calls per ghost
-      const parts = []; g.traverse((q) => { if (q.isMesh) { q.material = mat; q.frustumCulled = false; q.renderOrder = 2; q.castShadow = q.receiveShadow = false; parts.push(q); } });
-      parts.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count).slice(GHOST_PARTS).forEach((q) => (q.visible = false));
-      g.matrixAutoUpdate = false; const mx = new T.AnimationMixer(g); world.add(g); ghosts.push({ g, mat, mx, anim: null, act: null });
+      addGhost();
     }
     const G = ghosts[ghostUsed++];
     if (G.anim !== anim) { G.mx.stopAllAction(); G.act = G.mx.clipAction(anim); G.act.play(); G.anim = anim; }
@@ -290,6 +296,9 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
   const CAP = { ribbon: 40, thread: 16, burst: 40, disc: 16, column: 8 };
   const DUMMY = { set() {}, through() {} };
   function take(kind) { const p = pools[kind]; if (used[kind] >= p.length) { if (p.length >= CAP[kind]) return DUMMY; p.push(make[kind]()); } return p[used[kind]++]; }
+  // Nothing compiles mid-fight (docs/architecture.md): one of each kind is made now, hidden, so the game's warm-up
+  // (render.ts warmup(), which compiles hidden objects too) builds its program; the rest of a pool reuses it.
+  for (const k in pools) pools[k].push(make[k]());
   const spikes = new Spikes(220), sparks = new Sprites(900, "spark"), smoke = new Sprites(120, "smoke");
   const FX = {
     H: () => CX.H, sample, core, chain, along, held, env, hash, sm, sat, foe: () => new T.Vector3(CX.foe.x, FLOOR, CX.foe.z), camera: CAM, V: (x, y, z) => new T.Vector3(x, y, z),
