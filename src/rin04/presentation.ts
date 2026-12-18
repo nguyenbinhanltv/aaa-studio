@@ -19,7 +19,8 @@ export type StageView = {
   shake: number;
   invert: number;
 };
-export type StageCtx = { foe: T.Vector3; landed: boolean; reduceFlash: boolean; base: number };
+/** `staged`: a cutscene drives her (Rin 040: it has its own effects, so the kit moves draw none). */
+export type StageCtx = { foe: T.Vector3; landed: boolean; reduceFlash: boolean; base: number; staged: boolean };
 /** `run` changes when the same take starts again (the player's serial), so a driver can tell a restart from a continuation. */
 export type StageHook = (camera: T.Camera, take: string, time: number, ctx: StageCtx, view: StageView, run: number) => void;
 
@@ -27,7 +28,7 @@ export function presentation(model: T.Object3D, anchors: Record<string, T.Object
   const effects = new T.Group();
   effects.name = "Rin04 effects";
   const hooks: StageHook[] = [];
-  const ctx: StageCtx = { foe: new T.Vector3(0, 1, -1.6), landed: false, reduceFlash: false, base: 0 };
+  const ctx: StageCtx = { foe: new T.Vector3(0, 1, -1.6), landed: false, reduceFlash: false, base: 0, staged: false };
   const view: StageView = { dim: 1, flash: 0, flashC: [1, 0.95, 0.85], blur: 0, blurAt: null, shake: 0, invert: 0 };
   return {
     effects,

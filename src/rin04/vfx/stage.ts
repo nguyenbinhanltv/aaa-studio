@@ -428,7 +428,8 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
   function enter(run, f, opts, view) {
     CX.run = run; CX.clip = run.clip; CX.id = run.id; CX.gid = run.clip.g; CX.g = META.groups[run.clip.g]; CX.H = CX.g.H; CX.W.copy(run.W); CX.Wi3.setFromMatrix4(_W.copy(run.W).invert());
     const m = run.m, fn = MOVES[run.id];
-    if (fn && f >= m.start - 2 && f <= (m.next ?? m.start + 200) + CANCEL_FADE + 2) runMove(fn, f, m, opts, view);
+    // Rin 040: Clash_Finisher reuses Held_Burst inside the clash cutscene, which stages its own effects
+    if (fn && !opts.staged && f >= m.start - 2 && f <= (m.next ?? m.start + 200) + CANCEL_FADE + 2) runMove(fn, f, m, opts, view);
     stats.v2 += playV2(f, opts);
   }
 
@@ -465,14 +466,14 @@ void main(){float r=length(p),a=atan(p.y,p.x);float fade=1.-smoothstep(.85,1.,r)
       const r = runs[i], fr = r.cancelAt + (clock - r.since);
       if (fr - r.cancelAt > Math.max(CANCEL_FADE, FADE) + 1) { runs.splice(i, 1); continue; }
       CX.foe.copy(ctx.foe);
-      enter(r, fr, { cancelAt: r.cancelAt, miss: r.id !== "R" && r.id !== "Held_Burst" && !r.landed, core }, view);
+      enter(r, fr, { cancelAt: r.cancelAt, miss: r.id !== "R" && r.id !== "Held_Burst" && !r.landed, core, staged: ctx.staged }, view);
     }
     if (cur) {
       cur.f = f; cur.landed = ctx.landed;
       frameMatrix(cur.clip, f, cur.W).premultiply(model.matrixWorld);
       CX.foe.copy(ctx.foe);
       // R's layer plays whether the hits land or not (the m6 stage dropped it on a miss)
-      enter(cur, f, { cancelAt: null, miss: cur.id !== "R" && cur.id !== "Held_Burst" && !ctx.landed, core }, view);
+      enter(cur, f, { cancelAt: null, miss: cur.id !== "R" && cur.id !== "Held_Burst" && !ctx.landed, core, staged: ctx.staged }, view);
     }
     const rs = RX.end();
     for (const k in pools) pools[k].forEach((e, i) => { if (i >= used[k]) e.mesh.visible = false; });

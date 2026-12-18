@@ -925,8 +925,10 @@ async function start() {
   // Contact, VFX and the Studio cursor share the take's 60 Hz clock.
   function fire(event: ClipEvent) {
     if (event.name === "swing") {
-      // Rin 034: the short ult (and Clash_Finisher) voices its eclipse, not a sword: rush into the drop on the contact.
+      // Rin 034: the short ult voices its eclipse, not a sword: rush into the drop on the contact. Rin 040: Clash_Finisher
+      // reuses the take inside the clash cutscene, which has its own sounds, so it plays none of these.
       if (takeFor(S.state) === "Held_Burst") {
+        if (S.state !== "Ultimate_Short") return;
         const drop = event.t > 0.44;
         playSlot(drop ? "sfx_eclipse_drop" : "sfx_eclipse_rush", drop ? 1 : 0.9, drop ? 1 : 0.8);
         return;
@@ -1670,6 +1672,7 @@ async function start() {
       st.ctx.landed = S.landed;
       st.ctx.reduceFlash = display.reduceFlash;
       st.ctx.base = hero.rotation.y - spin;
+      st.ctx.staged = staged.has(S.state);
       native.present(camera);
       const sv = st.view,
         now = performance.now() / 1000;
