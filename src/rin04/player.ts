@@ -189,7 +189,8 @@ export async function loadRin04() {
   // Rin 042: E, B4, N and C too (measured from a facing start: 24/22/13/38 cm of planted slide -> 13/12/3/19).
   // `all` locks every baked take (tests only).
   // Rin 043: B2 too, and through a blend when both takes have the foot planted (`blend`).
-  const LOCKED = new Set<string>(["A1", "A2", "A3", "E", "B4", "N", "C", "B2"]);
+  // Rin 044: K too (20 -> 13 cm at 7 m); not J (9-10 cm either way, a harder stop on its landing).
+  const LOCKED = new Set<string>(["A1", "A2", "A3", "E", "B4", "N", "C", "B2", "K"]);
   // Rin 035: any take, while she turns fast (the game's face-the-target warp, up to 180 deg in 3-10 frames): a planted
   // foot holds where it is and pivots instead of sweeping round her at up to 9 m/s. Once seen, the turn lock lasts for
   // that take until each foot's plant ends (the clip lifts it), so the foot catches up while it is off the floor.
