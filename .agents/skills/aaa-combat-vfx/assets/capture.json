@@ -1,0 +1,11 @@
+{
+  "rin04": {
+    "layer": "Rin04 VFX world",
+    "moves": {
+      "E": { "set": { "cd.E": 0, "eclipse": 0 }, "press": "E", "distance": 2.2 },
+      "K": { "set": { "charge": 100, "cd.F": 0 }, "press": "F", "distance": 2.2 },
+      "R": { "set": { "cd.R": 0, "eclipse": 0 }, "press": "R", "distance": 4 },
+      "Held_Burst": { "set": { "eclipse": 0, "ults": 1, "cd.R": 0 }, "press": "R", "distance": 7 }
+    }
+  }
+}

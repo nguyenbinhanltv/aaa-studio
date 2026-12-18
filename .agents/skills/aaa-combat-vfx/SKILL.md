@@ -17,7 +17,7 @@ For skill maintenance, questions and research, deliver the requested material wi
 
 For a skill-only upgrade, change the requested skill and validate it in isolation. Keep implementation examples in its references. Leave external libraries, previews, gameplay and other agents' work untouched. If a previous request concerned a working effect, carry forward the lesson without resuming that implementation.
 
-State what the player should see first, where it happens and when it stops being true. Identify one competing cue that must remain visible. Choose the route matching the requested deliverable.
+State what the player should see first, where it happens and when it stops being true. Identify one competing cue that must remain visible. Choose the kind of work matching the requested deliverable.
 
 - **Produce one effect end to end**. Follow the [standard workflow](#standard-workflow), one approved step at a time.
 - **Learn or continue research**. In this research context “Tiếp tục” resumes the [research cycle](#research-cycle). Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Keep the deliverable within the skill.
@@ -37,7 +37,7 @@ State what the player should see first, where it happens and when it stops being
 
 Steps 00–12: brief, clean take, keyframes, reference clip, breakdown, blockout, material motion, particles, light and post, outcomes, compare, performance, integration. Choose the reference route in the brief: R1 generated reference, R2 supplied footage, R3 no reference. A change to an effect already in the game is a revision with one preview and one approval. The [workflow](references/workflow.md) lists each step's files and required preview.
 
-- 00–03 settle the target cheaply. Fill the [brief](assets/brief.template.md), capture a clean take, paint the effect over its key poses and join the approved keyframes into a clip, per [generated reference](references/generated-reference.md). Generated frames never enter the game.
+- 00–03 settle the target cheaply. Fill the [brief](assets/brief.template.md), take the clean and effect passes with [capture](scripts/capture.mjs), paint the effect over its key poses and join the approved keyframes into a clip, per [generated reference](references/generated-reference.md). Generated frames never enter the game.
 - 04 writes the [effect spec](references/effect-spec.md). [spec-check](scripts/spec-check.mjs) and [measure](scripts/measure.mjs) supply the checks and numbers.
 - 05–09 build the effect as a function of the clip frame per [frame authoring](references/frame-authoring.md). [seek-check](scripts/seek-check.mjs) must pass, or the character's own VFX test when the effect uses the character's toolbox.
 - 10–12 [compare](scripts/compare.mjs) with the target, measure cost and integrate per [verification](references/verification.md). Contact frames always come from the move's kit.

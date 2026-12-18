@@ -103,3 +103,21 @@ const mp = measurePlan(spec,{clean:"clean.mp4",take:"ref.mp4",target:true,mode:"
 assert(mp.width === 320 && mp.height === 180 && mp.args.join(" ").includes("blend=all_mode=difference") && mp.args.join(" ").includes("setpts='(if(lt(N,4)"));
 assert(measurePlan(spec,{clean:"c.mp4",take:"t.mp4",takeLead:5}).args.join(" ").includes("[0:v]trim=start_frame=5,setpts=PTS-STARTPTS,fps=60"));
 console.log("Measure checks passed");
+
+// ---- Capture ----
+const { byClipFrame, dropped, cost } = await import("./capture.mjs");
+{
+  // ticks 3 and 4 repeat clip frame 3 (hit-stop); tick 7 jumps from 5 to 7
+  const ticks = [0,1,2,3,3,3,4,5,7,8].map((f,i)=>({f,calls:100+i,tris:10*i}));
+  const pick = byClipFrame(ticks,8);
+  assert.deepEqual(pick,[0,1,2,3,6,7,8,8,9]);
+  assert.deepEqual(dropped(ticks,pick),[4,5]);
+  assert.deepEqual(cost(ticks),{ticks:10,callsMean:104.5,callsMax:109,trianglesMax:90});
+  assert.deepEqual(byClipFrame([{f:0.2},{f:1.4}],3),[0,1,1,1]);
+  const config = JSON.parse(readFileSync(new URL("../assets/capture.json",import.meta.url),"utf8"));
+  for (const [who,c] of Object.entries(config)) {
+    assert(typeof c.layer === "string" && c.layer,who+" has no effect layer");
+    for (const [name,m] of Object.entries(c.moves)) assert(typeof m.press === "string" && m.distance > 0 && Object.values(m.set ?? {}).every(v=>typeof v !== "object"),who+" "+name);
+  }
+}
+console.log("Capture checks passed");

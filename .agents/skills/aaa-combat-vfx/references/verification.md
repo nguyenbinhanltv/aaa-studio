@@ -25,13 +25,15 @@ Run these for an effect built with the [workflow](workflow.md). Exit codes match
 $d = ".agents/skills/aaa-combat-vfx"
 node "$d/scripts/spec-check.mjs" spec.json
 node "$d/scripts/seek-check.mjs" effect.mjs
+bash tools/test/locked.sh node "$d/scripts/capture.mjs" --character rin04 --move E --out work/vfx-ref/rin04/e --pass take
 node "$d/scripts/measure.mjs" --spec spec.json --clean clean.mp4 --take take.mp4 --out take-measure.json
 node "$d/scripts/compare.mjs" --spec spec.json --ref ref.mp4 --take take.mp4 --out compare --measure take-measure.json
 ```
 
 - spec-check runs at step 04. It checks frame order, beats, depth constraints, outcomes and the coverage budget. It cannot judge the design.
 - seek-check runs from step 05. It draws every frame for hit, miss and cancel, revisits frames in both directions and compares a cold jump with playing up to the frame. It needs no GPU and cannot see shader output.
-- measure reads what the effect adds to the clean take, per layer, inside the layer's `region`: first, peak and last frame above a fifth of the peak, coverage, and the long side of the bounding box in character heights at the target's distance. Use `--mode diff` for dark layers and `--target` for the reference clip. A generated clip repaints the whole picture, so its numbers are rough: confirm them on the frames. Layers that share a window are reported as `shared` and measured together. Thickness is not measured.
+- capture plays the move in the game with the effect layer off and on and writes both passes indexed by clip frame, with the camera of every frame. Run it under the test lock. It is the only source of `clean.mp4` and `take.mp4`, so two sessions get the same pictures.
+- measure reads what the effect adds to the clean take, per layer, inside the layer's `region`: first, peak and last frame above a fifth of the peak, coverage, and the long side of the bounding box in character heights at the target's distance. Use `--mode diff` for dark layers and `--target` for the reference clip. A generated clip repaints the whole picture, so its numbers are rough: confirm them on the frames. Layers that share a window are reported as `shared` and measured together. A screen flash or dim counts across the whole picture, so read the coverage of other layers on a frame without it or raise `--threshold`. Thickness is not measured.
 - compare runs at step 10. Capture the take from the recorded camera at the spec's frame rate with the HUD hidden. The target is retimed through `reference.map`, so both halves show the same clip frame. Report per layer the timing error in frames and the length and coverage ratios. Show the accent sheet beside the numbers. Never merge them into one score.
 - Freeze at the hero frame and orbit to at least four positions, one of them low. A generated target has a single view, so the orbit is the only evidence of depth.
 - After warm-up, count the programs compiled during a fight. The expected number is zero.

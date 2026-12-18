@@ -8,10 +8,24 @@ A clip generated from text alone brings its own camera, arena and rhythm, and th
 
 ## 01 · Clean take
 
-1. Play the approved clip with every effect layer off, the HUD hidden and the game muted. Use the gameplay camera and one fixed design camera that frames the full action and the target. The game has no switch for this. Capture with a headless script in the style of the character's VFX test under `tests/`: open the game with `?qa&story=0`, step the frames through `window.__qa`, hide the character's effect roots and its screen effects from the script, and hide the HUD with a style the script injects. Change nothing in game code for a capture.
+1. Play the approved clip with every effect layer off, the HUD hidden and the game muted. Use the gameplay camera and one fixed design camera that frames the full action and the target. Use `scripts/capture.mjs`, described below. Change nothing in game code for a capture.
 2. Write `camera.json` for each camera: position, target, vertical field of view, aspect, and the space it is expressed in (world, or the actor's frame at clip frame 0).
 3. Export one still per key frame named in the brief. Three to five stills is typical: wind-up peak, release, each main contact, the widest moment, the last readable frame.
 4. Record the frame rate of the capture and the clip frame of video frame 0.
+
+### The capture tool
+
+```powershell
+bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character rin04 --move E --out work/vfx-ref/rin04/e --frames 14,27,66 --take-name old
+```
+
+- It runs the game headless and muted on its own port, plays the move twice with the character's effect layer off and on, and writes both passes **indexed by clip frame**: video frame n is clip frame n. Ticks held by hit-stop are dropped and listed in `capture.json`.
+- It writes `clean.mp4`, `pose-<frame>.png`, `camera.json` with the camera of every frame, and the effect pass. `--take-name old` names that pass `old.mp4` at step 01, when it shows the effect already in the game. At step 10 use `--pass take` for `take.mp4`.
+- `capture.json` holds draw calls and triangles per pass. Their difference is the effect's share for `baseline.md`. A headless run gives no usable frame time.
+- `--design "x,y,z,tx,ty,tz,fov"` takes the pictures from a fixed world camera and prefixes every file with `design-`. The target stands at z = -1.6 and the character at `distance` in front of it. This view is drawn without the stage's screen effects such as dimming.
+- It fails when the two passes do not play the same frames, since then the effect layer changes the game's timing.
+- The clean pass still shows the game's own hit feedback on the target. That feedback is not part of the character's effect layer.
+- Characters and moves come from `assets/capture.json`: the scene object that holds the effect layer, the fight values to set before the move and the key to press. Add an entry for a new move there. Pass `--config` for a private copy.
 
 ## 02 · Keyframes
 
