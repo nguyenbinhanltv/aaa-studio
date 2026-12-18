@@ -63,8 +63,10 @@ try {
       if (fight.life < life) damageEvents++
       life = fight.life
       if (root.visible && host.visible) {
-        if (host.geometry.instanceCount !== 3072 || !phases.has('corona')) throw Error('invalid sword formation')
-        phases.add('volley')
+        const raining = host.material.uniforms.phase.value > 0
+        if (!phases.has('corona') || host.geometry.instanceCount !== (raining ? 480 : 3072))
+          throw Error('invalid sword formation')
+        phases.add(raining ? 'rain' : 'volley')
       }
       if (root.visible && crown.visible) phases.add('corona')
       if (root.visible && halo.visible) phases.add('seal')
@@ -102,7 +104,7 @@ try {
       if (t === previous && party.action && !root.visible) throw Error('lost on hold')
       previous = t
     }
-    for (const phase of ['seal', 'corona', 'volley', 'launch', 'release', 'rupture', 'shock', 'fall'])
+    for (const phase of ['seal', 'corona', 'volley', 'rain', 'launch', 'release', 'rupture', 'shock', 'fall'])
       if (!phases.has(phase)) throw Error('missing ' + phase)
     if (phases.has('ink') !== capture) throw Error('incorrect ink flash mode')
     return {

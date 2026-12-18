@@ -49,44 +49,79 @@ export function iceMaterial(body: string, additive = false) {
   return m
 }
 
-export const edge = `
+// Separate shaders for the distant ranks and the engraved hero blade.
+// The cloud scrolls are measured in blade space so they remain attached
+// through the tracking shot, descent and hit-stop.
+export function swordSurface(royal: boolean) {
+  return `
   float part=floor(v.y+.01), y=2.*(v.y-part), x=abs(p.x);
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  float facet=clamp(.51+.63*n.x+.25*n.y,0.,1.);
-  vec3 azure=vec3(.018,.29,.96), aqua=vec3(.02,1.31,1.87);
-  vec3 silver=vec3(1.34,2.43,2.7);
-  float gleam=exp(-abs(y-.095*x+.92*clock-2.24)*27.);
+  float facet=clamp(.54+.61*n.x+.26*n.y,0.,1.);
+  vec3 azure=vec3(.035,.334,.798),silver=vec3(1.16,1.84,2.24);
+  float shine=exp(-abs(y+.082*p.x-.73+fract(clock*1.8)*.9)*23.);
+  float side=step(0.,p.x);
   if(part<.5){
-    // A clear, asymmetric blue plane with a bright cutting edge.
-    float cut=smoothstep(.723,.766,x);
-    float vein=noise(vec2(5.*p.x,14.*y-clock*1.9));
-    float caustic=smoothstep(.46,.93,sin(31.*y-2.*x+vein*1.57));
-    vec3 body=mix(vec3(.009,.046,.24),aqua,.015+.32*facet+.13*step(.5,v.x)+.073*caustic);
-    color=mix(body,mix(azure,silver,.31+.58*facet),cut);
-    color+=aqua*(.056*vein+gleam*.27+.12*band(p.x,.017));
-    color+=silver*(.34*band(x-.963,.021)+.076*band(x-.742,.014));
-    // Hollow frost drops decrease in size towards the point.
-    float h=clamp((y-.277)*3.25,0.,1.);
-    float t=fract((y-.27)*10.3);
-    float tracery=x-(.165+.424*h)*sin(t*3.14159)*(.33+.93*t);
-    color+=mix(aqua,silver,h)*band(tracery,.014)*.68*h*(1.-smoothstep(.53,.571,y));
-    color*=.51+.45*smoothstep(.0,.35,y)+.19*gleam;
-    color+=azure*.28*(1.-smoothstep(.0,.08,y));
-  }else if(part<1.5){
-    color=mix(vec3(.014,.17,.54),aqua,.52*facet);
-    color+=silver*(.77*band(x-.928,.036)+.16*band(p.x,.051));
-  }else if(part<2.5){
-    color=mix(azure,silver,.13+.57*facet)+frost*.23*band(p.x,.063);
+    float cut=smoothstep(.723,.754,x);
+    float edgeLight=band(x-.985,.014);
+    float reflected=.5+.5*sin(21.*y+.92*x+1.51*clock);
+    ${
+      royal
+        ? `
+      float sweep=.5+.5*cos(17.*y+1.3*p.x-9.*clock);
+      vec3 body=mix(vec3(.006,.012,.061),vec3(.048,.216,.537),.055+.23*facet+.52*sweep+.081*side);
+      vec3 bevel=mix(vec3(.021,.083,.337),silver,.09+.36*side+.34*reflected);
+      color=mix(body,bevel,cut);
+      color+=silver*(.56*edgeLight+.25*band(x-.747,.006));
+      color+=vec3(.18,.46,.92)*shine*(.14+.81*cut);
+      color+=azure*.24*pow(reflected,6.)*smoothstep(.16,.71,x);
+      float sky=noise(vec2(3.*p.x+clock*.33,19.*y-clock));
+      color+=vec3(.31,.68,1.)*pow(sky,3.)*(.23+.74*sweep);
+      color+=silver*.44*exp(-abs(y-.4+.162*p.x)*39.)*cut;
+      color*=.63+.37*smoothstep(.0,.19,x);
+      // Parallel engraved cloud strokes turn into curls. A displaced dark
+      // edge keeps each incision legible outside the moving highlight.
+      float h=y*8.9;
+      float taper=smoothstep(.066,.19,y)*(1.-smoothstep(.55,.66,y));
+      float spine=band(x,.004);
+      float scroll=0.,shadow=0.;
+      for(int i=0;i<4;i++){
+        float k=float(i);
+        float dist=h-.69-.196*k-.81*x+.063*sin(16.*x+1.02*k)+.036*cos(21.*x-.47*k);
+        float mask=smoothstep(.006,.055,x)*(1.-smoothstep(.24+.102*k,.413+.092*k,x));
+        float line=band(dist,.005)*mask;
+        shadow+=band(dist-.015,.011)*mask;
+        vec2 q=vec2(x-.405-.059*sin(h*6.3),h-2.31-.6*x+.093*sin(17.*x))*vec2(1.,.64);
+        float theta=atan(q.y,q.x);
+        float curl=length(q)-(.075+.046*k+.025*theta+.025*sin(3.*theta));
+        float turn=smoothstep(-2.87,-1.05+.36*k,theta)*(1.-smoothstep(2.03,3.09,theta));
+        scroll+=line+band(curl,.0037)*turn;
+        shadow+=band(curl-.012,.008)*turn;
+      }
+      float branch=x-.26-.19*sin(h*3.3+.47)-.148*sin(h*5.)-.051*sin(12.*h);
+      float fork=(band(branch,.005)+.58*band(branch-.047,.004))*smoothstep(2.58,3.2,h);
+      float vein=clamp(scroll+fork+.46*spine,0.,1.)*taper*(1.-cut);
+      color*=1.-.47*min(1.,shadow)*taper;
+      color+=silver*vein*(.081+.41*shine+.29*sweep);
+      color+=vec3(1.34,.092,.17)*spine*exp(-abs(y-.24)*15.);
+      color+=cold*.49*(1.-smoothstep(.0,.152,y));
+    `
+        : `
+      // Narrow ranks flash from deep lapis at the collar to silver at the tip.
+      float tip=1.-smoothstep(.04,.65,y);
+      color=mix(vec3(.018,.057,.184),vec3(.37,.89,1.38),tip*(.58+.38*side));
+      color+=silver*(.29*cut+.38*edgeLight+.24*shine);
+      color*=1.-.49*smoothstep(.54,.70,y);
+      color*=1.-.63*band(p.x,.038)*smoothstep(.26,.6,y);
+    `
+    }
   }else{
-    float u=part<3.5?y:1.-smoothstep(.402,.607,y);
-    float crest=smoothstep(.04,.91,p.x);
-    float shaft=band(p.x,.023)*(1.-smoothstep(.38,.96,u));
-    color=mix(vec3(.006,.142,.58),aqua,.06+.46*facet);
-    color+=silver*(.51*crest+.18*shaft+.18*band(x-.945,.037));
-    color+=aqua*(.32*u+.18*sin(8.*u-clock*6.));
-    color*=.61+.36*facet+.19*smoothstep(.45,.96,u);
+    color=mix(ink,vec3(.054,.136,.283),facet);
+    color+=azure*.37*band(x-.912,.025);
+    if(part>1.5)color+=silver*(.09*facet+.14*band(p.x,.045));
+    if(part>2.5)color=azure*(.37+.54*facet)+silver*.26*band(p.x,.08);
   }
-  alpha=.91+.09*phase;`
+  alpha=.99;`
+}
 
 // Frost eruptions refract as broken angular planes, without the sword's gold etching.
 export const crystalBody = `

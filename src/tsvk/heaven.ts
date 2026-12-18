@@ -4,7 +4,7 @@ import { swordHost, shafts, strings } from './myriad'
 import { sealMaterial, convergenceMaterial } from './thienQuang'
 import {
   iceMaterial,
-  edge,
+  swordSurface,
   crystalBody,
   skySplit,
   sunSeal,
@@ -60,6 +60,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const thread = sheet(strings, 4, true)
   const halo = sheet(sunSeal, 1, true)
   halo.name = 'Nhật Luân'
+  const edge = swordSurface(false)
   const court = add(new T.InstancedMesh(flying, iceMaterial(edge), 12), 3)
   court.name = 'Thiên Phạt'
   const floor = sheet(floorIce, 2, true)
@@ -68,7 +69,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   floor.position.y = 0.034
   const sentinels = add(new T.InstancedMesh(flying, iceMaterial(edge), 2), 4)
   const array = add(new T.InstancedMesh(flying, iceMaterial(edge), 10), 4)
-  const sword = add(new T.Mesh(forgedSword(true), iceMaterial(edge)), 5)
+  const sword = add(new T.Mesh(forgedSword(true), iceMaterial(swordSurface(true))), 5)
   const wake = sheet(plunge, 4, true)
   const sparks = add(new T.InstancedMesh(plane, iceMaterial(rupture, true), 32), 7)
   sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -110,6 +111,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const lowMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const lowPower = matchMedia('(pointer: coarse)')
   const host = add(swordHost(false, lowPower.matches), 3)
+  const ranks = host.geometry.instanceCount
   host.name = 'Myriad swords'
   const crown = add(swordHost(true, false), 2)
   crown.name = 'Sword corona'
@@ -128,7 +130,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
 
   // Rebuild framing from the game camera each tick, including during hit-stop.
   // The first hit and the tracking cut share one world-space flight path.
-  const entry = new V(-3.17, 4.58, 0.94)
+  const entry = new V(3.17, 4.58, 0.94)
   const lead = new V()
   const leadAxis = entry.clone().sub(hitAt).normalize()
   function frame(t: number, pos: T.Vector3, dir: T.Vector3, cinematic: boolean, confirmed: number, reduced: boolean) {
@@ -161,9 +163,9 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       roll = 0.062 * (1 - face) - 0.087 * release
     } else if (!calm && t < 0.935) {
       focus.copy(lead).addScaledVector(leadAxis, 0.48).applyQuaternion(root.quaternion).add(base)
-      eye.set(0.44, 0.36, 1.48 / aspect).applyQuaternion(root.quaternion)
+      eye.set(-0.44, 0.36, 1.48 / aspect).applyQuaternion(root.quaternion)
       eye.y += focus.y
-      roll = -0.16
+      roll = 0.106
     } else {
       const dive = calm ? 0 : 1 - ease(t, 0.82, 1.38)
       const wide = calm ? 0 : ease(t, 1.27, 1.93)
@@ -219,7 +221,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     const open = ease(t, 0.41, 0.83) * (1 - ease(d, 0.09, 0.54))
     const fold = ease(t, times[9], end - 0.06)
     // Align the point at contact without braking just before the hit.
-    const fallTime = T.MathUtils.clamp(1 + d / 0.122, 0, 1)
+    const fallTime = T.MathUtils.clamp(1 + d / 0.225, 0, 1)
     const drop = fallTime ** 2.4
     const quiet = reduced || lowMotion.matches
     const landed = !!(confirmed & (1 << 10))
@@ -253,7 +255,13 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     crown.position.copy(halo.position)
     crown.quaternion.copy(orientation)
     crown.scale.setScalar(1.24 + 0.31 * ease(t, 0.295, 0.555))
-    show(host, ease(t, 0.77, 0.95) * (1 - ease(t, 1.96, 2.114)) * (quiet ? 0.37 : 0.87))
+    const rain = d >= 0 && !landed ? 0 : ease(t, 1.933, 2.031) * (1 - ease(d, 0.025, 0.167))
+    host.geometry.instanceCount = t > 1.933 ? 480 : ranks
+    show(
+      host,
+      Math.max(ease(t, 0.89, 1.05) * (1 - ease(t, 1.88, 1.933)), 0.85 * rain) * (quiet ? 0.37 : 0.87),
+      t > 1.933 ? 1 : 0,
+    )
     show(
       sunbeams,
       (0.48 * open + 0.68 * (landed ? 1 - ease(d, 0.06, 0.38) : 0)) * (quiet ? 0.42 : 1),
@@ -318,8 +326,9 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       sentinels.instanceMatrix.needsUpdate = true
     }
 
+    const tracking = cinematic && !lowMotion.matches && t >= 0.766 && t < 0.935
     const drive = landed ? ease(d, 0.012, 0.104) : 0
-    const lift = 3.27 * (1 - drop) - 0.52 * drive
+    const lift = 3.54 * (1 - drop) - 1.17 * drive
     // The same ten facets fly, recoil, then lock onto the spine as five pairs.
     show(array, ease(t, 0.69, 0.765) * (1 - ease(d, -0.104, -0.032)))
     let last = -1
@@ -337,8 +346,17 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       line.set(x, y + h - 1.24, -0.15 - 0.16 * k).normalize()
       temp.quaternion.setFromUnitVectors(up, line)
       let height = h,
-        width = 0.036 * h
-      if (i === 0 && age < 0) {
+        width = 0.03 * h
+      if (tracking) {
+        const lateral = s * (0.53 + 0.185 * k + 0.052 * Math.sin(19 * t + i))
+        temp.position.copy(lead).addScaledVector(leadAxis, 1.76 + 0.28 * k - (t - 0.766) * (18 + 2.4 * k))
+        temp.position.x += leadAxis.y * lateral
+        temp.position.y -= leadAxis.x * lateral
+        temp.position.z -= 0.34 + 0.12 * k
+        temp.quaternion.setFromUnitVectors(up, leadAxis)
+        height = 0.94 + 0.12 * k
+        width = 0.031 * height
+      } else if (i === 0 && age < 0) {
         temp.position.copy(lead)
         temp.quaternion.setFromUnitVectors(up, leadAxis)
         height = 2.53
@@ -349,7 +367,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const recoil = ease(age, 0, 0.172)
         temp.position.set(s * (1.46 + 0.23 * k), 2.92 + 0.26 * k, -0.47 + 0.14 * k).lerp(hitAt, 1 - recoil)
         const seat = 1.21 + 0.49 * k
-        aim.set(-0.18 * (seat + lift) + s * 0.26, hitAt.y + seat + lift, -0.09)
+        aim.set(0.282 * (seat + lift) + s * 0.26, hitAt.y + seat + lift, -0.09)
         temp.position.lerp(aim, fold)
         temp.rotation.set(0.1, s * 0.19, -s * (0.64 - 0.21 * fold) + 0.18)
         height = (i === 0 ? 2.53 : h) * (1 - recoil) + 0.56 * recoil + 0.42 * fold
@@ -389,14 +407,22 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       const reach = (i === 0 ? 0.46 : 0.79 + 0.036 * i) * (0.78 + 0.54 * p)
       mesh.scale.set(reach, reach * (1.48 - 0.65 * p), reach)
     }
-    show(sword, ease(d, -0.15, -0.089) * (1 - ease(d, 0.073, 0.3)), 1)
-    sword.position.set(-0.182 * lift, hitAt.y + lift, 0)
-    sword.rotation.z = 0.18
-    sword.scale.set(0.49, 5.32, 0.49)
+    show(sword, ease(d, -0.235, -0.169) * (1 - ease(d, 0.103, 0.323)), 1)
+
+    if (tracking) {
+      show(sword, 1, 1)
+      sword.position.copy(lead).addScaledVector(leadAxis, -0.22 - (t - 0.766) * 10.5)
+      sword.quaternion.setFromUnitVectors(up, leadAxis)
+      sword.scale.set(0.49, 5.98, 0.49)
+    } else {
+      sword.position.set(0.282 * lift, hitAt.y + lift, -0.48)
+      sword.rotation.set(0, -0.08, -0.275)
+      sword.scale.set(1.47, 10.3, 1.47)
+    }
     show(wake, ease(d, -0.12, -0.039) * (1 - ease(d, 0.008, 0.133)) * (quiet ? 0.32 : 0.86))
     wake.rotation.z = sword.rotation.z
     wake.position.copy(sword.position).add(line.set(0, 2.6, -0.12).applyQuaternion(sword.quaternion))
-    wake.scale.set(2.45, 5.2, 1)
+    wake.scale.set(6.24, 6.1, 1)
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
@@ -481,7 +507,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const x = 1.02 + 0.43 * k
         temp.position.set(side * (x + 0.35 * (1 - fall)), 0.035 + 4.8 * (1 - fall), -1.88 + 0.26 * k)
         temp.rotation.set(-0.12, side * 0.29, -side * (0.13 + 0.037 * k))
-        slot(court, i, 0.034 * h, h)
+        slot(court, i, 0.029 * h, h)
       }
       court.instanceMatrix.needsUpdate = true
     }

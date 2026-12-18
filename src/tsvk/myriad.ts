@@ -40,10 +40,14 @@ export function swordHost(ring: boolean, compact: boolean) {
     vertices.push(-w0, y0, kind, w0, y0, kind, -w1, y1, kind, w1, y1, kind)
     indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   }
-  strip(0, 0, 0.7, 0.002, 0.039)
-  strip(1, 0, 0.7, 0.002, 0.032)
-  strip(2, 0.68, 0.733, 0.154, 0.081)
-  strip(2, 0.733, 1, 0.016, 0.009)
+  for (const face of [0, 1]) {
+    strip(face, 0, 0.08, 0.001, 0.022)
+    strip(face, 0.08, 0.7, 0.022, 0.032)
+  }
+  strip(2, 0.675, 0.719, 0.026, 0.054)
+  strip(2, 0.719, 0.756, 0.054, 0.015)
+  strip(2, 0.756, 0.968, 0.012, 0.008)
+  strip(2, 0.968, 1, 0.021, 0.014)
   strip(3, 0.38, 2.95, 0.058, 0)
   strip(4, 0.72, 2.21, 0.025, 0)
   geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
@@ -88,6 +92,17 @@ export function swordHost(ring: boolean, compact: boolean) {
           size=(.46+.89*u)*(.69+.31*radius);
           energy=(.104+.39*v*v)*smoothstep(-.44,.02,age)*(1.-smoothstep(.78,1.,travel));
           speed=.52+1.51*travel*travel;
+          // Recycle the outgoing ranks as parallel downstrokes framing the greatsword.
+          if(phase>.5){
+            float fall=(clock-1.895-.22*u)*5.1;
+            float h=8.1*(1.-fall);
+            float lateral=sign(lane-.5)*(1.23+abs(lane-.5)*13.);
+            axis=normalize(vec3(.282+.075*(v-.5),1.,-.095));
+            tip=vec3(lateral+.282*h,h,-.72-4.2*v);
+            energy=(.2+.43*v)*smoothstep(0.,1.35,h);
+            speed=1.21;
+            size=.74+.94*u;
+          }
         #endif
         vec3 lateral=normalize(cross(axis,vec3(0.,0.,1.)));
         float x=position.x,y=position.y;
@@ -99,9 +114,9 @@ export function swordHost(ring: boolean, compact: boolean) {
         }
         vec3 pos=tip+size*(axis*y+lateral*x);
         tint=mix(vec3(.11,.84,1.95),vec3(1.65,2.28,2.6),v);
-        if(kind==2.) tint=vec3(.73,1.35,1.83);
+        if(kind==2.) tint=vec3(.18,.47,.85);
         #ifndef CROWN
-          tint*=vec3(.48,.83,1.22);
+          tint*=vec3(.64,.86,1.12)*(1.37-.71*position.y);
         #endif
         if(kind>=3.) tint=kind==3.?vec3(.06,.51,1.38):vec3(.46,.97,1.68);
         opacity=energy*(kind<3.?1.:.43*speed*(1.-position.y/3.));

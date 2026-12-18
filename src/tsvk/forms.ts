@@ -112,123 +112,77 @@ export function forgedSword(royal: boolean) {
       })
     })
   }
-  const guard = 0.606
+  // Short diamond point, straight parallel cutting planes and a recessed
+  // channel immediately below the cloud-shaped collar.
+  const point = royal ? 0.153 : 0.08
   loft(0, [
     [0, 0, 0, 0],
-    [0.109, 0, 0.37, 0.13],
-    [0.413, 0, 0.78, 0.18],
-    [0.508, 0, 0.93, 0.21],
-    [0.55, 0, 0.81, 0.23],
-    [0.581, 0, 0.92, 0.19],
-    [guard, 0, 0.44, 0.17],
-    [guard + 0.013, 0, 0, 0],
+    [point * 0.46, 0, 0.41, 0.114],
+    [point, 0, 0.81, 0.174],
+    [0.56, 0, 0.971, 0.196],
+    [0.614, 0, 1, 0.206],
+    [0.654, 0, 0.934, 0.201],
+    [0.671, 0, 0.725, 0.191],
+    [0.691, 0, 0.91, 0.192],
+    [0.707, 0, 0.5, 0.154],
+    [0.719, 0, 0, 0],
   ])
-  const grip = royal ? 0.31 : 0.5
   loft(1, [
-    [guard - 0.028, 0, 0, 0],
-    [guard, 0, grip * 1.37, 0.27],
-    [0.69, 0, grip, 0.24],
-    [0.878, 0, grip * 0.83, 0.23],
-    [0.9, 0, 0, 0],
+    [0.695, 0, 0, 0],
+    [0.719, 0, 0.412, 0.312],
+    [0.755, 0, 0.311, 0.276],
+    [0.923, 0, 0.279, 0.267],
+    [0.952, 0, 0.341, 0.287],
+    [0.978, 0, 0, 0],
   ])
-  for (const y of [0.612, 0.872, 0.893]) {
+  // Small dark stepped ferrules and flared, flat pommel.
+  for (const y of [0.758, 0.938]) {
     loft(2, [
-      [y - 0.016, 0, 0, 0],
-      [y, 0, grip * 1.67, 0.37],
-      [y + 0.015, 0, 0, 0],
+      [y - 0.014, 0, 0, 0],
+      [y - 0.005, 0, 0.46, 0.343],
+      [y + 0.005, 0, 0.46, 0.343],
+      [y + 0.011, 0, 0, 0],
     ])
   }
-  // A hollow three-point finial, open between the stamen and its enclosing petals.
   loft(2, [
-    [0.884, 0, 0, 0],
-    [0.96, 0, grip * 0.47, 0.144],
+    [0.944, 0, 0, 0],
+    [0.97, 0, 0.576, 0.355],
+    [0.988, 0, 0.651, 0.404],
     [1, 0, 0, 0],
   ])
-  for (const side of [-1, 1]) {
+  for (const s of [-1, 1]) {
     loft(
       2,
       [
-        [0.888, 0, 0, 0],
-        [0.914, 0.61 * grip, 0.17, 0.12],
-        [0.949, 1.02 * grip, 0.107, 0.095],
-        [0.982, 1.53 * grip, 0, 0],
+        [0.676, 1.39, 0, 0],
+        [0.696, 1.19, 0.257, 0.214],
+        [0.708, 1.041, 0.502, 0.282],
+        [0.731, 0.704, 0.44, 0.289],
+        [0.746, 0.179, 0.263, 0.241],
+        [0.75, 0, 0, 0],
       ],
-      side,
+      s,
     )
     loft(
-      2,
+      1,
       [
-        [0.91, grip * 0.42, 0, 0],
-        [0.935, grip * 1.13, 0.104, 0.095],
-        [0.97, grip * 0.38, 0, 0],
+        [0.698, 1.28, 0, 0, 0.243],
+        [0.712, 0.924, 0.196, 0.077, 0.263],
+        [0.733, 0.277, 0, 0, 0.278],
       ],
-      side,
-    )
-  }
-
-  // Closed feather sections travel away from the grip. The upper edge
-  // sweeps back first, then each tapered tip turns up independently.
-  const span = royal ? 3.12 : 4.38
-  function feather(side: number, length: number, rise: number, width: number, layer: number) {
-    const start = points.length / 3
-    const rows = [
-      [0, 0, 0],
-      [0.12, 0.225, 0.42],
-      [0.26, 0.488, 0.84],
-      [0.4, 0.643, 1],
-      [0.54, 0.699, 0.94],
-      [0.68, 0.716, 0.72],
-      [0.83, 0.77, 0.44],
-      [0.93, 0.875, 0.22],
-      [1, 1, 0],
-    ]
-    for (const [j, [u, lift, breadth]] of rows.entries()) {
-      const x = side * (0.18 + u * length * span)
-      const y = guard + rise * lift - 0.039 * layer * u
-      const z = 0.09 + layer * 0.085 + Math.sin(u * Math.PI) * 0.18
-      for (const [k, [v, d]] of [
-        [-1, 0],
-        [0, 1],
-        [1, 0],
-        [0, -1],
-      ].entries()) {
-        points.push(x, y + v * width * breadth, z + d * 0.113 * breadth)
-        uv.push(0.5 + 0.5 * v, 3 + u * 0.5)
-        if (!j) continue
-        const a = start + j * 4 + k,
-          b = start + j * 4 + ((k + 1) % 4)
-        if (side > 0) indices.push(a - 4, a, b - 4, a, b, b - 4)
-        else indices.push(a - 4, b - 4, a, a, b - 4, b)
-      }
-    }
-  }
-  for (const side of [-1, 1]) {
-    feather(side, 1, 0.151, 0.034, 0)
-    feather(side, 0.904, 0.125, 0.032, 1)
-    feather(side, 0.741, 0.107, 0.028, 2)
-    feather(side, 0.53, 0.095, 0.022, 3)
-    feather(side, 0.8, 0.168, 0.008, 0)
-    // Two short feather barbs pointing down the fuller.
-    loft(
-      4,
-      [
-        [0.402, 1.23, 0, 0],
-        [0.503, 1.06, 0.176, 0.117],
-        [0.571, 0.76, 0.19, 0.113],
-        [guard, 0.21, 0, 0],
-      ],
-      side,
+      s,
     )
   }
   loft(2, [
-    [0.521, 0, 0, 0, 0.231],
-    [guard, 0, 0.63, 0.14, 0.272],
-    [0.66, 0, 0, 0, 0.22],
+    [0.651, 0, 0, 0, 0.217],
+    [0.687, 0, 0.549, 0.104, 0.279],
+    [0.721, 0, 0.764, 0.13, 0.293],
+    [0.753, 0, 0, 0, 0.249],
   ])
-  loft(0, [
-    [0.547, 0, 0, 0, 0.42],
-    [guard, 0, 0.442, 0.115, 0.418],
-    [0.641, 0, 0, 0, 0.417],
+  loft(3, [
+    [0.68, 0, 0, 0, 0.43],
+    [0.711, 0, 0.296, 0.101, 0.421],
+    [0.737, 0, 0, 0, 0.421],
   ])
   return surface(points, uv, indices)
 }
