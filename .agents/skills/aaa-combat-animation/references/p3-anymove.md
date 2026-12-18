@@ -1,11 +1,11 @@
-# P3 · AnyMove, fal.ai and Blender
+# P3 · Motion sources, AnyMove and Blender
 
 Use these ten modules as optional decisions inside the [22-step workflow](workflow.md), never as permission to run a batch. The numbers identify capabilities, not execution order. For each requested module, action and separate output: inspect it, fix feasible defects locally, retest on matching evidence, send a versioned preview in chat, ask for the current decision and end the turn. Do not start the next decision until that version is explicitly approved. Keep the earlier best and compare again when a dependency changes.
 
 ## Entry and route
 
 - Existing approved animation or mocap: start at 39, use 37–38 only if needed. Existing approved AnyMove motion.json: verify source at 31, diagnose at 36, then choose 37. Existing dual-view footage: check 34 and reader compatibility before inference. Ordinary single-camera footage goes through [footage analysis](tool-recipes.md). Never invent a second view by mirroring.
-- A new AI move starts with steps 00–08 as applicable, then the approved pilot at 10–11. Decide source at 39. Typical AI order: 31 → 33 → 34 reference → 35 reader readiness → 32 permission and one submission → 34 take review → 35 detection → 36 solve → 37 transfer → 38 polish → 39 comparison → 40 delivery. Return to steps 12–18 for artistic review, 19 for export, 20 for authorized playback and 21 for handoff. Respect approvals even where one module has multiple decisions.
+- A new AI move starts with steps 00–08 as applicable, then the approved pilot at 10–11. Decide source at 39. For skeleton sources go directly to 37 after source approval. Typical dual-view order: 31 → 33 → 34 reference → 35 reader readiness → 32 permission and one submission → 34 take review → 35 detection → 36 solve → 37 transfer → 38 polish → 39 comparison → 40 delivery. Return to steps 12–18 for artistic review, 19 for export, 20 for authorized playback and 21 for handoff. Respect approvals even where one module has multiple decisions.
 - For internet research or maintenance use synthetic or public sample inputs only. These checks grant no permission to start a character. [Tool recipes](p3-tools.md) describe the reviewed upstream revision, commands and limits.
 
 ## Non-negotiable spend and upload gate
@@ -21,9 +21,9 @@ Default to local, no upload and zero credits. A prompt approval, take approval, 
 
 Use a separate capture asset. Record mesh, rig, reader, layout, paint and source hashes, environment and clip revision. An existing production rig is valuable. Never replace it with an automatically weighted capture rig. Check anatomy, rest axes, floor, joint limits, scale and left/right landmarks against the approved master. The [AnyMove rig guide](https://github.com/patch-gg/anymove/tree/8b42c4818ea702de90edd7f2cb22195b6a34dbf0/skills/anymove-rig) requires explicit joint placement. Ordinary GLB names alone do not supply its metadata. Preview front/side/top joint overlays and a bend test separately. Reopen if silhouettes change.
 
-## 32 · fal.ai generation
+## 32 · Video generation by provider
 
-Use [MiniMax H3 Max I2V](https://fal.ai/models/minimax/h3-max/image-to-video/api) with one PNG, one prompt, one seed and disabled prompt expansion. The local tool supports only this exact endpoint. Check the [price display](https://fal.ai/models/minimax/h3-max/image-to-video) at quote time. Never reuse historical README prices. The [queue](https://docs.fal.ai/model-apis/model-endpoints/queue) separates submit, status and result. Disable [queue retries](https://fal.ai/docs/api-reference/inference-api/queue/submit-path). A client-side estimate cannot cap provider billing. First gate the quote, then present the returned raw take and known spend. If a job fails, recover evidence and offer local alternatives.
+Choose a [video route](motion-sources.md) first. Use the matching recipe and quote. For fal.ai only, use [MiniMax H3 Max I2V](https://fal.ai/models/minimax/h3-max/image-to-video/api) with one PNG, one prompt, one seed and disabled prompt expansion. The fal_take.py tool supports only this exact endpoint. Check the [price display](https://fal.ai/models/minimax/h3-max/image-to-video) at quote time. Never reuse historical README prices. The [queue](https://docs.fal.ai/model-apis/model-endpoints/queue) separates submit, status and result. Disable [queue retries](https://fal.ai/docs/api-reference/inference-api/queue/submit-path). A client-side estimate cannot cap provider billing. First gate the quote, then present the returned raw take and known spend. If a job fails, recover evidence and offer local alternatives.
 
 ## 33 · Combat prompt design
 
@@ -57,7 +57,7 @@ Compare the raw motion with the approved clock in seconds. Preserve source fps a
 
 ## 39 · Compare sources
 
-Compare existing authored motion, user-approved mocap, dual-view capture and local Blender blocking using identical target, camera, event schedule and distance. Reject rights or consent problems, incorrect hit/cancel behavior, rig incompatibility and unreadable silhouettes before ranking. Prefer the best visible weight shift, foot stability, grip, identity and recoverable detail at the lowest additional cost. Report missing measures as unknown. Use a table with source, hash, range, contacts, release, exit, effort to repair, limitations and cost. A local fallback may win even after paid generation. Show the alternatives and wait for the user's choice.
+Start with the [source decision table](motion-sources.md). Compare existing authored motion, user-approved mocap, dual-view capture and local Blender blocking using identical target, camera, event schedule and distance. Reject rights or consent problems, incorrect hit/cancel behavior, rig incompatibility and unreadable silhouettes before ranking. Prefer the best visible weight shift, foot stability, grip, identity and recoverable detail at the lowest additional cost. Report missing measures as unknown. Use a table with source, hash, range, contacts, release, exit, effort to repair, limitations and cost. A local fallback may win even after paid generation. Show the alternatives and wait for the user's choice.
 
 ## 40 · Moveset orchestration and delivery
 

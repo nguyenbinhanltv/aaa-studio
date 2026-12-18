@@ -34,6 +34,8 @@ For new assets use the pinned upstream preparation tools from Git Bash inside an
 | solve | `{"detections":"D:/study/det.npz"}` | Review motion.json and capture metrics. For the public CPU example point to examples/dragon_roar/det.npz under the checkout and use dragon. |
 | trim | `{"motion":"D:/study/motion.json","start":3,"end":100,"protected_frames":[5,87]}` | Inspect the new motion.json. Start inclusive, end exclusive. Supply all protected frames. Returned diagnostics and contacts inherited from raw capture still describe the original take. Never reuse them as trimmed-frame metrics. |
 
+For Runway, local generation, imported videos or direct skeleton sources, use the [provider recipes](motion-sources.md). The following quote applies only to fal.ai.
+
 ## Spending boundary · single H3 Max take
 
 Use [fal_take.py](../scripts/fal_take.py) only after the prompt and reference are ready. Use an original 1280×720 PNG and one verified price per second in USD from the current [endpoint](https://fal.ai/models/minimax/h3-max/image-to-video). If its schema, rate basis or duration changes, stop and update the adapter. The quote is local and valid for one hour.
