@@ -10,7 +10,7 @@ the game loads, public/assets/weapons/:
     rin_greatsword.glb  "Greatsword"
     qingxiao_jian.glb   "Qingxiao_Sword" and "Qingxiao_Scabbard"
 
-(tools/blender/weapons.py, the earlier procedural build, writes the same files.)
+(The earlier procedural build, tools/blender/weapons.py, was removed on 2026-12-18; it is in git history.)
 
 For each piece:
 

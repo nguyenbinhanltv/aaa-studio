@@ -4,8 +4,8 @@ Run:  blender -b --python tools/blender/cam_rig.py
 
 Everything is written to public/assets/cinematics.glb as NLA tracks on three
 Empties. Tracks are authored in character space (x = right, y = forward, z = up,
-metres; the character stands at the origin facing +y, exactly like Rin in
-rin_clips.py), so the game can replay them from wherever the fight happens to be.
+metres; the character stands at the origin facing +y, exactly like the
+characters), so the game can replay them from wherever the fight happens to be.
 
 `cam_rig`: one track per camera move, in the space of the cutscene's anchor.
   * the Empty looks along its local +Y with +Z up (so the exported node looks down

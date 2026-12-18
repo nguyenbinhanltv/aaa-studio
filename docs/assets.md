@@ -52,9 +52,9 @@ These write into `public/assets/` as soon as they run, and some are older than t
 | `tools/blender/vfx_kit.py`, `tools/bake_flipbooks.py` | `public/assets/vfx/` | yes |
 | `tools/blender/sanctuary.py` | `crowns.json` and the PNG maps; the model goes to `work/sanctuary.glb` | yes |
 | `tools/blender/qingxiao.py` | event files unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
-| `tools/blender/weapons.py`, `tools/blender/weapons_tripo.py` | `public/assets/weapons/` | **no**, replaced by the steps below |
+| `tools/blender/weapons_tripo.py` | `public/assets/weapons/` | **no**, replaced by the steps below; `jian_v2.py` still imports its helpers |
 
-Rin's relic ships inside the 08G model. The jian uses `tools/blender/jian_v2.py` followed by `tools/blender/jian_v2_game.py`.
+Rin's W04 sword ships inside `src/rin04/Rin04.glb`. The jian uses `tools/blender/jian_v2.py` followed by `tools/blender/jian_v2_game.py`.
 
 The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 

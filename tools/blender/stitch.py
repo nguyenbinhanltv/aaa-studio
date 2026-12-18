@@ -1,4 +1,4 @@
-"""Tile the frames rendered by rin_clips.py --sheet into one contact sheet per clip.
+"""Tile numbered frames (<name>_NN.jpg, as tools/capture.mjs writes them) into one contact sheet per clip.
 Usage: python tools/blender/stitch.py <frames dir> [clip ...]"""
 import sys, os, re, glob
 from PIL import Image, ImageDraw

@@ -1,5 +1,5 @@
 /**
- * The hard-surface weapons of tools/blender/weapons.py, in the game.
+ * The hard-surface weapons, in the game (first built by tools/blender/weapons.py, now in git history).
  *
  * forge() keeps each GLB material's own PBR values and finishes it by what it
  * is, not by its name: brushed metal (roughness streaks along the blade,
@@ -173,7 +173,7 @@ function frameOf(origin: T.Vector3, along: T.Vector3, across: T.Vector3, scale: 
   return new T.Matrix4().makeBasis(x, y, z).scale(new T.Vector3(scale, scale, scale)).setPosition(origin);
 }
 
-/** Lengths of the new jian from its grip centre (tools/blender/weapons.py). */
+/** Lengths of the new jian from its grip centre. */
 const JIAN_TIP = 1.11;
 
 /**
