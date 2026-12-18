@@ -50,32 +50,47 @@ export function iceMaterial(body: string, additive = false) {
 }
 
 export const edge = `
-  float x=abs(p.x), y=v.y;
+  float part=floor(v.y+.01), y=2.*(v.y-part), x=abs(p.x);
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  float facing=abs(dot(n,normalize(cameraPosition-world)));
-  // Dark recesses separate the bevel and the tiny moving caustics.
-  float along=y*4.7-.47*x;
-  float cut=abs(fract(along)-.5);
-  float facet=step(.5,fract(along+.58*x));
-  float haze=noise(vec2(3.7*p.x,y*14.-clock*1.7));
-  float shine=band(fract(y*1.8+x*.21-clock*1.74)-.5,.025);
-  float trim=smoothstep(.68,.87,x);
-  color=mix(ink,blue,.1+.19*facet+.22*step(.5,v.x)+.24*haze);
-  color+=phase*vec3(.019,.145,.25)*smoothstep(.14,.39,cut)*step(.09,x);
-  color+=cold*(.24*shine+.21*pow(1.-facing,3.)+.42*trim*trim);
-  color+=frost*.57*band(x-.934,.014);
-  color+=cold*band(x-.697,.011)*.52;
-  float groove=abs(fract(4.*y+.06)-.5);
-  float lozenge=groove+.75*x;
-  float etch=band(lozenge-.26,.009)+.46*band(lozenge-.33,.007);
-  float jewel=1.-smoothstep(.095,.14,lozenge);
-  float spine=band(x,.022)*(1.-smoothstep(.006,.03,.26-groove));
-  float goldMask=mix(.45*band(x,.024),clamp(etch+spine,0.,1.),phase);
-  color=mix(color,gold*(.47+.32*shine),goldMask);
-  color+=phase*jewel*(cold+frost*exp(-lozenge*30.));
-  color+=cold*(1.-smoothstep(.01,.2,y));
-  color+=cold*.25*(1.-phase)*smoothstep(.48,.88,x);
-  alpha=.97;`
+  float glint=exp(-abs(y-.21*x+.76*clock-1.94)*29.);
+  float facet=clamp(.48+.47*n.x+.22*n.y,0.,1.);
+  float polish=clamp(.42+.52*n.x+.45*n.y+.15*sin(y*54.+p.x*1.1),0.,1.);
+  vec3 brass=mix(vec3(.135,.047,.012),vec3(1.27,.782,.234),polish);
+  brass+=vec3(.52,.41,.26)*smoothstep(.76,.96,polish);
+  if(part<.5){
+    // Deep blue fuller, a silver cutting bevel, and a fine inner gilded rail.
+    float bevel=smoothstep(.715,.756,x);
+    float grain=noise(vec2(p.x*6.,y*16.-clock*.73));
+    float wave=smoothstep(.12,.95,sin(31.*y-2.7*x+grain*1.4));
+    color=mix(ink,vec3(.038,.24,.44),.22+.53*facet+.19*grain);
+    color*=.73+.38*wave+.39*step(.215,x);
+    color+=vec3(.012,.14,.28)*glint;
+    vec3 steel=mix(vec3(.064,.39,.66),vec3(.66,1.39,1.74),facet);
+    color=mix(color,steel*(.73+.24*wave+glint),bevel);
+    color+=cold*(.17+.31*glint)*band(x-.747,.012);
+    color+=frost*.47*band(x-.979,.012);
+    color+=cold*.63*(1.-smoothstep(.028,.17,y));
+    color+=vec3(.12,.58,.84)*band(x,.024);
+    if(phase>.5){
+      float rail=.53-.19*exp(-abs(y-.382)*15.);
+      float filigree=band(x-rail,.007)*smoothstep(.146,.339,y);
+      color=mix(color,brass,filigree);
+      color+=cold*.24*band(x-.21,.006)*smoothstep(.16,.31,y);
+    }
+  }else if(part<1.5){
+    color=ink+vec3(.035,.109,.16)*facet;
+    color+=brass*.54*band(sin(139.*y+p.x),.12)*step(.704,y);
+  }else if(part<2.5){
+    color=brass+vec3(.64,.43,.21)*band(p.x,.043)+gold*.29*glint;
+    color*=1.-.39*smoothstep(.76,.97,x);
+    color+=vec3(.55,.34,.11)*band(x-.85,.018);
+  }else{
+    float refraction=clamp(.46+.48*n.x+.23*n.y+.21*sin(75.*y+2.*x),0.,1.);
+    color=mix(vec3(.002,.074,.201),vec3(.19,1.64,1.92),refraction*refraction);
+    color+=frost*(.42*band(p.x,.035)+.32*band(x-.907,.022));
+    color+=cold*.53*band(y+.043*p.x-.402,.002);
+  }
+  alpha=1.;`
 
 // Frost eruptions refract as broken angular planes, without the sword's gold etching.
 export const crystalBody = `

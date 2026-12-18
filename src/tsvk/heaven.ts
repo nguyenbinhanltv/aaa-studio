@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { jian, cut } from './forms'
+import { jian, forgedSword, cut } from './forms'
 import { sealMaterial, convergenceMaterial } from './thienQuang'
 import {
   iceMaterial,
@@ -34,6 +34,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const spearAngles = [0.27, 0.12, -0.11, 0.53]
   const plane = new T.PlaneGeometry()
   const blade = jian(),
+    flying = forgedSword(false),
     ribbon = cut()
   function add<B extends T.Mesh<T.BufferGeometry, T.ShaderMaterial>>(mesh: B, order: number) {
     mesh.renderOrder = order
@@ -57,15 +58,15 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const rift = sheet(skySplit, 1)
   const halo = sheet(sunSeal, 1, true)
   halo.name = 'Nhật Luân'
-  const court = add(new T.InstancedMesh(blade, iceMaterial(edge), 12), 3)
+  const court = add(new T.InstancedMesh(flying, iceMaterial(edge), 12), 3)
   court.name = 'Thiên Phạt'
   const floor = sheet(floorIce, 2, true)
   floor.name = 'Frost fracture'
   floor.rotation.x = -Math.PI / 2
   floor.position.y = 0.034
-  const sentinels = add(new T.InstancedMesh(blade, iceMaterial(edge), 6), 4)
-  const array = add(new T.InstancedMesh(blade, iceMaterial(edge), 10), 4)
-  const sword = add(new T.Mesh(blade, iceMaterial(edge)), 5)
+  const sentinels = add(new T.InstancedMesh(flying, iceMaterial(edge), 2), 4)
+  const array = add(new T.InstancedMesh(flying, iceMaterial(edge), 10), 4)
+  const sword = add(new T.Mesh(forgedSword(true), iceMaterial(edge)), 5)
   const wake = sheet(plunge, 4, true)
   const sparks = add(new T.InstancedMesh(plane, iceMaterial(rupture, true), 32), 7)
   sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -243,21 +244,15 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const y = 2.78 + 0.28 * j + 0.058 * Math.sin(6 * t + j)
         temp.position.set(0.17 * s, y, -0.47)
         temp.rotation.set(0, 0.25 * s, 0.04 * s)
-        slot(sentinels, 3 * j, 0.068, 1.37)
-        temp.position.y = y + 1.03
-        temp.position.x -= s * 0.042
-        temp.rotation.z = Math.PI / 2
-        temp.position.x += 0.18
-        slot(sentinels, 3 * j + 1, 0.046, 0.36)
-        temp.position.x -= 0.18
-        temp.rotation.z = 0
-        slot(sentinels, 3 * j + 2, 0.032, 0.41)
+        slot(sentinels, j, 0.076, 1.53)
       }
       sentinels.instanceMatrix.needsUpdate = true
     }
 
+    const drive = landed ? ease(d, 0.012, 0.104) : 0
+    const lift = 3.27 * (1 - drop) - 0.52 * drive
     // The same ten facets fly, recoil, then lock onto the spine as five pairs.
-    show(array, ease(t, 0.765, 0.89) * (1 - ease(d, 0.04, 0.27)))
+    show(array, ease(t, 0.765, 0.89) * (1 - ease(d, -0.104, -0.032)))
     let last = -1
     tails.count = 0
     for (let i = 0; i < 10; i++) {
@@ -273,17 +268,17 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       line.set(x, y + h - 1.24, -0.15 - 0.16 * k).normalize()
       temp.quaternion.setFromUnitVectors(up, line)
       let height = h,
-        width = (0.2 - 0.013 * k) * charge
+        width = 0.052 * h
       if (age >= 0) {
         last = i
         const recoil = ease(age, 0, 0.172)
         temp.position.set(s * (1.46 + 0.23 * k), 2.92 + 0.26 * k, -0.47 + 0.14 * k).lerp(hitAt, 1 - recoil)
         const seat = 1.21 + 0.49 * k
-        aim.set(-0.18 * seat + s * (0.3 + k * 0.063), 1.24 + seat + (1 - drop) * 0.76, 0.08)
+        aim.set(-0.18 * (seat + lift) + s * 0.26, hitAt.y + seat + lift, -0.09)
         temp.position.lerp(aim, fold)
         temp.rotation.set(0.1, s * 0.19, -s * (0.64 - 0.21 * fold) + 0.18)
-        height = h * (1 - recoil) + 0.33 * recoil + 0.53 * fold
-        width = 0.104 + 0.056 * fold
+        height = h * (1 - recoil) + 0.56 * recoil + 0.42 * fold
+        width = 0.056 * height
       }
       slot(array, i, width, height)
       if (age > -0.054 && age < 0.105) {
@@ -317,15 +312,13 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       mesh.scale.set(reach, reach * (1.48 - 0.65 * p), reach)
     }
     show(sword, ease(d, -0.15, -0.089) * (1 - ease(d, 0.073, 0.3)), 1)
-    const drive = landed ? ease(d, 0.012, 0.104) : 0
-    const lift = 3.27 * (1 - drop) - 0.52 * drive
     sword.position.set(-0.182 * lift, hitAt.y + lift, 0)
     sword.rotation.z = 0.18
-    sword.scale.set(0.92, 5.55, 0.92)
+    sword.scale.set(0.83, 5.32, 0.83)
     show(wake, ease(d, -0.12, -0.039) * (1 - ease(d, 0.008, 0.133)) * (quiet ? 0.32 : 0.86))
     wake.rotation.z = sword.rotation.z
     wake.position.copy(sword.position).add(line.set(0, 2.6, -0.12).applyQuaternion(sword.quaternion))
-    wake.scale.set(4.62, 5.2, 1)
+    wake.scale.set(3.7, 5.2, 1)
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
@@ -397,7 +390,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     shock.position.y = 0.045 + height * 0.5
     // Studio Thiên Phạt. Split the falling rank around the hero blade.
     // Each pair touches down later, following the ice front outwards.
-    show(court, landed ? ease(d, 0.052, 0.13) * (1 - ease(d, 0.36, 0.63)) : 0, 0.71)
+    show(court, landed ? ease(d, 0.052, 0.13) * (1 - ease(d, 0.36, 0.63)) : 0)
     if (court.visible) {
       court.count = lowPower.matches ? 8 : 12
       for (let i = 0; i < court.count; i++) {
@@ -410,7 +403,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const x = 1.02 + 0.43 * k
         temp.position.set(side * (x + 0.35 * (1 - fall)), 0.035 + 4.8 * (1 - fall), -1.88 + 0.26 * k)
         temp.rotation.set(-0.12, side * 0.29, -side * (0.13 + 0.037 * k))
-        slot(court, i, 0.068 * h, h)
+        slot(court, i, 0.047 * h, h)
       }
       court.instanceMatrix.needsUpdate = true
     }
