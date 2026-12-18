@@ -52,45 +52,41 @@ export function iceMaterial(body: string, additive = false) {
 export const edge = `
   float part=floor(v.y+.01), y=2.*(v.y-part), x=abs(p.x);
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-  float glint=exp(-abs(y-.21*x+.76*clock-1.94)*29.);
-  float facet=clamp(.48+.47*n.x+.22*n.y,0.,1.);
-  float polish=clamp(.42+.52*n.x+.45*n.y+.15*sin(y*54.+p.x*1.1),0.,1.);
-  vec3 brass=mix(vec3(.135,.047,.012),vec3(1.27,.782,.234),polish);
-  brass+=vec3(.52,.41,.26)*smoothstep(.76,.96,polish);
+  float facet=clamp(.51+.63*n.x+.25*n.y,0.,1.);
+  vec3 azure=vec3(.018,.29,.96), aqua=vec3(.02,1.31,1.87);
+  vec3 silver=vec3(1.34,2.43,2.7);
+  float gleam=exp(-abs(y-.095*x+.92*clock-2.24)*27.);
   if(part<.5){
-    // Deep blue fuller, a silver cutting bevel, and a fine inner gilded rail.
-    float bevel=smoothstep(.715,.756,x);
-    float grain=noise(vec2(p.x*6.,y*16.-clock*.73));
-    float wave=smoothstep(.12,.95,sin(31.*y-2.7*x+grain*1.4));
-    color=mix(ink,vec3(.038,.24,.44),.22+.53*facet+.19*grain);
-    color*=.73+.38*wave+.39*step(.215,x);
-    color+=vec3(.012,.14,.28)*glint;
-    vec3 steel=mix(vec3(.064,.39,.66),vec3(.66,1.39,1.74),facet);
-    color=mix(color,steel*(.73+.24*wave+glint),bevel);
-    color+=cold*(.17+.31*glint)*band(x-.747,.012);
-    color+=frost*.47*band(x-.979,.012);
-    color+=cold*.63*(1.-smoothstep(.028,.17,y));
-    color+=vec3(.12,.58,.84)*band(x,.024);
-    if(phase>.5){
-      float rail=.53-.19*exp(-abs(y-.382)*15.);
-      float filigree=band(x-rail,.007)*smoothstep(.146,.339,y);
-      color=mix(color,brass,filigree);
-      color+=cold*.24*band(x-.21,.006)*smoothstep(.16,.31,y);
-    }
+    // A clear, asymmetric blue plane with a bright cutting edge.
+    float cut=smoothstep(.723,.766,x);
+    float vein=noise(vec2(5.*p.x,14.*y-clock*1.9));
+    float caustic=smoothstep(.46,.93,sin(31.*y-2.*x+vein*1.57));
+    vec3 body=mix(vec3(.009,.046,.24),aqua,.015+.32*facet+.13*step(.5,v.x)+.073*caustic);
+    color=mix(body,mix(azure,silver,.31+.58*facet),cut);
+    color+=aqua*(.056*vein+gleam*.27+.12*band(p.x,.017));
+    color+=silver*(.34*band(x-.963,.021)+.076*band(x-.742,.014));
+    // Hollow frost drops decrease in size towards the point.
+    float h=clamp((y-.277)*3.25,0.,1.);
+    float t=fract((y-.27)*10.3);
+    float tracery=x-(.165+.424*h)*sin(t*3.14159)*(.33+.93*t);
+    color+=mix(aqua,silver,h)*band(tracery,.014)*.68*h*(1.-smoothstep(.53,.571,y));
+    color*=.51+.45*smoothstep(.0,.35,y)+.19*gleam;
+    color+=azure*.28*(1.-smoothstep(.0,.08,y));
   }else if(part<1.5){
-    color=ink+vec3(.035,.109,.16)*facet;
-    color+=brass*.54*band(sin(139.*y+p.x),.12)*step(.704,y);
+    color=mix(vec3(.014,.17,.54),aqua,.52*facet);
+    color+=silver*(.77*band(x-.928,.036)+.16*band(p.x,.051));
   }else if(part<2.5){
-    color=brass+vec3(.64,.43,.21)*band(p.x,.043)+gold*.29*glint;
-    color*=1.-.39*smoothstep(.76,.97,x);
-    color+=vec3(.55,.34,.11)*band(x-.85,.018);
+    color=mix(azure,silver,.13+.57*facet)+frost*.23*band(p.x,.063);
   }else{
-    float refraction=clamp(.46+.48*n.x+.23*n.y+.21*sin(75.*y+2.*x),0.,1.);
-    color=mix(vec3(.002,.074,.201),vec3(.19,1.64,1.92),refraction*refraction);
-    color+=frost*(.42*band(p.x,.035)+.32*band(x-.907,.022));
-    color+=cold*.53*band(y+.043*p.x-.402,.002);
+    float u=part<3.5?y:1.-smoothstep(.402,.607,y);
+    float crest=smoothstep(.04,.91,p.x);
+    float shaft=band(p.x,.023)*(1.-smoothstep(.38,.96,u));
+    color=mix(vec3(.006,.142,.58),aqua,.06+.46*facet);
+    color+=silver*(.51*crest+.18*shaft+.18*band(x-.945,.037));
+    color+=aqua*(.32*u+.18*sin(8.*u-clock*6.));
+    color*=.61+.36*facet+.19*smoothstep(.45,.96,u);
   }
-  alpha=1.;`
+  alpha=.91+.09*phase;`
 
 // Frost eruptions refract as broken angular planes, without the sword's gold etching.
 export const crystalBody = `

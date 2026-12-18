@@ -244,7 +244,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const y = 2.78 + 0.28 * j + 0.058 * Math.sin(6 * t + j)
         temp.position.set(0.17 * s, y, -0.47)
         temp.rotation.set(0, 0.25 * s, 0.04 * s)
-        slot(sentinels, j, 0.076, 1.53)
+        slot(sentinels, j, 0.054, 1.53)
       }
       sentinels.instanceMatrix.needsUpdate = true
     }
@@ -268,7 +268,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       line.set(x, y + h - 1.24, -0.15 - 0.16 * k).normalize()
       temp.quaternion.setFromUnitVectors(up, line)
       let height = h,
-        width = 0.052 * h
+        width = 0.036 * h
       if (age >= 0) {
         last = i
         const recoil = ease(age, 0, 0.172)
@@ -278,7 +278,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         temp.position.lerp(aim, fold)
         temp.rotation.set(0.1, s * 0.19, -s * (0.64 - 0.21 * fold) + 0.18)
         height = h * (1 - recoil) + 0.56 * recoil + 0.42 * fold
-        width = 0.056 * height
+        width = 0.035 * height
       }
       slot(array, i, width, height)
       if (age > -0.054 && age < 0.105) {
@@ -314,11 +314,11 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     show(sword, ease(d, -0.15, -0.089) * (1 - ease(d, 0.073, 0.3)), 1)
     sword.position.set(-0.182 * lift, hitAt.y + lift, 0)
     sword.rotation.z = 0.18
-    sword.scale.set(0.83, 5.32, 0.83)
+    sword.scale.set(0.49, 5.32, 0.49)
     show(wake, ease(d, -0.12, -0.039) * (1 - ease(d, 0.008, 0.133)) * (quiet ? 0.32 : 0.86))
     wake.rotation.z = sword.rotation.z
     wake.position.copy(sword.position).add(line.set(0, 2.6, -0.12).applyQuaternion(sword.quaternion))
-    wake.scale.set(3.7, 5.2, 1)
+    wake.scale.set(2.45, 5.2, 1)
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
@@ -403,7 +403,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const x = 1.02 + 0.43 * k
         temp.position.set(side * (x + 0.35 * (1 - fall)), 0.035 + 4.8 * (1 - fall), -1.88 + 0.26 * k)
         temp.rotation.set(-0.12, side * 0.29, -side * (0.13 + 0.037 * k))
-        slot(court, i, 0.047 * h, h)
+        slot(court, i, 0.034 * h, h)
       }
       court.instanceMatrix.needsUpdate = true
     }

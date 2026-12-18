@@ -112,142 +112,123 @@ export function forgedSword(royal: boolean) {
       })
     })
   }
-  const guard = royal ? 0.67 : 0.757
+  const guard = 0.606
   loft(0, [
     [0, 0, 0, 0],
-    [0.095, 0, 0.43, 0.115],
-    [0.19, 0, 0.615, 0.145],
-    [0.39, 0, 0.69, 0.17],
-    [guard - 0.103, 0, 0.78, 0.18],
-    [guard - 0.044, 0, 0.99, 0.21],
-    [guard, 0, 0.53, 0.17],
-    [guard + 0.018, 0, 0, 0],
+    [0.109, 0, 0.37, 0.13],
+    [0.413, 0, 0.78, 0.18],
+    [0.508, 0, 0.93, 0.21],
+    [0.55, 0, 0.81, 0.23],
+    [0.581, 0, 0.92, 0.19],
+    [guard, 0, 0.44, 0.17],
+    [guard + 0.013, 0, 0, 0],
   ])
-  const span = royal ? 1.64 : 2.72
+  const grip = royal ? 0.31 : 0.5
   loft(1, [
-    [guard - 0.03, 0, 0, 0],
-    [guard, 0, 0.39, 0.28],
-    [guard + 0.034, 0, 0.275, 0.22],
-    [0.94, 0, 0.235, 0.205],
-    [0.968, 0, 0, 0],
+    [guard - 0.028, 0, 0, 0],
+    [guard, 0, grip * 1.37, 0.27],
+    [0.69, 0, grip, 0.24],
+    [0.878, 0, grip * 0.83, 0.23],
+    [0.9, 0, 0, 0],
   ])
+  for (const y of [0.612, 0.872, 0.893]) {
+    loft(2, [
+      [y - 0.016, 0, 0, 0],
+      [y, 0, grip * 1.67, 0.37],
+      [y + 0.015, 0, 0, 0],
+    ])
+  }
+  // A hollow three-point finial, open between the stamen and its enclosing petals.
   loft(2, [
-    [0.916, 0, 0, 0],
-    [0.94, 0, 0.36, 0.3],
-    [0.971, 0, 0.43, 0.3],
+    [0.884, 0, 0, 0],
+    [0.96, 0, grip * 0.47, 0.144],
     [1, 0, 0, 0],
   ])
-  for (const s of [-1, 1]) {
-    // Swept quillons with a second, shorter return and open negative space.
+  for (const side of [-1, 1]) {
     loft(
       2,
       [
-        [guard - 0.085, span, 0, 0],
-        [guard - 0.034, span * 0.72, 0.19, 0.12],
-        [guard - 0.012, span * 0.49, 0.32, 0.19],
-        [guard + 0.009, span * 0.22, 0.45, 0.23],
-        [guard + 0.03, 0, 0, 0],
+        [0.888, 0, 0, 0],
+        [0.914, 0.61 * grip, 0.17, 0.12],
+        [0.949, 1.02 * grip, 0.107, 0.095],
+        [0.982, 1.53 * grip, 0, 0],
       ],
-      s,
+      side,
     )
     loft(
-      3,
+      2,
       [
-        [guard - 0.022, 0.12, 0, 0],
-        [guard + 0.011, span * 0.34, 0.28, 0.15],
-        [guard + 0.055, span * 0.74, 0, 0],
+        [0.91, grip * 0.42, 0, 0],
+        [0.935, grip * 1.13, 0.104, 0.095],
+        [0.97, grip * 0.38, 0, 0],
       ],
-      s,
+      side,
     )
-    if (royal) {
-      // Gilded branches grow from a tapered central spine.
-      loft(
-        2,
-        [
-          [0.183, 0, 0, 0, 0.148],
-          [0.266, 0.105, 0.037, 0.028, 0.174],
-          [0.315, 0.304, 0.026, 0.022, 0.155],
-          [0.35, 0.39, 0.012, 0.01, 0.145],
-          [0.388, 0.56, 0, 0, 0.126],
-        ],
-        s,
-      )
-      loft(
-        2,
-        [
-          [0.34, 0.019, 0, 0, 0.172],
-          [0.406, 0.269, 0.05, 0.032, 0.164],
-          [0.465, 0.335, 0.028, 0.024, 0.157],
-          [0.556, 0.64, 0, 0, 0.135],
-        ],
-        s,
-      )
-      loft(
-        3,
-        [
-          [0.233, 0.58, 0, 0],
-          [0.314, 0.78, 0.108, 0.086],
-          [0.353, 0.89, 0.11, 0.079],
-          [0.436, 1.14, 0, 0],
-        ],
-        s,
-      )
+  }
+
+  // Closed feather sections travel away from the grip. The upper edge
+  // sweeps back first, then each tapered tip turns up independently.
+  const span = royal ? 3.12 : 4.38
+  function feather(side: number, length: number, rise: number, width: number, layer: number) {
+    const start = points.length / 3
+    const rows = [
+      [0, 0, 0],
+      [0.12, 0.225, 0.42],
+      [0.26, 0.488, 0.84],
+      [0.4, 0.643, 1],
+      [0.54, 0.699, 0.94],
+      [0.68, 0.716, 0.72],
+      [0.83, 0.77, 0.44],
+      [0.93, 0.875, 0.22],
+      [1, 1, 0],
+    ]
+    for (const [j, [u, lift, breadth]] of rows.entries()) {
+      const x = side * (0.18 + u * length * span)
+      const y = guard + rise * lift - 0.039 * layer * u
+      const z = 0.09 + layer * 0.085 + Math.sin(u * Math.PI) * 0.18
+      for (const [k, [v, d]] of [
+        [-1, 0],
+        [0, 1],
+        [1, 0],
+        [0, -1],
+      ].entries()) {
+        points.push(x, y + v * width * breadth, z + d * 0.113 * breadth)
+        uv.push(0.5 + 0.5 * v, 3 + u * 0.5)
+        if (!j) continue
+        const a = start + j * 4 + k,
+          b = start + j * 4 + ((k + 1) % 4)
+        if (side > 0) indices.push(a - 4, a, b - 4, a, b, b - 4)
+        else indices.push(a - 4, b - 4, a, a, b - 4, b)
+      }
     }
   }
-  if (royal) {
-    loft(2, [
-      [0.105, 0, 0, 0, 0.12],
-      [0.268, 0, 0.055, 0.031, 0.168],
-      [0.33, 0, 0.082, 0.04, 0.18],
-      [0.401, 0, 0.229, 0.052, 0.18],
-      [0.49, 0, 0.066, 0.038, 0.187],
-      [0.63, 0, 0, 0, 0.205],
-    ])
-    loft(3, [
-      [0.346, 0, 0, 0, 0.236],
-      [0.401, 0, 0.156, 0.061, 0.232],
-      [0.456, 0, 0, 0, 0.236],
-    ])
+  for (const side of [-1, 1]) {
+    feather(side, 1, 0.151, 0.034, 0)
+    feather(side, 0.904, 0.125, 0.032, 1)
+    feather(side, 0.741, 0.107, 0.028, 2)
+    feather(side, 0.53, 0.095, 0.022, 3)
+    feather(side, 0.8, 0.168, 0.008, 0)
+    // Two short feather barbs pointing down the fuller.
+    loft(
+      4,
+      [
+        [0.402, 1.23, 0, 0],
+        [0.503, 1.06, 0.176, 0.117],
+        [0.571, 0.76, 0.19, 0.113],
+        [guard, 0.21, 0, 0],
+      ],
+      side,
+    )
   }
   loft(2, [
-    [guard - 0.106, 0, 0, 0, 0.15],
-    [guard, 0, 0.49, 0.11, 0.243],
-    [guard + 0.05, 0, 0, 0, 0.22],
+    [0.521, 0, 0, 0, 0.231],
+    [guard, 0, 0.63, 0.14, 0.272],
+    [0.66, 0, 0, 0, 0.22],
   ])
-  if (royal) {
-    // Recessed enamel under the crown with two swept prongs framing the stone.
-    loft(1, [
-      [guard - 0.09, 0, 0, 0, 0.36],
-      [guard, 0, 0.39, 0.05, 0.36],
-      [guard + 0.043, 0, 0, 0, 0.36],
-    ])
-    for (const s of [-1, 1]) {
-      loft(
-        2,
-        [
-          [guard - 0.126, 0.015, 0, 0, 0.35],
-          [guard - 0.061, 0.23, 0.042, 0.03, 0.366],
-          [guard - 0.026, 0.48, 0.058, 0.03, 0.275],
-          [guard - 0.004, 0.77, 0.044, 0.02, 0.233],
-          [guard + 0.041, 1.03, 0, 0, 0.142],
-        ],
-        s,
-      )
-      loft(
-        1,
-        [
-          [guard - 0.064, 1.397, 0, 0, 0.103],
-          [guard - 0.024, 1.017, 0.094, 0.019, 0.173],
-          [guard + 0.001, 0.402, 0, 0, 0.248],
-        ],
-        s,
-      )
-    }
-  }
-  loft(3, [
-    [guard - 0.062, 0, 0, 0, 0.42],
-    [guard, 0, 0.245, 0.08, 0.422],
-    [guard + 0.032, 0, 0, 0, 0.42],
+  loft(0, [
+    [0.547, 0, 0, 0, 0.42],
+    [guard, 0, 0.442, 0.115, 0.418],
+    [0.641, 0, 0, 0, 0.417],
   ])
   return surface(points, uv, indices)
 }
