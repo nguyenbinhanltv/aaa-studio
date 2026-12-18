@@ -28,10 +28,10 @@ node tests/golden-eclipse.mjs
 | `tests/combat-assets.mjs` | Clip and event names, travel, hit windows, quaternion sides, effect meshes (no build needed) |
 | `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading. Reads the raw export `tools/blender/out/qingxiao-anim.glb` (written by `tools/blender/qingxiao.py`, not in git; a copy is in `assets/raw/shipped/`) |
-| `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests (the name is older than Rin04) |
+| `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests; the game itself asks for nothing of Rin's and keeps Qingxiao on stage (the name is older than Rin04) |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game |
+| `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game, on Qingxiao alone and without downloading Rin |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 
@@ -58,9 +58,9 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/m
 | Switch | Effect |
 |---|---|
 | `?boss=fox` | Start on the fox |
-| `?story=0` | No automatic cutscenes |
+| `?story=0` | No automatic cutscenes. The game without Rin never has them |
 | `?hp=0.52`, `?vib=15` | Start the boss at that health (0–1) or vibration (0–100) |
 | `?rate=0.2` | The whole game in slow motion |
-| `?studio` | Same as `/studio`, developer keys on |
-| `?qa` | The test steps the frames (`tools/rig-qa.mjs`) |
-| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` |
+| `?studio` | Same as `/studio`, developer keys on. Rin is on stage |
+| `?qa` | The test steps the frames (`tools/rig-qa.mjs`). Rin is on stage |
+| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA`. Rin is on stage |

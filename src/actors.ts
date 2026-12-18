@@ -8,7 +8,7 @@ import { Spring, Recoil } from "./motion";
 import { noise } from "./world";
 import { clipInfo, type Pose } from "./rin04/motion";
 export { clipInfo, type Pose, type ClipEvent } from "./rin04/motion";
-import { loadRin04 as loadGolden } from "./rin04/player";
+import { absentRin04 } from "./rin04/absent";
 const V = T.Vector3,
   Q = T.Quaternion;
 export function travel(name: Pose, p: number) {
@@ -117,8 +117,12 @@ function spirit(g: T.Object3D, scene: T.Scene) {
   scene.add(g);
   return uniforms;
 }
-export async function actors(scene: T.Scene) {
-  const [native, droneFile] = await Promise.all([loadGolden(), loader.loadAsync("/assets/dummy.glb")]);
+/** `withRin`: Rin is on stage. Her model and effects are a chunk of their own, which the game without her never asks for. */
+export async function actors(scene: T.Scene, withRin: boolean) {
+  const [native, droneFile] = await Promise.all([
+    withRin ? import("./rin04/player").then((m) => m.loadRin04()) : absentRin04(),
+    loader.loadAsync("/assets/dummy.glb"),
+  ]);
   const model = native.scene,
     blade = native.relic,
     drone = droneFile.scene;

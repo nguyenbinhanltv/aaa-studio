@@ -897,3 +897,7 @@ html:not(.dev-tools) #panel,
 html:not(.dev-tools) .dev-only {
   display: none !important;
 }
+/* The game without Rin (html.solo, set in src/main.ts): the help card's lines about her and about swapping are hidden. */
+html.solo .with-rin {
+  display: none;
+}

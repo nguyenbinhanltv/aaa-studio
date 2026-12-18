@@ -25,7 +25,7 @@
 | Cutscenes | `cutscene.ts` (director), `cinematics.ts` (the sequences as data) |
 | Other | `freelook.ts`, `src/studio/` |
 
-The studio is the same page in studio mode at `/studio`. Its code is a separate chunk that the game at `/` never loads, and the developer panel and keys are off in the game.
+The studio is the same page in studio mode at `/studio`. Its code is a separate chunk that the game at `/` never loads, and the developer panel and keys are off in the game. Rin is a separate chunk too (`src/rin04/player.ts` with her shaders and effects, `Rin04.glb`, `keys.bin`, `v2.json`): it loads only in the studio and under `?studio`, `?qa` and `?teamQA`, and the game stands `src/rin04/absent.ts` in her place.
 
 ## Camera
 

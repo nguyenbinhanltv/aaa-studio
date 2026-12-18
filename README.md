@@ -1,6 +1,6 @@
 # Vesper • Resonance Training
 
-A third-person action game in the browser: two heroes, two bosses, one arena that changes under them. Three.js 0.180 (WebGL2), TypeScript, Vite. Everything runs locally; playing needs no Blender and no account.
+A third-person action game in the browser: one hero (Qingxiao), two bosses, one arena that changes under them. A second hero, Rin, is kept in the studio for testing. Three.js 0.180 (WebGL2), TypeScript, Vite. Everything runs locally; playing needs no Blender and no account.
 
 ## Run it
 
@@ -26,13 +26,13 @@ npm run dev
 | V | Walk / run |
 | Alt | Free look: the mouse turns the camera |
 | Tab / middle mouse | Lock on |
-| 1 / 2 | Swap to Rin / Qingxiao. A full Concerto triggers an entrance attack |
+| 1 / 2 | Studio and test modes: swap to Rin / Qingxiao. A full Concerto triggers an entrance attack |
 | Left click | Attack chain. Click as the gold rings meet to parry; click after a perfect dodge to counter |
 | E / Q / F / R / Space | The hero's own moves, see below |
 | Hold left click | Same as F, when F is ready |
 | M / H | Mute / pause and controls |
-| Space / Esc | Skip a cutscene that can be skipped |
-| Enter | Rematch from the Victory card |
+| Space / Esc | Studio and test modes: skip a cutscene that can be skipped |
+| Enter | Studio and test modes: rematch from the Victory card |
 
 | | Rin | Qingxiao |
 |---|---|---|
@@ -42,6 +42,8 @@ npm run dev
 | **F** | Hồi Thực; Khai Thực when Thực is full | Transcendence, once both gauges are full |
 | **R** | Huyết Nhật | Billows Beneath Heaven at 125 Energy |
 | **Space** | Jump | Jump or plunge from the sword |
+
+Rin is not in the game since 2026-12-18: `/` starts on Qingxiao, never downloads Rin's model or effects, and plays no boss cutscenes (they are staged for Rin), so a defeated boss simply stands up again. Rin, the swap and the cutscenes are in the studio and under the test switches `?studio`, `?qa` and `?teamQA`.
 
 The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks, cutscene previews and gauge fillers are developer tools; they live in the studio.
 

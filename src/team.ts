@@ -116,6 +116,8 @@ export function team(
   deal: (power: number, shred: number, heavy: boolean, stop: number) => boolean,
   impact: (kind?: number) => void,
   protect: (time: number) => void,
+  /** Qingxiao fights alone: she is the fighter from the start and there is no one to swap to. */
+  solo = false,
 ) {
   const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven)
   const guqin = strings(scene)
@@ -361,7 +363,7 @@ export function team(
   const stats = () => ({ hp: 12000, cd: blank(), concerto: 0 })
   const members = [stats(), stats()] // Rin 0, Qingxiao 1
   const initial = () => ({
-    active: 0,
+    active: solo ? 1 : 0,
     heart: 0,
     cadence: 0,
     qi: 100,
@@ -438,7 +440,7 @@ export function team(
     jumpVel = 0
     glide.setScalar(0)
     resetGait(Math.PI, 0)
-    avatar.select(0)
+    avatar.select(s.active)
     setFlightWind(false, 0)
     xianxia.clear()
     swarm.clear()
@@ -539,7 +541,7 @@ export function team(
     clip: Pose,
     p: number,
   ) {
-    if (index === s.active || s.swap > 0 || action?.kind === 'liberation') return false
+    if (solo || index === s.active || s.swap > 0 || action?.kind === 'liberation') return false
     const old = members[s.active]
     const full = old.concerto >= 100
     const nextHit = action?.meta.hitboxWindow[action.hitCursor]
@@ -1489,6 +1491,8 @@ export function team(
     xianxia.warm(on)
     swarm.warm(on)
     guqin.warm(on)
+    // Warming ends with her rig hidden (she used to wait for a swap): alone, she is the one on stage.
+    if (!on && solo) avatar.select(1)
     billows.value = on ? 1 : 0
     halo.visible = on
   }

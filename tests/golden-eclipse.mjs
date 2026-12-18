@@ -34,6 +34,8 @@ try {
     page.on("request", (r) => {
       if (/\/assets\/(hero\.glb|blade\.glb|rin\/|weapons\/rin_|anim-events)/.test(r.url()))
         error(r.url());
+      // The game itself is Qingxiao's alone: it asks for none of Rin's model, code or effect data.
+      if (dest === "?story=0" && /Rin04[^/]*\.glb|rin04\/(player|shade|vfx)/.test(r.url())) error("Rin in the game: " + r.url());
     });
     page.on("response", (r) => {
       if (r.status() >= 400) error(r.status() + " " + r.url());
@@ -135,14 +137,13 @@ try {
       await page.mouse.click(725, 454);
       await page.waitForTimeout(440);
       await shot("game");
-      for (const [key, label] of [
-        ["2", "Qingxiao"],
-        ["1", "Rin"],
-      ]) {
+      // No Rin to swap to: both swap keys leave Qingxiao on stage, alone on the roster.
+      for (const key of ["1", "2"]) {
         await page.keyboard.press(key);
         await page.waitForTimeout(1250);
-        assert.equal(await page.locator("#fighter").textContent(), label);
+        assert.equal(await page.locator("#fighter").textContent(), "Qingxiao");
       }
+      assert.equal(await page.locator("#roster .member").count(), 1);
     }
     await page.close();
   }

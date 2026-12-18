@@ -66,6 +66,11 @@ const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 const ARENA = 12.8,
   FLOOR = 0.38;
 async function start() {
+  // Rin is on stage where the dev tools are: the Studio (/studio, ?studio) and the test hooks (?qa, ?teamQA).
+  // The game itself is Qingxiao's alone, and never downloads Rin's model or effects.
+  const withRin =
+    /^\/studio(\/|$)/.test(location.pathname) ||
+    ["studio", "qa", "teamQA"].some((k) => new URLSearchParams(location.search).has(k));
   const baking = warmAudio();
   const {
     distortion,
@@ -99,7 +104,7 @@ async function start() {
     head: headBone,
     stride: runPhase,
     blend,
-  } = await actors(scene);
+  } = await actors(scene, withRin);
   const expression=expressionClock()
   const jadeRig=await stringblade(scene,hero,model,blade,fabricGroup,clips,expression)
   const preWorld = new Set(scene.children);
@@ -279,6 +284,7 @@ async function start() {
   const query = new URLSearchParams(location.search),
     // studio-2: the studio page opens on a quiet stage, not the boss intro.
     story =
+      withRin &&
       query.get("story") !== "0" &&
       !(/^\/studio(\/|$)/.test(location.pathname) && !query.has("story")),
     // ?hp=0.52&vib=15 starts every fight with the construct at that health
@@ -289,8 +295,9 @@ async function start() {
   // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
   const studioPage = /^\/studio(\/|$)/.test(location.pathname),
     studio = studioPage || query.has("studio"),
-    devTools = studio || ["qa", "teamQA"].some((k) => query.has(k));
+    devTools = withRin;
   document.documentElement.classList.toggle("studio", studio);
+  document.documentElement.classList.toggle("solo", !withRin);
   document.documentElement.classList.toggle("dev-tools", devTools);
   // studio-2: the studio shell (src/studio/) may drive the camera and hide the boss.
   let studioView:
@@ -398,9 +405,9 @@ async function start() {
       return S.life < life
     },
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    seconds=>S.invincible=Math.max(S.invincible,seconds))
+    seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin)
   const squad=party.s
-  const showRoster=roster(party,[jadeRig.portrait(device,0),jadeRig.portrait(device,1)],swap)
+  const showRoster=roster(party,[withRin?jadeRig.portrait(device,0):null,jadeRig.portrait(device,1)],swap)
   function swap(index: number) {
     if (S.paused || busy() || boss.won || cut.active || (story && !S.life) || squad.active === index)
       return;
@@ -440,7 +447,7 @@ async function start() {
   $('fillIntro').onclick=()=>{party.members[squad.active].concerto=100}
   $('fillEnergy').onclick=()=>debugQ(()=>{squad.energy=125;S.cd.R=0})
   function reset() {
-    party.reset();S.cd=party.members[0].cd
+    party.reset();S.cd=party.members[squad.active].cd
     director.stop();
     boss.reset();
     S.locked = false;
@@ -519,7 +526,7 @@ async function start() {
   // True while a boss cutscene holds the controls.
   const busy = () => boss.capturing();
   function cutscene(name: SceneName) {
-    if (!S.paused) boss.play(name);
+    if (withRin && !S.paused) boss.play(name); // the sequences are Rin's: without her the fight has none
   }
   // Reset / Rematch: back to the start of the fight, through the intro.
   function restart() {

@@ -11,6 +11,8 @@ try {
   for (const q of ['?story=0&rin=classic', '?story=0&kit=classic']) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
     const errs = []
+    // The game is Qingxiao's alone: Rin's model, code and effect data are for the Studio and the test modes.
+    page.on('request', (r) => { if (/\/(Rin04|player|keys|v2)-[^/]*\.(glb|js|bin|json)/.test(r.url())) errs.push('Rin downloaded: ' + r.url()) })
     page.on('pageerror', (e) => errs.push('pageerror: ' + e.message))
     page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()) })
     await page.goto('http://127.0.0.1:4233/' + q, { timeout: 180000 })
@@ -20,6 +22,8 @@ try {
       await page.waitForTimeout(350)
     }
     await page.waitForTimeout(3000)
+    const who = await page.locator('#fighter').textContent(), cards = await page.locator('#roster .member').count()
+    if (who !== 'Qingxiao' || cards !== 1) errs.push('fighter ' + who + ', roster cards ' + cards)
     console.log(q.padEnd(24), errs.length ? 'ERRORS\n  ' + errs.slice(0, 8).join('\n  ') : 'ok, no errors')
     bad += errs.length
     await page.close()

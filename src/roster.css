@@ -2,7 +2,7 @@
 #hud.billows button{pointer-events:none}
 #roster{position:absolute;right:2.35vw;top:36%;display:grid;gap:17px}
 .member{--tone:#88cbff;display:flex;align-items:center;justify-content:end;gap:9px;text-align:right;position:relative;padding:4px 12px;background:linear-gradient(90deg,transparent,#050d1e96);border-right:2px solid #ffffff40;transition:transform .2s}
-.member+.member{--tone:#72ffcd}
+.member[data-who="1"]{--tone:#72ffcd}
 .member.active{border-color:var(--tone);background:linear-gradient(90deg,transparent,#061621cf);transform:translateX(-6px)}
 .member strong,.member em{display:block;font-size:14px;font-weight:600}
 .member em{font-size:10px;font-style:normal;letter-spacing:.09em;color:var(--tone);margin:3px 0 5px;text-transform:uppercase}
