@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
 import type { Expression } from './portrait'
+import { footLocks } from './secondary'
 
 export const FROSTBLADE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('xiao') === 'frostblade'
 export const FROSTBLADE_EVENTS = '/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
@@ -560,5 +561,72 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     return u.clone().multiplyScalar(-Math.sin(ang)).addScaledVector(w, Math.cos(ang)).normalize()
   }
   const small = smallSword()
-  return { model, sync, mixer, hilt, tip, ghost, face, small }
+  // Planted feet. The old rig holds its feet where each move plants them (footLocks in secondary.ts), but
+  // this body poses its legs from its own clips after that, so they skated: a planted toe moved at 1.6 m/s
+  // p50 in the first Stringblade strike and 4.4 in the second, where the old rig's held at 0.02 and 0.11
+  // (026-foot-slide). Its clips are new choreography (in the first strike she steps 0.4 m with the right
+  // foot where the old rig keeps both planted), so the old plant windows do not fit: each clip's windows
+  // are read from the clip itself at load, wherever a toe rests on the floor and its ankle is down.
+  const plants = new Map<string, [string, number, number][]>()
+  {
+    const saved: [T.Object3D, T.Vector3, T.Quaternion, T.Vector3][] = []
+    model.traverse((o) => saved.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]))
+    const probe = new T.AnimationMixer(model), N = 80, p = new T.Vector3()
+    const feet = (['Left', 'Right'] as const).map((s) => [model.getObjectByName(s + 'ToeBase'), model.getObjectByName(s + 'Foot')] as const)
+    const sample = (clip: T.AnimationClip) => {
+      const a = probe.clipAction(clip)
+      a.play()
+      const out = feet.map(() => [] as [number, number][])
+      for (let k = 0; k <= N; k++) {
+        a.time = (clip.duration * k) / N
+        probe.update(0)
+        model.updateMatrixWorld(true)
+        feet.forEach(([toe, ankle], f) => out[f].push([toe!.getWorldPosition(p).y, ankle!.getWorldPosition(p).y]))
+      }
+      a.stop()
+      probe.uncacheClip(clip)
+      return out
+    }
+    if (feet.every(([t, a]) => t && a)) {
+      const idle = clips.get('Idle_Graceful')
+      const rest = idle ? sample(idle) : null
+      const toeFloor = rest ? Math.min(...rest.flat().map((v) => v[0])) : 0
+      const ankleFloor = rest ? Math.min(...rest.flat().map((v) => v[1])) : 0
+      for (const [name] of bank) {
+        const clip = clips.get(name) ?? clips.get(STAND_IN[name] ?? '')
+        // Not the gait loops: their stride does not match the speed she is moved at, so a held foot is
+        // dragged loose each step (run 0.27 -> 0.56 m/s p50 with it); stride matching is its own job.
+        if (!clip || name.startsWith('Sword_') || /^(Walk|Run_Loop|Sprint_Loop)$/.test(name)) continue
+        const w: [string, number, number][] = []
+        sample(clip).forEach((track, f) => {
+          let from = -1
+          track.forEach(([toe, ankle], k) => {
+            const down = toe < toeFloor + 0.025 && ankle < ankleFloor + 0.05
+            if (down && from < 0) from = k
+            if ((!down || k === N) && from >= 0) {
+              const to = down ? k : k - 1
+              if (to - from >= 2) w.push([f ? 'fr' : 'fl', from / N, to / N])
+              from = -1
+            }
+          })
+        })
+        plants.set(name, w)
+      }
+    }
+    probe.stopAllAction()
+    for (const [o, ps, q, sc] of saved) { o.position.copy(ps); o.quaternion.copy(q); o.scale.copy(sc) }
+    model.updateMatrixWorld(true)
+    model.userData.plants = plants // read by the QA probes
+  }
+  // Its ankles sit 2.1 cm lower than the old rig's at their lowest in idle (0.123 m), so its floor does too:
+  // at 0.126 it lifted her idle feet 3 mm.
+  const legLock = footLocks((n) => model.getObjectByName(n)!)
+  function lock(dt: number, clip: string, serial: number, p: number, spin: number) {
+    legLock(dt, serial, p, plants.get(clip) ?? [], 0.121, spin)
+    // a clip change eases from the pose she was shown in, which is the held one
+    // (not Hips: sync keeps its shown pose in the rig's space, and footLocks leaves it alone anyway)
+    list.forEach((o, i) => { if (legs[i] && o !== hips) shownQ[i].copy(o.quaternion) })
+  }
+
+  return { model, sync, mixer, hilt, tip, ghost, face, small, lock }
 }

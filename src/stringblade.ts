@@ -1292,8 +1292,10 @@ void main(){
         if (normP < loopP - 0.5) loopLap++
         loopP = normP
       }
-      lock(dt, cm.loop ? serial * 64 + (loopLap % 64) : serial, normP, cm.footLocks, 0.142, angular)
+      const plantKey = cm.loop ? serial * 64 + (loopLap % 64) : serial
+      lock(dt, plantKey, normP, cm.footLocks, 0.142, angular)
       q.updateMatrixWorld(true)
+      frost?.lock(dt, clipName, plantKey, normP, angular)
     }
 
     expressionUpdate(dt)
