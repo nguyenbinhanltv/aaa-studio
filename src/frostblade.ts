@@ -232,6 +232,12 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   const ikUp: number[] = []
   for (let o = upper?.parent; o && o !== model; o = o.parent) { const k = list.indexOf(o); if (k >= 0) ikUp.push(k) }
   const pureH = new T.Matrix4(), lastH = new T.Matrix4(), mInv = new T.Matrix4()
+  // Her hand's way from its old place to the clip's goes round her shoulder, not through it: a straight
+  // line between the two cut past the shoulder into Severing_Note_Judgement (0.16 m from it), folding the
+  // elbow to 137 deg where the clip holds it at 20, then the clip's swing flung it open in two frames
+  // (047-survey). The clip's arm (hand from the clip's shoulder) and the old one are blended, direction
+  // slerped and reach lerped, then hung from her shoulder where it is now.
+  const lastS = new T.Vector3(), pureSh = new T.Vector3(), oldRel = new T.Vector3(), shoulder = new T.Vector3(), rel = new T.Vector3(), relQ = new T.Quaternion(), nA = new T.Vector3(), nB = new T.Vector3()
   const hP = new T.Vector3(), hQ = new T.Quaternion(), lP = new T.Vector3(), lQ = new T.Quaternion()
   const offHP = new T.Vector3(), offHQ = new T.Quaternion(), mQ = new T.Quaternion()
   const va = new T.Vector3(), vb = new T.Vector3(), vc = new T.Vector3(), vt = new T.Vector3()
@@ -311,6 +317,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       model.updateMatrixWorld(true)
       pureSock.copy(socket!.matrixWorld)
       pureH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
+      upper!.getWorldPosition(pureSh).applyMatrix4(mInv)
     }
     root.updateMatrix()
     toRig()
@@ -333,6 +340,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       if (ease && ikIdx.every((k) => k >= 0)) {
         pureH.decompose(hP, hQ, sc); lastH.decompose(lP, lQ, sc)
         offHP.subVectors(lP, hP)
+        oldRel.subVectors(lP, lastS)
         offHQ.copy(hQ).invert().premultiply(lQ)
         if (offHQ.w < 0) offHQ.set(-offHQ.x, -offHQ.y, -offHQ.z, -offHQ.w)
         ikT = Math.max(...ikIdx.map((k) => offT[k]), ...ikUp.map((k) => offT[k]))
@@ -353,7 +361,14 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       model.updateMatrixWorld(true)
       const f = 1 - T.MathUtils.smoothstep(age / ikT, 0, 1)
       pureH.decompose(hP, hQ, sc)
-      hP.addScaledVector(offHP, f)
+      upper!.getWorldPosition(shoulder).applyMatrix4(mInv.copy(model.matrixWorld).invert())
+      rel.subVectors(hP, pureSh) // the clip's arm, from the clip's own shoulder
+      const lenP = rel.length(), lenO = oldRel.length()
+      if (lenP > 1e-4 && lenO > 1e-4) {
+        relQ.setFromUnitVectors(nA.copy(rel).divideScalar(lenP), nB.copy(oldRel).divideScalar(lenO))
+        rel.copy(nA).applyQuaternion(step.copy(id).slerp(relQ, f)).multiplyScalar(T.MathUtils.lerp(lenP, lenO, f))
+        hP.copy(shoulder).add(rel)
+      } else hP.addScaledVector(offHP, f)
       hQ.premultiply(step.copy(id).slerp(offHQ, f))
       twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
       fore!.updateWorldMatrix(true, false)
@@ -372,6 +387,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     grow(dt)
     hand!.updateWorldMatrix(true, false)
     lastH.copy(mInv.copy(model.matrixWorld).invert()).multiply(hand!.matrixWorld)
+    upper!.getWorldPosition(lastS).applyMatrix4(mInv)
     primed = true
   }
 
