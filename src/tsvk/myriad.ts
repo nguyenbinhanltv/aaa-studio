@@ -1,3 +1,4 @@
+import { spiritRanks } from '../spirit-jian'
 import * as T from 'three'
 
 // Clip seconds at each editorial cut and seconds to play the preceding span.
@@ -29,29 +30,9 @@ export function advanceHeaven(t: number, dt: number) {
   return t + dt
 }
 
-// Instanced crossed blades, guard, grip and two tapered wakes in one draw.
-// Ring and sky use separate transforms so the seal follows the caster only.
+// The close seal and the distant volleys retain separate transforms.
 export function swordHost(ring: boolean, compact: boolean) {
-  const geometry = new T.InstancedBufferGeometry()
-  const vertices: number[] = [],
-    indices: number[] = []
-  function strip(kind: number, y0: number, y1: number, w0: number, w1: number) {
-    const i = vertices.length / 3
-    vertices.push(-w0, y0, kind, w0, y0, kind, -w1, y1, kind, w1, y1, kind)
-    indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
-  }
-  for (const face of [0, 1]) {
-    strip(face, 0, 0.08, 0.001, 0.022)
-    strip(face, 0.08, 0.7, 0.022, 0.032)
-  }
-  strip(2, 0.675, 0.719, 0.026, 0.054)
-  strip(2, 0.719, 0.756, 0.054, 0.015)
-  strip(2, 0.756, 0.968, 0.012, 0.008)
-  strip(2, 0.968, 1, 0.021, 0.014)
-  strip(3, 0.38, 2.95, 0.058, 0)
-  strip(4, 0.72, 2.21, 0.025, 0)
-  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geometry.setIndex(indices)
+  const geometry = spiritRanks(ring)
   geometry.instanceCount = ring ? 288 : compact ? 768 : 3072
   const material = new T.ShaderMaterial({
     uniforms: { clock: { value: 0 }, gain: { value: 0 }, light: { value: 1 }, phase: { value: 0 } },
@@ -61,13 +42,18 @@ export function swordHost(ring: boolean, compact: boolean) {
     depthWrite: false,
     blending: T.AdditiveBlending,
     vertexShader: `
+      attribute float part;
       uniform float clock,phase;
       varying vec3 tint;
       varying float opacity;
+      varying vec2 polish;
+      #ifdef CROWN
+        varying vec3 star;
+      #endif
       float hash(float n){return fract(sin(n*87.57)*4375.23);}
       void main(){
         float id=float(gl_InstanceID), row=floor(id/96.);
-        float u=hash(id+3.),v=hash(id+12.),kind=position.z;
+        float u=hash(id+3.),v=hash(id+12.),kind=part;
         vec3 tip,axis;
         float size, energy, speed;
         #ifdef CROWN
@@ -75,7 +61,7 @@ export function swordHost(ring: boolean, compact: boolean) {
           axis=vec3(cos(a),sin(a),0.);
           tip=axis*(.45+.27*row+.12*phase)+vec3(0.,0.,-.2*row);
           size=(.135+.075*row)*(.79+.21*cos(a*12.));
-          energy=.69-.17*row;
+          energy=.93-.115*row;
           speed=.11;
         #else
           float t=clock-.685;
@@ -99,35 +85,88 @@ export function swordHost(ring: boolean, compact: boolean) {
             float lateral=sign(lane-.5)*(1.23+abs(lane-.5)*13.);
             axis=normalize(vec3(.282+.075*(v-.5),1.,-.095));
             tip=vec3(lateral+.282*h,h,-.72-4.2*v);
-            energy=(.2+.43*v)*smoothstep(0.,1.35,h);
-            speed=1.21;
+            energy=(.25+.52*v)*smoothstep(0.,1.35,h)*mix(.48,1.,smoothstep(1.23,3.9,abs(lateral)));
+            speed=.88+.23*smoothstep(0.,4.,h);
             size=.74+.94*u;
           }
         #endif
-        vec3 lateral=normalize(cross(axis,vec3(0.,0.,1.)));
+        // Face the eye of the hilt towards the viewer without moving the tip.
+        vec3 eye=normalize(cameraPosition-(modelMatrix*vec4(tip,1.)).xyz);
+        vec3 viewLocal=eye*mat3(modelMatrix);
+        vec3 lateral=cross(axis,viewLocal);
+        if(dot(lateral,lateral)<.00001) lateral=cross(axis,vec3(0.,0.,1.));
+        lateral=normalize(lateral);
+        vec3 depth=cross(lateral,axis);
         float x=position.x,y=position.y;
-        if(kind==1.) lateral=cross(axis,lateral);
-        if(kind>=3.){
-          float offset=kind==4.?-.08:.0;
-          x+=offset*(y-.7);
-          y=.56+(y-.56)*speed;
-        }
-        vec3 pos=tip+size*(axis*y+lateral*x);
-        tint=mix(vec3(.11,.84,1.95),vec3(1.65,2.28,2.6),v);
-        if(kind==2.) tint=vec3(.18,.47,.85);
-        #ifndef CROWN
-          tint*=vec3(.64,.86,1.12)*(1.37-.71*position.y);
+        bool wake=kind>=4. && kind<6.;
+        float along=y;
+        #ifdef CROWN
+          along=1.-y;
+          star=vec3(0.);
+          if(kind==6.){
+            float glint=pow(.5+.5*cos(5.*a+row*2.1-clock*16.+v*1.8),16.);
+            star=vec3(position.xy,1.);
+            float extent=(.055+.245*glint)*(.74+.26*v);
+            x=position.x*extent;
+            y=.88+.09*u+position.y*extent;
+            energy*=glint;
+          }
         #endif
-        if(kind>=3.) tint=kind==3.?vec3(.06,.51,1.38):vec3(.46,.97,1.68);
-        opacity=energy*(kind<3.?1.:.43*speed*(1.-position.y/3.));
+        // Continuous moving reflection, staggered around the three rings.
+        polish=vec2(along-fract(clock*1.85+.39*u+id/96.)*1.54+.25,kind);
+
+        if(wake){
+          // Leave the hollow guard clear of the two energy trails.
+          x+=(kind==5.?-.077:.016)*(y-.7);
+          y=.87+(y-.48)*speed;
+        }
+        vec3 pos=tip+size*(axis*y+lateral*x+depth*position.z);
+        vec3 silver=vec3(.63,1.46,2.12);
+        vec3 blue=vec3(.036,.41,.96);
+        vec3 gold=vec3(1.58,1.06,.49);
+        tint=kind<.5?silver:kind<1.5?blue:kind<2.5?gold:vec3(.12,.96,1.55);
+        tint*=.88+.2*v;
+        opacity=energy;
+        #ifdef CROWN
+          if(kind==6.)tint=vec3(1.7,3.1,4.);
+          else tint*=mix(.78,1.1,smoothstep(.35,.91,y));
+        #else
+          if(wake){
+            tint=kind==4.?vec3(.06,.51,1.38):vec3(.46,.97,1.68);
+            opacity*=.38*speed*(1.-position.y/3.)*(phase>.5?.69:1.);
+          }else{
+            tint*=1.36-.45*y;
+            opacity*=1.38;
+          }
+        #endif
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       }
     `,
     fragmentShader: `
       varying vec3 tint;
       varying float opacity;
+      varying vec2 polish;
+      #ifdef CROWN
+        varying vec3 star;
+      #endif
       uniform float light,gain;
-      void main(){gl_FragColor=vec4(tint*light,opacity*gain);}
+      void main(){
+        vec3 color=tint;
+        float coverage=opacity*gain;
+        #ifdef CROWN
+          if(star.z>.5){
+            vec2 d=abs(star.xy);
+            float r=length(d);
+            float ray=exp(-min(d.x,d.y)*29.)*pow(max(0.,1.-r),2.);
+            coverage*=min(1.,2.4*ray+.52*exp(-6.*r*r));
+          }
+        #endif
+        if(polish.y<4.){
+          float edge=1.-smoothstep(.012,.18,abs(polish.x));
+          color+=vec3(.83,1.36,1.69)*edge*edge;
+        }
+        gl_FragColor=vec4(color*light,coverage);
+      }
     `,
   })
   material.forceSinglePass = true

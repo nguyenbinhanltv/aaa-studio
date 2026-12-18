@@ -50,6 +50,30 @@ try {
     let radius = 0
     const host = root.getObjectByName('Myriad swords')
     const crown = root.getObjectByName('Sword corona')
+    // The seal needs a real opening in the hilt. The distant ranks carry
+    // only its outline and two trails, keeping both passes on one buffer.
+    if (crown.geometry.instanceCount !== 288) throw Error('invalid crown count')
+    for (const mesh of [crown, host]) {
+      const geo = mesh.geometry
+      const { position, part } = geo.attributes
+      if (part?.count !== position.count || !position.array.every(Number.isFinite)) throw Error('invalid rank geometry')
+      if (geo.index.count / 3 > (mesh === crown ? 84 : 24)) throw Error('rank triangle budget')
+      const roles = new Set(part.array)
+      if (roles.size !== (mesh === crown ? 5 : 6)) throw Error('missing sword surfaces')
+      const qi = mesh.getObjectByName('Sword qi')
+      if (qi.geometry !== geo || qi.material.uniforms.uProgress !== host.material.uniforms.uProgress)
+        throw Error('desynchronized rank passes')
+      const spans = []
+      const eyeY = mesh === crown ? 0.34 : 0.66
+      const pointY = mesh === crown ? 1 : 0
+      let tip = false
+      for (let i = 0; i < position.count; i++) {
+        if (part.getX(i) < 4 && Math.abs(position.getY(i) - eyeY) < 0.005) spans.push(position.getX(i))
+        if (part.getX(i) === 0 && position.getY(i) === pointY && position.getX(i) === 0) tip = true
+      }
+      if (!tip) throw Error('reversed sword formation')
+      if (Math.min(...spans) > -0.05 || Math.max(...spans) < 0.05) throw Error('missing forked hilt')
+    }
     const snaps = [],
       marks = [0.31, 0.57, 0.8, 0.917, 1.006, 1.64, 2.058, 2.138, 2.253, 2.61, 2.82]
     let i = 0,
@@ -154,6 +178,23 @@ try {
       throw Error('unconfirmed finisher')
     if (!party.ultimate || fight.life !== hp || ground.visible) throw Error('unconfirmed fracture')
     if (!camera.projectionMatrix.elements.every(Number.isFinite)) throw Error('invalid lens')
+    // Scrub the same active cast in both directions, including the 480-blade switch.
+    const host = root.getObjectByName('Myriad swords')
+    const crown = root.getObjectByName('Sword corona')
+    const original = host.geometry
+    for (const t of [2.035, 1.28, 0.46, 1.28, 2.035]) {
+      party.action.t = t
+      party.lens(true)
+      const layer = t < 0.8 ? crown : host
+      const count = layer === crown ? 288 : t > 1.933 ? 480 : 3072
+      if (
+        !layer.visible ||
+        layer.geometry.instanceCount !== count ||
+        host.geometry !== original ||
+        layer.material.uniforms.clock.value !== t
+      )
+        throw Error('stale rank after seek at ' + t)
+    }
     party.reset()
     tick(1 / 30)
     if (root.visible) throw Error('reset left VFX visible')

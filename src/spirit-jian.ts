@@ -1,11 +1,135 @@
-// Xiaoâ€™s spirit jian. The swarm uses metres, +Y to the tip. The attack
+// Xiao's spirit jian. The swarm uses metres, +Y to the tip. The attack
 // ranks use a unit blade pointing down, with the tip at the path sample.
 import * as T from 'three'
+
+type Row = [number, number, number, number?, number?] // height, half width, depth, x, z
+// One outline in metres for the close sword and both background detail levels.
+const profile: Record<'edge' | 'eye' | 'fork', Row[]> = {
+  edge: [
+    [0.151, 0.008, 0.004],
+    [0.193, 0.014, 0.006],
+    [0.238, 0.011, 0.004],
+    [0.379, 0.007, 0.003],
+    [0.478, 0, 0],
+  ],
+  fork: [
+    [-0.082, 0, 0, 0.012],
+    [-0.042, 0.005, 0.004, 0.009],
+    [-0.019, 0.007, 0.005, -0.003, 0.004],
+    [0.029, 0.004, 0.003, 0.009],
+    [0.087, 0, 0],
+  ],
+  eye: [
+    [-0.05, 0, 0, 0.013],
+    [0.003, 0.003, 0.003, 0.013],
+    [0.066, 0.004, 0.003, 0.003],
+    [0.084, 0.004, 0.003, 0.011],
+    [0.109, 0.0045, 0.004, 0.021],
+    [0.134, 0.004, 0.003, 0.019],
+    [0.164, 0.006, 0.004, 0.005],
+    [0.208, 0, 0],
+  ],
+}
+function mirror(rows: Row[], side: number): Row[] {
+  return rows.map(([y, w, d, x = 0, z = 0]) => [y, w, d, x ? side * x : 0, z ? side * z : 0])
+}
+
+// Thin open ribbons follow the actual fork and eye. Keep depth separate from
+// the surface index so the ridge can catch light when the camera moves.
+export function spiritRanks(ring: boolean) {
+  const pos: number[] = [],
+    parts: number[] = [],
+    indices: number[] = []
+  type Section = [number, number, number, number?] // distance from tip, left, right, depth
+  function strip(part: number, rows: Section[]) {
+    let prev = -1
+    for (const [y, l, r, z = 0] of rows) {
+      const a = parts.length
+      pos.push(l, y, z)
+      parts.push(part)
+      const b = l === r ? a : a + 1
+      if (b !== a) {
+        pos.push(r, y, z)
+        parts.push(part)
+      }
+      if (prev >= 0) {
+        const last = a - 1
+        if (prev !== last) indices.push(prev, last, a)
+        if (a !== b) indices.push(last, b, a)
+      }
+      prev = a
+    }
+  }
+  const unit = (h: number) => (0.478 - h) / 0.56
+  for (const side of [-1, 1]) {
+    // Exaggerate the gap slightly so the two arcs survive minification.
+    function contour(name: 'eye' | 'fork', ids: number[]): Section[] {
+      return ids.map((i) => {
+        const [y, w, , x = 0, z = 0] = profile[name][i]
+        const c = side * x * 2.44
+        const hw = w * 2.84
+        return [unit(y), c - hw, c + hw, z * side * 2]
+      })
+    }
+    const blade = profile.edge
+    strip(
+      side > 0 ? 0 : 1,
+      (ring ? [4, 3, 2, 1, 0] : [4, 1, 0]).map((i) => {
+        const [h, w, d] = blade[i]
+        return [unit(h), 0, side * w * 2.16, d]
+      }),
+    )
+    strip(side > 0 ? 2 : 3, contour('eye', ring ? [6, 5, 4, 3, 2, 1, 0] : [6, 4, 2, 0]))
+    strip(side > 0 ? 3 : 1, contour('fork', ring ? [4, 3, 2, 1, 0] : [4, 2, 0]))
+    if (ring) {
+      strip(0, [
+        [0.44, side * 0.012, side * 0.012],
+        [0.535, side * 0.02, side * 0.045],
+        [0.62, side * 0.073, side * 0.073],
+      ])
+      const strand: Section[] = []
+      for (let i = 0; i <= 7; i++) {
+        const u = i / 7,
+          x = side * 0.035 * u * Math.sin(6.9 * (1 - u) + 0.34),
+          w = i === 0 || i === 7 ? 0 : 0.0055
+        strand.push([u * 0.55, x - w, x + w, 0.012])
+      }
+      strip(side > 0 ? 2 : 0, strand)
+    }
+  }
+  if (ring) {
+    strip(0, [
+      [0.63, 0, 0],
+      [0.66, -0.009, 0.009],
+      [0.694, 0, 0],
+    ])
+    // The corona radiates outwards. A travelling sword instead leads with its tip.
+    for (let i = 1; i < pos.length; i += 3) pos[i] = 1 - pos[i]
+    // Local coordinates for a single soft, camera-facing specular flare.
+    strip(6, [
+      [-1, -1, 1],
+      [1, -1, 1],
+    ])
+  } else {
+    strip(4, [
+      [0.48, -0.04, 0.04],
+      [2.95, 0, 0],
+    ])
+    strip(5, [
+      [0.75, -0.019, 0.019],
+      [2.21, 0, 0],
+    ])
+  }
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geometry.setAttribute('part', new T.Float32BufferAttribute(parts, 1))
+  geometry.setIndex(indices)
+  return geometry
+}
 
 export function spiritJian(rank = false) {
   const positions: number[] = [],
     tones: number[] = []
-  type Row = [number, number, number, number?, number?] // height, half width, depth, x, z
   function forge(rows: Row[], enamel: number[], blade = false) {
     const contour = blade
       ? [
@@ -50,41 +174,10 @@ export function spiritJian(rank = false) {
   }
   // Forked tail, open drop and alternating strands of light around the edge.
   const gold = [4, 3, 4, 5]
-  forge(
-    [
-      [0.151, 0.008, 0.004],
-      [0.193, 0.014, 0.006],
-      [0.238, 0.011, 0.004],
-      [0.379, 0.007, 0.003],
-      [0.478, 0, 0],
-    ],
-    [0, 1, 2, 2, 3, 0, 0, 1, 2, 2, 3, 0],
-    true,
-  )
+  forge(profile.edge, [0, 1, 2, 2, 3, 0, 0, 1, 2, 2, 3, 0], true)
   for (const s of [-1, 1]) {
-    forge(
-      [
-        [-0.082, 0, 0, s * 0.012],
-        [-0.042, 0.005, 0.004, s * 0.009],
-        [-0.019, 0.007, 0.005, -s * 0.003, 0.004 * s],
-        [0.029, 0.004, 0.003, s * 0.009],
-        [0.087, 0, 0],
-      ],
-      [3, 0, 1, 2],
-    )
-    forge(
-      [
-        [-0.05, 0, 0, s * 0.013],
-        [0.003, 0.003, 0.003, s * 0.013],
-        [0.066, 0.004, 0.003, s * 0.003],
-        [0.084, 0.004, 0.003, s * 0.011],
-        [0.109, 0.0045, 0.004, s * 0.021],
-        [0.134, 0.004, 0.003, s * 0.019],
-        [0.164, 0.006, 0.004, s * 0.005],
-        [0.208, 0, 0],
-      ],
-      gold,
-    )
+    forge(mirror(profile.fork, s), [3, 0, 1, 2])
+    forge(mirror(profile.eye, s), gold)
     forge(
       [
         [0.131, 0, 0, s * 0.036],
