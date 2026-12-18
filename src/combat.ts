@@ -83,11 +83,10 @@ export function combat(ctx: CombatCtx) {
     const crit = !type && Math.random() < 0.24;
     if(!S.scripted){power*=party.multiplier;party.reward()}
     let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? 1.42 : 1));
-    if (S.pilot?.execute) n = Math.max(n, S.life);
-    S.life = Math.max(Math.min(S.life, S.pilot?.floor ?? 0), S.life - n);
+    S.life = Math.max(Math.min(S.life, 0), S.life - n);
     S.flinch = 1;
     if (!S.broken) {
-      S.vib = Math.max(0, S.vib - shred * (S.pilot?.shred ?? 1));
+      S.vib = Math.max(0, S.vib - shred);
       if (!S.vib) {
         S.broken = 3.6;
         S.attackTime = 0;

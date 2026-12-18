@@ -6,8 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsc --noEmit && node tools/test/docs.mjs && node tests/combat-assets.mjs",
-    "trailer": "node scripts/render-trailer.mjs"
+    "test": "tsc --noEmit && node tools/test/docs.mjs && node tests/combat-assets.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

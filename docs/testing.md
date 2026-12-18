@@ -31,7 +31,7 @@ node tests/golden-eclipse.mjs
 | `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests (the name is older than Rin04) |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tools/test/modes.mjs` | Showcase, trailer capture and old bookmarks |
+| `tools/test/modes.mjs` | Old bookmarks (`?rin=classic`, `?kit=classic`) |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/maps.mjs` (the fox's arenas), `tests/vistas.mjs` (pictures of the arena).
@@ -63,4 +63,3 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/m
 | `?studio` | Same as `/studio`, developer keys on |
 | `?qa` | The test steps the frames (`tools/rig-qa.mjs`) |
 | `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` |
-| `?showcase=1&ratio=16x9` | Trailer capture, see [trailer.md](trailer.md) |

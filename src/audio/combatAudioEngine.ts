@@ -672,7 +672,7 @@ export class CombatAudioEngine {
     q.linearRampToValueAtTime(0.7, t + seconds + 0.3)
   }
 
-  /** Expose pre-baked procedural buffer for offline showcase rendering (`renderCues`). */
+  /** The pre-baked procedural buffer of a slot (tests/team.mjs measures the effects through it). */
   getRenderBuffer(key: string): AudioBuffer | undefined {
     if (key in COMBAT_AUDIO_SLOTS) {
       return this.procBuffers.get(key)?.[0]

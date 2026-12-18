@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
-# build, then the three modes that must keep working. Headless and muted.
+# build, then the old bookmarks that must keep working. Headless and muted.
 #   bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # On a busy machine the frame-time checks fail at random: compare with the previous build, run in turn.

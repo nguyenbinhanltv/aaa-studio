@@ -891,46 +891,6 @@ footer:before {
   }
 }
 
-/* Showcase capture (?showcase=1): the fight's own HUD and nothing else. */
-.showcase #panel,
-.showcase aside,
-.showcase footer,
-.showcase #rematch,
-.showcase #controls {
-  display: none;
-}
-.showcase #bars.skippable:after {
-  content: none;
-}
-.showcase,
-.showcase canvas {
-  cursor: none;
-}
-/* Vertical cut: the platform's own UI covers the top and the bottom of a reel,
-   so the HUD moves in from both (the trailer's typography takes the edges). */
-.showcase.portrait #notice {
-  top: 22.5%;
-  font-size: 15px;
-  letter-spacing: 4px;
-}
-.showcase.portrait #player {
-  left: 18px;
-  bottom: 266px;
-  width: 152px;
-}
-.showcase.portrait .caption {
-  font-size: 11px;
-}
-.showcase.portrait #health {
-  font-size: 10px;
-}
-/* ... and clear of the column of buttons down a reel's right edge. */
-.showcase.portrait #abilities {
-  right: 84px;
-  bottom: 258px;
-  transform: scale(0.72);
-}
-
 /* studio-1: the dev panel and the help card's dev lines belong to the studio
    (/studio) and the test hooks; the game itself shows neither. */
 html:not(.dev-tools) #panel,

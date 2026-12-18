@@ -57,7 +57,7 @@ The full rules of each kit are in [docs/characters.md](docs/characters.md). Prac
 | `notes/studio/` | Notes written in the studio, with their screenshots | yes |
 | `assets/raw/` | Source models, not used by the game | no |
 | `work/` | Scratch, side builds, reports, and a few pipeline inputs (listed in [docs/assets.md](docs/assets.md)) | no |
-| `dist/`, `exports/` | The build; the rendered trailer | no |
+| `dist/` | The build | no |
 
 ## Documentation
 
@@ -69,6 +69,5 @@ The full rules of each kit are in [docs/characters.md](docs/characters.md). Prac
 - [docs/assets.md](docs/assets.md): what ships, how it is compressed, what must not be compressed
 - [docs/testing.md](docs/testing.md): the test gate, probes, URL switches
 - [docs/studio.md](docs/studio.md): using the studio (Vietnamese)
-- [docs/trailer.md](docs/trailer.md): the showcase trailer
 
 Working on the project: the rules are in [AGENTS.md](AGENTS.md), the user's decisions and the open work in [SESSION-STATE.md](SESSION-STATE.md).

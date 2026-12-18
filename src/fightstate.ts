@@ -2,7 +2,6 @@
 // it (src/skills.ts, src/combat.ts) read and write. Fields are the former `let` variables of start().
 import type { Pose } from "./actors";
 import type { Key } from "./ui";
-import type { autopilot } from "./showcase";
 
 /** A press the fight acts on: an attack or a skill key. */
 export type Action = "attack" | Key;
@@ -32,7 +31,6 @@ export type FightState = {
   mistAcc: number;
   scripted: boolean;
   broken: number;
-  pilot: ReturnType<typeof autopilot> | null;
   flinch: number;
   vib: number;
   stop: number;

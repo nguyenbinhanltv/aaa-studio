@@ -1,7 +1,6 @@
 import { freeLook } from './freelook';
 import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
 import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
-import { showcase, autopilot, install, PREROLL, type Rig } from "./showcase";
 import "./style.css";
 import {expressionClock} from "./portrait"
 import * as T from "three";
@@ -40,12 +39,12 @@ import {
 } from "./ui";
 import {
   ALL_COMBAT_AUDIO_SLOTS,
-  capture,
   combatAudio,
   dilate,
   mute,
   muted,
   playSlot,
+  quiet,
   sound,
   soundtrack,
   unlock,
@@ -152,7 +151,6 @@ async function start() {
     mistAcc: 0,
     scripted: false,
     broken: 0,
-    pilot: null,
     flinch: 0,
     vib: 100,
     stop: 0,
@@ -393,82 +391,6 @@ async function start() {
     },
     story,
   );
-  // Showcase capture (?showcase=1): the auto-pilot's hands on the fight.
-  const rig: Rig = {
-    press: (action) => press(action),
-    keys,
-    hero: pos,
-    boss: target,
-    busy: () => busy(),
-    face() {
-      aim();
-      hero.rotation.y = S.heading + spin;
-    },
-    get state() {
-      return S.state;
-    },
-    get p() {
-      return S.duration ? S.elapsed / S.duration : 0;
-    },
-    get duration() {
-      return S.duration;
-    },
-    get serial() {
-      return serial;
-    },
-    get counter() {
-      return S.counter;
-    },
-    get phase() {
-      return boss.phase;
-    },
-    get cut() {
-      return cut.active;
-    },
-    get attackTime() {
-      return S.attackTime;
-    },
-    set attackTime(v) {
-      S.attackTime = v;
-    },
-    get parry() {
-      return S.parry;
-    },
-    set parry(v) {
-      S.parry = v;
-    },
-    get life() {
-      return S.life;
-    },
-    set life(v) {
-      S.life = v;
-    },
-    get hp() {
-      return S.hp;
-    },
-    set hp(v) {
-      S.hp = v;
-    },
-    get charge() {
-      return S.charge;
-    },
-    set charge(v) {
-      S.charge = v;
-    },
-    get locked() {
-      return S.locked;
-    },
-    set locked(v) {
-      S.locked = v;
-    },
-    get test() {
-      return S.test;
-    },
-    set test(v) {
-      S.test = v;
-    },
-  };
-  // (pilot: moved to S, src/fightstate.ts)
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>hit(power,shred,'',heavy,0,freeze),
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
@@ -1332,7 +1254,7 @@ async function start() {
         (tall() ? 0.16 : 0.34) +
         (tall() ? 0.3 : 0.53) * (1 - smooth(distance(), 1.2, 4.8));
       yaw += turn(yaw, angle);
-      if (S.locked) pitch = tall() ? 0.33 : (S.pilot?.pitch ?? 0.25);
+      if (S.locked) pitch = tall() ? 0.33 : 0.25;
     }
     // The chase runs toward -z: keep the camera behind her.
     if (fox?.chasing && !S.locked) yaw += turn(yaw, 0) * (1 - exp(-dt * 3));
@@ -1360,8 +1282,7 @@ async function start() {
       ? smooth(p,contact*.23,contact*.7)*(1-smooth(p,contact,contact+.18)) : 0;
     const fp = punch.to(dash, 30, dt);
     arm = boom.to(
-      (4.25 + speed * 0.095 + (S.locked ? 0.65 : 0) + spread) *
-        (tall() ? 1 : (S.pilot?.boom ?? 1)) +
+      (4.25 + speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
         pb -
         fp * 0.45,
       13,
@@ -1507,12 +1428,11 @@ async function start() {
     tick(raw);
   }
   // Advance everything by `raw` seconds and render. The browser's frame clock
-  // calls it in play; the capture script calls it in showcase mode.
+  // calls it in play; the test hooks (?qa) step it themselves.
   let heroDt = 0, studioDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
     if (studioScene) studioSceneAt += real; // studio-9
-    S.pilot?.update(real);
     S.stop = Math.max(0, S.stop - real);
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
@@ -1564,7 +1484,6 @@ async function start() {
       .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
       .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
       .normalize();
-    if (S.pilot?.drive) move.copy(S.pilot.drive);
     // The fox's chase intermission runs her up the bridge (src/foxchase.ts).
     if (fox?.drive) move.copy(fox.drive);
     if (demo) script(dt);
@@ -1853,14 +1772,6 @@ async function start() {
   }
   last = performance.now();
   $("loading").remove();
-  if (showcase) {
-    // Mid-fight, a couple of seconds in, camera settled: then hand over.
-    S.pilot = autopilot(rig);
-    for (let i = 0; i < PREROLL * showcase.fps; i++) tick(1 / showcase.fps);
-    install(tick, S.pilot);
-    canvas.dataset.ready = "true";
-    return;
-  }
   if (new URLSearchParams(location.search).has("qa")) {
     // Rig QA (tools/rig-qa.mjs): the audit steps the game itself, at any frame
     // rate, and reads the rig after every frame. Nothing here changes play.
@@ -1930,8 +1841,8 @@ async function start() {
   }
   // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
   function sceneSeek(name: string, t: number) {
-    const log = capture.on;
-    unseen = capture.on = true;
+    const was = quiet.on;
+    unseen = quiet.on = true;
     try {
       if (studioScene !== name || t < studioSceneAt - 1e-4) sceneStart(name);
       for (let i = 0; i < 900 && studioSceneAt < t - 1e-4; i++) {
@@ -1940,8 +1851,7 @@ async function start() {
       }
     } finally {
       unseen = false;
-      capture.on = log;
-      if (!log) capture.log.length = 0;
+      quiet.on = was;
     }
   }
   // studio-2: the studio shell, loaded only on /studio.

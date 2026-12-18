@@ -107,16 +107,13 @@ export function renderer() {
   composer.addPass(new SMAAPass());
   composer.addPass(new OutputPass());
   let scale = 1;
-  // Showcase capture renders every device pixel, whatever the frame costs.
-  const exact = new URLSearchParams(location.search).get("showcase") === "1";
   function resize() {
-    const ratio = exact
-      ? devicePixelRatio
-      : Math.min(
-          devicePixelRatio,
-          1.5,
-          Math.sqrt(2100000 / (innerWidth * innerHeight)),
-        ) * scale;
+    const ratio =
+      Math.min(
+        devicePixelRatio,
+        1.5,
+        Math.sqrt(2100000 / (innerWidth * innerHeight)),
+      ) * scale;
     r.setPixelRatio(ratio);
     r.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -146,7 +143,7 @@ export function renderer() {
     glowButton.setAttribute("aria-pressed",String(bloom.enabled));
   };
   function quality(fps: number) {
-    if(preset||exact)return;
+    if(preset)return;
     const next =
       fps < 49
         ? Math.max(0.64, scale - 0.12)

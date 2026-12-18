@@ -23,7 +23,7 @@
 | HUD | `ui.ts`, `roster.ts`, `portrait.ts`, `style.css`, `roster.css` |
 | Sound | `sound.ts`, `src/audio/` (see [audio.md](audio.md)) |
 | Cutscenes | `cutscene.ts` (director), `cinematics.ts` (the sequences as data) |
-| Other | `freelook.ts`, `showcase.ts` (trailer), `src/studio/` |
+| Other | `freelook.ts`, `src/studio/` |
 
 The studio is the same page in studio mode at `/studio`. Its code is a separate chunk that the game at `/` never loads, and the developer panel and keys are off in the game.
 
