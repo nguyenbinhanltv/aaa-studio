@@ -1,8 +1,6 @@
 import * as T from 'three'
 
 const V = T.Vector3
-const Q = T.Quaternion
-const UP = new V(0, 1, 0)
 const FWD = new V(0, 0, 1)
 
 // Shared GLSL FBM noise block for organic ink-wash dissolution and plasma turbulence
@@ -644,11 +642,7 @@ export function qingxiaoVfx(scene: T.Scene, swordGeoSource?: T.BufferGeometry) {
   let rippleCursor = 0
 
   // Scratch vectors & quaternions (strictly zero per-frame allocations)
-  const tmpA = new V()
-  const tmpB = new V()
-  const tmpC = new V()
   const tmpDir = new V()
-  const tmpQ = new Q()
   const backDir = new V()
   const sideDir = new V()
   const prevHero = new V()

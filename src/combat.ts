@@ -4,16 +4,15 @@
 // through the context.
 import * as T from "three";
 import type { FightState } from "./fightstate";
-import { type autopilot } from "./showcase";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
 import { GOLD, STOP_LIGHT, STOP_HEAVY } from "./fightstate";
 import { type renderer } from "./render";
-import { type actors, travel, type Pose } from "./actors";
+import { type actors, type Pose } from "./actors";
 import { type havoc, SPARK } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
-import { notice, type $ } from "./ui";
+import { notice } from "./ui";
 import { playSlot } from "./sound";
 import { type frequencyRing } from "./parry";
 import { type bossCutsceneDirector } from "./boss";
