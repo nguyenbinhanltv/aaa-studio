@@ -51,7 +51,9 @@ export const KIT: Record<string, Move> = {
   J: { clip: "J", wind: 6, next: 44, hits: [[1300, 12]], range: 2.6, gain: 5, mark: 1, stop: H },
   IN: { clip: "IN", wind: 8, cue: 21, next: 60, hits: [[2400, 18]], range: 4, gain: 20, mark: 2, stop: H },
   // Short Huyết Nhật from the second cast: Held_Burst, main contact at frame 103.
-  Held_Burst: { clip: "Held_Burst", wind: 22, next: 164, hits: [[15000, 60]], range: 12, gain: 0, mark: 0, stop: 0.14, at: [103] },
+  // Rin 034: the blade is held still all take, so no sword whoosh at f22: the eclipse rush (peak +0.25 s) at f88 and the
+  // eclipse drop (peak +0.04 s) at f101 both crest on the f103 contact, as the two fingers come down.
+  Held_Burst: { clip: "Held_Burst", wind: 22, cue: [88, 101], next: 164, hits: [[15000, 60]], range: 12, gain: 0, mark: 0, stop: 0.14, at: [103] },
   R: {
     clip: "R",
     wind: 0,
