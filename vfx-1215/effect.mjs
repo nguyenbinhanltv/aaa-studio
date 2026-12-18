@@ -1,15 +1,5 @@
-// Display-space cinematic pass. All phase offsets are evaluated from source frame.
-export function create(T,{base=null}={}){
-  const uniforms={base:{value:base},uProgress:{value:0},mode:{value:0}}
-  const material=new T.ShaderMaterial({
-    uniforms,depthTest:false,depthWrite:false,
-    vertexShader:`varying vec2 v;
-      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader:`
-varying vec2 v;
-uniform sampler2D base;
-uniform float uProgress,mode;
-#define S smoothstep
+// Shared with Xiao's combat materials. No preview camera, renderer or media dependency.
+export const celestialGLSL = `#define S smoothstep
 #define TAU 6.2831853
 const vec3 ice=vec3(.14,.91,1.35), blue=vec3(.08,.32,1.), lilac=vec3(.65,.54,1.);
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -47,7 +37,9 @@ float glyph(vec2 p,float t){
   d=min(d,abs(max(abs(q.x),abs(q.y))-.205));
   return line(d,.00095)+.45*line(length(p)-.31,.0009);
 }
-// Stroke coordinates use a 208 x 117 design grid, origin at the upper left.
+`
+
+export const convergenceGLSL = celestialGLSL + `// Stroke coordinates use a 208 x 117 design grid, origin at the upper left.
 float stroke(vec2 p,vec2 a,vec2 b,float w0,float w1,float bend){
   vec2 d=b-a;
   float u=dot(p-a,d)/dot(d,d);
@@ -248,7 +240,20 @@ vec3 launch(vec2 p,float f,float n){
   if(f>=410.&&f<438.)c*=.88;
   return c;
 }
-void main(){
+`
+
+// Display-space cinematic pass. All phase offsets are evaluated from source frame.
+export function create(T,{base=null}={}){
+  const uniforms={base:{value:base},uProgress:{value:0},mode:{value:0}}
+  const material=new T.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,
+    vertexShader:`varying vec2 v;
+      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+varying vec2 v;
+uniform sampler2D base;
+uniform float uProgress,mode;
+${convergenceGLSL}void main(){
   float f=floor(uProgress*659.+.5),t=f/60.;
   vec2 p=(v-.5)*vec2(1.777778,1.);
   float r=length(p);

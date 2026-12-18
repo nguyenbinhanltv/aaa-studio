@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { jian, cut } from './forms'
+import { sealMaterial, convergenceMaterial } from './thienQuang'
 import { iceMaterial, edge, crystalBody, skySplit, floorIce, slash, flare, pressure } from './ice'
 import type { QClipMeta } from '../stringblade'
 
@@ -62,15 +63,9 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   splinters.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const mark = sheet(flare, 10, true)
   const flash = sheet(flare, 11, true)
-  const sigil = sheet(
-    `
-    float r=abs(p.x)*1.23+abs(p.y);
-    color=gold;
-    alpha=band(r-.6,.016)+.4*band(r-.79,.009)+exp(-length(p)*8.);
-  `,
-    9,
-    true,
-  )
+  const sigil = add(new T.Mesh(plane, sealMaterial()), 9)
+  const convergence = add(new T.Mesh(plane, convergenceMaterial()), 2)
+  convergence.name = 'Thiên Quang V2'
   const glow = sheet(`color=cold;alpha=.48*exp(-dot(p,p)*5.)*(1.-smoothstep(.68,1.,length(p)));`, 0, true)
   const temp = new T.Object3D()
   const base = new V(),
@@ -159,10 +154,10 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     const seal = ease(t, 0.08, 0.32) * (1 - ease(t, 0.52, 0.81))
     show(sigil, seal)
     hand.getWorldPosition(sigil.position).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
-    sigil.position.y += 0.074
+    sigil.position.y += 0.105
     sigil.position.z += 0.036
     sigil.quaternion.copy(orientation)
-    sigil.scale.setScalar(0.23 + 0.12 * seal)
+    sigil.scale.setScalar(0.28 + 0.16 * seal)
     dusk.quaternion.copy(orientation)
     dusk.position.copy(camera.position).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
     const depth = base.distanceTo(camera.position) + 2.25
@@ -170,6 +165,33 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     dusk.position.add(line)
     dusk.scale.set(depth * camera.aspect * 1.7, depth * 1.7, 1)
     show(dusk, ease(t, 0, 0.35) * fade * (0.885 + 0.105 * fold * (1 - drop)))
+    // Run V2 behind the target. Its bright lobes can frame the blade but
+    // never paint over opaque actors or follow the player's camera as a HUD.
+    const lightStart = times[5]
+    const sweep = ease(t, lightStart, times[9])
+    const inkStart = end - 6 / 60
+    const inkBeat = t >= inkStart && d < 0 && !reduced && !lowMotion.matches
+    const wash = ease(d, 0, 0.48)
+    const sourceFrame = landed
+      ? 554 + 74 * wash
+      : inkBeat
+        ? 462 + 4 * Math.min(2, Math.floor((t - inkStart) * 30))
+        : 396 + 37 * sweep
+    const envelope = landed
+      ? (0.73 + 0.17 * ease(d, 0, 0.12)) * (1 - wash)
+      : d >= 0
+        ? 0
+        : ease(t, lightStart, times[6]) * (0.48 + 0.29 * sweep)
+    show(convergence, envelope * (reduced ? 0.42 : 1), sourceFrame)
+    if (convergence.visible) {
+      // Move away along the actual eye ray so the vanishing point remains
+      // on the chest in both landscape and portrait views.
+      line.copy(camera.position).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
+      convergence.position.subVectors(hitAt, line).normalize().multiplyScalar(0.62).add(hitAt)
+      convergence.quaternion.copy(orientation)
+      const height = 6.4 + 1.4 * sweep + 2.1 * wash
+      convergence.scale.set((height * 16) / 9, height, 1)
+    }
     show(rift, open, open * (1 - 0.52 * fold) + drop * 0.3)
     rift.position.set(-0.31, 3.97, -1.23)
     rift.rotation.set(-0.36, 0.08, 0.22)
@@ -209,15 +231,15 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         k = Math.floor(i / 2)
       const age = t - times[i]
       const charge = ease(t, 0.784 + k * 0.018, 0.849 + k * 0.016)
-      const h = (1.66 - 0.16 * k) * charge
-      const x = s * (0.72 + 0.53 * k),
+      const h = (1.72 - 0.13 * k + (s < 0 ? -0.12 : 0.09)) * charge
+      const x = s * (0.72 + 0.53 * k + 0.18 * Math.sin(k * 1.7) * s),
         y = 2.61 + 0.25 * k + 0.14 * s
       const launch = ease(age, -0.054, 0)
       temp.position.set(x, y, -0.12 - 0.18 * k).lerp(hitAt, launch)
       line.set(x, y + h - 1.24, -0.15 - 0.16 * k).normalize()
       temp.quaternion.setFromUnitVectors(up, line)
       let height = h,
-        width = 0.158 * charge
+        width = (0.2 - 0.013 * k) * charge
       if (age >= 0) {
         last = i
         const recoil = ease(age, 0, 0.172)
@@ -254,33 +276,34 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       }
       const s = i % 2 ? 1 : -1
       const p = ease(age, 0, 0.215)
-      show(mesh, (1 - p) ** 1.27, p)
+      show(mesh, (1 - p) ** 1.53, p)
       mesh.position.copy(hitAt)
       mesh.rotation.set(0.26 * s, 0.38 * s * (1 - p), s * (0.18 + 0.058 * i), 'ZXY')
-      mesh.scale.setScalar((i === 0 ? 0.43 : 0.71 + 0.035 * i) * (0.8 + 0.46 * p))
+      const reach = (i === 0 ? 0.46 : 0.79 + 0.036 * i) * (0.78 + 0.54 * p)
+      mesh.scale.set(reach, reach * (1.48 - 0.65 * p), reach)
     }
     show(sword, ease(t, end - 0.065, end - 0.017) * (1 - ease(d, 0.073, 0.3)), 1)
     sword.position.set(-0.67 * (1 - drop), 1.24 + 3.61 * (1 - drop), 0)
     sword.rotation.z = 0.18
-    sword.scale.set(0.72, 5.25, 0.72)
+    sword.scale.set(0.79, 5.25, 0.79)
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
-    show(flash, Math.max(burst * 0.8, firstGlow * 0.72))
+    show(flash, Math.max(burst * 0.53, firstGlow * 0.68))
     flash.position.copy(hitAt)
     flash.position.z = 0.54
     flash.quaternion.copy(orientation)
     flash.rotateZ(0.13)
     flash.scale.setScalar(burst > 0 ? 4.1 : 1.57)
-    show(mark, seal * 0.49, 1)
+    show(mark, seal * 0.3, 1)
     mark.position.copy(sigil.position)
     mark.quaternion.copy(orientation)
     mark.scale.setScalar(0.34)
     for (let j = 0; j < 2; j++) {
       const ray = rays[j],
         s = j === 0 ? 1 : -1
-      show(ray, burst)
-      ray.rotation.set(-0.12, 0.32, 0.53 + (j ? Math.PI : 0), 'ZYX')
+      show(ray, burst * (j ? 0.52 : 0.94))
+      ray.rotation.set(-0.12, 0.32, 0.53 + (j ? Math.PI + 0.28 : 0), 'ZYX')
       ray.scale.set(j ? 3.1 : 6.1, j ? 0.74 : 1.58, 1)
       ray.position
         .set(ray.scale.x * 0.5, 0, 0)
@@ -317,7 +340,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       splinters.instanceMatrix.needsUpdate = true
     }
     const spread = 1 - Math.exp(-Math.max(0, d) * 7)
-    show(floor, ice * ease(d, 0, 0.045), spread)
+    show(floor, ice * ease(d, 0, 0.032), spread)
     floor.scale.setScalar(10)
     show(crystal, ice * ease(d, 0.01, 0.07))
     if (crystal.visible) {

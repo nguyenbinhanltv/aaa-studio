@@ -53,19 +53,28 @@ export const edge = `
   float x=abs(p.x), y=v.y;
   vec3 n=normalize(cross(dFdx(world),dFdy(world)));
   float facing=abs(dot(n,normalize(cameraPosition-world)));
-  float facets=step(.53,fract(y*6.3+x*.44));
+  // Dark recesses separate the bevel and the tiny moving caustics.
+  float along=y*4.7-.47*x;
+  float cut=abs(fract(along)-.5);
+  float facet=step(.5,fract(along+.58*x));
+  float haze=noise(vec2(3.7*p.x,y*14.-clock*1.7));
   float shine=band(fract(y*1.8+x*.21-clock*1.74)-.5,.025);
-  float trim=band(x-.84,.075);
-  float deep=abs(fract(y*4.2-x*.64)-.5);
-  color=mix(ink,blue,.04+.18*facets+.21*step(.5,v.x));
-  color+=phase*vec3(.027,.17,.27)*smoothstep(.13,.42,deep)*step(.12,x);
-  color+=phase*vec3(.16,.41,.6)*band(deep-.2,.006)*step(.6,x);
-  color+=cold*(.19*shine+.36*pow(1.-facing,3.)+trim*.46);
-  color+=frost*.53*band(x-.935,.018);
-  float etch=abs(fract(y*7.7+x*.38)-.5);
-  color=mix(color,gold*.63,clamp(band(x,.035)+.48*band(etch,.015)*step(x,.33)*phase,0.,1.));
+  float trim=smoothstep(.68,.87,x);
+  color=mix(ink,blue,.1+.19*facet+.22*step(.5,v.x)+.24*haze);
+  color+=phase*vec3(.019,.145,.25)*smoothstep(.14,.39,cut)*step(.09,x);
+  color+=cold*(.24*shine+.21*pow(1.-facing,3.)+.42*trim*trim);
+  color+=frost*.57*band(x-.934,.014);
+  color+=cold*band(x-.697,.011)*.52;
+  float groove=abs(fract(4.*y+.06)-.5);
+  float lozenge=groove+.75*x;
+  float etch=band(lozenge-.26,.009)+.46*band(lozenge-.33,.007);
+  float jewel=1.-smoothstep(.095,.14,lozenge);
+  float spine=band(x,.022)*(1.-smoothstep(.006,.03,.26-groove));
+  float goldMask=mix(.45*band(x,.024),clamp(etch+spine,0.,1.),phase);
+  color=mix(color,gold*(.47+.32*shine),goldMask);
+  color+=phase*jewel*(cold+frost*exp(-lozenge*30.));
   color+=cold*(1.-smoothstep(.01,.2,y));
-  color+=cold*.36*(1.-phase)*smoothstep(.48,.88,x);
+  color+=cold*.25*(1.-phase)*smoothstep(.48,.88,x);
   alpha=.97;`
 
 // Frost eruptions refract as broken angular planes, without the sword's gold etching.
@@ -89,13 +98,19 @@ export const skySplit = `
   float c=noise(q*6.7+b*2.);
   float cloud=.54*a+.31*b+.15*c;
   float s=1.-smoothstep(.04,1.,abs(x));
-  float spine=.08*sin(x*7.)+.1*(a-.5);
-  float d=abs(y-spine)-s*(.12+.47*cloud)*phase;
+  float spine=.107*sin(x*7.)+.14*(a-.5)+.018*sin(27.*x+clock*2.);
+  float d=abs(y-spine)-s*(.12+.6*cloud)*phase;
   float rim=band(d,.008);
   float wisp=pow(clamp(cloud+.28,0.,1.),3.);
   float border=exp(-abs(d)*8.);
   color=mix(ink,vec3(.1,.26,.54)*wisp,smoothstep(0.,.07,d));
-  color+=cold*(.32*border*wisp+.48*rim)+frost*band(d-.011,.002);
+  // Two wind-swept cloud lips, with the fine inside edge flowing in reverse.
+  float fold=d+.079*sin(x*8.+clock)+.1*(c-.5);
+  float filament=band(fold-.098,.004)+.46*band(fold+.096,.002);
+  color+=cold*(.26*border*wisp+.32*rim)+frost*.66*band(d-.011,.003);
+  color+=mix(blue,cold,b)*(.12+.66*wisp)*filament;
+  color+=vec3(.14,.095,.46)*border*(1.-smoothstep(-.04,.02,d))*b;
+  color+=cold*.39*pow(wisp,3.)*smoothstep(.02,.21,d);
   color+=gold*.65*band(y-spine,.002)*smoothstep(.4,.6,c);
   color+=frost*step(.997,hash(floor(q*63.)))*step(d,-.06);
   alpha=(1.-smoothstep(.01,.58,d))*(1.-smoothstep(.65,1.,abs(x)))*(1.-smoothstep(.64,1.,abs(y)));
@@ -105,10 +120,13 @@ export const slash = `
   float u=v.x, y=v.y;
   float grain=noise(vec2(u*11.-phase*3.,y*28.));
   float tail=smoothstep(phase*.75-.26,phase*.75+.05,u+grain*.14);
-  float hot=band(y-.77,.078);
+  float striation=noise(vec2(9.*u-phase*5.,y*54.));
+  float hot=band(y-.75,.063)*(.59+.41*striation);
   color=mix(ink,blue,smoothstep(.34,.68,y)+.17*grain);
   color+=cold*(hot+.25*band(y-.24,.02))+frost*band(y-.82,.014);
-  color+=gold*.62*band(y-.6,.014);
+  color+=gold*.83*band(y-.59,.012)*smoothstep(.21,.44,grain);
+  color+=cold*pow(striation,5.)*.89;
+  color*=1.-.86*smoothstep(.49,.74,striation)*step(y,.57);
   alpha=tail*smoothstep(0.,.19,y+grain*.25-.23)*(1.-smoothstep(.91,1.,y));
 `
 
@@ -117,12 +135,21 @@ export const floorIce = `
   float a=atan(p.y,p.x);
   float n=noise(p*8.);
   float b=noise(17.*p+n);
-  float crack=sin(a*10.+(n-.5)*3.+b);
-  float front=r-phase*.94+.06*(n-.5);
-  float line=band(crack,.013)*(1.-smoothstep(-.09,.01,front))*(.25+.75*b);
+  // Bifurcate the cracks as the wave travels. Use integer angular counts
+  // across the atan seam and clip veins with a ragged propagation front.
+  float spoke=10.*a+.95*(n-.5)+1.35*(b-.5);
+  float front=r-phase*.94+.075*(n-.5);
+  float mainCrack=band(sin(spoke),.019);
+  float fork=band(sin(spoke+4.2*r+1.4*b),.012)*smoothstep(.38,.71,n);
+  float line=(mainCrack+.54*fork)*(1.-smoothstep(-.09,.01,front))*(.25+.75*b);
   float wave=band(front,.005)*smoothstep(.24,.63,b)+.34*band(front+.058,.004);
-  color=cold*(line+.23*wave)+blue*(.25+.8*n)+frost*.34*wave;
-  alpha=(1.-smoothstep(.42,1.,r))*(.44*line+wave*(b+.14)+exp(-4.*r));
+  float frostDust=exp(-abs(front)*13.)*smoothstep(.17,.84,b);
+  float reflection=pow(max(0.,1.-abs(p.x+.19*p.y+.055*(b-.5))*5.),2.);
+  float ripple=pow(noise(vec2(15.*p.x,92.*p.y-clock*6.)),3.);
+  float wake=reflection*ripple*(1.-smoothstep(.13,.66,r))*phase;
+  color=cold*(line+.24*wave)+blue*(.25+.8*n)+frost*(.36*wave+.28*frostDust);
+  color+=cold*wake*2.;
+  alpha=1.42*wake+(1.-smoothstep(.42,1.,r))*(.44*line+wave*(b+.14)+.47*frostDust+exp(-4.*r));
 `
 
 export const flare = `
