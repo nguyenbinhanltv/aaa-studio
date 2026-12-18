@@ -39,6 +39,8 @@ export interface NotesHost {
   freeze(on: boolean): void;
   /** Go back to where a note was written. */
   restore(n: Note): void;
+  /** The item is still on the Studio's list. A note about one that is not can only be closed. */
+  known(item: string): boolean;
 }
 
 const LABEL: Record<Status, string> = {
@@ -291,6 +293,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   head.append(write, which);
   pane.append(head, list, foot);
 
+  /** 0 open, 1 open but about an item the Studio no longer has, 2 closed. */
+  const rank = (n: Note) => (n.status === "done" ? 2 : host.known(n.item) ? 0 : 1);
   function draw() {
     const item = host.where().item;
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
@@ -304,11 +308,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const shown = notes
         .filter((n) => passes(n, filter, item))
         .reverse()
-        // Closed notes go last, each group newest first.
-        .sort((a, b) => +(a.status === "done") - +(b.status === "done"));
+        // Open notes first, then those about items no longer here, closed notes last; each group newest first.
+        .sort((a, b) => rank(a) - rank(b));
     list.replaceChildren();
     if (!shown.length) list.append(el("p", "st-soon", notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
+    let gone = false;
     for (const n of shown) {
+      if (rank(n) === 1 && !gone) {
+        gone = true;
+        list.append(el("h4", "st-notegroup", "Mục đã bỏ khỏi Studio"));
+      }
       const card = el("div", "st-notecard " + n.status);
       card.dataset.note = n.id;
       const src = n.thumb ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
@@ -337,6 +346,17 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           void setStatus(n, "reopened", more);
         };
         row.append(yes, no);
+        words.append(row);
+      }
+      if (rank(n) === 1) {
+        // Nothing to go back to and nothing left to fix: the note can only be closed.
+        const row = el("div", "st-notecard-act"),
+          shut = el("button", "", "Đóng ghi chú");
+        shut.onclick = (e) => {
+          e.stopPropagation();
+          void setStatus(n, "done", "Mục này đã bỏ khỏi Studio.");
+        };
+        row.append(shut);
         words.append(row);
       }
       list.append(card);

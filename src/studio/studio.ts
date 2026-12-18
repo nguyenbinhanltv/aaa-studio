@@ -799,9 +799,12 @@ export function mount(host: StudioHost) {
           frozenAt = 0;
         }
       },
+      known: (id) => ITEMS.some((i) => i.id === id),
       restore(n: Note) {
         const it = ITEMS.find((i) => i.id === n.item);
-        if (it && it !== item) choose(it);
+        // A note about an item that was removed has no view to go back to.
+        if (!it) return;
+        if (it !== item) choose(it);
         if (n.backdrop === "studio" || n.backdrop === "arena") {
           setBackdrop(n.backdrop);
         }
