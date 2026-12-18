@@ -14,6 +14,7 @@ import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
 import { vietnamese } from "./words";
+import { studioPerf } from "./perf";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -400,6 +401,8 @@ export function mount(host: StudioHost) {
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
+  // The measuring drawers (STUDIO_PLAN.md).
+  const perf = studioPerf(host.scene, pane("Hiệu năng"));
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
@@ -595,7 +598,27 @@ export function mount(host: StudioHost) {
       else run(fxHost);
     root.dataset.studioFx = f.id;
     drawFx();
+    // Measured until the move is over: nothing queued, no clip of its own, no cutscene.
+    return perf.begin(`${item.name} · ${f.name}`, () => !queue.length && !strikes && !host.busy() && (isBoss() ? host.clock < 1.9 : nowOf().t === undefined));
   }
+  /** Every entry of the item in turn, each measured to its end. */
+  async function measureAll() {
+    const list = fxOf().filter((f) => f.id !== "hand");
+    looped = null;
+    for (const f of list) {
+      await runFx(f);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return perf.costs.slice(0, list.length).reverse();
+  }
+  let measuring = false;
+  perf.button("▶ Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
+    if (measuring) return;
+    measuring = true;
+    void measureAll().finally(() => (measuring = false));
+  });
+  perf.button("Xóa", "Xóa bảng số đo", () => perf.clear());
+  perf.button("Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
@@ -848,6 +871,7 @@ export function mount(host: StudioHost) {
       safe,
       now: nowOf,
       looped: () => looped?.id ?? null,
+      perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({

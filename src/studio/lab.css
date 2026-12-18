@@ -1,0 +1,76 @@
+/* The studio's measuring drawers (perf, rig, motion, shader lab). Same light chrome as studio.css. */
+#studio .lab-now {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 2px 10px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+#studio .lab-now dt {
+  color: var(--soft);
+  font-size: 11px;
+}
+#studio .lab-now dd {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+#studio .lab-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#studio .lab-table th,
+#studio .lab-table td {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+#studio .lab-table th:first-child,
+#studio .lab-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+#studio .lab-table th {
+  color: var(--soft);
+  font-weight: 500;
+}
+#studio .lab-table tr.lab-bad td {
+  color: #c2410c;
+}
+#studio .lab-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  font-size: 12px;
+}
+#studio .lab-row label {
+  flex: 0 0 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#studio .lab-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+#studio .lab-row output {
+  flex: 0 0 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#studio .lab-graph {
+  display: block;
+  width: 100%;
+  height: 120px;
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff80;
+}
+#studio .lab-body select {
+  max-width: 100%;
+  font: inherit;
+}
