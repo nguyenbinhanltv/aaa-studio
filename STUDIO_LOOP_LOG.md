@@ -30,3 +30,13 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
   - On the warm pass Xiao still has single frames of 34.8 ms (Ephemeral chain), 38.2 ms (entrance) and 33.9 ms (R). Rin has none over 10.8 ms.
 - **Debt:** frame time is the interval between scene renders, so it includes everything in the frame; the per-move window ends on "nothing queued and no clip", which a looping effect after the clip would outlive.
 - **Status:** passed.
+
+## Loop 3: rig inspector (Character Workbench)
+
+- **Goal:** look inside the subject's rig: skins, joints, blendshapes, sockets, and where each bone's weight lands.
+- **Changed:** `src/studio/rig.ts`: skeleton overlay, sockets (hand, grip, weapon and socket bones, fingers left out), a bone weight heat map and a "dominant bone" segment view drawn by a second `SkinnedMesh` on the same skeleton (the game's materials are never swapped), and blendshape sliders whose values are held in `scene.onBeforeRender`, after the game has posed the frame. The tab bar was full, so the new tools share one "Lab" drawer with a row of sections (Hiệu năng, Rig). `choose()` resets the inspector. `window.__studio.rig`.
+- **Verified:** type-check, dead code, docs; `node tests/studio-lab.mjs work/studio-lab` (perf and rig, 120 s): Rin's skeletons 183 and 84 joints and Xiao's 160, each equal to a skin in the asset manifest; Suhsin 115; all three overlays on, then off with 0 objects left; a blendshape held at 0.77 reads 0.77 after the game's frame. Screenshots in `work/studio-lab/shots/` (`rig-*.jpg`).
+- **Found:** the first run listed Xiao's old 114-joint rig as visible: it is hidden with `layers.disableAll()` (`src/frostblade.ts`), not `.visible`. The inspector now skips meshes on no layer.
+- **Numbers:** Rin: 35 skinned meshes, 36 blendshapes over 11 meshes, 6 sockets. Xiao: 78 skinned meshes, 25 blendshapes on `LFace`, 4 sockets.
+- **Debt:** the heat map ignores custom vertex shaders (cloth or wind displacement in a body material), so a few panels of Rin's cloak show through. A held blendshape is let go when the item changes.
+- **Status:** passed.

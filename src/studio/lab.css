@@ -74,3 +74,11 @@
   max-width: 100%;
   font: inherit;
 }
+#studio .lab-tabs {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+#studio .lab-scroll {
+  overflow-x: auto;
+}

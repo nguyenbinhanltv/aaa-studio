@@ -37,7 +37,7 @@ try {
 
   // ---- Loop 2: cost per move ----
   if (want('perf')) {
-    assert(tabs.includes('Hiệu năng'), 'no cost drawer: ' + tabs)
+    assert(tabs.includes('Lab'), 'no lab drawer: ' + tabs)
     report.perf = {}
     for (const id of ['rin', 'qing']) {
       await choose(id)
@@ -55,11 +55,67 @@ try {
       report.perf[id] = second.map((c) => ({ label: c.label, s: c.seconds, p95: c.ms.p95, max: c.ms.max, slow: c.slow, calls: c.calls.max, tris: c.triangles.max, firstPassPrograms: first.find((f) => f.label === c.label)?.programs ?? null }))
     }
     // The drawer shows the live numbers and one row per record.
-    await page.click('#studio [data-tab="Hiệu năng"]')
+    await page.click('#studio [data-tab="Lab"]')
+    await page.click('#studio [data-lab="Hiệu năng"]')
     await wait(600)
     const drawer = await page.evaluate(() => ({ live: document.querySelectorAll('#studio .lab-now dd').length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
     assert(drawer.live === 7 && drawer.rows > 10, 'cost drawer ' + JSON.stringify(drawer))
-    await page.click('#studio [data-tab="Hiệu năng"]')
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
+    await page.click('#studio [data-tab="Lab"]')
+  }
+
+  // ---- Loop 3: rig inspector ----
+  if (want('rig')) {
+    assert(await page.$('#studio [data-lab="Rig"]'), 'no rig section')
+    const manifestPath = 'work/studio/asset-manifest.json'
+    const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
+    const joints = (p) => manifest?.assets.find((a) => a.path === p)?.skins.map((s) => s.joints) ?? null
+    report.rig = {}
+    for (const [id, asset] of [['rin', 'src/rin04/Rin04.glb'], ['qing', 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb']]) {
+      await choose(id)
+      const info = await page.evaluate(() => window.__studio.rig.info())
+      const seen = info.skeletons.map((s) => s.joints)
+      say(id, JSON.stringify(info.skeletons), info.meshes.length, 'skins')
+      assert(seen.length > 0, id + ': no skin found')
+      // Every skeleton drawn comes from the model's own skins, with the same joint count.
+      const want = joints(asset)
+      if (want) for (const n of seen) assert(want.includes(n), `${id}: ${n} joints, the model has ${want}`)
+      const morphed = info.meshes.find((m) => m.morphs.length)
+      // On, all three; off, nothing of the inspector is left in the scene.
+      const sockets = await page.evaluate(() => window.__studio.rig.sockets(true))
+      await page.evaluate(() => { window.__studio.rig.skeleton(true); window.__studio.rig.weight(true) })
+      await wait(400)
+      const added = await page.evaluate(() => window.__studio.rig.added())
+      assert(added >= info.skeletons.length + info.meshes.length, `${id}: only ${added} inspector objects`)
+      if (process.env.SHOTS) {
+        fs.mkdirSync(process.env.SHOTS, { recursive: true })
+        await page.screenshot({ path: path.join(process.env.SHOTS, `rig-${id}.jpg`), type: 'jpeg', quality: 80 })
+        await page.evaluate(() => window.__studio.rig.weight(true, undefined, 1))
+        await wait(300)
+        await page.screenshot({ path: path.join(process.env.SHOTS, `rig-${id}-segments.jpg`), type: 'jpeg', quality: 80 })
+      }
+      await page.evaluate(() => { window.__studio.rig.skeleton(false); window.__studio.rig.sockets(false); window.__studio.rig.weight(false) })
+      assert.equal(await page.evaluate(() => window.__studio.rig.added()), 0, id + ': inspector objects left behind')
+      // A held blendshape wins over the game's own value, and goes back to the game when let go.
+      let held = null
+      if (morphed) {
+        const shape = morphed.morphs[0]
+        held = await page.evaluate(async ([m, s]) => {
+          window.__studio.rig.hold(m, s, 0.77)
+          await new Promise((r) => setTimeout(r, 400))
+          const v = window.__studio.rig.value(m, s)
+          window.__studio.rig.hold(m, s, null)
+          return v
+        }, [morphed.name, shape])
+        assert(Math.abs(held - 0.77) < 1e-6, `${id}: blendshape ${shape} reads ${held}`)
+      }
+      report.rig[id] = { skeletons: info.skeletons, meshes: info.meshes.map((m) => ({ name: m.name, vertices: m.vertices, morphs: m.morphs.length })), sockets, added, held }
+    }
+    // A new item lets every override go.
+    await choose('suhsin')
+    const boss = await page.evaluate(() => window.__studio.rig.info())
+    report.rig.suhsin = boss.skeletons
+    say('suhsin', JSON.stringify(boss.skeletons))
   }
 
   assert.deepEqual(errors, [])

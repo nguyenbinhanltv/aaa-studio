@@ -15,6 +15,7 @@ import { toast } from "./toast";
 import { itemTree } from "./tree";
 import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
+import { studioRig } from "./rig";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -401,8 +402,26 @@ export function mount(host: StudioHost) {
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
-  // The measuring drawers (STUDIO_PLAN.md).
-  const perf = studioPerf(host.scene, pane("Hiệu năng"));
+  // The measuring tools (STUDIO_PLAN.md): one drawer, one section per tool.
+  const lab = pane("Lab"),
+    labTabs = el("div", "chips lab-tabs");
+  lab.append(labTabs);
+  function labSection(name: string) {
+    const b = el("button", "", name),
+      s = el("div", "lab-section");
+    b.dataset.lab = name;
+    s.hidden = !!labTabs.children.length;
+    b.classList.toggle("on", !s.hidden);
+    b.onclick = () => {
+      for (const n of labTabs.children) (n as HTMLElement).classList.toggle("on", n === b);
+      for (const n of lab.querySelectorAll<HTMLElement>(":scope > .lab-section")) n.hidden = n !== s;
+    };
+    labTabs.append(b);
+    lab.append(s);
+    return s;
+  }
+  const perf = studioPerf(host.scene, labSection("Hiệu năng"));
+  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`);
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
@@ -732,6 +751,7 @@ export function mount(host: StudioHost) {
   function choose(it: Item) {
     // A move still being played out belongs to the item before.
     drop();
+    rig.reset();
     const wasBoss = isBoss(),
       wasScene = !!sceneOf(),
       s = sceneOf(it);
@@ -872,6 +892,7 @@ export function mount(host: StudioHost) {
       now: nowOf,
       looped: () => looped?.id ?? null,
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
+      rig,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({

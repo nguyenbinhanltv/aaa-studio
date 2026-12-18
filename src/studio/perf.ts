@@ -126,7 +126,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   const foot = document.createElement("p");
   foot.className = "st-soon";
   foot.textContent = "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.";
-  pane.append(head, now, table, foot);
+  const scroll = document.createElement("div");
+  scroll.className = "lab-scroll";
+  scroll.append(table);
+  pane.append(head, now, scroll, foot);
   const button = (text: string, title: string, act: () => void) => {
     const b = document.createElement("button");
     b.textContent = text;
@@ -149,15 +152,17 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
       table.append(tr);
       return tr;
     };
-    row(["Chiêu", "ms p95", "max", ">17", "lệnh vẽ", "tam giác", "shader mới"], true);
+    row(["Chiêu", "p95", "max", ">17", "vẽ", "tam giác", "shader"], true);
     for (const c of costs) {
-      const tr = row([c.label, c.ms.p95, c.ms.max, c.slow, c.calls.max, (c.triangles.max / 1000).toFixed(0) + "k", c.programs]);
+      // The item is in the title: the drawer is narrow.
+      const tr = row([c.label.split(" · ").slice(1).join(" · ") || c.label, c.ms.p95, c.ms.max, c.slow, c.calls.max, (c.triangles.max / 1000).toFixed(0) + "k", c.programs]);
       tr.classList.toggle("lab-bad", c.programs > 0 || c.slow > 0);
+      tr.title = `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${c.calls.mean}`;
     }
   }
   // Live numbers four times a second, and only into an open drawer (DOM writes cost the HUD, docs/architecture.md).
   setInterval(() => {
-    if (pane.hidden) return;
+    if (!pane.checkVisibility()) return;
     const l = live();
     const text = `${l.fps}|${l.p95}|${l.calls}|${l.triangles}|${l.programs}|${l.geometries}|${l.textures}`;
     if (text === shown) return;
