@@ -47,7 +47,8 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
   - **Lặp** để phát lặp lại;
-  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip.
+  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng ngăn VFX hoặc nút **Vào trận**;
+  - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
 
 ## Cutscene
 
@@ -83,4 +84,18 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Ngăn Cảnh và Âm thanh
 
 - **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
+  - **Vào trận ↗** mở trận đầy đủ có Rin trong tab mới (`/?studio`): boss đánh trả, cutscene tự chạy, phím 1 2 đổi nhân vật. Nhớ tắt tiếng tab đó (M) và đóng nó khi xong.
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
+
+## Lab (ngăn bên phải)
+
+Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
+
+- **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở ngăn VFX được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **▶ Đo tất cả** phát lần lượt mọi chiêu của mục. **Tải JSON** lưu bảng.
+- **Rig:** số skin, bộ xương và số xương, số đỉnh, blendshape, điểm gắn.
+  - **Khung xương** vẽ xương lên trên người; **Điểm gắn** vẽ trục ở xương tay, tay cầm, vũ khí.
+  - **Trọng số** tô màu trọng số skin của một xương (chọn trong danh sách: xanh đậm là 0, đỏ là 1), hoặc chế độ **Xương chi phối**: mỗi đỉnh mang màu của xương ảnh hưởng nhiều nhất.
+  - Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, **↺** trả lại cho game. Đổi mục là trả hết.
+- **Chuyển động:** **● Đo clip này** phát clip đang chọn một lần; **▶ Quét tất cả** đo mọi clip. Bảng ghi quãng chân trượt khi đang chạm đất (cm, trái và phải), theo đúng quy tắc khóa chân của game (cách điểm thấp nhất dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s, sát mặt đất); cột **mang** là tốc độ chung của hai chân khi clip vẽ tại chỗ, đã được trừ đi. Đồ thị là độ cao hai chân, vạch đỏ là lúc chân trượt nhanh. **Vết** vẽ đường đi của gốc và các điểm chân chạm đất.
+- **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, **↺** hoặc **Trả hết** để trả lại. **Lưu preset** giữ các giá trị trong trình duyệt này; bấm tên preset để áp, chuột phải để xóa; **Tải JSON** lưu mọi preset.
+- Kiểm tra phát lại (chưa có nút, gọi từ console hoặc test): `__studio.replay.check("E")` phát chiêu hai lần theo bước cố định 1/60 s, dừng ở khung 45 và so ảnh. Phần trăm điểm ảnh khác nhau cho biết chiêu có giống nhau mỗi lần không.

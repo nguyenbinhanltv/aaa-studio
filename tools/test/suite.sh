@@ -37,6 +37,6 @@ run node tools/test/deadcode.mjs
 run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
-for t in smoke team golden-eclipse cutscenes studio; do run node "tests/$t.mjs"; done
+for t in smoke team golden-eclipse cutscenes studio studio-lab; do run node "tests/$t.mjs"; done
 run node tools/test/modes.mjs "$DIST"
 finish

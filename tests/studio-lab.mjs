@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -136,9 +136,9 @@ try {
       assert(Math.max(rest.feet[0].slide, rest.feet[1].slide, rest.feet[0].skate, rest.feet[1].skate) < 2, `${id}: ${idle} slides ${JSON.stringify(rest.feet)}`)
       // Clips from the list are drawn without the game's travel (STUDIO_LOOP_LOG.md, loop 4): recorded, not required.
       const moved = all.filter((m) => m.travel > 0.5).length
-      // Locomotion drawn in place carries its feet: the lab must see that speed.
+      // A run either moves the root (travel) or, drawn in place, carries its planted feet (carry): the lab sees one.
       const run = all.find((m) => /^(Run|Run_Loop)$/.test(m.clip))
-      assert(run && run.carry > 1, id + ': run carry ' + JSON.stringify(run))
+      assert(run && run.carry + run.travel / Math.max(run.seconds, 1e-3) > 1, id + ': run speed ' + JSON.stringify(run))
       assert(await page.evaluate(() => window.__studio.motion.trail(true)), id + ': no trail')
       if (process.env.SHOTS) {
         await page.click('#studio [data-tab="Lab"]')
@@ -149,7 +149,7 @@ try {
       }
       await page.evaluate(() => window.__studio.motion.trail(false))
       const worst = [...all].sort((a, b) => Math.max(...b.feet.map((f) => f.skate)) - Math.max(...a.feet.map((f) => f.skate)))
-      report.motion[id] = { clips: all.length, idle: rest.feet, moved, run: run.carry, worst: worst.slice(0, 8).map((m) => ({ clip: m.clip, skate: m.feet.map((f) => f.skate), slide: m.feet.map((f) => f.slide), carry: m.carry, planted: m.feet.map((f) => f.planted) })), all }
+      report.motion[id] = { clips: all.length, idle: rest.feet, moved, run: { carry: run.carry, travel: run.travel, seconds: run.seconds }, worst: worst.slice(0, 8).map((m) => ({ clip: m.clip, skate: m.feet.map((f) => f.skate), slide: m.feet.map((f) => f.slide), carry: m.carry, planted: m.feet.map((f) => f.planted) })), all }
     }
   }
 
@@ -251,6 +251,17 @@ try {
     }
     // Rin's E replays the same: the check can say yes (the others are findings, STUDIO_LOOP_LOG.md loop 7).
     assert(report.replay.find((r) => r.item === 'rin' && r.id === 'E').same, 'Rin E is not the same twice')
+  }
+
+  // ---- Loop 8: the full fight from the studio ----
+  if (want('battle')) {
+    await page.click('#studio [data-tab="Cảnh"]')
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#studio [data-act="battle"]')])
+    const url = popup.url()
+    await popup.close()
+    await page.click('#studio [data-tab="Cảnh"]')
+    assert(/\/\?studio$/.test(url), 'battle opens ' + url)
+    report.battle = url.replace(base, '/')
   }
 
   assert.deepEqual(errors, [])

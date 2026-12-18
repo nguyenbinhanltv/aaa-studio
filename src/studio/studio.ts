@@ -405,7 +405,12 @@ export function mount(host: StudioHost) {
   // need the arena: they live here. Its cutscene buttons are items in the tree.
   const fight = el("div", "st-fight");
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
-  scene.append(fight);
+  // The whole fight with Rin, as the game plays it (/?studio: boss answers, cutscenes run, 1 and 2 swap). Plan B3.
+  const battle = el("button", "", "Vào trận ↗");
+  battle.dataset.act = "battle";
+  battle.title = "Mở trận đầy đủ có Rin trong tab mới: boss đánh trả, cutscene tự chạy, đổi nhân vật bằng 1 và 2";
+  battle.onclick = () => window.open("/?studio", "_blank", "noopener");
+  scene.append(battle, fight);
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
