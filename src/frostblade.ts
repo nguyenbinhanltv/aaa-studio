@@ -246,15 +246,17 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // Ephemeral_1 and 2 the hand turned a whole 360 deg about her wrist against the clip's (050), the other
   // switches at most 59. Its twist from the clip's is followed continuously and kept within TW_LIM, a limit
   // that closes with the ease so the hand comes back to the clip's with no jump.
-  const TW_LIM = T.MathUtils.degToRad(75), clipHQ = new T.Quaternion(), devQ = new T.Quaternion()
+  const TW_LIM = T.MathUtils.degToRad(75), devQ = new T.Quaternion()
   let lastDev = 0, devLive = false
+  // The twist is read from the hand's own turn about the forearm, against the clip's (refTw), not from the
+  // turn between the two hands: that one can lie near 180 deg, where its twist part jumps from frame to
+  // frame (051).
   function limitTwist(f: number) {
     if (!hand) return
-    devQ.copy(clipHQ).invert().premultiply(hand.quaternion) // hand's turn from the clip's, in the forearm's frame
-    const th = nearTw(rawTw(devQ), devLive ? lastDev : 0)
+    const th = nearTw(rawTw(hand.quaternion), devLive ? lastDev : refTw)
     lastDev = th; devLive = true
-    const lim = TW_LIM * f, tc = T.MathUtils.clamp(th, -lim, lim)
-    if (tc !== th) hand.quaternion.premultiply(devQ.setFromAxisAngle(twAx, tc - th))
+    const dev = th - refTw, lim = TW_LIM * f, tc = T.MathUtils.clamp(dev, -lim, lim)
+    if (tc !== dev) hand.quaternion.premultiply(devQ.setFromAxisAngle(twAx, tc - dev))
   }
   function settleTwist(dt: number) {
     if (!twistB) return
@@ -415,7 +417,6 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       } else hP.addScaledVector(offHP, f)
       hQ.premultiply(step.copy(id).slerp(offHQ, f))
       refTw = nearTw(rawTw(hand!.quaternion), 0)
-      clipHQ.copy(hand!.quaternion)
       twoJoint(tgt.copy(hP).applyMatrix4(model.matrixWorld))
       fore!.updateWorldMatrix(true, false)
       model.getWorldQuaternion(mQ)
