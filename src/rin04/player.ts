@@ -192,7 +192,7 @@ export async function loadRin04() {
   // that take until each foot's plant ends (the clip lifts it), so the foot catches up while it is off the floor.
   // Rin 037: in a turn, a foot pulled past `stepAt` steps (lifted `lift`, over `stepT`, one foot at a time) to where the
   // pose has it now, instead of being dragged along the floor (dragged at `reach` only while the other foot steps).
-  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5, step: true, stepAt: 0.12, stepT: 6 / 60, lift: 0.09 };
+  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5, step: true, stepAt: 0.12, stepT: 6 / 60, lift: 0.09, snap: true };
   scene.userData.footLock = feet;
   let turnKey = "", lastYaw = NaN;
   const yawFw = new T.Vector3();
@@ -246,7 +246,12 @@ export async function loadRin04() {
     legs.forEach((leg, i) => {
       const down = !!P && !!P[i][Math.min(P[i].length - 1, f)];
       leg.sock.getWorldPosition(lfS);
-      if (down && !leg.held) leg.anchor.copy(lfS);
+      // Rin 038: the anchor starts where the foot lands, so the lock can take it at full weight on that frame (no slide
+      // while it fades in); it still fades out over `fade` when the foot lifts.
+      if (down && !leg.held) {
+        leg.anchor.copy(lfS);
+        if (feet.snap) leg.w = 1;
+      }
       leg.held = down;
       const far = Math.hypot(lfS.x - leg.anchor.x, lfS.z - leg.anchor.z);
       let lift = 0;
