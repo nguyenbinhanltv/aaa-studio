@@ -10,8 +10,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 |---|---|
 | `dist/` | Chỉ build khi user bảo. Lần gần nhất: 2026-12-17, từ commit `432fd30`. |
 | `public/` | Ghi hoặc xóa file phải được duyệt. |
-| Trailer | "Chưa cần" render lại. Không chạy `scripts/render-trailer.mjs`; MP4/WAV trong `exports/` giữ nguyên. |
-| Chữ trên badge trailer | "Giữ nguyên". |
+| Trailer | Bỏ hẳn theo lời user (2026-12-18): chế độ quay trailer, script render, tài liệu và thư mục xuất đã xóa. Bản cũ trong git, trước commit `d21af28`. |
 | Dịch vụ trả phí | Không chạy Tripo, Dreamina, fal.ai khi chưa được duyệt từng lần. Tripo đã hết hạn từ 2026-12-15: model mới dựng trong Blender theo concept. |
 | Tiếng game khi test | Phải tắt. Quy tắc trong `AGENTS.md`. |
 | Âm thanh | Hiệu ứng luôn tổng hợp bằng code và "tiếp tục nâng cấp chất lượng"; file audio "chỉ để làm nhạc nền". Không tải file voice. |
@@ -21,21 +20,27 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | NPR | Lớp NPR đã gỡ theo lời user (2026-12-14). |
 | Studio | Ở `/studio`, có trong bản build, giao diện tiếng Việt; phím dev tắt trong game. |
 | Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
-| Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. |
+| Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. Bao kiếm đã gỡ khỏi file kiếm, game và Studio (2026-12-18, commit `013fa23`). |
 | Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
 | Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. File nguồn ngoài git (Blender, VRM, ảnh duyệt) đã xóa hẳn theo lời user; chỉ còn nguồn của lưỡi hái. |
 | Patch cũ | Thư mục patch cũ (`wire-*.py`) đã bỏ khỏi cây theo lời user (2026-12-18); còn ở tag `patches-frozen`. |
-| Model nặng | Model từ 5 MB trở lên không commit (user, 2026-12-18): `Rin04.glb`, `qingxiao-frostblade.glb`, `qingxiao.glb` nằm trong `.gitignore`. Cách dựng lại ở `docs/assets.md`. |
-| Dọn `work/` | Kế hoạch `work/cleanup/PLAN-3.md`. User (2026-12-18): Rin04 đã thay hẳn 08G; mốc cũ giữ cả ZIP; xóa hẳn, không cách ly; vẫn duyệt danh sách trước khi xóa. |
-| Chế độ cũ | Giữ `?showcase`. Các liên kết Rin cũ mở Golden Eclipse. |
+| Model nặng | Model từ 5 MB trở lên không commit (user, 2026-12-18): `Rin04.glb`, `qingxiao-frostblade.glb`, `qingxiao.glb` nằm trong `.gitignore`. Cách dựng lại ở `docs/assets.md`. Từ 2026-12-18 `Rin04.glb` được nén không mất dữ liệu (`tools/glb-meshopt-lossless.mjs`) và rig Xiao cũ không còn ảnh (`tools/glb-tiny-images.mjs`); bản trước đó ở `assets/raw/shipped/`. |
+| Dọn `work/` | Kế hoạch `work/cleanup/PLAN-4.md` (thay `PLAN-3.md`). User (2026-12-18): xóa hết dòng Rin03, mốc Rin04 trung gian, `rin-clay48`, trailer, `tools/rin-vfx`, prompt và thư mục thử của hai vòng lặp; xóa hẳn, không cách ly; vẫn ghi danh sách trước khi xóa. |
+| Chế độ cũ | Các liên kết Rin cũ và bộ chiêu cũ vẫn mở game hiện tại. |
 
 ## 2. Việc còn mở
 
-**Đang làm: dọn dẹp đợt 3** (`work/cleanup/PLAN-3.md`, thay đợt 2). Xong 2026-12-18: ghi chú studio vào git, bỏ 08G, bỏ patch cũ, model nặng ra khỏi git. Đã xóa hẳn 4 nhóm trong `work/cleanup/DELETE-2026-12-18.md` theo lời user (2026-12-18): `work/` từ 104,6 còn 75,2 GB. Còn lại: các thư mục đang làm (`rin-kit04`, `xiao-*`, `rin-express`) làm gọn bằng `tools/work-prune.mjs` khi xong mốc. Ba test trượt có từ trước: `studio.mjs` tìm `EclipseIV` (Rin04 gọi là `W04_Eclipse`), `smoke.mjs` nạp F theo bộ chiêu cũ, `cutscenes.mjs` giật khi máy bận.
+**Dọn dẹp đợt 4** (`work/cleanup/PLAN-4.md`) xong 2026-12-18 theo lời user: chỉ giữ thứ game và Studio dùng.
+- Code: bỏ chế độ trailer, các script Rin cũ, export không dùng, bao kiếm của Xiao. `tsconfig.json` bật `noUnusedLocals` và `noUnusedParameters`, nên một tên không dùng làm hỏng build; `tools/test/deadcode.mjs` (file trong `src/` không ai dùng, export không ai dùng) nằm trong `tools/test/suite.sh`.
+- Đã xóa hẳn các nhóm trong `work/cleanup/DELETE-2026-12-18b.md`: `work/` từ 75,0 còn 24 GB, `assets/raw/` từ 3,0 còn 0,1 GB.
+- Game tải 103 MB xuống 86 MB mà không đổi hình: `Rin04.glb` nén không mất dữ liệu, rig Xiao cũ bỏ ảnh, file kiếm bỏ bao kiếm.
+- **Chưa xóa vì pipeline còn đọc** (danh sách ở `docs/assets.md`, mục đầu vào trong `work/`): `rin04-m04`, `rin04-m05`, `rin04-m08`, `rin04-m08a1`, `rin03-eclipse08G`, `rin-chain`, `rin-pure` cùng `tools/rin-vfx/`, `rin-pose`, và `rin-niji-material05` (có khóa). User chưa quyết có xóa nốt hay không.
+- Để sau: nén `qingxiao-frostblade.glb` cùng cách (đo thử 31,3 còn 25,8 MB) và bỏ rig Xiao cũ, khi Xiao chốt; đổi `v2.json` sang nhị phân khi VFX Rin04 chốt.
+- Test đỏ có từ trước đợt này: `studio.mjs` (giá vũ khí không hiện khi chọn Xích Kiếm), `cutscenes.mjs` (quá thời gian chờ).
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
 - Rin04 + W04 đã thay hẳn 08G (user xác nhận 2026-12-18): rig 183 xương, 45 clip, bộ chiêu ở `src/rin04/kit.ts`. Xem [bộ chiêu](docs/characters.md).
-- Vòng lặp Rin (`docs/prompts/rin-loop.md`) dừng sau vòng 47 theo lời user (2026-12-18); mọi thay đổi đã nằm trong `src/rin04` và `src/main.ts` (đến commit 8d2913d). Nhật ký ở `work/rin-xiao-loop/rin/STATE.md`, tổng kết `SUMMARY-33-40.md`. User chưa nghe/xem các thay đổi từ vòng 17.
+- Vòng lặp Rin dừng sau vòng 47 theo lời user (2026-12-18), prompt của hai vòng lặp đã xóa (còn trong git, trước commit `89f701d`); mọi thay đổi đã nằm trong `src/rin04` và `src/main.ts` (đến commit 8d2913d). Nhật ký ở `work/rin-xiao-loop/rin/STATE.md`, tổng kết `SUMMARY-33-40.md`. User chưa nghe/xem các thay đổi từ vòng 17.
 - Tay trái Xiao để sau người (`n20261215-123219-wy3`): đã sửa, chờ user xem.
 
 **Chờ user xem hoặc nghe:**
@@ -61,9 +66,7 @@ Kiểm tra Rin bằng `node tests/golden-eclipse.mjs` và `node tests/combat-ass
 
 ## 3. Ai đang làm gì
 
-- **Codex**: dựng Rin bản mới trong `work/rin03-*` (còn ghi trong ngày 2026-12-16). Không đụng các thư mục đó.
 - **`.agents/skills/`**: nhiều phiên cùng sửa trong ngày 2026-12-18. `aaa-combat-vfx`: phiên Claude về quy trình VFX sửa theo lời user (workflow, công cụ), và một phiên khác thêm `references/vfx-sources.md` (commit `ba4d18f`). `aaa-character-3d` và `aaa-combat-animation`: do phiên khác sửa (`7cc5b03`, `1ef3ed9`, `19372d9`, `314a082`); phiên VFX không đụng. Sửa tại chỗ từng đoạn, commit theo đường dẫn, không khôi phục cả file.
-- **Phiên Claude "Rin: 48 góc đất sét trắng"** (mở 2026-12-16): chụp các model Rin mới vào `work/rin-clay48/`; phần họa tiết chờ user chọn công cụ.
 - **Các phiên Claude** về VFX, Kaede, tay Xiao, vũ khí và boss cáo: đã xong và lưu trữ.
 - Cổng 5173 thường là server của user hoặc phiên khác: dùng cổng riêng.
 - Mọi agent: đọc `AGENTS.md`, chỉ commit file của mình, không khôi phục cả file của người khác. Máy này từ chối heredoc dài: viết script ra file rồi chạy.
