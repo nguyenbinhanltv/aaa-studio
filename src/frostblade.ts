@@ -214,7 +214,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // While easing, a sword in her hand goes with the hand (it is not eased on its own, or the two part).
   const sword = model.getObjectByName('Qingxiao_Sword'), socket = model.getObjectByName('RightHand')?.children.find((c) => c.name.startsWith('weapon_socket')) // the sword has one too, so GLTFLoader renames this one
   const pureSock = new T.Matrix4(), carry = new T.Matrix4(), wp = new T.Vector3()
-  const pureS = new T.Vector3(1, 1, 1)
+  const pureS = new T.Vector3(1, 1, 1), pureSP = new T.Vector3(), pureSQ = new T.Quaternion()
   let age = Infinity, primed = false
   // The sword arm is eased by its hand instead (two-joint IK, Holden's analytic solve): per-joint easing
   // swings an arm that has far to turn round a wide arc, which the blade tip draws as a loop. The hand's
@@ -260,11 +260,11 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
       to.time = from.getClip().name === to.getClip().name ? Math.min(from.time, d) : (from.time / from.getClip().duration) * d
     }
     if (primed) list.forEach((o, i) => { o.quaternion.copy(pureQ[i]); o.position.copy(pureP[i]) })
-    // grow() rescales the jian after this; a clip with no scale track for it must not keep that
-    if (primed && sword) sword.scale.copy(pureS)
+    // grow() rescales and may move the jian after this; a clip with no track for it must not keep that
+    if (primed && sword) { sword.scale.copy(pureS); sword.position.copy(pureSP); sword.quaternion.copy(pureSQ) }
     mixer.update(0)
     list.forEach((o, i) => { pureQ[i].copy(o.quaternion); pureP[i].copy(o.position) })
-    if (sword) pureS.copy(sword.scale)
+    if (sword) { pureS.copy(sword.scale); pureSP.copy(sword.position); pureSQ.copy(sword.quaternion) }
     const switching = switchBase >= 0 && primed && !snap
     const ease = !!sword && !!socket && (switching || age + Math.max(dt, 0) < MAX)
     if (ease) {
@@ -334,18 +334,40 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // shrinks it over 20 ms at 0.65 s), but where the next range or clip shows it again it comes back at full
   // size in one frame: under her feet as Sword_Flight_Loop starts, the tip 1.1 m from nothing (038-unsnap).
   // A jian that pops in like that grows in place instead, over GROW_T (the old flying sword's APPEAR).
-  const GROW_T = 0.15
-  let growAge = Infinity, lastScale = 0, fullScale = 0
-  const growShown = (model.userData.grow = { n: 0 }) // read by the QA probes
+  // The other way round, a clip hides it in 12 ms (Stringblade_4 at 62 ms, Severing_Note_Ascendant at
+  // 662 ms) or a switch to a clip that holds it hidden (every attack into Idle) drops it in one frame
+  // (039-hide-show): it shrinks out over SHRINK_T instead (the old flying sword's CUT), held where it was
+  // last shown, with her hand if it was in her hand, else with her body.
+  const GROW_T = 0.15, SHRINK_T = 0.12
+  let growAge = Infinity, shrinkAge = Infinity, lastScale = 0, fullScale = 0, nearHand = false
+  const growShown = (model.userData.grow = { n: 0, out: 0 }) // read by the QA probes
   const gA = new T.Vector3(), gB = new T.Vector3()
+  const offHand = new T.Matrix4(), offBody = new T.Matrix4(), keep = new T.Matrix4(), gS = new T.Matrix4()
   function grow(dt: number) {
-    if (!sword) return
+    if (!sword || !hand) return
     sword.updateWorldMatrix(true, false)
+    hand.updateWorldMatrix(true, false)
     // its size in her own space (the local scale is 1e-4 even when shown); hidden is 1e-4 of shown
     const k = gA.setFromMatrixColumn(sword.matrixWorld, 0).length() / (gB.setFromMatrixColumn(model.matrixWorld, 0).length() || 1)
     fullScale = Math.max(fullScale, k)
-    if (dt > 0 && k > 0.5 * fullScale && lastScale < 0.05 * fullScale) { growAge = 0; growShown.n++ }
+    const shown = k > 0.5 * fullScale, gone = k < 0.05 * fullScale
+    if (dt > 0 && shown && lastScale < 0.05 * fullScale) { growAge = 0; shrinkAge = Infinity; growShown.n++ }
+    if (dt > 0 && gone && lastScale > 0.5 * fullScale) { shrinkAge = 0; growAge = Infinity; growShown.out++ }
     lastScale = k
+    if (shown) {
+      // where it is shown, kept for a shrink: from her hand while near it, else from her body
+      nearHand = wp.setFromMatrixPosition(sword.matrixWorld).distanceTo(gA.setFromMatrixPosition(hand.matrixWorld)) < 0.25
+      offHand.copy(hand.matrixWorld).invert().multiply(sword.matrixWorld)
+      offBody.copy(model.matrixWorld).invert().multiply(sword.matrixWorld)
+    }
+    if (shrinkAge < SHRINK_T) {
+      const f = Math.max(1e-4, 1 - T.MathUtils.smoothstep(shrinkAge / SHRINK_T, 0, 1))
+      keep.copy(nearHand ? hand.matrixWorld : model.matrixWorld).multiply(nearHand ? offHand : offBody).multiply(gS.makeScale(f, f, f))
+      keep.premultiply(gS.copy(sword.parent!.matrixWorld).invert()).decompose(sword.position, sword.quaternion, sword.scale)
+      sword.updateMatrixWorld(true)
+      shrinkAge += Math.max(dt, 0)
+      return
+    }
     if (growAge >= GROW_T) return
     sword.scale.multiplyScalar(Math.max(1e-4, T.MathUtils.smoothstep(growAge / GROW_T, 0, 1)))
     sword.updateMatrixWorld(true)
