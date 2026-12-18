@@ -31,7 +31,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 
 ## 2. Việc còn mở
 
-**Đang làm: dọn dẹp đợt 3** (`work/cleanup/PLAN-3.md`, thay đợt 2). Xong 2026-12-18: ghi chú studio vào git, bỏ 08G, bỏ patch cũ, model nặng ra khỏi git. Chờ user duyệt danh sách xóa `work/cleanup/DELETE-2026-12-18.md` (khoảng 30,5 GB). Ba test trượt có từ trước: `studio.mjs` tìm `EclipseIV` (Rin04 gọi là `W04_Eclipse`), `smoke.mjs` nạp F theo bộ chiêu cũ, `cutscenes.mjs` giật khi máy bận.
+**Đang làm: dọn dẹp đợt 3** (`work/cleanup/PLAN-3.md`, thay đợt 2). Xong 2026-12-18: ghi chú studio vào git, bỏ 08G, bỏ patch cũ, model nặng ra khỏi git. Đã xóa hẳn 4 nhóm trong `work/cleanup/DELETE-2026-12-18.md` theo lời user (2026-12-18): `work/` từ 104,6 còn 75,2 GB. Còn lại: các thư mục đang làm (`rin-kit04`, `xiao-*`, `rin-express`) làm gọn bằng `tools/work-prune.mjs` khi xong mốc. Ba test trượt có từ trước: `studio.mjs` tìm `EclipseIV` (Rin04 gọi là `W04_Eclipse`), `smoke.mjs` nạp F theo bộ chiêu cũ, `cutscenes.mjs` giật khi máy bận.
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
 - Rin04 + W04 đã thay hẳn 08G (user xác nhận 2026-12-18): rig 183 xương, 45 clip, bộ chiêu ở `src/rin04/kit.ts`. Xem [bộ chiêu](docs/characters.md).
