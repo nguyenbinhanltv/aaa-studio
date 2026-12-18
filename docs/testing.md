@@ -10,6 +10,8 @@ bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
 
 It checks the documents, type-checks, builds into `work/<name>`, runs every test below and then the other modes. It takes over ten minutes. The log is `work/logs/<name>.log`. It exits 1 and lists the parts if anything failed.
 
+`npm test` runs only what needs no build: the type-check, the document check and `tests/combat-assets.mjs`.
+
 `locked.sh` holds `work/.perf-lock`, so two sessions do not measure at the same time. Only the owner removes the lock.
 
 ## One test

@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "npm run build && node tests/combat-assets.mjs && node tests/smoke.mjs",
+    "test": "tsc --noEmit && node tools/test/docs.mjs && node tests/combat-assets.mjs",
     "trailer": "node scripts/render-trailer.mjs"
   },
   "dependencies": {
@@ -15,7 +15,6 @@
   "devDependencies": {
     "@types/three": "0.180.0",
     "playwright-core": "^1.56.0",
-    "prettier": "^3.6.2",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"
   }
