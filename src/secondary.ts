@@ -28,6 +28,13 @@ export function footLocks(bone: Bone) {
     off: new V(),
     // Which way the knee last pointed, in the pelvis' frame.
     bend: new V(),
+    // For `lift`: where the ankle was put last frame, and how far it is raised.
+    prev: new V(),
+    primed: false,
+    up: 0,
+    goal: new V(),
+    speed: 0,
+    low: false,
   }));
   function rotate(joint: T.Object3D, from: T.Vector3, to: T.Vector3) {
     joint.parent!.getWorldQuaternion(parentQ);
@@ -78,6 +85,8 @@ export function footLocks(bone: Bone) {
    * @param floor lowest world height an ankle may reach; the procedural lean and
    *   blends between clips can push a planted foot through the paving.
    * @param spin how fast she is turning on the spot, rad/s
+   * @param lift highest an ankle near the floor is raised while it is carried across the ground faster than
+   *   a planted foot moves, so it steps instead of skating (0: off)
    */
   return (
     dt: number,
@@ -86,6 +95,7 @@ export function footLocks(bone: Bone) {
     windows: [string, number, number][],
     floor = -Infinity,
     spin = 0,
+    lift = 0,
   ) => {
     for (const leg of legs) {
       leg.c.getWorldPosition(c);
@@ -130,9 +140,28 @@ export function footLocks(bone: Bone) {
         leg.key = "";
         leg.off.multiplyScalar(Math.exp(-dt * 30));
       }
-      if (leg.off.lengthSq() < 1e-7) continue;
-      target.addVectors(c, leg.off);
+      leg.goal.addVectors(c, leg.off);
+      const speed = leg.primed && dt > 0 ? Math.hypot(leg.goal.x - leg.prev.x, leg.goal.z - leg.prev.z) / dt : 0;
+      leg.prev.copy(leg.goal);
+      leg.primed = true;
+      // a jump of metres in a frame is a cut, not a foot moving
+      leg.speed = speed < 30 ? speed : 0;
+      leg.low = c.y < floor + 0.04;
+    }
+    for (const leg of legs) {
+      target.copy(leg.goal);
+      if (lift > 0) {
+        // A step: this foot is carried over the ground faster than the other one moves. When both go
+        // together she is being moved as a whole (a run starting, a lunge): raising both would float her.
+        const other = legs[0] === leg ? legs[1] : legs[0];
+        const rel = leg.speed - other.speed;
+        const want = leg.low ? T.MathUtils.clamp((rel - 0.6) * 0.015, 0, lift) : 0;
+        leg.up += (want - leg.up) * (1 - Math.exp(-Math.max(dt, 0) * (want > leg.up ? 30 : 12)));
+        target.y += leg.up;
+      }
+      if (leg.off.lengthSq() < 1e-7 && leg.up < 1e-4) continue;
       if (target.y < floor) target.y = floor;
+      leg.c.getWorldPosition(c); // solve() measures the shin to this leg's own ankle
       solve(leg);
     }
   };

@@ -622,7 +622,10 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // at 0.126 it lifted her idle feet 3 mm.
   const legLock = footLocks((n) => model.getObjectByName(n)!)
   function lock(dt: number, clip: string, serial: number, p: number, spin: number) {
-    legLock(dt, serial, p, plants.get(clip) ?? [], 0.121, spin)
+    // Where a clip change or a strike's lunge carries a foot across the paving faster than a held foot can
+    // follow, it is raised up to 6 cm so it steps there: the second strike's right foot otherwise skated at
+    // 7-15 m/s for its first 0.12 s while the switch eased her legs to the new stance (027-plant-tune).
+    legLock(dt, serial, p, plants.get(clip) ?? [], 0.121, spin, 0.06)
     // a clip change eases from the pose she was shown in, which is the held one
     // (not Hips: sync keeps its shown pose in the rig's space, and footLocks leaves it alone anyway)
     list.forEach((o, i) => { if (legs[i] && o !== hips) shownQ[i].copy(o.quaternion) })
