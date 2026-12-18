@@ -257,7 +257,30 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     fore!.quaternion.multiply(r1)
   }
 
+  // The game turns her round in one frame when she strikes out of a run (face() in team.ts: Run_Loop into
+  // Stringblade_1 swung 98 degrees between two frames, 041-run-turn). Her body keeps the old heading
+  // and turns onto the new one over TURN_T instead; the move itself, its aim and hitboxes, are unchanged.
+  const TURN_T = 0.1, TURN_SNAP = 0.5
+  const baseQ = model.quaternion.clone(), turnQ = new T.Quaternion(), upY = new T.Vector3(0, 1, 0), fwd = new T.Vector3()
+  let lastYaw = NaN, turnFrom = 0, turnOff = 0, turnAge = Infinity
+  const turned = (model.userData.turn = { n: 0 }) // read by the QA probes
+  const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+  function heading(dt: number, snap: boolean) {
+    q.updateWorldMatrix(true, false)
+    const yaw = Math.atan2(fwd.setFromMatrixColumn(q.matrixWorld, 2).x, fwd.z)
+    if (snap) turnAge = Infinity
+    else if (dt > 0 && !isNaN(lastYaw)) {
+      const d = wrapA(yaw - lastYaw)
+      if (Math.abs(d) > TURN_SNAP) { turnFrom = wrapA(turnOff - d); turnAge = 0; turned.n++ }
+    }
+    if (dt > 0 || snap) lastYaw = yaw
+    turnOff = turnAge < TURN_T ? turnFrom * (1 - T.MathUtils.smoothstep(turnAge / TURN_T, 0, 1)) : 0
+    if (turnAge < TURN_T) turnAge += Math.max(dt, 0)
+    model.quaternion.copy(baseQ).premultiply(turnQ.setFromAxisAngle(upY, turnOff))
+  }
+
   function sync(dt = 0, switchBase = -1, snap = false) {
+    heading(dt, snap)
     for (const { from, to } of pairs) {
       const w = from.enabled ? from.getEffectiveWeight() : 0
       to.setEffectiveWeight(w)
