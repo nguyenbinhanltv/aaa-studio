@@ -4,6 +4,7 @@
 // new kit has no clip for. Clips are in place; root motion is in clips.json.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { takes, takeFor, blendFor, type Take, type Pose } from "./motion";
 import { shadeRin04 } from "./shade";
 import { presentation } from "./presentation";
@@ -11,7 +12,8 @@ import { createRin04VFX } from "./vfx/stage";
 import VFXMETA from "./vfx/data/meta.json";
 
 export async function loadRin04() {
-  const gltf = await new GLTFLoader().loadAsync(new URL("./Rin04.glb", import.meta.url).href);
+  // The file is packed without loss by tools/glb-meshopt-lossless.mjs (values unchanged: the shaders read raw metres).
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL("./Rin04.glb", import.meta.url).href);
   const { scene, animations } = gltf;
   scene.name = "Rin04 Golden Eclipse · W04";
   const joint = (name: string) => {
