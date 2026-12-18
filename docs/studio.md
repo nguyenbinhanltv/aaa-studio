@@ -24,17 +24,14 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - Suhsin dạng khổng lồ;
   - Tacet Construct.
 - **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng (xem phần Cutscene).
-- **Vũ khí:**
-  - Xích Kiếm Huyết Nhật Thực của Rin
-  - kiếm và kiếm bay của Qingxiao;
-  - lưỡi hái (chưa có nhân vật nào dùng).
+- **Vũ khí:** Xích Kiếm Huyết Nhật Thực của Rin. Kiếm, kiếm bay của Qingxiao và lưỡi hái đã bỏ khỏi danh sách ngày 2026-12-18.
 
 ## Camera (đầu thanh dưới)
 
 - Nhân vật luôn nằm giữa phần khung xem không bị che. Mở một ngăn bên phải thì khung hình lùi sang trái.
 - **Toàn thân**, **Chân dung**, **Phía sau**:
   - với boss, khung hình theo cỡ của boss;
-  - với vũ khí, "Chân dung" là cận chuôi (với lưỡi hái là cận lưỡi).
+  - với vũ khí, "Chân dung" là cận chuôi.
 - **Kéo chuột** để xoay, **cuộn** để zoom.
 - **⟳ Xoay** để tự quay vòng.
 
@@ -69,7 +66,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - Các dòng cần mục tiêu ("Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
 - **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin và Qingxiao.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
-- **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu (lưỡi hái không có nút này).
+- **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
 - Nút bật/tắt Bloom nằm ở ngăn **Cảnh**.
 
 ## Ghi chú cho tôi sửa

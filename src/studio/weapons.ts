@@ -1,26 +1,19 @@
-// Studio weapon stand (step 7): each weapon from its own GLB, standing point
-// up on its own spot well away from the arena, for the studio camera to
-// circle. "In hand" is the character items with a move that uses it.
+// Studio weapon stand (step 7): a weapon standing point up on its own spot
+// well away from the arena, for the studio camera to circle. "In hand" is the
+// character item with a move that uses it. Rin's blade is the only weapon here
+// (the jian, the small sword and the scythe left the list on 2026-12-18): it
+// has no file of its own and is copied from her hand.
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { scytheToon } from "./scythetoon";
 
 export interface Weapon {
   id: string;
   name: string;
   sub: string;
-  /** Its own file and node; Rin's blade has none and is copied from her hand. */
-  file?: string;
-  node?: string;
   /** Where to see it in hand: a character item and one of its VFX entries. */
   hand?: [item: string, fx: string, label: string];
 }
 export const WEAPONS: Weapon[] = [
   {id:"eclipse",name:"Xích Kiếm",sub:"Rin · Huyết Nhật Thực",hand:["rin","chain","Trên tay Rin"]},
-  { id: "jian", name: "Kiếm", sub: "Qingxiao", file: "qingxiao_jian.glb", node: "Qingxiao_Sword", hand: ["qing", "chain", "Trên tay Qingxiao: Stringblade"] },
-  { id: "jianSmall", name: "Kiếm bay", sub: "Qingxiao", file: "qingxiao_jian.glb", node: "Qingxiao_Sword_Small", hand: ["qing", "fly", "Bay quanh Qingxiao"] },
-  { id: "scythe", name: "Lưỡi hái", sub: "Chưa ai dùng", file: "scythe.glb", node: "Scythe" },
 ];
 
 /** The stand: one weapon at a time at `at`, lifted clear of the floor. */
@@ -35,62 +28,26 @@ export function weaponStand(scene: T.Scene) {
   const key = new T.DirectionalLight(0xffffff, 2.2);
   key.position.set(2, 4, 3);
   holder.add(key, key.target);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const files = new Map<string, Promise<T.Group>>();
-  const file = (name: string) => {
-    let f = files.get(name);
-    if (!f) {
-      f = loader.loadAsync("/assets/weapons/" + name).then((g) => {
-        const scythe = g.scene.getObjectByName("Scythe");
-        if (scythe instanceof T.Mesh) scytheToon(scythe);
-        g.scene.updateMatrixWorld(true);
-        return g.scene;
-      });
-      files.set(name, f);
-    }
-    return f;
-  };
-  let shown = "";
   const size = { tall: 1, hilt: 0.5, center: 0.5, wide: 0.5 };
-  const p = new T.Vector3(),
-    q = new T.Vector3();
+  const p = new T.Vector3();
 
-  async function show(w: Weapon | null) {
-    shown = w?.id ?? "";
+  function show(w: Weapon | null) {
     holder.visible = false;
     for (const c of [...holder.children]) if (c !== key && c !== key.target) holder.remove(c);
     if (!w) return size;
-    let piece: T.Object3D, tip: T.Object3D | undefined, hilt: T.Object3D | undefined;
-    if(w.id==="eclipse"){
-      const source=scene.getObjectByName("EclipseIV");
-      if(!source)return size;
-      piece=source.clone(true);
-      piece.position.set(0,0,0);
-      piece.quaternion.identity();
-    }else {
-      const src = await file(w.file!);
-      if (shown !== w.id) return size;
-      const node = src.getObjectByName(w.node!);
-      if (!node) return size;
-      // The weapon in its file's own frame, then turned point up.
-      piece = node.clone(true);
-      node.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale);
-      tip = src.getObjectByName("blade_tip");
-      hilt = src.getObjectByName("blade_hilt");
-    }
+    const source=scene.getObjectByName("EclipseIV");
+    if(!source)return size;
+    const piece=source.clone(true);
+    piece.position.set(0,0,0);
+    piece.quaternion.identity();
+    // Turned point up: its longest side becomes the height.
     const turn = new T.Group();
     turn.add(piece);
     const box = new T.Box3();
-    if (tip && hilt && (w.node === "Qingxiao_Sword")) {
-      tip.getWorldPosition(p);
-      hilt.getWorldPosition(q);
-      turn.quaternion.setFromUnitVectors(p.sub(q).normalize(), new T.Vector3(0, 1, 0));
-    } else {
-      box.setFromObject(piece);
-      box.getSize(p);
-      const axis = p.x >= p.y && p.x >= p.z ? new T.Vector3(1, 0, 0) : p.z >= p.y ? new T.Vector3(0, 0, 1) : null;
-      if (axis) turn.quaternion.setFromUnitVectors(axis, new T.Vector3(0, 1, 0));
-    }
+    box.setFromObject(piece);
+    box.getSize(p);
+    const axis = p.x >= p.y && p.x >= p.z ? new T.Vector3(1, 0, 0) : p.z >= p.y ? new T.Vector3(0, 0, 1) : null;
+    if (axis) turn.quaternion.setFromUnitVectors(axis, new T.Vector3(0, 1, 0));
     const stand = new T.Group();
     stand.add(turn);
     holder.add(stand);
@@ -107,8 +64,7 @@ export function weaponStand(scene: T.Scene) {
     size.wide = Math.max(0.5, box.max.x - box.min.x);
     size.center = (box.min.y + box.max.y) / 2 - at.y;
     // Close-up: the grip end (the lower third of a point-up blade).
-    // A scythe's is its blade, at the top.
-    size.hilt = box.min.y - at.y + (box.max.y - box.min.y) * (w.id === "scythe" ? 0.85 : 0.22);
+    size.hilt = box.min.y - at.y + (box.max.y - box.min.y) * 0.22;
     piece.traverse((m) => {
       if (!(m instanceof T.Mesh)) return;
       m.castShadow = false;

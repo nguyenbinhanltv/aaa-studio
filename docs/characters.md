@@ -34,7 +34,7 @@ The chain is A1 to A5 on click. E is Nguyệt Hoàn, F is Hồi Thực (Khai Th�
 
 ## The scythe
 
-`public/assets/weapons/scythe.glb`: 2.4 m, one mesh with its grip bone at the origin and `scythe_tip` / `scythe_hilt` markers. It belonged to Kaede, a third hero removed on 2026-12-17; the user kept the weapon. No hero carries it. The studio shows it on the weapon stand with its own toon material (`src/studio/scythetoon.ts`). Kaede's code and model are in git: `git show ba79aac:src/kaede.ts`.
+Removed on 2026-12-18 at the user's request, with its studio entry and toon material. It belonged to Kaede, a third hero removed on 2026-12-17. The shipped file and its material are in git (`git show ed0f902:public/assets/weapons/scythe.glb`, `git show ed0f902:src/studio/scythetoon.ts`), Kaede's code and model at `git show ba79aac:src/kaede.ts`.
 
 ## Known gaps
 

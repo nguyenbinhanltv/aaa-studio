@@ -76,7 +76,7 @@ try {
       await page.evaluate(() => __studio.shot("portrait"));
       await page.waitForTimeout(700);
       await shot("portrait");
-      for (const id of ["w:eclipse", "w:scythe", "qing", "rin"]) {
+      for (const id of ["w:eclipse", "qing", "rin"]) {
         await choose(id);
         await page.waitForTimeout(450);
         assert.equal(await page.evaluate(() => __studio.state().item), id);

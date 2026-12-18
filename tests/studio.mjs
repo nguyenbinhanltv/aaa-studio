@@ -29,7 +29,7 @@ const FX = {
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }
 const SCENES = ['intro', 'phase2', 'clash', 'victory']
-const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:jianSmall', 'w:scythe']
+const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse']
 
 async function open(url, width = 1366, height = 768) {
   const page = await browser.newPage({ viewport: { width, height } })
@@ -344,7 +344,7 @@ try {
   await choose('rin')
 
   // 1 and 2 choose in the tree, from a weapon or a boss too; 3 is nobody's.
-  for (const [from, k, to, active] of [['suhsin', '2', 'qing', 1], ['qing', '3', 'qing', 1], ['w:scythe', '1', 'rin', 0]]) {
+  for (const [from, k, to, active] of [['suhsin', '2', 'qing', 1], ['qing', '3', 'qing', 1], ['w:eclipse', '1', 'rin', 0]]) {
     await choose(from); await key(k); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `${k} on ${from}`)

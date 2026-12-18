@@ -719,7 +719,8 @@ export function mount(host: StudioHost) {
       cam.cut();
     } else if (s && !wasScene) before = stage.mode;
     const w = weaponOf(it);
-    void stand.show(w ?? null).then(() => cam.setShot(cam.shot));
+    stand.show(w ?? null);
+    cam.setShot(cam.shot);
     item = it;
     strike = "";
     if (s) {
