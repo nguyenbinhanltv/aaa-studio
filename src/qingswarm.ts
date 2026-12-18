@@ -738,7 +738,9 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   }
 
   /** A thrust: a line of light from her through the target, and a burst on it. */
-  function pierce(from: T.Vector3, to: T.Vector3, alt: number) {
+  // star: the burst's size. Xiao 057: the kit's A1 star is 0.65 H tip to tip; size 0.9 drew ~0.55 H (its rays
+  // pass a quarter of full brightness out to 0.63 of the radius, at scale ~0.94 x size while brightest).
+  function pierce(from: T.Vector3, to: T.Vector3, alt: number, star = 1.06) {
     const l = lines[lineCursor++ % lines.length]
     l.t = 0
     // Xiao 055: as long and as lasting as xiao.mp4's A1 line (it crosses the screen from behind her, about
@@ -751,7 +753,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
     l.b.copy(to).setY(Math.max(0.9, to.y)).addScaledVector(tdir, 1.8)
     l.width.value = 0.34
     l.mesh.visible = true
-    fx.spawnPierce(a.copy(to).setY(Math.max(0.9, to.y)), 0.9)
+    fx.spawnPierce(a.copy(to).setY(Math.max(0.9, to.y)), star)
   }
 
   /** What a landed hit adds, by move. */
@@ -761,6 +763,10 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
       const at = target ?? hero
       pillar(at, kind === 'plunge' ? 0.62 : 0.5, 5.5, 0.62)
       drop(at, kind === 'plunge' ? 6 : 4, kind === 'plunge' ? 1.75 : 1.4)
+    } else if (kind === 'ascend' && target) {
+      // Xiao 057: in xiao.mp4 E2 (19.17 s) each cut sends a thin line across the screen through the target and
+      // leaves a star the kit gives as 0.83 H, like A1's; the game drew only its arc cut.
+      pierce(hero, target, alt, 1.35)
     } else if (kind === 'ground' && stage === 3 && target) {
       // Xiao 056: A3's burst of long rays where it lands, ~1.6 H across at its brightest (scale ~1.0 x 1.6 x 1.75 m).
       fx.spawnPierce(a.copy(target).setY(Math.max(0.9, target.y)), 1.6, 1)
