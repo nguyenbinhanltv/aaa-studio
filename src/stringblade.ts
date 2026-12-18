@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { boneSpringChains, footLocks, type BoneChainSpec } from './secondary'
-import { FROSTBLADE, FROSTBLADE_EVENTS, attachFrostblade } from './frostblade'
+import { FROSTBLADE_EVENTS, attachFrostblade } from './frostblade'
 import { Spring } from './motion'
 import type { Pose } from './actors'
 import {takeFor} from './rin04/motion'
@@ -493,10 +493,10 @@ export async function stringblade(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [file, eventsRes, jianFile] = await Promise.all([
     loader.loadAsync('/assets/qingxiao/qingxiao.glb'),
-    fetch(FROSTBLADE ? FROSTBLADE_EVENTS : '/assets/qingxiao/qingxiao-events.json'),
+    fetch(FROSTBLADE_EVENTS),
     loader.loadAsync('/assets/weapons/qingxiao_jian.glb'),
   ])
-  if (!eventsRes.ok) throw new Error('Missing /assets/qingxiao/qingxiao-events.json')
+  if (!eventsRes.ok) throw new Error(`Missing ${FROSTBLADE_EVENTS}`)
   const eventsPayload = (await eventsRes.json()) as { fps: number; clips: Record<QClipName, QClipMeta> }
   const meta = eventsPayload.clips
   const q = file.scene
@@ -825,7 +825,7 @@ export async function stringblade(
   }
 
   // Milestone 8: the new Qingxiao plays what this hidden rig plays (src/frostblade.ts).
-  const frost = FROSTBLADE ? await attachFrostblade(q, scene, bank) : null
+  const frost = await attachFrostblade(q, scene, bank)
 
   for (const req of QINGXIAO_CLIPS) {
     if (!bank.has(req)) throw new Error(`Missing Qingxiao GLB clip: ${req}`)
@@ -1064,7 +1064,7 @@ export async function stringblade(
       activeLayer.action.time = Math.min(dur * 0.999, Math.max(0, p * dur))
       mixer.update(0)
     }
-    frost?.sync(dt, settleBase, snapNext || snapped)
+    frost.sync(dt, settleBase, snapNext || snapped)
     for (const [b, quat] of posedBones) quat.copy(b.quaternion)
     settle(dt)
   }
@@ -1145,10 +1145,10 @@ void main(){
     scene.add(ghost)
     return { ghost, mixer: ghostMixer, actions, fade, left: 0, act: null as T.AnimationAction | null }
   })
-  const frostGhost = frost?.ghost(doubles[1].ghost) ?? null
+  const frostGhost = frost.ghost(doubles[1].ghost)
 
   // The flying sword: shown, dissolved, flown and aimed by src/flysword.ts.
-  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost?.model.getObjectByName('halo_anchor'), swarm: frost?.small, held: frost ? { blade: frost.model.getObjectByName('Qingxiao_Sword')!, on: frost.held } : null })
+  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small, held: { blade: frost.model.getObjectByName('Qingxiao_Sword')!, on: frost.held } })
 
   function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
     const d = doubles[index]
@@ -1295,11 +1295,11 @@ void main(){
       const plantKey = cm.loop ? serial * 64 + (loopLap % 64) : serial
       lock(dt, plantKey, normP, cm.footLocks, 0.142, angular)
       q.updateMatrixWorld(true)
-      frost?.lock(dt, clipName, plantKey, normP, angular)
+      frost.lock(dt, clipName, plantKey, normP, angular)
     }
 
     expressionUpdate(dt)
-    frost?.face(expression, dt)
+    frost.face(expression, dt)
     if (dt > 0) {
       springRig.update(dt, vel)
     }
@@ -1486,8 +1486,8 @@ void main(){
     },
     warm,
     portrait,
-    hilt: frost?.hilt ?? joint('blade_hilt'),
-    tip: frost?.tip ?? joint('blade_tip'),
+    hilt: frost.hilt,
+    tip: frost.tip,
     head: joint('Head'),
   }
 }

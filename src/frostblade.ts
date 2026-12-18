@@ -1,4 +1,4 @@
-// Qingxiao Frostblade (milestone 8, behind ?xiao=frostblade): the new model and its 46 clips from
+// Qingxiao Frostblade (milestone 8, her only body since 2026-12-18): the new model and its 46 clips from
 // work/xiao-kit/m8 (root travel taken out, given back to the game as lungeVelocity in
 // qingxiao-frostblade-events.json). The old rig keeps running hidden: it holds the fight logic,
 // the clip bank and every fade. Each frame this copies the time and weight of every old action
@@ -11,7 +11,6 @@ import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
 import type { Expression } from './portrait'
 import { footLocks } from './secondary'
 
-export const FROSTBLADE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('xiao') === 'frostblade'
 export const FROSTBLADE_EVENTS = '/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
 // Clips the new kit has no take for yet: shown with this stand-in so the body never drops to its bind pose.
 const STAND_IN: Record<string, string> = { Billows_Beneath_Heaven: 'Idle_Drawn' }

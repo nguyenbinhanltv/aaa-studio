@@ -6,7 +6,7 @@
  * it. This module decides each frame where that bone is and how much of the
  * sword is there:
  *
- *   - A clip with `swordShow` in qingxiao-events.json shows the sword inside
+ *   - A clip with `swordShow` in qingxiao-frostblade-events.json shows the sword inside
  *     those shares of its length. It gathers from the hilt to the tip in 0.15 s
  *     and dissolves in 0.25 s where it is, or in 0.12 s when the move is cut
  *     short. The idle spectral swords and the scabbard are gone.

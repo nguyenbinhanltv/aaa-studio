@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { flips, rotations } from '../tools/glb-quats.mjs'
 
 const file = 'public/assets/qingxiao/qingxiao.glb'
-const eventsFile = 'public/assets/qingxiao/qingxiao-events.json'
+const eventsFile = 'public/assets/qingxiao-frostblade/qingxiao-frostblade-events.json'
 const buf = readFileSync(file)
 const doc = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)))
 const qEvents = JSON.parse(readFileSync(eventsFile, 'utf8'))

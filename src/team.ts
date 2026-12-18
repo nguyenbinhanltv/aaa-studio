@@ -1311,7 +1311,7 @@ export function team(
     } else if (cur.kind !== 'liberation' && cur.kind !== 'preview') {
       face()
       avatar.lungeVel(cur.clip, p, lunge)
-      // Frostblade clips (?xiao=frostblade) strike with the sword in hand and carry their own travel,
+      // Frostblade clips strike with the sword in hand and carry their own travel,
       // backward too: the approach still closes a gap, and no step takes her closer than CLOSEST.
       const frost = (cur.meta as { source?: string }).source === 'frostblade'
       const gap = pos.distanceTo(target) - (cur.kind === 'judgement' || cur.kind === 'entry' || !avatar.fly.on || frost ? 1.56 : Q_STANDOFF)
