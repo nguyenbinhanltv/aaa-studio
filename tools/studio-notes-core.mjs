@@ -1,10 +1,10 @@
 // Studio notes storage, shared by the Vite plugin (tools/vite-studio-notes.ts)
 // and the command line (tools/studio-note.mjs). Notes live in
-// work/studio/notes/ (or $STUDIO_NOTES_DIR): notes.json, notes.md, shots/.
+// notes/studio/ (or $STUDIO_NOTES_DIR): notes.json, notes.md, shots/.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export const DIR = resolve(process.env.STUDIO_NOTES_DIR || "work/studio/notes");
+export const DIR = resolve(process.env.STUDIO_NOTES_DIR || "notes/studio");
 export const SHOTS = resolve(DIR, "shots");
 const JSON_FILE = resolve(DIR, "notes.json");
 const MD_FILE = resolve(DIR, "notes.md");

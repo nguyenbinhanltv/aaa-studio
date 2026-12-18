@@ -1,0 +1,291 @@
+[
+  {
+    "id": "n20261215-121703-4hk",
+    "created": "2026-12-15T05:17:03.752Z",
+    "updated": "2026-12-15T05:52:03.989Z",
+    "status": "done",
+    "text": "Cầm ngược kiếm nên các animation tay phải bị lỗi rất nhiều",
+    "item": "rin",
+    "itemName": "Rin · Dạng thường",
+    "clip": "Idle_Graceful",
+    "speed": 1,
+    "backdrop": "studio",
+    "palette": "Azure Tempest",
+    "camera": {
+      "shot": "full",
+      "yaw": -1.946,
+      "pitch": 0.33,
+      "zoom": 1
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:17:03.752Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:28:11.323Z",
+        "status": "working",
+        "text": "Lỗi không phải do kiếm lắp ngược: lưỡi vẫn ra phía ngón cái, cạnh quay về đốt ngón tay. Lỗi nằm ở bộ giải tay (tools/blender/rin_rig.py). Nó ép mũi kiếm đúng hướng đã dựng bằng cách vặn cẳng tay tới 150–180° (người thật chỉ được −78…+90°) và xoay khuỷu hơn 100° ở 51/60 clip. Tư thế nghỉ còn được dựng cho mũi kiếm chĩa ra sau gót. Cách sửa: (A) giới hạn khớp: cẳng tay không vượt −78…+90°, khuỷu tối đa ±75°, quá thì lưỡi lệch chứ tay không vặn; (B) tư thế nghỉ cầm kiếm hạ thấp phía trước, cổ tay trung tính; (C) tính lại cung chém và thời điểm trúng đòn từ đường lưỡi mới. Chi tiết: work/rin-grip/PLAN.md. Đang sửa.",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T05:37:30.180Z",
+        "status": "fixed",
+        "text": "Đã sửa bộ giải tay (tools/blender/rin_rig.py qua tools/patches/rin-grip.py) và xuất lại toàn bộ clip Rin vào game. Cẳng tay không còn vặn quá −78…+90° ở clip nào (trước: 55/60 clip, có clip tới 180°), khuỷu xoay tối đa 95° (trước tới 180°). Đổi lại, ở vài đòn (Katana_Combo_1/3, Heavy, Skill, Sov_Tidefall) lưỡi lệch trung bình 30–37° so với hướng đã dựng. Tư thế nghỉ vẫn kéo mũi kiếm sau hông theo video, nhưng cổ tay giờ tự nhiên; muốn hạ kiếm phía trước thì báo. Ảnh: work/rin-grip/compare-1.jpg. Lui lại: python tools/patches/rin-grip-install.py --remove",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T05:52:03.986Z",
+        "status": "done"
+      }
+    ],
+    "shot": "shots/n20261215-121703-4hk.jpg",
+    "reply": "Đã sửa bộ giải tay (tools/blender/rin_rig.py qua tools/patches/rin-grip.py) và xuất lại toàn bộ clip Rin vào game. Cẳng tay không còn vặn quá −78…+90° ở clip nào (trước: 55/60 clip, có clip tới 180°), khuỷu xoay tối đa 95° (trước tới 180°). Đổi lại, ở vài đòn (Katana_Combo_1/3, Heavy, Skill, Sov_Tidefall) lưỡi lệch trung bình 30–37° so với hướng đã dựng. Tư thế nghỉ vẫn kéo mũi kiếm sau hông theo video, nhưng cổ tay giờ tự nhiên; muốn hạ kiếm phía trước thì báo. Ảnh: work/rin-grip/compare-1.jpg. Lui lại: python tools/patches/rin-grip-install.py --remove"
+  },
+  {
+    "id": "n20261215-121715-hx1",
+    "created": "2026-12-15T05:17:15.734Z",
+    "updated": "2026-12-15T05:53:08.704Z",
+    "status": "reopened",
+    "text": "Cầm ngược kiếm nên các animation tay phải bị lỗi rất nhiều\n\n(2026-12-15) Kiếm hướng ra đằng trước mới đúng",
+    "item": "sov",
+    "itemName": "Rin · Sovereign",
+    "clip": "Idle_Graceful",
+    "speed": 1,
+    "backdrop": "studio",
+    "palette": "Azure Tempest",
+    "camera": {
+      "shot": "full",
+      "yaw": -1.77,
+      "pitch": 0.33,
+      "zoom": 1
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:17:15.734Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:28:11.401Z",
+        "status": "working",
+        "text": "Lỗi không phải do kiếm lắp ngược: lưỡi vẫn ra phía ngón cái, cạnh quay về đốt ngón tay. Lỗi nằm ở bộ giải tay (tools/blender/rin_rig.py). Nó ép mũi kiếm đúng hướng đã dựng bằng cách vặn cẳng tay tới 150–180° (người thật chỉ được −78…+90°) và xoay khuỷu hơn 100° ở 51/60 clip. Tư thế nghỉ còn được dựng cho mũi kiếm chĩa ra sau gót. Cách sửa: (A) giới hạn khớp: cẳng tay không vượt −78…+90°, khuỷu tối đa ±75°, quá thì lưỡi lệch chứ tay không vặn; (B) tư thế nghỉ cầm kiếm hạ thấp phía trước, cổ tay trung tính; (C) tính lại cung chém và thời điểm trúng đòn từ đường lưỡi mới. Chi tiết: work/rin-grip/PLAN.md. Đang sửa.",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T05:37:30.275Z",
+        "status": "fixed",
+        "text": "Đã sửa bộ giải tay (tools/blender/rin_rig.py qua tools/patches/rin-grip.py) và xuất lại toàn bộ clip Rin vào game. Cẳng tay không còn vặn quá −78…+90° ở clip nào (trước: 55/60 clip, có clip tới 180°), khuỷu xoay tối đa 95° (trước tới 180°). Đổi lại, ở vài đòn (Katana_Combo_1/3, Heavy, Skill, Sov_Tidefall) lưỡi lệch trung bình 30–37° so với hướng đã dựng. Tư thế nghỉ vẫn kéo mũi kiếm sau hông theo video, nhưng cổ tay giờ tự nhiên; muốn hạ kiếm phía trước thì báo. Ảnh: work/rin-grip/compare-1.jpg. Lui lại: python tools/patches/rin-grip-install.py --remove",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T05:53:08.698Z",
+        "status": "reopened",
+        "text": "Kiếm hướng ra đằng trước mới đúng"
+      }
+    ],
+    "shot": "shots/n20261215-121715-hx1.jpg",
+    "reply": "Đã sửa bộ giải tay (tools/blender/rin_rig.py qua tools/patches/rin-grip.py) và xuất lại toàn bộ clip Rin vào game. Cẳng tay không còn vặn quá −78…+90° ở clip nào (trước: 55/60 clip, có clip tới 180°), khuỷu xoay tối đa 95° (trước tới 180°). Đổi lại, ở vài đòn (Katana_Combo_1/3, Heavy, Skill, Sov_Tidefall) lưỡi lệch trung bình 30–37° so với hướng đã dựng. Tư thế nghỉ vẫn kéo mũi kiếm sau hông theo video, nhưng cổ tay giờ tự nhiên; muốn hạ kiếm phía trước thì báo. Ảnh: work/rin-grip/compare-1.jpg. Lui lại: python tools/patches/rin-grip-install.py --remove"
+  },
+  {
+    "id": "n20261215-123210-pes",
+    "created": "2026-12-15T05:32:10.329Z",
+    "updated": "2026-12-15T08:08:10.252Z",
+    "status": "done",
+    "text": "Lỗi rig và animation phần 2 cánh tay",
+    "item": "qing",
+    "itemName": "Qingxiao · Kiếm khách",
+    "clip": "Run_Loop",
+    "speed": 0.5,
+    "backdrop": "studio",
+    "palette": "Aero",
+    "camera": {
+      "shot": "full",
+      "yaw": -0.186,
+      "pitch": 0.31,
+      "zoom": 1.069
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:32:10.329Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:58:10.893Z",
+        "status": "fixed",
+        "text": "Đã sửa: tay chạy vung trước-sau theo ngực, khuỷu ra sau, không giơ cánh; xoắn vai 79° → 38°/bước; tay phải không còn chụm vào váy. Sprint, Run_Start/Stop, Turn_Pivot sửa cùng (xoắn vai 253° → 43°). tools/blender/qingxiao_arms.py",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T08:08:10.250Z",
+        "status": "done"
+      }
+    ],
+    "shot": "shots/n20261215-123210-pes.jpg",
+    "reply": "Đã sửa: tay chạy vung trước-sau theo ngực, khuỷu ra sau, không giơ cánh; xoắn vai 79° → 38°/bước; tay phải không còn chụm vào váy. Sprint, Run_Start/Stop, Turn_Pivot sửa cùng (xoắn vai 253° → 43°). tools/blender/qingxiao_arms.py"
+  },
+  {
+    "id": "n20261215-123219-wy3",
+    "created": "2026-12-15T05:32:19.582Z",
+    "updated": "2026-12-15T08:59:28.648Z",
+    "status": "fixed",
+    "text": "Lỗi rig và animation phần 2 cánh tay\n\n(2026-12-15) Tay trái bị lỗi để sau người",
+    "item": "qing",
+    "itemName": "Qingxiao · Kiếm khách",
+    "clip": "Idle_Graceful",
+    "speed": 0.5,
+    "backdrop": "studio",
+    "palette": "Aero",
+    "camera": {
+      "shot": "full",
+      "yaw": 0.766,
+      "pitch": 0.455,
+      "zoom": 1.069
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:32:19.582Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:58:10.974Z",
+        "status": "fixed",
+        "text": "Đã sửa: tay trái vẫn sau lưng nhưng đặt cao ở eo, không cắm vào hông-váy; tay phải buông ngoài hông (đỉnh xuyên thân 270 → 21); hai tay nhích theo nhịp thở. tools/blender/qingxiao_arms.py",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T08:08:06.567Z",
+        "status": "reopened",
+        "text": "Tay trái bị lỗi để sau người"
+      },
+      {
+        "at": "2026-12-15T08:59:28.648Z",
+        "status": "fixed",
+        "text": "Đã sửa: tay trái không còn để sau người. Ở tư thế đứng, đi, né và bị đánh, tay trái buông bên hông trái như tay phải. Trong đòn đánh, khi thân xoay, tay trái được kéo về bên hông. Tay trái còn ra sau người ở 5/47 clip (trước 46): khi tay vung ra sau theo nhịp chạy, tư thế bay ở Sword_Glide_Start/Stop, và 1 khung của MidAir_2. File: tools/blender/qingxiao_arms.py. Ảnh: work/kit/qx-eval/boards2/6-lefthand-a.jpg, 6-lefthand-b.jpg. Lui lại: python tools/patches/wire-qxp7.py --remove",
+        "by": "agent"
+      }
+    ],
+    "shot": "shots/n20261215-123219-wy3.jpg",
+    "reply": "Đã sửa: tay trái không còn để sau người. Ở tư thế đứng, đi, né và bị đánh, tay trái buông bên hông trái như tay phải. Trong đòn đánh, khi thân xoay, tay trái được kéo về bên hông. Tay trái còn ra sau người ở 5/47 clip (trước 46): khi tay vung ra sau theo nhịp chạy, tư thế bay ở Sword_Glide_Start/Stop, và 1 khung của MidAir_2. File: tools/blender/qingxiao_arms.py. Ảnh: work/kit/qx-eval/boards2/6-lefthand-a.jpg, 6-lefthand-b.jpg. Lui lại: python tools/patches/wire-qxp7.py --remove"
+  },
+  {
+    "id": "n20261215-123709-s1t",
+    "created": "2026-12-15T05:37:09.862Z",
+    "updated": "2026-12-15T08:07:48.749Z",
+    "status": "done",
+    "text": "Tôi muốn cầm thẳng kiếm về phía trước. Hiện tại tay cầm đang sai",
+    "item": "rin",
+    "itemName": "Rin · Dạng thường",
+    "clip": "Idle_Graceful",
+    "t": 3.221,
+    "frame": 97,
+    "speed": 0.5,
+    "backdrop": "studio",
+    "palette": "Azure Tempest",
+    "camera": {
+      "shot": "full",
+      "yaw": -2.634,
+      "pitch": -0.02,
+      "zoom": 1.123
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:37:09.862Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:55:11.666Z",
+        "status": "fixed",
+        "text": "Idle_Graceful và Walk giờ hạ kiếm thấp, chĩa thẳng phía trước, hơi chếch vào trong. Cổ tay ở tư thế gần như thế thủ, nên khi chuyển giữa nghỉ và đánh hay né, cổ tay không lật (né về nghỉ: 140° xuống 28°). File: tools/patches/rin-grip2.py, đã xuất lại hero.glb. Ảnh: work/rin-grip/compare-pass2.jpg",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T08:07:48.746Z",
+        "status": "done"
+      }
+    ],
+    "shot": "shots/n20261215-123709-s1t.jpg",
+    "reply": "Idle_Graceful và Walk giờ hạ kiếm thấp, chĩa thẳng phía trước, hơi chếch vào trong. Cổ tay ở tư thế gần như thế thủ, nên khi chuyển giữa nghỉ và đánh hay né, cổ tay không lật (né về nghỉ: 140° xuống 28°). File: tools/patches/rin-grip2.py, đã xuất lại hero.glb. Ảnh: work/rin-grip/compare-pass2.jpg"
+  },
+  {
+    "id": "n20261215-123800-ior",
+    "created": "2026-12-15T05:38:00.440Z",
+    "updated": "2026-12-15T08:07:47.347Z",
+    "status": "done",
+    "text": "Khớp tay xoay như 360 độ vậy",
+    "item": "rin",
+    "itemName": "Rin · Dạng thường",
+    "clip": "Combo_1",
+    "t": 0.404,
+    "frame": 12,
+    "speed": 0.25,
+    "backdrop": "studio",
+    "palette": "Azure Tempest",
+    "camera": {
+      "shot": "full",
+      "yaw": -3.082,
+      "pitch": 0.72,
+      "zoom": 0.883
+    },
+    "history": [
+      {
+        "at": "2026-12-15T05:38:00.440Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T05:55:11.775Z",
+        "status": "working",
+        "text": "Đúng là cổ tay xoay rất nhanh: cẳng tay lật khoảng 160° trong 1/6 giây, có cả ở bản gốc. Đã giảm: bộ giải ưu tiên xoay vai và khuỷu, giới hạn tốc độ lật; số clip bị giảm từ 37 xuống 29. Combo_1, Combo_2, Katana_Combo_1/3 vẫn còn, vì chính nhát chém được dựng để lưỡi đổi phía ngón cái giữa chừng. Muốn hết hẳn thì phải dựng lại hướng lưỡi các nhát đó. Chi tiết: work/rin-grip/PLAN.md",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T06:10:30.853Z",
+        "status": "fixed",
+        "text": "Đã sửa. Bộ giải giờ tính tay cầm kiếm cho cả clip cùng lúc: vai và khuỷu xoay trước, cẳng tay chỉ xoay khi buộc phải, bắt đầu sớm và dàn đều. Combo_1: cổ tay xoay 145° → 40°. Số clip bị xoay nhanh: 37 → 8. Còn lại là lúc chuyển giữa đứng và chạy/lướt (kiếm khi chạy được dựng ngửa tay). Biểu đồ: work/rin-grip/twist-chart.png. Chi tiết: work/rin-grip/PLAN.md",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T08:07:47.344Z",
+        "status": "done"
+      }
+    ],
+    "shot": "shots/n20261215-123800-ior.jpg",
+    "reply": "Đã sửa. Bộ giải giờ tính tay cầm kiếm cho cả clip cùng lúc: vai và khuỷu xoay trước, cẳng tay chỉ xoay khi buộc phải, bắt đầu sớm và dàn đều. Combo_1: cổ tay xoay 145° → 40°. Số clip bị xoay nhanh: 37 → 8. Còn lại là lúc chuyển giữa đứng và chạy/lướt (kiếm khi chạy được dựng ngửa tay). Biểu đồ: work/rin-grip/twist-chart.png. Chi tiết: work/rin-grip/PLAN.md"
+  },
+  {
+    "id": "n20261215-150856-qd2",
+    "created": "2026-12-15T08:08:56.531Z",
+    "updated": "2026-12-15T10:45:55.061Z",
+    "status": "done",
+    "text": "Rig và animation vẫn bị lỗi trang phục",
+    "item": "qing",
+    "itemName": "Qingxiao · Kiếm khách",
+    "clip": "Run_Loop",
+    "speed": 1,
+    "backdrop": "studio",
+    "palette": "Aero",
+    "camera": {
+      "shot": "full",
+      "yaw": 0.99,
+      "pitch": 0.84,
+      "zoom": 0.549
+    },
+    "history": [
+      {
+        "at": "2026-12-15T08:08:56.531Z",
+        "status": "new"
+      },
+      {
+        "at": "2026-12-15T08:59:28.744Z",
+        "status": "fixed",
+        "text": "Đã sửa: lỗi là ống tay áo rộng rủ vào váy ở hông khi chạy. Tay khi chạy giờ cao hơn 6-10 cm, rộng thêm 5 cm, không xoè như cánh. Đo trong game: số khung ống tay chạm váy ở Run_Loop giảm từ 35/44 xuống 22/26 (tay trái/tay phải). Sprint, Run_Start/Stop và Turn_Pivot sửa cùng. File: tools/blender/qingxiao_arms.py. Ảnh: work/kit/qx-eval/boards2/7-run-sleeve.jpg",
+        "by": "agent"
+      },
+      {
+        "at": "2026-12-15T10:45:55.057Z",
+        "status": "done"
+      }
+    ],
+    "shot": "shots/n20261215-150856-qd2.jpg",
+    "reply": "Đã sửa: lỗi là ống tay áo rộng rủ vào váy ở hông khi chạy. Tay khi chạy giờ cao hơn 6-10 cm, rộng thêm 5 cm, không xoè như cánh. Đo trong game: số khung ống tay chạm váy ở Run_Loop giảm từ 35/44 xuống 22/26 (tay trái/tay phải). Sprint, Run_Start/Stop và Turn_Pivot sửa cùng. File: tools/blender/qingxiao_arms.py. Ảnh: work/kit/qx-eval/boards2/7-run-sleeve.jpg"
+  }
+]

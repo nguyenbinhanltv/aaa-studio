@@ -76,7 +76,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 
 1. Bấm **✎ Ghi chú** hoặc phím **N**. Hình dừng lại và khung hình được chụp.
 2. Khoanh chỗ cần sửa bằng chuột, gõ nội dung, rồi bấm **Ctrl+Enter** để lưu.
-3. Ghi chú lưu vào `work/studio/notes/`, gồm ảnh, mục, clip, frame và góc camera.
+3. Ghi chú lưu vào `notes/studio/` (có trong git), gồm ảnh, mục, clip, frame và góc camera.
    - Trên thanh thời gian có dấu đỏ ở frame đã ghi chú.
    - Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
    - Danh sách mở ra ở bộ lọc **Chưa xong**. Bấm **Tất cả** để xem cả ghi chú đã đóng, hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc riêng. Số bên cạnh là số ghi chú.

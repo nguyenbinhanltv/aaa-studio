@@ -54,6 +54,7 @@ The full rules of each kit are in [docs/characters.md](docs/characters.md). Prac
 | `tests/` | Browser tests, run on a build | yes |
 | `tools/` | Test gate (`tools/test`), motion audits (`tools/audit`), Blender pipelines (`tools/blender`), small utilities | yes |
 | `docs/` | How it works and how to change it | yes |
+| `notes/studio/` | Notes written in the studio, with their screenshots | yes |
 | `assets/raw/` | Source models, not used by the game | no |
 | `work/` | Scratch, side builds, reports, and a few pipeline inputs (listed in [docs/assets.md](docs/assets.md)) | no |
 | `dist/`, `exports/` | The build; the rendered trailer | no |

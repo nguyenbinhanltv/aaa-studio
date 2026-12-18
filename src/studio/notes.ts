@@ -2,7 +2,7 @@
 // takes a picture of it (with a red mark you can draw on it) and stores the
 // note with where it was written: item, clip, time, speed, camera, backdrop,
 // palette. Notes go to the project's Vite server (tools/vite-studio-notes.ts,
-// work/studio/notes/); without that server they stay in this browser and can
+// notes/studio/); without that server they stay in this browser and can
 // be exported.
 
 import { toast } from "./toast";
@@ -342,7 +342,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       list.append(card);
     }
     foot.replaceChildren();
-    foot.append(el("small", "", online ? "Lưu vào work/studio/notes/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
+    foot.append(el("small", "", online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
     if (!online && notes.length) {
       const x = el("button", "", "Xuất ghi chú");
       x.onclick = () => {

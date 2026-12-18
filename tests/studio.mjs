@@ -1,7 +1,7 @@
 // The character studio at /studio: every item, every VFX entry, the timeline, notes, keys, the camera's framing,
 // and that the game at / carries none of it. Headless and muted.
 //   node tests/studio.mjs [outDir]      (default dist, after a build; SHOTS=<folder> keeps screenshots)
-// Notes go to a temporary folder: the user's own (work/studio/notes) are never opened.
+// Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'

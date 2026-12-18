@@ -56,4 +56,3 @@ The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, 
 - `work/kit/backup-cleanup-2/`: textures before WebP
 - `work/scythe07/`, `work/scythe07b/`, with `assets/raw/kaede-redux/Scythe07b.blend`: the scythe at full detail
 - `work/scythe-split/split.mjs`: cut the game's scythe out of Kaede's model (in git at `ba79aac`)
-- `work/studio/notes/`: the user's studio notes
