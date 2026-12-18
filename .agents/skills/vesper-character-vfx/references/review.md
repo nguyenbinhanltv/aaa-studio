@@ -10,19 +10,19 @@
 
 ## Gates
 
-Follow the checkpoint sequence in [SKILL.md](../SKILL.md). These four gates catch faults that single-part reviews miss.
+Apply the [preview and approval loop](workflow.md) at every step and named substep. These four additional checks require the assembled model. Part approvals alone cannot satisfy them.
 
-- **Whole figure, first look · after 3.** Assemble face, hair, and body. Render from the concept's own camera beside the concept. Ask directly whether the build matches the intended one, such as slim or broad, and whether the face and hair have the intended quality. Measure widths at shoulders, waist, hips, and knees at matching heights.
-- **Whole figure, second look · after 4.** Repeat with the real outfit. For a locked body, overlay the current build against the approved base and isolate additions before changing any silhouette.
-- **Face lock · after 6, before 7a.** Review again with final hair, fringe shadow, and target lighting from the front, three-quarter, profile, and concept camera. Rotate the key light. Preserve any earlier neutral shape lock. Changing the head after binding reopens the rig.
-- **Range of motion · after 7a, before 7b.** Pose both hands overhead, hand to face, hand to heart, full elbow bend, deep bow, each knee at hip height, crossed-leg sit, kneel, long lunge, and full spin. Inspect fingertips, armpits, hips, knees, and bracelets. Reject stretched fingers and cloth that stays behind when the thigh rises.
+- **Whole figure, first look · 06.** Assemble face, hair, and body. Render from the concept's own camera beside the concept. Ask directly whether the build matches the intended one, such as slim or broad, and whether the face and hair have the intended quality. Measure widths at shoulders, waist, hips, and knees at matching heights.
+- **Whole figure, second look · 07.** Repeat with the real outfit. For a locked body, overlay the current build against the approved base and isolate additions before changing any silhouette.
+- **Face lock · 09, before rigging.** Review again with final hair, fringe shadow, and target lighting from the front, three-quarter, profile, and concept camera. Rotate the key light. Preserve any earlier neutral shape lock. Changing the head after binding reopens the rig.
+- **Range of motion · 10, before LOD work.** Pose both hands overhead, hand to face, hand to heart, full elbow bend, deep bow, each knee at hip height, crossed-leg sit, kneel, long lunge, and full spin. Inspect fingertips, armpits, hips, knees, and bracelets. Reject stretched fingers and cloth that stays behind when the thigh rises.
 
 ## Feedback and approvals
 
 - Compare three images at one camera: concept, previous version, new version.
 - When a proportion is rejected, do not guess in 3D twice. Make or request one 2D target that changes only that region, keep every other pixel identical, and get it approved. Fit the mesh to its traced contour and report the deviation in pixels. A front contour proves nothing about depth, so check the other angles separately.
 - For clay reviews, disable outlines and toon normals in memory. Edited normals can hide the nose and flatten gem facets.
-- Never overwrite an approved version. Record each approval in `APPROVED.md` with what it covers, what it leaves open, and the file's SHA-256. Visual approval does not authorize integration.
+- Never overwrite an approved version. Record each approval in the character's authorized `APPROVED.md` with step, revision, preview link, decision, scope, open items and file SHA-256 when applicable. For chat-only work keep the decision in chat. Pending previews must never be recorded as approved. Visual approval does not authorize integration.
 - Track the active source per feature when decisions diverge. A request to restore one earlier detail keeps later unrelated corrections. For Xiao this meant the original Meshy hair volume, the added second tail, earlier brow and lash tips and later collar fixes. Mark superseded variants as comparison only.
 - State which checks were not run. Good numbers do not replace visual review.
 
@@ -54,7 +54,7 @@ For a full delivery, check the packed Blender project, VRoid source if used, GLB
 
 ## Parallel agents
 
-- Give each agent its own output folder and read-only access to the others.
+- If parallel work is authorized, restrict it to the current step. Give each agent its own output folder and read-only access to the others.
 - Hand over source hashes, the clip list, known defects, and a prompt that is ready to paste.
 - When copying another agent's code, record its hash. When shared code is fixed, tell everyone who copied it and name the outputs to rebuild. A copied simulation that missed a later fix once put jumps of up to 562 mm into five clips.
 - Ask before each paid or quota-limited generation batch. Make the most important images first.

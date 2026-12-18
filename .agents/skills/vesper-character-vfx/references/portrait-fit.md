@@ -1,6 +1,6 @@
 # Building identity through a turn
 
-For checkpoints 0–2 and 6. Apply only the affected checks to edits. Keep existing locks, including asymmetric details. The [Blender helpers](portrait-tools.md) are optional. This workflow adapts [Anime Character Studio](https://github.com/ycwdjb599-hub/anime-character-studio/tree/3aa91990d03097249467a0c4fd301e08d36badee/skills/anime-character-studio) to Vesper's approval gates.
+For steps 00–05 and 09. Apply the [approval loop](workflow.md) before advancing. Apply only the affected checks to edits. Keep existing locks, including asymmetric details. The [Blender helpers](portrait-tools.md) are optional. This workflow adapts [Anime Character Studio](https://github.com/ycwdjb599-hub/anime-character-studio/tree/3aa91990d03097249467a0c4fd301e08d36badee/skills/anime-character-studio) to Vesper's approval gates.
 
 ## Choose evidence before modeling
 

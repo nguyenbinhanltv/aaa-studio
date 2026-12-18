@@ -20,41 +20,22 @@ description: Design, build, and review anime action RPG characters and ability V
 - For an original Blender build use [Modeling and export](references/model-export.md). When only a region needs replacement, work on that region and check it on the assembled figure.
 - Reuse existing approvals and the project's current division of work. A model handoff can end at a checked, editable rest pose. Leave assigned rig, animation and camera work to its owner.
 
-## Checkpoints
+## Mandatory approval at every step
 
-Use this sequence by default. Keep approved stage names and numbering for ongoing work. Map combined stages to the same checks without repeating work. A locked feature stays locked at later reviews unless the user reopens it.
+Read the [16-step workflow and preview requirements](references/workflow.md) and [review rules](references/review.md) before production or resuming. Apply this loop to every in-scope step and separately named review substep, including planning, approvals of design details, and handoff.
 
-| No. | Work | Question to answer at review |
-| --- | --- | --- |
-| 0. Brief and concept | Agree on mood, appeal, hair, weapon, and a reference image or clip. Approve the face, full figure, aligned front, side, and back A-poses, and detail sheets. | Does it have the right attitude? |
-| 1. Face and expressions | Preserve or build the neutral face, then add controls, expressions, and visemes. | Does the face return to the approved neutral form from every angle? |
-| 2. Hair and head accessories | Audit the existing volume before adding locks. Review profile and back first. | Do the silhouette and lock separation match? |
-| 3. Body | Set real-world scale and proportions. | **Whole figure, first look** |
-| 4. Clothing and accessories | Build layers by construction and motion. Write the part list. | **Whole figure, second look** |
-| 5. Textures and materials | Build color and material maps without baked light. | Do colors agree between views? |
-| 6. Shaders and lighting | Test the approved materials, hair shadow, rim and outlines under target lighting. | **Face lock** under final hair and light |
-| 7a. Rig | Build weights, joint limits, and sockets. | **Range of motion** |
-| 7b. Retopology and LODs | Optimize copies that share one skeleton. | Is every listed part present? |
-| 7c. Animation and acting | Build locomotion, expressions, interactions, and secondary motion. | Is it in character and free of jumps? |
-| 7d. GLB export | Export, reload, and compare with Blender. | Does it look like the approved version? |
-| 8. Three.js and VFX | Synchronize states, clips, events, and anchors. Build the five effect layers. Test hits, misses, interruptions, and performance on target hardware. | Has the user separately approved replacing the playable character? |
+1. Identify the current step, version, agreed inputs, deliverable, protected features and acceptance checks. Work only on this step.
+2. Produce a candidate, inspect the actual output, diagnose the worst issue, correct it and repeat the same checks. Preserve the best result. Record what changed or why no correction was needed.
+3. Deliver the current preview in chat with the self-review, remaining limitations and a specific request for approval. End the turn. Never start, batch, delegate or generate the next step while waiting.
+4. Advance one applicable step only after the user explicitly accepts the shown version. Record that decision. On feedback revise, recheck and resubmit the same step. Silence, successful tests and a general request to continue do not approve unseen work.
 
-The four bold gates are defined in [quality checks](references/review.md). Do not pass one on part approvals alone.
-
-At 1, 2 and face lock, check both sides and an angle withheld from fitting. Keep the best editable candidate and compare the weakest view again after each change. Recheck affected views after skinning and export. Separate visual acceptance from technical results.
-
-For requested motion or VFX previews, use the available clip and renderer when possible. Produce one clean take and one matching VFX take per action, plus a beat sheet. If motion is missing, use Dreamina when available and requested or the [free Blender fallback](references/free-previs.md). Test facial controls early and check full-body acting after 7a.
-
-Open each report with the current checkpoint, what is finished, and what remains.
+Use 00–15 for new work. Retain existing project labels and prior approvals using the mapping in the workflow. Use the requested subset for targeted tasks. Keep any user-requested finer checkpoints. Technical subroutines within a step are internal to its self-review.
 
 ## Select references by task
 
-- Checkpoint 0 · [Concept, turnaround, and Dreamina prompts](references/prompts.md)
-- Motion previews · [Free offline motion and VFX previews](references/free-previs.md)
-- Checkpoints 1–4, 6, 7a, 7b, and 7d · [Modeling, budgets, shading, rigging, and export](references/model-export.md)
-- Checkpoint 5 or a combined paint stage such as Xiao 4c–4e · [Painted-view texture projection](references/texture-projection.md)
-- Checkpoint 7c · [Acting, clip sets, and secondary motion](references/acting.md)
-- Motion previews, 7c, and 8 · [Timing, sockets, effects, and playback](references/motion-vfx.md)
-- Every review and handoff · [Gates, feedback, measurements, and handoff](references/review.md)
-
-Respect the user's review checkpoints. If approval is required, finish checking the current checkpoint and stop there. Label references, proxy previews, actual 3D renders, and in-game results accurately. Report only work performed.
+- 00–03 · [Concept, turnaround and Dreamina prompts](references/prompts.md), [portrait intake](references/portrait-fit.md), [imported base](references/generated-base.md)
+- 04–07, 09–11 and 13 · [Modeling, budgets, shading, rigging and export](references/model-export.md), [portrait tools](references/portrait-tools.md)
+- 08 · [Painted-view texture projection](references/texture-projection.md)
+- 12 · [Acting, clip sets and secondary motion](references/acting.md)
+- 12 and 14 · [Free offline previews](references/free-previs.md), [timing, sockets, effects and playback](references/motion-vfx.md)
+- 00–15 · [Approval, measurements and handoff](references/review.md)

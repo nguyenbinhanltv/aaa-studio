@@ -1,6 +1,6 @@
 # Acting, clip sets, and secondary motion
 
-Use this at checkpoint 7c, after the rig passes the range-of-motion gate. For combat timing and events, see [motion and VFX](motion-vfx.md).
+Use this at step 12 (legacy 7c), after the rig passes the range-of-motion gate. For combat timing and events, see [motion and VFX](motion-vfx.md).
 
 ## Write performance rules first
 
