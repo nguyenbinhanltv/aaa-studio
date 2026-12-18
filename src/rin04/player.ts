@@ -187,8 +187,13 @@ export async function loadRin04() {
   // out over `fade`; past `reach` (a turn or lunge) the anchor is dragged along at that distance. A3 is locked too, so
   // a plant carried over the seamless A2 -> A3 link is not released (and slid back) in A3's first frames.
   const LOCKED = new Set<string>(["A1", "A2", "A3"]);
-  const feet = { on: true, reach: 0.25, fade: 4 / 60 };
+  // Rin 035: any take, while she turns fast (the game's face-the-target warp, up to 180 deg in 3-10 frames): a planted
+  // foot holds where it is and pivots instead of sweeping round her at up to 9 m/s. Once seen, the turn lock lasts for
+  // that take until each foot's plant ends (the clip lifts it), so the foot catches up while it is off the floor.
+  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5 };
   scene.userData.footLock = feet;
+  let turnKey = "", lastYaw = NaN;
+  const yawFw = new T.Vector3();
   const legs = (["L", "R"] as const).map((s) => {
     const up = joint(`J_Bip_${s}_UpperLeg`), low = joint(`J_Bip_${s}_LowerLeg`), foot = joint(`J_Bip_${s}_Foot`);
     return { name: `Socket_Foot_${s}`, sock: joint(`Socket_Foot_${s}`), bones: [up, low, foot], base: [up, low, foot].map((b) => b.quaternion.clone()), left: [up, low, foot].map((b) => b.quaternion.clone()), anchor: new T.Vector3(), held: false, w: 0 };
@@ -226,7 +231,15 @@ export async function loadRin04() {
       leg.bones.forEach((b, i) => (b.quaternion.equals(leg.left[i]) ? b.quaternion.copy(leg.base[i]) : leg.base[i].copy(b.quaternion)));
   }
   function lockFeet(dt: number) {
-    const P = feet.on && LOCKED.has(key) && !previous ? plantsOf(key) : null;
+    yawFw.setFromMatrixColumn(scene.matrixWorld, 2);
+    const yaw = Math.atan2(yawFw.x, yawFw.z);
+    if (dt > 0 && lastYaw === lastYaw) {
+      const d = Math.abs(Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw))) / dt;
+      if (feet.turn && d > feet.rate) turnKey = key;
+    }
+    if (dt > 0) lastYaw = yaw;
+    if (turnKey && turnKey !== key) turnKey = "";
+    const P = feet.on && ((LOCKED.has(key) && !previous) || turnKey === key) ? plantsOf(key) : null;
     const f = Math.round(current!.time * 60);
     legs.forEach((leg, i) => {
       const down = !!P && !!P[i][Math.min(P[i].length - 1, f)];
