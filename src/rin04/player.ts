@@ -188,13 +188,14 @@ export async function loadRin04() {
   // a plant carried over the seamless A2 -> A3 link is not released (and slid back) in A3's first frames.
   // Rin 042: E, B4, N and C too (measured from a facing start: 24/22/13/38 cm of planted slide -> 13/12/3/19).
   // `all` locks every baked take (tests only).
-  const LOCKED = new Set<string>(["A1", "A2", "A3", "E", "B4", "N", "C"]);
+  // Rin 043: B2 too, and through a blend when both takes have the foot planted (`blend`).
+  const LOCKED = new Set<string>(["A1", "A2", "A3", "E", "B4", "N", "C", "B2"]);
   // Rin 035: any take, while she turns fast (the game's face-the-target warp, up to 180 deg in 3-10 frames): a planted
   // foot holds where it is and pivots instead of sweeping round her at up to 9 m/s. Once seen, the turn lock lasts for
   // that take until each foot's plant ends (the clip lifts it), so the foot catches up while it is off the floor.
   // Rin 037: in a turn, a foot pulled past `stepAt` steps (lifted `lift`, over `stepT`, one foot at a time) to where the
   // pose has it now, instead of being dragged along the floor (dragged at `reach` only while the other foot steps).
-  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5, step: true, stepAt: 0.12, stepT: 6 / 60, lift: 0.09, snap: true, all: false };
+  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5, step: true, stepAt: 0.12, stepT: 6 / 60, lift: 0.09, snap: true, all: false, blend: true };
   scene.userData.footLock = feet;
   let turnKey = "", lastYaw = NaN;
   const yawFw = new T.Vector3();
@@ -243,10 +244,12 @@ export async function loadRin04() {
     }
     if (dt > 0) lastYaw = yaw;
     if (turnKey && turnKey !== key) turnKey = "";
-    const P = feet.on && (((LOCKED.has(key) || feet.all) && !previous) || turnKey === key) ? plantsOf(key) : null;
-    const f = Math.round(current!.time * 60);
+    const mine = feet.on && (LOCKED.has(key) || feet.all);
+    const Q = mine && previous && feet.blend ? plantsOf(prevKey) : null;
+    const P = feet.on && ((mine && (!previous || Q)) || turnKey === key) ? plantsOf(key) : null;
+    const f = Math.round(current!.time * 60), fq = previous ? Math.round(previous.time * 60) : 0;
     legs.forEach((leg, i) => {
-      const down = !!P && !!P[i][Math.min(P[i].length - 1, f)];
+      const down = !!P && !!P[i][Math.min(P[i].length - 1, f)] && (!Q || !!Q[i][Math.min(Q[i].length - 1, fq)]);
       leg.sock.getWorldPosition(lfS);
       // Rin 038: the anchor starts where the foot lands, so the lock can take it at full weight on that frame (no slide
       // while it fades in); it still fades out over `fade` when the foot lifts.
