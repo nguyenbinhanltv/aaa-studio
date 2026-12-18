@@ -24,7 +24,9 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. |
 | Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
 | Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. File nguồn ngoài git (Blender, VRM, ảnh duyệt) đã xóa hẳn theo lời user; chỉ còn nguồn của lưỡi hái. |
-| Patch cũ | `tools/patches/` đóng băng ở tag `patches-frozen`; giữ làm hồ sơ. Không chạy `--remove`. |
+| Patch cũ | Thư mục patch cũ (`wire-*.py`) đã bỏ khỏi cây theo lời user (2026-12-18); còn ở tag `patches-frozen`. |
+| Model nặng | Model từ 5 MB trở lên không commit (user, 2026-12-18): `Rin04.glb`, `qingxiao-frostblade.glb`, `qingxiao.glb` nằm trong `.gitignore`. Cách dựng lại ở `docs/assets.md`. |
+| Dọn `work/` | Kế hoạch `work/cleanup/PLAN-3.md`. User (2026-12-18): Rin04 đã thay hẳn 08G; mốc cũ giữ cả ZIP; xóa hẳn, không cách ly; vẫn duyệt danh sách trước khi xóa. |
 | Chế độ cũ | Giữ `?showcase`. Các liên kết Rin cũ mở Golden Eclipse. |
 
 ## 2. Việc còn mở

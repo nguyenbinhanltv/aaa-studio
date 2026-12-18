@@ -13,3 +13,8 @@ tools/blender/out/
 .claude/settings.local.json
 __pycache__/
 *.pyc
+
+# Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/assets.md)
+/src/rin04/Rin04.glb
+/public/assets/qingxiao-frostblade/qingxiao-frostblade.glb
+/public/assets/qingxiao/qingxiao.glb

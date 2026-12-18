@@ -22,6 +22,18 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 
 Also included are the flipbooks in `public/assets/vfx/`, four music tracks in `public/assets/bgm/`.
 
+## Models not in git
+
+Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them; rebuild each from its pipeline. A copy of the version current on 2026-12-18 is in `assets/raw/shipped/`.
+
+| File | Rebuilt by |
+|---|---|
+| `src/rin04/Rin04.glb` | `work/rin-kit04/game/export.py`, then `work/rin-kit04/game/pack.py` |
+| `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | The Xiao pipeline in `work/xiao-kit/` and `work/xiao-rig/` (body from `work/xiao-frostblade-01/`) |
+| `public/assets/qingxiao/qingxiao.glb` | `tools/blender/qingxiao.py` and the passes in [animation.md](animation.md) |
+
+Earlier versions stay in git history up to commit `b61aad9`.
+
 ## Compression
 
 `node tools/optimize-assets.mjs` turns colour textures into WebP; `--check` lists the state. It only touches files that have none yet, so run it after a pipeline exports a file again.
