@@ -10,7 +10,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 |---|---:|---:|---|
 | `src/rin04/Rin04.glb` | 45 | 151,728 | Rin04 and the W04 sword |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
-| `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic |
+| `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic. Its images are one pixel each |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -24,7 +24,7 @@ Also included are the flipbooks in `public/assets/vfx/` (lossless WebP; their PN
 
 ## Models not in git
 
-Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them; rebuild each from its pipeline. A copy of the version current on 2026-12-18 is in `assets/raw/shipped/`.
+Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them; rebuild each from its pipeline. A copy of the version current on 2026-12-18 is in `assets/raw/shipped/` (the old rig there still has its images).
 
 | File | Rebuilt by |
 |---|---|

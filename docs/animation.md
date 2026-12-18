@@ -27,8 +27,11 @@ QX_OUT="$PWD/work/qx-out" "$B" -b --python tools/blender/qingxiao.py
 node tools/qx-despike.mjs work/qx-out/qingxiao-anim.glb work/qx-out/a.glb
 node tools/qx-arms.mjs work/qx-out/a.glb work/qx-out/b.glb
 node tools/qx-polish.mjs work/qx-out/b.glb work/qx-out/c.glb work/qx-out/qingxiao-events.json
-npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/qingxiao.glb --level medium
+npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/d.glb --level medium
+node tools/glb-tiny-images.mjs work/qx-out/d.glb work/qx-out/qingxiao.glb
 ```
+
+The last line replaces the rig's six images with one pixel each: this rig runs hidden, with every layer off (`src/frostblade.ts`), and nothing draws them. With `--magenta` the pixels are magenta, to check that on screen.
 
 - Clips named in `KEYED` (`qingxiao_keyed.py`) are keyed by hand through Rin's solver, and `qingxiao_polish.py` keys `Walk`. Still motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
 - `QX_KEYED=0` exports motion capture only, `QX_KEYED=A,B` keys only those, `QX_RAW=1` skips foot planting, `QX_FLYSWORD=0` puts the sword back in her hand.
