@@ -41,6 +41,10 @@ try {
   const frames = await page.evaluate((capture) => {
     const { tick, device, party, scene, fight } = window.__qa
     const root = scene.getObjectByName('Xiao · Thiên Sương Vạn Kiếm')
+    const phases = new Set()
+    const v2 = root.getObjectByName('Thiên Quang V2')
+    const halo = root.getObjectByName('Nhật Luân')
+    const court = root.getObjectByName('Thiên Phạt')
     const snaps = [],
       marks = [0.31, 0.57, 0.8, 0.917, 1.006, 1.64, 2.058, 2.138, 2.253, 2.61, 2.82]
     let i = 0,
@@ -53,6 +57,15 @@ try {
       const t = party.action?.t ?? 3
       if (fight.life < life) damageEvents++
       life = fight.life
+      if (root.visible && halo.visible) phases.add('seal')
+      if (root.visible && v2.visible) {
+        const f = v2.material.uniforms.phase.value
+        phases.add(f < 450 ? 'launch' : f < 510 ? 'ink' : 'release')
+      }
+      if (root.visible && court.visible) {
+        if (damageEvents !== 11) throw Error('premature sword fall')
+        phases.add('fall')
+      }
       if (party.action && party.action.hitCursor !== damageEvents) throw Error('contact mismatch at ' + t)
       if (!Number.isFinite(root.matrixWorld.determinant())) throw Error('invalid transform')
       const snap = t >= marks[0]
@@ -70,6 +83,8 @@ try {
       if (t === previous && party.action && !root.visible) throw Error('lost on hold')
       previous = t
     }
+    for (const phase of ['seal', 'launch', 'release', 'fall']) if (!phases.has(phase)) throw Error('missing ' + phase)
+    if (phases.has('ink') !== capture) throw Error('incorrect ink flash mode')
     return {
       snaps,
       damageEvents,
@@ -110,6 +125,8 @@ try {
     for (let i = 0; i < 66; i++) party.tick(1 / 30, 1 / 30, move, false)
     party.lens(true)
     const ground = root.getObjectByName('Frost fracture')
+    if (root.getObjectByName('Thiên Phạt').visible || root.getObjectByName('Thiên Quang V2').visible)
+      throw Error('unconfirmed finisher')
     if (!party.ultimate || fight.life !== hp || ground.visible) throw Error('unconfirmed fracture')
     if (!camera.projectionMatrix.elements.every(Number.isFinite)) throw Error('invalid lens')
     party.reset()

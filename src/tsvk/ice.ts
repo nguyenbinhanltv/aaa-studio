@@ -130,6 +130,23 @@ export const slash = `
   alpha=tail*smoothstep(0.,.19,y+grain*.25-.23)*(1.-smoothstep(.91,1.,y));
 `
 
+// Studio Nhật Luân (arts + eclipse-fx). Break the outer arcs into
+// gilded sectors, leaving the face and hand clear inside the seal.
+export const sunSeal = `
+  float r=length(p), a=atan(p.y,p.x)+.18*clock;
+  float mark=abs(fract(a*7.63944)-.5);
+  float tick=band(mark,.026)*band(r-.87,.022);
+  float rings=band(r-.92,.001)+band(r-.934,.002)+band(r-.813,.002)+tick;
+  vec2 local=vec2((fract(a*3.81972)-.5)*.23,r-.871);
+  float rune=band(abs(local.x)+abs(local.y)-.036,.002)+band(local.x,.001)*band(local.y,.043);
+  float star=band(r*cos(mod(a,1.047198)-.523599)-.69,.0015)
+            +band(r*cos(mod(a+.523599,1.047198)-.523599)-.69,.0015);
+  float petal=pow(abs(cos(6.*a)),9.);
+  color=mix(gold,frost,.68*petal);
+  alpha=(.46*rings+.76*rune+.39*star)*smoothstep(.1,.6,cos(3.*a)+phase*1.75)
+        +.14*exp(-abs(r-.87)*18.)*petal;
+`
+
 export const floorIce = `
   float r=length(p);
   float a=atan(p.y,p.x);
@@ -148,8 +165,12 @@ export const floorIce = `
   float ripple=pow(noise(vec2(15.*p.x,92.*p.y-clock*6.)),3.);
   float wake=reflection*ripple*(1.-smoothstep(.13,.66,r))*phase;
   color=cold*(line+.24*wave)+blue*(.25+.8*n)+frost*(.36*wave+.28*frostDust);
-  color+=cold*wake*2.;
-  alpha=1.42*wake+(1.-smoothstep(.42,1.,r))*(.44*line+wave*(b+.14)+.47*frostDust+exp(-4.*r));
+  // Studio Băng Liên. Fold the outgoing front into six pointed petals.
+  float lobe=1.-abs(sin(3.*a));
+  float petal=r-phase*(.52+.31*lobe)+.025*(b-.5);
+  float lace=(band(petal,.003)+.46*band(petal+.032,.002))*smoothstep(.2,.72,phase);
+  color+=cold*wake*2.+mix(cold,gold,lobe*lobe)*lace*.69;
+  alpha=.73*lace+1.42*wake+(1.-smoothstep(.42,1.,r))*(.44*line+wave*(b+.14)+.47*frostDust+exp(-4.*r));
 `
 
 export const flare = `

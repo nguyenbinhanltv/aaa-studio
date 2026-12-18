@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { jian, cut } from './forms'
 import { sealMaterial, convergenceMaterial } from './thienQuang'
-import { iceMaterial, edge, crystalBody, skySplit, floorIce, slash, flare, pressure } from './ice'
+import { iceMaterial, edge, crystalBody, skySplit, sunSeal, floorIce, slash, flare, pressure } from './ice'
 import type { QClipMeta } from '../stringblade'
 
 const V = T.Vector3
@@ -41,6 +41,10 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   )
   const tails = add(new T.InstancedMesh(plane, iceMaterial(pressure, true), 10), 5)
   const rift = sheet(skySplit, 1)
+  const halo = sheet(sunSeal, 1, true)
+  halo.name = 'Nhật Luân'
+  const court = add(new T.InstancedMesh(blade, iceMaterial(edge), 12), 3)
+  court.name = 'Thiên Phạt'
   const floor = sheet(floorIce, 2, true)
   floor.name = 'Frost fracture'
   floor.rotation.x = -Math.PI / 2
@@ -50,7 +54,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const sword = add(new T.Mesh(blade, iceMaterial(edge)), 5)
   const crystal = add(new T.InstancedMesh(blade, iceMaterial(crystalBody), 52), 6)
   const debris = add(new T.InstancedMesh(blade, iceMaterial(crystalBody), 128), 8)
-  for (const m of [array, sword, crystal, debris, sentinels]) {
+  for (const m of [array, sword, crystal, debris, sentinels, court]) {
     m.material.side = T.FrontSide
     if (m instanceof T.InstancedMesh) m.instanceMatrix.setUsage(T.DynamicDrawUsage)
   }
@@ -79,7 +83,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const groundAnchor = new V()
   const iceSheet = new T.Group()
   root.add(iceSheet)
-  iceSheet.add(floor, crystal)
+  iceSheet.add(floor, crystal, court)
   const lowMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const lowPower = matchMedia('(pointer: coarse)')
   const slot = (mesh: typeof array, index: number, w: number, h: number) => {
@@ -158,6 +162,13 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     sigil.position.z += 0.036
     sigil.quaternion.copy(orientation)
     sigil.scale.setScalar(0.28 + 0.16 * seal)
+    const dawn = ease(t, 0.08, 0.39) * (1 - ease(t, 0.54, 0.85))
+    show(halo, 0.76 * dawn, dawn)
+    halo.position.copy(pos).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
+    halo.position.y += 1.48
+    halo.position.add(line.set(0, 0, -0.49).applyQuaternion(orientation))
+    halo.quaternion.copy(orientation)
+    halo.scale.setScalar(1.23 + 0.77 * dawn)
     dusk.quaternion.copy(orientation)
     dusk.position.copy(camera.position).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
     const depth = base.distanceTo(camera.position) + 2.25
@@ -325,6 +336,25 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       mesh.scale.setScalar(0.55 + 0.58 * release + 0.16 * j)
     }
     const ice = landed ? fade : 0
+    // Studio Thiên Phạt. Split the falling rank around the hero blade.
+    // Each pair touches down later, following the ice front outwards.
+    show(court, landed ? ease(d, 0.052, 0.13) * (1 - ease(d, 0.36, 0.63)) : 0, 0.71)
+    if (court.visible) {
+      court.count = lowPower.matches ? 8 : 12
+      for (let i = 0; i < court.count; i++) {
+        const side = i % 2 ? 1 : -1
+        const k = Math.floor(i / 2)
+        const age = d - 0.022 * k
+        const fall = ease(age, 0.047, 0.164)
+        const retreat = ease(age, 0.32, 0.53)
+        const h = (1.48 + 0.28 * k + 0.43 * (k % 2)) * (1 - retreat)
+        const x = 1.02 + 0.43 * k
+        temp.position.set(side * (x + 0.35 * (1 - fall)), 0.035 + 4.8 * (1 - fall), -1.88 + 0.26 * k)
+        temp.rotation.set(-0.12, side * 0.29, -side * (0.13 + 0.037 * k))
+        slot(court, i, 0.068 * h, h)
+      }
+      court.instanceMatrix.needsUpdate = true
+    }
     show(splinters, landed ? 1 - ease(d, 0.071, 0.335) : 0)
     if (splinters.visible) {
       const push = 1 - Math.exp(-d * 10)
