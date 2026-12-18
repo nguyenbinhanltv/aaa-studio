@@ -1,6 +1,6 @@
 ---
 name: vesper-character-vfx
-description: Design, build, and review anime action RPG characters and ability VFX for Vesper. Use for Niji 7 concepts, Astra 6.3 turnarounds, Tripo or Meshy base models, refining imported GLBs in Blender, VRoid faces, hair, multi-view texture baking, rigs, acting, GLB export, Dreamina or offline motion previews, and Three.js or GLSL effects. Supports prompt-only requests, individual checkpoints, and targeted revisions.
+description: Design, build, and review anime action RPG characters and ability VFX for Vesper. Use for Niji 7 concepts, Astra 6.3 turnarounds, editable Blender heads or full figures from drawings and orbit videos, multi-angle likeness and expression checks, Tripo or Meshy base models, refining imported GLBs, VRoid faces, hair, multi-view texture baking, rigs, acting, GLB export, Dreamina or offline motion previews, and Three.js or GLSL effects. Supports prompt-only requests, individual checkpoints, and targeted revisions.
 ---
 
 # Vesper Character & VFX
@@ -15,6 +15,7 @@ description: Design, build, and review anime action RPG characters and ability V
 
 ## Choose the model source
 
+- For a new head or full figure from illustrations or turn video, start with [reference intake and multi-angle fitting](references/portrait-fit.md). Use the relevant diagnosis directly on revisions. For clip sampling, a procedural head study, Blender renders, overlays or camera-dependency tests use [portrait tools](references/portrait-tools.md).
 - For an existing character file or a request to start with Tripo or Meshy, use [Generated base to Blender master](references/generated-base.md). Start with the supplied file when available. Separate what the mesh controls from what the concept controls. Preserve approved proportions through expression edits, accessory work and texture projection.
 - For an original Blender build use [Modeling and export](references/model-export.md). When only a region needs replacement, work on that region and check it on the assembled figure.
 - Reuse existing approvals and the project's current division of work. A model handoff can end at a checked, editable rest pose. Leave assigned rig, animation and camera work to its owner.
@@ -39,6 +40,8 @@ Use this sequence by default. Keep approved stage names and numbering for ongoin
 | 8. Three.js and VFX | Synchronize states, clips, events, and anchors. Build the five effect layers. Test hits, misses, interruptions, and performance on target hardware. | Has the user separately approved replacing the playable character? |
 
 The four bold gates are defined in [quality checks](references/review.md). Do not pass one on part approvals alone.
+
+At 1, 2 and face lock, check both sides and an angle withheld from fitting. Keep the best editable candidate and compare the weakest view again after each change. Recheck affected views after skinning and export. Separate visual acceptance from technical results.
 
 For requested motion or VFX previews, use the available clip and renderer when possible. Produce one clean take and one matching VFX take per action, plus a beat sheet. If motion is missing, use Dreamina when available and requested or the [free Blender fallback](references/free-previs.md). Test facial controls early and check full-body acting after 7a.
 
