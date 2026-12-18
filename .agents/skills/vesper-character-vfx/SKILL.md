@@ -33,6 +33,8 @@ Use 00–15 for new work. Retain existing project labels and prior approvals usi
 
 ## Select references by task
 
+- Every step · [Identity locks, preview sheets and regression checks](references/production-tools.md). Check protected inputs and compare aligned views before presenting changes. A clean report still requires user approval.
+- 04–14 · [Production tools](references/production-tools.md) for landmark fitting, expression loops, hair guides, body and garment studies, evaluated mesh intersections, directional face shading and screen-size LOD selection. Use the relevant section only within the current approved scope.
 - 00–03 · [Concept, turnaround and Dreamina prompts](references/prompts.md), [portrait intake](references/portrait-fit.md), [imported base](references/generated-base.md)
 - 04–07, 09–11 and 13 · [Modeling, budgets, shading, rigging and export](references/model-export.md), [portrait tools](references/portrait-tools.md)
 - 08 · [Painted-view texture projection](references/texture-projection.md)

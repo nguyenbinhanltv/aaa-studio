@@ -8,6 +8,8 @@ Use the legacy column to read older records. A previous approval covers only the
 
 ## Loop for each decision
 
+Use the [production tools](production-tools.md) for reproducible comparisons when inputs are available. Preserve the approved source for each feature. For visual variants compare the reference, best and candidate at the same cameras, including a held-out angle. Investigate protected-input changes and regressions before sending a decision preview. If comparable plates or tools are missing, perform the manual review and state which measurements are unavailable.
+
 1. **Plan.** Read the current handoff and approval record. Identify the strongest reference per feature. State the test, the locked parts and what will be shown. Use fresh candidate paths without changing approved sources.
 2. **Produce and inspect.** Check the actual deliverable against the brief. Open the images, inspect the rendered model or watch the relevant motion. For documents test completeness, feasibility and contradictions. Match pose, camera, lighting, crop and scale for comparisons. Include the weakest region and a control view.
 3. **Correct and verify.** Prioritize identity, silhouette, motion and user complaints. Test one plausible cause, render or regenerate the affected evidence, compare against the best version and revert regressions. Retest protected regions. Repeat while a concrete improvement is feasible within scope. If the first result passes, perform a second independent check and record that no correction was needed. Never invent fixes.
