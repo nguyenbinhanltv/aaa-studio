@@ -1,4 +1,4 @@
-// Steps 04 and 10 of references/workflow.md: measures what an effect adds to the clean take, per layer of the spec.
+// Steps 10 and 19 of references/workflow.md: measures what an effect adds to the clean take, per layer of the spec.
 // Usage: node measure.mjs --spec spec.json --clean clean.mp4 --take take.mp4 --out take-measure.json
 //          [--target] [--mode add|diff] [--threshold 24] [--take-lead 0] [--clean-lead 0] [--width 320]
 // Both videos come from the camera recorded in the spec. --target says the take is the reference clip: it is retimed

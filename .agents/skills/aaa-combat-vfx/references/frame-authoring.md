@@ -1,6 +1,6 @@
 # Writing an effect as a function of the frame
 
-Use this at steps 05–09 of the [workflow](workflow.md). The effect takes a clip frame and an outcome and draws exactly that frame. It keeps no simulation state.
+Use this at steps 11–18 of the [workflow](workflow.md). The effect takes a clip frame and an outcome and draws exactly that frame. It keeps no simulation state.
 
 This buys four things at once: the effect lines up with the target by construction, any frame can be captured again for review, hit-stop and slow motion need no special case, and a skipped frame cannot drop or repeat a layer. The [sample](../assets/effect.sample.mjs) shows the whole contract in about a hundred lines; `scripts/seek-check.mjs` tests it.
 
@@ -20,7 +20,7 @@ fx.dispose()
 
 ## Characters with their own toolbox
 
-Some characters already draw every move as a function of the clip frame through a shared toolbox, with miss and cancel applied by the stage around it. Rin04 under `src/rin04/vfx/` is one. Write a new effect for such a character in that form, so step 12 is a one-line change. A character can have more than one form, such as hand-written move functions and data-driven layers: use the one the move's current effect has and name it in the brief. The rules of this page still hold: keys in frame numbers, no state carried between frames, particles in closed form. `seek-check.mjs` reads the `create` contract only. For a toolbox effect run the character's own VFX test instead and report that seek-check did not run.
+Some characters already draw every move as a function of the clip frame through a shared toolbox, with miss and cancel applied by the stage around it. Rin04 under `src/rin04/vfx/` is one. Write a new effect for such a character in that form, so step 21 is a one-line change. A character can have more than one form, such as hand-written move functions and data-driven layers: use the one the move's current effect has and name it in the brief. The rules of this page still hold: keys in frame numbers, no state carried between frames, particles in closed form. `seek-check.mjs` reads the `create` contract only. For a toolbox effect run the character's own VFX test instead and report that seek-check did not run.
 
 ## Key by frame number
 
@@ -56,7 +56,7 @@ Trails are the exception worth naming: a ribbon that follows a weapon is a funct
 - Compile programs by seeking to the hero frame and rendering once into a small target behind the loading screen, then seek back to 0.
 - Build everything in `create`. `seek` allocates nothing.
 
-## Checks before step 10
+## Checks before step 19
 
 - `node scripts/seek-check.mjs <module>` passes: revisiting a frame restores the same state, every matrix and uniform is finite, markers are in order, `dispose` leaves nothing attached.
 - Step with the review keys through every accent in both directions.

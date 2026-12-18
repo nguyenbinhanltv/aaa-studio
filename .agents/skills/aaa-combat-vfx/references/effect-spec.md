@@ -1,6 +1,6 @@
 # Effect spec
 
-One JSON file per effect, written at step 04 of the [workflow](workflow.md) and kept beside the effect. It is the single place for the numbers that tie the target, the clip and the real-time effect together. Start from the [sample](../assets/spec.sample.json) and check it with `node scripts/spec-check.mjs spec.json`.
+One JSON file per effect, written at step 10 of the [workflow](workflow.md) and kept beside the effect. It is the single place for the numbers that tie the target, the clip and the real-time effect together. Start from the [sample](../assets/spec.sample.json) and check it with `node scripts/spec-check.mjs spec.json`.
 
 All frame values are **clip frames** of the approved animation at `fps`. The target clip has its own frame rate; `reference.map` converts.
 

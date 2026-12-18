@@ -1,4 +1,4 @@
 interface:
   display_name: "AAA Combat VFX"
   short_description: "Research, design, build and review Three.js combat VFX"
-  default_prompt: "Use $aaa-combat-vfx to produce one combat effect through its 13-step workflow, one approved step at a time, or to study, design and review combat VFX against gameplay cues."
+  default_prompt: "Use $aaa-combat-vfx to produce one combat effect through its 22-step workflow, one approved step at a time, or to study, design and review combat VFX against gameplay cues."

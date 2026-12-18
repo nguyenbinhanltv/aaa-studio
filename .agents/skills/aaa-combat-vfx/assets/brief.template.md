@@ -53,13 +53,13 @@ The targets known now: frame rate and the device it will be measured on. Draw ca
 
 The three to five clip frames to capture as stills, and the two cameras.
 
-## Tool choice
+## Provisional tool choice, confirm at 04
 
 Use the [source table](../references/vfx-sources.md). Name the live technique, procedural-only constraint if any, local alternative, primary failure and acceptance test. Mark unverified capabilities.
 
 ## Reference plan (R1 only)
 
-The approved still and clip tools, local or hosted, per [generated reference](../references/generated-reference.md), the number of outputs per round and the expected cost or quota. List files leaving the machine, provider, settings, unit rate, total and approval status. Wait for specific permission before each upload or generation.
+The proposed still and clip tools, local or hosted, per [generated reference](../references/generated-reference.md), the number of outputs per round and the expected cost or quota. List files leaving the machine, provider, settings, unit rate, total and approval status. Wait for specific permission before each upload or generation.
 
 ## Open questions
 

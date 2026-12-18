@@ -1,4 +1,4 @@
-// Step 10 of references/workflow.md: the split movie (target left, real-time right), the accent sheet and the error table.
+// Step 19 of references/workflow.md: the split movie (target left, real-time right), the accent sheet and the error table.
 // Usage: node compare.mjs --spec spec.json --ref ref.mp4 --take take.mp4 --out <dir>
 //          [--measure take-measure.json] [--take-lead 0] [--height 540] [--dry-run]
 //        node compare.mjs --spec spec.json --measure take-measure.json --out <dir>      table only, for a spec without a target

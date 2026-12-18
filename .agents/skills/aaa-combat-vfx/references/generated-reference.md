@@ -1,6 +1,6 @@
 # Generated references: keyframes, then a clip
 
-Use this for route R1 of the [workflow](workflow.md), steps 01–03. The aim is a target clip that already has the game's camera, the character's scale and the move's own timing, so nothing has to be guessed later.
+Use this for route R1 of the [workflow](workflow.md), steps 01, 07 and 08. The aim is a target clip that already has the game's camera, the character's scale and the move's own timing, so nothing has to be guessed later.
 
 ## Why paint over the clean take
 
@@ -20,14 +20,14 @@ bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs
 ```
 
 - It runs the game headless and muted on its own port, plays the move twice with the character's effect layer off and on, and writes both passes **indexed by clip frame**: video frame n is clip frame n. Ticks held by hit-stop are dropped and listed in `capture.json`.
-- It writes `clean.mp4`, `pose-<frame>.png`, `camera.json` with the camera of every frame, and the effect pass. `--take-name old` names that pass `old.mp4` at step 01, when it shows the effect already in the game. At step 10 use `--pass take` for `take.mp4`.
+- It writes `clean.mp4`, `pose-<frame>.png`, `camera.json` with the camera of every frame, and the effect pass. `--take-name old` names that pass `old.mp4` at step 01, when it shows the effect already in the game. At step 19 use `--pass take` for `take.mp4`.
 - `capture.json` holds draw calls and triangles for every pass name captured into the folder. The difference between a pass and `clean` is the effect's share for `baseline.md`. A headless run gives no usable frame time.
 - `--design "x,y,z,tx,ty,tz,fov"` takes the pictures from a fixed world camera and prefixes every file with `design-`. The target stands at z = -1.6 and the character at `distance` in front of it. This view is drawn without the stage's screen effects such as dimming.
 - It fails when the two passes do not play the same frames, since then the effect layer changes the game's timing.
 - The clean pass still shows the game's own hit feedback on the target. That feedback is not part of the character's effect layer.
 - Characters and moves come from `assets/capture.json`: the scene object that holds the effect layer, the fight values to set before the move and the key to press. Add an entry for a new move there. Pass `--config` for a private copy.
 
-## 02 · Keyframes
+## 07 · Keyframes
 
 Choose a [tool for the current step](vfx-sources.md). Paint over each locked still locally or request an edit with the still as the first reference. Use the following prompt only for generation.
 
@@ -40,7 +40,7 @@ Choose a [tool for the current step](vfx-sources.md). Paint over each locked sti
 
 Record in `keys.md` the route, model, prompt, references and the reason each variant was kept or rejected.
 
-## 03 · Reference clip
+## 08 · Reference clip
 
 For manual R1, composite the approved drawings over the clean take at its exact frame rate and inspect each accent. For generated R1 prefer one clip for the whole action when the model supports the inputs: supply `clean.mp4` as the motion reference and the approved keyframes as image references. Use a first-and-last-frame segment only where the stretch between two keyframes is at least as long as the route's shortest clip. Video routes have a shortest duration, often four seconds, that can exceed the action. Then let the clip hold its last pose, never ask for slow motion, and record the pairs of clip frame and video frame in `reference.map`.
 
@@ -55,7 +55,7 @@ Record in `ref.md` the route, model, duration, frame rate, segments, the clip-fr
 
 ## Routes on this machine
 
-Check the [tool alternatives](vfx-sources.md) at step 00. The following are optional candidates only if installed and available.
+Check the [tool alternatives](vfx-sources.md) at step 04. The following are optional candidates only if installed and available.
 
 - **Image.** The Antigravity CLI (`agy`) through the `generate2dmedia` skill of agent-sprite-forge. Its capability check lists the routes that work and its ledger records what was spent.
 - **Video.** Dreamina through the `dreamina-canvas-cli` skill: `dreamina-canvas auth account --format json` for membership and credits, `dreamina-canvas model ls --type video` for models, modes and durations.

@@ -1,4 +1,4 @@
-// Steps 01 and 10 of references/workflow.md: plays one move in the game twice, effects off and on, and writes both takes
+// Steps 01 and 19 of references/workflow.md: plays one move in the game twice, effects off and on, and writes both takes
 // indexed by clip frame (video frame n is clip frame n; ticks held by hit-stop are dropped and listed).
 // Usage, from the project root, under the test lock:
 //   bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character rin04 --move E --out work/vfx-ref/rin04/e

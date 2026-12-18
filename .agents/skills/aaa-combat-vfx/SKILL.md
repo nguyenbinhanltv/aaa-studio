@@ -9,7 +9,7 @@ Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved mo
 
 ## Production contract
 
-For production, revisions and handoff of an effect, read the [13-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Use the [tool choices and consent rules](references/vfx-sources.md) for each effect. Before every upload, generation, quota use or paid operation, show the inputs, destination, quantity and cost, ask for explicit permission and stop. Never retry automatically. Apply this rule over any shorter examples below.
+For production, revisions and handoff of an effect, read the [22-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Use the [tool choices and consent rules](references/vfx-sources.md) for each effect. Before every upload, generation, quota use or paid operation, show the inputs, destination, quantity and cost, ask for explicit permission and stop. Never retry automatically. Apply this rule over any shorter examples below.
 
 For skill maintenance, questions and research, deliver the requested material without starting effect production.
 
@@ -35,19 +35,12 @@ State what the player should see first, where it happens and when it stops being
 
 ## Standard workflow
 
-Steps 00–12: brief, clean take, keyframes, reference clip, breakdown, blockout, material motion, particles, light and post, outcomes, compare, performance, integration. Choose the reference route in the brief: R1 generated reference, R2 supplied footage, R3 no reference. A change to an effect already in the game is a revision with one preview and one approval. The [workflow](references/workflow.md) lists each step's files and required preview.
+Use [the matrix](references/workflow.md) for the active decision. A narrow revision uses its single-preview path. Keep the kit authoritative throughout.
 
-- 00–03 settle the target cheaply. Fill the [brief](assets/brief.template.md), take the clean and effect passes with [capture](scripts/capture.mjs), paint the effect over its key poses and join the approved keyframes into a clip, per [generated reference](references/generated-reference.md). Generated frames never enter the game.
-- 04 writes the [effect spec](references/effect-spec.md). [spec-check](scripts/spec-check.mjs) and [measure](scripts/measure.mjs) supply the checks and numbers.
-- 05–09 build the effect as a function of the clip frame per [frame authoring](references/frame-authoring.md). [seek-check](scripts/seek-check.mjs) must pass, or the character's own VFX test when the effect uses the character's toolbox.
-- 10–12 [compare](scripts/compare.mjs) with the target, measure cost and integrate per [verification](references/verification.md). Contact frames always come from the move's kit.
-
-Within the steps:
-
-1. At 00 and 04 mark anticipation, motion, confirmed impact, secondary detail and dissipation against the approved action. For each selected layer specify owner, trigger, clock, space, end condition and reduced-cost equivalent. Distinguish misses, blocks and cancels.
-2. At 05 block an unlit silhouette at gameplay distance and confirm boundaries. Add material motion at 06, then particles at 07, then optional post effects at 08. Never hide weak targeting with a flash.
-3. For an actual preview deliver a matched clean and VFX take plus a beat sheet. For timing traces run the [audit](scripts/audit.mjs) using the [sample format](assets/trace.json). For a plan only, describe the tests without claiming a render.
-4. At 09 and 11 test interruptions, repeated casts, target loss, frame skips, crowded scenes and restoration. Report actual device, clocks, effect cost and untested conditions. Keep game tests silent and clean up opened tabs and servers.
+- 00–04 approve [brief](assets/brief.template.md), [clean take](scripts/capture.mjs), evidence, identity and tools. Choose R1 new reference, R2 supplied footage or R3 no reference.
+- 05–10 approve silhouette and color, [keyframes and clip](references/generated-reference.md) for R1 only, then layers and [timeline](references/effect-spec.md). Validate with [spec-check](scripts/spec-check.mjs).
+- 11–18 use [frame authoring](references/frame-authoring.md) for geometry, masks, shader, motion, particles, environment, light and outcomes. Check seek, interruption, target loss and overlap with [event audit](scripts/audit.mjs).
+- 19–21 [compare](scripts/compare.mjs), profile and integrate with separate permission per [verification](references/verification.md). Keep game tests silent and close all started tabs and servers.
 
 ## Look up techniques as needed
 

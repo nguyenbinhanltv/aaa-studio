@@ -1,8 +1,8 @@
 # Choose tools for one combat effect
 
-At [step 00](workflow.md) decide two things separately. What evidence will define the look? What will generate the live pixels? Preserve a source the user already picked. Otherwise show up to three viable combinations in Vietnamese, including a no-upload path. Recommend one by the hardest constraint. Record the decision in the [brief](../assets/brief.template.md). For a scoped revision retain the approved route and change only the failing layer.
+At [step 04](workflow.md) decide two things separately. What evidence will define the look? What will generate the live pixels? Preserve a source the user already picked. Otherwise show up to three viable combinations in Vietnamese, including a no-upload path. Recommend one by the hardest constraint. Record the decision in the [brief](../assets/brief.template.md). For a scoped revision retain the approved route and change only the failing layer.
 
-## Reference options for 01–03
+## Reference options for 01 and 07–08
 
 R1 needs an edited still and a timed clip. A manually painted sequence over the approved clean take counts. R2 uses approved footage. R3 uses the brief and event table, with no target movie. Never invent a reference map for R3.
 
@@ -17,7 +17,7 @@ R1 needs an edited still and a timed clip. A manually painted sequence over the 
 
 These are operator recipes. Check actual access, licenses, versions, hardware and export rights. Treat fal.ai as an optional host only after checking the specific model and input contract. Do not infer a video-editing API from the existence of image generation. No automatic service integration is implied.
 
-## Build options for 04–09
+## Build options for 09–18
 
 Keep generated clips, light extractions and the clean plate outside rendering. For procedural-only work use native geometry, analytic fields and procedural noise. Keep other tools as studies. For separately authorized authored assets, record original source, rights, units, color interpretation, channel layout, memory and fallback in the spec.
 
