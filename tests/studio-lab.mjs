@@ -233,6 +233,26 @@ try {
     }
   }
 
+  // ---- Loop 7: replay check ----
+  if (want('replay')) {
+    report.replay = []
+    for (const [id, fx] of [['rin', 'E'], ['rin', 'dodge'], ['rin', 'F'], ['qing', 'E'], ['qing', 'heavy'], ['qing', 'R']]) {
+      await choose(id)
+      const r = await page.evaluate(([fx]) => window.__studio.replay.check(fx, 45), [fx])
+      assert(r, `${id} ${fx}: no such entry`)
+      say(id, fx, JSON.stringify(r))
+      // The control: a held frame nearly matches itself, so the capture and the hold work. What still moves in a
+      // held frame runs on real time (a shader clock): that is the noise floor the two runs are judged against.
+      for (const s of r.still) assert(s.changed < 0.02, `${id} ${fx}: the held frame changes by itself ${JSON.stringify(s)}`)
+      assert(!(await page.evaluate(() => window.__studio.replay.fixed())), 'fixed steps left on')
+      const floor = Math.max(...r.still.map((s) => s.changed))
+      const same = r.runs.changed <= 2 * floor + 0.002
+      report.replay.push({ item: id, ...r, floor, same })
+    }
+    // Rin's E replays the same: the check can say yes (the others are findings, STUDIO_LOOP_LOG.md loop 7).
+    assert(report.replay.find((r) => r.item === 'rin' && r.id === 'E').same, 'Rin E is not the same twice')
+  }
+
   assert.deepEqual(errors, [])
   fs.writeFileSync(path.join(outDir, 'studio-lab.json'), JSON.stringify(report, null, 1))
   say('studio-lab passed:', Object.keys(report).join(', '), '->', path.join(outDir, 'studio-lab.json'))

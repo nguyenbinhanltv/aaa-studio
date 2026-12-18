@@ -1,0 +1,89 @@
+// The studio's replay check: does a move look the same every time it is played? In fixed-step mode each drawn frame
+// moves the game by exactly 1/60 s, whatever the real frame took; after `frames` steps the game holds still and the
+// picture is captured (downscaled). Two runs of the same move are compared pixel by pixel. What differs comes from
+// randomness or real-time clocks in the effects, or from the camera still settling.
+// Plan: STUDIO_PLAN.md, loop 7.
+const STEP = 1 / 60;
+const W = 320,
+  H = 180;
+
+export interface Frame {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+export interface Difference {
+  /** Mean absolute difference over all channels, 0..255. */
+  mean: number;
+  /** Share of pixels where any channel differs by more than 8/255. */
+  changed: number;
+}
+
+export function studioReplay(canvas: HTMLCanvasElement) {
+  // Steps left before the game holds still; null: real time.
+  let left: number | null = null;
+  let reached: (() => void) | null = null;
+  const small = document.createElement("canvas");
+  small.width = W;
+  small.height = H;
+  const g = small.getContext("2d", { willReadFrequently: true })!;
+
+  /** Called once a frame before the game moves, with the real time; returns the time to move by. */
+  function step(raw: number) {
+    if (left === null) return raw;
+    if (left > 0) {
+      left--;
+      if (!left) queueMicrotask(() => reached?.());
+      return STEP;
+    }
+    return 0;
+  }
+  const frames = (n: number) => new Promise<void>((r) => {
+    const go = () => (n-- > 0 ? requestAnimationFrame(go) : r());
+    go();
+  });
+  /** The picture on the canvas now, at 320x180. */
+  async function grab(): Promise<Frame> {
+    await frames(2);
+    g.drawImage(canvas, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H);
+    return { width: W, height: H, data: d.data };
+  }
+  /** Start fixed steps now, `start()` the move, and capture the picture after `n` steps. Real time again after. */
+  async function capture(start: () => void, n: number, settle = 30): Promise<{ frame: Frame; still: Difference }> {
+    left = n;
+    const done = new Promise<void>((r) => (reached = r));
+    start();
+    await done;
+    reached = null;
+    // Held still: let the studio camera settle on the frozen pose before the picture.
+    await frames(settle);
+    const frame = await grab();
+    // The control: the same held frame a moment later must match itself.
+    await frames(10);
+    const still = compare(frame, await grab());
+    left = null;
+    return { frame, still };
+  }
+  function compare(a: Frame, b: Frame): Difference {
+    let sum = 0,
+      changed = 0;
+    for (let i = 0; i < a.data.length; i += 4) {
+      const d = [0, 1, 2].map((c) => Math.abs(a.data[i + c] - b.data[i + c]));
+      sum += d[0] + d[1] + d[2];
+      if (Math.max(...d) > 8) changed++;
+    }
+    const px = a.data.length / 4;
+    return { mean: +(sum / (px * 3)).toFixed(3), changed: +(changed / px).toFixed(4) };
+  }
+  return {
+    step,
+    capture,
+    grab,
+    compare,
+    /** Fixed steps are on. */
+    get fixed() {
+      return left !== null;
+    },
+  };
+}

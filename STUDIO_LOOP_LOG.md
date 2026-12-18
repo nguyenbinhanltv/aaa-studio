@@ -69,3 +69,15 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Verified:** type-check, dead code; `node tests/studio-lab.mjs work/studio-lab shader` (22 s): 2.6 s into Xiao's R, 302 shader materials, 21 visible, 22 with `uProgress`; `uProgress` of "Xiao · Thiên Sương Vạn Kiếm#4" held at 0.4321 reads 0.4321 after the game's frames; saved as a preset, released, loaded back to 0.4321; preset removed and nothing left held. Screenshot `work/studio-lab/shots/shader.jpg`.
 - **Debt:** materials patched with `onBeforeCompile` (most of the built-in-material effects) keep their uniforms in closures and are not listed. Vector uniforms are listed but not editable. Preset keys depend on scene order when two materials share a name (`#2`, `#3`).
 - **Status:** passed.
+
+## Loop 7: replay check (VFX Studio)
+
+- **Goal:** know whether a move looks the same every time, so a before/after comparison of an effect means something.
+- **Changed:** `src/studio/replay.ts`: a fixed-step mode (each drawn frame moves the game exactly 1/60 s through the studio's existing per-frame hook, then holds still after N steps), a 320×180 capture of the canvas, and a pixel comparison (mean difference, share of pixels off by more than 8/255). The held frame is captured twice as a control: what moves in a held frame runs on real time and sets the noise floor. `window.__studio.replay.check(entry, frames)` plays the entry twice.
+- **Verified:** type-check, dead code; `node tests/studio-lab.mjs work/studio-lab replay` (40 s): every control under 2 % changed, fixed steps off afterwards, Rin's E judged the same twice.
+- **Numbers (45 steps in, share of pixels changed between two runs / noise floor):** Rin E 0.07 % / 0.05 %, Rin dodge 0.06 % / 0, Xiao R 0.4 % / 0, Xiao heavy 1.4 % / 0.5 %, Xiao E 5.4 % / 0.6 %, Rin F 52.9 % / 0.03 %.
+- **Found:**
+  - Rin's F (Khai Thực) does not start from the same state twice: the first run opens her 12 s eclipse, so the next run of any entry within 12 s starts inside it. `runFx` promises "every entry starts from the same stance", and `host.settle()` does not end the eclipse. Pairs after the first still differ on about 6 % of pixels.
+  - Xiao's E differs on 5.4 % between runs and her held frames drift (0.6 %): some of her effects read a real-time clock or random numbers. Candidates for a seeded random or the game's scaled clock, so that slow motion, hit-stop and notes freeze them too.
+- **Debt:** the camera is judged after 30 held frames of settling; a camera that has not settled shows up as difference. The capture reads the canvas after the frame is shown (`drawImage` of the WebGL canvas), which Chrome supports; other browsers may return a blank frame.
+- **Status:** passed.

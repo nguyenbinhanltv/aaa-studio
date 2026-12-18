@@ -19,6 +19,7 @@ import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
 import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
+import { studioReplay } from "./replay";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -212,7 +213,10 @@ export function mount(host: StudioHost) {
   let tl: ReturnType<typeof timeline> | null = null;
   let markKey = "";
   let shownSpeed = 1;
+  // Fixed steps for the replay check (src/studio/replay.ts): set up before the shell, used from the first frame.
+  const replay = studioReplay(host.canvas);
   function each(raw: number) {
+    raw = replay.step(raw);
     tl?.frame();
     if (tl && tl.speed !== shownSpeed) {
       // The rows' ½ and ¼ follow the bar's.
@@ -654,6 +658,17 @@ export function mount(host: StudioHost) {
     measuring = true;
     void measureAll().finally(() => (measuring = false));
   });
+  /** Play one entry twice in fixed steps and compare the pictures `frames` steps in. */
+  async function replayCheck(id: string, frames = 45) {
+    const f = fxOf().find((x) => x.id === id);
+    if (!f) return null;
+    looped = null;
+    const one = () => replay.capture(() => void runFx(f), frames);
+    const a = await one();
+    await new Promise((r) => setTimeout(r, 1500));
+    const b = await one();
+    return { id, frames, runs: replay.compare(a.frame, b.frame), still: [a.still, b.still] };
+  }
   perf.button("Xóa", "Xóa bảng số đo", () => perf.clear());
   perf.button("Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
   function drawFx() {
@@ -913,6 +928,7 @@ export function mount(host: StudioHost) {
       rig,
       motion,
       shader,
+      replay: { check: replayCheck, fixed: () => replay.fixed },
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
