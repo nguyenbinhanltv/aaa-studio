@@ -31,7 +31,7 @@ node tests/golden-eclipse.mjs
 | `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests (the name is older than Rin04) |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tools/test/modes.mjs` | Old bookmarks (`?rin=classic`, `?kit=classic`) |
+| `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 
