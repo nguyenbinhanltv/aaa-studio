@@ -189,6 +189,11 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
   // scaled to how far it has to go (at least the pair's fade time, at most MAX). Root, hips and legs
   // share one time so the feet do not slide against the hips.
   const RATE = 15, SLIDE = 2.4, MAX = 0.28
+  // Into a rest pose (Idle_*) she turns back from wherever a move left her facing (Stringblade_4 ends
+  // 120 degrees round), and at RATE that whipped her hips at 1400 deg/s (040-turn): there she turns at
+  // REST_RATE, over up to REST_MAX.
+  const REST_RATE = 7, REST_MAX = 0.45
+  let maxT = MAX
   const nodes = new Set<T.Object3D>()
   for (const c of gltf.animations)
     for (const tr of c.tracks) {
@@ -266,7 +271,7 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     list.forEach((o, i) => { pureQ[i].copy(o.quaternion); pureP[i].copy(o.position) })
     if (sword) { pureS.copy(sword.scale); pureSP.copy(sword.position); pureSQ.copy(sword.quaternion) }
     const switching = switchBase >= 0 && primed && !snap
-    const ease = !!sword && !!socket && (switching || age + Math.max(dt, 0) < MAX)
+    const ease = !!sword && !!socket && (switching || age + Math.max(dt, 0) < maxT)
     if (ease) {
       model.updateMatrixWorld(true)
       pureSock.copy(socket!.matrixWorld)
@@ -275,13 +280,18 @@ export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<
     root.updateMatrix()
     toRig()
     if (switching) {
+      let lead = 0, leadClip = ''
+      for (const { to } of pairs) { const w = to.getEffectiveWeight(); if (w > lead) { lead = w; leadClip = to.getClip().name } }
+      const rest = leadClip.startsWith('Idle')
+      const rate = rest ? REST_RATE : RATE
+      maxT = rest ? REST_MAX : MAX
       let legT = 0
       list.forEach((o, i) => {
         const q = offQ[i].copy(o.quaternion).invert().premultiply(shownQ[i])
         if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w)
         offP[i].subVectors(shownP[i], o.position)
-        const tq = (2 * Math.acos(Math.min(1, q.w))) / RATE, tp = offP[i].length() / SLIDE
-        offT[i] = T.MathUtils.clamp(Math.max(tq, tp), switchBase, MAX)
+        const tq = (2 * Math.acos(Math.min(1, q.w))) / rate, tp = offP[i].length() / SLIDE
+        offT[i] = T.MathUtils.clamp(Math.max(tq, tp), switchBase, maxT)
         if (legs[i]) legT = Math.max(legT, offT[i])
       })
       list.forEach((_, i) => { if (legs[i]) offT[i] = legT })
