@@ -38,6 +38,11 @@
  * No allocation per frame.
  */
 import * as T from 'three'
+import type { PierceShape } from './qingvfx'
+
+// Xiao 058: hit star shapes from the kit (work/xiao-kit/kit.json, measured on xiao.mp4).
+const A1_STAR: PierceShape = { starW: 0.35, rays: 1, rayN: 6, lenLo: 0.3, lenHi: 0.45, spike: 1, spikeAng: Math.PI / 2 }
+const A3_STAR: PierceShape = { rays: 1, rayN: 16, lenLo: 0.3, lenHi: 0.55, spike: 1, spikeAng: Math.PI / 4 }
 
 const V = T.Vector3
 const MAX = 48
@@ -95,7 +100,7 @@ type Blade = {
   h: number
 }
 
-type Effects = { spawnPierce(at: T.Vector3, size?: number, rays?: number): void; handOver?(): void }
+type Effects = { spawnPierce(at: T.Vector3, size?: number, shape?: PierceShape): void; handOver?(): void }
 type Source = { small?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null; anchor?: T.Object3D | null }
 
 const CRYSTAL = `
@@ -738,9 +743,9 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
   }
 
   /** A thrust: a line of light from her through the target, and a burst on it. */
-  // star: the burst's size. Xiao 057: the kit's A1 star is 0.65 H tip to tip; size 0.9 drew ~0.55 H (its rays
-  // pass a quarter of full brightness out to 0.63 of the radius, at scale ~0.94 x size while brightest).
-  function pierce(from: T.Vector3, to: T.Vector3, alt: number, star = 1.06) {
+  // star: the burst's size. Xiao 057/058: the kit's A1 star is 0.65 H tip to tip, one long upright ray and six
+  // short ones (A1_STAR); size 0.77 draws that (work/rin-xiao-loop/xiao/058-star-shape/extent.py).
+  function pierce(from: T.Vector3, to: T.Vector3, alt: number, star = 0.77) {
     const l = lines[lineCursor++ % lines.length]
     l.t = 0
     // Xiao 055: as long and as lasting as xiao.mp4's A1 line (it crosses the screen from behind her, about
@@ -753,7 +758,7 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
     l.b.copy(to).setY(Math.max(0.9, to.y)).addScaledVector(tdir, 1.8)
     l.width.value = 0.34
     l.mesh.visible = true
-    fx.spawnPierce(a.copy(to).setY(Math.max(0.9, to.y)), star)
+    fx.spawnPierce(a.copy(to).setY(Math.max(0.9, to.y)), star, A1_STAR)
   }
 
   /** What a landed hit adds, by move. */
@@ -766,10 +771,11 @@ export function qingSwarm(scene: T.Scene, fx: Effects, src: Source) {
     } else if (kind === 'ascend' && target) {
       // Xiao 057: in xiao.mp4 E2 (19.17 s) each cut sends a thin line across the screen through the target and
       // leaves a star the kit gives as 0.83 H, like A1's; the game drew only its arc cut.
-      pierce(hero, target, alt, 1.35)
+      pierce(hero, target, alt, 0.99) // 0.83 H
     } else if (kind === 'ground' && stage === 3 && target) {
-      // Xiao 056: A3's burst of long rays where it lands, ~1.6 H across at its brightest (scale ~1.0 x 1.6 x 1.75 m).
-      fx.spawnPierce(a.copy(target).setY(Math.max(0.9, target.y)), 1.6, 1)
+      // Xiao 056/058: A3's burst of long rays where it lands, 1.57 H tip to tip along one diagonal ray about twice
+      // as long as the others (A3_STAR, size 1.86).
+      fx.spawnPierce(a.copy(target).setY(Math.max(0.9, target.y)), 1.86, A3_STAR)
     } else if (kind === 'air') {
       ring(a.copy(hero).setY(1.2 + alt), 1.75, stage === 1 ? 0.22 : -0.3, heroYaw() + (stage === 1 ? 0.3 : -0.4))
     }
