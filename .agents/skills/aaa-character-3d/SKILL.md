@@ -1,9 +1,9 @@
 ---
-name: vesper-character-vfx
+name: aaa-character-3d
 description: Design, build, and review anime action RPG characters and ability VFX for Vesper. Use for Niji 7 concepts, Astra 6.3 turnarounds, editable Blender heads or full figures from drawings and orbit videos, multi-angle likeness and expression checks, Tripo or Meshy base models, refining imported GLBs, VRoid faces, hair, multi-view texture baking, rigs, acting, GLB export, Dreamina or offline motion previews, and Three.js or GLSL effects. Supports prompt-only requests, individual checkpoints, and targeted revisions.
 ---
 
-# Vesper Character & VFX
+# AAA Character 3D
 
 ## Choose the scope
 

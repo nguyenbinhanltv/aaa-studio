@@ -7,7 +7,7 @@ This is an independent reference implementation. Research sources below explain 
 From the repository root in PowerShell, choose a new output filename. The build refuses to overwrite an existing HTML. No server, model, network request or game audio is needed. Open the generated HTML locally. The source HTML alone is an unbundled shell.
 
 ```powershell
-$lib = ".agents/skills/vesper-combat-vfx/assets/library"
+$lib = ".agents/skills/aaa-combat-vfx/assets/library"
 node "$lib/build.mjs" "$env:TEMP/vesper-orbit.html"
 node "$lib/qa.mjs"
 ```

@@ -7,7 +7,7 @@ The [official collection](https://00gamedevs.com/en/) supplies the original effe
 From the repository root, choose a fresh output path. Use Node, esbuild and a single Three.js installation. Tests use playwright-core and installed Chrome. No development server is needed.
 
 ```powershell
-$lib = ".agents/skills/vesper-combat-vfx/assets/library"
+$lib = ".agents/skills/aaa-combat-vfx/assets/library"
 node "$lib/gallery-build.mjs" "$env:TEMP/Vesper-Atlas-03.html"
 node "$lib/gallery-test.mjs"
 ```

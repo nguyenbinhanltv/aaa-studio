@@ -24,7 +24,7 @@ Keep one approved source per feature, one stable camera set per comparison and a
 Run from the project root with Python, Pillow and NumPy. Omit lock only for a baseline. Point it to the last user-approved evidence for the same identity. For a first comparison use a real baseline candidate as best and disclose that there is no approved prior model. For text-only decisions set text_only to true, fingerprint the controlling brief and present the actual document.
 
 ```powershell
-$s = '.agents/skills/vesper-character-vfx/scripts'
+$s = '.agents/skills/aaa-character-3d/scripts'
 python "$s/review_pack.py" spec.json review
 ```
 

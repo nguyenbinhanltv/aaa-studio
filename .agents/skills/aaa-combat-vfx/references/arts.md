@@ -7,7 +7,7 @@ All six families use original geometry and procedural material code. No 00GameDe
 Use the repository root with the [lab dependencies](library.md). Choose a new file path. Pass an empty capture directory as an optional argument to the test. The existing lab still builds when the final arts argument is omitted.
 
 ```powershell
-$lib = ".agents/skills/vesper-combat-vfx/assets/library"
+$lib = ".agents/skills/aaa-combat-vfx/assets/library"
 node "$lib/build.mjs" "$env:TEMP/Luc-Thuc-04.html" arts
 node "$lib/arts-test.mjs"
 ```

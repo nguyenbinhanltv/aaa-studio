@@ -37,7 +37,7 @@ function studioRoute(): Plugin {
   let outDir = ''
   const atlasPage = 'studio/00gamedevs.html'
   async function atlas() {
-    const builder = resolve('.agents/skills/vesper-combat-vfx/assets/library/gallery-build.mjs')
+    const builder = resolve('.agents/skills/aaa-combat-vfx/assets/library/gallery-build.mjs')
     const { gallery } = await import(pathToFileURL(builder).href)
     return gallery()
   }

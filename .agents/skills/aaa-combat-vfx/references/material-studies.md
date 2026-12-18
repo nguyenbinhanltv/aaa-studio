@@ -57,7 +57,7 @@ Copy any retained transforms before reusing them. Keep damage, hit confirmation 
 From the project root use a fresh HTML output path. No running server or paid service is needed.
 
 ```powershell
-$d = ".agents/skills/vesper-combat-vfx/assets/library/materials"
+$d = ".agents/skills/aaa-combat-vfx/assets/library/materials"
 node "$d/build.mjs" "$env:TEMP/Vesper-Materials.html"
 node "$d/check.mjs"
 ```

@@ -5,7 +5,7 @@
 From the project root run the synthetic trace and regression checks.
 
 ```powershell
-$d = ".agents/skills/vesper-combat-vfx"
+$d = ".agents/skills/aaa-combat-vfx"
 node "$d/scripts/audit.mjs" "$d/assets/trace.json"
 node "$d/scripts/test.mjs"
 ```

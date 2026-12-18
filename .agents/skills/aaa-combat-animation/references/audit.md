@@ -18,13 +18,13 @@ Create a config in a scratch folder. Replace the example labels and intervals wi
 PowerShell from the project root, using a fresh output path.
 
 ```powershell
-$s = ".agents/skills/vesper-combat-animation/scripts"
+$s = ".agents/skills/aaa-combat-animation/scripts"
 $rows = node "$s/sample-glb.mjs" candidate.glb config.json
 if ($LASTEXITCODE -ne 0) { throw "Sampling failed" }
 [IO.File]::WriteAllText((Join-Path $PWD 'take.json'), $rows)
 node "$s/trace.mjs" take.json
 ```
 
-For a smoke test run `node .agents/skills/vesper-combat-animation/scripts/test-sampling.mjs`. This creates and removes synthetic fixtures only.
+For a smoke test run `node .agents/skills/aaa-combat-animation/scripts/test-sampling.mjs`. This creates and removes synthetic fixtures only.
 
 The last sample is the exact clip end even for looping animations. Read timestamps from the trace. A short final interval can distort per-frame differences. Check loop seams separately by sampling the next cycle. Rerun suspicious sweeps at higher sampling rates. STEP changes can show an arbitrarily high apparent speed as sample spacing shrinks. The [trace metrics](mechanics.md) report sample indices, not source key numbers. A static in-place foot can slide after gameplay travel is added. Never claim in-game foot lock from this tool alone.

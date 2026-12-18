@@ -1,11 +1,11 @@
 ---
-name: vesper-combat-vfx
+name: aaa-combat-vfx
 description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
 ---
 
-# Vesper combat VFX
+# AAA Combat VFX
 
-Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill](../vesper-character-vfx/SKILL.md). Follow its current approvals, [socket and playback rules](../vesper-character-vfx/references/motion-vfx.md) and [review gates](../vesper-character-vfx/references/review.md). Use [combat animation](../vesper-combat-animation/SKILL.md) when investigating or changing action timing or choreography. For internet-only research use external evidence and avoid project analysis.
+Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill](../aaa-character-3d/SKILL.md). Follow its current approvals, [socket and playback rules](../aaa-character-3d/references/motion-vfx.md) and [review gates](../aaa-character-3d/references/review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) when investigating or changing action timing or choreography. For internet-only research use external evidence and avoid project analysis.
 
 ## Start with the player's decision
 

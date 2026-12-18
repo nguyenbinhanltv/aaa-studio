@@ -36,7 +36,7 @@ The experiments below are proposed tests for Blender and Three.js. The reference
 
 ## Trace contract
 
-Run `node .agents/skills/vesper-combat-animation/scripts/trace.mjs take.json`. Supply a JSON array sampled from one continuous take. Example synthetic input follows.
+Run `node .agents/skills/aaa-combat-animation/scripts/trace.mjs take.json`. Supply a JSON array sampled from one continuous take. Example synthetic input follows.
 
 ```json
 [

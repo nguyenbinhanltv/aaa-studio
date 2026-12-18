@@ -2,11 +2,11 @@
 
 ## Character and skill VFX
 
-For anime character design, modeling, animation or ability VFX, use the project skill [`$vesper-character-vfx`](.agents/skills/vesper-character-vfx/SKILL.md). Follow the requested stage and the user's latest approvals.
+For anime character design, modeling, animation or ability VFX, use the project skill [`$aaa-character-3d`](.agents/skills/aaa-character-3d/SKILL.md). Follow the requested stage and the user's latest approvals.
 
-For Vesper combat movesets, attack choreography, combo transitions or combat animation timing, also use [`$vesper-combat-animation`](.agents/skills/vesper-combat-animation/SKILL.md).
+For Vesper combat movesets, attack choreography, combo transitions or combat animation timing, also use [`$aaa-combat-animation`](.agents/skills/aaa-combat-animation/SKILL.md).
 
-For Vesper ability effects, weapon trails, impacts, cinematic VFX or combat effect performance, also use [`$vesper-combat-vfx`](.agents/skills/vesper-combat-vfx/SKILL.md).
+For Vesper ability effects, weapon trails, impacts, cinematic VFX or combat effect performance, also use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md).
 
 ## Keep the game silent while testing
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "AAA Combat VFX"
+  short_description: "Research, design and critique Three.js combat VFX"
+  default_prompt: "Use $aaa-combat-vfx to study combat VFX from external sources, derive an original visual direction and test its readability against gameplay cues."

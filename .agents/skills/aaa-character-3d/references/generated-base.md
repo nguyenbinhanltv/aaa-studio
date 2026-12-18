@@ -24,7 +24,7 @@ Prefer an editable high-detail source with textures and UVs. Request a rest pose
 From the repository root, run the read-only [GLB inventory](../scripts/glb_inventory.py) on a local GLB.
 
 ```powershell
-python -B .agents/skills/vesper-character-vfx/scripts/glb_inventory.py "path/to/character.glb"
+python -B .agents/skills/aaa-character-3d/scripts/glb_inventory.py "path/to/character.glb"
 ```
 
 This reads declarations and hashes the file. It counts primitives once per mesh definition, including stored LODs, regardless of scene instances. Check actual scale, active scene, textures, normals, topology, UVs and deformation in Blender. Use the same Blender checks for other formats. Do not follow external resource links automatically.

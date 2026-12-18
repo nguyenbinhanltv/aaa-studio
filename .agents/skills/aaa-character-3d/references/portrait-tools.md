@@ -52,7 +52,7 @@ The generator uses numeric sections and local facial relief, painted mesh colors
 & $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P "$acs/scripts/review.py" -- "$run/check" --tilt --expressions
 & $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P "$acs/scripts/review.py" -- "$run/orbit" --only-orbit --orbit 192 --size 640 --samples 8
 python "$acs/scripts/studio.py" viewer "$run/orbit" "$run/view" --fps 24 --movie
-& $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P .agents/skills/vesper-character-vfx/scripts/orbit_check.py -- --mesh Face --center 0 0 0
+& $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P .agents/skills/aaa-character-3d/scripts/orbit_check.py -- --mesh Face --center 0 0 0
 ```
 
 - For another model, omit --expressions and provide --center X Y Z and --span S in world units to both review calls. Use --offset for a different front, --frame for a fixed pose, or --audit-only for dependency inspection. Check review.json for invalid drivers and unpacked paths. Confirm external paths resolve. Diagnostic orthographic Cycles output may differ from production shaders. Verify actual lighting and exported runtime separately.
