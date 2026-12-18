@@ -190,13 +190,15 @@ export async function loadRin04() {
   // Rin 035: any take, while she turns fast (the game's face-the-target warp, up to 180 deg in 3-10 frames): a planted
   // foot holds where it is and pivots instead of sweeping round her at up to 9 m/s. Once seen, the turn lock lasts for
   // that take until each foot's plant ends (the clip lifts it), so the foot catches up while it is off the floor.
-  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5 };
+  // Rin 037: in a turn, a foot pulled past `stepAt` steps (lifted `lift`, over `stepT`, one foot at a time) to where the
+  // pose has it now, instead of being dragged along the floor (dragged at `reach` only while the other foot steps).
+  const feet = { on: true, reach: 0.25, fade: 4 / 60, turn: true, rate: 1.5, step: true, stepAt: 0.12, stepT: 6 / 60, lift: 0.09 };
   scene.userData.footLock = feet;
   let turnKey = "", lastYaw = NaN;
   const yawFw = new T.Vector3();
   const legs = (["L", "R"] as const).map((s) => {
     const up = joint(`J_Bip_${s}_UpperLeg`), low = joint(`J_Bip_${s}_LowerLeg`), foot = joint(`J_Bip_${s}_Foot`);
-    return { name: `Socket_Foot_${s}`, sock: joint(`Socket_Foot_${s}`), bones: [up, low, foot], base: [up, low, foot].map((b) => b.quaternion.clone()), left: [up, low, foot].map((b) => b.quaternion.clone()), anchor: new T.Vector3(), held: false, w: 0 };
+    return { name: `Socket_Foot_${s}`, sock: joint(`Socket_Foot_${s}`), bones: [up, low, foot], base: [up, low, foot].map((b) => b.quaternion.clone()), left: [up, low, foot].map((b) => b.quaternion.clone()), anchor: new T.Vector3(), from: new T.Vector3(), step: 0, held: false, w: 0 };
   });
   const plants = new Map<string, boolean[][]>();
   function plantsOf(take: Take) {
@@ -247,12 +249,22 @@ export async function loadRin04() {
       if (down && !leg.held) leg.anchor.copy(lfS);
       leg.held = down;
       const far = Math.hypot(lfS.x - leg.anchor.x, lfS.z - leg.anchor.z);
-      if (down && far > feet.reach) leg.anchor.sub(lfS).multiplyScalar(feet.reach / far).add(lfS);
+      let lift = 0;
+      if (!down) leg.step = 0;
+      if (leg.step > 0) {
+        leg.step = Math.max(0, leg.step - dt / feet.stepT);
+        const u = 1 - leg.step, e = u * u * (3 - 2 * u);
+        leg.anchor.set(leg.from.x + (lfS.x - leg.from.x) * e, 0, leg.from.z + (lfS.z - leg.from.z) * e);
+        lift = feet.lift * Math.sin(Math.PI * u);
+      } else if (down && feet.step && turnKey === key && far > feet.stepAt && !legs.some((o) => o.step > 0)) {
+        leg.from.copy(leg.anchor);
+        leg.step = 1;
+      } else if (down && far > feet.reach) leg.anchor.sub(lfS).multiplyScalar(feet.reach / far).add(lfS);
       if (dt > 0) leg.w = T.MathUtils.clamp(leg.w + ((down ? 1 : -1) * dt) / feet.fade, 0, 1);
       if (leg.w > 0) {
         const [up, low, foot] = leg.bones;
         // the ankle moves by the socket's offset to the anchor (x/z only: the clip keeps its height)
-        lfT.set(leg.anchor.x - lfS.x, 0, leg.anchor.z - lfS.z).multiplyScalar(leg.w);
+        lfT.set(leg.anchor.x - lfS.x, lift, leg.anchor.z - lfS.z).multiplyScalar(leg.w);
         up.getWorldPosition(lfH);
         low.getWorldPosition(lfK);
         foot.getWorldPosition(lfA);
