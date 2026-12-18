@@ -44,22 +44,22 @@
    ],
    "vfxTrigger": [
     {
-     "t": 0.285714,
-     "kind": "smear"
-    },
-    {
-     "t": 0.301953,
+     "t": 0.171429,
      "kind": "guqin",
      "params": {
       "pitch": 1.0
      }
     },
     {
-     "t": 0.321,
+     "t": 0.190476,
      "kind": "slash",
      "params": {
       "heavy": false
      }
+    },
+    {
+     "t": 0.285714,
+     "kind": "smear"
     }
    ],
    "footLocks": [
@@ -422,14 +422,14 @@
    ],
    "vfxTrigger": [
     {
-     "t": 0.255,
+     "t": 0.142857,
      "kind": "slash",
      "params": {
       "heavy": false
      }
     },
     {
-     "t": 0.287245,
+     "t": 0.175102,
      "kind": "guqin",
      "params": {
       "pitch": 1.125
@@ -860,14 +860,14 @@
    ],
    "vfxTrigger": [
     {
-     "t": 0.175,
+     "t": 0.122807,
      "kind": "slash",
      "params": {
       "heavy": false
      }
     },
     {
-     "t": 0.199561,
+     "t": 0.147368,
      "kind": "guqin",
      "params": {
       "pitch": 1.5
