@@ -1,3 +1,4 @@
 interface:
   display_name: "AAA Character 3D"
-  short_description: "Build anime characters and VFX, refine Tripo or Meshy models"
+  short_description: "Design, model and texture anime characters for static 3D delivery"
+  default_prompt: "Use $aaa-character-3d to design a 3D anime character and show the current step for approval."

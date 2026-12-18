@@ -16,7 +16,7 @@ Keep one approved source per feature, one stable camera set per comparison and a
   "max_iou_drop":0.005,
   "self_review":"Far lash touched the cheek at 45 degrees.",
   "correction":"Wrapped outer lash around the temple.",
-  "retest":"Checked both profiles, 35/45/55 degrees and half blink.",
+  "retest":"Checked both profiles, 35/45/55 degrees and the neutral gaze.",
   "limits":"Back lighting untested."
 }
 ```
@@ -62,9 +62,9 @@ Matrices are illustrative local XYZ1 to top-left pixel affine maps. Obtain real 
 
 The solver stacks weighted observations per vertex, requires three independent spatial constraints and excludes held-out cameras from the solve. It interpolates displacements with a compact radial kernel, limits them with the vertex group and maximum offset, and warps corresponding shape keys. Check reported weighted pixel RMS on every view. Reject poor unseen-view performance, folds, damaged expressions and unexpected neutral changes. Reopen, inspect the full turn and test protected areas. If cameras are unreliable, return to section fitting. Automatic landmark detection is outside this solver.
 
-### 04 · Expression topology
+### 04 · Static facial topology
 
-[Form study](../scripts/form_study.py) generates only requested study components. Coordinates are fractions of standing height, +Z up, front −Y. Supply features as a list of objects with name and rings. Trace the inner aperture then at least two surrounding contours on the fitted surface. Sample the same even count of points per loop, at least eight. Start at one corner, reach the opposite corner halfway around and return along the lower edge. Keep corners aligned across rings. The script generates quad strips and a Close shape key with fixed corners and partial falloff. Test at 0, 0.5 and 1. Inspect lash contact and lip seal. For asymmetric blinks split controls manually. Bridge the outer loop on a copy, preserve mouth cavity and eyeball clearance, reroute poles away from folds and retest existing morphs. This creates local patches, not automatic whole-head retopology.
+[Form study](../scripts/form_study.py) generates only requested study components. Coordinates are fractions of standing height, +Z up, front −Y. Supply features as a list of objects with name and rings. Trace the inner aperture and two or more surrounding loops. Sample an equal even count of at least eight per loop. Align corners and preserve upper and lower contours. The generator makes static quad strips. Bridge the outer boundary on a copy, preserve mouth cavity and eye clearance, and reroute poles away from folds. Check both profile and diagonal views.
 
 ### 05 · Hair construction
 
@@ -82,15 +82,15 @@ Design each group in profile and rear silhouette first. Set roots on the scalp, 
 
 Height is in meters. Shoulders and hips are full width fractions. This generates a segmented standing blockout including a head proxy, torso, limbs, hands, separate fingers and feet. Use target measurements, compare knees and elbows as well as width, then refine anatomical transitions manually on a copy. Keep the approved head. The proxy has no deformation rig.
 
-For a separate garment study add a cloth field such as `{"gaps":[0.01,0.025],"simulate":true}` to the body specification. This example builds waist-pinned skirt shells, collision modifiers on torso, legs and inner fabric, self-contact and thickness after drape. Use increasing positive offsets. Match world scale before adjusting contact distance. Check initial intersections before playback. Simulate consecutively from the cache start, preview settling and actual bend or spin motions, then inspect hems and inside faces. Raise substeps for tunneling. Reduce excessive contact distances for floating layers. Rebuild stale caches after changes. Transfer the setup selectively to the actual garment. Bake or author a runtime equivalent separately.
+For layered garments add `"cloth":{"gaps":[0.01,0.025]}` to a body study. Use increasing positive fractions of height. Inspect the separate shells and hem thickness in section, front, profile and low-angle views. Adjust clearances and panel shape before handing off. No dynamics are added.
 
-### 05–13 · Contact and regression checks
+### 05–11 · Static contact checks
 
 ```json
 {"frames":[1,2,3],"pairs":[["Fringe.L","Face"],["Skirt.0","Skirt.1"],["Skirt.0","Skirt.0"]]}
 ```
 
-[Contact check](../scripts/contact_check.py) compares evaluated world triangles using bounding volume hierarchies. Same-object pairs skip triangles sharing vertices. Supply contiguous frames for live cloth or use a verified bake. Check count and sample triangle pairs per frame. Inspect first contact and adjacent frames, distinguish seams and intended attachments from defects, correct weights, rest clearance or simulation settings and rerun. Indices belong to evaluated geometry at that frame. A zero count cannot rule out containment, close clearances or contact between frames. Recheck after LOD reduction and export.
+[Contact check](../scripts/contact_check.py) compares evaluated world triangles. Specify the approved neutral frame. Inspect reported triangle pairs for overlaps, intended joins and intersections. Same-object pairs skip triangles sharing vertices. Zero intersections cannot rule out containment. Repeat on LODs and the static export.
 
 ## 09 · Directional anime face shading
 
@@ -98,7 +98,7 @@ Use [face-light.glsl](../assets/face-light.glsl) in a WebGL2 fragment shader. Lo
 
 Paint an unlit data texture with Three.js NoColorSpace. R/G store the largest normalized azimuth still lit for negative/positive lateral light. Paint larger values where light should persist through the turn. Match the two channels near the nose. B controls fringe occlusion and A permits rim. Start with softness 0.01 and fringeStrength 0.5. Tune around the eye sockets with outlines and bloom disabled. The shader filters the threshold using screen derivatives, blends overhead illumination across the pole and attenuates the shadow-side rim with a mask. Tone-map and encode once downstream. Test left, right, front, top and back plus rotating the head independently. If an overhead shadow sticks to moving bangs, update the occlusion input or replace it with a projected fringe mask. Do not treat a fixed texture as dynamic occlusion.
 
-## 11 and 14 · Adaptive level selection
+## 10 · LOD geometry and preview
 
 For reduction trials use [LOD study](../scripts/lod_study.py) on a saved copy. Example input for the synthetic study is `{"parts":["HeadProxy","Lid","Torso","Skirt.0"],"keep":["Torso"],"ratios":[0.55,0.25]}`.
 
@@ -116,7 +116,7 @@ const choose = screenLOD([closeRoot, playRoot, farRoot], [700, 180], 0.12);
 const result = choose(camera, worldBounds, renderer.getDrawingBufferSize(size).y);
 ```
 
-Use a world-space enclosing sphere for all poses and levels, including long hair and accessories. Cull offscreen characters separately. The selector uses vertical projection scale, pixel height and nearest sphere depth for perspective, or projection scale alone for orthographic. Hysteresis avoids rapid switching near thresholds. Keep animation time, skeleton and morph controls synchronized. Visibility alone cannot reduce all CPU animation costs. Measure GPU time, draw calls and silhouette changes on target hardware. The helper chooses prepared meshes. It does not generate or install them.
+Use one world-space enclosing sphere for all levels including hair and props. Inspect the selected copy at several camera distances. The selector uses vertical projection scale, pixel height and sphere depth with hysteresis. It only toggles preview visibility. Keep all runtime changes outside this workflow.
 
 ## Reproduce isolated checks
 
@@ -127,4 +127,4 @@ python -B "$s/check_studies.py" $b (Join-Path $env:TEMP ([guid]::NewGuid()))
 node "$s/check_render.mjs"
 ```
 
-The tests exercise synthetic input changes, one-point held-out fitting, insufficient angles, shape-key persistence, assembly, contact and two cloth frames, shader response and LOD transitions. They cannot establish likeness, art quality, real combat stability or FPS.
+The tests exercise synthetic input changes, one-point held-out fitting, insufficient angles, static geometry persistence, assembly and layered garment clearance, shader response and LOD transitions. They cannot establish likeness, art quality, real combat stability or FPS.

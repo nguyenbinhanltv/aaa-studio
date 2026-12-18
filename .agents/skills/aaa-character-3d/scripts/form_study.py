@@ -98,41 +98,16 @@ def feature(spec):
     obj = loft(spec["name"],rings)
     if obj.data.polygons[0].normal.y > 0:
         obj.data.flip_normals()
-    obj.shape_key_add(name="Basis")
-    key = obj.shape_key_add(name="Close")
-    for row, strength in enumerate((1.0,.45)):
-        for i in range(1,n//2):
-            a,b = key.data[row*n+i],key.data[row*n+n-i]
-            seam = (a.co+b.co)*.5
-            a.co = a.co.lerp(seam,strength)
-            b.co = b.co.lerp(seam,strength)
     return obj
 
 
 def cloth(cfg):
     if not cfg["gaps"] or any(a >= b for a,b in zip([0]+cfg["gaps"],cfg["gaps"])):
         raise ValueError("Provide strictly increasing positive layer offsets")
-    if cfg.get("simulate"):
-        for name in ("Torso","Leg.L","Leg.R"):
-            body_part = bpy.data.objects[name]
-            body_part.modifiers.new("Body contact","COLLISION")
-            body_part.collision.thickness_outer = .003
     count = 32
     for j, gap in enumerate(cfg["gaps"]):
         outer = loft("Skirt."+str(j),[section(0,.33+.23*u,.137-.046*u+gap,
                      .105-.035*u+gap,count=count) for u in [i/16 for i in range(17)]])
-        group = outer.vertex_groups.new(name="Waist")
-        group.add(list(range(16*count,17*count)),1.0,"REPLACE")
-        if cfg.get("simulate"):
-            mod = outer.modifiers.new("Drape","CLOTH")
-            mod.settings.vertex_group_mass = group.name
-            mod.settings.quality = 8
-            mod.collision_settings.use_self_collision = True
-            mod.collision_settings.distance_min = .003
-            mod.collision_settings.self_distance_min = .003
-            if j < len(cfg["gaps"])-1:
-                outer.modifiers.new("Inner contact","COLLISION")
-                outer.collision.thickness_outer = .003
         outer.modifiers.new("Hem","SOLIDIFY").thickness = .0015
 
 
@@ -151,6 +126,8 @@ if __name__ == "__main__":
     for part in data.get("locks", []):
         lock(part)
     if "cloth" in data:
+        if data["cloth"].get("simulate"):
+            raise ValueError("Build static shells first. Use aaa-combat-animation for drape.")
         cloth(data["cloth"])
     height = float(data.get("height",1.7))
     if height <= 0 or not bpy.context.scene.objects:
@@ -158,9 +135,5 @@ if __name__ == "__main__":
     for obj in bpy.context.scene.objects:
         for v in obj.data.vertices:
             v.co *= height
-        if obj.data.shape_keys:
-            for key in obj.data.shape_keys.key_blocks:
-                for point in key.data:
-                    point.co *= height
         obj.data.update()
     bpy.ops.wm.save_as_mainfile(filepath=str(dest))

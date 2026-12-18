@@ -1,6 +1,6 @@
 # Acting, clip sets, and secondary motion
 
-Use this at step 12 (legacy 7c), after the rig passes the range-of-motion gate. For combat timing and events, see [motion and VFX](motion-vfx.md).
+Use this for character acting, after the rig passes the range-of-motion gate. For combat timing and events, see [motion and VFX](../../aaa-combat-vfx/references/motion-vfx.md).
 
 ## Write performance rules first
 

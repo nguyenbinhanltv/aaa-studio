@@ -17,7 +17,7 @@ Check for unique names and missing sockets after compression. Cache references a
 
 Use AnimationMixer with a state machine. Start with 100–150 ms locomotion blends and 30–80 ms attack or dodge transitions. Tune for weight transfer, ground contact, and input response. Synchronize foot phases across speed changes. Check for pose pops and delayed controls.
 
-Use the active motion range from the approved take, whether it came from Dreamina or the [free Blender preview](free-previs.md). Exclude the lead-in and trailing holds. In the example below, duration is in seconds, time is normalized to 0–1, and hitstopMs is in milliseconds. Substitute approved timing and adapt to the target schema during integration.
+Use the active motion range from the approved take, whether it came from Dreamina or the [free Blender preview](../../aaa-combat-animation/references/free-previs.md). Exclude the lead-in and trailing holds. In the example below, duration is in seconds, time is normalized to 0–1, and hitstopMs is in milliseconds. Substitute approved timing and adapt to the target schema during integration.
 
 ```json
 {
@@ -43,7 +43,7 @@ Use the active motion range from the approved take, whether it came from Dreamin
 - An impact window defines when contact can occur. Trigger hit-stop, impact feedback, and contact sounds on gameplay confirmation. Give each hit its own ID in multi-hit actions. Close active windows and invalidate pending events on cancellation or state changes.
 - Give one system ownership of hit-stop. Try 50–80 ms on primary hits and tune by rhythm and weight. If testing a 0.05 time scale, avoid slowing the gameplay clock, mixer, or effects twice. Count down the hold in real time. Decide which effects freeze with the pose and which flashes or camera motions continue.
 
-- Start and end each one-shot on frame 1 of the shared idle, including hair and cloth, so clips join in any order. Split held actions into in, loop, and out. Record each exception with its blend time. See [acting](acting.md) for secondary-motion checks.
+- Start and end each one-shot on frame 1 of the shared idle, including hair and cloth, so clips join in any order. Split held actions into in, loop, and out. Record each exception with its blend time. See [acting](../../aaa-combat-animation/references/acting.md) for secondary-motion checks.
 
 ## Five visual layers
 
@@ -55,4 +55,4 @@ Use the active motion range from the approved take, whether it came from Dreamin
 | Secondary detail | Choose Points, InstancedMesh, flipbooks, or GPU particles according to load. Cap particles and prioritize the primary layers under pressure. |
 | Dissipation | Control dissolve, Fresnel, and fade timing. Return resources to their pools at the end of their lifetime. |
 
-Use selective bloom, distortion, subtle shake, and chromatic aberration where useful. Keep the face, target, and gameplay cues legible. Reuse vectors, matrices, typed arrays, geometry, and materials. Avoid allocations in hot update loops. Track draw calls, fill rate, overdraw, and memory across repeated activations. Follow the [review checklist](review.md).
+Use selective bloom, distortion, subtle shake, and chromatic aberration where useful. Keep the face, target, and gameplay cues legible. Reuse vectors, matrices, typed arrays, geometry, and materials. Avoid allocations in hot update loops. Track draw calls, fill rate, overdraw, and memory across repeated activations. Follow the [effect review](effect-review.md).

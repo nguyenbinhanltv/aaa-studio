@@ -1,6 +1,6 @@
 # Advanced character rigging · checkpoint 7a
 
-Use the [character review gates](../../aaa-character-3d/references/review.md) and [corrective workflow](continuity.md). The tests below isolate causes before a skeleton change.
+Use the [rig review gates](delivery.md) and [corrective workflow](continuity.md). The tests below isolate causes before a skeleton change.
 
 ## Separate the authoring rig from runtime deformation
 

@@ -1,12 +1,12 @@
 # Rules for agents working in this folder
 
-## Character and skill VFX
+## Character design, animation and effects
 
-For anime character design, modeling, animation or ability VFX, use the project skill [`$aaa-character-3d`](.agents/skills/aaa-character-3d/SKILL.md). Follow the requested stage and the user's latest approvals.
+For character design, modeling, materials, static LODs and rest-pose model export, use [`$aaa-character-3d`](.agents/skills/aaa-character-3d/SKILL.md). Respect the current stage and user approvals.
 
-For Vesper combat movesets, attack choreography, combo transitions or combat animation timing, also use [`$aaa-combat-animation`](.agents/skills/aaa-combat-animation/SKILL.md).
+For rigging, skinning, facial controls, acting, animation, movesets, transitions and animated export, use [`$aaa-combat-animation`](.agents/skills/aaa-combat-animation/SKILL.md).
 
-For Vesper ability effects, weapon trails, impacts, cinematic VFX or combat effect performance, also use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md).
+For ability effects, weapon trails, impacts, cinematic VFX and effect performance, use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md). For mixed requests, use each skill only for its assigned work. Preserve approved handoffs.
 
 ## Keep the game silent while testing
 

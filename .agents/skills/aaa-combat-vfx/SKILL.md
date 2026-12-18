@@ -5,7 +5,7 @@ description: Research, design, build and review original anime ability VFX for V
 
 # AAA Combat VFX
 
-Respond in Vietnamese. Read AGENTS.md, SESSION-STATE.md and the [character skill](../aaa-character-3d/SKILL.md). Follow its current approvals, [socket and playback rules](../aaa-character-3d/references/motion-vfx.md) and [review gates](../aaa-character-3d/references/review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) when investigating or changing action timing or choreography. For internet-only research use external evidence and avoid project analysis.
+Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved model and motion handoffs. Follow the [socket and playback rules](references/motion-vfx.md) and [effect review](references/effect-review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) for action timing, rigging or choreography. For internet-only research use external evidence and avoid project analysis.
 
 ## Start with the player's decision
 

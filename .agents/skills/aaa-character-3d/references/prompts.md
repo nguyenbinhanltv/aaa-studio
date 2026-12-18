@@ -1,4 +1,4 @@
-# Concept and previsualization prompts
+# Concept and character reference prompts
 
 Fill in the bracketed fields from the brief. Write generation prompts in English and explain selection criteria in the user's language unless they ask otherwise. Reuse the same identity paragraph and approved reference across views. These templates describe desired results without assuming service-specific syntax.
 
@@ -27,19 +27,3 @@ Use separate sheets for details that would crowd the turnaround.
 - Show the face from the front, side, and three-quarter angle. Keep the camera and scale fixed across an expression sheet of 8–12 poses.
 - Show hair layers and the back with hair lifted and outer panels removed. Include lining, accessories, props, and isolated emissive areas.
 - Compare horizontal body landmarks. Correct any view that swaps sides or changes the costume. Record decisions about occluded details.
-
-## 3 · Motion references
-
-Use a 3–5 second shot per action. Keep the same viewing direction, scale, and starting position in both takes. Set gameplay duration from the beat sheet. Name actions by intent and map input keys separately.
-
-If Dreamina is unavailable or the user wants a free option, use the [offline Blender workflow](free-previs.md). For a planning-only request, deliver a filled shot brief and pose table. If the user specifically requests Dreamina prompts, supply them even without service access.
-
-### Dreamina clean motion take
-
-> [Identity]. One continuous 3–5 second full-body reference shot of [single action]. Fixed eye-level [side or three-quarter] camera, even studio lighting, visible floor and both feet. Begin in [pose], shift weight onto [support foot], reach [key pose] at [beat], settle into [recovery pose]. Keep hands, feet, props and cloth in frame. No cuts, zoom, shake, effects, trails, motion blur or speed ramp.
-
-### Dreamina VFX take
-
-> Use the same action, pose landmarks, duration and framing as the clean take. [Element and shape language]. Show a readable anticipation at [beat], a directional trail following [anchor], a brief focal accent at [beat], secondary fragments and a controlled fade by [beat]. Preserve the face, body silhouette and ground cues. Keep the camera steady for comparison.
-
-Create a separate cinematic variant only if needed. For idle and run cycles, match the first and last poses and track the planted foot. Group actions as needed into locomotion, dodges, combos, aerial moves, abilities, reactions, and transformations. Record key poses, timing, support foot, travel direction, anchors, combo or cancel windows, and VFX per beat.

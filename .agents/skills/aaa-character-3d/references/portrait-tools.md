@@ -44,17 +44,17 @@ $model = "$run/study.blend"
 & $bin -b --factory-startup --disable-autoexec --python-exit-code 11 -P "$acs/scripts/portrait.py" -- $model --profile "$acs/assets/copper.json"
 ```
 
-The generator uses numeric sections and local facial relief, painted mesh colors, layered eyes, tapered strokes and a two-bone bust. It cannot estimate identity automatically. The embedded Design.json records starting settings. Editing that text alone does not rebuild geometry. Test float controls Blink.L, Blink.R, Smile, Talk, Gaze and LookUp on Portrait Controls. For imported models use existing controls instead.
+Use only the neutral mesh as a starting study. Preserve any embedded controls untouched. Design.json records the starting parameters. Editing that text alone does not regenerate the geometry.
 
 ## Verify in fresh processes
 
 ```powershell
-& $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P "$acs/scripts/review.py" -- "$run/check" --tilt --expressions
+& $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P "$acs/scripts/review.py" -- "$run/check" --tilt
 & $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P "$acs/scripts/review.py" -- "$run/orbit" --only-orbit --orbit 192 --size 640 --samples 8
 python "$acs/scripts/studio.py" viewer "$run/orbit" "$run/view" --fps 24 --movie
 & $bin -b --factory-startup --disable-autoexec $model --python-exit-code 11 -P .agents/skills/aaa-character-3d/scripts/orbit_check.py -- --mesh Face --center 0 0 0
 ```
 
-- For another model, omit --expressions and provide --center X Y Z and --span S in world units to both review calls. Use --offset for a different front, --frame for a fixed pose, or --audit-only for dependency inspection. Check review.json for invalid drivers and unpacked paths. Confirm external paths resolve. Diagnostic orthographic Cycles output may differ from production shaders. Verify actual lighting and exported runtime separately.
+- For another model provide --center X Y Z and --span S in world units to both review calls. Use --offset for a different front, --frame for a fixed pose, or --audit-only for dependency inspection. Check review.json for invalid drivers and unpacked paths. Confirm external paths resolve. Diagnostic orthographic Cycles output may differ from production shaders. Verify actual lighting and exported runtime separately.
 - The orbit example produces eight seconds at 24 fps. Viewer and movie play rendered frames. Verify continuity separately from pose animation.
 - For orbit_check replace Face and origin with the actual mesh names and head pivot. Use a static unparented active camera, horizontally offset, and fixed pose. The check rotates around world Z, compares evaluated world vertices by index and object matrices with the initial state, then restores the camera in memory. It saves nothing. The default 1e-5 tolerance applies to scene-unit distances and matrix elements. Inspect each deviation for vertex reordering, adaptive modifiers or deliberate corrections before editing. Test intentional correctives disabled first. A clean check only covers sampled geometry at the current frame.

@@ -49,7 +49,7 @@ angles = [math.tau*i/16 for i in range(16)]
 rings = [[[.02*s*math.cos(t),-.065,.94+.009*s*math.sin(t)] for t in angles] for s in [1,1.3,1.7]]
 study = dict(height=1.7,body={},features=[dict(name="Lid",rings=rings)],
              locks=[dict(name="Fringe",path=[[0,0,1],[.02,-.07,.97],[.05,-.04,.88]],
-                         widths=[.01,.016,.001],twist=25)],cloth=dict(gaps=[.01,.025],simulate=True))
+                         widths=[.01,.016,.001],twist=25)],cloth=dict(gaps=[.01,.025]))
 master = root/"study.blend"
 background("-P",base/"form_study.py","--",save("study.json",study),master)
 pairs = [["HeadProxy","Foot.L"],["Torso","Leg.L"],["Lid","Lid"],["Skirt.0","Skirt.1"]]
@@ -74,10 +74,10 @@ assert len(lines)==3 and lines[2]["holdout"] and all(r["before_px"]>1 and r["aft
 verify = """import bpy
 m=bpy.data.objects['Lid'].data
 assert len(m.polygons)==32 and m.polygons[0].normal.y < 0
-assert all(abs(k.data[0].co.x-.036)<1e-6 for k in m.shape_keys.key_blocks)
+assert m.shape_keys is None and abs(m.vertices[0].co.x-.036)<1e-6
 assert len(bpy.data.objects['Fringe'].data.vertices)==36
 assert sum(o.name.startswith(('Finger','Thumb')) for o in bpy.context.scene.objects)==10
-assert bpy.data.objects['Skirt.0'].modifiers['Drape'].settings.vertex_group_mass=='Waist'
+assert [m.type for m in bpy.data.objects['Skirt.0'].modifiers]==['SOLIDIFY']
 print('REOPENED')"""
 assert "REOPENED" in background(root/"fit.blend","--python-expr",verify)
 levels = dict(parts=["HeadProxy","Lid","Torso","Skirt.0"],keep=["Torso"])
