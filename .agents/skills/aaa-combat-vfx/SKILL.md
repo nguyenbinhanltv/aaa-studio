@@ -11,7 +11,7 @@ Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved mo
 
 For production, revisions and handoff of an effect, read the [22-step workflow](references/workflow.md) first. Work on the current requested step and effect only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step.** Preserve approved inputs. A script that passes never grants approval. Use the [tool choices and consent rules](references/vfx-sources.md) for each effect. Before every upload, generation, quota use or paid operation, show the inputs, destination, quantity and cost, ask for explicit permission and stop. Never retry automatically. Apply this rule over any shorter examples below.
 
-For skill maintenance, questions and research, deliver the requested material without starting effect production.
+For skill maintenance, questions and research, deliver the requested material without starting effect production. For isolated maintenance checks use [verification](references/verification.md).
 
 ## Start with the player's decision
 
@@ -42,39 +42,15 @@ Use [the matrix](references/workflow.md) for the active decision. A narrow revis
 - 11–18 use [frame authoring](references/frame-authoring.md) for geometry, masks, shader, motion, particles, environment, light and outcomes. Check seek, interruption, target loss and overlap with [event audit](scripts/audit.mjs).
 - 19–21 [compare](scripts/compare.mjs), profile and integrate with separate permission per [verification](references/verification.md). Keep game tests silent and close all started tabs and servers.
 
-## Look up techniques as needed
+## Production modules
 
-- If the silhouette changes with draw order, compare [crossing layers](references/crossing-layers.md) and [guarded refraction](references/refraction-guard.md). Disable temporal history first.
-- For animated textures, check [tile isolation](references/atlas-isolation.md) before [motion interpolation](references/flipbook-warp.md). Add [six-way smoke lighting](references/six-way-smoke.md) only for directional response.
-- For angular glyphs, forks, uneven ground or spinning shards, use [seal distances](references/seal-distance.md), [branch timing](references/branch-timing.md), [ground breaks](references/ground-breaks.md) or [rigid fracture](references/rigid-fragments.md).
-- For unexplained frame spikes use [GPU cost attribution](references/gpu-attribution.md). Identify the limiting pass before lowering quality.
+Read the row matching the immediate decision. IDs are capabilities, distinct from workflow steps and historical Studio exercises. Start with [P0–P2 techniques 01–40 and library index](references/techniques.md) for a specific rendering symptom.
 
-For flickering diagonal highlights, camera zoom or ghost trails, use [motion filtering](references/motion-filtering.md). Isolate spatial coverage, motion during exposure and stale history before choosing a filter.
-
-For twisting energy ribbons, uneven spline spacing, closed-loop seams or disappearing thin highlights, use [swept ribbon geometry](references/swept-ribbons.md). Preserve authored weapon roll when two blade anchors already define the width.
-
-For particles on animated skin, crystal breakage, uneven emission or recall toward moving targets, use [surface attachment and release](references/particle-release.md). Identify when ownership changes from the animated surface to independent world motion. Test a direction reversal and a paused release before adding particle count.
-
-For moving weapon infusions, flow maps, cylindrical seams or looping energy, use [surface flow](references/surface-flow.md). Separate the single readable charge front from repeating interior pigment. Check the attachment, motion direction and UV seam independently.
-
-For 3D vortices, hollow shields, effects that flatten during orbit or mist intersecting scenery, use [shape, parallax and soft contact](references/volume-contact.md). Choose geometry by the closest permitted camera view. Freeze the effect and orbit before changing shader detail. Keep gameplay boundaries independent of decorative depth fading.
-
-For washed-out colors, lost silhouettes, emissive shaders or bloom, use [color and bloom](references/color-bloom.md). Compare a fixed pose over dark and light backgrounds with bloom disabled first. Check the colored body, perimeter and spill onto protected features separately.
-
-For weight at contact, hit stop, parries, surface response or chained damage, use [impact direction](references/impact-direction.md). Separate the receiving surface, confirmed outcome and clock for each layer. Compare the same swing across outcomes before adjusting brightness.
-
-For sword trails, combo overlap or strokes that feel weightless, start with [strike flow](references/strike-flow.md). Check the weapon path, pigment flow and decay separately. Compare the fastest follow-up before judging a single swing. Keep the active danger cue visible when retiring decorative layers.
-
-The priorities describe study order. Use the cheapest option that preserves the intended cue. The list is not a layer count.
-
-- [P0 · 01–15](references/foundation.md) — stylized materials, UV motion and distortion, dissolve, Fresnel, gradients, noise, slash geometry, ribbon, flipbook, particles, events, impact, timing and hierarchy.
-- [P1 · 16–30](references/advanced.md) — GPU particles, curl, fields, SDF, refraction, distortion, depth, soft particles, decals, bloom, radial blur, ghosts, lightning, waves and camera.
-- [P2 · 31–40](references/cinematic.md) — shafts, fog, raymarching, domains, fracture, disintegration, history, fluid simulation, grading and compositing.
-
-- [Library](references/library.md), [six combat families](references/arts.md), [Eclipse](references/eclipse.md), [00GameDevs atlas](references/atlas.md). Check each export's license and manifest before reuse.
-- [Shader and object studies](references/material-studies.md) for 00GameDevs materials, isolated shader comparisons, native Three.js equivalents, weapon pivots, creature events and environment props. Inspect assumptions and test the isolated math before adapting a technique.
-- [Brush](references/brush.md) for arcs and impacts, [Tempest](references/tempest.md) for lightning and telegraphs, [Bloom](references/bloom.md) for deformation and auras, [Moon](references/moon.md) for VAT, ghosts and ribbons.
-- [Wyrm](references/wyrm.md) for drawing, summons and compositing, [Trinity](references/trinity.md) for painted masks and variants, [Koi](references/koi.md) for flow, contact and pooling.
+- [P3 · 41–50](references/p3-production.md) for reference evidence, camera uncertainty, shape and timing analysis.
+- [P4 · 51–60](references/p4-production.md) for visual identity, color, rhythm and critique.
+- [P5 · 61–70](references/p5-production.md) for Three.js geometry, GLSL, simulation and controlled composition.
+- [P6 · 71–80](references/p6-production.md) for assisted authoring, provider selection, licensing and per-operation consent.
+- [P7 · 81–90](references/p7-production.md) for visual comparison, performance, correction and retention. Use [offline diagnostics](references/verification.md) for matched evidence only. The internal rubric never substitutes for user approval.
 
 ## Frozen Studio
 

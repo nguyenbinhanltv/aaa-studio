@@ -11,6 +11,19 @@ python -B "$s/review_delta.py" time prior-measure.json take-measure.json --fps 6
 
 Use actual clip fps. Both reports must come from measure.mjs on the same mapped clip with identical regions and settings. Positive times mean later, shared or missing layers stay unknown. This measures area timing, never damage. For images each pixel counts if any absolute RGB code difference from clean reaches the threshold. Compare several thresholds above the observed repeat noise. Centroid is take minus target, positive down and right. The optional white-on-black mask marks protected pixels. Change inside it may be lighting, so inspect visually before inferring occlusion. Empty union has no overlap score. These checks cannot grant approval or establish fidelity.
 
+## Maintenance checks
+
+From the skill directory run each command independently. Requires Node and Python with Pillow and NumPy. These checks use synthetic data and no game, editor, network or cloud credits.
+
+```powershell
+python -B scripts/test_upgrade.py
+node scripts/test.mjs
+node scripts/spec-check.mjs assets/spec.sample.json
+node scripts/seek-check.mjs assets/effect.sample.mjs
+```
+
+These tests check file links, row structure, numerical behavior and example contracts. They do not demonstrate artistic acceptance, renderer correctness, actual user consent or GPU performance.
+
 ## Offline event audit
 
 From the project root run the synthetic trace and regression checks.

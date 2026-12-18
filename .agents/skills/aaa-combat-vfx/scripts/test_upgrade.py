@@ -31,6 +31,7 @@ class SkillTests(unittest.TestCase):
     def test_modules(self):
         for group in range(3, 8):
             text = read(f"references/p{group}-production.md")
+            self.assertIn(f"references/p{group}-production.md", read("SKILL.md"))
             rows = re.findall(r"^\| (P\d-\d+) \| (.*)$", text, re.M)
             self.assertEqual([k for k, _ in rows],
                              [f"P{group}-{10*group+i}" for i in range(11, 21)])
