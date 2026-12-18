@@ -88,6 +88,7 @@ async function start() {
     hero,model,fabricGroup,blade,clips,native,
     enemy,
     animate,
+    rewind,
     snap,
     imprint,
     knock,
@@ -1914,6 +1915,14 @@ async function start() {
             S.recall = null;
             S.dial = null;
             rinMode.eclipse = false;
+            // Her first R of a fight is the long Huyết Nhật, every later one the short take (src/skills.ts): the R entry
+            // played the long one only once a page. Each entry is a fight's first; "R2" asks for a later cast.
+            S.ults = 0;
+            // As a fight starts: the construct's stagger gauge full, Thực empty, no string under way. Each hit fills the one
+            // and drains the other, so a few counters in, the construct broke and slumped in the middle of the move.
+            S.vib = 100;
+            S.broken = S.charge = S.combo = S.chain = 0;
+            S.riposte = false;
             // Full health for the construct every move hits: at half its phase-two cutscene would take over the stage.
             S.life = 100000;
             // Home, as a new fight starts: clips with travel (the motion lab plays them all, Qingxiao's flight among them)
@@ -1927,6 +1936,11 @@ async function start() {
             kickY.reset();
             fovKick.reset();
             trauma = clock = 0;
+            // Her idle from its first frame, and the construct at rest: a move she makes standing (Echo Slam) starts from the
+            // same pose each run, and one that hits the construct (Ephemeral) finds it hovering the same.
+            gait.reset(S.heading);
+            S.flinch = 0;
+            rewind();
           },
           preview,
           view(frame, each) {
@@ -2010,6 +2024,12 @@ async function start() {
             if (a === "counter") {
               S.counter = 1.6;
               a = "attack";
+            }
+            // Rin's R as cast again in a fight: the short Huyết Nhật.
+            if (a === "R2") {
+              S.cd.R = 0;
+              S.ults = 1;
+              a = "R";
             }
             press(a as Action);
           },

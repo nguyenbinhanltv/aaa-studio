@@ -23,7 +23,7 @@ const report = {}
 // A new entry in src/studio/fxlist.ts has to be added here.
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
-  rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Eclipse_Open', R:'Ultimate_Liberation', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Swap_In' },
+  rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Eclipse_Open', R:'Ultimate_Liberation', R2:'Ultimate_Short', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Swap_In' },
   qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
@@ -175,7 +175,7 @@ try {
       if (f === 'concerto') assert.deepEqual(await page.evaluate(() => [window.__studio.state().active, window.__studio.state().item]), [{ rin: 0, qing: 1 }[id], id], 'the entrance leaves someone else out')
       await wait(350)
       await shot(page, `fx-${id}-${f}`)
-      await wait(f === 'R' ? 6000 : 900)
+      await wait(f === 'R' || f === 'R2' ? 6000 : 900)
     }
   }
   await page.evaluate(() => window.__studio.dummy(false))

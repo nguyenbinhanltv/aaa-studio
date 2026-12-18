@@ -238,7 +238,7 @@ try {
   // ---- Loop 7: replay check ----
   if (want('replay')) {
     report.replay = []
-    for (const [id, fx] of [['rin', 'E'], ['rin', 'dodge'], ['rin', 'F'], ['qing', 'E'], ['qing', 'heavy'], ['qing', 'R']]) {
+    for (const [id, fx] of [['rin', 'E'], ['rin', 'dodge'], ['rin', 'F'], ['rin', 'Q'], ['rin', 'R'], ['rin', 'R2'], ['qing', 'E'], ['qing', 'heavy'], ['qing', 'R'], ['qing', 'Q'], ['qing', 'trans']]) {
       await choose(id)
       const r = await page.evaluate(([fx]) => window.__studio.replay.check(fx, 45), [fx])
       assert(r, `${id} ${fx}: no such entry`)
@@ -251,8 +251,8 @@ try {
       const same = r.runs.changed <= 2 * floor + 0.002
       report.replay.push({ item: id, ...r, floor, same })
     }
-    // All six replay the same since post-plan loop 5 (STUDIO_LOOP_LOG.md), each entry starting from the same state;
-    // the entries that still differ are listed there.
+    // All replay the same since post-plan loops 5 and 6 (STUDIO_LOOP_LOG.md), each entry starting from the same state;
+    // the entries that still differ (Rin's counter on its first play in a page) are listed there.
     for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 

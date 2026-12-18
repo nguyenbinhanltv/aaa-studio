@@ -2,7 +2,8 @@
 // Studio VFX list (step 5): each entry plays the move that makes the effect,
 // through the same inputs the player uses, so what shows is the game's own VFX.
 export interface FxHost {
-  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled; "counter" attacks as after a perfect dodge. */
+  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled; "counter" attacks as after a perfect dodge,
+   *  "R2" is Rin's R cast again in a fight (the short take). */
   press(a: string): void;
   /** A string of `n` basic attacks, each pressed as the one before it lets go. */
   string(n: number): void;
@@ -50,6 +51,7 @@ export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> 
     // The Studio fills Thực before it presses F, so the row is Khai Thực (Eclipse_Open), not Hồi Thực.
     { id:"F", name:"Khai Thực", how:"F khi Thực đầy", steps:[tap("F")] },
     { id:"R", name:"Huyết nhật", how:"R", steps:[tap("R")] },
+    { id:"R2", name:"Huyết nhật · bản ngắn", how:"R lần sau trong trận", steps:[tap("R2")] },
     { id:"dodge", name:"Né", how:"Shift", steps:[tap("Shift")] },
     { id:"counter", name:"Phản đòn", how:"Sau khi né", steps:[tap("counter")] },
     { id:"jump", name:"Nhảy", how:"Space", steps:[tap("Space")] },

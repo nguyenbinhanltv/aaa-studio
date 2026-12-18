@@ -1,12 +1,37 @@
 // The studio's replay check: does a move look the same every time it is played? In fixed-step mode each drawn frame
 // moves the game by exactly 1/60 s, whatever the real frame took; after `frames` steps the game holds still and the
-// picture is captured (downscaled). Two runs of the same move are compared pixel by pixel. The camera comes to rest on
-// the held pose, so what differs comes from randomness, or from clocks in the effects that do not start from the same
-// value each run.
+// picture is captured (downscaled). Two runs of the same move are compared pixel by pixel. Math.random is seeded while
+// a run plays and the camera comes to rest on the held pose, so what differs comes from clocks in the effects that do
+// not start from the same value each run.
 // Plan: STUDIO_PLAN.md, loop 7.
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
 const HOLD = 1;
+const SEED = 0x9e3779b9;
+
+/** Mulberry32: a small seeded generator in place of Math.random while a run plays. The effects draw from Math.random
+ *  (sparks and embers in src/havoc.ts and src/fx.ts, the angle of Echo Slam's fissures in src/main.ts), so seeded,
+ *  each run draws the same. */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** `run` with Math.random seeded; the game's own is back after, even if the run fails. */
+async function seededRun<R>(run: () => Promise<R>): Promise<R> {
+  const random = Math.random;
+  Math.random = seeded(SEED);
+  try {
+    return await run();
+  } finally {
+    Math.random = random;
+  }
+}
 const W = 320,
   H = 180;
 
@@ -56,7 +81,8 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     return { width: W, height: H, data: d.data };
   }
   /** Start fixed steps now, `start()` the move, and capture the picture after `n` steps. Real time again after. */
-  async function capture(start: () => void, n: number, settle = 30): Promise<{ frame: Frame; still: Difference }> {
+  const capture = (start: () => void, n: number, settle = 30) => seededRun(() => captureRun(start, n, settle));
+  async function captureRun(start: () => void, n: number, settle: number): Promise<{ frame: Frame; still: Difference }> {
     left = n;
     const done = new Promise<void>((r) => (reached = r));
     start();
@@ -72,7 +98,8 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     return { frame, still };
   }
   /** As `capture`, at several step counts of one run: it holds at each, takes the picture, and goes on. */
-  async function captureMany(start: () => void, steps: number[], settle = 30): Promise<Frame[]> {
+  const captureMany = (start: () => void, steps: number[], settle = 30) => seededRun(() => captureManyRun(start, steps, settle));
+  async function captureManyRun(start: () => void, steps: number[], settle: number): Promise<Frame[]> {
     const out: Frame[] = [];
     let at = 0;
     start();

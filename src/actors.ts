@@ -322,6 +322,19 @@ export async function actors(scene: T.Scene, withRin: boolean) {
     phantom,
     spectre,
     animate,
+    /** The studio: the construct comes to rest (hover and hands at the start of their cycle, no recoil, no flash), and the
+     *  clock it and the echo's spectre run on starts from 0 again, so a replay run draws them the same every time. */
+    rewind() {
+      time = worldTime = 0;
+      liftSpring.reset(0.32);
+      handL.reset(0);
+      handR.reset(0.074);
+      spread.reset(0);
+      stun.reset(0);
+      shove.reset();
+      sway.reset();
+      rimAmount = heroRim = 0;
+    },
     /** The studio: show the playing clip's own pose from the next frame on (no blend left over). */
     native,
     snap: native.snap,

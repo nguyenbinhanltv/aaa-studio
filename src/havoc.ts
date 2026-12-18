@@ -872,6 +872,8 @@ export function havoc(scene: T.Scene) {
     for (const a of motes) a.life = 0;
     for (const w of waves) w.life = 0;
     lightPower = 0;
+    // Nothing is left on screen, so the clock its glows and motes run on starts again: the studio replays a move the same.
+    time.value = 0;
     update(0);
   }
   // Put one of everything on screen so every program is compiled and linked
