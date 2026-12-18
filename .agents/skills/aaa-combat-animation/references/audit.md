@@ -1,4 +1,4 @@
-# Automatic GLB animation QA · checkpoint 7d
+# Automatic GLB animation QA · steps 19–20
 
 ## Separate format, motion and runtime evidence
 

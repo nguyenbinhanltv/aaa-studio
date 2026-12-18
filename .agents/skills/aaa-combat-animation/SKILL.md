@@ -5,6 +5,12 @@ description: Create and review Vesper character rigging, skin weights, facial co
 
 # AAA Combat Animation
 
+## Production contract
+
+For production, revisions and handoff, read the [22-step workflow](references/workflow.md) first. Work on the current requested step and clip only. Inspect the actual result, fix defects, retest and send the selected preview in chat. **Stop and wait for explicit user approval before the next step or clip.** Preserve approved inputs. A technical pass never grants approval. Apply this rule over any shorter examples below.
+
+Use the [30 capabilities and tool contracts](references/capabilities.md) for the current task. P0–P2 are technique priorities, independent of step numbers. For skill maintenance, questions and research, deliver the requested material without starting character production.
+
 Read AGENTS.md and SESSION-STATE.md. Use [rig, acting and export review](references/delivery.md) and the latest approved character handoff. Own rigging and all character motion, including noncombat acting. Use [motion prompts](references/motion-prompts.md) for requested previews. Route design or mesh changes to [character modeling](../aaa-character-3d/SKILL.md) and effects to [combat VFX](../aaa-combat-vfx/SKILL.md). Respond in Vietnamese. Run commands from the project root.
 
 ## Specialist workflows

@@ -1,4 +1,4 @@
-# Advanced character rigging · checkpoint 7a
+# Advanced character rigging · steps 01–06
 
 Use the [rig review gates](delivery.md) and [corrective workflow](continuity.md). The tests below isolate causes before a skeleton change.
 

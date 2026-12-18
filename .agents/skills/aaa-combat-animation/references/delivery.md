@@ -2,7 +2,7 @@
 
 Use for rigging, skinning, expressions, visemes, cloth dynamics, acting or animated asset delivery. Start from the approved editable model. Keep its neutral shape, material IDs, part names and reference renders. Work on a separate copy. Route model changes back to the character owner.
 
-For each requested stage and named substep, inspect the candidate, correct defects, retest, send the actual preview with unresolved issues and wait for explicit approval. Preserve the last approved version. Rig and deformation review precedes clip production. Review the clip list before building actions, then each requested action or approved set. Reopen the animated export and compare against the source. Integration needs separate authorization.
+Use the [22-step workflow](workflow.md) at every stage, substep and individual clip. Inspect, correct, retest and send the actual preview, then stop for explicit approval. Preserve the last approved version. Rig and deformation review precedes clip production. A list approval authorizes only the next production decision. Reopen the animated export and compare against the source. Integration needs separate authorization.
 
 ## Evidence and range checks
 

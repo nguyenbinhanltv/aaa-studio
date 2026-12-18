@@ -39,7 +39,7 @@ A full set for one playable character can contain about 8 locomotion and transit
 - Limit velocity after contact correction. Do not let a contact push add a jump.
 - After repairing a loop seam, blend the frames that follow it too.
 
-A working example is `work/rin-express/anim/engine.py` in this project. Read it before writing a new solver, and record its hash if you copy it.
+Use [secondary motion and continuity](continuity.md) for diagnosis. When reusing an authorized existing solver, record its source revision and test its assumptions on the current character.
 
 ## Check
 
