@@ -13,12 +13,12 @@
 | Area | Files |
 |---|---|
 | Fight | `main.ts` (loop, input, camera), `fightstate.ts` (the shared `S` object), `combat.ts` (hits, parries, being struck), `skills.ts` (the input attempt, melee chain, abilities) |
-| Rin | `actors.ts`, `src/golden/player.ts` (native 08G rig, grip and mixer) |
-| Rin’s motion | `src/golden/motion.ts` and `src/golden/motion.json` (gait, travel and combat timing) |
+| Rin | `actors.ts`, `src/rin04/player.ts` (Rin04 rig, W04 sword and mixer), `src/rin04/shade.ts` |
+| Rin’s motion | `src/rin04/motion.ts`, `src/rin04/clips.json`, `src/rin04/kit.ts` (gait, travel, hits and move numbers) |
 | Qingxiao | `team.ts` (her controller and the squad), `stringblade.ts` (body and clips), `flysword.ts` (the jian), `qingswarm.ts` (small swords), `qingvfx.ts` |
 | Bosses | `boss.ts` (Tacet Construct's story), `foxboss.ts`, `foxchase.ts`, `foxarena.ts`, `crossing.ts` |
 | World | `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts` |
-| Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `src/golden/presentation.js`, `surfaces.ts` (see [vfx.md](vfx.md)) |
+| Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `src/rin04/presentation.ts`, `src/rin04/vfx/`, `surfaces.ts` (see [vfx.md](vfx.md)) |
 | Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes) |
 | HUD | `ui.ts`, `roster.ts`, `portrait.ts`, `style.css`, `roster.css` |
 | Sound | `sound.ts`, `src/audio/` (see [audio.md](audio.md)) |

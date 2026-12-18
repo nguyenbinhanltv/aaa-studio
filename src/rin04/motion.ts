@@ -1,9 +1,9 @@
-// Clip clocks for Rin04, with the same exports as src/golden/motion.ts so the game
-// switches models by import path. Game roles map to the approved clips; roles the
+// Clip clocks for Rin04, with the exports the game expects from a hero motion module
+// (the 08G module it replaced had the same ones). Game roles map to the approved clips; roles the
 // new kit has no clip for keep the older M05 takes (idle, walk, side dodges).
 import * as T from "three";
 import clips from "./clips.json";
-import golden from "../golden/motion.json";
+import golden from "./legacy-motion.json"; // 08G clocks, kept for the travel curves below
 import { KIT } from "./kit";
 
 export type Take = keyof typeof clips;

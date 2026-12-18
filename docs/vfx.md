@@ -10,12 +10,12 @@ Everything is pooled, built once and compiled behind the loading screen. Colours
 | `src/curl.ts` | GPU particles on curl-noise paths |
 | `src/havoc.ts` | Cuts and spatial tears, sigils and floor cracks, pillars, spheres, shards, motes |
 | `src/fx.ts` | The blade ribbon, rings, sparks, damage numbers |
-| `src/golden/ritual.js`, `src/golden/corona.js` | Rin’s 08G eclipse, wings and feathers |
+| `src/rin04/presentation.ts`, `src/rin04/vfx/` | Rin’s effects, drawn from the clip's key points (`src/rin04/vfx/data/`) |
 | `src/qingvfx.ts`, `src/qingswarm.ts` | Qingxiao's ink-wash strings and small swords |
-| `src/golden/npr.js`, `src/actors.ts` | Rin’s materials, hit flash and afterimages |
+| `src/rin04/shade.ts`, `src/actors.ts` | Rin’s materials, hit flash and afterimages |
 | `src/render.ts` | Screen-space distortion, impact frames, the ultimate's grade, bloom |
 
-Rin’s effect timing follows the 08G take in `src/golden/presentation.js`. Qingxiao uses `fireVfx` in `src/team.ts`.
+Rin’s effect timing follows the clip in `src/rin04/vfx/stage.ts`. Qingxiao uses `fireVfx` in `src/team.ts`.
 
 ## Adding an effect
 

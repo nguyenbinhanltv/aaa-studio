@@ -41,7 +41,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Hoạt ảnh (ngăn bên phải)
 
 - Danh sách clip của mục đang chọn, xếp theo nhóm, có ô tìm.
-  - Rin Golden Eclipse có 18 clip gốc của bản 08G. Chọn một clip để tua và xem tư thế từng khung hình.
+  - Rin có 45 clip của Rin04. Chọn một clip để tua và xem tư thế từng khung hình.
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
   - ▶/■ để chạy hoặc dừng;

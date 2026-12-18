@@ -26,7 +26,7 @@ node tests/golden-eclipse.mjs
 | `tests/combat-assets.mjs` | Clip and event names, travel, hit windows, quaternion sides, effect meshes (no build needed) |
 | `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading |
-| `tests/golden-eclipse.mjs` | Native 08G takes, grip, gameplay actions, Studio and asset requests |
+| `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests (the name is older than Rin04) |
 | `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tools/test/modes.mjs` | Showcase, trailer capture and old bookmarks |

@@ -34,13 +34,13 @@ npm run dev
 | Space / Esc | Skip a cutscene that can be skipped |
 | Enter | Rematch from the Victory card |
 
-| | Rin Golden Eclipse | Qingxiao |
+| | Rin | Qingxiao |
 |---|---|---|
-| **Click** | Three-hit chain | Four-hit flying-sword chain |
-| **E** | Eclipse Ring | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter |
+| **Click** | Five-hit chain, A1 to A5 | Four-hit flying-sword chain |
+| **E** | Nguyệt Hoàn | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter |
 | **Q** | Echo | Echo |
-| **F** | Eclipse Strike at 100 charge | Transcendence, once both gauges are full |
-| **R** | Blood Eclipse | Billows Beneath Heaven at 125 Energy |
+| **F** | Hồi Thực; Khai Thực when Thực is full | Transcendence, once both gauges are full |
+| **R** | Huyết Nhật | Billows Beneath Heaven at 125 Energy |
 | **Space** | Jump | Jump or plunge from the sword |
 
 The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks, cutscene previews and gauge fillers are developer tools; they live in the studio.

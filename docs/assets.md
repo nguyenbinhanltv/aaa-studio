@@ -1,6 +1,6 @@
 # Assets
 
-Vite bundles Rin Golden Eclipse from `src/golden/`. Other models live under `public/assets/`.
+Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Files of 5 MB or more are not committed (see below).
 
 ## What ships
 
@@ -8,8 +8,9 @@ Vite bundles Rin Golden Eclipse from `src/golden/`. Other models live under `pub
 
 | File | Clips | Triangles | What |
 |---|---:|---:|---|
-| `src/golden/Rin08G.glb` | 18 | 48,186 | Rin Golden Eclipse 03, LOD1 including the relic |
-| `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao |
+| `src/rin04/Rin04.glb` | 45 | 151,728 | Rin04 and the W04 sword |
+| `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
+| `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -49,7 +50,7 @@ The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, 
 
 `work/` is scratch space outside git, but these are inputs. Do not delete them in a clean-up:
 
-- `work/rin03-eclipse08G/` contains the approved LOD1 file and export metadata for `tools/pack-rin08g.mjs`.
+- `work/rin-kit04/game/`: Rin04's export and pack scripts and the source `.blend`
 - `work/boss_fox/fox-rigged.glb`: the fox
 - `work/weapons/`: the jian and the other weapon sources
 - `work/kit/backup-flysword/`: the scabbard inside the jian file

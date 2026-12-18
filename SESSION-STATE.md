@@ -32,7 +32,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 **Đang làm: dọn dẹp đợt 2** (`work/cleanup/PLAN-2.md`). Phần tài liệu xong 2026-12-16. Phần assets (A1–A7) chưa duyệt; các mục sửa `qingxiao.glb` cần user cho phép; phần về `kaede.glb` không còn cần làm. Dọn `work/` (W1, W2) chờ user duyệt danh sách.
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
-- Rin 08G dùng rig 93 xương, 18 clip gốc và Xích Kiếm Huyết Nhật Thực trong `src/golden/`. Xem [bộ chiêu](docs/characters.md).
+- Rin04 + W04 đã thay hẳn 08G (user xác nhận 2026-12-18): rig 183 xương, 45 clip, bộ chiêu ở `src/rin04/kit.ts`. Xem [bộ chiêu](docs/characters.md).
 - Tay trái Xiao để sau người (`n20261215-123219-wy3`): đã sửa, chờ user xem.
 
 **Chờ user xem hoặc nghe:**

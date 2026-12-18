@@ -2,9 +2,9 @@
 
 ## How the game plays a clip
 
-- Rin uses the 08G tracks in `src/golden/Rin08G.glb`. The gameplay clock drives the mixer in `src/golden/player.ts`, including hitstop and Studio seeking.
-- `src/golden/motion.ts` maps the arena controls to native takes. It reads the 60 fps contact and cancel markers in `src/golden/motion.json`, scales the dash curve to the approach distance and derives gait speed from the authored travel.
-- Qingxiao's events are in `qingxiao-events.json`.
+- Rin plays the clips in `src/rin04/Rin04.glb`. The gameplay clock drives the mixer in `src/rin04/player.ts`, including hitstop and Studio seeking.
+- `src/rin04/motion.ts` maps the arena controls to clips. It reads frames, hits and root travel from `src/rin04/clips.json` and the move numbers from `src/rin04/kit.ts`; takes without a root track move on the 08G travel curves kept in `src/rin04/legacy-motion.json`.
+- Qingxiao's events are in `qingxiao-frostblade-events.json`.
 
 Rules learned the hard way:
 
@@ -18,7 +18,7 @@ How each rig repair and clip was tuned, with before and after numbers, is in the
 
 Export to a folder of your own first, look at it, then copy into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 
-**Rin Golden Eclipse** uses `node tools/pack-rin08g.mjs` from the repository root. It checks the approved 08G LOD1 source hash and writes the game GLB and clock data to `src/golden/`. Run `node tests/combat-assets.mjs` and `node tests/golden-eclipse.mjs` to verify the result.
+**Rin** is exported by `work/rin-kit04/game/export.py` and packed by `work/rin-kit04/game/pack.py`, which write `src/rin04/Rin04.glb` and `src/rin04/clips.json`. Run `node tests/combat-assets.mjs` and `node tests/golden-eclipse.mjs` to verify the result.
 
 **Qingxiao** (`tools/blender/qingxiao.py`), then three passes on the uncompressed file, in this order:
 

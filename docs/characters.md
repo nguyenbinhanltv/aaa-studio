@@ -4,21 +4,15 @@ The squad is Rin (1) and Qingxiao (2), managed by `src/team.ts`. Each keeps her 
 
 User-facing names: the user calls Qingxiao "Xiao".
 
-## Rin Golden Eclipse 03
+## Rin (Rin04 + W04)
 
-The arena and Studio share the 08G LOD1 character and its 93-bone rig. The relic follows `J_Bip_R_Hand`. Movement clips keep the hand pose from `Held_Ready`. The game uses the chest and head anchors to frame Rin.
+The arena and Studio share one file, `src/rin04/Rin04.glb`: a 183-bone body rig, the W04 sword on a skin of its own, and 45 clips (the approved kit plus older M05 takes for roles the kit has no clip for). Clips are in place; their root travel and hit frames are in `src/rin04/clips.json`. Rin04 replaced the 08G model on 2026-12-17 (`git show 0d125fa` and earlier for 08G).
 
-| Input | Action | Animation |
-| --- | --- | --- |
-| Click | Three-hit chain | `Held_Atk_01` through `Held_Atk_03` |
-| Shift | Dash or directional dodge when locked on | `Dash`, `DodgeL`, `DodgeR`, `DodgeBack` |
-| E | Eclipse Ring closes the distance. Cooldown 4 s | `Held_Skill_R` |
-| F | Eclipse Strike spends 100 charge | `Held_Atk_03` |
-| R | Blood Eclipse. Cooldown 18 s | `Held_Burst` |
-| Q | Party Echo. Cooldown 9 s | Continues the current take |
-| Space | Jump | Vertical motion over the ready pose |
+- `src/rin04/kit.ts`: every move's clip, wind-up, hits, power, guard, range and hit-stop, plus Hồi Thực, Toàn Thực and the Nhật Quỹ dial.
+- `src/rin04/player.ts`, `motion.ts`, `shade.ts`: the mixer, the clip clocks and the M09 look.
+- `src/rin04/presentation.ts` and `src/rin04/vfx/`: her effects.
 
-Studio exposes the 18 native takes under Hoạt ảnh. Use the effects tab to preview gameplay actions. The clash and victory scenes reuse `Held_Burst` and `T01` respectively.
+The chain is A1 to A5 on click. E is Nguyệt Hoàn, F is Hồi Thực (Khai Thực when Thực is full), R is Huyết Nhật. The approved kit, with every move's name and frame, is in `work/rin-express/kit/`.
 
 ## Qingxiao
 

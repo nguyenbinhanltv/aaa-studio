@@ -3,52 +3,21 @@ import { readFileSync } from "node:fs";
 
 const asset = (name) => readFileSync("public/assets/" + name);
 function glb(name) {
-  const data = name === "Rin08G.glb" ? readFileSync("src/golden/" + name) : asset(name);
+  const data = name.startsWith("src/") ? readFileSync(name) : asset(name);
   assert.equal(data.toString("ascii", 0, 4), "glTF");
   assert.equal(data.readUInt32LE(8), data.length);
   return JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
 }
-const hero = glb("Rin08G.glb");
-const clips = JSON.parse(readFileSync("src/golden/motion.json"));
-assert.equal(hero.skins.length, 1);
-assert.equal(hero.skins[0].joints.length, 93);
-assert.deepEqual(hero.animations.map((a) => a.name).sort(), Object.keys(clips).sort());
-for (const name of ["J_Bip_C_Head", "J_Bip_R_Hand", "Socket_Chest", "Socket_Hand_R", "EclipseIV"])
-  assert(
-    hero.nodes.some((n) => n.name === name),
-    name,
-  );
-for (const name of [
-  "Held_Ready",
-  "Held_Atk_01",
-  "Held_Atk_02",
-  "Held_Atk_03",
-  "Held_Skill_R",
-  "Held_Burst",
-  "Run",
-  "Walk",
-  "Dash",
-  "DodgeL",
-  "DodgeR",
-  "DodgeBack",
-])
-  assert(clips[name], name);
-for (const animation of hero.animations) {
-  const meta = clips[animation.name];
-  assert(meta.duration > 0 && animation.channels.length >= 90, animation.name);
-  if (meta.beats) {
-    const [wind, start, hit, end] = meta.beats;
-    assert(0 < wind && wind < start && start < hit && hit < end && end < meta.duration * 60);
-    assert.deepEqual(animation.extras.beats, meta.beats);
-  }
+// The 08G travel curves that src/rin04/motion.ts still reads for takes without a root track.
+{
+  const legacy = JSON.parse(readFileSync("src/rin04/legacy-motion.json"));
+  for (const name of ["Walk", "Run", "Dash", "DodgeL", "DodgeR", "DodgeBack", "StepL", "StepR"])
+    assert(legacy[name]?.distance || legacy[name]?.path, name);
 }
 // Rin04 + W04, the hero the game plays (src/rin04): two skins, every clip with its clock.
+const rin = glb("src/rin04/Rin04.glb");
+const clocks = JSON.parse(readFileSync("src/rin04/clips.json"));
 {
-  const data = readFileSync("src/rin04/Rin04.glb");
-  assert.equal(data.toString("ascii", 0, 4), "glTF");
-  assert.equal(data.readUInt32LE(8), data.length);
-  const rin = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)));
-  const clocks = JSON.parse(readFileSync("src/rin04/clips.json"));
   assert.deepEqual(rin.skins.map((s) => s.joints.length), [183, 84]);
   assert.deepEqual(rin.animations.map((a) => a.name).sort(), Object.keys(clocks).sort());
   for (const name of ["J_Bip_C_Head", "J_Bip_R_Hand", "Socket_Chest", "Socket_Hand_R", "Socket_Weapon_Tip", "W04_Eclipse"])
@@ -81,8 +50,8 @@ for (const file of ["havoc_ink", "impact_burst", "frequency_arcs", "energy_slash
   assert.equal(png.readUInt32BE(20), 1024);
 }
 console.log("Combat assets passed", {
-  actions: hero.animations.length,
-  bones: hero.skins[0].joints.length,
+  actions: rin.animations.length,
+  bones: rin.skins[0].joints.length,
   meshes: kit.meshes.length,
   atlases: 4,
 });
