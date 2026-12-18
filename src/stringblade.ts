@@ -562,8 +562,8 @@ export async function stringblade(
   flightSword.castShadow = false
   flightSword.frustumCulled = false
 
-  // The concept-matched jian and scabbard hang from the old
-  // nodes, so bones, visibility and the flight deck stay as they are (src/weaponkit.ts).
+  // The concept-matched jian hangs from the old sword node, so bones, visibility and
+  // the flight deck stay as they are; the scabbard is emptied (src/weaponkit.ts).
   const dressed = dressQingxiao({
     file: jianFile,
     rig: q,

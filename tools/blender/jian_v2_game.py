@@ -1,16 +1,16 @@
-"""Qingxiao's flying jian as the game loads it: the new sword of jian_v2.py with
-the scabbard the game already has.
+"""Qingxiao's flying jian as the game loads it: the sword of jian_v2.py and its
+small copy. She carries no scabbard (dropped on 2026-12-18).
 
-    blender -b --python tools/blender/jian_v2_game.py [-- --from <old game file>]
+    blender -b --python tools/blender/jian_v2_game.py
 
 Reads   work/weapons/refined/qingxiao_jian_v2.glb       (Qingxiao_Sword, Qingxiao_Sword_Small, sockets)
-        work/kit/backup-flysword/public/assets/weapons/qingxiao_jian.glb   (Qingxiao_Scabbard, scabbard_socket)
 Writes  work/weapons/refined/qingxiao_jian_game.glb
 
 Nothing under public/ is touched: copy the result over
-public/assets/weapons/qingxiao_jian.glb by hand once it has been looked at.
-src/weaponkit.ts reads "Qingxiao_Sword" and "Qingxiao_Scabbard" by name; the
-small sword rides along for src/flysword.ts.
+public/assets/weapons/qingxiao_jian.glb by hand once it has been looked at, then
+run `node tools/optimize-assets.mjs weapons/qingxiao_jian.glb`.
+src/weaponkit.ts reads "Qingxiao_Sword" by name; the small sword rides along for
+src/flysword.ts.
 """
 import os
 import sys
@@ -19,11 +19,7 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
-ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 NEW = os.path.join(PROJECT, "work", "weapons", "refined", "qingxiao_jian_v2.glb")
-OLD = os.path.join(PROJECT, "work", "kit", "backup-flysword", "public", "assets", "weapons", "qingxiao_jian.glb")
-if "--from" in ARGS:
-    OLD = ARGS[ARGS.index("--from") + 1]
 OUT = os.path.join(PROJECT, "work", "weapons", "refined", "qingxiao_jian_game.glb")
 
 
@@ -35,20 +31,9 @@ def load(path):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    old = load(OLD)
-    sheath = next(o for o in old if o.name == "Qingxiao_Scabbard")
-    keep = {sheath, *sheath.children_recursive}
-    for o in old:
-        if o not in keep:
-            bpy.data.objects.remove(o, do_unlink=True)
-    new = load(NEW)
-    for o in new:
-        # The import renames what collides with a name already in the file.
-        base = o.name.split(".")[0]
-        if o.name != base and base not in bpy.data.objects:
-            o.name = base
+    load(NEW)
     names = sorted(o.name for o in bpy.data.objects)
-    for want in ("Qingxiao_Sword", "Qingxiao_Sword_Small", "Qingxiao_Scabbard", "weapon_socket", "blade_hilt", "blade_tip", "scabbard_socket"):
+    for want in ("Qingxiao_Sword", "Qingxiao_Sword_Small", "weapon_socket", "blade_hilt", "blade_tip"):
         if want not in names:
             sys.exit("missing " + want + " in " + ", ".join(names))
     bpy.ops.object.select_all(action="DESELECT")

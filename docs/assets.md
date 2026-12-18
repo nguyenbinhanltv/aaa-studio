@@ -15,7 +15,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
 | `public/assets/cinematics.glb` | 5 | 0 | Camera and construct tracks |
-| `public/assets/weapons/qingxiao_jian.glb` | 0 | 12,212 | The jian, the small sword, an unused scabbard |
+| `public/assets/weapons/qingxiao_jian.glb` | 0 | 6,212 | The jian and the small sword |
 | `public/assets/weapons/scythe.glb` | 0 | 4,999 | The scythe, shown only in the studio |
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
@@ -68,7 +68,6 @@ To slim a finished milestone folder (drop EXR, caches and frame sequences, keep 
 - `work/rin-kit04/game/`: Rin04's export and pack scripts and the source `.blend`
 - `work/boss_fox/fox-rigged.glb`: the fox
 - `work/weapons/`: the jian and the other weapon sources
-- `work/kit/backup-flysword/`: the scabbard inside the jian file
 - `work/kit/backup-cleanup-2/`: textures before WebP
 - `work/scythe07/`, `work/scythe07b/`, with `assets/raw/kaede-redux/Scythe07b.blend`: the scythe at full detail
 - `work/scythe-split/split.mjs`: cut the game's scythe out of Kaede's model (in git at `ba79aac`)

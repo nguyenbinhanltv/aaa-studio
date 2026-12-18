@@ -8,10 +8,9 @@
  * emission alone is strong enough for the bloom and follows a `glow` dial.
  * Every material also takes the hit flash and rim of the character it belongs to.
  *
- * dressQingxiao() puts the new jian and scabbard where Qingxiao's old meshes
- * hang: as children of those nodes, so they keep the bones they ride, their
- * show/hide logic and the clone the Sword Flight deck makes, with no offset and
- * no frame of lag.
+ * dressQingxiao() puts the new jian where Qingxiao's old sword mesh hangs: as a
+ * child of that node, so it keeps the bone it rides, its show/hide logic and the
+ * clone the Sword Flight deck makes, with no offset and no frame of lag.
  */
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
@@ -140,7 +139,6 @@ function wear(old: T.Mesh, weapon: T.Object3D, frame: T.Matrix4) {
 }
 
 const a = new T.Vector3(),
-  b = new T.Vector3(),
   x = new T.Vector3(),
   y = new T.Vector3(),
   z = new T.Vector3();
@@ -177,10 +175,11 @@ function frameOf(origin: T.Vector3, along: T.Vector3, across: T.Vector3, scale: 
 const JIAN_TIP = 1.11;
 
 /**
- * Hang the jian and scabbard of public/assets/weapons/qingxiao_jian.glb from
- * Qingxiao's old weapon meshes. Call once, before animation, with the rig at
- * rest. `flight` is a clone of the old sword (the Sword Flight deck), dressed
- * the same way. Returns the old sword geometry, which the spectral swords copy.
+ * Hang the jian of public/assets/weapons/qingxiao_jian.glb from Qingxiao's old
+ * sword mesh. Call once, before animation, with the rig at rest. `flight` is a
+ * clone of the old sword (the Sword Flight deck), dressed the same way. She
+ * carries no scabbard: the old rig's own is emptied. Returns the old sword
+ * geometry, which the spectral swords copy.
  */
 export function dressQingxiao(o: {
   file: GLTF;
@@ -194,13 +193,11 @@ export function dressQingxiao(o: {
 }) {
   const swordGeo = o.sword.geometry;
   forge(o.file.scene, { glow: o.glow });
-  const jian = o.file.scene.getObjectByName("Qingxiao_Sword")!,
-    sheath = o.file.scene.getObjectByName("Qingxiao_Scabbard")!;
+  const jian = o.file.scene.getObjectByName("Qingxiao_Sword")!;
   // Inside the rig the file's names would shadow its bones and old nodes.
-  for (const w of [jian, sheath])
-    w.traverse((n) => {
-      n.name = "jian." + n.name;
-    });
+  jian.traverse((n) => {
+    n.name = "jian." + n.name;
+  });
   o.rig.updateMatrixWorld(true);
 
   // The sword: from the socket (the grip's centre) to the tip bone, its edge
@@ -218,13 +215,6 @@ export function dressQingxiao(o: {
     o.flight.geometry = o.sword.geometry;
   }
 
-  // The scabbard: along the old one, its mouth at the end by the hip socket the
-  // old one hangs from (tools/blender/qingxiao.py anchors it near its mouth).
-  const s = span(o.scabbard),
-    hip = (o.scabbard.parent ?? o.scabbard).getWorldPosition(new T.Vector3()),
-    near = s.end1.distanceTo(hip) <= s.end0.distanceTo(hip),
-    mouth = near ? s.end1 : s.end0,
-    closed = near ? s.end0 : s.end1;
-  wear(o.scabbard, sheath, frameOf(mouth, b.subVectors(closed, mouth), s.across, scale));
-  return { swordGeo, jian, sheath };
+  o.scabbard.geometry = empty();
+  return { swordGeo, jian };
 }

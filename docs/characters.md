@@ -29,7 +29,6 @@ The chain is A1 to A5 on click. E is Nguyệt Hoàn, F is Hồi Thực (Khai Th�
 
 - **The jian** (`src/flysword.ts`) is shown only inside a clip's `swordShow` windows and is aimed at the real target (`swordAim`). She stops `Q_STANDOFF` from the target and lets the sword travel the rest.
 - **Small swords** (`src/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) last as long as the state that owns them; moves (volley, rain, orbit, pierce) take their swords from a formation first.
-- The file still contains an unused scabbard, hidden in the game.
 
 ## The scythe
 

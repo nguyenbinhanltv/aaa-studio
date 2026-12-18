@@ -26,7 +26,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 - **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng (xem phần Cutscene).
 - **Vũ khí:**
   - Xích Kiếm Huyết Nhật Thực của Rin
-  - kiếm, vỏ kiếm và kiếm bay của Qingxiao;
+  - kiếm và kiếm bay của Qingxiao;
   - lưỡi hái (chưa có nhân vật nào dùng).
 
 ## Camera (đầu thanh dưới)

@@ -19,7 +19,6 @@ export interface Weapon {
 export const WEAPONS: Weapon[] = [
   {id:"eclipse",name:"Xích Kiếm",sub:"Rin · Huyết Nhật Thực",hand:["rin","chain","Trên tay Rin"]},
   { id: "jian", name: "Kiếm", sub: "Qingxiao", file: "qingxiao_jian.glb", node: "Qingxiao_Sword", hand: ["qing", "chain", "Trên tay Qingxiao: Stringblade"] },
-  { id: "jianSheath", name: "Vỏ kiếm", sub: "Qingxiao", file: "qingxiao_jian.glb", node: "Qingxiao_Scabbard", hand: ["qing", "E", "Trên người Qingxiao"] },
   { id: "jianSmall", name: "Kiếm bay", sub: "Qingxiao", file: "qingxiao_jian.glb", node: "Qingxiao_Sword_Small", hand: ["qing", "fly", "Bay quanh Qingxiao"] },
   { id: "scythe", name: "Lưỡi hái", sub: "Chưa ai dùng", file: "scythe.glb", node: "Scythe" },
 ];
