@@ -47,7 +47,8 @@ export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> 
     { id:"chain", name:"Xích Kiếm · Liên kích", how:"Chuột trái ×3", steps:[[0,h=>h.preview("chain")]] },
     { id:"E", name:"Vòng nhật thực", how:"E", steps:[tap("E")] },
     { id:"Q", name:"Echo Slam", how:"Q", steps:[tap("Q")] },
-    { id:"F", name:"Đòn kết chuỗi", how:"F", steps:[tap("F")] },
+    // The Studio fills Thực before it presses F, so the row is Khai Thực (Eclipse_Open), not Hồi Thực.
+    { id:"F", name:"Khai Thực", how:"F khi Thực đầy", steps:[tap("F")] },
     { id:"R", name:"Huyết nhật", how:"R", steps:[tap("R")] },
     { id:"dodge", name:"Né", how:"Shift", steps:[tap("Shift")] },
     { id:"counter", name:"Phản đòn", how:"Sau khi né", steps:[tap("counter")] },
@@ -76,7 +77,7 @@ export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> 
     { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.click("fly")]] },
     {
       id: "R",
-      name: "Billows Beneath Heaven (Liberation)",
+      name: "Thiên Sương Vạn Kiếm (R)",
       how: "R khi đầy năng lượng",
       steps: [[0, (h) => h.click("fillEnergy")], tap("R", 0.05)],
     },

@@ -40,7 +40,7 @@ npm run dev
 | **E** | Nguyệt Hoàn | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter |
 | **Q** | Echo | Echo |
 | **F** | Hồi Thực; Khai Thực when Thực is full | Transcendence, once both gauges are full |
-| **R** | Huyết Nhật | Billows Beneath Heaven at 125 Energy |
+| **R** | Huyết Nhật | Thiên Sương Vạn Kiếm at 125 Energy |
 | **Space** | Jump | Jump or plunge from the sword |
 
 Rin is not in the game since 2026-12-18: `/` starts on Qingxiao, never downloads Rin's model or effects, and plays no boss cutscenes (they are staged for Rin), so a defeated boss simply stands up again. Rin, the swap and the cutscenes are in the studio and under the test switches `?studio`, `?qa` and `?teamQA`.

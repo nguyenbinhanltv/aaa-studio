@@ -27,7 +27,7 @@ The chain is A1 to A5 on click. E is Nguyệt Hoàn, F is Hồi Thực (Khai Th�
 | Shift | Dodge | Sword Glide, 20 STA |
 | Space | Jump | Plunge, 30 STA |
 | F | With Qin Heart and Sword Cadence full, 30 STA: Transcendence. Four strikes later, F or click: Heaven's Reckoning | the same |
-| R | 125 Energy, 25 s, near the ground: Billows Beneath Heaven | |
+| R | 125 Energy, 25 s, near the ground: Thiên Sương Vạn Kiếm (the clip is still named `Billows_Beneath_Heaven`) | |
 
 - **The jian** (`src/flysword.ts`) is shown only inside a clip's `swordShow` windows and is aimed at the real target (`swordAim`). She stops `Q_STANDOFF` from the target and lets the sword travel the rest.
 - **Small swords** (`src/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) last as long as the state that owns them; moves (volley, rain, orbit, pierce) take their swords from a formation first.
