@@ -56,7 +56,17 @@ try {
     const mount = rig.getObjectByName('Xiao · Ngự kiếm')
     mount.geometry.computeBoundingBox()
     const bounds = mount.geometry.boundingBox
-    if (bounds.max.z - bounds.min.z < 3 || bounds.max.x - bounds.min.x < 0.75) throw Error('undersized riding jian')
+    const span = bounds.max.x - bounds.min.x
+    if (bounds.max.z - bounds.min.z < 3 || span < 0.46 || span > 0.56) throw Error('riding jian silhouette')
+    const vertices = mount.geometry.getAttribute('position')
+    for (const sign of [-1, 1]) {
+      let support = 0
+      for (let i = 0; i < vertices.count; i++) {
+        const z = sign * vertices.getZ(i)
+        if (z > 0.2 && z < 0.4) support = Math.max(support, Math.abs(vertices.getX(i)))
+      }
+      if (support < 0.125) throw Error('narrow foot support')
+    }
     let pairs = 0
     scene.traverse((o) => {
       if (o.name !== 'Sword qi') return
