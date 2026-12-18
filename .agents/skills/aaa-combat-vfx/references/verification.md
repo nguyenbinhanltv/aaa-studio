@@ -1,5 +1,16 @@
 # Timing, visual and performance review
 
+## Offline revision diagnostics at 19
+
+[review_delta.py](../scripts/review_delta.py) supplements compare.mjs. It prints JSON only. Set $s to the skill scripts directory. With Python, Pillow and NumPy use registered opaque PNGs from identical cameras, clean pose, background, exposure and frame. For R3 compare an approved previous candidate against this revision if available. Skip image metrics for repainted, unmatched or unrelated scenes.
+
+```powershell
+python -B "$s/review_delta.py" image clean.png approved.png take.png --threshold 24 --protected face.png
+python -B "$s/review_delta.py" time prior-measure.json take-measure.json --fps 60
+```
+
+Use actual clip fps. Both reports must come from measure.mjs on the same mapped clip with identical regions and settings. Positive times mean later, shared or missing layers stay unknown. This measures area timing, never damage. For images each pixel counts if any absolute RGB code difference from clean reaches the threshold. Compare several thresholds above the observed repeat noise. Centroid is take minus target, positive down and right. The optional white-on-black mask marks protected pixels. Change inside it may be lighting, so inspect visually before inferring occlusion. Empty union has no overlap score. These checks cannot grant approval or establish fidelity.
+
 ## Offline event audit
 
 From the project root run the synthetic trace and regression checks.
