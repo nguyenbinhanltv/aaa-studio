@@ -23,7 +23,7 @@ const report = {}
 // A new entry in src/studio/fxlist.ts has to be added here.
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
-  rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Skill_Forte', R:'Ultimate_Liberation', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Dodge_Counter' },
+  rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Eclipse_Open', R:'Ultimate_Liberation', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Swap_In' },
   qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
@@ -245,7 +245,7 @@ try {
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  for (const [id, clip, least] of [['rin', 'Held_Atk_03', 18], ['qing', 'Stringblade_2', 40], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
+  for (const [id, clip, least] of [['rin', 'A3', 40], ['qing', 'Stringblade_2', 40], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
     await choose(id)
     const n = await page.locator('.st-clip').count()
     assert(n >= least, `${id}: ${n} clips`)
@@ -258,21 +258,24 @@ try {
     assert.match((await line()).label, /frame 10\//, clip + ' frame steps')
     await page.click('.st-timeline [data-act="play"]')
   }
-  // Golden Eclipse exposes only the 18 native takes.
+  // Rin04's 45 takes, each under its group and by its approved name, code after it.
   const names0 = () => page.$$eval('.st-clip', (n) => n.map((b) => b.dataset.clip))
   const groups = () => page.$$eval('.st-clipgroup', (n) => n.map((b) => b.textContent))
   await choose('rin')
-  assert.equal((await names0()).length,18)
-  assert.deepEqual(await groups(), ['Di chuyển','Đánh thường','Kỹ năng','Né, đỡ, trúng đòn','Biểu cảm'])
-  await page.evaluate(() => window.__studio.tl.pick('Held_Atk_03')); await wait(200)
-  assert.deepEqual([await page.locator('.st-tl-hit').count(),await page.locator('.st-tl-swing').count()],[1,1])
+  assert.equal((await names0()).length, 45)
+  assert.deepEqual(await groups(), ['Di chuyển', 'Đánh thường', 'Kỹ năng', 'Toàn Thực', 'Né, đỡ, trúng đòn', 'Ra sân, thắng trận', 'Biểu cảm'])
+  const rows = await page.$$eval('.st-clip', (n) => n.map((b) => [b.dataset.clip, b.querySelector('span').textContent]))
+  assert.deepEqual(rows.filter(([code, text]) => !text.endsWith(' · ' + code) || text.length <= code.length + 3), [], 'Rin takes shown by their code alone')
+  assert.deepEqual(rows.slice(0, 2).concat(rows.filter(([c]) => c === 'A1' || c === 'R')), [['Held_Ready', 'Thế chờ · Held_Ready'], ['Walk', 'Đi · Walk'], ['A1', 'Hồng Ấn · A1'], ['R', 'Huyết Nhật · R']])
+  await page.evaluate(() => window.__studio.tl.pick('A1')); await wait(200)
+  assert.equal(await page.locator('.st-tl-hit').count(), 2, 'Hồng Ấn lands twice')
   await page.locator('.st-tl-hit').first().click(); await wait(200)
-  assert.match((await line()).label,/^0\.70 s/,'08G contact at 42/60')
+  assert.match((await line()).label, /^0\.23 s/, "Hồng Ấn's first contact, at frame 14 of 60 a second")
   // Space runs and stops it, [ and ] go along the list.
   const t0 = (await line()).t
   await key('Space'); await wait(120); assert((await line()).t !== t0, 'Space does not play')
   await key('Space'); const t1 = (await line()).t; await wait(250); assert.equal((await line()).t, t1, 'Space does not stop')
-  const order = await names0(), here = order.indexOf('Held_Atk_03')
+  const order = await names0(), here = order.indexOf('A1')
   await key(']'); assert.equal((await line()).clip, order[here + 1], ']')
   await key('['); await key('['); assert.equal((await line()).clip, order[here - 1], '[')
   for (const id of ['qing', 'suhsin', 'tacet']) {
@@ -288,7 +291,7 @@ try {
   assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Skill_Resonance', true], '¼ on a row: ' + JSON.stringify(await now()))
   await page.click('.st-fxrow:has([data-fx="E"]) [data-slow="0.25"]'); await wait(200)
   assert.equal(await speed(), 1, '¼ again does not go back to full speed')
-  for (const [id, f, clip] of [['rin', 'F', 'Skill_Forte'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
+  for (const [id, f, clip] of [['rin', 'E', 'Skill_Resonance'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
     await choose(id)
     await page.click(`[data-loop="${f}"]`)
     const times = await page.evaluate(async ([clip, boss]) => {
@@ -322,8 +325,8 @@ try {
   await page.click('.st-timeline [data-act="still"]')
   assert((await travel()) > 0.3, 'not in place, she does not move')
   await page.click('.st-timeline [data-act="still"]')
-  await page.evaluate(() => window.__studio.tl.pick('Held_Atk_01')); await wait(1600)
-  assert.equal(await page.evaluate(() => window.__studio.now().name), 'Held_Atk_01', 'a clip does not loop')
+  await page.evaluate(() => window.__studio.tl.pick('A1')); await wait(1600)
+  assert.equal(await page.evaluate(() => window.__studio.now().name), 'A1', 'a clip does not loop')
 
   // A frame looks the same however it was reached.
   const pose = async (clip, from, to) => {
@@ -332,7 +335,7 @@ try {
     return page.evaluate(() => window.__studio.tip())
   }
   const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
-  for (const [id, clip, t] of [['rin', 'Held_Atk_02', 31 / 60], ['qing', 'Stringblade_4', 0.35]]) {
+  for (const [id, clip, t] of [['rin', 'A2', 31 / 60], ['qing', 'Stringblade_4', 0.35]]) {
     await choose(id)
     const one = await pose(clip, 0.05, t), two = await pose(clip, t + 0.3, t), other = await pose(clip, t, 0.05)
     // Straight from the stance, as an old note opens it; and played there at full speed.
@@ -352,13 +355,13 @@ try {
 
   // Notes: write on a frame, come back to it, the answer, OK.
   const saved = () => JSON.parse(fs.readFileSync(path.join(notesDir, 'notes.json'), 'utf-8'))
-  await page.evaluate(() => (window.__studio.tl.pick('Held_Atk_03'), window.__studio.tl.seek(0.5), window.__studio.shot('portrait'))); await wait(700)
+  await page.evaluate(() => (window.__studio.tl.pick('A3'), window.__studio.tl.seek(0.5), window.__studio.shot('portrait'))); await wait(700)
   const view = (await state()).cam
   await key('n'); await page.waitForSelector('.st-note textarea')
   await page.keyboard.type('h? cổ tay'); await page.keyboard.press('Control+Enter')
   await page.waitForSelector('.st-note', { state: 'detached' }); await wait(500)
   const [note] = saved()
-  assert(note.item === 'rin' && note.clip === 'Held_Atk_03' && note.frame === 15 && note.text === 'h? cổ tay', JSON.stringify(note))
+  assert(note.item === 'rin' && note.clip === 'A3' && note.frame === 15 && note.text === 'h? cổ tay', JSON.stringify(note))
   assert(fs.statSync(path.join(notesDir, note.shot)).size > 20000, 'no picture with the note')
   assert.equal(await page.locator('.st-tl-mark').count(), 1, 'no tick on the timeline')
   assert.equal(await page.textContent('.st-item[data-item="rin"] .st-count'), '1', 'no count in the tree')
@@ -376,6 +379,16 @@ try {
   await page.click(`[data-note="${note.id}"] .st-notecard-act button:first-child`); await wait(400)
   assert.equal(saved()[0].status, 'done', 'OK does not close the note')
   assert.deepEqual([await filter('done'), await filter('open')], [1, 0], 'filters after OK')
+  // A note about an item the Studio no longer has stands under its own heading, leads nowhere and can be closed.
+  fs.writeFileSync(path.join(notesDir, 'notes.json'), JSON.stringify([...saved(), { ...saved()[0], id: 'n20261218-000000-gon', item: 'sov', itemName: 'Rin · Sovereign', status: 'reopened' }]))
+  await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
+  assert.deepEqual([await filter('open'), await page.textContent('.st-notegroup')], [1, 'Mục đã bỏ khỏi Studio'], 'a note about a removed item')
+  const here0 = (await state()).item
+  await page.click('[data-note="n20261218-000000-gon"]'); await wait(300)
+  assert.equal((await state()).item, here0, 'a note about a removed item leads somewhere')
+  await page.click('[data-note="n20261218-000000-gon"] .st-notecard-act button'); await wait(400)
+  assert.equal(saved().find((n) => n.id === 'n20261218-000000-gon').status, 'done', 'a note about a removed item does not close')
+  assert.deepEqual([await filter('open'), await page.locator('.st-notegroup').count()], [0, 0], 'after closing it')
 
   // Keys: Esc closes what is open, H and ? open the studio's guide, the game never pauses behind it.
   await key('Escape'); assert(!(await seen(page, '#studio .st-body')), 'Esc leaves the drawer open')

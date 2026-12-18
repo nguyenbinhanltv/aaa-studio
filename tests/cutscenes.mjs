@@ -52,6 +52,19 @@ async function open(query = "") {
         name,
         { timeout },
       ),
+    // Rin04's skill strikes where she stands, within 3 m; the fight starts 5 m from the construct. A second of
+    // running (3 m/s) puts her 2 m away. (The 08G skill dashed in from anywhere.)
+    approach = async () => {
+      // Locked on, forward is towards the construct wherever a sequence left the camera.
+      if (!(await page.locator("#lock").isVisible())) {
+        await key("Tab");
+        await delay(400);
+      }
+      await page.keyboard.down("w");
+      await delay(1000);
+      await page.keyboard.up("w");
+      await delay(200);
+    },
     // Control is back: the HUD has returned.
     returned = (timeout = 9000) =>
       page.waitForFunction(
@@ -79,7 +92,7 @@ async function open(query = "") {
       await delay(Math.max(0, every - (Date.now() - t0)));
     }
   }
-  return { page, key, delay, data, cinematic, scene, returned, life, film };
+  return { page, key, delay, data, cinematic, scene, returned, life, film, approach };
 }
 try {
   // ---- 1. previews: play through, then skip ---------------------------------
@@ -222,6 +235,7 @@ try {
   await g.key("Space");
   await g.returned(700);
   await g.delay(250);
+  await g.approach();
   await g.key("e");
   await g.scene("phase2", 4000);
   await g.delay(600);
@@ -237,6 +251,7 @@ try {
   await g.key("Space");
   await g.returned(700);
   await g.delay(250);
+  await g.approach();
   await g.key("e");
   await g.page.waitForFunction(
     () => document.querySelector("#target em").textContent.includes("FINISHER"),
@@ -252,14 +267,15 @@ try {
 
   // The killing blow rolls straight into the victory sequence. (Starting this
   // low, the first hit sets off phase two; skip it and strike again.)
-  // The skill takes 4,200 of the 4,500 left; the next one, off its four second
-  // cooldown, finishes it.
+  // The skill's first cut takes 1,200 of the 4,500 left and sets phase two off; its second
+  // cut is in flight and does not land. The next skill, off its cooldown, takes 4,200.
   g = await open("?hp=0.045");
   await g.scene("intro");
   await g.delay(300);
   await g.key("Space");
   await g.returned(700);
   await g.delay(250);
+  await g.approach();
   await g.key("e");
   await g.scene("phase2", 4000);
   await g.delay(400);
@@ -267,6 +283,8 @@ try {
   await g.returned(700);
   assert((await g.life()) > 0, "hits in flight do not land during a sequence");
   await g.delay(4200);
+  // The sequence put her back where the fight starts.
+  await g.approach();
   await g.key("e");
   await g.scene("victory", 4000);
   await g.film("kill", 1.3, 110);
