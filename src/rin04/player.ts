@@ -8,6 +8,7 @@ import { takes, takeFor, blendFor, type Take, type Pose } from "./motion";
 import { shadeRin04 } from "./shade";
 import { presentation } from "./presentation";
 import { createRin04VFX } from "./vfx/stage";
+import VFXMETA from "./vfx/data/meta.json";
 
 export async function loadRin04() {
   const gltf = await new GLTFLoader().loadAsync(new URL("./Rin04.glb", import.meta.url).href);
@@ -205,7 +206,12 @@ export async function loadRin04() {
       at(tipNode, k & 1 ? tipB : tipA);
       if (k) gap += tipA.distanceTo(tipB);
     }
-    let blend = Math.min(entry.most, Math.max(base, (1.5 * gap) / entry.speed));
+    // Rin 023: the VFX stage draws a move's sweeps from the clip's own blade (from 6 frames before its first hit), not
+    // from the blended one, so a blend may not run into that window: from Toàn Thực idle the parry's flash (hit f4) sat
+    // up to 1.9 m off the drawn blade for six ticks under round 19's 0.15 s blend.
+    const h = (VFXMETA.clips as Record<string, { hits?: number[] }>)[to]?.hits?.[0];
+    const cap = h == null ? entry.most : Math.max(base, (h - 6) / 60);
+    let blend = Math.min(entry.most, cap, Math.max(base, (1.5 * gap) / entry.speed));
     // Rin 019: a far gap is played out tick by tick with the incoming clip running, as the game draws it (the pose
     // gap alone left A2 -> dodge at 72 m/s, because the dodge's own blade flip runs inside the longer blend, and made
     // EI -> P worse, its sweep starting inside the blend). The shortest length whose top tip speed stays within the
@@ -230,7 +236,7 @@ export async function loadRin04() {
       const goal = Math.max(entry.speed, 1.1 * run(0, true));
       let pick = base, low = Infinity;
       for (const B of [base, 0.1, 0.15, 0.2, 0.25, entry.most]) {
-        if (B < base) continue;
+        if (B < base || B > cap) continue;
         const m = run(B, false);
         if (m < low) (low = m), (pick = B);
         if (m <= goal) break;
