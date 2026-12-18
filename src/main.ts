@@ -1942,6 +1942,9 @@ async function start() {
                   dur: m.duration,
                   hits: m.hitboxWindow.map((h) => h.start * m.duration),
                   swings: m.smearWindow.map(([a, b]) => [a * m.duration, b * m.duration] as [number, number]),
+                  // Gameplay ticks (src/studio/ticks.ts): the cancel gate src/team.ts uses, and each hit's stop.
+                  cancel: m.cancel !== undefined || m.hitboxWindow.length ? (m.cancel ?? 0.64) * m.duration : undefined,
+                  stops: m.hitboxWindow.map((h) => [h.start * m.duration, h.hitstopMs / 1000] as [number, number]),
                 }))
               : (Object.keys(takes) as Pose[]).map((name) => {
                   const { duration: dur, events } = clipInfo[name],

@@ -14,6 +14,10 @@ export interface Clip {
   hits?: number[];
   swings?: [from: number, to: number][];
   cuts?: number[];
+  /** Seconds into it from which the next move may start (src/studio/ticks.ts). */
+  cancel?: number;
+  /** Each hit's hit-stop: when it lands and how long the fight freezes, in seconds. */
+  stops?: [at: number, long: number][];
 }
 export interface TimelineHost {
   /** The clips on the list, in its order. */
@@ -249,6 +253,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     for (const [from, to] of clip.swings ?? [])
       mark("st-tl-tick st-tl-swing", from, "Vung vũ khí").style.setProperty("--long", String((to - from) / clip.dur));
     for (const t of clip.cuts ?? []) mark("st-tl-tick st-tl-cut", t, "Đổi góc máy");
+    for (const [at, long] of clip.stops ?? []) mark("st-tl-tick st-tl-stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
+    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("st-tl-tick st-tl-cancel", clip.cancel, "Hủy đòn được từ đây");
     for (const t of clip.hits ?? []) mark("st-tl-tick st-tl-hit", t, "Trúng đòn");
   }
 

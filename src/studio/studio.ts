@@ -17,6 +17,7 @@ import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
+import { withGameplay } from "./ticks";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -472,7 +473,7 @@ export function mount(host: StudioHost) {
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
-        return grouped(item.id, host.clips());
+        return grouped(item.id, withGameplay(item.id, host.clips()));
       },
       hidden: (name: string) => (isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
       scene: () => !!sceneOf(),

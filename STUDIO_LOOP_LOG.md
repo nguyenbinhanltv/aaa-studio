@@ -52,3 +52,12 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
   - Highest skate (cm, left/right): Rin `RS` 16.9/64.7, `T01` 0.8/23.3, `StepL` and `StepR` ~14–19, `IN` 15.1/18.9; Xiao `Run_Start` 23.6/7.0, `Dodge_Right` and `Dodge_Back` ~21, `Stringblade_1` 19.9/11.7, `Turn_Pivot_180` 17.9. Clips with travel in the game (dodges, steps, run start and stop) are likely lower in play, where the game moves the root and Rin's foot lock runs; these numbers are a shortlist to check, not a verdict.
 - **Debt:** the 20 cm floor check uses the fighter's ground point, so a clip that lifts the root (Xiao's flight) is judged against the lifted point. The median carry assumes one steady travel speed per clip.
 - **Status:** passed.
+
+## Loop 5: gameplay ticks on the timeline (Animation Lab)
+
+- **Goal:** see the game's own timing rules on the scrub bar, beside the hit and swing marks: where the next move may start and how long each hit freezes the fight (plan C4).
+- **Changed:** `src/studio/ticks.ts` (Rin: `next` and `stop`/`stops` from `src/rin04/kit.ts`, frames at 60 fps); `Clip.cancel` and `Clip.stops` with their marks in `src/studio/timeline.ts` (red bar under each hit for its stop, green post at the cancel point); 3 lines in `src/main.ts` where the studio host lists Xiao's clips (`cancel` is the gate `src/team.ts` applies, 0.64 by default, shown only on clips that hit or set their own; `stops` from `hitboxWindow[].hitstopMs`).
+- **Verified:** type-check, dead code; `node tests/studio-lab.mjs work/studio-lab ticks` (25 s): every clip of both fighters picked; on each, one stop mark per hit mark; every Rin cancel post belongs to a kit move with `next` (14 such moves, read from the source). Screenshots `work/studio-lab/shots/ticks-*.jpg`.
+- **Numbers:** Rin 13 clips with a cancel post, 55 hit-stops; Xiao 39 with a cancel post, 42 hit-stops.
+- **Debt:** dodge invulnerability windows are not marked: Rin's are in code paths of `src/main.ts`, not data. Xiao's foot locks (`src/secondary.ts`) are not shown either.
+- **Status:** passed.

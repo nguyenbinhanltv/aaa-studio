@@ -153,6 +153,41 @@ try {
     }
   }
 
+  // ---- Loop 5: gameplay ticks ----
+  if (want('ticks')) {
+    // Rin's kit: which takes have a cancel frame (`next`), read from the source.
+    const kit = fs.readFileSync('src/rin04/kit.ts', 'utf8').split('clip: "').slice(1)
+    const cancels = new Set(kit.filter((b) => /^\w+",[^]*?next: \d+/.test(b.split('clip: "')[0].split(/\n\s{2}\w+: \{/)[0])).map((b) => b.split('"')[0]))
+    report.ticks = {}
+    for (const id of ['rin', 'qing']) {
+      await choose(id)
+      const rows = await page.evaluate(async () => {
+        const s = window.__studio, out = []
+        for (const b of document.querySelectorAll('#studio .st-clip')) {
+          const name = b.dataset.clip
+          if (!name || !s.tl.pick(name)) continue
+          await new Promise((r) => setTimeout(r, 60))
+          const n = (c) => document.querySelectorAll('#studio .st-timeline .' + c).length
+          out.push({ name, hits: n('st-tl-hit'), stops: n('st-tl-stop'), cancel: n('st-tl-cancel') })
+        }
+        return out
+      })
+      assert(rows.length > 30, `${id}: ${rows.length} clips`)
+      // Every hit has its stop; Rin's cancel posts are exactly the kit's moves with `next` (bar a move whose next is its end).
+      for (const r of rows) assert(r.stops === r.hits || r.stops === 0 && r.hits === 0, `${id} ${r.name}: ${r.hits} hits, ${r.stops} stops`)
+      if (id === 'rin') for (const r of rows) if (r.cancel) assert(cancels.has(r.name), `rin ${r.name}: a cancel post without a kit next`)
+      const withCancel = rows.filter((r) => r.cancel).map((r) => r.name)
+      assert(withCancel.length >= (id === 'rin' ? cancels.size - 2 : 10), `${id}: cancel posts on ${withCancel}`)
+      report.ticks[id] = { clips: rows.length, cancel: withCancel, stops: rows.reduce((n, r) => n + r.stops, 0) }
+      say(id, rows.length, 'clips;', withCancel.length, 'with a cancel post;', report.ticks[id].stops, 'stops')
+      if (process.env.SHOTS) {
+        await page.evaluate((c) => window.__studio.tl.pick(c), id === 'rin' ? 'E' : 'Stringblade_2')
+        await wait(300)
+        await page.screenshot({ path: path.join(process.env.SHOTS, `ticks-${id}.jpg`), type: 'jpeg', quality: 80, clip: { x: 260, y: 690, width: 1060, height: 70 } })
+      }
+    }
+  }
+
   assert.deepEqual(errors, [])
   fs.writeFileSync(path.join(outDir, 'studio-lab.json'), JSON.stringify(report, null, 1))
   say('studio-lab passed:', Object.keys(report).join(', '), '->', path.join(outDir, 'studio-lab.json'))

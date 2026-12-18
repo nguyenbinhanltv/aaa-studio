@@ -85,3 +85,17 @@
 #studio .lab-scroll {
   overflow-x: auto;
 }
+/* Timeline ticks from the game's rules (src/studio/ticks.ts): hit-stop under the hit, the cancel point as a green post. */
+#studio .st-tl-stop {
+  bottom: -9px;
+  height: 3px;
+  width: max(3px, calc(var(--long) * (100% - 16px)));
+  transform: none;
+  background: #ff3b6b;
+}
+#studio .st-tl-cancel {
+  bottom: -11px;
+  height: 13px;
+  width: 2px;
+  background: #22c55e;
+}
