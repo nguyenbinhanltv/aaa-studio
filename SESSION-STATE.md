@@ -18,15 +18,16 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | VFX | Đạt chất lượng như video tham khảo, nhưng không sao chép nhân vật, chiêu hay lời thoại của game khác. Không tải dữ liệu wiki. |
 | Cận mặt trong cutscene | Không dùng clip video có mặt nhân vật (2026-12-15). |
 | NPR | Lớp NPR đã gỡ theo lời user (2026-12-14). |
-| Studio | Ở `/studio`, có trong bản build, giao diện tiếng Việt; phím dev tắt trong game. |
+| Studio | Ở `/studio`, có trong bản build, giao diện tiếng Việt; phím dev tắt trong game. Vũ khí trong Studio (user, 2026-12-18): bỏ kiếm, kiếm bay của Xiao và lưỡi hái khỏi danh sách, chỉ còn Xích Kiếm của Rin (commit `53544a5`). File `qingxiao_jian.glb` vẫn còn vì game tải nó. |
+| Rin | "Bỏ nhân vật Rin khỏi game chỉ để trong studio để testing" (user, 2026-12-18, commit `ed0f902`). Game ở `/` chỉ có Xiao và không tải model, mã hay dữ liệu VFX của Rin (user chọn "Không tải Rin trong game"). Rin có ở `/studio`, `?studio`, `?qa`, `?teamQA`. Cutscene của boss: "Tắt trong game", vẫn xem trong Studio; boss gục rồi đứng dậy lại như `?story=0`. |
 | Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
 | Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. Bao kiếm đã gỡ khỏi file kiếm, game và Studio (2026-12-18, commit `013fa23`). |
 | Thay nhân vật | User đã yêu cầu thay Rin trong game và Studio bằng Golden Eclipse 03 bản 08G và xóa Rin cũ. Với Xiao vẫn cần duyệt bản cuối. |
-| Kaede | Xóa khỏi dự án theo lời user (2026-12-17), "để lại vũ khí lưỡi hái thôi". Lưỡi hái ở `public/assets/weapons/scythe.glb`, xem trong Studio. Bản cũ nằm trong git, commit `ba79aac`. File nguồn ngoài git (Blender, VRM, ảnh duyệt) đã xóa hẳn theo lời user; chỉ còn nguồn của lưỡi hái. |
+| Kaede | Xóa khỏi dự án theo lời user (2026-12-17). Lưỡi hái giữ lại hôm đó cũng đã xóa theo lời user (2026-12-18): file game và shader còn trong git ở commit `ed0f902`, bản cũ của Kaede ở commit `ba79aac`. Nguồn của lưỡi hái ngoài git (`work/scythe07`, `work/scythe07b`, `work/scythe-split`, `assets/raw/kaede-redux`) chưa xóa, chờ user quyết. |
 | Patch cũ | Thư mục patch cũ (`wire-*.py`) đã bỏ khỏi cây theo lời user (2026-12-18); còn ở tag `patches-frozen`. |
 | Model nặng | Model từ 5 MB trở lên không commit (user, 2026-12-18): `Rin04.glb`, `qingxiao-frostblade.glb`, `qingxiao.glb` nằm trong `.gitignore`. Cách dựng lại ở `docs/assets.md`. Từ 2026-12-18 `Rin04.glb` được nén không mất dữ liệu (`tools/glb-meshopt-lossless.mjs`) và rig Xiao cũ không còn ảnh (`tools/glb-tiny-images.mjs`); bản trước đó ở `assets/raw/shipped/`. |
 | Dọn `work/` | Kế hoạch `work/cleanup/PLAN-4.md` (thay `PLAN-3.md`). User (2026-12-18): xóa hết dòng Rin03, mốc Rin04 trung gian, `rin-clay48`, trailer, `tools/rin-vfx`, prompt và thư mục thử của hai vòng lặp; xóa hẳn, không cách ly; vẫn ghi danh sách trước khi xóa. |
-| Chế độ cũ | Các liên kết Rin cũ và bộ chiêu cũ vẫn mở game hiện tại. |
+| Chế độ cũ | Các liên kết Rin cũ và bộ chiêu cũ vẫn mở game hiện tại (chỉ có Xiao). |
 
 ## 2. Việc còn mở
 
@@ -37,6 +38,10 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 - **Giữ lại vì pipeline còn đọc** (danh sách ở `docs/assets.md`, mục đầu vào trong `work/`): `rin04-m04`, `rin04-m05`, `rin04-m08`, `rin04-m08a1`, `rin03-eclipse08G`, `rin-chain`, `rin-pure` cùng `tools/rin-vfx/`, `rin-pose`, và `rin-niji-material05` (có khóa). User quyết "Giữ lại" (2026-12-18): không xóa các thư mục này trong đợt dọn sau.
 - Để sau: nén `qingxiao-frostblade.glb` cùng cách (đo thử 31,3 còn 25,8 MB) và bỏ rig Xiao cũ, khi Xiao chốt; đổi `v2.json` sang nhị phân khi VFX Rin04 chốt.
 - Test đỏ có từ trước đợt này: `studio.mjs` (giá vũ khí không hiện khi chọn Xích Kiếm), `cutscenes.mjs` (quá thời gian chờ).
+
+**Gỡ Rin khỏi game** xong 2026-12-18 (commit `ed0f902`): game tải 86,0 MB xuống 52,2 MB. `src/main.ts` quyết một lần (`withRin`); không có Rin thì `src/rin04/absent.ts` đứng thay. Chi tiết ở `docs/characters.md`.
+
+**Nâng cấp Studio**: kế hoạch ở `work/studio/PLAN-4.md` (2026-12-18), chưa làm, chờ user trả lời 4 câu cuối file. Phần A của kế hoạch sửa hai test đỏ ở trên.
 
 **Ghi chú studio** (`node tools/studio-note.mjs list`):
 - Rin04 + W04 đã thay hẳn 08G (user xác nhận 2026-12-18): rig 183 xương, 45 clip, bộ chiêu ở `src/rin04/kit.ts`. Xem [bộ chiêu](docs/characters.md).
