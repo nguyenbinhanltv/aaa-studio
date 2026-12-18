@@ -1303,7 +1303,10 @@ void main(){
 
     expressionUpdate(dt)
     frost.face(expression, dt)
-    blades.pose(clipName, cm, phase, flying, drawn && !charged)
+    // Hover loops keep their playback time on the mixer, not on the attack clock.
+    const swordPhase = flying && cm.loop && clipName.startsWith('Sword_')
+      ? (activeLayer!.action.time % cm.duration) / cm.duration : phase
+    blades.pose(clipName, cm, swordPhase, flying, drawn && !charged)
     if (dt > 0) {
       springRig.update(dt, vel)
     }

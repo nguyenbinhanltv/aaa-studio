@@ -1,5 +1,5 @@
 // Riding sword. Local +Z points forward, +Y is the surface under the soles.
-// All facets, chased gold and suspended fins share one buffer.
+// The plain blade and swept guard share one buffer.
 import * as T from 'three'
 import type { BladeStyleConfig } from './blade-style'
 
@@ -13,11 +13,9 @@ export function skyJian(style: BladeStyleConfig) {
           [1, 0],
           [0.79, 0.6],
           [0.56, 0.79],
-          [0.51, 0.81],
           [0.12, 0.92],
           [0, 1],
           [-0.12, 0.92],
-          [-0.51, 0.81],
           [-0.56, 0.79],
           [-0.79, 0.6],
           [-1, 0],
@@ -48,7 +46,7 @@ export function skyJian(style: BladeStyleConfig) {
         v(i, j + 1, c)
       }
   }
-  // Silver edges surround two deep-blue channels with gold hairlines.
+  // Silver edges and a blue glass core.
   loft(
     [
       [-0.94, 0, 0],
@@ -61,7 +59,7 @@ export function skyJian(style: BladeStyleConfig) {
       [1.57, 0.053, 0.019],
       [1.82, 0, 0],
     ],
-    [0, 1, 4, 2, 3, 3, 2, 4, 1, 0, 1, 2, 2, 1],
+    [0, 1, 2, 3, 3, 2, 1, 0, 1, 2, 2, 1],
     true,
   )
   const gold = [4, 5, 4, 5]
@@ -75,15 +73,6 @@ export function skyJian(style: BladeStyleConfig) {
     ],
     [2, 1, 2, 1],
   )
-  for (const z of [-1.32, -1.21, -1.03, -0.94])
-    loft(
-      [
-        [z - 0.036, 0.041, 0.042],
-        [z, 0.061, 0.056],
-        [z + 0.028, 0.04, 0.041],
-      ],
-      gold,
-    )
   for (const s of [-1, 1]) {
     // Swept guard, separated feather and a pair of openwork arcs around the pommel.
     loft(
@@ -132,35 +121,6 @@ export function skyJian(style: BladeStyleConfig) {
       ],
       gold,
     )
-    // A pair of tapered gold scrolls emerge from the guard and follow the fuller.
-    const scroll: Row[] = []
-    for (let j = 0; j <= 24; j++) {
-      const u = j / 24,
-        z = -0.65 + u * 1.92
-      const x = s * (0.062 + 0.044 * Math.cos(11 * u) * Math.exp(-u * 1.5) - 0.036 * u)
-      const w = (0.0035 + 0.004 * Math.cos(11 * u) ** 2) * Math.sin(Math.PI * u)
-      scroll.push([z, w, 0.003, x, 0.045 + 0.01 * Math.max(0, -z) - 0.012 * Math.max(0, z)])
-    }
-    loft(scroll, gold)
-    // Inlaid chevrons lead the eye into the point.
-    for (const z of [0.5, 0.66, 0.82]) {
-      loft(
-        [
-          [z, 0, 0, s * 0.08, 0.033],
-          [z + 0.052, 0.012, 0.006, s * 0.047, 0.037],
-          [z + 0.14, 0, 0, 0, 0.04],
-        ],
-        gold,
-      )
-    }
-    loft(
-      [
-        [0.83, 0, 0, 0, 0.038],
-        [1.14, 0.013, 0.007, s * 0.045, 0.028],
-        [1.43, 0, 0, 0, 0.023],
-      ],
-      [3, 0, 1, 0],
-    )
   }
   loft(
     [
@@ -182,10 +142,11 @@ export function skyJian(style: BladeStyleConfig) {
   geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   geo.setAttribute('tone', new T.Float32BufferAttribute(tones, 1))
   geo.computeVertexNormals()
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { gain: { value: 1 }, flow: { value: 0 } },
+    uniforms: { gain: { value: 1 }, flow: { value: 0 }, shimmer: { value: calm ? 0.32 : 1 } },
     vertexShader: `attribute float tone;
       varying vec3 data;
       void main(){
@@ -193,19 +154,20 @@ export function skyJian(style: BladeStyleConfig) {
         data=vec3(tone,position.z,dot(n,normalize(vec3(.34,.68,.62))));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader: `varying vec3 data;uniform float gain,flow;
+    fragmentShader: `varying vec3 data;uniform float gain,flow,shimmer;
       void main(){
         float t=data.x;
         vec3 c=t<.5?vec3(.37,1.06,1.61):t<1.5?vec3(.034,.42,.83):
                t<2.5?vec3(.009,.046,.146):t<3.5?vec3(.035,.88,1.51):
                t<4.5?vec3(1.23,.71,.29):vec3(.54,.28,.092);
-        float d=abs(data.y-mix(-1.85,2.1,fract(flow)));
-        float line=1.-smoothstep(.0,.22,d);
-        c*=.64+.43*data.z;
-        float facet=sin(data.y*8.+data.z*4.);
-        c*=1.+.19*facet;
-        if(t>1.5 && t<2.5)c+=vec3(.0,.069,.16)*smoothstep(.1,.91,facet);
-        c+=vec3(.31,.65,.95)*line*(t<3.5?.58:.22);
+        float wave=6.283185*(data.y*.31-flow);
+        float crest=.5+.5*cos(wave);
+        float flash=pow(crest,32.);
+        float facet=.5+.5*sin(2.*wave+data.z*4.);
+        c*=.67+.36*data.z+.13*facet;
+        vec3 sheen=vec3(.29,.91,1.55);
+        if(t>1.5 && t<2.5)c+=sheen*(.06+.17*crest);
+        c+=shimmer*(t<3.5?1.:.42)*(sheen*.24*crest+vec3(.68,1.1,1.36)*flash*(.48+.52*smoothstep(.21,.64,abs(data.y))));
         gl_FragColor=vec4(c,gain);
       }`,
   })
@@ -214,7 +176,71 @@ export function skyJian(style: BladeStyleConfig) {
   mesh.renderOrder = 6
   mesh.visible = false
   style.pair(mesh)
-  // Opaque facets occlude their own inlay. Keep the additive pass read-only.
+  // Opaque facets occlude the far side. Keep the additive pass read-only.
   mesh.renderOrder = 4
+  // One batch of soft edge halos, star glints and drifting ice motes.
+  const lights = new T.InstancedMesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: mat.uniforms,
+      blending: T.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      uniform float flow,shimmer;
+      varying vec2 v;
+      varying vec3 radiance;
+      varying float sparkle;
+      void main(){
+        float i=float(gl_InstanceID),side=mod(i,2.)*2.-1.;
+        float seed=fract(i*.618034+.32);
+        float age=fract(flow+seed);
+        float z=-1.26+2.99*fract(i*.381966+.135);
+        float width=.183-.035*max(z,0.)-.14*max(z-.94,0.);
+        float pulse=pow(.5+.5*cos(6.283185*(flow-seed)),5.);
+        vec3 anchor=vec3(side*width,.055,z);
+        float size=.065+.105*pulse;
+        float gain=.18+1.28*pulse;
+        sparkle=1.;
+        if(i<12.){
+          z=-1.2+.263*i;
+          anchor=vec3(0.,.021,z);
+          size=.39-.116*max(z,0.);
+          sparkle=0.;
+          gain=.19+.14*pulse;
+        }else if(i<16.){
+          anchor=i<14.?vec3(.367*side,.136,-1.16):vec3(.014*side,.022,1.72);
+          size=.12+.081*pulse;
+          gain=.45+1.18*pulse;
+        }else if(i>26.){
+          anchor+=vec3(side*(.045+.16*age),age*(.12+.3*seed),-.42*age);
+          gain=sin(3.14159*age)*(.51+1.02*pulse);
+          size=.029+.058*pulse;
+        }
+        vec4 eye=modelViewMatrix*vec4(anchor,1.);
+        eye.xy+=position.xy*size;
+        v=position.xy;
+        radiance=gain*shimmer*mix(vec3(.08,.54,1.0),vec3(.52,.87,1.),sparkle);
+        gl_Position=projectionMatrix*eye;
+      }`,
+      fragmentShader: `
+      uniform float gain;
+      varying vec2 v;
+      varying vec3 radiance;
+      varying float sparkle;
+      void main(){
+        float r=length(v);
+        vec2 d=abs(v);
+        float ray=exp(-min(d.x,d.y)*44.)*pow(max(0.,1.-r),2.);
+        float energy=mix(exp(-5.8*r*r),.42*exp(-12.*r*r)+2.8*ray+2.*exp(-91.*r*r),sparkle);
+        gl_FragColor=vec4(radiance*energy,gain);
+      }`,
+    }),
+    49,
+  )
+  lights.name = 'Ngự kiếm · Sương sáng'
+  lights.frustumCulled = false
+  lights.renderOrder = 6.2
+  mesh.add(lights)
   return mesh
 }
