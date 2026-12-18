@@ -1,4 +1,4 @@
-# Trạng thái dự án (cập nhật 2026-12-17)
+# Trạng thái dự án (cập nhật 2026-12-18)
 
 File này chỉ giữ ba thứ: quyết định của user còn hiệu lực, việc còn mở, ai đang làm gì. Cách game hoạt động và cách làm việc nằm trong `README.md` và `docs/`; lịch sử nằm trong git (`git log`, bản cũ của file này: `git show beb0c4d:SESSION-STATE.md`).
 
@@ -42,6 +42,12 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 - Bộ hiệu ứng âm thanh: mới soát bằng số đo, chưa ai nghe. Mở `work/audio-preview/index.html`.
 - Animation Xiao dựng tay, sau lượt kiếm bay và lượt sửa tay.
 
+**Quy trình VFX** (skill `aaa-combat-vfx`, nâng cấp theo lời user 2026-12-18; commit `4baca43`, `366ff6e`, `3900be4`):
+- Workflow 13 bước 00–12 ở `.agents/skills/aaa-combat-vfx/references/workflow.md`: mỗi bước một bản xem thử và một lần duyệt. Ba lối tham khảo (tự sinh, video có sẵn, không tham khảo) và một đường sửa nhanh cho hiệu ứng đang có trong game.
+- Công cụ trong `scripts/` của skill: `capture` (quay take sạch và take có hiệu ứng, khớp theo khung clip), `spec-check`, `seek-check`, `measure`, `compare`. Kiểm bằng `node .agents/skills/aaa-combat-vfx/scripts/test.mjs`.
+- Chiêu thử chưa bắt đầu: Rin04 `Held_Burst`, đề bài bước 00 ở `work/vfx-ref/rin04/held-burst/brief.md`, chờ user duyệt. User chọn sinh ảnh qua AGY, video qua Dreamina và Muse; Muse chưa có đường trên máy (không có `FAL_KEY`). Chưa sinh ảnh hay video nào.
+- Kế hoạch và tiến độ: `work/vfx-workflow/SKILL-UPGRADE-PLAN.md`.
+
 **VFX** (`work/vfx-loop/BACKLOG.md`):
 - HUD còn lộ ở vài khung của tuyệt kỹ (37); chớp trắng khi trúng đòn còn mạnh (42); giật 45–110 ms lẻ tẻ khi biến hình, chỉ thấy ở bản headless (43).
 
@@ -55,7 +61,8 @@ Kiểm tra Rin bằng `node tests/golden-eclipse.mjs` và `node tests/combat-ass
 
 ## 3. Ai đang làm gì
 
-- **Codex**: dựng Rin bản mới trong `work/rin03-*` (còn ghi trong ngày 2026-12-16), và `.agents/skills/`. Không đụng các thư mục đó. `AGENTS.md` đang có phần sửa chưa commit của Codex.
+- **Codex**: dựng Rin bản mới trong `work/rin03-*` (còn ghi trong ngày 2026-12-16). Không đụng các thư mục đó.
+- **`.agents/skills/`**: nhiều phiên cùng sửa trong ngày 2026-12-18. `aaa-combat-vfx`: phiên Claude về quy trình VFX sửa theo lời user (workflow, công cụ), và một phiên khác thêm `references/vfx-sources.md` (commit `ba4d18f`). `aaa-character-3d` và `aaa-combat-animation`: do phiên khác sửa (`7cc5b03`, `1ef3ed9`, `19372d9`, `314a082`); phiên VFX không đụng. Sửa tại chỗ từng đoạn, commit theo đường dẫn, không khôi phục cả file.
 - **Phiên Claude "Rin: 48 góc đất sét trắng"** (mở 2026-12-16): chụp các model Rin mới vào `work/rin-clay48/`; phần họa tiết chờ user chọn công cụ.
 - **Các phiên Claude** về VFX, Kaede, tay Xiao, vũ khí và boss cáo: đã xong và lưu trữ.
 - Cổng 5173 thường là server của user hoặc phiên khác: dùng cổng riêng.
