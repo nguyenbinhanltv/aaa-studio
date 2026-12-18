@@ -107,11 +107,55 @@ export async function loadRin04() {
   // - dodge entry frame: A3 and A5 leave the blade on dodge f8 / f3, and blending to f0 swung it back and through the
   //   flip again (zigzag). The dodge then starts at the nearest of its first frames and catches up with the clip.
   const DODGE = new Set<Take>(["S", "DodgeL", "DodgeR", "DodgeBack"] as Take[]);
-  const entry = { speed: 40, most: 0.3, match: 12, on: true, log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; top: number; ms: number }[] };
+  const entry = { speed: 40, most: 0.3, match: 12, on: true, check: false, clear: () => planned.clear(), log: [] as { from: Take; to: Take; at: number; gap: number; blend: number; off: number; top: number; err: number; ms: number }[] };
   scene.userData.entryBlend = entry;
   const tipNode = anchors.blade_tip, hiltNode = anchors.blade_hilt;
   const tipA = new T.Vector3(), tipB = new T.Vector3(), hilt0 = new T.Vector3(), tip0 = new T.Vector3();
   const local = (node: T.Object3D, out: T.Vector3) => scene.worldToLocal(node.getWorldPosition(out));
+  // Rin 020: the plan reads only the blade tip and the hand, so it poses only their chains (13 joints, the weapon is
+  // its own animated root) from the clips' tracks, mixed the way the mixer mixes two actions (slerp / lerp by the
+  // incoming weight; a missing track mixes with the rest value). A whole-rig mixer update per sample made the A2 ->
+  // dodge plan cost 5.5 ms.
+  const chain: T.Object3D[] = [];
+  for (const end of [tipNode, hiltNode]) {
+    const up: T.Object3D[] = [];
+    for (let n: T.Object3D | null = end; n && n !== scene; n = n.parent) up.push(n);
+    for (const n of up.reverse()) if (!chain.includes(n)) chain.push(n);
+  }
+  const up = chain.map((n) => chain.indexOf(n.parent!));
+  const rest = chain.map((n) => ({ p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone() }));
+  const tipIx = chain.indexOf(tipNode), hiltIx = chain.indexOf(hiltNode);
+  type Ch = { p?: T.Interpolant; q?: T.Interpolant; s?: T.Interpolant };
+  const chainOf = new Map<string, Ch[]>();
+  const chainFor = (clip: T.AnimationClip) => {
+    let list = chainOf.get(clip.name);
+    if (!list) {
+      const by = new Map(clip.tracks.map((t) => [t.name, t]));
+      const ip = (name: string) => (by.get(name) as unknown as { createInterpolant(): T.Interpolant } | undefined)?.createInterpolant();
+      list = chain.map((n) => ({ p: ip(n.name + ".position"), q: ip(n.name + ".quaternion"), s: ip(n.name + ".scale") }));
+      chainOf.set(clip.name, list);
+    }
+    return list;
+  };
+  const mats = chain.map(() => new T.Matrix4());
+  const qa = new T.Quaternion(), qb = new T.Quaternion(), pa = new T.Vector3(), pb = new T.Vector3(), sa = new T.Vector3(), sb = new T.Vector3();
+  const fkTip = new T.Vector3(), fkHilt = new T.Vector3(), chk = new T.Vector3();
+  /** tip and hand in scene space for clip `a` at `ta` mixed with clip `b` at `tb` by `wb` */
+  function fk(a: Ch[], ta: number, b: Ch[], tb: number, wb: number) {
+    for (let i = 0; i < chain.length; i++) {
+      const r = rest[i], x = a[i], y = b[i];
+      x.q ? qa.fromArray(x.q.evaluate(ta) as unknown as number[]) : qa.copy(r.q);
+      y.q ? qb.fromArray(y.q.evaluate(tb) as unknown as number[]) : qb.copy(r.q);
+      x.p ? pa.fromArray(x.p.evaluate(ta) as unknown as number[]) : pa.copy(r.p);
+      y.p ? pb.fromArray(y.p.evaluate(tb) as unknown as number[]) : pb.copy(r.p);
+      x.s ? sa.fromArray(x.s.evaluate(ta) as unknown as number[]) : sa.copy(r.s);
+      y.s ? sb.fromArray(y.s.evaluate(tb) as unknown as number[]) : sb.copy(r.s);
+      mats[i].compose(pa.lerp(pb, wb), qa.slerp(qb, wb), sa.lerp(sb, wb));
+      if (up[i] >= 0) mats[i].premultiply(mats[up[i]]);
+    }
+    fkTip.setFromMatrixPosition(mats[tipIx]);
+    fkHilt.setFromMatrixPosition(mats[hiltIx]);
+  }
   const planned = new Map<string, [number, number]>();
   let blendNow = 0, entryOff = 0, entryCatch = 0;
   /** [blend seconds, entry offset seconds] for a switch from `previous` (frozen) into `current` */
@@ -121,24 +165,30 @@ export async function loadRin04() {
     if (hit) return hit;
     const t0 = performance.now();
     const base = blendFor(from, to);
-    cur.reset().play();
+    const A = chainFor(prev.getClip()), B = chainFor(cur.getClip()), tPrev = prev.time;
+    let err = 0;
+    if (entry.check) cur.reset().play();
     const pose = (wPrev: number, t: number) => {
+      fk(A, tPrev, B, t, 1 - wPrev);
+      if (!entry.check) return;
+      // test mode: the mixer's own pose, for the largest difference
       prev.setEffectiveWeight(wPrev);
       cur.setEffectiveWeight(1 - wPrev);
       cur.time = t;
       mixer.update(0);
-      // only the chains read below (the whole scene is updated once the real pose is set)
       tipNode.updateWorldMatrix(true, false);
       hiltNode.updateWorldMatrix(true, false);
+      err = Math.max(err, local(tipNode, chk).distanceTo(fkTip), local(hiltNode, chk).distanceTo(fkHilt));
     };
+    const at = (node: T.Object3D, out: T.Vector3) => out.copy(node === tipNode ? fkTip : fkHilt);
     let off = 0;
     if (DODGE.has(to) && !DODGE.has(from)) {
       pose(1, 0);
-      local(tipNode, tip0);
-      local(hiltNode, hilt0);
+      at(tipNode, tip0);
+      at(hiltNode, hilt0);
       const cost = (f: number) => {
         pose(0, f / 60);
-        return local(tipNode, tipA).distanceTo(tip0) + local(hiltNode, tipB).distanceTo(hilt0);
+        return at(tipNode, tipA).distanceTo(tip0) + at(hiltNode, tipB).distanceTo(hilt0);
       };
       let best = 0, low = cost(0);
       const first = low;
@@ -152,7 +202,7 @@ export async function loadRin04() {
     let gap = 0;
     for (let k = 0; k <= 8; k++) {
       pose(1 - k / 8, off);
-      local(tipNode, k & 1 ? tipB : tipA);
+      at(tipNode, k & 1 ? tipB : tipA);
       if (k) gap += tipA.distanceTo(tipB);
     }
     let blend = Math.min(entry.most, Math.max(base, (1.5 * gap) / entry.speed));
@@ -167,12 +217,12 @@ export async function loadRin04() {
       const run = (B: number, solo: boolean) => {
         const n = Math.ceil((solo ? entry.most : B) * 60) + 1;
         pose(solo ? 0 : 1, timeAt(0));
-        local(tipNode, tipA);
+        at(tipNode, tipA);
         let most = 0;
         for (let k = 1; k <= n; k++) {
           const w = solo ? 1 : T.MathUtils.smoothstep(k / 60, 0, B);
           pose(1 - w, timeAt(k / 60));
-          local(tipNode, k & 1 ? tipB : tipA);
+          at(tipNode, k & 1 ? tipB : tipA);
           most = Math.max(most, tipA.distanceTo(tipB) * 60);
         }
         return most;
@@ -190,7 +240,7 @@ export async function loadRin04() {
     }
     const out: [number, number] = [blend, off];
     planned.set(id, out);
-    entry.log.push({ from, to, at: Math.round(prev.time * 60), gap: +gap.toFixed(3), blend: +blend.toFixed(3), off: Math.round(off * 60), top: +top.toFixed(1), ms: +(performance.now() - t0).toFixed(2) });
+    entry.log.push({ from, to, at: Math.round(prev.time * 60), gap: +gap.toFixed(3), blend: +blend.toFixed(3), off: Math.round(off * 60), top: +top.toFixed(1), err: +(err * 1000).toFixed(2), ms: +(performance.now() - t0).toFixed(2) });
     if (entry.log.length > 64) entry.log.shift();
     return out;
   }
