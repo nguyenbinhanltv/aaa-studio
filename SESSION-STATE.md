@@ -34,7 +34,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 - Code: bỏ chế độ trailer, các script Rin cũ, export không dùng, bao kiếm của Xiao. `tsconfig.json` bật `noUnusedLocals` và `noUnusedParameters`, nên một tên không dùng làm hỏng build; `tools/test/deadcode.mjs` (file trong `src/` không ai dùng, export không ai dùng) nằm trong `tools/test/suite.sh`.
 - Đã xóa hẳn các nhóm trong `work/cleanup/DELETE-2026-12-18b.md`: `work/` từ 75,0 còn 24 GB, `assets/raw/` từ 3,0 còn 0,1 GB.
 - Game tải 103 MB xuống 86 MB mà không đổi hình: `Rin04.glb` nén không mất dữ liệu, rig Xiao cũ bỏ ảnh, file kiếm bỏ bao kiếm.
-- **Chưa xóa vì pipeline còn đọc** (danh sách ở `docs/assets.md`, mục đầu vào trong `work/`): `rin04-m04`, `rin04-m05`, `rin04-m08`, `rin04-m08a1`, `rin03-eclipse08G`, `rin-chain`, `rin-pure` cùng `tools/rin-vfx/`, `rin-pose`, và `rin-niji-material05` (có khóa). User chưa quyết có xóa nốt hay không.
+- **Giữ lại vì pipeline còn đọc** (danh sách ở `docs/assets.md`, mục đầu vào trong `work/`): `rin04-m04`, `rin04-m05`, `rin04-m08`, `rin04-m08a1`, `rin03-eclipse08G`, `rin-chain`, `rin-pure` cùng `tools/rin-vfx/`, `rin-pose`, và `rin-niji-material05` (có khóa). User quyết "Giữ lại" (2026-12-18): không xóa các thư mục này trong đợt dọn sau.
 - Để sau: nén `qingxiao-frostblade.glb` cùng cách (đo thử 31,3 còn 25,8 MB) và bỏ rig Xiao cũ, khi Xiao chốt; đổi `v2.json` sang nhị phân khi VFX Rin04 chốt.
 - Test đỏ có từ trước đợt này: `studio.mjs` (giá vũ khí không hiện khi chọn Xích Kiếm), `cutscenes.mjs` (quá thời gian chờ).
 
