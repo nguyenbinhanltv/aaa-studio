@@ -113,7 +113,6 @@ function choosePreferredUrls(urls: string[]): string[] {
 export class CombatAudioEngine {
   private ctx: AudioContext | null = null
   private filter: BiquadFilterNode | null = null
-  private glue: DynamicsCompressorNode | null = null
   private masterGain: GainNode | null = null
   private bgmBus: GainNode | null = null
   private bgmDuck: GainNode | null = null
@@ -241,7 +240,6 @@ export class CombatAudioEngine {
 
     this.ctx = c
     this.masterGain = masterGain
-    this.glue = glue
     this.filter = filter
     this.bgmBus = bgmBus
     this.bgmDuck = bgmDuck

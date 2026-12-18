@@ -33,6 +33,7 @@ node tests/golden-eclipse.mjs
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tools/test/modes.mjs` | Old bookmarks (`?rin=classic`, `?kit=classic`) |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
+| `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/maps.mjs` (the fox's arenas), `tests/vistas.mjs` (pictures of the arena).
 

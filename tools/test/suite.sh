@@ -33,6 +33,7 @@ if [ "$MODE" = build ]; then
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
+run node tools/test/deadcode.mjs
 run node tests/combat-assets.mjs
 for t in smoke team golden-eclipse cutscenes studio; do run node "tests/$t.mjs"; done
 run node tools/test/modes.mjs "$DIST"

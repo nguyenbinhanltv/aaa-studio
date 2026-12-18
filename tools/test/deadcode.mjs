@@ -1,0 +1,125 @@
+// Is everything in src/ still used? Fails when a file under src/ is reached by nothing, or when an
+// exported name is imported by no other file and not used in its own. Reads only, writes nothing.
+//   node tools/test/deadcode.mjs
+// A file counts as reached when the bundle from src/main.ts includes it (static and dynamic imports),
+// when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts declaration.
+import { build } from 'esbuild'
+import ts from 'typescript'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const rel = (p) => relative(root, p).replaceAll('\\', '/')
+const all = []
+;(function walk(d) {
+  for (const n of readdirSync(d)) {
+    const p = join(d, n)
+    statSync(p).isDirectory() ? walk(p) : all.push(p)
+  }
+})(join(root, 'src'))
+
+// ---- files
+const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
+const reached = new Set()
+const result = await build({
+  absWorkingDir: root,
+  entryPoints: ['src/main.ts'],
+  bundle: true,
+  write: false,
+  metafile: true,
+  format: 'esm',
+  outdir: 'out',
+  logLevel: 'silent',
+  loader: { '.css': 'empty' },
+  plugins: [
+    {
+      name: 'scan',
+      setup(b) {
+        b.onResolve({ filter: /^virtual:/ }, (a) => ({ path: a.path, external: true }))
+        b.onResolve({ filter: /\?/ }, (a) => {
+          const abs = resolve(a.resolveDir, a.path.split('?')[0])
+          reached.add(abs)
+          return { path: abs, namespace: 'asset' }
+        })
+        b.onResolve({ filter: ASSET }, (a) => {
+          if (a.path.startsWith('/')) return { path: a.path, external: true }
+          const abs = resolve(a.resolveDir, a.path)
+          reached.add(abs)
+          return { path: abs, namespace: 'asset' }
+        })
+        b.onLoad({ filter: /.*/, namespace: 'asset' }, () => ({ contents: "export default ''", loader: 'js' }))
+      },
+    },
+  ],
+})
+for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
+const sources = all.filter((p) => /\.ts$/.test(p))
+for (const p of sources) {
+  if (p.endsWith('.d.ts')) reached.add(p)
+  for (const m of readFileSync(p, 'utf8').matchAll(/new URL\(\s*["'](\.[^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) reached.add(resolve(dirname(p), m[1]))
+}
+const deadFiles = all.filter((p) => !reached.has(p)).map(rel)
+
+// ---- exports
+const code = sources.filter((p) => !p.endsWith('.d.ts'))
+const parsed = new Map(code.map((f) => [f, ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.ES2022, true)]))
+const target = (from, spec) => {
+  if (!spec.startsWith('.')) return null
+  const base = resolve(dirname(from), spec)
+  return [base, base + '.ts', join(base, 'index.ts')].find((p) => parsed.has(p)) ?? null
+}
+const imported = new Map()
+const need = (f) => imported.get(f) ?? imported.set(f, new Set()).get(f)
+const exported = new Map()
+for (const [file, sf] of parsed) {
+  const names = new Map()
+  const line = (n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier)) {
+      const t = target(file, node.moduleSpecifier.text)
+      if (t) {
+        const set = need(t)
+        if (ts.isExportDeclaration(node)) {
+          if (node.exportClause && ts.isNamedExports(node.exportClause)) node.exportClause.elements.forEach((e) => set.add((e.propertyName ?? e.name).text))
+          else set.add('*')
+        } else if (node.importClause) {
+          const c = node.importClause
+          if (c.name) set.add('default')
+          const b = c.namedBindings
+          if (b && ts.isNamespaceImport(b)) set.add('*')
+          else if (b) b.elements.forEach((e) => set.add((e.propertyName ?? e.name).text))
+        }
+      }
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
+      const t = target(file, node.arguments[0].text)
+      if (t) need(t).add('*')
+    }
+    const mods = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined
+    if (mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) && node.parent === sf) {
+      if (ts.isVariableStatement(node)) node.declarationList.declarations.forEach((d) => ts.isIdentifier(d.name) && names.set(d.name.text, line(d)))
+      else if (node.name) names.set(mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ? 'default' : node.name.text, line(node))
+    }
+    if (ts.isExportDeclaration(node) && !node.moduleSpecifier && node.exportClause && ts.isNamedExports(node.exportClause)) node.exportClause.elements.forEach((e) => names.set(e.name.text, line(e)))
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  exported.set(file, names)
+}
+const deadExports = []
+for (const [file, names] of exported) {
+  const used = imported.get(file) ?? new Set()
+  if (used.has('*')) continue
+  const text = readFileSync(file, 'utf8')
+  for (const [name, line] of names) {
+    if (used.has(name) || name === 'default') continue
+    const own = (text.match(new RegExp('(?<![\\w$])' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) ?? []).length
+    if (own <= 1) deadExports.push(`${rel(file)}:${line} ${name}`)
+  }
+}
+
+console.log(`${all.length} files in src, ${deadFiles.length} reached by nothing; ${[...exported.values()].reduce((n, m) => n + m.size, 0)} exports, ${deadExports.length} unused`)
+for (const f of deadFiles) console.log('  file   ' + f)
+for (const e of deadExports) console.log('  export ' + e)
+process.exitCode = deadFiles.length || deadExports.length ? 1 : 0
