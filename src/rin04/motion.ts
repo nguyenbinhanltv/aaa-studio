@@ -127,6 +127,8 @@ function clock(name: Pose): ClipInfo {
   const clip: ClipInfo = { duration, loop: m.loop, events: [] };
   if (r.turn?.some((v) => Math.abs(v) > 1e-3)) clip.turn = r.turn;
   if (m.distance) clip.root = { forward: m.distance, side: m.path ? m.path.map((v) => v[0]) : m.distance.map(() => 0) };
+  // The side and back dodges have a path only ([side, forward] a frame), from the 08G curves.
+  else if (m.path) clip.root = { forward: m.path.map((v) => v[1]), side: m.path.map((v) => v[0]) };
   if (move) {
     const n = r.frames - 1;
     clip.cancel = (move.next ?? n) / n;
