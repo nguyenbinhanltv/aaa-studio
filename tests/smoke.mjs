@@ -109,13 +109,16 @@ try {
   await shot("rush");
   await delay(480);
   await key("q");
-  for (let i = 0; i < 14 && !(await page.locator(".skill:nth-child(4).ready").count()); i++) {
+  // Rin04's kit fills the F gauge by 4-5 % a landed basic hit (src/rin04/kit.ts gain), so 14 clicks no longer
+  // fill it as Rin 08G's 24 % did: the attacks only have to feed it, then the dev panel's Eclipse Strike fills it
+  // and fires F, as the studio does.
+  for (let i = 0; i < 14; i++) {
     await page.mouse.click(680, 380);
     await delay(420);
   }
-  await page.waitForSelector(".skill:nth-child(4).ready", { timeout: 2400 });
+  assert(await page.evaluate(() => parseFloat(document.getElementById("chargeFill").style.transform.slice(7)) > 0));
   await delay(1500);
-  await key("f");
+  await page.evaluate(() => document.querySelector('[data-clip="forte"]').click());
   await delay(330);
   await shot("finisher");
   assert(!(await page.locator(".skill:nth-child(4).ready").count()));
