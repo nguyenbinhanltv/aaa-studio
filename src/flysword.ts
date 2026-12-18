@@ -20,9 +20,6 @@
  *     (`weapon_socket`), as it always did.
  *   - When one move follows another while the sword is out, it travels from
  *     where it is to where the new move wants it over a tenth of a second.
- *   - In a clip marked `swordSmall` (she rides the jian, or it is under her
- *     feet) the bone carries a small sword instead (`Qingxiao_Sword_Small`,
- *     drawn LEAD times its size): the lead sword of work/xiao-ref/PLAN.md 5.1.
  *   - A trail follows the blade while it moves fast. It is sampled SUB times
  *     per frame from the pose between two frames (position and rotation
  *     interpolated), so a spinning sword leaves an arc, not a polygon.
@@ -41,7 +38,6 @@ export type FlyMeta = {
   fly?: boolean
   swordShow?: [number, number][]
   swordAim?: { p: [number, number, number]; w: number[] }
-  swordSmall?: boolean
   /** Strike windows (phase). A jian swung in her hand trails only around these. */
   hitboxWindow?: { start: number; end: number }[]
 }
@@ -59,10 +55,6 @@ const HILT_END = -0.15
 const LENGTH = 1.26
 /** How much larger the sword is drawn at the far end of its flight. */
 const GROW = 2.0
-/** The lead sword's scale (its own length is 0.52 m) and its blade along its own Y. */
-const LEAD = 1.9
-const LEAD_HILT = 0.03
-const LEAD_TIP = 0.478
 /** Where the trail spans on the jian: from the guard to the tip. */
 const JIAN_HILT = 0.13
 const JIAN_TIP = 1.11
@@ -89,10 +81,7 @@ export function flySword(o: {
   sword: T.Object3D
   scabbard: T.Object3D
   ghost?: T.Object3D
-  /** `Qingxiao_Sword_Small` of qingxiao_jian.glb, and the jian dressQingxiao hung on the old sword. */
-  small?: T.Mesh
-  jian?: T.Object3D
-  /** The small swords' shape and line map, if not those of `small` (the new Qingxiao's, src/frostblade.ts). */
+  /** The small swords' shape and line map (the new Qingxiao's, src/frostblade.ts). */
   swarm?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null
   /** Where formations gather, if not the rig's own `halo_anchor` (the new Qingxiao's body, src/frostblade.ts). */
   anchor?: T.Object3D | null
@@ -107,20 +96,7 @@ export function flySword(o: {
   const glow = { value: 0 }
   const anchor = o.anchor ?? o.rig.getObjectByName('halo_anchor') ?? null
   // What src/qingswarm.ts draws its small swords with (before any material here is swapped).
-  const smallSrc = o.swarm ?? (o.small
-    ? { geometry: o.small.geometry, glowMap: (o.small.material as T.MeshStandardMaterial).emissiveMap ?? null }
-    : null)
-  // The lead sword: the small sword on the same frame as the jian.
-  let lead: T.Mesh | null = null
-  if (on && o.small && o.jian) {
-    lead = new T.Mesh(o.small.geometry, o.small.material)
-    lead.name = 'Qingxiao_Sword_Lead'
-    lead.matrixAutoUpdate = false
-    lead.matrix.copy(o.jian.matrix).multiply(new T.Matrix4().makeScale(LEAD, LEAD, LEAD))
-    lead.visible = false
-    lead.frustumCulled = false
-    o.sword.add(lead)
-  }
+  const smallSrc = o.swarm ?? null
 
   function strip(root: T.Object3D) {
     if (!on) return
@@ -209,15 +185,10 @@ void main() {
           }`,
       }),
     )
-    const host = meshes.find((m) => m !== lead)
-    for (const [mesh, s] of [
-      [host, streak(HILT_END + 0.1, HILT_END + LENGTH + 0.1, 0.36)],
-      [lead, streak(-0.02, LEAD_TIP + 0.02, 0.12)],
-    ] as const) {
-      s.frustumCulled = false
-      s.renderOrder = 5
-      mesh?.add(s)
-    }
+    const s = streak(HILT_END + 0.1, HILT_END + LENGTH + 0.1, 0.36)
+    s.frustumCulled = false
+    s.renderOrder = 5
+    meshes[0]?.add(s)
   }
 
   // The blade trail (PLAN 5.5): two vertices per sample, hilt and tip, newest first.
@@ -390,12 +361,6 @@ void main() {
     }
     const meta = o.meta[clip]
     const wanted = !!meta?.swordShow?.some(([a, b]) => phase >= a && phase <= b)
-    // The lead sword stands in for the jian while she rides it; the swap waits until the sword is gone.
-    if (lead && o.jian && (wanted || vis <= 0.001)) {
-      const small = !!meta?.swordSmall
-      lead.visible = small
-      o.jian.visible = !small
-    }
 
     // Where the clip puts the sword.
     const flight = meta?.fly ? flights.get(clip) : undefined
@@ -476,16 +441,13 @@ void main() {
     const shadow = vis > 0.5
     for (const m of meshes) m.castShadow = shadow
 
-    // The trail of whichever blade is out, else of the one in her hand.
-    const leading = !!lead?.visible
-    const blade = leading ? lead : o.jian
-    const src = blade && vis > 0.05 ? blade : o.held?.on() ? o.held.blade : null
+    // The trail of the jian in her hand.
+    const src = o.held?.on() ? o.held.blade : null
     // A new source starts its own streak (no bridge from the last blade); what was drawn fades out.
     if (src !== trailSrc) { hasPrev = false; trailSrc = src }
     if (src) {
       src.updateMatrixWorld()
-      if (src === blade) sampleTrail(dt, blade, leading ? LEAD_HILT : JIAN_HILT, leading ? LEAD_TIP : JIAN_TIP, Math.min(1, vis * 1.4))
-      else sampleTrail(dt, src, JIAN_HILT, JIAN_TIP, cut(meta, phase), HELD_LIFE)
+      sampleTrail(dt, src, JIAN_HILT, JIAN_TIP, cut(meta, phase), HELD_LIFE)
     } else if (o.held && count) {
       // the new Qingxiao: a swing's streak fades out after the jian leaves her hand (the old rig clears it)
       for (const r of ring) r.age += dt
@@ -506,7 +468,6 @@ void main() {
         clip: lastClip,
         visible: o.sword.visible,
         meshes: meshes.length,
-        lead: !!lead?.visible,
         trail: trail.visible,
         flights: [...flights.keys()],
         at: ctrl ? ctrl.getWorldPosition(new T.Vector3()).toArray() : null,

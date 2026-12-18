@@ -10,7 +10,6 @@ import { Spring } from './motion'
 import type { Pose } from './actors'
 import {takeFor} from './rin04/motion'
 import { jade } from './theme'
-import { dressQingxiao } from './weaponkit'
 import { flySword } from './flysword'
 
 const V = T.Vector3
@@ -492,10 +491,9 @@ export async function stringblade(
   expression:Expression,
 ) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const [file, eventsRes, jianFile] = await Promise.all([
+  const [file, eventsRes] = await Promise.all([
     loader.loadAsync('/assets/qingxiao/qingxiao.glb'),
     fetch(FROSTBLADE_EVENTS),
-    loader.loadAsync('/assets/weapons/qingxiao_jian.glb'),
   ])
   if (!eventsRes.ok) throw new Error(`Missing ${FROSTBLADE_EVENTS}`)
   const eventsPayload = (await eventsRes.json()) as { fps: number; clips: Record<QClipName, QClipMeta> }
@@ -563,18 +561,8 @@ export async function stringblade(
   flightSword.castShadow = false
   flightSword.frustumCulled = false
 
-  // The concept-matched jian hangs from the old sword node, so bones, visibility and
-  // the flight deck stay as they are; the scabbard is emptied (src/weaponkit.ts).
-  const dressed = dressQingxiao({
-    file: jianFile,
-    rig: q,
-    sword,
-    scabbard,
-    flight: flightSword,
-    socket: joint('weapon_socket'),
-    tip: joint('blade_tip'),
-    glow: { get value() { return 1 + jadeRim.value * 0.9 } },
-  })
+  // The old rig's sword is never drawn (src/frostblade.ts masks the whole rig); the spectral swords copy its shape.
+  const swordGeo = sword.geometry
 
   const deck = new T.Group()
   deck.name = 'Qingxiao_Flight_Deck'
@@ -1150,7 +1138,7 @@ void main(){
 
   // Create the visible sword after cloning the swap doubles. The old rig stays masked.
   const blades = swordRig(q, frost.model)
-  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, small: jianFile.scene.getObjectByName('Qingxiao_Sword_Small') as T.Mesh | undefined, jian: dressed.jian, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small })
+  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small })
 
   function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
     const d = doubles[index]
@@ -1496,7 +1484,7 @@ void main(){
     walkPhase,
     runPhase,
     auditPose,
-    swordGeo: dressed.swordGeo,
+    swordGeo,
     fly,
     select,
     depart,

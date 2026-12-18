@@ -21,7 +21,6 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 
 // GLBs: WebP for colour textures only (normal and data maps stay as they are).
 const GLBS = [
-  'weapons/qingxiao_jian.glb',
   // cleanup loop r5: the fox's two bodies each carry the same 1.2 MB JPEG base colour
   'boss_fox/boss_fox.glb',
   'boss_fox/boss_fox_colossal.glb',
