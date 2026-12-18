@@ -55,10 +55,20 @@ function celBody(src: T.MeshStandardMaterial) {
 export async function attachFrostblade(q: T.Object3D, scene: T.Scene, bank: Map<string, Layer[]>) {
   // Body-only handoff from tools/xiao-ultimate-clip.mjs. Swords are world-space VFX.
   const loader = new GLTFLoader()
-  const [gltf, ultimate] = await Promise.all([
+  const [gltf, ultimate, performance] = await Promise.all([
     loader.loadAsync('/assets/qingxiao-frostblade/qingxiao-frostblade.glb'),
     loader.loadAsync(new URL('./xiao-ultimate.glb', import.meta.url).href),
+    loader.loadAsync(new URL('./xiao-performance.glb', import.meta.url).href),
   ])
+  // Merge before creating live and departing actions. Keep foot plants,
+  // root motion, sword visibility keys and all clip extras on the source.
+  const performances = new Map(performance.animations.map(c => [c.name,c]))
+  for (const clip of gltf.animations) {
+    const next = performances.get(clip.name)
+    if (!next || Math.abs(next.duration - clip.duration) > .001) throw Error('Stale Xiao performance ' + clip.name)
+    const keys = new Set(next.tracks.map(track => track.name))
+    clip.tracks = clip.tracks.filter(track => !keys.has(track.name)).concat(next.tracks)
+  }
   gltf.animations.push(ultimate.animations[0])
   const model = gltf.scene
   model.name = 'Qingxiao_Frostblade'
