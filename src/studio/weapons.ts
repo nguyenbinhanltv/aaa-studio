@@ -35,19 +35,15 @@ export function weaponStand(scene: T.Scene) {
     holder.visible = false;
     for (const c of [...holder.children]) if (c !== key && c !== key.target) holder.remove(c);
     if (!w) return size;
-    const source=scene.getObjectByName("EclipseIV");
-    if(!source)return size;
-    const piece=source.clone(true);
-    piece.position.set(0,0,0);
-    piece.quaternion.identity();
-    // Turned point up: its longest side becomes the height.
+    // Rin04's blade is a skinned chain of 16 links (W04_Mesh on the W04_Eclipse bones). Its geometry at rest is the
+    // whole blade, straight, hilt up along Y: a plain mesh of the same geometry and material stands here, point up.
+    const source = scene.getObjectByName("W04_Mesh");
+    if (!(source instanceof T.Mesh)) return size;
+    const piece = new T.Mesh(source.geometry, source.material);
     const turn = new T.Group();
+    turn.rotation.z = Math.PI;
     turn.add(piece);
     const box = new T.Box3();
-    box.setFromObject(piece);
-    box.getSize(p);
-    const axis = p.x >= p.y && p.x >= p.z ? new T.Vector3(1, 0, 0) : p.z >= p.y ? new T.Vector3(0, 0, 1) : null;
-    if (axis) turn.quaternion.setFromUnitVectors(axis, new T.Vector3(0, 1, 0));
     const stand = new T.Group();
     stand.add(turn);
     holder.add(stand);
@@ -65,12 +61,7 @@ export function weaponStand(scene: T.Scene) {
     size.center = (box.min.y + box.max.y) / 2 - at.y;
     // Close-up: the grip end (the lower third of a point-up blade).
     size.hilt = box.min.y - at.y + (box.max.y - box.min.y) * 0.22;
-    piece.traverse((m) => {
-      if (!(m instanceof T.Mesh)) return;
-      m.castShadow = false;
-      // Shapes only: in the game a glow shader draws them. Here, pale light.
-
-    });
+    piece.castShadow = false;
     holder.visible = true;
     return size;
   }
