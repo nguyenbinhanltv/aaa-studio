@@ -59,7 +59,7 @@ if (mode === '--remove') {
   process.exit(0) // the flipbook WebP files stay: the game has no other copy
 }
 
-// Optional: only these targets, e.g. `node tools/optimize-assets.mjs weapons/rin_katana.glb vfx/`
+// Optional: only these targets, e.g. `node tools/optimize-assets.mjs weapons/qingxiao_jian.glb vfx/`
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const picked = (rel) => !only.length || only.some((o) => rel.startsWith(o))
 let before = 0, after = 0
