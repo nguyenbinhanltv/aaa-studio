@@ -48,6 +48,8 @@ try {
     const rupture = root.getObjectByName('Sword rupture')
     const shock = root.getObjectByName('Frost shock')
     let radius = 0
+    const host = root.getObjectByName('Myriad swords')
+    const crown = root.getObjectByName('Sword corona')
     const snaps = [],
       marks = [0.31, 0.57, 0.8, 0.917, 1.006, 1.64, 2.058, 2.138, 2.253, 2.61, 2.82]
     let i = 0,
@@ -55,11 +57,16 @@ try {
       life = fight.life,
       damageEvents = 0
     const initial = fight.life
-    while (party.ultimate && i++ < 230) {
+    while (party.ultimate && i++ < 340) {
       tick(1 / (capture ? 60 : 30))
       const t = party.action?.t ?? 3
       if (fight.life < life) damageEvents++
       life = fight.life
+      if (root.visible && host.visible) {
+        if (host.geometry.instanceCount !== 3072 || !phases.has('corona')) throw Error('invalid sword formation')
+        phases.add('volley')
+      }
+      if (root.visible && crown.visible) phases.add('corona')
       if (root.visible && halo.visible) phases.add('seal')
       if (root.visible && v2.visible) {
         const f = v2.material.uniforms.phase.value
@@ -95,7 +102,7 @@ try {
       if (t === previous && party.action && !root.visible) throw Error('lost on hold')
       previous = t
     }
-    for (const phase of ['seal', 'launch', 'release', 'rupture', 'shock', 'fall'])
+    for (const phase of ['seal', 'corona', 'volley', 'launch', 'release', 'rupture', 'shock', 'fall'])
       if (!phases.has(phase)) throw Error('missing ' + phase)
     if (phases.has('ink') !== capture) throw Error('incorrect ink flash mode')
     return {
@@ -135,7 +142,8 @@ try {
     const hp = fight.life
     hero.position.set(50, 0, 50)
     const move = hero.position.clone().setScalar(0)
-    for (let i = 0; i < 66; i++) party.tick(1 / 30, 1 / 30, move, false)
+    for (let i = 0; i < 150 && party.action.t < 2.21; i++) party.tick(1 / 30, 1 / 30, move, false)
+    if (party.action.hitCursor !== 11) throw Error('miss did not reach the last hit')
     party.lens(true)
     if (root.getObjectByName('Sword rupture').visible || root.getObjectByName('Frost shock').visible)
       throw Error('impact on miss')
@@ -149,7 +157,9 @@ try {
     if (root.visible) throw Error('reset left VFX visible')
   })
   assert.equal(errors.length, 0)
-  assert(!frames.active && !frames.visible && frames.hits === 10 && frames.energy === 0 && frames.cd > 21)
+  assert(
+    !frames.active && !frames.visible && frames.hits === 10 && frames.energy === 0 && frames.cd > 20 && frames.cd < 21,
+  )
   assert(info.some((r) => r.cursor === 11 && r.hit && r.visible))
 } finally {
   await browser?.close()

@@ -5,6 +5,7 @@ import { type Havoc } from './havoc'
 import { type Key, notice, colors } from './ui'
 import { theme, attune, jade } from './theme'
 import { playSlot, setFlightWind, sound } from './sound'
+import { advanceHeaven, castSeconds } from './tsvk/myriad'
 import { frostHeaven } from './tsvk/heaven'
 import { billows } from './sky'
 import { Spring } from './motion'
@@ -832,7 +833,8 @@ export function team(
       }
       s.hits = 0
       start('liberation', 'Billows_Beneath_Heaven', 1)
-      protect(2.55)
+      // Keep the same last 350ms vulnerable after stretching the cinematic.
+      protect(castSeconds - 0.35)
       chord()
       notice('Thiên Sương Vạn Kiếm')
       return 'ok'
@@ -1253,7 +1255,7 @@ export function team(
       return
     }
 
-    cur.t += dt
+    cur.t = cur.kind === 'liberation' ? advanceHeaven(cur.t, dt) : cur.t + dt
     const p = Math.min(1, cur.t / cur.duration)
     qSmearing = cur.meta.smearWindow.some(([s0, s1]) => p >= s0 && p <= s1)
 

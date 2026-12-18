@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { jian, forgedSword, cut } from './forms'
+import { swordHost, shafts, strings } from './myriad'
 import { sealMaterial, convergenceMaterial } from './thienQuang'
 import {
   iceMaterial,
@@ -56,6 +57,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   )
   const tails = add(new T.InstancedMesh(plane, iceMaterial(pressure, true), 10), 5)
   const rift = sheet(skySplit, 1)
+  const thread = sheet(strings, 4, true)
   const halo = sheet(sunSeal, 1, true)
   halo.name = 'Nhật Luân'
   const court = add(new T.InstancedMesh(flying, iceMaterial(edge), 12), 3)
@@ -107,6 +109,11 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   iceSheet.add(floor, crystal, court, shock)
   const lowMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const lowPower = matchMedia('(pointer: coarse)')
+  const host = add(swordHost(false, lowPower.matches), 3)
+  host.name = 'Myriad swords'
+  const crown = add(swordHost(true, false), 2)
+  crown.name = 'Sword corona'
+  const sunbeams = sheet(shafts, 0, true)
   const slot = (mesh: typeof array, index: number, w: number, h: number) => {
     temp.scale.set(w, h, w)
     temp.updateMatrix()
@@ -120,30 +127,73 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   }
 
   // Rebuild framing from the game camera each tick, including during hit-stop.
-  function frame(t: number, pos: T.Vector3, dir: T.Vector3, cinematic: boolean) {
+  // The first hit and the tracking cut share one world-space flight path.
+  const entry = new V(-3.17, 4.58, 0.94)
+  const lead = new V()
+  const leadAxis = entry.clone().sub(hitAt).normalize()
+  function frame(t: number, pos: T.Vector3, dir: T.Vector3, cinematic: boolean, confirmed: number, reduced: boolean) {
     const distance = pos.distanceTo(base)
     const yaw = Math.atan2(-dir.x, -dir.z)
     const angle = lowMotion.matches ? 0.36 : 0.88
     root.rotation.y = yaw + angle
+    lead.lerpVectors(entry, hitAt, ease(t, 0.71, times[0]))
     if (!cinematic) return
     const enter = (lowMotion.matches ? ease(t, 0, 0.44) : 1) * (1 - ease(t, 2.47, 2.89))
-    const close = (1 - ease(t, 0.34, 0.81)) * (lowMotion.matches ? 0 : 1)
+    const calm = lowMotion.matches
     const aspect = Math.min(1, camera.aspect / 1.45)
     const radius = Math.max(6.35, 4.25 + distance * 0.68) / aspect
-    const pull = 1 + 0.063 * ease(t, 1.94, end) - 0.11 * ease(t, end, end + 0.22)
-    focus.lerpVectors(pos, base, 0.59).y = 2.14
-    hand.getWorldPosition(aim)
-    aim.y = Math.max(1.33, aim.y)
-    focus.lerp(aim, close)
-    const orbit = yaw + angle + (2.93 - angle) * close
-    const boom = T.MathUtils.lerp(radius * pull, 1.96 / aspect, close)
-    eye.set(Math.sin(orbit) * boom, T.MathUtils.lerp(2.57 + 0.16 * distance, 1.56, close), Math.cos(orbit) * boom)
+    const d = t - end
+    const close = !calm && t < 0.766
+    const face = ease(t, 0.295, 0.323)
+    const release = ease(t, 0.555, 0.763)
+    const recoil = confirmed & (1 << 10) ? ease(d, 0, 0.157) * (1 - ease(d, 0.2, 0.58)) : 0
+    let orbit = yaw + angle
+    let roll = 0
+    if (close) {
+      hand.getWorldPosition(aim)
+      focus
+        .copy(pos)
+        .setY(1.53)
+        .lerp(aim, 1 - 0.84 * face)
+      orbit = yaw + 1.64 + 1.43 * face + 0.26 * release
+      const boom = (0.49 + 0.59 * face + 0.83 * release) / aspect
+      eye.set(Math.sin(orbit) * boom, focus.y + 0.08 - 0.31 * face + 0.54 * release, Math.cos(orbit) * boom)
+      roll = 0.062 * (1 - face) - 0.087 * release
+    } else if (!calm && t < 0.935) {
+      focus.copy(lead).addScaledVector(leadAxis, 0.48).applyQuaternion(root.quaternion).add(base)
+      eye.set(0.44, 0.36, 1.48 / aspect).applyQuaternion(root.quaternion)
+      eye.y += focus.y
+      roll = -0.16
+    } else {
+      const dive = calm ? 0 : 1 - ease(t, 0.82, 1.38)
+      const wide = calm ? 0 : ease(t, 1.27, 1.93)
+      focus.lerpVectors(pos, base, 0.57 + 0.08 * dive).y = 2.04 + 0.68 * dive + 0.27 * wide - 0.32 * recoil
+      orbit += dive * 0.57 - 0.19 * wide
+      const boom = radius * (1.02 + 0.18 * dive + 0.15 * wide - 0.125 * ease(t, 1.95, end) + 0.19 * recoil)
+      eye.set(
+        Math.sin(orbit) * boom,
+        2.27 + 0.15 * distance + 2.86 * dive - 1.02 * wide + 1.13 * recoil,
+        Math.cos(orbit) * boom,
+      )
+      roll = 0.123 * dive - 0.062 * wide * (1 - ease(d, 0, 0.28))
+      if (!calm && !reduced) {
+        let shake = 0
+        for (let i = 0; i < times.length; i++) {
+          const age = t - times[i]
+          if (age >= 0 && confirmed & (1 << i)) shake += (i === 10 ? 0.138 : 0.024) * Math.exp(-age * 16)
+        }
+        eye.y += shake * Math.cos(d * 112)
+        focus.x += shake * 0.74 * Math.sin(d * 163)
+        roll += shake * 0.156 * Math.cos(d * 137)
+      }
+    }
     eye.x += focus.x
     eye.z += focus.z
     original.copy(camera.quaternion)
     // Cut to the seal rather than crossing the hero in the first few frames.
     camera.position.lerp(eye, enter)
     camera.lookAt(focus)
+    camera.rotateZ(roll)
     camera.quaternion.slerp(original, 1 - enter)
     camera.updateMatrixWorld()
   }
@@ -163,7 +213,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     else base.copy(pos).addScaledVector(dir, 3.1)
     base.y = 0
     root.position.copy(base)
-    frame(t, pos, dir, cinematic)
+    frame(t, pos, dir, cinematic, confirmed, reduced)
     orientation.copy(root.quaternion).invert().multiply(camera.quaternion)
     const d = t - end
     const open = ease(t, 0.41, 0.83) * (1 - ease(d, 0.09, 0.54))
@@ -185,14 +235,33 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     sigil.position.y += 0.105
     sigil.position.z += 0.036
     sigil.quaternion.copy(orientation)
-    sigil.scale.setScalar(0.28 + 0.16 * seal)
-    const dawn = ease(t, 0.08, 0.39) * (1 - ease(t, 0.54, 0.85))
+    sigil.scale.setScalar((0.28 + 0.16 * seal) * (0.42 + 0.58 * ease(t, 0.276, 0.4)))
+    show(thread, quiet ? 0 : ease(t, 0, 0.13) * (1 - ease(t, 0.156, 0.25)), ease(t, 0.04, 0.34))
+    thread.position.copy(sigil.position).add(line.set(0.03, -0.204, -0.169).applyQuaternion(orientation))
+    thread.quaternion.copy(orientation)
+    thread.rotateZ(-0.24)
+    thread.rotateX(-0.47)
+    thread.scale.set(2.4, 0.35, 1)
+    const dawn = ease(t, 0.282, 0.353) * (1 - ease(t, 0.633, 0.766))
     show(halo, 0.76 * dawn, dawn)
     halo.position.copy(pos).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
-    halo.position.y += 1.48
+    halo.position.y += 1.84
     halo.position.add(line.set(0, 0, -0.49).applyQuaternion(orientation))
     halo.quaternion.copy(orientation)
-    halo.scale.setScalar(1.23 + 0.77 * dawn)
+    halo.scale.setScalar(1.29 + 0.54 * dawn)
+    show(crown, dawn * (quiet ? 0.49 : 1), ease(t, 0.28, 0.75))
+    crown.position.copy(halo.position)
+    crown.quaternion.copy(orientation)
+    crown.scale.setScalar(1.24 + 0.31 * ease(t, 0.295, 0.555))
+    show(host, ease(t, 0.77, 0.95) * (1 - ease(t, 1.96, 2.114)) * (quiet ? 0.37 : 0.87))
+    show(
+      sunbeams,
+      (0.48 * open + 0.68 * (landed ? 1 - ease(d, 0.06, 0.38) : 0)) * (quiet ? 0.42 : 1),
+      ease(t, 0.85, 2.1),
+    )
+    sunbeams.position.set(0, 3, -3)
+    sunbeams.scale.set(14, 9, 1)
+    sunbeams.quaternion.copy(orientation)
     dusk.quaternion.copy(orientation)
     dusk.position.copy(camera.position).sub(base).applyQuaternion(temp.quaternion.copy(root.quaternion).invert())
     const depth = base.distanceTo(camera.position) + 2.25
@@ -227,7 +296,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       const height = 6.4 + 1.4 * sweep + 2.1 * wash
       convergence.scale.set((height * 16) / 9, height, 1)
     }
-    show(rift, open, open * (1 - 0.52 * fold) + drop * 0.3)
+    show(rift, open * 0.58, open * (1 - 0.52 * fold) + drop * 0.3)
     rift.position.set(-0.31, 3.97, -1.23)
     rift.rotation.set(-0.36, 0.08, 0.22)
     rift.scale.set(9.7 * open, 3.15, 1)
@@ -252,7 +321,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     const drive = landed ? ease(d, 0.012, 0.104) : 0
     const lift = 3.27 * (1 - drop) - 0.52 * drive
     // The same ten facets fly, recoil, then lock onto the spine as five pairs.
-    show(array, ease(t, 0.765, 0.89) * (1 - ease(d, -0.104, -0.032)))
+    show(array, ease(t, 0.69, 0.765) * (1 - ease(d, -0.104, -0.032)))
     let last = -1
     tails.count = 0
     for (let i = 0; i < 10; i++) {
@@ -269,6 +338,12 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
       temp.quaternion.setFromUnitVectors(up, line)
       let height = h,
         width = 0.036 * h
+      if (i === 0 && age < 0) {
+        temp.position.copy(lead)
+        temp.quaternion.setFromUnitVectors(up, leadAxis)
+        height = 2.53
+        width = 0.086
+      }
       if (age >= 0) {
         last = i
         const recoil = ease(age, 0, 0.172)
@@ -277,7 +352,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         aim.set(-0.18 * (seat + lift) + s * 0.26, hitAt.y + seat + lift, -0.09)
         temp.position.lerp(aim, fold)
         temp.rotation.set(0.1, s * 0.19, -s * (0.64 - 0.21 * fold) + 0.18)
-        height = h * (1 - recoil) + 0.56 * recoil + 0.42 * fold
+        height = (i === 0 ? 2.53 : h) * (1 - recoil) + 0.56 * recoil + 0.42 * fold
         width = 0.035 * height
       }
       slot(array, i, width, height)
@@ -285,8 +360,11 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         // Brush taper follows the same flight path as the ice facet.
         const length = 3.4 * (1 - ease(age, 0.005, 0.105))
         line.set(x, y + h - 1.24, -0.15 - 0.16 * k).normalize()
-        temp.position.copy(hitAt).addScaledVector(line, length * 0.5 + (1 - launch) * 2)
-        temp.rotation.set(0, 0, Math.atan2(line.y, line.x))
+        if (i === 0) line.copy(leadAxis)
+        temp.position
+          .copy(i === 0 && age < 0 ? lead : hitAt)
+          .addScaledVector(line, length * 0.5 + (i === 0 ? 0 : (1 - launch) * 2))
+        temp.rotation.set(0, -Math.asin(line.z), Math.atan2(line.y, line.x), 'ZYX')
         temp.scale.set(length, 0.49, 0.8)
         temp.updateMatrix()
         tails.setMatrixAt(tails.count++, temp.matrix)
@@ -322,7 +400,7 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     const after = last >= 0 ? t - times[last] : Infinity
     const firstGlow = last >= 0 && confirmed & (1 << last) ? 1 - ease(after, 0, 0.09) : 0
     const burst = landed ? 1 - ease(d, 0.012, 0.197) : 0
-    show(flash, Math.max(burst * 0.37, firstGlow * 0.68))
+    show(flash, Math.max(burst * 0.37, firstGlow * 0.81))
     flash.position.copy(hitAt)
     flash.position.z = 0.54
     flash.quaternion.copy(orientation)
@@ -384,8 +462,8 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
     }
     const front = 1 - Math.exp(-Math.max(0, d - 0.018) * 6.3)
     show(shock, landed ? ease(d, 0.018, 0.067) * (1 - ease(d, 0.144, 0.391)) * (quiet ? 0.33 : 0.92) : 0, front)
-    const radius = 0.42 + 5.74 * front
-    const height = 1.63 - 1.14 * front
+    const radius = 0.42 + 6.37 * front
+    const height = 2.05 - 1.32 * front
     shock.scale.set(radius, height, radius)
     shock.position.y = 0.045 + height * 0.5
     // Studio Thiên Phạt. Split the falling rank around the hero blade.
@@ -451,10 +529,10 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
         const flying = landed && d >= 0
         const r = flying ? 0.31 + d * (2 + v * 6) : 0.63 + u * 2.76
         const y = flying ? 0.18 + d * (2.9 + u * 7) - 12 * d * d : 0.13 + ((v * 4 + t * (0.7 + u)) % 4)
-        const h = (flying ? 0.053 + 0.22 * v : 0.026 + 0.073 * v) * fade
+        const h = (flying ? 0.073 + 0.3 * v : 0.026 + 0.073 * v) * fade
         temp.position.set(r * Math.sin(a), y, r * Math.cos(a))
         temp.rotation.set(t * (flying ? 8 : 1) + j, a, t * 2 - a)
-        slot(debris, j, h * 0.19, h)
+        slot(debris, j, h * (flying ? 0.31 : 0.19), h)
       }
       debris.instanceMatrix.needsUpdate = true
     }

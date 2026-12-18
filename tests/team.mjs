@@ -288,7 +288,7 @@ try {
   await shot('beam')
   await idle()
   assert.equal((await data()).energy, 0)
-  assert((await data()).cd.R > 21)
+  assert((await data()).cd.R > 20) // 25s cooldown includes the 4.35s cast
 
   // Quick-Swap 1 <-> 2 at 1.0x
   await page.click('#fillIntro')
