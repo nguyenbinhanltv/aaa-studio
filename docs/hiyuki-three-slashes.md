@@ -12,10 +12,10 @@ Vào **Studio → Hoạt ảnh → HIYUKI → Kiếm** và chọn tên chiêu. C
 
 ## Gói tải về
 
-Giải nén và mở `Hiyuki.html` trong Chrome để đổi camera, tua từng khung, bật âm thanh hoặc tắt tiếng thoại. `cinema.mp4` có góc máy điện ảnh, `profile.mp4` dùng góc đối chiếu. Bản xem ngoại tuyến của Hồng Nguyệt dùng V01.
+Giải nén rồi từ thư mục gốc của gói, mở `./Hiyuki.html` trong Chrome để đổi camera, tua từng khung, bật âm thanh hoặc tắt tiếng thoại. `cinema.mp4` có góc máy điện ảnh, `profile.mp4` dùng góc đối chiếu. Bản xem ngoại tuyến của Hồng Nguyệt dùng V01.
 
-- `Hiyuki.glb` chứa nhân vật, kiếm, vỏ kiếm, chuyển động chính, từng đoạn và biểu cảm. Trình xem và Studio chạy phần hiệu ứng Three.js và âm thanh bên ngoài GLB.
-- `audio/` có ba câu gốc, giọng riêng, hiệu ứng riêng, bản phối stereo 48 kHz và lịch phát trong `cues.json`. Giọng Nhật **VOICEVOX:九州そら** · ノーマル · 16. Tất cả lời thoại đều được kết xuất sẵn trên máy. Giữ ghi công khi sử dụng.
+- `./Hiyuki.glb` chứa nhân vật, kiếm, vỏ kiếm, chuyển động chính, từng đoạn và biểu cảm. Trình xem và Studio chạy phần hiệu ứng Three.js và âm thanh bên ngoài GLB.
+- `audio/` có ba câu gốc, giọng riêng, hiệu ứng riêng, bản phối stereo 48 kHz và lịch phát trong `./audio/cues.json`. Giọng Nhật **VOICEVOX:九州そら** · ノーマル · 16. Tất cả lời thoại đều được kết xuất sẵn trên máy. Giữ ghi công khi sử dụng.
 - `source/` chứa mã tham khảo cho chuyển động, VFX, thu thoại và âm thanh. Dùng cây thư mục của dự án để dựng lại. Các video gốc và tệp so sánh có chứa hình gốc chỉ nằm trong thư mục làm việc.
 
 ## Kiểm tra chuyển động và ánh sáng
