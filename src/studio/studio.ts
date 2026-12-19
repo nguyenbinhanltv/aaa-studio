@@ -26,6 +26,8 @@ import { studioMeasure } from "./measure";
 import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
+import { commands } from "./ui/commands";
+import { keymap } from "./ui/keymap";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -591,6 +593,13 @@ export function mount(host: StudioHost) {
     tbar,
   );
   document.body.append(shell);
+  // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .st-tabs, .lab-tabs", dialog: () => guide.shown || notes.writing, shell });
+  const press = (id: string) => document.getElementById(id)?.click();
+  commands.add(
+    { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
+    { id: "palette.next", title: "Bảng màu kế của Rin", group: "Cảnh", keys: ["C"], scope: ["global", "captured"], run: () => press("theme") },
+  );
   ref = studioRefVideo(refPane, shell, {
     now: () => nowOf(),
     stopped: () => tl?.stopped ?? true,

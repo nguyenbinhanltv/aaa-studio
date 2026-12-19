@@ -1,0 +1,88 @@
+// Studio v2 L1: the Studio's one key listener (window, capture phase, ahead of the fight's own). A key runs the
+// first command (src/studio/ui/commands.ts) that names it and whose scope fits where the focus is:
+//   captured  the Phòng tập has the controls (src/studio/arenas/mode.ts): only "captured" keys, the rest go to the fight
+//   text      typing in a text field: only "text" keys
+//   list      in a list, tree or tab row: "list" and "global" keys (arrows move between its rows)
+//   viewport  nothing focused (the stage): "viewport" and "global" keys
+//   otherwise a focused control (a button, slider, select): "global" keys; Space and arrows stay the control's
+// A taken key goes no further. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
+// the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
+import { commands, type Scope } from "./commands";
+import { mode } from "../arenas/mode";
+
+const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
+/** The key's name as the specs write it: "R", "1", "[", "ArrowLeft". */
+const named = (e: KeyboardEvent) =>
+  /^Key[A-Z]$/.test(e.code) ? e.code.slice(3) : /^Digit\d$/.test(e.code) ? e.code.slice(5) : (SYMBOL[e.code] ?? e.code);
+
+function matches(spec: string, e: KeyboardEvent) {
+  const parts = spec.split("+"),
+    base = parts.pop()!;
+  if ((e.ctrlKey || e.metaKey) !== parts.includes("Ctrl") || e.altKey !== parts.includes("Alt")) return false;
+  // A symbol as typed: Shift is part of it ("?" is Shift+/ on most layouts).
+  if (base.length === 1 && !/[A-Za-z0-9]/.test(base) && e.key === base) return true;
+  return named(e) === base && e.shiftKey === parts.includes("Shift");
+}
+
+const TEXT = /^(text|search|number|email|url|password|tel)$/;
+const typing = (n: Element | null) =>
+  !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
+
+export function keymap(opts: {
+  /** Rows the arrows move between (a tree, a clip list, a tab row). */
+  lists: string;
+  /** A card is open (the guide, a note): only `dialog` commands run. */
+  dialog(): boolean;
+  /** Where mouse clicks hand the focus back to the stage. */
+  shell: HTMLElement;
+}) {
+  const where = (): Scope | "control" => {
+    if (mode.captured) return "captured";
+    const a = document.activeElement;
+    if (!a || a === document.body || a === document.documentElement || a.tagName === "CANVAS") return "viewport";
+    if (typing(a)) return "text";
+    if (a.closest(opts.lists)) return "list";
+    return "control";
+  };
+  const fits = (s: Scope[], here: Scope | "control") =>
+    here === "captured" || here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
+
+  addEventListener(
+    "keydown",
+    (e) => {
+      const here = where(),
+        open = opts.dialog();
+      for (const c of commands.all()) {
+        if (!c.keys?.some((k) => matches(k, e)) || !fits(commands.scopes(c), here) || (open && !c.dialog)) continue;
+        if (c.enabled && !c.enabled()) continue;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat || c.repeat) void commands.run(c.id);
+        return;
+      }
+      // Nothing reaches the stage from behind a card (typing in it still works: no preventDefault).
+      if (open && here !== "captured") e.stopImmediatePropagation();
+    },
+    true,
+  );
+
+  // Arrows in a list: the next or previous row that shows.
+  const move = (by: number) => {
+    const a = document.activeElement as HTMLElement | null,
+      list = a?.closest(opts.lists);
+    if (!a || !list) return;
+    const rows = [...list.querySelectorAll<HTMLElement>("button")].filter((n) => !n.hidden && n.offsetParent !== null && !(n as HTMLButtonElement).disabled);
+    const at = rows.indexOf(a);
+    rows[(at + by + rows.length) % rows.length]?.focus();
+  };
+  commands.add(
+    { id: "list.next", title: "Dòng kế trong danh sách", group: "Điều hướng", keys: ["ArrowDown", "ArrowRight"], scope: "list", repeat: true, run: () => move(1) },
+    { id: "list.prev", title: "Dòng trước trong danh sách", group: "Điều hướng", keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
+  );
+
+  // A pointer click (detail > 0) on a button or the scrub bar: the focus goes back to the stage. Keyboard presses keep it.
+  opts.shell.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, .st-scrub");
+    if (e.detail > 0 && b && document.activeElement === b) b.blur();
+  });
+}
