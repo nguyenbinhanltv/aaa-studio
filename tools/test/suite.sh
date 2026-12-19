@@ -38,6 +38,7 @@ run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 for t in smoke team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
+run node tools/studio/load-budget.mjs "$DIST"
 run node tests/studio-ui.mjs "$DIST" baseline
 run node tools/studio/warm-audit.mjs
 finish
