@@ -31,7 +31,8 @@ const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(so
 const round = (n: number, d = 2) => +n.toFixed(d);
 
 export function studioPerf(scene: T.Scene, pane: HTMLElement) {
-  let device: T.WebGLRenderer | null = null;
+  let device: T.WebGLRenderer | null = null,
+    eye: T.Camera | null = null;
   let last = 0;
   const recent: Sample[] = [];
   // The move being measured.
@@ -46,6 +47,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   scene.onAfterRender = function (renderer, ...rest) {
     before.call(this, renderer, ...rest);
     device = renderer;
+    eye = rest[1];
     const now = performance.now();
     const ms = last ? now - last : 0;
     last = now;
@@ -188,6 +190,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   return {
     begin,
     live,
+    /** The renderer of the main pass and the camera of its last frame (src/studio/vfx/player.ts warms with them). */
+    get device() {
+      return device && eye ? { gl: device, camera: eye } : null;
+    },
     /** Every finished record, newest first. */
     get costs() {
       return costs.slice();

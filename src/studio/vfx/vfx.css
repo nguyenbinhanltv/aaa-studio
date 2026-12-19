@@ -1,0 +1,85 @@
+/* The effect player's controls (src/studio/vfx/player.ts) and the room viewport (viewport.ts). */
+#studio .vx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+#studio .vx-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 7px;
+  border: 1px solid #ffffff22;
+  background: #ffffff0d;
+}
+#studio .vx-source .vx-origin,
+#studio .vx-source .vx-scrubnote {
+  font-style: normal;
+  font-size: 11px;
+  color: #aab3c5;
+}
+#studio .vx-source[data-scrub="live"] .vx-scrubnote {
+  color: #ffc46b;
+}
+#studio .vx-live {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#studio .vx-goto {
+  width: 4.5em;
+  padding: 3px 4px;
+  border-radius: 5px;
+  border: 1px solid #ffffff33;
+  background: #ffffff12;
+  color: inherit;
+  font: inherit;
+}
+#studio .vx-progress {
+  font-size: 11px;
+  color: #aab3c5;
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+}
+#studio .vx-layer {
+  cursor: pointer;
+}
+#studio .vx-sources button,
+#studio .vx-outcomes button {
+  width: auto;
+}
+#studio .vx-sources button.on,
+#studio .vx-outcomes button.on {
+  background: var(--pick);
+}
+/* A live source cannot be scrubbed: the bar is struck through and takes no pointer. */
+#studio .st-scrub[data-scrub="live"] {
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-linear-gradient(135deg, #ffffff30 0 4px, transparent 4px 9px);
+  border-radius: 4px;
+}
+#studio .st-scrub[data-scrub="resim"] {
+  accent-color: #ffc46b;
+}
+/* The room viewport sits over the stage area until the docked shell has a [data-ui="viewport"] region (L4). */
+.vx-stage {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  background: #060c19;
+}
+.vx-stage > canvas.vx-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}

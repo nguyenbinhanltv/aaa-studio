@@ -30,7 +30,10 @@ const FX = {
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }
 const SCENES = ['intro', 'phase2', 'clash', 'victory']
+// Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
+// window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
 const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:heaven']
+const SOURCES = ['fx', 'clip', 'spec']
 
 async function open(url, width = 1366, height = 768) {
   const page = await browser.newPage({ viewport: { width, height } })
@@ -88,6 +91,11 @@ try {
   assert(first.item === 'rin' && first.backdrop === 'studio' && !(await sceneNow()), 'studio opens on ' + JSON.stringify(first))
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
+  for (const group of SOURCES) {
+    const ids = await page.evaluate((g) => window.__studio.vfx.sources(g).map((s) => s.id), group)
+    assert(!ids.some((id) => ITEMS.includes(id)), `a ${group} source is a stage item`)
+    assert.equal(await page.$$eval('.st-item', (n, ids) => n.filter((b) => ids.includes(b.dataset.item)).length, ids), 0, `a ${group} source shows in the tree`)
+  }
 
   // Every item stands in the part of the window no panel covers.
   const look = () => page.evaluate(() => {

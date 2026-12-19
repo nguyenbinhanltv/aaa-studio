@@ -22,6 +22,8 @@ export interface Clip {
   cues?: [at: number, kind: string][];
   /** Named beats of a long move (src/studio/ticks.ts), drawn as labelled ticks. */
   phases?: [at: number, label: string][];
+  /** The clip's own frame rate (Studio v2 V1 adds the field; L5 fills it and shows it). */
+  fps?: number;
 }
 export interface TimelineHost {
   /** The clips on the list, in its order. */

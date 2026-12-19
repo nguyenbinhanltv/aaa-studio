@@ -39,5 +39,6 @@ run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 for t in smoke team golden-eclipse cinema studio studio-lab; do run node "tests/$t.mjs"; done
 run node tests/studio-ui.mjs "$DIST" baseline
+run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 run node tools/studio/warm-audit.mjs
 finish

@@ -115,6 +115,16 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     left = null;
     return out;
   }
+  /** Start fixed steps now, `start()` the move and hold after `n` steps: the game stands still there until `release()`.
+   *  "Back to frame N" for a live effect source (src/studio/vfx/adapters/game.ts). */
+  const holdAt = (start: () => void, n: number) =>
+    seededRun(async () => {
+      left = Math.max(0, n);
+      const done = new Promise<void>((r) => (reached = r));
+      start();
+      if (n > 0) await done;
+      reached = null;
+    });
   function compare(a: Frame, b: Frame): Difference {
     let sum = 0,
       changed = 0;
@@ -130,6 +140,15 @@ export function studioReplay(canvas: HTMLCanvasElement) {
     step,
     capture,
     captureMany,
+    holdAt,
+    /** Real time again after holdAt. */
+    release() {
+      if (!reached) left = null;
+    },
+    /** Fixed steps left before the hold; null in real time. */
+    get remaining() {
+      return left;
+    },
     grab,
     compare,
     /** Fixed steps are on. */
