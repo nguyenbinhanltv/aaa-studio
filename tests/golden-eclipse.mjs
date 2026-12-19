@@ -19,7 +19,8 @@ try {
     headless: true,
     args: ["--mute-audio", "--enable-gpu", "--use-angle=d3d11"],
   });
-  for (const dest of ["studio", "?qa&story=0", "?story=0"]) {
+  // Studio v2 G6: there is no game page any more; / is the Studio (tests/no-game.mjs), /studio its alias.
+  for (const dest of ["studio", "?qa&story=0"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const shot = (name) => page.screenshot({ path: "work/golden-qa/" + name + ".png" });
     const error = (e) => {
@@ -34,8 +35,6 @@ try {
     page.on("request", (r) => {
       if (/\/assets\/(hero\.glb|blade\.glb|rin\/|weapons\/rin_|anim-events)/.test(r.url()))
         error(r.url());
-      // The game itself is Qingxiao's alone: it asks for none of Rin's model, code or effect data.
-      if (dest === "?story=0" && /Rin04[^/]*\.glb|rin04\/(player|shade|vfx)/.test(r.url())) error("Rin in the game: " + r.url());
     });
     page.on("response", (r) => {
       if (r.status() >= 400) error(r.status() + " " + r.url());
@@ -83,7 +82,7 @@ try {
         if (id === "w:eclipse") await shot("relic");
       }
       console.log("Studio verified", Object.keys(clocks).length, "takes");
-    } else if (dest.includes("qa")) {
+    } else {
       const result = await page.evaluate(() => {
         const q = __qa,
           arm = q.hero.getObjectByName("W04_Eclipse"),
@@ -128,22 +127,6 @@ try {
       assert(result.visible > 1);
       for (const key of ["A1", "A2", "A3", "E", "R", "S"])
         assert(result.states.includes(key), key);
-    } else {
-      await page.keyboard.down("w");
-      await page.waitForTimeout(540);
-      await shot("run-game");
-      await page.keyboard.up("w");
-      await page.waitForTimeout(250);
-      await page.mouse.click(725, 454);
-      await page.waitForTimeout(440);
-      await shot("game");
-      // No Rin to swap to: both swap keys leave Qingxiao on stage, alone on the roster.
-      for (const key of ["1", "2"]) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(1250);
-        assert.equal(await page.locator("#fighter").textContent(), "Qingxiao");
-      }
-      assert.equal(await page.locator("#roster .member").count(), 1);
     }
     await page.close();
   }

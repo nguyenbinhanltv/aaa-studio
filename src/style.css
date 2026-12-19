@@ -76,33 +76,11 @@ svg {
 #panel::-webkit-scrollbar {
   display: none;
 }
-.heading {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 0 0 12px;
-  border-bottom: 1px solid #ffffff38;
-  margin-bottom: 5px;
-}
-.heading svg {
-  width: 34px;
-  color: #ffe1a0;
-}
-.heading strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: 0.35px;
-}
 small {
   color: #f9da9a;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 1.3px;
-}
-.heading small {
-  font-size: 10px;
-  letter-spacing: 2.5px;
 }
 #panel button {
   display: flex;
@@ -159,6 +137,7 @@ kbd {
   margin-left: auto;
   font-size: 21px;
 }
+/* The top bar (FPS, #mute, the Studio's guide), outside #hud since Studio v2 G6 so cutscenes never fade it. */
 aside {
   position: absolute;
   right: 31px;
@@ -168,6 +147,8 @@ aside {
   gap: 6px;
   font-size: 11px;
   letter-spacing: 1px;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #0009;
 }
 aside button {
   margin-left: 8px;
@@ -269,10 +250,6 @@ i {
   background: #080411;
   pointer-events: none;
 }
-/* Paused mid-cutscene: the bars would otherwise crop the pause card. */
-#hud.paused + #bars {
-  display: none;
-}
 #bars:before {
   top: 0;
 }
@@ -293,12 +270,12 @@ i {
   letter-spacing: 3px;
   color: #ffffff80;
 }
-/* Developer previews of the boss cutscenes. */
-:is(#scenes, #inspector, #qingKit, #audioMix) {
+/* The old panel's folds (the ?qa page; the Studio moves the Audio Mix into its drawer). */
+:is(#qingKit, #audioMix) {
   margin-top: 5px;
   border-top: 1px solid #ffffff38;
 }
-:is(#scenes, #inspector, #qingKit, #audioMix) summary {
+:is(#qingKit, #audioMix) summary {
   pointer-events: auto;
   cursor: pointer;
   display: flex;
@@ -312,16 +289,16 @@ i {
   color: #f9da9a;
   list-style: none;
 }
-:is(#scenes, #inspector, #qingKit, #audioMix) summary::-webkit-details-marker {
+:is(#qingKit, #audioMix) summary::-webkit-details-marker {
   display: none;
 }
-:is(#scenes, #inspector, #qingKit, #audioMix) summary:after {
+:is(#qingKit, #audioMix) summary:after {
   content: "–";
   margin-left: auto;
   font-size: 15px;
   color: var(--accent);
 }
-:is(#scenes, #inspector, #qingKit, #audioMix):not([open]) summary:after {
+:is(#qingKit, #audioMix):not([open]) summary:after {
   content: "+";
 }
 #audioMix .mix-row {
@@ -357,13 +334,6 @@ i {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#panel #scenes button {
-  height: 28px;
-}
-/* Anim Inspector: playback rates and clip previews as rows of small chips. */
-#panel #inspector > button {
-  height: 28px;
-}
 #panel .chips {
   display: flex;
   flex-wrap: wrap;
@@ -384,12 +354,11 @@ i {
   border-radius: 3px;
   background: #1117215c;
 }
-#panel #slowmo button.on,
 #panel #bossPick button.on {
   border-color: var(--accent);
   color: var(--accent);
 }
-#hud.cinematic:not(.paused) summary {
+#hud.cinematic summary {
   pointer-events: none;
 }
 /* Cutscene overlays. Each is one layer that exists (transparent) all session and
@@ -493,46 +462,16 @@ i {
   text-transform: uppercase;
   color: #fff6e6;
 }
-#victory p {
-  margin: 4px 0 14px;
-  font-size: 12px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #ffffffb0;
-}
-#victory b {
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-#victory button {
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 26px 9px 14px;
-  border: 1px solid #f9da9a99;
-  background: #10172699;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  font-size: 13px;
-}
-#victory.on button {
-  pointer-events: auto;
-}
-#victory button:hover {
-  background: #2a1d2fcc;
-  filter: none;
-}
 /* Cutscenes fade the HUD out and back in as ONE layer that exists all session.
    Fading the children instead moves each onto a new layer mid-fight, and the
    first raster there made Skia Graphite compile a pipeline for ~170 ms. */
 #hud {
   will-change: opacity;
 }
-#hud.cinematic:not(.paused) {
+#hud.cinematic {
   animation: hud-out 0.16s ease-out forwards;
 }
-#hud.cinematic:not(.paused) button {
+#hud.cinematic button {
   pointer-events: none;
 }
 #hud.reveal {
@@ -606,18 +545,6 @@ i {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-size: 12px;
-}
-footer {
-  position: absolute;
-  left: 30px;
-  bottom: 33px;
-  font-size: 12px;
-}
-footer kbd {
-  margin: 0 6px 0 12px;
-}
-footer kbd:first-child {
-  margin-left: 0;
 }
 #abilities {
   position: absolute;
@@ -707,28 +634,9 @@ footer kbd:first-child {
   color: #fff4ae;
   font-size: 46px;
 }
-#controls {
-  pointer-events: auto;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(95%, 455px);
-  background: #0d1424ef;
-  padding: 32px;
-  border-top: 2px solid #f9da9a;
-  line-height: 1.7;
-  box-shadow: 0 8px 70px #0006;
-}
 h2 {
   font-weight: 400;
   margin: 5px 0;
-}
-#controls button {
-  color: #ffe3a8;
-  border-top: 1px solid #fff4;
-  width: 100%;
-  padding: 14px 0 0;
 }
 @media (max-width: 1160px) {
   #abilities {
@@ -736,15 +644,8 @@ h2 {
     transform: scale(0.8);
     right: 20px;
   }
-  footer {
-    font-size: 11px;
-    left: 15px;
-  }
 }
 @media (max-width: 940px) {
-  footer {
-    display: none;
-  }
   #player {
     left: 20px;
     transform: none;
@@ -758,7 +659,6 @@ h2 {
   }
 }
 #player:before,
-footer:before,
 #target:before {
   content: "";
   position: absolute;
@@ -772,7 +672,6 @@ footer:before,
     transparent 100%
   );
 }
-footer,
 #player,
 #target {
   isolation: isolate;
@@ -843,9 +742,6 @@ footer,
 #player:before {
   inset: -24px -58px;
 }
-footer:before {
-  inset: -18px -70px;
-}
 .skill.ready {
   animation: pop 0.32s ease-out;
 }
@@ -887,15 +783,4 @@ footer:before {
     outline: 2px solid #fff0;
     outline-offset: 9px;
   }
-}
-
-/* studio-1: the dev panel and the help card's dev lines belong to the studio
-   (/studio) and the test hooks; the game itself shows neither. */
-html:not(.dev-tools) #panel,
-html:not(.dev-tools) .dev-only {
-  display: none !important;
-}
-/* The game without Rin (html.solo, set in src/main.ts): the help card's lines about her and about swapping are hidden. */
-html.solo .with-rin {
-  display: none;
 }

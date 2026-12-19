@@ -1,8 +1,7 @@
 /* Character studio shell (/studio). One neutral dark theme (styles/tokens.css, shadcn/ui names): solid panels
    over the stage, no blur, the same colours on every backdrop. */
 html.studio-shell #panel,
-html.studio-shell #notice,
-html.studio-shell #hud > footer {
+html.studio-shell #notice {
   display: none !important;
 }
 /* On the bare stage the fight's HUD has nothing to say. */
@@ -12,7 +11,7 @@ html.studio-backdrop
   display: none !important;
 }
 /* The top-right corner (frame rate, mute, guide) reads the same on every backdrop. */
-html.studio-shell #hud aside {
+html.studio-shell aside {
   gap: var(--st-space-2);
   padding: var(--st-space-1) var(--st-space-1) var(--st-space-1) var(--st-space-4);
   border: 1px solid var(--border);
@@ -25,7 +24,7 @@ html.studio-shell #hud aside {
   text-transform: none;
   text-shadow: none;
 }
-html.studio-shell #hud aside button {
+html.studio-shell aside button {
   margin-left: 0;
   width: var(--st-control-lg);
   height: var(--st-control-lg);
@@ -34,7 +33,7 @@ html.studio-shell #hud aside button {
   color: var(--foreground);
   filter: none;
 }
-html.studio-shell #hud aside button:hover {
+html.studio-shell aside button:hover {
   background: var(--accent);
   color: var(--accent-foreground);
 }

@@ -4,15 +4,6 @@ import { playSlot } from "./sound";
 export const $ = (id: string) => document.getElementById(id)!;
 const svg = (path: string) =>
   '<svg viewBox="0 0 48 48"><path d="' + path + '"/></svg>';
-export function speaker(off = false) {
-  $("mute").innerHTML = svg(
-    "M6 19H14L24 10V38L14 29H6Z " +
-      (off
-        ? "M31 19L42 30M31 30L42 19"
-        : "M30 17Q37 24 30 31M36 12Q47 24 36 36"),
-  );
-}
-speaker();
 export const cooldowns = { Shift: 0.64, Q: 9, E: 4, F: 1, R: 18 };
 export type Key = keyof typeof cooldowns;
 const icons = [

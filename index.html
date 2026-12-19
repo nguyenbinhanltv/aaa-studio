@@ -18,15 +18,6 @@
     <canvas id="field"></canvas>
     <div id="hud">
       <section id="panel">
-        <div class="heading">
-          <svg viewBox="0 0 48 48">
-            <path d="M24 2 46 24 24 46 2 24Z M7 24h9l4-11 4 24 4-19 3 6h10" />
-          </svg>
-          <div>
-            <small>VESPER &nbsp; / &nbsp; 01</small
-            ><strong>Training Grounds</strong>
-          </div>
-        </div>
         <button id="test"><kbd>T</kbd>Combat Test<i></i></button
         ><button id="reset"><kbd>X</kbd>Reset Fight</button>
         <button id="theme"><kbd>C</kbd><span>Havoc</span><b>◇</b></button>
@@ -65,39 +56,7 @@
           <summary>Display</summary>
           <label class="mix-row"><input id="reduceFlash" type="checkbox" /> Giảm chớp (reduce flashes)</label>
         </details>
-        <details id="inspector">
-          <summary>Anim Inspector</summary>
-          <button id="inspect"><kbd>I</kbd>Close-up Orbit<i></i></button>
-          <div class="chips" id="slowmo">
-            <button data-rate="1" class="on">1.0x</button
-            ><button data-rate="0.5">0.5x</button
-            ><button data-rate="0.25">0.25x</button>
-          </div>
-          <div class="chips">
-            <button data-clip="face">Face</button
-            ><button data-clip="idle">Idle</button
-            ><button data-clip="run">Run/Stop</button
-            ><button data-clip="sprint">Sprint</button
-            ><button data-clip="pivot">Pivot</button
-            ><button data-clip="eight">Figure 8</button
-            ><button data-clip="chain">Chain</button
-            ><button data-clip="combo1">Combo 1</button
-            ><button data-clip="combo2">Combo 2</button
-            ><button data-clip="combo3">Combo 3</button
-            ><button data-clip="dodge">Dodge</button
-            ><button data-clip="counter">Counter</button
-            ><button data-clip="parry">Parry</button
-            ><button data-clip="resonance">Eclipse Ring</button
-            ><button data-clip="echo">Echo</button
-            ><button data-clip="forte">Eclipse Strike</button
-            ><button data-clip="liberation">Blood Eclipse</button>
-          </div>
-        </details>
       </section>
-      <aside>
-        <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
-        ><button id="help" aria-label="Controls">?</button>
-      </aside>
       <div id="target">
         <small>Lv. 80</small> Tacet Construct
         <div><i id="life"></i></div>
@@ -123,34 +82,13 @@
         </div>
       </div>
       <div id="abilities"></div>
-      <footer>
-        <kbd>WASD</kbd> Move <kbd>LMB</kbd> Attack <kbd>Tab</kbd> Lock on
-      </footer>
-      <div id="controls" hidden>
-        <small>FIELD MANUAL &nbsp; / &nbsp; 01</small>
-        <h2>Combat controls</h2>
-        <p>
-          WASD ・ Move &nbsp; / &nbsp; Hold Shift ・ Sprint after dodge &nbsp; / &nbsp; V ・ Walk<br />Alt ・ Free look
-          (mouse turns the camera) ・ Tab or middle-click to lock<br /><!-- studio-1 -->Click up to three
-          times to chain attacks
-        </p>
-        <p class="with-rin">
-          E ・ Eclipse Ring &nbsp; / &nbsp; Q ・ Echo slam<br />F or hold attack ・
-          Eclipse Strike at full charge<br />R ・ Blood Eclipse
-        </p>
-        <p><span class="with-rin">1 / 2 ・ Swap Rin / Qingxiao. Full Concerto triggers an Intro.<br /></span>
-        Qingxiao ・ E during Basic 2–3 or counter launches Sword Flight.<br />
-        Shift ・ Glide &nbsp; / &nbsp; Space or E ・ Plunge<br />
-        F at full gauges ・ Transcend. Land four attacks then F to finish.<span class="with-rin"><br />
-        Rin ・ F performs the third strike.</span><span class="dev-only"> Shift+2 previews Phase 2.</span></p>
-        <p class="dev-only">
-          T ・ Enable practice attacks<br />Dodge red with Shift or right-click,
-          then counter with LMB.<br />Attack as the gold rings align to parry.
-        </p>
-        <button>Return to training &nbsp; [H]</button>
-      </div>
     </div>
     <div id="bars"></div>
+    <!-- Studio v2 G6: the top bar sits outside #hud, so a cutscene fading the HUD never hides #mute (src/core/audio-ui.ts). -->
+    <aside>
+      <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
+      ><button id="help" aria-label="Controls">?</button>
+    </aside>
     <div id="title">
       <small>Frequency Anomaly &nbsp;//&nbsp; Overlord Class</small>
       <strong>Tacet Construct</strong>

@@ -3,12 +3,13 @@
 //   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
 //                                                                 at 50 Mbps, median of runs (3); writes <buildDir>/load-budget.json
-//   --page '/studio?item=qing'                                    any mode on one page only (Git Bash rewrites a bare `/`:
+//   --page '/?item=qing'                                          any mode on one page only (Git Bash rewrites a bare `/`:
 //                                                                 set MSYS_NO_PATHCONV=1)
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
-// Ready is `canvas[data-ready]`; on /studio pages also the Studio's mount (`window.__studio` and `window.__fox.studio`), the same
-// signal tests/studio.mjs waits for. A request counts when the page asked for it before ready; what it asks for in the next
-// 1.5 s is listed as `late`, outside the gate. `/` is the game until G6, so the Studio is measured on /studio as well.
+// Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, the Studio's mount (`window.__studio` and
+// `window.__fox.studio`), the same signal tests/studio.mjs waits for. A request counts when the page asked for it before ready;
+// what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/` is the Studio (/studio is
+// its alias), so the pages are `/` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`.
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -27,9 +28,9 @@ const write = args.includes('--write')
 const runs = timed ? +(args[args.indexOf('--timed') + 1] || 3) || 3 : 1
 const root = resolve(import.meta.dirname, '../..')
 const budgetsPath = join(root, 'tools/studio/budgets.json')
-const ALL_PAGES = ['/', '/studio', '/studio?item=rin', '/studio?item=qing', '/studio?item=suhsin']
+const ALL_PAGES = ['/', '/?item=rin', '/?item=qing', '/?item=suhsin']
 const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
-if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /studio?item=qing, got ' + PAGES[0]); process.exit(2) }
+if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /?item=qing, got ' + PAGES[0]); process.exit(2) }
 const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 
@@ -56,7 +57,7 @@ function name(path) {
 async function load(page, mbps) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   await ctx.addInitScript((mark) => {
-    const studio = /^\/studio(\/|$)/.test(location.pathname)
+    const studio = !new URLSearchParams(location.search).has('qa')
     const check = () => {
       if (document.querySelector('canvas[data-ready]') && (!studio || (window.__studio && window.__fox?.studio))) {
         window.__loadReady = performance.now()

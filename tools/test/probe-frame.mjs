@@ -23,7 +23,7 @@ try {
     window.requestAnimationFrame = (f) => raf((t) => { if (P.phase === 'fight') P.frames++; f(t) })
   })
   const page = await ctx.newPage()
-  await page.goto(url + '?story=0&teamQA', { timeout: 180000 })
+  await page.goto(url + '?practice&teamQA', { timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 180000 })
   await page.waitForTimeout(1500)
   await page.evaluate(() => { window.__probe.phase = 'fight' })
