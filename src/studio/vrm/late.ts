@@ -10,7 +10,7 @@ import { field, input, textarea } from "../ui/field";
 import { select } from "../ui/select";
 import { slider } from "../ui/slider";
 import { checkbox, switchControl } from "../ui/toggle";
-import { toast } from "../toast";
+import { toast } from "./notice";
 import { vrmApi, type CharacterDetail } from "./api";
 import { ico, type Ico } from "./home";
 import type { VrmView } from "./view";

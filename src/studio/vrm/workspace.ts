@@ -9,7 +9,7 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { dialog } from "../ui/dialog";
 import { field, input, textarea } from "../ui/field";
-import { toast } from "../toast";
+import { bindTips, toast } from "./notice";
 import { vrmApi, VrmError, type CharacterDetail, type CharacterSummary, type EarlyView } from "./api";
 import { IMAGE_KEYS, defaultThreeView, type Marks, type Proportion, type ThreeView } from "./early";
 import { lateUi } from "./late";
@@ -70,6 +70,12 @@ export function studioVrmWorkspace(host: {
   const root = h("section", { class: "st-vrm" });
   root.hidden = true;
   root.setAttribute("aria-label", "Xưởng avatar VRM");
+  bindTips(root);
+  // Until the settings and the characters are in: the kit's loading box.
+  const loading = h("div", { class: "st-vrm-loading" }, h("div", { class: "st-vrm-lbox" }, h("span", { class: "st-vrm-spin" }), h("span", null, "Đang nạp")));
+  root.append(loading);
+  // While a model loads into the viewer.
+  const vload = h("div", { class: "st-vrm-vload", hidden: true }, h("span", { class: "st-vrm-spin" }), h("span", null, "Đang nạp model…"));
 
   const bar = h("header", { class: "st-vrm-bar" });
   const state = h("span", { class: "st-vrm-state" });
@@ -117,6 +123,7 @@ export function studioVrmWorkspace(host: {
   let srcFit: (() => void) | null = null;
   let srcRO: ResizeObserver | null = null;
   let regenPart: "head" | "body" | null = null;
+  const stopped = new Set<string>();
   let poll = 0;
   let polling = false;
   let lastState: string | null = null;
@@ -582,6 +589,8 @@ export function studioVrmWorkspace(host: {
     late.attach(v);
     if (vrmLoaded === url) return;
     vrmLoaded = url;
+    if (vload.parentElement !== stage3d) stage3d.append(vload);
+    vload.hidden = false;
     try {
       await v.loadVrm(url);
       if (!snaps[detail.id] && v.vrm) {
@@ -591,6 +600,8 @@ export function studioVrmWorkspace(host: {
     } catch (e) {
       vrmLoaded = "";
       note("Không mở được VRM: " + say(e));
+    } finally {
+      vload.hidden = true;
     }
   }
 
@@ -836,7 +847,7 @@ export function studioVrmWorkspace(host: {
     const copy = () =>
       void navigator.clipboard
         .writeText(STAGE_PIPELINE)
-        .then(() => toast("Đã copy đường dẫn pipeline."))
+        .then(() => toast("Đã copy đường dẫn pipeline.", { icon: "copy" }))
         .catch((e) => toast(say(e)));
     return h(
       "div",
@@ -894,7 +905,7 @@ export function studioVrmWorkspace(host: {
       await flush();
       adopt(await vrmApi.putSource(detail.id, file));
       srcZoom = 1;
-      toast("Đã nạp ảnh nguồn · Nhờ vẽ 8 ảnh để agent vẽ tám góc nhìn");
+      toast("Đã nạp ảnh nguồn · Nhờ vẽ 8 ảnh để agent vẽ tám góc nhìn", { icon: "image" });
       void drawStage();
       drawPanel();
     } catch (e) {
@@ -959,7 +970,7 @@ export function studioVrmWorkspace(host: {
   async function recopy(id: string) {
     let text = copiedText[id]?.text;
     if (!text) text = (await vrmApi.currentRequest().catch(() => null))?.text ?? "";
-    if (text && (await copyText(text))) toast("Đã copy lại · Dán vào phiên agent.");
+    if (text && (await copyText(text))) toast("Đã copy lại · Dán vào phiên agent.", { icon: "copy" });
     else toast("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", { error: true });
   }
 
@@ -997,7 +1008,7 @@ export function studioVrmWorkspace(host: {
       run: () =>
         void vrmApi
           .cancel(jobId)
-          .then(() => (toast("Đã dừng việc · Dừng cả trong phiên agent nữa."), openId === id ? openChar(id) : undefined))
+          .then(() => (stopped.add(jobId), toast("Đã dừng việc · Dừng cả trong phiên agent nữa."), openId === id ? openChar(id) : undefined))
           .catch((e) => toast(say(e))),
     });
   }
@@ -1036,7 +1047,8 @@ export function studioVrmWorkspace(host: {
         reqOpen.dlg.taken();
         reqOpen = null;
       }
-      if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done")) toast(`${open ? "Xong" : c.name + ": xong"} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
+      // A job stopped here is gone, not done.
+      if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done") && !stopped.has(pj.id)) toast(`${open ? "Xong" : c.name + ": xong"} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
       if (j?.stage === "failed" && pj && pj.stage !== "failed") toast(`${open ? "Không xong" : c.name + ": không xong"} · ${j.error?.message || "Agent không gửi lý do."}`, { error: true });
     }
     if (moved) {
@@ -1077,7 +1089,9 @@ export function studioVrmWorkspace(host: {
       kitSettings = { ...(await vrmApi.settings()) } as KitSettings;
       applyTheme();
       if (kitSettings.onboardedVersion == null) onboardDialog({ version: KIT_VERSION, set: setSettings });
-      await refreshList();
+      chars = await vrmApi.list();
+      loading.classList.add("off");
+      drawHome();
       if (screen === "home") {
         applyScreen();
         drawBar();
@@ -1086,6 +1100,7 @@ export function studioVrmWorkspace(host: {
     } catch (e) {
       lastState = "error";
       state.textContent = "lỗi";
+      loading.classList.add("off");
       note(say(e));
     }
   }

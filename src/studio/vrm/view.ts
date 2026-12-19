@@ -168,6 +168,8 @@ export function vrmView(host: HTMLElement): VrmView {
   gz.hidden = true;
   const gcv = document.createElement("canvas");
   gcv.className = "st-vrm-gizmo";
+  // Its tooltip names the axis under the pointer (empty between axes); the workshop's tooltips follow it.
+  gcv.dataset.tip = "";
   gcv.width = gcv.height = 184;
   const fitBtn = document.createElement("button");
   fitBtn.type = "button";
@@ -356,7 +358,7 @@ export function vrmView(host: HTMLElement): VrmView {
     const i = gizmoHit(e);
     if (i === gHover) return;
     gHover = i;
-    gcv.title = i < 0 ? "" : tipOf(i);
+    gcv.dataset.tip = i < 0 ? "" : tipOf(i);
   });
   gcv.addEventListener("pointerleave", () => (gHover = -1));
   gcv.addEventListener("click", (e) => {
@@ -364,7 +366,7 @@ export function vrmView(host: HTMLElement): VrmView {
     if (i < 0) return;
     const v = AXES[i].v;
     viewAxis(lookingFrom(v) ? v.clone().negate() : v);
-    gcv.title = tipOf(i);
+    gcv.dataset.tip = tipOf(i);
   });
   fitBtn.addEventListener("click", () => fit());
   // Show all: the whole character, or the whole model of an early step.

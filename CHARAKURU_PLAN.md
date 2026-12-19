@@ -129,7 +129,7 @@ Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9
 | R5 | Bước sau và nhân vật đã xong: chế độ Xem / Nhờ, thanh phát, tiêu đề khung, thẻ kỹ năng | `steps/late.mjs` | XONG (cột trái, đầu bảng, đảo nút cho mọi bước; kiểm `node work/vrm-c4/late-e2e.mjs`) |
 | R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | XONG (`src/studio/vrm/view.ts`; kiểm `node work/vrm-c9/view-e2e.mjs`) |
 | R7 | Bước đầu: phóng ảnh nguồn, bảng màu, ô chờ, kiểm mesh hai bàn xoay và phóng to | `early.mjs`, `early-3d.mjs` | XONG (kiểm `node work/vrm-c9/early7-e2e.mjs`) |
-| R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | chưa |
+| R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | XONG (kiểm `node work/vrm-c9/notice-e2e.mjs`) |
 
 Ngôn ngữ (ja/en/ko/zh) không làm: xưởng chỉ tiếng Việt. Dòng tài trợ Tripo và chữ ký Nano: hỏi user trước.
 
