@@ -1987,6 +1987,8 @@ async function start() {
                   // Gameplay ticks (src/studio/ticks.ts): the cancel gate src/team.ts uses, and each hit's stop.
                   cancel: m.cancel !== undefined || m.hitboxWindow.length ? (m.cancel ?? 0.64) * m.duration : undefined,
                   stops: m.hitboxWindow.map((h) => [h.start * m.duration, h.hitstopMs / 1000] as [number, number]),
+                  // Effect cues (rune, volley, beam, impact): the R's phases on the studio timeline (src/studio/ticks.ts).
+                  cues: m.vfxTrigger.map((v) => [v.t * m.duration, v.kind] as [number, string]),
                 }))
               : (Object.keys(takes) as Pose[]).map((name) => {
                   const { duration: dur, events } = clipInfo[name],
@@ -2019,7 +2021,8 @@ async function start() {
           press(a: string) {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
-            if(a==="Space")return void (squad.active===0&&jump());
+            // Space as the keyboard has it: Rin jumps; Qingxiao jumps, or plunges from flight (Plunge, plan B2).
+            if(a==="Space")return void (squad.active===0?jump():!S.paused&&!busy()&&!boss.won&&party.input('Space',false,move,false,S.locked));
             // studio-7: the attack that answers a perfect dodge.
             if (a === "counter") {
               S.counter = 1.6;

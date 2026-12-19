@@ -142,3 +142,24 @@
   height: 100vh;
   pointer-events: none;
 }
+/* A long move's beats (src/studio/ticks.ts): a violet post above the track, numbered; its name is in the tooltip. */
+#studio .st-tl-phase {
+  bottom: auto;
+  top: -12px;
+  height: 12px;
+  width: 2px;
+  background: #6c3ce0;
+  z-index: 1;
+}
+#studio .st-tl-phase::after {
+  content: attr(data-phase);
+  position: absolute;
+  left: 4px;
+  top: -3px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #5b2fc9;
+  pointer-events: none;
+}

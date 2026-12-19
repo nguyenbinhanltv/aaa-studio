@@ -24,7 +24,7 @@ const report = {}
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
   rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Eclipse_Open', R:'Ultimate_Liberation', R2:'Ultimate_Short', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Swap_In' },
-  qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', R: 'Billows_Beneath_Heaven' },
+  qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', air: ['MidAir_1', 'MidAir_2', 'MidAir_3'], plunge: 'Plunge', reckoning: [...four('Ephemeral_'), 'Heavens_Reckoning'], R: 'Billows_Beneath_Heaven' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }

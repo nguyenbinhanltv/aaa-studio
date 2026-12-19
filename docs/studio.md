@@ -49,6 +49,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - **Lặp** để phát lặp lại;
   - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng ngăn VFX hoặc nút **Vào trận**;
   - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
+  - Chiêu R của Qingxiao (`Billows_Beneath_Heaven`) có thêm bốn cột tím đánh số trên thanh: 1 ra tay, 2 dàn kiếm, 3 lao xuống, 4 va chạm (rê chuột để xem tên), lấy từ mốc hiệu ứng của clip.
 
 ## Cutscene
 
@@ -60,6 +61,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## VFX (ngăn bên phải)
 
 - Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn. Mỗi lần bấm là chiêu đầu của một trận mới: hình nộm đứng yên, thanh choáng đầy, Thực rỗng.
+- Qingxiao có thêm **Đánh trên không 1→3** (bay rồi chuột trái ba lần, đòn thứ ba là nhát bổ xuống), **Plunge** (Space khi đang bay) và **Heaven's Reckoning** (đòn thứ năm sau chuỗi Ephemeral). Đỡ đòn và rời sân chưa có dòng: cần đòn của địch hoặc người thay vào.
 - **Huyết nhật** của Rin là bản dài, như lần R đầu trong trận; **Huyết nhật · bản ngắn** là R từ lần thứ hai trở đi.
 - **½ ¼** trên mỗi dòng: phát chiêu đó ở tốc độ chậm; bấm lần nữa để về 1x.
 - Bấm **⟲** để lặp chiêu. Bấm lần nữa hoặc chọn chiêu khác để dừng lặp.

@@ -18,6 +18,10 @@ export interface Clip {
   cancel?: number;
   /** Each hit's hit-stop: when it lands and how long the fight freezes, in seconds. */
   stops?: [at: number, long: number][];
+  /** The effect cues of the clip's events (seconds, kind), as the game fires them. */
+  cues?: [at: number, kind: string][];
+  /** Named beats of a long move (src/studio/ticks.ts), drawn as labelled ticks. */
+  phases?: [at: number, label: string][];
 }
 export interface TimelineHost {
   /** The clips on the list, in its order. */
@@ -256,6 +260,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     for (const [at, long] of clip.stops ?? []) mark("st-tl-tick st-tl-stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
     if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("st-tl-tick st-tl-cancel", clip.cancel, "Hủy đòn được từ đây");
     for (const t of clip.hits ?? []) mark("st-tl-tick st-tl-hit", t, "Trúng đòn");
+    // Numbered on the bar (the beats of a move sit close together), named in the tooltip.
+    (clip.phases ?? []).forEach(([at, name], i) => (mark("st-tl-tick st-tl-phase", at, `${i + 1}. ${name}`).dataset.phase = String(i + 1)));
   }
 
   return {
