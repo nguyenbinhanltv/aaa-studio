@@ -1,4 +1,4 @@
-import { combatAudio, type AudioVoiceHandle } from './audio/combatAudioEngine'
+import { combatAudio, type PlayOptions, type AudioVoiceHandle } from './audio/combatAudioEngine'
 import {
   COMBAT_AUDIO_SLOTS,
   LEGACY_SOUND_MAP,
@@ -43,7 +43,7 @@ export function playSlot(
   slot: SfxSlot,
   rate = 1,
   gain = 1,
-  opts?: { spread?: number; ignoreCooldown?: boolean },
+  opts?: PlayOptions,
 ): AudioVoiceHandle {
   if (quiet.on) return { stop() {} }
   return combatAudio.play(slot, rate, gain, opts)
@@ -53,7 +53,7 @@ export function sound(type: string, rate = 1, gain = 1): AudioVoiceHandle {
   if (type in COMBAT_AUDIO_SLOTS) {
     return playSlot(type as SfxSlot, rate, gain)
   }
-  if (type === 'step' || type === 'rise') {
+  if (type === 'step' || type === 'land' || type === 'skid' || type === 'rise') {
     if (quiet.on) return { stop() {} }
     return combatAudio.playExtra(type, rate, gain)
   }
