@@ -1,4 +1,5 @@
 import { freeLook } from './freelook';
+import { mode as control } from "./studio/arenas/mode";
 import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
 import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
 import "./style.css";
@@ -444,11 +445,20 @@ async function start() {
     if(squad.active!==1){squad.swap=0;swap(1)}
     if(squad.active===1)run()
   }
-  $('toQing').onclick=()=>debugQ(()=>{})
-  $('fillForte').onclick=()=>debugQ(()=>{if(!squad.trans)squad.heart=squad.cadence=100})
-  $('fly').onclick=()=>debugQ(()=>{squad.qi=100;party.takeoff()})
-  $('fillIntro').onclick=()=>{party.members[squad.active].concerto=100}
-  $('fillEnergy').onclick=()=>debugQ(()=>{squad.energy=125;S.cd.R=0})
+  // Studio v2 G5: the kit's fills as calls (host.fill, __qingQA.fill); the old panel's buttons call the same.
+  type Fill = "qing" | "forte" | "fly" | "intro" | "energy";
+  function fill(what: Fill) {
+    if (what === "intro") party.members[squad.active].concerto = 100;
+    else if (what === "qing") debugQ(() => {});
+    else if (what === "forte") debugQ(() => { if (!squad.trans) squad.heart = squad.cadence = 100 });
+    else if (what === "fly") debugQ(() => { squad.qi = 100; party.takeoff() });
+    else debugQ(() => { squad.energy = 125; S.cd.R = 0 });
+  }
+  $('toQing').onclick=()=>fill("qing")
+  $('fillForte').onclick=()=>fill("forte")
+  $('fly').onclick=()=>fill("fly")
+  $('fillIntro').onclick=()=>fill("intro")
+  $('fillEnergy').onclick=()=>fill("energy")
   function reset() {
     party.reset();S.cd=party.members[squad.active].cd
     director.stop();
@@ -539,6 +549,24 @@ async function start() {
       reset();
     };
   if (fox && query.get("boss") === "fox") fox.select("fox");
+  /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
+   *  "tacet" the construct fighting back, "fox" Suhsin fighting back; null the Studio's quiet stage again. */
+  function opponent(kind: "dummy" | "tacet" | "fox" | null) {
+    const want = kind === "fox" && fox ? "fox" : "tacet";
+    if (fox && fox.selected !== want) fox.select(want);
+    studioCtl.boss = false;
+    if (studioCtl.dummy) target.copy(studioCtl.home);
+    studioCtl.dummy = kind === "dummy";
+    studioCtl.solo = !kind;
+    if (kind === "dummy") {
+      studioCtl.home.copy(target);
+      const r = hero.rotation.y;
+      target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
+    }
+    S.life = 100000;
+    S.broken = 0;
+    if (S.test !== (kind === "tacet" || kind === "fox")) toggleTest();
+  }
   // ---- Anim Inspector ---------------------------------------------------------
   // Review Rin's animation in the live game: a close orbit camera, slow motion
   // and one-click previews of her clips and of scripted movement.
@@ -1102,7 +1130,15 @@ async function start() {
           .add(target),
       );
   }
+  // Studio v2 G5: on the Studio page the fight has the keyboard and the mouse only while the Phòng tập has
+  // captured them (src/studio/arenas/mode.ts); outside, only M (mute) and C (palette) reach it.
+  const uncaptured = () => studioPage && !control.captured;
+  control.on(() => {
+    keys.clear();
+    dragging = held = false;
+  });
   window.addEventListener("keydown", (e) => {
+    if (uncaptured() && e.code !== "KeyM" && e.code !== "KeyC") return;
     if (e.code === "Tab") e.preventDefault();
     unlock();
     keys.add(e.code);
@@ -1157,7 +1193,7 @@ async function start() {
   // free-look: Alt locks the pointer; the mouse then turns the camera.
   const look = freeLook({
     canvas,
-    blocked: () => studioPage || S.paused || busy() || boss.won,
+    blocked: () => uncaptured() || S.paused || busy() || boss.won,
     look(dx, dy) {
       if (S.locked || S.paused || cut.locked) return;
       yaw -= dx * 0.005;
@@ -1166,7 +1202,7 @@ async function start() {
     notice,
   });
   canvas.onpointerdown = (e) => {
-    if (S.paused) return;
+    if (S.paused || uncaptured()) return;
     if (look.claim(e)) return; // free-look
     if (e.button === 1) {
       e.preventDefault();
@@ -1192,7 +1228,7 @@ async function start() {
   };
   canvas.onpointermove = (e) => {
     if (look.active) return; // free-look
-    if ((!dragging && !e.altKey) || S.locked || S.paused || cut.locked) return;
+    if ((!dragging && !e.altKey) || uncaptured() || S.locked || S.paused || cut.locked) return;
     yaw -= e.movementX * 0.005;
     pitch = clamp(pitch + e.movementY * 0.004, -0.04, 0.96);
   };
@@ -1743,6 +1779,9 @@ async function start() {
         slowmo = r;
       },
       getRate: () => slowmo,
+      // Studio v2 G5: the kit's fills and the opponent without the old panel's buttons.
+      fill,
+      opponent,
     };
   }
   requestAnimationFrame(loop);
@@ -1799,7 +1838,7 @@ async function start() {
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
           arena: toriiStage,
-          fill: studioFill!,
+          fillLight: studioFill!,
           active: () => squad.active,
           pick(index:number){
             enterNow();
@@ -1852,10 +1891,13 @@ async function start() {
             rewind();
           },
           preview,
+          // A null frame (the Phòng tập) hands the camera back to the fight; `each` keeps running.
           view(frame, each) {
             studioCtl.view = frame;
             studioCtl.each = each;
           },
+          fill,
+          opponent,
           tip: () => {
             (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];

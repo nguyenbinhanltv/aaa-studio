@@ -1,7 +1,8 @@
 // Does the game compile a shader the first time a move is played? The game at / (Xiao alone, no Studio), on a build,
 // headless and muted: after loading, each move of a fixed script is played once and the shader programs linked
 // during it are counted, with the shader names. The rule (docs/architecture.md) is 0.
-//   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when a move links a program
+// Then, report only (Studio v2 G5): Rin's 9 moves on /?studio&teamQA.
+//   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one of Xiao's moves links a program
 import { chromium } from 'playwright-core'
 
 const outDir = process.argv[2] || process.env.DIST || 'dist'
@@ -47,8 +48,44 @@ try {
     console.log(`${links.length ? 'FAIL' : 'ok  '} ${name.padEnd(28)} ${links.length / 2} programs ${links.length ? [...new Set(links)].join(', ') : ''}`)
     if (links.length) failed++
   }
-  if (errors.length) { console.log('page errors:', errors); failed++ }
   console.log(`${rows.length} moves, ${failed} linked a program mid-fight`)
+
+  // Studio v2 G5, report only (the exit code stays Xiao's): Rin's 9 moves on /?studio&teamQA, where she is loaded and the
+  // fight keys work as in the game. F counts as played even when Thực is not full; R2 is R again once its cooldown is over.
+  // The same page, so the program counter above is installed again on the new document.
+  const rin = page
+  await rin.goto(server.resolvedUrls.local[0] + '?studio&teamQA&story=0')
+  await rin.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await rin.waitForTimeout(2000)
+  const team = () => rin.evaluate(() => JSON.parse(document.querySelector('canvas').dataset.team || '{}'))
+  if ((await team()).active !== 0) {
+    await rin.evaluate(() => { window.__qingQA.party.s.swap = 0; window.__qingQA.swap(0) })
+    await rin.waitForTimeout(2500)
+  }
+  const tap = async (n = 1, gap = 320) => { for (let i = 0; i < n; i++) { await rin.mouse.click(683, 384); await rin.waitForTimeout(gap) } }
+  const press = async (k, ms) => { await rin.keyboard.press(k); await rin.waitForTimeout(ms) }
+  const rinScript = [
+    ['Xích Kiếm · Liên kích', () => tap(3, 380)],
+    ['Vòng nhật thực (E)', () => press('e', 1600)],
+    ['Echo Slam (Q)', () => press('q', 1600)],
+    ['Khai Thực / Hồi Thực (F)', () => press('f', 1800)],
+    ['Huyết nhật (R)', () => press('r', 6000)],
+    ['Huyết nhật · bản ngắn (R lần 2)', async () => { for (let i = 0; i < 60 && (await team()).cd?.R > 0; i++) await rin.waitForTimeout(500); await press('r', 4000) }],
+    ['Né (Shift)', () => press('Shift', 900)],
+    ['Phản đòn (Shift rồi chuột)', async () => { await press('Shift', 200); await tap(1, 1200) }],
+    ['Nhảy (Space)', () => press('Space', 1200)],
+  ]
+  let rinLinked = 0
+  for (const [name, play] of rinScript) {
+    await rin.waitForTimeout(800)
+    await rin.evaluate(() => { window.__warm.links = []; window.__warm.on = true })
+    await play()
+    const links = await rin.evaluate(() => { window.__warm.on = false; return window.__warm.links })
+    if (links.length) rinLinked++
+    console.log(`${links.length ? 'link' : 'ok  '} Rin · ${name.padEnd(30)} ${links.length / 2} programs ${links.length ? [...new Set(links)].join(', ') : ''}`)
+  }
+  console.log(`Rin (report only, fighter ${(await team()).active === 0 ? "Rin" : "not Rin"}): ${rinScript.length} moves, ${rinLinked} linked a program mid-fight`)
+  if (errors.length) { console.log('page errors:', errors); failed++ }
 } finally {
   await browser.close()
   await server.close()

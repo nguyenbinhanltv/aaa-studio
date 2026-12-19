@@ -6,6 +6,7 @@
 // be exported.
 
 import { toast } from "./toast";
+import { mode } from "./arenas/mode";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -391,7 +392,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   addEventListener(
     "keydown",
     (e) => {
-      if (e.code !== "KeyN" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      // In the Phòng tập (G5) the keyboard is the fight's.
+      if (mode.captured || e.code !== "KeyN" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
       e.preventDefault();

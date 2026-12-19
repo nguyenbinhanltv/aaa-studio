@@ -1,6 +1,7 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
+import { mode } from "./arenas/mode";
 const FPS = 30;
 
 export interface Clip {
@@ -196,6 +197,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   addEventListener(
     "keydown",
     (e) => {
+      // In the Phòng tập (G5) the keyboard is the fight's.
+      if (mode.captured) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT") && t !== scrub) return;
       if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
@@ -294,6 +297,19 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     step,
     toggle,
     setSpeed,
+    /** Studio v2 G5: the Phòng tập turns loop and "Tại chỗ" off and back on. */
+    setLoop(on: boolean) {
+      loop = on;
+      sync();
+    },
+    setStill(on: boolean) {
+      still = on;
+      host.inPlace(on);
+      sync();
+    },
+    get loop() {
+      return loop;
+    },
     get clip() {
       return clip?.name ?? null;
     },

@@ -254,15 +254,18 @@ try {
     for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 
-  // ---- Loop 8: the full fight from the studio ----
+  // ---- Loop 8, Studio v2 G5: the fight from the studio is the Phòng tập on this page (tests/practice.mjs tests it in full) ----
   if (want('battle')) {
-    await page.click('#studio [data-tab="Cảnh"]')
-    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('#studio [data-act="battle"]')])
-    const url = popup.url()
-    await popup.close()
-    await page.click('#studio [data-tab="Cảnh"]')
-    assert(/\/\?studio$/.test(url), 'battle opens ' + url)
-    report.battle = url.replace(base, '/')
+    await show(page, 'Cảnh')
+    await page.click('#studio [data-act="practice"]')
+    await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+    const bar = await page.isVisible('#studio .st-practice')
+    await page.click('#studio [data-act="leave"]')
+    await page.waitForFunction(() => !window.__studio.practice.captured)
+    const back = await page.isVisible('#studio [data-act="practice"]')
+    await toggle(page, 'Cảnh')
+    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the drawer ' + back)
+    report.battle = 'practice'
   }
 
   // ---- Post-plan 1: every entry starts clean, Rin's eclipse included ----

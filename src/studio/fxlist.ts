@@ -7,8 +7,8 @@ export interface FxHost {
   press(a: string): void;
   /** A string of `n` basic attacks, each pressed as the one before it lets go. */
   string(n: number): void;
-  /** Click one of the game's debug buttons by id (kit fills, flight, blades); they stay in the hidden #panel. */
-  click(id: string): void;
+  /** Fill a gauge as the old panel's buttons did (Studio v2 G5): "forte" Qin Heart + Cadence, "fly" sword flight, "energy" the R. */
+  fill(what: "forte" | "fly" | "energy"): void;
   /** The old inspector demos ("chain", "counter", "parry", ...). */
   preview(kind: string): void;
   /** Suhsin's next attack, started on the fight clock with its own VFX. */
@@ -65,33 +65,33 @@ export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> 
       id: "heavy",
       name: "Heavy Stringblade",
       how: "F khi Qin Heart + Cadence đầy",
-      steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05)],
+      steps: [[0, (h) => h.fill("forte")], tap("F", 0.05)],
     },
     {
       id: "trans",
       name: "Chuỗi Ephemeral 1→4",
       how: "Chuột trái ×4 sau Heavy Stringblade",
-      steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05), [0.3, (h) => h.string(4)]],
+      steps: [[0, (h) => h.fill("forte")], tap("F", 0.05), [0.3, (h) => h.string(4)]],
       target: true,
     },
     concerto,
     { id: "dodge", name: "Né + phản đòn", how: "Né đúng nhịp rồi chuột trái", steps: [tap("Shift"), tap("counter", 0.32)] },
-    { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.click("fly")]] },
+    { id: "fly", name: "Bay trên kiếm", how: "E trong nhịp 2–3", steps: [[0, (h) => h.fill("fly")]] },
     // Plan B2: the rest of her kit. In flight her attacks are the air string, its third the plunging cut.
-    { id: "air", name: "Đánh trên không 1→3", how: "Chuột trái ×3 khi đang bay", steps: [[0, (h) => h.click("fly")], [0.8, (h) => h.string(3)]] },
-    { id: "plunge", name: "Plunge", how: "Space khi đang bay", steps: [[0, (h) => h.click("fly")], tap("Space", 0.8)] },
+    { id: "air", name: "Đánh trên không 1→3", how: "Chuột trái ×3 khi đang bay", steps: [[0, (h) => h.fill("fly")], [0.8, (h) => h.string(3)]] },
+    { id: "plunge", name: "Plunge", how: "Space khi đang bay", steps: [[0, (h) => h.fill("fly")], tap("Space", 0.8)] },
     {
       id: "reckoning",
       name: "Heaven's Reckoning",
       how: "Đòn thứ 5 sau chuỗi Ephemeral",
-      steps: [[0, (h) => h.click("fillForte")], tap("F", 0.05), [0.3, (h) => h.string(5)]],
+      steps: [[0, (h) => h.fill("forte")], tap("F", 0.05), [0.3, (h) => h.string(5)]],
       target: true,
     },
     {
       id: "R",
       name: "Thiên Sương Vạn Kiếm (R)",
       how: "R khi đầy năng lượng",
-      steps: [[0, (h) => h.click("fillEnergy")], tap("R", 0.05)],
+      steps: [[0, (h) => h.fill("energy")], tap("R", 0.05)],
     },
   ],
   suhsin: [

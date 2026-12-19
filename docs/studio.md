@@ -9,11 +9,11 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Phím tắt
 
 - **?** hoặc **H** (hay nút **?** góc phải): mở hoặc đóng trang hướng dẫn ngay trong studio.
-- **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở.
+- **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở; trong Phòng tập thì thoát điều khiển.
 - **1 2:** chọn Rin hoặc Qingxiao (từ boss hay vũ khí cũng được).
 - **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **[ ]** clip trước, clip sau.
 - **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
-- **E Q F R Shift:** bấm chiêu như trong game, có hồi chiêu.
+- Phím đánh (**E Q F R Shift**, **WASD**, **T X V I Tab**, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới). Ngoài đó chỉ **M** và **C** tới trận đấu.
 
 ## Chọn mục (cây bên trái)
 
@@ -49,7 +49,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
   - **Lặp** để phát lặp lại;
-  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng ngăn VFX hoặc nút **Vào trận**;
+  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng ngăn VFX hoặc **Phòng tập**;
   - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
   - Chiêu R của Qingxiao (`Billows_Beneath_Heaven`) có thêm bốn cột tím đánh số trên thanh: 1 ra tay, 2 dàn kiếm, 3 lao xuống, 4 va chạm (rê chuột để xem tên), lấy từ mốc hiệu ứng của clip.
 
@@ -89,9 +89,17 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Ngăn Cảnh và Âm thanh
 
 - **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
-  - **Vào trận ↗** mở trận đầy đủ có Rin trong tab mới (`/?studio`): boss đánh trả, phím 1 2 đổi nhân vật. Trận không còn tự chạy cutscene: hạ boss thì 2 giây sau nó đầy máu lại.
- Nhớ tắt tiếng tab đó (M) và đóng nó khi xong.
+  - **Phòng tập** mở chế độ điều khiển trực tiếp ngay trong trang này (xem phần Phòng tập).
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
+
+## Phòng tập (điều khiển trực tiếp)
+
+- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
+- Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
+- Thanh dưới chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
+- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp và góc camera lúc trước.
+- Mã của Phòng tập (`src/studio/arenas/legacy-game-arena/fight/practice.ts`) chỉ tải ở lần vào đầu (dưới 8 KB). Cờ điều khiển: `src/studio/arenas/mode.ts`.
+- Từ console: `__studio.practice.enter()`, `__studio.practice.leave()`, `__studio.practice.captured`, `__studio.practice.on(fn)`.
 
 ## Tham khảo (ngăn bên phải)
 

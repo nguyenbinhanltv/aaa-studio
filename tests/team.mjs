@@ -162,6 +162,8 @@ page.on('response', (r) => {
 const data = () => page.evaluate(() => JSON.parse(document.querySelector('canvas').dataset.team))
 const key = (k) => page.keyboard.press(k)
 const attack = () => page.mouse.click(910, 493)
+// The kit's fills (Studio v2 G5): through the hook, not the old panel's buttons.
+const fill = (what) => page.evaluate((w) => window.__qingQA.fill(w), what)
 const wait = (ms) => page.waitForTimeout(ms)
 const shot = async (n) => {
   if (process.env.SHOTS) await page.screenshot({ path: 'work/team-' + n + '.jpg', quality: 93 })
@@ -243,7 +245,7 @@ try {
   await idle()
   assert.equal((await data()).heart, 100)
 
-  await page.click('#fillForte')
+  await fill('forte')
   await until('cadence', 100)
   await key('f')
   await until('trans', true)
@@ -276,7 +278,7 @@ try {
   await idle()
   assert(!(await data()).flight)
 
-  await page.click('#fillEnergy')
+  await fill('energy')
   await key('r')
   await until('move', 'liberation')
   await wait(440)
@@ -290,14 +292,14 @@ try {
   assert((await data()).cd.R > 20) // 25s cooldown includes the 4.35s cast
 
   // Quick-Swap 1 <-> 2 at 1.0x
-  await page.click('#fillIntro')
+  await fill('intro')
   await key('1')
   await until('active', 0)
   await wait(135)
   assert.equal((await data()).rinTake,'IN')
 
   await wait(870)
-  await page.click('#fillIntro')
+  await fill('intro')
   await attack()
   await key('2')
   await until('active', 1)
@@ -309,7 +311,7 @@ try {
   await idle()
   assert(!(await data()).flight)
 
-  await page.click('#fly')
+  await fill('fly')
   await until('clip', 'Sword_Flight_Takeoff')
   await until('flight', true)
   await wait(180)
@@ -336,7 +338,7 @@ try {
 
   // Held heavy LMB check
   await key('x')
-  await page.click('#toQing')
+  await fill('qing')
   await until('active', 1)
   await idle()
 
@@ -420,10 +422,10 @@ try {
 
   // Held heavy LMB check
   await key('x')
-  await page.click('#toQing')
+  await fill('qing')
   await until('active', 1)
   await idle()
-  await page.click('#fillForte')
+  await fill('forte')
   await wait(45)
   await page.mouse.move(910, 493)
   await page.mouse.down()
@@ -460,7 +462,7 @@ try {
         qa.party.s.swap = 0
         qa.swap(1)
         for (let f = 0; f < 4; f++) await new Promise((r) => requestAnimationFrame(r))
-        const toQing = qa.party.s.active
+        const toXiao = qa.party.s.active
         const swapAudit = qa.party.auditPose()
 
         // Explicit targeted checks for all 3 fixed transitions at this rate (1.0x & 0.5x):
@@ -494,7 +496,7 @@ try {
           tested: results.length,
           badNan: results.filter((r) => r.nanBones > 0),
           toRin,
-          toQing,
+          toXiao,
           swapAudit,
           flightAudit,
           s12Audit,
@@ -507,7 +509,7 @@ try {
     assert.equal(report.tested, REQUIRED_CLIPS.length)
     assert.deepEqual(report.badNan, [], `NaN bones detected at ${rate}x`)
     assert.equal(report.toRin, 0)
-    assert.equal(report.toQing, 1)
+    assert.equal(report.toXiao, 1)
     assert.equal(report.swapAudit.nanBones, 0)
     assert(report.flightAudit.deckClearance >= 0.01, `Expected sole above blade at ${rate}x, got ${report.flightAudit.deckClearance}`)
     assert.equal(report.s12Audit.nanBones, 0)

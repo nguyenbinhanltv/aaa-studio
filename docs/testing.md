@@ -31,8 +31,9 @@ node tests/golden-eclipse.mjs
 | `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests; the game itself asks for nothing of Rin's and keeps Qingxiao on stage (the name is older than Rin04) |
 | `tests/cinema.mjs` | The four boss sequences as Studio items (`s:intro`, `s:phase2`, `s:clash`, `s:victory`): played to the last frame, skipped, sought, left; and the fight opening none of them. Takes the build folder as its argument or `DIST` |
 | `tests/studio.mjs` | The studio, about 5 minutes |
-| `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Vào trận" button, every entry starting clean, before/after baselines, the reference video held on the clip's frame and the measurements on the frame (ruler in character heights, coverage and lifetime against that video; fixture `tests/fixtures/studio-ref.webm`); about 10 minutes. Numbers in `<build>/studio-lab.json` |
-| `tools/studio/warm-audit.mjs` | The game on a build: each of Qingxiao's moves played once from rest links no shader program (fails on the first that does, with the shader's name) |
+| `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Phòng tập" button (in and out), every entry starting clean, before/after baselines, the reference video held on the clip's frame and the measurements on the frame (ruler in character heights, coverage and lifetime against that video; fixture `tests/fixtures/studio-ref.webm`); about 10 minutes. Numbers in `<build>/studio-lab.json` |
+| `tests/practice.mjs` | The Phòng tập (Studio v2 G5) on `/studio`: outside captured control the fight keys change nothing and only M and C pass; entering with a slow, looped row leaves the fighter still and one click attacks; Esc after 5 s of fighting gives back the clip (1 frame) and `__studio.tip()` (0.06 m); 0 model bytes and 0 programs on enter; the chunk under 8 KB and loaded only then; `?practice`. Takes the build folder as its argument or `DIST`; writes `<build>/practice.json` |
+| `tools/studio/warm-audit.mjs` | The game on a build: each of Qingxiao's moves played once from rest links no shader program (fails on the first that does, with the shader's name); then, report only, Rin's 9 moves on `/?studio&teamQA` |
 | `tests/studio-ui.mjs` | The Studio's interface as numbers (Studio v2 L0): region boxes at four window sizes, accessibility counts, DOM mutations and layouts per second while three moves play. Writes `<build>/studio-ui.json` |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
@@ -65,6 +66,7 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/v
 
 | `?studio` | Same as `/studio`, developer keys on. Rin is on stage |
 | `?qa` | The test steps the frames (`tools/rig-qa.mjs`). Rin is on stage |
-| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA`. Rin is on stage |
+| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` (`fill("forte")`, `opponent("tacet")`, ...). Rin is on stage |
+| `?practice` | On `/studio`: opens straight into the Phòng tập, the fight holding the keyboard and mouse |
 
 No fight event opens a cutscene any more, so old scripts that still pass story=0 keep working: the game ignores it.

@@ -24,6 +24,8 @@ import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
 import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
+import { mode as control } from "./arenas/mode";
+import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -40,7 +42,7 @@ export interface StudioHost {
   /** The Torii arena's own objects. */
   arena: T.Object3D[];
   /** The backdrop's fill light, made before the warm-up (`src/main.ts` studio-10) and faded, never added. */
-  fill: T.DirectionalLight;
+  fillLight: T.DirectionalLight;
   /** Who is out: 0 Rin, 1 Qingxiao. */
   active(): number;
   pick(index:number): void;
@@ -48,8 +50,13 @@ export interface StudioHost {
   settle(): void;
   /** The old inspector's clip demos ("idle", "combo1", ...). */
   preview(kind: string): void;
-  /** Take over the game camera, and look in once a frame before the game moves (`each` returns the time to move it by). */
-  view(frame: (dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void, each: (raw: number) => number): void;
+  /** Take over the game camera, and look in once a frame before the game moves (`each` returns the time to move it by).
+   *  A null frame (the Phòng tập) gives the camera back to the fight; `each` keeps running. */
+  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void) | null, each: (raw: number) => number): void;
+  /** Fill a gauge of the fighter's kit, as the old panel's buttons did (Studio v2 G5). */
+  fill(what: "qing" | "forte" | "fly" | "intro" | "energy"): void;
+  /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
+  opponent(kind: "dummy" | "tacet" | "fox" | null): void;
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
   /** Cutscenes, from the fight's opening state. */
@@ -218,7 +225,7 @@ export function mount(host: StudioHost) {
   // The window minus the panels, kept up to date by fit() below.
   const safe: Safe = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const cam = studioCamera(host.canvas, subject, () => safe),
-    stage = studioStage(host.scene, host.arena, host.fill);
+    stage = studioStage(host.scene, host.arena, host.fillLight);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
@@ -255,11 +262,12 @@ export function mount(host: StudioHost) {
   const END = 1 / 240;
   // Where the scrub bar was last dragged to in a cutscene: one run a frame is enough.
   let seekTo: number | null = null;
-  host.view((dt, eye, look, v) => {
+  const frame: PracticeCtx["frame"] = (dt, eye, look, v) => {
     // Only runs between cutscenes: a won fight is over, the studio is not.
     host.rematch();
     cam.frame(replay.camera(dt), eye, look, v);
-  }, each);
+  };
+  host.view(frame, each);
 
   // ---- Guide and keys -------------------------------------------------------
   const guide = studioGuide();
@@ -277,6 +285,14 @@ export function mount(host: StudioHost) {
           e.preventDefault();
           e.stopImmediatePropagation();
         };
+      // The Phòng tập (G5): every key is the fight's but Esc, which gives the controls back.
+      if (control.captured) {
+        if (e.code === "Escape") {
+          take();
+          if (!e.repeat) void practiceApi.leave();
+        }
+        return;
+      }
       if (e.code === "Escape") {
         // The note's own box handles Esc; a cutscene the fight started is the game's to skip.
         if (t?.tagName === "TEXTAREA" || (host.busy() && !sceneOf() && !guide.shown && !notes.writing)) return;
@@ -429,12 +445,12 @@ export function mount(host: StudioHost) {
   // need the arena: they live here. Its cutscene buttons are items in the tree.
   const fight = el("div", "st-fight");
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
-  // The whole fight with Rin, as the game plays it (/?studio: boss answers, cutscenes run, 1 and 2 swap). Plan B3.
-  const battle = el("button", "", "Vào trận ↗");
-  battle.dataset.act = "battle";
-  battle.title = "Mở trận đầy đủ có Rin trong tab mới: boss đánh trả, cutscene tự chạy, đổi nhân vật bằng 1 và 2";
-  battle.onclick = () => window.open("/?studio", "_blank", "noopener");
-  scene.append(battle, fight);
+  // Studio v2 G5: the Phòng tập on this page (src/studio/arenas/legacy-game-arena/fight/practice.ts).
+  const practiceButton = el("button", "", "Phòng tập");
+  practiceButton.dataset.act = "practice";
+  practiceButton.title = "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại";
+  practiceButton.onclick = () => void practiceApi.enter();
+  scene.append(practiceButton, fight);
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
@@ -670,9 +686,7 @@ export function mount(host: StudioHost) {
       tl?.pick(parry ? "Strike_Parry" : "Strike_Dodge");
       looped = keep;
     },
-    click(id: string) {
-      document.getElementById(id)?.click();
-    },
+    fill: host.fill,
   };
   function runFx(f: Fx) {
     const again = looped === f;
@@ -973,11 +987,48 @@ export function mount(host: StudioHost) {
   frozenAt = 0;
   noteButton.onclick = () => void notes.open();
 
+  // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
+  // Its code loads on the first enter, never before.
+  let practiceRun: Promise<{ enter(): void; leave(): void }> | null = null;
+  const practiceLoad = () =>
+    (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
+      m.practice({
+        host,
+        shell,
+        cam,
+        tl: tl!,
+        frame,
+        each,
+        now: nowOf,
+        item: () => item.id,
+        choose: (id) => choose(ITEMS.find((i) => i.id === id)!),
+        looped: () => looped?.id ?? null,
+        loop(id) {
+          const f = id ? fxOf().find((x) => x.id === id) : undefined;
+          drop();
+          if (f) {
+            looped = f;
+            runFx(f);
+          } else drawFx();
+        },
+        sync,
+      }),
+    ));
+  const practiceApi = {
+    enter: () => practiceLoad().then((p) => p.enter()),
+    leave: () => (control.captured ? practiceLoad().then((p) => p.leave()) : Promise.resolve()),
+    on: control.on,
+    get captured() {
+      return control.captured;
+    },
+  };
+
   // The studio opens on a bare stage with Rin.
   stage.set("studio");
   host.solo(true);
   const first = new URLSearchParams(location.search).get("item") as ItemId | null;
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
+  if (new URLSearchParams(location.search).has("practice")) void practiceApi.enter();
   // For tests and tools.
   Object.assign(window, {
     __studio: {
@@ -1010,6 +1061,7 @@ export function mount(host: StudioHost) {
       ref,
       measure,
       charakuru: tool,
+      practice: practiceApi,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({

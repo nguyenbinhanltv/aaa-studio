@@ -20,7 +20,7 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Ngăn VFX", "Bấm tên chiêu: hồi chiêu và năng lượng đã nạp sẵn"],
       ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
       ["Cutscene", "Chọn cảnh trong cây bên trái; kéo thanh thời gian để tua"],
-      ["E Q F R Shift", "Bấm chiêu như trong game, có hồi chiêu"],
+      ["Phòng tập", "Ngăn Cảnh: phím đánh và chuột cho trận đấu (E Q F R Shift, WASD); Esc để trả lại"],
       ["Ngăn Tham khảo", "Nạp video gốc: chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
       ["Lab · Số đo", "Thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
     ],

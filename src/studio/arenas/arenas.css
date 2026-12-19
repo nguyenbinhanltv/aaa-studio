@@ -1,0 +1,45 @@
+/* Studio v2 G5: the Phòng tập. While the fight has the controls the side panels fold away;
+   the title, this bar and the top bar's #mute stay. */
+html.studio-practice #studio > :not(.st-title, .st-practice) {
+  display: none !important;
+}
+#studio .st-practice {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+#studio .st-practice[hidden] {
+  display: none;
+}
+#studio .st-practice .chips {
+  display: flex;
+  gap: 4px;
+}
+#studio .st-practice button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+#studio .st-practice button[aria-pressed="true"] {
+  border-color: var(--pick);
+  color: var(--pick);
+}
+#studio .st-practice kbd {
+  font: 11px ui-monospace, monospace;
+  opacity: 0.7;
+}
+/* The fight's own bottom row, with the Studio's bar folded away. */
+html.studio-practice #hud > :is(#player, #abilities) {
+  translate: 0 -48px;
+}

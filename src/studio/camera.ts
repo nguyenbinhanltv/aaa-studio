@@ -115,12 +115,30 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
     zoom = min(4, max(0.3, zoom * exp(e.deltaY * 0.0012)));
   };
   const menu = (e: Event) => own(e) && e.preventDefault();
-  addEventListener("pointerdown", down, true);
-  addEventListener("pointermove", move, true);
-  addEventListener("pointerup", up, true);
-  addEventListener("pointercancel", up, true);
-  addEventListener("wheel", wheel, { capture: true, passive: false });
-  addEventListener("contextmenu", menu, true);
+  // Studio v2 G5: the Phòng tập hands the canvas to the fight (detach) and takes it back (attach).
+  let attached = false;
+  function attach() {
+    if (attached) return;
+    attached = true;
+    addEventListener("pointerdown", down, true);
+    addEventListener("pointermove", move, true);
+    addEventListener("pointerup", up, true);
+    addEventListener("pointercancel", up, true);
+    addEventListener("wheel", wheel, { capture: true, passive: false });
+    addEventListener("contextmenu", menu, true);
+  }
+  function detach() {
+    if (!attached) return;
+    attached = false;
+    dragging = null;
+    removeEventListener("pointerdown", down, true);
+    removeEventListener("pointermove", move, true);
+    removeEventListener("pointerup", up, true);
+    removeEventListener("pointercancel", up, true);
+    removeEventListener("wheel", wheel, true);
+    removeEventListener("contextmenu", menu, true);
+  }
+  attach();
 
   return {
     get shot() {
@@ -178,13 +196,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       seen.target.copy(target);
       view.fov = 30;
     },
-    dispose() {
-      removeEventListener("pointerdown", down, true);
-      removeEventListener("pointermove", move, true);
-      removeEventListener("pointerup", up, true);
-      removeEventListener("pointercancel", up, true);
-      removeEventListener("wheel", wheel, true);
-      removeEventListener("contextmenu", menu, true);
-    },
+    attach,
+    detach,
+    dispose: detach,
   };
 }
