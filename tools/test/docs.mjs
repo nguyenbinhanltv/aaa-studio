@@ -22,9 +22,9 @@ const source = walk('src').filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/rin-kit04', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
-const OUTPUTS = /^(work\/(logs|dist-mine|rin-out|qx-out|\.perf-lock|sanctuary\.glb)|tools\/blender\/out)/
+const OUTPUTS = /^(work\/(logs|dist-mine|rin-out|qx-out|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 
-const names = new Set(['src', 'tests', 'tools', 'public'].flatMap(walk).map((f) => f.split('/').pop()))
+const names = new Set(['src', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
 const problems = []
 let checked = 0
