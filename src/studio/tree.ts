@@ -33,11 +33,14 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
   }
   const rows = new Map<string, { it: Row; b: HTMLButtonElement; count: HTMLElement }>(),
     heads = new Map<string, HTMLButtonElement>();
-  for (const it of items) {
+  none.hidden = true;
+  root.append(none);
+  /** A row at the end of its group (a new group goes last, before the "no match" line). */
+  function addRow(it: Row) {
     if (!heads.has(it.group)) {
       const head = button({ variant: "bare", cmd: "tree.fold", args: it.group, attrs: { class: "st-group" } }, it.group);
       heads.set(it.group, head);
-      root.append(head);
+      none.before(head);
     }
     const count = h("b", { class: "st-count" }),
       b = button(
@@ -45,11 +48,11 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
         h("span", null, it.name, h("em", null, it.sub)),
         count,
       );
+    const last = [...rows.values()].filter((r) => r.it.group === it.group).at(-1);
+    (last ? last.b : heads.get(it.group)!).after(b);
     rows.set(it.id, { it, b, count });
-    root.append(b);
   }
-  none.hidden = true;
-  root.append(none);
+  for (const it of items) addRow(it);
   // Studio v2 L1: the tree's buttons as commands.
   commands.add(
     { id: "item.choose", title: "Chọn mục", group: "Mục", run: (id) => typeof id === "string" && rows.has(id) && choose(id) },
@@ -99,6 +102,23 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
       find.blur();
       draw();
       return true;
+    },
+    /** Studio v2 A2: a row that comes and goes (a model opened from this machine). */
+    add(it: Row) {
+      addRow(it);
+      draw();
+    },
+    remove(id: string) {
+      const r = rows.get(id);
+      if (!r) return;
+      r.b.remove();
+      rows.delete(id);
+      // Its group goes with its last row.
+      if (![...rows.values()].some((x) => x.it.group === r.it.group)) {
+        heads.get(r.it.group)?.remove();
+        heads.delete(r.it.group);
+      }
+      draw();
     },
     select(id: string) {
       for (const [k, { b }] of rows) {

@@ -1,7 +1,7 @@
 // Is everything in src/ still used? Fails when a file under src/ is reached by nothing, or when an
 // exported name is imported by no other file and not used in its own. Reads only, writes nothing.
 //   node tools/test/deadcode.mjs
-// A file counts as reached when the bundle from src/main.ts includes it (static and dynamic imports),
+// A file counts as reached when the bundle from src/boot.ts includes it (static and dynamic imports),
 // when a reachable Vite module imports a local asset glob,
 // when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration.
 import { build } from 'esbuild'
@@ -25,7 +25,7 @@ const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$
 const reached = new Set()
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ['src/main.ts'],
+  entryPoints: ['src/boot.ts'],
   bundle: true,
   write: false,
   metafile: true,

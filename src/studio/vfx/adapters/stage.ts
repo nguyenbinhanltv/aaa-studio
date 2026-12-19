@@ -10,12 +10,13 @@ export interface Stage {
   seconds: number;
   loop: boolean;
   outcomes: Outcome[];
-  /** Beats of the exercise, in seconds. */
+  /** Beats of the exercise, in seconds; read again whenever the player asks. */
   markers: { at: number; kind: string }[];
   /** Seconds in at which a cancel happens unless the player is given another frame. */
   cancelAt?: number;
-  /** `on: false` starts a layer switched off; `hint` says what to look at when it is switched. */
-  layers(): { id: string; name: string; hint?: string; on?: boolean }[];
+  /** `on: false` starts a layer switched off; `hint` says what to look at when it is switched; `resim` marks a layer
+   *  simulated on (going back resets it and steps it forward again). */
+  layers(): { id: string; name: string; hint?: string; on?: boolean; resim?: boolean }[];
   /** Draw `t` seconds in, with these layers off. */
   draw(t: number, state: SeekState, off: (id: string) => boolean): void;
   /** Draw every layer of every outcome once, so playing links no program. */
@@ -35,11 +36,14 @@ export function stageSource(stage: Stage): EffectSource {
     frames: Math.round(stage.seconds * stage.fps),
     loop: stage.loop,
     root: null,
-    markers: stage.markers.map((m) => ({ frame: m.at * stage.fps, kind: m.kind })),
+    // Read each time: a room may move its beats (Tam Ấn's contact is a setting of its preset).
+    get markers() {
+      return stage.markers.map((m) => ({ frame: m.at * stage.fps, kind: m.kind }));
+    },
     outcomes: stage.outcomes,
     cancelAt: stage.cancelAt === undefined ? undefined : stage.cancelAt * stage.fps,
     // Names can change with the room's scene (the eclipse's energy layer is the seal in the duel).
-    layers: () => stage.layers().map((l) => ({ id: l.id, name: l.name, hint: l.hint, on: layers.has(l.id) })),
+    layers: () => stage.layers().map((l) => ({ id: l.id, name: l.name, hint: l.hint, resim: l.resim, on: layers.has(l.id) })),
     setLayer: layers.set,
     warm: () => stage.warm(),
     seek: (frame, state) => stage.draw(frame / stage.fps, state, (id) => !layers.has(id)),

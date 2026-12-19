@@ -14,7 +14,7 @@ import { takes, mode as rinMode } from "../../../../rin04/motion";
 import { quiet } from "../../../../sound";
 import type { stringblade } from "../../../../stringblade";
 import type { team } from "../../../../team";
-import type { Key } from "../../../../ui";
+import type { Key } from "../../../../fightstate";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
 

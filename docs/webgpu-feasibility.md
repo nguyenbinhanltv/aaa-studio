@@ -121,7 +121,7 @@ Chrome 159.0.8154.59 (also printed by `work/x1-webgpu/run.mjs` as `browser.versi
 - Slower start: about 4 to 15 times the `compileAsync` time of WebGL on this scene, and more pipelines than WebGL programs (40 pipelines with the frame-target warm-up against 16 programs here), so the Studio's warm-up and item switches get longer.
 - Two renderers for good (vendor effects), so two warm-ups, two memory budgets and the plan's cap of two WebGL contexts to rethink.
 - Bundle +240 872 B raw for the WebGPU build, or +579 780 B if both renderers ship.
-- The swap touches `src/main.ts`, which waits for a quiet window (Q6); the prototype must not turn into the switch.
+- The swap touches src/main.ts (since Studio v2 G8: `src/boot.ts` and `src/render.ts`), which waits for a quiet window (Q6); the prototype must not turn into the switch.
 
 ## 6. Conditions for revisiting
 

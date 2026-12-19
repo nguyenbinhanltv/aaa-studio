@@ -46,7 +46,7 @@ export function markdown(notes) {
       const where = [
         n.clip && "clip `" + n.clip + "`",
         typeof n.t === "number" && n.t.toFixed(2) + " s",
-        typeof n.frame === "number" && "frame " + n.frame,
+        typeof n.frame === "number" && `frame ${n.frame} (${n.fps ?? 30} fps)`, // the clip's own rate since Studio v2 L5; 30 before
         typeof n.speed === "number" && n.speed !== 1 && n.speed + "x",
         n.backdrop && "nền " + n.backdrop,
         n.palette,

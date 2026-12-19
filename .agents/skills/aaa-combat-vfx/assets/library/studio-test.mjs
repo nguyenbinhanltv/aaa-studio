@@ -144,8 +144,8 @@ try {
     .locator("#msg")
     .filter({ hasText: "Đã nạp" })
     .waitFor({ timeout: 5000 });
-  await p.fill("#search", "rong");
-  assert(await p.locator("button[data-id=wyrm]").isVisible());
+  await p.fill("#search", "tan bien");
+  assert(await p.locator("button[data-id=prism]").isVisible());
   await p.fill("#search", "");
   for (let [id] of tabs.slice(1)) {
     await p.locator("button[data-id=" + id + "]").click();

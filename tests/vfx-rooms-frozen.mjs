@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm trinity koi)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -97,6 +97,116 @@ const tempest = (ms, hit = true, off = [], reduce = false) => ({
     x.seek((ms / 1000) * 60)
   }, { ms, hit, off, reduce }],
 })
+// Nguyệt Môn: the lab's ten layer buttons and two checkboxes against the room's layers, outcome and Khóa máy.
+const moon = (ms, hit = true, off = [], fixed = false) => ({
+  name: `${ms} ms ${hit ? 'hit' : 'miss'}${off.length ? ' off ' + off.join('+') : ''}${fixed ? ' fixed' : ''}`,
+  lab: [({ ms, hit, off, fixed }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['mask', 'scarf', 'embers', 'rays', 'burst', 'trail', 'echoes', 'gate', 'grass', 'camera']
+    ;[...$('layers').children].forEach((b, i) => { if (!b.disabled && (b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('hit').checked = hit
+    $('fixed').checked = fixed
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ms, hit, off, fixed }],
+  room: [async ({ ms, hit, off, fixed }) => {
+    const x = window.__studio.vfx
+    await x.pick('lib:moon')
+    window.__studio.tl.stop(true)
+    await window.__studio.commands.run('room.motion', fixed)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { ms, hit, off, fixed }],
+})
+// Long Ấn: the lab's eight layer buttons, two checkboxes and graph lists against the room's layers, outcome, Khóa máy
+// and graph form. `off` lists the layers off (the rays are off by default in both).
+const wyrm = (ms, hit = true, off = ['rays'], fixed = false, graph = {}) => ({
+  name: `${ms} ms ${hit ? 'hit' : 'miss'}${off.join() === 'rays' ? '' : ' off ' + (off.join('+') || 'none')}${fixed ? ' fixed' : ''}${Object.values(graph).map((v) => ' ' + v).join('')}`,
+  lab: [({ ms, hit, off, fixed, graph }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['slash', 'frames', 'core', 'dragon', 'world', 'rays', 'glow', 'choreo']
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    for (const [k, v] of Object.entries(graph)) {
+      $(k === 'color' ? 'hue' : k).value = v
+      $(k === 'color' ? 'hue' : k).dispatchEvent(new Event('input'))
+    }
+    $('hit').checked = hit
+    $('lock').checked = fixed
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ms, hit, off, fixed, graph }],
+  room: [async ({ ms, hit, off, fixed, graph }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:wyrm')
+    window.__studio.tl.stop(true)
+    await run('room.motion', fixed)
+    for (const [k, v] of Object.entries(graph)) await run(k === 'color' ? 'room.hue' : 'room.' + k, v)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { ms, hit, off, fixed, graph }],
+})
+// Tam Ấn: the lab's preset buttons, six layer buttons (the sixth is its bloom pass), two checkboxes and background
+// against the room's preset command, layers, outcome, Khóa máy and background.
+const trinity = (preset, ms, hit = true, off = [], fixed = false, bg = '#080c20') => ({
+  name: `${['fire', 'ice', 'storm'][preset]} ${ms} ms ${hit ? 'hit' : 'miss'}${off.length ? ' off ' + off.join('+') : ''}${fixed ? ' fixed' : ''}${bg === '#080c20' ? '' : ' ' + bg}`,
+  lab: [({ preset, ms, hit, off, fixed, bg }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['form', 'elements', 'cracks', 'light', 'camera', 'bloom']
+    if ($('names').children[preset].getAttribute('aria-pressed') !== 'true') $('names').children[preset].click()
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('bg').value = bg
+    $('bg').dispatchEvent(new Event('change'))
+    $('hit').checked = hit
+    $('lock').checked = fixed
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { preset, ms, hit, off, fixed, bg }],
+  room: [async ({ preset, ms, hit, off, fixed, bg }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:trinity')
+    window.__studio.tl.stop(true)
+    if (x.room().state.preset !== preset) await run('room.preset', ['Hỏa Điệp', 'Băng Liên', 'Lôi Vũ'][preset])
+    window.__studio.tl.stop(true)
+    await run('room.motion', fixed)
+    await run('room.background', bg)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { preset, ms, hit, off, fixed, bg }],
+})
+// Cẩm Lý: the lab's variant list, three outcome buttons and six layer buttons against the room's variant command,
+// outcome and layers.
+const koi = (variant, ms, mode = 'hit', off = []) => ({
+  name: `${['tide', 'lotus', 'jade'][variant]} ${ms} ms ${mode}${off.length ? ' off ' + off.join('+') : ''}`,
+  lab: [({ variant, ms, mode, off }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['trail', 'sparks', 'refraction', 'camera', 'spirit', 'transform']
+    $('list').children[variant].click()
+    // From 0 ms: after a cancel the lab's blade eases from where it was last drawn, so the picture would depend on
+    // the moments drawn before (the room draws each moment from a reset, see rooms/koi.ts).
+    $('seek').value = 0
+    $('seek').dispatchEvent(new Event('input'))
+    $('modes').children[['hit', 'miss', 'cancel'].indexOf(mode)].click()
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { variant, ms, mode, off }],
+  room: [async ({ variant, ms, mode, off }) => {
+    const x = window.__studio.vfx
+    await x.pick('lib:koi')
+    window.__studio.tl.stop(true)
+    await window.__studio.commands.run('room.variant', ['Lam Triều', 'Hồng Liên', 'Ngọc Tuyền'][variant])
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(mode)
+    x.seek((ms / 1000) * 60)
+  }, { variant, ms, mode, off }],
+})
 /** Give the lab's canvas a size in CSS pixels, so its drawing buffer (the lab's own pixel ratio) is whole. */
 const sized = (w, h) => [([w, h]) => {
   Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
@@ -130,6 +240,33 @@ const bloom = (ms, element = 0, hit = true, off = [], cut = 0, fixed = false) =>
   }, { ms, element, hit, off, cut, fixed }],
 })
 const ROOMS = {
+  koi: {
+    // koi-test.mjs's page size; the lab draws at a pixel ratio of 1.35: 800 x 400 is a buffer of 1080 x 540.
+    viewport: { width: 1350, height: 940 },
+    size: sized(800, 400),
+    shots: [koi(0, 1130), koi(0, 1120, 'miss'), koi(0, 1120, 'cancel'), koi(0, 750), koi(0, 330), koi(0, 690), koi(0, 1060), koi(0, 1150), koi(0, 1760), koi(0, 1130, 'hit', ['refraction', 'sparks']),
+      koi(1, 1130), koi(1, 900, 'cancel'), koi(2, 1130), koi(2, 1300, 'hit', ['camera', 'transform']), koi(0, 1130)],
+  },
+  trinity: {
+    // trinity-test.mjs's page size; the lab draws at a pixel ratio of 1.28: 800 x 400 is a buffer of 1024 x 512.
+    viewport: { width: 1366, height: 930 },
+    size: sized(800, 400),
+    shots: [trinity(0, 1580), trinity(0, 1320), trinity(0, 935), trinity(0, 1400, false), trinity(0, 2500), trinity(0, 1320, true, ['bloom', 'cracks']), trinity(0, 935, true, [], true),
+      trinity(1, 1880), trinity(1, 1700), trinity(1, 2700, true, [], false, '#ecdcca'), trinity(2, 1340), trinity(2, 900), trinity(2, 1200, false), trinity(2, 1340, true, ['elements'], false, '#868699')],
+  },
+  wyrm: {
+    // wyrm-test.mjs's page size; the lab draws at a pixel ratio of 1.15 (Vừa): 640 x 320 is a buffer of 736 x 368
+    // (800 x 400 would be 919 x 459, 800 * 1.15 being 919.99..., and the lab's aspect 2 against the room's 919 / 459).
+    viewport: { width: 1380, height: 915 },
+    size: sized(640, 320),
+    shots: [wyrm(2320), wyrm(2360), wyrm(1900), wyrm(1850), wyrm(1700), wyrm(1100), wyrm(900), wyrm(2270, true, []), wyrm(2260), wyrm(2510), wyrm(2320, false), wyrm(1760, true, ['rays'], true), wyrm(1760, true, ['rays'], false, { source: 'storm', blend: 'difference', color: '#ff4060' }), wyrm(2320)],
+  },
+  moon: {
+    // moon-test.mjs's page size; the lab draws at a pixel ratio of 1.35: 800 x 400 is a buffer of 1080 x 540.
+    viewport: { width: 1320, height: 890 },
+    size: sized(800, 400),
+    shots: [moon(1520), moon(1420), moon(1210), moon(1130), moon(1310), moon(1920), moon(910), moon(2630), moon(1920, false), moon(1520, true, ['mask', 'embers']), moon(1420, true, ['trail', 'gate'], true), moon(1520)],
+  },
   bloom: {
     // bloom-test.mjs's page size; the lab draws at a pixel ratio of 1.45 with ACES tone mapping and its grade
     // after the bloom: 800 x 400 is a buffer of 1160 x 580.

@@ -6,6 +6,7 @@ import type { StudioHost } from "../../../studio";
 import type { studioCamera } from "../../../camera";
 import type { timeline } from "../../../timeline";
 import { mode } from "../../mode";
+import { attach, detach } from "./input";
 import { h } from "../../../ui/dom";
 import { button } from "../../../ui/button";
 
@@ -101,6 +102,8 @@ export function practice(c: PracticeCtx) {
     host.view(null, c.each);
     face(against);
     mode.set(true);
+    // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
+    attach();
     root.classList.add("studio-practice");
     bar.hidden = false;
   }
@@ -110,6 +113,7 @@ export function practice(c: PracticeCtx) {
     if (!mode.captured || !s) return;
     saved = null;
     mode.set(false);
+    detach();
     root.classList.remove("studio-practice");
     bar.hidden = true;
     host.opponent(null);

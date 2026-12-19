@@ -3,13 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-export async function bundle(kind = "moon") {
+export async function bundle(kind = "prism") {
   if (
     ![
-      "moon",
-      "wyrm",
-      "trinity",
-      "koi",
       "prism",
     ].includes(kind)
   )

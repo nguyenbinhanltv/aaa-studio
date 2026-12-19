@@ -24,7 +24,7 @@ export const In = {
 export const Mv = {
   /** Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot). */
   spin: 0,
-  /** Rin04's eased turn to the target (warpTime() in src/main.ts): the clip, by `serial`, the warp belongs to, and
+  /** Rin04's eased turn to the target (warpTime() in fight/rin.ts): the clip, by `serial`, the warp belongs to, and
    *  the yaw it started from. */
   warpSerial: -1,
   warpFrom: 0,

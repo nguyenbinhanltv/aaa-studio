@@ -25,7 +25,7 @@ Các khoảng thời gian và mức giảm dưới đây là điểm bắt đầ
 
 ### Rin · nghe được sức căng và lúc hãm Xích Kiếm
 
-- **Gió và vải.** Theo [sự kiện swing](../src/main.ts) và [bộ chiêu](../src/rin04/kit.ts), giữ gió CC0, hướng từ `bladeSound()` và tốc độ lưỡi. A1 gọn, A5 rộng hơn, có khoảng trống trước nhát cuối. Dùng cùng cú đánh trong và ngoài tầm. Cả hai đều có gió.
+- **Gió và vải.** Theo [sự kiện swing](../src/studio/arenas/legacy-game-arena/fight/rin.ts) và [bộ chiêu](../src/rin04/kit.ts), giữ gió CC0, hướng từ `bladeSound()` và tốc độ lưỡi. A1 gọn, A5 rộng hơn, có khoảng trống trước nhát cuối. Dùng cùng cú đánh trong và ngoài tầm. Cả hai đều có gió.
 - **Xích.** Thử R1 thay `buckle` ở khoảng 52% độ dài âm vung. Cắt phần siết rõ nhất dài 60–120 ms. So với bản dời đầu siết về lúc hãm theo clip. Giảm tiếng xích synth trùng nhịp, giữ phần hồi nhỏ ở cuối. B3 có tám hit nên chỉ nhấn xích ở lần đổi hướng, tránh tám tiếng khóa giống nhau.
 - **Va và kết.** Để [combat](../src/combat.ts) xác nhận trúng mới phát thân đích. A5 và E cần nhát chót có sức nặng ngay cả khi lọc bớt bass. Với `Held_Burst` ở `Ultimate_Short`, giữ tiếng hút f88, đáp f101, đỉnh gần f103 ở 60 fps. Thử thay băng bằng lực ép kim loại trầm. Kiếm đứng yên nên bỏ qua R1 ở đây. Giữ `Clash_Finisher` dùng âm riêng của cảnh.
 

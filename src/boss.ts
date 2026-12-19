@@ -13,7 +13,7 @@ import { theme } from "./theme";
 import { sound, playSlot, dilate } from "./sound";
 import { disturb } from "./grove";
 import { Spring } from "./motion";
-import { $ } from "./ui";
+import { $ } from "./core/dom";
 
 const V = T.Vector3;
 const { sin, cos, PI } = Math;

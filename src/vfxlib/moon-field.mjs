@@ -1,7 +1,7 @@
 import * as T from "three";
 import { GPUComputationRenderer } from "three/addons/misc/GPUComputationRenderer.js";
-import { random } from "../../../../../src/vfxlib/textures.mjs";
-import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
+import { random } from "./textures.mjs";
+import { shader, plane } from "./shaders.mjs";
 const S = T.MathUtils.smoothstep;
 export function embers(renderer, side = 32) {
   const gpu = new GPUComputationRenderer(side, side, renderer),

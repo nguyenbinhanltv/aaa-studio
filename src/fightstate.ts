@@ -1,15 +1,22 @@
-// The fight's shared state: the `S` object that src/main.ts start() owns and the modules split out of
-// it (src/skills.ts, src/combat.ts) read and write. Fields are the former `let` variables of start().
+// The fight's shared state: the `S` object that fight/runtime.ts (src/studio/arenas/legacy-game-arena/) owns and the
+// modules split out of it (src/skills.ts, src/combat.ts, fight/rin.ts ...) read and write. Fields are the former `let`
+// variables of the old start().
 import type { Pose } from "./actors";
-import type { Key } from "./ui";
+
+/** Seconds each skill key waits after use (Studio v2 G8: from src/ui.ts). */
+export const cooldowns = { Shift: 0.64, Q: 9, E: 4, F: 1, R: 18 };
+export type Key = keyof typeof cooldowns;
 
 /** A press the fight acts on: an attack or a skill key. */
 export type Action = "attack" | Key;
 /** What an input attempt came to. */
 export type Result = "ok" | "busy" | "no";
 
-// Constants of the fight that main.ts and the split-out modules share.
+// Constants of the fight that the runtime and the split-out modules share.
 export const GOLD = "#ffc64a";
+// Arena floor disc is r=14; parapets/pylons stand at r~13.7. FLOOR: the lowest the camera goes.
+export const ARENA = 12.8,
+  FLOOR = 0.38;
 // How long an early press is remembered before it is dropped.
 export const BUFFER = 0.18;
 // Hitstop tiers (seconds of frozen game time).
@@ -64,3 +71,51 @@ export type FightState = {
   /** Rin04: Nhật Quỹ's columns still to fire, seconds to the next, spacing, power factor. */
   dial: { left: number; t: number; every: number; mul: number } | null;
 };
+
+/** The fight as it starts (Studio v2 G8: the object literal of the old start()). */
+export function fightState(): FightState {
+  return {
+    state: "Idle_Graceful",
+    parry: false,
+    attackTime: 0,
+    charge: 0,
+    duration: 0,
+    life: 100000,
+    flash: 0,
+    flashKind: 0,
+    aoe: 0,
+    pulse: 0,
+    echoTime: 0,
+    mistAcc: 0,
+    scripted: false,
+    broken: 0,
+    flinch: 0,
+    vib: 100,
+    stop: 0,
+    respawn: 0,
+    test: false,
+    invincible: 0,
+    hp: 12000,
+    buffered: null,
+    heading: Math.PI,
+    counter: 0,
+    // The open counter came from a parry (not a dodge).
+    riposte: false,
+    elapsed: 0,
+    spill: 0,
+    empowered: false,
+    combo: 0,
+    chain: 0,
+    cd: { Shift: 0, E: 0, Q: 0, F: 0, R: 0 },
+    forced: null,
+    locked: false,
+    slow: 0,
+    slowAge: 1,
+    marks: 0,
+    eclipse: 0,
+    ults: 0,
+    landed: false,
+    recall: null,
+    dial: null,
+  };
+}

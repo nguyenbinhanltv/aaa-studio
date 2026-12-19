@@ -203,6 +203,8 @@ export function studioVfx(host: VfxHost) {
       box.dataset.cmd = "vfx.layer";
       box.onchange = () => void commands.run("vfx.layer", { id: l.id, on: box.checked });
       row.append(box, " " + l.name);
+      // A layer simulated on in a pure source (Nguyệt Môn's embers) says so: going back runs it again from its seed.
+      if (l.resim) row.append(" ", h("small", { class: "vx-resim", data: { scrub: "resim" }, title: SCRUB_NOTE.resim }, "mô phỏng lại"));
       layers.append(row);
     }
   }
