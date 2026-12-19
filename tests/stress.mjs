@@ -16,7 +16,7 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + "?story=0&kit=classic");
+  await page.goto(server.resolvedUrls.local[0] + "?story=0");
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
     delay = (t) => page.waitForTimeout(t);

@@ -3,6 +3,7 @@
 //   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
+import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -33,7 +34,7 @@ try {
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(900) }
-  const tabs = await page.$$eval('#studio [data-tab]', (n) => n.map((t) => t.dataset.tab))
+  const tabs = await drawers(page)
 
   // ---- Loop 2: cost per move ----
   if (want('perf')) {
@@ -57,18 +58,17 @@ try {
       report.perf[id] = second.map((c) => ({ label: c.label, s: c.seconds, p95: c.ms.p95, max: c.ms.max, slow: c.slow, calls: c.calls.max, tris: c.triangles.max, firstPassPrograms: first.find((f) => f.label === c.label)?.programs ?? null }))
     }
     // The drawer shows the live numbers and one row per record.
-    await page.click('#studio [data-tab="Lab"]')
-    await page.click('#studio [data-lab="Hiệu năng"]')
+    await section(page, 'Hiệu năng')
     await wait(600)
     const drawer = await page.evaluate(() => ({ live: document.querySelectorAll('#studio .lab-now dd').length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
     assert(drawer.live === 7 && drawer.rows > 10, 'cost drawer ' + JSON.stringify(drawer))
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
-    await page.click('#studio [data-tab="Lab"]')
+    await toggle(page, 'Lab')
   }
 
   // ---- Loop 3: rig inspector ----
   if (want('rig')) {
-    assert(await page.$('#studio [data-lab="Rig"]'), 'no rig section')
+    assert(await has(page, 'Rig'), 'no rig section')
     const manifestPath = 'work/studio/asset-manifest.json'
     const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
     const joints = (p) => manifest?.assets.find((a) => a.path === p)?.skins.map((s) => s.joints) ?? null
@@ -122,7 +122,7 @@ try {
 
   // ---- Loop 4: motion lab ----
   if (want('motion')) {
-    assert(await page.$('#studio [data-lab="Chuyển động"]'), 'no motion section')
+    assert(await has(page, 'Chuyển động'), 'no motion section')
     report.motion = {}
     for (const [id, idle] of [['rin', 'Held_Ready'], ['qing', 'Idle_Graceful']]) {
       await choose(id)
@@ -143,11 +143,10 @@ try {
       assert(run && run.carry + run.travel / Math.max(run.seconds, 1e-3) > 1, id + ': run speed ' + JSON.stringify(run))
       assert(await page.evaluate(() => window.__studio.motion.trail(true)), id + ': no trail')
       if (process.env.SHOTS) {
-        await page.click('#studio [data-tab="Lab"]')
-        await page.click('#studio [data-lab="Chuyển động"]')
+        await section(page, 'Chuyển động')
         await wait(400)
         await page.screenshot({ path: path.join(process.env.SHOTS, `motion-${id}.jpg`), type: 'jpeg', quality: 80 })
-        await page.click('#studio [data-tab="Lab"]')
+        await toggle(page, 'Lab')
       }
       await page.evaluate(() => window.__studio.motion.trail(false))
       const worst = [...all].sort((a, b) => Math.max(...b.feet.map((f) => f.skate)) - Math.max(...a.feet.map((f) => f.skate)))
@@ -192,7 +191,7 @@ try {
 
   // ---- Loop 6: shader lab ----
   if (want('shader')) {
-    assert(await page.$('#studio [data-lab="Shader"]'), 'no shader section')
+    assert(await has(page, 'Shader'), 'no shader section')
     await choose('qing')
     // Mid-way through the R: its effects are on stage.
     await page.evaluate(() => window.__studio.fx('R'))
@@ -227,11 +226,10 @@ try {
     assert(!r.presets.includes('lab-test') && r.held === 0, 'cleanup ' + JSON.stringify(r))
     report.shader = { materials: list.length, visible: shown.length, uProgress: progress.map((m) => m.key), tried: `${target.key}.${uniform.name}`, ...r }
     if (process.env.SHOTS) {
-      await page.click('#studio [data-tab="Lab"]')
-      await page.click('#studio [data-lab="Shader"]')
+      await section(page, 'Shader')
       await wait(300)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'shader.jpg'), type: 'jpeg', quality: 80 })
-      await page.click('#studio [data-tab="Lab"]')
+      await toggle(page, 'Lab')
     }
   }
 
@@ -298,7 +296,7 @@ try {
 
   // ---- Post-plan 2: before and after ----
   if (want('compare')) {
-    assert(await page.$('#studio [data-lab="So sánh"]'), 'no compare section')
+    assert(await has(page, 'So sánh'), 'no compare section')
     await choose('rin')
     const saved = await page.evaluate(() => window.__studio.compare.save('E'))
     const same = await page.evaluate(() => window.__studio.compare.against('E'))
@@ -312,11 +310,10 @@ try {
     for (const d of same) assert(d.changed < 0.02, 'the same move against its own baseline: ' + JSON.stringify(same))
     for (const d of changed) assert(d.changed > 0.2, 'a new backdrop does not show: ' + JSON.stringify(changed))
     if (process.env.SHOTS) {
-      await page.click('#studio [data-tab="Lab"]')
-      await page.click('#studio [data-lab="So sánh"]')
+      await section(page, 'So sánh')
       await wait(300)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'compare.jpg'), type: 'jpeg', quality: 80 })
-      await page.click('#studio [data-tab="Lab"]')
+      await toggle(page, 'Lab')
     }
     report.compare = { same, changed }
   }
@@ -326,7 +323,7 @@ try {
   if (want('ref')) {
     assert(tabs.includes('Tham khảo'), 'no reference drawer: ' + tabs)
     await choose('rin')
-    await page.click('#studio [data-tab="Tham khảo"]')
+    await toggle(page, 'Tham khảo')
     await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
     await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
     const code = () => page.evaluate(async () => {
@@ -386,13 +383,13 @@ try {
     assert(!side.hidden && side.x >= side.safe.left - 1 && side.x + side.w <= side.safe.right + 1 && side.w > 100, 'side box ' + JSON.stringify(side))
     assert(!over.hidden && over.w >= 1360 && over.h >= 760 && over.o < 1, 'over box ' + JSON.stringify(over))
     assert(off.hidden, 'hidden ' + JSON.stringify(off))
-    await page.click('#studio [data-tab="Tham khảo"]')
+    await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
   }
 
   // ---- Plan C2: measurements on the frame ----
   if (want('measure')) {
-    assert(await page.$('#studio [data-lab="Số đo"]'), 'no measuring section')
+    assert(await has(page, 'Số đo'), 'no measuring section')
     await choose('rin')
     const m = () => page.evaluate(() => window.__studio.measure.tall())
     await page.evaluate(() => window.__studio.measure.ruler(true))
@@ -441,11 +438,10 @@ try {
     assert(/1,00 H/.test(again.text) && (await page.evaluate(() => window.__studio.ref.info().tall)) === onVideo.video, 'the video H ' + again.text)
     if (process.env.SHOTS) {
       await page.evaluate(() => window.__studio.measure.ruler(true))
-      await page.click('#studio [data-tab="Lab"]')
-      await page.click('#studio [data-lab="Số đo"]')
+      await section(page, 'Số đo')
       await wait(400)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'measure.jpg'), type: 'jpeg', quality: 80 })
-      await page.click('#studio [data-tab="Lab"]')
+      await toggle(page, 'Lab')
     }
     await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.backdrop('studio'); s.ref.mode('off') })
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }

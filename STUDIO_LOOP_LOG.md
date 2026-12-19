@@ -219,3 +219,13 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Legacy debt:** library files unchanged (`git diff --exit-code 28ceb0b -- …/assets/library` empty, 238 files); the offline pages stay until their rooms move.
 - **Verified:** `python …/scripts/test_upgrade.py` 7 tests OK; `node …/scripts/test.mjs` all checks passed; `grep -c "Frozen Studio" …/SKILL.md` 0; `node tools/test/docs.mjs` 0 wrong; full gate green.
 - **Status:** passed.
+
+## Studio v2 · G1 and L0: old bookmarks out; shared test helper and the UI baseline (2026-12-19)
+
+- **G1 files:** `tools/test/modes.mjs` deleted and its gate line removed; `tests/studio.mjs` loses the "Old bookmarks" block; `tests/stress.mjs` drops `&kit=classic`; `docs/testing.md`. The `?intro` switch in `src/main.ts` goes with the whole `story` constant in G3.
+- **L0 files:** `tests/lib/studio-page.mjs` (`show`, `toggle`, `section`, `has`, `drawers`, `metrics`, `mutations`, `launch`, `buildDir`); `tests/studio.mjs` opens drawers through `show()` (0 `data-tab`/`data-lab` left); `tests/studio-lab.mjs` uses the helper except the two `[data-tab="Cảnh"]` clicks of part `battle` (G5); new `tests/studio-ui.mjs` (port 14261, needs a build dir, exits 2 with usage otherwise), added to the gate.
+- **UI baseline** (`work/studio-v0/studio-ui.json`, two runs): DOM mutations per second, drawer closed / open: Rin E 36 / 64, Qingxiao R 38 / 58–66, clip A1 looped 763–766 / 792–798; layouts and style recalcs per second 0 in all six. Run to run within 10 % except Qingxiao R with the drawer open (12 %): not a hard gate yet. The A1 loop's ~770 mutations per second (the timeline readout and ticks rewritten every frame) is the number L3 and L5 must bring down.
+- **Shell directions:** three static mock-ups in `work/studio-ui/mock/` (a, b, c at 1366 and 1920) sent to the user; the plan goes with A (fixed docked regions) unless the user picks another. Plugins (Q7): the user enables `frontend-design` and `Design`; none were enabled at the time of writing.
+- **Verified:** `node tests/studio-ui.mjs` exits 2; `node tests/studio.mjs work/studio-v0` passed; `node tests/studio-lab.mjs work/studio-v0` all parts except one `replay` miss (Qingxiao R 1.8 %), which passed when rerun alone (known flake); `tests/stress.mjs` fails at `.skill:nth-child(4).ready` on the old version too (not in the gate; left as found).
+- **Legacy debt:** `battle` still clicks the scene drawer; the stress test is broken before this loop.
+- **Status:** passed.

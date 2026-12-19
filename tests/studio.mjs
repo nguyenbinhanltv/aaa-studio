@@ -3,6 +3,7 @@
 //   node tests/studio.mjs [outDir]      (default dist, after a build; SHOTS=<folder> keeps screenshots)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
+import { show } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -100,7 +101,7 @@ try {
   const key = async (k) => { await page.keyboard.press(k); await wait(150) }
   const state = () => page.evaluate(() => window.__studio.state())
   const choose = async (id, ms = 900) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(ms) }
-  const tab = (name) => page.click(`#studio [data-tab="${name}"]`)
+  const tab = (name) => show(page, name)
   const sceneNow = () => page.evaluate(() => document.querySelector('canvas').dataset.scene || '')
 
   assert(page.chunks.length > 0, 'no studio code on /studio')
@@ -421,14 +422,6 @@ try {
   await page.click('[data-backdrop="studio"]'); await wait(300)
   assert(!(await seen(page, '#abilities')), 'the fight HUD stays on the bare stage')
   await page.close()
-
-  // Old bookmarks must never restore the retired models.
-  {
-    const p=await open('studio?kit=classic&rin=classic&teamQA')
-    assert.deepEqual(await p.$$eval('.st-item',n=>n.map(b=>b.dataset.item)),ITEMS)
-    assert.deepEqual(await p.$$eval('.st-fx',n=>n.map(b=>b.dataset.fx)),Object.keys(FX.rin))
-    await p.close()
-  }
 
   // Narrow and wide: the bar and the tree fit.
   for (const [w, h] of [[1024, 768], [1920, 1080]]) {

@@ -8,7 +8,7 @@ Tests open a finished build in headless Chrome, muted. They never need `dist/`: 
 bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
 ```
 
-It checks the documents, type-checks, builds into `work/<name>`, runs every test below and then the other modes. It takes over ten minutes. The log is `work/logs/<name>.log`. It exits 1 and lists the parts if anything failed.
+It checks the documents, type-checks, builds into `work/<name>`, runs every test below and then the Studio's interface baseline. It takes over ten minutes. The log is `work/logs/<name>.log`. It exits 1 and lists the parts if anything failed.
 
 `npm test` runs only what needs no build: the type-check, the document check and `tests/combat-assets.mjs`.
 
@@ -33,7 +33,7 @@ node tests/golden-eclipse.mjs
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Vào trận" button, every entry starting clean, before/after baselines, the reference video held on the clip's frame and the measurements on the frame (ruler in character heights, coverage and lifetime against that video; fixture `tests/fixtures/studio-ref.webm`); about 10 minutes. Numbers in `<build>/studio-lab.json` |
 | `tools/studio/warm-audit.mjs` | The game on a build: each of Qingxiao's moves played once from rest links no shader program (fails on the first that does, with the shader's name) |
-| `tools/test/modes.mjs` | Old bookmarks: the classic Rin and classic kit links still open the game, on Qingxiao alone and without downloading Rin |
+| `tests/studio-ui.mjs` | The Studio's interface as numbers (Studio v2 L0): region boxes at four window sizes, accessibility counts, DOM mutations and layouts per second while three moves play. Writes `<build>/studio-ui.json` |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 | `tools/studio/manifest.mjs` | Every model's bytes, triangles, joints, blendshapes, clips and textures, against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` (`npm run studio:assets`). `tools/studio/manifest-test.mjs` checks the tool itself |

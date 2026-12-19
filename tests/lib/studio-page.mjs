@@ -1,0 +1,71 @@
+// Shared Studio test helpers (Studio v2, loop L0). Tests reach panels through these instead of clicking
+// navigation selectors, so the shell can change (L1–L9) while each test edits only its own checks.
+//   show(page, name)    open a drawer or workspace panel by its Vietnamese name ("Hoạt ảnh", "VFX", "Lab", ...)
+//   section(page, name) open a Lab section ("Hiệu năng", "Rig", "Shader", ...), opening Lab first
+//   toggle(page, name)  click the drawer tab even when it is open (closes it)
+//   has(page, name)     whether a drawer or section with that name exists
+//   metrics(page)       CDP Performance.getMetrics as an object
+//   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
+import { chromium } from 'playwright-core'
+
+/** A headless, muted Chrome. */
+export const launch = () => chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+
+/** The build folder from argv[2] or DIST; exits with usage when none is given and `required` is set. */
+export function buildDir(usage, required = false) {
+  const dir = process.argv[2] || process.env.DIST
+  if (!dir && required) {
+    console.error('usage: ' + usage)
+    process.exit(2)
+  }
+  return dir || 'dist'
+}
+
+const ui = (page) => page.evaluate(() => !!(window.__studio && window.__studio.ui))
+
+export async function show(page, name) {
+  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)
+  const open = await page.$(`#studio [data-tab="${name}"].on`)
+  if (!open) await page.click(`#studio [data-tab="${name}"]`)
+}
+
+export async function toggle(page, name) {
+  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.toggle(n), name)
+  await page.click(`#studio [data-tab="${name}"]`)
+}
+
+export async function section(page, name) {
+  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)
+  await show(page, 'Lab')
+  await page.click(`#studio [data-lab="${name}"]`)
+}
+
+export async function has(page, name) {
+  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.has(n), name)
+  return !!(await page.$(`#studio [data-tab="${name}"], #studio [data-lab="${name}"]`))
+}
+
+/** The drawer names, in order. */
+export async function drawers(page) {
+  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list())
+  return page.$$eval('#studio [data-tab]', (n) => n.map((t) => t.dataset.tab))
+}
+
+export async function metrics(page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const { metrics: m } = await cdp.send('Performance.getMetrics')
+  await cdp.detach()
+  return Object.fromEntries(m.map((x) => [x.name, x.value]))
+}
+
+export async function mutations(page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('#studio') || document.body
+    window.__mutations = 0
+    window.__mutationObserver?.disconnect()
+    window.__mutationObserver = new MutationObserver((list) => (window.__mutations += list.length))
+    window.__mutationObserver.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
+  })
+  return () => page.evaluate(() => (window.__mutationObserver.disconnect(), window.__mutations))
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
-# build, then the old bookmarks that must keep working. Headless and muted.
+# build, then the Studio's interface baseline. Headless and muted.
 #   bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # On a busy machine the frame-time checks fail at random: compare with the previous build, run in turn.
@@ -38,6 +38,6 @@ run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 for t in smoke team golden-eclipse cutscenes studio studio-lab; do run node "tests/$t.mjs"; done
+run node tests/studio-ui.mjs "$DIST" baseline
 run node tools/studio/warm-audit.mjs
-run node tools/test/modes.mjs "$DIST"
 finish
