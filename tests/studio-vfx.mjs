@@ -1228,6 +1228,13 @@ try {
     assert(differ.layers > 0.001, 'pose and take at the hero frame look the same')
     assert(differ.orbit > 0.01, 'two orbit views look the same')
     assert.equal(await page.locator('#studio [data-ui="tab:dossier"] .vx-dz-thumb').count(), want.length)
+    // A reference effect (origin vendor) has no "Tạo hồ sơ từ hiệu ứng này".
+    await v(() => window.__studio.vfx.shelf('fireball'))
+    assert.equal(await v(() => window.__studio.vfx.active()?.origin), 'vendor')
+    await page.dispatchEvent('#studio [data-ui="tab:dossier"]', 'pointerenter')
+    assert(!(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]')), 'a vendor source shows "Tạo hồ sơ từ hiệu ứng này"')
+    await v(() => window.__studio.vfx.close())
+    await v(() => window.__studio.vfx.pick('spec:sample'))
     // Closed, the tab changes nothing in the DOM while the sample plays.
     await v(() => window.__studio.ui.show('dock:Hiệu năng'))
     await v(() => window.__studio.tl.stop(false))

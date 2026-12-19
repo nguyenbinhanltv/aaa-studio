@@ -17,6 +17,14 @@
   flex: 1 1 220px;
   max-width: 420px;
 }
+#studio .vx-dz-head .ui-select-el {
+  width: 100%;
+}
+#studio .vx-dz-head,
+#studio .vx-dz-row,
+#studio .vx-dz-make {
+  margin: 0;
+}
 #studio .vx-dz-note,
 #studio .vx-dz-status,
 #studio .vx-dz-sum,
@@ -120,6 +128,33 @@
 }
 #studio .vx-dossier .ui-lane-label {
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The panel's buttons are full rows (studio.css .sh-panel button): marks keep the lanes' own size and place. */
+#studio .vx-dossier .ui-lane-mark {
+  display: block;
+  width: 14px;
+  min-height: 0;
+  margin-left: -7px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+#studio .vx-dossier .ui-lane-mark:is([data-kind="swing"], [data-kind="beat"]) {
+  width: max(8px, calc(var(--long) * (100% - 12px)));
+  margin-left: 0;
+}
+/* A beat: its name in a band from its first frame to its last, a violet edge where it starts. */
+#studio .vx-dossier .ui-lane-mark[data-kind="beat"] {
+  overflow: hidden;
+  padding: 0 4px;
+  border-left: 2px solid var(--st-tick-phase);
+  background: var(--st-surface-3);
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: 24px;
+  text-align: left;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 #studio .vx-dz-hero {

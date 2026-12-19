@@ -117,7 +117,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const status = h("p", { class: "vx-dz-status", role: "status" });
   const head = h(
     "div",
-    { class: "vx-dz-head" },
+    { class: "vx-dz-head chips" },
     picker.root,
     button({ variant: "outline", size: "sm", cmd: "dossier.refresh", attrs: { title: "Đọc lại work/vfx-ref/" } }, "Làm mới"),
     badge("Chỉ trên máy này", "outline"),
@@ -128,12 +128,12 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const character = input({ "aria-label": "Thư mục nhân vật", placeholder: "nhân vật", class: "vx-dz-name" });
   const effectName = input({ "aria-label": "Tên hiệu ứng", placeholder: "hiệu ứng", class: "vx-dz-name" });
   const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: "Tạo work/vfx-ref/<nhân vật>/<hiệu ứng>/brief.md từ mẫu brief của skill, điền sẵn từ nguồn đang mở" } }, "Tạo hồ sơ từ hiệu ứng này");
-  const make = h("div", { class: "vx-dz-make" }, character, h("span", null, "/"), effectName, createB);
+  const make = h("div", { class: "vx-dz-make chips" }, character, h("span", null, "/"), effectName, createB);
   const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, "Nguồn đang mở"), srcName, make);
   const empty = h("p", { class: "st-soon vx-dz-empty" }, "Chưa có hồ sơ.");
 
   const briefArea = textarea({ rows: 10, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
-  const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, "Brief (bước 00)"), briefArea, h("div", { class: "vx-dz-row" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: "Ghi brief.md; bản trước giữ thành brief.r<n>.md" } }, "Lưu brief")));
+  const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, "Brief (bước 00)"), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: "Ghi brief.md; bản trước giữ thành brief.r<n>.md" } }, "Lưu brief")));
 
   const stepTable = dataTable<StepRow>({
     id: "dossier-steps",
@@ -147,7 +147,6 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
         id: "files",
         label: "File",
         title: "File bước này để lại, có trong thư mục hay chưa",
-        num: true,
         value: (s) => s.files.filter((f) => f.have).length,
         cell: (s) => {
           const need = s.files.filter((f) => !f.optional);
@@ -172,7 +171,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     fieldsBox,
     h(
       "div",
-      { class: "vx-dz-row" },
+      { class: "vx-dz-row chips" },
       button({ variant: "outline", size: "sm", cmd: "dossier.layerAdd", attrs: { title: "Thêm một lớp chép từ lớp cuối" } }, "Thêm lớp"),
       button({ variant: "outline", size: "sm", cmd: "dossier.saveSpec", attrs: { title: "Ghi spec.json; bản trước giữ thành spec.r<n>.json" } }, "Lưu spec"),
     ),
@@ -191,7 +190,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     { class: "vx-dz-part", data: { part: "budget" } },
     h("h4", null, "Ngân sách"),
     budgetLine,
-    h("div", { class: "vx-dz-row" }, button({ variant: "outline", size: "sm", cmd: "dossier.measure", attrs: { title: "Ở khung chính: tắt hết lớp của nguồn đang mở rồi bật lại, đếm lệnh vẽ chênh lệch" } }, "Đo lệnh vẽ")),
+    h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.measure", attrs: { title: "Ở khung chính: tắt hết lớp của nguồn đang mở rồi bật lại, đếm lệnh vẽ chênh lệch" } }, "Đo lệnh vẽ")),
   );
 
   const grayB = button({ variant: "outline", size: "sm", cmd: "dossier.gray", attrs: { title: "Xem khung hình đen trắng (chỉ để xem; ảnh tĩnh vẫn giữ màu)", "aria-pressed": "false" } }, "Xem xám");
@@ -202,7 +201,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     h("h4", null, "Ảnh tĩnh"),
     h(
       "div",
-      { class: "vx-dz-row" },
+      { class: "vx-dz-row chips" },
       button({ variant: "secondary", size: "sm", cmd: "dossier.stills", attrs: { title: "Ở mỗi khung nhấn và khung chính: tắt lớp (pose-<f>.png), bật lớp (take-<f>.png); bốn góc quanh khung chính (orbit-<n>.png)" } }, "Chụp ảnh tĩnh"),
       grayB,
       button({ variant: "outline", size: "sm", cmd: "scene.bloom", attrs: { title: "Bật hoặc tắt Bloom của cảnh" } }, "Bloom"),
@@ -417,7 +416,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     lanes.hidden = !total;
     if (!total) return;
     const at = (f: number) => Math.max(0, Math.min(1, f / total));
-    const mark = (kind: string, f: number, label: string, end?: number) =>
+    const mark = (kind: string, f: number, label: string, end?: number, text = "") =>
       button(
         {
           variant: "bare",
@@ -426,6 +425,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
           label,
           attrs: { class: "ui-lane-mark", title: label, data: { kind }, style: `--at: ${at(f)}` + (end !== undefined ? `; --long: ${at(end) - at(f)}` : "") },
         },
+        text,
       );
     const lane = (label: string, data: Record<string, string>, ...marks: HTMLElement[]) =>
       h("div", { class: "ui-lane", role: "group", "aria-label": label, data }, h("span", { class: "ui-lane-label", title: label }, label), h("div", { class: "ui-lane-track" }, marks));
@@ -441,7 +441,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       laneRows.append(lane(name, { layer: name }, ...marks));
     });
     const beats = (Array.isArray(s.beats) ? s.beats : []).filter(isObj);
-    laneRows.append(lane("Nhịp", { meta: "beats" }, ...beats.filter((b) => typeof b.from === "number" && typeof b.to === "number").map((b) => mark("stop", b.from as number, `${String(b.name)} f${b.from}–f${b.to}`, b.to as number))));
+    laneRows.append(lane("Nhịp", { meta: "beats" }, ...beats.filter((b) => typeof b.from === "number" && typeof b.to === "number").map((b) => mark("beat", b.from as number, `${String(b.name)} f${b.from}–f${b.to}`, b.to as number, String(b.name)))));
     const markers = (Array.isArray(s.markers) ? s.markers : []).filter(isObj);
     laneRows.append(lane("Mốc", { meta: "markers" }, ...markers.filter((m) => typeof m.frame === "number").map((m) => mark("note", m.frame as number, `${String(m.kind)} f${m.frame}`))));
     laneRows.append(lane("Khung nhấn", { meta: "accents" }, ...nums(s.accents).map((f) => mark("cut", f, `khung nhấn f${f}`))));
