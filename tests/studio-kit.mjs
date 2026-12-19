@@ -146,13 +146,14 @@ try {
   assert.equal(await attr(page, '[data-kit-field="frames"] input', 'aria-invalid'), null)
   ok('field label, hint, error')
 
-  // ---- Select: native keys
+  // ---- Select: native keys. On macOS ArrowDown opens the system's menu and moves nothing, so type ahead there.
+  const selKey = process.platform === 'darwin' ? 'q' : 'ArrowDown'
   await page.focus(`${sel('select')} select`)
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press(selKey)
   const selValue = await page.$eval(`${sel('select')} select`, (s) => s.value)
-  assert.equal(selValue, 'qing', 'ArrowDown on the select')
+  assert.equal(selValue, 'qing', `${selKey} on the select`)
   assert.equal(await outText(page, 'select'), 'qing')
-  ok('select ArrowDown')
+  ok('select ' + selKey)
 
   // ---- Slider: arrows, PageUp, Shift+arrow, Home, End
   const range = `${sel('slider')} input[type=range]`
