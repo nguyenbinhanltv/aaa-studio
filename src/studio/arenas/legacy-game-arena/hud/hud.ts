@@ -214,3 +214,55 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
   }
   return { draw, roster };
 }
+
+/**
+ * The HUD's part of the camera's frame, out of view() (src/main.ts) unchanged: the 2.39:1 letterbox, the HUD fading out
+ * while a sequence or the victory card holds the screen, and `canvas.dataset.scene` / `won` for tests and tools.
+ * fightView() (src/core/camera-rig.ts) calls it where these lines stood.
+ */
+export function letterbox(c: {
+  canvas: HTMLCanvasElement;
+  camera: T.PerspectiveCamera;
+  cut: { readonly bars: number; readonly skippable: boolean };
+  boss: { readonly won: boolean; current(): string };
+  S: { readonly life: number };
+  busy(): boolean;
+}) {
+  const { canvas, camera, cut, boss, S, busy } = c;
+  let barsShown = "",
+    skipShown = false,
+    sceneShown = "",
+    hudHidden = false,
+    revealLeft = 0;
+  const tall = () => camera.aspect < 1;
+  return (dt: number) => {
+    const bars = cut.bars;
+    const hidden = bars > 0.23 || busy() || boss.won;
+    if (cut.skippable !== skipShown)
+      $("bars").classList.toggle("skippable", (skipShown = cut.skippable));
+    // For tests and tools: which sequence is playing, and whether the victory scene has ended.
+    const tag = boss.current() + (boss.won ? "/won" : "");
+    if (tag !== sceneShown) {
+      sceneShown = tag;
+      canvas.dataset.scene = boss.current();
+      canvas.dataset.won = String(boss.won);
+    }
+    if (hidden !== hudHidden) {
+      hudHidden = hidden;
+      $("hud").classList.toggle("cinematic", hidden);
+      // Fade the HUD back in, then drop the class so nothing stays animated.
+      $("hud").classList.toggle("reveal", !hidden);
+      revealLeft = hidden ? 0 : 0.4;
+    } else if (revealLeft > 0 && (revealLeft -= dt) <= 0)
+      $("hud").classList.remove("reveal");
+    $("hud").classList.toggle("defeated", S.life <= 0);
+    // 2.39:1 letterbox: each bar takes half of what the frame has to lose.
+    const barsCss =
+      (
+        bars *
+        (tall() ? 7 : Math.max(4, (1 - innerWidth / innerHeight / 2.39) * 50))
+      ).toFixed(2) + "vh";
+    if (barsCss !== barsShown)
+      $("bars").style.setProperty("--bars", (barsShown = barsCss));
+  };
+}

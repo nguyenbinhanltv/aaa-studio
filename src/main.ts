@@ -1,5 +1,5 @@
 import { fightInput } from "./studio/arenas/legacy-game-arena/fight/input";
-import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
+import { goldenGait,combo,eclipseCombo,takes,takeFor,mode as rinMode } from "./rin04/motion";
 import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
 import "./style.css";
 import {expressionClock} from "./portrait"
@@ -8,7 +8,7 @@ import { impactKit } from "./impact";
 import { hud } from "./studio/arenas/legacy-game-arena/hud/hud";
 import {team} from './team'
 import {stringblade} from './stringblade'
-import { type FightState, type Action, type Key, BUFFER } from "./fightstate";
+import { type FightState, type Action, type Key, BUFFER, ARENA, FLOOR } from "./fightstate";
 const staged = new Set<Pose>(["Intro_Draw","Phase2_Brace","Clash_Finisher","Victory_Sheathe"]);
 import { skills } from "./skills";
 import { combat } from "./combat";
@@ -40,23 +40,21 @@ const V = T.Vector3,
   { sin, cos, exp, PI } = Math;
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
-import { cameraRig } from "./core/camera-rig";
+import { cameraRig, fightView } from "./core/camera-rig";
 import { warmUp } from "./core/warm";
 import { In, Mv } from "./studio/arenas/legacy-game-arena/fight/flags";
 import { studioHost } from "./studio/arenas/legacy-game-arena/fight/studio-host";
 import { frequencyRing } from "./parry";
 import { disturb } from "./grove";
 import { cutsceneDirector, heroLights } from "./cutscene";
-import { bossCutsceneDirector, type SceneName } from "./boss";
+import { bossHost, previews } from "./studio/arenas/legacy-game-arena/fight/fight";
+import { letterbox } from "./studio/arenas/legacy-game-arena/hud/hud";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
 import { audioUi } from "./core/audio-ui";
 import { studioControl } from "./studio/arenas/legacy-game-arena/fight/studio-ctl";
 import { exposeQa, exposeTeamQa } from "./studio/arenas/legacy-game-arena/qa";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
-// Arena floor disc is r=14; parapets/pylons stand at r~13.7.
-const ARENA = 12.8,
-  FLOOR = 0.38;
 async function start() {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
   // with its free keys. ?story=0 is accepted and ignored. Rin is on stage unless the page opened on one of
@@ -187,7 +185,7 @@ async function start() {
   let recovery = 1;
   // The camera's springs, shake, angles and jolt() (src/core/camera-rig.ts); view() below drives them.
   const rig = cameraRig(),
-    { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, punch, kickX, kickY, fovKick, jolt } = rig;
+    { kickX, kickY, fovKick, jolt } = rig;
   scene.add(telegraph);
   const warnLight = new T.PointLight(0xff1421, 0, 5);
   scene.add(warnLight);
@@ -215,82 +213,8 @@ async function start() {
   // The Studio's hold on the fight (plan D3) and the four hooks the fight's frame calls: fight/studio-ctl.ts.
   const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView });
   // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) and what they leave behind.
-  const boss = bossCutsceneDirector(
-    {
-      camera,
-      director,
-      view: gameView,
-      hero: pos,
-      boss: target,
-      puppet,
-      slump,
-      vfx,
-      fx,
-      tip: tipNow,
-      bladeDir,
-      chest: chestAt,
-      reset,
-      clip(name, yaw) {
-        if (yaw === undefined) aim();
-        else {
-          S.heading = yaw;
-          facing.set(sin(yaw), 0, cos(yaw));
-        }
-        begin(name as Pose);
-        hero.rotation.y = S.heading + Mv.spin;
-        S.buffered = null;
-      },
-      stance() {
-        aim();
-        hero.rotation.y = S.heading;
-        Mv.spin = 0;
-        S.duration = S.combo = S.chain = S.echoTime = S.slow = 0;
-        S.state = "Idle_Graceful";
-        In.held = false;
-        S.buffered = null;
-        phantom.visible = false;
-      },
-      finishClip() {
-        if (!S.duration) return;
-        pos.addScaledVector(
-          facing,
-          (travel(S.state, 1) - travel(S.state, S.elapsed / S.duration)) * Mv.moveScale,
-        );
-        if (S.state === "Victory_Sheathe") S.elapsed = S.duration;
-        else {
-          S.duration = 0;
-          S.state = "Idle_Graceful";
-        }
-      },
-      impact(frames, crimson) {
-        S.flash = frames;
-        S.flashKind = crimson ? 1 : 0;
-      },
-      jolt,
-      pulse: (v) => (S.pulse = Math.max(S.pulse, v)),
-      flinch: (v) => (S.flinch = Math.max(S.flinch, v)),
-      strike(power) {
-        S.scripted = true;
-        hit(power, 0, "heavy", true, 0, stopFor("Clash_Finisher"));
-        S.scripted = false;
-      },
-      defeat: () => (S.life = 0),
-      calm() {
-        S.attackTime = 0;
-        telegraph.visible = false;
-        warnLight.intensity = 0;
-      },
-      stagger(seconds) {
-        S.broken = Math.max(S.broken, seconds);
-        S.vib = S.attackTime = 0;
-      },
-      recover() {
-        S.broken = 0;
-        S.vib = 100;
-      },
-      notice,
-    },
-  );
+  // (fight/fight.ts) The host the boss's four sequences play the fight through.
+  const boss = bossHost({ S, camera, director, gameView, hero, pos, target, facing, tipNow, bladeDir, chestAt, puppet, slump, phantom, vfx, fx, telegraph, warnLight, jolt, stopFor, reset, aim, begin, hit: (...a) => hit(...a) });
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>{
       const life = S.life
@@ -390,9 +314,8 @@ async function start() {
   }
   // True while a boss cutscene holds the controls.
   const busy = () => boss.capturing();
-  function cutscene(name: SceneName) {
-    if (withRin) boss.play(name); // the sequences are Rin's: without her the fight has none
-  }
+  // cutscene(name) and preview(kind) (fight/fight.ts): a sequence, or a move or stance by name.
+  const { cutscene, preview } = previews({ S, withRin, boss, party, busy, aim, begin, close, ability: (k) => ability(k) });
   // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts on her.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
@@ -401,66 +324,6 @@ async function start() {
       reset();
     };
   if (fox && query.get("boss") === "fox") fox.select("fox");
-  function preview(kind: string) {
-    if (busy() || boss.won) return;
-    In.autoChain = 0;
-    if (squad.active === 1) {
-      const qMap: Record<string, Parameters<typeof party.previewClip>[0]> = {
-        idle: "Idle_Graceful",
-        combo1: "Stringblade_1",
-        combo2: "Stringblade_2",
-        combo3: "Stringblade_3",
-        combo4: "Stringblade_4",
-        dodge: "Dodge_Ground",
-        counter: "Dodge_Counter",
-        parry: "Parry_Deflect",
-        resonance: "Severing_Note_Judgement",
-        forte: "Heavy_Stringblade",
-        liberation: "Billows_Beneath_Heaven",
-      };
-      if (qMap[kind]) {
-        party.previewClip(qMap[kind]);
-        return;
-      }
-    }
-    const key = { resonance: "E", echo: "Q", forte: "F", liberation: "R" }[
-      kind
-    ];
-    if (key) {
-      S.cd[key as Key] = 0;
-      if (key === "F") S.charge = 100;
-      if (S.state === "Ultimate_Liberation") return;
-      S.duration = 0;
-      ability(key as Key);
-    } else if (kind === "idle") {
-      S.duration = S.combo = S.chain = 0;
-      S.state = "Idle_Graceful";
-    } else if (kind === "chain") {
-      S.duration = S.combo = S.chain = 0;
-      In.autoChain=combo.length;
-    } else if (kind.startsWith("combo")) {
-      aim();
-      const name=combo[(Number(kind.slice(-1))-1)%combo.length];
-      S.counter = 0;
-      begin(name, close(name, 1.55, 2.6));
-      S.combo = Number(kind.slice(-1)) % combo.length;
-      S.chain = S.duration + 0.68;
-    } else if (kind === "dodge") {
-      S.forced = (
-        ["Dodge_Forward", "Dodge_Back", "Dodge_Left", "Dodge_Right"] as Pose[]
-      )[In.dodgeTurn++ % 4];
-      S.cd.Shift = 0;
-      S.duration = 0;
-      ability("Shift");
-    } else if (kind === "counter" || kind === "parry") {
-      aim();
-      const name: Pose = kind === "parry" ? "Parry_Deflect" : "Dodge_Counter";
-      begin(name, kind === "parry" ? 1 : close(name, 1.7, 1.9));
-    } else {
-      S.duration = 0;
-      S.state = "Idle_Graceful";
-    }
-  }
   $("test").onclick = toggleTest;
   $("reset").onclick = () => {
     reset();
@@ -841,145 +704,8 @@ async function start() {
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
   const input = fightInput({ canvas, S, rig, cut, boss, party, move, busy, warning, press, toggleTest, reset, swap, jump });
   if (!studioPage) input.attach();
-  let arm = 4.25,
-    barsShown = "",
-    skipShown = false,
-    sceneShown = "",
-    hudHidden = false,
-    revealLeft = 0;
-  // Portrait frames (9:16 capture) open the lens so the pair still fits across.
-  const tall = () => camera.aspect < 1;
-  // dt is real time (the rig's springs); heroDt drives hero-clock cutscenes.
-  function view(dt: number, p: number, heroDt: number) {
-    Mv.follow -= dt;
-    rig.clock += dt;
-    // Under the victory card the camera drifts slowly round her.
-    if (boss.won) rig.yaw += dt * 0.09;
-    if (S.locked || Mv.follow > 0) {
-      // In portrait the camera sits more behind her, a little higher: the
-      // construct stands above Rin in the frame instead of beside her.
-      const angle =
-        Math.atan2(pos.x - target.x, pos.z - target.z) +
-        (tall() ? 0.16 : 0.34) +
-        (tall() ? 0.3 : 0.53) * (1 - smooth(distance(), 1.2, 4.8));
-      rig.yaw += turn(rig.yaw, angle);
-      if (S.locked) rig.pitch = tall() ? 0.33 : 0.25;
-    }
-    const az = azimuth.to(rig.yaw, S.locked ? 15 : Mv.follow > 0 ? 9 : 39, dt),
-      el = elevation.to(rig.pitch, S.locked ? 12 : 39, dt);
-    forward.set(-sin(az), 0, -cos(az));
-    right.set(cos(az), 0, -sin(az));
-    const d = distance(),
-      lockW = frame.to(S.locked ? 1 : 0, 7, dt);
-    // Lock-on framing: slide the focus toward the construct and widen the arm with
-    // spacing so Rin holds the left third and the target the right third.
-    const bias = lockW * 0.34 * smooth(d, 1.2, 3.5),
-      spread = lockW * clamp(d - 2.6, 0, 6) * 0.42;
-    // Pull back for area attacks so the whole wave reads.
-    const pb = pull.to(
-      (S.echoTime > 0 ? 1.3 : 0) +
-        (S.state === "Skill_Forte" ? 1.6 : party.ultimate?1.5:squad.alt*.39) +
-        S.aoe * 1.8,
-      4.5,
-      dt,
-    );
-    // Forward FOV punch while the Resonance Skill / counter lunge closes distance.
-    const contact=contactPhase(S.state)
-    const dash = (S.state==="Skill_Resonance" || S.state==="Dodge_Counter")
-      ? smooth(p,contact*.23,contact*.7)*(1-smooth(p,contact,contact+.18)) : 0;
-    const fp = punch.to(dash, 30, dt);
-    arm = boom.to(
-      (4.25 + Mv.speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
-        pb -
-        fp * 0.45,
-      13,
-      dt,
-    );
-    focus
-      .set(
-        followX.to(pos.x + (target.x - pos.x) * bias, 37, dt),
-        (squad.active === 0 ? chestAt.y + .06 : 1.32) + pb * 0.08 + squad.alt*.61,
-        followZ.to(pos.z + (target.z - pos.z) * bias, 37, dt),
-      )
-      .addScaledVector(right, shoulder.to(S.locked ? 0.55 : 1.01, 14, dt));
-    eye.copy(focus).addScaledVector(forward, -arm * cos(el));
-    eye.y += arm * sin(el) + pb * 0.45;
-    eye.y = Math.max(eye.y, FLOOR);
-    gameView.fov = 52 + fp * 9 + pb * 2.5 + 4 * party.dash; // cam-dash: lens kick on Xiao's dashes (VFX item 25)
-    studioHold(dt); // studio-4, -5, -6, -2
-    if (cut.active) director.update(heroDt, dt, gameView);
-    const bars = cut.bars;
-    const hidden = bars > 0.23 || busy() || boss.won;
-    if (cut.skippable !== skipShown)
-      $("bars").classList.toggle("skippable", (skipShown = cut.skippable));
-    // For tests and tools: which sequence is playing, and whether the victory scene has ended.
-    const tag = boss.current() + (boss.won ? "/won" : "");
-    if (tag !== sceneShown) {
-      sceneShown = tag;
-      canvas.dataset.scene = boss.current();
-      canvas.dataset.won = String(boss.won);
-    }
-    if (hidden !== hudHidden) {
-      hudHidden = hidden;
-      $("hud").classList.toggle("cinematic", hidden);
-      // Fade the HUD back in, then drop the class so nothing stays animated.
-      $("hud").classList.toggle("reveal", !hidden);
-      revealLeft = hidden ? 0 : 0.4;
-    } else if (revealLeft > 0 && (revealLeft -= dt) <= 0)
-      $("hud").classList.remove("reveal");
-    $("hud").classList.toggle("defeated", S.life <= 0);
-    // 2.39:1 letterbox: each bar takes half of what the frame has to lose.
-    const barsCss =
-      (
-        bars *
-        (tall() ? 7 : Math.max(4, (1 - innerWidth / innerHeight / 2.39) * 50))
-      ).toFixed(2) + "vh";
-    if (barsCss !== barsShown)
-      $("bars").style.setProperty("--bars", (barsShown = barsCss));
-    if (cut.active) {
-      camera.position.copy(cut.eye);
-      camera.quaternion.copy(cut.quat);
-      rig.trauma = Math.max(rig.trauma, cut.shake);
-      if (cut.solo) enemy.visible = false;
-    } else {
-      camera.position.copy(eye);
-      camera.lookAt(focus);
-    }
-    // Trauma shake in camera space: a directional spring kick (pushes along the hit)
-    // plus trauma-squared jitter and roll. Driven by real time, so it plays through hitstop.
-    const now = rig.clock,
-      tr = rig.trauma * rig.trauma;
-    camera.translateX(
-      kickX.x + tr * 0.15 * (sin(now * 47.3) + 0.6 * sin(now * 83.1 + 1.7)),
-    );
-    camera.translateY(
-      kickY.x +
-        tr * 0.11 * (sin(now * 53.7 + 0.4) + 0.6 * sin(now * 91.3 + 2.9)),
-    );
-    camera.rotateZ(tr * 0.045 * sin(now * 39.1 + 0.8) - kickX.x * 0.45);
-    if (camera.position.y < FLOOR) camera.position.y = FLOOR;
-    if (cut.active && cut.weight > 0.001) {
-      // Cuts change lens instantly; the gameplay zoom spring picks up from there.
-      zoom.reset(cut.fov);
-      camera.fov = cut.fov + fovKick.x;
-    } else
-      camera.fov = zoom.to(
-        gameView.fov + fovKick.x,
-        36,
-        dt,
-      );
-    // The lenses are authored for a wide frame. A portrait one keeps the
-    // horizontal field a 4:5 frame would have and gains the rest in height.
-    if (tall())
-      camera.fov =
-        (360 / PI) *
-        Math.atan(
-          Math.tan((camera.fov * PI) / 360) *
-            Math.min(1.5, 0.84 / camera.aspect),
-        );
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-  }
+  // The camera's frame (src/core/camera-rig.ts) and the HUD's part of it: letterbox, cinematic HUD (hud/hud.ts).
+  const view = fightView(rig, { camera, enemy, S, Mv, pos, target, forward, right, chestAt, focus, eye, gameView, party, boss, director, distance, studioHold, chrome: letterbox({ canvas, camera, cut, boss, S, busy }) });
 
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
   const rate = Number(new URLSearchParams(location.search).get("rate")) || 1;

@@ -13,6 +13,9 @@ export type Result = "ok" | "busy" | "no";
 
 // Constants of the fight that main.ts and the split-out modules share.
 export const GOLD = "#ffc64a";
+// Arena floor disc is r=14; parapets/pylons stand at r~13.7. FLOOR: the lowest the camera goes.
+export const ARENA = 12.8,
+  FLOOR = 0.38;
 // How long an early press is remembered before it is dropped.
 export const BUFFER = 0.18;
 // Hitstop tiers (seconds of frozen game time).
