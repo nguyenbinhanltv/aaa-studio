@@ -1,13 +1,18 @@
 // Compare worker-equivalent synthesis on one machine. No audio device, no Vite server.
+import {reference} from './reference.mjs'
 import {build} from 'esbuild'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const out=resolve('work/audio-plan/benchmark')
-const ref=process.argv[2]||'6f0452c'
-for(const file of ['audio/combatAudioSlots','audio/dsp','audio/sfxSynth','studio/hiyuki-katana/sfx-cues','studio/hiyuki-katana/timing']){
+const ref=process.argv[2]||'62b02b3'
+const stock=readFileSync('src/audio/foley-bank.wav')
+const bank=new Int16Array(Uint8Array.from(stock.subarray(44)).buffer)
+const {pcm}=reference(ref,join(out,'old/audio'),['combatAudioSlots.ts','dsp.ts','sfxSynth.ts'])
+const priorBank=pcm?new Int16Array(Uint8Array.from(pcm).buffer):null
+for(const file of ['studio/hiyuki-katana/sfx-cues','studio/hiyuki-katana/timing']){
   const path=join(out,'old',file+'.ts')
   mkdirSync(join(path,'..'),{recursive:true})
   writeFileSync(path,execFileSync('git',['show',ref+':src/'+file+'.ts']))
@@ -19,14 +24,16 @@ for(const name of ['old','current']){
     export {synthJobs} from './audio/sfxSynth'
     export {CUES} from './studio/hiyuki-katana/sfx-cues'
     export {render} from './audio/dsp'
+    ${name==='current'||priorBank?"export {mixFoley} from './audio/recordings'":""}
   `}})
-  const {synthJobs,CUES,render}=await import(pathToFileURL(outfile))
+  const {synthJobs,CUES,render,mixFoley}=await import(pathToFileURL(outfile))
+  const samples=name==='current'?bank:priorBank
   jobs[name]=()=>{
     let bytes=0
     function count(p){ bytes+=p.l.byteLength+p.r.byteLength }
     const start=performance.now()
     const cpu=process.cpuUsage()
-    for(const m of synthJobs(48000)){
+    for(const m of synthJobs(48000, Date.now, samples)){
       if(m.kind==='sfx')m.variants.forEach(count)
       if(m.kind==='extra')count(m.pcm)
     }
@@ -35,7 +42,10 @@ for(const name of ['old','current']){
     const combatBytes=bytes
     bytes=0
     const t=performance.now()
-    for(const c of CUES)count(render(c.sec,c.make,c.o))
+    for(const c of CUES){
+      const pcm=render(c.sec,c.make,c.o)
+      count(mixFoley?mixFoley(pcm,samples,c.id):pcm)
+    }
     return {combatMs,cpuMs:Math.round((combatCpu.user+combatCpu.system)/1000),combatBytes,iaiMs:Math.round(performance.now()-t),iaiBytes:bytes}
   }
 }

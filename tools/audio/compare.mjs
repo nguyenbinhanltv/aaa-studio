@@ -1,20 +1,18 @@
 // Blind, level-matched scenes rendered through each revision's real Web Audio graph.
 // node tools/audio/compare.mjs [git revision] [output directory]
 import { build } from 'esbuild'
+import { reference } from './reference.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 
-const ref = process.argv[2] || '6f0452c'
-const out = resolve(process.argv[3] || 'work/audio-plan/compare')
+const ref = process.argv[2] || '62b02b3'
+const out = resolve(process.argv[3] || 'work/hybrid/compare')
 const base = join(out, 'baseline')
-mkdirSync(base, { recursive: true })
-for (const file of ['combatAudioEngine','sfxSynth','combatAudioSlots','dsp']) {
-  writeFileSync(join(base,file+'.ts'), execFileSync('git',['show',ref+':src/audio/'+file+'.ts']))
-}
+const {priorFoley,pcm} = reference(ref,base,['combatAudioEngine.ts','sfxSynth.ts','combatAudioSlots.ts','dsp.ts'])
 const sweep = [0, 'rin_slash_light', 1.04, 1]
 const heavy = [.112,'hit_heavy',1,.96]
 const light = [.112,'hit_light',1.04,.92]
@@ -49,7 +47,10 @@ try {
       format:'iife',globalName:'bank',write:false,bundle:true,logLevel:'silent',
     })
     await page.addScriptTag({content:outputFiles[0].text})
-    await page.evaluate(() => { window.jobs = [...bank.synthJobs(48000)] })
+    await page.evaluate(data => {
+      const samples = data ? new Int16Array(Uint8Array.from(atob(data), c=>c.charCodeAt(0)).buffer) : null
+      window.jobs = [...bank.synthJobs(48000, Date.now, samples)]
+    },version==='old'?pcm?.toString('base64')??null:readFileSync('src/audio/foley-bank.wav').subarray(44).toString('base64'))
     for (const id of layers) {
       const raw=await page.evaluate(id=>{
         const {l,r}=jobs.find(m=>m.id==='sfx_'+id).variants[0]
@@ -68,7 +69,7 @@ try {
     for (const [i,[name,...plan]] of [...scenes,stress].entries()) {
       const events = plan.map(e=>[...e])
       if (i===3 || i===4) {
-        if (version==='old') events.splice(1,0,heavy)
+        if (version==='old' && !priorFoley) events.splice(1,0,heavy)
         else if (i===4) events[2]=[.112,'stagger_break',1,.88,.032]
       }
       const { raw, trace } = await page.evaluate(async ({events,stress})=>{
