@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
+import { contacts, hits } from './score.mjs'
 import assert from 'node:assert/strict'
 const loader = new GLTFLoader()
 loader.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new T.Texture() }))
-const data = readFileSync('work/hiyuki-lightning/final/Hiyuki-Lightning.glb')
+const data = readFileSync('work/hiyuki-lightning/r2/Hiyuki-Lightning.glb')
 const { scene, animations } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
 const mixer = new T.AnimationMixer(scene),
-  v = new T.Vector3()
+  v = new T.Vector3(),
+  w = new T.Vector3()
 const meshes = []
 scene.traverse((o) => {
   if (o.isSkinnedMesh) meshes.push(o)
@@ -24,11 +26,31 @@ assert.equal(animations.length, 5)
 const play = (a) => mixer.clipAction(a).setLoop(T.LoopOnce, 1).play()
 const act = play(animations[0])
 act.clampWhenFinished = true
-const trace = [],
+const at = (n) => scene.getObjectByName(n).getWorldPosition(new T.Vector3())
+const tips = [],
+  m = [],
+  trace = [],
   floor = meshes.map((m) => [m.name, 1, 0]),
   speeds = []
 for (let f = 0; f <= 326; f++) {
   const tip = sample(act, f)
+  const base = at('katana_gripR')
+  tips.push(tip.clone().sub(base).normalize())
+  const segment = new T.Line3(base.clone().lerp(tip, 0.11), tip)
+  const center = at('head').add(new T.Vector3(0, 0.116, 0))
+  const skull = center.distanceTo(segment.closestPointToPoint(center, true, w))
+  const d = at('hips'),
+    right = at('footR'),
+    left = at('footL')
+  const axis = at('upper_legL').sub(at('upper_legR'))
+  m.push({
+    frame: f,
+    skull,
+    hip: d.y,
+    feet: Math.min(left.y, right.y) - 0.149,
+    turn: (Math.atan2(-axis.z, axis.x) * 180) / Math.PI,
+    pommel: at('handL').distanceTo(grip.localToWorld(new T.Vector3(0, -0.106, 0))),
+  })
   if (f) speeds.push([tip.distanceTo(trace.at(-1)) * 60, f])
   trace.push(tip)
   assert(Number.isFinite(tip.y) && tip.y > 0)
@@ -49,6 +71,61 @@ console.log(
   speeds.sort((a, b) => b[0] - a[0]).slice(0, 4),
 )
 for (const [name, y] of floor) assert(y > -0.002, name + ' through floor ' + y)
+const round = (v) => +v.toFixed(3)
+const centers = contacts.map((v, i) => [hits[i], ...v])
+for (const [f, z, y, angle] of centers) {
+  const p = trace[f]
+    .clone()
+    .sub(new T.Vector3(0, y, z))
+    .applyAxisAngle(new T.Vector3(1, 0, 0), (-angle * Math.PI) / 180)
+  assert(Math.abs(p.y) < 0.55 && Math.hypot(p.x, p.z) < 0.233, 'contact missed at F' + f)
+  console.log(
+    'tip',
+    trace[f].toArray().map(round),
+    'target',
+    f,
+    'height',
+    round(p.y),
+    'radius',
+    round(Math.hypot(p.x, p.z)),
+  )
+}
+for (const row of m) assert(row.skull > 0.165, 'head envelope F' + row.frame)
+for (const [start, end] of [
+  [80, 104],
+  [104, 130],
+  [168, 201],
+]) {
+  let degrees = 0
+  for (let f = start + 1; f <= end; f++) degrees += (tips[f].angleTo(tips[f - 1]) * 180) / Math.PI
+  console.log('blade travel', start, end, round(degrees))
+  assert(degrees > 330)
+}
+console.log(
+  'head clearance',
+  m.filter((x) => x.skull < 0.165).map((x) => [x.frame, round(x.skull)]),
+)
+console.log(
+  'wrist to pommel',
+  m.slice(140, 153).map((x) => round(x.pommel)),
+)
+for (const [a, b] of [
+  [58, 76],
+  [81, 100],
+  [105, 126],
+  [131, 157],
+]) {
+  const part = m.slice(a, b + 1)
+  const sweep = part.slice(1).reduce((v, row, i) => v + ((row.turn - part[i].turn + 540) % 360) - 180, 0)
+  const peak = Math.max(...part.map((x) => x.feet))
+  if (a < 131) assert(Math.abs(sweep) > 300)
+  if (a !== 58) assert(peak > (a === 131 ? 1.35 : 0.4))
+  console.log([a, b], {
+    sweep: round(sweep),
+    peak: round(peak),
+    maxHip: round(Math.max(...part.map((x) => x.hip))),
+  })
+}
 act.stop()
 for (const a of animations.slice(1)) {
   const ac = play(a)
