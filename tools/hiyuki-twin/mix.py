@@ -84,7 +84,7 @@ def cue(name,frame,duration,level,kind,pan=0):
     start=frame*800
     mix[start:start+n]+=data
     save(name,data)
-    events.append(dict(name=name,frame=frame,seconds=duration))
+    events.append(dict(name=name,frame=frame,seconds=duration,type=kind,pan=pan))
 
 if kit=='unity':
     cue('cloth',28,.34,-25,'dust')
@@ -120,7 +120,7 @@ profile=json.loads((root/'voice.json').read_text(encoding='utf8'))
 if studio:
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'voice/voicevox'))
     import sora
-    import subprocess
+    import studio_foley
     takes={c['name']:c for c in json.loads((sora.out/'cues.json').read_text(encoding='utf8'))}
     for line in profile['takes']:
         meta=takes[line['line']]
@@ -133,15 +133,13 @@ if studio:
     env=np.convolve(np.clip(env*3.9,0,.82),[.12,.2,.36,.2,.12],mode='same')
     np.testing.assert_allclose(env,json.loads((sora.out/(kit+'-mouth.json')).read_text()),atol=1e-7)
     duck=1-np.interp(np.arange(N)/800,np.arange(frames),np.clip(env*1.3,0,.55))
-    bed=np.tanh(mix*1.35)*.87
+    bed=studio_foley.layer(np.tanh(mix*1.35)*.87,events)
     final=voice+bed*duck[:,None]
     final*=min(1,.8/np.max(abs(signal.resample_poly(final,4,1,axis=0))))
     save('voice',voice)
-    save('sfx',bed)
+    save('sfx',bed/max(1,1.01*np.max(abs(bed))))
     save('mix',final)
-    dest=Path('src/studio/hiyuki-twin')/(kit+'.mp3')
-    subprocess.run(['ffmpeg','-v','error','-y','-i',str(audio/'mix.wav'),'-metadata','artist=VOICEVOX:九州そら',
-                    '-c:a','libmp3lame','-q:a','0',str(dest)],check=True)
+    studio_foley.encode(kit,audio/'mix.wav')
     print(kit,frames,'frames, verified mouth envelope,',len(events),'effects')
     sys.exit()
 audition=[]
