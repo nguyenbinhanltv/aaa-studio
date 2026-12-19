@@ -3,6 +3,7 @@ import { extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
+import { studioCharakuru } from './tools/vite-charakuru'
 
 const VIRTUAL_AUDIO_ID = 'virtual:combat-audio-files'
 const RESOLVED_VIRTUAL_AUDIO_ID = '\0' + VIRTUAL_AUDIO_ID
@@ -96,6 +97,7 @@ export default defineConfig({
   plugins: [
     studioRoute(), // studio-1
     studioNotes(), // studio-3
+    studioCharakuru(), // Charakuru, the kit's own app outside this repo
     combatAudioDiscovery(),
     {
       name: 'combat-assets',

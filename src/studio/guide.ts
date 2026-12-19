@@ -26,6 +26,13 @@ const SECTIONS: [string, [string, string][]][] = [
     ],
   ],
   [
+    "Công cụ",
+    [
+      ["Charakuru", "Mục trong cây (chỉ ở npm run dev): mở app làm avatar VRM; sân khấu dừng phía sau"],
+      ["▶ Khởi động", "Chạy app của kit nếu chưa chạy; ✕ hoặc Esc để về sân khấu"],
+    ],
+  ],
+  [
     "Ghi chú cho tôi sửa",
     [
       ["N", "Dừng hình và mở ghi chú"],

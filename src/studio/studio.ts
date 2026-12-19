@@ -23,6 +23,7 @@ import { studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
+import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -280,6 +281,7 @@ export function mount(host: StudioHost) {
         if (notes.writing) notes.close();
         else if (guide.shown) guide.close();
         else if (tree.clear()) return;
+        else if (tool.shown) choose(item);
         else if (open) show("");
         return;
       }
@@ -313,7 +315,18 @@ export function mount(host: StudioHost) {
     titleSub = el("span");
   title.append(el("i", "st-mark"), titleName, titleSub);
 
-  const tree = itemTree(ITEMS, (id) => choose(ITEMS.find((i) => i.id === id)!));
+  // Charakuru (dev server only): a row of its own, not a stage item.
+  const tree = itemTree(CHARAKURU_ROW ? [...ITEMS, CHARAKURU_ROW] : ITEMS, (id) => {
+    if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
+    tool.show();
+    tree.select(id);
+  });
+  const tool = studioCharakuru({
+    rate: host.rate,
+    canvas: host.canvas,
+    left: () => tree.root.getBoundingClientRect().right + 12,
+    leave: () => choose(item),
+  });
 
   const hints = el("div", "st-hints");
   hints.innerHTML = "<span>↔ Kéo để xoay</span><span>◎ Cuộn để zoom</span>";
@@ -484,7 +497,7 @@ export function mount(host: StudioHost) {
   const tbar = el("div", "st-timeline");
   // One bar: the camera's shots, then the clip's timeline.
   tbar.append(bar);
-  shell.append(title, noteButton, tree.root, hints, tbar, drawers);
+  shell.append(title, noteButton, tree.root, hints, tbar, drawers, tool.root);
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
@@ -835,6 +848,7 @@ export function mount(host: StudioHost) {
   // The backdrop to go back to: a cutscene is set in the arena.
   let before: Backdrop = "studio";
   function choose(it: Item) {
+    tool.hide();
     // A move still being played out belongs to the item before.
     drop();
     rig.reset();
@@ -985,6 +999,7 @@ export function mount(host: StudioHost) {
       compare,
       ref,
       measure,
+      charakuru: tool,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
