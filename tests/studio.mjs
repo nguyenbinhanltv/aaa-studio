@@ -32,7 +32,7 @@ const FX = {
 const SCENES = ['intro', 'phase2', 'clash', 'victory']
 // Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
 // window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
-const ITEMS = ['rin', 'qing', 'hiyuki', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:heaven']
+const ITEMS = ['rin', 'qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:heaven']
 const SOURCES = ['fx', 'clip', 'spec']
 
 async function open(url, width = 1366, height = 768) {
@@ -112,8 +112,8 @@ try {
   const midFolded = await cellMid()
   assert(midFolded > midOpen + 100, 'folding the inspector does not widen the viewport: ' + [midOpen, midFolded])
   for (const id of ITEMS.filter((i) => i[0] !== 's' || i[1] !== ':')) {
-    // HIYUKI's GLB loads the first time she is chosen.
-    await choose(id, id[0] === 'w' ? 1100 : id === 'hiyuki' ? 2500 : 600)
+    // HIYUKI's GLB and Tuyết Ly's VRM load the first time each is chosen.
+    await choose(id, id[0] === 'w' ? 1100 : id === 'hiyuki' || id === 'xueli' ? 2500 : 600)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
     assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midFolded) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed with the inspector folded: ' + what)
