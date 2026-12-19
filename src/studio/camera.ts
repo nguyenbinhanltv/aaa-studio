@@ -21,7 +21,7 @@ export interface Subject {
   facing(): number;
   /** Additional elevation of the full shot for wide ground effects. */
   elevation?(): number;
-  closeUp?(): { point: T.Vector3; angle: number } | undefined;
+  closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number } | undefined;
 }
 
 /** The part of the window no panel covers (px). */
@@ -185,8 +185,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
       const cut = shot === "full" ? subject.closeUp?.() : undefined;
       const a = subject.facing() + cy + (cut?.angle ?? 0);
-      const distance = cut ? 1.94 * zoom : cd;
-      const tilt = cut ? pitch : cp;
+      const distance = cut && !cut.fullDistance ? 1.94 * zoom : cd;
+      const tilt = cut ? Math.min(1.32, pitch + (cut.tilt ?? 0)) : cp;
       if (cut) look.copy(cut.point);
       else look.set(subject.at.x, ch, subject.at.z);
       target.copy(look);

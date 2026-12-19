@@ -29,6 +29,8 @@ export interface Clip {
   phases?: [at: number, label: string][];
   /** The clip's own frame rate. Legacy clips use 30 fps. */
   fps?: number;
+  /** Optional per-take controls. Interactive takes can change length and markers while running. */
+  tools?: { panel: HTMLElement; revision: number };
 }
 export interface TimelineHost {
   /** The clips on the list, in its order. */
@@ -69,7 +71,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   search.onkeydown = (e) => e.stopPropagation();
   const rows = h("div", { class: "st-clips" });
   list.prepend(search, rows);
-  const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "")).toLowerCase().includes(filter));
+  const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "") + " " + (c.group ?? "")).toLowerCase().includes(filter));
   function drawList() {
     rows.replaceChildren();
     let group = "";
@@ -127,10 +129,22 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const track = h("div", { class: "st-track" }, scrub.root);
   bar.append(play, back, track, fwd, label, speeds, loopB, stillB);
 
+  let panel: HTMLElement | undefined;
+  let revision = -1;
+  function updateTools() {
+    const next = clip?.tools?.panel;
+    if (panel !== next) {
+      panel?.remove();
+      panel = next;
+      if (panel) rows.before(panel);
+    }
+    revision = clip?.tools?.revision ?? -1;
+  }
   function pick(c: Clip) {
     clip = c;
     stopped = false;
     host.play(c.name);
+    updateTools();
     host.rate(speed);
     drawList();
     ticks();
@@ -283,6 +297,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     /** The fighter changed: new clip list, nothing selected. */
     reset() {
       clip = null;
+      updateTools();
       stopped = false;
       host.rate(speed);
       drawList();
@@ -293,6 +308,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     frame() {
       if (!clip) return;
       const n = host.now();
+      if (clip.tools && revision !== clip.tools.revision) {
+        updateTools();
+        ticks();
+        drawList();
+      }
       // The game ends a clip by going back to its idle: start it again.
       if (host.scene()) {
         if (!stopped && host.over()) loopScene ? host.play(clip.name) : stop(true);

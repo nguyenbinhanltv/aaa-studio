@@ -1,0 +1,44 @@
+#studio .hyk-tools {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  margin-top: 6px;
+  background: var(--st-surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  font-size: var(--st-text-xs);
+  max-height: 50%;
+  overflow-y: auto;
+  flex: none;
+}
+#studio .hyk-tools > div, #studio .hyk-tools label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+#studio .hyk-tools select, #studio .hyk-tools button {
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--st-border-strong);
+  background: var(--st-surface-0);
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  min-width: 0;
+  padding: 3px 5px;
+  min-height: 24px;
+  width: auto;
+}
+#studio .hyk-tools select { flex: 1 1 0; }
+#studio .hyk-tools button:hover { border-color: var(--primary); }
+#studio .hyk-tools label, #studio .hyk-tools input { cursor: pointer; margin: 0; }
+#studio .hyk-tools input { accent-color: var(--primary); }
+#studio .hyk-tools output { font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+#studio .hyk-tools .hyk-branches { display: grid; grid-template-columns: 1fr 1fr; }
+#studio .hyk-tools .hyk-branches:empty { display: none; }
+
+@container transport (max-width: 800px) {
+  html[data-studio-clip^="HYK_"] #studio .st-timeline { gap: 2px; }
+  html[data-studio-clip^="HYK_"] #studio .st-timeline button { padding: 0 4px; }
+  html[data-studio-clip^="HYK_"] #studio .st-tl-phase::after { display: none; }
+}

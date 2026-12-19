@@ -1,0 +1,220 @@
+// Exercise the native Studio path with an isolated notes directory and muted Chrome.
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createServer } from 'vite'
+import { launch, show } from './lib/studio-page.mjs'
+import { kit, sequences, score } from '../tools/hiyuki-combat/kit.mjs'
+
+const notes = mkdtempSync(join(tmpdir(), 'hyk-studio-'))
+process.env.STUDIO_NOTES_DIR = notes
+const server = await createServer({ server: { hmr: false, watch: null, host: '127.0.0.1', port: 14769 }, logLevel: 'error' })
+let browser
+try {
+  await server.listen()
+  browser = await launch()
+  const page = await browser.newPage({viewport:{width:1600,height:900}})
+  const errors = []
+  page.on('pageerror', e => { console.error(e.message); errors.push(e.message) })
+  page.on('console', m => {
+    if (/HIYUKI|THREE\.PropertyBinding|WebGLProgram: Shader Error/.test(m.text())) {
+      console.error(m.text().slice(0,300))
+      errors.push(m.text().slice(0,200))
+    }
+  })
+  const urls = []
+  page.on('request', r => urls.push(r.url()))
+  await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;') })
+  })
+  await page.goto(server.resolvedUrls.local[0], {waitUntil:'commit'})
+  await page.waitForSelector('canvas[data-ready]', {timeout:180000})
+  await page.waitForFunction(() => window.__studio)
+  assert(!urls.some(u => u.includes('motion.bin.gz')))
+  await page.evaluate(() => __studio.choose('hiyuki'))
+  await show(page,'Hoạt ảnh')
+  await page.waitForSelector('[data-clip="HYK_DEMO"]',{timeout:60000})
+  assert.equal(await page.locator('.st-clip[data-clip^="HYK_"]').count(),25)
+  const shot = async id => {
+    if (!process.env.SHOTS) return
+    mkdirSync(process.env.SHOTS,{recursive:true})
+    await page.waitForTimeout(450)
+    await page.screenshot({path: join(process.env.SHOTS,id+'.jpg'),quality:94})
+  }
+  const pick = (name,f) => page.evaluate(([name,f])=>{
+    if (!__studio.tl.pick(name)) throw Error(name)
+    __studio.tl.seek(f/60)
+  },[name,f])
+  await page.click('[data-clip="HYK_DEMO"]')
+  await page.evaluate(() => __studio.tl.seek(122/60))
+  await shot('studio-demo')
+  const mode = page.locator('.hyk-tools select').first()
+  const view = page.locator('.hyk-tools select').last()
+  await mode.selectOption('hit')
+  await pick('HYK_CHAIN_1',17)
+  await shot('studio-hit')
+  console.log('Studio loaded Combat v2')
+  const ids = Object.keys(kit)
+  const trace = process.env.CHECK_TRACE ? JSON.parse(readFileSync('work/hiyuki-combat/trace.json')) : null
+  const result = await page.evaluate(({ids,kit,trace,sequences})=>{
+    const tl = __studio.tl
+    tl.setStill(false)
+    function position(node,tip){
+      avatarHolder.updateMatrixWorld(true)
+      const p = node.position.clone().set(0,0,0)
+      if (tip) p.set(-.00025947,-.1604652,-.7942165)
+      return avatarHolder.worldToLocal(node.localToWorld(p)).toArray()
+    }
+    const sword = rig.getObjectByName('katana')
+    let worst = 0
+    const samples = []
+    for (const id of ids) {
+      const m = kit[id]
+      tl.pick('HYK_'+id)
+      const f = m.hit ?? (id==='D1'?11:Math.floor(m.n/2))
+      tl.seek(f/60)
+      const n = __studio.now()
+      if (n.name!=='HYK_'+id || Math.round(n.dur*60)!==m.n || !sword.parent.name.endsWith('gripR')) throw Error(id)
+      const a = position(sword,true)
+      tl.step(1)
+      if(Math.round(__studio.now().t*60)!==f+1) throw Error('step '+id)
+      tl.seek(f/60)
+      const b = position(sword,true)
+      if(a.some((v,i)=>Math.abs(v-b[i])>.00001)) throw Error('seek '+id)
+      if(trace) {
+        for (let k=0;k<m.n;k++) {
+          tl.seek(k/60)
+          const tip=position(sword,true), ref=trace[id][k].tip
+          const delta=Math.hypot(...tip.map((v,i)=>v-ref[i]))
+          if(delta>.00001) throw Error('GLB mismatch '+id+' f'+k+' '+delta)
+          worst=Math.max(worst,delta)
+        }
+      }
+      samples.push([id, a])
+    }
+    for (const [name,frames] of sequences){
+      tl.pick(name)
+      if(Math.round(__studio.now().dur*60)!==frames) throw Error('duration '+name)
+      const snap = f=>{
+        tl.seek(f/60)
+        return position(sword,true)
+      }
+      const before = Array.from({length:18},(_,i)=>snap(i*frames/18))
+      for(let i=17;i>=0;i--){
+        const after=snap(i*frames/18)
+        if(before[i].some((v,j)=>Math.abs(v-after[j])>.00001)) throw Error('combo seek '+name+' '+i)
+      }
+    }
+    tl.pick('HYK_A1')
+    tl.seek(41/60)
+    const moving=position(sword,true)
+    tl.setStill(true)
+    const held=position(sword,true)
+    if(Math.abs(moving[2]-held[2]-.22)>.002 || Math.abs(held[1]-moving[1])>.00001) throw Error('in place')
+    tl.seek(23/60)
+    const free=position(sword,true)
+    tl.pick('HYK_CHAIN_1')
+    tl.seek(23/60)
+    if(position(sword,true).some((v,i)=>Math.abs(v-free[i])>.00001)) throw Error('travel changed before A2')
+    return {worst,count:samples.length}
+  },{ids,kit,trace,sequences:sequences.map(([,s],i)=>{
+    const parts = score(s), end = parts.at(-1)
+    return [i===7?'HYK_DEMO':'HYK_CHAIN_'+(i+1),end.start+end.end]
+  })})
+  console.log('motion',result)
+  await pick('HYK_CHAIN_3',11)
+  await mode.selectOption('miss')
+  assert.equal(await page.evaluate(()=>Math.round(__studio.now().dur*60)),34)
+  await page.evaluate(()=>__studio.tl.seek(20/60))
+  assert.match(await page.locator('.hyk-tools output').textContent(),/D1.*Hụt/)
+  await mode.selectOption('guard')
+  await pick('HYK_H1',41)
+  assert.match(await page.locator('.hyk-tools output').textContent(),/Đỡ/)
+  await view.selectOption('side')
+  await shot('studio-block')
+  await view.selectOption('three')
+  await mode.selectOption('hit')
+  await pick('HYK_CHAIN_5',28)
+  await shot('studio-jump')
+  await page.locator('.hyk-tools input').last().check()
+  await pick('HYK_A1',16)
+  await shot('studio-joints')
+  await page.locator('.hyk-tools input').last().uncheck()
+  await page.locator('.hyk-tools button').first().click()
+  await page.evaluate(()=>__studio.tl.seek(0))
+  await page.click('[data-to="A1"]')
+  await page.evaluate(()=>__studio.tl.seek(17/60))
+  await page.click('[data-to="A2"]')
+  assert.match(await page.locator('.hyk-tools output').textContent(),/Ngoài/)
+  await page.evaluate(()=>__studio.tl.seek(19/60))
+  await page.click('[data-to="A2"]')
+  await shot('studio-link')
+  assert.match(await page.locator('.hyk-tools output').textContent(),/→ A2/)
+  await page.evaluate(()=>{__studio.tl.setSpeed(.25);__studio.tl.stop(false)})
+  await page.waitForFunction(()=>document.querySelector('.hyk-tools output').textContent.startsWith('A2'))
+  await page.evaluate(()=>__studio.tl.seek((24+23)/60))
+  await page.click('[data-to="H1"]')
+  assert.match(await page.locator('.hyk-tools output').textContent(),/^H1/)
+  await page.evaluate(()=>__studio.tl.seek(12/60))
+  assert.match(await page.locator('.hyk-tools output').textContent(),/^A1/)
+  await page.evaluate(()=>{
+    const tl = __studio.tl
+    tl.seek(19/60)
+    document.querySelector('[data-to="A2"]').click()
+    for(let j=0;j<5;j++)tl.step(1)
+    if(!document.querySelector('.hyk-tools output').textContent.startsWith('A2'))throw Error('queue lost on step')
+  })
+  await page.evaluate(()=>{__studio.tl.setSpeed(1);__studio.tl.setLoop(true);__studio.tl.pick('HYK_A1');__studio.tl.seek(40/60);__studio.tl.stop(false)})
+  await page.waitForFunction(()=>__studio.now().name==='HYK_A1'&&__studio.now().t<.45)
+  for(const name of ['idle','ue_katana_iai','Hiyuki_Star','Hiyuki_Jade','walk']){
+    await pick(name,6)
+    assert.equal(await page.locator('.hyk-tools').count(),0)
+    assert(await page.evaluate(name=>!avatarHolder.getObjectByName('HIYUKI_Combat_v2')&&
+      rig.getObjectByName('katana').parent.name===((name==='idle'||name==='walk')?'katana_hipL':'katana_gripR'),name))
+    await pick('HYK_A3',25)
+  }
+  await page.evaluate(()=>__studio.choose('rin'))
+  assert.equal(await page.locator('.hyk-tools').count(),0)
+  assert(await page.evaluate(()=>!avatarHolder.visible&&!avatarHolder.getObjectByName('HIYUKI_Combat_v2')))
+  await page.evaluate(()=>__studio.choose('hiyuki'))
+  await page.waitForFunction(()=>__studio.now().name==='idle')
+  await pick('HYK_DEMO',122)
+  assert.equal(urls.filter(u=>u.includes('motion.bin.gz')).length,1)
+  console.log('8 combos, manual inputs, target modes, loop and switching passed')
+  if (process.env.SHOTS) {
+    await page.setViewportSize({width:1280,height:720})
+    await pick('HYK_CHAIN_1',16)
+    await shot('studio-small')
+    const times = await page.evaluate(async()=>{
+      const tl = __studio.tl
+      const stats = []
+      const raf=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      for(const on of [false,true,true,false]){
+        const fx=document.querySelector('.hyk-tools input')
+        if(fx.checked!==on) fx.click()
+        const a=[], spikes=[]
+        let last=await raf()
+        for(let f=-30;f<120;f++){
+          tl.seek(((f+113)%113)/60)
+          const t=await raf()
+          if(f>=0){
+            a.push(t-last)
+            if(t-last>33)spikes.push([f,t-last])
+          }
+          last=t
+        }
+        a.sort((a,b)=>a-b)
+        stats.push({on,median:a[60],p95:a[113],max:a[119],spikes})
+      }
+      return stats
+    })
+    console.log('1280×720 rAF (ms)', times)
+  }
+  assert.deepEqual(errors,[])
+} finally {
+  await browser?.close()
+  await server.close()
+  rmSync(notes,{recursive:true,force:true})
+}
