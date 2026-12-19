@@ -60,6 +60,7 @@ import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
 import { lightRig } from "./core/lights";
 import { audioUi } from "./core/audio-ui";
+import { studioControl } from "./studio/arenas/legacy-game-arena/fight/studio-ctl";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
@@ -260,55 +261,8 @@ async function start() {
   const gameView = { eye, look: focus, fov: 52 };
   // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
   // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
-  // The Studio's hold on the fight (plan D3): everything src/studio/ sets through StudioHost (built at studio-2
-  // below) lives in this one object, and the fight reads it only through the four studio hooks after it.
-  const studioCtl = {
-    /** studio-2: the studio shell drives the camera, once a frame after the game's. */
-    view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void) | null,
-    /** studio-2: the boss is hidden. */
-    solo: false,
-    /** studio-9: once a frame, before the game moves: may shorten the frame's time. */
-    each: null as ((raw: number) => number) | null,
-    /** studio-9: the cutscene on the studio's stage, and how far into it. */
-    scene: "",
-    sceneAt: 0,
-    /** studio-4: hold the fighter where a clip started (no root motion), at `anchor`. */
-    still: false,
-    anchor: new V(),
-    /** studio-5: the construct stands in as a target that never falls. */
-    dummy: false,
-    /** studio-6: boss mode. The fighter stands back at `spot`; the attack clock waits. `home`: where the boss stood before it was a target. */
-    boss: false,
-    spot: new V(),
-    home: new V(),
-    /** The last frame's wall time, for the studio camera while the game's clock is held. */
-    dt: 0,
-  };
-  // studio-9: a run ahead that is neither drawn nor heard.
-  let unseen = false;
-  /** studio-9: before the game moves; returns the time to move by. */
-  const studioBefore = (raw: number) => (studioCtl.each ? studioCtl.each(raw) : raw);
-  /** studio-9: the studio's cutscene clock follows the fight's. */
-  const studioTick = (real: number) => {
-    if (studioCtl.scene) studioCtl.sceneAt += real;
-  };
-  /** studio-4, -5, -6, -2: after the fight's own camera and moves: hold the fighter, keep the target up, boss mode, then the studio camera. */
-  function studioHold(dt: number) {
-    const c = studioCtl;
-    if (c.still && !cut.active && !c.scene) pos.set(c.anchor.x, pos.y, c.anchor.z);
-    if (c.dummy && S.life < 50000) S.life = 100000;
-    if (c.boss && !cut.active) {
-      if (S.attackTime < 1.9) S.attackTime = 0;
-      S.life = Math.max(S.life, 50000);
-      S.invincible = Math.max(S.invincible, 0.5);
-      pos.set(c.spot.x, pos.y, c.spot.z);
-    }
-    if (c.view && !cut.active && !c.scene) c.view(dt || c.dt, eye, focus, gameView);
-  }
-  /** studio-2: the boss hidden, after the fight decides whether it shows. */
-  const studioHide = () => {
-    if (studioCtl.solo) enemy.visible = false;
-  };
+  // The Studio's hold on the fight (plan D3) and the four hooks the fight's frame calls: fight/studio-ctl.ts.
+  const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView });
   // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) and what they leave behind.
   const boss = bossCutsceneDirector(
     {
@@ -1424,7 +1378,7 @@ async function start() {
     vfx.update(dt);
     kit.update(dt,squad.active===1?jadeRig.hilt:hilt,tipNow);
     vfx.distortion(camera, waves);
-    if (!unseen) draw( // studio-9
+    if (!studioCtl.unseen) draw( // studio-9
       real,
       camera,
       enemy,
@@ -1467,7 +1421,7 @@ async function start() {
       else if (audio.reduceFlash) S.flash = Math.min(S.flash, 1);
     }
     flashFrame = S.flash > 0;
-    if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
+    if (!studioCtl.unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
     if (S.flash > 0) S.flash--;
   }
   // Touch every clip once so the mixer has bound all tracks before play starts.
@@ -1631,7 +1585,7 @@ async function start() {
   // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
   function sceneSeek(name: string, t: number) {
     const was = quiet.on;
-    unseen = quiet.on = true;
+    studioCtl.unseen = quiet.on = true;
     try {
       if (studioCtl.scene !== name || t < studioCtl.sceneAt - 1e-4) sceneStart(name);
       for (let i = 0; i < 900 && studioCtl.sceneAt < t - 1e-4; i++) {
@@ -1639,7 +1593,7 @@ async function start() {
         tick(dt);
       }
     } finally {
-      unseen = false;
+      studioCtl.unseen = false;
       quiet.on = was;
     }
   }
