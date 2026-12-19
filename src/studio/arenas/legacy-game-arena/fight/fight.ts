@@ -10,12 +10,14 @@ import { notice } from "../../../../core/dom";
 import type { cutsceneDirector, View } from "../../../../cutscene";
 import type { effects } from "../../../../fx";
 import type { FightState, Key } from "../../../../fightstate";
-import type { havoc } from "../../../../havoc";
+import { SPARK, INK, type havoc } from "../../../../havoc";
 import { combo } from "../../../../rin04/motion";
 import type { team } from "../../../../team";
+import { theme } from "../../../../theme";
 import { In, Mv } from "./flags";
 
-const { sin, cos } = Math;
+const V = T.Vector3,
+  { sin, cos } = Math;
 type Cast = Awaited<ReturnType<typeof actors>>;
 type Hit = (power: number, shred: number, type?: string, heavy?: boolean, swing?: number, hold?: number, loud?: boolean) => void;
 
@@ -203,4 +205,50 @@ export function previews(c: {
     }
   }
   return { cutscene, preview };
+}
+
+/** The screen-space helpers src/combat.ts uses: where a world direction points on screen, the sparks and ink a hit
+ *  throws along the blade, and a direction in the screen's plane. */
+export function aimHelpers(c: {
+  camera: T.Camera;
+  vfx: ReturnType<typeof havoc>;
+  /** Scratch, and what the hit reads: the blade's travel, her facing, the point of impact. */
+  a: T.Vector3;
+  bladeDir: T.Vector3;
+  facing: T.Vector3;
+  impact: T.Vector3;
+}) {
+  const { camera, vfx, a, bladeDir, facing, impact } = c;
+  const camRight = new V(),
+    camUp = new V();
+  // Screen-space direction of a world vector as seen by the current camera.
+  function screen(dir: T.Vector3, out: { x: number; y: number }) {
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    out.x = dir.dot(camRight);
+    out.y = dir.dot(camUp);
+    return out;
+  }
+  // Directional sparks and ink thrown along the blade's travel at `impact`.
+  function spray(n: number, heavy = false) {
+    a.copy(bladeDir);
+    if (a.lengthSq() < 0.01) a.copy(facing);
+    vfx.emit(SPARK, n, impact, {
+      dir: a,
+      cone: 0.5,
+      speed: heavy ? [6, 19] : [5, 14],
+    });
+    vfx.emit(INK, Math.ceil(n / 4), impact, { dir: a, cone: 0.8 });
+    vfx.flare(impact, theme.core, heavy ? 46 : 22);
+  }
+  // A screen-plane direction: `turn` radians from the camera's right.
+  function across(turn: number, out = a) {
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    return out
+      .copy(camRight)
+      .multiplyScalar(cos(turn))
+      .addScaledVector(camUp, sin(turn));
+  }
+  return { screen, spray, across };
 }

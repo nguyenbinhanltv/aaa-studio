@@ -70,3 +70,51 @@ export type FightState = {
   /** Rin04: Nhật Quỹ's columns still to fire, seconds to the next, spacing, power factor. */
   dial: { left: number; t: number; every: number; mul: number } | null;
 };
+
+/** The fight as it starts (Studio v2 G8: the object literal of src/main.ts start()). */
+export function fightState(): FightState {
+  return {
+    state: "Idle_Graceful",
+    parry: false,
+    attackTime: 0,
+    charge: 0,
+    duration: 0,
+    life: 100000,
+    flash: 0,
+    flashKind: 0,
+    aoe: 0,
+    pulse: 0,
+    echoTime: 0,
+    mistAcc: 0,
+    scripted: false,
+    broken: 0,
+    flinch: 0,
+    vib: 100,
+    stop: 0,
+    respawn: 0,
+    test: false,
+    invincible: 0,
+    hp: 12000,
+    buffered: null,
+    heading: Math.PI,
+    counter: 0,
+    // The open counter came from a parry (not a dodge).
+    riposte: false,
+    elapsed: 0,
+    spill: 0,
+    empowered: false,
+    combo: 0,
+    chain: 0,
+    cd: { Shift: 0, E: 0, Q: 0, F: 0, R: 0 },
+    forced: null,
+    locked: false,
+    slow: 0,
+    slowAge: 1,
+    marks: 0,
+    eclipse: 0,
+    ults: 0,
+    landed: false,
+    recall: null,
+    dial: null,
+  };
+}
