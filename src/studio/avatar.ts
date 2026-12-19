@@ -3,11 +3,14 @@
 // no game code knows her, so like the weapon stand (src/studio/weapons.ts) she stands well away from the fighters,
 // on a floor disc of her own, and the camera cuts to her. Her four clips are Tripo presets retargeted onto her rig,
 // with the cape, hair and ribbon springs baked in, so nothing here simulates. Loaded the first time she is chosen.
+// Her katana and its saya (katana.glb, saya.glb, from work/hiyuki-katana) hang sheathed on her left hip, under the
+// socket bone katana_hip.L; katana_grip.R in her right hand waits for clips that close the fist on the grip.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Clip } from "./timeline";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
+const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L" } as const;
 
 /** What the clip list calls them, in the order it shows them. */
 const NAMES: [clip: string, label: string, loop: boolean][] = [
@@ -56,9 +59,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   }
 
   function load() {
-    loading ??= new GLTFLoader()
-      .loadAsync(AVATAR.url)
-      .then((gltf) => {
+    const loader = new GLTFLoader();
+    loading ??= Promise.all([loader.loadAsync(AVATAR.url), loader.loadAsync(PROPS.katana), loader.loadAsync(PROPS.saya)])
+      .then(([gltf, katana, saya]) => {
         const model = gltf.scene;
         model.traverse((o) => {
           const mesh = o as T.Mesh;
@@ -89,6 +92,21 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         holder.updateMatrixWorld(true);
         const box = new T.Box3().setFromObject(model);
         size.tall = box.max.y - box.min.y;
+        // The props are modelled in grip space: blade along -Z, cutting edge along +Y. A socket bone carries the blade
+        // on its +Y and the edge on its +Z, so a quarter turn about X seats them; the saya shares the sword's space.
+        // GLTFLoader drops the dot from node names: katana_hip.L is found as katana_hipL.
+        const hip = model.getObjectByName(T.PropertyBinding.sanitizeNodeName(PROPS.hip));
+        if (!hip) console.warn("HIYUKI: no socket bone", PROPS.hip);
+        for (const prop of [katana.scene, saya.scene]) {
+          prop.rotation.x = Math.PI / 2;
+          prop.traverse((o) => {
+            const mesh = o as T.Mesh;
+            if (!mesh.isMesh) return;
+            mesh.castShadow = true;
+            mesh.material = Array.isArray(mesh.material) ? mesh.material.map(toToon) : toToon(mesh.material);
+          });
+          hip?.add(prop);
+        }
         play("idle");
         return true;
       })

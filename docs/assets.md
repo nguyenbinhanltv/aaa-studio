@@ -12,6 +12,8 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
 | `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic. Its images are one pixel each |
 | `public/assets/hiyuki/HIYUKI.glb` | 4 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
+| `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in grip space (origin at the right-hand grip, blade along -Z, edge along +Y) |
+| `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Its saya, in the same space: both hang on her socket bone `katana_hip.L` |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -43,6 +45,8 @@ The avatar's source is the Charakuru character `c_6omuh0o7` (its source blend in
 3. **export-hiyuki.py**: `export/HIYUKI.glb` (MToon replaced by a plain material with the same texture, WebP textures, 26 face morph targets) and one VRMA per clip in `export/vrma/`. Copy the GLB to `public/assets/hiyuki/`.
 
 The Studio draws her with a two-tone toon material made from the base colour texture, close to the MToon look in the kit.
+
+Her katana and saya come from the Meshy Shadow Katana, split, scaled and fitted to her hand in `work/hiyuki-katana/` (its `NOTES.md` has every step). `work/hiyuki-katana/tools/fit-shadow.py` adds the socket bones `katana_grip.R` (right hand) and `katana_hip.L` (left hip) to `motion-final.blend` and saves `hiyuki-shadow.blend`; `work/hiyuki-katana/tools/export-katana.py` exports `katana.glb`, `saya.glb` and `HIYUKI.glb` (her export with the two socket bones) from that file. The two props are under 5 MB and committed.
 
 ## Compression
 
