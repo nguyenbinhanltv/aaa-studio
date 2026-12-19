@@ -116,7 +116,24 @@ Phương án 2 vẫn mở nếu user muốn: nạp VRM hoàn thành lên sân (c
 
 ### C9 · So y hệt app kit bằng REA
 
-User (2026-12-20): "Nhớ REA rebuild lại y chang charakuru". Chạy app kit (`server.mjs`) trên data tạm, dùng công cụ REA kê mọi màn hình, nút, phím, trạng thái của `public/app/`, so với xưởng, bù chỗ thiếu. Ghi bảng so ở đây.
+User (2026-12-20): "Nhớ REA rebuild lại y chang charakuru". Chạy app kit (`server.mjs`) trên data tạm, dùng công cụ REA kê mọi màn hình, nút, phím, trạng thái của `public/app/`, so với xưởng, bù chỗ thiếu.
+
+Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9/parity.md` và `work/vrm-c9/rea/` (gitignore). Lúc kê (HEAD `dd64ba5`): giống 47, khác 56, thiếu 38. Làm theo vòng, mỗi vòng một commit:
+
+| Vòng | Nội dung | Chỗ kit | Trạng thái |
+|---|---|---|---|
+| R4 | Tỷ lệ: khung Tự do + Trước + Bên (trực giao), thước chiều cao, gizmo phần (mũi tên, bi, vòng), rộng vai và dài chân trong, ảnh gốc ở góc, mục gập, khớp ảnh ba mặt | `steps/early-3d.mjs`, `three/part-gizmo.mjs`, `three/views.mjs` | XONG |
+| R1 | Vòng nhờ agent: hộp xem và sửa lời nhờ trước khi chép, trạng thái "đã chép" (chép lại, hủy), một nhân vật một lúc, màn chờ agent, dừng có hỏi, toast xong/lỗi, ghi chú lỗi | `main.mjs`, `screens.mjs`, `state.mjs`, `ui.mjs`, `late-data.mjs` | chưa |
+| R2 | Thanh trên (đường dẫn, dải bước có chấm), màn nhà có bục 3D, thẻ có chip trạng thái và menu ⋯, bấm chọn / bấm đúp mở | `screens.mjs`, `three/home-stage.mjs` | chưa |
+| R3 | Hộp đổi tên, xác nhận xóa, xác nhận hoàn thành, làm lại theo mặc định kit, Cài đặt, hướng dẫn lần đầu, nhập kit | `screens.mjs`, `main.mjs` | chưa |
+| R5 | Bước sau và nhân vật đã xong: chế độ Xem / Nhờ, thanh phát, tiêu đề khung, thẻ kỹ năng | `steps/late.mjs` | chưa |
+| R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | chưa |
+| R7 | Bước đầu: phóng ảnh nguồn, bảng màu, ô chờ, kiểm mesh hai bàn xoay và phóng to | `early.mjs`, `early-3d.mjs` | chưa |
+| R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | chưa |
+
+Ngôn ngữ (ja/en/ko/zh) không làm: xưởng chỉ tiếng Việt. Dòng tài trợ Tripo và chữ ký Nano: hỏi user trước.
+
+Kiểm R4: `node work/vrm-c9/proportion-e2e.mjs` (bản sao trong `D:/claude-tmp`, cổng 14234, không HMR).
 
 ## 5. Ràng buộc
 

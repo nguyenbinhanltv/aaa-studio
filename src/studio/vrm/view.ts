@@ -7,8 +7,34 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 
+/** A rectangle of the canvas in CSS pixels, from its top left. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** A fixed extra view (front, side) drawn into its own rectangle of the canvas. */
+export interface ViewSlot extends Rect {
+  camera: T.Camera;
+  before?(): void;
+  after?(): void;
+}
+export interface ViewLayout {
+  main: Rect;
+  extra: ViewSlot[];
+}
+
 export interface VrmView {
   canvas: HTMLCanvasElement;
+  /** Split the canvas: the orbiting camera in main, fixed cameras in the extra slots (null: the whole canvas). */
+  layout(fn: ((w: number, h: number) => ViewLayout) | null): void;
+  /** Where a world point is on screen (client pixels), through the orbiting camera. */
+  toScreen(v: T.Vector3): { x: number; y: number };
+  /** World size of one screen pixel at a point, for handles that keep their size on screen. */
+  worldPerPixel(at: T.Vector3): number;
+  /** The pointer in the main slot's normalized device coordinates. */
+  ndc(e: { clientX: number; clientY: number }): T.Vector2;
   loadVrm(url: string): Promise<void>;
   playVrma(url: string): Promise<void>;
   stopMotion(): void;
@@ -75,24 +101,75 @@ export function vrmView(host: HTMLElement): VrmView {
   const anims = new Map<string, Promise<VRMAnimation | null>>();
   let raf = 0;
   const clock = new T.Clock();
+  let layoutFn: ((w: number, h: number) => ViewLayout) | null = null;
+  let main: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  let extra: ViewSlot[] = [];
+  gl.setClearColor(0x0d0e10);
+
+  function draw(r: Rect, cam: T.Camera, H: number) {
+    const by = H - r.y - r.h;
+    gl.setViewport(r.x, by, r.w, r.h);
+    gl.setScissor(r.x, by, r.w, r.h);
+    gl.setScissorTest(true);
+    gl.render(scene, cam);
+  }
 
   function frame() {
     raf = requestAnimationFrame(frame);
     const dt = clock.getDelta();
+    const W = Math.max(1, canvas.clientWidth);
+    const H = Math.max(1, canvas.clientHeight);
+    const lay = layoutFn?.(W, H) ?? null;
+    main = lay ? lay.main : { x: 0, y: 0, w: W, h: H };
+    extra = lay ? lay.extra.filter((s) => s.w > 1 && s.h > 1) : [];
+    const a = main.w / Math.max(1, main.h);
+    if (Math.abs(camera.aspect - a) > 1e-4) {
+      camera.aspect = a;
+      camera.updateProjectionMatrix();
+    }
     controls.update();
     mixer?.update(dt);
     tick?.(dt);
     vrm?.update(dt);
-    gl.render(scene, camera);
+    if (!lay) {
+      gl.setScissorTest(false);
+      gl.setViewport(0, 0, W, H);
+      gl.render(scene, camera);
+      return;
+    }
+    gl.setScissorTest(false);
+    gl.setViewport(0, 0, W, H);
+    gl.clear();
+    draw(main, camera, H);
+    for (const s of extra) {
+      s.before?.();
+      draw(s, s.camera, H);
+      s.after?.();
+    }
+    gl.setScissorTest(false);
   }
 
   function resize() {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
     gl.setSize(w, h, false);
+    if (layoutFn) return;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
+
+  // A press, wheel or drag that starts in an extra slot never turns the orbiting camera.
+  const inExtra = (e: { clientX: number; clientY: number }) => {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    return extra.some((s) => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h);
+  };
+  const guard = (e: Event) => {
+    if (e.target === canvas && inExtra(e as PointerEvent)) e.stopPropagation();
+  };
+  host.addEventListener("pointerdown", guard, { capture: true });
+  host.addEventListener("wheel", guard, { capture: true });
 
   function frameBox(box: T.Box3, side: "front" | "side" | "keep") {
     if (box.isEmpty()) return;
@@ -123,6 +200,11 @@ export function vrmView(host: HTMLElement): VrmView {
       VRMUtils.deepDispose(vrm.scene);
       vrm = null;
     }
+  }
+
+  function ndc(e: { clientX: number; clientY: number }) {
+    const r = canvas.getBoundingClientRect();
+    return new T.Vector2(((e.clientX - r.left - main.x) / main.w) * 2 - 1, -((e.clientY - r.top - main.y) / main.h) * 2 + 1);
   }
 
   resize();
@@ -205,6 +287,8 @@ export function vrmView(host: HTMLElement): VrmView {
     picture() {
       const bg = scene.background;
       scene.background = new T.Color(0xffffff);
+      gl.setScissorTest(false);
+      gl.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
       gl.render(scene, camera);
       scene.background = bg;
       return new Promise((done) => canvas.toBlob(done, "image/png"));
@@ -227,12 +311,23 @@ export function vrmView(host: HTMLElement): VrmView {
       if (o) frameBox(new T.Box3().setFromObject(o), side);
     },
     pick(e: PointerEvent | MouseEvent, root: T.Object3D) {
-      const r = canvas.getBoundingClientRect();
-      const ndc = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       const ray = new T.Raycaster();
-      ray.setFromCamera(ndc, camera);
+      ray.setFromCamera(ndc(e), camera);
       return ray.intersectObject(root, true).filter((x) => (x.object as T.Mesh).isMesh && !x.object.userData.wire);
     },
+    layout(fn) {
+      layoutFn = fn;
+      if (!fn) resize();
+    },
+    toScreen(v: T.Vector3) {
+      const p = v.clone().project(camera);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + main.x + ((p.x + 1) / 2) * main.w, y: r.top + main.y + ((1 - p.y) / 2) * main.h };
+    },
+    worldPerPixel(at: T.Vector3) {
+      return (2 * camera.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, main.h);
+    },
+    ndc,
     onFrame(fn) {
       tick = fn;
     },
@@ -240,7 +335,10 @@ export function vrmView(host: HTMLElement): VrmView {
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      host.removeEventListener("pointerdown", guard, { capture: true });
+      host.removeEventListener("wheel", guard, { capture: true });
       tick = null;
+      layoutFn = null;
       clearModel();
       controls.dispose();
       floor.geometry.dispose();

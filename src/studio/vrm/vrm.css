@@ -594,3 +594,106 @@
   border-color: var(--ring);
   box-shadow: 0 0 0 1px var(--ring);
 }
+/* Proportion step: slot names, the source picture and the gizmo's tooltip over the canvas (the kit's .k-inset) */
+#studio .st-vrm-over {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#studio .st-vrm-over > div {
+  position: absolute;
+}
+#studio .st-vrm-vcap {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(13, 14, 16, 0.62);
+  color: #e6e7ea;
+  font-size: 11px;
+  font-weight: 600;
+}
+#studio .st-vrm-cap2 {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  font-style: normal;
+  font-size: 11px;
+  color: rgba(230, 231, 234, 0.6);
+}
+#studio .st-vrm-inset {
+  position: absolute;
+  left: 10px;
+  top: 34px;
+  margin: 0;
+  width: clamp(110px, 15%, 170px);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border);
+  pointer-events: auto;
+  transition: width 0.25s;
+}
+#studio .st-vrm-inset.big {
+  width: clamp(220px, 32%, 340px);
+}
+#studio .st-vrm-inset img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+}
+#studio .st-vrm-inset button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(13, 14, 16, 0.55);
+  color: #e6e7ea;
+  cursor: pointer;
+}
+#studio .st-vrm-tip {
+  position: absolute;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(13, 14, 16, 0.85);
+  color: #fff;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#studio .st-vrm-fold {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+#studio .st-vrm-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 2px 0;
+}
+#studio .st-vrm-fold summary b {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-fbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+#studio .st-vrm-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
