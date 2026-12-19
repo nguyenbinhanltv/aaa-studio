@@ -53,4 +53,23 @@ node tools/audio/pilot/check.mjs --katana
 node tools/audio/pilot/check.mjs --library
 ```
 
-Chưa có kết quả nghe của người dùng, đo độ trễ thiết bị hay thử FPS khi tích hợp. Không thay âm đang phát trong game hoặc Studio trước khi có lựa chọn.
+## Iai trong Studio cục bộ
+
+Phiếu `katana-explore.json` chọn Samurai ở hai cảnh rút kiếm và Explore ở tám cảnh còn lại. Để nghe cùng hình, mở [Iai · Explore](http://localhost:5173/?item=hiyuki&iai=explore) khi Vite đang chạy. Clip đứng ở khung đầu. Bấm tên bản phối để phát lại từ đầu, giữ nguyên tốc độ đang chọn. Nếu Studio đang tắt tiếng, bật lại bằng nút loa.
+
+- **Explore** dùng cả bốn WAV cho tiếng vung nhanh, lướt, ngân thép và chạm đích.
+- **Theo phiếu** đổi phần mở đầu sang Samurai. Đây là lựa chọn khi mở Iai từ danh sách trên máy có bộ thử.
+- **Gốc** giữ các mẫu CC0 và âm tổng hợp hiện tại.
+
+Hai bản thử dùng chung 19 mốc âm, chỉ khác `cut1-air`. 39 mốc còn lại và giọng Sora giữ nguyên. Phần mềm chọn bộ đệm theo từng mốc của clip, kể cả khi tua hoặc giảm tốc. Chỉ bản Vite dev trên máy cục bộ mới có bộ chọn. Nếu thiếu dữ liệu, Iai vẫn phát bản gốc.
+
+Để dựng lại riêng phần nghe thử trong Studio, cần bốn WAV trong `private/explore`, `private/katana/draw.mp3` và hai manifest đã nêu trên. Từ gốc dự án chạy
+
+```powershell
+node tools/audio/pilot/iai.mjs
+node tools/audio/pilot/check-iai.mjs
+```
+
+Bước đầu kiểm SHA-256, phối và đo SFX ở tốc độ 1× bằng FFmpeg trước khi ghi một tệp `work/sfx-pilot/iai/mix.bin`. Phép đo không gồm thoại và xử lý đầu ra của Studio. Bước sau kiểm mẫu phát, đổi bản, VFX và trường hợp thiếu tệp bằng Chrome headless tắt tiếng. Không đưa bộ thử vào bản phát hành.
+
+Ba trang HTML và bộ thử Iai hoạt động độc lập với các bản trung gian trong `render`. Sau khi kiểm tra có thể dọn PCM, F32, MP3 của cảnh Unity và ảnh kiểm thử trong thư mục này. Giữ các JSON, đầu vào trong `private`, ba HTML và `iai/mix.bin`. Khi cần đóng gói lại thư viện, dựng lại vòng đầu trước vì thư viện dùng cả PCM của vòng đó.

@@ -14,6 +14,7 @@ import type { Clip } from "./timeline";
 import { katanaSkill, KATANA_CLIP } from "./hiyuki-katana";
 import { actingLayer, performances, recordings } from "./hiyuki-performance";
 import { katanaSfx } from "./hiyuki-katana/sfx";
+import { iaiAudition } from "./hiyuki-katana/audition";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
 const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
@@ -54,7 +55,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let hipBone: T.Object3D | null = null;
   let gripBone: T.Object3D | null = null;
   // Prepare the skill only when the HIYUKI stand loads.
-  const skillAudio = katanaSfx();
+  const audition = import.meta.env.DEV && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    ? iaiAudition(KATANA_CLIP) : undefined;
+  const skillAudio = katanaSfx(undefined, audition);
   const names = [...NAMES];
   let gestures: Awaited<ReturnType<typeof performances>> = new Map();
   let acting: ReturnType<typeof actingLayer> | undefined;
@@ -305,6 +308,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     clips(): Clip[] {
       const base = names.filter(([n]) => actions.has(n)).map(([name, label, , group]) => ({
         name, label, group: gestures.get(name)?.group ?? group ?? GROUP,
+        tools: name === KATANA_CLIP ? audition?.tools : undefined,
         fps: gestures.has(name) ? 60 : 30, dur: actions.get(name)!.dur,
       }));
       return [...base, ...(kit?.takes.values() ?? []), ...Array.from(twins.values(), ({ info }) => info)];

@@ -3,13 +3,14 @@ import { combatAudio, type AudioVoiceHandle } from "../../audio/combatAudioEngin
 import { render, type Pcm } from "../../audio/dsp";
 import { loadBank, mixFoley, type Bank } from "../../audio/recordings";
 import { CUES } from "./sfx-cues";
+import type { iaiAudition } from "./audition";
 
 // 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from tools/voice/voicevox/sora.py.
 const FREEZE_FRAME = 128;
 const FREEZE_OFFSET = 2344 / 24000;
 const FREEZE_GAIN = 0.7071 * 10 ** (-5.1 / 20);
 
-export function katanaSfx(load: () => Promise<Bank> = loadBank) {
+export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: ReturnType<typeof iaiAudition>) {
   const buffers = new Map<string, AudioBuffer>();
   let started = false;
   let last = -1;
@@ -112,7 +113,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank) {
           if (c.f <= last || active.has(c.id)) continue;
           const lead = (c.f - f) / (30 * rate);
           if (lead > .045 || lead < -.075) continue;
-          const b = buffers.get(c.id);
+          const b = audition?.buffer(c.id) ?? buffers.get(c.id);
           if (!b) continue;
           const start = now + Math.max(0, lead);
           const playback = c.followSpeed ? rate : 1;
@@ -133,6 +134,7 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank) {
   }
   function prepare() {
     combatAudio.unlock();
+    void audition?.load();
     void loadLine();
     preload();
   }

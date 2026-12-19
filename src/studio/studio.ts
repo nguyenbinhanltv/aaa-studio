@@ -17,6 +17,7 @@ import { FX, type Fx } from "./fxlist";
 import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
 import { AVATAR, avatarStand } from "./avatar";
+import { KATANA_CLIP } from "./hiyuki-katana";
 import { XUELI, xueliStand } from "./xueli";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -918,7 +919,7 @@ export function mount(host: StudioHost) {
   }
   // The arena to go back to: a cutscene is set in the old arena.
   let before = "studio";
-  function choose(it: Item) {
+  function choose(it: Item, openIai = false) {
     // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
     if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id)) {
       toast("Đang tải Rin…");
@@ -984,7 +985,8 @@ export function mount(host: StudioHost) {
             if (own() !== o) return;
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/assets.md`);
             tl?.reset();
-            tl?.pick("idle");
+            if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
+            else tl?.pick("idle");
           });
         return;
       }
@@ -1324,7 +1326,9 @@ export function mount(host: StudioHost) {
   void stage.book.warm([stand.warm()]);
   host.solo(true);
   const first = new URLSearchParams(location.search).get("item") as ItemId | null;
-  choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
+  const openIai = import.meta.env.DEV && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
+  if (openIai) sh.setWs("animation");
+  choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0], openIai);
   if (new URLSearchParams(location.search).has("practice")) {
     sh.setWs("arena");
     void practiceApi.enter();
