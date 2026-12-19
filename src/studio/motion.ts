@@ -7,6 +7,8 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { startTask } from "./ui/tasks";
+import { lockWhileBusy } from "./ui/progress";
 
 const PLANT = 0.025,
   STILL = 0.3,
@@ -183,16 +185,24 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       }
     });
   }
+  /** Every clip in turn, as a task (Studio v2 L3b: n of N, "Dừng" stops after the clip being measured). */
   async function scan() {
     const list = host.clips().map((c) => c.name),
-      out: Motion[] = [];
-    for (const c of list) {
-      // From the idle stance each time: a blend out of the clip before would count as slide.
-      host.settle();
-      await new Promise((r) => setTimeout(r, 350));
-      const m = await record(c);
-      if (m) out.push(m);
-      await new Promise((r) => setTimeout(r, 120));
+      out: Motion[] = [],
+      t = startTask("Quét tất cả", list.length);
+    try {
+      for (const c of list) {
+        if (t.signal.aborted) break;
+        // From the idle stance each time: a blend out of the clip before would count as slide.
+        host.settle();
+        await new Promise((r) => setTimeout(r, 350));
+        const m = await record(c);
+        if (m) out.push(m);
+        t.step();
+        await new Promise((r) => setTimeout(r, 120));
+      }
+    } finally {
+      t.end();
     }
     return out;
   }
@@ -244,18 +254,19 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     return b;
   };
   let busy = false;
-  add("motion.record", "● Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
+  const record1 = add("motion.record", "● Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
     const c = host.now().name;
     if (!busy && c) {
       busy = true;
       void record(c).finally(() => (busy = false));
     }
   });
-  add("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
+  const scanAll = add("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
   });
+  for (const b of [record1, scanAll]) lockWhileBusy(b);
   const trailButton = add("motion.trail", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));

@@ -39,6 +39,8 @@ import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { h } from "./ui/dom";
 import { computed, signal } from "./ui/store";
+import { startTask, type Task } from "./ui/tasks";
+import { lockWhileBusy, taskPanel } from "./ui/progress";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -434,7 +436,8 @@ export function mount(host: StudioHost) {
   // The measuring tools (STUDIO_PLAN.md): one drawer, one section per tool.
   const lab = pane("Lab"),
     labTabs = h("div", { class: "chips lab-tabs" });
-  lab.append(labTabs);
+  // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (src/studio/ui/progress.ts).
+  lab.append(labTabs, taskPanel());
   // Each section's opener, by name (__studio.ui "dock:<name>").
   const docks = new Map<string, () => void>();
   let dockOn = "";
@@ -740,36 +743,49 @@ export function mount(host: StudioHost) {
     // Measured until the move is over: nothing queued, no clip of its own, no cutscene.
     return perf.begin(`${item.name} · ${f.name}`, () => !queue.length && !strikes && !host.busy() && (isBoss() ? host.clock < 1.9 : nowOf().t === undefined));
   }
-  /** Every entry of the item in turn, each measured to its end. */
+  /** Every entry of the item in turn, each measured to its end; a task (n of N, "Dừng" stops after the move playing). */
   async function measureAll() {
     const list = fxOf().filter((f) => f.id !== "hand");
     looped = null;
-    for (const f of list) {
-      await runFx(f);
-      await new Promise((r) => setTimeout(r, 250));
+    const t = startTask("Đo tất cả", list.length);
+    try {
+      for (const f of list) {
+        if (t.signal.aborted) break;
+        await runFx(f);
+        t.step();
+        if (!t.signal.aborted) await new Promise((r) => setTimeout(r, 250));
+      }
+    } finally {
+      t.end();
     }
-    return perf.costs.slice(0, list.length).reverse();
+    return perf.costs.slice(0, t.done.peek()).reverse();
   }
   let measuring = false;
-  perf.button("perf.measureAll", "Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
+  const measureButton = perf.button("perf.measureAll", "Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
-  }).prepend(icon("play"));
+  });
+  measureButton.prepend(icon("play"));
+  lockWhileBusy(measureButton);
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
   function fresh(f: Fx) {
     void runFx(f);
     cam.cut();
   }
-  /** Play one entry twice in fixed steps and compare the pictures `frames` steps in. */
-  async function replayCheck(id: string, frames = 45) {
+  /** Play one entry twice in fixed steps and compare the pictures `frames` steps in; `t` (the Compare button's task)
+   *  counts the two runs and can stop between them. */
+  async function replayCheck(id: string, frames = 45, t?: Task) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
     const one = () => replay.capture(() => fresh(f), frames);
     const a = await one();
+    t?.step();
+    if (t?.signal.aborted) return null;
     await new Promise((r) => setTimeout(r, 1500));
     const b = await one();
+    t?.step();
     return { id, frames, runs: replay.compare(a.frame, b.frame), still: [a.still, b.still] };
   }
   const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), onStage, replay, {
@@ -780,7 +796,7 @@ export function mount(host: StudioHost) {
       looped = null;
       if (f) fresh(f);
     },
-    twice: replayCheck,
+    twice: (id, t) => replayCheck(id, 45, t),
   });
   perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
   perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
