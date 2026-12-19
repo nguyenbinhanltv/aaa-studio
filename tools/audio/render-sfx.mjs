@@ -107,8 +107,7 @@ for (const id of synth.SFX_SLOTS) {
     add(`${id}_${v + 1}`, () => synth.synthSfx(id, v))
   }
 }
-add('extra_step', () => synth.synthExtra('step'))
-add('extra_rise', () => synth.synthExtra('rise'))
+for (const name of synth.EXTRAS) add('extra_' + name, () => synth.synthExtra(name))
 
 const db = (x) => (20 * Math.log10(Math.max(x, 1e-9))).toFixed(1).padStart(6)
 console.log('sound'.padEnd(36), '   sec     ms   peak  rmsdB loud100  corr')
