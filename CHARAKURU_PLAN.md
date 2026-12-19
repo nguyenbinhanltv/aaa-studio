@@ -127,7 +127,7 @@ Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9
 | R2 | Thanh trên (đường dẫn, dải bước có chấm), màn nhà có bục 3D, thẻ có chip trạng thái và menu ⋯, bấm chọn / bấm đúp mở | `screens.mjs`, `three/home-stage.mjs` | XONG (`src/studio/vrm/home.ts`; kiểm `node work/vrm-c9/home-e2e.mjs`) |
 | R3 | Hộp đổi tên, xác nhận xóa, xác nhận hoàn thành, làm lại theo mặc định kit, Cài đặt, hướng dẫn lần đầu, nhập kit | `screens.mjs`, `main.mjs` | XONG (`src/studio/vrm/dialogs.ts`; kiểm `node work/vrm-c9/settings-e2e.mjs`; link Tripo trong Cài đặt đã thêm theo lời user) |
 | R5 | Bước sau và nhân vật đã xong: chế độ Xem / Nhờ, thanh phát, tiêu đề khung, thẻ kỹ năng | `steps/late.mjs` | XONG (cột trái, đầu bảng, đảo nút cho mọi bước; kiểm `node work/vrm-c4/late-e2e.mjs`) |
-| R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | chưa |
+| R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | XONG (`src/studio/vrm/view.ts`; kiểm `node work/vrm-c9/view-e2e.mjs`) |
 | R7 | Bước đầu: phóng ảnh nguồn, bảng màu, ô chờ, kiểm mesh hai bàn xoay và phóng to | `early.mjs`, `early-3d.mjs` | chưa |
 | R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | chưa |
 

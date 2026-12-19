@@ -2196,3 +2196,62 @@ html[data-vrm-light] body > .ui-portal .ui-dialog {
   flex: none;
   border-radius: 2px;
 }
+/* R6: the axis gizmo and the show-all button at the top right of the main view (the kit's .gz). */
+#studio .st-vrm-gz {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+#studio .st-vrm-gz[hidden] {
+  display: none;
+}
+#studio .st-vrm-gizmo {
+  position: static;
+  inset: auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#studio .st-vrm-fit {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: rgba(34, 36, 39, 0.6);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+}
+#studio .st-vrm.light .st-vrm-fit {
+  background: rgba(255, 255, 255, 0.6);
+}
+#studio .st-vrm-fit:hover {
+  color: var(--vrm-acc);
+}
+#studio .st-vrm-fit svg {
+  width: 18px;
+  height: 18px;
+}
+/* The kit component's button variants inside the workshop: the Studio's own button rule takes their border and
+   background away. */
+#studio .st-vrm .ui-btn {
+  border: 1px solid transparent;
+}
+#studio .st-vrm .ui-btn[data-variant="outline"] {
+  background: color-mix(in oklch, var(--input) 30%, transparent);
+  border-color: var(--input);
+}
+#studio .st-vrm .ui-btn[data-variant="outline"]:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--input) 50%, transparent);
+}
+#studio .st-vrm .ui-btn[data-variant="secondary"] {
+  background: var(--secondary);
+}

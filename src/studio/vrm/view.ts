@@ -48,8 +48,14 @@ export interface VrmView {
   readonly vrm: VRM | null;
   readonly controls: OrbitControls;
   readonly renderer: T.WebGLRenderer;
-  /** Camera on the whole figure or on the face. */
-  focus(mode: "home" | "face"): void;
+  /** Camera on the whole figure or on the face, gliding there (ms 0: at once). */
+  focus(mode: "home" | "face", ms?: number): void;
+  /** Glide the orbiting camera to look at target from pos (the kit's flyTo); ms 0 moves at once. */
+  flyTo(target: T.Vector3, pos: T.Vector3, ms?: number): void;
+  /** Back from an axis view to the perspective camera. */
+  toPersp(): void;
+  /** The axis gizmo and the show-all button at the top right of the main slot (a character's screen). */
+  showGizmo(on: boolean): void;
   /** A PNG of the view on white (the free request's picture). */
   picture(): Promise<Blob | null>;
   setExpression(name: string, value: number): void;
@@ -63,7 +69,10 @@ export interface VrmView {
   /** Called every frame with the elapsed seconds. */
   onFrame(fn: ((dt: number) => void) | null): void;
   readonly scene: T.Scene;
-  readonly camera: T.PerspectiveCamera;
+  /** The orbiting camera: the 100 mm perspective one, or the orthographic one while looking along an axis. */
+  readonly camera: T.PerspectiveCamera | T.OrthographicCamera;
+  /** The perspective camera, whatever is shown. */
+  readonly persp: T.PerspectiveCamera;
   /** The floor under the figure (hidden on the home stand). */
   readonly ground: T.Object3D;
   /** Light or dark stage, as the kit's theme. */
@@ -74,6 +83,12 @@ export interface VrmView {
   dispose(): void;
 }
 
+const FOCAL = 100;
+const lens = (c: T.PerspectiveCamera) => {
+  c.filmGauge = 36;
+  c.setFocalLength(FOCAL);
+};
+
 export function vrmView(host: HTMLElement): VrmView {
   const canvas = document.createElement("canvas");
   canvas.className = "st-vrm-canvas";
@@ -83,18 +98,95 @@ export function vrmView(host: HTMLElement): VrmView {
   gl.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   scene.background = new T.Color(0x1a1b1e);
-  const camera = new T.PerspectiveCamera(30, 1, 0.05, 40);
-  camera.position.set(0, 1.2, 2.6);
+  // The kit's stage.mjs: a 100 mm lens on every view; an axis of the gizmo turns the view orthographic until you orbit.
+  const persp = new T.PerspectiveCamera(26, 1, 0.05, 40);
+  lens(persp);
+  persp.position.set(0, 1.2, 2.6);
+  let camera: T.PerspectiveCamera | T.OrthographicCamera = persp;
+  let ortho: T.OrthographicCamera | null = null;
+  let orthoH = 1;
+  let toOrthoAfter = false;
+  let tween: { t0: number; ms: number; fT: T.Vector3; tT: T.Vector3; fO: T.Vector3; tO: T.Vector3 } | null = null;
+  let dark = true;
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, 0.9, 0);
   controls.enableDamping = true;
+  // Orbiting (not panning or zooming) leaves an axis view, as in Blender; any drag stops a glide under way.
+  controls.addEventListener("start", () => {
+    tween = null;
+    toOrthoAfter = false;
+    // OrbitControls' state (0 rotate, 3 touch rotate) is set at runtime but missing from its types.
+    const state = (controls as unknown as { state: number }).state;
+    if (camera === ortho && (state === 0 || state === 3)) toPersp();
+  });
   scene.add(new T.HemisphereLight(0xffffff, 0x444444, 1.1));
   const key = new T.DirectionalLight(0xffffff, 1.4);
   key.position.set(1.2, 2.2, 1.6);
   scene.add(key);
-  const floor = new T.Mesh(new T.CircleGeometry(1.6, 48), new T.MeshStandardMaterial({ color: 0x2a2c31, roughness: 0.95 }));
-  floor.rotation.x = -Math.PI / 2;
+  // The floor: a grid, the X (red) and Z (green) axis lines and a soft shadow, hidden together on the home stand.
+  const floor = new T.Group();
   scene.add(floor);
+  const axisLine = (a: T.Vector3, b: T.Vector3, c: number) => {
+    const l = new T.Line(new T.BufferGeometry().setFromPoints([a, b]), new T.LineBasicMaterial({ color: c, transparent: true, opacity: 0.6 }));
+    l.position.y = 0.002;
+    floor.add(l);
+  };
+  axisLine(new T.Vector3(-2, 0, 0), new T.Vector3(2, 0, 0), 0xef8a95);
+  axisLine(new T.Vector3(0, 0, -2), new T.Vector3(0, 0, 2), 0x8fd0a0);
+  const shadowTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const c = cv.getContext("2d")!;
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(90,100,170,.22)");
+    g.addColorStop(1, "rgba(90,100,170,0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(cv);
+  })();
+  const shadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.003;
+  floor.add(shadow);
+  let grid: T.GridHelper | null = null;
+  function setGrid() {
+    if (grid) {
+      floor.remove(grid);
+      grid.dispose();
+    }
+    grid = new T.GridHelper(4, 16, dark ? 0x3d4046 : 0xbfc3c9, dark ? 0x2c2e32 : 0xd5d8dc);
+    (grid.material as T.Material).transparent = true;
+    (grid.material as T.Material).opacity = 0.85;
+    floor.add(grid);
+  }
+  setGrid();
+
+  // The axis gizmo (Blender's colours, Z up) and the show-all button, at the top right of the main slot.
+  const gz = document.createElement("div");
+  gz.className = "st-vrm-gz";
+  gz.hidden = true;
+  const gcv = document.createElement("canvas");
+  gcv.className = "st-vrm-gizmo";
+  gcv.width = gcv.height = 184;
+  const fitBtn = document.createElement("button");
+  fitBtn.type = "button";
+  fitBtn.className = "st-vrm-fit";
+  fitBtn.setAttribute("aria-label", "Hiện toàn bộ");
+  fitBtn.title = "Hiện toàn bộ · Đưa cả nhân vật vào khung";
+  fitBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3"/></svg>';
+  gz.append(gcv, fitBtn);
+  host.append(gz);
+  const AXES = [
+    { k: "X", v: new T.Vector3(1, 0, 0), c: "#ef5b6b", tip: "Nhìn từ bên phải" },
+    { k: "-X", v: new T.Vector3(-1, 0, 0), c: "#ef5b6b", tip: "Nhìn từ bên trái" },
+    { k: "Y", v: new T.Vector3(0, 0, -1), c: "#3fbf74", tip: "Nhìn từ phía sau" },
+    { k: "-Y", v: new T.Vector3(0, 0, 1), c: "#3fbf74", tip: "Nhìn từ phía trước" },
+    { k: "Z", v: new T.Vector3(0, 1, 0), c: "#4f8cf7", tip: "Nhìn từ trên xuống" },
+    { k: "-Z", v: new T.Vector3(0, -1, 0), c: "#4f8cf7", tip: "Nhìn từ dưới lên" },
+  ];
+  let gHover = -1;
+  let gPos: { i: number; x: number; y: number; z: number }[] = [];
+  let gzAt = "";
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -129,11 +221,15 @@ export function vrmView(host: HTMLElement): VrmView {
     main = lay ? lay.main : { x: 0, y: 0, w: W, h: H };
     extra = lay ? lay.extra.filter((s) => s.w > 1 && s.h > 1) : [];
     const a = main.w / Math.max(1, main.h);
-    if (Math.abs(camera.aspect - a) > 1e-4) {
-      camera.aspect = a;
-      camera.updateProjectionMatrix();
+    if (Math.abs(persp.aspect - a) > 1e-4) {
+      persp.aspect = a;
+      lens(persp);
+      if (camera === ortho) orthoFrustum();
     }
+    stepTween();
     controls.update();
+    placeGizmo(W);
+    drawGizmo();
     mixer?.update(dt);
     tick?.(dt);
     vrm?.update(dt);
@@ -160,8 +256,185 @@ export function vrmView(host: HTMLElement): VrmView {
     const h = Math.max(1, host.clientHeight);
     gl.setSize(w, h, false);
     if (layoutFn) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    persp.aspect = w / h;
+    lens(persp);
+    if (camera === ortho) orthoFrustum();
+  }
+
+  /* ---------- the camera: 100 mm lens, axis views orthographic until you orbit, glides ---------- */
+  function orthoFrustum() {
+    if (!ortho) return;
+    const a = persp.aspect;
+    Object.assign(ortho, { left: -orthoH * a, right: orthoH * a, top: orthoH, bottom: -orthoH });
+    ortho.updateProjectionMatrix();
+  }
+  function useCamera(c: T.PerspectiveCamera | T.OrthographicCamera) {
+    camera = c;
+    controls.object = c;
+    if (vrm?.lookAt && vrm.lookAt.target) vrm.lookAt.target = c;
+  }
+  function toOrtho() {
+    if (camera === ortho) return;
+    orthoH = persp.position.distanceTo(controls.target) * Math.tan(T.MathUtils.degToRad(persp.fov / 2));
+    const o = (ortho ??= new T.OrthographicCamera(-1, 1, 1, -1, -50, 100));
+    o.position.copy(persp.position);
+    o.quaternion.copy(persp.quaternion);
+    o.up.copy(persp.up);
+    o.zoom = 1;
+    useCamera(o);
+    orthoFrustum();
+  }
+  function toPersp() {
+    if (camera !== ortho || !ortho) return;
+    const t = controls.target;
+    const d = orthoH / ortho.zoom / Math.tan(T.MathUtils.degToRad(persp.fov / 2));
+    persp.position.copy(t).addScaledVector(ortho.position.clone().sub(t).normalize(), d);
+    persp.up.copy(ortho.up);
+    persp.lookAt(t);
+    useCamera(persp);
+  }
+  // An instant move is set at once (a zero-length glide would leave the camera at NaN).
+  function flyTo(target: T.Vector3, pos: T.Vector3, ms = 650) {
+    if (![target.x, target.y, target.z, pos.x, pos.y, pos.z].every(Number.isFinite)) return;
+    if (ms > 0) {
+      tween = { t0: performance.now(), ms, fT: controls.target.clone(), tT: target.clone(), fO: camera.position.clone().sub(controls.target), tO: pos.clone().sub(target) };
+      return;
+    }
+    tween = null;
+    controls.target.copy(target);
+    camera.position.copy(pos);
+    camera.lookAt(target);
+  }
+  function stepTween() {
+    const tw = tween;
+    if (!tw) return;
+    const k = Math.min(1, (performance.now() - tw.t0) / tw.ms);
+    const e = 1 - Math.pow(1 - k, 3);
+    const r = T.MathUtils.lerp(tw.fO.length(), tw.tO.length(), e);
+    const a = tw.fO.clone().normalize();
+    const q = new T.Quaternion().setFromUnitVectors(a, tw.tO.clone().normalize());
+    controls.target.lerpVectors(tw.fT, tw.tT, e);
+    camera.position.copy(controls.target).addScaledVector(a.applyQuaternion(new T.Quaternion().slerp(q, e)), r);
+    if (k >= 1) {
+      tween = null;
+      if (toOrthoAfter) {
+        toOrthoAfter = false;
+        toOrtho();
+      }
+    }
+  }
+  function viewAxis(v: T.Vector3) {
+    toPersp();
+    const d = v.clone();
+    if (Math.abs(d.y) > 0.9) d.z = 0.0001;
+    d.normalize();
+    const dist = camera.position.distanceTo(controls.target);
+    flyTo(controls.target.clone(), controls.target.clone().addScaledVector(d, dist));
+    toOrthoAfter = true;
+  }
+  // Whether the view looks along this axis from its side (or is on its way there).
+  function lookingFrom(v: T.Vector3) {
+    const d = tween ? tween.tO.clone() : camera.position.clone().sub(controls.target);
+    return d.lengthSq() > 1e-12 && d.normalize().dot(v) > 0.999;
+  }
+  // The axis already looked along turns the view around, as in Blender: its tooltip names the other side.
+  const tipOf = (i: number) => {
+    const a = AXES[i];
+    if (!lookingFrom(a.v)) return a.tip;
+    return AXES.find((b) => b.k === (a.k.startsWith("-") ? a.k.slice(1) : "-" + a.k))!.tip;
+  };
+  function gizmoHit(e: PointerEvent | MouseEvent) {
+    const r = gcv.getBoundingClientRect();
+    const x = ((e.clientX - r.left) * gcv.width) / r.width;
+    const y = ((e.clientY - r.top) * gcv.height) / r.height;
+    for (let k = gPos.length - 1; k >= 0; k--) if (Math.hypot(gPos[k].x - x, gPos[k].y - y) < gcv.width * 0.1) return gPos[k].i;
+    return -1;
+  }
+  gcv.addEventListener("pointermove", (e) => {
+    const i = gizmoHit(e);
+    if (i === gHover) return;
+    gHover = i;
+    gcv.title = i < 0 ? "" : tipOf(i);
+  });
+  gcv.addEventListener("pointerleave", () => (gHover = -1));
+  gcv.addEventListener("click", (e) => {
+    const i = gizmoHit(e);
+    if (i < 0) return;
+    const v = AXES[i].v;
+    viewAxis(lookingFrom(v) ? v.clone().negate() : v);
+    gcv.title = tipOf(i);
+  });
+  fitBtn.addEventListener("click", () => fit());
+  // Show all: the whole character, or the whole model of an early step.
+  function fit() {
+    if (vrm) return focus("home");
+    const o = shown;
+    if (!o) return;
+    toPersp();
+    const [t, pos] = boxView(new T.Box3().setFromObject(o), "keep");
+    flyTo(t, pos);
+  }
+  function placeGizmo(W: number) {
+    if (gz.hidden) return;
+    const at = `${Math.round(W - main.x - main.w + 8)},${Math.round(main.y + 8)}`;
+    if (at === gzAt) return;
+    gzAt = at;
+    const [r, t] = at.split(",");
+    gz.style.right = r + "px";
+    gz.style.top = t + "px";
+  }
+  function drawGizmo() {
+    if (gz.hidden || !gcv.offsetParent) return;
+    const c = gcv.getContext("2d")!;
+    const W = gcv.width;
+    const R = W * 0.34;
+    const cx = W / 2;
+    const cy = W / 2;
+    c.clearRect(0, 0, W, W);
+    c.fillStyle = dark ? (gHover >= 0 ? "rgba(52,54,58,.95)" : "rgba(34,36,39,.8)") : gHover >= 0 ? "rgba(255,255,255,.9)" : "rgba(255,255,255,.55)";
+    c.beginPath();
+    c.arc(cx, cy, W * 0.48, 0, Math.PI * 2);
+    c.fill();
+    if (camera === ortho) {
+      c.strokeStyle = dark ? "rgba(255,255,255,.35)" : "rgba(40,44,50,.3)";
+      c.lineWidth = W * 0.012;
+      c.setLineDash([W * 0.03, W * 0.025]);
+      c.beginPath();
+      c.arc(cx, cy, W * 0.46, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    const inv = camera.quaternion.clone().invert();
+    gPos = AXES.map((a, i) => {
+      const v = a.v.clone().applyQuaternion(inv);
+      return { i, x: cx + v.x * R, y: cy - v.y * R, z: v.z };
+    }).sort((p, q) => p.z - q.z);
+    for (const p of gPos) {
+      const a = AXES[p.i];
+      const pos = !a.k.startsWith("-");
+      const rad = W * (pos ? 0.085 : 0.065) * (gHover === p.i ? 1.2 : 1);
+      if (pos) {
+        c.strokeStyle = a.c;
+        c.lineWidth = W * 0.022;
+        c.beginPath();
+        c.moveTo(cx, cy);
+        c.lineTo(p.x, p.y);
+        c.stroke();
+      }
+      c.globalAlpha = pos ? 1 : 0.4;
+      c.fillStyle = a.c;
+      c.beginPath();
+      c.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      c.fill();
+      c.globalAlpha = 1;
+      if (pos) {
+        c.fillStyle = "#fff";
+        c.font = `700 ${W * 0.085}px 'Segoe UI',system-ui,sans-serif`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText(a.k, p.x, p.y + 1);
+      }
+    }
   }
 
   // A press, wheel or drag that starts in an extra slot never turns the orbiting camera.
@@ -177,18 +450,49 @@ export function vrmView(host: HTMLElement): VrmView {
   host.addEventListener("pointerdown", guard, { capture: true });
   host.addEventListener("wheel", guard, { capture: true });
 
-  function frameBox(box: T.Box3, side: "front" | "side" | "keep") {
-    if (box.isEmpty()) return;
+  // Where to stand to see a box whole: [target, camera position], with near and far set for it.
+  function boxView(box: T.Box3, side: "front" | "side" | "keep"): [T.Vector3, T.Vector3] {
     const size = box.getSize(new T.Vector3());
     const mid = box.getCenter(new T.Vector3());
-    const fov = (camera.fov * Math.PI) / 180;
-    const dist = (Math.max(size.y, Math.max(size.x, size.z) / Math.max(camera.aspect, 0.2)) * 1.2) / (2 * Math.tan(fov / 2));
+    const fov = (persp.fov * Math.PI) / 180;
+    const dist = (Math.max(size.y, Math.max(size.x, size.z) / Math.max(persp.aspect, 0.2)) * 1.2) / (2 * Math.tan(fov / 2));
     const dir = side === "front" ? new T.Vector3(0, 0, 1) : side === "side" ? new T.Vector3(-1, 0, 0) : camera.position.clone().sub(controls.target).normalize();
-    controls.target.copy(mid);
-    camera.position.copy(mid).addScaledVector(dir, Math.max(0.6, dist));
-    camera.near = Math.max(0.005, dist / 200);
-    camera.far = dist * 40;
-    camera.updateProjectionMatrix();
+    persp.near = Math.max(0.005, dist / 200);
+    persp.far = dist * 40;
+    persp.updateProjectionMatrix();
+    return [mid, mid.clone().addScaledVector(dir, Math.max(0.6, dist))];
+  }
+  function frameBox(box: T.Box3, side: "front" | "side" | "keep") {
+    if (box.isEmpty()) return;
+    toPersp();
+    const [t, pos] = boxView(box, side);
+    flyTo(t, pos, 0);
+  }
+  // home: the whole character, from about where the camera is; face: the middle of the face (the kit's focus).
+  function focus(mode: "home" | "face", ms = 700) {
+    if (!vrm) return;
+    toOrthoAfter = false;
+    toPersp();
+    const tv = Math.tan(T.MathUtils.degToRad(persp.fov / 2));
+    if (mode === "face") {
+      const h = vrm.humanoid;
+      const l = h.getRawBoneNode("leftEye");
+      const r = h.getRawBoneNode("rightEye");
+      const c = l && r ? l.getWorldPosition(new T.Vector3()).add(r.getWorldPosition(new T.Vector3())).multiplyScalar(0.5) : (h.getRawBoneNode("head")?.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.07, 0.02)) ?? new T.Vector3(0, 1.4, 0));
+      persp.near = 0.01;
+      persp.far = 40;
+      persp.updateProjectionMatrix();
+      flyTo(c, c.clone().addScaledVector(new T.Vector3(0.08, 0.03, 1).normalize(), 0.31 / tv), ms);
+      return;
+    }
+    const ht = Math.max(0.2, new T.Box3().setFromObject(vrm.scene).getSize(new T.Vector3()).y);
+    const t = new T.Vector3(0, ht * 0.5, 0);
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    if (!Number.isFinite(dir.x) || dir.y > 0.6 || dir.y < -0.6) dir.set(0.15, 0.12, 1).normalize();
+    persp.near = 0.02;
+    persp.far = 100;
+    persp.updateProjectionMatrix();
+    flyTo(t, t.clone().addScaledVector(dir, (ht * 2.75 * Math.tan(T.MathUtils.degToRad(13))) / tv), ms);
   }
 
   function clearShown() {
@@ -261,13 +565,24 @@ export function vrmView(host: HTMLElement): VrmView {
   return {
     canvas,
     scene,
-    camera,
+    get camera() {
+      return camera;
+    },
+    persp,
     ground: floor,
     snapshot,
-    setTheme(dark: boolean) {
-      scene.background = new T.Color(dark ? 0x222427 : 0xe5e7ea);
-      gl.setClearColor(dark ? 0x0d0e10 : 0xeceef1);
-      (floor.material as T.MeshStandardMaterial).color.set(dark ? 0x2a2c31 : 0xd5d8dc);
+    setTheme(d: boolean) {
+      scene.background = new T.Color(d ? 0x222427 : 0xe5e7ea);
+      gl.setClearColor(d ? 0x0d0e10 : 0xeceef1);
+      if (d === dark) return;
+      dark = d;
+      setGrid();
+    },
+    flyTo,
+    toPersp,
+    showGizmo(on: boolean) {
+      gz.hidden = !on;
+      gzAt = "";
     },
     controls,
     renderer: gl,
@@ -288,6 +603,7 @@ export function vrmView(host: HTMLElement): VrmView {
       }
       vrm = next;
       scene.add(vrm.scene);
+      if (vrm.lookAt) vrm.lookAt.target = camera;
       frameBox(new T.Box3().setFromObject(vrm.scene), "front");
       mixer = new T.AnimationMixer(vrm.scene);
     },
@@ -323,20 +639,7 @@ export function vrmView(host: HTMLElement): VrmView {
         URL.revokeObjectURL(url);
       }
     },
-    focus(mode: "home" | "face") {
-      if (!vrm) return;
-      if (mode === "home") return frameBox(new T.Box3().setFromObject(vrm.scene), "front");
-      const h = vrm.humanoid;
-      const l = h.getRawBoneNode("leftEye");
-      const r = h.getRawBoneNode("rightEye");
-      const c = l && r ? l.getWorldPosition(new T.Vector3()).add(r.getWorldPosition(new T.Vector3())).multiplyScalar(0.5) : (h.getRawBoneNode("head")?.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.07, 0.02)) ?? new T.Vector3(0, 1.4, 0));
-      const tv = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
-      controls.target.copy(c);
-      camera.position.copy(c).addScaledVector(new T.Vector3(0.08, 0.03, 1).normalize(), 0.2 / tv);
-      camera.near = 0.01;
-      camera.far = 40;
-      camera.updateProjectionMatrix();
-    },
+    focus,
     picture() {
       const bg = scene.background;
       scene.background = new T.Color(0xffffff);
@@ -378,7 +681,8 @@ export function vrmView(host: HTMLElement): VrmView {
       return { x: r.left + main.x + ((p.x + 1) / 2) * main.w, y: r.top + main.y + ((1 - p.y) / 2) * main.h };
     },
     worldPerPixel(at: T.Vector3) {
-      return (2 * camera.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, main.h);
+      if (camera === ortho) return (ortho.top - ortho.bottom) / ortho.zoom / Math.max(1, main.h);
+      return (2 * camera.position.distanceTo(at) * Math.tan(T.MathUtils.degToRad(persp.fov / 2))) / Math.max(1, main.h);
     },
     ndc,
     onFrame(fn) {
@@ -394,8 +698,11 @@ export function vrmView(host: HTMLElement): VrmView {
       layoutFn = null;
       clearModel();
       controls.dispose();
-      floor.geometry.dispose();
-      (floor.material as T.Material).dispose();
+      grid?.dispose();
+      shadowTex.dispose();
+      shadow.geometry.dispose();
+      (shadow.material as T.Material).dispose();
+      gz.remove();
       gl.dispose();
       gl.forceContextLoss();
       canvas.remove();

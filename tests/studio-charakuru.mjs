@@ -90,8 +90,9 @@ try {
     if (mute && mute.getAttribute('aria-pressed') !== 'true') mute.click()
   })
 
-  // The workshop (three-vrm and the step screens) is a chunk of its own, fetched the first time the row is opened.
-  const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts|three-vrm/.test(e.name)))
+  // The workshop (its step screens) is a chunk of its own, fetched the first time the row is opened. three-vrm itself
+  // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
+  const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
   const row = page.getByRole('button', { name: 'Charakuru Avatar VRM', exact: true })
   assert.equal(await row.count(), 1, 'no Charakuru row in the tree')

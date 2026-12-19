@@ -383,14 +383,14 @@ export class HomeStand {
   private focus() {
     const m = this.model();
     const ht = m && this.level >= 2 ? new T.Box3().setFromObject(m).getSize(new T.Vector3()).y : 1.55;
-    const cam = this.view.camera;
+    this.view.toPersp();
+    const cam = this.view.persp;
     const mid = Math.max(0.5, ht * 0.5);
     const d = (ht * 0.62) / Math.tan(T.MathUtils.degToRad(cam.fov / 2)) + 0.6;
-    this.view.controls.target.set(0, mid, 0);
-    cam.position.set(0, mid + 0.12, d);
     cam.near = 0.05;
     cam.far = 60;
     cam.updateProjectionMatrix();
+    this.view.flyTo(new T.Vector3(0, mid, 0), new T.Vector3(0, mid + 0.12, d), 0);
     this.h = ht;
   }
 

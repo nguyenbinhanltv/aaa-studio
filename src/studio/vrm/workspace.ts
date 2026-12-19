@@ -330,6 +330,7 @@ export function studioVrmWorkspace(host: {
     side.hidden = !home;
     panel.hidden = home;
     over.hidden = !home;
+    view?.showGizmo(!home);
   }
 
   // The finished character's two modes, in place of the step bar (the kit's modeBar); off while the agent works.
@@ -507,6 +508,7 @@ export function studioVrmWorkspace(host: {
     if (!view) {
       view = vrmView(stage3d);
       view.setTheme(kitSettings?.theme !== "light");
+      view.showGizmo(screen === "char");
     }
     return view;
   }
@@ -737,6 +739,7 @@ export function studioVrmWorkspace(host: {
   function drawView() {
     const d = screen === "char" ? detail : null;
     vpc.classList.toggle("bare", !d);
+    view?.showGizmo(!!d);
     if (!d) {
       vhead.hidden = true;
       lcol.hidden = true;
