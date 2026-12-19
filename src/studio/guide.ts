@@ -1,5 +1,6 @@
 // The studio's guide card (the ? button, ? or H). The long version is
 // docs/studio.md: keep the two in step.
+import { bind, commands } from "./ui/commands";
 const SECTIONS: [string, [string, string][]][] = [
   [
     "Xem",
@@ -87,8 +88,7 @@ export function studioGuide() {
       s.append(el("h3", "", name), list);
       cols.append(s);
     }
-    const done = el("button", "st-primary", "Đóng") as HTMLButtonElement;
-    done.onclick = close;
+    const done = bind(el("button", "st-primary", "Đóng"), "guide.close");
     box.append(title, cols, done);
     card.append(box);
     // A click beside the card closes it.
@@ -96,6 +96,7 @@ export function studioGuide() {
     document.body.append(card);
     done.focus();
   }
+  commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => !!card, run: close });
   return {
     close,
     toggle: () => (card ? close() : open()),

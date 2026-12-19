@@ -51,3 +51,12 @@ export const commands = {
   },
 };
 
+/** Make a button run a command: it carries the command's id in data-cmd. */
+export function bind<B extends HTMLElement>(b: B, id: string, args?: unknown, stop = false) {
+  b.dataset.cmd = id;
+  b.onclick = (e) => {
+    if (stop) e.stopPropagation();
+    void commands.run(id, args);
+  };
+  return b;
+}

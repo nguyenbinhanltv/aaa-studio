@@ -1,5 +1,6 @@
 // The studio's item tree: groups that fold (remembered), a find box, and how
 // many notes each item still has open.
+import { bind, commands } from "./ui/commands";
 export interface Row {
   id: string;
   group: string;
@@ -38,12 +39,7 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     heads = new Map<string, HTMLButtonElement>();
   for (const it of items) {
     if (!heads.has(it.group)) {
-      const h = el("button", "st-group", it.group);
-      h.onclick = () => {
-        folded = folded.includes(it.group) ? folded.filter((g) => g !== it.group) : [...folded, it.group];
-        localStorage.setItem(KEY, JSON.stringify(folded));
-        draw();
-      };
+      const h = bind(el("button", "st-group", it.group), "tree.fold", it.group);
       heads.set(it.group, h);
       root.append(h);
     }
@@ -54,12 +50,27 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     b.append(words, count);
     b.dataset.item = it.id;
     b.title = it.name + " · " + it.sub;
-    b.onclick = () => choose(it.id);
+    bind(b, "item.choose", it.id);
     rows.set(it.id, { it, b, count });
     root.append(b);
   }
   none.hidden = true;
   root.append(none);
+  // Studio v2 L1: the tree's buttons as commands.
+  commands.add(
+    { id: "item.choose", title: "Chọn mục", group: "Mục", run: (id) => typeof id === "string" && rows.has(id) && choose(id) },
+    {
+      id: "tree.fold",
+      title: "Gập hoặc mở nhóm",
+      group: "Mục",
+      run(g) {
+        if (typeof g !== "string" || !heads.has(g)) return;
+        folded = folded.includes(g) ? folded.filter((x) => x !== g) : [...folded, g];
+        localStorage.setItem(KEY, JSON.stringify(folded));
+        draw();
+      },
+    },
+  );
 
   function draw() {
     const want = plain(find.value.trim()),

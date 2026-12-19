@@ -3,6 +3,7 @@
 // The file is read in this browser only (an object URL): it is never uploaded and never part of a build.
 // Plan: STUDIO_PLAN.md, part C1.
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 
 export type RefMode = "side" | "over" | "off";
 interface RefHost {
@@ -61,7 +62,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.dataset.act = "ref-file";
   const openB = el("button", "", "Nạp video…");
   openB.title = "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu và không vào bản build";
-  openB.onclick = () => file.click();
+  bind(openB, "ref.open");
   const name = el("span", "st-soon", "Chưa có video");
   const top = el("div", "chips");
   top.append(openB, name, file);
@@ -75,21 +76,13 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     const b = el("button", "", text);
     b.dataset.refMode = m;
     b.title = what;
-    b.onclick = () => {
-      saved.mode = m;
-      keep();
-      draw();
-    };
+    bind(b, "ref.mode", m);
     modes.append(b);
   }
   const diffB = el("button", "", "Hiệu số");
   diffB.title = "Chỗ hai hình giống nhau thành tối, chỗ lệch sáng lên (chỉ khi Chồng)";
   diffB.dataset.act = "ref-diff";
-  diffB.onclick = () => {
-    saved.diff = !saved.diff;
-    keep();
-    draw();
-  };
+  bind(diffB, "ref.diff");
   modes.append(diffB);
 
   const slider = (label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, show: (v: number) => string) => {
@@ -123,17 +116,17 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const followB = el("button", "", "Theo clip");
   followB.dataset.act = "ref-follow";
   followB.title = "Video chạy cùng frame với clip. Tắt để tự tua video tìm frame bắt đầu chiêu, rồi bấm Khớp";
-  followB.onclick = () => setFollow(!follow);
+  bind(followB, "ref.follow");
   const matchB = el("button", "", "Khớp frame này");
   matchB.dataset.act = "ref-match";
   matchB.title = "Frame video đang hiện ứng với frame clip đang hiện (chỉnh độ lệch)";
-  matchB.onclick = () => match();
+  bind(matchB, "ref.match");
   const minus = el("button", "", "−1f"),
     plus = el("button", "", "+1f");
   minus.title = "Video sớm hơn clip 1 frame";
   plus.title = "Video muộn hơn clip 1 frame";
-  minus.onclick = () => nudge(-1);
-  plus.onclick = () => nudge(1);
+  bind(minus, "ref.nudge", -1);
+  bind(plus, "ref.nudge", 1);
   const sync = el("div", "chips");
   sync.append(followB, matchB, minus, plus);
 
@@ -149,8 +142,38 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   scrub.oninput = () => seekVideo(Number(scrub.value));
   back.title = "Video lùi 1 frame";
   fwd.title = "Video tới 1 frame";
-  back.onclick = () => stepVideo(-1);
-  fwd.onclick = () => stepVideo(1);
+  bind(back, "ref.step", -1);
+  bind(fwd, "ref.step", 1);
+  // Studio v2 L1: the drawer's buttons as commands.
+  const group = "Tham khảo";
+  commands.add(
+    { id: "ref.open", title: "Nạp video tham khảo", group, run: () => file.click() },
+    {
+      id: "ref.mode",
+      title: "Video cạnh sân khấu, chồng lên hình hoặc ẩn",
+      group,
+      run(m) {
+        if (m !== "side" && m !== "over" && m !== "off") return;
+        saved.mode = m;
+        keep();
+        draw();
+      },
+    },
+    {
+      id: "ref.diff",
+      title: "Hiệu số (khi Chồng)",
+      group,
+      run() {
+        saved.diff = !saved.diff;
+        keep();
+        draw();
+      },
+    },
+    { id: "ref.follow", title: "Video theo clip", group, run: () => setFollow(!follow) },
+    { id: "ref.match", title: "Khớp frame video với frame clip", group, run: () => match() },
+    { id: "ref.nudge", title: "Lệch video 1 frame", group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
+    { id: "ref.step", title: "Video lùi hoặc tới 1 frame", group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
+  );
   const ownOut = el("output");
   own.append(el("label", "", "Tua video"), scrub, ownOut);
   sync.append(back, fwd);

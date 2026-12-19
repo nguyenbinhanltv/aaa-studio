@@ -3,6 +3,7 @@
 // Plan: STUDIO_PLAN.md, loop 2.
 import * as T from "three";
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 
 /** One frame of the main scene pass. */
 interface Sample {
@@ -130,11 +131,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   scroll.className = "lab-scroll";
   scroll.append(table);
   pane.append(head, now, scroll, foot);
-  const button = (text: string, title: string, act: () => void) => {
-    const b = document.createElement("button");
+  /** A button in the drawer's head, as a command (Studio v2 L1). */
+  const button = (id: string, text: string, title: string, act: () => void) => {
+    commands.add({ id, title, group: "Hiệu năng", run: act });
+    const b = bind(document.createElement("button"), id);
     b.textContent = text;
     b.title = title;
-    b.onclick = act;
     head.append(b);
     return b;
   };

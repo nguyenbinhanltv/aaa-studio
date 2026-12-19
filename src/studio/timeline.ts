@@ -1,7 +1,7 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
-import { commands } from "./ui/commands";
+import { bind, commands } from "./ui/commands";
 const FPS = 30;
 
 export interface Clip {
@@ -80,7 +80,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       b.dataset.clip = c.name;
       b.append(el("span", "", c.label ?? c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
       b.classList.toggle("on", clip?.name === c.name);
-      b.onclick = () => pick(c);
+      bind(b, "clip.play", c.name);
       rows.append(b);
     }
   }
@@ -121,7 +121,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   ] as [number, string][]) {
     const b = el("button", "", text);
     b.dataset.speed = String(r);
-    b.onclick = () => setSpeed(r);
+    bind(b, "play.speed", r);
     speeds.append(b);
   }
   function setSpeed(r: number) {
@@ -174,22 +174,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     host.seek(t);
     sync();
   }
-  play.onclick = toggle;
-  back.onclick = () => step(-1);
-  fwd.onclick = () => step(1);
+  bind(play, "play.toggle");
+  bind(back, "time.back");
+  bind(fwd, "time.forward");
+  bind(loopB, "play.loop");
+  bind(stillB, "play.still");
   scrub.oninput = () => {
     if (!stopped) stop(true);
     seek(Number(scrub.value));
-  };
-  loopB.onclick = () => {
-    if (host.scene()) loopScene = !loopScene;
-    else loop = !loop;
-    sync();
-  };
-  stillB.onclick = () => {
-    still = !still;
-    host.inPlace(still);
-    sync();
   };
   host.inPlace(still);
   queueMicrotask(() => sync());
@@ -206,6 +198,38 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     { ...time, id: "time.end", title: "Frame cuối", keys: ["End"], run: () => (stop(true), seek(clip!.dur)) },
     { id: "clip.prev", title: "Clip trước", group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
     { id: "clip.next", title: "Clip sau", group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
+    {
+      id: "clip.play",
+      title: "Phát clip từ frame đầu",
+      group: time.group,
+      run(name) {
+        const c = host.clips().find((x) => x.name === name) ?? host.hidden(String(name));
+        if (c) pick(c);
+        return !!c;
+      },
+    },
+    { id: "play.speed", title: "Tốc độ 1x, ½, ¼", group: time.group, run: (r) => [1, 0.5, 0.25].includes(Number(r)) && setSpeed(Number(r)) },
+    {
+      id: "play.loop",
+      title: "Lặp lại clip",
+      group: time.group,
+      run() {
+        if (host.scene()) loopScene = !loopScene;
+        else loop = !loop;
+        sync();
+      },
+    },
+    {
+      id: "play.still",
+      title: "Giữ nhân vật đứng yên một chỗ",
+      group: time.group,
+      enabled: () => !host.scene(),
+      run() {
+        still = !still;
+        host.inPlace(still);
+        sync();
+      },
+    },
   );
 
   function sync() {

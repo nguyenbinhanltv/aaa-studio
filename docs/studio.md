@@ -16,6 +16,12 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - Nhân vật chọn trong cây mục; không còn phím số. **1 2 3**, **P** và **Ctrl+K** để dành cho sân thử, chụp ảnh và bảng lệnh sau này.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
+### Lệnh từ console (`__studio` bản 2)
+
+- `__studio.version` là `"2.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`.
+- `__studio.commands.list()` liệt kê mọi lệnh (id, tên, nhóm, phím, phạm vi); `__studio.commands.run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút trong Studio mang `data-cmd` là id lệnh của nó.
+- `__studio.ui.list()` cho id các ngăn (`tab:VFX`, `tab:Cảnh`…) và mục Lab (`dock:Rig`…); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`; `__studio.ui.viewport()` là phần khung hình không bị bảng che.
+
 ## Chọn mục (cây bên trái)
 
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
@@ -89,7 +95,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 
 ## Ngăn Cảnh và Âm thanh
 
-- **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
+- **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
   - **Phòng tập** mở chế độ điều khiển trực tiếp ngay trong trang này (xem phần Phòng tập).
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
 

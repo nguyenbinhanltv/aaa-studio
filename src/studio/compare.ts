@@ -3,6 +3,7 @@
 // so the same frame is compared. Baselines stay in this browser (IndexedDB), raw pixels, no compression noise.
 // Plan: STUDIO_PLAN.md, post-plan loop.
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
@@ -73,17 +74,23 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
   pane.append(pickRow, head, status, grid);
   const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
   let busy = false;
-  const button = (text: string, title: string, act: () => Promise<unknown>) => {
-    const b = document.createElement("button");
+  /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move. */
+  const button = (id: string, text: string, title: string, act: () => Promise<unknown>) => {
+    commands.add({
+      id,
+      title,
+      group: "So sánh",
+      run() {
+        if (busy || !pick.value) return;
+        busy = true;
+        return act()
+          .catch((e) => (status.textContent = String(e)))
+          .finally(() => (busy = false));
+      },
+    });
+    const b = bind(document.createElement("button"), id);
     b.textContent = text;
     b.title = title;
-    b.onclick = () => {
-      if (busy || !pick.value) return;
-      busy = true;
-      void act()
-        .catch((e) => (status.textContent = String(e)))
-        .finally(() => (busy = false));
-    };
     head.append(b);
   };
 
@@ -137,9 +144,9 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
     status.textContent = `${name(id)}: hai lần phát khác nhau ${(r.runs.changed * 100).toFixed(2)}% điểm ảnh (khung đứng yên tự đổi ${(floor * 100).toFixed(2)}%): ${r.runs.changed <= 2 * floor + 0.002 ? "giống nhau" : "không giống nhau"}.`;
     return r;
   }
-  button("Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", () => save(pick.value));
-  button("So với mốc", "Phát lại và so với mốc đã lưu", () => against(pick.value));
-  button("Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", () => twice(pick.value));
+  button("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", () => save(pick.value));
+  button("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", () => against(pick.value));
+  button("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", () => twice(pick.value));
 
   /** One row per step: baseline, now, and the difference (four times brighter). */
   function draw(rows: [Frame, Frame | null, Difference | null][]) {

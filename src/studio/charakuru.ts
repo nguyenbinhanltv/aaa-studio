@@ -2,6 +2,7 @@
 // Charakuru in the Studio (dev server only): the kit's own app, shown in a frame from its
 // own port, with the stage stopped behind it. The kit lives outside this repo and is never
 // changed or bundled; tools/vite-charakuru.ts finds and starts it. See docs/studio.md.
+import { bind, commands } from "./ui/commands";
 
 /** The tree's row: only where the dev server can start the kit. */
 export const CHARAKURU_ROW = import.meta.env.DEV
@@ -114,11 +115,16 @@ export function studioCharakuru(host: {
     }
   }
 
-  start.onclick = () => void run(() => call("start", true), "đang khởi động…");
-  stop.onclick = () => void run(() => call("stop", true));
-  folder.onclick = () => void fetch("/__charakuru/folder", { method: "POST", headers: { "X-Studio": "1" } });
-  tab.onclick = () => last?.url && open(last.url, "_blank");
-  close.onclick = () => host.leave();
+  // Studio v2 L1: the bar's buttons as commands.
+  const group = "Charakuru";
+  commands.add(
+    { id: "charakuru.start", title: start.title, group, run: () => run(() => call("start", true), "đang khởi động…") },
+    { id: "charakuru.stop", title: stop.title, group, run: () => run(() => call("stop", true)) },
+    { id: "charakuru.folder", title: "Mở thư mục dữ liệu", group, run: () => fetch("/__charakuru/folder", { method: "POST", headers: { "X-Studio": "1" } }) },
+    { id: "charakuru.tab", title: "Mở Charakuru trong tab riêng", group, run: () => last?.url && open(last.url, "_blank") },
+    { id: "charakuru.close", title: close.title, group, run: () => host.leave() },
+  );
+  for (const [b, id] of [[start, "start"], [stop, "stop"], [folder, "folder"], [tab, "tab"], [close, "close"]] as const) bind(b, "charakuru." + id);
 
   return {
     root,

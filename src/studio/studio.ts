@@ -26,7 +26,8 @@ import { studioMeasure } from "./measure";
 import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
-import { commands } from "./ui/commands";
+import { bind, commands } from "./ui/commands";
+import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 
 /** What src/main.ts hands the studio. */
@@ -274,7 +275,7 @@ export function mount(host: StudioHost) {
   const helpButton = document.getElementById("help") as HTMLButtonElement;
   helpButton.title = "Hướng dẫn studio (?)";
   helpButton.setAttribute("aria-label", "Hướng dẫn studio");
-  helpButton.onclick = () => guide.toggle();
+  bind(helpButton, "guide.toggle");
 
   // ---- Shell ----------------------------------------------------------------
   const shell = el("div");
@@ -310,19 +311,13 @@ export function mount(host: StudioHost) {
   for (const [s, label] of shots) {
     const b = el("button", "", label);
     b.dataset.shot = s;
-    b.onclick = () => {
-      cam.setShot(s);
-      sync();
-    };
+    bind(b, "camera.shot", s);
     shotButtons.set(s, b);
     bar.append(b);
   }
   const spin = el("button", "", "⟳ Xoay");
   spin.dataset.act = "spin";
-  spin.onclick = () => {
-    cam.spin = !cam.spin;
-    sync();
-  };
+  bind(spin, "camera.spin");
   bar.append(spin);
 
   // Right-hand drawers. The old panel's sections move in whole, so their ids
@@ -338,8 +333,9 @@ export function mount(host: StudioHost) {
       p = el("section");
     p.dataset.pane = name;
     p.hidden = true;
-    t.onclick = () => show(open === name ? "" : name);
+    bind(t, "ui.toggle", "tab:" + name);
     t.dataset.tab = name;
+    t.dataset.ui = "tab:" + name;
     tabs.append(t);
     body.append(p);
     panes.set(name, p);
@@ -369,7 +365,7 @@ export function mount(host: StudioHost) {
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
   const atlas = el("button", "", "00GameDevs ↗");
   atlas.title = "Mở thư viện VFX 00GameDevs trong tab riêng";
-  atlas.onclick = () => window.open("/studio/00gamedevs.html", "_blank", "noopener");
+  bind(atlas, "vfx.atlas");
   fxHead.append(again, target, atlas);
   fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
@@ -381,15 +377,15 @@ export function mount(host: StudioHost) {
   for (const [b, label] of backdrops) {
     const n = el("button", "", label);
     n.dataset.backdrop = b;
-    n.onclick = () => {
-      setBackdrop(b);
-    };
+    bind(n, "scene.backdrop", b);
     backdrop.append(n);
   }
   scene.append(backdrop);
   const look = el("div", "chips");
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
+  // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too.
+  move(scene, ["display"]);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
   // need the arena: they live here. Its cutscene buttons are items in the tree.
   const fight = el("div", "st-fight");
@@ -398,7 +394,7 @@ export function mount(host: StudioHost) {
   const practiceButton = el("button", "", "Phòng tập");
   practiceButton.dataset.act = "practice";
   practiceButton.title = "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại";
-  practiceButton.onclick = () => void practiceApi.enter();
+  bind(practiceButton, "practice.enter");
   scene.append(practiceButton, fight);
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
@@ -409,16 +405,23 @@ export function mount(host: StudioHost) {
   const lab = pane("Lab"),
     labTabs = el("div", "chips lab-tabs");
   lab.append(labTabs);
+  // Each section's opener, by name (__studio.ui "dock:<name>").
+  const docks = new Map<string, () => void>();
+  let dockOn = "";
   function labSection(name: string) {
     const b = el("button", "", name),
       s = el("div", "lab-section");
     b.dataset.lab = name;
+    b.dataset.ui = "dock:" + name;
     s.hidden = !!labTabs.children.length;
+    if (!s.hidden) dockOn = name;
     b.classList.toggle("on", !s.hidden);
-    b.onclick = () => {
+    docks.set(name, () => {
+      dockOn = name;
       for (const n of labTabs.children) (n as HTMLElement).classList.toggle("on", n === b);
       for (const n of lab.querySelectorAll<HTMLElement>(":scope > .lab-section")) n.hidden = n !== s;
-    };
+    });
+    bind(b, "ui.show", "dock:" + name);
     labTabs.append(b);
     lab.append(s);
     return s;
@@ -458,7 +461,7 @@ export function mount(host: StudioHost) {
     dark: () => stage.mode === "arena",
     goDark: () => setBackdrop("arena"),
   });
-  for (const n of audio.querySelectorAll("details")) n.open = true;
+  for (const n of [...audio.querySelectorAll("details"), document.getElementById("display")]) if (n instanceof HTMLDetailsElement) n.open = true;
   body.hidden = true;
 
   const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
@@ -711,7 +714,7 @@ export function mount(host: StudioHost) {
     return perf.costs.slice(0, list.length).reverse();
   }
   let measuring = false;
-  perf.button("▶ Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
+  perf.button("perf.measureAll", "▶ Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
@@ -742,8 +745,8 @@ export function mount(host: StudioHost) {
     },
     twice: replayCheck,
   });
-  perf.button("Xóa", "Xóa bảng số đo", () => perf.clear());
-  perf.button("Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
+  perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
+  perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
@@ -753,10 +756,7 @@ export function mount(host: StudioHost) {
       b.dataset.fx = f.id;
       b.append(el("span", "", f.name), how);
       row.classList.toggle("on", lastFx === f);
-      b.onclick = () => {
-        looped = null;
-        runFx(f);
-      };
+      bind(b, "fx.play", f.id);
       row.append(b);
       if (!weaponOf()) {
         for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {
@@ -766,10 +766,7 @@ export function mount(host: StudioHost) {
           s.title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
           s.setAttribute("aria-label", `${f.name}: ${s.title}`);
           s.setAttribute("aria-pressed", String(on));
-          s.onclick = () => {
-            tl?.setSpeed(on ? 1 : r);
-            runFx(f);
-          };
+          bind(s, "fx.slow", { id: f.id, rate: r });
           row.append(s);
         }
         const l = el("button", "st-mini", "⟲");
@@ -777,12 +774,7 @@ export function mount(host: StudioHost) {
         l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
         l.setAttribute("aria-label", `${f.name}: ${l.title}`);
         l.setAttribute("aria-pressed", String(looped === f));
-        l.onclick = () => {
-          const on = looped !== f;
-          looped = on ? f : null;
-          if (on) runFx(f);
-          else drawFx();
-        };
+        bind(l, "fx.loop", f.id);
         row.append(l);
       }
       fxList.append(row);
@@ -793,12 +785,8 @@ export function mount(host: StudioHost) {
     target.classList.toggle("on", dummyOn);
     target.disabled = isBoss() || !!weaponOf() || !!sceneOf();
   }
-  again.onclick = () => lastFx && runFx(lastFx);
-  target.onclick = () => {
-    wanted = !dummyOn;
-    setDummy(wanted);
-    drawFx();
-  };
+  bind(again, "fx.again");
+  bind(target, "fx.dummy");
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -974,11 +962,11 @@ export function mount(host: StudioHost) {
     () => tabs.querySelector('[data-tab="Ghi chú"]'),
   );
   frozenAt = 0;
-  noteButton.onclick = () => void notes.open();
+  bind(noteButton, "notes.open");
 
   // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
   // Its code loads on the first enter, never before.
-  let practiceRun: Promise<{ enter(): void; leave(): void }> | null = null;
+  let practiceRun: Promise<{ enter(): void; leave(): void; face(kind: "dummy" | "tacet" | "fox"): void }> | null = null;
   const practiceLoad = () =>
     (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
       m.practice({
@@ -1012,15 +1000,138 @@ export function mount(host: StudioHost) {
     },
   };
 
+  // ---- Commands (Studio v2 L1) -------------------------------------------------
+  // Every button of the shell runs one of these (data-cmd); the timeline, notes and Lab tools add their own.
+  // The game's own controls moved in by id keep src/main.ts's handlers: their commands press them.
+  const fxById = (id: unknown) => fxOf().find((f) => f.id === id);
+  const panel = (id: string): ["tab" | "dock", string] | null => {
+    const m = /^(tab|dock):(.+)$/.exec(id);
+    if (m) return (m[1] === "tab" ? panes : docks).has(m[2]) ? [m[1] as "tab" | "dock", m[2]] : null;
+    return panes.has(id) ? ["tab", id] : docks.has(id) ? ["dock", id] : null;
+  };
+  const openPanel = (id: string) => {
+    const p = panel(id);
+    if (!p) throw new Error("no such panel: " + id);
+    if (p[0] === "tab") {
+      if (open !== p[1]) show(p[1]);
+    } else {
+      if (open !== "Lab") show("Lab");
+      docks.get(p[1])!();
+    }
+  };
+  const game: [id: string, cmd: string][] = [
+    ["test", "fight.test"],
+    ["reset", "fight.reset"],
+    ["theme", "palette.next"],
+    ["mapQuality", "scene.quality"],
+    ["mapBloom", "scene.bloom"],
+    ["audioMuteBtn", "audio.mixMute"],
+    ["reduceFlash", "scene.reduceFlash"],
+    ["mute", "audio.mute"],
+  ];
+  for (const [id, cmd] of game) {
+    const n = document.getElementById(id);
+    if (n) n.dataset.cmd = cmd;
+  }
+  for (const n of document.querySelectorAll<HTMLElement>("#bossPick [data-boss]")) n.dataset.cmd = "fight.boss";
+  commands.add(
+    { id: "camera.shot", title: "Góc máy: toàn thân, chân dung, phía sau", group: "Camera", enabled: () => !sceneOf(), run: (s) => (cam.setShot(s as Shot), sync()) },
+    { id: "camera.spin", title: "Tự quay vòng", group: "Camera", enabled: () => !sceneOf(), run: () => ((cam.spin = !cam.spin), sync()) },
+    { id: "ui.show", title: "Mở ngăn hoặc mục Lab", group: "Điều hướng", run: (id) => openPanel(String(id)) },
+    {
+      id: "ui.toggle",
+      title: "Mở hoặc đóng ngăn",
+      group: "Điều hướng",
+      run(id) {
+        const p = panel(String(id));
+        if (!p) throw new Error("no such panel: " + id);
+        if (p[0] === "tab") show(open === p[1] ? "" : p[1]);
+        else if (open === "Lab" && dockOn === p[1]) show("");
+        else openPanel(String(id));
+      },
+    },
+    {
+      id: "fx.play",
+      title: "Phát chiêu",
+      group: "VFX",
+      run(id) {
+        const f = fxById(id);
+        if (!f) return false;
+        looped = null;
+        runFx(f);
+        return true;
+      },
+    },
+    {
+      id: "fx.slow",
+      title: "Phát chậm chiêu (½, ¼), bấm lần nữa để về 1x",
+      group: "VFX",
+      enabled: () => !weaponOf(),
+      run(a) {
+        const { id, rate } = a as { id: string; rate: number },
+          f = fxById(id);
+        if (!f) return;
+        tl?.setSpeed(lastFx === f && tl.speed === rate ? 1 : rate);
+        runFx(f);
+      },
+    },
+    {
+      id: "fx.loop",
+      title: "Lặp chiêu liên tục, hoặc thôi lặp",
+      group: "VFX",
+      enabled: () => !weaponOf(),
+      run(id) {
+        const f = fxById(id);
+        if (!f) return;
+        const on = looped !== f;
+        looped = on ? f : null;
+        if (on) runFx(f);
+        else drawFx();
+      },
+    },
+    { id: "fx.again", title: "Phát lại chiêu vừa xem", group: "VFX", enabled: () => !!lastFx && fxOf().includes(lastFx), run: () => lastFx && runFx(lastFx) },
+    {
+      id: "fx.dummy",
+      title: "Đặt hoặc cất hình nộm",
+      group: "VFX",
+      enabled: () => !isBoss() && !weaponOf() && !sceneOf(),
+      run() {
+        wanted = !dummyOn;
+        setDummy(wanted);
+        drawFx();
+      },
+    },
+    { id: "vfx.atlas", title: "Mở thư viện VFX 00GameDevs trong tab riêng", group: "VFX", run: () => window.open("/studio/00gamedevs.html", "_blank", "noopener") },
+    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && setBackdrop(b) },
+    { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
+    { id: "practice.opponent", title: "Chọn đối thủ trong Phòng tập", group: "Phòng tập", run: (kind) => practiceLoad().then((p) => p.face(kind as "dummy" | "tacet" | "fox")) },
+    { id: "fight.test", title: "Cho boss đánh", group: "Cảnh", run: () => press("test") },
+    { id: "fight.reset", title: "Đặt lại trận đấu", group: "Cảnh", run: () => press("reset") },
+    { id: "fight.boss", title: "Chọn boss của trận", group: "Cảnh", run: (b) => document.querySelector<HTMLElement>(`#bossPick [data-boss="${b}"]`)?.click() },
+    { id: "scene.quality", title: "Đổi độ phân giải khung hình", group: "Cảnh", run: () => press("mapQuality") },
+    { id: "scene.bloom", title: "Bật hoặc tắt Bloom", group: "Cảnh", run: () => press("mapBloom") },
+    {
+      id: "scene.reduceFlash",
+      title: "Giảm chớp",
+      group: "Cảnh",
+      run(on) {
+        const box = document.getElementById("reduceFlash") as HTMLInputElement | null;
+        if (box && (typeof on !== "boolean" || on !== box.checked)) box.click();
+        return box?.checked;
+      },
+    },
+    { id: "audio.mixMute", title: "Tắt hoặc bật tiếng (bảng âm lượng)", group: "Âm thanh", run: () => press("audioMuteBtn") },
+  );
+
   // The studio opens on a bare stage with Rin.
   stage.set("studio");
   host.solo(true);
   const first = new URLSearchParams(location.search).get("item") as ItemId | null;
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
   if (new URLSearchParams(location.search).has("practice")) void practiceApi.enter();
-  // For tests and tools.
+  // For tests and tools: version 1 as before (tests/contracts/studio-api-v1.json), plus version 2 (src/studio/api.ts).
   Object.assign(window, {
-    __studio: {
+    __studio: studioApi({
       choose: (id: ItemId) => choose(ITEMS.find((i) => i.id === id)!),
       shot: (s: Shot) => (cam.setShot(s), sync()),
       backdrop: (b: Backdrop) => setBackdrop(b),
@@ -1067,6 +1178,12 @@ export function mount(host: StudioHost) {
         cam: cam.state(),
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
       }),
-    },
+    }, {
+      show: (id) => commands.run("ui.show", id).then(() => undefined),
+      toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
+      has: (id) => !!panel(id),
+      list: () => [...[...panes.keys()].map((n) => "tab:" + n), ...[...docks.keys()].map((n) => "dock:" + n)],
+      viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
+    }),
   });
 }
