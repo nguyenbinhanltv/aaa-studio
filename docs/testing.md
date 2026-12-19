@@ -57,6 +57,8 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/v
 | `node tools/test/probe-load.mjs work/<name>` | Failed requests and console errors while loading |
 | `node tools/test/probe-frame.mjs [devUrl]` | Programs linked mid-fight (should be 0), texture uploads per frame |
 | `node tools/test/profile.mjs [devUrl]` | CPU time per frame by file and function |
+| `node tools/studio/golden.mjs work/<name> [--compare work/<old>]` | Golden frames for the loops that must not change behaviour (G7, G8, G10): every Studio move in fixed steps and two seek points per cutscene, written to `work/<name>/golden/`; with `--compare`, the share of changed pixels per frame, exit 1 above 2 % (or above twice the frame's own noise when the old build was compared with itself first; see `docs/main-carve-inventory.md` section 9). Run inside `tools/test/locked.sh`; not in the gate |
+| `node tools/studio/main-inventory.mjs [--statements]` | The sections of `src/main.ts`, what each reads and writes from the others, and where the plan moves it (`docs/main-carve-inventory.md`) |
 | `node tools/probe.mjs`, `node tools/trace.mjs` | Frame times per action; a Chrome trace of one key press. Both read `dist/` |
 
 ## URL switches
