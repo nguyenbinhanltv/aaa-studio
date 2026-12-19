@@ -1,8 +1,9 @@
-// Does the game compile a shader the first time a move is played? The game at / (Xiao alone, no Studio), on a build,
-// headless and muted: after loading, each move of a fixed script is played once and the shader programs linked
-// during it are counted, with the shader names. The rule (docs/architecture.md) is 0.
-// Then, report only (Studio v2 G5): Rin's 9 moves on /?studio&teamQA.
-//   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one of Xiao's moves links a program
+// Does the fight compile a shader the first time a move is played? In the Studio's Phòng tập on a build, headless and
+// muted: after loading, each move of a fixed script is played once and the shader programs linked during it are
+// counted, with the shader names. The rule (docs/architecture.md) is 0.
+// Xiao's 7 moves on /?practice&teamQA&item=qing (Xiao alone, as the old game page was), then Rin's 9 moves on
+// /?practice&teamQA (a gate since Studio v2 G6: G5 and A1 read 0 for all nine).
+//   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one move links a program
 import { chromium } from 'playwright-core'
 
 const outDir = process.argv[2] || process.env.DIST || 'dist'
@@ -23,8 +24,9 @@ try {
       return src.call(this, sh, code)
     }
   })
-  await page.goto(server.resolvedUrls.local[0] + '?story=0')
+  await page.goto(server.resolvedUrls.local[0] + '?practice&teamQA&item=qing')
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await page.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 60000 })
   await page.waitForTimeout(2000)
   const click = async (n = 1, gap = 320) => { for (let i = 0; i < n; i++) { await page.mouse.click(683, 384); await page.waitForTimeout(gap) } }
   const key = async (k, wait) => { await page.keyboard.press(k); await page.waitForTimeout(wait) }
@@ -50,12 +52,13 @@ try {
   }
   console.log(`${rows.length} moves, ${failed} linked a program mid-fight`)
 
-  // Studio v2 G5, report only (the exit code stays Xiao's): Rin's 9 moves on /?studio&teamQA, where she is loaded and the
-  // fight keys work as in the game. F counts as played even when Thực is not full; R2 is R again once its cooldown is over.
+  // Rin's 9 moves on /?practice&teamQA, where she is loaded and the Phòng tập hands the fight keys over.
+  // F counts as played even when Thực is not full; R2 is R again once its cooldown is over.
   // The same page, so the program counter above is installed again on the new document.
   const rin = page
-  await rin.goto(server.resolvedUrls.local[0] + '?studio&teamQA&story=0')
+  await rin.goto(server.resolvedUrls.local[0] + '?practice&teamQA')
   await rin.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await rin.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 60000 })
   await rin.waitForTimeout(2000)
   const team = () => rin.evaluate(() => JSON.parse(document.querySelector('canvas').dataset.team || '{}'))
   if ((await team()).active !== 0) {
@@ -84,7 +87,9 @@ try {
     if (links.length) rinLinked++
     console.log(`${links.length ? 'link' : 'ok  '} Rin · ${name.padEnd(30)} ${links.length / 2} programs ${links.length ? [...new Set(links)].join(', ') : ''}`)
   }
-  console.log(`Rin (report only, fighter ${(await team()).active === 0 ? "Rin" : "not Rin"}): ${rinScript.length} moves, ${rinLinked} linked a program mid-fight`)
+  const rinOnStage = (await team()).active === 0
+  console.log(`Rin (fighter ${rinOnStage ? "Rin" : "not Rin"}): ${rinScript.length} moves, ${rinLinked} linked a program mid-fight`)
+  if (rinLinked || !rinOnStage) failed++
   if (errors.length) { console.log('page errors:', errors); failed++ }
 } finally {
   await browser.close()

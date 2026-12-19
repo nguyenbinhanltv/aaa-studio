@@ -56,23 +56,10 @@ const shot = async (page, name) => {
 }
 
 try {
-  // ---- The game at / ----
-  {
-    const page = await open('?story=0')
-    const state = () => page.evaluate(() => ({ theme: document.querySelector('#theme span').textContent, test: document.querySelector('#test').classList.contains('on'), scene: document.querySelector('canvas').dataset.scene || '' }))
-    assert.deepEqual(page.chunks, [], 'the game loads studio code')
-    assert(!(await seen(page, '#panel')) && !(await seen(page, '#studio')), 'the game shows a dev panel')
-    const before = await state()
-    for (const k of ['c', 't', 'b', '3', '4', 'Shift+Digit2', 'Shift+Digit3']) { await page.keyboard.press(k); await page.waitForTimeout(150) }
-    await page.waitForTimeout(600)
-    assert.deepEqual(await state(), before, 'a dev key works in the game')
-    await page.keyboard.press('h'); await page.waitForTimeout(150)
-    assert(await seen(page, '#controls'), 'H does not open the field manual in the game')
-    await page.close()
-  }
+  // ---- The test hook ?qa: the bare fight, no Studio (/ is the Studio since Studio v2 G6: tests/no-game.mjs) ----
   {
     const page = await open('?story=0&qa')
-    for (const s of ['#panel', '#qingKit summary', '#inspector summary']) assert(await seen(page, s), '?qa lost ' + s)
+    for (const s of ['#panel', '#qingKit summary', '#audioMix summary']) assert(await seen(page, s), '?qa lost ' + s)
     assert.deepEqual(page.chunks, [], '?qa loads studio code')
     await page.close()
   }

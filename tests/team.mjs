@@ -183,6 +183,7 @@ try {
   // Studio v2 G6: the fight is the Studio's Phòng tập, entered at once (?practice): keys and mouse go to the fight.
   await page.goto(server.resolvedUrls.local[0] + '?practice&teamQA')
   await page.waitForSelector('canvas[data-ready]', { timeout: 60000 })
+  await page.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 60000 })
   await wait(610)
   await page.evaluate(() => {
     window.ms = []

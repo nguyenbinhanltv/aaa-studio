@@ -34,7 +34,6 @@ import {
   colors,
   draw,
   notice,
-  speaker,
   $,
   type Key,
 } from "./ui";
@@ -42,8 +41,6 @@ import {
   ALL_COMBAT_AUDIO_SLOTS,
   combatAudio,
   dilate,
-  mute,
-  muted,
   playSlot,
   quiet,
   sound,
@@ -62,21 +59,21 @@ import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
 import { lightRig } from "./core/lights";
+import { audioUi } from "./core/audio-ui";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
   FLOOR = 0.38;
 async function start() {
-  // Rin is on stage where the dev tools are: the Studio (/studio, ?studio) and the test hooks (?qa, ?teamQA).
-  // The game itself is Qingxiao's alone, and never downloads Rin's model or effects.
-  // The Studio opened on one of Qingxiao's own items (?item=qing, her weapons) leaves Rin out too; choosing
-  // a Rin item opens the page again with her (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
-  const devPage =
-    /^\/studio(\/|$)/.test(location.pathname) ||
-    ["studio", "qa", "teamQA"].some((k) => new URLSearchParams(location.search).has(k));
-  const withRin =
-    devPage &&
-    !(/^\/studio(\/|$)/.test(location.pathname) && ["qing", "w:jian", "w:heaven"].includes(new URLSearchParams(location.search).get("item") ?? ""));
+  // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
+  // with its free keys. ?story=0 is accepted and ignored. Rin is on stage unless the page opened on one of
+  // Qingxiao's own items (?item=qing, her weapons); choosing a Rin item then opens the page again with her
+  // (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
+  const query = new URLSearchParams(location.search);
+  const studioPage = !query.has("qa");
+  const withRin = !["qing", "w:jian", "w:heaven"].includes(query.get("item") ?? "");
+  // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
+  const audio = audioUi();
   const baking = warmAudio();
   const {
     distortion,
@@ -268,15 +265,6 @@ async function start() {
   const gameView = { eye, look: focus, fov: 52 };
   // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
   // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
-  const query = new URLSearchParams(location.search);
-  // studio-1: /studio (or ?studio) is the character studio, where the dev panel
-  // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
-  const studioPage = /^\/studio(\/|$)/.test(location.pathname),
-    studio = studioPage || query.has("studio"),
-    devTools = devPage;
-  document.documentElement.classList.toggle("studio", studio);
-  document.documentElement.classList.toggle("solo", !withRin);
-  document.documentElement.classList.toggle("dev-tools", devTools);
   // The Studio's hold on the fight (plan D3): everything src/studio/ sets through StudioHost (built at studio-2
   // below) lives in this one object, and the fight reads it only through the four studio hooks after it.
   const studioCtl = {
@@ -688,76 +676,10 @@ async function start() {
     colors();
   };
   colors();
-  $("mute").onclick = () => {
-    mute();
-    speaker(muted);
-  };
-  // Display: "Giảm chớp" halves the white area and screen flashes (saved per origin).
-  const DISPLAY_KEY = "vesper_display_v1";
-  const display = { reduceFlash: false };
-  try {
-    Object.assign(display, JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "{}"));
-  } catch {}
-  const reduceBox = document.getElementById("reduceFlash") as HTMLInputElement | null;
-  if (reduceBox) {
-    reduceBox.checked = display.reduceFlash;
-    reduceBox.onchange = () => {
-      display.reduceFlash = reduceBox.checked;
-      localStorage.setItem(DISPLAY_KEY, JSON.stringify(display));
-    };
-  }
-  // At most 3 strong flashes a second, whatever asks for them (impact frames or the Rin04 stage).
-  const flashTimes: number[] = [];
+  // At most 3 strong flashes a second (audio.allowFlash): a strong stage flash counts once, as it starts.
   let stageFlashOn = false;
-  function allowFlash(now: number) {
-    while (flashTimes.length && now - flashTimes[0] > 1) flashTimes.shift();
-    if (flashTimes.length >= 3) return false;
-    flashTimes.push(now);
-    return true;
-  }
   const stageScreen = { dim: 1, flash: [0, 0, 0] as [number, number, number], invert: 0, blur: 0, at: [0.5, 0.5] as [number, number] };
   const blurAtScreen = new V();
-  // Audio Mix HUD sliders + dirty-checked status badge (persisted via localStorage).
-  const volMaster = $("volMaster") as HTMLInputElement;
-  const volSfx = $("volSfx") as HTMLInputElement;
-  const volMasterVal = $("volMasterVal");
-  const volSfxVal = $("volSfxVal");
-  const audioMuteBtn = $("audioMuteBtn");
-  const audioMeta = $("audioMeta");
-  let lastAudioSummary = "";
-  let lastAudioMuted = !muted;
-  combatAudio.subscribe((st, info) => {
-    const mPct = Math.round(st.master * 100);
-    const sPct = Math.round(st.sfx * 100);
-    if (volMaster.value !== String(mPct)) volMaster.value = String(mPct);
-    if (volSfx.value !== String(sPct)) volSfx.value = String(sPct);
-    const mTxt = mPct + "%";
-    const sTxt = sPct + "%";
-    if (volMasterVal.textContent !== mTxt) volMasterVal.textContent = mTxt;
-    if (volSfxVal.textContent !== sTxt) volSfxVal.textContent = sTxt;
-    if (lastAudioMuted !== st.muted) {
-      lastAudioMuted = st.muted;
-      speaker(st.muted);
-      audioMuteBtn.textContent = st.muted ? "Unmute Audio" : "Mute Audio";
-    }
-    const summary = `${info.mode} · ${info.slotCount} slots`;
-    if (summary !== lastAudioSummary) {
-      lastAudioSummary = summary;
-      audioMeta.textContent = summary;
-    }
-  });
-  volMaster.oninput = () => {
-    unlock();
-    combatAudio.setVolume("master", Number(volMaster.value) / 100);
-  };
-  volSfx.oninput = () => {
-    unlock();
-    combatAudio.setVolume("sfx", Number(volSfx.value) / 100);
-  };
-  audioMuteBtn.onclick = () => {
-    mute();
-    if (!muted) playSlot("sfx_ui_click_confirm", 1.04, 0.72);
-  };
   $("panel").addEventListener("click", (e) => {
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest("button") && targetEl.closest("button")?.id !== "audioMuteBtn") {
@@ -1131,15 +1053,16 @@ async function start() {
           .add(target),
       );
   }
-  // Studio v2 G5: on the Studio page the fight has the keyboard and the mouse only while the Phòng tập has
-  // captured them (src/studio/arenas/mode.ts); outside, only M (mute) and C (palette) reach it.
+  // Studio v2 G5, G6: on the Studio the fight has the keyboard and the mouse only while the Phòng tập has captured
+  // them (src/studio/arenas/mode.ts); M and C are the Studio's commands there (src/studio/ui/keymap.ts). The ?qa
+  // test page keeps every key free.
   const uncaptured = () => studioPage && !control.captured;
   control.on(() => {
     keys.clear();
     dragging = held = false;
   });
   window.addEventListener("keydown", (e) => {
-    if (uncaptured() && e.code !== "KeyM" && e.code !== "KeyC") return;
+    if (uncaptured()) return;
     if (e.code === "Tab") e.preventDefault();
     unlock();
     keys.add(e.code);
@@ -1164,15 +1087,15 @@ async function start() {
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
-    // studio-1: practice attacks, inspector and reset are dev keys. The cutscenes are Studio items (G3).
-    if (devTools && e.code === "KeyT") toggleTest();
-    if (devTools && e.code === "KeyI") inspect();
-    if (devTools && e.code === "KeyX") reset();
+    // Practice attacks and reset. The cutscenes are Studio items (G3).
+    if (e.code === "KeyT") toggleTest();
+    if (e.code === "KeyI") inspect();
+    if (e.code === "KeyX") reset();
     if(e.code==='Digit1')swap(0)
     if (e.code === "Digit2" && !e.shiftKey) swap(1);
     if(e.code==='Space'&&squad.active===1&&!S.paused&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
     if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
-    if (devTools && e.code === "KeyC") $("theme").click();
+    if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1552,37 +1475,37 @@ async function start() {
     });
     expression.advance(squad.active===1?dt:real,target,1.59,
       S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:S.duration>0))
-    party.visual(dt, real, S.echoTime, display.reduceFlash);
+    party.visual(dt, real, S.echoTime, audio.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
     if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
     view(real, p, dt);
-    party.lens(display.reduceFlash)
+    party.lens(audio.reduceFlash)
     {
       // Rin04 stage: what the effects need from the fight, then the screen layer they ask for.
       const st = native.stage;
       st.ctx.foe.copy(target).setY(1.0);
       st.ctx.landed = S.landed;
-      st.ctx.reduceFlash = display.reduceFlash;
+      st.ctx.reduceFlash = audio.reduceFlash;
       st.ctx.base = hero.rotation.y - spin;
       st.ctx.staged = staged.has(S.state);
       native.present(camera);
       const sv = st.view,
         now = performance.now() / 1000;
-      let fl = sv.flash * (display.reduceFlash ? 0.5 : 1);
+      let fl = sv.flash * (audio.reduceFlash ? 0.5 : 1);
       const strong = fl > 0.35;
-      if (strong && !stageFlashOn && !allowFlash(now)) fl = 0.35;
+      if (strong && !stageFlashOn && !audio.allowFlash(now)) fl = 0.35;
       stageFlashOn = strong;
       stageScreen.dim = sv.dim;
       if (party.ultimate && !cut.active) {
         const t = party.action!.t
         const fold = smooth(t, 1.95, 2.076) * (1 - smooth(t, 2.076, 2.136))
-        stageScreen.dim *= 1 - (display.reduceFlash ? .26 : .74) * fold
+        stageScreen.dim *= 1 - (audio.reduceFlash ? .26 : .74) * fold
       }
       stageScreen.flash = [fl * sv.flashC[0], fl * sv.flashC[1], fl * sv.flashC[2]];
-      stageScreen.invert = sv.invert * (display.reduceFlash ? 0.5 : 1);
+      stageScreen.invert = sv.invert * (audio.reduceFlash ? 0.5 : 1);
       stageScreen.blur = sv.blur;
       if (sv.blurAt) {
         blurAtScreen.copy(sv.blurAt).project(camera);
@@ -1643,8 +1566,8 @@ async function start() {
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
     if (S.flash > 0 && !flashFrame) {
-      if (!allowFlash(performance.now() / 1000)) S.flash = 0;
-      else if (display.reduceFlash) S.flash = Math.min(S.flash, 1);
+      if (!audio.allowFlash(performance.now() / 1000)) S.flash = 0;
+      else if (audio.reduceFlash) S.flash = Math.min(S.flash, 1);
     }
     flashFrame = S.flash > 0;
     if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);

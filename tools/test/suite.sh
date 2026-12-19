@@ -40,7 +40,7 @@ run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 run node tests/vfx-job.mjs
-for t in smoke team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
+for t in no-game team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
 run node tools/studio/load-budget.mjs "$DIST"
 run node tests/studio-ui.mjs "$DIST" baseline
 run node tests/studio-ui.mjs "$DIST" keys

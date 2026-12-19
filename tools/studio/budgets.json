@@ -40,7 +40,7 @@
     "public/assets/vfx/vfx_meshes.glb": { "kind": "vfx", "maxBytes": 786432, "maxTriangles": 24000 }
   },
   "load": {
-    "_about": "Budgets for tools/studio/load-budget.mjs (Studio v2 G9a): bytes and files each page fetches until it is ready, cold cache, no throttling. `files` is exact: a file not in the list fails the gate, a file no longer loaded is reported; `forbid` fails outright (plan D1: the game and the Studio opened on Qingxiao fetch nothing of Rin's). `maxBytes` is `bytes` plus `headroom`. Rewrite with `--write` after a change that is meant to load more or less.",
+    "_about": "Budgets for tools/studio/load-budget.mjs (Studio v2 G9a): bytes and files each page fetches until it is ready, cold cache, no throttling. `files` is exact: a file not in the list fails the gate, a file no longer loaded is reported; `forbid` fails outright (plan D1: the Studio opened on Qingxiao, `/?item=qing`, fetches nothing of Rin's). `maxBytes` is `bytes` plus `headroom`. Rewrite with `--write` after a change that is meant to load more or less.",
     "measured": "2026-12-19",
     "headroom": 0.1,
     "pages": {
@@ -48,7 +48,6 @@
         "bytes": 46307767,
         "maxBytes": 50938544,
         "byType": { "css": 4866, "html": 2861, "image": 4492101, "js": 412131, "json": 34427, "model": 41361381 },
-        "forbid": ["/assets/Rin04-[hash].glb", "/assets/keys-[hash].bin", "/assets/v2-[hash].json"],
         "files": [
           "/",
           "/assets/boss_fox/boss_fox.glb",
@@ -155,7 +154,7 @@
           "/studio"
         ]
       },
-      "/studio?item=qing": {
+      "/?item=qing": {
         "bytes": 46351163,
         "maxBytes": 50986280,
         "byType": { "api": 185, "css": 9083, "html": 2907, "image": 4492101, "js": 451079, "json": 34427, "model": 41361381 },
