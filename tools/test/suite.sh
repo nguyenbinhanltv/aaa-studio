@@ -39,6 +39,7 @@ run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, 
 run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
+run node tests/vfx-job.mjs
 for t in smoke team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
 run node tests/studio-ui.mjs "$DIST" baseline
 run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources

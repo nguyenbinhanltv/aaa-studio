@@ -149,3 +149,13 @@ Charakuru 2.0.0 là app làm avatar VRM 1.0 từ một ảnh. Studio chỉ **kh�
 - **Làm lời nhờ cho agent:** app copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit** (`D:\METAGRIT\charakuru`), không phải dự án này, rồi dán. Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig.
 - **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs` so từng file với RELEASE-MANIFEST.json (danh sách sha256) của kit. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`, nên hai file đó hiện là "missing".
 - Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs` kiểm rằng trang web khác mở trong trình duyệt không gọi được endpoint của Charakuru và ghi chú.
+
+## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
+
+`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ vòng V5 và vỏ L4; hôm nay gọi thẳng điểm cuối.
+
+- `POST /__studio/vfx/job` với `{"tool": "audit", "args": [".agents/skills/aaa-combat-vfx/assets/trace.json"]}`: `args` là dòng lệnh của script, dạng mảng chuỗi. Mỗi lúc một job; job thứ hai khi job đầu còn chạy nhận 409.
+- Tham số được kiểm trước khi chạy (sai thì 400): chỉ các cờ script ghi trong phần Usage, không cờ nào hai lần; số được đọc lại thành số; nhân vật và chiêu của `capture` phải là khóa trong `.agents/skills/aaa-combat-vfx/assets/capture.json` (không nhận `--config`, `--port`); đường ghi (`--out`, `--dir` của `compare`) phải nằm dưới `work/vfx-ref/`, đường tương đối tính từ đó; đường đọc phải là file có thật trong dự án.
+- `capture` và `measure` giữ `work/.perf-lock` như `tools/test/locked.sh` (cùng file, nội dung `studio-vfx <pid> <ngày giờ>`), nhưng không chờ: khóa đang có thì trả 409 ngay kèm nội dung khóa và không chạy gì. Xong job chỉ xóa khóa nếu còn là của mình. `compare` và `audit` chạy không khóa.
+- `GET /__studio/vfx/job`: `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` và 200 dòng log cuối.
+- Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`.
