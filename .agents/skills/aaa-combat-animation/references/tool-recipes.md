@@ -84,6 +84,7 @@ Only for tool maintenance. [test-stages.py](../scripts/test-stages.py) creates g
 node "$s/test-sampling.mjs"
 node "$s/check-motion.mjs"
 python -B "$s/test-stages.py" $b (Join-Path $env:TEMP ([guid]::NewGuid()))
+python -B "$s/test_mocap.py" $b (Join-Path $env:TEMP ([guid]::NewGuid()))
 ```
 
 These tests cover behavior on controlled inputs. They provide no evidence of character likeness, game performance, successful combat integration or artistic approval.
