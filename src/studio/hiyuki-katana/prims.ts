@@ -73,20 +73,28 @@ varying float vSide; varying float vA;
 void main(){
   float v = abs(vSide);
   vec3 c;
-  if (uFlow > 0.) {
+  if (uFlow > 1.5) {
+    // A sharp moving blade with a soft blue penumbra and a warm hairline at its tip.
+    float aa = min(.22, fwidth(vSide)*.42);
+    float core = 1.-smoothstep(.034,.128+aa,v);
+    float glint = smoothstep(.67,.96,vU);
+    vec3 edge = mix(vec3(.56,.81,1.),vec3(1.,.81,.51),glint*glint);
+    c = edge * core * 3.8 + vec3(.08,.32,1.) * exp(-v*v*12.) * .65;
+  } else if (uFlow > 0.) {
     vec2 uv = vec2(vU * 13. - uFrame * .23, vSide * 3. + uFrame * .052);
     float n = mist(uv);
     float dust = smoothstep(.22,.76,n) * (1.-smoothstep(.08,1.,v));
     float edge = abs(vSide + (n-.5)*.075);
     float core = 1.-smoothstep(.01,.135,edge);
-    c = uGlow * (dust*1.25 + .26*exp(-v*v*10.)) + uCore * core * (1.2+2.1*n);
-    c += vec3(.6,.83,1.)*smoothstep(.72,.86,noiseIce(uv*9.))*dust*2.;
+    c = vec3(.08,.35,1.) * (dust*.86 + .37*exp(-v*v*10.)) + uCore * core * (1.2+2.1*n);
+    c += vec3(.57,.82,1.)*smoothstep(.77,.95,noiseIce(uv*9.))*dust*.85;
   } else if (uCut > 0.) {
     float aa = min(.6, fwidth(vSide)*.4);
-    float edge = 1.-smoothstep(.13,.32+aa,v);
-    c = vec3(.36,.78,1.) * edge * 2.1 +
-        vec3(.04,.2,.94)*exp(-22.*pow(abs(vSide+.24),2.)) +
-        vec3(.37,.055,.13)*exp(-35.*pow(abs(vSide-.28),2.));
+    float edge = 1.-smoothstep(.12,.29+aa,v);
+    c = vec3(.29,.59,1.) * edge * 2.85 +
+        vec3(.02,.18,2.15)*exp(-22.*pow(abs(vSide+.24),2.)) +
+        vec3(.19,.055,.18)*exp(-35.*pow(abs(vSide-.28),2.));
+    c *= smoothstep(0.,.12,min(vU,1.-vU));
   } else {
     c = uGlow * pow(max(0.,1.-v),2.2)*.9 + uCore*(1.-smoothstep(0.,.42,v))*2.6;
   }
@@ -209,30 +217,40 @@ void main(){
   gl_Position = projectionMatrix * (c + vec4(position.xy * uSize, 0.0, 0.0));
 }`;
 const BB_F = /* glsl */ `
+${ICE_NOISE}
+uniform float uFrame;
 uniform vec3 uColor; uniform float uI; uniform float uRays; uniform float uSharp; uniform float uRing; uniform float uSeed;
 varying vec2 vUv;
 float h(float n){ return fract(sin(n) * 43758.5453); }
 void main(){
   float r = length(vUv);
   if (r > 1.0) discard;
-  float soft = exp(-r * r * 4.0) ;
-  float a = atan(vUv.y, vUv.x);
-  float rays = 0.0;
-  if (uRays > 0.0) {
-    float k = a / 6.2831853 * uRays + 0.5;
-    float id = floor(k);
-    float len = 0.24 + 0.76 * h(id + uSeed);
-    float d = abs(fract(k) - 0.5) * 2.0;
-    rays = (pow(1.0 - d, uSharp) + 0.26*pow(1.-d,2.)) * (1.-smoothstep(len*.2,len,r));
+  vec2 dir = vUv / max(.001, r);
+  float haze = mist(dir * 5.2 + vUv * 1.8 - uFrame*.035);
+  float fade = 1.-smoothstep(.62,1.,r);
+  vec3 c;
+  if (uRing > 0.) {
+    // Hollow, broken shell. The silhouette and weapon stay visible at its centre.
+    float band = exp(-pow(abs(r-uRing-.1*(haze-.5))*5.,2.));
+    float veil = mist(dir*11. + vUv*2. + uFrame*.065);
+    float wisps = smoothstep(.32,.78,haze) * (.1+veil*veil*2.);
+    c = band * wisps * mix(vec3(.04,.10,.74),vec3(.36,.64,1.),veil);
+  } else {
+    float halo = exp(-r*r*4.) * fade;
+    float rays = 0.;
+    if (uRays > 0.) {
+      float k = atan(vUv.y,vUv.x) / 6.2831853 * uRays;
+      float id = floor(k);
+      float len = .15 + .51 * h(id + uSeed);
+      float d = abs(fract(k) - .15 - .7*h(id+22.));
+      rays = (1.-smoothstep(0.,.15,d)) * (1.-smoothstep(.12,len,r));
+    }
+    float soft = halo * (.065 + 1.55 * pow(haze,3.));
+    float body = uRays > 0. ? soft*1.7 : halo*.36 + soft*.33;
+    c = uColor * (body + rays*1.6 + 2.9*exp(-r*r*uSharp*5.));
   }
-  float ring = uRing > 0.0 ? exp(-pow((r - uRing) * 14.0, 2.0)) : 0.0;
-  float core = exp(-r * r * 40.0);
-  float body = uRays > 0.0 ? soft * 0.35 : soft * 0.8;
-  vec3 c = uColor * (body + rays * 1.8 + ring * 1.2 + core * 3.0) * uI * smoothstep(1.0, 0.8, r);
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c * uI * fade, 1.);
 }`;
-// Each glow's rays get their own fixed seed, in the order they are made, so a frame looks the same on every load.
-let seeds = 1;
 export function billboard(color = ICE, rays = 0, sharp = 8) {
   const m = new T.ShaderMaterial({
     vertexShader: BB_V,
@@ -244,7 +262,8 @@ export function billboard(color = ICE, rays = 0, sharp = 8) {
       uRays: { value: rays },
       uSharp: { value: sharp },
       uRing: { value: 0 },
-      uSeed: { value: (seeds++ * 2.39) % 10 },
+      uSeed: { value: (rays * 2.39) % 10 },
+      uFrame: { value: 0 },
     },
     ...add,
   });
@@ -253,13 +272,14 @@ export function billboard(color = ICE, rays = 0, sharp = 8) {
   mesh.visible = false;
   return {
     mesh,
-    set(at: T.Vector3, radius: number, i: number, ring = 0) {
+    set(at: T.Vector3, radius: number, i: number, ring = 0, frame = 0) {
       mesh.visible = i > 0.002;
       if (!mesh.visible) return;
       mesh.position.copy(at);
       m.uniforms.uSize.value = radius;
       m.uniforms.uI.value = i;
       m.uniforms.uRing.value = ring;
+      m.uniforms.uFrame.value = frame;
     },
   };
 }
@@ -368,8 +388,10 @@ void main(){
   float r = length(p);
   float n = mist(p*5. - uT*.55);
   float wisps = mist(p*vec2(10.,19.)+vec2(1.6,-.4)*uT+2.*n);
-  float body = (1.-smoothstep(.05,1.,r)) * (.12 + .96*wisps*n);
-  float core = exp(-r*r*10.) * (.1+.55*wisps);
+  vec2 radial = p/max(.01,r);
+  float jets = mist(radial*6.+p*1.8-uT*.93);
+  float body = (1.-smoothstep(.12,1.,r)) * (.1 + 1.2*wisps*n + .65*jets*jets);
+  float core = exp(-r*r*10.) * (.14+.7*wisps);
   gl_FragColor = vec4(uColor * (body * 0.55 + core * 0.8) * uI, 1.0);
 }`;
 /** A thin line along x through the centre. */
@@ -394,7 +416,7 @@ void main(){
     vec2 e = mix(m, b, uOn[k]); vec2 s0 = mix(m, a, uOn[k]);
     float d = seg(vP, s0, e);
     float along = clamp(1.0 - length(vP - m) / max(0.001, length(b - a) * 0.5), 0.0, 1.0);
-    float width = uW * (.5+.5*along) + .42*fwidth(d);
+    float width = uW * (.5+.5*along) + .28*fwidth(d);
     v = max(v, exp(-pow(d / width, 2.0)) * (.48 + .52 * along));
   }
   if (uDark > 0.5) gl_FragColor = vec4(uColor, v * uI);
@@ -474,10 +496,10 @@ float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758
 void main(){
   float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
   vec3 ice = vec3(0.45, 0.72, 1.0);
-  vec3 c = ice * (0.18 + fr * 1.7) * uFrost;
+  vec3 c = ice * (0.04 + fr * 1.24) * uFrost;
   vec3 cell = floor(vO * 22.0);
   float sp = step(0.975, h(cell + floor(uT * 0.25)));
-  c += vec3(0.8, 0.92, 1.0) * sp * uCrystal * 2.5 + ice * uCrystal * (0.07 + fr * 0.5);
+  c += vec3(0.8, 0.92, 1.0) * sp * uCrystal * 3.6 + ice * uCrystal * (0.035 + fr * 0.56);
   gl_FragColor = vec4(c, 1.0);
 }`;
 export function shellMaterial() {

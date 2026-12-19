@@ -62,7 +62,7 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
   const root = new T.Group();
   root.name = "hiyuki_katana_dummy";
   root.position.copy(at);
-  const body = new T.MeshStandardMaterial({ color: 0x758097, roughness: 0.62, metalness: 0.05 });
+  const body = new T.MeshStandardMaterial({ color: 0x758097, roughness: 0.62, metalness: 0.05, alphaHash: true });
   const shell = shellMaterial();
   const parts: { mesh: T.Mesh; seed: number }[] = [];
   const cap = (r: number, len: number) => new T.CapsuleGeometry(r, len, 4, 10);
@@ -104,7 +104,7 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
   const [hipR, knR] = limb(pelvis, -0.1, -0.04, 0.42, 0.42, 0.065);
   for (const kn of [knL, knR]) part(kn, new T.BoxGeometry(0.09, 0.05, 0.2), -0.44).position.z = 0.04;
 
-  const crumbs = shards(parts.length * 9, ICE);
+  const crumbs = shards(parts.length * 15, ICE);
   root.add(crumbs.mesh);
   const v = new T.Vector3(),
     w = new T.Vector3(),
@@ -133,7 +133,11 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
     hipR.rotation.set(p.leg[2], 0, 0);
     knR.rotation.set(p.leg[3], 0, 0);
     shell.uniforms.uFrost.value = frost;
-    shell.uniforms.uCrystal.value = crystalOn;
+    // Let the solid silhouette erode into a thin shell before individual joints break.
+    // Object-space alpha hash remains stable when the clip is scrubbed.
+    const dissolve = smooth(227, 244, f);
+    body.opacity = 1 - 0.96 * dissolve;
+    shell.uniforms.uCrystal.value = crystalOn * (1 - 0.87 * dissolve);
     shell.uniforms.uT.value = f;
     body.color.copy(grey).lerp(crystal, crystalOn * 0.7);
     body.emissive.copy(crystal).multiplyScalar(crystalOn * 0.35 + frost * 0.12);
@@ -149,7 +153,7 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
       pt.mesh.visible = f < breakAt;
       if (f < breakAt) return;
       const r = rng(pt.seed);
-      for (let s = 0; s < 9; s++) {
+      for (let s = 0; s < 15; s++) {
         const dt = (f - breakAt) / 30;
         const life = 0.6 + r() * 0.6;
         const off = w.set(r() - 0.5, r() - 0.3, r() - 0.5).multiplyScalar(0.18);
@@ -158,7 +162,7 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
         const fade = (1 - clamp01(dt / life)) * (1 - smooth(269, 282, f));
         const spin = r() - 0.5, lean = r() - 0.5;
         if (fade <= 0) continue;
-        const at = new T.Vector3(v.x + off.x + vel.x * dt, y, v.z + off.z + vel.z * dt);
+        const at = w.set(v.x + off.x + vel.x * dt, y, v.z + off.z + vel.z * dt);
         crumbs.put(n++, at, dir.set(spin, 1, lean).normalize(), 0.03 + 0.045 * Math.abs(spin), 0.14, 0.69 * fade);
       }
     });
