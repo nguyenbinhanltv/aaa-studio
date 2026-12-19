@@ -75,6 +75,11 @@ export function effects(scene,traces){
    color:0xffd293,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),26)
  scene.add(sparks);sparks.frustumCulled=false
  const ring=new T.Mesh(new T.RingGeometry(.96,1,48),new T.MeshBasicMaterial({color:0xffeab9,transparent:true,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}))
+ // Studio may orbit its camera after the animation tick.
+ ring.onBeforeRender=(_renderer,_scene,camera)=>{
+   ring.quaternion.copy(camera.quaternion)
+   ring.updateMatrixWorld()
+ }
  scene.add(ring)
  const light=new T.PointLight(0x86ccff,0,2.5);scene.add(light)
  const obj=new T.Object3D()
@@ -105,7 +110,7 @@ export function effects(scene,traces){
   }
   if(sparks.visible){
     const block=event.kind!=='hit'
-    ring.position.copy(event.point);ring.quaternion.copy(camera.quaternion)
+    ring.position.copy(event.point);if(camera)ring.quaternion.copy(camera.quaternion)
     ring.scale.setScalar(.032+.24*(1-Math.exp(-t*.33)))
     ring.material.opacity=1-smooth(t,0,6)
     sparks.material.color.setHex(block?0xffb15c:0xa7edff)
