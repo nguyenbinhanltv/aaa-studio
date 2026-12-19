@@ -1,7 +1,7 @@
 // Studio v2 L3a: the component kit (src/studio/ui/, shadcn/ui look on plain DOM) on /studio, headless and muted.
 //   node tests/studio-kit.mjs <buildDir> [baseBuildDir]     numbers go to <buildDir>/studio-kit.json, picture to <buildDir>/kit.png
 // Checks: the kit chunk is not requested before __studio.ui.kit(); with a base build given, the JS loaded first grows
-// by at most 6 KB; per component a keyboard check (Button Enter/Space, Field label and aria-invalid, Select keys,
+// by at most 6 KB gzip; per component a keyboard check (Button Enter/Space, Field label and aria-invalid, Select keys,
 // Slider arrows/PageUp/Home/End, Switch and Checkbox Space/Enter, Toggle Group roving tabindex, Tabs arrows/Home/End,
 // Tooltip on focus and Esc, Dialog/Alert/Sheet focus trap and focus return, Menu arrows/typeahead/Esc, Context menu,
 // Command filter and Enter, Resizable arrows and aria-valuenow, task bar 1..N and Stop, the store's one write per
@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
 const outDir = buildDir('node tests/studio-kit.mjs <buildDir> [baseBuildDir]', true)
@@ -41,11 +42,13 @@ async function open(base, dir) {
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
   page.firstJs = [...new Set(page.js)]
-  const size = (p) => {
-    const f = path.join(dir, decodeURIComponent(p))
-    return fs.existsSync(f) ? fs.statSync(f).size : 0
-  }
-  page.firstBytes = page.firstJs.reduce((n, p) => n + size(p), 0)
+  // Bytes on the wire (gzip), the measure of the load budget (tools/studio/load-budget.mjs) and of the A1 ruling in
+  // STUDIO_LOOP_LOG.md; the raw size is reported beside it.
+  const file = (p) => path.join(dir, decodeURIComponent(p))
+  const raw = (p) => (fs.existsSync(file(p)) ? fs.statSync(file(p)).size : 0)
+  const gz = (p) => (fs.existsSync(file(p)) ? zlib.gzipSync(fs.readFileSync(file(p))).length : 0)
+  page.firstBytes = page.firstJs.reduce((n, p) => n + gz(p), 0)
+  page.firstRaw = page.firstJs.reduce((n, p) => n + raw(p), 0)
   return page
 }
 
@@ -81,8 +84,9 @@ try {
     const bp = await open(await serve(baseDir, 14245), baseDir)
     report.baseFirstLoadJs = bp.firstBytes
     report.firstLoadGrowth = page.firstBytes - bp.firstBytes
+    report.firstLoadGrowthRaw = page.firstRaw - bp.firstRaw
     await bp.close()
-    assert(report.firstLoadGrowth <= 6144, `first-load JS grew by ${report.firstLoadGrowth} B`)
+    assert(report.firstLoadGrowth <= 6144, `first-load JS grew by ${report.firstLoadGrowth} B gzip (${report.firstLoadGrowthRaw} B raw)`)
     ok('first-load growth <= 6 KB', report.firstLoadGrowth)
   }
 
