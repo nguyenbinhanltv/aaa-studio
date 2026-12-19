@@ -258,3 +258,4 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Legacy debt:** unchanged; no code touched.
 - **Verified:** every command of the report's section 2 rerun, same output; `bash tools/test/locked.sh node work/x1-webgpu/run.mjs 2` run three times with identical counts (timings recorded as ranges); `node tools/test/docs.mjs` 0 wrong (with the untracked GLBs and `assets/` linked into the worktree; without them it fails only on those pre-existing paths); `git diff --stat main...HEAD` only `docs/webgpu-feasibility.md` and `STUDIO_LOOP_LOG.md`. Full gate not run (research loop). Port 14297 server and headless Chrome closed by the script.
 - **Status:** passed.
+- **Full gate `studio-g5` (commit `44e1e21`):** all steps passed, `practice` included.
