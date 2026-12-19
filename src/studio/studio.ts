@@ -956,6 +956,8 @@ export function mount(host: StudioHost) {
       get canvas() {
         return vfx?.canvas() ?? host.canvas;
       },
+      // Phase A: the game's canvas also lies under the panels, so a note's picture is cut to the viewport cell.
+      frame: () => sh.box(),
       where() {
         const c = nowOf();
         return {
