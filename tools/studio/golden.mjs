@@ -10,6 +10,11 @@
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
 // in src/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
 // tests/studio-lab.mjs part `compare` sets for a move against its own baseline) or a frame is missing on one side.
+// Not every frame is reproducible on one build (boss entries and cutscenes run partly on real time: STUDIO_LOOP_LOG.md,
+// G7 and G8 preparation). A build compared with itself (`--compare` naming its own folder) keeps what differed per frame
+// in noise.json, the largest over every such run; a later comparison against that build judges each frame on
+// max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around a G7 or G8 commit:
+//   golden.mjs work/<before>; golden.mjs work/<before> --compare work/<before>; golden.mjs work/<after> --compare work/<before>
 // Port 14214. Run by hand around G7, G8 and G10, inside tools/test/locked.sh; not part of the gate.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
@@ -85,7 +90,8 @@ if (against) {
   const dir = goldenOf(against), index = path.join(dir, 'golden.json')
   if (!fs.existsSync(index)) { console.error(`no golden frames for ${against}: ${index} is missing (run this tool on that build first)`); process.exit(2) }
   const meta = JSON.parse(fs.readFileSync(index, 'utf8'))
-  reference = { dir, meta, frames: new Map(meta.frames.map((f) => [f.file, decodePng(fs.readFileSync(path.join(dir, f.file)))])) }
+  const noiseFile = path.join(dir, 'noise.json')
+  reference = { dir, meta, frames: new Map(meta.frames.map((f) => [f.file, decodePng(fs.readFileSync(path.join(dir, f.file)))])), noise: fs.existsSync(noiseFile) ? JSON.parse(fs.readFileSync(noiseFile, 'utf8')) : null }
 }
 
 fs.rmSync(out, { recursive: true, force: true })
@@ -158,6 +164,10 @@ try {
         const canvas = document.querySelector('canvas[data-ready]')
         const grab = async () => { await raf(2); g.drawImage(canvas, 0, 0, 320, 180); return g.getImageData(0, 0, 320, 180).data }
         try {
+          // From the start of the scene: the first seek restarts it (the scene has been playing in real time since it
+          // was chosen), the second steps it forward at 60 Hz from there.
+          window.__studio.tl.seek(0)
+          await raf(3)
           window.__studio.tl.seek(at)
           await raf(30)
           const one = await grab()
@@ -194,12 +204,24 @@ try {
       rows.push({ file: f.file, ...difference(ref, now) })
     }
     for (const f of reference.meta.frames) if (!mine.has(f.file) && (!only || only.includes(f.item))) rows.push({ file: f.file, missing: 'this run' })
-    const bad = rows.filter((r) => r.missing || r.changed > threshold)
+    // The bar per frame: the threshold, or, where the reference build was compared with itself before (noise.json), the
+    // rule of tests/studio-lab.mjs part `replay`: twice the frame's own noise plus 0.002, whichever is higher.
+    const self = path.resolve(reference.dir) === path.resolve(out)
+    const noise = reference.noise?.frames ?? {}
+    for (const r of rows) r.bar = +Math.max(threshold, 2 * (noise[r.file] ?? 0) + 0.002).toFixed(4)
+    const bad = rows.filter((r) => r.missing || r.changed > r.bar)
     const changed = rows.filter((r) => !r.missing && r.changed > 0)
-    for (const r of changed) console.log(`${r.changed > threshold ? 'FAIL' : '    '} ${r.file.padEnd(36)} changed ${r.changed} mean ${r.mean}`)
+    for (const r of changed) console.log(`${r.changed > r.bar ? 'FAIL' : '    '} ${r.file.padEnd(36)} changed ${r.changed} mean ${r.mean}${r.bar > threshold ? ' (noise bar ' + r.bar + ')' : ''}`)
+    if (reference.noise) console.log(`noise floor from ${reference.noise.runs} earlier self-comparison(s) of ${reference.dir}: ${rows.filter((r) => r.bar > threshold).length} frames judged on their own noise`)
+    // Compared with itself: what differs is noise; kept (the largest seen) for later comparisons against this build.
+    if (self) {
+      const frames = { ...noise }
+      for (const r of rows) if (!r.missing) frames[r.file] = Math.max(frames[r.file] ?? 0, r.changed)
+      fs.writeFileSync(path.join(out, 'noise.json'), JSON.stringify({ runs: (reference.noise?.runs ?? 0) + 1, frames }, null, 1))
+    }
     for (const r of rows.filter((r) => r.missing)) console.log(`FAIL ${r.file.padEnd(36)} missing in ${r.missing}`)
     const worst = rows.filter((r) => !r.missing).reduce((m, r) => Math.max(m, r.changed), 0)
-    console.log(`compared with ${reference.dir}: ${rows.length} frames, ${rows.length - changed.length - rows.filter((r) => r.missing).length} identical, ${changed.length} changed, worst ${worst}, ${bad.length} above ${threshold}`)
+    console.log(`compared with ${reference.dir}: ${rows.length} frames, ${rows.length - changed.length - rows.filter((r) => r.missing).length} identical, ${changed.length} changed, worst ${worst}, ${bad.length} above their bar (threshold ${threshold})`)
     fs.writeFileSync(path.join(out, 'compare.json'), JSON.stringify({ against: reference.dir, threshold, worst, above: bad.map((r) => r.file), rows }, null, 1))
     if (bad.length) failed = true
   }
