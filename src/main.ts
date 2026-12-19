@@ -305,26 +305,55 @@ async function start() {
   document.documentElement.classList.toggle("studio", studio);
   document.documentElement.classList.toggle("solo", !withRin);
   document.documentElement.classList.toggle("dev-tools", devTools);
-  // studio-2: the studio shell (src/studio/) may drive the camera and hide the boss.
-  let studioView:
-      | ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void)
-      | null = null,
-    studioSolo = false;
-  // studio-9: once a frame, before the game moves: may shorten the frame's time.
-  let studioEach: ((raw: number) => number) | null = null;
-  // studio-9: the cutscene on the studio's stage, how far into it, and a run ahead that is neither drawn nor heard.
-  let studioScene = "",
-    studioSceneAt = 0,
-    unseen = false;
-  // studio-4: hold the fighter where a clip started (no root motion).
-  let studioStill = false;
-  // studio-5: the construct stands in as a target that never falls.
-  let studioDummy = false;
-  // studio-6: boss mode. The fighter stands back; the attack clock waits.
-  let studioBoss = false;
-  const studioSpot = new V();
-  const studioHome = new V(); // where the boss stood before it was a target
-  const studioAnchor = new V();
+  // The Studio's hold on the fight (plan D3): everything src/studio/ sets through StudioHost (built at studio-2
+  // below) lives in this one object, and the fight reads it only through the four studio hooks after it.
+  const studioCtl = {
+    /** studio-2: the studio shell drives the camera, once a frame after the game's. */
+    view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void) | null,
+    /** studio-2: the boss is hidden. */
+    solo: false,
+    /** studio-9: once a frame, before the game moves: may shorten the frame's time. */
+    each: null as ((raw: number) => number) | null,
+    /** studio-9: the cutscene on the studio's stage, and how far into it. */
+    scene: "",
+    sceneAt: 0,
+    /** studio-4: hold the fighter where a clip started (no root motion), at `anchor`. */
+    still: false,
+    anchor: new V(),
+    /** studio-5: the construct stands in as a target that never falls. */
+    dummy: false,
+    /** studio-6: boss mode. The fighter stands back at `spot`; the attack clock waits. `home`: where the boss stood before it was a target. */
+    boss: false,
+    spot: new V(),
+    home: new V(),
+    /** The last frame's wall time, for the studio camera while the game's clock is held. */
+    dt: 0,
+  };
+  // studio-9: a run ahead that is neither drawn nor heard.
+  let unseen = false;
+  /** studio-9: before the game moves; returns the time to move by. */
+  const studioBefore = (raw: number) => (studioCtl.each ? studioCtl.each(raw) : raw);
+  /** studio-9: the studio's cutscene clock follows the fight's. */
+  const studioTick = (real: number) => {
+    if (studioCtl.scene) studioCtl.sceneAt += real;
+  };
+  /** studio-4, -5, -6, -2: after the fight's own camera and moves: hold the fighter, keep the target up, boss mode, then the studio camera. */
+  function studioHold(dt: number) {
+    const c = studioCtl;
+    if (c.still && !cut.active && !c.scene) pos.set(c.anchor.x, pos.y, c.anchor.z);
+    if (c.dummy && S.life < 50000) S.life = 100000;
+    if (c.boss && !cut.active) {
+      if (S.attackTime < 1.9) S.attackTime = 0;
+      S.life = Math.max(S.life, 50000);
+      S.invincible = Math.max(S.invincible, 0.5);
+      pos.set(c.spot.x, pos.y, c.spot.z);
+    }
+    if (c.view && !cut.active && !c.scene) c.view(dt || c.dt, eye, focus, gameView);
+  }
+  /** studio-2: the boss hidden, after the fight decides whether it shows. */
+  const studioHide = () => {
+    if (studioCtl.solo) enemy.visible = false;
+  };
   // The boss fight's sequences and story state: phase, finisher prompt, victory.
   const boss = bossCutsceneDirector(
     {
@@ -1331,16 +1360,7 @@ async function start() {
       eye.y = Math.max(focus.y + near * sin(el), FLOOR);
       gameView.fov = 40;
     }
-    if (studioStill && !cut.active && !studioScene) pos.set(studioAnchor.x, pos.y, studioAnchor.z); // studio-4
-    if (studioDummy && S.life < 50000) S.life = 100000; // studio-5
-    if (studioBoss && !cut.active) {
-      // studio-6
-      if (S.attackTime < 1.9) S.attackTime = 0;
-      S.life = Math.max(S.life, 50000);
-      S.invincible = Math.max(S.invincible, 0.5);
-      pos.set(studioSpot.x, pos.y, studioSpot.z);
-    }
-    if (studioView && !cut.active && !studioScene) studioView(dt || studioDt, eye, focus, gameView); // studio-2
+    studioHold(dt); // studio-4, -5, -6, -2
     if (cut.active) director.update(heroDt, dt, gameView);
     const bars = cut.bars;
     const hidden = bars > 0.23 || busy() || boss.won;
@@ -1430,8 +1450,8 @@ async function start() {
     // The frame-rate readout is in real frames, whatever the playback rate.
     const wall = (now - last) * 0.001;
     last = now;
-    studioDt = Math.min(wall, 1/24);
-    if (studioEach) raw = studioEach(raw); // studio-9
+    studioCtl.dt = Math.min(wall, 1/24);
+    raw = studioBefore(raw); // studio-9
     look.frame(); // free-look
     if (S.paused) return;
     frames++;
@@ -1446,10 +1466,10 @@ async function start() {
   }
   // Advance everything by `raw` seconds and render. The browser's frame clock
   // calls it in play; the test hooks (?qa) step it themselves.
-  let heroDt = 0, studioDt = 0;
+  let heroDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
-    if (studioScene) studioSceneAt += real; // studio-9
+    studioTick(real); // studio-9
     S.stop = Math.max(0, S.stop - real);
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
@@ -1494,7 +1514,7 @@ async function start() {
     }
     // Defeated, it stays on screen only while the victory sequence dissolves it.
     enemy.visible = S.life > 0 || (boss.current() === "victory" && !boss.won);
-    if (studioSolo) enemy.visible = false; // studio-2
+    studioHide(); // studio-2
     enemy.rotation.y = Math.atan2(pos.x - target.x, pos.z - target.z);
     move
       .copy(forward)
@@ -1864,9 +1884,9 @@ async function start() {
     if (fox && fox.selected !== "tacet") fox.select("tacet");
     reset();
     if (S.test) toggleTest();
-    studioBoss = studioDummy = studioSolo = false;
-    studioScene = name;
-    studioSceneAt = 0;
+    studioCtl.boss = studioCtl.dummy = studioCtl.solo = false;
+    studioCtl.scene = name;
+    studioCtl.sceneAt = 0;
     cutscene(name as SceneName);
   }
   // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
@@ -1874,9 +1894,9 @@ async function start() {
     const was = quiet.on;
     unseen = quiet.on = true;
     try {
-      if (studioScene !== name || t < studioSceneAt - 1e-4) sceneStart(name);
-      for (let i = 0; i < 900 && studioSceneAt < t - 1e-4; i++) {
-        const dt = Math.min(1 / 60, t - studioSceneAt);
+      if (studioCtl.scene !== name || t < studioCtl.sceneAt - 1e-4) sceneStart(name);
+      for (let i = 0; i < 900 && studioCtl.sceneAt < t - 1e-4; i++) {
+        const dt = Math.min(1 / 60, t - studioCtl.sceneAt);
         tick(dt);
       }
     } finally {
@@ -1935,7 +1955,7 @@ async function start() {
             // leave the fighter elsewhere, even below the floor.
             pos.set(0, 0, 3.4);
             hero.rotation.y = S.heading = PI;
-            studioAnchor.copy(pos);
+            studioCtl.anchor.copy(pos);
             // The camera's shake from the last hit ends, and its jitter starts at the same phase: it is a sine of `clock`,
             // the time since the page opened, so a replay run would otherwise shake at a different phase each time.
             kickX.reset();
@@ -1950,8 +1970,8 @@ async function start() {
           },
           preview,
           view(frame, each) {
-            studioView = frame;
-            studioEach = each;
+            studioCtl.view = frame;
+            studioCtl.each = each;
           },
           tip: () => {
             (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
@@ -1961,11 +1981,11 @@ async function start() {
           movie: {
             start: sceneStart,
             seek: sceneSeek,
-            at: () => (studioScene ? studioSceneAt : undefined),
+            at: () => (studioCtl.scene ? studioCtl.sceneAt : undefined),
             lens: () => [...camera.position.toArray(), camera.fov],
             end() {
-              if (!studioScene) return;
-              studioScene = "";
+              if (!studioCtl.scene) return;
+              studioCtl.scene = "";
               reset();
             },
           },
@@ -2007,7 +2027,7 @@ async function start() {
           playClip(name: string) {
             if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
             else begin(name as Pose);
-            studioAnchor.copy(pos);
+            studioCtl.anchor.copy(pos);
           },
           seek(t: number) {
             // As that frame alone: with time stopped, a blend from the clip before would never end.
@@ -2020,8 +2040,8 @@ async function start() {
             }
           },
           inPlace(on: boolean) {
-            studioStill = on;
-            studioAnchor.copy(pos);
+            studioCtl.still = on;
+            studioCtl.anchor.copy(pos);
           },
           // studio-5: the player's own inputs, ready to use.
           press(a: string) {
@@ -2057,12 +2077,12 @@ async function start() {
           },
           // studio-6: bosses.
           boss(kind: "tacet" | "fox" | null) {
-            studioBoss = !!kind;
-            if (studioDummy) target.copy(studioHome);
-            studioDummy = false;
+            studioCtl.boss = !!kind;
+            if (studioCtl.dummy) target.copy(studioCtl.home);
+            studioCtl.dummy = false;
             if (kind) {
               if (fox && fox.selected !== kind) fox.select(kind);
-              studioSolo = false;
+              studioCtl.solo = false;
               if (!S.test) toggleTest();
               S.attackTime = 0;
               S.life = 100000;
@@ -2070,7 +2090,7 @@ async function start() {
               // Twelve metres in front of it: out of the shot, out of reach.
               const d = tmp.subVectors(pos, target).setY(0);
               if (d.lengthSq() < 0.01) d.set(0, 0, 1);
-              studioSpot.copy(target).addScaledVector(d.normalize(), 12);
+              studioCtl.spot.copy(target).addScaledVector(d.normalize(), 12);
             } else {
               // A fighter's moves land on the construct, as when the studio opened, not on the last boss looked at:
               // Suhsin left selected kept floating and shedding embers into every later entry.
@@ -2092,10 +2112,10 @@ async function start() {
           target,
           dummy(on: boolean) {
             // Off again: back to where the boss stood.
-            if (on && !studioDummy) studioHome.copy(target);
-            else if (!on && studioDummy) target.copy(studioHome);
-            studioDummy = on;
-            studioSolo = !on;
+            if (on && !studioCtl.dummy) studioCtl.home.copy(target);
+            else if (!on && studioCtl.dummy) target.copy(studioCtl.home);
+            studioCtl.dummy = on;
+            studioCtl.solo = !on;
             if (on) {
               const r = hero.rotation.y;
               target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
@@ -2103,7 +2123,7 @@ async function start() {
             }
           },
           solo(on: boolean) {
-            studioSolo = on;
+            studioCtl.solo = on;
           },
           busy,
           // studio-7: the victory scene ends the fight, which holds every control until a rematch.
