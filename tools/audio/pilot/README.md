@@ -35,4 +35,22 @@ node tools/audio/pilot/check.mjs
 
 Bước chuẩn bị lưu mã băm và các điểm cắt. Bước dựng kiểm nguồn, lịch và sai số cực đại giữa hai lần dựng đối chứng. Bước đóng gói cân cả cảnh về khoảng −20 LUFS, đo lại từng WAV 16 bit và lưu số đo trong thư mục render. Bước cuối kiểm Chrome headless với `--mute-audio`, gồm giải mã cả 32 bản, điều khiển nghe, lưu và xuất phiếu.
 
+## Katana và thư viện miễn phí
+
+Hai trang bổ sung dùng cùng giao diện nhưng có khóa lưu phiếu riêng. Mở trực tiếp từ máy này hoặc dùng các liên kết phía trên tiêu đề. Không gửi bản HTML nhúng âm lên mạng.
+
+- **Katana** ở `work/sfx-pilot/katana.html`. Cặp mặc định so [Samurai](https://elevenlabs.io/sound-effects/samurai) với bốn WAV Explore do người dùng cung cấp. Có thể chuyển sang đối chứng CC0. Cảnh 01–08 chỉ đổi lớp đang xét. Cảnh 09 và 10 thay đồng thời bốn lớp. Đây là các cảnh dựng để nghe, không phải bản ghi trận đấu. Hai bản CC0 và Samurai dùng âm rút kiếm, gió, va thép và chém giáp gỗ. Bản Explore thử nhát katana nhanh sau chốt mở, lướt kiếm ở lớp gió, tiếng kiếm ngân ở lớp thép và đâm trúng ở lớp va. Khi đánh giá cần kiểm tiếng ngân có khiến cú hụt nghe như trúng hay không.
+- **Thư viện miễn phí** ở `work/sfx-pilot/library.html`. Hai ứng viên mỗi lớp lấy từ danh mục công khai ElevenLabs. Có chín cặp so sánh, gồm hai ứng viên với nhau và từng ứng viên với bốn bản của vòng đầu. Xem [bảng nguồn và thứ tự nghe](../../../docs/elevenlabs-free-sfx-plan.md). Tệp xuất có tên khác nhau giữa ba trang.
+
+Sau khi dựng vòng đầu, cần ba thư mục con của `work/sfx-pilot/private/` trên máy. Thư mục katana chứa bốn MP3 Samurai đặt tên draw, swing, clash và wood. Thư mục explore giữ tên gốc bốn WAV. Thư mục library giữ tám đầu vào theo mã R1, X1, H1 và P1, hậu tố a hoặc b, đuôi .audio. Mỗi thư mục cần manifest riêng ghi tên và SHA-256. Các bước dưới chỉ đọc bản đã lưu, không tải lại.
+
+```powershell
+python -B tools/audio/pilot/katana.py
+python -B tools/audio/pilot/prepare.py --library
+node tools/audio/pilot/render.mjs --library
+python tools/audio/pilot/pack.py --library
+node tools/audio/pilot/check.mjs --katana
+node tools/audio/pilot/check.mjs --library
+```
+
 Chưa có kết quả nghe của người dùng, đo độ trễ thiết bị hay thử FPS khi tích hợp. Không thay âm đang phát trong game hoặc Studio trước khi có lựa chọn.

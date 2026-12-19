@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
-const root = 'work/sfx-pilot/render/'
+const root = 'work/sfx-pilot/render/'+(process.argv.includes('--library')?'library/':'')
 const baseline = '9f58e6b'
 execFileSync('git', ['diff', '--exit-code', '--quiet', baseline, '--', 'src/audio', 'src/studio/hiyuki-katana', 'src/studio/hiyuki-twin/unity.mp3'])
 const light = 'rin_slash_light', heavy = 'rin_slash_heavy', note = 'qing_guqin_pluck_single'

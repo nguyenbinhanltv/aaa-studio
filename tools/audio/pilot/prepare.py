@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import subprocess
+import sys
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
@@ -10,6 +11,10 @@ from scipy.io import wavfile
 root = Path('work/sfx-pilot')
 raw = root / 'private'
 out = root / 'render'
+library = '--library' in sys.argv
+if library:
+    raw /= 'library'
+    out /= 'library'
 out.mkdir(exist_ok=True)
 sr = 48000
 # Window around the chosen attack, in ms. Exclude pre-roll and secondary hits.
@@ -19,6 +24,13 @@ regions = {
     'H1a': (325, 675), 'H1b': (431, 760),
     'P1a': (0, 278), 'P1b': (0, 255),
 }
+if library:
+    regions = {
+        'R1a': (784, 919), 'R1b': (306, 441),
+        'X1a': (0, 45), 'X1b': (0, 45),
+        'H1a': (0, 350), 'H1b': (0, 350),
+        'P1a': (915, 1195), 'P1b': (134, 414),
+    }
 
 
 def ff(*args, data=None):
@@ -46,6 +58,8 @@ assert {r['name'] for r in manifest} == set(regions)
 for row in manifest:
     key = row['name']
     file = raw/(key+'.audio')
+    if library:
+        assert hashlib.sha256(file.read_bytes()).hexdigest().upper() == row['sha256']
     full = np.frombuffer(ff('-i', str(file), '-ar', '48000', '-ac', '1', '-f', 'f32le', '-'), '<f4')
     lo, hi = regions[key]
     assert hi*48 <= len(full)

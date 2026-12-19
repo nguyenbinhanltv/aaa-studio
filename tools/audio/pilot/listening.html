@@ -10,6 +10,7 @@ body{margin:0;background:#101215;color:#f6f6f3;font:15px/1.5 'Segoe UI',system-u
 main{width:min(1100px,94%);margin:0 auto;padding:32px 0}header,.row,.toolbar,.options{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
 .logo{display:flex;gap:10px;align-items:center;text-transform:uppercase;letter-spacing:2.2px;font-size:12px;font-weight:700}
 .logo svg{width:32px;color:var(--hi)}h1{font-size:clamp(27px,4vw,42px);letter-spacing:-1.5px;margin:22px 0 4px}
+a{color:var(--hi);text-underline-offset:4px}
 h2{font-size:28px;margin:2px 0 3px;letter-spacing:-.7px}p{margin:0;color:var(--dim)}
 button,select,textarea{font:inherit;color:inherit;background:#22262c;border:1px solid #3c4149;border-radius:9px;padding:9px 14px}
 button,select,input{cursor:pointer}button:hover:enabled,select:hover{background:#30363c;border-color:#838e99}
@@ -35,11 +36,10 @@ footer{font-size:13px;color:var(--dim);margin:16px 0}#abxStatus{color:var(--hi)}
 </style>
 <main>
 <header><div class="logo"><svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 14v4m6-10v16m7-21v26m7-19v12m6-8v4"/></svg>Studio / SFX 01</div><button id="save">Xuất phiếu nghe ↓</button></header>
-<h1>Phòng nghe A/B</h1>
+<div class="row"><h1>Phòng nghe A/B</h1><nav class="toolbar"><a id="home" href="index.html" hidden>Vòng thử đầu</a><a id="library" href="library.html">Thư viện miễn phí</a><a id="other" href="katana.html">Nghe katana →</a></nav></div>
 <p>Nghe cả hai bản rồi chọn bản bạn thích. Thứ tự được xáo riêng cho từng cảnh. Âm lượng đã cân bằng.</p>
 <div class="options">
 <select id="pair" aria-label="Cặp so sánh">
-<option>Hiện tại ↔ Thử nghiệm 1</option><option>Hiện tại ↔ Thử nghiệm 2</option><option>Hiện tại ↔ CC0 chỉnh lại</option><option>CC0 chỉnh lại ↔ Thử nghiệm 1</option><option>CC0 chỉnh lại ↔ Thử nghiệm 2</option><option>Thử nghiệm 1 ↔ Thử nghiệm 2</option>
 </select>
 <label><input id="abx" type="checkbox">ABX · 8 lượt mỗi nhóm</label>
 </div>
@@ -64,17 +64,25 @@ footer{font-size:13px;color:var(--dim);margin:16px 0}#abxStatus{color:var(--hi)}
 <section id="results" hidden></section>
 <footer>Phím A, B, X để nghe · Space để dừng · Mỗi lần bấm phát lại từ đầu trừ khi bật “Đổi cùng mốc”.<br>
 Tự lưu trên trình duyệt này nếu được phép. Xuất phiếu JSON để giữ kết quả. Không gửi dữ liệu lên mạng.<br>
-Bản thử riêng · Âm nền CC0 và code · Thử nghiệm 1 và 2 dùng hai mẫu ElevenLabs khác nhau cho từng nhóm · Thoại VOICEVOX:九州そら</footer>
+<span id="credit">Bản thử riêng · Âm nền CC0 và code · Thử nghiệm 1 và 2 dùng hai mẫu ElevenLabs khác nhau cho từng nhóm · Thoại VOICEVOX:九州そら</span></footer>
 </main>
 <script>
 const scenes=/*SCENES*/[]
 const $=id=>document.getElementById(id)
-const pairs=[[0,2],[0,3],[0,1],[1,2],[1,3],[2,3]]
-const titles=['Hiện tại','CC0 chỉnh lại','Thử nghiệm 1','Thử nghiệm 2']
-const codes=['R1','X1','P1','H1']
+const deck=/*DECK*/null
+const pairs=deck?.pairs??[[0,2],[0,3],[0,1],[1,2],[1,3],[2,3]]
+const titles=deck?.titles??['Hiện tại','CC0 chỉnh lại','Thử nghiệm 1','Thử nghiệm 2']
+const codes=deck?.codes??['R1','X1','P1','H1']
+for(const [i,j] of pairs)$('pair').add(new Option(titles[i]+' ↔ '+titles[j]))
+if(deck){
+  document.title=document.querySelector('h1').textContent=deck.title
+  $('home').hidden=false
+  $(deck.section).hidden=true
+  $('credit').textContent=deck.credit
+}
 const letters=['A','B','X']
-const key='studio-sfx-pilot-9f58e6b-v1'
-const excerpts=[[1.06,1.78],[.56,1.18],[.47,1.04],[1.04,1.78],[.42,1.15],[.46,1.2],[2.69,3.77],[3.3,4.23]]
+const key=deck?.storage??'studio-sfx-pilot-9f58e6b-v1'
+const excerpts=deck?.excerpts??[[1.06,1.78],[.56,1.18],[.47,1.04],[1.04,1.78],[.42,1.15],[.46,1.2],[2.69,3.77],[3.3,4.23]]
 let saved={},persistent=true
 try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{persistent=false}
 function store(){
@@ -84,7 +92,7 @@ let ctx,volume,filter,fold,source,started,active,selected=0,position=0,token=0,r
 const buffers=new Map()
 const mode=()=>$('abx').checked
 const pair=()=>$('pair').selectedIndex
-const rounds=()=>mode()?32:8
+const rounds=()=>mode()?codes.length*8:scenes.length
 const tag=()=>pair()+'-'+(mode()?'abx':'ab')
 const data=()=>saved[tag()]??={}
 const bit=()=>crypto.getRandomValues(new Uint8Array(1))[0]&1
@@ -186,7 +194,7 @@ function actions(){
     const n=mode()?i*4:i
     const votes=Array.from({length:mode()?8:1},(_,j)=>data()[n+j]?.vote)
     btn.className=(mode()?Math.floor(selected/8)===i/2:selected===i)?'on':''
-    btn.innerHTML='<span class="num">0'+(mode()?1+i/2:i+1)+'</span><span><small>'+s.group+'</small><span>'+(mode()?votes.filter(Boolean).length+' / 8 lượt':s.name)+'</span></span><span class="done">'+(votes.every(Boolean)?'✓':'')+'</span>'
+    btn.innerHTML='<span class="num">'+String(mode()?1+i/2:i+1).padStart(2,'0')+'</span><span><small>'+s.group+'</small><span>'+(mode()?votes.filter(Boolean).length+' / 8 lượt':s.name)+'</span></span><span class="done">'+(votes.every(Boolean)?'✓':'')+'</span>'
     btn.onclick=()=>load(n+Math.max(0,votes.findIndex(v=>!v)))
     $('list').append(btn)
   })
@@ -208,6 +216,7 @@ function load(n){
   record=current()
   const s=scenes[record.scene]
   $('name').textContent=s.name
+  $('format').textContent='48 kHz · '+s.target.toLocaleString('vi-VN')+' LUFS'
   $('group').textContent=s.group
   $('hint').textContent=s.hint
   $('abxStatus').textContent=mode()?'Lượt '+(selected%8+1)+'/8 · X trùng với A hoặc B':''
@@ -271,7 +280,7 @@ $('next').onclick=()=>{
 $('reveal').onclick=results
 $('reset').onclick=()=>{if(confirm('Xóa lựa chọn và xáo lại riêng cặp và chế độ này?')){delete saved[tag()];store();load(0)}}
 $('save').onclick=()=>{
-  const report={baseline:'9f58e6b',date:new Date().toISOString(),sets:{}}
+  const report={baseline:deck?.baseline??'9f58e6b',date:new Date().toISOString(),sets:{}}
   for(const [name,set] of Object.entries(saved)){
     const [i,test]=name.split('-')
     const rows=entries(set)
@@ -281,7 +290,7 @@ $('save').onclick=()=>{
   }
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
-  a.download='studio-sfx-01.json'
+  a.download=deck?.exportName??'studio-sfx-01.json'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
