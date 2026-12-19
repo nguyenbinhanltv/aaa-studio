@@ -243,3 +243,4 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Verified (implementing agent, build `work/studio-g4`):** tsc clean; deadcode 0; docs 0 wrong; `grep -rnE 'foxchase|foxarena|crossing|lawArena|foxChase' src` 0; studio-lab `rig replay` passed; warm-audit 7 moves 0 programs; `tests/studio.mjs` (every Suhsin entry, colossus framed) and `tests/team.mjs` passed with the two test fixes.
 - **G3 gate note:** the full gate on `eccd0c4` failed only at `tests/golden-eclipse.mjs`, which runs a dev server on the source tree while this loop's agent was mid-edit (and Vite's dependency scan also tripped on another session's `work/xiao-frostblade-01/light-6/stage.js`). Rule from now on: no source edits while a gate runs.
 - **Status:** passed; full gate below.
+- **Full gate `studio-g4` (commit `9610ab8`, includes G3):** all 15 steps passed, `golden-eclipse` included.
