@@ -3,6 +3,7 @@
 //   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
 //                                                                 at 50 Mbps, median of runs (3); writes <buildDir>/load-budget.json
+//   --page '/studio?item=qing'                                    any mode on one page only
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
 // Ready is `canvas[data-ready]`; on /studio pages also the Studio's mount (`window.__studio` and `window.__fox.studio`), the same
 // signal tests/studio.mjs waits for. A request counts when the page asked for it before ready; what it asks for in the next
@@ -17,7 +18,7 @@ import { chromium } from 'playwright-core'
 const args = process.argv.slice(2)
 const outDir = args[0] && !args[0].startsWith('--') ? args[0] : ''
 if (!outDir || !existsSync(join(outDir, 'index.html'))) {
-  console.error('usage: node tools/studio/load-budget.mjs <buildDir> [--write | --timed [runs]]  (a vite build; dist/ is never assumed)')
+  console.error('usage: node tools/studio/load-budget.mjs <buildDir> [--write | --timed [runs]] [--page <url>]  (a vite build; dist/ is never assumed)')
   process.exit(2)
 }
 const timed = args.includes('--timed')
@@ -25,7 +26,8 @@ const write = args.includes('--write')
 const runs = timed ? +(args[args.indexOf('--timed') + 1] || 3) || 3 : 1
 const root = resolve(import.meta.dirname, '../..')
 const budgetsPath = join(root, 'tools/studio/budgets.json')
-const PAGES = ['/', '/studio', '/studio?item=rin', '/studio?item=qing', '/studio?item=suhsin']
+const ALL_PAGES = ['/', '/studio', '/studio?item=rin', '/studio?item=qing', '/studio?item=suhsin']
+const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
 const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 
@@ -77,11 +79,31 @@ async function load(page, mbps) {
     if (!e.request.url.startsWith(origin)) return
     const path = decodeURIComponent(new URL(e.request.url).pathname)
     if (path === MARK) { markAt = Math.min(markAt, e.timestamp); return }
-    if (!reqs.has(e.requestId)) reqs.set(e.requestId, { path, at: e.timestamp, bytes: 0, status: 0, done: false })
+    if (!reqs.has(e.requestId)) reqs.set(e.requestId, { url: e.request.url, path, at: e.timestamp, bytes: 0, status: 0, done: false })
   })
   cdp.on('Network.responseReceived', (e) => { const r = reqs.get(e.requestId); if (r) r.status = e.response.status })
   cdp.on('Network.loadingFinished', (e) => { const r = reqs.get(e.requestId); if (r) { r.bytes = e.encodedDataLength; r.done = true } })
   cdp.on('Network.loadingFailed', (e) => { const r = reqs.get(e.requestId); if (r) { r.failed = e.errorText; r.done = true } })
+  // A dedicated worker's script is announced to the page but finishes on the worker's own target, which this session does
+  // not see: Playwright follows workers, so it fills in what CDP leaves open. It reports no body size for a worker's
+  // script, so that body counts decoded (27 KB for sfxSynth.worker, against about 10 KB gzipped).
+  const finished = new Map()
+  ctx.on('requestfinished', async (q) => {
+    const z = await q.sizes().catch(() => null)
+    if (!z) return
+    const body = z.responseBodySize || (await q.response().then((r) => r?.body()).catch(() => null))?.length || 0
+    finished.set(q.url(), z.responseHeadersSize + body)
+  })
+  ctx.on('requestfailed', (q) => finished.set(q.url(), -1))
+  const open = () => {
+    for (const r of reqs.values()) {
+      if (r.done || !finished.has(r.url)) continue
+      const n = finished.get(r.url)
+      if (n < 0) r.failed = 'failed'; else { r.bytes = n; r.status ||= 200 }
+      r.done = true
+    }
+    return [...reqs.values()].filter((r) => !r.done)
+  }
   try {
     await tab.goto(origin + page, { waitUntil: 'commit' })
     await tab.waitForFunction(() => window.__loadReady, null, { timeout: 300000, polling: 100 })
@@ -91,15 +113,15 @@ async function load(page, mbps) {
     }))
     const until = async (ok, ms) => { const end = Date.now() + ms; while (!ok() && Date.now() < end) await tab.waitForTimeout(50) }
     await until(() => markAt < Infinity, 10000)
-    const before = () => [...reqs.values()].filter((r) => r.at < markAt)
-    await until(() => before().every((r) => r.done), 60000)
+    await until(() => open().every((r) => r.at >= markAt), 60000)
     // Late requests: wait until nothing new has started for 1.5 s and everything started has ended (at most 20 s).
     let last = reqs.size, quiet = Date.now()
     const end = Date.now() + 20000
-    while (Date.now() < end && (Date.now() - quiet < 1500 || [...reqs.values()].some((r) => !r.done))) {
+    while (Date.now() < end && (Date.now() - quiet < 1500 || open().length)) {
       await tab.waitForTimeout(100)
       if (reqs.size !== last) { last = reqs.size; quiet = Date.now() }
     }
+    for (const r of open()) r.failed = 'never finished'
     return { times, all: [...reqs.values()], markAt, errors }
   } finally {
     await ctx.close()
@@ -178,7 +200,7 @@ try {
     }
     if (write) {
       const headroom = block.headroom ?? 0.1
-      const pages = {}
+      const pages = Object.fromEntries(ALL_PAGES.filter((p) => block.pages[p]).map((p) => [p, block.pages[p]]))
       for (const page of PAGES) {
         const m = measured[page]
         pages[page] = {

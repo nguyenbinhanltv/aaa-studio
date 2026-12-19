@@ -45,9 +45,9 @@
     "headroom": 0.1,
     "pages": {
       "/": {
-        "bytes": 46280080,
-        "maxBytes": 50908089,
-        "byType": { "css": 4866, "html": 2861, "image": 4492101, "js": 384444, "json": 34427, "model": 41361381 },
+        "bytes": 46307767,
+        "maxBytes": 50938544,
+        "byType": { "css": 4866, "html": 2861, "image": 4492101, "js": 412131, "json": 34427, "model": 41361381 },
         "forbid": ["/assets/Rin04-[hash].glb", "/assets/keys-[hash].bin", "/assets/v2-[hash].json"],
         "files": [
           "/",
@@ -78,9 +78,9 @@
         ]
       },
       "/studio": {
-        "bytes": 81695109,
-        "maxBytes": 89864620,
-        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 460448, "json": 717099, "model": 75591758 },
+        "bytes": 81722796,
+        "maxBytes": 89895076,
+        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 488135, "json": 717099, "model": 75591758 },
         "files": [
           "/__studio/notes",
           "/assets/Rin04-[hash].glb",
@@ -117,9 +117,9 @@
         ]
       },
       "/studio?item=rin": {
-        "bytes": 81695109,
-        "maxBytes": 89864620,
-        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 460448, "json": 717099, "model": 75591758 },
+        "bytes": 81722796,
+        "maxBytes": 89895076,
+        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 488135, "json": 717099, "model": 75591758 },
         "files": [
           "/__studio/notes",
           "/assets/Rin04-[hash].glb",
@@ -156,9 +156,9 @@
         ]
       },
       "/studio?item=qing": {
-        "bytes": 46323476,
-        "maxBytes": 50955824,
-        "byType": { "api": 185, "css": 9083, "html": 2907, "image": 4492101, "js": 423392, "json": 34427, "model": 41361381 },
+        "bytes": 46351163,
+        "maxBytes": 50986280,
+        "byType": { "api": 185, "css": 9083, "html": 2907, "image": 4492101, "js": 451079, "json": 34427, "model": 41361381 },
         "forbid": ["/assets/Rin04-[hash].glb", "/assets/keys-[hash].bin", "/assets/v2-[hash].json"],
         "files": [
           "/__studio/notes",
@@ -192,9 +192,9 @@
         ]
       },
       "/studio?item=suhsin": {
-        "bytes": 81695109,
-        "maxBytes": 89864620,
-        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 460448, "json": 717099, "model": 75591758 },
+        "bytes": 81722796,
+        "maxBytes": 89895076,
+        "byType": { "api": 185, "bin": 421528, "css": 9083, "html": 2907, "image": 4492101, "js": 488135, "json": 717099, "model": 75591758 },
         "files": [
           "/__studio/notes",
           "/assets/Rin04-[hash].glb",
