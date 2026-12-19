@@ -228,10 +228,10 @@ export function mount(host: StudioHost) {
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (src/studio/replay.ts): set up before the shell, used from the first frame.
-  const replay = studioReplay(host.canvas);
+  const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
   function each(raw: number) {
     raw = replay.step(raw);
-    vfx?.tick(raw);
+    vfx?.tick(raw, replay.fixed);
     tl?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -574,7 +574,7 @@ export function mount(host: StudioHost) {
         else if (isBoss()) fox()?.studio.seek(t);
         else host.seek(t);
       },
-      rate: host.rate,
+      rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         if (!isBoss()) host.inPlace(on);
       },
@@ -828,6 +828,9 @@ export function mount(host: StudioHost) {
     grab: () => replay.grab(),
     compare: replay.compare,
     toast,
+    rate: host.rate,
+    safe: () => safe,
+    watch: (s) => perf.watch(s),
   });
   fx.prepend(vfx.root);
 
@@ -959,10 +962,13 @@ export function mount(host: StudioHost) {
     sync();
   }
   // ---- Notes ----------------------------------------------------------------
-  let frozenAt = 1;
+  let frozenAt = 1,
+    roomAt = 0;
   const notes = studioNotes(
     {
-      canvas: host.canvas,
+      get canvas() {
+        return vfx?.canvas() ?? host.canvas;
+      },
       where() {
         const c = nowOf();
         return {
@@ -975,14 +981,18 @@ export function mount(host: StudioHost) {
           backdrop: stage.mode,
           palette: document.querySelector("#theme span")?.textContent ?? "",
           camera: cam.state(),
+          vfx: vfx?.state() ?? undefined,
         };
       },
       freeze(on) {
         if (on) {
           frozenAt = host.rate();
           host.rate(0);
+          roomAt = vfx?.rate() ?? 0;
+          vfx?.rate(0);
         } else {
           host.rate(frozenAt);
+          vfx?.rate(roomAt);
           frozenAt = 0;
         }
       },
@@ -997,6 +1007,8 @@ export function mount(host: StudioHost) {
         }
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
+        // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
+        if (n.vfx) void vfx?.restore(n.vfx);
         sync();
         toast("Về chỗ ghi chú " + n.id);
       },

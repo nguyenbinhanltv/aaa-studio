@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 import {
   timeline,
   validate,

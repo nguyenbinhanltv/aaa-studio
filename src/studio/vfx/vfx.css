@@ -83,3 +83,19 @@
   height: 100%;
   display: block;
 }
+/* A room's own controls (scene, particle family, the reference shelf's ◀ ▶) under the player's header. */
+#studio .vx-rooms:empty {
+  display: none;
+}
+#studio .vx-roompanel {
+  margin: 6px 0;
+}
+#studio .vx-roompanel button.on {
+  background: var(--pick);
+}
+#studio .vx-roompanel .vx-note {
+  display: block;
+  width: 100%;
+  opacity: 0.75;
+  font-size: 11px;
+}

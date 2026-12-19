@@ -1,6 +1,6 @@
 # Nhật thực · independent ultimate exercise
 
-Use the [offline build and test commands](library.md). Choose Nhật thực for this exercise and Quỹ đạo lam for the original. The new scene uses an original articulated rigid training mannequin. No game models, art files, textures or sounds are required. The source is split into [effect factories](../assets/library/eclipse-fx.mjs) and [staging](../assets/library/duel.mjs).
+Use the [offline build and test commands](library.md). Choose Nhật thực for this exercise and Quỹ đạo lam for the original. The new scene uses an original articulated rigid training mannequin. No game models, art files, textures or sounds are required. The source is split into [effect factories](../../../../src/vfxlib/eclipse-fx.mjs) and [staging](../../../../src/vfxlib/duel.mjs).
 
 ## Layer recipes and limits
 

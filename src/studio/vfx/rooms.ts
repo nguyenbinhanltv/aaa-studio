@@ -1,0 +1,38 @@
+// The library's rooms (STUDIO_PLAN_V2.md section 8), from the `tabs` table of the skill's offline studio-build.mjs,
+// and the loader of each room that runs in the Studio. Loaded with import() when a room is first asked for, so the
+// Studio carries none of this, nor src/vfxlib/, until then.
+import type { LabHost } from "./labhost";
+
+export interface RoomInfo {
+  id: string;
+  /** The library's numbering of its exercises. */
+  range: string;
+  title: string;
+  topics: string;
+  /** The loop that moves it in; a room runs in the Studio once its loop is done. */
+  loop: string;
+  ready: boolean;
+}
+const row = (id: string, range: string, title: string, topics: string, loop: string, ready = false): RoomInfo => ({ id, range, title, topics, loop, ready });
+export const ROOMS: RoomInfo[] = [
+  row("eclipse", "LAB", "Nhật thực", "duel, vòng phép, chiêu cuối", "V2", true),
+  row("arts", "ART", "Lục thức", "bộ chiêu, elemental, vfx", "V7"),
+  row("brush", "05–08", "Nét chém", "cọ, flipbook, slash, impact", "V7"),
+  row("tempest", "09–13", "Thiên Lôi", "dòng hạt, sét, khúc xạ", "V7"),
+  row("bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá", "V7"),
+  row("moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ", "V8"),
+  row("wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node", "V8"),
+  row("trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark", "V8"),
+  row("koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation", "V8"),
+  row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9"),
+];
+
+/** The room's factory; each room module is its own chunk. */
+export async function room(id: string): Promise<() => LabHost> {
+  switch (id) {
+    case "eclipse":
+      return (await import("./rooms/eclipse")).eclipseRoom;
+  }
+  const r = ROOMS.find((x) => x.id === id);
+  throw Error(r ? `Phòng "${r.title}" chưa vào Studio (vòng ${r.loop})` : `Không có phòng "${id}"`);
+}

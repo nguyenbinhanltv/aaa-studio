@@ -34,6 +34,7 @@ fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
 run node tools/test/deadcode.mjs
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in src/vfxlib
 run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet

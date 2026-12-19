@@ -6,7 +6,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { catalog, validate } from "./koi-runtime.mjs";
 import { tide } from "./koi-stage.mjs";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 80),

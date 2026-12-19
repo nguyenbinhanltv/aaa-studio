@@ -47,7 +47,9 @@ export interface Difference {
   changed: number;
 }
 
-export function studioReplay(canvas: HTMLCanvasElement) {
+/** `canvas`: the canvas to read, or a function giving it (a room's while one is open, Studio v2 V2). */
+export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElement)) {
+  const source = typeof canvas === "function" ? canvas : () => canvas;
   // Steps left before the game holds still; null: real time.
   let left: number | null = null;
   // This frame is one of the fixed steps.
@@ -76,7 +78,7 @@ export function studioReplay(canvas: HTMLCanvasElement) {
   /** The picture on the canvas now, at 320x180. */
   async function grab(): Promise<Frame> {
     await frames(2);
-    g.drawImage(canvas, 0, 0, W, H);
+    g.drawImage(source(), 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H);
     return { width: W, height: H, data: d.data };
   }

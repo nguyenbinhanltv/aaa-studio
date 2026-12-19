@@ -1,7 +1,7 @@
 import * as T from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { shader, plane } from "./shaders.mjs";
-import { random } from "./textures.mjs";
+import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 const S = T.MathUtils.smoothstep;
 export const catalog = [
   {

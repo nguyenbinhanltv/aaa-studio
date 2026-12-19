@@ -1,5 +1,5 @@
 import * as T from "three";
-import { shader, plane } from "./shaders.mjs";
+import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
 const S = T.MathUtils.smoothstep;
 export const levels = {
   low: [0.8, 32, 92],

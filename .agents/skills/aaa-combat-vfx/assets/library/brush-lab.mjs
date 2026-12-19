@@ -5,7 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { makeBrushSet, brushes } from "./brushes.mjs";
 import { swing } from "./brush-fx.mjs";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 const $ = (id) => document.getElementById(id),
   renderer = new T.WebGLRenderer({ canvas: $("view"), antialias: true }),
   scene = new T.Scene(),
