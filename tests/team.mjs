@@ -602,7 +602,8 @@ try {
   assert.equal(Math.round(audioReport.persisted.sfx * 100), 80)
 
   // Live check: Rin Golden Eclipse
-  await page.click('[data-boss="tacet"]')
+  // The boss chips sit in the Studio's Cảnh drawer, folded away while the Phòng tập has the controls.
+  await page.evaluate(() => document.querySelector('[data-boss="tacet"]').click())
   await wait(200)
   await key('1')
   await wait(1450)
