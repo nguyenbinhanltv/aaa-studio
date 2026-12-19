@@ -84,7 +84,7 @@ export function combat(ctx: CombatCtx) {
         S.broken = 3.6;
         S.attackTime = 0;
         notice("Vibration break");
-        playSlot("sfx_stagger_break", 1, 1.0);
+        playSlot("sfx_stagger_break", 1, 0.88, { delay: 0.032 });
         heavy = true;
       }
     }
@@ -118,8 +118,12 @@ export function combat(ctx: CombatCtx) {
       swing || Math.random() - 0.5,
       parried ? "#ffd257" : crit ? theme.light : theme.edge,
     );
-    if (heavy || loud) playSlot("sfx_hit_heavy", 1, 0.96);
-    else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92);
+    // The clash already contains its own attack and weight.
+    if (!parried) {
+      const opts = { force: Math.min(1.09, .88 + shred * .008), distance: distance() };
+      if (heavy || loud) playSlot("sfx_hit_heavy", 1, 0.96, opts);
+      else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92, opts);
+    }
     if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
     if (!S.life) {
       S.respawn = 2;

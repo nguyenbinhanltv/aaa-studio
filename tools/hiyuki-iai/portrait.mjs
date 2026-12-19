@@ -44,7 +44,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
     loader.loadAsync('/assets/hiyuki/' + name + '.glb')))
   const rig = asset.scene
   scene.add(rig)
-  rig.getObjectByName(clipName==='idle'?'katana_hipL':'katana_gripR').add(blade.scene)
+  rig.getObjectByName(clipName==='ue_katana_iai'?'katana_gripR':'katana_hipL').add(blade.scene)
   rig.getObjectByName('katana_hipL').add(saya.scene)
   blade.scene.rotation.x = saya.scene.rotation.x = Math.PI / 2
   const head = rig.getObjectByName('head')
@@ -108,6 +108,9 @@ export async function setup(width, height, clipName='ue_katana_iai') {
   }
   const key = lamp(0xffeee1,1.97), edge = lamp(0x7ddfff,4.3), fill = lamp(0xa8cbff,0.54)
   const mixer = new T.AnimationMixer(rig)
+  if(clipName==='performance')return (await import('./performance-stage.mjs')).performanceStage({
+    renderer,scene,cam,rig,key,edge,fill,face,mixer,head,backdrop
+  })
   const clip = asset.animations.find(a => a.name === clipName)
   const action = mixer.clipAction(clip)
   action.setLoop(T.LoopOnce, 1)
@@ -121,8 +124,14 @@ export async function setup(width, height, clipName='ue_katana_iai') {
     const mid = left.getWorldPosition(new V()).lerp(right.getWorldPosition(new V()),0.5)
     return { q, mid }
   }
-  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false}) {
+  const options={renderer,scene,cam,rig,clip,key,edge,fill,animations:asset.animations,axes}
+  const stage = clipName==='walk' ? (await import('./walk-stage.mjs')).walkStage(options)
+    : clipName==='cheer' ? (await import('./cheer-stage.mjs')).cheerStage(options)
+    : clipName==='wave_goodbye_01' ? (await import('./goodbye-stage.mjs')).goodbyeStage(options)
+    : clipName==='idle' && (await import('./idle-stage.mjs')).idleStage(options)
+  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false,view,time=f}) {
     const {q,mid}=pose(f)
+    if(view) stage.prepare(time,view)
     const t=T.MathUtils.smoothstep(f,119,158)
     const arrival=T.MathUtils.smoothstep(f,119,128)
     const release=T.MathUtils.smoothstep(f,151,162)
@@ -158,6 +167,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
       face.morphTargetInfluences[index]=value
     }
     if(acting)perform(f)
+    if(view) return stage.render(time,view)
     renderer.render(scene,cam)
     return renderer.domElement.toDataURL('image/png').split(',')[1]
   }

@@ -110,7 +110,7 @@ export async function copyText(text: string) {
 export function confirmAsk(o: { title: string; text: string; ok: string; danger?: boolean; flow?: [string, string]; run(): void }) {
   const cancel = button({ variant: "outline", attrs: { "data-cancel": "" } }, "Thôi");
   const ok = button({ variant: o.danger ? "destructive" : "default" }, o.ok);
-  const dlg = dialog({ title: o.title, description: o.text, kind: "alert", className: "st-vrm-ask", body: o.flow ? flowRow(o.flow[0], o.flow[1]) : undefined, footer: [cancel, ok] });
+  const dlg = dialog({ title: o.title, description: o.text, kind: "alert", className: "st-vrm-confirm", body: o.flow ? flowRow(o.flow[0], o.flow[1]) : undefined, footer: [cancel, ok] });
   cancel.addEventListener("click", () => dlg.close());
   ok.addEventListener("click", () => {
     dlg.close();

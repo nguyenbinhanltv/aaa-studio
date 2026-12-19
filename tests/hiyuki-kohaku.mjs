@@ -24,7 +24,7 @@ try {
   })
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', response => {
-    if (response.url().includes('kohaku-freeze.wav')) takes.push(response)
+    if (response.url().includes('sora-freeze.wav')) takes.push(response)
   })
   await page.addInitScript(() => {
     window.lines = []
@@ -37,7 +37,7 @@ try {
     }
     AudioBufferSourceNode.prototype.start = function (...args) {
       const b = this.buffer
-      if (b?.numberOfChannels === 1 && Math.abs(b.duration - 40620 / 44100) < 0.001) {
+      if (b?.numberOfChannels === 1 && Math.abs(b.duration - 16384 / 24000) < 0.001) {
         const line = { frame: __studio.now().t * 30, rate: this.playbackRate.value,
           gain: amps.get(this)?.gain.value, offset: args[1], ended: false }
         window.lines.push(line)
@@ -102,7 +102,9 @@ try {
     tl.pick('idle')
     await wait(120)
     const switched = lines.length === 3 && lines[2].ended
-    const reset = face.morphTargetInfluences.every(v => v === 0)
+    // Idle C now has its own relaxed eyelids and lips. No combat or vowel weights may leak into it.
+    const reset = mouth() === 0 && weight('angry_eye') === 0 && weight('brow_angry') === 0 &&
+      weight('angry_mouth') === 0 && weight('relaxed_eye') > 0
     tl.pick('ue_katana_iai')
     tl.setSpeed(0.25)
     from(123)
@@ -125,7 +127,7 @@ try {
   console.log(result)
   assert.deepEqual(errors, [])
   assert.equal(takes.length, 1)
-  assert.equal(createHash('sha256').update(await takes[0].body()).digest('hex'), '3cf55fbd71e1adc05c7fa5e74dab7da2e2b590990ec72e1588aeb0de4def81aa')
+  assert.equal(createHash('sha256').update(await takes[0].body()).digest('hex'), '207f99125dfa1daf2c83823d6b0f78dbedc730625173624abefc8d79f3fd3e61')
   assert.ok(result.paused && result.seek && result.switched)
   assert.equal(result.skip, 2)
   assert.equal(result.muted, 2)
@@ -137,12 +139,28 @@ try {
     assert.ok(line.ended)
     assert.equal(line.rate, 1)
     assert.ok(Math.abs(line.gain - 0.7071 * 10 ** (-5.1 / 20)) < 1e-6)
-    if (i === 1) assert.ok(line.offset > 7563 / 44100)
+    if (i === 1) assert.ok(line.offset > 2344 / 24000)
     else {
       assert.ok(line.frame >= 128 && line.frame < 128.5)
-      assert.equal(line.offset, 7563 / 44100)
+      assert.equal(line.offset, 2344 / 24000)
     }
   }
+  const timing = await page.evaluate(async () => {
+    __studio.choose('hiyuki')
+    const {tl}=__studio
+    for (const name of ['greet','listen','idle_saya','ready','evade_side','hit_light','victory','cheer','wave_goodbye_01','guard_idle']) {
+      if(!tl.pick(name)) throw Error('Missing Studio clip '+name)
+      tl.seek(.4)
+    }
+    tl.stop(false)
+    async function sample() {
+      const t=performance.now()
+      for(let i=0;i<60;i++)await new Promise(requestAnimationFrame)
+      return Math.round(60000/(performance.now()-t))
+    }
+    return [await sample(),await sample()]
+  })
+  console.log('Studio guard_idle, first and second 60 rendered frames (fps)',timing)
 } finally {
   await browser?.close()
   await server.close()

@@ -1,21 +1,19 @@
-// Plays the procedural cues and Kohaku on the clip clock: a cue sounds when playback crosses its frame going
-// forward. A seek or a jump back (the loop) moves the clock without a sound. The game's mute and volume apply, since
-// every voice goes through combatAudio.
+// Schedule a short window of clip time. Pause, seek and speed changes invalidate pending starts.
 import { combatAudio, type AudioVoiceHandle } from "../../audio/combatAudioEngine";
 import { render, type Pcm } from "../../audio/dsp";
 import { CUES } from "./sfx-cues";
 
-// 「凍れ。」, Kohaku ノーマル. Match tools/voice/aivis/mix-hiyuki.mjs: skip the
-// source pre-roll and pan mono to centre at the level used in the approved video.
+// 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from tools/voice/voicevox/sora.py.
 const FREEZE_FRAME = 128;
-const FREEZE_OFFSET = 7563 / 44100;
+const FREEZE_OFFSET = 2344 / 24000;
 const FREEZE_GAIN = 0.7071 * 10 ** (-5.1 / 20);
 
 export function katanaSfx() {
   const buffers = new Map<string, AudioBuffer>();
   let started = false;
   let last = -1;
-  const active = new Map<AudioVoiceHandle, number>();
+  const active = new Map<string, { handle: AudioVoiceHandle; start: number; end: number; stretch: boolean }>();
+  let lastRate = 1;
   let line: AudioBuffer | undefined;
   let loadingLine = false;
   let speech: { handle: AudioVoiceHandle; origin: number } | undefined;
@@ -26,12 +24,12 @@ export function katanaSfx() {
     if (line || loadingLine) return;
     loadingLine = true;
     try {
-      const response = await fetch(new URL("./kohaku-freeze.wav", import.meta.url));
+      const response = await fetch(new URL("./sora-freeze.wav", import.meta.url));
       if (!response.ok) throw new Error("HTTP " + response.status);
       line = await combatAudio.context().decodeAudioData(await response.arrayBuffer());
     } catch (error) {
       // A missing take must never block the animation or the procedural cues.
-      console.warn("HIYUKI: Kohaku dialogue unavailable", error);
+      console.warn("HIYUKI: Sora dialogue unavailable", error);
     } finally {
       loadingLine = false;
     }
@@ -43,7 +41,7 @@ export function katanaSfx() {
       speech.handle.stop(0.01);
       speech = undefined;
     }
-    for (const handle of active.keys()) handle.stop(0.015);
+    for (const { handle } of active.values()) handle.stop(0.015);
     active.clear();
   }
   function stop() {
@@ -83,10 +81,17 @@ export function katanaSfx() {
     }
   }
   /** Returns the frame for the vowels. A silent seek samples the animation exactly. */
-  function update(f: number, playing: boolean) {
+  function update(f: number, playing: boolean, rate = 1) {
     if (!playing || f < last) stop();
     const now = combatAudio.context()?.currentTime ?? 0;
-    for (const [handle, end] of active) if (now >= end) active.delete(handle);
+    for (const [id, voice] of active) {
+      if (now >= voice.end) active.delete(id);
+      else if ((lastRate !== rate && (voice.start > now || voice.stretch)) || combatAudio.isMuted) {
+        voice.handle.stop(.012);
+        active.delete(id);
+      }
+    }
+    lastRate = rate;
     if (speech && line && now - speech.origin >= line.duration) speech = undefined;
     if (playing && last >= 0 && f > last) {
       // Keep the take at natural pitch even in slow motion. Only a real pause
@@ -99,11 +104,17 @@ export function katanaSfx() {
           spoken = true;
         }
       }
-      for (const c of CUES) {
-        if (c.f > last && c.f <= f) {
+      if (rate > 0 && !combatAudio.isMuted) {
+        for (const c of CUES) {
+          if (c.f <= last || active.has(c.id)) continue;
+          const lead = (c.f - f) / (30 * rate);
+          if (lead > .045 || lead < -.075) continue;
           const b = buffers.get(c.id);
-          // Fourteen closely spaced slashes overlap the impact and its tail.
-          if (b) active.set(combatAudio.playBuffer(b, 1, 0.9, 18, "hiyuki-katana"), now + b.duration);
+          if (!b) continue;
+          const start = now + Math.max(0, lead);
+          const playback = c.followSpeed ? rate : 1;
+          const handle = combatAudio.playBuffer(b, playback, .9, 18, "hiyuki-katana", start);
+          active.set(c.id, { handle, start, end: start + b.duration / playback, stretch: !!c.followSpeed });
         }
       }
     }

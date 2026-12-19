@@ -142,7 +142,7 @@ interface Item {
 const ALL: Item[] = [
   { id: "rin", group: "Nhân vật", name: "Rin", sub: "Golden Eclipse", box: [0, 1.83, 1.68] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
-  // A VRM avatar on a spot of her own (src/studio/avatar.ts): not in the squad, no moves, four Tripo clips.
+  // A VRM avatar on a spot of her own (src/studio/avatar.ts): not in the squad, with her own animation and katana clips.
   { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
@@ -231,7 +231,10 @@ export function mount(host: StudioHost) {
     },
     // The giant's face is twelve times the size of a fighter's.
     near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
+    elevation: () => avatarOn() ? avatar.elevation() : 0,
+    closeUp: () => avatarOn() ? avatar.closeUp() : undefined,
     facing: () => {
+      if (avatarOn()) return avatar.elevation() ? -0.35 : 0;
       if (apart()) return 0;
       if (item.id === "colossus") return fox()?.colossal.rotation.y ?? 0;
       if (isBoss()) return host.enemy.rotation.y;
@@ -255,7 +258,7 @@ export function mount(host: StudioHost) {
   function each(raw: number) {
     raw = replay.step(raw);
     vfx?.tick(raw, replay.fixed);
-    avatar.tick(raw * host.rate());
+    avatar.tick(raw, host.rate());
     tl?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {

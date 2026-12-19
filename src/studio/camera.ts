@@ -19,6 +19,9 @@ export interface Subject {
   near(): number;
   /** The way it faces (radians about y, 0 = +z). */
   facing(): number;
+  /** Additional elevation of the full shot for wide ground effects. */
+  elevation?(): number;
+  closeUp?(): { point: T.Vector3; angle: number } | undefined;
 }
 
 /** The part of the window no panel covers (px). */
@@ -174,22 +177,27 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
         rate = ready ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
-      cp = ease(cp, pitch, rate, dt);
+      cp = ease(cp, min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0)), rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
       cx = ease(cx, f.x, rate, dt);
       cv = ease(cv, f.y, rate, dt);
-      const a = subject.facing() + cy;
-      look.set(subject.at.x, ch, subject.at.z);
+      // Use the authored cut only on the full shot. The eased orbit continues behind it.
+      const cut = shot === "full" ? subject.closeUp?.() : undefined;
+      const a = subject.facing() + cy + (cut?.angle ?? 0);
+      const distance = cut ? 1.94 * zoom : cd;
+      const tilt = cut ? pitch : cp;
+      if (cut) look.copy(cut.point);
+      else look.set(subject.at.x, ch, subject.at.z);
       target.copy(look);
       eye.set(
-        look.x + sin(a) * cos(cp) * cd,
-        look.y + sin(cp) * cd,
-        look.z + cos(a) * cos(cp) * cd,
+        look.x + sin(a) * cos(tilt) * distance,
+        look.y + sin(tilt) * distance,
+        look.z + cos(a) * cos(tilt) * distance,
       );
       // Slide the whole rig, so the subject lands in the middle of the safe area.
-      const m = cd * LENS;
-      slide.set(-cos(a) * cx * m - sin(a) * sin(cp) * cv * m, cos(cp) * cv * m, sin(a) * cx * m - cos(a) * sin(cp) * cv * m);
+      const m = distance * LENS;
+      slide.set(-cos(a) * cx * m - sin(a) * sin(tilt) * cv * m, cos(tilt) * cv * m, sin(a) * cx * m - cos(a) * sin(tilt) * cv * m);
       eye.add(slide);
       target.add(slide);
       seen.eye.copy(eye);

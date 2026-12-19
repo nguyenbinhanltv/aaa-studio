@@ -64,6 +64,12 @@ export interface VrmView {
   onFrame(fn: ((dt: number) => void) | null): void;
   readonly scene: T.Scene;
   readonly camera: T.PerspectiveCamera;
+  /** The floor under the figure (hidden on the home stand). */
+  readonly ground: T.Object3D;
+  /** Light or dark stage, as the kit's theme. */
+  setTheme(dark: boolean): void;
+  /** A small PNG (data URL) of one object, from the front, on a clear background: the kit's card snapshot. */
+  snapshot(obj: T.Object3D, w?: number, h?: number): string;
   resize(): void;
   dispose(): void;
 }
@@ -212,10 +218,57 @@ export function vrmView(host: HTMLElement): VrmView {
   const ro = new ResizeObserver(resize);
   ro.observe(host);
 
+  // The kit's Stage.snapshot: the object alone with the lights, through this renderer, then the view is put back.
+  function snapshot(obj: T.Object3D, w = 200, h = 260) {
+    const pr = gl.getPixelRatio();
+    const tmp = new T.Scene();
+    const lights = scene.children.filter((c) => (c as T.Light).isLight);
+    const parent = obj.parent;
+    const visible = obj.visible;
+    tmp.add(...lights, obj);
+    obj.visible = true;
+    obj.updateMatrixWorld(true);
+    const cam = new T.PerspectiveCamera(24, w / h, 0.01, 50);
+    const box = new T.Box3().setFromObject(obj);
+    const c = box.getCenter(new T.Vector3());
+    const sz = box.getSize(new T.Vector3());
+    const d = ((Math.max(sz.y, (sz.x * h) / w) * 0.62) / Math.tan(T.MathUtils.degToRad(12))) * 0.98;
+    cam.position.set(c.x, c.y + d * 0.06, c.z + d);
+    cam.lookAt(c);
+    const cc = gl.getClearColor(new T.Color());
+    const ca = gl.getClearAlpha();
+    gl.setViewport(0, 0, w, h);
+    gl.setScissor(0, 0, w, h);
+    gl.setScissorTest(true);
+    gl.setClearColor(0xffffff, 0);
+    const bg = scene.background;
+    gl.clear();
+    gl.render(tmp, cam);
+    const out = document.createElement("canvas");
+    out.width = w * pr;
+    out.height = h * pr;
+    out.getContext("2d")!.drawImage(canvas, 0, canvas.height - h * pr, w * pr, h * pr, 0, 0, w * pr, h * pr);
+    gl.setScissorTest(false);
+    gl.setClearColor(cc, ca);
+    scene.background = bg;
+    scene.add(...lights);
+    if (parent) parent.add(obj);
+    else tmp.remove(obj);
+    obj.visible = visible;
+    return out.toDataURL("image/png");
+  }
+
   return {
     canvas,
     scene,
     camera,
+    ground: floor,
+    snapshot,
+    setTheme(dark: boolean) {
+      scene.background = new T.Color(dark ? 0x222427 : 0xe5e7ea);
+      gl.setClearColor(dark ? 0x0d0e10 : 0xeceef1);
+      (floor.material as T.MeshStandardMaterial).color.set(dark ? 0x2a2c31 : 0xd5d8dc);
+    },
     controls,
     renderer: gl,
     get vrm() {

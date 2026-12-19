@@ -112,6 +112,26 @@ try {
   assert.equal(opened.cards, 1)
   assert.equal(opened.iframe, false)
 
+  // C9: fresh data has not been through the kit's first run: choose the agent, then the home screen.
+  const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
+  await onb.waitFor({ timeout: 20000 })
+  await onb.getByRole('radio', { name: /^Codex/ }).click()
+  await onb.locator('.st-vrm-ask').click()
+  await onb.waitFor({ state: 'detached', timeout: 10000 })
+  let kitSettings = null
+  for (let i = 0; i < 20 && kitSettings?.agent !== 'codex'; i++) {
+    await page.waitForTimeout(250)
+    kitSettings = await (await fetch(base + 'api/settings')).json()
+  }
+  assert.equal(kitSettings.agent, 'codex')
+  assert.equal(kitSettings.onboardedVersion, '2.0.0')
+
+  // C9: the workshop opens on the home screen (stand and shelf); a double-click opens the character.
+  assert.equal(await page.evaluate(() => document.querySelector('#studio .st-vrm-body').classList.contains('home')), true, 'not on the home screen')
+  assert.equal(await page.locator('#studio .st-vrm-ask').textContent(), 'Làm tiếp')
+  await page.dblclick('#studio .st-vrm-card')
+  await page.waitForSelector('#studio .st-vrm-bar .st-vrm-steps', { timeout: 20000 })
+
   // C3: the step strip opens only steps already reached; the source and the features save from the page.
   const strip = await page.evaluate(() => [...document.querySelectorAll('#studio .st-vrm-steps button')].map((b) => [b.textContent, b.disabled]))
   say('strip', strip)

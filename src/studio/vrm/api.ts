@@ -1,6 +1,7 @@
 // Browser client for the VRM workshop API mounted by tools/vite-vrm.ts.
 import type { Marks, Proportion, ThreeView } from "./early";
 import type { PartFile, Placement } from "./models";
+import type { KitSettings, SettingsPatch } from "./dialogs";
 
 export class VrmError extends Error {
   code: string;
@@ -88,7 +89,9 @@ async function call(method: string, path: string, body?: unknown) {
 
 export const vrmApi = {
   status: () => call("GET", "/__vrm/status") as Promise<VrmStatus>,
-  settings: () => call("GET", "/api/settings") as Promise<{ language: string; agent: string | null; imageMode: string | null; dataDir: string }>,
+  settings: () => call("GET", "/api/settings") as Promise<KitSettings>,
+  patchSettings: (patch: SettingsPatch) => call("PATCH", "/api/settings", patch) as Promise<KitSettings>,
+  openFolder: () => call("POST", "/api/settings/open-folder", {}),
   list: () => call("GET", "/api/characters") as Promise<CharacterSummary[]>,
   get: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id)) as Promise<CharacterDetail>,
   create: (name?: string) => call("POST", "/api/characters", name ? { name } : {}) as Promise<CharacterSummary>,
@@ -118,6 +121,10 @@ export const vrmApi = {
   finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
   review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
   patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,
+  setThumbnail: (id: string, file: File) =>
+    fetch("/api/characters/" + encodeURIComponent(id) + "/thumbnail", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
+  importKit: (file: File) =>
+    fetch("/api/characters/import", { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<CharacterSummary>,
   exportVrm: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.vrm",
   exportKit: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.charakit",
 };
