@@ -306,6 +306,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
     },
     clips(): Clip[] {
+      // The mixer exists while the combat kit is still loading. Its final idle
+      // selection would interrupt an Iai picked from a partially populated list.
+      if (!playing) return [];
       const base = names.filter(([n]) => actions.has(n)).map(([name, label, , group]) => ({
         name, label, group: gestures.get(name)?.group ?? group ?? GROUP,
         tools: name === KATANA_CLIP ? audition?.tools : undefined,
