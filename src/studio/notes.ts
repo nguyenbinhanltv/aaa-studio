@@ -6,7 +6,7 @@
 // be exported.
 
 import { toast } from "./toast";
-import { mode } from "./arenas/mode";
+import { commands } from "./ui/commands";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -154,10 +154,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
 
   // ---- Writing a note ---------------------------------------------------------
   let modal: HTMLElement | null = null;
+  /** The open card's save, for Ctrl+Enter. */
+  let saving: (() => Promise<void>) | null = null;
   const close = () => {
     if (!modal) return;
     modal.remove();
     modal = null;
+    saving = null;
     host.freeze(false);
   };
   async function open() {
@@ -255,11 +258,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       }
     };
     save.onclick = () => void commit();
-    text.onkeydown = (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void commit();
-      if (e.key === "Escape") close();
-    };
+    // Ctrl+Enter and Esc are commands (notes.save, ui.escape); typed keys stop here, short of the fight.
+    text.onkeydown = (e) => e.stopPropagation();
+    saving = commit;
   }
 
   // ---- The list -------------------------------------------------------------
@@ -389,18 +390,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     await put(online ? next : { ...next, thumb: n.thumb });
   }
 
-  addEventListener(
-    "keydown",
-    (e) => {
-      // In the Phòng tập (G5) the keyboard is the fight's.
-      if (mode.captured || e.code !== "KeyN" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      void open();
-    },
-    true,
+  // Studio v2 L1: N and Ctrl+Enter are commands (src/studio/ui/keymap.ts).
+  commands.add(
+    { id: "notes.open", title: "Ghi chú tại khung hình này", group: "Ghi chú", keys: ["N"], run: () => open() },
+    { id: "notes.save", title: "Lưu ghi chú", group: "Ghi chú", keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!saving, run: () => saving?.() },
   );
   void load();
   return {

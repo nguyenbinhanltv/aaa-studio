@@ -8,12 +8,13 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 
 ## Phím tắt
 
-- **?** hoặc **H** (hay nút **?** góc phải): mở hoặc đóng trang hướng dẫn ngay trong studio.
-- **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở; trong Phòng tập thì thoát điều khiển.
-- **1 2:** chọn Rin hoặc Qingxiao (từ boss hay vũ khí cũng được).
-- **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **[ ]** clip trước, clip sau.
-- **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
-- Phím đánh (**E Q F R Shift**, **WASD**, **T X V I Tab**, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới). Ngoài đó chỉ **M** và **C** tới trận đấu.
+Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó.
+
+- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc ngăn đang mở (không còn gì thì trả tiêu điểm về khung hình).
+- **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **PageUp PageDown** clip trước, clip sau (với cutscene: cảnh trước, cảnh sau). Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
+- **Trong cây mục, danh sách clip, danh sách chiêu và hàng ngăn:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn.
+- Nhân vật chọn trong cây mục; không còn phím số. **1 2 3**, **P** và **Ctrl+K** để dành cho sân thử, chụp ảnh và bảng lệnh sau này.
+- Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
 ## Chọn mục (cây bên trái)
 
@@ -44,7 +45,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
   - ▶/■ để chạy hoặc dừng;
-  - ◀ ▶ hoặc phím ← → để bước 1 frame;
+  - ◀ ▶ hoặc phím ← → để bước 1 frame, **[ ]** hoặc **, .** để bước 10 frame, **Home End** về frame đầu, frame cuối, **R** phát lại;
   - kéo để tua;
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
@@ -56,7 +57,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Cutscene
 
 - Chọn cảnh trong cây: cảnh chạy một lần ở đấu trường rồi dừng ở hình cuối. Bật **Lặp** để chạy mãi. Chọn mục khác thì nền cũ trở lại.
-- **Space** dừng hoặc chạy tiếp, kéo thanh thời gian để tua tới hay lui, ½ và ¼ để xem chậm, **[ ]** để sang cảnh khác, **N** để ghi chú.
+- **Space** dừng hoặc chạy tiếp, kéo thanh thời gian để tua tới hay lui, ½ và ¼ để xem chậm, **PageUp PageDown** để sang cảnh khác, **N** để ghi chú.
 - Khi tua, studio chạy lại trận từ đầu cảnh tới đúng mốc (không hình, không tiếng), nên hiệu ứng ở mốc đó giống hệt lúc xem liền.
 - Cảnh dùng camera của nó: các nút Toàn thân, Chân dung, Phía sau, Xoay, Tại chỗ tắt đi.
 
@@ -94,7 +95,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 
 ## Phòng tập (điều khiển trực tiếp)
 
-- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
+- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Thanh dưới chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
 - **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp và góc camera lúc trước.

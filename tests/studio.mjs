@@ -201,16 +201,16 @@ try {
   await ended()
   assert.equal(await page.evaluate(() => document.querySelector('canvas').dataset.won), 'false', 'a stall runs the victory past its last frame')
   await choose('s:victory', 300)
-  // Esc and the fight's keys leave a scene alone, ] goes on to the next one and round.
+  // Esc and the fight's keys leave a scene alone, PageDown goes on to the next one and round (Studio v2 L1: ] steps 10 frames).
   for (const k of ['Escape', 'e', 'f']) await key(k)
   assert.equal(await page.evaluate(() => window.__studio.tl.clip), 'victory', 'Esc leaves the scene')
-  await key(']'); await wait(400)
-  assert.deepEqual([(await state()).item, await page.getAttribute('.st-item.on', 'data-item'), await sceneNow()], ['s:intro', 's:intro', 'intro'], '] after the last scene')
+  await key('PageDown'); await wait(400)
+  assert.deepEqual([(await state()).item, await page.getAttribute('.st-item.on', 'data-item'), await sceneNow()], ['s:intro', 's:intro', 'intro'], 'PageDown after the last scene')
   await page.click('[data-act="loop"]'); await page.evaluate(() => window.__studio.tl.seek(4.3)); await key('Space'); await wait(900)
   assert((await now()).t < 1.5 && !(await page.evaluate(() => window.__studio.tl.stopped)), 'a looped scene stops')
   await page.click('[data-act="loop"]')
   // Out of it: the bare stage again, both at their places.
-  await key('2'); await wait(700)
+  await page.click('.st-item[data-item="qing"]'); await wait(700)
   assert.deepEqual([(await state()).item, (await state()).backdrop, await sceneNow()], ['qing', 'studio', ''], 'after a cutscene')
   await choose('s:victory', 300); await page.evaluate(() => window.__studio.tl.seek(3.5)); await wait(300)
   assert(await seen(page, '#victory'), 'no victory card at the end of its scene')
@@ -251,13 +251,27 @@ try {
   assert.equal(await page.locator('.st-tl-hit').count(), 2, 'Hồng Ấn lands twice')
   await page.locator('.st-tl-hit').first().click(); await wait(200)
   assert.match((await line()).label, /^0\.23 s/, "Hồng Ấn's first contact, at frame 14 of 60 a second")
-  // Space runs and stops it, [ and ] go along the list.
+  // Space runs and stops it; ] [ and . , step 10 frames, Home and End go to the ends, R plays it again,
+  // PageUp and PageDown go along the list (Studio v2 L1).
   const t0 = (await line()).t
   await key('Space'); await wait(120); assert((await line()).t !== t0, 'Space does not play')
   await key('Space'); const t1 = (await line()).t; await wait(250); assert.equal((await line()).t, t1, 'Space does not stop')
+  const frameOf = async () => +(await line()).label.match(/frame (\d+)\//)[1]
+  await page.evaluate(() => window.__studio.tl.seek(0.1)); await wait(150)
+  const f0 = await frameOf()
+  await key(']'); assert.equal(await frameOf(), f0 + 10, ']')
+  await key('['); assert.equal(await frameOf(), f0, '[')
+  await key('.'); assert.equal(await frameOf(), f0 + 10, '.')
+  await key(','); assert.equal(await frameOf(), f0, ',')
+  await key('End'); const [, fe, fn] = (await line()).label.match(/frame (\d+)\/(\d+)/); assert(fn - fe <= 1, 'End: ' + (await line()).label)
+  await key('Home'); assert.match((await line()).label, /^0\.00 s · frame 0\//, 'Home')
+  await page.evaluate(() => window.__studio.tl.seek(0.6)); await wait(150)
+  await key('r'); await wait(60)
+  const again = await page.evaluate(() => window.__studio.now())
+  assert(again.name === 'A1' && again.t < 0.4 && !(await page.evaluate(() => window.__studio.tl.stopped)), 'R does not play the clip again: ' + JSON.stringify(again))
   const order = await names0(), here = order.indexOf('A1')
-  await key(']'); assert.equal((await line()).clip, order[here + 1], ']')
-  await key('['); await key('['); assert.equal((await line()).clip, order[here - 1], '[')
+  await key('PageDown'); assert.equal((await line()).clip, order[here + 1], 'PageDown')
+  await key('PageUp'); await key('PageUp'); assert.equal((await line()).clip, order[here - 1], 'PageUp')
   for (const id of ['qing', 'suhsin', 'tacet']) {
     await choose(id); const g = await groups()
     if (id === 'qing') assert(g.length >= 4, id + ' groups: ' + g)
@@ -326,11 +340,12 @@ try {
   }
   await choose('rin')
 
-  // 1 and 2 choose in the tree, from a weapon or a boss too; 3 is nobody's.
-  for (const [from, k, to, active] of [['suhsin', '2', 'qing', 1], ['qing', '3', 'qing', 1], ['w:eclipse', '1', 'rin', 0]]) {
-    await choose(from); await key(k); await wait(500)
+  // The tree chooses the fighter, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
+  // checks that 1 2 3 leave the item alone).
+  for (const [from, to, active] of [['suhsin', 'qing', 1], ['w:eclipse', 'rin', 0]]) {
+    await choose(from); await page.click(`.st-item[data-item="${to}"]`); await wait(500)
     const s = await state()
-    assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `${k} on ${from}`)
+    assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `the tree, ${to} from ${from}`)
   }
 
   // Notes: write on a frame, come back to it, the answer, OK.

@@ -129,7 +129,7 @@ const ALL: Item[] = [
 ];
 for (const s of SCENES) ALL.push({ id: `s:${s.id}`, group: "Cutscene", name: s.name, sub: s.sub, box: [0, 1.7, 3] });
 for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
-// Keys 1 and 2: the game's squad order.
+// The game's squad order (src/main.ts `swap`). Studio v2 L1: no key chooses a fighter; the tree does.
 const SQUAD: ItemId[] = ["rin", "qing"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
@@ -150,8 +150,6 @@ const STRIKES: Clip[] = [
   { name: "Strike_Parry", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
   { name: "Strike_Dodge", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
 ];
-// The fight's own keys: a cutscene on the stage is not for playing in.
-const FIGHT_KEYS = /^(Key[QWERASDFTXBC]|Shift(Left|Right)|Tab|Digit4)$/;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -277,57 +275,6 @@ export function mount(host: StudioHost) {
   helpButton.title = "Hướng dẫn studio (?)";
   helpButton.setAttribute("aria-label", "Hướng dẫn studio");
   helpButton.onclick = () => guide.toggle();
-  // Ahead of the notes' and timeline's keys, and of the game's.
-  addEventListener(
-    "keydown",
-    (e) => {
-      const t = e.target as HTMLElement | null,
-        typing = t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && (t as HTMLInputElement).type === "text"),
-        take = () => {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        };
-      // The Phòng tập (G5): every key is the fight's but Esc, which gives the controls back.
-      if (control.captured) {
-        if (e.code === "Escape") {
-          take();
-          if (!e.repeat) void practiceApi.leave();
-        }
-        return;
-      }
-      if (e.code === "Escape") {
-        // The note's own box handles Esc; a cutscene the fight started is the game's to skip.
-        if (t?.tagName === "TEXTAREA" || (host.busy() && !sceneOf() && !guide.shown && !notes.writing)) return;
-        take();
-        if (e.repeat) return;
-        if (notes.writing) notes.close();
-        else if (guide.shown) guide.close();
-        else if (tree.clear()) return;
-        else if (tool.shown) choose(item);
-        else if (open) show("");
-        return;
-      }
-      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!notes.writing && (e.code === "KeyH" || e.key === "?")) {
-        take();
-        if (!e.repeat) guide.toggle();
-        return;
-      }
-      // Nothing reaches the stage from behind a card.
-      if (guide.shown || notes.writing) {
-        e.stopImmediatePropagation();
-        return;
-      }
-      // The game would swap fighters behind the tree's back. (Shift+2, Shift+3: cutscenes.)
-      const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code);
-      if (sceneOf() && (FIGHT_KEYS.test(e.code) || (n >= 0 && e.shiftKey))) return take();
-      if (n >= 0 && !e.shiftKey && (!host.busy() || sceneOf())) {
-        take();
-        if (!e.repeat && SQUAD[n] && item.id !== SQUAD[n]) choose(ITEMS.find((i) => i.id === SQUAD[n])!);
-      }
-    },
-    true,
-  );
 
   // ---- Shell ----------------------------------------------------------------
   const shell = el("div");
@@ -594,11 +541,44 @@ export function mount(host: StudioHost) {
   );
   document.body.append(shell);
   // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
+  // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .st-tabs, .lab-tabs", dialog: () => guide.shown || notes.writing, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
     { id: "palette.next", title: "Bảng màu kế của Rin", group: "Cảnh", keys: ["C"], scope: ["global", "captured"], run: () => press("theme") },
+    { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !notes.writing, run: () => guide.toggle() },
+    {
+      id: "ui.escape",
+      title: "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở",
+      group: "Điều hướng",
+      keys: ["Escape"],
+      scope: ["global", "text"],
+      dialog: true,
+      // A cutscene the fight started is the game's to skip.
+      enabled: () => !(host.busy() && !sceneOf() && !guide.shown && !notes.writing),
+      run() {
+        if (notes.writing) notes.close();
+        else if (guide.shown) guide.close();
+        else if (tree.clear()) return;
+        else if (tool.shown) choose(item);
+        else if (open) show("");
+        // Nothing open: the focus goes back to the stage.
+        else (document.activeElement as HTMLElement | null)?.blur?.();
+      },
+    },
+    // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
+    { id: "practice.leave", title: "Thoát điều khiển", group: "Phòng tập", keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => practiceApi.leave() },
+    {
+      id: "play.replay",
+      title: "Phát lại clip hoặc chiêu đang chọn",
+      group: "Phát",
+      keys: ["R"],
+      run() {
+        if (tl?.clip) tl.pick(tl.clip);
+        else if (lastFx && fxOf().includes(lastFx)) runFx(lastFx);
+      },
+    },
   );
   ref = studioRefVideo(refPane, shell, {
     now: () => nowOf(),
