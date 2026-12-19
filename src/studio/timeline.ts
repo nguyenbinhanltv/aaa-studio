@@ -27,7 +27,7 @@ export interface Clip {
   cues?: [at: number, kind: string][];
   /** Named beats of a long move (src/studio/ticks.ts), drawn as labelled ticks. */
   phases?: [at: number, label: string][];
-  /** The clip's own frame rate (Studio v2 V1 adds the field; L5 fills it and shows it). */
+  /** The clip's own frame rate. Legacy clips use 30 fps. */
   fps?: number;
 }
 export interface TimelineHost {
@@ -78,7 +78,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
         h("span", null, c.label ?? c.name.replace(/_/g, " ")),
-        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"),
+        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * (c.fps ?? FPS)) + "f"),
       );
       b.classList.toggle("on", clip?.name === c.name);
       rows.append(b);
@@ -159,7 +159,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!stopped) stop(true);
     const n = host.now(),
       t = n.name === clip.name && n.t !== undefined ? n.t : 0;
-    seek(t + frames / FPS);
+    seek(t + frames / (clip.fps ?? FPS));
   }
   function seek(t: number) {
     if (!clip) return;
@@ -226,7 +226,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** After a change of state: the ends of the bar, its buttons, then the time. */
   function sync() {
     const dur = clip?.dur ?? 0;
-    scrub.range(0, dur || 1);
+    scrub.range(0, dur || 1, 1 / (clip?.fps ?? FPS));
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
@@ -247,18 +247,18 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function drawTime(force = false) {
     const n = host.now(),
       t = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
-      f = clip ? Math.round(t * FPS) : -1;
+      f = clip ? Math.round(t * (clip.fps ?? FPS)) : -1;
     if (f === shownFrame && !force) return;
     shownFrame = f;
     scrub.root.value = String(t);
-    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * FPS)}` : "Chưa chọn clip";
+    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * (clip.fps ?? FPS))}` : "Chưa chọn clip";
     if (timeText.data !== s) timeText.data = s;
   }
   /** A mark on the track at `at` seconds; a click goes there. */
   function mark(cls: string, at: number, title: string) {
     const m = h("i", { class: cls });
     m.style.setProperty("--at", String(at / clip!.dur));
-    m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * FPS)}`;
+    m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * (clip?.fps ?? FPS))}`;
     m.onclick = () => {
       stop(true);
       seek(at);
