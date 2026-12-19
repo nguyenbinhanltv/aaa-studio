@@ -49,7 +49,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
   - **Lô 5 (cổng `batch1a`) đã vào main, 2026-12-19, `4009773`:** L4 (vỏ lưới, năm workspace) và G7 (`src/main.ts` 1 884 → 1 353 dòng). Cổng xanh trừ `tests/team.mjs`, `tools/studio/team-noraw.mjs` qua. Chi tiết và nợ để lại ở `STUDIO_LOOP_LOG.md`.
   - **Đang chạy:** V7 (bốn phòng VFX nhóm A) trong session riêng, nhánh claude/studio-v2-v7-504f74, worktree trong `.claude/worktrees/`. Xong thì gộp bằng `tools/studio/merge-batch.sh` qua một cổng.
   - **Loop đã bỏ theo lời user (tối 2026-12-19):** không tự mở vòng mới. Khi user gọi tiếp: G8 (cần G7), rồi L5, L6, L7, A2, A3, V4, V5 (cần L4), V8 (cần V7); vòng cần thêm dòng trong `src/main.ts` (A4, A5, có thể V4) chờ G8; G9b → G9c → G9d sau G8; G10 chạy riêng sau cùng. Ghi chú bàn giao của session L4 và V7 cho các vòng sau nằm ngoài git, trong thư mục side-session-notes của ứng dụng Claude (L4-shell-handover.md, v7-handover-for-v8.md).
-  - **Push:** user tự push main khi mọi thứ đã gộp ("Khi nào merge hết vào main thì tôi tự push"). `origin` chưa có tag nào.
+  - **Push:** phiên chính không push thẳng lên nhánh main của `origin` (cài đặt quyền của user chặn). Theo lời user ("đẩy lên nhánh và pr vào main đi", 2026-12-20), main trên máy được đẩy lên nhánh studio-v2 của `origin` và có một PR từ nhánh đó vào main; user là người merge PR. Mỗi lần main trên máy có lô mới thì đẩy lại nhánh này. `origin` chưa có tag nào.
   - **Chưa kiểm được trên máy này:** `tests/rin04-kit.mjs` (cờ d3d11, thiếu dữ liệu pipeline), `tools/rig-qa.mjs` (dừng ở "expected 6 spring ribbons, found 0" cả trên bản trước G7).
 
 **Dọn dẹp đợt 4** (`work/cleanup/PLAN-4.md`) xong 2026-12-18 theo lời user: chỉ giữ thứ game và Studio dùng.
