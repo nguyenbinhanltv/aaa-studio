@@ -9,6 +9,7 @@ import { resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { SHOTS, load, save } from './studio-notes-core.mjs'
+import { fromStudio } from './vite-local-guard'
 
 const LIMIT = 12 * 1024 * 1024
 
@@ -22,11 +23,6 @@ export interface Note {
   itemName: string
   shot?: string
   [key: string]: unknown
-}
-
-function local(req: IncomingMessage) {
-  const a = req.socket.remoteAddress ?? ''
-  return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'
 }
 
 function body(req: IncomingMessage): Promise<string> {
@@ -56,7 +52,8 @@ const ID = /^n\d{8}-\d{6}-[a-z0-9]{3}$/
 async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const url = req.url ?? ''
   if (!url.startsWith('/__studio/notes')) return next()
-  if (!local(req)) return send(res, 403, { error: 'local only' })
+  // Not another site open in the browser: same origin, and a POST with a JSON body (tools/vite-local-guard.ts).
+  if (!fromStudio(req)) return send(res, 403, { error: 'local only' })
   try {
     if (req.method === 'GET' && url.startsWith('/__studio/notes/shots/')) {
       const name = url.slice('/__studio/notes/shots/'.length).split('?')[0]

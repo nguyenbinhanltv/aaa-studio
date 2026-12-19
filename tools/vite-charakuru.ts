@@ -13,32 +13,13 @@ import { resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { charakuruConfig } from './studio/charakuru-config.mjs'
+import { local, sameSite } from './vite-local-guard'
 
 type Found = 'kit' | 'other' | 'free'
 
 let child: ChildProcess | null = null
 let childPort = 0
 let log = ''
-
-function local(req: IncomingMessage) {
-  const a = req.socket.remoteAddress ?? ''
-  return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'
-}
-
-// Only the Studio's own page (or a tool on this machine): another site open in the browser
-// must not start the kit or open folders. The Host is this machine's (no DNS rebinding),
-// an Origin or Sec-Fetch-Site must say same origin, and a POST carries X-Studio, which a
-// page on another origin cannot send without a preflight this server never answers.
-const HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
-function mine(req: IncomingMessage) {
-  const host = req.headers.host ?? ''
-  if (!HOST.test(host)) return false
-  const origin = req.headers.origin
-  if (origin && origin !== `http://${host}`) return false
-  const site = req.headers['sec-fetch-site']
-  if (site && site !== 'same-origin' && site !== 'none') return false
-  return req.method !== 'POST' || req.headers['x-studio'] === '1'
-}
 
 const send = (res: ServerResponse, code: number, data: unknown) => {
   res.statusCode = code
@@ -132,7 +113,9 @@ function openFolder() {
 async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const path = (req.url ?? '').split('?')[0]
   if (!path.startsWith('/__charakuru/')) return next()
-  if (!local(req) || !mine(req)) return send(res, 403, { error: 'local only' })
+  // A POST needs X-Studio here (a JSON type is not enough: these POSTs carry no body).
+  if (!local(req) || !sameSite(req) || (req.method === 'POST' && req.headers['x-studio'] !== '1'))
+    return send(res, 403, { error: 'local only' })
   try {
     if (req.method === 'GET' && path === '/__charakuru/status') return send(res, 200, await status())
     if (req.method !== 'POST') return send(res, 405, {})

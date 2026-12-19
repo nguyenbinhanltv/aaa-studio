@@ -133,4 +133,4 @@ Charakuru 2.0.0 là app làm avatar VRM 1.0 từ một ảnh. Studio chỉ **kh�
   - **✕**, **Esc** hoặc chọn mục khác: về sân khấu, khung Charakuru bị gỡ (kit tự lưu).
 - **Làm lời nhờ cho agent:** app copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit** (`D:\METAGRIT\charakuru`), không phải dự án này, rồi dán. Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig.
 - **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs` so từng file với RELEASE-MANIFEST.json (danh sách sha256) của kit. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`, nên hai file đó hiện là "missing".
-- Test: `node tests/studio-charakuru.mjs`.
+- Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs` kiểm rằng trang web khác mở trong trình duyệt không gọi được endpoint của Charakuru và ghi chú.
