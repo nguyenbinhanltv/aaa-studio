@@ -134,8 +134,11 @@
   display: flex;
   gap: var(--st-space-2);
 }
-#studio .lab-shot {
+/* Under the row's class, to outweigh the panels' "#studio .sh-panel button" (full width, 29 px high). */
+#studio .lab-shots .lab-shot {
   display: flex;
+  width: auto;
+  min-height: 0;
   flex-direction: column;
   gap: var(--st-space-1);
   padding: 0;
