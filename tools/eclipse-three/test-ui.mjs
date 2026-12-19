@@ -1,0 +1,37 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
+const b=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--use-angle=d3d11']})
+try{
+ const p=await b.newPage({viewport:{width:1440,height:940}})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('request',r=>{if(!r.url().endsWith('/Eclipse.html'))errors.push(r.url())})
+ const dir=new URL('../../work/vfx-ref/standalone/eclipse-13/',import.meta.url)
+ await p.goto(new URL('Eclipse.html',dir).href)
+ await p.click('#play')
+ await p.locator('#time').evaluate(e=>{e.value=355;e.dispatchEvent(new Event('input'))})
+ await p.waitForFunction(()=>document.querySelector('output').innerText.includes('355 /'))
+ await p.keyboard.press('ArrowRight')
+ await p.waitForFunction(()=>document.querySelector('output').innerText.includes('356 /'))
+ await p.screenshot({path:fileURLToPath(new URL('Viewer.png',dir))})
+ await p.mouse.move(590,365);await p.mouse.down();await p.mouse.move(870,450,{steps:8});await p.mouse.up()
+ assert(await p.locator('#free').evaluate(e=>e.classList.contains('on')))
+ const before=await p.locator('canvas').screenshot()
+ await p.mouse.wheel(0,155);await p.waitForTimeout(150)
+ assert(!before.equals(await p.locator('canvas').screenshot()))
+ await p.click('#lock')
+ await p.click('#sfx')
+ await p.click('#play')
+ await p.waitForTimeout(380)
+ assert(await p.locator('#time').evaluate(e=>+e.value>356))
+ await p.click('#sfx')
+ await p.selectOption('#quality','16')
+ await p.selectOption('#rate','.5')
+ await p.locator('#beats button').last().click()
+ await p.waitForFunction(()=>+document.querySelector('#time').value>=660)
+ await p.click('#reset')
+ await p.waitForFunction(()=>+document.querySelector('#time').value<100)
+ assert.deepEqual(errors,[])
+ console.log('Offline file, seek, step, drag, wheel, SFX, speed, quality, phases, replay OK')
+}finally{await b.close()}
