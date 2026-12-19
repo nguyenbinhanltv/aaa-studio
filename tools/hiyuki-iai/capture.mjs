@@ -2,8 +2,11 @@
 import {chromium} from 'playwright-core'
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-const out='work/hiyuki-katana/face-p1'
+import {transformWithEsbuild} from 'vite'
+const out=process.argv[3] ?? 'work/hiyuki-katana/face-p1'
 const jobs=JSON.parse(readFileSync(process.argv[2],'utf8'))
+const layer='src/studio/hiyuki-katana/face.ts'
+const {code}=await transformWithEsbuild(readFileSync(layer,'utf8'),layer)
 const base='http://127.0.0.1:14241/'
 let browser
 try {
@@ -18,6 +21,7 @@ try {
       <script type="importmap">{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script>
       </head><body></body></html>`})
     const path=url.pathname
+    if(path==='/'+layer)return route.fulfill({body:code,contentType:'text/javascript'})
     if(path.startsWith('/assets/hiyuki/'))return route.fulfill({path:'public'+path,contentType:'model/gltf-binary'})
     if(path.startsWith('/tools/hiyuki-iai/'))return route.fulfill({path:path.slice(1),contentType:'text/javascript'})
     if(path.startsWith('/build/')||path.startsWith('/examples/jsm/'))return route.fulfill({path:'node_modules/three'+path,contentType:'text/javascript'})

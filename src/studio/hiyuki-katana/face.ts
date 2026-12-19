@@ -1,15 +1,15 @@
-// P1 review layer for the shipped ue_katana_iai action. Time is in fractional 30 Hz frames.
+// Approved P1 facial performance for the shipped ue_katana_iai action. Time is in fractional 30 Hz frames.
 // Activate after mixer.update(). Only the eyes have a bone override; both are static in the GLB.
 import * as T from 'three'
 
-function curve(keys) {
+function curve(keys: [number, number][]) {
   // Monotone cubic tangents keep neighbouring vowels connected without overshoot.
   const slopes = keys.slice(1).map(([x,y],i)=>(y-keys[i][1])/(x-keys[i][0]))
   const tangent = keys.map((_,i)=>{
     const a=slopes[i-1], b=slopes[i]
     return a*b>0 ? 2*a*b/(a+b) : 0
   })
-  return f=>{
+  return (f: number) =>{
     if(f<=keys[0][0]) return keys[0][1]
     for(let i=1;i<keys.length;i++){
       const [end,b]=keys[i]
@@ -17,7 +17,7 @@ function curve(keys) {
       const [start,a]=keys[i-1], h=end-start, t=(f-start)/h
       return a+(b-a)*t*t*(3-2*t)+h*t*(1-t)*((1-t)*tangent[i-1]-t*tangent[i])
     }
-    return keys.at(-1)[1]
+    return keys[keys.length-1][1]
   }
 }
 
@@ -42,30 +42,46 @@ const channels={
 const yaw=curve([[117,0],[119,6],[121,10],[124,5],[127,0.6],[132,0],[145,0],[156,-1.5],[166,0],[221,0],[225,-2],[232,0]])
 const lift=curve([[117,0],[120,2],[124,1],[127,1.8],[130,2.6],[141,2.8],[150,1.6],[160,0],[170,-5],[193,-7],[204,0],[221,1],[226,-2],[232,0]])
 
-export function iaiFace(model) {
-  const targets=[]
-  model.traverse(mesh=>{
-    if(!mesh.morphTargetInfluences || !mesh.morphTargetDictionary) return
-    for(const [key, evaluate] of Object.entries(channels)){
-      const index=mesh.morphTargetDictionary['EA_'+key]
-      if(index!==undefined) targets.push({index,evaluate,weights:mesh.morphTargetInfluences})
+type Target = {
+  index: number
+  weights: number[]
+  evaluate: (frame: number) => number
+  lid: boolean
+  vowel: boolean
+}
+
+/** Bind once in the rest pose. Eye movement is relative to the original head axes. */
+export function iaiFace(model: T.Object3D) {
+  const targets: Target[] = []
+  model.traverse(node => {
+    const mesh = node as T.Mesh
+    if (!mesh.morphTargetInfluences || !mesh.morphTargetDictionary) return
+    for (const [key, evaluate] of Object.entries(channels)) {
+      const index = mesh.morphTargetDictionary['EA_' + key]
+      if (index === undefined) continue
+      targets.push({
+        index, evaluate, weights: mesh.morphTargetInfluences,
+        lid: key.endsWith('_eye'),
+        vowel: ['aa', 'ih', 'ou', 'ee', 'oh'].includes(key),
+      })
     }
   })
-  const head=model.getObjectByName('head')
-  const axes=head.getWorldQuaternion(new T.Quaternion())
-  const inverse=axes.clone().invert()
-  const eyes=['eyeL','eyeR'].map(name=>model.getObjectByName(name)).filter(Boolean)
-    .map(eye=>({eye,base:eye.quaternion.clone()}))
-  const euler=new T.Euler(), delta=new T.Quaternion()
-  return function sample(f, look={}) {
-    const shut=channels.blink(f)
-    for(const {index,evaluate,weights} of targets){
-      const nameIsLid = evaluate===channels.angry_eye || evaluate===channels.relaxed_eye
-      weights[index]=evaluate(f)*(nameIsLid ? 1-shut : 1)
+  const head = model.getObjectByName('head')
+  const axes = head?.getWorldQuaternion(new T.Quaternion()) ?? new T.Quaternion()
+  const inverse = axes.clone().invert()
+  const eyes = ['eyeL', 'eyeR'].flatMap(name => {
+    const eye = model.getObjectByName(name)
+    return head && eye ? [{ eye, base: eye.quaternion.clone() }] : []
+  })
+  const euler = new T.Euler(), delta = new T.Quaternion()
+  return function sample(f: number, mouthFrame = f) {
+    const shut = channels.blink(f)
+    for (const { index, evaluate, weights, lid, vowel } of targets) {
+      weights[index] = evaluate(vowel ? mouthFrame : f) * (lid ? 1 - shut : 1)
     }
-    const k=Math.PI/180
-    euler.set(-(look.up??lift(f))*k,(look.right??yaw(f))*k,0,'YXZ')
+    const k = Math.PI / 180
+    euler.set(-lift(f) * k, yaw(f) * k, 0, 'YXZ')
     delta.setFromEuler(euler).premultiply(inverse).multiply(axes)
-    for(const {eye,base} of eyes)eye.quaternion.copy(base).premultiply(delta).normalize()
+    for (const { eye, base } of eyes) eye.quaternion.copy(base).premultiply(delta).normalize()
   }
 }

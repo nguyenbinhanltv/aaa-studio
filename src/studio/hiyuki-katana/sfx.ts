@@ -20,6 +20,7 @@ export function katanaSfx() {
   let loadingLine = false;
   let speech: { handle: AudioVoiceHandle; origin: number } | undefined;
   let resumeAt: number | undefined;
+  let spoken = false;
 
   async function loadLine() {
     if (line || loadingLine) return;
@@ -48,6 +49,7 @@ export function katanaSfx() {
   function stop() {
     pause();
     resumeAt = undefined;
+    spoken = false;
     last = -1;
   }
   /** Stream PCM in cue order. Keep playback independent of worker availability. */
@@ -80,7 +82,7 @@ export function katanaSfx() {
       fallback();
     }
   }
-  /** f: clip frame now; playing: the clip advanced by itself since the last call (not a seek). */
+  /** Returns the frame for the vowels. A silent seek samples the animation exactly. */
   function update(f: number, playing: boolean) {
     if (!playing || f < last) stop();
     const now = combatAudio.context()?.currentTime ?? 0;
@@ -94,6 +96,7 @@ export function katanaSfx() {
         resumeAt = undefined;
         if (line && offset < line.duration && !combatAudio.isMuted) {
           speech = { handle: combatAudio.playDialogue(line, FREEZE_GAIN, offset), origin: now - offset };
+          spoken = true;
         }
       }
       for (const c of CUES) {
@@ -105,6 +108,14 @@ export function katanaSfx() {
       }
     }
     last = f;
+    // At half or quarter speed, the line ends before the body reaches its last
+    // vowel. Hold the closed mouth until the clip catches up. Pause keeps its sample.
+    if (spoken) {
+      const offset = speech ? now - speech.origin : resumeAt;
+      if (offset !== undefined) return FREEZE_FRAME + (offset - FREEZE_OFFSET) * 30;
+      return Math.max(f, 142);
+    }
+    return f;
   }
   function prepare() {
     combatAudio.unlock();

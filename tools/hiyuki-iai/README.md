@@ -1,6 +1,6 @@
 # HIYUKI · P1 · Iai portrait review
 
-This standalone review reads the existing action and 26 facial controls from `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`). It does not edit the model, action, live Studio, or production build. The stage capture injects the proposed layer only into a temporary muted browser context. The portrait camera follows the eye midpoint and uses its own lighting, background and inner lip shading. The eye rotation layer assumes the two static eye tracks of this action.
+This standalone review reads the existing action and 26 facial controls from `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`). It does not edit the model, action, live Studio, or production build. The stage capture uses the live Iai layer. The portrait imports the same TypeScript layer into a temporary muted browser context. The portrait camera follows the eye midpoint and uses its own lighting, background and inner lip shading. The eye rotation layer assumes the two static eye tracks of this action.
 
 Run from the repository root with Chrome, Node, FFmpeg and the local voice take available. The two audio commands only need to run if the approved 48 kHz mix is missing. All previews go to `work/hiyuki-katana/face-p1/out`. The contact sheets use the Segoe UI font on Windows.
 

@@ -1,6 +1,6 @@
 // Offline facial review. Use the shipped GLB and action, no game DOM, render loop or audio device.
 import * as T from 'three'
-import { iaiFace } from './face.mjs'
+import { iaiFace } from '../../src/studio/hiyuki-katana/face.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 export async function setup(width, height) {
@@ -120,7 +120,7 @@ export async function setup(width, height) {
     const mid = left.getWorldPosition(new V()).lerp(right.getWorldPosition(new V()),0.5)
     return { q, mid }
   }
-  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false}) {
+  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},acting=false,portrait=false}) {
     const {q,mid}=pose(f)
     const t=T.MathUtils.smoothstep(f,119,158)
     const arrival=T.MathUtils.smoothstep(f,119,128)
@@ -147,7 +147,7 @@ export async function setup(width, height) {
     perform(0)
     face.morphTargetInfluences.fill(0)
     for(const [name, value] of Object.entries(weights)) face.morphTargetInfluences[face.morphTargetDictionary['EA_'+name]]=value
-    if(acting)perform(f,look)
+    if(acting)perform(f)
     renderer.render(scene,cam)
     return renderer.domElement.toDataURL('image/png').split(',')[1]
   }

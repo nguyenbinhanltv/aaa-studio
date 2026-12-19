@@ -16,6 +16,12 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
   const page = await browser.newPage()
   const errors = [], takes = []
+  // Read the actual mesh in the isolated test page, without exposing it in Studio.
+  await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('body.add(model);', 'body.add(model); window.__rig = model;')
+    await route.fulfill({ response, body })
+  })
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', response => {
     if (response.url().includes('kohaku-freeze.wav')) takes.push(response)
@@ -60,15 +66,28 @@ try {
     }
     const at = frame => until(() => __studio.now().t * 30 >= frame)
     const from = frame => { tl.seek(frame / 30); tl.stop(false) }
+    let face
+    window.__rig.traverse(m => { if (m.morphTargetDictionary?.EA_oh !== undefined) face = m })
+    const weight = key => face.morphTargetInfluences[face.morphTargetDictionary['EA_' + key]]
+    const mouth = () => Math.max(...['oh', 'aa', 'ih', 'ee', 'ou'].map(weight))
     await at(132)
     tl.stop(true)
     await wait(165)
+    const hold = weight('oh')
+    await wait(80)
+    const frozen = weight('oh') === hold
     const paused = lines.length === 1 && lines[0].ended
     tl.stop(false)
     await at(136)
     tl.seek(165 / 30)
     await wait(120)
     const seek = lines.length === 2 && lines[1].ended
+    tl.stop(true)
+    function sample(frame, key) {
+      tl.seek(frame / 30)
+      return weight(key)
+    }
+    const keys = [sample(131.4, 'oh'), sample(120, 'blink'), sample(136.7, 'ee'), sample(131.4, 'oh')]
     from(155)
     await at(160)
     const skip = lines.length
@@ -83,14 +102,25 @@ try {
     tl.pick('idle')
     await wait(120)
     const switched = lines.length === 3 && lines[2].ended
+    const reset = face.morphTargetInfluences.every(v => v === 0)
+    tl.pick('ue_katana_iai')
+    tl.setSpeed(0.25)
+    from(123)
+    let slowE = 0
+    await until(() => {
+      // Sample the vowel across the spoken interval. Audio advances between display frames.
+      slowE = Math.max(slowE, weight('ee'))
+      return __studio.now().t * 30 >= 134
+    })
+    const closed = mouth()
     tl.setSpeed(1)
     tl.setLoop(true)
     tl.pick('ue_katana_iai')
     from(295)
-    await until(() => lines.length === 4)
+    await until(() => lines.length === 5)
     __studio.choose('rin')
     await wait(150)
-    return { paused, seek, skip, muted, switched, lines }
+    return { paused, seek, skip, muted, switched, lines, hold, frozen, reset, keys, slowE, closed }
   })
   console.log(result)
   assert.deepEqual(errors, [])
@@ -99,7 +129,10 @@ try {
   assert.ok(result.paused && result.seek && result.switched)
   assert.equal(result.skip, 2)
   assert.equal(result.muted, 2)
-  assert.equal(result.lines.length, 4)
+  assert.equal(result.lines.length, 5)
+  assert.ok(result.frozen && result.hold > 0.25 && result.reset)
+  assert.ok(result.slowE > 0.2 && result.closed === 0)
+  assert.deepEqual(result.keys.map(v => Math.round(v * 100)), [54, 100, 51, 54])
   for (const [i, line] of result.lines.entries()) {
     assert.ok(line.ended)
     assert.equal(line.rate, 1)

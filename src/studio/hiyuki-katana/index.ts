@@ -2,6 +2,7 @@
 // UE Niagara reference (work/vfx-ref/hiyuki/ue-katana-iai). avatar.ts prepares it when HIYUKI loads and
 // drives it by the clip frame; nothing here keeps time of its own.
 import * as T from "three";
+import { iaiFace } from "./face";
 import { katanaFx, type Track } from "./fx";
 import type { katanaSfx } from "./sfx";
 
@@ -27,6 +28,7 @@ function sample(mixer: T.AnimationMixer, action: T.AnimationAction, model: T.Obj
 
 export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.AnimationMixer; action: T.AnimationAction; model: T.Object3D; grip: T.Object3D; hips: T.Object3D; body: T.Object3D; duration: number }) {
   o.body.updateMatrixWorld(true);
+  const face = iaiFace(o.model);
   const frames = Math.round(o.duration * FPS) + 1;
   const track = sample(o.mixer, o.action, o.model, o.grip, o.hips, o.body, frames);
   o.action.stop();
@@ -49,13 +51,14 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
         fx.light.intensity = 0;
         fx.group.removeFromParent();
         sfx.stop();
+        face(0);
       }
     },
     /** t: clip time in seconds; playing: false for a seek. */
     update(t: number, playing: boolean) {
       const f = Math.max(0, Math.min(frames - 1, t * FPS));
       fx.update(f);
-      sfx.update(f, playing);
+      face(f, sfx.update(f, playing));
     },
     group: fx.group,
     sfxReady: sfx.ready,
