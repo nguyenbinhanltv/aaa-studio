@@ -45,7 +45,8 @@ export function katanaFx(track: Track) {
     add(b.mesh);
     return b;
   };
-  const light = add(new T.PointLight(0x9fcfff, 0, 9, 1.6));
+  const light = new T.PointLight(0x9fcfff, 0, 9, 1.6);
+  light.name = "hiyuki_katana_light";
 
   // ---- layers
   const L = {
@@ -456,5 +457,5 @@ export function katanaFx(track: Track) {
     light.intensity = lightI;
   }
 
-  return { group, update, dummyAt: D };
+  return { group, light, update, dummyAt: D };
 }

@@ -1,5 +1,5 @@
 // HIYUKI's katana skill in the Studio: the training dummy, the effects and the sound of clip ue_katana_iai, after the
-// UE Niagara reference (work/vfx-ref/hiyuki/ue-katana-iai). avatar.ts builds it the first time the clip plays and
+// UE Niagara reference (work/vfx-ref/hiyuki/ue-katana-iai). avatar.ts prepares it when HIYUKI loads and
 // drives it by the clip frame; nothing here keeps time of its own.
 import * as T from "three";
 import { katanaFx, type Track } from "./fx";
@@ -29,9 +29,11 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
   o.body.updateMatrixWorld(true);
   const frames = Math.round(o.duration * FPS) + 1;
   const track = sample(o.mixer, o.action, o.model, o.grip, o.hips, o.body, frames);
+  o.action.stop();
   const fx = katanaFx(track);
-  fx.group.visible = false;
-  o.body.add(fx.group);
+  // Keep the stand's light count stable. Otherwise Three recompiles all lit materials
+  // on the first cut, even those that do not belong to the skill.
+  o.body.add(fx.light);
   const sfx = o.sfx;
   // Where to put her so the camera, aimed at her spot, sees the whole skill: the middle of her start, the dummy and
   // where she ends.
@@ -40,9 +42,14 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
   return {
     shift,
     show(on: boolean) {
-      fx.group.visible = on;
-      if (on) sfx.prepare();
-      else sfx.stop();
+      if (on) {
+        if (!fx.group.parent) o.body.add(fx.group);
+        sfx.prepare();
+      } else {
+        fx.light.intensity = 0;
+        fx.group.removeFromParent();
+        sfx.stop();
+      }
     },
     /** t: clip time in seconds; playing: false for a seek. */
     update(t: number, playing: boolean) {

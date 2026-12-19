@@ -50,8 +50,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let katanaProp: T.Object3D | null = null;
   let hipBone: T.Object3D | null = null;
   let gripBone: T.Object3D | null = null;
-  let sceneModel: T.Object3D | null = null;
-  // The katana skill's dummy, effects and sound (src/studio/hiyuki-katana), built the first time its clip plays.
+  // Prepare the skill only when the HIYUKI stand loads.
   const skillAudio = katanaSfx();
   let skill: ReturnType<typeof katanaSkill> | null = null;
   const wideRest = size.wide;
@@ -87,7 +86,6 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         });
         // She faces Blender's -Y, which the glTF export turns into +Z.
         body.add(model);
-        sceneModel = model;
         hips = model.getObjectByName("hips") ?? null;
         headBone = model.getObjectByName("head") ?? null;
         mixer = new T.AnimationMixer(model);
@@ -127,6 +125,27 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
           });
           hip?.add(prop);
         }
+        const iai = actions.get(KATANA_CLIP);
+        if (iai && hips && gripBone) {
+          skill = katanaSkill({ sfx: skillAudio, mixer, action: iai.action, model, grip: gripBone, hips, body, duration: iai.dur });
+          const group = skill.group;
+          // Compile the detached meshes for the actual HDR pass, between frames.
+          const previous = floor.onAfterRender;
+          floor.onAfterRender = (renderer, stage, camera) => {
+            floor.onAfterRender = previous;
+            const target = renderer.getRenderTarget();
+            queueMicrotask(() => {
+              if (group.parent || !holder.visible) return;
+              const old = renderer.getRenderTarget();
+              try {
+                renderer.setRenderTarget(target);
+                void renderer.compileAsync(group, camera, stage);
+              } finally {
+                renderer.setRenderTarget(old);
+              }
+            });
+          };
+        }
         play("idle");
         return true;
       })
@@ -147,8 +166,6 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     if (katanaProp && socket && katanaProp.parent !== socket) socket.add(katanaProp);
     // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
     const skilled = name === KATANA_CLIP;
-    if (skilled && !skill && mixer && hips && gripBone && sceneModel)
-      skill = katanaSkill({ sfx: skillAudio, mixer, action: a.action, model: sceneModel, grip: gripBone, hips, body, duration: a.dur });
     skill?.show(skilled);
     floor.scale.setScalar(skilled ? 3.2 : 1);
     size.wide = skilled ? 7.5 : wideRest;
