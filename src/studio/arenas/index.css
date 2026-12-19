@@ -1,30 +1,13 @@
-/* Studio v2 A1: the arena row's key hints, and the dark chrome over the grid's dark ground
-   (the light chrome of html.studio-backdrop is for the light grid and the paper of Sân thủy mặc). */
+/* Studio v2 A1: the arena row's key hints. The chrome is the one dark theme of loop L2 (src/studio/styles/tokens.css)
+   on every arena and ground, so the dark grid needs no chrome of its own. */
 #studio .st-body .st-backdrop kbd {
   display: inline-block;
   margin-left: 6px;
   padding: 0 4px;
   vertical-align: 1px;
-  font: 10px/14px ui-monospace, monospace;
-  opacity: 0.65;
+  font: var(--st-text-xs) / var(--st-leading-xs) var(--st-mono);
+  color: var(--muted-foreground);
 }
-html.studio-backdrop.studio-dark #studio {
-  --ink: #f4f6fb;
-  --soft: #c9cfdc;
-  --line: #ffffff2e;
-  --glass: #0d1320b8;
-}
-html.studio-backdrop.studio-dark #hud,
-html.studio-backdrop.studio-dark aside {
-  color: #f4f6fb;
-}
-html.studio-backdrop.studio-dark aside button {
-  background: #0d1320b8;
-  border-color: #ffffff2e;
-}
-html.studio-dark #studio .st-timeline button.on {
-  color: #111 !important;
-}
-html.studio-dark #studio .st-find {
-  background: #ffffff14;
+#studio .st-body .st-backdrop button.on kbd {
+  color: inherit;
 }

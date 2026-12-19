@@ -48,7 +48,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - với boss, khung hình theo cỡ của boss;
   - với vũ khí, "Chân dung" là cận chuôi.
 - **Kéo chuột** để xoay, **cuộn** để zoom.
-- **⟳ Xoay** để tự quay vòng.
+- **Xoay** (biểu tượng mũi tên vòng) để tự quay vòng.
 
 ## Hoạt ảnh (ngăn bên phải)
 
@@ -56,8 +56,8 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - Rin có 45 clip của Rin04, chia 7 nhóm: Di chuyển, Đánh thường, Kỹ năng, Toàn Thực, Né đỡ trúng đòn, Ra sân thắng trận, Biểu cảm. Mỗi dòng ghi tên chiêu theo bảng animation đã duyệt, mã clip đứng sau (ví dụ "Hồng Ấn · A1"). Chọn một clip để tua và xem tư thế từng khung hình.
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
-  - ▶/■ để chạy hoặc dừng;
-  - ◀ ▶ hoặc phím ← → để bước 1 frame, **[ ]** hoặc **, .** để bước 10 frame, **Home End** về frame đầu, frame cuối, **R** phát lại;
+  - nút chạy (tam giác) hoặc dừng (hai vạch) để chạy hoặc dừng;
+  - hai nút bước (tam giác có vạch đứng, khác hẳn nút chạy) hoặc phím ← → để bước 1 frame, **[ ]** hoặc **, .** để bước 10 frame, **Home End** về frame đầu, frame cuối, **R** phát lại;
   - kéo để tua;
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
@@ -79,9 +79,9 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - Qingxiao có thêm **Đánh trên không 1→3** (bay rồi chuột trái ba lần, đòn thứ ba là nhát bổ xuống), **Plunge** (Space khi đang bay) và **Heaven's Reckoning** (đòn thứ năm sau chuỗi Ephemeral). Đỡ đòn và rời sân chưa có dòng: cần đòn của địch hoặc người thay vào.
 - **Huyết nhật** của Rin là bản dài, như lần R đầu trong trận; **Huyết nhật · bản ngắn** là R từ lần thứ hai trở đi.
 - **½ ¼** trên mỗi dòng: phát chiêu đó ở tốc độ chậm; bấm lần nữa để về 1x.
-- Bấm **⟲** để lặp chiêu. Bấm lần nữa hoặc chọn chiêu khác để dừng lặp.
-- **↻ Phát lại:** phát lại chiêu vừa xem.
-- **◎ Mục tiêu:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
+- Bấm nút lặp (hai mũi tên vòng) để lặp chiêu. Bấm lần nữa hoặc chọn chiêu khác để dừng lặp.
+- **Phát lại:** phát lại chiêu vừa xem.
+- **Mục tiêu:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
   - Các dòng cần mục tiêu ("Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
 - **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin và Qingxiao.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
@@ -90,7 +90,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 
 ## Ghi chú cho tôi sửa
 
-1. Bấm **✎ Ghi chú** hoặc phím **N**. Hình dừng lại và khung hình được chụp.
+1. Bấm **Ghi chú** (biểu tượng bút) hoặc phím **N**. Hình dừng lại và khung hình được chụp.
 2. Khoanh chỗ cần sửa bằng chuột, gõ nội dung, rồi bấm **Ctrl+Enter** để lưu.
 3. Ghi chú lưu vào `notes/studio/` (có trong git), gồm ảnh, mục, clip, frame và góc camera.
    - Trên thanh thời gian có dấu đỏ ở frame đã ghi chú.
@@ -137,13 +137,13 @@ Từ console: `__studio.ref.state()`, `__studio.ref.mode("over")`, `__studio.ref
 
 Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
 
-- **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở ngăn VFX được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **▶ Đo tất cả** phát lần lượt mọi chiêu của mục. **Tải JSON** lưu bảng.
+- **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở ngăn VFX được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **Đo tất cả** phát lần lượt mọi chiêu của mục. **Tải JSON** lưu bảng.
 - **Rig:** số skin, bộ xương và số xương, số đỉnh, blendshape, điểm gắn.
   - **Khung xương** vẽ xương lên trên người; **Điểm gắn** vẽ trục ở xương tay, tay cầm, vũ khí.
   - **Trọng số** tô màu trọng số skin của một xương (chọn trong danh sách: xanh đậm là 0, đỏ là 1), hoặc chế độ **Xương chi phối**: mỗi đỉnh mang màu của xương ảnh hưởng nhiều nhất.
-  - Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, **↺** trả lại cho game. Đổi mục là trả hết.
+  - Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, nút trả (mũi tên quay ngược) trả lại cho game. Đổi mục là trả hết.
 - **Chuyển động:** **● Đo clip này** phát clip đang chọn một lần; **▶ Quét tất cả** đo mọi clip. Bảng ghi quãng chân trượt khi đang chạm đất (cm, trái và phải), theo đúng quy tắc khóa chân của game (cách điểm thấp nhất dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s, sát mặt đất); cột **mang** là tốc độ chung của hai chân khi clip vẽ tại chỗ, đã được trừ đi. Đồ thị là độ cao hai chân, vạch đỏ là lúc chân trượt nhanh. **Vết** vẽ đường đi của gốc và các điểm chân chạm đất.
-- **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, **↺** hoặc **Trả hết** để trả lại. **Lưu preset** giữ các giá trị trong trình duyệt này; bấm tên preset để áp, chuột phải để xóa; **Tải JSON** lưu mọi preset.
+- **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, nút trả (mũi tên quay ngược) hoặc **Trả hết** để trả lại. **Lưu preset** giữ các giá trị trong trình duyệt này; bấm tên preset để áp, chuột phải để xóa; **Tải JSON** lưu mọi preset.
 - **Số đo:** đo ngay trên khung hình, theo chuẩn 1:1 của `work/xiao-kit` (1 H là chiều cao nhân vật, đỉnh đầu tới gót).
   - **Thước H** vẽ thước vàng cạnh nhân vật, vạch mỗi 0,25 H tới 2 H; dưới chân ghi 1 H bằng bao nhiêu mét (đo từ skin của nhân vật lúc chọn mục).
   - **Đo đoạn:** kéo trên khung hình, đoạn hiện ra H và mét. Kéo trên video tham khảo (ngăn Tham khảo), đoạn hiện ra pixel của video; kéo từ đỉnh đầu tới gót nhân vật trong video rồi bấm **Đặt làm 1 H của video** để từ đó đổi ra H (nhớ theo tên file). Khi bật, chuột kéo trên sân khấu là để đo, không xoay camera.

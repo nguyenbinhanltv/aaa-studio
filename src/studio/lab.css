@@ -1,4 +1,4 @@
-/* The studio's measuring drawers (perf, rig, motion, shader lab). Same light chrome as studio.css. */
+/* The studio's measuring drawers (perf, rig, motion, shader lab). Same theme as studio.css (styles/tokens.css). */
 #studio .lab-now {
   display: grid;
   grid-template-columns: repeat(4, auto);
@@ -7,8 +7,8 @@
   font-variant-numeric: tabular-nums;
 }
 #studio .lab-now dt {
-  color: var(--soft);
-  font-size: 11px;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
 }
 #studio .lab-now dd {
   margin: 0 0 4px;
@@ -17,13 +17,14 @@
 #studio .lab-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
   font-variant-numeric: tabular-nums;
 }
 #studio .lab-table th,
 #studio .lab-table td {
-  padding: 3px 4px;
-  border-bottom: 1px solid var(--line);
+  padding: 4px;
+  border-bottom: 1px solid var(--border);
   text-align: right;
   white-space: nowrap;
 }
@@ -33,11 +34,11 @@
   white-space: normal;
 }
 #studio .lab-table th {
-  color: var(--soft);
+  color: var(--muted-foreground);
   font-weight: 500;
 }
 #studio .lab-table tr.lab-bad td {
-  color: #c2410c;
+  color: var(--destructive);
 }
 #studio .lab-row {
   display: flex;
@@ -68,19 +69,25 @@
   width: 100%;
   height: 120px;
   margin: 6px 0;
-  border: 1px solid #ffffff24;
-  border-radius: 6px;
-  background: #ffffff0d;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-0);
   pointer-events: none;
 }
-#studio .lab-body select {
+#studio .lab-body select,
+#studio .lab-section select {
   max-width: 100%;
+  min-height: var(--st-control-sm);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-0);
+  color: var(--foreground);
   font: inherit;
 }
 #studio .lab-tabs {
   margin-bottom: 6px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 #studio .lab-scroll {
   overflow-x: auto;
@@ -91,13 +98,13 @@
   height: 3px;
   width: max(3px, calc(var(--long) * (100% - 16px)));
   transform: none;
-  background: #ff3b6b;
+  background: var(--st-tick-stop);
 }
 #studio .st-tl-cancel {
   bottom: -11px;
   height: 13px;
   width: 2px;
-  background: #22c55e;
+  background: var(--st-tick-cancel);
 }
 #studio .lab-compare {
   display: grid;
@@ -107,8 +114,8 @@
 }
 #studio .lab-compare small {
   grid-column: 1 / -1;
-  color: #c9cfdb;
-  font-size: 11px;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
 }
 #studio canvas.lab-thumb {
   position: static;
@@ -116,8 +123,8 @@
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
-  border-radius: 3px;
-  background: #ffffff0d;
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-2);
   pointer-events: none;
 }
 /* The reference video (src/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
@@ -125,9 +132,8 @@
   position: fixed;
   object-fit: contain;
   pointer-events: none;
-  border-radius: 6px;
-  box-shadow: 0 2px 12px #0003;
-  background: #000;
+  border-radius: var(--st-radius-md);
+  background: var(--background);
 }
 #studio video.st-ref.over {
   border-radius: 0;
@@ -148,7 +154,7 @@
   top: -12px;
   height: 12px;
   width: 2px;
-  background: #6c3ce0;
+  background: var(--st-tick-phase);
   z-index: 1;
 }
 #studio .st-tl-phase::after {
@@ -156,10 +162,10 @@
   position: absolute;
   left: 4px;
   top: -3px;
-  font-size: 10px;
+  font-size: var(--st-text-xs);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  color: #5b2fc9;
+  color: var(--st-tick-phase);
   pointer-events: none;
 }

@@ -2,6 +2,7 @@
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
 import { bind, commands } from "./ui/commands";
+import { icon, setIcon } from "./ui/icons";
 const FPS = 30;
 
 export interface Clip {
@@ -88,20 +89,20 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
 
   // ---- Bar ------------------------------------------------------------------
-  const play = el("button", "st-tl-play", "❚❚"),
-    back = el("button", "", "◀"),
-    fwd = el("button", "", "▶"),
+  const play = el("button", "st-tl-play"),
+    back = el("button"),
+    fwd = el("button"),
     scrub = el("input", "st-scrub"),
     label = el("span", "st-tl-time", "—"),
     speeds = el("div", "st-tl-speed"),
     loopB = el("button"),
     stillB = el("button");
   // On a narrow window only the icon shows (studio.css).
-  for (const [b, icon, word, what] of [
-    [loopB, "⟲", "Lặp", "Lặp lại clip"],
-    [stillB, "⊙", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ"],
+  for (const [b, pic, word, what] of [
+    [loopB, "repeat", "Lặp", "Lặp lại clip"],
+    [stillB, "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ"],
   ] as const) {
-    b.append(icon, el("span", "st-word", " " + word));
+    b.append(icon(pic), el("span", "st-word", word));
     b.title = what;
     b.setAttribute("aria-label", what);
   }
@@ -112,6 +113,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   stillB.dataset.act = "still";
   back.title = "Lùi 1 frame (←)";
   fwd.title = "Tới 1 frame (→)";
+  setIcon(back, "stepBack", "Lùi 1 frame");
+  setIcon(fwd, "stepForward", "Tới 1 frame");
   play.title = "Dừng hoặc chạy tiếp (Space)";
   scrub.type = "range";
   scrub.min = "0";
@@ -246,7 +249,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       ? `${t.toFixed(2)} s · frame ${Math.round(t * FPS)}/${Math.round(dur * FPS)}`
       : "Chưa chọn clip";
     label.title = clip ? "" : "Chọn một clip ở ngăn Hoạt ảnh";
-    play.textContent = stopped ? "▶" : "❚❚";
+    setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
     for (const b of speeds.children) (b as HTMLElement).classList.toggle("on", Number((b as HTMLElement).dataset.speed) === speed);
     const round = host.scene() ? loopScene : loop;
     loopB.classList.toggle("on", round);

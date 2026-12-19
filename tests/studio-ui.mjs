@@ -1,6 +1,7 @@
 // Studio v2, loop L0: the Studio's interface as numbers, so the shell loops (L1–L9) have a baseline to compare with.
 //   node tests/studio-ui.mjs <buildDir> [baseline]     headless and muted; writes <buildDir>/studio-ui.json
 //   node tests/studio-ui.mjs <buildDir> keys           (L1) writes <buildDir>/studio-ui-keys.json; see the keys part below
+//   node tests/studio-ui.mjs <buildDir> tokens         (L2) the theme checks in tests/lib/studio-ui-tokens.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Rin E, Qingxiao R, clip A1 looped): DOM mutations per second and CDP layout and style counts per
@@ -10,10 +11,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
+import { tokens } from './lib/studio-ui-tokens.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -165,7 +167,10 @@ async function keys() {
 
 try {
   if (part === 'keys') await keys()
-  else {
+  else if (part === 'tokens') {
+    await tokens({ open, outDir })
+    assert.deepEqual(errors, [], 'page errors')
+  } else {
     for (const [w, h] of [[1024, 768], [1366, 768], [1920, 1080], [2560, 1080]]) {
       const page = await open(w, h)
       report.sizes[`${w}x${h}`] = await page.evaluate(() => {
@@ -175,16 +180,20 @@ try {
           const r = e.getBoundingClientRect()
           return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
         }
+        // Any CSS colour (the L2 theme is oklch) through a 1 px canvas to sRGB.
+        const px = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
         const lum = (c) => {
-          const m = c.match(/[\d.]+/g)
-          if (!m) return 1
-          const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+          px.clearRect(0, 0, 1, 1)
+          px.fillStyle = '#000'
+          px.fillStyle = c
+          px.fillRect(0, 0, 1, 1)
+          const [r, g, b] = [...px.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
           return 0.2126 * r + 0.7152 * g + 0.0722 * b
         }
         const bgOf = (e) => {
           for (let n = e; n; n = n.parentElement) {
             const c = getComputedStyle(n).backgroundColor
-            if (c && !/rgba\(.*, 0\)$/.test(c) && c !== 'transparent') return c
+            if (c && !/rgba\(.*, 0\)$|\/ 0\)$/.test(c) && c !== 'transparent') return c
           }
           return 'rgb(0,0,0)'
         }
