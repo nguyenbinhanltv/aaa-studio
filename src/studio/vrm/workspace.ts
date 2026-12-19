@@ -33,6 +33,9 @@ const STEPS: [string, string][] = [
 ];
 const stepIndex = (id: string) => STEPS.findIndex((s) => s[0] === id);
 const EARLY = ["source", "images", "candidates", "proportion"];
+// The stage avatar and the folder of the pipeline that builds its GLB (docs/assets.md, HIYUKI).
+const STAGE_AVATAR = "hiyuki";
+const STAGE_PIPELINE = "D:\\METAGRIT\\charakuru-avatar\\tools";
 // The steps a remake can start from (the kit's REMAKE_FROM).
 const REMAKE_FROM = ["source", "images", "candidates", "proportion", "rig", "expressions"];
 
@@ -65,7 +68,8 @@ export function studioVrmWorkspace(host: {
   rate(r?: number): number;
   canvas: HTMLCanvasElement;
   left(): number;
-  leave(): void;
+  /** Back to the stage; with an item id, onto that item (the avatar). */
+  leave(to?: string): void;
 }) {
   const root = h("section", { class: "st-vrm" });
   root.hidden = true;
@@ -445,6 +449,7 @@ export function studioVrmWorkspace(host: {
       const free = reqButton("free", "Nhờ sửa thêm", { input: late.freeInput });
       late.watch(free, () => !!late.freeInput().text);
       out.push(free);
+      out.push(stageSection());
       out.push(h("p", { class: "st-vrm-label" }, "Xuất"));
       out.push(
         h(
@@ -460,6 +465,28 @@ export function studioVrmWorkspace(host: {
       out.push(h("p", { class: "st-vrm-hint" }, "Xuất VRM sau khi đánh dấu hoàn thành."));
     }
     return out;
+  }
+
+  // The avatar on the Studio stage is a GLB made from a finished character by its own pipeline (katana sockets, baked
+  // springs, its clips; docs/assets.md). The workshop shows the way there and never writes public/.
+  function stageSection() {
+    const copy = () =>
+      void navigator.clipboard
+        .writeText(STAGE_PIPELINE)
+        .then(() => toast("Đã copy đường dẫn pipeline."))
+        .catch((e) => toast(say(e)));
+    return h(
+      "div",
+      { class: "st-vrm-sec" },
+      h("p", { class: "st-vrm-label" }, "Trên sân Studio"),
+      h("p", { class: "st-vrm-hint" }, "HIYUKI trên sân là GLB riêng (public/assets/hiyuki/HIYUKI.glb), dựng từ VRM bằng pipeline charakuru-avatar: retarget clip, nướng lò xo, gắn kiếm. Muốn đưa nhân vật này lên sân: Xuất VRM, chạy pipeline (docs/assets.md), rồi chép GLB khi đã duyệt."),
+      h(
+        "div",
+        { class: "st-vrm-seg" },
+        button({ variant: "outline", size: "sm", onClick: () => host.leave(STAGE_AVATAR) }, "Xem HIYUKI trên sân"),
+        button({ variant: "ghost", size: "sm", attrs: { title: STAGE_PIPELINE }, onClick: copy }, "Copy đường dẫn pipeline"),
+      ),
+    );
   }
 
   // Remake: the character, or a copy of it, goes back to a step; what later steps made is taken off.

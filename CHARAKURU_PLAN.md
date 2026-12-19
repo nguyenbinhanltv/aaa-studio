@@ -88,16 +88,15 @@ Khác kit còn lại: chưa có mặt nạ chọn khuôn mặt cho ảnh nhỏ k
 - Origin: kit lấy từ header `Host` của request, nên lời nhờ giữ cổng Studio. Đã kiểm trong e2e.
 - Từ C3: dòng tiến độ agent, khóa ghi khi agent làm, 409 tiếng Việt, nút Dừng việc.
 
-### C6 · Đưa lên sân
+### C6 · Đưa lên sân · XONG (2026-12-20, phương án 1)
 
-HIYUKI trên sân vẫn là GLB đã xuất (`src/studio/avatar.ts`, `public/assets/hiyuki/HIYUKI.glb`, pipeline `D:\METAGRIT\charakuru-avatar`). Xưởng native chưa có nút “đưa lên sân”.
+HIYUKI trên sân là GLB riêng (`src/studio/avatar.ts`, `public/assets/hiyuki/HIYUKI.glb`, pipeline `D:\METAGRIT\charakuru-avatar`): clip Tripo đã retarget, lò xo nướng sẵn, xương gắn kiếm `katana_hip.L` / `katana_grip.R`, clip Iai. Nạp VRM thẳng (phương án 2) sẽ mất những thứ đó, nên chọn **phương án 1** khi user chưa chọn khác:
 
-Làm một trong hai, hỏi user nếu chưa rõ:
+- Nhân vật hoàn thành có mục **Trên sân Studio**: giải thích đường GLB, nút **Xem HIYUKI trên sân** (`host.leave("hiyuki")`, `studio.ts` cho `leave` nhận id), **Copy đường dẫn pipeline**.
+- Không ghi `public/assets/hiyuki/`. Không đổi `avatar.ts`.
+- Kiểm trong `work/vrm-c4/late-e2e.mjs`: bấm nút, xưởng đóng, tiêu đề sân là HIYUKI.
 
-1. Giữ pipeline GLB hiện tại; nút chỉ mở thư mục / nhắc xuất.
-2. Nạp VRM hoàn thành thẳng lên sân nếu đủ clip.
-
-Không ghi `public/assets/hiyuki/` khi user chưa duyệt.
+Phương án 2 vẫn mở nếu user muốn: nạp VRM hoàn thành lên sân (cần clip VRMA và chỗ gắn kiếm).
 
 ### C7 · Cắt launcher iframe
 

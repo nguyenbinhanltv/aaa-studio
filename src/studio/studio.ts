@@ -316,7 +316,7 @@ export function mount(host: StudioHost) {
     rate: host.rate,
     canvas: host.canvas,
     left: () => tree.root.getBoundingClientRect().right + 12,
-    leave: () => choose(item),
+    leave: (to?: string) => choose(ITEMS.find((i) => i.id === to) ?? item),
   });
 
   const hints = h("div", { class: "st-hints" });
