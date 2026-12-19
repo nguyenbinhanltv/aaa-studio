@@ -17,3 +17,17 @@ node tools/hiyuki-iai/export.mjs
 The portrait samples f108 through f159.5 (30 Hz units) at 60 fps, once from the front and once at three-quarter view. It replays the same audio excerpt. The full action uses the original timeline, including one line at f128. The quarter-speed video is silent. The reverse-order test compares 18 paired PNGs byte for byte.
 
 The lip curves are manually keyed. The take's query stores zeros for per-phoneme duration. Use the actual vowel changes in this take to retime any new performance. At 1×, voice starts at f128 and fades by f141. The camera and cavity light treatment belong only to the close-up preview.
+
+## P2.1 · HIYUKI facial controls
+
+Version C uses a fixed pose from the start of the existing idle action. The eight expressions are review data. The Studio runtime only uses the approved P1 layer. Run these commands from the repository root.
+
+```powershell
+$q = 'work/hiyuki-katana/face-p2'
+node tools/hiyuki-iai/expression-shots.mjs
+node tools/hiyuki-iai/capture.mjs "$q/review.json" "$q/C"
+node tools/hiyuki-iai/capture.mjs "$q/motion.json" "$q/C"
+node tools/hiyuki-iai/expression-export.mjs
+```
+
+Each segment lasts 64 frames at 30 fps. The front and oblique sheets sample local frame 26 except for joy (37) and relief (21). The silent movie includes the full onset and release. The control sheet includes mixed poses with the two strongest vowels from Iai. Speech reduces the contribution of the emotional mouth shapes. The exporter checks neutral recovery against the unposed face at a fixed camera angle.

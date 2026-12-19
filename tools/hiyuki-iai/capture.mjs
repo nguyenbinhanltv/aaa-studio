@@ -28,7 +28,7 @@ try {
     return route.abort()
   })
   await page.goto(base+'portrait.html')
-  await page.evaluate(async([w,h])=>{window.take = await (await import('/tools/hiyuki-iai/portrait.mjs')).setup(w,h)},jobs.size)
+  await page.evaluate(async args=>{window.take = await (await import('/tools/hiyuki-iai/portrait.mjs')).setup(...args)},[...jobs.size,jobs.clip])
   for(const {folder,frames} of jobs.shots){
     mkdirSync(join(out,folder),{recursive:true})
     for(const [i,shot] of frames.entries()){

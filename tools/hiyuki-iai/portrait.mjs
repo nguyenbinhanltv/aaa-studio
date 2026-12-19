@@ -3,7 +3,7 @@ import * as T from 'three'
 import { iaiFace } from '../../src/studio/hiyuki-katana/face.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-export async function setup(width, height) {
+export async function setup(width, height, clipName='ue_katana_iai') {
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(width, height)
   document.body.append(renderer.domElement)
@@ -44,7 +44,7 @@ export async function setup(width, height) {
     loader.loadAsync('/assets/hiyuki/' + name + '.glb')))
   const rig = asset.scene
   scene.add(rig)
-  rig.getObjectByName('katana_gripR').add(blade.scene)
+  rig.getObjectByName(clipName==='idle'?'katana_hipL':'katana_gripR').add(blade.scene)
   rig.getObjectByName('katana_hipL').add(saya.scene)
   blade.scene.rotation.x = saya.scene.rotation.x = Math.PI / 2
   const head = rig.getObjectByName('head')
@@ -52,6 +52,7 @@ export async function setup(width, height) {
   const V = T.Vector3, Q = T.Quaternion
   const perform=iaiFace(rig)
   const restInverse = head.getWorldQuaternion(new Q()).invert()
+  const axes = restInverse.clone().invert()
   let face
   rig.traverse(m => {
     if (!m.isMesh) return
@@ -107,7 +108,7 @@ export async function setup(width, height) {
   }
   const key = lamp(0xffeee1,1.97), edge = lamp(0x7ddfff,4.3), fill = lamp(0xa8cbff,0.54)
   const mixer = new T.AnimationMixer(rig)
-  const clip = asset.animations.find(a => a.name === 'ue_katana_iai')
+  const clip = asset.animations.find(a => a.name === clipName)
   const action = mixer.clipAction(clip)
   action.setLoop(T.LoopOnce, 1)
   action.clampWhenFinished = true
@@ -120,7 +121,7 @@ export async function setup(width, height) {
     const mid = left.getWorldPosition(new V()).lerp(right.getWorldPosition(new V()),0.5)
     return { q, mid }
   }
-  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},acting=false,portrait=false}) {
+  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false}) {
     const {q,mid}=pose(f)
     const t=T.MathUtils.smoothstep(f,119,158)
     const arrival=T.MathUtils.smoothstep(f,119,128)
@@ -146,7 +147,16 @@ export async function setup(width, height) {
     fill.position.set(0.82,0.12,0.4).applyQuaternion(q)
     perform(0)
     face.morphTargetInfluences.fill(0)
-    for(const [name, value] of Object.entries(weights)) face.morphTargetInfluences[face.morphTargetDictionary['EA_'+name]]=value
+    if (look) {
+      const k = Math.PI/180
+      const d = new Q().setFromEuler(new T.Euler(-look[1]*k,look[0]*k,0,'YXZ')).premultiply(restInverse).multiply(axes)
+      for (const eye of [left,right]) eye.quaternion.premultiply(d).normalize()
+    }
+    for(const [name, value] of Object.entries(weights)) {
+      const index = face.morphTargetDictionary['EA_'+name]
+      if(index===undefined || !(0<=value && value<=1)) throw Error('Invalid control '+name+' '+value)
+      face.morphTargetInfluences[index]=value
+    }
     if(acting)perform(f)
     renderer.render(scene,cam)
     return renderer.domElement.toDataURL('image/png').split(',')[1]
