@@ -1,8 +1,10 @@
-// The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets,
-// and a bone weight heat map. It reads the scene graph and never changes the game's own materials:
-// the heat map is a second skinned mesh on the same skeleton, drawn over the body.
-// Blendshape overrides are applied in the scene's onBeforeRender, after the game has posed the frame.
-// Plan: STUDIO_PLAN.md, loop 3.
+// The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets, the material
+// modes (Gốc, Wireframe, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's own
+// materials: a mode is a second skinned mesh on the same skeleton, drawn over the body (the weights) or in its place (the
+// wireframe hides the body while it is on). Blendshape overrides are applied in the scene's onBeforeRender, after the game
+// has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
+// links no shader program.
+// Plan: STUDIO_PLAN.md, loop 3; STUDIO_PLAN_V2.md A2 (modes, gaze, blendshape groups, the warm compile).
 import * as T from "three";
 import "./lab.css";
 import { commands } from "./ui/commands";
@@ -11,6 +13,7 @@ import { button } from "./ui/button";
 import { slider } from "./ui/slider";
 import { effect, type Read } from "./ui/store";
 import { icon } from "./ui/icons";
+import type { CharacterEntry } from "./characters/registry";
 
 interface Skin {
   mesh: T.SkinnedMesh;
@@ -18,12 +21,47 @@ interface Skin {
 }
 export interface RigInfo {
   skeletons: { root: string; joints: number; meshes: string[] }[];
-  meshes: { name: string; vertices: number; joints: number; morphs: string[] }[];
+  meshes: { name: string; vertices: number; triangles: number; joints: number; morphs: string[] }[];
+}
+/** Gốc (the game's own look), Wireframe, Trọng số (one bone's weights), Xương chi phối (each vertex in its leading bone's colour). */
+export type RigMode = "base" | "wire" | "weight" | "segment";
+const MODES: [RigMode, string, string][] = [
+  ["base", "Gốc", "Vật liệu của game"],
+  ["wire", "Wireframe", "Lưới khung trên cùng bộ xương; thân gốc ẩn"],
+  ["weight", "Trọng số", "Tô màu trọng số skin của một xương"],
+  ["segment", "Xương chi phối", "Mỗi đỉnh mang màu của xương chi phối nó"],
+];
+/** What the rig needs from the Studio beyond the scene. */
+export interface RigHost {
+  canvas: HTMLCanvasElement;
+  /** The subject's facing (yaw, radians), for where the gaze target starts. */
+  facing(): number;
+  /** The book entry of the item on stage (src/studio/characters/registry.ts), for its gaze bones. */
+  entry(): CharacterEntry | undefined;
+}
+export interface GazeReading {
+  head: string;
+  /** Degrees from where the head points to the target: across (+ her left), up, and in all. */
+  yaw: number;
+  pitch: number;
+  off: number;
+  target: number[];
+  /** Qingxiao: the head turn the game's gaze() (src/xiao-gaze.ts) applied this frame, degrees. */
+  game?: { yaw: number; pitch: number };
 }
 
 const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i;
 // Finger joints are not sockets.
 const FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
+// Blendshape groups by name: mắt, miệng, mày, then the rest. "eyebrow" is a brow, so brows are tested first.
+const FACE: [string, RegExp][] = [
+  ["Mày", /brow/i],
+  ["Mắt", /eye|blink|wink|lid|look/i],
+  ["Miệng", /mouth|jaw|lip|smile|smirk|purse|stretch|frown|cheek|^(ea_)?(a|i|u|e|o|aa|ih|ou|ee|oh)$/i],
+];
+const FACE_ORDER = ["Mắt", "Miệng", "Mày", "Khác"];
+const faceGroup = (name: string) => FACE.find(([, re]) => re.test(name))?.[0] ?? "Khác";
+const DEG = 180 / Math.PI;
 
 const weightVertex = /* glsl */ `
 #include <common>
@@ -62,13 +100,15 @@ void main() {
 }`;
 
 /** `shown`: the drawer section is on screen; `stage`: the subject on stage changed (src/studio/studio.ts). */
-export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>) {
+export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>, host: RigHost) {
   let skins: Skin[] = [];
   let seenKey = "";
   const helpers: T.Object3D[] = [];
   let skeletonOn = false,
     socketsOn = false,
-    weightOn = false;
+    gazeOn = false,
+    mode: RigMode = "base";
+  // Kept for the page's life: their programs stay linked once warm() has compiled them.
   const weight = new T.ShaderMaterial({
     vertexShader: weightVertex,
     fragmentShader: weightFragment,
@@ -77,9 +117,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
   });
+  const wire = new T.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true });
+  // One line material for the skeleton, the sockets and the gaze ray (the helpers' own, made shared).
+  const lines = new T.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
   const overlays: T.SkinnedMesh[] = [];
+  // Bodies the wireframe stands in for, and whether they were visible.
+  const bodies = new Map<T.Object3D, boolean>();
   // mesh -> blendshape index -> value held over the game's.
   const held = new Map<T.Mesh, Map<number, number>>();
+
+  // The renderer, camera and target of the last frame (for the compile and the gaze handle).
+  let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
+  const seen: (() => void)[] = [];
 
   /** The visible skins whose root stands near the subject. */
   function find() {
@@ -101,14 +150,18 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     const k = key();
     if (!force && k === seenKey) return;
     seenKey = k;
-    const on = [skeletonOn, socketsOn, weightOn] as const;
+    const on = [skeletonOn, socketsOn, gazeOn] as const,
+      was = mode;
     clear();
     skins = find();
     held.clear();
-    [skeletonOn, socketsOn, weightOn] = [false, false, false];
+    [skeletonOn, socketsOn, gazeOn] = [false, false, false];
+    findHead();
+    void warm();
     if (on[0]) setSkeleton(true);
     if (on[1]) setSockets(true);
-    if (on[2]) setWeight(true);
+    if (on[2]) setGaze(true);
+    setMode(was);
     draw();
   }
   const skeletons = () => [...new Set(skins.map((s) => s.skeleton))];
@@ -123,6 +176,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       meshes: skins.map(({ mesh }) => ({
         name: mesh.name,
         vertices: mesh.geometry.attributes.position.count,
+        triangles: Math.round((mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3),
         joints: mesh.skeleton.bones.length,
         morphs: Object.keys(mesh.morphTargetDictionary ?? {}),
       })),
@@ -130,13 +184,71 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   }
 
   function clear() {
+    setGaze(false);
     for (const h of helpers) {
       h.removeFromParent();
       (h as T.LineSegments).geometry?.dispose();
     }
     helpers.length = 0;
+    dropOverlays();
+  }
+  function dropOverlays() {
     for (const o of overlays) o.removeFromParent();
     overlays.length = 0;
+    for (const [b, was] of bodies) b.visible = was;
+    bodies.clear();
+  }
+  /** A skinned mesh on the body's own skeleton, geometry and blendshapes, in another material. */
+  function overlay(mesh: T.SkinnedMesh, material: T.Material, name: string) {
+    const o = new T.SkinnedMesh(mesh.geometry, material);
+    o.name = `${mesh.name} (${name})`;
+    o.bindMode = mesh.bindMode;
+    o.bind(mesh.skeleton, mesh.bindMatrix);
+    o.frustumCulled = mesh.frustumCulled;
+    // The same blendshapes as the body, so the face lines up.
+    o.morphTargetInfluences = mesh.morphTargetInfluences;
+    o.morphTargetDictionary = mesh.morphTargetDictionary;
+    o.renderOrder = mesh.renderOrder + 1;
+    return o;
+  }
+  function skeletonHelper(k: T.Skeleton) {
+    const h = new T.SkeletonHelper(k.bones[0]);
+    (h.material as T.Material).dispose();
+    h.material = lines;
+    h.renderOrder = 999;
+    return h;
+  }
+  function axes() {
+    const a = new T.AxesHelper(0.12);
+    (a.material as T.Material).dispose();
+    a.material = lines;
+    a.renderOrder = 999;
+    return a;
+  }
+  function setMode(m: RigMode) {
+    mode = m;
+    dropOverlays();
+    if (m === "base") return;
+    if (m === "wire") {
+      for (const { mesh } of skins) {
+        // In the body's place: a sibling with its transform, so hiding the body leaves the wireframe drawn.
+        const o = overlay(mesh, wire, "wireframe");
+        o.position.copy(mesh.position);
+        o.quaternion.copy(mesh.quaternion);
+        o.scale.copy(mesh.scale);
+        mesh.parent?.add(o);
+        overlays.push(o);
+        bodies.set(mesh, mesh.visible);
+        mesh.visible = false;
+      }
+      return;
+    }
+    weight.uniforms.uMode.value = m === "segment" ? 1 : 0;
+    for (const { mesh } of skins) {
+      const o = overlay(mesh, weight, "trọng số");
+      mesh.add(o);
+      overlays.push(o);
+    }
   }
   function setSkeleton(on: boolean) {
     skeletonOn = on;
@@ -147,11 +259,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     helpers.splice(0, helpers.length, ...helpers.filter((h) => h.userData.lab !== "skeleton"));
     if (!on) return;
     for (const k of skeletons()) {
-      const h = new T.SkeletonHelper(k.bones[0]);
-      const m = h.material as T.LineBasicMaterial;
-      m.depthTest = false;
-      m.transparent = true;
-      h.renderOrder = 999;
+      const h = skeletonHelper(k);
       h.userData.lab = "skeleton";
       scene.add(h);
       helpers.push(h);
@@ -169,9 +277,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     helpers.splice(0, helpers.length, ...helpers.filter((h) => h.userData.lab !== "socket"));
     if (!on) return;
     for (const b of sockets()) {
-      const a = new T.AxesHelper(0.12);
-      (a.material as T.LineBasicMaterial).depthTest = false;
-      a.renderOrder = 999;
+      const a = axes();
       a.userData.lab = "socket";
       // In the bone's own space, so it follows the hand; its scale undone so every socket reads the same size.
       b.add(a);
@@ -181,34 +287,162 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       helpers.push(a);
     }
   }
-  function setWeight(on: boolean) {
-    weightOn = on;
-    for (const o of overlays) o.removeFromParent();
-    overlays.length = 0;
-    if (!on) return;
-    for (const { mesh } of skins) {
-      const o = new T.SkinnedMesh(mesh.geometry, weight);
-      o.name = mesh.name + " (trọng số)";
-      o.bindMode = mesh.bindMode;
-      o.bind(mesh.skeleton, mesh.bindMatrix);
-      o.frustumCulled = mesh.frustumCulled;
-      // The same blendshapes as the body, so the face lines up.
-      o.morphTargetInfluences = mesh.morphTargetInfluences;
-      o.morphTargetDictionary = mesh.morphTargetDictionary;
-      o.renderOrder = mesh.renderOrder + 1;
-      mesh.add(o);
-      overlays.push(o);
+
+  // ---- Gaze -------------------------------------------------------------------
+  // A ray from the head bone to a target dragged in the viewport, and how far off the head's own line the target is. The
+  // head's line is the model's +Z at bind (glTF faces +Z), carried by the head bone: the rotation of its inverse bind
+  // matrix takes it into the bone's own space.
+  let head: T.Object3D | null = null;
+  const headLine = new T.Vector3(0, 0, 1);
+  const target = new T.Vector3();
+  let ray: T.LineSegments | null = null;
+  let handle: HTMLElement | null = null;
+  let reading: GazeReading | null = null;
+  const gp = new T.Vector3(),
+    gf = new T.Vector3(),
+    gd = new T.Vector3();
+  function findHead() {
+    head = null;
+    const want = host.entry()?.gaze?.head;
+    const name = want ? T.PropertyBinding.sanitizeNodeName(want) : null;
+    for (const k of skeletons()) {
+      const i = k.bones.findIndex((b) => (name ? b.name === name : /head$/i.test(b.name)));
+      if (i < 0) continue;
+      head = k.bones[i];
+      headLine.set(0, 0, 1).applyMatrix4(new T.Matrix4().extractRotation(k.boneInverses[i])).normalize();
+      break;
     }
   }
-  function bones() {
-    return skeletons()[0]?.bones ?? [];
+  function aimDefault() {
+    if (!head) return;
+    head.getWorldPosition(target);
+    const y = host.facing();
+    target.add(gd.set(Math.sin(y), 0, Math.cos(y)).multiplyScalar(1.5));
   }
-  function pickBone(name: string) {
-    const k = skeletons()[0];
-    const i = k ? k.bones.findIndex((b) => b.name === name) : -1;
-    if (i >= 0) weight.uniforms.uBone.value = i;
-    return i;
+  function setGaze(on: boolean) {
+    gazeOn = on && !!head;
+    if (ray) {
+      ray.removeFromParent();
+      ray.geometry.dispose();
+      helpers.splice(helpers.indexOf(ray), 1);
+      ray = null;
+    }
+    handle?.remove();
+    handle = null;
+    reading = null;
+    if (!gazeOn) return;
+    aimDefault();
+    ray = gazeLines();
+    ray.userData.lab = "gaze";
+    scene.add(ray);
+    helpers.push(ray);
+    handle = gazeHandle();
+    document.body.append(handle);
   }
+  /** The ray and a cross at the target: four segments, yellow. */
+  function gazeLines() {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(8 * 3), 3));
+    g.setAttribute("color", new T.BufferAttribute(new Float32Array(8 * 3).fill(1).map((v, i) => (i % 3 === 2 ? 0.2 : v)), 3));
+    const l = new T.LineSegments(g, lines);
+    l.frustumCulled = false;
+    l.renderOrder = 999;
+    return l;
+  }
+  function gazeHandle() {
+    const el = h("div", { class: "rig-gaze-handle", title: "Kéo để đổi điểm nhìn", "aria-hidden": "true" });
+    let id = -1;
+    const plane = new T.Plane(),
+      caster = new T.Raycaster(),
+      hit = new T.Vector3();
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      id = e.pointerId;
+      el.setPointerCapture(id);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id || !device) return;
+      const r = host.canvas.getBoundingClientRect(),
+        cam = device.camera;
+      caster.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+      plane.setFromNormalAndCoplanarPoint(cam.getWorldDirection(gd), target);
+      if (caster.ray.intersectPlane(plane, hit)) target.copy(hit);
+    });
+    const up = (e: PointerEvent) => e.pointerId === id && (id = -1);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return el;
+  }
+  /** After the game posed the frame: the ray, the reading, the handle over the target. */
+  function gazeFrame() {
+    if (!gazeOn || !head || !ray) return;
+    head.getWorldPosition(gp);
+    gf.copy(headLine).transformDirection(head.matrixWorld);
+    gd.subVectors(target, gp).normalize();
+    const p = ray.geometry.attributes.position as T.BufferAttribute,
+      c = 0.05;
+    const pts = [gp, target, [target.x - c, target.y, target.z], [target.x + c, target.y, target.z], [target.x, target.y - c, target.z], [target.x, target.y + c, target.z], [target.x, target.y, target.z - c], [target.x, target.y, target.z + c]];
+    pts.forEach((v, i) => (Array.isArray(v) ? p.setXYZ(i, v[0], v[1], v[2]) : p.setXYZ(i, v.x, v.y, v.z)));
+    p.needsUpdate = true;
+    let yaw = (Math.atan2(gd.x, gd.z) - Math.atan2(gf.x, gf.z)) * DEG;
+    yaw = ((((yaw + 180) % 360) + 360) % 360) - 180;
+    const pitch = (Math.asin(T.MathUtils.clamp(gd.y, -1, 1)) - Math.asin(T.MathUtils.clamp(gf.y, -1, 1))) * DEG;
+    const off = gf.angleTo(gd) * DEG;
+    let game: GazeReading["game"];
+    // Qingxiao: her face is turned by the game's gaze() (src/xiao-gaze.ts), which leaves its head turn on the model.
+    for (let o: T.Object3D | null = head; o; o = o.parent) {
+      const look = o.userData.look as { yaw: number; pitch: number } | undefined;
+      if (look) {
+        game = { yaw: +(look.yaw * DEG).toFixed(1), pitch: +(look.pitch * DEG).toFixed(1) };
+        break;
+      }
+    }
+    reading = { head: head.name, yaw: +yaw.toFixed(1), pitch: +pitch.toFixed(1), off: +off.toFixed(1), target: target.toArray().map((v) => +v.toFixed(3)), game };
+    // The readout: two text nodes, written only when the rounded numbers change.
+    const a = `${reading.yaw}° ngang · ${reading.pitch}° dọc · ${reading.off}° lệch`;
+    if (gazeText.data !== a) gazeText.data = a;
+    const b = game ? `gaze() của game: ${game.yaw}° ngang · ${game.pitch}° dọc` : "";
+    if (gameText.data !== b) gameText.data = b;
+    if (handle && device) {
+      const s = gd.copy(target).project(device.camera),
+        r = host.canvas.getBoundingClientRect();
+      const v = s.z < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
+      if (handle.style.transform !== v) handle.style.transform = v;
+    }
+  }
+
+  // ---- Compile once per subject -------------------------------------------------
+  let warmed = "";
+  let ready: Promise<void> = Promise.resolve();
+  /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after. */
+  function warm() {
+    if (warmed === seenKey) return ready;
+    warmed = seenKey;
+    const list = skins.slice(),
+      ks = skeletons();
+    ready = ready.then(async () => {
+      if (!device) await new Promise<void>((resolve) => seen.push(resolve));
+      // Out of the frame being drawn.
+      await new Promise((resolve) => setTimeout(resolve));
+      const group = new T.Group();
+      for (const { mesh } of list) group.add(overlay(mesh, weight, "warm"), overlay(mesh, wire, "warm"));
+      if (ks[0]) group.add(skeletonHelper(ks[0]));
+      group.add(axes(), gazeLines());
+      const { r, camera, target: into } = device!;
+      const was = r.getRenderTarget();
+      r.setRenderTarget(into);
+      const job = r.compileAsync(group, camera, scene);
+      r.setRenderTarget(was);
+      await job;
+      group.traverse((o) => {
+        if (!(o as T.SkinnedMesh).isSkinnedMesh) (o as T.LineSegments).geometry?.dispose();
+      });
+      group.clear();
+    });
+    return ready;
+  }
+
   /** Hold one blendshape of one mesh at `value` over the game's; null lets the game drive it again. */
   function hold(mesh: string, shape: string, value: number | null) {
     const m = skins.find((s) => s.mesh.name === mesh)?.mesh;
@@ -223,26 +457,28 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) {
     before.apply(this, a);
+    const [r, , camera, into] = a as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
+    device = { r, camera, target: into };
+    for (const fn of seen.splice(0)) fn();
     for (const [m, h] of held) for (const [i, v] of h) if (m.morphTargetInfluences) m.morphTargetInfluences[i] = v;
+    gazeFrame();
   };
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = h("div", { class: "chips" });
+  const head0 = h("div", { class: "chips" });
+  const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
   const summary = h("dl", { class: "lab-now" });
   const boneSelect = h("select", { title: "Xương xem trọng số", on: { change: () => pickBone(boneSelect.value) } });
-  const modeSelect = h(
-    "select",
-    { on: { change: () => (weight.uniforms.uMode.value = +modeSelect.value) } },
-    new Option("Trọng số xương", "0"),
-    new Option("Xương chi phối", "1"),
-  );
-  const weightRow = h("div", { class: "lab-row lab-body" }, modeSelect, boneSelect);
+  const weightRow = h("div", { class: "lab-row lab-body" }, h("label", null, "Xương"), boneSelect);
+  const gazeText = document.createTextNode(""),
+    gameText = document.createTextNode("");
+  const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText), h("p", { class: "rig-game" }, gameText));
   const shapes = h("div");
-  pane.append(head, summary, weightRow, shapes);
+  pane.append(head0, modeRow, summary, weightRow, gazeRow, shapes);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
     ["rig.sockets", "Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
-    ["rig.weights", "Trọng số", "Tô màu trọng số skin của một xương", () => weightOn, setWeight],
+    ["rig.gaze", "Hướng nhìn", "Tia từ xương đầu tới một điểm kéo được trong khung nhìn, và góc lệch", () => gazeOn, setGaze],
   ];
   // Studio v2 L1: every button runs a command.
   const toggleButtons = toggles.map(([id, text, title, get, set]) => {
@@ -257,10 +493,30 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     });
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
-    head.append(b);
+    head0.append(b);
     return b;
   });
+  const modeButtons = MODES.map(([m, text, title]) => {
+    const b = button({ variant: "bare", cmd: "rig.mode", args: m, attrs: { title, data: { mode: m } } }, text);
+    modeRow.append(b);
+    return b;
+  });
+  const isMode = (m: unknown): m is RigMode => MODES.some(([x]) => x === m);
   commands.add(
+    {
+      id: "rig.mode",
+      title: "Chế độ vật liệu: Gốc, Wireframe, Trọng số, Xương chi phối",
+      group: "Rig",
+      run(m) {
+        if (!isMode(m)) return mode;
+        refresh();
+        setMode(m);
+        draw();
+        return mode;
+      },
+    },
+    // The old toggle (STUDIO_PLAN.md loop 3): Trọng số on, or back to Gốc.
+    { id: "rig.weights", title: "Bật hoặc tắt chế độ Trọng số", group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
     { id: "rig.reread", title: "Tìm lại rig của mục đang xem", group: "Rig", run: () => refresh(true) },
     {
       id: "rig.release",
@@ -269,22 +525,36 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       run(a) {
         const { mesh, name, out } = a as { mesh: string; name: string; out?: HTMLElement };
         hold(mesh, name, null);
-        if (out) out.textContent = "game";
+        if (out?.firstChild) (out.firstChild as Text).data = "game";
       },
     },
   );
-  head.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
+  head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
+
+  function bones() {
+    return skeletons()[0]?.bones ?? [];
+  }
+  function pickBone(name: string) {
+    const k = skeletons()[0];
+    const i = k ? k.bones.findIndex((b) => b.name === name) : -1;
+    if (i >= 0) weight.uniforms.uBone.value = i;
+    return i;
+  }
 
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
+    modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
+    toggleButtons[2].disabled = !head;
     const r = info();
     summary.replaceChildren();
     const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
     add("Skin", r.meshes.length);
     add("Bộ xương", r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || "không có");
     add("Đỉnh", r.meshes.reduce((n, m) => n + m.vertices, 0).toLocaleString("vi"));
+    add("Tam giác", r.meshes.reduce((n, m) => n + m.triangles, 0).toLocaleString("vi"));
     add("Blendshape", r.meshes.reduce((n, m) => n + m.morphs.length, 0));
     add("Điểm gắn", sockets().length);
+    add("Đầu", head?.name ?? "không thấy");
     const list = bones();
     if (boneSelect.options.length !== list.length || boneSelect.options[0]?.value !== list[0]?.name) {
       boneSelect.replaceChildren(...list.map((b) => new Option(b.name, b.name)));
@@ -294,37 +564,47 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
         pickBone(list[start].name);
       }
     }
-    weightRow.hidden = !weightOn;
+    weightRow.hidden = mode !== "weight";
+    gazeRow.hidden = !gazeOn;
     shapes.replaceChildren();
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
       const d = h("details", null, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
-      for (const [name, i] of names) {
-        const out = h("output", null, (mesh.morphTargetInfluences?.[i] ?? 0).toFixed(2));
-        const input = slider({
-          label: name,
-          look: "native",
-          min: 0,
-          max: 1,
-          step: 0.01,
-          value: mesh.morphTargetInfluences?.[i] ?? 0,
-          onInput: (v) => {
-            hold(mesh.name, name, v);
-            out.textContent = v.toFixed(2);
-          },
-        });
-        const title = "Trả blendshape này cho game";
-        d.append(
-          h(
-            "div",
-            { class: "lab-row" },
-            h("label", { title: name }, name),
-            input.root,
-            out,
-            button({ variant: "bare", cmd: "rig.release", args: { mesh: mesh.name, name, out }, label: `${name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
-          ),
-        );
+      // Grouped by name (mắt, miệng, mày, khác); every slider still goes through hold().
+      for (const group of FACE_ORDER) {
+        const mine = names.filter(([n]) => faceGroup(n) === group);
+        if (!mine.length) continue;
+        d.append(h("p", { class: "rig-group", data: { group } }, `${group} (${mine.length})`));
+        for (const [name, i] of mine) {
+          const value = document.createTextNode((mesh.morphTargetInfluences?.[i] ?? 0).toFixed(2));
+          const out = h("output", null, value);
+          const input = slider({
+            label: name,
+            look: "native",
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: mesh.morphTargetInfluences?.[i] ?? 0,
+            attrs: { data: { shape: name } },
+            onInput: (v) => {
+              hold(mesh.name, name, v);
+              // A text node's data: no element added or taken out while a slider is dragged.
+              value.data = v.toFixed(2);
+            },
+          });
+          const title = "Trả blendshape này cho game";
+          d.append(
+            h(
+              "div",
+              { class: "lab-row" },
+              h("label", { title: name }, name),
+              input.root,
+              out,
+              button({ variant: "bare", cmd: "rig.release", args: { mesh: mesh.name, name, out }, label: `${name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
+            ),
+          );
+        }
       }
       shapes.append(d);
     }
@@ -340,14 +620,36 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     info: () => (refresh(), info()),
     skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
     sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),
-    weight: (on: boolean, bone?: string, mode = 0) => {
+    /** The old switch: Trọng số (mode 0) or Xương chi phối (mode 1) on, or back to Gốc. */
+    weight: (on: boolean, bone?: string, m = 0) => {
       refresh();
-      setWeight(on);
-      weight.uniforms.uMode.value = mode;
+      setMode(on ? (m ? "segment" : "weight") : "base");
       const i = bone ? pickBone(bone) : weight.uniforms.uBone.value;
       draw();
       return i;
     },
+    /** The material mode; with an argument, switch to it. */
+    mode(m?: RigMode) {
+      refresh();
+      if (m !== undefined) {
+        if (!isMode(m)) throw new Error("no such mode: " + m);
+        setMode(m);
+        draw();
+      }
+      return mode;
+    },
+    /** The gaze ray on or off; the reading of the last frame (null when off or no head bone). */
+    gaze(on?: boolean, at?: number[]) {
+      refresh();
+      if (on !== undefined && on !== gazeOn) {
+        setGaze(on);
+        draw();
+      }
+      if (at && gazeOn) target.fromArray(at);
+      return reading;
+    },
+    /** Resolves once every overlay of the subject on stage is compiled. */
+    ready: () => (refresh(), warm()),
     hold,
     /** The first skeleton's bones (the body's). */
     bones: () => (refresh(), bones()),
@@ -363,7 +665,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     reset() {
       setSkeleton(false);
       setSockets(false);
-      setWeight(false);
+      setGaze(false);
+      setMode("base");
       held.clear();
       seenKey = "";
       if (shown.peek()) refresh();

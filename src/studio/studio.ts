@@ -17,6 +17,7 @@ import { FX, type Fx } from "./fxlist";
 import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
 import { AVATAR, avatarStand } from "./avatar";
+import { NO_FIGHTER, XIAO_ONLY, characterOf } from "./characters/registry";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -126,11 +127,8 @@ export interface StudioHost {
   rematch(): void;
 }
 
+// XIAO_ONLY and NO_FIGHTER moved to the book of characters (src/studio/characters/registry.ts), which reads `needsRin` from them.
 type ItemId = "rin" | "qing" | "hiyuki" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
-/** Items that need only Qingxiao: the Studio opened on one of them leaves Rin's 33 MB out (src/main.ts `withRin`, plan D1). */
-const XIAO_ONLY: string[] = ["qing", "w:jian", "w:heaven"];
-/** Items that need no fighter at all: choosing one never reloads the page for Rin. */
-const NO_FIGHTER: string[] = [AVATAR.id];
 interface Item {
   id: ItemId;
   group: string;
@@ -440,7 +438,11 @@ export function mount(host: StudioHost) {
   // Long jobs of the Lab (Studio v2 L3b): a bar each, n of N, with "Dừng" (src/studio/ui/progress.ts), over the dock's tabs.
   sh.tabs.dock.list.after(taskPanel());
   const perf = studioPerf(host.scene, labSection("Hiệu năng"), shownSection("Hiệu năng"));
-  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`, shownSection("Rig"), onStage);
+  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`, shownSection("Rig"), onStage, {
+    canvas: host.canvas,
+    facing: () => subject.facing(),
+    entry: () => characterOf(item.id),
+  });
   const motion = studioMotion(host.scene, labSection("Chuyển động"), {
     pos: host.pos,
     now: () => nowOf(),
