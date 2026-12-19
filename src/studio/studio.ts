@@ -4,7 +4,8 @@
 import * as T from "three";
 import "./studio.css";
 import { studioCamera, type Safe, type Shot, type Subject } from "./camera";
-import { studioStage, type Backdrop } from "./stage";
+import { ARENAS, studioStage, type Backdrop } from "./stage";
+import type { LightRig } from "../core/lights";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
 import { FX, type Fx } from "./fxlist";
@@ -46,8 +47,8 @@ export interface StudioHost {
   head(): T.Object3D;
   /** The Torii arena's own objects. */
   arena: T.Object3D[];
-  /** The backdrop's fill light, made before the warm-up (`src/main.ts` studio-10) and faded, never added. */
-  fillLight: T.DirectionalLight;
+  /** The fixed lights (src/core/lights.ts), made before the warm-up (`src/main.ts` studio-10) and faded, never added. */
+  lights: LightRig;
   /** Who is out: 0 Rin, 1 Qingxiao. */
   active(): number;
   pick(index:number): void;
@@ -177,7 +178,7 @@ export function mount(host: StudioHost) {
   const isBoss = (it = item) => BOSSES.includes(it.id);
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const sceneOf = (it = item) => (it.id.startsWith("s:") ? SCENES.find((s) => "s:" + s.id === it.id) : undefined);
-  const stand = weaponStand(host.scene);
+  const stand = weaponStand(host.scene, host.lights.light("stand")!);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
@@ -228,7 +229,7 @@ export function mount(host: StudioHost) {
   // The window minus the panels, kept up to date by fit() below.
   const safe: Safe = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const cam = studioCamera(host.canvas, subject, () => safe),
-    stage = studioStage(host.scene, host.arena, host.fillLight);
+    stage = studioStage(host.scene, host.arena, host.lights);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
@@ -381,17 +382,23 @@ export function mount(host: StudioHost) {
   }
   fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
+  // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3, and the grid's light or dark ground.
+  // Their commands: arena.neutral, arena.ink, arena.legacy.
+  const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = el("div", "chips st-backdrop");
-  const backdrops: [Backdrop, string][] = [
-    ["studio", "Nền studio"],
-    ["arena", "Đấu trường"],
-  ];
-  for (const [b, label] of backdrops) {
-    const n = el("button", "", label);
-    n.dataset.backdrop = b;
-    bind(n, "scene.backdrop", b);
+  for (const a of stage.book.list) {
+    const n = el("button", "", a.label);
+    n.dataset.arena = a.id;
+    n.title = `${a.label} (phím ${a.key})`;
+    n.append(el("kbd", "", a.key));
+    bind(n, arenaCommand(a.id));
     backdrop.append(n);
   }
+  const groundButton = el("button", "", "Nền tối");
+  groundButton.dataset.ground = "";
+  groundButton.title = "Lưới trung tính: nền sáng hoặc nền tối";
+  bind(groundButton, "arena.ground");
+  backdrop.append(groundButton);
   scene.append(backdrop);
   const look = el("div", "chips");
   move(look, ["mapBloom", "mapQuality"]);
@@ -472,7 +479,7 @@ export function mount(host: StudioHost) {
     ref: () => ref?.info() ?? null,
     setRefTall: (px) => ref?.setTall(px),
     dark: () => stage.mode === "arena",
-    goDark: () => setBackdrop("arena"),
+    goDark: () => setArena("arena"),
   });
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
@@ -843,8 +850,9 @@ export function mount(host: StudioHost) {
     spin.classList.toggle("on", cam.spin);
     // A cutscene has its own camera.
     for (const b of [...shotButtons.values(), spin]) b.disabled = !!sceneOf();
-    for (const b of backdrop.children)
-      (b as HTMLElement).classList.toggle("on", (b as HTMLElement).dataset.backdrop === stage.mode);
+    for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) b.classList.toggle("on", b.dataset.arena === stage.arena);
+    groundButton.hidden = stage.arena !== "neutral-grid";
+    groundButton.setAttribute("aria-pressed", String(stage.book.groundOf === "dark"));
     root.dataset.studioItem = item.id;
     root.dataset.studioShot = cam.shot;
     notes?.refresh();
@@ -874,10 +882,12 @@ export function mount(host: StudioHost) {
     if (w) stand.lift(y);
     weaponShown = w;
   }
-  function setBackdrop(b: Backdrop) {
-    stage.set(b);
+  /** An arena by its id, its old name ("studio", "arena") or a note's key (src/studio/stage.ts); false if unknown. */
+  function setArena(to: string) {
+    if (!stage.set(to)) return false;
     clean();
     sync();
+    return true;
   }
   function handOff(to: ItemId, fx: string) {
     choose(ITEMS.find((i) => i.id === to)!);
@@ -886,8 +896,8 @@ export function mount(host: StudioHost) {
       if (f) runFx(f);
     }, 600);
   }
-  // The backdrop to go back to: a cutscene is set in the arena.
-  let before: Backdrop = "studio";
+  // The arena to go back to: a cutscene is set in the old arena.
+  let before = "studio";
   function choose(it: Item) {
     // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
     if (!host.rin && !XIAO_ONLY.includes(it.id)) {
@@ -907,7 +917,7 @@ export function mount(host: StudioHost) {
       host.movie.end();
       stage.set(before);
       cam.cut();
-    } else if (s && !wasScene) before = stage.mode;
+    } else if (s && !wasScene) before = stage.key;
     const w = weaponOf(it);
     stand.show(w ?? null);
     cam.setShot(cam.shot);
@@ -978,7 +988,7 @@ export function mount(host: StudioHost) {
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
           frame: c.t !== undefined ? Math.round(c.t * 30) : undefined,
           speed: tl?.speed ?? (frozenAt || host.rate()),
-          backdrop: stage.mode,
+          backdrop: stage.key,
           palette: document.querySelector("#theme span")?.textContent ?? "",
           camera: cam.state(),
           vfx: vfx?.state() ?? undefined,
@@ -1002,9 +1012,7 @@ export function mount(host: StudioHost) {
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
         if (it !== item) choose(it);
-        if (n.backdrop === "studio" || n.backdrop === "arena") {
-          setBackdrop(n.backdrop);
-        }
+        if (n.backdrop) setArena(n.backdrop);
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
         // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
@@ -1158,7 +1166,17 @@ export function mount(host: StudioHost) {
     },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
-    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && setBackdrop(b) },
+    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && setArena(b) },
+    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], run: () => setArena(a.id) })),
+    {
+      id: "arena.ground",
+      title: "Lưới trung tính: nền sáng hoặc nền tối",
+      group: "Sân",
+      run(g) {
+        stage.ground(g === "light" || g === "dark" ? g : stage.book.groundOf === "dark" ? "light" : "dark");
+        sync();
+      },
+    },
     { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
     { id: "practice.opponent", title: "Chọn đối thủ trong Phòng tập", group: "Phòng tập", run: (kind) => practiceLoad().then((p) => p.face(kind as "dummy" | "tacet" | "fox")) },
     { id: "fight.test", title: "Cho boss đánh", group: "Cảnh", run: () => press("test") },
@@ -1181,6 +1199,8 @@ export function mount(host: StudioHost) {
 
   // The studio opens on a bare stage with Rin.
   stage.set("studio");
+  // Studio v2 A1: the other arenas and every weapon of the stand compiled now, hidden, so no switch links a program.
+  void stage.book.warm([stand.warm()]);
   host.solo(true);
   const first = new URLSearchParams(location.search).get("item") as ItemId | null;
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
@@ -1191,7 +1211,24 @@ export function mount(host: StudioHost) {
     __studio: studioApi({
       choose: (id: ItemId) => choose(ITEMS.find((i) => i.id === id)!),
       shot: (s: Shot) => (cam.setShot(s), sync()),
-      backdrop: (b: Backdrop) => setBackdrop(b),
+      backdrop: (b: Backdrop) => setArena(b),
+      // Studio v2 A1: with an id (or an old name), switch; always the arena, its lights and the shader program count.
+      arena: Object.assign(
+        (id?: string) => {
+          if (id !== undefined && !setArena(id)) throw new Error("no such arena: " + id);
+          return {
+            id: stage.arena,
+            key: stage.key,
+            ground: stage.book.current.ground,
+            ids: ARENAS,
+            warm: stage.book.warmed,
+            lights: host.lights.types(),
+            levels: host.lights.levels(),
+            programs: stage.book.programs(),
+          };
+        },
+        { draws: () => stage.book.draws() },
+      ),
       fx: (id: string) => {
         const f = fxOf().find((x) => x.id === id);
         if (f) runFx(f);
@@ -1232,6 +1269,7 @@ export function mount(host: StudioHost) {
         item: item.id,
         shot: cam.shot,
         backdrop: stage.mode,
+        arena: stage.key,
         active: host.active(),
         cam: cam.state(),
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],

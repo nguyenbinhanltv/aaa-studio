@@ -19,7 +19,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc ngăn đang mở (không còn gì thì trả tiêu điểm về khung hình).
 - **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **PageUp PageDown** clip trước, clip sau (với cutscene: cảnh trước, cảnh sau). Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
 - **Trong cây mục, danh sách clip, danh sách chiêu và hàng ngăn:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn.
-- Nhân vật chọn trong cây mục; không còn phím số. **1 2 3**, **P** và **Ctrl+K** để dành cho sân thử, chụp ảnh và bảng lệnh sau này.
+- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** và **Ctrl+K** để dành cho chụp ảnh và bảng lệnh sau này.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
 ### Lệnh từ console (`__studio` bản 2)
@@ -101,8 +101,16 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 
 ## Ngăn Cảnh và Âm thanh
 
-- **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
+- **Cảnh:** hàng sân thử (xem dưới), Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
   - **Phòng tập** mở chế độ điều khiển trực tiếp ngay trong trang này (xem phần Phòng tập).
+- **Sân thử** (Studio v2 A1, `src/studio/arenas/`): ba nút có gợi ý phím, bấm **1 2 3** cũng được.
+  - **Lưới trung tính** (1): phông quét sáng, đĩa sàn mờ có bóng nhân vật, lưới không dùng đèn (vạch mảnh mỗi 0,5 m, vạch đậm mỗi 1 m). Nút **Nền tối** đổi nền sáng (#e6e8ec, như nền studio cũ) sang nền tối (#1c1c1c) và lại; chỉ có ở sân này. Studio mở trên sân này, nền sáng.
+  - **Sân thủy mặc** (2): giấy dó phía sau, một vòng núi vẽ mực quanh sân, sàn giấy có vũng mực và nét ensō chỗ nhân vật đứng, một dải sương. Mọi texture vẽ bằng canvas trong mã (`src/studio/arenas/ink-wash-stage/index.ts`), không có file nào trong `public/`.
+  - **Đấu trường cũ** (3): sân Torii của game, có HUD trận đấu. Cutscene luôn chạy ở sân này rồi trả lại sân lúc trước.
+  - Một bộ đèn cố định cho cả ba sân và giá vũ khí (`src/core/lights.ts`): đèn fill của phông và đèn của giá vũ khí có trong cảnh từ trước lúc khởi động, chỉ được làm mờ (160 ms khi đổi sân; giá vũ khí 2.2 khi có vũ khí, 0 khi không). Ba sân và các vũ khí trên giá được biên dịch một lần lúc Studio mở, nên đổi sân hay mở giá vũ khí không biên dịch shader nào.
+  - Ba sân dùng chung đầu dò môi trường nướng từ sân Torii (`src/world.ts`): phản chiếu trên lưới và trên thép mang màu Torii. Giữ như vậy để ảnh mốc so được với trước.
+  - Ghi chú nhớ sân: ghi chú cũ có `backdrop: "studio"` mở Lưới trung tính nền sáng, `"arena"` mở Đấu trường cũ; ghi chú mới ghi thêm `neutral-grid:dark` hoặc `ink-wash-stage`.
+  - Từ console: `__studio.arena()` cho sân, nền, số đèn theo loại, độ sáng từng đèn, số shader program và `warm` (đã biên dịch xong); `__studio.arena("ink-wash-stage")` đổi sân (nhận cả `studio`, `arena`); `__studio.arena.draws()` đếm lệnh vẽ của sân trống. `__studio.backdrop("studio" | "arena")` vẫn chạy.
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
 
 ## Phòng tập (điều khiển trực tiếp)
