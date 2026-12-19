@@ -7,6 +7,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { signal, text, type Read } from "./ui/store";
 import { button } from "./ui/button";
+import { dataTable, int, measure } from "./ui/table";
 
 /** One frame of the main scene pass. */
 interface Sample {
@@ -159,14 +160,32 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   // ---- Drawer ----------------------------------------------------------------
   const head = h("div", { class: "chips" });
   const now = h("dl", { class: "lab-now" });
-  const table = h("table", { class: "lab-table" });
-  const foot = h("p", { class: "st-soon" }, "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
-  pane.append(head, now, h("div", { class: "lab-scroll" }, table), foot);
+  // Studio v2 L5: one row per record, newest first until a column is sorted (src/studio/ui/table.ts).
+  const table = dataTable<Cost>({
+    id: "perf",
+    label: "Số đo từng chiêu",
+    class: "lab-table",
+    empty: "Chưa có số đo. Bấm một chiêu trong danh sách chiêu, hoặc Đo tất cả.",
+    columns: [
+      // The item is in the row's tooltip: the name column stays short.
+      { id: "move", label: "Chiêu", value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },
+      { id: "p95", label: "p95", title: "Khoảng cách giữa hai khung, phân vị 95", num: true, value: (c) => c.ms.p95, cell: (c) => measure(c.ms.p95, 1, "ms") },
+      { id: "max", label: "max", title: "Khoảng cách dài nhất giữa hai khung", num: true, value: (c) => c.ms.max, cell: (c) => measure(c.ms.max, 1, "ms") },
+      { id: "slow", label: ">17 ms", title: "Số khung lâu hơn 17 ms", num: true, value: (c) => c.slow, cell: (c) => int(c.slow) },
+      { id: "calls", label: "Lệnh vẽ", title: "Số lệnh vẽ nhiều nhất trong một khung", num: true, value: (c) => c.calls.max, cell: (c) => int(c.calls.max) },
+      { id: "triangles", label: "Tam giác", title: "Số tam giác nhiều nhất trong một khung", num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
+      { id: "programs", label: "Shader", title: "Chương trình shader mới trong lúc chiêu chạy; phải là 0", num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
+    ],
+    flag: (c) => [c.programs > 0 && `${c.programs} shader mới`, c.slow > 0 && `${c.slow} khung quá 17 ms`].filter(Boolean).join(", ") || null,
+    title: (c) => `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${int(c.calls.mean)}`,
+  });
+  const foot = h("p", { class: "st-soon" }, "Bấm một chiêu trong danh sách chiêu (workspace Kỹ năng VFX) hoặc Đo tất cả: số đo hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
+  pane.append(head, now, table.root, foot);
   // The seven live numbers: fixed nodes, each a text effect on its own signal.
   const meters = (
     [
       ["fps", "FPS"],
-      ["p95", "ms p95"],
+      ["p95", "p95"],
       ["calls", "Lệnh vẽ"],
       ["triangles", "Tam giác"],
       ["programs", "Shader"],
@@ -177,7 +196,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     const sig = signal(0),
       dd = h("dd", null, "—");
     now.append(h("dt", null, label), dd);
-    text(dd.firstChild as Text, () => (k === "triangles" ? sig().toLocaleString("vi") : sig()));
+    text(dd.firstChild as Text, () => (k === "p95" ? measure(sig(), 1, "ms") : int(sig())));
     return [k, sig] as const;
   });
   /** A button in the drawer's head, as a command (Studio v2 L1). */
@@ -187,22 +206,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     head.append(b);
     return b;
   };
-  function draw() {
-    table.replaceChildren();
-    if (!costs.length) return;
-    const row = (cells: (string | number)[], th = false) => {
-      const tr = h("tr", null, cells.map((c) => h(th ? "th" : "td", null, String(c))));
-      table.append(tr);
-      return tr;
-    };
-    row(["Chiêu", "p95", "max", ">17", "vẽ", "tam giác", "shader"], true);
-    for (const c of costs) {
-      // The item is in the title: the drawer is narrow.
-      const tr = row([c.label.split(" · ").slice(1).join(" · ") || c.label, c.ms.p95, c.ms.max, c.slow, c.calls.max, (c.triangles.max / 1000).toFixed(0) + "k", c.programs]);
-      tr.classList.toggle("lab-bad", c.programs > 0 || c.slow > 0);
-      tr.title = `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${c.calls.mean}`;
-    }
-  }
+  const draw = () => table.set(costs);
   return {
     begin,
     live,
