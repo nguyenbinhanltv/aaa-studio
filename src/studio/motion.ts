@@ -9,11 +9,14 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
+import { dataTable, measure as unit } from "./ui/table";
 
 const PLANT = 0.025,
   STILL = 0.3,
   // A planted ankle or toe is this close to the fighter's ground point.
   FLOOR = 0.2;
+/** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
+const FOOT = ["#6b9eff", "#ff9f43"];
 
 interface Sample {
   t: number;
@@ -239,13 +242,39 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   // ---- Drawer ----------------------------------------------------------------
   const head = h("div", { class: "chips" });
   const graph = h("canvas", { class: "lab-graph", width: 600, height: 240 });
-  const table = h("table", { class: "lab-table" });
+  // Studio v2 L5: one row per recording, newest first until a column is sorted (src/studio/ui/table.ts).
+  const SKATE = 15;
+  const table = dataTable<Motion>({
+    id: "motion",
+    label: "Trượt chân từng clip",
+    class: "lab-table",
+    empty: "Chưa đo clip nào. Bấm Đo clip này, hoặc Quét tất cả.",
+    columns: [
+      { id: "clip", label: "Clip", value: (m) => m.clip },
+      { id: "left", label: "Trượt trái", title: "Quãng chân trái trượt khi chạm đất, đã trừ tốc độ mang, cm", num: true, value: (m) => m.feet[0].skate, cell: (m) => unit(m.feet[0].skate, 1, "cm") },
+      { id: "right", label: "Trượt phải", title: "Quãng chân phải trượt khi chạm đất, đã trừ tốc độ mang, cm", num: true, value: (m) => m.feet[1].skate, cell: (m) => unit(m.feet[1].skate, 1, "cm") },
+      {
+        id: "planted",
+        label: "Chạm đất",
+        title: "Phần khung chân trái và chân phải chạm đất, %",
+        num: true,
+        value: (m) => m.feet[0].planted + m.feet[1].planted,
+        cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}\u00a0%`,
+      },
+      { id: "carry", label: "Mang", title: "Tốc độ chung của hai chân chạm đất (quãng di chuyển clip không kèm), m/s", num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
+    ],
+    flag: (m) => {
+      const worst = Math.max(m.feet[0].skate, m.feet[1].skate);
+      return worst > SKATE ? `trượt ${unit(worst, 1, "cm")}, quá ${SKATE} cm` : null;
+    },
+    title: (m) => `${m.frames} khung, ${m.seconds} s; gốc đi ${m.travel} m; trượt như vẽ ${m.feet[0].slide}/${m.feet[1].slide} cm; trượt nhanh nhất ${m.feet[0].fastest}/${m.feet[1].fastest} m/s`,
+  });
   const foot = h(
     "p",
     { class: "st-soon" },
     "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột mang): clip trong danh sách không kèm quãng di chuyển của game.",
   );
-  pane.append(head, graph, h("div", { class: "lab-scroll" }, table), foot);
+  pane.append(head, graph, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1). */
   const add = (id: string, text: string, title: string, act: () => void) => {
     commands.add({ id, title, group: "Chuyển động", run: act });
@@ -292,16 +321,20 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     const top = Math.max(0.2, ...s.flatMap((x) => [0, 1].map((f) => x.feet[f][1] - lows[f])));
     const X = (t: number) => ((t - t0) / span) * (W - 20) + 10,
       Y = (h: number) => H - 14 - (h / top) * (H - 28);
-    // The plant band, then each foot's height; slides faster than STILL in red.
-    g.fillStyle = "#6b9bff26";
+    // The plant band, then each foot's height; slides faster than STILL as red marks under the band.
+    // Studio v2 L5: the two feet in blue and orange, a pair that stays apart for red-green colour blindness, and the
+    // right foot dashed as well, so the lines differ by more than their colour.
+    g.fillStyle = "#ffffff14";
     g.fillRect(0, Y(PLANT), W, Y(0) - Y(PLANT));
     [0, 1].forEach((f) => {
-      g.strokeStyle = f ? "#4ade80" : "#6b9bff";
+      g.strokeStyle = FOOT[f];
       g.lineWidth = 2;
+      g.setLineDash(f ? [8, 5] : []);
       g.beginPath();
       s.forEach((x, i) => (i ? g.lineTo : g.moveTo).call(g, X(x.t), Y(x.feet[f][1] - lows[f])));
       g.stroke();
-      g.fillStyle = "#fb7185";
+      g.setLineDash([]);
+      g.fillStyle = "#ff8266";
       for (let i = 1; i < s.length; i++) {
         const a = s[i - 1].feet[f],
           b = s[i].feet[f],
@@ -309,25 +342,13 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
         if (dt > 0 && a[1] - lows[f] < PLANT && b[1] - lows[f] < PLANT && Math.hypot(b[0] - a[0], b[2] - a[2]) / dt > STILL) g.fillRect(X(s[i].t) - 1.5, Y(0) + 3, 3, 6);
       }
     });
-    g.fillStyle = "#c9cfdb";
+    g.fillStyle = "#ededed";
     g.font = "18px system-ui";
-    g.fillText(`${results[0]?.clip ?? ""}  ·  trái (xanh dương) / phải (xanh lá), cao ${Math.round(top * 100)} cm`, 10, 20);
+    g.fillText(`${results[0]?.clip ?? ""}  ·  trái: xanh dương, nét liền · phải: cam, nét đứt · cao ${Math.round(top * 100)} cm`, 10, 20);
   }
   function draw() {
     plot();
-    table.replaceChildren();
-    if (!results.length) return;
-    const row = (cells: (string | number)[], th = false) => {
-      const tr = h("tr", null, cells.map((c) => h(th ? "th" : "td", null, String(c))));
-      table.append(tr);
-      return tr;
-    };
-    row(["Clip", "trượt T", "trượt P", "chạm", "mang m/s"], true);
-    for (const m of results) {
-      const tr = row([m.clip, m.feet[0].skate, m.feet[1].skate, `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}%`, m.carry]);
-      tr.classList.toggle("lab-bad", Math.max(m.feet[0].skate, m.feet[1].skate) > 15);
-      tr.title = `${m.frames} khung, ${m.seconds} s; gốc đi ${m.travel} m; trượt như vẽ ${m.feet[0].slide}/${m.feet[1].slide} cm; trượt nhanh nhất ${m.feet[0].fastest}/${m.feet[1].fastest} m/s`;
-    }
+    table.set(results);
   }
 
   return {
