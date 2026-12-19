@@ -10,6 +10,8 @@
     "studio:assets": "node tools/studio/manifest.mjs"
   },
   "dependencies": {
+    "@pixiv/three-vrm": "^3.6.1",
+    "@pixiv/three-vrm-animation": "^3.6.1",
     "three": "0.180.0"
   },
   "devDependencies": {
