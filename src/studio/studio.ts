@@ -4,6 +4,8 @@
 import * as T from "three";
 import "./styles/tokens.css";
 import "./styles/base.css";
+// The component kit's look (Studio v2 L3a), for the dialogs, messages and task bars the Studio now uses.
+import "./ui/ui.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
 import { studioCamera, type Safe, type Shot, type Subject } from "./camera";
