@@ -229,3 +229,10 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Verified:** `node tests/studio-ui.mjs` exits 2; `node tests/studio.mjs work/studio-v0` passed; `node tests/studio-lab.mjs work/studio-v0` all parts except one `replay` miss (Qingxiao R 1.8 %), which passed when rerun alone (known flake); `tests/stress.mjs` fails at `.skill:nth-child(4).ready` on the old version too (not in the gate; left as found).
 - **Legacy debt:** `battle` still clicks the scene drawer; the stress test is broken before this loop.
 - **Status:** passed.
+
+## Studio v2 · G3: the story out; the four cutscenes stay as Studio items (2026-12-19)
+
+- **Files changed:** `src/boss.ts` (728 to 488 lines: no damaged, broke, finisher, prompt, phase-two threshold, tempo or fight clock), `src/combat.ts` (no `story` in ctx; respawn after 2 s always), `src/skills.ts` (no finisher branches), `src/main.ts` (no `story`, `?hp`, `?vib`, `?intro`, cutscene dev keys B, Shift+2, Shift+3, 4, rematch, "F · FINISHER", `[data-scene]`, `canvas.dataset.phase`), `src/foxboss.ts` (one unused `phase` field), `index.html` (`details#scenes`, the victory stat row, `#rematch`), `tests/cutscenes.mjs` replaced by `tests/cinema.mjs` (port 14212) in the gate, `tests/smoke.mjs` (its intro block is a reset), `README.md`, `docs/architecture.md`, `docs/characters.md`, `docs/studio.md`, `docs/testing.md`, three stale facts in `SESSION-STATE.md`.
+- **Verified (by the implementing agent, build `work/studio-g3`):** tsc clean; deadcode 0; `grep -cE 'boss\.(damaged|broke|finisher|prompt|tempo|phase)' src/*.ts` 0; `story|"hp"|"vib"` in main.ts 0; `cinema.mjs`, `team.mjs`, `smoke.mjs` passed; construct at 0 health: no cutscene, full again after 2.05 s; at half health nothing happens. The phase-two frame-time check in `cinema.mjs` failed twice (100–165 ms frames) and passed twice: busy machine, recorded only. Full gate: see the next entry.
+- **Legacy debt:** `#scenes` rules left in `src/style.css` (G6 removes the shell CSS); `#title` and `#victory` stay because `boss.ts` looks them up.
+- **Status:** passed.

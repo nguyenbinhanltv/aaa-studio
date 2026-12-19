@@ -20,8 +20,8 @@ try {
   page.on("response", (r) => {
     if (!r.ok() && r.status() >= 400) errors.push(r.url());
   });
-  // Story off: the fight's automatic cutscenes have their own test (cutscenes.mjs).
-  // studio-1: the smoke run uses dev keys (C, B, T, X), which live in the studio.
+  // No fight event opens a cutscene; the four are Studio items with their own test (cinema.mjs).
+  // studio-1: the smoke run uses dev keys (C, T, X), which live in the studio. (?story=0 is ignored.)
   await page.goto(server.resolvedUrls.local[0] + "?story=0&studio");
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
@@ -86,21 +86,14 @@ try {
     }
     requestAnimationFrame(update);
   });
-  // Boss intro: plays through, hides the HUD and hands control back; a second
-  // run is skipped with Space.
-  await key("b");
+  // The boss cutscenes are Studio items now (tests/cinema.mjs); nothing in the fight starts one.
+  // A reset stands in for the intro that used to start the fight from its opening state.
+  await key("x");
   await delay(400);
-  assert(await page.locator("#hud.cinematic").count());
-  await delay(2500);
-  await shot("intro");
-  await delay(2300);
   assert(!(await page.locator("#hud.cinematic").count()));
-  await key("b");
-  await delay(900);
-  assert(await page.locator("#hud.cinematic").count());
-  await key("Space");
-  await delay(450);
-  assert(!(await page.locator("#hud.cinematic").count()));
+
+
+
   await key("Tab");
   await delay(90);
   assert(await page.locator("#lock").isVisible());

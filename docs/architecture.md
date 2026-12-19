@@ -16,7 +16,7 @@
 | Rin | `actors.ts`, `src/rin04/player.ts` (Rin04 rig, W04 sword and mixer), `src/rin04/shade.ts` |
 | Rin’s motion | `src/rin04/motion.ts`, `src/rin04/clips.json`, `src/rin04/kit.ts` (gait, travel, hits and move numbers) |
 | Qingxiao | `team.ts` (her controller and the squad), `stringblade.ts` (body and clips), `flysword.ts` (the jian), `qingswarm.ts` (small swords), `qingvfx.ts` |
-| Bosses | `boss.ts` (Tacet Construct's story), `foxboss.ts`, `foxchase.ts`, `foxarena.ts`, `crossing.ts` |
+| Bosses | `boss.ts` (Tacet Construct's four sequences), `foxboss.ts`, `foxchase.ts`, `foxarena.ts`, `crossing.ts` |
 | World | `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts` |
 | Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `src/rin04/presentation.ts`, `src/rin04/vfx/`, `surfaces.ts` (see [vfx.md](vfx.md)) |
 | Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes) |
@@ -33,7 +33,7 @@ Lock-on slides the focus toward the target and lengthens the boom with distance,
 
 ## Bosses and arenas
 
-**Tacet Construct** (default). One unskinned mesh: its performance is three sampled tracks (`boss_rig`, `boss_hands` in `cinematics.glb`) layered over a procedural hover in `actors.ts`, and the vertex shader moves the gauntlets. `boss.ts` triggers its four sequences: the intro, phase two at 50 % health, the Clash Finisher (F or E within 3 s of a vibration break) and the victory.
+**Tacet Construct** (default). One unskinned mesh: its performance is three sampled tracks (`boss_rig`, `boss_hands` in `cinematics.glb`) layered over a procedural hover in `actors.ts`, and the vertex shader moves the gauntlets. `boss.ts` stages its four sequences: the intro, phase two, the Clash Finisher and the victory. No fight event starts them (Studio v2 G3): they are the Studio items `s:intro`, `s:phase2`, `s:clash` and `s:victory`, and a defeated construct stands up again after 2 s.
 
 **Suhsin, the Fox Incarnate** (`?boss=fox`). `foxboss.ts` performs the state `main.ts` owns: health, telegraph and damage stay there. At 50 % health the Torii arena gives way to a playable chase (`foxchase.ts`: the collapsing bridge, then a grapple across frost islands), which drops the hero onto the tile grid of `foxarena.ts`. There the colossal form attacks, then the lockdown duel. Every attack clip lands its strike `STRIKE` seconds after the telegraph starts.
 
@@ -47,7 +47,8 @@ A sequence is data: shots with start times, curves (`bars`, `world`, `hero`, `do
 - A shot either cuts or travels from where the last one ended. `track` plays a camera animation made in Blender (`tools/blender/cam_rig.py` → `cinematics.glb`; the lens is in `scale.x`).
 - `stageAnchor()` moves the pair so the whole sequence fits inside the arena, under the opening impact frame. Sampled camera points are slid back inside the arena and above the floor.
 - Skipping applies the same end state as playing to the end: both go through `finish()` in `boss.ts`.
-- The studio can play and scrub every sequence; scrubbing re-runs the fight from the start of the scene without drawing.
+- The studio plays and scrubs every sequence, and nothing else starts one; scrubbing re-runs the fight from the start of the scene without drawing. The Studio stops each on its last frame, so the victory never ends the fight there (`host.rematch()` clears it every frame in any case).
+
 
 ## Performance rules
 

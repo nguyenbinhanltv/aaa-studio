@@ -39,7 +39,6 @@ export type CombatCtx = {
   push: { x: number; y: number; };
   jolt: (weight: number, sx?: number, sy?: number) => void;
   knock: Awaited<ReturnType<typeof actors>>["knock"];
-  story: boolean;
   telegraph: ReturnType<typeof frequencyRing>["telegraph"];
   warnLight: T.PointLight;
   warning: () => boolean;
@@ -62,7 +61,7 @@ export type CombatCtx = {
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across } = ctx;
+  const { S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -93,7 +92,6 @@ export function combat(ctx: CombatCtx) {
         notice("Vibration break");
         playSlot("sfx_stagger_break", 1, 1.0);
         heavy = true;
-        boss.broke();
       }
     }
     impact.copy(target);
@@ -130,14 +128,10 @@ export function combat(ctx: CombatCtx) {
     else playSlot("sfx_hit_light", crit ? 0.94 : 1.04, 0.92);
     if (crit) playSlot("sfx_hit_crit_spark", 1, 0.76);
     if (!S.life) {
-      // In the story the defeat sequence takes it from here.
-      if (!story) S.respawn = 2;
+      S.respawn = 2;
       notice("Target defeated");
       fx.ring(target, 5, 0.7);
     }
-    // The fox stages her own phase two (src/foxboss.ts); only her defeat
-    // goes to the story's sequences.
-    if (fox?.selected !== "fox" || !S.life) boss.damaged();
   }
 
   function defend(dt: number) {

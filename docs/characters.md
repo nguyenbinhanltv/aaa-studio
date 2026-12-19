@@ -1,6 +1,7 @@
 # Characters
 
-The game is played with Qingxiao alone (user's decision, 2026-12-18). Rin is on stage only where the developer tools are: the studio (`/studio`, `?studio`) and the test switches `?qa` and `?teamQA`. `src/main.ts` decides this once (`withRin`); without Rin, `src/actors.ts` uses the stand-in `src/rin04/absent.ts` instead of importing `src/rin04/player.ts`, so the game downloads none of her model, code or effect data, `src/team.ts` starts on Qingxiao and refuses every swap, the roster shows one card, and the boss sequences (all staged for Rin) are off as with `?story=0`.
+The game is played with Qingxiao alone (user's decision, 2026-12-18). Rin is on stage only where the developer tools are: the studio (`/studio`, `?studio`) and the test switches `?qa` and `?teamQA`. `src/main.ts` decides this once (`withRin`); without Rin, `src/actors.ts` uses the stand-in `src/rin04/absent.ts` instead of importing `src/rin04/player.ts`, so the game downloads none of her model, code or effect data, `src/team.ts` starts on Qingxiao and refuses every swap, the roster shows one card, and the boss sequences (all staged for Rin, and since Studio v2 G3 only Studio items) cannot play.
+
 
 Where Rin is on stage, the squad is Rin (1) and Qingxiao (2), managed by `src/team.ts`. Each keeps her own health and cooldowns. Hits fill the active hero's Concerto; at 100 the next swap plays an entrance attack.
 

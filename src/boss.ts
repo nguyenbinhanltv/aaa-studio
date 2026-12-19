@@ -1,18 +1,11 @@
 // Boss cutscene director: the four real-time sequences of the Tacet Construct
-// fight (awakening, phase-two enrage, blade-clash finisher, defeat) and everything
-// that decides when they play and what they leave behind. The timelines themselves
-// are data in cinematics.ts, played by the generic director in cutscene.ts; this
-// file stages the actors, performs each beat and owns the fight's story state:
-// phase, eclipse atmosphere, finisher prompt, victory.
+// (awakening, phase-two enrage, blade-clash finisher, defeat) and what they leave
+// behind. Since Studio v2 G3 no fight event starts one: they are the Studio items
+// s:intro, s:phase2, s:clash and s:victory. The timelines are data in
+// cinematics.ts, played by the generic director in cutscene.ts; this file stages
+// the actors, performs each beat and keeps the eclipse atmosphere and the victory.
 import * as T from "three";
-import {
-  stageAnchor,
-  type Beat,
-  type Cutscene,
-  type Director,
-  type RigPose,
-  type View,
-} from "./cutscene";
+import { stageAnchor, type Beat, type Cutscene, type Director, type RigPose, type View } from "./cutscene";
 import { BOSS_INTRO, PHASE2, CLASH, VICTORY } from "./cinematics";
 import { SPARK, EMBER, INK, PETAL, type Havoc } from "./havoc";
 import type { effects } from "./fx";
@@ -27,29 +20,19 @@ const { sin, cos, PI } = Math;
 const clamp = T.MathUtils.clamp;
 
 export type SceneName = "intro" | "phase2" | "clash" | "victory";
-const scenes: Record<SceneName, Cutscene> = {
-  intro: BOSS_INTRO,
-  phase2: PHASE2,
-  clash: CLASH,
-  victory: VICTORY,
-};
+const scenes: Record<SceneName, Cutscene> = { intro: BOSS_INTRO, phase2: PHASE2, clash: CLASH, victory: VICTORY };
 // The inner battle ring: staged actors (and the floor they are thrown across)
 // stay inside it, clear of the kerb, lanterns and pillars from r = 12.9 out.
 const RING = 10.6;
 // The main torii, at the head of the north stair (sanctuary.ts: shrine(0.32, 18.1)).
 const TORII = new V(-sin(0.32) * 18.1, 0, -cos(0.32) * 18.1);
-const GOLD = "#ffc64a",
-  BLOOD = "#ff2a1e",
-  AMBER = "#ff8a2a";
+const GOLD = "#ffc64a", BLOOD = "#ff2a1e", AMBER = "#ff8a2a";
 // Where each sequence stands the pair, and the clear floor it needs behind them.
 const staging = {
   phase2: { spacing: 5, behindHero: 3.7, behindBoss: 0.8 },
   clash: { spacing: 2.1, behindHero: 0.6, behindBoss: 3.5 },
 };
-const PHASE2_AT = 0.5,
-  EXECUTION = 15000,
-  PROMPT = 3,
-  TEMPO = 1.4;
+const EXECUTION = 15000;
 
 /** What the director needs from the game (see main.ts). */
 export type Game = {
@@ -89,61 +72,33 @@ export type Game = {
   defeat(): void;
   /** Cancel the construct's telegraph and pending attack. */
   calm(): void;
-  /** Construct health, 0..1. */
-  life(): number;
   /** Hold the construct staggered for this long / end the stagger now. */
   stagger(seconds: number): void;
   recover(): void;
   notice(text: string): void;
 };
 
-export function bossCutsceneDirector(g: Game, story: boolean) {
+export function bossCutsceneDirector(g: Game) {
   const { director, vfx, fx, puppet } = g,
     cut = director.out;
-  const a = new V(),
-    b = new V(),
-    c = new V(),
-    axis = new V(),
-    up = new V(0, 1, 0);
+  const a = new V(), b = new V(), c = new V(), axis = new V(), up = new V(0, 1, 0);
   const actors = { hero: g.hero, boss: g.boss };
-  const overlays: Record<string, HTMLElement> = {
-    title: $("title"),
-    victory: $("victory"),
-  };
-  let phase: 1 | 2 = 1,
-    eclipse = 0,
-    won = false,
-    hold = false,
-    prompt = 0,
-    pending: SceneName | null = null,
-    // Construct control-rig track being performed, and when it started (in
-    // sequence time; later than "now" while it waits on its first frame).
-    rig = "",
-    rigAt = 0,
-    rigOut = 0,
-    // Seconds of fight since the intro ended, for the victory card.
-    clock = 0,
-    spray = 0,
-    yawOut = 0;
-  const glow = new Spring(1),
-    cracks = new Spring(0),
-    weight = new Spring(0);
+  const overlays: Record<string, HTMLElement> = { title: $("title"), victory: $("victory") };
+  let phase: 1 | 2 = 1, eclipse = 0, won = false, hold = false, spray = 0, yawOut = 0;
+  // Construct control-rig track being performed, and when it started (in
+  // sequence time; later than "now" while it waits on its first frame).
+  let rig = "", rigAt = 0, rigOut = 0;
+  const glow = new Spring(1), cracks = new Spring(0), weight = new Spring(0);
 
   /** True while one of the four sequences holds the controls. */
   const capturing = () => cut.locked && cut.name in scenes;
   const current = () => (cut.active && cut.name in scenes ? cut.name : "");
-  function show(id: string, on: boolean) {
-    overlays[id]?.classList.toggle("on", on);
-  }
-  function centre(o: T.Vector3, height: number, out = a) {
-    return out.copy(o).setY(height);
-  }
+  const show = (id: string, on: boolean) => overlays[id]?.classList.toggle("on", on);
+  const centre = (o: T.Vector3, height: number, out = a) => out.copy(o).setY(height);
 
   // ---- playing ---------------------------------------------------------------
   function play(name: SceneName) {
     if (won && name !== "intro") return false;
-    pending = null;
-    prompt = 0;
     g.calm();
     if (name === "intro") {
       // Resets the arena; main's reset() calls reset() below.
@@ -166,13 +121,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     playSlot("sfx_cutscene_whoosh", name === "victory" ? 0.92 : 1.04, 0.84);
     rig = "";
     for (const id in overlays) show(id, false);
-    director.play(
-      scenes[name],
-      g.hero,
-      name === "victory" ? TORII : g.boss,
-      g.view,
-      { actors, on: beat, end: (skipped) => finish(name, skipped) },
-    );
+    director.play(scenes[name], g.hero, name === "victory" ? TORII : g.boss, g.view, { actors, on: beat, end: (skipped) => finish(name, skipped) });
     return true;
   }
   function beat(e: Beat) {
@@ -185,10 +134,8 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     } else if ("vfx" in e) effect(e.vfx);
     else if ("sfx" in e) sound(e.sfx, e.rate, e.gain);
     else if ("impact" in e) g.impact(e.impact, !!e.crimson);
-    else if ("ui" in e) {
-      if (e.ui === "victory" && e.show) score();
-      show(e.ui, e.show);
-    } else if (e.cue === "release") hold = false;
+    else if ("ui" in e) show(e.ui, e.show);
+    else if (e.cue === "release") hold = false;
     else if (e.cue === "dilate") {
       playSlot("sfx_perfect_dodge_slowmo", 0.94, 0.9);
       dilate(0.8);
@@ -216,7 +163,6 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     if (name === "intro") {
       if (skipped) g.finishClip();
       rigOut = skipped ? 0.25 : 0;
-      clock = 0;
       g.notice("Engage");
     } else if (name === "phase2") {
       phase = 2;
@@ -243,52 +189,20 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         g.clip("Victory_Sheathe", yawOut || presentation());
         g.finishClip();
       }
-      score();
       show("victory", true);
     }
   }
-  /** Fills in the victory card: it can come up before the sequence ends. */
-  function score() {
-    const s = Math.round(clock);
-    $("victoryTime").textContent =
-      Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-    $("victoryPhase").textContent = phase === 2 ? "II" : "I";
-  }
-  function skip() {
-    return capturing() && director.skip();
-  }
+  const skip = () => capturing() && director.skip();
   /** Back to the start of the fight (the game's reset calls this). */
   function reset() {
     phase = 1;
-    eclipse = prompt = clock = rigOut = 0;
+    eclipse = rigOut = 0;
     won = hold = false;
-    pending = null;
     rig = "";
-    weight.reset(0);
-    glow.reset(1);
-    cracks.reset(0);
+    weight.reset(0); glow.reset(1); cracks.reset(0);
     puppet.weight = puppet.dissolve = puppet.cracks = 0;
     puppet.power = 1;
     for (const id in overlays) show(id, false);
-  }
-
-  // ---- triggers --------------------------------------------------------------
-  /** The construct took damage: queue whatever its health now calls for. */
-  function damaged() {
-    if (!story || won) return;
-    if (g.life() <= 0) pending = "victory";
-    else if (phase === 1 && g.life() <= PHASE2_AT && pending !== "victory")
-      pending = "phase2";
-  }
-  /** Its vibration gauge broke: open the finisher window. */
-  function broke() {
-    if (story && !won && !capturing()) prompt = PROMPT;
-  }
-  /** F or E while the window is open: the blade-clash finisher. */
-  function finisher() {
-    if (prompt <= 0 || capturing() || g.life() <= 0) return false;
-    if (g.hero.distanceTo(g.boss) > 7.5) return false;
-    return play("clash");
   }
 
   // ---- effects ---------------------------------------------------------------
@@ -297,8 +211,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     switch (name) {
       case "leaves": {
         // Crimson maple leaves drifting across the lens.
-        g.camera.getWorldDirection(b);
-        c.crossVectors(b, up).normalize();
+        c.crossVectors(g.camera.getWorldDirection(b), up).normalize();
         a.copy(g.camera.position)
           .addScaledVector(b, 2.6)
           .addScaledVector(c, -1.2);
@@ -322,27 +235,14 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.rune(boss, 2.7, 2.6, theme.core, 0.7);
         vfx.glowPool(boss, 2.6, 0.8);
         vfx.attract(centre(boss, 1.4));
-        vfx.emit(EMBER, 44, a, {
-          ring: 3,
-          up: 1.6,
-          pull: 16,
-          gravity: 0,
-          life: [0.4, 0.8],
-          speed: [0, 0.4],
-        });
+        vfx.emit(EMBER, 44, a, { ring: 3, up: 1.6, pull: 16, gravity: 0, life: [0.4, 0.8], speed: [0, 0.4] });
         break;
       case "align":
         // Both gauntlets snap into alignment.
         for (const side of [-1, 1]) {
           c.set(axis.z, 0, -axis.x);
           centre(boss, 1.05).addScaledVector(c, side * 0.62);
-          vfx.emit(SPARK, 14, a, {
-            dir: b.copy(c).multiplyScalar(side),
-            cone: 0.7,
-            speed: [2, 7],
-            color: GOLD,
-            alt: "#fff3c0",
-          });
+          vfx.emit(SPARK, 14, a, { dir: b.copy(c).multiplyScalar(side), cone: 0.7, speed: [2, 7], color: GOLD, alt: "#fff3c0" });
           vfx.flare(a, GOLD, 30);
         }
         fx.ring(centre(boss, 1.1), 2.2, 0.32, GOLD, PI / 2);
@@ -360,57 +260,26 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         fx.ring(boss, 8, 0.7, theme.core);
         fx.kick(boss, 1.8);
         disturb(boss, 7);
-        g.flinch(1);
-        g.pulse(1);
-        g.jolt(0.8, 0, -1);
+        g.flinch(1); g.pulse(1); g.jolt(0.8, 0, -1);
         break;
       case "glint":
         // The draw cut: a white line and sparks off the edge.
         vfx.flare(g.tip, "#ffffff", 70);
         vfx.cut(g.tip, g.bladeDir, 3.2, 0.09, 0.3, "#ffffff");
-        vfx.emit(SPARK, 18, g.tip, {
-          dir: g.bladeDir,
-          cone: 0.5,
-          speed: [3, 10],
-          color: GOLD,
-          alt: "#ffffff",
-        });
+        vfx.emit(SPARK, 18, g.tip, { dir: g.bladeDir, cone: 0.5, speed: [3, 10], color: GOLD, alt: "#ffffff" });
         g.pulse(0.9);
         break;
       case "gather":
         // Phase two: the arena's light is dragged into the construct.
         vfx.rune(boss, 3.4, 1.5, BLOOD, -1.2);
         vfx.attract(centre(boss, 1.4));
-        vfx.emit(EMBER, 70, a, {
-          ring: 5,
-          up: 2.4,
-          pull: 22,
-          swirl: 7,
-          gravity: 0,
-          life: [0.5, 0.95],
-          speed: [0, 0.5],
-          color: BLOOD,
-          alt: AMBER,
-        });
-        vfx.emit(PETAL, 20, a, {
-          ring: 4,
-          up: 2,
-          pull: 14,
-          swirl: 9,
-          gravity: 0,
-          life: [0.6, 1],
-          color: "#3a0818",
-        });
+        vfx.emit(EMBER, 70, a, { ring: 5, up: 2.4, pull: 22, swirl: 7, gravity: 0, life: [0.5, 0.95], speed: [0, 0.5], color: BLOOD, alt: AMBER });
+        vfx.emit(PETAL, 20, a, { ring: 4, up: 2, pull: 14, swirl: 9, gravity: 0, life: [0.6, 1], color: "#3a0818" });
         g.pulse(0.6);
         break;
       case "surge":
         vfx.pillar(boss, 1.1, 7, 0.8, BLOOD, 0, 0.6);
-        vfx.emit(SPARK, 40, centre(boss, 0.4), {
-          dir: up,
-          cone: 0.6,
-          speed: [5, 14],
-          color: AMBER,
-        });
+        vfx.emit(SPARK, 40, centre(boss, 0.4), { dir: up, cone: 0.6, speed: [5, 14], color: AMBER });
         fx.kick(boss, 1.6);
         fx.ring(boss, 4, 0.4, BLOOD);
         sound("lunge", 0.7);
@@ -424,29 +293,11 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.flare(a, BLOOD, 170);
         vfx.fissure(boss, 9.5, 3.4, BLOOD);
         for (let i = 0; i < 6; i++)
-          vfx.split(
-            boss,
-            b.set(sin(i * 1.05 + 0.4), 0, cos(i * 1.05 + 0.4)),
-            10,
-            2.2,
-            2.6,
-            i % 2 ? AMBER : BLOOD,
-          );
+          vfx.split(boss, b.set(sin(i * 1.05 + 0.4), 0, cos(i * 1.05 + 0.4)), 10, 2.2, 2.6, i % 2 ? AMBER : BLOOD);
         vfx.shatter(a, 22, AMBER, 9, 0.24);
-        vfx.emit(SPARK, 110, a, {
-          speed: [7, 24],
-          life: [0.3, 0.9],
-          color: BLOOD,
-          alt: AMBER,
-        });
+        vfx.emit(SPARK, 110, a, { speed: [7, 24], life: [0.3, 0.9], color: BLOOD, alt: AMBER });
         vfx.emit(INK, 40, a, { speed: [3, 11], color: "#3a0410" });
-        vfx.emit(EMBER, 70, a, {
-          radius: 4,
-          life: [1.2, 2.8],
-          speed: [0.5, 3],
-          color: BLOOD,
-          alt: AMBER,
-        });
+        vfx.emit(EMBER, 70, a, { radius: 4, life: [1.2, 2.8], speed: [0.5, 3], color: BLOOD, alt: AMBER });
         fx.ring(boss, 22, 0.95, BLOOD);
         fx.ring(boss, 11, 1.1, BLOOD, 0, true);
         const at = boss.clone();
@@ -454,8 +305,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.after(0.2, () => fx.ring(at, 26, 1.0, "#7a0a18"));
         fx.kick(boss, 2.2);
         disturb(boss, 30);
-        g.pulse(1);
-        g.jolt(1, 0, -1);
+        g.pulse(1); g.jolt(1, 0, -1);
         sound("boom", 0.8);
         break;
       }
@@ -465,22 +315,13 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.rune(a, 9, 2.4, BLOOD, 0.35);
         vfx.glowPool(a, 12, 1.3, BLOOD);
         fx.ring(a, 13, 1.2, AMBER, 0, true);
-        vfx.emit(EMBER, 60, a, {
-          ring: 9,
-          up: 0.4,
-          gravity: -2.2,
-          life: [1.2, 2.4],
-          speed: [0.2, 1],
-          color: BLOOD,
-          alt: AMBER,
-        });
+        vfx.emit(EMBER, 60, a, { ring: 9, up: 0.4, gravity: -2.2, life: [1.2, 2.4], speed: [0.2, 1], color: BLOOD, alt: AMBER });
         g.pulse(0.5);
         break;
       case "lock": {
         // Blade against gauntlet.
         contact();
-        g.camera.getWorldDirection(b);
-        c.crossVectors(b, up).normalize();
+        c.crossVectors(g.camera.getWorldDirection(b), up).normalize();
         vfx.cut(a, c, 3.6, 0.16, 0.34, "#fff1c4");
         vfx.cut(a, up, 2.6, 0.13, 0.34, "#fff1c4");
         vfx.cut(a, b.copy(c).add(up), 1.4, 0.07, 0.28, GOLD);
@@ -488,48 +329,25 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         fx.ring(a, 2.6, 0.38, GOLD, PI / 2);
         vfx.flare(a, GOLD, 80);
         vfx.shock(a, 0.8, 0.4);
-        g.pulse(0.9);
-        g.jolt(0.55, 0, -1);
+        g.pulse(0.9); g.jolt(0.55, 0, -1);
         break;
       }
       case "shove":
         contact();
-        vfx.emit(SPARK, 46, a, {
-          dir: axis,
-          cone: 0.7,
-          speed: [5, 16],
-          color: GOLD,
-          alt: theme.core,
-        });
+        vfx.emit(SPARK, 46, a, { dir: axis, cone: 0.7, speed: [5, 16], color: GOLD, alt: theme.core });
         fx.ring(a, 3.2, 0.36, theme.core, PI / 2);
         vfx.flare(a, theme.core, 50);
-        g.flinch(0.7);
-        g.jolt(0.4, 0, -1);
+        g.flinch(0.7); g.jolt(0.4, 0, -1);
         break;
       case "execute": {
         // The finishing cut lands: execution damage and the knock-back blast.
         g.strike(EXECUTION);
         centre(boss, 1.25).addScaledVector(axis, 0.5);
-        g.camera.getWorldDirection(b);
-        c.crossVectors(b, up).normalize();
+        c.crossVectors(g.camera.getWorldDirection(b), up).normalize();
         vfx.cut(a, b.copy(up).addScaledVector(c, 0.25), 9, 0.5, 0.5, "#fff1c4");
-        vfx.cut(
-          a,
-          b.copy(up).addScaledVector(c, 0.25),
-          6,
-          1.1,
-          0.42,
-          theme.core,
-        );
+        vfx.cut(a, b.copy(up).addScaledVector(c, 0.25), 6, 1.1, 0.42, theme.core);
         vfx.shatter(a, 18, GOLD, 8, 0.22);
-        vfx.emit(SPARK, 96, a, {
-          dir: axis,
-          cone: 0.75,
-          speed: [7, 24],
-          life: [0.3, 0.85],
-          color: GOLD,
-          alt: theme.core,
-        });
+        vfx.emit(SPARK, 96, a, { dir: axis, cone: 0.75, speed: [7, 24], life: [0.3, 0.85], color: GOLD, alt: theme.core });
         vfx.emit(INK, 22, a, { dir: axis, cone: 0.8, speed: [3, 9] });
         vfx.shock(a, 1.6, 0.6);
         vfx.flare(a, GOLD, 150);
@@ -542,15 +360,13 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.after(0.08, () => fx.ring(at, 15, 0.75, theme.core));
         fx.kick(b, 2);
         disturb(boss, 18);
-        g.pulse(1);
-        g.jolt(1, 0.4, -1);
+        g.pulse(1); g.jolt(1, 0.4, -1);
         break;
       }
       case "fracture":
         // Killing blow: the shell cracks open along the cut.
         centre(boss, 1.3);
-        g.camera.getWorldDirection(b);
-        c.crossVectors(b, up).normalize();
+        c.crossVectors(g.camera.getWorldDirection(b), up).normalize();
         for (let i = 0; i < 3; i++)
           vfx.cut(
             b.copy(a).addScaledVector(c, (i - 1) * 0.25),
@@ -567,9 +383,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
         vfx.shock(a, 1.4, 0.9);
         vfx.flare(a, AMBER, 140);
         fx.ring(boss, 9, 1.1, AMBER);
-        g.flinch(1);
-        g.pulse(1);
-        g.jolt(0.9, 0, -1);
+        g.flinch(1); g.pulse(1); g.jolt(0.9, 0, -1);
         break;
       case "scatter":
         // The last of it goes up as light.
@@ -590,35 +404,20 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     }
   }
   // Where blade and gauntlet meet during the clash.
-  function contact() {
-    return a.lerpVectors(g.hero, g.boss, 0.5).setY(1.2);
-  }
+  const contact = () => a.lerpVectors(g.hero, g.boss, 0.5).setY(1.2);
 
   // ---- every frame -----------------------------------------------------------
   /** `real` is wall-clock seconds; `still` when the game is frozen in hitstop. */
   function update(real: number, still: boolean) {
-    if (pending && !capturing()) {
-      // Phase two waits out Liberation's cut-in; a kill takes the camera at once.
-      if (pending === "victory" || !cut.locked) play(pending);
-    }
     const scene = current(),
       t = cut.time;
-    if (!scene && !won && !still) clock += real;
-    if (prompt > 0) {
-      prompt -= real;
-      if (capturing() || g.life() <= 0) prompt = 0;
-    }
     // The construct's performance: sample its track on the sequence's own clock.
     const performing = !!rig && !!scene;
     if (performing) {
       director.rig(rig, t - rigAt, puppet);
       rigOut = 0;
     } else if (rig && !rigOut) rig = "";
-    puppet.weight = clamp(
-      performing ? weight.to(1, 60, real) : weight.to(0, rigOut ? 9 : 60, real),
-      0,
-      1,
-    );
+    puppet.weight = clamp(performing ? weight.to(1, 60, real) : weight.to(0, rigOut ? 9 : 60, real), 0, 1);
     if (!performing) puppet.power = 0;
     const values = scene ? cut.values : null;
     if (values && "eclipse" in values)
@@ -626,10 +425,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     if (values && "dissolve" in values) puppet.dissolve = values.dissolve;
     // Core and cracks: the track's burn on top of what the phase gives.
     const fierce = phase === 2 || eclipse > 0.5;
-    puppet.power = Math.max(
-      0.15,
-      glow.to(fierce ? 1.75 : 1, 6, real) + puppet.power * puppet.weight,
-    );
+    puppet.power = Math.max(0.15, glow.to(fierce ? 1.75 : 1, 6, real) + puppet.power * puppet.weight);
     puppet.cracks = cracks.to(fierce ? 1 : 0, 2.5, real);
     if (still) return;
     if (scene === "phase2" && t > 1.42 && t < 2.5) {
@@ -641,13 +437,7 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
           .addScaledVector(axis, Math.random() < 0.5 ? 0.35 : -0.6)
           .addScaledVector(c, (Math.random() - 0.5) * 0.4);
         a.y = 0.05;
-        vfx.emit(SPARK, 1, a, {
-          dir: b.copy(axis).setY(0.45),
-          cone: 0.5,
-          speed: [3, 9],
-          color: AMBER,
-          alt: "#fff3c0",
-        });
+        vfx.emit(SPARK, 1, a, { dir: b.copy(axis).setY(0.45), cone: 0.5, speed: [3, 9], color: AMBER, alt: "#fff3c0" });
       }
       if (Math.random() < real * 14) fx.kick(g.hero, 0.35, axis);
     } else if (scene === "clash" && t < 0.5) {
@@ -684,45 +474,15 @@ export function bossCutsceneDirector(g: Game, story: boolean) {
     } else spray = 0;
   }
   /** Lay every overlay out once behind the loading screen (see main.ts). */
-  function warm(on: boolean) {
-    for (const id in overlays) overlays[id].classList.toggle("warm", on);
-  }
+  const warm = (on: boolean) => { for (const id in overlays) overlays[id].classList.toggle("warm", on); };
   return {
-    play,
-    skip,
-    reset,
-    update,
-    damaged,
-    broke,
-    finisher,
-    warm,
-    capturing,
-    current,
-    get phase() {
-      return phase;
-    },
+    play, skip, reset, update, warm, capturing, current,
     /** Phase-two atmosphere, 0..1. */
-    get eclipse() {
-      return eclipse;
-    },
-    /** How fast the construct's attack pattern runs. */
-    get tempo() {
-      return phase === 2 ? TEMPO : 1;
-    },
+    get eclipse() { return eclipse; },
     /** Rin is frozen on the first frame of her clip. */
-    get hold() {
-      return hold;
-    },
-    get won() {
-      return won;
-    },
+    get hold() { return hold; },
+    get won() { return won; },
     /** The construct is being performed by a control-rig track. */
-    get performing() {
-      return puppet.weight > 0.5;
-    },
-    /** Seconds left to answer the finisher prompt. */
-    get prompt() {
-      return prompt;
-    },
+    get performing() { return puppet.weight > 0.5; },
   };
 }

@@ -29,7 +29,7 @@ node tests/golden-eclipse.mjs
 | `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading. Reads the raw export `tools/blender/out/qingxiao-anim.glb` (written by `tools/blender/qingxiao.py`, not in git; a copy is in `assets/raw/shipped/`) |
 | `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests; the game itself asks for nothing of Rin's and keeps Qingxiao on stage (the name is older than Rin04) |
-| `tests/cutscenes.mjs` | The boss sequences, played, skipped and triggered |
+| `tests/cinema.mjs` | The four boss sequences as Studio items (`s:intro`, `s:phase2`, `s:clash`, `s:victory`): played to the last frame, skipped, sought, left; and the fight opening none of them. Takes the build folder as its argument or `DIST` |
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Vào trận" button, every entry starting clean, before/after baselines, the reference video held on the clip's frame and the measurements on the frame (ruler in character heights, coverage and lifetime against that video; fixture `tests/fixtures/studio-ref.webm`); about 10 minutes. Numbers in `<build>/studio-lab.json` |
 | `tools/studio/warm-audit.mjs` | The game on a build: each of Qingxiao's moves played once from rest links no shader program (fails on the first that does, with the shader's name) |
@@ -61,9 +61,10 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/m
 | Switch | Effect |
 |---|---|
 | `?boss=fox` | Start on the fox |
-| `?story=0` | No automatic cutscenes. The game without Rin never has them |
-| `?hp=0.52`, `?vib=15` | Start the boss at that health (0–1) or vibration (0–100) |
 | `?rate=0.2` | The whole game in slow motion |
+
 | `?studio` | Same as `/studio`, developer keys on. Rin is on stage |
 | `?qa` | The test steps the frames (`tools/rig-qa.mjs`). Rin is on stage |
 | `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA`. Rin is on stage |
+
+No fight event opens a cutscene any more, so old scripts that still pass story=0 keep working: the game ignores it.

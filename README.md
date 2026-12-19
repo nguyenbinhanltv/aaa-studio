@@ -31,8 +31,6 @@ npm run dev
 | E / Q / F / R / Space | The hero's own moves, see below |
 | Hold left click | Same as F, when F is ready |
 | M / H | Mute / pause and controls |
-| Space / Esc | Studio and test modes: skip a cutscene that can be skipped |
-| Enter | Studio and test modes: rematch from the Victory card |
 
 | | Rin | Qingxiao |
 |---|---|---|
@@ -43,9 +41,12 @@ npm run dev
 | **R** | Huyết Nhật | Thiên Sương Vạn Kiếm at 125 Energy |
 | **Space** | Jump | Jump or plunge from the sword |
 
-Rin is not in the game since 2026-12-18: `/` starts on Qingxiao, never downloads Rin's model or effects, and plays no boss cutscenes (they are staged for Rin), so a defeated boss simply stands up again. Rin, the swap and the cutscenes are in the studio and under the test switches `?studio`, `?qa` and `?teamQA`.
+Rin is not in the game since 2026-12-18: `/` starts on Qingxiao and never downloads Rin's model or effects. Rin and the swap are in the studio and under the test switches `?studio`, `?qa` and `?teamQA`.
 
-The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks, cutscene previews and gauge fillers are developer tools; they live in the studio.
+There is no story any more: no fight event plays a cutscene, changes phase or ends the fight, and a defeated boss stands up again after 2 s. The four boss cutscenes (Mở màn, Sang pha 2, Clash Finisher, Chiến thắng) are items in the studio's tree, where they play and scrub.
+
+The full rules of each kit are in [docs/characters.md](docs/characters.md). Practice attacks and gauge fillers are developer tools; they live in the studio.
+
 
 ## Where things are
 

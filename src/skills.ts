@@ -13,7 +13,6 @@ import { type effects } from "./fx";
 import { theme } from "./theme";
 import { cooldowns, notice, type Key } from "./ui";
 import { dilate, playSlot, sound } from "./sound";
-import { type bossCutsceneDirector } from "./boss";
 import { type foxBoss } from "./foxboss";
 
 /** What these functions use from main.ts start(), handed over once. */
@@ -28,7 +27,6 @@ export type SkillsCtx = {
   fx: ReturnType<typeof effects>;
   pos: T.Vector3;
   facing: T.Vector3;
-  boss: ReturnType<typeof bossCutsceneDirector>;
   phantom: Awaited<ReturnType<typeof actors>>["phantom"];
   right: T.Vector3;
   spectre: Awaited<ReturnType<typeof actors>>["spectre"];
@@ -58,7 +56,6 @@ export function skills(ctx: SkillsCtx) {
     fx,
     pos,
     facing,
-    boss,
     phantom,
     right,
     spectre,
@@ -147,8 +144,6 @@ export function skills(ctx: SkillsCtx) {
   }
   function ability(k: Key): Result {
     if (S.paused) return "no";
-    // The finisher prompt takes F or E, whatever they would otherwise do.
-    if ((k === "F" || k === "E") && boss.finisher()) return "ok";
     if (S.state === "Ultimate_Liberation") return "busy";
     // Vặn Giờ: E while Nhật Quỹ's dial still runs fires the rest within 0.5 s, 15% stronger.
     if (k === "E" && S.dial && S.dial.mul === 1) {
@@ -292,7 +287,6 @@ export function skills(ctx: SkillsCtx) {
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
   function attempt(a: Action, fromBuffer = false): Result {
     if (squad.active === 1 && a !== "Q") {
-      if ((a === "F" || a === "E") && boss.finisher()) return "ok";
       if (
         a === "attack" &&
         !fromBuffer &&

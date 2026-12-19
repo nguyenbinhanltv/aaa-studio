@@ -284,18 +284,9 @@ async function start() {
     eye = new V();
   // The live third-person rig: what cutscenes start from and blend back to.
   const gameView = { eye, look: focus, fov: 52 };
-  // ?story=0 turns the fight's automatic cutscenes off (tests, capture tools):
-  // no intro on start or reset, no phase two, and the construct simply respawns.
-  const query = new URLSearchParams(location.search),
-    // studio-2: the studio page opens on a quiet stage, not the boss intro.
-    story =
-      withRin &&
-      query.get("story") !== "0" &&
-      !(/^\/studio(\/|$)/.test(location.pathname) && !query.has("story")),
-    // ?hp=0.52&vib=15 starts every fight with the construct at that health
-    // (0..1) and vibration (0..100), to reach a trigger without grinding.
-    startLife = 100000 * clamp(Number(query.get("hp")) || 1, 0.001, 1),
-    startVib = clamp(Number(query.get("vib")) || 100, 1, 100);
+  // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
+  // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
+  const query = new URLSearchParams(location.search);
   // studio-1: /studio (or ?studio) is the character studio, where the dev panel
   // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
   const studioPage = /^\/studio(\/|$)/.test(location.pathname),
@@ -353,7 +344,7 @@ async function start() {
   const studioHide = () => {
     if (studioCtl.solo) enemy.visible = false;
   };
-  // The boss fight's sequences and story state: phase, finisher prompt, victory.
+  // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) and what they leave behind.
   const boss = bossCutsceneDirector(
     {
       camera,
@@ -419,7 +410,6 @@ async function start() {
         telegraph.visible = false;
         warnLight.intensity = 0;
       },
-      life: () => S.life / 100000,
       stagger(seconds) {
         S.broken = Math.max(S.broken, seconds);
         S.vib = S.attackTime = 0;
@@ -430,7 +420,6 @@ async function start() {
       },
       notice,
     },
-    story,
   );
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>{
@@ -443,7 +432,7 @@ async function start() {
   const squad=party.s
   const showRoster=roster(party,[withRin?jadeRig.portrait(device,0):null,jadeRig.portrait(device,1)],swap)
   function swap(index: number) {
-    if (S.paused || busy() || boss.won || cut.active || (story && !S.life) || squad.active === index)
+    if (S.paused || busy() || boss.won || cut.active || squad.active === index)
       return;
     const outgoing = party.members[squad.active];
     if (!party.handoff(index, S.state, S.duration ? S.elapsed / S.duration : 0)) return;
@@ -511,8 +500,8 @@ async function start() {
     hero.rotation.y = S.heading = PI;
     spin = 0;
     enemy.rotation.y = 0;
-    S.life = startLife;
-    S.vib = startVib;
+    S.life = 100000;
+    S.vib = 100;
     S.hp = 12000;
     S.charge =
       S.broken =
@@ -562,19 +551,12 @@ async function start() {
   function cutscene(name: SceneName) {
     if (withRin && !S.paused) boss.play(name); // the sequences are Rin's: without her the fight has none
   }
-  // Reset / Rematch: back to the start of the fight, through the intro.
-  function restart() {
-    if (story) cutscene("intro");
-    else reset();
-  }
-  for (const el of document.querySelectorAll<HTMLElement>("[data-scene]"))
-    el.onclick = () => cutscene(el.dataset.scene as SceneName);
   // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts on her.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
       if (!fox || S.paused) return;
       fox.select(el.dataset.boss as BossKind);
-      restart();
+      reset();
     };
   if (fox && query.get("boss") === "fox") fox.select("fox");
   // Fox debug: straight to the colossal set-piece (at half health) or to the
@@ -702,10 +684,9 @@ async function start() {
     };
   for (const el of document.querySelectorAll<HTMLElement>("[data-clip]"))
     el.onclick = () => preview(el.dataset.clip!);
-  $("rematch").onclick = restart;
   $("test").onclick = toggleTest;
   $("reset").onclick = () => {
-    restart();
+    reset();
     notice("Reset");
   };
   $("theme").onclick = () => {
@@ -839,7 +820,7 @@ async function start() {
   const push = { x: 0, y: 0 };
   const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
   // hit, parried, struck, defend: src/combat.ts.
-  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, story, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
+  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
   // Directional sparks and ink thrown along the blade's travel at `impact`.
   function spray(n: number, heavy = false) {
     a.copy(bladeDir);
@@ -1037,7 +1018,7 @@ async function start() {
       spectre.fade.value = 0;
     }
   }
-  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, boss, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
+  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
   function step(dt: number) {
     const moving = move.lengthSq() > 0;
     S.spill = 0;
@@ -1169,13 +1150,6 @@ async function start() {
       }
       return;
     }
-    if (boss.won) {
-      if (["Enter", "Space", "KeyX"].includes(e.code)) {
-        e.preventDefault();
-        restart();
-      }
-      return;
-    }
     if (e.code === "KeyH" || e.code === "Escape") {
       help();
       return;
@@ -1189,20 +1163,14 @@ async function start() {
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
-    // studio-1: practice attacks, inspector, reset and cutscenes are dev keys.
+    // studio-1: practice attacks, inspector and reset are dev keys. The cutscenes are Studio items (G3).
     if (devTools && e.code === "KeyT") toggleTest();
     if (devTools && e.code === "KeyI") inspect();
-    if (devTools && e.code === "KeyX") restart();
-    if (devTools && e.code === "KeyB") cutscene("intro");
+    if (devTools && e.code === "KeyX") reset();
     if(e.code==='Digit1')swap(0)
-    if (e.code === "Digit2") {
-      if (!e.shiftKey) swap(1);
-      else if (devTools) cutscene("phase2");
-    }
+    if (e.code === "Digit2" && !e.shiftKey) swap(1);
     if(e.code==='Space'&&squad.active===1&&!S.paused&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
     if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
-    if (devTools && e.code === "Digit3" && e.shiftKey) cutscene("clash");
-    if (devTools && e.code === "Digit4") cutscene("victory");
     if (devTools && e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   });
@@ -1354,12 +1322,11 @@ async function start() {
     const hidden = bars > 0.23 || busy() || boss.won;
     if (cut.skippable !== skipShown)
       $("bars").classList.toggle("skippable", (skipShown = cut.skippable));
-    // For tests and tools: which sequence is playing, and the fight's phase.
-    const tag = boss.current() + "/" + boss.phase + (boss.won ? "/won" : "");
+    // For tests and tools: which sequence is playing, and whether the victory scene has ended.
+    const tag = boss.current() + (boss.won ? "/won" : "");
     if (tag !== sceneShown) {
       sceneShown = tag;
       canvas.dataset.scene = boss.current();
-      canvas.dataset.phase = String(boss.phase);
       canvas.dataset.won = String(boss.won);
     }
     if (hidden !== hudHidden) {
@@ -1543,13 +1510,8 @@ async function start() {
         else S.dial.t += S.dial.every;
       }
     }
-    // Phase two quickens the construct's attack pattern.
     // The fox's colossal set-piece holds the clock; her lockdown speeds it up.
-    defend(
-      busy() || boss.won || fox?.holding
-        ? 0
-        : wdt * boss.tempo * (fox?.tempo ?? 1),
-    );
+    defend(busy() || boss.won || fox?.holding ? 0 : wdt * (fox?.tempo ?? 1));
     const sprinting =
       keys.has("ShiftLeft") ||
       keys.has("ShiftRight") ||
@@ -1591,7 +1553,6 @@ async function start() {
       broken: S.broken > 0,
       life: S.life / 100000,
       flinch: S.flinch,
-      phase: boss.phase,
       hero: pos,
       capturing: busy(),
       invincible: S.invincible > 0,
@@ -1665,9 +1626,7 @@ async function start() {
       S.hp,
       squad.active===1?Math.min(squad.heart,squad.cadence):S.eclipse>0?(S.eclipse/ECLIPSE.seconds)*100:S.charge,
       S.cd,
-      boss.prompt > 0
-        ? "F · FINISHER"
-        : S.broken
+      S.broken
           ? "BREAK"
           : warning()
             ? S.parry
@@ -2099,7 +2058,7 @@ async function start() {
             studioCtl.solo = on;
           },
           busy,
-          // studio-7: the victory scene ends the fight, which holds every control until a rematch.
+          // studio-7: the victory scene leaves boss.won set, which holds every control; the Studio clears it each frame.
           rematch() {
             if (!boss.won) return;
             boss.reset();
@@ -2108,9 +2067,6 @@ async function start() {
         }),
       )
       .catch((e) => console.error("Studio failed to load", e));
-  // The fight opens on the boss intro (?intro forces it with the story off).
-  if (story || new URLSearchParams(location.search).has("intro"))
-    cutscene("intro");
 }
 start().catch((e) => {
   console.error(e);

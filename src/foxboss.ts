@@ -47,7 +47,6 @@ export type FoxFrame = {
   life: number;
   /** Hit flinch 0..1 (decays in main.ts). */
   flinch: number;
-  phase: number;
   hero: T.Vector3;
   /** A boss cutscene holds the fight. */
   capturing: boolean;

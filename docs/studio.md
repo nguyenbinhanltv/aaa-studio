@@ -89,7 +89,8 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Ngăn Cảnh và Âm thanh
 
 - **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
-  - **Vào trận ↗** mở trận đầy đủ có Rin trong tab mới (`/?studio`): boss đánh trả, cutscene tự chạy, phím 1 2 đổi nhân vật. Nhớ tắt tiếng tab đó (M) và đóng nó khi xong.
+  - **Vào trận ↗** mở trận đầy đủ có Rin trong tab mới (`/?studio`): boss đánh trả, phím 1 2 đổi nhân vật. Trận không còn tự chạy cutscene: hạ boss thì 2 giây sau nó đầy máu lại.
+ Nhớ tắt tiếng tab đó (M) và đóng nó khi xong.
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
 
 ## Tham khảo (ngăn bên phải)
