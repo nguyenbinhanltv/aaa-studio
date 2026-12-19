@@ -297,3 +297,11 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Legacy debt:** none added. `tools/*.ts` are not type-checked by `npx tsc --noEmit` (tsconfig includes only `src`, no `@types/node`); the plugin was checked by hand with tsc, only the missing Node typings reported.
 - **Verified:** `npx tsc --noEmit` 0; `deadcode.mjs` 0 unreached, 0 unused; `docs.mjs` 447 facts, 0 wrong (with `assets/` linked into the worktree); `vite build --outDir work/studio-v6` 0 in 18 s, no trace of the endpoint in the build; `bash tools/test/locked.sh node tests/vfx-job.mjs` twice: 9/9 checks both times (2.6 s, 1.1 s), capture under the held lock answered 409 in 3 ms and 1 ms with `locked.sh`'s content, no job started; audit `"casts": 2` exit 0; compare `--dry-run` printed the plan and wrote nothing; `work/vfx-ref/_v6-test` removed. Full gate not run (batch gates, user's change of policy).
 - **Status:** passed (backend half); UI half deferred to after V5 and L4.
+
+## Studio v2 · Batch 1 gate and fix (2026-12-19)
+
+- **Batch 1** (merged into main): `studio-v2-vfx-foundation` (V1, V2, V3) and `studio-v2-v6-backend` (V6 server half), plus `42f9406` (Vite scans only `index.html` for dependencies, so HTML pages in worktrees and `work/` no longer break the dev server's dependency scan; the X1 report points at `vendor/00gamedevs`).
+- **Gate `batch1`:** every step passed except `tests/studio.mjs` ("the note does not lead back"): opening a note written on a fighter clip came back at frame 0, not 15. Cause: `src/studio/vfx/player.ts` `restore()` picked the note's `clip:` source again, which restarts the clip at 0 after the note had seeked it, and `state()` saved frame 0 for clip sources, which it never draws.
+- **Fix:** `state()` stores a frame only for sources with their own clock; `restore()` does not pick a `clip:` source again and seeks only sources with their own clock.
+- **Verified:** tsc, deadcode 0, build `work/batch1-fix`; `tests/studio.mjs` and `tests/studio-vfx.mjs` passed on it. The rest of the batch 1 gate passed before the fix (the fix touches only `player.ts`).
+- **Status:** passed.

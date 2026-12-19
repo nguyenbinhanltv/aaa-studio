@@ -338,7 +338,7 @@ export function studioVfx(host: VfxHost) {
     if (!active) return null;
     return {
       src: active.id,
-      frame: Math.max(0, shown),
+      frame: own(active) ? Math.max(0, shown) : null,
       outcome: state0.outcome,
       cancelAt: state0.cancelAt,
       off: active.layers().filter((l) => !l.on).map((l) => l.id),
@@ -351,11 +351,13 @@ export function studioVfx(host: VfxHost) {
     if (!s?.src) return false;
     if (s.room) await shell.open(s.room.id, s.room.state);
     else if (shell.room) await shell.close();
-    if (active?.id !== s.src && !(await pick(s.src))) return false;
+    // A fighter clip's source follows the clip the note already restored (picking it again would restart the clip at 0).
+    if (active?.id !== s.src && (s.src.startsWith("clip:") || !(await pick(s.src)))) return false;
     if (!active || active.id !== s.src) return false;
     for (const l of active.layers()) active.setLayer(l.id, !s.off?.includes(l.id));
     setOutcome(s.outcome ?? "hit", s.cancelAt);
-    if (active.scrub !== "live") {
+    // Only a source with its own clock owns the frame; a fighter clip's frame is the note's own clip and t.
+    if (own(active) && s.frame != null) {
       host.timeline()?.seek(s.frame / active.fps);
       shown = -1;
       draw(s.frame);
