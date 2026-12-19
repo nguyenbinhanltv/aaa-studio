@@ -4,6 +4,7 @@
 // Plan: STUDIO_PLAN.md, loop 4.
 import * as T from "three";
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 
 const PLANT = 0.025,
   STILL = 0.3,
@@ -239,33 +240,34 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   foot.className = "st-soon";
   foot.textContent = "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột mang): clip trong danh sách không kèm quãng di chuyển của game.";
   pane.append(head, graph, scroll, foot);
-  const button = (text: string, title: string, act: () => void) => {
-    const b = document.createElement("button");
+  /** A button in the drawer's head, as a command (Studio v2 L1). */
+  const button = (id: string, text: string, title: string, act: () => void) => {
+    commands.add({ id, title, group: "Chuyển động", run: act });
+    const b = bind(document.createElement("button"), id);
     b.textContent = text;
     b.title = title;
-    b.onclick = act;
     head.append(b);
     return b;
   };
   let busy = false;
-  button("● Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
+  button("motion.record", "● Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
     const c = host.now().name;
     if (!busy && c) {
       busy = true;
       void record(c).finally(() => (busy = false));
     }
   });
-  button("▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
+  button("motion.scanAll", "▶ Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
   });
-  const trailButton = button("Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
+  const trailButton = button("motion.trail", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));
     trail();
   });
-  button("Xóa", "Xóa bảng", () => {
+  button("motion.clear", "Xóa", "Xóa bảng", () => {
     results.length = 0;
     lastSamples = [];
     trail();

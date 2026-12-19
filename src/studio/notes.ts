@@ -6,7 +6,7 @@
 // be exported.
 
 import { toast } from "./toast";
-import { mode } from "./arenas/mode";
+import { bind, commands } from "./ui/commands";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -156,10 +156,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
 
   // ---- Writing a note ---------------------------------------------------------
   let modal: HTMLElement | null = null;
+  /** The open card's own actions, for its buttons and Ctrl+Enter. */
+  let sheet: { save(): Promise<void>; unmark(): void } | null = null;
   const close = () => {
     if (!modal) return;
     modal.remove();
     modal = null;
+    sheet = null;
     host.freeze(false);
   };
   async function open() {
@@ -210,13 +213,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const text = el("textarea");
     text.placeholder = "Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)";
     const tools = el("div", "st-note-tools");
-    const clear = el("button", "", "Xóa khoanh"),
-      cancel = el("button", "", "Hủy"),
-      save = el("button", "st-primary", "Lưu");
-    clear.onclick = () => {
-      marks = [];
-      paint();
-    };
+    const clear = bind(el("button", "", "Xóa khoanh"), "notes.unmark"),
+      cancel = bind(el("button", "", "Hủy"), "notes.close"),
+      save = bind(el("button", "st-primary", "Lưu"), "notes.save");
     tools.append(clear, cancel, save);
     const hint = el("small", "st-note-hint", "Kéo trên ảnh để khoanh chỗ cần sửa.");
     side.append(text, hint, tools);
@@ -224,7 +223,6 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     modal.append(card);
     document.body.append(modal);
     text.focus();
-    cancel.onclick = close;
     const commit = async () => {
       if (!text.value.trim()) {
         text.focus();
@@ -256,11 +254,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         hint.textContent = String(e);
       }
     };
-    save.onclick = () => void commit();
-    text.onkeydown = (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void commit();
-      if (e.key === "Escape") close();
+    // Ctrl+Enter and Esc are commands (notes.save, ui.escape); typed keys stop here, short of the fight.
+    text.onkeydown = (e) => e.stopPropagation();
+    sheet = {
+      save: commit,
+      unmark() {
+        marks = [];
+        paint();
+      },
     };
   }
 
@@ -285,14 +286,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const b = el("button", "", label);
     b.append(el("b", "st-n"));
     b.dataset.filter = f;
-    b.onclick = () => {
-      filter = f;
-      draw();
-    };
+    bind(b, "notes.filter", f);
     which.append(b);
   }
-  const write = el("button", "st-primary", "✎ Ghi chú mới  [N]");
-  write.onclick = () => void open();
+  const write = bind(el("button", "st-primary", "✎ Ghi chú mới  [N]"), "notes.open");
   head.append(write, which);
   pane.append(head, list, foot);
 
@@ -337,28 +334,15 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       card.onclick = () => host.restore(n);
       if (n.status === "fixed") {
         const row = el("div", "st-notecard-act"),
-          yes = el("button", "", "OK"),
-          no = el("button", "", "Chưa được");
-        yes.onclick = (e) => {
-          e.stopPropagation();
-          void setStatus(n, "done");
-        };
-        no.onclick = (e) => {
-          e.stopPropagation();
-          const more = prompt("Còn gì chưa được?") ?? "";
-          void setStatus(n, "reopened", more);
-        };
+          yes = bind(el("button", "", "OK"), "notes.accept", n.id, true),
+          no = bind(el("button", "", "Chưa được"), "notes.reopen", n.id, true);
         row.append(yes, no);
         words.append(row);
       }
       if (rank(n) === 1) {
         // Nothing to go back to and nothing left to fix: the note can only be closed.
         const row = el("div", "st-notecard-act"),
-          shut = el("button", "", "Đóng ghi chú");
-        shut.onclick = (e) => {
-          e.stopPropagation();
-          void setStatus(n, "done", "Mục này đã bỏ khỏi Studio.");
-        };
+          shut = bind(el("button", "", "Đóng ghi chú"), "notes.dismiss", n.id, true);
         row.append(shut);
         words.append(row);
       }
@@ -367,14 +351,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     foot.replaceChildren();
     foot.append(el("small", "", online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
     if (!online && notes.length) {
-      const x = el("button", "", "Xuất ghi chú");
-      x.onclick = () => {
-        const a = el("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" }));
-        a.download = "studio-notes.json";
-        a.click();
-      };
-      foot.append(x);
+      foot.append(bind(el("button", "", "Xuất ghi chú"), "notes.export"));
     }
     const t = tab();
     if (t) t.dataset.count = String(notes.filter((n) => n.status !== "done").length || "");
@@ -391,18 +368,38 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     await put(online ? next : { ...next, thumb: n.thumb });
   }
 
-  addEventListener(
-    "keydown",
-    (e) => {
-      // In the Phòng tập (G5) the keyboard is the fight's.
-      if (mode.captured || e.code !== "KeyN" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      void open();
+  // Studio v2 L1: every button and key of the notes is a command (src/studio/ui/commands.ts).
+  const group = "Ghi chú",
+    byId = (id: unknown) => notes.find((n) => n.id === id);
+  commands.add(
+    { id: "notes.open", title: "Ghi chú tại khung hình này", group, keys: ["N"], run: () => open() },
+    { id: "notes.save", title: "Lưu ghi chú", group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
+    { id: "notes.unmark", title: "Xóa khoanh trên ảnh", group, dialog: true, enabled: () => !!sheet, run: () => sheet?.unmark() },
+    { id: "notes.close", title: "Hủy ghi chú đang viết", group, dialog: true, enabled: () => !!modal, run: close },
+    {
+      id: "notes.filter",
+      title: "Lọc danh sách ghi chú",
+      group,
+      run(f) {
+        if (!filters.some(([x]) => x === f)) return;
+        filter = f as Filter;
+        draw();
+      },
     },
-    true,
+    { id: "notes.accept", title: "Ghi chú đã sửa: OK", group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
+    { id: "notes.reopen", title: "Ghi chú đã sửa: chưa được", group, run: (id) => byId(id) && setStatus(byId(id)!, "reopened", prompt("Còn gì chưa được?") ?? "") },
+    { id: "notes.dismiss", title: "Đóng ghi chú về mục đã bỏ", group, run: (id) => byId(id) && setStatus(byId(id)!, "done", "Mục này đã bỏ khỏi Studio.") },
+    {
+      id: "notes.export",
+      title: "Xuất ghi chú thành JSON",
+      group,
+      run() {
+        const a = el("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" }));
+        a.download = "studio-notes.json";
+        a.click();
+      },
+    },
   );
   void load();
   return {

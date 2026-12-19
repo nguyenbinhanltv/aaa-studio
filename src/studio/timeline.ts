@@ -1,7 +1,7 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
-import { mode } from "./arenas/mode";
+import { bind, commands } from "./ui/commands";
 const FPS = 30;
 
 export interface Clip {
@@ -82,7 +82,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       b.dataset.clip = c.name;
       b.append(el("span", "", c.label ?? c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
       b.classList.toggle("on", clip?.name === c.name);
-      b.onclick = () => pick(c);
+      bind(b, "clip.play", c.name);
       rows.append(b);
     }
   }
@@ -123,7 +123,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   ] as [number, string][]) {
     const b = el("button", "", text);
     b.dataset.speed = String(r);
-    b.onclick = () => setSpeed(r);
+    bind(b, "play.speed", r);
     speeds.append(b);
   }
   function setSpeed(r: number) {
@@ -176,50 +176,62 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     host.seek(t);
     sync();
   }
-  play.onclick = toggle;
-  back.onclick = () => step(-1);
-  fwd.onclick = () => step(1);
+  bind(play, "play.toggle");
+  bind(back, "time.back");
+  bind(fwd, "time.forward");
+  bind(loopB, "play.loop");
+  bind(stillB, "play.still");
   scrub.oninput = () => {
     if (!stopped) stop(true);
     seek(Number(scrub.value));
   };
-  loopB.onclick = () => {
-    if (host.scene()) loopScene = !loopScene;
-    else loop = !loop;
-    sync();
-  };
-  stillB.onclick = () => {
-    still = !still;
-    host.inPlace(still);
-    sync();
-  };
   host.inPlace(still);
   queueMicrotask(() => sync());
 
-  addEventListener(
-    "keydown",
-    (e) => {
-      // In the Phòng tập (G5) the keyboard is the fight's.
-      if (mode.captured) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT") && t !== scrub) return;
-      if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
-        if (!clip) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        step(e.code === "ArrowLeft" ? -1 : 1);
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const by = e.code === "BracketLeft" || e.key === "[" ? -1 : e.code === "BracketRight" || e.key === "]" ? 1 : 0;
-      if (!by && e.code !== "Space") return;
-      // Space would also press the button last clicked, or make her jump.
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (by) next(by);
-      else if (!e.repeat) toggle();
+  // Studio v2 L1: the timeline's keys are commands (src/studio/ui/keymap.ts), with the stage focused.
+  const time = { group: "Dòng thời gian", scope: "viewport" as const, enabled: () => !!clip };
+  commands.add(
+    { id: "play.toggle", title: "Dừng hoặc chạy tiếp", group: time.group, scope: time.scope, keys: ["Space"], run: toggle },
+    { ...time, id: "time.back", title: "Lùi 1 frame", keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
+    { ...time, id: "time.forward", title: "Tới 1 frame", keys: ["ArrowRight"], repeat: true, run: () => step(1) },
+    { ...time, id: "time.back10", title: "Lùi 10 frame", keys: ["[", ","], repeat: true, run: () => step(-10) },
+    { ...time, id: "time.forward10", title: "Tới 10 frame", keys: ["]", "."], repeat: true, run: () => step(10) },
+    { ...time, id: "time.start", title: "Frame đầu", keys: ["Home"], run: () => (stop(true), seek(0)) },
+    { ...time, id: "time.end", title: "Frame cuối", keys: ["End"], run: () => (stop(true), seek(clip!.dur)) },
+    { id: "clip.prev", title: "Clip trước", group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
+    { id: "clip.next", title: "Clip sau", group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
+    {
+      id: "clip.play",
+      title: "Phát clip từ frame đầu",
+      group: time.group,
+      run(name) {
+        const c = host.clips().find((x) => x.name === name) ?? host.hidden(String(name));
+        if (c) pick(c);
+        return !!c;
+      },
     },
-    true,
+    { id: "play.speed", title: "Tốc độ 1x, ½, ¼", group: time.group, run: (r) => [1, 0.5, 0.25].includes(Number(r)) && setSpeed(Number(r)) },
+    {
+      id: "play.loop",
+      title: "Lặp lại clip",
+      group: time.group,
+      run() {
+        if (host.scene()) loopScene = !loopScene;
+        else loop = !loop;
+        sync();
+      },
+    },
+    {
+      id: "play.still",
+      title: "Giữ nhân vật đứng yên một chỗ",
+      group: time.group,
+      enabled: () => !host.scene(),
+      run() {
+        still = !still;
+        host.inPlace(still);
+        sync();
+      },
+    },
   );
 
   function sync() {

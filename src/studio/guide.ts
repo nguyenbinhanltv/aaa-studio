@@ -1,15 +1,19 @@
 // The studio's guide card (the ? button, ? or H). The long version is
 // docs/studio.md: keep the two in step.
+import { bind, commands } from "./ui/commands";
 const SECTIONS: [string, [string, string][]][] = [
   [
     "Xem",
     [
       ["Kéo chuột", "Xoay quanh"],
       ["Cuộn", "Zoom"],
-      ["Space", "Dừng hoặc chạy tiếp"],
+      ["Space", "Dừng hoặc chạy tiếp (khi không có nút nào đang được chọn)"],
+      ["R", "Phát lại clip hoặc chiêu đang chọn"],
       ["← →", "Lùi hoặc tới 1 frame của clip đang chọn"],
-      ["[ ]", "Clip trước, clip sau"],
-      ["1 2", "Chọn Rin hoặc Qingxiao"],
+      ["[ ] hoặc , .", "Lùi hoặc tới 10 frame"],
+      ["Home End", "Frame đầu, frame cuối"],
+      ["PageUp PageDown", "Clip trước, clip sau"],
+      ["Cây bên trái", "Chọn nhân vật, boss, cutscene, vũ khí (không còn phím số)"],
       ["C", "Đổi bảng màu của Rin"],
       ["M", "Tắt hoặc bật tiếng"],
     ],
@@ -20,7 +24,7 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Ngăn VFX", "Bấm tên chiêu: hồi chiêu và năng lượng đã nạp sẵn"],
       ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
       ["Cutscene", "Chọn cảnh trong cây bên trái; kéo thanh thời gian để tua"],
-      ["Phòng tập", "Ngăn Cảnh: phím đánh và chuột cho trận đấu (E Q F R Shift, WASD); Esc để trả lại"],
+      ["Phòng tập", "Ngăn Cảnh: phím đánh và chuột cho trận đấu (E Q F Shift, R là chiêu cuối, WASD); ngoài Phòng tập các phím này không làm gì; Esc để trả lại"],
       ["Ngăn Tham khảo", "Nạp video gốc: chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
       ["Lab · Số đo", "Thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
     ],
@@ -44,7 +48,8 @@ const SECTIONS: [string, [string, string][]][] = [
   [
     "Đóng",
     [
-      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở"],
+      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở; không còn gì thì về khung hình"],
+      ["↑ ↓ ← →", "Trong cây, danh sách và hàng ngăn: sang dòng khác"],
       ["? hoặc H", "Mở hoặc đóng hướng dẫn này"],
     ],
   ],
@@ -83,8 +88,7 @@ export function studioGuide() {
       s.append(el("h3", "", name), list);
       cols.append(s);
     }
-    const done = el("button", "st-primary", "Đóng") as HTMLButtonElement;
-    done.onclick = close;
+    const done = bind(el("button", "st-primary", "Đóng"), "guide.close");
     box.append(title, cols, done);
     card.append(box);
     // A click beside the card closes it.
@@ -92,6 +96,7 @@ export function studioGuide() {
     document.body.append(card);
     done.focus();
   }
+  commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => !!card, run: close });
   return {
     close,
     toggle: () => (card ? close() : open()),

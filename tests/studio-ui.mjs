@@ -1,5 +1,6 @@
 // Studio v2, loop L0: the Studio's interface as numbers, so the shell loops (L1–L9) have a baseline to compare with.
 //   node tests/studio-ui.mjs <buildDir> [baseline]     headless and muted; writes <buildDir>/studio-ui.json
+//   node tests/studio-ui.mjs <buildDir> keys           (L1) writes <buildDir>/studio-ui-keys.json; see the keys part below
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Rin E, Qingxiao R, clip A1 looped): DOM mutations per second and CDP layout and style counts per
@@ -10,7 +11,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys]', true)
+const part = process.argv[3] || 'baseline'
+if (!['baseline', 'keys'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -29,93 +32,227 @@ async function open(w, h) {
   return page
 }
 
+// ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
+// 0 version 1 members missing against tests/contracts/studio-api-v1.json; 0 shown buttons in #studio without data-cmd or
+// naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
+// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C goes
+// through 3 palettes; one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
+// [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
+// the command scene.reduceFlash. The fight keys outside the Phòng tập are tests/practice.mjs's (the one leak test).
+async function keys() {
+  const report = {}
+  const page = await open(1366, 768)
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  const contract = JSON.parse(fs.readFileSync(new URL('./contracts/studio-api-v1.json', import.meta.url), 'utf8'))
+  report.contract = await ev((c) => {
+    const s = window.__studio, missing = []
+    for (const [k, type] of Object.entries(c.members)) if (typeof s[k] !== type || s[k] === null) missing.push(`${k} (${typeof s[k]})`)
+    for (const [k, names] of Object.entries(c.nested)) for (const n of names) if (!s[k] || !(n in s[k])) missing.push(k + '.' + n)
+    const st = s.state()
+    for (const k of c.state) if (!(k in st)) missing.push('state().' + k)
+    const r = s.ui.viewport()
+    return { missing, version: s.version, commands: s.commands.list().length, ui: s.ui.list(), viewport: [r.width, r.height].map(Math.round) }
+  }, contract)
+  assert.deepEqual(report.contract.missing, [], 'version 1 members missing')
+  assert.equal(report.contract.version, '2.0.0')
+  assert(report.contract.viewport[0] > 100 && report.contract.viewport[1] > 100, 'ui.viewport(): ' + report.contract.viewport)
+
+  // Every shown button runs a known command.
+  const unbound = () => ev(() => [...document.querySelectorAll('#studio button')]
+    .filter((b) => b.checkVisibility() && !(b.dataset.cmd && window.__studio.commands.has(b.dataset.cmd)))
+    .map((b) => (b.dataset.cmd || '') + ' ' + (b.className || '') + ' "' + b.textContent.trim().slice(0, 24) + '"'))
+  const bad = new Set(), seenCmds = new Set()
+  const scan = async (where) => {
+    for (const b of await unbound()) bad.add(where + ': ' + b)
+    for (const c of await ev(() => [...document.querySelectorAll('#studio button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd))) seenCmds.add(c)
+  }
+  for (const item of ['rin', 'suhsin', 's:intro', 'w:eclipse']) {
+    await ev((i) => window.__studio.choose(i), item); await wait(500)
+    for (const id of await ev(() => window.__studio.ui.list())) {
+      await ev((id) => window.__studio.ui.show(id), id)
+      if (id === 'dock:Shader') { await ev(() => window.__studio.commands.run('shader.scan')); await wait(200) }
+      await scan(item + ' ' + id)
+    }
+  }
+  await ev(() => window.__studio.choose('rin')); await wait(400)
+  await ev(() => window.__studio.practice.enter())
+  await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+  await scan('practice')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !window.__studio.practice.captured)
+  report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
+  assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
+  // Close the open drawer (its tab, as a click would).
+  await ev(() => document.querySelector('#studio .st-tabs .on')?.click())
+
+  // M with the focus on the page, in a list, and on the stage after a mouse click on a button.
+  const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
+  const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
+  report.mute = []
+  for (const where of ['page', 'list', 'stage']) {
+    if (where === 'page') await ev(() => document.activeElement?.blur())
+    if (where === 'list') await ev(() => document.querySelector('#studio .st-item.on').focus())
+    if (where === 'stage') await page.click('#studio [data-shot="full"]')
+    const focus = await ev(() => document.activeElement === document.body ? 'body' : document.activeElement.className || document.activeElement.tagName)
+    const m0 = await muted()
+    await page.keyboard.press('m'); await wait(200)
+    const m1 = await muted(), shows = await muteShows()
+    report.mute.push({ where, focus, before: m0, after: m1, icon: shows })
+    assert(m1 === !m0 && shows === m1, 'M with the focus ' + where + ': ' + JSON.stringify(report.mute.at(-1)))
+  }
+  if (!(await muted())) { await page.keyboard.press('m'); await wait(200) }
+  // C: Rin's three palettes and round.
+  await ev(() => document.activeElement?.blur())
+  const names = []
+  for (let i = 0; i < 4; i++) { names.push(await page.textContent('#theme span')); await page.keyboard.press('c'); await wait(150) }
+  report.palettes = names
+  assert(new Set(names.slice(0, 3)).size === 3 && names[3] === names[0], 'C: ' + names)
+
+  // One Tab round and back.
+  const here = () => ev(() => {
+    const a = document.activeElement
+    if (!a || a === document.body) return null
+    a.dataset.tabid ??= String((window.__tabid = (window.__tabid || 0) + 1))
+    return a.dataset.tabid
+  })
+  await ev(() => document.activeElement?.blur())
+  await page.keyboard.press('Tab')
+  const first = await here(), forward = [first]
+  for (let i = 0; i < 400; i++) {
+    await page.keyboard.press('Tab')
+    const h = await here()
+    if (h === first) break
+    if (h && forward.at(-1) !== h) forward.push(h)
+  }
+  const back = [first]
+  for (let i = 0; i < 400; i++) {
+    await page.keyboard.press('Shift+Tab')
+    const h = await here()
+    if (h === first) break
+    if (h && back.at(-1) !== h) back.push(h)
+  }
+  report.tab = { forward: forward.length, distinct: new Set(forward).size, back: back.length, reversed: JSON.stringify(back.slice(1).reverse()) === JSON.stringify(forward.slice(1)) }
+  assert(report.tab.distinct >= 20 && forward.length < 400, 'one Tab round: ' + JSON.stringify(report.tab))
+  assert(report.tab.reversed, 'Shift+Tab does not go back the same way: ' + JSON.stringify(report.tab))
+
+  // Space on the loop button focused by keyboard: the loop, not the timeline.
+  await ev(() => { window.__studio.choose('rin'); window.__studio.tl.pick('A1') }); await wait(400)
+  await ev(() => document.querySelector('#studio .st-timeline [data-act="loop"]').focus())
+  const s0 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped }))
+  await page.keyboard.press('Space'); await wait(200)
+  const s1 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped, cmd: document.activeElement.dataset.cmd }))
+  report.spaceOnLoop = [s0, s1]
+  assert(s1.loop === !s0.loop && s1.stopped === s0.stopped && s1.cmd === 'play.loop', 'Space on the loop button: ' + JSON.stringify(report.spaceOnLoop))
+  await page.keyboard.press('Space'); await wait(100)
+
+  // "Giảm chớp" in the Studio, as a command.
+  await ev(() => window.__studio.ui.show('tab:Cảnh'))
+  const flash = () => ev(() => JSON.parse(localStorage.getItem('vesper_display_v1') || '{}').reduceFlash === true)
+  const box = await ev(() => { const b = document.getElementById('reduceFlash'); return { inStudio: !!b?.closest('#studio'), shown: !!b?.checkVisibility(), cmd: b?.dataset.cmd } })
+  const f0 = await flash(), r1 = await ev(() => window.__studio.commands.run('scene.reduceFlash')), f1 = await flash()
+  await ev(() => window.__studio.commands.run('scene.reduceFlash', false))
+  report.reduceFlash = { ...box, before: f0, ran: r1, after: f1, restored: await flash() }
+  assert(box.inStudio && box.shown && box.cmd === 'scene.reduceFlash', '#reduceFlash: ' + JSON.stringify(box))
+  assert(f1 === !f0 && r1 === f1 && !report.reduceFlash.restored, 'scene.reduceFlash: ' + JSON.stringify(report.reduceFlash))
+
+  await page.close()
+  assert.deepEqual(errors, [], 'page errors')
+  fs.writeFileSync(path.join(outDir, 'studio-ui-keys.json'), JSON.stringify(report, null, 2))
+  console.log('studio-ui keys ->', path.join(outDir, 'studio-ui-keys.json'))
+  console.log('  commands:', report.contract.commands, '· on shown buttons:', report.buttons.commandsOnButtons, '· tab round:', report.tab.distinct, '· panels:', report.contract.ui.length)
+}
+
 try {
-  for (const [w, h] of [[1024, 768], [1366, 768], [1920, 1080], [2560, 1080]]) {
-    const page = await open(w, h)
-    report.sizes[`${w}x${h}`] = await page.evaluate(() => {
-      const box = (sel) => {
-        const e = document.querySelector(sel)
-        if (!e || !(e instanceof HTMLElement) || e.offsetParent === null) return null
-        const r = e.getBoundingClientRect()
-        return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
-      }
-      const lum = (c) => {
-        const m = c.match(/[\d.]+/g)
-        if (!m) return 1
-        const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-      }
-      const bgOf = (e) => {
-        for (let n = e; n; n = n.parentElement) {
-          const c = getComputedStyle(n).backgroundColor
-          if (c && !/rgba\(.*, 0\)$/.test(c) && c !== 'transparent') return c
+  if (part === 'keys') await keys()
+  else {
+    for (const [w, h] of [[1024, 768], [1366, 768], [1920, 1080], [2560, 1080]]) {
+      const page = await open(w, h)
+      report.sizes[`${w}x${h}`] = await page.evaluate(() => {
+        const box = (sel) => {
+          const e = document.querySelector(sel)
+          if (!e || !(e instanceof HTMLElement) || e.offsetParent === null) return null
+          const r = e.getBoundingClientRect()
+          return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
         }
-        return 'rgb(0,0,0)'
-      }
-      const controls = [...document.querySelectorAll('#studio button, #studio input, #studio select, #studio [tabindex], #studio a')]
-        .filter((e) => e.offsetParent !== null)
-      const texts = [...document.querySelectorAll('#studio *')].filter((e) => e.offsetParent !== null && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
-      let lowContrast = 0
-      for (const e of texts) {
-        const a = lum(getComputedStyle(e).color), b = lum(bgOf(e))
-        if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) lowContrast++
-      }
-      return {
-        regions: { tree: box('#studio .st-tree'), drawer: box('#studio .st-drawer'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
-        controls: controls.length,
-        unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
-        small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,
-        lowContrast,
-      }
-    })
-    if (w === 1366) {
-      // Focus style: tab through the first 30 controls and count those whose outline and box-shadow do not change.
-      report.sizes['1366x768'].noFocusStyle = await page.evaluate(async () => {
-        let n = 0
-        const list = [...document.querySelectorAll('#studio button, #studio input')].filter((e) => e.offsetParent !== null).slice(0, 30)
-        for (const e of list) {
-          const before = getComputedStyle(e).outline + getComputedStyle(e).boxShadow
-          e.focus({ focusVisible: true })
-          const after = getComputedStyle(e).outline + getComputedStyle(e).boxShadow
-          if (before === after) n++
+        const lum = (c) => {
+          const m = c.match(/[\d.]+/g)
+          if (!m) return 1
+          const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
         }
-        return n
+        const bgOf = (e) => {
+          for (let n = e; n; n = n.parentElement) {
+            const c = getComputedStyle(n).backgroundColor
+            if (c && !/rgba\(.*, 0\)$/.test(c) && c !== 'transparent') return c
+          }
+          return 'rgb(0,0,0)'
+        }
+        const controls = [...document.querySelectorAll('#studio button, #studio input, #studio select, #studio [tabindex], #studio a')]
+          .filter((e) => e.offsetParent !== null)
+        const texts = [...document.querySelectorAll('#studio *')].filter((e) => e.offsetParent !== null && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+        let lowContrast = 0
+        for (const e of texts) {
+          const a = lum(getComputedStyle(e).color), b = lum(bgOf(e))
+          if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) lowContrast++
+        }
+        return {
+          regions: { tree: box('#studio .st-tree'), drawer: box('#studio .st-drawer'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
+          controls: controls.length,
+          unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
+          small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,
+          lowContrast,
+        }
       })
+      if (w === 1366) {
+        // Focus style: tab through the first 30 controls and count those whose outline and box-shadow do not change.
+        report.sizes['1366x768'].noFocusStyle = await page.evaluate(async () => {
+          let n = 0
+          const list = [...document.querySelectorAll('#studio button, #studio input')].filter((e) => e.offsetParent !== null).slice(0, 30)
+          for (const e of list) {
+            const before = getComputedStyle(e).outline + getComputedStyle(e).boxShadow
+            e.focus({ focusVisible: true })
+            const after = getComputedStyle(e).outline + getComputedStyle(e).boxShadow
+            if (before === after) n++
+          }
+          return n
+        })
+      }
+      await page.close()
+    }
+
+    const page = await open(1366, 768)
+    const moves = [['rin E', 'rin', 'E'], ['qing R', 'qing', 'R'], ['A1 loop', 'rin', null]]
+    for (const drawerOpen of [false, true]) {
+      if (drawerOpen) await section(page, 'Hiệu năng')
+      for (const [label, item, fx] of moves) {
+        await page.evaluate((i) => window.__studio.choose(i), item)
+        await page.waitForTimeout(600)
+        const stop = await mutations(page)
+        const m0 = await metrics(page)
+        if (fx) await page.evaluate((f) => window.__studio.fx(f), fx)
+        else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('A1'); s.looped?.(true) })
+        await page.waitForTimeout(2000)
+        const m1 = await metrics(page)
+        const muts = await stop()
+        report.moves[`${label}${drawerOpen ? ' · drawer' : ''}`] = {
+          mutationsPerS: Math.round(muts / 2),
+          layoutsPerS: +((m1.LayoutCount - m0.LayoutCount) / 2).toFixed(1),
+          styleRecalcsPerS: +((m1.RecalcStyleCount - m0.RecalcStyleCount) / 2).toFixed(1),
+        }
+        await page.evaluate(() => window.__studio.looped?.(false))
+      }
+      if (drawerOpen) await toggle(page, 'Lab')
     }
     await page.close()
-  }
 
-  const page = await open(1366, 768)
-  const moves = [['rin E', 'rin', 'E'], ['qing R', 'qing', 'R'], ['A1 loop', 'rin', null]]
-  for (const drawerOpen of [false, true]) {
-    if (drawerOpen) await section(page, 'Hiệu năng')
-    for (const [label, item, fx] of moves) {
-      await page.evaluate((i) => window.__studio.choose(i), item)
-      await page.waitForTimeout(600)
-      const stop = await mutations(page)
-      const m0 = await metrics(page)
-      if (fx) await page.evaluate((f) => window.__studio.fx(f), fx)
-      else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('A1'); s.looped?.(true) })
-      await page.waitForTimeout(2000)
-      const m1 = await metrics(page)
-      const muts = await stop()
-      report.moves[`${label}${drawerOpen ? ' · drawer' : ''}`] = {
-        mutationsPerS: Math.round(muts / 2),
-        layoutsPerS: +((m1.LayoutCount - m0.LayoutCount) / 2).toFixed(1),
-        styleRecalcsPerS: +((m1.RecalcStyleCount - m0.RecalcStyleCount) / 2).toFixed(1),
-      }
-      await page.evaluate(() => window.__studio.looped?.(false))
-    }
-    if (drawerOpen) await toggle(page, 'Lab')
+    for (const k of ['1024x768', '1366x768', '1920x1080', '2560x1080']) assert(report.sizes[k]?.controls > 0, 'no controls at ' + k)
+    assert.equal(Object.keys(report.moves).length, 6, 'six move readings')
+    assert.deepEqual(errors, [], 'page errors')
+    fs.writeFileSync(path.join(outDir, 'studio-ui.json'), JSON.stringify(report, null, 2))
+    console.log('studio-ui baseline ->', path.join(outDir, 'studio-ui.json'))
+    for (const [k, v] of Object.entries(report.moves)) console.log(' ', k, JSON.stringify(v))
   }
-  await page.close()
-
-  for (const k of ['1024x768', '1366x768', '1920x1080', '2560x1080']) assert(report.sizes[k]?.controls > 0, 'no controls at ' + k)
-  assert.equal(Object.keys(report.moves).length, 6, 'six move readings')
-  assert.deepEqual(errors, [], 'page errors')
-  fs.writeFileSync(path.join(outDir, 'studio-ui.json'), JSON.stringify(report, null, 2))
-  console.log('studio-ui baseline ->', path.join(outDir, 'studio-ui.json'))
-  for (const [k, v] of Object.entries(report.moves)) console.log(' ', k, JSON.stringify(v))
 } finally {
   await browser.close()
   await server.close()

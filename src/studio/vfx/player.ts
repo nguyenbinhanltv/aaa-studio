@@ -15,6 +15,7 @@ import { gameSources } from "./adapters/game";
 import { clipSources } from "./adapters/clip";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
+import { bind, commands } from "../ui/commands";
 
 /** The slice of the timeline the player drives (src/studio/timeline.ts). */
 interface Timeline {
@@ -149,12 +150,19 @@ export function studioVfx(host: VfxHost) {
   goto.value = "30";
   goto.title = "Số khung (60 khung một giây)";
   goto.onkeydown = (e) => e.stopPropagation();
-  gotoB.dataset.cmd = "vfx.goto";
   gotoB.title = "Phát lại từ đầu rồi chạy đúng N bước cố định 1/60 giây, rồi giữ";
-  gotoB.onclick = () => void seek(Number(goto.value) || 0);
-  resume.dataset.cmd = "vfx.resume";
+  bind(gotoB, "vfx.goto");
   resume.title = "Thôi giữ khung, chạy tiếp";
-  resume.onclick = release;
+  bind(resume, "vfx.resume");
+  // Studio v2 L1: the player's controls are commands (src/studio/ui/commands.ts).
+  const group = "Nguồn hiệu ứng";
+  commands.add(
+    { id: "vfx.goto", title: "Về khung N (nguồn chạy thật)", group, enabled: () => active?.scrub === "live", run: (n) => seek(Number(n ?? goto.value) || 0) },
+    { id: "vfx.resume", title: "Thôi giữ khung, chạy tiếp", group, run: release },
+    { id: "vfx.outcome", title: "Kết cục: trúng, trượt, bị ngắt", group, enabled: () => !!active, run: (o) => active?.outcomes.includes(o as Outcome) && setOutcome(o as Outcome) },
+    { id: "vfx.layer", title: "Bật hoặc tắt một lớp", group, enabled: () => !!active, run: (a) => setLayer((a as { id: string; on: boolean }).id, (a as { id: string; on: boolean }).on) },
+    { id: "vfx.pick", title: "Chọn nguồn hiệu ứng", group, run: (id) => pick(String(id)) },
+  );
   live.append(goto, gotoB, resume, progress);
   head.append(name, origin, note, live, outcomes, layers);
   root.append(head, rooms, list);
@@ -184,11 +192,10 @@ export function studioVfx(host: VfxHost) {
     if (active.outcomes.length > 1)
       for (const o of active.outcomes) {
         const b = el("button", "", OUTCOMES[o]);
-        b.dataset.cmd = "vfx.outcome";
         b.dataset.outcome = o;
         b.classList.toggle("on", state0.outcome === o);
         b.setAttribute("aria-pressed", String(state0.outcome === o));
-        b.onclick = () => setOutcome(o);
+        bind(b, "vfx.outcome", o);
         outcomes.append(b);
       }
     layers.replaceChildren();
@@ -199,7 +206,7 @@ export function studioVfx(host: VfxHost) {
       box.type = "checkbox";
       box.checked = l.on;
       box.dataset.cmd = "vfx.layer";
-      box.onchange = () => setLayer(l.id, box.checked);
+      box.onchange = () => void commands.run("vfx.layer", { id: l.id, on: box.checked });
       row.append(box, " " + l.name);
       layers.append(row);
     }
@@ -209,10 +216,9 @@ export function studioVfx(host: VfxHost) {
     for (const s of [...spec, ...extra]) {
       const b = el("button", "vx-src", s.name);
       b.dataset.src = s.id;
-      b.dataset.cmd = "vfx.pick";
       b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
       b.classList.toggle("on", active === s);
-      b.onclick = () => void pick(s.id);
+      bind(b, "vfx.pick", s.id);
       list.append(b);
     }
   }

@@ -4,6 +4,7 @@
 // Plan: STUDIO_PLAN.md, loop 6.
 import * as T from "three";
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 
 const STORE = "studio_shader_presets_v1";
 
@@ -160,27 +161,55 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   pickRow.className = "lab-row lab-body";
   pickRow.append(pick);
   pane.append(head, pickRow, list, presets, foot);
-  const button = (parent: HTMLElement, text: string, title: string, act: () => void) => {
-    const b = document.createElement("button");
+  // Studio v2 L1: every button runs a command.
+  const button = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
+    const b = bind(document.createElement("button"), id, args);
     b.textContent = text;
     b.title = title;
-    b.onclick = act;
     parent.append(b);
     return b;
   };
-  button(head, "Quét", "Tìm mọi vật liệu shader trong cảnh, kể cả hiệu ứng đang ẩn", () => scan());
-  button(head, "Trả hết", "Trả mọi uniform đang giữ cho game", release);
-  button(head, "Lưu preset", "Lưu các giá trị đang giữ thành một preset", () => {
-    const name = prompt("Tên preset", `preset ${Object.keys(store()).length + 1}`);
-    if (name) save(name);
-  });
-  button(head, "Tải JSON", "Lưu mọi preset thành file JSON", () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" }));
-    a.download = "studio-shader-presets.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+  const group = "Shader";
+  commands.add(
+    { id: "shader.scan", title: "Quét vật liệu shader", group, run: () => scan() },
+    { id: "shader.releaseAll", title: "Trả mọi uniform cho game", group, run: () => release() },
+    {
+      id: "shader.savePreset",
+      title: "Lưu preset",
+      group,
+      run(name) {
+        const n = typeof name === "string" ? name : prompt("Tên preset", `preset ${Object.keys(store()).length + 1}`);
+        if (n) save(n);
+      },
+    },
+    {
+      id: "shader.download",
+      title: "Tải mọi preset thành JSON",
+      group,
+      run() {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" }));
+        a.download = "studio-shader-presets.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      },
+    },
+    { id: "shader.preset", title: "Áp preset", group, run: (name) => load(String(name)) },
+    {
+      id: "shader.release",
+      title: "Trả một uniform cho game",
+      group,
+      run(a) {
+        const { key, name } = a as { key: string; name: string };
+        hold(key, name, null);
+        drawUniforms();
+      },
+    },
+  );
+  button(head, "shader.scan", "Quét", "Tìm mọi vật liệu shader trong cảnh, kể cả hiệu ứng đang ẩn");
+  button(head, "shader.releaseAll", "Trả hết", "Trả mọi uniform đang giữ cho game");
+  button(head, "shader.savePreset", "Lưu preset", "Lưu các giá trị đang giữ thành một preset");
+  button(head, "shader.download", "Tải JSON", "Lưu mọi preset thành file JSON");
   pick.onchange = () => drawUniforms();
 
   function draw() {
@@ -195,7 +224,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     drawUniforms();
     presets.replaceChildren();
     for (const name of Object.keys(store())) {
-      const b = button(presets, name, "Áp preset này", () => load(name));
+      const b = button(presets, "shader.preset", name, "Áp preset này", name);
       b.oncontextmenu = (ev) => {
         ev.preventDefault();
         if (confirm(`Xóa preset "${name}"?`)) remove(name);
@@ -239,10 +268,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       }
       free.textContent = "↺";
       free.title = "Trả uniform này cho game";
-      free.onclick = () => {
-        hold(key, u.name, null);
-        drawUniforms();
-      };
+      bind(free, "shader.release", { key, name: u.name });
       row.append(label, input, out, free);
       list.append(row);
     }

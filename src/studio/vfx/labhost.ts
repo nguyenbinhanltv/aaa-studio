@@ -5,6 +5,15 @@
 import type * as T from "three";
 import type { EffectSource } from "./source";
 import type { RoomView } from "./viewport";
+import { bind, commands } from "../ui/commands";
+
+// Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
+// the button's label, and with none the id's only button runs. Nothing runs when no room is open.
+const roomRuns = new Map<string, Map<string, () => void>>();
+const roomRun = (cmd: string, label: unknown) => {
+  const runs = roomRuns.get(cmd);
+  (label === undefined && runs?.size === 1 ? [...runs.values()][0] : runs?.get(String(label)))?.();
+};
 
 /** What a room gets from the Studio while it is mounted. */
 export interface LabCtx {
@@ -110,9 +119,11 @@ export function labShell(host: ShellHost) {
       view,
       command(cmd, label, run, title) {
         const b = el("button", "", label);
-        b.dataset.cmd = cmd;
+        if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
+        roomRuns.get(cmd)!.set(label, run);
+        if (!commands.has(cmd)) commands.add({ id: cmd, title: title ?? label, group: "Phòng", enabled: () => roomRuns.has(cmd), run: (l) => roomRun(cmd, l) });
+        bind(b, cmd, label);
         if (title) b.title = title;
-        b.onclick = run;
         panel.append(b);
         return b;
       },
@@ -153,6 +164,7 @@ export function labShell(host: ShellHost) {
     for (const s of o.room.sources()) host.remove(s);
     o.unwatch();
     o.room.unmount();
+    roomRuns.clear();
     o.view.dispose();
     o.stage?.remove();
     o.panel.remove();

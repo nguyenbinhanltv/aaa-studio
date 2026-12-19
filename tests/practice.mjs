@@ -2,8 +2,10 @@
 //   node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)      numbers go to <buildDir>/practice.json
 // Checks the plan's "Đạt khi" lines: entering with the timeline at ¼ and a looped VFX row leaves the fighter standing
 // still for 3 s and one click attacks; 5 s of fighting with Qingxiao, then Esc, gives back the clip, its time (1 frame)
-// and __studio.tip() (0.06 m); outside captured control T X B 4 I V Tab W E Q F Shift change neither canvas.dataset.team
-// nor __studio.state(), M flips vesper_audio_mix_v1.muted, C goes through the 3 palettes, #mute stays shown and right;
+// and __studio.tip() (0.06 m); outside captured control T X B 4 I V Tab W A S D E Q F Shift 1 2 3 change neither
+// canvas.dataset.team, canvas.dataset.scene, __studio.now().name nor __studio.state() (item, position under 0.001 m),
+// R plays the chosen clip or VFX row again (Studio v2 L1) and inside it R is the fighter's ultimate,
+// M flips vesper_audio_mix_v1.muted, C goes through the 3 palettes, #mute stays shown and right;
 // entering loads 0 model bytes and links 0 shader programs; the practice chunk is under 8 KB and not loaded before.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -76,15 +78,18 @@ try {
   await choose('qing')
   // Settle the gauges that fill on their own after a choose.
   await wait(1500)
-  const team0 = await team(), state0 = await state()
-  for (const k of ['t', 'x', 'b', '4', 'i', 'v', 'Tab', 'w', 'e', 'q', 'f', 'Shift']) { await page.keyboard.press(k); await wait(150) }
-  await page.keyboard.down('w'); await wait(400); await page.keyboard.up('w')
+  const scene = () => ev(() => document.querySelector('canvas').dataset.scene || '')
+  const team0 = await team(), state0 = await state(), scene0 = await scene(), name0 = (await now()).name
+  for (const k of ['t', 'x', 'b', '4', 'i', 'v', 'Tab', 'w', 'a', 's', 'd', 'e', 'q', 'f', 'Shift', '1', '2', '3']) { await page.keyboard.press(k); await wait(150) }
+  for (const k of ['w', 'a']) { await page.keyboard.down(k); await wait(400); await page.keyboard.up(k) }
   await page.mouse.click(800, 450); await wait(700)
-  const team1 = await team(), state1 = await state()
+  const team1 = await team(), state1 = await state(), scene1 = await scene(), name1 = (await now()).name
   const changed = Object.keys({ ...team0, ...team1 }).filter((k) => JSON.stringify(team0[k]) !== JSON.stringify(team1[k]))
-  report.outside = { teamChanged: changed, stateSame: JSON.stringify(state0) === JSON.stringify(state1) }
+  const drift0 = Math.hypot(state1.pos[0] - state0.pos[0], state1.pos[1] - state0.pos[1])
+  report.outside = { teamChanged: changed, stateSame: JSON.stringify(state0) === JSON.stringify(state1), drift: drift0, scene: [scene0, scene1], clip: [name0, name1] }
   assert.deepEqual(changed, [], 'a fight key changed canvas.dataset.team outside the Phòng tập: ' + changed.join())
-  assert.deepEqual(state1, state0, 'a fight key changed __studio.state() outside the Phòng tập')
+  assert(drift0 < 0.001 && scene1 === scene0 && name1 === name0, 'a fight key moved the fighter, a scene or a clip: ' + JSON.stringify(report.outside))
+  assert.deepEqual(state1, state0, 'a fight key (or 1 2 3) changed __studio.state() outside the Phòng tập')
   // M and C still work.
   const m0 = await muted()
   await page.keyboard.press('m'); await wait(200)
@@ -102,6 +107,20 @@ try {
   report.palettes = names
   assert.equal(new Set(names.slice(0, 3)).size, 3, 'C does not go through 3 palettes: ' + names)
   assert.equal(names[3], names[0], 'C does not come round after 3: ' + names)
+
+  // R outside the Phòng tập plays the chosen VFX row again, then the chosen clip (Studio v2 L1).
+  const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(50)) { const v = await fn(); if (v) return v } return null }
+  await ev(() => window.__studio.fx('E'))
+  await until(async () => (await now()).name === 'Skill_Resonance', 3000)
+  const over = await until(async () => (await now()).t === undefined, 8000)
+  await page.keyboard.press('r')
+  const replayedFx = await until(async () => (await now()).name === 'Skill_Resonance', 2000)
+  await ev(() => { window.__studio.tl.pick('A3'); window.__studio.tl.seek(0.3) }); await wait(200)
+  await page.keyboard.press('r'); await wait(80)
+  const clipAgain = { ...(await now()), stopped: await ev(() => window.__studio.tl.stopped) }
+  report.replay = { fxOver: !!over, fx: !!replayedFx, clip: clipAgain }
+  assert(over && replayedFx, 'R does not play the VFX row again: ' + JSON.stringify(report.replay))
+  assert(clipAgain.name === 'A3' && clipAgain.t < 0.25 && !clipAgain.stopped, 'R does not play the clip again: ' + JSON.stringify(clipAgain))
 
   // ---- Enter with the timeline at ¼ and a looped VFX row ----
   await show(page, 'VFX')
@@ -191,9 +210,13 @@ try {
   for (const k of ['stopped', 'speed', 'loop', 'still']) assert.equal(after[k], before[k], 'Esc did not give back ' + k)
   assert.deepEqual(after.state, before.state, 'Esc did not give back the item, shot, backdrop, camera or place')
   assert(fighting && !report.leave.tacetAfter, 'the Tacet chip: ' + fighting + ', after leave ' + report.leave.tacetAfter)
-  // The "Thoát điều khiển" button does what Esc does.
+  // Inside it R is the ultimate (Studio v2 L1). The "Thoát điều khiển" button does what Esc does.
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
+  await ev(() => window.__qingQA.fill('energy')); await wait(300)
+  await page.keyboard.press('r')
+  report.ultimate = await until(async () => { const n = (await now()).name; return /Billows_Beneath_Heaven/.test(n) && n }, 3000)
+  assert(report.ultimate, 'R in the Phòng tập is not the ultimate: ' + (await now()).name)
   await page.click('#studio [data-act="leave"]')
   await page.waitForFunction(() => !window.__studio.practice.captured)
   await page.close()

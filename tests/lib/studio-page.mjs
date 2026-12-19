@@ -47,7 +47,8 @@ export async function has(page, name) {
 
 /** The drawer names, in order. */
 export async function drawers(page) {
-  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list())
+  // __studio.ui (Studio v2 L1) lists ids: "tab:<drawer>", "dock:<Lab section>".
+  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
   return page.$$eval('#studio [data-tab]', (n) => n.map((t) => t.dataset.tab))
 }
 

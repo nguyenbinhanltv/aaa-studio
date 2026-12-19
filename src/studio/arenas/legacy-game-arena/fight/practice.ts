@@ -6,6 +6,7 @@ import type { StudioHost } from "../../../studio";
 import type { studioCamera } from "../../../camera";
 import type { timeline } from "../../../timeline";
 import { mode } from "../../mode";
+import { bind } from "../../../ui/commands";
 
 type Opponent = "dummy" | "tacet" | "fox";
 export interface PracticeCtx {
@@ -64,7 +65,8 @@ export function practice(c: PracticeCtx) {
     b.textContent = label;
     b.title = title;
     b.dataset.opponent = kind;
-    b.onclick = () => face(kind);
+    // Studio v2 L1: commands of src/studio/studio.ts (practice.opponent, practice.leave).
+    bind(b, "practice.opponent", kind);
     chips.append(b);
   }
   const out = document.createElement("button");
@@ -74,7 +76,7 @@ export function practice(c: PracticeCtx) {
   const kbd = document.createElement("kbd");
   kbd.textContent = "Esc";
   out.append(" ", kbd);
-  out.onclick = () => leave();
+  bind(out, "practice.leave");
   bar.append(name, chips, out);
   c.shell.append(bar);
 
@@ -145,5 +147,5 @@ export function practice(c: PracticeCtx) {
     c.sync();
   }
 
-  return { enter, leave };
+  return { enter, leave, face };
 }
