@@ -1,7 +1,7 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
-// each (V7). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom tour load
+// each (V7), and of group B (V8). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom tour load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'tour', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -706,6 +706,97 @@ try {
     assert.deepEqual(await v(() => [document.querySelector('#studio [data-cmd="room.element"].on').dataset.element, document.querySelector('#studio input[data-cmd="room.cut"]').value, document.querySelector('#studio [data-cmd="room.motion"]').getAttribute('aria-pressed')]), ['ice', '30', 'true'])
     await leave('bloom', before)
     report.bloom = { layers: ids.length, elements: 4, pad: padReport, left }
+  }
+
+  if (parts.includes('moon')) {
+    // Nguyệt Môn: the browser checks of the library's moon-test.mjs, at its 1520 ms; the embers resimulated, the RGB
+    // mask on the paint pad, the VAT and the camera keys written out.
+    const { defaultShot } = await import('../src/vfxlib/moon-motion.mjs')
+    const before = await enter('moon')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:moon', 192, 'pure', 'library', 'room', 'hit,miss'])
+    const layers = await v(() => window.__studio.vfx.layers())
+    const ids = layers.map((l) => l.id)
+    // With EXT_color_buffer_float the embers are a layer marked "mô phỏng lại"; without, the room says they are off.
+    const gpu = ids.includes('embers')
+    const ALL = ['mask', 'scarf', 'embers', 'rays', 'burst', 'trail', 'echoes', 'gate', 'grass', 'camera']
+    assert.deepEqual(ids, gpu ? ALL : ALL.filter((l) => l !== 'embers'))
+    const notes = await page.$$eval('#studio .vx-roompanel .vx-note', (n) => n.map((e) => e.textContent))
+    if (gpu) {
+      assert(layers.find((l) => l.id === 'embers').resim, 'the embers layer is not marked as resimulated')
+      assert.equal(await page.textContent('#studio .vx-layer[data-layer="embers"] .vx-resim'), 'mô phỏng lại')
+      assert.equal(await page.$$eval('#studio .vx-layer .vx-resim', (n) => n.length), 1, 'another layer is marked as resimulated')
+      assert(notes.includes('1.024 hạt GPU · 30 bước/giây'), 'the embers note: ' + notes)
+    } else assert(notes.includes('Thiếu EXT_color_buffer_float. Đã tắt hạt GPU.'), 'the missing extension is not said: ' + notes)
+    await cmd('room.motion', false) // whatever this machine prefers
+    const base = await shot(at(1520))
+    const when = { mask: 1420, scarf: 1210, embers: 1520, rays: 1130, burst: 1920, trail: 1420, echoes: 1420, gate: 1310, grass: 1920, camera: 910 }
+    for (const l of ids) assert.notEqual((await shot(at(when[l]), 'hit', [l])).hash, (await shot(at(when[l]))).hash, 'the layer ' + l + ' changes nothing')
+    assert.equal((await shot(at(1520))).hash, base.hash, '1520 ms differs the second time')
+    // Forward, back, forward again: the same picture (the embers reset and step again from their seed).
+    const ahead = await shot(at(1920))
+    await shot(at(1520))
+    await shot(at(400))
+    assert.equal((await shot(at(1920))).hash, ahead.hash, '1920 ms after going back is another picture')
+    // A miss: no flash, smoke or grass wave, so the burst layer changes nothing; and it differs from the hit.
+    const miss = await shot(at(1920), 'miss')
+    assert.notEqual(miss.hash, ahead.hash, 'hit and miss look the same at 1920 ms')
+    assert.equal((await shot(at(1920), 'miss', ['burst'])).hash, miss.hash, 'the burst shows on a miss')
+    // The phase is named in the room's panel; the moments go to their time.
+    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    assert.equal(await phase(), 'Giai đoạn: Xung kích')
+    await shot(at(1920), 'miss')
+    assert.equal(await phase(), 'Giai đoạn: Thu hồi')
+    await shot(at(500))
+    assert.equal(await phase(), 'Giai đoạn: Khai môn')
+    await page.click('#studio [data-cmd="room.moment"]:text-is("Xuất kiếm")')
+    assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - at(1420)) < 1, 'Xuất kiếm is not at 1420 ms')
+    assert.equal(await phase(), 'Giai đoạn: Xuất kiếm')
+    // Khóa máy: another picture at 910 ms, and the camera layer then changes nothing.
+    const free = await shot(at(910))
+    await page.click('#studio [data-cmd="room.motion"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state.fixed), true)
+    const fixed = await shot(at(910))
+    assert.notEqual(fixed.hash, free.hash, 'Khóa máy changes nothing at 910 ms')
+    assert.equal((await shot(at(910), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
+    await cmd('room.motion', false)
+    assert.equal((await shot(at(910))).hash, free.hash, 'back from Khóa máy the picture differs')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // The camera keys: a key and its field of view; the keys written out are the room's.
+    await cmd('room.key', '1')
+    await cmd('room.fov', 40)
+    assert.equal(await page.inputValue('#studio input[data-cmd="room.fov"]'), '40')
+    assert.equal((await v(() => window.__studio.vfx.room().state)).keys[1][1], 40)
+    assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - at(930)) < 1, 'the key does not go to its time')
+    await cmd('room.fov', 32)
+    const saved = async (id) => {
+      const [d] = await Promise.all([page.waitForEvent('download'), page.click(`#studio [data-cmd="${id}"]`)])
+      assert.equal(await d.failure(), null)
+      return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }
+    }
+    const track = await saved('room.track')
+    assert.deepEqual([track.name, JSON.parse(track.text).keys], ['moon-shot.json', defaultShot])
+    const vat = await saved('room.vat')
+    assert.equal(vat.name, 'scarf-vat.json')
+    assert.equal(JSON.parse(vat.text).data.length, 270 * 48 * 4, 'the VAT file is not 270 x 48 RGBA')
+    // The RGB mask on the paint pad, at 1420 ms where the trail reads it: blue is the trail's core.
+    await shot(at(1420))
+    await cmd('pad.channel', '2')
+    assert.equal((await pad()).channel, 2)
+    const padReport = await padChecks('moon', { ink: [0.05, 0.12, 0.95, 0.12], rub: [0.05, 0.4, 0.95, 0.4], file: 'moon-mask.png' })
+    assert.deepEqual([padReport.width, padReport.height], [512, 128])
+    say('moon', '1520 ms', base.bright, +base.white.toFixed(4), 'gpu', gpu, 'pad', JSON.stringify(padReport))
+    const left = await leave('moon', before)
+    // A note's state opens the room with the camera fixed and its keys.
+    const keys = defaultShot.map((k, i) => (i === 2 ? [k[0], 44, k[2], k[3]] : k))
+    await v((keys) => window.__studio.vfx.open('moon', { fixed: true, keys }), keys)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { fixed: true, keys })
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    await leave('moon', before)
+    report.moon = { layers: ids.length, gpu, pad: padReport, left }
   }
 
   if (parts.includes('tour')) {

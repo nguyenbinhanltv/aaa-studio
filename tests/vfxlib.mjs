@@ -1,4 +1,4 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2, V7): still byte for byte the sealed library, each with its
+// The library modules moved into src/vfxlib/ (Studio v2 V2, V7, V8): still byte for byte the sealed library, each with its
 // type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -277,6 +277,47 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
 }
 
+// ---- Nguyệt Môn (V8): the pure half of the library's moon-test.mjs, then the smoke's and the grass's miss gating
+{
+  const { scarf, snapshot, cut, unpackVAT, shotAt, defaultShot } = await load('moon-motion')
+  const { smoke, meadow } = await load('moon-field')
+  const decoded = unpackVAT({ pixels: [1, 0.5, 0, 0, 0.5, 1], channels: 3, width: 1, height: 2, frames: 1, indices: [1, 0], bounds: { min: [-2, 0, 1], max: [2, 4, 5] }, flipY: true })
+  assert.deepEqual([...decoded.image.data], [2, 2, 1, 1, -2, 2, 5, 1], 'unpackVAT reads the rows in another order')
+  decoded.dispose()
+  assert.throws(() => unpackVAT({ pixels: [1, 2, 3, 4], width: 1, height: 1, frames: 1, indices: [1] }), /VAT vertex lookup/)
+  assert.throws(() => unpackVAT({ pixels: [1, 2, 3], width: 1, height: 1, frames: 1, indices: [0] }), /VAT shape/)
+  assert.equal(shotAt(defaultShot, 0.93)[0], 32)
+  assert.equal(shotAt(defaultShot, 5)[0], 37)
+  assert.throws(() => shotAt([], 1), /Empty track/)
+  const cloth = scarf()
+  assert.deepEqual([cloth.vat.image.width, cloth.vat.image.height], [270, 48])
+  cloth.seek(48 / 36)
+  assert.equal(cloth.material.uniforms.frame.value, 0, 'the scarf does not loop after 48 frames')
+  cloth.vat.dispose()
+  assert(!cut(1.7, false).confirmed, 'a miss is confirmed')
+  assert(cut(1.7, true).confirmed)
+  assert.deepEqual([cut(0.5).phase, cut(1.2).phase, cut(1.7).phase, cut(1.7, false).phase, cut(2.5).phase], ['Khai môn', 'Xuất kiếm', 'Xung kích', 'Thu hồi', 'Thu hồi'])
+  const obj = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial())
+  obj.position.x = 4
+  const frozen = snapshot(obj)
+  obj.position.x = 0
+  assert(frozen.children[0].geometry.attributes.position.getX(0) > 3, 'the snapshot moves with the object')
+  frozen.dispose()
+  const puff = smoke()
+  puff.seek(0.2, false)
+  assert(!puff.visible, 'the smoke shows on a miss')
+  puff.seek(0.2, true)
+  assert(puff.visible && puff.material.uniforms.flash.value > 0)
+  puff.seek(1.5, true)
+  assert(!puff.visible, 'the smoke outlives its 1.38 s')
+  const grass = meadow(12)
+  grass.seek(1.9, false)
+  assert.equal(grass.material.uniforms.hit.value, 0)
+  grass.seek(1.9, true)
+  assert.equal(grass.material.uniforms.hit.value, 1)
+}
+
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
-// (tests/studio-vfx.mjs, part room). The rooms of V7 are checked there too, one part each.
+// (tests/studio-vfx.mjs, part room). The rooms of V7 and V8 are checked there too, one part each; moonStage() needs a
+// WebGL renderer (the gate's world and the GPU embers).
 console.log('vfxlib passed')

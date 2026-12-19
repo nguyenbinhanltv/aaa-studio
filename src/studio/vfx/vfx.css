@@ -172,3 +172,12 @@
 #studio .vx-pad button:disabled {
   opacity: 0.5;
 }
+/* V8: a list in a room's value row, and the label of a layer simulated on (Nguyệt Môn's embers). */
+#studio .vx-roompanel .vx-row .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-layer .vx-resim {
+  font-size: 11px;
+  color: var(--chart-3);
+}
