@@ -2,7 +2,7 @@
 // which ties a label (for=), a hint and an error message to one control: the hint and the error are read out
 // through aria-describedby, and an error sets aria-invalid.
 // Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,
-// selectField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
+// selectField, searchField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
 import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
@@ -172,6 +172,19 @@ export function selectField(o: { label: string; class?: string } & Parameters<ty
   const s = select({ size: "sm", ...o, label: undefined });
   s.select.id = uid("sel");
   return { root: h("div", { class: o.class ?? "ui-numfield" }, label(o.label, s.select.id), s.root), select: s.select };
+}
+
+/** A search box: type=search, named, Enter takes the first match, Esc is the Studio's (it clears and leaves). */
+export function searchField(o: { label: string; placeholder?: string; class?: string; onInput(text: string): void; onEnter?(text: string): void }) {
+  const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false" });
+  box.addEventListener("input", () => o.onInput(box.value));
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && o.onEnter) {
+      e.preventDefault();
+      o.onEnter(box.value);
+    }
+  });
+  return box;
 }
 
 /** Two to four number boxes under one label (a vector: x y z w); each is named "<label> x". A value is set on Enter
