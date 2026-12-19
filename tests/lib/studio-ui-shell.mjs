@@ -6,7 +6,7 @@
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
 //   places    the five workspaces: the same number of .st-item, .st-clip and .st-fx in each, what the plan puts
-//             where (Rig, Shader, Ghi chú, the dock tabs, the empty library), one Tab stop in every tablist, and
+//             where (Rig, Shader, Ghi chú, the dock tabs, the library's own panel), one Tab stop in every tablist, and
 //             #mute shown with its icon and working, in each workspace and while the Phòng tập has the controls;
 //   splitters 8 px a key press, stopping at the smallest and largest size; the layout comes back after a reload;
 //   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..5, Esc closes
@@ -212,7 +212,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
   assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))
   await ui('show', 'ws:library'); await wait(150)
   const empty = (await places()).emptyText
-  assert(W.library.browser.empty && !W.library.browser.tree && /V2/.test(empty) && /V4/.test(empty), 'the empty library: ' + JSON.stringify([W.library.browser, empty]))
+  // Until V4's card grid: the library has its own panel (the casts list since bc0518e), no tree, and a way back to Kỹ năng VFX.
+  assert(W.library.browser.empty && !W.library.browser.tree && /Về Kỹ năng VFX/.test(empty), 'the empty library: ' + JSON.stringify([W.library.browser, empty]))
   await ui('show', 'ws:animation'); await wait(150)
 
   // The Phòng tập: ?practice opens the arena workspace with the fight in control; #mute is still there and works.
