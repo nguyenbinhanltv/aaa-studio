@@ -32,31 +32,71 @@ export function rng(seed: number) {
 
 const add = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false } as const;
 
+// Continuous value noise in ribbon or floor coordinates, sampled entirely on the clip clock.
+const ICE_NOISE = /* glsl */ `
+float hashIce(vec2 p) {
+  vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+  v+=dot(v,v.yzx+33.33);
+  return fract((v.x+v.y)*v.z);
+}
+float noiseIce(vec2 p) {
+  vec2 g=floor(p), t=fract(p);
+  t=t*t*(3.-2.*t);
+  return mix(mix(hashIce(g),hashIce(g+vec2(1,0)),t.x),
+             mix(hashIce(g+vec2(0,1)),hashIce(g+1.),t.x),t.y);
+}
+float mist(vec2 p) {
+  float warp=noiseIce(p*.63);
+  p+=vec2(1.3,-1.7)*warp;
+  return .55*noiseIce(p)+.3*noiseIce(p*2.7)+.15*noiseIce(p*7.);
+}`;
+
 // ---- camera-facing ribbon through a list of points
 const RIBBON_V = /* glsl */ `
+attribute float along; varying float vU; uniform float uFlow;
 attribute vec3 tangentDir; attribute float side; attribute float w; attribute float a;
 varying float vSide; varying float vA;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vec3 t = normalize((modelViewMatrix * vec4(tangentDir, 0.0)).xyz + 1e-5);
   vec3 o = normalize(cross(t, normalize(mv.xyz)));
-  mv.xyz += o * side * w;
+  mv.xyz += o * side * w * (1.0 + 2.6 * uFlow);
+  vU = along;
   vSide = side; vA = a;
   gl_Position = projectionMatrix * mv;
 }`;
 const RIBBON_F = /* glsl */ `
+${ICE_NOISE}
+uniform float uFlow; uniform float uFrame; uniform float uCut; varying float vU;
 uniform vec3 uCore; uniform vec3 uGlow; uniform float uI;
 varying float vSide; varying float vA;
 void main(){
   float v = abs(vSide);
-  float core = smoothstep(0.42, 0.0, v);
-  float glow = pow(1.0 - v, 2.2);
-  vec3 c = (uGlow * glow * 0.9 + uCore * core * 2.6) * uI * vA;
-  gl_FragColor = vec4(c, 1.0);
+  vec3 c;
+  if (uFlow > 0.) {
+    vec2 uv = vec2(vU * 13. - uFrame * .23, vSide * 3. + uFrame * .052);
+    float n = mist(uv);
+    float dust = smoothstep(.22,.76,n) * (1.-smoothstep(.08,1.,v));
+    float edge = abs(vSide + (n-.5)*.075);
+    float core = 1.-smoothstep(.01,.135,edge);
+    c = uGlow * (dust*1.25 + .26*exp(-v*v*10.)) + uCore * core * (1.2+2.1*n);
+    c += vec3(.6,.83,1.)*smoothstep(.72,.86,noiseIce(uv*9.))*dust*2.;
+  } else if (uCut > 0.) {
+    float aa = min(.6, fwidth(vSide)*.4);
+    float edge = 1.-smoothstep(.13,.32+aa,v);
+    c = vec3(.36,.78,1.) * edge * 2.1 +
+        vec3(.04,.2,.94)*exp(-22.*pow(abs(vSide+.24),2.)) +
+        vec3(.37,.055,.13)*exp(-35.*pow(abs(vSide-.28),2.));
+  } else {
+    c = uGlow * pow(max(0.,1.-v),2.2)*.9 + uCore*(1.-smoothstep(0.,.42,v))*2.6;
+  }
+  gl_FragColor = vec4(c * uI * vA, 1.);
 }`;
 
 export class Ribbon {
   readonly mesh: T.Mesh;
+  private pts: T.Vector3[];
+  private tangent = new T.Vector3();
   private pos: Float32Array;
   private tan: Float32Array;
   private wid: Float32Array;
@@ -68,6 +108,8 @@ export class Ribbon {
     glow = GLOW,
   ) {
     const g = new T.BufferGeometry();
+    this.pts = Array.from({ length: n }, () => new T.Vector3());
+    g.setAttribute("along", new T.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => (i >> 1) / (n - 1)), 1));
     this.pos = new Float32Array(n * 6);
     this.tan = new Float32Array(n * 6);
     this.wid = new Float32Array(n * 2);
@@ -88,7 +130,7 @@ export class Ribbon {
     this.mat = new T.ShaderMaterial({
       vertexShader: RIBBON_V,
       fragmentShader: RIBBON_F,
-      uniforms: { uCore: { value: core.clone() }, uGlow: { value: glow.clone() }, uI: { value: 1 } },
+      uniforms: { uFlow: { value: 0 }, uFrame: { value: 0 }, uCut: { value: 0 }, uCore: { value: core.clone() }, uGlow: { value: glow.clone() }, uI: { value: 1 } },
       side: T.DoubleSide,
       ...add,
     });
@@ -102,13 +144,8 @@ export class Ribbon {
       this.mesh.visible = false;
       return;
     }
-    const v = new T.Vector3(),
-      prev = new T.Vector3();
-    const pts: T.Vector3[] = [];
-    for (let i = 0; i < this.n; i++) {
-      p(i, v);
-      pts.push(v.clone());
-    }
+    const pts = this.pts, prev = this.tangent;
+    for (let i = 0; i < this.n; i++) p(i, pts[i]);
     for (let i = 0; i < this.n; i++) {
       const q = pts[i];
       const tn = prev.subVectors(pts[Math.min(this.n - 1, i + 1)], pts[Math.max(0, i - 1)]);
@@ -184,9 +221,9 @@ void main(){
   if (uRays > 0.0) {
     float k = a / 6.2831853 * uRays + 0.5;
     float id = floor(k);
-    float len = 0.35 + 0.65 * h(id + uSeed);
+    float len = 0.24 + 0.76 * h(id + uSeed);
     float d = abs(fract(k) - 0.5) * 2.0;
-    rays = pow(1.0 - d, uSharp) * smoothstep(len, len * 0.2, r);
+    rays = (pow(1.0 - d, uSharp) + 0.26*pow(1.-d,2.)) * (1.-smoothstep(len*.2,len,r));
   }
   float ring = uRing > 0.0 ? exp(-pow((r - uRing) * 14.0, 2.0)) : 0.0;
   float core = exp(-r * r * 40.0);
@@ -232,7 +269,7 @@ const PT_V = /* glsl */ `
 attribute float size; attribute float a; attribute vec3 tint; varying float vA; varying vec3 vTint;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = size * 520.0 / max(0.5, -mv.z);
+  gl_PointSize = max(1.6, size * 950.0 / max(0.5, -mv.z));
   vA = a; vTint = tint;
   gl_Position = projectionMatrix * mv;
 }`;
@@ -242,7 +279,8 @@ void main(){
   vec2 d = gl_PointCoord * 2.0 - 1.0;
   float r = dot(d, d);
   if (r > 1.0) discard;
-  float c = exp(-r * 6.0) + exp(-r * 40.0) * 1.5;
+  float flare = exp(-min(abs(d.x),abs(d.y))*28.) * (1.-r);
+  float c = exp(-r * 6.0) + exp(-r * 32.0) * 1.7 + .68*flare;
   gl_FragColor = vec4(vTint * c * vA, 1.0);
 }`;
 export class Sparks {
@@ -322,16 +360,16 @@ export function shards(n: number, color = ICE) {
 const GD_V = /* glsl */ `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 /** Fog streaks fanning out from the centre, longer along the plane's x. */
 const FOG_F = /* glsl */ `
+${ICE_NOISE}
 uniform vec3 uColor; uniform float uI; uniform float uR; uniform float uT; varying vec2 vP;
 float h(float n){ return fract(sin(n) * 43758.5453); }
 void main(){
   vec2 p = vP / uR;
-  float r = length(p * vec2(0.55, 1.6));
-  float a = atan(p.y, p.x);
-  float s = 0.0;
-  for (int k = 0; k < 3; k++) { float fk = float(k); s += 0.33 * (0.5 + 0.5 * sin(a * (17.0 + fk * 23.0) + fk * 1.7 + uT * (0.4 + fk * 0.2))); }
-  float body = smoothstep(1.0, 0.0, r) * (0.35 + 0.65 * s);
-  float core = exp(-r * r * 18.0);
+  float r = length(p);
+  float n = mist(p*5. - uT*.55);
+  float wisps = mist(p*vec2(10.,19.)+vec2(1.6,-.4)*uT+2.*n);
+  float body = (1.-smoothstep(.05,1.,r)) * (.12 + .96*wisps*n);
+  float core = exp(-r*r*10.) * (.1+.55*wisps);
   gl_FragColor = vec4(uColor * (body * 0.55 + core * 0.8) * uI, 1.0);
 }`;
 /** A thin line along x through the centre. */
@@ -356,7 +394,8 @@ void main(){
     vec2 e = mix(m, b, uOn[k]); vec2 s0 = mix(m, a, uOn[k]);
     float d = seg(vP, s0, e);
     float along = clamp(1.0 - length(vP - m) / max(0.001, length(b - a) * 0.5), 0.0, 1.0);
-    v = max(v, exp(-pow(d / uW, 2.0)) * (0.3 + 0.7 * along));
+    float width = uW * (.5+.5*along) + .42*fwidth(d);
+    v = max(v, exp(-pow(d / width, 2.0)) * (.48 + .52 * along));
   }
   if (uDark > 0.5) gl_FragColor = vec4(uColor, v * uI);
   else gl_FragColor = vec4(uColor * v * uI * 2.2, 1.0);
@@ -437,8 +476,8 @@ void main(){
   vec3 ice = vec3(0.45, 0.72, 1.0);
   vec3 c = ice * (0.18 + fr * 1.7) * uFrost;
   vec3 cell = floor(vO * 22.0);
-  float sp = step(0.93, h(cell + floor(uT * 0.25)));
-  c += vec3(0.8, 0.92, 1.0) * sp * uCrystal * 2.5 + ice * uCrystal * (0.35 + fr * 0.9);
+  float sp = step(0.975, h(cell + floor(uT * 0.25)));
+  c += vec3(0.8, 0.92, 1.0) * sp * uCrystal * 2.5 + ice * uCrystal * (0.07 + fr * 0.5);
   gl_FragColor = vec4(c, 1.0);
 }`;
 export function shellMaterial() {

@@ -59,16 +59,16 @@ export function katanaFx(track: Track) {
     spinBurst: bb(WHITE, 14, 10),
     sliver: rib(8, WHITE),
     pop: bb(WHITE),
-    aura: shards(44, ICE),
+    aura: shards(420, ICE),
     auraGlow: bb(GLOW),
     bladeGlow: rib(10, ICE),
-    iaiFlash: bb(WHITE, 22, 12),
+    iaiFlash: bb(ICE, 13, 8),
     iaiStreak: rib(24, ICE),
     groundLine: groundDecal("line", 15, ICE),
     gatherFog: groundDecal("fog", 10, new T.Color(0.55, 0.65, 0.85)),
     gather: Array.from({ length: 9 }, () => rib(20)),
     pillar: rib(2, GLOW, GLOW),
-    starburst: bb(WHITE, 30, 14),
+    starburst: bb(ICE, 19, 7),
     starSpikes: shards(26, WHITE),
     dome: Array.from({ length: 6 }, () => rib(64)),
     domeFloor: groundDecal("fog", 8.6, new T.Color(0.5, 0.62, 0.9)),
@@ -76,14 +76,18 @@ export function katanaFx(track: Track) {
     dark: screenLayer(new T.Color(0, 0.01, 0.04), false),
     cuts: Array.from({ length: 14 }, () => rib(2, ICE)),
     slash2: groundDecal("segs", 6, ICE),
-    scars: groundDecal("segs", 12, new T.Color(0.05, 0.06, 0.08), true),
+    scars: groundDecal("segs", 12, new T.Color(0.004, 0.008, 0.018), true),
   };
   // Sparks need their own objects (orbiting, iai, motes, dome sparkles share one pool each).
-  const orbit = new Sparks(48),
+  const frosted = [L.cut1, L.cut2, ...L.rings, L.iaiStreak, ...L.gather, ...L.dome];
+  for (const rb of frosted) rb.mat.uniforms.uFlow.value = 1;
+  for (const rb of L.cuts) rb.mat.uniforms.uCut.value = 1;
+  const orbit = new Sparks(240),
     iaiSparks = new Sparks(70),
     motes = new Sparks(70),
-    sparkle = new Sparks(360);
-  for (const s of [orbit, iaiSparks, motes, sparkle]) add(s.points);
+    sparkle = new Sparks(940),
+    fragments = new Sparks(420);
+  for (const s of [orbit, iaiSparks, motes, sparkle, fragments]) add(s.points);
   for (const k of ["aura", "starSpikes"] as const) add(L[k].mesh);
   for (const k of ["groundLine", "gatherFog", "domeFloor", "slash2", "scars"] as const) add(L[k].mesh);
   add(L.flash.mesh);
@@ -104,7 +108,9 @@ export function katanaFx(track: Track) {
     const yaw = r1() * Math.PI,
       pitch = (k % 4 === 3 ? 0.1 : 0.45 + r1() * 0.9) * (r1() < 0.5 ? 1 : -1);
     const d = new T.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)).normalize();
+    if (k === 1) d.copy(dashDir).multiplyScalar(-1).addScaledVector(UP, 0.4).normalize();
     const p = D.clone().add(new T.Vector3((r1() - 0.5) * 2.2, 0.4 + r1() * 1.6, (r1() - 0.5) * 2.2));
+    if (k === 1) p.copy(D).setY(1.23);
     cutDirs.push({ p, d, born: CUT_BORN[k] });
     // Where the cut meets the floor, a scar 1.5-4 H long along its ground direction.
     if (k < 16) {
@@ -114,7 +120,7 @@ export function katanaFx(track: Track) {
       L.scars.u.uSeg.value[k].set(c.x - (g.x * len) / 2, -(c.y - (g.y * len) / 2), c.x + (g.x * len) / 2, -(c.y + (g.y * len) / 2));
     }
   }
-  L.scars.u.uW.value = 0.022;
+  L.scars.u.uW.value = 0.031;
   for (const m of [L.slash2.mesh, L.scars.mesh, L.domeFloor.mesh]) m.position.set(D.x, 0.012, D.z);
 
   const v = new T.Vector3(),
@@ -129,8 +135,9 @@ export function katanaFx(track: Track) {
 
   function update(f: number) {
     at(track.hips, f, hero);
-    const frost = Math.max(smooth(17, 20, f) * (1 - smooth(110, 120, f)) * (f < 62 || f > 90 ? 1 : 0.45), smooth(91, 94, f) * (1 - smooth(110, 118, f)), smooth(164, 172, f) * (1 - smooth(228, 236, f)));
-    const crystalOn = smooth(164, 200, f) * (1 - smooth(270, 285, f));
+    for (const rb of frosted) rb.mat.uniforms.uFrame.value = f;
+    const frost = Math.max(smooth(17, 20, f) * (1 - smooth(55, 62, f)), smooth(93, 96, f) * (1 - smooth(103, 107, f)), smooth(164, 172, f) * (1 - smooth(228, 236, f)));
+    const crystalOn = smooth(164, 200, f) * (1 - smooth(265, 280, f));
     dummy.update(f, frost, crystalOn);
     dummy.chestAt(chest);
     toHero.subVectors(hero, D).setY(0).normalize();
@@ -157,19 +164,19 @@ export function katanaFx(track: Track) {
     // cut1 · f15-25: rising diagonal crescent wrapped round the dummy's front, 2.9 H long, plus a white needle.
     {
       c.copy(chest).addScaledVector(toHero, -0.25);
-      e1.copy(toHero).multiplyScalar(0.75).addScaledVector(side, -0.66).normalize();
-      e2.copy(UP).multiplyScalar(0.62).addScaledVector(side, 0.78).normalize();
+      e1.copy(toHero).multiplyScalar(-0.84).addScaledVector(side, 0.54).normalize();
+      e2.copy(UP).multiplyScalar(0.78).addScaledVector(side, 0.57).addScaledVector(toHero, 0.34).normalize();
       crescent(L.cut1, f, { c, e1, e2, r: 1.55, a0: -1.55, a1: 1.45, f0: 15, f1: 18.5, lag: 2, gone: 25, w: 0.2, i: 1.4 });
       const ni = env(f, 16.5, 17.5, 24);
-      w.copy(e2).addScaledVector(e1, -0.35).normalize();
+      w.copy(toHero).multiplyScalar(0.81).addScaledVector(UP, 0.53).addScaledVector(side, 0.22).normalize();
       L.cut1Needle.set((k, out) => out.copy(chest).addScaledVector(w, (k - 0.5) * 3.6).addScaledVector(toHero, 0.45), () => 0.035, () => 1, ni * 1.6);
-      L.cut1Halo.set(w.copy(chest).addScaledVector(toHero, 0.4), 1.5 * H, env(f, 15, 17, 22) * 0.55);
+      L.cut1Halo.set(w.copy(chest).addScaledVector(toHero, -0.25), 1.5 * H, env(f, 15, 17, 22) * 0.55);
       lightI += env(f, 15, 17.5, 24) * 3;
     }
     // cut2 · f26-35: near-vertical cut, 2.4 H, with a vertical white streak 1.9 H.
     {
       c.copy(chest).addScaledVector(toHero, -0.2);
-      e1.copy(toHero);
+      e1.copy(side).addScaledVector(toHero, 0.2).normalize();
       e2.copy(UP).addScaledVector(side, -0.18).normalize();
       crescent(L.cut2, f, { c, e1, e2, r: 1.3, a0: 1.45, a1: -1.5, f0: 26, f1: 28.6, lag: 1.6, gone: 35, w: 0.22, i: 1.4 });
       L.cut2Needle.set((k, out) => out.copy(chest).addScaledVector(e2, (k - 0.5) * 1.9 * H).addScaledVector(toHero, 0.3), () => 0.05, () => 1, env(f, 26.5, 27.5, 32) * 1.8);
@@ -180,12 +187,12 @@ export function katanaFx(track: Track) {
       let n = 0;
       if (f > 29 && f < 42) {
         const r = rng(31);
-        for (let k = 0; k < 40; k++) {
+        for (let k = 0; k < 190; k++) {
           const a = r() * 6.28 + (f - 29) * (0.12 + r() * 0.1),
             rad = 0.6 + r() * 1.0,
             y = chest.y - 0.6 + r() * 1.4 + (f - 29) * 0.02;
           v.set(D.x + Math.cos(a) * rad, y, D.z + Math.sin(a) * rad);
-          orbit.put(n++, v, 0.035 + r() * 0.03, env(f, 29, 32, 42) * (0.6 + r()), ICE);
+          orbit.put(n++, v, 0.025 + r() ** 3 * 0.084, env(f, 29, 33, 42) * (0.7 + r()) * (1 + Math.sin(k + f * 0.72)), k % 8 ? ICE : GOLD);
         }
       }
       orbit.done(n);
@@ -201,7 +208,7 @@ export function katanaFx(track: Track) {
         e1.set(Math.cos(spin), Math.sin(tilt) * Math.sin(spin * 0.5), Math.sin(spin)).normalize();
         e2.crossVectors(w.set(Math.sin(tilt), Math.cos(tilt), 0), e1).normalize();
         const len = 2.4 + k * 0.6;
-        rb.set((j, out) => arcPoint(c, e1, e2, 1.5 * H, (len * j) / (rb.n - 1), out), (j) => 0.035 * Math.sin((Math.PI * (j + 0.5)) / rb.n) ** 0.5 * (0.4 + j / rb.n), (j) => 0.2 + 0.8 * j / rb.n, i * 1.3);
+        rb.set((j, out) => arcPoint(c, e1, e2, 1.5 * H, (len * j) / (rb.n - 1), out), (j) => 0.065 * Math.sin((Math.PI * (j + 0.5)) / rb.n) ** 0.5 * (0.4 + j / rb.n), (j) => 0.2 + 0.8 * j / rb.n, i * 1.3);
       });
       L.spinBurst.set(chest, 0.6 * H, env(f, 52, 53, 56) * 1.6);
       lightI += i * 1.5 + env(f, 52, 53, 57) * 4;
@@ -214,16 +221,26 @@ export function katanaFx(track: Track) {
     {
       v.copy(hero).setY(0.85);
       L.pop.set(v, 1.05 * H * (0.6 + 0.4 * smooth(69, 72, f)), env(f, 69, 71, 74, 1.2) * 0.8);
-      L.auraGlow.set(v, 1.7 * H, env(f, 72, 75, 85) * 0.45);
+      L.auraGlow.set(v, 1.7 * H, env(f, 72, 76, 85) * 0.25);
       let n = 0;
-      const ai = env(f, 72, 75, 85, 1.3);
+      const ai = env(f, 72, 76, 85, 0.85);
       if (ai > 0) {
         const r = rng(99);
-        for (let k = 0; k < 44; k++) {
-          const dir = w.set(r() - 0.5, r() * 0.9 - 0.15, r() - 0.5).normalize();
-          const out = smooth(72, 80, f + r() * 2) * (0.5 + r() * 0.6) * 1.75 * H;
-          c.copy(v).addScaledVector(dir, out * 0.55 + 0.2);
-          L.aura.put(n++, c, dir, 0.18 + r() * 0.3, 0.32, ai * (0.5 + r() * 0.6), r() < 0.6 ? GLOW : ICE);
+        for (let k = 0; k < 420; k++) {
+          const phase = r() * 6.283;
+          const y = r() * 1.31 - 0.31;
+          const planar = Math.sqrt(1 - y * y);
+          const t = smooth(74, 85, f + r() * 2);
+          const a = phase + (f - 72) * (0.035 + r() * 0.06) + 0.7 * t;
+          const radius = (0.71 + r() * 0.29) * 1.75 * H * (1 - 0.92 * t);
+          w.set(Math.cos(a) * planar, y, Math.sin(a) * planar);
+          c.copy(v).addScaledVector(w, radius);
+          const tw = (0.5 + 0.5 * Math.cos(phase * 5 + f * (0.5 + r()))) ** 3;
+          w.x -= Math.sin(a) * 0.7;
+          w.z += Math.cos(a) * 0.7;
+          L.aura.put(n++, c, w.normalize(), 0.024 + r() ** 3 * 0.12, 0.026 + r() * 0.06,
+            ai * (0.2 + tw * 1.45), k % 5 ? GLOW : ICE);
+          fragments.put(k, c, 0.055 + r() * 0.17, ai * (0.12 + tw * 1.4), k % 4 ? GLOW : ICE);
         }
       }
       L.aura.done(n);
@@ -234,7 +251,7 @@ export function katanaFx(track: Track) {
     // iai dash · f86-107: white flash on the dummy (2.2 H), a 3.2 H streak along the dash, white-gold sparks.
     {
       c.copy(chest);
-      L.iaiFlash.set(c, 1.1 * H, env(f, 86, 88, 91.5, 1.3) * 1.5);
+      L.iaiFlash.set(c, 1.1 * H, env(f, 86, 88, 91.5, 1.3) * 0.95);
       const si = env(f, 88, 90, 98);
       at(track.hips, 87, w).setY(0.95);
       at(track.hips, 97, v).setY(0.9);
@@ -250,7 +267,7 @@ export function katanaFx(track: Track) {
           const dir = w.set(r() - 0.5, r() * 0.8, r() - 0.5).normalize();
           v.copy(chest).addScaledVector(dir, sp * dt);
           v.y -= 4 * dt * dt;
-          iaiSparks.put(n++, v, 0.02 + r() * 0.02, env(f, 88, 89, 98) * (0.6 + r()), r() < 0.5 ? GOLD : WHITE);
+          iaiSparks.put(n++, v, 0.04 + r() * 0.08, env(f, 88, 89, 98) * (0.6 + r()), r() < 0.5 ? GOLD : WHITE);
         }
       }
       iaiSparks.done(n);
@@ -273,26 +290,26 @@ export function katanaFx(track: Track) {
       L.gatherFog.u.uI.value = fi * 0.75;
       L.gatherFog.u.uT.value = f / 30;
       L.gather.forEach((rb, k) => {
-        const r = rng(500 + k);
+        const r = rng(500 + k * 7919);
         const born = 122 + r() * 20,
           life = 14 + r() * 12;
         const local = (f - born) / life;
         if (local < 0 || local > 1 || f > 159) return rb.set(() => {}, () => 0, () => 0, 0);
         const rad = (1.0 + r() * 1.6) * (1 - 0.5 * smooth(150, 159, f));
         const a = r() * 6.28 + local * (1.5 + r());
-        const y = 0.6 + r() * 2.4;
+        const y = 0.25 + r() * 2.15 + local * 0.55;
         c.set(hero.x + Math.cos(a) * rad, y, hero.z + Math.sin(a) * rad);
-        e1.set(Math.cos(a + 1.57), r() - 0.5, Math.sin(a + 1.57)).normalize();
+        e1.set(Math.cos(a + 1.57), (k % 2 ? 1 : -1) * (0.52 + r() * 1.6), Math.sin(a + 1.57)).normalize();
         e2.crossVectors(e1, UP).normalize();
         const span = (0.5 + r() * 0.75) * H;
         rb.set(
           (j, out) => arcPoint(c, e2, e1, 0.7, (j / (rb.n - 1) - 0.5) * (span / 0.7), out),
-          (j) => 0.075 * Math.sin((Math.PI * (j + 0.5)) / rb.n) ** 0.8,
+          (j) => 0.05 * Math.sin((Math.PI * (j + 0.5)) / rb.n) ** 0.8,
           (j) => 0.3 + 0.7 * j / rb.n,
-          Math.sin(Math.PI * local) * 1.3,
+          Math.sin(Math.PI * local) * 0.89,
         );
       });
-      L.pillar.set((k, out) => out.copy(hero).setY(k * 4 * H), () => 0.22 * H, (k) => 1 - k * 0.85, env(f, 127, 142, 156) * 0.2);
+      L.pillar.set((k, out) => out.copy(hero).setY(k * 4 * H), () => 0.32 * H, (k) => 1 - k * 0.85, env(f, 127, 142, 156) * 0.065);
       let n = 0;
       if (f > 122 && f < 161) {
         const r = rng(123);
@@ -300,7 +317,7 @@ export function katanaFx(track: Track) {
           const a = r() * 6.28 + f * 0.01 * (r() - 0.5),
             rad = 0.4 + r() * 1.8;
           v.set(hero.x + Math.cos(a) * rad, 0.3 + r() * 2.2 + Math.sin(f * 0.05 + k) * 0.1, hero.z + Math.sin(a) * rad);
-          motes.put(n++, v, 0.018 + r() * 0.015, env(f, 122, 135, 161, 0.7) * (0.3 + r()), r() < 0.7 ? GOLD : ICE);
+          motes.put(n++, v, 0.02 + r() * 0.055, env(f, 122, 135, 161, 0.7) * (0.3 + r()), r() < 0.7 ? GOLD : ICE);
         }
       }
       motes.done(n);
@@ -310,7 +327,7 @@ export function katanaFx(track: Track) {
     {
       v.copy(hero).addScaledVector(toHero, -0.6).setY(1.0);
       const si = env(f, 159, 161, 166, 1.4);
-      L.starburst.set(v, 1.75 * H, si * 0.9);
+      L.starburst.set(v, 1.75 * H, si * 0.59);
       let n = 0;
       if (si > 0) {
         const r = rng(808);
@@ -318,11 +335,11 @@ export function katanaFx(track: Track) {
           const dir = w.set(r() - 0.5, r() - 0.35, r() - 0.5).normalize();
           const d = smooth(159, 165, f) * (0.6 + r() * 1.4);
           c.copy(v).addScaledVector(dir, d);
-          L.starSpikes.put(n++, c, dir, 0.25 + r() * 0.35, 0.35, si * 1.8, WHITE);
+          L.starSpikes.put(n++, c, dir, 0.15 + r() * 0.33, 0.09, si * 1.1, ICE);
         }
       }
       L.starSpikes.done(n);
-      lightI += si * 9;
+      lightI += si * 4;
     }
     // dome · f163-201: rotating arcs on a 4.7 H dome round the dummy, sparkle bands, lit floor; implodes at f198.
     {
@@ -346,29 +363,32 @@ export function katanaFx(track: Track) {
         c.copy(D).setY(0.05);
         e1.set(Math.cos(yaw), 0, Math.sin(yaw));
         e2.set(-Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt) * 1.3, Math.cos(yaw) * Math.cos(tilt)).normalize();
-        const sweep = (f - 163) * (0.16 + r() * 0.1) + r() * 6;
-        const len = 1.6 + r() * 1.4;
+        // A travelling highlight along a complete arch avoids detached ends over empty space.
+        const phase = (f - 163) * (0.16 + r() * 0.1) + r() * 6;
+        const crest = (j: number) => 0.5 + 0.5 * Math.cos(phase - Math.PI * j / (rb.n - 1));
         rb.set(
-          (j, out) => {
-            arcPoint(c, e1, e2, R, sweep + (j / (rb.n - 1)) * len, out);
-            if (out.y < 0.03) out.y = 0.03;
-            return out;
-          },
-          (j) => 0.065 * Math.sin((Math.PI * (j + 0.5)) / rb.n) ** 0.4 * (0.35 + 0.65 * j / rb.n),
-          (j) => 0.15 + 0.85 * (j / rb.n) ** 1.2,
-          di * 1.9,
+          (j, out) => arcPoint(c, e1, e2, R, (j / (rb.n - 1)) * Math.PI, out),
+          (j) => 0.012 + 0.024 * crest(j) ** 2,
+          (j) => 0.09 + 0.91 * crest(j) ** 3,
+          di * 1.21,
         );
       });
       let n = 0;
-      if (di > 0) {
+      if (di > 0.004) {
         const r = rng(321);
-        for (let k = 0; k < 340; k++) {
-          const band = k % 5,
-            a = r() * 6.28 + (f - 163) * (0.04 + band * 0.012),
-            el = 0.15 + band * 0.25 + (r() - 0.5) * 0.18;
-          v.set(D.x + Math.cos(a) * Math.cos(el) * R * (0.95 + r() * 0.1), Math.sin(el) * R * 1.25, D.z + Math.sin(a) * Math.cos(el) * R * (0.95 + r() * 0.1));
-          const tw = 0.5 + 0.5 * Math.sin(f * (0.6 + r()) + k);
-          sparkle.put(n++, v, 0.035 + r() * 0.04, di * tw * (0.7 + r()) * 1.4, ICE);
+        // Distribute glitter along the actual rendered arcs, leaving holes between bands.
+        for (let k = 0; k < 940; k++) {
+          const rb = L.dome[k % L.dome.length];
+          const t = r() * (rb.n - 1);
+          const j = Math.floor(t);
+          const points = rb.mesh.geometry.getAttribute("position");
+          const scatter = 0.14 + 0.63 * r() ** 2;
+          v.fromBufferAttribute(points, j * 2).lerp(w.fromBufferAttribute(points, j * 2 + 2), t - j);
+          v.x += (r() - 0.5) * scatter;
+          v.y += (r() - 0.25) * scatter;
+          v.z += (r() - 0.5) * scatter;
+          const tw = (0.5 + 0.5 * Math.sin(f * (0.42 + r() * 0.5) + k)) ** 2;
+          sparkle.put(n++, v, 0.04 + r() ** 3 * 0.144, di * (0.2 + 4.3 * tw) * (0.35 + t / rb.n), k % 9 ? ICE : GOLD);
         }
       }
       sparkle.done(n);
@@ -390,17 +410,47 @@ export function katanaFx(track: Track) {
         if (age < 0 || f > 236) return rb.set(() => {}, () => 0, () => 0, 0);
         const grow = clamp01(age / 1.5);
         const i = (age < 4 ? 2.2 : 1) * (1 - smooth(226, 236, f));
-        const wid = 0.012 + 0.2 * Math.exp(-age / 2.2);
-        rb.set((j, out) => out.copy(cd.p).addScaledVector(cd.d, (j - 0.5) * 2 * 7.5 * grow), () => wid, () => 1, i * 1.4);
+        const wid = 0.029 + 0.044 * Math.exp(-age / 2.2);
+        rb.set((j, out) => out.copy(cd.p).addScaledVector(cd.d, (j - 0.5) * 2 * 7.5 * grow), () => wid, () => 1, i * 0.95);
       });
       lightI += env(f, 200.8, 201.5, 206) * 14;
+    }
+    // Reuse the aura pool during the disjoint cut and crumble windows.
+    {
+      let n = L.aura.mesh.count;
+      if (f >= 201 && f < 238) {
+        for (let k = 0; k < cutDirs.length; k++) {
+          const cut = cutDirs[k], age = f - cut.born;
+          if (age <= 0 || age >= 14) continue;
+          const r = rng(377 + k);
+          for (let j = 0; j < 18; j++) {
+            v.copy(cut.p).addScaledVector(cut.d, (r() - 0.5) * 5);
+            w.set(r() - 0.5, r(), r() - 0.5);
+            v.addScaledVector(w, age * 0.12);
+            v.y -= 0.005 * age ** 2;
+            fragments.put(n++, v, 0.03 + r() * 0.08, 1.7 * (1 - age / 14), j % 6 ? ICE : GOLD);
+          }
+        }
+      }
+      if (f > 228 && f < 282) {
+        const r = rng(214);
+        for (let k = 0; k < 160; k++) {
+          const y = r() * 1.8, age = f - (228 + (1 - y / 1.8) * 37 + r() * 4);
+          const angle = r() * 6.28 + age * 0.08, radius = 0.05 + r() * 0.32;
+          const size = 0.035 + r() * 0.105;
+          if (age < 0 || age > 16) continue;
+          v.set(D.x + Math.cos(angle) * radius, y + 0.04 * age, D.z + Math.sin(angle) * radius);
+          fragments.put(n++, v, size, env(age, 0, 3, 16) * (1 - smooth(274, 282, f)) * 2.7, k % 3 ? ICE : GLOW);
+        }
+      }
+      fragments.done(n);
     }
     // ground scars · from f202 to the end, revealed as the cuts land.
     {
       const on = f > 202;
       L.scars.mesh.visible = on;
       for (let k = 0; k < 14; k++) L.scars.u.uOn.value[k] = on ? smooth(cutDirs[k].born, cutDirs[k].born + 3, f) : 0;
-      L.scars.u.uI.value = 0.55;
+      L.scars.u.uI.value = 0.97;
     }
     light.position.copy(chest).setY(1.4);
     light.intensity = lightI;

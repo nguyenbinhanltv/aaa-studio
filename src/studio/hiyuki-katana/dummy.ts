@@ -62,7 +62,7 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
   const root = new T.Group();
   root.name = "hiyuki_katana_dummy";
   root.position.copy(at);
-  const body = new T.MeshStandardMaterial({ color: 0xb7bac0, roughness: 0.62, metalness: 0.05 });
+  const body = new T.MeshStandardMaterial({ color: 0x758097, roughness: 0.62, metalness: 0.05 });
   const shell = shellMaterial();
   const parts: { mesh: T.Mesh; seed: number }[] = [];
   const cap = (r: number, len: number) => new T.CapsuleGeometry(r, len, 4, 10);
@@ -110,8 +110,8 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
     w = new T.Vector3(),
     dir = new T.Vector3();
   const tops: number[] = parts.map(() => 0);
-  const grey = new T.Color(0xb7bac0),
-    crystal = new T.Color(0.62, 0.8, 1.0);
+  const grey = new T.Color(0x758097),
+    crystal = new T.Color(0.075, 0.24, 0.58);
 
   /** Poses the dummy for frame f; frost 0..1 and crystal 0..1 come from the effect timeline. */
   function update(f: number, frost: number, crystalOn: number) {
@@ -155,10 +155,11 @@ export function trainingDummy(at: T.Vector3, faceA: number, faceB: number) {
         const off = w.set(r() - 0.5, r() - 0.3, r() - 0.5).multiplyScalar(0.18);
         const vel = dir.set(r() - 0.5, r() * 0.6, r() - 0.5).multiplyScalar(0.9);
         const y = Math.max(0.02, tops[k] + off.y + vel.y * dt - 2.6 * dt * dt);
-        const fade = 1 - clamp01(dt / life);
+        const fade = (1 - clamp01(dt / life)) * (1 - smooth(269, 282, f));
+        const spin = r() - 0.5, lean = r() - 0.5;
         if (fade <= 0) continue;
         const at = new T.Vector3(v.x + off.x + vel.x * dt, y, v.z + off.z + vel.z * dt);
-        crumbs.put(n++, at, dir.set(r() - 0.5, 1, r() - 0.5).normalize(), 0.035 + r() * 0.04, 0.45, 0.75 * fade);
+        crumbs.put(n++, at, dir.set(spin, 1, lean).normalize(), 0.03 + 0.045 * Math.abs(spin), 0.14, 0.69 * fade);
       }
     });
     crumbs.done(n);
