@@ -128,38 +128,393 @@
   padding: 0;
   list-style: none;
 }
-#studio .st-vrm-steps li {
-  padding: 2px 6px;
+#studio .st-vrm-steps button {
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  background: transparent;
+  cursor: pointer;
+}
+#studio .st-vrm-steps button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#studio .st-vrm-steps li.done button {
+  color: var(--foreground);
+}
+#studio .st-vrm-steps li.now button {
+  border-color: var(--ring);
+}
+#studio .st-vrm-steps li.on button {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+#studio .st-vrm-label,
+#studio .st-vrm-hint,
+#studio .st-vrm-job {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-job {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+#studio .st-vrm-job b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+#studio .st-vrm-err {
+  color: var(--destructive);
+}
+#studio .st-vrm-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px dashed var(--ring);
+  border-radius: var(--radius);
+}
+#studio .st-vrm-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#studio .st-vrm-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+#studio .st-vrm-sec,
+#studio .st-vrm-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#studio .st-vrm-sub {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+#studio .st-vrm-kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  font-size: 12px;
+}
+#studio .st-vrm-kv span {
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-sw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+#studio .st-vrm-nums {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#studio .st-vrm-numin,
+#studio .st-vrm-sl {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#studio .st-vrm-numin .ui-input {
+  height: 28px;
+  padding: 2px 6px;
+}
+#studio .st-vrm-numin em,
+#studio .st-vrm-sl output {
+  font-style: normal;
+  color: var(--muted-foreground);
+}
+/* 2D steps: source and the 8 images */
+#studio .st-vrm-3d,
+#studio .st-vrm-2d {
+  position: absolute;
+  inset: 0;
+}
+#studio .st-vrm-3d[hidden],
+#studio .st-vrm-2d[hidden] {
+  display: none;
+}
+#studio .st-vrm-2d {
+  overflow: auto;
+}
+#studio .st-vrm-drop {
+  position: absolute;
+  inset: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font: inherit;
+  background: transparent;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+#studio .st-vrm-drop b {
+  color: var(--foreground);
+  font-size: 16px;
+}
+#studio .st-vrm-srcview > button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+#studio .st-vrm-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: 12px;
+  padding: 12px;
+}
+#studio .st-vrm-srcfig,
+#studio .st-vrm-gf {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: zoom-in;
+}
+#studio .st-vrm-srcfig {
+  align-self: start;
+}
+#studio .st-vrm-srcfig img,
+#studio .st-vrm-gf img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#studio .st-vrm-gf {
+  aspect-ratio: 0.8;
+}
+#studio i.st-vrm-gf,
+#studio i.st-vrm-srcfig {
+  cursor: default;
+  min-height: 120px;
+}
+#studio .st-vrm-g8 {
+  display: grid;
+  grid-template-columns: 36px repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+#studio .st-vrm-g8 > span {
   font-size: 12px;
   color: var(--muted-foreground);
 }
-#studio .st-vrm-steps li.now {
-  color: var(--foreground);
+#studio .st-vrm-ov {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#studio .st-vrm-cap {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+#studio .st-vrm-cnt {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #fff;
+  background: #ff5a5f;
+  border-radius: 9px;
+}
+#studio .st-vrm-whole {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-style: normal;
+  color: #fff;
+  background: #ff8a4c;
+  border-radius: 4px;
+}
+#studio .st-vrm-big {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+#studio .st-vrm-bighead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+#studio .st-vrm-bighead em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+#studio .st-vrm-sw {
+  width: 20px;
+  height: 20px;
+  margin: 0 2px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#studio .st-vrm-sw.on {
+  border-color: var(--foreground);
+}
+#studio .st-vrm-bigbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px;
+}
+#studio .st-vrm-ref {
+  flex: 0 0 26%;
+  margin: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-ref img {
+  flex: 1;
+  min-height: 0;
+  object-fit: contain;
+}
+#studio .st-vrm-artbox {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#studio .st-vrm-art {
+  position: relative;
+  background: repeating-conic-gradient(#2a2c31 0 25%, #23252a 0 50%) 0 0 / 20px 20px;
+}
+#studio .st-vrm-art img,
+#studio .st-vrm-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+#studio .st-vrm-svg {
+  touch-action: none;
+  cursor: crosshair;
+}
+#studio .st-vrm-svg.tool-select,
+#studio .st-vrm-svg.tool-erase {
+  cursor: pointer;
+}
+#studio .st-vrm-svg.tool-none {
+  cursor: default;
+}
+#studio .st-vrm-mk.hot {
+  filter: drop-shadow(0 0 6px #fff);
+}
+#studio .st-vrm-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#studio .st-vrm-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+#studio .st-vrm-note.hot {
   border-color: var(--ring);
 }
-#studio .st-vrm-images {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+#studio .st-vrm-nh {
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
-#studio .st-vrm-images figure {
-  margin: 0;
+#studio .st-vrm-num {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  color: #fff;
+  border-radius: 50%;
 }
-#studio .st-vrm-images img,
-#studio .st-vrm-ph {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
+#studio .st-vrm-nimg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+#studio .st-vrm-nimg img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
   background: var(--muted);
   border-radius: 4px;
 }
-#studio .st-vrm-images figcaption,
-#studio .st-vrm-label,
-#studio .st-vrm-job {
-  font-size: 12px;
-  color: var(--muted-foreground);
+#studio .st-vrm-nimg b {
+  color: var(--foreground);
+  font-weight: 600;
 }
 #studio .st-vrm-expr {
   display: flex;

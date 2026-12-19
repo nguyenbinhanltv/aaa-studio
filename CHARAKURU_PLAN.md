@@ -2,7 +2,7 @@
 
 Bàn giao 2026-12-19 tối, để agent khác làm tiếp. Đọc file này cùng `SESSION-STATE.md` và `AGENTS.md` trước khi sửa mã.
 
-User đã chọn: xưởng VRM native trong Studio (7 bước, xem 3D, xuất VRM, vòng agent). User nói đã được cấp phép và bảo **build local**. Chưa có văn bản phép trong repo. Repo GitHub `origin` là công khai: **không chép** mã, skill, donor hay mặt nạ biểu cảm của kit vào git, trừ khi user đưa văn bản phép gồm phân phối công khai.
+User đã chọn: xưởng VRM native trong Studio (7 bước, xem 3D, xuất VRM, vòng agent). User nói đã được cấp phép và bảo **build local**. Chưa có văn bản phép trong repo. 
 
 ## 1. Đích
 
@@ -47,7 +47,7 @@ Lát cắt C0–C5 đã chạy được trên máy này. **Chưa** đủ 7 bư�
 | `c_6omuh0o7` | HIYUKI | `step: review`, `finished: true`. Đây là avatar Studio đang dùng (`docs/assets.md`). |
 | `c_i34pcif2` | HIYUKI (copy) | `step: rig`, `finished: false`, còn `project.request.json`. Lúc xem UI từng thấy job `materials · 71%`; sau đó project đã sang `rig`. **Không** hủy job, không ghi đè, không remake khi chưa hỏi user. |
 
-Kit 2.0.0 thiếu `LICENSE` và `CONTRIBUTING.md`. `node tools/studio/charakuru-check.mjs` báo 298/300 file khớp.
+`node tools/studio/charakuru-check.mjs`: lúc 22:50 ngày 2026-12-19 kit lệch manifest ở 7 file (`package.json`, các `README*`, `AGENTS.md`, `docs/expression-authoring.ja.md`, sửa lúc 19:27–19:29 cùng ngày, trước phiên C3) và thiếu `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`. Phiên C3 không ghi vào kit. `tests/studio-charakuru.mjs` giờ chỉ kiểm test không làm kit đổi thêm.
 
 ## 4. Việc còn lại, theo thứ tự
 
@@ -55,19 +55,19 @@ Mỗi vòng: sửa file của mình, `npx tsc --noEmit`, `node tools/test/docs.m
 
 Studio v2 vẫn dừng trước L4. Việc tiếp theo của Studio v2 **không** phải plan này; đừng xen vào trừ khi user bảo.
 
-### C3 · Bước sớm còn thiếu
+### C3 · Bước sớm · XONG (2026-12-19 đêm, chưa commit)
 
-API kit đã mount (`server-early.mjs`). UI mới chỉ có: đặc điểm, tải ảnh nguồn, lưới 8 ảnh (xem), nút nhờ `images` / `models` / `materials` / `image-fix` / `regenerate`.
+Đã làm:
 
-Còn thiếu so với app kit:
+- Dải 7 bước bấm được (bước đã qua). Bước cũ, nhân vật hoàn thành, và khi agent làm (`lock`/`run`): chỉ đọc, ẩn nút nhờ. 409 `locked`/`busy` → toast tiếng Việt.
+- Nguồn: thả/chọn ảnh, đặc điểm tự lưu.
+- Ảnh: tấm ảnh nguồn + 8 ảnh; phóng to một ảnh; dấu bút/khoanh/mũi tên/ghi chú/xóa, 3 màu, làm lại cả ảnh, đặt cạnh ảnh nguồn; ghi chú đánh số; tự lưu `marks`; PNG có dấu `PUT .../early/overlay/<key>`. Esc về tấm ảnh (`studio.ts` gọi `tool.escape()`).
+- Mesh: ứng viên đầu/thân (khối xám, khung dây, xoay), số liệu; nhờ `materials`, `regenerate {part}`.
+- Tỷ lệ: bản lắp ráp đặt theo `placements`, bấm chọn đầu/thân, ô số chiều cao/cỡ/lệch, tự lưu `proportion`; ảnh ba mặt sau mô hình khi nhìn thẳng, tự lưu `threeView` (ghi `base` lần đầu).
+- File mới: `src/studio/vrm/early.ts` (công thức tỷ lệ), `marks.ts`, `parts.ts`, `models.ts` (đọc FBX bằng `FBXLoader` của three), `fbx-settings.ts` (đọc trục/đơn vị FBX nhị phân, vì FBXLoader của three không trả trục). `view.ts` thêm `showObject`, `frameShown`, `pick`, `onFrame`.
+- Kiểm: `tests/studio-charakuru.mjs` thêm dải bước, tải ảnh nguồn qua trang, tự lưu đặc điểm. `work/vrm-c3/early-e2e.mjs` (gitignored) chép `c_i34pcif2` sang thư mục tạm, `remake` về `proportion` rồi `images`, kiểm chỉnh cỡ đầu lưu vào `placements`, chiều cao đổi theo, ảnh ba mặt vẽ ra, 2 dấu + ghi chú lưu, PNG overlay có, Esc. Lần chạy đủ đã qua; ảnh chụp ở `work/vrm-c3/shots/`.
 
-- Đánh dấu sửa trên 8 ảnh (`marks`, overlay `PUT .../early/overlay/<key>`).
-- Ứng viên mesh đầu/thân, chọn ứng viên, xem assembled.
-- Chỉnh tỷ lệ (`proportion`, `threeView`) bằng slider, autosave `PATCH .../early`.
-- Khóa ghi khi job đang chạy (API trả 409 `locked`; UI chưa hiện rõ).
-- Bấm từng bước trên dải 7 bước để xem lại bước cũ (hiện chỉ tô bước hiện tại).
-
-Tham khảo màn kit: `D:\METAGRIT\charakuru\public\app\` — **đọc để biết hành vi**, viết lại bằng `h()` / `button` / `field`, không port HTML string.
+Chưa làm so với app kit: thước chiều cao, hai khung trực giao trước/bên riêng, gizmo kéo phần trên mô hình (đang dùng ô số), ảnh nguồn nhỏ ở góc bước Tỷ lệ, vai/đáy quần trong số đo.
 
 ### C4 · Bước muộn còn thiếu
 
@@ -79,8 +79,8 @@ Còn thiếu:
 - Gaze `PATCH .../gaze`.
 - Metadata VRM `PATCH .../info`.
 - Đăng ký VRMA mới (`POST /api/motions`).
-- T-pose / dừng chuyển động (`view.stopMotion` đã có, UI chưa gọi).
-- Panel nhân vật hoàn thành vẫn hiện form nguồn + 8 ảnh; nên chuyển sang màn chạy thử.
+- T-pose (nút **Dừng** chuyển động đã có từ C3).
+- ~~Panel nhân vật hoàn thành hiện form nguồn~~: xong ở C3, nhân vật hoàn thành mở bước Chạy thử.
 
 Xem HIYUKI: MToon qua three-vrm. Chưa có helper xương / lò xo trên viewport.
 
@@ -90,9 +90,8 @@ Xem HIYUKI: MToon qua three-vrm. Chưa có helper xương / lò xo trên viewpor
 
 Còn thiếu:
 
-- Hiện dòng tiến độ agent (`progress.line`), không chỉ `kind · stage · %`.
-- Làm lại từ bước (`POST /api/characters/:id/remake`).
-- Khóa nút ghi khi đang làm; 409 hiện toast tiếng Việt.
+- ~~Dòng tiến độ agent (`job.line`)~~, ~~khóa nút ghi khi đang làm, 409 toast tiếng Việt~~: xong ở C3.
+- Làm lại từ bước (`POST /api/characters/:id/remake`): chưa có nút (bước cũ đang chỉ đọc).
 - Request `free` chưa gửi ảnh màn hình (`PUT .../attachment`).
 - Lời nhờ phải giữ origin Studio (`http://127.0.0.1:<cổng>`). Agent `begin` tìm app qua `/api/app`. Không bảo user bật cổng 8766.
 
@@ -124,7 +123,7 @@ Khi xưởng native đủ dùng: gỡ plugin start/stop kit, sửa `studio-guard
 
 - Engine không vào `dist/`. Hàng cây VRM đã bọc `import.meta.env.DEV`. Plugin Vite chỉ chạy dev/preview.
 - `studio.ts` import tĩnh `charakuru.ts` → `vrm/workspace.ts` → `view.ts` → `@pixiv/three-vrm`. First-load Studio vẫn kéo three-vrm. Nên `import()` động khi mở hàng Charakuru; `?qa` không được tải chunk này.
-- `view.dispose()` chưa `forceContextLoss()` như `src/studio/vfx/viewport.ts`.
+- ~~`view.dispose()` chưa `forceContextLoss()`~~: xong ở C3.
 - Docs: `docs/studio.md` mục Charakuru. Có thể thêm `docs/vrm.md` nếu UI 7 bước đã đủ dài.
 - Phụ thuộc `D:\METAGRIT\charakuru` giữ nguyên trên máy local. Không vendor kit vào repo khi chưa có phép phân phối công khai.
 

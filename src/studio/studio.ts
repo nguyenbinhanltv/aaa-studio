@@ -591,7 +591,9 @@ export function mount(host: StudioHost) {
         if (notes.writing) notes.close();
         else if (guide.shown) guide.close();
         else if (tree.clear()) return;
-        else if (tool.shown) choose(item);
+        else if (tool.shown) {
+          if (!tool.escape()) choose(item);
+        }
         else if (open) show("");
         // Nothing open: the focus goes back to the stage.
         else (document.activeElement as HTMLElement | null)?.blur?.();

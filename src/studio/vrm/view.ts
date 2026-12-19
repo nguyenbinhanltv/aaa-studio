@@ -1,4 +1,5 @@
-// Second WebGL view for the VRM workshop: MToon avatar, orbit, optional VRMA.
+// Second WebGL view for the VRM workshop: MToon avatar, orbit, optional VRMA; also any other model of the early
+// steps (mesh candidates, the assembled parts) through showObject.
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -12,6 +13,16 @@ export interface VrmView {
   stopMotion(): void;
   setExpression(name: string, value: number): void;
   expressions(): string[];
+  /** Show a model of the early steps instead of the VRM (null clears it). The view owns it until cleared. */
+  showObject(obj: T.Object3D | null): void;
+  /** Point the camera at what is shown: from the front, from the character's right, or keep the angle. */
+  frameShown(side?: "front" | "side" | "keep"): void;
+  /** The meshes under the pointer, nearest first. */
+  pick(e: PointerEvent | MouseEvent, root: T.Object3D): T.Intersection[];
+  /** Called every frame with the elapsed seconds. */
+  onFrame(fn: ((dt: number) => void) | null): void;
+  readonly scene: T.Scene;
+  readonly camera: T.PerspectiveCamera;
   resize(): void;
   dispose(): void;
 }
@@ -43,6 +54,8 @@ export function vrmView(host: HTMLElement): VrmView {
   loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
   let vrm: VRM | null = null;
+  let shown: T.Object3D | null = null;
+  let tick: ((dt: number) => void) | null = null;
   let mixer: T.AnimationMixer | null = null;
   let raf = 0;
   const clock = new T.Clock();
@@ -53,6 +66,7 @@ export function vrmView(host: HTMLElement): VrmView {
     controls.update();
     mixer?.update(dt);
     vrm?.update(dt);
+    tick?.(dt);
     gl.render(scene, camera);
   }
 
@@ -64,7 +78,28 @@ export function vrmView(host: HTMLElement): VrmView {
     camera.updateProjectionMatrix();
   }
 
+  function frameBox(box: T.Box3, side: "front" | "side" | "keep") {
+    if (box.isEmpty()) return;
+    const size = box.getSize(new T.Vector3());
+    const mid = box.getCenter(new T.Vector3());
+    const fov = (camera.fov * Math.PI) / 180;
+    const dist = (Math.max(size.y, Math.max(size.x, size.z) / Math.max(camera.aspect, 0.2)) * 1.2) / (2 * Math.tan(fov / 2));
+    const dir = side === "front" ? new T.Vector3(0, 0, 1) : side === "side" ? new T.Vector3(-1, 0, 0) : camera.position.clone().sub(controls.target).normalize();
+    controls.target.copy(mid);
+    camera.position.copy(mid).addScaledVector(dir, Math.max(0.6, dist));
+    camera.near = Math.max(0.005, dist / 200);
+    camera.far = dist * 40;
+    camera.updateProjectionMatrix();
+  }
+
+  function clearShown() {
+    if (!shown) return;
+    scene.remove(shown);
+    shown = null;
+  }
+
   function clearModel() {
+    clearShown();
     mixer?.stopAllAction();
     mixer = null;
     if (vrm) {
@@ -81,6 +116,8 @@ export function vrmView(host: HTMLElement): VrmView {
 
   return {
     canvas,
+    scene,
+    camera,
     async loadVrm(url: string) {
       clearModel();
       const gltf = await loader.loadAsync(url);
@@ -89,13 +126,7 @@ export function vrmView(host: HTMLElement): VrmView {
       VRMUtils.rotateVRM0(next);
       vrm = next;
       scene.add(vrm.scene);
-      const box = new T.Box3().setFromObject(vrm.scene);
-      const size = box.getSize(new T.Vector3());
-      const mid = box.getCenter(new T.Vector3());
-      const fov = (camera.fov * Math.PI) / 180;
-      const dist = (Math.max(size.y, size.x / Math.max(camera.aspect, 0.2)) * 1.2) / (2 * Math.tan(fov / 2));
-      controls.target.copy(mid);
-      camera.position.set(mid.x, mid.y, mid.z + Math.max(2.2, dist));
+      frameBox(new T.Box3().setFromObject(vrm.scene), "front");
       mixer = new T.AnimationMixer(vrm.scene);
     },
     async playVrma(url: string) {
@@ -115,13 +146,38 @@ export function vrmView(host: HTMLElement): VrmView {
     expressions() {
       return vrm?.expressionManager ? Object.keys(vrm.expressionManager.expressionMap) : [];
     },
+    showObject(obj: T.Object3D | null) {
+      clearModel();
+      if (!obj) return;
+      shown = obj;
+      scene.add(obj);
+      frameBox(new T.Box3().setFromObject(obj), "front");
+    },
+    frameShown(side = "keep") {
+      const o = shown ?? vrm?.scene;
+      if (o) frameBox(new T.Box3().setFromObject(o), side);
+    },
+    pick(e: PointerEvent | MouseEvent, root: T.Object3D) {
+      const r = canvas.getBoundingClientRect();
+      const ndc = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      const ray = new T.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      return ray.intersectObject(root, true).filter((x) => (x.object as T.Mesh).isMesh && !x.object.userData.wire);
+    },
+    onFrame(fn) {
+      tick = fn;
+    },
     resize,
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      tick = null;
       clearModel();
       controls.dispose();
+      floor.geometry.dispose();
+      (floor.material as T.Material).dispose();
       gl.dispose();
+      gl.forceContextLoss();
       canvas.remove();
     },
   };

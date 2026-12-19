@@ -159,7 +159,13 @@ Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakur
 - **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "C:/Users/PC/AppData/Roaming/Charakuru"}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này. Nếu thư mục `data` không có nhân vật, Studio dùng `%APPDATA%\Charakuru`. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
 - **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện bên phải cây.
   - **Nhân vật mới**, đổi tên, nhân bản, xóa (vào `.trash` của kit).
-  - Ảnh nguồn, 8 ảnh, xuất VRM / `.charakit` khi đã có model.
+  - **Dải 7 bước** (Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử): bấm bước đã qua để xem lại. Bước cũ, nhân vật đã hoàn thành, và mọi bước khi agent đang làm là **chỉ đọc**; nút nhờ chỉ hiện ở bước hiện tại. Lỗi `locked` (agent đang làm) báo bằng tiếng Việt.
+  - **Nguồn:** thả hoặc chọn ảnh nguồn; **Đặc điểm giữ lại** tự lưu.
+  - **Ảnh:** ảnh nguồn và 8 ảnh trên một tấm. Bấm một ảnh để phóng to và đánh dấu: chọn, bút, khoanh, mũi tên, ghi chú, xóa dấu, 3 màu, **Làm lại cả ảnh**, **Đặt cạnh ảnh nguồn**. Mỗi dấu có số và một ô ghi chú bên phải. Dấu tự lưu (`marks`); ảnh có dấu được gửi thành PNG cho agent (`work/marks/<ảnh>.png` trong thư mục nhân vật). Có dấu thì nút là **Nhờ sửa ảnh (n)**, không thì **Nhờ dựng mesh** (cần đủ 8 ảnh). Esc trên ảnh phóng to về tấm ảnh.
+  - **Mesh:** ứng viên đầu hoặc thân, khối xám, khung dây, xoay chậm, số đỉnh / tam giác / vật liệu. **Nhờ tách UV và lắp**, **Nhờ dựng lại đầu / thân**.
+  - **Tỷ lệ:** đầu, tóc và thân đã lắp, đặt theo `placements`. Bấm đầu hoặc thân trên mô hình để chọn phần; ô số cho chiều cao, cỡ, lệch trái/phải, trước/sau, lên/xuống; **Về mặc định**. Ảnh ba mặt hiện sau mô hình khi nhìn thẳng (**Nhìn trước**, **Nhìn bên**), có độ đậm, cỡ, chân, lệch. Mọi giá trị tự lưu (`proportion`, `threeView`).
+  - Rig, Biểu cảm, Chạy thử: xem VRM, bấm biểu cảm, phát VRMA, dừng; xuất VRM / `.charakit`.
+  - Mesh FBX của kit đọc bằng `FBXLoader` của three cộng bộ đọc trục FBX riêng (`src/studio/vrm/fbx-settings.ts`, `models.ts`).
   - Nút nhờ việc copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit**, dán lời nhờ. Lời nhờ ghi địa chỉ Studio (`http://127.0.0.1:<cổng Studio>`), không cần bật app riêng của kit.
   - **Thư mục dữ liệu**, **✕**, **Esc** hoặc chọn mục khác: về sân khấu.
 - Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig. Không chạy Tripo khi chưa được duyệt.

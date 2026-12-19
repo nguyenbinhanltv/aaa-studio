@@ -1,4 +1,6 @@
 // Browser client for the VRM workshop API mounted by tools/vite-vrm.ts.
+import type { Marks, Proportion, ThreeView } from "./early";
+import type { PartFile, Placement } from "./models";
 
 export class VrmError extends Error {
   code: string;
@@ -23,7 +25,7 @@ export interface CharacterSummary {
   finished: boolean;
   updatedAt: string;
   thumb?: { kind: string; url: string | null };
-  job?: { id: string; kind: string; stage: string; progress?: number } | null;
+  job?: { id: string; kind: string; stage: string; to?: string | null; line?: string | null; progress?: number | null; error?: { message?: string } | null } | null;
   error?: string;
 }
 
@@ -37,12 +39,18 @@ export interface CharacterDetail extends CharacterSummary {
 
 export interface EarlyView {
   id: string;
+  updatedAt: string | null;
   source: { url: string; width: number | null; height: number | null } | null;
   features: string;
   images: Record<string, { url: string; width: number; height: number; id: string } | null>;
-  assembled: { role: string; url: string }[];
-  placements: Record<string, unknown>;
-  proportion?: { headScale: number; bodyScale: number; headOff: { x: number; y: number; z: number }; bodyOff: { x: number; y: number; z: number } };
+  marks: Marks;
+  threeViews: Record<string, { url: string }>;
+  threeView: ThreeView;
+  production: { phase: string; selected: Record<string, string> } | null;
+  candidates: { head: (PartFile & { id: string; name: string }) | null; body: (PartFile & { id: string; name: string }) | null } | null;
+  assembled: (PartFile & { role: string })[];
+  placements: Record<string, Placement | null>;
+  proportion: Proportion;
 }
 
 const headers = (json = false): HeadersInit => ({
@@ -87,9 +95,11 @@ export const vrmApi = {
   remove: (id: string) => call("DELETE", "/api/characters/" + encodeURIComponent(id)),
   duplicate: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/duplicate") as Promise<CharacterSummary>,
   early: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id) + "/early") as Promise<EarlyView>,
-  patchEarly: (id: string, patch: Record<string, unknown>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/early", patch),
+  patchEarly: (id: string, patch: Record<string, unknown>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/early", patch) as Promise<EarlyView>,
   putSource: (id: string, file: Blob) =>
-    fetch("/api/characters/" + encodeURIComponent(id) + "/early/source", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
+    fetch("/api/characters/" + encodeURIComponent(id) + "/early/source", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse) as Promise<EarlyView>,
+  putOverlay: (id: string, key: string, png: Blob) =>
+    fetch("/api/characters/" + encodeURIComponent(id) + "/early/overlay/" + encodeURIComponent(key), { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
   motions: () => call("GET", "/api/motions") as Promise<{ id: string; name: string; url: string }[]>,
   previewRequest: (characterId: string, kind: string, input: Record<string, unknown> = {}) =>
     call("POST", "/api/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
