@@ -1,6 +1,6 @@
 // Studio v2: the test arenas and the four workshops (STUDIO_PLAN_V2.md section 7), on a build, headless and muted.
-//   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1). Later loops add
-//                                                            character (A2), inspect (A3), skill (A4), qa (A5).
+//   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2).
+//                                                            Later loops add inspect (A3), skill (A4), qa (A5).
 //   BASE=<buildDir of the commit before>   arena also compares the w:eclipse stand picture with that build's
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
@@ -12,15 +12,24 @@
 // nothing while typing in a field or while the Phòng tập has the controls. The old names: __studio.backdrop("studio")
 // opens the grid on its light ground, "arena" the old arena; a cutscene runs in the old arena and gives the arena back.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
+//
+// Part character (A2): the book holds the five characters of the plan and HIYUKI, `needsRin` as XIAO_ONLY says; the joints
+// on stage match tools/studio/budgets.json (Rin 183, Qingxiao 160, HIYUKI 138) and, when it exists, the asset manifest.
+// Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
+// link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
+// blendshape slider make 0 childList records in the inspector. /studio?item=qing shows Qingxiao in the Character workspace
+// and never asks for Rin04. public/assets/dummy.glb opened through the file field: a local entry with the manifest's
+// triangle count and no request for that path; after "Bỏ", the renderer's geometries and textures are back where they were.
+// package.json has no Spine.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const usage = 'node tests/studio-workshops.mjs <buildDir> [arena]'
+const usage = 'node tests/studio-workshops.mjs <buildDir> [arena] [character]'
 const outDir = buildDir(usage, true)
-const PARTS = { arena }
+const PARTS = { arena, character }
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p + '; usage: ' + usage); process.exit(2) }
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
@@ -222,6 +231,164 @@ async function arena() {
     assert(r.eclipse.changed <= 0.02, 'w:eclipse on the stand changed: ' + JSON.stringify(r.eclipse))
   }
   console.log('arena', JSON.stringify(r))
+}
+
+// ---- Part character (Studio v2 A2) ----
+async function character() {
+  const r = (report.character = {})
+  const budgets = JSON.parse(fs.readFileSync('tools/studio/budgets.json', 'utf8')).assets
+  const manifestPath = 'work/studio/asset-manifest.json'
+  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
+  const { readGlb } = await import('../tools/studio/manifest.mjs')
+  r.spineInPackage = fs.readFileSync('package.json', 'utf8').split('\n').filter((l) => /spine/i.test(l)).length
+  assert.equal(r.spineInPackage, 0, 'package.json mentions Spine')
+
+  const page = await open(base + 'studio')
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  await ev(() => window.__studio.ui.show('ws:character'))
+  await ev(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await wait(400)
+
+  // The book.
+  r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.needsRin, e.origin, e.files[0]]))
+  assert.deepEqual(r.book.map((e) => e[0]), ['rin', 'qing', 'hiyuki', 'suhsin', 'colossus', 'tacet'], 'the book')
+  assert.deepEqual(r.book.filter((e) => !e[1]).map((e) => e[0]), ['qing', 'hiyuki'], 'needsRin')
+  assert(r.book.every((e) => e[2] === 'repo'), 'origin')
+  r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
+  assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
+  // A build has no asset server: the table holds the scene's numbers.
+  assert.equal(r.panel.from, 'scene', 'the asset table of a build')
+
+  // Joints against the budgets (and the manifest), then the overlays: compiled once, no program after.
+  await ev(() => window.__studio.ui.show('tab:Rig'))
+  const lightsOf = () => ev(() => JSON.stringify(window.__studio.arena().lights))
+  const programs = () => ev(() => window.__studio.arena().programs)
+  r.rigs = {}
+  for (const [id, file] of [['rin', 'src/rin04/Rin04.glb'], ['qing', 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb'], ['hiyuki', 'public/assets/hiyuki/HIYUKI.glb']]) {
+    await ev((id) => window.__studio.choose(id), id)
+    if (id === 'hiyuki') await page.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
+    await wait(900)
+    const info = await ev(() => window.__studio.rig.info())
+    const joints = info.skeletons.map((s) => s.joints)
+    const want = budgets[file].joints
+    const inManifest = manifest?.assets.find((a) => a.path === file)?.skins.map((s) => s.joints) ?? null
+    assert(joints.includes(want), `${id}: ${joints} joints on stage, budgets.json says ${want}`)
+    if (inManifest) assert(inManifest.includes(want), `${id}: the manifest has ${inManifest}`)
+    await ev(() => window.__studio.rig.ready())
+    await wait(300)
+    const p0 = await programs(), l0 = await lightsOf()
+    const base = await ev(() => window.__studio.perf.live())
+    const steps = []
+    const step = async (label, fn) => {
+      await ev(fn)
+      await wait(250)
+      const p = await programs(), l = await lightsOf()
+      steps.push([label, p - p0])
+      assert.equal(p, p0, `${id} ${label}: ${p - p0} programs linked`)
+      assert.equal(l, l0, `${id} ${label}: the lights changed`)
+    }
+    let wire = null
+    await step('wire', () => window.__studio.rig.mode('wire'))
+    wire = await ev(() => window.__studio.perf.live())
+    const hidden = await ev(() => window.__studio.rig.added())
+    await step('weight', () => window.__studio.rig.mode('weight'))
+    await step('segment', () => window.__studio.rig.mode('segment'))
+    await step('base', () => window.__studio.rig.mode('base'))
+    await step('skeleton on', () => window.__studio.rig.skeleton(true))
+    await step('sockets on', () => window.__studio.rig.sockets(true))
+    await step('gaze on', () => window.__studio.rig.gaze(true))
+    const gaze = await ev(() => window.__studio.rig.gaze())
+    assert(gaze && Number.isFinite(gaze.off), `${id}: no gaze reading ` + JSON.stringify(gaze))
+    await step('wire again', () => window.__studio.rig.mode('wire'))
+    await step('all off', () => { window.__studio.rig.skeleton(false); window.__studio.rig.sockets(false); window.__studio.rig.gaze(false); window.__studio.rig.mode('base') })
+    await ev(() => { window.__studio.rig.skeleton(true); window.__studio.rig.mode('weight'); window.__studio.rig.reset() })
+    const added = await ev(() => window.__studio.rig.added())
+    assert.equal(added, 0, `${id}: ${added} objects left after reset()`)
+    r.rigs[id] = { joints, want, manifest: inManifest, programs: p0, steps, overlays: hidden, gaze, draws: { base: [base.calls, base.triangles], wire: [wire.calls, wire.triangles] } }
+  }
+
+  // A blendshape slider dragged: 60 input events, 0 childList records in the inspector.
+  await ev(() => window.__studio.choose('rin'))
+  await wait(900)
+  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await wait(300)
+  r.slider = await ev(async () => {
+    const box = document.querySelector('#st-inspector')
+    const d = box.querySelector('.lab-section details')
+    d.open = true
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+    const groups = [...d.querySelectorAll('.rig-group')].map((g) => g.dataset.group)
+    const input = d.querySelector('input[type=range]')
+    const records = []
+    const watch = new MutationObserver((list) => records.push(...list))
+    watch.observe(box, { childList: true, subtree: true, characterData: true, attributes: true })
+    for (let i = 0; i < 60; i++) {
+      input.value = String((i % 20) / 20)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      if (i % 6 === 5) await new Promise((f) => requestAnimationFrame(f))
+    }
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+    watch.disconnect()
+    const kinds = {}
+    for (const m of records) kinds[m.type] = (kinds[m.type] || 0) + 1
+    return { groups, shape: input.dataset.shape, kinds, out: input.nextElementSibling?.textContent }
+  })
+  assert.equal(r.slider.kinds.childList ?? 0, 0, 'childList records while a slider is dragged: ' + JSON.stringify(r.slider))
+  assert(r.slider.groups.length >= 1, 'no blendshape groups')
+  await ev(() => window.__studio.rig.reset())
+
+  // A model from this machine: dummy.glb through the file field.
+  const dummy = 'public/assets/dummy.glb'
+  const tris = readGlb(dummy).triangles
+  await ev(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await wait(400)
+  const mem = () => ev(() => { const l = window.__studio.perf.live(); return { geometries: l.geometries, textures: l.textures } })
+  r.local = { before: await mem() }
+  const asked = []
+  const onRequest = (q) => asked.push(q.url())
+  page.on('request', onRequest)
+  await page.setInputFiles('#studio input[type=file][data-local]', dummy)
+  await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
+  await wait(1200)
+  page.off('request', onRequest)
+  const m = (await ev(() => window.__studio.characters.local()))[0]
+  r.local.model = m
+  r.local.shown = await ev(() => window.__studio.state().item)
+  r.local.during = await mem()
+  r.local.requests = asked.filter((u) => u.includes('/assets/dummy.glb'))
+  assert.equal(m.entry.origin, 'local')
+  assert.equal(m.stats.triangles, tris, `local triangles ${m.stats.triangles}, the manifest reads ${tris}`)
+  assert.equal(r.local.shown, m.entry.id, 'the local model is not on stage')
+  assert.deepEqual(r.local.requests, [], 'requests for the file')
+  assert.equal((await ev(() => window.__studio.characters.list())).length, 7, 'the local entry is not in the book')
+  keep('character-local.png', await page.screenshot())
+  await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
+  await wait(1200)
+  r.local.after = await mem()
+  r.local.left = await ev(() => [window.__studio.characters.local().length, window.__studio.state().item, !!document.querySelector('#studio .st-item[data-item^="local:"]')])
+  assert.deepEqual(r.local.after, r.local.before, 'GPU memory after Bỏ')
+  assert.deepEqual(r.local.left, [0, 'rin', false], 'after Bỏ')
+  await page.close()
+
+  // Qingxiao alone: no Rin04 asked for.
+  const q = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  q.on('pageerror', (e) => errors.push('?item=qing ' + e.message))
+  const urls = []
+  q.on('request', (x) => urls.push(x.url()))
+  await q.goto(base + 'studio?item=qing')
+  await q.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await q.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 60000 })
+  await q.evaluate(() => window.__studio.ui.show('ws:character'))
+  await q.evaluate(() => window.__studio.ui.show('tab:Rig'))
+  await q.waitForTimeout(900)
+  r.qingOnly = await q.evaluate(() => ({ item: window.__studio.state().item, ws: document.documentElement.dataset.studioWs, entry: window.__studio.characters.entry()?.id, joints: window.__studio.rig.info().skeletons.map((s) => s.joints) }))
+  r.qingOnly.rin = urls.filter((u) => /Rin04/i.test(u))
+  assert.deepEqual([r.qingOnly.item, r.qingOnly.ws, r.qingOnly.entry], ['qing', 'character', 'qing'], '?item=qing ' + JSON.stringify(r.qingOnly))
+  assert(r.qingOnly.joints.includes(160), '?item=qing joints ' + r.qingOnly.joints)
+  assert.deepEqual(r.qingOnly.rin, [], '?item=qing asked for Rin04')
+  await q.close()
+  console.log('character', JSON.stringify(r))
 }
 
 try {
