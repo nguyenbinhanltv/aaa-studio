@@ -21,7 +21,7 @@ export function buildDir(usage, required = false) {
   return dir || 'dist'
 }
 
-const ui = (page) => page.evaluate(() => !!(window.__studio && window.__studio.ui))
+const ui = (page) => page.evaluate(() => typeof window.__studio?.ui?.show === 'function') // L3a: __studio.ui may hold only kit() until L1
 
 export async function show(page, name) {
   if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)

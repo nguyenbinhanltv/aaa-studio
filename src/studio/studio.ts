@@ -1220,6 +1220,7 @@ export function mount(host: StudioHost) {
       measure,
       charakuru: tool,
       practice: practiceApi,
+      ui: { kit: () => import("./ui/kit").then((m) => m.kit()) }, // L3a: the component kit page, its own chunk; L1 adds show/list
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({

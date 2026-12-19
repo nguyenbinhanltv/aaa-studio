@@ -45,5 +45,6 @@ run node tools/studio/load-budget.mjs "$DIST"
 run node tests/studio-ui.mjs "$DIST" baseline
 run node tests/studio-ui.mjs "$DIST" keys
 run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
+run node tests/studio-kit.mjs "$DIST"
 run node tools/studio/warm-audit.mjs
 finish

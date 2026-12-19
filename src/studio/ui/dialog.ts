@@ -1,0 +1,92 @@
+// Studio v2 L3a: Dialog, Alert Dialog and Sheet in the look of shadcn/ui, behaving as the Radix primitives and the
+// WAI-ARIA dialog pattern (MIT, LICENSES/shadcn-ui.txt):
+//   role=dialog (alertdialog for kind "alert"), aria-modal, named by its title, described by its description;
+//   on open, focus goes to the first control (Cancel in an alert) and the rest of the page is made inert;
+//   Tab and Shift+Tab cycle inside; Esc closes (top layer only); focus returns to the element that had it.
+//   A press on the overlay closes a dialog or a sheet, not an alert. Dialogs stack: an alert over a sheet.
+// Replaces prompt() and confirm() in loop L3b. Classes passed in `className` stay on the content element, so tests
+// that look for `.st-note` or `.st-guide` keep working when those move here.
+import { h, layer, portal, tabbables, uid } from "./dom";
+import { glyph } from "./bits";
+
+export interface DialogOptions {
+  title: string;
+  description?: string;
+  body?: Node | Node[];
+  footer?: Node | Node[];
+  kind?: "dialog" | "alert" | "sheet";
+  side?: "right" | "left" | "top" | "bottom";
+  className?: string;
+  /** The close (X) button, on by default except in an alert. */
+  closeButton?: boolean;
+  onClose?: () => void;
+}
+
+export function dialog(o: DialogOptions) {
+  const kind = o.kind ?? "dialog";
+  const titleId = uid("dlg-title"),
+    descId = o.description ? uid("dlg-desc") : undefined;
+  const close = () => api.close();
+  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": "Đóng", on: { click: close } }, glyph("close")) : null;
+  const content = h(
+    "div",
+    {
+      class: `ui-dialog ${kind === "sheet" ? "ui-sheet" : ""} ${o.className ?? ""}`.trim(),
+      role: kind === "alert" ? "alertdialog" : "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": titleId,
+      "aria-describedby": descId,
+      tabIndex: -1,
+      data: { side: kind === "sheet" ? (o.side ?? "right") : undefined, state: "open" },
+    },
+    h("div", { class: "ui-dialog-header" }, h("h2", { class: "ui-dialog-title", id: titleId }, o.title), o.description && h("p", { class: "ui-dialog-desc", id: descId }, o.description)),
+    o.body && h("div", { class: "ui-dialog-body" }, o.body),
+    o.footer && h("div", { class: "ui-dialog-footer" }, o.footer),
+    x,
+  );
+  const overlay = h("div", { class: "ui-overlay", data: { state: "open" }, on: { click: () => kind !== "alert" && close() } });
+  const root = h("div", { class: "ui-dialog-layer" }, overlay, content);
+  content.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const list = tabbables(content);
+    if (!list.length) return e.preventDefault();
+    const i = list.indexOf(document.activeElement as HTMLElement);
+    const to = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : i === list.length - 1 || i < 0 ? 0 : i + 1;
+    e.preventDefault();
+    list[to].focus();
+  });
+
+  let opener: HTMLElement | null = null,
+    pop: (() => void) | null = null,
+    muted: Element[] = [];
+  const api = {
+    root,
+    content,
+    get opened() {
+      return !!pop;
+    },
+    open() {
+      if (pop) return;
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const host = portal();
+      host.append(root);
+      // Everything else becomes inert: the page beside the portal, and earlier layers inside it.
+      muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert"));
+      for (const e of muted) e.setAttribute("inert", "");
+      pop = layer({ el: content, dismiss: close });
+      const first = kind === "alert" ? content.querySelector<HTMLElement>("[data-cancel]") : null;
+      (first ?? tabbables(content).find((e) => e !== x) ?? x ?? content).focus();
+    },
+    close() {
+      if (!pop) return;
+      pop();
+      pop = null;
+      for (const e of muted) e.removeAttribute("inert");
+      muted = [];
+      root.remove();
+      if (opener?.isConnected) opener.focus();
+      o.onClose?.();
+    },
+  };
+  return api;
+}
