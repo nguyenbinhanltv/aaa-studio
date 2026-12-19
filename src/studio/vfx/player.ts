@@ -243,6 +243,7 @@ export function studioVfx(host: VfxHost) {
   /** Take the active own-clip source off the stage. */
   function leave() {
     if (!active) return;
+    active.transport?.(time, 0);
     if (own(active) && active.stage === "scene") active.root?.removeFromParent();
     active = null;
     shown = -1;
@@ -267,6 +268,8 @@ export function studioVfx(host: VfxHost) {
     state0.cancelAt = s.cancelAt ?? Math.min(state0.cancelAt || Math.floor(s.frames / 3), s.frames - 1);
     draw(0);
     host.timeline()?.pick(s.id);
+    // Compile and synthesize before starting the real-time soundtrack clock.
+    if (s.transport) wall = performance.now();
     drawHead();
     drawList();
   }
@@ -410,13 +413,15 @@ export function studioVfx(host: VfxHost) {
     tick(raw: number, fixed = false) {
       refresh();
       const now = performance.now(),
-        real = wall ? Math.min(1 / 24, (now - wall) / 1000) : 0;
+        real = wall ? (now - wall) / 1000 : 0;
       wall = now;
       if (!own(active) || !active) return;
       // A room runs on its own clock: the game under it stands still. Fixed steps (the replay check) step it too.
-      if (shell.room && active.stage === "room" && !fixed) raw = real * roomRate;
+      if (shell.room && active.stage === "room" && !fixed)
+        raw = active.transport ? (document.hidden ? 0 : real * roomRate) : Math.min(1 / 24, real) * roomRate;
       if (raw > 0) time = (time + raw) % (active.frames / active.fps);
       draw(Math.min(active.frames - 1, Math.floor(time * active.fps + 1e-6)));
+      active.transport?.(time, fixed || document.hidden ? 0 : roomRate);
     },
     /** For the timeline (studio.ts): the own-clip source playing, as the fighter's clip would be. */
     now() {
@@ -432,6 +437,7 @@ export function studioVfx(host: VfxHost) {
     play(name: string) {
       release();
       if (active && own(active) && active.id === name) {
+        if (active.transport) wall = performance.now();
         time = 0;
         shown = -1;
         draw(0);
@@ -456,7 +462,13 @@ export function studioVfx(host: VfxHost) {
     /** The timeline's rate while a room is open; undefined otherwise (the game's own rate applies). */
     rate(r?: number) {
       if (!shell.room) return undefined;
-      if (r !== undefined) roomRate = r;
+      if (r !== undefined) {
+        if (active?.transport && roomRate !== r) {
+          wall = performance.now();
+          if (!r) active.transport(time, 0);
+        }
+        roomRate = r;
+      }
       return roomRate;
     },
     /** The canvas showing: a room's while one is open (notes and the replay check read it). */

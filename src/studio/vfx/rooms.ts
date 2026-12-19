@@ -2,6 +2,7 @@
 // and the loader of each room that runs in the Studio. Loaded with import() when a room is first asked for, so the
 // Studio carries none of this, nor src/vfxlib/, until then.
 import type { LabHost } from "./labhost";
+import { casts } from "./casts";
 
 export interface RoomInfo {
   id: string;
@@ -25,10 +26,16 @@ export const ROOMS: RoomInfo[] = [
   row("trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark", "V8", true),
   row("koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation", "V8", true),
   row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9"),
+  ...casts.map(c => row(c.id, c.duration + "s", c.title, "3D · SFX · 360°", "VFX", true)),
 ];
 
 /** The room's factory; each room module is its own chunk. */
 export async function room(id: string): Promise<() => LabHost> {
+  const cast = casts.find(c => c.id === id);
+  if (cast) {
+    const { castRoom } = await import("./rooms/cast");
+    return () => castRoom(cast);
+  }
   switch (id) {
     case "eclipse":
       return (await import("./rooms/eclipse")).eclipseRoom;

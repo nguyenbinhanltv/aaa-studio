@@ -225,6 +225,11 @@ export class CombatAudioEngine {
     context.createMediaElementSource(element).connect(this.sfxBus!)
   }
 
+  connectStudioSfx(node: AudioNode) {
+    this.prepare()
+    node.connect(this.sfxBus!)
+  }
+
   get isMuted(): boolean {
     return this.mix.muted
   }

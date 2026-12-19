@@ -45,6 +45,8 @@ import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
+import { casts } from "./vfx/casts";
+import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
 import { button } from "./ui/button";
@@ -414,11 +416,14 @@ export function mount(host: StudioHost) {
   sh.section(tree.root, ["character", "animation", "vfx", "arena"]);
   const anim = sh.section(paneOf("Hoạt ảnh"), ["animation"]);
   const fx = sh.section(paneOf("VFX"), ["vfx"]);
+  const castList = () => h("div", { class: "chips vx-casts" },
+    ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
   sh.section(
     h(
       "section",
       { class: "sh-panel sh-empty", data: { pane: "Thư viện VFX" } },
-      h("p", null, "Thư viện VFX chưa có danh sách ở đây. Các vòng V2 đến V4 sẽ thêm ô tìm, bộ lọc và danh sách Phòng thử."),
+      h("p", null, "VFX 3D · SFX · Camera 360°"),
+      castList(),
       button({ variant: "bare", cmd: "ws.show", args: "vfx" }, "Về Kỹ năng VFX"),
     ),
     ["library"],
@@ -771,6 +776,7 @@ export function mount(host: StudioHost) {
     fill: host.fill,
   };
   function runFx(f: Fx) {
+    if (casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
     const again = looped === f;
     drop();
     if (again) looped = f;
@@ -901,6 +907,7 @@ export function mount(host: StudioHost) {
     watch: (s) => perf.watch(s),
   });
   fx.prepend(vfx.root);
+  fx.prepend(castList());
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -1149,6 +1156,7 @@ export function mount(host: StudioHost) {
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
+    if (id !== "vfx" && casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1336,6 +1344,16 @@ export function mount(host: StudioHost) {
         drawFx();
       },
     },
+    ...casts.map((c): Command => ({
+      id: "vfx.cast." + c.id, title: c.title, group: "VFX",
+      async run() {
+        unlockCastAudio();
+        setWorkspace("vfx");
+        await vfx?.api.open(c.id);
+        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
+      },
+    })),
+    { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && setArena(b) },

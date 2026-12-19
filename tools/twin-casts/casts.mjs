@@ -223,5 +223,14 @@ export function create(renderer){
    renderer.setRenderTarget(target);renderer.render(scene,camera)
    renderer.setRenderTarget(null);renderer.render(screen,camera)
  }
- return {render,settings,original,camera,scene}
+ function dispose(){
+   scene.traverse(o=>{
+     o.geometry?.dispose()
+     o.material?.dispose()
+     if(o.isInstancedMesh)o.dispose()
+   })
+   screen.material.dispose()
+   target.dispose()
+ }
+ return {render,settings,original,camera,scene,dispose}
 }

@@ -51,6 +51,8 @@ export interface EffectSource {
   /** After warm, playing links no new shader program. */
   warm(gl: T.WebGLRenderer, camera: T.Camera, scene: T.Scene): Promise<void>;
   seek(frame: number, state: SeekState): void;
+  /** Sync an optional soundtrack with the continuous room clock, including pauses. */
+  transport?(seconds: number, rate: number): void;
   /** The frame it is on, for live sources that keep their own clock. */
   at?(): number | undefined;
   dispose(): void;
