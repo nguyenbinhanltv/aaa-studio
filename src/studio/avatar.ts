@@ -242,6 +242,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     },
     tick(dt: number) {
       if (!holder.visible || !mixer) return;
+      if (playing === KATANA_CLIP && dt === 0) skillAudio.pause();
       // The first rAF after GLB loading or shader compilation can include the entire
       // setup stall. Never jump over the opening pose and first slash on that tick.
       if (playing === KATANA_CLIP && actions.get(playing)!.action.time < 0.3 && dt > 0.1)

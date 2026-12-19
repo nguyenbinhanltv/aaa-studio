@@ -15,7 +15,9 @@ Use the [project configuration example](../../../docs/aivisspeech-mcp-plan.md) w
 
 Remove only the local `[mcp_servers.aivis_local]` table to disable the bridge. The editor remains independent.
 
-HIYUKI uses Kohaku ノーマル (1878365376) for 「凍れ。」 in the offline iai preview. Keep the selected WAV and JSON in `work/voice/hiyuki/ue_katana_iai/freeze/`. Rebuild the 48 kHz mix with FFmpeg on PATH. Both commands accept the same optional output directory.
+HIYUKI uses Kohaku ノーマル (1878365376) for 「凍れ。」 in the Studio iai clip and its preview. The runtime asset `src/studio/hiyuki-katana/kohaku-freeze.wav` is the selected local AivisSpeech take `1878365376-bca64f4b4d81` (Kohaku 1.1.0). Only this line is packaged. The clip loads it on first use and skips 7,563 samples at 44.1 kHz to put the first audible sample on frame 128. The dry centre gain matches the preview before the game's master and SFX controls. Run `node tests/hiyuki-kohaku.mjs` to verify the take and playback in muted Chrome.
+
+Keep the source WAV and JSON in `work/voice/hiyuki/ue_katana_iai/freeze/`. Rebuild the 48 kHz offline mix with FFmpeg on PATH. Both commands accept the same optional output directory.
 
 ```powershell
 node tools/audio/hiyuki-katana.mjs

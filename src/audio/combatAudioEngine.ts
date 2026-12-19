@@ -1,7 +1,6 @@
 // Combat audio engine.
 //
-// Sound effects only, always synthesized (sfxSynth.ts, in a worker while the
-// game loads). There is no music, and no audio file is ever fetched.
+// The effects are synthesized. Studio clips can also supply decoded dialogue.
 import {
   ALL_COMBAT_AUDIO_SLOTS,
   COMBAT_AUDIO_SLOTS,
@@ -373,6 +372,12 @@ export class CombatAudioEngine {
     return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1)
   }
 
+  /** Dry dialogue follows the SFX and master controls, with its own single voice. */
+  playDialogue(buffer: AudioBuffer, gain: number, offset: number): AudioVoiceHandle {
+    if (!this.live || this.mix.muted || !this.ctx || offset >= buffer.duration) return SILENT_VOICE
+    return this.scheduleVoice('dialogue', buffer, 1, gain, 1, 'sfx', 0, offset)
+  }
+
   private scheduleVoice(
     key: string,
     buffer: AudioBuffer,
@@ -381,6 +386,7 @@ export class CombatAudioEngine {
     maxVoices: number,
     bus: 'sfx' | 'loop',
     send: 0 | 1 | 2 | 3 = 0,
+    offset = 0,
   ): AudioVoiceHandle {
     const c = this.ctx!
     const dest = bus === 'loop' ? this.loopBus! : this.sfxBus!
@@ -421,7 +427,7 @@ export class CombatAudioEngine {
       const idx = list!.indexOf(voice)
       if (idx !== -1) list!.splice(idx, 1)
     }
-    src.start()
+    src.start(0, offset)
 
     return {
       stop(fade = 0.04) {
