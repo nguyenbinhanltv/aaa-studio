@@ -57,8 +57,6 @@ export function vietnamese() {
   }
   live("audioMuteBtn", { "Mute Audio": "Tắt tiếng", "Unmute Audio": "Bật tiếng" });
   // Studio v2 L1: "Giảm chớp" moves into the Cảnh drawer.
-  const display = document.querySelector("#display summary");
-  if (display) display.textContent = "Hiển thị";
   const flash = document.getElementById("reduceFlash")?.parentElement;
   const own = flash && [...flash.childNodes].find((c) => c.nodeType === 3 && c.textContent!.trim());
   if (own) own.textContent = " Giảm chớp";

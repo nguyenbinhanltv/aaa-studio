@@ -384,8 +384,9 @@ export function mount(host: StudioHost) {
   const look = el("div", "chips");
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
-  // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too.
-  move(scene, ["display"]);
+  // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too: its row, without the old panel's fold.
+  const flashRow = document.getElementById("reduceFlash")?.parentElement;
+  if (flashRow) scene.append(flashRow);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
   // need the arena: they live here. Its cutscene buttons are items in the tree.
   const fight = el("div", "st-fight");
@@ -461,7 +462,7 @@ export function mount(host: StudioHost) {
     dark: () => stage.mode === "arena",
     goDark: () => setBackdrop("arena"),
   });
-  for (const n of [...audio.querySelectorAll("details"), document.getElementById("display")]) if (n instanceof HTMLDetailsElement) n.open = true;
+  for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
   const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
