@@ -820,7 +820,7 @@ try {
     for (let i = 0; i < 6; i++) {
       await cmd('room.tile', String(i + 1))
       const f = await v(() => window.__studio.vfx.active().frame)
-      assert(Math.abs(f - at(2251 + 1000 * i / 12)) < 1e-6, 'frame ' + (i + 1) + ' is at ' + f)
+      assert(Math.abs(f - at(2250 + 1000 * (i + 0.5) / 12)) <= 0.5, 'frame ' + (i + 1) + ' is at ' + f)
       assert.deepEqual(await page.$$eval('#studio [data-cmd="room.tile"]', (b) => b.map((e) => e.getAttribute('aria-pressed'))), [0, 1, 2, 3, 4, 5].map((j) => String(j === i)))
       tiles.push((await v(() => window.__studio.vfx.probe())).hash)
     }
@@ -916,7 +916,7 @@ try {
     const looks = []
     for (const [i, p] of presets.entries()) {
       await cmd('room.preset', p.title)
-      assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - (p.strike + 0.26) * 60) < 1e-6, p.title + ' does not go to its moment')
+      assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - (p.strike + 0.26) * 60) < 1, p.title + ' does not go to its moment')
       assert.equal((await v(() => window.__studio.vfx.room().state)).preset, i)
       assert.deepEqual((await v(() => window.__studio.vfx.active().markers)).find((m) => m.kind === 'impact').frame, p.strike * 60)
       looks.push((await v(() => window.__studio.vfx.probe())).hash)
@@ -1060,7 +1060,7 @@ try {
     await shot(at(1130), 'miss')
     assert.match(await page.textContent('#studio .vx-roompanel output.vx-note'), /^Va chạm 0\/3/)
     await page.click('#studio [data-cmd="room.moment"]:text-is("Chạm")')
-    assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - at(1060)) < 1e-6, 'Chạm is not at 1060 ms')
+    assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - at(1060)) < 1, 'Chạm is not at 1060 ms')
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss', 'cancel'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')

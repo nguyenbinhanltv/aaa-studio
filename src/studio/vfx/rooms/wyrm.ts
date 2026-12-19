@@ -197,7 +197,9 @@ export function wyrmRoom(): LabHost {
           () => {
             ctx.outcome("hit");
             ctx.layer("frames", true);
-            ctx.seek((CONTACT + 0.001 + i / 12) * FPS);
+            // The middle of the frame's 1/12 s: the timeline lands on whole frames, and its first one, 2.25 s for
+            // frame 1, shows nothing yet.
+            ctx.seek((CONTACT + (i + 0.5) / 12) * FPS);
             show(i);
           },
           `Khung ${i + 1}: tới lúc nó hiện (đòn trúng) và đặt nó lên bảng vẽ`,
