@@ -1,6 +1,6 @@
 # Audio
 
-Every sound effect is computed from code, and there is no music: the game loads no audio file at all. This is the user's decision: do not add recorded effects or music.
+Combat effects are synthesized from code. HIYUKI's Studio dialogue uses **VOICEVOX:九州そら** (ノーマル, 16). Iai loads a short mono WAV and triggers the line at frame 128. Hồng Tinh and Ngọc Liệt use two offline mixes with the same speaker. See the [voice recipe and credits](../tools/voice/voicevox/README.md).
 
 - **Where.** `src/audio/dsp.ts` is the toolkit and `src/audio/sfxSynth.ts` the sounds. `src/audio/sfxSynth.worker.ts` renders them in a worker while the game loads; if a worker cannot start, the engine does the same work in slices. `src/audio/combatAudioEngine.ts` plays them. `src/sound.ts` exposes the game audio calls.
 - **How a sound is built.** Stereo, 48 kHz, in layers: transient, body, tail, sub. Metal, glass and stone are banks of decaying resonators (`modal`) with detuned twins. Air is filtered noise that follows the blade. The guqin is a plucked-string loop with a movable delay. Left and right differ, but fold to mono cleanly.

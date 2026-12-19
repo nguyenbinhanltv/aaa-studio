@@ -1,14 +1,13 @@
-// Plays the procedural cues and Kohaku on the clip clock: a cue sounds when playback crosses its frame going
+// Plays the procedural cues and Sora on the clip clock: a cue sounds when playback crosses its frame going
 // forward. A seek or a jump back (the loop) moves the clock without a sound. The game's mute and volume apply, since
 // every voice goes through combatAudio.
 import { combatAudio, type AudioVoiceHandle } from "../../audio/combatAudioEngine";
 import { render, type Pcm } from "../../audio/dsp";
 import { CUES } from "./sfx-cues";
 
-// 「凍れ。」, Kohaku ノーマル. Match tools/voice/aivis/mix-hiyuki.mjs: skip the
-// source pre-roll and pan mono to centre at the level used in the approved video.
+// 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from tools/voice/voicevox/sora.py.
 const FREEZE_FRAME = 128;
-const FREEZE_OFFSET = 7563 / 44100;
+const FREEZE_OFFSET = 2344 / 24000;
 const FREEZE_GAIN = 0.7071 * 10 ** (-5.1 / 20);
 
 export function katanaSfx() {
@@ -26,12 +25,12 @@ export function katanaSfx() {
     if (line || loadingLine) return;
     loadingLine = true;
     try {
-      const response = await fetch(new URL("./kohaku-freeze.wav", import.meta.url));
+      const response = await fetch(new URL("./sora-freeze.wav", import.meta.url));
       if (!response.ok) throw new Error("HTTP " + response.status);
       line = await combatAudio.context().decodeAudioData(await response.arrayBuffer());
     } catch (error) {
       // A missing take must never block the animation or the procedural cues.
-      console.warn("HIYUKI: Kohaku dialogue unavailable", error);
+      console.warn("HIYUKI: Sora dialogue unavailable", error);
     } finally {
       loadingLine = false;
     }
