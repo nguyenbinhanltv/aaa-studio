@@ -3,7 +3,7 @@
 // drives it by the clip frame; nothing here keeps time of its own.
 import * as T from "three";
 import { katanaFx, type Track } from "./fx";
-import { katanaSfx } from "./sfx";
+import type { katanaSfx } from "./sfx";
 
 export const KATANA_CLIP = "ue_katana_iai";
 const FPS = 30;
@@ -25,14 +25,14 @@ function sample(mixer: T.AnimationMixer, action: T.AnimationAction, model: T.Obj
   return tr;
 }
 
-export function katanaSkill(o: { mixer: T.AnimationMixer; action: T.AnimationAction; model: T.Object3D; grip: T.Object3D; hips: T.Object3D; body: T.Object3D; duration: number }) {
+export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.AnimationMixer; action: T.AnimationAction; model: T.Object3D; grip: T.Object3D; hips: T.Object3D; body: T.Object3D; duration: number }) {
   o.body.updateMatrixWorld(true);
   const frames = Math.round(o.duration * FPS) + 1;
   const track = sample(o.mixer, o.action, o.model, o.grip, o.hips, o.body, frames);
   const fx = katanaFx(track);
   fx.group.visible = false;
   o.body.add(fx.group);
-  const sfx = katanaSfx();
+  const sfx = o.sfx;
   // Where to put her so the camera, aimed at her spot, sees the whole skill: the middle of her start, the dummy and
   // where she ends.
   const D = fx.dummyAt;
@@ -42,6 +42,7 @@ export function katanaSkill(o: { mixer: T.AnimationMixer; action: T.AnimationAct
     show(on: boolean) {
       fx.group.visible = on;
       if (on) sfx.prepare();
+      else sfx.stop();
     },
     /** t: clip time in seconds; playing: false for a seek. */
     update(t: number, playing: boolean) {

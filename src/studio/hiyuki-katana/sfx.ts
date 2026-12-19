@@ -1,49 +1,69 @@
 // Plays the procedural cues of sfx-cues.ts on the clip clock: a cue sounds when playback crosses its frame going
 // forward. A seek or a jump back (the loop) moves the clock without a sound. The game's mute and volume apply, since
 // every voice goes through combatAudio.
-import { combatAudio } from "../../audio/combatAudioEngine";
-import { render } from "../../audio/dsp";
+import { combatAudio, type AudioVoiceHandle } from "../../audio/combatAudioEngine";
+import { render, type Pcm } from "../../audio/dsp";
 import { CUES } from "./sfx-cues";
 
 export function katanaSfx() {
   const buffers = new Map<string, AudioBuffer>();
   let started = false;
   let last = -1;
-  /** Renders the cues a few at a time, so the page stays responsive while it works. */
-  function prepare() {
-    // The Studio leaves the game's audio asleep until a key is pressed in a fight; choosing this clip wakes it (the
-    // click that chose it lets the context resume). The game's mute and volume still apply to every voice.
-    combatAudio.unlock();
+  const active = new Map<AudioVoiceHandle, number>();
+  function stop() {
+    for (const handle of active.keys()) handle.stop(0.015);
+    active.clear();
+    last = -1;
+  }
+  /** Stream PCM in cue order. Keep playback independent of worker availability. */
+  function preload() {
     if (started) return;
     started = true;
-    const ctx = combatAudio.context();
-    if (!ctx) return void (started = false);
+    function cache(id: string, pcm: Pcm) {
+      const b = new AudioBuffer({ numberOfChannels: 2, length: pcm.l.length, sampleRate: pcm.sr });
+      b.copyToChannel(pcm.l as Float32Array<ArrayBuffer>, 0);
+      b.copyToChannel(pcm.r as Float32Array<ArrayBuffer>, 1);
+      buffers.set(id, b);
+    }
     let k = 0;
-    const next = () => {
-      const end = Math.min(CUES.length, k + 3);
-      for (; k < end; k++) {
-        const c = CUES[k];
-        const pcm = render(c.sec, c.make, c.o);
-        const b = ctx.createBuffer(2, pcm.l.length, pcm.sr);
-        b.copyToChannel(pcm.l as Float32Array<ArrayBuffer>, 0);
-        b.copyToChannel(pcm.r as Float32Array<ArrayBuffer>, 1);
-        buffers.set(c.id, b);
-      }
-      if (k < CUES.length) setTimeout(next, 0);
+    const fallback = () => {
+      const c = CUES[k++];
+      if (!buffers.has(c.id)) cache(c.id, render(c.sec, c.make, c.o));
+      if (k < CUES.length) setTimeout(fallback, 0);
     };
-    setTimeout(next, 0);
+    try {
+      const worker = new Worker(new URL("./sfx.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<{ id: string; pcm: Pcm }>) => {
+        cache(data.id, data.pcm);
+        if (buffers.size === CUES.length) worker.terminate();
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        fallback();
+      };
+    } catch {
+      fallback();
+    }
   }
   /** f: clip frame now; playing: the clip advanced by itself since the last call (not a seek). */
   function update(f: number, playing: boolean) {
-    if (playing && last >= 0 && f > last && f - last < 4) {
+    if (!playing || f < last) stop();
+    const now = combatAudio.context()?.currentTime ?? 0;
+    for (const [handle, end] of active) if (now >= end) active.delete(handle);
+    if (playing && last >= 0 && f > last) {
       for (const c of CUES) {
         if (c.f > last && c.f <= f) {
           const b = buffers.get(c.id);
-          if (b) combatAudio.playBuffer(b, 1, 0.9, 8, "hiyuki-katana");
+          // Fourteen closely spaced slashes overlap the impact and its tail.
+          if (b) active.set(combatAudio.playBuffer(b, 1, 0.9, 18, "hiyuki-katana"), now + b.duration);
         }
       }
     }
     last = f;
   }
-  return { prepare, update, ready: () => buffers.size === CUES.length };
+  function prepare() {
+    combatAudio.unlock();
+    preload();
+  }
+  return { preload, prepare, update, stop, ready: () => buffers.size === CUES.length };
 }

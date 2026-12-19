@@ -10,6 +10,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Clip } from "./timeline";
 import { katanaSkill, KATANA_CLIP } from "./hiyuki-katana";
+import { katanaSfx } from "./hiyuki-katana/sfx";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
 const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
@@ -51,6 +52,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let gripBone: T.Object3D | null = null;
   let sceneModel: T.Object3D | null = null;
   // The katana skill's dummy, effects and sound (src/studio/hiyuki-katana), built the first time its clip plays.
+  const skillAudio = katanaSfx();
   let skill: ReturnType<typeof katanaSkill> | null = null;
   const wideRest = size.wide;
   const actions = new Map<string, { action: T.AnimationAction; dur: number; loop: boolean; start: T.Vector3 }>();
@@ -71,6 +73,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   }
 
   function load() {
+    skillAudio.preload();
     const loader = new GLTFLoader();
     loading ??= Promise.all([loader.loadAsync(AVATAR.url), loader.loadAsync(PROPS.katana), loader.loadAsync(PROPS.saya)])
       .then(([gltf, katana, saya]) => {
@@ -145,7 +148,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
     const skilled = name === KATANA_CLIP;
     if (skilled && !skill && mixer && hips && gripBone && sceneModel)
-      skill = katanaSkill({ mixer, action: a.action, model: sceneModel, grip: gripBone, hips, body, duration: a.dur });
+      skill = katanaSkill({ sfx: skillAudio, mixer, action: a.action, model: sceneModel, grip: gripBone, hips, body, duration: a.dur });
     skill?.show(skilled);
     floor.scale.setScalar(skilled ? 3.2 : 1);
     size.wide = skilled ? 7.5 : wideRest;
@@ -181,6 +184,8 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     },
     load,
     show(on: boolean) {
+      if (!on) skill?.show(false);
+      else if (playing === KATANA_CLIP) skill?.show(true);
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
       if (on) void load();
@@ -220,6 +225,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     },
     tick(dt: number) {
       if (!holder.visible || !mixer) return;
+      // The first rAF after GLB loading or shader compilation can include the entire
+      // setup stall. Never jump over the opening pose and first slash on that tick.
+      if (playing === KATANA_CLIP && actions.get(playing)!.action.time < 0.3 && dt > 0.1)
+        dt = 1 / 30;
       mixer.update(dt);
       hold();
       if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true);
