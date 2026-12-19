@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -449,6 +449,41 @@ try {
     }
     await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.backdrop('studio'); s.ref.mode('off') })
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }
+  }
+
+  // ---- Plan D1: the Studio opened on Qingxiao's own item leaves Rin out ----
+  if (want('load')) {
+    const solo = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    solo.on('pageerror', (e) => errors.push('load: ' + e.message))
+    const asked = []
+    solo.on('request', (r) => asked.push(r.url()))
+    const bytes = { n: 0 }
+    solo.on('response', async (r) => { try { bytes.n += Number(r.headers()['content-length'] || 0) } catch {} })
+    await solo.goto(base + 'studio?item=qing')
+    await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await solo.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+    await solo.waitForTimeout(1500)
+    const rinFiles = asked.filter((u) => /rin04|Rin04/i.test(u))
+    const first = await solo.evaluate(() => window.__studio.state())
+    // Her moves play without Rin.
+    await solo.evaluate(() => window.__studio.fx('E'))
+    await solo.waitForTimeout(400)
+    const move = await solo.evaluate(() => window.__studio.now().name)
+    say('load qing', JSON.stringify({ item: first.item, active: first.active, rinFiles: rinFiles.length, mb: +(bytes.n / 1e6).toFixed(1), move }))
+    assert(first.item === 'qing' && first.active === 1, 'opened on Qingxiao ' + JSON.stringify(first))
+    assert.deepEqual(rinFiles, [], 'Rin downloaded on a Qingxiao page')
+    assert(/Severing_Note/.test(move), 'her E without Rin: ' + move)
+    // Choosing Rin opens the page again with her.
+    await Promise.all([solo.waitForURL(/item=rin/, { timeout: 15000 }), solo.evaluate(() => window.__studio.choose('rin'))])
+    await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await solo.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+    await solo.waitForTimeout(1500)
+    const then = await solo.evaluate(() => window.__studio.state())
+    const rinNow = asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)).length
+    say('load rin', JSON.stringify({ item: then.item, active: then.active, rinGlb: rinNow }))
+    assert(then.item === 'rin' && then.active === 0 && rinNow > 0, 'Rin after choosing her ' + JSON.stringify(then))
+    await solo.close()
+    report.load = { qingMB: +(bytes.n / 1e6).toFixed(1), rinFilesOnQing: rinFiles.length }
   }
 
   assert.deepEqual(errors, [])

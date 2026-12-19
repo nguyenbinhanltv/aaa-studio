@@ -2,6 +2,8 @@
 
 Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
 
+Mở `/studio?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
+
 Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.
 
 ## Phím tắt

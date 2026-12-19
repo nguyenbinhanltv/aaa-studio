@@ -29,6 +29,8 @@ import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
 export interface StudioHost {
   scene: T.Scene;
   canvas: HTMLCanvasElement;
+  /** Rin's model and effects were loaded. Opened on one of Qingxiao's own items (XIAO_ONLY), the page leaves them out. */
+  rin: boolean;
   /** The active fighter's ground position (moves with whoever is out). */
   pos: T.Vector3;
   /** Rin's rig root: its rotation is the active fighter's facing. */
@@ -99,6 +101,8 @@ export interface StudioHost {
 }
 
 type ItemId = "rin" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
+/** Items that need only Qingxiao: the Studio opened on one of them leaves Rin's 33 MB out (src/main.ts `withRin`, plan D1). */
+const XIAO_ONLY: string[] = ["qing", "w:jian", "w:heaven"];
 interface Item {
   id: ItemId;
   group: string;
@@ -848,6 +852,12 @@ export function mount(host: StudioHost) {
   // The backdrop to go back to: a cutscene is set in the arena.
   let before: Backdrop = "studio";
   function choose(it: Item) {
+    // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
+    if (!host.rin && !XIAO_ONLY.includes(it.id)) {
+      toast("Đang tải Rin…");
+      location.assign(`${location.pathname}?item=${encodeURIComponent(it.id)}`);
+      return;
+    }
     tool.hide();
     // A move still being played out belongs to the item before.
     drop();

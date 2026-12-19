@@ -68,9 +68,14 @@ const ARENA = 12.8,
 async function start() {
   // Rin is on stage where the dev tools are: the Studio (/studio, ?studio) and the test hooks (?qa, ?teamQA).
   // The game itself is Qingxiao's alone, and never downloads Rin's model or effects.
-  const withRin =
+  // The Studio opened on one of Qingxiao's own items (?item=qing, her weapons) leaves Rin out too; choosing
+  // a Rin item opens the page again with her (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
+  const devPage =
     /^\/studio(\/|$)/.test(location.pathname) ||
     ["studio", "qa", "teamQA"].some((k) => new URLSearchParams(location.search).has(k));
+  const withRin =
+    devPage &&
+    !(/^\/studio(\/|$)/.test(location.pathname) && ["qing", "w:jian", "w:heaven"].includes(new URLSearchParams(location.search).get("item") ?? ""));
   const baking = warmAudio();
   const {
     distortion,
@@ -296,7 +301,7 @@ async function start() {
   // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
   const studioPage = /^\/studio(\/|$)/.test(location.pathname),
     studio = studioPage || query.has("studio"),
-    devTools = withRin;
+    devTools = devPage;
   document.documentElement.classList.toggle("studio", studio);
   document.documentElement.classList.toggle("solo", !withRin);
   document.documentElement.classList.toggle("dev-tools", devTools);
@@ -1886,6 +1891,7 @@ async function start() {
         m.mount({
           scene,
           canvas,
+          rin: withRin,
           pos,
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
