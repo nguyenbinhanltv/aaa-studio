@@ -188,7 +188,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
     const skilled = name === KATANA_CLIP;
     skill?.show(skilled);
-    active?.move.show(body);
+    active?.move.show(body, name);
     // Leave room for bright additive accents on the pale costume.
     for (const [mat, color] of palette) mat.color.copy(color).multiplyScalar(active ? 0.51 : 1);
     floor.visible = !active;
@@ -234,7 +234,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if (!on) skill?.show(false);
       else if (playing === KATANA_CLIP) skill?.show(true);
       if (active && on !== holder.visible) {
-        if (on) active.move.show(body);
+        if (on) active.move.show(body, playing);
         else active.move.stop();
       }
       holder.visible = on;
@@ -293,6 +293,14 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       }
     },
     elevation: () => active?.move.elevation ?? 0,
+    closeUp() {
+      if (!active?.move.closeUp || !headBone) return;
+      const f = active.start + actions.get(playing)!.action.time * 60;
+      if (f < 101 || f >= 170) return;
+      const point = headBone.getWorldPosition(v);
+      point.y -= 0.06;
+      return { point, angle: 0.12 + 0.69 * (1 - T.MathUtils.smoothstep(f, 101, 154)) };
+    },
     top(): number {
       if (active) return active.move.top;
       if (playing === KATANA_CLIP) return 3.4;
