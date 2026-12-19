@@ -234,7 +234,8 @@ try {
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  for (const [id, clip, least] of [['rin', 'A3', 40], ['qing', 'Stringblade_2', 40], ['suhsin', 'Fox_Claw_Arc', 7], ['colossus', 'Colossal_Cataclysm_Slam', 3]]) {
+  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate, 60 a second for Rin04, 30 for the rest.
+  for (const [id, clip, least, fps] of [['rin', 'A3', 40, 60], ['qing', 'Stringblade_2', 40, 30], ['suhsin', 'Fox_Claw_Arc', 7, 30], ['colossus', 'Colossal_Cataclysm_Slam', 3, 30]]) {
     await choose(id)
     const n = await page.locator('.st-clip').count()
     assert(n >= least, `${id}: ${n} clips`)
@@ -242,9 +243,14 @@ try {
     await page.click(`.st-clip[data-clip="${clip}"]`); await wait(250)
     assert((await line()).t > 0.05, clip + ' does not play')
     await page.evaluate(() => window.__studio.tl.seek(0.3)); await wait(200)
-    assert.match((await line()).label, /frame 9\//, clip + ' seek')
-    await key('ArrowRight'); await key('ArrowRight'); await key('ArrowLeft'); await wait(300)
-    assert.match((await line()).label, /frame 10\//, clip + ' frame steps')
+    const f = Math.round(0.3 * fps)
+    assert.match((await line()).label, new RegExp(`frame ${f}/`), clip + ' seek')
+    const s0 = await page.evaluate(() => window.__studio.now().t)
+    await key('ArrowRight')
+    const s1 = await page.evaluate(() => window.__studio.now().t)
+    assert(Math.abs(s1 - s0 - 1 / fps) < 1e-3, `${clip}: one → moved ${(s1 - s0).toFixed(4)} s, not 1/${fps}`)
+    await key('ArrowRight'); await key('ArrowLeft'); await wait(300)
+    assert.match((await line()).label, new RegExp(`frame ${f + 1}/`), clip + ' frame steps')
     await page.click('.st-timeline [data-act="play"]')
   }
   // Rin04's 45 takes, each under its group and by its approved name, code after it.
@@ -259,7 +265,7 @@ try {
   await page.evaluate(() => window.__studio.tl.pick('A1')); await wait(200)
   assert.equal(await page.locator('.st-tl-hit').count(), 2, 'Hồng Ấn lands twice')
   await page.locator('.st-tl-hit').first().click(); await wait(200)
-  assert.match((await line()).label, /^0\.23 s/, "Hồng Ấn's first contact, at frame 14 of 60 a second")
+  assert.match((await line()).label, /^0\.23 s · frame 14\//, "Hồng Ấn's first contact, at frame 14 of 60 a second")
   // Space runs and stops it; ] [ and . , step 10 frames, Home and End go to the ends, R plays it again,
   // PageUp and PageDown go along the list (Studio v2 L1).
   const t0 = (await line()).t
@@ -365,7 +371,7 @@ try {
   await page.keyboard.type('h? cổ tay'); await page.keyboard.press('Control+Enter')
   await page.waitForSelector('.st-note', { state: 'detached' }); await wait(500)
   const [note] = saved()
-  assert(note.item === 'rin' && note.clip === 'A3' && note.frame === 15 && note.text === 'h? cổ tay', JSON.stringify(note))
+  assert(note.item === 'rin' && note.clip === 'A3' && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
   assert(fs.statSync(path.join(notesDir, note.shot)).size > 20000, 'no picture with the note')
   assert.equal(await page.locator('.st-tl-mark').count(), 1, 'no tick on the timeline')
   assert.equal(await page.textContent('.st-item[data-item="rin"] .st-count'), '1', 'no count in the tree')
@@ -376,7 +382,7 @@ try {
   assert(!(await seen(page, '[data-filter="done"]')), 'a filter for a state no note is in')
   await filter('open'); await page.click(`[data-note="${note.id}"]`); await wait(900)
   const back = await state()
-  assert(back.item === 'rin' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 15\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
+  assert(back.item === 'rin' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
   execFileSync('node', ['tools/studio-note.mjs', 'set', note.id, 'fixed', 'xong'], { env: process.env })
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
   assert(await seen(page, `[data-note="${note.id}"] .st-reply`), 'the answer does not show')

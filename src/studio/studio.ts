@@ -528,7 +528,7 @@ export function mount(host: StudioHost) {
       },
       hidden: (name: string) =>
         vfx?.clip(name) ??
-        (avatarOn() ? avatar.clips().find((c) => c.name === name) : isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+        (avatarOn() ? avatar.clips().find((c) => c.name === name) : isBoss() || weaponOf() || sceneOf() ? undefined : withGameplay(item.id, host.clips()).find((c) => c.name === name)),
       scene: () => !!sceneOf(),
       over: () => {
         const s = sceneOf();
@@ -996,13 +996,16 @@ export function mount(host: StudioHost) {
       // Phase A: the game's canvas also lies under the panels, so a note's picture is cut to the viewport cell.
       frame: () => sh.box(),
       where() {
-        const c = nowOf();
+        const c = nowOf(),
+          // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
+          fps = tl?.clip === c.name ? tl.fps : 30;
         return {
           item: item.id,
           itemName: item.name + " · " + item.sub,
           clip: c.name,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
-          frame: c.t !== undefined ? Math.round(c.t * 30) : undefined,
+          frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
+          fps: c.t !== undefined ? fps : undefined,
           speed: tl?.speed ?? (frozenAt || host.rate()),
           backdrop: stage.key,
           palette: document.querySelector("#theme span")?.textContent ?? "",
