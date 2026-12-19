@@ -13,7 +13,7 @@ const entries = catalog as VendorEntry[];
 
 /** The catalogue, for window.__studio.vfx.catalog(). */
 export const list = () =>
-  entries.map((e) => ({ ...e, origin: "vendor" as const, label: shotOf(e)[0], group: GROUPS[e.category] ?? e.category, note: REFERENCE }));
+  entries.map((e) => ({ ...e, origin: "vendor" as const, label: shotOf(e)[0], group: GROUPS[e.category] ?? e.category, note: REFERENCE, shot: shotOf(e)[3] }));
 
 export interface VendorRoom extends LabHost {
   select(id: string): Promise<void>;
