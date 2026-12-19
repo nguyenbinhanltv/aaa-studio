@@ -1,8 +1,11 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { slider } from "./ui/slider";
 const FPS = 30;
 
 export interface Clip {
@@ -47,13 +50,6 @@ export interface TimelineHost {
   inPlace(on: boolean): void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
-
 export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement) {
   let clip: Clip | null = null,
     speed = 1,
@@ -64,78 +60,71 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     filter = "";
 
   // ---- Clip list ------------------------------------------------------------
-  const search = el("input", "st-search");
+  const search = h("input", { class: "st-search" });
   search.placeholder = "Tìm clip…";
   search.oninput = () => {
     filter = search.value.toLowerCase();
     drawList();
   };
   search.onkeydown = (e) => e.stopPropagation();
-  const rows = el("div", "st-clips");
+  const rows = h("div", { class: "st-clips" });
   list.prepend(search, rows);
   const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "")).toLowerCase().includes(filter));
   function drawList() {
     rows.replaceChildren();
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) rows.append(el("h4", "st-clipgroup", (group = c.group)));
-      const b = el("button", "st-clip");
-      b.dataset.clip = c.name;
-      b.append(el("span", "", c.label ?? c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
+      if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
+      const b = button(
+        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
+        h("span", null, c.label ?? c.name.replace(/_/g, " ")),
+        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"),
+      );
       b.classList.toggle("on", clip?.name === c.name);
-      bind(b, "clip.play", c.name);
       rows.append(b);
     }
   }
 
   // ---- Bar ------------------------------------------------------------------
-  const play = el("button", "st-tl-play"),
-    back = el("button"),
-    fwd = el("button"),
-    scrub = el("input", "st-scrub"),
-    label = el("span", "st-tl-time", "—"),
-    speeds = el("div", "st-tl-speed"),
-    loopB = el("button"),
-    stillB = el("button");
-  // On a narrow window only the icon shows (studio.css).
-  for (const [b, pic, word, what] of [
-    [loopB, "repeat", "Lặp", "Lặp lại clip"],
-    [stillB, "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ"],
-  ] as const) {
-    b.append(icon(pic), el("span", "st-word", word));
-    b.title = what;
-    b.setAttribute("aria-label", what);
-  }
-  play.dataset.act = "play";
-  back.dataset.act = "back";
-  fwd.dataset.act = "fwd";
-  loopB.dataset.act = "loop";
-  stillB.dataset.act = "still";
-  back.title = "Lùi 1 frame (←)";
-  fwd.title = "Tới 1 frame (→)";
+  const play = button({ variant: "bare", cmd: "play.toggle", attrs: { class: "st-tl-play", data: { act: "play" }, title: "Dừng hoặc chạy tiếp (Space)" } }),
+    back = button({ variant: "bare", cmd: "time.back", attrs: { data: { act: "back" }, title: "Lùi 1 frame (←)" } }),
+    fwd = button({ variant: "bare", cmd: "time.forward", attrs: { data: { act: "fwd" }, title: "Tới 1 frame (→)" } }),
+    // Rule R2: per frame only the scrub's value (a property, no attribute) and this one text node are written, and
+    // only when the frame shown changes (drawTime below); everything else waits for a change of state (sync).
+    scrub = slider({
+      label: "Thời điểm trong clip",
+      look: "native",
+      min: 0,
+      max: 1,
+      step: 1 / FPS,
+      attrs: { class: "st-scrub" },
+      onInput: (v) => {
+        if (!stopped) stop(true);
+        seek(v);
+      },
+    }),
+    timeText = document.createTextNode("—"),
+    label = h("span", { class: "st-tl-time" }, timeText),
+    speeds = h("div", { class: "st-tl-speed" }),
+    // On a narrow window only the icon shows (studio.css).
+    barToggle = (cmd: string, act: string, pic: "repeat" | "inPlace", word: string, what: string) =>
+      button({ variant: "bare", cmd, label: what, attrs: { data: { act }, title: what } }, icon(pic), h("span", { class: "st-word" }, word)),
+    loopB = barToggle("play.loop", "loop", "repeat", "Lặp", "Lặp lại clip"),
+    stillB = barToggle("play.still", "still", "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ");
   setIcon(back, "stepBack", "Lùi 1 frame");
   setIcon(fwd, "stepForward", "Tới 1 frame");
-  play.title = "Dừng hoặc chạy tiếp (Space)";
-  scrub.type = "range";
-  scrub.min = "0";
-  scrub.step = String(1 / FPS);
   for (const [r, text] of [
     [1, "1x"],
     [0.5, "½"],
     [0.25, "¼"],
-  ] as [number, string][]) {
-    const b = el("button", "", text);
-    b.dataset.speed = String(r);
-    bind(b, "play.speed", r);
-    speeds.append(b);
-  }
+  ] as [number, string][])
+    speeds.append(button({ variant: "bare", cmd: "play.speed", args: r, attrs: { data: { speed: r } } }, text));
   function setSpeed(r: number) {
     speed = r;
     if (!stopped) host.rate(speed);
     sync();
   }
-  const track = el("div", "st-track");
-  track.append(scrub);
+  const track = h("div", { class: "st-track" }, scrub.root);
   bar.append(play, back, track, fwd, label, speeds, loopB, stillB);
 
   function pick(c: Clip) {
@@ -179,15 +168,6 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     host.seek(t);
     sync();
   }
-  bind(play, "play.toggle");
-  bind(back, "time.back");
-  bind(fwd, "time.forward");
-  bind(loopB, "play.loop");
-  bind(stillB, "play.still");
-  scrub.oninput = () => {
-    if (!stopped) stop(true);
-    seek(Number(scrub.value));
-  };
   host.inPlace(still);
   queueMicrotask(() => sync());
 
@@ -237,31 +217,46 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
   );
 
+  /** Attribute writes only when the value changes: an unchanged setAttribute is still a DOM mutation. */
+  const attr = (n: Element, a: string, v: string | null) => {
+    if (n.getAttribute(a) === v) return;
+    if (v === null) n.removeAttribute(a);
+    else n.setAttribute(a, v);
+  };
+  /** After a change of state: the ends of the bar, its buttons, then the time. */
   function sync() {
-    const n = host.now(),
-      mine = clip && n.name === clip.name,
-      t = mine && n.t !== undefined ? n.t : 0,
-      dur = clip?.dur ?? 0;
-    scrub.max = String(dur || 1);
-    scrub.value = String(t);
-    scrub.disabled = !clip;
-    label.textContent = clip
-      ? `${t.toFixed(2)} s · frame ${Math.round(t * FPS)}/${Math.round(dur * FPS)}`
-      : "Chưa chọn clip";
-    label.title = clip ? "" : "Chọn một clip ở ngăn Hoạt ảnh";
+    const dur = clip?.dur ?? 0;
+    scrub.range(0, dur || 1);
+    if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
+    attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
     for (const b of speeds.children) (b as HTMLElement).classList.toggle("on", Number((b as HTMLElement).dataset.speed) === speed);
     const round = host.scene() ? loopScene : loop;
     loopB.classList.toggle("on", round);
-    loopB.setAttribute("aria-pressed", String(round));
-    stillB.disabled = host.scene();
+    attr(loopB, "aria-pressed", String(round));
+    if (stillB.disabled !== host.scene()) stillB.disabled = host.scene();
     stillB.classList.toggle("on", still);
-    stillB.setAttribute("aria-pressed", String(still));
-    document.documentElement.dataset.studioClip = clip?.name ?? "";
+    attr(stillB, "aria-pressed", String(still));
+    const name = clip?.name ?? "";
+    if (document.documentElement.dataset.studioClip !== name) document.documentElement.dataset.studioClip = name;
+    drawTime(true);
+  }
+  // The frame the bar and the time show; -1 with no clip.
+  let shownFrame = -2;
+  /** Each frame (and after sync): the scrub's value and the time, only when the rounded frame changed. */
+  function drawTime(force = false) {
+    const n = host.now(),
+      t = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
+      f = clip ? Math.round(t * FPS) : -1;
+    if (f === shownFrame && !force) return;
+    shownFrame = f;
+    scrub.root.value = String(t);
+    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * FPS)}` : "Chưa chọn clip";
+    if (timeText.data !== s) timeText.data = s;
   }
   /** A mark on the track at `at` seconds; a click goes there. */
   function mark(cls: string, at: number, title: string) {
-    const m = el("i", cls);
+    const m = h("i", { class: cls });
     m.style.setProperty("--at", String(at / clip!.dur));
     m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * FPS)}`;
     m.onclick = () => {

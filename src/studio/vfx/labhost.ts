@@ -6,6 +6,7 @@ import type * as T from "three";
 import type { EffectSource } from "./source";
 import type { RoomView } from "./viewport";
 import { bind, commands } from "../ui/commands";
+import { h } from "../ui/dom";
 
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
 // the button's label, and with none the id's only button runs. Nothing runs when no room is open.
@@ -64,13 +65,6 @@ export interface ShellHost {
   refresh(): void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
-
 export function labShell(host: ShellHost) {
   let open: { room: LabHost; view: RoomView; stage: HTMLElement | null; panel: HTMLElement; rate: number; unwatch: () => void; follow: number } | null = null;
   let busy: Promise<unknown> = Promise.resolve();
@@ -79,7 +73,7 @@ export function labShell(host: ShellHost) {
   function cell() {
     const region = document.querySelector<HTMLElement>('[data-ui="viewport"]');
     if (region) return { cell: region, stage: null };
-    const stage = el("div", "vx-stage");
+    const stage = h("div", { class: "vx-stage" });
     stage.dataset.room = "";
     document.body.insertBefore(stage, document.getElementById("studio"));
     return { cell: stage, stage };
@@ -107,18 +101,18 @@ export function labShell(host: ShellHost) {
       throw e;
     }
     const room = make();
-    const panel = el("div", "chips vx-roompanel");
+    const panel = h("div", { class: "chips vx-roompanel" });
     panel.dataset.room = id;
     host.panel.append(panel);
     const rate = host.rate();
     host.rate(0);
-    const progress = el("output", "vx-progress");
+    const progress = h("output", { class: "vx-progress" });
     progress.hidden = true;
     await room.mount(box, {
       panel,
       view,
       command(cmd, label, run, title) {
-        const b = el("button", "", label);
+        const b = h("button", null, label);
         if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
         roomRuns.get(cmd)!.set(label, run);
         if (!commands.has(cmd)) commands.add({ id: cmd, title: title ?? label, group: "Phòng", enabled: () => roomRuns.has(cmd), run: (l) => roomRun(cmd, l) });

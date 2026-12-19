@@ -1,6 +1,9 @@
 // The studio's guide card (the ? button, ? or H). The long version is
 // docs/studio.md: keep the two in step.
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { dialog } from "./ui/dialog";
 const SECTIONS: [string, [string, string][]][] = [
   [
     "Xem",
@@ -56,52 +59,21 @@ const SECTIONS: [string, [string, string][]][] = [
 ];
 
 export function studioGuide() {
-  let card: HTMLElement | null = null,
-    from: HTMLElement | null = null;
-  const el = (tag: string, cls = "", text = "") => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
-  function close() {
-    if (!card) return;
-    card.remove();
-    card = null;
-    from?.focus();
-  }
-  function open() {
-    if (card) return;
-    from = document.activeElement as HTMLElement | null;
-    card = el("div", "st-note st-guide");
-    const box = el("div", "st-guide-card");
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-modal", "true");
-    box.setAttribute("aria-labelledby", "st-guide-title");
-    const title = el("h2", "", "Hướng dẫn studio");
-    title.id = "st-guide-title";
-    const cols = el("div", "st-guide-cols");
-    for (const [name, rows] of SECTIONS) {
-      const s = el("section"),
-        list = el("dl");
-      for (const [key, what] of rows) list.append(el("dt", "", key), el("dd", "", what));
-      s.append(el("h3", "", name), list);
-      cols.append(s);
-    }
-    const done = bind(el("button", "st-primary", "Đóng"), "guide.close");
-    box.append(title, cols, done);
-    card.append(box);
-    // A click beside the card closes it.
-    card.onclick = (e) => e.target === card && close();
-    document.body.append(card);
-    done.focus();
-  }
-  commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => !!card, run: close });
+  // Studio v2 L3b: a dialog of the kit (src/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
+  // it, focus goes back to what had it. The content keeps the class `st-guide`.
+  const cols = h(
+    "div",
+    { class: "st-guide-cols" },
+    SECTIONS.map(([name, rows]) => h("section", null, h("h3", null, name), h("dl", null, rows.map(([key, what]) => [h("dt", null, key), h("dd", null, what)])))),
+  );
+  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: cols, footer: button({ cmd: "guide.close" }, "Đóng") });
+  const close = () => card.close();
+  commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: close });
   return {
     close,
-    toggle: () => (card ? close() : open()),
+    toggle: () => (card.opened ? close() : card.open()),
     get shown() {
-      return !!card;
+      return card.opened;
     },
   };
 }

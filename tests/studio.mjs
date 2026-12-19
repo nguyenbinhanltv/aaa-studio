@@ -385,7 +385,8 @@ try {
   await key('h'); assert(await seen(page, '.st-guide'), 'H does not open the guide')
   await key('Escape'); assert(!(await seen(page, '.st-guide')), 'Esc leaves the guide open')
   await key('Escape'); assert(!(await seen(page, '#controls')), 'the game paused behind the studio')
-  await page.click('#help'); assert(await seen(page, '.st-guide'), 'the ? button does not open the guide'); await key('?')
+  // The guide is a dialog of the kit (L3b): it fades in over 150 ms, as a key press's wait allows for.
+  await page.click('#help'); await wait(200); assert(await seen(page, '.st-guide'), 'the ? button does not open the guide'); await key('?')
   assert(!(await seen(page, '.st-guide')) && !(await seen(page, '#notice')), 'the guide or the game banner stays')
 
   // The stage takes the mouse: drag turns, the wheel zooms, nothing attacks.

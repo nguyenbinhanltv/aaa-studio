@@ -6,7 +6,8 @@ import type { StudioHost } from "../../../studio";
 import type { studioCamera } from "../../../camera";
 import type { timeline } from "../../../timeline";
 import { mode } from "../../mode";
-import { bind } from "../../../ui/commands";
+import { h } from "../../../ui/dom";
+import { button } from "../../../ui/button";
 
 type Opponent = "dummy" | "tacet" | "fox";
 export interface PracticeCtx {
@@ -54,30 +55,15 @@ export function practice(c: PracticeCtx) {
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Phòng tập");
-  const name = document.createElement("strong");
-  name.textContent = "Phòng tập";
-  const chips = document.createElement("div");
-  chips.className = "chips";
+  const chips = h("div", { class: "chips" });
   for (const [kind, label, title] of OPPONENTS) {
     // Suhsin comes with Rin's half of the page (plan D1).
     if (kind === "fox" && !host.rin) continue;
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.title = title;
-    b.dataset.opponent = kind;
     // Studio v2 L1: commands of src/studio/studio.ts (practice.opponent, practice.leave).
-    bind(b, "practice.opponent", kind);
-    chips.append(b);
+    chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
-  const out = document.createElement("button");
-  out.dataset.act = "leave";
-  out.title = "Trả bàn phím, chuột và camera cho Studio (Esc)";
-  out.textContent = "Thoát điều khiển";
-  const kbd = document.createElement("kbd");
-  kbd.textContent = "Esc";
-  out.append(" ", kbd);
-  bind(out, "practice.leave");
-  bar.append(name, chips, out);
+  const out = button({ variant: "bare", cmd: "practice.leave", attrs: { title: "Trả bàn phím, chuột và camera cho Studio (Esc)", data: { act: "leave" } } }, "Thoát điều khiển ", h("kbd", null, "Esc"));
+  bar.append(h("strong", null, "Phòng tập"), chips, out);
   c.shell.append(bar);
 
   function face(kind: Opponent) {

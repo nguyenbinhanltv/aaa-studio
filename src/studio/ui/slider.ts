@@ -1,13 +1,32 @@
 // Studio v2 L3a: Slider in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt) on a native <input type=range>.
 // Keys as Radix Slider (MIT): arrows one step, PageUp/PageDown and Shift+arrow ten steps, Home/End the ends.
 // The filled part of the track is a CSS variable written on input, never from the frame loop.
-import { h } from "./dom";
+// Studio v2 L3b: every Studio slider is made here. look "native" keeps the browser's own track (filled in the
+// accent colour by src/studio/studio.css), so a value written from the frame loop (the timeline's scrub bar) is a
+// property write only, no style attribute; `range()` changes the ends (a new clip's length).
+import { h, type Props } from "./dom";
 
-export function slider(o: { label: string; min?: number; max?: number; step?: number; value?: number; disabled?: boolean; onInput?: (v: number) => void; onChange?: (v: number) => void }) {
-  const min = o.min ?? 0,
+interface SliderOptions {
+  label: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  value?: number;
+  disabled?: boolean;
+  /** "kit" (default): the shadcn track and thumb; "native": the browser's, styled by the stylesheet around it. */
+  look?: "kit" | "native";
+  onInput?: (v: number) => void;
+  onChange?: (v: number) => void;
+  /** Any other attribute: class, data-*, title, ... */
+  attrs?: Props;
+}
+
+export function slider(o: SliderOptions) {
+  let min = o.min ?? 0,
     max = o.max ?? 100,
     step = o.step ?? 1;
-  const paint = () => el.style.setProperty("--ui-fill", `${((+el.value - min) / (max - min || 1)) * 100}%`);
+  const kit = o.look !== "native";
+  const paint = () => kit && el.style.setProperty("--ui-fill", `${((+el.value - min) / (max - min || 1)) * 100}%`);
   const set = (v: number, fire = false) => {
     const was = el.value;
     el.value = String(Math.max(min, Math.min(max, Math.round((v - min) / step) * step + min)));
@@ -18,8 +37,9 @@ export function slider(o: { label: string; min?: number; max?: number; step?: nu
     }
   };
   const el = h("input", {
+    ...o.attrs,
     type: "range",
-    class: "ui-slider",
+    class: [kit && "ui-slider", o.attrs?.class].filter(Boolean).join(" ") || undefined,
     min,
     max,
     step,
@@ -38,5 +58,15 @@ export function slider(o: { label: string; min?: number; max?: number; step?: nu
     },
   });
   set(o.value ?? min);
-  return { root: el, value: () => +el.value, set: (v: number) => set(v) };
+  return {
+    root: el,
+    value: () => +el.value,
+    set: (v: number) => set(v),
+    /** New ends (and step); attributes are written only when they change. */
+    range(lo: number, hi: number, by = step) {
+      if (lo !== min) el.min = String((min = lo));
+      if (hi !== max) el.max = String((max = hi));
+      if (by !== step) el.step = String((step = by));
+    },
+  };
 }

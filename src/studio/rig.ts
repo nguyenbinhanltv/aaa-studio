@@ -5,7 +5,11 @@
 // Plan: STUDIO_PLAN.md, loop 3.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { slider } from "./ui/slider";
+import { effect, type Read } from "./ui/store";
 import { icon } from "./ui/icons";
 
 interface Skin {
@@ -57,7 +61,8 @@ void main() {
   gl_FragColor = vec4(uMode > 0.5 ? vSeg : heat, 1.0);
 }`;
 
-export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string) {
+/** `shown`: the drawer section is on screen; `stage`: the subject on stage changed (src/studio/studio.ts). */
+export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>) {
   let skins: Skin[] = [];
   let seenKey = "";
   const helpers: T.Object3D[] = [];
@@ -222,21 +227,17 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   };
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = document.createElement("div");
-  head.className = "chips";
-  const summary = document.createElement("dl");
-  summary.className = "lab-now";
-  const weightRow = document.createElement("div");
-  weightRow.className = "lab-row lab-body";
-  const boneSelect = document.createElement("select");
-  boneSelect.title = "Xương xem trọng số";
-  const modeSelect = document.createElement("select");
-  for (const [v, t] of [
-    ["0", "Trọng số xương"],
-    ["1", "Xương chi phối"],
-  ]) modeSelect.append(new Option(t, v));
-  weightRow.append(modeSelect, boneSelect);
-  const shapes = document.createElement("div");
+  const head = h("div", { class: "chips" });
+  const summary = h("dl", { class: "lab-now" });
+  const boneSelect = h("select", { title: "Xương xem trọng số", on: { change: () => pickBone(boneSelect.value) } });
+  const modeSelect = h(
+    "select",
+    { on: { change: () => (weight.uniforms.uMode.value = +modeSelect.value) } },
+    new Option("Trọng số xương", "0"),
+    new Option("Xương chi phối", "1"),
+  );
+  const weightRow = h("div", { class: "lab-row lab-body" }, modeSelect, boneSelect);
+  const shapes = h("div");
   pane.append(head, summary, weightRow, shapes);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
     ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
@@ -255,9 +256,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
         draw();
       },
     });
-    const b = bind(document.createElement("button"), id);
-    b.textContent = text;
-    b.title = title;
+    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
     return b;
   });
@@ -274,24 +273,13 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     },
   );
-  const reread = bind(document.createElement("button"), "rig.reread");
-  reread.append(icon("refresh"), "Đọc lại");
-  reread.title = "Tìm lại rig của mục đang xem";
-  head.append(reread);
-  boneSelect.onchange = () => pickBone(boneSelect.value);
-  modeSelect.onchange = () => (weight.uniforms.uMode.value = +modeSelect.value);
+  head.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
 
   function draw() {
     toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     const r = info();
     summary.replaceChildren();
-    const add = (k: string, v: string | number) => {
-      const dt = document.createElement("dt"),
-        dd = document.createElement("dd");
-      dt.textContent = k;
-      dd.textContent = String(v);
-      summary.append(dt, dd);
-    };
+    const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
     add("Skin", r.meshes.length);
     add("Bộ xương", r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || "không có");
     add("Đỉnh", r.meshes.reduce((n, m) => n + m.vertices, 0).toLocaleString("vi"));
@@ -311,43 +299,42 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
-      const d = document.createElement("details");
-      const s = document.createElement("summary");
-      s.textContent = `${mesh.name || "lưới"}: ${names.length} blendshape`;
-      d.append(s);
+      const d = h("details", null, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
       for (const [name, i] of names) {
-        const row = document.createElement("div");
-        row.className = "lab-row";
-        const label = document.createElement("label"),
-          input = document.createElement("input"),
-          out = document.createElement("output"),
-          free = document.createElement("button");
-        label.textContent = name;
-        label.title = name;
-        input.type = "range";
-        input.min = "0";
-        input.max = "1";
-        input.step = "0.01";
-        input.value = String(mesh.morphTargetInfluences?.[i] ?? 0);
-        out.textContent = (+input.value).toFixed(2);
-        free.append(icon("rotateCcw"));
-        free.title = "Trả blendshape này cho game";
-        free.setAttribute("aria-label", `${name}: ${free.title}`);
-        input.oninput = () => {
-          hold(mesh.name, name, +input.value);
-          out.textContent = (+input.value).toFixed(2);
-        };
-        bind(free, "rig.release", { mesh: mesh.name, name, out });
-        row.append(label, input, out, free);
-        d.append(row);
+        const out = h("output", null, (mesh.morphTargetInfluences?.[i] ?? 0).toFixed(2));
+        const input = slider({
+          label: name,
+          look: "native",
+          min: 0,
+          max: 1,
+          step: 0.01,
+          value: mesh.morphTargetInfluences?.[i] ?? 0,
+          onInput: (v) => {
+            hold(mesh.name, name, v);
+            out.textContent = v.toFixed(2);
+          },
+        });
+        const title = "Trả blendshape này cho game";
+        d.append(
+          h(
+            "div",
+            { class: "lab-row" },
+            h("label", { title: name }, name),
+            input.root,
+            out,
+            button({ variant: "bare", cmd: "rig.release", args: { mesh: mesh.name, name, out }, label: `${name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
+          ),
+        );
       }
       shapes.append(d);
     }
   }
-  // The subject changed while the drawer is open: read its rig again.
-  setInterval(() => {
-    if (pane.checkVisibility()) refresh();
-  }, 500);
+  // The subject changed while the drawer is open, or the drawer opened: read its rig again (a store effect, no polling).
+  effect(() => {
+    if (!shown()) return;
+    stage();
+    refresh();
+  });
 
   return {
     info: () => (refresh(), info()),
@@ -379,7 +366,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       setWeight(false);
       held.clear();
       seenKey = "";
-      if (pane.checkVisibility()) refresh();
+      if (shown.peek()) refresh();
     },
   };
 }

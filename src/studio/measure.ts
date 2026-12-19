@@ -4,7 +4,10 @@
 // side, with the 1:1 tolerances of that script. Plan: STUDIO_PLAN.md, part C2.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { icon } from "./ui/icons";
 
 interface RefInfo {
   video: HTMLVideoElement;
@@ -112,14 +115,8 @@ function read(s: Sample[], area: number | null): Reading | null {
 }
 
 export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: HTMLElement, shell: HTMLElement, host: MeasureHost) {
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
   // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
-  const over = el("canvas", "lab-overlay");
+  const over = h("canvas", { class: "lab-overlay" });
   const og = over.getContext("2d")!;
   const video = shell.querySelector("video.st-ref");
   if (video) video.after(over);
@@ -269,7 +266,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
 
   // ---- Reading pixels ----
-  const small = el("canvas"),
+  const small = h("canvas"),
     sg = small.getContext("2d", { willReadFrequently: true })!;
   function sample(src: CanvasImageSource, sw: number, sh: number) {
     const h = Math.max(1, Math.round((W * sh) / sw));
@@ -394,7 +391,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   });
 
   // ---- Drawer ----
-  const tools = el("div", "chips");
+  const tools = h("div", { class: "chips" });
   // Studio v2 L1: every button runs a command (measure.ruler, measure.line, measure.live, ...).
   const group = "Số đo";
   const toggle = (text: string, title: string, act: string, set: (on: boolean) => void, get: () => boolean) => {
@@ -408,9 +405,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
         sync();
       },
     });
-    const b = bind(el("button", "", text), id);
-    b.title = title;
-    b.dataset.act = act;
+    const b = button({ variant: "bare", cmd: id, attrs: { title, data: { act } } }, text);
     tools.append(b);
     return b;
   };
@@ -424,19 +419,17 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     liveOn = on;
     live.length = 0;
   }, () => liveOn);
-  const darkB = el("button", "", "Nền tối");
-  darkB.title = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
-  commands.add({ id: "measure.dark", title: darkB.title, group, run: () => (host.goDark(), sync()) });
-  bind(darkB, "measure.dark");
+  const darkTitle = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
+  commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
+  const darkB = button({ variant: "bare", cmd: "measure.dark", attrs: { title: darkTitle } }, "Nền tối");
   tools.append(darkB);
 
-  const lineInfo = el("p", "st-soon");
-  const setTallB = el("button", "", "Đặt làm 1 H của video");
-  setTallB.title = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
-  setTallB.dataset.act = "measure-set-tall";
+  const lineInfo = h("p", { class: "st-soon" });
+  const setTallTitle = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
+  const setTallB = button({ variant: "bare", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, "Đặt làm 1 H của video");
   commands.add({
     id: "measure.setTall",
-    title: setTallB.title,
+    title: setTallTitle,
     group,
     run() {
       const t = line && lineText(line);
@@ -444,19 +437,14 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       drawLineInfo();
     },
   });
-  bind(setTallB, "measure.setTall");
-  const lineRow = el("div", "chips");
-  lineRow.append(setTallB);
+  const lineRow = h("div", { class: "chips" }, setTallB);
 
-  const runB = el("button", "", "▶ Đo chiêu");
-  runB.title = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
-  runB.dataset.act = "measure-run";
-  commands.add({ id: "measure.run", title: runB.title, group, run: () => measureMove() });
-  bind(runB, "measure.run");
-  const runRow = el("div", "chips");
-  runRow.append(runB);
-  const status = el("p", "st-soon", "Chọn một chiêu ở ngăn VFX hoặc một clip, rồi bấm Đo chiêu.");
-  const table = el("table", "lab-table");
+  const runTitle = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
+  commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
+  const runB = button({ variant: "bare", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), "Đo chiêu");
+  const runRow = h("div", { class: "chips" }, runB);
+  const status = h("p", { class: "st-soon" }, "Chọn một chiêu ở ngăn VFX hoặc một clip, rồi bấm Đo chiêu.");
+  const table = h("table", { class: "lab-table" });
   pane.append(tools, lineInfo, lineRow, runRow, status, table);
 
   function drawLineInfo() {
@@ -486,15 +474,15 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       return;
     }
     status.textContent = `${r.name}: ${r.game.samples} khung` + (r.video ? `, video ${r.video.samples} khung` : ", không có video theo clip") + (host.dark() ? "" : " · nền sáng: số phủ không đúng");
-    const head = el("tr");
-    head.append(el("th", "", ""), el("th", "", "Game"), ...(r.video ? [el("th", "", "Video"), el("th", "", "1:1")] : []));
+    const head = h("tr");
+    head.append(h("th"), h("th", null, "Game"), ...(r.video ? [h("th", null, "Video"), h("th", null, "1:1")] : []));
     table.append(head);
     for (const key of ["cover", "coverH", "white", "gold", "rise", "fall", "life", "peak"] as (keyof Reading)[]) {
-      const tr = el("tr"),
+      const tr = h("tr"),
         c = r.checks.find((x) => x.key === key);
       const show = (x: Reading | null) => (x && x[key] !== null ? String(x[key]).replace(".", ",") : "—");
-      tr.append(el("td", "", NAMES[key]), el("td", "", show(r.game)));
-      if (r.video) tr.append(el("td", "", show(r.video)), el("td", "", c ? (c.ok ? "ok" : "LỆCH") : ""));
+      tr.append(h("td", null, NAMES[key]), h("td", null, show(r.game)));
+      if (r.video) tr.append(h("td", null, show(r.video)), h("td", null, c ? (c.ok ? "ok" : "LỆCH") : ""));
       if (c && !c.ok) tr.className = "lab-bad";
       table.append(tr);
     }

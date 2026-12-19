@@ -3,7 +3,12 @@
 // so the same frame is compared. Baselines stay in this browser (IndexedDB), raw pixels, no compression noise.
 // Plan: STUDIO_PLAN.md, post-plan loop.
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { effect, type Read } from "./ui/store";
+import { startTask, type Task } from "./ui/tasks";
+import { lockWhileBusy } from "./ui/progress";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
@@ -22,7 +27,7 @@ interface CompareHost {
   /** Play one from the stance every entry starts from. */
   run(id: string): void;
   /** Play it twice and compare (src/studio/studio.ts). */
-  twice(id: string): Promise<{ runs: Difference; still: Difference[] } | null>;
+  twice(id: string, t?: Task): Promise<{ runs: Difference; still: Difference[] } | null>;
 }
 interface Baseline {
   key: string;
@@ -60,22 +65,18 @@ async function get(key: string): Promise<Baseline | undefined> {
   return b;
 }
 
-export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHost) {
-  const head = document.createElement("div");
-  head.className = "chips";
-  const pickRow = document.createElement("div");
-  pickRow.className = "lab-row lab-body";
-  const pick = document.createElement("select");
-  pickRow.append(pick);
-  const status = document.createElement("p");
-  status.className = "st-soon";
-  const grid = document.createElement("div");
-  grid.className = "lab-compare";
-  pane.append(pickRow, head, status, grid);
+/** `shown`: the drawer section is on screen; `stage`: the item on stage changed (src/studio/studio.ts). */
+export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Read<string>, replay: Replay, host: CompareHost) {
+  const head = h("div", { class: "chips" });
+  const pick = h("select");
+  const status = h("p", { class: "st-soon" });
+  const grid = h("div", { class: "lab-compare" });
+  pane.append(h("div", { class: "lab-row lab-body" }, pick), head, status, grid);
   const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
   let busy = false;
-  /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move. */
-  const button = (id: string, text: string, title: string, act: () => Promise<unknown>) => {
+  /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
+   *  items (Studio v2 L3b: a bar with "Dừng", checked between the items). */
+  const add = (id: string, text: string, title: string, total: number, act: (t: Task) => Promise<unknown>) => {
     commands.add({
       id,
       title,
@@ -83,15 +84,23 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
       run() {
         if (busy || !pick.value) return;
         busy = true;
-        return act()
+        const t = startTask(text, total);
+        return act(t)
           .catch((e) => (status.textContent = String(e)))
-          .finally(() => (busy = false));
+          .finally(() => {
+            busy = false;
+            t.end();
+          });
       },
     });
-    const b = bind(document.createElement("button"), id);
-    b.textContent = text;
-    b.title = title;
+    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
+    lockWhileBusy(b);
     head.append(b);
+  };
+  /** A stop between two items: says so and ends the job. */
+  const stopped = (t?: Task) => {
+    if (t?.signal.aborted) status.textContent = "Đã dừng.";
+    return !!t?.signal.aborted;
   };
 
   function entries() {
@@ -108,56 +117,62 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
     if ([...pick.options].some((o) => o.value === id)) pick.value = id;
   }
   /** From rest, as the two runs of "Phát hai lần": a run never starts inside the tail of the last one. */
-  async function shoot(id: string) {
+  async function shoot(id: string, t?: Task) {
     select(id);
     status.textContent = `Đang phát ${name(id)}…`;
     await new Promise((r) => setTimeout(r, REST));
-    return replay.captureMany(() => host.run(id), STEPS);
+    if (stopped(t)) return null;
+    const frames = await replay.captureMany(() => host.run(id), STEPS);
+    t?.step();
+    return frames;
   }
 
-  async function save(id: string) {
-    const frames = await shoot(id);
+  async function save(id: string, t?: Task) {
+    const frames = await shoot(id, t);
+    if (!frames || stopped(t)) return null;
     await put({ key: key(id), at: new Date().toISOString(), steps: STEPS, frames: frames.map((f) => ({ width: f.width, height: f.height, data: f.data.slice().buffer })) });
     status.textContent = `${name(id)}: đã lưu mốc, ${frames.length} khung (bước ${STEPS.join(", ")}).`;
+    t?.step();
     draw(frames.map((f) => [f, null, null]));
     return frames.length;
   }
-  async function against(id: string) {
+  async function against(id: string, t?: Task) {
     const base = await get(key(id));
+    t?.step();
     if (!base) {
       status.textContent = `${name(id)}: chưa có mốc, bấm Lưu mốc trước khi sửa.`;
       return null;
     }
-    const now = await shoot(id);
+    if (stopped(t)) return null;
+    const now = await shoot(id, t);
+    if (!now || stopped(t)) return null;
     const old = base.frames.map((f) => ({ width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) }));
     const diffs = now.map((f, i) => replay.compare(old[i], f));
     status.textContent = `${name(id)} so với mốc lúc ${new Date(base.at).toLocaleString("vi-VN")}: ` + diffs.map((d, i) => `bước ${STEPS[i]} ${(d.changed * 100).toFixed(1)}%`).join(" · ");
     draw(now.map((f, i) => [old[i], f, diffs[i]]));
+    t?.step();
     return diffs.map((d, i) => ({ step: STEPS[i], ...d }));
   }
-  async function twice(id: string) {
+  async function twice(id: string, t?: Task) {
     select(id);
     status.textContent = `Đang phát ${name(id)} hai lần…`;
-    const r = await host.twice(id);
-    if (!r) return null;
+    const r = await host.twice(id, t);
+    if (stopped(t) || !r) return null;
     const floor = Math.max(...r.still.map((s) => s.changed));
     status.textContent = `${name(id)}: hai lần phát khác nhau ${(r.runs.changed * 100).toFixed(2)}% điểm ảnh (khung đứng yên tự đổi ${(floor * 100).toFixed(2)}%): ${r.runs.changed <= 2 * floor + 0.002 ? "giống nhau" : "không giống nhau"}.`;
     return r;
   }
-  button("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", () => save(pick.value));
-  button("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", () => against(pick.value));
-  button("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", () => twice(pick.value));
+  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", 2, (t) => save(pick.value, t));
+  add("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", 3, (t) => against(pick.value, t));
+  add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", 2, (t) => twice(pick.value, t));
 
   /** One row per step: baseline, now, and the difference (four times brighter). */
   function draw(rows: [Frame, Frame | null, Difference | null][]) {
     grid.replaceChildren();
     rows.forEach(([a, b, d], i) => {
-      const label = document.createElement("small");
-      label.textContent = `Bước ${STEPS[i]}${d ? ` · ${(d.changed * 100).toFixed(1)}%` : ""}`;
-      grid.append(label);
+      grid.append(h("small", null, `Bước ${STEPS[i]}${d ? ` · ${(d.changed * 100).toFixed(1)}%` : ""}`));
       for (const f of [a, b, b ? diff(a, b) : null]) {
-        const c = document.createElement("canvas");
-        c.className = "lab-thumb";
+        const c = h("canvas", { class: "lab-thumb" });
         if (f) {
           c.width = f.width;
           c.height = f.height;
@@ -178,10 +193,12 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
     }
     return { width: a.width, height: a.height, data: out };
   }
-  // The item's entries, while the section shows.
-  setInterval(() => {
-    if (pane.checkVisibility()) entries();
-  }, 500);
+  // The item's entries, when the section opens or the item changes while it shows (a store effect, no polling).
+  effect(() => {
+    if (!shown()) return;
+    stage();
+    entries();
+  });
 
   return { save, against, twice, steps: STEPS };
 }

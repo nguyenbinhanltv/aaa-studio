@@ -32,7 +32,7 @@ function buttons() {
   const n = signal(0);
   const o = out("button", "");
   text(o, () => `Đã bấm ${n()} lần`);
-  const variants: ButtonVariant[] = ["default", "secondary", "outline", "ghost", "destructive", "link"];
+  const variants: Exclude<ButtonVariant, "bare">[] = ["default", "secondary", "outline", "ghost", "destructive", "link"];
   const names = { default: "Mặc định", secondary: "Phụ", outline: "Viền", ghost: "Trong suốt", destructive: "Xóa", link: "Liên kết" };
   const sizes: ButtonSize[] = ["sm", "default", "lg"];
   return section(

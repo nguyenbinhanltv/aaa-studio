@@ -4,7 +4,7 @@
 //   on open, focus goes to the first control (Cancel in an alert) and the rest of the page is made inert;
 //   Tab and Shift+Tab cycle inside; Esc closes (top layer only); focus returns to the element that had it.
 //   A press on the overlay closes a dialog or a sheet, not an alert. Dialogs stack: an alert over a sheet.
-// Replaces prompt() and confirm() in loop L3b. Classes passed in `className` stay on the content element, so tests
+// Replaces the browser's prompt and confirm boxes in loop L3b. Classes passed in `className` stay on the content element, so tests
 // that look for `.st-note` or `.st-guide` keep working when those move here.
 import { h, layer, portal, tabbables, uid } from "./dom";
 import { glyph } from "./bits";

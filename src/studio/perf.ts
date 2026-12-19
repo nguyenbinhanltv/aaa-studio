@@ -3,7 +3,10 @@
 // Plan: STUDIO_PLAN.md, loop 2.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { signal, text, type Read } from "./ui/store";
+import { button } from "./ui/button";
 
 /** One frame of the main scene pass. */
 interface Sample {
@@ -31,12 +34,14 @@ export interface Cost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-export function studioPerf(scene: T.Scene, pane: HTMLElement) {
+/** `shown`: the drawer section is on screen (src/studio/studio.ts); the live numbers are worked out only then. */
+export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
   // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
   let watched: { renderer: T.WebGLRenderer | null } | null = null;
-  let last = 0;
+  let last = 0,
+    liveAt = 0;
   const recent: Sample[] = [];
   // The move being measured.
   let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void } | null = null;
@@ -64,6 +69,13 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     recent.push(s);
     if (recent.length > 240) recent.shift();
     if (run) step(s);
+    // Live numbers four times a second, and only for an open drawer: numbers into signals, and the store writes
+    // the seven fixed text nodes at most once a frame, only those whose string changed (rule R2).
+    if (now - liveAt >= 250 && shown.peek()) {
+      liveAt = now;
+      const l = live();
+      for (const [k, sig] of meters) sig.set(l[k]);
+    }
   }
   /** Measure the frames of another scene, a room's, drawn by its own renderer; returns the undo. */
   function watch(room: T.Scene) {
@@ -145,39 +157,41 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   }
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = document.createElement("div");
-  head.className = "chips";
-  const now = document.createElement("dl");
-  now.className = "lab-now";
-  const table = document.createElement("table");
-  table.className = "lab-table";
-  const foot = document.createElement("p");
-  foot.className = "st-soon";
-  foot.textContent = "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.";
-  const scroll = document.createElement("div");
-  scroll.className = "lab-scroll";
-  scroll.append(table);
-  pane.append(head, now, scroll, foot);
+  const head = h("div", { class: "chips" });
+  const now = h("dl", { class: "lab-now" });
+  const table = h("table", { class: "lab-table" });
+  const foot = h("p", { class: "st-soon" }, "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
+  pane.append(head, now, h("div", { class: "lab-scroll" }, table), foot);
+  // The seven live numbers: fixed nodes, each a text effect on its own signal.
+  const meters = (
+    [
+      ["fps", "FPS"],
+      ["p95", "ms p95"],
+      ["calls", "Lệnh vẽ"],
+      ["triangles", "Tam giác"],
+      ["programs", "Shader"],
+      ["geometries", "Hình học"],
+      ["textures", "Texture"],
+    ] as const
+  ).map(([k, label]) => {
+    const sig = signal(0),
+      dd = h("dd", null, "—");
+    now.append(h("dt", null, label), dd);
+    text(dd.firstChild as Text, () => (k === "triangles" ? sig().toLocaleString("vi") : sig()));
+    return [k, sig] as const;
+  });
   /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const button = (id: string, text: string, title: string, act: () => void) => {
+  const add = (id: string, text: string, title: string, act: () => void) => {
     commands.add({ id, title, group: "Hiệu năng", run: act });
-    const b = bind(document.createElement("button"), id);
-    b.textContent = text;
-    b.title = title;
+    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
     return b;
   };
-  let shown = "";
   function draw() {
     table.replaceChildren();
     if (!costs.length) return;
     const row = (cells: (string | number)[], th = false) => {
-      const tr = document.createElement("tr");
-      for (const c of cells) {
-        const td = document.createElement(th ? "th" : "td");
-        td.textContent = String(c);
-        tr.append(td);
-      }
+      const tr = h("tr", null, cells.map((c) => h(th ? "th" : "td", null, String(c))));
       table.append(tr);
       return tr;
     };
@@ -189,31 +203,6 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
       tr.title = `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${c.calls.mean}`;
     }
   }
-  // Live numbers four times a second, and only into an open drawer (DOM writes cost the HUD, docs/architecture.md).
-  setInterval(() => {
-    if (!pane.checkVisibility()) return;
-    const l = live();
-    const text = `${l.fps}|${l.p95}|${l.calls}|${l.triangles}|${l.programs}|${l.geometries}|${l.textures}`;
-    if (text === shown) return;
-    shown = text;
-    now.replaceChildren();
-    for (const [k, v] of [
-      ["FPS", l.fps],
-      ["ms p95", l.p95],
-      ["Lệnh vẽ", l.calls],
-      ["Tam giác", l.triangles.toLocaleString("vi")],
-      ["Shader", l.programs],
-      ["Hình học", l.geometries],
-      ["Texture", l.textures],
-    ]) {
-      const dt = document.createElement("dt"),
-        dd = document.createElement("dd");
-      dt.textContent = String(k);
-      dd.textContent = String(v);
-      now.append(dt, dd);
-    }
-  }, 250);
-
   return {
     begin,
     live,
@@ -230,7 +219,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     get busy() {
       return !!run;
     },
-    button,
+    button: add,
     clear() {
       costs.length = 0;
       draw();
@@ -238,9 +227,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     /** The records as a JSON file. */
     save() {
       const blob = new Blob([JSON.stringify({ written: new Date().toISOString(), costs }, null, 1)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "studio-cost.json";
+      const a = h("a", { href: URL.createObjectURL(blob), download: "studio-cost.json" });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },

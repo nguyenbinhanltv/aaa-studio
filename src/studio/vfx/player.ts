@@ -16,6 +16,7 @@ import { clipSources } from "./adapters/clip";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
+import { h } from "../ui/dom";
 
 /** The slice of the timeline the player drives (src/studio/timeline.ts). */
 interface Timeline {
@@ -85,13 +86,6 @@ const describe = (s: EffectSource) => ({
   licence: s.licence,
 });
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
-
 export function studioVfx(host: VfxHost) {
   let active: EffectSource | null = null,
     time = 0,
@@ -131,20 +125,20 @@ export function studioVfx(host: VfxHost) {
   };
 
   // ---- Drawer ------------------------------------------------------------------
-  const root = el("div", "vx-panel"),
-    head = el("div", "vx-source"),
-    name = el("strong", "vx-name"),
-    origin = el("em", "vx-origin"),
-    note = el("span", "vx-scrubnote"),
-    live = el("div", "vx-live"),
-    goto = el("input", "vx-goto"),
-    gotoB = el("button", "", "Về khung"),
-    resume = el("button", "", "▶ Tiếp"),
-    progress = el("output", "vx-progress"),
-    outcomes = el("div", "chips vx-outcomes"),
-    layers = el("div", "vx-layers"),
-    rooms = el("div", "vx-rooms"),
-    list = el("div", "chips vx-sources");
+  const root = h("div", { class: "vx-panel" }),
+    head = h("div", { class: "vx-source" }),
+    name = h("strong", { class: "vx-name" }),
+    origin = h("em", { class: "vx-origin" }),
+    note = h("span", { class: "vx-scrubnote" }),
+    live = h("div", { class: "vx-live" }),
+    goto = h("input", { class: "vx-goto" }),
+    gotoB = h("button", null, "Về khung"),
+    resume = h("button", null, "▶ Tiếp"),
+    progress = h("output", { class: "vx-progress" }),
+    outcomes = h("div", { class: "chips vx-outcomes" }),
+    layers = h("div", { class: "vx-layers" }),
+    rooms = h("div", { class: "vx-rooms" }),
+    list = h("div", { class: "chips vx-sources" });
   goto.type = "number";
   goto.min = "0";
   goto.value = "30";
@@ -191,7 +185,7 @@ export function studioVfx(host: VfxHost) {
     outcomes.replaceChildren();
     if (active.outcomes.length > 1)
       for (const o of active.outcomes) {
-        const b = el("button", "", OUTCOMES[o]);
+        const b = h("button", null, OUTCOMES[o]);
         b.dataset.outcome = o;
         b.classList.toggle("on", state0.outcome === o);
         b.setAttribute("aria-pressed", String(state0.outcome === o));
@@ -200,8 +194,8 @@ export function studioVfx(host: VfxHost) {
       }
     layers.replaceChildren();
     for (const l of active.layers()) {
-      const row = el("label", "vx-layer"),
-        box = el("input");
+      const row = h("label", { class: "vx-layer" }),
+        box = h("input");
       row.dataset.layer = l.id;
       box.type = "checkbox";
       box.checked = l.on;
@@ -214,7 +208,7 @@ export function studioVfx(host: VfxHost) {
   function drawList() {
     list.replaceChildren();
     for (const s of [...spec, ...extra]) {
-      const b = el("button", "vx-src", s.name);
+      const b = h("button", { class: "vx-src" }, s.name);
       b.dataset.src = s.id;
       b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
       b.classList.toggle("on", active === s);

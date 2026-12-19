@@ -2,7 +2,9 @@
 // Charakuru in the Studio (dev server only): the kit's own app, shown in a frame from its
 // own port, with the stage stopped behind it. The kit lives outside this repo and is never
 // changed or bundled; tools/vite-charakuru.ts finds and starts it. See docs/studio.md.
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
 
 /** The tree's row: only where the dev server can start the kit. */
 export const CHARAKURU_ROW = import.meta.env.DEV
@@ -17,13 +19,6 @@ interface Status {
   kit: string;
   data: string;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
 
 const call = async (path: string, post = false): Promise<Status> => {
   // X-Studio: the dev server refuses a POST without it (tools/vite-charakuru.ts).
@@ -42,22 +37,19 @@ export function studioCharakuru(host: {
   /** Back to the stage's item. */
   leave(): void;
 }) {
-  const root = el("section", "st-charakuru");
+  const root = h("section", { class: "st-charakuru" });
   root.hidden = true;
   root.setAttribute("aria-label", "Charakuru");
-  const bar = el("header", "st-ck-bar"),
-    state = el("span", "st-ck-state"),
-    start = el("button", "", "▶ Khởi động"),
-    tab = el("button", "", "↗ Mở tab riêng"),
-    folder = el("button", "", "📁 Thư mục dữ liệu"),
-    stop = el("button", "", "■ Dừng"),
-    close = el("button", "st-ck-close", "✕");
-  start.title = "Chạy app Charakuru (node server.mjs trong thư mục kit)";
-  stop.title = "Dừng app Charakuru mà Studio đã bật";
-  close.title = "Về sân khấu";
-  bar.append(el("strong", "", "Charakuru"), state, start, tab, folder, stop, close);
-  const body = el("div", "st-ck-body"),
-    note = el("div", "st-ck-note");
+  const bar = h("header", { class: "st-ck-bar" }),
+    state = h("span", { class: "st-ck-state" }),
+    start = button({ variant: "bare", cmd: "charakuru.start", attrs: { title: "Chạy app Charakuru (node server.mjs trong thư mục kit)" } }, "▶ Khởi động"),
+    tab = button({ variant: "bare", cmd: "charakuru.tab" }, "↗ Mở tab riêng"),
+    folder = button({ variant: "bare", cmd: "charakuru.folder" }, "📁 Thư mục dữ liệu"),
+    stop = button({ variant: "bare", cmd: "charakuru.stop", attrs: { title: "Dừng app Charakuru mà Studio đã bật" } }, "■ Dừng"),
+    close = button({ variant: "bare", cmd: "charakuru.close", label: "Về sân khấu", attrs: { class: "st-ck-close", title: "Về sân khấu" } }, "✕");
+  bar.append(h("strong", null, "Charakuru"), state, start, tab, folder, stop, close);
+  const body = h("div", { class: "st-ck-body" }),
+    note = h("div", { class: "st-ck-note" });
   body.append(note);
   root.append(bar, body);
 
@@ -70,7 +62,7 @@ export function studioCharakuru(host: {
     frame?.remove();
     frame = null;
     note.hidden = false;
-    note.replaceChildren(...lines.map((l) => el("p", "", l)));
+    note.replaceChildren(...lines.map((l) => h("p", null, l)));
   }
 
   function draw(s: Status) {
@@ -86,7 +78,7 @@ export function studioCharakuru(host: {
       note.hidden = true;
       if (!frame || frame.dataset.url !== s.url) {
         frame?.remove();
-        frame = el("iframe", "st-ck-frame");
+        frame = h("iframe", { class: "st-ck-frame" });
         frame.title = "Charakuru";
         // The kit copies its requests for the agent to the clipboard.
         frame.allow = "clipboard-read; clipboard-write";
@@ -124,7 +116,6 @@ export function studioCharakuru(host: {
     { id: "charakuru.tab", title: "Mở Charakuru trong tab riêng", group, run: () => last?.url && open(last.url, "_blank") },
     { id: "charakuru.close", title: close.title, group, run: () => host.leave() },
   );
-  for (const [b, id] of [[start, "start"], [stop, "stop"], [folder, "folder"], [tab, "tab"], [close, "close"]] as const) bind(b, "charakuru." + id);
 
   return {
     root,

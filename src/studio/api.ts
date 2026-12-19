@@ -1,7 +1,9 @@
 // Studio v2 L1: window.__studio, version 2. Every version 1 member stays as it was (tests/contracts/studio-api-v1.json);
 // version 2 adds `version`, `commands` (the table of src/studio/ui/commands.ts) and `ui` (panels by id).
-// Later loops add `tasks` (L3), `history` (L6), `snapshot`, `restore` and `link` (L7).
+// L3b adds `tasks` (the long jobs of src/studio/ui/tasks.ts); later loops add `history` (L6), `snapshot`, `restore` and
+// `link` (L7).
 import { commands, type CommandInfo } from "./ui/commands";
+import { cancelTask, taskInfo } from "./ui/tasks";
 
 /** Panels by id: `tab:<drawer>` ("tab:VFX"), `dock:<Lab section>` ("dock:Hiệu năng"); a bare name finds either.
  *  `ws:<id>` and `panel:<id>` come with the workspaces of L4. */
@@ -20,6 +22,8 @@ export interface StudioApi {
   version: "2.0.0";
   commands: { list(): CommandInfo[]; has(id: string): boolean; run(id: string, args?: unknown): Promise<unknown> };
   ui: StudioUi;
+  /** Long jobs running now ("Đo tất cả", "Quét tất cả", the Compare buttons): n of N done, and their stop. */
+  tasks: { list(): { id: string; label: string; done: number; total: number }[]; cancel(id: string): void };
 }
 
 /** The version 1 members, plus version 2's. */
@@ -28,6 +32,7 @@ export function studioApi<V extends object>(v1: V, ui: StudioUi): V & StudioApi 
     version: "2.0.0",
     commands: { list: () => commands.list(), has: (id) => commands.has(id), run: (id, args) => commands.run(id, args) },
     ui,
+    tasks: { list: taskInfo, cancel: cancelTask },
   };
   return Object.assign(v1, v2);
 }

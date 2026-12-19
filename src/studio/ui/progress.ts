@@ -17,7 +17,7 @@ function bar(t: Task) {
   const root = h(
     "div",
     { class: "ui-task", data: { task: t.id } },
-    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, t.label), count, button({ variant: "outline", size: "sm", onClick: () => t.cancel(), attrs: { "data-stop": t.id } }, "Dừng")),
+    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, t.label), count, button({ variant: "outline", size: "sm", cmd: "task.cancel", args: t.id, attrs: { "data-stop": t.id } }, "Dừng")),
     p.root,
   );
   const a = text(count, () => `${t.done()} / ${t.total}`);
@@ -37,15 +37,17 @@ export function taskPanel() {
   return root;
 }
 
-export function lockWhileBusy(btn: HTMLButtonElement, why: string) {
+export function lockWhileBusy(btn: HTMLButtonElement, why = "Đang có việc dài chạy: chờ xong hoặc bấm Dừng.") {
   // aria-disabled, not disabled: the button keeps its Tab stop, so the reason is read out when it is reached.
-  const note = h("span", { class: "ui-sr-only", id: uid("busy") }, why);
+  const note = h("span", { class: "ui-sr-only", id: uid("busy") }, why),
+    own = btn.title;
   btn.addEventListener("click", (e) => btn.getAttribute("aria-disabled") === "true" && e.stopImmediatePropagation(), true);
   effect(() => {
     const busy = tasks().length > 0;
     if (busy && !note.isConnected) btn.after(note);
     if (busy) btn.setAttribute("aria-disabled", "true"), btn.setAttribute("aria-describedby", note.id);
     else btn.removeAttribute("aria-disabled"), btn.removeAttribute("aria-describedby");
-    btn.title = busy ? why : "";
+    // Its own title comes back after; nothing is written while the state stays the same.
+    if (btn.title !== (busy ? why : own)) btn.title = busy ? why : own;
   });
 }

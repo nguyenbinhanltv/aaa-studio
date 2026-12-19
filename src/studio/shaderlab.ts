@@ -4,7 +4,13 @@
 // Plan: STUDIO_PLAN.md, loop 6.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { slider } from "./ui/slider";
+import { dialog } from "./ui/dialog";
+import { field, input } from "./ui/field";
+import { toast } from "./toast";
 import { icon } from "./ui/icons";
 
 const STORE = "studio_shader_presets_v1";
@@ -149,24 +155,19 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   }
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = document.createElement("div");
-  head.className = "chips";
-  const pick = document.createElement("select");
-  const presets = document.createElement("div");
-  presets.className = "chips";
-  const list = document.createElement("div");
-  const foot = document.createElement("p");
-  foot.className = "st-soon";
-  foot.textContent = "Dừng hình (Space) giữa chiêu rồi bấm Quét để thấy shader của hiệu ứng đang hiện. Giá trị kéo ở đây được giữ đè lên giá trị game ghi mỗi khung; ↺ trả lại cho game.";
-  const pickRow = document.createElement("div");
-  pickRow.className = "lab-row lab-body";
-  pickRow.append(pick);
-  pane.append(head, pickRow, list, presets, foot);
+  const head = h("div", { class: "chips" });
+  const pick = h("select", { on: { change: () => drawUniforms() } });
+  const presets = h("div", { class: "chips" });
+  const list = h("div");
+  const foot = h(
+    "p",
+    { class: "st-soon" },
+    "Dừng hình (Space) giữa chiêu rồi bấm Quét để thấy shader của hiệu ứng đang hiện. Giá trị kéo ở đây được giữ đè lên giá trị game ghi mỗi khung; ↺ trả lại cho game.",
+  );
+  pane.append(head, h("div", { class: "lab-row lab-body" }, pick), list, presets, foot);
   // Studio v2 L1: every button runs a command.
-  const button = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
-    const b = bind(document.createElement("button"), id, args);
-    b.textContent = text;
-    b.title = title;
+  const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
+    const b = button({ variant: "bare", cmd: id, args, attrs: { title } }, text);
     parent.append(b);
     return b;
   };
@@ -178,9 +179,31 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       id: "shader.savePreset",
       title: "Lưu preset",
       group,
+      // A name saves at once (scripts, tests); without one a dialog asks for it (Studio v2 L3b, in place of the browser's prompt box).
       run(name) {
-        const n = typeof name === "string" ? name : prompt("Tên preset", `preset ${Object.keys(store()).length + 1}`);
-        if (n) save(n);
+        if (typeof name === "string") return name && save(name);
+        askName();
+      },
+    },
+    {
+      id: "shader.removePreset",
+      title: "Xóa preset",
+      group,
+      // At once, with "Hoàn tác" for 8 s in the message (plan section 6: deletes that can be taken back ask nothing).
+      run(name) {
+        const p = store()[String(name)];
+        if (!p) return false;
+        remove(String(name));
+        toast(`Đã xóa preset "${name}"`, {
+          action: {
+            label: "Hoàn tác",
+            run: () => {
+              localStorage.setItem(STORE, JSON.stringify({ ...store(), [String(name)]: p }));
+              draw();
+            },
+          },
+        });
+        return true;
       },
     },
     {
@@ -188,9 +211,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       title: "Tải mọi preset thành JSON",
       group,
       run() {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" }));
-        a.download = "studio-shader-presets.json";
+        const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" })), download: "studio-shader-presets.json" });
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       },
@@ -207,11 +228,10 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       },
     },
   );
-  button(head, "shader.scan", "Quét", "Tìm mọi vật liệu shader trong cảnh, kể cả hiệu ứng đang ẩn");
-  button(head, "shader.releaseAll", "Trả hết", "Trả mọi uniform đang giữ cho game");
-  button(head, "shader.savePreset", "Lưu preset", "Lưu các giá trị đang giữ thành một preset");
-  button(head, "shader.download", "Tải JSON", "Lưu mọi preset thành file JSON");
-  pick.onchange = () => drawUniforms();
+  add(head, "shader.scan", "Quét", "Tìm mọi vật liệu shader trong cảnh, kể cả hiệu ứng đang ẩn");
+  add(head, "shader.releaseAll", "Trả hết", "Trả mọi uniform đang giữ cho game");
+  add(head, "shader.savePreset", "Lưu preset", "Lưu các giá trị đang giữ thành một preset");
+  add(head, "shader.download", "Tải JSON", "Lưu mọi preset thành file JSON");
 
   function draw() {
     const was = pick.value;
@@ -225,53 +245,65 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     drawUniforms();
     presets.replaceChildren();
     for (const name of Object.keys(store())) {
-      const b = button(presets, "shader.preset", name, "Áp preset này", name);
-      b.oncontextmenu = (ev) => {
-        ev.preventDefault();
-        if (confirm(`Xóa preset "${name}"?`)) remove(name);
-      };
+      add(presets, "shader.preset", name, "Áp preset này", name);
+      // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
+      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: "st-mini", title: `Xóa preset ${name}` } }, icon("trash")));
     }
+  }
+  /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
+  function askName() {
+    const name = input({ value: `preset ${Object.keys(store()).length + 1}` });
+    const f = field({ label: "Tên preset", control: name, hint: "Lưu các giá trị đang giữ của mọi shader dưới tên này." });
+    const ok = () => {
+      const n = name.value.trim();
+      if (!n) return f.error("Cần một tên.");
+      d.close();
+      save(n);
+    };
+    name.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
+    const d = dialog({ title: "Lưu preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")] });
+    d.open();
+    name.select();
   }
   function drawUniforms() {
     list.replaceChildren();
     const key = pick.value,
       m = find(key);
     if (!m) return;
-    const h = held.get(m);
+    const h0 = held.get(m);
     for (const u of uniforms(key)) {
       if (u.kind === "vector") continue;
-      const row = document.createElement("div");
-      row.className = "lab-row";
-      const label = document.createElement("label"),
-        input = document.createElement("input"),
-        out = document.createElement("output"),
-        free = document.createElement("button");
-      label.textContent = u.name;
-      label.title = u.name;
+      const out = h("output");
+      let input: HTMLInputElement;
       if (u.kind === "color") {
-        input.type = "color";
-        input.value = String(h?.get(u.name) ?? u.value);
-        input.oninput = () => hold(key, u.name, input.value);
+        input = h("input", { type: "color", "aria-label": u.name, value: String(h0?.get(u.name) ?? u.value), on: { input: () => hold(key, u.name, input.value) } });
       } else {
-        const v = +(h?.get(u.name) ?? u.value);
+        const v = +(h0?.get(u.name) ?? u.value);
         // uProgress is the shared 0..1 life of an effect; other numbers get room either side of where they are.
         const top = /progress/i.test(u.name) ? 1 : Math.max(1, Math.abs(v) * 2);
-        input.type = "range";
-        input.min = String(/progress/i.test(u.name) || v >= 0 ? 0 : -top);
-        input.max = String(top);
-        input.step = String(top / 200);
-        input.value = String(v);
         out.textContent = v.toFixed(3);
-        input.oninput = () => {
-          hold(key, u.name, +input.value);
-          out.textContent = (+input.value).toFixed(3);
-        };
+        input = slider({
+          label: u.name,
+          look: "native",
+          min: /progress/i.test(u.name) || v >= 0 ? 0 : -top,
+          max: top,
+          step: top / 200,
+          value: v,
+          onInput: (x) => {
+            hold(key, u.name, x);
+            out.textContent = x.toFixed(3);
+          },
+        }).root;
       }
-      free.append(icon("rotateCcw"));
-      free.title = "Trả uniform này cho game";
-      free.setAttribute("aria-label", `${u.name}: ${free.title}`);
-      bind(free, "shader.release", { key, name: u.name });
-      row.append(label, input, out, free);
+      const title = "Trả uniform này cho game";
+      const row = h(
+        "div",
+        { class: "lab-row" },
+        h("label", { title: u.name }, u.name),
+        input,
+        out,
+        button({ variant: "bare", cmd: "shader.release", args: { key, name: u.name }, label: `${u.name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
+      );
       list.append(row);
     }
   }
