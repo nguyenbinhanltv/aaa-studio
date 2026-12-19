@@ -521,38 +521,15 @@ const SFX: Record<SfxSlot, Build> = {
 
   // ---------------------------------------------------------------- Qingxiao
   sfx_qing_sheathe_draw: (s, v) => {
-    const modes = [
-      ...metalModes({
-        base: [3680, 4120][v % 2],
-        ratios: [1, 1.78, 2.47],
-        seed: s,
-        decay: 60,
-        decayK: 0.4,
-        amp: 0.4,
-        spread: 0.3,
-      }),
-      // The blade rings once it clears the scabbard.
-      ...metalModes({
-        base: [4120, 4480][v % 2],
-        ratios: [1, 1.5, 2.1],
-        seed: s + 1,
-        decay: 9,
-        decayK: 0.5,
-        amp: 0.09,
-        spread: 0.7,
-        at: 0.12,
-      }),
-    ]
-    return render(0.42, (ch) => {
-      const cs = s + ch * N
-      const e = kr((t) => ar(t, 0.03, 8.5))
-      // Steel on the scabbard throat: two narrow resonances rising together.
-      const shing = band(cs, 9, (t) => glide(2600, 7800, t / 0.3))
-      const shing2 = band(cs + 1, 7, (t) => glide(2600, 7800, t / 0.3) * 1.51)
-      const silk = highNoise(cs + 2, 6000)
-      const thud = thump(200, 90, 0.03, 55)
-      const ring = modal(modes, ch)
-      return (t) => (shing(t) * 0.5 + shing2(t) * 0.28 + silk(t) * 0.1) * e(t) + thud(t) * 0.25 + ring(t)
+    // Keep the legacy slot ID. Xiao's floating sword forms in air.
+    return render(.42, ch => {
+      const breath = band(s + ch * N, .92, t => glide(410, 4250, t / .15))
+      const edge = modal(metalModes({ base: v ? 1661 : 1480, ratios: [1, 2.12, 3.56, 4.38],
+        decay: 11, tilt: .72, spread: .6, at: .085, seed: s }), ch)
+      const silk = highNoise(s + 15 + ch * N, 5400)
+      const gather = kr(t => bell(t / .19, 1.7))
+      const trail = kr(t => ar(t, .082, 14))
+      return t => breath(t) * .6 * gather(t) + edge(t) * .26 + silk(t) * .09 * trail(t)
     })
   },
 
