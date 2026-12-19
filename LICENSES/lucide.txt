@@ -1,6 +1,6 @@
 Lucide icons, a subset inlined as SVG paths in src/studio/ui/icons.ts
 (play, pause, step-back, step-forward, repeat, rotate-cw, rotate-ccw, refresh-cw, redo-2, target,
-external-link, pencil, move-horizontal, zoom-in). The `inPlace` icon in that file is drawn for the Studio
+pencil, move-horizontal, zoom-in). The `inPlace` icon in that file is drawn for the Studio
 and is not part of Lucide. Source: https://lucide.dev, https://github.com/lucide-icons/lucide
 
 ISC License
