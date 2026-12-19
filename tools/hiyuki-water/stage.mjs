@@ -6,7 +6,7 @@ const sat = (x) => Math.min(1, Math.max(0, x))
 export const victims = [
   [529, -1.51, 2.87, -1.28, -0.31],
   [555, 1.34, 4.62, 1.5, -0.37],
-  [656, 0.85, 8.17, -2.53, 0.84],
+  [656, 1.06, 8.18, -2.53, 0.84],
   [656, 3.3, 8.11, 2.14, 0.85],
 ]
 export function stage(scene) {
@@ -24,7 +24,7 @@ export function stage(scene) {
   rim.position.set(5, 4, -5)
   const key = new T.PointLight(0xffddbf, 29, 10)
   scene.add(sun, sun.target, rim, key, new T.HemisphereLight(0xf8f7ff, 0x918596, 1.65))
-  const mat = new T.MeshStandardMaterial({ color: 0x55545c, roughness: 0.53, metalness: 0.18 })
+  const mat = new T.MeshStandardMaterial({ color: 0x484647, roughness: 0.42, metalness: 0.24 })
   const center = { value: v() }
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.hub = center
@@ -42,17 +42,17 @@ export function stage(scene) {
           `
     vec2 p=mat2(.871,.491,-.491,.871)*pos.xz*1.46;
     vec2 f=abs(fract(p)-.5);
-    float k=1.-smoothstep(.489,.499,max(f.x,f.y));
+    float k=1.-smoothstep(.479,.499,max(f.x,f.y));
     float l=fract(sin(dot(floor(p),vec2(45.12,27.63)))*21453.);
     float fine=fract(sin(dot(floor(pos.xz*362.),vec2(12.,42.)))*14521.);
-    diffuseColor.rgb*= (.36+.61*k)*(.78+.14*l+.10*fine);
+    diffuseColor.rgb*= (1.75-.88*k)*(.78+.14*l+.10*fine);
     `,
         )
         .replace(
           '#include <opaque_fragment>',
           `
-    float spotlight=exp(-.061*dot(pos.xz-hub.xz,pos.xz-hub.xz));
-    outgoingLight*=.085+.81*spotlight;
+    float spotlight=exp(-.031*dot(pos.xz-hub.xz,pos.xz-hub.xz));
+    outgoingLight*=.089+.85*spotlight;
     #include <opaque_fragment>`,
         )
   }
@@ -102,17 +102,17 @@ export function stage(scene) {
   })
   const dummy = new T.Object3D()
   function sentry(f, [h, x, z, dx, dz], index) {
-    const t = f - h,
+    const t = f - h + (index === 3 ? 3 : 0),
       u = sat((t + 54) / 50),
-      fade = sat((t + 54) / 12) * (1 - sat((t - (h === 656 ? 56 : 104)) / 28))
-    if (fade < 0.001) return
-    const flight = h === 656 ? 38 : 23
+      fade = sat((t + 54) / 12)
+    if (fade < 0.001 || t > (h===656 ? 90 : 139)) return
+    const flight = h === 656 ? 42 : 23
     const r = sat(t / flight),
       fly = r * (2 - r)
     const facing = Math.atan2(-dx, -dz) - 0.42
     const pivot = v(
       x + dx * fly,
-      0.82 - 0.691 * fly + (h === 656 ? 1.36 : 0.42) * 4 * r * (1 - r),
+      0.82 - 0.691 * fly - .38*sat((t-(h===656 ? 62 : 110))/25) + (h === 656 ? 1.36 : 0.42) * 4 * r * (1 - r),
       z + dz * fly + 6 * (1 - u),
     )
     const q = new T.Quaternion().setFromEuler(
@@ -187,6 +187,8 @@ export function stage(scene) {
       ],
       f,
     )
+    // Let the charge fall away as the sword returns to rest.
+    key.intensity=29-9*T.MathUtils.smoothstep(f,795,858)
     center.value.set(x, 0, z)
     key.position.set(x - 1.46, 3.68, z + 2.43)
     contact.position.set(p.x, 0.008, p.z)

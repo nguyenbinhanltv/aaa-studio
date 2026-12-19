@@ -4,7 +4,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { body, sword, stance, sample, hits } from './score.mjs'
 import { pack } from './pack.mjs'
-const dir = 'work/hiyuki-water/r1/',
+const dir = 'work/hiyuki-water/r2/',
   root = 'public/assets/hiyuki/'
 const motion = JSON.parse(readFileSync(dir + 'motion.json'))
 const load = new GLTFLoader()
@@ -77,8 +77,8 @@ for (let f = 0; f <= 1080; f++) {
   const low =
     T.MathUtils.smoothstep(f, 336, 346) * (1 - T.MathUtils.smoothstep(f, 488, 502)) +
     T.MathUtils.smoothstep(f, 650, 662) * (1 - T.MathUtils.smoothstep(f, 837, 880))
-  pitch += low * 18
-  roll -= low * 15
+  pitch += low * 23
+  roll -= low * 56
   const omega = (sample(body, f + 1)[7] - sample(body, f - 1)[7]) / 2
   const air = (f > 300 && f < 339) || (f >= 579 && f <= 655)
   const strength = air ? 0.22 : 1
@@ -95,7 +95,7 @@ for (let f = 0; f <= 1080; f++) {
   for (const side of sides) {
     const sign = side === 'L' ? 1 : -1
     const [width, z, lift, angle] = a.slice(sign === 1 ? 0 : 4)
-    const ankle = V(xPos + sign * (width + (sign < 0 ? 0.128 : 0) * low), 0.149 + lift, forward + z)
+    const ankle = V(xPos + sign * (width + (sign < 0 ? 0.155 : 0) * low), 0.149 + lift, forward + z)
     // Keep idle and low-stance contacts stationary in stage space.
     for (const [lo, hi, bx, bz, angle] of [
       [0, 295, 0, 0, 0],
@@ -106,7 +106,7 @@ for (let f = 0; f <= 1080; f++) {
       const w = 1 - T.MathUtils.smoothstep(Math.max(lo - f, f - hi), 0, 5)
       if (w > 0) {
         const ref = sample(stance, lo).slice(sign === 1 ? 0 : 4)
-        const dest = V(sign * (ref[0] + (sign < 0 && lo > 300 && lo < 900 ? 0.128 : 0)), 0, ref[1])
+        const dest = V(sign * (ref[0] + (sign < 0 && lo > 300 && lo < 900 ? 0.155 : 0)), 0, ref[1])
           .applyQuaternion(rot(0, angle, 0))
           .add(V(bx - xPos, 0, bz - forward))
         dest.applyQuaternion(rot(0, -spin, 0)).add(V(xPos, 0.149, forward))
@@ -134,16 +134,16 @@ for (let f = 0; f <= 1080; f++) {
   ])
     orient(n, rot(pitch * w, yaw + twist * w, roll * w))
   orient('neck', rot(pitch * 0.64, (yaw + twist) * 0.66, roll * 0.62))
-  orient('head', rot(pitch * 0.26 + (air ? 16 : 1), yaw * 0.27 + omega * 0.52, roll * 0.26))
+  orient('head', rot(pitch * 0.26 + (air ? 16 : 1) + low * 30, yaw * 0.27 + omega * 0.52, roll * 0.26))
   const [x, y, z, elev, az, edge, lx, ly, lz] = sample(sword, f)
   for (const side of sides) {
     const sign = side === 'L' ? 1 : -1
     const lift = side === 'L' ? ly : y
     orient('shoulder' + side, rot(pitch, yaw + twist, roll + sign * Math.max(0, lift) * 52))
     const goal = P('upper_arm' + side).add(
-      side === 'L' ? V(lx + 0.048 * low, ly - 0.02 * low, lz - 0.037 * low) : V(x, y, z),
+      side === 'L' ? V(lx + 0.102 * low, ly + 0.13 * low, lz - 0.047 * low) : V(x-.045*low, y, z-.161*low),
     )
-    ik('upper_arm' + side, 'lower_arm' + side, 'hand' + side, goal, V(sign * 0.45, -0.5, -1), 0, true)
+    ik('upper_arm' + side, 'lower_arm' + side, 'hand' + side, goal, V(sign * (0.45 + 0.51 * T.MathUtils.smoothstep(f, 892, 930)), -0.5, -1), 0, true)
   }
   // The asset curves 160 mm off the socket axis. Align the tip chord to the keyed angle.
   const socket = rot(90 - elev, az, 0)

@@ -5,7 +5,7 @@ import { hits, clips } from './score.mjs'
 import assert from 'node:assert/strict'
 const loader = new GLTFLoader()
 loader.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new T.Texture() }))
-const data = readFileSync('work/hiyuki-water/r1/Hiyuki-Water.glb')
+const data = readFileSync('work/hiyuki-water/r2/Hiyuki-Water.glb')
 const { scene, animations } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
 const mixer = new T.AnimationMixer(scene),
   v = new T.Vector3(),
@@ -27,7 +27,7 @@ const play = (a) => mixer.clipAction(a).setLoop(T.LoopOnce, 1).play()
 const act = play(animations[0])
 act.clampWhenFinished = true
 const at = (n) => scene.getObjectByName(n).getWorldPosition(new T.Vector3())
-const metrics = JSON.parse(readFileSync('work/hiyuki-water/r1/metrics.json'))
+const metrics = JSON.parse(readFileSync('work/hiyuki-water/r2/metrics.json'))
 const tips = [],
   m = [],
   trace = [],
@@ -95,11 +95,18 @@ for (const [start, end] of [
 ])
   assert(m.slice(start, end + 1).every((row) => row.feet > 0.13))
 assert(m[609].hip > 2.6 && m[656].hip < 0.5)
+// The blade hangs to screen left during the hold and snaps up before the dive.
+for (let f=591;f<=635;f++) {
+  assert(tips[f].x < -.18 && tips[f].y < -.7, 'blade hold F'+f)
+  assert(m[f].L.y > m[f].R.y+.28, 'bent leading leg F'+f)
+}
+assert(trace[639].y>3.45 && trace[653].y<.35 && trace[656].y>1.3)
+assert(trace[944].y>1.94 && trace[951].y<.5)
 assert(metrics[643][11][1] < metrics[643][10][1], 'inverted tuck')
 for (const [f, x, z] of [
   [529, -1.51, 2.87],
   [555, 1.34, 4.62],
-  [656, 0.85, 8.17],
+  [656, 1.06, 8.18],
 ]) {
   const p = trace[f].clone(),
     a = p.clone().addScaledVector(tips[f], -0.75)
@@ -108,7 +115,7 @@ for (const [f, x, z] of [
   console.log('cut', f, offset)
   assert(offset < 0.23)
 }
-const cues = JSON.parse(readFileSync('work/hiyuki-water/r1/audio/cues.json'))
+const cues = JSON.parse(readFileSync('work/hiyuki-water/r2/audio/cues.json'))
 assert.equal(cues.style.id, 1878365376)
 for (const line of cues.takes) assert(line.frame < line.last && line.last < line.through + 1)
 act.stop()
