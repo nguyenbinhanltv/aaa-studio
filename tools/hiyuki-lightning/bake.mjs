@@ -339,3 +339,10 @@ console.log(
 writeFileSync(dir + 'arc.json', JSON.stringify(arc))
 writeFileSync(dir + 'metrics.json', JSON.stringify(report))
 pack(src, tracks, root, dir, score)
+  // World travel independent of the local foot solver (e.g. a circular airborne dash).
+  if (score.travel) {
+    const shift = V(...score.travel(f, spin))
+    center.add(shift)
+    hips.position.copy(hips.parent.worldToLocal(center.clone()))
+    for (const side of sides) legs[side].ankle.add(shift)
+  }

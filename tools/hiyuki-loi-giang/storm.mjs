@@ -85,7 +85,7 @@ function texture(smoke){
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.needsUpdate=true;return t
 }
 
-export function create(scene,trace,uniform){
+export function effectsPool(scene, ice, hot){
  const root=new T.Group()
  scene.add(root)
  const batch=filaments(root),line=batch.segment
@@ -168,6 +168,18 @@ export function create(scene,trace,uniform){
    smoke(p,(.4+rand(i+4))*(.47+t*1.64),.65*gate(t,0,.17,.28,1),a+1.9*t*jitter(i))
   }
  }
+ return {root, line, halo, smoke, bolt, sparks, smokeRing,
+  begin(){li=mi=0;batch.begin()},
+  end(){
+   for(let i=li;i<lights.length;i++)lights[i].visible=false
+   for(let i=mi;i<mist.length;i++)mist[i].visible=false
+   batch.end()
+  }}
+}
+
+export function create(scene,trace,uniform){
+ const pool=effectsPool(scene,ice,hot)
+ const {root,line,halo,smokeRing,bolt,sparks}=pool
  const bladeCurve=new T.CatmullRomCurve3(trace.map(p=>p.tip))
  const lamp=new T.PointLight(0x6657ff,0,5.5,1.7)
  root.add(lamp)
@@ -209,7 +221,7 @@ export function create(scene,trace,uniform){
   root.visible=on
   uniform.flux.value=uniform.crater.value=0
   if(!on)return
-  li=mi=0;batch.begin()
+  pool.begin()
   const {g,tip,root:hip}=trace[f]
   const floor=hip.clone();floor.y=.025
   const phase=Math.floor(f/3)
@@ -415,8 +427,6 @@ export function create(scene,trace,uniform){
    line(p,p.clone().add(V(.014,.062,.036)),.014,residual*(1-u)*rand(j+phase)*2.31)
   }
   stones(f)
-  for(let i=li;i<lights.length;i++)lights[i].visible=false
-  for(let i=mi;i<mist.length;i++)mist[i].visible=false
-  batch.end()
+  pool.end()
  }
 }
