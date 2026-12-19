@@ -1,0 +1,159 @@
+/* Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts). The lanes reuse the dock's own (styles/dock.css). */
+#studio .vx-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+#studio .vx-dz-head,
+#studio .vx-dz-row,
+#studio .vx-dz-make {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-3);
+}
+#studio .vx-dz-head .ui-select {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+#studio .vx-dz-note,
+#studio .vx-dz-status,
+#studio .vx-dz-sum,
+#studio .vx-dz-src {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+}
+#studio .vx-dz-status:empty {
+  display: none;
+}
+#studio .vx-dz-status[data-error="true"],
+#studio .vx-dz-sum[data-state="bad"] {
+  color: var(--destructive);
+}
+#studio .vx-dz-sum[data-state="ok"] {
+  color: var(--foreground);
+}
+#studio .vx-dz-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+#studio .vx-dz-part[hidden],
+#studio .vx-dz-body[hidden],
+#studio .vx-dz-make[hidden] {
+  display: none;
+}
+#studio .vx-dz-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-6);
+}
+#studio .vx-dz-part h4 {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+#studio .vx-dz-name {
+  width: 140px;
+}
+#studio .vx-dz-text,
+#studio .vx-dz-json {
+  width: 100%;
+  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-size: var(--st-text-xs);
+  line-height: 1.45;
+  resize: vertical;
+}
+#studio .vx-dz-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-2);
+}
+#studio .vx-dz-field {
+  display: grid;
+  grid-template-columns: minmax(96px, 160px) minmax(0, 1fr) minmax(120px, 0.8fr);
+  align-items: start;
+  gap: var(--st-space-3);
+}
+#studio .vx-dz-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-2);
+  padding-top: 6px;
+  font-size: var(--st-text-xs);
+  font-family: var(--st-font-mono, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+#studio .vx-dz-check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+}
+#studio .vx-dz-error {
+  padding: 4px 0;
+  color: var(--destructive);
+}
+#studio .vx-dz-error::before {
+  content: "✕ ";
+}
+#studio .vx-dz-state[data-state="approved"],
+#studio .vx-dz-state[data-state="self"] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+#studio .vx-dz-state[data-state="pending"] {
+  color: var(--st-tick-stop, var(--muted-foreground));
+}
+#studio .vx-dz-state[data-state="none"],
+#studio .vx-dz-state[data-state="stopped"] {
+  color: var(--muted-foreground);
+}
+#studio .vx-dz-lanes-rows {
+  display: contents;
+}
+#studio .vx-dossier .ui-lane-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .vx-dz-hero {
+  background: var(--st-tick-hit, var(--foreground));
+}
+#studio .vx-dz-budget[data-state="over"] {
+  color: var(--destructive);
+}
+#studio .vx-dz-budget {
+  margin: 0;
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-dz-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-3);
+}
+#studio .vx-dz-thumb {
+  margin: 0;
+  width: 160px;
+  font-size: var(--st-text-xs);
+  color: var(--muted-foreground);
+}
+#studio .vx-dz-thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-2);
+}
+/* "Xem xám": the picture on screen in grey, for reading values; stills keep their colour. */
+html[data-vx-gray] #field,
+html[data-vx-gray] .vx-view {
+  filter: grayscale(1);
+}
