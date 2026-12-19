@@ -29,6 +29,16 @@
       "clips": ["Idle_Graceful", "Stringblade_1", "Stringblade_2", "Stringblade_3", "Stringblade_4", "Severing_Note_Judgement", "Heavy_Stringblade", "Heavens_Reckoning", "Intro_Tonality_Shift", "Dodge_Ground", "Dodge_Counter", "Sword_Flight_Takeoff", "Plunge", "Parry_Deflect", "Outro_Depart"],
       "extensions": ["EXT_texture_webp", "KHR_materials_emissive_strength"]
     },
+    "public/assets/hiyuki/HIYUKI.glb": {
+      "kind": "character",
+      "required": false,
+      "maxBytes": 10795008,
+      "maxTriangles": 91000,
+      "joints": 138,
+      "maxTexture": 4096,
+      "clips": ["idle", "walk", "cheer", "wave_goodbye_01", "ue_katana_iai"],
+      "extensions": ["EXT_texture_webp"]
+    },
     "public/assets/qingxiao/qingxiao.glb": { "kind": "character-rig", "maxBytes": 3145728, "joints": 114, "minClips": 47, "clips": ["Billows_Beneath_Heaven", "Idle_Graceful"] },
     "src/xiao-performance.glb": { "kind": "animation", "maxBytes": 1048576, "maxTriangles": 0, "minClips": 46, "clips": ["Idle_Graceful", "Stringblade_1", "Heavens_Reckoning"] },
     "src/xiao-ultimate.glb": { "kind": "animation", "maxBytes": 1048576, "maxTriangles": 0, "clips": ["Billows_Beneath_Heaven"] },
