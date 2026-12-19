@@ -13,7 +13,6 @@ export const tabs = [
   ["trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark"],
   ["wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node"],
   ["moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ"],
-  ["bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),

@@ -1,7 +1,8 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest load (default all)
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom tour load
+//                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -9,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -645,6 +646,91 @@ try {
     assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
     await leave('tempest', before)
     report.tempest = { layers: ids.length, left }
+  }
+
+  if (parts.includes('bloom')) {
+    // Tứ Linh: the browser checks of the library's bloom-test.mjs, at its 1340 ms; the mask on the paint pad.
+    const { palettes } = await import('../src/vfxlib/bloom.mjs')
+    const before = await enter('bloom')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:bloom', 168, 'pure', 'library', 'room', 'hit,miss'])
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    assert.deepEqual(ids, ['warp', 'dissolve', 'motes', 'aura', 'fracture', 'grade', 'camera'])
+    await cmd('room.motion', false) // whatever this machine prefers
+    const base = await shot(at(1340))
+    for (const l of ids) assert.notEqual((await shot(at(1340), 'hit', [l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
+    // The four elements give four pictures; the chosen one is lit and in the room's state.
+    const elements = []
+    for (const e of Object.keys(palettes)) {
+      await page.click(`#studio [data-cmd="room.element"][data-element="${e}"]`)
+      elements.push((await shot(at(1340))).hash)
+      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.element"].on')].map((b) => b.dataset.element)), [e])
+      assert.equal(await v(() => window.__studio.vfx.room().state.element), e)
+    }
+    assert.equal(new Set(elements).size, 4, 'the four elements do not give four pictures')
+    await page.click('#studio [data-cmd="room.element"][data-element="fire"]')
+    const phases = []
+    for (const ms of [0, 700, 1130, 1500, 2250, 2800]) phases.push((await shot(at(ms))).hash)
+    assert.equal(new Set(phases).size, 6, 'the six phases do not give six pictures')
+    assert.equal((await shot(at(1340))).hash, base.hash, '1340 ms differs the second time')
+    assert.notEqual((await shot(at(1340), 'miss')).hash, base.hash, 'hit and miss look the same')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the seal is dark or blown out ' + JSON.stringify(base))
+    // The threshold moves the dissolve edge at 2200 ms, unless the dissolve layer is off.
+    const late = await shot(132)
+    await cmd('room.cut', 40)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { element: 'fire', cut: 40, fixed: false })
+    assert.notEqual(await picture(), late.hash, 'the threshold changes nothing')
+    const plain = await shot(132, 'hit', ['dissolve'])
+    await cmd('room.cut', 0)
+    assert.equal(await picture(), plain.hash, 'the threshold works with the dissolve layer off')
+    assert.equal((await shot(132)).hash, late.hash)
+    // Camera and actor fixed: another picture at 1340 ms, and the camera layer then changes nothing.
+    await page.click('#studio [data-cmd="room.motion"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    const fixed = await shot(at(1340))
+    assert.notEqual(fixed.hash, base.hash, 'fixing the camera changes nothing')
+    assert.equal((await shot(at(1340), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
+    await cmd('room.motion', false)
+    assert.equal((await shot(at(1340))).hash, base.hash, 'back from the fixed camera the picture differs')
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // The mask on the paint pad, at 2200 ms where the mantle is dissolving: bright strokes stay longer.
+    await shot(132)
+    const padReport = await padChecks('bloom', { ink: [0.3, 0.08, 0.9, 0.08], rub: [0.2, 0.55, 0.8, 0.55], file: 'vesper-mask.png' })
+    assert.deepEqual([padReport.width, padReport.height], [512, 256])
+    say('bloom', '1340 ms', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
+    const left = await leave('bloom', before)
+    // A note's state opens the room on its element, threshold and camera switch.
+    await v(() => window.__studio.vfx.open('bloom', { element: 'ice', cut: 30, fixed: true }))
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { element: 'ice', cut: 30, fixed: true })
+    assert.deepEqual(await v(() => [document.querySelector('#studio [data-cmd="room.element"].on').dataset.element, document.querySelector('#studio input[data-cmd="room.cut"]').value, document.querySelector('#studio [data-cmd="room.motion"]').getAttribute('aria-pressed')]), ['ice', '30', 'true'])
+    await leave('bloom', before)
+    report.bloom = { layers: ids.length, elements: 4, pad: padReport, left }
+  }
+
+  if (parts.includes('tour')) {
+    // The four rooms of group A one after another, then out (V7 "Đạt khi"): each room's renderer held nothing when
+    // the next one opened, and the page is left with the canvases and the main renderer's programs it had.
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    const seen = []
+    for (const id of ['arts', 'brush', 'tempest', 'bloom']) {
+      await v((id) => window.__studio.vfx.open(id), id)
+      await v(() => window.__studio.tl.stop(true))
+      assert.equal(await v(() => document.querySelectorAll('canvas.vx-view').length), 1, id + ': not exactly one room canvas')
+      const p = await shot(40)
+      assert(p.bright > 0, id + ' draws nothing')
+      if (seen.length) assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: seen.at(-1), geometries: 0, textures: 0 }, seen.at(-1) + ' left geometries or textures on its renderer')
+      seen.push(id)
+    }
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: 'bloom', geometries: 0, textures: 0 })
+    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas.vx-view, canvas.vx-pad-canvas, .vx-roompanel canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
+    assert.deepEqual(after, { all: before.canvases, room: 0, game: 1 }, 'the rooms left a canvas behind')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
+    // The canvases left are the page's own: the game's and the Studio's two drawing surfaces.
+    report.tour = { rooms: seen, canvases: after.all, game: after.game, kept: await v(() => [...document.querySelectorAll('canvas')].map((c) => c.id || c.className || 'canvas')) }
   }
 
   if (parts.includes('load')) {

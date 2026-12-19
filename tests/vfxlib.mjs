@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -244,6 +244,39 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
 }
 
-// duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks: they need a browser (tests/studio-vfx.mjs,
-// part room). The rooms of V7 are checked there too, one part each.
+// ---- Tứ Linh (V7): the pure half of the library's bloom-test.mjs, then regalia()'s layers and its shot
+{
+  const { palettes, fracture, cue } = await load('bloom')
+  const { regalia } = await load('bloom-stage')
+  assert.deepEqual(Object.keys(palettes), ['fire', 'water', 'ice', 'wind'])
+  const debris = fracture()
+  debris.seek(0, false)
+  const first = debris.instanceMatrix.array.slice()
+  debris.seek(0.32, false)
+  assert.deepEqual(debris.instanceMatrix.array, first, 'the stones move on a miss')
+  debris.seek(0.32, true)
+  assert.notDeepEqual(debris.instanceMatrix.array, first, 'the stones stay on a hit')
+  debris.seek(0, false)
+  assert.deepEqual(debris.instanceMatrix.array, first, 'the stones do not come back')
+  assert.equal(cue(1.4, false).burst, 0)
+  assert(cue(1.4, true).burst > 0)
+  const fx = regalia(new T.Texture())
+  const cam = new T.PerspectiveCamera()
+  assert.deepEqual(fx.seek(1.4, { camera: cam, aspect: 2, hit: true }), cue(1.4, true))
+  assert(fx.pass.enabled && cam.fov < 36 && cam.aspect === 2, 'the shot does not push in, or the grade is off')
+  fx.seek(1.4, { camera: cam, aspect: 2, hit: true, layers: [true, true, true, true, true, false, false] })
+  assert(!fx.pass.enabled, 'the grade runs with its layer off')
+  assert.equal(cam.fov, 36, 'the shot moves the camera with its layer off')
+  fx.seek(1.4, { camera: cam, aspect: 2, hit: true, motion: false })
+  assert.equal(cam.fov, 36, 'the shot moves a fixed camera')
+  const pose = cam.position.toArray()
+  fx.seek(1.4) // the library's default: a miss, and the host keeps its camera
+  assert.deepEqual(cam.position.toArray(), pose)
+  const parent = new T.Group().add(fx.group)
+  fx.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
+}
+
+// duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
+// (tests/studio-vfx.mjs, part room). The rooms of V7 are checked there too, one part each.
 console.log('vfxlib passed')

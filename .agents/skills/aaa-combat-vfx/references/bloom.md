@@ -1,6 +1,6 @@
 # Tứ Linh · Khai Ấn | Studies 14–20
 
-Use [bloom.mjs](../assets/library/bloom.mjs) for individual effects and [bloom-stage.mjs](../assets/library/bloom-stage.mjs) for the original geometric guardian and orchestration. [The lab](../assets/library/bloom-lab.mjs) demonstrates brush input, renderer configuration and camera ownership. All numerical settings and equations below describe this exercise. The sources inform design decisions without implying identical implementations in commercial games.
+Use [bloom.mjs](../../../../src/vfxlib/bloom.mjs) for individual effects and [bloom-stage.mjs](../../../../src/vfxlib/bloom-stage.mjs) for the original geometric guardian and orchestration. The Studio room Tứ Linh ([rooms/bloom.ts](../../../../src/studio/vfx/rooms/bloom.ts)) demonstrates brush input, renderer configuration and camera ownership; since Studio v2 (loop V7, 2026-12-19) it replaces the offline lab, and the two modules live in the project at src/vfxlib. All numerical settings and equations below describe this exercise. The sources inform design decisions without implying identical implementations in commercial games.
 
 ## 14 | Deforming a 3D silhouette
 
@@ -10,7 +10,7 @@ mantle(map) submits twelve mirrored strips as instances. One plane has 68 by 12 
 
 ## 15 | Paint time into the texture
 
-[Real Time VFX artists](https://realtimevfx.com/t/how-do-you-do-this-battlerite-ruh-kaan-fresnel-edge/3074) describe hand-painted erosion pockets. [Cyanilux](https://www.cyanilux.com/tutorials/dissolve-shader-breakdown/) explains separating alpha cutout and edge bands. In the lab the original mask uses authored vector paths. Edit it directly with the pointer, set brush size and gray value, erase, restore or export. Edits live in memory until saved as PNG.
+[Real Time VFX artists](https://realtimevfx.com/t/how-do-you-do-this-battlerite-ruh-kaan-fresnel-edge/3074) describe hand-painted erosion pockets. [Cyanilux](https://www.cyanilux.com/tutorials/dissolve-shader-breakdown/) explains separating alpha cutout and edge bands. In the room the original mask uses authored vector paths. Edit it directly with the pointer on the paint pad: set brush size and gray value, erase, undo up to five steps, restore, export or import. Edits live in memory until saved as PNG.
 
 The 512 × 256 image stores a grayscale scalar in red. Keep NoColorSpace, flipY false and invert V once in GLSL. Coverage uses smoothstep around m − threshold + wave. A narrow band near zero colors the receding edge. The width uses fwidth to damp shimmer. At 2.20 s paint three neighboring strokes at 80, 160 and 255. Increase the threshold. Dark strokes disappear first. Preserve black gaps to prevent one luminous sheet. A gray value is a survival order, not a linear lifetime in seconds. Ice additionally remaps coverage by facet.
 
@@ -70,4 +70,4 @@ mask.dispose()
 
 Use a separate perspective camera if passing camera and aspect. This director overwrites its projection and pose. When using the mask independently call mantle(mask).seek(seconds, element, open, cut, warp) on a retained instance. Dispose its geometry, material, instance buffers and caller-owned map after use.
 
-From assets/library run `node build.mjs <fresh-output.html> bloom` and `node bloom-test.mjs <optional-capture-directory>`. The muted offline Chrome suite checks toggles, modes, timestamps, repeatability, brush input, PNG download, reset, miss gating, mobile width, playback completion and WebGL errors. Pixel differences do not certify artistic quality. Measure frame times, translucent overdraw, shell draw calls and device thermal behavior separately. The preview uses a 1.45 pixel ratio.
+Open the room in the project Studio (`window.__studio.vfx.open("bloom")` until the shell lists rooms). The seven studies are the source's layers, hit and miss its outcomes; the element, the threshold and the fixed camera are the room's own controls. From the repository root run `node tests/vfxlib.mjs` (no browser: miss gating of the stones, the cue, the layers and shot of regalia) and `node tests/studio-vfx.mjs work/<build> bloom` (muted headless Chrome: toggles, elements, timestamps, repeatability, the threshold, the fixed camera, brush input, undo, reset, PNG export and import, WebGL errors and no program linked while playing). Pixel differences do not certify artistic quality. Measure frame times, translucent overdraw, shell draw calls and device thermal behavior separately. The room draws at the screen's pixel ratio, at most 1.5; the lab used 1.45.

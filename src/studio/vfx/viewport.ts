@@ -14,6 +14,10 @@ export interface RoomLook {
   scene?: T.Scene;
   /** The room's own pass, between the scene and the bloom. */
   pass?: Pass;
+  /** The room's own pass after the bloom (a colour grade), before the output pass. */
+  grade?: Pass;
+  /** The renderer's tone mapping, which the output pass applies; none unless the room asks. */
+  toneMapping?: T.ToneMapping;
   /** `on: false` skips the bloom for a frame (a room's glow layer); the room may change it between frames. */
   bloom?: { strength: number; radius: number; threshold: number; on?: boolean };
   /** The drawing buffer changed size (device pixels) and the camera's aspect with it. */
@@ -69,6 +73,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
     composer.addPass(new RenderPass(look.scene, camera));
     if (look.pass) composer.addPass(look.pass);
     if (look.bloom) composer.addPass((glow = new UnrealBloomPass(new T.Vector2(width || 1, height || 1), look.bloom.strength, look.bloom.radius, look.bloom.threshold)));
+    if (look.grade) composer.addPass(look.grade);
     composer.addPass((output = new OutputPass()));
   }
   function fit() {
@@ -112,6 +117,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
     meter,
     set(next) {
       look = next;
+      gl.toneMapping = look.toneMapping ?? T.NoToneMapping;
       width = height = 0;
       chain();
       fit();

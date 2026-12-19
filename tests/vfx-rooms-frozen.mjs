@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -102,7 +102,41 @@ const sized = (w, h) => [([w, h]) => {
   Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
   window.onresize()
 }, [w, h]]
+// Tứ Linh: the lab's seven layer buttons, element buttons, threshold and checkboxes against the room's.
+const bloom = (ms, element = 0, hit = true, off = [], cut = 0, fixed = false) => ({
+  name: `${['fire', 'water', 'ice', 'wind'][element]} ${ms} ms ${hit ? 'hit' : 'miss'}${off.length ? ' off ' + off.join('+') : ''}${cut ? ' cut ' + cut : ''}${fixed ? ' fixed' : ''}`,
+  lab: [({ ms, element, hit, off, cut, fixed }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['warp', 'dissolve', 'motes', 'aura', 'fracture', 'grade', 'camera']
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('elements').children[element].click()
+    $('hit').checked = hit
+    $('reduce').checked = fixed
+    $('cut').value = cut
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ms, element, hit, off, cut, fixed }],
+  room: [async ({ ms, element, hit, off, cut, fixed }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:bloom')
+    window.__studio.tl.stop(true)
+    await run('room.element', ['Lửa', 'Nước', 'Băng', 'Gió'][element])
+    await run('room.motion', fixed)
+    await run('room.cut', cut)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { ms, element, hit, off, cut, fixed }],
+})
 const ROOMS = {
+  bloom: {
+    // bloom-test.mjs's page size; the lab draws at a pixel ratio of 1.45 with ACES tone mapping and its grade
+    // after the bloom: 800 x 400 is a buffer of 1160 x 580.
+    viewport: { width: 1320, height: 850 },
+    size: sized(800, 400),
+    shots: [bloom(1340), bloom(700, 1), bloom(1130, 2), bloom(1500, 3), bloom(2250, 0), bloom(1340, 1, false), bloom(1340, 2, true, ['grade', 'camera']), bloom(2200, 0, true, ['warp', 'aura'], 40), bloom(1340, 3, true, [], 0, true)],
+  },
   tempest: {
     // tempest-test.mjs's page size; the lab draws at a pixel ratio of 1.5: 800 x 450 is a buffer of 1200 x 675.
     viewport: { width: 1200, height: 870 },
