@@ -1,4 +1,5 @@
-// Every combat sound effect, synthesized from code. No audio files.
+// Procedural layers double as a complete fallback when recorded Foley is unavailable.
+import { mixFoley, type Bank } from './recordings'
 //
 // Each sound is layered the way a recorded one is cut together: a transient
 // (the first few milliseconds), a body (resonance of the thing that was hit or
@@ -1077,13 +1078,14 @@ export const SFX_SLOTS = Object.keys(COMBAT_AUDIO_SLOTS) as SfxSlot[]
 export function* synthJobs(
   contextRate: number,
   now: () => number = Date.now,
+  bank: Bank = null,
 ): Generator<SynthMsg> {
   const t0 = now()
   yield { kind: 'ir', pcm: reverbIR(contextRate) }
-  for (const id of EXTRAS) if (id !== 'rise') yield { kind: 'extra', id, pcm: synthExtra(id) }
+  for (const id of EXTRAS) if (id !== 'rise') yield { kind: 'extra', id, pcm: mixFoley(synthExtra(id), bank, id) }
   for (const id of SFX_SLOTS) {
     const variants: Pcm[] = []
-    for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) variants.push(synthSfx(id, v))
+    for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) variants.push(mixFoley(synthSfx(id, v), bank, id, v))
     yield { kind: 'sfx', id, variants }
   }
   yield { kind: 'extra', id: 'rise', pcm: synthExtra('rise') }

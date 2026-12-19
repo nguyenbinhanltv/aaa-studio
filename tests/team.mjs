@@ -152,7 +152,8 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('request', (r) => {
   const url = r.url()
-  // Sound effects are synthesized and there is no music: the game may fetch no audio file at all.
+  // Only the local Foley bank belongs to practice. No voice or music files.
+  if (/\/foley-bank(?:-[\w-]+)?\.wav(?:\?|$)/.test(url)) return
   if (/\/audio\//i.test(url) || /\.(ogg|mp3|wav)(\?|$)/i.test(url)) errors.push(url)
 })
 page.on('response', (r) => {
@@ -592,7 +593,7 @@ try {
   assert.equal(audioReport.totalSlots, 32, `Expected 32 combat audio slots, got ${audioReport.totalSlots}`)
   assert.equal(audioReport.sfxPlayed, 32)
   assert.equal(audioReport.status.warmed, true)
-  assert.equal(audioReport.status.mode, 'Procedural')
+  assert.equal(audioReport.status.mode, 'Hybrid')
   assert.equal(audioReport.hasMusicSlider, false)
   assert.deepEqual(audioReport.badSfx, [], `SFX slots without a valid synthesized buffer: ${audioReport.badSfx}`)
   assert.equal(audioReport.mutedState.muted, true)
@@ -614,7 +615,7 @@ try {
   assert.match(rinTake, /^(R|Held_Burst)$/)
 
   await shot('audiomix')
-  console.log('32-slot combat audio (procedural SFX, no music) + Rin Golden Eclipse verified:', {
+  console.log('32-slot combat audio (hybrid SFX, no music) + Rin Golden Eclipse verified:', {
     slots: audioReport.totalSlots,
     mode: audioReport.status.mode,
     metaText: audioReport.metaText,

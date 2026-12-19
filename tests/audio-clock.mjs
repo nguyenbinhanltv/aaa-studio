@@ -17,10 +17,10 @@ const fixture={
     copyToChannel(){}
   },
   Worker:class {
-    set onmessage(callback){
+    postMessage(){
       for(const c of fixture.lib.CUES) {
         const pcm={sr:48000,l:{length:Math.round(c.sec*48000)}}
-        callback({data:{id:c.id,pcm}})
+        this.onmessage({data:{id:c.id,pcm}})
       }
     }
     terminate(){}
@@ -41,8 +41,8 @@ engine.playBuffer=(b,rate,gain,count,tag,when)=>{
   starts.push(event)
   return {stop:()=>{event.stopped=true}}
 }
-const player=katanaSfx()
-player.preload()
+const player=katanaSfx(async()=>null)
+await player.preload()
 assert(player.ready())
 for(const hz of [60,120]) for(const rate of [1,.5,.25]){
   starts.length=0

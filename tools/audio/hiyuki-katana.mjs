@@ -1,7 +1,7 @@
 // Offline audition of HIYUKI's katana skill sound (src/studio/hiyuki-katana/sfx-cues.ts) on the clip clock.
 // No audio device: writes WAV files and prints each cue's level.
 //   node tools/audio/hiyuki-katana.mjs [out-dir]
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const out = process.argv[2] || 'work/vfx-ref/hiyuki/ue-katana-iai/audio'
@@ -11,12 +11,14 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { CUES } = await server.ssrLoadModule('/src/studio/hiyuki-katana/sfx-cues.ts')
   const { render, loudest, SR } = await server.ssrLoadModule('/src/audio/dsp.ts')
+  const { mixFoley, unpack } = await server.ssrLoadModule('/src/audio/recordings.ts')
+  const bank = unpack(Uint8Array.from(readFileSync('src/audio/foley-bank.wav')).buffer)
   const length = Math.ceil(10.2 * SR)
   const mix = [new Float32Array(length), new Float32Array(length)]
   const report = []
   for (const c of CUES) {
     const t0 = performance.now()
-    const pcm = render(c.sec, c.make, c.o)
+    const pcm = mixFoley(render(c.sec, c.make, c.o), bank, c.id)
     const ms = performance.now() - t0
     const start = Math.round((c.f / 30) * SR)
     for (const [ch, d] of [pcm.l, pcm.r].entries()) d.forEach((v, i) => { if (start + i < length) mix[ch][start + i] += v * 0.9 })
@@ -25,7 +27,7 @@ try {
   }
   let peak = 0
   for (const d of mix) for (const v of d) peak = Math.max(peak, Math.abs(v))
-  const gain = Math.min(1, 0.89 / peak)
+  const gain = Math.min(1, 0.8 / peak)
   save(join(out, 'hiyuki-katana-sfx.wav'), mix, gain)
   const total = report.reduce((a, r) => a + r.renderMs, 0)
   writeFileSync(join(out, 'cues.json'), JSON.stringify({ peak: +peak.toFixed(3), gain: +gain.toFixed(3), renderMs: total, cues: report }, null, 1))

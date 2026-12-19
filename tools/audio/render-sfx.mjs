@@ -7,7 +7,7 @@
 // Prints one line per sound: length, time to synthesize, peak, RMS, the RMS of
 // its loudest 100 ms, and the left/right correlation (1 = mono, 0 = fully wide).
 import { build } from 'esbuild'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -19,7 +19,7 @@ const bundle = join(out, '_synth.mjs')
 await build({
   stdin: {
     contents:
-      "export * from './src/audio/sfxSynth.ts'\nexport { COMBAT_AUDIO_SLOTS } from './src/audio/combatAudioSlots.ts'\n",
+      "export { mixFoley, unpack } from './src/audio/recordings.ts'\nexport * from './src/audio/sfxSynth.ts'\nexport { COMBAT_AUDIO_SLOTS } from './src/audio/combatAudioSlots.ts'\n",
     resolveDir: process.cwd(),
     loader: 'ts',
   },
@@ -30,7 +30,8 @@ await build({
   logLevel: 'error',
 })
 const synth = await import(pathToFileURL(bundle).href + '?t=' + Date.now())
-const { COMBAT_AUDIO_SLOTS } = synth
+const { COMBAT_AUDIO_SLOTS, mixFoley, unpack } = synth
+const bank = unpack(Uint8Array.from(readFileSync('src/audio/foley-bank.wav')).buffer)
 
 function wav(pcm) {
   const n = pcm.l.length
@@ -104,10 +105,10 @@ const add = (name, make) => {
 
 for (const id of synth.SFX_SLOTS) {
   for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) {
-    add(`${id}_${v + 1}`, () => synth.synthSfx(id, v))
+    add(`${id}_${v + 1}`, () => mixFoley(synth.synthSfx(id, v), bank, id, v))
   }
 }
-for (const name of synth.EXTRAS) add('extra_' + name, () => synth.synthExtra(name))
+for (const name of synth.EXTRAS) add('extra_' + name, () => mixFoley(synth.synthExtra(name), bank, name))
 
 const db = (x) => (20 * Math.log10(Math.max(x, 1e-9))).toFixed(1).padStart(6)
 console.log('sound'.padEnd(36), '   sec     ms   peak  rmsdB loud100  corr')
@@ -133,7 +134,7 @@ if (!filter) {
   const html = `<!doctype html><meta charset="utf-8"><title>Vesper SFX preview</title>
 <style>body{font:14px system-ui;background:#14161a;color:#dde;margin:24px}h2{margin:22px 0 8px;font-size:15px;color:#9ab}
 .row{display:flex;align-items:center;gap:12px;margin:3px 0}.row span{width:290px}audio{height:30px;width:340px}small{color:#789}</style>
-<h1>Vesper: synthesized sound effects</h1><p>${rows.length} sounds, rendered by <code>node tools/audio/render-sfx.mjs</code>. Dry: the game adds a shared reverb.</p>
+<h1>Vesper · Hybrid Foley</h1><p>${rows.length} sounds, rendered by <code>node tools/audio/render-sfx.mjs</code>. Dry: the game adds a shared reverb.</p>
 ${Object.entries(groups)
   .map(
     ([g, list]) =>

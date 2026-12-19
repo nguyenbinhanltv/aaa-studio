@@ -3,12 +3,12 @@
 import { synthJobs, transferables, type SynthMsg } from './sfxSynth'
 
 const scope = self as unknown as {
-  onmessage: ((e: MessageEvent<{ sampleRate: number }>) => void) | null
+  onmessage: ((e: MessageEvent<{ sampleRate: number; bank: Int16Array | null }>) => void) | null
   postMessage(message: SynthMsg, transfer: Transferable[]): void
 }
 
 scope.onmessage = (e) => {
-  for (const msg of synthJobs(e.data.sampleRate, () => performance.now())) {
+  for (const msg of synthJobs(e.data.sampleRate, () => performance.now(), e.data.bank)) {
     scope.postMessage(msg, transferables(msg))
   }
 }

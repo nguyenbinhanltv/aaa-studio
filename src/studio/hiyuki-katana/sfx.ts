@@ -1,6 +1,7 @@
 // Schedule a short window of clip time. Pause, seek and speed changes invalidate pending starts.
 import { combatAudio, type AudioVoiceHandle } from "../../audio/combatAudioEngine";
 import { render, type Pcm } from "../../audio/dsp";
+import { loadBank, mixFoley, type Bank } from "../../audio/recordings";
 import { CUES } from "./sfx-cues";
 
 // 「凍れ。」 VOICEVOX:九州そら, ノーマル 16. Skip the pre-roll from tools/voice/voicevox/sora.py.
@@ -8,7 +9,7 @@ const FREEZE_FRAME = 128;
 const FREEZE_OFFSET = 2344 / 24000;
 const FREEZE_GAIN = 0.7071 * 10 ** (-5.1 / 20);
 
-export function katanaSfx() {
+export function katanaSfx(load: () => Promise<Bank> = loadBank) {
   const buffers = new Map<string, AudioBuffer>();
   let started = false;
   let last = -1;
@@ -51,9 +52,10 @@ export function katanaSfx() {
     last = -1;
   }
   /** Stream PCM in cue order. Keep playback independent of worker availability. */
-  function preload() {
+  async function preload() {
     if (started) return;
     started = true;
+    const bank = await load();
     function cache(id: string, pcm: Pcm) {
       const b = new AudioBuffer({ numberOfChannels: 2, length: pcm.l.length, sampleRate: pcm.sr });
       b.copyToChannel(pcm.l as Float32Array<ArrayBuffer>, 0);
@@ -63,7 +65,7 @@ export function katanaSfx() {
     let k = 0;
     const fallback = () => {
       const c = CUES[k++];
-      if (!buffers.has(c.id)) cache(c.id, render(c.sec, c.make, c.o));
+      if (!buffers.has(c.id)) cache(c.id, mixFoley(render(c.sec, c.make, c.o), bank, c.id));
       if (k < CUES.length) setTimeout(fallback, 0);
     };
     try {
@@ -76,6 +78,7 @@ export function katanaSfx() {
         worker.terminate();
         fallback();
       };
+      worker.postMessage(bank);
     } catch {
       fallback();
     }
