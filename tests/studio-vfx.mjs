@@ -42,6 +42,38 @@ const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const go =
 try {
   const page = await open('studio?item=rin')
   const v = (fn, arg) => page.evaluate(fn, arg)
+  // The room canvas is drawn by the GPU, and on this machine (ANGLE on D3D11, NVIDIA) the same state drawn again
+  // can differ by one level in a few pixels: Tứ Linh's 1340 ms took three pictures in turn (2 pixels apart), Long
+  // Ấn's 2320 ms nine (up to 48 pixels). probe() then names a picture by the one seen before within 2 levels in at
+  // most 0.1 % of the pixels, so "the same picture" means the same to the eye, and a layer that changes anything
+  // still changes far more than that. Each drawing seen is kept under the name it got, so a later drawing of the
+  // same state is compared with all of them, the latest first.
+  await v(() => {
+    const x = window.__studio.vfx, raw = x.probe, seen = []
+    const near = (a, b) => {
+      let n = 0
+      const most = Math.ceil(a.length / 4000)
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]))
+        if (d > 2 || (d && ++n > most)) return false
+      }
+      return true
+    }
+    x.probe = () => {
+      const p = raw()
+      const c = document.querySelector('canvas.vx-view'), g = c?.getContext('webgl2')
+      if (!p || !g || g.drawingBufferWidth !== p.width || g.drawingBufferHeight !== p.height) return p
+      const known = seen.find((e) => e.raw === p.hash)
+      if (known) return { ...p, hash: known.name }
+      const px = new Uint8Array(p.width * p.height * 4)
+      g.readPixels(0, 0, p.width, p.height, g.RGBA, g.UNSIGNED_BYTE, px)
+      const twin = seen.findLast((e) => e.px.length === px.length && Math.abs(e.mean - p.mean) < 0.01 && near(e.px, px))
+      if (twin) window.__probeTwins = (window.__probeTwins ?? 0) + 1
+      seen.push({ raw: p.hash, name: twin?.name ?? p.hash, mean: p.mean, px })
+      if (seen.length > 48) seen.shift()
+      return { ...p, hash: twin?.name ?? p.hash }
+    }
+  })
 
   if (parts.includes('sources')) {
     // Every VFX drawer entry of Rin is a live source, and nothing else is in the default group.
@@ -1121,6 +1153,7 @@ try {
     say('studio chunk', studio.map((f) => f + ' ' + fs.statSync(path.join(outDir, 'assets', f)).size).join(', '))
   }
 
+  report.twins = await v(() => window.__probeTwins ?? 0)
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
   say('studio-vfx passed', JSON.stringify(report))
