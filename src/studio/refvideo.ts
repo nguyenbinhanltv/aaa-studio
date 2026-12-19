@@ -4,6 +4,7 @@
 // Plan: STUDIO_PLAN.md, part C1.
 import "./lab.css";
 import { bind, commands } from "./ui/commands";
+import { h } from "./ui/dom";
 
 export type RefMode = "side" | "over" | "off";
 interface RefHost {
@@ -39,15 +40,8 @@ function load(): Saved {
 export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefHost) {
   const saved = load();
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved));
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
-
   // ---- The video on the stage, under the panels ----
-  const video = el("video", "st-ref");
+  const video = h("video", { class: "st-ref" });
   video.muted = true;
   video.playsInline = true;
   video.preload = "auto";
@@ -55,40 +49,40 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   shell.prepend(video);
 
   // ---- The drawer ----
-  const file = el("input");
+  const file = h("input");
   file.type = "file";
   file.accept = "video/*";
   file.hidden = true;
   file.dataset.act = "ref-file";
-  const openB = el("button", "", "Nạp video…");
+  const openB = h("button", null, "Nạp video…");
   openB.title = "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu và không vào bản build";
   bind(openB, "ref.open");
-  const name = el("span", "st-soon", "Chưa có video");
-  const top = el("div", "chips");
+  const name = h("span", { class: "st-soon" }, "Chưa có video");
+  const top = h("div", { class: "chips" });
   top.append(openB, name, file);
 
-  const modes = el("div", "chips");
+  const modes = h("div", { class: "chips" });
   for (const [m, text, what] of [
     ["side", "Cạnh", "Đặt video trong một khung ở góc sân khấu"],
     ["over", "Chồng", "Phủ video lên cả khung hình, chỉnh độ mờ để so kích thước và độ phủ"],
     ["off", "Ẩn", "Ẩn video (vẫn chạy theo clip)"],
   ] as [RefMode, string, string][]) {
-    const b = el("button", "", text);
+    const b = h("button", null, text);
     b.dataset.refMode = m;
     b.title = what;
     bind(b, "ref.mode", m);
     modes.append(b);
   }
-  const diffB = el("button", "", "Hiệu số");
+  const diffB = h("button", null, "Hiệu số");
   diffB.title = "Chỗ hai hình giống nhau thành tối, chỗ lệch sáng lên (chỉ khi Chồng)";
   diffB.dataset.act = "ref-diff";
   bind(diffB, "ref.diff");
   modes.append(diffB);
 
   const slider = (label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, show: (v: number) => string) => {
-    const row = el("div", "lab-row lab-body"),
-      input = el("input"),
-      out = el("output");
+    const row = h("div", { class: "lab-row lab-body" }),
+      input = h("input"),
+      out = h("output");
     input.type = "range";
     input.min = String(min);
     input.max = String(max);
@@ -102,7 +96,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       draw();
     };
     input.onkeydown = (e) => e.stopPropagation();
-    row.append(el("label", "", label), input, out);
+    row.append(h("label", null, label), input, out);
     return row;
   };
   const opacityRow = slider("Độ mờ (Chồng)", 0.1, 1, 0.05, () => saved.opacity, (v) => (saved.opacity = v), (v) => Math.round(v * 100) + "%");
@@ -113,28 +107,28 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   let fps = 30,
     offset = 0,
     tall = 0;
-  const followB = el("button", "", "Theo clip");
+  const followB = h("button", null, "Theo clip");
   followB.dataset.act = "ref-follow";
   followB.title = "Video chạy cùng frame với clip. Tắt để tự tua video tìm frame bắt đầu chiêu, rồi bấm Khớp";
   bind(followB, "ref.follow");
-  const matchB = el("button", "", "Khớp frame này");
+  const matchB = h("button", null, "Khớp frame này");
   matchB.dataset.act = "ref-match";
   matchB.title = "Frame video đang hiện ứng với frame clip đang hiện (chỉnh độ lệch)";
   bind(matchB, "ref.match");
-  const minus = el("button", "", "−1f"),
-    plus = el("button", "", "+1f");
+  const minus = h("button", null, "−1f"),
+    plus = h("button", null, "+1f");
   minus.title = "Video sớm hơn clip 1 frame";
   plus.title = "Video muộn hơn clip 1 frame";
   bind(minus, "ref.nudge", -1);
   bind(plus, "ref.nudge", 1);
-  const sync = el("div", "chips");
+  const sync = h("div", { class: "chips" });
   sync.append(followB, matchB, minus, plus);
 
   // Free mode: the video's own scrub and frame steps.
-  const own = el("div", "lab-row lab-body"),
-    back = el("button", "", "◀ Video"),
-    scrub = el("input"),
-    fwd = el("button", "", "Video ▶");
+  const own = h("div", { class: "lab-row lab-body" }),
+    back = h("button", null, "◀ Video"),
+    scrub = h("input"),
+    fwd = h("button", null, "Video ▶");
   scrub.type = "range";
   scrub.min = "0";
   scrub.step = "any";
@@ -174,12 +168,12 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     { id: "ref.nudge", title: "Lệch video 1 frame", group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
     { id: "ref.step", title: "Video lùi hoặc tới 1 frame", group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
   );
-  const ownOut = el("output");
-  own.append(el("label", "", "Tua video"), scrub, ownOut);
+  const ownOut = h("output");
+  own.append(h("label", null, "Tua video"), scrub, ownOut);
   sync.append(back, fwd);
 
-  const rateRow = el("div", "lab-row lab-body"),
-    rate = el("input");
+  const rateRow = h("div", { class: "lab-row lab-body" }),
+    rate = h("input");
   rate.type = "number";
   rate.min = "1";
   rate.max = "240";
@@ -191,9 +185,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     draw();
   };
   rate.title = "Số frame mỗi giây của video (xiao.mp4 thường là 30 hoặc 60)";
-  rateRow.append(el("label", "", "FPS video"), rate);
+  rateRow.append(h("label", null, "FPS video"), rate);
 
-  const readout = el("p", "st-soon");
+  const readout = h("p", { class: "st-soon" });
   pane.append(top, modes, opacityRow, sizeRow, sync, own, rateRow, readout);
 
   // ---- State ----
