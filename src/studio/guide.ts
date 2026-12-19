@@ -21,6 +21,8 @@ const SECTIONS: [string, [string, string][]][] = [
       ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
       ["Cutscene", "Chọn cảnh trong cây bên trái; kéo thanh thời gian để tua"],
       ["E Q F R Shift", "Bấm chiêu như trong game, có hồi chiêu"],
+      ["Ngăn Tham khảo", "Nạp video gốc: chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
+      ["Lab · Số đo", "Thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
     ],
   ],
   [

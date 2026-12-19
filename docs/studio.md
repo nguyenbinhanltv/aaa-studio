@@ -88,6 +88,17 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - **Vào trận ↗** mở trận đầy đủ có Rin trong tab mới (`/?studio`): boss đánh trả, cutscene tự chạy, phím 1 2 đổi nhân vật. Nhớ tắt tiếng tab đó (M) và đóng nó khi xong.
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
 
+## Tham khảo (ngăn bên phải)
+
+So chiêu với video gốc (ví dụ `xiao.mp4`) ngay trên sân khấu, theo chuẩn 1:1 về kích thước, độ phủ và thời lượng.
+
+1. Bấm **Nạp video…** và chọn file trên máy. Video chỉ mở trong trình duyệt này: không tải lên đâu, không chép vào `public/` và không vào bản build. Không có tiếng.
+2. Chọn clip ở ngăn Hoạt ảnh. Khi **Theo clip** bật, video đứng đúng frame ứng với frame của clip: dừng, **← →**, kéo thanh thời gian, **½ ¼** đều kéo video theo. Khi clip đang chạy, video chạy cùng tốc độ và được kéo lại nếu lệch quá 2 frame.
+3. Tìm frame bắt đầu chiêu trong video: bấm **◀ Video** / **Video ▶** hoặc kéo **Tua video** (việc này tắt Theo clip), dừng clip ở frame tương ứng, rồi bấm **Khớp frame này**. **−1f / +1f** chỉnh độ lệch từng frame. Độ lệch và **FPS video** (mặc định 30) được nhớ theo tên file.
+4. **Cạnh:** video trong một khung ở góc trên bên trái sân khấu, chỉnh **Cỡ khung**. **Chồng:** video phủ cả khung hình, chỉnh **Độ mờ**; **Hiệu số** làm chỗ hai hình trùng nhau tối đi, chỗ lệch sáng lên. **Ẩn:** giấu video nhưng vẫn chạy theo clip.
+
+Từ console: `__studio.ref.state()`, `__studio.ref.mode("over")`, `__studio.ref.nudge(1)`, `__studio.ref.match()`.
+
 ## Lab (ngăn bên phải)
 
 Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
@@ -99,4 +110,10 @@ Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế h
   - Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, **↺** trả lại cho game. Đổi mục là trả hết.
 - **Chuyển động:** **● Đo clip này** phát clip đang chọn một lần; **▶ Quét tất cả** đo mọi clip. Bảng ghi quãng chân trượt khi đang chạm đất (cm, trái và phải), theo đúng quy tắc khóa chân của game (cách điểm thấp nhất dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s, sát mặt đất); cột **mang** là tốc độ chung của hai chân khi clip vẽ tại chỗ, đã được trừ đi. Đồ thị là độ cao hai chân, vạch đỏ là lúc chân trượt nhanh. **Vết** vẽ đường đi của gốc và các điểm chân chạm đất.
 - **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, **↺** hoặc **Trả hết** để trả lại. **Lưu preset** giữ các giá trị trong trình duyệt này; bấm tên preset để áp, chuột phải để xóa; **Tải JSON** lưu mọi preset.
+- **Số đo:** đo ngay trên khung hình, theo chuẩn 1:1 của `work/xiao-kit` (1 H là chiều cao nhân vật, đỉnh đầu tới gót).
+  - **Thước H** vẽ thước vàng cạnh nhân vật, vạch mỗi 0,25 H tới 2 H; dưới chân ghi 1 H bằng bao nhiêu mét (đo từ skin của nhân vật lúc chọn mục).
+  - **Đo đoạn:** kéo trên khung hình, đoạn hiện ra H và mét. Kéo trên video tham khảo (ngăn Tham khảo), đoạn hiện ra pixel của video; kéo từ đỉnh đầu tới gót nhân vật trong video rồi bấm **Đặt làm 1 H của video** để từ đó đổi ra H (nhớ theo tên file). Khi bật, chuột kéo trên sân khấu là để đo, không xoay camera.
+  - **Độ phủ** hiện phần trăm khung hình là hiệu ứng (trắng, lam, vàng) ở đầu sân khấu, cùng mặt nạ màu của `work/xiao-kit/measure.py`. Mặt nạ cần nền tối như video gốc: bấm **Nền tối** (Đấu trường). Trên nền studio sáng, số không đúng.
+  - **▶ Đo chiêu** phát lại chiêu vừa bấm ở ngăn VFX (hoặc clip đang chọn) và đọc như `measure.py`: độ phủ trên mức nền, độ phủ theo H² (không phụ thuộc camera đứng xa hay gần), đỉnh trắng, vàng, số frame lên và tắt (60 fps), thời gian sống. Có video tham khảo đang **Theo clip** thì đọc cả video ở cùng frame và cột **1:1** báo ok hoặc LỆCH theo sai số của `measure.py` (phủ ±15 %, trắng ±2, vàng ±1,5, lên ±2, tắt ±3 frame). Độ phủ theo % chỉ so được khi khung hình giống nhau; độ phủ theo H² cần đặt 1 H của video.
+  - Từ console: `__studio.measure.tall()`, `__studio.measure.ruler(true)`, `__studio.measure.move()`.
 - **So sánh:** chọn chiêu, bấm **Lưu mốc** trước khi sửa: chiêu được phát theo bước cố định 1/60 s và ảnh ở bước 15, 30, 45, 60 được giữ trong trình duyệt này. Sửa xong (shader, preset, clip), bấm **So với mốc**: mỗi bước một hàng gồm mốc, bây giờ và chỗ khác nhau (đỏ, sáng gấp bốn), kèm phần trăm điểm ảnh đổi. **Phát hai lần** phát chiêu hai lần liền và cho biết hai lần có giống nhau không (so với độ tự đổi của chính khung đứng yên). Mỗi lần phát bắt đầu từ cùng một trạng thái (tư thế đứng từ khung đầu, rung máy quay và đồng hồ riêng của hiệu ứng về 0, hình nộm đứng yên), số ngẫu nhiên của hiệu ứng được gieo cùng một hạt, và máy quay dừng hẳn ở khung đứng yên, nên các chiêu của Rin và Qingxiao giống hệt nhau; chiêu còn khác (Phản đòn của Rin, lần phát đầu trong trang) được ghi trong `STUDIO_LOOP_LOG.md` (post-plan loop 5 và 6). Mốc lưu trước bản đó cần lưu lại. Mốc lưu theo mục và chiêu. Từ console: `__studio.compare.save("E")`, `__studio.compare.against("E")`, `__studio.replay.check("E")`.

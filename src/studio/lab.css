@@ -120,3 +120,25 @@
   background: #ffffff0d;
   pointer-events: none;
 }
+/* The reference video (src/studio/refvideo.ts): on the stage, under the panels, never in the way of a click. */
+#studio video.st-ref {
+  position: fixed;
+  object-fit: contain;
+  pointer-events: none;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px #0003;
+  background: #000;
+}
+#studio video.st-ref.over {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+/* The measurements on the frame (src/studio/measure.ts): above the picture, under the panels; it takes the mouse only while a line is drawn. */
+#studio canvas.lab-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}

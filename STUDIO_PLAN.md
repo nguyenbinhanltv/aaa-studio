@@ -97,7 +97,7 @@ After loop 8 come self-proposed loops, logged with their rationale in the loop l
 
 | Item | Why not now |
 |---|---|
-| C1 reference video beside the timeline | An untracked `tests/fixtures/ref-sync.webm` appeared at 23:24 today: another session may be building it. Revisit once it lands or the folder goes quiet. |
+| C1 reference video beside the timeline | An untracked `tests/fixtures/ref-sync.webm` appeared at 23:24 today: another session may be building it. Revisit once it lands or the folder goes quiet. **Done as part C1** (2026-12-19), once the folder had been quiet for eight hours and no code used that file: the "Tham khảo" drawer, `src/studio/refvideo.ts`, with its own fixture `tests/fixtures/studio-ref.webm`. |
 | B1, B2 Xiao's blades and full move list | Another session is changing Xiao's swords (`flysword.ts`, `spirit-jian.ts`, `sword-rig.ts`) right now; plan B1 already says to wait. |
 | D1 load per item | Needs the fight loop to start without both fighters: large change to `main.ts` while others edit it. |
 | D2 the 35.6 MB 00GameDevs page | Lives in `public/`, which needs approval. |

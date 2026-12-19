@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -319,6 +319,136 @@ try {
       await page.click('#studio [data-tab="Lab"]')
     }
     report.compare = { same, changed }
+  }
+
+  // ---- Plan C1: the reference video on the clip's frame ----
+  // tests/fixtures/studio-ref.webm (30 fps, 4 s) shows its own frame number as eight black or white bars, low bit left.
+  if (want('ref')) {
+    assert(tabs.includes('Tham khảo'), 'no reference drawer: ' + tabs)
+    await choose('rin')
+    await page.click('#studio [data-tab="Tham khảo"]')
+    await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
+    await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
+    const code = () => page.evaluate(async () => {
+      const r = window.__studio.ref
+      // Wait for the seek the last frame asked for to land.
+      for (let i = 0; i < 100 && (r.video.seeking || r.video.readyState < 2); i++) await new Promise((ok) => setTimeout(ok, 20))
+      const c = document.createElement('canvas')
+      c.width = 320
+      c.height = 180
+      const g = c.getContext('2d', { willReadFrequently: true })
+      g.drawImage(r.video, 0, 0, 320, 180)
+      let n = 0
+      for (let k = 0; k < 8; k++) if (g.getImageData(20 + 40 * k, 90, 1, 1).data[0] > 128) n |= 1 << k
+      return { shown: n, ...r.state() }
+    })
+    const at = async (frame) => { await page.evaluate((t) => window.__studio.tl.seek(t), frame / 30); await wait(150); return code() }
+    await page.evaluate(() => window.__studio.tl.pick('E'))
+    await wait(300)
+    const dur = await page.evaluate(() => window.__studio.now().dur)
+    const frames = [0, 7, 13, Math.min(29, Math.floor(dur * 30) - 1)]
+    const held = []
+    for (const f of frames) held.push({ clip: f, ...(await at(f)) })
+    say('ref held', JSON.stringify(held.map((h) => [h.clip, h.shown, h.videoFrame])))
+    for (const h of held) assert(h.paused && h.shown === h.clip && h.videoFrame === h.clip, 'held frame ' + JSON.stringify(h))
+    // Steps on the timeline step the video.
+    await page.evaluate(() => window.__studio.tl.step(1))
+    const stepped = (await wait(150), await code())
+    assert(stepped.shown === frames[3] + 1, 'a timeline step: ' + JSON.stringify(stepped))
+    // An offset: the video leads by five frames.
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__studio.ref.nudge(1) })
+    const led = await at(7)
+    assert(led.offsetFrames === 5 && led.shown === 12, 'offset +5: ' + JSON.stringify(led))
+    // Free: step the video on its own three frames, then match it to the clip's frame.
+    await page.evaluate(() => { const r = window.__studio.ref; r.step(1); r.step(1); r.step(1) })
+    const free = (await wait(150), await code())
+    assert(!free.follow && free.shown === 15, 'free steps: ' + JSON.stringify(free))
+    await page.evaluate(() => window.__studio.ref.match())
+    const matched = await at(10)
+    assert(matched.follow && matched.offsetFrames === 8 && matched.shown === 18, 'match: ' + JSON.stringify(matched))
+    // Playing at half speed: the video plays at half speed and stays within two frames of the clip.
+    await page.evaluate(() => { const tl = window.__studio.tl; tl.seek(0); tl.setSpeed(0.5); tl.stop(false) })
+    await wait(700)
+    const playing = await page.evaluate(() => window.__studio.ref.state())
+    const drift = Math.abs(playing.videoT - (playing.clipT + playing.offsetFrames / 30)) * 30
+    say('ref playing', JSON.stringify({ rate: playing.rate, paused: playing.paused, drift: +drift.toFixed(2) }))
+    assert(!playing.paused && playing.rate === 0.5 && drift <= 2, 'playing at ½: ' + JSON.stringify(playing))
+    await page.evaluate(() => { const tl = window.__studio.tl; tl.stop(true); tl.setSpeed(1) })
+    // Beside the stage inside the free rectangle; over the whole window; hidden.
+    const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: { ...window.__studio.safe } } })
+    const side = await box()
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'ref-side.jpg'), type: 'jpeg', quality: 80 })
+    await page.evaluate(() => window.__studio.ref.mode('over'))
+    const over = await box()
+    await page.evaluate(() => window.__studio.ref.mode('off'))
+    const off = await box()
+    await page.evaluate(() => window.__studio.ref.mode('side'))
+    assert(!side.hidden && side.x >= side.safe.left - 1 && side.x + side.w <= side.safe.right + 1 && side.w > 100, 'side box ' + JSON.stringify(side))
+    assert(!over.hidden && over.w >= 1360 && over.h >= 760 && over.o < 1, 'over box ' + JSON.stringify(over))
+    assert(off.hidden, 'hidden ' + JSON.stringify(off))
+    await page.click('#studio [data-tab="Tham khảo"]')
+    report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
+  }
+
+  // ---- Plan C2: measurements on the frame ----
+  if (want('measure')) {
+    assert(await page.$('#studio [data-lab="Số đo"]'), 'no measuring section')
+    await choose('rin')
+    const m = () => page.evaluate(() => window.__studio.measure.tall())
+    await page.evaluate(() => window.__studio.measure.ruler(true))
+    await wait(300)
+    const tall = await m()
+    // The ruler is drawn: some of the overlay is painted.
+    const painted = await page.evaluate(() => {
+      const c = document.querySelector('#studio canvas.lab-overlay'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data
+      let n = 0
+      for (let i = 3; i < d.length; i += 16) if (d[i]) n++
+      return n
+    })
+    say('measure tall', JSON.stringify(tall), 'painted', painted)
+    assert(tall.m > 1.4 && tall.m < 2.3 && tall.px > 100, 'character height ' + JSON.stringify(tall))
+    assert(painted > 50, 'no ruler on the overlay: ' + painted)
+    // A line one character height long reads 1 H, and its metres are that height.
+    const ln = await page.evaluate((px) => window.__studio.measure.line(true, [300, 600, 300, 600 - px]), tall.px)
+    assert(/^1,00 H/.test(ln.text) && ln.text.includes(tall.m.toFixed(2).replace('.', ',')), 'a line of 1 H reads ' + ln.text)
+    await page.evaluate(() => { window.__studio.measure.line(false); window.__studio.measure.ruler(false) })
+    // Coverage on the dark backdrop: a move reads above its floor and has a lifetime.
+    await page.evaluate(() => window.__studio.backdrop('arena'))
+    await page.evaluate(() => window.__studio.measure.live(true))
+    await wait(500)
+    const live = await page.evaluate(() => window.__studio.measure.now())
+    assert(live && live.f >= 0 && live.f <= 100, 'no live coverage ' + JSON.stringify(live))
+    await page.evaluate(() => window.__studio.measure.live(false))
+    // With the reference video following, the same move is read off it too.
+    if (!(await page.evaluate(() => window.__studio.ref.state().loaded))) {
+      await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
+      await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
+    }
+    await page.evaluate(() => { window.__studio.ref.follow(true); window.__studio.fx('E') })
+    await wait(2500)
+    const res = await page.evaluate(() => window.__studio.measure.move())
+    say('measure E', JSON.stringify(res?.game), 'video', JSON.stringify(res?.video), JSON.stringify(res?.checks.map((c) => c.key + (c.ok ? ':ok' : ':off'))))
+    assert(res && res.game && res.game.samples > 20 && res.game.cover > 0.3 && res.game.life > 0, 'game reading ' + JSON.stringify(res))
+    assert(res.game.coverH > 0, 'coverage in H² ' + JSON.stringify(res.game))
+    assert(res.video && res.video.samples > 20 && res.video.white > 50 && res.checks.length === 5, 'video reading ' + JSON.stringify(res))
+    // A line drawn on the reference video measures its pixels; set as 1 H it reads 1 H.
+    const r = await page.evaluate(() => { window.__studio.ref.mode('side'); return window.__studio.ref.info().rect })
+    const x = r.left + r.width / 2, y0 = r.top + r.height * 0.1, y1 = r.top + r.height * 0.9
+    const onVideo = await page.evaluate(([x, y0, y1]) => window.__studio.measure.line(true, [x, y0, x, y1]), [x, y0, y1])
+    assert(onVideo.video > 100, 'a line on the video ' + JSON.stringify(onVideo))
+    await page.evaluate(() => window.__studio.measure.setTall())
+    const again = await page.evaluate(([x, y0, y1]) => window.__studio.measure.line(true, [x, y0, x, y1]), [x, y0, y1])
+    assert(/1,00 H/.test(again.text) && (await page.evaluate(() => window.__studio.ref.info().tall)) === onVideo.video, 'the video H ' + again.text)
+    if (process.env.SHOTS) {
+      await page.evaluate(() => window.__studio.measure.ruler(true))
+      await page.click('#studio [data-tab="Lab"]')
+      await page.click('#studio [data-lab="Số đo"]')
+      await wait(400)
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'measure.jpg'), type: 'jpeg', quality: 80 })
+      await page.click('#studio [data-tab="Lab"]')
+    }
+    await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.backdrop('studio'); s.ref.mode('off') })
+    report.measure = { tall, game: res.game, video: res.video, checks: res.checks }
   }
 
   assert.deepEqual(errors, [])

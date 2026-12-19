@@ -21,6 +21,8 @@ import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
 import { studioReplay } from "./replay";
 import { studioCompare } from "./compare";
+import { studioRefVideo } from "./refvideo";
+import { studioMeasure } from "./measure";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -214,6 +216,7 @@ export function mount(host: StudioHost) {
     stage = studioStage(host.scene, host.arena, host.fill);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
+  let ref: ReturnType<typeof studioRefVideo> | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (src/studio/replay.ts): set up before the shell, used from the first frame.
@@ -221,6 +224,7 @@ export function mount(host: StudioHost) {
   function each(raw: number) {
     raw = replay.step(raw);
     tl?.frame();
+    ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
       // The rows' ½ and ¼ follow the bar's.
       shownSpeed = tl.speed;
@@ -417,6 +421,8 @@ export function mount(host: StudioHost) {
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
   const notePane = pane("Ghi chú");
+  // A video of the original beside the stage or over it, on the clip's frame (plan C1).
+  const refPane = pane("Tham khảo");
   // The measuring tools (STUDIO_PLAN.md): one drawer, one section per tool.
   const lab = pane("Lab"),
     labTabs = el("div", "chips lab-tabs");
@@ -452,6 +458,24 @@ export function mount(host: StudioHost) {
     },
   });
   const shader = studioShaderLab(host.scene, labSection("Shader"));
+  // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
+  const measure = studioMeasure(host.scene, host.canvas, labSection("Số đo"), shell, {
+    at: () => subject.at,
+    key: () => `${item.id}|${host.active()}`,
+    now: () => nowOf(),
+    again() {
+      if (lastFx) {
+        looped = null;
+        fresh(lastFx);
+        return true;
+      }
+      return !!tl?.clip && tl.pick(tl.clip);
+    },
+    ref: () => ref?.info() ?? null,
+    setRefTall: (px) => ref?.setTall(px),
+    dark: () => stage.mode === "arena",
+    goDark: () => setBackdrop("arena"),
+  });
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
@@ -534,6 +558,12 @@ export function mount(host: StudioHost) {
     tbar,
   );
   document.body.append(shell);
+  ref = studioRefVideo(refPane, shell, {
+    now: () => nowOf(),
+    stopped: () => tl?.stopped ?? true,
+    speed: () => tl?.speed ?? 1,
+    safe: () => safe,
+  });
   // Where the subject may stand: right of the tree, above the bar, left of an open drawer.
   function fit() {
     const drawer = body.getBoundingClientRect();
@@ -953,6 +983,8 @@ export function mount(host: StudioHost) {
       shader,
       replay: { check: replayCheck, fixed: () => replay.fixed },
       compare,
+      ref,
+      measure,
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
