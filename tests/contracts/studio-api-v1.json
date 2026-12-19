@@ -1,0 +1,41 @@
+{
+  "about": "window.__studio, version 1 (Studio v2 L1): the members tests, tools and skill scripts call. Version 2 adds members; it may not drop or change these. Checked by node tests/studio-ui.mjs <buildDir> keys.",
+  "members": {
+    "choose": "function",
+    "shot": "function",
+    "backdrop": "function",
+    "fx": "function",
+    "dummy": "function",
+    "spin": "function",
+    "weapon": "function",
+    "notes": "object",
+    "tl": "object",
+    "safe": "object",
+    "now": "function",
+    "looped": "function",
+    "perf": "object",
+    "rig": "object",
+    "motion": "object",
+    "shader": "object",
+    "replay": "object",
+    "compare": "object",
+    "vfx": "object",
+    "lens": "function",
+    "tip": "function",
+    "view": "function",
+    "state": "function",
+    "ref": "object",
+    "measure": "object",
+    "charakuru": "object",
+    "practice": "object"
+  },
+  "nested": {
+    "tl": ["pick", "seek", "stop", "step", "toggle", "setSpeed", "setLoop", "setStill", "reset", "frame", "markers", "loop", "clip", "stopped", "still", "speed"],
+    "notes": ["open", "close", "writing", "refresh", "reload", "notes", "online"],
+    "safe": ["left", "top", "right", "bottom"],
+    "perf": ["live", "costs", "all", "busy"],
+    "replay": ["check", "fixed"],
+    "practice": ["enter", "leave", "on", "captured"]
+  },
+  "state": ["item", "shot", "backdrop", "active", "cam", "pos"]
+}

@@ -1,0 +1,67 @@
+// The 98 third-party reference effects (Studio v2 V3): byte for byte, licensed, moved unchanged, and kept out of the
+// build. No browser. In the gate after the build:
+//   node tests/vfx-vendor.mjs [buildDir]      (default DIST; without a build only the files are checked)
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const dir = join(root, 'vendor/00gamedevs')
+const BYTES = 42424165
+// three-core-*.js + webgl-*.js at the V0 baseline (STUDIO_LOOP_LOG.md), and V3's ceiling for the mask chunks' cost.
+const V0_THREE = 246602 + 331189
+const CEILING = 160000
+
+// ---- The files
+const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+const files = readdirSync(dir).filter((f) => f.endsWith('.js'))
+assert.equal(files.length, 98, 'vendor/00gamedevs holds ' + files.length + ' .js files')
+assert.equal(manifest.assets.length, 98, 'manifest.json lists ' + manifest.assets.length)
+let total = 0
+for (const e of manifest.assets) {
+  const bytes = readFileSync(join(dir, e.id + '.js'))
+  total += bytes.length
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), e.sha256, e.id + '.js does not match manifest.json')
+  assert(bytes.includes('The MIT License'), e.id + '.js lost its MIT notice')
+  assert(bytes.includes('__vfxModule'), e.id + '.js: no __vfxModule (the marker the build check looks for)')
+}
+assert.equal(total, BYTES, 'the 98 files total ' + total + ' bytes')
+assert(readFileSync(join(dir, '.gitattributes'), 'utf8').includes('*.js -text'), '.gitattributes keeps the files out of line-ending conversion')
+assert(existsSync(join(root, 'vendor/README.md')), 'vendor/README.md')
+console.log(`98 files, ${total} bytes, every sha256 and MIT notice as in manifest.json`)
+
+// ---- Moved unchanged from the sealed library
+// Both sides in the pathspec, or git cannot pair the renames (it would show every file as A).
+const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', '.agents/skills/aaa-combat-vfx/assets/library/00gamedevs'], { cwd: root, encoding: 'utf8' })
+  .trim()
+  .split('\n')
+  .filter(Boolean)
+assert(moved.length >= 100, 'vendor/ is not committed yet: ' + moved.length + ' lines')
+const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l))
+assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100')
+console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
+
+// ---- Out of the build
+const out = process.argv[2] || process.env.DIST
+if (out && existsSync(join(out, 'index.html'))) {
+  assert(!existsSync(join(out, 'studio/00gamedevs.html')), 'the build still has studio/00gamedevs.html')
+  assert(!existsSync(join(out, 'vendor')) && !existsSync(join(out, 'vfx-vendor')), 'vendor files were copied into the build')
+  const assets = readdirSync(join(out, 'assets'))
+  const leaked = assets.filter((f) => /\.(js|html)$/.test(f) && readFileSync(join(out, 'assets', f), 'utf8').includes('__vfxModule'))
+  assert.deepEqual(leaked, [], 'a chunk carries vendor code')
+  const html = readFileSync(join(out, 'index.html'), 'utf8')
+  const map = /<script type="importmap">([^<]+)<\/script>/.exec(html)
+  assert(map, 'no import map in index.html')
+  assert(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'the import map is not before the first module script')
+  const imports = JSON.parse(map[1]).imports
+  for (const spec of ['three', 'three/addons/postprocessing/Pass.js']) assert(imports[spec] && existsSync(join(out, imports[spec])), 'import map: ' + spec)
+  const size = (re) => assets.filter((f) => re.test(f)).reduce((n, f) => n + statSync(join(out, 'assets', f)).size, 0)
+  const three = size(/^three-core-.*\.js$/) + size(/^webgl-.*\.js$/)
+  console.log(`three-core + webgl ${three} B: ${three - V0_THREE >= 0 ? '+' : ''}${three - V0_THREE} B on V0 (ceiling +${CEILING})`)
+  assert(three - V0_THREE <= CEILING, 'the mask chunks cost more than 160 KB of three')
+  console.log('build: no 00gamedevs.html, no vendor code in a chunk, import map first')
+} else console.log('no build given: build checks skipped')
+console.log('vfx-vendor passed')

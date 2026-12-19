@@ -7,6 +7,8 @@ Step 00 of the [workflow](../references/workflow.md). Write it in the user's lan
 - **Route:** R1 generated or hand-painted reference · R2 supplied footage · R3 no reference
 - **Scope:** what this assignment changes, and what it must not change (damage, motion, audio mix, shading, other effects)
 
+For reference work, specify the output (review video, compositing layers, editable screen effect or spatial Three.js effect), what “1:1” covers, the adjustable parameters and one test that distinguishes the requested output from a playback mockup. See [reconstruction](../references/reconstruction.md).
+
 ## What the player reads
 
 1. **First:** the one thing the player must see first, where it is, and when it stops being true.

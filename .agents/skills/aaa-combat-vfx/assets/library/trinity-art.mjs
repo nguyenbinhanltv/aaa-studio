@@ -1,6 +1,6 @@
 import * as T from "three";
-import { random } from "./textures.mjs";
-import { shader, plane } from "./shaders.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
+import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
 export const presets = [
   {
     style: "fire",

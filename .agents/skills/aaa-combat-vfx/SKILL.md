@@ -1,6 +1,6 @@
 ---
 name: aaa-combat-vfx
-description: Research, design, build and review original anime ability VFX for Vesper in Three.js. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, quy trình làm VFX từng bước, keyframe và video tham khảo, dựng lại real-time, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, VFX tool selection, VACE, EmberGen, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
+description: Research, design, reconstruct and review editable Three.js combat VFX from footage, frame sequences or images. Use for học chuyên sâu VFX, phân tích chiêu, sửa hiệu ứng rối, quy trình làm VFX từng bước, dựng lại hiệu ứng từ video, khớp VFX 1:1, hiệu ứng chiêu thức, vệt kiếm, va chạm, biến hình, tuyệt kỹ, VFX tool selection, VACE, EmberGen, particles, combat shaders, screen effects, VFX timing and performance. Exclude standalone rigging, moveset design and general site graphics.
 ---
 
 # AAA Combat VFX
@@ -21,7 +21,7 @@ State what the player should see first, where it happens and when it stops being
 
 - **Produce one effect end to end**. Follow the [standard workflow](#standard-workflow), one approved step at a time.
 - **Learn or continue research**. In this research context “Tiếp tục” resumes the [research cycle](#research-cycle). Use [artist studies](references/artist-studies.md) and [direction](references/direction.md). Keep the deliverable within the skill.
-- **Match footage or adapt a screen-space study to 3D**. Use [reference matching](references/reference-matching.md). When the target must be original, make it from the clean take with [generated reference](references/generated-reference.md). Distinguish visible motion, inferred depth and confirmed gameplay. For procedural-only requests keep source imagery out of the render path. Report timing, silhouette and spatial errors separately.
+- **Match footage or adapt a screen-space study to 3D**. Use [editable reconstruction](references/reconstruction.md) to establish the deliverable, then [reference matching](references/reference-matching.md) for evidence and depth. For a new original target use [generated reference](references/generated-reference.md). A video preview or keyed plate cannot establish a working Three.js effect. Verify the editable implementation with reference media disconnected. Report timing, silhouette and spatial errors separately.
 - **Design**. Map the eye path and gameplay states before selecting techniques. Use the [worked example](references/critique.md#worked-example) as a reasoning pattern. Present only the requested stage.
 - **Review or revise**. Use [visual diagnosis](references/critique.md) to locate the earliest failed cue. Change one cause, compare at speed and use [verification](references/verification.md) for timing and cost. When you have no frames and cannot capture any, describe hypotheses and tests only. For a change to an effect already in the game follow [revising an existing effect](references/workflow.md#revising-an-existing-effect).
 - **Implement**. Confirm renderer, scene units, effect owner, phase, hit authority and anchors. An effects request does not authorize changes to damage, motion, audio defaults, character shading or playable asset replacement.

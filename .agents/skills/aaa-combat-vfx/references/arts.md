@@ -44,7 +44,7 @@ The [lab](../assets/library/arts-lab.mjs) opens paused at a designed sampling po
 
 ## Runtime contract
 
-[Factories](../assets/library/arts.mjs) use [geometry helpers](../assets/library/arts-primitives.mjs) and [shared textures](../assets/library/textures.mjs).
+[Factories](../assets/library/arts.mjs) use [geometry helpers](../assets/library/arts-primitives.mjs) and [shared textures](../../../../src/vfxlib/textures.mjs).
 
 ```js
 import { cast } from './arts.mjs'

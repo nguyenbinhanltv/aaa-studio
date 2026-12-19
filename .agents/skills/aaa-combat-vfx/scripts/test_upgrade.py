@@ -4,10 +4,12 @@ import subprocess
 import json
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import unittest
 from PIL import Image
 from review_delta import silhouette, timing
+from frame_window import window
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -95,6 +97,55 @@ console.log(JSON.stringify([take(0),take(2)]))
         reports = json.loads(subprocess.check_output(
             ['node', '--input-type=module', '-e', program], cwd=ROOT))
         self.assertEqual(timing(*reports, 25)['arc']['ms'], dict(birth=80, peak=80, end=80))
+
+    def test_gap_and_roi(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, ring, disk, roi, gap, side = [Path(folder)/(n+".png")
+                                               for n in ("base","ring","disk","roi","gap","side")]
+            im = Image.new("RGB", (9, 7))
+            im.save(base)
+            im.paste("white", (2,1,7,6))
+            im.save(roi)
+            im.paste("black", (3,2,6,5))
+            im.save(ring)
+            im.paste("white", (3,2,6,5))
+            im.paste("white", (0,0,1,1))
+            im.save(disk)
+            empty = Image.new("L", im.size)
+            empty.paste(255, (3,2,6,5))
+            empty.save(gap)
+            empty = Image.new("L", im.size)
+            empty.putpixel((0,0),255)
+            empty.save(side)
+            row = silhouette(base, ring, disk, 24, side, roi, gap)
+            self.assertEqual(row["centroid_shift_xy_px"], [0,0])
+            self.assertEqual(row["compared_pixels"], 25)
+            self.assertEqual(row["extra_pixels"], 9)
+            self.assertEqual(row["gap"]["newly_filled_fraction"], 1)
+            self.assertEqual(row["protected_changed_fraction"], 1)
+            reverse = silhouette(base, disk, ring, 24, roi=roi, gap=gap)
+            self.assertEqual(reverse["missing_pixels"], 9)
+            self.assertEqual(reverse["gap"]["newly_filled_fraction"], 0)
+            self.assertRaises(ValueError, silhouette, base, ring, disk, 24, roi=roi, gap=side)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg needed for frame-window tests")
+    def test_frame_window_vfr(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src, dst = Path(folder)/"frames.mkv", Path(folder)/"sheet.png"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            "nullsrc=s=160x90:r=10:d=0.6", "-vf",
+                            "format=gray,geq=lum='N*40',setpts='N+gte(N,3)+2'",
+                            "-fps_mode", "passthrough", "-c:v", "ffv1", str(src)], check=True)
+            result = window(src, dst, 1, 5, 3, 160)
+            self.assertEqual([f["seconds"] for f in result["frames"]], [.3,.4,.6,.7,.8])
+            with Image.open(dst) as sheet:
+                self.assertEqual(sheet.size, (480,224))
+                for i in range(5):
+                    self.assertEqual(sheet.getpixel((160*(i%3)+80,112*(i//3)+60))[0],40*(i+1))
+                self.assertEqual(sheet.getpixel((479,0)), (255,224,138))
+            self.assertRaises(FileExistsError, window, src, dst, 0, 1)
+            self.assertRaises(ValueError, window, src, dst, 2, 2, 4)
+            self.assertRaises(ValueError, window, src, dst, 5, 2)
 
     def test_uniform_extinction(self):
         for steps in (1, 8, 16, 64):

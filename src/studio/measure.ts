@@ -4,6 +4,7 @@
 // side, with the 1:1 tolerances of that script. Plan: STUDIO_PLAN.md, part C2.
 import * as T from "three";
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 
 interface RefInfo {
   video: HTMLVideoElement;
@@ -394,14 +395,22 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
 
   // ---- Drawer ----
   const tools = el("div", "chips");
+  // Studio v2 L1: every button runs a command (measure.ruler, measure.line, measure.live, ...).
+  const group = "Số đo";
   const toggle = (text: string, title: string, act: string, set: (on: boolean) => void, get: () => boolean) => {
-    const b = el("button", "", text);
+    const id = act.replace("measure-", "measure.");
+    commands.add({
+      id,
+      title,
+      group,
+      run() {
+        set(!get());
+        sync();
+      },
+    });
+    const b = bind(el("button", "", text), id);
     b.title = title;
     b.dataset.act = act;
-    b.onclick = () => {
-      set(!get());
-      sync();
-    };
     tools.append(b);
     return b;
   };
@@ -417,25 +426,33 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }, () => liveOn);
   const darkB = el("button", "", "Nền tối");
   darkB.title = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
-  darkB.onclick = () => (host.goDark(), sync());
+  commands.add({ id: "measure.dark", title: darkB.title, group, run: () => (host.goDark(), sync()) });
+  bind(darkB, "measure.dark");
   tools.append(darkB);
 
   const lineInfo = el("p", "st-soon");
   const setTallB = el("button", "", "Đặt làm 1 H của video");
   setTallB.title = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
   setTallB.dataset.act = "measure-set-tall";
-  setTallB.onclick = () => {
-    const t = line && lineText(line);
-    if (t?.video) host.setRefTall(t.video);
-    drawLineInfo();
-  };
+  commands.add({
+    id: "measure.setTall",
+    title: setTallB.title,
+    group,
+    run() {
+      const t = line && lineText(line);
+      if (t?.video) host.setRefTall(t.video);
+      drawLineInfo();
+    },
+  });
+  bind(setTallB, "measure.setTall");
   const lineRow = el("div", "chips");
   lineRow.append(setTallB);
 
   const runB = el("button", "", "▶ Đo chiêu");
   runB.title = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
   runB.dataset.act = "measure-run";
-  runB.onclick = () => void measureMove();
+  commands.add({ id: "measure.run", title: runB.title, group, run: () => measureMove() });
+  bind(runB, "measure.run");
   const runRow = el("div", "chips");
   runRow.append(runB);
   const status = el("p", "st-soon", "Chọn một chiêu ở ngăn VFX hoặc một clip, rồi bấm Đo chiêu.");

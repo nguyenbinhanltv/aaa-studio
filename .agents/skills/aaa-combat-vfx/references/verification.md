@@ -6,14 +6,21 @@
 
 ```powershell
 python -B "$s/review_delta.py" image clean.png approved.png take.png --threshold 24 --protected face.png
+python -B "$s/review_delta.py" image clean.png approved.png take.png --threshold 24 --roi cast.png --gap opening.png
 python -B "$s/review_delta.py" time prior-measure.json take-measure.json --fps 60
 ```
 
 Use actual clip fps. Both reports must come from measure.mjs on the same mapped clip with identical regions and settings. Positive times mean later, shared or missing layers stay unknown. This measures area timing, never damage. For images each pixel counts if any absolute RGB code difference from clean reaches the threshold. Compare several thresholds above the observed repeat noise. Centroid is take minus target, positive down and right. The optional white-on-black mask marks protected pixels. Change inside it may be lighting, so inspect visually before inferring occlusion. Empty union has no overlap score. These checks cannot grant approval or establish fidelity.
 
+For a reconstruction, [inspect consecutive frames](reconstruction.md#02--locate-changes) around onset, reversal and decay on the aligned split movie. For numerical diagnostics use the original registered PNGs before labels, compression or resizing. Keep masks identical across candidates. They are opaque full-size PNGs with white marking the region (grayscale ≥128).
+
+- `--roi` restricts silhouette, overlap and centroid to pixels valid in all three frames. Record the excluded region and why. The protected cue is measured independently even outside that region.
+- `missing_pixels` counts target changes absent in the take. `extra_pixels` counts the reverse. An equal total area can hide a displaced contour. Check which side loses pixels before changing width.
+- `--gap` tests a deliberate opening such as a crescent interior. The denominator is the number of gap pixels inside the ROI. `target_fraction` and `take_fraction` measure changed pixels there. `newly_filled_fraction` counts only changes present in the take and absent in the target, divided by that same denominator. Inspect the unlit pass before blaming geometry for light spill.
+
 ## Maintenance checks
 
-From the skill directory run each command independently. Requires Node and Python with Pillow and NumPy. These checks use synthetic data and no game, editor, network or cloud credits.
+From the skill directory run each command independently. Requires Node and Python with Pillow and NumPy. FFmpeg enables the variable-frame-rate sheet test. Report a skip if unavailable. These checks use synthetic data and no game, editor, network or cloud credits.
 
 ```powershell
 python -B scripts/test_upgrade.py

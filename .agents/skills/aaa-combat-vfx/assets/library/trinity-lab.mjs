@@ -5,7 +5,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { library, validate, presets } from "./trinity-art.mjs";
 import { signature } from "./trinity-stage.mjs";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 const $ = (id) => document.getElementById(id),
   r = new T.WebGLRenderer({ canvas: $("view") }),
   scene = new T.Scene(),

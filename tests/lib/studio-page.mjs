@@ -21,7 +21,7 @@ export function buildDir(usage, required = false) {
   return dir || 'dist'
 }
 
-const ui = (page) => page.evaluate(() => !!(window.__studio && window.__studio.ui))
+const ui = (page) => page.evaluate(() => typeof window.__studio?.ui?.show === 'function') // L3a: __studio.ui may hold only kit() until L1
 
 export async function show(page, name) {
   if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)
@@ -47,7 +47,8 @@ export async function has(page, name) {
 
 /** The drawer names, in order. */
 export async function drawers(page) {
-  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list())
+  // __studio.ui (Studio v2 L1) lists ids: "tab:<drawer>", "dock:<Lab section>".
+  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
   return page.$$eval('#studio [data-tab]', (n) => n.map((t) => t.dataset.tab))
 }
 

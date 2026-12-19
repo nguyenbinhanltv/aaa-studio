@@ -2,7 +2,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { bundle } from "./build.mjs";
-import { gallery } from "./gallery-build.mjs";
 export const tabs = [
   [
     "prism",
@@ -17,9 +16,7 @@ export const tabs = [
   ["bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá"],
   ["tempest", "09–13", "Thiên Lôi", "dòng hạt, sét, khúc xạ"],
   ["brush", "05–08", "Nét chém", "cọ, flipbook, slash, impact"],
-  ["lab", "LAB", "Nhật thực", "duel, vòng phép, chiêu cuối"],
   ["arts", "ART", "Lục thức", "bộ chiêu, elemental, vfx"],
-  ["gallery", "MIT", "00GameDevs", "atlas, thư viện chiêu thức"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),
@@ -29,9 +26,7 @@ const sizeObserver=new ResizeObserver(()=>parent.postMessage({height:Math.ceil(d
 sizeObserver.observe(document.body)
 addEventListener('message',e=>{if(e.source===parent&&e.data==='pause'){const b=document.getElementById('play');if(b?.textContent==='Dừng')b.click()}})
 </script>`;
-  for (const [id] of tabs)
-    pages[id] =
-      id === "gallery" ? await gallery() : (await bundle(id)) + bridge;
+  for (const [id] of tabs) pages[id] = (await bundle(id)) + bridge;
   return html.replace('"__STUDIO_DATA__"', () =>
     JSON.stringify({ tabs, pages }).replaceAll("<", "\\u003c"),
   );

@@ -1,0 +1,346 @@
+// The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
+// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor load (default all)
+// Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildDir, launch, show } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor load)'
+const outDir = buildDir(USAGE, true)
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'load']
+const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
+const parts = want.length ? want : PARTS
+process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14241 } })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+const report = {}
+const say = (...a) => console.log(...a)
+
+async function open(url) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(url + ' ' + e.message))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(url + ' ' + m.text()) })
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
+  page.js = []
+  page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
+  await page.goto(base + url)
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.vfx && window.__fox?.studio, null, { timeout: 30000 })
+  await page.waitForTimeout(1200)
+  return page
+}
+const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go() }), n)
+
+try {
+  const page = await open('studio?item=rin')
+  const v = (fn, arg) => page.evaluate(fn, arg)
+
+  if (parts.includes('sources')) {
+    // Every VFX drawer entry of Rin is a live source, and nothing else is in the default group.
+    const rows = await page.$$eval('#studio .st-fx', (n) => n.map((b) => b.dataset.fx))
+    const src = await v(() => window.__studio.vfx.sources())
+    say('sources', src.length, 'rows', rows.length, rows.join(' '))
+    assert.equal(src.length, rows.length, 'one source per VFX entry')
+    assert(src.length >= 10, 'Rin has fewer entries than at HEAD (10)')
+    assert(src.every((s) => s.scrub === 'live' && s.origin === 'game' && s.id.startsWith('game:rin:')), 'a game entry is not live')
+    const clips = await v(() => window.__studio.vfx.sources('clip'))
+    say('clip sources', clips.length, clips.slice(0, 4).map((s) => s.id).join(' '))
+    assert(clips.length > 0 && clips.every((s) => s.scrub === 'pure'), 'clip sources')
+    // A live source: the scrub bar is struck through and does not move under the mouse.
+    await show(page, 'VFX')
+    await v(() => window.__studio.vfx.pick('game:rin:E'))
+    await page.waitForTimeout(400)
+    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:rin:E')
+    const bar = await page.$('#studio .st-scrub[data-scrub="live"]')
+    assert(bar, 'no .st-scrub[data-scrub="live"]')
+    assert.equal(await bar.evaluate((n) => getComputedStyle(n).pointerEvents), 'none', 'the live bar takes the pointer')
+    const box = await bar.boundingBox()
+    const before = await bar.evaluate((n) => n.value)
+    await page.mouse.move(box.x + 4, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+    assert.equal(await bar.evaluate((n) => n.value), before, 'the live bar moved')
+    assert(await page.isVisible('#studio .vx-source[data-scrub="live"] .vx-live'), 'no "back to frame" control')
+    assert.match(await page.textContent('#studio .vx-scrubnote'), /chỉ phát lại từ đầu/)
+    // Back to frame 30: played again in fixed steps, then held.
+    await v(() => window.__studio.vfx.seek(30))
+    await frames(page, 4)
+    assert.equal(await v(() => window.__studio.replay.fixed()), true, 'not held after "back to frame"')
+    assert.equal(await page.textContent('#studio .vx-progress'), '30/30')
+    await page.click('#studio [data-cmd="vfx.resume"]')
+    await frames(page, 2)
+    assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
+    // A clip with effects is pure: the bar scrubs.
+    await v((id) => window.__studio.vfx.pick(id), clips[0].id)
+    await page.waitForTimeout(300)
+    assert.equal(await page.getAttribute('#studio .st-scrub', 'data-scrub'), 'pure')
+    report.sources = { game: src.length, clips: clips.length }
+  }
+
+  if (parts.includes('sample')) {
+    // The skill's frame-contract sample on the stage, held still.
+    const p0 = await v(() => window.__studio.vfx.programs())
+    await v(() => window.__studio.vfx.pick('spec:sample'))
+    const p1 = await v(() => window.__studio.vfx.programs())
+    await v(() => window.__studio.tl.stop(true))
+    await page.waitForTimeout(1500)
+    assert.equal(await page.getAttribute('#studio .st-scrub', 'data-scrub'), 'pure')
+    assert.equal(await v(() => window.__studio.tl.clip), 'spec:sample', 'the sample is not on the timeline')
+    // Same frame, same picture.
+    const at = async (f) => { await v((f) => window.__studio.vfx.seek(f), f); await frames(page, 3); return v(() => window.__studio.vfx.shot()) }
+    const a = await at(40), b = await at(40)
+    const twice = await v(([a, b]) => window.__studio.vfx.diff(a, b), [a, b])
+    const c = await at(10); await at(80); const e = await at(10)
+    const back = await v(([a, b]) => window.__studio.vfx.diff(a, b), [c, e])
+    const away = await v(([a, b]) => window.__studio.vfx.diff(a, b), [a, c])
+    say('seek 40 twice', JSON.stringify(twice), '10→80→10', JSON.stringify(back), '40 vs 10', JSON.stringify(away))
+    assert.equal(twice.changed, 0, 'seek(40) twice differs')
+    assert.equal(back.changed, 0, 'seek(10) after seek(80) differs')
+    assert(away.changed > 0, 'frames 40 and 10 look the same: the sample does not show')
+    const check = await v(() => window.__studio.vfx.seekCheck())
+    say('seekCheck', JSON.stringify(check))
+    assert.deepEqual(check.errors, [], 'seekCheck')
+    // Draw calls: frame 44 adds the ring and the sparks, frame 0 neither.
+    const calls = async (f) => { await v((f) => window.__studio.vfx.seek(f), f); await frames(page, 4); return v(() => window.__studio.perf.live(1).calls) }
+    const c0 = await calls(0), c44 = await calls(44)
+    say('draw calls f0', c0, 'f44', c44)
+    assert.equal(c44 - c0, 2, 'frame 44 does not add exactly two draws')
+    // 120 frames played after warm(): no program linked.
+    for (let f = 0; f < 120; f += 2) { await v((f) => window.__studio.vfx.seek(f), f); await frames(page, 1) }
+    const p2 = await v(() => window.__studio.vfx.programs())
+    say('programs before', p0, 'after warm', p1, 'after 120 frames', p2)
+    assert.equal(p2, p1, 'playing the sample linked a program')
+    // Played for 2 s: the DOM changes at most once a frame.
+    await v(() => window.__studio.tl.stop(false))
+    await page.waitForTimeout(300)
+    const counts = await v(() => new Promise((done) => {
+      let batches = 0, records = 0, ticks = 0
+      const o = new MutationObserver((l) => { batches++; records += l.length })
+      o.observe(document.querySelector('#studio'), { subtree: true, childList: true, attributes: true, characterData: true })
+      const t0 = performance.now()
+      const go = () => { ticks++; if (performance.now() - t0 < 2000) requestAnimationFrame(go); else { o.disconnect(); done({ batches, records, ticks }) } }
+      requestAnimationFrame(go)
+    }))
+    say('2 s of the sample: mutation batches', counts.batches, 'records', counts.records, 'frames', counts.ticks)
+    assert(counts.batches <= counts.ticks, 'the DOM changed more than once a frame')
+    report.sample = { programs: [p0, p1, p2], calls: [c0, c44], twice, back, mutations: counts }
+  }
+
+  if (parts.includes('room')) {
+    // Which chunks hold the rooms and the library: found by strings only they carry.
+    const assets = path.join(outDir, 'assets')
+    const marked = (s) => fs.readdirSync(assets).filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(assets, f), 'utf8').includes(s))
+    const roomChunks = [...new Set([...marked('Read-write feedback'), ...marked('chưa vào Studio'), ...marked('ngữ cảnh WebGL thứ hai')])]
+    say('room chunks', roomChunks.join(' '))
+    assert(roomChunks.length >= 2, 'the room and library chunks were not found in the build')
+    const loaded = (p) => p.js.filter((u) => roomChunks.some((c) => u.endsWith('/' + c)))
+    assert.deepEqual(loaded(page), [], 'the Studio loads room code before a room is opened')
+    {
+      const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+      const js = []
+      qa.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) js.push(new URL(r.url()).pathname) })
+      await qa.goto(base + '?qa')
+      await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+      await qa.waitForTimeout(800)
+      assert.deepEqual(loaded({ js }), [], '?qa loads room code')
+      await qa.close()
+    }
+    const canvases = () => page.evaluate(() => document.querySelectorAll('canvas').length)
+    const before = { canvases: await canvases(), programs: await v(() => window.__studio.vfx.programs()) }
+    const rooms = await v(() => window.__studio.vfx.rooms())
+    say('rooms', rooms.map((r) => r.id + (r.ready ? '*' : '')).join(' '))
+    assert.equal(rooms.length, 10)
+    await v(() => window.__studio.vfx.open('eclipse'))
+    await page.waitForTimeout(500)
+    assert.equal(await canvases(), before.canvases + 1, 'opening a room adds one canvas')
+    assert(await page.isVisible('canvas.vx-view'), 'the room canvas does not show')
+    assert(loaded(page).length >= 2, 'opening the room loaded no room chunk')
+    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'lib:eclipse')
+    assert.equal(await v(() => window.__studio.tl.clip), 'lib:eclipse', 'the room is not on the timeline')
+    await v(() => window.__studio.tl.stop(true))
+    const at = (s, o = 'hit', off = []) => v(([s, o, off]) => {
+      const x = window.__studio.vfx
+      for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+      x.outcome(o)
+      x.seek(s * 60)
+      return x.probe()
+    }, [s, o, off])
+    const p817 = await at(0.817)
+    await at(1.9)
+    const back = await at(0.817)
+    say('0.817 s', JSON.stringify(p817), 'after 1.9 s', back.hash === p817.hash ? 'same' : 'DIFFERENT')
+    assert.equal(back.hash, p817.hash, '0.817 s differs after 1.9 s')
+    assert.equal(p817.glError, 0)
+    // The same through the picture the replay check and notes read.
+    await at(0.817); const s1 = await v(() => window.__studio.vfx.shot())
+    await at(1.9); await at(0.817); const s2 = await v(() => window.__studio.vfx.shot())
+    assert.equal((await v(([a, b]) => window.__studio.vfx.diff(a, b), [s1, s2])).changed, 0, 'grabbed room frames differ')
+    const LAYERS = ['energy', 'slash', 'dust', 'hit', 'post']
+    for (const scene of ['duel', 'orbit']) {
+      if (scene === 'orbit') { await page.click('#studio [data-cmd="room.scene"][data-scene="orbit"]'); await page.waitForTimeout(100) }
+      const all = await at(0.817)
+      for (const l of LAYERS) assert.notEqual((await at(0.817, 'hit', [l])).hash, all.hash, `${scene}: the ${l} layer changes nothing`)
+      assert.notEqual((await at(0.9, 'miss')).hash, (await at(0.9, 'hit')).hash, `${scene}: hit and miss look the same at 0.9 s`)
+      // The library's own checks (qa.mjs).
+      assert.equal((await at(0.817, 'miss')).hash, (await at(0.817, 'hit', ['hit'])).hash, `${scene}: a miss is not the hit without its impact`)
+      assert.equal((await at(0.9, 'cancel')).hash, (await at(0.9, 'cancel', ['slash'])).hash, `${scene}: a cancel still draws the slash`)
+      for (const s of [0.52, 1.1]) {
+        const f = await at(s)
+        assert(f.glError === 0 && f.white < 0.1, `${scene} ${s} s: ${JSON.stringify(f)}`)
+      }
+      if (scene === 'orbit') {
+        assert(all.bright > 100 && all.white < 0.12, 'the orbit is dark or blown out: ' + JSON.stringify(all))
+        const hashes = new Set()
+        for (const n of ['3', '2', '1', '0']) { await page.click(`#studio [data-cmd="room.variant"][data-variant="${n}"]`); hashes.add((await at(0.46)).hash) }
+        assert.equal(hashes.size, 4, 'the four particle families look alike')
+      }
+    }
+    await page.click('#studio [data-cmd="room.scene"][data-scene="duel"]')
+    // After warm(): the whole loop, every outcome and layer, both scenes, links no program in the room's renderer.
+    const p0 = await v(() => window.__studio.vfx.roomPrograms())
+    for (const scene of ['duel', 'orbit']) {
+      await page.click(`#studio [data-cmd="room.scene"][data-scene="${scene}"]`)
+      for (const o of ['hit', 'miss', 'cancel'])
+        await v(([o, LAYERS]) => {
+          const x = window.__studio.vfx
+          x.outcome(o)
+          for (let f = 0; f < 132; f++) {
+            LAYERS.forEach((l, i) => x.setLayer(l, f % 6 !== i + 1))
+            x.seek(f)
+          }
+        }, [o, LAYERS])
+    }
+    const p1 = await v(() => window.__studio.vfx.roomPrograms())
+    say('room programs after warm', p0, 'after the sweep', p1)
+    assert.equal(p1, p0, 'playing the room linked a program')
+    await page.click('#studio [data-cmd="room.scene"][data-scene="duel"]')
+    // The room playing: its frames are the ones the cost meter reads (for the log, against the previous build).
+    await v(() => window.__studio.tl.stop(false))
+    await page.waitForTimeout(2500)
+    const meter = await v(() => window.__studio.perf.live())
+    say('room playing, cost meter', JSON.stringify(meter))
+    assert(meter.calls > 0, 'the cost meter does not read the room')
+    await v(() => window.__studio.tl.stop(true))
+    // A note written in the room keeps the room's picture, and leads back to it.
+    await v(() => { for (const l of window.__studio.vfx.layers()) window.__studio.vfx.setLayer(l.id, true); window.__studio.vfx.outcome('hit'); window.__studio.vfx.seek(0.817 * 60) })
+    await page.waitForTimeout(200)
+    const noteCount = () => fs.existsSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json')) ? JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json'), 'utf8')).length : 0
+    const n0 = noteCount()
+    await page.keyboard.press('n')
+    await page.waitForSelector('.st-note textarea')
+    await page.keyboard.type('phòng thử')
+    await page.keyboard.press('Control+Enter')
+    await page.waitForSelector('.st-note', { state: 'detached' })
+    await page.waitForTimeout(500)
+    const notes = JSON.parse(fs.readFileSync(path.join(process.env.STUDIO_NOTES_DIR, 'notes.json'), 'utf8'))
+    assert.equal(notes.length, n0 + 1, 'the note was not saved')
+    const note = notes.at(-1)
+    say('note', JSON.stringify({ clip: note.clip, vfx: note.vfx }))
+    assert(note.vfx?.room?.id === 'eclipse' && note.vfx.src === 'lib:eclipse', 'the note does not record the room')
+    const shotUrl = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(process.env.STUDIO_NOTES_DIR, note.shot)).toString('base64')
+    const live = await v((u) => window.__studio.vfx.against(u), shotUrl)
+    say('note picture against the room now', JSON.stringify(live))
+    assert(live.changed < 0.02, 'the note did not keep the room\'s picture')
+    // Close: one canvas again, the main renderer's programs as before.
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(300)
+    assert.equal(await canvases(), before.canvases, 'closing the room left a canvas')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the room')
+    assert.equal(await v(() => window.__studio.vfx.room()), null)
+    // Back to the note: the room opens again on the same picture.
+    await show(page, 'Ghi chú')
+    await page.click(`[data-note="${note.id}"]`)
+    await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse', null, { timeout: 15000 })
+    await page.waitForTimeout(600)
+    const again = await v((u) => window.__studio.vfx.against(u), shotUrl)
+    say('note picture against the room reopened', JSON.stringify(again))
+    assert(again.changed < 0.02, 'the note does not lead back to the room\'s picture')
+    await v(() => window.__studio.vfx.close())
+    report.room = { canvases: before.canvases, chunks: roomChunks.length, programs: [p0, p1], meter, note: [live.changed, again.changed] }
+  }
+
+  if (parts.includes('vendor')) {
+    // The reference shelf (V3): nothing of it before it is opened, one file per effect, the bytes of the manifest.
+    const vendorJs = (p) => p.js.filter((u) => /^\/(vfx-)?vendor\//.test(u))
+    assert.deepEqual(vendorJs(page), [], 'the Studio asked for vendor files before the shelf was opened')
+    {
+      const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+      const asked = []
+      qa.on('request', (r) => { if (/^\/(vfx-)?vendor\//.test(new URL(r.url()).pathname)) asked.push(r.url()) })
+      await qa.goto(base + '?qa')
+      await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+      await qa.waitForTimeout(800)
+      assert.deepEqual(asked, [], '?qa asks for vendor files')
+      await qa.close()
+    }
+    const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs/manifest.json', import.meta.url), 'utf8'))
+    const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
+    const catalog = await v(() => window.__studio.vfx.catalog())
+    assert.equal(catalog.length, 98)
+    assert(catalog.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), 'an entry is not labelled as a reference')
+    await v(() => window.__studio.tl.stop(true))
+    const shelf = []
+    for (const id of SAMPLES) {
+      const before = vendorJs(page).length
+      const r = await v(async (id) => {
+        const x = window.__studio.vfx
+        await x.shelf(id)
+        const s = x.active()
+        const own = x.vendor()
+        const moments = []
+        for (const u of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          x.seek(u * (s.frames - 1))
+          moments.push(x.probe())
+        }
+        return { id: s.id, origin: s.origin, licence: s.licence, scrub: s.scrub, frames: s.frames, own, moments }
+      }, id)
+      const files = vendorJs(page).slice(before)
+      // Only the first visit loads it; the URL must be the preview's raw route.
+      assert(files.length <= 1 && files.every((u) => u === `/vfx-vendor/00gamedevs/${id}.js`), id + ': loaded ' + files.join(' '))
+      assert.equal(r.id, 'vendor:' + id)
+      assert.equal(r.origin, 'vendor')
+      assert.equal(r.licence?.spdx, 'MIT')
+      assert(r.own.group, id + ': fx.group is not an Object3D of the app\'s three')
+      assert(r.moments.every((m) => m.glError === 0), id + ': GL error')
+      assert(r.moments.some((m) => m.hash !== r.own.empty), id + ': draws nothing over the empty room')
+      // The bytes the preview serves are the manifest's.
+      const sha = await v(async (id) => {
+        const b = await (await fetch(`/vfx-vendor/00gamedevs/${id}.js`)).arrayBuffer()
+        return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('')
+      }, id)
+      assert.equal(sha, manifest.assets.find((a) => a.id === id).sha256, id + ': served bytes differ from manifest.json')
+      say('vendor', id.padEnd(24), r.scrub, r.frames, 'frames, means', r.moments.map((m) => m.mean.toFixed(1)).join(' '))
+      shelf.push([id, r.scrub, r.frames])
+    }
+    await v(() => window.__studio.vfx.close())
+    report.vendor = shelf
+  }
+
+  if (parts.includes('load')) {
+    // What index.html loads first, for the log: names and bytes.
+    const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')
+    const first = [...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)].map((m) => m[1])
+    report.load = first.map((f) => [f.replace(/-[\w-]{8}\.js$/, '-*.js'), fs.statSync(path.join(outDir, f)).size])
+    say('first JS', JSON.stringify(report.load), 'total', report.load.reduce((n, [, b]) => n + b, 0))
+    const studio = fs.readdirSync(path.join(outDir, 'assets')).filter((f) => /^studio-.*\.js$/.test(f))
+    say('studio chunk', studio.map((f) => f + ' ' + fs.statSync(path.join(outDir, 'assets', f)).size).join(', '))
+  }
+
+  await page.close()
+  assert.deepEqual(errors, [], 'page errors')
+  say('studio-vfx passed', JSON.stringify(report))
+} catch (e) {
+  console.error('FAILED', e.message)
+  if (errors.length) console.error(errors.join('\n'))
+  process.exitCode = 1
+} finally {
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}

@@ -10,9 +10,9 @@ import {
   disk,
   motes,
 } from "./arts-primitives.mjs";
-import { sigil } from "./eclipse-fx.mjs";
-import { impact } from "./impact.mjs";
-import { random } from "./textures.mjs";
+import { sigil } from "../../../../../src/vfxlib/eclipse-fx.mjs";
+import { impact } from "../../../../../src/vfxlib/impact.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 
 // Vietnamese label, accent, contact in seconds, duration, inspection time
 export const packs = [

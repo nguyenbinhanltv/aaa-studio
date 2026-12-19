@@ -1,0 +1,44 @@
+// A library room's stage (src/studio/vfx/rooms/), timed in seconds, as an effect source: the player's frames become
+// seconds at the source's rate. Pure: the room draws any moment from the time alone. Fractional frames are allowed, so
+// a test can ask for the library's own comparison moments (0.817 s is frame 49.02 at 60 fps).
+import { layerSet, type EffectSource, type Outcome, type SeekState } from "../source";
+
+export interface Stage {
+  id: string;
+  name: string;
+  fps: number;
+  seconds: number;
+  loop: boolean;
+  outcomes: Outcome[];
+  /** Beats of the exercise, in seconds. */
+  markers: { at: number; kind: string }[];
+  layers(): { id: string; name: string }[];
+  /** Draw `t` seconds in, with these layers off. */
+  draw(t: number, state: SeekState, off: (id: string) => boolean): void;
+  /** Draw every layer of every outcome once, so playing links no program. */
+  warm(): Promise<void>;
+  dispose(): void;
+}
+
+export function stageSource(stage: Stage): EffectSource {
+  const layers = layerSet(stage.layers().map((l) => ({ ...l, nodes: () => [] })));
+  return {
+    id: stage.id,
+    name: stage.name,
+    origin: "library",
+    stage: "room",
+    scrub: "pure",
+    fps: stage.fps,
+    frames: Math.round(stage.seconds * stage.fps),
+    loop: stage.loop,
+    root: null,
+    markers: stage.markers.map((m) => ({ frame: m.at * stage.fps, kind: m.kind })),
+    outcomes: stage.outcomes,
+    // Names can change with the room's scene (the eclipse's energy layer is the seal in the duel).
+    layers: () => stage.layers().map((l) => ({ ...l, on: layers.has(l.id) })),
+    setLayer: layers.set,
+    warm: () => stage.warm(),
+    seek: (frame, state) => stage.draw(frame / stage.fps, state, (id) => !layers.has(id)),
+    dispose: () => stage.dispose(),
+  };
+}

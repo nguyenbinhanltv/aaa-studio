@@ -2,18 +2,31 @@
 
 Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
 
+### Skill của tôi
+
+Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/studio?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
+
+Video nằm ở `assets/studio-skills/`, ngoài Git và bản build. Giữ thư mục này khi dọn máy. Để nhập lại từ các bản xuất trong `work/prism-study`, `work/emberfall`, `work/umbra` và `work/echo13`, chạy `node tools/studio/import-skills.mjs` với FFmpeg. Kiểm tra bằng `node tests/studio-skills.mjs`.
+
 Mở `/studio?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
 
 Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.
 
 ## Phím tắt
 
-- **?** hoặc **H** (hay nút **?** góc phải): mở hoặc đóng trang hướng dẫn ngay trong studio.
-- **Esc:** đóng hướng dẫn, ghi chú hoặc ngăn đang mở; trong Phòng tập thì thoát điều khiển.
-- **1 2:** chọn Rin hoặc Qingxiao (từ boss hay vũ khí cũng được).
-- **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **[ ]** clip trước, clip sau.
-- **N** ghi chú · **← →** từng frame · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **M** tắt/bật tiếng.
-- Phím đánh (**E Q F R Shift**, **WASD**, **T X V I Tab**, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới). Ngoài đó chỉ **M** và **C** tới trận đấu.
+Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó.
+
+- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc ngăn đang mở (không còn gì thì trả tiêu điểm về khung hình).
+- **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **PageUp PageDown** clip trước, clip sau (với cutscene: cảnh trước, cảnh sau). Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
+- **Trong cây mục, danh sách clip, danh sách chiêu và hàng ngăn:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn.
+- Nhân vật chọn trong cây mục; không còn phím số. **1 2 3**, **P** và **Ctrl+K** để dành cho sân thử, chụp ảnh và bảng lệnh sau này.
+- Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
+
+### Lệnh từ console (`__studio` bản 2)
+
+- `__studio.version` là `"2.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`.
+- `__studio.commands.list()` liệt kê mọi lệnh (id, tên, nhóm, phím, phạm vi); `__studio.commands.run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút trong Studio mang `data-cmd` là id lệnh của nó.
+- `__studio.ui.list()` cho id các ngăn (`tab:VFX`, `tab:Cảnh`…) và mục Lab (`dock:Rig`…); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`; `__studio.ui.viewport()` là phần khung hình không bị bảng che.
 
 ## Chọn mục (cây bên trái)
 
@@ -44,7 +57,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
 - Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
   - nút chạy (tam giác) hoặc dừng (hai vạch) để chạy hoặc dừng;
-  - hai nút bước (tam giác có vạch đứng, khác hẳn nút chạy) hoặc phím ← → để bước 1 frame;
+  - hai nút bước (tam giác có vạch đứng, khác hẳn nút chạy) hoặc phím ← → để bước 1 frame, **[ ]** hoặc **, .** để bước 10 frame, **Home End** về frame đầu, frame cuối, **R** phát lại;
   - kéo để tua;
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
@@ -56,7 +69,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 ## Cutscene
 
 - Chọn cảnh trong cây: cảnh chạy một lần ở đấu trường rồi dừng ở hình cuối. Bật **Lặp** để chạy mãi. Chọn mục khác thì nền cũ trở lại.
-- **Space** dừng hoặc chạy tiếp, kéo thanh thời gian để tua tới hay lui, ½ và ¼ để xem chậm, **[ ]** để sang cảnh khác, **N** để ghi chú.
+- **Space** dừng hoặc chạy tiếp, kéo thanh thời gian để tua tới hay lui, ½ và ¼ để xem chậm, **PageUp PageDown** để sang cảnh khác, **N** để ghi chú.
 - Khi tua, studio chạy lại trận từ đầu cảnh tới đúng mốc (không hình, không tiếng), nên hiệu ứng ở mốc đó giống hệt lúc xem liền.
 - Cảnh dùng camera của nó: các nút Toàn thân, Chân dung, Phía sau, Xoay, Tại chỗ tắt đi.
 
@@ -88,13 +101,13 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
 
 ## Ngăn Cảnh và Âm thanh
 
-- **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
+- **Cảnh:** nền studio hoặc đấu trường, Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
   - **Phòng tập** mở chế độ điều khiển trực tiếp ngay trong trang này (xem phần Phòng tập).
 - **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
 
 ## Phòng tập (điều khiển trực tiếp)
 
-- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
+- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Thanh dưới chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
 - **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp và góc camera lúc trước.
@@ -143,3 +156,13 @@ Charakuru 2.0.0 là app làm avatar VRM 1.0 từ một ảnh. Studio chỉ **kh�
 - **Làm lời nhờ cho agent:** app copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit** (`D:\METAGRIT\charakuru`), không phải dự án này, rồi dán. Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig.
 - **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs` so từng file với RELEASE-MANIFEST.json (danh sách sha256) của kit. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`, nên hai file đó hiện là "missing".
 - Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs` kiểm rằng trang web khác mở trong trình duyệt không gọi được endpoint của Charakuru và ghi chú.
+
+## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
+
+`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ vòng V5 và vỏ L4; hôm nay gọi thẳng điểm cuối.
+
+- `POST /__studio/vfx/job` với `{"tool": "audit", "args": [".agents/skills/aaa-combat-vfx/assets/trace.json"]}`: `args` là dòng lệnh của script, dạng mảng chuỗi. Mỗi lúc một job; job thứ hai khi job đầu còn chạy nhận 409.
+- Tham số được kiểm trước khi chạy (sai thì 400): chỉ các cờ script ghi trong phần Usage, không cờ nào hai lần; số được đọc lại thành số; nhân vật và chiêu của `capture` phải là khóa trong `.agents/skills/aaa-combat-vfx/assets/capture.json` (không nhận `--config`, `--port`); đường ghi (`--out`, `--dir` của `compare`) phải nằm dưới `work/vfx-ref/`, đường tương đối tính từ đó; đường đọc phải là file có thật trong dự án.
+- `capture` và `measure` giữ `work/.perf-lock` như `tools/test/locked.sh` (cùng file, nội dung `studio-vfx <pid> <ngày giờ>`), nhưng không chờ: khóa đang có thì trả 409 ngay kèm nội dung khóa và không chạy gì. Xong job chỉ xóa khóa nếu còn là của mình. `compare` và `audit` chạy không khóa.
+- `GET /__studio/vfx/job`: `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` và 200 dòng log cuối.
+- Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`.

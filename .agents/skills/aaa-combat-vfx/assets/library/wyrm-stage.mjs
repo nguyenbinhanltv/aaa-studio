@@ -40,8 +40,8 @@ function batchHead(head) {
   }
   old.forEach((g) => g.dispose());
 }
-import { random } from "./textures.mjs";
-import { shader } from "./shaders.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
+import { shader } from "../../../../../src/vfxlib/shaders.mjs";
 import {
   timing,
   frames,

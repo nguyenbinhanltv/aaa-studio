@@ -1,6 +1,6 @@
 # Matching footage and transferring motion into 3D
 
-Choose the requested outcome first. A fixed camera study can use screen coordinates. A free-camera effect needs a stable 3D construction. A skill-only request can record either method without modifying a renderer.
+Choose the [requested outcome and model](reconstruction.md) first. A fixed camera study can use screen coordinates. A free-camera effect needs a stable 3D construction. A skill-only request can record either method without modifying a renderer.
 
 ## Recover the action
 

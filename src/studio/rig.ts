@@ -5,6 +5,7 @@
 // Plan: STUDIO_PLAN.md, loop 3.
 import * as T from "three";
 import "./lab.css";
+import { bind, commands } from "./ui/commands";
 import { icon } from "./ui/icons";
 
 interface Skin {
@@ -237,33 +238,51 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   weightRow.append(modeSelect, boneSelect);
   const shapes = document.createElement("div");
   pane.append(head, summary, weightRow, shapes);
-  const toggles: [string, string, () => boolean, (on: boolean) => void][] = [
-    ["Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
-    ["Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
-    ["Trọng số", "Tô màu trọng số skin của một xương", () => weightOn, setWeight],
+  const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
+    ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
+    ["rig.sockets", "Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
+    ["rig.weights", "Trọng số", "Tô màu trọng số skin của một xương", () => weightOn, setWeight],
   ];
-  const toggleButtons = toggles.map(([text, title, get, set]) => {
-    const b = document.createElement("button");
+  // Studio v2 L1: every button runs a command.
+  const toggleButtons = toggles.map(([id, text, title, get, set]) => {
+    commands.add({
+      id,
+      title,
+      group: "Rig",
+      run() {
+        refresh();
+        set(!get());
+        draw();
+      },
+    });
+    const b = bind(document.createElement("button"), id);
     b.textContent = text;
     b.title = title;
-    b.onclick = () => {
-      refresh();
-      set(!get());
-      draw();
-    };
     head.append(b);
     return b;
   });
-  const reread = document.createElement("button");
+  commands.add(
+    { id: "rig.reread", title: "Tìm lại rig của mục đang xem", group: "Rig", run: () => refresh(true) },
+    {
+      id: "rig.release",
+      title: "Trả một blendshape cho game",
+      group: "Rig",
+      run(a) {
+        const { mesh, name, out } = a as { mesh: string; name: string; out?: HTMLElement };
+        hold(mesh, name, null);
+        if (out) out.textContent = "game";
+      },
+    },
+  );
+  const reread = bind(document.createElement("button"), "rig.reread");
   reread.append(icon("refresh"), "Đọc lại");
   reread.title = "Tìm lại rig của mục đang xem";
-  reread.onclick = () => refresh(true);
   head.append(reread);
   boneSelect.onchange = () => pickBone(boneSelect.value);
   modeSelect.onchange = () => (weight.uniforms.uMode.value = +modeSelect.value);
 
   function draw() {
-    toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][2]())));
+    toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
     const r = info();
     summary.replaceChildren();
     const add = (k: string, v: string | number) => {
@@ -318,10 +337,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
           hold(mesh.name, name, +input.value);
           out.textContent = (+input.value).toFixed(2);
         };
-        free.onclick = () => {
-          hold(mesh.name, name, null);
-          out.textContent = "game";
-        };
+        bind(free, "rig.release", { mesh: mesh.name, name, out });
         row.append(label, input, out, free);
         d.append(row);
       }
