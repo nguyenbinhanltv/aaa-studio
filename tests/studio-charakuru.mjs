@@ -6,6 +6,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { charakuruConfig } from '../tools/studio/charakuru-config.mjs'
@@ -107,8 +108,18 @@ try {
   assert.equal(await page.evaluate(() => window.__studio.charakuru.shown), false)
   assert.equal(await page.evaluate(() => window.__studio.state().item), 'qing')
 
+  // Another site cannot drive it: a POST from a foreign origin, or one without X-Studio, is refused.
+  for (const headers of [{ Origin: 'http://evil.example', 'X-Studio': '1' }, { 'Sec-Fetch-Site': 'cross-site', 'X-Studio': '1' }, {}]) {
+    const r = await fetch(base + '__charakuru/start', { method: 'POST', headers })
+    assert.equal(r.status, 403, 'not refused: ' + JSON.stringify(headers))
+  }
+  // A foreign Host (DNS rebinding); fetch would not send it, node:http does.
+  const rebound = await new Promise((done, fail) =>
+    http.request(base + '__charakuru/start', { method: 'POST', headers: { Host: 'evil.example:14231', 'X-Studio': '1' } }, (r) => done(r.statusCode)).on('error', fail).end(),
+  )
+  assert.equal(rebound, 403, 'a foreign Host was not refused')
   // Stop: only what the Studio started.
-  const stopped = await (await fetch(base + '__charakuru/stop', { method: 'POST' })).json()
+  const stopped = await (await fetch(base + '__charakuru/stop', { method: 'POST', headers: { 'X-Studio': '1' } })).json()
   say('stop', stopped.state)
   assert.equal(stopped.state, 'stopped')
   assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '))

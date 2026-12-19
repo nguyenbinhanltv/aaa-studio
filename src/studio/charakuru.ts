@@ -25,7 +25,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") 
 };
 
 const call = async (path: string, post = false): Promise<Status> => {
-  const r = await fetch("/__charakuru/" + path, { method: post ? "POST" : "GET" });
+  // X-Studio: the dev server refuses a POST without it (tools/vite-charakuru.ts).
+  const r = await fetch("/__charakuru/" + path, post ? { method: "POST", headers: { "X-Studio": "1" } } : {});
   const data = await r.json();
   if (!r.ok) throw new Error(data.error ?? r.statusText);
   return data;
@@ -115,7 +116,7 @@ export function studioCharakuru(host: {
 
   start.onclick = () => void run(() => call("start", true), "đang khởi động…");
   stop.onclick = () => void run(() => call("stop", true));
-  folder.onclick = () => void fetch("/__charakuru/folder", { method: "POST" });
+  folder.onclick = () => void fetch("/__charakuru/folder", { method: "POST", headers: { "X-Studio": "1" } });
   tab.onclick = () => last?.url && open(last.url, "_blank");
   close.onclick = () => host.leave();
 
