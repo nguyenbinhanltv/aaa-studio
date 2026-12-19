@@ -489,7 +489,8 @@ export function render(seconds: number, make: (ch: Ch) => Gen, o: RenderOpts = {
     const d = chans[c]
     for (let i = 0; i < len; i++) {
       const v = gen(i / SR)
-      d[i] = Number.isFinite(v) ? v : 0
+      if (!Number.isFinite(v)) throw new Error(`Invalid PCM at channel ${c}, sample ${i}`)
+      d[i] = v
     }
   }
 

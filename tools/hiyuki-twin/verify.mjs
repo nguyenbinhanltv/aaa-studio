@@ -91,7 +91,7 @@ for (const f of hits) {
  assert(motion>.16,'stationary cut at '+f)
 }
 const cues = JSON.parse(readFileSync(dir+'audio/cues.json'))
-assert.equal(cues.style.id, 1878365376)
+assert.equal(cues.style.id, take.newSkill ? 16 : 1878365376)
 for (const line of cues.takes) assert(line.frame < line.last && line.last < line.through + 1)
 act.stop()
 for (const a of animations.slice(1)) {

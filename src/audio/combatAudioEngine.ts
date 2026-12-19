@@ -7,13 +7,23 @@ import {
   type AudioSlotSpec,
   type SfxSlot,
 } from './combatAudioSlots'
-import { synthJobs, type SynthMsg } from './sfxSynth'
+import { STEPS, synthJobs, type SynthMsg } from './sfxSynth'
 import type { Pcm } from './dsp'
 
 
 const MASTER_HEADROOM = 0.42
 const FILTER_OPEN = 19000
 const STORAGE_KEY = 'vesper_audio_mix_v1'
+
+export type PlayOptions = {
+  spread?: number
+  ignoreCooldown?: boolean
+  direction?: number
+  force?: number
+  distance?: number
+  delay?: number
+  speed?: number
+}
 
 export type AudioVoiceHandle = {
   stop(fade?: number): void
@@ -86,6 +96,8 @@ export class CombatAudioEngine {
   private filter: BiquadFilterNode | null = null
   private masterGain: GainNode | null = null
   private sfxBus: GainNode | null = null
+  private detailBus: GainNode | null = null
+  private stepIndex = -1
   private loopBus: GainNode | null = null
   private reverb: ConvolverNode | null = null
   private sends: GainNode[] = []
@@ -175,14 +187,17 @@ export class CombatAudioEngine {
 
     const loopBus = c.createGain()
     loopBus.gain.value = this.mix.sfx
+    const detailBus = c.createGain()
     loopBus.connect(filter)
+    this.detailBus = detailBus
 
     // One reverb for every effect: voices feed it through a few fixed send
     // levels, and it returns into the SFX bus so the SFX slider scales it too.
     const reverb = c.createConvolver()
     const wet = c.createGain()
     wet.gain.value = REVERB_RETURN
-    reverb.connect(wet).connect(sfxBus)
+    reverb.connect(wet).connect(detailBus)
+    detailBus.connect(sfxBus)
     this.sends = REVERB_SENDS.map((level) => {
       const g = c.createGain()
       g.gain.value = level
@@ -329,14 +344,15 @@ export class CombatAudioEngine {
     // Never the same variation twice in a row
     let v = Math.floor(Math.random() * (pool.length - 1))
     const prev = this.lastVariant.get(slot) ?? -1
-    if (v >= prev) v++
+    if (prev < 0) v = Math.floor(Math.random() * pool.length)
+    else if (v >= prev) v++
     v %= pool.length
     this.lastVariant.set(slot, v)
     return pool[v]
   }
 
   /** Play any typed combat SFX slot with anti-fatigue pitch/gain spread, cooldown and voice cap. */
-  play(slot: SfxSlot, rate = 1, gain = 1, opts?: { spread?: number; ignoreCooldown?: boolean }): AudioVoiceHandle {
+  play(slot: SfxSlot, rate = 1, gain = 1, opts: PlayOptions = {}): AudioVoiceHandle {
     const spec: AudioSlotSpec | undefined = COMBAT_AUDIO_SLOTS[slot]
     if (!spec || !this.live || this.mix.muted || !this.ctx || !this.sfxBus) return SILENT_VOICE
 
@@ -345,37 +361,52 @@ export class CombatAudioEngine {
       const prevMs = this.lastTriggerMs.get(slot) ?? -1e9
       if (nowMs - prevMs < spec.cooldownMs) return SILENT_VOICE
     }
-    this.lastTriggerMs.set(slot, nowMs)
-
     const buf = this.pickBuffer(slot)
     if (!buf) return SILENT_VOICE
 
+    this.lastTriggerMs.set(slot, nowMs)
     const pitchSpread = opts?.spread ?? spec.pitchSpread
     const finalRate = Math.max(
       0.25,
-      Math.min(4, rate * (1 + (Math.random() * 2 - 1) * pitchSpread)),
+      Math.min(4, rate * (opts.speed ?? 1) * (1 + (Math.random() * 2 - 1) * pitchSpread)),
     )
     const finalGain = Math.max(
       0.001,
-      gain * spec.gain * (1 + (Math.random() * 2 - 1) * spec.gainSpread),
+      gain * spec.gain * (opts.force ?? 1) * (1 + (Math.random() * 2 - 1) * spec.gainSpread),
     )
 
-    return this.scheduleVoice(slot, buf, finalRate, finalGain, spec.maxVoices, spec.bus, REVERB[slot])
+    // Only duck diffuse tails and secondary voices. Never compress an
+    // incoming warning, the direct attack, or a line of dialogue here.
+    if (spec.duckDb && this.detailBus) {
+      const t = this.ctx.currentTime
+      const wet = this.detailBus.gain
+      wet.cancelScheduledValues(t)
+      wet.setTargetAtTime(10 ** (Math.max(-4, spec.duckDb) / 20), t, .009)
+      wet.setTargetAtTime(1, t + .085, (spec.duckReleaseSec ?? .3) / 3)
+    }
+    const far = Math.min(1, Math.max(0, ((opts.distance ?? 2) - 2) / 9))
+    const send = REVERB[slot]
+    const detail = slot === 'sfx_hit_crit_spark' || slot === 'sfx_env_tile_shift' || slot === 'sfx_qing_flying_sword_volley'
+    return this.scheduleVoice(slot, buf, finalRate, finalGain * (1 - .34 * far), spec.maxVoices,
+      detail ? 'detail' : spec.bus, far > .55 && send === 1 ? 2 : send, 0,
+      this.ctx.currentTime + (opts.delay ?? 0), opts.direction, far)
   }
 
-  /** Play an auxiliary pre-baked buffer (`step`, `rise`) or externally computed buffer (`formsfx.ts`). */
-  playExtra(name: 'step' | 'rise', rate = 1, gain = 1): AudioVoiceHandle {
+  playExtra(name: 'step' | 'rise' | 'land' | 'skid', rate = 1, gain = 1): AudioVoiceHandle {
     if (!this.live || this.mix.muted || !this.ctx) return SILENT_VOICE
-    const buf = this.extraBuffers.get(name)
+    if (name === 'step') this.stepIndex = (this.stepIndex + 1 + Math.floor(Math.random() * 3)) % STEPS.length
+    const buf = name === 'step'
+      ? this.extraBuffers.get(STEPS[this.stepIndex]) ?? this.extraBuffers.get('step')
+      : this.extraBuffers.get(name)
     if (!buf) return SILENT_VOICE
-    const spread = name === 'step' ? 0.06 : 0
-    const finalRate = rate * (1 + (Math.random() * 2 - 1) * spread)
-    return this.scheduleVoice('extra:' + name, buf, finalRate, gain, name === 'step' ? 3 : 2, 'sfx', 1)
+    const spread = name === 'step' ? .045 : 0
+    return this.scheduleVoice('extra:' + name, buf, rate * (1 + (Math.random() * 2 - 1) * spread),
+      gain, name === 'step' ? 3 : 2, name === 'rise' ? 'sfx' : 'detail', 1)
   }
 
-  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext'): AudioVoiceHandle {
+  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0): AudioVoiceHandle {
     if (!this.live || this.mix.muted || !this.ctx) return SILENT_VOICE
-    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1)
+    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1, 0, when)
   }
 
   /** Dry dialogue follows the SFX and master controls, with its own single voice. */
@@ -390,12 +421,15 @@ export class CombatAudioEngine {
     rate: number,
     gain: number,
     maxVoices: number,
-    bus: 'sfx' | 'loop',
+    bus: 'sfx' | 'loop' | 'detail',
     send: 0 | 1 | 2 | 3 = 0,
     offset = 0,
+    when = 0,
+    direction?: number,
+    far = 0,
   ): AudioVoiceHandle {
     const c = this.ctx!
-    const dest = bus === 'loop' ? this.loopBus! : this.sfxBus!
+    const dest = bus === 'detail' ? this.detailBus! : bus === 'loop' ? this.loopBus! : this.sfxBus!
     let list = this.activeVoices.get(key)
     if (!list) {
       list = []
@@ -423,7 +457,29 @@ export class CombatAudioEngine {
     src.buffer = buffer
     src.playbackRate.value = rate
     amp.gain.value = gain
-    src.connect(amp).connect(dest)
+    let output: AudioNode = src
+    if (direction !== undefined && direction <= 0) {
+      if (direction < 0) {
+        const split = c.createChannelSplitter(2)
+        const swap = c.createChannelMerger(2)
+        output.connect(split)
+        split.connect(swap, 0, 1)
+        split.connect(swap, 1, 0)
+        output = swap
+      } else {
+        const centre = c.createGain()
+        centre.channelCount = 1
+        centre.channelCountMode = 'explicit'
+        output = output.connect(centre)
+      }
+    }
+    if (far > .08) {
+      const distanceFilter = c.createBiquadFilter()
+      distanceFilter.frequency.value = 17800 - 10200 * far
+      distanceFilter.Q.value = -.5
+      output = output.connect(distanceFilter)
+    }
+    output.connect(amp).connect(dest)
     if (send) amp.connect(this.sends[send])
 
     const voice: ActiveVoice = { src, amp, stopped: false }
@@ -433,13 +489,17 @@ export class CombatAudioEngine {
       const idx = list!.indexOf(voice)
       if (idx !== -1) list!.splice(idx, 1)
     }
-    src.start(0, offset)
+    src.start(when, offset)
 
     return {
       stop(fade = 0.04) {
         if (voice.stopped) return
         voice.stopped = true
         const t = c.currentTime
+        if (when > t) {
+          src.stop(t)
+          return
+        }
         amp.gain.cancelScheduledValues(t)
         amp.gain.setValueAtTime(amp.gain.value, t)
         amp.gain.linearRampToValueAtTime(0.0001, t + fade)

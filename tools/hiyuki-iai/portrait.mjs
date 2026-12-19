@@ -124,6 +124,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
   const options={renderer,scene,cam,rig,clip,key,edge,fill,animations:asset.animations,axes}
   const stage = clipName==='walk' ? (await import('./walk-stage.mjs')).walkStage(options)
     : clipName==='cheer' ? (await import('./cheer-stage.mjs')).cheerStage(options)
+    : clipName==='wave_goodbye_01' ? (await import('./goodbye-stage.mjs')).goodbyeStage(options)
     : clipName==='idle' && (await import('./idle-stage.mjs')).idleStage(options)
   return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false,view,time=f}) {
     const {q,mid}=pose(f)

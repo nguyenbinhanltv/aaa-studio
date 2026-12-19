@@ -299,6 +299,14 @@ async function start() {
       notice,
     },
   );
+  let tipSpeed = 0
+  function bladeSound() {
+    const lateral = bladeDir.dot(camRight.setFromMatrixColumn(camera.matrixWorld, 0))
+    return {
+      direction: Math.abs(lateral) < .12 ? 0 : Math.sign(lateral),
+      speed: tipSpeed < .5 ? 1 : tipSpeed < 5 ? .94 : tipSpeed > 12 ? 1.09 : 1,
+    }
+  }
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>{
       const life = S.life
@@ -306,7 +314,7 @@ async function start() {
       return S.life < life
     },
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin)
+    seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin,bladeSound)
   const squad=party.s
   const showRoster=roster(party,[withRin?jadeRig.portrait(device,0):null,jadeRig.portrait(device,1)],swap)
   function swap(index: number) {
@@ -582,7 +590,7 @@ async function start() {
       // Rin04: heavy swing for the heavy hit-stop tier, a darker pitch inside Toàn Thực.
       const km = KIT[takeFor(S.state)],
         heavy = km ? km.stop >= 0.075 : S.state === "Ultimate_Liberation";
-      playSlot(heavy ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", (heavy ? 0.97 : 1.04) * (S.eclipse > 0 ? 0.9 : 1), 1);
+      playSlot(heavy ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", (heavy ? 0.97 : 1.04) * (S.eclipse > 0 ? 0.9 : 1), 1, bladeSound());
       return;
     }
     if (event.name !== "hit" || staged.has(S.state) || squad.active !== 0) return;
@@ -754,8 +762,10 @@ async function start() {
       // The pivot turns her on its own curve.
       if (g.snap) hero.rotation.y = S.heading;
       for (const e of g.events)
-        if (e.name === "skid")
+        if (e.name === "skid") {
+          sound("skid", 1, .36);
           fx.kick(pos, 0.42, a.set(sin(S.heading), 0, cos(S.heading)));
+        }
         else if (e.name === "tread") sound("step", 0.9, 0.2);
         else fire(e);
       if (S.state === "Run_Loop") {
@@ -1231,7 +1241,12 @@ async function start() {
     party.visual(dt, real, S.echoTime, audio.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
-    if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
+    if (dt > 0) {
+      bladeDir.subVectors(tipNow, tipPrev);
+      const speed = bladeDir.length() / dt;
+      tipSpeed = speed > 65 ? 0 : tipSpeed + (speed - tipSpeed) * (1 - Math.exp(-36 * dt));
+      bladeDir.normalize();
+    }
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
     view(real, p, dt);
