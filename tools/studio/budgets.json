@@ -7,6 +7,17 @@
     "extensions": ["EXT_meshopt_compression", "KHR_mesh_quantization", "EXT_texture_webp", "KHR_materials_emissive_strength", "KHR_materials_unlit", "KHR_materials_clearcoat", "KHR_texture_transform"]
   },
   "assets": {
+    "public/assets/hiyuki/HIYUKI.glb": {
+      "kind": "character",
+      "required": false,
+      "_about": "The user's Charakuru VRM avatar, Studio only and loaded when chosen. The rebuild of 2026-12-19 keeps the VRM's 4096 px textures: measured 9.4 MB, 82,766 triangles, 138 joints, 5 clips, with about 10% headroom. Shrink the textures when HIYUKI is final.",
+      "maxBytes": 11010048,
+      "maxTriangles": 91000,
+      "joints": 138,
+      "maxTexture": 4096,
+      "minClips": 5,
+      "clips": ["idle", "walk", "ue_katana_iai"]
+    },
     "src/rin04/Rin04.glb": {
       "kind": "character",
       "required": false,
