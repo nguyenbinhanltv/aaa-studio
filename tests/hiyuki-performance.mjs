@@ -1,0 +1,156 @@
+// Exercise the shipping stand, animation mixer, face mesh and actual Web Audio sources.
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+import {createServer} from 'vite'
+import {gunzipSync} from 'node:zlib'
+import fs from 'node:fs'
+
+const clips=JSON.parse(gunzipSync(fs.readFileSync('src/studio/hiyuki-performance/acting.json.gz')))
+const names=clips.map(({clip})=>clip.name)
+assert.equal(names.length,12)
+const words=Object.fromEntries(clips.filter(c=>c.cue).map(({clip,cue})=>[clip.name,cue]))
+assert.equal(Object.keys(words).length,6)
+// The exit of each gesture must match its next anchor. q and -q encode the same rotation.
+for(const {clip,weights} of clips){
+  const end=clip.name
+  if(end==='wave_goodbye_01')continue // one seated take, no standing transition
+  const next=['walk','cheer'].includes(end)?end:
+    ['ready','guard_idle','evade_side','hit_light'].includes(end)?'guard_idle':'idle'
+  const anchor=clips.find(c=>c.clip.name===next)
+  clip.tracks.forEach(({name,values,type},i)=>{
+    const track=anchor.clip.tracks[i]
+    assert.equal(track.name,name)
+    const length=type==='quaternion'?4:3
+    const start=track.values.slice(0,length),finish=values.slice(-length)
+    if(end==='evade_side'&&name==='hips.position')start[0]+=.354
+    const gap=sign=>Math.hypot(...finish.map((v,j)=>v-sign*start[j]))
+    assert.ok(gap(1)<.00001||(length===4&&gap(-1)<.00001),end+' '+name)
+  })
+  for(const key of new Set([...Object.keys(weights),...Object.keys(anchor.weights)]))
+    assert.equal(weights[key]?.at(-1)??0,anchor.weights[key]?.[0]??0,end+' '+key)
+}
+const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-acting',optimizeDeps:{entries:['src/studio/avatar.ts']},logLevel:'error',server:{port:14273,host:'127.0.0.1',hmr:false,watch:null}})
+let browser
+try{
+  await server.listen()
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--autoplay-policy=no-user-gesture-required']})
+  const page=await browser.newPage()
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(/THREE\.PropertyBinding|HIYUKI/.test(m.text()))errors.push(m.text().slice(0,200))})
+  await page.route('**/stand.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>HIYUKI</title>'}))
+  await page.goto(server.resolvedUrls.local[0]+'stand.html')
+  page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
+  const results=await page.evaluate(async ({names,words})=>{
+    const {avatarStand}=await import('/src/studio/avatar.ts')
+    const {combatAudio}=await import('/src/audio/combatAudioEngine.ts')
+    const {CUES}=await import('/src/studio/hiyuki-katana/sfx-cues.ts')
+    const {DOME_SWEEPS,CUT_BORN}=await import('/src/studio/hiyuki-katana/timing.ts')
+    const T=await import('/node_modules/three/build/three.module.js')
+    const scene=new T.Scene(),hero=avatarStand(scene,new T.DirectionalLight())
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+    const check=(ok,message)=>{if(!ok)throw Error(message)}
+    for(const [i,{f}] of DOME_SWEEPS.entries())
+      check(CUES.some(c=>c.id==='dome-cut-'+i&&c.f===f),'dome '+i)
+    for(const [i,f] of CUT_BORN.entries())
+      check(CUES.some(c=>c.id==='space-cut-'+i&&c.f===f),'cut '+i)
+    const lines=[],start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args){
+      if(this.buffer.numberOfChannels===1)lines.push({offset:args[1],speed:this.playbackRate.value,duration:this.buffer.duration})
+      return start.apply(this,args)
+    }
+    const t0=performance.now()
+    hero.show(true)
+    check(await hero.load(),hero.error)
+    const loadMs=Math.round(performance.now()-t0)
+    const list=hero.clips()
+    for(const name of names)check(list.some(c=>c.name===name&&c.fps===60),'clip '+name)
+    let face
+    scene.traverse(m=>{if(m.morphTargetDictionary?.EA_blink!==undefined)face=m})
+    const w=key=>face.morphTargetInfluences[face.morphTargetDictionary['EA_'+key]]
+    const mouth=()=>Math.max(...['aa','ih','ee','oh','ou'].map(w))
+    const seat=scene.getObjectByName('wave_seat')
+    const x=()=>scene.getObjectByName('hips').getWorldPosition(new T.Vector3()).x
+    hero.inPlace(false)
+    const z0=hero.at.z
+    hero.play('walk')
+    hero.seek(5.6)
+    check(Math.abs(hero.at.z-z0-3*2.48675)<.001,'walk framing')
+    hero.play('evade_side')
+    check(hero.at.z===z0,'walk reset')
+    const x0=x()
+    hero.seek(.899)
+    check(Math.abs(x()-x0-.354)<.0001,'evade travel')
+    hero.inPlace(true)
+    check(Math.abs(x()-x0)<.0001,'evade in place')
+    const cost=[]
+    for(const fps of [30,60,120]){
+      let frames=0,maxError=0
+      const t0=performance.now()
+      for(const name of names){
+        const count=lines.length
+        hero.play(name)
+        check(seat.visible===(name==='wave_goodbye_01'),'seat '+name)
+        const cue=words[name]
+        if(cue){
+          const [v,begin,end]=cue.vowels[0]
+          hero.seek(cue.start+(begin+end)/2)
+          check(mouth()>.13,name+' '+v+' seek')
+          hero.seek(cue.start+.04)
+          hero.tick(1/fps,1)
+          check(lines.length===count,'late cue '+name)
+          hero.play(name)
+        }
+        let fired=false
+        for(let i=0;i<Math.ceil(list.find(c=>c.name===name).dur*fps);i++){
+          hero.tick(1/fps,1)
+          scene.updateMatrixWorld()
+          frames++
+          if(!fired && lines.length>count){
+            const line=lines.at(-1)
+            check(cue&&line.speed===1&&Math.abs(line.duration-cue.duration)<.001,'source '+name)
+            maxError=Math.max(maxError,Math.abs((i+1)/fps-cue.start-line.offset))
+            fired=true
+          }
+        }
+        check(lines.length===count+Number(!!cue),'voice count '+name+' '+fps)
+      }
+      check(maxError<1/30,'onset')
+      cost.push({fps,frames,maxError,msPerTick:(performance.now()-t0)/frames})
+    }
+    hero.play('greet')
+    hero.seek(.33)
+    hero.tick(.05,.5)
+    await wait(120)
+    hero.tick(0,0)
+    const saved=mouth()
+    await wait(65)
+    hero.tick(0,0)
+    check(saved===mouth(),'pause')
+    hero.tick(.01,.5)
+    check(lines.at(-1).offset>.06&&lines.at(-1).speed===1,'resume')
+    const count=lines.length
+    hero.play('idle')
+    check(w('relaxed_eye')>0&&mouth()===0,'reset')
+    combatAudio.setMuted(true)
+    hero.play('listen')
+    hero.tick(.3,1)
+    check(lines.length===count,'mute')
+    hero.show(false)
+    check(face.morphTargetInfluences.every(v=>v===0),'hide')
+    const {actingLayer,performances}=await import('/src/studio/hiyuki-performance/index.ts')
+    const fallback=actingLayer(new T.Group(),new T.Group(),await performances(),new Map())
+    fallback.select('ready')
+    fallback.tick(.4,true)
+    fallback.select('')
+    check(lines.length===count,'missing WAV and morph fallback')
+    return {loadMs,cost,lines:count,iai:CUES.length}
+  },{names,words})
+  console.log(results)
+  // The separate blade-air and dome accents introduced in d622b30 bring the total to 59.
+  assert.equal(results.iai,59)
+  assert.deepEqual(errors,[])
+}finally{
+  await browser?.close()
+  await server.close()
+}

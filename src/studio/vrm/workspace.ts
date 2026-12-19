@@ -9,7 +9,6 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { dialog } from "../ui/dialog";
 import { field, input, textarea } from "../ui/field";
-import { select } from "../ui/select";
 import { toast } from "../toast";
 import { vrmApi, VrmError, type CharacterDetail, type CharacterSummary, type EarlyView } from "./api";
 import { IMAGE_KEYS, defaultThreeView, type Marks, type Proportion, type ThreeView } from "./early";
@@ -17,14 +16,15 @@ import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
 import { FIN, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningPanel } from "./request";
-import { HomeStand, STEPS, homeAction, homeOver, ico, shelf, stepBar, stepIndex, type CardActions } from "./home";
+import { HomeStand, homeAction, homeOver, ico, shelf, stepBar, stepName, type CardActions } from "./home";
+import { REMAKE_STEPS, onboardDialog, remakeDialog, settingsDialog, type KitSettings, type SettingsPatch } from "./dialogs";
 import { vrmView, type VrmView } from "./view";
 const EARLY = ["source", "images", "candidates", "proportion"];
 // The stage avatar and the folder of the pipeline that builds its GLB (docs/assets.md, HIYUKI).
 const STAGE_AVATAR = "hiyuki";
 const STAGE_PIPELINE = "D:\\METAGRIT\\charakuru-avatar\\tools";
-// The steps a remake can start from (the kit's REMAKE_FROM).
-const REMAKE_FROM = ["source", "images", "candidates", "proportion", "rig", "expressions"];
+// The kit version the first-run dialog records (tools/vite-vrm.ts serves the kit as 2.0.0).
+const KIT_VERSION = "2.0.0";
 
 // The kit answers in its own language; the codes the workshop meets get Vietnamese words.
 const CODE_SAY: Record<string, string> = {
@@ -51,7 +51,8 @@ export function studioVrmWorkspace(host: {
 
   const bar = h("header", { class: "st-vrm-bar" });
   const state = h("span", { class: "st-vrm-state" });
-  const folderBtn = button({ variant: "bare", cmd: "vrm.folder" }, "Thư mục dữ liệu");
+  const themeBtn = h("button", { type: "button", class: "st-vrm-ib", on: { click: () => void setSettings({ theme: kitSettings?.theme === "dark" ? "light" : "dark" }) } });
+  const gearBtn = h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Cài đặt", title: "Cài đặt", on: { click: () => openSettings() } }, ico("gear", 18));
   const close = button({ variant: "bare", cmd: "vrm.close", label: "Về sân khấu", attrs: { class: "st-vrm-close", title: "Về sân khấu" } }, "✕");
   const brand = h("button", { type: "button", class: "st-vrm-brand", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, "Avatar VRM");
 
@@ -86,6 +87,8 @@ export function studioVrmWorkspace(host: {
   let stand: HomeStand | null = null;
   // A picture of each character's model once it was loaded (the kit's snapshots): cards and step dots.
   const snaps: Record<string, string> = {};
+  // The kit's settings (theme, agent, image mode), shared with the kit's own app.
+  let kitSettings: KitSettings | null = null;
   // The request text copied for a character, for "Copy lại", until its request is gone.
   const copiedText: Record<string, { text: string; request: string }> = {};
   // A failed request closed by the user, by character: its note stays hidden.
@@ -254,7 +257,11 @@ export function studioVrmWorkspace(host: {
     parts.detach();
     late.detach();
     v.layout(null);
-    const st = (stand ??= new HomeStand(v));
+    if (!stand) {
+      stand = new HomeStand(v);
+      stand.tint(kitSettings?.theme !== "light");
+    }
+    const st = stand;
     v.onFrame((dt) => {
       const p = pickChar();
       st.update(dt, p?.id ?? "", p?.level ?? 0);
@@ -300,7 +307,46 @@ export function studioVrmWorkspace(host: {
         h("div", { class: "st-vrm-mid" }, stepBar({ step: d.step, finished: d.finished, job: jobOf(d), open: shownStep(), source: d.files?.source ?? null, snapshot: snaps[d.id] ?? null, go: goStep })),
       );
     } else bits.push(h("div", { class: "st-vrm-mid" }));
-    bar.replaceChildren(...bits, state, folderBtn, close);
+    const dark = kitSettings?.theme !== "light";
+    const label = dark ? "Đổi sang giao diện sáng" : "Đổi sang giao diện tối";
+    themeBtn.setAttribute("aria-label", label);
+    themeBtn.title = label;
+    themeBtn.replaceChildren(ico(dark ? "sun" : "moon", 18));
+    bits.push(state, themeBtn);
+    if (!d) bits.push(gearBtn);
+    bar.replaceChildren(...bits, close);
+  }
+
+  // Light or dark, as the kit's theme: the workshop's colours, the 3D view and the stand.
+  // The workshop's dialogs open in the shared portal, outside the workshop: a mark on <html> gives them its theme.
+  const markLight = () => document.documentElement.toggleAttribute("data-vrm-light", shown && kitSettings?.theme === "light");
+
+  function applyTheme() {
+    const dark = kitSettings?.theme !== "light";
+    root.classList.toggle("light", !dark);
+    markLight();
+    view?.setTheme(dark);
+    stand?.tint(dark);
+    drawBar();
+  }
+
+  async function setSettings(p: SettingsPatch) {
+    try {
+      kitSettings = { ...(await vrmApi.patchSettings(p)) };
+      applyTheme();
+    } catch (e) {
+      toast(say(e));
+    }
+  }
+
+  function openSettings() {
+    if (!kitSettings) return;
+    settingsDialog({
+      get: () => kitSettings!,
+      set: setSettings,
+      openFolder: () => void vrmApi.openFolder().catch((e) => toast(say(e))),
+      importKit,
+    });
   }
 
   async function goHome() {
@@ -410,7 +456,10 @@ export function studioVrmWorkspace(host: {
   }
 
   function ensureView() {
-    if (!view) view = vrmView(stage3d);
+    if (!view) {
+      view = vrmView(stage3d);
+      view.setTheme(kitSettings?.theme !== "light");
+    }
     return view;
   }
 
@@ -496,7 +545,13 @@ export function studioVrmWorkspace(host: {
     const step = shownStep();
     const ro = readOnly();
     const bits: (Node | string | null)[] = [];
-    const remakeBtn = () => (REMAKE_FROM.includes(step) || d.finished ? button({ variant: "ghost", size: "sm", disabled: running(), attrs: { title: "Đưa nhân vật, hoặc bản sao của nó, về lại một bước" }, onClick: () => remake(d) }, "Làm lại từ đây…") : null);
+    // From a step looked back at: that step, this character; from the finished character: the images, a copy.
+    const remakeBtn = () =>
+      d.finished
+        ? button({ variant: "ghost", size: "sm", disabled: running(), onClick: () => remake(d, "images", true) }, "Làm lại…")
+        : REMAKE_STEPS.includes(step)
+          ? button({ variant: "ghost", size: "sm", disabled: running(), onClick: () => remake(d, step, false) }, "Làm lại từ bước này…")
+          : null;
     if (lookingBack()) bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Đang xem lại bước cũ · chỉ đọc"), button({ variant: "outline", size: "sm", onClick: () => goStep(d.step) }, "Về bước hiện tại"), remakeBtn()));
     else if (d.finished && step !== "review") bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Nhân vật đã hoàn thành · chỉ xem"), button({ variant: "outline", size: "sm", onClick: () => goStep("review") }, "Về chạy thử"), remakeBtn()));
     const j = jobOf(d);
@@ -620,37 +675,28 @@ export function studioVrmWorkspace(host: {
   }
 
   // Remake: the character, or a copy of it, goes back to a step; what later steps made is taken off.
-  function remake(d: CharacterDetail) {
-    const reach = d.finished ? REMAKE_FROM.length - 1 : Math.min(stepIndex(d.step), REMAKE_FROM.length - 1);
-    const now = shownStep();
-    const from = select({ value: REMAKE_FROM.includes(now) ? now : REMAKE_FROM[reach], label: "Làm lại từ bước", options: REMAKE_FROM.slice(0, reach + 1).map((id) => ({ value: id, label: STEPS[stepIndex(id)][1] })) });
-    let copy = true;
-    const choice = (on: boolean, title: string, text: string) => {
-      const b = h("button", { type: "button", class: "st-vrm-choice" + (copy === on ? " on" : ""), "aria-pressed": String(copy === on), on: { click: () => ((copy = on), sync()) } }, h("b", null, title), h("span", null, text));
-      return b;
-    };
-    const a = choice(true, "Làm lại trên bản sao", "Giữ nguyên nhân vật này, tạo bản sao để làm tiếp.");
-    const b = choice(false, "Làm lại chính nhân vật này", "Các bước sau bước đã chọn bị gỡ; file cũ vẫn còn ở thế hệ trước.");
-    const sync = () => [a, b].forEach((x, i) => (x.classList.toggle("on", (i === 0) === copy), x.setAttribute("aria-pressed", String((i === 0) === copy))));
-    const ok = button({ variant: "default" }, "Làm lại");
-    const cancel = button({ variant: "outline" }, "Thôi");
-    const dlg = dialog({ title: "Làm lại", description: "Chọn bước bắt đầu lại và cách xử lý nhân vật hiện tại.", className: "st-vrm-remake", body: [field({ label: "Từ bước", control: from.select }).root, h("div", { class: "st-vrm-choices" }, a, b)], footer: [cancel, ok] });
-    cancel.addEventListener("click", () => dlg.close());
-    ok.addEventListener("click", async () => {
-      ok.disabled = true;
-      try {
-        await flush();
-        const c = await vrmApi.remake(d.id, from.select.value, copy);
-        dlg.close();
-        toast(`Làm lại từ bước ${STEPS[stepIndex(from.select.value)][1]}${copy ? " trên bản sao" : ""}.`);
-        await refreshList();
-        await openChar(c.id);
-      } catch (e) {
-        ok.disabled = false;
-        toast(say(e));
-      }
+  function remake(d: CharacterDetail, from: string, copy: boolean) {
+    remakeDialog({
+      from,
+      copy,
+      async go(step, asCopy) {
+        try {
+          await flush();
+          const c = await vrmApi.remake(d.id, step, asCopy);
+          toast(`Đang làm lại · ${stepName(step)}: bắt đầu từ đây`);
+          await refreshList();
+          if (asCopy) await openChar(c.id);
+          else {
+            viewStep = null;
+            await openChar(d.id);
+          }
+          return true;
+        } catch (e) {
+          toast(say(e));
+          return false;
+        }
+      },
     });
-    dlg.open();
   }
 
   function chooseFile(accept: string, fn: (f: File) => void) {
@@ -843,11 +889,15 @@ export function studioVrmWorkspace(host: {
     try {
       const s = await vrmApi.status();
       lastState = s.ready ? "ready" : "unconfigured";
-      state.textContent = s.ready ? "sẵn sàng · " + s.data : "chưa thấy kit";
+      // The data folder is in the settings, as in the kit; the bar speaks only when something is wrong.
+      state.textContent = s.ready ? "" : "chưa thấy kit";
       if (!s.ready) {
         note("Chưa thấy kit Charakuru. Đặt kit trong studio.local.json.");
         return;
       }
+      kitSettings = { ...(await vrmApi.settings()) } as KitSettings;
+      applyTheme();
+      if (kitSettings.onboardedVersion == null) onboardDialog({ version: KIT_VERSION, set: setSettings });
       await refreshList();
       if (screen === "home") {
         applyScreen();
@@ -874,7 +924,7 @@ export function studioVrmWorkspace(host: {
   });
 
   commands.add(
-    { id: "vrm.folder", title: "Mở thư mục dữ liệu", group: "Avatar VRM", run: () => fetch("/api/settings/open-folder", { method: "POST", headers: { "X-Studio": "1" } }) },
+    { id: "vrm.folder", title: "Mở thư mục dữ liệu", group: "Avatar VRM", run: () => vrmApi.openFolder() },
     { id: "vrm.close", title: "Về sân khấu", group: "Avatar VRM", run: () => host.leave() },
     {
       id: "vrm.create",
@@ -906,9 +956,16 @@ export function studioVrmWorkspace(host: {
     get state() {
       return lastState;
     },
-    /** Esc inside the workshop: back from an enlarged image first; true when it did something. */
+    /** Esc inside the workshop: the top dialog first, then back from an enlarged image; true when it did something. */
     escape() {
-      return shown && shownStep() === "images" && marks.escape();
+      if (!shown) return false;
+      // With the focus outside it (a redraw dropped it), the Studio's Esc must still close the dialog, not the workshop.
+      const top = [...document.querySelectorAll<HTMLElement>("body > .ui-portal [role=dialog], body > .ui-portal [role=alertdialog]")].pop();
+      if (top) {
+        top.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return true;
+      }
+      return shownStep() === "images" && marks.escape();
     },
     show() {
       if (shown) return;
@@ -918,6 +975,7 @@ export function studioVrmWorkspace(host: {
       host.canvas.style.visibility = "hidden";
       root.style.left = host.left() + "px";
       root.hidden = false;
+      markLight();
       void boot();
       polling = true;
       const tick = () => {
@@ -933,6 +991,7 @@ export function studioVrmWorkspace(host: {
       if (!shown) return;
       shown = false;
       root.hidden = true;
+      markLight();
       polling = false;
       window.clearTimeout(poll);
       parts.detach();

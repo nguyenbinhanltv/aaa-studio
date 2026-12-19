@@ -232,6 +232,7 @@ export function mount(host: StudioHost) {
     // The giant's face is twelve times the size of a fighter's.
     near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
     elevation: () => avatarOn() ? avatar.elevation() : 0,
+    closeUp: () => avatarOn() ? avatar.closeUp() : undefined,
     facing: () => {
       if (avatarOn()) return avatar.elevation() ? -0.35 : 0;
       if (apart()) return 0;

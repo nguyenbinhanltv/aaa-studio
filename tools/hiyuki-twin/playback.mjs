@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Vector3, Scene } from 'three'
 import { kit, dir, take } from './take.mjs'
 
-const { create } = await import(kit === 'unity' ? './rose.mjs' : './rift.mjs')
+const { create } = await import(take.effect ? "./"+take.effect+".mjs" : kit === 'unity' ? './rose.mjs' : './rift.mjs')
 const path = JSON.parse(readFileSync(dir + 'arc.json')).map(pair =>
   pair.map(p => new Vector3().fromArray(p)))
 const scene = new Scene()

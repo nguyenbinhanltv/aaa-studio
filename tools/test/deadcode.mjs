@@ -2,6 +2,7 @@
 // exported name is imported by no other file and not used in its own. Reads only, writes nothing.
 //   node tools/test/deadcode.mjs
 // A file counts as reached when the bundle from src/boot.ts includes it (static and dynamic imports),
+// when a reachable Vite module imports a local asset glob,
 // when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration.
 import { build } from 'esbuild'
 import ts from 'typescript'
@@ -58,7 +59,16 @@ for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of
 const sources = all.filter((p) => /\.ts$/.test(p))
 for (const p of sources) {
   if (p.endsWith('.d.ts')) reached.add(p)
-  for (const m of readFileSync(p, 'utf8').matchAll(/new URL\(\s*["'](\.[^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) reached.add(resolve(dirname(p), m[1]))
+  const source = readFileSync(p, 'utf8')
+  // esbuild does not expand Vite's single-directory asset imports.
+  if (reached.has(p)) {
+    for (const m of source.matchAll(/import\.meta\.glob\(\s*["']\.\/\*\.(\w+)["']/g)) {
+      const suffix = '.' + m[1]
+      if (!ASSET.test(suffix)) continue
+      for (const file of all) if (dirname(file) === dirname(p) && file.endsWith(suffix)) reached.add(file)
+    }
+  }
+  for (const m of source.matchAll(/new URL\(\s*["'](\.[^"']+)["']\s*,\s*import\.meta\.url\s*\)/g)) reached.add(resolve(dirname(p), m[1]))
 }
 const deadFiles = all.filter((p) => !reached.has(p)).map(rel)
 

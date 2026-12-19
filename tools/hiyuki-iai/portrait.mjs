@@ -108,6 +108,9 @@ export async function setup(width, height, clipName='ue_katana_iai') {
   }
   const key = lamp(0xffeee1,1.97), edge = lamp(0x7ddfff,4.3), fill = lamp(0xa8cbff,0.54)
   const mixer = new T.AnimationMixer(rig)
+  if(clipName==='performance')return (await import('./performance-stage.mjs')).performanceStage({
+    renderer,scene,cam,rig,key,edge,fill,face,mixer,head,backdrop
+  })
   const clip = asset.animations.find(a => a.name === clipName)
   const action = mixer.clipAction(clip)
   action.setLoop(T.LoopOnce, 1)
@@ -124,6 +127,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
   const options={renderer,scene,cam,rig,clip,key,edge,fill,animations:asset.animations,axes}
   const stage = clipName==='walk' ? (await import('./walk-stage.mjs')).walkStage(options)
     : clipName==='cheer' ? (await import('./cheer-stage.mjs')).cheerStage(options)
+    : clipName==='wave_goodbye_01' ? (await import('./goodbye-stage.mjs')).goodbyeStage(options)
     : clipName==='idle' && (await import('./idle-stage.mjs')).idleStage(options)
   return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false,view,time=f}) {
     const {q,mid}=pose(f)

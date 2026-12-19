@@ -55,10 +55,10 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
       }
     },
     /** t: clip time in seconds; playing: false for a seek. */
-    update(t: number, playing: boolean) {
+    update(t: number, playing: boolean, rate = 1) {
       const f = Math.max(0, Math.min(frames - 1, t * FPS));
       fx.update(f);
-      face(f, sfx.update(f, playing));
+      face(f, sfx.update(f, playing, rate));
     },
     group: fx.group,
     sfxReady: sfx.ready,

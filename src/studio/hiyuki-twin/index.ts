@@ -5,6 +5,11 @@ import type { Clip } from "../timeline";
 import { create as rose } from "../../../tools/hiyuki-twin/rose.mjs";
 import { create as jade } from "../../../tools/hiyuki-twin/rift.mjs";
 
+import { create as violet } from "../../../tools/hiyuki-twin/void.mjs";
+import { create as moon } from "../../../tools/hiyuki-twin/crescent.mjs";
+
+import { create as star } from "../../../tools/hiyuki-twin/constellation.mjs";
+
 const FPS = 60;
 type Part = { name: string; start: number; end: number; label: string };
 type Motion = {
@@ -69,8 +74,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   floor.receiveShadow = true;
   const backdrop = new T.Mesh(new T.SphereGeometry(42, 24, 12),
     new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false }));
-  fx.root.add(floor, backdrop);
-  const elevation = green ? 0.50 : 0.33;
+  const elevation = green ? 0.50 : create === moon ? 0.24 : create === star ? 0.28 : 0.33;
   const sound = new Audio(url.href);
   sound.preload = "auto";
   sound.preservesPitch = true;
@@ -78,7 +82,8 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   let failed = false;
   // Space out the numbered headings on narrow timelines. Individual hits and all
   // chapters remain available through the orange hit marks and the clip list.
-  const beats = green ? [1, 2, 5, 7, 8, 10, 11] : [1, 2, 8, 9, 11, 12];
+  const beats = create === star ? [1, 3, 5, 8, 9, 11, 13] : create === violet ? [1, 2, 3, 5, 7, 10, 12] :
+    create === moon ? [1, 2, 4, 6, 8, 9] : green ? [1, 2, 5, 7, 8, 10, 11] : [1, 2, 8, 9, 11, 12];
   const parts = data.parts.map((part, index) => {
     const { start, end, name, label } = part;
     const info: Clip = {
@@ -90,12 +95,34 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     };
     return { info, start, clip: slice(full, part) };
   });
+  // A second or third take uses the same rig, clock, audio and floor. Allocate
+  // its particle buffers only on the first selection of that particular look.
+  const variants = new Map<number, typeof fx>();
+  let current = fx;
+  if (create === moon) {
+    for (const version of [2, 3]) {
+      const name = full.name + "_0" + version;
+      const clip = new T.AnimationClip(name, full.duration, full.tracks);
+      parts.push({ clip, start: 0, info: { ...parts[0].info, name, label: data.parts[0].label + " · V0" + version, group: "Hồng Nguyệt · Biến thể", phases: undefined } });
+    }
+  }
   function stop() {
     sound.pause();
-    fx.root.removeFromParent();
+    current.root.removeFromParent();
   }
-  function show(body: T.Group) {
-    body.add(fx.root);
+  function show(body: T.Group, name: string) {
+    current = fx;
+    if (create === moon && /^Hiyuki_Moon_0[23]$/.test(name)) {
+      const version = Number(name.slice(-1));
+      if (!variants.has(version)) {
+        const variant = moon(data.arc.map(pair => pair.map(xyz => new T.Vector3().fromArray(xyz))), version);
+        variant.root.name = name + "_fx";
+        variants.set(version, variant);
+      }
+      current = variants.get(version)!;
+    }
+    current.root.add(floor, backdrop);
+    body.add(current.root);
     combatAudio.unlock();
     if (!connected) {
       combatAudio.attachStudioAudio(sound);
@@ -104,7 +131,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     failed = false;
   }
   function update(frame: number, rate: number) {
-    fx.seek(Math.min(frame, data.arc.length - 1.001), true);
+    current.seek(Math.min(frame, data.arc.length - 1.001), true);
     // Stop for scrubs and background tabs. Resume from the pose, never from a queued cue.
     if (!rate || document.hidden || failed || combatAudio.isMuted) {
       if (!sound.paused) sound.pause();
@@ -121,11 +148,17 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     });
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) sound.pause(); });
-  return { parts, shift, width, top, elevation, show, update, stop };
+  return { parts, shift, width, top, elevation, show, update, stop, closeUp: create === star };
 }
 
 export async function twinSkills() {
   const loaded = await Promise.allSettled([
+    motion(new URL("./violet.json.gz", import.meta.url)).then((data) =>
+      kit(data, new URL("./violet.mp3", import.meta.url), violet, 0, 7.65, 2.76)),
+    motion(new URL("./moon.json.gz", import.meta.url)).then((data) =>
+      kit(data, new URL("./moon.mp3", import.meta.url), moon, 0, 7.45, 2.83)),
+    motion(new URL("./star.json.gz", import.meta.url)).then((data) =>
+      kit(data, new URL("./star.mp3", import.meta.url), star, 0, 10.24, 2.5)),
     motion(new URL("./unity.json.gz", import.meta.url)).then((data) =>
       kit(data, new URL("./unity.mp3", import.meta.url), rose, -1.0, 7.1, 2.2)),
     motion(new URL("./jade.json.gz", import.meta.url)).then((data) =>
@@ -136,7 +169,7 @@ export async function twinSkills() {
     console.warn("HIYUKI: cannot load katana motion", entry.reason);
     return [];
   });
-  // Put both complete moves next to Iai. Chapters follow in their source order.
+  // Put complete moves next to Iai. Chapters follow in their source order.
   const entries = kits.flatMap((move) => move.parts.map((p) => ({ ...p, move })));
   entries.sort((a, b) => Number(!!b.info.phases) - Number(!!a.info.phases));
   return new Map(entries.map((entry) => [entry.info.name, entry]));

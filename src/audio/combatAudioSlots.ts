@@ -116,7 +116,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     gain: 1.0,
     pitchSpread: 0.045,
     gainSpread: 0.06,
-    variants: 2,
+    variants: 4,
     maxVoices: 3,
     cooldownMs: 35,
     duckDb: -3.5,

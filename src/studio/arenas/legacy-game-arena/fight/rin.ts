@@ -57,8 +57,10 @@ export function rinMoves(c: {
   parried(): void;
   stopFor(name: string): number;
   hit(power: number, shred: number, type?: string, heavy?: boolean, swing?: number, hold?: number, loud?: boolean): void;
+  /** The swing's pan and pitch from the blade's travel (fight/runtime.ts). */
+  bladeSound(): { direction: number; speed: number };
 }) {
-  const { S, hero, phantom, spectre, imprint, runPhase, pos, target, facing, move, right, forward, a, b, tmp, fx, vfx, kit, party, boss, jolt, busy, warning, distance, aim, nextAttack, parried, stopFor, hit } = c;
+  const { S, hero, phantom, spectre, imprint, runPhase, pos, target, facing, move, right, forward, a, b, tmp, fx, vfx, kit, party, boss, jolt, busy, warning, distance, aim, nextAttack, parried, stopFor, hit, bladeSound } = c;
   const squad = party.s;
   // Rin 004: a Rin04 move turns her to the target on an eased warp that ends halfway to the first hit
   // (Unreal Motion Warping: window from the start to the strike, rotation time multiplier 0.5), not by the
@@ -105,7 +107,7 @@ export function rinMoves(c: {
       // Rin04: heavy swing for the heavy hit-stop tier, a darker pitch inside Toàn Thực.
       const km = KIT[takeFor(S.state)],
         heavy = km ? km.stop >= 0.075 : S.state === "Ultimate_Liberation";
-      playSlot(heavy ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", (heavy ? 0.97 : 1.04) * (S.eclipse > 0 ? 0.9 : 1), 1);
+      playSlot(heavy ? "sfx_rin_slash_heavy" : "sfx_rin_slash_light", (heavy ? 0.97 : 1.04) * (S.eclipse > 0 ? 0.9 : 1), 1, bladeSound());
       return;
     }
     if (event.name !== "hit" || staged.has(S.state) || squad.active !== 0) return;
@@ -277,8 +279,10 @@ export function rinMoves(c: {
       // The pivot turns her on its own curve.
       if (g.snap) hero.rotation.y = S.heading;
       for (const e of g.events)
-        if (e.name === "skid")
+        if (e.name === "skid") {
+          sound("skid", 1, .36);
           fx.kick(pos, 0.42, a.set(sin(S.heading), 0, cos(S.heading)));
+        }
         else if (e.name === "tread") sound("step", 0.9, 0.2);
         else fire(e);
       if (S.state === "Run_Loop") {

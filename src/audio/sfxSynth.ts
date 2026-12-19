@@ -7,6 +7,7 @@
 // the blade; the guqin is a plucked-string loop through a wooden soundboard.
 //
 // Pure functions of (slot, variant): see dsp.ts for where this runs.
+import { bladeAir, chain, contact, footstep } from './foley'
 import {
   COMBAT_AUDIO_SLOTS,
   type SfxSlot,
@@ -104,7 +105,7 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_ui_click_confirm: -21,
   sfx_ui_skill_ready: -13.4,
   sfx_cutscene_whoosh: -11,
-  step: -17,
+  step: -17, stepB: -17, stepC: -17, stepD: -17, land: -14, skid: -18,
   rise: -12,
 }
 
@@ -165,7 +166,7 @@ const SFX: Record<SfxSlot, Build> = {
   },
 
   sfx_parry_clang: (s, v) => {
-    const base = [1180, 1290][v % 2]
+    const base = 1190 + 9 * v
     // Two blades meet: one rings free, the other is damped by the hand that holds it.
     const blades = [
       ...metalModes({
@@ -195,6 +196,7 @@ const SFX: Record<SfxSlot, Build> = {
       (ch) => {
         const cs = s + ch * N
         const ring = modal(blades, ch)
+        const scrape = contact('steel', s, ch, .19)
         const snap = mul(highNoise(cs, 5200), dec(60))
         const bite = mul(
           band(cs + 1, 1.3, (t) => glide(6800, 2400, t / 0.08)),
@@ -207,7 +209,7 @@ const SFX: Record<SfxSlot, Build> = {
         const sparkEnv = dec(11)
         return (t) =>
           ring(t) +
-          snap(t) * 0.6 +
+          snap(t) * 0.45 + scrape(t) * .38 +
           bite(t) * 0.5 +
           punch(t) * 0.7 +
           weight(t) * 0.5 +
@@ -241,14 +243,15 @@ const SFX: Record<SfxSlot, Build> = {
         )
         const smack = mul(band(cs + 2, 2, 430), dec(42))
         const steel = modal(tick, ch)
-        return (t) => click(t) * 0.6 + thud(t) + slice(t) * 0.6 + smack(t) * 0.35 + steel(t)
+        const skin = contact('body', s, ch, .68)
+        return (t) => click(t) * 0.6 + thud(t) * .83 + skin(t) * .61 + slice(t) * 0.6 + smack(t) * 0.35 + steel(t)
       },
       { drive: 1.3 },
     )
   },
 
   sfx_hit_heavy: (s, v) => {
-    const f0 = [132, 114][v % 2]
+    const f0 = [132, 114, 125, 143][v % 4]
     const plate = metalModes({
       base: [310, 270][v % 2],
       ratios: [1, 1.67, 2.39, 3.65],
@@ -259,7 +262,7 @@ const SFX: Record<SfxSlot, Build> = {
       spread: 0.5,
     })
     return render(
-      0.95,
+      0.72,
       (ch) => {
         const cs = s + ch * N
         const crack = mul(highNoise(cs, 3000), dec(95))
@@ -273,7 +276,9 @@ const SFX: Record<SfxSlot, Build> = {
           kr((t) => ar(t, 0.02, 4.5)),
         )
         const ring = modal(plate, ch)
-        return (t) => crack(t) * 0.65 + boom(t) * 1.15 + crunch(t) * 0.55 + rumble(t) * 0.32 + ring(t)
+        const body = contact('body', s, ch, 1.05)
+        const shell = at(.007, contact('stone', s + 13, ch, .61))
+        return (t) => crack(t) * 0.65 + boom(t) * .68 + body(t) * .88 + shell(t) * .53 + crunch(t) * .68 + rumble(t) * 0.32 + ring(t)
       },
       { drive: 1.6 },
     )
@@ -420,59 +425,20 @@ const SFX: Record<SfxSlot, Build> = {
 
   // ---------------------------------------------------------------- Rin
   sfx_rin_slash_light: (s, v) => {
-    const dur = [0.26, 0.23, 0.3][v % 3]
-    const top = [4600, 5600, 3900][v % 3]
-    const low = [520, 640, 440][v % 3]
-    const dir = v % 2 ? 1 : -1
-    const edgeRing = metalModes({
-      base: [5200, 6100, 4700][v % 3],
-      ratios: [1, 1.52],
-      seed: s,
-      decay: 24,
-      amp: 0.05,
-      spread: 0.6,
-      at: dur * 0.3,
-    })
-    return render(dur, (ch) => {
-      const cs = s + ch * N
-      const pan = panSweep(ch, -0.6 * dir, 0.6 * dir, dur)
-      const e = kr((t) => swell(t / dur, 0.42, 1.9, 1.5))
-      // The whistle follows the speed of the blade: up to the middle of the cut, then down.
-      const f: Gen = (t) => low + (top - low) * bell(t / dur, 0.85)
-      const edge = band(cs, 2.4, f)
-      const air = band(cs + 1, 0.8, (t) => f(t) * 0.55)
-      const hiss = highNoise(cs + 2, 7000)
-      const ring = modal(edgeRing, ch)
-      return (t) => {
-        const a = e(t)
-        return (edge(t) * 0.75 + air(t) * 0.55 + hiss(t) * a * 0.18) * a * pan(t) + ring(t)
-      }
+    const dur = [.26, .23, .3][v % 3]
+    return render(dur, ch => {
+      const air = bladeAir(s, ch, dur * .41, [4100, 5100, 3500][v % 3], 1)
+      const links = chain(s, ch, dur * .56)
+      return t => air(t) + links(t) * .64
     })
   },
 
-  sfx_rin_slash_heavy: (s, v) => {
-    const dur = 0.42
-    const top = [3300, 2800][v % 2]
-    const dir = v % 2 ? 1 : -1
-    return render(
-      dur,
-      (ch) => {
-        const cs = s + ch * N
-        const pan = panSweep(ch, -0.6 * dir, 0.6 * dir, dur)
-        const e = kr((t) => swell(t / dur, 0.4, 1.7, 1.4))
-        const f: Gen = (t) => 300 + (top - 300) * bell(t / dur, 0.8)
-        const edge = band(cs, 2, f)
-        const air = band(cs + 1, 0.8, (t) => f(t) * 0.5)
-        const whomp = lowNoise(cs + 2, 190)
-        const weight = at(dur * 0.28, thump(120, 50, 0.2, 12, 1.5))
-        return (t) => {
-          const a = e(t)
-          return (edge(t) * 0.7 + air(t) * 0.65) * a * pan(t) + whomp(t) * a * 0.3 + weight(t) * 0.3
-        }
-      },
-      { drive: 1.1 },
-    )
-  },
+  sfx_rin_slash_heavy: (s, v) => render(.42, ch => {
+    const air = bladeAir(s, ch, .163, v ? 2570 : 3040, 1)
+    const links = chain(s, ch, .23)
+    const weight = at(.095, thump(145, 63, .18, 14, 1.2))
+    return t => air(t) + links(t) + weight(t) * .23
+  }, { drive: .87 }),
 
   sfx_eclipse_rush: (s, v) => {
     const top = [6000, 6800][v % 2]
@@ -545,8 +511,9 @@ const SFX: Record<SfxSlot, Build> = {
           kr((t) => ar(t, 0.1, 2.5)),
         )
         const ring = modal(modes, ch)
+        const ground = contact('stone', s, ch, .74)
         return (t) =>
-          crack(t) * 0.85 + tear(t) * 0.65 + sub(t) * 1.2 + roll(t) * 0.55 + wind(t) * 0.16 + ring(t)
+          ground(t) + crack(t) * 0.85 + tear(t) * 0.65 + sub(t) * .67 + roll(t) * .38 + wind(t) * 0.16 + ring(t)
       },
       { drive: 1.6 },
     )
@@ -554,38 +521,15 @@ const SFX: Record<SfxSlot, Build> = {
 
   // ---------------------------------------------------------------- Qingxiao
   sfx_qing_sheathe_draw: (s, v) => {
-    const modes = [
-      ...metalModes({
-        base: [3680, 4120][v % 2],
-        ratios: [1, 1.78, 2.47],
-        seed: s,
-        decay: 60,
-        decayK: 0.4,
-        amp: 0.4,
-        spread: 0.3,
-      }),
-      // The blade rings once it clears the scabbard.
-      ...metalModes({
-        base: [4120, 4480][v % 2],
-        ratios: [1, 1.5, 2.1],
-        seed: s + 1,
-        decay: 9,
-        decayK: 0.5,
-        amp: 0.09,
-        spread: 0.7,
-        at: 0.12,
-      }),
-    ]
-    return render(0.42, (ch) => {
-      const cs = s + ch * N
-      const e = kr((t) => ar(t, 0.03, 8.5))
-      // Steel on the scabbard throat: two narrow resonances rising together.
-      const shing = band(cs, 9, (t) => glide(2600, 7800, t / 0.3))
-      const shing2 = band(cs + 1, 7, (t) => glide(2600, 7800, t / 0.3) * 1.51)
-      const silk = highNoise(cs + 2, 6000)
-      const thud = thump(200, 90, 0.03, 55)
-      const ring = modal(modes, ch)
-      return (t) => (shing(t) * 0.5 + shing2(t) * 0.28 + silk(t) * 0.1) * e(t) + thud(t) * 0.25 + ring(t)
+    // Keep the legacy slot ID. Xiao's floating sword forms in air.
+    return render(.42, ch => {
+      const breath = band(s + ch * N, .92, t => glide(410, 4250, t / .15))
+      const edge = modal(metalModes({ base: v ? 1661 : 1480, ratios: [1, 2.12, 3.56, 4.38],
+        decay: 11, tilt: .72, spread: .6, at: .085, seed: s }), ch)
+      const silk = highNoise(s + 15 + ch * N, 5400)
+      const gather = kr(t => bell(t / .19, 1.7))
+      const trail = kr(t => ar(t, .082, 14))
+      return t => breath(t) * .6 * gather(t) + edge(t) * .26 + silk(t) * .09 * trail(t)
     })
   },
 
@@ -608,7 +552,7 @@ const SFX: Record<SfxSlot, Build> = {
       (ch) => {
         const body = soundboard(str, ch)
         const nail = mul(band(s + ch * N, 1.2, 2600), dec(95))
-        return (t) => body(t) + nail(t) * 0.05
+        return (t) => body(t) + nail(t) * 0.092
       },
       { fadeOut: 0.12 },
     )
@@ -651,7 +595,7 @@ const SFX: Record<SfxSlot, Build> = {
   },
 
   sfx_qing_aero_slash: (s, v) => {
-    const dir = v % 2 ? 1 : -1
+    const dir = 1
     const jade = metalModes({
       base: [1174.66, 1318.5, 1046.5][v % 3],
       ratios: [1, 1.5, 2.76],
@@ -679,7 +623,8 @@ const SFX: Record<SfxSlot, Build> = {
         kr((t) => swell(t / 0.46, 0.25, 1.2, 2.4)),
       )
       const ring = modal(jade, ch)
-      return (t) => lead(t) * 0.6 * pan(t) + tail(t) * 0.42 + airy(t) * 0.18 + ring(t)
+      const gust = bladeAir(s + 83, ch, .108, 4900 + v * 420, dir)
+      return (t) => gust(t) * .53 + lead(t) * .39 * pan(t) + tail(t) * 0.42 + airy(t) * 0.18 + ring(t)
     })
   },
 
@@ -856,7 +801,8 @@ const SFX: Record<SfxSlot, Build> = {
         const c3 = band(cs + 2, 2.6, (t) => f(t) * 1.83)
         const rasp = kr((t) => 0.72 + 0.2 * Math.sin(TAU * 61 * t) + 0.08 * Math.sin(TAU * 97 * t + ch))
         const body = thump(210, 58, 0.2, 11, 1.8)
-        return (t) => (c1(t) * 0.6 + c2(t) * 0.45 + c3(t) * 0.3) * e(t) * rasp(t) * pan(t) + body(t) * 0.5
+        const rake = at(.083, contact('stone', s, ch, .32))
+        return (t) => (c1(t) * 0.6 + c2(t) * 0.45 + c3(t) * 0.3) * e(t) * rasp(t) * pan(t) + body(t) * 0.45 + rake(t) * .41
       },
       { drive: 1.3 },
     )
@@ -969,9 +915,10 @@ const SFX: Record<SfxSlot, Build> = {
           kr((t) => ar(t, 0.05, 1.5) * (0.8 + 0.2 * Math.sin(TAU * 9 * t + ch))),
         )
         const stone = modal(rocks, ch)
+        const split = contact('stone', s, ch, .83)
         return (t) =>
-          crack(t) * 0.85 +
-          sub(t) * 1.3 +
+          split(t) + crack(t) * 0.85 +
+          sub(t) * .74 +
           shock(t) * 0.55 +
           debris(t) * falling(t) * debrisEnv(t) * 0.45 +
           rumble(t) * 0.5 +
@@ -1089,27 +1036,17 @@ export function synthSfx(slot: SfxSlot, variant: number): Pcm {
   return SFX[slot]((hash(slot) + variant * 977) >>> 0, variant)
 }
 
-export type ExtraSound = 'step' | 'rise'
+export const STEPS = ['step', 'stepB', 'stepC', 'stepD'] as const
+export const EXTRAS = [...STEPS, 'land', 'skid', 'rise'] as const
+export type ExtraSound = typeof EXTRAS[number]
 
 /** Sounds that are not slots: the footstep and the riser used by cutscenes. */
 export function synthExtra(name: ExtraSound): Pcm {
   const s = hash(name)
   level = LOUD[name]
-  if (name === 'step') {
-    return render(
-      0.13,
-      (ch) => {
-        const cs = s + ch * N
-        const heel = thump(175, 62, 0.05, 36, 1.6)
-        const grit = mul(
-          band(cs, 1, (t) => glide(3200, 700, t / 0.11)),
-          dec(45),
-        )
-        const sole = mul(lowNoise(cs + 1, 320), dec(32))
-        return (t) => heel(t) * 0.6 + grit(t) * 0.2 + sole(t) * 0.28
-      },
-      {},
-    )
+  if (name !== 'rise') {
+    const kind = name === 'land' || name === 'skid' ? name : 'step'
+    return render(kind === 'step' ? .19 : .36, ch => footstep(s, ch, kind), { fadeOut: .04 })
   }
   return render(
     1.15,
@@ -1143,7 +1080,7 @@ export function* synthJobs(
 ): Generator<SynthMsg> {
   const t0 = now()
   yield { kind: 'ir', pcm: reverbIR(contextRate) }
-  yield { kind: 'extra', id: 'step', pcm: synthExtra('step') }
+  for (const id of EXTRAS) if (id !== 'rise') yield { kind: 'extra', id, pcm: synthExtra(id) }
   for (const id of SFX_SLOTS) {
     const variants: Pcm[] = []
     for (let v = 0; v < COMBAT_AUDIO_SLOTS[id].variants; v++) variants.push(synthSfx(id, v))

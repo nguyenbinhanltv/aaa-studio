@@ -66,6 +66,8 @@ export interface VrmView {
   readonly camera: T.PerspectiveCamera;
   /** The floor under the figure (hidden on the home stand). */
   readonly ground: T.Object3D;
+  /** Light or dark stage, as the kit's theme. */
+  setTheme(dark: boolean): void;
   /** A small PNG (data URL) of one object, from the front, on a clear background: the kit's card snapshot. */
   snapshot(obj: T.Object3D, w?: number, h?: number): string;
   resize(): void;
@@ -262,6 +264,11 @@ export function vrmView(host: HTMLElement): VrmView {
     camera,
     ground: floor,
     snapshot,
+    setTheme(dark: boolean) {
+      scene.background = new T.Color(dark ? 0x222427 : 0xe5e7ea);
+      gl.setClearColor(dark ? 0x0d0e10 : 0xeceef1);
+      (floor.material as T.MeshStandardMaterial).color.set(dark ? 0x2a2c31 : 0xd5d8dc);
+    },
     controls,
     renderer: gl,
     get vrm() {

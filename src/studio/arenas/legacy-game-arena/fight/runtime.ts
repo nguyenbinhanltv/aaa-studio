@@ -122,6 +122,16 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView });
   // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) play the fight through this host (fight/fight.ts).
   const boss = bossHost({ S, camera, director, gameView, hero, pos, target, facing, tipNow, bladeDir, chestAt, puppet, slump, phantom, vfx, fx, telegraph, warnLight, jolt, stopFor, reset, aim, begin: (n, s) => begin(n, s), hit: (...a) => hit(...a) });
+  // Rin's and Qingxiao's swings pan with the blade's sideways travel on screen and pitch with the tip's speed.
+  let tipSpeed = 0
+  const side = new V()
+  function bladeSound() {
+    const lateral = bladeDir.dot(side.setFromMatrixColumn(camera.matrixWorld, 0))
+    return {
+      direction: Math.abs(lateral) < .12 ? 0 : Math.sign(lateral),
+      speed: tipSpeed < .5 ? 1 : tipSpeed < 5 ? .94 : tipSpeed > 12 ? 1.09 : 1,
+    }
+  }
   const party=team(scene,camera,hero,target,kit,vfx,jadeRig,
     (power,shred,heavy,freeze)=>{
       const life = S.life
@@ -129,7 +139,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
       return S.life < life
     },
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
-    seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin)
+    seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin,bladeSound)
   const squad=party.s
   // The HUD (hud/hud.ts): the ability row, the gauges and the party's cards; a skill button presses its key.
   const { draw, roster: showRoster } = hud(party, [withRin ? jadeRig.portrait(device, 0) : null, jadeRig.portrait(device, 1)], swap, (k) => press(k));
@@ -282,7 +292,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
     S.parry = !S.parry;
   }
   // Rin's moves (fight/rin.ts): begin, close, the clip events, the jump, the Echo, free movement, src/skills.ts.
-  const { gait, begin, close, jump, summon, step, ability, melee, attempt } = rinMoves({ S, hero, phantom, spectre, imprint, runPhase, pos, target, facing, move, right, forward, a, b, tmp, fx, vfx, kit, party, boss, jolt, busy, warning, distance, aim, nextAttack, parried, stopFor, hit });
+  const { gait, begin, close, jump, summon, step, ability, melee, attempt } = rinMoves({ S, hero, phantom, spectre, imprint, runPhase, pos, target, facing, move, right, forward, a, b, tmp, fx, vfx, kit, party, boss, jolt, busy, warning, distance, aim, nextAttack, parried, stopFor, hit, bladeSound });
   window.addEventListener("pointerdown", unlock, true);
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
@@ -450,7 +460,12 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
     party.visual(dt, real, S.echoTime, audio.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
-    if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
+    if (dt > 0) {
+      bladeDir.subVectors(tipNow, tipPrev);
+      const speed = bladeDir.length() / dt;
+      tipSpeed = speed > 65 ? 0 : tipSpeed + (speed - tipSpeed) * (1 - Math.exp(-36 * dt));
+      bladeDir.normalize();
+    }
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
     view(real, p, dt);

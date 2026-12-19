@@ -95,6 +95,7 @@ export function team(
   protect: (time: number) => void,
   /** Qingxiao fights alone: she is the fighter from the start and there is no one to swap to. */
   solo = false,
+  bladeSound?: () => { direction: number; speed: number },
 ) {
   const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven, avatar.bladeStyle)
   const guqin = strings(scene)
@@ -671,7 +672,7 @@ export function team(
       }
       if (!drawn) playSlot('sfx_qing_sheathe_draw', 1.05, 0.82)
       playSlot('sfx_qing_guqin_pluck_single', [1, 1.125, 1.5, 1.6875][(stage - 1) % 4] * (drawn ? 1.5 : 1), 0.8)
-      playSlot('sfx_qing_aero_slash', drawn ? 1.15 : 0.88, 0.72)
+      playSlot('sfx_qing_aero_slash', drawn ? 1.15 : 0.88, 0.72, bladeSound?.())
     }
   }
 
@@ -943,7 +944,7 @@ export function team(
         // qxvfx step C: no crescent smear at the hilt; the blade's own trail (src/flysword.ts) draws the swing.
         break
       case 'slash':
-        playSlot('sfx_qing_aero_slash', p.heavy ? 0.92 : 1.16, p.heavy ? 0.92 : 0.72)
+        playSlot('sfx_qing_aero_slash', p.heavy ? 0.92 : 1.16, p.heavy ? 0.92 : 0.72, bladeSound?.())
         break
       case 'volley':
         if (a.kind !== 'preview') {
@@ -972,7 +973,7 @@ export function team(
         sound('step', 1, 0.45)
         break
       case 'land':
-        sound('step', 0.77, 0.86)
+        sound('land', 1, 0.77)
         if (a.meta.swordFlightState === 'exit') {
           s.alt = 0
           land(a.kind !== 'preview' && a.kind !== 'flightLand')
@@ -1007,7 +1008,7 @@ export function team(
 
     if (r) {
       playSlot('sfx_qing_guqin_pluck_single', [1, 1.125, 1.33, 1.5, 1.875][i % 5] * (i < 5 ? 1 : 2), 0.66)
-      if (!final && i % 2 === 0) playSlot('sfx_qing_aero_slash', 1.24, 0.52)
+      if (!final && i % 2 === 0) playSlot('sfx_qing_aero_slash', 1.24, 0.52, bladeSound?.())
     }
     if (final) {
       chord()

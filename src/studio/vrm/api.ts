@@ -1,6 +1,7 @@
 // Browser client for the VRM workshop API mounted by tools/vite-vrm.ts.
 import type { Marks, Proportion, ThreeView } from "./early";
 import type { PartFile, Placement } from "./models";
+import type { KitSettings, SettingsPatch } from "./dialogs";
 
 export class VrmError extends Error {
   code: string;
@@ -88,7 +89,9 @@ async function call(method: string, path: string, body?: unknown) {
 
 export const vrmApi = {
   status: () => call("GET", "/__vrm/status") as Promise<VrmStatus>,
-  settings: () => call("GET", "/api/settings") as Promise<{ language: string; agent: string | null; imageMode: string | null; dataDir: string }>,
+  settings: () => call("GET", "/api/settings") as Promise<KitSettings>,
+  patchSettings: (patch: SettingsPatch) => call("PATCH", "/api/settings", patch) as Promise<KitSettings>,
+  openFolder: () => call("POST", "/api/settings/open-folder", {}),
   list: () => call("GET", "/api/characters") as Promise<CharacterSummary[]>,
   get: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id)) as Promise<CharacterDetail>,
   create: (name?: string) => call("POST", "/api/characters", name ? { name } : {}) as Promise<CharacterSummary>,
