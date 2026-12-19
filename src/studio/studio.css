@@ -449,6 +449,16 @@ html.studio-backdrop
   color: var(--muted-foreground);
   opacity: 1;
 }
+/* Studio v2 L6: the tree's roles (src/studio/tree.ts): the tree and each group are columns of rows. */
+#studio .st-treebox,
+#studio .st-treegroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+}
+#studio .st-treegroup:empty {
+  display: none;
+}
 #studio .st-group {
   display: flex;
   justify-content: space-between;
