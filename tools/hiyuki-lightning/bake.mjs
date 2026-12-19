@@ -236,6 +236,13 @@ for (let f = 0; f <= frames; f++) {
   }
   const turn = rot(0, spin, 0)
   const center = P('hips')
+  // World travel is independent of the foot solver during a circular airborne dash.
+  if (score.travel) {
+    const shift = V(...score.travel(f, spin))
+    center.add(shift)
+    hips.position.copy(hips.parent.worldToLocal(center.clone()))
+    for (const side of sides) legs[side].ankle.add(shift)
+  }
   set('hips', turn.clone().multiply(W('hips')))
   scene.updateMatrixWorld(true)
   for (const n of Object.keys(rest)) {
@@ -339,10 +346,3 @@ console.log(
 writeFileSync(dir + 'arc.json', JSON.stringify(arc))
 writeFileSync(dir + 'metrics.json', JSON.stringify(report))
 pack(src, tracks, root, dir, score)
-  // World travel independent of the local foot solver (e.g. a circular airborne dash).
-  if (score.travel) {
-    const shift = V(...score.travel(f, spin))
-    center.add(shift)
-    hips.position.copy(hips.parent.worldToLocal(center.clone()))
-    for (const side of sides) legs[side].ankle.add(shift)
-  }
