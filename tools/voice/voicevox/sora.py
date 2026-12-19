@@ -57,23 +57,24 @@ def save(name,data):
     assert np.max(abs(data))<1 and np.isfinite(data).all()
     wavfile.write(out/name,rate,np.round(data*32767).astype(np.int16))
 
-take('freeze','凍れ。',128,154,30)
-for kit in ['unity','jade']:
-    folder=Path('work/hiyuki-twin')/kit
-    r, bed=wavfile.read(folder/'audio/sfx.wav')
-    assert r==rate and len(bed)%800==0
-    frames=len(bed)//800
-    voice=np.zeros(bed.shape)
-    for line in json.loads((folder/'voice.json').read_text(encoding='utf8'))['takes']:
-        mono=.52*take(line['line'],line['text'],line['frame'],line['through'],60)
-        for delay,gain in [(0,1),(.054,.083),(.098,.06),(.151,.046),(.216,.029)]:
-            i=line['frame']*800+int(rate*delay)
-            voice[i:i+len(mono)]+=mono[:len(bed)-i,None]*gain
-    env=np.sqrt(np.mean(voice.reshape(frames,800,2)**2,axis=(1,2)))
-    env=np.convolve(np.clip(env*3.9,0,.82),[.12,.2,.36,.2,.12],mode='same')
-    (out/(kit+'-mouth.json')).write_text(json.dumps(env.tolist()))
-    duck=1-np.interp(np.arange(len(bed))/800,np.arange(frames),np.clip(env*1.3,0,.55))
-    mixed=voice+bed.astype(float)/32767*duck[:,None]
-    save(kit+'.wav',mixed*min(1,.82/np.max(abs(mixed))))
-save('HIYUKI-Sora.wav',np.concatenate(takes))
-(out/'cues.json').write_text(json.dumps(log,indent=2,ensure_ascii=False),encoding='utf8')
+if __name__ == "__main__":
+    take('freeze','凍れ。',128,154,30)
+    for kit in ['unity','jade']:
+        folder=Path('work/hiyuki-twin')/kit
+        r, bed=wavfile.read(folder/'audio/sfx.wav')
+        assert r==rate and len(bed)%800==0
+        frames=len(bed)//800
+        voice=np.zeros(bed.shape)
+        for line in json.loads((folder/'voice.json').read_text(encoding='utf8'))['takes']:
+            mono=.52*take(line['line'],line['text'],line['frame'],line['through'],60)
+            for delay,gain in [(0,1),(.054,.083),(.098,.06),(.151,.046),(.216,.029)]:
+                i=line['frame']*800+int(rate*delay)
+                voice[i:i+len(mono)]+=mono[:len(bed)-i,None]*gain
+        env=np.sqrt(np.mean(voice.reshape(frames,800,2)**2,axis=(1,2)))
+        env=np.convolve(np.clip(env*3.9,0,.82),[.12,.2,.36,.2,.12],mode='same')
+        (out/(kit+'-mouth.json')).write_text(json.dumps(env.tolist()))
+        duck=1-np.interp(np.arange(len(bed))/800,np.arange(frames),np.clip(env*1.3,0,.55))
+        mixed=voice+bed.astype(float)/32767*duck[:,None]
+        save(kit+'.wav',mixed*min(1,.82/np.max(abs(mixed))))
+    save('HIYUKI-Sora.wav',np.concatenate(takes))
+    (out/'cues.json').write_text(json.dumps(log,indent=2,ensure_ascii=False),encoding='utf8')

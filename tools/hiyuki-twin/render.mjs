@@ -7,7 +7,7 @@ import {dir,kit,take} from './take.mjs'
 const src='tools/hiyuki-twin/',{length,source,title,clips}=take
 writeFileSync(dir+'clock.json',JSON.stringify(take))
 const rose=kit==='unity'
-const color=rose?'#ffaee4':'#a4f6b2'
+const color=take.color || (rose?'#ffaee4':'#a4f6b2')
 const license = readFileSync('node_modules/three/LICENSE', 'utf8')
 const [mode = 'test', view = 'cinema', width = '1280'] = process.argv.slice(3)
 const review = mode === 'review'
@@ -22,7 +22,7 @@ nav{bottom:3%;justify-content:center}
 </style><header><span>VIDEO GỐC</span><span>← &nbsp; Từng khung &nbsp; →</span><span>HIYUKI / ${title}</span></header><img id="original" alt="Video gốc"><script>window.pairs=${readFileSync(dir + 'review.json', 'utf8')}</script>`
   : ''
 const js = (
-  await build({ entryPoints: [src + 'viewer.mjs'],alias:{'score-kit':'./'+src+kit+'.mjs','effect-kit':'./'+src+(rose?'rose':'rift')+'.mjs'}, bundle: true, minify: true, format: 'iife', write: false })
+  await build({ entryPoints: [src + 'viewer.mjs'],alias:{'score-kit':'./'+src+kit+'.mjs','effect-kit':'./'+src+(take.effect || (rose?'rose':'rift'))+'.mjs'}, bundle: true, minify: true, format: 'iife', write: false })
 ).outputFiles[0].text
 function url(name, type) {
   return 'data:' + type + ';base64,' + readFileSync(name).toString('base64')
@@ -38,7 +38,7 @@ nav{position:fixed;left:4%;width:92%;bottom:4%;display:flex;gap:14px;align-items
 <nav><input type="range" max="${length-1}" value="0"><button id="play" disabled>Phát</button><span id="counter"></span>
 <select id="clip"><option>Toàn bộ</option>${clips.slice(1).map(([name])=>'<option>'+name+'</option>').join('')}</select><select id="view"><option value="profile">Góc gốc</option><option value="cinema">Điện ảnh</option><option value="side">Cận cảnh</option><option value="front">Chính diện</option><option value="high">Từ trên</option></select>
 <select id="speed"><option value="1">1×</option><option value=".5">0,5×</option><option value=".25">0,25×</option></select>
-<label><input type="checkbox" id="fx" checked>VFX</label><label><input type="checkbox" id="voice" checked>Kohaku</label><button id="sound">Bật tiếng</button></nav>
+<label><input type="checkbox" id="fx" checked>VFX</label><label><input type="checkbox" id="voice" checked>${take.newSkill?'VOICEVOX:九州そら':'Kohaku'}</label><button id="sound">Bật tiếng</button></nav>
 <audio muted preload="auto"></audio><script>window.modelUrl='${url(dir + 'Hiyuki.glb', 'model/gltf-binary')}';window.mixUrl='${url(mix + 'mix.wav', 'audio/wav')}';window.airUrl='${url(mix + 'sfx.wav', 'audio/wav')}';document.querySelector('audio').src=window.mixUrl</script><script>${js.replaceAll('</script', '<\\/script')}</script></html>`,
 )
 if (mode === 'pack') process.exit(0)
