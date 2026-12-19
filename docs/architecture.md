@@ -4,7 +4,7 @@
 
 ## The frame
 
-- Two clocks. **Real time** drives hitstop, camera recovery and the pause menu. **Scaled time** drives movement, skills and effects, so hitstop and slow motion freeze the whole picture together. Cutscenes scale the hero and the world separately.
+- Two clocks. **Real time** drives hitstop and camera recovery. **Scaled time** drives movement, skills and effects, so hitstop and slow motion freeze the whole picture together. Cutscenes scale the hero and the world separately.
 - Order: input → combat state → movement → mixer → procedural layers (lean, look, foot IK, spring chains) → effects that read the blade → camera → render. An effect spawned by a clip event waits until that frame's pose exists.
 - Input pressed during a committed move is buffered for `BUFFER` and fires on the first legal frame. A parry needs a live press.
 
@@ -20,12 +20,12 @@
 | World | `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts` |
 | Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `src/rin04/presentation.ts`, `src/rin04/vfx/`, `surfaces.ts` (see [vfx.md](vfx.md)) |
 | Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes) |
-| HUD | `ui.ts`, `roster.ts`, `portrait.ts`, `style.css`, `roster.css` |
+| HUD | `ui.ts`, `roster.ts`, `portrait.ts`, `style.css`, `roster.css`; the top bar's `#mute` in `src/core/audio-ui.ts` |
 | Sound | `sound.ts`, `src/audio/` (see [audio.md](audio.md)) |
 | Cutscenes | `cutscene.ts` (director), `cinematics.ts` (the sequences as data) |
 | Other | `freelook.ts`, `src/studio/` |
 
-The studio is the same page in studio mode at `/studio`. Its code is a separate chunk that the game at `/` never loads, and the developer panel and keys are off in the game. Rin is a separate chunk too (`src/rin04/player.ts` with her shaders and effects, `Rin04.glb`, `keys.bin`, `v2.json`): it loads only in the studio and under `?studio`, `?qa` and `?teamQA`, and the game stands `src/rin04/absent.ts` in her place.
+There is no game page any more (Studio v2 G6): `/` is the Studio and `/studio` the same page. `src/main.ts` builds the scene and the fight, wires the top bar's speaker, Audio Mix and "Giảm chớp" at start-up (`src/core/audio-ui.ts`), then loads the Studio's code (a separate chunk) on every page except the test hook `?qa`, which keeps the bare fight with its free keys and the old panel. On the Studio the fight's keys and mouse work only while the Phòng tập holds them (`src/studio/arenas/mode.ts`). Rin is a separate chunk too (`src/rin04/player.ts` with her shaders and effects, `Rin04.glb`, `keys.bin`, `v2.json`): every page loads her except one opened on Qingxiao's own items (`?item=qing`, her two swords), which stands `src/rin04/absent.ts` in her place.
 
 ## Camera
 

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 const server = await preview({ build: { outDir: process.env.DIST || "dist" }, preview: { host: "127.0.0.1", port: 4183 } });
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
+  args: ["--mute-audio"],
 });
 try {
   const page = await browser.newPage({
@@ -16,7 +17,7 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + "?story=0");
+  await page.goto(server.resolvedUrls.local[0] + "?practice");
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
     delay = (t) => page.waitForTimeout(t);

@@ -42,7 +42,6 @@ export type FightState = {
   heading: number;
   counter: number;
   riposte: boolean;
-  paused: boolean;
   elapsed: number;
   /** seconds the clip that ended this tick ran past its end (0 on other ticks): a buffered chain press starts that far in */
   spill: number;

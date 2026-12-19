@@ -34,7 +34,6 @@ import {
   colors,
   draw,
   notice,
-  speaker,
   $,
   type Key,
 } from "./ui";
@@ -42,8 +41,6 @@ import {
   ALL_COMBAT_AUDIO_SLOTS,
   combatAudio,
   dilate,
-  mute,
-  muted,
   playSlot,
   quiet,
   sound,
@@ -62,21 +59,21 @@ import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
 import { lightRig } from "./core/lights";
+import { audioUi } from "./core/audio-ui";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
   FLOOR = 0.38;
 async function start() {
-  // Rin is on stage where the dev tools are: the Studio (/studio, ?studio) and the test hooks (?qa, ?teamQA).
-  // The game itself is Qingxiao's alone, and never downloads Rin's model or effects.
-  // The Studio opened on one of Qingxiao's own items (?item=qing, her weapons) leaves Rin out too; choosing
-  // a Rin item opens the page again with her (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
-  const devPage =
-    /^\/studio(\/|$)/.test(location.pathname) ||
-    ["studio", "qa", "teamQA"].some((k) => new URLSearchParams(location.search).has(k));
-  const withRin =
-    devPage &&
-    !(/^\/studio(\/|$)/.test(location.pathname) && ["qing", "w:jian", "w:heaven"].includes(new URLSearchParams(location.search).get("item") ?? ""));
+  // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
+  // with its free keys. ?story=0 is accepted and ignored. Rin is on stage unless the page opened on one of
+  // Qingxiao's own items (?item=qing, her weapons); choosing a Rin item then opens the page again with her
+  // (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
+  const query = new URLSearchParams(location.search);
+  const studioPage = !query.has("qa");
+  const withRin = !["qing", "w:jian", "w:heaven"].includes(query.get("item") ?? "");
+  // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
+  const audio = audioUi();
   const baking = warmAudio();
   const {
     distortion,
@@ -102,7 +99,6 @@ async function start() {
     phantom,
     spectre,
     warm,
-    height,
     puppet,
     slump,
     hilt,
@@ -155,7 +151,6 @@ async function start() {
     counter: 0,
     // The open counter came from a parry (not a dodge).
     riposte: false,
-    paused: false,
     elapsed: 0,
     spill: 0,
     empowered: false,
@@ -246,16 +241,13 @@ async function start() {
     wasBusy = false,
     // V toggles an unhurried walk.
     walking=false;
-  const orbit = new Spring(3.05),
-    gait=goldenGait(),
+  const gait=goldenGait(),
     // Ground direction of the current dodge (not always where she faces).
     dash = new V(0, 0, 1);
-  // Anim Inspector: close orbit camera, slow motion, scripted movement.
-  let inspecting = false,
-    orbitAt = 3.05,
-    slowmo = 1,
+  // The playback rate (the Studio's speed, ?teamQA's setRate), the dodge preview's next direction and the
+  // "chain" preview's hits still to come.
+  let slowmo = 1,
     dodgeTurn = 0,
-    demo: null | { kind: string; t: number; yaw: number } = null,
     autoChain = 0;
   let delayed = false,
     dragging = false,
@@ -268,15 +260,6 @@ async function start() {
   const gameView = { eye, look: focus, fov: 52 };
   // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
   // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
-  const query = new URLSearchParams(location.search);
-  // studio-1: /studio (or ?studio) is the character studio, where the dev panel
-  // and the dev keys live. The test hooks (?qa, ?teamQA) keep them too.
-  const studioPage = /^\/studio(\/|$)/.test(location.pathname),
-    studio = studioPage || query.has("studio"),
-    devTools = devPage;
-  document.documentElement.classList.toggle("studio", studio);
-  document.documentElement.classList.toggle("solo", !withRin);
-  document.documentElement.classList.toggle("dev-tools", devTools);
   // The Studio's hold on the fight (plan D3): everything src/studio/ sets through StudioHost (built at studio-2
   // below) lives in this one object, and the fight reads it only through the four studio hooks after it.
   const studioCtl = {
@@ -414,7 +397,7 @@ async function start() {
   const squad=party.s
   const showRoster=roster(party,[withRin?jadeRig.portrait(device,0):null,jadeRig.portrait(device,1)],swap)
   function swap(index: number) {
-    if (S.paused || busy() || boss.won || cut.active || squad.active === index)
+    if (busy() || boss.won || cut.active || squad.active === index)
       return;
     const outgoing = party.members[squad.active];
     if (!party.handoff(index, S.state, S.duration ? S.elapsed / S.duration : 0)) return;
@@ -442,7 +425,7 @@ async function start() {
     if (!index) begin("Swap_In", close("Swap_In", 1.55, 2.6));
   }
   function debugQ(run:()=>void){
-    if(S.paused||busy()||boss.won||cut.active)return
+    if(busy()||boss.won||cut.active)return
     if(squad.active!==1){squad.swap=0;swap(1)}
     if(squad.active===1)run()
   }
@@ -527,25 +510,15 @@ async function start() {
     $("test").classList.toggle("on", S.test);
     notice(S.test ? "Dodge the red flash" : "Free training");
   }
-  function help() {
-    // The studio shell has its own guide and never pauses the game (src/studio/guide.ts).
-    if (studioPage) return;
-    S.paused = !S.paused;
-    $("controls").hidden = !S.paused;
-    // The pause card lives in the HUD: bring the HUD back if a cutscene hid it.
-    $("hud").classList.toggle("paused", S.paused);
-    held = dragging = false;
-    keys.clear();
-  }
   // True while a boss cutscene holds the controls.
   const busy = () => boss.capturing();
   function cutscene(name: SceneName) {
-    if (withRin && !S.paused) boss.play(name); // the sequences are Rin's: without her the fight has none
+    if (withRin) boss.play(name); // the sequences are Rin's: without her the fight has none
   }
   // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts on her.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
-      if (!fox || S.paused) return;
+      if (!fox) return;
       fox.select(el.dataset.boss as BossKind);
       reset();
     };
@@ -568,46 +541,10 @@ async function start() {
     S.broken = 0;
     if (S.test !== (kind === "tacet" || kind === "fox")) toggleTest();
   }
-  // ---- Anim Inspector ---------------------------------------------------------
-  // Review Rin's animation in the live game: a close orbit camera, slow motion
-  // and one-click previews of her clips and of scripted movement.
-  function inspect(on = !inspecting) {
-    inspecting = on;
-    $("inspect").classList.toggle("on", on);
-  }
-  // Scripted movement, in the frame she was facing when it began.
-  function script(dt: number) {
-    const d = demo!;
-    d.t += dt;
-    const t = d.t;
-    let angle: number | null = null;
-    if (d.kind === "run") angle = t < 1.5 ? 0 : null;
-    else if (d.kind === "sprint") angle = t < 2.1 ? 0 : null;
-    else if (d.kind === "pivot") angle = t < 1.1 ? 0 : t < 2.3 ? PI : null;
-    // Figure of eight: one circle to the left, one to the right.
-    else if (d.kind === "eight")
-      angle = t < 6 ? 2.09 * (t < 3 ? t : 6 - t) : null;
-    if (angle === null) move.set(0, 0, 0);
-    else move.set(sin(d.yaw + angle), 0, cos(d.yaw + angle));
-    const end = { run: 2.4, sprint: 3.1, pivot: 3.2, eight: 6.9 }[d.kind];
-    if (t > (end ?? 0)) demo = null;
-  }
   function preview(kind: string) {
-    if (S.paused || busy() || boss.won) return;
-    demo = null;
+    if (busy() || boss.won) return;
     autoChain = 0;
-    if (kind === "face") {
-      // Portrait: bring the camera round to her face, or back out again.
-      inspect(true);
-      if (orbitAt < 1.2) orbitAt = 3.05;
-      else {
-        orbitAt = 0.82;
-        yaw = hero.rotation.y + 0.32;
-        pitch = 0.03;
-      }
-      return;
-    }
-    if (squad.active === 1 && kind !== "face") {
+    if (squad.active === 1) {
       const qMap: Record<string, Parameters<typeof party.previewClip>[0]> = {
         idle: "Idle_Graceful",
         combo1: "Stringblade_1",
@@ -623,10 +560,6 @@ async function start() {
       };
       if (qMap[kind]) {
         party.previewClip(qMap[kind]);
-        return;
-      }
-      if (kind === "run" || kind === "sprint" || kind === "pivot" || kind === "eight") {
-        demo = { kind, t: 0, yaw: hero.rotation.y };
         return;
       }
     }
@@ -666,18 +599,8 @@ async function start() {
     } else {
       S.duration = 0;
       S.state = "Idle_Graceful";
-      demo = { kind, t: 0, yaw: hero.rotation.y };
     }
   }
-  $("inspect").onclick = () => inspect();
-  for (const el of document.querySelectorAll<HTMLElement>("[data-rate]"))
-    el.onclick = () => {
-      slowmo = Number(el.dataset.rate);
-      for (const other of document.querySelectorAll("[data-rate]"))
-        other.classList.toggle("on", other === el);
-    };
-  for (const el of document.querySelectorAll<HTMLElement>("[data-clip]"))
-    el.onclick = () => preview(el.dataset.clip!);
   $("test").onclick = toggleTest;
   $("reset").onclick = () => {
     reset();
@@ -688,83 +611,16 @@ async function start() {
     colors();
   };
   colors();
-  $("mute").onclick = () => {
-    mute();
-    speaker(muted);
-  };
-  // Display: "Giảm chớp" halves the white area and screen flashes (saved per origin).
-  const DISPLAY_KEY = "vesper_display_v1";
-  const display = { reduceFlash: false };
-  try {
-    Object.assign(display, JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "{}"));
-  } catch {}
-  const reduceBox = document.getElementById("reduceFlash") as HTMLInputElement | null;
-  if (reduceBox) {
-    reduceBox.checked = display.reduceFlash;
-    reduceBox.onchange = () => {
-      display.reduceFlash = reduceBox.checked;
-      localStorage.setItem(DISPLAY_KEY, JSON.stringify(display));
-    };
-  }
-  // At most 3 strong flashes a second, whatever asks for them (impact frames or the Rin04 stage).
-  const flashTimes: number[] = [];
+  // At most 3 strong flashes a second (audio.allowFlash): a strong stage flash counts once, as it starts.
   let stageFlashOn = false;
-  function allowFlash(now: number) {
-    while (flashTimes.length && now - flashTimes[0] > 1) flashTimes.shift();
-    if (flashTimes.length >= 3) return false;
-    flashTimes.push(now);
-    return true;
-  }
   const stageScreen = { dim: 1, flash: [0, 0, 0] as [number, number, number], invert: 0, blur: 0, at: [0.5, 0.5] as [number, number] };
   const blurAtScreen = new V();
-  // Audio Mix HUD sliders + dirty-checked status badge (persisted via localStorage).
-  const volMaster = $("volMaster") as HTMLInputElement;
-  const volSfx = $("volSfx") as HTMLInputElement;
-  const volMasterVal = $("volMasterVal");
-  const volSfxVal = $("volSfxVal");
-  const audioMuteBtn = $("audioMuteBtn");
-  const audioMeta = $("audioMeta");
-  let lastAudioSummary = "";
-  let lastAudioMuted = !muted;
-  combatAudio.subscribe((st, info) => {
-    const mPct = Math.round(st.master * 100);
-    const sPct = Math.round(st.sfx * 100);
-    if (volMaster.value !== String(mPct)) volMaster.value = String(mPct);
-    if (volSfx.value !== String(sPct)) volSfx.value = String(sPct);
-    const mTxt = mPct + "%";
-    const sTxt = sPct + "%";
-    if (volMasterVal.textContent !== mTxt) volMasterVal.textContent = mTxt;
-    if (volSfxVal.textContent !== sTxt) volSfxVal.textContent = sTxt;
-    if (lastAudioMuted !== st.muted) {
-      lastAudioMuted = st.muted;
-      speaker(st.muted);
-      audioMuteBtn.textContent = st.muted ? "Unmute Audio" : "Mute Audio";
-    }
-    const summary = `${info.mode} · ${info.slotCount} slots`;
-    if (summary !== lastAudioSummary) {
-      lastAudioSummary = summary;
-      audioMeta.textContent = summary;
-    }
-  });
-  volMaster.oninput = () => {
-    unlock();
-    combatAudio.setVolume("master", Number(volMaster.value) / 100);
-  };
-  volSfx.oninput = () => {
-    unlock();
-    combatAudio.setVolume("sfx", Number(volSfx.value) / 100);
-  };
-  audioMuteBtn.onclick = () => {
-    mute();
-    if (!muted) playSlot("sfx_ui_click_confirm", 1.04, 0.72);
-  };
   $("panel").addEventListener("click", (e) => {
     const targetEl = e.target as HTMLElement | null;
     if (targetEl?.closest("button") && targetEl.closest("button")?.id !== "audioMuteBtn") {
       playSlot("sfx_ui_click_confirm", 1, 0.7);
     }
   });
-  $("controls").querySelector("button")!.onclick = $("help").onclick = help;
   function distance() {
     return pos.distanceTo(target);
   }
@@ -837,7 +693,7 @@ async function start() {
       .addScaledVector(camUp, sin(turn));
   }
   function press(a: Action) {
-    if (S.paused || busy() || boss.won) return;
+    if (busy() || boss.won) return;
     S.buffered = attempt(a) === "busy" ? a : null;
     bufferLeft = BUFFER;
   }
@@ -930,7 +786,7 @@ async function start() {
     Ultimate_Liberation: [15000, 60, 12, 0.14],
   };
   function jump() {
-    if (!S.paused && !busy() && !boss.won && !S.duration) begin("Jump");
+    if (!busy() && !boss.won && !S.duration) begin("Jump");
   }
   const VIOLET="#7a3cff";
   // Echo belongs to the whole party, including Qingxiao.
@@ -1028,9 +884,7 @@ async function start() {
       const g = gait.update(
         dt,
         move,
-        keys.has("ShiftLeft") ||
-          keys.has("ShiftRight") ||
-          demo?.kind === "sprint",
+        keys.has("ShiftLeft") || keys.has("ShiftRight"),
         walking && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
       );
       S.state = g.state;
@@ -1131,15 +985,16 @@ async function start() {
           .add(target),
       );
   }
-  // Studio v2 G5: on the Studio page the fight has the keyboard and the mouse only while the Phòng tập has
-  // captured them (src/studio/arenas/mode.ts); outside, only M (mute) and C (palette) reach it.
+  // Studio v2 G5, G6: on the Studio the fight has the keyboard and the mouse only while the Phòng tập has captured
+  // them (src/studio/arenas/mode.ts); M and C are the Studio's commands there (src/studio/ui/keymap.ts). The ?qa
+  // test page keeps every key free.
   const uncaptured = () => studioPage && !control.captured;
   control.on(() => {
     keys.clear();
     dragging = held = false;
   });
   window.addEventListener("keydown", (e) => {
-    if (uncaptured() && e.code !== "KeyM" && e.code !== "KeyC") return;
+    if (uncaptured()) return;
     if (e.code === "Tab") e.preventDefault();
     unlock();
     keys.add(e.code);
@@ -1151,11 +1006,6 @@ async function start() {
       }
       return;
     }
-    if (e.code === "KeyH" || e.code === "Escape") {
-      help();
-      return;
-    }
-    if (S.paused) return;
     if (e.code === "Tab") S.locked = !S.locked;
     if (e.code === "KeyV") {
       walking = !walking;
@@ -1164,15 +1014,14 @@ async function start() {
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
-    // studio-1: practice attacks, inspector and reset are dev keys. The cutscenes are Studio items (G3).
-    if (devTools && e.code === "KeyT") toggleTest();
-    if (devTools && e.code === "KeyI") inspect();
-    if (devTools && e.code === "KeyX") reset();
+    // Practice attacks and reset. The cutscenes are Studio items (G3).
+    if (e.code === "KeyT") toggleTest();
+    if (e.code === "KeyX") reset();
     if(e.code==='Digit1')swap(0)
     if (e.code === "Digit2" && !e.shiftKey) swap(1);
-    if(e.code==='Space'&&squad.active===1&&!S.paused&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
+    if(e.code==='Space'&&squad.active===1&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
     if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
-    if (devTools && e.code === "KeyC") $("theme").click();
+    if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -1182,28 +1031,19 @@ async function start() {
   });
   window.addEventListener("pointerdown", unlock, true);
   canvas.oncontextmenu = (e) => e.preventDefault();
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      if (!inspecting) return;
-      e.preventDefault();
-      orbitAt = clamp(orbitAt * exp(e.deltaY * 0.0012), 0.75, 4.6);
-    },
-    { passive: false },
-  );
   // free-look: Alt locks the pointer; the mouse then turns the camera.
   const look = freeLook({
     canvas,
-    blocked: () => uncaptured() || S.paused || busy() || boss.won,
+    blocked: () => uncaptured() || busy() || boss.won,
     look(dx, dy) {
-      if (S.locked || S.paused || cut.locked) return;
+      if (S.locked || cut.locked) return;
       yaw -= dx * 0.005;
       pitch = clamp(pitch + dy * 0.004, -0.04, 0.96);
     },
     notice,
   });
   canvas.onpointerdown = (e) => {
-    if (S.paused || uncaptured()) return;
+    if (uncaptured()) return;
     if (look.claim(e)) return; // free-look
     if (e.button === 1) {
       e.preventDefault();
@@ -1229,7 +1069,7 @@ async function start() {
   };
   canvas.onpointermove = (e) => {
     if (look.active) return; // free-look
-    if ((!dragging && !e.altKey) || uncaptured() || S.locked || S.paused || cut.locked) return;
+    if ((!dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
     yaw -= e.movementX * 0.005;
     pitch = clamp(pitch + e.movementY * 0.004, -0.04, 0.96);
   };
@@ -1300,21 +1140,6 @@ async function start() {
     eye.y += arm * sin(el) + pb * 0.45;
     eye.y = Math.max(eye.y, FLOOR);
     gameView.fov = 52 + fp * 9 + pb * 2.5 + 4 * party.dash; // cam-dash: lens kick on Xiao's dashes (VFX item 25)
-    if (inspecting) {
-      // Anim Inspector: a close camera on Rin herself. Drag to orbit, wheel
-      // to move in (down to a portrait of her face); left alone it circles her.
-      if (!dragging && !S.locked && !move.lengthSq() && orbitAt > 1.2)
-        yaw += dt * 0.16;
-      const near = orbit.to(orbitAt, 12, dt);
-      focus.set(
-        followX.to(pos.x, 37, dt),
-        squad.active===0 ? T.MathUtils.lerp(headBone.getWorldPosition(tmp).y+.075, pos.y+.93+.5*height(),smooth(near,.9,2.4)) : 0.98 + 0.5 * height() + 0.56 * (1 - smooth(near, 0.9, 2.4)),
-        followZ.to(pos.z, 37, dt),
-      );
-      eye.copy(focus).addScaledVector(forward, -near * cos(el));
-      eye.y = Math.max(focus.y + near * sin(el), FLOOR);
-      gameView.fov = 40;
-    }
     studioHold(dt); // studio-4, -5, -6, -2
     if (cut.active) director.update(heroDt, dt, gameView);
     const bars = cut.bars;
@@ -1406,7 +1231,6 @@ async function start() {
     studioCtl.dt = Math.min(wall, 1/24);
     raw = studioBefore(raw); // studio-9
     look.frame(); // free-look
-    if (S.paused) return;
     frames++;
     acc += wall;
     if (acc >= 1) {
@@ -1474,7 +1298,6 @@ async function start() {
       .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
       .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
       .normalize();
-    if (demo) script(dt);
     if (busy() || boss.won) move.set(0, 0, 0);
     // Nothing reaches Rin while a sequence has the controls.
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
@@ -1486,7 +1309,7 @@ async function start() {
         held = false;
       }
     }
-    // Inspector: play the whole chain, each hit as soon as the last allows.
+    // The "chain" preview (Studio, __qa): play the whole chain, each hit as soon as the last allows.
     if (autoChain && melee() === "ok") autoChain--;
     if (!boss.hold) S.elapsed += dt;
     // Toàn Thực runs out after 12 s.
@@ -1507,10 +1330,7 @@ async function start() {
       }
     }
     defend(busy() || boss.won ? 0 : wdt);
-    const sprinting =
-      keys.has("ShiftLeft") ||
-      keys.has("ShiftRight") ||
-      demo?.kind === "sprint";
+    const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
     party.tick(dt, real, move, busy(), sprinting, walking && !sprinting);
     if (squad.active === 1 && !busy()) {
       speed = party.speed;
@@ -1552,37 +1372,37 @@ async function start() {
     });
     expression.advance(squad.active===1?dt:real,target,1.59,
       S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:S.duration>0))
-    party.visual(dt, real, S.echoTime, display.reduceFlash);
+    party.visual(dt, real, S.echoTime, audio.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
     activeTip.getWorldPosition(tipNow);
     if (dt > 0) bladeDir.subVectors(tipNow, tipPrev).normalize();
     tipPrev.copy(tipNow);
     chest.getWorldPosition(chestAt);
     view(real, p, dt);
-    party.lens(display.reduceFlash)
+    party.lens(audio.reduceFlash)
     {
       // Rin04 stage: what the effects need from the fight, then the screen layer they ask for.
       const st = native.stage;
       st.ctx.foe.copy(target).setY(1.0);
       st.ctx.landed = S.landed;
-      st.ctx.reduceFlash = display.reduceFlash;
+      st.ctx.reduceFlash = audio.reduceFlash;
       st.ctx.base = hero.rotation.y - spin;
       st.ctx.staged = staged.has(S.state);
       native.present(camera);
       const sv = st.view,
         now = performance.now() / 1000;
-      let fl = sv.flash * (display.reduceFlash ? 0.5 : 1);
+      let fl = sv.flash * (audio.reduceFlash ? 0.5 : 1);
       const strong = fl > 0.35;
-      if (strong && !stageFlashOn && !allowFlash(now)) fl = 0.35;
+      if (strong && !stageFlashOn && !audio.allowFlash(now)) fl = 0.35;
       stageFlashOn = strong;
       stageScreen.dim = sv.dim;
       if (party.ultimate && !cut.active) {
         const t = party.action!.t
         const fold = smooth(t, 1.95, 2.076) * (1 - smooth(t, 2.076, 2.136))
-        stageScreen.dim *= 1 - (display.reduceFlash ? .26 : .74) * fold
+        stageScreen.dim *= 1 - (audio.reduceFlash ? .26 : .74) * fold
       }
       stageScreen.flash = [fl * sv.flashC[0], fl * sv.flashC[1], fl * sv.flashC[2]];
-      stageScreen.invert = sv.invert * (display.reduceFlash ? 0.5 : 1);
+      stageScreen.invert = sv.invert * (audio.reduceFlash ? 0.5 : 1);
       stageScreen.blur = sv.blur;
       if (sv.blurAt) {
         blurAtScreen.copy(sv.blurAt).project(camera);
@@ -1643,8 +1463,8 @@ async function start() {
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
     if (S.flash > 0 && !flashFrame) {
-      if (!allowFlash(performance.now() / 1000)) S.flash = 0;
-      else if (display.reduceFlash) S.flash = Math.min(S.flash, 1);
+      if (!audio.allowFlash(performance.now() / 1000)) S.flash = 0;
+      else if (audio.reduceFlash) S.flash = Math.min(S.flash, 1);
     }
     flashFrame = S.flash > 0;
     if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
@@ -1970,7 +1790,7 @@ async function start() {
             if (a in S.cd) S.cd[a as Key] = 0;
             if (a === "F" && squad.active === 0) S.charge = 100;
             // Space as the keyboard has it: Rin jumps; Qingxiao jumps, or plunges from flight (Plunge, plan B2).
-            if(a==="Space")return void (squad.active===0?jump():!S.paused&&!busy()&&!boss.won&&party.input('Space',false,move,false,S.locked));
+            if(a==="Space")return void (squad.active===0?jump():!busy()&&!boss.won&&party.input('Space',false,move,false,S.locked));
             // studio-7: the attack that answers a perfect dodge.
             if (a === "counter") {
               S.counter = 1.6;

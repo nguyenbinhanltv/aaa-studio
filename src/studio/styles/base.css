@@ -20,7 +20,7 @@ body {
 /* One ring for every control, reached by keyboard: 2 px of --ring, 1 px off the edge. */
 #studio :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
 .st-note :is(button, input, select, textarea, canvas, [tabindex]):focus-visible,
-#hud aside button:focus-visible {
+aside button:focus-visible {
   outline: var(--st-focus-width) solid var(--st-focus);
   outline-offset: var(--st-focus-offset);
 }

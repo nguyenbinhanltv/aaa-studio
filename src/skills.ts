@@ -71,7 +71,6 @@ export function skills(ctx: SkillsCtx) {
   } = ctx;
 
   function melee(buffered = false): Result {
-    if (S.paused) return "no";
     // Parry stays a literal timing test: only a live press (never a buffered one) counts.
     if (
       !buffered &&
@@ -140,7 +139,6 @@ export function skills(ctx: SkillsCtx) {
     return S.elapsed / S.duration < Math.min(1, contactPhase(S.state) + 0.02);
   }
   function ability(k: Key): Result {
-    if (S.paused) return "no";
     if (S.state === "Ultimate_Liberation") return "busy";
     // Vặn Giờ: E while Nhật Quỹ's dial still runs fires the rest within 0.5 s, 15% stronger.
     if (k === "E" && S.dial && S.dial.mul === 1) {

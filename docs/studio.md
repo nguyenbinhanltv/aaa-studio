@@ -1,16 +1,16 @@
 # Studio: cách dùng
 
-Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
+Mở `http://localhost:5173/` khi server dev đang chạy (`npm run dev`); `/studio` là cùng trang. Từ Studio v2 G6 không còn game: địa chỉ gốc là Studio, bản build cũng vậy.
 
 ### Skill của tôi
 
-Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/studio?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
+Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
 
 Video nằm ở `assets/studio-skills/`, ngoài Git và bản build. Giữ thư mục này khi dọn máy. Để nhập lại từ các bản xuất trong `work/prism-study`, `work/emberfall`, `work/umbra` và `work/echo13`, chạy `node tools/studio/import-skills.mjs` với FFmpeg. Kiểm tra bằng `node tests/studio-skills.mjs`.
 
-Mở `/studio?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
+Mở `/?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
 
-Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.
+Trang kiểm thử `?qa` là trận đấu trần, không có Studio: không tải mã studio, phím trận đấu dùng tự do, bảng dev cũ hiện bên trái. `?teamQA` mở Studio như mọi trang khác, kèm móc kiểm thử `window.__qingQA`. Các công tắc cũ của game (`story=0`, `story=1`, `intro`, `studio`, `kit=classic`) vẫn mở Studio và không làm gì thêm. Không còn thẻ tạm dừng, bảng hướng dẫn phím của game hay Anim Inspector: Studio có hướng dẫn riêng (**?**) và dòng thời gian.
 
 ## Phím tắt
 
@@ -111,11 +111,11 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - Ba sân dùng chung đầu dò môi trường nướng từ sân Torii (`src/world.ts`): phản chiếu trên lưới và trên thép mang màu Torii. Giữ như vậy để ảnh mốc so được với trước.
   - Ghi chú nhớ sân: ghi chú cũ có `backdrop: "studio"` mở Lưới trung tính nền sáng, `"arena"` mở Đấu trường cũ; ghi chú mới ghi thêm `neutral-grid:dark` hoặc `ink-wash-stage`.
   - Từ console: `__studio.arena()` cho sân, nền, số đèn theo loại, độ sáng từng đèn, số shader program và `warm` (đã biên dịch xong); `__studio.arena("ink-wash-stage")` đổi sân (nhận cả `studio`, `arena`); `__studio.arena.draws()` đếm lệnh vẽ của sân trống. `__studio.backdrop("studio" | "arena")` vẫn chạy.
-- **Âm thanh:** bảng mix âm như trong game. Phím M vẫn tắt tiếng.
+- **Âm thanh:** bảng mix âm (Master, SFX). Phím M hoặc nút loa ở thanh trên (`#mute`, góc phải) tắt tiếng; nút này gắn lúc trang khởi động (`src/core/audio-ui.ts`), nằm ngoài HUD nên vẫn hiện cả khi cutscene làm mờ HUD.
 
 ## Phòng tập (điều khiển trực tiếp)
 
-- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/studio?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
+- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Thanh dưới chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
 - **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp và góc camera lúc trước.

@@ -26,22 +26,22 @@ node tests/golden-eclipse.mjs
 | Test | Covers |
 |---|---|
 | `tests/combat-assets.mjs` | Clip and event names, travel, hit windows, quaternion sides, effect meshes (no build needed) |
-| `tests/smoke.mjs` | The classic kit, dodge, parry, HUD, frame times |
+| `tests/no-game.mjs` | No game left (Studio v2 G6), port 14213, build folder required: `/` and `/studio` show the Studio; the old switches kit=classic, studio, intro, story=1 and story=0 open the same Studio and play no cutscene for 3 s; no `#controls`, `#rematch`, `details#inspector`, title heading or key footer; no request under `/assets/bgm/`; `#mute` in the top bar outside the HUD, muted, still shown while a cutscene item fades the HUD, and a click flips the saved mute; `?qa` loads no Studio code and keeps the old panel |
 | `tests/team.mjs` | Qingxiao, swapping, music and sound loading. Reads the raw export `tools/blender/out/qingxiao-anim.glb` (written by `tools/blender/qingxiao.py`, not in git; a copy is in `assets/raw/shipped/`) |
-| `tests/golden-eclipse.mjs` | Rin04 clips, grip, gameplay actions, Studio and asset requests; the game itself asks for nothing of Rin's and keeps Qingxiao on stage (the name is older than Rin04) |
+| `tests/golden-eclipse.mjs` | Rin04 clips in the Studio (`/studio`), grip and gameplay actions on the `?qa` page, asset requests (the name is older than Rin04) |
 | `tests/cinema.mjs` | The four boss sequences as Studio items (`s:intro`, `s:phase2`, `s:clash`, `s:victory`): played to the last frame, skipped, sought, left; and the fight opening none of them. Takes the build folder as its argument or `DIST` |
 | `tests/studio.mjs` | The studio, about 5 minutes |
 | `tests/studio-lab.mjs` | The studio's Lab drawer: cost per move, rig inspector, motion lab, cancel and hit-stop ticks, shader lab, replay check, the "Phòng tập" button (in and out), every entry starting clean, before/after baselines, the reference video held on the clip's frame and the measurements on the frame (ruler in character heights, coverage and lifetime against that video; fixture `tests/fixtures/studio-ref.webm`); about 10 minutes. Numbers in `<build>/studio-lab.json` |
-| `tests/practice.mjs` | The Phòng tập (Studio v2 G5) on `/studio`: outside captured control the fight keys change nothing (1 2 3 switch the arenas and come back, A1), M and C work and R replays the chosen clip or VFX row (L1); inside it R is the ultimate; entering with a slow, looped row leaves the fighter still and one click attacks; Esc after 5 s of fighting gives back the clip (1 frame) and `__studio.tip()` (0.06 m); 0 model bytes and 0 programs on enter; the chunk under 8 KB and loaded only then; `?practice`. Takes the build folder as its argument or `DIST`; writes `<build>/practice.json` |
+| `tests/practice.mjs` | The Phòng tập (Studio v2 G5): outside captured control the fight keys change nothing (1 2 3 switch the arenas and come back, A1), M and C work and R replays the chosen clip or VFX row (L1); inside it R is the ultimate; entering with a slow, looped row leaves the fighter still and one click attacks; Esc after 5 s of fighting gives back the clip (1 frame) and `__studio.tip()` (0.06 m); against the Tacet chip Rin dodges the red flash perfectly, counters and parries the gold rings (from the old smoke test, G6); 0 model bytes and 0 programs on enter; the chunk under 8 KB and loaded only then; `?practice`. Takes the build folder as its argument or `DIST`; writes `<build>/practice.json` |
 | `tests/vfx-job.mjs` | The VFX job endpoint (`tools/vite-studio-vfx.ts`, Studio v2 V6) on a preview server, port 14243, no browser: unknown tools, characters, moves and flags, `--out` outside `work/vfx-ref/`, a second job while one runs, `capture` under a held `work/.perf-lock` (409 within 1 s, nothing started), `measure` taking and giving back a lock of its own, `audit` and `compare --dry-run` run to the end with their log |
-| `tools/studio/warm-audit.mjs` | The game on a build: each of Qingxiao's moves played once from rest links no shader program (fails on the first that does, with the shader's name); then, report only, Rin's 9 moves on `/?studio&teamQA` |
+| `tools/studio/warm-audit.mjs` | The Phòng tập on a build: each of Qingxiao's 7 moves played once from rest on `/?practice&teamQA&item=qing`, then Rin's 9 moves on `/?practice&teamQA`, links no shader program (fails on any that does, with the shader's name) |
 | `tests/studio-ui.mjs` | The Studio's interface as numbers (Studio v2 L0): region boxes at four window sizes, accessibility counts, DOM mutations and layouts per second while three moves play. Writes `<build>/studio-ui.json`. Part `keys` (L1): the `__studio` version 1 members against `tests/contracts/studio-api-v1.json`, every shown button naming a command (`data-cmd`), M and C from three focus places, one Tab round, Space on a focused button, `#reduceFlash`; writes `<build>/studio-ui-keys.json` |
 | `tests/studio-kit.mjs` | The component kit (Studio v2 L3a, `src/studio/ui/`) on `/studio`, port 14244 (a base build, second argument, on 14245): the kit page is not requested before `__studio.ui.kit()`; with a base build the JS loaded first grows by at most 6 KB gzip; a keyboard check per component (button, field, select, slider, switch, checkbox, toggle group, tabs, tooltip, dialog, alert, sheet, menu, context menu, command, resizable, task bar with Dừng, one store write per frame); the L1 keymap leaves Space, the arrows and Esc inside `.ui-portal` to the component (L3b); axe-core finds no serious or critical problem. Writes `<build>/studio-kit.json` and `<build>/kit.png` |
 | `tests/studio-workshops.mjs` | The test arenas and the four workshops (Studio v2 section 7), port 14271, build folder required. Part `arena` (A1): the lights by type and `renderer.info.programs` stay the same through the keys 1 2 3 1, the three weapons on the stand, the dark ground and the arena buttons; the fill light fades to each arena's level; 1 2 3 do nothing while typing or in the Phòng tập; the old names `studio` and `arena`; a cutscene in the old arena and back; draw calls of the empty grid (4 or fewer) and ink-wash stage (8 or fewer). `BASE=<build>` also compares `w:eclipse` on the stand with an older build (`changed` 0.02 or less). Writes `<build>/studio-workshops.json` and `arena-1.png`, `arena-2.png`, `arena-3.png` |
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 | `tools/studio/manifest.mjs` | Every model's bytes, triangles, joints, blendshapes, clips and textures, against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` (`npm run studio:assets`). `tools/studio/manifest-test.mjs` checks the tool itself |
-| `tools/studio/load-budget.mjs` | Bytes on the wire by type (gzipped text) and the file list each page fetches until it is ready (`/`, which is the game until G6, then `/studio` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`), cold cache, port 14215; against the `load` block of `tools/studio/budgets.json`: a new file, a forbidden one (Rin's on `/` and on `?item=qing`) or bytes over the budget fail. Takes the build folder (required). `--write` puts today's numbers in the block; `--timed [runs]` (not in the gate) gives seconds to first paint and to ready, unthrottled and at 50 Mbps, median of 3, in `<build>/load-budget.json`. `--page <url>` measures one page. Byte mode writes `<build>/load-bytes.json` |
+| `tools/studio/load-budget.mjs` | Bytes on the wire by type (gzipped text) and the file list each page fetches until it is ready (the Studio at `/` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`), cold cache, port 14215; against the `load` block of `tools/studio/budgets.json`: a new file, a forbidden one (Rin's on `?item=qing`) or bytes over the budget fail. Takes the build folder (required). `--write` puts today's numbers in the block; `--timed [runs]` (not in the gate) gives seconds to first paint and to ready, unthrottled and at 50 Mbps, median of 3, in `<build>/load-budget.json`. `--page <url>` measures one page. Byte mode writes `<build>/load-bytes.json` |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/vistas.mjs` (pictures of the arena).
 
@@ -65,14 +65,15 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/v
 
 ## URL switches
 
+`/` is the Studio and `/studio` the same page (Studio v2 G6).
+
 | Switch | Effect |
 |---|---|
+| `?practice` | Opens straight into the Phòng tập, the fight holding the keyboard and mouse |
+| `?item=qing` | Opens on that item (`rin`, `qing`, `suhsin`, `s:intro`, `w:eclipse`, ...); on Qingxiao's own items the page loads nothing of Rin's |
 | `?boss=fox` | Start on the fox |
-| `?rate=0.2` | The whole game in slow motion |
+| `?rate=0.2` | The fight in slow motion |
+| `?qa` | The test hook that steps the frames (`tools/rig-qa.mjs`, the VFX skill's capture script): the bare fight with free keys and the old panel, no Studio code |
+| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` (`fill("forte")`, `opponent("tacet")`, ...), on the Studio (with `?practice` for keys) or with `?qa` |
 
-| `?studio` | Same as `/studio`, developer keys on. Rin is on stage |
-| `?qa` | The test steps the frames (`tools/rig-qa.mjs`). Rin is on stage |
-| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` (`fill("forte")`, `opponent("tacet")`, ...). Rin is on stage |
-| `?practice` | On `/studio`: opens straight into the Phòng tập, the fight holding the keyboard and mouse |
-
-No fight event opens a cutscene any more, so old scripts that still pass story=0 keep working: the game ignores it.
+Old switches still open the Studio and do nothing else, so scripts that pass story=0 (the VFX skill's capture), story=1, intro, studio or kit=classic keep working. Rin is on stage on every page but one opened on Qingxiao's own items.
