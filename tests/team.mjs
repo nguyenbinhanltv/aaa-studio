@@ -180,9 +180,9 @@ const idle = async () => {
 }
 
 try {
-  await page.goto(server.resolvedUrls.local[0] + '?story=0&teamQA')
+  // Studio v2 G6: the fight is the Studio's Phòng tập, entered at once (?practice): keys and mouse go to the fight.
+  await page.goto(server.resolvedUrls.local[0] + '?practice&teamQA')
   await page.waitForSelector('canvas[data-ready]', { timeout: 60000 })
-  await page.click('#qingKit summary')
   await wait(610)
   await page.evaluate(() => {
     window.ms = []
@@ -521,7 +521,8 @@ try {
   }
 
   // 3. Verify the 32-slot combat audio system (procedural SFX, no music) + HUD Audio Mix + Fox Boss (Chase / Colossal / Duel) + Rin Golden Eclipse
-  await page.click('#audioMix summary')
+  // The Audio Mix fold sits in the Studio's "Âm thanh" drawer, folded away while the Phòng tập has the controls.
+  await page.evaluate(() => { document.getElementById('audioMix').open = true })
   await page.evaluate(() => {
     window.__qingQA.setRate(1)
     window.__qingQA.audio.unlock()

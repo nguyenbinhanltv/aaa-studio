@@ -1,13 +1,13 @@
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 const server = await preview({ preview: { host: "127.0.0.1", port: 4186 } });
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch({ channel: "chrome", args: ["--mute-audio"] });
 try {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 768 },
   });
   await page.goto(
-    server.resolvedUrls.local[0] + (process.env.QUERY || "?story=0"),
+    server.resolvedUrls.local[0] + (process.env.QUERY || "?practice"),
   );
   await page.waitForSelector("canvas[data-ready]");
   await page.waitForTimeout(2500);

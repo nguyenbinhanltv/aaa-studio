@@ -9,6 +9,7 @@ const server = await preview({
 });
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
+  args: ["--mute-audio"],
 });
 try {
   const p = await browser.newPage({ viewport: { width: 1440, height: 810 } });
@@ -23,7 +24,7 @@ try {
       if (m.type() === "error") errors.push(m.text());
     }
   });
-  await p.goto(server.resolvedUrls.local[0] + "?story=0");
+  await p.goto(server.resolvedUrls.local[0] + "?practice");
   await p.waitForSelector("canvas[data-ready]", { timeout: 18000 });
   const shot = async (name, ms = 700) => {
     await p.waitForTimeout(ms);

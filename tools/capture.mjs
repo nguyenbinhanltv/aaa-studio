@@ -12,6 +12,7 @@ mkdirSync(out, { recursive: true });
 const server = await preview({ preview: { host: "127.0.0.1", port: 4182 } });
 const browser = await chromium.launch({
   channel: process.env.CHROME_CHANNEL || "chrome",
+  args: ["--mute-audio"],
 });
 try {
   const page = await browser.newPage({
@@ -21,7 +22,7 @@ try {
   page.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await page.goto(
     server.resolvedUrls.local[0] +
-      "?story=0&rate=" +
+      "?practice&rate=" +
       RATE +
       (process.env.QUERY || ""),
   );

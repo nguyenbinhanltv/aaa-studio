@@ -7,6 +7,8 @@
 // canvas.dataset.team, canvas.dataset.scene, __studio.now().name nor __studio.state() (item, position under 0.001 m),
 // R plays the chosen clip or VFX row again (Studio v2 L1) and inside it R is the fighter's ultimate,
 // M flips vesper_audio_mix_v1.muted, C goes through the 3 palettes, #mute stays shown and right;
+// against the Tacet chip Rin dodges the red flash perfectly (Shift), counters (click) and parries the gold rings
+// (click), the checks tests/smoke.mjs made on the old game page (Studio v2 G6);
 // entering loads 0 model bytes and links 0 shader programs; the practice chunk is under 8 KB and not loaded before.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -219,6 +221,30 @@ try {
   report.ultimate = await until(async () => { const n = (await now()).name; return /Billows_Beneath_Heaven/.test(n) && n }, 3000)
   assert(report.ultimate, 'R in the Phòng tập is not the ultimate: ' + (await now()).name)
   await page.click('#studio [data-act="leave"]')
+  await page.waitForFunction(() => !window.__studio.practice.captured)
+
+  // ---- Dodge and parry against the Tacet chip, with Rin (from tests/smoke.mjs, Studio v2 G6) ----
+  // The red flash: Shift is a perfect dodge and a click the counter; the gold rings: a click as they align parries.
+  await choose('rin')
+  await ev(() => window.__studio.practice.enter())
+  await page.waitForFunction(() => window.__studio.practice.captured)
+  await page.click('#studio [data-opponent="tacet"]')
+  const waitText = (sel, txt) => page.waitForFunction(([s, t]) => document.querySelector(s).textContent === t, [sel, txt], { timeout: 8500 })
+  const fightClick = () => page.mouse.click(800, 450)
+  await waitText('#target em', 'DODGE')
+  await wait(590)
+  await page.keyboard.press('Shift')
+  await waitText('#notice', 'Perfect dodge')
+  await wait(240)
+  await fightClick()
+  await waitText('#notice', 'Dodge counter')
+  await waitText('#target em', 'PARRY')
+  const p0 = Date.now()
+  await wait(580)
+  await fightClick()
+  await waitText('#notice', 'Parry')
+  report.dodgeParry = { parryAfterMs: Date.now() - p0 }
+  await page.keyboard.press('Escape')
   await page.waitForFunction(() => !window.__studio.practice.captured)
   await page.close()
 

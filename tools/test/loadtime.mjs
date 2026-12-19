@@ -25,7 +25,7 @@ try {
     let got = 0
     cdp.on('Network.loadingFinished', (e) => { got += e.encodedDataLength })
     const t0 = Date.now()
-    await page.goto(server.resolvedUrls.local[0] + '?story=0', { waitUntil: 'commit' })
+    await page.goto(server.resolvedUrls.local[0] + '?practice', { waitUntil: 'commit' })
     await page.waitForSelector('canvas[data-ready]', { timeout: 300000 })
     times.push((Date.now() - t0) / 1000)
     bytes = got
