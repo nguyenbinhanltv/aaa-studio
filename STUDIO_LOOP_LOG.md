@@ -211,3 +211,11 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Legacy debt:** unchanged; no code touched.
 - **Verified:** `git rev-parse --short game-final` 8da5ef6; `vfx-library-frozen^{commit}` 28ceb0b; `sha256sum` of copies equals the originals; `git status --short public` empty; `git ls-files --eol SESSION-STATE.md` crlf; `node tools/test/docs.mjs` 0 wrong.
 - **Status:** passed.
+
+## Studio v2 · V0: the VFX library reopened on record, baselines (2026-12-19)
+
+- **Files changed:** `.agents/skills/aaa-combat-vfx/references/archive-policy.md` (title "Studio and retained library"; reopened 2026-12-19 at the user's request, Q4; rooms move into the Studio's "Thư viện VFX" in loops V2 to V9; new drift check `git diff -M100% --name-status vfx-library-frozen HEAD -- …/assets/library` allows only `R100` and `D`), `SKILL.md` ("## Frozen Studio" becomes "## Studio and library"), `references/studio.md` (the "Frozen archive" line), `SESSION-STATE.md` (workflow is 22 steps 00–21; reopen recorded on the Studio v2 row).
+- **Baselines** (gate `studio-v0`, build of `7ddecfa` plus no code change): `vite build` 5.65 s; full gate 963 s (15 commands, all passed); `studio-*.js` 94 352 B; `index-*.js` 698 501 B; `three-core-*.js` 246 602 B; `webgl-*.js` 331 189 B; `studio/00gamedevs.html` 35 620 474 B; JS loaded first by `index.html`: `index-*.js`, preloads `three-core-*.js`, `webgl-*.js`.
+- **Legacy debt:** library files unchanged (`git diff --exit-code 28ceb0b -- …/assets/library` empty, 238 files); the offline pages stay until their rooms move.
+- **Verified:** `python …/scripts/test_upgrade.py` 7 tests OK; `node …/scripts/test.mjs` all checks passed; `grep -c "Frozen Studio" …/SKILL.md` 0; `node tools/test/docs.mjs` 0 wrong; full gate green.
+- **Status:** passed.

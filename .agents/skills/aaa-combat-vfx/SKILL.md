@@ -52,6 +52,6 @@ Read the row matching the immediate decision. IDs are capabilities, distinct fro
 - [P6 · 71–80](references/p6-production.md) for assisted authoring, provider selection, licensing and per-operation consent.
 - [P7 · 81–90](references/p7-production.md) for visual comparison, performance, correction and retention. Use [offline diagnostics](references/verification.md) for matched evidence only. The internal rubric never substitutes for user approval.
 
-## Frozen Studio
+## Studio and library
 
-Follow the [archive boundary](references/archive-policy.md). Keep Studio and labs dormant, including when older studies suggest running an editor. Retain the technical library for selective reading. Use the production evidence tools for reviews.
+Follow the [library boundary](references/archive-policy.md). The rooms and reference effects move into the project Studio's "Thư viện VFX" workspace (`STUDIO_PLAN_V2.md`, section 8); until a room has moved, its offline page stays dormant. Retain the technical library for selective reading. Use the production evidence tools for reviews.

@@ -2,7 +2,7 @@
 
 Use [the offline shell](../assets/library/studio.html), [its builder](../assets/library/studio-build.mjs), [the composition editor](../assets/library/prism-lab.mjs) and [reusable modules](../assets/library/prism.mjs). The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
 
-**Frozen archive.** [Production boundaries](archive-policy.md) override all historical build, launch and edit instructions here.
+**Moving into the project Studio.** [The library boundary](archive-policy.md) overrides all historical build, launch and edit instructions here.
 
 ## 61 | Shape language
 
