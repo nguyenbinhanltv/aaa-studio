@@ -32,14 +32,17 @@ const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(so
 const round = (n: number, d = 2) => +n.toFixed(d);
 
 export function studioPerf(scene: T.Scene, pane: HTMLElement) {
-  let device: T.WebGLRenderer | null = null;
+  let device: T.WebGLRenderer | null = null,
+    eye: T.Camera | null = null;
+  // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
+  let watched: { renderer: T.WebGLRenderer | null } | null = null;
   let last = 0;
   const recent: Sample[] = [];
   // The move being measured.
   let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void } | null = null;
   const costs: Cost[] = [];
   const counts = () => {
-    const i = device!.info;
+    const i = (watched?.renderer ?? device!).info;
     return { programs: i.programs?.length ?? 0, geometries: i.memory.geometries, textures: i.memory.textures };
   };
 
@@ -47,6 +50,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   scene.onAfterRender = function (renderer, ...rest) {
     before.call(this, renderer, ...rest);
     device = renderer;
+    eye = rest[1];
+    if (!watched) sample(renderer);
+  };
+  function sample(renderer: T.WebGLRenderer) {
     const now = performance.now();
     const ms = last ? now - last : 0;
     last = now;
@@ -57,7 +64,27 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     recent.push(s);
     if (recent.length > 240) recent.shift();
     if (run) step(s);
-  };
+  }
+  /** Measure the frames of another scene, a room's, drawn by its own renderer; returns the undo. */
+  function watch(room: T.Scene) {
+    const w: { renderer: T.WebGLRenderer | null } = { renderer: null };
+    finish();
+    watched = w;
+    last = 0;
+    recent.length = 0;
+    room.onAfterRender = (renderer) => {
+      w.renderer = renderer;
+      sample(renderer);
+    };
+    return () => {
+      room.onAfterRender = () => {};
+      if (watched !== w) return;
+      finish();
+      watched = null;
+      last = 0;
+      recent.length = 0;
+    };
+  }
 
   function step(s: Sample) {
     const r = run!;
@@ -190,6 +217,11 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   return {
     begin,
     live,
+    /** The renderer of the main pass and the camera of its last frame (src/studio/vfx/player.ts warms with them). */
+    get device() {
+      return device && eye ? { gl: device, camera: eye } : null;
+    },
+    watch,
     /** Every finished record, newest first. */
     get costs() {
       return costs.slice();

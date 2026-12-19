@@ -19,6 +19,7 @@
     "shader": "object",
     "replay": "object",
     "compare": "object",
+    "vfx": "object",
     "lens": "function",
     "tip": "function",
     "view": "function",

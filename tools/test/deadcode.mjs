@@ -2,7 +2,7 @@
 // exported name is imported by no other file and not used in its own. Reads only, writes nothing.
 //   node tools/test/deadcode.mjs
 // A file counts as reached when the bundle from src/main.ts includes it (static and dynamic imports),
-// when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts declaration.
+// when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration.
 import { build } from 'esbuild'
 import ts from 'typescript'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -54,6 +54,7 @@ const result = await build({
   ],
 })
 for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
+for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of src/vfxlib/*.mjs, as .d.ts
 const sources = all.filter((p) => /\.ts$/.test(p))
 for (const p of sources) {
   if (p.endsWith('.d.ts')) reached.add(p)

@@ -34,11 +34,15 @@ fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
 run node tools/test/deadcode.mjs
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in src/vfxlib
+run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, byte for byte, none in the build
 run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
+run node tests/vfx-job.mjs
 for t in smoke team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
 run node tests/studio-ui.mjs "$DIST" baseline
 run node tests/studio-ui.mjs "$DIST" keys
+run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 run node tools/studio/warm-audit.mjs
 finish

@@ -7,7 +7,7 @@ import {
   cue,
   palettes,
 } from "./bloom.mjs";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 export function regalia(map) {
   const group = new T.Group(),
     actor = new T.Group(),

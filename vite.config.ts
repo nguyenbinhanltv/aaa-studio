@@ -1,21 +1,16 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync } from 'node:fs' // studio-1
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
+import { vfxVendor } from './tools/vite-vfx-vendor' // Studio v2 V3: the 98 reference effects, dev and preview only
 import { studioCharakuru } from './tools/vite-charakuru'
+import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 
 // studio-1: /studio is the character studio, the same page in studio mode
 // (src/main.ts reads the path). Served in dev and preview; the build gets a copy
 // at studio/index.html for static hosting.
 function studioRoute(): Plugin {
   let outDir = ''
-  const atlasPage = 'studio/00gamedevs.html'
-  async function atlas() {
-    const builder = resolve('.agents/skills/aaa-combat-vfx/assets/library/gallery-build.mjs')
-    const { gallery } = await import(pathToFileURL(builder).href)
-    return gallery()
-  }
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     const m = req.url?.match(/^\/studio\/?(\?.*)?$/)
     if (m) req.url = '/index.html' + (m[1] ?? '')
@@ -28,19 +23,6 @@ function studioRoute(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(rewrite)
-      server.middlewares.use(async (req, res, next) => {
-        if (req.url?.split('?')[0] !== '/' + atlasPage) return next()
-        try {
-          const page = await atlas()
-          res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          res.end(page)
-        } catch (error) {
-          next(error)
-        }
-      })
-    },
-    async generateBundle() {
-      this.emitFile({ type: 'asset', fileName: atlasPage, source: await atlas() })
     },
     configurePreviewServer(server) {
       server.middlewares.use(rewrite)
@@ -59,6 +41,8 @@ export default defineConfig({
     studioRoute(), // studio-1
     studioNotes(), // studio-3
     studioCharakuru(), // Charakuru, the kit's own app outside this repo
+    vfxVendor(),
+    studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
     {
       name: 'combat-assets',
       apply: 'build',
@@ -71,6 +55,8 @@ export default defineConfig({
   server: {
     watch: { ignored: ['**/work/**', '**/dist/**', '**/exports/**'] },
   },
+  // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
+  optimizeDeps: { entries: ['index.html'], include: ['three/addons/postprocessing/Pass.js'] }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
     rollupOptions: {
@@ -78,6 +64,8 @@ export default defineConfig({
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
           if (id.endsWith('/three/build/three.module.js')) return 'webgl'
+          // Studio v2 V3: the reference effects' import map points at Pass; kept with three so the first files stay the same.
+          if (id.endsWith('/three/examples/jsm/postprocessing/Pass.js')) return 'webgl'
         },
       },
     },

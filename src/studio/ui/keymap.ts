@@ -33,6 +33,8 @@ export function keymap(opts: {
   lists: string;
   /** A card is open (the guide, a note): only `dialog` commands run. */
   dialog(): boolean;
+  /** A native modal of its own is open (the dev skill viewer): every key stays with it, no command runs. */
+  modal?(): boolean;
   /** Where mouse clicks hand the focus back to the stage. */
   shell: HTMLElement;
 }) {
@@ -50,6 +52,10 @@ export function keymap(opts: {
   addEventListener(
     "keydown",
     (e) => {
+      if (opts.modal?.()) {
+        e.stopImmediatePropagation();
+        return;
+      }
       const here = where(),
         open = opts.dialog();
       for (const c of commands.all()) {

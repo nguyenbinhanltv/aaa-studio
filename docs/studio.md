@@ -2,6 +2,12 @@
 
 Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
 
+### Skill của tôi
+
+Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/studio?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
+
+Video nằm ở `assets/studio-skills/`, ngoài Git và bản build. Giữ thư mục này khi dọn máy. Để nhập lại từ các bản xuất trong `work/prism-study`, `work/emberfall`, `work/umbra` và `work/echo13`, chạy `node tools/studio/import-skills.mjs` với FFmpeg. Kiểm tra bằng `node tests/studio-skills.mjs`.
+
 Mở `/studio?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
 
 Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.
@@ -150,3 +156,13 @@ Charakuru 2.0.0 là app làm avatar VRM 1.0 từ một ảnh. Studio chỉ **kh�
 - **Làm lời nhờ cho agent:** app copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit** (`D:\METAGRIT\charakuru`), không phải dự án này, rồi dán. Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig.
 - **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs` so từng file với RELEASE-MANIFEST.json (danh sách sha256) của kit. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`, nên hai file đó hiện là "missing".
 - Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs` kiểm rằng trang web khác mở trong trình duyệt không gọi được endpoint của Charakuru và ghi chú.
+
+## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
+
+`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ vòng V5 và vỏ L4; hôm nay gọi thẳng điểm cuối.
+
+- `POST /__studio/vfx/job` với `{"tool": "audit", "args": [".agents/skills/aaa-combat-vfx/assets/trace.json"]}`: `args` là dòng lệnh của script, dạng mảng chuỗi. Mỗi lúc một job; job thứ hai khi job đầu còn chạy nhận 409.
+- Tham số được kiểm trước khi chạy (sai thì 400): chỉ các cờ script ghi trong phần Usage, không cờ nào hai lần; số được đọc lại thành số; nhân vật và chiêu của `capture` phải là khóa trong `.agents/skills/aaa-combat-vfx/assets/capture.json` (không nhận `--config`, `--port`); đường ghi (`--out`, `--dir` của `compare`) phải nằm dưới `work/vfx-ref/`, đường tương đối tính từ đó; đường đọc phải là file có thật trong dự án.
+- `capture` và `measure` giữ `work/.perf-lock` như `tools/test/locked.sh` (cùng file, nội dung `studio-vfx <pid> <ngày giờ>`), nhưng không chờ: khóa đang có thì trả 409 ngay kèm nội dung khóa và không chạy gì. Xong job chỉ xóa khóa nếu còn là của mình. `compare` và `audit` chạy không khóa.
+- `GET /__studio/vfx/job`: `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` và 200 dòng log cuối.
+- Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`.

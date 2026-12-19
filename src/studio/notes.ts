@@ -24,13 +24,15 @@ export interface Note {
   backdrop?: string;
   palette?: string;
   camera?: unknown;
+  /** The effect source, its frame and its room (src/studio/vfx/player.ts state()). */
+  vfx?: unknown;
   shot?: string;
   /** Offline only: the picture itself. */
   thumb?: string;
   reply?: string;
   history?: { at: string; status: string; text?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "speed" | "backdrop" | "palette" | "camera">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "speed" | "backdrop" | "palette" | "camera" | "vfx">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
