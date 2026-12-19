@@ -420,7 +420,10 @@ export function studioVfx(host: VfxHost) {
       if (shell.room && active.stage === "room" && !fixed)
         raw = active.transport ? (document.hidden ? 0 : real * roomRate) : Math.min(1 / 24, real) * roomRate;
       if (raw > 0) time = (time + raw) % (active.frames / active.fps);
-      draw(Math.min(active.frames - 1, Math.floor(time * active.fps + 1e-6)));
+      const frame = Math.min(active.frames - 1, Math.floor(time * active.fps + 1e-6));
+      // Standing still, a seek between frames (1.34 s is frame 80.4) keeps its picture: flooring it on the next tick
+      // would show another one than the seek drew.
+      if (raw > 0 || shown < 0 || Math.floor(shown + 1e-6) !== frame) draw(frame);
       active.transport?.(time, fixed || document.hidden ? 0 : roomRate);
     },
     /** For the timeline (studio.ts): the own-clip source playing, as the fighter's clip would be. */
