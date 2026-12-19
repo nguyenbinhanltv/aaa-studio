@@ -1,0 +1,140 @@
+// Both the motion tracks and the sword path use the local clock of the full clip.
+import * as T from "three";
+import { combatAudio } from "../../audio/combatAudioEngine";
+import type { Clip } from "../timeline";
+import { create as rose } from "../../../tools/hiyuki-twin/rose.mjs";
+import { create as jade } from "../../../tools/hiyuki-twin/rift.mjs";
+
+const FPS = 60;
+type Part = { name: string; start: number; end: number; label: string };
+type Motion = {
+  clip: Parameters<typeof T.AnimationClip.parse>[0];
+  parts: Part[];
+  hits: number[];
+  arc: number[][][];
+};
+
+async function motion(url: URL): Promise<Motion> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw Error(url.pathname + " " + response.status);
+  const bytes = await response.arrayBuffer();
+  // Some static servers already decompress .gz assets.
+  const data = new Blob([bytes]).stream();
+  return new Response(new Uint8Array(bytes)[0] === 31 ? data.pipeThrough(new DecompressionStream("gzip")) : data).json();
+}
+
+// Reuse each track's underlying samples. Keep the final boundary pose so that
+// interpolation right up to the cut matches the full clip, also at ¼ speed.
+function slice(full: T.AnimationClip, { name, start, end }: Part) {
+  if (name === full.name) return full;
+  const times = full.tracks[0].times.subarray(0, end - start + 1);
+  const tracks = full.tracks.map((track) => {
+    const size = track.getValueSize();
+    const Track = track instanceof T.QuaternionKeyframeTrack ? T.QuaternionKeyframeTrack
+      : track instanceof T.VectorKeyframeTrack ? T.VectorKeyframeTrack : T.NumberKeyframeTrack;
+    return new Track(track.name, times, track.values.subarray(start * size, (end + 1) * size));
+  });
+  return new T.AnimationClip(name, (end - start) / FPS, tracks);
+}
+
+function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: number, top: number) {
+  // The export omits the random UUID. Three caches actions by UUID on the shared mixer.
+  const full = T.AnimationClip.parse({ ...data.clip, uuid: T.MathUtils.generateUUID() });
+  const fx = create(data.arc.map((pair) => pair.map((xyz) => new T.Vector3().fromArray(xyz))));
+  fx.root.name = full.name + "_fx";
+  // Only this move gets a low-key stage. The neutral Studio floor washes out additive trails.
+  const green = create === jade;
+  // Optical flares extend below the sword. The ground must not slice a billboard in half.
+  fx.root.traverse((object) => {
+    if (object instanceof T.Mesh && object.material.uniforms?.rays) object.material.depthTest = false;
+  });
+  const floor = new T.Mesh(new T.PlaneGeometry(90, 90), new T.MeshStandardMaterial({
+    color: green ? 0x242c36 : 0x26232b, metalness: 0.23, roughness: 0.72, fog: false,
+  }));
+  floor.material.onBeforeCompile = (s) => {
+    s.vertexShader = "varying vec2 floorPos;\n" + s.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n floorPos=position.xy;");
+    s.fragmentShader = "varying vec2 floorPos;\n" + s.fragmentShader.replace("#include <opaque_fragment>", `
+      vec2 p = mat2(.955,.296,-.296,.955)*floorPos*1.55;
+      float noise = fract(sin(dot(floor(p*134.), vec2(45.12,27.63)))*21453.);
+      float tile = mod(floor(p.x)+floor(p.y),2.);
+      outgoingLight *= (.06 + .93*exp(-.024*dot(floorPos,floorPos))) * (${green ? ".85+.13*noise" : ".52+.33*tile+.09*noise"});
+      #include <opaque_fragment>`);
+  };
+  floor.material.customProgramCacheKey = () => full.name;
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  const backdrop = new T.Mesh(new T.SphereGeometry(42, 24, 12),
+    new T.MeshBasicMaterial({ side: T.BackSide, color: 0x090c15, fog: false }));
+  fx.root.add(floor, backdrop);
+  const elevation = green ? 0.50 : 0.33;
+  const sound = new Audio(url.href);
+  sound.preload = "auto";
+  sound.preservesPitch = true;
+  let connected = false;
+  let failed = false;
+  // Space out the numbered headings on narrow timelines. Individual hits and all
+  // chapters remain available through the orange hit marks and the clip list.
+  const beats = green ? [1, 2, 5, 7, 8, 10, 11] : [1, 2, 8, 9, 11, 12];
+  const parts = data.parts.map((part, index) => {
+    const { start, end, name, label } = part;
+    const info: Clip = {
+      name, fps: FPS, dur: (end - start) / FPS,
+      label: index ? name + " · " + label : label,
+      group: index ? data.parts[0].label : "Kiếm",
+      hits: data.hits.filter((f) => f >= start && f < end).map((f) => (f - start) / FPS),
+      phases: index ? undefined : beats.map((i) => [data.parts[i].start / FPS, data.parts[i].label]),
+    };
+    return { info, start, clip: slice(full, part) };
+  });
+  function stop() {
+    sound.pause();
+    fx.root.removeFromParent();
+  }
+  function show(body: T.Group) {
+    body.add(fx.root);
+    combatAudio.unlock();
+    if (!connected) {
+      combatAudio.attachStudioAudio(sound);
+      connected = true;
+    }
+    failed = false;
+  }
+  function update(frame: number, rate: number) {
+    fx.seek(Math.min(frame, data.arc.length - 1.001), true);
+    // Stop for scrubs and background tabs. Resume from the pose, never from a queued cue.
+    if (!rate || document.hidden || failed || combatAudio.isMuted) {
+      if (!sound.paused) sound.pause();
+      return;
+    }
+    const time = frame / FPS;
+    if (sound.playbackRate !== rate) sound.playbackRate = rate;
+    if (sound.paused || (!sound.seeking && Math.abs(sound.currentTime - time) > 0.09)) sound.currentTime = time;
+    if (sound.paused) void sound.play().catch((error) => {
+      if (error.name !== "AbortError") {
+        failed = true;
+        console.warn("HIYUKI " + full.name, error);
+      }
+    });
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sound.pause(); });
+  return { parts, shift, width, top, elevation, show, update, stop };
+}
+
+export async function twinSkills() {
+  const loaded = await Promise.allSettled([
+    motion(new URL("./unity.json.gz", import.meta.url)).then((data) =>
+      kit(data, new URL("./unity.mp3", import.meta.url), rose, -1.0, 7.1, 2.2)),
+    motion(new URL("./jade.json.gz", import.meta.url)).then((data) =>
+      kit(data, new URL("./jade.mp3", import.meta.url), jade, 0, 8.8, 2.35)),
+  ]);
+  const kits = loaded.flatMap((entry) => {
+    if (entry.status === "fulfilled") return [entry.value];
+    console.warn("HIYUKI: cannot load katana motion", entry.reason);
+    return [];
+  });
+  // Put both complete moves next to Iai. Chapters follow in their source order.
+  const entries = kits.flatMap((move) => move.parts.map((p) => ({ ...p, move })));
+  entries.sort((a, b) => Number(!!b.info.phases) - Number(!!a.info.phases));
+  return new Map(entries.map((entry) => [entry.info.name, entry]));
+}
