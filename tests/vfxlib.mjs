@@ -1,5 +1,5 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2): still byte for byte the sealed library, each with its type
-// file, and what can run without a browser still does. No browser, no server.
+// The library modules moved into src/vfxlib/ (Studio v2 V2, V7): still byte for byte the sealed library, each with its
+// type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -102,7 +102,181 @@ const post = cinematic()
 const target = { width: 2, height: 1, texture: null }
 assert.throws(() => post.render({ getRenderTarget: () => target }, target, 0, -1, new T.Vector2()), /feedback/, 'the final pass reads its own target')
 post.dispose()
+
+// ---- Lục thức (V7): 14 spells in six families; a cast is a pure function of its seconds
+const { packs, spells, cast } = await load('arts')
+assert.equal(packs.length, 6, 'six families')
+assert.equal(Object.keys(spells).length, 14, '14 spells')
+for (const [id, [name, color, contact, duration, initial]] of Object.entries(spells)) {
+  assert(typeof name === 'string' && Number.isInteger(color), id)
+  assert(0 < initial && initial < duration && 0 < contact && contact < duration, id + ': its moments are out of order')
+  const c = cast(id, tex)
+  assert.equal(c.contact, contact)
+  assert.equal(c.duration, duration)
+  assert(!c.group.visible, id + ' shows before its first seek')
+  // Idle, end and a cancel before the contact show nothing (the lab's "exit" check).
+  for (const [t, state] of [[0, {}], [duration, {}], [contact, { cancelAt: contact * 0.72 }]]) {
+    assert.equal(c.seek(t, state), 0)
+    assert(!c.group.visible, `${id} shows at ${t} s ${JSON.stringify(state)}`)
+  }
+  // The same seconds give the same pose, whatever was shown in between.
+  const pose = () => { const m = []; c.group.traverse((o) => { o.updateMatrix(); m.push(...o.matrix.elements, +o.visible); if (o.isInstancedMesh) m.push(...o.instanceMatrix.array) }); return m }
+  const push = c.seek(initial, { confirmed: true })
+  const first = pose()
+  c.seek(contact + 0.04, { confirmed: true })
+  const struck = pose()
+  c.seek(contact + 0.04, { confirmed: false })
+  assert.notDeepEqual(pose(), struck, id + ': a confirmed hit poses like a miss')
+  assert.equal(c.seek(initial, { confirmed: true }), push)
+  assert.deepEqual(pose(), first, id + ': the designed pose differs the second time')
+  assert(c.group.visible)
+  // Only the two finishers direct the camera.
+  assert.equal(push > 0, id === 'dawn' || id === 'fall', id + ': camera weight ' + push)
+  c.dispose()
+  assert.throws(() => c.seek(initial), /Invalid cast seek/)
+}
+assert.throws(() => cast('cut', tex).seek(NaN), /Invalid cast seek/)
 tex.dispose()
 
-// duel.mjs and eclipse-fx.mjs draw canvas textures: they need a browser (tests/studio-vfx.mjs, part room).
+// ---- Nét chém (V7): four inks; the swing is a pure function of its milliseconds (contact at 300, a cancel holds at 210)
+const { brushes, paintBrush, paintAtlas } = await load('brushes')
+assert.deepEqual(brushes, ['silk', 'quill', 'flame', 'shard'])
+assert.throws(() => paintBrush('ink'), /Unknown brush/)
+assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
+{
+  const { swing } = await load('brush-fx')
+  const maps = Object.fromEntries([...brushes, 'cuts', 'rings'].map((n) => [n, new T.Texture()]))
+  const s = swing({ maps })
+  const [main, echo1, echo2, cuts, rings, sparks] = s.group.children
+  const u = (o) => o.material.uniforms
+  const hit = { confirmed: true }
+  const pose = () => [...s.group.children.flatMap((o) => [+o.visible, ...Object.values(o.material.uniforms ?? {}).map((x) => (typeof x.value === 'number' ? x.value : 0))]), ...sparks.instanceMatrix.array]
+  const struck = s.seek(382, hit)
+  assert.deepEqual([struck.hit, struck.frame], [true, 2])
+  assert(cuts.visible && rings.visible && sparks.visible && main.visible && echo1.visible && echo2.visible, 'a hit at 382 ms shows every part')
+  assert.equal(u(cuts).frame.value, 2)
+  const first = pose()
+  // The eight drawings, at the lab's moments and at the room's frames (60 a second); nothing after the eighth.
+  for (let i = 0; i < 8; i++) {
+    assert.equal(s.seek(301 + (i * 1000) / 30, hit).frame, i, 'drawing ' + i + ' at the lab moment')
+    assert.equal(s.seek(((19 + 2 * i) / 60) * 1000, hit).frame, i, 'drawing ' + i + ' at the room frame')
+  }
+  assert.equal(s.seek(300 + 8 * 34, hit).frame, -1)
+  assert(!cuts.visible && !rings.visible)
+  // A miss: the swing, no impact. A cancel: held at 210 ms and gone by 280.
+  const miss = s.seek(382)
+  assert.deepEqual(miss, { hit: false, frame: -1, kick: 0 })
+  assert(main.visible && !cuts.visible && !sparks.visible)
+  const stopped = { confirmed: true, cancelled: true }
+  s.seek(210, stopped)
+  const held = u(main).progress.value
+  assert(main.visible && held > 0)
+  s.seek(250, stopped)
+  assert.equal(u(main).progress.value, held, 'a cancelled swing moves after 210 ms')
+  assert.deepEqual(s.seek(382, stopped), { hit: false, frame: -1, kick: 0 })
+  assert(!main.visible && !echo1.visible && !echo2.visible, 'a cancelled swing still shows at 382 ms')
+  // The lab's switches.
+  s.seek(382, { ...hit, echo: false })
+  assert(main.visible && !echo1.visible && !echo2.visible, 'echo off')
+  assert.equal(s.seek(382, { ...hit, burst: false }).frame, -1)
+  assert(!cuts.visible && !rings.visible && !sparks.visible, 'burst off')
+  s.seek(300, hit)
+  const contact = u(echo2).progress.value
+  s.seek(348, hit)
+  assert.equal(u(echo2).progress.value, contact, 'the swing does not hold for 48 ms on a hit')
+  s.seek(348, { ...hit, freeze: false })
+  assert(u(echo2).progress.value > contact, 'freeze off')
+  assert(Math.abs(s.seek(317, hit).kick) > 0.02, 'no camera kick after the contact')
+  s.seek(382, { ...hit, brush: 'flame' })
+  for (const arc of [main, echo1, echo2]) assert.equal(u(arc).ink.value, maps.flame)
+  for (const bad of ['ink', 'cuts', 'rings']) assert.throws(() => s.seek(0, { brush: bad }), /Unknown brush/)
+  // The same milliseconds give the same pose, whatever was shown in between.
+  s.seek(382, hit)
+  assert.deepEqual(pose(), first, 'the swing at 382 ms differs the second time')
+  const parent = new T.Group().add(s.group)
+  s.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the swing in its parent')
+}
+
+// ---- Thiên Lôi (V7): the pure half of the library's tempest-test.mjs, then ultimate()'s layers and switches
+{
+  const { flow, lightning, ripple, sigil, direct, ultimate } = await load('tempest')
+  const bolt = lightning(), p = flow(12), pass = ripple(), cam = new T.PerspectiveCamera(), ring = sigil()
+  p.seek(1.3)
+  const copy = p.instanceMatrix.array.slice()
+  p.seek(0.4)
+  p.seek(1.3)
+  assert.deepEqual(p.instanceMatrix.array, copy, 'the flow at 1.3 s differs the second time')
+  bolt.seek(1.3, false)
+  assert(!bolt.visible, 'the return stroke shows on a miss')
+  bolt.seek(1.3, true)
+  assert(bolt.visible)
+  bolt.seek(1, false)
+  assert(bolt.visible, 'the leader does not show before the contact')
+  ring.seek(1.3, false)
+  assert.equal(ring.material.uniforms.hit.value, 0)
+  ring.seek(1.3, true)
+  assert.equal(ring.material.uniforms.hit.value, 1)
+  direct(cam, 1.3, 2)
+  pass.seek(1.3, cam, new T.Vector3())
+  assert(pass.enabled, 'the ripple is off with its anchor on screen')
+  pass.seek(1.3, cam, new T.Vector3(200, 0, 0))
+  assert(!pass.enabled, 'the ripple runs with its anchor off screen')
+  pass.seek(1, cam, new T.Vector3())
+  assert(!pass.enabled, 'the ripple runs before the contact')
+  pass.dispose()
+  const fx = ultimate({ count: 12 })
+  const [halo, particles, strike, ground] = fx.group.children
+  const shot = { hit: true, controlCamera: true }
+  fx.seek(1.36, cam, 16 / 9, shot)
+  assert(fx.pass.enabled && halo.visible && particles.visible && strike.visible && ground.visible, 'a hit at 1.36 s shows every part')
+  assert(cam.fov < 37 && cam.aspect === 16 / 9, 'the shot does not push in')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, layers: [false, false, false, false, false] })
+  assert(!fx.pass.enabled && !halo.visible && !particles.visible && !strike.visible && !ground.visible, 'a layer shows when switched off')
+  assert.equal(cam.fov, 37, 'the shot moves the camera with its layer off')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, hit: false })
+  assert(!fx.pass.enabled && !strike.visible, 'a miss still strikes')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, motion: false })
+  assert(!fx.pass.enabled && strike.visible && particles.visible, 'reduced motion: the ripple runs, or the bolt stops')
+  assert.deepEqual([cam.fov, halo.rotation.z], [37, 0], 'reduced motion: the camera or the halo moves')
+  const parent = new T.Group().add(fx.group)
+  fx.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
+}
+
+// ---- Tứ Linh (V7): the pure half of the library's bloom-test.mjs, then regalia()'s layers and its shot
+{
+  const { palettes, fracture, cue } = await load('bloom')
+  const { regalia } = await load('bloom-stage')
+  assert.deepEqual(Object.keys(palettes), ['fire', 'water', 'ice', 'wind'])
+  const debris = fracture()
+  debris.seek(0, false)
+  const first = debris.instanceMatrix.array.slice()
+  debris.seek(0.32, false)
+  assert.deepEqual(debris.instanceMatrix.array, first, 'the stones move on a miss')
+  debris.seek(0.32, true)
+  assert.notDeepEqual(debris.instanceMatrix.array, first, 'the stones stay on a hit')
+  debris.seek(0, false)
+  assert.deepEqual(debris.instanceMatrix.array, first, 'the stones do not come back')
+  assert.equal(cue(1.4, false).burst, 0)
+  assert(cue(1.4, true).burst > 0)
+  const fx = regalia(new T.Texture())
+  const cam = new T.PerspectiveCamera()
+  assert.deepEqual(fx.seek(1.4, { camera: cam, aspect: 2, hit: true }), cue(1.4, true))
+  assert(fx.pass.enabled && cam.fov < 36 && cam.aspect === 2, 'the shot does not push in, or the grade is off')
+  fx.seek(1.4, { camera: cam, aspect: 2, hit: true, layers: [true, true, true, true, true, false, false] })
+  assert(!fx.pass.enabled, 'the grade runs with its layer off')
+  assert.equal(cam.fov, 36, 'the shot moves the camera with its layer off')
+  fx.seek(1.4, { camera: cam, aspect: 2, hit: true, motion: false })
+  assert.equal(cam.fov, 36, 'the shot moves a fixed camera')
+  const pose = cam.position.toArray()
+  fx.seek(1.4) // the library's default: a miss, and the host keeps its camera
+  assert.deepEqual(cam.position.toArray(), pose)
+  const parent = new T.Group().add(fx.group)
+  fx.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
+}
+
+// duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
+// (tests/studio-vfx.mjs, part room). The rooms of V7 are checked there too, one part each.
 console.log('vfxlib passed')

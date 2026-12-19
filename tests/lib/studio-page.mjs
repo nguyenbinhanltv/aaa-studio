@@ -83,7 +83,8 @@ export async function mutations(page) {
  *  when a room opens; `vendor`: the reference effects served raw (tools/vite-vfx-vendor.ts); `studio`: the Studio's
  *  own chunks, which the ?qa page must never load. A loop that adds library paths adds its pattern here. */
 export const ASKS = {
-  library: [/\/assets\/(library|rooms)-[^/]+\.js$/],
+  // library and rooms since V2; the four rooms of V7, each a chunk, with the paint pad and the stage adapter they share
+  library: [/\/assets\/(library|rooms|arts|bloom|brush|paintpad|stage|tempest)-[^/]+\.js$/],
   vendor: [/^\/(vfx-)?vendor\//],
   studio: [/\/assets\/studio-[^/]+\.(js|css)$/],
 }
