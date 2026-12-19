@@ -31,3 +31,19 @@ node tools/hiyuki-iai/expression-export.mjs
 ```
 
 Each segment lasts 64 frames at 30 fps. The front and oblique sheets sample local frame 26 except for joy (37) and relief (21). The silent movie includes the full onset and release. The control sheet includes mixed poses with the two strongest vowels from Iai. Speech reduces the contribution of the emotional mouth shapes. The exporter checks neutral recovery against the unposed face at a fixed camera angle.
+
+## P2.2 · Idle C
+
+The preview samples the 368-frame idle from the same GLB and the approved P2.1 C expressions. It retains the original lateral step and the sheathed katana. The isolated layer drives breath, gaze, blinks, forefoot contact and loop closure. The sole indices in idle.mjs and idle-audit.mjs are specific to the model hash above. Recheck them after a topology change.
+
+```powershell
+$q = 'work/hiyuki-katana/idle-p2'
+node tools/hiyuki-iai/idle-shots.mjs
+node tools/hiyuki-iai/idle-audit.mjs
+foreach ($job in 'check','movie','stance') {
+  node tools/hiyuki-iai/capture.mjs "$q/$job.json" "$q/C"
+}
+node tools/hiyuki-iai/idle-export.mjs
+```
+
+The full loop uses 736 samples at 60 fps. The 15 fps replay shows the last and first 1.5 seconds at quarter speed. The side view uses 30 fps. The contact log reports distances in millimetres, with half-frame samples in 30 Hz source time. All material stays outside the game.
