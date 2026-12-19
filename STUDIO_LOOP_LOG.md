@@ -197,3 +197,17 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Changed:** `src/main.ts`: twelve `studioX` variables became one object, `studioCtl`, documented field by field; the fight's frame calls `studioBefore(raw)`, `studioTick(real)`, `studioHold(dt)` and `studioHide()`, defined beside it, where it held four inline blocks. No behaviour change intended.
 - **Verified:** the full gate (`tools/test/suite.sh`) on `work/studio-gate`: all passed. tsc, docs, deadcode clean.
 - **Status:** passed.
+
+## Studio v2 · P0: decisions, recovery points, coordination (2026-12-19)
+
+- **Decisions:** the user answered "Theo đề xuất" to all seven questions of `STUDIO_PLAN_V2.md` section 9. Q1 keep the four cutscenes as Studio items, drop the story triggers. Q2 remove music, delete the four OGG files in `public/assets/bgm`. Q3 delete Suhsin phase two. Q4 lift the VFX library freeze on record. Q5 third-party effects in local builds only. Q6 the main.ts carve and file moves wait for quiet windows the user names: **no window named yet, so G7, G8 and G10 are blocked**. Q7 `frontend-design` and `Design` plugins, enabled by the user.
+- **Recovery points:** tag `game-final` at `8da5ef6`; tag `vfx-library-frozen` at `28ceb0b`; models copied to `assets/raw/shipped/game-final-2026-12-19/` (ignored by `/assets/`), SHA-256 equal to the originals:
+  - `Rin04.glb` 34 230 096 B `3ba28cfd…0751`
+  - `qingxiao-frostblade.glb` 32 826 608 B `4f4cc814…ab03`
+  - `qingxiao.glb` 2 132 312 B `fdcdfc8f…64d8`
+  - `dist/` (built 2026-12-18 15:25) is the last game build; not rebuilt.
+- **Scripts outside git that use switches G1, G5, G6 retire:** 25 lines `story=0`, 17 `teamQA`, 6 `kit=classic`, 4 `hp=`, 2 `vib=`, in 22 files of `work/kit/` (fly-*, qx*, swarm*, shots, modes, freelook, cleanup-load) and 4 of `work/rin-kit04/game/` (dbg, dbg2, film7, fit7). `story=0`, `teamQA`, `hp=`, `vib=` stay accepted (plan R6); `kit=classic` is already ignored and G1 removes its last test.
+- **Files changed:** `SESSION-STATE.md` (rows Rin and Chế độ cũ superseded, row Studio v2, coordination note in section 3), this log.
+- **Legacy debt:** unchanged; no code touched.
+- **Verified:** `git rev-parse --short game-final` 8da5ef6; `vfx-library-frozen^{commit}` 28ceb0b; `sha256sum` of copies equals the originals; `git status --short public` empty; `git ls-files --eol SESSION-STATE.md` crlf; `node tools/test/docs.mjs` 0 wrong.
+- **Status:** passed.
