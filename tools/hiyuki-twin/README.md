@@ -24,6 +24,14 @@ Trong **analysis/**, frames.csv ghép từng khung của góc đối chiếu v�
 
 checks.txt ghi kiểm tra GLB, độ trượt chân, khoảng cách với đầu và sai lệch giữa clip liền và đoạn con. playback.log kiểm tra trạng thái hai bộ hiệu ứng đồng thời khi tua, ngắt và lặp ở 30, 60 và 120 Hz. perf.json đo thời gian dựng một cảnh độc lập 1080p bằng Chrome headless trên máy xuất, đơn vị ms. Chưa đo trong Studio hoặc khi có logic va chạm của game.
 
+## Trong Studio
+
+Vào **Hoạt ảnh**, chọn **HIYUKI**, mở nhóm **Kiếm**. Hai clip liền nằm ngay dưới Iai. Cuộn tiếp để xem U01–U12 và J01–J11. Tua hoặc bấm mốc trên thanh thời gian để xem một tư thế. Hai clip dùng 60 hình/giây. Có thể xoay, thu phóng, giảm tốc và lặp. Bật tiếng ở thanh trên để nghe cả hiệu ứng và lời thoại qua kênh SFX.
+
+Studio dùng trực tiếp rig HIYUKI hiện có. Mỗi bộ dùng một tệp chuyển động nén, một bản phối MP3 từ mix.wav và cùng mã VFX với trình xem. Ở góc toàn thân, máy quay được nâng lên để thấy các vệt sáng trên sàn tối. Đổi sang clip khác sẽ khôi phục sân cũ. Studio cần tệp nhân vật cục bộ như trước.
+
+Sau khi thay đổi chuyển động hoặc bản phối, chạy `node tools/hiyuki-twin/studio.mjs` từ gốc repo để cập nhật dữ liệu trong src/studio/hiyuki-twin. Chạy `node tests/hiyuki-twin.mjs` để kiểm tra trên máy chủ dev tạm hoặc truyền thêm đường dẫn thư mục build để kiểm tra bản đóng gói.
+
 ## Dựng lại trong repo
 
 Mã nằm tại tools/hiyuki-twin. Bản sao trong source/ giữ cấu trúc tools/ tương ứng. Cần các gói Node của repo, Chrome, FFmpeg có NVENC và ffprobe, môi trường mocap có MediaPipe, OpenCV, NumPy, SciPy và D:/METAGRIT/.venvs/pose_landmarker_heavy.task. Dùng các tệp HIYUKI.glb, katana.glb, saya.glb trong public/assets/hiyuki. Bật AivisSpeech cục bộ có Kohaku và dùng môi trường Python của cầu MCP.
