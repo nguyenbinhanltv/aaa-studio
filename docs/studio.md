@@ -2,6 +2,12 @@
 
 Mở `http://localhost:5173/studio` khi server dev đang chạy (`npm run dev`). Bản build cũng có sẵn ở `/studio`.
 
+### Skill của tôi
+
+Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/studio?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
+
+Video nằm ở `assets/studio-skills/`, ngoài Git và bản build. Giữ thư mục này khi dọn máy. Để nhập lại từ các bản xuất trong `work/prism-study`, `work/emberfall`, `work/umbra` và `work/echo13`, chạy `node tools/studio/import-skills.mjs` với FFmpeg. Kiểm tra bằng `node tests/studio-skills.mjs`.
+
 Mở `/studio?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc với riêng Qingxiao: trang không tải model và hiệu ứng của Rin (khoảng 56 MB thay vì 108 MB). Chọn một mục cần Rin, trang tự mở lại có Rin ở mục đó.
 
 Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA` vẫn bật bảng dev như cũ.

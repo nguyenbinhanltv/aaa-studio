@@ -24,6 +24,7 @@ import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
 import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
+import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
 
@@ -270,6 +271,7 @@ export function mount(host: StudioHost) {
   host.view(frame, each);
 
   // ---- Guide and keys -------------------------------------------------------
+  const skills = import.meta.env.DEV ? skillViewer(host.rate) : null;
   const guide = studioGuide();
   const helpButton = document.getElementById("help") as HTMLButtonElement;
   helpButton.title = "Hướng dẫn studio (?)";
@@ -279,6 +281,10 @@ export function mount(host: StudioHost) {
   addEventListener(
     "keydown",
     (e) => {
+      if (skills?.open) {
+        e.stopImmediatePropagation();
+        return;
+      }
       const t = e.target as HTMLElement | null,
         typing = t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && (t as HTMLInputElement).type === "text"),
         take = () => {
@@ -336,7 +342,8 @@ export function mount(host: StudioHost) {
   title.append(el("i", "st-mark"), titleName, titleSub);
 
   // Charakuru (dev server only): a row of its own, not a stage item.
-  const tree = itemTree(CHARAKURU_ROW ? [...ITEMS, CHARAKURU_ROW] : ITEMS, (id) => {
+  const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
+    if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
     tool.show();
     tree.select(id);
@@ -422,6 +429,11 @@ export function mount(host: StudioHost) {
   atlas.title = "Mở thư viện VFX 00GameDevs trong tab riêng";
   atlas.onclick = () => window.open("/studio/00gamedevs.html", "_blank", "noopener");
   fxHead.append(again, target, atlas);
+  if (skills) {
+    const mine = el("button", "", "Skill của tôi");
+    mine.onclick = () => skills.show();
+    fxHead.prepend(mine);
+  }
   fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
   const backdrop = el("div", "chips st-backdrop");
@@ -1029,6 +1041,7 @@ export function mount(host: StudioHost) {
   const first = new URLSearchParams(location.search).get("item") as ItemId | null;
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0]);
   if (new URLSearchParams(location.search).has("practice")) void practiceApi.enter();
+  else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
   // For tests and tools.
   Object.assign(window, {
     __studio: {
