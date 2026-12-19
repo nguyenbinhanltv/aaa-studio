@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
-const dir = 'work/hiyuki-water/r1/',
+const dir = 'work/hiyuki-water/r2/',
   src = 'tools/hiyuki-water/'
 const license = readFileSync('node_modules/three/LICENSE', 'utf8')
 const [mode = 'test', view = 'cinema', width = '1280'] = process.argv.slice(2)
@@ -16,7 +16,7 @@ canvas,#original{width:calc(var(--panel)*16/9);height:var(--panel);object-fit:co
 aside{display:none}header{position:absolute;top:2vh;display:flex;justify-content:space-between;width:calc(3.55 * var(--panel));color:#a0e4ff;letter-spacing:.1em;font-weight:600}
 nav{bottom:3%;justify-content:center}
 @media(max-height:640px){body{--panel:min(27.8vw,62vh)}nav{gap:5px;font-size:12px}}
-</style><header><span>VIDEO GỐC</span><span>← &nbsp; Từng khung &nbsp; →</span><span>HIYUKI / WATER</span></header><img id="original" alt="Video gốc"><script>window.pairs=${readFileSync(dir + 'review.json', 'utf8')}</script>`
+</style><header><span>VIDEO GỐC</span><span>← &nbsp; Từng khung &nbsp; →</span><span>HIYUKI / WATER R2</span></header><img id="original" alt="Video gốc"><script>window.pairs=${readFileSync(dir + 'review.json', 'utf8')}</script>`
   : ''
 const js = (
   await build({ entryPoints: [src + 'viewer.mjs'], bundle: true, minify: true, format: 'iife', write: false })
@@ -24,10 +24,10 @@ const js = (
 function url(name, type) {
   return 'data:' + type + ';base64,' + readFileSync(name).toString('base64')
 }
-const mix = 'work/hiyuki-water/r1/audio/'
+const mix = 'work/hiyuki-water/r2/audio/'
 writeFileSync(
   file,
-  `<!DOCTYPE html><!-- Three.js\n${license} --><html lang="vi"><meta charset="utf-8"><title>Hiyuki · Thủy Trảm</title>
+  `<!DOCTYPE html><!-- Three.js\n${license} --><html lang="vi"><meta charset="utf-8"><title>Hiyuki · Thủy Trảm R2</title>
 <style>
 body{margin:0;background:#101626;color:white;font:15px system-ui}canvas{height:100vh;width:100vw;display:block}aside{position:fixed;top:6%;left:4%;letter-spacing:.24em;font:500 17px system-ui}strong{display:block;font:italic 32px Georgia;letter-spacing:.02em}
 nav{position:fixed;left:4%;width:92%;bottom:4%;display:flex;gap:14px;align-items:center;flex-wrap:wrap}button,select{border:1px solid #8092b655;color:white;border-radius:7px;background:#0c1326ce;font:inherit;padding:9px 13px;cursor:pointer}#play{background:#a0e4ff;color:#081732;min-width:105px}input{accent-color:#9ae1ff;cursor:pointer}input[type=range]{flex-basis:100%;margin:0}#counter{font:16px monospace;color:#a0e4ff}

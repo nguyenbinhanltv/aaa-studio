@@ -7,7 +7,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parents[1] / 'work/hiyuki-water/r1'
+OUT = HERE.parents[1] / 'work/hiyuki-water/r2'
 LINES = [
     ('imbue', '水よ、刃となれ。', 'Nước ơi, hãy hóa thành lưỡi kiếm.', 120, 271, 1.04),
     ('rush', '斬り裂け！', 'Chém xuyên!', 450, 501, 1.14),

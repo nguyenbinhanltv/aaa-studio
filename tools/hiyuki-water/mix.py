@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 
-root = Path('work/hiyuki-water/r1')
+root = Path('work/hiyuki-water/r2')
 audio = root/'audio'
 audio.mkdir(exist_ok=True)
 sr=48000

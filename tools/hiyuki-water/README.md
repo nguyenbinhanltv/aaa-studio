@@ -1,10 +1,20 @@
-# Hiyuki · Thủy Trảm R1
+# Hiyuki · Thủy Trảm R2
 
 18 giây đầu của Water Slash (sWmOa9It3bs), 60 hình/giây. Bộ này chạy độc lập, giữ nguyên bản Lightning và Studio.
 
+## Những đoạn nên xem ở tốc độ 0,25×
+
+- F295–342. Đổi trục vai, nâng gối, xoay cổ tay rồi quét thấp trước khi kéo nước lên phía trái.
+- F515–560. Nối đường nước chữ S qua hai lượt lướt. Ánh chớp dẫn trước va chạm ở F527 và F551.
+- F576–636. Gập một gối, ngả lưng, giữ đầu kiếm chếch xuống trái. Ba dòng nước tụ về chuôi và lóe sáng ở F609.
+- F637–715. Xoay qua tư thế ngược, cuốn hai vòng nước theo hai nhịp. Nước chạm sàn F653. Kiếm quét sang trái F656. Cột nước dựng lên rồi tách thành giọt và hơi.
+- F865–960. Hạ cổ tay theo đường vòng, đưa kiếm ngang tầm mắt, lật lưỡi kiếm và trả về thế nghỉ.
+
+Giữ các đường tiếng và giọng của R1. Góc gốc dùng các điểm đo từ video 1280 × 720 để tính vị trí camera. Cột r2_bright_error trong frames.csv đo tổng chênh lệch tuyệt đối giữa hai mặt nạ vùng sáng (kênh lục trên 173, ảnh 288 × 162, làm mờ Gaussian). Cột r1_bright_error chỉ có khi còn bản R1. Chỉ số chịu ảnh hưởng của trang phục và ánh sáng. Độ sâu, các đoạn mờ do vận tốc và hướng lưỡi kiếm lúc bị che là ước tính. Hạt nước thủ tục có đường viền rõ hơn nguồn.
+
 ## Xem và nghe
 
-- Mở cinema.mp4 để xem cả cảnh với giọng Kohaku. Water-SFX.mp4 giữ nguyên hình và bỏ thoại. side.mp4 là bản cận cảnh không có nước và đối thủ.
+- Mở cinema.mp4 để xem cả cảnh với giọng Kohaku. profile.mp4 dùng góc gần với video gốc. Water-SFX.mp4 giữ nguyên hình và bỏ thoại. side.mp4 là bản cận cảnh không có nước và đối thủ.
 - Giải nén và mở Hiyuki.html bằng Chrome hoặc Edge hỗ trợ WebGL 2. Bấm **Bật tiếng** rồi **Phát**. Phím cách phát hoặc tạm dừng. Dùng ← và → để bước từng hình. Có năm góc máy, ba tốc độ và các nút bật tắt nước, đối thủ và giọng.
 - Kohaku.wav ghép ba câu để nghe thử. Để dựng phim, dùng audio/mix.wav hoặc các đường tiếng audio/kohaku.wav và audio/sfx.wav cùng bắt đầu ở hình 0. Bản phối tự hạ âm hiệu ứng theo giọng. Các tệp WAV còn lại gồm 29 hiệu ứng và ba câu rời. audio/cues.json ghi mốc bắt đầu, độ dài, phiên bản giọng và lời dịch. Các giá trị offset của thoại tính bằng mẫu ở 48 kHz.
 - Hiyuki-Water.glb gồm nhân vật, kiếm, vỏ kiếm, nét mặt, một clip Hiyuki_Water và năm đoạn liên tiếp. Trình đọc cần hỗ trợ EXT_texture_webp. Chuyển động di chuyển cả nhân vật trong cảnh. Nước, đối thủ, máy quay và tiếng do trình xem xử lý riêng.
@@ -33,10 +43,10 @@ Codex → MCP aivis_local qua stdio → AivisSpeech Engine 1.3.1 tại 127.0.0.1
 
 ## Dựng lại trong dự án gốc
 
-Chạy PowerShell ở thư mục gốc dự án. Cần các tài sản HIYUKI.glb, katana.glb và saya.glb ở public/assets/hiyuki, các gói three, esbuild, playwright-core, Chrome, FFmpeg với NVENC và môi trường Python hiện có. Nếu dùng ZIP, chép source/tools về tools, motion.json và mouth.json từ source cùng thư mục audio vào work/hiyuki-water/r1. Dùng lại các tệp này có thể bỏ qua bước lấy chuyển động và tạo giọng.
+Chạy PowerShell ở thư mục gốc dự án. Cần các tài sản HIYUKI.glb, katana.glb và saya.glb ở public/assets/hiyuki, các gói three, esbuild, playwright-core, Chrome, FFmpeg với NVENC và môi trường Python hiện có. Nếu dùng ZIP, chép source/tools về tools, motion.json và mouth.json từ source cùng thư mục audio vào work/hiyuki-water/r2. Dùng lại các tệp này có thể bỏ qua bước lấy chuyển động và tạo giọng.
 
 ```powershell
-$d = 'work/hiyuki-water/r1'
+$d = 'work/hiyuki-water/r2'
 $s = 'tools/hiyuki-water'
 $py = 'D:/METAGRIT/.venvs/mocap/Scripts/python.exe'
 New-Item -ItemType Directory -Force $d | Out-Null
@@ -61,4 +71,4 @@ ffmpeg -y -i "$d/cinema.mp4" -i "$d/audio/sfx.wav" -map 0:v -map 1:a -c:v copy -
 node "$s/render.mjs" review profile 1440
 ```
 
-Trong So-sanh.html, bật VFX để xem cả nước. Mặc định mở ở tốc độ 0,5× và ẩn nước để soi dáng. Các lệnh kiểm tra trình xem chạy Chrome ẩn và tắt tiếng.
+Trong So-sanh.html, bật VFX để xem cả nước. Mặc định mở ở tốc độ 0,5×, hiển thị cả hai cảnh có nước. Bỏ chọn VFX để soi dáng. Các lệnh kiểm tra trình xem chạy Chrome ẩn và tắt tiếng.
