@@ -351,8 +351,8 @@ try {
     for (const f of frames) held.push({ clip: f, ...(await at(f)) })
     say('ref held', JSON.stringify(held.map((h) => [h.clip, h.shown, h.videoFrame])))
     for (const h of held) assert(h.paused && h.shown === h.clip && h.videoFrame === h.clip, 'held frame ' + JSON.stringify(h))
-    // Steps on the timeline step the video.
-    await page.evaluate(() => window.__studio.tl.step(1))
+    // Steps on the timeline step the video: one 30 fps video frame is fps/30 steps of the clip (2 on Rin04's 60 fps clips).
+    await page.evaluate(() => window.__studio.tl.step(Math.round(window.__studio.tl.fps / 30)))
     const stepped = (await wait(150), await code())
     assert(stepped.shown === frames[3] + 1, 'a timeline step: ' + JSON.stringify(stepped))
     // An offset: the video leads by five frames.
