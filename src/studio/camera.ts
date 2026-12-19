@@ -19,6 +19,8 @@ export interface Subject {
   near(): number;
   /** The way it faces (radians about y, 0 = +z). */
   facing(): number;
+  /** Additional elevation of the full shot for wide ground effects. */
+  elevation?(): number;
 }
 
 /** The part of the window no panel covers (px). */
@@ -174,7 +176,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
         rate = ready ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
-      cp = ease(cp, pitch, rate, dt);
+      cp = ease(cp, min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0)), rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
       cx = ease(cx, f.x, rate, dt);

@@ -33,7 +33,7 @@ try {
     mkdirSync(join(out,folder),{recursive:true})
     for(const [i,shot] of frames.entries()){
       const data=await page.evaluate(opts=>window.take(opts),shot)
-      writeFileSync(join(out,folder,String(i).padStart(4,'0')+'.png'),Buffer.from(data,'base64'))
+      writeFileSync(join(out,folder,String(i).padStart(4,'0')+(data.startsWith('/9j/')?'.jpg':'.png')),Buffer.from(data,'base64'))
     }
     console.log('captured',folder,frames.length)
   }

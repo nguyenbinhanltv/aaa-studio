@@ -38,7 +38,7 @@ export function stage(scene,jade) {
     float l=fract(sin(dot(floor(p),vec2(45.12,27.63)))*21453.);
     float fine=fract(sin(dot(floor(pos.xz*362.),vec2(12.,42.)))*14521.);
     float tile=mod(floor(p.x)+floor(p.y),2.);
-    diffuseColor.rgb*=${jade?'vec3(.83,.89,.99)*(.73+.18*l+.22*fine)':'vec3(.87,.84,.9)*(.42+.46*tile+.33*(1.-k))*(.95+.07*fine)'};
+    diffuseColor.rgb*=${jade?'vec3(1.39,1.59,1.96)*(.96+.18*l+.19*fine+.094*sin(p.x*4.+sin(p.y*2.))+.087*sin(p.y*6.+p.x))':'vec3(.87,.84,.9)*(.42+.46*tile+.33*(1.-k))*(.95+.07*fine)'};
 
     `,
         )
