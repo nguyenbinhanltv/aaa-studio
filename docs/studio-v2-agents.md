@@ -1,6 +1,6 @@
 # Running the Studio v2 rounds with background agents
 
-How the rounds of `STUDIO_PLAN_V2.md` are run: one background agent per round, each in its own worktree, merged in batches behind one full gate. Rewritten on 2026-12-19 on the macOS machine from `SESSION-STATE.md` and section 4 of the plan; the first version stayed on the Windows machine and was never committed.
+How the rounds of `STUDIO_PLAN_V2.md` are run: one background agent per round, each in its own worktree, merged in batches behind one full gate. Rewritten on 2026-12-19 on the macOS machine from `SESSION-STATE.md` and section 4 of the plan; the Windows workflow and its original merge helper are preserved in the local history at `40432da`. The current helper requires a batch name before the branch names.
 
 ## The loop
 
