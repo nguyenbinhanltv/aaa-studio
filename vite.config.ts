@@ -56,7 +56,7 @@ export default defineConfig({
     watch: { ignored: ['**/work/**', '**/dist/**', '**/exports/**'] },
   },
   // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
-  optimizeDeps: { include: ['three/addons/postprocessing/Pass.js'] },
+  optimizeDeps: { entries: ['index.html'], include: ['three/addons/postprocessing/Pass.js'] }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
     rollupOptions: {
