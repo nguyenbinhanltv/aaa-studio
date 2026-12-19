@@ -234,7 +234,12 @@ for (let f = 0; f <= frames; f++) {
         .quaternion.copy(local[n])
         .multiply(rot(sway * 0.17, 0, -turnLag * 0.17))
   }
+  // An aerial roll is around the pelvis, after the paired grips and knees are solved.
   const turn = rot(0, spin, 0)
+  if (score.tumble) {
+    const [somersault, bank] = sample(score.tumble, f)
+    turn.multiply(rot(somersault, 0, bank))
+  }
   const center = P('hips')
   // World travel is independent of the foot solver during a circular airborne dash.
   if (score.travel) {
