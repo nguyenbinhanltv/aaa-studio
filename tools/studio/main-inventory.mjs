@@ -20,44 +20,44 @@ const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 
 // Sections, in file order: the code a section's first statement starts with, its id, name, what it owns, and where the
 // plan sends it: a short destination (paths under src/studio/arenas/legacy-game-arena/ are written from fight/, hud/,
-// qa.ts) and the loop and commit. The anchors follow the file as G6 left it (1 884 lines, 2026-12-19): a section whose
-// first statement has moved out no longer appears, and its rows fall to the section above.
+// qa.ts) and the loop and commit. The anchors follow the file as G7 left it (1 353 lines, 2026-12-19; the table of the
+// file as G6 left it, 1 884 lines, is in git at cf4f99c): a section whose first statement has moved out no longer
+// appears, and its rows fall to the section above. Sections 5 and the old 17 went whole in G7 (fight/flags.ts,
+// src/core/warm.ts); what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made.
 const SECTIONS = [
   [/^import /, 0, 'Imports and module constants', 'imports, `staged`, `V`, `clamp`, `turn`, `ARENA`, `FLOOR`', 'split among the new modules · G8'],
   [/^const query = new URLSearchParams/, 1, 'Page flags and stage load', '`query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()`', 'src/boot.ts · G8.7'],
   [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `src/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
   [/^const stopFor/, 2],
-  [/^const director = cutsceneDirector/, 3, 'Cutscene director, scratch vectors', '`director`, `cut`, `keyLight`, `pos`, `target`, `keys`, 12 scratch vectors', 'fight/fight.ts · G8.4'],
+  [/^const director = cutsceneDirector/, 3, 'Cutscene director, scratch vectors', '`director`, `cut`, `keyLight`, `pos`, `target`, 12 scratch vectors', 'fight/fight.ts · G8.4'],
   [/^const pos = hero\.position/, 3],
   [/^const right = new V/, 3],
-  [/^const \{ telegraph/, 4, 'Camera springs, trauma, telegraph', '`frequencyRing()`, `recovery`, 10 springs, 3 recoils, `trauma`, `bufferLeft`, `warnLight`, `yaw`, `pitch`', 'src/core/camera-rig.ts · G7.2'],
-  [/^let hold = 0/, 5, 'Input and motion variables', '`hold`, `held`, `spin`, warp, `serial`, `cursor`, `moveScale`, `gaitP`, `walking`, gait, `slowmo`, `dodgeTurn`, `autoChain`, `delayed`, `dragging`, `speed`', 'fight/flags.ts · G7.3'],
-  [/^const focus = new V/, 6, 'Studio control and hooks', '`focus`, `eye`, `gameView`, `studioCtl`, `unseen`, `studioBefore`, `studioTick`, `studioHold`, `studioHide`', 'fight/studio-ctl.ts · G7.1'],
+  [/^const \{ telegraph/, 4, 'Parry ring, camera rig, warning light, gait', '`frequencyRing()`, `recovery`, `rig` (`cameraRig()`) and its springs by name, `warnLight`, `warpTime()`, `gait`, `dash`', 'fight/runtime.ts · G8.6'],
+  [/^const focus = new V/, 6, 'Camera focus, Studio control', '`focus`, `eye`, `gameView`, the `studioControl()` call (`studioCtl` and the four hooks)', 'fight/runtime.ts · G8.6'],
   [/^const boss = bossCutsceneDirector/, 7, 'Boss cutscene host', '`boss` and its host object', 'fight/fight.ts · G8.4'],
-  [/^const party=team/, 8, 'Party, roster, swap, fills', '`party`, `squad`, `showRoster`, `swap()`, `debugQ()`, `fill()`, five panel buttons', 'fight/runtime.ts · G8.6'],
-  [/^function reset\(/, 9, 'Reset, test mode, opponent', '`reset()`, `toggleTest()`, `busy`, `cutscene()`, boss selector, `opponent()`', 'fight/runtime.ts · G8.6'],
+  [/^const party=team/, 8, 'Party, roster, swap, fills', '`party`, `squad`, `showRoster`, `swap()`, five panel buttons', 'fight/runtime.ts · G8.6'],
+  [/^function reset\(/, 9, 'Reset, test mode', '`reset()`, `toggleTest()`, `busy`, `cutscene()`, boss selector', 'fight/runtime.ts · G8.6'],
   [/^function preview\(/, 10, 'Preview and panel buttons', '`preview()`, the test, reset and theme buttons, `colors()`', 'fight/runtime.ts · G8.6'],
   [/^let stageFlashOn/, 11, 'Stage flash, screen layer, panel click', '`stageFlashOn`, `stageScreen`, `blurAtScreen`, the panel\'s click sound', 'fight/runtime.ts · G8.6'],
-  [/^function distance\(/, 12, 'Fight helpers and combat wiring', '`distance()`, `aim()`, `begin()`, `close()`, `jolt()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()`', 'fight/runtime.ts · G8.6'],
+  [/^function distance\(/, 12, 'Fight helpers and combat wiring', '`distance()`, `aim()`, `begin()`, `close()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()`', 'fight/runtime.ts · G8.6'],
   [/^function fire\(/, 13, "Rin's moves", '`fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()`', 'fight/rin.ts · G8.5'],
   [/^const uncaptured/, 14, 'Keys and pointer', '`uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()`', 'fight/input.ts · G8.3'],
   [/^let arm = 4\.25/, 15, 'Camera view()', '`arm`, HUD flags, `clock`, `tall`, `view()`', 'src/core/camera-rig.ts · G8.4'],
-  [/^const rate = /, 16, 'Loop and tick', '`rate`, `last`, frame counters, `loop()`, `heroDt`, `tick()`', 'fight/runtime.ts · G8.6'],
-  [/^Object\.keys\(takes\)/, 17, 'Warm-up', 'clip touch, `studioLights`, the `warm(true)` calls, HUD and overlay pass, eight look-around renders, GPU fence', 'src/core/warm.ts · G7.6'],
-  [/^if \(new URLSearchParams\(location\.search\)\.has\("qa"\)\)/, 18, 'QA hooks', '`__qa`, `__qingQA`', 'qa.ts · G7.4'],
-  [/^requestAnimationFrame\(loop\)/, 19, 'Start, entrance, cutscene seek', 'first frame, `entrant`, `enterNow()`, `sceneStart()`, `sceneSeek()`', 'fight/studio-host.ts · G7.5'],
-  [/^if \(studioPage\)/, 20, 'Studio host', '`import("./studio/studio")` and the `StudioHost` object', 'fight/studio-host.ts · G7.5'],
+  [/^const rate = /, 16, 'Loop and tick', '`rate`, `last`, frame counters, `loop()`, `tick()`', 'fight/runtime.ts · G8.6'],
+  [/^const \{ fill, opponent, mount: mountStudio \}/, 17, 'Studio host and warm-up: the calls', '`studioHost()` (`fill`, `opponent`, `mountStudio`), `warmUp()` (`studioLights`), the clock\'s first reading, the loading screen\'s removal', 'src/boot.ts · G8.7'],
+  [/^if \(new URLSearchParams\(location\.search\)\.has\("qa"\)\)/, 18, 'QA hooks: the calls', '`exposeQa()` on `?qa` (and the return that ends the bare fight\'s start), `exposeTeamQa()` on `?teamQA`', 'src/boot.ts · G8.7'],
+  [/^requestAnimationFrame\(loop\)/, 19, 'Start', 'the first frame, the ready flag', 'fight/runtime.ts · G8.6'],
+  [/^if \(studioPage\)/, 20, 'Studio mount', '`mountStudio(studioLights)`', 'src/boot.ts · G8.7'],
 ]
 const SECTION = new Map(SECTIONS.filter((s) => s[2]).map(([, id, name, owns, dest]) => [id, { id, name, owns, dest }]))
 SECTION.set(21, { id: 21, name: 'start() frame and error tail', owns: '`async function start() {`, its closing brace, `start().catch`', dest: 'src/boot.ts · G8.7' })
 // Statements whose destination differs from their section's, by the first name they declare (plan G7 and G8 lists).
 const DEST = {
-  jolt: 'src/core/camera-rig.ts · G7.2', begin: 'fight/rin.ts · G8.5', close: 'fight/rin.ts · G8.5',
+  begin: 'fight/rin.ts · G8.5', close: 'fight/rin.ts · G8.5', warpTime: 'fight/rin.ts · G8.5', gait: 'fight/rin.ts · G8.5',
   preview: 'fight/fight.ts · G8.4', cutscene: 'fight/fight.ts · G8.4', showRoster: 'hud/hud.ts · G8.2', squad: 'hud/hud.ts · G8.2',
-  fill: 'fight/studio-host.ts · G7.5', debugQ: 'fight/studio-host.ts · G7.5', opponent: 'fight/studio-host.ts · G7.5',
-  keys: 'fight/flags.ts · G7.3', pos: 'fight/runtime.ts · G8.6', right: 'fight/runtime.ts · G8.6', bufferLeft: 'fight/flags.ts · G7.3',
+  pos: 'fight/runtime.ts · G8.6', right: 'fight/runtime.ts · G8.6',
   telegraph: 'fight/runtime.ts · G8.6', warnLight: 'fight/runtime.ts · G8.6', recovery: 'fight/runtime.ts · G8.6',
-  heroDt: 'fight/flags.ts · G7.3', arm: 'src/core/camera-rig.ts · G8.4',
+  arm: 'src/core/camera-rig.ts · G8.4',
   rate: 'fight/runtime.ts · G8.6', fire: 'fight/rin.ts · G8.5', skills: 'fight/runtime.ts · G8.6', ability: 'fight/runtime.ts · G8.6',
   focus: 'src/core/camera-rig.ts · G8.4', gameView: 'src/core/camera-rig.ts · G8.4',
   uncaptured: 'fight/input.ts · G8.3', look: 'fight/input.ts · G8.3', hit: 'fight/runtime.ts · G8.6',
@@ -65,7 +65,6 @@ const DEST = {
 // The same for statements that declare no name, by their code.
 const DEST_CODE = [
   [/^scene\.add\((telegraph|warnLight)\)/, 'fight/runtime.ts · G8.6'],
-  [/^type Fill\b/, 'fight/studio-host.ts · G7.5'],
   [/^requestAnimationFrame\(loop\)/, 'fight/runtime.ts · G8.6'],
   [/^canvas\.dataset\.ready = /, 'fight/runtime.ts · G8.6'],
   [/^last = performance\.now\(\)/, 'fight/runtime.ts · G8.6'],

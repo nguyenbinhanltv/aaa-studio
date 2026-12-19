@@ -214,6 +214,71 @@ node tools/studio/golden.mjs work/<before> --compare work/<before>  # twice: rec
 node tools/studio/golden.mjs work/<after> --compare work/<before>   # after each commit; exit 1 = look at the frames named
 ```
 
+## 10. After G7
+
+Sections 1 to 8 and the appendix describe the file as G7 found it. Measured again on `a1ef1d3`, the last of G7's six commits (2026-12-19, macOS):
+
+```sh
+wc -l src/main.ts                       # 1353 (1 884 before)
+node tools/studio/main-inventory.mjs    # 153 rows add up to 1 353; 110 top-level statements of start() (186 before)
+grep -c 'studio-[0-9]' src/main.ts      # 6 (31 before): the four hook calls, the draw guard, the mount
+grep -c '\$(' src/main.ts               # 22, on 14 ids
+grep -c 'addEventListener' src/main.ts  # 5
+grep -c 'S\.' src/main.ts               # 265
+```
+
+| Commit | Out of `src/main.ts` | Now in | Lines there | `src/main.ts` after |
+|---|---|---|---|---|
+| G7.1 `d18b5dd` | `studioCtl`, `unseen` (now its field), the four hooks | `src/studio/arenas/legacy-game-arena/fight/studio-ctl.ts` | 73 | 1 838 |
+| G7.2 `13b0c25` | 10 springs, 3 recoils, `trauma`, `yaw`, `pitch`, `clock`, `jolt()`, the camera's part of `reset()` as `rest()` | `src/core/camera-rig.ts` | 58 | 1 800 |
+| G7.3 `2dc3d49` | 9 key variables and 14 motion variables, as fields of `In` and `Mv` | `src/studio/arenas/legacy-game-arena/fight/flags.ts` | 52 | 1 773 |
+| G7.4 `c1dd3ee` | the `__qa` and `__qingQA` objects, behind `QaHandle` (16 keys) and `TeamQaHandle` (10) | `src/studio/arenas/legacy-game-arena/qa.ts` | 109 | 1 737 |
+| G7.5 `3129346` | `debugQ()`, `fill()`, `opponent()`, `entrant`, `enterNow()`, `sceneStart()`, `sceneSeek()`, the `StudioHost` object | `src/studio/arenas/legacy-game-arena/fight/studio-host.ts` | 382 | 1 436 |
+| G7.6 `a1ef1d3` | the warm-up, from the clip touch to the GPU fence | `src/core/warm.ts` | 141 | 1 353 |
+
+Still in `src/main.ts` although the first inventory listed them with what moved: `gait`, `dash` and `warpTime()` (two constants and a function, not variables; they go with `step()` in G8.5) and `view()` (G8.4). `warmObject(root)`, which the plan lists for G7.6, was not written: nothing calls it before G9c, and an unused export fails `tools/test/deadcode.mjs`.
+
+The sections of the file as it stands (the tool's anchors were moved to it; section 5 went whole, and what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made). 12 top-level `let` bindings are left (40 before), 3 of them written outside their own section: `recovery` (by `reset()` and `tick()`), `stageFlashOn` (by `tick()`), `last` (after the warm-up).
+
+| Id | Section | Lines | n | Statements | Owns | Destination |
+|---|---|---|---|---|---|---|
+| 0 | Imports and module constants | 1–67 | 67 | 0 | imports, `staged`, `V`, `clamp`, `turn`, `ARENA`, `FLOOR` | split among the new modules · G8 |
+| 1 | Page flags and stage load | 69–126 | 58 | 16 | `query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()` | src/boot.ts · G8.7 |
+| 2 | Fight state | 127–172 | 46 | 2 | `S` (the shape of `src/fightstate.ts`), `stopFor` | fight/runtime.ts · G8.6 |
+| 3 | Cutscene director, scratch vectors | 173–192 | 20 | 4 | `director`, `cut`, `keyLight`, `pos`, `target`, 12 scratch vectors | fight/fight.ts · G8.4 |
+| 4 | Parry ring, camera rig, warning light, gait | 193–214 | 22 | 8 | `frequencyRing()`, `recovery`, `rig` (`cameraRig()`) and its springs by name, `warnLight`, `warpTime()`, `gait`, `dash` | fight/runtime.ts · G8.6 |
+| 6 | Camera focus, Studio control | 215–224 | 10 | 3 | `focus`, `eye`, `gameView`, the `studioControl()` call (`studioCtl` and the four hooks) | fight/runtime.ts · G8.6 |
+| 7 | Boss cutscene host | 225–301 | 77 | 1 | `boss` and its host object | fight/fight.ts · G8.4 |
+| 8 | Party, roster, swap, fills | 302–344 | 43 | 9 | `party`, `squad`, `showRoster`, `swap()`, five panel buttons | fight/runtime.ts · G8.6 |
+| 9 | Reset, test mode | 345–410 | 66 | 7 | `reset()`, `toggleTest()`, `busy`, `cutscene()`, boss selector | fight/runtime.ts · G8.6 |
+| 10 | Preview and panel buttons | 411–480 | 70 | 5 | `preview()`, the test, reset and theme buttons, `colors()` | fight/runtime.ts · G8.6 |
+| 11 | Stage flash, screen layer, panel click | 481–490 | 10 | 4 | `stageFlashOn`, `stageScreen`, `blurAtScreen`, the panel's click sound | fight/runtime.ts · G8.6 |
+| 12 | Fight helpers and combat wiring | 491–570 | 80 | 15 | `distance()`, `aim()`, `begin()`, `close()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()` | fight/runtime.ts · G8.6 |
+| 13 | Rin's moves | 571–846 | 276 | 8 | `fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()` | fight/rin.ts · G8.5 |
+| 14 | Keys and pointer | 847–934 | 88 | 11 | `uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()` | fight/input.ts · G8.3 |
+| 15 | Camera view() | 935–1073 | 139 | 3 | `arm`, HUD flags, `clock`, `tall`, `view()` | src/core/camera-rig.ts · G8.4 |
+| 16 | Loop and tick | 1074–1328 | 255 | 5 | `rate`, `last`, frame counters, `loop()`, `tick()` | fight/runtime.ts · G8.6 |
+| 17 | Studio host and warm-up: the calls | 1329–1336 | 8 | 4 | `studioHost()` (`fill`, `opponent`, `mountStudio`), `warmUp()` (`studioLights`), the clock's first reading, the loading screen's removal | src/boot.ts · G8.7 |
+| 18 | QA hooks: the calls | 1337–1344 | 8 | 2 | `exposeQa()` on `?qa` (and the return that ends the bare fight's start), `exposeTeamQa()` on `?teamQA` | src/boot.ts · G8.7 |
+| 19 | Start | 1345–1346 | 2 | 2 | the first frame, the ready flag | fight/runtime.ts · G8.6 |
+| 20 | Studio mount | 1347–1348 | 2 | 1 | `mountStudio(studioLights)` | src/boot.ts · G8.7 |
+| 21 | start() frame and error tail | 68, 1349–1353 | 6 | 0 | `async function start() {`, its closing brace, `start().catch` | src/boot.ts · G8.7 |
+
+### What the golden frames can and cannot show (macOS)
+
+The base build (`9d2761f`, `work/g7-base`) compared with its own frames, four full runs inside the lock (about 150 s each; the first against the export, the second against the first, the last two against the second, which is the reference every commit was compared with):
+
+| Frames | The four runs |
+|---|---|
+| Rin and Qingxiao, 88 | worst 0.0012; none above 0.02 |
+| Suhsin `claw`, 4 | at or below 0.011 in three runs; 0.14 to 0.25 in the fourth |
+| Suhsin `dash`, `summon`, `spirit`, 12 | 0.02 to 0.14 every run |
+| Construct `parry`, 4 | 0.046–0.058, 0.029–0.038, 0.030–0.038, 0.059–0.069: never the same picture as the run before (commit 1's run matched the reference at 0.0003–0.0006, every later commit's sat at 0.030–0.038) |
+| Construct `dodge`, 4 | 0.0008–0.0012 once, 0.03 to 0.09 in the other three |
+| Cutscenes, 8 | 0.01 to 0.84 |
+
+Played alone (`--only suhsin,tacet`, three runs; `--only` with the four cutscenes, five runs), the same build differs from its own full-run frames by 0.83 to 0.97 on `claw`, 0.10 to 0.12 on the construct and 0.18 to 0.81 on the cutscenes, and by the same amount to three decimals each time. So a boss or cutscene frame depends on what the page played before it, and on the count of real frames between two entries; with the same history it repeats. Only a full run is comparable with a full run, and for G8 only the 88 character frames are a sharp check. Of 12 full comparisons made in G7 (the 6 commits, 2 of them run twice, and 4 of the base with itself), one put two character frames above the bar: Qingxiao `concerto` at steps 15 and 30 (0.085, 0.040) after commit 5; the same build run again gave 0.0008, and commit 6, which holds commit 5's code, 0. Commit 2's two runs both had `claw` at 0.14 to 0.59, as the base's fourth run did.
+
 ## Appendix: one row per statement
 
 Output of `node tools/studio/main-inventory.mjs --statements` on `9d2761f`. "Sec." is the section id of section 2; the destination is the section's unless the statement declares a name the plan sends elsewhere (`jolt`, `begin`, `close`, `preview`, `fill`, `opponent`, …; the lists are `DEST` and `DEST_CODE` in the script). The plan asks G7 commit 0 to log this table; it adds up to `wc -l src/main.ts`.
