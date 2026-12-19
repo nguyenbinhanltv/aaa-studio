@@ -44,7 +44,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
     loader.loadAsync('/assets/hiyuki/' + name + '.glb')))
   const rig = asset.scene
   scene.add(rig)
-  rig.getObjectByName(clipName==='idle'?'katana_hipL':'katana_gripR').add(blade.scene)
+  rig.getObjectByName(clipName==='ue_katana_iai'?'katana_gripR':'katana_hipL').add(blade.scene)
   rig.getObjectByName('katana_hipL').add(saya.scene)
   blade.scene.rotation.x = saya.scene.rotation.x = Math.PI / 2
   const head = rig.getObjectByName('head')
@@ -121,10 +121,12 @@ export async function setup(width, height, clipName='ue_katana_iai') {
     const mid = left.getWorldPosition(new V()).lerp(right.getWorldPosition(new V()),0.5)
     return { q, mid }
   }
-  const idle = clipName==='idle' && (await import('./idle-stage.mjs')).idleStage({renderer,scene,cam,rig,clip,key,edge,fill})
-  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false,view}) {
+  const options={renderer,scene,cam,rig,clip,key,edge,fill,animations:asset.animations}
+  const stage = clipName==='walk' ? (await import('./walk-stage.mjs')).walkStage(options)
+    : clipName==='idle' && (await import('./idle-stage.mjs')).idleStage(options)
+  return function render({f=131,yaw=0,pitch=0,size=0.28,y=-0.012,weights={},look,acting=false,portrait=false,view,time=f}) {
     const {q,mid}=pose(f)
-    if(view) idle.prepare(f,view)
+    if(view) stage.prepare(time,view)
     const t=T.MathUtils.smoothstep(f,119,158)
     const arrival=T.MathUtils.smoothstep(f,119,128)
     const release=T.MathUtils.smoothstep(f,151,162)
@@ -160,7 +162,7 @@ export async function setup(width, height, clipName='ue_katana_iai') {
       face.morphTargetInfluences[index]=value
     }
     if(acting)perform(f)
-    if(view) return idle.render(f,view)
+    if(view) return stage.render(time,view)
     renderer.render(scene,cam)
     return renderer.domElement.toDataURL('image/png').split(',')[1]
   }
