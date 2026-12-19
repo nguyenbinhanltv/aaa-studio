@@ -52,6 +52,7 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
 import { cameraRig } from "./core/camera-rig";
+import { In, Mv } from "./studio/arenas/legacy-game-arena/fight/flags";
 import { frequencyRing } from "./parry";
 import { disturb } from "./grove";
 import { cutsceneDirector, heroLights } from "./cutscene";
@@ -177,8 +178,7 @@ async function start() {
     keyLight = heroLights(scene);
   await director.load("/assets/cinematics.glb");
   const pos = hero.position,
-    target = enemy.position,
-    keys = new Set<string>();
+    target = enemy.position;
   const right = new V(),
     forward = new V(),
     move = new V(),
@@ -197,48 +197,22 @@ async function start() {
   // The camera's springs, shake, angles and jolt() (src/core/camera-rig.ts); view() below drives them.
   const rig = cameraRig(),
     { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, punch, kickX, kickY, fovKick, jolt } = rig;
-  let bufferLeft = 0;
   scene.add(telegraph);
   const warnLight = new T.PointLight(0xff1421, 0, 5);
   scene.add(warnLight);
   // (broken, flinch, vib, respawn, hp: moved to S, src/fightstate.ts)
-  let hold = 0,
-    held = false;
-  // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
-  let spin = 0;
+  // (the key and motion variables: fields of In and Mv, fight/flags.ts)
   // Rin 004: a Rin04 move turns her to the target on an eased warp that ends halfway to the first hit
   // (Unreal Motion Warping: window from the start to the strike, rotation time multiplier 0.5), not by the
   // exponential chase, which swung her 96 deg in the first tick of an attack on a target behind her.
-  let warpSerial = -1,
-    warpFrom = 0;
   function warpTime() {
     if (!KIT[takeFor(S.state)]) return 0;
     const hit = clipInfo[S.state].events.find((e) => e.name === "hit");
     return hit ? Math.min(10 / 60, Math.max(3 / 60, 0.5 * hit.t * S.duration)) : 0;
   }
-  let flashFrame = false;
-  let serial = 0,
-    cursor = 0,
-    moveScale = 1,
-    follow = 0,
-    stride = 0,
-    // Free movement: phase of the gait's current clip, and whether a move has
-    // had the controls since the gait last ran (and at what speed she leaves it).
-    gaitP = 0,
-    wasBusy = false,
-    // V toggles an unhurried walk.
-    walking=false;
   const gait=goldenGait(),
     // Ground direction of the current dodge (not always where she faces).
     dash = new V(0, 0, 1);
-  // The playback rate (the Studio's speed, ?teamQA's setRate), the dodge preview's next direction and the
-  // "chain" preview's hits still to come.
-  let slowmo = 1,
-    dodgeTurn = 0,
-    autoChain = 0;
-  let delayed = false,
-    dragging = false,
-    speed = 0;
   // A sequence is dealing its own damage (the only kind that lands during one).
   // (scripted, riposte: moved to S, src/fightstate.ts)
   const focus = new V(),
@@ -272,16 +246,16 @@ async function start() {
           facing.set(sin(yaw), 0, cos(yaw));
         }
         begin(name as Pose);
-        hero.rotation.y = S.heading + spin;
+        hero.rotation.y = S.heading + Mv.spin;
         S.buffered = null;
       },
       stance() {
         aim();
         hero.rotation.y = S.heading;
-        spin = 0;
+        Mv.spin = 0;
         S.duration = S.combo = S.chain = S.echoTime = S.slow = 0;
         S.state = "Idle_Graceful";
-        held = false;
+        In.held = false;
         S.buffered = null;
         phantom.visible = false;
       },
@@ -289,7 +263,7 @@ async function start() {
         if (!S.duration) return;
         pos.addScaledVector(
           facing,
-          (travel(S.state, 1) - travel(S.state, S.elapsed / S.duration)) * moveScale,
+          (travel(S.state, 1) - travel(S.state, S.elapsed / S.duration)) * Mv.moveScale,
         );
         if (S.state === "Victory_Sheathe") S.elapsed = S.duration;
         else {
@@ -347,15 +321,15 @@ async function start() {
     S.hp = party.members[index].hp;
     aim();
     hero.rotation.y = S.heading;
-    spin = 0;
+    Mv.spin = 0;
     S.locked = true;
     S.duration = S.combo = S.chain = S.counter = S.stop = 0;
-    held = delayed = false;
+    In.held = In.delayed = false;
     S.buffered = null;
     S.state = "Idle_Graceful";
     pos.y = 0;
-    wasBusy = true;
-    serial++;
+    Mv.wasBusy = true;
+    Mv.serial++;
     if (squad.intro) {
       S.slow = 0.35;
       S.slowAge = 0;
@@ -395,12 +369,12 @@ async function start() {
     recovery = 1;
     S.slowAge = 1;
     rig.rest();
-    S.aoe = bufferLeft = 0;
+    S.aoe = In.bufferLeft = 0;
     S.buffered = null;
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
     hero.rotation.y = S.heading = PI;
-    spin = 0;
+    Mv.spin = 0;
     enemy.rotation.y = 0;
     S.life = 100000;
     S.vib = 100;
@@ -413,12 +387,12 @@ async function start() {
       S.invincible =
       S.echoTime =
       S.counter =
-      hold =
+      In.hold =
       S.slow =
       S.stop =
       S.pulse =
         0;
-    S.parry = held = false;
+    S.parry = In.held = false;
     S.state = "Idle_Graceful";
     S.duration = S.combo = S.chain = 0;
     S.marks = S.eclipse = S.ults = 0;
@@ -469,7 +443,7 @@ async function start() {
   }
   function preview(kind: string) {
     if (busy() || boss.won) return;
-    autoChain = 0;
+    In.autoChain = 0;
     if (squad.active === 1) {
       const qMap: Record<string, Parameters<typeof party.previewClip>[0]> = {
         idle: "Idle_Graceful",
@@ -503,7 +477,7 @@ async function start() {
       S.state = "Idle_Graceful";
     } else if (kind === "chain") {
       S.duration = S.combo = S.chain = 0;
-      autoChain=combo.length;
+      In.autoChain=combo.length;
     } else if (kind.startsWith("combo")) {
       aim();
       const name=combo[(Number(kind.slice(-1))-1)%combo.length];
@@ -514,7 +488,7 @@ async function start() {
     } else if (kind === "dodge") {
       S.forced = (
         ["Dodge_Forward", "Dodge_Back", "Dodge_Left", "Dodge_Right"] as Pose[]
-      )[dodgeTurn++ % 4];
+      )[In.dodgeTurn++ % 4];
       S.cd.Shift = 0;
       S.duration = 0;
       ability("Shift");
@@ -561,13 +535,13 @@ async function start() {
     if(S.state==="Jump")pos.y=0;
     S.state = name;
     S.duration = clipInfo[name].duration;
-    S.elapsed = cursor = 0;
+    S.elapsed = Mv.cursor = 0;
     // Keep her where she is facing now; the new clip's own yaw starts from here.
-    spin = twist(name, 0);
+    Mv.spin = twist(name, 0);
     S.landed = false;
     S.recall = null;
-    moveScale = scale;
-    serial++;
+    Mv.moveScale = scale;
+    Mv.serial++;
   }
   // Step-in distance for a melee move: close the gap, never overshoot the target.
   function close(name: Pose, stop: number, most: number) {
@@ -613,13 +587,13 @@ async function start() {
   function press(a: Action) {
     if (busy() || boss.won) return;
     S.buffered = attempt(a) === "busy" ? a : null;
-    bufferLeft = BUFFER;
+    In.bufferLeft = BUFFER;
   }
   function flush(real: number) {
     if (!S.buffered) return;
     // Hitstop does not eat into the window.
-    if (S.stop <= 0) bufferLeft -= real;
-    const r = bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
+    if (S.stop <= 0) In.bufferLeft -= real;
+    const r = In.bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
     if (r !== "busy") S.buffered = null;
   }
   bind((k) => press(k));
@@ -797,17 +771,17 @@ async function start() {
     const p = S.duration ? S.elapsed / S.duration : 0;
     const lastP = S.duration ? Math.max(0, (S.elapsed - dt) / S.duration) : 0;
     if (!S.duration) {
-      if(wasBusy)gait.reset(S.heading);
-      wasBusy = false;
+      if(Mv.wasBusy)gait.reset(S.heading);
+      Mv.wasBusy = false;
       const g = gait.update(
         dt,
         move,
-        keys.has("ShiftLeft") || keys.has("ShiftRight"),
-        walking && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
+        In.keys.has("ShiftLeft") || In.keys.has("ShiftRight"),
+        In.walking && !In.keys.has("ShiftLeft") && !In.keys.has("ShiftRight"),
       );
       S.state = g.state;
-      speed = g.speed;
-      gaitP = g.p;
+      Mv.speed = g.speed;
+      Mv.gaitP = g.p;
       S.heading = g.heading;
       pos.add(g.step);
       // The pivot turns her on its own curve.
@@ -820,23 +794,23 @@ async function start() {
       if (S.state === "Run_Loop") {
         // Footfalls scuff the paving as each foot strikes.
         const foot = Math.floor(runPhase() * 2);
-        if (foot !== stride) {
-          stride = foot;
-          sound("step", speed > 6 ? 1.15 : 1, 0.38);
-          if (speed > 6) fx.kick(pos, 0.06, move);
+        if (foot !== Mv.stride) {
+          Mv.stride = foot;
+          sound("step", Mv.speed > 6 ? 1.15 : 1, 0.38);
+          if (Mv.speed > 6) fx.kick(pos, 0.06, move);
         }
       }
     } else {
-      speed = 0;
-      wasBusy = true;
-        const moved = (travel(S.state, p) - travel(S.state, lastP)) * moveScale;
+      Mv.speed = 0;
+      Mv.wasBusy = true;
+        const moved = (travel(S.state, p) - travel(S.state, lastP)) * Mv.moveScale;
       // Move on the native curve. A dodge follows the input direction.
       if (dodges.has(S.state))
         pos.addScaledVector(
           dash,
           Math.hypot(
             moved,
-            (drift(S.state, p) - drift(S.state, lastP)) * moveScale,
+            (drift(S.state, p) - drift(S.state, lastP)) * Mv.moveScale,
           ),
         );
       else if (moved)
@@ -856,14 +830,14 @@ async function start() {
           S.invincible = Math.max(S.invincible, 2 / 60);
       }
       const events = clipInfo[S.state].events,
-        token = serial;
+        token = Mv.serial;
       while (
-        token === serial &&
-        cursor < events.length &&
-        events[cursor].t <= p
+        token === Mv.serial &&
+        Mv.cursor < events.length &&
+        events[Mv.cursor].t <= p
       )
-        fire(events[cursor++]);
-      if (p >= 1 && token === serial) {
+        fire(events[Mv.cursor++]);
+      if (p >= 1 && token === Mv.serial) {
         if(S.state==="Victory_Sheathe") S.elapsed=S.duration;
         else {
           S.spill = combo.includes(S.state) || eclipseCombo.includes(S.state) ? S.elapsed - S.duration : 0;
@@ -875,23 +849,23 @@ async function start() {
     {
       // Her heading is smoothed; the clip's own yaw (spin) rides on top of it. When a
       // clip ends turned, she keeps that facing.
-      let base = hero.rotation.y - spin;
-      if (!S.duration && spin) {
-        base += spin;
-        S.heading += spin;
-        spin = 0;
+      let base = hero.rotation.y - Mv.spin;
+      if (!S.duration && Mv.spin) {
+        base += Mv.spin;
+        S.heading += Mv.spin;
+        Mv.spin = 0;
       }
       const warp = S.duration ? warpTime() : 0;
       if (warp) {
-        if (warpSerial !== serial) {
-          warpSerial = serial;
-          warpFrom = base;
+        if (Mv.warpSerial !== Mv.serial) {
+          Mv.warpSerial = Mv.serial;
+          Mv.warpFrom = base;
         }
         const x = Math.min(1, S.elapsed / warp);
-        base = warpFrom + turn(warpFrom, S.heading) * x * x * (3 - 2 * x);
+        base = Mv.warpFrom + turn(Mv.warpFrom, S.heading) * x * x * (3 - 2 * x);
       } else base += turn(base, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
-      spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
-      hero.rotation.y = base + spin;
+      Mv.spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
+      hero.rotation.y = base + Mv.spin;
     }
     if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 0.96)
@@ -908,14 +882,14 @@ async function start() {
   // test page keeps every key free.
   const uncaptured = () => studioPage && !control.captured;
   control.on(() => {
-    keys.clear();
-    dragging = held = false;
+    In.keys.clear();
+    In.dragging = In.held = false;
   });
   window.addEventListener("keydown", (e) => {
     if (uncaptured()) return;
     if (e.code === "Tab") e.preventDefault();
     unlock();
-    keys.add(e.code);
+    In.keys.add(e.code);
     if (e.repeat) return;
     if (busy()) {
       if (e.code === "Space" || e.code === "Escape") {
@@ -926,8 +900,8 @@ async function start() {
     }
     if (e.code === "Tab") S.locked = !S.locked;
     if (e.code === "KeyV") {
-      walking = !walking;
-      notice(walking ? "Walk" : "Run");
+      In.walking = !In.walking;
+      notice(In.walking ? "Walk" : "Run");
     }
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
@@ -942,10 +916,10 @@ async function start() {
     if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   });
-  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("keyup", (e) => In.keys.delete(e.code));
   window.addEventListener("blur", () => {
-    keys.clear();
-    dragging = held = false;
+    In.keys.clear();
+    In.dragging = In.held = false;
   });
   window.addEventListener("pointerdown", unlock, true);
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -968,26 +942,26 @@ async function start() {
       S.locked = !S.locked;
       return;
     }
-    dragging = true;
+    In.dragging = true;
     if (!look.active) canvas.setPointerCapture(e.pointerId); // free-look
     if (e.button === 2) press("Shift");
     if (e.button === 0) {
-      held = true;
-      hold = 0;
-      delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
-      if (!delayed) press("attack");
+      In.held = true;
+      In.hold = 0;
+      In.delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
+      if (!In.delayed) press("attack");
     }
   };
   canvas.onpointerup = (e) => {
-    dragging = false;
+    In.dragging = false;
     if (e.button === 0) {
-      if (held && delayed && hold < 0.32) press("attack");
-      held = false;
+      if (In.held && In.delayed && In.hold < 0.32) press("attack");
+      In.held = false;
     }
   };
   canvas.onpointermove = (e) => {
     if (look.active) return; // free-look
-    if ((!dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
+    if ((!In.dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
     rig.yaw -= e.movementX * 0.005;
     rig.pitch = clamp(rig.pitch + e.movementY * 0.004, -0.04, 0.96);
   };
@@ -1001,11 +975,11 @@ async function start() {
   const tall = () => camera.aspect < 1;
   // dt is real time (the rig's springs); heroDt drives hero-clock cutscenes.
   function view(dt: number, p: number, heroDt: number) {
-    follow -= dt;
+    Mv.follow -= dt;
     rig.clock += dt;
     // Under the victory card the camera drifts slowly round her.
     if (boss.won) rig.yaw += dt * 0.09;
-    if (S.locked || follow > 0) {
+    if (S.locked || Mv.follow > 0) {
       // In portrait the camera sits more behind her, a little higher: the
       // construct stands above Rin in the frame instead of beside her.
       const angle =
@@ -1015,7 +989,7 @@ async function start() {
       rig.yaw += turn(rig.yaw, angle);
       if (S.locked) rig.pitch = tall() ? 0.33 : 0.25;
     }
-    const az = azimuth.to(rig.yaw, S.locked ? 15 : follow > 0 ? 9 : 39, dt),
+    const az = azimuth.to(rig.yaw, S.locked ? 15 : Mv.follow > 0 ? 9 : 39, dt),
       el = elevation.to(rig.pitch, S.locked ? 12 : 39, dt);
     forward.set(-sin(az), 0, -cos(az));
     right.set(cos(az), 0, -sin(az));
@@ -1039,7 +1013,7 @@ async function start() {
       ? smooth(p,contact*.23,contact*.7)*(1-smooth(p,contact,contact+.18)) : 0;
     const fp = punch.to(dash, 30, dt);
     arm = boom.to(
-      (4.25 + speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
+      (4.25 + Mv.speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
         pb -
         fp * 0.45,
       13,
@@ -1140,7 +1114,7 @@ async function start() {
   view(0, 0, 0);
   function loop(now: number) {
     requestAnimationFrame(loop);
-    let raw = (now - last) * 0.001 * rate * slowmo;
+    let raw = (now - last) * 0.001 * rate * Mv.slowmo;
     // The frame-rate readout is in real frames, whatever the playback rate.
     const wall = (now - last) * 0.001;
     last = now;
@@ -1159,7 +1133,6 @@ async function start() {
   }
   // Advance everything by `raw` seconds and render. The browser's frame clock
   // calls it in play; the test hooks (?qa) step it themselves.
-  let heroDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
     studioTick(real); // studio-9
@@ -1184,7 +1157,7 @@ async function start() {
     // a cutscene can slow to a crawl while her choreography plays at full speed.
     const dt = base * cut.hero,
       wdt = base * cut.world * (party.timeFreeze ? 0.04 : 1);
-    heroDt = dt;
+    Mv.heroDt = dt;
     for (const k in S.cd) S.cd[k as Key] = Math.max(0, S.cd[k as Key] - dt);
     S.invincible = Math.max(0, S.invincible - dt);
     S.chain = Math.max(0, S.chain - dt);
@@ -1211,22 +1184,22 @@ async function start() {
     enemy.rotation.y = Math.atan2(pos.x - target.x, pos.z - target.z);
     move
       .copy(forward)
-      .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
-      .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
+      .multiplyScalar(+In.keys.has("KeyW") - +In.keys.has("KeyS"))
+      .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
     if (busy() || boss.won) move.set(0, 0, 0);
     // Nothing reaches Rin while a sequence has the controls.
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
-    if (held) {
-      hold += real;
+    if (In.held) {
+      In.hold += real;
       // Rin04: holding the button is F too: Khai Thực when Thực is full, else Hồi Thực on the clusters.
-      if (hold >= 0.32 && (squad.active===1?party.ready():(S.charge>=100||S.marks>0)&&S.eclipse<=0)) {
+      if (In.hold >= 0.32 && (squad.active===1?party.ready():(S.charge>=100||S.marks>0)&&S.eclipse<=0)) {
         press("F");
-        held = false;
+        In.held = false;
       }
     }
     // The "chain" preview (Studio, __qa): play the whole chain, each hit as soon as the last allows.
-    if (autoChain && melee() === "ok") autoChain--;
+    if (In.autoChain && melee() === "ok") In.autoChain--;
     if (!boss.hold) S.elapsed += dt;
     // Toàn Thực runs out after 12 s.
     if (S.eclipse > 0 && (S.eclipse -= dt) <= 0) {
@@ -1246,14 +1219,14 @@ async function start() {
       }
     }
     defend(busy() || boss.won ? 0 : wdt);
-    const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    party.tick(dt, real, move, busy(), sprinting, walking && !sprinting);
+    const sprinting = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
+    party.tick(dt, real, move, busy(), sprinting, In.walking && !sprinting);
     if (squad.active === 1 && !busy()) {
-      speed = party.speed;
+      Mv.speed = party.speed;
       S.state = "Idle_Graceful";
       S.duration = 0;
       S.heading = hero.rotation.y;
-      wasBusy = true;
+      Mv.wasBusy = true;
       if (pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
     } else step(dt);
@@ -1262,13 +1235,13 @@ async function start() {
     boss.update(real, base === 0);
     const p = S.duration ? S.elapsed / S.duration : 0;
     summon(wdt);
-    const sample=party.sample(S.state,S.duration?p:gaitP,serial);
+    const sample=party.sample(S.state,S.duration?p:Mv.gaitP,Mv.serial);
     animate(
       dt,
       sample.pose,
       sample.serial,
       sample.p,
-      speed,
+      Mv.speed,
       S.flinch,
       // A performed construct takes its pose from the control rig alone.
       !!S.broken && !boss.performing,
@@ -1302,7 +1275,7 @@ async function start() {
       st.ctx.foe.copy(target).setY(1.0);
       st.ctx.landed = S.landed;
       st.ctx.reduceFlash = audio.reduceFlash;
-      st.ctx.base = hero.rotation.y - spin;
+      st.ctx.base = hero.rotation.y - Mv.spin;
       st.ctx.staged = staged.has(S.state);
       native.present(camera);
       const sv = st.view,
@@ -1374,15 +1347,15 @@ async function start() {
         roster: party.members,
         ascendant: party.ascendant,
         smearing: party.smearing,
-        rate: slowmo,
+        rate: Mv.slowmo,
       });
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
-    if (S.flash > 0 && !flashFrame) {
+    if (S.flash > 0 && !Mv.flashFrame) {
       if (!audio.allowFlash(performance.now() / 1000)) S.flash = 0;
       else if (audio.reduceFlash) S.flash = Math.min(S.flash, 1);
     }
-    flashFrame = S.flash > 0;
+    Mv.flashFrame = S.flash > 0;
     if (!studioCtl.unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
     if (S.flash > 0) S.flash--;
   }
@@ -1489,11 +1462,11 @@ async function start() {
       press,
       frame: () => ({
         state: S.state,
-        p: S.duration ? S.elapsed / S.duration : gaitP,
-        serial,
-        dt: heroDt,
+        p: S.duration ? S.elapsed / S.duration : Mv.gaitP,
+        serial: Mv.serial,
+        dt: Mv.heroDt,
         stop: S.stop,
-        speed,
+        speed: Mv.speed,
         tip: tipNow,
       }),
     };
@@ -1509,9 +1482,9 @@ async function start() {
       audioSlots: ALL_COMBAT_AUDIO_SLOTS,
       fox,
       setRate: (r: number) => {
-        slowmo = r;
+        Mv.slowmo = r;
       },
-      getRate: () => slowmo,
+      getRate: () => Mv.slowmo,
       // Studio v2 G5: the kit's fills and the opponent without the old panel's buttons.
       fill,
       opponent,
@@ -1649,8 +1622,8 @@ async function start() {
           },
           // studio-3: notes stop time and record the clip.
           rate(r?: number) {
-            if (r !== undefined) slowmo = r;
-            return slowmo;
+            if (r !== undefined) Mv.slowmo = r;
+            return Mv.slowmo;
           },
           clip() {
             // studio-4: Qingxiao's own action clock, when she is acting.
