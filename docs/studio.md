@@ -23,7 +23,7 @@ Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`
 | Danh mục | cạnh rail, 232 px (280 px khi cửa sổ rộng từ 1800 px); kéo được từ 200 tới 420 px | cây mục, danh sách clip, danh sách chiêu |
 | Viewport | ở giữa, không bao giờ nhỏ hơn 560 x 360 | sân khấu |
 | Hàng transport | dưới viewport, 40 px | góc máy, Xoay, thanh thời gian, nút **Cảnh** |
-| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Rig, Shader, Ghi chú, Tham khảo |
+| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Sổ nhân vật, Rig, Shader, Ghi chú, Tham khảo |
 | Công cụ đo (bảng dưới) | dưới hàng transport, 200 px; cửa sổ cao từ 1000 px thì 260 px và mở sẵn; kéo được từ 160 px tới 60 % chiều cao cửa sổ | các tab Hiệu năng, Chuyển động, So sánh, Số đo |
 | Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím |
 
@@ -31,7 +31,7 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 
 | Workspace | Danh mục | Thuộc tính | Bảng dưới |
 |---|---|---|---|
-| **Nhân vật** (`character`) | cây mục | Rig, Ghi chú | Hiệu năng |
+| **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
 | **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo | Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Hiệu năng, So sánh, Số đo |
 | **Thư viện VFX** (`library`) | trạng thái trống: danh sách hiệu ứng và phòng thử do các vòng V2 đến V4 thêm | Ghi chú | Hiệu năng |
@@ -174,10 +174,15 @@ Từ console: `__studio.ref.state()`, `__studio.ref.mode("over")`, `__studio.ref
 Ngăn Lab cũ đã tách ra: **Hiệu năng**, **Chuyển động**, **So sánh**, **Số đo** là tab của bảng dưới; **Rig** là tab ở bảng Thuộc tính của workspace Nhân vật, **Shader** ở bảng Thuộc tính của workspace Kỹ năng VFX. Mở bằng nút bảng ở thanh trên rồi chọn tab, hoặc `__studio.ui.show("Hiệu năng")`. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
 
 - **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở danh sách chiêu được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **Đo tất cả** phát lần lượt mọi chiêu của mục, với thanh tiến độ n / N và nút **Dừng** ở đầu bảng dưới (cả **Quét tất cả** và ba nút So sánh cũng vậy; khi một việc dài đang chạy, các nút việc dài khác bị khóa và nói lý do). **Tải JSON** lưu bảng.
-- **Rig:** số skin, bộ xương và số xương, số đỉnh, blendshape, điểm gắn.
+- **Rig:** số skin, bộ xương và số xương, số đỉnh, tam giác, blendshape, điểm gắn, xương đầu.
   - **Khung xương** vẽ xương lên trên người; **Điểm gắn** vẽ trục ở xương tay, tay cầm, vũ khí.
-  - **Trọng số** tô màu trọng số skin của một xương (chọn trong danh sách: xanh đậm là 0, đỏ là 1), hoặc chế độ **Xương chi phối**: mỗi đỉnh mang màu của xương ảnh hưởng nhiều nhất.
-  - Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, nút trả (mũi tên quay ngược) trả lại cho game. Đổi mục là trả hết.
+  - **Chế độ vật liệu** (Studio v2 A2): **Gốc** là vật liệu của game; **Wireframe** vẽ lưới khung trên cùng bộ xương và ẩn thân gốc khi bật; **Trọng số** tô màu trọng số skin của một xương (chọn trong danh sách: xanh đậm là 0, đỏ là 1); **Xương chi phối**: mỗi đỉnh mang màu của xương ảnh hưởng nhiều nhất. Mỗi chế độ là một lưới skin thứ hai trên cùng bộ xương; vật liệu của game không bị đổi. Mọi lớp phủ được biên dịch một lần khi rig của mục được đọc (`__studio.rig.ready()`), nên bật tắt không biên dịch shader nào.
+  - **Hướng nhìn** vẽ tia vàng từ xương đầu (theo sổ nhân vật, hoặc xương tên `head`) tới một điểm đích; kéo vòng tròn vàng trong khung nhìn để dời điểm đích. Dòng số đọc góc lệch ngang, dọc và tổng giữa hướng đầu đang quay và điểm đích. Với Qingxiao có thêm góc quay đầu mà `gaze()` của game (`src/xiao-gaze.ts`) đặt ở khung đó.
+  - Blendshape gom theo tên thành nhóm Mắt, Miệng, Mày, Khác. Mỗi blendshape có một thanh kéo; giá trị kéo được giữ đè lên giá trị game đặt mỗi khung, nút trả (mũi tên quay ngược) trả lại cho game. Đổi mục là trả hết.
+  - Từ console: `__studio.rig.mode("wire")`, `__studio.rig.gaze(true)`, `__studio.rig.skeleton(true)`, `__studio.rig.reset()`.
+- **Sổ nhân vật** (tab ở bảng Thuộc tính của workspace Nhân vật, Studio v2 A2): mục trong sổ `src/studio/characters/registry.ts` của nhân vật đang xem (Rin, Qingxiao, HIYUKI, Tuyết Ly, Suhsin, Suhsin khổng lồ, Tacet Construct): file, có cần model Rin không, gốc rig, điểm gắn, xương hướng nhìn, ghi chú, và ghi chú tham chiếu Spine 4.1 (chỉ đọc; xem [spine-4.1.md](spine-4.1.md)).
+  - **Ngân sách model:** ở `npm run dev`, bảng đọc `work/studio/asset-manifest.json` và `tools/studio/budgets.json` qua `/__studio/assets` (`tools/vite-studio-assets.ts`; chưa có manifest thì server ghi trước); ô đỏ là vượt ngân sách (byte, tam giác, số xương, cỡ texture). **Đọc lại** ghi manifest mới. Bản build không có server: bảng chỉ có số đọc từ cảnh (bộ xương, số xương, tam giác) và câu nhắc `npm run studio:assets`.
+  - **Mở model từ máy…** nhận `.glb` hoặc `.gltf` tự chứa. File đọc qua object URL, không tải lên, không chép vào dự án; nạp bằng GLTFLoader với bộ giải meshopt của game, biên dịch rồi mới hiện, ở một chỗ riêng có đĩa sàn như HIYUKI. Model hiện trong cây mục ở nhóm **Model từ máy** và mất khi tải lại trang. Dòng của nó ghi byte, tam giác, xương, cỡ texture và ô nào vượt ngân sách `default`; file trên 40 MB có cảnh báo. **Bỏ** gỡ model và trả lại geometry, texture, vật liệu của nó. Từ console: `__studio.characters.list()`, `__studio.characters.local()`, `__studio.characters.drop(id)`.
 - **Chuyển động:** **● Đo clip này** phát clip đang chọn một lần; **▶ Quét tất cả** đo mọi clip. Bảng ghi quãng chân trượt khi đang chạm đất (cm, trái và phải), theo đúng quy tắc khóa chân của game (cách điểm thấp nhất dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s, sát mặt đất); cột **mang** là tốc độ chung của hai chân khi clip vẽ tại chỗ, đã được trừ đi. Đồ thị là độ cao hai chân, vạch đỏ là lúc chân trượt nhanh. **Vết** vẽ đường đi của gốc và các điểm chân chạm đất.
 - **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, nút trả (mũi tên quay ngược) hoặc **Trả hết** để trả lại. **Lưu preset** hỏi tên rồi giữ các giá trị trong trình duyệt này; bấm tên preset để áp, nút thùng rác cạnh tên để xóa (thông báo có **Hoàn tác**); **Tải JSON** lưu mọi preset.
 - **Số đo:** đo ngay trên khung hình, theo chuẩn 1:1 của `work/xiao-kit` (1 H là chiều cao nhân vật, đỉnh đầu tới gót).

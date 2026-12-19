@@ -5,6 +5,7 @@ import { studioNotes } from './tools/vite-studio-notes' // studio-3
 import { vfxVendor } from './tools/vite-vfx-vendor' // Studio v2 V3: the 98 reference effects, dev and preview only
 import { studioVrm } from './tools/vite-vrm' // native VRM workshop: kit API on this server
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
+import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
 
 // studio-1: /studio is the character studio, the same page in studio mode
 // (src/main.ts reads the path). Served in dev and preview; the build gets a copy
@@ -43,6 +44,7 @@ export default defineConfig({
     studioVrm(), // native VRM workshop API
     vfxVendor(),
     studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
+    studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
     {
       name: 'combat-assets',
       apply: 'build',
