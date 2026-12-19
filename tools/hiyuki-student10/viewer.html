@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIYUKI • Student 10 — Phân tích chuyển động</title>
+<style>
+:root{color-scheme:dark;--a:#a9a9ff;--line:#303342;--dim:#aeb5ca}
+*{box-sizing:border-box}body{margin:auto;max-width:1540px;padding:22px 3vw;background:#0c0e14;color:#edf1fc;font:15px/1.46 "Segoe UI",sans-serif}header,footer,.row,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{margin-bottom:18px}header strong{letter-spacing:.2em;font-size:16px}header span,.sub,footer{color:var(--dim);font-size:13px}
+a{color:#c8dcff;text-decoration:none}header span:first-of-type{margin-right:auto}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);background:#191d29;border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover,select:hover,button[aria-pressed=true]{background:#262c40;border-color:var(--a)}button[aria-pressed=true]{color:var(--a)}
+nav{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:20px}
+nav button{padding:0;overflow:hidden;text-align:left;min-width:0;background:#151821}
+nav img{width:100%;display:block;aspect-ratio:2.55;object-fit:cover}nav b{display:block;padding:6px 8px;font-size:clamp(12px,1.01vw,15px);white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,2.17fr) minmax(322px,1fr);gap:22px}
+#view{position:relative;aspect-ratio:16/9;background:black;overflow:hidden;border-radius:10px}
+video,svg{width:100%;height:100%;position:absolute;inset:0}svg{pointer-events:none;stroke:#74ffe7;stroke-width:2.5;filter:drop-shadow(0 1px 2px black)}
+#stamp,#hint{position:absolute;left:12px;background:#080c18cf;color:#edf3ff;font:13px Consolas,monospace;border-radius:5px;padding:5px 8px;pointer-events:none}
+#stamp{top:12px}#hint{bottom:12px;color:#85ecd8}
+.row{margin:12px 0;gap:7px}#play{background:var(--a);color:#12131d;font-weight:700;min-width:80px}
+#loop{margin-left:auto}.title{justify-content:space-between}h1{margin:0;font-size:25px;letter-spacing:-.025em}
+#now{font-size:15px;color:var(--a);min-height:24px;margin:3px 0 8px}
+#track{position:relative;height:84px;background:#121622;overflow:hidden;border-radius:5px}canvas,#seek{width:100%;height:100%;position:absolute;inset:0;margin:0}#seek{opacity:0;cursor:crosshair}#track:focus-within{outline:1px solid var(--a)}
+#pin{background:#fff;position:absolute;width:2px;top:0;bottom:0;pointer-events:none}
+#readout{display:flex;gap:16px;flex-wrap:wrap;margin-top:7px;font:13px/1.4 Consolas,monospace}
+#beats{height:clamp(165px,16vw,276px);overflow-y:auto;border-block:1px solid var(--line);scrollbar-width:thin;scrollbar-color:#555c70 #121622}
+#beats button{width:100%;display:flex;gap:8px;text-align:left;background:transparent;border:0;border-radius:0;padding:6px 7px;font-size:14px;align-items:baseline}
+#beats button:hover,#beats button.on{background:#222734;color:var(--a)}
+#beats button span{font:13px Consolas,monospace;color:var(--dim);min-width:48px}
+article{font-size:14px;color:#d4daea}article p{margin:11px 0}article b{margin-right:8px;color:var(--a)}footer{border-top:1px solid var(--line);padding:14px 0;margin-top:16px}footer span{margin-right:auto}
+@media(max-width:1060px){nav{grid-template-columns:repeat(4,1fr)}nav img{aspect-ratio:4.4}main{grid-template-columns:1fr}#beats{height:200px}}
+@media(max-width:600px){nav{gap:4px}nav b{font-size:11px;padding:5px 2px;text-align:center}nav img{aspect-ratio:1.9}.row{font-size:13px}button,select{padding:6px 7px}#loop{margin:0}#readout{gap:8px;font-size:12px}header{gap:5px}header span:last-child{width:100%}}
+</style>
+<header><strong>HIYUKI</strong><span> / STUDENT 10　•　Phân tích chiêu thức</span><span>2.873 khung　 /　60 fps　 /　47,883 giây</span></header>
+<nav aria-label="Chọn đoạn"></nav>
+<main>
+<section>
+<div id="view"><video muted playsinline preload="auto" src="Student10-SFX.mp4"></video><svg viewBox="0 0 1280 720"></svg><div id="stamp"></div><div id="hint" hidden></div></div>
+<div class="row"><button id="play">Phát</button><button id="back" aria-label="Lùi một khung">−1 F</button><button id="next" aria-label="Tiến một khung">+1 F</button>
+<select id="rate" aria-label="Tốc độ"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option></select>
+<button id="sound" aria-pressed="false">Bật SFX</button><button id="pose" aria-pressed="false">Khớp 2D</button><button id="loop" aria-pressed="true">Lặp đoạn</button></div>
+<div id="track"><canvas width="1600" height="168"></canvas><div id="pin"></div><input type="range" id="seek" aria-label="Khung hình"></div>
+<div id="readout"></div>
+</section>
+<aside>
+<div class="title"><h1></h1><span class="sub" id="range"></span></div><div id="now"></div><div id="beats"></div><article></article>
+</aside>
+</main>
+<footer><span>← → từng khung · Space phát/dừng · Nguồn im lặng, SFX dựng mới · Có chớp mạnh</span><a href="reference.mp4">Bản im lặng</a><a href="Student10.wav">WAV</a><a href="frames.csv">CSV</a><a href="study.md">Ghi chú</a></footer>
+<script>
+const {chapters,points,data,thumbs}=/*DATA*/{}
+const $=s=>document.querySelector(s),v=$('video'),seek=$('#seek'),nav=$('nav')
+let active,frame=-1,prev=-1,loop=true,pose=false,opening=true
+const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]]
+function drawPose(){
+ const p=points[frame]
+ $('#hint').hidden=!pose
+ if(pose)$('#hint').textContent=p?'Ước lượng 2D · cần kiểm tra tay':'Không đủ dữ liệu khớp'
+ $('svg').innerHTML=pose&&p?edges.map(([a,b])=>p[a]&&p[b]?'<line x1="'+p[a][0]+'" y1="'+p[a][1]+'" x2="'+p[b][0]+'" y2="'+p[b][1]+'"/>':'').join(''):''
+}
+function plot(){
+ const ctx=$('canvas').getContext('2d'),c=active,x=f=>1598*(f-c.first)/(c.last-c.first)
+ ctx.clearRect(0,0,1600,168)
+ for(const [f] of c.beats){ctx.fillStyle='#ffffff35';ctx.fillRect(x(f),0,2,168)}
+ for(const [key,base,scale,color] of [[0,98,1.85,'#80b9ff'],[1,98,1.85,'#fafafa'],[2,166,59/48,'#ffb775']]){
+  ctx.beginPath();ctx.moveTo(0,base)
+  for(let i=c.first;i<=c.last;i++)ctx.lineTo(x(i),base-scale*Math.max(0,data[i][key]+(key===2?48:0)))
+  ctx.lineTo(1600,base);ctx.fillStyle=color+'55';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()
+ }
+}
+function show(f){
+ if(f===frame)return
+ frame=f
+ const c=active
+ $('#stamp').textContent='F'+f+'　+'+(f-c.first)+'　'+(f/60).toFixed(3)+' s'
+ seek.value=f
+ $('#pin').style.left='calc('+100*(f-c.first)/(c.last-c.first)+'% - 1px)'
+ const [l,w,a]=data[f]
+ $('#readout').innerHTML='<span style="color:#80b9ff">Sáng '+l.toFixed(2)+'%</span><span>Trắng '+w.toFixed(2)+'%</span><span style="color:#ffb775">SFX '+(a<=-120?'−∞':a.toFixed(1))+' dBFS</span>'
+ let i=c.beats.findLastIndex(b=>b[0]<=f)
+ if(i!==prev){
+  prev=i
+  const list=$('#beats'),el=list.children[i]
+  for(const b of list.children)b.classList.toggle('on',b===el)
+  $('#now').textContent=c.beats[i][1]
+  list.scrollTop=el.offsetTop-list.offsetTop-list.clientHeight*.43
+ }
+ drawPose()
+}
+function jump(f,pause=true){
+ if(pause)v.pause()
+ opening=false
+ f=Math.max(active.first,Math.min(active.last,f))
+ v.currentTime=(f+.2)/60
+ show(f)
+}
+function select(i,reset=true){
+ active=chapters[i];const c=active
+ prev=frame=-1
+ document.documentElement.style.setProperty('--a','#'+c.color)
+ Array.from(nav.children).forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+ $('h1').textContent=c.title
+ $('#range').textContent='F'+c.first+'–'+c.last+' · '+((c.last-c.first+1)/60).toFixed(2)+' s'
+ seek.min=c.first;seek.max=c.last
+ $('#beats').replaceChildren(...c.beats.map(([f,label])=>{
+  const b=document.createElement('button')
+  b.innerHTML='<span>F'+f+'</span>'+label;b.onclick=()=>jump(f);return b
+ }))
+ $('article').innerHTML=[['Động tác',c.motion],['VFX',c.vfx],['SFX',c.sfx]].map(([a,b])=>'<p><b>'+a+'</b>'+b+'</p>').join('')
+ plot()
+ if(reset)jump(c.first)
+}
+chapters.forEach((c,i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<img alt="" src="data:image/jpeg;base64,'+thumbs[i]+'"><b>'+c.title+'</b>'
+ b.onclick=()=>select(i);nav.append(b)
+})
+function play(){
+ if(!v.paused){v.pause();return}
+ if(opening||frame===active.last)jump(active.first)
+ v.play()
+}
+function tick(){
+ if(!v.paused&&!v.seeking){
+  let f=Math.min(2872,Math.floor(v.currentTime*60+.0001))
+  if(f>active.last&&loop)jump(active.first,false)
+  else{
+   if(f>active.last||f<active.first)select(chapters.findIndex(c=>c.first<=f&&f<=c.last),false)
+   show(f)
+  }
+ }
+ requestAnimationFrame(tick)
+}
+v.onended=()=>{if(loop){jump(active.first);v.play()}else show(active.last)}
+v.onplay=()=>$('#play').textContent='Dừng'
+v.onpause=()=>$('#play').textContent='Phát'
+$('#play').onclick=v.onclick=play
+$('#back').onclick=()=>jump(frame-1)
+$('#next').onclick=()=>jump(frame+1)
+$('#rate').onchange=e=>v.playbackRate=+e.target.value
+$('#sound').onclick=e=>{v.muted=!v.muted;e.target.textContent=v.muted?'Bật SFX':'Tắt SFX';e.target.setAttribute('aria-pressed',!v.muted)}
+$('#loop').onclick=e=>{loop=!loop;e.target.setAttribute('aria-pressed',loop)}
+$('#pose').onclick=e=>{pose=!pose;e.target.setAttribute('aria-pressed',pose);drawPose()}
+seek.oninput=()=>jump(+seek.value)
+window.onkeydown=e=>{
+ if(e.target.tagName==='SELECT'||!['Space','ArrowLeft','ArrowRight'].includes(e.code))return
+ e.preventDefault()
+ if(e.code==='Space')play();else jump(frame+(e.code==='ArrowRight'?1:-1))
+}
+function init(){select(6);jump(2249);opening=true;tick()}
+if(v.readyState) init();else v.onloadedmetadata=init
+</script>
+</html>

@@ -1,4 +1,14 @@
-# HIYUKI · Kế hoạch chuyển động, biểu cảm và giọng Kohaku
+# HIYUKI · Chuyển động, biểu cảm và giọng nói
+
+## Bản hiện hành trong Studio
+
+Người dùng đã duyệt đến Wave Goodbye D và giao quyền tự duyệt phần còn lại. Studio đã tích hợp Idle C, Walk C, Cheer D, Wave Goodbye D cùng tám động tác trong bảng vòng 2. Trong **HIYUKI → Hoạt ảnh**, chọn nhóm **Biểu cảm** hoặc **Thế kiếm**. Các động tác dùng chung dáng vào và ra theo bảng. Né ngang di chuyển 35,4 cm khi tắt “Tại chỗ”. Vẫy tay là cảnh ngồi riêng, dùng ghế và bệ kê chân.
+
+Sáu câu V01–V06 dùng **VOICEVOX:九州そら**, ノーマル 16 theo lựa chọn mới. Mốc bắt đầu tệp, tính cả khoảng đệm, lần lượt là 0,34 s, 0,20 s, 0,25 s, 1,14 s, 1,73 s và 2,067 s trong từng clip. Câu của Iai vẫn vào ở f128 theo đồng hồ 30 Hz. Bảng âm thanh Iai sau lần tách các tiếng gió, thép và băng tại `d622b30` có 59 cue.
+
+[Hướng dẫn dựng và kiểm tra](../tools/hiyuki-iai/README.md) · [Tích hợp](../src/studio/hiyuki-performance/index.ts) · [Kiểm tra chuyển động và giọng](../tests/hiyuki-performance.mjs). Các tài liệu và số đo bên dưới là kế hoạch ban đầu với Kohaku.
+
+## Kế hoạch gốc
 
 Ngày 20-12-2026 · Đề xuất để duyệt · Nhân vật HIYUKI · AivisSpeech コハク 1.1.0, ノーマル, style 1878365376.
 
@@ -6,7 +16,7 @@ Ngày 20-12-2026 · Đề xuất để duyệt · Nhân vật HIYUKI · AivisSpe
 
 ## Những gì có thể dùng ngay
 
-- Bản build từ `dd64ba5` chứa [mẫu giọng đã chọn](../src/studio/hiyuki-katana/kohaku-freeze.wav). Khi kiểm tra bản phát hành ở `/?item=hiyuki`, Web Audio ghi nhận giọng phát một lần ở f128,243, dùng đúng tệp và bỏ 7.563 mẫu dẫn ở 44,1 kHz. Đối chiếu được 42/42 SFX với bảng thời gian và độ dài cue. Sai số mốc phát SFX lớn nhất khoảng 0,246 khung.
+- Bản build từ `dd64ba5` chứa [mẫu giọng đã chọn](../tools/voice/aivis/kohaku-freeze.wav). Khi kiểm tra bản phát hành ở `/?item=hiyuki`, Web Audio ghi nhận giọng phát một lần ở f128,243, dùng đúng tệp và bỏ 7.563 mẫu dẫn ở 44,1 kHz. Đối chiếu được 42/42 SFX với bảng thời gian và độ dài cue. Sai số mốc phát SFX lớn nhất khoảng 0,246 khung.
 - GLB có 138 khớp trong skin, gồm `eye.L`, `eye.R`, `head`, `neck`. Mesh `head_00029.001` có 26 morph target với dữ liệu dịch chuyển thật. Có nhắm mắt hai bên, nét mắt, lông mày, khóe môi và các nguyên âm `EA_aa/ih/ou/ee/oh`. Cần xem biến dạng thực tế khi phối nhiều nét.
 - Năm clip `idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai` chưa có kênh hoạt họa trọng số của khuôn mặt. [Bộ điều khiển nhân vật](../src/studio/avatar.ts) đã có thời gian clip, tua và chuyển động xương. Có thể thử lớp diễn mặt trong Three.js trước khi tính đến xuất lại model.
 - Các câu của Thủy Trảm thuộc thử nghiệm riêng, chưa đưa vào danh sách thoại của Iai. Không đổi tên nhân vật, bản GLB đang chạy, camera mặc định, VFX hoặc mix chung ở vòng kế hoạch.

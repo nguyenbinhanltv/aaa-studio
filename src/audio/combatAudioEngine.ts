@@ -1,6 +1,7 @@
 // Combat audio engine.
 //
-// The effects are synthesized. Studio clips can also supply decoded dialogue.
+// Recorded Foley and synthesized layers share one voice. Dialogue stays independent.
+import { loadBank, type Bank } from './recordings'
 import {
   ALL_COMBAT_AUDIO_SLOTS,
   COMBAT_AUDIO_SLOTS,
@@ -38,8 +39,7 @@ export type AudioMixState = {
 }
 
 export type AudioEngineStatus = {
-  /** Sound effects are always synthesized; there is no music. */
-  mode: 'Procedural'
+  mode: 'Hybrid' | 'Procedural'
   slotCount: number
   warmed: boolean
   /** Time the synthesis took, ms (in the worker unless it could not start). 0 until warmed. */
@@ -103,6 +103,7 @@ export class CombatAudioEngine {
   private sends: GainNode[] = []
 
   private live = false
+  private hybrid = false
   private warmed = false
   private warming: Promise<void> | null = null
   private synthMs = 0
@@ -234,7 +235,7 @@ export class CombatAudioEngine {
 
   getStatus(): AudioEngineStatus {
     return {
-      mode: 'Procedural',
+      mode: this.hybrid ? 'Hybrid' : 'Procedural',
       slotCount: ALL_COMBAT_AUDIO_SLOTS.length,
       warmed: this.warmed,
       synthMs: this.synthMs,
@@ -282,7 +283,9 @@ export class CombatAudioEngine {
 
   private async bake(): Promise<void> {
     this.prepare()
-    await this.synthesize()
+    const bank = await loadBank()
+    await this.synthesize(bank)
+    this.hybrid = !!bank
     this.warmed = true
     this.notify()
   }
@@ -302,14 +305,14 @@ export class CombatAudioEngine {
   }
 
   /** Run the synthesis in a worker; if a worker cannot be started, do it here in small slices. */
-  private synthesize(): Promise<void> {
+  private synthesize(bank: Bank): Promise<void> {
     const sampleRate = this.ctx!.sampleRate
     return new Promise((resolve) => {
       let settled = false
       const inline = async () => {
         if (settled) return
         settled = true
-        for (const m of synthJobs(sampleRate)) {
+        for (const m of synthJobs(sampleRate, Date.now, bank)) {
           this.accept(m)
           await new Promise((r) => setTimeout(r, 0))
         }
@@ -330,7 +333,7 @@ export class CombatAudioEngine {
           worker.terminate()
           void inline()
         }
-        worker.postMessage({ sampleRate })
+        worker.postMessage({ sampleRate, bank })
       } catch {
         void inline()
       }

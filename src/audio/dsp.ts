@@ -280,18 +280,33 @@ export function modal(modes: Mode[], ch: Ch): Gen {
     // Stop a mode 140 dB down: keeps the loop out of denormal numbers.
     to[k] = from[k] + Math.ceil((16 / Math.max(0.5, m.decay)) * SR)
   })
-  let i = 0
+  // Render short blocks mode by mode. Hoist coefficients and avoid visiting
+  // every future shard per sample. Keep summation order and sample boundaries.
+  const block = new Float64Array(256)
+  let base = 0
+  let cursor = block.length
   return () => {
-    let v = 0
-    for (let k = 0; k < n; k++) {
-      if (i < from[k] || i > to[k]) continue
-      const y = c1[k] * y1[k] - c2[k] * y2[k]
-      y2[k] = y1[k]
-      y1[k] = y
-      v += y * g[k]
+    if (cursor === block.length) {
+      block.fill(0)
+      for (let k = 0; k < n; k++) {
+        const start = Math.max(0, from[k] - base)
+        const end = Math.min(block.length, to[k] + 1 - base)
+        if (start >= end) continue
+        let a = y1[k], b = y2[k]
+        const p = c1[k], q = c2[k], gain = g[k]
+        for (let j = start; j < end; j++) {
+          const sample = p * a - q * b
+          b = a
+          a = sample
+          block[j] += sample * gain
+        }
+        y1[k] = a
+        y2[k] = b
+      }
+      base += block.length
+      cursor = 0
     }
-    i++
-    return v
+    return block[cursor++]
   }
 }
 

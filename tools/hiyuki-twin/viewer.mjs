@@ -99,6 +99,11 @@ new GLTFLoader().load(
       if(score.shots && (view==='profile'||view==='cinema')){
         const shot=score.shots[view].find(([end])=>f<end)
         ;[theta,pitch,r,y,x,z]=sample(shot[1],f)
+        const close=Reflect.get(score,'portraitFrames')
+        if(close && f>=close[0] && f<close[1]){
+          const head=model.getObjectByName('head').getWorldPosition(V())
+          x+=head.x;y+=head.y+.08;z+=head.z
+        }
       }
       const shake=effects&&view==='cinema'?hits.reduce((a,h)=>a+(f<h?0:.05*Math.exp((h-f)*.34)),0):0
       camera.position.set(

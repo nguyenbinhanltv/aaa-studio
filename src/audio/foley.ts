@@ -23,7 +23,11 @@ export function contact(surface: keyof typeof surfaces, seed: number, ch: Ch, du
   const skin = band(seed + 37, 1, Math.min(7400, 1.3 / width))
   const grit = band(seed + ch * 71, .88, 1480 + 310 * random())
   const friction = kr(t => ar(t, .002, 49) + .48 * ar(t - .009, .001, 89) + .28 * ar(t - .026, .002, 100))
-  return t => t > .48 ? 0 : ring(t) + .34 * skin(t) * ar(t, width, .32 / width) + .21 * grit(t) * friction(t)
+  return t => {
+    if (t > .48) return 0
+    const force = t > width * 32 ? 0 : .34 * skin(t) * ar(t, width, .32 / width)
+    return ring(t) + force + (t > .21 ? 0 : .21 * grit(t) * friction(t))
+  }
 }
 
 // Three stations along a moving blade. The root displaces air, the narrow

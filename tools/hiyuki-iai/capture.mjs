@@ -21,6 +21,7 @@ try {
       <script type="importmap">{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script>
       </head><body></body></html>`})
     const path=url.pathname
+    if(path==='/acting.gz')return route.fulfill({path:'src/studio/hiyuki-performance/acting.json.gz',contentType:'application/octet-stream'})
     if(path==='/'+layer)return route.fulfill({body:code,contentType:'text/javascript'})
     if(path.startsWith('/assets/hiyuki/'))return route.fulfill({path:'public'+path,contentType:'model/gltf-binary'})
     if(path.startsWith('/tools/hiyuki-iai/'))return route.fulfill({path:path.slice(1),contentType:'text/javascript'})

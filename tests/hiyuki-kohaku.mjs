@@ -102,7 +102,9 @@ try {
     tl.pick('idle')
     await wait(120)
     const switched = lines.length === 3 && lines[2].ended
-    const reset = face.morphTargetInfluences.every(v => v === 0)
+    // Idle C now has its own relaxed eyelids and lips. No combat or vowel weights may leak into it.
+    const reset = mouth() === 0 && weight('angry_eye') === 0 && weight('brow_angry') === 0 &&
+      weight('angry_mouth') === 0 && weight('relaxed_eye') > 0
     tl.pick('ue_katana_iai')
     tl.setSpeed(0.25)
     from(123)
@@ -143,6 +145,22 @@ try {
       assert.equal(line.offset, 2344 / 24000)
     }
   }
+  const timing = await page.evaluate(async () => {
+    __studio.choose('hiyuki')
+    const {tl}=__studio
+    for (const name of ['greet','listen','idle_saya','ready','evade_side','hit_light','victory','cheer','wave_goodbye_01','guard_idle']) {
+      if(!tl.pick(name)) throw Error('Missing Studio clip '+name)
+      tl.seek(.4)
+    }
+    tl.stop(false)
+    async function sample() {
+      const t=performance.now()
+      for(let i=0;i<60;i++)await new Promise(requestAnimationFrame)
+      return Math.round(60000/(performance.now()-t))
+    }
+    return [await sample(),await sample()]
+  })
+  console.log('Studio guard_idle, first and second 60 rendered frames (fps)',timing)
 } finally {
   await browser?.close()
   await server.close()

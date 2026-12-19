@@ -1,12 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PropertyBinding } from 'three'
-import { hits, sample } from './score.mjs'
+import { hits as defaultHits, sample } from './score.mjs'
 
 function parse(buf) {
   const stop = 20 + buf.readUInt32LE(12)
   return [JSON.parse(buf.subarray(20, stop)), buf.subarray(stop + 8)]
 }
-export function pack(src, tracks, root, dir) {
+export function pack(src, tracks, root, dir, score = {}) {
+  const { hits = defaultHits, clips, focusKeys, blinks, filename = 'Hiyuki-Lightning.glb' } = score
   const [g, base] = parse(src),
     data = [base]
   let length = base.length
@@ -75,7 +76,7 @@ export function pack(src, tracks, root, dir) {
     )
   }
   g.animations = []
-  for (const [name, start, end] of [
+  for (const [name, start, end] of clips ?? [
     ['Hiyuki_Lightning', 0, 326],
     ['LT01', 0, 51],
     ['LT02', 51, 94],
@@ -113,7 +114,7 @@ export function pack(src, tracks, root, dir) {
     const facial = []
     for (let f = start; f <= end; f++) {
       const [focus] = sample(
-        [
+        focusKeys ?? [
           [0, 0.13],
           [28, 0.62],
           [78, 0.54],
@@ -125,7 +126,7 @@ export function pack(src, tracks, root, dir) {
         ],
         f,
       )
-      const blink = Math.max(0, ...[10, 71, 220, 288].map((t) => 1 - Math.abs(f - t) / 3.6))
+      const blink = Math.max(0, ...(blinks ?? [10, 71, 220, 288]).map((t) => 1 - Math.abs(f - t) / 3.6))
       const breath = Math.max(0, ...hits.map((h) => 1 - Math.abs(f - h - 2) / 7))
       const weights = {
         EA_blink: blink,
@@ -146,7 +147,7 @@ export function pack(src, tracks, root, dir) {
   raw.copy(json)
   const u32 = (...ns) => Buffer.from(Uint32Array.from(ns).buffer)
   writeFileSync(
-    dir + 'Hiyuki-Lightning.glb',
+    dir + filename,
     Buffer.concat([
       u32(0x46546c67, 2, 28 + json.length + length, json.length, 0x4e4f534a),
       json,

@@ -108,6 +108,9 @@ export async function setup(width, height, clipName='ue_katana_iai') {
   }
   const key = lamp(0xffeee1,1.97), edge = lamp(0x7ddfff,4.3), fill = lamp(0xa8cbff,0.54)
   const mixer = new T.AnimationMixer(rig)
+  if(clipName==='performance')return (await import('./performance-stage.mjs')).performanceStage({
+    renderer,scene,cam,rig,key,edge,fill,face,mixer,head,backdrop
+  })
   const clip = asset.animations.find(a => a.name === clipName)
   const action = mixer.clipAction(clip)
   action.setLoop(T.LoopOnce, 1)

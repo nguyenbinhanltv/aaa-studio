@@ -252,8 +252,8 @@ async function character() {
 
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.needsRin, e.origin, e.files[0]]))
-  assert.deepEqual(r.book.map((e) => e[0]), ['rin', 'qing', 'hiyuki', 'suhsin', 'colossus', 'tacet'], 'the book')
-  assert.deepEqual(r.book.filter((e) => !e[1]).map((e) => e[0]), ['qing', 'hiyuki'], 'needsRin')
+  assert.deepEqual(r.book.map((e) => e[0]), ['rin', 'qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet'], 'the book')
+  assert.deepEqual(r.book.filter((e) => !e[1]).map((e) => e[0]), ['qing', 'hiyuki', 'xueli'], 'needsRin')
   assert(r.book.every((e) => e[2] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
@@ -361,7 +361,7 @@ async function character() {
   assert.equal(m.stats.triangles, tris, `local triangles ${m.stats.triangles}, the manifest reads ${tris}`)
   assert.equal(r.local.shown, m.entry.id, 'the local model is not on stage')
   assert.deepEqual(r.local.requests, [], 'requests for the file')
-  assert.equal((await ev(() => window.__studio.characters.list())).length, 7, 'the local entry is not in the book')
+  assert.equal((await ev(() => window.__studio.characters.list())).length, 8, 'the local entry is not in the book')
   keep('character-local.png', await page.screenshot())
   await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
   await wait(1200)

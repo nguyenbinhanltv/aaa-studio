@@ -6,6 +6,8 @@ export function paint(trace,tint){
  const fx=field(trace,false)
  fx.hue.copy(tint)
  const {mesh,schedule,updates,rand,root,light}=fx
+ const shadows=[]
+ updates.push(()=>{light.position.set(0,0,0); light.color.setRGB(tint.x,tint.y,tint.z)})
  function sheet(start,peak,end,c,r,w,from,to,tilt,ink,glow,power=1,travel=V(),brush=.65){
   const q=new T.Quaternion().setFromEuler(new T.Euler(...tilt,'YXZ'))
   const a=[],uv=[],idx=[]
@@ -46,6 +48,57 @@ export function paint(trace,tint){
     m.u.flow.value=u;m.u.gain.value=power*(.28+.72*k)*(1-.91*fade)
   })
  }
+ // A released blade holds its leading edge during hit stop, then breaks up from behind.
+ // Angles run around the XY plane before the spin and bank are applied.
+ function plume(start,peak,hold,end,c,r,w,angles,tilt,travel,color,hot,power=1,dark=.6){
+  const m=sheet(start,peak,end,c,r,w,...angles,tilt,color,hot,power,travel)
+  m.material.fragmentShader=m.material.fragmentShader.split('void main(){')[0]+`
+    uniform float outline;
+    void main(){
+      float x=st.x,v=st.y;
+      float n=noise(vec2(10.*x-flow,13.*v))*.62+noise(vec2(29.*x-2.*flow,v*22.))*.38;
+      float q=v+.022*sin(16.*x+flow*2.)+.049*(n-.5);
+      float alpha=smoothstep(tail-.08,tail+.19,x)*(1.-smoothstep(head-.15,head,x));
+      alpha*=smoothstep(0.,.19,x)*(1.-smoothstep(.91,1.,x));
+      float grain=.72+.18*sin(q*73.+n*2.)+.1*cos(q*189.-x*17.);
+      float wake=smoothstep(.12,.45,q+.35*(n-.5));
+      float bleach=smoothstep(.35,.87,x+.31*(n-.5))*exp(-abs(q-.63)*5.3);
+      float lip=exp(-abs(q-.814)*59.)+.54*exp(-abs(q-.49)*96.);
+      float edge=smoothstep(.811,.91,q);
+      vec3 rgb=grain*hue*(.46+.78*wake)+rim*(lip+1.62*bleach);
+      rgb*=1.-outline*edge;
+      gl_FragColor=vec4(rgb*gain,alpha*wake*(1.-smoothstep(.95,1.,v)));
+    }`
+  m.u.outline={value:dark}
+  updates.push(f=>{
+    if(f<start||f>=end)return
+    const rise=ramp(f,start,peak),fall=ramp(f,hold,end)
+    m.u.head.value=.14+rise
+    m.u.tail.value=-.19+.97*fall
+    m.u.gain.value=power*(.32+.68*rise)*(1-.65*fall)
+    m.scale.setScalar(.84+.16*rise+.045*fall)
+  })
+  return m
+ }
+ // Follow the actual swept tip through a change of grip, including on a backwards seek.
+ function gliss(a,b,tail,width,power,color=tint){
+  const m=fx.curve(a,b-a,0,tail,width,u=>{
+    const t=a+(b-a)*u,tip=fx.guide(t)
+    return [tip,tip.clone().sub(fx.guide(t,0)).normalize()]
+  },power,1,color)
+  updates.push(f=>{
+    if(f<a||f>=b+tail)return
+    m.u.head.value=.035+clamp((f-a)/(b-a))*1.07
+    m.u.tail.value=clamp((f-tail-a)/(b-a))-.08
+  })
+ }
+ function pool(a,b,e,p,r,color,power){
+  const m=mesh(new T.PlaneGeometry(1,1),`void main(){
+    vec2 p=(st-.5)*2.;float k=exp(-5.*dot(p,p))*(1.-smoothstep(.68,1.,length(p)));
+    gl_FragColor=vec4(gain*hue*k,1.);}`,{hue:color},2)
+  m.rotation.x=-pi/2;m.position.copy(p);m.position.y=.018;m.scale.set(r*2,r*1.3,1)
+  schedule(m,a,e,(t,u,f)=>{m.u.gain.value=power*ramp(f,a,b)*(1-ramp(f,b,e))})
+ }
  function flash(f,p,size,gain,color=tint,life=7){
   const m=fx.flash(f-2,f,f+life,p,size,gain,1,.08,color)
   m.material.depthTest=false
@@ -64,8 +117,11 @@ export function paint(trace,tint){
   ball.position.copy(p);ball.castShadow=true;root.add(ball)
   const sh=mesh(new T.PlaneGeometry(1,1),'void main(){gl_FragColor=vec4(0.,.002,.009,.68*exp(-18.*dot(st-.5,st-.5)));}',{},2,undefined,true)
   sh.rotation.x=-pi/2; sh.scale.setScalar(r*4)
-  updates.push(()=>sh.position.set(ball.position.x,.012,ball.position.z))
+  shadows.push(()=>sh.position.set(ball.position.x,.012,ball.position.z))
   return ball
  }
- return {...fx,sheet,burst:flash,lens,orb}
+ return {...fx,sheet,gliss,pool,plume,burst:flash,lens,orb,seek(f,enabled){
+   fx.seek(f,enabled)
+   if(enabled)for(const update of shadows)update()
+ }}
 }

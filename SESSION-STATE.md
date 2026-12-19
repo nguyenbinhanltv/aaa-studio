@@ -13,7 +13,7 @@ User làm việc bằng tiếng Việt, và gọi Qingxiao là "Xiao".
 | Trailer | Bỏ hẳn theo lời user (2026-12-18): chế độ quay trailer, script render, tài liệu và thư mục xuất đã xóa. Bản cũ trong git, trước commit `d21af28`. |
 | Dịch vụ trả phí | Không chạy Tripo, Dreamina, fal.ai khi chưa được duyệt từng lần. Tripo đã hết hạn từ 2026-12-15: model mới dựng trong Blender theo concept. |
 | Tiếng game khi test | Phải tắt. Quy tắc trong `AGENTS.md`. |
-| Âm thanh | Hiệu ứng luôn tổng hợp bằng code và "tiếp tục nâng cấp chất lượng"; file audio "chỉ để làm nhạc nền". Không tải file voice. |
+| Âm thanh | Cho phép phối file SFX chất lượng cao với code. Đã dùng 53 mẫu Foley CC0 làm kho nguồn, giữ âm tổng hợp dự phòng. Không tải file voice. |
 | Hiệu năng | Giữ 60–120 FPS. |
 | VFX | Đạt chất lượng như video tham khảo, nhưng không sao chép nhân vật, chiêu hay lời thoại của game khác. Không tải dữ liệu wiki. |
 | Cận mặt trong cutscene | Không dùng clip video có mặt nhân vật (2026-12-15). |

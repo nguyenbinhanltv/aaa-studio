@@ -20,6 +20,7 @@ import { AVATAR, avatarStand } from "./avatar";
 import { NO_FIGHTER, XIAO_ONLY, characterOf } from "./characters/registry";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
+import { XUELI, xueliStand } from "./xueli";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -131,7 +132,7 @@ export interface StudioHost {
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (src/studio/characters/local.ts), alive until the page reloads.
 // XIAO_ONLY and NO_FIGHTER moved to the book of characters (src/studio/characters/registry.ts), which reads `needsRin` from them.
-type ItemId = "rin" | "qing" | "hiyuki" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}` | `local:${string}`;
+type ItemId = "rin" | "qing" | "hiyuki" | "xueli" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}` | `local:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -145,6 +146,8 @@ const ALL: Item[] = [
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
   // A VRM avatar on a spot of her own (src/studio/avatar.ts): not in the squad, with her own animation and katana clips.
   { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
+  // Tuyết Ly, a VRM character animated in Blender (src/studio/xueli.ts): on the same far spot, one of the two at a time.
+  { id: XUELI.id, group: "Nhân vật", name: XUELI.name, sub: XUELI.sub, box: [0, 1.7, 1.2] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
@@ -187,12 +190,16 @@ export function mount(host: StudioHost) {
   const sceneOf = (it = item) => (it.id.startsWith("s:") ? SCENES.find((s) => "s:" + s.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.lights.light("stand")!);
   const avatar = avatarStand(host.scene, host.lights.light("stand")!);
+  const xueli = xueliStand(host.scene, host.lights.light("stand")!);
   const avatarOn = (it = item) => it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
   const localOn = (it = item) => it.id.startsWith("local:");
-  /** An item with a spot of its own, away from the fighters: a weapon on its stand, the avatar or a local model. */
-  const apart = (it = item) => !!weaponOf(it) || avatarOn(it) || localOn(it);
+  const xueliOn = (it = item) => it.id === XUELI.id;
+  /** The VRM character on the far spot, if one is chosen: HIYUKI or Tuyết Ly. */
+  const own = (it = item) => (avatarOn(it) ? avatar : xueliOn(it) ? xueli : null);
+  /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
+  const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
@@ -205,7 +212,7 @@ export function mount(host: StudioHost) {
   const subject: Subject = {
     get at() {
       if (weaponOf()) return stand.at;
-      if (avatarOn()) return avatar.at;
+      if (own()) return own()!.at;
       if (localOn()) return local.at;
       if (item.id === "colossus") return fox()?.colossal.getWorldPosition(giantAt) ?? host.target;
       // With the target dummy out, the middle of the two.
@@ -213,7 +220,7 @@ export function mount(host: StudioHost) {
     },
     head() {
       if (weaponOf()) return stand.at.y + stand.size.hilt;
-      if (avatarOn()) return avatar.head() + 0.06;
+      if (own()) return own()!.head() + 0.06;
       if (localOn()) return local.head();
       if (item.id === "tacet") return host.target.y + 2;
       if (isBoss()) {
@@ -226,7 +233,8 @@ export function mount(host: StudioHost) {
     },
     box() {
       if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
-      if (avatarOn()) return { low: avatar.at.y, high: avatar.at.y + avatar.top(), wide: avatar.size.wide };
+      const o = own();
+      if (o) return { low: o.at.y, high: o.at.y + o.top(), wide: o.size.wide };
       if (localOn()) return { low: local.at.y, high: local.at.y + local.size.tall + 0.05, wide: local.size.wide };
       if(item.id==="rin"&&!dummyOn){
         const clip=host.clip().name
@@ -238,9 +246,10 @@ export function mount(host: StudioHost) {
     },
     // The giant's face is twelve times the size of a fighter's.
     near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
-    elevation: () => avatarOn() ? avatar.elevation() : 0,
+    elevation: () => own()?.elevation() ?? 0,
+    closeUp: () => own()?.closeUp(),
     facing: () => {
-      if (avatarOn()) return avatar.elevation() ? -0.35 : 0;
+      if (own()) return own()!.elevation() ? -0.35 : 0;
       if (apart()) return 0;
       if (item.id === "colossus") return fox()?.colossal.rotation.y ?? 0;
       if (isBoss()) return host.enemy.rotation.y;
@@ -265,6 +274,7 @@ export function mount(host: StudioHost) {
     raw = replay.step(raw);
     vfx?.tick(raw, replay.fixed);
     avatar.tick(raw, host.rate());
+    xueli.tick(raw, host.rate());
     tl?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -533,7 +543,7 @@ export function mount(host: StudioHost) {
     const v = vfx?.now();
     if (v) return v;
     if (weaponOf() || localOn()) return { name: "" };
-    if (avatarOn()) return avatar.now();
+    if (own()) return own()!.now();
     const s = sceneOf();
     if (s) return { name: s.id, t: Math.min(seekTo ?? host.movie.at() ?? 0, s.clip.dur), dur: s.clip.dur };
     if (item.id === "tacet") {
@@ -553,7 +563,7 @@ export function mount(host: StudioHost) {
     {
       clips: () => {
         if (weaponOf() || localOn()) return [];
-        if (avatarOn()) return avatar.clips();
+        if (own()) return own()!.clips();
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
@@ -561,7 +571,7 @@ export function mount(host: StudioHost) {
       },
       hidden: (name: string) =>
         vfx?.clip(name) ??
-        (avatarOn() ? avatar.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+        (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
       scene: () => !!sceneOf(),
       over: () => {
         const s = sceneOf();
@@ -570,8 +580,8 @@ export function mount(host: StudioHost) {
       play: (name: string) => {
         if (vfx?.play(name)) return;
         if (weaponOf() || localOn()) return;
-        if (avatarOn()) {
-          avatar.play(name);
+        if (own()) {
+          own()!.play(name);
           return;
         }
         if (looped) {
@@ -598,7 +608,7 @@ export function mount(host: StudioHost) {
       seek: (t: number) => {
         if (vfx?.seekTime(t)) return;
         if (weaponOf() || localOn()) return;
-        if (avatarOn()) return avatar.seek(t);
+        if (own()) return own()!.seek(t);
         if (sceneOf()) seekTo = t;
         else if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
         else if (isBoss()) fox()?.studio.seek(t);
@@ -607,6 +617,7 @@ export function mount(host: StudioHost) {
       rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         avatar.inPlace(on);
+        xueli.inPlace(on);
         if (!isBoss()) host.inPlace(on);
       },
     },
@@ -917,8 +928,10 @@ export function mount(host: StudioHost) {
     if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
     if (w) stand.lift(y);
     if (w) avatar.lift(y);
+    if (w) xueli.lift(y);
     if (w) local.lift(y);
     avatar.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
+    xueli.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
     local.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
     weaponShown = w;
   }
@@ -961,6 +974,7 @@ export function mount(host: StudioHost) {
     const w = weaponOf(it);
     stand.show(w ?? null);
     avatar.show(avatarOn(it));
+    xueli.show(xueliOn(it));
     local.show(localOn(it) ? it.id : null);
     cam.setShot(cam.shot);
     item = it;
@@ -989,8 +1003,8 @@ export function mount(host: StudioHost) {
         fox()?.studio.pose(null);
         host.boss(null);
       }
-      if (w || avatarOn(it) || localOn(it)) {
-        // The weapon (or the avatar, or a local model) has the shot to itself; the fighter waits at home.
+      if (w || own(it) || localOn(it)) {
+        // The weapon (or a VRM character, or a local model) has the shot to itself; the fighter waits at home.
         host.preview("idle");
         clean();
         lastFx = null;
@@ -998,10 +1012,11 @@ export function mount(host: StudioHost) {
         drawFx();
         sync();
         // Her file loads the first time she is chosen: list her clips once it is in.
-        if (avatarOn(it))
-          void avatar.load().then((ok) => {
-            if (!avatarOn()) return;
-            if (!ok) return toast(`Chưa có file ${AVATAR.url}: dựng lại theo docs/assets.md`);
+        const o = own(it);
+        if (o)
+          void o.load().then((ok) => {
+            if (own() !== o) return;
+            if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/assets.md`);
             tl?.reset();
             tl?.pick("idle");
           });

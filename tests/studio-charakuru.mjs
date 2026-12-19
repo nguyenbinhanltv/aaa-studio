@@ -90,8 +90,9 @@ try {
     if (mute && mute.getAttribute('aria-pressed') !== 'true') mute.click()
   })
 
-  // The workshop (three-vrm and the step screens) is a chunk of its own, fetched the first time the row is opened.
-  const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts|three-vrm/.test(e.name)))
+  // The workshop (its step screens) is a chunk of its own, fetched the first time the row is opened. three-vrm itself
+  // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
+  const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
   const row = page.getByRole('button', { name: 'Charakuru Avatar VRM', exact: true })
   assert.equal(await row.count(), 1, 'no Charakuru row in the tree')
@@ -111,6 +112,20 @@ try {
   assert.equal(opened.canvas, 'hidden')
   assert.equal(opened.cards, 1)
   assert.equal(opened.iframe, false)
+
+  // C9: fresh data has not been through the kit's first run: choose the agent, then the home screen.
+  const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
+  await onb.waitFor({ timeout: 20000 })
+  await onb.getByRole('radio', { name: /^Codex/ }).click()
+  await onb.locator('.st-vrm-ask').click()
+  await onb.waitFor({ state: 'detached', timeout: 10000 })
+  let kitSettings = null
+  for (let i = 0; i < 20 && kitSettings?.agent !== 'codex'; i++) {
+    await page.waitForTimeout(250)
+    kitSettings = await (await fetch(base + 'api/settings')).json()
+  }
+  assert.equal(kitSettings.agent, 'codex')
+  assert.equal(kitSettings.onboardedVersion, '2.0.0')
 
   // C9: the workshop opens on the home screen (stand and shelf); a double-click opens the character.
   assert.equal(await page.evaluate(() => document.querySelector('#studio .st-vrm-body').classList.contains('home')), true, 'not on the home screen')

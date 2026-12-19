@@ -110,7 +110,7 @@ export async function copyText(text: string) {
 export function confirmAsk(o: { title: string; text: string; ok: string; danger?: boolean; flow?: [string, string]; run(): void }) {
   const cancel = button({ variant: "outline", attrs: { "data-cancel": "" } }, "Thôi");
   const ok = button({ variant: o.danger ? "destructive" : "default" }, o.ok);
-  const dlg = dialog({ title: o.title, description: o.text, kind: "alert", className: "st-vrm-ask", body: o.flow ? flowRow(o.flow[0], o.flow[1]) : undefined, footer: [cancel, ok] });
+  const dlg = dialog({ title: o.title, description: o.text, kind: "alert", className: "st-vrm-confirm", body: o.flow ? flowRow(o.flow[0], o.flow[1]) : undefined, footer: [cancel, ok] });
   cancel.addEventListener("click", () => dlg.close());
   ok.addEventListener("click", () => {
     dlg.close();
@@ -201,8 +201,8 @@ export function failNote(j: Job, close: () => void) {
   );
 }
 
-/** The panel while the agent works: what it does, its steps, the progress and the stop button. */
-export function runningPanel(j: Job, stop: () => void) {
+/** The panel while the agent works: its steps (the header says what it does). */
+export function runningPanel(j: Job) {
   const steps = LINES[j.kind] ?? j.steps ?? [];
   const i = j.index ?? -1;
   const run = j.stage === "run";
@@ -213,14 +213,16 @@ export function runningPanel(j: Job, stop: () => void) {
         ...steps.map((s, k) => h("li", { class: run ? (k < i ? "ok" : k === i ? "now" : "") : "" }, h("i", null, "✓"), h("span", null, s))),
       )
     : null;
+  return list ? h("div", { class: "st-vrm-sec st-vrm-busy" }, h("p", { class: "st-vrm-label" }, "Các bước"), list) : null;
+}
+
+/** Under the running panel: the progress and the stop button. */
+export function runningFoot(j: Job, stop: () => void) {
   return h(
     "div",
-    { class: "st-vrm-sec st-vrm-busy" },
-    h("p", { class: "st-vrm-worktitle" }, WORK[j.kind] ?? "Agent đang làm"),
-    list ? h("p", { class: "st-vrm-label" }, "Các bước") : null,
-    list,
+    { class: "st-vrm-sub" },
     h("div", { class: "st-vrm-run" }, h("span", { class: "st-vrm-spin" }), h("div", { class: "st-vrm-prog" }, h("i", { data: { prog: "" }, style: { width: pct(j) + "%" } })), h("output", { data: { pct: "" } }, pct(j) + "%")),
-    button({ variant: "outline", size: "sm", onClick: stop }, "Dừng việc"),
+    button({ variant: "outline", size: "sm", attrs: { class: "st-vrm-btnw" }, onClick: stop }, "Dừng việc"),
   );
 }
 

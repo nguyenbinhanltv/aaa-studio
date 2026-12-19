@@ -7,10 +7,12 @@ from scipy.io import wavfile
 
 import sys
 kit=sys.argv[1]
+assert kit in ('unity', 'jade')
+studio = '--studio' in sys.argv
 root = Path('work/hiyuki-twin')/kit
 frames=425 if kit=='unity' else 992
-audio = root/'audio'
-audio.mkdir(exist_ok=True)
+audio = Path('work/audio-plan/studio')/kit if studio else root/'audio'
+audio.mkdir(parents=True,exist_ok=True)
 sr=48000
 N=frames*800
 rng=np.random.default_rng(1640)
@@ -34,16 +36,22 @@ def cue(name,frame,duration,level,kind,pan=0):
     t=np.arange(round(sr*duration))/sr
     u=t/duration
     n=len(t)
+    # Same pulse and geometry for both ears. Air and grit decorrelate independently.
+    contact_ms = rng.uniform(.55, 1.05) if kind=='hit' else rng.uniform(.16,.29)
+    point = rng.uniform(.19, .57)
     sound=[]
     for ch in [-1,1]:
         if kind=='steel':
             x=sum(tone(t,f*(1+.001*ch))*np.exp(-t*k)*a for f,k,a in
                 [(1168,3.4,.6),(1742,5,.34),(3127,7,.23),(5171,12,.1)])
-            x+=band(n,4000,9300)*np.exp(-65*t)*.32
+            x+=band(n,4000,9300)*np.exp(-65*t)*.27
+            x+=band(n,1050,3200)*np.exp(-70*abs(t-.014))*.15
         elif kind=='air':
-            x=(band(n,95,370)*.7+band(n,820,5350)*.29+tone(t,230,550,9)*.13)*np.sin(np.pi*u)**2
+            speed=np.sin(np.pi*u)
+            x=(.47*band(n,115,510)+.62*speed*band(n,590,2400)+.32*speed**3*band(n,2600,6500))*speed**2
+            x+=.08*np.sin(np.cumsum(2*np.pi*(420+3100*speed)/sr))*speed**4
         elif kind=='hit':
-            x=tone(t,53,198,31)*np.exp(-t*6)+.23*band(n,32,160)*np.exp(-t*4)
+            x=.63*tone(t,53,198,31)*np.exp(-t*7)+.16*band(n,32,160)*np.exp(-t*5)
             x+=band(n,2100,9800)*np.exp(-t*39)*.24
         elif kind=='rune':
             x=(tone(t,92,25,2)*.36+tone(t,185+ch*2,58,2)*.24+band(n,100,790)*.39+band(n,1800,4300)*.046)
@@ -63,6 +71,12 @@ def cue(name,frame,duration,level,kind,pan=0):
                 v=t[:min(n-i,10950)]
                 f0=rng.choice([1244,1661,2217,2489,2959,3322])*rng.uniform(.97,1.04)
                 x[i:i+len(v)]+=rng.uniform(.09,.52)*tone(v,f0,74,65)*np.exp(-v*22)*(1-np.exp(-v*1900))*(1-i/n)**1.4
+        if kind in ('hit','steel'):
+            modes = [(192,29,.65),(337,34,.9),(481,42,.73),(813,53,.4),(1540,77,.24)] if kind=='hit' else [
+                (760,12,.45),(1193,9,.66),(2470,16,.51),(3963,24,.43),(6280,32,.26)]
+            for j,(hz,decay,weight) in enumerate(modes):
+                coupling=weight*np.sin(np.pi*(j+1)*point)/np.hypot(1,hz*contact_ms*.001)
+                x+=.58*coupling*tone(t,hz)*np.exp(-t*decay)
         pos=np.clip(pan+(.95*(u-.5) if kind=='air' else 0),-.94,.94)
         sound.append(x*np.sqrt(1+ch*pos))
     data=np.column_stack(sound)*np.minimum(1,t[:,None]*740)*np.minimum(1,(duration-t[:,None])*10)
@@ -70,7 +84,7 @@ def cue(name,frame,duration,level,kind,pan=0):
     start=frame*800
     mix[start:start+n]+=data
     save(name,data)
-    events.append(dict(name=name,frame=frame,seconds=duration))
+    events.append(dict(name=name,frame=frame,seconds=duration,type=kind,pan=pan))
 
 if kit=='unity':
     cue('cloth',28,.34,-25,'dust')
@@ -103,6 +117,31 @@ else:
     cues=[(a,b-146,*rest) for a,b,*rest in cues]
 for args in cues:cue(*args)
 profile=json.loads((root/'voice.json').read_text(encoding='utf8'))
+if studio:
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'voice/voicevox'))
+    import sora
+    import studio_foley
+    takes={c['name']:c for c in json.loads((sora.out/'cues.json').read_text(encoding='utf8'))}
+    for line in profile['takes']:
+        meta=takes[line['line']]
+        assert meta['frame']==line['frame'] and meta['text']==line['text']
+        mono=.52*sora.cached_take(meta)
+        for delay,gain in [(0,1),(.054,.083),(.098,.06),(.151,.046),(.216,.029)]:
+            i=line['frame']*800+int(sr*delay)
+            voice[i:i+len(mono)]+=mono[:N-i,None]*gain
+    env=np.sqrt(np.mean(voice.reshape(frames,800,2)**2,axis=(1,2)))
+    env=np.convolve(np.clip(env*3.9,0,.82),[.12,.2,.36,.2,.12],mode='same')
+    np.testing.assert_allclose(env,json.loads((sora.out/(kit+'-mouth.json')).read_text()),atol=1e-7)
+    duck=1-np.interp(np.arange(N)/800,np.arange(frames),np.clip(env*1.3,0,.55))
+    bed=studio_foley.layer(np.tanh(mix*1.35)*.87,events)
+    final=voice+bed*duck[:,None]
+    final*=min(1,.8/np.max(abs(signal.resample_poly(final,4,1,axis=0))))
+    save('voice',voice)
+    save('sfx',bed/max(1,1.01*np.max(abs(bed))))
+    save('mix',final)
+    studio_foley.encode(kit,audio/'mix.wav')
+    print(kit,frames,'frames, verified mouth envelope,',len(events),'effects')
+    sys.exit()
 audition=[]
 for line in profile['takes']:
     meta=line.pop('source')

@@ -32,6 +32,26 @@ const PATHS = {
   eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
   chev: '<path d="m9 18 6-6-6-6"/>',
   alert: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  brush: '<path d="M19 3l2 2-9.5 9.5-2-2z"/><path d="M9.5 12.5C7 12.5 5.5 14 5.5 16.5c0 1.5-1 2.5-2.5 3 3 1.5 8.5.5 8.5-4.5"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  wave: '<path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>',
+  face: '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 15a4 4 0 0 0 7 0"/>',
+  rotate: '<path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/>',
+  download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  body: '<circle cx="12" cy="4.5" r="2.2"/><path d="M8 9h8l-1 6h-6zM9.5 15l-1 6M14.5 15l1 6M8 9l-3 5M16 9l3 5"/>',
+  bone: '<circle cx="12" cy="4.5" r="1.8"/><path d="M12 6.5v7M5 9l7-1 7 1M12 13.5l-4 7M12 13.5l4 7"/><circle cx="5" cy="9" r="1.2"/><circle cx="19" cy="9" r="1.2"/>',
+  pencil: '<path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/>',
+  pause: '<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>',
+  tpose: '<circle cx="12" cy="4.5" r="2"/><path d="M3 9h18M12 9v6M12 15l-3 6M12 15l3 6"/>',
+  walk: '<circle cx="13" cy="4" r="2"/><path d="M12 7l-2 6 3 2 1 6M10 13l-3 7M12 8l4 3M12 8l-4 2"/>',
+  idle: '<circle cx="12" cy="4" r="2"/><path d="M12 7v8M12 15l-2 6M12 15l2 6M12 8l-3 6M12 8l3 6"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 } as const;
 export type Ico = keyof typeof PATHS;
@@ -48,6 +68,8 @@ export function ico(name: Ico, size = 16) {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
+  // The game's stylesheet gives every svg width 100%; an icon keeps its own size.
+  svg.style.cssText = `width:${size}px;height:${size}px;flex:none`;
   svg.innerHTML = PATHS[name];
   return svg;
 }
@@ -318,6 +340,11 @@ export class HomeStand {
     );
   }
 
+  /** The pedestal's colour for the theme. */
+  tint(dark: boolean) {
+    (this.ped.material as T.MeshStandardMaterial).color.set(dark ? 0x2b2d31 : 0xd8dade);
+  }
+
   private model() {
     return this.view.vrm?.scene ?? null;
   }
@@ -356,14 +383,14 @@ export class HomeStand {
   private focus() {
     const m = this.model();
     const ht = m && this.level >= 2 ? new T.Box3().setFromObject(m).getSize(new T.Vector3()).y : 1.55;
-    const cam = this.view.camera;
+    this.view.toPersp();
+    const cam = this.view.persp;
     const mid = Math.max(0.5, ht * 0.5);
     const d = (ht * 0.62) / Math.tan(T.MathUtils.degToRad(cam.fov / 2)) + 0.6;
-    this.view.controls.target.set(0, mid, 0);
-    cam.position.set(0, mid + 0.12, d);
     cam.near = 0.05;
     cam.far = 60;
     cam.updateProjectionMatrix();
+    this.view.flyTo(new T.Vector3(0, mid, 0), new T.Vector3(0, mid + 0.12, d), 0);
     this.h = ht;
   }
 

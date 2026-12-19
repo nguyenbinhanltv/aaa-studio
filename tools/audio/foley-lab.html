@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foley · Phòng nghe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101416;color:#f3f1e9;font:15px/1.5 system-ui,sans-serif;--sea:#8ce2cb;--muted:#a4b0b3;--line:#30393c}
+main{max-width:1000px;padding:32px 26px 100px;margin:auto}header,.flex,.row,.actions{display:flex;align-items:center;gap:12px}header{justify-content:space-between;margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,35px);letter-spacing:-1.1px;font-weight:590}
+h2{font-weight:590;font-size:23px}small,#info,output{font:12px ui-monospace,monospace;color:var(--muted)}
+b{font-weight:600}button,a{font:inherit;cursor:pointer;background:transparent;color:inherit;border:1px solid var(--line);padding:9px 14px;border-radius:8px;text-decoration:none;white-space:nowrap}
+button:hover,a:hover,button:focus-visible{background:#293438;border-color:var(--sea)}
+#transport{position:sticky;top:0;background:#192023;z-index:2;padding:20px 22px;border:1px solid #344145;border-radius:13px;box-shadow:0 8px 26px #10141699}
+.flex{justify-content:space-between}#wave{display:block;width:100%;height:84px;margin:10px 0 16px}
+.actions{flex-wrap:wrap;gap:8px}.active,#play{background:var(--sea);border-color:var(--sea);color:#142b26;font-weight:600}
+#gain{margin-left:auto;accent-color:var(--sea);width:110px}#filters{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0}
+#filters button{border-radius:22px;font-size:14px;padding:6px 12px}#filters span{opacity:.72;margin-left:5px}
+#hint{color:var(--muted);font-size:14px;margin:22px 0 0}#count{color:var(--sea);font-variant-numeric:tabular-nums}
+.row{border-top:1px solid var(--line);gap:3px}.row:hover,.row.sel{background:#1c2728}
+.row button{border:0;border-radius:0}.row .item{display:grid;grid-template-columns:38px 31px 1fr 120px 120px 85px;align-items:center;gap:8px;width:100%;text-align:left;padding:13px 10px}
+.item canvas{width:115px;height:26px}.item .dur{text-align:right}.row .fav{color:#f6bf80;font-size:20px;line-height:1;padding:15px}
+.sel b,.sel .icon,.icon{color:var(--sea)}#source{color:var(--muted);font-size:13px}
+#status{font-size:13px;color:var(--sea)}.empty{color:var(--muted);padding:22px 0}
+@media(max-width:720px){main{padding:16px 12px 70px}.row .item{grid-template-columns:24px 17px 1fr 60px}.item canvas,.item .key,#source{display:none}button,a{font-size:13px;padding:8px 10px}#transport{padding:14px}#wave{height:60px}#gain{width:70px}#info{font-size:10px}#hint{font-size:13px}h2{font-size:19px}#filters{margin:12px 0}}
+</style>
+<main>
+<header><div><small>STUDIO　/　48 kHz</small><h1>Phòng nghe Foley</h1></div><a href="./compare/index.html" target="_blank" rel="noopener">So sánh A/B ↗</a></header>
+<section id="transport">
+<div class="flex"><div><h2 id="title"></h2><div id="info"></div></div><div><div id="status" aria-live="polite">Sẵn sàng</div><div id="source"></div></div></div>
+<canvas id="wave" width="1600" height="130"></canvas>
+<div class="actions"><button id="play">▶ Phát</button><button id="prev" aria-label="Mẫu trước">←</button><button id="next" aria-label="Mẫu tiếp theo">→</button><button id="loop" aria-pressed="false">Lặp</button><button id="all">Phát lần lượt</button><button id="download">Tải WAV</button><input id="gain" aria-label="Âm lượng nghe thử" type="range" min="0" max="100" value="35"><output>35%</output></div>
+</section>
+<p id="hint">Bấm vào mẫu để nghe riêng. Dùng ← → để chuyển mẫu, phím cách để phát hoặc dừng. ☆ lưu mẫu yêu thích trên máy này.</p>
+<nav id="filters"></nav><div class="flex"><p id="count"></p><small>MONO · PCM 16 BIT</small></div>
+<div id="list"></div>
+</main>
+<script>
+const entries=__INDEX__
+const raw=Uint8Array.from(atob('__WAV__'),c=>c.charCodeAt(0))
+const pcm=new Int16Array(raw.buffer,44)
+const groups={
+ wind:['Gió kiếm','Vung kiếm','artisticdude'], blade:['Kim loại','Kiếm chạm dao','Vehicle'],edge:['Kim loại','Thép va cạnh','CYBERDEViL'],
+ draw:['Kim loại','Rút lưỡi dao','Kenney'],ice:['Băng vỡ','Băng nứt vỡ','IgnasD'],punch:['Va đập','Đòn nặng','Kenney'],tap:['Va đập','Đòn nhẹ','Kenney'],
+ rock:['Va đập','Đập đá','Kenney'],boot:['Bước chân','Ủng da','Vehicle'],foot:['Bước chân','Nền bê tông','Kenney'],
+ jump:['Bước chân','Bật nhảy','Vehicle'],cloth:['Trang phục','Vải sượt','Kenney'],buckle:['Trang phục','Khoá đai','Vehicle']
+}
+const $=id=>document.getElementById(id)
+const items=Object.keys(groups).flatMap(key=>Object.keys(entries).filter(k=>k.replace(/[0-9]/g,'')===key).map((k,i)=>{
+  const [start,n]=entries[k], [group,label,source]=groups[key]
+  return {k,group,source,label:label+(['jump','buckle'].includes(k)?'':' '+String(i+1).padStart(2,'0')),start,n,ms:Math.round(n/48)}
+}))
+const storage='foley-picks-1'
+const picks=new Set()
+try{JSON.parse(localStorage.getItem(storage)||'[]').forEach(k=>picks.add(k))}catch{}
+let ctx,level,voice,timer,selection=items[0],filter='Tất cả',loop=false,queue=false,anim
+function subset(group=filter){return items.filter(i=>group==='Tất cả'||i.group===group||(group==='★'&&picks.has(i.k)))}
+function draw(canvas,i,progress=0){
+ const g=canvas.getContext('2d'), w=canvas.width,h=canvas.height
+ g.clearRect(0,0,w,h)
+ const stride=w>500?6:4
+ for(let x=0;x<w;x+=stride){
+   const a=i.start+Math.floor(x/w*i.n),b=i.start+Math.min(i.n,Math.floor((x+stride)/w*i.n))
+   let m=0
+   for(let j=a;j<b;j++)m=Math.max(m,Math.abs(pcm[j]))
+   const height=Math.max(2,(m/32768)**.67*h)
+   g.fillStyle=x/w<progress?'#ffbf83':w>500?'#85ddc6':'#618783'
+   g.fillRect(x,(h-height)/2,stride-2,height)
+ }
+}
+function update(){
+ $('title').textContent=subset().length?selection.label:'Chưa chọn mẫu'
+ $('info').textContent=selection.k+'  /  '+selection.ms+' ms'
+ $('source').textContent=selection.source
+ $('play').textContent=voice||timer?'■ Dừng':'▶ Phát'
+ $('all').classList.toggle('active',queue)
+ $('loop').classList.toggle('active',loop)
+ $('loop').setAttribute('aria-pressed',String(loop))
+ document.querySelectorAll('.row').forEach(row=>row.classList.toggle('sel',row.dataset.key===selection.k))
+ draw($('wave'),selection)
+}
+function clear(){
+ clearTimeout(timer);timer=undefined;cancelAnimationFrame(anim)
+ if(voice){voice.onended=null;voice.stop();voice.disconnect();voice=null}
+}
+function stop(){clear();queue=false;$('status').textContent='Đã dừng';update()}
+function play(i=selection,sequence=false){
+ clear();selection=i;queue=sequence
+ if(!ctx){ctx=new AudioContext();level=ctx.createGain();level.connect(ctx.destination)}
+ ctx.resume();level.gain.value=Number($('gain').value)/100
+ const b=ctx.createBuffer(1,i.n,48000), data=b.getChannelData(0)
+ for(let j=0;j<i.n;j++)data[j]=pcm[i.start+j]/32768
+ voice=ctx.createBufferSource();voice.buffer=b;voice.connect(level)
+ voice.onended=()=>{
+  voice.disconnect();voice=null;cancelAnimationFrame(anim)
+  const list=subset(),next=list[list.indexOf(i)+1]
+  if(loop||(queue&&next)){
+    $('status').textContent='Chờ nhịp'
+    timer=setTimeout(()=>play(loop?i:next,queue),430)
+  }else stop()
+ }
+ const t=ctx.currentTime
+ voice.start();$('status').textContent='Đang phát';update()
+ function tick(){draw($('wave'),i,(ctx.currentTime-t)/b.duration);anim=requestAnimationFrame(tick)}
+ tick()
+}
+function move(d){
+ const list=subset()
+ if(list.length)play(list[(list.indexOf(selection)+d+list.length)%list.length])
+}
+function render(){
+ $('filters').replaceChildren()
+ for(const name of ['Tất cả',...new Set(items.map(i=>i.group)),'★']){
+   const btn=document.createElement('button')
+   btn.innerHTML=name+' <span>'+subset(name).length+'</span>'
+   btn.classList.toggle('active',name===filter)
+   btn.onclick=()=>{stop();filter=name;selection=subset()[0]||selection;render()}
+   $('filters').append(btn)
+ }
+ const list=subset()
+ $('count').textContent=list.length+' mẫu'
+ $('list').replaceChildren()
+ if(!list.length)$('list').innerHTML='<p class="empty">Bấm ☆ bên cạnh một mẫu để lưu vào đây.</p>'
+ for(const i of list){
+   const row=document.createElement('div')
+   row.className='row';row.dataset.key=i.k
+   row.innerHTML='<button class="item"><small>'+String(items.indexOf(i)+1).padStart(2,'0')+'</small><span class="icon">▶</span><b>'+i.label+'</b><small class="key">'+i.k+'</small><canvas width="230" height="48"></canvas><small class="dur">'+i.ms+' ms</small></button><button class="fav" aria-label="Yêu thích '+i.label+'">'+(picks.has(i.k)?'★':'☆')+'</button>'
+   draw(row.querySelector('canvas'),i)
+   row.firstChild.onclick=()=>play(i)
+   row.lastChild.onclick=()=>{
+     if(picks.has(i.k))picks.delete(i.k);else picks.add(i.k)
+     try{localStorage.setItem(storage,JSON.stringify([...picks]))}catch{}
+     if(filter==='★'){stop();selection=subset()[0]||selection}
+     render()
+   }
+   $('list').append(row)
+ }
+ for(const id of ['all','play','download','prev','next','loop'])$(id).disabled=!list.length
+ update()
+}
+$('gain').oninput=e=>{
+ document.querySelector('output').textContent=e.target.value+'%'
+ if(level)level.gain.setTargetAtTime(+e.target.value/100,ctx.currentTime,.008)
+}
+$('download').onclick=()=>{
+ const {start,n,k}=selection,wav=new Uint8Array(44+2*n),view=new DataView(wav.buffer)
+ wav.set(raw.subarray(0,44));wav.set(raw.subarray(44+2*start,44+2*(start+n)),44)
+ view.setUint32(4,wav.length-8,true);view.setUint32(40,2*n,true)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));a.download=k+'.wav';a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1)
+$('play').onclick=()=>voice||timer?stop():play()
+$('loop').onclick=()=>{loop=!loop;queue=false;if(timer)stop();update()}
+$('all').onclick=()=>{if(queue)return stop();loop=false;play(subset()[0],true)}
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'||e.repeat)return
+ if(e.code==='Space'){e.preventDefault();$('play').click()}
+ if(e.key==='ArrowLeft')move(-1)
+ if(e.key==='ArrowRight')move(1)
+ if(e.key==='Escape')stop()
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+render()
+</script></html>

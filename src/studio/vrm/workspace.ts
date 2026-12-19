@@ -9,22 +9,44 @@ import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { dialog } from "../ui/dialog";
 import { field, input, textarea } from "../ui/field";
-import { select } from "../ui/select";
 import { toast } from "../toast";
 import { vrmApi, VrmError, type CharacterDetail, type CharacterSummary, type EarlyView } from "./api";
 import { IMAGE_KEYS, defaultThreeView, type Marks, type Proportion, type ThreeView } from "./early";
 import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
-import { FIN, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningPanel } from "./request";
-import { HomeStand, STEPS, homeAction, homeOver, ico, shelf, stepBar, stepIndex, type CardActions } from "./home";
+import { FIN, WORK, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningFoot, runningPanel } from "./request";
+import { HomeStand, homeAction, homeOver, ico, shelf, stepBar, stepName, type CardActions, type Ico } from "./home";
+
+// The right panel's header for each step (the kit's title.* and desc.*), and the icon of each kind of work.
+const STEP_HEAD: Record<string, [Ico, string, string]> = {
+  source: ["image", "Ảnh nguồn", "Nạp một ảnh thấy cả người nhân vật"],
+  images: ["grid", "Kiểm tra ảnh", "Xem 8 ảnh và đánh dấu chỗ cần sửa"],
+  candidates: ["cube", "Kiểm tra mesh", "Xem mesh có lỗi không, rồi chốt đầu và thân"],
+  proportion: ["body", "Tỷ lệ", "Chỉnh cỡ và vị trí của đầu và thân"],
+  rig: ["bone", "Kiểm tra rig", "Cử động xương và phần đung đưa để kiểm"],
+  expressions: ["face", "Kiểm tra biểu cảm", "Chọn biểu cảm để xem"],
+  review: ["play", "Chạy thử", "Thử chuyển động và điền thông tin model"],
+};
+const KIND_ICON: Record<string, Ico> = {
+  images: "grid",
+  "image-fix": "pencil",
+  models: "cube",
+  regenerate: "refresh",
+  materials: "brush",
+  rig: "bone",
+  expressions: "face",
+  "expressions-redo": "refresh",
+  free: "sparkle",
+};
+import { REMAKE_STEPS, onboardDialog, remakeDialog, settingsDialog, type KitSettings, type SettingsPatch } from "./dialogs";
 import { vrmView, type VrmView } from "./view";
 const EARLY = ["source", "images", "candidates", "proportion"];
 // The stage avatar and the folder of the pipeline that builds its GLB (docs/assets.md, HIYUKI).
 const STAGE_AVATAR = "hiyuki";
 const STAGE_PIPELINE = "D:\\METAGRIT\\charakuru-avatar\\tools";
-// The steps a remake can start from (the kit's REMAKE_FROM).
-const REMAKE_FROM = ["source", "images", "candidates", "proportion", "rig", "expressions"];
+// The kit version the first-run dialog records (tools/vite-vrm.ts serves the kit as 2.0.0).
+const KIT_VERSION = "2.0.0";
 
 // The kit answers in its own language; the codes the workshop meets get Vietnamese words.
 const CODE_SAY: Record<string, string> = {
@@ -51,7 +73,8 @@ export function studioVrmWorkspace(host: {
 
   const bar = h("header", { class: "st-vrm-bar" });
   const state = h("span", { class: "st-vrm-state" });
-  const folderBtn = button({ variant: "bare", cmd: "vrm.folder" }, "Thư mục dữ liệu");
+  const themeBtn = h("button", { type: "button", class: "st-vrm-ib", on: { click: () => void setSettings({ theme: kitSettings?.theme === "dark" ? "light" : "dark" }) } });
+  const gearBtn = h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Cài đặt", title: "Cài đặt", on: { click: () => openSettings() } }, ico("gear", 18));
   const close = button({ variant: "bare", cmd: "vrm.close", label: "Về sân khấu", attrs: { class: "st-vrm-close", title: "Về sân khấu" } }, "✕");
   const brand = h("button", { type: "button", class: "st-vrm-brand", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, "Avatar VRM");
 
@@ -60,11 +83,22 @@ export function studioVrmWorkspace(host: {
   const stage2d = h("div", { class: "st-vrm-2d" });
   const over = h("div", { class: "st-vrm-over" });
   stage.append(stage3d, stage2d, over);
+  const vtitle = h("span", { class: "st-vrm-pt" });
+  const vtools = h("span", { class: "st-vrm-tools" });
+  const vhead = h("header", { class: "st-vrm-ph" }, vtitle, vtools);
+  const vfoot = h("div", { class: "st-vrm-vfoot" });
+  const vpc = h("section", { class: "st-vrm-vpc bare" }, vhead, stage, vfoot);
+  const lcol = h("div", { class: "st-vrm-lcol" });
+  const ws = h("div", { class: "st-vrm-ws" }, lcol, vpc);
   const shelfBox = h("div", { class: "st-vrm-shelf", role: "region", "aria-label": "Kệ nhân vật" });
   const act = h("footer", { class: "st-vrm-act" });
   const side = h("div", { class: "st-vrm-rcol" }, shelfBox, act);
-  const panel = h("div", { class: "st-vrm-panel" });
-  const body = h("div", { class: "st-vrm-body home" }, stage, side, panel);
+  const rpHead = h("header", { class: "st-vrm-rph" });
+  const rpBody = h("div", { class: "st-vrm-rpb" });
+  const rp = h("div", { class: "st-vrm-rp", role: "region", "aria-label": "Bảng của bước" }, rpHead, rpBody);
+  const foot = h("footer", { class: "st-vrm-act" });
+  const panel = h("div", { class: "st-vrm-panel" }, rp, foot);
+  const body = h("div", { class: "st-vrm-body home" }, ws, side, panel);
   root.append(bar, body);
 
   let shown = false;
@@ -76,6 +110,8 @@ export function studioVrmWorkspace(host: {
   let detail: CharacterDetail | null = null;
   let early: EarlyView | null = null;
   let viewStep: string | null = null;
+  // The finished character's mode: Preview (play with it) or Request (ask the agent for any change).
+  let mode: "preview" | "edit" = "preview";
   let poll = 0;
   let polling = false;
   let lastState: string | null = null;
@@ -86,6 +122,8 @@ export function studioVrmWorkspace(host: {
   let stand: HomeStand | null = null;
   // A picture of each character's model once it was loaded (the kit's snapshots): cards and step dots.
   const snaps: Record<string, string> = {};
+  // The kit's settings (theme, agent, image mode), shared with the kit's own app.
+  let kitSettings: KitSettings | null = null;
   // The request text copied for a character, for "Copy lại", until its request is gone.
   const copiedText: Record<string, { text: string; request: string }> = {};
   // A failed request closed by the user, by character: its note stays hidden.
@@ -106,7 +144,7 @@ export function studioVrmWorkspace(host: {
   const running = () => ["lock", "run"].includes(jobOf(detail)?.stage ?? "");
   // One character works with the agent at a time: the other one holding a request, if any.
   const busyOther = () => chars.find((x) => x.id !== openId && jobOf(x) && jobOf(x)!.stage !== "failed") ?? null;
-  const shownStep = () => viewStep ?? (detail?.finished ? "review" : (detail?.step ?? "source"));
+  const shownStep = () => (detail?.finished ? "review" : (viewStep ?? detail?.step ?? "source"));
   const lookingBack = () => !!detail && !detail.finished && shownStep() !== detail.step;
   const readOnly = () => !detail || running() || lookingBack() || detail.finished;
 
@@ -254,7 +292,11 @@ export function studioVrmWorkspace(host: {
     parts.detach();
     late.detach();
     v.layout(null);
-    const st = (stand ??= new HomeStand(v));
+    if (!stand) {
+      stand = new HomeStand(v);
+      stand.tint(kitSettings?.theme !== "light");
+    }
+    const st = stand;
     v.onFrame((dt) => {
       const p = pickChar();
       st.update(dt, p?.id ?? "", p?.level ?? 0);
@@ -288,19 +330,71 @@ export function studioVrmWorkspace(host: {
     side.hidden = !home;
     panel.hidden = home;
     over.hidden = !home;
+    view?.showGizmo(!home);
   }
 
-  // The top bar: the name (home), the crumb and the step bar (a character).
+  // The finished character's two modes, in place of the step bar (the kit's modeBar); off while the agent works.
+  function modeBar() {
+    const b = (m: "preview" | "edit", icon: Ico, label: string, tip: string) =>
+      h(
+        "button",
+        { type: "button", class: "st-vrm-mode" + (mode === m ? " on" : ""), disabled: running(), "aria-pressed": String(mode === m), title: `${label} · ${tip}`, on: { click: () => mode !== m && ((mode = m), drawPanel()) } },
+        ico(icon, 17),
+        label,
+      );
+    return h("nav", { class: "st-vrm-modes", "aria-label": "Chế độ" }, b("preview", "play", "Xem", "Chơi với nhân vật đã xong"), h("span", { class: "st-vrm-msep" }), b("edit", "sparkle", "Nhờ", "Nhờ agent sửa bất cứ gì"));
+  }
+
+  // The top bar: the name (home), the crumb and the step bar or the modes (a character).
   function drawBar() {
     const d = screen === "char" ? detail : null;
     const bits: Node[] = [brand];
     if (d) {
       bits.push(
         h("div", { class: "st-vrm-crumb" }, h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Trang chính", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, ico("home", 18)), h("b", null, d.name)),
-        h("div", { class: "st-vrm-mid" }, stepBar({ step: d.step, finished: d.finished, job: jobOf(d), open: shownStep(), source: d.files?.source ?? null, snapshot: snaps[d.id] ?? null, go: goStep })),
+        h("div", { class: "st-vrm-mid" }, d.finished ? modeBar() : stepBar({ step: d.step, finished: d.finished, job: jobOf(d), open: shownStep(), source: d.files?.source ?? null, snapshot: snaps[d.id] ?? null, go: goStep })),
       );
     } else bits.push(h("div", { class: "st-vrm-mid" }));
-    bar.replaceChildren(...bits, state, folderBtn, close);
+    const dark = kitSettings?.theme !== "light";
+    const label = dark ? "Đổi sang giao diện sáng" : "Đổi sang giao diện tối";
+    themeBtn.setAttribute("aria-label", label);
+    themeBtn.title = label;
+    themeBtn.replaceChildren(ico(dark ? "sun" : "moon", 18));
+    bits.push(state, themeBtn);
+    if (!d) bits.push(gearBtn);
+    bar.replaceChildren(...bits, close);
+  }
+
+  // Light or dark, as the kit's theme: the workshop's colours, the 3D view and the stand.
+  // The workshop's dialogs open in the shared portal, outside the workshop: a mark on <html> gives them its theme.
+  const markLight = () => document.documentElement.toggleAttribute("data-vrm-light", shown && kitSettings?.theme === "light");
+
+  function applyTheme() {
+    const dark = kitSettings?.theme !== "light";
+    root.classList.toggle("light", !dark);
+    markLight();
+    view?.setTheme(dark);
+    stand?.tint(dark);
+    drawBar();
+  }
+
+  async function setSettings(p: SettingsPatch) {
+    try {
+      kitSettings = { ...(await vrmApi.patchSettings(p)) };
+      applyTheme();
+    } catch (e) {
+      toast(say(e));
+    }
+  }
+
+  function openSettings() {
+    if (!kitSettings) return;
+    settingsDialog({
+      get: () => kitSettings!,
+      set: setSettings,
+      openFolder: () => void vrmApi.openFolder().catch((e) => toast(say(e))),
+      importKit,
+    });
   }
 
   async function goHome() {
@@ -390,6 +484,7 @@ export function studioVrmWorkspace(host: {
       for (const k of Object.keys(pend) as Field[]) delete pend[k];
       openId = id;
       viewStep = null;
+      mode = "preview";
       local = null;
       early = null;
       marks.reset();
@@ -410,7 +505,11 @@ export function studioVrmWorkspace(host: {
   }
 
   function ensureView() {
-    if (!view) view = vrmView(stage3d);
+    if (!view) {
+      view = vrmView(stage3d);
+      view.setTheme(kitSettings?.theme !== "light");
+      view.showGizmo(screen === "char");
+    }
     return view;
   }
 
@@ -479,56 +578,130 @@ export function studioVrmWorkspace(host: {
     const other = busyOther();
     const off = !!o.off || !!other;
     const why = other ? `Chờ xong việc của ${other.name}; mỗi lần một nhân vật` : (o.why ?? "Copy lời nhờ để dán vào phiên agent");
-    return button(
-      { variant: o.variant ?? "default", size: o.variant === "outline" ? "sm" : "default", disabled: off, attrs: { title: why, class: off || o.variant === "outline" ? "" : "st-vrm-pulse" }, onClick: () => void openRequest(kind, o.input?.() ?? {}) },
-      label,
+    const outline = o.variant === "outline";
+    return h(
+      "button",
+      { type: "button", class: outline ? "st-vrm-btnw" : "st-vrm-ask" + (off ? "" : " st-vrm-pulse"), disabled: off, title: why, on: { click: () => void openRequest(kind, o.input?.() ?? {}) } },
+      ico(outline ? "refresh" : "sparkle", outline ? 16 : 18),
+      outline ? label : h("span", null, label),
     );
   }
 
+  // The right panel's header (the kit's rph): the icon carries the description as its tooltip.
+  function rph(icon: Ico, title: string, desc: string, badge?: string) {
+    rpHead.replaceChildren(
+      h("span", { class: "st-vrm-rpi", title: desc ? `${title} · ${desc}` : title }, ico(icon, 19)),
+      h("b", null, title, badge ? h("em", { class: "st-vrm-ro" }, badge) : null),
+    );
+  }
+  const askBtn = (icon: Ico, label: string, click: () => void, o: { off?: boolean; title?: string } = {}) =>
+    h("button", { type: "button", class: "st-vrm-ask", disabled: !!o.off, title: o.title ?? label, on: { click } }, ico(icon, 18), h("span", null, label));
+  const wideBtn = (icon: Ico, label: string, click: () => void, o: { off?: boolean; title?: string } = {}) =>
+    h("button", { type: "button", class: "st-vrm-btnw", disabled: !!o.off, title: o.title ?? label, on: { click } }, ico(icon, 16), label);
+
   function drawPanel() {
     drawBar();
+    drawView();
     if (!detail) {
       lock.update(null);
-      panel.replaceChildren();
+      rpHead.replaceChildren();
+      rpBody.replaceChildren();
+      foot.replaceChildren();
       return;
     }
     const d = detail;
     const step = shownStep();
-    const ro = readOnly();
-    const bits: (Node | string | null)[] = [];
-    const remakeBtn = () => (REMAKE_FROM.includes(step) || d.finished ? button({ variant: "ghost", size: "sm", disabled: running(), attrs: { title: "Đưa nhân vật, hoặc bản sao của nó, về lại một bước" }, onClick: () => remake(d) }, "Làm lại từ đây…") : null);
-    if (lookingBack()) bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Đang xem lại bước cũ · chỉ đọc"), button({ variant: "outline", size: "sm", onClick: () => goStep(d.step) }, "Về bước hiện tại"), remakeBtn()));
-    else if (d.finished && step !== "review") bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Nhân vật đã hoàn thành · chỉ xem"), button({ variant: "outline", size: "sm", onClick: () => goStep("review") }, "Về chạy thử"), remakeBtn()));
     const j = jobOf(d);
     lock.update(j);
-    if (j && running()) {
-      bits.push(runningPanel(j, () => stopAsk(d.id, j.id)));
-      panel.replaceChildren(...bits.filter((b): b is Node | string => b !== null));
+    const busy = !!j && running();
+    rp.classList.toggle("busy", busy);
+    if (j && busy) {
+      rph(KIND_ICON[j.kind] ?? "sparkle", WORK[j.kind] ?? "Agent đang làm", "Agent đang làm; xong thì làm tiếp được");
+      const steps = runningPanel(j);
+      rpBody.replaceChildren(...(steps ? [steps] : []));
+      foot.replaceChildren(runningFoot(j, () => stopAsk(d.id, j.id)));
+      foot.hidden = false;
       return;
     }
-    if (EARLY.includes(step) && !early) bits.push(h("p", { class: "st-vrm-hint" }, "Đang nạp dữ liệu bước…"));
-    else if (step === "source") bits.push(...sourcePanel(ro));
-    else if (step === "images") bits.push(...imagesPanel());
-    else if (step === "candidates") {
-      bits.push(parts.candidatesPanel());
-      const both = !!(early?.candidates?.head && early?.candidates?.body);
-      bits.push(reqButton("materials", "Nhờ tách UV và lắp", { off: !both, why: both ? undefined : "Cần có cả đầu và thân" }));
-      bits.push(
-        h(
-          "div",
-          { class: "st-vrm-seg" },
-          reqButton("regenerate", "Nhờ dựng lại đầu", { off: !both, input: () => ({ part: "head" }), variant: "outline" }),
-          reqButton("regenerate", "Nhờ dựng lại thân", { off: !both, input: () => ({ part: "body" }), variant: "outline" }),
-        ),
-      );
-    } else if (step === "proportion") {
-      bits.push(parts.proportionPanel());
-      bits.push(reqButton("rig", "Nhờ rig", { off: !early?.assembled?.length }));
-    } else bits.push(...latePanel(d, step));
+    let body: (Node | null)[] = [];
+    let feet: (Node | null)[] = [];
+    if (d.finished) {
+      const edit = mode === "edit";
+      rph(edit ? "sparkle" : "play", edit ? "Nhờ" : "Xem", edit ? "Nhờ agent sửa bất cứ gì" : "Chơi với nhân vật đã xong");
+      [body, feet] = edit ? editPanel() : previewPanel(d);
+    } else {
+      const [icon, title, desc] = STEP_HEAD[step] ?? ["image", stepName(step), ""];
+      rph(icon, title, desc, lookingBack() ? "Xem lại" : undefined);
+      [body, feet] = stepPanel(d, step);
+      // An earlier step only shows what was made: back to the current step, or remake from this one.
+      if (lookingBack())
+        feet = [
+          askBtn("chev", "Về bước hiện tại", () => goStep(d.step)),
+          REMAKE_STEPS.includes(step) ? wideBtn("refresh", "Làm lại từ bước này…", () => remake(d, step, false), { off: running() }) : null,
+        ];
+    }
+    if (j?.stage === "copied") feet = [copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id))];
+    if (j?.stage === "failed") feet.unshift(failNote(j, () => dismissFailure(d)));
+    rpBody.replaceChildren(...body.filter((b): b is Node => b !== null));
+    foot.replaceChildren(...feet.filter((b): b is Node => b !== null));
+    foot.hidden = !foot.childElementCount;
+  }
 
-    if (j?.stage === "copied") bits.push(copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id)));
-    if (j?.stage === "failed") bits.push(failNote(j, () => dismissFailure(d)));
-    panel.replaceChildren(...bits.filter((b): b is Node | string => b !== null));
+  // The body and the button island of a step being made.
+  function stepPanel(d: CharacterDetail, step: string): [(Node | null)[], (Node | null)[]] {
+    if (EARLY.includes(step) && !early) return [[h("p", { class: "st-vrm-hint" }, "Đang nạp dữ liệu bước…")], []];
+    if (step === "source") {
+      const pick = () => chooseImage((f) => void uploadSource(f));
+      return [sourcePanel(readOnly()), [early?.source ? reqButton("images", "Nhờ vẽ 8 ảnh") : askBtn("upload", "Chọn ảnh", pick, { off: readOnly() })]];
+    }
+    if (step === "images") {
+      const n = marks.count();
+      const all = IMAGE_KEYS.every((k) => early?.images[k]);
+      const body: (Node | null)[] = [h("p", { class: "st-vrm-label" }, n ? `Cần sửa · ${n}` : "Cần sửa"), marks.panel()];
+      if (n && !readOnly()) body.push(button({ variant: "outline", size: "sm", onClick: () => (marks.clear(), drawStage(), drawPanel()) }, "Xóa mọi dấu"));
+      return [body, [n ? reqButton("image-fix", `Nhờ sửa ảnh (${n})`) : reqButton("models", "Nhờ dựng mesh", { off: !all, why: all ? undefined : "Cần đủ 8 ảnh" })]];
+    }
+    if (step === "candidates") {
+      const both = !!(early?.candidates?.head && early?.candidates?.body);
+      const why = both ? undefined : "Cần có cả đầu và thân";
+      return [
+        [parts.candidatesPanel()],
+        [
+          reqButton("materials", "Nhờ tách UV và lắp", { off: !both, why }),
+          h(
+            "div",
+            { class: "st-vrm-row2" },
+            reqButton("regenerate", "Nhờ dựng lại đầu", { off: !both, why, input: () => ({ part: "head" }), variant: "outline" }),
+            reqButton("regenerate", "Nhờ dựng lại thân", { off: !both, why, input: () => ({ part: "body" }), variant: "outline" }),
+          ),
+        ],
+      ];
+    }
+    if (step === "proportion") return [[parts.proportionPanel()], [reqButton("rig", "Nhờ rig", { off: !early?.assembled?.length })]];
+    if (step === "rig") return [late.rigPanel(), [reqButton("expressions", "Nhờ biểu cảm", { off: (d.level ?? 0) < 3 })]];
+    if (step === "expressions") {
+      const feet: (Node | null)[] = [];
+      if (!lookingBack()) {
+        const toReview = () =>
+          void vrmApi
+            .review(d.id)
+            .then(() => (toast("Sang chạy thử · Thử chuyển động và điền thông tin model"), openChar(d.id)))
+            .catch((e) => toast(say(e)));
+        feet.push(
+          askBtn("chev", "Sang chạy thử", toReview, {
+            off: running() || !d.integrated,
+            title: d.integrated ? "Sang chạy thử · Sang ngay, không cần agent" : "Sang chạy thử · Dùng được khi VRM đã có biểu cảm gắn vào thân",
+          }),
+        );
+        const redo = reqButton("expressions-redo", "Nhờ làm lại biểu cảm", { variant: "outline", why: "Viết cần sửa gì trước", input: () => ({ note: late.note() }) });
+        late.watch(redo, () => !!late.note());
+        feet.push(redo);
+      }
+      return [late.exprPanel(), feet];
+    }
+    // The test drive: the model info; the motions are in the left column.
+    const feet = d.step === "review" && !lookingBack() ? [askBtn("check", "Đánh dấu hoàn thành", () => finishAsk(d), { off: running() || !d.files?.vrm, title: "Đánh dấu hoàn thành · Các bước làm đóng lại và mở nhân vật đã xong" })] : [];
+    return [late.infoPanel(), feet];
   }
 
   function sourcePanel(ro: boolean) {
@@ -541,60 +714,58 @@ export function studioVrmWorkspace(host: {
     });
     out.push(field({ label: "Đặc điểm giữ lại", control: feat, hint: "Đưa vào lời nhờ vẽ ảnh." }).root);
     if (!early?.source) out.push(h("p", { class: "st-vrm-hint" }, "Ảnh hợp: thấy cả người từ đầu tới chân, một nhân vật, tay chân và tóc ít che thân, nền đơn giản."));
-    out.push(reqButton("images", "Nhờ vẽ 8 ảnh", { off: !early?.source, why: early?.source ? undefined : "Cần ảnh nguồn trước" }));
     return out;
   }
 
-  function imagesPanel() {
-    const n = marks.count();
-    const all = IMAGE_KEYS.every((k) => early?.images[k]);
-    const out: (Node | null)[] = [h("p", { class: "st-vrm-label" }, n ? `Cần sửa · ${n}` : "Cần sửa"), marks.panel()];
-    if (n) {
-      out.push(reqButton("image-fix", `Nhờ sửa ảnh (${n})`));
-      if (!readOnly()) out.push(button({ variant: "outline", size: "sm", onClick: () => (marks.clear(), drawStage(), drawPanel()) }, "Xóa mọi dấu"));
-    } else out.push(reqButton("models", "Nhờ dựng mesh", { off: !all, why: all ? undefined : "Cần đủ 8 ảnh" }));
-    return out;
+  // The finished character, Preview: the model info (and the Studio's own extras); export and remake below.
+  function previewPanel(d: CharacterDetail): [(Node | null)[], (Node | null)[]] {
+    const mb = d.vrmSize ? Math.max(1, Math.round(d.vrmSize / 1048576)) : 0;
+    const exportVrm = () => (late.author() ? download(vrmApi.exportVrm(d.id), d.name + ".vrm") : toast("Điền Tác giả trong Thông tin model trước khi xuất."));
+    const kit = h("div", { class: "st-vrm-sec" }, h("p", { class: "st-vrm-label" }, "Gói kit"), button({ variant: "outline", size: "sm", onClick: () => download(vrmApi.exportKit(d.id), d.name + ".charakit") }, "Xuất .charakit"));
+    return [
+      [...late.infoPanel(), stageSection(), kit],
+      [askBtn("download", "Xuất VRM", exportVrm, { title: `Xuất VRM · VRM 1.0${mb ? ` · khoảng ${mb} MB` : ""}` }), wideBtn("refresh", "Làm lại…", () => remake(d, "images", true), { off: running() })],
+    ];
   }
 
-  function latePanel(d: CharacterDetail, step: string): (Node | null)[] {
-    const out: (Node | null)[] = [];
-    if (step === "rig") {
-      out.push(...late.rigPanel());
-      out.push(reqButton("expressions", "Nhờ biểu cảm", { off: (d.level ?? 0) < 3 }));
-    } else if (step === "expressions") {
-      out.push(...late.exprPanel());
-      if (!d.finished && !lookingBack()) {
-        out.push(
-          button(
-            { variant: "default", disabled: running() || !d.integrated, attrs: { title: d.integrated ? "Sang chạy thử, không cần agent" : "Chưa có VRM đã gắn biểu cảm vào thân" }, onClick: () => void vrmApi.review(d.id).then(() => openChar(d.id)).catch((e) => toast(say(e))) },
-            "Sang chạy thử",
-          ),
-        );
-        const redo = reqButton("expressions-redo", "Nhờ làm lại biểu cảm", { variant: "outline", why: "Viết ghi chú trước", input: () => ({ note: late.note() }) });
-        late.watch(redo, () => !!late.note());
-        out.push(redo);
-      }
-    } else if (d.finished) {
-      out.push(...late.donePanel());
-      const free = reqButton("free", "Nhờ sửa thêm", { input: late.freeInput });
-      late.watch(free, () => !!late.freeInput().text);
-      out.push(free);
-      out.push(stageSection());
-      out.push(h("p", { class: "st-vrm-label" }, "Xuất"));
-      out.push(
-        h(
-          "div",
-          { class: "st-vrm-seg" },
-          button({ variant: "secondary", size: "sm", onClick: () => (late.author() ? download(vrmApi.exportVrm(d.id), d.name + ".vrm") : toast("Điền Tác giả trong Thông tin VRM trước khi xuất.")) }, "Xuất VRM"),
-          button({ variant: "outline", size: "sm", onClick: () => download(vrmApi.exportKit(d.id), d.name + ".charakit") }, "Xuất .charakit"),
-        ),
-      );
-    } else {
-      out.push(...late.reviewPanel());
-      if (d.step === "review" && !lookingBack()) out.push(button({ variant: "default", disabled: running() || !d.files?.vrm, attrs: { title: "Các bước làm đóng lại và mở nhân vật đã xong" }, onClick: () => finishAsk(d) }, "Đánh dấu hoàn thành"));
-      out.push(h("p", { class: "st-vrm-hint" }, "Xuất VRM sau khi đánh dấu hoàn thành."));
+  // The finished character, Request: what to change, the request and its picture; the copy button below.
+  function editPanel(): [(Node | null)[], (Node | null)[]] {
+    const free = reqButton("free", "Copy lời nhờ", { input: late.freeInput, why: "Viết lời nhờ trước" });
+    late.watch(free, () => !!late.freeInput().text);
+    return [late.freePanel(), [free]];
+  }
+
+  // The viewer card (the kit's viewport): its title and tools, the left column of the late steps, the play bar.
+  function drawView() {
+    const d = screen === "char" ? detail : null;
+    vpc.classList.toggle("bare", !d);
+    view?.showGizmo(!!d);
+    if (!d) {
+      vhead.hidden = true;
+      lcol.hidden = true;
+      ws.classList.remove("has-l", "wide");
+      vfoot.replaceChildren();
+      return;
     }
-    return out;
+    const step = shownStep();
+    vhead.hidden = false;
+    if (EARLY.includes(step)) {
+      vtitle.textContent = step === "proportion" ? "Nhìn tự do" : stepName(step);
+      vtools.replaceChildren();
+      lcol.hidden = true;
+      ws.classList.remove("has-l", "wide");
+      vfoot.replaceChildren();
+      return;
+    }
+    const head = late.viewHead(!!d.finished && mode === "edit");
+    vtitle.textContent = head.title;
+    vtools.replaceChildren(...head.tools);
+    const col = late.leftCol();
+    lcol.replaceChildren(...col);
+    lcol.hidden = !col.length;
+    ws.classList.toggle("has-l", col.length > 0);
+    ws.classList.toggle("wide", step === "expressions");
+    vfoot.replaceChildren(...(d.finished || step === "review" ? [late.transport()] : []));
   }
 
   // The avatar on the Studio stage is a GLB made from a finished character by its own pipeline (katana sockets, baked
@@ -620,37 +791,28 @@ export function studioVrmWorkspace(host: {
   }
 
   // Remake: the character, or a copy of it, goes back to a step; what later steps made is taken off.
-  function remake(d: CharacterDetail) {
-    const reach = d.finished ? REMAKE_FROM.length - 1 : Math.min(stepIndex(d.step), REMAKE_FROM.length - 1);
-    const now = shownStep();
-    const from = select({ value: REMAKE_FROM.includes(now) ? now : REMAKE_FROM[reach], label: "Làm lại từ bước", options: REMAKE_FROM.slice(0, reach + 1).map((id) => ({ value: id, label: STEPS[stepIndex(id)][1] })) });
-    let copy = true;
-    const choice = (on: boolean, title: string, text: string) => {
-      const b = h("button", { type: "button", class: "st-vrm-choice" + (copy === on ? " on" : ""), "aria-pressed": String(copy === on), on: { click: () => ((copy = on), sync()) } }, h("b", null, title), h("span", null, text));
-      return b;
-    };
-    const a = choice(true, "Làm lại trên bản sao", "Giữ nguyên nhân vật này, tạo bản sao để làm tiếp.");
-    const b = choice(false, "Làm lại chính nhân vật này", "Các bước sau bước đã chọn bị gỡ; file cũ vẫn còn ở thế hệ trước.");
-    const sync = () => [a, b].forEach((x, i) => (x.classList.toggle("on", (i === 0) === copy), x.setAttribute("aria-pressed", String((i === 0) === copy))));
-    const ok = button({ variant: "default" }, "Làm lại");
-    const cancel = button({ variant: "outline" }, "Thôi");
-    const dlg = dialog({ title: "Làm lại", description: "Chọn bước bắt đầu lại và cách xử lý nhân vật hiện tại.", className: "st-vrm-remake", body: [field({ label: "Từ bước", control: from.select }).root, h("div", { class: "st-vrm-choices" }, a, b)], footer: [cancel, ok] });
-    cancel.addEventListener("click", () => dlg.close());
-    ok.addEventListener("click", async () => {
-      ok.disabled = true;
-      try {
-        await flush();
-        const c = await vrmApi.remake(d.id, from.select.value, copy);
-        dlg.close();
-        toast(`Làm lại từ bước ${STEPS[stepIndex(from.select.value)][1]}${copy ? " trên bản sao" : ""}.`);
-        await refreshList();
-        await openChar(c.id);
-      } catch (e) {
-        ok.disabled = false;
-        toast(say(e));
-      }
+  function remake(d: CharacterDetail, from: string, copy: boolean) {
+    remakeDialog({
+      from,
+      copy,
+      async go(step, asCopy) {
+        try {
+          await flush();
+          const c = await vrmApi.remake(d.id, step, asCopy);
+          toast(`Đang làm lại · ${stepName(step)}: bắt đầu từ đây`);
+          await refreshList();
+          if (asCopy) await openChar(c.id);
+          else {
+            viewStep = null;
+            await openChar(d.id);
+          }
+          return true;
+        } catch (e) {
+          toast(say(e));
+          return false;
+        }
+      },
     });
-    dlg.open();
   }
 
   function chooseFile(accept: string, fn: (f: File) => void) {
@@ -843,11 +1005,15 @@ export function studioVrmWorkspace(host: {
     try {
       const s = await vrmApi.status();
       lastState = s.ready ? "ready" : "unconfigured";
-      state.textContent = s.ready ? "sẵn sàng · " + s.data : "chưa thấy kit";
+      // The data folder is in the settings, as in the kit; the bar speaks only when something is wrong.
+      state.textContent = s.ready ? "" : "chưa thấy kit";
       if (!s.ready) {
         note("Chưa thấy kit Charakuru. Đặt kit trong studio.local.json.");
         return;
       }
+      kitSettings = { ...(await vrmApi.settings()) } as KitSettings;
+      applyTheme();
+      if (kitSettings.onboardedVersion == null) onboardDialog({ version: KIT_VERSION, set: setSettings });
       await refreshList();
       if (screen === "home") {
         applyScreen();
@@ -874,7 +1040,7 @@ export function studioVrmWorkspace(host: {
   });
 
   commands.add(
-    { id: "vrm.folder", title: "Mở thư mục dữ liệu", group: "Avatar VRM", run: () => fetch("/api/settings/open-folder", { method: "POST", headers: { "X-Studio": "1" } }) },
+    { id: "vrm.folder", title: "Mở thư mục dữ liệu", group: "Avatar VRM", run: () => vrmApi.openFolder() },
     { id: "vrm.close", title: "Về sân khấu", group: "Avatar VRM", run: () => host.leave() },
     {
       id: "vrm.create",
@@ -906,9 +1072,16 @@ export function studioVrmWorkspace(host: {
     get state() {
       return lastState;
     },
-    /** Esc inside the workshop: back from an enlarged image first; true when it did something. */
+    /** Esc inside the workshop: the top dialog first, then back from an enlarged image; true when it did something. */
     escape() {
-      return shown && shownStep() === "images" && marks.escape();
+      if (!shown) return false;
+      // With the focus outside it (a redraw dropped it), the Studio's Esc must still close the dialog, not the workshop.
+      const top = [...document.querySelectorAll<HTMLElement>("body > .ui-portal [role=dialog], body > .ui-portal [role=alertdialog]")].pop();
+      if (top) {
+        top.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return true;
+      }
+      return shownStep() === "images" && marks.escape();
     },
     show() {
       if (shown) return;
@@ -918,6 +1091,7 @@ export function studioVrmWorkspace(host: {
       host.canvas.style.visibility = "hidden";
       root.style.left = host.left() + "px";
       root.hidden = false;
+      markLight();
       void boot();
       polling = true;
       const tick = () => {
@@ -933,6 +1107,7 @@ export function studioVrmWorkspace(host: {
       if (!shown) return;
       shown = false;
       root.hidden = true;
+      markLight();
       polling = false;
       window.clearTimeout(poll);
       parts.detach();

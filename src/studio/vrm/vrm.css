@@ -983,7 +983,7 @@
 
 /* C9 R2: the kit's home (display stand, shelf, action) and top bar (crumb, step bar). */
 #studio .st-vrm {
-  --vrm-acc: #6f7df4;
+  --vrm-acc: #5288e8;
 }
 #studio .st-vrm-panel[hidden],
 #studio .st-vrm-rcol[hidden],
@@ -1436,4 +1436,822 @@
 #studio .st-vrm-ask span,
 #studio .st-vrm-ask svg {
   margin: 0;
+}
+/* C9 R3: the kit's settings, first-run and remake dialogs; the kit's light theme on the workshop. */
+#studio .st-vrm.light,
+html[data-vrm-light] body > .ui-portal .ui-dialog {
+  --background: #eceef1;
+  --foreground: #1b1e22;
+  --card: #ffffff;
+  --card-foreground: #1b1e22;
+  --popover: #ffffff;
+  --popover-foreground: #1b1e22;
+  --primary: #1b1e22;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f5f7;
+  --secondary-foreground: #1b1e22;
+  --muted: #f4f5f7;
+  --muted-foreground: #646b73;
+  --accent: #e5e7ea;
+  --accent-foreground: #1b1e22;
+  --border: #e1e4e8;
+  --input: #cfd3d9;
+  --ring: #aab0b7;
+  color-scheme: light;
+}
+#studio .st-vrm.light .st-vrm-stage {
+  background: #e5e7ea;
+}
+.ui-portal .st-vrm-set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ui-portal .st-vrm-set h3 {
+  margin: 10px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.ui-portal .st-vrm-set p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.ui-portal .st-vrm-krow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.ui-portal .st-vrm-krow.b {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ui-portal .st-vrm-krow > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ui-portal .st-vrm-krow em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ui-portal .st-vrm-krow > button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 6px;
+}
+.ui-portal .st-vrm-krow code {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  word-break: break-all;
+}
+.ui-portal .st-vrm-seg2 {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--muted);
+  border-radius: 8px;
+}
+.ui-portal .st-vrm-seg2 button {
+  padding: 4px 14px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ui-portal .st-vrm-seg2 button.on {
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.ui-portal .st-vrm-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-portal .st-vrm-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.ui-portal .st-vrm-opt.on {
+  border-color: #5288e8;
+  background: color-mix(in srgb, #5288e8 10%, transparent);
+}
+.ui-portal .st-vrm-opt i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted-foreground);
+}
+.ui-portal .st-vrm-opt.on i {
+  border: 4px solid #5288e8;
+}
+.ui-portal .st-vrm-opt span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.ui-portal .st-vrm-opt em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ui-portal .st-vrm-steps2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-portal .st-vrm-steps2 button {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--foreground);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ui-portal .st-vrm-steps2 button.on {
+  color: #fff;
+  background: #5288e8;
+  border-color: #5288e8;
+}
+.ui-portal .st-vrm-setd {
+  width: min(520px, 92vw);
+}
+.ui-portal .st-vrm-ask {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 120px;
+  height: 36px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.ui-portal .st-vrm-ask:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ui-portal .st-vrm-ask span,
+.ui-portal .st-vrm-ask svg {
+  margin: 0;
+  flex: none;
+}
+.ui-portal .st-vrm-link {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--foreground);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.ui-portal .st-vrm-link:hover {
+  background: var(--accent);
+}
+/* R5: the kit's character screen. The viewer card with the left column beside it, the right panel with its
+   header and its button island, the finished character's modes, the play bar and the request cards. */
+#studio .st-vrm-ws {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 0 10px 10px;
+}
+#studio .st-vrm-ws.has-l {
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+#studio .st-vrm-ws.has-l.wide {
+  grid-template-columns: 268px minmax(0, 1fr);
+}
+#studio .st-vrm-lcol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+#studio .st-vrm-lcol[hidden],
+#studio .st-vrm-ph[hidden],
+#studio .st-vrm-act[hidden] {
+  display: none;
+}
+#studio .st-vrm-vpc,
+#studio .st-vrm-box,
+#studio .st-vrm-rp {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+#studio .st-vrm-ph {
+  height: 42px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#studio .st-vrm-pt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .st-vrm-vpc > .st-vrm-stage {
+  flex: 1;
+  min-height: 0;
+  margin: 0 4px 4px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#studio .st-vrm-vpc.bare > .st-vrm-stage {
+  margin: 4px;
+}
+#studio .st-vrm-panel {
+  min-height: 0;
+  padding: 10px;
+  gap: 10px;
+  overflow: hidden;
+  border-left: 0;
+}
+#studio .st-vrm-rp {
+  position: relative;
+  flex: 1 1 0;
+}
+#studio .st-vrm-rp .st-vrm-rph {
+  flex: none;
+  gap: 9px;
+  padding: 14px 14px 10px;
+}
+#studio .st-vrm-rpi {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--vrm-acc);
+  cursor: help;
+}
+#studio .st-vrm-rp .st-vrm-rph > b {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+#studio .st-vrm-ro {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border-radius: 999px;
+}
+#studio .st-vrm-rpb {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: thin;
+}
+#studio .st-vrm-rp.busy .st-vrm-rpb {
+  pointer-events: none;
+}
+#studio .st-vrm-panel > .st-vrm-act {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#studio .st-vrm-row2 {
+  display: flex;
+  gap: 8px;
+}
+#studio .st-vrm-row2 > * {
+  flex: 1;
+  min-width: 0;
+}
+#studio .st-vrm-btnw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+#studio .st-vrm-btnw:hover:not(:disabled) {
+  background: var(--accent);
+}
+#studio .st-vrm-btnw:disabled,
+#studio .st-vrm-ask:disabled {
+  opacity: 0.45;
+  filter: none;
+  cursor: not-allowed;
+}
+#studio .st-vrm-modes {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--muted);
+  border-radius: 10px;
+}
+#studio .st-vrm-mode {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#studio .st-vrm-mode:hover {
+  color: var(--foreground);
+}
+#studio .st-vrm-mode.on {
+  color: #fff;
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+}
+#studio .st-vrm-mode:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#studio .st-vrm-msep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--border);
+}
+#studio .st-vrm-lcol > .st-vrm-box {
+  flex: 1 1 0;
+}
+#studio .st-vrm-lcol > .st-vrm-pex {
+  max-height: 56%;
+}
+#studio .st-vrm-pb {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 12px 12px;
+  scrollbar-width: thin;
+}
+#studio .st-vrm-mlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#studio .st-vrm-mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--foreground);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#studio .st-vrm-mi svg {
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-mi span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#studio .st-vrm-mi:hover:not(:disabled) {
+  background: var(--accent);
+}
+#studio .st-vrm-mi.on {
+  font-weight: 600;
+  color: var(--vrm-acc);
+  background: color-mix(in srgb, var(--vrm-acc) 16%, transparent);
+}
+#studio .st-vrm-mi.on svg {
+  color: var(--vrm-acc);
+}
+#studio .st-vrm-mi.add {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  border: 1px dashed var(--border);
+}
+#studio .st-vrm-exg {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+#studio .st-vrm-exg.st-vrm-ex3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+#studio .st-vrm-exg > button {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  background: #26282c;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#studio .st-vrm.light .st-vrm-exg > button {
+  background: #e5e7ea;
+}
+#studio .st-vrm-exg > button.on {
+  border-color: var(--vrm-acc);
+  box-shadow: 0 0 0 1px var(--vrm-acc);
+}
+#studio .st-vrm-exg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#studio .st-vrm-exg span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 4px 4px;
+  font-size: 11px;
+  color: #fff;
+  text-align: center;
+  background: linear-gradient(transparent, rgba(30, 34, 60, 0.6));
+}
+#studio .st-vrm-exg > button.none,
+#studio .st-vrm.light .st-vrm-exg > button.none {
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: var(--card);
+}
+#studio .st-vrm-ghost {
+  aspect-ratio: 1;
+  background: var(--muted);
+  border-radius: 8px;
+}
+#studio .st-vrm-ghost.shim {
+  background: linear-gradient(90deg, var(--muted) 30%, var(--accent) 50%, var(--muted) 70%) 0 0 / 220% 100%;
+  animation: st-vrm-shim 1.4s linear infinite;
+}
+@keyframes st-vrm-shim {
+  to {
+    background-position: -220% 0;
+  }
+}
+#studio .st-vrm-vseg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--muted);
+  border-radius: 8px;
+}
+#studio .st-vrm-vseg button {
+  height: 26px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#studio .st-vrm-vseg button.on {
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+#studio .st-vrm-btnsm.on {
+  background: var(--accent);
+}
+#studio .st-vrm-ib.sm {
+  width: 28px;
+  height: 28px;
+}
+#studio .st-vrm-trans {
+  height: 54px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 4px 10px;
+}
+#studio .st-vrm-round {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#studio .st-vrm-tl {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--vrm-acc) 22%, transparent);
+  border-radius: 2px;
+}
+#studio .st-vrm-tl i {
+  display: block;
+  width: 28%;
+  height: 100%;
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+  border-radius: 2px;
+}
+#studio .st-vrm-tl.run i {
+  animation: st-vrm-tl 1.15s linear infinite;
+}
+@keyframes st-vrm-tl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(360%);
+  }
+}
+#studio .st-vrm-tt {
+  min-width: 70px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: right;
+  white-space: nowrap;
+}
+#studio .st-vrm-vow {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#studio .st-vrm-vow button {
+  flex: 1;
+  height: 36px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#studio .st-vrm-vow button.on {
+  color: var(--vrm-acc);
+  background: color-mix(in srgb, var(--vrm-acc) 14%, transparent);
+  border-color: var(--vrm-acc);
+}
+#studio .st-vrm-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#studio .st-vrm-skill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px;
+  font: inherit;
+  color: var(--foreground);
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#studio .st-vrm-skill svg {
+  color: var(--vrm-acc);
+}
+#studio .st-vrm-skill b {
+  font-size: 13px;
+  font-weight: 600;
+}
+#studio .st-vrm-skill.on {
+  background: color-mix(in srgb, var(--vrm-acc) 14%, transparent);
+  border-color: var(--vrm-acc);
+}
+#studio .st-vrm-det {
+  margin-top: 10px;
+}
+#studio .st-vrm-det summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vrm-acc);
+  list-style: none;
+  cursor: pointer;
+}
+#studio .st-vrm-det summary::-webkit-details-marker {
+  display: none;
+}
+#studio .st-vrm-det summary svg {
+  transition: transform 0.2s;
+}
+#studio .st-vrm-det[open] summary svg {
+  transform: rotate(90deg);
+}
+#studio .st-vrm-tmpl {
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+  white-space: pre-wrap;
+  background: var(--muted);
+  border-radius: 8px;
+}
+/* The kit's toggles (label left, switch right) and its bone checkboxes; the Studio's own button rule would
+   take their background away. */
+#studio .st-vrm-sw-row {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  min-height: 30px;
+  cursor: pointer;
+}
+#studio .st-vrm .ui-switch {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  background: var(--input);
+  border: 0;
+  border-radius: 999px;
+}
+#studio .st-vrm .ui-switch[data-state="checked"] {
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+}
+#studio .st-vrm .ui-switch-thumb,
+#studio .st-vrm .ui-switch[data-state="checked"] .ui-switch-thumb {
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+#studio .st-vrm .ui-switch[data-state="checked"] .ui-switch-thumb {
+  translate: 14px 0;
+}
+#studio .st-vrm .ui-checkbox {
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 4px;
+  background: transparent;
+}
+#studio .st-vrm .ui-checkbox[data-state="checked"] {
+  color: #fff;
+  background: linear-gradient(90deg, #1fb5d6, #8a6cf0);
+  border: 0;
+}
+#studio .st-vrm-ck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#studio .st-vrm-ck span {
+  flex: 1;
+}
+#studio .st-vrm-ck em {
+  margin-left: 6px;
+  font-style: normal;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-ck b {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 2px;
+}
+/* R6: the axis gizmo and the show-all button at the top right of the main view (the kit's .gz). */
+#studio .st-vrm-gz {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+#studio .st-vrm-gz[hidden] {
+  display: none;
+}
+#studio .st-vrm-gizmo {
+  position: static;
+  inset: auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#studio .st-vrm-fit {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  background: rgba(34, 36, 39, 0.6);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+}
+#studio .st-vrm.light .st-vrm-fit {
+  background: rgba(255, 255, 255, 0.6);
+}
+#studio .st-vrm-fit:hover {
+  color: var(--vrm-acc);
+}
+#studio .st-vrm-fit svg {
+  width: 18px;
+  height: 18px;
+}
+/* The kit component's button variants inside the workshop: the Studio's own button rule takes their border and
+   background away. */
+#studio .st-vrm .ui-btn {
+  border: 1px solid transparent;
+}
+#studio .st-vrm .ui-btn[data-variant="outline"] {
+  background: color-mix(in oklch, var(--input) 30%, transparent);
+  border-color: var(--input);
+}
+#studio .st-vrm .ui-btn[data-variant="outline"]:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--input) 50%, transparent);
+}
+#studio .st-vrm .ui-btn[data-variant="secondary"] {
+  background: var(--secondary);
 }

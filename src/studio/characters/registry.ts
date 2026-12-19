@@ -4,11 +4,12 @@
 // is no Spine runtime). Entries with `origin: "local"` are models opened from this machine (./local.ts): they live only
 // until the page reloads.
 import { AVATAR } from "../avatar";
+import { XUELI } from "../xueli";
 
 export interface CharacterEntry {
   id: string;
   name: string;
-  /** The tree item that shows it: rin, qing, hiyuki, suhsin, colossus, tacet (a local model has its own). */
+  /** The tree item that shows it: rin, qing, hiyuki, xueli, suhsin, colossus, tacet (a local model has its own). */
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
@@ -27,7 +28,7 @@ export interface CharacterEntry {
 /** Items that need only Qingxiao: the Studio opened on one of them leaves Rin's 33 MB out (src/main.ts `withRin`, plan D1). */
 export const XIAO_ONLY: string[] = ["qing", "w:jian", "w:heaven"];
 /** Items that need no fighter at all: choosing one never reloads the page for Rin. */
-export const NO_FIGHTER: string[] = [AVATAR.id];
+export const NO_FIGHTER: string[] = [AVATAR.id, XUELI.id];
 const needsRin = (item: string) => !XIAO_ONLY.includes(item) && !NO_FIGHTER.includes(item);
 
 const repo = (e: Omit<CharacterEntry, "needsRin" | "origin">): CharacterEntry => ({ ...e, origin: "repo", needsRin: needsRin(e.item ?? e.id) });
@@ -65,6 +66,15 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
     spine: { version: "4.1", notes: "Avatar VRM xuất thành GLB: 138 xương, 26 blendshape biểu cảm (EA_…) ứng với deform; katana và saya là attachment của hai slot gắn vào katana_hip.L và katana_grip.R." },
     notes: "Avatar VRM làm bằng Charakuru (src/studio/avatar.ts); không có trong git, dựng lại theo docs/assets.md.",
+  }),
+  repo({
+    id: XUELI.id,
+    name: XUELI.name,
+    item: XUELI.id,
+    files: ["public/assets/xueli/xueli.vrm"],
+    sockets: ["weapon_R"],
+    spine: { version: "4.1", notes: "VRM 1.0 dựng trong Blender: katana cứng trên xương weapon_R (một attachment, không slot đổi); biểu cảm VRM ứng với deform; tám clip VRMA." },
+    notes: "Nhân vật VRM (src/studio/xueli.ts), không phải đấu thủ; file 30 MB không có trong git, dựng lại theo docs/assets.md. Xương đầu tìm theo tên head.",
   }),
   repo({
     id: "suhsin",

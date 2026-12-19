@@ -95,3 +95,22 @@ node tools/hiyuki-iai/goodbye-export.mjs
 ```
 
 For a fresh export, start VOICEVOX on localhost port 50021. The exporter reuses `sora.wav` if present. Credit **VOICEVOX:九州そら** for V06 (またね。), speaker 16. The WAV starts at source frame 62 including pre-roll. Both cuts retain the mouth animation. The side and quarter-speed exports are silent. Outputs stay under `goodbye-p2/out`.
+
+## P2–P4 · Performance C
+
+Studio uses the baked clip library and six offline takes in `src/studio/hiyuki-performance`. Only the authoring command for missing takes or query metadata needs a local VOICEVOX engine on port 50021. Credit **VOICEVOX:九州そら**. The facial channel arrays are sampled at 60 Hz. During playback the dialogue sample clock controls the mouth, while the mixer drives gaze and body motion. The master reel uses the same animation tracks and WAV files under portrait lighting.
+
+```powershell
+$q = 'work/hiyuki-katana/performance'
+node tools/hiyuki-iai/performance-voice.mjs
+node tools/hiyuki-iai/performance-bake.mjs
+node tools/hiyuki-iai/performance-shots.mjs
+foreach ($job in 'check','reel') {
+  node tools/hiyuki-iai/capture.mjs "$q/$job.json" "$q/C"
+}
+node tools/hiyuki-iai/performance-export.mjs
+node tests/hiyuki-performance.mjs
+node tests/hiyuki-kohaku.mjs
+```
+
+The first test exercises seek, root travel, anchors, voice timing, missing channels, mute and pause on the stand. The second uses the full Studio and checks the Iai timing plus the new timeline entries. Both close their local server and muted headless browser. The original P2.4 and P2.5 exporters remain usable independently.
