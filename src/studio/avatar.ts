@@ -4,22 +4,26 @@
 // on a floor disc of her own, and the camera cuts to her. Her four clips are Tripo presets retargeted onto her rig,
 // with the cape, hair and ribbon springs baked in, so nothing here simulates. Loaded the first time she is chosen.
 // Her katana and its saya (katana.glb, saya.glb, from work/hiyuki-katana) hang sheathed on her left hip, under the
-// socket bone katana_hip.L; katana_grip.R in her right hand waits for clips that close the fist on the grip.
+// socket bone katana_hip.L. Clips in HAND (her katana skill from work/hiyuki-katana, mocap plus hand keys) close the fist
+// on the grip: while one plays the katana moves to katana_grip.R in her right hand and the saya stays on the hip.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Clip } from "./timeline";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
-const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L" } as const;
+const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
 
 /** What the clip list calls them, in the order it shows them. */
-const NAMES: [clip: string, label: string, loop: boolean][] = [
+const NAMES: [clip: string, label: string, loop: boolean, group?: string][] = [
   ["idle", "Đứng chờ", true],
   ["walk", "Đi bộ", true],
   ["cheer", "Cổ vũ", false],
   ["wave_goodbye_01", "Ngồi vẫy tay", false],
+  ["ue_katana_iai", "Iai katana (9,9 s)", false, "Kiếm"],
 ];
 const GROUP = "Tripo preset";
+/** Clips played with the katana drawn, in her right hand. */
+const HAND = new Set(["ue_katana_iai"]);
 
 export function avatarStand(scene: T.Scene, key: T.Light) {
   const at = new T.Vector3(0, 0, -70);
@@ -41,6 +45,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let mixer: T.AnimationMixer | null = null;
   let hips: T.Object3D | null = null;
   let headBone: T.Object3D | null = null;
+  let katanaProp: T.Object3D | null = null;
+  let hipBone: T.Object3D | null = null;
+  let gripBone: T.Object3D | null = null;
   const actions = new Map<string, { action: T.AnimationAction; dur: number; loop: boolean; start: T.Vector3 }>();
   let playing = "";
   let inPlace = true;
@@ -97,6 +104,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         // GLTFLoader drops the dot from node names: katana_hip.L is found as katana_hipL.
         const hip = model.getObjectByName(T.PropertyBinding.sanitizeNodeName(PROPS.hip));
         if (!hip) console.warn("HIYUKI: no socket bone", PROPS.hip);
+        hipBone = hip ?? null;
+        gripBone = model.getObjectByName(T.PropertyBinding.sanitizeNodeName(PROPS.grip)) ?? null;
+        if (!gripBone) console.warn("HIYUKI: no socket bone", PROPS.grip);
+        katanaProp = katana.scene;
         for (const prop of [katana.scene, saya.scene]) {
           prop.rotation.x = Math.PI / 2;
           prop.traverse((o) => {
@@ -122,6 +133,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     const a = actions.get(name);
     if (!a) return false;
     for (const [n, x] of actions) if (n !== name) x.action.stop();
+    // The katana is drawn for the sword clips and sheathed for the rest; both sockets share the grip space.
+    const socket = HAND.has(name) ? gripBone : hipBone;
+    if (katanaProp && socket && katanaProp.parent !== socket) socket.add(katanaProp);
     a.action.reset().play();
     playing = name;
     mixer?.update(0);
@@ -163,7 +177,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
     },
     clips(): Clip[] {
-      return NAMES.filter(([n]) => actions.has(n)).map(([name, label]) => ({ name, label, group: GROUP, dur: actions.get(name)!.dur }));
+      return NAMES.filter(([n]) => actions.has(n)).map(([name, label, , group]) => ({ name, label, group: group ?? GROUP, dur: actions.get(name)!.dur }));
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
@@ -192,8 +206,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       mixer.update(dt);
       hold();
     },
-    /** Top of the full shot above her feet: cheer raises both hands over her head. */
+    /** Top of the full shot above her feet: cheer raises both hands over her head, the katana skill the sword. */
     top(): number {
+      if (HAND.has(playing)) return 2.4;
       return playing === "cheer" ? 2.12 : size.tall + 0.05;
     },
     head(): number {
