@@ -403,7 +403,7 @@ try {
   const lock = `${sel('tasks')} [data-kit-locked]`
   assert.equal(await attr(page, lock, 'aria-disabled'), 'true')
   assert.match(await page.$eval(lock, (b) => document.getElementById(b.getAttribute('aria-describedby'))?.textContent ?? ''), /Đang có việc chạy/)
-  await page.click(lock)
+  await page.$eval(lock, (b) => b.click()) // Playwright's click would wait for aria-disabled to clear
   assert.equal(await outText(page, 'tasks'), 'Đang chạy', 'a locked button ran')
   await page.waitForFunction(() => window.__bar.includes(12), null, { timeout: 5000 })
   await page.waitForSelector(`${sel('tasks')} [role=progressbar]`, { state: 'detached', timeout: 2000 })
