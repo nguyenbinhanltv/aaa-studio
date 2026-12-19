@@ -9,7 +9,7 @@ import { slider } from "./ui/slider";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
-const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
+export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
 export interface Clip {
   name: string;
