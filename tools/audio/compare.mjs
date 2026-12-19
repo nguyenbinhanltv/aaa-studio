@@ -119,6 +119,7 @@ try {
         for(let n=0;n<bytes.length;n+=16384) str+=String.fromCharCode(...bytes.subarray(n,n+16384))
         return {raw:btoa(str),trace}
       },{events,stress:i===scenes.length})
+      assert.equal(trace.length,events.length,'every planned event must reach the mixer')
       assert(!trace.some(t=>t.skip))
       if (i===scenes.length && version==='new') {
         const steps=trace.filter(t=>t.slot==='extra:step').map(t=>t.variant)
@@ -223,4 +224,3 @@ try {
   assert.deepEqual(errors,[])
   console.log('Preview passed',await page.locator('output').first().innerText())
 } finally {await preview.close()}
-
