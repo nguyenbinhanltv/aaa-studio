@@ -312,8 +312,7 @@ html.studio-shell #hud aside button:hover {
   font-size: var(--st-text-xs);
   font-weight: 600;
 }
-#studio .st-primary,
-.st-note .st-primary {
+#studio .st-primary {
   background: var(--primary);
   color: var(--primary-foreground) !important;
   border-radius: var(--st-radius-md);
@@ -413,23 +412,14 @@ html.studio-shell #hud aside button:hover {
   color: var(--muted-foreground);
 }
 
-.st-note {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  background: var(--st-overlay);
-  color: var(--popover-foreground);
+/* The note card: a dialog of the kit (src/studio/ui/dialog.ts), as wide as the picture needs. */
+.ui-dialog.st-note {
+  width: min(1280px, 94vw);
+  max-width: none;
 }
 .st-note-card {
   display: flex;
   gap: 16px;
-  max-width: min(1280px, 94vw);
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-lg);
-  background: var(--popover);
 }
 .st-note-pic {
   position: relative;
@@ -458,40 +448,12 @@ html.studio-shell #hud aside button:hover {
   flex-direction: column;
   gap: 8px;
 }
-.st-note-side strong {
-  font-size: var(--st-text-lg);
-}
-.st-note-where {
-  color: var(--muted-foreground);
-}
 .st-note-side textarea {
   min-height: 150px;
   resize: vertical;
-  padding: 8px;
-  border: 1px solid var(--st-border-strong);
-  border-radius: var(--st-radius-md);
-  background: var(--st-surface-0);
-  color: var(--foreground);
-  font: inherit;
 }
 .st-note-hint {
   color: var(--muted-foreground);
-}
-.st-note-tools {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-.st-note-tools button {
-  pointer-events: auto;
-  padding: 6px 12px;
-  border-radius: var(--st-radius-md);
-  border: 1px solid var(--st-border-strong);
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  font: inherit;
-  cursor: pointer;
-  text-shadow: none;
 }
 /* Messages (src/studio/toast.ts): at most three, stacked at the top. */
 .st-toasts {
@@ -822,23 +784,13 @@ html.studio-shell #hud > :is(#player, #abilities) {
 }
 
 /* ---- Guide card ---- */
-.st-guide-card {
-  box-sizing: border-box;
+/* A dialog of the kit (src/studio/ui/dialog.ts), wider than its default. */
+.ui-dialog.st-guide {
   width: min(760px, 92vw);
+  max-width: none;
   max-height: 90vh;
-  overflow-y: auto;
-  padding: 22px 26px;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-lg);
-  background: var(--popover);
-  color: var(--popover-foreground);
 }
-.st-guide-card h2 {
-  margin: 0 0 14px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.st-guide-card h3 {
+.st-guide h3 {
   margin: 0 0 6px;
   font-size: var(--st-text-sm);
   font-weight: 600;
@@ -849,21 +801,18 @@ html.studio-shell #hud > :is(#player, #abilities) {
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 18px 28px;
 }
-.st-guide-card dl {
+.st-guide dl {
   display: grid;
   grid-template-columns: 104px 1fr;
   gap: 5px 10px;
   margin: 0;
 }
-.st-guide-card dt {
+.st-guide dt {
   font-weight: 600;
 }
-.st-guide-card dd {
+.st-guide dd {
   margin: 0;
   color: var(--muted-foreground);
-}
-.st-guide-card > button {
-  margin-top: 18px;
 }
 
 /* ---- Clip groups, ticks on the bar (plan 3, step 7) ---- */

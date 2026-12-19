@@ -36,7 +36,6 @@ async function open(base, dir) {
     const u = new URL(r.url())
     if (u.pathname.endsWith('.js')) page.js.push(u.pathname)
   })
-  await page.addInitScript(shim)
   await page.goto(base + 'studio')
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
@@ -48,32 +47,6 @@ async function open(base, dir) {
   }
   page.firstBytes = page.firstJs.reduce((n, p) => n + size(p), 0)
   return page
-}
-
-// The Studio's three legacy capture key listeners (src/studio/studio.ts, timeline.ts, notes.ts) run before anything
-// and take Esc, Space, Left/Right, [ ], N, H and 1-3 wherever focus is. Loop L1 moves them into the keymap, which must
-// leave keys alone when focus is inside a popup (`.ui-portal`). Until then this shim stands in for that rule: window
-// keydown listeners registered before __studio exists skip events from inside `.ui-portal` while __uiShim is on.
-// The test first measures with the shim off (report.legacyConflicts), then turns it on for the component checks.
-function shim() {
-  const add = EventTarget.prototype.addEventListener,
-    remove = EventTarget.prototype.removeEventListener,
-    wrapped = new WeakMap()
-  window.__uiShim = false
-  EventTarget.prototype.addEventListener = function (type, fn, opts) {
-    if (this === window && type === 'keydown' && fn && !window.__studio) {
-      const w = function (e) {
-        if (window.__uiShim && e.target instanceof Element && e.target.closest('.ui-portal')) return
-        return typeof fn === 'function' ? fn.call(this, e) : fn.handleEvent(e)
-      }
-      wrapped.set(fn, w)
-      return add.call(this, type, w, opts)
-    }
-    return add.call(this, type, fn, opts)
-  }
-  EventTarget.prototype.removeEventListener = function (type, fn, opts) {
-    return remove.call(this, type, (fn && wrapped.get(fn)) || fn, opts)
-  }
 }
 
 const sel = (name) => `[data-kit-page] [data-kit="${name}"]`
@@ -120,7 +93,8 @@ try {
   assert.equal(await attr(page, '[data-kit-page]', 'aria-modal'), 'true')
   ok('kit page is a modal dialog')
 
-  // ---- Without the L1 rule: which keys the legacy listeners take from the kit (recorded, not a gate)
+  // ---- The Studio's key table (src/studio/ui/keymap.ts) leaves keys inside `.ui-portal` to the component (Studio v2 L3b):
+  // Space presses a kit button, arrows move the kit's tabs, Esc closes the kit's dialog, with a clip loaded on the stage.
   await page.evaluate(() => window.__studio.tl?.pick?.('A1'))
   await page.focus(`${sel('button')} [data-kit-btn="secondary"]`)
   await page.keyboard.press('Space')
@@ -137,8 +111,8 @@ try {
   const escOk = !(await page.$('.ui-dialog:not([data-kit-page])'))
   if (!escOk) await page.click('.ui-dialog:not([data-kit-page]) > .ui-dialog-x')
   report.legacyConflicts = { space: !spaceOk, arrows: !arrowOk, escape: !escOk }
-  ok('legacy listeners take (until L1)', Object.entries(report.legacyConflicts).filter(([, v]) => v).map(([k]) => k).join(', ') || 'nothing')
-  await page.evaluate(() => (window.__uiShim = true))
+  assert.deepEqual(report.legacyConflicts, { space: false, arrows: false, escape: false }, 'the Studio keymap takes keys from inside .ui-portal')
+  ok('the keymap leaves portal keys to the kit')
 
   // ---- Button: Enter and Space press it
   await page.focus(`${sel('button')} [data-kit-btn="default"]`)

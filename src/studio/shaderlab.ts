@@ -8,6 +8,9 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
+import { dialog } from "./ui/dialog";
+import { field, input } from "./ui/field";
+import { toast } from "./toast";
 import { icon } from "./ui/icons";
 
 const STORE = "studio_shader_presets_v1";
@@ -176,9 +179,31 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       id: "shader.savePreset",
       title: "Lưu preset",
       group,
+      // A name saves at once (scripts, tests); without one a dialog asks for it (Studio v2 L3b, in place of the browser's prompt box).
       run(name) {
-        const n = typeof name === "string" ? name : prompt("Tên preset", `preset ${Object.keys(store()).length + 1}`);
-        if (n) save(n);
+        if (typeof name === "string") return name && save(name);
+        askName();
+      },
+    },
+    {
+      id: "shader.removePreset",
+      title: "Xóa preset",
+      group,
+      // At once, with "Hoàn tác" for 8 s in the message (plan section 6: deletes that can be taken back ask nothing).
+      run(name) {
+        const p = store()[String(name)];
+        if (!p) return false;
+        remove(String(name));
+        toast(`Đã xóa preset "${name}"`, {
+          action: {
+            label: "Hoàn tác",
+            run: () => {
+              localStorage.setItem(STORE, JSON.stringify({ ...store(), [String(name)]: p }));
+              draw();
+            },
+          },
+        });
+        return true;
       },
     },
     {
@@ -220,12 +245,25 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     drawUniforms();
     presets.replaceChildren();
     for (const name of Object.keys(store())) {
-      const b = add(presets, "shader.preset", name, "Áp preset này", name);
-      b.oncontextmenu = (ev) => {
-        ev.preventDefault();
-        if (confirm(`Xóa preset "${name}"?`)) remove(name);
-      };
+      add(presets, "shader.preset", name, "Áp preset này", name);
+      // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
+      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: "st-mini", title: `Xóa preset ${name}` } }, icon("trash")));
     }
+  }
+  /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
+  function askName() {
+    const name = input({ value: `preset ${Object.keys(store()).length + 1}` });
+    const f = field({ label: "Tên preset", control: name, hint: "Lưu các giá trị đang giữ của mọi shader dưới tên này." });
+    const ok = () => {
+      const n = name.value.trim();
+      if (!n) return f.error("Cần một tên.");
+      d.close();
+      save(n);
+    };
+    name.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
+    const d = dialog({ title: "Lưu preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")] });
+    d.open();
+    name.select();
   }
   function drawUniforms() {
     list.replaceChildren();

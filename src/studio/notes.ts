@@ -6,8 +6,11 @@
 // be exported.
 
 import { toast } from "./toast";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { dialog } from "./ui/dialog";
+import { field, textarea } from "./ui/field";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -151,24 +154,21 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
 
   // ---- Writing a note ---------------------------------------------------------
-  let modal: HTMLElement | null = null;
+  // Studio v2 L3b: the card is a dialog of the kit (src/studio/ui/dialog.ts): focus kept inside, Esc closes it, focus
+  // goes back to what had it. Its content keeps the class `st-note`.
+  let modal: ReturnType<typeof dialog> | null = null,
+    opening = false;
   /** The open card's own actions, for its buttons and Ctrl+Enter. */
   let sheet: { save(): Promise<void>; unmark(): void } | null = null;
-  const close = () => {
-    if (!modal) return;
-    modal.remove();
-    modal = null;
-    sheet = null;
-    host.freeze(false);
-  };
+  const close = () => modal?.close();
   async function open() {
-    if (modal) return;
+    if (modal || opening) return;
+    opening = true;
     host.freeze(true);
     const where = host.where(),
       frame = await grab(host.canvas);
-    modal = h("div", { class: "st-note" });
-    const card = h("div", { class: "st-note-card" }),
-      pic = h("div", { class: "st-note-pic" }),
+    opening = false;
+    const pic = h("div", { class: "st-note-pic" }),
       ink = h("canvas");
     ink.width = frame.width;
     ink.height = frame.height;
@@ -204,21 +204,22 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const side = h("div", { class: "st-note-side" });
-    side.append(h("strong", null, "Ghi chú"), h("small", { class: "st-note-where" }, whereText(where)));
-    const text = h("textarea");
-    text.placeholder = "Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)";
-    const tools = h("div", { class: "st-note-tools" });
-    const clear = bind(h("button", null, "Xóa khoanh"), "notes.unmark"),
-      cancel = bind(h("button", null, "Hủy"), "notes.close"),
-      save = bind(h("button", { class: "st-primary" }, "Lưu"), "notes.save");
-    tools.append(clear, cancel, save);
+    const text = textarea({ placeholder: "Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)", "aria-label": "Nội dung ghi chú" });
+    const save = button({ cmd: "notes.save" }, "Lưu");
     const hint = h("small", { class: "st-note-hint" }, "Kéo trên ảnh để khoanh chỗ cần sửa.");
-    side.append(text, hint, tools);
-    card.append(pic, side);
-    modal.append(card);
-    document.body.append(modal);
-    text.focus();
+    modal = dialog({
+      title: "Ghi chú",
+      description: whereText(where),
+      className: "st-note",
+      body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
+      footer: [button({ variant: "outline", cmd: "notes.unmark" }, "Xóa khoanh"), button({ variant: "outline", cmd: "notes.close" }, "Hủy"), save],
+      onClose() {
+        modal = null;
+        sheet = null;
+        host.freeze(false);
+      },
+    });
+    modal.open();
     const commit = async () => {
       if (!text.value.trim()) {
         text.focus();
@@ -250,8 +251,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         hint.textContent = String(e);
       }
     };
-    // Ctrl+Enter and Esc are commands (notes.save, ui.escape); typed keys stop here, short of the fight.
-    text.onkeydown = (e) => e.stopPropagation();
+    // Ctrl+Enter is the command notes.save (src/studio/ui/keymap.ts lets a card's own commands through); Esc closes
+    // the dialog; typed keys stop at the portal, short of the fight.
     sheet = {
       save: commit,
       unmark() {
@@ -279,13 +280,9 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   const passes = (n: Note, f: Filter, item: string) =>
     f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
   for (const [f, label] of filters) {
-    const b = h("button", null, label);
-    b.append(h("b", { class: "st-n" }));
-    b.dataset.filter = f;
-    bind(b, "notes.filter", f);
-    which.append(b);
+    which.append(button({ variant: "bare", cmd: "notes.filter", args: f, attrs: { data: { filter: f } } }, label, h("b", { class: "st-n" })));
   }
-  const write = bind(h("button", { class: "st-primary" }, "✎ Ghi chú mới  [N]"), "notes.open");
+  const write = button({ variant: "bare", cmd: "notes.open", attrs: { class: "st-primary" } }, "✎ Ghi chú mới  [N]");
   head.append(write, which);
   pane.append(head, list, foot);
 
@@ -329,28 +326,44 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       card.append(words);
       card.onclick = () => host.restore(n);
       if (n.status === "fixed") {
-        const row = h("div", { class: "st-notecard-act" }),
-          yes = bind(h("button", null, "OK"), "notes.accept", n.id, true),
-          no = bind(h("button", null, "Chưa được"), "notes.reopen", n.id, true);
-        row.append(yes, no);
-        words.append(row);
+        words.append(
+          h(
+            "div",
+            { class: "st-notecard-act" },
+            button({ variant: "bare", cmd: "notes.accept", args: n.id, stop: true }, "OK"),
+            button({ variant: "bare", cmd: "notes.reopen", args: n.id, stop: true }, "Chưa được"),
+          ),
+        );
       }
       if (rank(n) === 1) {
         // Nothing to go back to and nothing left to fix: the note can only be closed.
-        const row = h("div", { class: "st-notecard-act" }),
-          shut = bind(h("button", null, "Đóng ghi chú"), "notes.dismiss", n.id, true);
-        row.append(shut);
-        words.append(row);
+        words.append(h("div", { class: "st-notecard-act" }, button({ variant: "bare", cmd: "notes.dismiss", args: n.id, stop: true }, "Đóng ghi chú")));
       }
       list.append(card);
     }
     foot.replaceChildren();
     foot.append(h("small", null, online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
     if (!online && notes.length) {
-      foot.append(bind(h("button", null, "Xuất ghi chú"), "notes.export"));
+      foot.append(button({ variant: "bare", cmd: "notes.export" }, "Xuất ghi chú"));
     }
     const t = tab();
     if (t) t.dataset.count = String(notes.filter((n) => n.status !== "done").length || "");
+  }
+  /** "Chưa được": what is still wrong, in a dialog (Studio v2 L3b, in place of the browser's prompt box). */
+  function reopen(n: Note) {
+    const text = textarea({ rows: 4 });
+    const f = field({ label: "Còn gì chưa được?", control: text, hint: "Để trống nếu chỉ cần mở lại." });
+    const done = () => {
+      d.close();
+      void setStatus(n, "reopened", text.value.trim());
+    };
+    const d = dialog({
+      title: "Mở lại ghi chú",
+      description: n.text.split("\n")[0],
+      body: f.root,
+      footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: done }, "Mở lại")],
+    });
+    d.open();
   }
   async function setStatus(n: Note, status: Status, text = "") {
     const now = new Date().toISOString();
@@ -383,7 +396,19 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       },
     },
     { id: "notes.accept", title: "Ghi chú đã sửa: OK", group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
-    { id: "notes.reopen", title: "Ghi chú đã sửa: chưa được", group, run: (id) => byId(id) && setStatus(byId(id)!, "reopened", prompt("Còn gì chưa được?") ?? "") },
+    {
+      id: "notes.reopen",
+      title: "Ghi chú đã sửa: chưa được",
+      group,
+      // An id asks what is still wrong in a dialog; { id, text } (scripts, tests) reopens at once.
+      run(a) {
+        const { id, text } = typeof a === "object" && a ? (a as { id: string; text?: string }) : { id: a, text: undefined };
+        const n = byId(id);
+        if (!n) return;
+        if (text !== undefined) return setStatus(n, "reopened", text);
+        reopen(n);
+      },
+    },
     { id: "notes.dismiss", title: "Đóng ghi chú về mục đã bỏ", group, run: (id) => byId(id) && setStatus(byId(id)!, "done", "Mục này đã bỏ khỏi Studio.") },
     {
       id: "notes.export",

@@ -5,7 +5,9 @@
 //   list      in a list, tree or tab row: "list" and "global" keys (arrows move between its rows)
 //   viewport  nothing focused (the stage): "viewport" and "global" keys
 //   otherwise a focused control (a button, slider, select): "global" keys; Space and arrows stay the control's
-// A taken key goes no further. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
+// A taken key goes no further. Focus inside a popup of the kit (`.ui-portal`: dialogs, menus, the command list) leaves
+// keys to that component (Studio v2 L3b); only when the popup is one of the Studio's own cards (the guide, a note) do
+// its `dialog` commands still run there (Ctrl+Enter saves a note, ? closes the guide), and Esc is always the popup's. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
 import { commands, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
@@ -58,6 +60,18 @@ export function keymap(opts: {
       }
       const here = where(),
         open = opts.dialog();
+      if (e.target instanceof Element && e.target.closest(".ui-portal")) {
+        if (!open || e.key === "Escape") return;
+        for (const c of commands.all()) {
+          if (!c.dialog || !c.keys?.some((k) => matches(k, e)) || !fits(commands.scopes(c), here)) continue;
+          if (c.enabled && !c.enabled()) continue;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat || c.repeat) void commands.run(c.id);
+          return;
+        }
+        return;
+      }
       for (const c of commands.all()) {
         if (!c.keys?.some((k) => matches(k, e)) || !fits(commands.scopes(c), here) || (open && !c.dialog)) continue;
         if (c.enabled && !c.enabled()) continue;
