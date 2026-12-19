@@ -11,7 +11,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `src/rin04/Rin04.glb` | 45 | 151,728 | Rin04 and the W04 sword |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
 | `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic. Its images are one pixel each |
-| `public/assets/hiyuki/HIYUKI.glb` | 4 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
+| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
 | `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in grip space (origin at the right-hand grip, blade along -Z, edge along +Y) |
 | `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Its saya, in the same space: both hang on her socket bone `katana_hip.L` |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |

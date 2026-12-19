@@ -13,7 +13,7 @@
 
 **M0 · Chụp mốc và thống nhất phép đo.** Giữ bản cũ của video, ảnh, spec và mix trước khi chạy công cụ có thể ghi đè. Tạo hai bộ ảnh cùng seed, ánh sáng và độ phân giải. Một bộ giữ camera Studio để so trước/sau. Bộ còn lại khớp góc 3/4, cỡ hình nộm và cảnh cận của video để đối chiếu, chỉ dùng cho kiểm tra. Ghi H theo chiều cao hình nộm đứng ở cùng độ sâu, đối chiếu quy ước 1 H = 1,62 m trong spec. Chụp riêng chuyển động và bản đủ lớp. Đo hiệu năng mốc ngay ở vòng này.
 
-Đồng bộ `D/tools/make-spec.py`, `layers.md` và `spec.json` với lần đo mới. Đỉnh chớp trắng f201,5–202, hết khoảng f207. Giữ công thức trong `fx.ts`, lưu mốc nửa khung theo nguồn 60 fps và kiểm các khung kề. Giữ riêng mốc chém cuối f203. Không kéo chớp đến f210 theo bảng cũ.
+Đồng bộ `D/tools/make-spec.py`, `layers.md` và `work/vfx-ref/hiyuki/ue-katana-iai/spec.json` với lần đo mới. Đỉnh chớp trắng f201,5–202, hết khoảng f207. Giữ công thức trong `fx.ts`, lưu mốc nửa khung theo nguồn 60 fps và kiểm các khung kề. Giữ riêng mốc chém cuối f203. Không kéo chớp đến f210 theo bảng cũ.
 
 **A1 · Chỉnh chuyển động trên bản thử v12.** Nhân bản action từ `work/hiyuki-katana/mocap-ue/hiyuki-mocap-v11.blend`. Vẽ đường hông, hai chân, cổ tay, gốc và mũi kiếm ở 60 Hz. Làm trước đoạn f118–140 vì có số đo trượt chân. Khóa chân từ khi chạm đất, giải bù ở hông và gối, giữ cú nhảy 12 cm và chuỗi chuyển động liên tục qua f164. Mục tiêu thử là trượt tối đa 2,5 cm khi chân chịu lực, không làm xấu các đoạn khác. Tách chuyển động có chủ đích khi xoay trên mũi chân khỏi trượt ngoài ý muốn.
 

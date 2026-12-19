@@ -21,6 +21,14 @@ Standing limits:
 - **G7 and G8 carve `src/main.ts`; G10 moves files.** G7 then G8, one after the other. On the macOS machine the user lets them run beside rounds that do not edit `src/main.ts` (2026-12-19), so no other open round touches that file meanwhile, and a round that needs a line there waits for G8 or says so in its report. G10 runs alone, last, with no other round open. Before G7, run `node tools/studio/main-inventory.mjs` again and take golden frames with `tools/studio/golden.mjs` on the build before; each of the three ends with a full gate and a comparison of the golden frames before and after.
 - **Round sessions never push.** The main session pushes local main to the branch `studio-v2` on `origin`, which has a pull request into main; the user merges it (user, 2026-12-20). The user's permission settings deny the main session a push to the `main` branch and any forced push.
 
+## The Windows machine
+
+The first machine (`D:\METAGRIT\aaa-game-threejs`) has every file outside git, but other sessions (HIYUKI, the VRM workshop) work in its main checkout at the same time and leave files uncommitted there.
+
+- **The main checkout never switches branch.** Make a batch worktree, `bash tools/studio/worktree.sh add batch-<name>`, and run `bash tools/studio/merge-batch.sh <name> <branch>...` inside it. The gate then builds and serves that worktree's `src/`, and on green main takes the batch with `git merge`, which leaves other sessions' files alone.
+- **Links are junctions.** `tools/studio/worktree.sh` makes them with PowerShell's `New-Item -ItemType Junction` and `remove` takes each out with `rmdir` before git touches the folder. Never run `git worktree remove --force` or `rm -rf` on a worktree that still has its links: both follow a junction and empty the main checkout's folder (it took `node_modules/.bin` once, 2026-12-19). For a worktree the desktop app made, take its links out with `cmd //c rmdir <path>` one by one.
+- **Line endings:** several files are CRLF (`src/main.ts`, `src/studio/studio.ts`, `src/studio/timeline.ts`, `vite.config.ts`, `index.html`, `SESSION-STATE.md`). Edit them as bytes, or with a tool that keeps the ending.
+
 ## A machine without the files outside git
 
 A clone has no `work/`, no `assets/`, no `tools/blender/out/` and none of the models of 5 MB or more.

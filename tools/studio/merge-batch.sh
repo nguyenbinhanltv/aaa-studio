@@ -12,8 +12,12 @@
 # Where tools/blender/out/qingxiao-anim.glb is absent (outside git, written only by Blender), a gate whose
 # only failure is tests/team.mjs counts as green once tools/studio/team-noraw.mjs passes on the same build
 # (user, 2026-12-19). Nothing here pushes.
+# Where other sessions share the main checkout (the Windows machine), run it instead in a worktree of its own
+# on studio-v2-batch-<name> (bash tools/studio/worktree.sh add batch-<name> makes studio-v2-batch-<name>):
+# the main checkout never switches branch, and on green main takes the batch with git merge (a fast-forward
+# when nobody committed meanwhile), which leaves other sessions' uncommitted files alone.
 set -u
-cd "$(dirname "$0")/../.." || exit 2
+cd "$(git rev-parse --show-toplevel)" || exit 2
 [ $# -ge 1 ] || { sed -n 2,4p "$0"; exit 2; }
 NAME="$1"
 shift
@@ -21,10 +25,15 @@ BATCH="studio-v2-batch-$NAME"
 LOG="work/logs/$NAME.log"
 die() { echo "merge-batch: $*" >&2; exit 2; }
 
-[ "$(git rev-parse --show-toplevel)" = "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" ] || die "run this in the main checkout"
+MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 [ -z "$(git status --porcelain)" ] || die "the tree is not clean"
 HERE="$(git branch --show-current)"
-if git show-ref --verify --quiet "refs/heads/$BATCH"; then
+OWN=
+if [ "$(git rev-parse --show-toplevel)" != "$MAIN" ]; then
+  [ "$HERE" = "$BATCH" ] || die "in a worktree, run this on $BATCH"
+  OWN=1
+  git merge -q --no-edit main || { git merge --abort; die "main no longer merges into $BATCH: resolve by hand"; }
+elif git show-ref --verify --quiet "refs/heads/$BATCH"; then
   [ "$HERE" = main ] || [ "$HERE" = "$BATCH" ] || die "on $HERE: switch to main first"
   git switch -q "$BATCH" || exit 2
   git merge -q --no-edit main || { git merge --abort; git switch -q main; die "main no longer merges into $BATCH: resolve by hand"; }
@@ -33,10 +42,10 @@ else
   git switch -q -c "$BATCH" || exit 2
 fi
 for branch in "$@"; do
-  git show-ref --verify --quiet "refs/heads/$branch" || { git switch -q main; die "no branch $branch"; }
+  git show-ref --verify --quiet "refs/heads/$branch" || { [ -n "$OWN" ] || git switch -q main; die "no branch $branch"; }
   if ! git merge --no-ff --no-edit -m "Merge $branch (Studio v2 batch)" "$branch"; then
     git merge --abort
-    git switch -q main
+    [ -n "$OWN" ] || git switch -q main
     echo "merge-batch: $branch conflicts with $BATCH. In its worktree: git merge $BATCH, resolve, commit; then run this again with the branches from $branch on." >&2
     exit 3
   fi
@@ -60,11 +69,14 @@ if [ -n "$(git status --porcelain)" ]; then
   git status --short
   die "the gate changed tracked files; still on $BATCH, main unchanged"
 fi
-if [ $RC = 0 ]; then
+if [ $RC = 0 ] && [ -n "$OWN" ]; then
+  git -C "$MAIN" merge -q --no-edit -m "Merge $BATCH (Studio v2 batch)" "$BATCH" || die "could not merge $BATCH into main in $MAIN"
+  echo "merge-batch: GREEN, main at $(git -C "$MAIN" rev-parse --short main); remove this worktree, then git branch -d $BATCH"
+elif [ $RC = 0 ]; then
   git switch -q main && git merge -q --ff-only "$BATCH" && git branch -q -d "$BATCH" || die "could not fast-forward main to $BATCH"
   echo "merge-batch: GREEN, main at $(git rev-parse --short HEAD)"
 else
-  git switch -q main
+  [ -n "$OWN" ] || git switch -q main
   echo "merge-batch: RED, main unchanged at $(git rev-parse --short HEAD). Fix on $BATCH, then: bash tools/studio/merge-batch.sh $NAME"
   exit 1
 fi
