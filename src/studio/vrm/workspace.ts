@@ -1,6 +1,5 @@
-/// <reference types="vite/client" />
 // Native VRM workshop in the Studio (dev server only). The kit's JSON API is mounted
-// by tools/vite-vrm.ts; this file is the Vietnamese UI. See docs/studio.md.
+// by tools/vite-vrm.ts; this file is the Vietnamese UI, loaded on first open by ../charakuru.ts. See docs/studio.md.
 //   shelf | stage (2D for the source and the images, one WebGL view for the rest) | panel of the step
 // The step strip opens any step already reached; a step behind the current one, and every step while the agent
 // works on the character, is read only. Inputs of the early steps are saved as they change (PATCH .../early).
@@ -17,10 +16,6 @@ import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
 import { vrmView, type VrmView } from "./view";
-
-export const VRM_ROW = import.meta.env.DEV
-  ? { id: "t:charakuru", group: "Công cụ", name: "Charakuru", sub: "Avatar VRM" }
-  : null;
 
 const STEPS: [string, string][] = [
   ["source", "Nguồn"],

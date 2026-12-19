@@ -90,11 +90,15 @@ try {
     if (mute && mute.getAttribute('aria-pressed') !== 'true') mute.click()
   })
 
+  // The workshop (three-vrm and the step screens) is a chunk of its own, fetched the first time the row is opened.
+  const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts|three-vrm/.test(e.name)))
+  assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
   const row = page.getByRole('button', { name: 'Charakuru Avatar VRM', exact: true })
   assert.equal(await row.count(), 1, 'no Charakuru row in the tree')
   await row.click()
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
   await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
+  assert.equal(await fetched(), true, 'opening the row did not load the workshop chunk')
   await page.waitForSelector('#studio .st-vrm-card', { timeout: 20000 })
   const opened = await page.evaluate(() => ({
     shown: window.__studio.charakuru.shown,

@@ -106,13 +106,17 @@ Phương án 2 vẫn mở nếu user muốn: nạp VRM hoàn thành lên sân (c
 - Giữ `src/studio/charakuru.ts` làm re-export. Vẫn đọc AppData qua `tools/studio/charakuru-config.mjs`.
 - `STUDIO_PLAN_V2.md` (plan khác) còn ghi "giữ `studioCharakuru`": chữ cũ, không sửa plan của phiên khác.
 
-### C8 · Bản build và nợ kỹ thuật
+### C8 · Bản build và nợ kỹ thuật · XONG (2026-12-20)
 
-- Engine không vào `dist/`. Hàng cây VRM đã bọc `import.meta.env.DEV`. Plugin Vite chỉ chạy dev/preview.
-- `studio.ts` import tĩnh `charakuru.ts` → `vrm/workspace.ts` → `view.ts` → `@pixiv/three-vrm`. First-load Studio vẫn kéo three-vrm. Nên `import()` động khi mở hàng Charakuru; `?qa` không được tải chunk này.
-- ~~`view.dispose()` chưa `forceContextLoss()`~~: xong ở C3.
-- Docs: `docs/studio.md` mục Charakuru. Có thể thêm `docs/vrm.md` nếu UI 7 bước đã đủ dài.
-- Phụ thuộc `D:\METAGRIT\charakuru` giữ nguyên trên máy local. Không vendor kit vào repo khi chưa có phép phân phối công khai.
+- `src/studio/charakuru.ts` giữ hàng cây và một vỏ nhỏ; `import()` động `./vrm/workspace` lần đầu mở hàng. First-load Studio và `?qa` không tải three-vrm. `tests/studio-charakuru.mjs` kiểm: trước khi mở không có request tới `vrm/workspace.ts` hay `three-vrm`, sau khi mở thì có.
+- Bản build: import nằm sau `import.meta.env.DEV`, nên `vite build` bỏ hẳn. Đã build thử ra thư mục tạm: không có `three-vrm`, `VRMLoaderPlugin` hay chữ của xưởng trong `assets/*.js`.
+- Engine kit chỉ ở plugin Vite dev/preview (`tools/vite-vrm.ts`). `view.dispose()` có `forceContextLoss()` (C3).
+- Docs: mục Charakuru trong `docs/studio.md` đã đủ; chưa cần `docs/vrm.md`.
+- Không vendor kit vào repo.
+
+### C9 · So y hệt app kit bằng REA
+
+User (2026-12-20): "Nhớ REA rebuild lại y chang charakuru". Chạy app kit (`server.mjs`) trên data tạm, dùng công cụ REA kê mọi màn hình, nút, phím, trạng thái của `public/app/`, so với xưởng, bù chỗ thiếu. Ghi bảng so ở đây.
 
 ## 5. Ràng buộc
 

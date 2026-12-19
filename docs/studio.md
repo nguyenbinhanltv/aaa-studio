@@ -157,7 +157,7 @@ Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế h
 Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakuru 2.0.0 (`/api`, `/__vrm`) và giao diện tiếng Việt ở `src/studio/vrm/`. Kit vẫn ở ngoài repo (`D:\METAGRIT\charakuru`); bản build công khai không mang API này.
 
 - **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "C:/Users/PC/AppData/Roaming/Charakuru"}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này. Nếu thư mục `data` không có nhân vật, Studio dùng `%APPDATA%\Charakuru`. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
-- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện bên phải cây.
+- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện bên phải cây Mã xưởng (three-vrm và các bước) chỉ tải lần đầu mở hàng này (`src/studio/charakuru.ts`), nên Studio mở nhanh như trước.
   - **Nhân vật mới**, đổi tên, nhân bản, xóa (vào `.trash` của kit).
   - **Dải 7 bước** (Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử): bấm bước đã qua để xem lại. Bước cũ, nhân vật đã hoàn thành, và mọi bước khi agent đang làm là **chỉ đọc**; nút nhờ chỉ hiện ở bước hiện tại. Lỗi `locked` (agent đang làm) báo bằng tiếng Việt.
   - **Nguồn:** thả hoặc chọn ảnh nguồn; **Đặc điểm giữ lại** tự lưu.
