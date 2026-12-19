@@ -39,6 +39,7 @@ node tests/golden-eclipse.mjs
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/main.ts`, and every export is used |
 | `tools/studio/manifest.mjs` | Every model's bytes, triangles, joints, blendshapes, clips and textures, against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` (`npm run studio:assets`). `tools/studio/manifest-test.mjs` checks the tool itself |
+| `tools/studio/load-budget.mjs` | Bytes on the wire by type (gzipped text) and the file list each page fetches until it is ready (`/`, which is the game until G6, then `/studio` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`), cold cache, port 14215; against the `load` block of `tools/studio/budgets.json`: a new file, a forbidden one (Rin's on `/` and on `?item=qing`) or bytes over the budget fail. Takes the build folder (required). `--write` puts today's numbers in the block; `--timed [runs]` (not in the gate) gives seconds to first paint and to ready, unthrottled and at 50 Mbps, median of 3, in `<build>/load-budget.json`. `--page <url>` measures one page. Byte mode writes `<build>/load-bytes.json` |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/vistas.mjs` (pictures of the arena).
 
