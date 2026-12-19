@@ -509,6 +509,38 @@ interface StudioApi { version: "2.0.0"; commands: { list(): CommandInfo[]; has(i
 - `studio.css` có kiểu xuống dòng lẫn lộn, `index.html` và `package.json` là CRLF: không chuẩn hóa tệp.
 - Mọi ảnh chụp đổi vì bỏ kiểu đổi màu theo nền: gửi cặp ảnh trước và sau. Hướng bạn chọn ở L0 có thể đổi giá trị token; ngưỡng tương phản giữ nguyên.
 
+### Bổ sung 2026-12-19 · Phong cách shadcn/ui, dựng bằng DOM thuần
+
+Bạn chọn dùng shadcn/ui làm chuẩn giao diện cho Studio nhưng giữ luật "không thêm framework" (mục 3). Nghĩa là lấy token, hình dáng, khoảng cách và hành vi bàn phím của shadcn/ui (dựa trên Radix và mẫu WAI-ARIA), dựng lại bằng hàm DOM `h()` và store tín hiệu của L3. Không thêm React, Tailwind hay Radix vào `package.json`.
+
+**Token (L2).** `src/studio/styles/tokens.css` dùng đúng tên biến của shadcn/ui: `--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive` (mỗi biến có cặp `-foreground`), `--border`, `--input`, `--ring`, `--radius` 0.5rem. Giá trị lấy từ theme "neutral" bản tối của shadcn/ui v4 (oklch), đặt trên `:root` vì Studio chỉ có một theme tối. Token riêng của Studio mang tiền tố `--st-` và suy ra từ các biến trên. Vòng focus dùng `--ring`.
+
+**Bộ thành phần (L3 mở rộng thành L3a và L3b).**
+- **L3a, chạy ngay:** chỉ thêm file mới trong `src/studio/ui/` và một trang mẫu. Mỗi thành phần là một hàm trả về phần tử DOM và một vài hàm điều khiển, không vẽ lại theo khung hình:
+
+| shadcn/ui | Studio (`src/studio/ui/`) | Hành vi bàn phím phải có |
+|---|---|---|
+| Button (default, secondary, outline, ghost, destructive, link; size sm, default, icon) | `button.ts` | Enter, Space |
+| Input, Textarea, Label | `field.ts` | nhãn gắn `for`, lỗi có `aria-invalid` |
+| Select | `select.ts` (dựa trên `<select>` gốc, kiểu shadcn) | như `<select>` gốc |
+| Slider | `slider.ts` (dựa trên `<input type=range>`) | mũi tên, PageUp/PageDown, Home/End |
+| Switch, Checkbox, Toggle, Toggle Group | `toggle.ts` | Space; Toggle Group dùng roving tabindex |
+| Tabs | `tabs.ts` | mũi tên trái phải, Home/End, `aria-selected` |
+| Tooltip | `tooltip.ts` | hiện khi focus, Esc đóng, trễ 300 ms |
+| Dialog, Alert Dialog, Sheet | `dialog.ts` (đã có trong L3) | bẫy tiêu điểm, Esc, trả tiêu điểm |
+| Dropdown Menu, Context Menu | `menu.ts` | mũi tên, Enter, Esc, gõ chữ để nhảy |
+| Command | `command.ts` (L7 dùng cho `Ctrl+K`) | lọc khi gõ, mũi tên, Enter |
+| Toast (Sonner) | mở rộng `src/studio/toast.ts` | `role=status`, lỗi `role=alert` |
+| Badge, Card, Separator, Kbd, Skeleton, Scroll Area, Progress | `bits.ts` | không có |
+| Resizable | `resizable.ts` (L4 dùng cho vỏ) | mũi tên trên thanh chia, `aria-valuenow` |
+
+  Thêm `src/studio/ui/ui.css` (chỉ dùng token, không mã màu hex), trang mẫu "Bộ thành phần" mở bằng `__studio.ui.kit()` (nạp động, không vào chunk tải đầu), `LICENSES/shadcn-ui.txt` (MIT) và `tests/studio-kit.mjs`: mỗi thành phần có kiểm bàn phím, 0 lỗi axe ở mức serious trở lên, ảnh mốc ở 1366x768.
+- **L3b, sau khi L1 và L2 vào main:** việc cũ của L3 (bỏ sáu hàm `el`, thay `prompt()` và `confirm()`, bỏ `setInterval`, tách `sync()` của timeline) dùng các thành phần trên. Mọi nút của Studio đổi sang `button.ts`; mọi thanh trượt sang `slider.ts`.
+
+**Các vòng sau dùng bộ này.** L4 dựng vỏ bằng `resizable.ts` và `tabs.ts`; L5 dùng `tabs.ts`, `badge` và `kbd`; L6 dùng `field.ts`, `select.ts`, `slider.ts`, `toggle.ts`; L7 dùng `command.ts` và `menu.ts`; bốn xưởng (A2–A5) và thư viện VFX (V4–V9) không tự viết điều khiển riêng.
+
+**Luật giữ nguyên.** Giá trị theo khung hình vẫn ghi thẳng vào nút chữ (R2); thành phần không đăng ký vòng lặp khung hình. JS tải đầu của L3a tăng không quá 6 KB vì trang mẫu nạp động. Cổng đếm DOM thay đổi của L0 không được tăng.
+
 ### L3 · Bộ thành phần I: một helper DOM, store tín hiệu, hộp thoại, thông báo, tiến độ
 **Mục tiêu:** Bỏ các helper chép lại, mọi vòng hỏi định kỳ, mọi `prompt()` và `confirm()`, và mọi lần ghi DOM theo khung hình không cần thiết (luật R2). Việc dài có tiến độ và nút dừng.
 **Việc làm:**
