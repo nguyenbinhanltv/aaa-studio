@@ -22,6 +22,8 @@ export interface Layer {
   id: string;
   name: string;
   on: boolean;
+  /** What to look at when the layer is switched (the library labs' hints). */
+  hint?: string;
 }
 
 export interface EffectSource {
@@ -39,6 +41,8 @@ export interface EffectSource {
   readonly root: T.Object3D | null;
   readonly markers: readonly { frame: number; kind: string }[];
   readonly outcomes: readonly Outcome[];
+  /** The frame a cancel happens unless the player is given another (a library spell cancels at 72 % of its contact). */
+  readonly cancelAt?: number;
   readonly licence?: Licence;
   layers(): Layer[];
   setLayer(id: string, on: boolean): void;
@@ -50,11 +54,11 @@ export interface EffectSource {
   dispose(): void;
 }
 
-/** Visibility overrides for a source's layers, applied after each seek. */
-export function layerSet(list: { id: string; name: string; nodes: () => T.Object3D[] }[]) {
-  const off = new Set<string>();
+/** Visibility overrides for a source's layers, applied after each seek. A layer given `on: false` starts switched off. */
+export function layerSet(list: { id: string; name: string; hint?: string; on?: boolean; nodes: () => T.Object3D[] }[]) {
+  const off = new Set<string>(list.filter((l) => l.on === false).map((l) => l.id));
   return {
-    layers: (): Layer[] => list.map((l) => ({ id: l.id, name: l.name, on: !off.has(l.id) })),
+    layers: (): Layer[] => list.map((l) => ({ id: l.id, name: l.name, on: !off.has(l.id), hint: l.hint })),
     set(id: string, on: boolean) {
       if (on) off.delete(id);
       else off.add(id);

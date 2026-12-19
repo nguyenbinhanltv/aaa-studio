@@ -3,13 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-export async function bundle(kind = "arts") {
+export async function bundle(kind = "moon") {
   if (
     ![
-      "arts",
-      "brush",
-      "tempest",
-      "bloom",
       "moon",
       "wyrm",
       "trinity",

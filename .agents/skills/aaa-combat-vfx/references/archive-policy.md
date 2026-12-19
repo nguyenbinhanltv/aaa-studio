@@ -4,7 +4,7 @@ Reopened on 2026-12-19 at the user's explicit request (Studio v2, `STUDIO_PLAN_V
 
 | Boundary | Dependency observed | Production rule |
 | --- | --- | --- |
-| Studio | studio-build.mjs reads studio.html and embeds the rooms that have not moved yet (Nhật thực moved in V2, the gallery in V3) | Each room moves into the project Studio as one loop; shell, builder and the room's own test leave HEAD together once the room runs there. |
+| Studio | studio-build.mjs reads studio.html and embeds the rooms that have not moved yet (Nhật thực moved in V2, the gallery in V3, Lục thức, Nét chém, Thiên Lôi and Tứ Linh in V7) | Each room moves into the project Studio as one loop; shell, builder and the room's own test leave HEAD together once the room runs there. |
 | Gallery | Moved in V3: the 98 modules and their manifest are in `vendor/00gamedevs/` (R100), played by the Studio's reference room; gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs and preview.mjs were deleted | Served verbatim by `tools/vite-vfx-vendor.ts` in dev and preview only (question 5) until redistribution rights are checked. Keep hashes, attribution and licenses intact. |
 | Techniques | Room controllers import shared primitives, materials, shaders and stage helpers | Read a relevant technique on demand. Trace imports, renderer assumptions, resource ownership and licenses before porting. Keep UI, DOM handlers, editor state and preview dependencies out of gameplay. |
 | Evidence | Skill scripts use the effect spec, captures, traces and measurement files independently of the shell | Use those scripts or a character-specific equivalent. Confirm the real pose, clock, camera and GPU on the target scene when authorized. |

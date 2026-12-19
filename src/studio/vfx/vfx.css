@@ -104,3 +104,71 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+/* A room's sections, value rows and picture buttons (V7), and the paint pad (paintpad.ts). */
+#studio .vx-roompanel .vx-head {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+#studio .vx-roompanel .vx-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#studio .vx-roompanel .vx-row > span {
+  flex: 0 0 30%;
+}
+#studio .vx-roompanel .vx-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-roompanel .vx-row output {
+  flex: 0 0 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-roompanel button.vx-thumb {
+  width: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+/* The game styles every canvas as a full-screen layer: not the pictures in the drawer. */
+#studio .vx-roompanel button.vx-thumb canvas {
+  position: static;
+  display: block;
+  width: 80px;
+  height: 20px;
+  border-radius: var(--st-radius-sm);
+  background: oklch(0.17 0.03 265);
+  pointer-events: none;
+}
+#studio .vx-roompanel button[data-cmd="room.tile"] canvas {
+  width: 34px;
+  height: 34px;
+}
+#studio .vx-pad {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#studio .vx-pad canvas.vx-pad-canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  background: oklch(0.17 0.03 265);
+  cursor: crosshair;
+  touch-action: none;
+}
+#studio .vx-pad button:disabled {
+  opacity: 0.5;
+}
