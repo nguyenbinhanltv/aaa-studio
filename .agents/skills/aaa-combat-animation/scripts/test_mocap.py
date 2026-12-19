@@ -149,8 +149,8 @@ blender(rig, "-P", script, "--", "retarget", config("retarget", dict(map="mixamo
 rt = json.loads((work / "retarget" / "retarget.json").read_text("utf8"))
 checks["blender_matches_solver"] = rt["blender_matches_solver"]
 checks["ankle_error_m"] = max(rt["joint_error"][k]["max"] for k in ("ankle.L", "ankle.R"))
-checks["held_frames"] = rt["held_frames"]
+checks["filled_frames"] = rt["filled_frames"]
 checks["ik_out_of_reach"] = rt["ik_out_of_reach"]
 assert rt["blender_matches_solver"] < 1e-4 and checks["ankle_error_m"] < .02, checks
-assert rt["held_frames"].get("upperarm.L", 0) > 0, checks
+assert rt["filled_frames"].get("upperarm.L", 0) > 0, checks
 print(json.dumps(checks, indent=1))

@@ -106,6 +106,20 @@ def slerp(r0, r1, t):
     return np.array(q0.slerp(q1, t).to_matrix())
 
 
+def yaw_slerp(r0, r1, t, A):
+    """Blend heading about the character's up axis linearly and the remaining swing by slerp,
+    so a long gap across a turn stays upright instead of rolling over."""
+    def split(r):
+        m = A.T @ r @ A
+        psi = float(np.arctan2(m[1, 0], m[0, 0]))
+        return psi, axis_angle((0, 0, 1), -psi) @ m
+    p0, s0 = split(r0)
+    p1, s1 = split(r1)
+    d = (p1 - p0 + np.pi) % (2 * np.pi) - np.pi
+    m = axis_angle((0, 0, 1), p0 + t * d) @ slerp(s0, s1, t)
+    return A @ m @ A.T
+
+
 def rest_frame(arm, r):
     L = {b.name: np.array(b.matrix_local) for b in arm.data.bones}
     head = {k: L[v][:3, 3] for k, v in r.items() if isinstance(v, str)}
@@ -212,10 +226,11 @@ def retarget(cfg, out):
     seg = {s: (np.linalg.norm(rest[f"knee.{s}"] - rest[f"hip.{s}"]), np.linalg.norm(rest[f"ankle.{s}"] - rest[f"knee.{s}"]))
            for s in SIDES}
     pelvis_offset = L[r["pelvis"]][:3, 3] - rest["hips"]
-    held, normals, prevq, reach = {}, {}, {}, {}
+    normals, prevq, reach = {}, {}, {}
     holds = {}
     keys = []
     measure = []
+    solved = []
     for t, fr in enumerate(frames):
         j = {k: to_arm(v) for k, v in fr.items()}
         delta = {}
@@ -249,12 +264,34 @@ def retarget(cfg, out):
                 if ok(f"toe.{s}"):
                     delta[f"foot.{s}"] = basis(j[f"toe.{s}"] - j[f"ankle.{s}"], normals[f"leg.{s}"],
                                                "limb") @ cf[f"foot.{s}"].T
-        for k in list(delta) + [k for k in held if k not in delta]:
-            if k in delta:
-                held[k] = delta[k]
+        solved.append((j, delta, dict(normals)))
+    names_all = {k for _, d, _ in solved for k in d}
+    blend = cfg.get("fill", "blend") == "blend"
+    for k in names_all:
+        known = [t for t, (_, d, _) in enumerate(solved) if k in d]
+        for t, (_, d, _) in enumerate(solved):
+            if k in d:
+                continue
+            i = np.searchsorted(known, t)
+            a, b = (known[i - 1] if i else None), (known[i] if i < len(known) else None)
+            if blend and a is not None and b is not None:
+                d[k] = yaw_slerp(solved[a][1][k], solved[b][1][k], (t - a) / (b - a), A)
             else:
-                delta[k] = held[k]
-                holds[k] = holds.get(k, 0) + 1
+                d[k] = solved[a if a is not None else b][1][k]
+            holds[k] = holds.get(k, 0) + 1
+    known = [t for t, (j, _, _) in enumerate(solved) if j.get("hips") is not None]
+    for t, (j, _, _) in enumerate(solved):
+        if j.get("hips") is None and known:
+            i = np.searchsorted(known, t)
+            a, b = (known[i - 1] if i else None), (known[i] if i < len(known) else None)
+            if blend and a is not None and b is not None:
+                w = (t - a) / (b - a)
+                j["hips"] = (1 - w) * solved[a][0]["hips"] + w * solved[b][0]["hips"]
+            else:
+                j["hips"] = solved[a if a is not None else b][0]["hips"]
+    for j, delta, normals in solved:
+        def ok(*ks):
+            return all(j.get(k) is not None for k in ks)
         P, B = {}, {}
         for name in seq:
             bone = arm.data.bones[name]
@@ -362,7 +399,7 @@ def retarget(cfg, out):
         slide[s] = out_s
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "candidate.blend"), copy=True)
     report = dict(rig=arm.name, action=act.name, frames=len(keys), fps=fps, start=start, scale=round(scale, 5),
-                  bones={k: v for k, v in r.items()}, held_frames=holds, muted_constraints=muted,
+                  bones={k: v for k, v in r.items()}, filled_frames=holds, fill=cfg.get("fill", "blend"), muted_constraints=muted,
                   ik_out_of_reach={k: dict(frames=len(v), max_source_m=round(max(v), 4)) for k, v in reach.items()},
                   blender_matches_solver=max(check) if check else None,
                   joint_error={k: dict(mean=round(float(np.mean(v)), 4), max=round(float(np.max(v)), 4))

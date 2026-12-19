@@ -157,6 +157,45 @@ def runs(mask):
     return [(int(s), int(e)) for s, e in zip(edges[::2], edges[1::2])]
 
 
+def level(raw, cfg):
+    """Per camera segment (split at cfg cuts): rotate camera pitch out, then join root travel across cuts."""
+    n = len(raw)
+    cuts = sorted(int(c) for c in cfg.get("cuts", []) if 0 < int(c) < n)
+    pitch = cfg.get("camera_pitch_deg", 0)
+    out, last = [], None
+    for k, (a, b) in enumerate(zip([0] + cuts, cuts + [n])):
+        seg = [i for i in range(a, b) if np.isfinite(raw[i, 0]).all()]
+        value = pitch[k] if isinstance(pitch, list) else pitch
+        if value == "torso" and seg:
+            up = np.nanmedian([(raw[i, 1] - raw[i, 0]) / np.linalg.norm(raw[i, 1] - raw[i, 0]) for i in seg], 0)
+            phi = float(np.arctan2(up[1], up[2]))
+        else:
+            phi = 0. if value == "torso" else -np.radians(float(value or 0))
+        c, s = np.cos(phi), np.sin(phi)
+        rot = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+        raw[a:b] = raw[a:b] @ rot.T
+        if seg and last is not None:
+            raw[a:b] += last - raw[seg[0], 0]
+        if seg:
+            last = raw[seg[-1], 0].copy()
+        out.append(dict(frames=[a, b], pitch_deg=round(float(-np.degrees(phi)), 2), detected=len(seg)))
+    return out
+
+
+def reject(raw, cfg):
+    """Drop frames whose torso leans past max_torso_tilt_deg or whose limb lengths stray from the clip median."""
+    tilt_max, seg_max = cfg.get("max_torso_tilt_deg", 45), float(cfg.get("max_segment_error", .4))
+    pairs = [("hip.L", "knee.L"), ("hip.R", "knee.R"), ("knee.L", "ankle.L"), ("knee.R", "ankle.R"),
+             ("shoulder.L", "elbow.L"), ("shoulder.R", "elbow.R"), ("hips", "neck")]
+    seg = np.stack([np.linalg.norm(raw[:, JOINTS.index(a)] - raw[:, JOINTS.index(b)], axis=1) for a, b in pairs], 1)
+    err = np.nanmedian(np.abs(seg / np.nanmedian(seg, 0) - 1), 1)
+    up = raw[:, 1] - raw[:, 0]
+    tilt = np.degrees(np.arccos(np.clip(up[:, 2] / np.linalg.norm(up, axis=1), -1, 1)))
+    bad = np.isfinite(raw[:, 0, 0]) & ((err > seg_max) | (tilt > float(tilt_max) if tilt_max is not None else False))
+    raw[bad] = np.nan
+    return [int(i) for i in np.flatnonzero(bad)]
+
+
 def unswap(raw, penalty):
     """Viterbi over keep/swap per limb group: least total joint travel, penalty per swapped frame."""
     seq = [i for i in range(len(raw)) if np.isfinite(raw[i, 0]).all()]
@@ -204,9 +243,9 @@ def clean(cfg, out):
     n = len(times)
     raw = np.full((n, len(JOINTS), 3), np.nan)
     root_mode = cfg.get("root", "camera")
-    if root_mode not in ("camera", "inplace"):
-        raise ValueError("root must be camera or inplace")
-    depth = np.full(n, np.nan)
+    if root_mode not in ("camera", "screen", "inplace"):
+        raise ValueError("root must be camera, screen or inplace")
+    depth, across = np.full(n, np.nan), np.full(n, np.nan)
     pairs = [("shoulder.L", "hip.L"), ("shoulder.R", "hip.R"), ("hip.L", "knee.L"), ("hip.R", "knee.R"),
              ("knee.L", "ankle.L"), ("knee.R", "ankle.R"), ("shoulder.L", "shoulder.R"), ("hip.L", "hip.R")]
     for i, r in enumerate(src["frames"]):
@@ -227,16 +266,26 @@ def clean(cfg, out):
             perp = np.hypot(wl[ia, 0] - wl[ib, 0], wl[ia, 1] - wl[ib, 1])
             num, den = num + perp, den + np.hypot(*(im[ia, :2] - im[ib, :2]))
         root = np.zeros(3)
+        u, v = (im[NAMES.index("hip.L"), :2] + im[NAMES.index("hip.R"), :2]) / 2
+        across[i] = u - w / 2
+        if den >= 20:
+            depth[i] = f * num / den
         if root_mode == "camera":
             if den < 20:
                 continue
-            z = f * num / den
-            u, v = (im[NAMES.index("hip.L"), :2] + im[NAMES.index("hip.R"), :2]) / 2
+            z = depth[i]
             root = np.array([(u - w / 2) * z / f, z, -(v - h / 2) * z / f])
-            depth[i] = z
         raw[i, 2:] = world + root
         raw[i, 0] = root
         raw[i, 1] = (raw[i, JOINTS.index("shoulder.L")] + raw[i, JOINTS.index("shoulder.R")]) / 2
+    if root_mode == "screen":
+        z = float(np.nanmedian(depth)) if np.isfinite(depth).any() else 4.
+        ok = np.isfinite(raw[:, 0, 0])
+        raw[ok, :, 0] += (across[ok] * z / f)[:, None]
+    for a, b in cfg.get("ignore", []):
+        raw[int(a):int(b)] = np.nan
+    pitches = level(raw, cfg)
+    rejected = reject(raw, cfg)
     swapped = unswap(raw, float(cfg.get("swap_penalty_m", .1)))
     step = float(np.median(np.diff(times))) if n > 1 else 1 / fps
     grid, pos = resample(times, raw, fps, max_gap, step)
@@ -265,6 +314,14 @@ def clean(cfg, out):
         d = pos[:, ib] - pos[:, ia]
         fixed[:, ib] = fixed[:, ia] + d / np.linalg.norm(d, axis=1, keepdims=True) * lengths[(a, b)]
     pos = fixed
+    if root_mode != "camera":
+        sole = np.nanmin(pos[:, cols("ankle.L", "ankle.R", "heel.L", "heel.R", "toe.L", "toe.R"), 2], axis=1)
+        known = np.isfinite(sole) & np.isfinite(pos[:, 0, 0])
+        if known.any():
+            t = np.arange(m)
+            lift = np.interp(t, t[known], -sole[known])
+            lift = lowpass(lift[:, None], fps, float(cfg.get("ground_cutoff_hz", 3)))[:, 0]
+            pos[..., 2] += lift[:, None]
     feet = {s: cols(f"heel.{s}", f"toe.{s}") for s in "LR"}
     low = {s: np.nanmin(pos[:, feet[s], 2], axis=1) for s in "LR"}
     lowpt = {s: pos[np.arange(m), np.array(feet[s])[np.argmin(np.nan_to_num(pos[:, feet[s], 2], nan=1e9), axis=1)]]
@@ -325,6 +382,8 @@ def clean(cfg, out):
     warnings = []
     if np.isnan(pos[:, 0, 0]).mean() > .1:
         warnings.append("More than 10% of frames have no body; inspect overlay.mp4")
+    if rejected:
+        warnings.append(f"{len(rejected)} frames rejected as implausible (torso tilt or limb lengths)")
     if swapped:
         warnings.append(f"{len(swapped)} left/right swaps corrected; check those frames on the overlay")
     if root_mode == "camera" and np.isfinite(depth).any():
@@ -341,7 +400,7 @@ def clean(cfg, out):
     report = dict(frames_in=n, frames_out=m, fps=fps, root=root_mode, hfov_deg=float(np.degrees(hfov)),
                   cutoff_hz=float(cfg.get("cutoff_hz", 6)), root_cutoff_hz=rc, unknown_input=dict(
                       zip(JOINTS, map(int, unknown_before))), unknown_output={k: v for k, v in unknown.items() if v},
-                  swaps=swapped, bone_length_cv=spread, tilt_deg=round(tilt, 2), plane=plane,
+                  camera_segments=pitches, rejected_frames=rejected, swaps=swapped, bone_length_cv=spread, tilt_deg=round(tilt, 2), plane=plane,
                   ground_offset_m=round(ground, 4), contacts=contacts, foot_slide=slides,
                   depth_m=None if not np.isfinite(depth).any() else dict(
                       median=round(float(np.nanmedian(depth)), 3), min=round(float(np.nanmin(depth)), 3),
