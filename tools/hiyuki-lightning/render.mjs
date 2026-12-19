@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
-const dir = 'work/hiyuki-lightning/final/',
+const dir = 'work/hiyuki-lightning/r2/',
   src = 'tools/hiyuki-lightning/'
 const license = readFileSync('node_modules/three/LICENSE', 'utf8')
 const file = dir + 'Hiyuki.html'
@@ -111,8 +111,8 @@ try {
       mode === 'movie'
         ? Array.from({ length: 326 }, (_, i) => i)
         : [
-            0, 27, 36, 38, 39, 44, 50, 58, 68, 80, 91, 99, 104, 111, 124, 130, 142, 154, 157, 160, 176, 207,
-            256, 313,
+            27, 38, 47, 58, 63, 67, 72, 78, 83, 87, 91, 95, 100, 105, 110, 115, 120, 126, 132, 136, 140, 144,
+            148, 152, 155, 157, 164, 175, 182, 189, 197, 244,
           ]
     const clean = view === 'side' || view === 'front'
     const capture = (f) =>

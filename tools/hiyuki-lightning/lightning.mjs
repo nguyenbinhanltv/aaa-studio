@@ -149,7 +149,7 @@ export function create(trace) {
     const center = V(hit.x, fin ? 1.39 : i === 4 ? 1.34 : 1.08, hit.z - size * 0.78)
     const sample = (u) => {
       const angle = (u * (fin ? 3.38 : 3.94) - (fin ? 1.54 : 1.75)) * (down ? -1 : 1)
-      const pitch = [0.29, -0.91, 0.83, -0.42, 0.09, -0.24][i]
+      const pitch = [0.29, -0.98, 0.38, -0.25, 0.09, -0.24][i]
       return V(Math.sin(angle) * pitch, Math.sin(angle) * Math.sqrt(1 - pitch * pitch), Math.cos(angle))
     }
     const points = Array.from({ length: 121 }, (_, j) => {
@@ -229,6 +229,31 @@ export function create(trace) {
     root.add(mesh)
     scars.push({ mesh, start })
   }
+  // Retain the last few tip samples while the sword winds around the body.
+  // The strip lives entirely on the blade's outer third and never leads the steel.
+  const bladeStrip = ribbon(Array.from({ length: 33 }, () => [V(), V()]))
+  const afterglow = new T.Mesh(
+    bladeStrip,
+    add(
+      { gain: { value: 0 } },
+      `
+   varying vec2 v;uniform float gain;
+   void main(){
+    float taper=smoothstep(0.,1.,v.x);
+    float line=exp(-abs(v.y-.86)*26.);
+    float grain=.72+.28*sin(v.y*105.+v.x*7.);
+    vec3 color=vec3(.045,.35,1.)*grain*v.y*v.y + vec3(.42,.8,1.)*line;
+    gl_FragColor=vec4(color*gain*taper,1.);
+   }`,
+    ),
+  )
+  afterglow.frustumCulled = false
+  root.add(afterglow)
+  const point = (i, k) => {
+    const t = Math.max(0, Math.min(325.999, i)),
+      j = Math.floor(t)
+    return trace[j][k].clone().lerp(trace[j + 1][k], t - j)
+  }
   function seek(f, { outcome = 'hit', cancelAt = Infinity } = {}) {
     root.visible = f < cancelAt
     count = 0
@@ -237,6 +262,28 @@ export function create(trace) {
       focus = V(),
       last = 0
     const [hand, tip] = trace[Math.max(0, Math.min(326, Math.round(f)))]
+    const current = point(f, 1)
+    const speed = point(f - 1, 1).distanceTo(current)
+    const turnGlow = clamp((f - 32) / 5) * clamp((203 - f) / 10)
+    const gain = turnGlow * clamp(speed * 6)
+    afterglow.visible = gain > 0
+    if (afterglow.visible) {
+      afterglow.material.uniforms.gain.value = gain * 0.86
+      const p = bladeStrip.attributes.position
+      for (let j = 0; j <= 32; j++) {
+        const t = f - (1 - j / 32) * 5.35
+        const b = point(t, 0),
+          tip = point(t, 1)
+        const inner = b.lerp(tip, 0.69 + 0.23 * (1 - j / 32))
+        p.setXYZ(j * 2, inner.x, inner.y, inner.z)
+        p.setXYZ(j * 2 + 1, tip.x, tip.y, tip.z)
+      }
+      p.needsUpdate = true
+      const start = point(f, 0).lerp(current, 0.14)
+      const mid = start.clone().lerp(current, 0.5)
+      line(start, mid, 0.011, gain * 1.82)
+      line(mid, current, 0.009, gain * 1.82)
+    }
     const pre = clamp((f - 2) / 12) * clamp((38 - f) / 7)
     charge.position.lerpVectors(hand, tip, 0.3)
     charge.scale.set(0.98, 0.43, 1)
@@ -265,7 +312,7 @@ export function create(trace) {
       sweep.visible = t >= -5 && t < (fin ? 30 : 20)
       traceMesh.visible = t >= -5 && t < 11
       if (t < -5 || t > 32) continue
-      sweep.material.uniforms.age.value = t
+      sweep.material.uniforms.age.value = t + (!fin ? Math.max(0, t - 4) * 0.34 : 0)
       traceMesh.material.uniforms.age.value = t * 1.55 - 1.2
       const hot = clamp((t + 3) / 3) * Math.exp(-Math.max(0, t) * 0.214)
       if (hot > intensity) {
@@ -276,7 +323,7 @@ export function create(trace) {
       for (const [k, pts] of bolts.entries()) {
         const fade = clamp(1 - (t - 2) / (fin ? 23 : 14)) * (0.72 + 0.27 * Math.sin(k * 5 + f * 1.9))
         const stop = Math.min(45, Math.floor((t + 3) * 8) - k * 2)
-        for (let j = Math.max(1, Math.floor((t - 3) * 2.6) + k * 3); j <= stop; j++) {
+        for (let j = Math.max(1, Math.floor((t - 3) * 3.2) + k * 3); j <= stop; j++) {
           line(pts[j - 1], pts[j], (0.016 - 0.0027 * k) * fade, fade * 1.8, fin || k === 0)
           if ((j + k) % 11 === 0) {
             const p = pts[j],

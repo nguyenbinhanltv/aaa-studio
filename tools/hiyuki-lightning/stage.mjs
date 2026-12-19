@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { sample } from './score.mjs'
+import { sample, contacts, hits } from './score.mjs'
 const V = (...a) => new T.Vector3(...a)
 export function stage(scene) {
   scene.background = new T.Color(0x192545)
@@ -205,22 +205,23 @@ export function stage(scene) {
   tag.position.x = -0.213
   tag.scale.y = 1.8
   target.add(tag)
+  const mark = (i) => [hits[i], contacts[i][0], contacts[i][1], -contacts[i][2]]
   const marks = [
     [0, 1.4, 0.577, 0],
-    [38, 1.4, 0.577, 0],
+    mark(0),
     [42, 1.51, 0.601, -14],
     [53, 1.52, 0.577, 0],
-    [58, 1.52, 0.577, 0],
+    mark(1),
     [62, 1.66, 0.603, -17],
     [73, 1.69, 0.577, 0],
-    [80, 1.69, 0.577, 0],
+    mark(2),
     [85, 1.85, 0.805, -18],
     [96, 1.88, 0.68, -5],
-    [104, 1.91, 0.666, -4],
+    mark(3),
     [117, 2.1, 1.29, -21],
-    [130, 2.06, 1.084, -16],
+    mark(4),
     [143, 2.38, 1.91, -32],
-    [157, 2.51, 1.23, -35],
+    mark(5),
     [162, 3.07, 0.25, -89],
     [168, 3.34, 0.43, -117],
     [178, 3.59, 0.253, -90],
