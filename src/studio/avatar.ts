@@ -286,7 +286,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         dt = 1 / 30;
       mixer.update(dt);
       hold();
-      if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true);
+      if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true, rate);
       if (active) {
         const action = actions.get(playing)!.action;
         active.move.update(active.start + action.time * 60, action.paused ? 0 : rate);
