@@ -95,6 +95,14 @@ try {
     assert.equal(await v(() => window.__studio.tl.clip), 'spec:sample', 'the sample is not on the timeline')
     // Same frame, same picture.
     const at = async (f) => { await v((f) => window.__studio.vfx.seek(f), f); await frames(page, 3); return v(() => window.__studio.vfx.shot()) }
+    // Wait until the held stage stops moving (camera easing, arena light fades): two shots in a row identical, at most 6 s.
+    // A fixed wait was not enough on a busy machine (batch 3 gate: seek(40) twice differed by 0.0001).
+    for (let i = 0, last = await at(40); i < 20; i++) {
+      await page.waitForTimeout(300)
+      const now = await at(40)
+      if ((await v(([a, b]) => window.__studio.vfx.diff(a, b), [last, now])).changed === 0) break
+      last = now
+    }
     const a = await at(40), b = await at(40)
     const twice = await v(([a, b]) => window.__studio.vfx.diff(a, b), [a, b])
     const c = await at(10); await at(80); const e = await at(10)
