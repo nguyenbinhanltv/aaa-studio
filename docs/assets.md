@@ -14,7 +14,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
 | `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in grip space (origin at the right-hand grip, blade along -Z, edge along +Y) |
 | `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Its saya, in the same space: both hang on her socket bone `katana_hip.L` |
-| `public/assets/xueli/xueli.vrm` | 0 | 109,121 | Tuyết Ly (VRM 1.0, MToon, springs, expressions, katana on `weapon_R`): Studio only, loaded when chosen (`src/studio/xueli.ts`) |
+| `public/assets/xueli/xueli.vrm` | 0 | 109,121 | Tuyết Ly (VRM 1.0, MToon, 20 spring chains, expressions, katana on `weapon_R`): Studio only, loaded when chosen (`src/studio/xueli.ts`) |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -34,7 +34,7 @@ Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists th
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | The Xiao pipeline in `work/xiao-kit/` and `work/xiao-rig/` (body from `work/xiao-frostblade-01/`) |
 | `public/assets/qingxiao/qingxiao.glb` | `tools/blender/qingxiao.py` and the passes in [animation.md](animation.md) |
 | `public/assets/hiyuki/HIYUKI.glb` | Outside this repo, in `D:\METAGRIT\charakuru-avatar` (see below) |
-| `public/assets/xueli/xueli.vrm` | `work/xueli/v01/16/grip_fit.py` writes `xueli-r9.vrm` there (see below) |
+| `public/assets/xueli/xueli.vrm` | `work/xueli/v01/16/sleeve_fit.py` writes `xueli-r10.vrm` there (see below) |
 
 Earlier versions stay in git history up to commit `b61aad9`.
 
@@ -52,7 +52,7 @@ Her katana and saya come from the Meshy Shadow Katana, split, scaled and fitted 
 
 ### Tuyết Ly
 
-An original character built in Blender from her concept (no Tripo, no Charakuru). Every step, its checks and its approvals are in `work/xueli/v01/` (`log.md`, and `16/ANIM-PLAN.md` for the animation). The last model step, `work/xueli/v01/16/grip_fit.py`, seats the katana in the closed right fist and exports `xueli-r9.vrm`; copy it to `public/assets/xueli/xueli.vrm`.
+An original character built in Blender from her concept (no Tripo, no Charakuru). Every step, its checks and its approvals are in `work/xueli/v01/` (`log.md`, and `16/ANIM-PLAN.md` for the animation). `work/xueli/v01/16/grip_fit.py` seats the katana in the closed right fist (`xueli-16-r1.blend`); the last step, `work/xueli/v01/16/sleeve_fit.py`, adds three spring chains per sleeve for the hanging bag of each wide sleeve and exports `xueli-r10.vrm`; copy it to `public/assets/xueli/xueli.vrm`.
 
 Her eight clips are VRMA files under 300 KB each, committed in `public/assets/xueli/`. `work/xueli/v01/16/run_clip.sh <clip>` builds one from `work/xueli/v01/16/anim_gen.py` (keys, two-bone IK on every frame, Blender export) and checks it against three-vrm playback. `xueli_walk` and `xueli_run` loop in place: their feet move back at 1 m/s and 3 m/s, the speed the game (and the Studio, with "Tại chỗ" off) moves her root.
 
