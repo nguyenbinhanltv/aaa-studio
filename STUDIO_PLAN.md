@@ -98,8 +98,8 @@ After loop 8 come self-proposed loops, logged with their rationale in the loop l
 | Item | Why not now |
 |---|---|
 | C1 reference video beside the timeline | An untracked `tests/fixtures/ref-sync.webm` appeared at 23:24 today: another session may be building it. Revisit once it lands or the folder goes quiet. **Done as part C1** (2026-12-19), once the folder had been quiet for eight hours and no code used that file: the "Tham khảo" drawer, `src/studio/refvideo.ts`, with its own fixture `tests/fixtures/studio-ref.webm`. |
-| B1, B2 Xiao's blades and full move list | Another session is changing Xiao's swords (`flysword.ts`, `spirit-jian.ts`, `sword-rig.ts`) right now; plan B1 already says to wait. |
-| D1 load per item | Needs the fight loop to start without both fighters: large change to `main.ts` while others edit it. |
+| B1, B2 Xiao's blades and full move list | Another session is changing Xiao's swords (`flysword.ts`, `spirit-jian.ts`, `sword-rig.ts`) right now; plan B1 already says to wait. **Done as parts B1 and B2** (2026-12-19), the sword files quiet since 23:06: her spirit jian and the R's great sword on the stand; the air string, Plunge and Heaven's Reckoning in the VFX list; the R's four beats on the timeline. Not yet: a parry entry (needs an enemy's gold attack) and the departure (needs someone to swap in). |
+| D1 load per item | Needs the fight loop to start without both fighters: large change to `main.ts` while others edit it. **Done as part D1** (2026-12-19), narrower: a Studio opened on Qingxiao's own items loads no Rin (56 MB instead of 108) and opens again with Rin when a Rin item is chosen. Qingxiao still loads on every page: the fight is built round her party. |
 | D2 the 35.6 MB 00GameDevs page | Lives in `public/`, which needs approval. |
-| D3 gather the 29 `studio-N` hooks behind one object | Same file contention as D1. The new tools avoid adding hooks instead. |
+| D3 gather the 29 `studio-N` hooks behind one object | Same file contention as D1. The new tools avoid adding hooks instead. **Done as part D3** (2026-12-19): the Studio's state in `src/main.ts` is one object, `studioCtl`, and the fight's frame calls four hooks (`studioBefore`, `studioTick`, `studioHold`, `studioHide`) defined beside it. |
 | Spine 4.1, WebGPU | No assets and no renderer path in the repository (see the audit). |

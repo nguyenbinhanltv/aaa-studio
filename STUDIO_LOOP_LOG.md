@@ -171,3 +171,29 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Verified:** part `measure`: Rin 1.78 m, 568 px a height; a line one height long reads "1,00 H · 1,78 m"; Rin's E reads 5.5 % coverage, 0.23 H², life 0.25 s over 248 frames, the fixture video 248 frames; a line on the video set as 1 H reads 1 H. The whole lab (11 parts) passed on the build (`work/studio-c2`); `tests/studio.mjs` passed on the C1 build (its first run failed one timing check that passed on the rerun; the replay part failed once in a full run and passed alone on this build and on HEAD alike, then passed in the full run).
 - **Debt:** coverage in % compares only on the same framing; in H² it needs the video's height set. The ruler's height is the posed skin at selection, not a rest pose.
 - **Status:** passed.
+
+## Plan B2: the rest of Qingxiao's moves, and her R's beats (2026-12-19)
+
+- **Changed:** three VFX entries played through the player's inputs: "Đánh trên không 1→3" (flight, then three attacks: MidAir 1, 2, 3), "Plunge" (Space in flight; the host's Space now goes to her as the keyboard does, `src/main.ts`), "Heaven's Reckoning" (Forte filled, F, then five attacks: the fifth asks for the finisher). Her R (`Billows_Beneath_Heaven`) shows four numbered violet beats on the timeline, read from the clip's effect cues, which the host now passes with every clip (`cues`): 1 the seal (first rune, 0.05 s), 2 the swords laid out (first volley, 1.02 s), 3 the dive (the last, heavy slash, 2.0 s), 4 the impact (2.15 s). `src/studio/ticks.ts`, `timeline.ts`, `fxlist.ts`.
+- **Verified:** a probe on the build saw `Sword_Flight_Takeoff > Sword_Flight_Loop > MidAir_1 > MidAir_2 > MidAir_3`, `… > Plunge`, and `Heavy_Stringblade > Ephemeral_1…4 > Heavens_Reckoning`; `tests/studio.mjs` (30 entries) passed with the three added.
+- **Not done:** a parry entry (it needs an enemy's gold attack in reach) and the departure (`Outro_Depart`, it needs a swap).
+- **Status:** passed.
+
+## Plan B1: Qingxiao's swords on the stand (2026-12-19)
+
+- **Changed:** "Kiếm linh" (the rig's `Xiao spirit jian`, scale 3 × 2.62) and "Đại kiếm Thiên Sương" (the R's great sword, scale 1.47 × 10.3, named in `src/tsvk/heaven.ts`) on the weapon stand, copied from the game's scene by name, point up, on a copy of their shader material with gain 1 (the copy is disposed on the next pick). `src/studio/weapons.ts`. The user's decision of 2026-12-18 removed the old jian file from the list; these two are the code-built swords PLAN-4 B1 proposed after it.
+- **Verified:** both stand visible (1.82 m and 10.65 m tall) and framed; `tests/studio.mjs` frames 12 items. Picking the jian links one shader program the first time (its rig had not drawn yet).
+- **Status:** passed.
+
+## Plan D1: no Rin on a Qingxiao page (2026-12-19)
+
+- **Changed:** `src/main.ts` loads Rin on dev pages except `/studio?item=qing`, `w:jian`, `w:heaven`; the dev keys follow the dev page, not Rin. The host tells the Studio (`rin`); choosing an item that needs Rin opens the page again on it.
+- **Verified:** part `load` of `tests/studio-lab.mjs`: no Rin file asked for, her E plays, choosing Rin brings `Rin04…glb` in. 108 MB on `/studio`, 56.5 MB on `?item=qing`.
+- **Debt:** Qingxiao loads on every page; leaving her out would mean building the fight without her party.
+- **Status:** passed.
+
+## Plan D3: the Studio's hold on the fight in one place (2026-12-19)
+
+- **Changed:** `src/main.ts`: twelve `studioX` variables became one object, `studioCtl`, documented field by field; the fight's frame calls `studioBefore(raw)`, `studioTick(real)`, `studioHold(dt)` and `studioHide()`, defined beside it, where it held four inline blocks. No behaviour change intended.
+- **Verified:** the full gate (`tools/test/suite.sh`) on `work/studio-gate`: all passed. tsc, docs, deadcode clean.
+- **Status:** passed.
