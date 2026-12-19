@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm trinity)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -149,6 +149,36 @@ const wyrm = (ms, hit = true, off = ['rays'], fixed = false, graph = {}) => ({
     x.seek((ms / 1000) * 60)
   }, { ms, hit, off, fixed, graph }],
 })
+// Tam Ấn: the lab's preset buttons, six layer buttons (the sixth is its bloom pass), two checkboxes and background
+// against the room's preset command, layers, outcome, Khóa máy and background.
+const trinity = (preset, ms, hit = true, off = [], fixed = false, bg = '#080c20') => ({
+  name: `${['fire', 'ice', 'storm'][preset]} ${ms} ms ${hit ? 'hit' : 'miss'}${off.length ? ' off ' + off.join('+') : ''}${fixed ? ' fixed' : ''}${bg === '#080c20' ? '' : ' ' + bg}`,
+  lab: [({ preset, ms, hit, off, fixed, bg }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['form', 'elements', 'cracks', 'light', 'camera', 'bloom']
+    if ($('names').children[preset].getAttribute('aria-pressed') !== 'true') $('names').children[preset].click()
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('bg').value = bg
+    $('bg').dispatchEvent(new Event('change'))
+    $('hit').checked = hit
+    $('lock').checked = fixed
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { preset, ms, hit, off, fixed, bg }],
+  room: [async ({ preset, ms, hit, off, fixed, bg }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:trinity')
+    window.__studio.tl.stop(true)
+    if (x.room().state.preset !== preset) await run('room.preset', ['Hỏa Điệp', 'Băng Liên', 'Lôi Vũ'][preset])
+    window.__studio.tl.stop(true)
+    await run('room.motion', fixed)
+    await run('room.background', bg)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { preset, ms, hit, off, fixed, bg }],
+})
 /** Give the lab's canvas a size in CSS pixels, so its drawing buffer (the lab's own pixel ratio) is whole. */
 const sized = (w, h) => [([w, h]) => {
   Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
@@ -182,6 +212,13 @@ const bloom = (ms, element = 0, hit = true, off = [], cut = 0, fixed = false) =>
   }, { ms, element, hit, off, cut, fixed }],
 })
 const ROOMS = {
+  trinity: {
+    // trinity-test.mjs's page size; the lab draws at a pixel ratio of 1.28: 800 x 400 is a buffer of 1024 x 512.
+    viewport: { width: 1366, height: 930 },
+    size: sized(800, 400),
+    shots: [trinity(0, 1580), trinity(0, 1320), trinity(0, 935), trinity(0, 1400, false), trinity(0, 2500), trinity(0, 1320, true, ['bloom', 'cracks']), trinity(0, 935, true, [], true),
+      trinity(1, 1880), trinity(1, 1700), trinity(1, 2700, true, [], false, '#ecdcca'), trinity(2, 1340), trinity(2, 900), trinity(2, 1200, false), trinity(2, 1340, true, ['elements'], false, '#868699')],
+  },
   wyrm: {
     // wyrm-test.mjs's page size; the lab draws at a pixel ratio of 1.15 (Vừa): 800 x 400 is a buffer of 920 x 460.
     viewport: { width: 1380, height: 915 },

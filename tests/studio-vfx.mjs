@@ -1,7 +1,7 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7), and of group B (V8). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm tour load
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm tour load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'tour', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -892,6 +892,114 @@ try {
     assert.equal(await page.inputValue('#studio select[data-cmd="room.blend"]'), 'difference')
     await leave('wyrm', before)
     report.wyrm = { tiles: tiles.length, tiers: stats, pad: padReport, left }
+  }
+
+  if (parts.includes('trinity')) {
+    // Tam Ấn: the browser checks of the library's trinity-test.mjs; presets only through validate(), the masks on the
+    // paint pad, and the 30-frame measure as a row of the room's table.
+    const { presets } = await import('../src/vfxlib/trinity-art.mjs')
+    const before = await enter('trinity')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:trinity', 228, 'pure', 'library', 'room', 'hit,miss'])
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    assert.deepEqual(ids, ['form', 'elements', 'cracks', 'light', 'camera', 'bloom'])
+    await cmd('room.motion', false)
+    const saved = async (id) => {
+      const [d] = await Promise.all([page.waitForEvent('download'), page.click(`#studio button[data-cmd="${id}"]`)])
+      assert.equal(await d.failure(), null)
+      const file = path.join(process.env.STUDIO_NOTES_DIR, d.suggestedFilename())
+      await d.saveAs(file)
+      return file
+    }
+    // Each preset: its moment, its file out and in again, three moments compared.
+    const looks = []
+    for (const [i, p] of presets.entries()) {
+      await cmd('room.preset', p.title)
+      assert(Math.abs((await v(() => window.__studio.vfx.active().frame)) - (p.strike + 0.26) * 60) < 1e-6, p.title + ' does not go to its moment')
+      assert.equal((await v(() => window.__studio.vfx.room().state)).preset, i)
+      assert.deepEqual((await v(() => window.__studio.vfx.active().markers)).find((m) => m.kind === 'impact').frame, p.strike * 60)
+      looks.push((await v(() => window.__studio.vfx.probe())).hash)
+      const file = await saved('room.presetSave')
+      assert.equal(path.basename(file), p.style + '.json')
+      assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), p)
+      await page.click('#studio button[data-cmd="room.review"]')
+      const review = JSON.parse(fs.readFileSync(await saved('room.report'), 'utf8'))
+      assert.equal(review.samples.length, 3)
+      assert(review.samples.every((s) => s.mean > 0 && s.mean < 0.95), p.title + ': a moment is black or white ' + JSON.stringify(review.samples))
+      await cmd('room.spread', 0.7)
+      assert.equal((await v(() => window.__studio.vfx.room().state)).presets[i].spread, 0.7)
+      await page.setInputFiles('#studio input[data-cmd="room.presetLoad"]', file)
+      await page.waitForFunction((x) => window.__studio.vfx.room().state.presets[x.i].spread === x.spread, { i, spread: p.spread }, { timeout: 10000 })
+      assert.equal(+(await page.inputValue('#studio input[data-cmd="room.spread"]')), p.spread)
+    }
+    assert.equal(new Set(looks).size, 3, 'two presets look the same')
+    // A preset validate() refuses changes nothing; a strike moves the contact marker.
+    const bad = path.join(process.env.STUDIO_NOTES_DIR, 'storm-bad.json')
+    fs.writeFileSync(bad, JSON.stringify({ ...presets[2], strike: -1 }))
+    await page.setInputFiles('#studio input[data-cmd="room.presetLoad"]', bad)
+    await page.waitForTimeout(300)
+    assert.deepEqual((await v(() => window.__studio.vfx.room().state)).presets[2], presets[2], 'an invalid preset was taken')
+    await cmd('room.strike', 1.5)
+    assert.equal((await v(() => window.__studio.vfx.active().markers)).find((m) => m.kind === 'impact').frame, 90)
+    await cmd('room.strike', presets[2].strike)
+    await cmd('room.preset', presets[0].title)
+    // The six layers at the lab's moments, hit against miss, the same picture twice.
+    for (const l of ids) assert.notEqual((await shot(at(l === 'camera' ? 935 : 1320), 'hit', [l])).hash, (await shot(at(l === 'camera' ? 935 : 1320))).hash, 'the layer ' + l + ' changes nothing')
+    const base = await shot(at(1400))
+    assert.notEqual((await shot(at(1400), 'miss')).hash, base.hash, 'hit and miss look the same at 1400 ms')
+    assert.equal((await shot(at(1400))).hash, base.hash, '1400 ms differs the second time')
+    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    assert.equal(await phase(), 'Giai đoạn: Khai ấn')
+    await shot(at(500))
+    assert.equal(await phase(), 'Giai đoạn: Tụ lực')
+    await shot(at(2600))
+    assert.equal(await phase(), 'Giai đoạn: Tan biến')
+    // Khóa máy and the background change the picture; Thang xám only the canvas's look.
+    const free = await shot(at(935))
+    await cmd('room.motion', true)
+    assert.notEqual((await shot(at(935))).hash, free.hash, 'Khóa máy changes nothing at 935 ms')
+    await cmd('room.motion', false)
+    await cmd('room.background', '#ecdcca')
+    assert.notEqual((await shot(at(935))).hash, free.hash, 'the background changes nothing')
+    await cmd('room.background', '#080c20')
+    await cmd('room.gray', true)
+    assert.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
+    assert.equal((await shot(at(935))).hash, free.hash, 'Thang xám changed the picture read')
+    await cmd('room.gray', false)
+    assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // 50: the 30-frame measure, a row of the room's table with its median, p95 and draw calls.
+    await page.click('#studio button[data-cmd="room.bench"]')
+    const row = await page.$$eval('#studio table.vx-bench tbody tr', (r) => r.map((tr) => [tr.dataset.preset, ...[...tr.children].map((td) => td.textContent)]))
+    assert.equal(row.length, 1)
+    assert.equal(row[0][0], 'fire')
+    assert.match(row[0][3], /^\d+\.\d ms$/, 'no p95 in the row')
+    assert(+row[0][4] > 0, 'no draw calls in the row')
+    const timing = JSON.parse(fs.readFileSync(await saved('room.report'), 'utf8'))
+    assert.equal(path.basename(timing.preset.style + '-timing.json'), 'fire-timing.json')
+    assert.equal(timing.times.length, 30)
+    assert(timing.p95 >= timing.median && timing.draws === +row[0][4])
+    // The six masks are six pictures on the pad; then the pad's checks on the upper wing at Hỏa Điệp's moment.
+    const masks = []
+    for (const m of ['wing', 'tail', 'petal', 'feather', 'flame', 'spark']) {
+      await cmd('room.mask', m)
+      masks.push((await pad()).hash)
+    }
+    assert.equal(new Set(masks).size, 6, 'two masks are the same picture')
+    await cmd('room.mask', 'wing')
+    await shot(at(1580))
+    const padReport = await padChecks('trinity', { ink: [0.3, 0.6, 0.7, 0.6], rub: [0.1, 0.75, 0.9, 0.05], file: 'wing.png' })
+    assert.deepEqual([padReport.width, padReport.height], [512, 512])
+    say('trinity', '1400 ms', base.bright, +base.white.toFixed(4), 'bench', row[0].join(' '), 'pad', JSON.stringify(padReport))
+    const left = await leave('trinity', before)
+    // A note's state opens the room on its preset, settings and view.
+    const state = { preset: 1, presets: presets.map((p, i) => (i === 1 ? { ...p, tint: '#22aa66', spread: 0.8 } : { ...p })), mask: 'flame', fixed: true, gray: false, background: '#868699' }
+    await v((s) => window.__studio.vfx.open('trinity', s), state)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), state)
+    assert.equal(await page.inputValue('#studio input[data-cmd="room.tint"]'), '#22aa66')
+    await leave('trinity', before)
+    report.trinity = { presets: looks.length, bench: row[0], pad: padReport, left }
   }
 
   if (parts.includes('tour')) {

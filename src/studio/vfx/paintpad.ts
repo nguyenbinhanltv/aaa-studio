@@ -3,7 +3,8 @@
 // Every control is a command (pad.erase, pad.undo, pad.reset, pad.export, pad.import, pad.size, pad.shade), made by
 // the room frame's own helpers (labhost.ts), so a key or window.__studio.commands.run() reaches them too.
 // Used by the Nét chém room (the ink masks, kept in alpha) and the Tứ Linh room (the opaque flow mask); since V8 by the
-// Nguyệt Môn room (an RGB mask painted one channel at a time, pad.channel).
+// Nguyệt Môn room (an RGB mask painted one channel at a time, pad.channel) and the Tam Ấn room (grey ink on masks kept
+// in alpha).
 import { h } from "../ui/dom";
 import type { LabCtx } from "./labhost";
 
@@ -17,8 +18,9 @@ export interface PadSurface {
    *  A colour: the mask is opaque, the ink is a grey of the shade and the eraser paints that colour. */
   erase: "clear" | string;
   /** How the ink goes on (V8). Unset: as `erase` says. "rgb": the channel picked with pad.channel, added at the
-   *  shade's strength ("screen"); the eraser takes that channel away ("multiply"). */
-  ink?: "rgb";
+   *  shade's strength ("screen"); the eraser takes that channel away ("multiply"). "grey": an opaque grey of the shade,
+   *  and the eraser as `erase` says. */
+  ink?: "rgb" | "grey";
   /** The exported file's name. */
   file: string;
   /** What the pad's heading says is being painted. */
@@ -108,7 +110,7 @@ export function paintPad(
       g!.strokeStyle = `rgb(${c.join(",")})`;
     } else {
       g!.globalCompositeOperation = erasing && alpha ? "destination-out" : "source-over";
-      g!.strokeStyle = erasing ? (alpha ? "#000" : surface!.erase) : alpha ? `rgba(255,255,255,${shade / 255})` : `rgb(${shade},${shade},${shade})`;
+      g!.strokeStyle = erasing ? (alpha ? "#000" : surface!.erase) : alpha && surface!.ink !== "grey" ? `rgba(255,255,255,${shade / 255})` : `rgb(${shade},${shade},${shade})`;
     }
     g!.lineWidth = size;
     g!.lineCap = "round";

@@ -10,7 +10,6 @@ export const tabs = [
     "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset",
   ],
   ["koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation"],
-  ["trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),

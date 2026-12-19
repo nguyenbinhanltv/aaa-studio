@@ -189,3 +189,18 @@
   border-radius: var(--st-radius-sm);
   background: none;
 }
+/* Tam Ấn's 30-frame measures, one row each. */
+#studio .vx-roompanel table.vx-bench {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-roompanel table.vx-bench :is(th, td) {
+  padding: 2px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+#studio .vx-roompanel table.vx-bench :is(th, td):first-child {
+  text-align: left;
+}

@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -335,6 +335,22 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => timing(2.251 + i / 12, true).frame), [0, 1, 2, 3, 4, 5])
   assert.equal(timing(2.3, false).frame, -1, 'a frame on a miss')
   assert.deepEqual(Object.keys(levels), ['low', 'medium', 'high'])
+}
+
+// ---- Tam Ấn (V8): the pure half of the library's trinity-test.mjs, then what validate() refuses
+{
+  const { validate, timeline, presets } = await load('trinity-art')
+  for (const p of presets) {
+    assert.deepEqual(validate(p), p)
+    assert(!timeline(p.strike + 0.2, p).hit, p.style + ': a hit without hit')
+    assert(timeline(p.strike + 0.2, p, true).hit && !timeline(p.strike - 0.01, p, true).hit)
+    assert.throws(() => validate({ ...p, strike: -1 }), /Preset/)
+    assert.throws(() => validate({ ...p, tint: 'red' }), /Preset/)
+    assert.throws(() => validate({ ...p, spread: 1.3 }), /Preset/)
+    assert.throws(() => validate({ ...p, seed: 1.5 }), /Preset/)
+  }
+  assert.throws(() => validate({ ...presets[0], style: 'wind' }), /Preset/)
+  assert.equal(validate({ ...presets[1], title: 'khác' }).title, presets[1].title, 'validate() keeps a title it was given')
 }
 
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
