@@ -26,7 +26,7 @@ export interface CharacterSummary {
   finished: boolean;
   updatedAt: string;
   thumb?: { kind: string; url: string | null };
-  job?: { id: string; kind: string; stage: string; to?: string | null; line?: string | null; progress?: number | null; error?: { message?: string } | null } | null;
+  job?: { id: string; kind: string; stage: string; to?: string | null; steps?: string[] | null; index?: number | null; line?: string | null; progress?: number | null; error?: { message?: string } | null } | null;
   error?: string;
 }
 
@@ -112,8 +112,9 @@ export const vrmApi = {
     call("POST", "/api/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
   request: (characterId: string, kind: string, input: Record<string, unknown> = {}, id?: string, text?: string) =>
     call("POST", "/api/requests", { characterId, kind, input, id, text }) as Promise<{ request: { id: string }; text: string }>,
-  currentRequest: () => call("GET", "/api/requests/current"),
+  currentRequest: () => call("GET", "/api/requests/current") as Promise<{ text?: string } | null>,
   cancel: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/cancel", {}),
+  dismiss: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/dismiss", {}),
   finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
   review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
   patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,

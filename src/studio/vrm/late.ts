@@ -915,7 +915,8 @@ export function lateUi(host: {
     watch(b: HTMLButtonElement | null, ok: () => boolean) {
       if (!b) return;
       for (let i = watched.length - 1; i >= 0; i--) if (!watched[i][0].isConnected) watched.splice(i, 1);
-      if (b.disabled && ok()) b.dataset.busy = "1";
+      // Off for another reason (busy, another character at work): typing never turns it on.
+      if (b.disabled) b.dataset.busy = "1";
       else b.disabled = !ok();
       watched.push([b, ok]);
     },

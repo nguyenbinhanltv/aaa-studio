@@ -15,6 +15,7 @@ import { IMAGE_KEYS, defaultThreeView, type Marks, type Proportion, type ThreeVi
 import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
+import { FIN, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningPanel } from "./request";
 import { vrmView, type VrmView } from "./view";
 
 const STEPS: [string, string][] = [
@@ -33,19 +34,6 @@ const STAGE_AVATAR = "hiyuki";
 const STAGE_PIPELINE = "D:\\METAGRIT\\charakuru-avatar\\tools";
 // The steps a remake can start from (the kit's REMAKE_FROM).
 const REMAKE_FROM = ["source", "images", "candidates", "proportion", "rig", "expressions"];
-
-const KIND_LABEL: Record<string, string> = {
-  images: "vẽ 8 ảnh",
-  "image-fix": "sửa ảnh",
-  models: "dựng mesh",
-  regenerate: "dựng lại mesh",
-  materials: "tách UV và lắp",
-  rig: "rig",
-  expressions: "biểu cảm",
-  "expressions-redo": "làm lại biểu cảm",
-  free: "sửa thêm",
-};
-const STAGE_LABEL: Record<string, string> = { copied: "đã copy lời nhờ, chờ agent", lock: "agent đã nhận", run: "agent đang làm", failed: "không xong", done: "xong" };
 
 // The kit answers in its own language; the codes the workshop meets get Vietnamese words.
 const CODE_SAY: Record<string, string> = {
@@ -97,6 +85,12 @@ export function studioVrmWorkspace(host: {
   let poll = 0;
   let polling = false;
   let lastState: string | null = null;
+  // The request text copied for a character, for "Copy lại", until its request is gone.
+  const copiedText: Record<string, { text: string; request: string }> = {};
+  // A failed request closed by the user, by character: its note stays hidden.
+  const dismissed: Record<string, string> = {};
+  let reqOpen: { id: string; dlg: ReturnType<typeof requestDialog> } | null = null;
+  const lock = lockUi(stage);
 
   // The inputs as the user has them; a field with a save on its way keeps the local value.
   let local: { features: string; marks: Marks; threeView: ThreeView; proportion: Proportion } | null = null;
@@ -104,7 +98,13 @@ export function studioVrmWorkspace(host: {
   const ver: Partial<Record<Field, number>> = {};
   const timers: Partial<Record<Field, number>> = {};
 
-  const running = () => ["lock", "run"].includes(detail?.job?.stage ?? "");
+  const jobOf = (c: CharacterSummary | null) => {
+    const j = c?.job ?? null;
+    return j && j.stage === "failed" && dismissed[c!.id] === j.id ? null : j;
+  };
+  const running = () => ["lock", "run"].includes(jobOf(detail)?.stage ?? "");
+  // One character works with the agent at a time: the other one holding a request, if any.
+  const busyOther = () => chars.find((x) => x.id !== openId && jobOf(x) && jobOf(x)!.stage !== "failed") ?? null;
   const shownStep = () => viewStep ?? (detail?.finished ? "review" : (detail?.step ?? "source"));
   const lookingBack = () => !!detail && !detail.finished && shownStep() !== detail.step;
   const readOnly = () => !detail || running() || lookingBack() || detail.finished;
@@ -325,28 +325,23 @@ export function studioVrmWorkspace(host: {
     drawPanel();
   }
 
-  function jobBox(d: CharacterDetail) {
-    const j = d.job!;
-    const pct = j.progress != null ? ` · ${Math.round(j.progress * 100)}%` : "";
-    const lines: Node[] = [h("b", null, `${KIND_LABEL[j.kind] ?? j.kind} · ${STAGE_LABEL[j.stage] ?? j.stage}${pct}`)];
-    if (j.line) lines.push(h("span", null, j.line));
-    if (j.stage === "failed" && j.error?.message) lines.push(h("span", { class: "st-vrm-err" }, j.error.message));
-    return h("div", { class: "st-vrm-job", role: "status" }, ...lines);
-  }
-
   function reqButton(kind: string, label: string, o: { off?: boolean; why?: string; input?: () => Record<string, unknown>; variant?: "default" | "outline" } = {}) {
     // A step behind the current one, or a finished character's early steps, only shows what was made.
     if (lookingBack() || (detail?.finished && kind !== "free")) return null;
-    const busy = !!detail?.job && detail.job.stage !== "failed";
-    const off = !!o.off || busy;
+    const j = jobOf(detail);
+    if (j && j.stage !== "failed") return null;
+    const other = busyOther();
+    const off = !!o.off || !!other;
+    const why = other ? `Chờ xong việc của ${other.name}; mỗi lần một nhân vật` : (o.why ?? "Copy lời nhờ để dán vào phiên agent");
     return button(
-      { variant: o.variant ?? "default", size: o.variant === "outline" ? "sm" : "default", disabled: off, attrs: { title: busy ? "Đang có việc chưa xong" : (o.why ?? "Copy lời nhờ để dán vào phiên agent") }, onClick: () => void ask(kind, o.input?.() ?? {}) },
+      { variant: o.variant ?? "default", size: o.variant === "outline" ? "sm" : "default", disabled: off, attrs: { title: why, class: off || o.variant === "outline" ? "" : "st-vrm-pulse" }, onClick: () => void openRequest(kind, o.input?.() ?? {}) },
       label,
     );
   }
 
   function drawPanel() {
     if (!detail) {
+      lock.update(null);
       panel.replaceChildren(h("p", { class: "st-vrm-empty" }, "Chọn nhân vật trên kệ."));
       return;
     }
@@ -361,9 +356,12 @@ export function studioVrmWorkspace(host: {
     const remakeBtn = () => (REMAKE_FROM.includes(step) || d.finished ? button({ variant: "ghost", size: "sm", disabled: running(), attrs: { title: "Đưa nhân vật, hoặc bản sao của nó, về lại một bước" }, onClick: () => remake(d) }, "Làm lại từ đây…") : null);
     if (lookingBack()) bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Đang xem lại bước cũ · chỉ đọc"), button({ variant: "outline", size: "sm", onClick: () => goStep(d.step) }, "Về bước hiện tại"), remakeBtn()));
     else if (d.finished && step !== "review") bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Nhân vật đã hoàn thành · chỉ xem"), button({ variant: "outline", size: "sm", onClick: () => goStep("review") }, "Về chạy thử"), remakeBtn()));
-    if (d.job) {
-      bits.push(jobBox(d));
-      if (d.job.stage !== "failed") bits.push(button({ variant: "destructive", size: "sm", onClick: () => void stopJob(d.job!.id) }, "Dừng việc"));
+    const j = jobOf(d);
+    lock.update(j);
+    if (j && running()) {
+      bits.push(runningPanel(j, () => stopAsk(d.id, j.id)));
+      panel.replaceChildren(...bits.filter((b): b is Node | string => b !== null));
+      return;
     }
     if (EARLY.includes(step) && !early) bits.push(h("p", { class: "st-vrm-hint" }, "Đang nạp dữ liệu bước…"));
     else if (step === "source") bits.push(...sourcePanel(ro));
@@ -385,12 +383,14 @@ export function studioVrmWorkspace(host: {
       bits.push(reqButton("rig", "Nhờ rig", { off: !early?.assembled?.length }));
     } else bits.push(...latePanel(d, step));
 
+    if (j?.stage === "copied") bits.push(copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id)));
+    if (j?.stage === "failed") bits.push(failNote(j, () => dismissFailure(d)));
     bits.push(
       h(
         "div",
         { class: "st-vrm-seg st-vrm-foot" },
         button({ variant: "outline", size: "sm", onClick: () => void vrmApi.duplicate(d.id).then((c) => refreshList().then(() => openChar(c.id))).catch((e) => toast(say(e))) }, "Nhân bản"),
-        button({ variant: "destructive", size: "sm", disabled: running(), onClick: () => void removeChar(d.id) }, "Xóa"),
+        button({ variant: "destructive", size: "sm", disabled: running(), onClick: () => confirmAsk({ title: "Xóa nhân vật?", text: `“${d.name}” vào thùng rác trong thư mục dữ liệu, chưa mất ngay.`, ok: "Xóa", danger: true, run: () => void removeChar(d.id) }) }, "Xóa"),
       ),
     );
     panel.replaceChildren(...bits.filter((b): b is Node | string => b !== null));
@@ -456,7 +456,7 @@ export function studioVrmWorkspace(host: {
       );
     } else {
       out.push(...late.reviewPanel());
-      if (d.step === "review" && !lookingBack()) out.push(button({ variant: "default", disabled: running() || !d.files?.vrm, onClick: () => void vrmApi.finish(d.id).then(() => openChar(d.id)).catch((e) => toast(say(e))) }, "Đánh dấu hoàn thành"));
+      if (d.step === "review" && !lookingBack()) out.push(button({ variant: "default", disabled: running() || !d.files?.vrm, attrs: { title: "Các bước làm đóng lại và mở nhân vật đã xong" }, onClick: () => finishAsk(d) }, "Đánh dấu hoàn thành"));
       out.push(h("p", { class: "st-vrm-hint" }, "Xuất VRM sau khi đánh dấu hoàn thành."));
     }
     return out;
@@ -545,28 +545,138 @@ export function studioVrmWorkspace(host: {
     h("a", { href: url, download: name }).click();
   }
 
-  async function ask(kind: string, input: Record<string, unknown>) {
-    const id = openId;
+  // The request: the server writes a draft, the dialog shows it (editable), "Copy lời nhờ" copies and records it,
+  // then the dialog waits for the paste. A free request sends the view's picture with it.
+  let opening = false;
+  async function openRequest(kind: string, input: Record<string, unknown>) {
+    const d = detail;
+    if (!d || busyOther() || opening) return;
+    const j = jobOf(d);
+    if (j && j.stage !== "failed") return;
+    if (j?.stage === "failed") dismissFailure(d);
+    let draft: { request: { id: string }; text: string };
+    opening = true;
     try {
       await flush();
-      const draft = await vrmApi.previewRequest(id, kind, input);
-      const saved = await vrmApi.request(id, kind, input, draft.request.id, draft.text);
-      if (kind === "free") await late.sendPicture(saved.request.id).catch((e) => toast("Không gửi được ảnh kèm: " + say(e)));
-      await navigator.clipboard.writeText(saved.text);
-      toast("Đã copy lời nhờ. Dán vào phiên agent trong thư mục kit.");
-      await openChar(id);
+      draft = await vrmApi.previewRequest(d.id, kind, input);
     } catch (e) {
-      toast(say(e));
+      return toast(say(e));
+    } finally {
+      opening = false;
     }
+    const id = d.id;
+    reqOpen = {
+      id,
+      dlg: requestDialog({
+        kind,
+        from: d.finished ? null : shownStep(),
+        text: draft.text,
+        async copy(text) {
+          if (!(await copyText(text))) {
+            toast("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", { error: true });
+            return false;
+          }
+          try {
+            const saved = await vrmApi.request(id, kind, input, draft.request.id, text);
+            copiedText[id] = { text, request: saved.request.id };
+            if (kind === "free") await late.sendPicture(saved.request.id).catch((e) => toast("Không gửi được ảnh kèm: " + say(e)));
+          } catch (e) {
+            toast(say(e));
+            return false;
+          }
+          void openChar(id);
+          return true;
+        },
+        recopy: () => void recopy(id),
+        cancel: () => void cancelCopied(id),
+      }),
+    };
   }
 
-  async function stopJob(id: string) {
+  async function recopy(id: string) {
+    let text = copiedText[id]?.text;
+    if (!text) text = (await vrmApi.currentRequest().catch(() => null))?.text ?? "";
+    if (text && (await copyText(text))) toast("Đã copy lại · Dán vào phiên agent.");
+    else toast("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", { error: true });
+  }
+
+  async function cancelCopied(id: string) {
+    const j = jobOf(chars.find((c) => c.id === id) ?? (detail?.id === id ? detail : null));
+    const req = j?.id ?? copiedText[id]?.request;
+    delete copiedText[id];
+    if (reqOpen?.id === id) {
+      const r = reqOpen;
+      reqOpen = null;
+      r.dlg.taken();
+    }
     try {
-      await vrmApi.cancel(id);
-      if (openId) await openChar(openId);
+      if (req) await vrmApi.cancel(req);
     } catch (e) {
       toast(say(e));
     }
+    if (openId === id) await openChar(id);
+  }
+
+  function dismissFailure(c: CharacterSummary) {
+    const j = c.job;
+    if (j?.stage !== "failed") return;
+    dismissed[c.id] = j.id;
+    void vrmApi.dismiss(j.id).catch(() => undefined);
+    if (c.id === openId) drawPanel();
+  }
+
+  function stopAsk(id: string, jobId: string) {
+    confirmAsk({
+      title: "Dừng việc?",
+      text: "Khóa được gỡ và bước trở về như trước lời nhờ. Không làm tiếp giữa chừng được.",
+      ok: "Dừng",
+      danger: true,
+      run: () =>
+        void vrmApi
+          .cancel(jobId)
+          .then(() => (toast("Đã dừng việc · Dừng cả trong phiên agent nữa."), openId === id ? openChar(id) : undefined))
+          .catch((e) => toast(say(e))),
+    });
+  }
+
+  function finishAsk(d: CharacterDetail) {
+    confirmAsk({
+      title: "Đánh dấu hoàn thành?",
+      text: "Các bước làm đóng lại và mở nhân vật đã xong.",
+      ok: "Đánh dấu hoàn thành",
+      flow: ["Chạy thử", "Hoàn thành"],
+      run: () =>
+        void vrmApi
+          .finish(d.id)
+          .then(() => (toast("Đã hoàn thành · Chỉnh hoặc xuất ngay tại đây."), (viewStep = null), openChar(d.id)))
+          .catch((e) => toast(say(e))),
+    });
+  }
+
+  // What the agent did since the last look, for every character: took the request, finished or failed.
+  const shelfSig = (list: CharacterSummary[]) => JSON.stringify(list.map((c) => [c.id, c.name, c.step, c.finished, c.thumb?.url, c.job?.stage]));
+  function follow(list: CharacterSummary[]) {
+    const prev = new Map(chars.map((c) => [c.id, c]));
+    const moved = shelfSig(list) !== shelfSig(chars);
+    chars = list;
+    for (const c of list) {
+      const p = prev.get(c.id);
+      const pj = p?.job ?? null;
+      const j = c.job ?? null;
+      const open = c.id === openId;
+      const mine = copiedText[c.id];
+      // The dialog waits for the paste: the agent took the request (or it went away elsewhere).
+      const taken = !!mine && ((j?.id === mine.request && j.stage !== "copied") || (!j && pj?.id === mine.request));
+      if (mine && !j && pj?.id === mine.request) delete copiedText[c.id];
+      if (j?.stage !== "failed") delete dismissed[c.id];
+      if (reqOpen?.id === c.id && taken) {
+        reqOpen.dlg.taken();
+        reqOpen = null;
+      }
+      if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done")) toast(`${open ? "Xong" : c.name + ": xong"} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
+      if (j?.stage === "failed" && pj && pj.stage !== "failed") toast(`${open ? "Không xong" : c.name + ": không xong"} · ${j.error?.message || "Agent không gửi lý do."}`, { error: true });
+    }
+    if (moved) drawShelf();
   }
 
   async function removeChar(id: string) {
@@ -635,6 +745,8 @@ export function studioVrmWorkspace(host: {
 
   // The server moved on (a step, the agent's stage, a newly registered file): load again.
   async function check() {
+    const list = await vrmApi.list().catch(() => null);
+    if (list) follow(list);
     if (!openId || Object.values(pend).some(Boolean)) return;
     const id = openId;
     const d = await vrmApi.get(id).catch(() => null);

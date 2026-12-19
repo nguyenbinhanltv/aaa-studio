@@ -123,7 +123,7 @@ Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9
 | Vòng | Nội dung | Chỗ kit | Trạng thái |
 |---|---|---|---|
 | R4 | Tỷ lệ: khung Tự do + Trước + Bên (trực giao), thước chiều cao, gizmo phần (mũi tên, bi, vòng), rộng vai và dài chân trong, ảnh gốc ở góc, mục gập, khớp ảnh ba mặt | `steps/early-3d.mjs`, `three/part-gizmo.mjs`, `three/views.mjs` | XONG |
-| R1 | Vòng nhờ agent: hộp xem và sửa lời nhờ trước khi chép, trạng thái "đã chép" (chép lại, hủy), một nhân vật một lúc, màn chờ agent, dừng có hỏi, toast xong/lỗi, ghi chú lỗi | `main.mjs`, `screens.mjs`, `state.mjs`, `ui.mjs`, `late-data.mjs` | chưa |
+| R1 | Vòng nhờ agent: hộp xem và sửa lời nhờ trước khi chép, trạng thái "đã chép" (chép lại, hủy), một nhân vật một lúc, màn chờ agent, dừng có hỏi, toast xong/lỗi, ghi chú lỗi; hỏi trước khi xóa và hoàn thành | `main.mjs`, `screens.mjs`, `state.mjs`, `ui.mjs`, `late-data.mjs` | XONG (`src/studio/vrm/request.ts`; kiểm `node work/vrm-c9/request-e2e.mjs`, test đóng vai agent qua API begin/progress/fail) |
 | R2 | Thanh trên (đường dẫn, dải bước có chấm), màn nhà có bục 3D, thẻ có chip trạng thái và menu ⋯, bấm chọn / bấm đúp mở | `screens.mjs`, `three/home-stage.mjs` | chưa |
 | R3 | Hộp đổi tên, xác nhận xóa, xác nhận hoàn thành, làm lại theo mặc định kit, Cài đặt, hướng dẫn lần đầu, nhập kit | `screens.mjs`, `main.mjs` | chưa |
 | R5 | Bước sau và nhân vật đã xong: chế độ Xem / Nhờ, thanh phát, tiêu đề khung, thẻ kỹ năng | `steps/late.mjs` | chưa |
