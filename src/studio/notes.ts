@@ -87,7 +87,8 @@ export function whereText(n: Partial<Note>) {
     n.t !== undefined ? n.t.toFixed(2) + " s" : "",
     n.frame !== undefined ? "frame " + n.frame : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
-    n.backdrop === "studio" ? "nền studio" : n.backdrop === "arena" ? "đấu trường" : "",
+    // The arena (Studio v2 A1, src/studio/stage.ts): old notes say "studio" or "arena".
+    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", "ink-wash-stage": "sân thủy mặc", arena: "đấu trường cũ" } as Record<string, string>)[n.backdrop ?? ""] ?? "",
     n.palette,
   ]
     .filter(Boolean)

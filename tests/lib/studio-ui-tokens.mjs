@@ -55,7 +55,7 @@ const contrast = (page) =>
 
 export async function tokens({ open, outDir }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, examples: [] }
-  for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css']) report.css[f] = cssDebt(f)
+  for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
   await page.addScriptTag({ path: AXE })
@@ -74,12 +74,14 @@ export async function tokens({ open, outDir }) {
     return Object.fromEntries(r.violations.map((v) => [v.id, v.nodes.length]))
   })
 
-  // color-contrast on every drawer and Lab section, on each backdrop.
+  // color-contrast on every drawer and Lab section, on each arena and ground (A1): the light grid ("studio"), the
+  // dark grid, the ink-wash stage and the old arena ("arena"); older builds without A1 run the first and the last.
   let minFont = { min: Infinity }
   const shouty = new Set()
   const names = await drawers(page)
   const labs = await page.$$eval('#studio [data-lab]', (n) => n.map((b) => b.dataset.lab))
-  for (const backdrop of ['studio', 'arena']) {
+  const grounds = (await page.evaluate(() => typeof window.__studio.arena === 'function')) ? ['studio', 'neutral-grid:dark', 'ink-wash-stage', 'arena'] : ['studio', 'arena']
+  for (const backdrop of grounds) {
     await page.evaluate((b) => window.__studio.backdrop(b), backdrop)
     await page.waitForTimeout(500)
     const states = [['closed', null], ...names.filter((n) => n !== 'Lab').map((n) => [n, () => show(page, n)]), ...labs.map((n) => ['Lab · ' + n, () => section(page, n)])]

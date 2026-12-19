@@ -4,7 +4,8 @@
 // copied from the game's scene (Rin's blade from her hand; Qingxiao's spirit jian
 // from her sword rig, src/sword-rig.ts, and the great sword of her R from
 // src/tsvk/heaven.ts, plan B1). The old jian, small sword and scythe left the list
-// on 2026-12-18.
+// on 2026-12-18. Studio v2 A1: its light is the fixed rig's "stand" (src/core/lights.ts), and each weapon is built
+// once and kept, so showing one links no shader program.
 import * as T from "three";
 
 export interface Weapon {
@@ -37,33 +38,28 @@ export const WEAPONS: Weapon[] = [
   { id: "heaven", name: "Đại kiếm Thiên Sương", sub: "Qingxiao · chiêu R", hand: ["qing", "R", "Trong chiêu R"] },
 ];
 
-/** The stand: one weapon at a time at `at`, lifted clear of the floor. */
-export function weaponStand(scene: T.Scene) {
+/** The stand: one weapon at a time at `at`, lifted clear of the floor. `key` is the light rig's "stand" light
+ *  (src/core/lights.ts): in the scene from before the warm-up, 0 while the stand is empty and 2.2 while it shows one. */
+export function weaponStand(scene: T.Scene, key: T.Light) {
   const at = new T.Vector3(0, 0, 70);
   const holder = new T.Group();
   holder.name = "studio_weapon";
   holder.position.copy(at);
   holder.visible = false;
   scene.add(holder);
-  // Its own light, so the steel reads away from the arena's lamps.
-  const key = new T.DirectionalLight(0xffffff, 2.2);
-  key.position.set(2, 4, 3);
-  holder.add(key, key.target);
   const size = { tall: 1, hilt: 0.5, center: 0.5, wide: 0.5 };
   const p = new T.Vector3();
-  let copy: T.Material | null = null;
+  // Each weapon is built once and kept, hidden, with its measures: showing it again (or after warm()) makes nothing new.
+  const built = new Map<string, { stand: T.Group; size: typeof size }>();
+  let shown = "";
 
-  function show(w: Weapon | null) {
-    holder.visible = false;
-    for (const c of [...holder.children]) if (c !== key && c !== key.target) holder.remove(c);
-    // The copied shader material of the last one goes with it (the geometry is the game's).
-    copy?.dispose();
-    copy = null;
-    if (!w) return size;
-    // A plain mesh of the same geometry (and material, or a copy of it) stands here, point up.
+  /** A plain mesh of the same geometry (and material, or a copy of it), point up; null when its source is not in the scene. */
+  function build(w: Weapon) {
+    const have = built.get(w.id);
+    if (have) return have;
     const from = SOURCES[w.id],
       source = from && scene.getObjectByName(from.name);
-    if (!(source instanceof T.Mesh)) return size;
+    if (!(source instanceof T.Mesh)) return null;
     let material = source.material as T.Material;
     if (from.shader && material instanceof T.ShaderMaterial) {
       // The same shader source: three reuses the program, nothing compiles.
@@ -87,21 +83,46 @@ export function weaponStand(scene: T.Scene) {
     stand.position.set(at.x - p.x, at.y + 0.3 - box.min.y, at.z - p.z);
     holder.updateMatrixWorld(true);
     box.setFromObject(turn);
-    // Heights above the stand's foot.
-    size.tall = box.max.y - at.y + 0.05;
-    size.wide = Math.max(0.5, box.max.x - box.min.x);
-    size.center = (box.min.y + box.max.y) / 2 - at.y;
-    // Close-up: the grip end (the lower third of a point-up blade).
-    size.hilt = box.min.y - at.y + (box.max.y - box.min.y) * 0.22;
     piece.castShadow = false;
-    if (material !== source.material) copy = material;
+    const entry = {
+      stand,
+      // Heights above the stand's foot.
+      size: {
+        tall: box.max.y - at.y + 0.05,
+        wide: Math.max(0.5, box.max.x - box.min.x),
+        center: (box.min.y + box.max.y) / 2 - at.y,
+        // Close-up: the grip end (the lower third of a point-up blade).
+        hilt: box.min.y - at.y + (box.max.y - box.min.y) * 0.22,
+      },
+    };
+    built.set(w.id, entry);
+    return entry;
+  }
+
+  function show(w: Weapon | null) {
+    holder.visible = false;
+    for (const b of built.values()) b.stand.visible = false;
+    const entry = w && build(w);
+    shown = entry ? w.id : "";
+    key.intensity = entry ? 2.2 : 0;
+    if (!entry) return size;
+    entry.stand.visible = true;
+    Object.assign(size, entry.size);
     holder.visible = true;
     return size;
+  }
+  /** Build every weapon hidden, for the Studio's compile before the first show (src/studio/arenas/index.ts warm()). */
+  function warm() {
+    for (const w of WEAPONS) {
+      const entry = build(w);
+      if (entry && w.id !== shown) entry.stand.visible = false;
+    }
+    return holder;
   }
   /** Move the stand to another height. */
   function lift(y: number) {
     at.y = y;
     holder.position.y = y;
   }
-  return { at, size, show, holder, lift };
+  return { at, size, show, holder, lift, warm };
 }

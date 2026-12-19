@@ -61,6 +61,7 @@ import { cutsceneDirector, heroLights } from "./cutscene";
 import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
+import { lightRig } from "./core/lights";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
@@ -1654,13 +1655,9 @@ async function start() {
   for (let i = 0; i < 24; i++)
     animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
   telegraph.visible = true;
-  // studio-10: the studio's fill light (src/studio/stage.ts) is in the scene before the warm-up, at 0 until its backdrop
-  // shows: the light count is part of every lit program, so a light added later recompiles them on first use there.
-  const studioFill = studioPage ? new T.DirectionalLight(0xf4f6ff, 0) : null;
-  if (studioFill) {
-    studioFill.position.set(2, 3.5, 6);
-    scene.add(studioFill, studioFill.target);
-  }
+  // studio-10: the Studio's fixed lights (src/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
+  // before the warm-up, at 0 until used: the light count is part of every lit program, so a light added later recompiles them.
+  const studioLights = studioPage ? lightRig(scene) : null;
   party.warm(true)
   kit.warm(true, hilt, tipNow);
   warm(true);
@@ -1838,7 +1835,7 @@ async function start() {
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
           arena: toriiStage,
-          fillLight: studioFill!,
+          lights: studioLights!,
           active: () => squad.active,
           pick(index:number){
             enterNow();
