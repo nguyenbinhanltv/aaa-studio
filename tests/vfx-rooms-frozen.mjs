@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -120,6 +120,35 @@ const moon = (ms, hit = true, off = [], fixed = false) => ({
     x.seek((ms / 1000) * 60)
   }, { ms, hit, off, fixed }],
 })
+// Long Ấn: the lab's eight layer buttons, two checkboxes and graph lists against the room's layers, outcome, Khóa máy
+// and graph form. `off` lists the layers off (the rays are off by default in both).
+const wyrm = (ms, hit = true, off = ['rays'], fixed = false, graph = {}) => ({
+  name: `${ms} ms ${hit ? 'hit' : 'miss'}${off.join() === 'rays' ? '' : ' off ' + (off.join('+') || 'none')}${fixed ? ' fixed' : ''}${Object.values(graph).map((v) => ' ' + v).join('')}`,
+  lab: [({ ms, hit, off, fixed, graph }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['slash', 'frames', 'core', 'dragon', 'world', 'rays', 'glow', 'choreo']
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    for (const [k, v] of Object.entries(graph)) {
+      $(k === 'color' ? 'hue' : k).value = v
+      $(k === 'color' ? 'hue' : k).dispatchEvent(new Event('input'))
+    }
+    $('hit').checked = hit
+    $('lock').checked = fixed
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ms, hit, off, fixed, graph }],
+  room: [async ({ ms, hit, off, fixed, graph }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:wyrm')
+    window.__studio.tl.stop(true)
+    await run('room.motion', fixed)
+    for (const [k, v] of Object.entries(graph)) await run(k === 'color' ? 'room.hue' : 'room.' + k, v)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { ms, hit, off, fixed, graph }],
+})
 /** Give the lab's canvas a size in CSS pixels, so its drawing buffer (the lab's own pixel ratio) is whole. */
 const sized = (w, h) => [([w, h]) => {
   Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
@@ -153,6 +182,12 @@ const bloom = (ms, element = 0, hit = true, off = [], cut = 0, fixed = false) =>
   }, { ms, element, hit, off, cut, fixed }],
 })
 const ROOMS = {
+  wyrm: {
+    // wyrm-test.mjs's page size; the lab draws at a pixel ratio of 1.15 (Vừa): 800 x 400 is a buffer of 920 x 460.
+    viewport: { width: 1380, height: 915 },
+    size: sized(800, 400),
+    shots: [wyrm(2320), wyrm(2360), wyrm(1900), wyrm(1850), wyrm(1700), wyrm(1100), wyrm(900), wyrm(2270, true, []), wyrm(2260), wyrm(2510), wyrm(2320, false), wyrm(1760, true, ['rays'], true), wyrm(1760, true, ['rays'], false, { source: 'storm', blend: 'difference', color: '#ff4060' }), wyrm(2320)],
+  },
   moon: {
     // moon-test.mjs's page size; the lab draws at a pixel ratio of 1.35: 800 x 400 is a buffer of 1080 x 540.
     viewport: { width: 1320, height: 890 },

@@ -63,6 +63,10 @@ export interface LabCtx {
   slider(id: string, label: string, range: { min: number; max: number; step?: number; value: number }, set: (value: number) => void, title?: string): { root: HTMLElement; set(value: number): void };
   /** A list to pick one value from (V8), in a row with its name. The command's argument is the value. */
   choice(id: string, label: string, options: { value: string; label: string }[], value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A colour (#rrggbb) in a row with its name. The command's argument is the colour. */
+  color(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A button that opens a file (a preset, a graph): `read` gets it. The command opens the file chooser. */
+  file(id: string, label: string, accept: string, read: (file: File) => void, title?: string): HTMLButtonElement;
   /** The frame clock: the frame the player is on and whether it runs. */
   clock: { frame(): number; playing(): boolean };
   /** Hold the playing source on a frame, as the timeline's own scrub bar does. */
@@ -220,6 +224,32 @@ export function labShell(host: ShellHost) {
         const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root);
         panel.append(row);
         return { root: row, set: (to) => (s.select.value = to) };
+      },
+      color(cmd, label, value, set, title) {
+        const input = h("input", { type: "color", value, class: "vx-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        roomValues.set(cmd, (to) => {
+          if (typeof to !== "string" || !/^#[0-9a-f]{6}$/i.test(to)) return;
+          input.value = to.toLowerCase();
+          set(input.value);
+        });
+        roomCommand(cmd, title ?? label);
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
+        panel.append(row);
+        return { root: row, set: (to) => (input.value = to) };
+      },
+      file(cmd, label, accept, read, title) {
+        const input = h("input", { type: "file", accept, hidden: true, data: { cmd } });
+        input.onchange = () => {
+          const f = input.files?.[0];
+          input.value = "";
+          if (f) read(f);
+        };
+        if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
+        roomRuns.get(cmd)!.set(label, () => input.click());
+        roomCommand(cmd, title ?? label);
+        const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
+        panel.append(b, input);
+        return b;
       },
       clock: host.clock,
       seek: host.seek,

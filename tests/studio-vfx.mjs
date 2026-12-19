@@ -1,7 +1,7 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7), and of group B (V8). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon tour load
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon tour load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'tour', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -797,6 +797,101 @@ try {
     assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
     await leave('moon', before)
     report.moon = { layers: ids.length, gpu, pad: padReport, left }
+  }
+
+  if (parts.includes('wyrm')) {
+    // Long Ấn: the browser checks of the library's wyrm-test.mjs at its 2320 ms; the six frames on the paint pad, the
+    // core's graph as a form and its JSON, the quality tiers.
+    const { graphDefault } = await import('../src/vfxlib/wyrm-art.mjs')
+    const before = await enter('wyrm')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:wyrm', 240, 'pure', 'library', 'room', 'hit,miss'])
+    const layers = await v(() => window.__studio.vfx.layers())
+    assert.deepEqual(layers.map((l) => [l.id, l.on]), [['slash', true], ['frames', true], ['core', true], ['dragon', true], ['world', true], ['rays', false], ['glow', true], ['choreo', true]])
+    await cmd('room.motion', false)
+    const base = await shot(at(2320))
+    const when = { slash: 2320, frames: 2360, core: 1900, dragon: 1850, world: 1700, rays: 2270, glow: 1700, choreo: 1100 }
+    for (const l of Object.keys(when)) assert.notEqual((await shot(at(when[l]), 'hit', [l])).hash, (await shot(at(when[l]))).hash, 'the layer ' + l + ' changes nothing')
+    assert.equal((await shot(at(2320))).hash, base.hash, '2320 ms differs the second time')
+    // Each of the six frames, chosen on the panel, is its own picture at its time.
+    const unique = (list) => new Set(list).size === list.length
+    const tiles = []
+    for (let i = 0; i < 6; i++) {
+      await cmd('room.tile', String(i + 1))
+      const f = await v(() => window.__studio.vfx.active().frame)
+      assert(Math.abs(f - at(2251 + 1000 * i / 12)) < 1e-6, 'frame ' + (i + 1) + ' is at ' + f)
+      assert.deepEqual(await page.$$eval('#studio [data-cmd="room.tile"]', (b) => b.map((e) => e.getAttribute('aria-pressed'))), [0, 1, 2, 3, 4, 5].map((j) => String(j === i)))
+      tiles.push((await v(() => window.__studio.vfx.probe())).hash)
+    }
+    assert(unique(tiles), 'two of the six frames look the same')
+    // A miss: no rays, so their layer changes nothing.
+    const miss = await shot(at(2320), 'miss')
+    assert.notEqual(miss.hash, base.hash, 'hit and miss look the same at 2320 ms')
+    assert.equal((await shot(at(2320), 'miss', ['rays'])).hash, (await shot(at(2320), 'miss')).hash, 'the rays show on a miss')
+    // The core's graph: three sources and four blends are seven pictures; a tier changes the counts.
+    const look = async (id, value) => (await cmd(id, value), (await shot(at(1760))).hash)
+    assert(unique([await look('room.source', 'veins'), await look('room.source', 'rings'), await look('room.source', 'storm')]), 'two sources look the same')
+    await cmd('room.source', 'veins')
+    const blends = []
+    for (const b of ['solo', 'product', 'add', 'difference']) blends.push(await look('room.blend', b))
+    assert(unique(blends), 'two blends look the same')
+    await cmd('room.blend', 'solo')
+    const tint = await look('room.hue', '#ff4060')
+    assert.notEqual(tint, await look('room.hue', graphDefault.color), 'the colour changes nothing')
+    const stats = []
+    for (const q of ['low', 'medium', 'high']) {
+      await cmd('room.quality', q)
+      await shot(at(1760))
+      stats.push(await page.textContent('#studio .vx-roompanel output.vx-note'))
+    }
+    assert.equal(new Set(stats).size, 3, 'the tiers draw the same: ' + stats.join(' | '))
+    assert(stats.every((s) => / lệnh vẽ · [\d.]+ △$/.test(s)), 'the counts line: ' + stats[0])
+    await cmd('room.quality', 'medium')
+    // An invalid graph is refused and the last one kept; the graph out and in again is the same.
+    const saved = async (id) => {
+      const [d] = await Promise.all([page.waitForEvent('download'), page.click(`#studio button[data-cmd="${id}"]`)])
+      assert.equal(await d.failure(), null)
+      const file = path.join(process.env.STUDIO_NOTES_DIR, d.suggestedFilename())
+      await d.saveAs(file)
+      return file
+    }
+    const core = await saved('room.graphSave')
+    assert.equal(path.basename(core), 'core.json')
+    assert.deepEqual(JSON.parse(fs.readFileSync(core, 'utf8')), graphDefault)
+    await cmd('room.source', 'rings')
+    await page.setInputFiles('#studio input[data-cmd="room.graphLoad"]', core)
+    await page.waitForFunction(() => window.__studio.vfx.room().state.graph.source === 'veins', null, { timeout: 10000 })
+    assert.equal(await page.inputValue('#studio select[data-cmd="room.source"]'), 'veins')
+    const bad = path.join(process.env.STUDIO_NOTES_DIR, 'bad-core.json')
+    fs.writeFileSync(bad, JSON.stringify({ ...graphDefault, source: 'bad' }))
+    const kept = await picture()
+    await page.setInputFiles('#studio input[data-cmd="room.graphLoad"]', bad)
+    await page.waitForTimeout(300)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state.graph), graphDefault, 'an invalid graph replaced the last one')
+    assert.equal(await picture(), kept)
+    assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // The six frames' sheet out as a PNG; then the second frame on the paint pad, with the first behind it.
+    const sheet = await saved('room.sheet')
+    assert.equal(path.basename(sheet), 'strike.png')
+    assert.deepEqual([...fs.readFileSync(sheet).subarray(16, 24)], [0, 0, 3, 0, 0, 0, 0, 128], 'the sheet is not 768 x 128')
+    await cmd('room.tile', '2')
+    assert.match(await page.$eval('#studio canvas.vx-pad-canvas', (c) => c.style.backgroundImage), /^url\("data:image\/png/, 'no onion skin behind frame 2')
+    await cmd('room.onion', false)
+    assert.equal(await page.$eval('#studio canvas.vx-pad-canvas', (c) => c.style.backgroundImage), '')
+    await cmd('room.onion', true)
+    const padReport = await padChecks('wyrm', { ink: [0.2, 0.2, 0.8, 0.8], rub: [0.5, 0.05, 0.5, 0.95], file: 'strike-2.png' })
+    assert.deepEqual([padReport.width, padReport.height], [128, 128])
+    say('wyrm', '2320 ms', base.bright, +base.white.toFixed(4), 'tiers', stats.join(' | '), 'pad', JSON.stringify(padReport))
+    const left = await leave('wyrm', before)
+    // A note's state opens the room with its camera, tier, graph and onion skin.
+    const state = { fixed: true, quality: 'high', graph: { ...graphDefault, source: 'storm', blend: 'difference', color: '#ffaa00', power: 2 }, onion: false }
+    await v((s) => window.__studio.vfx.open('wyrm', s), state)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), state)
+    assert.equal(await page.inputValue('#studio select[data-cmd="room.blend"]'), 'difference')
+    await leave('wyrm', before)
+    report.wyrm = { tiles: tiles.length, tiers: stats, pad: padReport, left }
   }
 
   if (parts.includes('tour')) {

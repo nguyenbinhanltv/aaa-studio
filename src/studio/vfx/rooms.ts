@@ -21,7 +21,7 @@ export const ROOMS: RoomInfo[] = [
   row("tempest", "09–13", "Thiên Lôi", "dòng hạt, sét, khúc xạ", "V7", true),
   row("bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá", "V7", true),
   row("moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ", "V8", true),
-  row("wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node", "V8"),
+  row("wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node", "V8", true),
   row("trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark", "V8"),
   row("koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation", "V8"),
   row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9"),
@@ -42,6 +42,8 @@ export async function room(id: string): Promise<() => LabHost> {
       return (await import("./rooms/bloom")).bloomRoom;
     case "moon":
       return (await import("./rooms/moon")).moonRoom;
+    case "wyrm":
+      return (await import("./rooms/wyrm")).wyrmRoom;
     // The 98 reference effects (V3): not a library room, the reference shelf.
     case "vendor":
       return (await import("./library")).vendorRoom;

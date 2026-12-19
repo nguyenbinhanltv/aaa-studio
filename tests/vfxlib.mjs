@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -32,7 +32,8 @@ for (const f of readdirSync(join(root, OLD)).filter((n) => n.endsWith('.mjs'))) 
   for (const m of MOVED) assert(!text.includes(`from "./${m}.mjs"`), `${OLD}${f} still imports ./${m}.mjs`)
 }
 // The library's drift since the tag: R100 or D; M for a file whose room has not moved where only import lines changed
-// to reach src/vfxlib, and for the shared builders build.mjs and studio-build.mjs (archive-policy.md).
+// to reach src/vfxlib, for the shared builders build.mjs and studio-build.mjs, and studio-test.mjs's search
+// (archive-policy.md).
 const drift = git('diff', '-M100%', '--name-status', TAG, '--', OLD).split('\n').filter(Boolean)
 for (const line of drift) {
   const [status, file] = line.split('\t')
@@ -41,6 +42,11 @@ for (const line of drift) {
   // The shared builders lose a room's entry when the room moves.
   if (/\/(build|studio-build)\.mjs$/.test(file)) continue
   const changed = git('diff', '-U0', TAG, '--', file).split('\n').filter((l) => /^[-+](?![-+])/.test(l))
+  // studio-test.mjs searched the shell for Long Ấn, which moved in V8: only its search and the tab it expects change.
+  if (file.endsWith('/studio-test.mjs')) {
+    assert(changed.every((l) => /^[-+]\s*(await p\.fill\("#search", "[a-z ]+"\);|assert\(await p\.locator\("button\[data-id=\w+\]"\)\.isVisible\(\)\);)$/.test(l)), file + ' changed more than its search')
+    continue
+  }
   const other = changed.filter((l) => !/^[-+]\s*}? ?from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$|^[-+]import .* from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$/.test(l))
   assert.deepEqual(other, [], file + ' changed more than its import lines')
 }
@@ -315,6 +321,20 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   assert.equal(grass.material.uniforms.hit.value, 0)
   grass.seek(1.9, true)
   assert.equal(grass.material.uniforms.hit.value, 1)
+}
+
+// ---- Long Ấn (V8): the pure half of the library's wyrm-test.mjs, then the graph's checks and the timing's frames
+{
+  const { timing, compileGraph, graphDefault, levels } = await load('wyrm-art')
+  assert.throws(() => compileGraph({ ...graphDefault, source: 'bad' }), /Invalid graph/)
+  assert.throws(() => compileGraph({ ...graphDefault, color: 'red' }), /Invalid graph/)
+  assert.throws(() => compileGraph({ ...graphDefault, power: 5 }), /Invalid graph/)
+  compileGraph(graphDefault).dispose()
+  assert.equal(timing(2.25).frame, -1, 'a frame at the very contact')
+  assert.equal(timing(2.75, true).frame, -1, 'a frame half a second after the contact')
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => timing(2.251 + i / 12, true).frame), [0, 1, 2, 3, 4, 5])
+  assert.equal(timing(2.3, false).frame, -1, 'a frame on a miss')
+  assert.deepEqual(Object.keys(levels), ['low', 'medium', 'high'])
 }
 
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser

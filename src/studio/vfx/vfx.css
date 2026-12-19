@@ -181,3 +181,11 @@
   font-size: 11px;
   color: var(--chart-3);
 }
+#studio .vx-roompanel .vx-row input.vx-color {
+  flex: 0 0 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  background: none;
+}

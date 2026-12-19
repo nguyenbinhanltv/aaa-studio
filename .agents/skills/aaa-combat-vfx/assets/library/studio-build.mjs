@@ -11,7 +11,6 @@ export const tabs = [
   ],
   ["koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation"],
   ["trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark"],
-  ["wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),
