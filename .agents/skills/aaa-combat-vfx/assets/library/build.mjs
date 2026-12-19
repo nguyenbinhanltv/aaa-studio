@@ -3,10 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-export async function bundle(kind = "lab") {
+export async function bundle(kind = "arts") {
   if (
     ![
-      "lab",
       "arts",
       "brush",
       "tempest",
@@ -23,7 +22,7 @@ export async function bundle(kind = "lab") {
     entryPoints: [
       fileURLToPath(
         new URL(
-          kind === "lab" ? "./lab.mjs" : "./" + kind + "-lab.mjs",
+          "./" + kind + "-lab.mjs",
           import.meta.url,
         ),
       ),

@@ -27,6 +27,7 @@ import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
+import { studioVfx } from "./vfx/player";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -230,12 +231,15 @@ export function mount(host: StudioHost) {
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
+  // The effect player (Studio v2 V1, src/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
+  let vfx: ReturnType<typeof studioVfx> | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (src/studio/replay.ts): set up before the shell, used from the first frame.
-  const replay = studioReplay(host.canvas);
+  const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
   function each(raw: number) {
     raw = replay.step(raw);
+    vfx?.tick(raw, replay.fixed);
     tl?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -425,9 +429,10 @@ export function mount(host: StudioHost) {
   again.dataset.act = "again";
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
-  const atlas = el("button", "", "00GameDevs ↗");
-  atlas.title = "Mở thư viện VFX 00GameDevs trong tab riêng";
-  atlas.onclick = () => window.open("/studio/00gamedevs.html", "_blank", "noopener");
+  const atlas = el("button", "", "00GameDevs");
+  atlas.dataset.cmd = "vfx.vendor";
+  atlas.title = "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy";
+  atlas.onclick = () => void vfx?.api.open("vendor");
   fxHead.append(again, target, atlas);
   if (skills) {
     const mine = el("button", "", "Skill của tôi");
@@ -533,6 +538,8 @@ export function mount(host: StudioHost) {
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
+    const v = vfx?.now();
+    if (v) return v;
     if (weaponOf()) return { name: "" };
     const s = sceneOf();
     if (s) return { name: s.id, t: Math.min(seekTo ?? host.movie.at() ?? 0, s.clip.dur), dur: s.clip.dur };
@@ -558,13 +565,14 @@ export function mount(host: StudioHost) {
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
         return grouped(item.id, withGameplay(item.id, host.clips()));
       },
-      hidden: (name: string) => (isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+      hidden: (name: string) => vfx?.clip(name) ?? (isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
       scene: () => !!sceneOf(),
       over: () => {
         const s = sceneOf();
         return !!s && seekTo === null && (host.movie.at() ?? 0) >= s.clip.dur - 2 * END;
       },
       play: (name: string) => {
+        if (vfx?.play(name)) return;
         if (weaponOf()) return;
         if (looped) {
           looped = null;
@@ -588,13 +596,14 @@ export function mount(host: StudioHost) {
       },
       now: nowOf,
       seek: (t: number) => {
+        if (vfx?.seekTime(t)) return;
         if (weaponOf()) return;
         if (sceneOf()) seekTo = t;
         else if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
         else if (isBoss()) fox()?.studio.seek(t);
         else host.seek(t);
       },
-      rate: host.rate,
+      rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         if (!isBoss()) host.inPlace(on);
       },
@@ -705,6 +714,7 @@ export function mount(host: StudioHost) {
     drop();
     if (again) looped = f;
     lastFx = f;
+    vfx?.ran(f);
     ran = rest = 0;
     // Every entry starts from the same stance, whatever was played before it.
     if (!isBoss() && !weaponOf()) {
@@ -822,6 +832,34 @@ export function mount(host: StudioHost) {
     setDummy(wanted);
     drawFx();
   };
+
+  // ---- Effect sources (Studio v2 V1) -------------------------------------------
+  vfx = studioVfx({
+    scene: host.scene,
+    item: () => item.id,
+    fx: () => fxOf(),
+    // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
+    clips: () => (isBoss() || weaponOf() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length)),
+    run: (f) => {
+      looped = null;
+      fresh(f);
+    },
+    hold: (f, n) => replay.holdAt(() => ((looped = null), fresh(f)), n),
+    holding: () => replay.remaining,
+    release: () => replay.release(),
+    playClip: host.playClip,
+    seekClip: host.seek,
+    at: () => subject.at,
+    timeline: () => tl,
+    device: () => perf.device,
+    grab: () => replay.grab(),
+    compare: replay.compare,
+    toast,
+    rate: host.rate,
+    safe: () => safe,
+    watch: (s) => perf.watch(s),
+  });
+  fx.prepend(vfx.root);
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -951,10 +989,13 @@ export function mount(host: StudioHost) {
     sync();
   }
   // ---- Notes ----------------------------------------------------------------
-  let frozenAt = 1;
+  let frozenAt = 1,
+    roomAt = 0;
   const notes = studioNotes(
     {
-      canvas: host.canvas,
+      get canvas() {
+        return vfx?.canvas() ?? host.canvas;
+      },
       where() {
         const c = nowOf();
         return {
@@ -967,14 +1008,18 @@ export function mount(host: StudioHost) {
           backdrop: stage.mode,
           palette: document.querySelector("#theme span")?.textContent ?? "",
           camera: cam.state(),
+          vfx: vfx?.state() ?? undefined,
         };
       },
       freeze(on) {
         if (on) {
           frozenAt = host.rate();
           host.rate(0);
+          roomAt = vfx?.rate() ?? 0;
+          vfx?.rate(0);
         } else {
           host.rate(frozenAt);
+          vfx?.rate(roomAt);
           frozenAt = 0;
         }
       },
@@ -989,6 +1034,8 @@ export function mount(host: StudioHost) {
         }
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
+        // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
+        if (n.vfx) void vfx?.restore(n.vfx);
         sync();
         toast("Về chỗ ghi chú " + n.id);
       },
@@ -1070,6 +1117,7 @@ export function mount(host: StudioHost) {
       motion,
       shader,
       replay: { check: replayCheck, fixed: () => replay.fixed },
+      vfx: vfx.api,
       compare,
       ref,
       measure,

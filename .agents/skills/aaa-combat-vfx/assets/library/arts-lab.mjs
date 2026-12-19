@@ -5,7 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { textures, random } from "./textures.mjs";
+import { textures, random } from "../../../../../src/vfxlib/textures.mjs";
 import { cast, packs, spells } from "./arts.mjs";
 const $ = (q) => document.querySelector(q);
 const renderer = new T.WebGLRenderer({ antialias: true });

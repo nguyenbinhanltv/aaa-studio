@@ -1,6 +1,6 @@
 import * as T from "three";
-import { shader, plane } from "./shaders.mjs";
-import { random } from "./textures.mjs";
+import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 export const V = (...args) => new T.Vector3(...args),
   tau = Math.PI * 2;
 export const S = T.MathUtils.smoothstep;

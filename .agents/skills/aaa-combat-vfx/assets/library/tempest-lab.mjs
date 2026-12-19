@@ -3,7 +3,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { random } from "./textures.mjs";
+import { random } from "../../../../../src/vfxlib/textures.mjs";
 import { ultimate } from "./tempest.mjs";
 const $ = (id) => document.getElementById(id),
   renderer = new T.WebGLRenderer({ canvas: $("view") }),
