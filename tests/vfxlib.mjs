@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -351,6 +351,58 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   }
   assert.throws(() => validate({ ...presets[0], style: 'wind' }), /Preset/)
   assert.equal(validate({ ...presets[1], title: 'khác' }).title, presets[1].title, 'validate() keeps a title it was given')
+}
+
+// ---- Cẩm Lý (V8): the pure half of the library's koi-test.mjs: the pool of two, the event cursor, validation, the
+// koi's bones, 100 lifecycle iterations of the impact pool, the trail's end at the contact
+{
+  const { catalog, validate, createPool, eventCursor, markers, recordSockets } = await load('koi-runtime')
+  const { koi, tide } = await load('koi-stage')
+  const pool = createPool(2, () => ({ n: 0 }), (o) => (o.n = 0), () => {})
+  const a = pool.acquire()
+  pool.acquire()
+  assert.equal(pool.acquire(), null, 'a pool of two gave a third')
+  a.value.n = 1
+  a.release()
+  assert.equal(pool.acquire().value.n, 0, 'a released item comes back uncleared')
+  assert(!a.release(), 'a stale lease released twice')
+  assert.equal(pool.used, 2)
+  pool.dispose()
+  assert.equal(pool.acquire(), null, 'a disposed pool gave an item')
+  assert.throws(() => createPool(0, () => 0, () => {}, () => {}), /capacity/)
+  const events = eventCursor(markers)
+  assert.deepEqual(events.advance(1.2).map((e) => e.name), ['open', 'contact'])
+  assert.equal(events.advance(1.2).length, 0)
+  assert.equal(events.advance(0.91).length, 0, 'going back crossed an event')
+  assert.deepEqual(events.advance(1.07).map((e) => e.name), ['contact'])
+  assert.throws(() => events.advance(NaN), /time/)
+  for (const p of catalog) assert.deepEqual(validate(p), p)
+  assert.throws(() => validate({ ...catalog[0], force: 23 }), /Invalid preset/)
+  assert.throws(() => validate({ ...catalog[0], id: 'carp' }), /Invalid preset/)
+  assert.throws(() => validate({ ...catalog[0], edge: '#fff' }), /Invalid preset/)
+  const fish = koi()
+  assert.equal(fish.skeleton.bones.length, 7)
+  const w = fish.geometry.attributes.skinWeight
+  for (let i = 0; i < fish.geometry.attributes.position.count; i++) assert(Math.abs(w.getX(i) + w.getY(i) - 1) < 1e-6, 'skin weights at ' + i)
+  fish.skeleton.dispose()
+  const fx = tide(new T.Texture())
+  for (let i = 0; i < 100; i++) {
+    for (const mode of ['hit', 'miss', 'cancel']) assert.equal(fx.seek(1.12, catalog[0], { mode }).active, mode === 'hit' ? 1 : 0, mode + ' at 1.12 s, round ' + i)
+    assert.equal(fx.seek(2.4, catalog[0], { mode: 'hit' }).active, 0, 'an impact still leased at 2.4 s')
+  }
+  fx.seek(1.06, catalog[0], { mode: 'hit' })
+  const strip = fx.root.children.find((o) => o.geometry?.type === 'PlaneGeometry')
+  const arm = fx.root.getObjectByName('arm'), tip = new T.Vector3()
+  arm.children.at(-1).getWorldPosition(tip)
+  assert(tip.distanceTo(fx.origin) < 0.001, 'the tip is not at the contact at 1.06 s')
+  assert(new T.Vector3().fromBufferAttribute(strip.geometry.attributes.position, 80).distanceTo(tip) < 0.001, 'the trail does not end at the tip')
+  // The room's socket table: recordSockets() with the stage's own clock as the mixer, at the stage's own 200 a second, gives the contact back.
+  const sample = recordSockets({ time: 0, setTime: (t) => fx.seek(t, catalog[0], { mode: 'hit' }) }, fx.root, arm.children.at(-2), arm.children.at(-1), 2.4, 200)
+  const base = new T.Vector3(), end = new T.Vector3()
+  sample(1.06, base, end)
+  assert(end.distanceTo(fx.origin) < 0.001, 'the recorded tip misses the contact: ' + end.distanceTo(fx.origin))
+  assert(Math.abs(base.distanceTo(end) - 1.48) < 0.01, 'base to tip is not 1.48: ' + base.distanceTo(end))
+  fx.dispose()
 }
 
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser

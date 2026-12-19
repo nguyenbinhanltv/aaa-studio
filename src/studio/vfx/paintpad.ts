@@ -4,7 +4,7 @@
 // the room frame's own helpers (labhost.ts), so a key or window.__studio.commands.run() reaches them too.
 // Used by the Nét chém room (the ink masks, kept in alpha) and the Tứ Linh room (the opaque flow mask); since V8 by the
 // Nguyệt Môn room (an RGB mask painted one channel at a time, pad.channel) and the Tam Ấn room (grey ink on masks kept
-// in alpha).
+// in alpha) and the Cẩm Lý room (a flow map: the ink is the stroke's direction).
 import { h } from "../ui/dom";
 import type { LabCtx } from "./labhost";
 
@@ -19,8 +19,9 @@ export interface PadSurface {
   erase: "clear" | string;
   /** How the ink goes on (V8). Unset: as `erase` says. "rgb": the channel picked with pad.channel, added at the
    *  shade's strength ("screen"); the eraser takes that channel away ("multiply"). "grey": an opaque grey of the shade,
-   *  and the eraser as `erase` says. */
-  ink?: "rgb" | "grey";
+   *  and the eraser as `erase` says. "flow": the ink is the stroke's direction, red 128 + 127 dx and green 128 + 127 dy
+   *  scaled by the shade (koi-lab.mjs's flow map), drawn from the second point on; the eraser paints `erase`. */
+  ink?: "rgb" | "grey" | "flow";
   /** The exported file's name. */
   file: string;
   /** What the pad's heading says is being painted. */
@@ -100,10 +101,23 @@ export function paintPad(
       x = ((e.clientX - r.left) * c.width) / r.width,
       y = ((e.clientY - r.top) * c.height) / r.height,
       alpha = surface!.erase === "clear";
+    // A direction needs two points, and a step long enough to have one.
+    const flow = surface!.ink === "flow" && !erasing,
+      dx = x - (prev?.[0] ?? x),
+      dy = y - (prev?.[1] ?? y),
+      d = Math.hypot(dx, dy);
+    if (flow && (!prev || d < 0.1)) {
+      prev ??= [x, y];
+      return;
+    }
     // The canvas may come from a painter that left its own blend mode and opacity behind: set all of it.
     g!.save();
     g!.globalAlpha = 1;
-    if (surface!.ink === "rgb") {
+    if (flow) {
+      const k = (127 * shade) / 255;
+      g!.globalCompositeOperation = "source-over";
+      g!.strokeStyle = `rgb(${Math.round(128 + (k * dx) / d)},${Math.round(128 + (k * dy) / d)},0)`;
+    } else if (surface!.ink === "rgb") {
       // One channel: added with "screen", taken away with "multiply" by the other two at full.
       const c = [0, 1, 2].map((k) => (k === channel ? (erasing ? 255 - shade : shade) : erasing ? 255 : 0));
       g!.globalCompositeOperation = erasing ? "multiply" : "screen";
@@ -116,7 +130,7 @@ export function paintPad(
     g!.lineCap = "round";
     g!.beginPath();
     g!.moveTo(...(prev ?? [x, y]));
-    g!.lineTo(x + 0.01, y);
+    g!.lineTo(flow ? x : x + 0.01, y);
     g!.stroke();
     g!.restore();
     prev = [x, y];

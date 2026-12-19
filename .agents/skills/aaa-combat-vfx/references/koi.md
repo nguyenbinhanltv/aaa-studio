@@ -1,6 +1,6 @@
 # Cẩm Lý | Studies 51–60
 
-Use the [runtime](../assets/library/koi-runtime.mjs) for isolated components, [stage](../assets/library/koi-stage.mjs) for the original sword and fish exercise, and [browser](../assets/library/koi-lab.mjs) for the offline preset workbench. This is a synthetic 2.4 s test clip. No timings, assets or shaders were extracted from commercial games.
+Use the [runtime](../../../../src/vfxlib/koi-runtime.mjs) for isolated components, [stage](../../../../src/vfxlib/koi-stage.mjs) for the original sword and fish exercise, and the Studio room Cẩm Lý ([rooms/koi.ts](../../../../src/studio/vfx/rooms/koi.ts)) for the preset workbench; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline page, and the two modules live in the project at src/vfxlib. This is a synthetic 2.4 s test clip. No timings, assets or shaders were extracted from commercial games.
 
 ## 51 | Vector field authoring
 
@@ -76,4 +76,4 @@ fx.dispose()
 
 Layer order is ribbon, impact, distortion, camera, spirit and transformation. For this fixture use an identity parent. The factory owns its flow texture including a supplied one. For a real game use the individual runtime modules with your own rig and authority.
 
-From assets/library run `node build.mjs <fresh-file.html> koi` and `node koi-test.mjs <optional-capture-directory>`. The muted offline suite checks six switches, three outcomes, repeatability, synchronized tip, skin weights, marker crossing, 100 lifecycle iterations, preset and PNG transfers, editing, search, narrow layout, playback and GL errors. At 1.13 s the desktop preview went from 116 to 32 calls after static batching and eye edits. The count includes post-processing. It is not a hardware timing result.
+Open the room in the project Studio (`window.__studio.vfx.open("koi")` until the shell lists rooms). The refraction pass goes into the room's composer between the scene and the bloom; the flow map is painted on the paint pad (the ink is the stroke's direction, scaled by the shade); a socket table records the blade's base and tip with recordSockets() at the six moments. From the repository root run `node tests/vfxlib.mjs` (no browser: the pool, the event cursor, validation, the koi's seven bones and skin weights, 100 lifecycle iterations, the trace's end at the contact) and `node tests/studio-vfx.mjs work/<build> koi` (muted headless Chrome: six switches, three outcomes at 1.12 s, repeatability, preset and PNG transfers, an invalid preset refused, editing, search, the socket table, the paint pad, GL errors and no program linked while playing). At 1.13 s the desktop preview went from 116 to 32 calls after static batching and eye edits. The count includes post-processing. It is not a hardware timing result.

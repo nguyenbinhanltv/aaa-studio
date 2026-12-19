@@ -65,6 +65,8 @@ export interface LabCtx {
   choice(id: string, label: string, options: { value: string; label: string }[], value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
   /** A colour (#rrggbb) in a row with its name. The command's argument is the colour. */
   color(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A line of text (a search), in a row with its name. The command's argument is the text. */
+  text(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
   /** A button that opens a file (a preset, a graph): `read` gets it. The command opens the file chooser. */
   file(id: string, label: string, accept: string, read: (file: File) => void, title?: string): HTMLButtonElement;
   /** The frame clock: the frame the player is on and whether it runs. */
@@ -231,6 +233,18 @@ export function labShell(host: ShellHost) {
           if (typeof to !== "string" || !/^#[0-9a-f]{6}$/i.test(to)) return;
           input.value = to.toLowerCase();
           set(input.value);
+        });
+        roomCommand(cmd, title ?? label);
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
+        panel.append(row);
+        return { root: row, set: (to) => (input.value = to) };
+      },
+      text(cmd, label, value, set, title) {
+        const input = h("input", { type: "search", value, class: "vx-text", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        roomValues.set(cmd, (to) => {
+          if (typeof to !== "string") return;
+          input.value = to;
+          set(to);
         });
         roomCommand(cmd, title ?? label);
         const row = h("label", { class: "vx-row", title }, h("span", null, label), input);

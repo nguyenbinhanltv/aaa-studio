@@ -204,3 +204,15 @@
 #studio .vx-roompanel table.vx-bench :is(th, td):first-child {
   text-align: left;
 }
+/* Cẩm Lý: the variants' icons, the search row and the socket table. */
+#studio .vx-roompanel button[data-cmd="room.variant"] canvas {
+  width: 78px;
+  height: 34px;
+}
+#studio .vx-roompanel .vx-row input.vx-text {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-roompanel table.vx-sockets td {
+  white-space: nowrap;
+}
