@@ -2,11 +2,15 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { body, sword, feet, sample, hits, plants, turns, hops } from './score.mjs'
+import { pathToFileURL } from 'node:url'
+import { sample } from './score.mjs'
 import { pack } from './pack.mjs'
-const dir = 'work/hiyuki-lightning/r3/',
+// Optional standalone score module for other two-handed HIYUKI attacks.
+const score = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : './score.mjs')
+const { body, sword, feet, hits, plants, turns, hops, frames = 326 } = score
+const dir = score.dir ?? 'work/hiyuki-lightning/r3/',
   root = 'public/assets/hiyuki/'
-const motion = JSON.parse(readFileSync(dir + 'motion.json'))
+const motion = score.motion ?? JSON.parse(readFileSync(dir + 'motion.json'))
 const load = new GLTFLoader()
 load.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new T.Texture() }))
 const src = readFileSync(root + 'HIYUKI.glb')
@@ -93,10 +97,10 @@ const hips = bone('hips'),
   report = [],
   arc = []
 
-for (let f = 0; f <= 326; f++) {
+for (let f = 0; f <= frames; f++) {
   for (const n in rest) bone(n).quaternion.copy(local[n])
   for (const n in grip) bone(n).quaternion.copy(grip[n])
-  const [lean, shoulderTurn, bank, crouch] = motion[Math.min(f, 325)]
+  const [lean, shoulderTurn, bank, crouch] = motion[Math.min(f, motion.length - 1)]
   let [forward, height, yaw, twist, pitch, roll] = sample(body, f)
   const spin = sample(turns, f)[0]
   const omega = (sample(turns, f + 1)[0] - sample(turns, f - 1)[0]) * 0.5
@@ -104,7 +108,7 @@ for (let f = 0; f <= 326; f++) {
     const u = (f - start) / (end - start)
     return a + Math.max(0, 4 * u * (1 - u)) * peak
   }, 0)
-  const air = (f > 132 && f < 160) || jump > 0,
+  const air = (score.airborne ? score.airborne(f) : f > 132 && f < 160) || jump > 0,
     weight = f >= 34 && f <= 42 ? 0.25 : 1
   pitch += lean * 8 * weight
   roll += bank * 6 * weight
@@ -121,11 +125,11 @@ for (let f = 0; f <= 326; f++) {
       sign = side === 'L' ? 1 : -1
     const narrow = T.MathUtils.smoothstep(Math.abs(omega), 1, 14)
     // Open the legs across the plane of the turn before extending into the landing.
-    const split = 0.275 * Math.exp(-(((f - 156) / 2.1) ** 2))
+    const split = score.ankleZ ? 0 : 0.275 * Math.exp(-(((f - 156) / 2.1) ** 2))
     const ankle = V(
         (0.17 - 0.069 * narrow + split) * sign,
         0.149 + lift + jump,
-        f >= 59 && f < 198 ? forward + z : f >= 198 ? 2.015 + z : z,
+        score.ankleZ ? score.ankleZ(f, forward, z) : f >= 59 && f < 198 ? forward + z : f >= 198 ? 2.015 + z : z,
       ),
       offset = P('upper_leg' + side).sub(P('hips'))
     for (const [a, b, r, x, depth] of plants[side]) {
@@ -281,7 +285,7 @@ function applyFrame(f) {
   }
 }
 // Record the actual post-filter grip and tip, matching the GLB and runtime trace.
-for (let f = 0; f <= 326; f++) {
+for (let f = 0; f <= frames; f++) {
   applyFrame(f)
   const g = P('katana_gripR'),
     t = bone('katana_gripR').localToWorld(V(0, 0.794, 0))
@@ -334,4 +338,4 @@ console.log(
 )
 writeFileSync(dir + 'arc.json', JSON.stringify(arc))
 writeFileSync(dir + 'metrics.json', JSON.stringify(report))
-pack(src, tracks, root, dir)
+pack(src, tracks, root, dir, score)
