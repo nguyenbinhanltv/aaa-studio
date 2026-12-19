@@ -9,7 +9,7 @@ import { impactKit } from "./impact";
 import {roster} from './roster'
 import {team} from './team'
 import {stringblade} from './stringblade'
-import { type FightState, type Action, BUFFER } from "./fightstate";
+import { type FightState, type Action, type Key, BUFFER } from "./fightstate";
 const staged = new Set<Pose>(["Intro_Draw","Phase2_Brace","Clash_Finisher","Victory_Sheathe"]);
 import { skills } from "./skills";
 import { combat } from "./combat";
@@ -29,14 +29,8 @@ import { havoc, SPARK, EMBER, INK } from "./havoc";
 import { world } from "./world";
 import { effects } from "./fx";
 import { theme, cycle } from "./theme";
-import {
-  bind,
-  colors,
-  draw,
-  notice,
-  $,
-  type Key,
-} from "./ui";
+import { bind, draw } from "./ui";
+import { $, colors, notice } from "./core/dom";
 import {
   dilate,
   playSlot,

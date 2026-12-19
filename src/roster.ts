@@ -1,4 +1,4 @@
-import { $ } from './ui'
+import { $ } from './core/dom'
 import type {team} from './team'
 import './roster.css'
 // Rin 0, Qingxiao 1

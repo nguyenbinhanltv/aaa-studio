@@ -12,7 +12,7 @@ import { type actors, type Pose } from "./actors";
 import { type havoc, SPARK } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
-import { notice } from "./ui";
+import { notice } from "./core/dom";
 import { playSlot } from "./sound";
 import { type frequencyRing } from "./parry";
 import { type bossCutsceneDirector } from "./boss";

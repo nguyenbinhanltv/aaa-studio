@@ -1,11 +1,9 @@
 import * as T from "three";
-import { theme } from "./theme";
 import { playSlot } from "./sound";
-export const $ = (id: string) => document.getElementById(id)!;
+import { $, note } from "./core/dom";
+import { cooldowns, type Key } from "./fightstate";
 const svg = (path: string) =>
   '<svg viewBox="0 0 48 48"><path d="' + path + '"/></svg>';
-export const cooldowns = { Shift: 0.64, Q: 9, E: 4, F: 1, R: 18 };
-export type Key = keyof typeof cooldowns;
 const icons = [
   "M5 17H23L15 26H7M12 11H28L23 17M9 35L32 10L28 23L43 18L19 40L24 29Z",
   "M6 8L17 16L24 12L31 16L42 8L38 26L31 36L24 41L17 36L10 26ZM7 11L14 23L20 26L15 28L11 26M41 11L34 23L28 26L33 28L37 26M24 17L28 21L24 29L20 21Z M21 34L24 37L27 34",
@@ -26,12 +24,7 @@ export function bind(fn: (key: Key) => void) {
   buttons.forEach((b) => (b.el.onclick = () => fn(b.key)));
 }
 const v = new T.Vector3();
-let msg = 0,
-  shown = "";
-export function notice(s: string) {
-  $("notice").textContent = s;
-  msg = 1.1;
-}
+let shown = "";
 // Advance both fills on the HUD clock. The delayed layer remains on the same
 // compositor surface when the first hit lands or a gauge refills.
 const gauges = ["life", "vib", "hpFill", "chargeFill"].map((id, i) => {
@@ -103,9 +96,9 @@ export function draw(
   warning: string,
   aero?:{energy:number,ready:boolean,context:boolean},
 ) {
-  msg -= dt;
+  note.left -= dt;
   // Only touch styles that actually changed: every write invalidates the HUD.
-  const fade = Math.min(1, Math.max(msg * 3, 0)).toFixed(2);
+  const fade = Math.min(1, Math.max(note.left * 3, 0)).toFixed(2);
   if (fade !== shown) $("notice").style.opacity = shown = fade;
   project("target", 2.75, enemy, camera, locked);
   project("lock", 1.43, enemy, camera, locked);
@@ -138,8 +131,4 @@ export function draw(
       "conic-gradient(#060711d9 " + f * 360 + "deg, transparent 0)";
     b.mask.textContent = label;
   }
-}
-export function colors() {
-  $("theme").querySelector("span")!.textContent = theme.name;
-  $("hud").style.setProperty("--accent", theme.core);
 }

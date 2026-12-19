@@ -1,7 +1,10 @@
 // The fight's shared state: the `S` object that src/main.ts start() owns and the modules split out of
 // it (src/skills.ts, src/combat.ts) read and write. Fields are the former `let` variables of start().
 import type { Pose } from "./actors";
-import type { Key } from "./ui";
+
+/** Seconds each skill key waits after use (Studio v2 G8: from src/ui.ts). */
+export const cooldowns = { Shift: 0.64, Q: 9, E: 4, F: 1, R: 18 };
+export type Key = keyof typeof cooldowns;
 
 /** A press the fight acts on: an attack or a skill key. */
 export type Action = "attack" | Key;
