@@ -1,0 +1,105 @@
+// Browser client for the VRM workshop API mounted by tools/vite-vrm.ts.
+
+export class VrmError extends Error {
+  code: string;
+  status: number;
+  constructor(code: string, message: string, status = 0) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface VrmStatus {
+  ready: boolean;
+  kit: string;
+  data: string;
+}
+
+export interface CharacterSummary {
+  id: string;
+  name: string;
+  step: string;
+  finished: boolean;
+  updatedAt: string;
+  thumb?: { kind: string; url: string | null };
+  job?: { id: string; kind: string; stage: string; progress?: number } | null;
+  error?: string;
+}
+
+export interface CharacterDetail extends CharacterSummary {
+  files?: { source: string | null; vrm: string | null; expressions?: string | null };
+  info?: Record<string, string>;
+  gazeScale?: number;
+  expressions?: string | null;
+  integrated?: boolean;
+}
+
+export interface EarlyView {
+  id: string;
+  source: { url: string; width: number | null; height: number | null } | null;
+  features: string;
+  images: Record<string, { url: string; width: number; height: number; id: string } | null>;
+  assembled: { role: string; url: string }[];
+  placements: Record<string, unknown>;
+  proportion?: { headScale: number; bodyScale: number; headOff: { x: number; y: number; z: number }; bodyOff: { x: number; y: number; z: number } };
+}
+
+const headers = (json = false): HeadersInit => ({
+  "X-Studio": "1",
+  ...(json ? { "Content-Type": "application/json" } : {}),
+});
+
+async function parse(res: Response) {
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string } | string } | null)?.error;
+    const message = typeof err === "object" && err?.message ? err.message : typeof err === "string" ? err : res.statusText;
+    const code = typeof err === "object" && err?.code ? err.code : String(res.status);
+    throw new VrmError(code, message, res.status);
+  }
+  return data;
+}
+
+async function call(method: string, path: string, body?: unknown) {
+  const json = body !== undefined && !(body instanceof Blob) && !(body instanceof ArrayBuffer);
+  const res = await fetch(path, {
+    method,
+    headers: method === "GET" || method === "HEAD" ? undefined : headers(json),
+    body: body === undefined ? undefined : json ? JSON.stringify(body) : (body as BodyInit),
+  });
+  return parse(res);
+}
+
+export const vrmApi = {
+  status: () => call("GET", "/__vrm/status") as Promise<VrmStatus>,
+  settings: () => call("GET", "/api/settings") as Promise<{ language: string; agent: string | null; imageMode: string | null; dataDir: string }>,
+  list: () => call("GET", "/api/characters") as Promise<CharacterSummary[]>,
+  get: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id)) as Promise<CharacterDetail>,
+  create: (name?: string) => call("POST", "/api/characters", name ? { name } : {}) as Promise<CharacterSummary>,
+  rename: (id: string, name: string) => call("PATCH", "/api/characters/" + encodeURIComponent(id), { name }) as Promise<CharacterSummary>,
+  remove: (id: string) => call("DELETE", "/api/characters/" + encodeURIComponent(id)),
+  duplicate: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/duplicate") as Promise<CharacterSummary>,
+  early: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id) + "/early") as Promise<EarlyView>,
+  patchEarly: (id: string, patch: Record<string, unknown>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/early", patch),
+  putSource: (id: string, file: Blob) =>
+    fetch("/api/characters/" + encodeURIComponent(id) + "/early/source", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
+  motions: () => call("GET", "/api/motions") as Promise<{ id: string; name: string; url: string }[]>,
+  previewRequest: (characterId: string, kind: string, input: Record<string, unknown> = {}) =>
+    call("POST", "/api/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
+  request: (characterId: string, kind: string, input: Record<string, unknown> = {}, id?: string, text?: string) =>
+    call("POST", "/api/requests", { characterId, kind, input, id, text }) as Promise<{ request: { id: string }; text: string }>,
+  currentRequest: () => call("GET", "/api/requests/current"),
+  cancel: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/cancel", {}),
+  finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
+  review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
+  patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info),
+  exportVrm: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.vrm",
+  exportKit: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.charakit",
+};

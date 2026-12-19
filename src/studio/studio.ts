@@ -31,6 +31,7 @@ import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
 import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
+import "./vrm/vrm.css";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
