@@ -522,17 +522,32 @@ export function studioVfx(host: VfxHost) {
       /** The room canvas's pixels now: a hash, mean and near-white share of display values, and the GL error. */
       probe,
       /** The picture on screen against an image (a note's shot), both at 320x180. */
+      /** The room's picture now against an image (a note's JPEG shot): both through the same JPEG encoding (0.85, the
+       *  note's), then compared at 320x180, so only a different picture counts, not the compression. */
       async against(url: string) {
-        const img = new Image();
-        img.src = url;
-        await img.decode();
-        const c = document.createElement("canvas");
-        c.width = 320;
-        c.height = 180;
-        const g = c.getContext("2d", { willReadFrequently: true })!;
-        g.drawImage(img, 0, 0, 320, 180);
-        const theirs = { width: 320, height: 180, data: g.getImageData(0, 0, 320, 180).data };
-        return host.compare(await host.grab(), theirs);
+        const canvas = shell.canvas();
+        if (!canvas) return null;
+        const load = async (src: string) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          return img;
+        };
+        const small = (img: CanvasImageSource) => {
+          const c = document.createElement("canvas");
+          c.width = 320;
+          c.height = 180;
+          const g = c.getContext("2d", { willReadFrequently: true })!;
+          g.drawImage(img, 0, 0, 320, 180);
+          return { width: 320, height: 180, data: g.getImageData(0, 0, 320, 180).data };
+        };
+        const theirs = await load(url);
+        const now = document.createElement("canvas");
+        now.width = theirs.naturalWidth;
+        now.height = theirs.naturalHeight;
+        now.getContext("2d")!.drawImage(canvas, 0, 0, now.width, now.height);
+        const ours = await load(now.toDataURL("image/jpeg", 0.85));
+        return host.compare(small(ours), small(theirs));
       },
     },
   };
