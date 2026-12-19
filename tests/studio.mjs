@@ -410,7 +410,7 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Idle_Graceful', 'a drag attacks')
 
-  // C goes round Rin's palettes; the drawer makes room; the arena comes and goes.
+  // C goes round Rin's palettes; the drawer makes room; the old arena (Studio v2 A1: its button in the arena row) comes and goes.
   const names = new Set()
   for (let i = 0; i < 4; i++) { names.add(await page.textContent('#theme span')); await key('c') }
   assert.equal(names.size, 3, 'palettes: ' + [...names])
@@ -419,10 +419,14 @@ try {
   const aside = await framed()
   assert(aside.mid < mid - 60 && Math.abs(aside.x - aside.mid) < 12, 'an open drawer covers her')
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .st-body')), 'English in Cảnh')
-  await page.click('[data-backdrop="arena"]'); await wait(700)
-  assert(await seen(page, '#abilities'), 'no fight HUD in the arena'); await shot(page, 'arena')
-  await page.click('[data-backdrop="studio"]'); await wait(300)
+  await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
+  assert(await seen(page, '#abilities'), 'no fight HUD in the old arena'); await shot(page, 'arena')
+  assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')
+  await page.click('[data-arena="ink-wash-stage"]'); await wait(300)
+  assert(!(await seen(page, '#abilities')), 'the fight HUD shows on the ink-wash stage')
+  await page.click('[data-arena="neutral-grid"]'); await wait(300)
   assert(!(await seen(page, '#abilities')), 'the fight HUD stays on the bare stage')
+  assert.equal((await state()).backdrop, 'studio', 'the grid is not "studio" in __studio.state()')
   await page.close()
 
   // Narrow and wide: the bar and the tree fit.
