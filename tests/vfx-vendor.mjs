@@ -34,13 +34,14 @@ assert(existsSync(join(root, 'vendor/README.md')), 'vendor/README.md')
 console.log(`98 files, ${total} bytes, every sha256 and MIT notice as in manifest.json`)
 
 // ---- Moved unchanged from the sealed library
-const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor'], { cwd: root, encoding: 'utf8' })
+// Both sides in the pathspec, or git cannot pair the renames (it would show every file as A).
+const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', '.agents/skills/aaa-combat-vfx/assets/library/00gamedevs'], { cwd: root, encoding: 'utf8' })
   .trim()
   .split('\n')
   .filter(Boolean)
 assert(moved.length >= 100, 'vendor/ is not committed yet: ' + moved.length + ' lines')
 const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l))
-assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor shows more than R100')
+assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100')
 console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
 
 // ---- Out of the build
