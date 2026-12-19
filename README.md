@@ -71,7 +71,7 @@ The full rules of each kit are in [docs/characters.md](docs/characters.md).
 - [docs/characters.md](docs/characters.md): kits, bodies and weapons of Rin and Qingxiao
 - [docs/animation.md](docs/animation.md): rigs, clips, events, how to export and how to measure motion
 - [docs/vfx.md](docs/vfx.md): effect systems and how to add an effect
-- [docs/audio.md](docs/audio.md): synthesized effects, file music
+- [Hybrid Foley, synthesized effects and listening tests](docs/audio.md)
 - [docs/assets.md](docs/assets.md): what ships, how it is compressed, what must not be compressed
 - [docs/testing.md](docs/testing.md): the test gate, probes, URL switches
 - [docs/studio.md](docs/studio.md): using the Studio and the Phòng tập (Vietnamese)

@@ -1,6 +1,12 @@
 # Audio
 
-Combat effects are synthesized from code. HIYUKI's Studio dialogue uses **VOICEVOX:九州そら** (ノーマル, 16). Iai loads a short mono WAV and triggers the line at frame 128. Hồng Tinh and Ngọc Liệt use two offline mixes with the same speaker. See the [voice recipe and credits](../tools/voice/voicevox/README.md).
+Combat mixes recorded Foley with synthesized layers. HIYUKI's Studio dialogue uses **VOICEVOX:九州そら** (ノーマル, 16). Iai loads a short mono WAV and triggers the line at frame 128. Five Studio sword clips have offline mixes with the same speaker. See the [voice recipe and credits](../tools/voice/voicevox/README.md).
+
+## Recorded Foley
+
+The [CC0 bank](../LICENSES/foley.md) holds 53 mono cuts at 48 kHz in one 2.06 MB WAV. [The mixer](../src/audio/recordings.ts) aligns the apex of a swish with blade movement and the leading edge of a strike with contact. It mixes into the same stereo buffer before playback. The combat render changes 46 of 67 variations and extras. The other sounds retain the synthesis recipe. The audition room includes two delayed metal attacks, blade3 and edge0, that are left out of combat.
+
+Combat and Iai share a cached load. A missing, malformed or timed-out bank (2.2 s) leaves the procedural path active for this page load. No account or network service is needed. The five pre-rendered tracks use [the offline mixer](../tools/hiyuki-twin/studio_foley.py) before dialogue ducking. The current bank contains no ElevenLabs output.
 
 - **Where.** `src/audio/dsp.ts` is the toolkit and `src/audio/sfxSynth.ts` the sounds. `src/audio/sfxSynth.worker.ts` renders them in a worker while the game loads. If a worker cannot start, the engine does the same work in slices. `src/audio/combatAudioEngine.ts` plays them. `src/sound.ts` exposes the game audio calls.
 - **How a sound is built.** Stereo, 48 kHz, in layers: transient, body, tail, sub. Metal, glass and stone are banks of decaying resonators (`modal`) with detuned twins. Air is filtered noise that follows the blade. The guqin is a plucked-string loop with a movable delay. Left and right differ, but fold to mono cleanly.
@@ -16,7 +22,7 @@ python tools/audio/spectro.py
 node tools/audio/check-runtime.mjs <build folder>
 ```
 
-The first writes every sound to `work/audio-preview/` with an `index.html` to play them, and prints length, peak, loudness and left/right correlation. The second draws spectrograms. The third checks in muted Chrome that the worker runs, that no audio file is fetched, and that a played sound reaches the bus and the reverb.
+The first writes every sound to `work/audio-preview/` with an `index.html` to play them, and prints length, peak, loudness and left/right correlation. The second draws spectrograms. The third checks in muted Chrome that the worker runs, that the Foley bank loads once, and that a played sound reaches the bus and the reverb.
 
 Agents verify by measurement; the user judges by ear. The game must stay silent while testing: see [AGENTS.md](../AGENTS.md).
 
@@ -32,19 +38,24 @@ The [design and original measurements](audio-realism-plan.md) use commit `6f0452
 ```powershell
 python tools/hiyuki-twin/mix.py unity --studio
 python tools/hiyuki-twin/mix.py jade --studio
+python tools/hiyuki-twin/studio_foley.py violet moon star
 ```
 
 ### Repeatable checks
 
 ```powershell
 node tests/audio-clock.mjs
+node tests/audio-foley.mjs
 node tools/audio/compare.mjs
+node tools/audio/foley-lab.mjs
 node tools/audio/bench.mjs
 ```
 
-The comparison tool uses muted headless Chrome, OfflineAudioContext and FFmpeg. Open the generated index.html under work/audio-plan/compare. Six blind pairs share the same attack variants and replay levels matched over three repetitions. The page also plays untrimmed mixes and dry layers. The seventh pair, 6-old-match.wav and 6-new-match.wav, is a 30-second stress scene with 20 steps and 12 swings per fighter. The JSON log includes actual scheduling times, variants, rates and gains. The benchmark alternates five renders per revision, including IR synthesis time and excluding IR memory.
+Open the generated work/hybrid/index.html to audition, favorite and export the 53 cuts. Its A/B link opens work/hybrid/compare/index.html. The comparison uses muted headless Chrome, OfflineAudioContext and FFmpeg. Six blind pairs share the same attack variants and replay levels matched over three repetitions. The page also plays untrimmed mixes and dry layers. The seventh pair, 6-old-match.wav and 6-new-match.wav, is a 30-second stress scene with 20 steps and 12 swings per fighter. The JSON log includes actual scheduling times, variants, rates and gains. The benchmark alternates five renders per revision, including IR synthesis time and excluding IR memory.
 
-### Results from the implementation run
+Both tools default to the procedural revision `62b02b3`. For a future comparison against the recorded baseline, pass `9f58e6b` as the first argument. The reference loader reads its own bank and index from Git. Pass a separate output directory as the second argument to compare.mjs to preserve the original A/B page. In the first hybrid render the six full mixes peaked at or below −9.5 dBTP. Iai effects measured −19.1 LUFS and −1.6 dBTP. The bank adds memory beyond the unchanged stereo buffer sizes below.
+
+### Historical results before recorded Foley
 
 | Check | Before | After |
 |---|---:|---:|
