@@ -3,7 +3,9 @@
 // Plan: STUDIO_PLAN.md, loop 2.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
 
 /** One frame of the main scene pass. */
 interface Sample {
@@ -145,39 +147,23 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   }
 
   // ---- Drawer ----------------------------------------------------------------
-  const head = document.createElement("div");
-  head.className = "chips";
-  const now = document.createElement("dl");
-  now.className = "lab-now";
-  const table = document.createElement("table");
-  table.className = "lab-table";
-  const foot = document.createElement("p");
-  foot.className = "st-soon";
-  foot.textContent = "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.";
-  const scroll = document.createElement("div");
-  scroll.className = "lab-scroll";
-  scroll.append(table);
-  pane.append(head, now, scroll, foot);
+  const head = h("div", { class: "chips" });
+  const now = h("dl", { class: "lab-now" });
+  const table = h("table", { class: "lab-table" });
+  const foot = h("p", { class: "st-soon" }, "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
+  pane.append(head, now, h("div", { class: "lab-scroll" }, table), foot);
   /** A button in the drawer's head, as a command (Studio v2 L1). */
-  const button = (id: string, text: string, title: string, act: () => void) => {
+  const add = (id: string, text: string, title: string, act: () => void) => {
     commands.add({ id, title, group: "Hiệu năng", run: act });
-    const b = bind(document.createElement("button"), id);
-    b.textContent = text;
-    b.title = title;
+    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
     return b;
   };
-  let shown = "";
   function draw() {
     table.replaceChildren();
     if (!costs.length) return;
     const row = (cells: (string | number)[], th = false) => {
-      const tr = document.createElement("tr");
-      for (const c of cells) {
-        const td = document.createElement(th ? "th" : "td");
-        td.textContent = String(c);
-        tr.append(td);
-      }
+      const tr = h("tr", null, cells.map((c) => h(th ? "th" : "td", null, String(c))));
       table.append(tr);
       return tr;
     };
@@ -189,6 +175,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
       tr.title = `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${c.calls.mean}`;
     }
   }
+  let shown = "";
   // Live numbers four times a second, and only into an open drawer (DOM writes cost the HUD, docs/architecture.md).
   setInterval(() => {
     if (!pane.checkVisibility()) return;
@@ -206,11 +193,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
       ["Hình học", l.geometries],
       ["Texture", l.textures],
     ]) {
-      const dt = document.createElement("dt"),
-        dd = document.createElement("dd");
-      dt.textContent = String(k);
-      dd.textContent = String(v);
-      now.append(dt, dd);
+      now.append(h("dt", null, String(k)), h("dd", null, String(v)));
     }
   }, 250);
 
@@ -230,7 +213,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     get busy() {
       return !!run;
     },
-    button,
+    button: add,
     clear() {
       costs.length = 0;
       draw();
@@ -238,9 +221,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     /** The records as a JSON file. */
     save() {
       const blob = new Blob([JSON.stringify({ written: new Date().toISOString(), costs }, null, 1)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "studio-cost.json";
+      const a = h("a", { href: URL.createObjectURL(blob), download: "studio-cost.json" });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
