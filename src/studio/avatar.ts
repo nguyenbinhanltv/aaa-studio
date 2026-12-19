@@ -9,6 +9,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Clip } from "./timeline";
+import { katanaSkill, KATANA_CLIP } from "./hiyuki-katana";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
 const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
@@ -48,6 +49,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let katanaProp: T.Object3D | null = null;
   let hipBone: T.Object3D | null = null;
   let gripBone: T.Object3D | null = null;
+  let sceneModel: T.Object3D | null = null;
+  // The katana skill's dummy, effects and sound (src/studio/hiyuki-katana), built the first time its clip plays.
+  let skill: ReturnType<typeof katanaSkill> | null = null;
+  const wideRest = size.wide;
   const actions = new Map<string, { action: T.AnimationAction; dur: number; loop: boolean; start: T.Vector3 }>();
   let playing = "";
   let inPlace = true;
@@ -79,6 +84,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         });
         // She faces Blender's -Y, which the glTF export turns into +Z.
         body.add(model);
+        sceneModel = model;
         hips = model.getObjectByName("hips") ?? null;
         headBone = model.getObjectByName("head") ?? null;
         mixer = new T.AnimationMixer(model);
@@ -136,15 +142,25 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     // The katana is drawn for the sword clips and sheathed for the rest; both sockets share the grip space.
     const socket = HAND.has(name) ? gripBone : hipBone;
     if (katanaProp && socket && katanaProp.parent !== socket) socket.add(katanaProp);
+    // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
+    const skilled = name === KATANA_CLIP;
+    if (skilled && !skill && mixer && hips && gripBone && sceneModel)
+      skill = katanaSkill({ mixer, action: a.action, model: sceneModel, grip: gripBone, hips, body, duration: a.dur });
+    skill?.show(skilled);
+    floor.scale.setScalar(skilled ? 3.2 : 1);
+    size.wide = skilled ? 7.5 : wideRest;
     a.action.reset().play();
     playing = name;
     mixer?.update(0);
     hold();
+    if (skilled) skill?.update(0, false);
     return true;
   }
   /** "Tại chỗ": keep the hips over her spot (the walk travels 1.5 m a loop). */
   function hold() {
     body.position.set(0, 0, 0);
+    // The skill travels 3.4 m and its effects stand round the dummy: she keeps her root motion, centred on the action.
+    if (skill && playing === KATANA_CLIP) return void body.position.copy(skill.shift);
     const a = actions.get(playing);
     if (!inPlace || !hips || !a) return;
     holder.updateMatrixWorld(true);
@@ -196,6 +212,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       a.action.time = Math.max(0, Math.min(t, a.dur));
       mixer.update(0);
       hold();
+      if (playing === KATANA_CLIP) skill?.update(a.action.time, false);
     },
     inPlace(on: boolean) {
       inPlace = on;
@@ -205,9 +222,11 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if (!holder.visible || !mixer) return;
       mixer.update(dt);
       hold();
+      if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true);
     },
     /** Top of the full shot above her feet: cheer raises both hands over her head, the katana skill the sword. */
     top(): number {
+      if (playing === KATANA_CLIP) return 3.4;
       if (HAND.has(playing)) return 2.4;
       return playing === "cheer" ? 2.12 : size.tall + 0.05;
     },
