@@ -14,3 +14,12 @@ The check runs an MCP client and server over stdio and tests discovery and rejec
 Use the [project configuration example](../../../docs/aivisspeech-mcp-plan.md) with absolute paths for this machine. Verify with `codex mcp get aivis_local` and open a new Codex session to discover the tools. Use `engine_status`, then `list_voices` to resolve the current style IDs. For `render_take` the frame interval is inclusive at 30 fps. The active interval uses a −40 dB threshold relative to sample peak and is a timing estimate. Preserve pre-roll when aligning the first active sample. A new take never replaces an earlier take.
 
 Remove only the local `[mcp_servers.aivis_local]` table to disable the bridge. The editor remains independent.
+
+HIYUKI uses Kohaku ノーマル (1878365376) for 「凍れ。」 in the offline iai preview. Keep the selected WAV and JSON in `work/voice/hiyuki/ue_katana_iai/freeze/`. Rebuild the 48 kHz mix with FFmpeg on PATH. Both commands accept the same optional output directory.
+
+```powershell
+node tools/audio/hiyuki-katana.mjs
+node tools/voice/aivis/mix-hiyuki.mjs
+```
+
+The mix script reads the saved take and the rendered SFX. It records the sample offset and level in `kohaku.json`. No engine or audio device is required during mixing.
