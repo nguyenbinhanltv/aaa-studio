@@ -6,6 +6,8 @@ import { commands, type CommandInfo } from "./ui/commands";
 /** Panels by id: `tab:<drawer>` ("tab:VFX"), `dock:<Lab section>` ("dock:Hiệu năng"); a bare name finds either.
  *  `ws:<id>` and `panel:<id>` come with the workspaces of L4. */
 export interface StudioUi {
+  /** The component kit page (Studio v2 L3a), loaded on first call. */
+  kit(): Promise<unknown>;
   show(id: string): Promise<void>;
   /** Open it, or close it when it is open. */
   toggle(id: string): Promise<void>;

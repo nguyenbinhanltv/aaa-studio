@@ -1220,7 +1220,6 @@ export function mount(host: StudioHost) {
       measure,
       charakuru: tool,
       practice: practiceApi,
-      ui: { kit: () => import("./ui/kit").then((m) => m.kit()) }, // L3a: the component kit page, its own chunk; L1 adds show/list
       lens: host.movie.lens,
       tip: host.tip,
       view: () => ({
@@ -1238,6 +1237,7 @@ export function mount(host: StudioHost) {
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
       }),
     }, {
+      kit: () => import("./ui/kit").then((m) => m.kit()), // L3a: the component kit page, its own chunk
       show: (id) => commands.run("ui.show", id).then(() => undefined),
       toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
       has: (id) => !!panel(id),
