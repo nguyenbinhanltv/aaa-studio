@@ -1,53 +1,44 @@
-# Studio v2: how the loops are run
+# Running the Studio v2 rounds with background agents
 
-How the loops of `STUDIO_PLAN_V2.md` were run on 2026-12-19, so another machine or account can carry on the same way.
-Where things stand is in `SESSION-STATE.md` section 2; each loop's record is in `STUDIO_LOOP_LOG.md`.
+How the rounds of `STUDIO_PLAN_V2.md` are run: one background agent per round, each in its own worktree, merged in batches behind one full gate. Rewritten on 2026-12-19 on the macOS machine from `SESSION-STATE.md` and section 4 of the plan; the first version stayed on the Windows machine and was never committed.
 
-## The main session
+## The loop
 
-- Starts background agents, one per loop, each in its own git worktree under `.claude/worktrees/` on a branch
-  `studio-v2-<loop>`. At most 4–5 agents at a time: the machine hung with 6.
-- Hands each agent the rules below plus its loop's name. Two agents never edit the same files; a loop waits for the
-  loops it depends on to be in `main` (see the plan's dependency notes).
-- Merges finished branches in batches with `bash tools/studio/merge-batch.sh <branch>...`. The script merges with
-  `--no-ff`, resolves `STUDIO_LOOP_LOG.md` by keeping both entries, and stops on any other conflict. If a branch
-  conflicts, abort the merge and send the agent back to merge `main` itself.
-- After a batch: `npx tsc --noEmit`, `node tools/test/deadcode.mjs`, `node tools/test/docs.mjs`, then one full gate:
-  `LOCK_NAME=studio-loops bash tools/test/locked.sh bash tools/test/suite.sh batch<N>` (log in `work/logs/`).
-  Green: log the batch in `STUDIO_LOOP_LOG.md` and commit. Red: rerun the failing test alone to tell a flake from a
-  fault, then fix or send it back to the agent.
-- The user allowed merging into `main` without asking once the gate is green.
-- Do not edit `src/` or the gate's tests while a gate runs: the dev-server tests read the live tree.
-- G7, G8 and G10 (splitting `src/main.ts`, moving files) only run in a quiet window the user names.
-- Removing a worktree: first list its links (`powershell -NoProfile -Command "Get-ChildItem -Force <path> | ? Attributes -match ReparsePoint"`)
-  and remove each with `cmd //c rmdir <link>`. `git worktree remove --force` follows junctions and deletes what they
-  point to in the main checkout.
-- The remote `origin` is the GitHub repo. Auto mode refuses `git push … main`; the user pushes.
+The main session does this; the agents do not.
+
+1. **Pick rounds.** A round opens only when every round it builds on is in main, and no two open rounds edit the same file. The order is in `SESSION-STATE.md` section 2; each round's section in the plan names its files ("File chính") and section 4 of the plan names the one owner of each shared file. At most four agents at a time (the Windows machine hung with six).
+2. **One worktree per round:** `bash tools/studio/worktree.sh add <round>` makes `.claude/worktrees/<round>` on branch `studio-v2-<round>`, cut from main, with links to the main checkout's `node_modules` and `work` and copies of the models that are outside git. A session the desktop app starts gets its worktree from the app: its first command there is `bash tools/studio/worktree.sh link`, which adds the same links and models.
+3. **Brief the agent** with the rules below and the name of its round. Nothing else: the plan holds the rest.
+4. **When the agents report,** read each branch's diff and gate log before trusting the report.
+5. **Merge the batch:** `bash tools/studio/merge-batch.sh <name> <branch>...` merges the branches into a batch branch, runs one full gate on it, and moves main only on green. The user allows the merge into main without asking when the gate is green (2026-12-19).
+6. **Log the batch** in `STUDIO_LOOP_LOG.md`: each round's entry as its agent wrote it, then the batch entry (branches merged, gate name and result, incidents).
+7. **Clean up:** `bash tools/studio/worktree.sh remove <round>`, then `git branch -d studio-v2-<round>`.
+
+Standing limits:
+
+- **Nobody edits `src/` in the main checkout while a gate runs there.** The dev-server tests read `src/` as it is on disk.
+- **One gate at a time.** Every gate and every browser test runs under `tools/test/locked.sh`, and every worktree shares the one lock file through its `work` link.
+- **G7 and G8 carve `src/main.ts`; G10 moves files.** G7 then G8, one after the other. On the macOS machine the user lets them run beside rounds that do not edit `src/main.ts` (2026-12-19), so no other open round touches that file meanwhile, and a round that needs a line there waits for G8 or says so in its report. G10 runs alone, last, with no other round open. Before G7, run `node tools/studio/main-inventory.mjs` again and take golden frames with `tools/studio/golden.mjs` on the build before; each of the three ends with a full gate and a comparison of the golden frames before and after.
+- **Round sessions never push.** The main session pushes local main to the branch `studio-v2` on `origin`, which has a pull request into main; the user merges it (user, 2026-12-20). The user's permission settings deny the main session a push to the `main` branch and any forced push.
+
+## A machine without the files outside git
+
+A clone has no `work/`, no `assets/`, no `tools/blender/out/` and none of the models of 5 MB or more.
+
+- **The three models** come from their pipeline ([assets.md](assets.md)) or, with the user's word, from git history: the copies last committed at `9947b1c^`, then `node tools/glb-meshopt-lossless.mjs` on `src/rin04/Rin04.glb` and `node tools/glb-tiny-images.mjs` on Qingxiao's old rig. `node tools/test/docs.mjs` checks their clip and triangle counts.
+- **`tests/team.mjs`** reads `tools/blender/out/qingxiao-anim.glb`, which only Blender writes. Without it the test stops at its first lines. `DIST=work/<name> node tools/studio/team-noraw.mjs` runs every other check of that test, and a gate whose only failure is `tests/team.mjs` then counts as green (user, 2026-12-19). `tools/studio/merge-batch.sh` does this by itself.
+- **The tags** `vfx-library-frozen` and `game-final` are not on `origin` unless someone pushed them. `tests/vfxlib.mjs` and `tests/vfx-vendor.mjs` need the first one; `SESSION-STATE.md` records both commits.
 
 ## Rules handed to each agent
 
-1. You are in your own worktree cut from `main`. First `git branch -m studio-v2-<loop>`.
-2. Setup: link `node_modules` and `work` to the main checkout (`cmd //c mklink /J node_modules <main>\node_modules`, same
-   for `work`; remove an untracked `work` folder first). Copy, not link, the large ignored files the build needs: list them
-   with `git -C <main> ls-files --others --ignored --exclude-standard | grep -iE '\.(glb|ogg|png|jpg|webp|ktx2)$'`, skipping
-   `work/`, `node_modules/`, `.claude/`.
-3. Read your loop's section of `STUDIO_PLAN_V2.md`, its sections 3 and 4 ("Quy tắc cho mọi vòng", "File dùng chung"),
-   `AGENTS.md`, `SESSION-STATE.md`, `docs/studio.md` and the tail of `STUDIO_LOOP_LOG.md` (entry: files changed, legacy
-   debt left, verification commands with results, status).
-4. Keep each file's line endings. CRLF files include `src/main.ts`, `src/studio/studio.ts`, `src/studio/timeline.ts`,
-   `vite.config.ts`, `index.html`, `SESSION-STATE.md`. Git Bash `sed -i` and Python `write_text` turn CRLF into LF; repair
-   with `perl -pi -e 's/\r?\n/\r\n/'`.
-5. Never touch `public/`, `notes/studio/*`, `tests/fixtures/*`. No paid generation services. Do not force-add GLBs.
-6. Browser tests run headless with `--mute-audio`, always inside the shared lock because ports are fixed:
-   `LOCK_NAME=<branch> bash tools/test/locked.sh <cmd>`. Build only into `work/<name>`, never `dist/`.
-7. Do not run the full gate (batch gates). Verify with tsc, deadcode, docs, a build into `work/<branch-short>`, and your
-   loop's own tests plus the tests your change touches, each inside the lock.
-8. Commit on your branch only; append your own `STUDIO_LOOP_LOG.md` entry. Do not merge into `main`, do not push. Keep
-   edits to shared files (`src/studio/studio.ts`, `src/main.ts`, `tools/test/suite.sh`, `docs/testing.md`,
-   `docs/studio.md`) small and local.
-9. Before your report: `git merge main`, resolve keeping both sides, keep CRLF files CRLF, rerun your checks on the merged
-   tree.
-10. At the end remove the links with `cmd //c rmdir node_modules` and `cmd //c rmdir work` (never `rm -rf` them), close
-    every browser and server you started.
-11. Report in under 250 words: worktree, branch, commits, results with numbers, what you deferred and why, expected
-    merge conflicts.
+Give the agent these rules and the name of its round, for example "L5".
+
+1. **Read first:** `AGENTS.md`; `SESSION-STATE.md`; in `STUDIO_PLAN_V2.md` section 4 ("Quy tắc cho mọi vòng" and "File dùng chung, mỗi file một chủ"), your round's own section, and the "Thiết kế" part of the chapter it sits in; in `STUDIO_LOOP_LOG.md` the entries of the rounds yours builds on.
+2. **Stay in your worktree,** on branch `studio-v2-<round>`. If it has no `node_modules`, run `bash tools/studio/worktree.sh link` in it first. Do not switch branch, do not touch the main checkout or another worktree, do not push. `node_modules` and `work` there are links into the main checkout: never delete them or what they point to.
+3. **Do the round and no more.** "Việc làm" is the work and "Đạt khi" is the bar. Edit the round's "File chính" and what that work forces; a shared file belongs to the round the table in section 4 names, and you change only your own part of it. Add your test to `tools/test/suite.sh` as one line. Where the plan gives line numbers, find the code by what it does: the numbers date from before later rounds.
+4. **Small commits that compile.** Each one passes `npx tsc --noEmit`, `node tools/test/deadcode.mjs`, `node tools/test/docs.mjs` and the round's own check. Add files by path, never with `git add -A`. Keep each file's line endings (`git ls-files --eol <file>`: several are CRLF or mixed). A new file under `src/` goes in with the commit that first uses it, or `deadcode.mjs` fails.
+5. **Test silent and under the lock.** Every `chromium.launch` is headless with `--mute-audio`. Anything that opens a browser or measures runs as `LOCK_NAME=<round> bash tools/test/locked.sh <command>`: the tests use fixed ports, and a busy machine spoils the frame times. Build into `work/<round>`, never into `dist/`. Stop every server and close every page you opened.
+6. **Ask before these, by stopping and reporting:** writing or deleting under `public/`; any paid service; deleting something the plan does not name; a file another open round owns; a bar in "Đạt khi" that cannot be met as written.
+7. **Before you report:** `git merge main` into your branch and resolve; then one full gate, `LOCK_NAME=<round> bash tools/test/locked.sh bash tools/test/suite.sh <round>`. Frame times are recorded and compared, not gated. If `tests/team.mjs` is the only failure and `tools/blender/out/qingxiao-anim.glb` is absent, run `LOCK_NAME=<round> bash tools/test/locked.sh env DIST=work/<round> node tools/studio/team-noraw.mjs` and report both results.
+8. **Do not edit `STUDIO_LOOP_LOG.md` or `SESSION-STATE.md`.** Two branches adding to the end of one file collide. Put your log entry in your report instead, in the form of the entries already there: files changed, numbers, legacy debt left, what was verified with the commands and their results, status.
+9. **Report** the branch and its last commit, the commits you made, the gate's result with the path of its log, anything in "Đạt khi" you did not reach or could not check, and the log entry. Say plainly what failed; a red result with its output is worth more than a green claim.

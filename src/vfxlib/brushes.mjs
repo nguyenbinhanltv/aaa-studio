@@ -1,5 +1,5 @@
 import * as T from "three";
-import { random } from "../../../../../src/vfxlib/textures.mjs";
+import { random } from "./textures.mjs";
 
 // The 1024 x 256 design space maps left to tail and right to tip.
 const paths = {

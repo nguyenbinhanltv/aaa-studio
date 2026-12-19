@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
-import { drawers, section, show } from './studio-page.mjs'
+import { closeLayers, drawers, section, show } from './studio-page.mjs'
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 
@@ -55,7 +55,7 @@ const contrast = (page) =>
 
 export async function tokens({ open, outDir }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, examples: [] }
-  for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css']) report.css[f] = cssDebt(f)
+  for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css', 'src/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
   await page.addScriptTag({ path: AXE })
@@ -86,8 +86,9 @@ export async function tokens({ open, outDir }) {
     await page.waitForTimeout(500)
     const states = [['closed', null], ...names.filter((n) => n !== 'Lab').map((n) => [n, () => show(page, n)]), ...labs.map((n) => ['Lab · ' + n, () => section(page, n)])]
     for (const [label, go] of states) {
+      // One floating layer at a time (L4: Cảnh and Âm thanh hang over the viewport and stay until closed).
+      await closeLayers(page)
       if (go) await go()
-      else await page.evaluate(() => document.querySelector('#studio .st-tabs .on')?.click())
       await page.waitForTimeout(150)
       // Lists start at the top, as a person opening the drawer sees them (a sticky group head over a scrolled row
       // is an overlap axe cannot resolve).
@@ -106,7 +107,7 @@ export async function tokens({ open, outDir }) {
       for (const x of [...c.violations, ...c.incomplete]) if (report.examples.length < 40 && !report.examples.includes(x)) report.examples.push(x)
     }
   }
-  await page.evaluate(() => document.querySelector('#studio .st-tabs .on')?.click())
+  await closeLayers(page)
   await page.evaluate(() => window.__studio.backdrop('studio'))
   report.minFont = [minFont.min, minFont.minAt]
   report.shouty = [...shouty]

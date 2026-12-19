@@ -16,7 +16,7 @@ const SECTIONS: [string, [string, string][]][] = [
       ["[ ] hoặc , .", "Lùi hoặc tới 10 frame"],
       ["Home End", "Frame đầu, frame cuối"],
       ["PageUp PageDown", "Clip trước, clip sau"],
-      ["Cây bên trái", "Chọn nhân vật, boss, cutscene, vũ khí (không còn phím số)"],
+      ["Danh mục bên trái", "Chọn nhân vật, boss, cutscene, vũ khí (không còn phím số)"],
       ["C", "Đổi bảng màu của Rin"],
       ["M", "Tắt hoặc bật tiếng"],
     ],
@@ -24,12 +24,21 @@ const SECTIONS: [string, [string, string][]][] = [
   [
     "Diễn chiêu",
     [
-      ["Ngăn VFX", "Bấm tên chiêu: hồi chiêu và năng lượng đã nạp sẵn"],
+      ["Kỹ năng VFX", "Alt + 3, rồi bấm tên chiêu trong danh mục: hồi chiêu và năng lượng đã nạp sẵn"],
       ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
-      ["Cutscene", "Chọn cảnh trong cây bên trái; kéo thanh thời gian để tua"],
-      ["Phòng tập", "Ngăn Cảnh: phím đánh và chuột cho trận đấu (E Q F Shift, R là chiêu cuối, WASD); ngoài Phòng tập các phím này không làm gì; Esc để trả lại"],
-      ["Ngăn Tham khảo", "Nạp video gốc: chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
-      ["Lab · Số đo", "Thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
+      ["Cutscene", "Chọn cảnh trong danh mục; kéo thanh thời gian để tua"],
+      ["Phòng tập", "Alt + 5, rồi nút Điều khiển trực tiếp: phím đánh và chuột cho trận đấu (E Q F Shift, R là chiêu cuối, WASD); ngoài Phòng tập các phím này không làm gì; Esc để trả lại"],
+      ["Tab Tham khảo", "Ở bảng Thuộc tính: nạp video gốc, chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
+      ["Tab Số đo", "Ở bảng dưới: thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
+    ],
+  ],
+  [
+    "Bố cục",
+    [
+      ["Alt + 1 … 5", "Không gian làm việc: Nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện VFX, Phòng tập"],
+      ["F6, Shift + F6", "Sang vùng kế, vùng trước"],
+      ["Ctrl + \\", "Ẩn hoặc hiện mọi bảng"],
+      ["Kéo mép bảng", "Đổi cỡ bảng; khi mép đang được chọn, phím mũi tên dịch 8 px"],
     ],
   ],
   [
@@ -51,8 +60,8 @@ const SECTIONS: [string, [string, string][]][] = [
   [
     "Đóng",
     [
-      ["Esc", "Đóng hướng dẫn, ghi chú hoặc ngăn đang mở; không còn gì thì về khung hình"],
-      ["↑ ↓ ← →", "Trong cây, danh sách và hàng ngăn: sang dòng khác"],
+      ["Esc", "Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh); không còn gì thì về khung hình"],
+      ["↑ ↓ ← →", "Trong cây, danh sách và hàng tab: sang dòng khác"],
       ["? hoặc H", "Mở hoặc đóng hướng dẫn này"],
     ],
   ],

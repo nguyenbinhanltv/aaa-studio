@@ -40,6 +40,9 @@ export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "s
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
+  /** The part of the window the picture is cut to (the shell's viewport cell: until Studio v2 L9 the canvas also
+   *  lies under the panels), or null for the whole canvas. */
+  frame?(): DOMRect | null;
   /** Where the studio is now. */
   where(): Where;
   /** Stop (or restart) time while a note is written. */
@@ -93,17 +96,27 @@ export function whereText(n: Partial<Note>) {
     .join(" · ");
 }
 
-/** The frame on screen, as a canvas no wider than 1280 px. */
-function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+/** The frame on screen, cut to `part` of the window when given, as a canvas no wider than 1280 px. */
+function grab(canvas: HTMLCanvasElement, part: DOMRect | null): Promise<HTMLCanvasElement> {
   // Read the WebGL canvas inside a frame callback: the game has drawn this
   // frame already and the browser has not yet cleared it.
   return new Promise((done) =>
     requestAnimationFrame(() => {
-      const scale = Math.min(1, 1280 / canvas.width),
+      // The part in the canvas's own pixels (its drawing buffer is not the size of its box).
+      const b = canvas.getBoundingClientRect(),
+        kx = canvas.width / (b.width || 1),
+        ky = canvas.height / (b.height || 1);
+      const x0 = part ? Math.max(0, Math.round((part.left - b.left) * kx)) : 0,
+        y0 = part ? Math.max(0, Math.round((part.top - b.top) * ky)) : 0,
+        x1 = part ? Math.min(canvas.width, Math.round((part.right - b.left) * kx)) : canvas.width,
+        y1 = part ? Math.min(canvas.height, Math.round((part.bottom - b.top) * ky)) : canvas.height;
+      // A part that misses the canvas: all of it.
+      const [sx, sy, sw, sh] = x1 - x0 > 1 && y1 - y0 > 1 ? [x0, y0, x1 - x0, y1 - y0] : [0, 0, canvas.width, canvas.height];
+      const scale = Math.min(1, 1280 / sw),
         c = h("canvas");
-      c.width = Math.round(canvas.width * scale);
-      c.height = Math.round(canvas.height * scale);
-      c.getContext("2d")!.drawImage(canvas, 0, 0, c.width, c.height);
+      c.width = Math.round(sw * scale);
+      c.height = Math.round(sh * scale);
+      c.getContext("2d")!.drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
       done(c);
     }),
   );
@@ -166,7 +179,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     opening = true;
     host.freeze(true);
     const where = host.where(),
-      frame = await grab(host.canvas);
+      frame = await grab(host.canvas, host.frame?.() ?? null);
     opening = false;
     const pic = h("div", { class: "st-note-pic" }),
       ink = h("canvas");

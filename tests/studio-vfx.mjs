@@ -1,6 +1,8 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
-// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor load (default all)
+// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
+// each (V7). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom tour load
+//                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -8,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -329,6 +331,406 @@ try {
     }
     await v(() => window.__studio.vfx.close())
     report.vendor = shelf
+  }
+
+  // ---- The rooms of group A (V7): the steps every room part shares.
+  const canvasCount = () => page.evaluate(() => document.querySelectorAll('canvas').length)
+  /** Open a room held still on its first source; every button of its panel must be a command. */
+  async function enter(id) {
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    await v((id) => window.__studio.vfx.open(id), id)
+    await v(() => window.__studio.tl.stop(true))
+    // One canvas to draw the room on; the small pictures in the room's panel (ink masks, the paint pad) are apart.
+    assert.equal(await v(() => document.querySelectorAll('canvas:not(.vx-roompanel *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
+    assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
+    assert(await page.isVisible('canvas.vx-view'), id + ': the room canvas does not show')
+    const loose = await v(() => [...document.querySelectorAll('#studio .vx-roompanel :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
+    assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    return before
+  }
+  /** Leave the room: one canvas fewer, the main renderer as before, and nothing left on the room's renderer. */
+  async function leave(id, before) {
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    assert.equal(await canvasCount(), before.canvases, id + ': closing the room left a canvas')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, id + ': the main renderer linked programs for the room')
+    const left = await v(() => window.__studio.vfx.left())
+    assert.deepEqual(left, { room: id, geometries: 0, textures: 0 }, id + ': the room left geometries or textures on its renderer')
+    return left
+  }
+  /** The room's picture at a frame (fractions allowed), with an outcome and the layers in `off` switched off. */
+  const shot = (frame, outcome = 'hit', off = []) => v(([frame, outcome, off]) => {
+    const x = window.__studio.vfx
+    for (const l of x.layers()) if (l.on === off.includes(l.id)) x.setLayer(l.id, !l.on)
+    if (x.active().state.outcome !== outcome) x.outcome(outcome)
+    x.seek(frame)
+    const p = x.probe()
+    if (p.glError) throw Error('GL error ' + p.glError)
+    return p
+  }, [frame, outcome, off])
+  /** Play every frame of the active source under each outcome, layers cycling; returns the programs linked meanwhile. */
+  const sweep = (outcomes, step = 2) => v(([outcomes, step]) => {
+    const x = window.__studio.vfx, a = x.active(), ids = x.layers().map((l) => l.id), p0 = x.roomPrograms()
+    for (const o of outcomes) {
+      x.outcome(o)
+      for (let f = 0; f < a.frames; f += o === outcomes[0] ? step : step * 2) {
+        ids.forEach((l, i) => x.setLayer(l, (f / step) % (ids.length + 2) !== i + 1))
+        x.seek(f)
+      }
+    }
+    for (const l of ids) x.setLayer(l, true)
+    x.outcome(outcomes[0])
+    return x.roomPrograms() - p0
+  }, [outcomes, step])
+
+  if (parts.includes('arts')) {
+    // Lục thức: the checks of the library's arts-test.mjs on each of the 14 spells, each a source of its own.
+    const { spells } = await import('../src/vfxlib/arts.mjs')
+    const before = await enter('arts')
+    const src = (await v(() => window.__studio.vfx.sources('all'))).filter((s) => s.id.startsWith('lib:arts:'))
+    assert.deepEqual(src.map((s) => s.id.slice(9)), Object.keys(spells), 'one source per spell')
+    assert(src.every((s) => s.scrub === 'pure' && s.origin === 'library' && s.stage === 'room' && s.outcomes.join() === 'hit,miss,cancel'), 'a spell source is not a pure room source with three outcomes')
+    const rows = []
+    for (const [id, [, , contact, duration, initial]] of Object.entries(spells)) {
+      await v((id) => window.__studio.vfx.pick('lib:arts:' + id), id)
+      const a = await v(() => window.__studio.vfx.active())
+      assert.equal(a.id, 'lib:arts:' + id)
+      assert.equal(a.frames, Math.round(duration * 60))
+      assert(Math.abs(a.state.cancelAt - contact * 0.72 * 60) < 1e-6, id + ': the cancel frame is not 72 % of the contact')
+      const empty = await shot(0)
+      const cancel = await shot(contact * 60, 'cancel')
+      const hit = await shot((contact + 0.04) * 60), miss = await shot((contact + 0.04) * 60, 'miss')
+      const pose = await shot(initial * 60)
+      await shot((contact + 0.04) * 60)
+      const again = await shot(initial * 60)
+      const flat = await shot(initial * 60, 'hit', ['glow'])
+      assert.equal(cancel.hash, empty.hash, id + ': a cancelled cast still shows at its contact')
+      assert.notEqual(hit.hash, miss.hash, id + ': hit and miss look the same')
+      assert.equal(again.hash, pose.hash, id + ': the designed pose differs the second time')
+      assert.notEqual(flat.hash, pose.hash, id + ': the glow layer changes nothing')
+      assert(pose.bright >= 50 && pose.white <= 0.12, id + ': the designed pose is dark or blown out ' + JSON.stringify(pose))
+      const linked = await sweep(['hit', 'miss', 'cancel'])
+      assert.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
+      rows.push([id, pose.bright, +pose.white.toFixed(4)])
+    }
+    say('arts', rows.map((r) => r.join(' ')).join(' · '))
+    // Điểm chạm holds the first frame at or after the contact; a drag orbits, Góc gốc brings the designed view back.
+    await v(() => window.__studio.vfx.pick('lib:arts:fan'))
+    await page.click('#studio [data-cmd="room.contact"]')
+    assert.equal(await v(() => window.__studio.vfx.active().frame), Math.ceil(spells.fan[2] * 60 - 1e-9), 'Điểm chạm')
+    const home = await shot(52)
+    assert.equal(await v(() => window.__studio.vfx.room().state.camera), null)
+    const box = await (await page.$('canvas.vx-view')).boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 30, { steps: 4 })
+    await page.mouse.up()
+    assert.notEqual((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'a drag in the room does not orbit')
+    assert.equal((await v(() => window.__studio.vfx.room().state.camera)).length, 6, 'the orbited view is not in the room state')
+    await page.click('#studio [data-cmd="room.home"]')
+    assert.equal((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
+    report.arts = { spells: rows.length, left: await leave('arts', before) }
+  }
+
+  /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
+  async function stroke(x0, y0, x1, y1) {
+    const pad = page.locator('#studio canvas.vx-pad-canvas')
+    await pad.scrollIntoViewIfNeeded()
+    const b = await pad.boundingBox()
+    await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 5 })
+    await page.mouse.up()
+  }
+  const pad = () => v(() => window.__studio.vfx.pad())
+  const picture = async () => (await v(() => window.__studio.vfx.probe())).hash
+  const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
+  /** The pad's checks shared by the rooms that have one: a stroke, the eraser, undo (five steps), the two sliders,
+   *  reset, PNG out and in. `ink` and `rub` are strokes that change the mask with the ink and with the eraser. */
+  async function padChecks(id, { ink, rub, file }) {
+    const start = await pad(), drawn = await picture()
+    assert.deepEqual([start.steps, start.erasing], [0, false], id + ': the pad does not start clean')
+    assert.equal(await page.isDisabled('#studio [data-cmd="pad.undo"]'), true, id + ': undo is enabled with nothing to undo')
+    await stroke(...ink)
+    const one = await pad(), onePicture = await picture()
+    assert.notEqual(one.hash, start.hash, id + ': a stroke does not change the texture canvas')
+    assert.notEqual(onePicture, drawn, id + ': a stroke does not change the picture')
+    assert.deepEqual([one.steps, one.changes], [1, start.changes + 1])
+    await page.click('#studio [data-cmd="pad.erase"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="pad.erase"]', 'aria-pressed'), 'true')
+    await stroke(...rub)
+    const two = await pad(), twoPicture = await picture()
+    assert(two.erasing && two.hash !== one.hash && two.hash !== start.hash, id + ': the eraser changes nothing')
+    assert.notEqual(twoPicture, onePicture, id + ': erasing does not change the picture')
+    await cmd('pad.erase', false)
+    assert.equal((await pad()).erasing, false)
+    // Undo gives the hash before, of the texture canvas and of the picture.
+    await page.click('#studio [data-cmd="pad.undo"]')
+    assert.deepEqual([(await pad()).hash, await picture()], [one.hash, onePicture], id + ': undo does not give the stroke before back')
+    await page.click('#studio [data-cmd="pad.undo"]')
+    assert.deepEqual([(await pad()).hash, await picture(), (await pad()).steps], [start.hash, drawn, 0], id + ': two undos do not give the original back')
+    assert.equal(await page.isDisabled('#studio [data-cmd="pad.undo"]'), true)
+    // Five steps are kept: after seven strokes, five undos stop at the picture after the second.
+    const after = []
+    for (let i = 0; i < 7; i++) {
+      await stroke(0.1 + i * 0.11, 0.2, 0.14 + i * 0.11, 0.8)
+      after.push((await pad()).hash)
+    }
+    assert.equal(new Set([start.hash, ...after]).size, 8, id + ': seven strokes, fewer than seven changes')
+    assert.equal((await pad()).steps, 5)
+    for (let i = 0; i < 5; i++) await cmd('pad.undo')
+    assert.deepEqual([(await pad()).hash, (await pad()).steps], [after[1], 0], id + ': five undos do not stop at the second stroke')
+    await cmd('pad.undo')
+    assert.equal((await pad()).hash, after[1], id + ': a sixth undo changed the canvas')
+    // The sliders are commands with a value; a thinner or paler stroke is another stroke.
+    await cmd('pad.size', 40)
+    assert.deepEqual([(await pad()).size, await page.inputValue('#studio [data-cmd="pad.size"]')], [40, '40'])
+    await stroke(...ink)
+    const wide = (await pad()).hash
+    await cmd('pad.undo')
+    await cmd('pad.shade', 120)
+    assert.equal((await pad()).shade, 120)
+    await stroke(...ink)
+    assert.notEqual((await pad()).hash, wide, id + ': the shade changes nothing')
+    await cmd('pad.shade', 255)
+    await cmd('pad.size', 17)
+    // Out as a PNG, back to the original, in again: the same canvas and the same picture.
+    const painted = await pad(), paintedPicture = await picture()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#studio [data-cmd="pad.export"]')])
+    assert.equal(download.suggestedFilename(), file)
+    const png = path.join(process.env.STUDIO_NOTES_DIR, file)
+    await download.saveAs(png)
+    await page.click('#studio [data-cmd="pad.reset"]')
+    assert.deepEqual([(await pad()).hash, await picture()], [start.hash, drawn], id + ': reset does not give the original back')
+    await page.setInputFiles('#studio input[data-cmd="pad.import"]', png)
+    await page.waitForFunction((n) => window.__studio.vfx.pad().changes > n, painted.changes + 1, { timeout: 10000 })
+    assert.deepEqual([(await pad()).hash, await picture()], [painted.hash, paintedPicture], id + ': a PNG exported and imported again is another picture')
+    // The import can be undone, and so can the reset.
+    await cmd('pad.undo')
+    assert.equal((await pad()).hash, start.hash)
+    await cmd('pad.undo')
+    assert.equal((await pad()).hash, painted.hash)
+    return { width: start.width, height: start.height, png: fs.statSync(png).size }
+  }
+
+  if (parts.includes('brush')) {
+    // Nét chém: the checks of the library's brush-test.mjs, then the paint pad on the ink shown.
+    const { brushes } = await import('../src/vfxlib/brushes.mjs')
+    const before = await enter('brush')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:brush', 48, 'pure', 'library', 'room', 'hit,miss,cancel'])
+    assert.deepEqual((await v(() => window.__studio.vfx.layers())).map((l) => [l.id, l.on]), [['echo', true], ['glow', true], ['burst', true], ['freeze', true], ['shake', false]])
+    const still = ['shake'] // the lab's default: no camera shake
+    // The four inks draw four swings; the chosen one is lit, named in the room's state and explained.
+    const inks = [], tips = []
+    for (const name of brushes) {
+      await page.click(`#studio [data-cmd="room.brush"][data-brush="${name}"]`)
+      inks.push((await shot(23, 'hit', still)).hash)
+      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.brush"].on')].map((b) => b.dataset.brush)), [name])
+      assert.equal(await v(() => window.__studio.vfx.room().state.brush), name)
+      tips.push(await page.textContent('#studio .vx-roompanel .vx-note'))
+    }
+    assert.equal(new Set(inks).size, 4, 'the four inks do not draw four swings')
+    assert(tips.every(Boolean) && new Set(tips).size === 4, 'an ink has no hint of its own')
+    const thumbs = (cmd) => v((cmd) => [...document.querySelectorAll(`#studio [data-cmd="${cmd}"] canvas`)].map((c) => c.toDataURL()), cmd)
+    assert.equal(new Set(await thumbs('room.brush')).size, 4, 'the ink buttons do not show four masks')
+    assert.equal(new Set(await thumbs('room.tile')).size, 8, 'the eight tiles do not show eight drawings')
+    // A tile holds its impact drawing: a hit with the burst on, whatever was set before; only that tile is lit.
+    await v(() => { window.__studio.vfx.outcome('miss'); window.__studio.vfx.setLayer('burst', false) })
+    const lit = () => v(() => [...document.querySelectorAll('#studio [data-cmd="room.tile"]')].flatMap((b, i) => (b.classList.contains('on') ? [i] : [])))
+    const tiles = []
+    for (let i = 0; i < 8; i++) {
+      await page.locator('#studio [data-cmd="room.tile"]').nth(i).click()
+      const now = await v(() => window.__studio.vfx.active())
+      // The player keeps the frame as seconds times the rate: 31 can come back as 31.000000000000004.
+      assert.deepEqual([+now.frame.toFixed(6), now.state.outcome], [19 + 2 * i, 'hit'], 'tile ' + (i + 1))
+      assert.deepEqual(await lit(), [i], 'tile ' + (i + 1) + ' is not the one lit')
+      tiles.push(await picture())
+    }
+    assert.equal(new Set(tiles).size, 8, 'the eight impact drawings do not give eight pictures')
+    assert.equal(await page.isChecked('#studio .vx-layer[data-layer="burst"] input'), true, 'a tile does not switch the burst layer on')
+    // Hit, miss and cancel differ on the second drawing; a cancelled swing lights no tile.
+    const modes = []
+    for (const m of ['hit', 'miss', 'cancel']) modes.push((await shot(21, m, still)).hash)
+    assert.equal(new Set(modes).size, 3, 'hit, miss and cancel do not give three pictures')
+    assert.deepEqual(await lit(), [])
+    // Each layer changes the picture; the same frame is the same picture again.
+    await page.click('#studio [data-cmd="room.brush"][data-brush="silk"]')
+    const base = await shot(23, 'hit', still)
+    for (const l of ['echo', 'glow', 'burst', 'freeze']) assert.notEqual((await shot(23, 'hit', [...still, l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
+    const calm = await shot(19, 'hit', still)
+    assert.notEqual((await shot(19, 'hit', [])).hash, calm.hash, 'the shake layer changes nothing')
+    assert.equal((await shot(23, 'hit', still)).hash, base.hash, 'frame 23 differs the second time')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the swing is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss', 'cancel'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // The paint pad paints the mask of the ink shown: its canvas is the texture's image.
+    await shot(23, 'hit', still)
+    const silk = (await thumbs('room.brush'))[0]
+    const padReport = await padChecks('brush', { ink: [0.3, 0.12, 0.9, 0.12], rub: [0.2, 0.5, 0.8, 0.5], file: 'net-chem-silk.png' })
+    assert.deepEqual([padReport.width, padReport.height], [1024, 256])
+    assert.notEqual((await thumbs('room.brush'))[0], silk, 'the ink button does not show what was painted')
+    // Each ink keeps its own canvas and undo steps.
+    const kept = await pad()
+    await page.click('#studio [data-cmd="room.brush"][data-brush="quill"]')
+    const other = await pad()
+    assert(other.hash !== kept.hash && other.steps === 0, 'the pad did not move to the other ink')
+    await page.click('#studio [data-cmd="room.brush"][data-brush="silk"]')
+    assert.deepEqual([(await pad()).hash, (await pad()).steps], [kept.hash, kept.steps])
+    // The two sheets of impact drawings go on the pad too: a stroke on one changes its drawings and its tiles.
+    const drawing = (await shot(21, 'hit', still)).hash, pictures = await thumbs('room.tile')
+    await page.click('#studio [data-cmd="room.sheet"][data-sheet="cuts"]')
+    const sheet = await pad()
+    assert.deepEqual([sheet.width, sheet.height, sheet.steps], [1024, 512, 0])
+    await stroke(0.26, 0.05, 0.48, 0.45) // across the second cell of the top row: the drawing frame 21 shows
+    assert.notEqual(await picture(), drawing, 'a stroke on the sheet does not change the impact drawing')
+    assert.notEqual((await thumbs('room.tile'))[1], pictures[1], 'the tile does not show what was painted')
+    await cmd('pad.undo')
+    assert.deepEqual([await picture(), (await pad()).hash], [drawing, sheet.hash])
+    say('brush', 'frame 23', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
+    const left = await leave('brush', before)
+    // A note's state opens the room on its ink.
+    await v(() => window.__studio.vfx.open('brush', { brush: 'flame' }))
+    assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"].on').dataset.brush]), ['flame', 'flame'])
+    await leave('brush', before)
+    report.brush = { inks: 4, tiles: 8, pad: padReport, left }
+  }
+
+  const at = (ms) => (ms / 1000) * 60 // a moment of the library's tests as a frame of the 60 a second clock
+
+  if (parts.includes('tempest')) {
+    // Thiên Lôi: the browser checks of the library's tempest-test.mjs, at its 1360 ms.
+    const before = await enter('tempest')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:tempest', 150, 'pure', 'library', 'room', 'hit,miss'])
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    assert.deepEqual(ids, ['flow', 'bolt', 'ripple', 'sigil', 'cinema'])
+    await cmd('room.motion', false) // whatever this machine prefers
+    const base = await shot(at(1360))
+    for (const l of ids) assert.notEqual((await shot(at(1360), 'hit', [l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
+    const phases = []
+    for (const ms of [0, 650, 1050, 1350, 1680, 2200]) phases.push((await shot(at(ms))).hash)
+    assert.equal(new Set(phases).size, 6, 'the six phases do not give six pictures')
+    // A miss: no return stroke and no shock, and the ripple pass stays off, so its layer changes nothing.
+    const miss = await shot(at(1360), 'miss')
+    assert.notEqual(miss.hash, base.hash, 'hit and miss look the same')
+    assert.equal((await shot(at(1360), 'miss', ['ripple'])).hash, miss.hash, 'the ripple runs on a miss')
+    assert.equal((await shot(at(1360))).hash, base.hash, '1360 ms differs the second time')
+    // The phase is named in the room's panel.
+    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    assert.equal(await phase(), 'Giai đoạn: Phóng điện')
+    await shot(at(1360), 'miss')
+    assert.equal(await phase(), 'Giai đoạn: Thu hồi')
+    await shot(at(500))
+    assert.equal(await phase(), 'Giai đoạn: Tích điện')
+    await shot(at(1000))
+    assert.equal(await phase(), 'Giai đoạn: Dẫn sét')
+    // Reduced motion: the camera stays, the halo stops turning and the ripple is off; particles and bolt still run.
+    await page.click('#studio [data-cmd="room.motion"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { reduce: true })
+    const calm = await shot(at(1360))
+    assert.notEqual(calm.hash, base.hash, 'reduced motion changes nothing')
+    assert.equal((await shot(at(1360), 'hit', ['ripple'])).hash, calm.hash, 'the ripple runs with reduced motion')
+    assert.notEqual((await shot(at(1360), 'hit', ['bolt'])).hash, calm.hash, 'the bolt stops with reduced motion')
+    await cmd('room.motion', false)
+    assert.equal((await shot(at(1360))).hash, base.hash, 'back from reduced motion the picture differs')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the discharge is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    say('tempest', '1360 ms', base.bright, +base.white.toFixed(4))
+    const left = await leave('tempest', before)
+    // A note's state opens the room with motion reduced.
+    await v(() => window.__studio.vfx.open('tempest', { reduce: true }))
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    await leave('tempest', before)
+    report.tempest = { layers: ids.length, left }
+  }
+
+  if (parts.includes('bloom')) {
+    // Tứ Linh: the browser checks of the library's bloom-test.mjs, at its 1340 ms; the mask on the paint pad.
+    const { palettes } = await import('../src/vfxlib/bloom.mjs')
+    const before = await enter('bloom')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:bloom', 168, 'pure', 'library', 'room', 'hit,miss'])
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    assert.deepEqual(ids, ['warp', 'dissolve', 'motes', 'aura', 'fracture', 'grade', 'camera'])
+    await cmd('room.motion', false) // whatever this machine prefers
+    const base = await shot(at(1340))
+    for (const l of ids) assert.notEqual((await shot(at(1340), 'hit', [l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
+    // The four elements give four pictures; the chosen one is lit and in the room's state.
+    const elements = []
+    for (const e of Object.keys(palettes)) {
+      await page.click(`#studio [data-cmd="room.element"][data-element="${e}"]`)
+      elements.push((await shot(at(1340))).hash)
+      assert.deepEqual(await v(() => [...document.querySelectorAll('#studio [data-cmd="room.element"].on')].map((b) => b.dataset.element)), [e])
+      assert.equal(await v(() => window.__studio.vfx.room().state.element), e)
+    }
+    assert.equal(new Set(elements).size, 4, 'the four elements do not give four pictures')
+    await page.click('#studio [data-cmd="room.element"][data-element="fire"]')
+    const phases = []
+    for (const ms of [0, 700, 1130, 1500, 2250, 2800]) phases.push((await shot(at(ms))).hash)
+    assert.equal(new Set(phases).size, 6, 'the six phases do not give six pictures')
+    assert.equal((await shot(at(1340))).hash, base.hash, '1340 ms differs the second time')
+    assert.notEqual((await shot(at(1340), 'miss')).hash, base.hash, 'hit and miss look the same')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the seal is dark or blown out ' + JSON.stringify(base))
+    // The threshold moves the dissolve edge at 2200 ms, unless the dissolve layer is off.
+    const late = await shot(132)
+    await cmd('room.cut', 40)
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { element: 'fire', cut: 40, fixed: false })
+    assert.notEqual(await picture(), late.hash, 'the threshold changes nothing')
+    const plain = await shot(132, 'hit', ['dissolve'])
+    await cmd('room.cut', 0)
+    assert.equal(await picture(), plain.hash, 'the threshold works with the dissolve layer off')
+    assert.equal((await shot(132)).hash, late.hash)
+    // Camera and actor fixed: another picture at 1340 ms, and the camera layer then changes nothing.
+    await page.click('#studio [data-cmd="room.motion"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    const fixed = await shot(at(1340))
+    assert.notEqual(fixed.hash, base.hash, 'fixing the camera changes nothing')
+    assert.equal((await shot(at(1340), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
+    await cmd('room.motion', false)
+    assert.equal((await shot(at(1340))).hash, base.hash, 'back from the fixed camera the picture differs')
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    // The mask on the paint pad, at 2200 ms where the mantle is dissolving: bright strokes stay longer.
+    await shot(132)
+    const padReport = await padChecks('bloom', { ink: [0.3, 0.08, 0.9, 0.08], rub: [0.2, 0.55, 0.8, 0.55], file: 'vesper-mask.png' })
+    assert.deepEqual([padReport.width, padReport.height], [512, 256])
+    say('bloom', '1340 ms', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
+    const left = await leave('bloom', before)
+    // A note's state opens the room on its element, threshold and camera switch.
+    await v(() => window.__studio.vfx.open('bloom', { element: 'ice', cut: 30, fixed: true }))
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { element: 'ice', cut: 30, fixed: true })
+    assert.deepEqual(await v(() => [document.querySelector('#studio [data-cmd="room.element"].on').dataset.element, document.querySelector('#studio input[data-cmd="room.cut"]').value, document.querySelector('#studio [data-cmd="room.motion"]').getAttribute('aria-pressed')]), ['ice', '30', 'true'])
+    await leave('bloom', before)
+    report.bloom = { layers: ids.length, elements: 4, pad: padReport, left }
+  }
+
+  if (parts.includes('tour')) {
+    // The four rooms of group A one after another, then out (V7 "Đạt khi"): each room's renderer held nothing when
+    // the next one opened, and the page is left with the canvases and the main renderer's programs it had.
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    const seen = []
+    for (const id of ['arts', 'brush', 'tempest', 'bloom']) {
+      await v((id) => window.__studio.vfx.open(id), id)
+      await v(() => window.__studio.tl.stop(true))
+      assert.equal(await v(() => document.querySelectorAll('canvas.vx-view').length), 1, id + ': not exactly one room canvas')
+      const p = await shot(40)
+      assert(p.bright > 0, id + ' draws nothing')
+      if (seen.length) assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: seen.at(-1), geometries: 0, textures: 0 }, seen.at(-1) + ' left geometries or textures on its renderer')
+      seen.push(id)
+    }
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    assert.deepEqual(await v(() => window.__studio.vfx.left()), { room: 'bloom', geometries: 0, textures: 0 })
+    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas.vx-view, canvas.vx-pad-canvas, .vx-roompanel canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
+    assert.deepEqual(after, { all: before.canvases, room: 0, game: 1 }, 'the rooms left a canvas behind')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
+    // The canvases left are the page's own: the game's and the Studio's two drawing surfaces.
+    report.tour = { rooms: seen, canvases: after.all, game: after.game, kept: await v(() => [...document.querySelectorAll('canvas')].map((c) => c.id || c.className || 'canvas')) }
   }
 
   if (parts.includes('load')) {

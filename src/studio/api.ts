@@ -5,8 +5,10 @@
 import { commands, type CommandInfo } from "./ui/commands";
 import { cancelTask, taskInfo } from "./ui/tasks";
 
-/** Panels by id: `tab:<drawer>` ("tab:VFX"), `dock:<Lab section>` ("dock:Hiệu năng"); a bare name finds either.
- *  `ws:<id>` and `panel:<id>` come with the workspaces of L4. */
+/** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:Ghi chú"),
+ *  `dock:<dock tab>` ("dock:Hiệu năng"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
+ *  A bare name finds a tab, a dock tab, a panel, then a workspace by id or label. The old drawers' ids stay as
+ *  aliases until L8: "tab:Hoạt ảnh", "tab:VFX", "tab:Cảnh", "tab:Âm thanh", "tab:Lab", "dock:Rig", "dock:Shader". */
 export interface StudioUi {
   /** The component kit page (Studio v2 L3a), loaded on first call. */
   kit(): Promise<unknown>;

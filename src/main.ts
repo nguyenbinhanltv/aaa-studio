@@ -38,11 +38,8 @@ import {
   type Key,
 } from "./ui";
 import {
-  ALL_COMBAT_AUDIO_SLOTS,
-  combatAudio,
   dilate,
   playSlot,
-  quiet,
   sound,
   unlock,
 } from "./sound";
@@ -51,15 +48,19 @@ const V = T.Vector3,
   { sin, cos, exp, PI } = Math;
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
-import { Spring, Recoil } from "./motion";
+import { cameraRig } from "./core/camera-rig";
+import { warmUp } from "./core/warm";
+import { In, Mv } from "./studio/arenas/legacy-game-arena/fight/flags";
+import { studioHost } from "./studio/arenas/legacy-game-arena/fight/studio-host";
 import { frequencyRing } from "./parry";
 import { disturb } from "./grove";
 import { cutsceneDirector, heroLights } from "./cutscene";
 import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
-import { lightRig } from "./core/lights";
 import { audioUi } from "./core/audio-ui";
+import { studioControl } from "./studio/arenas/legacy-game-arena/fight/studio-ctl";
+import { exposeQa, exposeTeamQa } from "./studio/arenas/legacy-game-arena/qa";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
@@ -176,8 +177,7 @@ async function start() {
     keyLight = heroLights(scene);
   await director.load("/assets/cinematics.glb");
   const pos = hero.position,
-    target = enemy.position,
-    keys = new Set<string>();
+    target = enemy.position;
   const right = new V(),
     forward = new V(),
     move = new V(),
@@ -193,65 +193,25 @@ async function start() {
   // (cd: moved to S, src/fightstate.ts)
   const { telegraph, phase, mode } = frequencyRing();
   let recovery = 1;
-  const azimuth = new Spring(0.435),
-    elevation = new Spring(0.102),
-    boom = new Spring(4.25),
-    zoom = new Spring(52),
-    followX = new Spring(),
-    followZ = new Spring(3.4),
-    shoulder = new Spring(1.01),
-    frame = new Spring(0),
-    pull = new Spring(0),
-    punch = new Spring(0);
-  // Camera trauma: kickX/kickY are a directional spring (screen space), trauma adds jitter.
-  const kickX = new Recoil(820, 21),
-    kickY = new Recoil(820, 21),
-    fovKick = new Recoil(300, 17);
-  let trauma = 0;
-  let bufferLeft = 0;
+  // The camera's springs, shake, angles and jolt() (src/core/camera-rig.ts); view() below drives them.
+  const rig = cameraRig(),
+    { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, punch, kickX, kickY, fovKick, jolt } = rig;
   scene.add(telegraph);
   const warnLight = new T.PointLight(0xff1421, 0, 5);
   scene.add(warnLight);
   // (broken, flinch, vib, respawn, hp: moved to S, src/fightstate.ts)
-  let yaw = 0.435,
-    pitch = 0.102;
-  let hold = 0,
-    held = false;
-  // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
-  let spin = 0;
+  // (the key and motion variables: fields of In and Mv, fight/flags.ts)
   // Rin 004: a Rin04 move turns her to the target on an eased warp that ends halfway to the first hit
   // (Unreal Motion Warping: window from the start to the strike, rotation time multiplier 0.5), not by the
   // exponential chase, which swung her 96 deg in the first tick of an attack on a target behind her.
-  let warpSerial = -1,
-    warpFrom = 0;
   function warpTime() {
     if (!KIT[takeFor(S.state)]) return 0;
     const hit = clipInfo[S.state].events.find((e) => e.name === "hit");
     return hit ? Math.min(10 / 60, Math.max(3 / 60, 0.5 * hit.t * S.duration)) : 0;
   }
-  let flashFrame = false;
-  let serial = 0,
-    cursor = 0,
-    moveScale = 1,
-    follow = 0,
-    stride = 0,
-    // Free movement: phase of the gait's current clip, and whether a move has
-    // had the controls since the gait last ran (and at what speed she leaves it).
-    gaitP = 0,
-    wasBusy = false,
-    // V toggles an unhurried walk.
-    walking=false;
   const gait=goldenGait(),
     // Ground direction of the current dodge (not always where she faces).
     dash = new V(0, 0, 1);
-  // The playback rate (the Studio's speed, ?teamQA's setRate), the dodge preview's next direction and the
-  // "chain" preview's hits still to come.
-  let slowmo = 1,
-    dodgeTurn = 0,
-    autoChain = 0;
-  let delayed = false,
-    dragging = false,
-    speed = 0;
   // A sequence is dealing its own damage (the only kind that lands during one).
   // (scripted, riposte: moved to S, src/fightstate.ts)
   const focus = new V(),
@@ -260,55 +220,8 @@ async function start() {
   const gameView = { eye, look: focus, fov: 52 };
   // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
   // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
-  // The Studio's hold on the fight (plan D3): everything src/studio/ sets through StudioHost (built at studio-2
-  // below) lives in this one object, and the fight reads it only through the four studio hooks after it.
-  const studioCtl = {
-    /** studio-2: the studio shell drives the camera, once a frame after the game's. */
-    view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void) | null,
-    /** studio-2: the boss is hidden. */
-    solo: false,
-    /** studio-9: once a frame, before the game moves: may shorten the frame's time. */
-    each: null as ((raw: number) => number) | null,
-    /** studio-9: the cutscene on the studio's stage, and how far into it. */
-    scene: "",
-    sceneAt: 0,
-    /** studio-4: hold the fighter where a clip started (no root motion), at `anchor`. */
-    still: false,
-    anchor: new V(),
-    /** studio-5: the construct stands in as a target that never falls. */
-    dummy: false,
-    /** studio-6: boss mode. The fighter stands back at `spot`; the attack clock waits. `home`: where the boss stood before it was a target. */
-    boss: false,
-    spot: new V(),
-    home: new V(),
-    /** The last frame's wall time, for the studio camera while the game's clock is held. */
-    dt: 0,
-  };
-  // studio-9: a run ahead that is neither drawn nor heard.
-  let unseen = false;
-  /** studio-9: before the game moves; returns the time to move by. */
-  const studioBefore = (raw: number) => (studioCtl.each ? studioCtl.each(raw) : raw);
-  /** studio-9: the studio's cutscene clock follows the fight's. */
-  const studioTick = (real: number) => {
-    if (studioCtl.scene) studioCtl.sceneAt += real;
-  };
-  /** studio-4, -5, -6, -2: after the fight's own camera and moves: hold the fighter, keep the target up, boss mode, then the studio camera. */
-  function studioHold(dt: number) {
-    const c = studioCtl;
-    if (c.still && !cut.active && !c.scene) pos.set(c.anchor.x, pos.y, c.anchor.z);
-    if (c.dummy && S.life < 50000) S.life = 100000;
-    if (c.boss && !cut.active) {
-      if (S.attackTime < 1.9) S.attackTime = 0;
-      S.life = Math.max(S.life, 50000);
-      S.invincible = Math.max(S.invincible, 0.5);
-      pos.set(c.spot.x, pos.y, c.spot.z);
-    }
-    if (c.view && !cut.active && !c.scene) c.view(dt || c.dt, eye, focus, gameView);
-  }
-  /** studio-2: the boss hidden, after the fight decides whether it shows. */
-  const studioHide = () => {
-    if (studioCtl.solo) enemy.visible = false;
-  };
+  // The Studio's hold on the fight (plan D3) and the four hooks the fight's frame calls: fight/studio-ctl.ts.
+  const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView });
   // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) and what they leave behind.
   const boss = bossCutsceneDirector(
     {
@@ -332,16 +245,16 @@ async function start() {
           facing.set(sin(yaw), 0, cos(yaw));
         }
         begin(name as Pose);
-        hero.rotation.y = S.heading + spin;
+        hero.rotation.y = S.heading + Mv.spin;
         S.buffered = null;
       },
       stance() {
         aim();
         hero.rotation.y = S.heading;
-        spin = 0;
+        Mv.spin = 0;
         S.duration = S.combo = S.chain = S.echoTime = S.slow = 0;
         S.state = "Idle_Graceful";
-        held = false;
+        In.held = false;
         S.buffered = null;
         phantom.visible = false;
       },
@@ -349,7 +262,7 @@ async function start() {
         if (!S.duration) return;
         pos.addScaledVector(
           facing,
-          (travel(S.state, 1) - travel(S.state, S.elapsed / S.duration)) * moveScale,
+          (travel(S.state, 1) - travel(S.state, S.elapsed / S.duration)) * Mv.moveScale,
         );
         if (S.state === "Victory_Sheathe") S.elapsed = S.duration;
         else {
@@ -407,15 +320,15 @@ async function start() {
     S.hp = party.members[index].hp;
     aim();
     hero.rotation.y = S.heading;
-    spin = 0;
+    Mv.spin = 0;
     S.locked = true;
     S.duration = S.combo = S.chain = S.counter = S.stop = 0;
-    held = delayed = false;
+    In.held = In.delayed = false;
     S.buffered = null;
     S.state = "Idle_Graceful";
     pos.y = 0;
-    wasBusy = true;
-    serial++;
+    Mv.wasBusy = true;
+    Mv.serial++;
     if (squad.intro) {
       S.slow = 0.35;
       S.slowAge = 0;
@@ -423,20 +336,6 @@ async function start() {
     }
     // Rin enters on Rạng Đông (the kit's swap-in).
     if (!index) begin("Swap_In", close("Swap_In", 1.55, 2.6));
-  }
-  function debugQ(run:()=>void){
-    if(busy()||boss.won||cut.active)return
-    if(squad.active!==1){squad.swap=0;swap(1)}
-    if(squad.active===1)run()
-  }
-  // Studio v2 G5: the kit's fills as calls (host.fill, __qingQA.fill); the old panel's buttons call the same.
-  type Fill = "qing" | "forte" | "fly" | "intro" | "energy";
-  function fill(what: Fill) {
-    if (what === "intro") party.members[squad.active].concerto = 100;
-    else if (what === "qing") debugQ(() => {});
-    else if (what === "forte") debugQ(() => { if (!squad.trans) squad.heart = squad.cadence = 100 });
-    else if (what === "fly") debugQ(() => { squad.qi = 100; party.takeoff() });
-    else debugQ(() => { squad.energy = 125; S.cd.R = 0 });
   }
   $('toQing').onclick=()=>fill("qing")
   $('fillForte').onclick=()=>fill("forte")
@@ -454,25 +353,13 @@ async function start() {
     S.flash = 0;
     recovery = 1;
     S.slowAge = 1;
-    azimuth.reset(0.435);
-    elevation.reset(0.102);
-    boom.reset(4.25);
-    zoom.reset(52);
-    followX.reset(0);
-    followZ.reset(3.4);
-    shoulder.reset(1.01);
-    frame.reset(0);
-    pull.reset(0);
-    punch.reset(0);
-    kickX.reset();
-    kickY.reset();
-    fovKick.reset();
-    trauma = S.aoe = bufferLeft = 0;
+    rig.rest();
+    S.aoe = In.bufferLeft = 0;
     S.buffered = null;
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
     hero.rotation.y = S.heading = PI;
-    spin = 0;
+    Mv.spin = 0;
     enemy.rotation.y = 0;
     S.life = 100000;
     S.vib = 100;
@@ -485,20 +372,18 @@ async function start() {
       S.invincible =
       S.echoTime =
       S.counter =
-      hold =
+      In.hold =
       S.slow =
       S.stop =
       S.pulse =
         0;
-    S.parry = held = false;
+    S.parry = In.held = false;
     S.state = "Idle_Graceful";
     S.duration = S.combo = S.chain = 0;
     S.marks = S.eclipse = S.ults = 0;
     S.recall = null;
     S.dial = null;
     rinMode.eclipse = false;
-    yaw = 0.435;
-    pitch = 0.102;
     phantom.visible = false;
     for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
   }
@@ -523,27 +408,9 @@ async function start() {
       reset();
     };
   if (fox && query.get("boss") === "fox") fox.select("fox");
-  /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
-   *  "tacet" the construct fighting back, "fox" Suhsin fighting back; null the Studio's quiet stage again. */
-  function opponent(kind: "dummy" | "tacet" | "fox" | null) {
-    const want = kind === "fox" && fox ? "fox" : "tacet";
-    if (fox && fox.selected !== want) fox.select(want);
-    studioCtl.boss = false;
-    if (studioCtl.dummy) target.copy(studioCtl.home);
-    studioCtl.dummy = kind === "dummy";
-    studioCtl.solo = !kind;
-    if (kind === "dummy") {
-      studioCtl.home.copy(target);
-      const r = hero.rotation.y;
-      target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
-    }
-    S.life = 100000;
-    S.broken = 0;
-    if (S.test !== (kind === "tacet" || kind === "fox")) toggleTest();
-  }
   function preview(kind: string) {
     if (busy() || boss.won) return;
-    autoChain = 0;
+    In.autoChain = 0;
     if (squad.active === 1) {
       const qMap: Record<string, Parameters<typeof party.previewClip>[0]> = {
         idle: "Idle_Graceful",
@@ -577,7 +444,7 @@ async function start() {
       S.state = "Idle_Graceful";
     } else if (kind === "chain") {
       S.duration = S.combo = S.chain = 0;
-      autoChain=combo.length;
+      In.autoChain=combo.length;
     } else if (kind.startsWith("combo")) {
       aim();
       const name=combo[(Number(kind.slice(-1))-1)%combo.length];
@@ -588,7 +455,7 @@ async function start() {
     } else if (kind === "dodge") {
       S.forced = (
         ["Dodge_Forward", "Dodge_Back", "Dodge_Left", "Dodge_Right"] as Pose[]
-      )[dodgeTurn++ % 4];
+      )[In.dodgeTurn++ % 4];
       S.cd.Shift = 0;
       S.duration = 0;
       ability("Shift");
@@ -635,13 +502,13 @@ async function start() {
     if(S.state==="Jump")pos.y=0;
     S.state = name;
     S.duration = clipInfo[name].duration;
-    S.elapsed = cursor = 0;
+    S.elapsed = Mv.cursor = 0;
     // Keep her where she is facing now; the new clip's own yaw starts from here.
-    spin = twist(name, 0);
+    Mv.spin = twist(name, 0);
     S.landed = false;
     S.recall = null;
-    moveScale = scale;
-    serial++;
+    Mv.moveScale = scale;
+    Mv.serial++;
   }
   // Step-in distance for a melee move: close the gap, never overshoot the target.
   function close(name: Pose, stop: number, most: number) {
@@ -651,14 +518,6 @@ async function start() {
   }
   const camRight = new V(),
     camUp = new V();
-  // Add camera trauma. (sx, sy) is the screen-space push direction; weight 0..1.
-  function jolt(weight: number, sx = 0, sy = -1) {
-    trauma = Math.min(1, trauma + weight * 0.75);
-    const l = Math.hypot(sx, sy) || 1;
-    kickX.kick((sx / l) * weight * 5);
-    kickY.kick((sy / l) * weight * 5);
-    fovKick.kick(weight * 160);
-  }
   // Screen-space direction of a world vector as seen by the current camera.
   function screen(dir: T.Vector3, out: { x: number; y: number }) {
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -695,13 +554,13 @@ async function start() {
   function press(a: Action) {
     if (busy() || boss.won) return;
     S.buffered = attempt(a) === "busy" ? a : null;
-    bufferLeft = BUFFER;
+    In.bufferLeft = BUFFER;
   }
   function flush(real: number) {
     if (!S.buffered) return;
     // Hitstop does not eat into the window.
-    if (S.stop <= 0) bufferLeft -= real;
-    const r = bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
+    if (S.stop <= 0) In.bufferLeft -= real;
+    const r = In.bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
     if (r !== "busy") S.buffered = null;
   }
   bind((k) => press(k));
@@ -879,17 +738,17 @@ async function start() {
     const p = S.duration ? S.elapsed / S.duration : 0;
     const lastP = S.duration ? Math.max(0, (S.elapsed - dt) / S.duration) : 0;
     if (!S.duration) {
-      if(wasBusy)gait.reset(S.heading);
-      wasBusy = false;
+      if(Mv.wasBusy)gait.reset(S.heading);
+      Mv.wasBusy = false;
       const g = gait.update(
         dt,
         move,
-        keys.has("ShiftLeft") || keys.has("ShiftRight"),
-        walking && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
+        In.keys.has("ShiftLeft") || In.keys.has("ShiftRight"),
+        In.walking && !In.keys.has("ShiftLeft") && !In.keys.has("ShiftRight"),
       );
       S.state = g.state;
-      speed = g.speed;
-      gaitP = g.p;
+      Mv.speed = g.speed;
+      Mv.gaitP = g.p;
       S.heading = g.heading;
       pos.add(g.step);
       // The pivot turns her on its own curve.
@@ -902,23 +761,23 @@ async function start() {
       if (S.state === "Run_Loop") {
         // Footfalls scuff the paving as each foot strikes.
         const foot = Math.floor(runPhase() * 2);
-        if (foot !== stride) {
-          stride = foot;
-          sound("step", speed > 6 ? 1.15 : 1, 0.38);
-          if (speed > 6) fx.kick(pos, 0.06, move);
+        if (foot !== Mv.stride) {
+          Mv.stride = foot;
+          sound("step", Mv.speed > 6 ? 1.15 : 1, 0.38);
+          if (Mv.speed > 6) fx.kick(pos, 0.06, move);
         }
       }
     } else {
-      speed = 0;
-      wasBusy = true;
-        const moved = (travel(S.state, p) - travel(S.state, lastP)) * moveScale;
+      Mv.speed = 0;
+      Mv.wasBusy = true;
+        const moved = (travel(S.state, p) - travel(S.state, lastP)) * Mv.moveScale;
       // Move on the native curve. A dodge follows the input direction.
       if (dodges.has(S.state))
         pos.addScaledVector(
           dash,
           Math.hypot(
             moved,
-            (drift(S.state, p) - drift(S.state, lastP)) * moveScale,
+            (drift(S.state, p) - drift(S.state, lastP)) * Mv.moveScale,
           ),
         );
       else if (moved)
@@ -938,14 +797,14 @@ async function start() {
           S.invincible = Math.max(S.invincible, 2 / 60);
       }
       const events = clipInfo[S.state].events,
-        token = serial;
+        token = Mv.serial;
       while (
-        token === serial &&
-        cursor < events.length &&
-        events[cursor].t <= p
+        token === Mv.serial &&
+        Mv.cursor < events.length &&
+        events[Mv.cursor].t <= p
       )
-        fire(events[cursor++]);
-      if (p >= 1 && token === serial) {
+        fire(events[Mv.cursor++]);
+      if (p >= 1 && token === Mv.serial) {
         if(S.state==="Victory_Sheathe") S.elapsed=S.duration;
         else {
           S.spill = combo.includes(S.state) || eclipseCombo.includes(S.state) ? S.elapsed - S.duration : 0;
@@ -957,23 +816,23 @@ async function start() {
     {
       // Her heading is smoothed; the clip's own yaw (spin) rides on top of it. When a
       // clip ends turned, she keeps that facing.
-      let base = hero.rotation.y - spin;
-      if (!S.duration && spin) {
-        base += spin;
-        S.heading += spin;
-        spin = 0;
+      let base = hero.rotation.y - Mv.spin;
+      if (!S.duration && Mv.spin) {
+        base += Mv.spin;
+        S.heading += Mv.spin;
+        Mv.spin = 0;
       }
       const warp = S.duration ? warpTime() : 0;
       if (warp) {
-        if (warpSerial !== serial) {
-          warpSerial = serial;
-          warpFrom = base;
+        if (Mv.warpSerial !== Mv.serial) {
+          Mv.warpSerial = Mv.serial;
+          Mv.warpFrom = base;
         }
         const x = Math.min(1, S.elapsed / warp);
-        base = warpFrom + turn(warpFrom, S.heading) * x * x * (3 - 2 * x);
+        base = Mv.warpFrom + turn(Mv.warpFrom, S.heading) * x * x * (3 - 2 * x);
       } else base += turn(base, S.heading) * (1 - exp(-(S.duration ? 46 : 18) * dt));
-      spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
-      hero.rotation.y = base + spin;
+      Mv.spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
+      hero.rotation.y = base + Mv.spin;
     }
     if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 0.96)
@@ -990,14 +849,14 @@ async function start() {
   // test page keeps every key free.
   const uncaptured = () => studioPage && !control.captured;
   control.on(() => {
-    keys.clear();
-    dragging = held = false;
+    In.keys.clear();
+    In.dragging = In.held = false;
   });
   window.addEventListener("keydown", (e) => {
     if (uncaptured()) return;
     if (e.code === "Tab") e.preventDefault();
     unlock();
-    keys.add(e.code);
+    In.keys.add(e.code);
     if (e.repeat) return;
     if (busy()) {
       if (e.code === "Space" || e.code === "Escape") {
@@ -1008,8 +867,8 @@ async function start() {
     }
     if (e.code === "Tab") S.locked = !S.locked;
     if (e.code === "KeyV") {
-      walking = !walking;
-      notice(walking ? "Walk" : "Run");
+      In.walking = !In.walking;
+      notice(In.walking ? "Walk" : "Run");
     }
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
@@ -1024,10 +883,10 @@ async function start() {
     if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   });
-  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("keyup", (e) => In.keys.delete(e.code));
   window.addEventListener("blur", () => {
-    keys.clear();
-    dragging = held = false;
+    In.keys.clear();
+    In.dragging = In.held = false;
   });
   window.addEventListener("pointerdown", unlock, true);
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -1037,8 +896,8 @@ async function start() {
     blocked: () => uncaptured() || busy() || boss.won,
     look(dx, dy) {
       if (S.locked || cut.locked) return;
-      yaw -= dx * 0.005;
-      pitch = clamp(pitch + dy * 0.004, -0.04, 0.96);
+      rig.yaw -= dx * 0.005;
+      rig.pitch = clamp(rig.pitch + dy * 0.004, -0.04, 0.96);
     },
     notice,
   });
@@ -1050,57 +909,55 @@ async function start() {
       S.locked = !S.locked;
       return;
     }
-    dragging = true;
+    In.dragging = true;
     if (!look.active) canvas.setPointerCapture(e.pointerId); // free-look
     if (e.button === 2) press("Shift");
     if (e.button === 0) {
-      held = true;
-      hold = 0;
-      delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
-      if (!delayed) press("attack");
+      In.held = true;
+      In.hold = 0;
+      In.delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
+      if (!In.delayed) press("attack");
     }
   };
   canvas.onpointerup = (e) => {
-    dragging = false;
+    In.dragging = false;
     if (e.button === 0) {
-      if (held && delayed && hold < 0.32) press("attack");
-      held = false;
+      if (In.held && In.delayed && In.hold < 0.32) press("attack");
+      In.held = false;
     }
   };
   canvas.onpointermove = (e) => {
     if (look.active) return; // free-look
-    if ((!dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
-    yaw -= e.movementX * 0.005;
-    pitch = clamp(pitch + e.movementY * 0.004, -0.04, 0.96);
+    if ((!In.dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
+    rig.yaw -= e.movementX * 0.005;
+    rig.pitch = clamp(rig.pitch + e.movementY * 0.004, -0.04, 0.96);
   };
   let arm = 4.25,
     barsShown = "",
     skipShown = false,
     sceneShown = "",
     hudHidden = false,
-    revealLeft = 0,
-    // Seconds of real (frame) time since start: camera shake runs on it.
-    clock = 0;
+    revealLeft = 0;
   // Portrait frames (9:16 capture) open the lens so the pair still fits across.
   const tall = () => camera.aspect < 1;
   // dt is real time (the rig's springs); heroDt drives hero-clock cutscenes.
   function view(dt: number, p: number, heroDt: number) {
-    follow -= dt;
-    clock += dt;
+    Mv.follow -= dt;
+    rig.clock += dt;
     // Under the victory card the camera drifts slowly round her.
-    if (boss.won) yaw += dt * 0.09;
-    if (S.locked || follow > 0) {
+    if (boss.won) rig.yaw += dt * 0.09;
+    if (S.locked || Mv.follow > 0) {
       // In portrait the camera sits more behind her, a little higher: the
       // construct stands above Rin in the frame instead of beside her.
       const angle =
         Math.atan2(pos.x - target.x, pos.z - target.z) +
         (tall() ? 0.16 : 0.34) +
         (tall() ? 0.3 : 0.53) * (1 - smooth(distance(), 1.2, 4.8));
-      yaw += turn(yaw, angle);
-      if (S.locked) pitch = tall() ? 0.33 : 0.25;
+      rig.yaw += turn(rig.yaw, angle);
+      if (S.locked) rig.pitch = tall() ? 0.33 : 0.25;
     }
-    const az = azimuth.to(yaw, S.locked ? 15 : follow > 0 ? 9 : 39, dt),
-      el = elevation.to(pitch, S.locked ? 12 : 39, dt);
+    const az = azimuth.to(rig.yaw, S.locked ? 15 : Mv.follow > 0 ? 9 : 39, dt),
+      el = elevation.to(rig.pitch, S.locked ? 12 : 39, dt);
     forward.set(-sin(az), 0, -cos(az));
     right.set(cos(az), 0, -sin(az));
     const d = distance(),
@@ -1123,7 +980,7 @@ async function start() {
       ? smooth(p,contact*.23,contact*.7)*(1-smooth(p,contact,contact+.18)) : 0;
     const fp = punch.to(dash, 30, dt);
     arm = boom.to(
-      (4.25 + speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
+      (4.25 + Mv.speed * 0.095 + (S.locked ? 0.65 : 0) + spread) +
         pb -
         fp * 0.45,
       13,
@@ -1173,7 +1030,7 @@ async function start() {
     if (cut.active) {
       camera.position.copy(cut.eye);
       camera.quaternion.copy(cut.quat);
-      trauma = Math.max(trauma, cut.shake);
+      rig.trauma = Math.max(rig.trauma, cut.shake);
       if (cut.solo) enemy.visible = false;
     } else {
       camera.position.copy(eye);
@@ -1181,8 +1038,8 @@ async function start() {
     }
     // Trauma shake in camera space: a directional spring kick (pushes along the hit)
     // plus trauma-squared jitter and roll. Driven by real time, so it plays through hitstop.
-    const now = clock,
-      tr = trauma * trauma;
+    const now = rig.clock,
+      tr = rig.trauma * rig.trauma;
     camera.translateX(
       kickX.x + tr * 0.15 * (sin(now * 47.3) + 0.6 * sin(now * 83.1 + 1.7)),
     );
@@ -1224,7 +1081,7 @@ async function start() {
   view(0, 0, 0);
   function loop(now: number) {
     requestAnimationFrame(loop);
-    let raw = (now - last) * 0.001 * rate * slowmo;
+    let raw = (now - last) * 0.001 * rate * Mv.slowmo;
     // The frame-rate readout is in real frames, whatever the playback rate.
     const wall = (now - last) * 0.001;
     last = now;
@@ -1243,14 +1100,13 @@ async function start() {
   }
   // Advance everything by `raw` seconds and render. The browser's frame clock
   // calls it in play; the test hooks (?qa) step it themselves.
-  let heroDt = 0;
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
     studioTick(real); // studio-9
     S.stop = Math.max(0, S.stop - real);
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
-    trauma = Math.max(0, trauma - real * 1.5);
+    rig.trauma = Math.max(0, rig.trauma - real * 1.5);
     S.aoe *= exp(-real * 1.6);
     kickX.step(real);
     kickY.step(real);
@@ -1268,7 +1124,7 @@ async function start() {
     // a cutscene can slow to a crawl while her choreography plays at full speed.
     const dt = base * cut.hero,
       wdt = base * cut.world * (party.timeFreeze ? 0.04 : 1);
-    heroDt = dt;
+    Mv.heroDt = dt;
     for (const k in S.cd) S.cd[k as Key] = Math.max(0, S.cd[k as Key] - dt);
     S.invincible = Math.max(0, S.invincible - dt);
     S.chain = Math.max(0, S.chain - dt);
@@ -1295,22 +1151,22 @@ async function start() {
     enemy.rotation.y = Math.atan2(pos.x - target.x, pos.z - target.z);
     move
       .copy(forward)
-      .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
-      .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
+      .multiplyScalar(+In.keys.has("KeyW") - +In.keys.has("KeyS"))
+      .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
     if (busy() || boss.won) move.set(0, 0, 0);
     // Nothing reaches Rin while a sequence has the controls.
     if (busy()) S.invincible = Math.max(S.invincible, 0.25);
-    if (held) {
-      hold += real;
+    if (In.held) {
+      In.hold += real;
       // Rin04: holding the button is F too: Khai Thực when Thực is full, else Hồi Thực on the clusters.
-      if (hold >= 0.32 && (squad.active===1?party.ready():(S.charge>=100||S.marks>0)&&S.eclipse<=0)) {
+      if (In.hold >= 0.32 && (squad.active===1?party.ready():(S.charge>=100||S.marks>0)&&S.eclipse<=0)) {
         press("F");
-        held = false;
+        In.held = false;
       }
     }
     // The "chain" preview (Studio, __qa): play the whole chain, each hit as soon as the last allows.
-    if (autoChain && melee() === "ok") autoChain--;
+    if (In.autoChain && melee() === "ok") In.autoChain--;
     if (!boss.hold) S.elapsed += dt;
     // Toàn Thực runs out after 12 s.
     if (S.eclipse > 0 && (S.eclipse -= dt) <= 0) {
@@ -1330,14 +1186,14 @@ async function start() {
       }
     }
     defend(busy() || boss.won ? 0 : wdt);
-    const sprinting = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    party.tick(dt, real, move, busy(), sprinting, walking && !sprinting);
+    const sprinting = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
+    party.tick(dt, real, move, busy(), sprinting, In.walking && !sprinting);
     if (squad.active === 1 && !busy()) {
-      speed = party.speed;
+      Mv.speed = party.speed;
       S.state = "Idle_Graceful";
       S.duration = 0;
       S.heading = hero.rotation.y;
-      wasBusy = true;
+      Mv.wasBusy = true;
       if (pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
     } else step(dt);
@@ -1346,13 +1202,13 @@ async function start() {
     boss.update(real, base === 0);
     const p = S.duration ? S.elapsed / S.duration : 0;
     summon(wdt);
-    const sample=party.sample(S.state,S.duration?p:gaitP,serial);
+    const sample=party.sample(S.state,S.duration?p:Mv.gaitP,Mv.serial);
     animate(
       dt,
       sample.pose,
       sample.serial,
       sample.p,
-      speed,
+      Mv.speed,
       S.flinch,
       // A performed construct takes its pose from the control rig alone.
       !!S.broken && !boss.performing,
@@ -1386,7 +1242,7 @@ async function start() {
       st.ctx.foe.copy(target).setY(1.0);
       st.ctx.landed = S.landed;
       st.ctx.reduceFlash = audio.reduceFlash;
-      st.ctx.base = hero.rotation.y - spin;
+      st.ctx.base = hero.rotation.y - Mv.spin;
       st.ctx.staged = staged.has(S.state);
       native.present(camera);
       const sv = st.view,
@@ -1424,7 +1280,7 @@ async function start() {
     vfx.update(dt);
     kit.update(dt,squad.active===1?jadeRig.hilt:hilt,tipNow);
     vfx.distortion(camera, waves);
-    if (!unseen) draw( // studio-9
+    if (!studioCtl.unseen) draw( // studio-9
       real,
       camera,
       enemy,
@@ -1458,425 +1314,38 @@ async function start() {
         roster: party.members,
         ascendant: party.ascendant,
         smearing: party.smearing,
-        rate: slowmo,
+        rate: Mv.slowmo,
       });
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
-    if (S.flash > 0 && !flashFrame) {
+    if (S.flash > 0 && !Mv.flashFrame) {
       if (!audio.allowFlash(performance.now() / 1000)) S.flash = 0;
       else if (audio.reduceFlash) S.flash = Math.min(S.flash, 1);
     }
-    flashFrame = S.flash > 0;
-    if (!unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
+    Mv.flashFrame = S.flash > 0;
+    if (!studioCtl.unseen) render(S.pulse, cut.domain, S.flash, S.flashKind, cut.exposure, stageScreen);
     if (S.flash > 0) S.flash--;
   }
-  // Touch every clip once so the mixer has bound all tracks before play starts.
-    Object.keys(takes).forEach((name,i)=>animate(.2,name as Pose,-2-i,.5,0,0,false));
-  for (let i = 0; i < 24; i++)
-    animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
-  telegraph.visible = true;
-  // studio-10: the Studio's fixed lights (src/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
-  // before the warm-up, at 0 until used: the light count is part of every lit program, so a light added later recompiles them.
-  const studioLights = studioPage ? lightRig(scene) : null;
-  party.warm(true)
-  kit.warm(true, hilt, tipNow);
-  warm(true);
-  fox?.warm(true);
-  vfx.warm(true);
-  fx.warm(true);
-  environment(0, 0, 4.25);
-  fx.update(0.04, camera, true);
-  await document.fonts.load("italic bold 28px Georgia", "1234567890");
-  await Promise.all([warmup(), baking]);
-  // Run the HUD's cutscene fade once under the (slightly see-through) loading
-  // screen, so the compositor has drawn the HUD layer at partial opacity before play.
-  const settle = async (n: number) => {
-    for (let i = 0; i < n; i++)
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => resolve()),
-      );
-  };
-  $("hud").classList.add("cinematic");
-  // The cutscene overlays (title card, victory card, skip hint) get the same
-  // treatment, and the construct is drawn once half dissolved under the phase-two
-  // sky, so nothing about the four sequences is new to the GPU when they play.
-  boss.warm(true);
-  $("bars").classList.add("skippable");
-  $("bars").style.setProperty("--bars", "6vh");
-  puppet.dissolve = 0.5;
-  puppet.cracks = puppet.weight = 1;
-  animate(0, "Idle_Graceful", -1, 0, 0, 0, false);
-  environment(0, 0.3, 4.25, 0.6);
-  render(0, 0.3);
-  await settle(3);
-  $("hud").classList.replace("cinematic", "reveal");
-  await settle(3);
-  $("hud").classList.remove("reveal");
-  boss.warm(false);
-  $("bars").classList.remove("skippable");
-  $("bars").style.setProperty("--bars", "0vh");
-  boss.reset();
-  environment(0, 0, 4.25, 0);
-  fx.update(0.04, camera, true);
-  // Look around once from the middle and from a crane height, so every mesh and
-  // texture in the arena is on the GPU before play: cutscene cameras show parts
-  // of it the gameplay camera never faced during loading.
-  camera.fov = 80;
-  camera.updateProjectionMatrix();
-  for (let i = 0; i < 8; i++) {
-    const high = i > 5,
-      turn = (i * PI) / 3;
-    camera.position.set(
-      high ? (i - 6.5) * 16 : 0,
-      high ? 9 : 2.2,
-      high ? 11 : 0,
-    );
-    camera.lookAt(high ? 0 : sin(turn) * 9, 1.5, high ? 0 : cos(turn) * 9);
-    camera.updateMatrixWorld();
-    render(0, 0);
-  }
-  view(0, 0, 0);
-  render(1, 1, 1, 1);
-  render(1, 1, 1);
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  telegraph.visible = false;
-  party.warm(false)
-  kit.warm(false, hilt, tipNow);
-  warm(false);
-  fox?.warm(false);
-  vfx.warm(false);
-  fx.warm(false);
-  render(0, 0);
-  // compileAsync waits for programs, but the eight landscape renders above
-  // may still be queued. Wait without blocking the browser or the game clock.
-  const gl=device.getContext() as WebGL2RenderingContext;
-  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-  if(fence){
-    gl.flush();
-    while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED) await settle(1);
-    gl.deleteSync(fence);
-  }
+  // The Studio's host (fight/studio-host.ts): the kit's fills and the opponent, which the old panel and ?teamQA call too,
+  // and mount(), which loads the shell and hands it the StudioHost.
+  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, fox, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
+  // The start-up warm-up (src/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
+  // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
+  const studioLights = await warmUp({ studioPage, scene, camera, device, takes, animate, warm, puppet, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, boss, environment, warmup, baking, render, view });
   last = performance.now();
   $("loading").remove();
   if (new URLSearchParams(location.search).has("qa")) {
     // Rig QA (tools/rig-qa.mjs): the audit steps the game itself, at any frame
     // rate, and reads the rig after every frame. Nothing here changes play.
-    (window as unknown as { __qa: unknown }).__qa = {
-      scene,
-      hero,
-      camera,render,device,expression,jadeRig,fox,party,
-      tick,
-      preview,
-      blend,
-      clips: clipInfo,
-      fight: S,
-      press,
-      frame: () => ({
-        state: S.state,
-        p: S.duration ? S.elapsed / S.duration : gaitP,
-        serial,
-        dt: heroDt,
-        stop: S.stop,
-        speed,
-        tip: tipNow,
-      }),
-    };
+    exposeQa({ scene, hero, camera, render, device, expression, jadeRig, fox, party, tick, preview, blend, fight: S, press }, tipNow);
     canvas.dataset.ready = "true";
     return;
   }
-  if (query.has("teamQA")) {
-    (window as unknown as { __qingQA: unknown }).__qingQA = {
-      device,
-      party,
-      swap,
-      audio: combatAudio,
-      audioSlots: ALL_COMBAT_AUDIO_SLOTS,
-      fox,
-      setRate: (r: number) => {
-        slowmo = r;
-      },
-      getRate: () => slowmo,
-      // Studio v2 G5: the kit's fills and the opponent without the old panel's buttons.
-      fill,
-      opponent,
-    };
-  }
+  if (query.has("teamQA")) exposeTeamQa({ device, party, swap, fox, fill, opponent });
   requestAnimationFrame(loop);
   canvas.dataset.ready = "true";
-  // studio-8: a full-Concerto entrance needs someone to swap from: out for two
-  // frames, unseen, and back in. Anything else asked of the stage ends it first.
-  let entrant = -1;
-  function enterNow() {
-    if (entrant < 0) return;
-    const to = entrant;
-    entrant = -1;
-    party.settle();
-    party.members[squad.active].concerto = 100;
-    squad.swap = 0;
-    swap(to);
-    S.locked = false;
-    hero.visible = true;
-  }
-  // studio-9: the cutscenes on the studio's stage. Each starts from the fight's opening state, so it looks the same every time.
-  function sceneStart(name: string) {
-    enterNow();
-    if (fox && fox.selected !== "tacet") fox.select("tacet");
-    reset();
-    if (S.test) toggleTest();
-    studioCtl.boss = studioCtl.dummy = studioCtl.solo = false;
-    studioCtl.scene = name;
-    studioCtl.sceneAt = 0;
-    cutscene(name as SceneName);
-  }
-  // Back or forward to `t`: backward means from the start again, with the same steps a 60 Hz screen takes.
-  function sceneSeek(name: string, t: number) {
-    const was = quiet.on;
-    unseen = quiet.on = true;
-    try {
-      if (studioCtl.scene !== name || t < studioCtl.sceneAt - 1e-4) sceneStart(name);
-      for (let i = 0; i < 900 && studioCtl.sceneAt < t - 1e-4; i++) {
-        const dt = Math.min(1 / 60, t - studioCtl.sceneAt);
-        tick(dt);
-      }
-    } finally {
-      unseen = false;
-      quiet.on = was;
-    }
-  }
-  // studio-2: the studio shell, loaded only on /studio.
-  if (studioPage)
-    void import("./studio/studio")
-      .then((m) =>
-        m.mount({
-          scene,
-          canvas,
-          rin: withRin,
-          pos,
-          hero,
-          head: () => (squad.active === 1 ? jadeRig.head : headBone),
-          arena: toriiStage,
-          lights: studioLights!,
-          active: () => squad.active,
-          pick(index:number){
-            enterNow();
-            if (squad.active !== index) {
-              // A move still playing ends first: Qingxiao's R refuses the handoff, and the list must show who is on stage.
-              preview("idle");
-              party.members[squad.active].concerto = 0;
-              squad.swap = 0;
-              swap(index);
-            }
-            S.locked = false;
-          },
-          // studio-7: the fighter stands there clean: no swap's burst, no form or flight left from the last move.
-          settle() {
-            enterNow();
-            party.settle();
-            fx.clear();
-            vfx.clear();
-            kit.clear();
-            // Rin's Toàn Thực, clusters and dial outlast the move that opened them (12 s): an entry starts without them.
-            S.eclipse = S.marks = 0;
-            S.recall = null;
-            S.dial = null;
-            rinMode.eclipse = false;
-            // Her first R of a fight is the long Huyết Nhật, every later one the short take (src/skills.ts): the R entry
-            // played the long one only once a page. Each entry is a fight's first; "R2" asks for a later cast.
-            S.ults = 0;
-            // As a fight starts: the construct's stagger gauge full, Thực empty, no string under way. Each hit fills the one
-            // and drains the other, so a few counters in, the construct broke and slumped in the middle of the move.
-            S.vib = 100;
-            S.broken = S.charge = S.combo = S.chain = 0;
-            S.riposte = false;
-            // Full health for the construct every move hits: at half its phase-two cutscene would take over the stage.
-            S.life = 100000;
-            // Home, as a new fight starts: clips with travel (the motion lab plays them all, Qingxiao's flight among them)
-            // leave the fighter elsewhere, even below the floor.
-            pos.set(0, 0, 3.4);
-            hero.rotation.y = S.heading = PI;
-            studioCtl.anchor.copy(pos);
-            // The camera's shake from the last hit ends, and its jitter starts at the same phase: it is a sine of `clock`,
-            // the time since the page opened, so a replay run would otherwise shake at a different phase each time.
-            kickX.reset();
-            kickY.reset();
-            fovKick.reset();
-            trauma = clock = 0;
-            // Her idle from its first frame, and the construct at rest: a move she makes standing (Echo Slam) starts from the
-            // same pose each run, and one that hits the construct (Ephemeral) finds it hovering the same.
-            gait.reset(S.heading);
-            S.flinch = 0;
-            rewind();
-          },
-          preview,
-          // A null frame (the Phòng tập) hands the camera back to the fight; `each` keeps running.
-          view(frame, each) {
-            studioCtl.view = frame;
-            studioCtl.each = each;
-          },
-          fill,
-          opponent,
-          tip: () => {
-            (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
-            return [...tipNow.toArray(), ...tmp.toArray()];
-          },
-          // studio-9: cutscenes.
-          movie: {
-            start: sceneStart,
-            seek: sceneSeek,
-            at: () => (studioCtl.scene ? studioCtl.sceneAt : undefined),
-            lens: () => [...camera.position.toArray(), camera.fov],
-            end() {
-              if (!studioCtl.scene) return;
-              studioCtl.scene = "";
-              reset();
-            },
-          },
-          // studio-3: notes stop time and record the clip.
-          rate(r?: number) {
-            if (r !== undefined) slowmo = r;
-            return slowmo;
-          },
-          clip() {
-            // studio-4: Qingxiao's own action clock, when she is acting.
-            const q = squad.active === 1 ? party.action : null;
-            return squad.active === 1
-              ? q
-                ? { name: String(q.clip), t: q.t, dur: q.duration }
-                : { name: String(party.s.clip) }
-              : { name: S.state, t: S.duration ? S.elapsed : undefined, dur: S.duration || undefined };
-          },
-          clips: () =>
-            squad.active
-              ? Object.entries(party.meta).map(([name, m]) => ({
-                  name,
-                  dur: m.duration,
-                  hits: m.hitboxWindow.map((h) => h.start * m.duration),
-                  swings: m.smearWindow.map(([a, b]) => [a * m.duration, b * m.duration] as [number, number]),
-                  // Gameplay ticks (src/studio/ticks.ts): the cancel gate src/team.ts uses, and each hit's stop.
-                  cancel: m.cancel !== undefined || m.hitboxWindow.length ? (m.cancel ?? 0.64) * m.duration : undefined,
-                  stops: m.hitboxWindow.map((h) => [h.start * m.duration, h.hitstopMs / 1000] as [number, number]),
-                  // Effect cues (rune, volley, beam, impact): the R's phases on the studio timeline (src/studio/ticks.ts).
-                  cues: m.vfxTrigger.map((v) => [v.t * m.duration, v.kind] as [number, string]),
-                }))
-              : (Object.keys(takes) as Pose[]).map((name) => {
-                  const { duration: dur, events } = clipInfo[name],
-                    at = (kind: string) => events.filter((e) => e.name === kind).map((e) => e.t * dur),
-                    ends = at("swingEnd"),
-                    starts = at("swing");
-                  // A second swing can begin before the first one's end is marked.
-                  return { name, dur, hits: at("hit"), swings: starts.map((a, i) => [a, Math.min(starts[i + 1] ?? dur, ends.find((b) => b > a) ?? dur)] as [number, number]) };
-                }),
-          playClip(name: string) {
-            if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
-            else begin(name as Pose);
-            studioCtl.anchor.copy(pos);
-          },
-          seek(t: number) {
-            // As that frame alone: with time stopped, a blend from the clip before would never end.
-            if (squad.active === 0) {
-              S.elapsed = t;
-              snap();
-            } else if (party.action) {
-              party.action.t = t;
-              party.snap();
-            }
-          },
-          inPlace(on: boolean) {
-            studioCtl.still = on;
-            studioCtl.anchor.copy(pos);
-          },
-          // studio-5: the player's own inputs, ready to use.
-          press(a: string) {
-            if (a in S.cd) S.cd[a as Key] = 0;
-            if (a === "F" && squad.active === 0) S.charge = 100;
-            // Space as the keyboard has it: Rin jumps; Qingxiao jumps, or plunges from flight (Plunge, plan B2).
-            if(a==="Space")return void (squad.active===0?jump():!busy()&&!boss.won&&party.input('Space',false,move,false,S.locked));
-            // studio-7: the attack that answers a perfect dodge.
-            if (a === "counter") {
-              S.counter = 1.6;
-              a = "attack";
-            }
-            // Rin's R as cast again in a fight: the short Huyết Nhật.
-            if (a === "R2") {
-              S.cd.R = 0;
-              S.ults = 1;
-              a = "R";
-            }
-            press(a as Action);
-          },
-          // studio-8: the active fighter comes in on a full Concerto.
-          entrance() {
-            enterNow();
-            const to = squad.active;
-            party.members[to].concerto = 0;
-            squad.swap = 0;
-            swap(to ? 0 : 1);
-            if (squad.active === to) return;
-            entrant = to;
-            hero.visible = false;
-            party.settle();
-            requestAnimationFrame(() => requestAnimationFrame(enterNow));
-          },
-          // studio-6: bosses.
-          boss(kind: "tacet" | "fox" | null) {
-            studioCtl.boss = !!kind;
-            if (studioCtl.dummy) target.copy(studioCtl.home);
-            studioCtl.dummy = false;
-            if (kind) {
-              if (fox && fox.selected !== kind) fox.select(kind);
-              studioCtl.solo = false;
-              if (!S.test) toggleTest();
-              S.attackTime = 0;
-              S.life = 100000;
-              S.broken = 0;
-              // Twelve metres in front of it: out of the shot, out of reach.
-              const d = tmp.subVectors(pos, target).setY(0);
-              if (d.lengthSq() < 0.01) d.set(0, 0, 1);
-              studioCtl.spot.copy(target).addScaledVector(d.normalize(), 12);
-            } else {
-              // A fighter's moves land on the construct, as when the studio opened, not on the last boss looked at:
-              // Suhsin left selected kept floating and shedding embers into every later entry.
-              if (fox && fox.selected !== "tacet") fox.select("tacet");
-              if (S.test) toggleTest();
-            }
-          },
-          attack(parryIt: boolean) {
-            S.parry = parryIt;
-            S.attackTime = 2.0;
-          },
-          get clock() {
-            return S.attackTime;
-          },
-          set clock(t: number) {
-            S.attackTime = t;
-          },
-          enemy,
-          target,
-          dummy(on: boolean) {
-            // Off again: back to where the boss stood.
-            if (on && !studioCtl.dummy) studioCtl.home.copy(target);
-            else if (!on && studioCtl.dummy) target.copy(studioCtl.home);
-            studioCtl.dummy = on;
-            studioCtl.solo = !on;
-            if (on) {
-              const r = hero.rotation.y;
-              target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
-              S.life = 100000;
-            }
-          },
-          solo(on: boolean) {
-            studioCtl.solo = on;
-          },
-          busy,
-          // studio-7: the victory scene leaves boss.won set, which holds every control; the Studio clears it each frame.
-          rematch() {
-            if (!boss.won) return;
-            boss.reset();
-            S.life = 100000;
-          },
-        }),
-      )
-      .catch((e) => console.error("Studio failed to load", e));
+  // studio-2: the studio shell, loaded on every page but ?qa.
+  if (studioPage) mountStudio(studioLights!);
 }
 start().catch((e) => {
   console.error(e);

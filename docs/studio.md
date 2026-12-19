@@ -4,7 +4,7 @@ Mở `http://localhost:5173/` khi server dev đang chạy (`npm run dev`); `/stu
 
 ### Skill của tôi
 
-Trên máy dev, chọn **Skill của tôi** trong cây bên trái hoặc trong tab **VFX**. Mở thẳng bằng `/?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
+Trên máy dev, chọn **Skill của tôi** trong cây mục (bảng Danh mục) hoặc trong danh sách chiêu của workspace **Kỹ năng VFX**. Mở thẳng bằng `/?item=skill:umbra` (Thất Kiếm Phán Quyết), thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse` để xem bộ khác. Eclipse có thêm sáu đoạn riêng. Các bản video giữ tốc độ gốc 60 khung/giây. Dùng −1 và +1 để dừng và xem từng khung. Bật loa trên video để nghe SFX của Eclipse. Esc đóng trình xem và khôi phục tốc độ sân khấu.
 
 Video nằm ở `assets/studio-skills/`, ngoài Git và bản build. Giữ thư mục này khi dọn máy. Để nhập lại từ các bản xuất trong `work/prism-study`, `work/emberfall`, `work/umbra` và `work/echo13`, chạy `node tools/studio/import-skills.mjs` với FFmpeg. Kiểm tra bằng `node tests/studio-skills.mjs`.
 
@@ -12,13 +12,47 @@ Mở `/?item=qing` (hoặc `?item=w:jian`, `?item=w:heaven`) để làm việc v
 
 Trang kiểm thử `?qa` là trận đấu trần, không có Studio: không tải mã studio, phím trận đấu dùng tự do, bảng dev cũ hiện bên trái. `?teamQA` mở Studio như mọi trang khác, kèm móc kiểm thử `window.__qingQA`. Các công tắc cũ của game (`story=0`, `story=1`, `intro`, `studio`, `kit=classic`) vẫn mở Studio và không làm gì thêm. Không còn thẻ tạm dừng, bảng hướng dẫn phím của game hay Anim Inspector: Studio có hướng dẫn riêng (**?**) và dòng thời gian.
 
+## Bố cục (Studio v2 L4)
+
+Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`, `src/studio/styles/shell.css`): không vùng nào che vùng nào, trang không cuộn. Canvas vẫn phủ cả cửa sổ bên dưới (giai đoạn A, tới vòng L9); ô viewport ở giữa để trống cho nó. Nhân vật, HUD trận đấu, video tham khảo và phòng thử của thư viện VFX đều nằm trong ô đó.
+
+| Vùng | Chỗ và cỡ mặc định | Có gì |
+|---|---|---|
+| Thanh trên | trên cùng, 40 px | workspace và mục đang chọn; ba nút hiện hoặc ẩn bảng (Danh mục, Công cụ đo, Thuộc tính); nút **Ghi chú** kèm số ghi chú chưa xong; FPS; nút loa (`#mute`) và nút bảng **Âm thanh** cạnh nó; nút **?** |
+| Rail | mép trái, 64 px; cửa sổ hẹp hơn 1280 px thì 48 px và chỉ còn biểu tượng | năm workspace |
+| Danh mục | cạnh rail, 232 px (280 px khi cửa sổ rộng từ 1800 px); kéo được từ 200 tới 420 px | cây mục, danh sách clip, danh sách chiêu |
+| Viewport | ở giữa, không bao giờ nhỏ hơn 560 x 360 | sân khấu |
+| Hàng transport | dưới viewport, 40 px | góc máy, Xoay, thanh thời gian, nút **Cảnh** |
+| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Rig, Shader, Ghi chú, Tham khảo |
+| Công cụ đo (bảng dưới) | dưới hàng transport, 200 px; cửa sổ cao từ 1000 px thì 260 px và mở sẵn; kéo được từ 160 px tới 60 % chiều cao cửa sổ | các tab Hiệu năng, Chuyển động, So sánh, Số đo |
+| Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím |
+
+Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, danh sách clip và danh sách chiêu luôn có trong trang; workspace chỉ quyết định cái gì đang hiện, và nhớ tab nó mở lần trước ở bảng Thuộc tính và bảng dưới.
+
+| Workspace | Danh mục | Thuộc tính | Bảng dưới |
+|---|---|---|---|
+| **Nhân vật** (`character`) | cây mục | Rig, Ghi chú | Hiệu năng |
+| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo | Hiệu năng, Chuyển động, Số đo |
+| **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Hiệu năng, So sánh, Số đo |
+| **Thư viện VFX** (`library`) | trạng thái trống: danh sách hiệu ứng và phòng thử do các vòng V2 đến V4 thêm | Ghi chú | Hiệu năng |
+| **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú | Hiệu năng |
+
+- **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép cũng nhận **Tab**: phím mũi tên dịch 8 px (giữ **Shift**: 32 px), **Home** và **End** về cỡ nhỏ nhất và lớn nhất.
+- **Ẩn, hiện:** ba nút ở thanh trên, hoặc **Ctrl+\** để ẩn hay hiện mọi bảng một lúc. **F6** và **Shift+F6** đưa tiêu điểm sang vùng kế, vùng trước.
+- Cỡ từng bảng và bảng nào đang mở được nhớ trong trình duyệt (`localStorage`, khóa `vesper_studio_layout_v2`).
+- Cửa sổ hẹp hơn 1280 px: bảng Danh mục thành lớp nổi 240 px trên viewport và đóng sẵn; nút ở thanh trên mở nó, **Esc** đóng.
+- Khi viewport sắp nhỏ hơn 560 x 360, các bảng nhường chỗ theo thứ tự: bảng dưới, Danh mục, Thuộc tính, rồi nhãn của rail. Bảng không đủ chỗ để mở thì Studio báo.
+- **Cảnh** (nút ở cuối hàng transport) và **Âm thanh** (nút cạnh loa) là lớp nổi: mở ra đè lên viewport, không đẩy gì, và ở đó tới khi bấm nút lần nữa hoặc **Esc**.
+- Ảnh của ghi chú cắt theo ô viewport, vì canvas còn nằm dưới các bảng.
+- Kiểm tra: `node tests/studio-ui.mjs <build> shell` (xem `docs/testing.md`).
+
 ## Phím tắt
 
 Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó.
 
-- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc ngăn đang mở (không còn gì thì trả tiêu điểm về khung hình).
+- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh, bảng Danh mục khi nó nổi), cái mở sau đóng trước; không đóng bảng gắn cố định nào; không còn gì thì trả tiêu điểm về khung hình · **Alt+1** tới **Alt+5** đổi workspace · **F6**, **Shift+F6** sang vùng kế, vùng trước · **Ctrl+\** ẩn hoặc hiện mọi bảng (ba phím này chạy cả lúc đang gõ chữ).
 - **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **PageUp PageDown** clip trước, clip sau (với cutscene: cảnh trước, cảnh sau). Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
-- **Trong cây mục, danh sách clip, danh sách chiêu và hàng ngăn:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn.
+- **Trong cây mục, danh sách clip và danh sách chiêu:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn. **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
 - **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** và **Ctrl+K** để dành cho chụp ảnh và bảng lệnh sau này.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
@@ -26,9 +60,11 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 
 - `__studio.version` là `"2.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`.
 - `__studio.commands.list()` liệt kê mọi lệnh (id, tên, nhóm, phím, phạm vi); `__studio.commands.run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút trong Studio mang `data-cmd` là id lệnh của nó.
-- `__studio.ui.list()` cho id các ngăn (`tab:VFX`, `tab:Cảnh`…) và mục Lab (`dock:Rig`…); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`; `__studio.ui.viewport()` là phần khung hình không bị bảng che.
+- `__studio.ui.list()` cho id của workspace (`ws:vfx`), tab ở bảng Thuộc tính (`tab:Ghi chú`), tab ở bảng dưới (`dock:Hiệu năng`), bảng và lớp nổi (`panel:inspector`, `panel:scene`); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`. Tên trần cũng được (`show("Rig")`, `show("Phòng tập")`). Id của các ngăn cũ vẫn chạy tới vòng L8: `tab:Hoạt ảnh` và `tab:VFX` mở workspace cùng tên với bảng Danh mục, `tab:Cảnh` và `tab:Âm thanh` mở lớp nổi, `tab:Lab` mở bảng dưới, `dock:Rig` và `dock:Shader` mở tab ở bảng Thuộc tính.
+- `__studio.ui.viewport()` và `__studio.safe` là ô viewport lùi vào 12 px. Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; HUD trận đấu xếp theo chúng.
+- Lệnh của vỏ: `ws.show` (kèm id workspace), `panel.toggle` (kèm `browser`, `inspector` hoặc `dock`), `panels.toggle`, `region.next`, `region.prev`.
 
-## Chọn mục (cây bên trái)
+## Chọn mục (cây mục ở bảng Danh mục)
 
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.
@@ -41,28 +77,28 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng (xem phần Cutscene).
 - **Vũ khí:** Xích Kiếm Huyết Nhật Thực của Rin; **Kiếm linh** (kiếm cầm tay của Qingxiao, `src/sword-rig.ts`) và **Đại kiếm Thiên Sương** (thanh kiếm cắm xuống trong chiêu R, `src/tsvk/heaven.ts`), cả hai dựng bằng code và chép từ cảnh của game. File kiếm cũ, kiếm bay cũ của Qingxiao và lưỡi hái đã bỏ khỏi danh sách ngày 2026-12-18.
 
-## Camera (đầu thanh dưới)
+## Camera (đầu hàng transport)
 
-- Nhân vật luôn nằm giữa phần khung xem không bị che. Mở một ngăn bên phải thì khung hình lùi sang trái.
-- **Toàn thân**, **Chân dung**, **Phía sau**:
+- Nhân vật luôn nằm giữa ô viewport. Thu bảng Thuộc tính, mở bảng dưới hay kéo một mép thì khung hình dời theo ô. Lớp nổi (Cảnh, Âm thanh) không dời gì.
+- **Toàn thân**, **Chân dung**, **Phía sau** (hàng hẹp hơn 860 px thì ghi **Thân**, **Mặt**, **Sau**):
   - với boss, khung hình theo cỡ của boss;
   - với vũ khí, "Chân dung" là cận chuôi.
 - **Kéo chuột** để xoay, **cuộn** để zoom.
 - **Xoay** (biểu tượng mũi tên vòng) để tự quay vòng.
 
-## Hoạt ảnh (ngăn bên phải)
+## Hoạt ảnh (workspace; clip ở bảng Danh mục)
 
-- Danh sách clip của mục đang chọn, xếp theo nhóm, có ô tìm.
+- Danh sách clip của mục đang chọn nằm dưới cây mục, xếp theo nhóm, có ô tìm.
   - Rin có 45 clip của Rin04, chia 7 nhóm: Di chuyển, Đánh thường, Kỹ năng, Toàn Thực, Né đỡ trúng đòn, Ra sân thắng trận, Biểu cảm. Mỗi dòng ghi tên chiêu theo bảng animation đã duyệt, mã clip đứng sau (ví dụ "Hồng Ấn · A1"). Chọn một clip để tua và xem tư thế từng khung hình.
   - Tacet Construct không có clip, nên "clip" của nó là hai đòn trên đồng hồ trận: `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ).
-- Thanh thời gian (cùng thanh với camera; cửa sổ hẹp hơn 1280 px thì Lặp và Tại chỗ chỉ còn biểu tượng):
+- Thanh thời gian (cùng hàng transport với camera; hàng hẹp hơn 1040 px thì Xoay, Lặp và Tại chỗ chỉ còn biểu tượng):
   - nút chạy (tam giác) hoặc dừng (hai vạch) để chạy hoặc dừng;
   - hai nút bước (tam giác có vạch đứng, khác hẳn nút chạy) hoặc phím ← → để bước 1 frame, **[ ]** hoặc **, .** để bước 10 frame, **Home End** về frame đầu, frame cuối, **R** phát lại;
   - kéo để tua;
   - vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, xám là đổi góc máy (cutscene). Bấm vạch để nhảy tới đó. Clip của Suhsin không có dữ liệu trúng đòn nên không có vạch;
   - tốc độ 1x, ½, ¼;
   - **Lặp** để phát lặp lại;
-  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng ngăn VFX hoặc **Phòng tập**;
+  - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng workspace Kỹ năng VFX hoặc **Phòng tập**;
   - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
   - Chiêu R của Qingxiao (`Billows_Beneath_Heaven`) có thêm bốn cột tím đánh số trên thanh: 1 ra tay, 2 dàn kiếm, 3 lao xuống, 4 va chạm (rê chuột để xem tên), lấy từ mốc hiệu ứng của clip.
 
@@ -73,9 +109,9 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - Khi tua, studio chạy lại trận từ đầu cảnh tới đúng mốc (không hình, không tiếng), nên hiệu ứng ở mốc đó giống hệt lúc xem liền.
 - Cảnh dùng camera của nó: các nút Toàn thân, Chân dung, Phía sau, Xoay, Tại chỗ tắt đi.
 
-## VFX (ngăn bên phải)
+## Kỹ năng VFX (workspace; chiêu ở bảng Danh mục)
 
-- Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn. Mỗi lần bấm là chiêu đầu của một trận mới: hình nộm đứng yên, thanh choáng đầy, Thực rỗng.
+- Danh sách chiêu nằm dưới cây mục. Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn. Mỗi lần bấm là chiêu đầu của một trận mới: hình nộm đứng yên, thanh choáng đầy, Thực rỗng.
 - Qingxiao có thêm **Đánh trên không 1→3** (bay rồi chuột trái ba lần, đòn thứ ba là nhát bổ xuống), **Plunge** (Space khi đang bay) và **Heaven's Reckoning** (đòn thứ năm sau chuỗi Ephemeral). Đỡ đòn và rời sân chưa có dòng: cần đòn của địch hoặc người thay vào.
 - **Huyết nhật** của Rin là bản dài, như lần R đầu trong trận; **Huyết nhật · bản ngắn** là R từ lần thứ hai trở đi.
 - **½ ¼** trên mỗi dòng: phát chiêu đó ở tốc độ chậm; bấm lần nữa để về 1x.
@@ -86,22 +122,22 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Ra sân (Concerto đầy):** màn đổi nhân vật mạnh của Rin và Qingxiao.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
-- Nút bật/tắt Bloom nằm ở ngăn **Cảnh**.
+- Nút bật/tắt Bloom nằm ở lớp nổi **Cảnh**.
 
 ## Ghi chú cho tôi sửa
 
-1. Bấm **Ghi chú** (biểu tượng bút) hoặc phím **N**. Hình dừng lại và khung hình được chụp.
+1. Bấm **Ghi chú** (biểu tượng bút, ở thanh trên; số đỏ là số ghi chú chưa xong) hoặc phím **N**. Hình dừng lại và ô viewport được chụp.
 2. Khoanh chỗ cần sửa bằng chuột, gõ nội dung, rồi bấm **Ctrl+Enter** để lưu.
 3. Ghi chú lưu vào `notes/studio/` (có trong git), gồm ảnh, mục, clip, frame và góc camera.
    - Trên thanh thời gian có dấu đỏ ở frame đã ghi chú.
-   - Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
+   - Danh sách ghi chú là tab **Ghi chú** ở bảng Thuộc tính, có ở mọi workspace. Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
    - Danh sách mở ra ở bộ lọc **Chưa xong**. Bấm **Tất cả** để xem cả ghi chú đã đóng, hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc riêng. Số bên cạnh là số ghi chú.
 4. Khi tôi sửa xong, ghi chú chuyển sang "Đã sửa". Bạn bấm **OK** để đóng, hoặc **Chưa được** để mở lại.
 5. Ghi chú viết cho một mục đã bỏ khỏi Studio (ví dụ bản Rin cũ) nằm dưới tiêu đề **Mục đã bỏ khỏi Studio**. Bấm vào nó không đưa đi đâu; bấm **Đóng ghi chú** để đóng.
 
-## Ngăn Cảnh và Âm thanh
+## Lớp nổi Cảnh và Âm thanh
 
-- **Cảnh:** hàng sân thử (xem dưới), Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
+- **Cảnh** (nút hình bức ảnh ở cuối hàng transport): hàng sân thử (xem dưới), Bloom, độ nét, **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt), cho boss đánh, đặt lại trận, bảng màu, chọn boss, các màn của Suhsin. Cutscene giờ nằm trong cây mục.
   - **Phòng tập** mở chế độ điều khiển trực tiếp ngay trong trang này (xem phần Phòng tập).
 - **Sân thử** (Studio v2 A1, `src/studio/arenas/`): ba nút có gợi ý phím, bấm **1 2 3** cũng được.
   - **Lưới trung tính** (1): phông quét sáng, đĩa sàn mờ có bóng nhân vật, lưới không dùng đèn (vạch mảnh mỗi 0,5 m, vạch đậm mỗi 1 m). Nút **Nền tối** đổi nền sáng (#e6e8ec, như nền studio cũ) sang nền tối (#1c1c1c) và lại; chỉ có ở sân này. Studio mở trên sân này, nền sáng.
@@ -111,33 +147,33 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - Ba sân dùng chung đầu dò môi trường nướng từ sân Torii (`src/world.ts`): phản chiếu trên lưới và trên thép mang màu Torii. Giữ như vậy để ảnh mốc so được với trước.
   - Ghi chú nhớ sân: ghi chú cũ có `backdrop: "studio"` mở Lưới trung tính nền sáng, `"arena"` mở Đấu trường cũ; ghi chú mới ghi thêm `neutral-grid:dark` hoặc `ink-wash-stage`.
   - Từ console: `__studio.arena()` cho sân, nền, số đèn theo loại, độ sáng từng đèn, số shader program và `warm` (đã biên dịch xong); `__studio.arena("ink-wash-stage")` đổi sân (nhận cả `studio`, `arena`); `__studio.arena.draws()` đếm lệnh vẽ của sân trống. `__studio.backdrop("studio" | "arena")` vẫn chạy.
-- **Âm thanh:** bảng mix âm (Master, SFX). Phím M hoặc nút loa ở thanh trên (`#mute`, góc phải) tắt tiếng; nút này gắn lúc trang khởi động (`src/core/audio-ui.ts`), nằm ngoài HUD nên vẫn hiện cả khi cutscene làm mờ HUD.
+- **Âm thanh** (nút thanh trượt cạnh loa): bảng mix âm (Master, SFX). Phím M hoặc nút loa ở thanh trên (`#mute`, góc phải) tắt tiếng; nút này gắn lúc trang khởi động (`src/core/audio-ui.ts`), nằm ngoài HUD nên vẫn hiện cả khi cutscene làm mờ HUD, ở cả năm workspace và trong Phòng tập.
 
 ## Phòng tập (điều khiển trực tiếp)
 
-- Bấm **Phòng tập** ở ngăn Cảnh, hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Các ngăn bên, cây mục và thanh thời gian thu lại; nút tắt tiếng vẫn ở góc trên.
+- Mở workspace **Phòng tập** (**Alt+5**) rồi bấm **Điều khiển trực tiếp** ở chân viewport; hoặc bấm **Phòng tập** ở lớp nổi Cảnh; hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Bảng Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại, rail chuyển sang Phòng tập; thanh trên với nút tắt tiếng vẫn ở đó.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
-- Thanh dưới chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
-- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp và góc camera lúc trước.
+- Hàng transport lúc này chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
+- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước.
 - Mã của Phòng tập (`src/studio/arenas/legacy-game-arena/fight/practice.ts`) chỉ tải ở lần vào đầu (dưới 8 KB). Cờ điều khiển: `src/studio/arenas/mode.ts`.
 - Từ console: `__studio.practice.enter()`, `__studio.practice.leave()`, `__studio.practice.captured`, `__studio.practice.on(fn)`.
 
-## Tham khảo (ngăn bên phải)
+## Tham khảo (tab ở bảng Thuộc tính, workspace Hoạt ảnh và Kỹ năng VFX)
 
 So chiêu với video gốc (ví dụ `xiao.mp4`) ngay trên sân khấu, theo chuẩn 1:1 về kích thước, độ phủ và thời lượng.
 
 1. Bấm **Nạp video…** và chọn file trên máy. Video chỉ mở trong trình duyệt này: không tải lên đâu, không chép vào `public/` và không vào bản build. Không có tiếng.
-2. Chọn clip ở ngăn Hoạt ảnh. Khi **Theo clip** bật, video đứng đúng frame ứng với frame của clip: dừng, **← →**, kéo thanh thời gian, **½ ¼** đều kéo video theo. Khi clip đang chạy, video chạy cùng tốc độ và được kéo lại nếu lệch quá 2 frame.
+2. Chọn clip ở danh sách clip. Khi **Theo clip** bật, video đứng đúng frame ứng với frame của clip: dừng, **← →**, kéo thanh thời gian, **½ ¼** đều kéo video theo. Khi clip đang chạy, video chạy cùng tốc độ và được kéo lại nếu lệch quá 2 frame.
 3. Tìm frame bắt đầu chiêu trong video: bấm **◀ Video** / **Video ▶** hoặc kéo **Tua video** (việc này tắt Theo clip), dừng clip ở frame tương ứng, rồi bấm **Khớp frame này**. **−1f / +1f** chỉnh độ lệch từng frame. Độ lệch và **FPS video** (mặc định 30) được nhớ theo tên file.
-4. **Cạnh:** video trong một khung ở góc trên bên trái sân khấu, chỉnh **Cỡ khung**. **Chồng:** video phủ cả khung hình, chỉnh **Độ mờ**; **Hiệu số** làm chỗ hai hình trùng nhau tối đi, chỗ lệch sáng lên. **Ẩn:** giấu video nhưng vẫn chạy theo clip.
+4. **Cạnh:** video trong một khung ở góc trên bên trái ô viewport, chỉnh **Cỡ khung**. **Chồng:** video phủ cả khung hình, chỉnh **Độ mờ**; **Hiệu số** làm chỗ hai hình trùng nhau tối đi, chỗ lệch sáng lên. **Ẩn:** giấu video nhưng vẫn chạy theo clip.
 
 Từ console: `__studio.ref.state()`, `__studio.ref.mode("over")`, `__studio.ref.nudge(1)`, `__studio.ref.match()`.
 
-## Lab (ngăn bên phải)
+## Công cụ đo (bảng dưới và bảng Thuộc tính)
 
-Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
+Ngăn Lab cũ đã tách ra: **Hiệu năng**, **Chuyển động**, **So sánh**, **Số đo** là tab của bảng dưới; **Rig** là tab ở bảng Thuộc tính của workspace Nhân vật, **Shader** ở bảng Thuộc tính của workspace Kỹ năng VFX. Mở bằng nút bảng ở thanh trên rồi chọn tab, hoặc `__studio.ui.show("Hiệu năng")`. Kế hoạch và số đo từng vòng: `STUDIO_PLAN.md`, `STUDIO_LOOP_LOG.md`.
 
-- **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở ngăn VFX được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **Đo tất cả** phát lần lượt mọi chiêu của mục, với thanh tiến độ n / N và nút **Dừng** ở đầu ngăn Lab (cả **Quét tất cả** và ba nút So sánh cũng vậy; khi một việc dài đang chạy, các nút việc dài khác bị khóa và nói lý do). **Tải JSON** lưu bảng.
+- **Hiệu năng:** FPS, ms p95, số lệnh vẽ, tam giác, số shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở danh sách chiêu được đo từ lúc bắt đầu tới lúc xong: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0, theo quy tắc không biên dịch giữa trận). **Đo tất cả** phát lần lượt mọi chiêu của mục, với thanh tiến độ n / N và nút **Dừng** ở đầu bảng dưới (cả **Quét tất cả** và ba nút So sánh cũng vậy; khi một việc dài đang chạy, các nút việc dài khác bị khóa và nói lý do). **Tải JSON** lưu bảng.
 - **Rig:** số skin, bộ xương và số xương, số đỉnh, blendshape, điểm gắn.
   - **Khung xương** vẽ xương lên trên người; **Điểm gắn** vẽ trục ở xương tay, tay cầm, vũ khí.
   - **Trọng số** tô màu trọng số skin của một xương (chọn trong danh sách: xanh đậm là 0, đỏ là 1), hoặc chế độ **Xương chi phối**: mỗi đỉnh mang màu của xương ảnh hưởng nhiều nhất.
@@ -146,9 +182,9 @@ Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế h
 - **Shader:** **Quét** liệt kê mọi vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn trong pool). Dừng hình (Space) giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Mỗi uniform số có thanh kéo (`uProgress` từ 0 đến 1 là vòng đời hiệu ứng), mỗi màu có ô chọn màu; giá trị được giữ đè lên giá trị game, nút trả (mũi tên quay ngược) hoặc **Trả hết** để trả lại. **Lưu preset** hỏi tên rồi giữ các giá trị trong trình duyệt này; bấm tên preset để áp, nút thùng rác cạnh tên để xóa (thông báo có **Hoàn tác**); **Tải JSON** lưu mọi preset.
 - **Số đo:** đo ngay trên khung hình, theo chuẩn 1:1 của `work/xiao-kit` (1 H là chiều cao nhân vật, đỉnh đầu tới gót).
   - **Thước H** vẽ thước vàng cạnh nhân vật, vạch mỗi 0,25 H tới 2 H; dưới chân ghi 1 H bằng bao nhiêu mét (đo từ skin của nhân vật lúc chọn mục).
-  - **Đo đoạn:** kéo trên khung hình, đoạn hiện ra H và mét. Kéo trên video tham khảo (ngăn Tham khảo), đoạn hiện ra pixel của video; kéo từ đỉnh đầu tới gót nhân vật trong video rồi bấm **Đặt làm 1 H của video** để từ đó đổi ra H (nhớ theo tên file). Khi bật, chuột kéo trên sân khấu là để đo, không xoay camera.
+  - **Đo đoạn:** kéo trên khung hình, đoạn hiện ra H và mét. Kéo trên video tham khảo (tab Tham khảo), đoạn hiện ra pixel của video; kéo từ đỉnh đầu tới gót nhân vật trong video rồi bấm **Đặt làm 1 H của video** để từ đó đổi ra H (nhớ theo tên file). Khi bật, chuột kéo trên sân khấu là để đo, không xoay camera.
   - **Độ phủ** hiện phần trăm khung hình là hiệu ứng (trắng, lam, vàng) ở đầu sân khấu, cùng mặt nạ màu của `work/xiao-kit/measure.py`. Mặt nạ cần nền tối như video gốc: bấm **Nền tối** (Đấu trường). Trên nền studio sáng, số không đúng.
-  - **▶ Đo chiêu** phát lại chiêu vừa bấm ở ngăn VFX (hoặc clip đang chọn) và đọc như `measure.py`: độ phủ trên mức nền, độ phủ theo H² (không phụ thuộc camera đứng xa hay gần), đỉnh trắng, vàng, số frame lên và tắt (60 fps), thời gian sống. Có video tham khảo đang **Theo clip** thì đọc cả video ở cùng frame và cột **1:1** báo ok hoặc LỆCH theo sai số của `measure.py` (phủ ±15 %, trắng ±2, vàng ±1,5, lên ±2, tắt ±3 frame). Độ phủ theo % chỉ so được khi khung hình giống nhau; độ phủ theo H² cần đặt 1 H của video.
+  - **▶ Đo chiêu** phát lại chiêu vừa bấm ở danh sách chiêu (hoặc clip đang chọn) và đọc như `measure.py`: độ phủ trên mức nền, độ phủ theo H² (không phụ thuộc camera đứng xa hay gần), đỉnh trắng, vàng, số frame lên và tắt (60 fps), thời gian sống. Có video tham khảo đang **Theo clip** thì đọc cả video ở cùng frame và cột **1:1** báo ok hoặc LỆCH theo sai số của `measure.py` (phủ ±15 %, trắng ±2, vàng ±1,5, lên ±2, tắt ±3 frame). Độ phủ theo % chỉ so được khi khung hình giống nhau; độ phủ theo H² cần đặt 1 H của video.
   - Từ console: `__studio.measure.tall()`, `__studio.measure.ruler(true)`, `__studio.measure.move()`.
 - **So sánh:** chọn chiêu, bấm **Lưu mốc** trước khi sửa: chiêu được phát theo bước cố định 1/60 s và ảnh ở bước 15, 30, 45, 60 được giữ trong trình duyệt này. Sửa xong (shader, preset, clip), bấm **So với mốc**: mỗi bước một hàng gồm mốc, bây giờ và chỗ khác nhau (đỏ, sáng gấp bốn), kèm phần trăm điểm ảnh đổi. **Phát hai lần** phát chiêu hai lần liền và cho biết hai lần có giống nhau không (so với độ tự đổi của chính khung đứng yên). Mỗi lần phát bắt đầu từ cùng một trạng thái (tư thế đứng từ khung đầu, rung máy quay và đồng hồ riêng của hiệu ứng về 0, hình nộm đứng yên), số ngẫu nhiên của hiệu ứng được gieo cùng một hạt, và máy quay dừng hẳn ở khung đứng yên, nên các chiêu của Rin và Qingxiao giống hệt nhau; chiêu còn khác (Phản đòn của Rin, lần phát đầu trong trang) được ghi trong `STUDIO_LOOP_LOG.md` (post-plan loop 5 và 6). Mốc lưu trước bản đó cần lưu lại. Mốc lưu theo mục và chiêu. Từ console: `__studio.compare.save("E")`, `__studio.compare.against("E")`, `__studio.replay.check("E")`.
 
@@ -157,7 +193,7 @@ Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế h
 Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakuru 2.0.0 (`/api`, `/__vrm`) và giao diện tiếng Việt ở `src/studio/vrm/`. Kit vẫn ở ngoài repo (`D:\METAGRIT\charakuru`); bản build công khai không mang API này.
 
 - **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "C:/Users/PC/AppData/Roaming/Charakuru"}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này. Nếu thư mục `data` không có nhân vật, Studio dùng `%APPDATA%\Charakuru`. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
-- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện bên phải cây Mã xưởng (three-vrm và các bước) chỉ tải lần đầu mở hàng này (`src/studio/charakuru.ts`), nên Studio mở nhanh như trước.
+- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện trong ô khung xem, bên phải bảng Danh mục. Mã xưởng (three-vrm và các bước) chỉ tải lần đầu mở hàng này (`src/studio/charakuru.ts`), nên Studio mở nhanh như trước.
   - **Nhân vật mới**, đổi tên, nhân bản, xóa (vào `.trash` của kit).
   - **Dải 7 bước** (Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử): bấm bước đã qua để xem lại. Bước cũ, nhân vật đã hoàn thành, và mọi bước khi agent đang làm là **chỉ đọc**; nút nhờ chỉ hiện ở bước hiện tại. Lỗi `locked` (agent đang làm) báo bằng tiếng Việt.
   - **Nguồn:** thả hoặc chọn ảnh nguồn; **Đặc điểm giữ lại** tự lưu.
