@@ -48,7 +48,7 @@ void main(){
  vec2 p=vec2(u*1.75-time*.006+seed,y*.31);
  vec4 curl=texture2D(noiseMap,p*vec2(.54,.7)+time*.0017)-.5;
  vec4 w=texture2D(noiseMap,p*vec2(.86,1.29)+curl.rg*.13);
- vec4 striae=texture2D(noiseMap,vec2(u*.89-time*.009,y*.84)+curl.ab*.23+w.gr*.096);
+ vec4 striae=texture2D(noiseMap,vec2(u*.36-time*.006,y*.69)+curl.ab*.12+w.gr*.056);
  vec4 spray=texture2D(noiseMap,p*3.8+w.ba*.27+time*.001);
  float a=u-tail,b=front-u;
  float extent=smoothstep(-.015,.15,a)*smoothstep(-.013,.086,b)*smoothstep(0.,.06,u)*(1.-smoothstep(.91,1.,u));
@@ -60,12 +60,16 @@ void main(){
  float fissure=abs(striae.g-.56);
  float glass=pow(max(0.,1.-fissure*5.),4.);
  float reflection=.5+.5*sin(u*16.+seed+curl.g*5.);
- vec3 deep=mix(vec3(.05,.115,.145),vec3(.18,.41,.46),reflection);
- vec3 color=deep+vec3(.64,.86,.89)*(.29*glass+.31*rib+.21*striae.r);
- color+=vec3(.76,.96,1.)*(foam*(.54+spray.g*.56)+pow(glass,4.)*.58);
+ vec3 deep=mix(vec3(.073,.094,.101),vec3(.34,.42,.44),reflection);
+ vec3 color=deep+vec3(.86,.93,.95)*(.31*glass+.24*rib+.16*striae.r);
+ color+=vec3(.97,.985,1.)*(foam*(.54+spray.g*.56)+pow(glass,4.)*.58);
  float contour=smoothstep(.57,.95,edge);
- color+=vec3(.58,.74,.81)*contour;
- float alpha=cover*(.29+foam*.79+glass*.32+rib*.23+thin*.25);
+ color+=vec3(.64,.73,.78)*contour;
+ float longRibs=texture2D(noiseMap,vec2(u*.29-time*.006,y*1.25+curl.b*.05)).r;
+ color+=vec3(.35,.37,.4)*pow(longRibs,3.);
+ color+=vec3(.48,.51,.53)*smoothstep(.15,.78,longRibs+striae.a*.28)*(.7+thin*.3);
+ float alpha=cover*(.36+foam*.56+glass*.25+rib*.17+thin*.16);
+ alpha*=smoothstep(.04,.42,striae.b*.51+spray.g*.22+longRibs*.36);
  float fleck=step(.79,spray.r+.16*w.b)*smoothstep(.84,.99,edge)*extent;
  gl_FragColor=vec4(color+fleck*.54,clamp(alpha+fleck,0.,1.)*gain);
 }`
@@ -76,7 +80,7 @@ void main(){
  vec2 uv=st*2.-1.;
  vec4 n=texture2D(noiseMap,uv*.84+age*.00041);
  vec4 q=texture2D(noiseMap,uv*2.6+n.xy*.184-age*.0007);
- float r=length(uv)+.068*(n.b-.5)+.035*(q.g-.5);
+ float r=length(uv)+.135*(n.b-.5)+.067*(q.g-.5);
  float d=radius-r;
  if(d<-.024)discard;
  float wave=sin(d*81.+age*.086+n.g*2.)*.5+.5;
@@ -85,9 +89,9 @@ void main(){
  float shine=pow(max(0.,normal),7.)+glint*(.13+2.8*pow(n.x,4.));
  float ring=exp(-abs(d)*43.)+.37*exp(-abs(d-.085)*56.);
  float crest=ring*smoothstep(.21,.7,q.r+n.r*.32);
- float k=exp(-age*.013);
- vec3 c=vec3(.047,.056,.071)+vec3(.14,.18,.2)*wave*k*.4+shine*vec3(.69,.79,.84)+crest*(.13+2.4*k);
- gl_FragColor=vec4(c,fade*(.56+.35*crest+.19*wave)*smoothstep(-.024,.023,d));
+ float k=exp(-age*.025);
+ vec3 c=vec3(.088,.083,.083)+vec3(.14,.18,.2)*wave*k*.4+shine*vec3(.36,.38,.4)+crest*(.09+.88*k)+k*pow(q.b,3.5)*.82;
+ gl_FragColor=vec4(c,fade*(.37+.39*crest+.14*wave)*smoothstep(-.024,.023,d));
 }`
 function ribbon(count) {
   const g = new T.BufferGeometry(),
@@ -141,10 +145,10 @@ export function create(trace) {
     ponds.push({ mesh, start, expand, life, depth })
   }
   puddle(149, 0.07, 0.18, 0.73, 102, 221, 0.58)
-  puddle(341, -0.21, -0.57, 2.51, 90, 260, 1)
-  puddle(441, 0.59, 0.56, 0.86, 26, 84, 0.91)
-  puddle(501, 0.48, 0.33, 0.72, 24, 70, 0.76)
-  puddle(656, 2.04, 7.94, 3.24, 73, 337, 1)
+  puddle(341, -0.21, -0.57, 2.06, 53, 249, 0.96)
+  puddle(441, 0.47, 0.81, 0.86, 26, 84, 0.91)
+  puddle(501, 0.48, 0.33, 0.62, 24, 61, 0.52)
+  puddle(653, 2.04, 8.49, 2.94, 59, 226, 1)
   function wave(start, rise, stay, drain, width, points, strength = 1, thin = 0) {
     const spline = new T.CatmullRomCurve3(points.map((p) => V(...p)))
     const grid = ribbon(112)
@@ -173,7 +177,7 @@ export function create(trace) {
           .addScaledVector(side, spread * width)
           .addScaledVector(bin, (rand() - 0.5) * width * 0.32),
         V(rand() - 0.5, rand() * 0.81, rand() - 0.5).multiplyScalar(0.046),
-        0.003 + rand() ** 3 * 0.02,
+        0.002 + rand() ** 3 * 0.014,
         11 + rand() * 25,
       )
     }
@@ -184,10 +188,10 @@ export function create(trace) {
   function fountain(start, x, y, z, height, radius, count, duration) {
     for (let i = 0; i < count; i++) {
       const angle = rand() * tau,
-        up = height * (0.35 + 0.75 * rand()),
+        up = height * (0.32 + 0.72 * rand()),
         side = radius * (0.2 + rand()),
         life = duration * (0.48 + 0.5 * rand())
-      const t = start + rand() * duration * 0.39
+      const t = start + rand() * duration * (start >= 653 ? .21 : .39)
       const origin = V(x + Math.cos(angle) * radius * 0.12, y, z + Math.sin(angle) * radius * 0.12)
       const vel = V(Math.cos(angle) * side, 4 * up, Math.sin(angle) * side).multiplyScalar(1 / life)
       for (let j = 0; j < 14; j++)
@@ -198,7 +202,7 @@ export function create(trace) {
             .clone()
             .multiplyScalar(0.57 + 0.51 * rand())
             .add(V(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(0.034)),
-          0.004 + rand() ** 3 * 0.029,
+          0.003 + rand() ** 3 * 0.018,
           life,
         )
       sprays.push({
@@ -213,143 +217,62 @@ export function create(trace) {
       })
     }
   }
-  wave(334, 10, 6, 25, 0.66, [
-    [0.52, 0.64, -0.1],
-    [0.08, 0.12, 0.2],
-    [-0.96, 0.18, 0.28],
-    [-1.67, 0.8, -0.12],
-    [-1.78, 1.59, -0.33],
-    [-1.26, 1.75, -0.5],
-    [-0.62, 1.53, -0.47],
-  ])
-  wave(
-    342,
-    78,
-    2,
-    27,
-    0.293,
-    [
-      [-0.45, 0.08, 0.13],
-      [-1.07, 0.58, -0.04],
-      [-1.21, 1.3, -0.57],
-      [-0.8, 1.64, -1.03],
-      [0.34, 1.49, -0.79],
-      [0.96, 1.41, -0.22],
-      [0.93, 1.55, 0.42],
-      [0.57, 0.07, 0.61],
-    ],
-    1,
-    1,
-  )
-  wave(
-    414,
-    29,
-    3,
-    12,
-    0.23,
-    [
-      [0.85, 1.44, -0.19],
-      [1.03, 1.68, 0.1],
-      [0.92, 1.31, 0.44],
-      [0.59, 0.05, 0.56],
-    ],
-    0.93,
-    1,
-  )
-  wave(
-    501,
-    26,
-    7,
-    19,
-    0.35,
-    [
-      [0.02, 0.08, 0],
-      [0.57, 0.19, 0.28],
-      [1.22, 0.57, 0.86],
-      [1.09, 1.16, 1.69],
-      [0.25, 1.44, 2.28],
-      [-0.67, 1.04, 2.72],
-      [-1.67, 0.83, 2.9],
-    ],
-    1,
-    1,
-  )
-  wave(522, 12, 11, 16, 0.47, [
-    [1.16, 1.37, 1.64],
-    [0.68, 1.2, 2.49],
-    [-0.58, 0.99, 2.92],
-    [-1.62, 0.92, 2.88],
-    [-2.16, 1.04, 3.24],
-    [-2.23, 1.04, 3.64],
-  ])
-  wave(544, 12, 9, 22, 0.62, [
-    [-1.87, 0.98, 2.98],
-    [-2.46, 1.24, 3.29],
-    [-2.39, 1.08, 4.03],
-    [-1.77, 0.85, 4.57],
-    [-0.42, 0.73, 4.97],
-    [1.39, 0.94, 4.63],
-    [2.24, 0.99, 4.08],
-  ])
-  wave(
-    586,
-    23,
-    8,
-    13,
-    0.139,
-    [
-      [2.47, 2.29, 4.65],
-      [2.94, 2.98, 4.92],
-      [3.01, 4.32, 4.66],
-      [2.63, 4.31, 4.45],
-      [2.11, 3.8, 4.79],
-    ],
-    0.98,
-    1,
-  )
-  wave(640, 9, 5, 20, 0.742, [
-    [0.35, 3.55, 5.87],
-    [1.36, 3.66, 5.75],
-    [2.17, 3.15, 5.9],
-    [2.49, 2.54, 6.35],
-    [2.16, 1.74, 6.86],
-    [1.41, 1.32, 7.41],
-    [0.79, 1.4, 7.66],
-  ])
-  wave(648, 10, 7, 29, 0.817, [
-    [1.04, 1.49, 7.57],
-    [1.12, 2.07, 7.17],
-    [2.17, 2.36, 7.26],
-    [3.06, 1.96, 7.47],
-    [3.38, 1.08, 7.87],
-    [2.92, 0.28, 8.28],
-    [2.02, 0.053, 8.36],
-    [0.931, 0.57, 8.02],
-  ])
-  wave(
-    653,
-    12,
-    6,
-    24,
-    0.47,
-    [
-      [2.48, 0.07, 8.26],
-      [1.36, 0.46, 8.12],
-      [0.84, 1.15, 7.74],
-      [1.43, 2.13, 7.65],
-      [2.54, 2.1, 7.54],
-    ],
-    0.99,
-    1,
-  )
-  fountain(135, 0.01, 1.063, 0.37, 0.171, 0.28, 13, 21)
-  fountain(309, 0.03, 1.98, -0.32, 0.19, 0.43, 9, 22)
-  fountain(341, -0.52, 0.02, -0.04, 1.21, 1.09, 39, 41)
-  fountain(440, 0.57, 0.02, 0.56, 0.49, 0.61, 18, 36)
-  fountain(502, 0.43, 0.02, 0.28, 0.45, 0.61, 14, 27)
-  fountain(655, 2.14, 0.04, 8.16, 1.16, 1.8, 38, 47)
-  fountain(664, 2.16, 0.04, 8.14, 2.04, 1.35, 67, 55)
-  fountain(674, 2.13, 0.04, 8.08, 1.51, 2.37, 32, 42)
+  // Curves in stage space. The first break follows the tip out of the low sweep.
+  wave(337, 5, 7, 12, .56, [
+    [.34,.54,.35],[-.17,.26,.53],[-.98,.34,.39],[-1.49,.81,.07],
+    [-1.56,1.19,-.22],[-1.33,1.49,-.29],[-1.14,1.49,-.27]
+  ],.86)
+  // A single moving head crests above the left shoulder and drains to the right.
+  wave(351, 91, 2, 13, .257, [
+    [-.73,.04,.04],[-.91,.57,-.08],[-.98,1.26,-.32],[-.75,1.43,-.59],
+    [-.18,1.34,-.68],[.54,1.2,-.53],[.95,1.34,-.27],[.71,.85,.33],[.47,.05,.81]
+  ],.81,1)
+  wave(418,26,5,16,.252,[[.77,1.19,-.37],[1.03,1.48,-.22],[.89,1.27,.02],[.47,.02,.81]],.89,1)
+  // Continuous S turn. Preserve the first high curl until after the second pass.
+  wave(499, 18, 7, 20, .409, [
+    [-.31,.04,.12],[.52,.16,.31],[1.07,.49,.72],[1.06,1.12,1.35],
+    [.61,1.48,1.69],[.74,1.69,1.84],[1.06,1.62,1.98],[.84,1.34,2.14]
+  ],.9,1)
+  wave(515,17,9,21,.49, [
+    [.73,1.55,1.67],[1.28,1.26,2.04],[1.56,.87,2.57],[1.06,.78,2.86],
+    [-.24,.89,2.99],[-1.49,.93,2.93],[-2.15,1.11,3.18],[-2.31,1.23,3.57]
+  ],.97)
+  wave(537,17,6,19,.604, [
+    [-1.96,1.1,3.34],[-2.33,1.25,3.54],[-2.24,1.11,4.21],
+    [-1.57,.91,4.72],[-.25,.82,4.93],[1.22,.89,4.66],[2.05,1.06,4.21],[2.04,1.22,3.91]
+  ],.99)
+  // Narrow streams drawn toward the raised grip, prior to the downstroke.
+  wave(588, 25, 7, 18,.142, [
+    [.15,3.91,4.36],[.66,3.99,4.45],[.92,3.76,4.71],[1.26,3.52,4.89],[1.87,3.43,5.04]
+  ],.78,1)
+  wave(590, 21, 9, 16,.178, [
+    [2.66,4.76,4.25],[2.71,4.27,4.48],[2.59,3.69,4.84],[2.33,3.49,4.99],[1.83,3.4,5.13]
+  ],.91,1)
+  wave(597, 19, 4, 13,.174, [
+    [.47,2.92,5.27],[.71,2.89,5.22],[1.14,3.08,5.18],[1.51,3.33,5.08],[1.89,3.44,5.09]
+  ],.89,1)
+  // Staggered vertical cuts. Keep the air between the two crescents open.
+  wave(640, 7, 3, 22,.763, [
+    [1.04,3.57,5.76],[1.88,3.58,5.79],[2.48,3.34,5.97],
+    [2.79,2.8,6.14],[2.77,2.15,6.52],[2.32,1.74,6.94],
+    [1.75,1.57,7.11],[1.34,1.68,7.25]
+  ],.94)
+  wave(647, 7, 11, 25,.866, [
+    [1.22,1.63,7.06],[1.59,2.08,7.34],[2.39,2.28,7.73],[3.02,2.04,8.04],
+    [3.26,1.42,8.45],[2.91,.65,8.74],[2.28,.16,8.88],[1.94,.025,8.85]
+  ],1)
+  wave(652, 10, 8, 19,.429, [
+    [2.23,.03,8.86],[1.33,.17,8.84],[.78,.68,8.57],[.75,1.38,8.21],
+    [1.18,1.91,7.95],[1.82,2.18,7.76],[2.47,2.16,7.72]
+  ],.71)
+  fountain(130,.01,1.063,.37,.155,.27,11,21)
+  fountain(310,.1,1.967,-.32,.15,.4,9,24)
+  fountain(343,-.48,.014,.08,.77,1.09,23,34)
+  fountain(441,.47,.02,.81,.39,.57,15,31)
+  fountain(500,.43,.02,.28,.24,.41,8,22)
+  fountain(653,2.06,.04,8.81,.67,2.1,30,27)
+  fountain(660,2.04,.04,8.66,2.35,1.88,90,56)
+  fountain(663,2.09,.04,8.57,1.35,2.35,34,41)
   const jets = ribbon(16)
   // Pool the narrow sheets for splash crowns in one indexed buffer.
   const batch = new T.BufferGeometry(),
@@ -388,8 +311,8 @@ export function create(trace) {
     blending: T.AdditiveBlending,
     vertexShader: `varying vec2 st;uniform vec2 size; void main(){st=uv;vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);mv.xy+=position.xy*size;gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `varying vec2 st;uniform float bright;void main(){vec2 p=st*2.-1.; float d=length(p);
- float z=exp(-d*6.)*.87+exp(-d*17.)*2.+exp(-length(vec2(p.x,p.y*43.))*4.)+exp(-length(vec2(p.x*7.,p.y))*7.);
- gl_FragColor=vec4(vec3(.21,.55,1.)*z*bright*(1.-smoothstep(.78,1.,d)),1.);}`,
+ float z=exp(-d*8.)*.7+exp(-d*22.)*1.72+exp(-length(vec2(p.x,p.y*40.))*3.3)+exp(-length(vec2(p.x*7.,p.y))*7.);
+ gl_FragColor=vec4(vec3(.54,.753,1.)*z*bright*(1.-smoothstep(.78,1.,d)),1.);}`,
     uniforms: { bright: { value: 0 }, size: { value: new T.Vector2(1, 1) } },
   })
   for (let j = 0; j < 4; j++) {
@@ -433,8 +356,8 @@ export function create(trace) {
         12 + 18 * rand(),
         pos,
         V(rand() - 0.5, rand() * 0.68, rand() - 0.5).multiplyScalar(0.023),
-        width * (0.07 + 0.36 * rand()),
-        0.48 + rand() * 0.52,
+        width * (0.031 + 0.19 * rand()),
+        0.24 + rand() * 0.41,
         rand(),
       ])
     }
@@ -448,15 +371,57 @@ export function create(trace) {
       const mist = i % 5 === 0
       foam.push([
         t + rand() * 8,
-        life * (mist ? 1.45 : 0.74),
+        life * (mist ? 1.31 : 0.72),
         origin.clone(),
         vel,
-        Math.min(1, up) * (0.116 + rand() * (mist ? 0.96 : 0.44)),
-        mist ? 0.085 : 0.59,
+        Math.min(1, up) * (0.072 + rand() * (mist ? 0.75 : 0.287)),
+        mist ? 0.051 : 0.39,
         rand(),
       ])
     }
   }
+  // Low cloud kicked outward by the cut, then isolated hanging spray as the crest tears.
+  for (let i=0;i<510;i++) {
+    const angle=tau*rand(), late=i>=305
+    const r=late ? rand()*.86 : .16+rand()*.23
+    const velocity=late ? .016*rand() : .032+.066*rand()
+    foam.push([
+      late ? 687+rand()*16 : 652+rand()*6, late ? 27+rand()*26 : 16+rand()*15,
+      V(2.06+Math.cos(angle)*r,late ? .23+1.24*rand() : .046,8.72+Math.sin(angle)*r),
+      V(Math.cos(angle)*velocity, late ? .043+rand()*.031 : .016+rand()*.018,Math.sin(angle)*velocity),
+      .24+rand()*.68, late ? .067 : .084,rand()
+    ])
+  }
+  // Fine ballistic spindrift follows each moving crest. It avoids a uniform solid circle.
+  for(const [start,end,radius,x,z] of [[342,401,1.82,-.23,-.49],[653,737,2.63,2.05,8.58]]) {
+    for(let j=0;j<1320;j++){
+      const phi=rand()*tau, age=rand()*(end-start), k=1-(1-age/(end-start))**2
+      const r=radius*(.2+.8*k)*(.66+.33*rand()), speed=rand()*.041
+      drop(start+age,V(x+r*Math.cos(phi),.021,z+r*Math.sin(phi)),
+        V(speed*Math.cos(phi),(.028+.049*rand())*(1-.46*k),speed*Math.sin(phi)),
+        .003+.01*rand()**2,10+rand()*16)
+    }
+  }
+  // A fan of refracted caustics contracts on the sword hand in the held pose.
+  const suction=new T.Mesh(new T.PlaneGeometry(3.48,3.48),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{noiseMap:{value:map},age:{value:0}},
+    vertexShader:`varying vec2 st; void main(){st=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying vec2 st;uniform float age;uniform sampler2D noiseMap;
+    void main(){
+      vec2 v=2.*st-1.;
+      float a=atan(v.y,v.x)/6.2831853+.5,r=length(v);
+      float phase=smoothstep(0.,.57,age);
+      vec4 n=texture2D(noiseMap,vec2(2.*a,r*.18+age*.36));
+      float fringe=abs(r-.41+.29*phase+.12*(n.y-.5));
+      float ring=exp(-fringe*11.)*smoothstep(.36,.82,n.r)*smoothstep(0.,.21,age)*(1.-smoothstep(.42,.71,age));
+      float lens=exp(-abs(r-.328)*112.)*pow(abs(cos(a*6.283)),5.)*smoothstep(.41,.57,age)*(1.-smoothstep(.77,1.,age));
+      float glint=exp(-r*3.3)*pow(abs(cos(25.133*a+.3)),13.)*smoothstep(.29,.53,age)*(1.-smoothstep(.61,.94,age));
+      gl_FragColor=vec4(vec3(.4,.78,1.),ring*.8+lens*.38+glint*.65);
+    }`
+  }))
+  suction.renderOrder=7
+  root.add(suction)
   const geo = new T.BufferGeometry()
   const slots = foam.length,
     coords = new Float32Array(slots * 3),
@@ -480,7 +445,7 @@ export function create(trace) {
   float d=length(p)*2.+.51*(n.r-.5);
   float l=1.-smoothstep(.27,.98,d);
   float k=clamp(2.3*n.g+.91*n.b-.88,0.,1.);
-  gl_FragColor=vec4(mix(vec3(.47,.71,.79),vec3(1.),n.b*.86+.13),l*k*a.y);
+  gl_FragColor=vec4(mix(vec3(.69,.72,.74),vec3(1.),n.b*.86+.13),l*k*a.y);
  }`,
     }),
   )
@@ -493,13 +458,22 @@ export function create(trace) {
   function seek(f, { cancelAt = Infinity, outcome = 'hit', core = false } = {}) {
     root.visible = f < cancelAt
     if (!root.visible) return
+    suction.visible=!core && f>=586 && f<636
+    if(suction.visible) {
+      suction.position.copy(guide(f,0))
+      suction.material.uniforms.age.value=(f-586)/50
+    }
+    // The dense plume scatters light. Attenuate overlapping sheets after the first break.
+    const crest = T.MathUtils.smoothstep(f,663,684)
+    const drain = T.MathUtils.smoothstep(f,696,711)
+    const dash = T.MathUtils.smoothstep(f,493,516)*(1-T.MathUtils.smoothstep(f,556,577))
     const impact = outcome === 'hit'
     for (const { mesh, start, expand, life, depth } of ponds) {
       const age = f - start
       mesh.visible = age >= 0 && age < life
       const u = mesh.material.uniforms
       u.age.value = age
-      u.radius.value = 0.06 + 0.9 * (1 - (1 - sat(age / expand)) ** 2)
+      u.radius.value = 0.05 + 0.9 * (1 - (1 - sat(age / expand)) ** 2)
       u.fade.value = sat(age / 5) * sat((life - age) / (life * 0.33)) * depth
     }
     for (const { mesh, base, start, rise, stay, drain, width, strength } of waves) {
@@ -508,10 +482,10 @@ export function create(trace) {
       if (!mesh.visible) continue
       const u = mesh.material.uniforms
       u.time.value = t
-      u.gain.value = strength * sat(((rise + stay + drain - t) / drain) * 1.36)
+      u.gain.value = strength * (1-.17*dash) * sat(((rise + stay + drain - t) / drain) * 1.36)
       u.front.value = t / rise + 0.035
       u.tail.value =
-        start === 342 ? Math.max(-0.05, (t - 30) / 77) : Math.max(-0.05, (t - rise - stay) / drain)
+        start === 351 ? Math.max(-0.05, (t - 29) / 87) : Math.max(-0.05, (t - rise - stay) / drain)
       const p = mesh.geometry.attributes.position
       for (let i = 0; i <= 112; i++) {
         const [o, a, b] = base[i],
@@ -521,9 +495,9 @@ export function create(trace) {
           const v = j / 6 - 0.5
           const l =
             width *
-            (v * (0.89 + 0.16 * Math.sin(k * 37 - t * 0.29) + 0.09 * Math.cos(k * 61 + v * 5 + t * 0.19)) +
-              0.05 * Math.sin(k * 33 - t * 0.21))
-          const q = width * (v * v * 0.81 + 0.087 * Math.cos(k * 29 + v * 5 - t * 0.31))
+            (v * (0.89 + 0.073 * Math.sin(k * 37 - t * 0.29) + 0.04 * Math.cos(k * 61 + v * 5 + t * 0.19)) +
+              0.028 * Math.sin(k * 33 - t * 0.21))
+          const q = width * (v * v * 0.44 + 0.038 * Math.cos(k * 29 + v * 5 - t * 0.31))
           p.setXYZ(
             7 * i + j,
             o.x + a.x * l + b.x * q,
@@ -543,7 +517,7 @@ export function create(trace) {
         const y = p.y + t * v.y - 0.00143 * t * t
         if (y < -0.12) continue
         geo.attributes.position.setXYZ(cap, p.x + t * v.x, y, p.z + t * v.z)
-        geo.attributes.params.setXYZ(cap++, size * (0.54 + u), alpha * Math.sin(Math.PI * u) ** 0.67, seed)
+        geo.attributes.params.setXYZ(cap++, size * (0.54 + u), alpha * (1-.34*crest) * Math.sin(Math.PI * u) ** 0.67, seed)
       }
     geo.setDrawRange(0, cap)
     geo.attributes.position.needsUpdate = geo.attributes.params.needsUpdate = true
@@ -556,12 +530,12 @@ export function create(trace) {
         if (u < 0 || u >= 1) continue
         for (let i = 0; i <= 16; i++) {
           const k = i / 16,
-            r = u * (0.06 + 0.94 * k),
-            x = side * r
-          const y = up * 4 * r * (1 - r) * sat((1 - u) * 4)
-          const wide = w * 2.18 * (1 - k ** 2) * Math.sin(Math.PI * u) ** 0.75 * sat((0.9 - u) * 5)
+            r = u * (0.05 + 0.94 * k),
+            x = side * r * (t>=660 ? .72 : 1)
+          const y = up * (t>=660 ? (1-(1-u)**4)*k*sat((.95-u)*3.5) : 4*r*(1-r)*sat((1-u)*4))
+          const wide = w * (t>=660 ? 2.21 : 2.18) * (1 - k ** 2) * Math.sin(Math.PI * u) ** 0.75 * sat((0.87 - u) * 4.5)
           for (let j = 0; j <= 6; j++) {
-            const offset = (j / 6 - 0.5 + 0.231 * Math.sin(k * 20 + seed + u * 13)) * wide
+            const offset = (j / 6 - 0.5 + 0.112 * Math.sin(k * 20 + seed + u * 13)) * wide
             pos.setXYZ(
               stride * n + 7 * i + j,
               origin.x + x * Math.cos(angle) + offset,
@@ -576,6 +550,7 @@ export function create(trace) {
     pos.needsUpdate = !!n
     plume.visible = !!n
     plume.material.uniforms.time.value = f
+    plume.material.uniforms.gain.value = (1-.55*crest)*(1-.8*drain)*(1-.23*dash)
     beads.count = 0
     function pearl(p, d, r, l, c) {
       if (beads.count >= beads.instanceMatrix.count) return
@@ -584,7 +559,7 @@ export function create(trace) {
       obj.quaternion.setFromUnitVectors(Y, d.normalize())
       obj.updateMatrix()
       beads.setMatrixAt(beads.count, obj.matrix)
-      beads.setColorAt(beads.count++, color.setRGB(0.56 * c, 0.87 * c, c))
+      beads.setColorAt(beads.count++, color.setRGB(0.83 * c, 0.926 * c, c))
     }
     if (!core)
       for (const { start, p, v, r, life, glow } of bubbles) {
@@ -596,7 +571,7 @@ export function create(trace) {
         const velocity = v.clone()
         velocity.y -= 0.0054 * age
         const size = r * (1 - (age / life) ** 2)
-        pearl(loc, velocity, size, size * (1 + velocity.length() * 9), 0.39 + glow * 0.95)
+        pearl(loc, velocity, size, size * (1 + velocity.length() * 9), 0.21 + glow * 0.89)
       }
     const a = guide(f, 0),
       b = guide(f, 1)
@@ -604,7 +579,7 @@ export function create(trace) {
     const speed = b.distanceTo(guide(f - 1, 1))
     const p = trail.geometry.attributes.position
     for (let i = 0; i <= 36; i++) {
-      const t = f - (1 - i / 36) * (f > 500 ? 6 : 4.5),
+      const t = f - (1 - i / 36) * (f >= 635 && f <= 660 ? 2.6 : f > 500 ? 3.7 : 2.8),
         h = guide(t, 0),
         tip = guide(t, 1)
       for (let j = 0; j <= 6; j++) {
@@ -613,10 +588,19 @@ export function create(trace) {
       }
     }
     p.needsUpdate = true
-    trail.material.uniforms.gain.value = coat * sat(speed * 4) * 0.86
+    trail.material.uniforms.gain.value = (coat + .39*sat((f-940)/5)*sat((959-f)/8)) * sat(speed * 4) * 0.61
     trail.material.uniforms.time.value = f
     if (coat > 0.01) {
       const mid = guide(f, 2)
+      // Sliding specular curl before the blade fills.
+      if(f>98 && f<144){
+        const e=Math.sin(Math.PI*(f-98)/46)
+        for(let j=0;j<38;j++){
+          const u=j/37, theta=(u-.5)*3.05+f*.034
+          const h=mid.clone().add(V(.31*Math.cos(theta),.17*Math.sin(theta),.21*Math.cos(theta+.7)))
+          pearl(h,V(-.31*Math.sin(theta),.17*Math.cos(theta),-.21*Math.sin(theta+.7)),.012*e,.019,1.31)
+        }
+      }
       function steel(u) {
         return a
           .clone()
@@ -626,7 +610,7 @@ export function create(trace) {
       for (let i = 1; i < 10; i++) {
         const h = steel(i / 10),
           t = steel((i + 1) / 10)
-        pearl(h.clone().lerp(t, 0.5), t.clone().sub(h), 0.0085 * coat, 0.052, 1.44)
+        pearl(h.clone().lerp(t, 0.5), t.clone().sub(h), 0.011 * coat, 0.052, 1.44)
       }
       for (let i = 0; i < 27; i++) {
         const phase = i * 1.69 + f * 0.29
@@ -656,23 +640,30 @@ export function create(trace) {
     const charge = sat((f - 96) / 15) * sat((290 - f) / 34)
     spark(
       a.clone().lerp(b, 0.21 + 0.71 * sat((f - 141) / 137)),
-      charge * (0.59 + 0.1 * Math.sin(f * 0.24) + 0.86 * envelope(137, 7)),
+      charge * (0.32 + 0.078 * Math.sin(f * 0.24) + 1.29 * envelope(131, 1.72)),
       1.81,
     )
     spark(
-      a.clone().lerp(b, 0.28),
-      1.62 * envelope(311, 5) + 1.98 * envelope(610, 9) + 0.67 * envelope(614, 21),
-      2.38,
+      a.clone().lerp(b, f>560 ? .035 : 0.16),
+      1.02 * envelope(312, 3.5) + 1.24 * envelope(609, 2.46) + .41 * envelope(619, 17),
+      f>560 ? 3.45+1.82*envelope(609, 2.1) : 2.05,
     )
     for (const [time, x, y, z, power] of [
-      [346, -0.43, 0.46, -0.11, 1.7],
-      [503, 0.33, 0.32, 0.29, 1.72],
-      [656, 2.07, 0.51, 8.11, 3.2],
+      [347, -0.32, 0.31, 0.19, .83],
+      [502, 0.33, 0.32, 0.29, .75],
+      [657, 2.02, 0.19, 8.81, 1.16],
     ])
       spark(V(x, y, z), power * envelope(time, 6), 2.75)
-    if (impact) for (const [h, x, z] of victims) spark(V(x, 0.95, z), 2.31 * envelope(h, 3.55), 2.1)
+    spark(V(2.12,.56,8.74),.8*envelope(662,1.88),3.33)
+    if (impact) {
+      for(const [h,x,z] of victims.slice(0,2)){
+        const flash=h===529?527:551
+        spark(V(x,.95,z), 0.74*envelope(h,6),2.7)
+        spark(guide(f,2), 1.18*envelope(flash,1.8),4.25)
+      }
+    }
     for (; index < flares.length; index++) flares[index].visible = false
-    glow.intensity = peak * (f < 300 ? 0.113 : 0.84)
+    glow.intensity = peak * (f < 300 ? 0.113 : 0.52)
   }
   return { root, seek }
 }
