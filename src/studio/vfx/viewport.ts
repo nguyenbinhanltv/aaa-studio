@@ -14,7 +14,12 @@ export interface RoomLook {
   scene?: T.Scene;
   /** The room's own pass, between the scene and the bloom. */
   pass?: Pass;
-  bloom?: { strength: number; radius: number; threshold: number };
+  /** The room's own pass after the bloom (a colour grade), before the output pass. */
+  grade?: Pass;
+  /** The renderer's tone mapping, which the output pass applies; none unless the room asks. */
+  toneMapping?: T.ToneMapping;
+  /** `on: false` skips the bloom for a frame (a room's glow layer); the room may change it between frames. */
+  bloom?: { strength: number; radius: number; threshold: number; on?: boolean };
   /** The drawing buffer changed size (device pixels) and the camera's aspect with it. */
   resize?(width: number, height: number): void;
 }
@@ -27,7 +32,8 @@ export interface RoomView {
   set(look: RoomLook): void;
   /** Draw now, if the viewport shows. */
   draw(): void;
-  dispose(): void;
+  /** Returns what the renderer still held once the viewport's own passes were gone: 0 and 0 when the room cleaned up. */
+  dispose(): { geometries: number; textures: number };
 }
 
 export function roomViewport(cell: HTMLElement): RoomView {
@@ -46,18 +52,29 @@ export function roomViewport(cell: HTMLElement): RoomView {
   const meter = new T.Scene();
   let look: RoomLook = {},
     composer: EffectComposer | null = null,
+    glow: UnrealBloomPass | null = null,
+    output: OutputPass | null = null,
+    ratio = 0,
     width = 0,
     height = 0;
 
-  function chain() {
+  /** The composer and the two passes the viewport itself adds; a room's own passes are the room's to dispose. */
+  function unchain() {
     composer?.dispose();
-    composer = null;
+    glow?.dispose();
+    output?.dispose();
+    composer = glow = output = null;
+    ratio = 0;
+  }
+  function chain() {
+    unchain();
     if (look.draw || !look.scene) return;
     composer = new EffectComposer(gl);
     composer.addPass(new RenderPass(look.scene, camera));
     if (look.pass) composer.addPass(look.pass);
-    if (look.bloom) composer.addPass(new UnrealBloomPass(new T.Vector2(width || 1, height || 1), look.bloom.strength, look.bloom.radius, look.bloom.threshold));
-    composer.addPass(new OutputPass());
+    if (look.bloom) composer.addPass((glow = new UnrealBloomPass(new T.Vector2(width || 1, height || 1), look.bloom.strength, look.bloom.radius, look.bloom.threshold)));
+    if (look.grade) composer.addPass(look.grade);
+    composer.addPass((output = new OutputPass()));
   }
   function fit() {
     const w = cell.clientWidth,
@@ -66,10 +83,13 @@ export function roomViewport(cell: HTMLElement): RoomView {
     if (w === width && h === height) return true;
     width = w;
     height = h;
-    gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    const r = Math.min(devicePixelRatio, 1.5);
+    gl.setPixelRatio(r);
     gl.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // The composer keeps the pixel ratio it was made with: give it the renderer's, or a dense screen draws at 1x.
+    if (composer && r !== ratio) composer.setPixelRatio((ratio = r));
     composer?.setSize(w, h);
     look.resize?.(canvas.width, canvas.height);
     return true;
@@ -77,6 +97,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
   function draw() {
     if (!cell.checkVisibility() || !fit()) return;
     gl.info.reset();
+    if (glow) glow.enabled = look.bloom?.on !== false;
     if (look.draw) look.draw(gl, camera);
     else composer?.render();
     // Nothing to draw: it only hands the frame to the meter (its onAfterRender).
@@ -96,6 +117,7 @@ export function roomViewport(cell: HTMLElement): RoomView {
     meter,
     set(next) {
       look = next;
+      gl.toneMapping = look.toneMapping ?? T.NoToneMapping;
       width = height = 0;
       chain();
       fit();
@@ -103,10 +125,12 @@ export function roomViewport(cell: HTMLElement): RoomView {
     draw,
     dispose() {
       watch.disconnect();
-      composer?.dispose();
+      unchain();
+      const left = { geometries: gl.info.memory.geometries, textures: gl.info.memory.textures };
       gl.dispose();
       gl.forceContextLoss();
       canvas.remove();
+      return left;
     },
   };
 }

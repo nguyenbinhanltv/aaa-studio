@@ -6,6 +6,8 @@
 //   has(page, name)     whether a drawer or section with that name exists
 //   metrics(page)       CDP Performance.getMetrics as an object
 //   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
+//   closeLayers(page)   (L4) close the floating layers (Cảnh, Âm thanh), as Esc would
+//   requests(page)      (L4) record what the page asks the server for from now on; of(kind) gives the paths of a kind
 import { chromium } from 'playwright-core'
 
 /** A headless, muted Chrome. */
@@ -45,6 +47,11 @@ export async function has(page, name) {
   return !!(await page.$(`#studio [data-tab="${name}"], #studio [data-lab="${name}"]`))
 }
 
+/** Close every floating layer of the docked shell that is open (Studio v2 L4: Cảnh, Âm thanh). */
+export const closeLayers = (page) => page.evaluate(async () => {
+  for (const e of document.querySelectorAll('#studio .sh-pop')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
+})
+
 /** The drawer names, in order. */
 export async function drawers(page) {
   // __studio.ui (Studio v2 L1) lists ids: "tab:<drawer>", "dock:<Lab section>".
@@ -69,4 +76,23 @@ export async function mutations(page) {
     window.__mutationObserver.observe(root, { subtree: true, childList: true, attributes: true, characterData: true })
   })
   return () => page.evaluate(() => (window.__mutationObserver.disconnect(), window.__mutations))
+}
+
+/** Path patterns of the three kinds of request the shell's gate counts (Studio v2 L4, tests/lib/studio-ui-shell.mjs).
+ *  `library`: the effect library and its rooms (src/vfxlib, src/studio/vfx/rooms, the catalogue), which load only
+ *  when a room opens; `vendor`: the reference effects served raw (tools/vite-vfx-vendor.ts); `studio`: the Studio's
+ *  own chunks, which the ?qa page must never load. A loop that adds library paths adds its pattern here. */
+export const ASKS = {
+  // library and rooms since V2; the four rooms of V7, each a chunk, with the paint pad and the stage adapter they share
+  library: [/\/assets\/(library|rooms|arts|bloom|brush|paintpad|stage|tempest)-[^/]+\.js$/],
+  vendor: [/^\/(vfx-)?vendor\//],
+  studio: [/\/assets\/studio-[^/]+\.(js|css)$/],
+}
+
+/** Record every request of `page` from now on (call it before goto to see the first load). */
+export function requests(page) {
+  const paths = []
+  page.on('request', (r) => paths.push(new URL(r.url()).pathname))
+  const of = (kind) => paths.filter((p) => ASKS[kind].some((re) => re.test(p)))
+  return { paths, of, counts: () => ({ all: paths.length, library: of('library').length, vendor: of('vendor').length, studio: of('studio').length }) }
 }

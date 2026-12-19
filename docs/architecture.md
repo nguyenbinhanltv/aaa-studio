@@ -13,6 +13,7 @@
 | Area | Files |
 |---|---|
 | Fight | `main.ts` (loop, input, camera), `fightstate.ts` (the shared `S` object), `combat.ts` (hits, parries, being struck), `skills.ts` (the input attempt, melee chain, abilities) |
+| Fight, out of `main.ts` (Studio v2 G7) | `src/core/camera-rig.ts` (the camera's springs, shake and angles; `view()` is still in `main.ts`), `src/core/warm.ts` (the start-up warm-up), and in `src/studio/arenas/legacy-game-arena/`: `fight/flags.ts` (the key and motion variables, `In` and `Mv`), `fight/studio-ctl.ts` (what the Studio holds of the fight, and the four hooks the frame calls), `fight/studio-host.ts` (the `StudioHost` object, the cutscenes as items), `qa.ts` (`window.__qa` and `window.__qingQA`) |
 | Rin | `actors.ts`, `src/rin04/player.ts` (Rin04 rig, W04 sword and mixer), `src/rin04/shade.ts` |
 | Rin’s motion | `src/rin04/motion.ts`, `src/rin04/clips.json`, `src/rin04/kit.ts` (gait, travel, hits and move numbers) |
 | Qingxiao | `team.ts` (her controller and the squad), `stringblade.ts` (body and clips), `flysword.ts` (the jian), `qingswarm.ts` (small swords), `qingvfx.ts` |

@@ -4,15 +4,14 @@ All six families use original geometry and procedural material code. No 00GameDe
 
 ## Reproduce
 
-Use the repository root with the [lab dependencies](library.md). Choose a new file path. Pass an empty capture directory as an optional argument to the test. The existing lab still builds when the final arts argument is omitted.
+Since Studio v2 (loop V7, 2026-12-19) the lab is the Studio room Lục thức ([rooms/arts.ts](../../../../src/studio/vfx/rooms/arts.ts)) and the factories live in the project at [src/vfxlib](../../../../src/vfxlib/arts.mjs). Open the room in the project Studio (`window.__studio.vfx.open("arts")` until the shell lists rooms). From the repository root, the factories' own checks need no browser; the room's checks need a build:
 
 ```powershell
-$lib = ".agents/skills/aaa-combat-vfx/assets/library"
-node "$lib/build.mjs" "$env:TEMP/Luc-Thuc-04.html" arts
-node "$lib/arts-test.mjs"
+node tests/vfxlib.mjs
+node tests/studio-vfx.mjs work/<build> arts
 ```
 
-The [lab](../assets/library/arts-lab.mjs) opens paused at a designed sampling point. Use the family buttons, then the lower variant tabs. Compare hit, miss and cancel at the same playhead. Điểm chạm jumps to the proposed contact. Orbit to inspect the illusion from the side. Disable Glow to check primary shape without bloom. Space and cinematic effects favor a frontal view.
+Each of the 14 spells is an effect source of the room, named by its family. Pick a spell, then compare hit, miss and cancel at the same playhead. Điểm chạm jumps to the proposed contact. Drag in the viewport to orbit and inspect the illusion from the side; Góc gốc returns to the designed view. Switch the Quầng sáng layer off to check primary shape without bloom. Space and cinematic effects favor a frontal view.
 
 ## Research, direction and transfer
 
@@ -44,7 +43,7 @@ The [lab](../assets/library/arts-lab.mjs) opens paused at a designed sampling po
 
 ## Runtime contract
 
-[Factories](../assets/library/arts.mjs) use [geometry helpers](../assets/library/arts-primitives.mjs) and [shared textures](../../../../src/vfxlib/textures.mjs).
+[Factories](../../../../src/vfxlib/arts.mjs) use [geometry helpers](../../../../src/vfxlib/arts-primitives.mjs) and [shared textures](../../../../src/vfxlib/textures.mjs).
 
 ```js
 import { cast } from './arts.mjs'
@@ -58,6 +57,6 @@ effect.dispose()
 shared.dispose() // only after the last user of this texture set
 ```
 
-Use absolute seconds. The preview defaults to no confirmation and no cancellation. Cancellation cuts the entire cast at the supplied seconds. The demo button cancels at 72% of the contact time. Pre-authored spell motion still plays on a miss. Confirmation adds only a primary impact at the proposed time. For delayed, multiple or independently located hits detach the accent and trigger it from gameplay records. Do not assign these timing values to existing attacks.
+Use absolute seconds. The preview defaults to no confirmation and no cancellation. Cancellation cuts the entire cast at the supplied seconds. The room's cancel outcome cuts at 72% of the contact time unless the player is given another frame. Pre-authored spell motion still plays on a miss. Confirmation adds only a primary impact at the proposed time. For delayed, multiple or independently located hits detach the accent and trigger it from gameplay records. Do not assign these timing values to existing attacks.
 
-[Automated checks](../assets/library/arts-test.mjs) compare idle, end and cancelled frames, distinguish hit from miss, and sample visible pixels at the designed pose. This is a regression filter, not an art score. Validate screen clarity, GPU time and state ownership on the target hardware before integration.
+Automated checks ([factories](../../../../tests/vfxlib.mjs), [room](../../../../tests/studio-vfx.mjs)) compare idle and cancelled frames, distinguish hit from miss, seek the designed pose twice for the same picture, and sample visible pixels there. This is a regression filter, not an art score. Validate screen clarity, GPU time and state ownership on the target hardware before integration.

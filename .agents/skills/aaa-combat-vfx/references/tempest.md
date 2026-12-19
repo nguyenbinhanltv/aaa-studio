@@ -1,6 +1,6 @@
 # Thiên Lôi | Studies 09–13
 
-Use [tempest.mjs](../assets/library/tempest.mjs) for modular Three.js effects and [tempest-lab.mjs](../assets/library/tempest-lab.mjs) for the complete offline exercise. The curve values, motifs, GLSL and timing below are original choices. None are measurements of commercial games.
+Use [tempest.mjs](../../../../src/vfxlib/tempest.mjs) for modular Three.js effects and the Studio room Thiên Lôi ([rooms/tempest.ts](../../../../src/studio/vfx/rooms/tempest.ts)) for the complete exercise. Since Studio v2 (loop V7, 2026-12-19) the room replaces the offline lab and the module lives in the project at src/vfxlib. The curve values, motifs, GLSL and timing below are original choices. None are measurements of commercial games.
 
 ## Research and art direction
 
@@ -50,8 +50,8 @@ composer.removePass(fx.pass)
 fx.dispose()
 ```
 
-Use a dedicated perspective camera for controlCamera true. The director assumes a world-origin stage and overwrites framing. Keep it false for a gameplay camera. The lab checkbox simulates a latched hit at 1.20 s. Adapt to authoritative timing before integration. Individual flow, lightning and sigil objects expose seek and require disposal of geometry, material and instance buffers. ripple is a separate ShaderPass.
+Use a dedicated perspective camera for controlCamera true. The director assumes a world-origin stage and overwrites framing. Keep it false for a gameplay camera. The room's hit outcome simulates a latched hit at 1.20 s. Adapt to authoritative timing before integration. Individual flow, lightning and sigil objects expose seek and require disposal of geometry, material and instance buffers. ripple is a separate ShaderPass.
 
 ## Reproduction
 
-From assets/library run `node build.mjs <fresh-file.html> tempest` and `node tempest-test.mjs <external-capture-directory>`. The latter uses muted offline headless Chrome. The capture directory is optional. It writes preview.png and mobile.png. Tests compare five toggles, six times, repeatability, miss gating, offscreen suppression, GL error state, narrow layout and playback completion. Image differences only establish rendering changes. Inspect silhouette, rim stability and occlusion separately. Profile actual GPU time at target resolution with bloom disabled and enabled. The 1.5× lab render scale costs 2.25× as many pixels as 1×.
+Open the room in the project Studio (`window.__studio.vfx.open("tempest")` until the shell lists rooms). The five studies are the source's layers, hit and miss its outcomes, and Giảm chuyển động is the room's own switch. From the repository root run `node tests/vfxlib.mjs` (no browser: repeatable flow, miss gating, offscreen suppression, the layers and switches of ultimate) and `node tests/studio-vfx.mjs work/<build> tempest` (muted headless Chrome: five toggles, six times, repeatability, miss gating, reduced motion, GL error state and no program linked while playing). Image differences only establish rendering changes. Inspect silhouette, rim stability and occlusion separately. Profile actual GPU time at target resolution with bloom disabled and enabled. The room draws at the screen's pixel ratio, at most 1.5×, which costs 2.25× as many pixels as 1×.

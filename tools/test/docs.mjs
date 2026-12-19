@@ -5,8 +5,9 @@
 //   - every ?switch in backticks is read somewhere in src/;
 //   - every `npm run x` is a script in package.json;
 //   - the clip and triangle counts in the table of docs/assets.md match the files.
-// Paths into folders outside git (work/, assets/raw/, dist/, exports/) are checked only where that
-// folder exists, so a fresh clone passes.
+// Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
+// is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
+// so it counts as there only with the pipeline data in it: work/rin-kit04, which docs/assets.md keeps.
 //   node tools/test/docs.mjs
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -19,7 +20,7 @@ const docs = ['README.md', 'SESSION-STATE.md', 'AGENTS.md', ...readdirSync(at('d
 const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
 const source = walk('src').filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
-const UNTRACKED = ['work', 'assets/raw', 'dist', 'exports']
+const UNTRACKED = { work: 'work/rin-kit04', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
 const OUTPUTS = /^(work\/(logs|dist-mine|rin-out|qx-out|\.perf-lock|sanctuary\.glb)|tools\/blender\/out)/
 
@@ -49,8 +50,8 @@ for (const doc of docs) {
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !existsSync(at(path))) expect(names.has(path) || doc === 'SESSION-STATE.md', doc, line, `no file named ${path}`)
         if (!/^(src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
         if (word.includes('<') || OUTPUTS.test(path)) continue
-        const outside = UNTRACKED.find((d) => path.startsWith(d + '/'))
-        if (outside && !existsSync(at(outside))) continue
+        const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
+        if (outside && !existsSync(at(UNTRACKED[outside]))) continue
         expect(existsSync(at(path)), doc, line, `missing ${path}`)
       }
       for (const flag of fenced ? [] : part.matchAll(/[?&]([a-zA-Z]+)/g)) {
