@@ -390,3 +390,10 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Legacy debt:** buttons still built by hand in `vfx/player.ts`, `vfx/labhost.ts` (VFX loops' files) and `skill-viewer.ts`; `createElement` left in replay, arenas, vfx/library, viewport, skill-viewer; glyphs ● ▶ in motion and refvideo. No `kit` part in tests/studio-ui.mjs.
 - **Verified (merged with main 00fa63d, build `work/studio-v2-l3m`, every browser test in the lock):** tsc clean; deadcode 169 files, 442 exports, 0 unused; docs 3 wrong, all missing `assets/` in the worktree (as before); studio-ui baseline, keys (104 commands, 67 on shown buttons, tab round 39), tokens (0 violations); studio-kit; studio; studio-lab; practice; studio-vfx; studio-workshops arena: all passed. studio.mjs now waits 200 ms after clicking `#help` (the dialog fades in over 150 ms).
 - **Status:** passed with the debt above.
+
+## Studio v2 · Batch 4 (2026-12-19)
+
+- **Merged:** `studio-v2-g6` (`/` is the Studio, game shell removed, `src/main.ts` 2 064 → 1 884 lines, `no-game.mjs` replaces `smoke.mjs`), `studio-v2-l3b` (Studio controls on the kit; A1 loop 665 → 164 DOM mutations/s; toasts, dialogs, tasks).
+- **Gate `batch4`:** ALL PASSED.
+- **Incident:** removing the scratchpad `base` worktree with `git worktree remove --force` followed its `node_modules` junction and deleted `node_modules/.bin` and `.package-lock.json` in the main checkout (stopped at a locked `esbuild.exe`). Fixed with `npm install` (versions unchanged: vite 7.3.8, three 0.180.0, typescript 5.9.3); `package-lock.json` restored byte for byte. tsc ok afterwards.
+- **Stopped here:** the user is switching account and machine. G7, G8, G10 not started (tonight's quiet window cancelled). Next: L4. Hand-off in `SESSION-STATE.md` section 2.
