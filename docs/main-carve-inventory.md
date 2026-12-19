@@ -197,12 +197,23 @@ The plan asks for golden frames before G7, G8 and G10 (section 4, "Ảnh mốc c
 - every VFX entry of Rin (10), Qingxiao (12), Suhsin (4) and the Tacet Construct (2), read from the rows of the VFX drawer, each played from rest through the Studio's own baseline capture (`__studio.compare.save`: `src/studio/compare.ts` over `src/studio/replay.ts`, Math.random seeded, 1/60 s a frame, held at steps 15, 30, 45, 60) and read back at 320x180 from the page's IndexedDB;
 - each of the four cutscenes sought to 1/3 and 2/3 of its length, with the same seed, read back the same way after 30 frames.
 
-That is 28 × 4 + 4 × 2 = 120 frames, written as lossless PNG to `work/<name>/golden/` with a golden.json index. With `--compare work/<old>` it reads the old frames before writing and reports per frame the share of pixels whose largest channel difference is above 8/255 (the metric of `replay.ts`), exiting 1 when one is above 0.02, the bar `tests/studio-lab.mjs` part `compare` sets for a move against its own baseline. The run counts and times on `258cd67` are in `STUDIO_LOOP_LOG.md` (entry "G7 and G8 preparation").
+That is 28 × 4 + 4 × 2 = 120 frames, written as lossless PNG to `work/<name>/golden/` with a golden.json index. With `--compare work/<old>` it reads the old frames before writing and reports per frame the share of pixels whose largest channel difference is above 8/255 (the metric of `replay.ts`), exiting 1 when one is above 0.02, the bar `tests/studio-lab.mjs` part `compare` sets for a move against its own baseline. A build compared with itself keeps what differed per frame in noise.json (the largest over every such run), and a later comparison against that build judges each frame on max(0.02, 2 × noise + 0.002), the rule of `tests/studio-lab.mjs` part `replay`.
+
+Measured on a build of `258cd67` (`work/studio-g7-prep`), three runs in a row inside the lock, 116–119 s each:
+
+| Run | Result |
+|---|---|
+| A, export | 120 frames, exit 0 |
+| B, against A, flat 0.02 | 58 identical, 62 changed, worst 0.863; 28 above 0.02: all 16 Suhsin frames (0.037–0.264), the construct's `dodge` (0.022–0.050) and all 8 cutscene frames (0.088–0.863). Every Rin and Qingxiao frame at or below 0.0013 |
+| C, against B, noise bar from B | 61 identical, 59 changed, worst 0.787; 4 above their bar: the construct's `parry` (0.055–0.065), which had matched in B |
+
+After two self-comparisons noise.json marks 32 frames noisier than 0.02: Suhsin's 16, the construct's 8 and the 8 cutscene frames; the 88 Rin and Qingxiao frames stay at or below 0.0013. The noisy ones most likely come from state the Studio advances in real time between entries: boss entries skip the `settle()` that resets the fight and the camera's shake clock, and a cutscene's shake runs on `clock`, the time since the last `settle()`. A seek that starts each scene again did not change that. An earlier pair of runs also saw Rin `E` step 15 at 0.054 and Qingxiao `Q` at 0.029 once (the known replay flake, see the Qingxiao R entry in `STUDIO_LOOP_LOG.md`). So for G7 and G8, only the 88 character frames are a sharp check; the boss and cutscene frames catch only large changes until the Studio settles them too (a `src/` change, left for a later loop).
 
 How G7 and G8 use it, inside `tools/test/locked.sh`:
 
 ```sh
 node tools/studio/golden.mjs work/<before>                          # once, on the build before the commit
+node tools/studio/golden.mjs work/<before> --compare work/<before>  # twice: records the noise floor in noise.json
 node tools/studio/golden.mjs work/<after> --compare work/<before>   # after each commit; exit 1 = look at the frames named
 ```
 
