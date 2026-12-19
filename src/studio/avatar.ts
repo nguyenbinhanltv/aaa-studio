@@ -334,8 +334,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       const f = active.start + actions.get(playing)!.action.time * 60;
       if (f < 101 || f >= 170) return;
       const point = headBone.getWorldPosition(v);
-      point.y -= 0.06;
-      return { point, angle: 0.12 + 0.69 * (1 - T.MathUtils.smoothstep(f, 101, 154)) };
+      const turn = T.MathUtils.smoothstep(f, 101, 138);
+      point.x += T.MathUtils.lerp(0.27, -0.13, turn);
+      point.y -= T.MathUtils.lerp(0.11, 0.05, turn);
+      return { point, angle: T.MathUtils.lerp(1.41, 0.63, turn) };
     },
     top(): number {
       if (active) return active.move.top;
