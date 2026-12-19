@@ -29,7 +29,7 @@ Lát cắt C0–C5 đã commit trên `main`. **Không** đụng `notes/studio/*`
 | `src/studio/vrm/vrm.css` | Overlay bên phải cây. Không dùng thẻ `<aside>` (CSS game `aside { position:absolute }` từng phá layout). |
 | `src/studio/charakuru.ts` | Re-export workspace native. |
 | `src/studio/studio.ts` | Import CSS VRM. Hàng cây `t:charakuru` chỉ khi `import.meta.env.DEV`. |
-| `vite.config.ts` | Thêm `studioVrm()`. Plugin iframe cũ `studioCharakuru()` **vẫn còn**. |
+| `vite.config.ts` | Thêm `studioVrm()`. Plugin iframe cũ `studioCharakuru()` đã gỡ ở C7. |
 | `package.json` / lock | Thêm `@pixiv/three-vrm` và `@pixiv/three-vrm-animation` 3.6.1. |
 | `tests/studio-charakuru.mjs` | Viết lại cho xưởng native. Chọn hàng bằng `getByRole('button', { name: 'Charakuru Avatar VRM', exact: true })` vì cây còn mục `HIYUKI Avatar VRM · Charakuru`. |
 | `docs/studio.md`, `src/studio/guide.ts` | Mô tả xưởng native. |
@@ -98,16 +98,13 @@ HIYUKI trên sân là GLB riêng (`src/studio/avatar.ts`, `public/assets/hiyuki/
 
 Phương án 2 vẫn mở nếu user muốn: nạp VRM hoàn thành lên sân (cần clip VRMA và chỗ gắn kiếm).
 
-### C7 · Cắt launcher iframe
+### C7 · Cắt launcher iframe · XONG (2026-12-20)
 
-Còn sống:
-
-- `tools/vite-charakuru.ts` (`/__charakuru/status|start|stop|folder`)
-- `vite.config.ts` vẫn gọi `studioCharakuru()`
-- `tests/studio-guard.mjs` vẫn kiểm `/__charakuru/*`
-- Lệnh cũ `charakuru.start|stop|tab` trong workspace chỉ là no-op
-
-Khi xưởng native đủ dùng: gỡ plugin start/stop kit, sửa `studio-guard.mjs` sang `/__vrm` và `/api`, giữ đọc AppData. `src/studio/charakuru.ts` có thể giữ làm re-export hoặc đổi import trong `studio.ts`.
+- Gỡ `tools/vite-charakuru.ts` (`/__charakuru/status|start|stop|folder`) và `studioCharakuru()` trong `vite.config.ts`. Studio không còn bật app riêng của kit.
+- Gỡ năm lệnh no-op `charakuru.start|stop|folder|tab|close` trong workspace (đã có `vrm.folder`, `vrm.close`).
+- `tests/studio-guard.mjs` kiểm `/__vrm/status` và POST vào API kit: form `text/plain` không `X-Studio`, Origin lạ, Host lạ đều 403 (POST trỏ nhân vật không có, nên guard có hở cũng không ghi gì).
+- Giữ `src/studio/charakuru.ts` làm re-export. Vẫn đọc AppData qua `tools/studio/charakuru-config.mjs`.
+- `STUDIO_PLAN_V2.md` (plan khác) còn ghi "giữ `studioCharakuru`": chữ cũ, không sửa plan của phiên khác.
 
 ### C8 · Bản build và nợ kỹ thuật
 

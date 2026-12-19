@@ -636,11 +636,6 @@ export function studioVrmWorkspace(host: {
           .then((c) => refreshList().then(() => openChar(c.id)))
           .catch((e) => toast(say(e))),
     },
-    { id: "charakuru.start", title: "Xưởng VRM đã gắn vào Studio", group: "Charakuru", run: () => undefined },
-    { id: "charakuru.stop", title: "Không còn app kit riêng", group: "Charakuru", run: () => undefined },
-    { id: "charakuru.folder", title: "Mở thư mục dữ liệu", group: "Charakuru", run: () => fetch("/api/settings/open-folder", { method: "POST", headers: { "X-Studio": "1" } }) },
-    { id: "charakuru.tab", title: "Xưởng VRM nằm trong Studio", group: "Charakuru", run: () => undefined },
-    { id: "charakuru.close", title: "Về sân khấu", group: "Charakuru", run: () => host.leave() },
   );
 
   // The server moved on (a step, the agent's stage, a newly registered file): load again.

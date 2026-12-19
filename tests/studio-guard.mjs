@@ -39,10 +39,12 @@ const cases = [
   ['note from a form (text/plain)', '/__studio/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: note }, 403],
   ['note, JSON from another site', '/__studio/notes', { method: 'POST', headers: { ...json, Origin: evil }, body: note }, 403],
   ['note, JSON same origin', '/__studio/notes', { method: 'POST', headers: { ...json, Origin: base, 'Sec-Fetch-Site': 'same-origin' }, body: note }, 200],
-  ['Charakuru status, same origin', '/__charakuru/status', {}, 200],
-  ['Charakuru start without X-Studio', '/__charakuru/start', { method: 'POST', headers: json }, 403],
-  ['Charakuru start from another site', '/__charakuru/start', { method: 'POST', headers: { 'X-Studio': '1', Origin: evil } }, 403],
-  ['Charakuru folder, foreign Host', '/__charakuru/folder', { method: 'POST', headers: { 'X-Studio': '1', Host: 'evil.example:14232' } }, 403],
+  // The VRM workshop's kit API (tools/vite-vrm.ts). The POSTs name a character that does not exist, so a guard that let
+  // one through would get the kit's 404 and change nothing in the data folder.
+  ['VRM status, same origin', '/__vrm/status', {}, 200],
+  ['VRM form POST (text/plain, no X-Studio)', '/api/characters/c_guardtest/finish', { method: 'POST', headers: { 'Content-Type': 'text/plain' } }, 403],
+  ['VRM POST from another site', '/api/characters/c_guardtest/finish', { method: 'POST', headers: { 'X-Studio': '1', Origin: evil } }, 403],
+  ['VRM POST, foreign Host', '/__vrm/api/characters/c_guardtest/finish', { method: 'POST', headers: { 'X-Studio': '1', Host: 'evil.example:14232' } }, 403],
 ]
 try {
   for (const [what, url, opts, want] of cases) {
