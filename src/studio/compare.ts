@@ -3,7 +3,9 @@
 // so the same frame is compared. Baselines stay in this browser (IndexedDB), raw pixels, no compression noise.
 // Plan: STUDIO_PLAN.md, post-plan loop.
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
@@ -61,21 +63,15 @@ async function get(key: string): Promise<Baseline | undefined> {
 }
 
 export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHost) {
-  const head = document.createElement("div");
-  head.className = "chips";
-  const pickRow = document.createElement("div");
-  pickRow.className = "lab-row lab-body";
-  const pick = document.createElement("select");
-  pickRow.append(pick);
-  const status = document.createElement("p");
-  status.className = "st-soon";
-  const grid = document.createElement("div");
-  grid.className = "lab-compare";
-  pane.append(pickRow, head, status, grid);
+  const head = h("div", { class: "chips" });
+  const pick = h("select");
+  const status = h("p", { class: "st-soon" });
+  const grid = h("div", { class: "lab-compare" });
+  pane.append(h("div", { class: "lab-row lab-body" }, pick), head, status, grid);
   const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
   let busy = false;
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move. */
-  const button = (id: string, text: string, title: string, act: () => Promise<unknown>) => {
+  const add = (id: string, text: string, title: string, act: () => Promise<unknown>) => {
     commands.add({
       id,
       title,
@@ -88,10 +84,7 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
           .finally(() => (busy = false));
       },
     });
-    const b = bind(document.createElement("button"), id);
-    b.textContent = text;
-    b.title = title;
-    head.append(b);
+    head.append(button({ variant: "bare", cmd: id, attrs: { title } }, text));
   };
 
   function entries() {
@@ -144,20 +137,17 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
     status.textContent = `${name(id)}: hai lần phát khác nhau ${(r.runs.changed * 100).toFixed(2)}% điểm ảnh (khung đứng yên tự đổi ${(floor * 100).toFixed(2)}%): ${r.runs.changed <= 2 * floor + 0.002 ? "giống nhau" : "không giống nhau"}.`;
     return r;
   }
-  button("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", () => save(pick.value));
-  button("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", () => against(pick.value));
-  button("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", () => twice(pick.value));
+  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", () => save(pick.value));
+  add("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", () => against(pick.value));
+  add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", () => twice(pick.value));
 
   /** One row per step: baseline, now, and the difference (four times brighter). */
   function draw(rows: [Frame, Frame | null, Difference | null][]) {
     grid.replaceChildren();
     rows.forEach(([a, b, d], i) => {
-      const label = document.createElement("small");
-      label.textContent = `Bước ${STEPS[i]}${d ? ` · ${(d.changed * 100).toFixed(1)}%` : ""}`;
-      grid.append(label);
+      grid.append(h("small", null, `Bước ${STEPS[i]}${d ? ` · ${(d.changed * 100).toFixed(1)}%` : ""}`));
       for (const f of [a, b, b ? diff(a, b) : null]) {
-        const c = document.createElement("canvas");
-        c.className = "lab-thumb";
+        const c = h("canvas", { class: "lab-thumb" });
         if (f) {
           c.width = f.width;
           c.height = f.height;
