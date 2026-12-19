@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { hits } from './score.mjs'
+import { hits, body, sample as key } from './score.mjs'
 const V = (...a) => new T.Vector3(...a),
   clamp = (x) => Math.min(1, Math.max(0, x))
 const vert = `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
@@ -13,9 +13,10 @@ varying vec2 v; uniform float age,fin;
 ${noise}
 void main(){
  float u=v.x;
- float head=smoothstep(-4.,4.,age)*1.16;
- float lifetime=1.-smoothstep(4.,20.+fin*10.,age);
- float span=smoothstep(0.,.6,u)*(1.-smoothstep(.70,1.,u));
+ float head=smoothstep(-2.7,1.1,age)*.78 + .38*smoothstep(.5,16.,age);
+ float pulse=exp(-abs(age-1.4)*.42);
+ float lifetime=(.39+1.28*pulse)*(1.-smoothstep(10.,23.+fin*7.,age));
+ float span=smoothstep(0.,.38,u)*(1.-smoothstep(.73,1.,u));
  float lead=1.-smoothstep(head-.13,head,u);
  float trail=smoothstep(-.04,.18,u)*lead*lifetime;
  float x=u*11.-age*.24;
@@ -30,10 +31,10 @@ void main(){
  float hot=exp(-abs(d)*96.)*2.4+exp(-abs(d)*22.)*.6;
  float rim=exp(-abs(d-.077-warp*.28)*210.)*step(.48,grain);
  float haze=exp(-abs(d)*7.)*.37;
- vec3 base=mix(vec3(.024,.18,1.),vec3(.45,.34,1.),fin);
+ vec3 base=mix(vec3(.024,.215,1.),vec3(.61,.48,1.),fin);
  vec3 bright=mix(vec3(.18,.66,1.),vec3(.89,.8,1.),fin);
  float gate=smoothstep(.15,.5,grain+span*.6-(1.-lifetime)*.53);
- vec3 col=base*(brush*.9+haze)+bright*(hot+rim*.84+brush*.26)+vec3(.7,.85,1.)*pow(max(0.,grain),5.)*body;
+ vec3 col=base*(brush*1.52+haze*1.48)+bright*(hot+rim*.84+brush*.26)+vec3(.7,.85,1.)*pow(max(0.,grain),5.)*body;
  gl_FragColor=vec4(col*trail*gate*(.86+fin*.1),1.);
 }`
 function add(uniforms, frag) {
@@ -144,12 +145,16 @@ export function create(trace) {
   for (const [i, h] of hits.entries()) {
     const fin = i === 5,
       down = i === 1 || fin
-    const size = fin ? 1.7 : i === 4 ? 1.45 : i === 1 ? 1.14 : 1.26
+    const size = fin ? 2.02 : i === 4 ? 1.62 : i === 1 ? 1.29 : 1.39
     const hit = trace[h][0].clone().lerp(trace[h][1], 0.89)
-    const center = V(hit.x, fin ? 1.39 : i === 4 ? 1.34 : 1.08, hit.z - size * 0.78)
+    const center = V(
+      hit.x,
+      fin ? 1.33 : i === 4 ? 1.42 : i === 1 ? 1.01 : 1.19,
+      key(body, h)[0] + (fin ? 0.26 : 0.18),
+    )
     const sample = (u) => {
-      const angle = (u * (fin ? 3.38 : 3.94) - (fin ? 1.54 : 1.75)) * (down ? -1 : 1)
-      const pitch = [0.29, -0.98, 0.38, -0.25, 0.09, -0.24][i]
+      const angle = (u * (fin ? 4.66 : i === 1 ? 4.7 : 5.5) - (fin ? 2.46 : 1.96)) * (down ? -1 : 1)
+      const pitch = [0.12, -0.99, 0.09, 0.12, 0.06, -0.18][i]
       return V(Math.sin(angle) * pitch, Math.sin(angle) * Math.sqrt(1 - pitch * pitch), Math.cos(angle))
     }
     const points = Array.from({ length: 121 }, (_, j) => {
@@ -158,7 +163,7 @@ export function create(trace) {
         amp = Math.sin(Math.PI * u) ** 0.65
       const radius = size * (0.87 + 0.14 * amp)
       return [
-        center.clone().addScaledVector(d, radius - size * 0.53 * amp),
+        center.clone().addScaledVector(d, radius - size * 0.64 * amp),
         center.clone().addScaledVector(d, radius + size * 0.16 * amp),
       ]
     })
@@ -198,14 +203,14 @@ export function create(trace) {
   for (const [start, z, len, angle, wide] of [
     [38, -0.39, 1.74, 0, 0.027],
     [80, 0.43, 1.63, 0.16, 0.023],
-    [157, -0.16, 5.75, -0.09, 0.083],
+    [157, -0.16, 5.75, -0.09, 0.114],
     [158, 2.27, 1.86, 0.89, 0.033],
     [160, 2.12, 1.6, -1.19, 0.033],
     [162, 3.42, 1.46, -0.77, 0.025],
   ]) {
     const points = Array.from({ length: 46 }, (_, j) => {
       const u = j / 45,
-        off = (rand() - 0.5) * wide * 2.3 + Math.sin(j * 0.81) * wide
+        off = (rand() - 0.5) * wide * 1.6 + Math.sin(j * 0.81) * wide
       return V(Math.sin(angle) * len * u + off, 0.016, z + Math.cos(angle) * len * u)
     })
     const shape = ribbon(
@@ -265,16 +270,16 @@ export function create(trace) {
     const current = point(f, 1)
     const speed = point(f - 1, 1).distanceTo(current)
     const turnGlow = clamp((f - 32) / 5) * clamp((203 - f) / 10)
-    const gain = turnGlow * clamp(speed * 6)
+    const gain = turnGlow * clamp(speed * 6) * (1 + 0.47 * clamp((f - 175) / 6))
     afterglow.visible = gain > 0
     if (afterglow.visible) {
       afterglow.material.uniforms.gain.value = gain * 0.86
       const p = bladeStrip.attributes.position
       for (let j = 0; j <= 32; j++) {
-        const t = f - (1 - j / 32) * 5.35
+        const t = f - (1 - j / 32) * 6.35
         const b = point(t, 0),
           tip = point(t, 1)
-        const inner = b.lerp(tip, 0.69 + 0.23 * (1 - j / 32))
+        const inner = b.lerp(tip, 0.56 + 0.36 * (1 - j / 32))
         p.setXYZ(j * 2, inner.x, inner.y, inner.z)
         p.setXYZ(j * 2 + 1, tip.x, tip.y, tip.z)
       }
@@ -309,11 +314,11 @@ export function create(trace) {
     }
     for (const { sweep, traceMesh, bolts, sparks, h, hit, fin, center } of events) {
       const t = f - h
-      sweep.visible = t >= -5 && t < (fin ? 30 : 20)
+      sweep.visible = t >= -3 && t < (fin ? 30 : 26)
       traceMesh.visible = t >= -5 && t < 11
       if (t < -5 || t > 32) continue
-      sweep.material.uniforms.age.value = t + (!fin ? Math.max(0, t - 4) * 0.34 : 0)
-      traceMesh.material.uniforms.age.value = t * 1.55 - 1.2
+      sweep.material.uniforms.age.value = t * (h === 130 ? 0.84 : 1) + (fin ? 1.34 : 0.25)
+      traceMesh.material.uniforms.age.value = t * 1.72 - 0.28
       const hot = clamp((t + 3) / 3) * Math.exp(-Math.max(0, t) * 0.214)
       if (hot > intensity) {
         intensity = hot
@@ -372,15 +377,15 @@ export function create(trace) {
       const t = f - start
       mesh.visible = impact && t >= 0 && t < (start < 157 ? 50 : 84)
       mesh.material.uniforms.alpha.value = clamp(((start < 157 ? 50 : 84) - t) / 23)
-      mesh.material.uniforms.u.value = clamp((t + 1) / 6)
+      mesh.material.uniforms.u.value = clamp((t + 1) / (start === 157 ? 1.6 : 5))
     }
     streaks.count = count
     streaks.instanceMatrix.needsUpdate = true
     if (streaks.instanceColor) streaks.instanceColor.needsUpdate = true
-    const final = last === 157
+    const final = last === 158
     flare.position.copy(focus)
     flare.position.x -= 0.29
-    flare.scale.setScalar(final ? 4.4 : 2.36)
+    flare.scale.setScalar(final ? 5.2 : 3.45)
     flare.material.opacity = intensity * (impact ? 1 : 0.25)
     light.position.copy(intensity > 0 ? focus : charge.position)
     light.position.x -= 0.48

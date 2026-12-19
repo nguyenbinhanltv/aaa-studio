@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { SR, ar, at, band, bell, crackle, glide, lowNoise, metalModes, modal, osc,
   panSweep, render, swell, thump } from '../../src/audio/dsp.ts'
 
-const out = process.argv[2] || 'work/hiyuki-lightning/plan-r1/audio'
+const out = process.argv[2] || 'work/hiyuki-lightning/r3/audio'
 mkdirSync(out, { recursive: true })
 const fps = 60
 const samples = SR / fps
@@ -18,7 +18,7 @@ const cuts = [
   ['sweep', 80, 9, 1, 988, -18],
   ['lift', 104, 10, -1, 1319, -17],
   ['leap', 130, 12, 1, 1760, -16],
-  ['thunder', 157, 12, -1, 587, -13.5],
+  ['thunder', 158, 10, -1, 587, -13.5],
 ]
 const track = () => [new Float32Array(length), new Float32Array(length)]
 const air = track(), hits = track()
@@ -70,7 +70,7 @@ cuts.forEach(([name, frame, lead, direction, pitch, level], i) => {
 })
 
 // Delayed shock front and a scattering of discharges down the ground fissure.
-layer(hits, 'ground', 159, 2.55, -20, ch => {
+layer(hits, 'ground', 160, 2.55, -20, ch => {
   const rumble = lowNoise(777 + ch, t => glide(360, 72, t / .68))
   const pulse = thump(86, 39, .37, 3)
   const debris = band(925 + ch, .9, 1740)
@@ -79,7 +79,21 @@ layer(hits, 'ground', 159, 2.55, -20, ch => {
   return t => ar(t, .019, 2.3) * (.48 * rumble(t) + .35 * pulse(t))
     + ar(t, .03, 2) * .52 * debris(t) * sparks(t) + .19 * echo(t)
 })
-layer(air, 'settle', 239, 1.1, -33, ch => {
+// Soft lateral air passes as the blade returns, followed by a longer suspended ring.
+for (const [frame, seconds, db] of [[63,.195,-33],[88,.19,-32],[113,.21,-31],[180,.26,-28]]) {
+  layer(air, 'turn-' + frame, frame, seconds, db, ch => {
+    const move = panSweep(ch,.54,-.54,seconds)
+    const wind = band(641 + frame + ch,1.1,t => glide(2380,540,t/seconds))
+    const glint = osc(t => glide(3150,1770,t/seconds))
+    return t => move(t) * bell(t/seconds) * (.56*wind(t)+.044*glint(t))
+  })
+}
+layer(air,'suspend',134,.38,-31,ch => {
+  const air = band(351+ch,1.7,t => glide(480,2620,t/.38))
+  const hum = osc(t => glide(587,1175,t/.38))
+  return t => bell(t/.38)*(.46*air(t)+.098*hum(t))
+})
+layer(air, 'settle', 201, 1.1, -33, ch => {
   const silk = band(40 + ch, .8, 620)
   const ring = modal(metalModes({ seed: 17, base: 1175, ratios: [1, 2.69, 4.13], decay: 5, at: .085 }), ch)
   return t => .2 * silk(t) * bell(t / .26) + .14 * ring(t)
