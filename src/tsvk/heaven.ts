@@ -71,6 +71,8 @@ export function frostHeaven(scene: T.Scene, camera: T.PerspectiveCamera, hand: T
   const sentinels = add(new T.InstancedMesh(flying, spiritFinish(), 2), 4)
   const array = add(new T.InstancedMesh(flying, spiritFinish(), 10), 4)
   const sword = add(new T.Mesh(forgedSword(true), iceMaterial(swordSurface(true))), 5)
+  // The studio's weapon stand copies it by this name (src/studio/weapons.ts).
+  sword.name = 'Thiên Sương đại kiếm'
   const wake = sheet(plunge, 4, true)
   const sparks = add(new T.InstancedMesh(plane, iceMaterial(rupture, true), 32), 7)
   sparks.instanceMatrix.setUsage(T.DynamicDrawUsage)

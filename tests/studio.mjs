@@ -29,7 +29,7 @@ const FX = {
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }
 const SCENES = ['intro', 'phase2', 'clash', 'victory']
-const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse']
+const ITEMS = ['rin', 'qing', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:heaven']
 
 async function open(url, width = 1366, height = 768) {
   const page = await browser.newPage({ viewport: { width, height } })

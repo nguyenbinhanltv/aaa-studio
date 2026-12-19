@@ -24,7 +24,7 @@ Game ở `/` không có nút dev và không tải mã studio. `?qa` và `?teamQA
   - Suhsin dạng khổng lồ;
   - Tacet Construct.
 - **Cutscene:** Mở màn, Sang pha 2, Clash Finisher, Chiến thắng (xem phần Cutscene).
-- **Vũ khí:** Xích Kiếm Huyết Nhật Thực của Rin. Kiếm, kiếm bay của Qingxiao và lưỡi hái đã bỏ khỏi danh sách ngày 2026-12-18.
+- **Vũ khí:** Xích Kiếm Huyết Nhật Thực của Rin; **Kiếm linh** (kiếm cầm tay của Qingxiao, `src/sword-rig.ts`) và **Đại kiếm Thiên Sương** (thanh kiếm cắm xuống trong chiêu R, `src/tsvk/heaven.ts`), cả hai dựng bằng code và chép từ cảnh của game. File kiếm cũ, kiếm bay cũ của Qingxiao và lưỡi hái đã bỏ khỏi danh sách ngày 2026-12-18.
 
 ## Camera (đầu thanh dưới)
 
