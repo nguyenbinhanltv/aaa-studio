@@ -1,0 +1,568 @@
+/* Studio v2 L4: the docked shell (src/studio/ui/shell.ts). #studio is a grid of solid regions over the game's
+   canvas, which still covers the whole window (phase A): only the viewport cell lets the picture through.
+   Track sizes are written by shell.ts (--sh-rail, --sh-browser, --sh-inspector, --sh-dock); a closed panel is 0 px.
+   Tokens only (styles/tokens.css): no colour of its own, no blur, no shadow at the viewport's edges. */
+#studio {
+  display: grid;
+  grid-template-columns: var(--sh-rail, 64px) var(--sh-browser, 232px) minmax(0, 1fr) var(--sh-inspector, 304px);
+  grid-template-rows: 40px minmax(0, 1fr) 40px var(--sh-dock, 0px) 24px;
+  grid-template-areas:
+    "top top top top"
+    "rail browser viewport inspector"
+    "rail browser transport inspector"
+    "rail dock dock inspector"
+    "status status status status";
+}
+#studio > [data-ui] {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: auto;
+  background: var(--st-surface-1);
+}
+#studio > [data-ui="top"] {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-4);
+  padding: 0 var(--st-space-4) 0 var(--st-space-5);
+  border-bottom: 1px solid var(--border);
+}
+#studio > [data-ui="rail"] {
+  grid-area: rail;
+  background: var(--st-surface-0);
+  border-right: 1px solid var(--border);
+}
+#studio > [data-ui="browser"] {
+  grid-area: browser;
+  border-right: 1px solid var(--border);
+}
+/* The viewport: nothing of the Studio's, so the canvas under it shows and takes the mouse. */
+#studio > [data-ui="viewport"] {
+  grid-area: viewport;
+  background: none;
+  pointer-events: none;
+}
+#studio > [data-ui="transport"] {
+  grid-area: transport;
+  container: transport / inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  padding: 0 var(--st-space-4);
+  border-top: 1px solid var(--border);
+}
+#studio > [data-ui="inspector"] {
+  grid-area: inspector;
+  border-left: 1px solid var(--border);
+}
+#studio > [data-ui="dock"] {
+  grid-area: dock;
+  border-top: 1px solid var(--border);
+}
+#studio > [data-ui="status"] {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-6);
+  padding: 0 var(--st-space-5);
+  background: var(--st-surface-0);
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Under 1280 px the browser takes no track: it opens over the left of the viewport cell (--vp-*, written by
+   shell.ts), beside the rail, and leaves the transport row and the dock free. */
+#studio > [data-ui="browser"][data-float="true"] {
+  grid-area: auto;
+  position: absolute;
+  z-index: 10;
+  left: var(--sh-rail, 48px);
+  top: var(--vp-top, 40px);
+  height: var(--vp-height, 60vh);
+  width: 240px;
+}
+
+/* ---- Top bar: where you are, the panel switches, Ghi chú, then frame rate, #mute and #help ---- */
+#studio .st-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--st-space-4);
+  min-width: 0;
+  margin-right: auto;
+  white-space: nowrap;
+}
+#studio .st-title strong {
+  font-size: var(--st-text-md);
+  line-height: var(--st-leading-md);
+  font-weight: 600;
+}
+#studio .st-title span {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+}
+#studio .st-title .sh-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .st-title .sh-crumb::after {
+  content: "›";
+  margin-left: var(--st-space-4);
+}
+#studio .st-mark {
+  width: 8px;
+  height: 8px;
+  margin-right: var(--st-space-2);
+  transform: rotate(45deg);
+  border: 2px solid var(--primary);
+  align-self: center;
+}
+#studio .sh-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+#studio .sh-tools button,
+#studio .sh-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--st-control-md);
+  height: var(--st-control-md);
+  padding: 0 var(--st-space-3);
+  border-radius: var(--st-radius-md);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+#studio .sh-tools button[aria-pressed="true"],
+#studio .sh-tool[aria-expanded="true"] {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+#studio .sh-tools .st-notebtn {
+  margin-left: var(--st-space-3);
+  padding: 0 var(--st-space-5);
+  background: var(--primary);
+  color: var(--primary-foreground) !important;
+  font-weight: 600;
+}
+#studio .st-notebtn[data-count]:not([data-count=""])::after {
+  content: attr(data-count);
+  margin-left: var(--st-space-3);
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--destructive);
+  color: var(--primary-foreground);
+  font-size: var(--st-text-xs);
+  font-weight: 600;
+}
+/* The page's own corner (index.html: frame rate, #mute, #help) sits in the bar, in the Studio's look. */
+#studio [data-ui="top"] aside {
+  position: static;
+  gap: var(--st-space-2);
+  padding: 0;
+  color: var(--muted-foreground);
+  font: var(--st-text-xs) / var(--st-leading-xs) var(--st-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#studio [data-ui="top"] aside button {
+  margin-left: var(--st-space-2);
+  width: var(--st-control-md);
+  height: var(--st-control-md);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-2);
+  color: var(--foreground);
+  font-size: var(--st-text-md);
+  filter: none;
+}
+#studio [data-ui="top"] aside button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+#studio [data-ui="top"] aside svg {
+  width: 16px;
+}
+
+/* ---- Rail: the workspaces ---- */
+#studio .sh-rail,
+#studio .sh-rail .ui-tablist {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--st-space-1);
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+#studio .sh-rail .ui-tablist {
+  padding: var(--st-space-3) var(--st-space-2);
+}
+#studio .sh-rail .ui-tab {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-1);
+  height: auto;
+  min-height: 52px;
+  padding: var(--st-space-2) 0;
+  border: 0;
+  border-radius: var(--st-radius-md);
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: 14px;
+  text-align: center;
+  white-space: normal;
+}
+#studio .sh-rail .ui-tab[aria-selected="true"] {
+  background: var(--st-surface-3);
+  box-shadow: inset 2px 0 0 var(--primary);
+  color: var(--foreground);
+}
+#studio[data-rail="icons"] .sh-rail .ui-tab {
+  min-height: 40px;
+}
+#studio[data-rail="icons"] .sh-rail-label {
+  display: none;
+}
+
+/* ---- Browser: the item tree, then the workspace's own list ---- */
+#studio .sh-column {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+#studio .sh-column > * {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--st-space-4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#studio .sh-column > .st-tree {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+}
+#studio .sh-column > .st-tree > * {
+  flex-shrink: 0;
+}
+/* With a list under it the tree keeps at most the upper part. */
+#studio .sh-column:has(> section:not([hidden])) > .st-tree {
+  flex: 0 1 auto;
+  max-height: 44%;
+  border-bottom: 1px solid var(--border);
+}
+#studio .sh-column > section {
+  flex: 1 1 0;
+}
+/* The clip list scrolls under its search box. */
+#studio .sh-column > section[data-pane="Hoạt ảnh"] {
+  overflow: hidden;
+}
+#studio .sh-column .st-clips {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+#studio .sh-panel.sh-empty {
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-5);
+  padding: var(--st-space-7) var(--st-space-6);
+  text-align: center;
+  color: var(--muted-foreground);
+}
+#studio .sh-panel.sh-empty p {
+  margin: 0;
+}
+#studio .sh-panel.sh-empty button {
+  width: auto;
+  padding: 0 var(--st-space-5);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+}
+
+/* ---- Inspector and dock: a tab row, then the open tab's panel ---- */
+#studio .sh-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+}
+#studio .sh-tabs .ui-tablist {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--st-space-1);
+  width: auto;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 var(--st-space-4);
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  overflow: hidden;
+}
+#studio .sh-tabs .ui-tab {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  padding: 0 var(--st-space-5);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-sm);
+  white-space: nowrap;
+}
+#studio .sh-tabs .ui-tab[aria-selected="true"] {
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--primary);
+  color: var(--foreground);
+}
+#studio .sh-tabs .ui-tabpanel {
+  flex: 1 1 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--st-space-5);
+  border-radius: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* ---- Splitters (src/studio/ui/splitter.ts): an 8 px hit area over the edge between two regions ---- */
+#studio .ui-splitter {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+#studio .ui-splitter[data-orientation="vertical"] {
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+}
+#studio .ui-splitter[data-orientation="horizontal"] {
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 8px;
+  cursor: row-resize;
+}
+#studio [data-ui="browser"] > .ui-splitter {
+  right: -4px;
+}
+#studio [data-ui="inspector"] > .ui-splitter {
+  left: -4px;
+}
+#studio [data-ui="browser"][data-float="true"] > .ui-splitter {
+  display: none;
+}
+#studio .ui-splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: var(--ring);
+  opacity: 0;
+  transition: opacity var(--st-motion-fast);
+}
+#studio .ui-splitter[data-orientation="horizontal"]::after {
+  inset: 3px 0;
+}
+#studio .ui-splitter:is(:hover, :focus-visible, [data-state="drag"])::after {
+  opacity: 1;
+}
+
+/* ---- Transport: the camera's shots and the clip's timeline on one row; "Cảnh" hangs from its right end ---- */
+#studio [data-ui="transport"] .st-timeline {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+}
+#studio [data-ui="transport"] > button,
+#studio .st-timeline button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--st-space-2);
+  flex: none;
+  min-width: var(--st-control-md);
+  min-height: var(--st-control-md);
+  padding: 0 var(--st-space-4);
+  border-radius: var(--st-radius-md);
+  white-space: nowrap;
+}
+#studio [data-ui="transport"] > .sh-tool {
+  color: var(--foreground);
+}
+/* The row follows its own width (the window's, less the panels the user sized): under 1040 px the switches keep
+   only their icons, under 860 px the shots take their short names. */
+#studio .st-short {
+  display: none;
+}
+@container transport (max-width: 1039px) {
+  #studio .st-word {
+    display: none;
+  }
+}
+@container transport (max-width: 859px) {
+  #studio .st-long {
+    display: none;
+  }
+  #studio .st-short {
+    display: inline;
+  }
+  #studio .st-track {
+    min-width: 48px;
+  }
+}
+/* The way into the Phòng tập: at the foot of the viewport, in its own workspace. */
+#studio .sh-capture {
+  position: absolute;
+  left: 50%;
+  bottom: var(--st-space-6);
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-3);
+  height: var(--st-control-lg);
+  padding: 0 var(--st-space-6);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-1);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+#studio:not([data-ws="arena"]) .sh-capture,
+html.studio-practice #studio .sh-capture {
+  display: none;
+}
+
+/* ---- Status: how to turn and zoom, and the shell's own keys ---- */
+#studio .st-hints,
+#studio .sh-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-6);
+}
+#studio .sh-keys {
+  margin-left: auto;
+}
+#studio .st-hints span {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-3);
+}
+#studio [data-ui="status"] svg.st-icon,
+#studio [data-ui="status"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- Floating layers (shell.ts popover): a solid panel hanging from its button ---- */
+#studio .sh-pop {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: max(200px, calc(var(--vp-height, 60vh) - 16px));
+  padding: var(--st-space-5);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+#studio .sh-pop[data-side="above"] {
+  bottom: calc(100% + var(--st-space-3));
+}
+#studio .sh-pop[data-side="below"] {
+  top: calc(100% + var(--st-space-3));
+}
+#studio .sh-pop[data-align="start"] {
+  left: var(--st-space-4);
+}
+#studio .sh-pop[data-align="end"] {
+  right: var(--st-space-4);
+}
+
+/* ---- A room of the effect library (src/studio/vfx/labhost.ts) draws in the viewport cell ---- */
+#studio > [data-ui="viewport"]:has(> canvas.vx-view) {
+  overflow: hidden;
+  background: var(--background);
+  pointer-events: auto;
+}
+#studio > [data-ui="viewport"] > canvas.vx-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---- The Phòng tập has the controls: its bar takes the transport row; the panels are folded by shell.ts ---- */
+html.studio-practice #studio [data-ui="transport"] > :not(.st-practice),
+html.studio-practice #studio .sh-tools,
+html.studio-practice #studio .sh-tool,
+html.studio-practice #studio .sh-pop {
+  display: none !important;
+}
+
+/* ---- The fight's HUD is laid out in the viewport cell (--vp-*, written by shell.ts) ---- */
+html.studio-shell #hud {
+  inset: auto;
+  left: var(--vp-left, 0px);
+  top: var(--vp-top, 0px);
+  width: var(--vp-width, 100%);
+  height: var(--vp-height, 100%);
+}
+/* These two are placed by the fight in window px (src/ui.ts). */
+html.studio-shell #hud > :is(#target, #lock) {
+  left: calc(0px - var(--vp-left, 0px));
+  top: calc(0px - var(--vp-top, 0px));
+}
+html.studio-shell #bars:before,
+html.studio-shell #bars:after {
+  left: var(--vp-left, 0px);
+  right: auto;
+  width: var(--vp-width, 100%);
+}
+html.studio-shell #bars:before {
+  top: var(--vp-top, 0px);
+}
+html.studio-shell #bars:after {
+  bottom: calc(100vh - var(--vp-bottom, 100vh));
+}
+html.studio-shell #title {
+  left: calc(var(--vp-left, 0px) + 0.085 * var(--vp-width, 100vw));
+  bottom: calc(100vh - var(--vp-bottom, 100vh) + 0.23 * var(--vp-height, 100vh));
+}
+html.studio-shell #victory {
+  left: var(--vp-left, 0px);
+  right: auto;
+  width: var(--vp-width, 100%);
+  top: calc(var(--vp-top, 0px) + 0.56 * var(--vp-height, 100vh));
+}
