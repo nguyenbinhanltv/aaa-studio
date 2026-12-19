@@ -6,6 +6,8 @@ export function paint(trace,tint){
  const fx=field(trace,false)
  fx.hue.copy(tint)
  const {mesh,schedule,updates,rand,root,light}=fx
+ const shadows=[]
+ updates.push(()=>{light.position.set(0,0,0); light.color.setRGB(tint.x,tint.y,tint.z)})
  function sheet(start,peak,end,c,r,w,from,to,tilt,ink,glow,power=1,travel=V(),brush=.65){
   const q=new T.Quaternion().setFromEuler(new T.Euler(...tilt,'YXZ'))
   const a=[],uv=[],idx=[]
@@ -64,8 +66,11 @@ export function paint(trace,tint){
   ball.position.copy(p);ball.castShadow=true;root.add(ball)
   const sh=mesh(new T.PlaneGeometry(1,1),'void main(){gl_FragColor=vec4(0.,.002,.009,.68*exp(-18.*dot(st-.5,st-.5)));}',{},2,undefined,true)
   sh.rotation.x=-pi/2; sh.scale.setScalar(r*4)
-  updates.push(()=>sh.position.set(ball.position.x,.012,ball.position.z))
+  shadows.push(()=>sh.position.set(ball.position.x,.012,ball.position.z))
   return ball
  }
- return {...fx,sheet,burst:flash,lens,orb}
+ return {...fx,sheet,burst:flash,lens,orb,seek(f,enabled){
+   fx.seek(f,enabled)
+   if(enabled)for(const update of shadows)update()
+ }}
 }
