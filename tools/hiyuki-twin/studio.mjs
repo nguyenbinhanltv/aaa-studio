@@ -44,6 +44,12 @@ for (const kit of (process.argv.length>2 ? process.argv.slice(2) : ['unity','jad
   assert.equal(arc.length, score.length + 1)
   const data = { clip, arc, parts, hits: score.hits }
   writeFileSync(out + kit + '.json.gz', gzipSync(JSON.stringify(data), { level: 9 }))
-  execFileSync('ffmpeg', ['-v','error','-y','-i',score.newSkill ? root+'audio/mix.wav' : sora + kit + '.wav','-metadata','artist=VOICEVOX:九州そら','-c:a','libmp3lame','-q:a','0',out + kit + '.mp3'])
+  if (score.newSkill) {
+    execFileSync('ffmpeg', ['-v','error','-y','-i',root+'audio/mix.wav','-metadata','artist=VOICEVOX:九州そら','-c:a','libmp3lame','-q:a','0',out + kit + '.mp3'])
+  } else {
+    // A motion repack must not restore the older Sora + Foley mix.
+    const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
+    execFileSync(python, ['tools/hiyuki-twin/mix.py', kit, '--studio'], { stdio: 'inherit' })
+  }
   console.log(kit, full.name, full.tracks.length, 'tracks', full.tracks.at(-1).name)
 }
