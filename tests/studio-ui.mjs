@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { buildDir, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
+import { buildDir, closeLayers, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
 import { tokens } from './lib/studio-ui-tokens.mjs'
 
 const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens]', true)
@@ -85,8 +85,8 @@ async function keys() {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
   assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
-  // Close the open drawer (its tab, as a click would).
-  await ev(() => document.querySelector('#studio .st-tabs .on')?.click())
+  // Close the floating layers the scan opened (Cảnh, Âm thanh), as Esc would.
+  await closeLayers(page)
 
   // M with the focus on the page, in a list, and on the stage after a mouse click on a button.
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
@@ -206,7 +206,8 @@ try {
           if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) lowContrast++
         }
         return {
-          regions: { tree: box('#studio .st-tree'), drawer: box('#studio .st-drawer'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
+          // The docked shell's regions since L4; `drawer` is the inspector, which took the drawers' place.
+          regions: { tree: box('#studio .st-tree'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
           controls: controls.length,
           unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
           small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,

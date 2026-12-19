@@ -3,7 +3,7 @@
 //   node tests/studio.mjs [outDir]      (default dist, after a build; SHOTS=<folder> keeps screenshots)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
-import { show } from './lib/studio-page.mjs'
+import { show, toggle } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -105,11 +105,24 @@ try {
     }
     return was
   }
+  // Studio v2 L4: once with the inspector open and once with it folded away (the viewport cell grows to the right).
+  const cellMid = () => page.evaluate(() => { const r = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect(); return (r.left + r.right) / 2 })
+  const midOpen = await cellMid()
+  await toggle(page, 'panel:inspector'); await wait(300)
+  const midFolded = await cellMid()
+  assert(midFolded > midOpen + 100, 'folding the inspector does not widen the viewport: ' + [midOpen, midFolded])
   for (const id of ITEMS.filter((i) => i[0] !== 's' || i[1] !== ':')) {
     await choose(id, id[0] === 'w' ? 1100 : 600)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
-    assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed: ' + what)
+    assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midFolded) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed with the inspector folded: ' + what)
+  }
+  await toggle(page, 'panel:inspector'); await wait(300)
+  for (const id of ITEMS.filter((i) => i[0] !== 's' || i[1] !== ':')) {
+    await choose(id, id[0] === 'w' ? 1100 : 600)
+    const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
+    assert((await state()).item === id, 'not chosen: ' + id)
+    assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midOpen) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed: ' + what)
     const s = await page.evaluate(() => ({ stand: window.__studio.weapon(), giant: window.__fox.colossal.visible, active: window.__studio.state().active }))
     assert.equal(s.stand.visible, id[0] === 'w', 'weapon stand, on ' + id)
     assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
@@ -380,8 +393,12 @@ try {
   assert.equal(saved().find((n) => n.id === 'n20261218-000000-gon').status, 'done', 'a note about a removed item does not close')
   assert.deepEqual([await filter('open'), await page.locator('.st-notegroup').count()], [0, 0], 'after closing it')
 
-  // Keys: Esc closes what is open, H and ? open the studio's guide, the game never pauses behind it.
-  await key('Escape'); assert(!(await seen(page, '#studio .st-body')), 'Esc leaves the drawer open')
+  // Keys: Esc closes a floating layer and no docked panel (Studio v2 L4), H and ? open the studio's guide, the game
+  // never pauses behind it.
+  await tab('Cảnh'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
+  await page.evaluate(() => document.activeElement?.blur())
+  await key('Escape'); assert(!(await seen(page, '#studio .sh-pop')), 'Esc leaves the floating layer open')
+  await key('Escape'); assert(await seen(page, '#studio [data-ui="inspector"] .st-notelist, #studio [data-ui="inspector"] [role="tablist"]'), 'Esc closes a docked panel')
   await key('h'); assert(await seen(page, '.st-guide'), 'H does not open the guide')
   await key('Escape'); assert(!(await seen(page, '.st-guide')), 'Esc leaves the guide open')
   await key('Escape'); assert(!(await seen(page, '#controls')), 'the game paused behind the studio')
@@ -398,15 +415,16 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Idle_Graceful', 'a drag attacks')
 
-  // C goes round Rin's palettes; the drawer makes room; the old arena (Studio v2 A1: its button in the arena row) comes and goes.
+  // C goes round Rin's palettes; a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
+  // the old arena (Studio v2 A1: its button in the arena row) comes and goes.
   const names = new Set()
   for (let i = 0; i < 4; i++) { names.add(await page.textContent('#theme span')); await key('c') }
   assert.equal(names.size, 3, 'palettes: ' + [...names])
   const mid = (await framed()).mid
   await tab('Cảnh'); await wait(700)
   const aside = await framed()
-  assert(aside.mid < mid - 60 && Math.abs(aside.x - aside.mid) < 12, 'an open drawer covers her')
-  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .st-body')), 'English in Cảnh')
+  assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
+  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English in Cảnh')
   await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
   assert(await seen(page, '#abilities'), 'no fight HUD in the old arena'); await shot(page, 'arena')
   assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')
@@ -417,15 +435,22 @@ try {
   assert.equal((await state()).backdrop, 'studio', 'the grid is not "studio" in __studio.state()')
   await page.close()
 
-  // Narrow and wide: the bar and the tree fit.
+  // Narrow and wide (Studio v2 L4; the grid itself is tests/studio-ui.mjs shell): the transport row lies under the
+  // viewport cell, its controls neither spill out of it nor sit on one another, and the tree stays in the browser
+  // (which floats over the viewport under 1280 px, and scrolls inside when the list is long).
   for (const [w, h] of [[1024, 768], [1920, 1080]]) {
     const p = await open('studio', w, h)
+    await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
-      const bar = document.querySelector('.st-timeline').getBoundingClientRect(), tree = document.querySelector('.st-tree'), t = tree.getBoundingClientRect()
-      return { beside: bar.left >= t.right && bar.right <= innerWidth && bar.bottom <= innerHeight, scroll: tree.scrollHeight > tree.clientHeight,
-        spill: [...document.querySelectorAll('.st-timeline button, .st-timeline input')].some((n) => n.getBoundingClientRect().right > bar.right) }
+      const box = (s) => document.querySelector(s).getBoundingClientRect()
+      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('.st-tree')
+      const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] input, #studio .st-tl-time')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
+      return { under: Math.abs(row.left - cell.left) < 1 && Math.abs(row.right - cell.right) < 1 && Math.abs(row.top - cell.bottom) < 1 && row.bottom <= innerHeight,
+        tree: t.width > 100 && t.left >= br.left && t.right <= br.right && t.top >= br.top && t.bottom <= br.bottom,
+        spill: parts.some((r) => r.left < row.left - 0.5 || r.right > row.right + 0.5),
+        stacked: parts.some((a, i) => parts.slice(i + 1).some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5)), parts: parts.length > 10 }
     })
-    assert.deepEqual(fit, { beside: true, scroll: false, spill: false }, `layout at ${w}x${h}`)
+    assert.deepEqual(fit, { under: true, tree: true, spill: false, stacked: false, parts: true }, `layout at ${w}x${h}`)
     await p.close()
   }
   assert.deepEqual(errors, [])

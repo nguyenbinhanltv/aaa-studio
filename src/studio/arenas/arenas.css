@@ -1,21 +1,10 @@
-/* Studio v2 G5: the Phòng tập. While the fight has the controls the side panels fold away;
-   the title, this bar and the top bar's #mute stay. */
-html.studio-practice #studio > :not(.st-title, .st-practice) {
-  display: none !important;
-}
+/* Studio v2 G5: the Phòng tập. While the fight has the controls the browser, the inspector and the dock fold away
+   (src/studio/ui/shell.ts); the top bar with #mute stays, and this bar takes the transport row (styles/shell.css, L4). */
 #studio .st-practice {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--st-radius-lg);
-  background: var(--st-surface-1);
-  pointer-events: auto;
+  margin-inline: auto;
 }
 #studio .st-practice[hidden] {
   display: none;
@@ -37,8 +26,4 @@ html.studio-practice #studio > :not(.st-title, .st-practice) {
 #studio .st-practice kbd {
   font: var(--st-text-xs) var(--st-mono);
   color: var(--muted-foreground);
-}
-/* The fight's own bottom row, with the Studio's bar folded away. */
-html.studio-practice #hud > :is(#player, #abilities) {
-  translate: 0 -48px;
 }

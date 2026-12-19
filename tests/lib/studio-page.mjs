@@ -6,6 +6,7 @@
 //   has(page, name)     whether a drawer or section with that name exists
 //   metrics(page)       CDP Performance.getMetrics as an object
 //   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
+//   closeLayers(page)   (L4) close the floating layers (Cảnh, Âm thanh), as Esc would
 import { chromium } from 'playwright-core'
 
 /** A headless, muted Chrome. */
@@ -44,6 +45,11 @@ export async function has(page, name) {
   if (await ui(page)) return page.evaluate((n) => window.__studio.ui.has(n), name)
   return !!(await page.$(`#studio [data-tab="${name}"], #studio [data-lab="${name}"]`))
 }
+
+/** Close every floating layer of the docked shell that is open (Studio v2 L4: Cảnh, Âm thanh). */
+export const closeLayers = (page) => page.evaluate(async () => {
+  for (const e of document.querySelectorAll('#studio .sh-pop')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
+})
 
 /** The drawer names, in order. */
 export async function drawers(page) {
