@@ -38,6 +38,7 @@ import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { h } from "./ui/dom";
+import { button } from "./ui/button";
 import { computed, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
@@ -319,16 +320,11 @@ export function mount(host: StudioHost) {
   ];
   const shotButtons = new Map<Shot, HTMLButtonElement>();
   for (const [s, label] of shots) {
-    const b = h("button", null, label);
-    b.dataset.shot = s;
-    bind(b, "camera.shot", s);
+    const b = button({ variant: "bare", cmd: "camera.shot", args: s, attrs: { data: { shot: s } } }, label);
     shotButtons.set(s, b);
     bar.append(b);
   }
-  const spin = h("button", null, "Xoay");
-  spin.prepend(icon("rotateCw"));
-  spin.dataset.act = "spin";
-  bind(spin, "camera.spin");
+  const spin = button({ variant: "bare", cmd: "camera.spin", attrs: { data: { act: "spin" } } }, icon("rotateCw"), "Xoay");
   bar.append(spin);
 
   // Right-hand drawers. The old panel's sections move in whole, so their ids
@@ -346,13 +342,8 @@ export function mount(host: StudioHost) {
   // The subject on stage, as the rig and the comparison read it.
   const onStage = signal("");
   function pane(name: string) {
-    const t = h("button", null, name),
-      p = h("section");
-    p.dataset.pane = name;
-    p.hidden = true;
-    bind(t, "ui.toggle", "tab:" + name);
-    t.dataset.tab = name;
-    t.dataset.ui = "tab:" + name;
+    const t = button({ variant: "bare", cmd: "ui.toggle", args: "tab:" + name, attrs: { data: { tab: name, ui: "tab:" + name } } }, name),
+      p = h("section", { data: { pane: name }, hidden: true });
     tabs.append(t);
     body.append(p);
     panes.set(name, p);
@@ -376,22 +367,11 @@ export function mount(host: StudioHost) {
   const fx = pane("VFX");
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
-    again = h("button", null, "Phát lại"),
-    target = h("button", null, "Mục tiêu");
-  again.prepend(icon("replay"));
-  target.prepend(icon("target"));
-  again.dataset.act = "again";
-  target.dataset.act = "dummy";
-  target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
-  const atlas = h("button", null, "00GameDevs");
-  atlas.title = "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy";
-  bind(atlas, "vfx.vendor");
+    again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
+    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Mục tiêu");
+  const atlas = button({ variant: "bare", cmd: "vfx.vendor", attrs: { title: "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy" } }, "00GameDevs");
   fxHead.append(again, target, atlas);
-  if (skills) {
-    const mine = h("button", null, "Skill của tôi");
-    bind(mine, "skill.show");
-    fxHead.prepend(mine);
-  }
+  if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
   const scene = pane("Cảnh");
   // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3, and the grid's light or dark ground.
@@ -399,17 +379,9 @@ export function mount(host: StudioHost) {
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { class: "chips st-backdrop" });
   for (const a of stage.book.list) {
-    const n = h("button", null, a.label);
-    n.dataset.arena = a.id;
-    n.title = `${a.label} (phím ${a.key})`;
-    n.append(h("kbd", null, a.key));
-    bind(n, arenaCommand(a.id));
-    backdrop.append(n);
+    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
   }
-  const groundButton = h("button", null, "Nền tối");
-  groundButton.dataset.ground = "";
-  groundButton.title = "Lưới trung tính: nền sáng hoặc nền tối";
-  bind(groundButton, "arena.ground");
+  const groundButton = button({ variant: "bare", cmd: "arena.ground", attrs: { data: { ground: "" }, title: "Lưới trung tính: nền sáng hoặc nền tối" } }, "Nền tối");
   backdrop.append(groundButton);
   scene.append(backdrop);
   const look = h("div", { class: "chips" });
@@ -423,10 +395,7 @@ export function mount(host: StudioHost) {
   const fight = h("div", { class: "st-fight" });
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
   // Studio v2 G5: the Phòng tập on this page (src/studio/arenas/legacy-game-arena/fight/practice.ts).
-  const practiceButton = h("button", null, "Phòng tập");
-  practiceButton.dataset.act = "practice";
-  practiceButton.title = "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại";
-  bind(practiceButton, "practice.enter");
+  const practiceButton = button({ variant: "bare", cmd: "practice.enter", attrs: { data: { act: "practice" }, title: "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại" } }, "Phòng tập");
   scene.append(practiceButton, fight);
   const audio = pane("Âm thanh");
   move(audio, ["audioMix"]);
@@ -442,10 +411,8 @@ export function mount(host: StudioHost) {
   const docks = new Map<string, () => void>();
   let dockOn = "";
   function labSection(name: string) {
-    const b = h("button", null, name),
+    const b = button({ variant: "bare", cmd: "ui.show", args: "dock:" + name, attrs: { data: { lab: name, ui: "dock:" + name } } }, name),
       s = h("div", { class: "lab-section" });
-    b.dataset.lab = name;
-    b.dataset.ui = "dock:" + name;
     s.hidden = !!labTabs.children.length;
     if (!s.hidden) dockOn = name;
     b.classList.toggle("on", !s.hidden);
@@ -455,7 +422,6 @@ export function mount(host: StudioHost) {
       for (const n of lab.querySelectorAll<HTMLElement>(":scope > .lab-section")) n.hidden = n !== s;
       seen();
     });
-    bind(b, "ui.show", "dock:" + name);
     labTabs.append(b);
     lab.append(s);
     return s;
@@ -498,9 +464,7 @@ export function mount(host: StudioHost) {
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
-  const noteButton = h("button", { class: "st-notebtn" }, "Ghi chú");
-  noteButton.prepend(icon("pencil"));
-  noteButton.title = "Ghi chú tại khung hình này (N)";
+  const noteButton = button({ variant: "bare", cmd: "notes.open", attrs: { class: "st-notebtn", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
   const tbar = h("div", { class: "st-timeline" });
   // One bar: the camera's shots, then the clip's timeline.
   tbar.append(bar);
@@ -803,33 +767,16 @@ export function mount(host: StudioHost) {
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
-      const row = h("div", { class: "st-fxrow" }),
-        b = h("button", { class: "st-fx" }),
-        how = h("em", null, f.how);
-      b.dataset.fx = f.id;
-      b.append(h("span", null, f.name), how);
+      const row = h("div", { class: "st-fxrow" }, button({ variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx", data: { fx: f.id } } }, h("span", null, f.name), h("em", null, f.how)));
       row.classList.toggle("on", lastFx === f);
-      bind(b, "fx.play", f.id);
-      row.append(b);
       if (!weaponOf()) {
         for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {
-          const s = h("button", { class: "st-mini" }, text),
-            on = lastFx === f && tl?.speed === r;
-          s.dataset.slow = String(r);
-          s.title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
-          s.setAttribute("aria-label", `${f.name}: ${s.title}`);
-          s.setAttribute("aria-pressed", String(on));
-          bind(s, "fx.slow", { id: f.id, rate: r });
-          row.append(s);
+          const on = lastFx === f && tl?.speed === r,
+            title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
+          row.append(button({ variant: "bare", cmd: "fx.slow", args: { id: f.id, rate: r }, label: `${f.name}: ${title}`, attrs: { class: "st-mini", data: { slow: r }, title, "aria-pressed": String(on) } }, text));
         }
-        const l = h("button", { class: "st-mini" });
-        l.append(icon("repeat"));
-        l.dataset.loop = f.id;
-        l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
-        l.setAttribute("aria-label", `${f.name}: ${l.title}`);
-        l.setAttribute("aria-pressed", String(looped === f));
-        bind(l, "fx.loop", f.id);
-        row.append(l);
+        const title = looped === f ? "Thôi lặp" : "Lặp liên tục";
+        row.append(button({ variant: "bare", cmd: "fx.loop", args: f.id, label: `${f.name}: ${title}`, attrs: { class: "st-mini", data: { loop: f.id }, title, "aria-pressed": String(looped === f) } }, icon("repeat")));
       }
       fxList.append(row);
     }
@@ -839,8 +786,6 @@ export function mount(host: StudioHost) {
     target.classList.toggle("on", dummyOn);
     target.disabled = isBoss() || !!weaponOf() || !!sceneOf();
   }
-  bind(again, "fx.again");
-  bind(target, "fx.dummy");
 
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
   vfx = studioVfx({
@@ -1055,7 +1000,6 @@ export function mount(host: StudioHost) {
     () => tabs.querySelector('[data-tab="Ghi chú"]'),
   );
   frozenAt = 0;
-  bind(noteButton, "notes.open");
 
   // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
   // Its code loads on the first enter, never before.
