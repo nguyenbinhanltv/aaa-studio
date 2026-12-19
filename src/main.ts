@@ -6,7 +6,7 @@ import "./style.css";
 import {expressionClock} from "./portrait"
 import * as T from "three";
 import { impactKit } from "./impact";
-import {roster} from './roster'
+import { hud } from "./studio/arenas/legacy-game-arena/hud/hud";
 import {team} from './team'
 import {stringblade} from './stringblade'
 import { type FightState, type Action, type Key, BUFFER } from "./fightstate";
@@ -29,7 +29,6 @@ import { havoc, SPARK, EMBER, INK } from "./havoc";
 import { world } from "./world";
 import { effects } from "./fx";
 import { theme, cycle } from "./theme";
-import { bind, draw } from "./ui";
 import { $, colors, notice } from "./core/dom";
 import {
   dilate,
@@ -302,7 +301,8 @@ async function start() {
     (kind=0)=>{S.flash=2;S.flashKind=kind;S.pulse=1;jolt(.82,.4,-1)},
     seconds=>S.invincible=Math.max(S.invincible,seconds),!withRin)
   const squad=party.s
-  const showRoster=roster(party,[withRin?jadeRig.portrait(device,0):null,jadeRig.portrait(device,1)],swap)
+  // The HUD (hud/hud.ts): the ability row, the gauges and the party's cards; a skill button presses its key.
+  const { draw, roster: showRoster } = hud(party, [withRin ? jadeRig.portrait(device, 0) : null, jadeRig.portrait(device, 1)], swap, (k) => press(k));
   function swap(index: number) {
     if (busy() || boss.won || cut.active || squad.active === index)
       return;
@@ -557,7 +557,6 @@ async function start() {
     const r = In.bufferLeft <= 0 ? "no" : attempt(S.buffered, true);
     if (r !== "busy") S.buffered = null;
   }
-  bind((k) => press(k));
   function nextAttack() {
     S.attackTime = 0;
     S.parry = !S.parry;
