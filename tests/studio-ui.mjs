@@ -2,6 +2,7 @@
 //   node tests/studio-ui.mjs <buildDir> [baseline]     headless and muted; writes <buildDir>/studio-ui.json
 //   node tests/studio-ui.mjs <buildDir> keys           (L1) writes <buildDir>/studio-ui-keys.json; see the keys part below
 //   node tests/studio-ui.mjs <buildDir> tokens         (L2) the theme checks in tests/lib/studio-ui-tokens.mjs
+//   node tests/studio-ui.mjs <buildDir> shell          (L4) the docked shell in tests/lib/studio-ui-shell.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Rin E, Qingxiao R, clip A1 looped): DOM mutations per second and CDP layout and style counts per
@@ -10,12 +11,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { buildDir, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
+import { buildDir, closeLayers, launch, metrics, mutations, section, toggle } from './lib/studio-page.mjs'
 import { tokens } from './lib/studio-ui-tokens.mjs'
+import { shell } from './lib/studio-ui-shell.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys', 'tokens'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -85,8 +87,8 @@ async function keys() {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   report.buttons = { unbound: [...bad], commandsOnButtons: seenCmds.size }
   assert.deepEqual(report.buttons.unbound, [], 'buttons without a command')
-  // Close the open drawer (its tab, as a click would).
-  await ev(() => document.querySelector('#studio .st-tabs .on')?.click())
+  // Close the floating layers the scan opened (Cảnh, Âm thanh), as Esc would.
+  await closeLayers(page)
 
   // M with the focus on the page, in a list, and on the stage after a mouse click on a button.
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
@@ -167,6 +169,7 @@ async function keys() {
 
 try {
   if (part === 'keys') await keys()
+  else if (part === 'shell') await shell({ open, browser, base, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir })
     assert.deepEqual(errors, [], 'page errors')
@@ -206,7 +209,8 @@ try {
           if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) lowContrast++
         }
         return {
-          regions: { tree: box('#studio .st-tree'), drawer: box('#studio .st-drawer'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
+          // The docked shell's regions since L4; `drawer` is the inspector, which took the drawers' place.
+          regions: { tree: box('#studio .st-tree'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
           controls: controls.length,
           unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
           small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,

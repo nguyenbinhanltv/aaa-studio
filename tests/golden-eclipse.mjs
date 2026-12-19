@@ -10,6 +10,9 @@ const server = await createServer({
   logLevel: "error",
 });
 const errors = [];
+// ANGLE on the real GPU: d3d11 exists only on Windows. With a backend the platform lacks, Chrome draws in
+// software and the page takes a minute to get ready.
+const angle = { win32: "d3d11", darwin: "metal" }[process.platform];
 let browser;
 mkdirSync("work/golden-qa", { recursive: true });
 try {
@@ -17,7 +20,7 @@ try {
   browser = await chromium.launch({
     channel: "chrome",
     headless: true,
-    args: ["--mute-audio", "--enable-gpu", "--use-angle=d3d11"],
+    args: ["--mute-audio", "--enable-gpu", ...(angle ? ["--use-angle=" + angle] : [])],
   });
   // Studio v2 G6: there is no game page any more; / is the Studio (tests/no-game.mjs), /studio its alias.
   for (const dest of ["studio", "?qa&story=0"]) {

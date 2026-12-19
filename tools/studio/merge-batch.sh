@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Merge a batch of Studio v2 round branches and run one full gate on the result. main moves only on green.
+#   bash tools/studio/merge-batch.sh <name> [<branch>...]
+# <name> names the gate: the build goes to work/<name>, the log to work/logs/<name>.log.
+# Run it in the main checkout, on main, with a clean tree. It merges each branch (--no-ff) into
+# studio-v2-batch-<name>, runs
+#   LOCK_NAME=studio-loops bash tools/test/locked.sh bash tools/test/suite.sh <name>
+# and on green fast-forwards main to the batch branch and deletes that branch. On red, main is where it was
+# and the batch branch stays: fix on it, then run this again with the name alone.
+# A conflict stops the batch before the gate. Merge studio-v2-batch-<name> into the round's branch in its own
+# worktree, resolve there, then run this again with the branches still to merge.
+# Where tools/blender/out/qingxiao-anim.glb is absent (outside git, written only by Blender), a gate whose
+# only failure is tests/team.mjs counts as green once tools/studio/team-noraw.mjs passes on the same build
+# (user, 2026-12-19). Nothing here pushes.
+set -u
+cd "$(dirname "$0")/../.." || exit 2
+[ $# -ge 1 ] || { sed -n 2,4p "$0"; exit 2; }
+NAME="$1"
+shift
+BATCH="studio-v2-batch-$NAME"
+LOG="work/logs/$NAME.log"
+die() { echo "merge-batch: $*" >&2; exit 2; }
+
+[ "$(git rev-parse --show-toplevel)" = "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" ] || die "run this in the main checkout"
+[ -z "$(git status --porcelain)" ] || die "the tree is not clean"
+HERE="$(git branch --show-current)"
+if git show-ref --verify --quiet "refs/heads/$BATCH"; then
+  [ "$HERE" = main ] || [ "$HERE" = "$BATCH" ] || die "on $HERE: switch to main first"
+  git switch -q "$BATCH" || exit 2
+  git merge -q --no-edit main || { git merge --abort; git switch -q main; die "main no longer merges into $BATCH: resolve by hand"; }
+else
+  [ "$HERE" = main ] || die "on $HERE: switch to main first"
+  git switch -q -c "$BATCH" || exit 2
+fi
+for branch in "$@"; do
+  git show-ref --verify --quiet "refs/heads/$branch" || { git switch -q main; die "no branch $branch"; }
+  if ! git merge --no-ff --no-edit -m "Merge $branch (Studio v2 batch)" "$branch"; then
+    git merge --abort
+    git switch -q main
+    echo "merge-batch: $branch conflicts with $BATCH. In its worktree: git merge $BATCH, resolve, commit; then run this again with the branches from $branch on." >&2
+    exit 3
+  fi
+done
+
+LOCK_NAME=studio-loops bash tools/test/locked.sh bash tools/test/suite.sh "$NAME"
+RC=$?
+if [ $RC != 0 ] && [ ! -f tools/blender/out/qingxiao-anim.glb ]; then
+  FAILED="$(sed -n '/^=== FAILED:/,$p' "$LOG" | sed 1d | sed 's/^  //')"
+  if [ "$FAILED" = "node tests/team.mjs" ]; then
+    echo "=== only tests/team.mjs failed and Blender's raw export is absent: node tools/studio/team-noraw.mjs" | tee -a "$LOG"
+    if LOCK_NAME=studio-loops bash tools/test/locked.sh env DIST="work/$NAME" node tools/studio/team-noraw.mjs >> "$LOG" 2>&1; then
+      echo "=== GREEN BUT FOR THE RAW-FILE CHECK OF tests/team.mjs" | tee -a "$LOG"
+      RC=0
+    else
+      echo "=== team-noraw failed as well" | tee -a "$LOG"
+    fi
+  fi
+fi
+if [ -n "$(git status --porcelain)" ]; then
+  git status --short
+  die "the gate changed tracked files; still on $BATCH, main unchanged"
+fi
+if [ $RC = 0 ]; then
+  git switch -q main && git merge -q --ff-only "$BATCH" && git branch -q -d "$BATCH" || die "could not fast-forward main to $BATCH"
+  echo "merge-batch: GREEN, main at $(git rev-parse --short HEAD)"
+else
+  git switch -q main
+  echo "merge-batch: RED, main unchanged at $(git rev-parse --short HEAD). Fix on $BATCH, then: bash tools/studio/merge-batch.sh $NAME"
+  exit 1
+fi
