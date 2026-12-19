@@ -203,6 +203,12 @@ export class CombatAudioEngine {
     return this.prepare()
   }
 
+  /** Route synchronized Studio soundtracks through the existing SFX and master controls. */
+  attachStudioAudio(element: HTMLMediaElement) {
+    const context = this.prepare()
+    context.createMediaElementSource(element).connect(this.sfxBus!)
+  }
+
   get isMuted(): boolean {
     return this.mix.muted
   }

@@ -1,6 +1,7 @@
 // Native VRM workshop in the Studio (dev server only). The kit's JSON API is mounted
 // by tools/vite-vrm.ts; this file is the Vietnamese UI, loaded on first open by ../charakuru.ts. See docs/studio.md.
-//   shelf | stage (2D for the source and the images, one WebGL view for the rest) | panel of the step
+//   home:      the display stand | the shelf of cards and the action under it (./home.ts)
+//   character: the step bar in the top bar; stage (2D for the source and the images, one WebGL view for the rest) | panel
 // The step strip opens any step already reached; a step behind the current one, and every step while the agent
 // works on the character, is read only. Inputs of the early steps are saved as they change (PATCH .../early).
 import { commands } from "../ui/commands";
@@ -16,18 +17,8 @@ import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
 import { FIN, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningPanel } from "./request";
+import { HomeStand, STEPS, homeAction, homeOver, ico, shelf, stepBar, stepIndex, type CardActions } from "./home";
 import { vrmView, type VrmView } from "./view";
-
-const STEPS: [string, string][] = [
-  ["source", "Nguồn"],
-  ["images", "Ảnh"],
-  ["candidates", "Mesh"],
-  ["proportion", "Tỷ lệ"],
-  ["rig", "Rig"],
-  ["expressions", "Biểu cảm"],
-  ["review", "Chạy thử"],
-];
-const stepIndex = (id: string) => STEPS.findIndex((s) => s[0] === id);
 const EARLY = ["source", "images", "candidates", "proportion"];
 // The stage avatar and the folder of the pipeline that builds its GLB (docs/assets.md, HIYUKI).
 const STAGE_AVATAR = "hiyuki";
@@ -62,15 +53,18 @@ export function studioVrmWorkspace(host: {
   const state = h("span", { class: "st-vrm-state" });
   const folderBtn = button({ variant: "bare", cmd: "vrm.folder" }, "Thư mục dữ liệu");
   const close = button({ variant: "bare", cmd: "vrm.close", label: "Về sân khấu", attrs: { class: "st-vrm-close", title: "Về sân khấu" } }, "✕");
-  bar.append(h("strong", null, "Avatar VRM"), state, folderBtn, close);
+  const brand = h("button", { type: "button", class: "st-vrm-brand", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, "Avatar VRM");
 
-  const shelf = h("div", { class: "st-vrm-shelf" });
   const stage = h("div", { class: "st-vrm-stage" });
   const stage3d = h("div", { class: "st-vrm-3d" });
   const stage2d = h("div", { class: "st-vrm-2d" });
-  stage.append(stage3d, stage2d);
+  const over = h("div", { class: "st-vrm-over" });
+  stage.append(stage3d, stage2d, over);
+  const shelfBox = h("div", { class: "st-vrm-shelf", role: "region", "aria-label": "Kệ nhân vật" });
+  const act = h("footer", { class: "st-vrm-act" });
+  const side = h("div", { class: "st-vrm-rcol" }, shelfBox, act);
   const panel = h("div", { class: "st-vrm-panel" });
-  const body = h("div", { class: "st-vrm-body" }, shelf, stage, panel);
+  const body = h("div", { class: "st-vrm-body home" }, stage, side, panel);
   root.append(bar, body);
 
   let shown = false;
@@ -85,6 +79,13 @@ export function studioVrmWorkspace(host: {
   let poll = 0;
   let polling = false;
   let lastState: string | null = null;
+  // Home: the picked character stands on the display stand; opening it moves to its steps.
+  let screen: "home" | "char" = "home";
+  let pickId = "";
+  let homeDetail: CharacterDetail | null = null;
+  let stand: HomeStand | null = null;
+  // A picture of each character's model once it was loaded (the kit's snapshots): cards and step dots.
+  const snaps: Record<string, string> = {};
   // The request text copied for a character, for "Copy lại", until its request is gone.
   const copiedText: Record<string, { text: string; request: string }> = {};
   // A failed request closed by the user, by character: its note stays hidden.
@@ -200,27 +201,190 @@ export function studioVrmWorkspace(host: {
 
   async function refreshList() {
     chars = await vrmApi.list();
-    drawShelf();
+    drawHome();
   }
 
-  function drawShelf() {
-    const add = button({ variant: "default", size: "sm", cmd: "vrm.create" }, "Nhân vật mới");
-    const list = h("div", { class: "st-vrm-list" });
-    for (const c of chars) {
-      const row = h("button", {
-        type: "button",
-        class: "st-vrm-card" + (c.id === openId ? " on" : ""),
-        data: { id: c.id },
-        on: { click: () => void openChar(c.id) },
-      });
-      if (c.thumb?.url) row.append(h("img", { src: c.thumb.url, alt: "" }));
-      row.append(h("b", null, c.name), h("span", null, c.finished ? "Hoàn thành" : STEPS.find((s) => s[0] === c.step)?.[1] ?? c.step));
-      list.append(row);
+  const pickChar = () => chars.find((x) => x.id === pickId) ?? chars[0] ?? null;
+  const cardActions: CardActions = {
+    pick(id) {
+      pickId = id;
+      drawHome();
+      void homeStage();
+    },
+    open: (id) => void openChar(id),
+    rename: (id) => renameAsk(id),
+    thumb: (id) =>
+      chooseFile("image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm", (f) =>
+        void vrmApi
+          .setThumbnail(id, f)
+          .then(() => (toast("Đã đổi ảnh đại diện."), refreshList()))
+          .catch((e) => toast(say(e))),
+      ),
+    duplicate: (id) =>
+      void vrmApi
+        .duplicate(id)
+        .then((c) => (toast("Đã nhân bản · " + c.name), refreshList()))
+        .catch((e) => toast(say(e))),
+    exportVrm(id) {
+      const c = chars.find((x) => x.id === id);
+      if (c) download(vrmApi.exportVrm(id), c.name + ".vrm");
+    },
+    remove(id) {
+      const c = chars.find((x) => x.id === id);
+      if (c) confirmAsk({ title: "Xóa nhân vật?", text: `“${c.name}” vào thùng rác trong thư mục dữ liệu, chưa mất ngay.`, ok: "Xóa", danger: true, run: () => void removeChar(id) });
+    },
+  };
+
+  // The shelf, the action under it and the words over the stand; nothing while a character is open.
+  function drawHome() {
+    if (screen !== "home") return;
+    const c = pickChar();
+    shelfBox.replaceChildren(...shelf({ chars, pick: c?.id ?? "", job: jobOf, snap: (id) => snaps[id] ?? null, importKit, create: () => void createChar(), a: cardActions }));
+    act.replaceChildren(homeAction(c, jobOf(c), (id) => void openChar(id), () => void createChar()));
+    over.replaceChildren(...homeOver(c, jobOf(c)));
+  }
+
+  // The stand shows what the picked character has: its source picture, from level 2 its model (the kit's wantRig).
+  async function homeStage() {
+    if (screen !== "home" || lastState !== "ready") return;
+    const c = pickChar();
+    stage2d.hidden = true;
+    stage3d.hidden = false;
+    const v = ensureView();
+    parts.detach();
+    late.detach();
+    v.layout(null);
+    const st = (stand ??= new HomeStand(v));
+    v.onFrame((dt) => {
+      const p = pickChar();
+      st.update(dt, p?.id ?? "", p?.level ?? 0);
+    });
+    let d = c && homeDetail?.id === c.id && homeDetail.updatedAt === c.updatedAt ? homeDetail : null;
+    if (c && !d) {
+      d = await vrmApi.get(c.id).catch(() => null);
+      if (screen !== "home" || pickChar()?.id !== c.id) return;
+      homeDetail = d;
     }
-    shelf.replaceChildren(h("div", { class: "st-vrm-shelf-head" }, add), list);
+    st.setArt(d?.files?.source ?? null);
+    const url = c && (c.level ?? 0) >= 2 ? (d?.files?.vrm ?? "") : "";
+    if (url === vrmLoaded) return;
+    vrmLoaded = url;
+    if (!url || !c) return v.showObject(null);
+    try {
+      await v.loadVrm(url);
+      if (!snaps[c.id] && v.vrm) {
+        snaps[c.id] = v.snapshot(v.vrm.scene);
+        drawHome();
+      }
+    } catch {
+      vrmLoaded = "";
+      v.showObject(null);
+    }
+  }
+
+  function applyScreen() {
+    const home = screen === "home";
+    body.classList.toggle("home", home);
+    side.hidden = !home;
+    panel.hidden = home;
+    over.hidden = !home;
+  }
+
+  // The top bar: the name (home), the crumb and the step bar (a character).
+  function drawBar() {
+    const d = screen === "char" ? detail : null;
+    const bits: Node[] = [brand];
+    if (d) {
+      bits.push(
+        h("div", { class: "st-vrm-crumb" }, h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Trang chính", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, ico("home", 18)), h("b", null, d.name)),
+        h("div", { class: "st-vrm-mid" }, stepBar({ step: d.step, finished: d.finished, job: jobOf(d), open: shownStep(), source: d.files?.source ?? null, snapshot: snaps[d.id] ?? null, go: goStep })),
+      );
+    } else bits.push(h("div", { class: "st-vrm-mid" }));
+    bar.replaceChildren(...bits, state, folderBtn, close);
+  }
+
+  async function goHome() {
+    if (screen === "home") return;
+    await flush();
+    for (const f of Object.keys(timers) as Field[]) window.clearTimeout(timers[f]);
+    for (const k of Object.keys(pend) as Field[]) delete pend[k];
+    // The request dialog goes; a copied request stays copied (its note is on the card).
+    if (reqOpen) {
+      reqOpen.dlg.taken();
+      reqOpen = null;
+    }
+    pickId = openId || pickId;
+    openId = "";
+    detail = null;
+    early = null;
+    local = null;
+    viewStep = null;
+    marks.reset();
+    parts.reset();
+    late.reset();
+    lock.update(null);
+    screen = "home";
+    applyScreen();
+    drawBar();
+    drawHome();
+    await homeStage();
+  }
+
+  async function createChar() {
+    try {
+      const c = await vrmApi.create();
+      await refreshList();
+      await openChar(c.id);
+    } catch (e) {
+      toast(say(e));
+    }
+  }
+
+  function importKit() {
+    chooseFile(".charakit", (f) =>
+      void vrmApi
+        .importKit(f)
+        .then((c) => {
+          toast("Đã nạp kit · " + c.name);
+          pickId = c.id;
+          return refreshList().then(() => homeStage());
+        })
+        .catch((e) => toast(say(e))),
+    );
+  }
+
+  function renameAsk(id: string) {
+    const c = chars.find((x) => x.id === id);
+    if (!c) return;
+    const name = input({ value: c.name, maxLength: 80 });
+    const ok = button({ variant: "default" }, "Đổi tên");
+    const cancel = button({ variant: "outline" }, "Thôi");
+    const dlg = dialog({ title: "Đổi tên", body: field({ label: "Tên", control: name }).root, footer: [cancel, ok] });
+    const go = () => {
+      const v = name.value.trim();
+      if (!v) return;
+      dlg.close();
+      void vrmApi
+        .rename(id, v)
+        .then(() => refreshList())
+        .then(() => (openId === id ? openChar(id) : undefined))
+        .catch((e) => toast(say(e)));
+    };
+    cancel.addEventListener("click", () => dlg.close());
+    ok.addEventListener("click", go);
+    name.addEventListener("keydown", (e) => e.key === "Enter" && go());
+    dlg.open();
+    name.select();
   }
 
   async function openChar(id: string) {
+    if (screen !== "char") {
+      screen = "char";
+      pickId = id;
+      stand?.leave();
+      view?.onFrame(null);
+      applyScreen();
+    }
     if (id !== openId) {
       for (const f of Object.keys(timers) as Field[]) window.clearTimeout(timers[f]);
       for (const k of Object.keys(pend) as Field[]) delete pend[k];
@@ -233,7 +397,6 @@ export function studioVrmWorkspace(host: {
       late.reset();
       vrmLoaded = "";
     }
-    drawShelf();
     try {
       detail = await vrmApi.get(id);
       const d = await vrmApi.early(id).catch(() => null);
@@ -291,35 +454,18 @@ export function studioVrmWorkspace(host: {
     vrmLoaded = url;
     try {
       await v.loadVrm(url);
+      if (!snaps[detail.id] && v.vrm) {
+        snaps[detail.id] = v.snapshot(v.vrm.scene);
+        drawBar();
+      }
     } catch (e) {
       vrmLoaded = "";
       note("Không mở được VRM: " + say(e));
     }
   }
 
-  function stepStrip(d: CharacterDetail) {
-    const reach = d.finished ? STEPS.length - 1 : stepIndex(d.step);
-    const now = shownStep();
-    const ol = h("ol", { class: "st-vrm-steps" });
-    STEPS.forEach(([id, label], i) => {
-      const cls = [id === d.step && !d.finished ? "now" : "", id === now ? "on" : "", i < reach || d.finished ? "done" : ""].filter(Boolean).join(" ");
-      const b = h(
-        "button",
-        {
-          type: "button",
-          disabled: i > reach,
-          "aria-current": id === now ? "step" : undefined,
-          title: i > reach ? "Chưa tới bước này" : "Xem bước " + label,
-          on: { click: () => goStep(id) },
-        },
-        label,
-      );
-      ol.append(h("li", { class: cls }, b));
-    });
-    return ol;
-  }
-
   function goStep(id: string) {
+    if (running()) return;
     viewStep = detail && id === (detail.finished ? "review" : detail.step) ? null : id;
     void drawStage();
     drawPanel();
@@ -340,19 +486,16 @@ export function studioVrmWorkspace(host: {
   }
 
   function drawPanel() {
+    drawBar();
     if (!detail) {
       lock.update(null);
-      panel.replaceChildren(h("p", { class: "st-vrm-empty" }, "Chọn nhân vật trên kệ."));
+      panel.replaceChildren();
       return;
     }
     const d = detail;
     const step = shownStep();
     const ro = readOnly();
-    const name = input({ value: d.name });
-    name.addEventListener("change", () => {
-      void vrmApi.rename(d.id, name.value).then(() => refreshList()).then(() => openChar(d.id)).catch((e) => toast(say(e)));
-    });
-    const bits: (Node | string | null)[] = [stepStrip(d), field({ label: "Tên", control: name }).root];
+    const bits: (Node | string | null)[] = [];
     const remakeBtn = () => (REMAKE_FROM.includes(step) || d.finished ? button({ variant: "ghost", size: "sm", disabled: running(), attrs: { title: "Đưa nhân vật, hoặc bản sao của nó, về lại một bước" }, onClick: () => remake(d) }, "Làm lại từ đây…") : null);
     if (lookingBack()) bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Đang xem lại bước cũ · chỉ đọc"), button({ variant: "outline", size: "sm", onClick: () => goStep(d.step) }, "Về bước hiện tại"), remakeBtn()));
     else if (d.finished && step !== "review") bits.push(h("div", { class: "st-vrm-back" }, h("span", null, "Nhân vật đã hoàn thành · chỉ xem"), button({ variant: "outline", size: "sm", onClick: () => goStep("review") }, "Về chạy thử"), remakeBtn()));
@@ -385,14 +528,6 @@ export function studioVrmWorkspace(host: {
 
     if (j?.stage === "copied") bits.push(copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id)));
     if (j?.stage === "failed") bits.push(failNote(j, () => dismissFailure(d)));
-    bits.push(
-      h(
-        "div",
-        { class: "st-vrm-seg st-vrm-foot" },
-        button({ variant: "outline", size: "sm", onClick: () => void vrmApi.duplicate(d.id).then((c) => refreshList().then(() => openChar(c.id))).catch((e) => toast(say(e))) }, "Nhân bản"),
-        button({ variant: "destructive", size: "sm", disabled: running(), onClick: () => confirmAsk({ title: "Xóa nhân vật?", text: `“${d.name}” vào thùng rác trong thư mục dữ liệu, chưa mất ngay.`, ok: "Xóa", danger: true, run: () => void removeChar(d.id) }) }, "Xóa"),
-      ),
-    );
     panel.replaceChildren(...bits.filter((b): b is Node | string => b !== null));
   }
 
@@ -518,14 +653,15 @@ export function studioVrmWorkspace(host: {
     dlg.open();
   }
 
-  function chooseImage(fn: (f: File) => void) {
-    const i = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp" });
+  function chooseFile(accept: string, fn: (f: File) => void) {
+    const i = h("input", { type: "file", accept });
     i.addEventListener("change", () => {
       const f = i.files?.[0];
       if (f) fn(f);
     });
     i.click();
   }
+  const chooseImage = (fn: (f: File) => void) => chooseFile("image/png,image/jpeg,image/webp", fn);
 
   async function uploadSource(file: File) {
     if (!detail || readOnly()) return;
@@ -554,6 +690,8 @@ export function studioVrmWorkspace(host: {
     const j = jobOf(d);
     if (j && j.stage !== "failed") return;
     if (j?.stage === "failed") dismissFailure(d);
+    // A request that went before is over: its entry must not close this dialog when the poll sees it go.
+    delete copiedText[d.id];
     let draft: { request: { id: string }; text: string };
     opening = true;
     try {
@@ -654,7 +792,7 @@ export function studioVrmWorkspace(host: {
   }
 
   // What the agent did since the last look, for every character: took the request, finished or failed.
-  const shelfSig = (list: CharacterSummary[]) => JSON.stringify(list.map((c) => [c.id, c.name, c.step, c.finished, c.thumb?.url, c.job?.stage]));
+  const shelfSig = (list: CharacterSummary[]) => JSON.stringify(list.map((c) => [c.id, c.name, c.step, c.level, c.finished, c.updatedAt, c.thumb?.url, c.job?.stage, dismissed[c.id]]));
   function follow(list: CharacterSummary[]) {
     const prev = new Map(chars.map((c) => [c.id, c]));
     const moved = shelfSig(list) !== shelfSig(chars);
@@ -676,21 +814,26 @@ export function studioVrmWorkspace(host: {
       if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done")) toast(`${open ? "Xong" : c.name + ": xong"} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
       if (j?.stage === "failed" && pj && pj.stage !== "failed") toast(`${open ? "Không xong" : c.name + ": không xong"} · ${j.error?.message || "Agent không gửi lý do."}`, { error: true });
     }
-    if (moved) drawShelf();
+    if (moved) {
+      drawHome();
+      void homeStage();
+    }
+    // The progress on the cards moves without a redraw (the kit's live()).
+    for (const c of list) {
+      const bar = shelfBox.querySelector<HTMLElement>(`[data-cprog="${c.id}"]`);
+      if (bar) bar.style.width = Math.round((c.job?.progress ?? 0) * 100) + "%";
+    }
   }
 
   async function removeChar(id: string) {
     try {
+      if (openId === id) await goHome();
       await vrmApi.remove(id);
-      openId = "";
-      detail = null;
-      early = null;
-      local = null;
-      parts.reset();
-      marks.reset();
+      if (pickId === id) pickId = "";
+      delete snaps[id];
+      toast("Đã xóa.");
       await refreshList();
-      panel.replaceChildren();
-      note("Đã chuyển nhân vật vào thùng rác của kit.");
+      await homeStage();
     } catch (e) {
       toast(say(e));
     }
@@ -706,9 +849,11 @@ export function studioVrmWorkspace(host: {
         return;
       }
       await refreshList();
-      const first = chars.find((c) => c.finished) ?? chars[0];
-      if (!openId && first) await openChar(first.id);
-      else if (!chars.length) note("Chưa có nhân vật. Bấm Nhân vật mới.");
+      if (screen === "home") {
+        applyScreen();
+        drawBar();
+        await homeStage();
+      }
     } catch (e) {
       lastState = "error";
       state.textContent = "lỗi";
@@ -735,11 +880,7 @@ export function studioVrmWorkspace(host: {
       id: "vrm.create",
       title: "Tạo nhân vật VRM mới",
       group: "Avatar VRM",
-      run: () =>
-        vrmApi
-          .create()
-          .then((c) => refreshList().then(() => openChar(c.id)))
-          .catch((e) => toast(say(e))),
+      run: () => createChar(),
     },
   );
 

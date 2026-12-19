@@ -118,6 +118,10 @@ export const vrmApi = {
   finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
   review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
   patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,
+  setThumbnail: (id: string, file: File) =>
+    fetch("/api/characters/" + encodeURIComponent(id) + "/thumbnail", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
+  importKit: (file: File) =>
+    fetch("/api/characters/import", { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<CharacterSummary>,
   exportVrm: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.vrm",
   exportKit: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.charakit",
 };
