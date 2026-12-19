@@ -112,6 +112,12 @@ try {
   assert.equal(opened.cards, 1)
   assert.equal(opened.iframe, false)
 
+  // C9: the workshop opens on the home screen (stand and shelf); a double-click opens the character.
+  assert.equal(await page.evaluate(() => document.querySelector('#studio .st-vrm-body').classList.contains('home')), true, 'not on the home screen')
+  assert.equal(await page.locator('#studio .st-vrm-ask').textContent(), 'Làm tiếp')
+  await page.dblclick('#studio .st-vrm-card')
+  await page.waitForSelector('#studio .st-vrm-bar .st-vrm-steps', { timeout: 20000 })
+
   // C3: the step strip opens only steps already reached; the source and the features save from the page.
   const strip = await page.evaluate(() => [...document.querySelectorAll('#studio .st-vrm-steps button')].map((b) => [b.textContent, b.disabled]))
   say('strip', strip)
