@@ -7,6 +7,7 @@
 
 import { toast } from "./toast";
 import { bind, commands } from "./ui/commands";
+import { h } from "./ui/dom";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -58,12 +59,6 @@ type Filter = "open" | "item" | "all" | Status;
 const API = "/__studio/notes";
 const LOCAL = "vesper_studio_notes_v1";
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
 const pad = (n: number) => String(n).padStart(2, "0");
 function newId() {
   const d = new Date();
@@ -102,7 +97,7 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   return new Promise((done) =>
     requestAnimationFrame(() => {
       const scale = Math.min(1, 1280 / canvas.width),
-        c = el("canvas");
+        c = h("canvas");
       c.width = Math.round(canvas.width * scale);
       c.height = Math.round(canvas.height * scale);
       c.getContext("2d")!.drawImage(canvas, 0, 0, c.width, c.height);
@@ -171,10 +166,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     host.freeze(true);
     const where = host.where(),
       frame = await grab(host.canvas);
-    modal = el("div", "st-note");
-    const card = el("div", "st-note-card"),
-      pic = el("div", "st-note-pic"),
-      ink = el("canvas");
+    modal = h("div", { class: "st-note" });
+    const card = h("div", { class: "st-note-card" }),
+      pic = h("div", { class: "st-note-pic" }),
+      ink = h("canvas");
     ink.width = frame.width;
     ink.height = frame.height;
     pic.append(frame, ink);
@@ -209,16 +204,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const side = el("div", "st-note-side");
-    side.append(el("strong", "", "Ghi chú"), el("small", "st-note-where", whereText(where)));
-    const text = el("textarea");
+    const side = h("div", { class: "st-note-side" });
+    side.append(h("strong", null, "Ghi chú"), h("small", { class: "st-note-where" }, whereText(where)));
+    const text = h("textarea");
     text.placeholder = "Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)";
-    const tools = el("div", "st-note-tools");
-    const clear = bind(el("button", "", "Xóa khoanh"), "notes.unmark"),
-      cancel = bind(el("button", "", "Hủy"), "notes.close"),
-      save = bind(el("button", "st-primary", "Lưu"), "notes.save");
+    const tools = h("div", { class: "st-note-tools" });
+    const clear = bind(h("button", null, "Xóa khoanh"), "notes.unmark"),
+      cancel = bind(h("button", null, "Hủy"), "notes.close"),
+      save = bind(h("button", { class: "st-primary" }, "Lưu"), "notes.save");
     tools.append(clear, cancel, save);
-    const hint = el("small", "st-note-hint", "Kéo trên ảnh để khoanh chỗ cần sửa.");
+    const hint = h("small", { class: "st-note-hint" }, "Kéo trên ảnh để khoanh chỗ cần sửa.");
     side.append(text, hint, tools);
     card.append(pic, side);
     modal.append(card);
@@ -230,7 +225,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         return;
       }
       save.disabled = true;
-      const out = el("canvas");
+      const out = h("canvas");
       out.width = frame.width;
       out.height = frame.height;
       const o = out.getContext("2d")!;
@@ -267,10 +262,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
 
   // ---- The list -------------------------------------------------------------
-  const head = el("div", "st-notes-head"),
-    which = el("div", "chips"),
-    list = el("div", "st-notes"),
-    foot = el("div", "st-notes-foot");
+  const head = h("div", { class: "st-notes-head" }),
+    which = h("div", { class: "chips" }),
+    list = h("div", { class: "st-notes" }),
+    foot = h("div", { class: "st-notes-foot" });
   const filters: [Filter, string][] = [
     ["open", "Chưa xong"],
     ["item", "Mục đang xem"],
@@ -284,13 +279,13 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   const passes = (n: Note, f: Filter, item: string) =>
     f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
   for (const [f, label] of filters) {
-    const b = el("button", "", label);
-    b.append(el("b", "st-n"));
+    const b = h("button", null, label);
+    b.append(h("b", { class: "st-n" }));
     b.dataset.filter = f;
     bind(b, "notes.filter", f);
     which.append(b);
   }
-  const write = bind(el("button", "st-primary", "✎ Ghi chú mới  [N]"), "notes.open");
+  const write = bind(h("button", { class: "st-primary" }, "✎ Ghi chú mới  [N]"), "notes.open");
   head.append(write, which);
   pane.append(head, list, foot);
 
@@ -312,47 +307,47 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         // Open notes first, then those about items no longer here, closed notes last; each group newest first.
         .sort((a, b) => rank(a) - rank(b));
     list.replaceChildren();
-    if (!shown.length) list.append(el("p", "st-soon", notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
+    if (!shown.length) list.append(h("p", { class: "st-soon" }, notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
     let gone = false;
     for (const n of shown) {
       if (rank(n) === 1 && !gone) {
         gone = true;
-        list.append(el("h4", "st-notegroup", "Mục đã bỏ khỏi Studio"));
+        list.append(h("h4", { class: "st-notegroup" }, "Mục đã bỏ khỏi Studio"));
       }
-      const card = el("div", "st-notecard " + n.status);
+      const card = h("div", { class: "st-notecard " + n.status });
       card.dataset.note = n.id;
       const src = n.thumb ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
       if (src) {
-        const img = el("img");
+        const img = h("img");
         img.src = src;
         img.loading = "lazy";
         card.append(img);
       }
-      const words = el("div", "st-notecard-text");
-      words.append(el("span", "st-pill", LABEL[n.status]), el("p", "", n.text), el("small", "", whereText(n)));
-      if (n.reply) words.append(el("small", "st-reply", "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
+      const words = h("div", { class: "st-notecard-text" });
+      words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("p", null, n.text), h("small", null, whereText(n)));
+      if (n.reply) words.append(h("small", { class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
       card.append(words);
       card.onclick = () => host.restore(n);
       if (n.status === "fixed") {
-        const row = el("div", "st-notecard-act"),
-          yes = bind(el("button", "", "OK"), "notes.accept", n.id, true),
-          no = bind(el("button", "", "Chưa được"), "notes.reopen", n.id, true);
+        const row = h("div", { class: "st-notecard-act" }),
+          yes = bind(h("button", null, "OK"), "notes.accept", n.id, true),
+          no = bind(h("button", null, "Chưa được"), "notes.reopen", n.id, true);
         row.append(yes, no);
         words.append(row);
       }
       if (rank(n) === 1) {
         // Nothing to go back to and nothing left to fix: the note can only be closed.
-        const row = el("div", "st-notecard-act"),
-          shut = bind(el("button", "", "Đóng ghi chú"), "notes.dismiss", n.id, true);
+        const row = h("div", { class: "st-notecard-act" }),
+          shut = bind(h("button", null, "Đóng ghi chú"), "notes.dismiss", n.id, true);
         row.append(shut);
         words.append(row);
       }
       list.append(card);
     }
     foot.replaceChildren();
-    foot.append(el("small", "", online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
+    foot.append(h("small", null, online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
     if (!online && notes.length) {
-      foot.append(bind(el("button", "", "Xuất ghi chú"), "notes.export"));
+      foot.append(bind(h("button", null, "Xuất ghi chú"), "notes.export"));
     }
     const t = tab();
     if (t) t.dataset.count = String(notes.filter((n) => n.status !== "done").length || "");
@@ -395,7 +390,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       title: "Xuất ghi chú thành JSON",
       group,
       run() {
-        const a = el("a");
+        const a = h("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" }));
         a.download = "studio-notes.json";
         a.click();

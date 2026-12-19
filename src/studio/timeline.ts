@@ -3,6 +3,7 @@
 // clip swings, hits or cuts.
 import { bind, commands } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
+import { h } from "./ui/dom";
 const FPS = 30;
 
 export interface Clip {
@@ -47,13 +48,6 @@ export interface TimelineHost {
   inPlace(on: boolean): void;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
-
 export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement) {
   let clip: Clip | null = null,
     speed = 1,
@@ -64,24 +58,24 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     filter = "";
 
   // ---- Clip list ------------------------------------------------------------
-  const search = el("input", "st-search");
+  const search = h("input", { class: "st-search" });
   search.placeholder = "Tìm clip…";
   search.oninput = () => {
     filter = search.value.toLowerCase();
     drawList();
   };
   search.onkeydown = (e) => e.stopPropagation();
-  const rows = el("div", "st-clips");
+  const rows = h("div", { class: "st-clips" });
   list.prepend(search, rows);
   const shown = () => host.clips().filter((c) => !filter || (c.name + " " + (c.label ?? "")).toLowerCase().includes(filter));
   function drawList() {
     rows.replaceChildren();
     let group = "";
     for (const c of shown()) {
-      if (c.group && c.group !== group) rows.append(el("h4", "st-clipgroup", (group = c.group)));
-      const b = el("button", "st-clip");
+      if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
+      const b = h("button", { class: "st-clip" });
       b.dataset.clip = c.name;
-      b.append(el("span", "", c.label ?? c.name.replace(/_/g, " ")), el("em", "", c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
+      b.append(h("span", null, c.label ?? c.name.replace(/_/g, " ")), h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * FPS) + "f"));
       b.classList.toggle("on", clip?.name === c.name);
       bind(b, "clip.play", c.name);
       rows.append(b);
@@ -89,20 +83,20 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
 
   // ---- Bar ------------------------------------------------------------------
-  const play = el("button", "st-tl-play"),
-    back = el("button"),
-    fwd = el("button"),
-    scrub = el("input", "st-scrub"),
-    label = el("span", "st-tl-time", "—"),
-    speeds = el("div", "st-tl-speed"),
-    loopB = el("button"),
-    stillB = el("button");
+  const play = h("button", { class: "st-tl-play" }),
+    back = h("button"),
+    fwd = h("button"),
+    scrub = h("input", { class: "st-scrub" }),
+    label = h("span", { class: "st-tl-time" }, "—"),
+    speeds = h("div", { class: "st-tl-speed" }),
+    loopB = h("button"),
+    stillB = h("button");
   // On a narrow window only the icon shows (studio.css).
   for (const [b, pic, word, what] of [
     [loopB, "repeat", "Lặp", "Lặp lại clip"],
     [stillB, "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ"],
   ] as const) {
-    b.append(icon(pic), el("span", "st-word", word));
+    b.append(icon(pic), h("span", { class: "st-word" }, word));
     b.title = what;
     b.setAttribute("aria-label", what);
   }
@@ -124,7 +118,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     [0.5, "½"],
     [0.25, "¼"],
   ] as [number, string][]) {
-    const b = el("button", "", text);
+    const b = h("button", null, text);
     b.dataset.speed = String(r);
     bind(b, "play.speed", r);
     speeds.append(b);
@@ -134,7 +128,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!stopped) host.rate(speed);
     sync();
   }
-  const track = el("div", "st-track");
+  const track = h("div", { class: "st-track" });
   track.append(scrub);
   bar.append(play, back, track, fwd, label, speeds, loopB, stillB);
 
@@ -261,7 +255,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   /** A mark on the track at `at` seconds; a click goes there. */
   function mark(cls: string, at: number, title: string) {
-    const m = el("i", cls);
+    const m = h("i", { class: cls });
     m.style.setProperty("--at", String(at / clip!.dur));
     m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * FPS)}`;
     m.onclick = () => {

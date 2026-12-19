@@ -1,6 +1,7 @@
 // The studio's item tree: groups that fold (remembered), a find box, and how
 // many notes each item still has open.
 import { bind, commands } from "./ui/commands";
+import { h } from "./ui/dom";
 export interface Row {
   id: string;
   group: string;
@@ -9,20 +10,14 @@ export interface Row {
 }
 const KEY = "vesper_studio_tree_v1";
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
 /** Lower case, no Vietnamese marks: "vo" finds "Vỏ". */
 const plain = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
 
 export function itemTree(items: Row[], choose: (id: string) => void) {
-  const root = el("nav", "st-tree"),
-    find = el("input", "st-find"),
-    none = el("p", "st-none", "Không có mục nào khớp.");
+  const root = h("nav", { class: "st-tree" }),
+    find = h("input", { class: "st-find" }),
+    none = h("p", { class: "st-none" }, "Không có mục nào khớp.");
   root.setAttribute("aria-label", "Nhân vật, boss và vũ khí");
   find.type = "text";
   find.placeholder = "Tìm mục…";
@@ -39,14 +34,14 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     heads = new Map<string, HTMLButtonElement>();
   for (const it of items) {
     if (!heads.has(it.group)) {
-      const h = bind(el("button", "st-group", it.group), "tree.fold", it.group);
-      heads.set(it.group, h);
-      root.append(h);
+      const head = bind(h("button", { class: "st-group" }, it.group), "tree.fold", it.group);
+      heads.set(it.group, head);
+      root.append(head);
     }
-    const b = el("button", "st-item"),
-      words = el("span", "", it.name),
-      count = el("b", "st-count");
-    words.append(el("em", "", it.sub));
+    const b = h("button", { class: "st-item" }),
+      words = h("span", null, it.name),
+      count = h("b", { class: "st-count" });
+    words.append(h("em", null, it.sub));
     b.append(words, count);
     b.dataset.item = it.id;
     b.title = it.name + " · " + it.sub;

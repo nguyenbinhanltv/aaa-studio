@@ -1,6 +1,7 @@
 // The studio's guide card (the ? button, ? or H). The long version is
 // docs/studio.md: keep the two in step.
 import { bind, commands } from "./ui/commands";
+import { h } from "./ui/dom";
 const SECTIONS: [string, [string, string][]][] = [
   [
     "Xem",
@@ -58,12 +59,6 @@ const SECTIONS: [string, [string, string][]][] = [
 export function studioGuide() {
   let card: HTMLElement | null = null,
     from: HTMLElement | null = null;
-  const el = (tag: string, cls = "", text = "") => {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
   function close() {
     if (!card) return;
     card.remove();
@@ -73,22 +68,22 @@ export function studioGuide() {
   function open() {
     if (card) return;
     from = document.activeElement as HTMLElement | null;
-    card = el("div", "st-note st-guide");
-    const box = el("div", "st-guide-card");
+    card = h("div", { class: "st-note st-guide" });
+    const box = h("div", { class: "st-guide-card" });
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
     box.setAttribute("aria-labelledby", "st-guide-title");
-    const title = el("h2", "", "Hướng dẫn studio");
+    const title = h("h2", null, "Hướng dẫn studio");
     title.id = "st-guide-title";
-    const cols = el("div", "st-guide-cols");
+    const cols = h("div", { class: "st-guide-cols" });
     for (const [name, rows] of SECTIONS) {
-      const s = el("section"),
-        list = el("dl");
-      for (const [key, what] of rows) list.append(el("dt", "", key), el("dd", "", what));
-      s.append(el("h3", "", name), list);
+      const s = h("section"),
+        list = h("dl");
+      for (const [key, what] of rows) list.append(h("dt", null, key), h("dd", null, what));
+      s.append(h("h3", null, name), list);
       cols.append(s);
     }
-    const done = bind(el("button", "st-primary", "Đóng"), "guide.close");
+    const done = bind(h("button", { class: "st-primary" }, "Đóng"), "guide.close");
     box.append(title, cols, done);
     card.append(box);
     // A click beside the card closes it.

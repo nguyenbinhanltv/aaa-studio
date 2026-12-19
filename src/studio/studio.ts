@@ -35,6 +35,7 @@ import { bind, commands } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
+import { h } from "./ui/dom";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -158,17 +159,6 @@ const STRIKES: Clip[] = [
   { name: "Strike_Dodge", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
 ];
 
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  cls = "",
-  text = "",
-) => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text) n.textContent = text;
-  return n;
-};
-
 export function mount(host: StudioHost) {
   const root = document.documentElement;
   root.classList.add("studio-shell");
@@ -288,12 +278,12 @@ export function mount(host: StudioHost) {
   bind(helpButton, "guide.toggle");
 
   // ---- Shell ----------------------------------------------------------------
-  const shell = el("div");
+  const shell = h("div");
   shell.id = "studio";
-  const title = el("header", "st-title"),
-    titleName = el("strong"),
-    titleSub = el("span");
-  title.append(el("i", "st-mark"), titleName, titleSub);
+  const title = h("header", { class: "st-title" }),
+    titleName = h("strong"),
+    titleSub = h("span");
+  title.append(h("i", { class: "st-mark" }), titleName, titleSub);
 
   // Charakuru (dev server only): a row of its own, not a stage item.
   const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
@@ -309,14 +299,14 @@ export function mount(host: StudioHost) {
     leave: () => choose(item),
   });
 
-  const hints = el("div", "st-hints");
+  const hints = h("div", { class: "st-hints" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
-    const s = el("span", "", word);
+    const s = h("span", null, word);
     s.prepend(icon(pic));
     hints.append(s);
   }
 
-  const bar = el("div", "st-bar");
+  const bar = h("div", { class: "st-bar" });
   const shots: [Shot, string][] = [
     ["full", "Toàn thân"],
     ["portrait", "Chân dung"],
@@ -324,13 +314,13 @@ export function mount(host: StudioHost) {
   ];
   const shotButtons = new Map<Shot, HTMLButtonElement>();
   for (const [s, label] of shots) {
-    const b = el("button", "", label);
+    const b = h("button", null, label);
     b.dataset.shot = s;
     bind(b, "camera.shot", s);
     shotButtons.set(s, b);
     bar.append(b);
   }
-  const spin = el("button", "", "Xoay");
+  const spin = h("button", null, "Xoay");
   spin.prepend(icon("rotateCw"));
   spin.dataset.act = "spin";
   bind(spin, "camera.spin");
@@ -338,15 +328,15 @@ export function mount(host: StudioHost) {
 
   // Right-hand drawers. The old panel's sections move in whole, so their ids
   // and the handlers src/main.ts gave them keep working.
-  const drawers = el("div", "st-drawers");
-  const tabs = el("div", "st-tabs"),
-    body = el("div", "st-body");
+  const drawers = h("div", { class: "st-drawers" });
+  const tabs = h("div", { class: "st-tabs" }),
+    body = h("div", { class: "st-body" });
   drawers.append(tabs, body);
   const panes = new Map<string, HTMLElement>();
   let open = "";
   function pane(name: string) {
-    const t = el("button", "", name),
-      p = el("section");
+    const t = h("button", null, name),
+      p = h("section");
     p.dataset.pane = name;
     p.hidden = true;
     bind(t, "ui.toggle", "tab:" + name);
@@ -372,21 +362,21 @@ export function mount(host: StudioHost) {
   vietnamese();
   const anim = pane("Hoạt ảnh");
   const fx = pane("VFX");
-  const fxHead = el("div", "chips st-fxhead"),
-    fxList = el("div", "st-fxlist"),
-    again = el("button", "", "Phát lại"),
-    target = el("button", "", "Mục tiêu");
+  const fxHead = h("div", { class: "chips st-fxhead" }),
+    fxList = h("div", { class: "st-fxlist" }),
+    again = h("button", null, "Phát lại"),
+    target = h("button", null, "Mục tiêu");
   again.prepend(icon("replay"));
   target.prepend(icon("target"));
   again.dataset.act = "again";
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
-  const atlas = el("button", "", "00GameDevs");
+  const atlas = h("button", null, "00GameDevs");
   atlas.title = "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy";
   bind(atlas, "vfx.vendor");
   fxHead.append(again, target, atlas);
   if (skills) {
-    const mine = el("button", "", "Skill của tôi");
+    const mine = h("button", null, "Skill của tôi");
     bind(mine, "skill.show");
     fxHead.prepend(mine);
   }
@@ -395,22 +385,22 @@ export function mount(host: StudioHost) {
   // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3, and the grid's light or dark ground.
   // Their commands: arena.neutral, arena.ink, arena.legacy.
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
-  const backdrop = el("div", "chips st-backdrop");
+  const backdrop = h("div", { class: "chips st-backdrop" });
   for (const a of stage.book.list) {
-    const n = el("button", "", a.label);
+    const n = h("button", null, a.label);
     n.dataset.arena = a.id;
     n.title = `${a.label} (phím ${a.key})`;
-    n.append(el("kbd", "", a.key));
+    n.append(h("kbd", null, a.key));
     bind(n, arenaCommand(a.id));
     backdrop.append(n);
   }
-  const groundButton = el("button", "", "Nền tối");
+  const groundButton = h("button", null, "Nền tối");
   groundButton.dataset.ground = "";
   groundButton.title = "Lưới trung tính: nền sáng hoặc nền tối";
   bind(groundButton, "arena.ground");
   backdrop.append(groundButton);
   scene.append(backdrop);
-  const look = el("div", "chips");
+  const look = h("div", { class: "chips" });
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
   // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too: its row, without the old panel's fold.
@@ -418,10 +408,10 @@ export function mount(host: StudioHost) {
   if (flashRow) scene.append(flashRow);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
   // need the arena: they live here. Its cutscene buttons are items in the tree.
-  const fight = el("div", "st-fight");
+  const fight = h("div", { class: "st-fight" });
   move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
   // Studio v2 G5: the Phòng tập on this page (src/studio/arenas/legacy-game-arena/fight/practice.ts).
-  const practiceButton = el("button", "", "Phòng tập");
+  const practiceButton = h("button", null, "Phòng tập");
   practiceButton.dataset.act = "practice";
   practiceButton.title = "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại";
   bind(practiceButton, "practice.enter");
@@ -433,14 +423,14 @@ export function mount(host: StudioHost) {
   const refPane = pane("Tham khảo");
   // The measuring tools (STUDIO_PLAN.md): one drawer, one section per tool.
   const lab = pane("Lab"),
-    labTabs = el("div", "chips lab-tabs");
+    labTabs = h("div", { class: "chips lab-tabs" });
   lab.append(labTabs);
   // Each section's opener, by name (__studio.ui "dock:<name>").
   const docks = new Map<string, () => void>();
   let dockOn = "";
   function labSection(name: string) {
-    const b = el("button", "", name),
-      s = el("div", "lab-section");
+    const b = h("button", null, name),
+      s = h("div", { class: "lab-section" });
     b.dataset.lab = name;
     b.dataset.ui = "dock:" + name;
     s.hidden = !!labTabs.children.length;
@@ -494,10 +484,10 @@ export function mount(host: StudioHost) {
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
-  const noteButton = el("button", "st-notebtn", "Ghi chú");
+  const noteButton = h("button", { class: "st-notebtn" }, "Ghi chú");
   noteButton.prepend(icon("pencil"));
   noteButton.title = "Ghi chú tại khung hình này (N)";
-  const tbar = el("div", "st-timeline");
+  const tbar = h("div", { class: "st-timeline" });
   // One bar: the camera's shots, then the clip's timeline.
   tbar.append(bar);
   shell.append(title, noteButton, tree.root, hints, tbar, drawers, tool.root);
@@ -786,17 +776,17 @@ export function mount(host: StudioHost) {
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
-      const row = el("div", "st-fxrow"),
-        b = el("button", "st-fx"),
-        how = el("em", "", f.how);
+      const row = h("div", { class: "st-fxrow" }),
+        b = h("button", { class: "st-fx" }),
+        how = h("em", null, f.how);
       b.dataset.fx = f.id;
-      b.append(el("span", "", f.name), how);
+      b.append(h("span", null, f.name), how);
       row.classList.toggle("on", lastFx === f);
       bind(b, "fx.play", f.id);
       row.append(b);
       if (!weaponOf()) {
         for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {
-          const s = el("button", "st-mini", text),
+          const s = h("button", { class: "st-mini" }, text),
             on = lastFx === f && tl?.speed === r;
           s.dataset.slow = String(r);
           s.title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
@@ -805,7 +795,7 @@ export function mount(host: StudioHost) {
           bind(s, "fx.slow", { id: f.id, rate: r });
           row.append(s);
         }
-        const l = el("button", "st-mini");
+        const l = h("button", { class: "st-mini" });
         l.append(icon("repeat"));
         l.dataset.loop = f.id;
         l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
@@ -817,7 +807,7 @@ export function mount(host: StudioHost) {
       fxList.append(row);
     }
     if (!fxList.children.length)
-      fxList.append(el("p", "st-soon", sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
+      fxList.append(h("p", { class: "st-soon" }, sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     target.classList.toggle("on", dummyOn);
     target.disabled = isBoss() || !!weaponOf() || !!sceneOf();

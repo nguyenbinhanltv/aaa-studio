@@ -1,12 +1,7 @@
+import { h } from "./ui/dom";
 // Vietnamese labels for the game's own debug controls, which move into the
 // studio's drawers whole (their ids and handlers stay src/main.ts's). The game
 // itself keeps its English at ?qa.
-const el = (tag: string, text: string) => {
-  const n = document.createElement(tag);
-  n.textContent = text;
-  return n;
-};
-
 /** Replace a control's own text, leaving its icons and spans. */
 function word(id: string, text: string) {
   const n = document.getElementById(id);
@@ -33,7 +28,7 @@ const each = (key: string, words: Record<string, string | [string, string]>) => 
     if (!n) continue;
     const [name, what] = typeof w === "string" ? [w, ""] : w,
       kbd = n.querySelector("kbd");
-    n.replaceChildren(...(kbd ? [kbd] : []), el("span", name), ...(what ? [el("em", what)] : []));
+    n.replaceChildren(...(kbd ? [kbd] : []), h("span", null, name), ...(what ? [h("em", null, what)] : []));
   }
 };
 
