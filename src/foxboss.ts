@@ -1,20 +1,17 @@
 // Suhsin // Vermilion Fox Incarnate: the second boss, selectable from the debug
 // panel. Everything about her lives here: loading both GLBs, the anime shading
 // (cel body, anisotropic hair, glowing tail tips and eyes, crimson-gold rim),
-// the spring chains for tails, sashes, hair and ears, her attack choreography
-// on top of the shared combat clock in main.ts, and phase two: Law Incarnate,
-// where the Torii arena gives way to a tile grid over a crimson void
-// (src/foxarena.ts) and the colossal form looms beyond its far edge.
+// the spring chains for tails, sashes, hair and ears, and her attack choreography
+// on top of the shared combat clock in main.ts. The colossal form only stands
+// in the open for the Studio's "colossus" item.
 //
 // main.ts keeps owning the fight (health, the telegraph ring, damage to Rin);
 // this module only reads that state each frame and performs it.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { SPARK, EMBER, INK, type havoc } from "./havoc";
+import { SPARK, EMBER, type havoc } from "./havoc";
 import { Spring, Recoil } from "./motion";
-import { lawArena, GRID, NORMAL, BARRIER } from "./foxarena";
-import { foxChase } from "./foxchase";
 import { playSlot } from "./sound";
 
 type Vfx = ReturnType<typeof havoc>;
@@ -28,8 +25,7 @@ export type BossKind = "tacet" | "fox";
 const VERMILION = "#ff3a1c",
   CRIMSON = "#d0102a",
   GOLD = "#ffc64a",
-  WHITE = "#fff1e6",
-  VIOLET_RED = "#b0207a";
+  WHITE = "#fff1e6";
 
 /** What the fight looks like this frame (read from main.ts's closure). */
 export type FoxFrame = {
@@ -50,12 +46,6 @@ export type FoxFrame = {
   hero: T.Vector3;
   /** A boss cutscene holds the fight. */
   capturing: boolean;
-  /** Rin has i-frames (dodge, parry, Liberation). */
-  invincible: boolean;
-  /** Rin is mid-dash: she clears a fallen tile. */
-  airborne: boolean;
-  /** Rin's own object (the chase flips her mid-air). */
-  body?: T.Object3D;
 };
 
 // The strike of every attack clip is authored at this time (seconds), which is
@@ -522,36 +512,13 @@ function player(root: T.Object3D, clips: T.AnimationClip[]) {
 
 
 // ---------------------------------------------------------------- the boss
-/** What main.ts lends the fox for her phase-two set-piece. */
-export type FoxHost = {
-  /** What world() added to the scene: the Torii arena, hidden in the void. */
-  stage: T.Object3D[];
-  /** Damage Rin (unless she is invincible or training); true if it landed. */
-  hurt(amount: number, from: T.Vector3, heavy?: boolean): boolean;
-  /** Impact frame: `frames` frames, black-and-white or crimson. */
-  impact(frames: number, crimson: boolean): void;
-  jolt(weight: number): void;
-  notice(text: string): void;
-  /** Restart the attack clock; the next telegraph is a parry (gold) or not. */
-  arm(parry: boolean): void;
-  /** A short slow-motion burst. */
-  slow?(): void;
-};
-type Stage = "off" | "chase" | "colossal" | "lockdown";
-// Set-piece timeline (seconds into phase two).
-const SLAM_CLIP = 15.2,
-  SLAM = SLAM_CLIP + 3.41,
-  DISSOLVE = 21,
-  LOCKDOWN = 22.8;
-/** Where the colossal stands: beyond the far edge, waist in the mist. */
-const COLOSSAL_AT = new V(0, -6.5, -36);
-const VORTEX_AT = new V(0, 12.5, -24);
+/** How high the colossal stands: waist in the mist. */
+const COLOSSAL_Y = -6.5;
 
 export async function foxBoss(
   scene: T.Scene,
   enemy: T.Group,
   vfx: Vfx,
-  host: FoxHost | null = null,
   base = "/assets/boss_fox/",
 ) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -594,7 +561,7 @@ export async function foxBoss(
     handL = bone("LeftHand"),
     chest = bone("Spine2") ?? bone("Spine1");
 
-  // Colossal: the skyline form that looms out of the mist in phase two.
+  // Colossal: the skyline form, standing in the open for the Studio.
   const colossal = new T.Group();
   colossal.name = "fox_colossal";
   colossal.add(giant.scene);
@@ -612,40 +579,7 @@ export async function foxBoss(
     ? springRig(giant.scene, giantSkeleton, 14)
     : null;
   const giantBone = (n: string) => giant.scene.getObjectByName(n);
-  const giantHand = giantBone("RightHand"),
-    giantOrb = giantBone("Orb"),
-    giantEmbers = ["Spine2", "Head", "LeftHand", "RightHand", "Spine", "Neck"]
-      .map(giantBone)
-      .filter((o): o is T.Object3D => !!o);
-
-  // Phase two's arena (src/foxarena.ts) and the Torii arena it replaces.
-  const arena = lawArena(scene, vfx);
-  // The intermission between the torii and the void (src/foxchase.ts).
-  const chase = foxChase(
-    scene,
-    vfx,
-    host && {
-      hurt: host.hurt,
-      impact: host.impact,
-      jolt: host.jolt,
-      notice: host.notice,
-      slow: () => host.slow?.(),
-    },
-  );
-  const home = new V(),
-    lastHero = new V();
-  let chaseSpeed = 0;
-  const stageShown = new Map<T.Object3D, boolean>();
-  function showStage(on: boolean) {
-    for (const o of host?.stage ?? []) {
-      if (o instanceof T.Light) continue;
-      if (!on) {
-        if (!stageShown.has(o)) stageShown.set(o, o.visible);
-        o.visible = false;
-      } else if (stageShown.has(o)) o.visible = stageShown.get(o)!;
-    }
-    if (on) stageShown.clear();
-  }
+  const giantHand = giantBone("RightHand");
 
   let selected: BossKind = "tacet";
   let drone: T.Object3D | null = null;
@@ -663,41 +597,13 @@ export async function foxBoss(
     lastWarning = false,
     clock = 0,
     lastLife = 1,
-    defeated = false,
-    defeatT = 0;
-  // Set-piece state.
-  let stage: Stage = "off",
-    stageT = 0,
-    cue = 0,
-    timeline: [number, () => void][] = [],
-    landed = false,
-    vortexOn = false,
-    sunOn = false,
-    sunFall = -1,
-    sunR = 1,
-    dissolving = false,
-    slamLife = 1,
-    slamResolved = true,
-    fallCooldown = 0,
-    climax = 0,
-    climaxForced = false,
-    climaxT = 0,
-    orbFly = -1;
-  const giantRise = new Spring(0),
-    duelOut = new Spring(0),
-    descend = new Spring(0),
-    barrierUp = new Spring(0),
-    spiritUp = new Spring(0),
-    vortexUp = new Spring(0),
-    lens = new Spring(0);
-  let hero = new V();
+    defeated = false;
+  const giantRise = new Spring(0);
   const at = new V(),
     dir = new V(),
     side = new V(),
     p = new V(),
-    q = new V(),
-    sunFrom = new V(),
-    orbFrom = new V();
+    q = new V();
 
   function setDroneVisible(on: boolean) {
     drone ??=
@@ -721,7 +627,9 @@ export async function foxBoss(
     reset();
   }
   function reset() {
-    leave();
+    colossal.visible = false;
+    giantUniforms.fade.value = giantUniforms.dissolve.value = 0;
+    uniforms.dissolve.value = 0;
     attack = null;
     struck = false;
     attackCount = 0;
@@ -732,215 +640,6 @@ export async function foxBoss(
     giantSprings?.reset();
   }
 
-  // ---- phase two: Law Incarnate --------------------------------------------------
-  /** Into the void: the arena swaps under a crimson impact frame. */
-  function enterVoid() {
-    host?.impact(3, true);
-    host?.jolt(0.9);
-    showStage(false);
-    arena.enter();
-  }
-  function leave() {
-    if (chase.active) {
-      chase.stop();
-      enemy.position.copy(home);
-    }
-    if (stage !== "off" || arena.active) {
-      showStage(true);
-      arena.leave();
-    }
-    stage = "off";
-    stageT = cue = 0;
-    timeline = [];
-    landed = vortexOn = sunOn = dissolving = false;
-    sunFall = orbFly = -1;
-    slamResolved = true;
-    climax = 0;
-    climaxForced = false;
-    colossal.visible = false;
-    giantUniforms.fade.value = giantUniforms.dissolve.value = 0;
-    uniforms.dissolve.value = 0;
-    duel.scene.visible = true;
-    duelOut.reset(0);
-    descend.reset(0);
-    barrierUp.reset(0);
-    spiritUp.reset(0);
-    vortexUp.reset(0);
-    lens.reset(0);
-    defeatT = 0;
-  }
-  // ---- the intermission: bridge and frost void ----------------------------------
-  function startChase(f: FoxFrame) {
-    leave();
-    stage = "chase";
-    stageT = 0;
-    attack = null;
-    host?.arm(false);
-    host?.impact(2, true);
-    host?.jolt(0.6);
-    playSlot("sfx_cutscene_whoosh", 1.04, 0.92);
-    playSlot("sfx_boss_colossal_roar", 1.14, 0.72);
-    showStage(false);
-    home.copy(enemy.position);
-    chase.start(f.hero, f.body ?? null);
-    lastHero.copy(f.hero);
-    chaseSpeed = 0;
-    anim.play("Fox_Idle_Float", 0, 0.2);
-  }
-  function runChase(f: FoxFrame) {
-    const dt = f.dt;
-    if (dt > 0) {
-      const v = Math.hypot(f.hero.x - lastHero.x, f.hero.z - lastHero.z) / dt;
-      chaseSpeed += (Math.min(v, 12) - chaseSpeed) * (1 - Math.exp(-dt * 8));
-    }
-    const through = chase.update(dt, f.hero, chaseSpeed);
-    lastHero.copy(f.hero);
-    // She flees ahead, looking back over her shoulder (main turns `enemy`).
-    enemy.position.set(chase.flee.x, 0, chase.flee.z);
-    if (dt > 0 && Math.random() < dt * 14) {
-      p.copy(chase.flee);
-      vfx.emit(EMBER, 2, p, {
-        radius: 0.4,
-        speed: [0.3, 1.2],
-        color: chase.cool > 0.5 ? "#9fefff" : VERMILION,
-        alt: GOLD,
-      });
-    }
-    if (through) {
-      // Through the portal: drop onto the assembling grid, facing the far edge.
-      chase.stop();
-      enemy.position.copy(home);
-      f.hero.set(0, 0, 7.5);
-      f.body?.rotation.set(0, Math.PI, 0);
-      startColossal();
-    }
-  }
-  function startColossal() {
-    leave();
-    enterVoid();
-    stage = "colossal";
-    host?.notice("Phase 2 · Law Incarnate");
-    host?.arm(false);
-    playSlot("sfx_boss_colossal_roar", 0.96, 1.06);
-    playSlot("sfx_cutscene_whoosh", 0.9, 0.86);
-    attack = null;
-    anim.play("Fox_Idle_Float", 0, 0.2);
-    colossal.visible = true;
-    colossal.position.copy(COLOSSAL_AT).setY(-46);
-    colossal.rotation.set(0, 0, 0);
-    giantRise.reset(0);
-    giantAnim.play("Colossal_Cradle_Orb", 0, 0.01);
-    giantSprings?.reset();
-    vfx.emit(EMBER, 60, at.copy(COLOSSAL_AT).setY(2), {
-      radius: 8,
-      up: 6,
-      color: CRIMSON,
-      alt: VERMILION,
-    });
-    timeline = [
-      [4.4, () => {
-        giantAnim.play("Colossal_Beckon_Vortex", 0, 0.8);
-        host?.notice("Crimson Vortex");
-        playSlot("sfx_boss_vortex_monolith", 0.86, 0.96);
-      }],
-      [5, () => (vortexOn = true)],
-      ...Array.from({ length: 12 }, (_, i) => [6 + i * 0.4, () => hurl(i)] as [number, () => void]),
-      [6.5, () => arena.grid.line(0, row(), 1.1, 1.8)],
-      [8.1, () => arena.grid.line(1, column(), 1.1, 1.8)],
-      [9.7, () => arena.grid.line(0, row(), 1, 1.6)],
-      [10.9, () => (vortexOn = false)],
-      [11.2, () => {
-        giantAnim.play("Colossal_Cradle_Orb", 0, 1);
-        host?.notice("Floor collapse · sprint to the light");
-        collapse();
-      }],
-      [SLAM_CLIP, () => {
-        giantAnim.play("Colossal_Cataclysm_Slam", 0, 0.8);
-        host?.notice("Cataclysm · parry or perfect-dodge the wave");
-        sunOn = true;
-        sunR = 1;
-      }],
-      [SLAM - 0.5, () => {
-        slamLife = lastLife;
-        sunFall = 0;
-        sunFrom.copy(arena.sun.position);
-      }],
-      [SLAM, slamImpact],
-      [DISSOLVE, () => (dissolving = true)],
-      [LOCKDOWN, () => startLockdown(false)],
-    ];
-  }
-  const row = () => Math.floor(arena.grid.index(hero.x, hero.z) / GRID);
-  const column = () => arena.grid.index(hero.x, hero.z) % GRID;
-  function hurl(i: number) {
-    // Every third throw at Rin, the rest at tiles around her.
-    const k =
-      i % 3
-        ? arena.grid.index(
-            hero.x + (Math.random() - 0.5) * 7,
-            hero.z + (Math.random() - 0.5) * 7,
-          )
-        : arena.grid.index(hero.x, hero.z);
-    arena.grid.tileAt(k, q).setY(0);
-    arena.grid.warn(k, 1.12, NORMAL, 0);
-    p.copy(VORTEX_AT).add(
-      dir.set((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 4, 0),
-    );
-    arena.throwMonolith(p, q, 1.15);
-    playSlot("sfx_boss_vortex_monolith", 1.12, 0.58);
-  }
-  function collapse() {
-    const away = Math.atan2(hero.x, hero.z) + PI + (Math.random() - 0.5) * 1.2;
-    const cx = sin(away) * 3.6,
-      cz = cos(away) * 3.6;
-    arena.grid.collapse(cx, cz, 3.5, 3, 3.2);
-    vfx.rune(p.set(cx, 0.05, cz), 3.5, 6.2, GOLD, 0.35);
-  }
-  function slamImpact() {
-    sunOn = false;
-    sunFall = -1;
-    host?.impact(2, false);
-    host?.jolt(1);
-    playSlot("sfx_boss_cataclysm_slam", 1, 1.08);
-    arena.wave(0, 0, 12, 16);
-    arena.grid.kick(0, 0, 12, 6);
-    slamResolved = false;
-    p.set(0, 1.2, 0);
-    vfx.sphere(p, 0.8, 4.5, 0.45, VIOLET_RED, 0);
-    vfx.flare(p, VIOLET_RED, 45);
-    vfx.shock(p, 1.6, 0.9);
-    vfx.fissure(p.setY(0), 9, 2.4, CRIMSON);
-    vfx.emit(EMBER, 140, p.setY(0.6), { ring: 2, up: 4, speed: [4, 14], color: VERMILION, alt: VIOLET_RED });
-    vfx.emit(SPARK, 80, p, { dir: dir.set(0, 1, 0), cone: 1.2, speed: [8, 22], color: WHITE, alt: VERMILION });
-  }
-  /** The shockwave's arrival at Rin: the Perfect Dodge / Parry window. */
-  function waveWindow() {
-    if (stage !== "colossal" || stageT < SLAM - 0.5) return false;
-    if (stageT >= SLAM && slamResolved) return false;
-    // When the front reaches her (it leaves the centre at SLAM, 12 m/s).
-    const eta = SLAM + Math.hypot(hero.x, hero.z) / 12 - stageT;
-    return eta > -0.04 && eta < 0.34;
-  }
-  function startLockdown(force: boolean) {
-    stage = "lockdown";
-    stageT = 0;
-    timeline = [];
-    landed = false;
-    dissolving = vortexOn = sunOn = false;
-    colossal.visible = false;
-    giantUniforms.dissolve.value = 0;
-    uniforms.dissolve.value = 0;
-    duel.scene.visible = true;
-    duelOut.reset(0);
-    descend.reset(1);
-    barrierUp.reset(0);
-    climaxForced = force;
-    host?.notice("Crimson Lockdown");
-    playSlot("sfx_boss_colossal_roar", 1.08, 0.94);
-    enemy.getWorldPosition(at);
-    vfx.pillar(at, 1.4, 14, 1.3, VERMILION, 0, 1.5);
-  }
-
   // ---- strike effects ---------------------------------------------------------
   function strikeFx(name: string, hero: T.Vector3) {
     enemy.getWorldPosition(at);
@@ -948,13 +647,6 @@ export async function foxBoss(
     const dist = dir.length();
     dir.normalize();
     side.set(dir.z, 0, -dir.x);
-    if (climax === 2) {
-      // The spirit orb leaves her hands for Rin.
-      orbFly = 0;
-      orbFrom.copy(arena.sun.position);
-      climax = 3;
-      return;
-    }
     if (name === "Fox_Claw_Arc") {
       playSlot("sfx_boss_claw_dash", 1.06, 0.94);
       (handR ?? root).getWorldPosition(p);
@@ -963,10 +655,6 @@ export async function foxBoss(
       vfx.emit(EMBER, 24, p, { radius: 0.5, color: CRIMSON, alt: GOLD });
       vfx.flare(p, VERMILION, 40);
       vfx.cut(p, side, 3.2, 0.24, 0.5, VERMILION, 0.5, 0.5);
-      if (stage === "lockdown") {
-        vfx.rune(q.copy(at).setY(0.05), 2.6, 0.7, GOLD, 1.2);
-        vfx.shock(p, 0.7, 0.4);
-      }
     } else if (name === "Fox_Acrobatic_Dash") {
       playSlot("sfx_boss_claw_dash", 0.92, 0.96);
       q.copy(at).addScaledVector(dir, min(dist, 4));
@@ -974,18 +662,6 @@ export async function foxBoss(
       vfx.emit(EMBER, 40, q.setY(1), { dir, cone: 0.9, color: VERMILION, alt: WHITE });
       vfx.flare(q, VERMILION, 34);
       vfx.shock(q, 0.6);
-      if (stage === "lockdown") {
-        // Crimson dash slashes: three crossing cuts where Rin stands.
-        const centre = hero.clone().setY(1.1);
-        for (let i = 0; i < 3; i++) {
-          const t = (i - 1) * 0.7,
-            along = side.clone().multiplyScalar(cos(t)).add(new V(0, sin(t), 0));
-          vfx.after(i * 0.06, () =>
-            vfx.cut(centre, along, 4.2, 0.26, 0.45, i === 1 ? WHITE : CRIMSON, 0.6, 0.4),
-          );
-        }
-        arena.grid.kick(hero.x, hero.z, 5, 2.5);
-      }
     } else if (name === "Fox_Summon_Burst") {
       playSlot("sfx_boss_vortex_monolith", 1.06, 0.9);
       q.copy(hero).setY(0);
@@ -994,7 +670,6 @@ export async function foxBoss(
       vfx.emit(EMBER, 60, q.setY(0.4), { ring: 1.4, up: 3, color: VERMILION, alt: GOLD });
       vfx.flare(q, VERMILION, 46);
       vfx.shock(q, 0.8);
-      if (arena.active) arena.grid.kick(hero.x, hero.z, 8, 3);
     } else {
       // Spirit Unleash: a ring of fox-fire columns around her and a burst.
       playSlot("sfx_boss_cataclysm_slam", 1.18, 0.86);
@@ -1008,7 +683,6 @@ export async function foxBoss(
       vfx.fissure(at, 7, 1.6, CRIMSON);
       vfx.emit(EMBER, 90, p, { radius: 1.2, speed: [3, 9], color: VERMILION, alt: WHITE });
       vfx.shock(p, 1.2);
-      if (arena.active) arena.wave(at.x, at.z, 10, 7);
     }
   }
   function windupFx(name: string, hero: T.Vector3) {
@@ -1031,19 +705,10 @@ export async function foxBoss(
   function update(f: FoxFrame) {
     uniforms.time.value += f.dt;
     clock += f.dt;
-    hero = f.hero;
-    arena.update(f.dt);
     if (selected !== "fox") return;
     setDroneVisible(false);
     const dt = f.dt;
     const life = f.life;
-    // A reset (or a respawn) refills her: back to phase one and the torii.
-    if (stage !== "off" && life > lastLife + 0.05) leave();
-    // Half health: Law Incarnate.
-    if (stage === "off" && life <= 0.5 && life > 0 && !f.capturing && !defeated)
-      startChase(f);
-    const holding =
-      stage === "chase" || stage === "colossal" || (stage === "lockdown" && !landed);
     // Attack choreography, scrubbed to the fight's own telegraph clock.
     let scrub: number | undefined;
     if (life <= 0) {
@@ -1052,12 +717,6 @@ export async function foxBoss(
         attack = null;
         anim.play("Fox_Defeat", 0, 0.12);
       }
-      // The victory card and its sequence belong to the torii.
-      defeatT += dt;
-      if (stage !== "off" && (defeatT > 3 || f.capturing)) leave();
-    } else if (holding) {
-      attack = null;
-      if (anim.current !== "Fox_Idle_Float") anim.play("Fox_Idle_Float", 0, 0.3);
     } else {
       if (defeated) {
         defeated = false;
@@ -1070,18 +729,10 @@ export async function foxBoss(
           // studio-6
           attack = studioNext;
           studioNext = null;
-        } else if (climax === 1) {
-          attack = "Fox_Spirit_Unleash";
-          climax = 2;
         } else if (f.parry) attack = "Fox_Claw_Arc";
         else {
           attackCount++;
-          attack =
-            attackCount % 2
-              ? "Fox_Acrobatic_Dash"
-              : stage === "lockdown"
-                ? "Fox_Spirit_Unleash"
-                : "Fox_Summon_Burst";
+          attack = attackCount % 2 ? "Fox_Acrobatic_Dash" : "Fox_Summon_Burst";
         }
         struck = false;
         dashSide = Math.random() < 0.5 ? -1 : 1;
@@ -1096,7 +747,6 @@ export async function foxBoss(
           // over the strike, so land it now and carry on from there.
           if (f.broken || life < lastLife - 1e-4) {
             struck = true;
-            if (climax === 2) shatterSpirit();
             anim.play("Fox_Stagger", 0, 0.08);
             attack = null;
           } else {
@@ -1114,7 +764,6 @@ export async function foxBoss(
       }
       if (f.broken && anim.current !== "Fox_Stagger") {
         attack = null;
-        if (climax === 1 || climax === 2) shatterSpirit();
         anim.play("Fox_Stagger", 0, 0.1);
       } else if (!f.broken && !attack && anim.current === "Fox_Stagger" && anim.done()) {
         anim.play("Fox_Idle_Float", 0, 0.35);
@@ -1134,16 +783,11 @@ export async function foxBoss(
     anim.update(dt, scrub);
     // Hover, flinch and recoil on top of the clip (the group faces +Z).
     const back = shove.step(dt);
-    const lift =
-      (climax === 1 || climax === 2 ? 0.9 * smooth(climaxT, 0, 1.5) : 0) +
-      duelOut.x * 5 +
-      descend.x * 14;
-    duel.scene.position.y =
-      hover.to(
-        defeated ? 0 : 0.28 + 0.05 * sin(clock * 1.9) - f.flinch * 0.12,
-        8,
-        dt,
-      ) + lift;
+    duel.scene.position.y = hover.to(
+      defeated ? 0 : 0.28 + 0.05 * sin(clock * 1.9) - f.flinch * 0.12,
+      8,
+      dt,
+    );
     duel.scene.position.z = -back * 0.35;
     duel.scene.rotation.x = lean.to(-f.flinch * 0.25 - back * 0.4, 18, dt);
     // Dash: the clip lunges forward; a little sideways arc makes it acrobatic.
@@ -1151,20 +795,12 @@ export async function foxBoss(
       attack === "Fox_Acrobatic_Dash"
         ? dashSide * 0.6 * sin(min(1, anim.time / 1.2) * PI)
         : duel.scene.position.x * exp(-dt * 6);
-    if (attack === "Fox_Acrobatic_Dash" && stage === "lockdown") {
-      // In the lockdown she closes the whole gap.
-      enemy.getWorldPosition(at);
-      const reach = max(0, at.distanceTo(f.hero) - 1.4 - 2.2);
-      duel.scene.position.z +=
-        reach * smooth(anim.time, 0.45, 0.85) * (1 - smooth(anim.time, 1.05, 1.6));
-    }
     uniforms.flash.value = f.flinch * f.flinch;
     uniforms.rim.value =
       attack && !struck
         ? 0.4 + 0.6 * smooth(anim.time, 0, STRIKE)
         : uniforms.rim.value * exp(-dt * 4);
-    uniforms.glow.value =
-      1 + (attack ? 0.8 : 0) + (stage === "lockdown" ? 0.5 : 0) - (defeated ? 0.9 : 0);
+    uniforms.glow.value = 1 + (attack ? 0.8 : 0) - (defeated ? 0.9 : 0);
     // Gold on a parry telegraph: hands kindle while she winds up the claw.
     if (attack === "Fox_Claw_Arc" && !struck && dt > 0 && handR) {
       handR.getWorldPosition(p);
@@ -1179,261 +815,37 @@ export async function foxBoss(
       chest.getWorldPosition(p);
       vfx.emit(EMBER, 2, p, { radius: 0.6, up: 1.5, color: VERMILION, alt: WHITE });
     }
-    const agitation = attack
-      ? struck
-        ? 0.4
-        : 0.6 + 0.6 * smooth(anim.time, 0.3, STRIKE)
-      : stage !== "off"
-        ? 0.3
-        : 0;
+    const agitation = attack ? (struck ? 0.4 : 0.6 + 0.6 * smooth(anim.time, 0.3, STRIKE)) : 0;
     springs?.update(dt, agitation);
     if (handL && dt > 0 && Math.random() < dt * 3) {
       handL.getWorldPosition(p);
       vfx.emit(EMBER, 1, p, { radius: 0.05, color: VERMILION, alt: GOLD, speed: [0.1, 0.4] });
     }
     lastLife = life;
-    lens.to(stage === "colossal" && stageT > 1 ? 12 : 0, 1.6, dt);
-    setPiece(f);
+    if (studioPose?.giant) updateColossal(dt, studioPose);
   }
 
-  /** Phase two, frame by frame: the timeline, the props and Rin's footing. */
-  function setPiece(f: FoxFrame) {
-    const dt = f.dt;
-    if (stage === "off") {
-      if (studioPose?.giant) updateColossal(f); // studio-6
-      return;
-    }
-    stageT += dt;
-    if (stage === "chase") {
-      runChase(f);
-      return;
-    }
-    while (cue < timeline.length && timeline[cue][0] <= stageT) timeline[cue++][1]();
-    // A cue can end the set-piece (leave() from a reset inside it).
-    if ((stage as Stage) === "off") return;
-    fallCooldown = max(0, fallCooldown - dt);
-
-    // The duel form rises into the mist as the colossal takes over.
-    if (stage === "colossal") {
-      const out = duelOut.to(1, 2.2, dt);
-      uniforms.dissolve.value = out;
-      if (out > 0.97) duel.scene.visible = false;
-      else if (dt > 0 && chest && Math.random() < dt * 40) {
-        chest.getWorldPosition(p);
-        vfx.emit(EMBER, 3, p, { radius: 0.7, up: 2.5, color: VERMILION, alt: WHITE });
-      }
-    }
-    updateColossal(f);
-
-    // Vortex: opens over the far edge and spits monoliths at the grid.
-    const vortex = vortexUp.to(vortexOn ? 1 : 0, vortexOn ? 2.2 : 3.5, dt);
-    arena.vortexAmount.value = vortex;
-    arena.vortex.position.copy(VORTEX_AT);
-    arena.vortex.lookAt(0, 3, 6);
-    arena.vortex.rotateZ(clock * 0.4);
-    arena.vortex.scale.setScalar(2 + vortex * 18);
-    if (vortex > 0.3 && dt > 0 && Math.random() < dt * 30) {
-      const a = Math.random() * PI * 2;
-      p.copy(VORTEX_AT).add(dir.set(cos(a) * 9 * vortex, sin(a) * 9 * vortex, 0));
-      vfx.emit(EMBER, 2, p, { radius: 1, speed: [1, 3], color: VERMILION, alt: GOLD, size: [0.08, 0.2] });
-    }
-
-    // The energy sun: raised over the colossal, then slammed onto the grid.
-    if (sunOn || sunFall >= 0) {
-      if (sunFall < 0) {
-        sunR = min(7, sunR + dt * 2);
-        // Between the colossal's raised hands and the far edge of the grid,
-        // where the gameplay camera can see it gather.
-        if (giantOrb) giantOrb.getWorldPosition(p);
-        else p.set(0, 18, -30);
-        p.lerp(q.set(0, 12.5, -15), 0.65);
-        p.y += sunR * 0.3;
-        arena.sun.position.lerp(p, arena.sunAmount.value < 0.05 ? 1 : 1 - exp(-dt * 8));
-      } else {
-        sunFall += dt;
-        const k = min(1, sunFall / 0.5);
-        arena.sun.position.lerpVectors(sunFrom, p.set(0, 1.5, 0), k * k);
-        if (dt > 0) vfx.emit(EMBER, 6, arena.sun.position, { radius: sunR, color: VIOLET_RED, alt: VERMILION });
-      }
-      arena.sunAmount.value = min(1, arena.sunAmount.value + dt * 2);
-      arena.sun.scale.setScalar(sunR * (1 + 0.04 * sin(clock * 9)));
-    } else if (climax === 0 || climax === 3) {
-      if (orbFly < 0) arena.sunAmount.value = max(0, arena.sunAmount.value - dt * 4);
-    }
-
-    // Shockwave reaching Rin: a parry or a dodge in the window beats it.
-    if (!slamResolved) {
-      const r = arena.waveRadius,
-        d = Math.hypot(hero.x, hero.z);
-      if (r < 0 || r >= d) {
-        slamResolved = true;
-        if (lastLife < slamLife - 1e-4) {
-          host?.notice("Cataclysm repelled");
-          vfx.emit(SPARK, 60, p.copy(hero).setY(1), { dir: dir.set(0, 1, 0), cone: 1, speed: [6, 16], color: GOLD, alt: WHITE });
-        } else if (r >= d && !f.invincible) {
-          host?.hurt(2200, p.set(0, 0, 0), true);
-        }
-      }
-    }
-
-    // Floor: pillars push her, a fallen tile drops her into the void.
-    for (const e of arena.events) {
-      if (e.type === "monolith") {
-        playSlot("sfx_boss_vortex_monolith", 0.94, 0.82);
-        if (Math.hypot(e.at.x - hero.x, e.at.z - hero.z) < 1.7 && !f.invincible)
-          host?.hurt(800, e.at, true);
-      } else if (e.type === "pillar") {
-        playSlot("sfx_env_tile_shift", 1.08, 0.78);
-        arena.grid.tileAt(e.k, p);
-        if (e.k % 5 === 0)
-          vfx.emit(EMBER, 6, p.setY(0.3), { up: 3, speed: [2, 6], color: VERMILION, alt: GOLD });
-        if (e.k === arena.grid.index(hero.x, hero.z) && !f.invincible)
-          host?.hurt(700, p, false);
-      } else if (e.type === "collapse" && e.k % 7 === 0) {
-        playSlot("sfx_env_tile_shift", 0.84, 0.74);
-        arena.grid.tileAt(e.k, p);
-        vfx.emit(INK, 3, p.setY(0), { speed: [1, 3], color: "#1a0408" });
-      }
-    }
-    arena.events.length = 0;
-    const footing = arena.collide(hero, f.airborne);
-    // The grid is still assembling under her for the first seconds.
-    if (footing === "fall" && fallCooldown <= 0 && (stage !== "colossal" || stageT > 3)) {
-      fallCooldown = 0.6;
-      vfx.emit(EMBER, 30, p.copy(hero).setY(0.5), { radius: 0.6, up: -2, color: CRIMSON, alt: VERMILION });
-      host?.hurt(1200, p, true);
-      arena.safest(hero, q);
-      hero.x = q.x;
-      hero.z = q.z;
-      vfx.flare(p.copy(hero).setY(1), GOLD, 30);
-      vfx.rune(p.setY(0.05), 1.2, 0.8, GOLD, 1);
-      host?.notice("Fell into the void");
-    }
-
-    // Lockdown: she descends inside the barrier, which keeps Rin in.
-    if (stage === "lockdown") {
-      const d = descend.to(0, 2.6, dt);
-      const wall = barrierUp.to(1, 2.4, dt);
-      arena.barrierAmount.value = wall;
-      if (!landed && d < 0.02) {
-        landed = true;
-        descend.reset(0);
-        enemy.getWorldPosition(at);
-        vfx.shock(p.copy(at).setY(0.5), 1, 0.6);
-        vfx.emit(EMBER, 70, p, { ring: 1.5, up: 2, speed: [3, 9], color: VERMILION, alt: WHITE });
-        vfx.fissure(at, 5, 1.6, CRIMSON);
-        arena.grid.kick(at.x, at.z, 10, 4.5);
-        host?.jolt(0.6);
-        host?.arm(false);
-      }
-      const limit = BARRIER - 0.6,
-        r = Math.hypot(hero.x, hero.z);
-      if (r > limit) {
-        hero.x *= limit / r;
-        hero.z *= limit / r;
-        arena.barrierFlash.value = 1;
-      }
-      // The climax: the nine-tailed spirit rises behind her with an orb.
-      if (landed && climax === 0 && !attack && !f.broken && f.life > 0 && (climaxForced || f.life <= 0.3)) {
-        climax = 1;
-        climaxT = 0;
-        host?.arm(true);
-        host?.notice("Nine-Tailed Fox Spirit");
-        playSlot("sfx_boss_colossal_roar", 1.02, 0.96);
-      }
-      if (climax === 1 || climax === 2) {
-        climaxT += dt;
-        enemy.getWorldPosition(at);
-        dir.subVectors(at, hero).setY(0).normalize();
-        // Beyond the barrier's far wall, backlit against the void.
-        arena.spirit.position.copy(at).addScaledVector(dir, 12).setY(3.9);
-        const s = spiritUp.to(1, 1.6, dt);
-        arena.spiritAmount.value = s;
-        arena.spirit.scale.set(14 * (0.85 + 0.15 * s), 14 * (0.85 + 0.15 * s), 1);
-        // The orb gathers between her hands.
-        (chest ?? root).getWorldPosition(p);
-        p.addScaledVector(dir, -0.55).y += 0.2;
-        arena.sun.position.copy(p);
-        arena.sun.scale.setScalar(0.08 + 0.32 * smooth(climaxT, 0, 2.6));
-        arena.sunAmount.value = min(1, arena.sunAmount.value + dt * 3);
-        if (dt > 0 && Math.random() < dt * 50)
-          vfx.emit(EMBER, 2, p, { ring: 2.5, pull: 9, gravity: 0, color: GOLD, alt: VERMILION, life: [0.3, 0.6] });
-      } else {
-        arena.spiritAmount.value = spiritUp.to(0, 2.5, dt);
-      }
-      if (orbFly >= 0) {
-        orbFly += dt;
-        const k = min(1, orbFly / 0.18);
-        arena.sun.position.lerpVectors(orbFrom, p.copy(hero).setY(1.1), k);
-        if (k >= 1) {
-          orbFly = -1;
-          arena.sunAmount.value = 0;
-          host?.impact(2, true);
-          host?.jolt(0.8);
-          arena.wave(hero.x, hero.z, 14, 7);
-          p.copy(hero).setY(1);
-          vfx.sphere(p, 0.6, 6, 0.7, VERMILION, 1);
-          vfx.flare(p, WHITE, 90);
-          vfx.emit(EMBER, 90, p, { radius: 1, speed: [4, 12], color: VERMILION, alt: GOLD });
-        }
-      }
-    }
-  }
-  /** A parry (or a break) on the climax: the orb bursts gold, the spirit fades. */
-  function shatterSpirit() {
-    climax = 3;
-    orbFly = -1;
-    p.copy(arena.sun.position);
-    arena.sunAmount.value = 0;
-    vfx.emit(SPARK, 90, p, { cone: 3, speed: [6, 18], color: GOLD, alt: WHITE });
-    vfx.flare(p, GOLD, 110);
-    vfx.shock(p, 1.2, 0.6);
-    playSlot("sfx_stagger_break", 1.08, 0.94);
-    host?.notice("Spirit shattered");
-  }
-
-  function updateColossal(f: FoxFrame) {
-    if (studioPose?.giant) {
-      // studio-6: the colossal stands in the open for the studio.
-      colossal.visible = true;
-      giantUniforms.fade.value = 1;
-      giantUniforms.dissolve.value = 0;
-    }
-    if (!colossal.visible) return;
-    const dt = f.dt;
+  /** studio-6: the colossal stands in the open for the studio. */
+  function updateColossal(dt: number, pose: { clip: string; t: number; run: boolean }) {
+    colossal.visible = true;
+    giantUniforms.dissolve.value = 0;
     const r = giantRise.to(1, 0.95, dt);
-    colossal.position.y = -46 + (COLOSSAL_AT.y + 46) * r;
-    if (dissolving) {
-      const d = min(1, giantUniforms.dissolve.value + dt / 1.8);
-      giantUniforms.dissolve.value = d;
-      giantUniforms.fade.value = 1 - d;
-      if (dt > 0)
-        for (const b of giantEmbers) {
-          b.getWorldPosition(p);
-          vfx.emit(EMBER, 3, p, { radius: 3.5, up: 4, speed: [1, 5], life: [1, 2], color: VERMILION, alt: WHITE, size: [0.1, 0.3] });
-        }
-      if (d >= 1) colossal.visible = false;
-    } else giantUniforms.fade.value = r;
+    colossal.position.y = -46 + (COLOSSAL_Y + 46) * r;
+    giantUniforms.fade.value = r;
     if (giantAnim.current === "Colossal_Beckon_Vortex" && giantHand && dt > 0 && Math.random() < dt * 20) {
       giantHand.getWorldPosition(p);
       vfx.emit(EMBER, 3, p, { radius: 2.5, speed: [1, 4], color: VERMILION, alt: WHITE, size: [0.08, 0.2] });
     }
-    giantUniforms.glow.value = 1 + 0.4 * sin(clock * 0.8) + (sunOn ? 0.6 : 0);
-    arena.glow.value = 1 + (sunOn ? 1.2 : 0) + 0.3 * sin(clock * 0.5);
+    giantUniforms.glow.value = 1 + 0.4 * sin(clock * 0.8);
     giantSprings?.restore();
-    if (studioPose?.giant) {
-      // studio-6
-      if (giantAnim.current !== studioPose.clip) giantAnim.play(studioPose.clip, 0, 0.01);
-      if (studioPose.run) studioPose.t += dt;
-      giantAnim.update(0, studioPose.t);
-    } else giantAnim.update(dt);
+    if (giantAnim.current !== pose.clip) giantAnim.play(pose.clip, 0, 0.01);
+    if (pose.run) pose.t += dt;
+    giantAnim.update(0, pose.t);
     giantSprings?.update(dt, 0.2);
   }
 
   /** Draw everything once behind the loading screen so their programs compile. */
   function warm(on: boolean) {
-    arena.warm(on);
-    chase.warm(on);
     if (on) {
       root.visible = true;
       colossal.visible = true;
@@ -1456,7 +868,6 @@ export async function foxBoss(
   const api = {
     root,
     colossal,
-    arena,
     select,
     reset,
     update,
@@ -1464,66 +875,13 @@ export async function foxBoss(
     get selected() {
       return selected;
     },
-    /** Her phase-two stage: off, colossal (set-piece) or lockdown (finale). */
-    get stage() {
-      return stage;
-    },
-    /** Rin's blade cannot reach her (only a parried blow counts). */
-    get immune() {
-      return stage === "chase" || stage === "colossal" || (stage === "lockdown" && !landed);
-    },
-    /** The set-piece holds the attack clock. */
-    get holding() {
-      return stage === "chase" || stage === "colossal" || (stage === "lockdown" && !landed);
-    },
-    chase,
-    /** The intermission runs: main.ts lifts her arena clamp and forces the sprint. */
-    get chasing() {
-      return stage === "chase";
-    },
-    /** Where the chase runs her (null: her own input). */
-    get drive() {
-      return stage === "chase" ? chase.drive : null;
-    },
-    /** How far the camera rises with her through a grapple. */
-    get lift() {
-      return stage === "chase" ? chase.lift : 0;
-    },
-    /** Attack clock speed: the lockdown is relentless. */
-    get tempo() {
-      return stage === "lockdown" && landed ? 1.35 : 1;
-    },
-    /** Extra field of view (degrees) so the colossal set-piece fits the frame. */
-    get lens() {
-      return stage === "chase" ? chase.lens : lens.x;
-    },
-    /** 0..1 blood-red lighting for the void. */
-    get eclipse() {
-      return stage === "chase" ? 0.85 - 0.55 * chase.cool : arena.amount;
-    },
-    /** True while a set-piece blow can be parried or perfect-dodged at Rin. */
-    window: () => selected === "fox" && waveWindow(),
-    /** Debug panel: jump to the colossal or straight to the lockdown climax. */
-    debug(kind: "chase" | "colossal" | "duel", life: number, f?: { hero: T.Vector3; body?: T.Object3D }) {
-      if (selected !== "fox") select("fox");
-      lastLife = life;
-      defeated = false;
-      if (kind === "chase") startChase({ hero: f?.hero ?? hero, body: f?.body } as FoxFrame);
-      else if (kind === "colossal") startColossal();
-      else {
-        leave();
-        enterVoid();
-        startLockdown(true);
-      }
-    },
     /** studio-6: hold a clip (null: give her back to the fight). */
     studio: {
       pose(clip: string | null, big = false) {
         studioPose = clip ? { clip, t: 0, giant: big, run: true } : null;
-        // studio-7: she is simply there; the rise out of the mist is the fight's.
+        // studio-7: she is simply there, already risen out of the mist.
         if (clip && big) giantRise.reset(1);
-        if (!clip && !colossal.visible) return;
-        if (!clip && stage === "off") colossal.visible = false;
+        if (!clip) colossal.visible = false;
       },
       get held() {
         return studioPose;
@@ -1554,11 +912,6 @@ export async function foxBoss(
       giantT: giantAnim.time,
       colossal: colossal.visible,
       springs: springs?.count ?? 0,
-      stage,
-      stageT,
-      climax,
-      landed,
-      chase: chase.state(),
     }),
   };
   // Read-only handle for QA scripts and the console.

@@ -597,15 +597,7 @@ try {
   assert.equal('bgm' in audioReport.persisted, false)
   assert.equal(Math.round(audioReport.persisted.sfx * 100), 80)
 
-  // Live check: Fox Boss Chase -> Colossal -> Crimson Duel & Rin Golden Eclipse
-  await page.click('[data-fox="chase"]')
-  await wait(240)
-
-  await page.click('[data-fox="colossal"]')
-  await wait(240)
-
-  await page.click('[data-fox="duel"]')
-  await wait(200)
+  // Live check: Rin Golden Eclipse
   await page.click('[data-boss="tacet"]')
   await wait(200)
   await key('1')
@@ -617,7 +609,7 @@ try {
   assert.match(rinTake, /^(R|Held_Burst)$/)
 
   await shot('audiomix')
-  console.log('32-slot combat audio (procedural SFX, no music) + Fox (Chase/Colossal/Duel) + Rin Golden Eclipse verified:', {
+  console.log('32-slot combat audio (procedural SFX, no music) + Rin Golden Eclipse verified:', {
     slots: audioReport.totalSlots,
     mode: audioReport.status.mode,
     metaText: audioReport.metaText,

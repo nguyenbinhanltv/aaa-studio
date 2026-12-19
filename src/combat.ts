@@ -1,4 +1,4 @@
-// hit, parried, struck, defend: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
+// hit, parried, defend: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
 // work/cleanup/split-group.mjs. The code is as it was in main.ts, except that the fight's shared state
 // is read and written through `S` (FightState, src/fightstate.ts). Everything else comes in once,
 // through the context.
@@ -16,7 +16,6 @@ import { notice } from "./ui";
 import { playSlot } from "./sound";
 import { type frequencyRing } from "./parry";
 import { type bossCutsceneDirector } from "./boss";
-import { type foxBoss } from "./foxboss";
 
 const { sin, PI } = Math;
 const clamp = T.MathUtils.clamp;
@@ -25,7 +24,6 @@ const clamp = T.MathUtils.clamp;
 export type CombatCtx = {
   S: FightState;
   boss: ReturnType<typeof bossCutsceneDirector>;
-  fox: Awaited<ReturnType<typeof foxBoss>> | null;
   party: ReturnType<typeof team>;
   impact: T.Vector3;
   target: T.Vector3;
@@ -52,8 +50,6 @@ export type CombatCtx = {
   hurt: Awaited<ReturnType<typeof actors>>["hurt"];
   reset: () => void;
   nextAttack: () => void;
-  busy: () => boolean;
-  facing: T.Vector3;
   stopFor: (name: string, index?: number) => number;
   b: T.Vector3;
   vfx: ReturnType<typeof havoc>;
@@ -61,7 +57,7 @@ export type CombatCtx = {
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across } = ctx;
+  const { S, boss, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, stopFor, b, vfx, across } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -77,8 +73,6 @@ export function combat(ctx: CombatCtx) {
     if (!S.life) return;
     // Hits still in flight when a sequence takes over do not land.
     if (boss.capturing() && !S.scripted) return;
-    // The fox's colossal set-piece: only a parried blow reaches her.
-    if (fox?.immune && type !== "parry") return;
     const crit = !type && Math.random() < 0.24;
     if(!S.scripted){power*=party.multiplier;party.reward()}
     let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? 1.42 : 1));
@@ -182,36 +176,6 @@ export function combat(ctx: CombatCtx) {
     } else warnLight.intensity = 0;
   }
 
-  // Damage to Rin from the fox's arena hazards (src/foxboss.ts): monoliths,
-  // erupting pillars, the void, the cataclysm wave. Same reaction as a strike.
-  function struck(amount: number, from: T.Vector3, heavy = false) {
-    if (S.invincible > 0 || !S.test || busy() || boss.won) return false;
-    S.hp = Math.max(0, S.hp - amount);
-    // A moment's grace so overlapping hazards do not stack on one stumble.
-    S.invincible = 0.4;
-    tmp.subVectors(from, pos).setY(0);
-    if (tmp.lengthSq() > 1e-4) {
-      facing.copy(tmp.normalize());
-      S.heading = Math.atan2(facing.x, facing.z);
-    }
-    if (squad.active === 1) party.hurt(heavy);
-    else begin("Hit_React");
-    S.buffered = null;
-    S.stop = Math.max(S.stop, heavy ? STOP_HEAVY : STOP_LIGHT);
-    screen(tmp.subVectors(pos, from).setY(0).normalize(), push);
-    jolt(heavy ? 0.8 : 0.55, push.x, push.y - 0.4);
-    hurt("#ff2236");
-    playSlot("sfx_player_hurt", heavy ? 0.86 : 1.0, heavy ? 1.08 : 0.92);
-    impact.copy(pos);
-    impact.y = 1;
-    fx.burst(impact, heavy ? 40 : 28, "#ff1218");
-    if (!S.hp) {
-      reset();
-      notice("Recovered");
-    }
-    return true;
-  }
-
   function parried() {
     nextAttack();
     S.charge = Math.min(100, S.charge + 46);
@@ -252,5 +216,5 @@ export function combat(ctx: CombatCtx) {
     vfx.shock(impact, 0.9, 0.4);
   }
 
-  return { hit, parried, struck, defend };
+  return { hit, parried, defend };
 }

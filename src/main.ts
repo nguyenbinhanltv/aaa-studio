@@ -114,33 +114,13 @@ async function start() {
   const jadeRig=await stringblade(scene,hero,model,blade,fabricGroup,clips,expression)
   const preWorld = new Set(scene.children);
   const environment = await world(scene, device, hero.position);
-  // The Torii arena's own objects: the fox's phase two hides them in its void.
+  // The Torii arena's own objects.
   const toriiStage = scene.children.filter((o) => !preWorld.has(o));
   const fx = effects(scene, hilt, tip);
   const vfx = havoc(scene);
   // Second boss for the debug panel's selector: Suhsin, the vermilion fox
   // (src/foxboss.ts). Without her assets the selector simply does nothing.
-  // Her phase-two set-piece reaches back into the fight through this host.
-  const fox = await foxBoss(scene, enemy, vfx, {
-    stage: toriiStage,
-    hurt: (amount, from, heavy) => struck(amount, from, heavy),
-    impact(frames, crimson) {
-      S.flash = frames;
-      S.flashKind = crimson ? 1 : 0;
-    },
-    jolt: (weight) => jolt(weight, 0, -1),
-    notice,
-    arm(p) {
-      S.attackTime = 0;
-      S.parry = p;
-    },
-    slow() {
-      S.slow = 0.55;
-      S.slowAge = 0;
-      dilate(0.5);
-      sound("slow");
-    },
-  }).catch((e) => {
+  const fox = await foxBoss(scene, enemy, vfx).catch((e) => {
     console.warn("Fox boss unavailable", e);
     return null;
   });
@@ -559,21 +539,6 @@ async function start() {
       reset();
     };
   if (fox && query.get("boss") === "fox") fox.select("fox");
-  // Fox debug: straight to the colossal set-piece (at half health) or to the
-  // lockdown duel and its nine-tailed spirit climax, with attacks on.
-  for (const el of document.querySelectorAll<HTMLElement>("[data-fox]"))
-    el.onclick = () => {
-      if (!fox || S.paused) return;
-      if (fox.selected !== "fox") fox.select("fox");
-      reset();
-      if (el.dataset.fox === "torii") return;
-      if (!S.test) toggleTest();
-      const islands=el.dataset.fox==="islands";
-      const kind = (islands?"chase":el.dataset.fox) as "chase" | "colossal" | "duel";
-      S.life = 100000 * (kind === "duel" ? 0.34 : 0.5);
-      fox.debug(kind, S.life / 100000, { hero: pos, body: hero });
-      if(islands)fox.chase.inspectIslands(pos);
-    };
   // ---- Anim Inspector ---------------------------------------------------------
   // Review Rin's animation in the live game: a close orbit camera, slow motion
   // and one-click previews of her clips and of scripted movement.
@@ -819,8 +784,8 @@ async function start() {
   }
   const push = { x: 0, y: 0 };
   const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
-  // hit, parried, struck, defend: src/combat.ts.
-  const { hit, parried, struck, defend } = combat({ S, boss, fox, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, busy, facing, stopFor, b, vfx, across });
+  // hit, parried, defend: src/combat.ts.
+  const { hit, parried, defend } = combat({ S, boss, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, stopFor, b, vfx, across });
   // Directional sparks and ink thrown along the blade's travel at `impact`.
   function spray(n: number, heavy = false) {
     a.copy(bladeDir);
@@ -883,7 +848,7 @@ async function start() {
       ? [...(kitMove.hits[event.i] ?? kitMove.hits[kitMove.hits.length - 1]), kitMove.range, kitMove.stops?.[event.i] ?? kitMove.stop]
       : damage[S.state];
     if (!move) return;
-    if ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) || fox?.window())
+    if (warning() && S.parry && S.attackTime >= 2.75 && distance() < 7)
       return parried();
     let [amount, guard, range, hold] = move;
     if (distance() > range) return;
@@ -1018,7 +983,7 @@ async function start() {
       spectre.fade.value = 0;
     }
   }
-  const { ability, melee, attempt } = skills({ S, warning, distance, fox, aim, begin, close, fx, pos, facing, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
+  const { ability, melee, attempt } = skills({ S, warning, distance, aim, begin, close, fx, pos, facing, phantom, right, spectre, a, vfx, kit, b, forward, dash, move, nextAttack, imprint, party, squad, parried });
   function step(dt: number) {
     const moving = move.lengthSq() > 0;
     S.spill = 0;
@@ -1036,8 +1001,7 @@ async function start() {
         move,
         keys.has("ShiftLeft") ||
           keys.has("ShiftRight") ||
-          demo?.kind === "sprint" ||
-          !!fox?.chasing,
+          demo?.kind === "sprint",
         walking && !keys.has("ShiftLeft") && !keys.has("ShiftRight"),
       );
       S.state = g.state;
@@ -1128,7 +1092,7 @@ async function start() {
       spin = S.duration ? twist(S.state, Math.min(1, S.elapsed / S.duration)) : 0;
       hero.rotation.y = base + spin;
     }
-    if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
+    if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 0.96)
       pos.copy(
         tmp
@@ -1258,8 +1222,6 @@ async function start() {
       yaw += turn(yaw, angle);
       if (S.locked) pitch = tall() ? 0.33 : 0.25;
     }
-    // The chase runs toward -z: keep the camera behind her.
-    if (fox?.chasing && !S.locked) yaw += turn(yaw, 0) * (1 - exp(-dt * 3));
     const az = azimuth.to(yaw, S.locked ? 15 : follow > 0 ? 9 : 39, dt),
       el = elevation.to(pitch, S.locked ? 12 : 39, dt);
     forward.set(-sin(az), 0, -cos(az));
@@ -1293,7 +1255,7 @@ async function start() {
     focus
       .set(
         followX.to(pos.x + (target.x - pos.x) * bias, 37, dt),
-        (squad.active === 0 ? chestAt.y + .06 : 1.32) + pb * 0.08 + squad.alt*.61 + (fox?.lift ?? 0),
+        (squad.active === 0 ? chestAt.y + .06 : 1.32) + pb * 0.08 + squad.alt*.61,
         followZ.to(pos.z + (target.z - pos.z) * bias, 37, dt),
       )
       .addScaledVector(right, shoulder.to(S.locked ? 0.55 : 1.01, 14, dt));
@@ -1374,8 +1336,7 @@ async function start() {
       camera.fov = cut.fov + fovKick.x;
     } else
       camera.fov = zoom.to(
-        // The fox's colossal set-piece opens the lens to keep her in frame.
-        gameView.fov + fovKick.x + (fox?.lens ?? 0),
+        gameView.fov + fovKick.x,
         36,
         dt,
       );
@@ -1476,8 +1437,6 @@ async function start() {
       .multiplyScalar(+keys.has("KeyW") - +keys.has("KeyS"))
       .addScaledVector(right, +keys.has("KeyD") - +keys.has("KeyA"))
       .normalize();
-    // The fox's chase intermission runs her up the bridge (src/foxchase.ts).
-    if (fox?.drive) move.copy(fox.drive);
     if (demo) script(dt);
     if (busy() || boss.won) move.set(0, 0, 0);
     // Nothing reaches Rin while a sequence has the controls.
@@ -1510,13 +1469,11 @@ async function start() {
         else S.dial.t += S.dial.every;
       }
     }
-    // The fox's colossal set-piece holds the clock; her lockdown speeds it up.
-    defend(busy() || boss.won || fox?.holding ? 0 : wdt * (fox?.tempo ?? 1));
+    defend(busy() || boss.won ? 0 : wdt);
     const sprinting =
       keys.has("ShiftLeft") ||
       keys.has("ShiftRight") ||
-      demo?.kind === "sprint" ||
-      !!fox?.chasing;
+      demo?.kind === "sprint";
     party.tick(dt, real, move, busy(), sprinting, walking && !sprinting);
     if (squad.active === 1 && !busy()) {
       speed = party.speed;
@@ -1524,7 +1481,7 @@ async function start() {
       S.duration = 0;
       S.heading = hero.rotation.y;
       wasBusy = true;
-      if (!fox?.chasing && pos.length() > 12.25) pos.setLength(12.25);
+      if (pos.length() > 12.25) pos.setLength(12.25);
       if (distance() < 1) pos.sub(target).setLength(1).add(target);
     } else step(dt);
     flush(real);
@@ -1555,12 +1512,8 @@ async function start() {
       flinch: S.flinch,
       hero: pos,
       capturing: busy(),
-      invincible: S.invincible > 0,
-      airborne: dodges.has(S.state) && S.duration > 0,
-      body: hero,
     });
-    const giant=fox?.stage==="colossal"
-    expression.advance(squad.active===1?dt:real,giant?fox!.colossal.position:target,giant?18:1.59,
+    expression.advance(squad.active===1?dt:real,target,1.59,
       S.life>0&&!boss.won&&!busy(),!!(squad.active===1?squad.move:S.duration>0))
     party.visual(dt, real, S.echoTime, display.reduceFlash);
     const activeTip=squad.active===1?jadeRig.tip:tip
@@ -1600,7 +1553,6 @@ async function start() {
       }
     }
     $("hud").classList.toggle("billows",party.ultimate)
-    const foxStage = fox?.selected === "fox" ? fox.stage : "off";
     // Close-ups get their own face and rim light, whatever the arena is doing.
     ;(squad.active===1?jadeRig.head:headBone).getWorldPosition(a);
     const frostLight = party.ultimate && !cut.active
@@ -1609,8 +1561,7 @@ async function start() {
       wdt,
       cut.domain,
       cut.active ? camera.position.distanceTo(chestAt) : eye.distanceTo(focus),
-      Math.max(boss.eclipse, fox?.eclipse ?? 0),
-      foxStage==="chase",fox?.chase.cool ?? 0,foxStage==="colossal"||foxStage==="lockdown",
+      boss.eclipse,
     );
     fx.update(dt,camera,false);
     vfx.update(dt);

@@ -39,30 +39,9 @@ async function open(url, width = 1366, height = 768) {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
   page.chunks = []
   page.on('request', (r) => { if (/\/studio-[^/]*\.(js|css)$/.test(r.url())) page.chunks.push(r.url()) })
-  await page.addInitScript(() => {
-    // What is drawn ahead while loading stays under the loading screen. The prompts let clicks through, so ask with them catching.
-    window.__peek = { drawn: 0, over: [] }
-    new MutationObserver((_, watch) => {
-      const load = document.getElementById('loading'), prompt = document.getElementById('foxPrompt')
-      if (!load || !prompt || prompt.style.visibility !== 'visible') return
-      watch.disconnect()
-      for (const n of [prompt, prompt.nextElementSibling]) {
-        if (getComputedStyle(n).visibility !== 'visible') continue
-        const r = n.getBoundingClientRect()
-        n.style.pointerEvents = 'auto'
-        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-        n.style.pointerEvents = 'none'
-        window.__peek.drawn++
-        if (!load.contains(top)) window.__peek.over.push(n.textContent)
-      }
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] })
-  })
   await page.goto(base + url)
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   if (url.startsWith('studio')) await page.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 30000 })
-  const peek = await page.evaluate(() => window.__peek)
-  assert(peek.drawn >= 2, 'the prompts are not drawn while loading: ' + url)
-  assert.deepEqual(peek.over, [], 'over the loading screen: ' + url)
   await page.waitForTimeout(1200)
   return page
 }

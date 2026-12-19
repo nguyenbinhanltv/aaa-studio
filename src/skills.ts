@@ -13,14 +13,12 @@ import { type effects } from "./fx";
 import { theme } from "./theme";
 import { cooldowns, notice, type Key } from "./ui";
 import { dilate, playSlot, sound } from "./sound";
-import { type foxBoss } from "./foxboss";
 
 /** What these functions use from main.ts start(), handed over once. */
 export type SkillsCtx = {
   S: FightState;
   warning: () => boolean;
   distance: () => number;
-  fox: Awaited<ReturnType<typeof foxBoss>> | null;
   aim: () => void;
   begin: (name: Pose, scale?: number) => void;
   close: (name: Pose, stop: number, most: number) => number;
@@ -49,7 +47,6 @@ export function skills(ctx: SkillsCtx) {
     S,
     warning,
     distance,
-    fox,
     aim,
     begin,
     close,
@@ -78,7 +75,7 @@ export function skills(ctx: SkillsCtx) {
     // Parry stays a literal timing test: only a live press (never a buffered one) counts.
     if (
       !buffered &&
-      ((warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) || !!fox?.window()) &&
+      warning() && S.parry && S.attackTime >= 2.75 && distance() < 7 &&
       S.state !== "Ultimate_Liberation" &&
       S.state !== "Hit_React"
     ) {
@@ -173,7 +170,7 @@ export function skills(ctx: SkillsCtx) {
       vfx.flare(a, VIOLET, 30);
     } else if (k === "Shift") {
       if (S.state === "Skill_Forte" && S.elapsed / S.duration < contactPhase(S.state)) return "busy";
-      const perfect = (warning() && S.attackTime > 2.78 && distance() < 7) || !!fox?.window();
+      const perfect = warning() && S.attackTime > 2.78 && distance() < 7;
       // Locked on she keeps her guard toward the construct and slips along the
       // input (a backstep without one); otherwise she turns and dashes.
       let kind: Pose = "Dodge_Forward";

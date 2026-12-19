@@ -43,13 +43,6 @@ export function vietnamese() {
   word("reset", "Đặt lại trận đấu");
   document.querySelector("#theme span")?.before("Bảng màu:");
   each("boss", { tacet: "Tacet Construct", fox: "Suhsin" });
-  each("fox", {
-    torii: ["Cổng Torii", "Pha 1: đánh ở đấu trường"],
-    chase: ["Cầu", "Rượt đuổi trên cầu"],
-    islands: ["Đảo bay", "Đu dây qua các đảo"],
-    colossal: ["Khổng lồ", "Dạng khổng lồ, còn nửa máu"],
-    duel: ["Đấu tay đôi", "Màn cuối, còn một phần ba máu"],
-  });
   live("mapBloom", { "Bloom on": "Bloom: bật", "Bloom off": "Bloom: tắt" });
   live("mapQuality", { Auto: "Độ nét: tự động", Full: "Độ nét: đầy đủ", "75%": "Độ nét: 75%" });
   document.getElementById("mapQuality")?.setAttribute("title", "Đổi độ phân giải khung hình");

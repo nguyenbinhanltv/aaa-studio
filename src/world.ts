@@ -233,26 +233,21 @@ export async function world(
     groundBlood = new T.Color(0x7c2a2c);
   // ult: Liberation's lighting domain, 0..1 for a moment. phase: the boss's
   // phase-two eclipse atmosphere, 0..1 and then there to stay.
-  const fill=new T.DirectionalLight(0xadcaff,.28);
+  const fill=new T.DirectionalLight(0xa9eaff,.24);
   fill.position.set(6,5,3);
   scene.add(fill,sun.target);
-  const frost=new T.Color(0xa9eaff), rose=new T.Color(0xffac96);
-  return (dt: number, ult: number, cameraDistance: number, phase = 0, chase=false, cool=0, abyss=false) => {
+  return (dt: number, ult: number, cameraDistance: number, phase = 0) => {
     clock.value += dt;
     eclipse.value = ult;
     phase2.value = phase;
     drift.value += dt * phase * 1.3;
     occlusion.value = cameraDistance - 0.21;
-    if (!chase&&!abyss) sway(dt);
-    // Keep the orthographic shadow frustum around the runner along the 147m route.
-    const z=chase?hero.z:0;
-    sun.position.z=z-24;sun.target.position.z=z;
-    fill.color.lerpColors(rose,frost,chase?cool:1);
-    fill.intensity=(chase?.83:abyss?.78:.24)*(1-ult*.78);
+    sway(dt);
+    sun.position.z=-24;sun.target.position.z=0;
+    fill.intensity=.24*(1-ult*.78);
     sun.color.lerpColors(sunDay, sunBlood, phase);
     ambient.color.lerpColors(skyDay, skyBlood, phase);
     ambient.groundColor.lerpColors(groundDay, groundBlood, phase);
-    if(chase){sun.color.lerp(frost,cool);ambient.color.lerp(frost,cool*.58)}
     sun.intensity = 3.05 - phase * 0.85 - ult * (2.67 - phase * 0.7);
     ambient.intensity = 1.23 - phase * 0.33 - ult * (0.69 - phase * 0.2);
     scene.environmentIntensity = 0.51 - phase * 0.13 - ult * 0.35;
