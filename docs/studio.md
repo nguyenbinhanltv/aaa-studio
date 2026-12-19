@@ -154,16 +154,17 @@ Công cụ đo, mỗi công cụ một mục ở hàng nút đầu ngăn. Kế h
 
 ## Charakuru (nhóm Công cụ, chỉ ở `npm run dev`)
 
-Charakuru 2.0.0 là app làm avatar VRM 1.0 từ một ảnh. Studio chỉ **khởi động và mở** app của kit, không sửa, không chép mã hay asset của kit (giấy phép của kit không cho "build vào sản phẩm khác"). Bản build và game ở `/` không có gì của Charakuru.
+Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakuru 2.0.0 (`/api`, `/__vrm`) và giao diện tiếng Việt ở `src/studio/vrm/`. Kit vẫn ở ngoài repo (`D:\METAGRIT\charakuru`); bản build công khai không mang API này.
 
-- **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "D:/charakuru-data", "port": 8766}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR`, `CHARAKURU_PORT` thắng file này. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
-- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; app của kit hiện bên phải cây, ngay từ cổng của nó (`http://127.0.0.1:8766/app/`).
-  - **▶ Khởi động** khi app chưa chạy: server dev chạy lệnh node server.mjs trong thư mục kit, như `npm start` của kit. Kit đã chạy sẵn (bằng `start-windows.cmd`) thì Studio dùng luôn. Cổng bận thì thử 9 cổng kế tiếp, như trình khởi động của kit.
-  - **↗ Mở tab riêng**, **📁 Thư mục dữ liệu**, **■ Dừng** (chỉ dừng app do Studio bật; tắt server dev cũng dừng nó).
-  - **✕**, **Esc** hoặc chọn mục khác: về sân khấu, khung Charakuru bị gỡ (kit tự lưu).
-- **Làm lời nhờ cho agent:** app copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit** (`D:\METAGRIT\charakuru`), không phải dự án này, rồi dán. Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig.
-- **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs` so từng file với RELEASE-MANIFEST.json (danh sách sha256) của kit. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`, nên hai file đó hiện là "missing".
-- Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs` kiểm rằng trang web khác mở trong trình duyệt không gọi được endpoint của Charakuru và ghi chú.
+- **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "C:/Users/PC/AppData/Roaming/Charakuru"}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này. Nếu thư mục `data` không có nhân vật, Studio dùng `%APPDATA%\Charakuru`. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
+- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; kệ nhân vật, khung xem VRM và các bước hiện bên phải cây.
+  - **Nhân vật mới**, đổi tên, nhân bản, xóa (vào `.trash` của kit).
+  - Ảnh nguồn, 8 ảnh, xuất VRM / `.charakit` khi đã có model.
+  - Nút nhờ việc copy lời nhờ vào clipboard. Mở phiên Claude hoặc Codex **trong thư mục kit**, dán lời nhờ. Lời nhờ ghi địa chỉ Studio (`http://127.0.0.1:<cổng Studio>`), không cần bật app riêng của kit.
+  - **Thư mục dữ liệu**, **✕**, **Esc** hoặc chọn mục khác: về sân khấu.
+- Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig. Không chạy Tripo khi chưa được duyệt.
+- **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs`. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`.
+- Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs`.
 
 ## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
 
