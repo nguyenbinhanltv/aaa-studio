@@ -1,19 +1,14 @@
 // Combat audio engine.
 //
-// Sound effects: always synthesized (sfxSynth.ts, in a worker while the game
-// loads). No sound-effect file is ever fetched.
-// Music: the files in public/assets/bgm, one per BGM slot. A slot with no file
-// falls back to a small synthesized loop.
-import { AVAILABLE_AUDIO_FILES } from 'virtual:combat-audio-files'
+// Sound effects only, always synthesized (sfxSynth.ts, in a worker while the
+// game loads). There is no music, and no audio file is ever fetched.
 import {
   ALL_COMBAT_AUDIO_SLOTS,
-  BGM_SLOTS,
   COMBAT_AUDIO_SLOTS,
   type AudioSlotSpec,
-  type BgmSlot,
   type SfxSlot,
 } from './combatAudioSlots'
-import { synthBgm, synthJobs, type SynthMsg } from './sfxSynth'
+import { synthJobs, type SynthMsg } from './sfxSynth'
 import type { Pcm } from './dsp'
 
 
@@ -29,16 +24,13 @@ const SILENT_VOICE: AudioVoiceHandle = { stop() {} }
 
 export type AudioMixState = {
   master: number
-  bgm: number
   sfx: number
   muted: boolean
 }
 
 export type AudioEngineStatus = {
-  /** Sound effects are always synthesized. 'Procedural + BGM' = music files from public/assets/bgm are playing. */
-  mode: 'Procedural' | 'Procedural + BGM'
-  activeBgm: BgmSlot | 'none'
-  localFileCount: number
+  /** Sound effects are always synthesized; there is no music. */
+  mode: 'Procedural'
   slotCount: number
   warmed: boolean
   /** Time the synthesis took, ms (in the worker unless it could not start). 0 until warmed. */
@@ -90,32 +82,10 @@ const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
   sfx_cutscene_whoosh: 2,
 }
 
-function choosePreferredUrls(urls: string[]): string[] {
-  if (!urls.length) return []
-  const probe = typeof document !== 'undefined' ? document.createElement('audio') : null
-  const rank = (url: string) => {
-    const lower = url.toLowerCase()
-    if (lower.endsWith('.ogg')) return probe?.canPlayType('audio/ogg; codecs="vorbis"') ? 0 : 3
-    if (lower.endsWith('.mp3')) return probe?.canPlayType('audio/mpeg') ? 1 : 4
-    if (lower.endsWith('.wav')) return 2
-    return 5
-  }
-  // Deduplicate identical variation stems across extensions, keeping the highest-ranked browser format.
-  const byStem = new Map<string, string>()
-  for (const url of urls) {
-    const stem = url.replace(/\.[^.]+$/, '')
-    const prev = byStem.get(stem)
-    if (!prev || rank(url) < rank(prev)) byStem.set(stem, url)
-  }
-  return [...byStem.values()]
-}
-
 export class CombatAudioEngine {
   private ctx: AudioContext | null = null
   private filter: BiquadFilterNode | null = null
   private masterGain: GainNode | null = null
-  private bgmBus: GainNode | null = null
-  private bgmDuck: GainNode | null = null
   private sfxBus: GainNode | null = null
   private loopBus: GainNode | null = null
   private reverb: ConvolverNode | null = null
@@ -125,19 +95,11 @@ export class CombatAudioEngine {
   private warmed = false
   private warming: Promise<void> | null = null
   private synthMs = 0
-  private mix: AudioMixState = { master: 0.85, bgm: 0.72, sfx: 0.92, muted: false }
+  private mix: AudioMixState = { master: 0.85, sfx: 0.92, muted: false }
   private listeners = new Set<(state: AudioMixState, status: AudioEngineStatus) => void>()
 
   private procBuffers = new Map<string, AudioBuffer[]>()
-  private localBuffers = new Map<string, AudioBuffer[]>()
   private extraBuffers = new Map<string, AudioBuffer>()
-  private localLoadStarted = false
-  private localFileCount = 0
-
-  private bgmGains = new Map<BgmSlot, GainNode>()
-  private bgmSources = new Map<BgmSlot, AudioBufferSourceNode>()
-  private bgmStarted = false
-  private activeBgm: BgmSlot | 'none' = 'none'
 
   private flightWindSrc: AudioBufferSourceNode | null = null
   private flightWindGain: GainNode | null = null
@@ -147,7 +109,6 @@ export class CombatAudioEngine {
   private activeVoices = new Map<string, ActiveVoice[]>()
   private lastVariant = new Map<string, number>()
   private lastTriggerMs = new Map<string, number>()
-  private duckReleaseAt = 0
 
   constructor() {
     this.loadPersistedMix()
@@ -160,7 +121,6 @@ export class CombatAudioEngine {
       if (!raw) return
       const parsed = JSON.parse(raw) as Partial<AudioMixState>
       if (typeof parsed.master === 'number') this.mix.master = Math.max(0, Math.min(1, parsed.master))
-      if (typeof parsed.bgm === 'number') this.mix.bgm = Math.max(0, Math.min(1, parsed.bgm))
       if (typeof parsed.sfx === 'number') this.mix.sfx = Math.max(0, Math.min(1, parsed.sfx))
       if (typeof parsed.muted === 'boolean') this.mix.muted = parsed.muted
     } catch {
@@ -210,12 +170,6 @@ export class CombatAudioEngine {
     filter.Q.value = 0.7
     filter.connect(glue)
 
-    const bgmBus = c.createGain()
-    bgmBus.gain.value = this.mix.bgm
-    const bgmDuck = c.createGain()
-    bgmDuck.gain.value = 1
-    bgmDuck.connect(bgmBus).connect(filter)
-
     const sfxBus = c.createGain()
     sfxBus.gain.value = this.mix.sfx
     sfxBus.connect(filter)
@@ -241,8 +195,6 @@ export class CombatAudioEngine {
     this.ctx = c
     this.masterGain = masterGain
     this.filter = filter
-    this.bgmBus = bgmBus
-    this.bgmDuck = bgmDuck
     this.sfxBus = sfxBus
     this.loopBus = loopBus
     return c
@@ -262,9 +214,7 @@ export class CombatAudioEngine {
 
   getStatus(): AudioEngineStatus {
     return {
-      mode: this.localFileCount > 0 ? 'Procedural + BGM' : 'Procedural',
-      activeBgm: this.activeBgm,
-      localFileCount: this.localFileCount,
+      mode: 'Procedural',
       slotCount: ALL_COMBAT_AUDIO_SLOTS.length,
       warmed: this.warmed,
       synthMs: this.synthMs,
@@ -272,15 +222,14 @@ export class CombatAudioEngine {
   }
 
   private applyBusGains() {
-    if (!this.ctx || !this.masterGain || !this.bgmBus || !this.sfxBus || !this.loopBus) return
+    if (!this.ctx || !this.masterGain || !this.sfxBus || !this.loopBus) return
     const t = this.ctx.currentTime
     this.masterGain.gain.setTargetAtTime(this.mix.muted ? 0 : this.mix.master * MASTER_HEADROOM, t, 0.02)
-    this.bgmBus.gain.setTargetAtTime(this.mix.bgm, t, 0.025)
     this.sfxBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
     this.loopBus.gain.setTargetAtTime(this.mix.sfx, t, 0.025)
   }
 
-  setVolume(bus: 'master' | 'bgm' | 'sfx', value: number) {
+  setVolume(bus: 'master' | 'sfx', value: number) {
     this.mix[bus] = Math.max(0, Math.min(1, value))
     if (bus === 'master' && this.mix.master > 0 && this.mix.muted) this.mix.muted = false
     this.applyBusGains()
@@ -305,7 +254,6 @@ export class CombatAudioEngine {
     const c = this.prepare()
     this.live = true
     if (c.state === 'suspended') void c.resume()
-    this.loadBgmFiles()
   }
 
   warm(): Promise<void> {
@@ -314,11 +262,7 @@ export class CombatAudioEngine {
 
   private async bake(): Promise<void> {
     this.prepare()
-    this.setupBgmNodes()
-    // Music decodes in the background; nothing waits for it.
-    this.loadBgmFiles()
-    const missing = BGM_SLOTS.filter((slot) => !AVAILABLE_AUDIO_FILES[slot]?.length)
-    await this.synthesize(missing)
+    await this.synthesize()
     this.warmed = true
     this.notify()
   }
@@ -334,26 +278,18 @@ export class CombatAudioEngine {
     if (m.kind === 'sfx') this.procBuffers.set(m.id, m.variants.map((p) => this.toBuffer(p)))
     else if (m.kind === 'extra') this.extraBuffers.set(m.id, this.toBuffer(m.pcm))
     else if (m.kind === 'ir') this.reverb!.buffer = this.toBuffer(m.pcm)
-    else if (m.kind === 'bgm') this.setProcBgm(m.id, m.data, m.sr)
     else this.synthMs = Math.round(m.ms)
   }
 
-  private setProcBgm(slot: BgmSlot, data: Float32Array, sr: number) {
-    const buf = this.ctx!.createBuffer(1, data.length, sr)
-    buf.getChannelData(0).set(data)
-    this.procBuffers.set(slot, [buf])
-    if (this.bgmStarted && !this.bgmSources.has(slot)) this.startBgmLoop(slot)
-  }
-
   /** Run the synthesis in a worker; if a worker cannot be started, do it here in small slices. */
-  private synthesize(bgm: BgmSlot[]): Promise<void> {
+  private synthesize(): Promise<void> {
     const sampleRate = this.ctx!.sampleRate
     return new Promise((resolve) => {
       let settled = false
       const inline = async () => {
         if (settled) return
         settled = true
-        for (const m of synthJobs(bgm, sampleRate)) {
+        for (const m of synthJobs(sampleRate)) {
           this.accept(m)
           await new Promise((r) => setTimeout(r, 0))
         }
@@ -374,120 +310,11 @@ export class CombatAudioEngine {
           worker.terminate()
           void inline()
         }
-        worker.postMessage({ bgm, sampleRate })
+        worker.postMessage({ sampleRate })
       } catch {
         void inline()
       }
     })
-  }
-
-  private setupBgmNodes() {
-    if (!this.ctx || !this.bgmDuck) return
-    for (const slot of BGM_SLOTS) {
-      if (this.bgmGains.has(slot)) continue
-      const g = this.ctx.createGain()
-      g.gain.value = 0
-      g.connect(this.bgmDuck)
-      this.bgmGains.set(slot, g)
-    }
-  }
-
-  private startBgmLoop(slot: BgmSlot) {
-    if (!this.ctx || !this.bgmGains.has(slot)) return
-    const existing = this.bgmSources.get(slot)
-    if (existing) return
-    const buf = this.localBuffers.get(slot)?.[0] ?? this.procBuffers.get(slot)?.[0]
-    if (!buf) return
-    const src = this.ctx.createBufferSource()
-    src.buffer = buf
-    src.loop = true
-    src.connect(this.bgmGains.get(slot)!)
-    src.start()
-    this.bgmSources.set(slot, src)
-  }
-
-  private replaceBgmBuffer(slot: BgmSlot, buf: AudioBuffer) {
-    if (!this.ctx || !this.bgmGains.has(slot)) return
-    const old = this.bgmSources.get(slot)
-    if (old) {
-      try {
-        old.stop()
-        old.disconnect()
-      } catch {
-        // Ignore already-stopped nodes.
-      }
-      this.bgmSources.delete(slot)
-    }
-    if (this.bgmStarted) {
-      const src = this.ctx.createBufferSource()
-      src.buffer = buf
-      src.loop = true
-      src.connect(this.bgmGains.get(slot)!)
-      src.start()
-      this.bgmSources.set(slot, src)
-    }
-  }
-
-  /** Decode the music files Vite found in public/assets/bgm. Sound-effect files are never loaded. */
-  private loadBgmFiles() {
-    if (this.localLoadStarted || !this.ctx) return
-    this.localLoadStarted = true
-    const c = this.ctx
-    for (const slot of BGM_SLOTS) {
-      const url = choosePreferredUrls(AVAILABLE_AUDIO_FILES[slot] ?? [])[0]
-      if (!url) continue
-      fetch(url)
-        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
-        .then((bytes) => c.decodeAudioData(bytes))
-        .then((buf) => {
-          this.localBuffers.set(slot, [buf])
-          this.replaceBgmBuffer(slot, buf)
-          this.localFileCount++
-          this.notify()
-        })
-        .catch(() => {
-          // The file is missing or will not decode: fall back to the synthesized loop.
-          if (!this.procBuffers.has(slot)) {
-            const { data, sr } = synthBgm(slot)
-            this.setProcBgm(slot, data, sr)
-          }
-        })
-    }
-  }
-
-  /** Cross-fade smoothly into one of the 4 BGM slots. */
-  setBgm(slot: BgmSlot, fadeSec = 0.35) {
-    if (!this.live || !this.ctx || !this.warmed) return
-    if (!this.bgmStarted) {
-      this.bgmStarted = true
-      for (const id of BGM_SLOTS) this.startBgmLoop(id)
-    }
-    if (this.activeBgm === slot) return
-    this.activeBgm = slot
-    const t = this.ctx.currentTime
-    const tau = Math.max(0.05, fadeSec)
-    for (const id of BGM_SLOTS) {
-      const g = this.bgmGains.get(id)
-      if (!g) continue
-      const target = id === slot ? COMBAT_AUDIO_SLOTS[id].gain : 0
-      g.gain.setTargetAtTime(target, t, tau)
-    }
-    this.notify()
-  }
-
-  /** Trigger sidechain BGM ducking for major impacts, parries, roars, and Liberations. */
-  duckBgm(duckDb: number, releaseSec = 0.34) {
-    if (!this.ctx || !this.bgmDuck || duckDb >= 0) return
-    const t = this.ctx.currentTime
-    const dip = Math.max(0.35, Math.min(1, 10 ** (duckDb / 20)))
-    const until = t + releaseSec
-    if (until < this.duckReleaseAt) return
-    this.duckReleaseAt = until
-    const g = this.bgmDuck.gain
-    g.cancelScheduledValues(t)
-    g.setValueAtTime(g.value, t)
-    g.linearRampToValueAtTime(dip, t + 0.015)
-    g.setTargetAtTime(1, t + 0.04, Math.max(0.08, releaseSec * 0.45))
   }
 
   private pickBuffer(slot: SfxSlot): AudioBuffer | null {
@@ -503,7 +330,7 @@ export class CombatAudioEngine {
     return pool[v]
   }
 
-  /** Play any typed combat SFX slot with anti-fatigue pitch/gain spread, cooldown, voice cap & ducking. */
+  /** Play any typed combat SFX slot with anti-fatigue pitch/gain spread, cooldown and voice cap. */
   play(slot: SfxSlot, rate = 1, gain = 1, opts?: { spread?: number; ignoreCooldown?: boolean }): AudioVoiceHandle {
     const spec: AudioSlotSpec | undefined = COMBAT_AUDIO_SLOTS[slot]
     if (!spec || !this.live || this.mix.muted || !this.ctx || !this.sfxBus) return SILENT_VOICE
@@ -527,10 +354,6 @@ export class CombatAudioEngine {
       0.001,
       gain * spec.gain * (1 + (Math.random() * 2 - 1) * spec.gainSpread),
     )
-
-    if (spec.duckDb) {
-      this.duckBgm(spec.duckDb, spec.duckReleaseSec ?? 0.34)
-    }
 
     return this.scheduleVoice(slot, buf, finalRate, finalGain, spec.maxVoices, spec.bus, REVERB[slot])
   }
@@ -556,7 +379,7 @@ export class CombatAudioEngine {
     rate: number,
     gain: number,
     maxVoices: number,
-    bus: 'bgm' | 'sfx' | 'loop',
+    bus: 'sfx' | 'loop',
     send: 0 | 1 | 2 | 3 = 0,
   ): AudioVoiceHandle {
     const c = this.ctx!

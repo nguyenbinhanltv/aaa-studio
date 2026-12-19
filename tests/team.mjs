@@ -152,9 +152,8 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('request', (r) => {
   const url = r.url()
-  // Sound effects are synthesized: the only audio files the game may fetch are the BGM tracks.
-  if (/\/audio\//i.test(url)) errors.push(url)
-  else if (/\.(ogg|mp3|wav)(\?|$)/i.test(url) && !/\/assets\/bgm\//i.test(url)) errors.push(url)
+  // Sound effects are synthesized and there is no music: the game may fetch no audio file at all.
+  if (/\/audio\//i.test(url) || /\.(ogg|mp3|wav)(\?|$)/i.test(url)) errors.push(url)
 })
 page.on('response', (r) => {
   if (r.status() >= 400) errors.push(r.url())
@@ -519,27 +518,19 @@ try {
     )
   }
 
-  // 3. Verify the 36-slot combat audio system (procedural SFX, file BGM) + HUD Audio Mix + Fox Boss (Phase 1 / Chase / Colossal / Victory) + Rin Golden Eclipse
+  // 3. Verify the 32-slot combat audio system (procedural SFX, no music) + HUD Audio Mix + Fox Boss (Chase / Colossal / Duel) + Rin Golden Eclipse
   await page.click('#audioMix summary')
   await page.evaluate(() => {
     window.__qingQA.setRate(1)
     window.__qingQA.audio.unlock()
   })
-  await page.waitForFunction(() => window.__qingQA.audio.getStatus().localFileCount >= 4, { timeout: 10000 })
+  await page.waitForFunction(() => window.__qingQA.audio.getStatus().warmed, { timeout: 10000 })
   const audioReport = await page.evaluate(async () => {
     const qa = window.__qingQA
     const slots = qa.audioSlots
-    const bgmSlots = slots.filter((id) => id.startsWith('bgm_'))
-    const sfxSlots = slots.filter((id) => !id.startsWith('bgm_'))
+    const sfxSlots = slots
 
-    // Exercise all 4 BGM cross-fades
-    const bgmVisited = []
-    for (const b of bgmSlots) {
-      qa.audio.setBgm(b, 0.12)
-      bgmVisited.push(qa.audio.getStatus().activeBgm)
-    }
-
-    // Exercise all 37 SFX slots including rapid voice-cap / cooldown stress test
+    // Exercise all 32 SFX slots including rapid voice-cap / cooldown stress test
     let played = 0
     for (const s of sfxSlots) {
       qa.audio.play(s, 1, 0.6, { ignoreCooldown: true })
@@ -555,13 +546,10 @@ try {
 
     // Test volume persistence & mute toggle via Audio Mix HUD controls
     const volMaster = document.getElementById('volMaster')
-    const volBgm = document.getElementById('volBgm')
     const volSfx = document.getElementById('volSfx')
     const muteBtn = document.getElementById('audioMuteBtn')
     volMaster.value = '65'
     volMaster.dispatchEvent(new Event('input'))
-    volBgm.value = '55'
-    volBgm.dispatchEvent(new Event('input'))
     volSfx.value = '80'
     volSfx.dispatchEvent(new Event('input'))
     muteBtn.click()
@@ -572,9 +560,7 @@ try {
 
     // Restore defaults
     qa.audio.setVolume('master', 0.85)
-    qa.audio.setVolume('bgm', 0.72)
     qa.audio.setVolume('sfx', 0.92)
-    qa.audio.setBgm('bgm_phase1_duel', 0.12)
 
     // Every SFX slot must be a synthesized stereo 48 kHz buffer with signal in it.
     const badSfx = sfxSlots.filter((id) => {
@@ -589,44 +575,34 @@ try {
     return {
       totalSlots: slots.length,
       badSfx,
-      bgmVisited,
       sfxPlayed: played,
       status: qa.audio.getStatus(),
       mutedState,
       unmutedState,
       persisted,
       metaText: document.getElementById('audioMeta')?.textContent || '',
+      hasMusicSlider: !!document.getElementById('volBgm'),
     }
   })
 
-  assert.equal(audioReport.totalSlots, 36, `Expected 36 combat audio slots, got ${audioReport.totalSlots}`)
+  assert.equal(audioReport.totalSlots, 32, `Expected 32 combat audio slots, got ${audioReport.totalSlots}`)
   assert.equal(audioReport.sfxPlayed, 32)
-  assert.deepEqual(audioReport.bgmVisited, [
-    'bgm_phase1_duel',
-    'bgm_chase_intermission',
-    'bgm_phase2_colossal',
-    'bgm_victory_ambient',
-  ])
   assert.equal(audioReport.status.warmed, true)
-  assert.equal(audioReport.status.mode, 'Procedural + BGM')
-  assert.equal(audioReport.status.localFileCount, 4)
+  assert.equal(audioReport.status.mode, 'Procedural')
+  assert.equal(audioReport.hasMusicSlider, false)
   assert.deepEqual(audioReport.badSfx, [], `SFX slots without a valid synthesized buffer: ${audioReport.badSfx}`)
   assert.equal(audioReport.mutedState.muted, true)
   assert.equal(audioReport.unmutedState.muted, false)
   assert.equal(Math.round(audioReport.persisted.master * 100), 65)
-  assert.equal(Math.round(audioReport.persisted.bgm * 100), 55)
+  assert.equal('bgm' in audioReport.persisted, false)
   assert.equal(Math.round(audioReport.persisted.sfx * 100), 80)
 
   // Live check: Fox Boss Chase -> Colossal -> Crimson Duel & Rin Golden Eclipse
   await page.click('[data-fox="chase"]')
   await wait(240)
-  const chaseBgm = await page.evaluate(() => window.__qingQA.audio.getStatus().activeBgm)
-  assert.equal(chaseBgm, 'bgm_chase_intermission', `Expected Chase BGM, got ${chaseBgm}`)
 
   await page.click('[data-fox="colossal"]')
   await wait(240)
-  const colossalBgm = await page.evaluate(() => window.__qingQA.audio.getStatus().activeBgm)
-  assert.equal(colossalBgm, 'bgm_phase2_colossal', `Expected Colossal BGM, got ${colossalBgm}`)
 
   await page.click('[data-fox="duel"]')
   await wait(200)
@@ -641,17 +617,15 @@ try {
   assert.match(rinTake, /^(R|Held_Burst)$/)
 
   await shot('audiomix')
-  console.log('36-slot combat audio (procedural SFX, file BGM) + Fox (Chase/Colossal/Duel) + Rin Golden Eclipse verified:', {
+  console.log('32-slot combat audio (procedural SFX, no music) + Fox (Chase/Colossal/Duel) + Rin Golden Eclipse verified:', {
     slots: audioReport.totalSlots,
     mode: audioReport.status.mode,
     metaText: audioReport.metaText,
-    chaseBgm,
-    colossalBgm,
     rinTake,
   })
 
   assert.deepEqual(errors, [])
-  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), 36 audio slots, and both swap directions passed with zero browser errors.')
+  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), 32 audio slots, and both swap directions passed with zero browser errors.')
 } catch (e) {
   console.log(errors, await data().catch(() => null))
   throw e

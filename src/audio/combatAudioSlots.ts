@@ -1,9 +1,3 @@
-export type BgmSlot =
-  | 'bgm_phase1_duel'
-  | 'bgm_chase_intermission'
-  | 'bgm_phase2_colossal'
-  | 'bgm_victory_ambient'
-
 export type CoreCombatSlot =
   | 'sfx_dodge_whoosh'
   | 'sfx_perfect_dodge_slowmo'
@@ -45,10 +39,10 @@ export type BossEnvUiSlot =
   | 'sfx_cutscene_whoosh'
 
 export type SfxSlot = CoreCombatSlot | RinKitSlot | QingxiaoKitSlot | BossEnvUiSlot
-export type CombatAudioSlot = BgmSlot | SfxSlot
+export type CombatAudioSlot = SfxSlot
 
-export type AudioCategory = 'bgm' | 'core' | 'rin' | 'qingxiao' | 'boss_env_ui'
-export type AudioBusName = 'bgm' | 'sfx' | 'loop'
+export type AudioCategory = 'core' | 'rin' | 'qingxiao' | 'boss_env_ui'
+export type AudioBusName = 'sfx' | 'loop'
 
 export interface AudioSlotSpec {
   readonly id: CombatAudioSlot
@@ -65,65 +59,8 @@ export interface AudioSlotSpec {
   readonly loop?: boolean
 }
 
-export const BGM_SLOTS: readonly BgmSlot[] = [
-  'bgm_phase1_duel',
-  'bgm_chase_intermission',
-  'bgm_phase2_colossal',
-  'bgm_victory_ambient',
-] as const
-
 export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>> = {
-  // ---- 1. BGM (4 looping tracks; the only slots that play audio files)
-  bgm_phase1_duel: {
-    id: 'bgm_phase1_duel',
-    category: 'bgm',
-    bus: 'bgm',
-    gain: 0.48,
-    pitchSpread: 0,
-    gainSpread: 0,
-    variants: 1,
-    maxVoices: 1,
-    cooldownMs: 0,
-    loop: true,
-  },
-  bgm_chase_intermission: {
-    id: 'bgm_chase_intermission',
-    category: 'bgm',
-    bus: 'bgm',
-    gain: 0.50,
-    pitchSpread: 0,
-    gainSpread: 0,
-    variants: 1,
-    maxVoices: 1,
-    cooldownMs: 0,
-    loop: true,
-  },
-  bgm_phase2_colossal: {
-    id: 'bgm_phase2_colossal',
-    category: 'bgm',
-    bus: 'bgm',
-    gain: 0.52,
-    pitchSpread: 0,
-    gainSpread: 0,
-    variants: 1,
-    maxVoices: 1,
-    cooldownMs: 0,
-    loop: true,
-  },
-  bgm_victory_ambient: {
-    id: 'bgm_victory_ambient',
-    category: 'bgm',
-    bus: 'bgm',
-    gain: 0.44,
-    pitchSpread: 0,
-    gainSpread: 0,
-    variants: 1,
-    maxVoices: 1,
-    cooldownMs: 0,
-    loop: true,
-  },
-
-  // ---- 2. Core Combat & Defense (9 SFX)
+  // ---- 1. Core Combat & Defense (9 SFX)
   sfx_dodge_whoosh: {
     id: 'sfx_dodge_whoosh',
     category: 'core',
@@ -236,7 +173,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     duckReleaseSec: 0.26,
   },
 
-  // Golden Eclipse attacks and shared impact cues
+  // ---- 2. Rin: Golden Eclipse attacks and shared impact cues (4 SFX)
   sfx_rin_slash_light: {
     id: 'sfx_rin_slash_light',
     category: 'rin',
@@ -284,7 +221,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     duckReleaseSec: 0.48,
   },
 
-  // ---- 4. Qingxiao Xianxia / Guqin Kit (8 SFX)
+  // ---- 3. Qingxiao Xianxia / Guqin Kit (8 SFX)
   sfx_qing_sheathe_draw: {
     id: 'sfx_qing_sheathe_draw',
     category: 'qingxiao',
@@ -381,7 +318,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     duckReleaseSec: 0.48,
   },
 
-  // ---- 5. Suhsin Fox Boss, Environment & UI (11 SFX)
+  // ---- 4. Suhsin Fox Boss, Environment & UI (11 SFX)
   sfx_boss_telegraph_parry: {
     id: 'sfx_boss_telegraph_parry',
     category: 'boss_env_ui',

@@ -1,6 +1,6 @@
 // Runtime check of the audio engine in a real (headless, muted) Chrome:
-// the synthesis worker starts, how long it takes, no sound-effect file is
-// fetched, and a played sound reaches both the master bus and the reverb.
+// the synthesis worker starts, how long it takes, no audio file at all is
+// fetched (there is no music), and a played sound reaches both the master bus and the reverb.
 //
 //   node tools/audio/check-runtime.mjs [distDir]      (default: dist)
 import { chromium } from 'playwright-core'
@@ -65,7 +65,7 @@ await server.close()
 console.log({ outDir, readyMs, workers: workers.map((u) => u.split('/').pop()), audioFiles, ...report })
 assert.deepEqual(errors, [])
 assert(workers.some((u) => /sfxSynth\.worker/.test(u)), 'the synthesis worker did not start')
-assert(audioFiles.every((p) => p.startsWith('/assets/bgm/')), 'a non-BGM audio file was fetched: ' + audioFiles)
+assert.equal(audioFiles.length, 0, 'an audio file was fetched: ' + audioFiles)
 assert.equal(report.state, 'running')
 assert(report.ir > 1, 'reverb impulse response missing')
 for (const [id, v] of Object.entries(report.slots)) assert(v.master > 0.002, `${id} did not reach the master bus`)

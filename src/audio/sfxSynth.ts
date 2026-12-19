@@ -9,7 +9,6 @@
 // Pure functions of (slot, variant): see dsp.ts for where this runs.
 import {
   COMBAT_AUDIO_SLOTS,
-  type BgmSlot,
   type SfxSlot,
 } from './combatAudioSlots'
 import {
@@ -1127,82 +1126,6 @@ export function synthExtra(name: ExtraSound): Pcm {
   )
 }
 
-// ---------------------------------------------------------------- fallback music
-// Only used for a BGM slot that has no file in public/assets/bgm (or whose file
-// failed to decode). Mono, 24 kHz: a placeholder, not a soundtrack.
-export function synthBgm(slot: BgmSlot): { data: Float32Array; sr: number } {
-  const sr = 24000
-  const bpm = {
-    bgm_phase1_duel: 96,
-    bgm_chase_intermission: 134,
-    bgm_phase2_colossal: 152,
-    bgm_victory_ambient: 72,
-  }[slot]
-  const beat = 60 / bpm
-  const totalBeats = slot === 'bgm_victory_ambient' ? 24 : 32
-  const len = Math.round(sr * beat * totalBeats)
-  const data = new Float32Array(len)
-  const scale = [0, 2, 5, 7, 9, 12, 14, 17]
-  const melody = [0, 2, 3, 5, 4, 2, 1, 3, 0, 1, 2, 6, 5, 3, 2, 1]
-  const vicMelody = [0, 4, 5, 2, 3, 5, 7, 4, 2, 0, 3, 4]
-  const rng = makeRng(
-    slot === 'bgm_phase1_duel' ? 101 : slot === 'bgm_chase_intermission' ? 202 : slot === 'bgm_phase2_colossal' ? 303 : 404,
-  )
-  let noise = 0
-  let air = 0
-  for (let i = 0; i < len; i++) {
-    const t = i / sr
-    const b = t / beat
-    const k = Math.floor(b)
-    const u = (b - k) * beat
-    const r = rng()
-    noise = noise * 0.93 + 0.07 * r
-    air = air * 0.97 + 0.03 * r
-    let v = 0
-    if (slot === 'bgm_victory_ambient') {
-      const mIdx = Math.floor(b * 0.5) % vicMelody.length
-      const u2 = (b * 0.5 - Math.floor(b * 0.5)) * beat * 2
-      const hz = 220 * 2 ** (scale[vicMelody[mIdx]] / 12)
-      const ph = TAU * hz * u2
-      const chime =
-        (Math.sin(ph) * 0.55 + Math.sin(ph * 2.0) * 0.25 + Math.sin(ph * 3.01) * 0.12) *
-        Math.exp(-u2 * 2.4) *
-        Math.min(1, u2 * 140)
-      const pad =
-        (Math.sin(TAU * 110 * t) * 0.36 +
-          Math.sin(TAU * 165 * t + 0.4) * 0.28 +
-          Math.sin(TAU * 220 * t + 1.1) * 0.18 +
-          Math.sin(TAU * 329.6 * t + 0.2) * 0.1) *
-        (0.55 + 0.45 * Math.sin(TAU * (t / (beat * 12))))
-      v = pad * 0.34 + chime * 0.24 + air * 0.12
-    } else {
-      const pitch = 110 * 2 ** (scale[melody[(k + (k >= 16 ? 3 : 0)) % 16]] / 12)
-      const phase = TAU * pitch * u
-      const pluck =
-        Math.sin(phase + 2.5 * Math.sin(phase * 2.01) * Math.exp(-u * 18)) *
-        Math.exp(-u * 6.8) *
-        Math.min(1, u * 300)
-      const drum = Math.sin(TAU * (48 * u + 2.2 * (1 - Math.exp(-u * 34)))) * Math.exp(-u * 16)
-      const sub = Math.sin(TAU * 55 * t) * (0.46 - 0.4 * Math.cos((b * Math.PI) / 2))
-      const bow =
-        Math.sin(phase * 2 + 0.42 * Math.sin(phase * 4) + 0.16 * Math.sin(t * 28)) *
-        Math.sin(Math.PI * (b - k))
-      const rush = noise * (0.18 + 0.38 * Math.sin((Math.PI * b) / 4) ** 2)
-      if (slot === 'bgm_phase1_duel') {
-        v = 0.31 * pluck + 0.22 * drum * (k % 2 ? 0.35 : 1) + 0.12 * sub + 0.06 * air
-      } else if (slot === 'bgm_chase_intermission') {
-        const snare = k % 2 === 1 ? noise * Math.exp(-u * 26) * 0.32 : 0
-        v = 0.26 * pluck + 0.32 * drum + snare + rush * 0.85 + 0.11 * bow
-      } else {
-        const ominous = Math.sin(TAU * 36.7 * t) * (0.35 + 0.25 * Math.sin(t * 1.4))
-        v = 0.28 * bow + 0.3 * sub + 0.24 * ominous + 0.33 * drum + 0.11 * pluck
-      }
-    }
-    data[i] = v * Math.min(1, i / 280, (len - i) / 280)
-  }
-  return { data, sr }
-}
-
 // ---------------------------------------------------------------- job stream
 // The worker and the main-thread fallback both walk this list, one message per
 // sound, so buffers reach the engine as they are finished.
@@ -1210,15 +1133,11 @@ export type SynthMsg =
   | { kind: 'sfx'; id: SfxSlot; variants: Pcm[] }
   | { kind: 'extra'; id: ExtraSound; pcm: Pcm }
   | { kind: 'ir'; pcm: Pcm }
-  | { kind: 'bgm'; id: BgmSlot; data: Float32Array; sr: number }
   | { kind: 'done'; ms: number }
 
-export const SFX_SLOTS = (Object.keys(COMBAT_AUDIO_SLOTS) as (BgmSlot | SfxSlot)[]).filter(
-  (id): id is SfxSlot => COMBAT_AUDIO_SLOTS[id].category !== 'bgm',
-)
+export const SFX_SLOTS = Object.keys(COMBAT_AUDIO_SLOTS) as SfxSlot[]
 
 export function* synthJobs(
-  bgm: readonly BgmSlot[],
   contextRate: number,
   now: () => number = Date.now,
 ): Generator<SynthMsg> {
@@ -1231,7 +1150,6 @@ export function* synthJobs(
     yield { kind: 'sfx', id, variants }
   }
   yield { kind: 'extra', id: 'rise', pcm: synthExtra('rise') }
-  for (const id of bgm) yield { kind: 'bgm', id, ...synthBgm(id) }
   yield { kind: 'done', ms: now() - t0 }
 }
 
@@ -1239,6 +1157,5 @@ export function transferables(m: SynthMsg): ArrayBuffer[] {
   const of = (p: Pcm) => [p.l.buffer as ArrayBuffer, p.r.buffer as ArrayBuffer]
   if (m.kind === 'sfx') return m.variants.flatMap(of)
   if (m.kind === 'extra' || m.kind === 'ir') return of(m.pcm)
-  if (m.kind === 'bgm') return [m.data.buffer as ArrayBuffer]
   return []
 }

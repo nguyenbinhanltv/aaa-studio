@@ -57,7 +57,6 @@ export function vietnamese() {
   if (mix) mix.textContent = "Âm lượng";
   for (const [id, text] of [
     ["volMaster", "Tổng"],
-    ["volBgm", "Nhạc nền"],
     ["volSfx", "Hiệu ứng"],
   ]) {
     const l = document.querySelector(`label[for="${id}"]`);

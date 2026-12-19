@@ -18,7 +18,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
-Also included are the flipbooks in `public/assets/vfx/` (lossless WebP; their PNG sources are in `assets/raw/vfx/`, outside git and the build) and four music tracks in `public/assets/bgm/`.
+Also included are the flipbooks in `public/assets/vfx/` (lossless WebP; their PNG sources are in `assets/raw/vfx/`, outside git and the build). There is no music and no audio file: every sound effect is synthesized in code (see [audio.md](audio.md)).
 
 ## Models not in git
 

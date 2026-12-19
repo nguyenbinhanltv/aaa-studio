@@ -46,7 +46,6 @@ import {
   playSlot,
   quiet,
   sound,
-  soundtrack,
   unlock,
 } from "./sound";
 
@@ -745,10 +744,8 @@ async function start() {
   const blurAtScreen = new V();
   // Audio Mix HUD sliders + dirty-checked status badge (persisted via localStorage).
   const volMaster = $("volMaster") as HTMLInputElement;
-  const volBgm = $("volBgm") as HTMLInputElement;
   const volSfx = $("volSfx") as HTMLInputElement;
   const volMasterVal = $("volMasterVal");
-  const volBgmVal = $("volBgmVal");
   const volSfxVal = $("volSfxVal");
   const audioMuteBtn = $("audioMuteBtn");
   const audioMeta = $("audioMeta");
@@ -756,24 +753,19 @@ async function start() {
   let lastAudioMuted = !muted;
   combatAudio.subscribe((st, info) => {
     const mPct = Math.round(st.master * 100);
-    const bPct = Math.round(st.bgm * 100);
     const sPct = Math.round(st.sfx * 100);
     if (volMaster.value !== String(mPct)) volMaster.value = String(mPct);
-    if (volBgm.value !== String(bPct)) volBgm.value = String(bPct);
     if (volSfx.value !== String(sPct)) volSfx.value = String(sPct);
     const mTxt = mPct + "%";
-    const bTxt = bPct + "%";
     const sTxt = sPct + "%";
     if (volMasterVal.textContent !== mTxt) volMasterVal.textContent = mTxt;
-    if (volBgmVal.textContent !== bTxt) volBgmVal.textContent = bTxt;
     if (volSfxVal.textContent !== sTxt) volSfxVal.textContent = sTxt;
     if (lastAudioMuted !== st.muted) {
       lastAudioMuted = st.muted;
       speaker(st.muted);
       audioMuteBtn.textContent = st.muted ? "Unmute Audio" : "Mute Audio";
     }
-    const bgmTag = info.activeBgm === "none" ? "idle" : info.activeBgm.replace("bgm_", "");
-    const summary = `${info.mode}${info.localFileCount ? ` (${info.localFileCount} files)` : ""} · ${info.slotCount} slots · ${bgmTag}`;
+    const summary = `${info.mode} · ${info.slotCount} slots`;
     if (summary !== lastAudioSummary) {
       lastAudioSummary = summary;
       audioMeta.textContent = summary;
@@ -782,10 +774,6 @@ async function start() {
   volMaster.oninput = () => {
     unlock();
     combatAudio.setVolume("master", Number(volMaster.value) / 100);
-  };
-  volBgm.oninput = () => {
-    unlock();
-    combatAudio.setVolume("bgm", Number(volBgm.value) / 100);
   };
   volSfx.oninput = () => {
     unlock();
@@ -1652,21 +1640,6 @@ async function start() {
     }
     $("hud").classList.toggle("billows",party.ultimate)
     const foxStage = fox?.selected === "fox" ? fox.stage : "off";
-    const bgmStage =
-      boss.won || boss.current() === "victory"
-        ? 3
-        : fox?.selected === "fox"
-          ? foxStage === "colossal" || foxStage === "lockdown"
-            ? 2
-            : foxStage === "chase"
-              ? 1
-              : 0
-          : boss.current() === "phase2"
-            ? 1
-            : boss.phase === 2
-              ? 2
-              : 0;
-    soundtrack(bgmStage);
     // Close-ups get their own face and rim light, whatever the arena is doing.
     ;(squad.active===1?jadeRig.head:headBone).getWorldPosition(a);
     const frostLight = party.ultimate && !cut.active
