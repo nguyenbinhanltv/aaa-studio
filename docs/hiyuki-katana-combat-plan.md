@@ -1,6 +1,8 @@
 # Hiyuki · Bộ kiếm chiến đấu
 
-**Kế hoạch v2 · bước 08 · chờ duyệt** | Studio, rig HIYUKI hiện tại | 16 clip đề xuất, 4 đợt | 60 Hz
+**Kế hoạch v2 · đã duyệt và dựng bản độc lập** | Rig HIYUKI hiện tại | 16 clip, 4 đợt | 60 Hz
+
+Xem [hướng dẫn và kết quả tự kiểm](../tools/hiyuki-combat/README.md). Bản dựng nằm trong `work/hiyuki-combat/`. Các mục dưới đây giữ nguyên giả thuyết và tiêu chí lúc lập kế hoạch.
 
 **Nên bắt đầu bằng một nhát quét có thể dừng giữa chuỗi.** Ở Preview, lưỡi kiếm đổi phía rất nhanh nhưng người xem vẫn nhận ra hướng vì nhân vật giữ thế sau nhát cắt. V3 cho thấy từ thế đó có thể đảo kiếm ngay mà chân trước vẫn đang chịu lực. Kết hợp hai ý này cho A1. Khi bấm tiếp, Hiyuki đánh trả theo đường chéo lên. Khi thả, cô vẫn hoàn tất động tác và về thủ. Đây là phép thử quan trọng nhất của bộ mới.
 
@@ -201,4 +203,4 @@ Lấy gốc, giữa và mũi sau khi giải tư thế và cập nhật ma trận
 - Khi tới xuất và phát thử (19–21), mở lại GLB độc lập, so với bản dựng nguồn ở cùng khung, giữ nguyên tên xương và socket. Xuất bảng sự kiện, quỹ đạo và báo cáo kèm video. Thử 30/60/120 Hz, so số lần trúng và sai số thời gian, đo thời gian khung với mục tiêu 60–120 FPS. Đo tải khi mở Hiyuki, tránh buộc các đòn cơ bản tải thêm sân, âm thanh hoặc toàn bộ hiệu ứng của chiêu dài.
 - Chỉ tích hợp Studio sau duyệt riêng. Thử lại tất cả bài cũ, chuyển avatar và bật/tắt tại chỗ. Không ghi public hoặc build dist trong giai đoạn lập kế hoạch.
 
-**Quyết định đang chờ** · Duyệt danh sách v2 và chọn HYK_A1 làm bài thử đầu tiên. Bước kế là chốt bảng nhịp A1 với khoảng cách, tư thế hai bên và cách thử hụt. Chưa dựng clip, chưa kiểm chứng độ vươn hoặc tiếp xúc trên rig.
+**Kết quả sau duyệt** · HYK_A1 chạm bia ở f16 tại 1,25 m, nối A2 ở f24 hoặc về thủ ở f42. Đã dựng đủ bốn đợt, kiểm tra trên GLB nạp lại và xuất tám bài phối hợp trong bản xem độc lập. Bia sử dụng phản ứng mô phỏng. Tích hợp vào Studio vẫn là bước riêng.
