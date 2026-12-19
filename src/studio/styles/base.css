@@ -8,6 +8,11 @@
   line-height: var(--st-leading-sm);
   color: var(--foreground);
 }
+/* Every Studio layer is fixed, so the body (overflow: hidden, src/style.css) had no height, and axe-core took
+   all of it as clipped away and checked nothing. A full-height body changes nothing on screen. */
+body {
+  min-height: 100vh;
+}
 #studio :is(code, kbd, samp, .st-code) {
   font-family: var(--st-mono);
 }

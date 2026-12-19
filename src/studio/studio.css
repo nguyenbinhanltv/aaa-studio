@@ -42,6 +42,7 @@ html.studio-shell #hud aside button:hover {
 #studio {
   position: fixed;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
   color: var(--foreground);
   text-shadow: none;
@@ -180,6 +181,14 @@ html.studio-shell #hud aside button:hover {
 #studio [hidden] {
   display: none !important;
 }
+/* The game styles every <small> as a gold, spaced caption: not in the Studio. */
+#studio small,
+.st-note small {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  font-weight: 400;
+  letter-spacing: normal;
+}
 #studio .st-body section {
   display: flex;
   flex-direction: column;
@@ -261,8 +270,13 @@ html.studio-shell #hud aside button:hover {
 #studio .st-body input[type="range"] {
   accent-color: var(--st-highlight);
 }
+/* The game's palette mark (◇) said the colour by its own colour; the button's name says it here. */
 #studio #theme b {
-  color: var(--foreground);
+  display: none;
+}
+#studio #audioMix .mix-row {
+  height: auto;
+  min-height: var(--st-control-sm);
 }
 #studio :is(#test, #inspect) i {
   background: var(--st-surface-2);
@@ -746,6 +760,13 @@ html.studio-shell #hud aside button:hover {
   }
   #studio .st-timeline .st-track {
     min-width: 70px;
+  }
+  /* The icons are a little wider than the old glyphs: the bar still fits at 1024 px. */
+  #studio .st-timeline button {
+    padding-inline: 6px;
+  }
+  #studio .st-bar {
+    padding-right: 4px;
   }
 }
 /* Where the tree needs the whole height, the guide (?) says how to turn and zoom. */

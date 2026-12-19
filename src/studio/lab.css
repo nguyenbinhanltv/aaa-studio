@@ -23,7 +23,7 @@
 }
 #studio .lab-table th,
 #studio .lab-table td {
-  padding: 3px 4px;
+  padding: 4px;
   border-bottom: 1px solid var(--border);
   text-align: right;
   white-space: nowrap;
