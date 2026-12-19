@@ -17,7 +17,7 @@ const row = (id: string, range: string, title: string, topics: string, loop: str
 export const ROOMS: RoomInfo[] = [
   row("eclipse", "LAB", "Nhật thực", "duel, vòng phép, chiêu cuối", "V2", true),
   row("arts", "ART", "Lục thức", "bộ chiêu, elemental, vfx", "V7", true),
-  row("brush", "05–08", "Nét chém", "cọ, flipbook, slash, impact", "V7"),
+  row("brush", "05–08", "Nét chém", "cọ, flipbook, slash, impact", "V7", true),
   row("tempest", "09–13", "Thiên Lôi", "dòng hạt, sét, khúc xạ", "V7"),
   row("bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá", "V7"),
   row("moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ", "V8"),
@@ -34,6 +34,8 @@ export async function room(id: string): Promise<() => LabHost> {
       return (await import("./rooms/eclipse")).eclipseRoom;
     case "arts":
       return (await import("./rooms/arts")).artsRoom;
+    case "brush":
+      return (await import("./rooms/brush")).brushRoom;
     // The 98 reference effects (V3): not a library room, the reference shelf.
     case "vendor":
       return (await import("./library")).vendorRoom;

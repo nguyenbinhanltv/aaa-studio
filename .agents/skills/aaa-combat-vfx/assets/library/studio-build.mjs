@@ -15,7 +15,6 @@ export const tabs = [
   ["moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ"],
   ["bloom", "14–20", "Tứ Linh", "nguyên tố, hào quang, vỡ đá"],
   ["tempest", "09–13", "Thiên Lôi", "dòng hạt, sét, khúc xạ"],
-  ["brush", "05–08", "Nét chém", "cọ, flipbook, slash, impact"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),

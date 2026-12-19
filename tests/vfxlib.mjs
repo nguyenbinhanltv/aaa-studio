@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -138,6 +138,66 @@ for (const [id, [name, color, contact, duration, initial]] of Object.entries(spe
 assert.throws(() => cast('cut', tex).seek(NaN), /Invalid cast seek/)
 tex.dispose()
 
-// duel.mjs and eclipse-fx.mjs draw canvas textures: they need a browser (tests/studio-vfx.mjs, part room). The rooms
-// of V7 are checked there too, one part each.
+// ---- Nét chém (V7): four inks; the swing is a pure function of its milliseconds (contact at 300, a cancel holds at 210)
+const { brushes, paintBrush, paintAtlas } = await load('brushes')
+assert.deepEqual(brushes, ['silk', 'quill', 'flame', 'shard'])
+assert.throws(() => paintBrush('ink'), /Unknown brush/)
+assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
+{
+  const { swing } = await load('brush-fx')
+  const maps = Object.fromEntries([...brushes, 'cuts', 'rings'].map((n) => [n, new T.Texture()]))
+  const s = swing({ maps })
+  const [main, echo1, echo2, cuts, rings, sparks] = s.group.children
+  const u = (o) => o.material.uniforms
+  const hit = { confirmed: true }
+  const pose = () => [...s.group.children.flatMap((o) => [+o.visible, ...Object.values(o.material.uniforms ?? {}).map((x) => (typeof x.value === 'number' ? x.value : 0))]), ...sparks.instanceMatrix.array]
+  const struck = s.seek(382, hit)
+  assert.deepEqual([struck.hit, struck.frame], [true, 2])
+  assert(cuts.visible && rings.visible && sparks.visible && main.visible && echo1.visible && echo2.visible, 'a hit at 382 ms shows every part')
+  assert.equal(u(cuts).frame.value, 2)
+  const first = pose()
+  // The eight drawings, at the lab's moments and at the room's frames (60 a second); nothing after the eighth.
+  for (let i = 0; i < 8; i++) {
+    assert.equal(s.seek(301 + (i * 1000) / 30, hit).frame, i, 'drawing ' + i + ' at the lab moment')
+    assert.equal(s.seek(((19 + 2 * i) / 60) * 1000, hit).frame, i, 'drawing ' + i + ' at the room frame')
+  }
+  assert.equal(s.seek(300 + 8 * 34, hit).frame, -1)
+  assert(!cuts.visible && !rings.visible)
+  // A miss: the swing, no impact. A cancel: held at 210 ms and gone by 280.
+  const miss = s.seek(382)
+  assert.deepEqual(miss, { hit: false, frame: -1, kick: 0 })
+  assert(main.visible && !cuts.visible && !sparks.visible)
+  const stopped = { confirmed: true, cancelled: true }
+  s.seek(210, stopped)
+  const held = u(main).progress.value
+  assert(main.visible && held > 0)
+  s.seek(250, stopped)
+  assert.equal(u(main).progress.value, held, 'a cancelled swing moves after 210 ms')
+  assert.deepEqual(s.seek(382, stopped), { hit: false, frame: -1, kick: 0 })
+  assert(!main.visible && !echo1.visible && !echo2.visible, 'a cancelled swing still shows at 382 ms')
+  // The lab's switches.
+  s.seek(382, { ...hit, echo: false })
+  assert(main.visible && !echo1.visible && !echo2.visible, 'echo off')
+  assert.equal(s.seek(382, { ...hit, burst: false }).frame, -1)
+  assert(!cuts.visible && !rings.visible && !sparks.visible, 'burst off')
+  s.seek(300, hit)
+  const contact = u(echo2).progress.value
+  s.seek(348, hit)
+  assert.equal(u(echo2).progress.value, contact, 'the swing does not hold for 48 ms on a hit')
+  s.seek(348, { ...hit, freeze: false })
+  assert(u(echo2).progress.value > contact, 'freeze off')
+  assert(Math.abs(s.seek(317, hit).kick) > 0.02, 'no camera kick after the contact')
+  s.seek(382, { ...hit, brush: 'flame' })
+  for (const arc of [main, echo1, echo2]) assert.equal(u(arc).ink.value, maps.flame)
+  for (const bad of ['ink', 'cuts', 'rings']) assert.throws(() => s.seek(0, { brush: bad }), /Unknown brush/)
+  // The same milliseconds give the same pose, whatever was shown in between.
+  s.seek(382, hit)
+  assert.deepEqual(pose(), first, 'the swing at 382 ms differs the second time')
+  const parent = new T.Group().add(s.group)
+  s.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the swing in its parent')
+}
+
+// duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks: they need a browser (tests/studio-vfx.mjs,
+// part room). The rooms of V7 are checked there too, one part each.
 console.log('vfxlib passed')

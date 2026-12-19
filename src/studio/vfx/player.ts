@@ -334,6 +334,11 @@ export function studioVfx(host: VfxHost) {
     current: () => active,
     clock: { frame: () => Math.max(0, shown), playing: () => roomRate > 0 },
     seek: (frame) => void seek(frame),
+    outcome: (o) => setOutcome(o),
+    layer(id, on) {
+      setLayer(id, on);
+      drawHead();
+    },
     refresh: drawHead,
   });
   /** Where the player is: the source, its frame, outcome and layers, and the room with its own state. */
@@ -545,6 +550,8 @@ export function studioVfx(host: VfxHost) {
       roomPrograms: () => shell.gl()?.info.programs?.length ?? 0,
       /** The room closed last and what its renderer still held then (geometries, textures): 0 and 0 when it cleaned up. */
       left: () => shell.left(),
+      /** The open room's paint pad (paintpad.ts): size, a hash of its pixels, undo steps kept, tool, or null. */
+      pad: () => shell.pad(),
       /** The room canvas's pixels now: a hash, mean and near-white share of display values, and the GL error. */
       probe,
       /** The picture on screen against an image (a note's shot), both at 320x180. */

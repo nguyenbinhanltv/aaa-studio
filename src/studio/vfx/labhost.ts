@@ -3,18 +3,27 @@
 // sources. Until the docked shell (L4) has a [data-ui="viewport"] region, the room covers the stage area the Studio
 // keeps free of panels, and rooms open only through window.__studio.vfx (open, close, rooms).
 import type * as T from "three";
-import type { EffectSource } from "./source";
+import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
+import type { PadInfo } from "./paintpad";
 import { commands } from "../ui/commands";
 import { button } from "../ui/button";
+import { slider } from "../ui/slider";
 import { h } from "../ui/dom";
 
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
 // the button's label, and with none the id's only button runs. Nothing runs when no room is open.
 const roomRuns = new Map<string, Map<string, () => void>>();
+// A room's toggles and sliders (V7) are commands with a value: the argument is the new state or number.
+const roomValues = new Map<string, (value: unknown) => void>();
 const roomRun = (cmd: string, label: unknown) => {
+  const set = roomValues.get(cmd);
+  if (set) return set(label);
   const runs = roomRuns.get(cmd);
   (label === undefined && runs?.size === 1 ? [...runs.values()][0] : runs?.get(String(label)))?.();
+};
+const roomCommand = (cmd: string, title: string) => {
+  if (!commands.has(cmd)) commands.add({ id: cmd, title, group: "Phòng", enabled: () => roomRuns.has(cmd) || roomValues.has(cmd), run: (l) => roomRun(cmd, l) });
 };
 
 /** What a room gets from the Studio while it is mounted. */
@@ -25,10 +34,17 @@ export interface LabCtx {
   view: RoomView;
   /** A button that runs a command; `id` becomes its data-cmd. */
   command(id: string, label: string, run: () => void, title?: string): HTMLButtonElement;
+  /** A button with two states. The command's argument is the new state; with none it flips. */
+  toggle(id: string, label: string, on: boolean, set: (on: boolean) => void, title?: string): { root: HTMLButtonElement; set(on: boolean): void };
+  /** A slider in a row with its name and value. The command's argument is the new value. */
+  slider(id: string, label: string, range: { min: number; max: number; step?: number; value: number }, set: (value: number) => void, title?: string): { root: HTMLElement; set(value: number): void };
   /** The frame clock: the frame the player is on and whether it runs. */
   clock: { frame(): number; playing(): boolean };
   /** Hold the playing source on a frame, as the timeline's own scrub bar does. */
   seek(frame: number): void;
+  /** Switch the playing source's outcome, or one of its layers, as the player's own controls do. */
+  outcome(o: Outcome): void;
+  layer(id: string, on: boolean): void;
   toast(text: string): void;
   /** A progress line; null clears it. */
   progress(text: string | null): void;
@@ -46,6 +62,8 @@ export interface LabHost {
   unmount(): void;
   sources(): EffectSource[];
   state?(): unknown;
+  /** The room's paint pad (paintpad.ts), for the tests: what is on it now. */
+  pad?(): PadInfo | null;
 }
 
 /** The part of the Studio the rooms need. */
@@ -66,6 +84,8 @@ export interface ShellHost {
   current(): EffectSource | null;
   clock: LabCtx["clock"];
   seek(frame: number): void;
+  outcome(o: Outcome): void;
+  layer(id: string, on: boolean): void;
   refresh(): void;
 }
 
@@ -120,13 +140,53 @@ export function labShell(host: ShellHost) {
       command(cmd, label, run, title) {
         if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
         roomRuns.get(cmd)!.set(label, run);
-        if (!commands.has(cmd)) commands.add({ id: cmd, title: title ?? label, group: "Phòng", enabled: () => roomRuns.has(cmd), run: (l) => roomRun(cmd, l) });
+        roomCommand(cmd, title ?? label);
         const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
         panel.append(b);
         return b;
       },
+      toggle(cmd, label, on, set, title) {
+        const b = button({ variant: "bare", cmd, attrs: { title } }, label);
+        const paint = (to: boolean) => {
+          on = to;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", String(on));
+        };
+        roomValues.set(cmd, (to) => {
+          paint(typeof to === "boolean" ? to : !on);
+          set(on);
+        });
+        roomCommand(cmd, title ?? label);
+        paint(on);
+        panel.append(b);
+        return { root: b, set: paint };
+      },
+      slider(cmd, label, range, set, title) {
+        const out = h("output");
+        const s = slider({ label, look: "native", ...range, attrs: { data: { cmd } }, onInput: (to) => void commands.run(cmd, to) });
+        const paint = () => (out.textContent = String(s.value()));
+        roomValues.set(cmd, (to) => {
+          if (!Number.isFinite(Number(to))) return;
+          s.set(Number(to));
+          paint();
+          set(s.value());
+        });
+        roomCommand(cmd, title ?? label);
+        paint();
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root, out);
+        panel.append(row);
+        return {
+          root: row,
+          set(to) {
+            s.set(to);
+            paint();
+          },
+        };
+      },
       clock: host.clock,
       seek: host.seek,
+      outcome: host.outcome,
+      layer: host.layer,
       toast: host.toast,
       progress(text) {
         if (!progress.isConnected) panel.append(progress);
@@ -164,6 +224,7 @@ export function labShell(host: ShellHost) {
     o.unwatch();
     o.room.unmount();
     roomRuns.clear();
+    roomValues.clear();
     left = { room: o.room.id, ...o.view.dispose() };
     o.stage?.remove();
     o.panel.remove();
@@ -187,5 +248,7 @@ export function labShell(host: ShellHost) {
     gl: () => open?.view.gl ?? null,
     /** The room closed last, with the geometries and textures its renderer still held: 0 and 0 when it cleaned up. */
     left: () => left,
+    /** What is on the open room's paint pad, if it has one. */
+    pad: () => open?.room.pad?.() ?? null,
   };
 }

@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -52,7 +52,34 @@ const arts = (family, id, seconds, mode, glow = true) => ({
     x.seek(seconds * 60)
   }, { id, seconds, mode, glow }],
 })
+// Nét chém: the lab's ink buttons, selects and checkboxes against the room's ink command, outcome and layers.
+const brush = (ink, ms, mode, off = ['shake']) => ({
+  name: `${['silk', 'quill', 'flame', 'shard'][ink]} ${ms} ms ${mode}${off.join() === 'shake' ? '' : ' off ' + (off.join('+') || 'none')}`,
+  lab: [({ ink, ms, mode, off }) => {
+    const $ = (id) => document.getElementById(id)
+    $('inks').children[ink].click()
+    $('state').value = mode
+    for (const id of ['echo', 'glow', 'burst', 'freeze', 'shake']) $(id).checked = !off.includes(id)
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ink, ms, mode, off }],
+  room: [async ({ ink, ms, mode, off }) => {
+    const x = window.__studio.vfx
+    await x.pick('lib:brush')
+    window.__studio.tl.stop(true)
+    await window.__studio.commands.run('room.brush', ['Lụa', 'Bút', 'Lửa', 'Mảnh'][ink])
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(mode)
+    x.seek((ms / 1000) * 60)
+  }, { ink, ms, mode, off }],
+})
 const ROOMS = {
+  brush: {
+    // brush-test.mjs's page size; the lab's canvas is one cell of its layout.
+    viewport: { width: 1280, height: 960 },
+    shots: [brush(0, 382, 'hit'), brush(1, 334, 'hit'), brush(2, 250, 'miss'), brush(3, 430, 'hit'), brush(0, 250, 'cancel'), brush(1, 382, 'hit', ['shake', 'echo', 'glow']), brush(2, 330, 'hit', ['shake', 'freeze', 'burst']), brush(3, 317, 'hit', [])],
+  },
   arts: {
     // The lab's canvas fills the page.
     viewport: { width: 960, height: 540 },
