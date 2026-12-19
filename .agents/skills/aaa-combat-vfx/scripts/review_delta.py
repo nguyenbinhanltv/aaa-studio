@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 
 
-def silhouette(clean, target, take, threshold, protected=None):
+def silhouette(clean, target, take, threshold, protected=None, roi=None, gap=None):
     import numpy as np
     from PIL import Image
     if not 1 <= threshold <= 255:
@@ -26,20 +26,36 @@ def silhouette(clean, target, take, threshold, protected=None):
             raise ValueError("Mismatched frame dimensions")
         return np.max(np.abs(rgb - base), axis=2) >= threshold
 
+    def mask(path, name):
+        region = load(path, "L") >= 128
+        if region.shape != base.shape[:2] or not region.any():
+            raise ValueError(f"Expected a non-empty {name} region matching the frame")
+        return region
+
     a, b = changed(target), changed(take)
+    # Protected gameplay cues can sit outside the effect ROI.
+    protected_fraction = float(b[mask(protected, "protected")].mean()) if protected else None
+    valid = mask(roi, "comparison") if roi else np.ones_like(a)
+    a &= valid
+    b &= valid
     union = int((a | b).sum())
     offset = None
     if a.any() and b.any():
         offset = (np.argwhere(b).mean(0) - np.argwhere(a).mean(0))[::-1].tolist()
     result = dict(width=base.shape[1], height=base.shape[0], threshold=threshold,
-                  target_pixels=int(a.sum()), take_pixels=int(b.sum()),
+                  compared_pixels=int(valid.sum()), target_pixels=int(a.sum()), take_pixels=int(b.sum()),
+                  missing_pixels=int((a & ~b).sum()), extra_pixels=int((b & ~a).sum()),
                   intersection_over_union=int((a & b).sum()) / union if union else None,
                   centroid_shift_xy_px=offset)
     if protected:
-        region = load(protected, "L") >= 128
-        if region.shape != b.shape or not region.any():
-            raise ValueError("Expected a non-empty protected region matching the frame")
-        result["protected_changed_fraction"] = float(b[region].mean())
+        result["protected_changed_fraction"] = protected_fraction
+    if gap:
+        region = mask(gap, "gap") & valid
+        if not region.any():
+            raise ValueError("Gap does not intersect the comparison region")
+        result["gap"] = dict(pixels=int(region.sum()), target_fraction=float(a[region].mean()),
+                             take_fraction=float(b[region].mean()),
+                             newly_filled_fraction=float((b & ~a)[region].mean()))
     return result
 
 
@@ -77,13 +93,16 @@ def main():
         image.add_argument(name, type=Path)
     image.add_argument("--threshold", type=int, required=True)
     image.add_argument("--protected", type=Path)
+    image.add_argument("--roi", type=Path, help="White pixels define the common comparison area")
+    image.add_argument("--gap", type=Path, help="White pixels identify a deliberate opening")
     time = commands.add_parser("time")
     time.add_argument("before", type=Path)
     time.add_argument("after", type=Path)
     time.add_argument("--fps", type=float, required=True)
     args = parser.parse_args()
     if args.mode == "image":
-        result = silhouette(args.clean, args.target, args.take, args.threshold, args.protected)
+        result = silhouette(args.clean, args.target, args.take, args.threshold, args.protected,
+                            args.roi, args.gap)
     else:
         result = timing(json.loads(args.before.read_text("utf-8-sig")),
                         json.loads(args.after.read_text("utf-8-sig")), args.fps)
