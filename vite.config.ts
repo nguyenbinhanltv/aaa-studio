@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
 import { studioCharakuru } from './tools/vite-charakuru'
+import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 
 // studio-1: /studio is the character studio, the same page in studio mode
 // (src/main.ts reads the path). Served in dev and preview; the build gets a copy
@@ -59,6 +60,7 @@ export default defineConfig({
     studioRoute(), // studio-1
     studioNotes(), // studio-3
     studioCharakuru(), // Charakuru, the kit's own app outside this repo
+    studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
     {
       name: 'combat-assets',
       apply: 'build',
