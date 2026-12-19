@@ -1,6 +1,21 @@
 # Chọn SFX miễn phí có sẵn trên ElevenLabs
 
-**Mục tiêu là tìm bản thay thế nghe hay hơn cho từng lớp trong [kho 53 mẫu CC0](../LICENSES/foley.md).** Chỉ xét âm đã có trên ElevenLabs, ngân sách thêm **0 credit**. Chưa tải hay thẩm âm các ứng viên dưới đây. Đây là kế hoạch tiếp sau [vòng thử bốn lớp](elevenlabs-sfx-plan.md), độc lập với tám bản đã sinh.
+**Mục tiêu là tìm bản thay thế nghe hay hơn cho từng lớp trong [kho 53 mẫu CC0](../LICENSES/foley.md).** Chỉ xét âm đã có trên ElevenLabs, ngân sách thêm **0 credit**. Đã dựng so sánh ưu tiên 1 và katana để người dùng nghe riêng trên máy. Chưa quyết định thay mẫu trong sản phẩm.
+
+## Bản nghe hiện có
+
+Mở `work/sfx-pilot/library.html` để so hai cột dưới đây. Chọn cặp khác trong menu để đối chiếu từng ứng viên với bản hiện tại, bản CC0 chỉnh lại hoặc hai bản đã sinh ở [vòng trước](elevenlabs-sfx-plan.md). Thứ tự A/B được xáo độc lập, số 1 và 2 dưới đây là số ứng viên, không cố định bên nghe.
+
+| Lớp | Thư viện 1 | Thư viện 2 |
+|---|---|---|
+| Rin · [Chain](https://elevenlabs.io/sound-effects/chain) | Mắt xích chạm nhau | Kéo xích nặng |
+| Xiao · [Strings](https://elevenlabs.io/sound-effects/strings) | Đầu nốt đàn hạc | Đầu nốt cello gảy |
+| Va nặng · [Punch](https://elevenlabs.io/sound-effects/punch) | Bao đấm | Đích đấm đệm |
+| HIYUKI · [Ice](https://elevenlabs.io/sound-effects/ice) | Mảng băng nứt mạnh | Khối băng vỡ giòn, vụn nhẹ |
+
+**Katana** có trang riêng ở `work/sfx-pilot/katana.html`. Bốn mẫu [Samurai](https://elevenlabs.io/sound-effects/samurai) lấy từ trang công khai. Bốn mẫu Explore là WAV người dùng tải và gửi trực tiếp. Không dùng các mục có lời hoặc tiếng người trong mô tả ở [Katana](https://elevenlabs.io/sound-effects/katana). Nghe cảnh 09 và 10 để so cả bộ. Quay về 01–08 để xác định lớp nào đáng giữ. Có thể chấm riêng bản đối chứng CC0. Không trộn ba nguồn vào cùng một kho phân phối.
+
+Kiểm ngoại tuyến đã đo 30 bản katana với chênh lệch trong từng cảnh dưới 0,1 LU, đỉnh cao nhất −1,5 dBTP. Trang thư viện có 48 bản, chênh lệch tối đa 0,2 LU và đỉnh cao nhất −4,3 dBTP. Mã nguồn dựng trang và hướng dẫn ở [phòng nghe](../tools/audio/pilot/README.md). Chờ phiếu nghe trước khi mở rộng.
 
 ## 1. Cách tìm đúng nguồn
 
@@ -24,7 +39,7 @@ Tên tiếng Anh là từ khóa hoặc nhãn để tìm lại trên từng trang
 | 3 · Chân | [Footstep](https://elevenlabs.io/sound-effects/footstep) · heavy stomp, feet dragging, landing | `boot0–3`, `foot0–3`, `jump` | Tách gót, đế và cú tiếp đất. So chuỗi 20 bước. Gạt âm cỏ, sỏi hoặc chân trần nếu không đúng mặt sân. |
 | 3 · Đá | [Destruction](https://elevenlabs.io/sound-effects/destruction) · rubble collapse, wall collapse | `rock0–3` | Cắt mảnh rơi rời, kiểm đập đất và khối đá dịch của Suhsin. Tránh tiếng nổ lớn che báo né. |
 
-Bắt đầu với **tối đa tám ứng viên ưu tiên 1**. Ưu tiên 2 và 3 chỉ mở sau khi người nghe chốt nhóm còn yếu. Không cần thay đủ 53 âm. Với các slot có nhiều biến thể, giữ các biến thể CC0 tốt cho đến khi có đủ mẫu thắng ở nhiều lần lặp.
+Đã lấy **tám ứng viên ưu tiên 1**. Katana là phần bổ sung riêng theo yêu cầu. Những nhóm còn lại ở ưu tiên 2 và 3 chờ người nghe chốt nhóm còn yếu. Không cần thay đủ 53 âm. Với các slot có nhiều biến thể, giữ các biến thể CC0 tốt cho đến khi có đủ mẫu thắng ở nhiều lần lặp.
 
 ## 3. Tách nguồn miễn phí khỏi kho CC0
 
