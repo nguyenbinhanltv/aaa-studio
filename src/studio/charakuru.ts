@@ -2,8 +2,9 @@
 // Charakuru in the Studio (dev server only): the kit's own app, shown in a frame from its
 // own port, with the stage stopped behind it. The kit lives outside this repo and is never
 // changed or bundled; tools/vite-charakuru.ts finds and starts it. See docs/studio.md.
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { button } from "./ui/button";
 
 /** The tree's row: only where the dev server can start the kit. */
 export const CHARAKURU_ROW = import.meta.env.DEV
@@ -41,14 +42,11 @@ export function studioCharakuru(host: {
   root.setAttribute("aria-label", "Charakuru");
   const bar = h("header", { class: "st-ck-bar" }),
     state = h("span", { class: "st-ck-state" }),
-    start = h("button", null, "▶ Khởi động"),
-    tab = h("button", null, "↗ Mở tab riêng"),
-    folder = h("button", null, "📁 Thư mục dữ liệu"),
-    stop = h("button", null, "■ Dừng"),
-    close = h("button", { class: "st-ck-close" }, "✕");
-  start.title = "Chạy app Charakuru (node server.mjs trong thư mục kit)";
-  stop.title = "Dừng app Charakuru mà Studio đã bật";
-  close.title = "Về sân khấu";
+    start = button({ variant: "bare", cmd: "charakuru.start", attrs: { title: "Chạy app Charakuru (node server.mjs trong thư mục kit)" } }, "▶ Khởi động"),
+    tab = button({ variant: "bare", cmd: "charakuru.tab" }, "↗ Mở tab riêng"),
+    folder = button({ variant: "bare", cmd: "charakuru.folder" }, "📁 Thư mục dữ liệu"),
+    stop = button({ variant: "bare", cmd: "charakuru.stop", attrs: { title: "Dừng app Charakuru mà Studio đã bật" } }, "■ Dừng"),
+    close = button({ variant: "bare", cmd: "charakuru.close", label: "Về sân khấu", attrs: { class: "st-ck-close", title: "Về sân khấu" } }, "✕");
   bar.append(h("strong", null, "Charakuru"), state, start, tab, folder, stop, close);
   const body = h("div", { class: "st-ck-body" }),
     note = h("div", { class: "st-ck-note" });
@@ -118,7 +116,6 @@ export function studioCharakuru(host: {
     { id: "charakuru.tab", title: "Mở Charakuru trong tab riêng", group, run: () => last?.url && open(last.url, "_blank") },
     { id: "charakuru.close", title: close.title, group, run: () => host.leave() },
   );
-  for (const [b, id] of [[start, "start"], [stop, "stop"], [folder, "folder"], [tab, "tab"], [close, "close"]] as const) bind(b, "charakuru." + id);
 
   return {
     root,
