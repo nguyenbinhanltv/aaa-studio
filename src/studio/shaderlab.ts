@@ -5,6 +5,7 @@
 import * as T from "three";
 import "./lab.css";
 import { bind, commands } from "./ui/commands";
+import { icon } from "./ui/icons";
 
 const STORE = "studio_shader_presets_v1";
 
@@ -266,8 +267,9 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
           out.textContent = (+input.value).toFixed(3);
         };
       }
-      free.textContent = "↺";
+      free.append(icon("rotateCcw"));
       free.title = "Trả uniform này cho game";
+      free.setAttribute("aria-label", `${u.name}: ${free.title}`);
       bind(free, "shader.release", { key, name: u.name });
       row.append(label, input, out, free);
       list.append(row);

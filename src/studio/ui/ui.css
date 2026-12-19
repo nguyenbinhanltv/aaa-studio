@@ -4,31 +4,8 @@
    --radius. No hex colours. Sizes follow shadcn's Tailwind classes: h-9 = 2.25rem, h-8 = 2rem, h-10 = 2.5rem,
    px-4 = 1rem, text-sm = 0.875rem / 1.25rem, rounded-md = radius - 2px, focus ring 3px of ring at 50 %. */
 
-/* Fallback tokens: shadcn/ui v4 "neutral", dark. src/studio/styles/tokens.css (loop L2) defines the same names on
-   :root; :where() has zero specificity, so L2's values win whatever the load order. Remove this block once L2's
-   file is loaded on every page that uses the kit. */
-:where(:root) {
-  --radius: 0.5rem;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-}
+/* The shadcn token values live in src/studio/styles/tokens.css (loop L2), which the Studio loads before this
+   chunk; the kit only opens inside the Studio. */
 
 /* Shared values derived from the tokens (kit-private names, prefix --ui-). */
 :where(:root) {

@@ -2,7 +2,10 @@
 // Loaded on demand from src/main.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
 import * as T from "three";
+import "./styles/tokens.css";
+import "./styles/base.css";
 import "./studio.css";
+import { icon } from "./ui/icons";
 import { studioCamera, type Safe, type Shot, type Subject } from "./camera";
 import { ARENAS, studioStage, type Backdrop } from "./stage";
 import type { LightRig } from "../core/lights";
@@ -307,7 +310,11 @@ export function mount(host: StudioHost) {
   });
 
   const hints = el("div", "st-hints");
-  hints.innerHTML = "<span>↔ Kéo để xoay</span><span>◎ Cuộn để zoom</span>";
+  for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
+    const s = el("span", "", word);
+    s.prepend(icon(pic));
+    hints.append(s);
+  }
 
   const bar = el("div", "st-bar");
   const shots: [Shot, string][] = [
@@ -323,7 +330,8 @@ export function mount(host: StudioHost) {
     shotButtons.set(s, b);
     bar.append(b);
   }
-  const spin = el("button", "", "⟳ Xoay");
+  const spin = el("button", "", "Xoay");
+  spin.prepend(icon("rotateCw"));
   spin.dataset.act = "spin";
   bind(spin, "camera.spin");
   bar.append(spin);
@@ -366,8 +374,10 @@ export function mount(host: StudioHost) {
   const fx = pane("VFX");
   const fxHead = el("div", "chips st-fxhead"),
     fxList = el("div", "st-fxlist"),
-    again = el("button", "", "↻ Phát lại"),
-    target = el("button", "", "◎ Mục tiêu");
+    again = el("button", "", "Phát lại"),
+    target = el("button", "", "Mục tiêu");
+  again.prepend(icon("replay"));
+  target.prepend(icon("target"));
   again.dataset.act = "again";
   target.dataset.act = "dummy";
   target.title = "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)";
@@ -484,7 +494,8 @@ export function mount(host: StudioHost) {
   for (const n of audio.querySelectorAll("details")) n.open = true;
   body.hidden = true;
 
-  const noteButton = el("button", "st-notebtn", "✎ Ghi chú");
+  const noteButton = el("button", "st-notebtn", "Ghi chú");
+  noteButton.prepend(icon("pencil"));
   noteButton.title = "Ghi chú tại khung hình này (N)";
   const tbar = el("div", "st-timeline");
   // One bar: the camera's shots, then the clip's timeline.
@@ -739,11 +750,11 @@ export function mount(host: StudioHost) {
     return perf.costs.slice(0, list.length).reverse();
   }
   let measuring = false;
-  perf.button("perf.measureAll", "▶ Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
+  perf.button("perf.measureAll", "Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
-  });
+  }).prepend(icon("play"));
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
   function fresh(f: Fx) {
     void runFx(f);
@@ -794,7 +805,8 @@ export function mount(host: StudioHost) {
           bind(s, "fx.slow", { id: f.id, rate: r });
           row.append(s);
         }
-        const l = el("button", "st-mini", "⟲");
+        const l = el("button", "st-mini");
+        l.append(icon("repeat"));
         l.dataset.loop = f.id;
         l.title = looped === f ? "Thôi lặp" : "Lặp liên tục";
         l.setAttribute("aria-label", `${f.name}: ${l.title}`);
