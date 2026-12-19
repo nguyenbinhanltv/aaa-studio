@@ -51,7 +51,7 @@ const V = T.Vector3,
   { sin, cos, exp, PI } = Math;
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
-import { Spring, Recoil } from "./motion";
+import { cameraRig } from "./core/camera-rig";
 import { frequencyRing } from "./parry";
 import { disturb } from "./grove";
 import { cutsceneDirector, heroLights } from "./cutscene";
@@ -194,28 +194,14 @@ async function start() {
   // (cd: moved to S, src/fightstate.ts)
   const { telegraph, phase, mode } = frequencyRing();
   let recovery = 1;
-  const azimuth = new Spring(0.435),
-    elevation = new Spring(0.102),
-    boom = new Spring(4.25),
-    zoom = new Spring(52),
-    followX = new Spring(),
-    followZ = new Spring(3.4),
-    shoulder = new Spring(1.01),
-    frame = new Spring(0),
-    pull = new Spring(0),
-    punch = new Spring(0);
-  // Camera trauma: kickX/kickY are a directional spring (screen space), trauma adds jitter.
-  const kickX = new Recoil(820, 21),
-    kickY = new Recoil(820, 21),
-    fovKick = new Recoil(300, 17);
-  let trauma = 0;
+  // The camera's springs, shake, angles and jolt() (src/core/camera-rig.ts); view() below drives them.
+  const rig = cameraRig(),
+    { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, punch, kickX, kickY, fovKick, jolt } = rig;
   let bufferLeft = 0;
   scene.add(telegraph);
   const warnLight = new T.PointLight(0xff1421, 0, 5);
   scene.add(warnLight);
   // (broken, flinch, vib, respawn, hp: moved to S, src/fightstate.ts)
-  let yaw = 0.435,
-    pitch = 0.102;
   let hold = 0,
     held = false;
   // Yaw the current clip adds on top of her heading (Rin04 clips that turn on the spot).
@@ -408,20 +394,8 @@ async function start() {
     S.flash = 0;
     recovery = 1;
     S.slowAge = 1;
-    azimuth.reset(0.435);
-    elevation.reset(0.102);
-    boom.reset(4.25);
-    zoom.reset(52);
-    followX.reset(0);
-    followZ.reset(3.4);
-    shoulder.reset(1.01);
-    frame.reset(0);
-    pull.reset(0);
-    punch.reset(0);
-    kickX.reset();
-    kickY.reset();
-    fovKick.reset();
-    trauma = S.aoe = bufferLeft = 0;
+    rig.rest();
+    S.aoe = bufferLeft = 0;
     S.buffered = null;
     pos.set(0, 0, 3.4);
     target.set(0, 0, -1.6);
@@ -451,8 +425,6 @@ async function start() {
     S.recall = null;
     S.dial = null;
     rinMode.eclipse = false;
-    yaw = 0.435;
-    pitch = 0.102;
     phantom.visible = false;
     for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
   }
@@ -605,14 +577,6 @@ async function start() {
   }
   const camRight = new V(),
     camUp = new V();
-  // Add camera trauma. (sx, sy) is the screen-space push direction; weight 0..1.
-  function jolt(weight: number, sx = 0, sy = -1) {
-    trauma = Math.min(1, trauma + weight * 0.75);
-    const l = Math.hypot(sx, sy) || 1;
-    kickX.kick((sx / l) * weight * 5);
-    kickY.kick((sy / l) * weight * 5);
-    fovKick.kick(weight * 160);
-  }
   // Screen-space direction of a world vector as seen by the current camera.
   function screen(dir: T.Vector3, out: { x: number; y: number }) {
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -991,8 +955,8 @@ async function start() {
     blocked: () => uncaptured() || busy() || boss.won,
     look(dx, dy) {
       if (S.locked || cut.locked) return;
-      yaw -= dx * 0.005;
-      pitch = clamp(pitch + dy * 0.004, -0.04, 0.96);
+      rig.yaw -= dx * 0.005;
+      rig.pitch = clamp(rig.pitch + dy * 0.004, -0.04, 0.96);
     },
     notice,
   });
@@ -1024,25 +988,23 @@ async function start() {
   canvas.onpointermove = (e) => {
     if (look.active) return; // free-look
     if ((!dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
-    yaw -= e.movementX * 0.005;
-    pitch = clamp(pitch + e.movementY * 0.004, -0.04, 0.96);
+    rig.yaw -= e.movementX * 0.005;
+    rig.pitch = clamp(rig.pitch + e.movementY * 0.004, -0.04, 0.96);
   };
   let arm = 4.25,
     barsShown = "",
     skipShown = false,
     sceneShown = "",
     hudHidden = false,
-    revealLeft = 0,
-    // Seconds of real (frame) time since start: camera shake runs on it.
-    clock = 0;
+    revealLeft = 0;
   // Portrait frames (9:16 capture) open the lens so the pair still fits across.
   const tall = () => camera.aspect < 1;
   // dt is real time (the rig's springs); heroDt drives hero-clock cutscenes.
   function view(dt: number, p: number, heroDt: number) {
     follow -= dt;
-    clock += dt;
+    rig.clock += dt;
     // Under the victory card the camera drifts slowly round her.
-    if (boss.won) yaw += dt * 0.09;
+    if (boss.won) rig.yaw += dt * 0.09;
     if (S.locked || follow > 0) {
       // In portrait the camera sits more behind her, a little higher: the
       // construct stands above Rin in the frame instead of beside her.
@@ -1050,11 +1012,11 @@ async function start() {
         Math.atan2(pos.x - target.x, pos.z - target.z) +
         (tall() ? 0.16 : 0.34) +
         (tall() ? 0.3 : 0.53) * (1 - smooth(distance(), 1.2, 4.8));
-      yaw += turn(yaw, angle);
-      if (S.locked) pitch = tall() ? 0.33 : 0.25;
+      rig.yaw += turn(rig.yaw, angle);
+      if (S.locked) rig.pitch = tall() ? 0.33 : 0.25;
     }
-    const az = azimuth.to(yaw, S.locked ? 15 : follow > 0 ? 9 : 39, dt),
-      el = elevation.to(pitch, S.locked ? 12 : 39, dt);
+    const az = azimuth.to(rig.yaw, S.locked ? 15 : follow > 0 ? 9 : 39, dt),
+      el = elevation.to(rig.pitch, S.locked ? 12 : 39, dt);
     forward.set(-sin(az), 0, -cos(az));
     right.set(cos(az), 0, -sin(az));
     const d = distance(),
@@ -1127,7 +1089,7 @@ async function start() {
     if (cut.active) {
       camera.position.copy(cut.eye);
       camera.quaternion.copy(cut.quat);
-      trauma = Math.max(trauma, cut.shake);
+      rig.trauma = Math.max(rig.trauma, cut.shake);
       if (cut.solo) enemy.visible = false;
     } else {
       camera.position.copy(eye);
@@ -1135,8 +1097,8 @@ async function start() {
     }
     // Trauma shake in camera space: a directional spring kick (pushes along the hit)
     // plus trauma-squared jitter and roll. Driven by real time, so it plays through hitstop.
-    const now = clock,
-      tr = trauma * trauma;
+    const now = rig.clock,
+      tr = rig.trauma * rig.trauma;
     camera.translateX(
       kickX.x + tr * 0.15 * (sin(now * 47.3) + 0.6 * sin(now * 83.1 + 1.7)),
     );
@@ -1204,7 +1166,7 @@ async function start() {
     S.stop = Math.max(0, S.stop - real);
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
-    trauma = Math.max(0, trauma - real * 1.5);
+    rig.trauma = Math.max(0, rig.trauma - real * 1.5);
     S.aoe *= exp(-real * 1.6);
     kickX.step(real);
     kickY.step(real);
@@ -1654,7 +1616,7 @@ async function start() {
             kickX.reset();
             kickY.reset();
             fovKick.reset();
-            trauma = clock = 0;
+            rig.trauma = rig.clock = 0;
             // Her idle from its first frame, and the construct at rest: a move she makes standing (Echo Slam) starts from the
             // same pose each run, and one that hits the construct (Ephemeral) finds it hovering the same.
             gait.reset(S.heading);
