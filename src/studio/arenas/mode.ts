@@ -1,5 +1,5 @@
 // Studio v2 G5: the "Điều khiển trực tiếp" flag. While it is off, the Studio page owns the keyboard and the mouse
-// and the fight's own keys do nothing (src/main.ts lets only M and C through); the Phòng tập
+// and the fight has no listener on them (G8: fight/input.ts attaches only while captured); the Phòng tập
 // (src/studio/arenas/legacy-game-arena/fight/practice.ts) turns it on and hands them to the fight.
 type Listener = (captured: boolean) => void;
 const listeners = new Set<Listener>();

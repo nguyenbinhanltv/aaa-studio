@@ -5,7 +5,7 @@
     <title>Vesper · Resonance Training</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
-    <!-- cleanup-load: start every start-up model download at once (main.ts awaits them in order) -->
+    <!-- cleanup-load: start every start-up model download at once (src/boot.ts awaits them in order) -->
     <link rel="preload" href="/assets/dummy.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/qingxiao/qingxiao.glb" as="fetch" crossorigin />
     <link rel="preload" href="/assets/env/sanctuary.glb" as="fetch" crossorigin />
@@ -99,6 +99,6 @@
       <strong>Victory</strong>
     </div>
     <div id="loading">V E S P E R &nbsp; / &nbsp; Synchronizing…</div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

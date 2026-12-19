@@ -2,7 +2,7 @@ import * as T from "three";
 import type { FightState } from "./fightstate";
 import { type impactKit } from "./impact";
 import { type team } from "./team";
-import { type Action, type Result, BUFFER } from "./fightstate";
+import { type Action, type Result, type Key, BUFFER, cooldowns } from "./fightstate";
 import { combo, eclipseCombo, contactPhase, takeFor, pull, mode as rinMode } from "./rin04/motion";
 import { ECLIPSE, DIAL } from "./rin04/kit";
 const VIOLET = "#a62053";
@@ -11,7 +11,7 @@ import { type actors, clipInfo, dodges, reach, type Pose } from "./actors";
 import { type havoc, EMBER, INK } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
-import { cooldowns, notice, type Key } from "./ui";
+import { notice } from "./core/dom";
 import { dilate, playSlot, sound } from "./sound";
 
 /** What these functions use from main.ts start(), handed over once. */

@@ -1,6 +1,6 @@
-# `src/main.ts` carve inventory (Studio v2, G7 and G8)
+# src/main.ts carve inventory (Studio v2, G7 and G8)
 
-What `src/main.ts` holds, section by section, for the two loops that take it apart (`STUDIO_PLAN_V2.md`, "G7 · Tách `src/main.ts`, phần 1" and "G8 · … phần 2"). Measured again on 2026-12-19 on commit `9d2761f`, the start of loop G7, before its first change to the file: G6 had taken it from 2 064 to 1 884 lines (the pause card, the Anim Inspector and the audio panel left). The first version of this document, measured on `258cd67` with 2 067 lines, is in git history.
+What src/main.ts holds, section by section, for the two loops that take it apart (`STUDIO_PLAN_V2.md`, "G7 · Tách src/main.ts, phần 1" and "G8 · … phần 2"). Measured again on 2026-12-19 on commit `9d2761f`, the start of loop G7, before its first change to the file: G6 had taken it from 2 064 to 1 884 lines (the pause card, the Anim Inspector and the audio panel left). The first version of this document, measured on `258cd67` with 2 067 lines, is in git history.
 
 Destinations come from the plan's G7 and G8 file lists. They are written without backticks, since most of the files do not exist yet; a short form "fight/x.ts" means src/studio/arenas/legacy-game-arena/fight/x.ts, "hud/hud.ts" and "qa.ts" the same folder. "G7.2" is G7 commit 2.
 
@@ -9,16 +9,16 @@ Destinations come from the plan's G7 and G8 file lists. They are written without
 Every number below comes from one of these, run from the project root on `9d2761f`:
 
 ```sh
-wc -l src/main.ts                                   # 1884 src/main.ts
-node tools/studio/main-inventory.mjs                # sections 2 to 6 of this document; exits 1 if the rows do not add up to wc -l
-node tools/studio/main-inventory.mjs --statements   # the appendix: one row per top-level statement
-node tools/studio/main-inventory.mjs --json         # the same as JSON
-grep -c 'studio-[0-9]' src/main.ts                  # 31
-grep -n 'studio-[0-9]' src/main.ts | awk -F: '($1>=193&&$1<=311)||($1>=1473&&$1<=1879){m++;next}{k++} END{print m, k}'   # 26 5
-grep -c '\$(' src/main.ts                           # 29
-grep -o '\$(["'"'"'][A-Za-z]*' src/main.ts | sort -u | wc -l   # 14
-grep -c 'addEventListener' src/main.ts              # 5
-grep -c 'S\.' src/main.ts                           # 309
+git show 9d2761f:src/main.ts | wc -l                                   # 1884
+node tools/studio/main-inventory.mjs --at 9d2761f                # sections 2 to 6 of this document; exits 1 if the rows do not add up to wc -l
+node tools/studio/main-inventory.mjs --at 9d2761f --statements   # the appendix: one row per top-level statement
+node tools/studio/main-inventory.mjs --at 9d2761f --json         # the same as JSON
+git show 9d2761f:src/main.ts | grep -c 'studio-[0-9]'                  # 31
+git show 9d2761f:src/main.ts | grep -n 'studio-[0-9]' | awk -F: '($1>=193&&$1<=311)||($1>=1473&&$1<=1879){m++;next}{k++} END{print m, k}'   # 26 5
+git show 9d2761f:src/main.ts | grep -c '\$('                           # 29
+git show 9d2761f:src/main.ts | grep -o '\$(["'"'"'][A-Za-z]*' | sort -u | wc -l   # 14
+git show 9d2761f:src/main.ts | grep -c 'addEventListener'              # 5
+git show 9d2761f:src/main.ts | grep -c 'S\.'                           # 309
 ```
 
 `tools/studio/main-inventory.mjs` parses the file with the TypeScript compiler. Each top-level statement of `start()` (and each statement of the module) is one row and owns the comments and blank lines above it, so the 225 rows add up to the 1 884 lines. A row belongs to the section whose first statement is the last one matched above it; the anchors were moved to the file as G6 left it (section 1 now starts at `const query`, section 10 at `preview()`, section 11 at `stageFlashOn`). A section "reads" a name only when it uses the binding declared in another section: parameters and locals that shadow a top-level name (`a` in `press(a)`, `dash` and `heroDt` in `view()`, `hold` in `fire()`) are resolved as locals. Imports are left out of the cross-section tables.
@@ -171,7 +171,7 @@ Ranked by how likely a "rename only" commit changes behaviour without tsc notici
 
 1. **`tick()` order (section 16, G8.6).** Section 16 is `loop()` and `tick()`; `tick()` alone is lines 1247–1472 (226 lines). The section reads names from 14 other sections plus the module constants, reads 28 and writes 20 fields of `S`, and writes `let` bindings of sections 4, 5 and 11 (`trauma`, `recovery`, `held`, `hold`, `speed`, `wasBusy`, `autoChain`, `flashFrame`, `stageFlashOn`). The calls into `step()`, `flush()`, `boss.update()`, `summon()`, `animate()`, `view()`, `draw()` and `render()` happen in a fixed order inside one frame; the plan's rule stands: run `golden.mjs` right after G8.6, before anything else.
 2. **Section 5's 20 `let` bindings becoming fields of `In`, `Mv` (G7.3).** All 20 are written outside section 5. Most written: `held` by 5 other sections (7, 8, 9, 14, 16), `spin` by 5 (7, 8, 9, 12, 13), `hold` and `wasBusy` by 3, `slowmo` by 2 (18, 20). A closure that keeps reading a local copy after the move goes stale silently. The ctx objects themselves are safe: `combat()`, `skills()`, `bossCutsceneDirector()`, `team()` and `mount()` get 0 `let` bindings by value (section 5 table); they reach the state through `S`, functions and objects. Three names are shadowed by a local and must not be renamed there: `hold` in `fire()` (a hit's stop time), `heroDt` and `dash` in `view()`.
-3. **Camera state split across G7.2 and G8.4.** `trauma` (section 4) is written by sections 9, 12, 15, 16 and 20; `yaw` and `pitch` by 9, 14 and 15. `clock` (section 15, `view()`'s shake time) is written only by the Studio host's `settle()` (section 20, `trauma = clock = 0`), which is what makes a replay shake at the same phase every run. G7.2 moves `trauma`, `yaw`, `pitch` to src/core/camera-rig.ts while `view()` stays in `src/main.ts` until G8.4: `settle()` must keep resetting both, through one object.
+3. **Camera state split across G7.2 and G8.4.** `trauma` (section 4) is written by sections 9, 12, 15, 16 and 20; `yaw` and `pitch` by 9, 14 and 15. `clock` (section 15, `view()`'s shake time) is written only by the Studio host's `settle()` (section 20, `trauma = clock = 0`), which is what makes a replay shake at the same phase every run. G7.2 moves `trauma`, `yaw`, `pitch` to src/core/camera-rig.ts while `view()` stays in src/main.ts until G8.4: `settle()` must keep resetting both, through one object.
 4. **Forward references (18, 7 of them to a `const`).** The boss host (line 313) and `team()` (line 389) close over `hit`, declared at line 673 by `combat()`; `swap()` and `debugQ()` over `busy` (line 514); `preview()` over `ability` and `press()`/`flush()` over `attempt` (line 871, `skills()`). They work because the closures run after start-up. Split into modules, the construction order in fight/runtime.ts must keep `combat()` and `skills()` built before the first frame, and no module may read these at import time.
 5. **Shared scratch vectors.** `a`, `b`, `tmp` (section 3) are used by sections 12, 13, 16 (`a`), 12, 13 (`b`) and 12, 13, 20 (`tmp`) and passed into `combat()` (32 members) and `skills()` (24 members). A module that makes its own scratch vector is equivalent only where each use writes before it reads; check per function when G7.5, G8.5 and G8.6 move them.
 6. **Values the Studio and QA hooks read live.** `__qa.frame()` (section 18) reads `serial`, `gaitP`, `speed` (section 5) and `heroDt` (section 16) at call time; `__qingQA.setRate` and the host's `rate()` write `slowmo`, which `loop()` reads; `unseen` (section 6) is written only by `sceneSeek()` (section 19) and read by `tick()`; `last` (section 16) is written once by the warm-up (section 17) and `studioLights` (section 17) is read by the host (section 20). G7.1, G7.4, G7.5 and G7.6 each need these through an object or a getter, not a copied value.
@@ -181,8 +181,8 @@ What is safe: `S` is one object passed by reference (309 lines touch it), so the
 
 ## 8. Plan figures checked today
 
-- `src/main.ts` is 1 884 lines (the plan, written earlier, says 2 145). G7's "at most 1 500 lines": the sections G7 moves (4, 5, 6, 17, 18, 19, 20) are 25 + 37 + 57 + 88 + 43 + 42 + 234 = 526 lines, and `jolt()`, `debugQ()`, `Fill`, `fill()` and `opponent()` in sections 8, 9 and 12 another 40, which leaves about 1 320 before the new import and call lines. A projection, not a measurement.
-- `grep -c 'studio-[0-9]' src/main.ts` is 31 (the plan says 34; G7's limit is 12); 26 of them are in the ranges G7 moves, 5 stay (lines 1143, 1232, 1249, 1294, 1427: the hook call sites).
+- src/main.ts is 1 884 lines (the plan, written earlier, says 2 145). G7's "at most 1 500 lines": the sections G7 moves (4, 5, 6, 17, 18, 19, 20) are 25 + 37 + 57 + 88 + 43 + 42 + 234 = 526 lines, and `jolt()`, `debugQ()`, `Fill`, `fill()` and `opponent()` in sections 8, 9 and 12 another 40, which leaves about 1 320 before the new import and call lines. A projection, not a measurement.
+- `git show 9d2761f:src/main.ts | grep -c 'studio-[0-9]'` is 31 (the plan says 34; G7's limit is 12); 26 of them are in the ranges G7 moves, 5 stay (lines 1143, 1232, 1249, 1294, 1427: the hook call sites).
 - `__qa` has 16 keys (section 18), as the plan's `QaHandle` expects; `__qingQA` has 10.
 - The `StudioHost` object passed to `mount()` has 35 members; the boss host object 26.
 - G8's HUD work: 29 lines call `$(`, on 14 distinct ids (`hud` 8 times, `bars` 6); 5 `addEventListener` calls, all in section 14 except the panel click in section 11.
@@ -219,15 +219,15 @@ node tools/studio/golden.mjs work/<after> --compare work/<before>   # after each
 Sections 1 to 8 and the appendix describe the file as G7 found it. Measured again on `a1ef1d3`, the last of G7's six commits (2026-12-19, macOS):
 
 ```sh
-wc -l src/main.ts                       # 1353 (1 884 before)
-node tools/studio/main-inventory.mjs    # 153 rows add up to 1 353; 110 top-level statements of start() (186 before)
-grep -c 'studio-[0-9]' src/main.ts      # 6 (31 before): the four hook calls, the draw guard, the mount
-grep -c '\$(' src/main.ts               # 22, on 14 ids
-grep -c 'addEventListener' src/main.ts  # 5
-grep -c 'S\.' src/main.ts               # 265
+git show a1ef1d3:src/main.ts | wc -l                       # 1353 (1 884 before)
+node tools/studio/main-inventory.mjs --at a1ef1d3    # 153 rows add up to 1 353; 110 top-level statements of start() (186 before)
+git show a1ef1d3:src/main.ts | grep -c 'studio-[0-9]'      # 6 (31 before): the four hook calls, the draw guard, the mount
+git show a1ef1d3:src/main.ts | grep -c '\$('               # 22, on 14 ids
+git show a1ef1d3:src/main.ts | grep -c 'addEventListener'  # 5
+git show a1ef1d3:src/main.ts | grep -c 'S\.'               # 265
 ```
 
-| Commit | Out of `src/main.ts` | Now in | Lines there | `src/main.ts` after |
+| Commit | Out of src/main.ts | Now in | Lines there | src/main.ts after |
 |---|---|---|---|---|
 | G7.1 `d18b5dd` | `studioCtl`, `unseen` (now its field), the four hooks | `src/studio/arenas/legacy-game-arena/fight/studio-ctl.ts` | 73 | 1 838 |
 | G7.2 `13b0c25` | 10 springs, 3 recoils, `trauma`, `yaw`, `pitch`, `clock`, `jolt()`, the camera's part of `reset()` as `rest()` | `src/core/camera-rig.ts` | 58 | 1 800 |
@@ -236,7 +236,7 @@ grep -c 'S\.' src/main.ts               # 265
 | G7.5 `3129346` | `debugQ()`, `fill()`, `opponent()`, `entrant`, `enterNow()`, `sceneStart()`, `sceneSeek()`, the `StudioHost` object | `src/studio/arenas/legacy-game-arena/fight/studio-host.ts` | 382 | 1 436 |
 | G7.6 `a1ef1d3` | the warm-up, from the clip touch to the GPU fence | `src/core/warm.ts` | 141 | 1 353 |
 
-Still in `src/main.ts` although the first inventory listed them with what moved: `gait`, `dash` and `warpTime()` (two constants and a function, not variables; they go with `step()` in G8.5) and `view()` (G8.4). `warmObject(root)`, which the plan lists for G7.6, was not written: nothing calls it before G9c, and an unused export fails `tools/test/deadcode.mjs`.
+Still in src/main.ts although the first inventory listed them with what moved: `gait`, `dash` and `warpTime()` (two constants and a function, not variables; they go with `step()` in G8.5) and `view()` (G8.4). `warmObject(root)`, which the plan lists for G7.6, was not written: nothing calls it before G9c, and an unused export fails `tools/test/deadcode.mjs`.
 
 The sections of the file as it stands (the tool's anchors were moved to it; section 5 went whole, and what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made). 12 top-level `let` bindings are left (40 before), 3 of them written outside their own section: `recovery` (by `reset()` and `tick()`), `stageFlashOn` (by `tick()`), `last` (after the warm-up).
 
@@ -279,9 +279,25 @@ The base build (`9d2761f`, `work/g7-base`) compared with its own frames, four fu
 
 Played alone (`--only suhsin,tacet`, three runs; `--only` with the four cutscenes, five runs), the same build differs from its own full-run frames by 0.83 to 0.97 on `claw`, 0.10 to 0.12 on the construct and 0.18 to 0.81 on the cutscenes, and by the same amount to three decimals each time. So a boss or cutscene frame depends on what the page played before it, and on the count of real frames between two entries; with the same history it repeats. Only a full run is comparable with a full run, and for G8 only the 88 character frames are a sharp check. Of 12 full comparisons made in G7 (the 6 commits, 2 of them run twice, and 4 of the base with itself), one put two character frames above the bar: Qingxiao `concerto` at steps 15 and 30 (0.085, 0.040) after commit 5; the same build run again gave 0.0008, and commit 6, which holds commit 5's code, 0. Commit 2's two runs both had `claw` at 0.14 to 0.59, as the base's fourth run did.
 
+## 11. After G8
+
+G8 (2026-12-20, Windows) deleted src/main.ts and src/ui.ts, and src/roster.ts with them. Each commit kept the statements in their order; the files below are where the sections of section 10 now are. Old file names are written without backticks.
+
+| Commit | Out of src/main.ts | Now in | src/main.ts after |
+|---|---|---|---|
+| G8.1 `8afb4e7` | `$`, `notice()`, `colors()` (from src/ui.ts); `Key`, `cooldowns` | `src/core/dom.ts`; `src/fightstate.ts` | 1 347 |
+| G8.2 `338e1ab` | src/ui.ts and src/roster.ts whole: the ability row, the gauges, the target's mark and lock, the party's cards | `src/studio/arenas/legacy-game-arena/hud/hud.ts` (`hud()` returns `draw`, `roster`) | 1 346 |
+| G8.3 `e65050d` | section 14, the keys, the pointer and free-look, with G5's captured check removed | `fight/input.ts` (`attach()`, `detach()`, called by `fight/practice.ts`; `?qa` attaches at start) | 1 262 |
+| G8.4 `cab622c` | section 15, `view()`; its HUD lines; section 7, the boss host; `cutscene()`, `preview()` | `src/core/camera-rig.ts` (`fightView()`); `hud/hud.ts` (`letterbox()`); `fight/fight.ts` (`bossHost()`, `previews()`) | 988 |
+| G8.5 `cbc4241` | section 13, Rin's moves; `begin()`, `close()`, `warpTime()`, `gait`, `dash`, `staged` | `fight/rin.ts` (`rinMoves()`) | 665 |
+| G8.6 `b620fe2` | sections 2 to 12 and 16 to 19: the fight's state and wiring, `reset()`, `swap()`, `toggleTest()`, `loop()`, `tick()`; the opening state; `screen()`, `spray()`, `across()` | `fight/runtime.ts` (`practiceRoom()`, a `PracticeRoom`); `fightState()` in `src/fightstate.ts`; `aimHelpers()` in `fight/fight.ts` | 64 |
+| G8.7 | what was left, sections 1, 20 and 21: the stage load and the start-up tail | `src/boot.ts` (the page's entry, `index.html`) | deleted |
+
+Short forms "fight/x.ts" and "hud/hud.ts" are in `src/studio/arenas/legacy-game-arena/`. `tools/studio/main-inventory.mjs` now needs `--at <commit>` (the file as G7 left it: `--at a1ef1d3`).
+
 ## Appendix: one row per statement
 
-Output of `node tools/studio/main-inventory.mjs --statements` on `9d2761f`. "Sec." is the section id of section 2; the destination is the section's unless the statement declares a name the plan sends elsewhere (`jolt`, `begin`, `close`, `preview`, `fill`, `opponent`, …; the lists are `DEST` and `DEST_CODE` in the script). The plan asks G7 commit 0 to log this table; it adds up to `wc -l src/main.ts`.
+Output of `node tools/studio/main-inventory.mjs --at a1ef1d3 --statements` on `9d2761f`. "Sec." is the section id of section 2; the destination is the section's unless the statement declares a name the plan sends elsewhere (`jolt`, `begin`, `close`, `preview`, `fill`, `opponent`, …; the lists are `DEST` and `DEST_CODE` in the script). The plan asks G7 commit 0 to log this table; it adds up to `git show a1ef1d3:src/main.ts | wc -l`.
 
 | Lines | n | Sec. | Statement | Destination |
 |---|---|---|---|---|
