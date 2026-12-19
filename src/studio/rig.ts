@@ -130,7 +130,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
   const seen: (() => void)[] = [];
 
-  /** The visible skins whose root stands near the subject. */
+  /** The visible skins whose root stands near the subject (within 12 m: a model still loading is not someone else's). */
   function find() {
     const at = near(),
       p = new T.Vector3(),
@@ -142,13 +142,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       m.skeleton.bones[0].getWorldPosition(p);
       all.push({ mesh: m, skeleton: m.skeleton, d: Math.hypot(p.x - at.x, p.z - at.z) });
     });
-    if (!all.length) return [];
     const best = Math.min(...all.map((s) => s.d));
+    if (!(best < 12)) return [];
     return all.filter((s) => s.d < best + 2.5).map(({ mesh, skeleton }) => ({ mesh, skeleton }));
   }
   function refresh(force = false) {
     const k = key();
-    if (!force && k === seenKey) return;
+    // With no skin found yet (HIYUKI or a local model still loading), look again.
+    if (!force && k === seenKey && skins.length) return;
     seenKey = k;
     const on = [skeletonOn, socketsOn, gazeOn] as const,
       was = mode;
@@ -417,8 +418,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   let ready: Promise<void> = Promise.resolve();
   /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after. */
   function warm() {
-    if (warmed === seenKey) return ready;
-    warmed = seenKey;
+    // The skins in the key: a subject that finished loading under the same item is compiled again.
+    const k = `${seenKey}|${skins.length}`;
+    if (warmed === k) return ready;
+    warmed = k;
     const list = skins.slice(),
       ks = skeletons();
     ready = ready.then(async () => {
