@@ -39,7 +39,7 @@ export function acting(f) {
 }
 
 // A two-link reach correction with the original knee as pole. Preserve the heel angle.
-function place(ankle,offset) {
+export function place(ankle,offset) {
   const shin=ankle.parent, thigh=shin.parent
   const a=position(thigh), b=position(shin), c=position(ankle), end=rotation(ankle)
   const ab=b.clone().sub(a), bc=c.clone().sub(b)

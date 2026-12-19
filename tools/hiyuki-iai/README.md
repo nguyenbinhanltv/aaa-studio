@@ -63,3 +63,19 @@ node tools/hiyuki-iai/walk-export.mjs
 ```
 
 The audit checks sole clearance, selected planted intervals in world space, secondary tip displacement across the loop and the largest 60 Hz second difference. The exporter tests reverse seeks against twelve reference renders and verifies the encoded frame counts.
+
+## P2.4 · Cheer D
+
+The source begins and ends mid-gesture. This isolated one-shot keeps the wider cheering stance, adds a lead-in and settles both arms. Only the upper body uses Idle C on entry and exit. The new expression passes use P2.1 C. This review has no dialogue.
+
+```powershell
+$q = 'work/hiyuki-katana/cheer-p2'
+node tools/hiyuki-iai/cheer-shots.mjs
+node tools/hiyuki-iai/cheer-audit.mjs
+foreach ($job in 'review','movie','side') {
+  node tools/hiyuki-iai/capture.mjs "$q/$job.json" "$q/D"
+}
+node tools/hiyuki-iai/cheer-export.mjs
+```
+
+The 60 Hz movie starts at source frame −24. The quarter-speed excerpt covers the second lift at source frames 156–200.5. Source frame times are in 30 Hz units. The original and candidate use the same lighting, camera controls and field of view.

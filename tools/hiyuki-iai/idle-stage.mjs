@@ -2,8 +2,8 @@ import * as T from 'three'
 import { bindIdle } from './idle.mjs'
 
 // Matched lighting for the reference, isolated motion and close-up views.
-export function idleStage({renderer,scene,cam,rig,clip,key,edge,fill}) {
-  const apply=bindIdle(rig,clip)
+export function idleStage({renderer,scene,cam,rig,clip,key,edge,fill},performance) {
+  const apply=performance?.apply ?? bindIdle(rig,clip)
   const {width,height}=renderer.domElement
   const floor=new T.Group()
   floor.visible=false
@@ -63,7 +63,9 @@ export function idleStage({renderer,scene,cam,rig,clip,key,edge,fill}) {
       const movie=mode==='movie'
       const split=Math.round(width*.57)
       const mark=mode==='comparison'||mode==='baseline'||mode==='uncorrected'
-      if(movie || mark){
+      if(performance){
+        performance.draw({f,mode,view,width,floor})
+      }else if(movie || mark){
         // Fixed horizon. A soft pan follows the sideways transfer without cancelling head motion.
         const shift=T.MathUtils.smoothstep(f,136,205)-T.MathUtils.smoothstep(f,285,354)
         const x=.015-.262*shift+.04*(T.MathUtils.smoothstep(f,95,135)-T.MathUtils.smoothstep(f,136,177))
