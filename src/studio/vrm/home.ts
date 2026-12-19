@@ -52,6 +52,13 @@ const PATHS = {
   tpose: '<circle cx="12" cy="4.5" r="2"/><path d="M3 9h18M12 9v6M12 15l-3 6M12 15l3 6"/>',
   walk: '<circle cx="13" cy="4" r="2"/><path d="M12 7l-2 6 3 2 1 6M10 13l-3 7M12 8l4 3M12 8l-4 2"/>',
   idle: '<circle cx="12" cy="4" r="2"/><path d="M12 7v8M12 15l-2 6M12 15l2 6M12 8l-3 6M12 8l3 6"/>',
+  minus: '<path d="M5 12h14"/>',
+  fit: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3"/>',
+  front: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.8h3.8"/><circle cx="12" cy="12" r="2.2"/>',
+  wire: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l16 9M20 7.5l-16 9M12 3v18"/>',
+  expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+  shrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 } as const;
 export type Ico = keyof typeof PATHS;
@@ -72,6 +79,14 @@ export function ico(name: Ico, size = 16) {
   svg.style.cssText = `width:${size}px;height:${size}px;flex:none`;
   svg.innerHTML = PATHS[name];
   return svg;
+}
+
+/** A small icon button of a viewer header (the kit's tb and itg): the label names it and is its tooltip; a pressed
+ *  value makes it a toggle. */
+export function iconBtn(icon: Ico, label: string, click: () => void, o: { tip?: string; pressed?: boolean } = {}) {
+  const b = h("button", { type: "button", class: "st-vrm-ib" + (o.pressed ? " on" : ""), "aria-label": label, title: o.tip ? `${label} · ${o.tip}` : label, on: { click } }, ico(icon, 16));
+  if (o.pressed !== undefined) b.setAttribute("aria-pressed", String(o.pressed));
+  return b;
 }
 const spin = () => h("span", { class: "st-vrm-spin" });
 

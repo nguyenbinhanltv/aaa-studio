@@ -14,11 +14,12 @@ import { button } from "../ui/button";
 import { input } from "../ui/field";
 import { slider } from "../ui/slider";
 import { switchControl } from "../ui/toggle";
+import { iconBtn } from "./home";
 import type { EarlyView } from "./api";
 import { clampPart, defaultThreeView, toPlacements, type Proportion, type ThreeView, type Vec3 } from "./early";
 import { PartGizmo, type GizmoPart } from "./gizmo";
 import { applyPlacement, disposeTree, loadPart, materialsOf, modelStats } from "./models";
-import type { Rect, ViewLayout, VrmView } from "./view";
+import { lens, vrmView, type Rect, type ViewLayout, type ViewSlot, type VrmView } from "./view";
 
 type Part = "head" | "body";
 const PART_NAME: Record<Part, string> = { head: "Đầu", body: "Thân" };
@@ -37,13 +38,21 @@ export interface PartsHost {
   setThreeView(v: ThreeView): void;
   /** Redraw the right panel (numbers, model info); setProportion does not, the caller places the parts first. */
   redraw(): void;
+  /** The agent is working on one of these kinds of request for this character. */
+  working(kinds: string[]): boolean;
+  /** The part a running "remake one part" request makes again. */
+  regen(): Part | null;
+  dark(): boolean;
 }
 
 interface Cand {
   key: string;
   obj: T.Group;
   stats: { v: number; t: number; m: number };
+  /** Standing on the origin, centred: its size frames the turntable. */
+  size: T.Vector3;
 }
+const PAIR: Part[] = ["head", "body"];
 interface Fit {
   key: string;
   root: T.Group;
@@ -172,7 +181,19 @@ export function partsUi(host: PartsHost) {
   let part: Part = "head";
   let wire = false;
   let spin = true;
-  let angle = 0;
+  // The mesh check (the kit's early-3d.mjs): each candidate alone on a turntable cell, the cameras turning (the body a
+  // little behind until Face front lines them up); the selected one on its own orbit view in the right column, a
+  // second renderer showing a clone that shares the mesh. Enlarge moves that view over the workspace.
+  let candA = 0;
+  let candSync = false;
+  let zoom3d = false;
+  const candGroup = new T.Group();
+  const cellCam: Record<Part, T.PerspectiveCamera> = { head: new T.PerspectiveCamera(22, 1, 0.01, 80), body: new T.PerspectiveCamera(22, 1, 0.01, 80) };
+  let cells: HTMLElement | null = null;
+  const miniHost = h("div", { class: "st-vrm-mview" });
+  let mini: VrmView | null = null;
+  let miniObj: T.Object3D | null = null;
+  let miniKey = "";
   let gizmo: PartGizmo | null = null;
   let rulers: Ruler[] | null = null;
   let rulerKey = "";
@@ -203,8 +224,9 @@ export function partsUi(host: PartsHost) {
     }
   }
 
-  function setWire(o: T.Object3D, on: boolean) {
-    if (on && !o.userData.wired) {
+  // make: build the lines even when hidden (a clone made afterwards shares them).
+  function setWire(o: T.Object3D, on: boolean, make = on) {
+    if (make && !o.userData.wired) {
       o.userData.wired = true;
       const ms: T.Mesh[] = [];
       o.traverse((m) => (m as T.Mesh).isMesh && !m.userData.wire && ms.push(m as T.Mesh));
@@ -239,6 +261,7 @@ export function partsUi(host: PartsHost) {
         const ct = b.getCenter(new T.Vector3());
         normal.position.sub(new T.Vector3(ct.x, b.min.y, ct.z));
         const stats = modelStats(obj);
+        const size = b.getSize(new T.Vector3());
         const old = new Set<T.Material>();
         obj.traverse((m) => {
           const mesh = m as T.Mesh;
@@ -248,7 +271,7 @@ export function partsUi(host: PartsHost) {
         });
         old.forEach((x) => x.dispose());
         disposeTree(cand[k]?.obj);
-        cand[k] = { key, obj, stats };
+        cand[k] = { key, obj, stats, size };
       });
     }
     const parts = d.assembled ?? [];
@@ -566,22 +589,178 @@ export function partsUi(host: PartsHost) {
   // Put on the view what the step shows.
   function show() {
     if (!view || !showing) return;
-    const obj = showing === "candidates" ? cand[candPart]?.obj : fit?.root;
-    const key = obj ? `${showing}:${candPart}:${obj.uuid}` : "";
+    if (showing === "candidates") return showCands();
+    const obj = fit?.root;
+    const key = obj ? `${showing}:${obj.uuid}` : "";
     if (key === framed) return;
     framed = key;
     view.showObject(obj ?? null);
     for (const g of Object.values(guides)) if (g.mesh) view.scene.add(g.mesh);
-    if (obj && showing === "candidates") setWire(obj, wire);
+  }
+
+  // Both candidates in the scene, each drawn alone in its cell; the selected one on the right view.
+  function showCands() {
+    if (!view || showing !== "candidates") return;
+    const objs = PAIR.map((k) => cand[k]?.obj).filter((o): o is T.Group => !!o);
+    const key = "cand:" + objs.map((o) => o.uuid).join(",");
+    if (key !== framed) {
+      framed = key;
+      candGroup.clear();
+      for (const o of objs) {
+        setWire(o, false, true);
+        candGroup.add(o);
+      }
+      view.showObject(candGroup);
+    }
+    drawCells();
+    showMini();
+  }
+
+  // The two cells over the canvas: a spinner while a mesh loads, a shimmer while the agent makes them.
+  function drawCells() {
+    if (!view) return;
+    const d = host.data();
+    const shim = host.working(["models", "regenerate"]);
+    const cell = (k: Part) => {
+      const c = d?.candidates?.[k];
+      if (!c || (host.working(["regenerate"]) && host.regen() === k)) return h("i", { class: "st-vrm-cell ghost" + (shim ? " shim" : "") });
+      const look = () => {
+        if (candPart === k) return;
+        candPart = k;
+        host.redraw();
+      };
+      const keys = (e: Event) => {
+        const key = (e as KeyboardEvent).key;
+        if (key !== "Enter" && key !== " ") return;
+        e.preventDefault();
+        look();
+      };
+      return h(
+        "div",
+        { class: "st-vrm-cell" + (candPart === k ? " on" : ""), role: "button", tabindex: 0, "aria-pressed": String(candPart === k), data: { part: k }, on: { click: look, keydown: keys } },
+        h("div", { class: "st-vrm-cvp", data: { vp: k } }, bad.has("cand:" + c.path) ? h("span", { class: "st-vrm-hint" }, "Không đọc được mesh này.") : cand[k] ? null : h("span", { class: "st-vrm-spin" })),
+        h("div", { class: "st-vrm-cl" }, PART_NAME[k]),
+      );
+    };
+    const el = h("div", { class: "st-vrm-cells" }, ...PAIR.map(cell));
+    if (cells?.isConnected) cells.replaceWith(el);
+    else view.canvas.after(el);
+    cells = el;
+  }
+
+  // The canvas draws only the turntables, into the cells' rectangles.
+  function candLayout(): ViewLayout {
+    const main = { x: 0, y: 0, w: 0, h: 0 };
+    if (!view || !cells || zoom3d) return { main, extra: [] };
+    const at = view.canvas.getBoundingClientRect();
+    const extra: ViewSlot[] = [];
+    for (const k of PAIR) {
+      const vp = cells.querySelector(`[data-vp="${k}"]`);
+      const c = cand[k];
+      if (!vp || !c) continue;
+      const r = vp.getBoundingClientRect();
+      extra.push(turnSlot(k, c, { x: r.left - at.left, y: r.top - at.top, w: r.width, h: r.height }));
+    }
+    return { main, extra };
+  }
+  function turnSlot(k: Part, c: Cand, r: Rect): ViewSlot {
+    const cam = cellCam[k];
+    const s = c.size;
+    cam.aspect = r.w / Math.max(1, r.h);
+    lens(cam);
+    const tv = Math.tan(T.MathUtils.degToRad(cam.fov / 2));
+    const th = candA + (candSync ? 0 : k === "body" ? 0.35 : 0);
+    const d = Math.max(s.y / 2 / tv, Math.max(s.x, s.z) / 2 / (tv * cam.aspect)) * 1.12;
+    const y = s.y / 2;
+    cam.position.set(Math.sin(th) * d, y + d * 0.06, Math.cos(th) * d);
+    cam.lookAt(0, y, 0);
+    cam.near = Math.max(0.005, d / 200);
+    cam.far = d * 20;
+    cam.updateProjectionMatrix();
+    return { ...r, camera: cam, before: () => solo(k), after: () => solo(null) };
+  }
+  function solo(k: Part | null) {
+    for (const p of PAIR) {
+      const o = cand[p]?.obj;
+      if (o) o.visible = k === null || p === k;
+    }
+    if (view) view.ground.visible = k === null;
+  }
+
+  function showMini() {
+    const c = cand[candPart];
+    if (!c) return;
+    if (!mini) {
+      mini = vrmView(miniHost);
+      mini.showGizmo(true);
+      miniKey = "";
+    }
+    mini.setTheme(host.dark());
+    if (miniKey !== c.obj.uuid) {
+      miniKey = c.obj.uuid;
+      miniObj = c.obj.clone();
+      miniObj.visible = true;
+      mini.showObject(miniObj);
+    }
+    if (miniObj) setWire(miniObj, wire, false);
+  }
+  function leaveCands() {
+    cells?.remove();
+    cells = null;
+    solo(null);
+    candGroup.clear();
+    mini?.dispose();
+    mini = null;
+    miniObj = null;
+    miniKey = "";
+    zoom3d = false;
+  }
+
+  const wireBtn = () =>
+    iconBtn(
+      "wire",
+      "Khung dây",
+      () => {
+        wire = !wire;
+        host.redraw();
+      },
+      { pressed: wire },
+    );
+  // The right column's view of the selected part (the kit's candView).
+  function candView() {
+    showCands();
+    if (!host.data()?.candidates?.[candPart]) return null;
+    return h(
+      "section",
+      { class: "st-vrm-box st-vrm-rvp" },
+      h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, PART_NAME[candPart]), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("expand", "Phóng to", () => ((zoom3d = true), host.redraw())))),
+      zoom3d ? h("div", { class: "st-vrm-mview" }) : miniHost,
+    );
+  }
+  // Enlarged: the same view over the workspace; the shrink button or Esc puts it back.
+  function zoomLayer() {
+    if (!zoom3d || showing !== "candidates" || !cand[candPart]) return null;
+    return h(
+      "div",
+      { class: "st-vrm-zoomm" },
+      h(
+        "section",
+        { class: "st-vrm-zbox" },
+        h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, PART_NAME[candPart]), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("shrink", "Thu nhỏ", () => ((zoom3d = false), host.redraw())))),
+        miniHost,
+      ),
+    );
+  }
+  function candTools() {
+    return [
+      iconBtn("rotate", "Xoay chậm", () => ((spin = !spin), host.redraw()), { pressed: spin }),
+      iconBtn("front", "Nhìn từ trước", () => ((candA = 0), (candSync = true)), { tip: "Xoay mọi ứng viên về hướng trước" }),
+    ];
   }
 
   function tick(dt: number) {
     if (showing === "candidates") {
-      const o = cand[candPart]?.obj;
-      if (o && spin) {
-        angle += dt * 0.45;
-        o.rotation.y = angle;
-      }
+      if (spin) candA += dt * 0.45;
       return;
     }
     if (showing !== "proportion" || !view) return;
@@ -614,10 +793,14 @@ export function partsUi(host: PartsHost) {
     if (d) data(d);
     show();
     if (step === "proportion") {
+      leaveCands();
       if (!overlay) overlay = makeOverlay(v);
       v.layout(layout);
       gizmo ??= new PartGizmo(v, showTip);
-    } else leaveProportion();
+    } else {
+      leaveProportion();
+      v.layout(candLayout);
+    }
     if (wired.has(v.canvas)) return;
     wired.add(v.canvas);
     // A click (no drag) on the model picks the head or the body; a press on a gizmo handle never reaches here.
@@ -683,28 +866,13 @@ export function partsUi(host: PartsHost) {
 
   function candidatesPanel() {
     const c = cand[candPart];
-    const has = host.data()?.candidates;
+    if (!host.data()?.candidates) return null;
     const n = (x: number) => x.toLocaleString("vi-VN");
-    const seg = h(
-      "div",
-      { class: "st-vrm-seg", role: "group", "aria-label": "Phần đang xem" },
-      ...(["head", "body"] as Part[]).map((k) =>
-        button({ variant: candPart === k ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(candPart === k) }, onClick: () => ((candPart = k), show(), host.redraw()) }, PART_NAME[k]),
-      ),
-    );
-    const key = has?.[candPart]?.path;
-    const state = !key ? "Chưa có mesh." : bad.has("cand:" + key) ? "Không đọc được mesh này." : !c ? "Đang nạp mesh…" : null;
-    const wireSw = switchControl({ label: "Khung dây", checked: wire, onChange: (on) => ((wire = on), c && setWire(c.obj, on)) });
-    const spinSw = switchControl({ label: "Xoay chậm", checked: spin, onChange: (on) => ((spin = on), !on && c && ((angle = 0), (c.obj.rotation.y = 0))) });
     return h(
       "div",
       { class: "st-vrm-sec" },
-      seg,
-      state ? h("p", { class: "st-vrm-hint" }, state) : null,
+      h("p", { class: "st-vrm-label" }, "Mô hình"),
       h("div", { class: "st-vrm-kv" }, h("span", null, "Đỉnh"), h("b", null, c ? n(c.stats.v) : "—"), h("span", null, "Tam giác"), h("b", null, c ? n(c.stats.t) : "—"), h("span", null, "Vật liệu"), h("b", null, c ? String(c.stats.m) : "—")),
-      h("label", { class: "st-vrm-sw-row" }, wireSw.root, "Khung dây"),
-      h("label", { class: "st-vrm-sw-row" }, spinSw.root, "Xoay chậm"),
-      button({ variant: "ghost", size: "sm", onClick: () => (c && ((angle = 0), (c.obj.rotation.y = 0)), view?.frameShown("front")) }, "Nhìn từ trước"),
     );
   }
 
@@ -829,6 +997,7 @@ export function partsUi(host: PartsHost) {
       view?.onFrame(null);
       hideGuides();
       leaveProportion();
+      leaveCands();
       view = null;
       showing = null;
       framed = "";
@@ -837,10 +1006,21 @@ export function partsUi(host: PartsHost) {
     /** The proportion changed on the server or locally: place the parts again. */
     place,
     candidatesPanel,
+    candView,
+    candTools,
+    zoomLayer,
+    /** Esc: out of the enlarged view first. */
+    escape() {
+      if (!zoom3d) return false;
+      zoom3d = false;
+      host.redraw();
+      return true;
+    },
     proportionPanel,
     /** The part whose mesh the candidates step shows, for "regenerate". */
     candPart: () => candPart,
     reset() {
+      leaveCands();
       for (const k of ["head", "body"] as Part[]) {
         disposeTree(cand[k]?.obj);
         cand[k] = null;

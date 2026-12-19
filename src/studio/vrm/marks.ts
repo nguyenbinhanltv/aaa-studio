@@ -87,12 +87,15 @@ export interface MarksHost {
   changed(): void;
   /** Redraw the stage and the panel. */
   redraw(): void;
+  /** The agent is working on one of these kinds of request for this character. */
+  working(kinds: string[]): boolean;
 }
 
 export function marksUi(host: MarksHost) {
   let sel: Key | "" = "";
   let tool: Tool = "pen";
   let color = COLORS[0];
+  let colOpen = false;
   let cmp = false;
   let hot = "";
   let focus = "";
@@ -157,7 +160,7 @@ export function marksUi(host: MarksHost) {
   function sheet() {
     const d = host.data();
     const fig = (k: ImageKey) => {
-      if (!d?.images[k]) return h("i", { class: "st-vrm-gf ghost" });
+      if (!d?.images[k]) return h("i", { class: "st-vrm-gf ghost" + (host.working(["images", "image-fix"]) ? " shim" : "") });
       const n = marksOn(k).length;
       return h(
         "button",
@@ -194,8 +197,16 @@ export function marksUi(host: MarksHost) {
     if (!isSrc && !ro) {
       for (const [id, label, glyph] of TOOLS)
         tools.append(button({ variant: tool === id ? "secondary" : "ghost", size: "sm", label, attrs: { title: label, "aria-pressed": String(tool === id) }, onClick: () => ((tool = id), host.redraw()) }, glyph));
-      for (const c of COLORS)
-        tools.append(h("button", { type: "button", class: "st-vrm-sw" + (c === color ? " on" : ""), style: { background: c }, "aria-label": "Màu " + c, "aria-pressed": String(c === color), on: { click: () => ((color = c), host.redraw()) } }));
+      // One swatch; a click opens the three colours (the kit's colour popover).
+      const pick = (c: string) => h("button", { type: "button", class: "st-vrm-sw" + (c === color ? " on" : ""), style: { background: c }, "aria-label": "Màu " + c, "aria-pressed": String(c === color), on: { click: () => ((color = c), (colOpen = false), host.redraw()) } });
+      tools.append(
+        h(
+          "span",
+          { class: "st-vrm-colw" },
+          h("button", { type: "button", class: "st-vrm-sw on", style: { background: color }, "aria-label": "Màu dấu", title: "Màu dấu", "aria-expanded": String(colOpen), on: { click: () => ((colOpen = !colOpen), host.redraw()) } }),
+          colOpen ? h("span", { class: "st-vrm-colpop" }, ...COLORS.map(pick)) : null,
+        ),
+      );
     }
     if (!isSrc) {
       tools.append(button({ variant: cmp ? "secondary" : "ghost", size: "sm", attrs: { "aria-pressed": String(cmp) }, onClick: () => ((cmp = !cmp), host.redraw()) }, "Đặt cạnh ảnh nguồn"));

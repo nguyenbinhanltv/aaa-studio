@@ -16,7 +16,7 @@ import { lateUi } from "./late";
 import { marksUi } from "./marks";
 import { partsUi } from "./parts";
 import { FIN, WORK, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningFoot, runningPanel } from "./request";
-import { HomeStand, homeAction, homeOver, ico, shelf, stepBar, stepName, type CardActions, type Ico } from "./home";
+import { HomeStand, homeAction, homeOver, ico, iconBtn, shelf, stepBar, stepName, type CardActions, type Ico } from "./home";
 
 // The right panel's header for each step (the kit's title.* and desc.*), and the icon of each kind of work.
 const STEP_HEAD: Record<string, [Ico, string, string]> = {
@@ -39,7 +39,7 @@ const KIND_ICON: Record<string, Ico> = {
   "expressions-redo": "refresh",
   free: "sparkle",
 };
-import { REMAKE_STEPS, onboardDialog, remakeDialog, settingsDialog, type KitSettings, type SettingsPatch } from "./dialogs";
+import { onboardDialog, remakeDialog, settingsDialog, type KitSettings, type SettingsPatch } from "./dialogs";
 import { vrmView, type VrmView } from "./view";
 const EARLY = ["source", "images", "candidates", "proportion"];
 // The stage avatar and the folder of the pipeline that builds its GLB (docs/assets.md, HIYUKI).
@@ -112,6 +112,11 @@ export function studioVrmWorkspace(host: {
   let viewStep: string | null = null;
   // The finished character's mode: Preview (play with it) or Request (ask the agent for any change).
   let mode: "preview" | "edit" = "preview";
+  // The source picture's zoom (the kit's W.zoom) and the part a "remake one part" request makes again.
+  let srcZoom = 1;
+  let srcFit: (() => void) | null = null;
+  let srcRO: ResizeObserver | null = null;
+  let regenPart: "head" | "body" | null = null;
   let poll = 0;
   let polling = false;
   let lastState: string | null = null;
@@ -142,6 +147,7 @@ export function studioVrmWorkspace(host: {
     return j && j.stage === "failed" && dismissed[c!.id] === j.id ? null : j;
   };
   const running = () => ["lock", "run"].includes(jobOf(detail)?.stage ?? "");
+  const working = (kinds: string[]) => running() && kinds.includes(jobOf(detail)?.kind ?? "");
   // One character works with the agent at a time: the other one holding a request, if any.
   const busyOther = () => chars.find((x) => x.id !== openId && jobOf(x) && jobOf(x)!.stage !== "failed") ?? null;
   const shownStep = () => (detail?.finished ? "review" : (viewStep ?? detail?.step ?? "source"));
@@ -155,6 +161,7 @@ export function studioVrmWorkspace(host: {
     readOnly,
     changed: () => save("marks"),
     redraw: () => (drawStage(), drawPanel()),
+    working,
   });
   const parts = partsUi({
     id: () => openId,
@@ -173,6 +180,9 @@ export function studioVrmWorkspace(host: {
       save("threeView");
     },
     redraw: () => drawPanel(),
+    working,
+    regen: () => regenPart,
+    dark: () => kitSettings?.theme !== "light",
   });
   const late = lateUi({
     id: () => openId,
@@ -330,7 +340,7 @@ export function studioVrmWorkspace(host: {
     side.hidden = !home;
     panel.hidden = home;
     over.hidden = !home;
-    view?.showGizmo(!home);
+    view?.showGizmo(!home && shownStep() !== "candidates");
   }
 
   // The finished character's two modes, in place of the step bar (the kit's modeBar); off while the agent works.
@@ -519,14 +529,35 @@ export function studioVrmWorkspace(host: {
     return ensureView();
   }
 
+  // The source: a drop zone until there is a picture, then the picture on a checkerboard at the header's zoom.
   function sourceStage() {
-    const ro = readOnly();
     const pick = () => chooseImage((f) => void uploadSource(f));
-    if (!early?.source) {
-      const drop = h("button", { type: "button", class: "st-vrm-drop", disabled: ro, on: { click: pick } }, h("b", null, "Thả ảnh nguồn vào đây"), h("span", null, "hoặc bấm để chọn (PNG, JPEG, WebP)"));
-      return drop;
-    }
-    return h("div", { class: "st-vrm-srcview" }, h("img", { class: "st-vrm-source", src: early.source.url, alt: "Ảnh nguồn" }), ro ? null : button({ variant: "outline", size: "sm", onClick: pick }, "Thay ảnh khác"));
+    srcRO?.disconnect();
+    srcRO = null;
+    srcFit = null;
+    if (!early?.source) return h("button", { type: "button", class: "st-vrm-drop", disabled: readOnly(), on: { click: pick } }, ico("upload", 44), h("b", null, "Thả ảnh nguồn vào đây"), h("span", null, "hoặc bấm để chọn (PNG, JPEG, WebP)"));
+    const img = h("img", { src: early.source.url, alt: "Ảnh nguồn" });
+    const box = h("div", { class: "st-vrm-checker" }, img);
+    const fit = () => (img.style.height = `${Math.max(40, Math.round((box.clientHeight - 28) * srcZoom))}px`);
+    srcFit = fit;
+    srcRO = new ResizeObserver(fit);
+    srcRO.observe(box);
+    return box;
+  }
+  function srcTools() {
+    const zoom = (x: "+" | "-" | "fit") => {
+      srcZoom = x === "fit" ? 1 : Math.max(0.5, Math.min(4, srcZoom * (x === "+" ? 1.25 : 0.8)));
+      srcFit?.();
+      drawView();
+    };
+    const out: Node[] = [
+      iconBtn("minus", "Thu nhỏ", () => zoom("-")),
+      h("span", { class: "st-vrm-zv" }, `${Math.round(srcZoom * 100)}%`),
+      iconBtn("plus", "Phóng to", () => zoom("+")),
+      iconBtn("fit", "Hiện toàn bộ", () => zoom("fit")),
+    ];
+    if (!readOnly()) out.push(h("i", { class: "st-vrm-sep" }), h("button", { type: "button", class: "st-vrm-btnsm", on: { click: () => chooseImage((f) => void uploadSource(f)) } }, ico("upload", 15), h("span", null, "Thay ảnh")));
+    return out;
   }
 
   async function drawStage() {
@@ -599,10 +630,22 @@ export function studioVrmWorkspace(host: {
   const wideBtn = (icon: Ico, label: string, click: () => void, o: { off?: boolean; title?: string } = {}) =>
     h("button", { type: "button", class: "st-vrm-btnw", disabled: !!o.off, title: o.title ?? label, on: { click } }, ico(icon, 16), label);
 
+  // The mesh check's view of the selected part above the right panel, and enlarged over the workspace.
+  function candExtras(on: boolean) {
+    panel.querySelector(":scope > .st-vrm-rvp")?.remove();
+    ws.querySelector(":scope > .st-vrm-zoomm")?.remove();
+    if (!on) return;
+    const top = parts.candView();
+    if (top) panel.prepend(top);
+    const z = parts.zoomLayer();
+    if (z) ws.append(z);
+  }
+
   function drawPanel() {
     drawBar();
     drawView();
     if (!detail) {
+      candExtras(false);
       lock.update(null);
       rpHead.replaceChildren();
       rpBody.replaceChildren();
@@ -612,6 +655,7 @@ export function studioVrmWorkspace(host: {
     const d = detail;
     const step = shownStep();
     const j = jobOf(d);
+    candExtras(step === "candidates" && !d.finished);
     lock.update(j);
     const busy = !!j && running();
     rp.classList.toggle("busy", busy);
@@ -637,7 +681,8 @@ export function studioVrmWorkspace(host: {
       if (lookingBack())
         feet = [
           askBtn("chev", "Về bước hiện tại", () => goStep(d.step)),
-          REMAKE_STEPS.includes(step) ? wideBtn("refresh", "Làm lại từ bước này…", () => remake(d, step, false), { off: running() }) : null,
+          // As the kit's lookFoot, on every step: from the source the dialog starts at the images.
+          wideBtn("refresh", "Làm lại từ bước này…", () => remake(d, step, false), { off: running() }),
         ];
     }
     if (j?.stage === "copied") feet = [copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id))];
@@ -671,8 +716,8 @@ export function studioVrmWorkspace(host: {
           h(
             "div",
             { class: "st-vrm-row2" },
-            reqButton("regenerate", "Nhờ dựng lại đầu", { off: !both, why, input: () => ({ part: "head" }), variant: "outline" }),
-            reqButton("regenerate", "Nhờ dựng lại thân", { off: !both, why, input: () => ({ part: "body" }), variant: "outline" }),
+            reqButton("regenerate", "Nhờ dựng lại đầu", { off: !both, why, input: () => ((regenPart = "head"), { part: "head" }), variant: "outline" }),
+            reqButton("regenerate", "Nhờ dựng lại thân", { off: !both, why, input: () => ((regenPart = "body"), { part: "body" }), variant: "outline" }),
           ),
         ],
       ];
@@ -704,17 +749,34 @@ export function studioVrmWorkspace(host: {
     return [late.infoPanel(), feet];
   }
 
+  // Before a picture: what works well (the kit's chips); after: the features to keep, for the image request.
   function sourcePanel(ro: boolean) {
-    const out: (Node | null)[] = [];
+    if (!early?.source) {
+      const chip = (icon: Ico, label: string, tip: string) => h("span", { class: "st-vrm-chip2", title: `${label} · ${tip}` }, ico(icon, 16), label);
+      return [
+        h(
+          "div",
+          { class: "st-vrm-sec" },
+          h("p", { class: "st-vrm-label" }, "Ảnh hợp"),
+          h(
+            "div",
+            { class: "st-vrm-chips" },
+            chip("body", "Cả người", "Thấy từ đầu tới chân"),
+            chip("face", "Một nhân vật", "Chỉ vẽ một nhân vật"),
+            chip("split", "Ít che nhau", "Tay chân và tóc không che thân nhiều"),
+            chip("image", "Nền đơn giản", "Nền một màu hoặc đơn giản"),
+          ),
+        ),
+      ];
+    }
     const feat = textarea({ rows: 4, value: local?.features ?? "", readOnly: ro, placeholder: "Ví dụ: hai mắt khác màu" });
+    feat.title = "Đặc điểm giữ lại · Đưa vào lời nhờ vẽ ảnh";
     feat.addEventListener("input", () => {
       if (!local || ro) return;
       local.features = feat.value;
       save("features");
     });
-    out.push(field({ label: "Đặc điểm giữ lại", control: feat, hint: "Đưa vào lời nhờ vẽ ảnh." }).root);
-    if (!early?.source) out.push(h("p", { class: "st-vrm-hint" }, "Ảnh hợp: thấy cả người từ đầu tới chân, một nhân vật, tay chân và tóc ít che thân, nền đơn giản."));
-    return out;
+    return [field({ label: "Đặc điểm giữ lại", control: feat }).root];
   }
 
   // The finished character, Preview: the model info (and the Studio's own extras); export and remake below.
@@ -739,7 +801,7 @@ export function studioVrmWorkspace(host: {
   function drawView() {
     const d = screen === "char" ? detail : null;
     vpc.classList.toggle("bare", !d);
-    view?.showGizmo(!!d);
+    view?.showGizmo(!!d && shownStep() !== "candidates");
     if (!d) {
       vhead.hidden = true;
       lcol.hidden = true;
@@ -750,8 +812,8 @@ export function studioVrmWorkspace(host: {
     const step = shownStep();
     vhead.hidden = false;
     if (EARLY.includes(step)) {
-      vtitle.textContent = step === "proportion" ? "Nhìn tự do" : stepName(step);
-      vtools.replaceChildren();
+      vtitle.textContent = step === "proportion" ? "Nhìn tự do" : step === "candidates" ? "Kiểm tra mesh" : stepName(step);
+      vtools.replaceChildren(...(step === "candidates" ? parts.candTools() : step === "source" && early?.source ? srcTools() : []));
       lcol.hidden = true;
       ws.classList.remove("has-l", "wide");
       vfoot.replaceChildren();
@@ -831,7 +893,8 @@ export function studioVrmWorkspace(host: {
     try {
       await flush();
       adopt(await vrmApi.putSource(detail.id, file));
-      toast("Đã lưu ảnh nguồn. Bấm Nhờ vẽ 8 ảnh để agent vẽ.");
+      srcZoom = 1;
+      toast("Đã nạp ảnh nguồn · Nhờ vẽ 8 ảnh để agent vẽ tám góc nhìn");
       void drawStage();
       drawPanel();
     } catch (e) {
@@ -1081,6 +1144,7 @@ export function studioVrmWorkspace(host: {
         top.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         return true;
       }
+      if (shownStep() === "candidates" && parts.escape()) return true;
       return shownStep() === "images" && marks.escape();
     },
     show() {

@@ -2255,3 +2255,193 @@ html[data-vrm-light] body > .ui-portal .ui-dialog {
 #studio .st-vrm .ui-btn[data-variant="secondary"] {
   background: var(--secondary);
 }
+/* R7: the early steps as the kit's. The source on a checkerboard with its zoom, the chips of a good picture, the
+   images' colour popover and shimmer, the mesh check's two turntables, its right view and the enlarged view. */
+#studio .st-vrm-ib.on {
+  color: var(--vrm-acc);
+  background: var(--accent);
+}
+#studio .st-vrm-zv {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+#studio .st-vrm-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
+}
+#studio .st-vrm-checker {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  border-radius: 8px;
+  background: repeating-conic-gradient(#26272b 0 25%, #2e3034 0 50%) 0 0 / 20px 20px;
+}
+#studio .st-vrm.light .st-vrm-checker {
+  background: repeating-conic-gradient(#f4f5f7 0 25%, #e7e9ec 0 50%) 0 0 / 20px 20px;
+}
+#studio .st-vrm-checker img {
+  display: block;
+  box-sizing: content-box;
+  max-width: none;
+  margin: auto;
+  padding: 14px;
+}
+#studio .st-vrm-drop {
+  color: var(--vrm-acc);
+  font-weight: 600;
+  border: 1px dashed var(--vrm-acc);
+  gap: 10px;
+}
+#studio .st-vrm-drop span {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+#studio .st-vrm-drop:hover {
+  background: color-mix(in srgb, var(--vrm-acc) 10%, transparent);
+}
+#studio .st-vrm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#studio .st-vrm-chip2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+#studio .st-vrm-chip2 svg {
+  color: var(--vrm-acc);
+}
+#studio .st-vrm-colw {
+  position: relative;
+  display: inline-flex;
+}
+#studio .st-vrm-colpop {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  transform: translateX(-50%);
+  background: var(--popover, var(--card));
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+#studio .st-vrm-gf.ghost,
+#studio .st-vrm-cell.ghost {
+  display: block;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: transparent;
+}
+#studio .st-vrm-gf.ghost.shim,
+#studio .st-vrm-cell.ghost.shim {
+  border-style: solid;
+  background: linear-gradient(100deg, transparent 30%, var(--accent) 50%, transparent 70%), var(--muted);
+  background-size: 220% 100%;
+  animation: st-vrm-shim 1.3s linear infinite;
+}
+#studio .st-vrm-cells {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+}
+#studio .st-vrm-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#studio .st-vrm-cell:hover {
+  border-color: var(--muted-foreground);
+}
+#studio .st-vrm-cell.on {
+  border-color: transparent;
+}
+#studio .st-vrm-cell.on::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: var(--vrm-grad, linear-gradient(90deg, #22c1d6, #8b5cf6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+#studio .st-vrm-cvp {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+#studio .st-vrm-cl {
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--card);
+}
+#studio .st-vrm-panel > .st-vrm-rvp {
+  flex: none;
+  height: min(400px, 46vh);
+}
+#studio .st-vrm-mview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 4px 4px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+#studio .st-vrm-zoomm {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  padding: 18px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--background) 60%, transparent);
+  backdrop-filter: blur(8px);
+  animation: st-vrm-in 0.2s ease-out;
+}
+#studio .st-vrm-zbox {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+}

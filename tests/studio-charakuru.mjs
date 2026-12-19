@@ -140,7 +140,7 @@ try {
   const png = tinyPng(4, 6)
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#studio .st-vrm-drop')])
   await chooser.setFiles({ name: 'src.png', mimeType: 'image/png', buffer: png })
-  await page.waitForSelector('#studio .st-vrm-srcview img.st-vrm-source', { timeout: 20000 })
+  await page.waitForSelector('#studio .st-vrm-checker img', { timeout: 20000 })
   await page.fill('#studio .st-vrm-panel textarea', 'Mắt hai màu')
   await page.waitForTimeout(1500)
   const early = await (await fetch(base + 'api/characters/' + created.id + '/early')).json()

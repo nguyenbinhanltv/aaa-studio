@@ -84,7 +84,8 @@ export interface VrmView {
 }
 
 const FOCAL = 100;
-const lens = (c: T.PerspectiveCamera) => {
+/** The kit's 100 mm lens on a perspective camera (36 mm film): call again when its aspect changes. */
+export const lens = (c: T.PerspectiveCamera) => {
   c.filmGauge = 36;
   c.setFocalLength(FOCAL);
 };
@@ -221,7 +222,7 @@ export function vrmView(host: HTMLElement): VrmView {
     main = lay ? lay.main : { x: 0, y: 0, w: W, h: H };
     extra = lay ? lay.extra.filter((s) => s.w > 1 && s.h > 1) : [];
     const a = main.w / Math.max(1, main.h);
-    if (Math.abs(persp.aspect - a) > 1e-4) {
+    if (main.w > 1 && main.h > 1 && Math.abs(persp.aspect - a) > 1e-4) {
       persp.aspect = a;
       lens(persp);
       if (camera === ortho) orthoFrustum();
@@ -242,7 +243,8 @@ export function vrmView(host: HTMLElement): VrmView {
     gl.setScissorTest(false);
     gl.setViewport(0, 0, W, H);
     gl.clear();
-    draw(main, camera, H);
+    // A layout may give the main view no room (the mesh check draws only its two turntables).
+    if (main.w > 1 && main.h > 1) draw(main, camera, H);
     for (const s of extra) {
       s.before?.();
       draw(s, s.camera, H);
