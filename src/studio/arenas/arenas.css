@@ -12,10 +12,9 @@ html.studio-practice #studio > :not(.st-title, .st-practice) {
   align-items: center;
   gap: 10px;
   padding: 6px 8px 6px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--glass);
-  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-surface-1);
   pointer-events: auto;
 }
 #studio .st-practice[hidden] {
@@ -28,16 +27,16 @@ html.studio-practice #studio > :not(.st-title, .st-practice) {
 #studio .st-practice button {
   min-height: 28px;
   padding: 4px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  border-radius: var(--st-radius-md);
+  border: 1px solid var(--st-border-strong);
 }
 #studio .st-practice button[aria-pressed="true"] {
-  border-color: var(--pick);
-  color: var(--pick);
+  background: var(--secondary);
+  border-color: var(--primary);
 }
 #studio .st-practice kbd {
-  font: 11px ui-monospace, monospace;
-  opacity: 0.7;
+  font: var(--st-text-xs) var(--st-mono);
+  color: var(--muted-foreground);
 }
 /* The fight's own bottom row, with the Studio's bar folded away. */
 html.studio-practice #hud > :is(#player, #abilities) {

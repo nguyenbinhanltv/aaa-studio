@@ -5,6 +5,7 @@
 // Plan: STUDIO_PLAN.md, loop 3.
 import * as T from "three";
 import "./lab.css";
+import { icon } from "./ui/icons";
 
 interface Skin {
   mesh: T.SkinnedMesh;
@@ -254,7 +255,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return b;
   });
   const reread = document.createElement("button");
-  reread.textContent = "⟳ Đọc lại";
+  reread.append(icon("refresh"), "Đọc lại");
   reread.title = "Tìm lại rig của mục đang xem";
   reread.onclick = () => refresh(true);
   head.append(reread);
@@ -310,8 +311,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
         input.step = "0.01";
         input.value = String(mesh.morphTargetInfluences?.[i] ?? 0);
         out.textContent = (+input.value).toFixed(2);
-        free.textContent = "↺";
+        free.append(icon("rotateCcw"));
         free.title = "Trả blendshape này cho game";
+        free.setAttribute("aria-label", `${name}: ${free.title}`);
         input.oninput = () => {
           hold(mesh.name, name, +input.value);
           out.textContent = (+input.value).toFixed(2);
