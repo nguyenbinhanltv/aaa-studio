@@ -1,6 +1,6 @@
 # Kế hoạch nâng chất lượng âm thanh tổng hợp bằng code
 
-**Mốc khảo sát `6f0452c` · Phòng tập và HIYUKI trong Studio · Đã đo bản hiện tại, chưa thay âm.**
+**Mốc khảo sát `6f0452c` · Phòng tập và HIYUKI trong Studio · Đã triển khai các vòng 0–5. Số đo ở mục 1 là bản đối chứng. Xem [kết quả triển khai](audio.md).**
 
 Mục tiêu đầu tiên là nhắm mắt vẫn phân biệt được kiếm vung hụt, chạm mục tiêu, bị đỡ và phá thế. Khi mở hình, người nghe cảm thấy tiếng gió đi theo đường kiếm, cú chạm đúng lúc mục tiêu chịu lực, và phần ngân cho biết vật gì vừa rung. Giữ màu fantasy của từng nhân vật ở lớp sau.
 
@@ -111,9 +111,10 @@ Mỗi vòng có một bản nghe và một phép kiểm riêng. Giữ bản cũ 
 Chạy ở thư mục gốc trên đúng phiên bản cần khảo sát và đặt thư mục đầu ra mới cho từng lượt. Lệnh dưới đây chỉ ghi bản đo ngoại tuyến.
 
 ```powershell
-node tools/audio/render-sfx.mjs work/audio-plan/recheck/combat
-node tools/audio/hiyuki-katana.mjs work/audio-plan/recheck/iai
-ffmpeg -hide_banner -nostats -i work/audio-plan/recheck/iai/hiyuki-katana-sfx.wav -af ebur128=peak=true:framelog=verbose -f null -
+$out = Join-Path 'work' 'audio-plan/recheck'
+node tools/audio/render-sfx.mjs "$out/combat"
+node tools/audio/hiyuki-katana.mjs "$out/iai"
+ffmpeg -hide_banner -nostats -i "$out/iai/hiyuki-katana-sfx.wav" -af ebur128=peak=true:framelog=verbose -f null -
 ```
 
 Để tái lập phép cộng parry, lấy 4.800 mẫu đầu mỗi kênh của từng cặp biến thể, cùng điểm bắt đầu. Tính `0.96 × heavy + 1.04 × 1.05 × clang`, rồi thử cộng thêm `1.08 × break`. Lấy trị tuyệt đối lớn nhất hai kênh. Đo riêng qua bus sau đó, không ép tổng thô về WAV 16 bit trước khi đo.
