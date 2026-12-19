@@ -37,6 +37,8 @@ export interface CharacterDetail extends CharacterSummary {
   gazeScale?: number;
   expressions?: string | null;
   integrated?: boolean;
+  /** Bytes of the review VRM (the kit's server-late lateDetail). */
+  vrmSize?: number;
 }
 
 export interface EarlyView {

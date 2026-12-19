@@ -12,6 +12,7 @@ import { slider } from "../ui/slider";
 import { checkbox, switchControl } from "../ui/toggle";
 import { toast } from "../toast";
 import { vrmApi, type CharacterDetail } from "./api";
+import { ico, type Ico } from "./home";
 import type { VrmView } from "./view";
 
 // Joint sliders: [key, label, min°, max°] (the kit's limits).
@@ -63,9 +64,9 @@ const GAZE: Record<string, [number, number, string]> = {
   left: [-90, 0, "Trái"],
   right: [90, 0, "Phải"],
 };
-const MOTIONS: [string, string][] = [
-  ["walk", "Đi bộ"],
-  ["idle", "Đứng chờ"],
+const MOTIONS: [string, string, Ico][] = [
+  ["walk", "Đi bộ", "walk"],
+  ["idle", "Đứng chờ", "idle"],
 ];
 const WALK = "/__vrm/walk.vrma";
 const SEL: Record<string, [string, string][]> = {
@@ -90,13 +91,24 @@ const SEL: Record<string, [string, string][]> = {
   ],
 };
 const INFO_DEFAULT: Record<string, string> = { name: "", author: "", version: "1.0", contact: "", avatar: "everyone", commercial: "personalNonProfit", modify: "prohibited", credit: "required" };
-const SKILLS: [string, string, string][] = [
-  ["color", "Màu và hoa văn", "Màu tóc, màu áo, họa tiết"],
-  ["shape", "Sửa dáng một chút", "Lọn tóc, độ dài tay áo"],
-  ["sway", "Chỉnh phần đung đưa", "Cách lắc, độ cứng"],
-  ["face", "Thêm hoặc sửa biểu cảm", "Biểu cảm mới, dáng mắt"],
-  ["other", "Việc khác", "Viết tự do"],
+const SKILLS: [string, string, string, Ico][] = [
+  ["color", "Màu và hoa văn", "Màu tóc, màu áo, họa tiết", "brush"],
+  ["shape", "Sửa dáng một chút", "Lọn tóc, độ dài tay áo", "cube"],
+  ["sway", "Chỉnh phần đung đưa", "Cách lắc, độ cứng", "wave"],
+  ["face", "Thêm hoặc sửa biểu cảm", "Biểu cảm mới, dáng mắt", "face"],
+  ["other", "Việc khác", "Viết tự do", "sparkle"],
 ];
+// What the kit adds to a free request (late-data.mjs RULES), shown under "Xem các quy tắc được thêm".
+const RULES = `[Quy tắc sửa cơ bản (Charakuru thêm vào)]
+- Thao tác Blender bằng Computer Use, không qua MCP.
+- Không ghi đè lên model đã xong; sửa trong một file Blend làm việc rồi xuất từ đó.
+- Sửa xong thì làm lại VRM để kiểm và qua các bước kiểm tự động.
+- Sửa đúng điều người dùng nhờ, theo cách người dùng nhờ.`;
+
+// A titled card of the left column (the kit's panel()).
+const box = (cls: string, title: string, ...kids: Node[]) =>
+  h("section", { class: "st-vrm-box " + cls }, h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, title)), h("div", { class: "st-vrm-pb" }, ...kids));
+const ghosts = (n: number, shim: boolean) => Array.from({ length: n }, () => h("i", { class: "st-vrm-ghost" + (shim ? " shim" : "") }));
 
 type Face = { name: string; vrm?: boolean; keys?: Record<string, number>; block?: boolean };
 type FaceMesh = T.Mesh & { morphTargetDictionary: Record<string, number>; morphTargetInfluences: number[] };
@@ -647,8 +659,10 @@ export function lateUi(host: {
     const sl = slider({ label, min, max, step, value, disabled, onInput: (v) => ((out.textContent = text(v)), onInput(v)) });
     return h("label", { class: "st-vrm-sl" }, h("span", null, label), sl.root, out);
   }
-  const chip = (label: string, on: boolean, click: () => void, title?: string) =>
-    button({ variant: on ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(on), title: title ?? label }, onClick: click }, label);
+
+  // The kit's ckb(): a box, the name with its count, and the colour the bones are drawn in.
+  const ck = (label: string, n: number, color: string, on: boolean, set: (on: boolean) => void) =>
+    h("label", { class: "st-vrm-ck" }, checkbox({ checked: on, onChange: set }).root, h("span", null, label, h("em", null, String(n))), h("b", { style: { background: color } }));
 
   function waitingVrm() {
     if (view?.vrm) return null;
@@ -664,8 +678,8 @@ export function lateUi(host: {
     const n = boneCounts(rig?.vrm ?? null);
     const show = section(
       "Hiện",
-      checkbox({ label: `Xương chuẩn · ${n.bones}`, checked: s.bones, onChange: (on) => (s.bones = on) }).root,
-      checkbox({ label: `Xương đung đưa · ${n.springs}`, checked: s.springs, onChange: (on) => (s.springs = on) }).root,
+      ck("Xương chuẩn", n.bones, "#dfe3f2", s.bones, (on) => (s.bones = on)),
+      ck("Xương đung đưa", n.springs, "#ffb04a", s.springs, (on) => (s.springs = on)),
     );
     const move = section(
       "Thử khớp",
@@ -688,16 +702,14 @@ export function lateUi(host: {
     const s = st();
     const ro = host.readOnly();
     const cur = pick();
-    const grid = h("div", { class: "st-vrm-faces" });
-    for (const n of faceNames().filter((x) => !VOWELS.includes(x))) grid.append(faceButton(n, cur === n, () => ((s.expr = n), (s.exprW = 1), host.redraw())));
-    const out: Node[] = [section("Biểu cảm", grid, range(exprLabel(cur), 0, 100, 1, Math.round(s.exprW * 100), (v) => `${v}%`, (v) => (s.exprW = v / 100)))];
+    const out: Node[] = [section("Độ mạnh", range(exprLabel(cur), 0, 100, 1, Math.round(s.exprW * 100), (v) => `${v}%`, (v) => (s.exprW = v / 100)))];
     const vow = VOWELS.filter((v) => faceNames().includes(v));
     if (vow.length)
       out.push(
         section(
           "Khẩu hình",
-          h("div", { class: "st-vrm-seg" }, ...vow.map((v) => chip(exprLabel(v), cur === v, () => ((s.expr = v), (s.exprW = 1), host.redraw())))),
-          button({ variant: "outline", size: "sm", onClick: sayVowels }, "Đọc a-i-u-e-o"),
+          h("div", { class: "st-vrm-vow" }, ...vow.map((v) => h("button", { type: "button", class: cur === v ? "on" : "", "aria-pressed": String(cur === v), on: { click: () => ((s.expr = v), (s.exprW = 1), host.redraw()) } }, exprLabel(v)))),
+          h("button", { type: "button", class: "st-vrm-btnw", on: { click: sayVowels } }, ico("play", 14), "Đọc lần lượt"),
         ),
       );
     out.push(section("Chớp mắt", h("label", { class: "st-vrm-sw-row" }, switchControl({ checked: s.blink, onChange: (on) => ((s.blink = on), blink.reset()) }).root, "Tự chớp mắt")));
@@ -706,18 +718,29 @@ export function lateUi(host: {
         section(
           "Hướng nhìn",
           h("label", { class: "st-vrm-sw-row" }, switchControl({ checked: s.gaze === "camera", onChange: (on) => ((s.gaze = on ? "camera" : "front"), host.redraw()) }).root, "Nhìn theo camera"),
-          h("div", { class: "st-vrm-seg" }, ...Object.entries(GAZE).map(([k, g]) => chip(g[2], s.gaze === k, () => ((s.gaze = k), host.redraw())))),
+          h("div", { class: "st-vrm-vow" }, ...Object.entries(GAZE).map(([k, g]) => h("button", { type: "button", class: s.gaze === k ? "on" : "", "aria-pressed": String(s.gaze === k), on: { click: () => ((s.gaze = k), host.redraw()) } }, g[2]))),
           range("Độ xoay mắt", 50, 250, 5, Math.round(gazeScale() * 100), (v) => gazeDegrees(v / 100), (v) => saveGaze(v / 100), ro),
           h("p", { class: "st-vrm-hint" }, "Lưu vào VRM khi xuất."),
         ),
       );
-    const note = textarea({ rows: 3, value: s.note, readOnly: ro, placeholder: "Ví dụ: mắt cười chưa cong, miệng giận quá rộng" });
+    const note = textarea({ rows: 3, value: s.note, readOnly: ro, placeholder: "Ví dụ: miệng cười nhỏ lại một chút" });
+    note.title = "Cần sửa gì · Đưa vào lời nhờ làm lại biểu cảm";
     note.addEventListener("input", () => {
       s.note = note.value;
       refreshWatched();
     });
-    out.push(field({ label: "Ghi chú để làm lại biểu cảm", control: note }).root);
+    out.push(section("Cần sửa gì", note));
     return out;
+  }
+
+  function exprBox() {
+    const on = level() >= 4 && faceNames().length > 0;
+    const s = st();
+    const cur = on ? pick() : "";
+    const grid = h("div", { class: "st-vrm-exg" });
+    if (on) for (const n of faceNames().filter((x) => !VOWELS.includes(x))) grid.append(faceButton(n, cur === n, () => ((s.expr = n), (s.exprW = 1), host.redraw())));
+    else grid.append(...ghosts(6, host.running()));
+    return box("st-vrm-exl", "Biểu cảm", grid);
   }
 
   function faceButton(n: string, on: boolean, click: () => void) {
@@ -771,28 +794,73 @@ export function lateUi(host: {
       Object.assign(s, { motion: id, posing: false, playing: true });
       host.redraw();
     };
+    const item = (on: boolean, icon: Ico, label: string, click: () => void, extra: Record<string, string> = {}) =>
+      h("button", { type: "button", class: "st-vrm-mi" + (on ? " on" : ""), "aria-pressed": String(on), ...extra, on: { click } }, ico(icon, 18), h("span", null, label));
     const list = h(
       "div",
-      { class: "st-vrm-seg" },
-      ...MOTIONS.map(([id, label]) => chip(label, s.motion === id && !s.posing, pickMotion(id))),
-      ...motions.map((m) => chip(m.name, s.motion === m.id && !s.posing, pickMotion(m.id))),
-      chip("Tư thế nghỉ (T)", s.posing, () => (Object.assign(s, { posing: true, playing: false }), host.redraw()), "Đứng yên ở tư thế gốc của rig"),
+      { class: "st-vrm-mlist" },
+      ...MOTIONS.map(([id, label, icon]) => item(s.motion === id && !s.posing, icon, label, pickMotion(id))),
+      ...motions.map((m) => item(s.motion === m.id && !s.posing, "walk", m.name, pickMotion(m.id))),
+      item(s.posing, "tpose", "Đứng yên", () => (Object.assign(s, { posing: true, playing: false }), host.redraw())),
+      h(
+        "button",
+        { type: "button", class: "st-vrm-mi add", disabled: host.running(), title: "Thêm chuyển động · Chọn file VRMA (hoạt ảnh VRM). Chuyển động đã thêm dùng được cho mọi nhân vật", on: { click: addMotion } },
+        ico("plus", 18),
+        h("span", null, "Thêm chuyển động"),
+      ),
     );
-    const moving = !s.posing && s.playing;
-    const ctl = h(
-      "div",
-      { class: "st-vrm-seg" },
-      button({ variant: "outline", size: "sm", onClick: () => (s.posing ? Object.assign(s, { posing: false, playing: true }) : (s.playing = !s.playing), host.redraw()) }, moving ? "Tạm dừng" : "Chạy"),
-      button({ variant: "ghost", size: "sm", disabled: host.running(), attrs: { title: "Đăng ký file .vrma cho mọi nhân vật" }, onClick: addMotion }, "Thêm VRMA…"),
+    return box("st-vrm-mot", "Chuyển động", list);
+  }
+
+  const moving = () => !st().posing && st().playing;
+  function motionName() {
+    const s = st();
+    if (s.posing) return "Đang đứng";
+    return MOTIONS.find((m) => m[0] === s.motion)?.[1] ?? motions.find((m) => m.id === s.motion)?.name ?? "";
+  }
+
+  // The viewer's title and tools (the kit's viewport() header): camera and turn for the test drive and the
+  // finished character, "frame the face" for the expressions.
+  function viewHead(edit: boolean): { title: string; tools: Node[] } {
+    const step = host.step();
+    const s = st();
+    if (step === "rig") return { title: level() >= 3 ? "Model đã rig" : "Model hiện tại", tools: [] };
+    if (step === "expressions") {
+      if (!(level() >= 4 && faceNames().length)) return { title: "Model hiện tại", tools: [] };
+      const faceBtn = h("button", { type: "button", class: "st-vrm-ib sm", "aria-label": "Nhìn vào mặt", title: "Nhìn vào mặt", on: { click: () => (camMode = "") } }, ico("face", 16));
+      return { title: `Biểu cảm · ${exprLabel(pick())}`, tools: [faceBtn] };
+    }
+    const cam = (k: "home" | "face", label: string) =>
+      h("button", { type: "button", class: s.cam === k ? "on" : "", "aria-pressed": String(s.cam === k), on: { click: () => ((s.cam = k), (s.turn = false), host.redraw()) } }, label);
+    const turn = h("button", { type: "button", class: "st-vrm-btnsm" + (s.turn ? " on" : ""), "aria-pressed": String(s.turn), on: { click: () => ((s.turn = !s.turn), host.redraw()) } }, ico("rotate", 15), "Xoay");
+    return { title: edit ? "Nhân vật hiện tại" : "Khung xem", tools: [h("span", { class: "st-vrm-vseg" }, cam("home", "Cả người"), cam("face", "Mặt")), turn] };
+  }
+
+  // Under the viewer: play or pause, a moving bar while it plays, and the motion's name (the kit's k-trans).
+  function transport() {
+    const s = st();
+    const mv = moving();
+    const label = mv ? "Tạm dừng" : "Chạy";
+    return h(
+      "footer",
+      { class: "st-vrm-trans" },
+      h(
+        "button",
+        { type: "button", class: "st-vrm-round", "aria-label": label, title: label, on: { click: () => (s.posing ? Object.assign(s, { posing: false, playing: true }) : (s.playing = !s.playing), host.redraw()) } },
+        ico(mv ? "pause" : "play", 18),
+      ),
+      h("div", { class: "st-vrm-tl" + (mv ? " run" : "") }, h("i")),
+      h("span", { class: "st-vrm-tt" }, motionName()),
     );
-    const cams = h(
-      "div",
-      { class: "st-vrm-seg" },
-      chip("Cả người", s.cam === "home", () => ((s.cam = "home"), (s.turn = false), host.redraw())),
-      chip("Mặt", s.cam === "face", () => ((s.cam = "face"), (s.turn = false), host.redraw())),
-      chip("Xoay quanh", s.turn, () => ((s.turn = !s.turn), host.redraw())),
-    );
-    return section("Chuyển động", list, ctl, cams);
+  }
+
+  /** The left column of the late steps: the faces (expressions), the motions (test drive), both (finished). */
+  function leftCol(): HTMLElement[] {
+    const step = host.step();
+    if (step === "expressions") return [exprBox()];
+    if (step === "review") return [motionsPanel()];
+    if (step === "done") return [motionsPanel(), pickFacePanel()];
+    return [];
   }
 
   function addMotion() {
@@ -802,10 +870,15 @@ export function lateUi(host: {
       if (!f || !view) return;
       try {
         await view.checkVrma(f);
+      } catch {
+        toast("File này không dùng làm chuyển động được");
+        return;
+      }
+      try {
         const m = await vrmApi.addMotion(f);
         motions = await vrmApi.motions();
         Object.assign(st(), { motion: m.id, posing: false, playing: true });
-        toast("Đã thêm chuyển động " + m.name);
+        toast("Đã thêm chuyển động · " + m.name);
         host.redraw();
       } catch (e) {
         toast("Không thêm được: " + host.say(e));
@@ -815,12 +888,18 @@ export function lateUi(host: {
   }
 
   function pickFacePanel() {
-    if (!faceNames().length) return null;
     const s = st();
-    const grid = h("div", { class: "st-vrm-faces" }, faceButton("", !s.pexpr, () => ((s.pexpr = ""), host.redraw())));
-    (grid.firstChild as HTMLElement).querySelector("span")!.textContent = "Mặt thường";
-    for (const n of faceNames().filter((x) => !VOWELS.includes(x))) grid.append(faceButton(n, s.pexpr === n, () => ((s.pexpr = n), host.redraw())));
-    return section("Biểu cảm", grid);
+    const grid = h(
+      "div",
+      { class: "st-vrm-exg st-vrm-ex3" },
+      h("button", { type: "button", class: "st-vrm-ex none" + (s.pexpr ? "" : " on"), "aria-label": "Không", title: "Không", "aria-pressed": String(!s.pexpr), on: { click: () => ((s.pexpr = ""), host.redraw()) } }, ico("x", 18)),
+    );
+    for (const n of faceNames().filter((x) => !VOWELS.includes(x))) {
+      const b = faceButton(n, s.pexpr === n, () => ((s.pexpr = n), host.redraw()));
+      b.querySelector("span")?.remove();
+      grid.append(b);
+    }
+    return box("st-vrm-pex", "Biểu cảm", grid);
   }
 
   function info() {
@@ -840,8 +919,8 @@ export function lateUi(host: {
     const more = h(
       "details",
       { class: "st-vrm-more" },
-      h("summary", null, "Thêm thông tin"),
-      text("author", "Tác giả (cần để xuất VRM)"),
+      h("summary", null, "Thêm"),
+      text("author", "Tác giả"),
       h("div", { class: "st-vrm-two" }, text("version", "Phiên bản"), text("contact", "Liên hệ", "URL")),
       sel("avatar", "Ai được đóng vai"),
       sel("commercial", "Dùng thương mại"),
@@ -850,7 +929,7 @@ export function lateUi(host: {
     );
     more.open = moreOpen || !f.author?.trim();
     more.addEventListener("toggle", () => (moreOpen = more.open));
-    return section("Thông tin VRM", text("name", "Tên trong VRM"), more);
+    return section("Thông tin model", text("name", "Tên"), more);
   }
 
   function setInfo(k: string, v: string) {
@@ -873,14 +952,21 @@ export function lateUi(host: {
   function freePanel() {
     const s = st();
     const ro = host.running();
-    const skills = h("div", { class: "st-vrm-seg" }, ...SKILLS.map(([k, label, tip]) => chip(label, s.skill === k, () => ((s.skill = k), host.redraw()), tip)));
-    const req = textarea({ rows: 4, value: s.req, readOnly: ro, placeholder: "Muốn sửa gì? Ví dụ: đổi áo sang màu xanh đậm" });
+    const skills = h(
+      "div",
+      { class: "st-vrm-skills" },
+      ...SKILLS.map(([k, label, tip, icon]) =>
+        h("button", { type: "button", class: "st-vrm-skill" + (s.skill === k ? " on" : ""), "aria-pressed": String(s.skill === k), title: `${label} · ${tip}`, on: { click: () => ((s.skill = k), host.redraw()) } }, ico(icon, 18), h("b", null, label)),
+      ),
+    );
+    const req = textarea({ rows: 5, value: s.req, readOnly: ro, placeholder: "Ví dụ: cắt mái ngắn đi một chút" });
     req.addEventListener("input", () => {
       s.req = req.value;
       refreshWatched();
     });
-    const attach = h("label", { class: "st-vrm-sw-row" }, switchControl({ checked: s.attach, disabled: ro, onChange: (on) => (s.attach = on) }).root, "Gửi kèm ảnh khung xem hiện tại");
-    return section("Nhờ sửa thêm", skills, req, attach);
+    const attach = h("label", { class: "st-vrm-sw-row" }, switchControl({ checked: s.attach, disabled: ro, onChange: (on) => (s.attach = on) }).root, "Gửi kèm ảnh khung xem này");
+    const rules = h("details", { class: "st-vrm-det" }, h("summary", null, ico("chev", 14), "Xem các quy tắc được thêm"), h("div", { class: "st-vrm-tmpl" }, RULES));
+    return [section("Cần sửa gì", skills), section("Lời nhờ", req), section("Đính kèm", attach, rules)];
   }
 
   function refreshWatched() {
@@ -906,8 +992,13 @@ export function lateUi(host: {
     },
     rigPanel,
     exprPanel,
-    reviewPanel: () => [waitingVrm() ?? motionsPanel(), infoPanel()],
-    donePanel: () => ([waitingVrm() ?? motionsPanel(), pickFacePanel(), infoPanel(), freePanel()] as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x),
+    leftCol,
+    viewHead,
+    transport,
+    /** The test drive and the finished character's Preview: the model info. */
+    infoPanel: () => [waitingVrm() ?? infoPanel()],
+    /** The finished character's Request mode. */
+    freePanel,
     note: () => st().note.trim(),
     freeInput: () => ({ skill: st().skill, text: st().req.trim(), attach: st().attach }),
     author: () => info().author?.trim() ?? "",
