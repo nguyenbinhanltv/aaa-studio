@@ -33,7 +33,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.
 - Số đỏ cạnh một mục là số ghi chú chưa xong của mục đó.
-- **Nhân vật:** Rin Golden Eclipse, Qingxiao.
+- **Nhân vật:** Rin Golden Eclipse, Qingxiao, **HIYUKI** (avatar VRM làm bằng Charakuru, `src/studio/avatar.ts`). HIYUKI không phải nhân vật đánh: cô đứng ở chỗ riêng, xa các nhân vật khác, trên một đĩa sàn của mình (như giá vũ khí), và không có chiêu VFX, hình nộm hay Phòng tập. Ngăn Hoạt ảnh có bốn clip preset của Tripo: Đứng chờ, Đi bộ, Cổ vũ, Ngồi vẫy tay (clip ngồi nên cô ngồi giữa không trung). Tua, dừng, từng frame, Lặp và **Tại chỗ** chạy như với nhân vật khác; tắt Tại chỗ thì clip Đi bộ đi tới 1,5 m mỗi vòng. Tóc, áo choàng và ruy băng lắc theo chuyển động đã nướng sẵn trong clip. File `public/assets/hiyuki/HIYUKI.glb` không có trong git (dựng lại theo [assets.md](assets.md)); thiếu file thì Studio báo bằng thông báo.
 - **Boss:**
   - Suhsin;
   - Suhsin dạng khổng lồ;

@@ -18,6 +18,7 @@ __pycache__/
 /src/rin04/Rin04.glb
 /public/assets/qingxiao-frostblade/qingxiao-frostblade.glb
 /public/assets/qingxiao/qingxiao.glb
+/public/assets/hiyuki/HIYUKI.glb
 
 # Studio settings on this machine (Charakuru kit and data folders)
 /studio.local.json

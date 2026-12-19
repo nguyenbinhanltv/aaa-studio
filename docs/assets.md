@@ -11,6 +11,7 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `src/rin04/Rin04.glb` | 45 | 151,728 | Rin04 and the W04 sword |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
 | `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic. Its images are one pixel each |
+| `public/assets/hiyuki/HIYUKI.glb` | 4 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
@@ -29,8 +30,19 @@ Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists th
 | `src/rin04/Rin04.glb` | `work/rin-kit04/game/export.py`, then `work/rin-kit04/game/pack.py`, then `node tools/glb-meshopt-lossless.mjs` on the result |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | The Xiao pipeline in `work/xiao-kit/` and `work/xiao-rig/` (body from `work/xiao-frostblade-01/`) |
 | `public/assets/qingxiao/qingxiao.glb` | `tools/blender/qingxiao.py` and the passes in [animation.md](animation.md) |
+| `public/assets/hiyuki/HIYUKI.glb` | Outside this repo, in `D:\METAGRIT\charakuru-avatar` (see below) |
 
 Earlier versions stay in git history up to commit `b61aad9`.
+
+### HIYUKI
+
+The avatar's source is the Charakuru character `c_6omuh0o7` (its source blend in the kit's data folder). The pipeline scripts are in `D:\METAGRIT\charakuru-avatar\tools\`; the editable result is `work-local/motion/motion-final.blend`, the outputs are in `export/`. Each step runs as `blender -b <in> --python <script> -- <args>`:
+
+1. **retarget-clip.py**: four Tripo preset clips (`walk`, `idle`, `wave_goodbye_01`, `cheer`, retargeted by Tripo onto her auto-rig and sampled by **sample-clip.py**) onto the VRM rig, rest poses matched bone by bone (gives `motion.blend`).
+2. **motion-finish.py**: hips lifted or lowered per frame so the lower sole touches the floor, then the rig's own VRM 1.0 spring settings (13 chains, 10 colliders) simulated at 48 Hz and keyed, so capes, hair and ribbons hang and swing without a VRM runtime (gives `motion-final.blend`). **motion-check.py** measures sole contact and joint bends.
+3. **export-hiyuki.py**: `export/HIYUKI.glb` (MToon replaced by a plain material with the same texture, WebP textures, 26 face morph targets) and one VRMA per clip in `export/vrma/`. Copy the GLB to `public/assets/hiyuki/`.
+
+The Studio draws her with a two-tone toon material made from the base colour texture, close to the MToon look in the kit.
 
 ## Compression
 

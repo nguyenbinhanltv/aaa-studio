@@ -16,6 +16,7 @@ import { timeline, type Clip } from "./timeline";
 import { FX, type Fx } from "./fxlist";
 import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
+import { AVATAR, avatarStand } from "./avatar";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -123,9 +124,11 @@ export interface StudioHost {
   rematch(): void;
 }
 
-type ItemId = "rin" | "qing" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
+type ItemId = "rin" | "qing" | "hiyuki" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}`;
 /** Items that need only Qingxiao: the Studio opened on one of them leaves Rin's 33 MB out (src/main.ts `withRin`, plan D1). */
 const XIAO_ONLY: string[] = ["qing", "w:jian", "w:heaven"];
+/** Items that need no fighter at all: choosing one never reloads the page for Rin. */
+const NO_FIGHTER: string[] = [AVATAR.id];
 interface Item {
   id: ItemId;
   group: string;
@@ -137,6 +140,8 @@ interface Item {
 const ALL: Item[] = [
   { id: "rin", group: "Nhân vật", name: "Rin", sub: "Golden Eclipse", box: [0, 1.83, 1.68] },
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
+  // A VRM avatar on a spot of her own (src/studio/avatar.ts): not in the squad, no moves, four Tripo clips.
+  { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
@@ -178,6 +183,10 @@ export function mount(host: StudioHost) {
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const sceneOf = (it = item) => (it.id.startsWith("s:") ? SCENES.find((s) => "s:" + s.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.lights.light("stand")!);
+  const avatar = avatarStand(host.scene, host.lights.light("stand")!);
+  const avatarOn = (it = item) => it.id === AVATAR.id;
+  /** An item with a spot of its own, away from the fighters: a weapon on its stand or the avatar. */
+  const apart = (it = item) => !!weaponOf(it) || avatarOn(it);
   const fxOf = (it = item): Fx[] => {
     const w = weaponOf(it);
     if (w?.hand) {
@@ -190,12 +199,14 @@ export function mount(host: StudioHost) {
   const subject: Subject = {
     get at() {
       if (weaponOf()) return stand.at;
+      if (avatarOn()) return avatar.at;
       if (item.id === "colossus") return fox()?.colossal.getWorldPosition(giantAt) ?? host.target;
       // With the target dummy out, the middle of the two.
       return isBoss() ? host.target : dummyOn ? between.copy(host.pos).lerp(host.target, 0.5) : host.pos;
     },
     head() {
       if (weaponOf()) return stand.at.y + stand.size.hilt;
+      if (avatarOn()) return avatar.head() + 0.06;
       if (item.id === "tacet") return host.target.y + 2;
       if (isBoss()) {
         const h = fox()?.studio.head(item.id === "colossus");
@@ -207,6 +218,7 @@ export function mount(host: StudioHost) {
     },
     box() {
       if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
+      if (avatarOn()) return { low: avatar.at.y, high: avatar.at.y + avatar.top(), wide: avatar.size.wide };
       if(item.id==="rin"&&!dummyOn){
         const clip=host.clip().name
         if(/^(Held_Burst|Held_Skill_R|Ultimate_Liberation|Skill_Resonance)$/.test(clip))return {low:-.07,high:2.48,wide:3.4}
@@ -218,7 +230,7 @@ export function mount(host: StudioHost) {
     // The giant's face is twelve times the size of a fighter's.
     near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
     facing: () => {
-      if (weaponOf()) return 0;
+      if (apart()) return 0;
       if (item.id === "colossus") return fox()?.colossal.rotation.y ?? 0;
       if (isBoss()) return host.enemy.rotation.y;
       // With the dummy out, three-quarter on: it stands in front of her.
@@ -241,6 +253,7 @@ export function mount(host: StudioHost) {
   function each(raw: number) {
     raw = replay.step(raw);
     vfx?.tick(raw, replay.fixed);
+    avatar.tick(raw * host.rate());
     tl?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -435,7 +448,7 @@ export function mount(host: StudioHost) {
     inPlace: host.inPlace,
     still: () => tl?.still ?? true,
     // The fighters only: a boss's clips run on its own clock.
-    clips: () => (isBoss() || weaponOf() || sceneOf() ? [] : host.clips()),
+    clips: () => (isBoss() || apart() || sceneOf() ? [] : host.clips()),
     bones: () => rig.bones(),
     settle() {
       host.preview("idle");
@@ -475,6 +488,7 @@ export function mount(host: StudioHost) {
     const v = vfx?.now();
     if (v) return v;
     if (weaponOf()) return { name: "" };
+    if (avatarOn()) return avatar.now();
     const s = sceneOf();
     if (s) return { name: s.id, t: Math.min(seekTo ?? host.movie.at() ?? 0, s.clip.dur), dur: s.clip.dur };
     if (item.id === "tacet") {
@@ -494,12 +508,15 @@ export function mount(host: StudioHost) {
     {
       clips: () => {
         if (weaponOf()) return [];
+        if (avatarOn()) return avatar.clips();
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
         return grouped(item.id, withGameplay(item.id, host.clips()));
       },
-      hidden: (name: string) => vfx?.clip(name) ?? (isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+      hidden: (name: string) =>
+        vfx?.clip(name) ??
+        (avatarOn() ? avatar.clips().find((c) => c.name === name) : isBoss() || weaponOf() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
       scene: () => !!sceneOf(),
       over: () => {
         const s = sceneOf();
@@ -508,6 +525,10 @@ export function mount(host: StudioHost) {
       play: (name: string) => {
         if (vfx?.play(name)) return;
         if (weaponOf()) return;
+        if (avatarOn()) {
+          avatar.play(name);
+          return;
+        }
         if (looped) {
           looped = null;
           drawFx();
@@ -532,6 +553,7 @@ export function mount(host: StudioHost) {
       seek: (t: number) => {
         if (vfx?.seekTime(t)) return;
         if (weaponOf()) return;
+        if (avatarOn()) return avatar.seek(t);
         if (sceneOf()) seekTo = t;
         else if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
         else if (isBoss()) fox()?.studio.seek(t);
@@ -539,6 +561,7 @@ export function mount(host: StudioHost) {
       },
       rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
+        avatar.inPlace(on);
         if (!isBoss()) host.inPlace(on);
       },
     },
@@ -784,7 +807,7 @@ export function mount(host: StudioHost) {
       fxList.append(h("p", { class: "st-soon" }, sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     target.classList.toggle("on", dummyOn);
-    target.disabled = isBoss() || !!weaponOf() || !!sceneOf();
+    target.disabled = isBoss() || apart() || !!sceneOf();
   }
 
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
@@ -793,7 +816,7 @@ export function mount(host: StudioHost) {
     item: () => item.id,
     fx: () => fxOf(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => (isBoss() || weaponOf() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length)),
+    clips: () => (isBoss() || apart() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length)),
     run: (f) => {
       looped = null;
       fresh(f);
@@ -846,7 +869,7 @@ export function mount(host: StudioHost) {
   /** Show only what the item needs: nothing else stands in the background. */
   function clean() {
     const bare = stage.mode === "studio",
-      w = !!weaponOf();
+      w = apart();
     // The colossal stands far back: the duel body would block it.
     host.solo(!sceneOf() && (item.id === "colossus" || (bare && !isBoss() && !dummyOn) || (bare && w)));
     stage.floor(!w);
@@ -855,6 +878,8 @@ export function mount(host: StudioHost) {
     // A weapon's stage is far from the fighters': cut, do not fly there.
     if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
     if (w) stand.lift(y);
+    if (w) avatar.lift(y);
+    avatar.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
     weaponShown = w;
   }
   /** An arena by its id, its old name ("studio", "arena") or a note's key (src/studio/stage.ts); false if unknown. */
@@ -875,7 +900,7 @@ export function mount(host: StudioHost) {
   let before = "studio";
   function choose(it: Item) {
     // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
-    if (!host.rin && !XIAO_ONLY.includes(it.id)) {
+    if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id)) {
       toast("Đang tải Rin…");
       location.assign(`${location.pathname}?item=${encodeURIComponent(it.id)}`);
       return;
@@ -895,6 +920,7 @@ export function mount(host: StudioHost) {
     } else if (s && !wasScene) before = stage.key;
     const w = weaponOf(it);
     stand.show(w ?? null);
+    avatar.show(avatarOn(it));
     cam.setShot(cam.shot);
     item = it;
     strike = "";
@@ -922,14 +948,22 @@ export function mount(host: StudioHost) {
         fox()?.studio.pose(null);
         host.boss(null);
       }
-      if (w) {
-        // The weapon has the shot to itself; the fighter waits at home.
+      if (w || avatarOn(it)) {
+        // The weapon (or the avatar) has the shot to itself; the fighter waits at home.
         host.preview("idle");
         clean();
         lastFx = null;
         tl?.reset();
         drawFx();
         sync();
+        // Her file loads the first time she is chosen: list her clips once it is in.
+        if (avatarOn(it))
+          void avatar.load().then((ok) => {
+            if (!avatarOn()) return;
+            if (!ok) return toast(`Chưa có file ${AVATAR.url}: dựng lại theo docs/assets.md`);
+            tl?.reset();
+            tl?.pick("idle");
+          });
         return;
       }
       clean();
@@ -1131,7 +1165,7 @@ export function mount(host: StudioHost) {
       id: "fx.dummy",
       title: "Đặt hoặc cất hình nộm",
       group: "VFX",
-      enabled: () => !isBoss() && !weaponOf() && !sceneOf(),
+      enabled: () => !isBoss() && !apart() && !sceneOf(),
       run() {
         wanted = !dummyOn;
         setDummy(wanted);

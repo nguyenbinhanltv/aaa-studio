@@ -1,0 +1,194 @@
+// HIYUKI on her own spot in the Studio: a VRM avatar made with Charakuru, exported as a plain GLB
+// (public/assets/hiyuki/HIYUKI.glb, not in git: rebuilt by the pipeline in docs/assets.md). She is not a fighter:
+// no game code knows her, so like the weapon stand (src/studio/weapons.ts) she stands well away from the fighters,
+// on a floor disc of her own, and the camera cuts to her. Her four clips are Tripo presets retargeted onto her rig,
+// with the cape, hair and ribbon springs baked in, so nothing here simulates. Loaded the first time she is chosen.
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { Clip } from "./timeline";
+
+export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
+
+/** What the clip list calls them, in the order it shows them. */
+const NAMES: [clip: string, label: string, loop: boolean][] = [
+  ["idle", "Đứng chờ", true],
+  ["walk", "Đi bộ", true],
+  ["cheer", "Cổ vũ", false],
+  ["wave_goodbye_01", "Ngồi vẫy tay", false],
+];
+const GROUP = "Tripo preset";
+
+export function avatarStand(scene: T.Scene, key: T.Light) {
+  const at = new T.Vector3(0, 0, -70);
+  const holder = new T.Group();
+  holder.name = "studio_avatar";
+  holder.position.copy(at);
+  holder.visible = false;
+  scene.add(holder);
+  // Her floor: a matte disc that takes her shadow, light or dark with the Studio's ground.
+  const floorMaterial = new T.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.92 });
+  const floor = new T.Mesh(new T.CircleGeometry(2.4, 64), floorMaterial);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  holder.add(floor);
+  const body = new T.Group();
+  holder.add(body);
+
+  const size = { tall: 1.62, wide: 1.1 };
+  let mixer: T.AnimationMixer | null = null;
+  let hips: T.Object3D | null = null;
+  let headBone: T.Object3D | null = null;
+  const actions = new Map<string, { action: T.AnimationAction; dur: number; loop: boolean; start: T.Vector3 }>();
+  let playing = "";
+  let inPlace = true;
+  let loading: Promise<boolean> | null = null;
+  let error = "";
+  const v = new T.Vector3(),
+    w = new T.Vector3();
+
+  function toToon(m: T.Material) {
+    const s = m as T.MeshStandardMaterial;
+    // MToon on the avatar: the lit colour is the texture, the shade colour half of it. Two tones are close enough.
+    const toon = new T.MeshToonMaterial({ map: s.map, color: s.color, side: T.DoubleSide, gradientMap: TWO_TONE });
+    toon.name = s.name;
+    s.dispose();
+    return toon;
+  }
+
+  function load() {
+    loading ??= new GLTFLoader()
+      .loadAsync(AVATAR.url)
+      .then((gltf) => {
+        const model = gltf.scene;
+        model.traverse((o) => {
+          const mesh = o as T.Mesh;
+          if (!mesh.isMesh) return;
+          mesh.castShadow = true;
+          mesh.frustumCulled = false; // skinned: the bind-pose bounds do not follow the clips
+          mesh.material = Array.isArray(mesh.material) ? mesh.material.map(toToon) : toToon(mesh.material);
+        });
+        // She faces Blender's -Y, which the glTF export turns into +Z.
+        body.add(model);
+        hips = model.getObjectByName("hips") ?? null;
+        headBone = model.getObjectByName("head") ?? null;
+        mixer = new T.AnimationMixer(model);
+        for (const [name, , loop] of NAMES) {
+          const clip = gltf.animations.find((c) => c.name === name);
+          if (!clip) continue;
+          const action = mixer.clipAction(clip);
+          action.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity);
+          action.clampWhenFinished = true;
+          // Where the hips stand on the clip's first frame, for "Tại chỗ".
+          action.play();
+          mixer.update(0);
+          model.updateMatrixWorld(true);
+          const start = hips ? hips.getWorldPosition(new T.Vector3()).sub(holder.position) : new T.Vector3();
+          action.stop();
+          actions.set(name, { action, dur: clip.duration, loop, start });
+        }
+        holder.updateMatrixWorld(true);
+        const box = new T.Box3().setFromObject(model);
+        size.tall = box.max.y - box.min.y;
+        play("idle");
+        return true;
+      })
+      .catch((e) => {
+        error = String(e?.message ?? e);
+        console.warn("HIYUKI did not load:", error);
+        return false;
+      });
+    return loading;
+  }
+
+  function play(name: string) {
+    const a = actions.get(name);
+    if (!a) return false;
+    for (const [n, x] of actions) if (n !== name) x.action.stop();
+    a.action.reset().play();
+    playing = name;
+    mixer?.update(0);
+    hold();
+    return true;
+  }
+  /** "Tại chỗ": keep the hips over her spot (the walk travels 1.5 m a loop). */
+  function hold() {
+    body.position.set(0, 0, 0);
+    const a = actions.get(playing);
+    if (!inPlace || !hips || !a) return;
+    holder.updateMatrixWorld(true);
+    hips.getWorldPosition(v).sub(holder.position);
+    w.subVectors(v, a.start);
+    body.position.set(-w.x, 0, -w.z);
+  }
+
+  return {
+    at,
+    size,
+    holder,
+    get error() {
+      return error;
+    },
+    get ready() {
+      return !!mixer;
+    },
+    load,
+    show(on: boolean) {
+      holder.visible = on;
+      key.intensity = on ? 2.2 : key.intensity;
+      if (on) void load();
+    },
+    lift(y: number) {
+      at.y = y;
+      holder.position.y = y;
+    },
+    ground(dark: boolean) {
+      floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
+    },
+    clips(): Clip[] {
+      return NAMES.filter(([n]) => actions.has(n)).map(([name, label]) => ({ name, label, group: GROUP, dur: actions.get(name)!.dur }));
+    },
+    play,
+    now(): { name: string; t?: number; dur?: number } {
+      const a = actions.get(playing);
+      if (!a) return { name: "" };
+      const t = a.action.time;
+      // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
+      // (three pauses a clamped one-shot action when it reaches its end.)
+      if (!a.loop && t >= a.dur && a.action.paused) return { name: "" };
+      return { name: playing, t: a.loop ? t % a.dur : Math.min(t, a.dur), dur: a.dur };
+    },
+    seek(t: number) {
+      const a = actions.get(playing);
+      if (!a || !mixer) return;
+      a.action.paused = false;
+      a.action.time = Math.max(0, Math.min(t, a.dur));
+      mixer.update(0);
+      hold();
+    },
+    inPlace(on: boolean) {
+      inPlace = on;
+      hold();
+    },
+    tick(dt: number) {
+      if (!holder.visible || !mixer) return;
+      mixer.update(dt);
+      hold();
+    },
+    /** Top of the full shot above her feet: cheer raises both hands over her head. */
+    top(): number {
+      return playing === "cheer" ? 2.12 : size.tall + 0.05;
+    },
+    head(): number {
+      if (headBone) return headBone.getWorldPosition(v).y;
+      return at.y + size.tall * 0.92;
+    },
+  };
+}
+
+// Two tones, as MToon's lit and shade colours (the kit set the shade at 0.51 of the lit colour).
+const TWO_TONE = (() => {
+  const t = new T.DataTexture(new Uint8Array([130, 130, 130, 255, 255, 255, 255, 255]), 2, 1, T.RGBAFormat);
+  t.minFilter = t.magFilter = T.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
