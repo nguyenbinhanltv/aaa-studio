@@ -46,6 +46,8 @@ export function lightCount(scene: T.Object3D) {
   return n;
 }
 
+const hideLights = (group: T.Object3D) => group.traverse((o) => void ((o as T.Light).isLight && (o.visible = false)));
+
 let target: T.WebGLRenderTarget | null = null;
 const hook = new WeakMap<T.Scene, Set<() => void>>();
 /** Run `fn` each time `scene` is drawn, after three has updated the world matrices; returns the undo. */
@@ -73,7 +75,6 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
     tmp = new T.Vector3();
   let scale0 = 1,
     bone: T.Object3D | null = null;
-  const lights: T.Light[] = [];
   /** Where the anchor is now, in the world. */
   function where(out: T.Vector3) {
     const a = anchor;
@@ -92,8 +93,8 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
     after(group) {
       group.position.copy(here);
       group.scale.setScalar(scale0 * anchor.scale);
-      // An effect may switch its own lights back on as it plays.
-      for (const l of lights) l.visible = false;
+      // An effect may switch its lights back on, or make new ones, as it plays (hellfire-pillar, doomsday-meteor).
+      hideLights(group);
       group.updateMatrixWorld(true);
     },
   });
@@ -103,8 +104,7 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
     throw Error(entry.id + " không có group để đặt vào cảnh");
   }
   scale0 = group.scale.x;
-  group.traverse((o) => void ((o as T.Light).isLight && lights.push(o as T.Light)));
-  for (const l of lights) l.visible = false;
+  hideLights(group);
   // Time: the timeline's clip, or a clock of its own looping on the effect's length when nothing plays.
   let own = 0,
     held: number | null = null;
@@ -128,7 +128,7 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
       held = seconds;
     },
     where: () => where(new T.Vector3()).toArray(),
-    /** Compile every program it draws with, at eight moments and once with all its objects shown, into a render target
+    /** Compile every program it draws with, every quarter second and once with all its objects shown, into a render target
      *  as the main pass draws (src/render.ts warmup): playing it then links nothing. */
     async warm() {
       const was = held;
@@ -140,8 +140,10 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
         gl.setRenderTarget(before);
         return done;
       };
-      for (let k = 0; k <= 8; k++) {
-        pose((src.duration * k) / 8);
+      // Every quarter second, and at least eight moments: a long effect makes some of its materials late.
+      const n = Math.max(8, Math.ceil(src.duration * 4));
+      for (let k = 0; k <= n; k++) {
+        pose((src.duration * k) / n);
         await compile();
       }
       const flipped: [T.Object3D, boolean][] = [];
