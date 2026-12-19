@@ -1,6 +1,6 @@
 # Architecture
 
-`src/main.ts` starts everything and owns the frame. Other modules receive what they need once, in a context object, and are called from there.
+`src/boot.ts` loads the stage and starts the fight; `src/studio/arenas/legacy-game-arena/fight/runtime.ts` builds the fight and owns the frame. Other modules receive what they need once, in a context object, and are called from there.
 
 ## The frame
 
@@ -12,8 +12,8 @@
 
 | Area | Files |
 |---|---|
-| Fight | `main.ts` (loop, input, camera), `fightstate.ts` (the shared `S` object), `combat.ts` (hits, parries, being struck), `skills.ts` (the input attempt, melee chain, abilities) |
-| Fight, out of `main.ts` (Studio v2 G7) | `src/core/camera-rig.ts` (the camera's springs, shake and angles; `view()` is still in `main.ts`), `src/core/warm.ts` (the start-up warm-up), and in `src/studio/arenas/legacy-game-arena/`: `fight/flags.ts` (the key and motion variables, `In` and `Mv`), `fight/studio-ctl.ts` (what the Studio holds of the fight, and the four hooks the frame calls), `fight/studio-host.ts` (the `StudioHost` object, the cutscenes as items), `qa.ts` (`window.__qa` and `window.__qingQA`) |
+| Fight | `src/boot.ts` (the entry: page switches, the stage load, the start-up tail), `fightstate.ts` (the shared `S` object, `fightState()`), `combat.ts` (hits, parries, being struck), `skills.ts` (the input attempt, melee chain, abilities) |
+| Fight, carved out of the old main.ts (Studio v2 G7, G8) | `src/core/camera-rig.ts` (the camera's springs, shake and angles, and `fightView()`, the camera's frame), `src/core/warm.ts` (the start-up warm-up), and in `src/studio/arenas/legacy-game-arena/`: `fight/runtime.ts` (`practiceRoom()`: the fight's wiring, `reset()`, `swap()`, `loop()`, `tick()`), `fight/rin.ts` (Rin's moves: `begin()`, clip events, the Echo, free movement), `fight/fight.ts` (the boss's host, `preview()`, the screen helpers), `fight/input.ts` (keys, mouse and free-look, attached only while the Phòng tập holds the controls), `fight/flags.ts` (the key and motion variables, `In` and `Mv`), `fight/studio-ctl.ts` (what the Studio holds of the fight, and the four hooks the frame calls), `fight/studio-host.ts` (the `StudioHost` object, the cutscenes as items), `qa.ts` (`window.__qa` and `window.__qingQA`) |
 | Rin | `actors.ts`, `src/rin04/player.ts` (Rin04 rig, W04 sword and mixer), `src/rin04/shade.ts` |
 | Rin’s motion | `src/rin04/motion.ts`, `src/rin04/clips.json`, `src/rin04/kit.ts` (gait, travel, hits and move numbers) |
 | Qingxiao | `team.ts` (her controller and the squad), `stringblade.ts` (body and clips), `flysword.ts` (the jian), `qingswarm.ts` (small swords), `qingvfx.ts` |
@@ -26,7 +26,7 @@
 | Cutscenes | `cutscene.ts` (director), `cinematics.ts` (the sequences as data) |
 | Other | `freelook.ts`, `src/studio/` |
 
-There is no game page any more (Studio v2 G6): `/` is the Studio and `/studio` the same page. `src/main.ts` builds the scene and the fight, wires the top bar's speaker, Audio Mix and "Giảm chớp" at start-up (`src/core/audio-ui.ts`), then loads the Studio's code (a separate chunk) on every page except the test hook `?qa`, which keeps the bare fight with its free keys and the old panel. On the Studio the fight's keys and mouse work only while the Phòng tập holds them (`src/studio/arenas/mode.ts`). Rin is a separate chunk too (`src/rin04/player.ts` with her shaders and effects, `Rin04.glb`, `keys.bin`, `v2.json`): every page loads her except one opened on Qingxiao's own items (`?item=qing`, her two swords), which stands `src/rin04/absent.ts` in her place.
+There is no game page any more (Studio v2 G6): `/` is the Studio and `/studio` the same page. `src/boot.ts` builds the scene and the fight, wires the top bar's speaker, Audio Mix and "Giảm chớp" at start-up (`src/core/audio-ui.ts`), then loads the Studio's code (a separate chunk) on every page except the test hook `?qa`, which keeps the bare fight with its free keys and the old panel. On the Studio the fight's keys and mouse listen only while the Phòng tập holds them (`src/studio/arenas/mode.ts`): `fight/input.ts` attaches its listeners when the Phòng tập takes the controls and removes them when it gives them back. Rin is a separate chunk too (`src/rin04/player.ts` with her shaders and effects, `Rin04.glb`, `keys.bin`, `v2.json`): every page loads her except one opened on Qingxiao's own items (`?item=qing`, her two swords), which stands `src/rin04/absent.ts` in her place.
 
 ## Camera
 
@@ -36,7 +36,7 @@ Lock-on slides the focus toward the target and lengthens the boom with distance,
 
 **Tacet Construct** (default). One unskinned mesh: its performance is three sampled tracks (`boss_rig`, `boss_hands` in `cinematics.glb`) layered over a procedural hover in `actors.ts`, and the vertex shader moves the gauntlets. `boss.ts` stages its four sequences: the intro, phase two, the Clash Finisher and the victory. No fight event starts them (Studio v2 G3): they are the Studio items `s:intro`, `s:phase2`, `s:clash` and `s:victory`, and a defeated construct stands up again after 2 s.
 
-**Suhsin, the Fox Incarnate** (`?boss=fox`). `foxboss.ts` performs the state `main.ts` owns: health, telegraph and damage stay there. She fights one phase in the Torii arena: her phase two (the bridge chase, the grapple islands, the tile arena, the colossal attacks and the lockdown) was removed in Studio v2 G4. The colossal form only stands in the open for the Studio item `colossus`. Every attack clip lands its strike `STRIKE` seconds after the telegraph starts.
+**Suhsin, the Fox Incarnate** (`?boss=fox`). `foxboss.ts` performs the state `fight/runtime.ts` owns: health, telegraph and damage stay there. She fights one phase in the Torii arena: her phase two (the bridge chase, the grapple islands, the tile arena, the colossal attacks and the lockdown) was removed in Studio v2 G4. The colossal form only stands in the open for the Studio item `colossus`. Every attack clip lands its strike `STRIKE` seconds after the telegraph starts.
 
 **The sanctuary** is scenery around a playable circle. `sanctuary.ts` instances the Blender kit, `grove.ts` the leaves and grass, `sky.ts` the sky and weather. Reflections use one probe captured at load, so puddles do not mirror the fighters.
 

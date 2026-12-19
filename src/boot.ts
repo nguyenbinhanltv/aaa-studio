@@ -1,3 +1,7 @@
+// The page's entry (Studio v2 G8; src/main.ts until then). It paints nothing of its own: the shell is index.html and the
+// top bar's #mute (src/core/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the fight on it
+// (fight/runtime.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
+// or on ?qa hands the bare fight to the test hook.
 import "./style.css";
 import { expressionClock } from "./portrait";
 import { impactKit } from "./impact";

@@ -4,16 +4,25 @@
 // statement of each section, matched on its code), each with the target module from the plan's G7/G8 lists.
 // Names are resolved with scopes (parameters and locals shadow the top-level names), so a section "reads" a name only
 // when it uses the binding declared in another section.
-//   node tools/studio/main-inventory.mjs [--statements] [--json]
+//   node tools/studio/main-inventory.mjs [--at <commit>] [--statements] [--json]
+//     --at         read src/main.ts as it was at that commit (git show). G8 deleted the file (its last state as G7
+//                  left it: --at a1ef1d3); without --at and without the file the tool says so and exits 2
 //     default      sections, the cross-section matrix, `let` bindings written outside their section, values passed
 //                  by value into the modules' ctx objects
 //     --statements one row per top-level statement of start() (and the module's own statements)
 //     --json       everything as JSON
 import ts from 'typescript'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 
 const FILE = 'src/main.ts'
-const text = readFileSync(FILE, 'utf8')
+const atIndex = process.argv.indexOf('--at')
+const at = atIndex > 0 ? process.argv[atIndex + 1] : null
+if (!at && !existsSync(FILE)) {
+  console.error(FILE + ' is gone since Studio v2 G8 (src/boot.ts and the fight/ modules took it); read an old state with --at <commit>, e.g. --at a1ef1d3')
+  process.exit(2)
+}
+const text = at ? execFileSync('git', ['show', at + ':' + FILE], { encoding: 'utf8', maxBuffer: 1 << 26 }) : readFileSync(FILE, 'utf8')
 const sf = ts.createSourceFile(FILE, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1
 const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
