@@ -46,6 +46,7 @@ run node tests/studio-ui.mjs "$DIST" baseline
 run node tests/studio-ui.mjs "$DIST" keys
 run node tests/studio-ui.mjs "$DIST" tokens
 run node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
+run node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
 run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 run node tests/studio-kit.mjs "$DIST"
 run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
