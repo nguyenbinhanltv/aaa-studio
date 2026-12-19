@@ -9,10 +9,6 @@ export const tabs = [
     "Bàn phối",
     "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset",
   ],
-  ["koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation"],
-  ["trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark"],
-  ["wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node"],
-  ["moon", "21–30", "Nguyệt Môn", "cổng, VAT, ảnh dư, khói, cỏ"],
 ];
 export async function studio() {
   const html = readFileSync(new URL("./studio.html", import.meta.url), "utf8"),

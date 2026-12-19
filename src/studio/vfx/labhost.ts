@@ -9,6 +9,7 @@ import type { PadInfo } from "./paintpad";
 import { commands } from "../ui/commands";
 import { button } from "../ui/button";
 import { slider } from "../ui/slider";
+import { select } from "../ui/select";
 import { h } from "../ui/dom";
 
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
@@ -26,6 +27,28 @@ const roomCommand = (cmd: string, title: string) => {
   if (!commands.has(cmd)) commands.add({ id: cmd, title, group: "Phòng", enabled: () => roomRuns.has(cmd) || roomValues.has(cmd), run: (l) => roomRun(cmd, l) });
 };
 
+/** Save `data` as a file called `name` (a room's JSON or PNG export). */
+export function download(name: string, data: Blob) {
+  const a = h("a", { download: name, href: URL.createObjectURL(data) });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+/** Put the room's scene in the frame its lab opened on (`pose`), then fix what three.js sorts transparent parts by.
+ *  three.js computes a bounding sphere the first time an object is drawn and keeps it: an InstancedMesh's or a
+ *  SkinnedMesh's own, or the geometry's (a trail whose vertices move every frame keeps the first frame's). Its centre
+ *  orders the parts, so a room that first draws another frame than its lab draws them in another order (V7, Thiên
+ *  Lôi: 92 pixels at the bolt's tip). Parts hidden on that frame are left to their first frame, as in the lab. */
+export function settle(scene: T.Object3D, pose: () => void) {
+  pose();
+  scene.updateMatrixWorld(true);
+  scene.traverseVisible((o) => {
+    const own = o as T.Object3D & { boundingSphere?: T.Sphere | null; computeBoundingSphere?(): void; geometry?: T.BufferGeometry };
+    if (own.boundingSphere === null) own.computeBoundingSphere?.();
+    else if (own.boundingSphere === undefined && own.geometry?.isBufferGeometry && own.geometry.boundingSphere === null) own.geometry.computeBoundingSphere();
+  });
+}
+
 /** What a room gets from the Studio while it is mounted. */
 export interface LabCtx {
   /** The room's own controls go here (the inspector of the shell to come). */
@@ -38,6 +61,14 @@ export interface LabCtx {
   toggle(id: string, label: string, on: boolean, set: (on: boolean) => void, title?: string): { root: HTMLButtonElement; set(on: boolean): void };
   /** A slider in a row with its name and value. The command's argument is the new value. */
   slider(id: string, label: string, range: { min: number; max: number; step?: number; value: number }, set: (value: number) => void, title?: string): { root: HTMLElement; set(value: number): void };
+  /** A list to pick one value from (V8), in a row with its name. The command's argument is the value. */
+  choice(id: string, label: string, options: { value: string; label: string }[], value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A colour (#rrggbb) in a row with its name. The command's argument is the colour. */
+  color(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A line of text (a search), in a row with its name. The command's argument is the text. */
+  text(id: string, label: string, value: string, set: (value: string) => void, title?: string): { root: HTMLElement; set(value: string): void };
+  /** A button that opens a file (a preset, a graph): `read` gets it. The command opens the file chooser. */
+  file(id: string, label: string, accept: string, read: (file: File) => void, title?: string): HTMLButtonElement;
   /** The frame clock: the frame the player is on and whether it runs. */
   clock: { frame(): number; playing(): boolean };
   /** Hold the playing source on a frame, as the timeline's own scrub bar does. */
@@ -182,6 +213,57 @@ export function labShell(host: ShellHost) {
             paint();
           },
         };
+      },
+      choice(cmd, label, options, value, set, title) {
+        const s = select({ options, value, size: "sm", label, onChange: (to) => void commands.run(cmd, to) });
+        s.select.dataset.cmd = cmd;
+        roomValues.set(cmd, (to) => {
+          if (!options.some((o) => o.value === String(to))) return;
+          s.select.value = String(to);
+          set(s.select.value);
+        });
+        roomCommand(cmd, title ?? label);
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), s.root);
+        panel.append(row);
+        return { root: row, set: (to) => (s.select.value = to) };
+      },
+      color(cmd, label, value, set, title) {
+        const input = h("input", { type: "color", value, class: "vx-color", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        roomValues.set(cmd, (to) => {
+          if (typeof to !== "string" || !/^#[0-9a-f]{6}$/i.test(to)) return;
+          input.value = to.toLowerCase();
+          set(input.value);
+        });
+        roomCommand(cmd, title ?? label);
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
+        panel.append(row);
+        return { root: row, set: (to) => (input.value = to) };
+      },
+      text(cmd, label, value, set, title) {
+        const input = h("input", { type: "search", value, class: "vx-text", title, data: { cmd }, "aria-label": label, on: { input: () => void commands.run(cmd, input.value) } });
+        roomValues.set(cmd, (to) => {
+          if (typeof to !== "string") return;
+          input.value = to;
+          set(to);
+        });
+        roomCommand(cmd, title ?? label);
+        const row = h("label", { class: "vx-row", title }, h("span", null, label), input);
+        panel.append(row);
+        return { root: row, set: (to) => (input.value = to) };
+      },
+      file(cmd, label, accept, read, title) {
+        const input = h("input", { type: "file", accept, hidden: true, data: { cmd } });
+        input.onchange = () => {
+          const f = input.files?.[0];
+          input.value = "";
+          if (f) read(f);
+        };
+        if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
+        roomRuns.get(cmd)!.set(label, () => input.click());
+        roomCommand(cmd, title ?? label);
+        const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
+        panel.append(b, input);
+        return b;
       },
       clock: host.clock,
       seek: host.seek,

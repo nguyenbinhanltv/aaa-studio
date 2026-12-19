@@ -1,6 +1,6 @@
 # Long Ấn | Studies 31–40
 
-Use [art and shader tools](../assets/library/wyrm-art.mjs), [3D stage](../assets/library/wyrm-stage.mjs) and [editor](../assets/library/wyrm-lab.mjs) as separate references. The dragon, vector paths, scene and timings are original. The links below document underlying techniques. No timings or assets were extracted from a commercial game.
+Use [art and shader tools](../../../../src/vfxlib/wyrm-art.mjs), [3D stage](../../../../src/vfxlib/wyrm-stage.mjs) and the Studio room Long Ấn ([rooms/wyrm.ts](../../../../src/studio/vfx/rooms/wyrm.ts)) as separate references; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline editor, and the two modules live in the project at src/vfxlib. The dragon, vector paths, scene and timings are original. The links below document underlying techniques. No timings or assets were extracted from a commercial game.
 
 ## 31 | Slash shape
 
@@ -56,7 +56,7 @@ Export and reload JSON. Only named operations from allowlists are inserted into 
 | Medium | 1.15 | 60 | 250 |
 | High | 1.55 | 96 | 520 |
 
-The editor reports actual buffer dimensions, calls and triangles. Two static batches retain separate lit and unlit head materials. The head remains animated as a unit. At 1.76 s in the desktop test, batching reduced the stage from 60 calls to 22 with the medium triangle count unchanged at 10,754. Visible components and counts vary by time. High consumes roughly 3.75 times the pixels of low at the same CSS size. Measure GPU frame time, memory and thermal behavior on target hardware before choosing defaults. The selector is manual.
+The room reports actual buffer dimensions, calls and triangles. Its tier sets sphere segments and flecks; the pixel ratio is the room's own (the screen's, at most 1.5). Two static batches retain separate lit and unlit head materials. The head remains animated as a unit. At 1.76 s in the desktop test, batching reduced the stage from 60 calls to 22 with the medium triangle count unchanged at 10,754. Visible components and counts vary by time. High consumes roughly 3.75 times the pixels of low at the same CSS size. Measure GPU frame time, memory and thermal behavior on target hardware before choosing defaults. The selector is manual.
 
 ## Integration and test
 
@@ -75,4 +75,4 @@ fx.dispose()
 
 The caller supplies light and framing. Passing camera to seek lets the demo director overwrite that camera. Omit it to retain the host view. Layer flags correspond to 31–38 in order. The stage owns its map including a supplied custom atlas. Remove the background for compositing over an existing level.
 
-From assets/library run `node build.mjs <fresh-path.html> wyrm` and `node wyrm-test.mjs <optional-directory>`. Tests cover eight toggles, six poses, three patterns, four blend modes, three quality levels, miss gating, rewind, editing, JSON round-trip, PNG download, narrow layout, playback and GL errors. Multisampling caused occasional one-unit channel variation in this environment. Compare raw byte buffers with a tolerance of two levels per channel and require more than 60 changed channels for a positive visual difference. This verifies visible changes, not aesthetic quality.
+Open the room in the project Studio (`window.__studio.vfx.open("wyrm")` until the shell lists rooms). The eight studies are the source's layers, hit and miss its outcomes; Khóa máy, the tier, the six frames on the paint pad (one 128 × 128 frame at a time, the frame before faintly behind) and the core's graph form are the room's own controls. From the repository root run `node tests/vfxlib.mjs` (no browser: the timing's frames, graph validation) and `node tests/studio-vfx.mjs work/<build> wyrm` (muted headless Chrome: eight toggles, six frames, three patterns, four blend modes, three tiers, miss gating, rewind, painting, the sheet PNG, the graph JSON round-trip, an invalid graph refused, GL errors and no program linked while playing). Multisampling caused occasional one-unit channel variation in this environment. Compare raw byte buffers with a tolerance of two levels per channel and require more than 60 changed channels for a positive visual difference. This verifies visible changes, not aesthetic quality.

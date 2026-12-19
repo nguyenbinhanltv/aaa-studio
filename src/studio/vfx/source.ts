@@ -24,6 +24,8 @@ export interface Layer {
   on: boolean;
   /** What to look at when the layer is switched (the library labs' hints). */
   hint?: string;
+  /** A layer that is simulated on: going back resets it and steps it forward again (Nguyệt Môn's GPU embers). */
+  resim?: boolean;
 }
 
 export interface EffectSource {
@@ -55,10 +57,10 @@ export interface EffectSource {
 }
 
 /** Visibility overrides for a source's layers, applied after each seek. A layer given `on: false` starts switched off. */
-export function layerSet(list: { id: string; name: string; hint?: string; on?: boolean; nodes: () => T.Object3D[] }[]) {
+export function layerSet(list: { id: string; name: string; hint?: string; resim?: boolean; on?: boolean; nodes: () => T.Object3D[] }[]) {
   const off = new Set<string>(list.filter((l) => l.on === false).map((l) => l.id));
   return {
-    layers: (): Layer[] => list.map((l) => ({ id: l.id, name: l.name, on: !off.has(l.id), hint: l.hint })),
+    layers: (): Layer[] => list.map((l) => ({ id: l.id, name: l.name, on: !off.has(l.id), hint: l.hint, resim: l.resim })),
     set(id: string, on: boolean) {
       if (on) off.delete(id);
       else off.add(id);

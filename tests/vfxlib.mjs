@@ -1,4 +1,4 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2, V7): still byte for byte the sealed library, each with its
+// The library modules moved into src/vfxlib/ (Studio v2 V2, V7, V8): still byte for byte the sealed library, each with its
 // type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -32,7 +32,8 @@ for (const f of readdirSync(join(root, OLD)).filter((n) => n.endsWith('.mjs'))) 
   for (const m of MOVED) assert(!text.includes(`from "./${m}.mjs"`), `${OLD}${f} still imports ./${m}.mjs`)
 }
 // The library's drift since the tag: R100 or D; M for a file whose room has not moved where only import lines changed
-// to reach src/vfxlib, and for the shared builders build.mjs and studio-build.mjs (archive-policy.md).
+// to reach src/vfxlib, for the shared builders build.mjs and studio-build.mjs, and studio-test.mjs's search
+// (archive-policy.md).
 const drift = git('diff', '-M100%', '--name-status', TAG, '--', OLD).split('\n').filter(Boolean)
 for (const line of drift) {
   const [status, file] = line.split('\t')
@@ -41,6 +42,11 @@ for (const line of drift) {
   // The shared builders lose a room's entry when the room moves.
   if (/\/(build|studio-build)\.mjs$/.test(file)) continue
   const changed = git('diff', '-U0', TAG, '--', file).split('\n').filter((l) => /^[-+](?![-+])/.test(l))
+  // studio-test.mjs searched the shell for Long Ấn, which moved in V8: only its search and the tab it expects change.
+  if (file.endsWith('/studio-test.mjs')) {
+    assert(changed.every((l) => /^[-+]\s*(await p\.fill\("#search", "[a-z ]+"\);|assert\(await p\.locator\("button\[data-id=\w+\]"\)\.isVisible\(\)\);)$/.test(l)), file + ' changed more than its search')
+    continue
+  }
   const other = changed.filter((l) => !/^[-+]\s*}? ?from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$|^[-+]import .* from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$/.test(l))
   assert.deepEqual(other, [], file + ' changed more than its import lines')
 }
@@ -277,6 +283,129 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
 }
 
+// ---- Nguyệt Môn (V8): the pure half of the library's moon-test.mjs, then the smoke's and the grass's miss gating
+{
+  const { scarf, snapshot, cut, unpackVAT, shotAt, defaultShot } = await load('moon-motion')
+  const { smoke, meadow } = await load('moon-field')
+  const decoded = unpackVAT({ pixels: [1, 0.5, 0, 0, 0.5, 1], channels: 3, width: 1, height: 2, frames: 1, indices: [1, 0], bounds: { min: [-2, 0, 1], max: [2, 4, 5] }, flipY: true })
+  assert.deepEqual([...decoded.image.data], [2, 2, 1, 1, -2, 2, 5, 1], 'unpackVAT reads the rows in another order')
+  decoded.dispose()
+  assert.throws(() => unpackVAT({ pixels: [1, 2, 3, 4], width: 1, height: 1, frames: 1, indices: [1] }), /VAT vertex lookup/)
+  assert.throws(() => unpackVAT({ pixels: [1, 2, 3], width: 1, height: 1, frames: 1, indices: [0] }), /VAT shape/)
+  assert.equal(shotAt(defaultShot, 0.93)[0], 32)
+  assert.equal(shotAt(defaultShot, 5)[0], 37)
+  assert.throws(() => shotAt([], 1), /Empty track/)
+  const cloth = scarf()
+  assert.deepEqual([cloth.vat.image.width, cloth.vat.image.height], [270, 48])
+  cloth.seek(48 / 36)
+  assert.equal(cloth.material.uniforms.frame.value, 0, 'the scarf does not loop after 48 frames')
+  cloth.vat.dispose()
+  assert(!cut(1.7, false).confirmed, 'a miss is confirmed')
+  assert(cut(1.7, true).confirmed)
+  assert.deepEqual([cut(0.5).phase, cut(1.2).phase, cut(1.7).phase, cut(1.7, false).phase, cut(2.5).phase], ['Khai môn', 'Xuất kiếm', 'Xung kích', 'Thu hồi', 'Thu hồi'])
+  const obj = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial())
+  obj.position.x = 4
+  const frozen = snapshot(obj)
+  obj.position.x = 0
+  assert(frozen.children[0].geometry.attributes.position.getX(0) > 3, 'the snapshot moves with the object')
+  frozen.dispose()
+  const puff = smoke()
+  puff.seek(0.2, false)
+  assert(!puff.visible, 'the smoke shows on a miss')
+  puff.seek(0.2, true)
+  assert(puff.visible && puff.material.uniforms.flash.value > 0)
+  puff.seek(1.5, true)
+  assert(!puff.visible, 'the smoke outlives its 1.38 s')
+  const grass = meadow(12)
+  grass.seek(1.9, false)
+  assert.equal(grass.material.uniforms.hit.value, 0)
+  grass.seek(1.9, true)
+  assert.equal(grass.material.uniforms.hit.value, 1)
+}
+
+// ---- Long Ấn (V8): the pure half of the library's wyrm-test.mjs, then the graph's checks and the timing's frames
+{
+  const { timing, compileGraph, graphDefault, levels } = await load('wyrm-art')
+  assert.throws(() => compileGraph({ ...graphDefault, source: 'bad' }), /Invalid graph/)
+  assert.throws(() => compileGraph({ ...graphDefault, color: 'red' }), /Invalid graph/)
+  assert.throws(() => compileGraph({ ...graphDefault, power: 5 }), /Invalid graph/)
+  compileGraph(graphDefault).dispose()
+  assert.equal(timing(2.25).frame, -1, 'a frame at the very contact')
+  assert.equal(timing(2.75, true).frame, -1, 'a frame half a second after the contact')
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => timing(2.251 + i / 12, true).frame), [0, 1, 2, 3, 4, 5])
+  assert.equal(timing(2.3, false).frame, -1, 'a frame on a miss')
+  assert.deepEqual(Object.keys(levels), ['low', 'medium', 'high'])
+}
+
+// ---- Tam Ấn (V8): the pure half of the library's trinity-test.mjs, then what validate() refuses
+{
+  const { validate, timeline, presets } = await load('trinity-art')
+  for (const p of presets) {
+    assert.deepEqual(validate(p), p)
+    assert(!timeline(p.strike + 0.2, p).hit, p.style + ': a hit without hit')
+    assert(timeline(p.strike + 0.2, p, true).hit && !timeline(p.strike - 0.01, p, true).hit)
+    assert.throws(() => validate({ ...p, strike: -1 }), /Preset/)
+    assert.throws(() => validate({ ...p, tint: 'red' }), /Preset/)
+    assert.throws(() => validate({ ...p, spread: 1.3 }), /Preset/)
+    assert.throws(() => validate({ ...p, seed: 1.5 }), /Preset/)
+  }
+  assert.throws(() => validate({ ...presets[0], style: 'wind' }), /Preset/)
+  assert.equal(validate({ ...presets[1], title: 'khác' }).title, presets[1].title, 'validate() keeps a title it was given')
+}
+
+// ---- Cẩm Lý (V8): the pure half of the library's koi-test.mjs: the pool of two, the event cursor, validation, the
+// koi's bones, 100 lifecycle iterations of the impact pool, the trail's end at the contact
+{
+  const { catalog, validate, createPool, eventCursor, markers, recordSockets } = await load('koi-runtime')
+  const { koi, tide } = await load('koi-stage')
+  const pool = createPool(2, () => ({ n: 0 }), (o) => (o.n = 0), () => {})
+  const a = pool.acquire()
+  pool.acquire()
+  assert.equal(pool.acquire(), null, 'a pool of two gave a third')
+  a.value.n = 1
+  a.release()
+  assert.equal(pool.acquire().value.n, 0, 'a released item comes back uncleared')
+  assert(!a.release(), 'a stale lease released twice')
+  assert.equal(pool.used, 2)
+  pool.dispose()
+  assert.equal(pool.acquire(), null, 'a disposed pool gave an item')
+  assert.throws(() => createPool(0, () => 0, () => {}, () => {}), /capacity/)
+  const events = eventCursor(markers)
+  assert.deepEqual(events.advance(1.2).map((e) => e.name), ['open', 'contact'])
+  assert.equal(events.advance(1.2).length, 0)
+  assert.equal(events.advance(0.91).length, 0, 'going back crossed an event')
+  assert.deepEqual(events.advance(1.07).map((e) => e.name), ['contact'])
+  assert.throws(() => events.advance(NaN), /time/)
+  for (const p of catalog) assert.deepEqual(validate(p), p)
+  assert.throws(() => validate({ ...catalog[0], force: 23 }), /Invalid preset/)
+  assert.throws(() => validate({ ...catalog[0], id: 'carp' }), /Invalid preset/)
+  assert.throws(() => validate({ ...catalog[0], edge: '#fff' }), /Invalid preset/)
+  const fish = koi()
+  assert.equal(fish.skeleton.bones.length, 7)
+  const w = fish.geometry.attributes.skinWeight
+  for (let i = 0; i < fish.geometry.attributes.position.count; i++) assert(Math.abs(w.getX(i) + w.getY(i) - 1) < 1e-6, 'skin weights at ' + i)
+  fish.skeleton.dispose()
+  const fx = tide(new T.Texture())
+  for (let i = 0; i < 100; i++) {
+    for (const mode of ['hit', 'miss', 'cancel']) assert.equal(fx.seek(1.12, catalog[0], { mode }).active, mode === 'hit' ? 1 : 0, mode + ' at 1.12 s, round ' + i)
+    assert.equal(fx.seek(2.4, catalog[0], { mode: 'hit' }).active, 0, 'an impact still leased at 2.4 s')
+  }
+  fx.seek(1.06, catalog[0], { mode: 'hit' })
+  const strip = fx.root.children.find((o) => o.geometry?.type === 'PlaneGeometry')
+  const arm = fx.root.getObjectByName('arm'), tip = new T.Vector3()
+  arm.children.at(-1).getWorldPosition(tip)
+  assert(tip.distanceTo(fx.origin) < 0.001, 'the tip is not at the contact at 1.06 s')
+  assert(new T.Vector3().fromBufferAttribute(strip.geometry.attributes.position, 80).distanceTo(tip) < 0.001, 'the trail does not end at the tip')
+  // The room's socket table: recordSockets() with the stage's own clock as the mixer, at the stage's own 200 a second, gives the contact back.
+  const sample = recordSockets({ time: 0, setTime: (t) => fx.seek(t, catalog[0], { mode: 'hit' }) }, fx.root, arm.children.at(-2), arm.children.at(-1), 2.4, 200)
+  const base = new T.Vector3(), end = new T.Vector3()
+  sample(1.06, base, end)
+  assert(end.distanceTo(fx.origin) < 0.001, 'the recorded tip misses the contact: ' + end.distanceTo(fx.origin))
+  assert(Math.abs(base.distanceTo(end) - 1.48) < 0.01, 'base to tip is not 1.48: ' + base.distanceTo(end))
+  fx.dispose()
+}
+
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
-// (tests/studio-vfx.mjs, part room). The rooms of V7 are checked there too, one part each.
+// (tests/studio-vfx.mjs, part room). The rooms of V7 and V8 are checked there too, one part each; moonStage() needs a
+// WebGL renderer (the gate's world and the GPU embers).
 console.log('vfxlib passed')
