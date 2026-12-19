@@ -34,6 +34,11 @@
   color: var(--muted-foreground);
   font-weight: 500;
 }
+/* In a dock tab the panel's own padding (src/studio/styles/shell.css) would leave a band above the stuck header where
+   rows show through: the header sticks to the panel's edge instead. */
+#studio .sh-tabs .ui-tabpanel .ui-table thead th {
+  top: calc(-1 * var(--st-space-5));
+}
 #studio .ui-table .ui-th {
   display: inline-flex;
   align-items: center;
@@ -184,20 +189,23 @@
   background: var(--foreground);
 }
 /* A mark: a 24 px button at its time; a span (Vung, Hit-stop) as wide as it lasts. Each kind its own shape. */
-#studio .ui-lane-mark {
+/* Under the track's class, to outweigh the panels' "#studio .sh-panel button" (full width, 29 px high). */
+#studio .ui-lane-track .ui-lane-mark {
   position: absolute;
   top: 0;
   left: calc(6px + var(--at) * (100% - 12px));
+  display: block;
   width: 14px;
   height: 24px;
+  min-height: 0;
   margin-left: -7px;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
 }
-#studio .ui-lane-mark[data-kind="swing"],
-#studio .ui-lane-mark[data-kind="stop"] {
+#studio .ui-lane-track .ui-lane-mark[data-kind="swing"],
+#studio .ui-lane-track .ui-lane-mark[data-kind="stop"] {
   width: max(8px, calc(var(--long) * (100% - 12px)));
   margin-left: 0;
 }
