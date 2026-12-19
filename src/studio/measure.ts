@@ -4,8 +4,10 @@
 // side, with the 1:1 tolerances of that script. Plan: STUDIO_PLAN.md, part C2.
 import * as T from "three";
 import "./lab.css";
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { icon } from "./ui/icons";
 
 interface RefInfo {
   video: HTMLVideoElement;
@@ -403,9 +405,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
         sync();
       },
     });
-    const b = bind(h("button", null, text), id);
-    b.title = title;
-    b.dataset.act = act;
+    const b = button({ variant: "bare", cmd: id, attrs: { title, data: { act } } }, text);
     tools.append(b);
     return b;
   };
@@ -419,19 +419,17 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     liveOn = on;
     live.length = 0;
   }, () => liveOn);
-  const darkB = h("button", null, "Nền tối");
-  darkB.title = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
-  commands.add({ id: "measure.dark", title: darkB.title, group, run: () => (host.goDark(), sync()) });
-  bind(darkB, "measure.dark");
+  const darkTitle = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
+  commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
+  const darkB = button({ variant: "bare", cmd: "measure.dark", attrs: { title: darkTitle } }, "Nền tối");
   tools.append(darkB);
 
   const lineInfo = h("p", { class: "st-soon" });
-  const setTallB = h("button", null, "Đặt làm 1 H của video");
-  setTallB.title = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
-  setTallB.dataset.act = "measure-set-tall";
+  const setTallTitle = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
+  const setTallB = button({ variant: "bare", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, "Đặt làm 1 H của video");
   commands.add({
     id: "measure.setTall",
-    title: setTallB.title,
+    title: setTallTitle,
     group,
     run() {
       const t = line && lineText(line);
@@ -439,17 +437,12 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       drawLineInfo();
     },
   });
-  bind(setTallB, "measure.setTall");
-  const lineRow = h("div", { class: "chips" });
-  lineRow.append(setTallB);
+  const lineRow = h("div", { class: "chips" }, setTallB);
 
-  const runB = h("button", null, "▶ Đo chiêu");
-  runB.title = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
-  runB.dataset.act = "measure-run";
-  commands.add({ id: "measure.run", title: runB.title, group, run: () => measureMove() });
-  bind(runB, "measure.run");
-  const runRow = h("div", { class: "chips" });
-  runRow.append(runB);
+  const runTitle = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
+  commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
+  const runB = button({ variant: "bare", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), "Đo chiêu");
+  const runRow = h("div", { class: "chips" }, runB);
   const status = h("p", { class: "st-soon" }, "Chọn một chiêu ở ngăn VFX hoặc một clip, rồi bấm Đo chiêu.");
   const table = h("table", { class: "lab-table" });
   pane.append(tools, lineInfo, lineRow, runRow, status, table);
