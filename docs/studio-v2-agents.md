@@ -19,7 +19,7 @@ Standing limits:
 - **Nobody edits `src/` in the main checkout while a gate runs there.** The dev-server tests read `src/` as it is on disk.
 - **One gate at a time.** Every gate and every browser test runs under `tools/test/locked.sh`, and every worktree shares the one lock file through its `work` link.
 - **G7 and G8 carve `src/main.ts`; G10 moves files.** G7 then G8, one after the other. On the macOS machine the user lets them run beside rounds that do not edit `src/main.ts` (2026-12-19), so no other open round touches that file meanwhile, and a round that needs a line there waits for G8 or says so in its report. G10 runs alone, last, with no other round open. Before G7, run `node tools/studio/main-inventory.mjs` again and take golden frames with `tools/studio/golden.mjs` on the build before; each of the three ends with a full gate and a comparison of the golden frames before and after.
-- **Never push.** When the whole plan is done the main session stops at the last commit on main and tells the user, who pushes main (user, 2026-12-19).
+- **Round sessions never push.** The main session puts main on GitHub when the user says so; on the evening of 2026-12-19 the user asked for that after batch 1 (L4, V7, G7). The user's permission settings still deny the main session a push to the `main` branch and any forced push, and it does not route around them.
 
 ## A machine without the files outside git
 
