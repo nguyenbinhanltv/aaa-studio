@@ -14,7 +14,7 @@ import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
 import { clipSources } from "./adapters/clip";
 import { sample } from "./adapters/frame";
-import { labShell } from "./labhost";
+import { labShell, type LabHost } from "./labhost";
 
 /** The slice of the timeline the player drives (src/studio/timeline.ts). */
 interface Timeline {
@@ -506,6 +506,25 @@ export function studioVfx(host: VfxHost) {
       forget: () => {
         frames.length = 0;
         warmed = new WeakSet();
+      },
+      /** The 98 reference effects of 00GameDevs (V3; loaded on first call). The searchable list waits for the shell (L4). */
+      catalog: async () => (await import("./library")).list(),
+      /** Show one reference effect: opens the reference room on it, or switches the open one. */
+      shelf: async (id: string) => {
+        const r = shell.room as (LabHost & { select?(id: string): Promise<void> }) | null;
+        if (r?.id === "vendor" && r.select) await r.select(id);
+        else await shell.open("vendor", { id });
+        return true;
+      },
+      /** For the tests, in the reference room: whether the effect's group is the app's own Object3D, and the hash of
+       *  the room drawn without it. */
+      vendor: () => {
+        const r = shell.room as (LabHost & { own?(): { group: boolean }; blank?(on: boolean): void }) | null;
+        if (r?.id !== "vendor" || !r.own || !r.blank) return null;
+        r.blank(true);
+        const empty = probe()?.hash ?? 0;
+        r.blank(false);
+        return { ...r.own(), empty };
       },
       /** The library's rooms (src/studio/vfx/rooms.ts, loaded on first call). */
       rooms: async () => (await import("./rooms")).ROOMS,

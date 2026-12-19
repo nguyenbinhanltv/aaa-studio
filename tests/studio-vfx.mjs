@@ -1,6 +1,6 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
-// renderer, Nhật thực first (V2). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room load (default all)
+// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor load (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -8,9 +8,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -264,6 +264,63 @@ try {
     assert(again.changed < 0.02, 'the note does not lead back to the room\'s picture')
     await v(() => window.__studio.vfx.close())
     report.room = { canvases: before.canvases, chunks: roomChunks.length, programs: [p0, p1], meter, note: [live.changed, again.changed] }
+  }
+
+  if (parts.includes('vendor')) {
+    // The reference shelf (V3): nothing of it before it is opened, one file per effect, the bytes of the manifest.
+    const vendorJs = (p) => p.js.filter((u) => /^\/(vfx-)?vendor\//.test(u))
+    assert.deepEqual(vendorJs(page), [], 'the Studio asked for vendor files before the shelf was opened')
+    {
+      const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+      const asked = []
+      qa.on('request', (r) => { if (/^\/(vfx-)?vendor\//.test(new URL(r.url()).pathname)) asked.push(r.url()) })
+      await qa.goto(base + '?qa')
+      await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+      await qa.waitForTimeout(800)
+      assert.deepEqual(asked, [], '?qa asks for vendor files')
+      await qa.close()
+    }
+    const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs/manifest.json', import.meta.url), 'utf8'))
+    const SAMPLES = ['fireball', 'dark-annihilation-beam', 'impact-frame', 'interactive-ground-fog', 'thunderstorm', 'stellar-explosion']
+    const catalog = await v(() => window.__studio.vfx.catalog())
+    assert.equal(catalog.length, 98)
+    assert(catalog.every((e) => e.origin === 'vendor' && /Tham khảo/.test(e.note)), 'an entry is not labelled as a reference')
+    await v(() => window.__studio.tl.stop(true))
+    const shelf = []
+    for (const id of SAMPLES) {
+      const before = vendorJs(page).length
+      const r = await v(async (id) => {
+        const x = window.__studio.vfx
+        await x.shelf(id)
+        const s = x.active()
+        const own = x.vendor()
+        const moments = []
+        for (const u of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+          x.seek(u * (s.frames - 1))
+          moments.push(x.probe())
+        }
+        return { id: s.id, origin: s.origin, licence: s.licence, scrub: s.scrub, frames: s.frames, own, moments }
+      }, id)
+      const files = vendorJs(page).slice(before)
+      // Only the first visit loads it; the URL must be the preview's raw route.
+      assert(files.length <= 1 && files.every((u) => u === `/vfx-vendor/00gamedevs/${id}.js`), id + ': loaded ' + files.join(' '))
+      assert.equal(r.id, 'vendor:' + id)
+      assert.equal(r.origin, 'vendor')
+      assert.equal(r.licence?.spdx, 'MIT')
+      assert(r.own.group, id + ': fx.group is not an Object3D of the app\'s three')
+      assert(r.moments.every((m) => m.glError === 0), id + ': GL error')
+      assert(r.moments.some((m) => m.hash !== r.own.empty), id + ': draws nothing over the empty room')
+      // The bytes the preview serves are the manifest's.
+      const sha = await v(async (id) => {
+        const b = await (await fetch(`/vfx-vendor/00gamedevs/${id}.js`)).arrayBuffer()
+        return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('')
+      }, id)
+      assert.equal(sha, manifest.assets.find((a) => a.id === id).sha256, id + ': served bytes differ from manifest.json')
+      say('vendor', id.padEnd(24), r.scrub, r.frames, 'frames, means', r.moments.map((m) => m.mean.toFixed(1)).join(' '))
+      shelf.push([id, r.scrub, r.frames])
+    }
+    await v(() => window.__studio.vfx.close())
+    report.vendor = shelf
   }
 
   if (parts.includes('load')) {

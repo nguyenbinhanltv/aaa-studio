@@ -32,6 +32,9 @@ export async function room(id: string): Promise<() => LabHost> {
   switch (id) {
     case "eclipse":
       return (await import("./rooms/eclipse")).eclipseRoom;
+    // The 98 reference effects (V3): not a library room, the reference shelf.
+    case "vendor":
+      return (await import("./library")).vendorRoom;
   }
   const r = ROOMS.find((x) => x.id === id);
   throw Error(r ? `Phòng "${r.title}" chưa vào Studio (vòng ${r.loop})` : `Không có phòng "${id}"`);

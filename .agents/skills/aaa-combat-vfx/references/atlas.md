@@ -1,22 +1,21 @@
 # Atlas 03 · 00GameDevs effects for Three.js
 
-The [official collection](https://00gamedevs.com/en/) supplies the original effect modules under MIT. The [integration guide](https://00gamedevs.com/ai/integration.en.md) and [catalog](https://00gamedevs.com/ai/catalog.v2.json) describe timing, dependencies, options, origin and rendering hooks. The local [manifest](../assets/library/00gamedevs/manifest.json) pins the catalog content version, per-file SHA-256 and source links. The Vietnamese gallery, adapter and shot choices are independent additions. The original website UI and media are excluded.
+The [official collection](https://00gamedevs.com/en/) supplies the original effect modules under MIT. The [integration guide](https://00gamedevs.com/ai/integration.en.md) and [catalog](https://00gamedevs.com/ai/catalog.v2.json) describe timing, dependencies, options, origin and rendering hooks. The local [manifest](../../../../vendor/00gamedevs/manifest.json) pins the catalog content version, per-file SHA-256 and source links. The Vietnamese labels, adapter and shot choices are independent additions. Since Studio v2 (loop V3, 2026-12-19) the 98 files live in `vendor/00gamedevs/` and play in the project Studio's reference room, one file at a time. The original website UI and media are excluded.
 
 ## Build, inspect and maintain
 
-From the repository root, choose a fresh output path. Use Node, esbuild and a single Three.js installation. Tests use playwright-core and installed Chrome. No development server is needed.
+Open the reference room in the project Studio (the "00GameDevs" button of the VFX drawer, or `window.__studio.vfx.shelf("<id>")`). The files are served by the dev server and `vite preview` only, never copied into a build. From the repository root:
 
 ```powershell
-$lib = ".agents/skills/aaa-combat-vfx/assets/library"
-node "$lib/gallery-build.mjs" "$env:TEMP/Vesper-Atlas-03.html"
-node "$lib/gallery-test.mjs"
+node tests/vfx-vendor.mjs work/<build>
+node tests/vfx-vendor-all.mjs work/<build>
 ```
 
-The [builder](../assets/library/gallery-build.mjs) checks every pinned digest and MIT marker before bundling, retains legal comments and includes the installed Three.js license. The [test](../assets/library/gallery-test.mjs) accepts an optional empty screenshot directory. It samples start, 36%, 94%, end and a curated frame for each effect and checks the browser error stream, GL status and a basic visible-pixel signal. It exercises reset, replacement, portrait layout and monochrome. It does not certify artistic quality or benchmark a GPU.
+The [plugin](../../../../tools/vite-vfx-vendor.ts) checks every pinned digest and MIT marker when the server or build starts and points the files' bare `three` imports at the app's own copy through an import map. The [byte test](../../../../tests/vfx-vendor.mjs) checks the files and that the build carries none of them. The [room test](../../../../tests/vfx-vendor-all.mjs) loads all 98 from a preview server, draws five moments of each and checks the browser error stream, GL status and that the picture differs from the empty room. It exercises reset, replacement, portrait layout and monochrome. It does not certify artistic quality or benchmark a GPU.
 
-The [gallery](../assets/library/gallery.mjs) starts paused at a chosen frame. Drag to orbit, wheel or pinch to zoom, scrub or replay. Compare the same instant with the grid on and off and in monochrome. Displayed draw calls include the test scene. Large effects have different framing. Never compare range by screenshot size alone.
+The [reference room](../../../../src/studio/vfx/library.ts) frames each effect from its [shot](../../../../src/studio/vfx/shots.ts) and plays it on the Studio timeline: pause, scrub and replay there. Displayed draw calls include the test scene. Large effects have different framing. Never compare range by screenshot size alone.
 
-On update fetch the selected official export, check its license and hash against the same catalog revision and retain all original notices. If hashes disagree refresh the catalog once and stop on persistent mismatch. Keep vendor bytes unchanged. Write adaptations outside that directory. Review new imports and side effects before running. Do not add telemetry to a game or transmit project data. Recheck all changed APIs. The gallery uses the lab's r180 while the supplier specifies r187. Treat the successful WebGL2 smoke tests as specific to this pinned set.
+On update fetch the selected official export, check its license and hash against the same catalog revision and retain all original notices. If hashes disagree refresh the catalog once and stop on persistent mismatch. Keep vendor bytes unchanged. Write adaptations outside that directory. Review new imports and side effects before running. Do not add telemetry to a game or transmit project data. Recheck all changed APIs. The Studio uses r180 while the supplier specifies r187. Treat the successful WebGL2 smoke tests as specific to this pinned set.
 
 ## Choose a study
 
@@ -40,6 +39,6 @@ On update fetch the selected official export, check its license and hash against
 
 ## Integration contract
 
-The [collection adapter](../assets/library/collection.mjs) imports all effects for browsing. For gameplay import a single chosen default factory directly. Apply its recorded origin and options. Prewarm outside the active combat pass where the exporter requires it. Use one clock, either absolute seek for inspection or update with seconds for live playback. Respect the specific camera and render hooks. Use the documented normal draw for dark-annihilation-beam in this gallery. Rapid disposal during its optional async glow warm-up produced a renderer readiness error in the r180 test. Re-evaluate that path separately if enabling it.
+The [vendor adapter](../../../../src/studio/vfx/adapters/vendor.ts) wraps one effect at a time as an effect source. For gameplay import a single chosen default factory directly. Apply its recorded origin and options. Prewarm outside the active combat pass where the exporter requires it. Use one clock, either absolute seek for inspection or update with seconds for live playback. Respect the specific camera and render hooks. Use the documented normal draw for dark-annihilation-beam in this gallery. Rapid disposal during its optional async glow warm-up produced a renderer readiness error in the r180 test. Re-evaluate that path separately if enabling it.
 
 Remove the group and dispose once on retirement. Do not dispose shared host resources. See [Three.js cleanup](https://threejs.org/manual/pages/cleanup.html). Verify transforms, first use, interruption, replay, render state, repeated allocation and real hardware cost in the intended host before shipping. Neither imported effects nor their visual timing authorize damage, scene replacement or model changes.
