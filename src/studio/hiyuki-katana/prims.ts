@@ -194,6 +194,8 @@ void main(){
   vec3 c = uColor * (body + rays * 1.8 + ring * 1.2 + core * 3.0) * uI * smoothstep(1.0, 0.8, r);
   gl_FragColor = vec4(c, 1.0);
 }`;
+// Each glow's rays get their own fixed seed, in the order they are made, so a frame looks the same on every load.
+let seeds = 1;
 export function billboard(color = ICE, rays = 0, sharp = 8) {
   const m = new T.ShaderMaterial({
     vertexShader: BB_V,
@@ -205,7 +207,7 @@ export function billboard(color = ICE, rays = 0, sharp = 8) {
       uRays: { value: rays },
       uSharp: { value: sharp },
       uRing: { value: 0 },
-      uSeed: { value: Math.random() * 10 },
+      uSeed: { value: (seeds++ * 2.39) % 10 },
     },
     ...add,
   });

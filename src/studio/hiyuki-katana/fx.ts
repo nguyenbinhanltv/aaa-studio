@@ -379,9 +379,11 @@ export function katanaFx(track: Track) {
       L.dark.set(env(f, 196, 199.5, 201.5, 0.6) * 0.45);
       lightI += di * 2.5;
     }
-    // flash and space cuts · f201-235: white frame (fades by f210), then 14 straight cuts born one after another.
+    // flash and space cuts · f201-235: white frame (gone by f207), then 14 straight cuts born one after another.
     {
-      L.flash.set(env(f, 200.8, 201.2, 210, 1.8) * 0.88);
+      // Measured on the reference: the frame whitens over ref 402-404 (f201-202), drops by f203.5 and keeps a faint
+      // veil to about f207.
+      L.flash.set(env(f, 200.8, 201.5, 203.5, 1) * 0.55 + env(f, 201, 202, 207, 1.5) * 0.2);
       L.cuts.forEach((rb, k) => {
         const cd = cutDirs[k];
         const age = f - cd.born;
@@ -391,7 +393,7 @@ export function katanaFx(track: Track) {
         const wid = 0.012 + 0.2 * Math.exp(-age / 2.2);
         rb.set((j, out) => out.copy(cd.p).addScaledVector(cd.d, (j - 0.5) * 2 * 7.5 * grow), () => wid, () => 1, i * 1.4);
       });
-      lightI += env(f, 200.8, 201.5, 212) * 14;
+      lightI += env(f, 200.8, 201.5, 206) * 14;
     }
     // ground scars · from f202 to the end, revealed as the cuts land.
     {
