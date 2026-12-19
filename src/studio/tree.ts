@@ -1,7 +1,8 @@
 // The studio's item tree: groups that fold (remembered), a find box, and how
 // many notes each item still has open.
-import { bind, commands } from "./ui/commands";
+import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { button } from "./ui/button";
 export interface Row {
   id: string;
   group: string;
@@ -34,18 +35,16 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     heads = new Map<string, HTMLButtonElement>();
   for (const it of items) {
     if (!heads.has(it.group)) {
-      const head = bind(h("button", { class: "st-group" }, it.group), "tree.fold", it.group);
+      const head = button({ variant: "bare", cmd: "tree.fold", args: it.group, attrs: { class: "st-group" } }, it.group);
       heads.set(it.group, head);
       root.append(head);
     }
-    const b = h("button", { class: "st-item" }),
-      words = h("span", null, it.name),
-      count = h("b", { class: "st-count" });
-    words.append(h("em", null, it.sub));
-    b.append(words, count);
-    b.dataset.item = it.id;
-    b.title = it.name + " · " + it.sub;
-    bind(b, "item.choose", it.id);
+    const count = h("b", { class: "st-count" }),
+      b = button(
+        { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: "st-item", data: { item: it.id }, title: it.name + " · " + it.sub } },
+        h("span", null, it.name, h("em", null, it.sub)),
+        count,
+      );
     rows.set(it.id, { it, b, count });
     root.append(b);
   }
