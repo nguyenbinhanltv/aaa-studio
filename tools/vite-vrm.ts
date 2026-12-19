@@ -4,8 +4,9 @@
 // stays outside this repo; the public build carries none of this.
 //   GET  /__vrm/status   {ready, kit, data}
 //   GET  /api/app        kit identity (agent-session)
+//   GET  /__vrm/walk.vrma  the kit's walk motion (the test drive's Đi bộ)
 // Only requests from this machine are served.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -68,6 +69,7 @@ function engineOf() {
 function apiPath(url: string) {
   const path = url.split('?')[0]
   if (path === '/__vrm/status') return { kind: 'status' as const, path, search: '' }
+  if (path === '/__vrm/walk.vrma') return { kind: 'walk' as const, path, search: '' }
   if (path.startsWith('/__vrm/api/')) return { kind: 'api' as const, path: '/api/' + path.slice('/__vrm/api/'.length), search: url.slice(path.length) }
   if (path === '/api' || path.startsWith('/api/')) return { kind: 'api' as const, path, search: url.slice(path.length) }
   return null
@@ -83,6 +85,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
     if (route.kind === 'status') {
       const c = charakuruConfig()
       return send(res, 200, { ready: !!e, kit: e?.kit ?? c.kit, data: e?.data ?? c.data })
+    }
+    if (route.kind === 'walk' && e) {
+      const file = resolve(e.kit, 'public', 'elyth_base_walk_v1.vrma')
+      if (!existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Kit không có chuyển động đi bộ.' } })
+      const bytes = readFileSync(file)
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'model/gltf-binary')
+      res.setHeader('Content-Length', bytes.length)
+      res.setHeader('Cache-Control', 'no-cache')
+      return res.end(bytes)
     }
     if (!e) return send(res, 503, { error: { code: 'unconfigured', message: 'Chưa thấy kit Charakuru trên máy này.' } })
     req.url = route.path + route.search

@@ -4,13 +4,28 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
-import { VRMAnimationLoaderPlugin, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 
 export interface VrmView {
   canvas: HTMLCanvasElement;
   loadVrm(url: string): Promise<void>;
   playVrma(url: string): Promise<void>;
   stopMotion(): void;
+  /** Hold the playing motion (0) or let it run (1). */
+  motionSpeed(k: number): void;
+  /** Load a glTF without showing it (the expression head before the VRM step). */
+  loadGltf(url: string): Promise<GLTF>;
+  /** Read a VRMA file the user chose; throws when it holds no VRM animation. */
+  checkVrma(file: Blob): Promise<void>;
+  /** The loaded VRM, if any. */
+  readonly vrm: VRM | null;
+  readonly controls: OrbitControls;
+  readonly renderer: T.WebGLRenderer;
+  /** Camera on the whole figure or on the face. */
+  focus(mode: "home" | "face"): void;
+  /** A PNG of the view on white (the free request's picture). */
+  picture(): Promise<Blob | null>;
   setExpression(name: string, value: number): void;
   expressions(): string[];
   /** Show a model of the early steps instead of the VRM (null clears it). The view owns it until cleared. */
@@ -57,6 +72,7 @@ export function vrmView(host: HTMLElement): VrmView {
   let shown: T.Object3D | null = null;
   let tick: ((dt: number) => void) | null = null;
   let mixer: T.AnimationMixer | null = null;
+  const anims = new Map<string, Promise<VRMAnimation | null>>();
   let raf = 0;
   const clock = new T.Clock();
 
@@ -65,8 +81,8 @@ export function vrmView(host: HTMLElement): VrmView {
     const dt = clock.getDelta();
     controls.update();
     mixer?.update(dt);
-    vrm?.update(dt);
     tick?.(dt);
+    vrm?.update(dt);
     gl.render(scene, camera);
   }
 
@@ -118,12 +134,23 @@ export function vrmView(host: HTMLElement): VrmView {
     canvas,
     scene,
     camera,
+    controls,
+    renderer: gl,
+    get vrm() {
+      return vrm;
+    },
     async loadVrm(url: string) {
       clearModel();
       const gltf = await loader.loadAsync(url);
       const next = gltf.userData.vrm as VRM | undefined;
       if (!next) throw new Error("File không phải VRM.");
       VRMUtils.rotateVRM0(next);
+      // VRMA clips drive the eyes through this proxy; made once here instead of on every clip.
+      if (next.lookAt) {
+        const proxy = new VRMLookAtQuaternionProxy(next.lookAt);
+        proxy.name = "VRMLookAtQuaternionProxy";
+        next.scene.add(proxy);
+      }
       vrm = next;
       scene.add(vrm.scene);
       frameBox(new T.Box3().setFromObject(vrm.scene), "front");
@@ -131,14 +158,56 @@ export function vrmView(host: HTMLElement): VrmView {
     },
     async playVrma(url: string) {
       if (!vrm || !mixer) return;
-      const gltf = await loader.loadAsync(url);
-      const anim = (gltf.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
-      if (!anim) throw new Error("File không phải VRMA.");
+      if (!anims.has(url)) anims.set(url, loader.loadAsync(url).then((g) => (g.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0] ?? null));
+      const owner = vrm;
+      const anim = await anims.get(url);
+      if (!anim) {
+        anims.delete(url);
+        throw new Error("File không phải VRMA.");
+      }
+      if (vrm !== owner || !mixer) return;
       mixer.stopAllAction();
-      mixer.clipAction(createVRMAnimationClip(anim, vrm)).play();
+      mixer.timeScale = 1;
+      mixer.clipAction(createVRMAnimationClip(anim, vrm)).reset().play();
     },
     stopMotion() {
       mixer?.stopAllAction();
+    },
+    motionSpeed(k: number) {
+      if (mixer) mixer.timeScale = k;
+    },
+    loadGltf(url: string) {
+      return loader.loadAsync(url);
+    },
+    async checkVrma(file: Blob) {
+      const url = URL.createObjectURL(file);
+      try {
+        const g = await loader.loadAsync(url);
+        if (!(g.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0]) throw new Error("File không có chuyển động VRM.");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    focus(mode: "home" | "face") {
+      if (!vrm) return;
+      if (mode === "home") return frameBox(new T.Box3().setFromObject(vrm.scene), "front");
+      const h = vrm.humanoid;
+      const l = h.getRawBoneNode("leftEye");
+      const r = h.getRawBoneNode("rightEye");
+      const c = l && r ? l.getWorldPosition(new T.Vector3()).add(r.getWorldPosition(new T.Vector3())).multiplyScalar(0.5) : (h.getRawBoneNode("head")?.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, 0.07, 0.02)) ?? new T.Vector3(0, 1.4, 0));
+      const tv = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+      controls.target.copy(c);
+      camera.position.copy(c).addScaledVector(new T.Vector3(0.08, 0.03, 1).normalize(), 0.2 / tv);
+      camera.near = 0.01;
+      camera.far = 40;
+      camera.updateProjectionMatrix();
+    },
+    picture() {
+      const bg = scene.background;
+      scene.background = new T.Color(0xffffff);
+      gl.render(scene, camera);
+      scene.background = bg;
+      return new Promise((done) => canvas.toBlob(done, "image/png"));
     },
     setExpression(name: string, value: number) {
       vrm?.expressionManager?.setValue(name, value);

@@ -22,6 +22,7 @@ export interface CharacterSummary {
   id: string;
   name: string;
   step: string;
+  level?: number;
   finished: boolean;
   updatedAt: string;
   thumb?: { kind: string; url: string | null };
@@ -101,6 +102,12 @@ export const vrmApi = {
   putOverlay: (id: string, key: string, png: Blob) =>
     fetch("/api/characters/" + encodeURIComponent(id) + "/early/overlay/" + encodeURIComponent(key), { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
   motions: () => call("GET", "/api/motions") as Promise<{ id: string; name: string; url: string }[]>,
+  addMotion: (file: File) =>
+    fetch("/api/motions?name=" + encodeURIComponent(file.name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<{ id: string; name: string; url: string }>,
+  attachRequest: (requestId: string, png: Blob) =>
+    fetch("/api/requests/" + encodeURIComponent(requestId) + "/attachment", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
+  patchGaze: (id: string, scale: number) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/gaze", { scale }) as Promise<{ gazeScale: number }>,
+  remake: (id: string, from: string, copy: boolean) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/remake", { from, copy }) as Promise<CharacterSummary>,
   previewRequest: (characterId: string, kind: string, input: Record<string, unknown> = {}) =>
     call("POST", "/api/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
   request: (characterId: string, kind: string, input: Record<string, unknown> = {}, id?: string, text?: string) =>
@@ -109,7 +116,7 @@ export const vrmApi = {
   cancel: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/cancel", {}),
   finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
   review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
-  patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info),
+  patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,
   exportVrm: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.vrm",
   exportKit: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.charakit",
 };

@@ -69,33 +69,24 @@ Studio v2 vẫn dừng trước L4. Việc tiếp theo của Studio v2 **không*
 
 Chưa làm so với app kit: thước chiều cao, hai khung trực giao trước/bên riêng, gizmo kéo phần trên mô hình (đang dùng ô số), ảnh nguồn nhỏ ở góc bước Tỷ lệ, vai/đáy quần trong số đo.
 
-### C4 · Bước muộn còn thiếu
+### C4 · Bước muộn · XONG (2026-12-20)
 
-API: `server-late.mjs` (`info`, `gaze`, `finish`, `review`, `motions`). UI mới có: nút biểu cảm bật 1/0, VRMA đã đăng ký, xuất, `review`, `finish`, nhờ `expressions` / `expressions-redo` / `free`.
+File mới `src/studio/vrm/late.ts` (port từ `public/app/steps/late.mjs` và `three/late-stage.mjs` của kit). `view.ts` thêm `vrm`, `controls`, `renderer`, `focus`, `picture`, `motionSpeed`, `checkVrma`, `loadGltf`; proxy hướng nhìn cho VRMA. `tools/vite-vrm.ts` phục vụ `/__vrm/walk.vrma` từ thư mục kit.
 
-Còn thiếu:
+- Rig: xương octa chuẩn / đung đưa (bật tắt, số đếm), 5 thanh trượt khớp, về tư thế đầu, lắc thử.
+- Biểu cảm: ảnh nhỏ từng biểu cảm (render target, không đọc canvas), độ mạnh, khẩu hình + đọc a-i-u-e-o, tự chớp mắt, hướng nhìn 5 chiều + theo camera, **Độ xoay mắt** tự lưu `PATCH .../gaze`. Trước khi gắn biểu cảm vào VRM: đọc đầu biểu cảm (`files.expressions`) và chuyển shape key `EA_*` sang thân như kit.
+- Chạy thử / hoàn thành: Đi bộ, Đứng chờ, VRMA đã đăng ký, **Thêm VRMA…** (`POST /api/motions`), **Tư thế nghỉ (T)**, tạm dừng, camera cả người / mặt / xoay. **Thông tin VRM** tự lưu `PATCH .../info`. Xuất VRM chỉ khi hoàn thành và cần Tác giả (như kit).
 
-- Rig: xương, slider khớp, lò xo (xem dữ liệu `rigGuide` / `springs` trong `project.json`; pipeline vẫn ở kit).
-- Gaze `PATCH .../gaze`.
-- Metadata VRM `PATCH .../info`.
-- Đăng ký VRMA mới (`POST /api/motions`).
-- T-pose (nút **Dừng** chuyển động đã có từ C3).
-- ~~Panel nhân vật hoàn thành hiện form nguồn~~: xong ở C3, nhân vật hoàn thành mở bước Chạy thử.
+Kiểm: `work/vrm-c4/late-e2e.mjs` (gitignored) chép HIYUKI hoàn thành sang `D:\claude-tmp` (C: gần đầy), cổng 14233, tắt HMR (phiên khác sửa `src/` làm trang tự nạp lại). Qua: đi bộ chạy, 26 ảnh biểu cảm, tác giả lưu, lời nhờ `free` có ảnh `screen.png` và ghi `begin http://127.0.0.1:14233`, làm lại từ Biểu cảm trên bản sao, độ xoay mắt lưu 1.2, thanh khuỷu tay làm mô hình đổi. Ảnh ở `work/vrm-c4/shots/`.
 
-Xem HIYUKI: MToon qua three-vrm. Chưa có helper xương / lò xo trên viewport.
+Khác kit còn lại: chưa có mặt nạ chọn khuôn mặt cho ảnh nhỏ khi model không có xương mắt; camera không bay mượt (nhảy thẳng).
 
-### C5 · Vòng agent còn thiếu
+### C5 · Vòng agent · XONG (2026-12-20)
 
-Đã có: preview + tạo request, copy clipboard, poll 1,5 s khi `job.stage` hoặc `step` đổi, nút Dừng (`POST .../cancel`).
-
-Còn thiếu:
-
-- ~~Dòng tiến độ agent (`job.line`)~~, ~~khóa nút ghi khi đang làm, 409 toast tiếng Việt~~: xong ở C3.
-- Làm lại từ bước (`POST /api/characters/:id/remake`): chưa có nút (bước cũ đang chỉ đọc).
-- Request `free` chưa gửi ảnh màn hình (`PUT .../attachment`).
-- Lời nhờ phải giữ origin Studio (`http://127.0.0.1:<cổng>`). Agent `begin` tìm app qua `/api/app`. Không bảo user bật cổng 8766.
-
-Không spawn agent từ trang.
+- **Làm lại từ đây…** (`POST /api/characters/:id/remake`): khi xem lại bước cũ hoặc nhân vật đã hoàn thành; hộp thoại chọn bước và bản sao / chính nó.
+- Lời nhờ `free`: loại việc, lời nhờ, bật/tắt ảnh kèm; sau khi lưu lời nhờ gửi ảnh khung xem `PUT /api/requests/:id/attachment`.
+- Origin: kit lấy từ header `Host` của request, nên lời nhờ giữ cổng Studio. Đã kiểm trong e2e.
+- Từ C3: dòng tiến độ agent, khóa ghi khi agent làm, 409 tiếng Việt, nút Dừng việc.
 
 ### C6 · Đưa lên sân
 

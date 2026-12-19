@@ -63,6 +63,10 @@ try {
   say('status', status)
   assert.equal(status.ready, true)
   assert.equal(path.resolve(status.data).toLowerCase(), path.resolve(data).toLowerCase())
+  // The test drive's walk is the kit's own VRMA, served from the kit folder (a binary glTF).
+  const walk = await fetch(base + '__vrm/walk.vrma')
+  assert.equal(walk.status, 200)
+  assert.equal(Buffer.from(await walk.arrayBuffer()).readUInt32LE(0), 0x46546c67, 'walk.vrma is not a GLB')
 
   const app = await (await fetch(base + 'api/app')).json()
   assert.equal(app.name, 'charakuru')

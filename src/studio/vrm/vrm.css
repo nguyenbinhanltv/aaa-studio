@@ -516,8 +516,81 @@
   color: var(--foreground);
   font-weight: 600;
 }
-#studio .st-vrm-expr {
-  display: flex;
-  flex-wrap: wrap;
+/* Late steps (late.ts): expression thumbnails, VRM information, remake dialog. */
+#studio .st-vrm-faces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
+}
+#studio .st-vrm-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+#studio .st-vrm-face img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: var(--muted);
+  border-radius: 4px;
+}
+#studio .st-vrm-face span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#studio .st-vrm-face.on {
+  color: var(--foreground);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
+}
+#studio .st-vrm-more summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 4px 0;
+}
+#studio .st-vrm-more[open] summary {
+  margin-bottom: 8px;
+}
+#studio .st-vrm-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ui-portal .st-vrm-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ui-portal .st-vrm-choice {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.ui-portal .st-vrm-choice span {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.ui-portal .st-vrm-choice.on {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 1px var(--ring);
 }
