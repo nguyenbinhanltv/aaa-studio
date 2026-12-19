@@ -6,7 +6,7 @@ Ngày 20-12-2026 · Đề xuất để duyệt · Nhân vật HIYUKI · AivisSpe
 
 ## Những gì có thể dùng ngay
 
-- Bản build từ `dd64ba5` chứa [mẫu giọng đã chọn](../src/studio/hiyuki-katana/kohaku-freeze.wav). Khi kiểm tra bản phát hành ở `/?item=hiyuki`, Web Audio ghi nhận giọng phát một lần ở f128,243, dùng đúng tệp và bỏ 7.563 mẫu dẫn ở 44,1 kHz. Đối chiếu được 42/42 SFX với bảng thời gian và độ dài cue. Sai số mốc phát SFX lớn nhất khoảng 0,246 khung.
+- Bản build từ `dd64ba5` chứa [mẫu giọng đã chọn](../tools/voice/aivis/kohaku-freeze.wav). Khi kiểm tra bản phát hành ở `/?item=hiyuki`, Web Audio ghi nhận giọng phát một lần ở f128,243, dùng đúng tệp và bỏ 7.563 mẫu dẫn ở 44,1 kHz. Đối chiếu được 42/42 SFX với bảng thời gian và độ dài cue. Sai số mốc phát SFX lớn nhất khoảng 0,246 khung.
 - GLB có 138 khớp trong skin, gồm `eye.L`, `eye.R`, `head`, `neck`. Mesh `head_00029.001` có 26 morph target với dữ liệu dịch chuyển thật. Có nhắm mắt hai bên, nét mắt, lông mày, khóe môi và các nguyên âm `EA_aa/ih/ou/ee/oh`. Cần xem biến dạng thực tế khi phối nhiều nét.
 - Năm clip `idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai` chưa có kênh hoạt họa trọng số của khuôn mặt. [Bộ điều khiển nhân vật](../src/studio/avatar.ts) đã có thời gian clip, tua và chuyển động xương. Có thể thử lớp diễn mặt trong Three.js trước khi tính đến xuất lại model.
 - Các câu của Thủy Trảm thuộc thử nghiệm riêng, chưa đưa vào danh sách thoại của Iai. Không đổi tên nhân vật, bản GLB đang chạy, camera mặc định, VFX hoặc mix chung ở vòng kế hoạch.
