@@ -79,6 +79,18 @@ For legacy 13-row logs match artifact and revision first. Old 00–01 retain the
 | 20 · Performance | Run the [performance experiment](verification.md): effect off, core only, full; cold start, repeats, overlap. Compare with the baseline of 01. Count programs compiled after warm-up. | `perf.md` | Device, resolution, median, p95, worst frame, draw calls and instances against the budget, and the untested conditions. |
 | 21 · Integration and handoff | With separate authorization, wire the effect to the live take and clip time, replace the old effect and tie procedural sound cues to the same accents if requested. Run `npx tsc --noEmit` and the character's kit and VFX tests under `tests/`. Say so when no test covers the effect. Commit only your own files. | commit, `handoff.md` | In-game capture beside the approved step 19 result, test results, changed files and unresolved items. Ask for final acceptance. |
 
+## In the Studio
+
+The project Studio's "Hồ sơ" tab (Kỹ năng VFX workspace, `src/studio/vfx/dossier.ts`, on the local dev or preview server only) shows one dossier folder at a time. It reads this step matrix and the folder's `log.md`, and it reads and writes only under `work/vfx-ref/`. It shows the approval state of each step and never records one: it has no approve control and no route that writes `log.md`. The states are only on this machine, since `work/` is outside git. Per group of steps:
+
+- **00 · Brief.** "Tạo hồ sơ từ hiệu ứng này" makes the folder and `brief.md` from this skill's brief template, for a source of the game or of the frame contract only. It fills in the source id, clip, frame count, marks, anchor and the draw calls measured in the Studio. Check those against the kit like any other value. The brief can be edited and saved in the tab; the replaced file is kept as `brief.r<n>.md`.
+- **01 · Clean take.** `capture.mjs` still makes the clean take. The tab's stills `pose-<frame>.png` (layers off) are of the source on the Studio's stage, from the Studio's camera: label them as Studio stills, not gameplay captures. "Đo lệnh vẽ" gives the draw calls the source adds at the hero frame, for `baseline.md`.
+- **02–08 · Evidence to reference clip.** Documents and pictures: the tab lists which of each step's files exist. Previews still go to the chat.
+- **09–10 · Breakdown and timeline.** The spec editor runs `spec-core.mjs` (the checks of `spec-check.mjs`) on every edit and prints each sentence beside its field, word for word as the command line does. The lanes, one per layer from `birth` to `end` with its `peak`, under the beats, the markers, the accents and the hero frame, are the step 10 preview's layer lanes; the kit's contact and cancel frames are not in the spec, so put them in the preview from the kit.
+- **11–18 · Blockout to outcomes.** "Chụp ảnh tĩnh" writes `pose-<frame>.png` and `take-<frame>.png` (layers off and on) at every accent and the hero frame, and `orbit-<n>.png`, four views round the hero frame. "Xem xám", Bloom and "Giảm chớp" are the grey, bloom-off and reduced-flash views of steps 13, 14 and 17; grey is for viewing only, the stills keep their colour.
+- **19–20 · Compare and performance.** The budget line sets `spec.budget.drawCalls` against the measured draw calls. The step 19 and 20 scripts run as jobs of the same local server.
+- **21 · Integration.** Outside the tab: it changes no game file.
+
 ## Revising an existing effect
 
 A request that names an effect in the game and a change to it is a revision. It does not use a route, a brief or the step matrix. Its size is one candidate, one preview and one approval.
