@@ -3,7 +3,8 @@
 //   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
 //                                                                 at 50 Mbps, median of runs (3); writes <buildDir>/load-budget.json
-//   --page '/studio?item=qing'                                    any mode on one page only
+//   --page '/studio?item=qing'                                    any mode on one page only (Git Bash rewrites a bare `/`:
+//                                                                 set MSYS_NO_PATHCONV=1)
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
 // Ready is `canvas[data-ready]`; on /studio pages also the Studio's mount (`window.__studio` and `window.__fox.studio`), the same
 // signal tests/studio.mjs waits for. A request counts when the page asked for it before ready; what it asks for in the next
@@ -28,6 +29,7 @@ const root = resolve(import.meta.dirname, '../..')
 const budgetsPath = join(root, 'tools/studio/budgets.json')
 const ALL_PAGES = ['/', '/studio', '/studio?item=rin', '/studio?item=qing', '/studio?item=suhsin']
 const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
+if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /studio?item=qing, got ' + PAGES[0]); process.exit(2) }
 const MARK = '/__load-budget-ready'
 const SPEEDS = { unthrottled: 0, '50mbps': 50 }
 
