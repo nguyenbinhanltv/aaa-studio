@@ -49,6 +49,7 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
 import { cameraRig } from "./core/camera-rig";
+import { warmUp } from "./core/warm";
 import { In, Mv } from "./studio/arenas/legacy-game-arena/fight/flags";
 import { studioHost } from "./studio/arenas/legacy-game-arena/fight/studio-host";
 import { frequencyRing } from "./parry";
@@ -57,7 +58,6 @@ import { cutsceneDirector, heroLights } from "./cutscene";
 import { bossCutsceneDirector, type SceneName } from "./boss";
 import { foxBoss, type BossKind } from "./foxboss";
 import { warmAudio } from "./sound";
-import { lightRig } from "./core/lights";
 import { audioUi } from "./core/audio-ui";
 import { studioControl } from "./studio/arenas/legacy-game-arena/fight/studio-ctl";
 import { exposeQa, exposeTeamQa } from "./studio/arenas/legacy-game-arena/qa";
@@ -1329,92 +1329,9 @@ async function start() {
   // The Studio's host (fight/studio-host.ts): the kit's fills and the opponent, which the old panel and ?teamQA call too,
   // and mount(), which loads the shell and hands it the StudioHost.
   const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, fox, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
-  // Touch every clip once so the mixer has bound all tracks before play starts.
-    Object.keys(takes).forEach((name,i)=>animate(.2,name as Pose,-2-i,.5,0,0,false));
-  for (let i = 0; i < 24; i++)
-    animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
-  telegraph.visible = true;
-  // studio-10: the Studio's fixed lights (src/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
-  // before the warm-up, at 0 until used: the light count is part of every lit program, so a light added later recompiles them.
-  const studioLights = studioPage ? lightRig(scene) : null;
-  party.warm(true)
-  kit.warm(true, hilt, tipNow);
-  warm(true);
-  fox?.warm(true);
-  vfx.warm(true);
-  fx.warm(true);
-  environment(0, 0, 4.25);
-  fx.update(0.04, camera, true);
-  await document.fonts.load("italic bold 28px Georgia", "1234567890");
-  await Promise.all([warmup(), baking]);
-  // Run the HUD's cutscene fade once under the (slightly see-through) loading
-  // screen, so the compositor has drawn the HUD layer at partial opacity before play.
-  const settle = async (n: number) => {
-    for (let i = 0; i < n; i++)
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => resolve()),
-      );
-  };
-  $("hud").classList.add("cinematic");
-  // The cutscene overlays (title card, victory card, skip hint) get the same
-  // treatment, and the construct is drawn once half dissolved under the phase-two
-  // sky, so nothing about the four sequences is new to the GPU when they play.
-  boss.warm(true);
-  $("bars").classList.add("skippable");
-  $("bars").style.setProperty("--bars", "6vh");
-  puppet.dissolve = 0.5;
-  puppet.cracks = puppet.weight = 1;
-  animate(0, "Idle_Graceful", -1, 0, 0, 0, false);
-  environment(0, 0.3, 4.25, 0.6);
-  render(0, 0.3);
-  await settle(3);
-  $("hud").classList.replace("cinematic", "reveal");
-  await settle(3);
-  $("hud").classList.remove("reveal");
-  boss.warm(false);
-  $("bars").classList.remove("skippable");
-  $("bars").style.setProperty("--bars", "0vh");
-  boss.reset();
-  environment(0, 0, 4.25, 0);
-  fx.update(0.04, camera, true);
-  // Look around once from the middle and from a crane height, so every mesh and
-  // texture in the arena is on the GPU before play: cutscene cameras show parts
-  // of it the gameplay camera never faced during loading.
-  camera.fov = 80;
-  camera.updateProjectionMatrix();
-  for (let i = 0; i < 8; i++) {
-    const high = i > 5,
-      turn = (i * PI) / 3;
-    camera.position.set(
-      high ? (i - 6.5) * 16 : 0,
-      high ? 9 : 2.2,
-      high ? 11 : 0,
-    );
-    camera.lookAt(high ? 0 : sin(turn) * 9, 1.5, high ? 0 : cos(turn) * 9);
-    camera.updateMatrixWorld();
-    render(0, 0);
-  }
-  view(0, 0, 0);
-  render(1, 1, 1, 1);
-  render(1, 1, 1);
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  telegraph.visible = false;
-  party.warm(false)
-  kit.warm(false, hilt, tipNow);
-  warm(false);
-  fox?.warm(false);
-  vfx.warm(false);
-  fx.warm(false);
-  render(0, 0);
-  // compileAsync waits for programs, but the eight landscape renders above
-  // may still be queued. Wait without blocking the browser or the game clock.
-  const gl=device.getContext() as WebGL2RenderingContext;
-  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
-  if(fence){
-    gl.flush();
-    while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED) await settle(1);
-    gl.deleteSync(fence);
-  }
+  // The start-up warm-up (src/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
+  // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
+  const studioLights = await warmUp({ studioPage, scene, camera, device, takes, animate, warm, puppet, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, boss, environment, warmup, baking, render, view });
   last = performance.now();
   $("loading").remove();
   if (new URLSearchParams(location.search).has("qa")) {
