@@ -6,7 +6,10 @@ import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
+/** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
+/** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
+export const fpsOf = (c: Clip | null | undefined) => c?.fps ?? FPS;
 
 export interface Clip {
   name: string;
@@ -27,7 +30,7 @@ export interface Clip {
   cues?: [at: number, kind: string][];
   /** Named beats of a long move (src/studio/ticks.ts), drawn as labelled ticks. */
   phases?: [at: number, label: string][];
-  /** The clip's own frame rate. Legacy clips use 30 fps. */
+  /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it: Rin04's are 60, src/studio/ticks.ts). */
   fps?: number;
   /** Optional per-take controls. Interactive takes can change length and markers while running. */
   tools?: { panel: HTMLElement; revision: number };
@@ -80,7 +83,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
         h("span", null, c.label ?? c.name.replace(/_/g, " ")),
-        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * (c.fps ?? FPS)) + "f"),
+        h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * fpsOf(c)) + "f"),
       );
       b.classList.toggle("on", clip?.name === c.name);
       rows.append(b);
@@ -173,7 +176,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!stopped) stop(true);
     const n = host.now(),
       t = n.name === clip.name && n.t !== undefined ? n.t : 0;
-    seek(t + frames / (clip.fps ?? FPS));
+    seek(t + frames / fpsOf(clip));
   }
   function seek(t: number) {
     if (!clip) return;
@@ -240,7 +243,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** After a change of state: the ends of the bar, its buttons, then the time. */
   function sync() {
     const dur = clip?.dur ?? 0;
-    scrub.range(0, dur || 1, 1 / (clip?.fps ?? FPS));
+    scrub.range(0, dur || 1, 1 / fpsOf(clip));
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
@@ -261,18 +264,18 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   function drawTime(force = false) {
     const n = host.now(),
       t = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
-      f = clip ? Math.round(t * (clip.fps ?? FPS)) : -1;
+      f = clip ? Math.round(t * fpsOf(clip)) : -1;
     if (f === shownFrame && !force) return;
     shownFrame = f;
     scrub.root.value = String(t);
-    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * (clip.fps ?? FPS))}` : "Chưa chọn clip";
+    const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * fpsOf(clip))}` : "Chưa chọn clip";
     if (timeText.data !== s) timeText.data = s;
   }
   /** A mark on the track at `at` seconds; a click goes there. */
   function mark(cls: string, at: number, title: string) {
     const m = h("i", { class: cls });
     m.style.setProperty("--at", String(at / clip!.dur));
-    m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * (clip?.fps ?? FPS))}`;
+    m.title = `${title} · ${at.toFixed(2)} s · frame ${Math.round(at * fpsOf(clip))}`;
     m.onclick = () => {
       stop(true);
       seek(at);
@@ -344,6 +347,14 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     },
     get clip() {
       return clip?.name ?? null;
+    },
+    /** The clip on the bar, with its ticks (Studio v2 L5: the dock's lanes read it). */
+    get current() {
+      return clip;
+    },
+    /** Its frame rate (30 with no clip). */
+    get fps() {
+      return fpsOf(clip);
     },
     get stopped() {
       return stopped;

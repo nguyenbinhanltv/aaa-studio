@@ -13,6 +13,7 @@ import { ARENAS, studioStage, type Backdrop } from "./stage";
 import type { LightRig } from "../core/lights";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
+import { timelineLanes } from "./ui/lanes";
 import { FX, type Fx } from "./fxlist";
 import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
@@ -264,6 +265,8 @@ export function mount(host: StudioHost) {
     stage = studioStage(host.scene, host.arena, host.lights);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
+  // Studio v2 L5: the dock's lanes of the clip's marks (src/studio/ui/lanes.ts).
+  let lanes: ReturnType<typeof timelineLanes> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
   // The effect player (Studio v2 V1, src/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
   let vfx: ReturnType<typeof studioVfx> | null = null;
@@ -277,6 +280,7 @@ export function mount(host: StudioHost) {
     avatar.tick(raw, host.rate());
     xueli.tick(raw, host.rate());
     tl?.frame();
+    lanes?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
       // The rows' ½ and ¼ follow the bar's.
@@ -330,6 +334,7 @@ export function mount(host: StudioHost) {
       { id: "Tham khảo", ws: ["animation", "vfx"] },
     ],
     dock: [
+      { id: "Dòng thời gian", ws: ["animation", "vfx"] },
       { id: "Hiệu năng", lab: true },
       { id: "Chuyển động", ws: ["animation"], lab: true },
       { id: "So sánh", ws: ["vfx"], lab: true },
@@ -572,7 +577,7 @@ export function mount(host: StudioHost) {
       },
       hidden: (name: string) =>
         vfx?.clip(name) ??
-        (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : host.clips().find((c) => c.name === name)),
+        (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : withGameplay(item.id, host.clips()).find((c) => c.name === name)),
       scene: () => !!sceneOf(),
       over: () => {
         const s = sceneOf();
@@ -625,6 +630,15 @@ export function mount(host: StudioHost) {
     anim,
     tbar,
   );
+  lanes = timelineLanes(sh.tabs.dock.pane("Dòng thời gian"), {
+    clip: () => tl?.current ?? null,
+    t: () => {
+      const n = nowOf();
+      return tl?.clip === n.name ? n.t : undefined;
+    },
+    seek: (t) => tl?.seek(t),
+    shown: shownSection("Dòng thời gian"),
+  });
   document.body.append(shell);
   sh.layout();
   // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
@@ -909,11 +923,9 @@ export function mount(host: StudioHost) {
   // Ticks on the timeline where this clip has notes.
   function marks() {
     const c = tl?.clip;
-    tl?.markers(
-      (notes?.notes ?? [])
-        .filter((n) => n.item === item.id && n.clip === c && n.t !== undefined && n.status !== "done")
-        .map((n) => n.t!),
-    );
+    const times = (notes?.notes ?? []).filter((n) => n.item === item.id && n.clip === c && n.t !== undefined && n.status !== "done").map((n) => n.t!);
+    tl?.markers(times);
+    lanes?.refresh(times);
   }
   let weaponShown = false;
   /** Show only what the item needs: nothing else stands in the background. */
@@ -1049,13 +1061,16 @@ export function mount(host: StudioHost) {
       // Phase A: the game's canvas also lies under the panels, so a note's picture is cut to the viewport cell.
       frame: () => sh.box(),
       where() {
-        const c = nowOf();
+        const c = nowOf(),
+          // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
+          fps = tl?.clip === c.name ? tl.fps : 30;
         return {
           item: item.id,
           itemName: item.name + " · " + item.sub,
           clip: c.name,
           t: c.t !== undefined ? +c.t.toFixed(3) : undefined,
-          frame: c.t !== undefined ? Math.round(c.t * 30) : undefined,
+          frame: c.t !== undefined ? Math.round(c.t * fps) : undefined,
+          fps: c.t !== undefined ? fps : undefined,
           speed: tl?.speed ?? (frozenAt || host.rate()),
           backdrop: stage.key,
           palette: document.querySelector("#theme span")?.textContent ?? "",
@@ -1447,7 +1462,7 @@ export function mount(host: StudioHost) {
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
         ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật"].map((n) => "tab:" + n),
-        ...["Hiệu năng", "Chuyển động", "So sánh", "Số đo"].map((n) => "dock:" + n),
+        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),

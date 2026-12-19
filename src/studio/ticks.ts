@@ -21,17 +21,19 @@ function heavenPhases(c: Clip): Clip["phases"] {
   return beats.filter((b): b is [number, string] => b[0] !== undefined);
 }
 
-/** Rin's clips with the kit's cancel frame and per-hit stop added; Xiao's R with its beats; other items' clips as they are. */
+/** Rin's clips at their own 60 fps (Studio v2 L5), with the kit's cancel frame and per-hit stop added; Xiao's R with its
+ *  beats; other items' clips as they are (30 fps unless a clip says otherwise). */
 export function withGameplay(item: string, clips: Clip[]): Clip[] {
   if (item === "qing") return clips.map((c) => (c.name === "Billows_Beneath_Heaven" ? { ...c, phases: heavenPhases(c) } : c));
   if (item !== "rin") return clips;
   const moves = Object.values(KIT);
   return clips.map((c) => {
     const k = moves.find((m) => m.clip === c.name);
-    if (!k) return c;
+    if (!k) return { ...c, fps: RIN_FPS };
     const hits = c.hits?.length ? c.hits : (k.at ?? []).map((f) => f / RIN_FPS);
     return {
       ...c,
+      fps: RIN_FPS,
       cancel: k.next !== undefined ? Math.min(c.dur, k.next / RIN_FPS) : c.cancel,
       stops: hits.map((at, i) => [at, k.stops?.[i] ?? k.stop] as [number, number]).filter(([, s]) => s > 0),
     };

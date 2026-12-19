@@ -9,12 +9,16 @@ import { button } from "./ui/button";
 import { effect, type Read } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
+import { dialog } from "./ui/dialog";
+import { dataTable, measure } from "./ui/table";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
   STORE = "frames";
 const STEPS = [15, 30, 45, 60],
-  REST = 1500;
+  REST = 1500,
+  // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
+  SAME = 0.02;
 
 interface Replay {
   captureMany(start: () => void, steps: number[]): Promise<Frame[]>;
@@ -70,8 +74,23 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   const head = h("div", { class: "chips" });
   const pick = h("select");
   const status = h("p", { class: "st-soon" });
+  // Studio v2 L5: the steps in one row that scrolls sideways inside the dock, each picture 160 x 90 or more and a
+  // button that opens it large; then a table of what changed at each step (src/studio/ui/table.ts).
   const grid = h("div", { class: "lab-compare" });
-  pane.append(h("div", { class: "lab-row lab-body" }, pick), head, status, grid);
+  const table = dataTable<{ step: number; changed: number; mean: number }>({
+    id: "compare",
+    label: "Khác biệt so với mốc theo bước",
+    class: "lab-table",
+    empty: "Chưa so. Bấm Lưu mốc, sửa, rồi So với mốc.",
+    columns: [
+      { id: "step", label: "Bước", title: "Bước cố định 1/60 s từ lúc chiêu bắt đầu", num: true, value: (r) => r.step, cell: (r) => String(r.step) },
+      { id: "t", label: "Thời điểm", title: "Giây từ lúc chiêu bắt đầu", num: true, value: (r) => r.step, cell: (r) => measure(r.step / 60, 2, "s") },
+      { id: "changed", label: "Điểm ảnh đổi", title: "Phần điểm ảnh khác mốc hơn 8/255 ở một kênh, %", num: true, value: (r) => r.changed, cell: (r) => measure(r.changed * 100, 1, "%") },
+      { id: "mean", label: "Lệch trung bình", title: "Độ lệch trung bình trên mọi kênh, 0 đến 255", num: true, value: (r) => r.mean, cell: (r) => r.mean.toFixed(2) },
+    ],
+    flag: (r) => (r.changed > SAME ? `khác mốc ${measure(r.changed * 100, 1, "%")}` : null),
+  });
+  pane.append(h("div", { class: "lab-row lab-body" }, pick), head, status, grid, table.root);
   const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
   let busy = false;
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
@@ -133,7 +152,8 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     await put({ key: key(id), at: new Date().toISOString(), steps: STEPS, frames: frames.map((f) => ({ width: f.width, height: f.height, data: f.data.slice().buffer })) });
     status.textContent = `${name(id)}: đã lưu mốc, ${frames.length} khung (bước ${STEPS.join(", ")}).`;
     t?.step();
-    draw(frames.map((f) => [f, null, null]));
+    draw(STEPS, frames.map((f) => [f, null, null]));
+    table.set([]);
     return frames.length;
   }
   async function against(id: string, t?: Task) {
@@ -148,8 +168,9 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     if (!now || stopped(t)) return null;
     const old = base.frames.map((f) => ({ width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) }));
     const diffs = now.map((f, i) => replay.compare(old[i], f));
-    status.textContent = `${name(id)} so với mốc lúc ${new Date(base.at).toLocaleString("vi-VN")}: ` + diffs.map((d, i) => `bước ${STEPS[i]} ${(d.changed * 100).toFixed(1)}%`).join(" · ");
-    draw(now.map((f, i) => [old[i], f, diffs[i]]));
+    status.textContent = `${name(id)} so với mốc lưu lúc ${new Date(base.at).toLocaleString("vi-VN")}.`;
+    draw(base.steps, now.map((f, i) => [old[i], f, diffs[i]]));
+    table.set(diffs.map((d, i) => ({ step: base.steps[i] ?? STEPS[i], ...d })));
     t?.step();
     return diffs.map((d, i) => ({ step: STEPS[i], ...d }));
   }
@@ -166,22 +187,53 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   add("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", 3, (t) => against(pick.value, t));
   add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", 2, (t) => twice(pick.value, t));
 
-  /** One row per step: baseline, now, and the difference (four times brighter). */
-  function draw(rows: [Frame, Frame | null, Difference | null][]) {
-    grid.replaceChildren();
-    rows.forEach(([a, b, d], i) => {
-      grid.append(h("small", null, `Bước ${STEPS[i]}${d ? ` · ${(d.changed * 100).toFixed(1)}%` : ""}`));
-      for (const f of [a, b, b ? diff(a, b) : null]) {
-        const c = h("canvas", { class: "lab-thumb" });
-        if (f) {
-          c.width = f.width;
-          c.height = f.height;
-          c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(f.data), f.width, f.height), 0, 0);
-        }
-        grid.append(c);
-      }
-    });
+  /** A frame on a canvas of its own size. */
+  function paint(f: Frame, cls: string) {
+    const c = h("canvas", { class: cls });
+    c.width = f.width;
+    c.height = f.height;
+    c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(f.data), f.width, f.height), 0, 0);
+    return c;
   }
+  const KIND = ["Mốc", "Bây giờ", "Khác (sáng gấp 4)"];
+  // What the row shows, for the large view: per step its caption and its pictures.
+  let groups: { caption: string; frames: Frame[] }[] = [];
+  /** One group per step, in a row: baseline, now, and the difference (four times brighter); any number of steps. */
+  function draw(steps: number[], rows: [Frame, Frame | null, Difference | null][]) {
+    groups = rows.map(([a, b, d], i) => ({
+      caption: `Bước ${steps[i] ?? i + 1}${d ? ` · ${measure(d.changed * 100, 1, "%")}` : ""}`,
+      frames: b ? [a, b, diff(a, b)] : [a],
+    }));
+    grid.replaceChildren(
+      ...groups.map((s, i) =>
+        h(
+          "figure",
+          { class: "lab-step" },
+          h("figcaption", null, s.caption),
+          h(
+            "div",
+            { class: "lab-shots" },
+            s.frames.map((f, k) =>
+              button({ variant: "bare", cmd: "compare.zoom", args: [i, k], attrs: { class: "lab-shot", title: `${s.caption} · ${KIND[k]}: bấm để phóng to` } }, paint(f, "lab-thumb"), h("span", null, KIND[k])),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  commands.add({
+    id: "compare.zoom",
+    title: "Phóng to một ảnh So sánh",
+    group: "So sánh",
+    run(args) {
+      const [i, k] = args as [number, number];
+      const s = groups[i],
+        f = s?.frames[k];
+      if (!f) return false;
+      dialog({ title: `${s.caption} · ${KIND[k]}`, className: "lab-zoom", body: paint(f, "lab-big") }).open();
+      return true;
+    },
+  });
   function diff(a: Frame, b: Frame): Frame {
     const out = new Uint8ClampedArray(a.data.length);
     for (let i = 0; i < out.length; i += 4) {
