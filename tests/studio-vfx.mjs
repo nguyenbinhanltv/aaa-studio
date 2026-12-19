@@ -1,7 +1,7 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush load (default all)
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest load (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -9,9 +9,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -594,6 +594,57 @@ try {
     assert.deepEqual(await v(() => [window.__studio.vfx.room().state.brush, document.querySelector('#studio [data-cmd="room.brush"].on').dataset.brush]), ['flame', 'flame'])
     await leave('brush', before)
     report.brush = { inks: 4, tiles: 8, pad: padReport, left }
+  }
+
+  const at = (ms) => (ms / 1000) * 60 // a moment of the library's tests as a frame of the 60 a second clock
+
+  if (parts.includes('tempest')) {
+    // Thiên Lôi: the browser checks of the library's tempest-test.mjs, at its 1360 ms.
+    const before = await enter('tempest')
+    const a = await v(() => window.__studio.vfx.active())
+    assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:tempest', 150, 'pure', 'library', 'room', 'hit,miss'])
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    assert.deepEqual(ids, ['flow', 'bolt', 'ripple', 'sigil', 'cinema'])
+    await cmd('room.motion', false) // whatever this machine prefers
+    const base = await shot(at(1360))
+    for (const l of ids) assert.notEqual((await shot(at(1360), 'hit', [l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
+    const phases = []
+    for (const ms of [0, 650, 1050, 1350, 1680, 2200]) phases.push((await shot(at(ms))).hash)
+    assert.equal(new Set(phases).size, 6, 'the six phases do not give six pictures')
+    // A miss: no return stroke and no shock, and the ripple pass stays off, so its layer changes nothing.
+    const miss = await shot(at(1360), 'miss')
+    assert.notEqual(miss.hash, base.hash, 'hit and miss look the same')
+    assert.equal((await shot(at(1360), 'miss', ['ripple'])).hash, miss.hash, 'the ripple runs on a miss')
+    assert.equal((await shot(at(1360))).hash, base.hash, '1360 ms differs the second time')
+    // The phase is named in the room's panel.
+    const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
+    assert.equal(await phase(), 'Giai đoạn: Phóng điện')
+    await shot(at(1360), 'miss')
+    assert.equal(await phase(), 'Giai đoạn: Thu hồi')
+    await shot(at(500))
+    assert.equal(await phase(), 'Giai đoạn: Tích điện')
+    await shot(at(1000))
+    assert.equal(await phase(), 'Giai đoạn: Dẫn sét')
+    // Reduced motion: the camera stays, the halo stops turning and the ripple is off; particles and bolt still run.
+    await page.click('#studio [data-cmd="room.motion"]')
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    assert.deepEqual(await v(() => window.__studio.vfx.room().state), { reduce: true })
+    const calm = await shot(at(1360))
+    assert.notEqual(calm.hash, base.hash, 'reduced motion changes nothing')
+    assert.equal((await shot(at(1360), 'hit', ['ripple'])).hash, calm.hash, 'the ripple runs with reduced motion')
+    assert.notEqual((await shot(at(1360), 'hit', ['bolt'])).hash, calm.hash, 'the bolt stops with reduced motion')
+    await cmd('room.motion', false)
+    assert.equal((await shot(at(1360))).hash, base.hash, 'back from reduced motion the picture differs')
+    assert(base.bright >= 50 && base.white <= 0.12, 'the discharge is dark or blown out ' + JSON.stringify(base))
+    const linked = await sweep(['hit', 'miss'], 1)
+    assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    say('tempest', '1360 ms', base.bright, +base.white.toFixed(4))
+    const left = await leave('tempest', before)
+    // A note's state opens the room with motion reduced.
+    await v(() => window.__studio.vfx.open('tempest', { reduce: true }))
+    assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
+    await leave('tempest', before)
+    report.tempest = { layers: ids.length, left }
   }
 
   if (parts.includes('load')) {

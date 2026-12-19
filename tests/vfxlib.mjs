@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -196,6 +196,52 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   const parent = new T.Group().add(s.group)
   s.dispose()
   assert.equal(parent.children.length, 0, 'dispose leaves the swing in its parent')
+}
+
+// ---- Thiên Lôi (V7): the pure half of the library's tempest-test.mjs, then ultimate()'s layers and switches
+{
+  const { flow, lightning, ripple, sigil, direct, ultimate } = await load('tempest')
+  const bolt = lightning(), p = flow(12), pass = ripple(), cam = new T.PerspectiveCamera(), ring = sigil()
+  p.seek(1.3)
+  const copy = p.instanceMatrix.array.slice()
+  p.seek(0.4)
+  p.seek(1.3)
+  assert.deepEqual(p.instanceMatrix.array, copy, 'the flow at 1.3 s differs the second time')
+  bolt.seek(1.3, false)
+  assert(!bolt.visible, 'the return stroke shows on a miss')
+  bolt.seek(1.3, true)
+  assert(bolt.visible)
+  bolt.seek(1, false)
+  assert(bolt.visible, 'the leader does not show before the contact')
+  ring.seek(1.3, false)
+  assert.equal(ring.material.uniforms.hit.value, 0)
+  ring.seek(1.3, true)
+  assert.equal(ring.material.uniforms.hit.value, 1)
+  direct(cam, 1.3, 2)
+  pass.seek(1.3, cam, new T.Vector3())
+  assert(pass.enabled, 'the ripple is off with its anchor on screen')
+  pass.seek(1.3, cam, new T.Vector3(200, 0, 0))
+  assert(!pass.enabled, 'the ripple runs with its anchor off screen')
+  pass.seek(1, cam, new T.Vector3())
+  assert(!pass.enabled, 'the ripple runs before the contact')
+  pass.dispose()
+  const fx = ultimate({ count: 12 })
+  const [halo, particles, strike, ground] = fx.group.children
+  const shot = { hit: true, controlCamera: true }
+  fx.seek(1.36, cam, 16 / 9, shot)
+  assert(fx.pass.enabled && halo.visible && particles.visible && strike.visible && ground.visible, 'a hit at 1.36 s shows every part')
+  assert(cam.fov < 37 && cam.aspect === 16 / 9, 'the shot does not push in')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, layers: [false, false, false, false, false] })
+  assert(!fx.pass.enabled && !halo.visible && !particles.visible && !strike.visible && !ground.visible, 'a layer shows when switched off')
+  assert.equal(cam.fov, 37, 'the shot moves the camera with its layer off')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, hit: false })
+  assert(!fx.pass.enabled && !strike.visible, 'a miss still strikes')
+  fx.seek(1.36, cam, 16 / 9, { ...shot, motion: false })
+  assert(!fx.pass.enabled && strike.visible && particles.visible, 'reduced motion: the ripple runs, or the bolt stops')
+  assert.deepEqual([cam.fov, halo.rotation.z], [37, 0], 'reduced motion: the camera or the halo moves')
+  const parent = new T.Group().add(fx.group)
+  fx.dispose()
+  assert.equal(parent.children.length, 0, 'dispose leaves the effect in its parent')
 }
 
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks: they need a browser (tests/studio-vfx.mjs,

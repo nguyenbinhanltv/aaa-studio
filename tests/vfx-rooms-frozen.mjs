@@ -3,7 +3,7 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest (default all)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TAG = 'vfx-library-frozen'
@@ -74,7 +74,41 @@ const brush = (ink, ms, mode, off = ['shake']) => ({
     x.seek((ms / 1000) * 60)
   }, { ink, ms, mode, off }],
 })
+// Thiên Lôi: the lab's five layer buttons and two checkboxes against the room's layers, outcome and motion switch.
+const tempest = (ms, hit = true, off = [], reduce = false) => ({
+  name: `${ms} ms ${hit ? 'hit' : 'miss'}${off.length ? ' off ' + off.join('+') : ''}${reduce ? ' reduced' : ''}`,
+  lab: [({ ms, hit, off, reduce }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['flow', 'bolt', 'ripple', 'sigil', 'cinema']
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('hit').checked = hit
+    $('motion').checked = reduce
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { ms, hit, off, reduce }],
+  room: [async ({ ms, hit, off, reduce }) => {
+    const x = window.__studio.vfx
+    await x.pick('lib:tempest')
+    window.__studio.tl.stop(true)
+    await window.__studio.commands.run('room.motion', reduce)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.outcome(hit ? 'hit' : 'miss')
+    x.seek((ms / 1000) * 60)
+  }, { ms, hit, off, reduce }],
+})
+/** Give the lab's canvas a size in CSS pixels, so its drawing buffer (the lab's own pixel ratio) is whole. */
+const sized = (w, h) => [([w, h]) => {
+  Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
+  window.onresize()
+}, [w, h]]
 const ROOMS = {
+  tempest: {
+    // tempest-test.mjs's page size; the lab draws at a pixel ratio of 1.5: 800 x 450 is a buffer of 1200 x 675.
+    viewport: { width: 1200, height: 870 },
+    size: sized(800, 450),
+    shots: [tempest(1360), tempest(650), tempest(1050), tempest(1100), tempest(1210), tempest(1680), tempest(2200), tempest(1360, false), tempest(1360, true, ['ripple', 'cinema']), tempest(1300, true, ['flow', 'sigil']), tempest(1360, true, [], true)],
+  },
   brush: {
     // brush-test.mjs's page size; the lab's canvas is one cell of its layout.
     viewport: { width: 1280, height: 960 },
