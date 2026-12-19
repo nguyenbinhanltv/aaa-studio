@@ -1,5 +1,4 @@
-import { freeLook } from './freelook';
-import { mode as control } from "./studio/arenas/mode";
+import { fightInput } from "./studio/arenas/legacy-game-arena/fight/input";
 import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "./rin04/motion";
 import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";
 import "./style.css";
@@ -837,94 +836,11 @@ async function start() {
           .add(target),
       );
   }
-  // Studio v2 G5, G6: on the Studio the fight has the keyboard and the mouse only while the Phòng tập has captured
-  // them (src/studio/arenas/mode.ts); M and C are the Studio's commands there (src/studio/ui/keymap.ts). The ?qa
-  // test page keeps every key free.
-  const uncaptured = () => studioPage && !control.captured;
-  control.on(() => {
-    In.keys.clear();
-    In.dragging = In.held = false;
-  });
-  window.addEventListener("keydown", (e) => {
-    if (uncaptured()) return;
-    if (e.code === "Tab") e.preventDefault();
-    unlock();
-    In.keys.add(e.code);
-    if (e.repeat) return;
-    if (busy()) {
-      if (e.code === "Space" || e.code === "Escape") {
-        e.preventDefault();
-        boss.skip();
-      }
-      return;
-    }
-    if (e.code === "Tab") S.locked = !S.locked;
-    if (e.code === "KeyV") {
-      In.walking = !In.walking;
-      notice(In.walking ? "Walk" : "Run");
-    }
-    if (e.key === "Shift") press("Shift");
-    if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
-      press(e.code.slice(-1) as Key);
-    // Practice attacks and reset. The cutscenes are Studio items (G3).
-    if (e.code === "KeyT") toggleTest();
-    if (e.code === "KeyX") reset();
-    if(e.code==='Digit1')swap(0)
-    if (e.code === "Digit2" && !e.shiftKey) swap(1);
-    if(e.code==='Space'&&squad.active===1&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
-    if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
-    if (e.code === "KeyC") $("theme").click();
-    if (e.code === "KeyM") $("mute").click();
-  });
-  window.addEventListener("keyup", (e) => In.keys.delete(e.code));
-  window.addEventListener("blur", () => {
-    In.keys.clear();
-    In.dragging = In.held = false;
-  });
   window.addEventListener("pointerdown", unlock, true);
-  canvas.oncontextmenu = (e) => e.preventDefault();
-  // free-look: Alt locks the pointer; the mouse then turns the camera.
-  const look = freeLook({
-    canvas,
-    blocked: () => uncaptured() || busy() || boss.won,
-    look(dx, dy) {
-      if (S.locked || cut.locked) return;
-      rig.yaw -= dx * 0.005;
-      rig.pitch = clamp(rig.pitch + dy * 0.004, -0.04, 0.96);
-    },
-    notice,
-  });
-  canvas.onpointerdown = (e) => {
-    if (uncaptured()) return;
-    if (look.claim(e)) return; // free-look
-    if (e.button === 1) {
-      e.preventDefault();
-      S.locked = !S.locked;
-      return;
-    }
-    In.dragging = true;
-    if (!look.active) canvas.setPointerCapture(e.pointerId); // free-look
-    if (e.button === 2) press("Shift");
-    if (e.button === 0) {
-      In.held = true;
-      In.hold = 0;
-      In.delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
-      if (!In.delayed) press("attack");
-    }
-  };
-  canvas.onpointerup = (e) => {
-    In.dragging = false;
-    if (e.button === 0) {
-      if (In.held && In.delayed && In.hold < 0.32) press("attack");
-      In.held = false;
-    }
-  };
-  canvas.onpointermove = (e) => {
-    if (look.active) return; // free-look
-    if ((!In.dragging && !e.altKey) || uncaptured() || S.locked || cut.locked) return;
-    rig.yaw -= e.movementX * 0.005;
-    rig.pitch = clamp(rig.pitch + e.movementY * 0.004, -0.04, 0.96);
-  };
+  // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
+  // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
+  const input = fightInput({ canvas, S, rig, cut, boss, party, move, busy, warning, press, toggleTest, reset, swap, jump });
+  if (!studioPage) input.attach();
   let arm = 4.25,
     barsShown = "",
     skipShown = false,
@@ -1080,7 +996,7 @@ async function start() {
     last = now;
     studioCtl.dt = Math.min(wall, 1/24);
     raw = studioBefore(raw); // studio-9
-    look.frame(); // free-look
+    input.frame(); // free-look
     frames++;
     acc += wall;
     if (acc >= 1) {
