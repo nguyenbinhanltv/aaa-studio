@@ -28,9 +28,9 @@ checks.txt ghi kiểm tra GLB, độ trượt chân, khoảng cách với đầu
 
 Vào **Hoạt ảnh**, chọn **HIYUKI**, mở nhóm **Kiếm**. Hai clip liền nằm ngay dưới Iai. Cuộn tiếp để xem U01–U12 và J01–J11. Tua hoặc bấm mốc trên thanh thời gian để xem một tư thế. Hai clip dùng 60 hình/giây. Có thể xoay, thu phóng, giảm tốc và lặp. Bật tiếng ở thanh trên để nghe cả hiệu ứng và lời thoại qua kênh SFX.
 
-Studio dùng trực tiếp rig HIYUKI hiện có. Mỗi bộ dùng một tệp chuyển động nén, một bản phối MP3 từ mix.wav và cùng mã VFX với trình xem. Ở góc toàn thân, máy quay được nâng lên để thấy các vệt sáng trên sàn tối. Đổi sang clip khác sẽ khôi phục sân cũ. Studio cần tệp nhân vật cục bộ như trước.
+Studio dùng trực tiếp rig HIYUKI hiện có. Mỗi bộ dùng một tệp chuyển động nén, một bản phối MP3 và cùng mã VFX với trình xem. Bản Studio từ commit `7e8d26c` dùng VOICEVOX Kyushu Sora và khẩu hình đã căn lại. Các gói độc lập ở phần trên giữ giọng Kohaku. Ở góc toàn thân, máy quay được nâng lên để thấy các vệt sáng trên sàn tối. Đổi sang clip khác sẽ khôi phục sân cũ. Studio cần tệp nhân vật cục bộ như trước.
 
-Sau khi thay đổi chuyển động hoặc bản phối, chạy `node tools/hiyuki-twin/studio.mjs` từ gốc repo để cập nhật dữ liệu trong src/studio/hiyuki-twin. Chạy `node tests/hiyuki-twin.mjs` để kiểm tra trên máy chủ dev tạm hoặc truyền thêm đường dẫn thư mục build để kiểm tra bản đóng gói.
+Để cập nhật sau khi thay đổi chuyển động hoặc bản phối, chuẩn bị các bản phối và dữ liệu miệng theo [quy trình VOICEVOX](../voice/voicevox/README.md), rồi chạy `node tools/hiyuki-twin/studio.mjs` từ gốc repo để cập nhật dữ liệu trong src/studio/hiyuki-twin. Chạy `node tests/hiyuki-twin.mjs` để kiểm tra trên máy chủ dev tạm hoặc truyền thêm đường dẫn thư mục build để kiểm tra bản đóng gói.
 
 ## Dựng lại trong repo
 
