@@ -1,7 +1,7 @@
 // HIYUKI on her own spot in the Studio: a VRM avatar made with Charakuru, exported as a plain GLB
 // (public/assets/hiyuki/HIYUKI.glb, not in git: rebuilt by the pipeline in docs/assets.md). She is not a fighter:
 // no game code knows her, so like the weapon stand (src/studio/weapons.ts) she stands well away from the fighters,
-// on a floor disc of her own, and the camera cuts to her. Her four clips are Tripo presets retargeted onto her rig,
+// on a floor disc of her own, and the camera cuts to her. Her seated and standing performances use offline samples,
 // with the cape, hair and ribbon springs baked in, so nothing here simulates. Loaded the first time she is chosen.
 // Her katana and its saya (katana.glb, saya.glb, from work/hiyuki-katana) hang sheathed on her left hip, under the
 // socket bone katana_hip.L. Clips in HAND (her katana skill from work/hiyuki-katana, mocap plus hand keys) close the fist
@@ -11,6 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { twinSkills } from "./hiyuki-twin";
 import type { Clip } from "./timeline";
 import { katanaSkill, KATANA_CLIP } from "./hiyuki-katana";
+import { actingLayer, performances, recordings } from "./hiyuki-performance";
 import { katanaSfx } from "./hiyuki-katana/sfx";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
@@ -53,6 +54,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let gripBone: T.Object3D | null = null;
   // Prepare the skill only when the HIYUKI stand loads.
   const skillAudio = katanaSfx();
+  const names = [...NAMES];
+  let gestures: Awaited<ReturnType<typeof performances>> = new Map();
+  let acting: ReturnType<typeof actingLayer> | undefined;
   let skill: ReturnType<typeof katanaSkill> | null = null;
   let twins: Awaited<ReturnType<typeof twinSkills>> = new Map();
   let active: ReturnType<typeof twins.get>;
@@ -80,15 +84,20 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     skillAudio.preload();
     const loader = new GLTFLoader();
     loading ??= Promise.all([
+      recordings(),
       loader.loadAsync(AVATAR.url),
       loader.loadAsync(PROPS.katana),
       loader.loadAsync(PROPS.saya),
+      performances().catch((error) => {
+        console.warn("HIYUKI: using GLB presets", error);
+        return new Map() as typeof gestures;
+      }),
       import("./hiyuki-twin").then((module) => module.twinSkills()).catch((error) => {
         console.warn("HIYUKI: katana module unavailable", error);
         return new Map() as typeof twins;
       }),
     ])
-      .then(([gltf, katana, saya, moves]) => {
+      .then(([buffers, gltf, katana, saya, samples, moves]) => {
         const model = gltf.scene;
         model.traverse((o) => {
           const mesh = o as T.Mesh;
@@ -101,9 +110,14 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         body.add(model);
         hips = model.getObjectByName("hips") ?? null;
         headBone = model.getObjectByName("head") ?? null;
+        gestures = samples;
+        acting = actingLayer(model, body, gestures, buffers);
         mixer = new T.AnimationMixer(model);
-        for (const [name, , loop] of NAMES) {
-          const clip = gltf.animations.find((c) => c.name === name);
+        for (const [name, { label, loop, group }] of gestures) {
+          if (!NAMES.some(([base]) => base === name)) names.push([name, label, loop, group]);
+        }
+        for (const [name, , loop] of names) {
+          const clip = gestures.get(name)?.clip ?? gltf.animations.find((c) => c.name === name);
           if (!clip) continue;
           const action = mixer.clipAction(clip);
           action.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity);
@@ -188,6 +202,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
     const skilled = name === KATANA_CLIP;
     skill?.show(skilled);
+    acting?.select(name);
     active?.move.show(body, name);
     // Leave room for bright additive accents on the pale costume.
     for (const [mat, color] of palette) mat.color.copy(color).multiplyScalar(active ? 0.51 : 1);
@@ -202,11 +217,23 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     if (active) active.move.update(active.start, 0);
     return true;
   }
-  /** "Tại chỗ": keep the hips over her spot (the walk travels 1.5 m a loop). */
+  /** "Tại chỗ" keeps the weight transfers, but removes intentional travel. */
   function hold() {
     body.position.set(0, 0, 0);
+    at.z = holder.position.z;
+    const travelling = playing === "walk" && gestures.has(playing) && !inPlace;
+    floor.position.z = travelling ? 3 * 2.48675 : 0;
+    floor.scale.y = travelling ? 4.2 : floor.scale.x;
     // The skill travels 3.4 m and its effects stand round the dummy: she keeps her root motion, centred on the action.
     if (skill && playing === KATANA_CLIP) return void body.position.copy(skill.shift);
+    if (gestures.has(playing)) {
+      if (travelling) {
+        body.position.z = actions.get(playing)!.action.time * 2.48675 * 30 / 56;
+        at.z += body.position.z;
+      }
+      if (playing === "evade_side" && inPlace) body.position.x = -.354 * T.MathUtils.smoothstep(actions.get(playing)!.action.time, .128, .64);
+      return;
+    }
     if (active) {
       body.position.z = active.move.shift;
       return;
@@ -237,6 +264,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         if (on) active.move.show(body, playing);
         else active.move.stop();
       }
+      if (on !== holder.visible && acting) {
+        acting.select(on ? playing : "");
+        if (on) acting.seek(actions.get(playing)?.action.time ?? 0);
+      }
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
       if (on) void load();
@@ -249,7 +280,10 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
     },
     clips(): Clip[] {
-      const base = NAMES.filter(([n]) => actions.has(n)).map(([name, label, , group]) => ({ name, label, group: group ?? GROUP, dur: actions.get(name)!.dur }));
+      const base = names.filter(([n]) => actions.has(n)).map(([name, label, , group]) => ({
+        name, label, group: gestures.get(name)?.group ?? group ?? GROUP,
+        fps: gestures.has(name) ? 60 : 30, dur: actions.get(name)!.dur,
+      }));
       return [...base, ...Array.from(twins.values(), ({ info }) => info)];
     },
     play,
@@ -269,6 +303,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       a.action.time = Math.max(0, Math.min(t, a.dur));
       mixer.update(0);
       hold();
+      acting?.seek(a.action.time);
       if (playing === KATANA_CLIP) skill?.update(a.action.time, false);
       if (active) active.move.update(active.start + a.action.time * 60, 0);
     },
@@ -285,6 +320,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if ((active || playing === KATANA_CLIP) && actions.get(playing)!.action.time < 0.3 && dt > 0.1)
         dt = 1 / 30;
       mixer.update(dt);
+      if (gestures.has(playing)) acting?.tick(actions.get(playing)!.action.time, dt > 0);
       hold();
       if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true, rate);
       if (active) {
@@ -305,6 +341,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if (active) return active.move.top;
       if (playing === KATANA_CLIP) return 3.4;
       if (HAND.has(playing)) return 2.4;
+      if (playing === "wave_goodbye_01") return 1.53;
       return playing === "cheer" ? 2.12 : size.tall + 0.05;
     },
     head(): number {
