@@ -38,8 +38,6 @@ import {
   type Key,
 } from "./ui";
 import {
-  ALL_COMBAT_AUDIO_SLOTS,
-  combatAudio,
   dilate,
   playSlot,
   quiet,
@@ -62,6 +60,7 @@ import { warmAudio } from "./sound";
 import { lightRig } from "./core/lights";
 import { audioUi } from "./core/audio-ui";
 import { studioControl } from "./studio/arenas/legacy-game-arena/fight/studio-ctl";
+import { exposeQa, exposeTeamQa } from "./studio/arenas/legacy-game-arena/qa";
 const turn = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a));
 // Arena floor disc is r=14; parapets/pylons stand at r~13.7.
 const ARENA = 12.8,
@@ -1450,46 +1449,11 @@ async function start() {
   if (new URLSearchParams(location.search).has("qa")) {
     // Rig QA (tools/rig-qa.mjs): the audit steps the game itself, at any frame
     // rate, and reads the rig after every frame. Nothing here changes play.
-    (window as unknown as { __qa: unknown }).__qa = {
-      scene,
-      hero,
-      camera,render,device,expression,jadeRig,fox,party,
-      tick,
-      preview,
-      blend,
-      clips: clipInfo,
-      fight: S,
-      press,
-      frame: () => ({
-        state: S.state,
-        p: S.duration ? S.elapsed / S.duration : Mv.gaitP,
-        serial: Mv.serial,
-        dt: Mv.heroDt,
-        stop: S.stop,
-        speed: Mv.speed,
-        tip: tipNow,
-      }),
-    };
+    exposeQa({ scene, hero, camera, render, device, expression, jadeRig, fox, party, tick, preview, blend, fight: S, press }, tipNow);
     canvas.dataset.ready = "true";
     return;
   }
-  if (query.has("teamQA")) {
-    (window as unknown as { __qingQA: unknown }).__qingQA = {
-      device,
-      party,
-      swap,
-      audio: combatAudio,
-      audioSlots: ALL_COMBAT_AUDIO_SLOTS,
-      fox,
-      setRate: (r: number) => {
-        Mv.slowmo = r;
-      },
-      getRate: () => Mv.slowmo,
-      // Studio v2 G5: the kit's fills and the opponent without the old panel's buttons.
-      fill,
-      opponent,
-    };
-  }
+  if (query.has("teamQA")) exposeTeamQa({ device, party, swap, fox, fill, opponent });
   requestAnimationFrame(loop);
   canvas.dataset.ready = "true";
   // studio-8: a full-Concerto entrance needs someone to swap from: out for two
