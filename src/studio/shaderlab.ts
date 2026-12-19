@@ -2,14 +2,18 @@
 // the game's own writes (applied in the scene's onBeforeRender, after the game has updated the frame), so an effect's
 // `uProgress` can be scrubbed by hand. Presets of held values are kept in this browser (localStorage) and as JSON.
 // Plan: STUDIO_PLAN.md, loop 6.
+// Studio v2 L6: each uniform is a row of src/studio/ui/field.ts (a number: slider, number box and reset; a colour well;
+// a vector: two to four number boxes), and every change goes through the history (src/studio/ui/history.ts): a hold,
+// "Trả hết", applying and deleting a preset. Letting a uniform go writes back the value it had when it was first held,
+// so an undo gives back the game's value even for a uniform the game never writes again.
 import * as T from "three";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
-import { slider } from "./ui/slider";
 import { dialog } from "./ui/dialog";
-import { field, input } from "./ui/field";
+import { colorField, field, input, numberField, numbersField, selectField } from "./ui/field";
+import { history } from "./ui/history";
 import { toast } from "./toast";
 import { icon } from "./ui/icons";
 
@@ -28,15 +32,22 @@ export interface UniformView {
   kind: "number" | "color" | "vector";
   value: number | string | number[];
 }
-type Held = Map<string, number | string>;
-type Preset = Record<string, Record<string, number | string>>;
+type Value = number | string | number[];
+type Held = Map<string, Value>;
+type Preset = Record<string, Record<string, Value>>;
+/** Every held value and the value each uniform had before it was held. */
+type Snap = { held: Map<T.ShaderMaterial, Held>; orig: Map<T.ShaderMaterial, Held> };
 
 const kindOf = (v: unknown): UniformView["kind"] | null =>
   typeof v === "number" ? "number" : (v as T.Color)?.isColor ? "color" : (v as T.Vector2)?.isVector2 || (v as T.Vector3)?.isVector3 || (v as T.Vector4)?.isVector4 ? "vector" : null;
 
+const copy = (m: Map<T.ShaderMaterial, Held>) => new Map([...m].map(([k, v]) => [k, new Map([...v].map(([n, x]) => [n, Array.isArray(x) ? x.slice() : x]))]));
+const same = (a: Value | null, b: Value | null) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : a === b);
+
 export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   let entries: Entry[] = [];
-  const held = new Map<T.ShaderMaterial, Held>();
+  let held = new Map<T.ShaderMaterial, Held>(),
+    orig = new Map<T.ShaderMaterial, Held>();
 
   /** Every shader material under the scene: visible ones first, then the pooled ones waiting hidden. */
   function scan(hidden = true) {
@@ -75,37 +86,77 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     return entries.map((e) => ({ key: e.key, objects: e.objects, visible: e.visible, uniforms: uniforms(e.key) }));
   }
   const find = (key: string) => entries.find((e) => e.key === key)?.material;
+  /** A uniform's value as the lab shows it: a number, "#rrggbb" or the vector's numbers. */
+  const read = (v: unknown): Value | null => {
+    const kind = kindOf(v);
+    return kind === "number" ? (v as number) : kind === "color" ? "#" + (v as T.Color).getHexString() : kind === "vector" ? (v as T.Vector4).toArray() : null;
+  };
+  const write = (u: T.IUniform | undefined, v: Value | undefined) => {
+    if (!u || v === undefined) return;
+    if (typeof v === "number" && typeof u.value === "number") u.value = v;
+    else if (typeof v === "string" && (u.value as T.Color)?.isColor) (u.value as T.Color).set(v);
+    else if (Array.isArray(v) && kindOf(u.value) === "vector") (u.value as T.Vector4).fromArray(v);
+  };
   function uniforms(key: string): UniformView[] {
     const m = find(key);
     if (!m) return [];
     return Object.entries(m.uniforms).flatMap(([name, u]) => {
       const kind = kindOf(u.value);
       if (!kind) return [];
-      const v = u.value;
-      return [{ name, kind, value: kind === "number" ? v : kind === "color" ? "#" + (v as T.Color).getHexString() : (v as T.Vector4).toArray() }];
+      return [{ name, kind, value: read(u.value)! }];
     });
   }
-  /** Hold a number or colour uniform at `value`; null gives it back to the game. */
-  function hold(key: string, name: string, value: number | string | null) {
+  /** Hold or let go of one uniform, with no history: the history's own undo and redo come here. */
+  function set(m: T.ShaderMaterial, name: string, value: Value | null) {
+    let h = held.get(m);
+    if (value === null) {
+      if (h?.has(name)) {
+        h.delete(name);
+        write(m.uniforms[name], orig.get(m)?.get(name));
+        orig.get(m)?.delete(name);
+      }
+      if (h && !h.size) held.delete(m);
+    } else {
+      if (!h) held.set(m, (h = new Map()));
+      let o = orig.get(m);
+      if (!o) orig.set(m, (o = new Map()));
+      if (!o.has(name)) o.set(name, read(m.uniforms[name]?.value) ?? value);
+      h.set(name, Array.isArray(value) ? value.slice() : value);
+    }
+    apply();
+  }
+  /** Hold a number, colour or vector uniform at `value`; null gives it back to the game. One entry of the history per
+   *  uniform while a slider is dragged (merged until the gesture ends). */
+  function hold(key: string, name: string, value: Value | null) {
     const m = find(key);
     if (!m || !(name in m.uniforms)) return false;
-    let h = held.get(m);
-    if (!h) held.set(m, (h = new Map()));
-    if (value === null) h.delete(name);
-    else h.set(name, value);
-    if (!h.size) held.delete(m);
-    apply();
+    const before = held.get(m)?.get(name) ?? null;
+    if (same(before, value)) return true;
+    const was = Array.isArray(before) ? before.slice() : before,
+      now = Array.isArray(value) ? value.slice() : value;
+    set(m, name, now);
+    history.push({
+      label: `Uniform ${name}`,
+      mergeKey: `shader:${key}:${name}`,
+      undo: () => (set(m, name, was), redraw(m)),
+      redo: () => (set(m, name, now), redraw(m)),
+    });
     return true;
   }
   function apply() {
-    for (const [m, h] of held)
-      for (const [name, v] of h) {
-        const u = m.uniforms[name];
-        if (!u) continue;
-        if (typeof v === "number" && typeof u.value === "number") u.value = v;
-        else if (typeof v === "string" && (u.value as T.Color)?.isColor) (u.value as T.Color).set(v);
-      }
+    for (const [m, h] of held) for (const [name, v] of h) write(m.uniforms[name], v);
   }
+  const snap = (): Snap => ({ held: copy(held), orig: copy(orig) });
+  /** Back to a snapshot: what it does not hold gets the value it had before it was held. */
+  function restore(s: Snap) {
+    for (const [m, h] of held) for (const name of h.keys()) if (!s.held.get(m)?.has(name)) write(m.uniforms[name], orig.get(m)?.get(name));
+    held = copy(s.held);
+    orig = copy(s.orig);
+    apply();
+    draw();
+  }
+  /** After an undo or redo: the rows show the material's values again, if it is the one on the list. */
+  const redraw = (m: T.ShaderMaterial) => find(pick.value) === m && drawUniforms();
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) {
     before.apply(this, a);
@@ -134,29 +185,54 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     draw();
     return p;
   }
+  /** Apply a preset: one entry of the history for all its values. */
   function load(name: string) {
     const p = store()[name];
     if (!p) return 0;
     if (!entries.length) scan();
+    const was = snap();
     let n = 0;
-    for (const [key, us] of Object.entries(p)) for (const [u, v] of Object.entries(us)) if (hold(key, u, v)) n++;
+    for (const [key, us] of Object.entries(p))
+      for (const [u, v] of Object.entries(us)) {
+        const m = find(key);
+        if (m && u in m.uniforms) set(m, u, v), n++;
+      }
+    const now = snap();
+    if (n) history.push({ label: `Áp preset ${name}`, undo: () => restore(was), redo: () => restore(now) });
     draw();
     return n;
   }
-  function remove(name: string) {
+  const keep = (all: Record<string, Preset>) => (localStorage.setItem(STORE, JSON.stringify(all)), draw());
+  /** Delete a preset; the history can put it back. */
+  function drop(name: string) {
+    const p = store()[name];
+    if (!p) return null;
     const all = store();
     delete all[name];
-    localStorage.setItem(STORE, JSON.stringify(all));
-    draw();
+    keep(all);
+    return history.push({
+      label: `Xóa preset ${name}`,
+      undo: () => keep({ ...store(), [name]: p }),
+      redo: () => {
+        const all = store();
+        delete all[name];
+        keep(all);
+      },
+    });
   }
-  function release() {
-    held.clear();
-    draw();
+  /** "Trả hết": every uniform back to the game, as one entry of the history. */
+  function releaseAll() {
+    if (!held.size) return null;
+    const was = snap(),
+      none: Snap = { held: new Map(), orig: new Map() };
+    restore(none);
+    return history.push({ label: "Trả hết uniform", undo: () => restore(was), redo: () => restore(none) });
   }
 
   // ---- Drawer ----------------------------------------------------------------
   const head = h("div", { class: "chips" });
-  const pick = h("select", { on: { change: () => drawUniforms() } });
+  const pickField = selectField({ label: "Vật liệu", class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
+  const pick = pickField.select;
   const presets = h("div", { class: "chips" });
   const list = h("div");
   const foot = h(
@@ -164,7 +240,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     { class: "st-soon" },
     "Dừng hình (Space) giữa chiêu rồi bấm Quét để thấy shader của hiệu ứng đang hiện. Giá trị kéo ở đây được giữ đè lên giá trị game ghi mỗi khung; ↺ trả lại cho game.",
   );
-  pane.append(head, h("div", { class: "lab-row lab-body" }, pick), list, presets, foot);
+  pane.append(head, pickField.root, list, presets, foot);
   // Studio v2 L1: every button runs a command.
   const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
     const b = button({ variant: "bare", cmd: id, args, attrs: { title } }, text);
@@ -174,7 +250,17 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   const group = "Shader";
   commands.add(
     { id: "shader.scan", title: "Quét vật liệu shader", group, run: () => scan() },
-    { id: "shader.releaseAll", title: "Trả mọi uniform cho game", group, run: () => release() },
+    {
+      id: "shader.releaseAll",
+      title: "Trả mọi uniform cho game",
+      group,
+      // At once, with "Hoàn tác" for 8 s in the message (plan section 6).
+      run() {
+        const e = releaseAll();
+        if (e) toast("Đã trả mọi uniform cho game", { action: { label: "Hoàn tác", run: () => history.take(e) } });
+        return !!e;
+      },
+    },
     {
       id: "shader.savePreset",
       title: "Lưu preset",
@@ -191,18 +277,9 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       group,
       // At once, with "Hoàn tác" for 8 s in the message (plan section 6: deletes that can be taken back ask nothing).
       run(name) {
-        const p = store()[String(name)];
-        if (!p) return false;
-        remove(String(name));
-        toast(`Đã xóa preset "${name}"`, {
-          action: {
-            label: "Hoàn tác",
-            run: () => {
-              localStorage.setItem(STORE, JSON.stringify({ ...store(), [String(name)]: p }));
-              draw();
-            },
-          },
-        });
+        const e = drop(String(name));
+        if (!e) return false;
+        toast(`Đã xóa preset "${name}"`, { action: { label: "Hoàn tác", run: () => history.take(e) } });
         return true;
       },
     },
@@ -236,6 +313,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
   function draw() {
     const was = pick.value;
     pick.replaceChildren(...entries.map((e) => new Option(`${e.visible ? "● " : "○ "}${e.key} (${e.objects})`, e.key)));
+    pick.disabled = !entries.length;
     if (entries.some((e) => e.key === was)) pick.value = was;
     else {
       // Open on the first one an effect's life can be scrubbed on.
@@ -271,42 +349,47 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       m = find(key);
     if (!m) return;
     const h0 = held.get(m);
+    const reset = (name: string) => ({ label: "Trả uniform này cho game", cmd: "shader.release", args: { key, name } });
     for (const u of uniforms(key)) {
-      if (u.kind === "vector") continue;
-      const out = h("output");
-      let input: HTMLInputElement;
+      const v = h0?.get(u.name) ?? u.value;
+      let row: HTMLElement;
       if (u.kind === "color") {
-        input = h("input", { type: "color", "aria-label": u.name, value: String(h0?.get(u.name) ?? u.value), on: { input: () => hold(key, u.name, input.value) } });
+        row = colorField({ label: u.name, class: "ui-numfield lab-field", value: String(v), reset: reset(u.name), onInput: (x) => hold(key, u.name, x), onCommit: history.seal }).root;
+      } else if (u.kind === "vector") {
+        row = numbersField({ label: u.name, class: "ui-numfield lab-field", value: v as number[], reset: reset(u.name), onInput: (x) => (hold(key, u.name, x), history.seal()) }).root;
       } else {
-        const v = +(h0?.get(u.name) ?? u.value);
+        const n = +v;
         // uProgress is the shared 0..1 life of an effect; other numbers get room either side of where they are.
-        const top = /progress/i.test(u.name) ? 1 : Math.max(1, Math.abs(v) * 2);
-        out.textContent = v.toFixed(3);
-        input = slider({
+        const top = /progress/i.test(u.name) ? 1 : Math.max(1, Math.abs(n) * 2);
+        row = numberField({
           label: u.name,
-          look: "native",
-          min: /progress/i.test(u.name) || v >= 0 ? 0 : -top,
+          class: "ui-numfield lab-field",
+          min: /progress/i.test(u.name) || n >= 0 ? 0 : -top,
           max: top,
           step: top / 200,
-          value: v,
-          onInput: (x) => {
-            hold(key, u.name, x);
-            out.textContent = x.toFixed(3);
-          },
+          value: n,
+          // A typed number is kept as typed, past the slider's ends too.
+          clamp: false,
+          reset: reset(u.name),
+          onInput: (x) => hold(key, u.name, x),
+          onCommit: history.seal,
         }).root;
       }
-      const title = "Trả uniform này cho game";
-      const row = h(
-        "div",
-        { class: "lab-row" },
-        h("label", { title: u.name }, u.name),
-        input,
-        out,
-        button({ variant: "bare", cmd: "shader.release", args: { key, name: u.name }, label: `${u.name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
-      );
+      row.dataset.uniform = u.name;
       list.append(row);
     }
   }
 
-  return { scan, uniforms, hold, value, save, load, remove, release, presets: () => Object.keys(store()), held: () => held.size };
+  return {
+    scan,
+    uniforms,
+    hold,
+    value,
+    save,
+    load,
+    remove: (name: string) => void drop(name),
+    release: () => void releaseAll(),
+    presets: () => Object.keys(store()),
+    held: () => held.size,
+  };
 }
