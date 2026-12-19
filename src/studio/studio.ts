@@ -36,6 +36,7 @@ import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { h } from "./ui/dom";
+import { computed, signal } from "./ui/store";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -334,6 +335,12 @@ export function mount(host: StudioHost) {
   drawers.append(tabs, body);
   const panes = new Map<string, HTMLElement>();
   let open = "";
+  // What is on screen, for the Lab tools' store effects (Studio v2 L3b): "tab:<drawer>" or "dock:<Lab section>".
+  const opened = signal("");
+  const seen = () => opened.set(open === "Lab" ? "dock:" + dockOn : open ? "tab:" + open : "");
+  const shownSection = (name: string) => computed(() => opened() === "dock:" + name);
+  // The subject on stage, as the rig and the comparison read it.
+  const onStage = signal("");
   function pane(name: string) {
     const t = h("button", null, name),
       p = h("section");
@@ -352,6 +359,7 @@ export function mount(host: StudioHost) {
     for (const [n, p] of panes) p.hidden = n !== name;
     for (const t of tabs.children) (t as HTMLElement).classList.toggle("on", (t as HTMLElement).dataset.tab === name);
     body.hidden = !name;
+    seen();
   }
   const move = (p: HTMLElement, ids: string[]) => {
     for (const id of ids) {
@@ -440,14 +448,15 @@ export function mount(host: StudioHost) {
       dockOn = name;
       for (const n of labTabs.children) (n as HTMLElement).classList.toggle("on", n === b);
       for (const n of lab.querySelectorAll<HTMLElement>(":scope > .lab-section")) n.hidden = n !== s;
+      seen();
     });
     bind(b, "ui.show", "dock:" + name);
     labTabs.append(b);
     lab.append(s);
     return s;
   }
-  const perf = studioPerf(host.scene, labSection("Hiệu năng"));
-  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`);
+  const perf = studioPerf(host.scene, labSection("Hiệu năng"), shownSection("Hiệu năng"));
+  const rig = studioRig(host.scene, labSection("Rig"), () => subject.at, () => `${item.id}|${host.active()}`, shownSection("Rig"), onStage);
   const motion = studioMotion(host.scene, labSection("Chuyển động"), {
     pos: host.pos,
     now: () => nowOf(),
@@ -761,7 +770,7 @@ export function mount(host: StudioHost) {
     const b = await one();
     return { id, frames, runs: replay.compare(a.frame, b.frame), still: [a.still, b.still] };
   }
-  const compare = studioCompare(labSection("So sánh"), replay, {
+  const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), onStage, replay, {
     entries: () => fxOf().filter((f) => f.id !== "hand").map((f) => ({ id: f.id, name: f.name })),
     item: () => item.id,
     run: (id) => {
@@ -856,6 +865,7 @@ export function mount(host: StudioHost) {
     groundButton.hidden = stage.arena !== "neutral-grid";
     groundButton.setAttribute("aria-pressed", String(stage.book.groundOf === "dark"));
     root.dataset.studioItem = item.id;
+    onStage.set(`${item.id}|${host.active()}`);
     root.dataset.studioShot = cam.shot;
     notes?.refresh();
     marks();

@@ -6,6 +6,7 @@ import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
+import { effect, type Read } from "./ui/store";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
@@ -62,7 +63,8 @@ async function get(key: string): Promise<Baseline | undefined> {
   return b;
 }
 
-export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHost) {
+/** `shown`: the drawer section is on screen; `stage`: the item on stage changed (src/studio/studio.ts). */
+export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Read<string>, replay: Replay, host: CompareHost) {
   const head = h("div", { class: "chips" });
   const pick = h("select");
   const status = h("p", { class: "st-soon" });
@@ -168,10 +170,12 @@ export function studioCompare(pane: HTMLElement, replay: Replay, host: CompareHo
     }
     return { width: a.width, height: a.height, data: out };
   }
-  // The item's entries, while the section shows.
-  setInterval(() => {
-    if (pane.checkVisibility()) entries();
-  }, 500);
+  // The item's entries, when the section opens or the item changes while it shows (a store effect, no polling).
+  effect(() => {
+    if (!shown()) return;
+    stage();
+    entries();
+  });
 
   return { save, against, twice, steps: STEPS };
 }

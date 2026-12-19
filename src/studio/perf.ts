@@ -5,6 +5,7 @@ import * as T from "three";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { signal, text, type Read } from "./ui/store";
 import { button } from "./ui/button";
 
 /** One frame of the main scene pass. */
@@ -33,12 +34,14 @@ export interface Cost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-export function studioPerf(scene: T.Scene, pane: HTMLElement) {
+/** `shown`: the drawer section is on screen (src/studio/studio.ts); the live numbers are worked out only then. */
+export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
   // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
   let watched: { renderer: T.WebGLRenderer | null } | null = null;
-  let last = 0;
+  let last = 0,
+    liveAt = 0;
   const recent: Sample[] = [];
   // The move being measured.
   let run: { label: string; started: number; samples: Sample[]; programs: number; geometries: number; textures: number; done: () => boolean; quiet: number; resolve: (c: Cost) => void } | null = null;
@@ -66,6 +69,13 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
     recent.push(s);
     if (recent.length > 240) recent.shift();
     if (run) step(s);
+    // Live numbers four times a second, and only for an open drawer: numbers into signals, and the store writes
+    // the seven fixed text nodes at most once a frame, only those whose string changed (rule R2).
+    if (now - liveAt >= 250 && shown.peek()) {
+      liveAt = now;
+      const l = live();
+      for (const [k, sig] of meters) sig.set(l[k]);
+    }
   }
   /** Measure the frames of another scene, a room's, drawn by its own renderer; returns the undo. */
   function watch(room: T.Scene) {
@@ -152,6 +162,24 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
   const table = h("table", { class: "lab-table" });
   const foot = h("p", { class: "st-soon" }, "Bấm một chiêu ở ngăn VFX: số đo của nó hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
   pane.append(head, now, h("div", { class: "lab-scroll" }, table), foot);
+  // The seven live numbers: fixed nodes, each a text effect on its own signal.
+  const meters = (
+    [
+      ["fps", "FPS"],
+      ["p95", "ms p95"],
+      ["calls", "Lệnh vẽ"],
+      ["triangles", "Tam giác"],
+      ["programs", "Shader"],
+      ["geometries", "Hình học"],
+      ["textures", "Texture"],
+    ] as const
+  ).map(([k, label]) => {
+    const sig = signal(0),
+      dd = h("dd", null, "—");
+    now.append(h("dt", null, label), dd);
+    text(dd.firstChild as Text, () => (k === "triangles" ? sig().toLocaleString("vi") : sig()));
+    return [k, sig] as const;
+  });
   /** A button in the drawer's head, as a command (Studio v2 L1). */
   const add = (id: string, text: string, title: string, act: () => void) => {
     commands.add({ id, title, group: "Hiệu năng", run: act });
@@ -175,28 +203,6 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement) {
       tr.title = `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${c.calls.mean}`;
     }
   }
-  let shown = "";
-  // Live numbers four times a second, and only into an open drawer (DOM writes cost the HUD, docs/architecture.md).
-  setInterval(() => {
-    if (!pane.checkVisibility()) return;
-    const l = live();
-    const text = `${l.fps}|${l.p95}|${l.calls}|${l.triangles}|${l.programs}|${l.geometries}|${l.textures}`;
-    if (text === shown) return;
-    shown = text;
-    now.replaceChildren();
-    for (const [k, v] of [
-      ["FPS", l.fps],
-      ["ms p95", l.p95],
-      ["Lệnh vẽ", l.calls],
-      ["Tam giác", l.triangles.toLocaleString("vi")],
-      ["Shader", l.programs],
-      ["Hình học", l.geometries],
-      ["Texture", l.textures],
-    ]) {
-      now.append(h("dt", null, String(k)), h("dd", null, String(v)));
-    }
-  }, 250);
-
   return {
     begin,
     live,

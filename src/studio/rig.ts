@@ -9,6 +9,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
+import { effect, type Read } from "./ui/store";
 import { icon } from "./ui/icons";
 
 interface Skin {
@@ -60,7 +61,8 @@ void main() {
   gl_FragColor = vec4(uMode > 0.5 ? vSeg : heat, 1.0);
 }`;
 
-export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string) {
+/** `shown`: the drawer section is on screen; `stage`: the subject on stage changed (src/studio/studio.ts). */
+export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>) {
   let skins: Skin[] = [];
   let seenKey = "";
   const helpers: T.Object3D[] = [];
@@ -327,10 +329,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       shapes.append(d);
     }
   }
-  // The subject changed while the drawer is open: read its rig again.
-  setInterval(() => {
-    if (pane.checkVisibility()) refresh();
-  }, 500);
+  // The subject changed while the drawer is open, or the drawer opened: read its rig again (a store effect, no polling).
+  effect(() => {
+    if (!shown()) return;
+    stage();
+    refresh();
+  });
 
   return {
     info: () => (refresh(), info()),
@@ -362,7 +366,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       setWeight(false);
       held.clear();
       seenKey = "";
-      if (pane.checkVisibility()) refresh();
+      if (shown.peek()) refresh();
     },
   };
 }
