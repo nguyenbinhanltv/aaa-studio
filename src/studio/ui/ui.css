@@ -226,6 +226,81 @@
   line-height: 1.25rem;
   color: var(--destructive);
 }
+/* Studio v2 L6: an inspector row (src/studio/ui/field.ts numberField, colorField, selectField): label, control,
+   number box or value, unit, reset. 12 px text, controls 24 px high, targets 24 x 24. */
+.ui-numfield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 2px 0;
+  font-size: 12px;
+}
+.ui-numfield > .ui-label {
+  flex: 0 0 38%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-numfield > input[type="range"] {
+  flex: 1;
+  min-width: 48px;
+}
+.ui-numfield > .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+.ui-numfield > .ui-select .ui-select-el {
+  width: 100%;
+  min-width: 0;
+}
+.ui-number {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ui-numbers {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-numbers > .ui-number {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 40px;
+}
+.ui-unit,
+.ui-hex {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.ui-color {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--input);
+  border-radius: var(--ui-radius-sm);
+  background: none;
+}
+.ui-numfield > .ui-hex {
+  flex: 1;
+}
+.ui-reset {
+  flex: 0 0 24px;
+  min-width: 24px;
+  min-height: 24px;
+}
 
 /* ---- Select (native, shadcn trigger look) */
 .ui-select {

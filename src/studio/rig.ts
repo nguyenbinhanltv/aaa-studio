@@ -5,12 +5,15 @@
 // has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
 // links no shader program.
 // Plan: STUDIO_PLAN.md, loop 3; STUDIO_PLAN_V2.md A2 (modes, gaze, blendshape groups, the warm compile).
+// Studio v2 L6: a blendshape row is a src/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
+// through the history (src/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
 import * as T from "three";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
-import { slider } from "./ui/slider";
+import { numberField, selectField } from "./ui/field";
+import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
 import { icon } from "./ui/icons";
 import type { CharacterEntry } from "./characters/registry";
@@ -125,6 +128,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const bodies = new Map<T.Object3D, boolean>();
   // mesh -> blendshape index -> value held over the game's.
   const held = new Map<T.Mesh, Map<number, number>>();
+  // mesh -> blendshape index -> its value before it was first held.
+  const orig = new Map<T.Mesh, Map<number, number>>();
+  // The rows on the list, by "mesh|shape", for an undo to show its value.
+  const rows = new Map<string, ReturnType<typeof numberField>>();
 
   // The renderer, camera and target of the last frame (for the compile and the gaze handle).
   let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
@@ -446,15 +453,38 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return ready;
   }
 
-  /** Hold one blendshape of one mesh at `value` over the game's; null lets the game drive it again. */
+  /** Hold or let go of one blendshape, with no history (the history's undo and redo come here). */
+  function set(m: T.Mesh, i: number, value: number | null) {
+    let h = held.get(m),
+      o = orig.get(m);
+    if (value === null) {
+      if (h?.has(i) && m.morphTargetInfluences && o?.has(i)) m.morphTargetInfluences[i] = o.get(i)!;
+      h?.delete(i);
+      o?.delete(i);
+    } else {
+      if (!h) held.set(m, (h = new Map()));
+      if (!o) orig.set(m, (o = new Map()));
+      if (!o.has(i)) o.set(i, m.morphTargetInfluences?.[i] ?? 0);
+      h.set(i, value);
+      if (m.morphTargetInfluences) m.morphTargetInfluences[i] = value;
+    }
+  }
+  /** Hold one blendshape of one mesh at `value` over the game's; null lets the game drive it again. One entry of the
+   *  history per blendshape while its slider is dragged. */
   function hold(mesh: string, shape: string, value: number | null) {
     const m = skins.find((s) => s.mesh.name === mesh)?.mesh;
     const i = m?.morphTargetDictionary?.[shape];
     if (!m || i === undefined) return false;
-    let h = held.get(m);
-    if (!h) held.set(m, (h = new Map()));
-    if (value === null) h.delete(i);
-    else h.set(i, value);
+    const was = held.get(m)?.get(i) ?? null;
+    if (was === value) return true;
+    set(m, i, value);
+    const show = () => rows.get(`${mesh}|${shape}`)?.set(m.morphTargetInfluences?.[i] ?? 0);
+    history.push({
+      label: `Blendshape ${shape}`,
+      mergeKey: `rig:${mesh}:${shape}`,
+      undo: () => (set(m, i, was), show()),
+      redo: () => (set(m, i, value), show()),
+    });
     return true;
   }
   const before = scene.onBeforeRender;
@@ -471,8 +501,9 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const head0 = h("div", { class: "chips" });
   const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
   const summary = h("dl", { class: "lab-now" });
-  const boneSelect = h("select", { title: "Xương xem trọng số", on: { change: () => pickBone(boneSelect.value) } });
-  const weightRow = h("div", { class: "lab-row lab-body" }, h("label", null, "Xương"), boneSelect);
+  const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
+  const boneSelect = boneField.select;
+  const weightRow = boneField.root;
   const gazeText = document.createTextNode(""),
     gameText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText), h("p", { class: "rig-game" }, gameText));
@@ -526,9 +557,11 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       title: "Trả một blendshape cho game",
       group: "Rig",
       run(a) {
-        const { mesh, name, out } = a as { mesh: string; name: string; out?: HTMLElement };
+        const { mesh, name } = a as { mesh: string; name: string };
         hold(mesh, name, null);
-        if (out?.firstChild) (out.firstChild as Text).data = "game";
+        const m = skins.find((s) => s.mesh.name === mesh)?.mesh,
+          i = m?.morphTargetDictionary?.[name];
+        if (m && i !== undefined) rows.get(`${mesh}|${name}`)?.set(m.morphTargetInfluences?.[i] ?? 0);
       },
     },
   );
@@ -570,6 +603,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     weightRow.hidden = mode !== "weight";
     gazeRow.hidden = !gazeOn;
     shapes.replaceChildren();
+    rows.clear();
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
@@ -580,33 +614,22 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
         if (!mine.length) continue;
         d.append(h("p", { class: "rig-group", data: { group } }, `${group} (${mine.length})`));
         for (const [name, i] of mine) {
-          const value = document.createTextNode((mesh.morphTargetInfluences?.[i] ?? 0).toFixed(2));
-          const out = h("output", null, value);
-          const input = slider({
+          // No element is added or taken out while a slider is dragged: the number box's value changes, nothing else.
+          const row = numberField({
             label: name,
-            look: "native",
+            class: "ui-numfield lab-field",
             min: 0,
             max: 1,
             step: 0.01,
             value: mesh.morphTargetInfluences?.[i] ?? 0,
             attrs: { data: { shape: name } },
-            onInput: (v) => {
-              hold(mesh.name, name, v);
-              // A text node's data: no element added or taken out while a slider is dragged.
-              value.data = v.toFixed(2);
-            },
+            reset: { label: "Trả blendshape này cho game", cmd: "rig.release", args: { mesh: mesh.name, name } },
+            onInput: (v) => hold(mesh.name, name, v),
+            onCommit: history.seal,
           });
-          const title = "Trả blendshape này cho game";
-          d.append(
-            h(
-              "div",
-              { class: "lab-row" },
-              h("label", { title: name }, name),
-              input.root,
-              out,
-              button({ variant: "bare", cmd: "rig.release", args: { mesh: mesh.name, name, out }, label: `${name}: ${title}`, attrs: { title } }, icon("rotateCcw")),
-            ),
-          );
+          row.root.dataset.mesh = mesh.name;
+          rows.set(`${mesh.name}|${name}`, row);
+          d.append(row.root);
         }
       }
       shapes.append(d);
@@ -671,6 +694,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       setGaze(false);
       setMode("base");
       held.clear();
+      orig.clear();
       seenKey = "";
       if (shown.peek()) refresh();
     },
