@@ -1,0 +1,36 @@
+// node tools/hiyuki-iai/capture.mjs <job.json>
+import {chromium} from 'playwright-core'
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+const out='work/hiyuki-katana/face-p1'
+const jobs=JSON.parse(readFileSync(process.argv[2],'utf8'))
+const base='http://127.0.0.1:14241/'
+let browser
+try {
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
+  const page=await browser.newPage()
+  page.on('pageerror',e=>console.error(e.message))
+  page.on('console',m=>{if (m.type()==='error'||process.env.DEBUG_FACE) console.log(m.text())})
+  // Serve just the review modules and local GLBs from memory, with no listening server.
+  await page.route('**/*', route=>{
+    const url=new URL(route.request().url())
+    if(url.pathname==='/portrait.html')return route.fulfill({contentType:'text/html',body:`<html><head><link rel="icon" href="data:,">
+      <script type="importmap">{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script>
+      </head><body></body></html>`})
+    const path=url.pathname
+    if(path.startsWith('/assets/hiyuki/'))return route.fulfill({path:'public'+path,contentType:'model/gltf-binary'})
+    if(path.startsWith('/tools/hiyuki-iai/'))return route.fulfill({path:path.slice(1),contentType:'text/javascript'})
+    if(path.startsWith('/build/')||path.startsWith('/examples/jsm/'))return route.fulfill({path:'node_modules/three'+path,contentType:'text/javascript'})
+    return route.abort()
+  })
+  await page.goto(base+'portrait.html')
+  await page.evaluate(async([w,h])=>{window.take = await (await import('/tools/hiyuki-iai/portrait.mjs')).setup(w,h)},jobs.size)
+  for(const {folder,frames} of jobs.shots){
+    mkdirSync(join(out,folder),{recursive:true})
+    for(const [i,shot] of frames.entries()){
+      const data=await page.evaluate(opts=>window.take(opts),shot)
+      writeFileSync(join(out,folder,String(i).padStart(4,'0')+'.png'),Buffer.from(data,'base64'))
+    }
+    console.log('captured',folder,frames.length)
+  }
+}finally{await browser?.close()}

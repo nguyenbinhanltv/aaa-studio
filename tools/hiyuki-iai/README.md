@@ -1,0 +1,19 @@
+# HIYUKI · P1 · Iai portrait review
+
+This standalone review reads the existing action and 26 facial controls from `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`). It does not edit the model, action, live Studio, or production build. The stage capture injects the proposed layer only into a temporary muted browser context. The portrait camera follows the eye midpoint and uses its own lighting, background and inner lip shading. The eye rotation layer assumes the two static eye tracks of this action.
+
+Run from the repository root with Chrome, Node, FFmpeg and the local voice take available. The two audio commands only need to run if the approved 48 kHz mix is missing. All previews go to `work/hiyuki-katana/face-p1/out`. The contact sheets use the Segoe UI font on Windows.
+
+```powershell
+node tools/audio/hiyuki-katana.mjs
+node tools/voice/aivis/mix-hiyuki.mjs
+node tools/hiyuki-iai/shots.mjs
+node tools/hiyuki-iai/capture.mjs work/hiyuki-katana/face-p1/close.json
+node tools/hiyuki-iai/capture.mjs work/hiyuki-katana/face-p1/audit.json
+node tools/hiyuki-iai/stage.mjs
+node tools/hiyuki-iai/export.mjs
+```
+
+The portrait samples f108 through f159.5 (30 Hz units) at 60 fps, once from the front and once at three-quarter view. It replays the same audio excerpt. The full action uses the original timeline, including one line at f128. The quarter-speed video is silent. The reverse-order test compares 18 paired PNGs byte for byte.
+
+The lip curves are manually keyed. The take's query stores zeros for per-phoneme duration. Use the actual vowel changes in this take to retime any new performance. At 1×, voice starts at f128 and fades by f141. The camera and cavity light treatment belong only to the close-up preview.
