@@ -14,10 +14,11 @@ html.studio-backdrop.studio-dark #studio {
   --line: #ffffff2e;
   --glass: #0d1320b8;
 }
-html.studio-backdrop.studio-dark #hud {
+html.studio-backdrop.studio-dark #hud,
+html.studio-backdrop.studio-dark aside {
   color: #f4f6fb;
 }
-html.studio-backdrop.studio-dark #hud aside button {
+html.studio-backdrop.studio-dark aside button {
   background: #0d1320b8;
   border-color: #ffffff2e;
 }

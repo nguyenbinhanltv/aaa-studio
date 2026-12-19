@@ -1,7 +1,6 @@
 /* Character studio shell (/studio). Light, quiet chrome around the stage. */
 html.studio-shell #panel,
-html.studio-shell #notice,
-html.studio-shell #hud > footer {
+html.studio-shell #notice {
   display: none !important;
 }
 /* On the bare stage the fight's HUD has nothing to say. */
@@ -10,11 +9,12 @@ html.studio-backdrop
   > :is(#target, #lock, #roster, #player, #abilities, #bars, #title, #victory) {
   display: none !important;
 }
-html.studio-backdrop #hud {
+html.studio-backdrop #hud,
+html.studio-backdrop aside {
   text-shadow: none;
   color: #1d2230;
 }
-html.studio-backdrop #hud aside button {
+html.studio-backdrop aside button {
   background: #ffffffb8;
   border-color: #1d223040;
 }
