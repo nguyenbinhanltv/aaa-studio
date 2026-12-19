@@ -40,6 +40,9 @@ function slice(full: T.AnimationClip, { name, start, end }: Part) {
 function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: number, top: number) {
   // The export omits the random UUID. Three caches actions by UUID on the shared mixer.
   const full = T.AnimationClip.parse({ ...data.clip, uuid: T.MathUtils.generateUUID() });
+  // The last GLB key is float32. Use the exact frame count for both LoopOnce and
+  // the timeline, otherwise Jade clamps just short of its end and never restarts.
+  full.duration = data.parts[0].end / FPS;
   const fx = create(data.arc.map((pair) => pair.map((xyz) => new T.Vector3().fromArray(xyz))));
   fx.root.name = full.name + "_fx";
   // Only this move gets a low-key stage. The neutral Studio floor washes out additive trails.
