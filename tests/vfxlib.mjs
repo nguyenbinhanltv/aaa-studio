@@ -1,5 +1,5 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2): still byte for byte the sealed library, each with its type
-// file, and what can run without a browser still does. No browser, no server.
+// The library modules moved into src/vfxlib/ (Studio v2 V2, V7): still byte for byte the sealed library, each with its
+// type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
 const TAG = 'vfx-library-frozen'
 const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx']
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives']
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
 
 // ---- Byte for byte the sealed library, with a type file each
@@ -102,7 +102,42 @@ const post = cinematic()
 const target = { width: 2, height: 1, texture: null }
 assert.throws(() => post.render({ getRenderTarget: () => target }, target, 0, -1, new T.Vector2()), /feedback/, 'the final pass reads its own target')
 post.dispose()
+
+// ---- Lục thức (V7): 14 spells in six families; a cast is a pure function of its seconds
+const { packs, spells, cast } = await load('arts')
+assert.equal(packs.length, 6, 'six families')
+assert.equal(Object.keys(spells).length, 14, '14 spells')
+for (const [id, [name, color, contact, duration, initial]] of Object.entries(spells)) {
+  assert(typeof name === 'string' && Number.isInteger(color), id)
+  assert(0 < initial && initial < duration && 0 < contact && contact < duration, id + ': its moments are out of order')
+  const c = cast(id, tex)
+  assert.equal(c.contact, contact)
+  assert.equal(c.duration, duration)
+  assert(!c.group.visible, id + ' shows before its first seek')
+  // Idle, end and a cancel before the contact show nothing (the lab's "exit" check).
+  for (const [t, state] of [[0, {}], [duration, {}], [contact, { cancelAt: contact * 0.72 }]]) {
+    assert.equal(c.seek(t, state), 0)
+    assert(!c.group.visible, `${id} shows at ${t} s ${JSON.stringify(state)}`)
+  }
+  // The same seconds give the same pose, whatever was shown in between.
+  const pose = () => { const m = []; c.group.traverse((o) => { o.updateMatrix(); m.push(...o.matrix.elements, +o.visible); if (o.isInstancedMesh) m.push(...o.instanceMatrix.array) }); return m }
+  const push = c.seek(initial, { confirmed: true })
+  const first = pose()
+  c.seek(contact + 0.04, { confirmed: true })
+  const struck = pose()
+  c.seek(contact + 0.04, { confirmed: false })
+  assert.notDeepEqual(pose(), struck, id + ': a confirmed hit poses like a miss')
+  assert.equal(c.seek(initial, { confirmed: true }), push)
+  assert.deepEqual(pose(), first, id + ': the designed pose differs the second time')
+  assert(c.group.visible)
+  // Only the two finishers direct the camera.
+  assert.equal(push > 0, id === 'dawn' || id === 'fall', id + ': camera weight ' + push)
+  c.dispose()
+  assert.throws(() => c.seek(initial), /Invalid cast seek/)
+}
+assert.throws(() => cast('cut', tex).seek(NaN), /Invalid cast seek/)
 tex.dispose()
 
-// duel.mjs and eclipse-fx.mjs draw canvas textures: they need a browser (tests/studio-vfx.mjs, part room).
+// duel.mjs and eclipse-fx.mjs draw canvas textures: they need a browser (tests/studio-vfx.mjs, part room). The rooms
+// of V7 are checked there too, one part each.
 console.log('vfxlib passed')

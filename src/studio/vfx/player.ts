@@ -197,6 +197,7 @@ export function studioVfx(host: VfxHost) {
       const row = h("label", { class: "vx-layer" }),
         box = h("input");
       row.dataset.layer = l.id;
+      if (l.hint) row.title = l.hint;
       box.type = "checkbox";
       box.checked = l.on;
       box.dataset.cmd = "vfx.layer";
@@ -260,7 +261,8 @@ export function studioVfx(host: VfxHost) {
     active = s;
     time = 0;
     shown = -1;
-    state0.cancelAt = Math.min(state0.cancelAt || Math.floor(s.frames / 3), s.frames - 1);
+    // A source with its own cancel moment (a library spell) brings it; the others keep the player's.
+    state0.cancelAt = s.cancelAt ?? Math.min(state0.cancelAt || Math.floor(s.frames / 3), s.frames - 1);
     draw(0);
     host.timeline()?.pick(s.id);
     drawHead();
@@ -331,6 +333,7 @@ export function studioVfx(host: VfxHost) {
     activate,
     current: () => active,
     clock: { frame: () => Math.max(0, shown), playing: () => roomRate > 0 },
+    seek: (frame) => void seek(frame),
     refresh: drawHead,
   });
   /** Where the player is: the source, its frame, outcome and layers, and the room with its own state. */
@@ -540,6 +543,8 @@ export function studioVfx(host: VfxHost) {
       room: () => (shell.room ? { id: shell.room.id, state: shell.room.state?.() ?? null } : null),
       /** Shader programs the room's renderer has linked. */
       roomPrograms: () => shell.gl()?.info.programs?.length ?? 0,
+      /** The room closed last and what its renderer still held then (geometries, textures): 0 and 0 when it cleaned up. */
+      left: () => shell.left(),
       /** The room canvas's pixels now: a hash, mean and near-white share of display values, and the GL error. */
       probe,
       /** The picture on screen against an image (a note's shot), both at 320x180. */

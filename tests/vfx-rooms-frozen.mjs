@@ -1,0 +1,145 @@
+// A library room in the Studio against the lab it replaces (STUDIO_PLAN_V2.md loop V7, "Rủi ro": a pass written for
+// the lab's composer may read tDiffuse in another colour space). The lab page is built from git tag vfx-library-frozen
+// with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
+// drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
+// sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts (default all)
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts)'
+const outDir = buildDir(USAGE, true)
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const TAG = 'vfx-library-frozen'
+const OLD = '.agents/skills/aaa-combat-vfx/assets/library'
+const git = (...a) => execFileSync('git', a, { cwd: root, maxBuffer: 1 << 28 })
+
+// ---- The sealed labs: the library's top-level files as they were at the tag, next to the project's node_modules.
+const frozen = path.join(fs.realpathSync(path.join(root, 'work')), 'vfx-frozen')
+fs.rmSync(frozen, { recursive: true, force: true })
+fs.mkdirSync(frozen, { recursive: true })
+for (const line of git('ls-tree', TAG, OLD + '/').toString().split('\n')) {
+  const m = /^\d+ blob \w+\t(.+)$/.exec(line)
+  if (m) fs.writeFileSync(path.join(frozen, path.basename(m[1])), git('show', `${TAG}:${m[1]}`))
+}
+const { bundle } = await import(pathToFileURL(path.join(frozen, 'build.mjs')).href)
+
+// ---- What to compare. `lab` runs in the lab page and returns its canvas; `room` runs in the Studio with the room
+// open and returns nothing: the harness then reads canvas.vx-view. Both run in one task, so the lab's canvas (no
+// preserved drawing buffer) still holds the frame when it is read.
+const arts = (family, id, seconds, mode, glow = true) => ({
+  name: `${id} ${seconds} s ${mode}${glow ? '' : ' no glow'}`,
+  lab: [({ family, id, seconds, mode, glow }) => {
+    const $ = (s) => document.querySelector(s)
+    document.querySelectorAll('aside button')[family].click()
+    document.getElementById(id).click()
+    $('#mode').value = mode
+    $('#bloom').checked = glow
+    $('#time').value = seconds
+    $('#time').dispatchEvent(new Event('input'))
+    return $('canvas')
+  }, { family, id, seconds, mode, glow }],
+  room: [async ({ id, seconds, mode, glow }) => {
+    const x = window.__studio.vfx
+    await x.pick('lib:arts:' + id)
+    window.__studio.tl.stop(true)
+    x.setLayer('glow', glow)
+    x.outcome(mode)
+    x.seek(seconds * 60)
+  }, { id, seconds, mode, glow }],
+})
+const ROOMS = {
+  arts: {
+    // The lab's canvas fills the page.
+    viewport: { width: 960, height: 540 },
+    shots: [arts(0, 'cut', 0.76, 'hit'), arts(1, 'crown', 1.7, 'hit'), arts(2, 'fan', 1.28, 'miss'), arts(3, 'ice', 1.34, 'hit', false), arts(4, 'void', 1.26, 'hit'), arts(4, 'rift', 1.03, 'hit'), arts(5, 'dawn', 2.28, 'hit'), arts(5, 'fall', 2.69, 'hit')],
+  },
+}
+const want = process.argv.slice(3).filter((r) => r in ROOMS)
+const rooms = want.length ? want : Object.keys(ROOMS)
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14246 } })
+const browser = await launch()
+const errors = []
+const report = {}
+let failed = 0
+try {
+  const studio = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  studio.on('pageerror', (e) => errors.push('studio ' + e.message))
+  await studio.goto(server.resolvedUrls.local[0] + 'studio?item=rin')
+  await studio.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await studio.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+  for (const id of rooms) {
+    const { viewport, shots, size } = ROOMS[id]
+    const lab = await browser.newPage({ viewport, offline: true })
+    lab.on('pageerror', (e) => errors.push(id + ' lab ' + e.message))
+    lab.on('console', (m) => { if (m.type() === 'error') errors.push(id + ' lab ' + m.text()) })
+    await lab.setContent(await bundle(id))
+    if (size) await lab.evaluate(...size)
+    await studio.evaluate((id) => window.__studio.vfx.open(id), id)
+    report[id] = []
+    for (const shot of shots) {
+      const theirs = await lab.evaluate(async ([fn, arg]) => {
+        const c = await new Function('return (' + fn + ')')()(arg)
+        return { url: c.toDataURL(), width: c.width, height: c.height, css: [c.clientWidth, c.clientHeight] }
+      }, [shot.lab[0].toString(), shot.lab[1]])
+      // The room's cell takes the lab's drawing buffer size in CSS pixels (the page runs at a pixel ratio of 1).
+      const ours = await studio.evaluate(async ([fn, arg, w, h]) => {
+        const c = document.querySelector('canvas.vx-view')
+        Object.assign(c.parentElement.style, { width: w + 'px', height: h + 'px' })
+        await new Function('return (' + fn + ')')()(arg)
+        return { url: c.toDataURL(), width: c.width, height: c.height, gl: window.__studio.vfx.probe().glError }
+      }, [shot.room[0].toString(), shot.room[1], theirs.width, theirs.height])
+      const d = await studio.evaluate(async ([a, b]) => {
+        const load = async (u) => {
+          const i = new Image()
+          i.src = u
+          await i.decode()
+          const c = new OffscreenCanvas(i.naturalWidth, i.naturalHeight), g = c.getContext('2d')
+          g.drawImage(i, 0, 0)
+          return g.getImageData(0, 0, c.width, c.height).data
+        }
+        const A = await load(a), B = await load(b)
+        let differ = 0, over = 0, max = 0, lit = 0
+        for (let i = 0; i < A.length; i += 4) {
+          const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]))
+          differ += +(d > 0)
+          over += +(d > 2)
+          max = Math.max(max, d)
+          lit += +(Math.max(A[i], A[i + 1], A[i + 2]) > 64)
+        }
+        return { differ, over, max, lit }
+      }, [theirs.url, ours.url])
+      const same = theirs.width === ours.width && theirs.height === ours.height
+      const row = { shot: shot.name, size: `${theirs.width}x${theirs.height}`, ...d }
+      report[id].push(row)
+      const ok = same && ours.gl === 0 && d.over === 0 && d.lit > 500
+      if (!ok) failed++
+      console.log(id.padEnd(8), shot.name.padEnd(28), row.size, same ? '' : `ROOM ${ours.width}x${ours.height}`, `differ ${d.differ} (>2: ${d.over}, max ${d.max}) lit ${d.lit}`, ok ? 'same' : 'DIFFERENT')
+      if (process.env.FROZEN_OUT) {
+        fs.mkdirSync(process.env.FROZEN_OUT, { recursive: true })
+        const file = (who) => path.join(process.env.FROZEN_OUT, `${id}-${shot.name.replace(/[^\w.]+/g, '-')}-${who}.png`)
+        fs.writeFileSync(file('lab'), Buffer.from(theirs.url.split(',')[1], 'base64'))
+        fs.writeFileSync(file('room'), Buffer.from(ours.url.split(',')[1], 'base64'))
+      }
+    }
+    await lab.close()
+  }
+  await studio.evaluate(() => window.__studio.vfx.close())
+  await studio.close()
+  assert.deepEqual(errors, [], 'page errors')
+  assert.equal(failed, 0, failed + ' pictures differ from the sealed lab')
+  console.log('vfx-rooms-frozen passed', JSON.stringify(report))
+} catch (e) {
+  console.error('FAILED', e.message)
+  if (errors.length) console.error(errors.join('\n'))
+  process.exitCode = 1
+} finally {
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}

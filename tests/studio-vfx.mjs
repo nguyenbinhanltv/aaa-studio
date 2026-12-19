@@ -1,6 +1,7 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
-// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor load (default all)
+// renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
+// each (V7). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts load (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -8,9 +9,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -329,6 +330,105 @@ try {
     }
     await v(() => window.__studio.vfx.close())
     report.vendor = shelf
+  }
+
+  // ---- The rooms of group A (V7): the steps every room part shares.
+  const canvasCount = () => page.evaluate(() => document.querySelectorAll('canvas').length)
+  /** Open a room held still on its first source; every button of its panel must be a command. */
+  async function enter(id) {
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    await v((id) => window.__studio.vfx.open(id), id)
+    await v(() => window.__studio.tl.stop(true))
+    assert.equal(await canvasCount(), before.canvases + 1, id + ': opening the room adds one canvas')
+    assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
+    assert(await page.isVisible('canvas.vx-view'), id + ': the room canvas does not show')
+    const loose = await v(() => [...document.querySelectorAll('#studio .vx-roompanel :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
+    assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    return before
+  }
+  /** Leave the room: one canvas fewer, the main renderer as before, and nothing left on the room's renderer. */
+  async function leave(id, before) {
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    assert.equal(await canvasCount(), before.canvases, id + ': closing the room left a canvas')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, id + ': the main renderer linked programs for the room')
+    const left = await v(() => window.__studio.vfx.left())
+    assert.deepEqual(left, { room: id, geometries: 0, textures: 0 }, id + ': the room left geometries or textures on its renderer')
+    return left
+  }
+  /** The room's picture at a frame (fractions allowed), with an outcome and the layers in `off` switched off. */
+  const shot = (frame, outcome = 'hit', off = []) => v(([frame, outcome, off]) => {
+    const x = window.__studio.vfx
+    for (const l of x.layers()) if (l.on === off.includes(l.id)) x.setLayer(l.id, !l.on)
+    if (x.active().state.outcome !== outcome) x.outcome(outcome)
+    x.seek(frame)
+    const p = x.probe()
+    if (p.glError) throw Error('GL error ' + p.glError)
+    return p
+  }, [frame, outcome, off])
+  /** Play every frame of the active source under each outcome, layers cycling; returns the programs linked meanwhile. */
+  const sweep = (outcomes, step = 2) => v(([outcomes, step]) => {
+    const x = window.__studio.vfx, a = x.active(), ids = x.layers().map((l) => l.id), p0 = x.roomPrograms()
+    for (const o of outcomes) {
+      x.outcome(o)
+      for (let f = 0; f < a.frames; f += o === outcomes[0] ? step : step * 2) {
+        ids.forEach((l, i) => x.setLayer(l, (f / step) % (ids.length + 2) !== i + 1))
+        x.seek(f)
+      }
+    }
+    for (const l of ids) x.setLayer(l, true)
+    x.outcome(outcomes[0])
+    return x.roomPrograms() - p0
+  }, [outcomes, step])
+
+  if (parts.includes('arts')) {
+    // Lục thức: the checks of the library's arts-test.mjs on each of the 14 spells, each a source of its own.
+    const { spells } = await import('../src/vfxlib/arts.mjs')
+    const before = await enter('arts')
+    const src = (await v(() => window.__studio.vfx.sources('all'))).filter((s) => s.id.startsWith('lib:arts:'))
+    assert.deepEqual(src.map((s) => s.id.slice(9)), Object.keys(spells), 'one source per spell')
+    assert(src.every((s) => s.scrub === 'pure' && s.origin === 'library' && s.stage === 'room' && s.outcomes.join() === 'hit,miss,cancel'), 'a spell source is not a pure room source with three outcomes')
+    const rows = []
+    for (const [id, [, , contact, duration, initial]] of Object.entries(spells)) {
+      await v((id) => window.__studio.vfx.pick('lib:arts:' + id), id)
+      const a = await v(() => window.__studio.vfx.active())
+      assert.equal(a.id, 'lib:arts:' + id)
+      assert.equal(a.frames, Math.round(duration * 60))
+      assert(Math.abs(a.state.cancelAt - contact * 0.72 * 60) < 1e-6, id + ': the cancel frame is not 72 % of the contact')
+      const empty = await shot(0)
+      const cancel = await shot(contact * 60, 'cancel')
+      const hit = await shot((contact + 0.04) * 60), miss = await shot((contact + 0.04) * 60, 'miss')
+      const pose = await shot(initial * 60)
+      await shot((contact + 0.04) * 60)
+      const again = await shot(initial * 60)
+      const flat = await shot(initial * 60, 'hit', ['glow'])
+      assert.equal(cancel.hash, empty.hash, id + ': a cancelled cast still shows at its contact')
+      assert.notEqual(hit.hash, miss.hash, id + ': hit and miss look the same')
+      assert.equal(again.hash, pose.hash, id + ': the designed pose differs the second time')
+      assert.notEqual(flat.hash, pose.hash, id + ': the glow layer changes nothing')
+      assert(pose.bright >= 50 && pose.white <= 0.12, id + ': the designed pose is dark or blown out ' + JSON.stringify(pose))
+      const linked = await sweep(['hit', 'miss', 'cancel'])
+      assert.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
+      rows.push([id, pose.bright, +pose.white.toFixed(4)])
+    }
+    say('arts', rows.map((r) => r.join(' ')).join(' · '))
+    // Điểm chạm holds the first frame at or after the contact; a drag orbits, Góc gốc brings the designed view back.
+    await v(() => window.__studio.vfx.pick('lib:arts:fan'))
+    await page.click('#studio [data-cmd="room.contact"]')
+    assert.equal(await v(() => window.__studio.vfx.active().frame), Math.ceil(spells.fan[2] * 60 - 1e-9), 'Điểm chạm')
+    const home = await shot(52)
+    assert.equal(await v(() => window.__studio.vfx.room().state.camera), null)
+    const box = await (await page.$('canvas.vx-view')).boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 30, { steps: 4 })
+    await page.mouse.up()
+    assert.notEqual((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'a drag in the room does not orbit')
+    assert.equal((await v(() => window.__studio.vfx.room().state.camera)).length, 6, 'the orbited view is not in the room state')
+    await page.click('#studio [data-cmd="room.home"]')
+    assert.equal((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
+    report.arts = { spells: rows.length, left: await leave('arts', before) }
   }
 
   if (parts.includes('load')) {

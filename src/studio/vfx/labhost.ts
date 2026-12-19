@@ -5,7 +5,8 @@
 import type * as T from "three";
 import type { EffectSource } from "./source";
 import type { RoomView } from "./viewport";
-import { bind, commands } from "../ui/commands";
+import { commands } from "../ui/commands";
+import { button } from "../ui/button";
 import { h } from "../ui/dom";
 
 // Studio v2 L1: a room's buttons are commands too. One id can name several buttons (eclipse's scenes): the argument is
@@ -26,6 +27,8 @@ export interface LabCtx {
   command(id: string, label: string, run: () => void, title?: string): HTMLButtonElement;
   /** The frame clock: the frame the player is on and whether it runs. */
   clock: { frame(): number; playing(): boolean };
+  /** Hold the playing source on a frame, as the timeline's own scrub bar does. */
+  seek(frame: number): void;
   toast(text: string): void;
   /** A progress line; null clears it. */
   progress(text: string | null): void;
@@ -62,12 +65,15 @@ export interface ShellHost {
   /** The source playing now. */
   current(): EffectSource | null;
   clock: LabCtx["clock"];
+  seek(frame: number): void;
   refresh(): void;
 }
 
 export function labShell(host: ShellHost) {
   let open: { room: LabHost; view: RoomView; stage: HTMLElement | null; panel: HTMLElement; rate: number; unwatch: () => void; follow: number } | null = null;
   let busy: Promise<unknown> = Promise.resolve();
+  // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
+  let left: { room: string; geometries: number; textures: number } | null = null;
 
   /** The cell the room draws in: the shell's viewport region, or a box over the free stage area. */
   function cell() {
@@ -112,16 +118,15 @@ export function labShell(host: ShellHost) {
       panel,
       view,
       command(cmd, label, run, title) {
-        const b = h("button", null, label);
         if (!roomRuns.has(cmd)) roomRuns.set(cmd, new Map());
         roomRuns.get(cmd)!.set(label, run);
         if (!commands.has(cmd)) commands.add({ id: cmd, title: title ?? label, group: "Phòng", enabled: () => roomRuns.has(cmd), run: (l) => roomRun(cmd, l) });
-        bind(b, cmd, label);
-        if (title) b.title = title;
+        const b = button({ variant: "bare", cmd, args: label, attrs: { title } }, label);
         panel.append(b);
         return b;
       },
       clock: host.clock,
+      seek: host.seek,
       toast: host.toast,
       progress(text) {
         if (!progress.isConnected) panel.append(progress);
@@ -159,7 +164,7 @@ export function labShell(host: ShellHost) {
     o.unwatch();
     o.room.unmount();
     roomRuns.clear();
-    o.view.dispose();
+    left = { room: o.room.id, ...o.view.dispose() };
     o.stage?.remove();
     o.panel.remove();
     host.rate(o.rate);
@@ -180,5 +185,7 @@ export function labShell(host: ShellHost) {
     canvas: () => open?.view.canvas ?? null,
     /** The room's renderer, for its program count and pixel probes. */
     gl: () => open?.view.gl ?? null,
+    /** The room closed last, with the geometries and textures its renderer still held: 0 and 0 when it cleaned up. */
+    left: () => left,
   };
 }
