@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { readFileSync } from 'node:fs'
-import { contacts, hits } from './score.mjs'
+import { contacts, hits, plants } from './score.mjs'
 import assert from 'node:assert/strict'
 const loader = new GLTFLoader()
 loader.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new T.Texture() }))
-const data = readFileSync('work/hiyuki-lightning/r2/Hiyuki-Lightning.glb')
+const data = readFileSync('work/hiyuki-lightning/r3/Hiyuki-Lightning.glb')
 const { scene, animations } = await loader.parseAsync(Uint8Array.from(data).buffer, '')
 const mixer = new T.AnimationMixer(scene),
   v = new T.Vector3(),
@@ -27,6 +27,7 @@ const play = (a) => mixer.clipAction(a).setLoop(T.LoopOnce, 1).play()
 const act = play(animations[0])
 act.clampWhenFinished = true
 const at = (n) => scene.getObjectByName(n).getWorldPosition(new T.Vector3())
+const metrics = JSON.parse(readFileSync('work/hiyuki-lightning/r3/metrics.json'))
 const tips = [],
   m = [],
   trace = [],
@@ -43,7 +44,12 @@ for (let f = 0; f <= 326; f++) {
     right = at('footR'),
     left = at('footL')
   const axis = at('upper_legL').sub(at('upper_legR'))
+  assert(metrics[f][5] < 0.00001 && metrics[f][7] < 0.00001, 'grip or foot solve F' + f)
+  for (const [i, v] of [left, right, d, at('head')].entries())
+    assert(v.distanceTo(new T.Vector3(...metrics[f][8 + i])) < 0.0001, 'baked pose F' + f)
   m.push({
+    L: left,
+    R: right,
     frame: f,
     skull,
     hip: d.y,
@@ -94,32 +100,36 @@ for (const row of m) assert(row.skull > 0.165, 'head envelope F' + row.frame)
 for (const [start, end] of [
   [80, 104],
   [104, 130],
+  [130, 158],
   [168, 201],
 ]) {
   let degrees = 0
   for (let f = start + 1; f <= end; f++) degrees += (tips[f].angleTo(tips[f - 1]) * 180) / Math.PI
   console.log('blade travel', start, end, round(degrees))
-  assert(degrees > 330)
+  if (start === 168) assert(degrees > 180 && degrees < 260, 'recovery should sweep across the body')
+  else assert(degrees > 330)
 }
-console.log(
-  'head clearance',
-  m.filter((x) => x.skull < 0.165).map((x) => [x.frame, round(x.skull)]),
-)
-console.log(
-  'wrist to pommel',
-  m.slice(140, 153).map((x) => round(x.pommel)),
-)
+for (const side of ['L', 'R'])
+  for (const [first, last, xFade, x, z] of plants[side]) {
+    for (let f = first; f <= last; f++)
+      assert(Math.hypot(m[f][side].x - x, m[f][side].z - z) < 0.0001, 'foot slide F' + f)
+  }
+for (const f of [86, 90, 93, 110, 115, 119]) assert(tips[f].y > 0.85, 'blade dropped early F' + f)
+for (const f of [145, 148, 151, 153]) assert(tips[f].z > 0.65, 'overhead windup F' + f)
+for (let f = 140; f <= 154; f++) assert(m[f].hip > 1.97 && m[f].feet > 1, 'air hold F' + f)
+assert(m[158].feet > 0.55 && m[160].feet < 0.005, 'air strike must lead landing')
 for (const [a, b] of [
-  [58, 76],
-  [81, 100],
-  [105, 126],
-  [131, 157],
+  [58, 80],
+  [80, 104],
+  [104, 130],
+  [130, 158],
 ]) {
   const part = m.slice(a, b + 1)
   const sweep = part.slice(1).reduce((v, row, i) => v + ((row.turn - part[i].turn + 540) % 360) - 180, 0)
   const peak = Math.max(...part.map((x) => x.feet))
-  if (a < 131) assert(Math.abs(sweep) > 300)
-  if (a !== 58) assert(peak > (a === 131 ? 1.35 : 0.4))
+  assert(sweep < -310 && sweep > -395)
+  if (a === 130) assert(peak > 1.3)
+  if (a === 80 || a === 104) assert(peak > 0.13 && peak < 0.25)
   console.log([a, b], {
     sweep: round(sweep),
     peak: round(peak),
