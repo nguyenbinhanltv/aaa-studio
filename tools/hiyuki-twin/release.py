@@ -64,6 +64,9 @@ def check(name, title, length, chapters, count, effect):
     dest = root/f'Hiyuki-{title}.zip'
     with zipfile.ZipFile(dest,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
         z.write('docs/hiyuki-three-slashes.md', 'README.md')
+        revision = folder/'revision.csv'
+        if revision.exists() and revision.stat().st_mtime >= (folder/'frames.csv').stat().st_mtime:
+            z.write(revision,revision.name)
         for item in ['Hiyuki.glb','Hiyuki.html','profile.mp4','cinema.mp4','checks.txt','playback.log',
                      'frames.csv','peaks.csv','clock.json','arc.json','motion.json',
                      'mouth.json']:

@@ -26,6 +26,14 @@ Trong `work/hiyuki-twin/<bộ>/So-sanh.html`, bên trái là nguồn và bên ph
 
 `peaks.csv` đo độ lệch thời điểm vùng sáng đạt diện tích lớn nhất trong từng khoảng đã chọn. Mỗi ảnh được thu về 256 × 144, cắt vùng quan sát và đếm pixel có ít nhất một kênh trên 155. Cột `delta60` tính bằng khung 60 fps. Chỉ số này không đo độ trùng toàn ảnh hay độ chính xác từng khớp. `checks.txt` kiểm tra lại GLB, điểm cầm kiếm, chân trụ và đường mũi kiếm từng đoạn.
 
+## Lần đối chiếu thứ hai
+
+Cả ba bản dùng lại các tệp WAV của Sora. Tử Đoạn thêm hai vòng cổ tay trước khi bật nhảy, thu chân và lộn người, vung kiếm từ cao xuống sát sàn ở F208. Hồng Nguyệt nhấc gối lấy đà, chuyển lực qua chân trụ và tách vệt gần tay khỏi hai cung bay. Tinh Liên nâng quỹ đạo nhảy, chuyển hướng khi lướt giữa mục tiêu, đưa kiếm qua vai trong cảnh cận và tách hai cung cuối.
+
+Bản tham chiếu được lưu từ video gốc ở độ cao 540 pixel. Đã so 825 khung nguồn của các lượt chính với 950 khung ở 60 fps. Trong 30 khoảng đo cố định của `peaks.csv`, số đỉnh sáng trùng khung tăng từ 22 lên 30. Vùng sáng vẫn khác về hình dạng, độ rộng và vị trí.
+
+Mở `work/hiyuki-twin/Doi-chieu.mp4` để xem nguồn, bản trước và bản mới cùng lúc. Hàng dưới phóng to cùng một vùng của cả ba hình. Bảng `revision.csv` ghi diện tích vùng sáng, biến đổi ảnh và tọa độ mũi kiếm theo khung. Để tạo lại bản đối chiếu, chạy `python tools/hiyuki-twin/revision.py` trên máy dựng sau khi xuất cả ba bản. Lệnh sử dụng các bản trước ở `work/hiyuki-twin/refine/<bộ>`, gồm profile.mp4, frames.csv, peaks.csv và danh sách mã SHA-256 của các tệp âm thanh trong sora.json.
+
 ## Dựng lại trong dự án
 
 Từ thư mục gốc dùng Node, Chrome, FFmpeg với NVENC và môi trường Python có MediaPipe, NumPy, SciPy, OpenCV. Đặt ba MP4 có mã ở bảng trên trong Downloads, trỏ biến POSE_TASK đến mô hình Heavy và chạy VOICEVOX cục bộ ở cổng 50021. Nếu đã có dữ liệu phân tích và Foley trong `work/hiyuki-slash-study` có thể bỏ hai lệnh đầu.
