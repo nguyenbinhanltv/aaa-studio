@@ -120,7 +120,8 @@ async function oldGame(page, where) {
 const { preview, createServer } = await import('vite')
 const PORT = 14296
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: PORT, strictPort: true } })
-const base = `http://127.0.0.1:${PORT}`
+// The address the server took: tools/test/queued.sh moves the port in a test slot above 0 (tests/lib/slot-ports.mjs).
+const base = server.resolvedUrls.local[0].replace(/\/$/, '')
 const browser = await launch()
 const ready = (page, timeout = 120000) => page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true' && window.__studio, null, { timeout })
   .then(() => page.evaluate(() => window.__studio.ready)).then(() => page.waitForTimeout(1500))
@@ -275,7 +276,7 @@ try {
     await dev.listen()
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     watch(page)
-    const d = { url: `http://127.0.0.1:${DEV}/` }
+    const d = { url: dev.resolvedUrls.local[0] }
     try {
       step = 'dev load /'
       await page.goto(d.url, { waitUntil: 'commit', timeout: 180000 })
