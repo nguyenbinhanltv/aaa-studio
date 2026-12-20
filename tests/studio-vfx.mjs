@@ -43,37 +43,60 @@ try {
   const page = await open('studio?item=rin')
   const v = (fn, arg) => page.evaluate(fn, arg)
   // The room canvas is drawn by the GPU, and on this machine (ANGLE on D3D11, NVIDIA) the same state drawn again
-  // can differ by one level in a few pixels: Tứ Linh's 1340 ms took three pictures in turn (2 pixels apart), Long
-  // Ấn's 2320 ms nine (up to 48 pixels). probe() then names a picture by the one seen before within 2 levels in at
-  // most 0.1 % of the pixels, so "the same picture" means the same to the eye, and a layer that changes anything
-  // still changes far more than that. Each drawing seen is kept under the name it got, so a later drawing of the
-  // same state is compared with all of them, the latest first.
+  // is not always the same picture. Measured on work/7, 30 drawings of each of 13 room frames: 1 level, in at most 91
+  // of 508 624 pixels (Long Ấn's 2360 ms, twelve pictures in turn). And Long Ấn's flecks are points under a pixel
+  // wide: drawn again, some land one pixel over, so its 2320 ms once differed in 53 to 76 scattered pixels by up to
+  // 20 levels. So a picture that must come back (a repeat, an undo, a round trip, a layer that does nothing there)
+  // is compared with same(): equal when they differ by more than 2 levels only where a pixel's value is not found
+  // again in the other picture one pixel around (a speck that moved), in at most 0.01 % of the pixels, and by 1 or 2
+  // levels in at most 0.3 %. A picture that must change is still told apart by its exact hash. probe() keeps the
+  // last 64 pictures' pixels by hash for that; the report gives the largest gap same() let through (`noise`).
   await v(() => {
-    const x = window.__studio.vfx, raw = x.probe, seen = []
-    const near = (a, b) => {
-      let n = 0
-      const most = Math.ceil(a.length / 4000)
-      for (let i = 0; i < a.length; i += 4) {
-        const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]))
-        if (d > 2 || (d && ++n > most)) return false
-      }
-      return true
+    const x = window.__studio.vfx, raw = x.probe, kept = new Map()
+    const near = (a, i, b, j) => Math.abs(a[i] - b[j]) <= 2 && Math.abs(a[i + 1] - b[j + 1]) <= 2 && Math.abs(a[i + 2] - b[j + 2]) <= 2
+    /** Is the pixel at i of `a` found in `b` one pixel around? */
+    const around = (a, b, i, w, h) => {
+      const q = i / 4, x0 = q % w, y0 = (q - x0) / w
+      for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y0 + 1); y++)
+        for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x0 + 1); x++) if (near(a, i, b, (y * w + x) * 4)) return true
+      return false
     }
     x.probe = () => {
       const p = raw()
-      const c = document.querySelector('canvas.vx-view'), g = c?.getContext('webgl2')
-      if (!p || !g || g.drawingBufferWidth !== p.width || g.drawingBufferHeight !== p.height) return p
-      const known = seen.find((e) => e.raw === p.hash)
-      if (known) return { ...p, hash: known.name }
+      const g = document.querySelector('canvas.vx-view')?.getContext('webgl2')
+      if (!p || !g || g.drawingBufferWidth !== p.width || g.drawingBufferHeight !== p.height || kept.has(p.hash)) return p
       const px = new Uint8Array(p.width * p.height * 4)
       g.readPixels(0, 0, p.width, p.height, g.RGBA, g.UNSIGNED_BYTE, px)
-      const twin = seen.findLast((e) => e.px.length === px.length && Math.abs(e.mean - p.mean) < 0.01 && near(e.px, px))
-      if (twin) window.__probeTwins = (window.__probeTwins ?? 0) + 1
-      seen.push({ raw: p.hash, name: twin?.name ?? p.hash, mean: p.mean, px })
-      if (seen.length > 48) seen.shift()
-      return { ...p, hash: twin?.name ?? p.hash }
+      kept.set(p.hash, { px, w: p.width, h: p.height })
+      if (kept.size > 64) kept.delete(kept.keys().next().value)
+      return p
+    }
+    window.__probeNoise = [0, 0]
+    /** true, or how far apart two pictures probe() kept are: pixels apart beyond a moved speck, at all, and the most. */
+    window.__probeSame = (p, q) => {
+      if (p === q) return true
+      const a = kept.get(p), b = kept.get(q)
+      if (!a || !b) return 'not kept'
+      if (a.w !== b.w || a.h !== b.h) return 'another size'
+      let strong = 0, all = 0, max = 0
+      for (let i = 0; i < a.px.length; i += 4) {
+        const d = Math.max(Math.abs(a.px[i] - b.px[i]), Math.abs(a.px[i + 1] - b.px[i + 1]), Math.abs(a.px[i + 2] - b.px[i + 2]))
+        if (!d) continue
+        all++, (max = Math.max(max, d))
+        if (d > 2 && !(around(a.px, b.px, i, a.w, a.h) && around(b.px, a.px, i, a.w, a.h))) strong++
+      }
+      const area = a.w * a.h
+      if (strong > Math.ceil(area / 10000) || all > Math.ceil((area * 3) / 1000)) return { strong, all, max }
+      window.__probeNoise = [Math.max(window.__probeNoise[0], strong), Math.max(window.__probeNoise[1], all)]
+      return true
     }
   })
+  /** Two room pictures (probe() hashes) are the same within the GPU's noise above. */
+  const same = async (p, q, message = 'another picture') => {
+    if (p === q) return
+    const r = await v(([p, q]) => window.__probeSame(p, q), [p, q])
+    assert(r === true, `${message}: ${p} against ${q}, ${JSON.stringify(r)}`)
+  }
 
   if (parts.includes('sources')) {
     // Every VFX drawer entry of Rin is a live source, and nothing else is in the default group.
@@ -218,7 +241,7 @@ try {
     await at(1.9)
     const back = await at(0.817)
     say('0.817 s', JSON.stringify(p817), 'after 1.9 s', back.hash === p817.hash ? 'same' : 'DIFFERENT')
-    assert.equal(back.hash, p817.hash, '0.817 s differs after 1.9 s')
+    await same(back.hash, p817.hash, '0.817 s differs after 1.9 s')
     assert.equal(p817.glError, 0)
     // The same through the picture the replay check and notes read.
     await at(0.817); const s1 = await v(() => window.__studio.vfx.shot())
@@ -231,8 +254,8 @@ try {
       for (const l of LAYERS) assert.notEqual((await at(0.817, 'hit', [l])).hash, all.hash, `${scene}: the ${l} layer changes nothing`)
       assert.notEqual((await at(0.9, 'miss')).hash, (await at(0.9, 'hit')).hash, `${scene}: hit and miss look the same at 0.9 s`)
       // The library's own checks (qa.mjs).
-      assert.equal((await at(0.817, 'miss')).hash, (await at(0.817, 'hit', ['hit'])).hash, `${scene}: a miss is not the hit without its impact`)
-      assert.equal((await at(0.9, 'cancel')).hash, (await at(0.9, 'cancel', ['slash'])).hash, `${scene}: a cancel still draws the slash`)
+      await same((await at(0.817, 'miss')).hash, (await at(0.817, 'hit', ['hit'])).hash, `${scene}: a miss is not the hit without its impact`)
+      await same((await at(0.9, 'cancel')).hash, (await at(0.9, 'cancel', ['slash'])).hash, `${scene}: a cancel still draws the slash`)
       for (const s of [0.52, 1.1]) {
         const f = await at(s)
         assert(f.glError === 0 && f.white < 0.1, `${scene} ${s} s: ${JSON.stringify(f)}`)
@@ -437,9 +460,9 @@ try {
       await shot((contact + 0.04) * 60)
       const again = await shot(initial * 60)
       const flat = await shot(initial * 60, 'hit', ['glow'])
-      assert.equal(cancel.hash, empty.hash, id + ': a cancelled cast still shows at its contact')
+      await same(cancel.hash, empty.hash, id + ': a cancelled cast still shows at its contact')
       assert.notEqual(hit.hash, miss.hash, id + ': hit and miss look the same')
-      assert.equal(again.hash, pose.hash, id + ': the designed pose differs the second time')
+      await same(again.hash, pose.hash, id + ': the designed pose differs the second time')
       assert.notEqual(flat.hash, pose.hash, id + ': the glow layer changes nothing')
       assert(pose.bright >= 50 && pose.white <= 0.12, id + ': the designed pose is dark or blown out ' + JSON.stringify(pose))
       const linked = await sweep(['hit', 'miss', 'cancel'])
@@ -461,7 +484,7 @@ try {
     assert.notEqual((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'a drag in the room does not orbit')
     assert.equal((await v(() => window.__studio.vfx.room().state.camera)).length, 6, 'the orbited view is not in the room state')
     await page.click('#studio [data-cmd="room.home"]')
-    assert.equal((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
+    await same((await v(() => window.__studio.vfx.probe())).hash, home.hash, 'Góc gốc does not bring the designed view back')
     report.arts = { spells: rows.length, left: await leave('arts', before) }
   }
 
@@ -499,9 +522,11 @@ try {
     assert.equal((await pad()).erasing, false)
     // Undo gives the hash before, of the texture canvas and of the picture.
     await page.click('#studio [data-cmd="pad.undo"]')
-    assert.deepEqual([(await pad()).hash, await picture()], [one.hash, onePicture], id + ': undo does not give the stroke before back')
+    assert.equal((await pad()).hash, one.hash, id + ': undo does not give the stroke before back')
+    await same(await picture(), onePicture, id + ': undo does not give the stroke before back')
     await page.click('#studio [data-cmd="pad.undo"]')
-    assert.deepEqual([(await pad()).hash, await picture(), (await pad()).steps], [start.hash, drawn, 0], id + ': two undos do not give the original back')
+    assert.deepEqual([(await pad()).hash, (await pad()).steps], [start.hash, 0], id + ': two undos do not give the original back')
+    await same(await picture(), drawn, id + ': two undos do not give the original back')
     assert.equal(await page.isDisabled('#studio [data-cmd="pad.undo"]'), true)
     // Five steps are kept: after seven strokes, five undos stop at the picture after the second.
     const after = []
@@ -534,10 +559,12 @@ try {
     const png = path.join(process.env.STUDIO_NOTES_DIR, file)
     await download.saveAs(png)
     await page.click('#studio [data-cmd="pad.reset"]')
-    assert.deepEqual([(await pad()).hash, await picture()], [start.hash, drawn], id + ': reset does not give the original back')
+    assert.equal((await pad()).hash, start.hash, id + ': reset does not give the original back')
+    await same(await picture(), drawn, id + ': reset does not give the original back')
     await page.setInputFiles('#studio input[data-cmd="pad.import"]', png)
     await page.waitForFunction((n) => window.__studio.vfx.pad().changes > n, painted.changes + 1, { timeout: 10000 })
-    assert.deepEqual([(await pad()).hash, await picture()], [painted.hash, paintedPicture], id + ': a PNG exported and imported again is another picture')
+    assert.equal((await pad()).hash, painted.hash, id + ': a PNG exported and imported again is another canvas')
+    await same(await picture(), paintedPicture, id + ': a PNG exported and imported again is another picture')
     // The import can be undone, and so can the reset.
     await cmd('pad.undo')
     assert.equal((await pad()).hash, start.hash)
@@ -593,7 +620,7 @@ try {
     for (const l of ['echo', 'glow', 'burst', 'freeze']) assert.notEqual((await shot(23, 'hit', [...still, l])).hash, base.hash, 'the layer ' + l + ' changes nothing')
     const calm = await shot(19, 'hit', still)
     assert.notEqual((await shot(19, 'hit', [])).hash, calm.hash, 'the shake layer changes nothing')
-    assert.equal((await shot(23, 'hit', still)).hash, base.hash, 'frame 23 differs the second time')
+    await same((await shot(23, 'hit', still)).hash, base.hash, 'frame 23 differs the second time')
     assert(base.bright >= 50 && base.white <= 0.12, 'the swing is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss', 'cancel'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
@@ -619,7 +646,8 @@ try {
     assert.notEqual(await picture(), drawing, 'a stroke on the sheet does not change the impact drawing')
     assert.notEqual((await thumbs('room.tile'))[1], pictures[1], 'the tile does not show what was painted')
     await cmd('pad.undo')
-    assert.deepEqual([await picture(), (await pad()).hash], [drawing, sheet.hash])
+    await same(await picture(), drawing)
+    assert.equal((await pad()).hash, sheet.hash)
     say('brush', 'frame 23', base.bright, +base.white.toFixed(4), 'pad', JSON.stringify(padReport))
     const left = await leave('brush', before)
     // A note's state opens the room on its ink.
@@ -647,8 +675,8 @@ try {
     // A miss: no return stroke and no shock, and the ripple pass stays off, so its layer changes nothing.
     const miss = await shot(at(1360), 'miss')
     assert.notEqual(miss.hash, base.hash, 'hit and miss look the same')
-    assert.equal((await shot(at(1360), 'miss', ['ripple'])).hash, miss.hash, 'the ripple runs on a miss')
-    assert.equal((await shot(at(1360))).hash, base.hash, '1360 ms differs the second time')
+    await same((await shot(at(1360), 'miss', ['ripple'])).hash, miss.hash, 'the ripple runs on a miss')
+    await same((await shot(at(1360))).hash, base.hash, '1360 ms differs the second time')
     // The phase is named in the room's panel.
     const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
     assert.equal(await phase(), 'Giai đoạn: Phóng điện')
@@ -664,10 +692,10 @@ try {
     assert.deepEqual(await v(() => window.__studio.vfx.room().state), { reduce: true })
     const calm = await shot(at(1360))
     assert.notEqual(calm.hash, base.hash, 'reduced motion changes nothing')
-    assert.equal((await shot(at(1360), 'hit', ['ripple'])).hash, calm.hash, 'the ripple runs with reduced motion')
+    await same((await shot(at(1360), 'hit', ['ripple'])).hash, calm.hash, 'the ripple runs with reduced motion')
     assert.notEqual((await shot(at(1360), 'hit', ['bolt'])).hash, calm.hash, 'the bolt stops with reduced motion')
     await cmd('room.motion', false)
-    assert.equal((await shot(at(1360))).hash, base.hash, 'back from reduced motion the picture differs')
+    await same((await shot(at(1360))).hash, base.hash, 'back from reduced motion the picture differs')
     assert(base.bright >= 50 && base.white <= 0.12, 'the discharge is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
@@ -704,7 +732,7 @@ try {
     const phases = []
     for (const ms of [0, 700, 1130, 1500, 2250, 2800]) phases.push((await shot(at(ms))).hash)
     assert.equal(new Set(phases).size, 6, 'the six phases do not give six pictures')
-    assert.equal((await shot(at(1340))).hash, base.hash, '1340 ms differs the second time')
+    await same((await shot(at(1340))).hash, base.hash, '1340 ms differs the second time')
     assert.notEqual((await shot(at(1340), 'miss')).hash, base.hash, 'hit and miss look the same')
     assert(base.bright >= 50 && base.white <= 0.12, 'the seal is dark or blown out ' + JSON.stringify(base))
     // The threshold moves the dissolve edge at 2200 ms, unless the dissolve layer is off.
@@ -714,16 +742,16 @@ try {
     assert.notEqual(await picture(), late.hash, 'the threshold changes nothing')
     const plain = await shot(132, 'hit', ['dissolve'])
     await cmd('room.cut', 0)
-    assert.equal(await picture(), plain.hash, 'the threshold works with the dissolve layer off')
-    assert.equal((await shot(132)).hash, late.hash)
+    await same(await picture(), plain.hash, 'the threshold works with the dissolve layer off')
+    await same((await shot(132)).hash, late.hash)
     // Camera and actor fixed: another picture at 1340 ms, and the camera layer then changes nothing.
     await page.click('#studio [data-cmd="room.motion"]')
     assert.equal(await page.getAttribute('#studio [data-cmd="room.motion"]', 'aria-pressed'), 'true')
     const fixed = await shot(at(1340))
     assert.notEqual(fixed.hash, base.hash, 'fixing the camera changes nothing')
-    assert.equal((await shot(at(1340), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
+    await same((await shot(at(1340), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
     await cmd('room.motion', false)
-    assert.equal((await shot(at(1340))).hash, base.hash, 'back from the fixed camera the picture differs')
+    await same((await shot(at(1340))).hash, base.hash, 'back from the fixed camera the picture differs')
     const linked = await sweep(['hit', 'miss'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
     // The mask on the paint pad, at 2200 ms where the mantle is dissolving: bright strokes stay longer.
@@ -764,16 +792,16 @@ try {
     const base = await shot(at(1520))
     const when = { mask: 1420, scarf: 1210, embers: 1520, rays: 1130, burst: 1920, trail: 1420, echoes: 1420, gate: 1310, grass: 1920, camera: 910 }
     for (const l of ids) assert.notEqual((await shot(at(when[l]), 'hit', [l])).hash, (await shot(at(when[l]))).hash, 'the layer ' + l + ' changes nothing')
-    assert.equal((await shot(at(1520))).hash, base.hash, '1520 ms differs the second time')
+    await same((await shot(at(1520))).hash, base.hash, '1520 ms differs the second time')
     // Forward, back, forward again: the same picture (the embers reset and step again from their seed).
     const ahead = await shot(at(1920))
     await shot(at(1520))
     await shot(at(400))
-    assert.equal((await shot(at(1920))).hash, ahead.hash, '1920 ms after going back is another picture')
+    await same((await shot(at(1920))).hash, ahead.hash, '1920 ms after going back is another picture')
     // A miss: no flash, smoke or grass wave, so the burst layer changes nothing; and it differs from the hit.
     const miss = await shot(at(1920), 'miss')
     assert.notEqual(miss.hash, ahead.hash, 'hit and miss look the same at 1920 ms')
-    assert.equal((await shot(at(1920), 'miss', ['burst'])).hash, miss.hash, 'the burst shows on a miss')
+    await same((await shot(at(1920), 'miss', ['burst'])).hash, miss.hash, 'the burst shows on a miss')
     // The phase is named in the room's panel; the moments go to their time.
     const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
     await shot(at(1520))
@@ -792,9 +820,9 @@ try {
     assert.deepEqual(await v(() => window.__studio.vfx.room().state.fixed), true)
     const fixed = await shot(at(910))
     assert.notEqual(fixed.hash, free.hash, 'Khóa máy changes nothing at 910 ms')
-    assert.equal((await shot(at(910), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
+    await same((await shot(at(910), 'hit', ['camera'])).hash, fixed.hash, 'the camera layer moves a fixed camera')
     await cmd('room.motion', false)
-    assert.equal((await shot(at(910))).hash, free.hash, 'back from Khóa máy the picture differs')
+    await same((await shot(at(910))).hash, free.hash, 'back from Khóa máy the picture differs')
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
@@ -845,7 +873,7 @@ try {
     const base = await shot(at(2320))
     const when = { slash: 2320, frames: 2360, core: 1900, dragon: 1850, world: 1700, rays: 2270, glow: 1700, choreo: 1100 }
     for (const l of Object.keys(when)) assert.notEqual((await shot(at(when[l]), 'hit', [l])).hash, (await shot(at(when[l]))).hash, 'the layer ' + l + ' changes nothing')
-    assert.equal((await shot(at(2320))).hash, base.hash, '2320 ms differs the second time')
+    await same((await shot(at(2320))).hash, base.hash, '2320 ms differs the second time')
     // Each of the six frames, chosen on the panel, is its own picture at its time.
     const unique = (list) => new Set(list).size === list.length
     const tiles = []
@@ -860,7 +888,7 @@ try {
     // A miss: no rays, so their layer changes nothing.
     const miss = await shot(at(2320), 'miss')
     assert.notEqual(miss.hash, base.hash, 'hit and miss look the same at 2320 ms')
-    assert.equal((await shot(at(2320), 'miss', ['rays'])).hash, (await shot(at(2320), 'miss')).hash, 'the rays show on a miss')
+    await same((await shot(at(2320), 'miss', ['rays'])).hash, (await shot(at(2320), 'miss')).hash, 'the rays show on a miss')
     // The core's graph: three sources and four blends are seven pictures; a tier changes the counts.
     const look = async (id, value) => (await cmd(id, value), (await shot(at(1760))).hash)
     assert(unique([await look('room.source', 'veins'), await look('room.source', 'rings'), await look('room.source', 'storm')]), 'two sources look the same')
@@ -901,7 +929,7 @@ try {
     await page.setInputFiles('#studio input[data-cmd="room.graphLoad"]', bad)
     await page.waitForTimeout(300)
     assert.deepEqual(await v(() => window.__studio.vfx.room().state.graph), graphDefault, 'an invalid graph replaced the last one')
-    assert.equal(await picture(), kept)
+    await same(await picture(), kept)
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss'], 1)
     assert.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
@@ -980,7 +1008,7 @@ try {
     for (const l of ids) assert.notEqual((await shot(at(l === 'camera' ? 935 : 1320), 'hit', [l])).hash, (await shot(at(l === 'camera' ? 935 : 1320))).hash, 'the layer ' + l + ' changes nothing')
     const base = await shot(at(1400))
     assert.notEqual((await shot(at(1400), 'miss')).hash, base.hash, 'hit and miss look the same at 1400 ms')
-    assert.equal((await shot(at(1400))).hash, base.hash, '1400 ms differs the second time')
+    await same((await shot(at(1400))).hash, base.hash, '1400 ms differs the second time')
     const phase = () => page.textContent('#studio .vx-roompanel .vx-head')
     assert.equal(await phase(), 'Giai đoạn: Khai ấn')
     await shot(at(500))
@@ -997,7 +1025,7 @@ try {
     await cmd('room.background', '#080c20')
     await cmd('room.gray', true)
     assert.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
-    assert.equal((await shot(at(935))).hash, free.hash, 'Thang xám changed the picture read')
+    await same((await shot(at(935))).hash, free.hash, 'Thang xám changed the picture read')
     await cmd('room.gray', false)
     assert(base.bright >= 50 && base.white <= 0.12, 'the contact is dark or blown out ' + JSON.stringify(base))
     const linked = await sweep(['hit', 'miss'], 1)
@@ -1087,7 +1115,7 @@ try {
     const outcomes = {}
     for (const o of ['hit', 'miss', 'cancel']) outcomes[o] = (await shot(at(1120), o)).hash
     assert.equal(new Set(Object.values(outcomes)).size, 3, 'at 1.12 s two outcomes look the same')
-    assert.equal((await shot(at(1130))).hash, base.hash, '1130 ms differs the second time')
+    await same((await shot(at(1130))).hash, base.hash, '1130 ms differs the second time')
     assert.match(await page.textContent('#studio .vx-roompanel output.vx-note'), /^Va chạm 1\/3 · \d+ lệnh vẽ · [\d.]+ △$/)
     await shot(at(1130), 'miss')
     assert.match(await page.textContent('#studio .vx-roompanel output.vx-note'), /^Va chạm 0\/3/)
@@ -1102,7 +1130,7 @@ try {
     await page.click('#studio button[data-cmd="room.sockets"]')
     const sockets = await page.$$eval('#studio table.vx-sockets tbody tr', (r) => r.map((tr) => [tr.dataset.ms, tr.dataset.tip.split(',').map(Number), tr.children[0].textContent]))
     assert.deepEqual(sockets.map((s) => [s[0], s[2]]), [['330', 'Tụ lực'], ['690', 'Mở vệt'], ['830', 'Hủy đòn'], ['1060', 'Chạm'], ['1150', 'Hậu chấn'], ['1760', 'Thu kiếm']])
-    assert.equal(await picture(), kept, 'recording the sockets left another picture')
+    await same(await picture(), kept, 'recording the sockets left another picture')
     // The flow map on the paint pad, at 1060 ms where the trail is longest: the ink is the stroke's direction.
     await shot(at(1000))
     const padReport = await padChecks('koi', { ink: [0.05, 0.3, 0.95, 0.5], rub: [0.05, 0.7, 0.95, 0.7], file: 'flow.png' })
@@ -1153,7 +1181,7 @@ try {
     say('studio chunk', studio.map((f) => f + ' ' + fs.statSync(path.join(outDir, 'assets', f)).size).join(', '))
   }
 
-  report.twins = await v(() => window.__probeTwins ?? 0)
+  report.noise = await v(() => window.__probeNoise)
   await page.close()
   assert.deepEqual(errors, [], 'page errors')
   say('studio-vfx passed', JSON.stringify(report))
