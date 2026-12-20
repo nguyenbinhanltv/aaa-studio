@@ -28,7 +28,7 @@ const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY,
 const count = { R100: 0, D: 0 }
 for (const line of drift) {
   const [status, from, to] = line.split('\t')
-  if (status === 'A' && /^src\/vfxlib\/[\w-]+\.d\.mts$|^vendor\/README\.md$/.test(from)) continue
+  if (status === 'A' && /^src\/vfxlib\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
   assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
   if (to) assert(/^(src\/vfxlib|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
   count[status]++

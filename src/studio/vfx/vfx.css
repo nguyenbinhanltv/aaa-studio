@@ -351,6 +351,7 @@
 }
 #studio .vx-scale .ui-slider {
   flex: 1 1 auto;
+}
 /* V9 · Bàn phối: the element field's preview, a picture in the panel, not a full-screen layer. */
 #studio .vx-roompanel canvas.vx-field {
   position: static;
