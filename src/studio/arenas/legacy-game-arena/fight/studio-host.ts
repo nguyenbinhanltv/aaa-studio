@@ -71,6 +71,7 @@ export function studioHost(ctx: {
     { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
+  let rinHilt: T.Object3D | undefined;
   function debugQ(run:()=>void){
     if(busy()||boss.won||cut.active)return
     if(squad.active!==1){squad.swap=0;swap(1)}
@@ -218,6 +219,11 @@ export function studioHost(ctx: {
           tip: () => {
             (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
+          },
+          // Studio v2 V4: Qingxiao's hilt is her coded sword's (no bone of her rig is one); Rin's the bone at her blade's base.
+          hilt: () => {
+            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base") ?? hero;
+            return (squad.active === 1 ? jadeRig.hilt : rinHilt).getWorldPosition(tmp).toArray();
           },
           // studio-9: cutscenes.
           movie: {
