@@ -369,21 +369,21 @@ export function mount(host: StudioHost) {
       { id: "Shader", lab: true },
       { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
       { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
+      { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
       { id: "Ghi chú" },
       { id: "Tham khảo" },
       { id: "Soi clip" },
       { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
-      { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
+      { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of the sound picked in the Thư viện SFX
       { id: "Dòng thời gian" },
       { id: "Hiệu năng", lab: true },
       { id: "Chuyển động", lab: true },
       { id: "So sánh", lab: true },
       { id: "Số đo", lab: true },
       { id: "Hồ sơ" },
-      { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of that sound
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",

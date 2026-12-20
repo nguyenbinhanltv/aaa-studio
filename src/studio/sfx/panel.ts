@@ -91,15 +91,21 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     const ordered = [...groups.values()];
     if (groupBy() === "who") ordered.sort((a, b) => +(a.title === NO_USE) - +(b.title === NO_USE));
     count.textContent = `${shown.length} / ${sounds.length} âm`;
+    // keyed() runs `fill` on a group it keeps; a new group is filled as it is made.
+    const fill = (el: HTMLElement, g: Group) => {
+      el.querySelector("h3")!.textContent = `${g.title} (${g.items.length})`;
+      keyed(el.querySelector(".sfx-group-rows")!, g.items, (s) => s.id, row);
+    };
     keyed(
       list,
       ordered,
       (g) => g.key,
-      (g) => h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { class: "sfx-group-title" }), h("div", { class: "sfx-group-rows" })),
-      (el, g) => {
-        el.querySelector("h3")!.textContent = `${g.title} (${g.items.length})`;
-        keyed(el.querySelector(".sfx-group-rows")!, g.items, (s) => s.id, row);
+      (g) => {
+        const el = h("section", { class: "sfx-group", data: { group: g.key } }, h("h3", { class: "sfx-group-title" }), h("div", { class: "sfx-group-rows" }));
+        fill(el, g);
+        return el;
       },
+      fill,
     );
     none.hidden = ordered.length > 0;
     mark(picked.peek()?.id);
