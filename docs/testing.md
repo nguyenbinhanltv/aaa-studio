@@ -12,7 +12,7 @@ It checks the documents, type-checks, builds into `work/<name>`, runs every test
 
 `npm test` runs only what needs no build: the type-check, the document check and `tests/combat-assets.mjs`.
 
-Browser tests run in test slots, first come first served: `bash tools/test/queued.sh <command>` waits for one of three slots (`PERF_SLOTS`), and `LOCK_EXCLUSIVE=1` waits for all of them, for the tests that measure frame times. The suite queues each browser test by itself, so a gate never holds the machine for its whole run. In slot N every fixed port a test asks for moves up by 20000 × N (`tests/lib/slot-ports.mjs`), so a test takes its address from the server it started. Slot 0 is `work/.perf-lock`, the file the older `tools/test/locked.sh` takes; only the owner removes a slot.
+Browser tests run in test slots, first come first served: `bash tools/test/queued.sh <command>` waits for one of six slots (`PERF_SLOTS`, at most 8; slots past the third open only while `PERF_MIN_FREE_MB`, 4000 MB, is free), and `LOCK_EXCLUSIVE=1` waits for all of them, for the tests that measure frame times. The suite queues each browser test by itself, so a gate never holds the machine for its whole run. In slot 1 and up every fixed port a test asks for moves to that slot's own range above 20000 (`tests/lib/slot-ports.mjs`), so a test takes its address from the server it started. Slot 0 is `work/.perf-lock`, the file the older `tools/test/locked.sh` takes; only the owner removes a slot.
 
 ## One test
 
