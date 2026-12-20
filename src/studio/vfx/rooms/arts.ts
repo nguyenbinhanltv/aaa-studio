@@ -6,7 +6,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { textures, random } from "../../../vfxlib/textures.mjs";
+import { textures } from "../../../vfxlib/textures.mjs";
 import { cast, packs, type Cast } from "../../../vfxlib/arts.mjs";
 import { stageSource } from "../adapters/stage";
 import type { LabHost } from "../labhost";
@@ -14,6 +14,8 @@ import type { EffectSource } from "../source";
 
 const FPS = 60;
 const GLOW = "glow";
+/** The stage's floor under the spells: the lab drew none, and its spells reach down to about here (m). */
+const GROUND = -1.6;
 type Mode = "hit" | "miss" | "cancel";
 /** A note's state: where the camera was left, if it was moved from the home view. */
 export interface ArtsState {
@@ -34,16 +36,10 @@ export function artsRoom(): LabHost {
       camera.near = 0.05;
       camera.far = 100;
       const controls = new OrbitControls(camera, view.canvas);
-      const tex = textures(),
-        rng = random(20);
-      const scene = new T.Scene(),
-        background = new T.Color(0x070914),
-        accent = new T.Color();
-      scene.background = background;
-      const points = new T.BufferGeometry();
-      points.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 3600 }, (_, i) => (i % 3 === 2 ? -4 - rng() * 5 : (rng() - 0.5) * 25)), 3));
-      const dots = new T.PointsMaterial({ size: 0.022, color: 0x4881a2 });
-      scene.add(new T.Points(points, dots));
+      const tex = textures();
+      const scene = new T.Scene();
+      // The shared stage, where the lab had its night sky and points (Studio v3 N2).
+      const stage = ctx.stage.dress(scene, { ground: GROUND, lab: "arts" });
       const bloom = { strength: 0.57, radius: 0.26, threshold: 0.68, on: true };
       const lens = new ShaderPass({
         uniforms: {
@@ -86,7 +82,7 @@ export function artsRoom(): LabHost {
         const push = instance.seek(now.t, { confirmed: now.mode === "hit", cancelAt: now.mode === "cancel" ? now.cancelAt : Infinity });
         camera.fov = 40 - push * 5;
         camera.updateProjectionMatrix();
-        background.setHex(0x070914).lerp(accent.set(now.color), 0.036 * push);
+        stage.tint(now.color, 0.036 * push);
         camera.updateMatrixWorld();
         projected.set(0, 0.38, -1.1).project(camera);
         lens.uniforms.center.value.set(0.5 + 0.5 * projected.x, 0.5 + 0.5 * projected.y);
@@ -193,8 +189,6 @@ export function artsRoom(): LabHost {
         for (const c of made.values()) c.dispose();
         made.clear();
         tex.dispose();
-        points.dispose();
-        dots.dispose();
         lens.dispose();
       };
     },

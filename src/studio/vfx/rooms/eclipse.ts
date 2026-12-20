@@ -4,7 +4,7 @@
 // modules are the ones moved byte for byte into src/vfxlib/. The library's pages: .agents/skills/aaa-combat-vfx/references/eclipse.md.
 import * as T from "three";
 import { duel, type DuelLayers } from "../../../vfxlib/duel.mjs";
-import { textures, random } from "../../../vfxlib/textures.mjs";
+import { textures } from "../../../vfxlib/textures.mjs";
 import { energy } from "../../../vfxlib/shaders.mjs";
 import { ribbon } from "../../../vfxlib/slash.mjs";
 import { particles } from "../../../vfxlib/particles.mjs";
@@ -67,7 +67,6 @@ export function eclipseRoom(): LabHost {
         type: renderer.extensions.has("EXT_color_buffer_float") ? T.HalfFloatType : T.UnsignedByteType,
       });
       const scene = new T.Scene();
-      scene.background = new T.Color(0x060c19);
       const tex = textures(),
         post = cinematic(),
         cut = ribbon(tex),
@@ -80,11 +79,10 @@ export function eclipseRoom(): LabHost {
       tilt.rotation.set(1.08, 0.1, 0.38);
       tilt.add(cut.mesh);
       scene.add(tilt, hit.mesh, dust.mesh, core);
-      const rng = random(),
-        stars = new T.BufferGeometry();
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 1800 }, (_, i) => (i % 3 === 2 ? -1 - rng() * 6 : (rng() - 0.5) * 19)), 3));
-      const starMat = new T.PointsMaterial({ size: 0.023, color: 0x6282a6 });
-      scene.add(new T.Points(stars, starMat));
+      // The shared stage under the orbit, its floor below the rings, where the lab had its night and stars (Studio v3
+      // N2). The duel is the sealed library's own scene (src/vfxlib/duel.mjs, kept byte for byte): its eclipse sky and
+      // ground are part of that showcase.
+      ctx.stage.dress(scene, { ground: -2.8 });
       const orbit = new T.Group();
       for (const r of [1.72, 1.78, 2.55]) orbit.add(new T.Mesh(new T.RingGeometry(r, r + 0.006, 192), new T.MeshBasicMaterial({ color: 0x375471, side: T.DoubleSide })));
       const marks = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshBasicMaterial(), 48);
@@ -225,8 +223,6 @@ export function eclipseRoom(): LabHost {
         tex.dispose();
         core.geometry.dispose();
         core.material.dispose();
-        stars.dispose();
-        starMat.dispose();
         orbit.traverse((o) => {
           if (o instanceof T.Mesh) {
             o.geometry.dispose();

@@ -12,7 +12,6 @@
 import * as T from "three";
 import { moonStage } from "../../../vfxlib/moon-stage.mjs";
 import { defaultShot } from "../../../vfxlib/moon-motion.mjs";
-import { random } from "../../../vfxlib/textures.mjs";
 import { stageSource } from "../adapters/stage";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
@@ -72,19 +71,12 @@ export function moonRoom(): LabHost {
       camera.far = 80;
       const fx = moonStage(view.gl);
       const scene = new T.Scene();
-      scene.background = new T.Color(0x080f25);
       scene.add(fx.root, new T.HemisphereLight(0xfff5df, 0x7f95ff, 1.6));
       const key = new T.DirectionalLight(0xffdbb8, 2.5);
       key.position.set(3, 6, 4);
       scene.add(key);
-      const floor = new T.Mesh(new T.CircleGeometry(24, 96), new T.MeshStandardMaterial({ color: 0x14203c, roughness: 0.7 }));
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
-      const rng = random(22),
-        stars = new T.BufferGeometry();
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 1500 }, () => [(rng() - 0.5) * 37, rng() * 11, -rng() * 13 - 4]).flat(), 3));
-      const starMat = new T.PointsMaterial({ color: 0xc4e5ff, size: 0.022 });
-      scene.add(new T.Points(stars, starMat));
+      // The shared stage, where the lab had its floor and stars (Studio v3 N2).
+      ctx.stage.dress(scene, { lab: "moon" });
 
       const saved = ctx.initial as Partial<MoonState> | undefined;
       look.fixed = typeof saved?.fixed === "boolean" ? saved.fixed : matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,10 +205,6 @@ export function moonRoom(): LabHost {
       unmount = () => {
         board.dispose();
         fx.dispose();
-        stars.dispose();
-        starMat.dispose();
-        floor.geometry.dispose();
-        floor.material.dispose();
       };
     },
     unmount() {

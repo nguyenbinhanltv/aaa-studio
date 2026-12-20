@@ -23,10 +23,9 @@ export function huyetHoaRoom(): LabHost {
       const { camera, canvas } = view;
       const fx = createHuyetHoa({ lightning: true, reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches });
       const scene = new T.Scene();
-      scene.background = new T.Color(0x080611);
-      const floor = new T.GridHelper(16, 32, 0x573245, 0x241a2b);
-      floor.position.y = -.015;
-      scene.add(floor, fx.group);
+      // The shared stage, its floor and grid where the lab had its grid (Studio v3 N2).
+      const stage = ctx.stage.dress(scene);
+      scene.add(fx.group);
       const controls = new OrbitControls(camera, canvas);
       controls.minDistance = 2;
       controls.maxDistance = 22;
@@ -57,7 +56,7 @@ export function huyetHoaRoom(): LabHost {
         draw(t, _state, off) {
           if (fx.preset?.id !== id) fx.play(id);
           fx.seek(t);
-          floor.visible = !off("grid");
+          stage.floor(!off("grid"));
           bloom.on = !off("glow");
           view.draw();
         },
@@ -72,7 +71,6 @@ export function huyetHoaRoom(): LabHost {
         controls.removeEventListener("change", view.draw);
         controls.dispose();
         fx.dispose();
-        floor.dispose();
       };
     },
   };

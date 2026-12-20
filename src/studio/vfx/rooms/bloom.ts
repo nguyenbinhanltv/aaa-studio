@@ -10,7 +10,6 @@
 import * as T from "three";
 import { ink, palettes, type Element } from "../../../vfxlib/bloom.mjs";
 import { regalia } from "../../../vfxlib/bloom-stage.mjs";
-import { random } from "../../../vfxlib/textures.mjs";
 import { stageSource } from "../adapters/stage";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
@@ -70,31 +69,8 @@ export function bloomRoom(): LabHost {
       const lamp = new T.PointLight(0xffbb66, 8, 7);
       lamp.position.set(0, 1.2, 1.7);
       scene.add(lamp);
-      scene.background = new T.Color(0x090e20);
-      scene.fog = new T.FogExp2(0x11162b, 0.041);
-      const rng = random(217),
-        stars = new T.BufferGeometry();
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 1900 }, () => [(rng() - 0.5) * 39, rng() * 11, -rng() * 15 - 2]).flat(), 3));
-      const starMat = new T.PointsMaterial({ color: 0xffe6ce, size: 0.021 });
-      scene.add(new T.Points(stars, starMat));
-      const set: T.Mesh<T.BufferGeometry, T.Material>[] = [];
-      const floor = new T.Mesh(new T.CircleGeometry(24, 128), new T.MeshStandardMaterial({ color: 0x18172c, roughness: 0.54, metalness: 0.47 }));
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
-      set.push(floor);
-      for (const r of [1.08, 1.49, 2.53, 2.59, 3.67, 5.4]) {
-        const o = new T.Mesh(new T.RingGeometry(r, r + 0.014, 180), new T.MeshBasicMaterial({ color: 0x86654c }));
-        scene.add(o);
-        o.rotation.x = -Math.PI / 2;
-        o.position.y = 0.005;
-        set.push(o);
-      }
-      for (const r of [0.63, 0.72, 2.54, 2.63, 3.61]) {
-        const o = new T.Mesh(new T.RingGeometry(r, r + 0.012, 180), new T.MeshBasicMaterial({ color: r < 1 ? 0xe8ae5a : 0x785638 }));
-        scene.add(o);
-        o.position.set(0, 2.47, -2.4);
-        set.push(o);
-      }
+      // The shared stage, where the lab had its fog, stars, metal floor and rings (Studio v3 N2).
+      ctx.stage.dress(scene, { lab: "bloom" });
 
       const saved = ctx.initial as Partial<BloomState> | undefined;
       look.element = saved?.element && ELEMENTS.includes(saved.element) ? saved.element : "fire";
@@ -199,12 +175,6 @@ export function bloomRoom(): LabHost {
         board.dispose();
         fx.dispose();
         texture.dispose();
-        stars.dispose();
-        starMat.dispose();
-        for (const o of set) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
       };
     },
     unmount() {
