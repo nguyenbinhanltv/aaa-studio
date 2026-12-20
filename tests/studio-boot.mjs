@@ -5,7 +5,7 @@
 //   --shots   where the pictures go (default <buildDir>/boot-shots, outside git)
 // Checks, each in a fresh context (cold cache):
 //   1. /: at 0.5 s the top bar and the rail are on screen and on top (elementFromPoint), the old HUD and panel are
-//      under the frame, the tab title is the Studio's, no "VESPER" or "Synchronizing" anywhere; the steps run in
+//      not in the page at all (Studio v3 B3: they are built in code, for ?qa and the Phòng tập), the tab title is the Studio's, no "VESPER" or "Synchronizing" anywhere; the steps run in
 //      order, the cast step shows bytes of a known total; at ready the frame is gone, #studio is the real shell and
 //      the title is "Vesper Studio · <item>"; no page error.
 //   2. a model answering 404 (Playwright route on /assets/dummy.glb): the error screen, with the step's name, the
@@ -60,6 +60,7 @@ const looks = (page) => page.evaluate(() => {
     rail: box('.st-boot .bt-rail'),
     view: box('.st-boot .bt-view'),
     oldOnTop: ['#panel', '#target', '#player', '#abilities'].map((s) => [s, box(s)]).filter(([, b]) => b?.hud).map(([s]) => s),
+    oldPage: ['#hud', '#panel', '#target', '#player', '#abilities'].filter((s) => document.querySelector(s)),
     words: ['VESPER', 'Synchronizing'].filter((w) => text.includes(w)),
     loading: !!document.getElementById('loading'),
     title: document.title,
@@ -92,6 +93,7 @@ try {
       assert.ok(m.view.frame, 'the loading screen is on top at 0.5 s: ' + m.view.top)
       for (const k of marks) {
         assert.deepEqual(k.oldOnTop, [], `at ${k.at} s the old HUD or panel is not on top of the frame`)
+        assert.deepEqual(k.oldPage, [], `at ${k.at} s the old HUD or panel is in the page`)
         assert.deepEqual(k.words, [], `at ${k.at} s no VESPER or Synchronizing on the page`)
         assert.ok(!k.loading, 'no #loading')
         assert.match(k.title, /^Vesper Studio/, `the tab title is the Studio's at ${k.at} s: ${k.title}`)
