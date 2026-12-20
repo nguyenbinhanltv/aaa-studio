@@ -262,7 +262,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const last = live.at(-1);
     if (!last) return;
     const r = canvas.getBoundingClientRect();
-    label(`Phủ ${last.f.toFixed(1)}% · trắng ${last.w.toFixed(1)}% · vàng ${last.g.toFixed(1)}%` + (host.dark() ? "" : " · nền sáng: số sai, chuyển Đấu trường"), r.left + r.width / 2, 48, "center");
+    label(`Phủ ${last.f.toFixed(1)}% · trắng ${last.w.toFixed(1)}% · vàng ${last.g.toFixed(1)}%` + (host.dark() ? "" : " · nền sáng: số sai, chuyển sân Tối"), r.left + r.width / 2, 48, "center");
   }
 
   // ---- Reading pixels ----
@@ -419,7 +419,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     liveOn = on;
     live.length = 0;
   }, () => liveOn);
-  const darkTitle = "Chuyển sang Đấu trường: mặt nạ màu của measure.py cần nền tối như video gốc";
+  const darkTitle = "Chuyển sân chung sang Tối: mặt nạ màu của measure.py cần nền tối như video gốc";
   commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
   const darkB = button({ variant: "bare", cmd: "measure.dark", attrs: { title: darkTitle } }, "Nền tối");
   tools.append(darkB);

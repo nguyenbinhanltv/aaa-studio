@@ -1,11 +1,13 @@
 // Studio camera: framed shots of whoever is on the turntable (Toàn thân /
 // Chân dung / Phía sau), drag to turn, wheel to zoom, optional auto-rotate.
+// Studio v3 N1: the shots and the turning rate are the shared stage's (src/studio/stagekit/shots.ts).
 // It writes the game's own camera rig (eye, look, fov) once a frame, after the
 // game has worked out its view, so cutscenes and the rest of the engine stay
 // as they are.
 import * as T from "three";
+import { SPIN, shotOf, type Shot } from "./stagekit/shots";
 
-export type Shot = "full" | "portrait" | "back";
+export type { Shot } from "./stagekit/shots";
 
 /** What the camera frames: a ground position, its extents and a facing. */
 export interface Subject {
@@ -22,6 +24,8 @@ export interface Subject {
   /** Additional elevation of the full shot for wide ground effects. */
   elevation?(): number;
   closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number; distance32?: number } | undefined;
+  /** "Xoay" on a prop: its turntable turns by `dt` instead of the camera circling; false when there is none. */
+  turn?(dt: number): boolean;
 }
 
 /** The part of the window no panel covers (px). */
@@ -84,8 +88,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
   function setShot(next: Shot) {
     shot = next;
     zoom = 1;
-    yaw = next === "back" ? Math.PI + 0.3 : next === "portrait" ? 0.28 : 0.35;
-    pitch = next === "portrait" ? 0.02 : next === "back" ? 0.14 : 0.06;
+    ({ yaw, pitch } = shotOf(next));
   }
 
   // The studio owns the mouse on the canvas: stop the game's own handlers
@@ -173,7 +176,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
     },
     /** Called by the game once a frame with its camera rig. */
     frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }): boolean {
-      if (spin && !dragging) yaw += dt * 0.45;
+      if (spin && !dragging && !subject.turn?.(dt)) yaw += dt * SPIN.rate;
       const f = framing(),
         cutting = !ready,
         rate = ready ? 9 : 1e3;
