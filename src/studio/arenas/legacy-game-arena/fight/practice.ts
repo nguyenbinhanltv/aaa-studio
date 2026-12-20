@@ -54,8 +54,8 @@ export function practice(c: PracticeCtx) {
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "chips" });
   for (const [kind, label, title] of OPPONENTS) {
-    // Suhsin comes with Rin's half of the page (plan D1), and only when the page loaded her (Studio v2 G9b).
-    if (kind === "fox" && !(host.rin && host.items.fox)) continue;
+    // Suhsin only when the page loaded her (Studio v2 G9b).
+    if (kind === "fox" && !host.items.fox) continue;
     // Studio v2 L1: commands of src/studio/studio.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
@@ -72,9 +72,8 @@ export function practice(c: PracticeCtx) {
   function enter() {
     if (mode.captured) return;
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
-    // The fighter who is out; a boss, weapon or cutscene item hands the stage to them.
-    const fighter = host.active() ? "qing" : "rin";
-    if (saved.state.item !== fighter) c.choose(fighter);
+    // Qingxiao; a boss or weapon item hands the stage to her.
+    if (saved.state.item !== "qing") c.choose("qing");
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);

@@ -1,7 +1,5 @@
 import * as T from 'three'
-import { type Pose, clipInfo } from './actors'
 import { type impactKit } from './impact'
-import { type Havoc } from './havoc'
 import { notice, colors } from './core/dom'
 import type { Key } from './fightstate'
 import { theme, attune, jade } from './theme'
@@ -89,13 +87,10 @@ export function team(
   hero: T.Group,
   target: T.Vector3,
   kit: Awaited<ReturnType<typeof impactKit>>,
-  vfx: Havoc,
   avatar: Awaited<ReturnType<typeof stringblade>>,
   deal: (power: number, shred: number, heavy: boolean, stop: number) => boolean,
   impact: (kind?: number) => void,
   protect: (time: number) => void,
-  /** Qingxiao fights alone: she is the fighter from the start and there is no one to swap to. */
-  solo = false,
   bladeSound?: () => { direction: number; speed: number },
 ) {
   const heaven = frostHeaven(scene, camera, avatar.sealFinger, avatar.meta.Billows_Beneath_Heaven, avatar.bladeStyle)
@@ -338,10 +333,9 @@ export function team(
     else hero.rotation.y += turnAngle(hero.rotation.y, gaitHeading) * (1 - Math.exp(-18 * dt))
   }
 
-  const stats = () => ({ hp: 12000, cd: blank(), concerto: 0 })
-  const members = [stats(), stats()] // Rin 0, Qingxiao 1
+  /** Her skill cooldowns (the fight's `S.cd` is this object). */
+  const cd = blank()
   const initial = () => ({
-    active: solo ? 1 : 0,
     heart: 0,
     cadence: 0,
     qi: 100,
@@ -354,7 +348,6 @@ export function team(
     ground: 0,
     air: 0,
     chain: 0,
-    swap: 0,
     aura: 0,
     clarity: 0,
     erosion: 0,
@@ -369,11 +362,8 @@ export function team(
   })
   const s = initial()
 
-  // The outgoing fighter owns at most one unresolved contact during swap-cancel.
-  let release: { left: number; index: number; drawn: boolean } | null = null
   let action: Move | null = null
   let time = 0
-  let refrain = 0
   let qClip: QClipName = 'Idle_Graceful'
   let qPhase = 0
   let qSerial = 0
@@ -396,16 +386,15 @@ export function team(
   scene.add(halo)
 
   function palette() {
-    attune(s.active === 1 ? 1 : 0)
+    attune(1)
     colors()
   }
 
   function reset() {
     Object.assign(s, initial())
-    members.forEach((m) => Object.assign(m, stats()))
+    Object.assign(cd, blank())
     action = null
-    release = null
-    refrain = billows.value = 0
+    billows.value = 0
     qClip = 'Idle_Graceful'
     qPhase = 0
     qSmearing = false
@@ -419,7 +408,7 @@ export function team(
     jumpVel = 0
     glide.setScalar(0)
     resetGait(Math.PI, 0)
-    avatar.select(s.active)
+    avatar.select()
     setFlightWind(false, 0)
     arts.reset()
     xianxia.clear()
@@ -428,14 +417,12 @@ export function team(
     warm(false)
   }
 
-  /** studio-7: on the ground, in her plain form, without a swap's or a move's leftovers. */
+  /** studio-7: on the ground, in her plain form, without an entrance's or a move's leftovers. */
   function settle() {
-    release = null
     s.trans = s.flight = false
     s.steps = s.ground = s.air = s.alt = 0
     drawnIdleLeft = 0
     s.aura = s.clarity = s.erosion = 0
-    avatar.undepart()
     arts.reset()
     xianxia.clear()
     swarm.clear()
@@ -459,7 +446,7 @@ export function team(
   }
 
   function takeoff() {
-    if (s.active !== 1 || action?.kind === 'liberation') return
+    if (action?.kind === 'liberation') return
     s.qi = Math.max(45, s.qi)
     launch()
     start('takeoff', 'Sword_Flight_Takeoff', 1)
@@ -467,7 +454,7 @@ export function team(
   }
 
   function hurt(_heavy = false) {
-    if (s.active !== 1 || action?.kind === 'liberation') return
+    if (action?.kind === 'liberation') return
     jumping = false
     jumpVel = 0
     drawnIdleLeft = 2.6
@@ -480,7 +467,7 @@ export function team(
   }
 
   function parry() {
-    if (s.active !== 1 || action?.kind === 'liberation') return
+    if (action?.kind === 'liberation') return
     jumping = false
     jumpVel = 0
     drawnIdleLeft = 2.6
@@ -489,7 +476,6 @@ export function team(
   }
 
   function victory() {
-    if (s.active !== 1) return
     jumping = false
     jumpVel = 0
     land()
@@ -523,85 +509,37 @@ export function team(
   }
 
 
-  function handoff(
-    index: number,
-    clip: Pose,
-    p: number,
-  ) {
-    if (solo || index === s.active || s.swap > 0 || action?.kind === 'liberation') return false
-    const old = members[s.active]
-    const full = old.concerto >= 100
-    const nextHit = action?.meta.hitboxWindow[action.hitCursor]
-    const next = action
-      ? nextHit
-        ? nextHit.start * action.duration - action.t
-        : Infinity
-      : ((clipInfo[clip].events.find((e) => e.name === 'hit' && e.t > p)?.t ?? Infinity) - p) *
-        clipInfo[clip].duration
-    if (next > 0 && next <= 0.4 && pos.distanceTo(target) < 4.5) {
-      release = { left: next, index: s.active, drawn: !!action?.drawn }
-    }
-
-
-    const useOutro =
-      s.active === 1 &&
-      (!action ||
-        action.kind === 'dodge' ||
-        action.kind === 'jump' ||
-        action.kind === 'landSoft' ||
-        action.kind === 'preview' ||
-        action.kind === 'victory')
-    if (useOutro) arts.depart()
-    avatar.depart(
-      s.active,
-      s.active === 1 ? (useOutro ? 'Outro_Depart' : qClip) : clip,
-      s.active === 1 ? (useOutro ? 0 : qPhase) : p,
-      1,
-    )
-    playSlot('sfx_quick_swap_burst', [0.94, 1.06, 1][index] ?? 1, full ? 1.15 : 0.85)
+  /** Her full-Concerto entrance (Tonality Shift): she lands beside the target and rises onto her sword. Before 2026-12-20
+   *  (R0) it came only with a swap from the other fighter. */
+  function entrance() {
+    if (action?.kind === 'liberation') return false
+    playSlot('sfx_quick_swap_burst', 1.06, 1.15)
     kit.particles.emit(pos, 2.45, 0.47, 370, false, undefined, theme.core)
-    if (full) {
-      old.concerto = 0
-      s.aura = 14
-      s.intro = 0.35
-      chord()
-    }
+    s.aura = 14
+    s.intro = 0.35
+    chord()
     setFlightWind(false, 0)
     land()
     s.alt = 0
-    s.swap = 0.78
-    s.active = index
     s.ground = s.chain = 0
     action = null
     previewLoop = null
     s.move = ''
     wasActing = true
-    avatar.select(index)
+    avatar.select()
     palette()
     face()
-    pos.copy(target).addScaledVector(dir, -2.06).addScaledVector(right, index ? 0.91 : -0.91)
+    pos.copy(target).addScaledVector(dir, -2.06).addScaledVector(right, 0.91)
     if (pos.length() > 12) pos.setLength(12)
     face()
     resetGait(hero.rotation.y, 0)
     kit.wake(pos, dir)
-    kit.shock(pos, full ? 5.7 : 2.5, 0.54)
+    kit.shock(pos, 5.7, 0.54)
     protect(0.47)
-    if (index === 1) {
-      if (full) {
-        s.qi = 100
-        launch()
-      }
-      start('entry', full ? 'Intro_Tonality_Shift' : 'Stringblade_1', 1, undefined, full ? undefined : 0.42)
-    }
-    notice(
-      full
-        ? index
-          ? 'Tonality Shift'
-          : 'Golden Eclipse'
-        : index
-          ? 'Qingxiao · Stringblade'
-          : 'Rin · Entry',
-    )
+    s.qi = 100
+    launch()
+    start('entry', 'Intro_Tonality_Shift', 1)
+    notice('Tonality Shift')
     return true
   }
 
@@ -726,7 +664,6 @@ export function team(
     perfect = false,
     locked = false,
   ) {
-    const cd = members[1].cd
     const a = action
     if (a?.kind === 'liberation' || (a?.kind === 'reckoning' && a.hitCursor === 0)) return 'busy'
     if (k === 'Shift') {
@@ -815,7 +752,6 @@ export function team(
       s.energy -= 125
       cd.R = 25
       s.clarity = 18
-      members[1].concerto = Math.min(100, members[1].concerto + 20)
       face()
       if (pos.distanceTo(target) < 3.1) {
         pos.copy(target).addScaledVector(dir, -3.1)
@@ -1076,49 +1012,21 @@ export function team(
   }
 
   function reward() {
-    if (refrain) return
-    const m = members[s.active]
-    if (action?.kind !== 'liberation') {
-      m.concerto = Math.min(100, m.concerto + 14)
-      if (s.active === 1) s.energy = Math.min(125, s.energy + 17)
-    }
+    if (action?.kind !== 'liberation') s.energy = Math.min(125, s.energy + 17)
   }
 
   function tick(dt: number, real: number, move: T.Vector3, busy: boolean, sprint = false, walk = false) {
     time += dt
-    for (const [i, m] of members.entries()) {
-      if (i === s.active) continue
-      const bench = m.cd
-      for (const k in bench) bench[k as Key] = Math.max(0, bench[k as Key] - dt)
-    }
-    s.swap = Math.max(0, s.swap - real)
     s.intro = Math.max(0, s.intro - real)
     s.aura = Math.max(0, s.aura - dt)
     s.clarity = Math.max(0, s.clarity - dt)
     if (busy) {
-      release = null
       if (action) {
         action = null
         s.move = ''
       }
       land()
       s.alt = 0
-      qSmearing = false
-      return
-    }
-    if (release && (release.left -= real) <= 0) {
-      const { index, drawn } = release
-      release = null
-      vfx.cut(center.copy(target).setY(1.27), temp.set(0.77, 0.45, -0.3), 3.5, 0.14, 0.27, index === 1 ? jade.core : '#ff174a')
-      refrain = 1
-      deal(920, 6, false, 0.022)
-      refrain = 0
-      if (index === 1 && !s.trans) {
-        if (drawn) s.cadence = Math.min(100, s.cadence + 25)
-        else s.heart = Math.min(100, s.heart + 29)
-      }
-    }
-    if (s.active !== 1) {
       qSmearing = false
       return
     }
@@ -1283,14 +1191,10 @@ export function team(
     }
   }
 
-  function sample(base: Pose, p: number, serial: number) {
-    return { pose: base, p, serial }
-  }
-
   function visual(dt: number, real: number, echo = 0, reduced = false) {
     const a = action
     let moveSpeed = 0
-    if (s.active === 1) {
+    {
       if (a) {
         qClip = a.clip
         qPhase = Math.min(1, a.t / a.duration)
@@ -1345,7 +1249,7 @@ export function team(
     avatar.fly.aim(a && a.kind !== 'preview' ? target : null)
     avatar.update(
       dt,
-      s.active === 1,
+      true,
       s.alt,
       drawnNow,
       s.flight,
@@ -1361,10 +1265,10 @@ export function team(
     )
     const casting = a?.clip === 'Billows_Beneath_Heaven'
     arts.update(dt, qClip, avatar.meta[qClip], qPhase, a?.duration ?? avatar.meta[qClip].duration,
-      s.alt, s.active === 1, s.steps, s.trans, reduced, echo)
+      s.alt, true, s.steps, s.trans, reduced, echo)
     xianxia.update(
       dt,
-      s.active === 1,
+      true,
       pos,
       hero.quaternion,
       s.alt,
@@ -1374,13 +1278,12 @@ export function team(
       false,
       camera,
     )
-    swarm.update(dt, s.active === 1, pos, hero.quaternion, s.alt, s.trans && !casting, s.flight,
+    swarm.update(dt, true, pos, hero.quaternion, s.alt, s.trans && !casting, s.flight,
       s.flight && (qClip === 'Sword_Glide_Start' || qClip === 'Sword_Glide_Loop'), false)
     guqin.update(dt)
     // vfx-r22: the speed lines follow her dashes: Judgement, Sword_Dodge and the flight glide.
     {
       const dashing =
-        s.active === 1 &&
         (qClip === 'Severing_Note_Judgement' || qClip === 'Sword_Dodge' || qClip === 'Sword_Glide_Start' || qClip === 'Sword_Glide_Loop')
       const u = dashLinesMat.uniforms
       u.k.value += ((dashing ? 1 : 0) - u.k.value) * Math.min(1, dt * 10)
@@ -1390,7 +1293,7 @@ export function team(
       dashLines.visible = u.k.value > 0.01
     }
     const flightGlide =
-      s.active === 1 && s.flight
+      s.flight
         ? qClip === 'Sword_Glide_Loop'
           ? 1
           : qClip === 'Sword_Glide_Start'
@@ -1399,7 +1302,7 @@ export function team(
               ? 0.35
               : clamp(glide.length() / 6.5, 0.12, 0.58)
         : 0
-    setFlightWind(s.active === 1 && s.flight && !previewLoop, flightGlide)
+    setFlightWind(s.flight && !previewLoop, flightGlide)
     halo.visible = !casting && (s.aura > 0 || s.clarity > 0)
     halo.position.copy(pos).setY(0.23 + s.alt)
     halo.rotation.set(1.39, 0.12 * Math.sin(time * 4), time)
@@ -1409,9 +1312,9 @@ export function team(
     const a = action
     billows.value = 0
     if (s.intro > 0) camera.rotateZ(0.136 * Math.sin((Math.PI * s.intro) / 0.35))
-    if (s.active !== 1 || a?.clip !== 'Billows_Beneath_Heaven') {
+    if (a?.clip !== 'Billows_Beneath_Heaven') {
       heaven.hide()
-      if (s.active === 1) arts.lens(reduced)
+      arts.lens(reduced)
       return
     }
     billows.value = smooth(a.t, 0, .43) * (1 - smooth(a.t, 2.32, 2.88))
@@ -1425,22 +1328,17 @@ export function team(
     xianxia.warm(on)
     swarm.warm(on)
     guqin.warm(on)
-    // Warming ends with her rig hidden (she used to wait for a swap): alone, she is the one on stage.
-    if (!on && solo) avatar.select(1)
+    // Warming ends with her rig hidden: she is the one on stage.
+    if (!on) avatar.select()
     billows.value = on ? 1 : 0
     halo.visible = on
   }
 
   return {
     s,
-    members,
+    cd,
     reset,
-    handoff,
-    /** Studio v2 G9c: Rin loaded in the page: Qingxiao no longer fights alone, so a swap to Rin is allowed (and a reset
-     *  starts on Rin, as on a page that opened with her). */
-    join() {
-      solo = false
-    },
+    entrance,
     settle,
     launch,
     takeoff,
@@ -1454,7 +1352,6 @@ export function team(
     snap: avatar.snap,
     /** studio-4: the action playing now (the studio scrubs its clock). */
     get action() { return action },
-    sample,
     tick,
     visual,
     lens,
@@ -1482,7 +1379,7 @@ export function team(
       return !!action
     },
     get multiplier() {
-      return (s.aura > 0 ? 1.22 : 1) * (s.active === 1 ? 1 + 0.035 * s.erosion : 1)
+      return (s.aura > 0 ? 1.22 : 1) * (1 + 0.035 * s.erosion)
     },
     get ascendant() {
       return !!action && (action.kind === 'counter' || (action.kind === 'ground' && [2, 3].includes(action.stage)))

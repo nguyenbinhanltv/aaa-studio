@@ -555,25 +555,3 @@ html.studio-shell #hud {
   width: var(--vp-width, 100%);
   height: var(--vp-height, 100%);
 }
-html.studio-shell #bars:before,
-html.studio-shell #bars:after {
-  left: var(--vp-left, 0px);
-  right: auto;
-  width: var(--vp-width, 100%);
-}
-html.studio-shell #bars:before {
-  top: var(--vp-top, 0px);
-}
-html.studio-shell #bars:after {
-  bottom: calc(100vh - var(--vp-bottom, 100vh));
-}
-html.studio-shell #title {
-  left: calc(var(--vp-left, 0px) + 0.085 * var(--vp-width, 100vw));
-  bottom: calc(100vh - var(--vp-bottom, 100vh) + 0.23 * var(--vp-height, 100vh));
-}
-html.studio-shell #victory {
-  left: var(--vp-left, 0px);
-  right: auto;
-  width: var(--vp-width, 100%);
-  top: calc(var(--vp-top, 0px) + 0.56 * var(--vp-height, 100vh));
-}

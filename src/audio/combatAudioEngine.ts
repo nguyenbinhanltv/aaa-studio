@@ -77,10 +77,6 @@ const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
   sfx_stagger_break: 3,
   sfx_player_hurt: 1,
   sfx_quick_swap_burst: 2,
-  sfx_rin_slash_light: 1,
-  sfx_rin_slash_heavy: 2,
-  sfx_eclipse_rush: 2,
-  sfx_eclipse_drop: 3,
   sfx_qing_sheathe_draw: 2,
   sfx_qing_guqin_pluck_single: 3,
   sfx_qing_guqin_chord_gliss: 3,
@@ -99,7 +95,6 @@ const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
   sfx_env_grapple_hook: 1,
   sfx_ui_click_confirm: 0,
   sfx_ui_skill_ready: 0,
-  sfx_cutscene_whoosh: 2,
 }
 
 export class CombatAudioEngine {

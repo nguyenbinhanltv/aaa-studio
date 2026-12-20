@@ -11,7 +11,6 @@
     <link rel="preload" href="/assets/env/sanctuary.glb" as="fetch" crossorigin />
     <!-- Suhsin's two GLBs are preloaded by src/boot.ts, only on a page whose item set has her (Studio v2 G9b) -->
     <link rel="preload" href="/assets/vfx/vfx_meshes.glb" as="fetch" crossorigin />
-    <link rel="preload" href="/assets/cinematics.glb" as="fetch" crossorigin />
   </head>
   <body>
     <canvas id="field"></canvas>
@@ -30,10 +29,8 @@
         </div>
         <details id="qingKit">
           <summary>Qingxiao Kit</summary>
-          <button id="toQing">Swap to Qingxiao</button>
           <button id="fillForte">Fill Qin Heart + Sword Cadence (100/100)</button>
           <button id="fly">Enter Sword Flight</button>
-          <button id="fillIntro">Fill Concerto (Intro Burst)</button>
           <button id="fillEnergy">Fill Liberation Energy</button>
         </details>
         <details id="audioMix">
@@ -64,17 +61,15 @@
       </div>
       <div id="lock"></div>
       <div id="notice"></div>
-      <div id="roster" aria-label="Quick swap"></div>
       <div id="player">
         <div id="teamAura"></div>
-        <div id="hearts" hidden>
+        <div id="hearts">
         <div id="flight"></div>
         <div id="stance"></div>
         <div class="heart-label"><span id="qin"></span><span id="cadence"></span></div>
         <div id="twin"><i></i><i></i></div>
         <div id="power"></div>
         </div>
-        <div id="forte"><i id="chargeFill"></i></div>
         <div id="hp"><i id="hpFill"></i></div>
         <div class="caption">
           <small>Lv. 90</small> &nbsp; <span id="fighter"></span><span id="health"></span>
@@ -82,21 +77,11 @@
       </div>
       <div id="abilities"></div>
     </div>
-    <div id="bars"></div>
-    <!-- Studio v2 G6: the top bar sits outside #hud, so a cutscene fading the HUD never hides #mute (src/core/audio-ui.ts). -->
+    <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (src/core/audio-ui.ts). -->
     <aside>
       <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
       ><button id="help" aria-label="Controls">?</button>
     </aside>
-    <div id="title">
-      <small>Frequency Anomaly &nbsp;//&nbsp; Overlord Class</small>
-      <strong>Tacet Construct</strong>
-      <span>Warden of the silent court</span>
-    </div>
-    <div id="victory">
-      <small>Frequency Anomaly Silenced</small>
-      <strong>Victory</strong>
-    </div>
     <div id="loading">V E S P E R &nbsp; / &nbsp; Synchronizing…</div>
     <script type="module" src="/src/boot.ts"></script>
   </body>

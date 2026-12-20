@@ -2,8 +2,8 @@
 // Studio VFX list (step 5): each entry plays the move that makes the effect,
 // through the same inputs the player uses, so what shows is the game's own VFX.
 export interface FxHost {
-  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled; "counter" attacks as after a perfect dodge,
-   *  "R2" is Rin's R cast again in a fight (the short take). */
+  /** A game input ("attack", "Shift", "E", "Q", "F", "R"), cooldown and charge refilled; "counter" attacks as after a
+   *  perfect dodge. */
   press(a: string): void;
   /** A string of `n` basic attacks, each pressed as the one before it lets go. */
   string(n: number): void;
@@ -37,26 +37,13 @@ const string = (n: number): Step[] => [[0, (h) => h.string(n)]];
 const concerto: Fx = {
   id: "concerto",
   name: "Ra sân (Concerto đầy)",
-  how: "Đổi sang khi Concerto của người trước đầy",
+  how: "Vào sân khi Concerto đầy",
   steps: [[0, (h) => h.entrance()]],
 };
 
 const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
 
-export const FX: Record<"rin" | "qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
-  rin: [
-    { id:"chain", name:"Xích Kiếm · Liên kích", how:"Chuột trái ×3", steps:[[0,h=>h.preview("chain")]] },
-    { id:"E", name:"Vòng nhật thực", how:"E", steps:[tap("E")] },
-    { id:"Q", name:"Echo Slam", how:"Q", steps:[tap("Q")] },
-    // The Studio fills Thực before it presses F, so the row is Khai Thực (Eclipse_Open), not Hồi Thực.
-    { id:"F", name:"Khai Thực", how:"F khi Thực đầy", steps:[tap("F")] },
-    { id:"R", name:"Huyết nhật", how:"R", steps:[tap("R")] },
-    { id:"R2", name:"Huyết nhật · bản ngắn", how:"R lần sau trong trận", steps:[tap("R2")] },
-    { id:"dodge", name:"Né", how:"Shift", steps:[tap("Shift")] },
-    { id:"counter", name:"Phản đòn", how:"Sau khi né", steps:[tap("counter")] },
-    { id:"jump", name:"Nhảy", how:"Space", steps:[tap("Space")] },
-    concerto,
-  ],
+export const FX: Record<"qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
   qing: [
     { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: string(4) },
     { id: "E", name: "Severing Note (E)", how: "E", steps: [tap("E")] },

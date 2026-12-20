@@ -1,30 +1,26 @@
 // Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. Xiao, the Tacet Construct, the
-// Torii arena and the effect pools are always there; Rin (her model, motion data and effects) and Suhsin (her two GLBs)
-// load only when the item the page opens on needs them. `?item=rin` and a cutscene (`s:*`)
-// need Rin; Qingxiao, her weapons, the construct, HIYUKI, Tuyết Ly and a model opened from this machine need neither
-// (HIYUKI's GLB and Tuyết Ly's VRM load the first time each is chosen, src/studio/avatar.ts and xueli.ts); Suhsin and
-// her colossal form need her. No `?item` (so also `?qa` and `?teamQA` without one), or an item this table does not
-// know (`skill:*`), loads both, as every page did before G9b. `?boss=fox` adds Suhsin. Nothing here reads
+// Torii arena and the effect pools are always there; Suhsin (her two GLBs) loads only when the item the page opens on
+// needs her. Qingxiao, her weapons, the construct, HIYUKI, Tuyết Ly and a model opened from this machine do not (HIYUKI's
+// GLB and Tuyết Ly's VRM load the first time each is chosen, src/studio/avatar.ts and xueli.ts); Suhsin and her colossal
+// form do. No `?item` (so also `?qa` and `?teamQA` without one), or an item this table does not know (`skill:*`), loads
+// her, as every page did before G9b. `?boss=fox` adds Suhsin. Nothing here reads
 // localStorage: a test hook gets the same set every time. Choosing an item outside the set never reloads the page:
 // since G9c src/studio/studio.ts loads what it needs in the page, into the slots below.
 import * as T from "three";
 
-export type ItemSet = { rin: boolean; fox: boolean };
+export type ItemSet = { fox: boolean };
 
-const FULL: ItemSet = { rin: true, fox: true };
-/** Items that need Rin: her own and the four boss cutscenes (her choreography). */
-const RIN = (id: string) => id === "rin" || id.startsWith("s:");
+const FULL: ItemSet = { fox: true };
 /** Items that need Suhsin. */
 const FOX = ["suhsin", "colossus"];
-/** Items that need neither: Qingxiao and her two weapons (plan D1), the construct, the two VRM characters
+/** Items that do not need her: Qingxiao and her two weapons (plan D1), the construct, the two VRM characters
  *  (src/studio/avatar.ts AVATAR.id, src/studio/xueli.ts XUELI.id) and models opened from this machine. */
 const ALONE = ["qing", "w:jian", "w:heaven", "tacet", "hiyuki", "xueli"];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {
-  if (RIN(item)) return { rin: true, fox: false };
-  if (FOX.includes(item)) return { rin: false, fox: true };
-  if (ALONE.includes(item) || item.startsWith("local:")) return { rin: false, fox: false };
+  if (FOX.includes(item)) return { fox: true };
+  if (ALONE.includes(item) || item.startsWith("local:")) return { fox: false };
   return { ...FULL };
 }
 
@@ -39,15 +35,15 @@ export function startSet(query: URLSearchParams): { item: string | null; set: It
 /** Whether a page that loaded `set` can show `item`. */
 export const covers = (set: ItemSet, item: string) => {
   const n = needs(item);
-  return (!n.rin || set.rin) && (!n.fox || set.fox);
+  return !n.fox || set.fox;
 };
 
 // ---- Studio v2 G9c: an item loaded inside the page, into a slot made at start-up, through the warm gate ----------------
 // Each slot's group is put in the scene as the page starts, before the cast, so scene.children has the same order
-// whether Suhsin or Rin came at start-up or later. load() makes the item hidden, runs the gate (src/core/warm.ts
+// whether Suhsin came at start-up or later. load() makes the item hidden, runs the gate (src/core/warm.ts
 // warmObject: compileAsync into the game's target, initTexture, one real frame under the Studio's cover, gpuFence)
 // and only then counts it as loaded; a move played after that links no shader program. G9d adds dispose().
-export type SlotId = "rin" | "fox";
+export type SlotId = "fox";
 export interface ItemSlot<V> {
   id: SlotId;
   /** Made at start-up at a fixed place in scene.children. */

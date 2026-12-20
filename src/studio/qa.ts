@@ -54,7 +54,7 @@ export interface QaCtx {
   restore(s: Partial<StudioState>): Promise<unknown>;
   /** What a run of fixed steps plays from its first step: the VFX row seen last, else the clip from its start. */
   start(): void;
-  /** Rin's basic attack from a clean stance, the target dummy out (the hit-stop and shake check). */
+  /** Qingxiao's basic attack from a clean stance, the target dummy out (the hit-stop and shake check). */
   attack(): void;
   /** The studio camera's eye this frame, before the fight's shake (camera.ts `seen`). */
   eye(): number[];
@@ -230,7 +230,7 @@ export function studioQa(c: QaCtx) {
   }
 
   // ---- The hit-stop and shake check ----------------------------------------------------------------------------------
-  /** Rin's basic attack (A1) on the target dummy in fixed steps, held in place: how many steps the move lasts, and the
+  /** Qingxiao's basic attack on the target dummy in fixed steps, held in place: how many steps the move lasts, and the
    *  camera at each step. The move is what the fighter plays one step in; it is over when she plays something else.
    *  `max` steps are run whatever happens (a fixed-step run cannot be cut short). The shake is the camera's offset
    *  from the studio camera's eye (camera.position less the eye the Studio set that frame): with shake 0 it is 0. */
@@ -241,7 +241,7 @@ export function studioQa(c: QaCtx) {
       const left = replay.remaining;
       if (left === null) return;
       const n = host.clip();
-      log.push({ step: max - left, name: n.name, t: n.t, eye: host.movie.lens().slice(0, 3), studio: c.eye() });
+      log.push({ step: max - left, name: n.name, t: n.t, eye: host.lens().slice(0, 3), studio: c.eye() });
     };
     perFrame.add(watch);
     try {
@@ -261,7 +261,7 @@ export function studioQa(c: QaCtx) {
     const steps = [...by.values()].sort((a, b) => a.step - b.step);
     const name = steps[0]?.name ?? "";
     const over = steps.find((e) => e.name !== name)?.step ?? max + 1;
-    const stops = c.stops(name).length ? c.stops(name) : c.stops(o.clip ?? "A1");
+    const stops = c.stops(name).length ? c.stops(name) : c.stops(o.clip ?? "Stringblade_1");
     // The hit window: from the step the first hit lands to 0.5 s after it.
     const hitAt = (stops.length && steps.find((e) => e.name === name && (e.t ?? 0) >= stops[0][0])?.step) || 1;
     const window = steps.filter((e) => e.step >= hitAt && e.step <= hitAt + 30);

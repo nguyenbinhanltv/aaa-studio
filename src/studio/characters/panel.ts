@@ -91,7 +91,7 @@ export function characterPanel(
     const e = entryNow();
     about.replaceChildren();
     if (!e) {
-      about.append(h("p", { class: "ch-hint" }, "Mục này không có trong sổ nhân vật (vũ khí, cutscene)."));
+      about.append(h("p", { class: "ch-hint" }, "Mục này không có trong sổ nhân vật (vũ khí)."));
       spine.value = "";
       return;
     }
@@ -99,7 +99,6 @@ export function characterPanel(
     const add = (k: string, v: string) => dl.append(h("dt", null, k), h("dd", null, v));
     add("Nhân vật", e.name);
     add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : "dự án");
-    add("Cần model Rin", e.needsRin ? "có" : "không");
     add("Gốc rig", e.rigRoot ?? "không có");
     add("Điểm gắn", e.sockets?.join(", ") || "theo tên xương");
     add("Hướng nhìn", e.gaze ? [e.gaze.head, e.gaze.neck, ...(e.gaze.eyes ?? [])].filter(Boolean).join(", ") : "không có");

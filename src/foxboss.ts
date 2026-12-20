@@ -5,7 +5,7 @@
 // on top of the shared combat clock in main.ts. The colossal form only stands
 // in the open for the Studio's "colossus" item.
 //
-// main.ts keeps owning the fight (health, the telegraph ring, damage to Rin);
+// main.ts keeps owning the fight (health, the telegraph ring, damage to the hero);
 // this module only reads that state each frame and performs it.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -29,7 +29,7 @@ const VERMILION = "#ff3a1c",
 
 /** What the fight looks like this frame (read from main.ts's closure). */
 export type FoxFrame = {
-  /** World-clock step (slowed by hitstop, cutscenes and Perfect Dodge). */
+  /** World-clock step (slowed by hitstop, the ultimate and Perfect Dodge). */
   dt: number;
   /** Seconds since the attack cycle began; the strike lands at 3.14. */
   attackTime: number;
@@ -44,8 +44,6 @@ export type FoxFrame = {
   /** Hit flinch 0..1 (decays in main.ts). */
   flinch: number;
   hero: T.Vector3;
-  /** A boss cutscene holds the fight. */
-  capturing: boolean;
 };
 
 // The strike of every attack clip is authored at this time (seconds), which is
@@ -556,7 +554,7 @@ export async function foxBoss(
     dissolve: { value: 0 },
   };
   // Duel model: a child of the construct's group, so it shares its position,
-  // facing (local +Z toward Rin) and visibility rules.
+  // facing (local +Z toward the hero) and visibility rules.
   const root = new T.Group();
   root.name = "fox_boss";
   root.add(duel.scene);
@@ -629,14 +627,12 @@ export async function foxBoss(
     setDroneVisible(kind !== "fox");
     for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
       el.classList.toggle("on", el.dataset.boss === kind);
-    // Nameplate and the intro title card.
+    // Nameplate.
     const plate = document.querySelector("#target");
-    const title = document.querySelector("#title strong");
     const label = kind === "fox" ? FOX_NAME : "Tacet Construct";
     if (plate)
       for (const n of plate.childNodes)
         if (n.nodeType === 3 && n.textContent!.trim()) n.textContent = " " + label;
-    if (title) title.textContent = label;
     reset();
   }
   function reset() {
@@ -735,7 +731,7 @@ export async function foxBoss(
         defeated = false;
         anim.play("Fox_Idle_Float", 0, 0.3);
       }
-      if (f.warning && !lastWarning && !f.capturing) {
+      if (f.warning && !lastWarning) {
         // A new telegraph: pick the move.
         attackParry = f.parry;
         if (studioNext) {

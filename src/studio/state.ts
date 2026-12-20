@@ -1,7 +1,7 @@
 // Studio v2 L7: one StudioState that the URL, notes and baselines carry and give back (STUDIO_PLAN_V2.md section 6).
 //   snapshot()  where the Studio is now
 //   restore(s)  back there, part by part in a fixed order; says which parts it applied and which it could not
-//   link(s)     the address that opens the Studio there: `/?ws=vfx&item=rin&fx=E&step=30&arena=neutral-grid`
+//   link(s)     the address that opens the Studio there: `/?ws=vfx&item=qing&fx=E&step=30&arena=neutral-grid`
 //   parse(q)    the state an address asks for (only what it names)
 // The address bar follows the Studio with history.replaceState, at most four times a second and only when the link
 // changes: a clip or move that plays leaves `t` and `step` out of it, so playing writes nothing.
@@ -37,7 +37,7 @@ export interface StudioState {
   still: boolean;
   shot: Shot;
   cam: [yaw: number, pitch: number, zoom: number];
-  /** Rin's palette by name ("Havoc"). */
+  /** The palette by name ("Havoc"). */
   pal: string;
   bloom: boolean;
   /** Render resolution: "auto", "full" or "75". */
@@ -110,7 +110,7 @@ export function studioState(host: StateHost) {
           console.warn("studio state: " + part, e);
           ok = false;
         }
-        // The page is going to another address that holds the rest (an item that needs Rin's half).
+        // The page is going to another address that holds the rest (an item that needs Suhsin).
         if (ok === "reload") {
           skipped.push(...ORDER.slice(ORDER.indexOf(part)).filter((p) => FIELDS[p].some((k) => s[k] !== undefined)));
           break;

@@ -1,13 +1,11 @@
 // Studio v2 G7: the start-up warm-up, out of src/main.ts with every statement in the order it had. Under the loading
-// screen it touches every clip, shows every effect pool once, runs the HUD's cutscene fade and the boss sequences'
-// overlays, looks round the arena from eight places and waits for the GPU, so nothing a move or a sequence shows later
-// is new to the mixer, the compositor or the GPU. settleFrames() and gpuFence() are its two waits, on their own for the
+// screen it touches every clip, shows every effect pool once, looks round the arena from eight places and waits for the
+// GPU, so nothing a move shows later is new to the mixer, the compositor or the GPU. settleFrames() and gpuFence() are its two waits, on their own for the
 // loading of one item inside the page (plan G9c).
 import type * as T from "three";
-import type { actors, Pose } from "../actors";
+import type { actors } from "../actors";
 import { lightRig } from "./lights";
 
-const $ = (id: string) => document.getElementById(id)!;
 const { sin, cos, PI } = Math;
 type Cast = Awaited<ReturnType<typeof actors>>;
 /** A rig or an effect pool that shows everything it owns (on), then hides it again (off). */
@@ -38,12 +36,9 @@ export async function warmUp(ctx: {
   scene: T.Scene;
   camera: T.PerspectiveCamera;
   device: T.WebGLRenderer;
-  /** Rin's takes by name: each is played for one frame. */
-  takes: Record<string, unknown>;
-  /** The rig's frame (src/actors.ts), its own warm pass, the construct's dissolve, and Rin's sword hilt. */
+  /** The cast's frame (src/actors.ts), its own warm pass, and the trail's fixed hilt. */
   animate: Cast["animate"];
   warm(on: boolean): void;
-  puppet: { dissolve: number; cracks: number; weight: number };
   hilt: T.Object3D;
   /** The construct's parry ring. */
   telegraph: T.Object3D;
@@ -53,20 +48,16 @@ export async function warmUp(ctx: {
   fox: Warmed | null;
   vfx: Warmed;
   fx: Warmed & { update(dt: number, camera: T.Camera, cut: boolean): void };
-  boss: Warmed & { reset(): void };
   environment(dt: number, ult: number, cameraDistance: number, phase?: number): void;
   /** The renderer's compile pass, and the audio bake begun as the page opened. */
   warmup(): Promise<unknown>;
   baking: Promise<unknown>;
   render(pulse: number, ult: number, flash?: number, kind?: number): void;
   /** The fight camera's frame. */
-  view(dt: number, p: number, heroDt: number): void;
+  view(dt: number): void;
 }) {
-  const { studioPage, scene, camera, device, takes, animate, warm, puppet, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, boss, environment, warmup, baking, render, view } = ctx;
-  // Touch every clip once so the mixer has bound all tracks before play starts.
-    Object.keys(takes).forEach((name,i)=>animate(.2,name as Pose,-2-i,.5,0,0,false));
-  for (let i = 0; i < 24; i++)
-    animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
+  const { studioPage, scene, camera, device, animate, warm, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, environment, warmup, baking, render, view } = ctx;
+  for (let i = 0; i < 24; i++) animate(0.02, 0, false);
   telegraph.visible = true;
   // studio-10: the Studio's fixed lights (src/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
   // before the warm-up, at 0 until used: the light count is part of every lit program, so a light added later recompiles them.
@@ -81,32 +72,8 @@ export async function warmUp(ctx: {
   fx.update(0.04, camera, true);
   await document.fonts.load("italic bold 28px Georgia", "1234567890");
   await Promise.all([warmup(), baking]);
-  // Run the HUD's cutscene fade once under the (slightly see-through) loading
-  // screen, so the compositor has drawn the HUD layer at partial opacity before play.
-  $("hud").classList.add("cinematic");
-  // The cutscene overlays (title card, victory card, skip hint) get the same
-  // treatment, and the construct is drawn once half dissolved under the phase-two
-  // sky, so nothing about the four sequences is new to the GPU when they play.
-  boss.warm(true);
-  $("bars").classList.add("skippable");
-  $("bars").style.setProperty("--bars", "6vh");
-  puppet.dissolve = 0.5;
-  puppet.cracks = puppet.weight = 1;
-  animate(0, "Idle_Graceful", -1, 0, 0, 0, false);
-  environment(0, 0.3, 4.25, 0.6);
-  render(0, 0.3);
-  await settleFrames(3);
-  $("hud").classList.replace("cinematic", "reveal");
-  await settleFrames(3);
-  $("hud").classList.remove("reveal");
-  boss.warm(false);
-  $("bars").classList.remove("skippable");
-  $("bars").style.setProperty("--bars", "0vh");
-  boss.reset();
-  environment(0, 0, 4.25, 0);
-  fx.update(0.04, camera, true);
   // Look around once from the middle and from a crane height, so every mesh and
-  // texture in the arena is on the GPU before play: cutscene cameras show parts
+  // texture in the arena is on the GPU before play: the Studio's cameras show parts
   // of it the gameplay camera never faced during loading.
   camera.fov = 80;
   camera.updateProjectionMatrix();
@@ -122,7 +89,7 @@ export async function warmUp(ctx: {
     camera.updateMatrixWorld();
     render(0, 0);
   }
-  view(0, 0, 0);
+  view(0);
   render(1, 1, 1, 1);
   render(1, 1, 1);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

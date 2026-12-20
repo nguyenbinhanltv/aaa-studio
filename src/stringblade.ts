@@ -3,13 +3,9 @@ import {portrait as bindPortrait, type Expression} from "./portrait"
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { boneSpringChains, footLocks, type BoneChainSpec } from './secondary'
 import { FROSTBLADE_EVENTS, attachFrostblade } from './frostblade'
 import { Spring } from './motion'
-import type { Pose } from './actors'
-import {takeFor} from './rin04/motion'
-import { jade } from './theme'
 import { flySword } from './flysword'
 
 const V = T.Vector3
@@ -484,10 +480,6 @@ function createBoneHagoromo(scene: T.Scene, joint: (n: string) => T.Object3D) {
 export async function stringblade(
   scene: T.Scene,
   hero: T.Group,
-  rin: T.Group,
-  _blade: T.Group,
-  fabric: T.Group,
-  rinClips: T.AnimationClip[],
   expression:Expression,
 ) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -1085,107 +1077,27 @@ export async function stringblade(
     b.quaternion.premultiply(twistQ)
   }
 
-  // Departing Quick-Swap dissolving ghosts for both Rin (0) and Qingxiao (1).
-  const double = (src: T.Object3D, clips: T.AnimationClip[], color: T.ColorRepresentation, into: T.Object3D) => {
-    const ghost = clone(src)
-    const ghostMixer = new T.AnimationMixer(ghost)
-    const actions = new Map(
-      clips.map((c) => {
-        const a = ghostMixer.clipAction(c)
-        a.setLoop(T.LoopOnce, 1)
-        a.clampWhenFinished = true
-        return [c.name, a]
-      }),
-    )
-    const fade = { value: 0 }
-    const m = new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { fade, color: { value: new T.Color(color) } },
-      vertexShader: `
-#include <common>
-#include <skinning_pars_vertex>
-varying vec3 point;
-void main(){
-#include <skinbase_vertex>
-#include <begin_vertex>
-#include <skinning_vertex>
-  point = transformed;
-#include <project_vertex>
-}`,
-      fragmentShader: `varying vec3 point; uniform vec3 color; uniform float fade;
-void main(){
-  float d = fract(sin(dot(floor(point * 62.), vec3(5.2, 7.1, 2.1))) * 413.3);
-  if (d < 1. - fade) discard;
-  gl_FragColor = vec4(color * (0.18 + 0.45 * d + 1.25 * step(fade + d, 1.13)), fade * 0.84);
-}`,
-    })
-    ghost.traverse((o) => {
-      if (o instanceof T.Mesh) {
-        o.material = m
-        o.castShadow = false
-        o.frustumCulled = false
-      }
-    })
-    ghost.visible = false
-    into.add(ghost)
-    return { ghost, mixer: ghostMixer, actions, fade, left: 0, act: null as T.AnimationAction | null }
-  }
-  const doubles = [double(rin, rinClips, '#53bdff', scene), double(q, qClips, jade.core, scene)]
-  const frostGhost = frost.ghost(doubles[1].ghost)
-
-  // Create the visible sword after cloning the swap doubles. The old rig stays masked.
+  // The visible sword. The old rig stays masked.
   const blades = swordRig(q, frost.model)
-  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, ghost: doubles[1].ghost, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small })
-
-  function depart(index: number, clipName: Pose | QClipName, p: number, rate: number) {
-    const d = doubles[index]
-    d.ghost.position.copy(hero.position)
-    d.ghost.quaternion.copy(hero.quaternion)
-    d.ghost.position.y += index ? q.position.y : 0
-    d.left = 0.42
-    d.mixer.stopAllAction()
-    if (index) {
-      const copy = d.ghost.getObjectByName('flight_sword_anchor')
-      if (copy) copy.visible = clipName === 'Outro_Depart' ? false : deck.visible
-    }
-    const act = d.actions.get(index===0 ? takeFor(clipName as Pose) : clipName) ?? d.actions.get('Idle_Graceful')!
-    act.reset().setEffectiveTimeScale(rate).play()
-    act.time = act.getClip().duration * Math.min(0.96, p)
-    d.mixer.update(0)
-    d.act = act
-    if (index) frostGhost?.(act)
-  }
-
-  /** studio-7: no fading double left behind after a swap. */
-  function undepart() {
-    for (const d of doubles) {
-      d.left = 0
-      d.ghost.visible = false
-    }
-  }
+  const fly = flySword({ hero, rig: q, clips: qClips, meta, sword, scabbard, anchor: frost.model.getObjectByName('halo_anchor'), swarm: frost.small })
 
   // Laps of the loop playing (gait plants, below).
   let loopLap = 0
   let loopP = 0
 
-  // index: Rin 0, Qingxiao 1
-  function select(index: number) {
-    const active = index === 1
-    rin.visible = fabric.visible = index === 0
-    q.visible = hagoromo.mesh.visible = active
+  /** Qingxiao on stage, settled: her rig and sleeves shown, the sword at rest, her springs and face from rest. */
+  function select() {
+    q.visible = hagoromo.mesh.visible = true
     fly.rest()
     prev.copy(hero.position)
     prevHeading = hero.rotation.y
     bankSpring.reset(0)
     pitchSpring.reset(0)
     q.rotation.set(0, 0, 0)
-    if (active) {
-      springRig.reset()
-      expression.reset()
-      snapNext = true
-      settling = false
-    }
+    springRig.reset()
+    expression.reset()
+    snapNext = true
+    settling = false
   }
 
   let clock = 0
@@ -1198,7 +1110,7 @@ void main(){
     drawn: boolean,
     flying: boolean,
     charged: boolean,
-    real: number,
+    _real: number,
     _pluck: boolean,
     clipName: QClipName,
     phase: number,
@@ -1207,15 +1119,6 @@ void main(){
     lateral = 0,
     landed = 0,
   ) {
-    for (const d of doubles) {
-      d.ghost.visible = d.left > 0
-      if (d.left > 0) {
-        d.left -= real
-        d.mixer.update(real)
-        if (d === doubles[1] && d.act) frostGhost?.(d.act)
-        d.fade.value = Math.min(1, Math.max(0, d.left / 0.22))
-      }
-    }
     hagoromo.mesh.visible = active
     if (!active) return
 
@@ -1349,10 +1252,6 @@ void main(){
 
   function warm(on: boolean) {
     q.visible = deck.visible = sword.visible = hagoromo.mesh.visible = on
-    for (const d of doubles) {
-      d.ghost.visible = on
-      d.left = 0
-    }
     if (on) {
       for (const c of qClips) {
         playClip(c.name as QClipName, 0.4, -100, 0.016, 0)
@@ -1429,51 +1328,6 @@ void main(){
     }
   }
 
-  // Render crisp anime portraits directly from the live skinned Tripo models.
-  function portrait(device: T.WebGLRenderer, i: number) {
-    const studio = new T.Scene()
-    const cam = new T.PerspectiveCamera(24, 1, 0.03, 8)
-    const root = clone(i ? q : rin)
-    root.traverse((o) => {
-      o.visible = true
-      if (o instanceof T.Mesh) o.frustumCulled = false
-    })
-    if (i) fly.strip(root)
-    root.position.set(0, 0, 0)
-    root.rotation.set(0, 0, 0)
-    studio.add(root, new T.HemisphereLight(0xf8ffff, 0x3b4d5a, 2.3))
-    const key = new T.DirectionalLight(0xfff9ee, 2.3)
-    key.position.set(1.1, 2.6, 3.2)
-    studio.add(key)
-    const rimLight = new T.DirectionalLight(i ? 0x6efbff : 0x8ad4ff, 1.45)
-    rimLight.position.set(-1.5, 1.8, -1.8)
-    studio.add(rimLight)
-    const pmixer = new T.AnimationMixer(root)
-    const idleClip = i
-      ? qClips.find((c) => c.name === 'Idle_Graceful')!
-      : rinClips.find((c) => c.name === 'Held_Ready')!
-    pmixer.clipAction(idleClip).play()
-    pmixer.update(0.03)
-    root.updateMatrixWorld(true)
-    const at = (root.getObjectByName('J_Bip_C_Head') ?? root.getObjectByName('Head')!).getWorldPosition(new V())
-    at.y += i ? 0.045 : 0.02
-    cam.position.copy(at).add(new V(-0.20, 0.04, 0.76))
-    cam.lookAt(at)
-    studio.background = new T.Color(i ? 0x154954 : 0x3b263b)
-    const rt = new T.WebGLRenderTarget(160, 160)
-    rt.texture.colorSpace = T.SRGBColorSpace
-    const buf = new Uint8Array(160 * 160 * 4)
-    device.setRenderTarget(rt)
-    device.render(studio, cam)
-    device.readRenderTargetPixels(rt, 0, 0, 160, 160, buf)
-    device.setRenderTarget(null)
-    rt.dispose()
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 160
-    canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer), 160, 160), 0, 0)
-    return canvas.toDataURL()
-  }
-
   return {
     q,
     meta,
@@ -1485,8 +1339,6 @@ void main(){
     swordGeo,
     fly,
     select,
-    depart,
-    undepart,
     update,
     /** The studio: her playing clip's own pose, with no switch left to settle. */
     snap() {
@@ -1500,16 +1352,6 @@ void main(){
       snapped = true
     },
     warm,
-    portrait,
-    /** Studio v2 G9c: Rin loaded in the page takes the stand-in's place: select() shows and hides her model, and her
-     *  swap double is made again from it in `into` (her item slot). Returns that double, for the warm gate. Her HUD
-     *  portrait stays the one made at start-up. */
-    adoptRin(model: T.Group, clips: T.AnimationClip[], into: T.Object3D) {
-      rin = model
-      doubles[0].ghost.removeFromParent()
-      doubles[0] = double(model, clips, '#53bdff', into)
-      return doubles[0].ghost
-    },
     hilt: blades.hilt,
     tip: blades.tip,
     bladeStyle: blades.style,

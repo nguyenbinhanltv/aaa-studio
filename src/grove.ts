@@ -63,7 +63,7 @@ export function grove(
   scene: T.Scene,
   depth: { value: number },
   crowns: T.Vector3[],
-  rin: T.Vector3,
+  hero: T.Vector3,
 ) {
   const centers = new T.InstancedBufferAttribute(
     new Float32Array(crowns.length * 12 * 3),
@@ -180,17 +180,17 @@ export function grove(
       side: T.DoubleSide,
       uniforms: {
         wind,
-        rin: { value: rin },
+        hero: { value: hero },
         waves: { value: waves },
         depthLimit: depth,
       },
-      vertexShader: `uniform float wind;uniform vec3 rin;uniform vec4 waves[4];varying vec3 tint;varying float dist;
+      vertexShader: `uniform float wind;uniform vec3 hero;uniform vec4 waves[4];varying vec3 tint;varying float dist;
  void main(){
  vec4 w=instanceMatrix*vec4(position,1.);
  float sway=sin(w.x*.9+w.z+wind*2.1)+.34*sin(w.z*4.+wind*3.);
- vec2 deltaRin=w.xz-rin.xz;
- float l=length(deltaRin);
- vec2 bend=vec2(.16+.125*sway,.048*sway)+deltaRin/(l+.03)*(1.-smoothstep(.14,1.63,l))*.74;
+ vec2 deltaHero=w.xz-hero.xz;
+ float l=length(deltaHero);
+ vec2 bend=vec2(.16+.125*sway,.048*sway)+deltaHero/(l+.03)*(1.-smoothstep(.14,1.63,l))*.74;
  for(int i=0;i<4;i++){
  vec2 delta=w.xz-waves[i].xy;float d=length(delta);float age=wind-waves[i].z;
  float pulse=max(0.,1.-abs(age*22.-d)*.45)*max(0.,1.-d/max(1.,waves[i].w));
