@@ -1889,22 +1889,8 @@ export function mount(host: StudioHost) {
     item: () => item.id,
     now: nowOf,
     fps: () => (tl && tl.clip === nowOf().name ? tl.fps : 30),
-    state: () => {
-      const n = nowOf(),
-        fps = tl?.clip === n.name ? tl.fps : 30;
-      return { kind: "a5-local", item: item.id, arena: stage.key, shot: cam.shot, workspace: sh.ws.peek(), clip: n.name, t: n.t, frame: n.t !== undefined ? Math.round(n.t * fps) : undefined, fps, cam: cam.state() };
-    },
-    async restore(s) {
-      const it = ITEMS.find((i) => i.id === s.item);
-      if (it && it !== item) choose(it);
-      await new Promise((r) => setTimeout(r, 300));
-      setArena(s.arena);
-      setWorkspace(s.workspace as WorkspaceId);
-      if (s.clip && s.t !== undefined && tl?.pick(s.clip)) tl.seek(s.t);
-      cam.restore(s.cam as ReturnType<typeof cam.state>);
-      cam.cut();
-      sync();
-    },
+    snapshot: () => read(),
+    restore: (s) => stateApi.restore(s),
     start: () => {
       looped = null;
       if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);

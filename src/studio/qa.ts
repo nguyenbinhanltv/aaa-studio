@@ -7,6 +7,7 @@
 import type { StudioHost } from "./studio";
 import type { studioPerf } from "./perf";
 import type { studioReplay } from "./replay";
+import type { StudioState } from "./state";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
@@ -15,19 +16,6 @@ import { history } from "./ui/history";
 import { startTask } from "./ui/tasks";
 import { toast } from "./toast";
 
-/** The Studio's state as this round can read it, until L7's snapshot() exists: then the bundle holds that one. */
-export interface QaState {
-  kind: "a5-local";
-  item: string;
-  arena: string;
-  shot: string;
-  workspace: string;
-  clip: string;
-  t?: number;
-  frame?: number;
-  fps?: number;
-  cam: unknown;
-}
 export interface QaShot {
   file: string;
   frame: number;
@@ -41,7 +29,8 @@ export interface QaBundle {
   version: 1;
   when: string;
   build: string;
-  state: unknown;
+  /** L7's StudioState (src/studio/state.ts). */
+  state: StudioState;
   /** Hit-stop and shake as they were (A5's own; not part of the Studio's state). */
   tuning: { stop: boolean; shake: number };
   perf: { fps: number; calls: number; tris: number; programs: number; gpuBytes: number };
@@ -60,9 +49,9 @@ export interface QaCtx {
   now(): { name: string; t?: number; dur?: number };
   /** The playing clip's own frame rate. */
   fps(): number;
-  /** The Studio's state now, and the way back to one (until L7's snapshot() and restore()). */
-  state(): QaState;
-  restore(s: QaState): Promise<void>;
+  /** The Studio's state now and the way back to one (L7, src/studio/state.ts). */
+  snapshot(): StudioState;
+  restore(s: Partial<StudioState>): Promise<unknown>;
   /** What a run of fixed steps plays from its first step: the VFX row seen last, else the clip from its start. */
   start(): void;
   /** Rin's basic attack from a clean stance, the target dummy out (the hit-stop and shake check). */
@@ -91,8 +80,6 @@ const rafs = (n: number) => new Promise<void>((r) => {
   const go = () => (n-- > 0 ? requestAnimationFrame(go) : r());
   go();
 });
-/** L7's state, once it exists on window.__studio. */
-const studioApi = () => (window as unknown as { __studio?: { snapshot?: () => unknown; restore?: (s: unknown) => unknown } }).__studio;
 
 export function studioQa(c: QaCtx) {
   const { host, perf, replay } = c;
@@ -303,10 +290,6 @@ export function studioQa(c: QaCtx) {
 
   // ---- QA bundle -------------------------------------------------------------------------------------------------------
   const build = () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src") ?? "dev";
-  function snapshot(): unknown {
-    const api = studioApi();
-    return api?.snapshot ? api.snapshot() : c.state();
-  }
   function bundle(): QaBundle {
     const l = perf.live(),
       m = perf.memory();
@@ -315,7 +298,7 @@ export function studioQa(c: QaCtx) {
       version: 1,
       when: new Date().toISOString(),
       build: build(),
-      state: snapshot(),
+      state: c.snapshot(),
       tuning: { stop: tuning.stop, shake: tuning.shake },
       perf: { fps: l.fps, calls: l.calls, tris: l.triangles, programs: m.programs, gpuBytes: m.gpuBytes },
       shots: shots.slice(),
@@ -349,10 +332,7 @@ export function studioQa(c: QaCtx) {
       return { ok: false, reason: why };
     }
     const b = v as QaBundle;
-    const s = b.state as Partial<QaState>;
-    const api = studioApi();
-    if (s.kind === "a5-local" || !api?.restore) await c.restore(s as QaState);
-    else await api.restore(b.state);
+    await c.restore(b.state);
     if (b.tuning) {
       tuning.stop = b.tuning.stop !== false;
       tuning.shake = Math.max(0, Math.min(1, Number(b.tuning.shake ?? 1)));
@@ -419,8 +399,8 @@ export function studioQa(c: QaCtx) {
     bundle,
     exportBundle,
     load,
-    /** The state a bundle holds now (L7's snapshot() once it exists). */
-    state: snapshot,
+    /** The state a bundle holds now (L7's snapshot()). */
+    state: c.snapshot,
     tuning: () => ({ stop: tuning.stop, shake: tuning.shake }),
     shots: () => shots.slice(),
     /** The drawing buffer's size now. */

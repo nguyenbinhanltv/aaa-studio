@@ -9,8 +9,8 @@
 // gives the same gpuBytes; rin, qing, rin are logged. "P" writes one PNG of the drawing buffer's size, not one colour; a
 // run of 60 fixed steps writes 60 files numbered 1 to 60; two pictures of the pure frame sample, held, match (their
 // sha256 is recorded; the GPU is not bit-identical between draws, so the gate is the pixels).
-// The QA bundle written on one page and read on a new one gives back the same state, hit-stop and shake; a version 2
-// file is refused and changes nothing. /__studio/qa answers 403 to another Origin, a cross-site fetch or a POST
+// The QA bundle written on one page and read on a new one gives back the same state (L7's StudioState), hit-stop and
+// shake; a version 2 file is refused and changes nothing. /__studio/qa answers 403 to another Origin, a cross-site fetch or a POST
 // without X-Studio. The files go to STUDIO_QA_DIR (a temporary folder here), and `git status` is the same after.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -219,7 +219,9 @@ export async function qaPart({ open, base, report, outDir }) {
     r.bundle = { state: bundle.state, tuning: bundle.tuning, perf: bundle.perf, shots: bundle.shots.length }
     assert.equal(bundle.schema, 'vesper-studio-qa')
     assert.equal(bundle.version, 1)
-    assert(bundle.state.clip === 'Stringblade_2' && Math.abs(bundle.state.t - 0.5) < 1e-6, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
+    // The state is L7's StudioState (src/studio/state.ts, __studio.snapshot()).
+    assert(bundle.state.v === 2 && bundle.state.item === 'qing' && bundle.state.arena === 'ink-wash-stage' && bundle.state.shot === 'close', 'the state in the bundle: ' + JSON.stringify(bundle.state))
+    assert(bundle.state.clip === 'Stringblade_2' && Math.abs(bundle.state.t - 0.5) < 1e-3, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.shots.every((s) => /^[0-9a-f]{64}$/.test(s.sha256)), 'bundle shots')
     await page.close()
     const fresh = await open(base + 'studio')
@@ -236,14 +238,16 @@ export async function qaPart({ open, base, report, outDir }) {
       return { res, state: window.__studio.qa.state(), tuning: window.__studio.qa.tuning() }
     }, bundle)
     r.bundle.back = back
-    const keyOf = (s) => JSON.stringify({ ...s, cam: undefined, t: s.t === undefined ? undefined : +s.t.toFixed(3) })
     console.log('qa bundle', JSON.stringify({ out: bundle.state, back: back.state }))
     assert(back.res.ok, 'import: ' + JSON.stringify(back.res))
-    assert.equal(keyOf(back.state), keyOf(bundle.state), 'the state after import')
-    for (const k of ['shot', 'yaw', 'pitch', 'zoom']) {
-      const x = bundle.state.cam[k], y = back.state.cam[k]
-      assert(typeof x === 'string' ? x === y : Math.abs(x - y) < 1e-6, 'camera ' + k + ': ' + x + ' / ' + y)
-    }
+    // Every field the same; the clip time within a millisecond, the camera's numbers within 1e-6.
+    const near = (k, x, y) => typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) < (k === 't' ? 1e-3 : 1e-6)
+      : Array.isArray(x) && Array.isArray(y) ? x.length === y.length && x.every((v, i) => near(k, v, y[i]))
+      : JSON.stringify(x) === JSON.stringify(y)
+    const keys = [...new Set([...Object.keys(bundle.state), ...Object.keys(back.state)])]
+    const differ = keys.filter((k) => !near(k, bundle.state[k], back.state[k]))
+    r.bundle.differ = differ
+    assert.deepEqual(differ, [], 'the state after import differs in ' + differ.map((k) => `${k}: ${JSON.stringify(bundle.state[k])} / ${JSON.stringify(back.state[k])}`).join(', '))
     assert.deepEqual(back.tuning, { stop: false, shake: 0.5 }, 'hit-stop and shake after import')
     await fresh.close()
     })
