@@ -55,6 +55,8 @@ export interface ItemSlot<V> {
   /** What the load made; null until it is loaded. */
   readonly value: V | null;
   readonly loaded: boolean;
+  /** A load() is under way (the frame loop does not judge the frame rate by it, fight/runtime.ts). */
+  readonly loading: boolean;
   /** Start-up: make it now; the start-up warm-up (src/core/warm.ts warmUp) shows it to the GPU. */
   start(): Promise<V | null>;
   /** In the page: make it, run the warm gate, then it counts as loaded. `progress` gets done of total (percent). The same
@@ -86,6 +88,9 @@ export function itemSlot<V>(scene: T.Scene, id: SlotId): ItemSlot<V> {
     },
     get loaded() {
       return value !== null;
+    },
+    get loading() {
+      return pending !== null;
     },
     async start() {
       value = await make(group, () => {});

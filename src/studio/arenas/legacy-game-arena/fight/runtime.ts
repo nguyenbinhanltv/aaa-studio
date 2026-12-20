@@ -331,7 +331,10 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
     input.frame(); // free-look
     frames++;
     acc += wall;
-    if (acc >= 1) {
+    // Studio v2 G9c: an item loading in the page stalls a few frames; that second is not counted, or the resolution
+    // would drop for it and climb back over the next six seconds, reallocating every render target each step.
+    if (slots.fox.loading || slots.rin.loading) frames = acc = 0;
+    else if (acc >= 1) {
       const fps = Math.round(frames / acc);
       $("fps").textContent = String(fps);
       if (++samples % 3 === 0) quality(fps);
