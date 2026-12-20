@@ -54,8 +54,8 @@ export function practice(c: PracticeCtx) {
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "chips" });
   for (const [kind, label, title] of OPPONENTS) {
-    // Suhsin comes with Rin's half of the page (plan D1).
-    if (kind === "fox" && !host.rin) continue;
+    // Suhsin comes with Rin's half of the page (plan D1), and only when the page loaded her (Studio v2 G9b).
+    if (kind === "fox" && !(host.rin && host.items.fox)) continue;
     // Studio v2 L1: commands of src/studio/studio.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }

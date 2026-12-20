@@ -16,14 +16,15 @@ import { warmAudio } from "./sound";
 import { foxBoss } from "./foxboss";
 import { audioUi } from "./core/audio-ui";
 import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
+import { startSet } from "./core/items";
 async function start() {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
-  // with its free keys. ?story=0 is accepted and ignored. Rin is on stage unless the page opened on one of
-  // Qingxiao's own items (?item=qing, her weapons); choosing a Rin item then opens the page again with her
-  // (plan D1; the list matches XIAO_ONLY in src/studio/studio.ts).
+  // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b: Rin and Suhsin load only when the item the
+  // page opens on needs them (src/core/items.ts); without ?item both do, as before.
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
-  const withRin = !["qing", "w:jian", "w:heaven"].includes(query.get("item") ?? "");
+  const { set } = startSet(query);
+  const withRin = set.rin;
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
@@ -40,11 +41,13 @@ async function start() {
   const fx = effects(scene, cast.hilt, cast.tip);
   const vfx = havoc(scene);
   // Second boss for the debug panel's selector: Suhsin, the vermilion fox
-  // (src/foxboss.ts). Without her assets the selector simply does nothing.
-  const fox = await foxBoss(scene, cast.enemy, vfx).catch((e) => {
-    console.warn("Fox boss unavailable", e);
-    return null;
-  });
+  // (src/foxboss.ts), when the page's item set has her. Without her the selector simply does nothing.
+  const fox = set.fox
+    ? await foxBoss(scene, cast.enemy, vfx).catch((e) => {
+        console.warn("Fox boss unavailable", e);
+        return null;
+      })
+    : null;
   const kit = await impactKit(scene, r.distortion, camera);
   // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
   const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, fox, kit });

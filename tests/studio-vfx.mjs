@@ -46,7 +46,9 @@ async function open(url) {
   page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
   await page.goto(base + url)
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  await page.waitForFunction(() => window.__studio?.vfx && window.__fox?.studio, null, { timeout: 30000 })
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
+  await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
+  await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1200)
   return page
 }

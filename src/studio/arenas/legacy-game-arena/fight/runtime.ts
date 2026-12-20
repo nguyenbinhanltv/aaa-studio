@@ -233,14 +233,15 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   const busy = () => boss.capturing();
   // cutscene(name) and preview(kind) (fight/fight.ts): a sequence, or a move or stance by name.
   const { cutscene, preview } = previews({ S, withRin, boss, party, busy, aim, begin: (n, s) => begin(n, s), close: (n, s, m) => close(n, s, m), ability: (k) => ability(k) });
-  // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts on her.
+  // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts the bare fight (?qa) on her. On a Studio
+  // page it only brings her in (src/core/items.ts): the Studio picks the boss itself, and starts on the construct.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
       if (!fox) return;
       fox.select(el.dataset.boss as BossKind);
       reset();
     };
-  if (fox && query.get("boss") === "fox") fox.select("fox");
+  if (fox && !studioPage && query.get("boss") === "fox") fox.select("fox");
   $("test").onclick = toggleTest;
   $("reset").onclick = () => {
     reset();

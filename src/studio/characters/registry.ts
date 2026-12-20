@@ -5,6 +5,7 @@
 // until the page reloads.
 import { AVATAR } from "../avatar";
 import { XUELI } from "../xueli";
+import { needs } from "../../core/items";
 
 export interface CharacterEntry {
   id: string;
@@ -13,7 +14,7 @@ export interface CharacterEntry {
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
-  /** The page must load Rin's model to show it (the opposite of XIAO_ONLY and NO_FIGHTER, never worked out again). */
+  /** The page must load Rin's model to show it (src/core/items.ts, Studio v2 G9b, never worked out again). */
   needsRin: boolean;
   origin: "repo" | "local";
   /** The root bone of the skeleton that drives the visible body (glTF names, before GLTFLoader drops dots). */
@@ -25,13 +26,8 @@ export interface CharacterEntry {
   notes?: string;
 }
 
-/** Items that need only Qingxiao: the Studio opened on one of them leaves Rin's 33 MB out (src/main.ts `withRin`, plan D1). */
-export const XIAO_ONLY: string[] = ["qing", "w:jian", "w:heaven"];
-/** Items that need no fighter at all: choosing one never reloads the page for Rin. */
-export const NO_FIGHTER: string[] = [AVATAR.id, XUELI.id];
-const needsRin = (item: string) => !XIAO_ONLY.includes(item) && !NO_FIGHTER.includes(item);
-
-const repo = (e: Omit<CharacterEntry, "needsRin" | "origin">): CharacterEntry => ({ ...e, origin: "repo", needsRin: needsRin(e.item ?? e.id) });
+// Studio v2 G9b: XIAO_ONLY and NO_FIGHTER became the item sets of src/core/items.ts, which say what a page loads.
+const repo = (e: Omit<CharacterEntry, "needsRin" | "origin">): CharacterEntry => ({ ...e, origin: "repo", needsRin: needs(e.item ?? e.id).rin });
 
 export const CHARACTERS: readonly CharacterEntry[] = [
   repo({
