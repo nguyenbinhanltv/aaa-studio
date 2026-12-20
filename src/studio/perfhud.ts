@@ -2,6 +2,8 @@
 // the estimated GPU memory (perf.memory()). It hears the frames perf.ts samples through the scene's render callback,
 // and writes one text node at most four times a second, only when the string changed (rule R2): no element is added
 // or removed while it runs. The draw calls and triangles shown are those of one sampled frame, whose number it keeps.
+// Its switch is a button in the Hiệu năng drawer's row and the command perf.hud: the status bar keeps no control, so
+// F6 still goes round the regions without it (tests/lib/studio-ui-shell.mjs).
 import "./qa.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -20,8 +22,9 @@ const mb = (n: number) => (n / 1048576).toFixed(n < 104857600 ? 1 : 0);
 export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement) {
   const node = document.createTextNode("");
   const strip = h("span", { class: "pf-hud", title: "Số của một khung vẽ. Bộ nhớ GPU là ước lượng: cộng geometry, texture, render target và khung vẽ; chỉ dùng để so trước và sau." }, node);
-  const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn", title: "Bật hoặc tắt dải hiệu năng (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng)" } }, "Hiệu năng");
-  const root = h("div", { class: "pf-hud-row" }, toggle, strip);
+  const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn", title: "Bật hoặc tắt dải hiệu năng ở thanh trạng thái (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng)" } }, "Dải ở thanh trạng thái");
+  perf.head.append(toggle);
+  const root = h("div", { class: "pf-hud-row" }, strip);
   status.insertBefore(root, status.querySelector(".sh-keys"));
   let open = false,
     at = 0,

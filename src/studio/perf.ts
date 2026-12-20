@@ -394,6 +394,8 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   return {
     begin,
     live,
+    /** The drawer's row of buttons (Studio v2 A5: the Perf HUD's switch goes there). */
+    head,
     /** The renderer of the main pass and the camera of its last frame (src/studio/vfx/player.ts warms with them). */
     get device() {
       return device && eye ? { gl: device, camera: eye } : null;
