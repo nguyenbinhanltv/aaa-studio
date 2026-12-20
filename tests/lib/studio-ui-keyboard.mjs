@@ -1,0 +1,213 @@
+// Studio v3, round F2 (v2's L8): the `keyboard` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> keyboard).
+// The main tasks with the keyboard only, at 1366x768: no mouse event reaches the page (counted), every step is a key
+// press or typed text, and the page is only read in between:
+//   choose Qingxiao (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play Stringblade_2 (Alt+3,
+//   Ctrl+K "clip stringblade_2"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
+//   Hiệu năng (Ctrl+K "workspace tab hieu nang"), run and stop "Đo tất cả" (Ctrl+K "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
+//   uniform's value (Alt+4, Ctrl+K "workspace tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
+//   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
+// Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
+// and on again; docs/studio.md's key table equals the guide's (tools/studio/keys-doc.mjs). The number of key presses
+// is printed and written to <buildDir>/studio-ui-keyboard.json.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { docTable, guideTable } from '../../tools/studio/keys-doc.mjs'
+
+export async function keyboard({ open, outDir, errors }) {
+  const report = { steps: [], keys: 0 }
+  const page = await open(1366, 768)
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  await ev(() => {
+    window.__mouse = 0
+    // A click Enter or Space makes on a button has detail 0; one from a mouse has 1 or more.
+    for (const t of ['pointerdown', 'mousedown', 'wheel', 'click']) addEventListener(t, (e) => e.isTrusted && (t !== 'click' || e.detail !== 0) && (window.__mouse += 1), true)
+  })
+  let keys = 0
+  const press = async (k, n = 1) => {
+    for (let i = 0; i < n; i++) await page.keyboard.press(k)
+    keys += n
+  }
+  const type = async (text) => {
+    await page.keyboard.type(text, { delay: 15 })
+    keys += [...text].length
+  }
+  const step = (name, at) => report.steps.push({ name, keys: keys - at })
+  /** Ctrl+K, the words, Enter: the first row that shows. */
+  const palette = async (words) => {
+    await press('Control+k')
+    await page.waitForFunction(() => window.__studio.palette.shown)
+    await type(words)
+    await wait(150)
+    const rows = await ev((w) => window.__studio.palette.find(w), words)
+    ;(report.rows ??= {})[words] = rows.slice(0, 6)
+    const first = rows.find((r) => !r.disabled)?.label
+    await press('Enter')
+    await page.waitForFunction(() => !window.__studio.palette.shown)
+    await wait(300)
+    return first
+  }
+  const active = () => ev(() => { const a = document.activeElement; return { tag: a?.tagName, type: a?.type, role: a?.getAttribute('role'), region: a?.closest('[data-ui]')?.dataset.ui, uniform: a?.closest('[data-uniform]')?.dataset.uniform, boxes: a?.closest('[data-uniform]')?.querySelectorAll('input[type=number]').length } })
+  /** F6 until the focus is in that region. */
+  const toRegion = async (ui) => {
+    for (let i = 0; i < 10; i++) {
+      if ((await ev((u) => !!document.activeElement?.closest(`[data-ui="${u}"]`), ui))) return
+      await press('F6')
+    }
+    throw new Error('F6 did not reach ' + ui)
+  }
+  // Start on another item, so choosing Qingxiao changes something.
+  await ev(() => window.__studio.choose('suhsin'))
+  await page.waitForFunction(() => window.__studio.state().item === 'suhsin', null, { timeout: 30000 })
+  await wait(500)
+
+  // 1. Qingxiao, in the Nhân vật tree.
+  let at = keys
+  await press('Alt+1')
+  await wait(300)
+  await toRegion('browser')
+  if ((await active()).tag === 'INPUT') {
+    await type('qingxiao')
+    await press('Enter')
+  } else {
+    await type('qi')
+    await press('Enter')
+  }
+  await page.waitForFunction(() => window.__studio.state().item === 'qing', null, { timeout: 30000 })
+  await wait(600)
+  step('chọn Qingxiao', at)
+
+  // 2. Stringblade_2 in Hoạt ảnh.
+  at = keys
+  await press('Alt+3')
+  await wait(300)
+  report.clipRow = await palette('clip stringblade_2')
+  await page.waitForFunction(() => window.__studio.tl.clip === 'Stringblade_2', null, { timeout: 10000 })
+  step('phát Stringblade_2', at)
+
+  // 3. One frame: the stage has the focus after Esc, Space stops, → steps.
+  at = keys
+  await press('Escape')
+  await wait(800)
+  await press('Space')
+  await wait(200)
+  const f0 = await ev(() => ({ stopped: window.__studio.tl.stopped, t: window.__studio.now().t, fps: window.__studio.tl.fps }))
+  await press('ArrowRight')
+  await wait(200)
+  const f1 = await ev(() => ({ stopped: window.__studio.tl.stopped, t: window.__studio.now().t, fps: window.__studio.tl.fps }))
+  report.frame = [f0, f1]
+  assert(f0.stopped && f1.stopped && Math.abs((f1.t - f0.t) * f0.fps - 1) < 0.05, 'Space then →: ' + JSON.stringify(report.frame))
+  step('tới một frame', at)
+
+  // 4. A note: N, the words, Ctrl+Enter.
+  at = keys
+  const n0 = await ev(() => window.__studio.notes.notes.length)
+  await press('n')
+  await page.waitForFunction(() => window.__studio.notes.writing, null, { timeout: 10000 })
+  await wait(300)
+  await type('Thử bằng bàn phím: tay trái lệch')
+  await press('Control+Enter')
+  await page.waitForFunction((n) => !window.__studio.notes.writing && window.__studio.notes.notes.length === n + 1, n0, { timeout: 15000 })
+  step('viết và lưu ghi chú', at)
+
+  // 5. Hiệu năng.
+  at = keys
+  report.perfRow = await palette('workspace tab hieu nang')
+  assert(await ev(() => document.querySelector('#studio [data-ui="dock:Hiệu năng"]').getAttribute('aria-selected') === 'true' && document.querySelector('#studio [data-ui="dock"]').checkVisibility()), 'Hiệu năng is not open: ' + report.perfRow)
+  step('mở Hiệu năng', at)
+
+  // 6. "Đo tất cả", then its stop from Ctrl+K.
+  at = keys
+  // "tung chieu": the palette filters without ranking, so "do tat ca" alone first lists Chuyển động's "Quét tất cả"
+  // (its title says "Đo lần lượt") and Đo chiêu (whose title has "tắt" and "cả").
+  report.measureRow = await palette('do tat ca tung chieu')
+  await page.waitForFunction(() => window.__studio.tasks.list().length > 0, null, { timeout: 10000 })
+  report.task = await ev(() => window.__studio.tasks.list()[0].label)
+  assert.equal(report.task, 'Đo tất cả', 'the job running: ' + report.measureRow)
+  await wait(600)
+  report.stopRow = await palette('dung viec')
+  await page.waitForFunction(() => window.__studio.tasks.list().length === 0, null, { timeout: 30000 })
+  step('chạy rồi dừng Đo tất cả', at)
+
+  // 7. A uniform's value in the Shader tab of Kỹ năng VFX.
+  at = keys
+  await press('Alt+4')
+  await wait(400)
+  await palette('workspace tab shader')
+  await palette('quet vat lieu')
+  await wait(300)
+  await toRegion('inspector')
+  let a = await active()
+  for (let i = 0; i < 150 && !(a.uniform && a.type === 'number' && a.boxes === 1); i++) {
+    await press('Tab')
+    a = await active()
+  }
+  assert(a.uniform && a.type === 'number' && a.boxes === 1, 'Tab found no one-number uniform box: ' + JSON.stringify(a))
+  await press('Control+a')
+  await type('0.5')
+  await press('Enter')
+  await wait(200)
+  const held = await ev(() => window.__studio.shader.heldValues())
+  report.uniform = { name: a.uniform, held }
+  assert(Object.entries(held).some(([k, v]) => k.endsWith('|' + a.uniform) && v === 0.5), 'the typed value is not held: ' + JSON.stringify(report.uniform))
+  step('gõ một giá trị uniform', at)
+
+  // 8. Undo: Esc leaves the box, Ctrl+Z.
+  at = keys
+  await press('Escape')
+  await wait(100)
+  await press('Control+z')
+  await wait(200)
+  report.undone = await ev(() => window.__studio.shader.heldValues())
+  assert(!Object.entries(report.undone).some(([k, v]) => k.endsWith('|' + a.uniform) && v === 0.5), 'Ctrl+Z left the typed value: ' + JSON.stringify(report.undone))
+  step('hoàn tác', at)
+
+  // 9. The guide: ? opens, Esc closes.
+  at = keys
+  await press('Shift+Slash')
+  await page.waitForSelector('.st-guide', { state: 'visible', timeout: 5000 })
+  await press('Escape')
+  await page.waitForSelector('.st-guide', { state: 'hidden', timeout: 5000 })
+  step('mở và đóng hướng dẫn', at)
+  report.keys = keys
+
+  // Single-character shortcuts off from the guide's switch, by keyboard; R then does nothing, Ctrl+K still opens.
+  await press('Shift+Slash')
+  await page.waitForSelector('.st-guide', { state: 'visible' })
+  for (let i = 0; i < 20 && !(await ev(() => document.activeElement?.dataset.cmd === 'keys.single')); i++) await press('Tab')
+  await press('Space')
+  report.singleOff = await ev(() => ({ saved: JSON.parse(localStorage.getItem('vesper_studio_keys_v1') || '{}').single, checked: document.querySelector('[data-cmd="keys.single"]').getAttribute('aria-checked') }))
+  await press('Escape')
+  await page.waitForSelector('.st-guide', { state: 'hidden' })
+  // A stopped clip on the bar: R would start it again from its first frame.
+  await palette('clip stringblade_2')
+  await press('Escape')
+  await wait(500)
+  await press('Space')
+  await wait(300)
+  const r0 = await ev(() => window.__studio.now().t)
+  await press('r')
+  await wait(300)
+  const r1 = await ev(() => window.__studio.now().t)
+  await press('Control+k')
+  const paletteOpens = await ev(() => window.__studio.palette.shown)
+  await press('Escape')
+  await ev(() => window.__studio.commands.run('keys.single', true))
+  report.singleOff = { ...report.singleOff, rDidNothing: r0 === r1, paletteOpens }
+  assert.deepEqual(report.singleOff, { saved: false, checked: 'true', rDidNothing: true, paletteOpens: true }, 'single-character shortcuts off: ' + JSON.stringify(report.singleOff))
+
+  // The key table of docs/studio.md is the guide's.
+  const want = await guideTable(page), have = docTable()
+  report.docTable = { rows: want.length - 2, same: JSON.stringify(want) === JSON.stringify(have) }
+  assert(report.docTable.same, 'docs/studio.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
+
+  report.mouse = await ev(() => window.__mouse)
+  assert.equal(report.mouse, 0, 'mouse events reached the page')
+  await page.close()
+  assert.deepEqual(errors, [], 'page errors')
+  fs.writeFileSync(path.join(outDir, 'studio-ui-keyboard.json'), JSON.stringify(report, null, 2))
+  console.log('studio-ui keyboard ->', path.join(outDir, 'studio-ui-keyboard.json'))
+  for (const s of report.steps) console.log(`  ${s.name}: ${s.keys} keys`)
+  console.log(`  keyboard only: ${report.keys} key presses for the nine tasks, 0 mouse events; docs key table ${report.docTable.rows} rows, same as the guide`)
+}
