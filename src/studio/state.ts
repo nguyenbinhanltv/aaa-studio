@@ -3,9 +3,11 @@
 //   restore(s)  back there, part by part in a fixed order; says which parts it applied and which it could not
 //   link(s)     the address that opens the Studio there: `/?ws=vfx&item=qing&fx=E&step=30&arena=neutral-grid`
 //   parse(q)    the state an address asks for (only what it names)
+// Studio v3 W1: `ws` is read through workspaceOf, so an old name or a label still opens its workspace
+// (`ws=library` is Thư viện VFX, `ws=practice` the Phòng tập); a name it does not know is kept and skipped on restore.
 // The address bar follows the Studio with history.replaceState, at most four times a second and only when the link
 // changes: a clip or move that plays leaves `t` and `step` out of it, so playing writes nothing.
-import type { WorkspaceId } from "./ui/shell";
+import { workspaceOf, type WorkspaceId } from "./workspaces";
 import type { Shot } from "./camera";
 
 /** Seconds are the measure of time; `step` counts fixed 1/60 s steps from the start of a move. */
@@ -171,7 +173,7 @@ export function studioState(host: StateHost) {
       s: Partial<StudioState> = {};
     const text = (v: string | null) => v ?? undefined;
     const ws = p.get("ws");
-    if (ws) s.ws = ws as WorkspaceId;
+    if (ws) s.ws = workspaceOf(ws) ?? (ws as WorkspaceId);
     s.item = text(p.get("item"));
     s.arena = text(p.get("arena"));
     s.clip = text(p.get("clip"));
