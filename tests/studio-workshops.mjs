@@ -13,7 +13,7 @@
 // opens the grid on its light ground, "arena" the old arena; a cutscene runs in the old arena and gives the arena back.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
 //
-// Part character (A2): the book holds the five characters of the plan and HIYUKI, `needsRin` as XIAO_ONLY says; the joints
+// Part character (A2): the book holds the five characters of the plan and HIYUKI, `needsRin` as src/core/items.ts says; the joints
 // on stage match tools/studio/budgets.json (Rin 183, Qingxiao 160, HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
 // link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
@@ -65,7 +65,9 @@ async function open(url) {
   page.on('pageerror', (e) => errors.push(url + ' ' + e.message))
   await page.goto(url)
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
-  await page.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 60000 })
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
   return page
 }
 const keep = (name, png) => {
@@ -266,7 +268,8 @@ async function character() {
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.needsRin, e.origin, e.files[0]]))
   assert.deepEqual(r.book.map((e) => e[0]), ['rin', 'qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet'], 'the book')
-  assert.deepEqual(r.book.filter((e) => !e[1]).map((e) => e[0]), ['qing', 'hiyuki', 'xueli'], 'needsRin')
+  // Studio v2 G9b: the item sets of src/core/items.ts; Suhsin and the construct need no Rin.
+  assert.deepEqual(r.book.filter((e) => !e[1]).map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet'], 'needsRin')
   assert(r.book.every((e) => e[2] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
@@ -391,7 +394,8 @@ async function character() {
   q.on('request', (x) => urls.push(x.url()))
   await q.goto(base + 'studio?item=qing')
   await q.waitForSelector('canvas[data-ready]', { timeout: 120000 })
-  await q.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 60000 })
+  await q.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await q.evaluate(() => window.__studio.ready)
   await q.evaluate(() => window.__studio.ui.show('ws:character'))
   await q.evaluate(() => window.__studio.ui.show('tab:Rig'))
   await q.waitForTimeout(900)

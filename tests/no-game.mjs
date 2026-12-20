@@ -5,7 +5,9 @@
 // capture script sends) open the same Studio with canvas.dataset.scene empty for 3 s; no page has #controls, #rematch,
 // details#inspector, the game title card's heading or the key footer; no request under /assets/bgm/; #mute is in the
 // top bar outside #hud, shows the muted glyph and stays visible while a cutscene item fades the fight's HUD;
-// ?qa loads no Studio chunk and keeps the old panel.
+// ?qa loads no Studio chunk and keeps the old panel. Studio v2 G9b: none of these pages names an item, so each loads the
+// whole set (`__studio.ready` gives rin and fox true; on ?qa, Rin's model and effects layer are in the scene, one of her
+// clips plays, and Suhsin is there).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -40,7 +42,10 @@ async function open(url) {
 }
 const gone = (page) =>
   page.evaluate(() => ['#controls', '#rematch', 'details#inspector', '#hud .heading', '#hud > footer', '#scenes'].filter((s) => document.querySelector(s)))
-const studioUp = (page) => page.waitForFunction(() => window.__studio && window.__fox?.studio && document.getElementById('studio'), null, { timeout: 60000 })
+const studioUp = async (page) => {
+  await page.waitForFunction(() => window.__studio?.ready && document.getElementById('studio'), null, { timeout: 60000 })
+  return page.evaluate(() => window.__studio.ready)
+}
 const muteState = (page) =>
   page.evaluate(() => {
     const b = document.getElementById('mute')
@@ -54,7 +59,8 @@ const muteState = (page) =>
 try {
   for (const url of ['/', '/studio', '/?kit=classic', '/?studio', '/?intro', '/?story=1', '/?story=0']) {
     const page = await open(url)
-    await studioUp(page)
+    const ready = await studioUp(page)
+    assert.deepEqual(ready.set, { rin: true, fox: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
     const scenes = new Set()
     for (let t = 0; t < 3000; t += 250) {
       scenes.add(await page.evaluate(() => document.querySelector('canvas').dataset.scene || ''))
@@ -99,12 +105,20 @@ try {
       studio: !!(await page.$('#studio')),
       panel: await page.isVisible('#panel'),
       qa: await page.evaluate(() => typeof window.__qa?.tick === 'function'),
+      // Studio v2 G9b: ?qa without ?item still has the whole set: Rin's model and effects layer, one of her clips, Suhsin.
+      set: await page.evaluate(() => {
+        const q = window.__qa
+        q.preview('combo1')
+        for (let i = 0; i < 6; i++) q.tick(1 / 60)
+        return { rin: !!q.scene.getObjectByName('Rin04 Golden Eclipse · W04'), effects: !!q.scene.getObjectByName('Rin04 effects'), clip: q.frame().state, fox: !!q.fox }
+      }),
       gone: await gone(page),
       mute: await muteState(page),
     }
     report['/?qa'] = r
     assert(!r.chunks.length && !r.studio, '?qa loads the Studio: ' + JSON.stringify(r))
     assert(r.panel && r.qa, '?qa lost its panel or __qa: ' + JSON.stringify(r))
+    assert(r.set.rin && r.set.effects && r.set.fox && /^Combo_1$/.test(r.set.clip), '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
     assert.deepEqual(r.gone, [], '?qa keeps old shell parts: ' + r.gone)
     assert(r.mute.shown && r.mute.muted, '?qa #mute: ' + JSON.stringify(r.mute))
     await page.close()

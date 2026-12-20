@@ -42,7 +42,7 @@ node tests/golden-eclipse.mjs
 | `tools/test/docs.mjs` | Paths, links, switches and counts named in the documents |
 | `tools/test/deadcode.mjs` | Every file in `src/` is reached from `src/boot.ts`, and every export is used |
 | `tools/studio/manifest.mjs` | Every model's bytes, triangles, joints, blendshapes, clips and textures, against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` (`npm run studio:assets`). `tools/studio/manifest-test.mjs` checks the tool itself |
-| `tools/studio/load-budget.mjs` | Bytes on the wire by type (gzipped text) and the file list each page fetches until it is ready (the Studio at `/` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`), cold cache, port 14215; against the `load` block of `tools/studio/budgets.json`: a new file, a forbidden one (Rin's on `?item=qing`) or bytes over the budget fail. Takes the build folder (required). `--write` puts today's numbers in the block; `--timed [runs]` (not in the gate) gives seconds to first paint and to ready, unthrottled and at 50 Mbps, median of 3, in `<build>/load-budget.json`. `--page <url>` measures one page. Byte mode writes `<build>/load-bytes.json` |
+| `tools/studio/load-budget.mjs` | Bytes on the wire by type (gzipped text) and the file list each page fetches until it is ready (the Studio at `/` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`; ready is `canvas[data-ready]` and `__studio.ready` settled), cold cache, port 14215; against the `load` block of `tools/studio/budgets.json`: a new file, a forbidden one (Rin's or Suhsin's on `?item=qing`, Suhsin's on `?item=rin`, Rin's on `?item=suhsin`) or bytes over the budget fail. Takes the build folder (required). `--write` puts today's numbers in the block; `--timed [runs]` (not in the gate) gives seconds to first paint and to ready, unthrottled and at 50 Mbps, median of 3, in `<build>/load-budget.json`. `--page <url>` measures one page. Byte mode writes `<build>/load-bytes.json` |
 
 Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/vistas.mjs` (pictures of the arena).
 
@@ -71,10 +71,10 @@ Not in the gate: `tests/stress.mjs` (area skills on top of each other), `tests/v
 | Switch | Effect |
 |---|---|
 | `?practice` | Opens straight into the Phòng tập, the fight holding the keyboard and mouse |
-| `?item=qing` | Opens on that item (`rin`, `qing`, `suhsin`, `s:intro`, `w:eclipse`, ...); on Qingxiao's own items the page loads nothing of Rin's |
-| `?boss=fox` | Start on the fox |
+| `?item=qing` | Opens on that item (`rin`, `qing`, `suhsin`, `s:intro`, `w:eclipse`, ...) and loads only the set it needs (Studio v2 G9b, `src/core/items.ts`): Rin for `rin`, `s:*`, `w:eclipse`; Suhsin for `suhsin`, `colossus`; neither for `qing`, `w:jian`, `w:heaven`, `tacet`, `hiyuki`, `xueli`. Without it (also `?qa`, `?teamQA`) both load. Tests open an item and wait for `await __studio.ready` (`{ item, set }`); `__studio.choose(id)` rejects for an item outside the set and never navigates |
+| `?boss=fox` | Loads Suhsin with any item; on `?qa` the fight starts on her |
 | `?rate=0.2` | The fight in slow motion |
 | `?qa` | The test hook that steps the frames (`tools/rig-qa.mjs`, the VFX skill's capture script): the bare fight with free keys and the old panel, no Studio code |
 | `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA` (`fill("forte")`, `opponent("tacet")`, ...), on the Studio (with `?practice` for keys) or with `?qa` |
 
-Old switches still open the Studio and do nothing else, so scripts that pass story=0 (the VFX skill's capture), story=1, intro, studio or kit=classic keep working. Rin is on stage on every page but one opened on Qingxiao's own items.
+Old switches still open the Studio and do nothing else, so scripts that pass story=0 (the VFX skill's capture), story=1, intro, studio or kit=classic keep working. Rin is on stage on every page whose item needs her, and on every page without `?item`.

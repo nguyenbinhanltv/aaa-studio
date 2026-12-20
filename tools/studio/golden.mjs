@@ -110,7 +110,9 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await page.goto(server.resolvedUrls.local[0] + 'studio')
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
-  await page.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 30000 })
+  // Studio v2 G9b: a page without ?item loads Rin and Suhsin; __studio.ready settles once the first item is on stage.
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+  await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1500)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await page.waitForTimeout(900) }
   const save = (file, f) => {

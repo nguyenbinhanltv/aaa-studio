@@ -44,7 +44,11 @@ async function open(url, width = 1366, height = 768) {
   page.on('request', (r) => { if (/\/studio-[^/]*\.(js|css)$/.test(r.url())) page.chunks.push(r.url()) })
   await page.goto(base + url)
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  if (url.startsWith('studio')) await page.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 30000 })
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage; it gives the item and the set the page loaded.
+  if (url.startsWith('studio')) {
+    await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    page.ready = await page.evaluate(() => window.__studio.ready)
+  }
   await page.waitForTimeout(1200)
   return page
 }
@@ -65,7 +69,8 @@ try {
   }
 
   // ---- The studio ----
-  const page = await open('studio?teamQA')
+  // Studio v2 G9b: on Rin, with Suhsin brought in by ?boss=fox, so every item of the tree can be chosen on one page.
+  const page = await open('studio?teamQA&item=rin&boss=fox')
   const wait = (ms) => page.waitForTimeout(ms)
   const key = async (k) => { await page.keyboard.press(k); await wait(150) }
   const state = () => page.evaluate(() => window.__studio.state())
@@ -76,6 +81,8 @@ try {
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
   assert(first.item === 'rin' && first.backdrop === 'studio' && !(await sceneNow()), 'studio opens on ' + JSON.stringify(first))
+  assert.deepEqual(page.ready, { item: 'rin', set: { rin: true, fox: true } }, '__studio.ready on ?item=rin&boss=fox')
+  const withFox = page.ready.set.fox
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
   for (const group of SOURCES) {
@@ -124,9 +131,10 @@ try {
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
     assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midOpen) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed: ' + what)
-    const s = await page.evaluate(() => ({ stand: window.__studio.weapon(), giant: window.__fox.colossal.visible, active: window.__studio.state().active }))
+    // Suhsin's colossal form exists only when the page loaded her (Studio v2 G9b).
+    const s = await page.evaluate((fox) => ({ stand: window.__studio.weapon(), giant: fox ? window.__fox.colossal.visible : null, active: window.__studio.state().active }), withFox)
     assert.equal(s.stand.visible, id[0] === 'w', 'weapon stand, on ' + id)
-    assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
+    if (withFox) assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
     if (id === 'qing') assert.equal(s.active, 1, 'not out: ' + id)
     if(id==='rin')assert.equal(s.active,0,'wrong fighter: '+id)
     await shot(page, 'item-' + id)
@@ -450,7 +458,7 @@ try {
   // viewport cell, its controls neither spill out of it nor sit on one another, and the tree stays in the browser
   // (which floats over the viewport under 1280 px, and scrolls inside when the list is long).
   for (const [w, h] of [[1024, 768], [1920, 1080]]) {
-    const p = await open('studio', w, h)
+    const p = await open('studio?item=rin', w, h)
     await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()

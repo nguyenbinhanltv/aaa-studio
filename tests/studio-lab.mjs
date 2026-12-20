@@ -28,9 +28,12 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  await page.goto(base + 'studio')
+  // Studio v2 G9b: on Rin, with Suhsin brought in by ?boss=fox (the parts choose rin, qing and suhsin); __studio.ready
+  // settles once the first item is on stage.
+  await page.goto(base + 'studio?item=rin&boss=fox')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  await page.waitForFunction(() => window.__studio && window.__fox?.studio, null, { timeout: 30000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'rin', set: { rin: true, fox: true } }, '__studio.ready')
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(900) }
@@ -452,7 +455,7 @@ try {
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }
   }
 
-  // ---- Plan D1: the Studio opened on Qingxiao's own item leaves Rin out ----
+  // ---- Plan D1 and Studio v2 G9b: a page loads only the item set its ?item= needs; choose() never reloads ----
   if (want('load')) {
     const solo = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     solo.on('pageerror', (e) => errors.push('load: ' + e.message))
@@ -460,31 +463,72 @@ try {
     solo.on('request', (r) => asked.push(r.url()))
     const bytes = { n: 0 }
     solo.on('response', async (r) => { try { bytes.n += Number(r.headers()['content-length'] || 0) } catch {} })
+    const navigated = []
+    solo.on('framenavigated', (f) => { if (f === solo.mainFrame()) navigated.push(f.url()) })
     await solo.goto(base + 'studio?item=qing')
     await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await solo.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+    await solo.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    const ready = await solo.evaluate(() => window.__studio.ready)
     await solo.waitForTimeout(1500)
-    const rinFiles = asked.filter((u) => /rin04|Rin04/i.test(u))
+    const rinFiles = asked.filter((u) => /rin04|Rin04|\/keys-[^/]*\.bin|\/v2-[^/]*\.json/i.test(u))
+    const foxFiles = asked.filter((u) => /boss_fox/.test(u))
     const first = await solo.evaluate(() => window.__studio.state())
     // Her moves play without Rin.
     await solo.evaluate(() => window.__studio.fx('E'))
     await solo.waitForTimeout(400)
     const move = await solo.evaluate(() => window.__studio.now().name)
-    say('load qing', JSON.stringify({ item: first.item, active: first.active, rinFiles: rinFiles.length, mb: +(bytes.n / 1e6).toFixed(1), move }))
+    say('load qing', JSON.stringify({ ready, item: first.item, active: first.active, rinFiles: rinFiles.length, foxFiles: foxFiles.length, mb: +(bytes.n / 1e6).toFixed(1), move }))
+    assert.deepEqual(ready, { item: 'qing', set: { rin: false, fox: false } }, '__studio.ready on ?item=qing')
     assert(first.item === 'qing' && first.active === 1, 'opened on Qingxiao ' + JSON.stringify(first))
     assert.deepEqual(rinFiles, [], 'Rin downloaded on a Qingxiao page')
+    assert.deepEqual(foxFiles, [], 'Suhsin downloaded on a Qingxiao page')
     assert(/Severing_Note/.test(move), 'her E without Rin: ' + move)
-    // Choosing Rin opens the page again with her.
-    await Promise.all([solo.waitForURL(/item=rin/, { timeout: 15000 }), solo.evaluate(() => window.__studio.choose('rin'))])
-    await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await solo.waitForFunction(() => window.__studio, null, { timeout: 30000 })
+    const loaded = await solo.evaluate(() => ['qing', 'w:jian', 'tacet', 'hiyuki', 'rin', 's:intro', 'w:eclipse', 'suhsin', 'colossus'].map((id) => [id, window.__studio.loaded(id)]))
+    assert.deepEqual(Object.fromEntries(loaded), { qing: true, 'w:jian': true, tacet: true, hiyuki: true, rin: false, 's:intro': false, 'w:eclipse': false, suhsin: false, colossus: false }, 'loaded()')
+    // Choosing Rin there: the promise is refused with the link to a page that has her, a message offers that link,
+    // and the page neither navigates nor changes its address.
+    const url = solo.url(), before = navigated.length
+    const refused = await solo.evaluate(() => window.__studio.choose('rin').then(() => 'resolved', (e) => String(e?.message ?? e)))
     await solo.waitForTimeout(1500)
-    const then = await solo.evaluate(() => window.__studio.state())
-    const rinNow = asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)).length
-    say('load rin', JSON.stringify({ item: then.item, active: then.active, rinGlb: rinNow }))
-    assert(then.item === 'rin' && then.active === 0 && rinNow > 0, 'Rin after choosing her ' + JSON.stringify(then))
+    const after = await solo.evaluate(() => ({
+      item: window.__studio.state().item,
+      toast: [...document.querySelectorAll('.st-toasts .st-flash')].map((t) => t.textContent.trim()).find((t) => /Rin/.test(t)) ?? null,
+    }))
+    say('load choose(rin)', JSON.stringify({ refused, navigated: navigated.slice(before), url: solo.url(), after }))
+    assert(refused !== 'resolved' && /item=rin/.test(refused), 'choose(rin) on ?item=qing: ' + refused)
+    assert.deepEqual(navigated.slice(before), [], 'choose(rin) navigated')
+    assert.equal(solo.url(), url, 'the address changed')
+    assert.equal(after.item, 'qing', 'the item changed')
+    assert(after.toast && /Mở trang có mục này/.test(after.toast), 'no message with the link: ' + after.toast)
+    assert.deepEqual(asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)), [], 'Rin downloaded after the refusal')
     await solo.close()
-    report.load = { qingMB: +(bytes.n / 1e6).toFixed(1), rinFilesOnQing: rinFiles.length }
+    // Suhsin's page: her two GLBs and none of Rin's; she and her colossal form can be chosen, Rin cannot.
+    const fox = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    fox.on('pageerror', (e) => errors.push('load suhsin: ' + e.message))
+    const foxAsked = []
+    fox.on('request', (r) => foxAsked.push(r.url()))
+    await fox.goto(base + 'studio?item=suhsin')
+    await fox.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await fox.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    const foxReady = await fox.evaluate(() => window.__studio.ready)
+    await fox.waitForTimeout(800)
+    const giant = await fox.evaluate(async () => {
+      await window.__studio.choose('colossus')
+      await new Promise((r) => setTimeout(r, 900))
+      const s = { item: window.__studio.state().item, giant: window.__fox.colossal.visible }
+      await window.__studio.choose('suhsin')
+      return s
+    })
+    const foxRefused = await fox.evaluate(() => window.__studio.choose('s:intro').then(() => 'resolved', (e) => String(e?.message ?? e)))
+    const foxFilesThere = [...new Set(foxAsked.filter((u) => /boss_fox/.test(u)).map((u) => new URL(u).pathname))].sort()
+    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, rin: foxAsked.filter((u) => /Rin04/i.test(u)).length, foxRefused }))
+    assert.deepEqual(foxReady, { item: 'suhsin', set: { rin: false, fox: true } }, '__studio.ready on ?item=suhsin')
+    assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
+    assert.deepEqual(foxAsked.filter((u) => /Rin04/i.test(u)), [], 'Rin downloaded on a Suhsin page')
+    assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
+    assert(foxRefused !== 'resolved' && /item=s(%3A|:)intro/.test(foxRefused), 'a cutscene on ?item=suhsin: ' + foxRefused)
+    await fox.close()
+    report.load = { qingMB: +(bytes.n / 1e6).toFixed(1), rinFilesOnQing: rinFiles.length, foxFilesOnQing: foxFiles.length, refused, suhsin: foxReady.set }
   }
 
   assert.deepEqual(errors, [])

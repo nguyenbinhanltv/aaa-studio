@@ -19,7 +19,8 @@ import { SCENES, grouped } from "./clips";
 import { WEAPONS, weaponStand } from "./weapons";
 import { AVATAR, avatarStand } from "./avatar";
 import { KATANA_CLIP } from "./hiyuki-katana";
-import { NO_FIGHTER, XIAO_ONLY, characterOf } from "./characters/registry";
+import { characterOf } from "./characters/registry";
+import { covers, type ItemSet } from "../core/items";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { XUELI, xueliStand } from "./xueli";
@@ -69,8 +70,10 @@ import { offer, palette } from "./ui/palette";
 export interface StudioHost {
   scene: T.Scene;
   canvas: HTMLCanvasElement;
-  /** Rin's model and effects were loaded. Opened on one of Qingxiao's own items (XIAO_ONLY), the page leaves them out. */
+  /** Rin's model and effects were loaded: the item the page opened on needs her, or it named none (src/core/items.ts). */
   rin: boolean;
+  /** Studio v2 G9b: what the page loaded at start-up (src/core/items.ts): Rin, and Suhsin if her files came. */
+  items: ItemSet;
   /** The active fighter's ground position (moves with whoever is out). */
   pos: T.Vector3;
   /** Rin's rig root: its rotation is the active fighter's facing. */
@@ -150,7 +153,7 @@ export interface StudioHost {
 }
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (src/studio/characters/local.ts), alive until the page reloads.
-// XIAO_ONLY and NO_FIGHTER moved to the book of characters (src/studio/characters/registry.ts), which reads `needsRin` from them.
+// Which items need Rin or Suhsin is the table of src/core/items.ts (Studio v2 G9b); the book of characters reads it too.
 type ItemId = "rin" | "qing" | "hiyuki" | "xueli" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `s:${string}` | `local:${string}`;
 interface Item {
   id: ItemId;
@@ -1125,16 +1128,30 @@ export function mount(host: StudioHost) {
       if (f) runFx(f);
     }, 600);
   }
+  // ---- Studio v2 G9b: the page's item set (src/core/items.ts) ---------------------------------------------------------
+  // The page loaded Rin and Suhsin only if the item it opened on needed them. An item outside that set is refused, with
+  // a message whose button opens the page on it; nothing here navigates by itself (G9c will load it in the page).
+  /** This page can show the item: what it needs was loaded at start-up (a local model needs nothing). */
+  const loaded = (id: string) => covers(host.items, id);
+  function refuse(it: Item, url = `${location.origin}${location.pathname}?item=${encodeURIComponent(it.id)}`) {
+    toast(`${it.name}${it.group === "Nhân vật" ? "" : " · " + it.sub} chưa nạp ở trang này`, { action: { label: "Mở trang có mục này", run: () => location.assign(url) } });
+    return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
+  }
+  /** choose() for callers that wait: resolves once the item is on stage, rejects (and says so) if it is not loaded. */
+  function pick(it: Item | undefined, openIai = false): Promise<void> {
+    if (!it) return Promise.reject(new Error("no such item"));
+    if (!loaded(it.id)) return Promise.reject(refuse(it));
+    choose(it, openIai);
+    return Promise.resolve();
+  }
+  // ---- end of G9b's block ------------------------------------------------------------------------------------------------
+
   // The arena to go back to: a cutscene is set in the old arena.
   let before = "studio";
   function choose(it: Item, openIai = false) {
     if (vfx?.api.room()) void vfx.api.close();
-    // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
-    if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id) && !localOn(it)) {
-      toast("Đang tải Rin…");
-      location.assign(`${location.pathname}?item=${encodeURIComponent(it.id)}`);
-      return;
-    }
+    // Studio v2 G9b: an item the page did not load is refused; the page never reloads.
+    if (!loaded(it.id)) return void refuse(it);
     tool.hide();
     // A move still being played out belongs to the item before.
     drop();
@@ -1662,9 +1679,10 @@ export function mount(host: StudioHost) {
       async item(s) {
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
-        // An item that needs Rin, on a page opened without her: the page opens the whole state again with her.
-        if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id) && !localOn(it)) {
-          location.assign(stateApi.link({ ...read(), ...s } as StudioState));
+        // An item the page did not load (Studio v2 G9b): the rest of the state is skipped and the message's button
+        // opens the whole state on a page that has it; the page itself stays.
+        if (!loaded(it.id)) {
+          refuse(it, stateApi.link({ ...read(), ...s } as StudioState));
           return "reload";
         }
         if (it !== item) choose(it);
@@ -1794,7 +1812,7 @@ export function mount(host: StudioHost) {
   offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
   offer("scene.backdrop", choicesOf([["studio", "Nền studio"], ["arena", "Đấu trường"]]));
-  offer("practice.opponent", choicesOf([["dummy", "Hình nộm"], ["tacet", "Tacet đánh trả"], ...(host.rin ? [["fox", "Suhsin"] as const] : [])]));
+  offer("practice.opponent", choicesOf([["dummy", "Hình nộm"], ["tacet", "Tacet đánh trả"], ...(host.rin && host.items.fox ? [["fox", "Suhsin"] as const] : [])]));
   offer("fight.boss", choicesOf([["tacet", "Tacet Construct"], ["fox", "Suhsin"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
   offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : sceneOf() ? SCENES.map((s) => s.clip) : item.id === "tacet" ? STRIKES : isBoss() ? (fox()?.studio.clips(item.id === "colossus") ?? []) : withGameplay(item.id, host.clips())).map((c) => ({ args: c.name, label: c.name })));
@@ -1823,10 +1841,15 @@ export function mount(host: StudioHost) {
     void applied.then(() => practiceApi.enter());
   }
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
+  // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
+  const ready = applied.then(() => ({ item: item.id, set: { ...host.items } }));
   // For tests and tools: version 1 as before (tests/contracts/studio-api-v1.json), plus version 2 (src/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
-      choose: (id: ItemId) => choose(ITEMS.find((i) => i.id === id)!),
+      // Studio v2 G9b: a promise; it rejects for an item this page did not load, and never reloads the page.
+      choose: (id: ItemId) => pick(ITEMS.find((i) => i.id === id)),
+      ready,
+      loaded,
       shot: (s: Shot) => (cam.setShot(s), sync()),
       backdrop: (b: Backdrop) => setArena(b),
       // Studio v2 A1: with an id (or an old name), switch; always the arena, its lights and the shader program count.

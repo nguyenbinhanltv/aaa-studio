@@ -152,6 +152,8 @@ export function studioHost(ctx: {
           scene,
           canvas,
           rin: withRin,
+          // Studio v2 G9b: what the page loaded (src/core/items.ts); Suhsin counts only if her files came.
+          items: { rin: withRin, fox: !!fox },
           pos,
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
