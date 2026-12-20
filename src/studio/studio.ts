@@ -624,7 +624,7 @@ export function mount(host: StudioHost) {
         if (own()) return own()!.clips();
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
-        if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
+        if (isBoss()) return insp!.rated(item.id, fox()?.studio.clips(item.id === "colossus") ?? []);
         return grouped(item.id, insp!.rated(item.id, withGameplay(item.id, host.clips())));
       },
       hidden: (name: string) =>
