@@ -88,6 +88,8 @@ export interface StudioHost {
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
+  /** Studio v2 V4: the active fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
+  hilt?(): number[];
   /** Cutscenes, from the fight's opening state. */
   movie: {
     start(id: string): void;
@@ -334,10 +336,12 @@ export function mount(host: StudioHost) {
       { id: "Sổ nhân vật", ws: ["character"] },
       { id: "Rig", ws: ["character"], lab: true },
       { id: "Shader", ws: ["vfx"], lab: true },
+      { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
     ],
     dock: [
+      { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
       { id: "Dòng thời gian", ws: ["animation", "vfx"] },
       { id: "Hiệu năng", lab: true },
       { id: "Chuyển động", ws: ["animation"], lab: true },
@@ -964,8 +968,15 @@ export function mount(host: StudioHost) {
     rate: host.rate,
     safe: () => safe,
     watch: (s) => perf.watch(s),
+    // Studio v2 V4: anchors and the cost meter for the reference cards.
+    tip: host.tip,
+    hilt: host.hilt,
+    bones: () => rig.bones(),
+    now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
+    cost: (r) => perf.cost(r),
   });
   fx.prepend(vfx.root);
+  vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
   fx.prepend(castList());
   // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
   const dossierShown = shownSection("Hồ sơ");

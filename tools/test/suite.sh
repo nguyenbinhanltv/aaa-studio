@@ -49,6 +49,7 @@ run node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
 run node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
 run node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
 run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
+run node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
 run node tests/studio-kit.mjs "$DIST"
 run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 run node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
