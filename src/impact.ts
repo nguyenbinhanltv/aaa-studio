@@ -207,6 +207,8 @@ export async function impactKit(
     if (!mesh?.geometry.attributes.color || !mesh.geometry.attributes.uv)
       throw Error("Invalid VFX mesh " + name);
     meshes[name] = mesh.geometry;
+    // Studio v2 A4: the Kỹ năng VFX workshop finds the shockwave shapes by name (src/studio/vfx/layers.ts).
+    mesh.geometry.name = "vfx_" + name;
   }
   const lut = gradient(),
     particles = curlField(scene);
@@ -216,6 +218,7 @@ export async function impactKit(
     const wave = new T.Mesh(plane, refraction(normal));
     dark.renderOrder = 2;
     light.renderOrder = 6;
+    dark.name = light.name = "impact_pool";
     wave.layers.set(DISTORTION_LAYER);
     for (const m of [dark, light, wave]) {
       m.visible = false;

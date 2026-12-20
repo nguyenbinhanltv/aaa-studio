@@ -561,6 +561,8 @@ export function havoc(scene: T.Scene) {
     5,
   );
   sphereMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Studio v2 A4: the ripple spheres are a shockwave layer of the Kỹ năng VFX workshop (src/studio/vfx/layers.ts).
+  sphereMesh.name = "havoc_ripples";
   const spheres = new Pool(
     Array.from({ length: SPHERES }, () => ({
       life: 0,
