@@ -299,7 +299,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   const input = fightInput({ canvas, S, rig, cut, boss, party, move, busy, warning, press, toggleTest, reset, swap, jump });
   if (!studioPage) input.attach();
   // The camera's frame (src/core/camera-rig.ts) and the HUD's part of it: letterbox, cinematic HUD (hud/hud.ts).
-  const view = fightView(rig, { camera, enemy, S, Mv, pos, target, forward, right, chestAt, focus, eye, gameView, party, boss, director, distance, studioHold, chrome: letterbox({ canvas, camera, cut, boss, S, busy }) });
+  const view = fightView(rig, { camera, enemy, S, Mv, pos, target, forward, right, chestAt, focus, eye, gameView, party, boss, director, distance, studioHold, shake: () => studioCtl.shake, chrome: letterbox({ canvas, camera, cut, boss, S, busy }) });
 
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
   const rate = Number(new URLSearchParams(location.search).get("rate")) || 1;
@@ -332,7 +332,8 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   function tick(raw: number) {
     const real = clamp(raw, 0, 1 / 24);
     studioTick(real); // studio-9
-    S.stop = Math.max(0, S.stop - real);
+    // Studio v2 A5: with hit-stop off (studioCtl.stop), whatever a hit asked for ends before this frame moves.
+    S.stop = studioCtl.stop ? Math.max(0, S.stop - real) : 0;
     S.slow = Math.max(0, S.slow - real);
     S.pulse *= exp(-real * 5);
     rig.trauma = Math.max(0, rig.trauma - real * 1.5);

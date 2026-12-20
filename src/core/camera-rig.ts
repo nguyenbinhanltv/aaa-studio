@@ -91,9 +91,12 @@ export function fightView(rig: ReturnType<typeof cameraRig>, c: {
   director: ReturnType<typeof cutsceneDirector>;
   distance(): number;
   studioHold(dt: number): void;
+  /** Studio v2 A5: the shake's gain, 0 to 1: the two screen-space recoils, the trauma jitter and the lens recoil. */
+  shake?(): number;
   chrome(dt: number): void;
 }) {
   const { camera, enemy, S, Mv, pos, target, forward, right, chestAt, focus, eye, gameView, party, boss, director, distance, studioHold, chrome } = c;
+  const gain = c.shake ?? (() => 1);
   const { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, punch, kickX, kickY, fovKick } = rig;
   const squad = party.s,
     cut = director.out;
@@ -172,23 +175,26 @@ export function fightView(rig: ReturnType<typeof cameraRig>, c: {
     // Trauma shake in camera space: a directional spring kick (pushes along the hit)
     // plus trauma-squared jitter and roll. Driven by real time, so it plays through hitstop.
     const now = rig.clock,
-      tr = rig.trauma * rig.trauma;
+      k = gain(),
+      tr = rig.trauma * rig.trauma * k,
+      kx = kickX.x * k,
+      lens = fovKick.x * k;
     camera.translateX(
-      kickX.x + tr * 0.15 * (sin(now * 47.3) + 0.6 * sin(now * 83.1 + 1.7)),
+      kx + tr * 0.15 * (sin(now * 47.3) + 0.6 * sin(now * 83.1 + 1.7)),
     );
     camera.translateY(
-      kickY.x +
+      kickY.x * k +
         tr * 0.11 * (sin(now * 53.7 + 0.4) + 0.6 * sin(now * 91.3 + 2.9)),
     );
-    camera.rotateZ(tr * 0.045 * sin(now * 39.1 + 0.8) - kickX.x * 0.45);
+    camera.rotateZ(tr * 0.045 * sin(now * 39.1 + 0.8) - kx * 0.45);
     if (camera.position.y < FLOOR) camera.position.y = FLOOR;
     if (cut.active && cut.weight > 0.001) {
       // Cuts change lens instantly; the gameplay zoom spring picks up from there.
       zoom.reset(cut.fov);
-      camera.fov = cut.fov + fovKick.x;
+      camera.fov = cut.fov + lens;
     } else
       camera.fov = zoom.to(
-        gameView.fov + fovKick.x,
+        gameView.fov + lens,
         36,
         dt,
       );

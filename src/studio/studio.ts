@@ -28,6 +28,8 @@ import { toast } from "./toast";
 import { itemTree } from "./tree";
 import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
+import { perfHud } from "./perfhud";
+import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
 import { withGameplay } from "./ticks";
@@ -86,6 +88,8 @@ export interface StudioHost {
   fill(what: "qing" | "forte" | "fly" | "intro" | "energy"): void;
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
+  /** Studio v2 A5: hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
+  tuning: { stop: boolean; shake: number };
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
   /** Studio v2 V4: the active fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
@@ -339,6 +343,7 @@ export function mount(host: StudioHost) {
       { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
+      { id: "Kiểm thử", ws: ["arena"] }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
       { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
@@ -1599,11 +1604,59 @@ export function mount(host: StudioHost) {
       // The drawers' old names come first among the tabs, as scripts written against them expect (until L8).
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật"].map((n) => "tab:" + n),
+        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử"].map((n) => "tab:" + n),
         ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
     }),
   });
+
+  // ---- Studio v2 A5: the Perf HUD and the testing tools (src/studio/perfhud.ts, src/studio/qa.ts) --------------------
+  const hud = perfHud(perf, sh.status);
+  const qa = studioQa({
+    host,
+    perf,
+    replay,
+    canvas: () => vfx?.canvas() ?? host.canvas,
+    item: () => item.id,
+    now: nowOf,
+    fps: () => (tl && tl.clip === nowOf().name ? tl.fps : 30),
+    state: () => {
+      const n = nowOf(),
+        fps = tl?.clip === n.name ? tl.fps : 30;
+      return { kind: "a5-local", item: item.id, arena: stage.key, shot: cam.shot, workspace: sh.ws.peek(), clip: n.name, t: n.t, frame: n.t !== undefined ? Math.round(n.t * fps) : undefined, fps, cam: cam.state() };
+    },
+    async restore(s) {
+      const it = ITEMS.find((i) => i.id === s.item);
+      if (it && it !== item) choose(it);
+      await new Promise((r) => setTimeout(r, 300));
+      setArena(s.arena);
+      setWorkspace(s.workspace as WorkspaceId);
+      if (s.clip && s.t !== undefined && tl?.pick(s.clip)) tl.seek(s.t);
+      cam.restore(s.cam as ReturnType<typeof cam.state>);
+      cam.cut();
+      sync();
+    },
+    start: () => {
+      looped = null;
+      if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);
+      else if (tl?.clip) tl.pick(tl.clip);
+    },
+    attack: () => {
+      looped = null;
+      host.preview("idle");
+      host.settle();
+      setDummy(true);
+      tl?.reset();
+      cam.cut();
+      host.press("attack");
+    },
+    eye: () => cam.seen.eye.toArray(),
+    stops: (clip) => withGameplay(item.id, host.clips()).find((c) => c.name === clip)?.stops ?? [],
+    pane: sh.tabs.inspector.pane("Kiểm thử"),
+    beside: fxHead,
+  });
+  Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
+  Object.assign((window as unknown as { __studio: object }).__studio, { qa });
 }

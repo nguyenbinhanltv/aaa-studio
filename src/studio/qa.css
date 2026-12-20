@@ -1,0 +1,39 @@
+/* Studio v2 A5: the Perf HUD in the status bar (perfhud.ts) and the testing tools' controls (qa.ts). */
+#studio .pf-hud-row {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-4);
+  min-width: 0;
+}
+#studio .pf-hud-btn {
+  height: 20px;
+  padding: 0 var(--st-space-3);
+  border-radius: var(--st-radius-sm);
+  color: inherit;
+}
+#studio .pf-hud-btn.on {
+  color: var(--foreground);
+  background: var(--st-surface-2);
+}
+#studio .pf-hud {
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* With the strip open, the turn and zoom hints give it their room. */
+#studio [data-ui="status"].pf-open .st-hints {
+  display: none;
+}
+#studio .qa-toggle.on {
+  color: var(--foreground);
+}
+#studio .qa-pane h3 {
+  margin: var(--st-space-5) 0 var(--st-space-3);
+  font-size: var(--st-text-xs);
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+#studio .qa-pane .ui-number {
+  width: 64px;
+}
