@@ -267,7 +267,7 @@
   height: 90px;
   flex: none;
   border-radius: var(--st-radius-sm);
-  background-color: #070b14;
+  background-color: var(--st-surface-0);
   background-image: var(--thumbs);
   background-size: var(--atlas);
   background-repeat: no-repeat;

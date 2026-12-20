@@ -40,7 +40,7 @@ const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-libra
   .split('\n')
   .filter(Boolean)
 assert(moved.length >= 100, 'vendor/ is not committed yet: ' + moved.length + ' lines')
-const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l))
+const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l) && !/^A\tvendor\/thumbs\//.test(l)) // V4's thumbnail atlas is new, not moved
 assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100')
 console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
 
