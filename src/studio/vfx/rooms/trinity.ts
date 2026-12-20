@@ -10,7 +10,6 @@
 import * as T from "three";
 import { library, presets, validate, type Preset } from "../../../vfxlib/trinity-art.mjs";
 import { signature, type Signature } from "../../../vfxlib/trinity-stage.mjs";
-import { random } from "../../../vfxlib/textures.mjs";
 import { stageSource } from "../adapters/stage";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
@@ -43,11 +42,6 @@ const HINTS = [
   "So viền cánh sen với các tinh thể mọc từ sàn. Quan sát đường sáng dưới chân.",
   "Tua đến 200 ms trước lúc chạm để xem nhánh sét hình thành.",
 ];
-const BACKGROUNDS = [
-  { value: "#080c20", label: "Đêm" },
-  { value: "#868699", label: "Xám" },
-  { value: "#ecdcca", label: "Sáng" },
-];
 /** 49: the preset's four settings. Each goes through validate() before the stage sees it. */
 const FIELDS: ({ key: "tint" | "accent"; kind: "color"; label: string; title: string } | { key: "strike" | "spread"; kind: "slider"; label: string; title: string; min: number; max: number; step: number })[] = [
   { key: "tint", kind: "color", label: "Màu", title: "Màu chính của cánh và vết nứt" },
@@ -67,7 +61,6 @@ export interface TrinityState {
   mask: string;
   fixed: boolean;
   gray: boolean;
-  background: string;
 }
 /** One row of 50: the 30 frames measured on one preset. */
 export interface TrinityBench {
@@ -85,7 +78,7 @@ export function trinityRoom(): LabHost {
   let source: EffectSource | null = null;
   let pad: PaintPad | null = null;
   let unmount = () => {};
-  const look: TrinityState = { preset: 0, presets: presets.map((p) => ({ ...p })), mask: OPENS[0], fixed: false, gray: false, background: BACKGROUNDS[0].value };
+  const look: TrinityState = { preset: 0, presets: presets.map((p) => ({ ...p })), mask: OPENS[0], fixed: false, gray: false };
   return {
     id: "trinity",
     title: "Tam Ấn",
@@ -96,31 +89,12 @@ export function trinityRoom(): LabHost {
       camera.fov = 36;
       camera.near = 0.1;
       camera.far = 80;
-      // ---- trinity-lab.mjs's stage: lights, 2,000 stars, the floor and the two sets of rings.
-      const scene = new T.Scene(),
-        made: { dispose(): void }[] = [];
-      const keep = <O extends { dispose(): void }>(o: O) => (made.push(o), o);
+      // ---- trinity-lab.mjs's lights, then the shared stage where the lab had its stars, floor and rings (Studio v3 N2).
+      const scene = new T.Scene();
       const sun = new T.DirectionalLight(0xffdfbf, 2.1);
       sun.position.set(3, 6, 3);
       scene.add(sun, new T.HemisphereLight(0xe3efff, 0xabb2ff, 1.55));
-      const rng = random(719),
-        stars = keep(new T.BufferGeometry());
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 2000 }, () => [(rng() - 0.5) * 34, rng() * 12, -rng() * 12 - 3]).flat(), 3));
-      scene.add(new T.Points(stars, keep(new T.PointsMaterial({ color: 0xf9daae, size: 0.02 }))));
-      const floor = new T.Mesh(keep(new T.CircleGeometry(10, 96)), keep(new T.MeshStandardMaterial({ color: 0x191b36, roughness: 0.45, metalness: 0.43 })));
-      floor.rotation.x = -Math.PI / 2;
-      scene.add(floor);
-      for (const radius of [1.08, 1.21, 2.75, 2.8, 3.9, 5.7]) {
-        const o = new T.Mesh(keep(new T.RingGeometry(radius, radius + 0.012, 140)), keep(new T.MeshBasicMaterial({ color: 0xae8052 })));
-        o.rotation.x = -Math.PI / 2;
-        o.position.y = 0.011;
-        scene.add(o);
-      }
-      for (const radius of [0.68, 0.77, 2.12, 2.19]) {
-        const o = new T.Mesh(keep(new T.RingGeometry(radius, radius + 0.012, 160)), keep(new T.MeshBasicMaterial({ color: radius < 1 ? 0xf3c476 : 0x996245 })));
-        o.position.set(0, 2.27, -1.6);
-        scene.add(o);
-      }
+      ctx.stage.dress(scene, { lab: "trinity" });
       const kit = library();
 
       // A note's state, each preset through validate(); anything refused falls back to the library's own.
@@ -135,11 +109,8 @@ export function trinityRoom(): LabHost {
       look.preset = Number.isInteger(saved?.preset) && saved!.preset! >= 0 && saved!.preset! < presets.length ? saved!.preset! : 0;
       look.fixed = typeof saved?.fixed === "boolean" ? saved.fixed : matchMedia("(prefers-reduced-motion: reduce)").matches;
       look.gray = saved?.gray === true;
-      look.background = BACKGROUNDS.some((b) => b.value === saved?.background) ? saved!.background! : BACKGROUNDS[0].value;
       look.mask = MASKS.some((m) => m.value === saved?.mask) ? saved!.mask! : OPENS[look.preset];
       const preset = () => look.presets[look.preset];
-      const background = new T.Color(look.background);
-      scene.background = background;
       view.canvas.style.filter = look.gray ? "grayscale(1)" : "";
 
       // ---- The signature on show: built again when the preset or one of its settings changes, as in the lab.
@@ -289,7 +260,7 @@ export function trinityRoom(): LabHost {
         "Thay cấu hình một chiêu bằng tệp JSON; chiêu theo trường style",
       );
 
-      // ---- The view: Khóa máy, Thang xám, the background.
+      // ---- The view: Khóa máy, Thang xám (the background is the shared stage's Sáng or Tối, N2).
       for (const c of CHECKS)
         ctx.toggle(
           c.id,
@@ -302,18 +273,6 @@ export function trinityRoom(): LabHost {
           },
           c.title,
         );
-      ctx.choice(
-        "room.background",
-        "Nền",
-        BACKGROUNDS,
-        look.background,
-        (v) => {
-          look.background = v;
-          background.set(v);
-          redraw();
-        },
-        "Màu nền để thử chiêu trên nền tối, xám và sáng",
-      );
 
       // ---- 42: the six brush masks on the paint pad, grey ink kept in alpha.
       head("42 Thư viện nét cọ");
@@ -355,7 +314,6 @@ export function trinityRoom(): LabHost {
           hit: now.hit,
           locked: look.fixed,
           layers: [...now.layers],
-          background: look.background,
         };
       }
       function review() {
@@ -425,7 +383,6 @@ export function trinityRoom(): LabHost {
         board.dispose();
         fx.dispose();
         kit.dispose();
-        for (const o of made) o.dispose();
         sun.dispose();
         view.canvas.style.filter = "";
       };

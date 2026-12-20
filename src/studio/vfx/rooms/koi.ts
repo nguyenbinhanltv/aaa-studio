@@ -8,10 +8,8 @@
 // sockets are recorded with recordSockets() and shown at the six moments as a table.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/koi.md.
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { catalog, markers, recordSockets, validate, type Variant } from "../../../vfxlib/koi-runtime.mjs";
 import { tide } from "../../../vfxlib/koi-stage.mjs";
-import { random } from "../../../vfxlib/textures.mjs";
 import { stageSource } from "../adapters/stage";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
@@ -70,53 +68,13 @@ export function koiRoom(): LabHost {
       camera.fov = 36;
       camera.near = 0.1;
       camera.far = 80;
-      // ---- koi-lab.mjs's stage: fog, lights, 2,400 stars, then the backdrop merged into one mesh (same random order).
+      // ---- koi-lab.mjs's lights, then the shared stage where the lab had its fog, stars and set (Studio v3 N2).
       const fx = tide();
       const scene = new T.Scene();
-      scene.background = new T.Color(0x060e24);
-      scene.fog = new T.FogExp2(0x113756, 0.038);
       const sun = new T.DirectionalLight(0xffe5c3, 2.4);
       sun.position.set(3, 7, 4);
       scene.add(fx.root, new T.HemisphereLight(0xffeedf, 0xa4b6ff, 1.55), sun);
-      const rng = random(831),
-        stars = new T.BufferGeometry(),
-        starMat = new T.PointsMaterial({ color: 0xffd3a1, size: 0.022 });
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 2400 }, () => [(rng() - 0.5) * 41, rng() * 12, -3 - rng() * 14]).flat(), 3));
-      scene.add(new T.Points(stars, starMat));
-      const parts: T.BufferGeometry[] = [];
-      const solid = (geo: T.BufferGeometry, color: number, x: number, y: number, z: number, flat = false) => {
-        const o = new T.Object3D();
-        o.position.set(x, y, z);
-        if (flat) o.rotation.x = -Math.PI / 2;
-        o.updateMatrix();
-        const g = geo.toNonIndexed();
-        geo.dispose();
-        g.applyMatrix4(o.matrix);
-        const c = new T.Color(color),
-          colors = new T.BufferAttribute(new Float32Array(3 * g.attributes.position.count), 3);
-        for (let i = 0; i < colors.count; i++) colors.setXYZ(i, c.r, c.g, c.b);
-        g.setAttribute("color", colors);
-        parts.push(g);
-      };
-      solid(new T.CircleGeometry(26, 140), 0x081425, 0, 0, 0, true);
-      for (const radius of [1.31, 1.38, 2.9, 3, 4.7, 6.2]) solid(new T.RingGeometry(radius, radius + 0.017, 150), 0x357087, 0, 0.004, 0, true);
-      for (const radius of [1.92, 1.99, 2.49]) solid(new T.RingGeometry(radius, radius + 0.013, 180), 0xc48746, -0.68, 2.24, -2.7);
-      for (let i = 0; i < 55; i++) {
-        const x = rng() * 27 - 13.5,
-          tall = 0.72 + rng() * 3.3;
-        solid(new T.ConeGeometry(rng() * 2 + 1, tall, 5), 0x091726, x, tall / 2, -6 - rng() * 7);
-      }
-      for (let i = 0; i < 29; i++) {
-        const x = rng() * 18 - 9;
-        if (Math.abs(x) < 3.35) continue;
-        const y = 0.5 + 3.8 * rng(),
-          z = -4.8 * rng();
-        solid(new T.CylinderGeometry(0.055, 0.049, 0.135, 7), 0xff9743, x, y, z);
-        solid(new T.ConeGeometry(0.096, 0.056, 6), 0x211625, x, y + 0.095, z);
-      }
-      const backdrop = new T.Mesh(mergeGeometries(parts), new T.MeshBasicMaterial({ vertexColors: true }));
-      parts.forEach((g) => g.dispose());
-      scene.add(backdrop);
+      ctx.stage.dress(scene, { lab: "koi" });
 
       // A note's state, each variant through validate(); anything refused falls back to the library's own.
       const saved = ctx.initial as Partial<KoiState> | undefined;
@@ -327,10 +285,6 @@ export function koiRoom(): LabHost {
       unmount = () => {
         board.dispose();
         fx.dispose();
-        stars.dispose();
-        starMat.dispose();
-        backdrop.geometry.dispose();
-        backdrop.material.dispose();
         sun.dispose();
       };
     },

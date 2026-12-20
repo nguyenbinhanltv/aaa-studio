@@ -204,6 +204,8 @@ Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên đ�
 
 Danh mục cũng có **Bàn phối**, **Mẫu vật liệu** (66 mẫu), **Eclipse 13s**, **Crystal Prism Slash** và **Crimson Starburst Leap**. Nút **98 hiệu ứng tham khảo** mở lưới thẻ ở bảng dưới. Các tệp tham khảo của 00GameDevs cho lưới thẻ và phòng vật liệu được phục vụ qua máy chủ dev hoặc preview.
 
+Phòng thử đứng trên sân chung (Studio v3 N2, `src/studio/vfx/labhost.ts`): phông, sàn và lưới của `src/studio/stagekit/`, không phòng nào còn phông, sương hay sàn riêng. Ô **Sân** trong bảng của phòng đổi **Tối** (mặc định, để quầng sáng đọc rõ) và **Sáng**; Studio nhớ lựa chọn cho các phòng sau. **Bàn phối** và **Long Ấn** chỉ hiện bầu trời của chiêu khi lớp thế giới đang chạy. Mẫu vật liệu dạng vật đứng trên sàn; mẫu shader chỉ lấy phông. Giữ cảnh dựng sẵn của thư viện đóng băng: cảnh **Nhật thực** của phòng Nhật thực (cảnh **Quỹ đạo lam** đứng trên sân) và ba phòng phim. So nội dung với lab đóng băng: `node tests/vfx-rooms-frozen.mjs <build>` bật chế độ so sánh `__studio.vfx.frozen(true)`, mỗi phòng mặc lại phông của lab cũ (`src/studio/vfx/frozen.ts`) nên hai ảnh chỉ khác ở nội dung.
+
 ### 98 thẻ tham khảo (Studio v2 V4)
 
 - Bảng dưới của workspace **Thư viện VFX** có tab **Thư viện**: 98 hiệu ứng tham khảo của 00GameDevs (MIT, `vendor/00gamedevs/`), mỗi thẻ một ảnh nhỏ, tên tiếng Việt, tên gốc, nhóm, thời lượng và nhãn "Tham khảo". Sân và nhân vật vẫn ở phía trên trong lúc lưới mở. Lưới chỉ dựng các hàng đang thấy; mũi tên, **Home**, **End** di chuyển, **Enter** chọn.

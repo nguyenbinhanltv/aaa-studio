@@ -28,6 +28,11 @@ export interface StageKit extends Arena {
   readonly turntable: ReturnType<typeof turntable>;
   /** For tests and the CSS check: the colours as the code has them. */
   readonly palette: { backdrop: typeof BACKDROP; floor: typeof FLOOR; turntable: typeof TURNTABLE };
+  /** The cyclorama's textures, one per mode (a VFX room draws its own quad with them, N2). */
+  readonly backdrops: Record<StageMode, T.Texture>;
+  /** Take the stage out of its scene and free its geometries, materials and textures (a VFX room's stage, N2, goes
+   *  with the room's renderer). */
+  dispose(): void;
 }
 
 export function stageKit(scene: T.Scene): StageKit {
@@ -87,6 +92,19 @@ export function stageKit(scene: T.Scene): StageKit {
     },
     turntable: table,
     palette: { backdrop: BACKDROP, floor: FLOOR, turntable: TURNTABLE },
+    backdrops: backgrounds,
+    dispose() {
+      if (on && scene.background === backgrounds[mode]) scene.background = null;
+      root.removeFromParent();
+      root.traverse((o) => {
+        const m = o as T.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        (m.material as T.Material).dispose();
+      });
+      backgrounds.light.dispose();
+      backgrounds.dark.dispose();
+    },
   };
 }
 
