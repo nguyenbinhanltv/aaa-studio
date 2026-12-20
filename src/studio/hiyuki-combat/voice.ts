@@ -85,5 +85,10 @@ export function battleVoice(model: T.Object3D) {
     }
     return true;
   }
-  return { prepare: (...lines: Line[]) => lines.forEach(id => void load(id)), speak, tick, stop, pause };
+  function remaining() {
+    if (!active) return 0;
+    const pos = active.handle ? combatAudio.context().currentTime - active.origin : active.offset;
+    return Math.max(0, active.clip.duration - pos);
+  }
+  return { prepare: (...lines: Line[]) => lines.forEach(id => void load(id)), speak, tick, stop, pause, remaining };
 }

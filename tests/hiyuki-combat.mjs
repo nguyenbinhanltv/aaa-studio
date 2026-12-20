@@ -177,13 +177,19 @@ try {
   await page.evaluate(async()=>{
     const {combatAudio: audio}=await import('/src/audio/combatAudioEngine.ts')
     const saved=[audio.playBuffer,audio.playDialogue,audio.play]
-    const calls=[], handle={stop(){}}
-    audio.playBuffer=b=>{calls.push(b===steel.sample('cut1-air')?'swing':b===steel.sample('cut1')?'cut':'other');return handle}
+    const calls=[], winds=[]
+    let stops=0
+    const handle={stop(){stops++}}
+    audio.playBuffer=(b,pitch,g,n,tag,t,mix)=>{
+      if (b===steel.sample('cut1-air')) winds.push({pitch,mix})
+      calls.push(b===steel.sample('cut1-air')?'swing':b===steel.sample('cut1')?'cut':'other')
+      return handle
+    }
     audio.playDialogue=()=>{calls.push('voice');return handle}
     audio.play=slot=>{calls.push(slot);return handle}
     const selector=document.querySelector('.hyk-tools select')
     try {
-      for(const fps of [30,60,120])for(const mode of ['guard','none','miss','hit']){
+      for(const fps of [30,60,120,9])for(const mode of ['guard','none','miss','hit']){
         selector.value=mode
         selector.dispatchEvent(new Event('change'))
         __studio.tl.pick('HYK_A1')
@@ -197,11 +203,27 @@ try {
         if(mode==='guard')expected.push('other')
         if(String(calls)!==String(expected))throw Error(mode+' '+fps+'Hz got '+calls)
       }
+      for(let i=2;i<winds.length;i++) {
+        if(new Set(winds.slice(i-2,i+1).map(w=>w.pitch)).size!==3)throw Error('repeated take')
+        const {from,to,speech}=winds[i].mix
+        if(!(from*to<0 && speech>.04))throw Error('wind mix '+JSON.stringify(winds[i]))
+      }
+      __studio.tl.pick('HYK_CHAIN_3')
+      __studio.tl.seek(0)
+      calls.length=0
+      for(let f=0;f<40;f++)testKit.tick(1/60,f<15?.25:1)
+      if(calls.filter(x=>x==='voice').length!==1||calls.filter(x=>x==='sfx_parry_clang').length!==1)
+        throw Error('parry and counter '+calls)
+      const count=calls.length, before=stops
+      testKit.tick(0,0)
+      testKit.seek(0)
+      testKit.refresh()
+      if(calls.length!==count || stops===before)throw Error('pause/seek cancellation')
     } finally {
       [audio.playBuffer,audio.playDialogue,audio.play]=saved
     }
   })
-  console.log('Combat voice and katana outcomes passed at 30/60/120 Hz')
+  console.log('Combat voices, stereo and katana outcomes passed at 9/30/60/120 Hz')
   await pick('HYK_CHAIN_3',11)
   await mode.selectOption('miss')
   assert.equal(await page.evaluate(()=>Math.round(__studio.now().dur*60)),34)

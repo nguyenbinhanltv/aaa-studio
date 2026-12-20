@@ -3,6 +3,7 @@
 // 0-based: t = f / 30). Every layer is a function of the frame f; `track` holds where the blade and hips are on each
 // frame of the clip, sampled once when the clip loads.
 import * as T from "three";
+import { reducedFlash } from "./flash";
 import {
   arcPoint, billboard, clamp01, crescent, env, GLOW, GOLD, groundDecal, H, ICE, Ribbon, rng, screenLayer, shards, smooth, Sparks, WHITE,
 } from "./prims";
@@ -471,7 +472,7 @@ export function katanaFx(track: Track) {
       L.scars.u.uI.value = 0.77;
     }
     light.position.copy(chest).setY(1.4);
-    light.intensity = lightI;
+    light.intensity = lightI * (reducedFlash() ? .42 : 1);
   }
 
   return { group, light, update, dummyAt: D };

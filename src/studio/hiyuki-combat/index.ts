@@ -7,14 +7,15 @@ import { panel, MANUAL } from "./panel";
 import { rig, markers } from "./rig";
 import { fitGrip } from "../hiyuki-katana/fit";
 import { fitRelease } from "./release";
+import { bindFlashes, reducedFlash } from "../hiyuki-katana/flash";
 import { combatSound } from "./sound";
 import type { katanaSfx } from "../hiyuki-katana/sfx";
 import { catalog, targets, mark, root, type Step, type Take } from "./score";
 
 export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: T.Object3D,
   body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>) {
-  const sound = combatSound(model, steel);
   const { clips, traces, travel } = await motion();
+  const sound = combatSound(model, steel, traces);
   for (const [id, clip] of Object.entries(clips)) {
     fitGrip(clip);
     fitRelease(id, clip);
@@ -38,6 +39,8 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
   const floor = stage();
   group.add(floor.root);
   const fx = effects(group, traces);
+  bindFlashes(group);
+  const light = group.children.find(o => o instanceof T.PointLight) as T.PointLight | undefined;
   const inspect = markers(model, blade);
   group.add(inspect.dots);
   const focus = new T.Vector3();
@@ -145,6 +148,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     holder.updateMatrixWorld(true);
     const event = m.event, center = event?.at ?? m.hit;
     fx(m, f, event ?? null, m.target ?? null, ui.mode.value, ui.fx.checked);
+    if (light && reducedFlash()) light.intensity *= .32;
     inspect.update(ui.inspect.checked, center !== null && Math.abs(f-center) <= 2);
     floor.update(hips, m.target);
     let lift = 0;
@@ -185,7 +189,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
       const delta = Math.min(dt, .12) * 60;
       const remaining = length - frame;
       advance(frame + delta);
-      sound.advance(parts, frame - (manual() ? delta : Math.min(delta, remaining)), frame, rate);
+      sound.advance(parts, frame - (manual() ? delta : Math.min(delta, remaining)), frame, rate, shot().angle);
     },
   };
 }

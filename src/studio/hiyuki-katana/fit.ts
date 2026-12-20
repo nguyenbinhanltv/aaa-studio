@@ -10,14 +10,19 @@ export function fitCollar(model: T.Object3D) {
   const head = joint("head"), neck = joint("neck"), chest = joint("upperChest");
   if (position.count !== 19416 || Math.min(head, neck, chest) < 0) return;
   const p = new T.Vector3();
-  // Use neutral model height, not the order of the vertices. Both sides of
-  // every UV split receive the same weights. Fade out shoulder contamination.
+  // Complete collar and neck islands, including all UV duplicates. A height
+  // cut through the collar left its lower rim bound to the swinging shoulders.
+  // Reject a re-export with a different vertex order.
   model.updateMatrixWorld(true);
-  for (let i = 0; i < position.count; i++) {
+  const islands = [[12071,12405],[15022,15141]];
+  for (const [first,last] of islands) for (let i = first; i <= last; i++) {
     p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-    if (p.y < 1.384 || Math.abs(p.x) > .057 || Math.abs(p.z) > .085) continue;
-    const h = T.MathUtils.smoothstep(p.y, 1.393, 1.447);
-    const c = .34 * (1 - T.MathUtils.smoothstep(p.y, 1.384, 1.402));
+    if (p.y < 1.35 || p.y > 1.451 || Math.abs(p.x) > .057 || Math.abs(p.z) > .085) return;
+  }
+  for (const [first,last] of islands) for (let i = first; i <= last; i++) {
+    p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+    const h = T.MathUtils.smoothstep(p.y, 1.386, 1.448);
+    const c = .84 * (1 - T.MathUtils.smoothstep(p.y, 1.35, 1.404));
     skinIndex.setXYZW(i, head, neck, chest, 0);
     skinWeight.setXYZW(i, h, 1 - h - c, c, 0);
   }
