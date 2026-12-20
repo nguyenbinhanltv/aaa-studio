@@ -2,6 +2,7 @@
 // port 14247). The bars of STUDIO_PLAN_V2.md loop V4:
 //   grid     98 cards; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; the stage and the subject stay in view
+//            (Studio v3 W6, audit 12) the first row of cards, names and meta lines, is whole inside the grid's box
 //   card     picking a card asks for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
@@ -73,6 +74,17 @@ try {
   assert.deepEqual(images, [new URL(grid.atlas, base).pathname], 'opening the grid asked for these images: ' + images)
   assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
   assert(!grid.room && grid.item === 'qing' && grid.viewport[0] >= 400 && grid.viewport[1] >= 300, 'the stage is not in view with the grid open: ' + JSON.stringify(grid))
+  const firstRow = await v(() => {
+    const g = document.querySelector('#studio .ui-thumbgrid').getBoundingClientRect()
+    const cards = [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.checkVisibility())
+    const top = Math.min(...cards.map((c) => c.getBoundingClientRect().top))
+    return { grid: [g.top, g.bottom], cards: cards.filter((c) => c.getBoundingClientRect().top === top).map((c) => {
+      const bottom = Math.max(...[...c.querySelectorAll('.vx-cardname, .vx-cardmeta')].map((n) => n.getBoundingClientRect().bottom))
+      return [c.dataset.fx, c.getBoundingClientRect().top, bottom]
+    }) }
+  })
+  say('first row', JSON.stringify(firstRow))
+  assert(firstRow.cards.length > 0 && firstRow.cards.every(([, t, b]) => t >= firstRow.grid[0] - 0.5 && b <= firstRow.grid[1] + 0.5), 'the first row of cards is cut by the dock: ' + JSON.stringify(firstRow))
   const atlasResponse = await page.request.get(base.replace(/\/$/, '') + new URL(grid.atlas, base).pathname)
   assert.equal(atlasResponse.status(), 200, 'atlas status')
   assert((await atlasResponse.body()).length <= 1.5 * 1024 * 1024, 'atlas over 1.5 MB')

@@ -1,6 +1,7 @@
 /* What the Studio's panels hold (/studio). One neutral dark theme (styles/tokens.css, shadcn/ui names): solid panels
    around the stage, no blur, the same colours on every backdrop. Where the panels stand: styles/shell.css (L4). */
-html.studio-shell #panel,
+/* Studio v3 B3: the fight's HUD is in the page only in the Phòng tập (legacy-game-arena/hud/page.ts); the Studio
+   says what happens in a toast, not in the game's banner. */
 html.studio-shell #notice {
   display: none !important;
 }
@@ -106,13 +107,6 @@ html.studio-backdrop
 #studio .sh-panel summary::after {
   color: var(--muted-foreground);
 }
-#studio .st-fight {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
 /* The old panel's key hints: the studio has the buttons. */
 #studio .sh-panel kbd {
   display: none;
@@ -134,10 +128,6 @@ html.studio-backdrop
 }
 #studio .sh-panel input[type="range"] {
   accent-color: var(--st-highlight);
-}
-/* The game's palette mark (◇) said the colour by its own colour; the button's name says it here. */
-#studio #theme b {
-  display: none;
 }
 #studio #audioMix .mix-row {
   height: auto;
@@ -538,21 +528,6 @@ html.studio-backdrop
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
-}
-
-/* ---- Cảnh: what each of Suhsin's stages is ---- */
-#studio .sh-panel #foxDebug {
-  flex-direction: column;
-  flex-wrap: nowrap;
-}
-#studio .sh-panel #foxDebug button {
-  width: 100%;
-  justify-content: space-between;
-}
-#studio .sh-panel #foxDebug em {
-  font-style: normal;
-  font-size: var(--st-text-xs);
-  color: var(--muted-foreground);
 }
 
 /* ---- Guide card ---- */

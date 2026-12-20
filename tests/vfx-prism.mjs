@@ -118,10 +118,22 @@ try {
     assert.equal(p.gl, 0, 'GL error ' + p.gl)
     return p
   }
+  /** The main renderer's program count once it holds still. Studio v3 B2: Kỹ năng VFX brings the fight in on a lean page
+   *  (?item=qing), and its warm-up links a program a moment after the workspace opens. */
+  async function settled() {
+    let programs = -1
+    for (let k = 0, same = 0; k < 60 && same < 4; k++) {
+      const n = await v(() => window.__studio.vfx.programs())
+      same = n === programs ? same + 1 : 0
+      programs = n
+      await page.waitForTimeout(150)
+    }
+    return programs
+  }
   /** Open a room held still on its first source; every control of its panel must be a command. */
   async function enter(id, state) {
     await show(page, 'VFX')
-    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    const before = { canvases: await canvasCount(), programs: await settled() }
     await v(([id, state]) => window.__studio.vfx.open(id, state), [id, state])
     await v(() => window.__studio.tl.stop(true))
     assert.equal(await v(() => document.querySelectorAll('canvas:not(.vx-roompanel *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
@@ -438,7 +450,7 @@ try {
     // canvases and the main renderer's programs it had. The page's own three canvases stay (V7: "còn 1 canvas" counts
     // the room canvases, not the game's #field and the Lab's two drawing surfaces).
     await show(page, 'VFX')
-    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    const before = { canvases: await canvasCount(), programs: await settled() }
     const seen = []
     for (const id of ['eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']) {
       await v((id) => window.__studio.vfx.open(id), id)

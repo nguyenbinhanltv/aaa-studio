@@ -6,13 +6,23 @@
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
-//   coming    Xưởng Charakuru shows a panel that says what is to come, in Vietnamese, with no empty list; on a build
-//             it says it runs on the dev server (npm run dev) and its command is locked. Thư viện SFX lists its sounds
-//             (Studio v3 W5; tests/studio-sfx.mjs checks the list)
+//   charakuru Xưởng Charakuru (Studio v3 W3) shows the workshop's panel in the browser and names the workshop in the
+//             top bar; on a build a notice over the whole viewport cell says it runs on the dev machine (npm run dev),
+//             no other workspace shows it, and its command is locked (tests/studio-charakuru.mjs covers the dev server).
+//             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
 //             and changes the clip list; an item of another kind on stage (a weapon) shows under "Đang mở", also on a
 //             page opened on ?ws=animation&item=w:jian; a cutscene in it plays (none since R0: the count is recorded)
+//   split     (Studio v3 W6) Kỹ năng VFX and Thư viện VFX share no tab (other than those of every workspace, Ghi chú
+//             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
+//             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
+//             library's; the move list is the Kỹ năng VFX's
+//   practice  (Studio v3 W7) the Phòng tập's browser is its practice controls, not the tree: the fighter (Qingxiao),
+//             the opponent chips (Hình nộm, Tacet đánh trả, and Suhsin while the page has her), "Điều khiển trực
+//             tiếp", Cho boss đánh and Đặt lại trận đấu, the "HUD trận đấu" switch and the arena row, every one a known
+//             command, none of them in the Cảnh layer; its Kiểm thử tab is the first; the switch takes #hud out of the
+//             page and puts it back
 //   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
@@ -79,6 +89,17 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       dock: tabs('dock'),
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
+      ck: (() => {
+        const panel = [...browser.querySelectorAll('.st-ck-panel')].find(shown), note = [...document.querySelectorAll('#studio .st-ck-dev')].find(shown)
+        const vp = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect(), r = note?.getBoundingClientRect()
+        return {
+          panel: panel ? panel.textContent.replace(/\s+/g, ' ').trim() : null,
+          notice: note ? note.textContent.replace(/\s+/g, ' ').trim() : null,
+          code: note?.querySelector('code')?.textContent ?? null,
+          covers: r ? ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - vp[k]) <= 1) : null,
+          name: document.querySelector('#studio .st-title strong')?.textContent,
+        }
+      })(),
       none: [...browser.querySelectorAll('.st-none')].some(shown),
       picker: [...browser.querySelectorAll('.st-picker select optgroup')].filter(() => shown(browser.querySelector('.st-picker')))
         .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
@@ -89,7 +110,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(250)
     const p = await look()
     const c = p.contract
-    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming }
+    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming, ck: p.ck }
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
     assert.equal(p.crumb, label, 'the top bar does not name ' + label)
@@ -97,6 +118,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
     assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
     assert(['light', 'dark'].includes(c.stage), id + ': no stage mode')
+    if (id !== 'charakuru') assert.equal(p.ck.notice, null, id + ': the Charakuru notice shows outside its workspace')
     if (c.browser.includes('tree')) {
       const want = p.all.filter(([, k]) => c.items.includes(k)).map((r) => r[0])
       assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
@@ -116,6 +138,71 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   assert.notDeepEqual(W.animation.rows, W.character.rows, 'Hoạt ảnh and Nhân vật list the same rows')
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
   assert.deepEqual(W.animation.parts, ['picker', 'clips'], 'Hoạt ảnh: the picker over the clip list, and no tree')
+
+  // ---- practice: the Phòng tập's browser (Studio v3 W7) ----
+  {
+    await ev(() => window.__studio.ui.show('ws:arena')); await wait(300)
+    const pp = await ev(() => {
+      const root = document.querySelector('#studio [data-ui="browser"] [data-part="practice"]')
+      const shown = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility())
+      const scene = document.querySelector('#studio [data-ui="panel:scene"]')
+      return {
+        heads: [...root.querySelectorAll('h3')].map((n) => n.textContent),
+        fighter: root.querySelector('.st-pp-fighter strong')?.textContent,
+        opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
+        cmds: [...new Set(shown.map((b) => b.dataset.cmd))],
+        unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
+        inScene: ['#test', '#reset', '[data-opponent]', '.st-backdrop', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
+        firstTab: document.querySelector('#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]')?.textContent.trim(),
+        fox: window.__studio.loaded('suhsin'),
+      }
+    })
+    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
+    const hudOff = await ev(() => !!document.getElementById('hud'))
+    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
+    pp.hud = [hudOff, await ev(() => !!document.getElementById('hud'))]
+    report.practice = pp
+    say('practice', JSON.stringify(pp))
+    assert.deepEqual(pp.heads, ['Đấu sĩ', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
+    assert.equal(pp.fighter, 'Qingxiao', 'the fighter')
+    assert.deepEqual(pp.opponents, pp.fox ? ['dummy', 'tacet', 'fox'] : ['dummy', 'tacet'], 'the opponents')
+    for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'fight.test', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
+    assert.deepEqual(pp.unknown, [], 'buttons without a known command')
+    assert.deepEqual(pp.inScene, [], 'fight controls in the Cảnh layer')
+    assert.equal(pp.firstTab, 'Kiểm thử', 'the Phòng tập does not open on Kiểm thử')
+    assert.deepEqual(pp.hud, [false, true], 'HUD trận đấu does not take #hud out and back')
+  }
+
+  // ---- split: Kỹ năng VFX and Thư viện VFX (Studio v3 W6) ----
+  {
+    const every = (where) => ORDER.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
+    const common = new Set([...every('inspector'), ...every('dock')])
+    const buttons = (scope) => ev((scope) => [...document.querySelectorAll(scope + ' button')]
+      .filter((b) => b.checkVisibility() && !b.closest('.st-tree') && !b.closest('[role="tablist"]'))
+      .map((b) => (b.dataset.cmd ?? '') + ' ' + b.textContent.replace(/\s+/g, ' ').trim()), scope)
+    const split = {}
+    for (const id of ['vfx', 'library']) {
+      await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(300)
+      const own = { tabs: [...W[id].inspector, ...W[id].dock].filter((t) => !common.has(t)), buttons: new Set(await buttons('#studio [data-ui="browser"]')) }
+      for (const [where, list] of [['inspector', W[id].inspector], ['dock', W[id].dock]]) {
+        for (const t of list.filter((t) => !common.has(t))) {
+          await ev((n) => window.__studio.ui.show(n), (where === 'dock' ? 'dock:' : 'tab:') + t); await wait(250)
+          for (const b of await buttons(`#studio [data-ui="${where}"]`)) own.buttons.add(b)
+        }
+      }
+      split[id] = { tabs: own.tabs, buttons: [...own.buttons] }
+    }
+    report.split = split
+    const both = (k) => split.vfx[k].filter((x) => split.library[k].includes(x))
+    say('split', 'vfx', split.vfx.tabs.join(', '), split.vfx.buttons.length, 'buttons · library', split.library.tabs.join(', '), split.library.buttons.length, 'buttons')
+    assert.deepEqual(both('tabs'), [], 'tabs in both Kỹ năng VFX and Thư viện VFX')
+    assert.deepEqual(both('buttons'), [], 'buttons in both Kỹ năng VFX and Thư viện VFX')
+    const cmds = (id) => split[id].buttons.map((b) => b.split(' ')[0])
+    assert(!cmds('vfx').some((c) => /^vfx\.(cast\.|room\.|vendor)/.test(c)), 'room or Twin Casts buttons in Kỹ năng VFX: ' + cmds('vfx'))
+    assert(cmds('library').some((c) => c.startsWith('vfx.cast.')) && cmds('library').includes('vfx.room.open'), 'no rooms or Twin Casts in Thư viện VFX: ' + cmds('library'))
+    assert(!cmds('library').includes('fx.play'), 'the move list in Thư viện VFX')
+    assert(!split.vfx.buttons.some((b) => /Mẫu hợp đồng khung hình|00GameDevs/.test(b)), 'Kỹ năng VFX shows the test sample or the 00GameDevs shelf: ' + split.vfx.buttons)
+  }
 
   // ---- picker (Studio v3 W4): each character and boss changes the clip list ----
   {
@@ -162,16 +249,15 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
-  // ---- coming ----
+  // ---- Xưởng Charakuru (Studio v3 W3) ----
   {
-    const [c] = W.charakuru.coming
-    assert(c && /Sắp có ở đây/.test(c.text) && c.text.length > 120, 'charakuru: no panel saying what is to come: ' + JSON.stringify(W.charakuru.coming))
-  }
-  const dev = W.charakuru.parts.includes('tree')
-  if (!dev) {
-    assert.equal(W.charakuru.coming[0].code, 'npm run dev', 'Charakuru on a build does not say how to open it')
+    const ck = W.charakuru.ck
+    assert(ck.panel && /Xưởng Charakuru/.test(ck.panel) && ck.name === 'Charakuru', 'charakuru: no workshop panel, or the top bar does not name it: ' + JSON.stringify(ck))
+    assert.equal(W.charakuru.coming.length, 0, 'Xưởng Charakuru still shows a placeholder')
     const locked = await ev(() => window.__studio.commands.list().find((c) => c.id === 'charakuru.open')?.enabled === false)
     report.charakuruLocked = locked
+    // A build (this test's page): the notice over the viewport, the command locked.
+    assert(ck.notice && /chỉ chạy trên máy dev/.test(ck.notice) && ck.code === 'npm run dev' && ck.covers, 'Charakuru on a build does not say over the viewport how to open it: ' + JSON.stringify(ck))
     assert(locked, 'charakuru.open is not locked on a build')
   }
   // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.

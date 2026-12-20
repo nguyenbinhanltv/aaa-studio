@@ -45,11 +45,15 @@ import { SEED, studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
-import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
+import { CHARAKURU, charakuruPanel, studioCharakuru } from "./charakuru";
 import "./vrm/vrm.css";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
+import { hudOnPage } from "./arenas/legacy-game-arena/hud/page";
+import { OPPONENTS, isOpponent, practicePanel, type Opponent } from "./arenas/practice-panel";
+import { byId } from "../core/dom";
+import { theme } from "../theme";
 import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
@@ -62,7 +66,7 @@ import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
-import { WORKSPACES, comingPanel, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
+import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
@@ -341,10 +345,11 @@ export function mount(host: StudioHost) {
       { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
       { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
       { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
+      // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts); the Phòng tập's first tab (Studio v3 W7).
+      { id: "Kiểm thử" },
       { id: "Ghi chú" },
       { id: "Tham khảo" },
       { id: "Soi clip" },
-      { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
@@ -371,14 +376,16 @@ export function mount(host: StudioHost) {
   sh.inspector.classList.add("st-body");
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // Charakuru (dev server only): a row of its own, not a stage item; it opens in its workspace (Studio v3 W1).
   // Each row has a kind and a workspace lists only its own kinds (src/studio/workspaces.ts).
-  const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
+  const tree = itemTree([...ITEMS, ...skillRows], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
-    if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
-    openWorkshop();
+    choose(ITEMS.find((i) => i.id === id)!);
   }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
   effect(() => tree.only(workspace(sh.ws()).items));
+  // Studio v3 W3: the Xưởng Charakuru workspace owns the workshop (src/studio/charakuru.ts). Choosing it (the rail,
+  // Alt+2, ws.show, ?ws=vrm) opens the workshop over the viewport, the inspector and the dock, and the top bar names
+  // it; leaving the workspace closes it (setWorkspace), and so does choosing an item (choose), Esc and "Về sân khấu",
+  // which go back to the stage in Nhân vật. On a build the same place says the workshop runs only on the dev machine.
   const tool = studioCharakuru({
     rate: host.rate,
     canvas: host.canvas,
@@ -390,11 +397,23 @@ export function mount(host: StudioHost) {
     },
   });
   function openWorkshop() {
-    if (!CHARAKURU_ROW) return;
-    setWorkspace("charakuru");
-    tool.show();
-    tree.select(CHARAKURU_ROW.id);
+    if (CHARAKURU) setWorkspace("charakuru");
   }
+  let named = false;
+  effect(() => {
+    const on = sh.ws() === "charakuru";
+    if (on) {
+      tool.show();
+      titleName.textContent = CHARAKURU?.name ?? "Charakuru";
+      titleSub.textContent = CHARAKURU?.sub ?? "Chỉ chạy trên máy dev";
+    } else if (named) {
+      // Any way out of the workspace (the Phòng tập's toWs too): the workshop closes and the item has the bar again.
+      tool.hide();
+      titleName.textContent = item.name;
+      titleSub.textContent = item.sub;
+    }
+    named = on;
+  });
 
   const hints = h("div", { class: "st-hints" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
@@ -426,9 +445,10 @@ export function mount(host: StudioHost) {
   };
   // The subject on stage, as the rig and the comparison read it.
   const onStage = signal("");
+  // Studio v3 B3: the old panel is built in code and out of the page (arenas/legacy-game-arena/hud/page.ts): byId().
   const move = (p: HTMLElement, ids: string[]) => {
     for (const id of ids) {
-      const n = document.getElementById(id);
+      const n = byId(id);
       if (n) p.append(n);
     }
   };
@@ -440,11 +460,11 @@ export function mount(host: StudioHost) {
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => kindOf(id, BOSSES.includes(id as ItemId)), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  const castList = () => h("div", { class: "chips vx-casts" },
-    ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(roomBrowser(), "rooms");
-  // Xưởng Charakuru (W3) is still to come: a panel says what it will hold.
-  sh.section(comingPanel("charakuru"), "charakuru");
+  // Studio v3 W6: the rooms (the Twin Casts among them) and their panel are the Thư viện VFX's only.
+  const libSlot = h("div", { class: "vx-libslot" });
+  sh.section(roomBrowser(libSlot), "rooms");
+  // Xưởng Charakuru (W3): what the workshop is and its commands; on a build, where it runs.
+  sh.section(charakuruPanel(), "charakuru");
   // Studio v3 W5: the Thư viện SFX (src/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
   let sfxLoad: Promise<void> | undefined;
@@ -459,15 +479,14 @@ export function mount(host: StudioHost) {
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
     target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Mục tiêu");
-  const atlas = button({ variant: "bare", cmd: "vfx.vendor", attrs: { title: "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy" } }, "00GameDevs");
-  fxHead.append(again, target, atlas);
+  fxHead.append(again, target);
   if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the transport row, the second from the top bar.
   const scene = paneOf("Cảnh");
   // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3. Their commands: arena.neutral, arena.ink, arena.legacy.
-  // Studio v3 N1: the row shows in the Phòng tập only (src/studio/arenas/index.css); everywhere the shared stage's two
-  // modes, Sáng and Tối (command arena.ground), remembered per workspace.
+  // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
+  // arena.ground), remembered per workspace. Studio v3 W7: the arena row is in the Phòng tập's browser (below).
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
@@ -480,22 +499,51 @@ export function mount(host: StudioHost) {
     modeButtons.set(m, b);
     stageMode.append(b);
   }
-  scene.append(stageMode, backdrop);
+  scene.append(stageMode);
   const look = h("div", { class: "chips" });
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
   // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too: its row, without the old panel's fold.
-  const flashRow = document.getElementById("reduceFlash")?.parentElement;
+  const flashRow = byId("reduceFlash")?.parentElement;
   if (flashRow) scene.append(flashRow);
-  // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
-  // need the arena: they live here.
-  const fight = h("div", { class: "st-fight" });
-  move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
-  // Studio v2 G5: the Phòng tập on this page (src/studio/arenas/legacy-game-arena/fight/practice.ts).
-  const practiceButton = button({ variant: "bare", cmd: "practice.enter", attrs: { data: { act: "practice" }, title: "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại" } }, "Phòng tập");
-  scene.append(practiceButton, fight);
+  // ---- Studio v3 W7: the Phòng tập's browser (src/studio/arenas/practice-panel.ts) ----------------------------------
+  // The Cảnh layer is the stage's only (Sáng / Tối, Bloom, Độ nét, Giảm chớp): the fight's buttons (Cho boss đánh, Đặt
+  // lại trận đấu; fight/frame.ts wires them), the way in, the opponent and the arena row are the Phòng tập's. The old
+  // boss chips (#bossPick) and Suhsin's empty render row (#foxDebug) stay with the old panel (?qa); "Bảng màu" (#theme)
+  // is gone: since R0 Qingxiao keeps her own palette whatever it picked (src/theme.ts attune).
+  const fightButtons = h("div");
+  move(fightButtons, ["test", "reset"]);
+  /** The opponent the fight faces when the Phòng tập takes the controls (command practice.opponent). */
+  const against = signal<Opponent>("dummy");
+  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud), kept per browser. */
+  const HUD_KEY = "vesper_studio_practice_v1";
+  const hudShown = signal(((): boolean => {
+    try {
+      return JSON.parse(localStorage.getItem(HUD_KEY) ?? "{}").hud !== false;
+    } catch {
+      return true;
+    }
+  })());
+  const fighterItem = ITEMS.find((i) => i.id === "qing")!;
+  sh.section(
+    practicePanel({
+      fighter: fighterItem,
+      onStage,
+      opponent: against,
+      hud: hudShown,
+      shown: computed(() => sh.ws() === "arena"),
+      fox: () => host.items.fox,
+      backdrop,
+      fight: [...fightButtons.children] as HTMLElement[],
+    }).root,
+    "practice",
+  );
   const audio = paneOf("Âm thanh");
   move(audio, ["audioMix"]);
+  // Studio v3 B3: what the Studio did not take of the old panel (Qingxiao's kit, an empty Display fold, the old boss
+  // chips) goes; the fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
+  byId("panel")?.remove();
+  effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
   const notePane = sh.tabs.inspector.pane("Ghi chú");
   // A video of the original beside the stage or over it, on the clip's frame (plan C1).
   const refPane = sh.tabs.inspector.pane("Tham khảo");
@@ -593,7 +641,7 @@ export function mount(host: StudioHost) {
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
-  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân thử, Bloom, Giảm chớp, trận đấu", data: { tab: "Cảnh" } } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
+  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp", data: { tab: "Cảnh" } } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
   sh.transport.append(tbar, sceneButton);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row).
   sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
@@ -704,30 +752,12 @@ export function mount(host: StudioHost) {
   });
   document.body.append(shell);
   sh.layout();
-  // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
+  // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
-  // The palette by name: an undo presses "Bảng màu" until the name it had comes back (at most once round).
-  const paletteName = () => document.querySelector("#theme span")?.textContent ?? "";
-  const paletteTo = (name: string) => {
-    for (let i = 0; i < 8 && paletteName() !== name; i++) press("theme");
-  };
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
-    {
-      id: "palette.next",
-      title: "Bảng màu kế",
-      group: "Cảnh",
-      keys: ["C"],
-      scope: ["global", "captured"],
-      run() {
-        const was = paletteName();
-        press("theme");
-        const now = paletteName();
-        if (now !== was) history.push({ label: `Bảng màu ${now}`, undo: () => paletteTo(was), redo: () => paletteTo(now) });
-      },
-    },
     // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
     {
       id: "history.undo",
@@ -877,7 +907,9 @@ export function mount(host: StudioHost) {
     },
     fill: host.fill,
   };
-  function runFx(f: Fx) {
+  function runFx(f: Fx): Promise<unknown> {
+    // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
+    if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
     if (vfx?.api.room()) void vfx.api.close();
     const again = looped === f;
     drop();
@@ -941,6 +973,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const one = () => replay.capture(() => fresh(f), frames);
     const a = await one();
     t?.step();
@@ -1008,7 +1041,7 @@ export function mount(host: StudioHost) {
       looped = null;
       fresh(f);
     },
-    hold: (f, n) => replay.holdAt(() => ((looped = null), fresh(f)), n),
+    hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
     holding: () => replay.remaining,
     release: () => replay.release(),
     playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
@@ -1030,8 +1063,10 @@ export function mount(host: StudioHost) {
     cost: (r) => perf.cost(r),
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
+    toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
   });
   fx.prepend(vfx.root);
+  libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
     const v = vfx;
@@ -1051,7 +1086,6 @@ export function mount(host: StudioHost) {
     effect(() => void (ks() && skill?.sync()));
   }
   vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
-  fx.prepend(castList());
   // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
   const dossierShown = shownSection("Hồ sơ");
   const stopDossier = effect(() => {
@@ -1191,7 +1225,7 @@ export function mount(host: StudioHost) {
     return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
   }
   /** What the item needs that the page has not loaded. */
-  const missing = (id: string): SlotId[] => (["fox"] as const).filter((k) => needs(id)[k] && !host.items[k]);
+  const missing = (id: string): SlotId[] => (["fight", "fox"] as const).filter((k) => needs(id)[k] && !host.items[k]);
   const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
   // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
   const showCover = (on: boolean) => {
@@ -1207,20 +1241,21 @@ export function mount(host: StudioHost) {
     color: "var(--foreground)",
     font: "500 14px/1.4 var(--st-font, system-ui)",
     pointerEvents: "auto",
+    // Not quite opaque, as the loading screen (src/studio/boot-screen.ts): what is under it is still composited, so
+    // Chrome rasters a layer that shows up behind it (the fight's HUD) before the cover goes, not in the frame after.
+    opacity: "0.996",
   });
   document.body.append(cover);
   /** The rows, the timeline and the effect list: inert (no click, no focus, no key) while an item loads. */
   const waits = () => [tree.root, picker, anim, tbar, fxList];
   let bringing: Promise<void> | null = null;
-  /** Load what `it` needs in the page; resolves once it passed the warm gate. One load at a time: a second waits. */
-  function bring(it: Item, url?: string): Promise<void> {
-    const want = missing(it.id);
-    if (!want.length) return Promise.resolve();
+  /** Load the slots `want()` names (asked again when this load's turn comes) behind the cover, `label` on it, then run
+   *  `under` while the cover is still up. One load at a time: a second waits. */
+  function loadSlots(want: () => SlotId[], label: string, under?: () => Promise<void>): Promise<void> {
     const run = async () => {
-      const left = missing(it.id);
+      const left = want();
       if (!left.length) return;
-      const box = sh.box(),
-        label = it.name;
+      const box = sh.box();
       Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
       cover.textContent = `Đang nạp ${label}… 0%`;
       showCover(true);
@@ -1230,9 +1265,7 @@ export function mount(host: StudioHost) {
           await host.load(id, (done, total) => {
             cover.textContent = `Đang nạp ${label}… ${Math.round(((i + done / total) / left.length) * 100)}%`;
           });
-      } catch (e) {
-        console.warn("in-page load", it.id, e);
-        throw refuse(it, url, "không nạp được ở trang này");
+        await under?.();
       } finally {
         showCover(false);
         for (const el of waits()) el.inert = false, el.removeAttribute("aria-busy");
@@ -1245,6 +1278,35 @@ export function mount(host: StudioHost) {
     bringing = settled;
     return job;
   }
+  /** Load what `it` needs in the page; resolves once it passed the warm gate. */
+  function bring(it: Item, url?: string): Promise<void> {
+    if (!missing(it.id).length) return Promise.resolve();
+    return loadSlots(() => missing(it.id), it.name).catch((e) => {
+      console.warn("in-page load", it.id, e);
+      throw refuse(it, url, "không nạp được ở trang này");
+    });
+  }
+  // Studio v3 B2: the fight (src/studio/arenas/legacy-game-arena/fight/runtime.ts) is a slot too. A page opened on an item
+  // that does not need it (/?item=qing) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
+  // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
+  /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
+  function needFight(under?: () => Promise<void>): Promise<void> {
+    if (host.items.fight) return Promise.resolve();
+    return loadSlots(() => (host.items.fight ? [] : ["fight"]), "trận đấu", under).catch((e) => {
+      console.warn("in-page load", "fight", e);
+      toast("Không nạp được trận đấu ở trang này", { action: { label: "Tải lại trang", run: () => location.reload() } });
+      throw e;
+    });
+  }
+  /** Before a move of the item on stage: a fighter's moves run on the fight; a weapon, a VRM character or a local
+   *  model's do not. Never rejects (a failed load said so already). */
+  const fightFirst = (): Promise<void> => (apart() || host.items.fight ? Promise.resolve() : needFight().catch(() => {}));
+  // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
+  effect(() => {
+    const ws = sh.ws();
+    if (ws === "arena") void needFight().catch(() => {});
+    else if (ws === "vfx") void fightFirst();
+  });
   /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
   function pick(it: Item | undefined, openIai = false): Promise<void> {
     if (!it) return Promise.reject(new Error("no such item"));
@@ -1260,6 +1322,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const { frame, still } = await replay.capture(() => fresh(f), frames);
     let bin = "";
     for (let i = 0; i < frame.data.length; i += 0x8000) bin += String.fromCharCode(...frame.data.subarray(i, i + 0x8000));
@@ -1279,7 +1342,8 @@ export function mount(host: StudioHost) {
     if (vfx?.api.room()) void vfx.api.close();
     // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
     if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
-    tool.hide();
+    // Studio v3 W3: an item asked for in the Xưởng Charakuru is looked at in Nhân vật; the workshop closes on the way.
+    if (sh.ws.peek() === "charakuru") setWorkspace("character");
     // A move still being played out belongs to the item before.
     drop();
     rig.reset();
@@ -1358,7 +1422,7 @@ export function mount(host: StudioHost) {
           fps: c.t !== undefined ? fps : undefined,
           speed: tl?.speed ?? (frozenAt || host.rate()),
           backdrop: stage.key,
-          palette: document.querySelector("#theme span")?.textContent ?? "",
+          palette: theme.name,
           camera: cam.state(),
           vfx: vfx?.state() ?? undefined,
           state: read(),
@@ -1402,7 +1466,7 @@ export function mount(host: StudioHost) {
 
   // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
   // Its code loads on the first enter, never before.
-  let practiceRun: Promise<{ enter(): void; leave(): Promise<void>; face(kind: "dummy" | "tacet" | "fox"): void }> | null = null;
+  let practiceRun: Promise<{ enter(): void; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
   const practiceLoad = () =>
     (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
       m.practice({
@@ -1428,6 +1492,7 @@ export function mount(host: StudioHost) {
         sync,
         snapshot: () => read(),
         restore: (s) => stateApi.restore(s),
+        against: () => against.peek(),
       }),
     ));
   // Its workspace opens with it; leaving goes back to the one before.
@@ -1440,7 +1505,8 @@ export function mount(host: StudioHost) {
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
-    if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
+    // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
+    if (id !== "library" && vfx?.api.room()) void vfx.api.close();
     // The VRM workshop belongs to its workspace (Studio v3 W1).
     if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
@@ -1450,7 +1516,13 @@ export function mount(host: StudioHost) {
     } else toWs(id);
   }
   const practiceApi = {
-    enter: () => practiceLoad().then((p) => p.enter()),
+    // Studio v3 B2: the fight loads first if the page has not; then the Phòng tập opens while the cover is still up, so
+    // what it shows (the HUD) is composited behind the cover before it goes.
+    enter: () => {
+      let entered = false;
+      const go = () => practiceLoad().then((p) => ((entered = true), p.enter()));
+      return needFight(() => go().then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))).then(() => (entered ? undefined : go()));
+    },
     leave: () => (control.captured ? practiceLoad().then((p) => p.leave()) : Promise.resolve()),
     on: control.on,
     get captured() {
@@ -1537,7 +1609,6 @@ export function mount(host: StudioHost) {
   const game: [id: string, cmd: string][] = [
     ["test", "fight.test"],
     ["reset", "fight.reset"],
-    ["theme", "palette.next"],
     ["mapQuality", "scene.quality"],
     ["mapBloom", "scene.bloom"],
     ["audioMuteBtn", "audio.mixMute"],
@@ -1548,11 +1619,6 @@ export function mount(host: StudioHost) {
     const n = document.getElementById(id);
     if (n) n.dataset.cmd = cmd;
   }
-  for (const n of document.querySelectorAll<HTMLElement>("#bossPick [data-boss]")) n.dataset.cmd = "fight.boss";
-  // Studio v2 L6: the game marks the boss picked with `.on` (src/foxboss.ts); the buttons say it with aria-pressed too.
-  const bossShown = () => document.querySelectorAll<HTMLElement>("#bossPick [data-boss]").forEach((n) => pressed(n, n.classList.contains("on")));
-  document.getElementById("bossPick")?.addEventListener("click", () => queueMicrotask(bossShown));
-  bossShown();
   commands.add(
     { id: "camera.shot", title: "Góc máy", group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: "Tự quay vòng", group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
@@ -1578,7 +1644,7 @@ export function mount(host: StudioHost) {
         setWorkspace(w);
       },
     },
-    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU_ROW, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
+    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
@@ -1647,18 +1713,18 @@ export function mount(host: StudioHost) {
       id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
       async run(id) {
         if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
-        setWorkspace("vfx");
+        setWorkspace("library");
         await vfx?.api.open(id);
-        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
+        if (sh.ws.peek() !== "library") await vfx?.api.close();
       },
     },
     ...casts.map((c): Command => ({
       id: "vfx.cast." + c.id, title: c.title, group: "VFX",
       async run() {
         unlockCastAudio();
-        setWorkspace("vfx");
+        setWorkspace("library");
         await vfx?.api.open(c.id);
-        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
+        if (sh.ws.peek() !== "library") await vfx?.api.close();
       },
     })),
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
@@ -1682,10 +1748,35 @@ export function mount(host: StudioHost) {
       },
     },
     { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
-    { id: "practice.opponent", title: "Chọn đối thủ trong Phòng tập", group: "Phòng tập", run: (kind) => practiceLoad().then((p) => p.face(kind as "dummy" | "tacet" | "fox")) },
-    { id: "fight.test", title: "Cho boss đánh", group: "Cảnh", run: () => press("test") },
-    { id: "fight.reset", title: "Đặt lại trận đấu", group: "Cảnh", run: () => press("reset") },
-    { id: "fight.boss", title: "Chọn boss của trận", group: "Cảnh", run: (b) => document.querySelector<HTMLElement>(`#bossPick [data-boss="${b}"]`)?.click() },
+    // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
+    // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
+    {
+      id: "practice.opponent",
+      title: "Chọn đối thủ trong Phòng tập",
+      group: "Phòng tập",
+      run(kind) {
+        if (!isOpponent(kind)) return;
+        against.set(kind);
+        if (control.captured) return practiceLoad().then((p) => p.face(kind));
+      },
+    },
+    {
+      id: "practice.hud",
+      title: "Hiện hoặc ẩn HUD trận đấu trong Phòng tập",
+      group: "Phòng tập",
+      run(on) {
+        const now = typeof on === "boolean" ? on : !hudShown.peek();
+        hudShown.set(now);
+        try {
+          localStorage.setItem(HUD_KEY, JSON.stringify({ hud: now }));
+        } catch {
+          // A browser that keeps nothing: the switch holds for this page.
+        }
+      },
+    },
+    { id: "practice.fighter", title: "Đưa Qingxiao lên sân", group: "Phòng tập", run: () => choose(fighterItem) },
+    { id: "fight.test", title: "Cho boss đánh", group: "Phòng tập", run: () => press("test") },
+    { id: "fight.reset", title: "Đặt lại trận đấu", group: "Phòng tập", run: () => press("reset") },
     // Độ nét goes round three settings: two more presses take one back. Bloom is undone by pressing it again.
     {
       id: "scene.quality",
@@ -1743,7 +1834,8 @@ export function mount(host: StudioHost) {
       still: tl?.still ?? false,
       shot: cam.shot,
       cam: [c.yaw, c.pitch, c.zoom],
-      pal: paletteName(),
+      // Studio v3 W7: no palette to pick any more (Bảng màu went); the field stays for links and QA bundles.
+      pal: theme.name,
       bloom: bloomOn(),
       q: qualityOf(),
       dummy: dummyOn,
@@ -1804,7 +1896,8 @@ export function mount(host: StudioHost) {
         return o ? await o.load() : true;
       },
       arena: (s) => setArena(allowedKey(s.arena!)),
-      pal: (s) => (paletteTo(s.pal!), paletteName() === s.pal),
+      // Studio v3 W7: Qingxiao keeps her own palette (src/theme.ts attune); an old link's name changes nothing.
+      pal: () => true,
       bloom: (s) => (bloomOn() !== s.bloom && press("mapBloom"), bloomOn() === s.bloom),
       q(s) {
         for (let i = 0; i < 3 && qualityOf() !== s.q; i++) press("mapQuality");
@@ -1837,6 +1930,7 @@ export function mount(host: StudioHost) {
         const f = fxById(s.fx);
         if (!f) return false;
         looped = null;
+        await fightFirst(); // Studio v3 B2
         runFx(f);
         if (s.step === undefined || !vfx) return true;
         // "Back to frame N" of the move's source: plays it again in fixed steps and holds there (src/studio/vfx).
@@ -1874,6 +1968,7 @@ export function mount(host: StudioHost) {
     const f = fxById(id);
     if (!f) return [];
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const book = () => (isBoss() || apart() ? [] : withGameplay(item.id, host.clips()));
     const marks: number[] = [];
     let clip = "",
@@ -1925,8 +2020,8 @@ export function mount(host: StudioHost) {
   offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
   offer("scene.backdrop", choicesOf([["studio", "Nền studio"], ["arena", "Đấu trường"]]));
-  offer("practice.opponent", choicesOf([["dummy", "Hình nộm"], ["tacet", "Tacet đánh trả"], ...(host.items.fox ? [["fox", "Suhsin"] as const] : [])]));
-  offer("fight.boss", choicesOf([["tacet", "Tacet Construct"], ["fox", "Suhsin"]]));
+  offer("practice.opponent", () => OPPONENTS.filter(([k]) => k !== "fox" || host.items.fox).map(([args, label]) => ({ args, label })));
+  offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
   offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : item.id === "tacet" ? STRIKES : isBoss() ? (fox()?.studio.clips(item.id === "colossus") ?? []) : withGameplay(item.id, host.clips())).map((c) => ({ args: c.name, label: c.name })));
   commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() });
@@ -1986,8 +2081,11 @@ export function mount(host: StudioHost) {
       ),
       fx: (id: string) => {
         const f = fxOf().find((x) => x.id === id);
-        if (f) runFx(f);
-        return !!f;
+        if (!f) return false;
+        // Studio v3 B2: when the fight has to load first, a promise that settles once the move started.
+        if (!apart() && !host.items.fight) return fightFirst().then(() => (void runFx(f), true));
+        void runFx(f);
+        return true;
       },
       dummy: (on: boolean) => {
         wanted = on;
@@ -2089,7 +2187,7 @@ export function mount(host: StudioHost) {
       if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);
       else if (tl?.clip) tl.pick(tl.clip);
     },
-    attack: () => {
+    attack: () => void fightFirst().then(() => {
       looped = null;
       host.preview("idle");
       host.settle();
@@ -2097,7 +2195,7 @@ export function mount(host: StudioHost) {
       tl?.reset();
       cam.cut();
       host.press("attack");
-    },
+    }),
     eye: () => cam.seen.eye.toArray(),
     stops: (clip) => withGameplay(item.id, host.clips()).find((c) => c.name === clip)?.stops ?? [],
     pane: sh.tabs.inspector.pane("Kiểm thử"),
@@ -2115,6 +2213,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const was = replay.seed,
       out: Awaited<ReturnType<typeof replay.capture>>[] = [];
     try {
@@ -2136,6 +2235,7 @@ export function mount(host: StudioHost) {
     looped = null;
     const steps = Math.round((f.lasts ?? 1.6) * 60),
       expected = skill.api.rampSteps(skill.api.ramp(), steps);
+    await fightFirst(); // Studio v3 B2
     await replay.holdAt(() => fresh(f), expected + 20);
     const frames = skill.api.lastFrames();
     replay.release();

@@ -1,8 +1,10 @@
 // The page's entry (Studio v2 G8; src/main.ts until then). It paints nothing of its own: the shell is index.html and the
-// top bar's #mute (src/core/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the fight on it
-// (fight/runtime.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
+// top bar's #mute (src/core/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the stage's frame on
+// it (fight/frame.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
 // or on ?qa hands the bare fight to the test hook. Studio v3 B1: the loading screen is the Studio's frame in index.html,
 // run by src/studio/boot-screen.ts; each step below is reported to it, and a start-up error becomes its error screen.
+// Studio v3 B2: the fight (fight/runtime.ts) and Suhsin (src/foxboss.ts) are chunks of their own, each in an item slot
+// (src/core/items.ts): built here only when the page's set has them, else loaded in the page when the Studio needs them.
 import "./style.css";
 import { expressionClock } from "./portrait";
 import { impactKit } from "./impact";
@@ -13,25 +15,32 @@ import { havoc } from "./havoc";
 import { world } from "./world";
 import { effects } from "./fx";
 import { warmAudio } from "./sound";
-import { foxBoss } from "./foxboss";
+import type { foxBoss } from "./foxboss";
 import { audioUi } from "./core/audio-ui";
-import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
+import { stageFrame } from "./studio/arenas/legacy-game-arena/fight/frame";
+import type { Fight } from "./studio/arenas/legacy-game-arena/fight/runtime";
 import { itemSlot, startSet } from "./core/items";
 import { warmObject } from "./core/warm";
 import { bootScreen } from "./studio/boot-screen";
+import { hudPage, hudWarming } from "./studio/arenas/legacy-game-arena/hud/page";
 type Boot = ReturnType<typeof bootScreen>;
 async function start(boot: Boot) {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
   // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b: Suhsin loads only when the item the page opens
   // on needs her (src/core/items.ts); without ?item she does, as before. Studio v2 G9c: otherwise she loads in the page
-  // when the Studio asks for her, into a slot made here.
+  // when the Studio asks for her, into a slot made here. Studio v3 B2: the fight the same way (src/core/items.ts).
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
   const { set } = startSet(query);
-  // Suhsin's files start downloading now, with the models index.html preloads, when the page's set has her.
-  if (set.fox)
-    for (const f of ["boss_fox.glb", "boss_fox_colossal.glb"])
-      document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/boss_fox/" + f, as: "fetch", crossOrigin: "anonymous" }));
+  // Every start-up model downloads at once (cleanup-load; the actors, the arena and the effects await them in order),
+  // Suhsin's two when the page's set has her. Studio v3 B3: from here, no longer from index.html.
+  const models = ["dummy.glb", "qingxiao/qingxiao.glb", "env/sanctuary.glb", "vfx/vfx_meshes.glb"];
+  if (set.fox) models.push("boss_fox/boss_fox.glb", "boss_fox/boss_fox_colossal.glb");
+  for (const f of models)
+    document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/" + f, as: "fetch", crossOrigin: "anonymous" }));
+  // Studio v3 B3: the fight's HUD and the old panel, built in code before anything wires them; in the page now only on
+  // ?qa (the Studio shows the HUD in the Phòng tập).
+  hudPage(!studioPage);
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
@@ -42,10 +51,12 @@ async function start(boot: Boot) {
   const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox");
   foxSlot.bind(
     (group, progress) =>
-      foxBoss(scene, cast.enemy, vfx, undefined, { group, progress }).catch((e) => {
-        console.warn("Fox boss unavailable", e);
-        return null;
-      }),
+      import("./foxboss")
+        .then(({ foxBoss }) => foxBoss(scene, cast.enemy, vfx, undefined, { group, progress }))
+        .catch((e) => {
+          console.warn("Fox boss unavailable", e);
+          return null;
+        }),
     (fox, progress) => {
       const { enemy } = cast,
         seen = enemy.visible;
@@ -64,6 +75,8 @@ async function start(boot: Boot) {
       });
     },
   );
+  // Studio v3 B2: the fight's slot, bound by the stage's frame (fight/frame.ts), which owns what it is built from.
+  const fightSlot = itemSlot<Fight>(scene, "fight");
   boot.step("cast");
   const cast = await actors(scene),
     { hero } = cast;
@@ -80,11 +93,16 @@ async function start(boot: Boot) {
   // her; else she loads in the page when the Studio asks (fight/studio-host.ts). Without her the selector does nothing.
   if (set.fox) await foxSlot.start();
   const kit = await impactKit(scene, r.distortion, camera);
-  // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
-  const room = await practiceRoom({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot }, kit });
-  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
+  // The stage's frame (fight/frame.ts): Qingxiao, the camera, the loop and the Studio's host. The fight (fight/runtime.ts),
+  // which the Phòng tập and every move run on, joins it now when the page's set has it.
+  const room = stageFrame({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot, fight: fightSlot }, kit });
+  if (set.fight) await fightSlot.start();
+  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
+  // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
   boot.step("warm");
+  if (studioPage) hudWarming(true);
   const studioLights = await room.warm();
+  if (studioPage) hudWarming(false);
   if (query.has("qa")) {
     boot.done();
     room.exposeQa();

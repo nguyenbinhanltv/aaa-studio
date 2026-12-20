@@ -1,7 +1,7 @@
 /* Native VRM workshop (src/studio/vrm/). Overlay to the right of the tree, stage stopped. */
 #studio .st-vrm {
   position: absolute;
-  top: 0;
+  top: var(--vp-top, 0px); /* under the Studio's top bar, which names the workshop (Studio v3 W3) */
   right: 0;
   bottom: 0;
   z-index: 40;

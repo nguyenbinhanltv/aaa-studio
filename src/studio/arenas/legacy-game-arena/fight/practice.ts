@@ -13,8 +13,8 @@ import { mode } from "../../mode";
 import { attach, detach } from "./input";
 import { h } from "../../../ui/dom";
 import { button } from "../../../ui/button";
+import { OPPONENTS, type Opponent } from "../../practice-panel";
 
-type Opponent = "dummy" | "tacet" | "fox";
 export interface PracticeCtx {
   host: StudioHost;
   shell: HTMLElement;
@@ -33,19 +33,14 @@ export interface PracticeCtx {
   /** The Studio's state now, and back to one (src/studio/state.ts). */
   snapshot(): StudioState;
   restore(s: StudioState): Promise<unknown>;
+  /** Studio v3 W7: the opponent the Phòng tập's browser keeps (src/studio/arenas/practice-panel.ts). */
+  against(): Opponent;
 }
-
-const OPPONENTS: [Opponent, string, string][] = [
-  ["dummy", "Hình nộm", "Tacet Construct đứng trước mặt, không đánh trả, không gục"],
-  ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
-  ["fox", "Suhsin", "Suhsin pha một đánh trả"],
-];
 
 export function practice(c: PracticeCtx) {
   const { host, tl, cam } = c,
     root = document.documentElement;
   let saved: { state: StudioState; looped: string | null; pos: number[] } | null = null;
-  let against: Opponent = "dummy";
 
   const bar = document.createElement("div");
   bar.className = "st-practice";
@@ -64,7 +59,6 @@ export function practice(c: PracticeCtx) {
   c.shell.append(bar);
 
   function face(kind: Opponent) {
-    against = kind;
     host.opponent(kind);
     for (const b of chips.children) (b as HTMLElement).setAttribute("aria-pressed", String((b as HTMLElement).dataset.opponent === kind));
   }
@@ -83,7 +77,7 @@ export function practice(c: PracticeCtx) {
     host.settle();
     cam.detach();
     host.view(null, c.each);
-    face(against);
+    face(c.against());
     mode.set(true);
     // Studio v2 G8: the fight's keys and mouse listen only from here to leave() (fight/input.ts).
     attach();

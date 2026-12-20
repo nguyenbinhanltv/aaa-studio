@@ -33,7 +33,7 @@ try {
   await page.goto(base + 'studio?item=qing&boss=fox')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true } }, '__studio.ready')
+  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true, fight: true } }, '__studio.ready')
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(900) }
@@ -254,15 +254,18 @@ try {
 
   // ---- Loop 8, Studio v2 G5: the fight from the studio is the Phòng tập on this page (tests/practice.mjs tests it in full) ----
   if (want('battle')) {
-    await show(page, 'Cảnh')
+    // Studio v3 W7: the way in is the Phòng tập's browser; the workspace before comes back after.
+    const wsBefore = await page.evaluate(() => window.__studio.ui.workspace().id)
+    await show(page, 'ws:arena')
+    await show(page, 'panel:browser')
     await page.click('#studio [data-act="practice"]')
     await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
     const bar = await page.isVisible('#studio .st-practice')
     await page.click('#studio [data-act="leave"]')
     await page.waitForFunction(() => !window.__studio.practice.captured)
     const back = await page.isVisible('#studio [data-act="practice"]')
-    await toggle(page, 'Cảnh')
-    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the drawer ' + back)
+    await show(page, 'ws:' + wsBefore)
+    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the browser ' + back)
     report.battle = 'practice'
   }
 
@@ -508,7 +511,7 @@ try {
     const move = await solo.evaluate(() => window.__studio.now().name)
     const qingMB = +(bytes.n / 1e6).toFixed(1)
     say('load qing', JSON.stringify({ ready, item: first.item, foxFiles: foxFiles.length, mb: qingMB, move }))
-    assert.deepEqual(ready, { item: 'qing', set: { fox: false } }, '__studio.ready on ?item=qing')
+    assert.deepEqual(ready, { item: 'qing', set: { fox: false, fight: false } }, '__studio.ready on ?item=qing')
     assert(first.item === 'qing', 'opened on Qingxiao ' + JSON.stringify(first))
     assert.deepEqual(foxFiles, [], 'Suhsin downloaded on a Qingxiao page')
     assert(/Severing_Note/.test(move), 'her E: ' + move)
@@ -584,7 +587,7 @@ try {
     const sameFox = differ(foxShotStart, foxShotIn)
     const moreCalls = Object.entries(foxMoves.calls).filter(([k, v]) => v > (foxMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${foxMovesStart.calls[k]}`)
     say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, calls: foxMovesStart.calls, twice: foxTwice.runs, sameFox }))
-    assert.deepEqual(foxReady, { item: 'suhsin', set: { fox: true } }, '__studio.ready on ?item=suhsin')
+    assert.deepEqual(foxReady, { item: 'suhsin', set: { fox: true, fight: true } }, '__studio.ready on ?item=suhsin')
     assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
     assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
     assert.deepEqual(foxMovesStart.programs, [], 'shader programs linked during a Suhsin move on ?item=suhsin')

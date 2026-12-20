@@ -1,6 +1,7 @@
 // Studio v2 G9a: bytes, file list and load time of each page, measured before G9b changes what a page loads.
 //   node tools/studio/load-budget.mjs <buildDir>                  bytes and files (the gate), against the `load` block of tools/studio/budgets.json
-//   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block
+//   node tools/studio/load-budget.mjs <buildDir> --write          the same, then writes today's numbers into that block and bumps
+//                                                                 its `rev` (Studio v3 B2: a new baseline is a deliberate step)
 //   node tools/studio/load-budget.mjs <buildDir> --timed [runs]   not in the gate: seconds to first paint and to ready, unthrottled and
 //                                                                 at 50 Mbps, median of runs (3); writes <buildDir>/load-budget.json
 //   --page '/?item=qing'                                          any mode on one page only (Git Bash rewrites a bare `/`:
@@ -221,13 +222,14 @@ try {
           files: Object.keys(m.files),
         }
       }
-      const fresh = { _about: block._about, measured: new Date().toISOString().slice(0, 10), headroom, pages }
+      const rev = (block.rev ?? 0) + 1
+      const fresh = { _about: block._about, rev, measured: new Date().toISOString().slice(0, 10), headroom, pages }
       // Only the load block is rewritten (it stays the last key); the rest of the file keeps its hand-made layout.
       let text = readFileSync(budgetsPath, 'utf8')
       const at = text.indexOf('\n  "load": ')
       text = (at >= 0 ? text.slice(0, at).replace(/,$/, '') : text.replace(/\n\}\s*$/, '')) + ',\n  "load": ' + format(fresh, '  ') + '\n}\n'
       writeFileSync(budgetsPath, text)
-      console.log('wrote the load block of ' + budgetsPath)
+      console.log(`wrote the load block of ${budgetsPath}, rev ${rev}`)
     }
   }
 } finally {

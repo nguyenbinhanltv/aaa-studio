@@ -8,6 +8,9 @@
 }
 #studio .vx-browser strong { color: var(--foreground); }
 #studio .vx-browser .vx-directory { flex: 1; min-height: 80px; overflow-y: auto; }
+/* Studio v3 W6: the open room's panel and the test sources, over the list of rooms. */
+#studio .vx-browser .vx-libpart { margin: 0; }
+#studio .vx-browser .vx-libpart:not(:has(.vx-roompanel, .vx-src)) { display: none; }
 #studio .sh-panel.vx-browser .vx-room {
   width: 100%;
   border: none;
@@ -21,7 +24,6 @@
 #studio .vx-browser .vx-room:hover { background: var(--st-surface-3); }
 #studio .vx-swords { padding-block: 4px; }
 #studio .vx-swords[hidden],
-#studio .vx-panel:has(.vx-roompanel) .vx-swords,
 #studio .vx-takes :is(button, details)[hidden] { display: none; }
 #studio .vx-swords input { width: 100%; }
 #studio .vx-takes details { margin-top: 6px; }
