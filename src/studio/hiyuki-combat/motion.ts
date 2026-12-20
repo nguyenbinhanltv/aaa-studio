@@ -11,6 +11,10 @@ export async function motion() {
   const data = new Uint8Array(bytes)[0] === 31
     ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
     : bytes;
+  return decodeMotion(data);
+}
+
+export function decodeMotion(data: ArrayBuffer) {
   let offset = new DataView(data).getUint32(0, true);
   const directory: Record<string, [string, number][]> = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, offset - 4)));
   const clips: Record<string, T.AnimationClip> = {};

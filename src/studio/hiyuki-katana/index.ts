@@ -4,6 +4,7 @@
 import * as T from "three";
 import { iaiFace } from "./face";
 import { stage } from "../hiyuki-combat/stage";
+import { bindFlashes } from "./flash";
 import { katanaFx, type Track } from "./fx";
 import type { katanaSfx } from "./sfx";
 
@@ -38,6 +39,7 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
   // The stand is detached along with the dummy when the user switches clips.
   const stand = stage();
   fx.group.add(stand.root);
+  bindFlashes(fx.group);
   // Keep the stand's light count stable. Otherwise Three recompiles all lit materials
   // on the first cut, even those that do not belong to the skill.
   o.body.add(fx.light);

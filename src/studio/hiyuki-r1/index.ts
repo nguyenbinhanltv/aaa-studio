@@ -8,6 +8,7 @@ import type { Clip } from "../timeline";
 import { motion } from "./motion";
 import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 import { battleVoice } from "../hiyuki-combat/voice";
+import { bindFlashes, reducedFlash } from "../hiyuki-katana/flash";
 import "../hiyuki-combat/panel.css";
 
 const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][] }> = {
@@ -93,6 +94,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     function mount() {
       if (!stage) {
         stage = stages[id].stage(root, trace);
+        bindFlashes(root);
         root.add(new T.Mesh(new T.SphereGeometry(46, 32, 16),
           new T.MeshBasicMaterial({ side: T.BackSide, color: 0x0c111e, fog: false })));
       }
@@ -108,6 +110,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   let active: typeof entries[number] | undefined;
   let set: SetPiece | undefined;
   let time = 0, last = -1, still = true;
+  let reduced = reducedFlash();
   let angle = 0, tilt = 0, distance32 = 0;
   function stop() {
     if (!active) return;
@@ -166,7 +169,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       active.release(trace[active.finish].tip, active.tangent, fx.checked ? f-active.finish : -1, 2.3);
       if (set.lens) {
         set.lens.uniforms.frame.value = f;
-        if (fx.checked) sceneLens.set(scene, set.lens);
+        if (fx.checked && !reduced) sceneLens.set(scene, set.lens);
         else sceneLens.delete(scene);
       }
       last = f;
@@ -181,6 +184,10 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     inPlace(on: boolean) { still = on; refresh(); },
     update(t: number, rate: number, seek = false) {
       if (!active) return;
+      if (reduced !== reducedFlash()) {
+        reduced = reducedFlash();
+        last = -1;
+      }
       const [line, cue] = lines[active.id];
       if (seek || t < time) {
         voice.stop();
