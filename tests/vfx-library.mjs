@@ -1,0 +1,193 @@
+// Studio v2 V4: the card grid of the "Thư viện VFX" workspace, on a build served by vite preview (headless, muted,
+// port 14247). The bars of STUDIO_PLAN_V2.md loop V4:
+//   grid     98 cards; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
+//            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; the stage and the subject stay in view
+//   card     picking a card asks for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
+//            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
+//   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
+//   scene    fireball at Qingxiao's sword tip in Stringblade_2: within 5 cm of host.tip() at three sampled frames; its
+//            second play links 0 programs; the scene's lights stay as many
+//   cost     the frame-contract sample at frame 44 adds 2 draw calls
+//   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
+//   node tests/vfx-library.mjs <buildDir>
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+import { buildDir, launch, requests } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/vfx-library.mjs <buildDir>'
+const outDir = buildDir(USAGE, true)
+const manifest = JSON.parse(readFileSync('vendor/00gamedevs/manifest.json', 'utf8'))
+const thumbs = JSON.parse(readFileSync('vendor/thumbs/thumbs.json', 'utf8'))
+const sceneOk = JSON.parse(readFileSync('tools/studio/vfx-scene-ok.json', 'utf8'))
+const say = (...a) => console.log('[vfx-library]', ...a)
+
+// ---- thumbs (Node) ----
+{
+  const sha = Object.fromEntries(manifest.assets.map((e) => [e.id, e.sha256]))
+  assert.equal(thumbs.effects.length, manifest.assets.length, 'thumbs.json has ' + thumbs.effects.length + ' effects')
+  for (const t of thumbs.effects) assert.equal(t.sha256, sha[t.id], 'thumbs.json sha256 of ' + t.id)
+  const bytes = statSync('vendor/thumbs/00gamedevs.webp').size
+  assert(bytes <= 1.5 * 1024 * 1024, 'atlas ' + bytes + ' B')
+  say('thumbs: 98 sha256 equal to manifest.json; atlas', bytes, 'B')
+}
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14247, strictPort: true } })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+let page
+try {
+  // 1920 x 1080: the dock (the grid's panel) is open by default from 1000 px of height.
+  page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
+  const asked = requests(page)
+  await page.goto(base + 'studio?item=qing')
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+  await page.waitForTimeout(800)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  assert.deepEqual(asked.of('vendor'), [], 'the Studio asked for vendor files before the library opened')
+  assert.equal(await v(() => window.__studio.vfx.library()), null, 'the grid was built before the workspace opened')
+
+  // ---- grid ----
+  const before = asked.paths.length
+  await v(() => window.__studio.ui.show('panel:dock'))
+  await v(() => window.__studio.ui.show('ws:library'))
+  await page.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 30000 })
+  await wait(800)
+  const opened = asked.paths.slice(before)
+  const images = opened.filter((p) => /\.(webp|png|jpe?g|avif|gif)$/.test(p))
+  const vendorJs = opened.filter((p) => p.startsWith('/vfx-vendor/') && p.endsWith('.js'))
+  const grid = await v(() => {
+    const L = window.__studio.vfx.library()
+    const cards = [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.checkVisibility())
+    const vp = window.__studio.ui.viewport()
+    return { count: L.count(), dom: cards.length, shown: L.shown().length, atlas: L.atlas(), room: !!document.querySelector('canvas.vx-view'), item: window.__studio.state().item, viewport: [vp.width, vp.height], dockTab: document.querySelector('#studio [data-ui="dock"] [role="tab"][aria-selected="true"]')?.textContent }
+  })
+  say('grid', JSON.stringify({ ...grid, images, vendorJs }))
+  assert.equal(grid.count, 98, 'the grid holds ' + grid.count + ' cards')
+  assert(grid.dom > 0 && grid.dom < 98 && grid.dom === grid.shown, 'cards in the DOM (only the rows in view): ' + grid.dom + ', grid says ' + grid.shown)
+  assert.deepEqual(images, [new URL(grid.atlas, base).pathname], 'opening the grid asked for these images: ' + images)
+  assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
+  assert(!grid.room && grid.item === 'qing' && grid.viewport[0] >= 400 && grid.viewport[1] >= 300, 'the stage is not in view with the grid open: ' + JSON.stringify(grid))
+  const atlasResponse = await page.request.get(base.replace(/\/$/, '') + new URL(grid.atlas, base).pathname)
+  assert.equal(atlasResponse.status(), 200, 'atlas status')
+  assert((await atlasResponse.body()).length <= 1.5 * 1024 * 1024, 'atlas over 1.5 MB')
+  const found = await v(() => window.__studio.vfx.library().search('impact-frame'))
+  const shownIds = await v(() => [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.isConnected).map((c) => c.dataset.fx))
+  assert.equal(found, 2, '"impact-frame" leaves ' + found)
+  assert.deepEqual(shownIds.sort(), ['impact-frame', 'impact-frame-2'], 'cards left: ' + shownIds)
+  const accents = await v(() => window.__studio.vfx.library().search('hoa than kiem'))
+  assert(accents >= 1, '"hoa than kiem" finds ' + accents + ' (Hỏa thần kiếm)')
+  await v(() => window.__studio.vfx.library().search(''))
+  const screen = await v(() => window.__studio.vfx.library().group('screen'))
+  assert.equal(screen, 2, 'group screen leaves ' + screen)
+  await v(() => window.__studio.vfx.library().group(''))
+  say('search: impact-frame 2, "hoa than kiem"', accents, ', group screen 2')
+
+  // ---- card ----
+  const id = 'fireball'
+  const at = asked.paths.length
+  await v((x) => window.__studio.vfx.library().pick(x), id)
+  await wait(600)
+  const files = asked.paths.slice(at).filter((p) => p.startsWith('/vfx-vendor/') && p.endsWith('.js'))
+  assert.deepEqual(files, ['/vfx-vendor/00gamedevs/' + id + '.js'], 'picking a card asked for ' + files)
+  const card = await v(() => {
+    const p = document.querySelector('#studio .vx-cardprops')
+    const fact = (k) => p.querySelector(`[data-fact="${k}"]`)?.textContent ?? null
+    const buttons = [...p.querySelectorAll('button')].map((b) => b.textContent)
+    return { licence: fact('licence'), page: p.querySelector('[data-fact="page"] a')?.href, sha: fact('sha'), three: fact('three'), cost: fact('cost'), buttons, room: window.__studio.vfx.room()?.id, active: window.__studio.vfx.active()?.id, calls: window.__studio.vfx.library().cost('fireball') }
+  })
+  say('card', JSON.stringify(card))
+  const entry = manifest.assets.find((e) => e.id === id)
+  assert.equal(card.licence, 'MIT · © 2026 00GameDevs')
+  assert.equal(card.page, entry.page)
+  assert.equal(card.sha, entry.sha256.slice(0, 12))
+  assert(card.three.includes(manifest.three) && card.three.includes('0.180.0'), 'three versions: ' + card.three)
+  assert(card.room === 'vendor' && card.active === 'vendor:' + id, 'the room does not show ' + id)
+  assert(!card.buttons.some((b) => /bộ chiêu|hồ sơ/i.test(b)), 'a kit or dossier button: ' + card.buttons)
+  assert(card.calls && card.calls.calls > 0 && !card.calls.whole, 'no cost of its own: ' + JSON.stringify(card.calls))
+
+  // ---- absent ----
+  const outside = manifest.assets.map((e) => e.id).find((x) => !sceneOk.ok.includes(x))
+  if (outside) {
+    await v((x) => window.__studio.vfx.library().pick(x), outside)
+    await wait(400)
+    const place = await v(() => [...document.querySelectorAll('#studio [data-cmd="lib.place"]')].length)
+    assert.equal(place, 0, '"Đặt vào cảnh" shown for ' + outside)
+    say('absent: no "Đặt vào cảnh" for', outside)
+  }
+
+  // ---- scene ----
+  assert(sceneOk.ok.includes(id), id + ' is not in vfx-scene-ok.json')
+  await v((x) => window.__studio.vfx.library().pick(x), id)
+  await wait(400)
+  assert.equal(await v(() => [...document.querySelectorAll('#studio [data-cmd="lib.place"]')].length), 1, 'no "Đặt vào cảnh" for ' + id)
+  await v(() => window.__studio.tl.pick('Stringblade_2'))
+  await wait(300)
+  const lights0 = await v(() => window.__studio.vfx.library().lights())
+  const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'tip', offset: [0, 0, 0], scale: 1 }))
+  assert(placedOk, 'placing ' + id + ' failed')
+  const sample = () => v(() => {
+    const p = window.__studio.vfx.library().placed()
+    const tip = window.__studio.tip().slice(0, 3)
+    return { at: p.at, tip, d: Math.hypot(p.at[0] - tip[0], p.at[1] - tip[1], p.at[2] - tip[2]), t: window.__studio.now().t, clip: window.__studio.now().name, lights: p.lights, room: window.__studio.vfx.room() }
+  })
+  const dur = await v(() => window.__studio.now().dur)
+  const programs = () => v(() => window.__studio.vfx.programs())
+  // First play of the clip after warm(), then the second, whose links must be 0.
+  await page.waitForFunction(() => window.__studio.now().t < 0.1, null, { timeout: 15000, polling: 16 })
+  await wait(dur * 1000 + 100)
+  await page.waitForFunction(() => window.__studio.now().t < 0.1, null, { timeout: 15000, polling: 16 })
+  const p0 = await programs()
+  const samples = []
+  for (const u of [0.25, 0.5, 0.8]) {
+    await page.waitForFunction((x) => window.__studio.now().t >= x, u * dur, { timeout: 15000, polling: 16 })
+    samples.push(await sample())
+  }
+  await page.waitForFunction(() => window.__studio.now().t < 0.1, null, { timeout: 15000, polling: 16 })
+  const linked = (await programs()) - p0
+  say('scene', JSON.stringify({ dur, linked, samples: samples.map((s) => ({ t: +s.t.toFixed(3), d: +s.d.toFixed(4), clip: s.clip, lights: s.lights })) }))
+  for (const s of samples) {
+    assert.equal(s.clip, 'Stringblade_2', 'clip ' + s.clip)
+    assert(s.d <= 0.05, `effect root ${s.d.toFixed(3)} m from the tip at t ${s.t}`)
+    assert.equal(s.room, null, 'the room stayed open over the stage')
+  }
+  assert.equal(linked, 0, 'the second play linked ' + linked + ' programs')
+  await v(() => window.__studio.vfx.library().unplace())
+  const after = await v(() => ({ placed: window.__studio.vfx.library().placed(), lights: window.__studio.vfx.library().lights() }))
+  assert.equal(after.placed, null, 'still placed after unplace')
+  // The scene's visible lights: as many before, while and after the effect is there (its own lights are hidden).
+  assert(samples.every((s) => s.lights === lights0) && after.lights === lights0, `lights ${lights0} → ${samples.map((s) => s.lights)} → ${after.lights}`)
+
+  // ---- cost ----
+  await v(() => window.__studio.ui.show('ws:vfx'))
+  await wait(300)
+  await v(() => window.__studio.vfx.pick('spec:sample'))
+  await wait(300)
+  await v(() => window.__studio.vfx.seek(44))
+  await wait(300)
+  const cost = await v(() => window.__studio.vfx.cost())
+  say('cost of the frame sample at 44', JSON.stringify(cost))
+  assert(cost && !cost.whole && cost.calls === 2, 'the sample at frame 44 adds ' + JSON.stringify(cost))
+  const live = await v(async () => {
+    const s = window.__studio.vfx.sources('fx')[0]
+    if (!s) return null
+    await window.__studio.vfx.pick(s.id)
+    return window.__studio.vfx.cost()
+  })
+  if (live) assert(live.whole, 'a live move is not reported as the whole frame: ' + JSON.stringify(live))
+
+  assert.deepEqual(errors, [], 'page errors: ' + errors.slice(0, 3).join(' | '))
+  console.log('vfx-library passed')
+} catch (e) {
+  console.error('FAILED', e.message)
+  process.exitCode = 1
+} finally {
+  await page?.close()
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}
