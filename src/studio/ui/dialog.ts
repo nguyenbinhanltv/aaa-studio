@@ -19,6 +19,8 @@ export interface DialogOptions {
   className?: string;
   /** The close (X) button, on by default except in an alert. */
   closeButton?: boolean;
+  /** The close button's name for assistive technology; "Đóng" by default. */
+  closeLabel?: string;
   onClose?: () => void;
 }
 
@@ -27,7 +29,7 @@ export function dialog(o: DialogOptions) {
   const titleId = uid("dlg-title"),
     descId = o.description ? uid("dlg-desc") : undefined;
   const close = () => api.close();
-  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": "Đóng", on: { click: close } }, glyph("close")) : null;
+  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
   const content = h(
     "div",
     {

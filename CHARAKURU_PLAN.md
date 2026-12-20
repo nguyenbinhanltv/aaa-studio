@@ -55,7 +55,7 @@ Mỗi vòng: sửa file của mình, `npx tsc --noEmit`, `node tools/test/docs.m
 
 Studio v2 vẫn dừng trước L4. Việc tiếp theo của Studio v2 **không** phải plan này; đừng xen vào trừ khi user bảo.
 
-### C3 · Bước sớm · XONG (2026-12-19 đêm, chưa commit)
+### C3 · Bước sớm · XONG (2026-12-19 đêm)
 
 Đã làm:
 
@@ -130,9 +130,7 @@ Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9
 | R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | XONG (`src/studio/vrm/view.ts`; kiểm `node work/vrm-c9/view-e2e.mjs`) |
 | R7 | Bước đầu: phóng ảnh nguồn, bảng màu, ô chờ, kiểm mesh hai bàn xoay và phóng to | `early.mjs`, `early-3d.mjs` | XONG (kiểm `node work/vrm-c9/early7-e2e.mjs`) |
 | R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | XONG (kiểm `node work/vrm-c9/notice-e2e.mjs`) |
-| R9 | Ngôn ngữ (user 2026-12-20: chỉ tiếng Việt và tiếng Anh), logo kit, dòng **Sponsored by Tripo** (logo sáng/tối), chữ ký **Made by Nano（ナノ）** ở góc màn nhà | `i18n.mjs`, `screens.mjs` `top()`, `overHome()`, `app.css` | XONG (`src/studio/vrm/lang.ts`: `L(vi, en)`, lưu `localStorage` `vesper_vrm_lang_v1`, không ghi `language` của kit; ô chọn ở thanh trên, dòng Ngôn ngữ trong Cài đặt, góc hộp lần đầu; đổi ngôn ngữ vẽ lại màn đang mở, không nạp lại. Ảnh thương hiệu đọc từ `public/brand` của kit qua `/__vrm/brand/<file>`, không chép vào repo. Kiểm `node work/vrm-c9/lang-e2e.mjs`) |
-
-Còn tiếng Việt khi chọn English: nút ✕ **Đóng** của hộp thoại dùng chung trong Studio (`src/studio/ui/dialog.ts`, ngoài xưởng).
+| R9 | Ngôn ngữ (user 2026-12-20: chỉ tiếng Việt và tiếng Anh), logo kit, dòng **Sponsored by Tripo** (logo sáng/tối), chữ ký **Made by Nano（ナノ）** ở góc màn nhà | `i18n.mjs`, `screens.mjs` `top()`, `overHome()`, `app.css` | XONG (`src/studio/vrm/lang.ts`: `L(vi, en)`, lưu `localStorage` `vesper_vrm_lang_v1`, không ghi `language` của kit; ô chọn ở thanh trên, dòng Ngôn ngữ trong Cài đặt, góc hộp lần đầu; đổi ngôn ngữ vẽ lại màn đang mở, không nạp lại. Ảnh thương hiệu đọc từ `public/brand` của kit qua `/__vrm/brand/<file>`, không chép vào repo. Kiểm `node work/vrm-c9/lang-e2e.mjs`) | Nút ✕ của hộp thoại theo ngôn ngữ (**Đóng** / **Close**, tùy chọn `closeLabel` của `src/studio/ui/dialog.ts`).
 
 Kiểm R4: `node work/vrm-c9/proportion-e2e.mjs` (bản sao trong `D:/claude-tmp`, cổng 14234, không HMR).
 
@@ -165,7 +163,7 @@ node tools/studio/charakuru-check.mjs
 
 `tests/studio-charakuru.mjs` tự bật Vite cổng 14231, data tạm, không đụng AppData. `studio-charakuru` và `studio-guard` **không** nằm trong `tools/test/suite.sh`; chạy riêng.
 
-Kiểm tay còn lại khi làm C3–C5: tạo nhân vật trên data tạm (đừng tạo trên AppData của user), lưu ảnh nguồn, copy request `images` (không chạy Tripo), POST không `X-Studio` → 403.
+Các bước trước đây kiểm tay nay có e2e lo: tạo nhân vật và lưu ảnh nguồn trên data tạm (`tests/studio-charakuru.mjs`, `work/vrm-c3/early-e2e.mjs`), chép lời nhờ mà không chạy Tripo (`work/vrm-c9/request-e2e.mjs`), POST không `X-Studio` → 403 (`tests/studio-guard.mjs`). Vẫn không tạo nhân vật trên AppData của user.
 
 ## 7. File chính
 
