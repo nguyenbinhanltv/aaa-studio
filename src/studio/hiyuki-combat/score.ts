@@ -14,13 +14,13 @@ export function catalog(tools: Clip["tools"]) {
     mark(take, score(ids));
     takes.set(name, take);
   }
-  const group = "Combat v2 · Phối hợp";
+  const group = "Tuyết Mai · Combat v2 · Phối hợp";
   const [label, ids] = sequences[sequences.length - 1];
   add("HYK_DEMO", label, group, ids);
   add(MANUAL, "Tự nối đòn", group, "G");
   sequences.slice(0, -1).forEach(([text, moves], i) => add("HYK_CHAIN_" + (i+1), text, group, moves));
   for (const m of Object.values(kit)) {
-    add("HYK_" + m.id, m.id + " · " + m.label, "Combat v2 · Động tác", m.id);
+    add("HYK_" + m.id, m.id + " · " + m.label, "Tuyết Mai · Combat v2 · Động tác", m.id);
   }
   return takes;
 }

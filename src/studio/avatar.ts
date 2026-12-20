@@ -27,7 +27,7 @@ const NAMES: [clip: string, label: string, loop: boolean, group?: string][] = [
   ["walk", "Đi bộ", true],
   ["cheer", "Cổ vũ", false],
   ["wave_goodbye_01", "Ngồi vẫy tay", false],
-  ["ue_katana_iai", "Iai katana (9,9 s)", false, "Kiếm"],
+  ["ue_katana_iai", "Iai katana (9,9 s)", false, "Tuyết Mai · Kiếm"],
 ];
 const GROUP = "Tripo preset";
 /** Clips played with the katana drawn, in her right hand. */

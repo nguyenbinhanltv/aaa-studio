@@ -2,7 +2,9 @@
 
 ## Trong Studio
 
-Mở **Hoạt ảnh → HIYUKI**, tìm **Combat v2** rồi chọn **Bài diễn liên hoàn**. Có 16 động tác riêng, tám bài phối hợp và mục **Tự nối đòn**. Phím cách, phím mũi tên, tốc độ, lặp và **Tại chỗ** dùng thanh thời gian của Studio. Tắt **Tại chỗ** để xem quãng tiến thật. Mỗi đòn giữ nhún hông và độ cao bật nhảy khi loại quãng tiến. Bảng bên trái có bốn chế độ bia, tám góc máy, vệt kiếm và điểm khớp.
+Chọn **HIYUKI → Hoạt ảnh** rồi nhập **Tuyết Mai** vào ô **Tìm clip** để xem Iai, R1, Combat v2 và Twin. Trong nhóm **Tuyết Mai · Combat v2 · Phối hợp**, chọn **Bài diễn liên hoàn**. Có thể mở thẳng [bài diễn trong Studio](http://localhost:5173/?ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1) khi máy chủ chạy ở cổng mặc định.
+
+Combat v2 có 16 động tác riêng, tám bài phối hợp và mục **Tự nối đòn**. Phím cách, phím mũi tên, tốc độ, lặp và **Tại chỗ** dùng thanh thời gian của Studio. Tắt **Tại chỗ** để xem quãng tiến thật. Mỗi đòn giữ nhún hông và độ cao bật nhảy khi loại quãng tiến. Bảng bên trái có bốn chế độ bia, tám góc máy, vệt kiếm và điểm khớp.
 
 - Chọn **Tự nối đòn**, giảm tốc còn ¼ và bắt đầu bằng A1. Số bên cạnh nút nối là khoảng khung cục bộ cho phép bấm. Tua ngược về đòn trước để rẽ nhánh, bấm **Về thế thủ** để bắt đầu lại. Một lượt luyện dài giữ tối đa 32 đoạn, sau đó giữ 16 đoạn cuối để giới hạn bộ nhớ.
 - Mốc cam trên thanh thời gian là nhịp dự kiến khi tắt bia và thời điểm xác nhận khi bật bia. Bia ngoài tầm bỏ mốc chạm và loại C1 sau D1. Đổi chế độ bia bắt đầu lại bài. Camera riêng áp dụng ở góc toàn thân. Chọn bài cũ hoặc đổi nhân vật sẽ gỡ bia, vệt và phông riêng.
