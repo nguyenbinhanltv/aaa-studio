@@ -97,7 +97,10 @@ export function exposeTeamQa(g: Omit<TeamQaHandle, "audio" | "audioSlots" | "set
     swap: g.swap,
     audio: combatAudio,
     audioSlots: ALL_COMBAT_AUDIO_SLOTS,
-    fox: g.fox,
+    // Studio v2 G9c: read when asked, so Suhsin loaded in the page shows here too.
+    get fox() {
+      return g.fox;
+    },
     setRate: (r: number) => {
       Mv.slowmo = r;
     },

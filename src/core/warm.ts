@@ -139,3 +139,55 @@ export async function warmUp(ctx: {
   await gpuFence(device);
   return studioLights;
 }
+
+/** Studio v2 G9c: the warm gate of an item loaded inside the page (src/core/items.ts ItemSlot). Its programs are built
+ *  with compileAsync into the target the game draws to (on the canvas three would build the tone-mapped variant play
+ *  never uses), every texture its materials hold is uploaded, then one real frame is drawn with it shown (the shadow
+ *  pass builds a skinned mesh's depth variant only there; the Studio's cover hides that frame), and the GPU is waited
+ *  for. `progress` gets the share done, 0 to 1. */
+export async function warmObject(
+  roots: T.Object3D[],
+  ctx: {
+    device: T.WebGLRenderer;
+    scene: T.Scene;
+    camera: T.Camera;
+    /** The render target the game's scene pass draws into. */
+    target(): T.WebGLRenderTarget | null;
+    /** Show (true) or hide (false) everything the item owns, wherever it stands, for the real frame. */
+    show(on: boolean): void;
+    /** Draw one frame of the game as play does. */
+    render(): void;
+    progress?(share: number): void;
+  },
+) {
+  const { device, scene, camera } = ctx;
+  const was = device.getRenderTarget();
+  device.setRenderTarget(ctx.target());
+  const jobs = roots.map((o) => device.compileAsync(o, camera, scene));
+  device.setRenderTarget(was);
+  await Promise.all(jobs);
+  ctx.progress?.(0.6);
+  const textures = new Set<T.Texture>();
+  const take = (v: unknown) => {
+    if ((v as T.Texture | null)?.isTexture) textures.add(v as T.Texture);
+  };
+  for (const root of roots)
+    root.traverse((o) => {
+      for (const m of [(o as T.Mesh).material ?? []].flat()) {
+        for (const v of Object.values(m)) take(v);
+        const u = (m as T.ShaderMaterial).uniforms;
+        if (u) for (const k in u) take(u[k]?.value);
+      }
+    });
+  for (const t of textures) device.initTexture(t);
+  ctx.progress?.(0.8);
+  ctx.show(true);
+  try {
+    ctx.render();
+  } finally {
+    ctx.show(false);
+  }
+  await settleFrames(1);
+  await gpuFence(device);
+  ctx.progress?.(1);
+}

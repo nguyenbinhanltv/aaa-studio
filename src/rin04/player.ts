@@ -11,9 +11,12 @@ import { presentation } from "./presentation";
 import { createRin04VFX } from "./vfx/stage";
 import VFXMETA from "./vfx/data/meta.json";
 
-export async function loadRin04() {
+/** `progress`: the share of the GLB downloaded (Studio v2 G9c, her load inside the page). */
+export async function loadRin04(progress?: (share: number) => void) {
   // The file is packed without loss by tools/glb-meshopt-lossless.mjs (values unchanged: the shaders read raw metres).
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL("./Rin04.glb", import.meta.url).href);
+  const gltf = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(new URL("./Rin04.glb", import.meta.url).href, (e) => e.total && progress?.(e.loaded / e.total));
   const { scene, animations } = gltf;
   scene.name = "Rin04 Golden Eclipse · W04";
   const joint = (name: string) => {

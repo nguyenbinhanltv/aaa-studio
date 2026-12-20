@@ -130,7 +130,8 @@ export function bossHost(c: {
 /** cutscene(name) plays one of the boss's sequences; preview(kind) starts a move or a stance by name. */
 export function previews(c: {
   S: FightState;
-  withRin: boolean;
+  /** Rin is on stage: read each time (Studio v2 G9c: she may load in the page later). */
+  readonly withRin: boolean;
   boss: ReturnType<typeof bossCutsceneDirector>;
   party: ReturnType<typeof team>;
   busy(): boolean;
@@ -139,10 +140,10 @@ export function previews(c: {
   close(name: Pose, stop: number, most: number): number;
   ability(k: Key): unknown;
 }) {
-  const { S, withRin, boss, party, busy, aim, begin, close, ability } = c;
+  const { S, boss, party, busy, aim, begin, close, ability } = c;
   const squad = party.s;
   function cutscene(name: SceneName) {
-    if (withRin) boss.play(name); // the sequences are Rin's: without her the fight has none
+    if (c.withRin) boss.play(name); // the sequences are Rin's: without her the fight has none
   }
   function preview(kind: string) {
     if (busy() || boss.won) return;
