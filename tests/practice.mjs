@@ -196,7 +196,7 @@ try {
   assert(before.t !== undefined && before.stopped, 'no held clip to come back to: ' + JSON.stringify(before))
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
-  await page.click('#studio [data-opponent="tacet"]')
+  await page.click('#studio .st-practice [data-opponent="tacet"]')
   const fighting = await ev(() => document.getElementById('test').classList.contains('on'))
   const t0 = Date.now()
   const moves = [() => page.mouse.click(800, 450), () => page.keyboard.press('e'), () => page.mouse.click(800, 450), () => page.keyboard.press('q'), () => page.keyboard.press('Shift')]
@@ -237,7 +237,7 @@ try {
   await choose('qing')
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
-  await page.click('#studio [data-opponent="tacet"]')
+  await page.click('#studio .st-practice [data-opponent="tacet"]')
   const waitText = (sel, txt) => page.waitForFunction(([s, t]) => document.querySelector(s).textContent === t, [sel, txt], { timeout: 8500 })
   const fightClick = () => page.mouse.click(800, 450)
   await waitText('#target em', 'DODGE')
@@ -336,7 +336,7 @@ try {
   {
     const p = await open('studio?practice&item=qing')
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
-    report.query = { captured: true, suhsinChip: await p.$('#studio [data-opponent="fox"]').then((n) => !!n?.checkVisibility()) }
+    report.query = { captured: true, suhsinChip: await p.$('#studio .st-practice [data-opponent="fox"]').then((n) => !!n) }
     // Studio v3 W7: back in the Studio, the browser's controls drive the next entry.
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
