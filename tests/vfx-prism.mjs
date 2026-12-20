@@ -1,8 +1,8 @@
 // The last rooms of the VFX library (STUDIO_PLAN_V2.md loop V9): Bàn phối with the browser checks of the library's
-// studio-test.mjs.
+// studio-test.mjs, three of the 66 material samples, every room opened and closed in turn, and the rooms at 1024 x 768.
 // Pictures are compared with a tolerance, never by hash: this machine's GPU does not draw the same pixels twice (up to
 // 48 pixels one level apart, V8). Headless and muted, port 14247.
-//   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism (default all)
+//   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism materials tour layout (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism)'
+const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism materials tour layout)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['prism']
+const PARTS = ['prism', 'materials', 'tour', 'layout']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vfx-prism-'))
@@ -355,7 +355,135 @@ try {
     say('prism', JSON.stringify(report.prism))
   }
 
+  if (parts.includes('materials')) {
+    // Three of the 66 material samples (the rest: tests/vfx-materials.mjs, outside the gate): the two full-screen
+    // ones, which run as the room's own passes, and a creature with its animations and events. Reference only.
+    const manifest = JSON.parse(fs.readFileSync(new URL('../vendor/00gamedevs-materials/manifest.json', import.meta.url), 'utf8'))
+    const asked = []
+    page.on('request', (r) => { const u = new URL(r.url()).pathname; if (/^\/(vfx-)?vendor\/00gamedevs-materials\//.test(u)) asked.push(u.split('/').pop()) })
+    const before = await enter('materials')
+    check.match(await page.textContent('#studio .vx-roompanel .vx-reference'), /^Tham khảo, không phải hiệu ứng của Vesper$/)
+    check.equal(await page.locator('#studio .vx-roompanel button[data-cmd="room.sample"]').count(), 66)
+    check.equal(await page.locator('#studio .vx-roompanel :text("Đặt vào cảnh")').count(), 0, 'a material sample offers "Đặt vào cảnh"')
+    // The room opens on Pixel Outline, and asks for that file only.
+    check.equal((await v(() => window.__studio.vfx.active())).id, 'mat:pixel-outline')
+    check.deepEqual(asked, ['pixel-outline.js'], 'opening the room asked for ' + asked.join(' '))
+    const rows = []
+    for (const id of ['pixel-outline', 'oil-paint', 'fire-dragon']) {
+      const entry = manifest.assets.find((a) => a.id === id)
+      if (id !== 'pixel-outline') {
+        asked.length = 0
+        await cmd('room.sample', entry.name)
+        await page.waitForFunction((id) => window.__studio.vfx.active()?.id === 'mat:' + id, id, { timeout: 20000 })
+        // Its own file, and for Oil Paint the tree it paints; nothing else of the package.
+        check.deepEqual(asked.sort(), (id === 'oil-paint' ? ['oil-paint.js', 'watercolor-tree-v4.js'] : [id + '.js']).sort(), id + ' asked for ' + asked.join(' '))
+      }
+      await v(() => window.__studio.tl.stop(true))
+      const a = await v(() => window.__studio.vfx.active())
+      check.deepEqual([a.origin, a.stage, a.scrub, a.licence.spdx, a.licence.holder, a.licence.sha256], ['vendor', 'room', 'resim', 'MIT', '00GameDevs', entry.sha256])
+      const first = await shot(1)
+      check(first.colors >= 3, id + ': a flat picture, ' + first.colors + ' colours')
+      check.match(await stats(), /^\d+ lệnh vẽ · [\d.]+ tam giác$/)
+      const p0 = await v(() => window.__studio.vfx.roomPrograms())
+      const later = await shot(40)
+      await shot(12)
+      const back = await shot(40)
+      await same(back, later, id + ': frame 40 after going back')
+      if (entry.kind === 'shader' && id !== 'oil-paint') {
+        await cmd('room.view', 'before')
+        await differ(await shot(40), later, id + ': the scene before the shader')
+        await cmd('room.view', 'split')
+        await shot(40)
+        await cmd('room.view', 'after')
+      }
+      if (id === 'oil-paint') {
+        check.equal(await page.$eval('#studio select[data-cmd="room.view"]', (s) => [s.options[0].textContent, s.options[2].disabled].join()), 'Sơn dầu,true')
+      }
+      if (id === 'fire-dragon') {
+        const clips = await page.$$eval('#studio select[data-cmd="room.anim"] option', (o) => o.map((x) => x.value))
+        check.deepEqual(clips, entry.animations)
+        for (const c of clips) {
+          await cmd('room.anim', c)
+          check.equal((await v(() => window.__studio.vfx.room().state)).animation, c)
+          await shot(2)
+        }
+        // cast_fireball: stepped to its release, the event is heard and shown.
+        await cmd('room.anim', 'cast_fireball')
+        const release = (await v(() => window.__studio.vfx.active().markers)).find((m) => m.kind === 'fireball_release')
+        check(release, 'no fireball_release marker')
+        for (let f = 0; f <= Math.ceil(release.frame) + 2; f += 4) await v((f) => window.__studio.vfx.seek(f), f)
+        await v((f) => window.__studio.vfx.seek(f), Math.ceil(release.frame) + 2)
+        check.match(await page.textContent('#studio .vx-roompanel output.vx-event'), /fireball_release · \d\.\d\d s/)
+      }
+      const linked = (await v(() => window.__studio.vfx.roomPrograms())) - p0
+      check.equal(linked, 0, id + ': playing after warm() linked ' + linked + ' programs')
+      rows.push([id, first.colors, await stats()])
+    }
+    // The tint, on a sample that has one; the backdrop switch only shows for the distortion sample.
+    check.equal(await page.isVisible('#studio [data-cmd="room.backdrop"]'), false)
+    const left = await leave('materials', before)
+    // A note's state opens the room on its sample and animation.
+    await enter('materials', { id: 'orc-warlord', view: 'after', animation: manifest.assets.find((a) => a.id === 'orc-warlord').animations[1] })
+    check.deepEqual(await v(() => window.__studio.vfx.room().state), { id: 'orc-warlord', view: 'after', animation: manifest.assets.find((a) => a.id === 'orc-warlord').animations[1] })
+    await leave('materials', before)
+    report.materials = { rows, left }
+    say('materials', JSON.stringify(report.materials))
+  }
+
+  if (parts.includes('tour')) {
+    // The ten rooms of the library and the material samples one after another, then out (V9 "Đạt khi"): one room
+    // canvas at a time, each room's renderer held nothing when the next one opened, and the page is left with the
+    // canvases and the main renderer's programs it had. The page's own three canvases stay (V7: "còn 1 canvas" counts
+    // the room canvases, not the game's #field and the Lab's two drawing surfaces).
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    const seen = []
+    for (const id of ['eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'prism', 'materials']) {
+      await v((id) => window.__studio.vfx.open(id), id)
+      await v(() => window.__studio.tl.stop(true))
+      check.equal(await v(() => document.querySelectorAll('canvas.vx-view').length), 1, id + ': not exactly one room canvas')
+      const p = await shot(40)
+      check(p.colors >= 3, id + ' draws nothing: ' + JSON.stringify(p))
+      if (seen.length) check.deepEqual(await v(() => window.__studio.vfx.left()), { room: seen.at(-1), geometries: 0, textures: 0 }, seen.at(-1) + ' left geometries or textures on its renderer')
+      seen.push(id)
+    }
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    check.deepEqual(await v(() => window.__studio.vfx.left()), { room: 'materials', geometries: 0, textures: 0 })
+    const after = await v(() => ({ all: document.querySelectorAll('canvas').length, room: document.querySelectorAll('canvas.vx-view, canvas.vx-pad-canvas, .vx-roompanel canvas').length, game: document.querySelectorAll('canvas[data-ready]').length }))
+    check.deepEqual(after, { all: before.canvases, room: 0, game: 1 }, 'the rooms left a canvas behind')
+    check.equal(await v(() => window.__studio.vfx.programs()), before.programs, 'the main renderer linked programs for the rooms')
+    report.tour = { rooms: seen.length, canvases: after.all, kept: await v(() => [...document.querySelectorAll('canvas')].map((c) => c.id || c.className || 'canvas')) }
+    say('tour', JSON.stringify(report.tour))
+  }
+
   await page.close()
+
+  if (parts.includes('layout')) {
+    // studio-test.mjs's layout check, on the Studio's smallest desk, 1024 x 768: the room's picture shows, its panel
+    // does not spill sideways and its last control can be reached.
+    const small = await open('studio?item=rin', { width: 1024, height: 768 })
+    const rows = []
+    for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
+      await show(small, 'VFX')
+      await small.evaluate((id) => window.__studio.vfx.open(id), id)
+      await small.evaluate(() => window.__studio.tl.stop(true))
+      const box = await small.$eval('canvas.vx-view', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
+      check(box[0] >= 300 && box[1] >= 200, id + ': the room picture is ' + box.join(' x ') + ' at 1024 x 768')
+      const spill = await small.$eval('#studio .vx-roompanel', (p) => p.scrollWidth - p.clientWidth)
+      check(spill <= 1, id + ': the room panel spills ' + spill + ' px sideways at 1024 x 768')
+      const target = small.locator(`#studio .vx-roompanel [data-cmd="${last}"]`).first()
+      if (id === 'materials') await small.evaluate(() => window.__studio.commands.run('room.sample', 'Spatial distortion shader'))
+      if (id === 'materials') await small.waitForFunction(() => window.__studio.vfx.active()?.id === 'mat:custom-distortion', null, { timeout: 20000 })
+      await target.scrollIntoViewIfNeeded()
+      check(await target.isVisible(), id + ': ' + last + ' cannot be reached at 1024 x 768')
+      rows.push([id, box.join('x'), spill])
+      await small.evaluate(() => window.__studio.vfx.close())
+    }
+    await small.close()
+    report.layout = rows
+    say('layout', JSON.stringify(rows))
+  }
 
   assert.deepEqual(errors, [], 'page errors')
   assert.deepEqual(failures, [], failures.length + ' checks failed')

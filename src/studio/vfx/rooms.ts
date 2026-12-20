@@ -26,6 +26,8 @@ export const ROOMS: RoomInfo[] = [
   row("trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark", "V8", true),
   row("koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation", "V8", true),
   row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9", true),
+  // The 66 material samples of 00GameDevs (MIT): reference only, as the 98 effects of the shelf.
+  row("materials", "MIT", "Mẫu vật liệu", "shader, vật thể, sơn dầu, viền pixel, tham khảo", "V9", true),
   ...casts.map(c => row(c.id, c.duration + "s", c.title, "3D · SFX · 360°", "VFX", true)),
 ];
 
@@ -60,6 +62,9 @@ export async function room(id: string): Promise<() => LabHost> {
     // The 98 reference effects (V3): not a library room, the reference shelf.
     case "vendor":
       return (await import("./library")).vendorRoom;
+    // The 66 material samples (V9): reference, like the shelf.
+    case "materials":
+      return (await import("./rooms/materials")).materialsRoom;
   }
   const r = ROOMS.find((x) => x.id === id);
   throw Error(r ? `Phòng "${r.title}" chưa vào Studio (vòng ${r.loop})` : `Không có phòng "${id}"`);

@@ -1,5 +1,5 @@
-// The 98 third-party reference effects (Studio v2 V3): byte for byte, licensed, moved unchanged, and kept out of the
-// build. No browser. In the gate after the build:
+// The 98 third-party reference effects (Studio v2 V3) and the 66 material samples (V9): byte for byte, licensed,
+// moved unchanged, and kept out of the build. No browser. In the gate after the build:
 //   node tests/vfx-vendor.mjs [buildDir]      (default DIST; without a build only the files are checked)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY } from './lib/frozen.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = join(root, 'vendor/00gamedevs')
@@ -32,14 +33,23 @@ assert.equal(total, BYTES, 'the 98 files total ' + total + ' bytes')
 assert(readFileSync(join(dir, '.gitattributes'), 'utf8').includes('*.js -text'), '.gitattributes keeps the files out of line-ending conversion')
 assert(existsSync(join(root, 'vendor/README.md')), 'vendor/README.md')
 console.log(`98 files, ${total} bytes, every sha256 and MIT notice as in manifest.json`)
+// The material samples: their manifest's sha256 for each and for shared.js (tests/vfx-materials.mjs checks the rest).
+const mats = join(root, 'vendor/00gamedevs-materials')
+const sample = JSON.parse(readFileSync(join(mats, 'manifest.json'), 'utf8'))
+const sha = (f) => createHash('sha256').update(readFileSync(join(mats, f))).digest('hex')
+assert.equal(sample.assets.length, 66)
+assert.equal(readdirSync(mats).length, 70, 'vendor/00gamedevs-materials: 66 samples, shared.js, two JSON files, .gitattributes')
+assert.equal(sha('shared.js'), sample.sharedSHA256, 'shared.js does not match sharedSHA256')
+for (const e of sample.assets) assert.equal(sha(e.id + '.js'), e.sha256, e.id + '.js does not match its manifest')
+console.log('66 material samples and shared.js as in their manifest.json')
 
 // ---- Moved unchanged from the sealed library
 // Both sides in the pathspec, or git cannot pair the renames (it would show every file as A).
-const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', '.agents/skills/aaa-combat-vfx/assets/library/00gamedevs'], { cwd: root, encoding: 'utf8' })
+const moved = execFileSync('git', ['diff', '-M100%', '--name-status', 'vfx-library-frozen', 'HEAD', '--', 'vendor', LIBRARY + '/00gamedevs', LIBRARY + '/materials/exports', LIBRARY + '/materials/manifest.json', LIBRARY + '/materials/three-r180.json'], { cwd: root, encoding: 'utf8' })
   .trim()
   .split('\n')
   .filter(Boolean)
-assert(moved.length >= 100, 'vendor/ is not committed yet: ' + moved.length + ' lines')
+assert(moved.length >= 171, 'vendor/ is not committed yet: ' + moved.length + ' lines')
 const odd = moved.filter((l) => !/^R100\t/.test(l) && !/^A\tvendor\/README\.md$/.test(l))
 assert.deepEqual(odd, [], 'git diff -M100% vfx-library-frozen HEAD -- vendor <old folder> shows more than R100')
 console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100 from vfx-library-frozen`)
@@ -52,6 +62,9 @@ if (out && existsSync(join(out, 'index.html'))) {
   const assets = readdirSync(join(out, 'assets'))
   const leaked = assets.filter((f) => /\.(js|html)$/.test(f) && readFileSync(join(out, 'assets', f), 'utf8').includes('__vfxModule'))
   assert.deepEqual(leaked, [], 'a chunk carries vendor code')
+  // No material sample's code either: their files open with shared.js's import or carry 00GameDevs' notice.
+  const samples = assets.filter((f) => /\.js$/.test(f) && /createShaderDemo|createGameObject\(/.test(readFileSync(join(out, 'assets', f), 'utf8')))
+  assert.deepEqual(samples, [], 'a chunk carries a material sample')
   const html = readFileSync(join(out, 'index.html'), 'utf8')
   const map = /<script type="importmap">([^<]+)<\/script>/.exec(html)
   assert(map, 'no import map in index.html')

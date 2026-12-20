@@ -19,3 +19,21 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
 - **Do not edit these files.** `.gitattributes` keeps them out of line-ending conversion. A changed byte stops the dev
   server and the build. To update one, replace the file and its sha256 in `manifest.json` together, in a commit of its own.
 - **Check:** `node tests/vfx-vendor.mjs [buildDir]`.
+
+## 00gamedevs-materials/
+
+66 material samples from [00GameDevs](https://00gamedevs.com/), MIT licensed: 42 shader examples and 24 objects.
+`manifest.json` lists each sample's kind, name, page, category, origin, animations and sha256; `shared.js` is the runtime 38
+of the shader samples import (its sha256 is `sharedSHA256`), and `sourceSHA256` is the sha256 of each original download,
+which those 38 give back once shared.js's body is put in place of their import line. `three-r180.json` maps the other 82
+shader pages to definitions that ship with three.
+
+- **Where it came from:** moved unchanged from `.agents/skills/aaa-combat-vfx/assets/library/materials/exports/` and its
+  two JSON files (tag `vfx-library-frozen`) in Studio v2 loop V9, 2026-12-20. Every file shows as `R100`.
+- **How it is used:** the Studio's room "Mẫu vật liệu" (`src/studio/vfx/rooms/materials.ts`,
+  `src/studio/vfx/adapters/material.ts`) loads one sample at a time with `import()`, labelled "Tham khảo, không phải hiệu
+  ứng của Vesper". None is attached to a character's kit.
+- **Served in dev and preview only**, by the same plugin and on the same terms as `00gamedevs/`: it checks every sha256,
+  `sharedSHA256`, each `sourceSHA256` and the MIT notices when the server or build starts, and copies nothing into the build.
+- **Do not edit these files**, for the same reasons. **Check:** `node tests/vfx-vendor.mjs [buildDir]` (hashes, nothing in
+  the build) and `node tests/vfx-materials.mjs <buildDir>` (every sample in the room).
