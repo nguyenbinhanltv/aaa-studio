@@ -82,6 +82,9 @@ try {
 
   const page = await browser.newPage()
   page.on('pageerror', (e) => errors.push(String(e)))
+  // The dev page fetches more than the 250 resource entries Chrome keeps by default, and the full buffer would hide
+  // the workshop chunk the checks below look for.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(10000))
   await page.goto(base + 'studio', { waitUntil: 'commit', timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 240000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
