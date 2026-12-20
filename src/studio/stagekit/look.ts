@@ -84,7 +84,10 @@ export interface OwnStage {
   dispose(): void;
 }
 
-/** The shared stage in `scene`, for a renderer without the main view's post chain (see the top of this file). */
+/** The shared stage in `scene`, for a renderer without the main view's post chain (see the top of this file).
+ *  Both meshes are drawn in the transparent pass, first of it (renderOrder) and fully opaque: after the scene's opaque
+ *  parts, behind them by depth. A screen effect that masks the scene's opaque meshes by their materials (00GameDevs'
+ *  impact-frame, setSubjects()) refuses a custom shader there and passes over transparent ones. */
 export function ownStage(scene: T.Scene): OwnStage {
   const maps = backdrop();
   const tone = (m: T.ShaderMaterial) => (renderer: T.WebGLRenderer) => {
@@ -95,6 +98,7 @@ export function ownStage(scene: T.Scene): OwnStage {
     uniforms: { map: { value: maps.light }, uTone: { value: 1 } },
     vertexShader: SWEEP_VERTEX,
     fragmentShader: SWEEP_FRAGMENT,
+    transparent: true,
     depthWrite: false,
   });
   const sweep = new T.Mesh(new T.PlaneGeometry(2, 2), sweepMaterial);
@@ -106,6 +110,7 @@ export function ownStage(scene: T.Scene): OwnStage {
     name: "stage-floor-own",
     vertexShader: FLOOR_VERTEX,
     fragmentShader: FLOOR_FRAGMENT,
+    transparent: true,
     uniforms: {
       uTone: { value: 1 },
       uFloor: { value: new T.Color(FLOOR.colour) },
@@ -119,7 +124,7 @@ export function ownStage(scene: T.Scene): OwnStage {
   const disc = new T.Mesh(new T.CircleGeometry(R.floor, 128), floorMaterial);
   disc.name = "stage:floor";
   disc.rotation.x = -Math.PI / 2;
-  // Under what stands on it: drawn before the scene's other opaque parts.
+  // Under what stands on it: before the scene's own transparent parts.
   disc.renderOrder = -100;
   disc.onBeforeRender = tone(floorMaterial);
   const root = new T.Group();
