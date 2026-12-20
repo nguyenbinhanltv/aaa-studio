@@ -219,6 +219,11 @@
 
 /* Studio v2 V4: the card grid of the "Thư viện VFX" workspace (library.ts libraryPanel), in the dock; the picked card
    in the inspector. One atlas (vendor/thumbs/00gamedevs.webp) behind every card, 256 x 144 cells shown at 160 x 90. */
+#studio .vx-libpane {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 #studio .vx-lib {
   display: flex;
   flex-direction: column;

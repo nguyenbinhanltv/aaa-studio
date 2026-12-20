@@ -164,8 +164,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
    *  frame of a watched room is measured in the room. With no root, the numbers of the whole last frame. */
   function cost(root: T.Object3D | null): EffectCost | null {
     const gl = watched ? watched.renderer : device,
-      cam = watched ? watched.camera : eye,
-      sc = watched ? watched.scene : scene;
+      cam = watched ? watched.camera : eye;
+    // The scene root is drawn in: a room's own scene (the watched one is only its meter), or the Studio's.
+    let sc: T.Object3D = root ?? (watched ? watched.scene : scene);
+    while (sc.parent) sc = sc.parent;
     if (!gl || !cam) return null;
     const info = gl.info;
     if (!root) {

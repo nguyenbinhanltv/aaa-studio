@@ -219,6 +219,8 @@ export function libraryPanel(ctx: LibraryCtx) {
     h("p", { class: "vx-libnote" }, REFERENCE + ". Chỉ có ở bản chạy trên máy. Chọn một thẻ để xem trong khung phòng."),
     grid.root,
   );
+  // The pane fills the dock so the grid, not the dock, scrolls (and only the rows in view are built).
+  ctx.dock.classList.add("vx-libpane");
   ctx.dock.append(dockRoot);
   function filter() {
     const words = fold(query).split(/\s+/).filter(Boolean);
@@ -310,8 +312,12 @@ export function libraryPanel(ctx: LibraryCtx) {
     grid.select(id);
     drawProps();
     await ctx.shelf(id);
-    await frames(2);
-    const cost = ctx.roomCost();
+    // The room draws on demand: its first frame may come a little after the file loads.
+    let cost: EffectCost | null = null;
+    for (let k = 0; k < 10 && !cost && picked === c; k++) {
+      await frames(2);
+      cost = ctx.roomCost();
+    }
     if (cost && picked === c) {
       costs.set(id, cost);
       const meta = grid.root.querySelector(`.vx-card[data-fx="${id}"] .vx-cardgroup`);
