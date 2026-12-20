@@ -34,7 +34,7 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 | **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
 | **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo |
-| **Thư viện VFX** (`library`) | trạng thái trống: danh sách hiệu ứng và phòng thử do các vòng V2 đến V4 thêm | Ghi chú | Hiệu năng |
+| **Thư viện VFX** (`library`) | Twin Casts (VFX 3D · SFX · Camera 360°) và nút về Kỹ năng VFX | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú | Hiệu năng |
 
 - **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép cũng nhận **Tab**: phím mũi tên dịch 8 px (giữ **Shift**: 32 px), **Home** và **End** về cỡ nhỏ nhất và lớn nhất.
@@ -125,6 +125,15 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
 - Nút bật/tắt Bloom nằm ở lớp nổi **Cảnh**.
+
+## Thư viện VFX: 98 thẻ tham khảo (Studio v2 V4)
+
+- Bảng dưới của workspace **Thư viện VFX** có tab **Thư viện**: 98 hiệu ứng tham khảo của 00GameDevs (MIT, `vendor/00gamedevs/`), mỗi thẻ một ảnh nhỏ, tên tiếng Việt, tên gốc, nhóm, thời lượng và nhãn "Tham khảo". Sân và nhân vật vẫn ở phía trên trong lúc lưới mở. Lưới chỉ dựng các hàng đang thấy; mũi tên, **Home**, **End** di chuyển, **Enter** chọn.
+- Ô tìm không cần dấu ("hoa than kiem" ra Hỏa thần kiếm); mười nút nhóm lọc theo nhóm của thư viện cũ. Lưới chỉ tải một ảnh: atlas `vendor/thumbs/00gamedevs.webp` (dưới 1,5 MB, kèm `vendor/thumbs/thumbs.json`), do `node tools/studio/vfx-thumbs.mjs <build>` chụp lại khi file hiệu ứng đổi (trong `tools/test/locked.sh`).
+- Chọn một thẻ thì tải đúng file của nó và xem trong khung phòng (bản trung thực: không tone mapping, không bloom). Tab **Hiệu ứng** ở bảng Thuộc tính ghi giấy phép "MIT · © 2026 00GameDevs", trang gốc, 12 ký tự đầu của sha256, three của nhà cung cấp so với của dự án, và chi phí riêng đo trong khung phòng. Không có nút gắn vào bộ chiêu hay tạo hồ sơ: đây là tài liệu tham khảo.
+- **Đặt vào cảnh** chỉ có với hiệu ứng trong `tools/studio/vfx-scene-ok.json` (do `tests/vfx-vendor-all.mjs` ghi: sau `warm()` lượt phát thứ hai không link program nào, số đèn của cảnh không đổi). Nút đóng khung phòng và tạo một bản của hiệu ứng trong cảnh Studio, mọi đèn của nó bị ẩn. Điểm neo: **Vị trí nhân vật**, **Mũi kiếm**, **Chuôi** (Rin: xương `Socket_Weapon_Base`; Qingxiao: chuôi kiếm dựng bằng code) hoặc **Điểm gắn** (xương tay, vũ khí, điểm gắn của rig), cộng độ lệch và tỉ lệ; vị trí đọc lại mỗi khung lúc vẽ, hiệu ứng phát theo thời gian của clip đang chọn. Trong cảnh nó đi qua ACES và bloom nên màu khác khung phòng.
+- Chi phí riêng của một hiệu ứng (`__studio.vfx.cost()`): cùng khung được vẽ hai lượt, ẩn rồi hiện gốc của nó; báo số lệnh vẽ, tam giác và program nó dùng. Chiêu của game (nguồn live) không có gốc riêng: số là của cả khung hình.
+- Kiểm tra: `node tests/vfx-library.mjs <build>` (xem `docs/testing.md`).
 
 ## Ghi chú cho tôi sửa
 
