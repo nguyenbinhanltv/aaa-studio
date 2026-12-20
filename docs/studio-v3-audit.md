@@ -16,7 +16,7 @@ LOCK_NAME=<tên> bash tools/test/queued.sh timeout 900 node tests/studio-sweep.m
 ```
 
 `strict` làm bài đỏ khi có lỗi trang, lỗi console, HTTP ≥ 400, lệnh ném lỗi, lệnh còn chạy sau 25 s, hộp thoại, tải
-file, lớp nổi bị che, hay HUD hoặc chữ game cũ hiện ngoài Phòng tập. Bước quá 15 s chỉ được ghi (tải lạnh `/` mất 12–19 s
+file, lớp nổi bị che, canvas của một bảng vẽ ra ngoài bảng, hay HUD hoặc chữ game cũ hiện ngoài Phòng tập. Bước quá 15 s chỉ được ghi (tải lạnh `/` mất 11,8–19,3 s
 trên máy đang bận, lỗi 4).
 
 - **boot**: mỗi địa chỉ (`/` và `/?item=hiyuki`) trong một ngữ cảnh trình duyệt mới (không có cache), ghi ở 0,5 s,
@@ -77,19 +77,20 @@ server dev. Lượt dev cuối chạy riêng sau lượt chính.
 
 ### 2b. Kết quả F1 (2026-12-21)
 
-Bản build `work/f1` của nhánh `studio-v2-f1`, `strict boot ui items commands dev`, log `work/logs/f1-sweep2.log`
-(báo cáo `work/logs/f1-sweep2.json`); phần `dev` sau khi thêm kiểm lớp nổi trên xưởng: `work/logs/f1-sweep-dev.log`.
+Bản build `work/f1` của nhánh `studio-v2-f1`, `strict boot ui items commands dev`, lượt cuối `work/logs/f1-sweep4.log`
+(báo cáo `work/logs/f1-sweep4.json`; các lượt trước `f1-sweep0` đến `f1-sweep3` cùng thư mục).
 
 | Phần | Số | Lỗi |
 |---|---|---|
-| boot `/` | sẵn sàng ở 12,6–19,3 s qua bốn lượt (máy đang chạy cổng khác) | 0 lỗi hình: khung Studio ở 0,5 s, 1,5 s, 3 s; bước chậm ghi lại (lỗi 4) |
-| boot `/?item=hiyuki` | sẵn sàng ở 3,1–4,9 s | 0 |
+| boot `/` | sẵn sàng ở 11,8–19,3 s qua sáu lượt (máy đang chạy cổng khác) | 0 lỗi hình: khung Studio ở 0,5 s, 1,5 s, 3 s; bước chậm ghi lại (lỗi 4) |
+| boot `/?item=hiyuki` | canvas sẵn sàng ở 3,1–4,9 s, Studio ở 3,1–5,9 s | 0 |
 | ui | 37 đích, mỗi đích mở trong tối đa 72 ms; 14 lớp nổi (2 lớp x 7 workspace) | 0 |
 | items | 8 mục (qing, hiyuki, xueli, suhsin, colossus, tacet, w:jian, w:heaven), mỗi mục lên sân trong 6–258 ms | 0 |
 | commands | 158 lệnh có; 98 lệnh chạy qua 261 dòng, trong đó 176 dòng lựa chọn; 13 bỏ qua (mục 1); 52 không bao giờ mở (mục 4) | 0 ném lỗi, 0 treo; 1 bước chậm ghi lại: `fx.again` 15,0 s, phát lại Thiên Sương Vạn Kiếm đang lặp ở tốc độ ¼ mà các lựa chọn trước đó để lại (phép đo của một chiêu dừng ở mức 15 s) |
 | dev | Studio sẵn sàng ở 10,7–14,9 s tính cả khởi động server; xưởng mở trong 0,2–0,6 s; 2 lớp nổi trên xưởng | 0 |
 
-Tổng: **0 lỗi trang, 0 lỗi console, 0 HTTP ≥ 400, 0 lệnh treo, 0 lệnh ném lỗi, 0 lớp nổi bị che, 0 lỗi hình**.
+Tổng: **0 lỗi trang, 0 lỗi console, 0 HTTP ≥ 400, 0 lệnh treo, 0 lệnh ném lỗi, 0 lớp nổi bị che, 0 canvas ra ngoài
+bảng, 0 lỗi hình**.
 
 Lỗi F1 tìm và sửa trong lúc mở rộng bài quét:
 
@@ -100,6 +101,12 @@ Lỗi F1 tìm và sửa trong lúc mở rộng bài quét:
 - `__studio.ui.list()` thiếu bảy tab có trong hợp đồng workspace (Vật liệu, LOD, Kỹ năng, Âm đang chọn, Hiệu ứng, Đo
   âm, Thư viện), nên bài quét và các bài duyệt theo danh sách này (`studio-ui fields`, `keys`, `tokens`) không mở chúng.
 - Loại mục `tool` và tiền tố `t:` không còn ai dùng từ W3: bỏ.
+- Đường tốc độ của tab Kỹ năng (canvas `sk-ramp`, A4) nằm ở góc trên trái cửa sổ, đè lên thanh trên và ô tìm của cây
+  mục, vì `src/style.css` cho mọi canvas là lớp cố định phủ cả cửa sổ (của game). Lộ ra khi `ui.list()` có tab Kỹ năng
+  và `studio-ui tokens` gặp ô tìm bị che. Nay canvas nằm trong bảng của nó; bài quét báo lỗi khi canvas của một bảng vẽ
+  ra ngoài bảng (đo trên bản trước khi sửa: `work/logs/f1-sweep-escaped-before.log`).
+- Nhãn "Tham khảo" trên thẻ của Thư viện VFX cỡ 10 px, dưới mức chữ nhỏ nhất 12 px của Studio (`studio-ui tokens`, nay
+  mở cả tab dock Thư viện): nay 12 px.
 
 ## 3. Danh sách lỗi
 
@@ -108,7 +115,7 @@ Lỗi F1 tìm và sửa trong lúc mở rộng bài quét:
 | 1 | Màn tải là của game: chữ "V E S P E R / Synchronizing…" giữa màn hình ở 0,5 s, 1,5 s, 3 s. Không có màn tải của Studio. | `index.html` (`#loading`), `src/boot.ts` | mở `/` hay `/?item=hiyuki`, ảnh boot-root-0.5s.png | B1 | **Đóng (B1).** Khung Studio tĩnh trong `index.html` hiện ở 0,5 s, màn tải theo bước của `src/studio/boot-screen.ts`; bài quét F1: không còn VESPER hay Synchronizing ở 0,5 s, 1,5 s, 3 s trên cả hai địa chỉ; `tests/studio-boot.mjs` trong cổng. |
 | 2 | Chưa có khung Studio trước khi sẵn sàng: `#studio` không hiện ở 0,5 s, 1,5 s, 3 s; thanh trên và thanh bên chỉ đến lúc sẵn sàng. | `src/boot.ts` (`room.mount` sau `room.warm`) | như 1 | B1 | **Đóng (B1).** `#studio` hiện ở 0,5 s, 1,5 s, 3 s trên `/` và `/?item=hiyuki` (bài quét F1). |
 | 3 | Trang game cũ hiện sau màn tải trong lúc tải: `#panel` (Combat Test, Reset Fight, Tacet Construct) và HUD (`#target` "Lv. 80", `#player` "Lv. 90") hiện ở 0,5 s, 1,5 s, 3 s. | `index.html` (`#hud`, `#panel`, `#target`, `#player`) | như 1, ảnh boot-root-1.5s.png (mờ sau chữ VESPER) | B3 (gỡ khỏi trang), B1 (khung che) | **Đóng (B3, B1).** HUD và `#panel` dựng bằng mã, chỉ có ở `?qa` và Phòng tập; bài quét F1: 0 lỗi hình lúc tải. |
-| 4 | Tải lâu và tải cả trận đấu cũ: `/` sẵn sàng ở 16,2 s (lần đầu, không cache; 15,1–17,6 s qua bốn lượt), `/?item=hiyuki` ở 5,0 s. Mục mặc định (Rin) kéo theo model Rin, trận đấu, sân Torii, Suhsin, impact kit trước khi Studio mở. Ghi chú: kế hoạch đo 15 s ở `/?item=hiyuki` trên main `8b7831b`; từ bộ mục của G9b trang chậm là `/`, còn `/?item=hiyuki` nhanh hơn. | `src/boot.ts`, `src/core/items.ts` | mở `/` trong ngữ cảnh mới, đo tới `#field[data-ready]` | B2 (R0 bỏ Rin khỏi trang mặc định; B1 cho màn tải theo bước) | **Một phần (B2), còn mở.** `/?item=qing` mở không có chunk trận đấu (`tools/studio/warm-audit.mjs`, `load-budget`), `/?item=hiyuki` sẵn sàng ở 3,1–4,9 s. `/` không có `?item` vẫn tải Suhsin và trận đấu theo luật của G9b (`src/core/items.ts` `startSet`): 12,6–19,3 s lần đầu trên máy đang chạy cổng khác (đo F1: tải nhân vật 0,7–5,7 s, dựng sân 5,7–12,1 s, làm nóng shader 12,1–17,4 s). Bài quét ghi bước quá 15 s, không chặn. Sửa thật là cho `/` mở như `/?item=qing`; đổi kỳ vọng của nhiều bài trong cổng, cần một vòng riêng. |
+| 4 | Tải lâu và tải cả trận đấu cũ: `/` sẵn sàng ở 16,2 s (lần đầu, không cache; 15,1–17,6 s qua bốn lượt), `/?item=hiyuki` ở 5,0 s. Mục mặc định (Rin) kéo theo model Rin, trận đấu, sân Torii, Suhsin, impact kit trước khi Studio mở. Ghi chú: kế hoạch đo 15 s ở `/?item=hiyuki` trên main `8b7831b`; từ bộ mục của G9b trang chậm là `/`, còn `/?item=hiyuki` nhanh hơn. | `src/boot.ts`, `src/core/items.ts` | mở `/` trong ngữ cảnh mới, đo tới `#field[data-ready]` | B2 (R0 bỏ Rin khỏi trang mặc định; B1 cho màn tải theo bước) | **Một phần (B2), còn mở.** `/?item=qing` mở không có chunk trận đấu (`tools/studio/warm-audit.mjs`, `load-budget`), `/?item=hiyuki` sẵn sàng ở 3,1–5,9 s. `/` không có `?item` vẫn tải Suhsin và trận đấu theo luật của G9b (`src/core/items.ts` `startSet`): 11,8–19,3 s lần đầu trên máy đang chạy cổng khác (đo F1: tải nhân vật 0,7–5,7 s, dựng sân 5,7–12,1 s, làm nóng shader 12,1–17,4 s). Bài quét ghi bước quá 15 s, không chặn. Sửa thật là cho `/` mở như `/?item=qing`; đổi kỳ vọng của nhiều bài trong cổng, cần một vòng riêng. |
 | 5 | Tiêu đề tab là của game trong lúc tải: "Vesper · Resonance Training", thành "Vesper · Studio" khi sẵn sàng; chưa có tên mục. | `index.html` (`<title>`), `src/studio/studio.ts` | như 1, đọc `document.title` | B1 | **Đóng (B1).** Tiêu đề tab "Vesper Studio" lúc tải, "Vesper Studio · <mục>" khi sẵn sàng (`tests/studio-boot.mjs`). |
 | 6 | HUD trận đấu hiện trong Studio trên Đấu trường cũ: thẻ đội, "Lv. 90" (`#player`), "Lv. 80 Tacet Construct" (`#target`), hàng chiêu. Đo lại: trên Sân thủy mặc (`arena.ink`) HUD **không** hiện (sân này vẫn có lớp `studio-backdrop`); kế hoạch nói cả hai. Cutscene không làm HUD hiện trong lượt quét. | `src/studio/studio.css` (chỉ ẩn khi có `html.studio-backdrop`), `src/studio/stage.ts` | `__studio.commands.run('arena.legacy')` ở Nhân vật | B3 | **Đóng (B3, W7).** HUD chỉ hiện trong Phòng tập khi bật "HUD trận đấu"; bài quét F1 chạy mọi lệnh và lựa chọn (cả `arena.*`, `scene.backdrop`) ngoài Phòng tập: 0 lần HUD hiện. |
 | 7 | Nút "Nền tối" của tab Số đo (`measure.dark`) mở Đấu trường cũ (`goDark: () => setArena("arena")`) thay vì nền tối: sân đổi sang vách đá và HUD ở lỗi 6 hiện ra, kéo dài sang các bước sau tới khi đổi sân. | `src/studio/studio.ts` (`goDark`), `src/studio/measure.ts` | `__studio.commands.run('measure.dark')` | N1 (chế độ Tối của sân chung) | **Đóng (N1).** `measure.dark` đổi sân chung sang Tối (`goDark` trong `src/studio/studio.ts`), không mở Đấu trường cũ. |
