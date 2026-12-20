@@ -59,4 +59,5 @@ run node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, 
 run node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 run node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
 run node tools/studio/warm-audit.mjs
+run node tests/studio-sweep.mjs "$DIST" record --out "work/logs/$1-sweep.json" # Studio v3 S0: every target, item, command; records, blocks from F1
 finish

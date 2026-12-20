@@ -1,0 +1,337 @@
+// Studio v3 S0: the sweep (STUDIO_PLAN_V3.md, round S0; findings and owners in docs/studio-v3-audit.md).
+// Opens every __studio.ui.list() target, chooses every item in the tree, runs every command of the Ctrl+K palette that
+// takes no argument and is safe, and records the start-up timeline. Logs page errors, console errors, HTTP >= 400,
+// commands that throw, and any step over 15 s; also where the old game shows (its HUD, its panel, its words).
+// Headless and muted. Writes nothing under src/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
+//   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
+//   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
+//          needs --shots), dev (the Vite dev server once: the Studio and Xưởng Charakuru, which runs only there)
+//   record (default): print and save the findings, exit 0 (the gate's mode until F1). strict: exit 1 on any error.
+// The report goes to --out (default work/logs/studio-sweep.json).
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/studio-sweep.mjs <buildDir> [record|strict] [boot ui items commands shots dev] [--shots <dir>] [--out <file.json>]'
+const outDir = buildDir(USAGE, true)
+const args = process.argv.slice(3)
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined }
+const shotDir = opt('--shots')
+const outFile = opt('--out') || 'work/logs/studio-sweep.json'
+const strict = args.includes('strict')
+const PARTS = ['boot', 'ui', 'items', 'commands', 'shots', 'dev']
+const want = args.filter((a) => PARTS.includes(a))
+const parts = want.length ? want : ['boot', 'ui', 'items', 'commands']
+if (parts.includes('shots') && !shotDir) { console.error('the shots part needs --shots <dir>\nusage: ' + USAGE); process.exit(2) }
+if (shotDir) fs.mkdirSync(shotDir, { recursive: true })
+
+// Before Vite reads its config: what a command could write goes to temp folders, and a VFX job never waits on the
+// test lock (work/.perf-lock, which this run holds).
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-sweep-'))
+for (const [k, d] of [['STUDIO_NOTES_DIR', 'notes'], ['STUDIO_QA_DIR', 'qa'], ['STUDIO_VFX_REF', 'vfx-ref'], ['CHARAKURU_DATA_DIR', 'charakuru']]) {
+  process.env[k] = path.join(tmp, d)
+  fs.mkdirSync(process.env[k], { recursive: true })
+}
+process.env.STUDIO_VFX_LOCK = path.join(tmp, 'vfx.lock')
+
+const SLOW = 15000 // a step over this is a finding
+const HANG = 25000 // a step still running after this is given up on
+// Commands the sweep does not run, by id, and why. Everything else the palette offers without an argument is run.
+const SKIP = [
+  [/^practice\.enter$/, 'enters the Phòng tập capture (the keys drive the fight until Esc)'],
+  [/^(char\.open|qa\.import|skill\.open|ref\.open|dossier\.open)$/, 'opens the system file picker'],
+  [/^(qa\.export|qa\.shot|qa\.sequence|skill\.download|notes\.export|shader\.download|perf\.save)$/, 'downloads a file'],
+  [/^(link\.copy|notes\.link)$/, 'writes the clipboard, which headless Chrome refuses without a user gesture'],
+  [/^dossier\.(job|perf|stills|create|saveBrief)$/, 'runs the VFX skill scripts or writes a dossier (minutes; covered by tests/studio-vfx.mjs)'],
+  [/reload/i, 'reloads the page'],
+]
+const LEGACY = ['VESPER', 'Synchronizing', 'Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 90', 'Lv. 80', 'Qin Heart', 'Sword Cadence', 'Victory']
+
+const findings = [] // { kind, step, text, ms? }
+const report = { build: outDir, parts, started: new Date().toISOString(), timeline: {}, ui: [], items: [], commands: { ran: [], skipped: [], disabled: [] }, shots: [], dev: null, findings }
+const say = (...a) => console.log(...a)
+let step = 'start'
+let current = 'animation' // the workspace now: the old game may show in the Phòng tập ('arena')
+const note = (kind, text, extra = {}) => findings.push({ kind, step, text: String(text).slice(0, 400), ...extra })
+
+function watch(page) {
+  page.on('pageerror', (e) => note('pageerror', e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).map((s) => s.trim()).join(' | ')))
+  page.on('console', (m) => { if (m.type() === 'error') note('console', m.text()) })
+  page.on('response', (r) => { if (r.status() >= 400) note('http', r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')) })
+  page.on('dialog', (d) => { note('dialog', d.type() + ': ' + d.message()); d.dismiss().catch(() => {}) })
+  page.on('download', (d) => { note('download', d.suggestedFilename()); d.cancel().catch(() => {}) })
+}
+
+/** Run fn with a stop watch: a finding when it throws, takes over SLOW, or is still running after HANG. */
+async function timed(label, fn) {
+  step = label
+  const t = Date.now()
+  let hung = false
+  const r = await Promise.race([
+    Promise.resolve().then(fn).then(() => null, (e) => (e instanceof Error ? e.message : String(e)).split('\n')[0]),
+    new Promise((res) => setTimeout(() => { hung = true; res('still running after ' + HANG / 1000 + ' s') }, HANG)),
+  ])
+  const ms = Date.now() - t
+  if (hung) note('hang', r, { ms })
+  else if (r) note('threw', r, { ms })
+  if (!hung && ms > SLOW) note('slow', `took ${(ms / 1000).toFixed(1)} s`, { ms })
+  return { ms, error: r }
+}
+
+/** What of the old game page shows now: its elements, and its words in the page's rendered text. */
+const looks = (page) => page.evaluate((legacy) => {
+  const seen = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0 }
+  // The words in text that shows, with where each is (the nearest element with an id or a data-ui); spaces are
+  // ignored ("V E S P E R"). Not in the Studio's own lists of content: the browser (the boss row Tacet Construct,
+  // a clip called Victory), the top bar's breadcrumb (the item open) and the Ctrl+K palette (its item rows).
+  const where = {}
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement
+    const flat = n.textContent.replace(/\s+/g, '')
+    if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    for (const w of legacy) if (flat.includes(w.replace(/\s+/g, '')) && !where[w]) {
+      const at = el.closest('[id], [data-ui]')
+      where[w] = at ? (at.id ? '#' + at.id : '[data-ui=' + at.dataset.ui + ']') : el.tagName.toLowerCase()
+    }
+  }
+  return {
+    // #hud itself is the full-page layer that also holds #mute; the fight's HUD is its parts.
+    loading: seen('#loading'), hud: ['#target', '#roster', '#player', '#abilities', '#bars', '#lock'].some(seen), panel: seen('#panel'), title: seen('#title') || seen('#victory'), studio: seen('#studio'),
+    ready: document.querySelector('#field')?.dataset.ready === 'true',
+    words: Object.keys(where),
+    where,
+    ws: document.documentElement.dataset.studioWs ?? null,
+    tab: document.title,
+  }
+}, LEGACY)
+
+/** A finding when the old game's HUD or words show inside the Studio, outside the Phòng tập. */
+async function oldGame(page, where) {
+  const l = await looks(page).catch(() => null)
+  if (!l || where === 'arena') return l
+  if (l.hud) note('visual', 'the fight HUD (#target, #roster, #player, #abilities, #bars) shows in the Studio')
+  if (l.panel) note('visual', 'the old game panel (#panel) shows in the Studio')
+  if (l.words.length) note('visual', 'old game words on the page: ' + l.words.map((w) => `${w} (in ${l.where[w]})`).join(', '))
+  return l
+}
+
+const { preview, createServer } = await import('vite')
+const PORT = 14296
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: PORT, strictPort: true } })
+const base = `http://127.0.0.1:${PORT}`
+const browser = await launch()
+const ready = (page, timeout = 120000) => page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true' && window.__studio, null, { timeout })
+  .then(() => page.evaluate(() => window.__studio.ready)).then(() => page.waitForTimeout(1500))
+
+async function open(url, viewport = { width: 1366, height: 768 }) {
+  const page = await browser.newPage({ viewport })
+  watch(page)
+  step = 'load ' + url
+  const t = Date.now()
+  await page.goto(base + url)
+  await ready(page)
+  return { page, ms: Date.now() - t }
+}
+
+let broke = null
+try {
+  // 1. Start-up: what a fresh load shows at 0.5 s, 1.5 s, 3 s and at ready.
+  if (parts.includes('boot')) {
+    for (const url of ['/', '/?item=hiyuki']) {
+      step = 'boot ' + url
+      // A context of its own: nothing in the HTTP cache, as on a first visit.
+      const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+      const page = await context.newPage()
+      watch(page)
+      const t0 = Date.now()
+      await page.goto(base + url, { waitUntil: 'commit' })
+      const marks = []
+      const tag = url === '/' ? 'root' : url.replace(/\W+/g, '-').replace(/^-|-$/g, '')
+      for (const s of [0.5, 1.5, 3]) {
+        await page.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)))
+        const l = await looks(page)
+        marks.push({ at: s, real: (Date.now() - t0) / 1000, ...l })
+        if (shotDir) await page.screenshot({ path: path.join(shotDir, `boot-${tag}-${s}s.png`) })
+      }
+      await page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true', null, { timeout: 120000 })
+      const readyAt = (Date.now() - t0) / 1000
+      await page.evaluate(() => window.__studio?.ready).catch(() => {})
+      const studioAt = (Date.now() - t0) / 1000
+      await page.waitForTimeout(1500)
+      marks.push({ at: 'ready', real: (Date.now() - t0) / 1000, ...(await looks(page)) })
+      if (shotDir) await page.screenshot({ path: path.join(shotDir, `boot-${tag}-ready.png`) })
+      report.timeline[url] = { canvasReady: readyAt, studioReady: studioAt, marks }
+      for (const m of marks.slice(0, 3)) {
+        if (m.hud || m.panel) note('visual', `at ${m.at} s the old game page shows (${['hud', 'panel', 'title'].filter((k) => m[k]).map((k) => '#' + k).join(', ')}) behind the loading screen`)
+        if (m.words.length) note('visual', `at ${m.at} s old game words show: ${m.words.map((w) => `${w} (in ${m.where[w]})`).join(', ')}`)
+        if (!m.studio) note('visual', `at ${m.at} s there is no Studio frame yet (#studio not shown)`)
+      }
+      if (readyAt * 1000 > SLOW) note('slow', `ready only at ${readyAt.toFixed(1)} s`, { ms: readyAt * 1000 })
+      say(`boot ${url}: canvas ready ${readyAt.toFixed(1)} s, studio ready ${studioAt.toFixed(1)} s; ` + marks.map((m) => `${m.at}: ${['loading', 'hud', 'panel', 'studio'].filter((k) => m[k]).join('+') || '-'}${m.words.length ? ' [' + m.words.join(',') + ']' : ''}`).join(' | '))
+      await context.close()
+    }
+  }
+
+  // 2. Every ui target, then every item of the tree, on one page.
+  if (parts.includes('ui') || parts.includes('items')) {
+    const { page } = await open('/')
+    const targets = await page.evaluate(() => window.__studio.ui.list())
+    if (parts.includes('ui')) {
+      for (const t of targets) {
+        const ws = t.startsWith('ws:') ? t.slice(3) : null
+        if (ws) current = ws
+        const r = await timed('ui ' + t, () => page.evaluate((t) => window.__studio.ui.show(t), t))
+        await page.waitForTimeout(350)
+        await oldGame(page, current)
+        report.ui.push({ id: t, ms: r.ms, error: r.error })
+      }
+      say(`ui: ${targets.length} targets`)
+    }
+    if (parts.includes('items')) {
+      await page.evaluate(() => window.__studio.ui.show('ws:animation')).catch(() => {})
+      current = 'animation'
+      const items = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item).filter((v, i, a) => v && a.indexOf(v) === i))
+      for (const id of items) {
+        const r = await timed('item ' + id, () => page.evaluate((id) => Promise.resolve(window.__studio.choose(id)), id))
+        await page.waitForTimeout(1200)
+        const l = await oldGame(page, current)
+        report.items.push({ id, ms: r.ms, error: r.error, hud: l?.hud ?? null })
+        // Leave the workshop (the Charakuru row) so the next item opens on the stage.
+        await page.evaluate(() => { const c = window.__studio.charakuru; if (c?.shown) return c.hide?.() }).catch(() => {})
+      }
+      say(`items: ${items.length} (${items.join(', ')})`)
+    }
+    await page.close()
+  }
+
+  // 3. Every command the palette offers without an argument, workspace by workspace, on a fresh page.
+  if (parts.includes('commands')) {
+    const { page } = await open('/')
+    const workspaces = (await page.evaluate(() => window.__studio.ui.list())).filter((t) => t.startsWith('ws:'))
+    const all = await page.evaluate(() => window.__studio.commands.list().map((c) => c.id))
+    const done = new Set()
+    const offered = new Set()
+    for (const ws of workspaces) {
+      current = ws.slice(3)
+      await page.evaluate((ws) => window.__studio.ui.show(ws), ws)
+      await page.waitForTimeout(500)
+      const rows = await page.evaluate(() => { window.__studio.palette.open(); const r = window.__studio.palette.find(''); window.__studio.palette.close(); return r })
+      for (const row of rows) {
+        if (row.id.includes('#') || row.id.startsWith('recent:')) continue
+        offered.add(row.id)
+        if (row.disabled || done.has(row.id)) continue
+        const why = SKIP.find(([re]) => re.test(row.id))?.[1]
+        if (why) { if (!report.commands.skipped.some((s) => s.id === row.id)) report.commands.skipped.push({ id: row.id, why }); continue }
+        done.add(row.id)
+        const r = await timed(`command ${row.id} (in ${ws})`, () => page.evaluate((id) => window.__studio.commands.run(id), row.id))
+        report.commands.ran.push({ id: row.id, ws, ms: r.ms, error: r.error })
+        await page.waitForTimeout(150)
+        await oldGame(page, current)
+        // Put back what a command may leave in front: the palette, a dialog; then back to this workspace.
+        await page.evaluate((ws) => {
+          if (window.__studio.palette.shown) window.__studio.palette.close()
+          for (const d of document.querySelectorAll('dialog[open]')) d.close()
+          return window.__studio.ui.show(ws)
+        }, ws).catch(() => {})
+      }
+    }
+    report.commands.disabled = all.filter((id) => !done.has(id) && !report.commands.skipped.some((s) => s.id === id))
+    say(`commands: ${all.length} registered, ${done.size} run, ${report.commands.skipped.length} skipped, ${report.commands.disabled.length} never offered without an argument or never enabled`)
+    for (const s of report.commands.skipped) say(`  skipped ${s.id}: ${s.why}`)
+    await page.close()
+  }
+
+  // 4. One picture of each workspace at 1366x768 and 1920x1080.
+  if (parts.includes('shots')) {
+    const { page } = await open('/')
+    const workspaces = (await page.evaluate(() => window.__studio.ui.list())).filter((t) => t.startsWith('ws:'))
+    for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(size)
+      await page.waitForTimeout(800)
+      for (const ws of workspaces) {
+        current = ws.slice(3)
+        await timed('shot ' + ws, () => page.evaluate((ws) => window.__studio.ui.show(ws), ws))
+        await page.waitForTimeout(1500)
+        const file = path.join(shotDir, `${ws.slice(3)}-${size.width}x${size.height}.png`)
+        await page.screenshot({ path: file })
+        report.shots.push(file)
+      }
+    }
+    say(`shots: ${report.shots.length} in ${shotDir}`)
+    await page.close()
+  }
+
+  // 5. The dev server once: the Studio, then Xưởng Charakuru (mounted only there, by tools/vite-vrm.ts).
+  if (parts.includes('dev')) {
+    const DEV = 14297
+    step = 'dev server'
+    const t0 = Date.now()
+    const dev = await createServer({ server: { host: '127.0.0.1', port: DEV, strictPort: true, hmr: false, watch: null }, logLevel: 'error' })
+    await dev.listen()
+    const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    watch(page)
+    const d = { url: `http://127.0.0.1:${DEV}/` }
+    try {
+      step = 'dev load /'
+      await page.goto(d.url, { waitUntil: 'commit', timeout: 180000 })
+      await page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true' && window.__studio, null, { timeout: 300000 })
+      await page.evaluate(() => window.__studio.ready)
+      d.readyS = (Date.now() - t0) / 1000
+      await page.waitForTimeout(1500)
+      await oldGame(page, 'animation')
+      const status = await page.evaluate(() => fetch('/__vrm/status').then((r) => r.json()).catch((e) => ({ error: String(e) })))
+      d.vrmStatus = status
+      const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
+      if (!(await row.count())) note('missing', 'no Xưởng Charakuru row in the tree on the dev server')
+      else {
+        const r = await timed('dev workshop', async () => {
+          await row.scrollIntoViewIfNeeded()
+          await row.click()
+          await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
+          await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
+        })
+        d.workshopMs = r.ms
+        await page.waitForTimeout(2500)
+        d.workshop = await page.evaluate(() => ({
+          home: !!document.querySelector('#studio .st-vrm-home, #studio .st-vrm-shelf'),
+          cards: document.querySelectorAll('#studio .st-vrm-card').length,
+          onboarding: !!document.querySelector('#studio .st-vrm-onboard, #studio [class*="onboard"]'),
+          text: (document.querySelector('#studio .st-vrm')?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 300),
+        }))
+        if (shotDir) await page.screenshot({ path: path.join(shotDir, 'dev-charakuru-1366x768.png') })
+      }
+    } catch (e) {
+      note('dev', 'dev server pass stopped: ' + (e instanceof Error ? e.message : String(e)).split('\n')[0])
+    } finally {
+      d.totalS = (Date.now() - t0) / 1000
+      report.dev = d
+      say('dev: ' + JSON.stringify(d).slice(0, 600))
+      await page.close().catch(() => {})
+      await dev.close()
+    }
+  }
+} catch (e) {
+  broke = (e instanceof Error ? e.stack || e.message : String(e)).split('\n').slice(0, 4).join('\n')
+  note('sweep', 'the sweep stopped: ' + broke)
+} finally {
+  await browser.close().catch(() => {})
+  await server.close().catch(() => {})
+  fs.rmSync(tmp, { recursive: true, force: true })
+}
+
+report.finished = new Date().toISOString()
+fs.mkdirSync(path.dirname(outFile), { recursive: true })
+fs.writeFileSync(outFile, JSON.stringify(report, null, 1) + '\n')
+const count = (k) => findings.filter((f) => f.kind === k).length
+const ERRORS = ['pageerror', 'console', 'http', 'hang', 'slow', 'threw', 'dialog', 'download', 'missing', 'dev', 'sweep']
+say(`findings: ${findings.length} (` + [...ERRORS, 'visual'].map((k) => `${k} ${count(k)}`).join(', ') + ')')
+// The same finding at many steps is printed once, with how many steps had it.
+const seen = new Map()
+for (const f of findings) { const k = f.kind + ' ' + f.text; const s = seen.get(k); if (s) s.n++; else seen.set(k, { f, n: 1 }) }
+for (const { f, n } of seen.values()) say(`  [${f.kind}] ${f.step}: ${f.text}${n > 1 ? ` (and at ${n - 1} more steps)` : ''}`)
+say(`report: ${outFile}`)
+const errors = findings.filter((f) => ERRORS.includes(f.kind)).length
+if (strict && errors) { say(`studio-sweep: ${errors} errors (strict)`); process.exit(1) }
+say(strict ? 'studio-sweep: OK' : `studio-sweep: recorded (${errors} errors, ${count('visual')} visual; record mode does not fail)`)
