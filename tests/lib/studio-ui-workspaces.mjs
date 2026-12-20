@@ -121,7 +121,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       const own = { tabs: [...W[id].inspector, ...W[id].dock].filter((t) => !common.has(t)), buttons: new Set(await buttons('#studio [data-ui="browser"]')) }
       for (const [where, list] of [['inspector', W[id].inspector], ['dock', W[id].dock]]) {
         for (const t of list.filter((t) => !common.has(t))) {
-          await ev((t) => window.__studio.ui.show('tab:' + t), t); await wait(250)
+          await ev((n) => window.__studio.ui.show(n), (where === 'dock' ? 'dock:' : 'tab:') + t); await wait(250)
           for (const b of await buttons(`#studio [data-ui="${where}"]`)) own.buttons.add(b)
         }
       }
