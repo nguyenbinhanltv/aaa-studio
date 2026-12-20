@@ -9,6 +9,7 @@ import { noise } from "./world";
 import { clipInfo, type Pose } from "./rin04/motion";
 export { clipInfo, type Pose, type ClipEvent } from "./rin04/motion";
 import { absentRin04 } from "./rin04/absent";
+import type { loadRin04 } from "./rin04/player";
 const V = T.Vector3,
   Q = T.Quaternion;
 export function travel(name: Pose, p: number) {
@@ -85,7 +86,7 @@ void main(){
   a=.62*fade*(1.-f*.6);
  }
  gl_FragColor=vec4(glow*keep*fade,a*keep);}`;
-function spirit(g: T.Object3D, scene: T.Scene) {
+function spirit(g: T.Object3D, scene: T.Object3D) {
   const uniforms = {
     tint: { value: new T.Color() },
     edge: { value: new T.Color() },
@@ -117,22 +118,43 @@ function spirit(g: T.Object3D, scene: T.Scene) {
   scene.add(g);
   return uniforms;
 }
+/** Studio v2 G9c: a stand-in for one of Rin's joints whose world matrix is always the one `of()` gives now: on a page
+ *  that opened without her, the fight's readers (the trail, the impact kit, the camera) keep one object while the joint
+ *  behind it changes from the stand-in's (src/rin04/absent.ts) to hers once she loads in the page. Only read (world
+ *  position, quaternion); nothing is parented to it. */
+class Follower extends T.Object3D {
+  constructor(private of: () => T.Object3D) {
+    super();
+    this.matrixAutoUpdate = false;
+  }
+  override updateWorldMatrix(updateParents: boolean) {
+    const o = this.of();
+    o.updateWorldMatrix(updateParents, false);
+    this.matrixWorld.copy(o.matrixWorld);
+  }
+  override updateMatrixWorld() {
+    this.updateWorldMatrix(true);
+  }
+}
+type Native = Omit<Awaited<ReturnType<typeof loadRin04>>, "vfx">;
 /** `withRin`: Rin is on stage. Her model and effects are a chunk of their own, which the game without her never asks for. */
 export async function actors(scene: T.Scene, withRin: boolean) {
-  const [native, droneFile] = await Promise.all([
+  const [first, droneFile] = await Promise.all([
     withRin ? import("./rin04/player").then((m) => m.loadRin04()) : absentRin04(),
     loader.loadAsync("/assets/dummy.glb"),
   ]);
-  const model = native.scene,
-    blade = native.relic,
-    drone = droneFile.scene;
+  // Studio v2 G9c: Rin may load in the page later (bringRin below): what is hers can change once.
+  let native: Native = first,
+    model = native.scene,
+    blade = native.relic;
+  const drone = droneFile.scene;
   const hero = new T.Group(),
     enemy = new T.Group();
   scene.add(hero, enemy);
   hero.add(model);
   enemy.add(drone);
   hero.add(native.effects);
-  const { flash: playerFlash, rim: playerRim } = native.tone;
+  let { flash: playerFlash, rim: playerRim } = native.tone;
   const { flash: hitFlash, flow: hands, rim: enemyRim, aura } = shade(drone);
   const hull: T.Mesh[] = [];
   drone.traverse((o) => o instanceof T.Mesh && hull.push(o));
@@ -156,9 +178,11 @@ export async function actors(scene: T.Scene, withRin: boolean) {
     still = new Q();
   contact(hero, 0.68, 0.47);
   const bone = (name: string) => native.anchors[name];
-  const hilt = bone("blade_hilt"),
-    tip = bone("blade_tip"),
-    chest = bone("Spine2");
+  // Without her at start-up, the joints the fight keeps are stand-ins that follow whichever of her is on stage.
+  const joint = (name: string) => (withRin ? bone(name) : new Follower(() => bone(name)));
+  const hilt = joint("blade_hilt"),
+    tip = joint("blade_tip"),
+    chest = joint("Spine2");
   const leftFoot = contact(hero, 0.234, 0.68),
     rightFoot = contact(hero, 0.234, 0.68);
   const liftSpring = new Spring(),
@@ -185,15 +209,17 @@ export async function actors(scene: T.Scene, withRin: boolean) {
     heroTint.set(color);
   }
   // ---- Afterimages ----------------------------------------------------------
-  const ghosts = Array.from({ length: 5 }, () => {
-    const g = clone(model),
-      uniforms = spirit(g, scene),
-      pairs: [T.Object3D, T.Object3D][] = [];
-    model.traverse((o) => {
-      if (o instanceof T.Bone) pairs.push([o, g.getObjectByName(o.name)!]);
+  const afterimages = (into: T.Object3D) =>
+    Array.from({ length: 5 }, () => {
+      const g = clone(model),
+        uniforms = spirit(g, into),
+        pairs: [T.Object3D, T.Object3D][] = [];
+      model.traverse((o) => {
+        if (o instanceof T.Bone) pairs.push([o, g.getObjectByName(o.name)!]);
+      });
+      return { g, uniforms, pairs, life: 0, max: 1 };
     });
-    return { g, uniforms, pairs, life: 0, max: 1 };
-  });
+  let ghosts = afterimages(scene);
   let ghostAt = 0;
   // Freeze Rin's exact current pose as a fading silhouette.
   function imprint(
@@ -306,16 +332,39 @@ export async function actors(scene: T.Scene, withRin: boolean) {
     rightFoot.position.set(origin.x, 0.019, origin.z);
     rightFoot.visible = origin.y < 0.21;
   }
+  /** Studio v2 G9c: Rin loaded in the page takes the stand-in's place (a page that opened without her): her model and
+   *  effects join the hero's group, hidden if the stand-in was, and her five afterimages are made again in `slot` (her
+   *  item slot, src/core/items.ts). The fight's joints follow her from their next read. */
+  async function bringRin(slot: T.Object3D, progress?: (share: number) => void) {
+    const next = await import("./rin04/player").then((m) => m.loadRin04(progress));
+    const shown = model.visible;
+    hero.remove(model, native.effects);
+    native = next;
+    model = next.scene;
+    blade = next.relic;
+    model.visible = shown;
+    hero.add(model, next.effects);
+    ({ flash: playerFlash, rim: playerRim } = next.tone);
+    for (const a of ghosts) a.g.removeFromParent();
+    ghosts = afterimages(slot);
+    return { native: next, afterimages: ghosts.map((a) => a.g) };
+  }
   /** Put the construct's stagger spring straight into (or out of) its slump. */
   function slump(on: boolean) {
     if (on && stun.x < 0.5) liftSpring.reset(liftSpring.x - 0.26);
     stun.reset(on ? 1 : 0);
   }
   return {
-    model,
+    get model() {
+      return model;
+    },
     fabricGroup,
-    blade,
-    clips: native.animations,
+    get blade() {
+      return blade;
+    },
+    get clips() {
+      return native.animations;
+    },
     hero,
     enemy,
     drone,
@@ -336,21 +385,24 @@ export async function actors(scene: T.Scene, withRin: boolean) {
       rimAmount = heroRim = 0;
     },
     /** The studio: show the playing clip's own pose from the next frame on (no blend left over). */
-    native,
-    snap: native.snap,
-    stride: native.stride,
-    blend: native.blend,
+    get native() {
+      return native;
+    },
+    snap: () => native.snap(),
+    stride: () => native.stride(),
+    blend: () => native.blend(),
     imprint,
+    bringRin,
 
     knock,
     hurt,
     warm,
-    height: native.height,
+    height: () => native.height(),
     puppet,
     slump,
     hilt,
     tip,
     chest,
-    head: bone("Head"),
+    head: joint("Head"),
   };
 }

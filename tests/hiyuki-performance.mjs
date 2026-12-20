@@ -7,9 +7,13 @@ import fs from 'node:fs'
 
 const clips=JSON.parse(gunzipSync(fs.readFileSync('src/studio/hiyuki-performance/acting.json.gz')))
 const names=clips.map(({clip})=>clip.name)
-assert.equal(names.length,12)
+assert.equal(names.length,18)
 const words=Object.fromEntries(clips.filter(c=>c.cue).map(({clip,cue})=>[clip.name,cue]))
-assert.equal(Object.keys(words).length,6)
+assert.equal(Object.keys(words).length,12)
+// The six allure lines (allure-bake.mjs) form their own group and come back to idle like the others.
+const allure=clips.filter(c=>c.clip.name.startsWith('allure_'))
+assert.equal(allure.length,6)
+for(const {group,cue,loop} of allure)assert.ok(group==='Quyến rũ'&&cue&&!loop)
 // The exit of each gesture must match its next anchor. q and -q encode the same rotation.
 for(const {clip,weights} of clips){
   const end=clip.name
@@ -129,6 +133,23 @@ try{
     check(saved===mouth(),'pause')
     hero.tick(.01,.5)
     check(lines.at(-1).offset>.06&&lines.at(-1).speed===1,'resume')
+    // Allure: the group lists six clips; the take starts on its cue, a rewind plays it again from the start,
+    // and a pause holds the mouth.
+    check(list.filter(c=>c.group==='Quyến rũ').length===6,'allure group')
+    {
+      const cue=words.allure_secret,before=lines.length
+      hero.play('allure_secret')
+      for(let i=0;i<Math.ceil((cue.start+.5)*60);i++)hero.tick(1/60,1)
+      check(lines.length===before+1&&Math.abs(lines.at(-1).duration-cue.duration)<.001,'allure cue')
+      hero.seek(0)
+      for(let i=0;i<Math.ceil((cue.start+.25)*60);i++)hero.tick(1/60,1)
+      check(lines.length===before+2&&lines.at(-1).offset<1/30,'allure rewind')
+      hero.tick(0,0)
+      const held=mouth()
+      await wait(65)
+      hero.tick(0,0)
+      check(held===mouth(),'allure pause')
+    }
     const count=lines.length
     hero.play('idle')
     check(w('relaxed_eye')>0&&mouth()===0,'reset')

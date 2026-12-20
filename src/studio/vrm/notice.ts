@@ -2,6 +2,7 @@
 // a bold title and a line below; and two-line tooltips, a bold name over a dimmer description, after 420 ms.
 // Texts keep the workshop's "Name · description" form: the first " · " splits them.
 import { h } from "../ui/dom";
+import { windowSize } from "../../core/view-size";
 import { toast as studioToast } from "../toast";
 import { ico, type Ico } from "./home";
 
@@ -76,9 +77,10 @@ export function bindTips(root: HTMLElement) {
     const p = tip.getBoundingClientRect();
     let x = r.left + r.width / 2 - p.width / 2;
     let y = r.bottom + 10;
-    if (y + p.height > innerHeight - 8) y = r.top - p.height - 10;
-    x = Math.max(8, Math.min(innerWidth - p.width - 8, x));
-    y = Math.max(8, Math.min(innerHeight - p.height - 8, y));
+    const win = windowSize();
+    if (y + p.height > win.height - 8) y = r.top - p.height - 10;
+    x = Math.max(8, Math.min(win.width - p.width - 8, x));
+    y = Math.max(8, Math.min(win.height - p.height - 8, y));
     Object.assign(tip.style, { left: x + "px", top: y + "px" });
   };
   const start = (target: Element | null) => {

@@ -2,7 +2,7 @@
 // The docked shell (src/studio/ui/shell.ts) as numbers:
 //   grid      at 1024x768, 1366x768, 1920x1080 and 2560x1080, as a first visit: the regions overlap by 0 px² and
 //             cover the window, their sizes are the default table's within 1 px, the viewport cell is 560x360 or
-//             more, the page does not scroll, no rail label is cut, and __studio.safe is the cell less 12 px; the
+//             more, the page does not scroll, no rail label is cut, and __studio.safe is the cell (L9; L4: less 12 px); the
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
 //   places    the five workspaces: the same number of .st-item, .st-clip and .st-fx in each, what the plan puts
@@ -85,8 +85,9 @@ function sound(label, g) {
   assert(vw >= MIN[0] && vh >= MIN[1], `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
   assert(!g.railScrolls && g.labels.length === 5 && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
-  const want = [vx + 12, vy + 12, vx + vw - 12, vy + vh - 12]
-  assert(g.safe.every((v, i) => Math.abs(v - want[i]) <= 1), `${label}: __studio.safe ${g.safe} is not the viewport less 12 px ${want}`)
+  // Studio v2 L9: the canvas is the viewport cell, and __studio.safe its box.
+  const want = [vx, vy, vx + vw, vy + vh]
+  assert(g.safe.every((v, i) => Math.abs(v - want[i]) <= 1), `${label}: __studio.safe ${g.safe} is not the viewport ${want}`)
   assert(g.vp.every((v, i) => Math.abs(v - g.boxes.viewport[i]) <= 1), `${label}: --vp-* ${g.vp} is not the viewport ${g.boxes.viewport}`)
   return { overlap, viewport: [vw, vh] }
 }
