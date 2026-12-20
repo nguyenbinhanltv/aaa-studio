@@ -3,6 +3,10 @@
   gap: var(--st-space-3);
   padding-bottom: var(--st-space-5);
 }
+/* A short browser (the dock open) scrolls the panel (src/studio/styles/shell.css) rather than squeezing its rows. */
+#studio .sh-panel.st-pp > * {
+  flex-shrink: 0;
+}
 #studio .st-pp-head {
   margin: var(--st-space-5) 0 0;
   font-size: var(--st-text-xs);
