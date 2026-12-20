@@ -349,28 +349,20 @@
   scrollbar-width: thin;
 }
 
-/* Studio v2 L9: from 2400 px the inspector is two columns wide (shell.ts) and the open tab flows in two columns, read
-   down the first and on in the second. The tab row stays on top; the inspector scrolls the two columns together. */
-#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs {
-  display: block;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tablist {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--st-surface-1);
-}
-#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tabpanel:not([hidden]) {
+/* Studio v2 L9: from 2400 px the inspector is two columns wide (shell.ts) and the open tab's panel flows in two
+   columns, read down the first and on in the second; the tab scrolls as before. A part with a few children (a row, a
+   field) stays whole; a longer one (a list) may go on in the next column between its items, which stay whole. */
+#studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel {
   display: block;
   columns: 2;
   column-gap: var(--st-space-6);
-  overflow: visible;
 }
-#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tabpanel > * {
-  break-inside: avoid;
+#studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel > * {
   margin-block-end: 4px;
+}
+#studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel > :not(:has(> :nth-child(4))),
+#studio[data-bp="ultra"] [data-ui="inspector"] .ui-tabpanel > section.sh-panel > * > * {
+  break-inside: avoid;
 }
 
 /* ---- Splitters (src/studio/ui/splitter.ts): an 8 px hit area over the edge between two regions ---- */
