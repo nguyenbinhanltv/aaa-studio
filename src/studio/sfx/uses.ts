@@ -48,7 +48,6 @@ const rows: [sound: string, who: string, move: string, file: string][] = [
   ["sfx_boss_cataclysm_slam", FOX, "Đập đất", "src/foxboss.ts"],
   ["sfx_ui_click_confirm", UI, "Bấm nút có tiếng", "src/core/audio-ui.ts"],
   ["sfx_ui_skill_ready", UI, "Kỹ năng hồi xong (HUD trận đấu)", "src/studio/arenas/legacy-game-arena/hud/hud.ts"],
-  ["sfx_cutscene_whoosh", "Cutscene", "Mở và đóng cutscene của boss", "src/boss.ts"],
   ["step", QING, "Bước chân theo clip", "src/team.ts"],
 ];
 
