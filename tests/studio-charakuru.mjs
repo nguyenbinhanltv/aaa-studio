@@ -111,15 +111,10 @@ try {
       title: [...document.querySelectorAll('#studio .st-title > :not(i)')].map((n) => n.textContent),
       parts: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-column > [data-part]')].filter(shown).map((n) => n.dataset.part),
       panel: [...document.querySelectorAll('#studio .st-ck-panel button')].filter(shown).map((b) => b.dataset.cmd),
-      // The top bar stays on top of the workshop: #mute can still be pressed.
-      mute: (() => {
-        const m = document.getElementById('mute'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-        return !!at && (at === m || m.contains(at))
-      })(),
     }
   })
   say('frame', frame)
-  assert.deepEqual(frame, { ws: 'charakuru', title: ['Xưởng Charakuru', 'Charakuru', 'Avatar VRM'], parts: ['charakuru'], panel: ['vrm.create', 'vrm.folder', 'vrm.close'], mute: true })
+  assert.deepEqual(frame, { ws: 'charakuru', title: ['Xưởng Charakuru', 'Charakuru', 'Avatar VRM'], parts: ['charakuru'], panel: ['vrm.create', 'vrm.folder', 'vrm.close'] })
   await page.waitForSelector('#studio .st-vrm-card', { timeout: 20000 })
   const opened = await page.evaluate(() => ({
     shown: window.__studio.charakuru.shown,
@@ -146,6 +141,12 @@ try {
   }
   assert.equal(kitSettings.agent, 'codex')
   assert.equal(kitSettings.onboardedVersion, '2.0.0')
+  // With no dialog up, the top bar is on top of the workshop: #mute can still be pressed.
+  const muteOnTop = await page.evaluate(() => {
+    const m = document.getElementById('mute'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+    return !!at && (at === m || m.contains(at))
+  })
+  assert.equal(muteOnTop, true, 'the workshop covers #mute')
 
   // C9: the workshop opens on the home screen (stand and shelf); a double-click opens the character.
   assert.equal(await page.evaluate(() => document.querySelector('#studio .st-vrm-body').classList.contains('home')), true, 'not on the home screen')
