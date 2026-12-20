@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Vesper · Resonance Training</title>
+    <title>Vesper Studio</title>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
     <!-- cleanup-load: start every start-up model download at once (src/boot.ts awaits them in order) -->
@@ -77,12 +77,34 @@
       </div>
       <div id="abilities"></div>
     </div>
+    <!-- Studio v3 B1: the Studio's frame, painted before any script (src/studio/boot-screen.css, in the first style
+         sheet). src/studio/boot-screen.ts runs its steps and its error screen, then hands over to the shell. The rail
+         is left empty: the shell fills it with its workspaces. -->
+    <div id="studio" class="st-boot" data-boot="gpu">
+      <header class="bt-top"><i class="bt-mark"></i><b>Vesper Studio</b><span>Đang mở…</span></header>
+      <div class="bt-rail" aria-hidden="true"></div>
+      <div class="bt-side" aria-hidden="true"></div>
+      <main class="bt-view">
+        <div class="bt-card" role="status" aria-live="polite">
+          <b class="bt-head">Đang mở Studio</b>
+          <ol class="bt-steps">
+            <li data-step="gpu" data-state="now">Khởi tạo đồ họa</li>
+            <li data-step="cast">Tải nhân vật</li>
+            <li data-step="stage">Dựng sân</li>
+            <li data-step="warm">Làm nóng shader</li>
+            <li data-step="studio">Mở Studio</li>
+          </ol>
+        </div>
+      </main>
+      <div class="bt-insp" aria-hidden="true"></div>
+      <div class="bt-trans" aria-hidden="true"></div>
+      <div class="bt-status" aria-hidden="true"></div>
+    </div>
     <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (src/core/audio-ui.ts). -->
     <aside>
       <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
       ><button id="help" aria-label="Controls">?</button>
     </aside>
-    <div id="loading">V E S P E R &nbsp; / &nbsp; Synchronizing…</div>
     <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

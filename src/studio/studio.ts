@@ -188,7 +188,6 @@ const STRIKES: Clip[] = [
 export function mount(host: StudioHost) {
   const root = document.documentElement;
   root.classList.add("studio-shell");
-  document.title = "Vesper · Studio";
   const ITEMS=ALL;
   const headAt = new T.Vector3();
   let item = ITEMS[0];
@@ -1049,6 +1048,7 @@ export function mount(host: StudioHost) {
   function sync() {
     titleName.textContent = item.name;
     titleSub.textContent = item.sub;
+    document.title = `Vesper Studio · ${item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(item.id);
     for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
     pressed(spin, cam.spin);
