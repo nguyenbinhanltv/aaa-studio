@@ -34,7 +34,8 @@ export interface Workspace {
 
 /** The workspaces, in the rail's order (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
 export const WORKSPACES: readonly Workspace[] = [
-  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: ["character", "boss", "weapon", "local"] },
+  // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
+  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
   // The workshop (W3) moves here from its tree row; on the dev server the row stays, in this workspace only.
   { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: CHARAKURU_ROW ? ["tree", "charakuru"] : ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: ["tool"] },
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["tree", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },

@@ -134,8 +134,17 @@ export function studioShell(o: {
   }
 
   // Inspector and dock: one tab row each; a workspace shows some of the tabs and remembers which one it had.
-  function tabbed(panel: "inspector" | "dock", label: string, list: ShellTab[]) {
+  function tabbed(panel: "inspector" | "dock", label: string, given: ShellTab[]) {
     const kind = panel === "inspector" ? "tab" : "dock";
+    // Studio v3 W2: a tab a workspace's contract names and the caller did not give is made here, right after the tab
+    // before it in that contract (first in the row if it has none), so the row keeps the contract's order.
+    const list = [...given];
+    for (const w of WORKSPACES)
+      w[panel].forEach((id, i) => {
+        if (list.some((x) => x.id === id)) return;
+        const at = i ? list.findIndex((x) => x.id === w[panel][i - 1]) : -1;
+        list.splice(at + 1, 0, { id });
+      });
     // sh-panel: the class the panels' content is styled under (src/studio/studio.css).
     const panes = new Map(list.map((t) => [t.id, h("section", { class: "sh-panel", data: { pane: t.id } })]));
     const picked: Partial<Record<WorkspaceId, string>> = {};
