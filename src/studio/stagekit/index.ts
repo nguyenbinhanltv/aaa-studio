@@ -9,6 +9,9 @@
 // Environment: the stage lights with the probe the scene has when the stage is built (src/world.ts bakes it once), and
 // puts back whatever another arena set when it leaves. A neutral probe of its own would change how every character
 // looks; that is a separate decision, not part of N1.
+//
+// A renderer of its own (the VRM workshop, the VFX library's reference room) has none of the main view's post chain:
+// ./look.ts gives it the same stage with that chain drawn in (Studio v3 N3).
 import * as T from "three";
 import "./stage.css";
 import type { Arena, Ground } from "../arenas";
@@ -18,6 +21,7 @@ import { turntable } from "./turntable";
 import { BACKDROP, FLOOR, MODE_LABEL, STAGE_LIGHTS, TURNTABLE, type StageMode } from "./palette";
 
 export type { StageMode } from "./palette";
+export { ownStage } from "./look";
 
 export interface StageKit extends Arena {
   readonly mode: StageMode;
