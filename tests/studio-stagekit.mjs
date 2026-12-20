@@ -1,0 +1,286 @@
+// Studio v3 N1: the shared stage (src/studio/stagekit/), on a build, headless and muted, 1366 x 768.
+//   node tests/studio-stagekit.mjs <buildDir>       (or DIST=<buildDir>); numbers and pictures go to <buildDir>/stagekit/
+//   RECORD=1                                         records without failing (for the build before N1)
+//
+// 1. The stage tokens of src/studio/styles/tokens.css (--st-stage-*) equal the kit's palette (src/studio/stagekit/palette.ts).
+// 2. Every item of the tree but the cutscenes (each is its own staged scene, the old arena), on a page that loaded it:
+//    the arena is the stage, none of the old arena's objects shows, a weapon stands on the turntable, and the four
+//    corners of the viewport cell (the median of a 12 x 12 patch, 8 px in) are within 2 levels a channel of Rin's.
+//    The GPU here does not draw twice alike, so pictures are compared with a tolerance, never by hash.
+// 3. Shader programs: from the page's start, two passes through the items link none for the items whose models are in
+//    the page from the start. A VRM character (HIYUKI, Tuyết Ly) loads her file on her first show and is reported only:
+//    Tuyết Ly links 2 more on her second show on main before N1 too (her own clips, not the stage).
+// 4. Xích Kiếm has no cliff behind it, however it is reached: on its own link, after the Phòng tập's old arena, after a
+//    cutscene, and from a link that asks for the old arena (arena=arena) outside the Phòng tập. Each time: the stage,
+//    no object of the old arena shown, and the backdrop beside it as plain as the stage: in the left and right thirds of
+//    the viewport cell, the rows above the floor (row median brighter than 60), the share of pixels more than 12 levels
+//    off their row's median is under 3 % (0.05 % on the stage; 81 % with the old arena's cliff behind it before N1).
+// 5. Sáng and Tối: the Cảnh layer outside the Phòng tập has the two mode buttons, Bloom, Độ nét and Giảm chớp and no
+//    arena row; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
+//    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildDir, launch, show } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-stagekit.mjs <buildDir>', true)
+if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
+const RECORD = !!process.env.RECORD
+const shots = path.join(outDir, 'stagekit')
+fs.mkdirSync(shots, { recursive: true })
+process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14281, strictPort: true } })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+const failures = []
+const report = { record: RECORD }
+const check = (ok, msg) => { if (!ok) { failures.push(msg); console.log('  FAIL ' + msg) } }
+const say = (...a) => console.log(' ', ...a)
+
+async function open(query = '') {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(query + ' ' + e.message))
+  await page.goto(base + 'studio' + query)
+  await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
+  await page.waitForTimeout(800)
+  return page
+}
+
+// Pictures are decoded in a page of their own.
+const decoder = await browser.newPage()
+async function decode(png) {
+  return decoder.evaluate(async (b64) => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + b64
+    await img.decode()
+    const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')
+    g.drawImage(img, 0, 0)
+    return { w: img.width, h: img.height, data: Array.from(g.getImageData(0, 0, img.width, img.height).data) }
+  }, png.toString('base64'))
+}
+/** The canvas alone (the Studio's panels and the fight's HUD hidden), and the viewport cell. */
+async function frame(page, name) {
+  const cell = await page.evaluate(() => { const r = window.__studio.ui.viewport(); return [r.x, r.y, r.width, r.height].map(Math.round) })
+  await page.evaluate(() => { for (const id of ['studio', 'hud']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden' } })
+  await page.waitForTimeout(120)
+  const png = await page.screenshot()
+  await page.evaluate(() => { for (const id of ['studio', 'hud']) { const e = document.getElementById(id); if (e) e.style.visibility = '' } })
+  if (name) fs.writeFileSync(path.join(shots, name + '.png'), png)
+  return { img: await decode(png), cell }
+}
+const median = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1] }
+function patch({ img }, x0, y0, n = 12) {
+  const ch = [[], [], []]
+  for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { const i = (y * img.w + x) * 4; for (let c = 0; c < 3; c++) ch[c].push(img.data[i + c]) }
+  return ch.map(median)
+}
+/** The four corners of the viewport cell: top left, top right, bottom left, bottom right. */
+function corners(f) {
+  const [x, y, w, h] = f.cell, n = 12, m = 8
+  return [[x + m, y + m], [x + w - m - n, y + m], [x + m, y + h - m - n], [x + w - m - n, y + h - m - n]].map(([a, b]) => patch(f, a, b, n))
+}
+const apart = (a, b) => Math.max(...a.flatMap((c, i) => c.map((v, j) => Math.abs(v - b[i][j]))))
+/** The backdrop beside the subject (the viewport cell's left and right thirds, rows above the floor): the share of
+ *  pixels more than 12 levels off their row's median. The cyclorama is a smooth vertical sweep, so on the stage it is 0. */
+function busy({ img, cell }) {
+  const [x, y, w, h] = cell
+  let off = 0, all = 0
+  for (let r = y + 4; r < y + h - 4; r += 2) {
+    const cols = []
+    for (let c = x + 4; c < x + w - 4; c += 2) if (c < x + w / 3 || c > x + (2 * w) / 3) cols.push(c)
+    const px = cols.map((c) => { const i = (r * img.w + c) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]] })
+    const med = [0, 1, 2].map((k) => median(px.map((p) => p[k])))
+    if (Math.max(...med) < 60) continue
+    for (const p of px) { all++; if (Math.max(...p.map((v, k) => Math.abs(v - med[k]))) > 12) off++ }
+  }
+  return +(off / Math.max(1, all)).toFixed(4)
+}
+const hasStage = (page) => page.evaluate(() => typeof window.__studio.stage === 'function')
+const stageNow = (page) => page.evaluate(() => (typeof window.__studio.stage === 'function' ? window.__studio.stage() : { arena: window.__studio.arena().id }))
+const programs = (page) => page.evaluate(() => window.__studio.arena().programs)
+const pick = async (page, id, ms) => {
+  const ok = await page.evaluate((i) => window.__studio.choose(i).then(() => true, () => false), id)
+  await page.waitForTimeout(ms ?? (/^(hiyuki|xueli)$/.test(id) ? 4000 : id.startsWith('w:') ? 1400 : 1600))
+  return ok
+}
+
+try {
+  // ---- 1. tokens ----
+  let page = await open()
+  const kitOn = await hasStage(page)
+  if (kitOn) {
+    const t = await page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue('--st-stage-' + n).trim().toLowerCase()
+      const p = window.__studio.stage().palette
+      const pairs = []
+      for (const m of ['light', 'dark']) for (const k of ['top', 'mid', 'bottom']) pairs.push([`${m}-${k}`, v(`${m}-${k}`), p.backdrop[m][k]])
+      pairs.push(['floor', v('floor'), p.floor.colour], ['grid', v('grid'), p.floor.line], ['turntable', v('turntable'), p.turntable.colour])
+      return pairs
+    })
+    report.tokens = t
+    for (const [n, css, ts] of t) check(css === ts.toLowerCase(), `token --st-stage-${n} ${css} is not the palette's ${ts}`)
+  }
+
+  // ---- 2 and 3. every item: the same backdrop, no new program ----
+  const tree = await page.evaluate(() => [...document.querySelectorAll('#studio .st-item[data-item]')].map((b) => b.dataset.item))
+  const items = tree.filter((id) => !id.startsWith('s:') && !id.startsWith('local:') && !id.startsWith('skill:'))
+  report.items = {}
+  const p0 = await programs(page)
+  const lazy = new Set(['hiyuki', 'xueli'])
+  const elsewhere = []
+  let ref = null
+  for (const pass of [1, 2]) {
+    for (const id of items) {
+      const before = await programs(page)
+      if (!(await page.evaluate((i) => window.__studio.loaded(i), id))) { if (pass === 1) elsewhere.push(id); continue }
+      await pick(page, id)
+      const linked = (await programs(page)) - before
+      const r = (report.items[id] ??= {})
+      r['linked' + pass] = linked
+      if (pass === 1) {
+        const f = await frame(page, 'item-' + id.replace(':', '-'))
+        const s = await stageNow(page)
+        r.corners = corners(f)
+        r.stage = { arena: s.arena, legacy: s.legacy, turntable: s.turntable, at: s.at }
+        ref ??= r.corners
+        r.apart = apart(r.corners, ref)
+        check(s.arena === 'neutral-grid', `${id} does not open on the shared stage: ${s.arena}`)
+        check(!s.legacy, `${id}: ${s.legacy} objects of the old arena show`)
+        if (id.startsWith('w:')) check(s.turntable === true, `${id} does not stand on the turntable`)
+        check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from Rin's ${JSON.stringify(r.corners)} vs ${JSON.stringify(ref)}`)
+        if (!lazy.has(id)) check(linked === 0, `${id}: ${linked} shader programs linked on its first show`)
+      } else if (!lazy.has(id)) check(linked === 0, `${id}: ${linked} shader programs linked on its second show`)
+      say(`pass ${pass} ${id}: linked ${linked}` + (pass === 1 ? `, corners ${r.apart} from Rin's, ${JSON.stringify(r.stage)}` : ''))
+    }
+  }
+  report.programs = { start: p0, end: await programs(page) }
+  await page.close()
+  // Items another page loads (Studio v2 G9b: Suhsin's three): on their own page, against the same corners.
+  for (const id of elsewhere) {
+    const pg = await open('?item=' + encodeURIComponent(id))
+    await pg.waitForTimeout(1600)
+    const p1 = await programs(pg)
+    const f = await frame(pg, 'item-' + id)
+    const s = await stageNow(pg)
+    const r = (report.items[id] = { page: '?item=' + id, corners: corners(f), stage: { arena: s.arena, legacy: s.legacy } })
+    r.apart = apart(r.corners, ref)
+    // Then away and back on the same page: nothing new.
+    await pick(pg, 'rin')
+    await pick(pg, id)
+    r.linked2 = (await programs(pg)) - p1
+    check(s.arena === 'neutral-grid', `${id} does not open on the shared stage: ${s.arena}`)
+    check(!s.legacy, `${id}: ${s.legacy} objects of the old arena show`)
+    check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from Rin's`)
+    check(r.linked2 === 0, `${id}: ${r.linked2} shader programs linked on its second show`)
+    say(`${id} (own page): corners ${r.apart} from Rin's, linked on the second show ${r.linked2}`)
+    await pg.close()
+  }
+
+  // ---- 4. Xích Kiếm: no cliff ----
+  report.eclipse = {}
+  const cliff = async (pg, how) => {
+    const f = await frame(pg, 'eclipse-' + how)
+    const s = await stageNow(pg)
+    const r = (report.eclipse[how] = { arena: s.arena, legacy: s.legacy, busy: busy(f), corners: apart(corners(f), ref) })
+    check(s.arena === 'neutral-grid' && !s.legacy, `Xích Kiếm ${how}: arena ${s.arena}, ${s.legacy} objects of the old arena`)
+    check(r.busy < 0.03, `Xích Kiếm ${how}: the sides are busy (${r.busy}), something stands behind it`)
+    say(`Xích Kiếm ${how}: ${JSON.stringify(r)}`)
+  }
+  page = await open('?item=w:eclipse')
+  await page.waitForTimeout(800)
+  await cliff(page, 'link')
+  await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena'))
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.__studio.commands.run('arena.legacy'))
+  await page.waitForTimeout(600)
+  report.eclipse.practiceArena = (await stageNow(page)).arena
+  await page.evaluate(() => window.__studio.commands.run('ws.show', 'character'))
+  await pick(page, 'rin')
+  await pick(page, 'w:eclipse')
+  await cliff(page, 'after-practice')
+  await pick(page, 's:intro', 1200)
+  report.eclipse.cutscene = (await stageNow(page)).arena
+  await pick(page, 'w:eclipse')
+  await cliff(page, 'after-cutscene')
+  await page.close()
+  page = await open('?ws=character&item=w:eclipse&arena=arena')
+  await page.waitForTimeout(800)
+  await cliff(page, 'link-arena')
+  await page.close()
+
+  // ---- 5. Sáng and Tối, per workspace; test backdrops only in the Phòng tập ----
+  if (kitOn) {
+    page = await open()
+    const r = (report.modes = {})
+    const p1 = await programs(page)
+    await show(page, 'Cảnh')
+    await page.waitForTimeout(300)
+    const seen = (sel) => page.evaluate((s) => !!document.querySelector(s)?.checkVisibility(), sel)
+    r.layer = {}
+    for (const sel of ['#studio [data-ground="light"]', '#studio [data-ground="dark"]', '#studio #mapBloom', '#studio #mapQuality', '#studio #reduceFlash', '#studio .st-backdrop']) r.layer[sel] = await seen(sel)
+    check(r.layer['#studio [data-ground="light"]'] && r.layer['#studio [data-ground="dark"]'], 'no Sáng / Tối buttons in Cảnh')
+    check(r.layer['#studio #mapBloom'] && r.layer['#studio #mapQuality'] && r.layer['#studio #reduceFlash'], 'Bloom, Độ nét or Giảm chớp missing from Cảnh')
+    check(!r.layer['#studio .st-backdrop'], 'the arena row shows outside the Phòng tập')
+    const light = corners(await frame(page))
+    await page.click('#studio [data-ground="dark"]')
+    await page.waitForTimeout(500)
+    const darkFrame = await frame(page, 'mode-dark')
+    const dark = corners(darkFrame)
+    r.light = light
+    r.dark = dark
+    r.key = (await page.evaluate(() => window.__studio.arena().key))
+    r.pressed = await page.evaluate(() => document.querySelector('#studio [data-ground="dark"]').getAttribute('aria-pressed'))
+    check(r.key === 'neutral-grid:dark' && r.pressed === 'true', 'the Tối button: ' + r.key + ' ' + r.pressed)
+    check(Math.max(...dark[0], ...dark[1]) < 40, 'Tối is not near black at the top corners: ' + JSON.stringify(dark))
+    check(Math.min(...light[0], ...light[1]) > 100, 'Sáng is not a light grey at the top corners: ' + JSON.stringify(light))
+    // The floor is the same in both modes.
+    check(apart(dark.slice(2), light.slice(2)) <= 2, 'the floor changed with the mode: ' + JSON.stringify([light.slice(2), dark.slice(2)]))
+    r.linked = (await programs(page)) - p1
+    check(r.linked === 0, `Tối linked ${r.linked} shader programs`)
+    // Per workspace.
+    const ws = async (id) => { await page.evaluate((i) => window.__studio.commands.run('ws.show', i), id); await page.waitForTimeout(400); return page.evaluate(() => window.__studio.arena().key) }
+    r.workspaces = { vfx: await ws('vfx'), library: await ws('library'), animation: await ws('animation') }
+    check(r.workspaces.vfx === 'studio' && r.workspaces.library === 'neutral-grid:dark' && r.workspaces.animation === 'neutral-grid:dark', 'the modes per workspace: ' + JSON.stringify(r.workspaces))
+    await page.reload()
+    await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+    await page.evaluate(() => window.__studio.ready)
+    await page.waitForTimeout(800)
+    r.reloaded = await page.evaluate(() => window.__studio.arena().key)
+    check(r.reloaded === 'neutral-grid:dark', 'the mode is not kept over a reload: ' + r.reloaded)
+    // A test backdrop: refused outside the Phòng tập, chosen in it, gone on leaving.
+    await page.evaluate(() => window.__studio.commands.run('arena.ink'))
+    await page.waitForTimeout(300)
+    r.inkOutside = (await stageNow(page)).arena
+    check(r.inkOutside === 'neutral-grid', 'a test backdrop was chosen outside the Phòng tập')
+    await ws('arena')
+    r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:scene').then(() => !!document.querySelector('#studio .st-backdrop')?.checkVisibility()) })
+    await page.evaluate(() => window.__studio.commands.run('arena.ink'))
+    await page.waitForTimeout(400)
+    r.inkInside = (await stageNow(page)).arena
+    r.backFromPractice = await ws('character')
+    check(r.rowInPractice && r.inkInside === 'ink-wash-stage', 'the Phòng tập does not choose its backdrop: ' + JSON.stringify([r.rowInPractice, r.inkInside]))
+    check(r.backFromPractice === 'studio', 'leaving the Phòng tập leaves its backdrop: ' + r.backFromPractice)
+    r.backToPractice = await ws('arena')
+    check(r.backToPractice === 'ink-wash-stage', 'the Phòng tập forgot its backdrop: ' + r.backToPractice)
+    say('modes', JSON.stringify(r))
+    await page.close()
+  }
+} finally {
+  report.errors = errors
+  report.failures = failures
+  fs.writeFileSync(path.join(shots, 'stagekit.json'), JSON.stringify(report, null, 1))
+  await browser.close()
+  await server.close()
+}
+for (const e of errors) console.log('  page error: ' + e)
+console.log(`studio-stagekit: ${failures.length} failures, ${errors.length} page errors -> ${path.join(shots, 'stagekit.json')}`)
+if (!RECORD) {
+  assert.equal(errors.length, 0, 'page errors')
+  assert.equal(failures.length, 0, failures.join('\n'))
+}

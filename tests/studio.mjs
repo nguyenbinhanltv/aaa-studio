@@ -444,6 +444,10 @@ try {
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English in Cảnh')
+  // Studio v3 N1: the arena row is the Phòng tập's; elsewhere Bloom, Độ nét, Giảm chớp and the stage's Sáng / Tối.
+  assert(!(await seen(page, '#studio .st-backdrop')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
+  await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena')); await wait(300)
+  await page.evaluate(() => window.__studio.ui.show('panel:scene')); await wait(300)
   await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
   assert(await seen(page, '#abilities'), 'no fight HUD in the old arena'); await shot(page, 'arena')
   assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')
