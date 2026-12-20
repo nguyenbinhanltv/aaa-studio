@@ -4,9 +4,6 @@ export const palettes = [
   { name: "Spectro", core: "#ff9116", edge: "#ffe86b", light: "#fff9cc" },
 ];
 export const jade={name:"Aero",core:"#24edba",edge:"#a6ffed",light:"#f5ffff"}
-let selected=palettes[0], mode=0
-export function attune(n:number){mode=n;theme=n===1?jade:selected}
+// Studio v3 W7: the three palettes were Rin's (R0); "Bảng màu" (C) went, so the first stays until Qingxiao attunes.
+export function attune(n:number){theme=n===1?jade:palettes[0]}
 export let theme = palettes[0];
-export function cycle() {
-  selected=palettes[(palettes.indexOf(selected)+1)%palettes.length];attune(mode)
-}

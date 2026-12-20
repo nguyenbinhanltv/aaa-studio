@@ -1,6 +1,6 @@
 // Studio v2 G8: the page's few shared DOM calls, out of src/ui.ts unchanged. Nothing here touches the page when the
 // module loads: `$` looks an element up by id, notice() writes the fight's one-line message (the HUD fades it on its
-// own clock, reading `note.left`), colors() puts the palette on the HUD and its button.
+// own clock, reading `note.left`), colors() puts the palette on the HUD.
 // Studio v3 B3: the fight's HUD and the old panel are built in code (src/studio/arenas/legacy-game-arena/hud/page.ts)
 // and are in the page only where the fight shows (?qa, the Phòng tập). adopt() keeps their elements here, so `$` and
 // byId() find them whether they are in the page or not.
@@ -24,6 +24,5 @@ export function notice(s: string) {
 }
 
 export function colors() {
-  $("theme").querySelector("span")!.textContent = theme.name;
   $("hud").style.setProperty("--accent", theme.core);
 }

@@ -14,7 +14,6 @@ const MARKUP = `
 <section id="panel">
   <button id="test"><kbd>T</kbd>Combat Test<i></i></button
   ><button id="reset"><kbd>X</kbd>Reset Fight</button>
-  <button id="theme"><kbd>C</kbd><span>Havoc</span><b>◇</b></button>
   <div class="chips" id="bossPick" aria-label="Boss">
     <button data-boss="tacet" class="on">Boss: Tacet Construct</button
     ><button data-boss="fox">Fox Incarnate</button>

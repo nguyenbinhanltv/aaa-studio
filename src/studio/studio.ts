@@ -51,7 +51,9 @@ import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
 import { hudOnPage } from "./arenas/legacy-game-arena/hud/page";
+import { OPPONENTS, isOpponent, practicePanel, type Opponent } from "./arenas/practice-panel";
 import { byId } from "../core/dom";
+import { theme } from "../theme";
 import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
@@ -343,10 +345,11 @@ export function mount(host: StudioHost) {
       { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
       { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
       { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
+      // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts); the Phòng tập's first tab (Studio v3 W7).
+      { id: "Kiểm thử" },
       { id: "Ghi chú" },
       { id: "Tham khảo" },
       { id: "Soi clip" },
-      { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
@@ -482,8 +485,8 @@ export function mount(host: StudioHost) {
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the transport row, the second from the top bar.
   const scene = paneOf("Cảnh");
   // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3. Their commands: arena.neutral, arena.ink, arena.legacy.
-  // Studio v3 N1: the row shows in the Phòng tập only (src/studio/arenas/index.css); everywhere the shared stage's two
-  // modes, Sáng and Tối (command arena.ground), remembered per workspace.
+  // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
+  // arena.ground), remembered per workspace. Studio v3 W7: the arena row is in the Phòng tập's browser (below).
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
@@ -496,26 +499,51 @@ export function mount(host: StudioHost) {
     modeButtons.set(m, b);
     stageMode.append(b);
   }
-  scene.append(stageMode, backdrop);
+  scene.append(stageMode);
   const look = h("div", { class: "chips" });
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
   // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too: its row, without the old panel's fold.
   const flashRow = byId("reduceFlash")?.parentElement;
   if (flashRow) scene.append(flashRow);
-  // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
-  // need the arena: they live here.
-  const fight = h("div", { class: "st-fight" });
-  move(fight, ["test", "reset", "theme", "bossPick", "foxDebug"]);
-  // Studio v2 G5: the Phòng tập on this page (src/studio/arenas/legacy-game-arena/fight/practice.ts).
-  const practiceButton = button({ variant: "bare", cmd: "practice.enter", attrs: { data: { act: "practice" }, title: "Điều khiển trực tiếp: bàn phím và chuột cho trận đấu, Esc để trả lại" } }, "Phòng tập");
-  scene.append(practiceButton, fight);
+  // ---- Studio v3 W7: the Phòng tập's browser (src/studio/arenas/practice-panel.ts) ----------------------------------
+  // The Cảnh layer is the stage's only (Sáng / Tối, Bloom, Độ nét, Giảm chớp): the fight's buttons (Cho boss đánh, Đặt
+  // lại trận đấu; fight/frame.ts wires them), the way in, the opponent and the arena row are the Phòng tập's. The old
+  // boss chips (#bossPick) and Suhsin's empty render row (#foxDebug) stay with the old panel (?qa); "Bảng màu" (#theme)
+  // is gone: since R0 Qingxiao keeps her own palette whatever it picked (src/theme.ts attune).
+  const fightButtons = h("div");
+  move(fightButtons, ["test", "reset"]);
+  /** The opponent the fight faces when the Phòng tập takes the controls (command practice.opponent). */
+  const against = signal<Opponent>("dummy");
+  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud), kept per browser. */
+  const HUD_KEY = "vesper_studio_practice_v1";
+  const hudShown = signal(((): boolean => {
+    try {
+      return JSON.parse(localStorage.getItem(HUD_KEY) ?? "{}").hud !== false;
+    } catch {
+      return true;
+    }
+  })());
+  const fighterItem = ITEMS.find((i) => i.id === "qing")!;
+  sh.section(
+    practicePanel({
+      fighter: fighterItem,
+      onStage,
+      opponent: against,
+      hud: hudShown,
+      shown: computed(() => sh.ws() === "arena"),
+      fox: () => host.items.fox,
+      backdrop,
+      fight: [...fightButtons.children] as HTMLElement[],
+    }).root,
+    "practice",
+  );
   const audio = paneOf("Âm thanh");
   move(audio, ["audioMix"]);
-  // Studio v3 B3: what the Studio did not take of the old panel (Qingxiao's kit, an empty Display fold) goes; the fight's
-  // HUD is in the page only in the Phòng tập, and the fight's buttons above show only there (studio.css).
+  // Studio v3 B3: what the Studio did not take of the old panel (Qingxiao's kit, an empty Display fold, the old boss
+  // chips) goes; the fight's HUD is in the page only in the Phòng tập, and there only with "HUD trận đấu" on (W7).
   byId("panel")?.remove();
-  effect(() => hudOnPage(sh.ws() === "arena"));
+  effect(() => hudOnPage(sh.ws() === "arena" && hudShown()));
   const notePane = sh.tabs.inspector.pane("Ghi chú");
   // A video of the original beside the stage or over it, on the clip's frame (plan C1).
   const refPane = sh.tabs.inspector.pane("Tham khảo");
@@ -613,7 +641,7 @@ export function mount(host: StudioHost) {
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
-  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân thử, Bloom, Giảm chớp, trận đấu", data: { tab: "Cảnh" } } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
+  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp", data: { tab: "Cảnh" } } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
   sh.transport.append(tbar, sceneButton);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row).
   sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
@@ -724,30 +752,12 @@ export function mount(host: StudioHost) {
   });
   document.body.append(shell);
   sh.layout();
-  // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
+  // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
-  // The palette by name: an undo presses "Bảng màu" until the name it had comes back (at most once round).
-  const paletteName = () => document.querySelector("#theme span")?.textContent ?? "";
-  const paletteTo = (name: string) => {
-    for (let i = 0; i < 8 && paletteName() !== name; i++) press("theme");
-  };
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
-    {
-      id: "palette.next",
-      title: "Bảng màu kế",
-      group: "Cảnh",
-      keys: ["C"],
-      scope: ["global", "captured"],
-      run() {
-        const was = paletteName();
-        press("theme");
-        const now = paletteName();
-        if (now !== was) history.push({ label: `Bảng màu ${now}`, undo: () => paletteTo(was), redo: () => paletteTo(now) });
-      },
-    },
     // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
     {
       id: "history.undo",
@@ -1412,7 +1422,7 @@ export function mount(host: StudioHost) {
           fps: c.t !== undefined ? fps : undefined,
           speed: tl?.speed ?? (frozenAt || host.rate()),
           backdrop: stage.key,
-          palette: document.querySelector("#theme span")?.textContent ?? "",
+          palette: theme.name,
           camera: cam.state(),
           vfx: vfx?.state() ?? undefined,
           state: read(),
@@ -1456,7 +1466,7 @@ export function mount(host: StudioHost) {
 
   // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
   // Its code loads on the first enter, never before.
-  let practiceRun: Promise<{ enter(): void; leave(): Promise<void>; face(kind: "dummy" | "tacet" | "fox"): void }> | null = null;
+  let practiceRun: Promise<{ enter(): void; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
   const practiceLoad = () =>
     (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
       m.practice({
@@ -1482,6 +1492,7 @@ export function mount(host: StudioHost) {
         sync,
         snapshot: () => read(),
         restore: (s) => stateApi.restore(s),
+        against: () => against.peek(),
       }),
     ));
   // Its workspace opens with it; leaving goes back to the one before.
@@ -1598,7 +1609,6 @@ export function mount(host: StudioHost) {
   const game: [id: string, cmd: string][] = [
     ["test", "fight.test"],
     ["reset", "fight.reset"],
-    ["theme", "palette.next"],
     ["mapQuality", "scene.quality"],
     ["mapBloom", "scene.bloom"],
     ["audioMuteBtn", "audio.mixMute"],
@@ -1609,11 +1619,6 @@ export function mount(host: StudioHost) {
     const n = document.getElementById(id);
     if (n) n.dataset.cmd = cmd;
   }
-  for (const n of document.querySelectorAll<HTMLElement>("#bossPick [data-boss]")) n.dataset.cmd = "fight.boss";
-  // Studio v2 L6: the game marks the boss picked with `.on` (src/foxboss.ts); the buttons say it with aria-pressed too.
-  const bossShown = () => document.querySelectorAll<HTMLElement>("#bossPick [data-boss]").forEach((n) => pressed(n, n.classList.contains("on")));
-  document.getElementById("bossPick")?.addEventListener("click", () => queueMicrotask(bossShown));
-  bossShown();
   commands.add(
     { id: "camera.shot", title: "Góc máy", group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: "Tự quay vòng", group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
@@ -1743,10 +1748,35 @@ export function mount(host: StudioHost) {
       },
     },
     { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
-    { id: "practice.opponent", title: "Chọn đối thủ trong Phòng tập", group: "Phòng tập", run: (kind) => practiceLoad().then((p) => p.face(kind as "dummy" | "tacet" | "fox")) },
-    { id: "fight.test", title: "Cho boss đánh", group: "Cảnh", run: () => press("test") },
-    { id: "fight.reset", title: "Đặt lại trận đấu", group: "Cảnh", run: () => press("reset") },
-    { id: "fight.boss", title: "Chọn boss của trận", group: "Cảnh", run: (b) => document.querySelector<HTMLElement>(`#bossPick [data-boss="${b}"]`)?.click() },
+    // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
+    // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
+    {
+      id: "practice.opponent",
+      title: "Chọn đối thủ trong Phòng tập",
+      group: "Phòng tập",
+      run(kind) {
+        if (!isOpponent(kind)) return;
+        against.set(kind);
+        if (control.captured) return practiceLoad().then((p) => p.face(kind));
+      },
+    },
+    {
+      id: "practice.hud",
+      title: "Hiện hoặc ẩn HUD trận đấu trong Phòng tập",
+      group: "Phòng tập",
+      run(on) {
+        const now = typeof on === "boolean" ? on : !hudShown.peek();
+        hudShown.set(now);
+        try {
+          localStorage.setItem(HUD_KEY, JSON.stringify({ hud: now }));
+        } catch {
+          // A browser that keeps nothing: the switch holds for this page.
+        }
+      },
+    },
+    { id: "practice.fighter", title: "Đưa Qingxiao lên sân", group: "Phòng tập", run: () => choose(fighterItem) },
+    { id: "fight.test", title: "Cho boss đánh", group: "Phòng tập", run: () => press("test") },
+    { id: "fight.reset", title: "Đặt lại trận đấu", group: "Phòng tập", run: () => press("reset") },
     // Độ nét goes round three settings: two more presses take one back. Bloom is undone by pressing it again.
     {
       id: "scene.quality",
@@ -1804,7 +1834,8 @@ export function mount(host: StudioHost) {
       still: tl?.still ?? false,
       shot: cam.shot,
       cam: [c.yaw, c.pitch, c.zoom],
-      pal: paletteName(),
+      // Studio v3 W7: no palette to pick any more (Bảng màu went); the field stays for links and QA bundles.
+      pal: theme.name,
       bloom: bloomOn(),
       q: qualityOf(),
       dummy: dummyOn,
@@ -1865,7 +1896,8 @@ export function mount(host: StudioHost) {
         return o ? await o.load() : true;
       },
       arena: (s) => setArena(allowedKey(s.arena!)),
-      pal: (s) => (paletteTo(s.pal!), paletteName() === s.pal),
+      // Studio v3 W7: Qingxiao keeps her own palette (src/theme.ts attune); an old link's name changes nothing.
+      pal: () => true,
       bloom: (s) => (bloomOn() !== s.bloom && press("mapBloom"), bloomOn() === s.bloom),
       q(s) {
         for (let i = 0; i < 3 && qualityOf() !== s.q; i++) press("mapQuality");
@@ -1988,8 +2020,8 @@ export function mount(host: StudioHost) {
   offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
   offer("scene.backdrop", choicesOf([["studio", "Nền studio"], ["arena", "Đấu trường"]]));
-  offer("practice.opponent", choicesOf([["dummy", "Hình nộm"], ["tacet", "Tacet đánh trả"], ...(host.items.fox ? [["fox", "Suhsin"] as const] : [])]));
-  offer("fight.boss", choicesOf([["tacet", "Tacet Construct"], ["fox", "Suhsin"]]));
+  offer("practice.opponent", () => OPPONENTS.filter(([k]) => k !== "fox" || host.items.fox).map(([args, label]) => ({ args, label })));
+  offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
   offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : item.id === "tacet" ? STRIKES : isBoss() ? (fox()?.studio.clips(item.id === "colossus") ?? []) : withGameplay(item.id, host.clips())).map((c) => ({ args: c.name, label: c.name })));
   commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() });

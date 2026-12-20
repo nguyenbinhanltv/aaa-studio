@@ -24,7 +24,7 @@ import type { renderer } from "../../../../render";
 import { dilate, playSlot, unlock } from "../../../../sound";
 import type { stringblade } from "../../../../stringblade";
 import { team } from "../../../../team";
-import { theme, cycle } from "../../../../theme";
+import { theme } from "../../../../theme";
 import type { world } from "../../../../world";
 import { previews } from "./fight";
 import { In, Mv } from "./flags";
@@ -216,10 +216,7 @@ export function stageFrame(st: Stage): StageFrame {
     reset();
     notice("Reset");
   };
-  $("theme").onclick = () => {
-    cycle();
-    colors();
-  };
+  // Studio v3 W7: "Bảng màu" (#theme, C) went: since R0 Qingxiao keeps her own palette (src/theme.ts attune).
   colors();
   // The screen layer the renderer applies: her ultimate dims the picture for a moment.
   const stageScreen = { dim: 1, flash: [0, 0, 0] as [number, number, number], invert: 0, blur: 0, at: [0.5, 0.5] as [number, number] };

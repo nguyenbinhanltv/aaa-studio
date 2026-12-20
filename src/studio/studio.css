@@ -107,17 +107,6 @@ html.studio-backdrop
 #studio .sh-panel summary::after {
   color: var(--muted-foreground);
 }
-#studio .st-fight {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
-}
-/* Studio v3 B3: the fight's buttons (Cho boss đánh, Đặt lại trận đấu, Bảng màu, the boss) are the Phòng tập's. */
-html:not([data-studio-ws="arena"]) #studio .st-fight {
-  display: none;
-}
 /* The old panel's key hints: the studio has the buttons. */
 #studio .sh-panel kbd {
   display: none;
@@ -139,10 +128,6 @@ html:not([data-studio-ws="arena"]) #studio .st-fight {
 }
 #studio .sh-panel input[type="range"] {
   accent-color: var(--st-highlight);
-}
-/* The game's palette mark (◇) said the colour by its own colour; the button's name says it here. */
-#studio #theme b {
-  display: none;
 }
 #studio #audioMix .mix-row {
   height: auto;
@@ -543,21 +528,6 @@ html:not([data-studio-ws="arena"]) #studio .st-fight {
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   font-size: var(--st-text-xs);
-}
-
-/* ---- Cảnh: what each of Suhsin's stages is ---- */
-#studio .sh-panel #foxDebug {
-  flex-direction: column;
-  flex-wrap: nowrap;
-}
-#studio .sh-panel #foxDebug button {
-  width: 100%;
-  justify-content: space-between;
-}
-#studio .sh-panel #foxDebug em {
-  font-style: normal;
-  font-size: var(--st-text-xs);
-  color: var(--muted-foreground);
 }
 
 /* ---- Guide card ---- */

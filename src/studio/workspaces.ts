@@ -11,8 +11,8 @@ export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx
  *  "Skill của tôi" videos, `local` a model opened from this machine. */
 export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill" | "tool";
 /** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
- *  list, the move list, the VFX rooms, and the panels of the two workspaces still to come. */
-export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx";
+ *  list, the move list, the VFX rooms, the workshop's panel (W3), the sound list (W5) and the Phòng tập's controls (W7). */
+export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx" | "practice";
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
@@ -44,7 +44,9 @@ export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
   // the test sources and the reference cards.
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["tree"], inspector: ["Ghi chú", "Kiểm thử"], dock: ["Hiệu năng"], stage: "light", items: ["character", "boss"] },
+  // Studio v3 W7: Qingxiao against an opponent; the browser is the practice controls (src/studio/arenas/practice-panel.ts:
+  // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
 ];
 
 /** Other names a workspace answers to: the ?practice flag's, the VRM workshop's. (The old drawer "VFX" is the id.) */
