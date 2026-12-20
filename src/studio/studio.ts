@@ -2010,10 +2010,10 @@ export function mount(host: StudioHost) {
       fx: (id: string) => {
         const f = fxOf().find((x) => x.id === id);
         if (!f) return false;
-        // Studio v3 B2: when the fight had to load first, a promise that settles once the move started.
-        const wait = !apart() && !host.items.fight;
-        const run = runFx(f);
-        return wait ? run.then(() => true) : true;
+        // Studio v3 B2: when the fight has to load first, a promise that settles once the move started.
+        if (!apart() && !host.items.fight) return fightFirst().then(() => (void runFx(f), true));
+        void runFx(f);
+        return true;
       },
       dummy: (on: boolean) => {
         wanted = on;
