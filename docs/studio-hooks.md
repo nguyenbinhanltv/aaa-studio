@@ -55,7 +55,7 @@ The ones a new script needs most:
 - `__studio.commands.list()`, `has(id)`, `run(id, args)`: every action of the Studio, the same a button or a key runs.
 - `__studio.ui.list()`, `show(id)`, `toggle(id)`, `has(id)`, `viewport()`, `workspace()`.
 - `__studio.choose(id)`, `fx(id)`, `tl` (the timeline: `pick`, `seek`, `step`, `clip`, `stopped`, `fps`), `now()`.
-- `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`.
+- `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`, `run(id)` (a row by the id `find` gives, Studio v3 F1).
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.tasks.list()`, `cancel(id)`.
 
 ### Changing the contract
