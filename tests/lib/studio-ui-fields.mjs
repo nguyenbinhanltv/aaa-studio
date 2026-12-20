@@ -6,7 +6,7 @@
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
 //   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
-//   undo      five edits (uniform number, uniform colour, blendshape, arena by key, speed by click), five Ctrl+Z give
+//   undo      five edits (uniform number, uniform colour, blendshape, stage mode, speed by click), five Ctrl+Z give
 //             back every first value, five Ctrl+Shift+Z apply them again; 60 input events of one drag are 1 entry;
 //             Ctrl+Z in a text field is the field's own
 //   toasts    "Trả hết", Chuyển động's "Xóa" and deleting a preset come back from the message's "Hoàn tác"
@@ -108,7 +108,7 @@ export async function fields({ open, outDir, errors }) {
   assert(num && col, 'no still number and colour uniforms: ' + JSON.stringify({ num, col }))
   const read = () => ev(([num, col, morph]) => {
     const s = window.__studio
-    return { num: s.shader.value(num.key, num.name), col: s.shader.value(col.key, col.name), shape: s.rig.value(morph.mesh, morph.shape), arena: s.arena().id, speed: s.tl.speed }
+    return { num: s.shader.value(num.key, num.name), col: s.shader.value(col.key, col.name), shape: s.rig.value(morph.mesh, morph.shape), arena: s.arena().key, speed: s.tl.speed }
   }, [num, col, morph])
   const first = await read()
   const depth0 = (await stack()).undo.length
@@ -136,10 +136,9 @@ export async function fields({ open, outDir, errors }) {
     return v
   }, [morph.mesh, morph.shape])
   const dragEntries = (await stack()).undo.length - beforeDrag
-  // (4) the arena by key, the stage focused
+  // (4) the shared stage's mode (Studio v3 N1: the arena keys work in the Phòng tập only; Sáng / Tối is the edit here)
   await ev(() => document.activeElement?.blur())
-  const arenaKey = first.arena === 'ink-wash-stage' ? '1' : '2'
-  await page.keyboard.press(arenaKey)
+  await ev(() => window.__studio.commands.run('arena.ground'))
   // (5) the speed, clicked
   const speedTo = first.speed === 0.5 ? '0.25' : '0.5'
   await page.click(`#studio [data-speed="${speedTo}"]`)
@@ -175,7 +174,7 @@ export async function fields({ open, outDir, errors }) {
   assert(report.ctrlY, 'Ctrl+Y does not redo')
   assert(report.textField.after === report.textField.before && report.textField.speed === edited.speed, 'Ctrl+Z in a text field reached the history: ' + JSON.stringify(report.textField))
   // Back to the first state for what follows.
-  await ev(() => { window.__studio.shader.release(); window.__studio.arena('neutral-grid'); window.__studio.commands.run('play.speed', 1) })
+  await ev(() => { window.__studio.shader.release(); window.__studio.arena('studio'); window.__studio.commands.run('play.speed', 1) })
 
   // ---- "Hoàn tác" in the message --------------------------------------------------------------------------------
   const undoToast = (text) => page.locator('.st-toasts .st-flash', { hasText: text }).getByRole('button', { name: 'Hoàn tác' })

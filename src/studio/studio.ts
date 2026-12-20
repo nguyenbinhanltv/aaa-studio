@@ -9,7 +9,9 @@ import "./ui/ui.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
 import { studioCamera, type Shot, type Subject } from "./camera";
-import { ARENAS, studioStage, type Backdrop } from "./stage";
+import { ARENAS, isStageKey, studioStage, type Backdrop } from "./stage";
+import { modeLabel, type StageMode } from "./stagekit";
+import { SHOTS, SPIN } from "./stagekit/shots";
 import type { LightRig } from "../core/lights";
 import { studioNotes, type Note } from "./notes";
 import { timeline, type Clip } from "./timeline";
@@ -56,7 +58,8 @@ import { roomBrowser } from "./vfx/browser";
 import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
-import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
+import { studioShell, type PanelId } from "./ui/shell";
+import { WORKSPACES, comingPanel, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
@@ -249,6 +252,8 @@ export function mount(host: StudioHost) {
     near: () => (item.id === "colossus" ? 11 : item.id === "tacet" ? 2.6 : isBoss() ? 1.3 : 0.95),
     elevation: () => own()?.elevation() ?? 0,
     closeUp: () => own()?.closeUp(),
+    // Studio v3 N1: "Xoay" on a weapon turns its turntable, not the camera.
+    turn: (dt) => !!weaponOf() && stage.book.kit.turntable.turn(dt),
     facing: () => {
       if (own()) return own()!.elevation() ? -0.35 : 0;
       if (apart()) return 0;
@@ -321,28 +326,30 @@ export function mount(host: StudioHost) {
   bind(helpButton, "guide.toggle");
 
   // ---- Shell ----------------------------------------------------------------
-  // Studio v2 L4: the docked grid (src/studio/ui/shell.ts). Which workspace shows which tab follows the plan's table
-  // (section 6); Hiệu năng is in every dock, Số đo and Tham khảo where a clip or a move is studied.
+  // Studio v2 L4: the docked grid (src/studio/ui/shell.ts). Which workspace shows which tab is its contract
+  // (src/studio/workspaces.ts, Studio v3 W1); Hiệu năng is in every dock, Số đo and Tham khảo where a clip or a move is studied.
   const sh = studioShell({
     inspector: [
-      { id: "Sổ nhân vật", ws: ["character"] },
-      { id: "Rig", ws: ["character"], lab: true },
-      { id: "Shader", ws: ["vfx"], lab: true },
-      { id: "Kỹ năng", ws: ["vfx"] }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
-      { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
+      { id: "Sổ nhân vật" },
+      { id: "Rig", lab: true },
+      { id: "Shader", lab: true },
+      { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
+      { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
+      { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
       { id: "Ghi chú" },
-      { id: "Tham khảo", ws: ["animation", "vfx"] },
-      { id: "Soi clip", ws: ["animation"] },
-      { id: "Kiểm thử", ws: ["arena"] }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
+      { id: "Tham khảo" },
+      { id: "Soi clip" },
+      { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
-      { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
-      { id: "Dòng thời gian", ws: ["animation", "vfx"] },
+      { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
+      { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of the sound picked in the Thư viện SFX
+      { id: "Dòng thời gian" },
       { id: "Hiệu năng", lab: true },
-      { id: "Chuyển động", ws: ["animation"], lab: true },
-      { id: "So sánh", ws: ["vfx"], lab: true },
-      { id: "Số đo", ws: ["animation", "vfx"], lab: true },
-      { id: "Hồ sơ", ws: ["vfx"] },
+      { id: "Chuyển động", lab: true },
+      { id: "So sánh", lab: true },
+      { id: "Số đo", lab: true },
+      { id: "Hồ sơ" },
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -359,19 +366,30 @@ export function mount(host: StudioHost) {
   sh.inspector.classList.add("st-body");
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // Charakuru (dev server only): a row of its own, not a stage item.
+  // Charakuru (dev server only): a row of its own, not a stage item; it opens in its workspace (Studio v3 W1).
+  // Each row has a kind and a workspace lists only its own kinds (src/studio/workspaces.ts).
   const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
-    tool.show();
-    tree.select(id);
-  });
+    openWorkshop();
+  }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
+  effect(() => tree.only(workspace(sh.ws()).items));
   const tool = studioCharakuru({
     rate: host.rate,
     canvas: host.canvas,
     left: () => sh.box().left,
-    leave: (to?: string) => choose(ITEMS.find((i) => i.id === to) ?? item),
+    leave(to?: string) {
+      choose(ITEMS.find((i) => i.id === to) ?? item);
+      // Back on the stage: the item is looked at where items are.
+      if (sh.ws.peek() === "charakuru") setWorkspace("character");
+    },
   });
+  function openWorkshop() {
+    if (!CHARAKURU_ROW) return;
+    setWorkspace("charakuru");
+    tool.show();
+    tree.select(CHARAKURU_ROW.id);
+  }
 
   const hints = h("div", { class: "st-hints" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
@@ -382,18 +400,14 @@ export function mount(host: StudioHost) {
 
   const bar = h("div", { class: "st-bar" });
   // Each with a short name for a narrow transport row (styles/shell.css picks one by the row's width).
-  const shots: [Shot, string, string][] = [
-    ["full", "Toàn thân", "Thân"],
-    ["portrait", "Chân dung", "Mặt"],
-    ["back", "Phía sau", "Sau"],
-  ];
+  // Studio v3 N1: the shared stage's preset shots (src/studio/stagekit/shots.ts).
   const shotButtons = new Map<Shot, HTMLButtonElement>();
-  for (const [s, label, short] of shots) {
+  for (const { id: s, label, short } of SHOTS) {
     const b = button({ variant: "bare", cmd: "camera.shot", args: s, label, attrs: { data: { shot: s }, title: label } }, h("span", { class: "st-long" }, label), h("span", { class: "st-short" }, short));
     shotButtons.set(s, b);
     bar.append(b);
   }
-  const spin = button({ variant: "bare", cmd: "camera.spin", label: "Xoay", attrs: { data: { act: "spin" }, title: "Tự quay vòng" } }, icon("rotateCw"), h("span", { class: "st-word" }, "Xoay"));
+  const spin = button({ variant: "bare", cmd: "camera.spin", label: SPIN.label, attrs: { data: { act: "spin" }, title: SPIN.title } }, icon("rotateCw"), h("span", { class: "st-word" }, SPIN.label));
   bar.append(spin);
 
   // What the regions hold. The old panel's sections move in whole, so their ids
@@ -414,13 +428,26 @@ export function mount(host: StudioHost) {
     }
   };
   vietnamese();
-  // Browser: the tree, then the workspace's own list. All of them stay in the DOM in every workspace.
-  sh.section(tree.root, ["character", "animation", "vfx", "arena"]);
-  const anim = sh.section(paneOf("Hoạt ảnh"), ["animation"]);
-  const fx = sh.section(paneOf("VFX"), ["vfx"]);
+  // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
+  // W1). All of them stay in the DOM in every workspace.
+  sh.section(tree.root, "tree");
+  const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
+  const fx = sh.section(paneOf("VFX"), "moves");
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(roomBrowser(), ["library"]);
+  sh.section(roomBrowser(), "rooms");
+  // Xưởng Charakuru (W3) is still to come: a panel says what it will hold.
+  sh.section(comingPanel("charakuru"), "charakuru");
+  // Studio v3 W5: the Thư viện SFX (src/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
+  let sfxLoad: Promise<void> | undefined;
+  effect(() => {
+    if (sh.ws() !== "sfx" || sfxLoad) return;
+    sfxLoad = import("./sfx/panel").then(
+      (m) => m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm") }),
+      (e) => void sfxPane.replaceChildren(h("p", null, "Không mở được thư viện âm: " + (e as Error).message)),
+    );
+  });
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
@@ -431,16 +458,22 @@ export function mount(host: StudioHost) {
   fx.append(fxHead,fxList);
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the transport row, the second from the top bar.
   const scene = paneOf("Cảnh");
-  // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3, and the grid's light or dark ground.
-  // Their commands: arena.neutral, arena.ink, arena.legacy.
+  // Studio v2 A1: the three arenas (src/studio/arenas/), keys 1 2 3. Their commands: arena.neutral, arena.ink, arena.legacy.
+  // Studio v3 N1: the row shows in the Phòng tập only (src/studio/arenas/index.css); everywhere the shared stage's two
+  // modes, Sáng and Tối (command arena.ground), remembered per workspace.
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
-  const backdrop = h("div", { class: "chips st-backdrop" });
+  const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
     backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
   }
-  const groundButton = button({ variant: "bare", cmd: "arena.ground", attrs: { data: { ground: "" }, title: "Lưới trung tính: nền sáng hoặc nền tối" } }, "Nền tối");
-  backdrop.append(groundButton);
-  scene.append(backdrop);
+  const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
+  const modeButtons = new Map<StageMode, HTMLButtonElement>();
+  for (const m of ["light", "dark"] as const) {
+    const b = button({ variant: "bare", cmd: "arena.ground", args: m, attrs: { data: { ground: m }, title: `Sân chung: ${modeLabel(m)}` } }, modeLabel(m));
+    modeButtons.set(m, b);
+    stageMode.append(b);
+  }
+  scene.append(stageMode, backdrop);
   const look = h("div", { class: "chips" });
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
@@ -518,8 +551,9 @@ export function mount(host: StudioHost) {
     },
     ref: () => ref?.info() ?? null,
     setRefTall: (px) => ref?.setTall(px),
-    dark: () => stage.mode === "arena",
-    goDark: () => setArena("arena"),
+    // Studio v3 N1: the shared stage's Tối mode is the dark backdrop the coverage needs (the old arena still counts).
+    dark: () => stage.mode === "arena" || stage.key === "neutral-grid:dark",
+    goDark: () => (stage.arena === "neutral-grid" ? commands.run("arena.ground", "dark") : setArena("neutral-grid:dark")),
   });
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
@@ -653,7 +687,7 @@ export function mount(host: StudioHost) {
   sh.layout();
   // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   // The palette by name: an undo presses "Bảng màu" until the name it had comes back (at most once round).
   const paletteName = () => document.querySelector("#theme span")?.textContent ?? "";
@@ -1019,8 +1053,8 @@ export function mount(host: StudioHost) {
     for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
     pressed(spin, cam.spin);
     for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
-    groundButton.hidden = stage.arena !== "neutral-grid";
-    groundButton.setAttribute("aria-pressed", String(stage.book.groundOf === "dark"));
+    stageMode.hidden = stage.arena !== "neutral-grid";
+    for (const [m, b] of modeButtons) pressed(b, stage.book.groundOf === m);
     root.dataset.studioItem = item.id;
     onStage.set(item.id);
     root.dataset.studioShot = cam.shot;
@@ -1041,7 +1075,6 @@ export function mount(host: StudioHost) {
       w = apart();
     // The colossal stands far back: the duel body would block it.
     host.solo(item.id === "colossus" || (bare && !isBoss() && !dummyOn) || (bare && w));
-    stage.floor(!w);
     // High above the turntable, so nobody stands behind a weapon.
     const y = bare ? 300 : 0;
     // A weapon's stage is far from the fighters': cut, do not fly there.
@@ -1050,9 +1083,15 @@ export function mount(host: StudioHost) {
     if (w) avatar.lift(y);
     if (w) xueli.lift(y);
     if (w) local.lift(y);
-    avatar.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
-    xueli.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
-    local.ground(stage.key === "neutral-grid:dark" || stage.mode === "arena");
+    // Studio v3 N1: the shared stage's floor goes with the subject: a weapon on the turntable, a VRM character or a
+    // local model over the disc of its own (4 mm up, so the stage reads the same behind every item); the fighters at the
+    // middle. The stage's floor is dark in both modes.
+    const disc = !!own() || localOn();
+    stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
+    const darkFloor = stage.arena !== "ink-wash-stage";
+    avatar.ground(darkFloor);
+    xueli.ground(darkFloor);
+    local.ground(darkFloor);
     weaponShown = w;
   }
   /** An arena by its id, its old name ("studio", "arena") or a note's key (src/studio/stage.ts); false if unknown. */
@@ -1068,8 +1107,50 @@ export function mount(host: StudioHost) {
     if (!setArena(to)) return false;
     const now = stage.key;
     if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, undo: () => setArena(was), redo: () => setArena(now) });
+    remember();
     return true;
   }
+  // ---- Studio v3 N1: the shared stage in every workspace (src/studio/stagekit/) ---------------------------------------
+  // Every item opens on the shared stage, in the mode its workspace last had (Sáng, or Tối for the VFX library at first).
+  // Only the Phòng tập picks another backdrop (Sân thủy mặc, Đấu trường cũ); leaving it brings the stage back.
+  const STAGE_MEMORY = "vesper_studio_stage_v1";
+  const stageMemory: Partial<Record<WorkspaceId, string>> = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(STAGE_MEMORY) ?? "{}") ?? {};
+    } catch {
+      return {};
+    }
+  })();
+  const knownKey = (k: string) => k === "studio" || k === "arena" || ARENAS.includes(k.split(":")[0] as (typeof ARENAS)[number]);
+  /** The key a workspace opens on. */
+  function stageFor(ws: WorkspaceId) {
+    const k = stageMemory[ws];
+    if (k && (ws === "arena" ? knownKey(k) : isStageKey(k))) return k;
+    return ws === "library" ? "neutral-grid:dark" : "studio";
+  }
+  /** What `to` may be here: anything in the Phòng tập, else the stage (in the mode `to` asks, if any). */
+  const allowedKey = (to: string) => (sh.ws.peek() === "arena" || isStageKey(to) ? to : stageFor(sh.ws.peek()));
+  /** Keep what this workspace shows. */
+  function remember() {
+    stageMemory[sh.ws.peek()] = stage.key;
+    try {
+      localStorage.setItem(STAGE_MEMORY, JSON.stringify(stageMemory));
+    } catch {
+      // A page without storage forgets on reload.
+    }
+  }
+  /** Another workspace, and its stage. */
+  function toWs(id: WorkspaceId) {
+    if (id !== sh.ws.peek()) remember();
+    sh.setWs(id);
+    const k = stageFor(id);
+    if (stage.key !== k) setArena(k);
+  }
+  /** Outside the Phòng tập an item stands on the shared stage (choose() cleans up after). */
+  function sharedStage() {
+    if (sh.ws.peek() !== "arena" && stage.arena !== "neutral-grid") stage.set(stageFor(sh.ws.peek()));
+  }
+  // ---- end of N1's block ------------------------------------------------------------------------------------------------
   function handOff(to: ItemId, fx: string) {
     choose(ITEMS.find((i) => i.id === to)!);
     setTimeout(() => {
@@ -1175,6 +1256,7 @@ export function mount(host: StudioHost) {
     drop();
     rig.reset();
     const wasBoss = isBoss();
+    sharedStage();
     const w = weaponOf(it);
     stand.show(w ?? null);
     avatar.show(avatarOn(it));
@@ -1274,7 +1356,7 @@ export function mount(host: StudioHost) {
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state) return void stateApi.restore(n.state).then(() => toast("Về chỗ ghi chú " + n.id));
         if (it !== item) choose(it);
-        if (n.backdrop) setArena(n.backdrop);
+        if (n.backdrop) setArena(allowedKey(n.backdrop));
         if (n.camera) cam.restore(n.camera as ReturnType<typeof cam.state>);
         if (n.clip && n.clip !== "Idle_Graceful" && (n.clip !== "Idle" || n.t !== undefined) && tl?.pick(n.clip) && n.t !== undefined) tl.seek(n.t);
         // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
@@ -1324,17 +1406,19 @@ export function mount(host: StudioHost) {
   control.on((on) => {
     if (on) {
       wsBack = sh.ws.peek();
-      sh.setWs("arena");
-    } else if (wsBack) sh.setWs(wsBack);
+      toWs("arena");
+    } else if (wsBack) toWs(wsBack);
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
     if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
+    // The VRM workshop belongs to its workspace (Studio v3 W1).
+    if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
       void practiceApi.leave();
-    } else sh.setWs(id);
+    } else toWs(id);
   }
   const practiceApi = {
     enter: () => practiceLoad().then((p) => p.enter()),
@@ -1376,8 +1460,8 @@ export function mount(host: StudioHost) {
     }
     const name = m[2];
     if (m[1] === "ws") {
-      const w = WORKSPACES.find((x) => x.id === name);
-      return w ? { kind: "ws", id: w.id } : null;
+      const w = workspaceOf(name);
+      return w ? { kind: "ws", id: w } : null;
     }
     if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
     if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
@@ -1409,7 +1493,7 @@ export function mount(host: StudioHost) {
     } else if (t.kind === "tab") {
       // A tab another workspace has: go to the first one that shows it.
       const where = sh.tabs[t.panel].where(t.id);
-      if (!where.includes(sh.ws.peek())) setWorkspace(where[0]);
+      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
       sh.tabs[t.panel].select(t.id);
       openPanel(t.panel);
     } else if (t.kind === "panel") openPanel(t.id);
@@ -1454,17 +1538,18 @@ export function mount(host: StudioHost) {
         else showTarget(t);
       },
     },
-    // Studio v2 L4: workspaces (Alt+1 .. Alt+5), the panels, and F6 between the regions.
+    // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
     {
       id: "ws.show",
       title: "Mở workspace theo id",
       group: "Điều hướng",
       run(id) {
-        const w = WORKSPACES.find((x) => x.id === id);
+        const w = workspaceOf(id);
         if (!w) throw new Error("no such workspace: " + id);
-        setWorkspace(w.id);
+        setWorkspace(w);
       },
     },
+    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU_ROW, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
@@ -1551,17 +1636,20 @@ export function mount(host: StudioHost) {
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
     { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(b) },
-    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], run: () => pickArena(a.id) })),
+    // Studio v3 N1: a test backdrop is the Phòng tập's; elsewhere every item stands on the shared stage.
+    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], enabled: () => sh.ws.peek() === "arena", why: () => "phông thử chỉ chọn trong Phòng tập", run: () => pickArena(a.id) })),
     {
       id: "arena.ground",
-      title: "Lưới trung tính: nền sáng hoặc nền tối",
+      title: "Sân chung: Sáng hoặc Tối",
       group: "Sân",
+      enabled: () => stage.arena === "neutral-grid",
+      why: () => "chỉ sân chung có hai chế độ",
       run(g) {
         const was = stage.book.groundOf,
           now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
-        const set = (to: typeof now) => (stage.ground(to), sync());
+        const set = (to: typeof now) => (stage.ground(to), remember(), sync());
         set(now);
-        if (now !== was) history.push({ label: now === "dark" ? "Nền tối" : "Nền sáng", undo: () => set(was), redo: () => set(now) });
+        if (now !== was) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was), redo: () => set(now) });
       },
     },
     { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
@@ -1667,7 +1755,10 @@ export function mount(host: StudioHost) {
     read,
     follow: () => !control.captured,
     apply: {
-      ws: (s) => !!WORKSPACES.find((w) => w.id === s.ws) && (setWorkspace(s.ws!), true),
+      ws(s) {
+        const w = workspaceOf(s.ws);
+        return !!w && (setWorkspace(w), true);
+      },
       async item(s) {
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
@@ -1683,7 +1774,7 @@ export function mount(host: StudioHost) {
         const o = own(it);
         return o ? await o.load() : true;
       },
-      arena: (s) => setArena(s.arena!),
+      arena: (s) => setArena(allowedKey(s.arena!)),
       pal: (s) => (paletteTo(s.pal!), paletteName() === s.pal),
       bloom: (s) => (bloomOn() !== s.bloom && press("mapBloom"), bloomOn() === s.bloom),
       q(s) {
@@ -1789,7 +1880,7 @@ export function mount(host: StudioHost) {
   // Ctrl+K (src/studio/ui/palette.ts): every command; those that take an argument list their choices here.
   const commandPalette = palette({ toast });
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
-  offer("camera.shot", choicesOf(shots.map(([s, label]) => [s, label] as const)));
+  offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
   offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
   const uiChoices = () => [
     ...WORKSPACES.map((w) => ({ args: "ws:" + w.id, label: "Workspace " + w.label })),
@@ -1815,8 +1906,8 @@ export function mount(host: StudioHost) {
     button({ variant: "bare", cmd: "link.copy", label: "Sao chép liên kết", attrs: { title: "Sao chép liên kết tới đúng chỗ này: mục, clip, frame, sân, camera" } }, icon("link")),
   );
 
-  // The studio opens on a bare stage with Qingxiao.
-  stage.set("studio");
+  // The studio opens on the shared stage (Studio v3 N1), in the mode its workspace had, with Qingxiao.
+  stage.set(stageFor(sh.ws.peek()));
   // Studio v2 A1: the other arenas and every weapon of the stand compiled now, hidden, so no switch links a program.
   void stage.book.warm([stand.warm()]);
   host.solo(true);
@@ -1825,12 +1916,12 @@ export function mount(host: StudioHost) {
   const asked = stateApi.parse(),
     first = asked.item ?? null;
   const openIai = import.meta.env.DEV && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
-  if (openIai) sh.setWs("animation");
+  if (openIai) toWs("animation");
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0], openIai);
   const defaults = read();
   const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
   if (new URLSearchParams(location.search).has("practice")) {
-    sh.setWs("arena");
+    toWs("arena");
     void applied.then(() => practiceApi.enter());
   }
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
@@ -1875,6 +1966,22 @@ export function mount(host: StudioHost) {
       },
       spin: (on: boolean) => ((cam.spin = on), sync()),
       weapon: () => ({ visible: stand.holder.visible, ...stand.size }),
+      // Studio v3 N1: the shared stage, for tests/studio-stagekit.mjs.
+      stage: () => {
+        const kit = stage.book.kit;
+        let legacy = 0;
+        for (const o of host.arena) if (!(o as T.Light).isLight && o.visible) legacy++;
+        return {
+          arena: stage.arena,
+          mode: kit.mode,
+          at: kit.root.position.toArray(),
+          visible: kit.root.visible,
+          turntable: kit.turntable.on && kit.turntable.plinth.visible,
+          legacy,
+          palette: kit.palette,
+          memory: { ...stageMemory },
+        };
+      },
       notes,
       tl,
       safe,
@@ -1926,6 +2033,7 @@ export function mount(host: StudioHost) {
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
+      workspace: () => workspace(sh.ws.peek()),
     }, {
       snapshot: () => read(),
       restore: (s) => stateApi.restore(s),

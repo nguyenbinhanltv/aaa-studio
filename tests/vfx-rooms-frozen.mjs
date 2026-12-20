@@ -3,6 +3,12 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
+// Studio v3 N2: a room stands on the shared stage, not on its lab's backdrop. The pictures compare the content only:
+// the Studio's comparison mode (window.__studio.vfx.frozen) dresses each room in its lab's own backdrop (src/studio/
+// vfx/frozen.ts) in place of the stage, so the two pictures differ only where the content does, within the same
+// tolerance as before (no channel more than 2 levels off). Masking the stage out could not do that: the content is
+// blended over the backdrop, fogged towards it and tone-mapped with it. And, without a browser, no room or material
+// sample sets a background or fog or builds a floor disc or grid of its own.
 //   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi prism (default all)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -24,6 +30,15 @@ for (const line of git('ls-tree', TAG, LIBRARY + '/').split('\n')) {
   if (m) fs.writeFileSync(path.join(frozen, path.basename(m[1])), sealed(path.basename(m[1])))
 }
 const { bundle } = await import(pathToFileURL(path.join(frozen, 'build.mjs')).href)
+
+// ---- N2 "Đạt khi": the rooms build no backdrop of their own (the duel scene and the cinematic casts draw sealed sets
+// that are not room code; the distortion sample's patterned wall is the sample's refraction target, not a floor).
+const own = [...fs.readdirSync(path.join(root, 'src/studio/vfx/rooms')).map((f) => 'src/studio/vfx/rooms/' + f), 'src/studio/vfx/adapters/material.ts']
+for (const file of own) {
+  const text = fs.readFileSync(path.join(root, file), 'utf8')
+  for (const [what, re] of [['sets a background', /\.background\s*=[^=]/], ['sets fog', /\.fog\s*=[^=]/], ['builds a grid', /GridHelper/], ['builds a floor disc', /CircleGeometry/]]) assert(!re.test(text), file + ' ' + what)
+}
+console.log(own.length + ' room files: no background, fog, grid or floor disc of their own')
 
 // ---- What to compare. `lab` runs in the lab page and returns its canvas; `room` runs in the Studio with the room
 // open and returns nothing: the harness then reads canvas.vx-view. Both run in one task, so the lab's canvas (no
@@ -170,7 +185,7 @@ const trinity = (preset, ms, hit = true, off = [], fixed = false, bg = '#080c20'
     if (x.room().state.preset !== preset) await run('room.preset', ['Hỏa Điệp', 'Băng Liên', 'Lôi Vũ'][preset])
     window.__studio.tl.stop(true)
     await run('room.motion', fixed)
-    await run('room.background', bg)
+    x.labBackground(bg)
     for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
     x.outcome(hit ? 'hit' : 'miss')
     x.seek((ms / 1000) * 60)
@@ -346,7 +361,7 @@ try {
     lab.on('console', (m) => { if (m.type() === 'error') errors.push(id + ' lab ' + m.text()) })
     await lab.setContent(await bundle(id))
     if (size) await lab.evaluate(...size)
-    await studio.evaluate((id) => window.__studio.vfx.open(id), id)
+    await studio.evaluate((id) => (window.__studio.vfx.frozen(true), window.__studio.vfx.open(id)), id)
     report[id] = []
     for (const shot of shots) {
       const theirs = await lab.evaluate(async ([fn, arg]) => {
@@ -395,7 +410,7 @@ try {
     }
     await lab.close()
   }
-  await studio.evaluate(() => window.__studio.vfx.close())
+  await studio.evaluate(() => (window.__studio.vfx.frozen(false), window.__studio.vfx.close()))
   await studio.close()
   assert.deepEqual(errors, [], 'page errors')
   assert.equal(failed, 0, failed + ' pictures differ from the sealed lab')

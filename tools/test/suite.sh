@@ -61,11 +61,14 @@ q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes
 q node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
 q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
 q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
+q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
+q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
+q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
