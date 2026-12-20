@@ -48,6 +48,7 @@ run node tests/studio-ui.mjs "$DIST" tokens
 run node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
 run node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
 run node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
+run node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
 run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 run node tests/studio-kit.mjs "$DIST"
 run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
