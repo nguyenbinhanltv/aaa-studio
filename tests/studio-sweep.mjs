@@ -2,8 +2,8 @@
 // the gate since F1. Opens every __studio.ui.list() target and each floating layer in each workspace, chooses every
 // item in the tree, runs every safe command of the Ctrl+K palette (those without an argument, and since F1 each choice
 // of those with one), and records the start-up timeline. Logs page errors, console errors, HTTP >= 400, commands that
-// throw or still run after 25 s, a floating layer under something, where the old game shows (its HUD, its panel, its
-// words) outside the Phòng tập, and any step over 15 s (recorded, not an error).
+// throw or still run after 25 s, a floating layer under something, a panel's canvas painting outside its panel, where
+// the old game shows (its HUD, its panel, its words) outside the Phòng tập, and any step over 15 s (recorded only).
 // Headless and muted. Writes nothing under src/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
@@ -132,8 +132,27 @@ async function layer(page, ws, t) {
   else if (r.startsWith('threw') || r === 'missing') note('threw', `${t} in ${ws}: ${r}`)
 }
 
-/** A finding when the old game's HUD or words show inside the Studio, outside the Phòng tập. */
+/** Studio v3 F1: a canvas of a panel (browser, inspector, dock, floating layer) that paints outside it. src/style.css
+ *  makes every canvas a full-window fixed layer for the game's; a panel's canvas without its own position sat at the
+ *  window's corner (the Kỹ năng tab's speed curve, over the top bar and the tree's find box). */
+const escaped = (page) => page.evaluate(() => {
+  const out = []
+  for (const c of document.querySelectorAll('#studio canvas')) {
+    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], .sh-pop')
+    if (!region || !c.checkVisibility()) continue
+    const r = c.getBoundingClientRect(), g = region.getBoundingClientRect()
+    const x = r.left + r.width / 2, y = r.top + r.height / 2
+    if (x >= g.left && x <= g.right && y >= g.top && y <= g.bottom) continue
+    if (document.elementFromPoint(x, y) !== c) continue // scrolled out of its panel and clipped: fine
+    out.push(`canvas.${String(c.className).split(' ')[0] || '?'} of ${region.dataset.ui} at ${[r.left, r.top, r.width, r.height].map(Math.round).join(',')}`)
+  }
+  return out
+})
+
+/** A finding when the old game's HUD or words show inside the Studio, outside the Phòng tập; or a panel's canvas
+ *  paints outside its panel. */
 async function oldGame(page, where) {
+  for (const e of await escaped(page).catch(() => [])) note('escaped', e + ' paints outside its panel')
   const l = await looks(page).catch(() => null)
   // The workspace the page is in, which a tab or a command may have changed (ws:arena is the Phòng tập).
   if (!l || (l.ws ?? where) === 'arena') return l
@@ -407,7 +426,7 @@ const count = (k) => findings.filter((f) => f.kind === k).length
 // What fails strict mode (Studio v3 F1). The old game's HUD or words outside the Phòng tập ("visual", audit rows 1-8,
 // all closed) fail too, so they cannot come back. A step over 15 s ("slow": the cold load of `/` takes 12-19 s on a
 // busy machine) is recorded; one still running after 25 s is a hang and fails.
-const ERRORS = ['pageerror', 'console', 'http', 'hang', 'threw', 'dialog', 'download', 'missing', 'covered', 'visual', 'dev', 'sweep']
+const ERRORS = ['pageerror', 'console', 'http', 'hang', 'threw', 'dialog', 'download', 'missing', 'covered', 'escaped', 'visual', 'dev', 'sweep']
 say(`findings: ${findings.length} (` + [...ERRORS, 'slow'].map((k) => `${k} ${count(k)}`).join(', ') + ')')
 // The same finding at many steps is printed once, with how many steps had it.
 const seen = new Map()
