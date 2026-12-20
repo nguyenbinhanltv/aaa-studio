@@ -245,8 +245,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     r1?.play(name);
     // Leave room for bright additive accents on the pale costume.
     for (const [mat, color] of palette) mat.color.copy(color).multiplyScalar(active ? 0.51 : combatTake || r1?.active ? 0.78 : 1);
-    floor.visible = !active && !combatTake && !r1?.active;
-    floor.scale.setScalar(skilled ? 3.2 : 1);
+    floor.visible = !active && !combatTake && !r1?.active && !(skilled && skill);
     size.wide = active?.move.width ?? (skilled ? 7.5 : wideRest);
     playing = name;
     if (combatTake && kit) {

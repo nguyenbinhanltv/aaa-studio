@@ -279,8 +279,15 @@ export function studioHost(ctx: {
                   return { name, dur, hits: at("hit"), swings: starts.map((a, i) => [a, Math.min(starts[i + 1] ?? dur, ends.find((b) => b > a) ?? dur)] as [number, number]) };
                 }),
           playClip(name: string) {
-            if (squad.active === 1) party.previewClip(name as Parameters<typeof party.previewClip>[0]);
-            else begin(name as Pose);
+            // The timeline replays its clip by name each frame; right after the active fighter changes, that name can be
+            // the other fighter's. Leave a clip the one on stage does not have (Rin's begin() would read undefined).
+            if (squad.active === 1) {
+              if (!(name in party.meta)) return;
+              party.previewClip(name as Parameters<typeof party.previewClip>[0]);
+            } else {
+              if (!(name in clipInfo)) return;
+              begin(name as Pose);
+            }
             studioCtl.anchor.copy(pos);
           },
           seek(t: number) {
