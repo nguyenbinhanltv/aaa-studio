@@ -117,6 +117,24 @@ try {
       await page.waitForTimeout(240)
       await snap(variant)
     }
+    if (id === 'Hiyuki_Jade' && !build) await page.evaluate(() => {
+      // These off-hand vertices used to pass within 9 mm of the handle
+      // centreline. Recheck the same pose after cutting the J09 chapter.
+      const skin = rig.getObjectByName('body_00001001')
+      const sword = rig.getObjectByName('katana')
+      function clearance(frame, vertex) {
+        __studio.tl.seek(frame / 60)
+        rig.updateWorldMatrix(true, true)
+        const p = sword.worldToLocal(skin.localToWorld(skin.getVertexPosition(vertex, sword.position.clone()))).multiplyScalar(1000)
+        return Math.hypot(p.x+.22, p.y+9.45-.083*p.z+.000195*p.z*p.z)
+      }
+      for (const [f, i] of [[50,6251],[247,7051],[411,6050],[461,6594],[494,6401],[755,6944]]) {
+        if (!(clearance(f, i) > 20)) throw Error('Jade palm at '+f)
+      }
+      const distance = clearance(664, 5821)
+      if (!__studio.tl.pick('J09') || !(distance>20 && Math.abs(clearance(664-608,5821)-distance)<.1))
+        throw Error('Jade grip in J09')
+    })
     await page.evaluate(() => __studio.tl.pick('idle'))
     await page.waitForTimeout(180)
     assert(await page.evaluate(() => tracks.every(a => a.paused) && (!window.rig || !rig.parent.children.some(c => c.name.endsWith('_fx')))))

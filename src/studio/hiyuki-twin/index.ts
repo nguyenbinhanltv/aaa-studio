@@ -12,6 +12,7 @@ import { create as star } from "../../../tools/hiyuki-twin/constellation.mjs";
 import { lightning, water, pathFor } from "../../../tools/hiyuki-twin/elements.mjs";
 import { elements } from "./elements";
 import { fitGrip } from "../hiyuki-katana/fit";
+import { fitJade } from "./grip";
 import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 
 const FPS = 60;
@@ -54,6 +55,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   // the timeline, otherwise Jade clamps just short of its end and never restarts.
   full.duration = data.parts[0].end / FPS;
   fitGrip(full, true); // Chapters and Moon variants share the corrected arrays.
+  if (create === jade) fitJade(full);
   const fx = create(data.arc.map((pair) => pair.map((xyz) => new T.Vector3().fromArray(xyz))));
   fx.root.name = full.name + "_fx";
   // Only this move gets a low-key stage. The neutral Studio floor washes out additive trails.

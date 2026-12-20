@@ -193,7 +193,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         if (hips && hipBone && gripBone) {
           try {
             const module = await import("./hiyuki-combat");
-            kit = await module.combat(model, mixer, katanaProp, body, holder, at);
+            kit = await module.combat(model, mixer, katanaProp, body, holder, at, skillAudio);
             kit.inPlace(inPlace);
           } catch (e) {
             console.warn("HIYUKI: Combat v2 unavailable", e);
@@ -359,7 +359,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       a.action.paused = false;
       a.action.time = Math.max(0, Math.min(t, a.dur));
       mixer.update(0);
-      if (r1?.active) return r1.update(a.action.time, 0);
+      if (r1?.active) return r1.update(a.action.time, 0, true);
       hold();
       acting?.seek(a.action.time);
       if (playing === KATANA_CLIP) skill?.update(a.action.time, false);
@@ -374,7 +374,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     tick(raw: number, rate: number) {
       let dt = raw * rate;
       if (!holder.visible || !mixer) return;
-      if (kit?.active) return kit.tick(dt);
+      if (kit?.active) return kit.tick(dt, rate);
       if (playing === KATANA_CLIP && dt === 0) skillAudio.pause();
       // The first rAF after GLB loading or shader compilation can include the entire
       // setup stall. Never jump over the opening pose and first slash on that tick.
