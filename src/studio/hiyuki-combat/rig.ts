@@ -1,8 +1,13 @@
 import * as T from "three";
 import type { Step } from "./score";
 
-export function rig(model: T.Object3D, mixer: T.AnimationMixer, clips: Record<string, T.AnimationClip>) {
+export function rig(model: T.Object3D, mixer: T.AnimationMixer, clips: Record<string, T.AnimationClip>, blade: T.Object3D) {
   const actions = new Map<string, T.AnimationAction>();
+  const socket = model.getObjectByName("katana_hipL")!;
+  const seat = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
+  const local = new T.Matrix4(), scale = new T.Vector3();
+  const bladePosition = new T.Vector3(), bladeRotation = new T.Quaternion();
+  let docked = false;
   const bones: T.Bone[] = [];
   model.traverse(node => { if (node instanceof T.Bone) bones.push(node); });
   const hips = bones.findIndex(o => o.name === "hips");
@@ -12,6 +17,11 @@ export function rig(model: T.Object3D, mixer: T.AnimationMixer, clips: Record<st
   let active: T.AnimationAction | undefined;
   let from: Step | undefined;
   function restore() {
+    if (docked) {
+      blade.position.copy(bladePosition);
+      blade.quaternion.copy(bladeRotation);
+      docked = false;
+    }
     if (!mixed) return;
     bones.forEach((o, i) => {
       o.position.copy(saved[i].p);
@@ -64,6 +74,19 @@ export function rig(model: T.Object3D, mixer: T.AnimationMixer, clips: Record<st
         o.quaternion.slerp(source[i].q, t);
       });
       mixed = true;
+    }
+    // Match the inSheath interval in bake.mjs. Interpolating a moving grip
+    // and its inverse independently lets the tip swing out of the scabbard.
+    // Keep the original parent so Three's animation bindings stay valid.
+    if ((m.id === "IN" && f <= 16) || (m.id === "OUT" && f >= 68)) {
+      bladePosition.copy(blade.position);
+      bladeRotation.copy(blade.quaternion);
+      socket.updateWorldMatrix(true, false);
+      blade.parent!.updateWorldMatrix(true, false);
+      local.copy(blade.parent!.matrixWorld).invert().multiply(socket.matrixWorld);
+      local.decompose(blade.position, blade.quaternion, scale);
+      blade.quaternion.multiply(seat);
+      docked = true;
     }
   }
   return { stop, pose };
