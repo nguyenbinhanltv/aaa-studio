@@ -1,7 +1,8 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
-// each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier tour load
+// each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5); the skill's
+// scripts run from the tab and step 20's performance runs, on dossiers of their own in the same folder (V6). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
@@ -12,9 +13,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier tour load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'dossier', 'tour', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'dossier', 'jobs', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
@@ -1310,6 +1311,174 @@ try {
     assert.equal(quiet.records, 0, 'the closed tab changed the DOM')
     await v(() => window.__studio.tl.stop(true))
     report.dossier = { steps: tab.steps.length, lanes: tab.lanes, cost: delta, stills: written.length, differ, quiet: quiet.records }
+  }
+
+  if (parts.includes('jobs')) {
+    // V6: the skill's scripts from the tab, as jobs of the preview server, on dossiers of their own in the temp root:
+    // capture under a held lock (409 at once, nothing started), its button off with the reason for a Qingxiao dossier,
+    // audit, measure --target, measure and compare on short videos ffmpeg makes here, the R3 table and strip, and
+    // step 20's performance runs on the frame-contract sample, written to perf.md.
+    const ref = process.env.STUDIO_VFX_REF
+    const SKILL = '.agents/skills/aaa-combat-vfx'
+    // No wait here may hang the gate: every call into the page gives up after 200 s (the longest run inside has its own 180 s).
+    const v = (fn, arg) => Promise.race([page.evaluate(fn, arg), new Promise((_, no) => setTimeout(() => no(Error('the page did not answer in 200 s')), 200000).unref())])
+    const sample = JSON.parse(fs.readFileSync(SKILL + '/assets/spec.sample.json', 'utf8'))
+    const dossier = (id, files = {}) => {
+      const d = path.join(ref, ...id.split('/'))
+      fs.mkdirSync(d, { recursive: true })
+      fs.writeFileSync(path.join(d, 'brief.md'), '# brief\n')
+      for (const [n, text] of Object.entries(files)) fs.writeFileSync(path.join(d, n), text)
+      return d
+    }
+    const ff = (args) => {
+      const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' })
+      assert.equal(r.status, 0, 'ffmpeg ' + args.join(' ') + ': ' + r.stderr)
+    }
+    // A white box where the sample's shock ring lives, frames 40 to 70 of the clip (16 to 28 of the 24 fps reference).
+    const movie = (file, fps, n, from, to) => ff(['-f', 'lavfi', '-i', `color=c=black:s=320x180:r=${fps}`, '-vf', `drawbox=x=40:y=110:w=240:h=50:color=white:t=fill:enable='between(n,${from},${to})'`, '-frames:v', String(n), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file])
+    const jobsDir = dossier('sample/jobs', { 'spec.json': JSON.stringify(sample, null, 2) + '\n', 'trace.json': fs.readFileSync(SKILL + '/assets/trace.json', 'utf8') })
+    movie(path.join(jobsDir, 'clean.mp4'), 60, 121, 999, 999)
+    movie(path.join(jobsDir, 'take.mp4'), 60, 121, 40, 70)
+    movie(path.join(jobsDir, 'ref.mp4'), 24, 49, 16, 28)
+    const r3 = structuredClone(sample)
+    r3.route = 'R3'
+    delete r3.reference
+    const r3Dir = dossier('sample/r3', { 'spec.json': JSON.stringify(r3, null, 2) + '\n' })
+    for (const f of ['clean.mp4', 'take.mp4']) fs.copyFileSync(path.join(jobsDir, f), path.join(r3Dir, f))
+    for (const f of sample.accents) for (const [n, c] of [['pose', 'gray'], ['take', 'white']]) ff(['-f', 'lavfi', '-i', `color=c=${c}:s=320x180`, '-frames:v', '1', path.join(r3Dir, `${n}-${f}.png`)])
+    const rinDir = dossier('rin04/e')
+    dossier('qingxiao/sword')
+    // capture must meet a held lock: the real one inside locked.sh, else one of the test's own.
+    const realLock = path.resolve('work/.perf-lock')
+    if (!fs.existsSync(realLock)) {
+      process.env.STUDIO_VFX_LOCK = path.join(ref, '.held.lock')
+      fs.writeFileSync(process.env.STUDIO_VFX_LOCK, `studio-vfx-test ${process.pid} now\n`)
+      say('    (work/.perf-lock is free: run inside tools/test/locked.sh to check the real lock)')
+    }
+    const lockFile = process.env.STUDIO_VFX_LOCK || realLock
+    const T = '#studio [data-ui="tab:dossier"]'
+    const jobState = async () => JSON.parse((await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/job', { timeout: 10000 }, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => done(t)) }).on('timeout', () => fail(Error('GET job: no answer in 10 s'))).on('error', fail))))
+    const openDossier = async (id) => {
+      await v((id) => window.__studio.commands.run('dossier.open', id), id)
+      await page.waitForFunction(([T, id]) => document.querySelector(T)?.dataset.state === 'ready' && document.querySelector(T + ' .ui-select-el')?.value === id, [T, id], { timeout: 20000 })
+    }
+    // Every wait in this part ends: a run in the page after 120 s, a picture or a video after 20 s.
+    const run = async (key) => {
+      const t = Date.now()
+      const r = await v((key) => Promise.race([window.__studio.commands.run('dossier.job', key), new Promise((_, no) => setTimeout(() => no(Error('dossier.job ' + key + ' did not end in 120 s')), 120000))]), key)
+      return { ...r, took: Date.now() - t }
+    }
+
+    await show(page, 'VFX')
+    await v(() => window.__studio.vfx.pick('spec:sample'))
+    await v(() => window.__studio.tl.stop(true))
+    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
+    await page.waitForSelector(T + '[data-state]', { timeout: 15000 })
+    await v(() => window.__studio.commands.run('dossier.refresh'))
+    for (const step of ['01', '10', '18', '19', '20']) assert.equal(await page.locator(`${T} .vx-dz-job[data-step="${step}"]`).count(), 1, 'no run row for step ' + step)
+
+    // Qingxiao: no block in capture.json, so "Quay bản sạch" is off and says why.
+    await openDossier('qingxiao/sword')
+    const qing = await v((T) => {
+      const b = document.querySelector(T + ' [data-job="01"]')
+      return { text: b.textContent, disabled: b.getAttribute('aria-disabled'), why: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }
+    }, T)
+    say('qingxiao capture', JSON.stringify(qing))
+    assert.equal(qing.text, 'Quay bản sạch')
+    assert.equal(qing.disabled, 'true', 'Quay bản sạch is not aria-disabled for Qingxiao')
+    assert.match(qing.why, /capture\.json/)
+    assert.match(qing.why, /xiao-kit/)
+    const refused = await run('01')
+    assert.equal(refused.ok, false)
+    assert.equal((await jobState()).state, 'idle', 'a disabled capture started a job')
+
+    // rin04/e: capture and move come from the folder; under the held lock the server answers 409 at once.
+    await openDossier('rin04/e')
+    assert.equal(await page.getAttribute(T + ' [data-job="01"]', 'aria-disabled'), 'false', 'Quay bản sạch is off for rin04/e')
+    const before = await jobState()
+    const locked = await run('01')
+    say('capture under the lock', JSON.stringify(locked))
+    assert.equal(locked.status, 409)
+    assert.equal(locked.lock, fs.readFileSync(lockFile, 'utf8').trim())
+    assert(locked.took < 1000, locked.took + ' ms')
+    assert.deepEqual(await jobState(), before, 'a job started under the lock')
+    assert.deepEqual(fs.readdirSync(rinDir), ['brief.md'], 'capture wrote into the dossier')
+    assert.match(await page.textContent(T + ' .vx-dz-status'), /Khóa đo đang bận/)
+    // The page logged that 409 as a failed request: expected here, so not a page error.
+    for (let i = errors.length - 1; i >= 0; i--) if (/409|Conflict/.test(errors[i]) && /vfx\/job|Failed to load resource/.test(errors[i])) errors.splice(i, 1)
+
+    // The other jobs need the lock free: a lock file of the test's own, which each measure takes and gives back.
+    const free = path.join(ref, '.free.lock')
+    process.env.STUDIO_VFX_LOCK = free
+    await openDossier('sample/jobs')
+    const why = await v((T) => Object.fromEntries([...document.querySelectorAll(T + ' [data-job]')].map((b) => [b.dataset.job, b.dataset.why])), T)
+    say('run buttons, why not', JSON.stringify(why))
+    assert.equal(why['18'], '', 'Kiểm sự kiện is off on a dossier with trace.json')
+    assert.match(why['01'], /"sample" không có trong assets\/capture\.json/)
+    const audit = await run('18')
+    say('audit', JSON.stringify(audit))
+    assert.equal(audit.ok, true, JSON.stringify(audit))
+    assert.match(audit.text, /2 lượt.*không lỗi/)
+    assert.match(await page.textContent(T + ' .vx-dz-job[data-step="18"] .vx-dz-result'), /2 lượt/)
+    const target = await run('10')
+    say('measure --target', JSON.stringify(target))
+    assert.equal(target.ok, true, JSON.stringify(target))
+    assert(fs.existsSync(path.join(jobsDir, 'target-measure.json')))
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="10"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
+    const compare = await run('19')
+    say('measure and compare', JSON.stringify(compare))
+    assert.equal(compare.ok, true, JSON.stringify(compare))
+    for (const f of ['take-measure.json', 'compare.mp4', 'accents.png', 'compare.md']) assert(fs.existsSync(path.join(jobsDir, f)), 'no ' + f)
+    assert(!fs.existsSync(free), 'a job left its lock behind')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
+    const shown = await v(async (T) => {
+      const row = document.querySelector(T + ' .vx-dz-job[data-step="19"]')
+      row.scrollIntoView()
+      const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error(what + ': nothing in 20 s')), 20000))])
+      const img = row.querySelector('img[alt="accents.png"]')
+      await within(img.decode(), 'accents.png')
+      const videos = [...row.querySelectorAll('video')]
+      await within(Promise.all(videos.map((x) => (x.readyState >= 1 ? null : new Promise((r) => { x.addEventListener('loadedmetadata', r); x.addEventListener('error', r) })))), 'videos')
+      return { img: img.naturalWidth, videos: videos.map((x) => ({ file: x.dataset.file, muted: x.muted && x.hasAttribute('muted'), ready: x.readyState, w: x.videoWidth })), cells: [...row.querySelectorAll('.vx-dz-md tbody tr')].map((r) => r.firstChild.textContent) }
+    }, T)
+    say('step 19 in place', JSON.stringify(shown))
+    assert(shown.img > 0, 'accents.png does not show')
+    assert.deepEqual(shown.videos.map((x) => x.file), ['take.mp4', 'compare.mp4'])
+    for (const x of shown.videos) assert(x.muted && x.ready >= 1 && x.w > 0, 'a video does not load muted: ' + JSON.stringify(x))
+    assert.deepEqual(shown.cells.map((c) => c.replace(/ \(shared window\)$/, '')), sample.layers.map((l) => l.name))
+    // A <video> asks for byte ranges.
+    const part = await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/file?path=sample/jobs/compare.mp4', { headers: { Range: 'bytes=0-9' }, timeout: 10000 }, (res) => { let n = 0; res.on('data', (c) => (n += c.length)); res.on('end', () => done({ status: res.statusCode, n, range: res.headers['content-range'] })) }).on('timeout', () => fail(Error('Range GET: no answer in 10 s'))).on('error', fail))
+    assert.equal(part.status, 206)
+    assert.equal(part.n, 10)
+    // R3: the table alone and a strip of the clean poses over the take, at the accents.
+    await openDossier('sample/r3')
+    const strip = await run('19')
+    say('R3', JSON.stringify(strip))
+    assert.equal(strip.ok, true, JSON.stringify(strip))
+    assert(fs.existsSync(path.join(r3Dir, 'strip.png')) && fs.existsSync(path.join(r3Dir, 'compare.md')))
+    assert(!fs.existsSync(path.join(r3Dir, 'compare.mp4')), 'R3 made a split movie')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] img[alt="strip.png"]', { state: 'attached', timeout: 20000 })
+    assert.equal(await page.getAttribute(T + ' [data-job="10"]', 'aria-disabled'), 'true', 'Đo --target is on for R3')
+
+    // Step 20: three layer modes, a cold run and three repeats each, in the performance table and perf.md.
+    await openDossier('sample/jobs')
+    const costsBefore = await v(() => window.__studio.perf.costs().length)
+    const perf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf did not end in 180 s')), 180000))]))
+    say('step 20', JSON.stringify({ added: perf.added, programs: perf.programs, device: perf.device, runs: perf.runs.map((r) => `${r.mode}/${r.run}: p50 ${r.p50} p95 ${r.p95} max ${r.max} calls ${r.calls}`) }))
+    assert.equal(perf.runs.length, 12)
+    assert.deepEqual([...new Set(perf.runs.map((r) => r.mode))], ['off', 'core', 'full'])
+    assert.equal(perf.programs, 0, 'programs linked after warm()')
+    assert.equal(perf.added, 2, 'the sample does not add two draw calls at most')
+    assert.equal(await v(() => window.__studio.perf.costs().length), costsBefore + 12, 'the runs are not in the performance table')
+    const perfMd = fs.readFileSync(path.join(jobsDir, 'perf.md'), 'utf8')
+    assert.match(perfMd, /\*\*Device:\*\*/)
+    assert.match(perfMd, /\*\*Resolution:\*\* \d+ × \d+/)
+    assert.match(perfMd, /Programs linked after warm\(\):\*\* 0/)
+    assert.equal(perfMd.split('\n').filter((l) => /^\| (Tắt|Lớp lõi|Đủ)/.test(l)).length, 12)
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="20"] .vx-dz-md[data-rows="12"]', { state: 'attached', timeout: 20000 })
+    assert.equal(await v(() => document.querySelectorAll('[data-cmd*="approve" i]').length), 0)
+    delete process.env.STUDIO_VFX_LOCK
+    report.jobs = { lock409: locked.took, audit: audit.text, compare: shown.cells.length, perf: { added: perf.added, programs: perf.programs, p95: perf.runs.map((r) => r.p95) }, why }
   }
 
   if (parts.includes('tour')) {
