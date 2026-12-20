@@ -656,6 +656,13 @@ export function studioVfx(host: VfxHost) {
       roomPrograms: () => shell.gl()?.info.programs?.length ?? 0,
       /** The room closed last and what its renderer still held then (geometries, textures): 0 and 0 when it cleaned up. */
       left: () => shell.left(),
+      /** The comparison with the sealed labs (tests/vfx-rooms-frozen.mjs): rooms opened while it is on are drawn on
+       *  their lab's own backdrop instead of the shared stage, so only their content differs. */
+      frozen: (on: boolean) => shell.frozen(on),
+      /** In that comparison, Tam Ấn's lab background ("#080c20", "#868699", "#ecdcca"). */
+      labBackground: (color: string) => shell.labBackground(color),
+      /** The shared stage's mode in the rooms: "dark" (Tối) or "light" (Sáng). */
+      stageMode: () => shell.mode(),
       /** The open room's paint pad (paintpad.ts): size, a hash of its pixels, undo steps kept, tool, or null. */
       pad: () => shell.pad(),
       /** The room canvas's pixels now: a hash, mean and near-white share of display values, and the GL error. */
