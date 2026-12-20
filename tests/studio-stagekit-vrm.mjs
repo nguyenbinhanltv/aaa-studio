@@ -71,7 +71,9 @@ try {
   })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
-  await page.evaluate(() => window.__studio.ui.show('ws:charakuru'))
+  // The main scene in Nhân vật: since W3 the Xưởng Charakuru workspace is the workshop itself, so it no longer shows the
+  // scene (corners are scaled to the cell, so another workspace's cell measures the same places).
+  await page.evaluate(() => window.__studio.ui.show('ws:character'))
   await page.waitForTimeout(800)
 
   // The main scene in the workspace's viewport cell, in both modes.
