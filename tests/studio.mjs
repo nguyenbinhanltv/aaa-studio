@@ -305,11 +305,18 @@ try {
   await choose('qing')
 
   // The tree chooses the fighter, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
-  // checks that 1 2 3 leave the item alone).
+  // checks that 1 2 3 leave the item alone). Studio v3 W4: the tree is Nhân vật's; Hoạt ảnh has its one-row picker.
+  await tab('ws:character')
   for (const [from, to] of [['suhsin', 'qing'], ['w:jian', 'qing']]) {
     await choose(from); await page.click(`.st-item[data-item="${to}"]`); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, await page.getAttribute('.st-item.on', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
+  }
+  await tab('ws:animation')
+  for (const [from, to] of [['suhsin', 'qing'], ['w:jian', 'qing']]) {
+    await choose(from); await page.selectOption('#studio .st-picker select', to); await wait(500)
+    const s = await state()
+    assert.deepEqual([s.item, await page.$eval('#studio .st-picker select', (e) => e.value)], [to, to], `the picker, ${to} from ${from}`)
   }
 
   // Notes: write on a frame, come back to it, the answer, OK.
@@ -403,7 +410,8 @@ try {
     await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
-      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('.st-tree')
+      // Studio v3 W4: Hoạt ảnh (where the Studio opens) has the one-row picker in place of the tree.
+      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('#studio .st-picker')
       const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] input, #studio .st-tl-time')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
       return { under: Math.abs(row.left - cell.left) < 1 && Math.abs(row.right - cell.right) < 1 && Math.abs(row.top - cell.bottom) < 1 && row.bottom <= innerHeight,
         tree: t.width > 100 && t.left >= br.left && t.right <= br.right && t.top >= br.top && t.bottom <= br.bottom,

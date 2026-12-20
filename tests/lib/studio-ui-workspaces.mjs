@@ -9,6 +9,10 @@
 //   coming    Xưởng Charakuru shows a panel that says what is to come, in Vietnamese, with no empty list; on a build
 //             it says it runs on the dev server (npm run dev) and its command is locked. Thư viện SFX lists its sounds
 //             (Studio v3 W5; tests/studio-sfx.mjs checks the list)
+//   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
+//             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
+//             and changes the clip list; an item of another kind on stage (a weapon) shows under "Đang mở", also on a
+//             page opened on ?ws=animation&item=w:jian; a cutscene in it plays (none since R0: the count is recorded)
 //   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
@@ -76,6 +80,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       none: [...browser.querySelectorAll('.st-none')].some(shown),
+      picker: [...browser.querySelectorAll('.st-picker select optgroup')].filter(() => shown(browser.querySelector('.st-picker')))
+        .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
     }
   })
   await ev(() => window.__studio.ui.show('panel:dock')); await wait(120)
@@ -83,7 +89,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(250)
     const p = await look()
     const c = p.contract
-    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming }
+    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming }
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
     assert.equal(p.crumb, label, 'the top bar does not name ' + label)
@@ -96,6 +102,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
       assert(want.length > 0 && !p.none, id + ': an empty tree')
     } else assert.equal(p.rows.length, 0, id + ': tree rows show without a tree')
+    // Studio v3 W4: the picker lists the stage items of the workspace's kinds (the tree's rows less its dev rows).
+    if (c.browser.includes('picker')) {
+      const want = p.all.filter(([item, k]) => c.items.includes(k) && !/^(skill|t):/.test(item)).map((r) => r[0])
+      assert.deepEqual(p.picker.filter(([g]) => g !== 'Đang mở').flatMap(([, ids]) => ids), want, id + ': the picker does not list exactly the items of ' + c.items.join(', ') + ': ' + JSON.stringify(p.picker))
+      assert(want.length > 0, id + ': an empty picker')
+    } else assert.equal(p.picker.length, 0, id + ': a picker shows outside its contract')
     await page.screenshot({ path: path.join(outDir, `studio-ui-workspaces-${id}.png`) })
   }
   const W = report.workspaces
@@ -103,6 +115,52 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   assert(!kinds('animation').has('weapon') && !kinds('character').has('cutscene') && !kinds('vfx').has('weapon') && !kinds('arena').has('weapon'), 'weapons or cutscenes out of place: ' + JSON.stringify(W))
   assert.notDeepEqual(W.animation.rows, W.character.rows, 'Hoạt ảnh and Nhân vật list the same rows')
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
+  assert.deepEqual(W.animation.parts, ['picker', 'clips'], 'Hoạt ảnh: the picker over the clip list, and no tree')
+
+  // ---- picker (Studio v3 W4): each character and boss changes the clip list ----
+  {
+    await ev(() => window.__studio.ui.show('ws:animation')); await wait(200)
+    const clips = () => ev(() => [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip))
+    const groups = Object.fromEntries(W.animation.picker)
+    const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
+    report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
+    assert(picks.includes('qing') && picks.length >= 4, 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
+    // From Qingxiao, through every other one and back to her.
+    await ev(() => window.__studio.choose('qing')); await wait(400)
+    let before = (await clips()).join()
+    for (const id of [...picks.filter((x) => x !== 'qing'), 'qing']) {
+      await page.selectOption('#studio .st-picker select', id)
+      await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
+      const changed = await page.waitForFunction((before) => {
+        const l = [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip)
+        return l.length > 0 && l.join() !== before
+      }, before, { timeout: 30000 }).then(() => true, () => false)
+      await wait(300)
+      const list = await clips(), value = await ev(() => document.querySelector('#studio .st-picker select').value)
+      report.picker.picks[id] = { clips: list.length, first: list.slice(0, 3), changed, value }
+      say('picker', id.padEnd(9), list.length, 'clips', changed ? 'changed' : 'SAME', list.slice(0, 3).join(', '))
+      assert(changed && value === id, `picking ${id}: the clip list did not change, or the picker does not name it: ${JSON.stringify(report.picker.picks[id])}`)
+      before = list.join()
+    }
+    // A cutscene plays from the picker (all four went with Rin in R0; any new one is checked here).
+    for (const id of groups['Cutscene'] ?? []) {
+      await page.selectOption('#studio .st-picker select', id)
+      await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
+      const t0 = await ev(() => window.__studio.state().t ?? 0); await wait(1200)
+      const t1 = await ev(() => window.__studio.state().t ?? 0)
+      report.picker.picks[id] = { t0, t1 }
+      assert(t1 > t0, `the cutscene ${id} does not play: ${t0} → ${t1}`)
+    }
+    say('picker', 'cutscenes', report.picker.cutscenes)
+    // An item of another kind on stage shows under "Đang mở", and the picker takes the stage back from it.
+    await ev(() => window.__studio.choose('w:jian')); await wait(600)
+    const outside = await ev(() => { const s = document.querySelector('#studio .st-picker select'); return { value: s.value, group: s.selectedOptions[0]?.parentElement?.label } })
+    report.picker.outside = outside
+    assert.deepEqual(outside, { value: 'w:jian', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
+    await page.selectOption('#studio .st-picker select', 'qing')
+    await page.waitForFunction(() => window.__studio.state().item === 'qing', null, { timeout: 30000 }); await wait(300)
+    assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
+  }
 
   // ---- coming ----
   {
@@ -151,7 +209,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(400)
   const sfxLink = await ev(() => window.__studio.link())
   report.links = {}
-  for (const [url, want] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=qing', 'charakuru'], [sfxLink, 'sfx']]) {
+  for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=qing', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:jian', 'animation', 'w:jian']]) {
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push('link page: ' + e.message))
     await p2.goto(url)
@@ -159,11 +217,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await p2.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     await p2.evaluate(() => window.__studio.ready)
     await p2.waitForTimeout(400)
-    const got = await p2.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui }))
+    const got = await p2.evaluate(() => ({ ws: document.querySelector('#studio').dataset.ws, rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui, item: window.__studio.state().item, picker: document.querySelector('#studio .st-picker select')?.value }))
     await p2.close()
     report.links[url.replace(base, '/')] = got
     say('link', url.replace(base, '/'), JSON.stringify(got))
     assert(got.ws === want && got.rail === 'ws:' + want, `${url} opens ${JSON.stringify(got)}, not ${want}`)
+    if (item) assert(got.item === item && got.picker === item, `${url}: the item or the picker is not ${item}: ${JSON.stringify(got)}`)
   }
   assert(/[?&]ws=sfx\b/.test(sfxLink), 'link() from Thư viện SFX does not name it: ' + sfxLink)
 

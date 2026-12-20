@@ -246,7 +246,8 @@ export async function fields({ open, outDir, errors }) {
   assert.deepEqual(after, old, 'Hủy changed the baseline')
 
   // ---- The tree ------------------------------------------------------------------------------------------------
-  await ev(() => window.__studio.ui.show('ws:animation'))
+  // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).
+  await ev(() => window.__studio.ui.show('ws:character'))
   await ev(() => window.__studio.ui.show('panel:browser'))
   const tree = () => ev(() => {
     const items = [...document.querySelectorAll('#studio [role="tree"] [role="treeitem"]')]
