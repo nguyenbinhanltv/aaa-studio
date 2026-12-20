@@ -8,18 +8,24 @@ import { h } from "../ui/dom";
 import { dropdown, type MenuEntry } from "../ui/menu";
 import type { CharacterSummary } from "./api";
 import type { VrmView } from "./view";
+import { L } from "./lang";
 
-export const STEPS: [string, string][] = [
-  ["source", "Nguồn"],
-  ["images", "Ảnh"],
-  ["candidates", "Mesh"],
-  ["proportion", "Tỷ lệ"],
-  ["rig", "Rig"],
-  ["expressions", "Biểu cảm"],
-  ["review", "Chạy thử"],
+// The steps: id, Vietnamese name, English name (the kit's step.* words). stepName() gives the name in the
+// workshop's language.
+export const STEPS: [string, string, string][] = [
+  ["source", "Nguồn", "Source"],
+  ["images", "Ảnh", "Images"],
+  ["candidates", "Mesh", "Mesh check"],
+  ["proportion", "Tỷ lệ", "Proportions"],
+  ["rig", "Rig", "Rigging"],
+  ["expressions", "Biểu cảm", "Expressions"],
+  ["review", "Chạy thử", "Test"],
 ];
 export const stepIndex = (id: string) => STEPS.findIndex((s) => s[0] === id);
-export const stepName = (id: string) => STEPS[stepIndex(id)]?.[1] ?? id;
+export const stepName = (id: string) => {
+  const s = STEPS[stepIndex(id)];
+  return s ? L(s[1], s[2]) : id;
+};
 
 const PATHS = {
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -60,6 +66,9 @@ const PATHS = {
   shrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/>',
   split: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  // The kit's own globe and caret (public/app/icons.mjs), for the language choice.
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  caret: '<path d="M7 10l5 5 5-5"/>',
 } as const;
 export type Ico = keyof typeof PATHS;
 
@@ -96,26 +105,28 @@ const working = (j: Job) => j?.stage === "lock" || j?.stage === "run";
 
 /** The kit's status chip: failed, working, waiting for the paste, finished, or the step it is at. */
 export function statusChip(c: CharacterSummary, j: Job) {
-  if (j?.stage === "failed") return h("span", { class: "st-vrm-chip fail" }, ico("alert", 12), "Không xong");
-  if (working(j)) return h("span", { class: "st-vrm-chip ai" }, spin(), "Đang làm");
-  if (j) return h("span", { class: "st-vrm-chip make" }, ico("copy", 12), "Chờ dán");
-  if (c.finished) return h("span", { class: "st-vrm-chip done" }, ico("check", 12), "Hoàn thành");
+  if (j?.stage === "failed") return h("span", { class: "st-vrm-chip fail" }, ico("alert", 12), L("Không xong", "Failed"));
+  if (working(j)) return h("span", { class: "st-vrm-chip ai" }, spin(), L("Đang làm", "Working"));
+  if (j) return h("span", { class: "st-vrm-chip make" }, ico("copy", 12), L("Chờ dán", "Paste"));
+  if (c.finished) return h("span", { class: "st-vrm-chip done" }, ico("check", 12), L("Hoàn thành", "Finished"));
   return h("span", { class: "st-vrm-chip make" }, stepName(c.step));
 }
 
-const TAB_TIP: Record<string, string> = {
-  done: "Đã xong. Bấm để xem lại",
-  now: "Bước hiện tại",
-  ai: "Agent đang làm",
-  future: "Chưa tới. Agent sẽ đưa bạn tới đây",
-};
+const TAB_TIP = (): Record<string, string> => ({
+  done: L("Đã xong. Bấm để xem lại", "Finished. Click to look back"),
+  now: L("Bước hiện tại", "The current step"),
+  ai: L("Agent đang làm", "The agent is working"),
+  future: L("Chưa tới. Agent sẽ đưa bạn tới đây", "Later. The agent moves you here"),
+});
 
 /** The kit's step bar: tabs joined by links; a done step shows the source picture or the model's snapshot. */
 export function stepBar(o: { step: string; finished: boolean; job: Job; open: string; source: string | null; snapshot: string | null; go(id: string): void }) {
   const busy = working(o.job);
   const at = o.finished ? STEPS.length : stepIndex(o.step);
-  const nav = h("ol", { class: "st-vrm-steps", "aria-label": "Các bước" });
-  STEPS.forEach(([id, label], i) => {
+  const nav = h("ol", { class: "st-vrm-steps", "aria-label": L("Các bước", "Steps") });
+  const tips = TAB_TIP();
+  STEPS.forEach(([id], i) => {
+    const label = stepName(id);
     const st = i < at ? "done" : i === at ? (busy ? "ai" : "now") : "future";
     const pic = st === "done" ? (id === "source" ? o.source : i >= 3 ? o.snapshot : null) : null;
     const dot = h("span", { class: "st-vrm-dot2" });
@@ -130,7 +141,7 @@ export function stepBar(o: { step: string; finished: boolean; job: Job; open: st
         class: `st-vrm-tab ${st}${o.open === id ? " open" : ""}`,
         disabled: st === "future" || busy,
         "aria-current": o.open === id ? "step" : undefined,
-        title: `${label} · ${TAB_TIP[st]}`,
+        title: `${label} · ${tips[st]}`,
         on: { click: () => o.go(id) },
       },
       dot,
@@ -176,22 +187,23 @@ export function card(c: CharacterSummary, j: Job, on: boolean, snap: string | nu
       class: "st-vrm-card" + (on ? " on" : ""),
       "aria-pressed": String(on),
       data: { id: c.id },
-      title: "Bấm để chọn, bấm đúp để mở",
+      title: L("Bấm để chọn, bấm đúp để mở", "Click to pick, double-click to open"),
       on: { click: () => a.pick(c.id), dblclick: () => a.open(c.id) },
     },
     th,
     h("div", { class: "st-vrm-ci" }, h("b", null, c.name), h("span", { class: "st-vrm-cm" }, statusChip(c, j))),
   );
-  const more = h("button", { type: "button", class: "st-vrm-more", "aria-label": "Menu của " + c.name }, ico("more", 16));
+  const menuName = L("Menu của " + c.name, "Menu of " + c.name);
+  const more = h("button", { type: "button", class: "st-vrm-more", "aria-label": menuName }, ico("more", 16));
   const entries: MenuEntry[] = [
-    { label: "Mở", onSelect: () => a.open(c.id) },
-    { label: "Đổi tên", onSelect: () => a.rename(c.id) },
-    { label: "Đổi ảnh đại diện", onSelect: () => a.thumb(c.id) },
-    { label: "Nhân bản", onSelect: () => a.duplicate(c.id) },
+    { label: L("Mở", "Open"), onSelect: () => a.open(c.id) },
+    { label: L("Đổi tên", "Rename"), onSelect: () => a.rename(c.id) },
+    { label: L("Đổi ảnh đại diện", "Change the thumbnail"), onSelect: () => a.thumb(c.id) },
+    { label: L("Nhân bản", "Duplicate"), onSelect: () => a.duplicate(c.id) },
   ];
-  if (c.finished) entries.push({ label: "Xuất VRM", onSelect: () => a.exportVrm(c.id) });
-  entries.push("separator", { label: "Xóa", destructive: true, onSelect: () => a.remove(c.id) });
-  dropdown(more, entries, "Menu của " + c.name);
+  if (c.finished) entries.push({ label: L("Xuất VRM", "Export VRM"), onSelect: () => a.exportVrm(c.id) });
+  entries.push("separator", { label: L("Xóa", "Delete"), destructive: true, onSelect: () => a.remove(c.id) });
+  dropdown(more, entries, menuName);
   const video = th.querySelector("video");
   if (video && on) void video.play().catch(() => undefined);
   if (video) b.addEventListener("mouseenter", () => void video.play().catch(() => undefined));
@@ -203,13 +215,13 @@ export function shelf(o: { chars: CharacterSummary[]; pick: string; job(c: Chara
   const head = h(
     "header",
     { class: "st-vrm-rph" },
-    h("b", null, "Nhân vật"),
+    h("b", null, L("Nhân vật", "Characters")),
     h("em", { class: "st-vrm-n" }, String(o.chars.length)),
     h(
       "span",
       { class: "st-vrm-tools" },
-      h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Nạp kit", title: "Nạp kit · Mở file .charakit", on: { click: o.importKit } }, ico("upload", 16)),
-      h("button", { type: "button", class: "st-vrm-btnsm", on: { click: o.create } }, ico("plus", 15), "Tạo mới"),
+      h("button", { type: "button", class: "st-vrm-ib", "aria-label": L("Nạp kit", "Import a kit"), title: L("Nạp kit · Mở file .charakit", "Import a kit · Open a .charakit file"), on: { click: o.importKit } }, ico("upload", 16)),
+      h("button", { type: "button", class: "st-vrm-btnsm", on: { click: o.create } }, ico("plus", 15), L("Tạo mới", "New")),
     ),
   );
   const list = o.chars.length
@@ -218,13 +230,13 @@ export function shelf(o: { chars: CharacterSummary[]; pick: string; job(c: Chara
         { class: "st-vrm-cards" },
         o.chars.map((c) => card(c, o.job(c), c.id === o.pick, o.snap(c.id), o.a)),
       )
-    : h("div", { class: "st-vrm-hempty" }, h("span", { class: "st-vrm-eico" }, ico("image", 30)), h("b", null, "Chưa có nhân vật"), h("span", null, "Bắt đầu bằng “Tạo mới”"));
+    : h("div", { class: "st-vrm-hempty" }, h("span", { class: "st-vrm-eico" }, ico("image", 30)), h("b", null, L("Chưa có nhân vật", "No characters yet")), h("span", null, L("Bắt đầu bằng “Tạo mới”", "Start with “New”")));
   return [head, h("div", { class: "st-vrm-rpb" }, list)];
 }
 
 /** The action under the shelf: open, continue, see the work, or new when the shelf is empty. */
 export function homeAction(c: CharacterSummary | null, j: Job, open: (id: string) => void, create: () => void) {
-  const [icon, label] = !c ? (["plus", "Tạo mới"] as const) : working(j) ? (["eye", "Xem việc"] as const) : c.finished ? (["play", "Mở"] as const) : (["chev", "Làm tiếp"] as const);
+  const [icon, label] = !c ? (["plus", L("Tạo mới", "New")] as const) : working(j) ? (["eye", L("Xem việc", "See the work")] as const) : c.finished ? (["play", L("Mở", "Open")] as const) : (["chev", L("Làm tiếp", "Continue")] as const);
   return h("button", { type: "button", class: "st-vrm-ask", on: { click: () => (c ? open(c.id) : create()) } }, ico(icon, 18), h("span", null, label));
 }
 
@@ -237,10 +249,10 @@ export function homeOver(c: CharacterSummary | null, j: Job) {
       "div",
       { class: "st-vrm-hinfo" },
       h("b", null, c.name),
-      h("div", { class: "st-vrm-hrow" }, statusChip(c, j), c.finished ? null : h("span", { class: "st-vrm-hsteps", "aria-label": "Các bước" }, STEPS.map((_, k) => h("i", { class: k < at ? "on" : k === at ? "now" : "" })))),
+      h("div", { class: "st-vrm-hrow" }, statusChip(c, j), c.finished ? null : h("span", { class: "st-vrm-hsteps", "aria-label": L("Các bước", "Steps") }, STEPS.map((_, k) => h("i", { class: k < at ? "on" : k === at ? "now" : "" })))),
     ),
   ];
-  if (!c.level) out.push(h("div", { class: "st-vrm-hint2" }, ico("image", 30), h("span", null, "Chọn ảnh nguồn, nhân vật sẽ đứng ở đây")));
+  if (!c.level) out.push(h("div", { class: "st-vrm-hint2" }, ico("image", 30), h("span", null, L("Chọn ảnh nguồn, nhân vật sẽ đứng ở đây", "Choose a picture and it will stand here"))));
   return out;
 }
 

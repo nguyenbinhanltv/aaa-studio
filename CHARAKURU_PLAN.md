@@ -25,7 +25,7 @@ Lát cắt C0–C5 đã commit trên `main`. **Không** đụng `notes/studio/*`
 | `tools/studio/charakuru-config.mjs` | Nếu `data` cấu hình không có nhân vật thì dùng `%APPDATA%\Charakuru`. |
 | `src/studio/vrm/api.ts` | Client JSON. |
 | `src/studio/vrm/view.ts` | WebGL thứ hai, `@pixiv/three-vrm` 3.6.1 + `three-vrm-animation`, orbit, biểu cảm, VRMA. |
-| `src/studio/vrm/workspace.ts` | UI tiếng Việt: kệ, 7 bước (chỉ hiện), nguồn/ảnh, nút nhờ, xuất, poll job. |
+| `src/studio/vrm/workspace.ts` | UI tiếng Việt hoặc tiếng Anh (`lang.ts`): kệ, 7 bước (chỉ hiện), nguồn/ảnh, nút nhờ, xuất, poll job. |
 | `src/studio/vrm/vrm.css` | Overlay bên phải cây. Không dùng thẻ `<aside>` (CSS game `aside { position:absolute }` từng phá layout). |
 | `src/studio/charakuru.ts` | Re-export workspace native. |
 | `src/studio/studio.ts` | Import CSS VRM. Hàng cây `t:charakuru` chỉ khi `import.meta.env.DEV`. |
@@ -79,7 +79,7 @@ File mới `src/studio/vrm/late.ts` (port từ `public/app/steps/late.mjs` và `
 
 Kiểm: `work/vrm-c4/late-e2e.mjs` (gitignored) chép HIYUKI hoàn thành sang `D:\claude-tmp` (C: gần đầy), cổng 14233, tắt HMR (phiên khác sửa `src/` làm trang tự nạp lại). Qua: đi bộ chạy, 26 ảnh biểu cảm, tác giả lưu, lời nhờ `free` có ảnh `screen.png` và ghi `begin http://127.0.0.1:14233`, làm lại từ Biểu cảm trên bản sao, độ xoay mắt lưu 1.2, thanh khuỷu tay làm mô hình đổi. Ảnh ở `work/vrm-c4/shots/`.
 
-Khác kit còn lại: chưa có mặt nạ chọn khuôn mặt cho ảnh nhỏ khi model không có xương mắt; camera không bay mượt (nhảy thẳng).
+Khác kit còn lại: không còn. Ảnh nhỏ biểu cảm khi model không có xương mắt lấy xương đầu + (0, .07, .02) như `faceCenter` của kit (đã khớp từ C4); camera lướt từ R6.
 
 ### C5 · Vòng agent · XONG (2026-12-20)
 
@@ -130,14 +130,15 @@ Bảng so đầy đủ (153 dòng, ảnh kit từng màn) nằm ở `work/vrm-c9
 | R6 | Khung 3D chung: gizmo trục kiểu Blender (nhìn trực giao), ống 100 mm, sàn lưới có trục, camera lướt | `three/stage.mjs` | XONG (`src/studio/vrm/view.ts`; kiểm `node work/vrm-c9/view-e2e.mjs`) |
 | R7 | Bước đầu: phóng ảnh nguồn, bảng màu, ô chờ, kiểm mesh hai bàn xoay và phóng to | `early.mjs`, `early-3d.mjs` | XONG (kiểm `node work/vrm-c9/early7-e2e.mjs`) |
 | R8 | Chi tiết: tooltip hai dòng, toast có tiêu đề, trạng thái nạp | `ui.mjs` | XONG (kiểm `node work/vrm-c9/notice-e2e.mjs`) |
+| R9 | Ngôn ngữ (user 2026-12-20: chỉ tiếng Việt và tiếng Anh), logo kit, dòng **Sponsored by Tripo** (logo sáng/tối), chữ ký **Made by Nano（ナノ）** ở góc màn nhà | `i18n.mjs`, `screens.mjs` `top()`, `overHome()`, `app.css` | XONG (`src/studio/vrm/lang.ts`: `L(vi, en)`, lưu `localStorage` `vesper_vrm_lang_v1`, không ghi `language` của kit; ô chọn ở thanh trên, dòng Ngôn ngữ trong Cài đặt, góc hộp lần đầu; đổi ngôn ngữ vẽ lại màn đang mở, không nạp lại. Ảnh thương hiệu đọc từ `public/brand` của kit qua `/__vrm/brand/<file>`, không chép vào repo. Kiểm `node work/vrm-c9/lang-e2e.mjs`) |
 
-Ngôn ngữ (ja/en/ko/zh) không làm: xưởng chỉ tiếng Việt. Dòng tài trợ Tripo và chữ ký Nano: hỏi user trước.
+Còn tiếng Việt khi chọn English: nút ✕ **Đóng** của hộp thoại dùng chung trong Studio (`src/studio/ui/dialog.ts`, ngoài xưởng).
 
 Kiểm R4: `node work/vrm-c9/proportion-e2e.mjs` (bản sao trong `D:/claude-tmp`, cổng 14234, không HMR).
 
 ## 5. Ràng buộc
 
-- UI tiếng Việt. Không React. `h()`, bảng lệnh, token Studio.
+- UI tiếng Việt (mặc định) và tiếng Anh. Không React. `h()`, bảng lệnh, token Studio.
 - three 0.180.0. Endpoint chỉ máy local (`tools/vite-local-guard.ts`, header `X-Studio` cho POST).
 - Không đổi mix âm thanh mặc định. Test Playwright: headless, `--mute-audio`.
 - Cổng 5173 thường là server của user: dùng cổng riêng.

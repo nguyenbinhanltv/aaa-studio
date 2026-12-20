@@ -13,7 +13,7 @@ Từ G8 (2026-12-20), điểm vào là `src/boot.ts`. Các ghi chú lịch sử 
 | `dist/` | Chỉ build khi user bảo. Lần gần nhất: 2026-12-17, từ commit `432fd30`. |
 | `public/` | Ghi hoặc xóa file phải được duyệt. |
 | Trailer | Bỏ hẳn theo lời user (2026-12-18): chế độ quay trailer, script render, tài liệu và thư mục xuất đã xóa. Bản cũ trong git, trước commit `d21af28`. |
-| Dịch vụ trả phí | Không chạy Tripo, Dreamina, fal.ai khi chưa được duyệt từng lần. Tripo đã hết hạn từ 2026-12-15: model mới dựng trong Blender theo concept. |
+| Dịch vụ trả phí | Không chạy Tripo, Dreamina, fal.ai khi chưa được duyệt từng lần. Tripo hết hạn 2026-12-15, user mua lại gói 2026-12-20; vẫn hỏi trước mỗi lần chạy. |
 | Tiếng game khi test | Phải tắt. Quy tắc trong `AGENTS.md`. |
 | Âm thanh | Cho phép phối file SFX chất lượng cao với code. Đã dùng 53 mẫu Foley CC0 làm kho nguồn, giữ âm tổng hợp dự phòng. Không tải file voice. |
 | Hiệu năng | Giữ 60–120 FPS. |
@@ -36,7 +36,7 @@ Từ G8 (2026-12-20), điểm vào là `src/boot.ts`. Các ghi chú lịch sử 
 
 ## 2. Việc còn mở
 
-**Charakuru / xưởng VRM (bàn giao 2026-12-19 tối).** User bảo build local và nói đã được cấp phép. Lát cắt C0–C5 đã vào `main`: API kit trên Vite, UI native `src/studio/vrm/`, HIYUKI xem được trong Studio. Plan đầy đủ, việc còn lại C3–C8 và ràng buộc: `CHARAKURU_PLAN.md`. Việc tiếp theo: C3 bước sớm (đánh dấu ảnh, ứng viên mesh, slider tỷ lệ), rồi C4–C5 cho đủ app kit, C6 đưa lên sân, C7 gỡ launcher iframe, C8 tách chunk và `forceContextLoss`. Không chép kit vào git khi chưa có văn bản phép phân phối công khai. Không hủy hay ghi đè `c_i34pcif2` (HIYUKI copy, đang `rig`, còn `project.request.json`) khi chưa hỏi user. Không chạy Tripo khi chưa duyệt từng lần.
+**Charakuru / xưởng VRM (bàn giao 2026-12-19 tối).** User bảo build local và nói đã được cấp phép. Lát cắt C0–C5 đã vào `main`: API kit trên Vite, UI native `src/studio/vrm/`, HIYUKI xem được trong Studio. Plan và ràng buộc: `CHARAKURU_PLAN.md`. C0–C8 và R1–R9 đều XONG (2026-12-20); R9 thêm tiếng Anh (chỉ Việt/Anh), logo kit, dòng Sponsored by Tripo, chữ ký Nano. Không chép kit vào git khi chưa có văn bản phép phân phối công khai. Không hủy hay ghi đè `c_i34pcif2` (HIYUKI copy, đang `rig`, còn `project.request.json`) khi chưa hỏi user. Không chạy Tripo khi chưa duyệt từng lần.
 
 **Studio v2: tiến độ khi dừng (2026-12-19 17:30, user đổi account và máy).** Main ở commit có nhật ký "batch 4"; cổng đầy đủ `batch4` xanh. 20 trong 40 vòng của `STUDIO_PLAN_V2.md` đã vào main: P0, V0, L0, G1, G2, G3, G4, G5, G6, X1, V1, V2, V3, G9a, L1, L2, L3a, L3b, A1, chuẩn bị G7 (công cụ ảnh mốc `tools/studio/golden.mjs`, kiểm kê `docs/main-carve-inventory.md`, số dòng có từ trước G6 nên chạy lại `tools/studio/main-inventory.mjs` trước G7), cùng nửa server của V6. Chi tiết từng vòng, nợ cũ và lệnh kiểm ở `STUDIO_LOOP_LOG.md`.
 - **Việc tiếp theo, theo thứ tự:** L4 (khung mới; mọi khu và thư viện VFX chờ nó) → song song L5, L6, L7, A2, A3, V4, V5 → A4, A5, giao diện V6, V7, V8, V9 → L9, L8. G9b đến G9d chờ G7, G8.
