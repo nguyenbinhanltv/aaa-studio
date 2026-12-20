@@ -325,7 +325,8 @@ export function dossierJobs(ctx: JobsContext) {
       await frames(1);
     }
     over = true;
-    return record;
+    // The record closes on the frames the table samples; with none (no frame drawn) it would never close.
+    return Promise.race([record, new Promise<never>((_, no) => setTimeout(() => no(new Error("Bảng hiệu năng không nhận được khung nào trong 20 giây.")), 20000))]);
   }
   async function runPerf() {
     const p = perfPlan();
@@ -427,7 +428,7 @@ export function dossierJobs(ctx: JobsContext) {
     v.muted = true;
     return h("figure", { class: "vx-dz-media" }, v, h("figcaption", null, name));
   };
-  const picture = (id: string, name: string) => h("figure", { class: "vx-dz-media", data: { file: name } }, h("img", { src: fileUrl(id, name), alt: name, loading: "lazy" }), h("figcaption", null, name));
+  const picture = (id: string, name: string) => h("figure", { class: "vx-dz-media", data: { file: name } }, h("img", { src: fileUrl(id, name), alt: name }), h("figcaption", null, name));
   const lastLine = (step: string) => {
     const l = last.get(step);
     return l ? h("p", { class: "vx-dz-result", data: { ok: l.ok } }, l.text) : null;

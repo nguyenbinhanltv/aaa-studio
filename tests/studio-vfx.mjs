@@ -1320,6 +1320,8 @@ try {
     // step 20's performance runs on the frame-contract sample, written to perf.md.
     const ref = process.env.STUDIO_VFX_REF
     const SKILL = '.agents/skills/aaa-combat-vfx'
+    // No wait here may hang the gate: every call into the page gives up after 200 s (the longest run inside has its own 180 s).
+    const v = (fn, arg) => Promise.race([page.evaluate(fn, arg), new Promise((_, no) => setTimeout(() => no(Error('the page did not answer in 200 s')), 200000).unref())])
     const sample = JSON.parse(fs.readFileSync(SKILL + '/assets/spec.sample.json', 'utf8'))
     const dossier = (id, files = {}) => {
       const d = path.join(ref, ...id.split('/'))
@@ -1355,14 +1357,15 @@ try {
     }
     const lockFile = process.env.STUDIO_VFX_LOCK || realLock
     const T = '#studio [data-ui="tab:dossier"]'
-    const jobState = async () => JSON.parse((await new Promise((done) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/job', (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => done(t)) }))))
+    const jobState = async () => JSON.parse((await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/job', { timeout: 10000 }, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => done(t)) }).on('timeout', () => fail(Error('GET job: no answer in 10 s'))).on('error', fail))))
     const openDossier = async (id) => {
       await v((id) => window.__studio.commands.run('dossier.open', id), id)
-      await page.waitForFunction(([T, id]) => document.querySelector(T)?.dataset.state === 'ready' && document.querySelector(T + ' .ui-select-el')?.value === id, [T, id])
+      await page.waitForFunction(([T, id]) => document.querySelector(T)?.dataset.state === 'ready' && document.querySelector(T + ' .ui-select-el')?.value === id, [T, id], { timeout: 20000 })
     }
+    // Every wait in this part ends: a run in the page after 120 s, a picture or a video after 20 s.
     const run = async (key) => {
       const t = Date.now()
-      const r = await v((key) => window.__studio.commands.run('dossier.job', key), key)
+      const r = await v((key) => Promise.race([window.__studio.commands.run('dossier.job', key), new Promise((_, no) => setTimeout(() => no(Error('dossier.job ' + key + ' did not end in 120 s')), 120000))]), key)
       return { ...r, took: Date.now() - t }
     }
 
@@ -1401,6 +1404,8 @@ try {
     assert.deepEqual(await jobState(), before, 'a job started under the lock')
     assert.deepEqual(fs.readdirSync(rinDir), ['brief.md'], 'capture wrote into the dossier')
     assert.match(await page.textContent(T + ' .vx-dz-status'), /Khóa đo đang bận/)
+    // The page logged that 409 as a failed request: expected here, so not a page error.
+    for (let i = errors.length - 1; i >= 0; i--) if (/409|Conflict/.test(errors[i]) && /vfx\/job|Failed to load resource/.test(errors[i])) errors.splice(i, 1)
 
     // The other jobs need the lock free: a lock file of the test's own, which each measure takes and gives back.
     const free = path.join(ref, '.free.lock')
@@ -1419,19 +1424,21 @@ try {
     say('measure --target', JSON.stringify(target))
     assert.equal(target.ok, true, JSON.stringify(target))
     assert(fs.existsSync(path.join(jobsDir, 'target-measure.json')))
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="10"] .vx-dz-md[data-rows="3"]')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="10"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
     const compare = await run('19')
     say('measure and compare', JSON.stringify(compare))
     assert.equal(compare.ok, true, JSON.stringify(compare))
     for (const f of ['take-measure.json', 'compare.mp4', 'accents.png', 'compare.md']) assert(fs.existsSync(path.join(jobsDir, f)), 'no ' + f)
     assert(!fs.existsSync(free), 'a job left its lock behind')
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] .vx-dz-md[data-rows="3"]')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] .vx-dz-md[data-rows="3"]', { state: 'attached', timeout: 20000 })
     const shown = await v(async (T) => {
       const row = document.querySelector(T + ' .vx-dz-job[data-step="19"]')
+      row.scrollIntoView()
+      const within = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error(what + ': nothing in 20 s')), 20000))])
       const img = row.querySelector('img[alt="accents.png"]')
-      await img.decode()
+      await within(img.decode(), 'accents.png')
       const videos = [...row.querySelectorAll('video')]
-      await Promise.all(videos.map((x) => (x.readyState >= 1 ? null : new Promise((r) => { x.onloadedmetadata = r; x.onerror = r }))))
+      await within(Promise.all(videos.map((x) => (x.readyState >= 1 ? null : new Promise((r) => { x.addEventListener('loadedmetadata', r); x.addEventListener('error', r) })))), 'videos')
       return { img: img.naturalWidth, videos: videos.map((x) => ({ file: x.dataset.file, muted: x.muted && x.hasAttribute('muted'), ready: x.readyState, w: x.videoWidth })), cells: [...row.querySelectorAll('.vx-dz-md tbody tr')].map((r) => r.firstChild.textContent) }
     }, T)
     say('step 19 in place', JSON.stringify(shown))
@@ -1440,7 +1447,7 @@ try {
     for (const x of shown.videos) assert(x.muted && x.ready >= 1 && x.w > 0, 'a video does not load muted: ' + JSON.stringify(x))
     assert.deepEqual(shown.cells.map((c) => c.replace(/ \(shared window\)$/, '')), sample.layers.map((l) => l.name))
     // A <video> asks for byte ranges.
-    const part = await new Promise((done) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/file?path=sample/jobs/compare.mp4', { headers: { Range: 'bytes=0-9' } }, (res) => { let n = 0; res.on('data', (c) => (n += c.length)); res.on('end', () => done({ status: res.statusCode, n, range: res.headers['content-range'] })) }))
+    const part = await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/file?path=sample/jobs/compare.mp4', { headers: { Range: 'bytes=0-9' }, timeout: 10000 }, (res) => { let n = 0; res.on('data', (c) => (n += c.length)); res.on('end', () => done({ status: res.statusCode, n, range: res.headers['content-range'] })) }).on('timeout', () => fail(Error('Range GET: no answer in 10 s'))).on('error', fail))
     assert.equal(part.status, 206)
     assert.equal(part.n, 10)
     // R3: the table alone and a strip of the clean poses over the take, at the accents.
@@ -1450,13 +1457,13 @@ try {
     assert.equal(strip.ok, true, JSON.stringify(strip))
     assert(fs.existsSync(path.join(r3Dir, 'strip.png')) && fs.existsSync(path.join(r3Dir, 'compare.md')))
     assert(!fs.existsSync(path.join(r3Dir, 'compare.mp4')), 'R3 made a split movie')
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] img[alt="strip.png"]')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="19"] img[alt="strip.png"]', { state: 'attached', timeout: 20000 })
     assert.equal(await page.getAttribute(T + ' [data-job="10"]', 'aria-disabled'), 'true', 'Đo --target is on for R3')
 
     // Step 20: three layer modes, a cold run and three repeats each, in the performance table and perf.md.
     await openDossier('sample/jobs')
     const costsBefore = await v(() => window.__studio.perf.costs().length)
-    const perf = await v(() => window.__studio.commands.run('dossier.perf'))
+    const perf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf did not end in 180 s')), 180000))]))
     say('step 20', JSON.stringify({ added: perf.added, programs: perf.programs, device: perf.device, runs: perf.runs.map((r) => `${r.mode}/${r.run}: p50 ${r.p50} p95 ${r.p95} max ${r.max} calls ${r.calls}`) }))
     assert.equal(perf.runs.length, 12)
     assert.deepEqual([...new Set(perf.runs.map((r) => r.mode))], ['off', 'core', 'full'])
@@ -1468,7 +1475,7 @@ try {
     assert.match(perfMd, /\*\*Resolution:\*\* \d+ × \d+/)
     assert.match(perfMd, /Programs linked after warm\(\):\*\* 0/)
     assert.equal(perfMd.split('\n').filter((l) => /^\| (Tắt|Lớp lõi|Đủ)/.test(l)).length, 12)
-    await page.waitForSelector(T + ' .vx-dz-job[data-step="20"] .vx-dz-md[data-rows="12"]')
+    await page.waitForSelector(T + ' .vx-dz-job[data-step="20"] .vx-dz-md[data-rows="12"]', { state: 'attached', timeout: 20000 })
     assert.equal(await v(() => document.querySelectorAll('[data-cmd*="approve" i]').length), 0)
     delete process.env.STUDIO_VFX_LOCK
     report.jobs = { lock409: locked.took, audit: audit.text, compare: shown.cells.length, perf: { added: perf.added, programs: perf.programs, p95: perf.runs.map((r) => r.p95) }, why }
