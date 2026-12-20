@@ -6,8 +6,9 @@
 //   --page '/?item=qing'                                          any mode on one page only (Git Bash rewrites a bare `/`:
 //                                                                 set MSYS_NO_PATHCONV=1)
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
-// Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, the Studio's mount (`window.__studio` and
-// `window.__fox.studio`), the same signal tests/studio.mjs waits for. A request counts when the page asked for it before ready;
+// Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, `__studio.ready` settled (Studio v2 G9b: the first
+// item on stage and the address applied), the same signal the Studio tests wait for; a build from before G9b has no
+// `ready`, and there the Studio's mount (`window.__studio` and `window.__fox.studio`) stands for it. A request counts when the page asked for it before ready;
 // what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/` is the Studio (/studio is
 // its alias), so the pages are `/` alone and with `?item=rin`, `?item=qing`, `?item=suhsin`.
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
@@ -58,11 +59,17 @@ async function load(page, mbps) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } })
   await ctx.addInitScript((mark) => {
     const studio = !new URLSearchParams(location.search).has('qa')
+    const done = () => {
+      window.__loadReady = performance.now()
+      fetch(mark, { cache: 'no-store' }).catch(() => {})
+    }
     const check = () => {
-      if (document.querySelector('canvas[data-ready]') && (!studio || (window.__studio && window.__fox?.studio))) {
-        window.__loadReady = performance.now()
-        fetch(mark, { cache: 'no-store' }).catch(() => {})
-      } else requestAnimationFrame(check)
+      const s = window.__studio
+      if (!document.querySelector('canvas[data-ready]') || (studio && !s)) return requestAnimationFrame(check)
+      if (!studio) return done()
+      if (s.ready) return void Promise.resolve(s.ready).catch(() => {}).then(done)
+      if (window.__fox?.studio) return done() // a build from before G9b
+      requestAnimationFrame(check)
     }
     requestAnimationFrame(check)
   }, MARK)
