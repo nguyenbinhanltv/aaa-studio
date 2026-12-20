@@ -1,7 +1,7 @@
 // node tools/hiyuki-iai/performance-bake.mjs
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -95,4 +95,7 @@ bake('cheer','Cổ vũ',696,false,t=>{
 const wave=goodbye.bindGoodbye(scene,source('wave_goodbye_01'),axes)
 bake('wave_goodbye_01','Ngồi vẫy tay',316,false,t=>{wave(t*30);return goodbye.acting(t*30)})
 fs.writeFileSync(work+'out/motion.json',JSON.stringify(endpoints))
-fs.writeFileSync('src/studio/hiyuki-performance/acting.json.gz',gzipSync(JSON.stringify(clips),{level:8}))
+// Keep the allure lines baked by allure-bake.mjs.
+const path='src/studio/hiyuki-performance/acting.json.gz'
+const allure=JSON.parse(gunzipSync(fs.readFileSync(path))).filter(c=>c.clip.name.startsWith('allure_'))
+fs.writeFileSync(path,gzipSync(JSON.stringify([...clips,...allure]),{level:8}))

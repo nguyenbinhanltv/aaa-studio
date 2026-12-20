@@ -119,8 +119,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     .sub(new T.Vector3().fromArray(data.arc[finish - 1][1]));
   const flowers = new T.Group();
   const release = petals(flowers);
-  bindFlashes(fx.root);
-  bindFlashes(flowers);
+  const initialized = new WeakSet<T.Object3D>();
   let current = fx;
   if (create === moon) {
     for (const version of [2, 3]) {
@@ -140,7 +139,6 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
       if (!variants.has(version)) {
         const variant = moon(data.arc.map(pair => pair.map(xyz => new T.Vector3().fromArray(xyz))), version);
         variant.root.name = name + "_fx";
-        bindFlashes(variant.root);
         variants.set(version, variant);
       }
       current = variants.get(version)!;
@@ -156,6 +154,11 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   }
   function update(frame: number, rate: number) {
     current.seek(Math.min(frame, data.arc.length - 1.001), true);
+    // Water and Lightning create their material pools on the first seek.
+    if (!initialized.has(current.root)) {
+      bindFlashes(current.root);
+      initialized.add(current.root);
+    }
     release(origin, tangent, frame - finish, green ? 3 : 2);
     // Stop for scrubs and background tabs. Resume from the pose, never from a queued cue.
     if (!rate || document.hidden || failed || combatAudio.isMuted) {
