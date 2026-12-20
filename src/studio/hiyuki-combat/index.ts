@@ -6,6 +6,7 @@ import { motion } from "./motion";
 import { panel, MANUAL } from "./panel";
 import { rig, markers } from "./rig";
 import { fitGrip } from "../hiyuki-katana/fit";
+import { fitRelease } from "./release";
 import { combatSound } from "./sound";
 import type { katanaSfx } from "../hiyuki-katana/sfx";
 import { catalog, targets, mark, root, type Step, type Take } from "./score";
@@ -14,8 +15,11 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
   body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>) {
   const sound = combatSound(model, steel);
   const { clips, traces, travel } = await motion();
-  for (const clip of Object.values(clips)) fitGrip(clip);
-  const skeleton = rig(model, mixer, clips);
+  for (const [id, clip] of Object.entries(clips)) {
+    fitGrip(clip);
+    fitRelease(id, clip);
+  }
+  const skeleton = rig(model, mixer, clips, blade);
   const ui = panel(reset => {
     if (reset && take) {
       play(take.name);
