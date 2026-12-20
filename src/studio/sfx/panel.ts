@@ -61,7 +61,11 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
     onChange: (v) => groupBy.set(v as GroupBy),
   });
   const list = h("div", { class: "sfx-list", role: "region", "aria-label": "Danh sách âm" });
-  o.browser.replaceChildren(h("div", { class: "sfx-head" }, h("strong", null, "Thư viện SFX"), count), search, groupSelect.root, list);
+  const none = h("p", { class: "sfx-empty", hidden: true }, "Không có âm nào khớp.");
+  o.browser.replaceChildren(h("div", { class: "sfx-head" }, h("strong", null, "Thư viện SFX"), count), search, groupSelect.root, none, list);
+  const mark = (id: string | undefined) => {
+    for (const b of list.querySelectorAll<HTMLElement>(".sfx-row")) b.setAttribute("aria-pressed", String(b.dataset.sfx === id));
+  };
 
   const row = (s: Sound) =>
     button(
@@ -97,12 +101,10 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; do
         keyed(el.querySelector(".sfx-group-rows")!, g.items, (s) => s.id, row);
       },
     );
-    if (!ordered.length) list.append(h("p", { class: "sfx-empty" }, "Không có âm nào khớp."));
+    none.hidden = ordered.length > 0;
+    mark(picked.peek()?.id);
   });
-  effect(() => {
-    const id = picked()?.id;
-    for (const b of list.querySelectorAll<HTMLElement>(".sfx-row")) b.setAttribute("aria-pressed", String(b.dataset.sfx === id));
-  });
+  effect(() => mark(picked()?.id));
 
   // ---- inspector ----
   const title = h("h2", { class: "sfx-title" });
