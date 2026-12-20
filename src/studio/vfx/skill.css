@@ -16,8 +16,6 @@
   font-size: var(--st-text-xs);
   font-weight: 600;
   color: var(--muted-foreground);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 #studio .sk-layers {
   display: flex;
