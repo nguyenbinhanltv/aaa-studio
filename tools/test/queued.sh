@@ -24,7 +24,7 @@ MSG="${LOCK_NAME:-test} $$ $(date '+%F %T')"
 Q="$ROOT/work/.perf-queue"
 mkdir -p "$Q"
 TICKET="$Q/$(date +%s%N)-$$"
-echo "${LOCK_EXCLUSIVE:+exclusive }$MSG" > "$TICKET"
+echo "v2 ${LOCK_EXCLUSIVE:+exclusive }$MSG" > "$TICKET"
 HELD=()
 cleanup() {
   rm -f "$TICKET"
@@ -33,14 +33,20 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 take() { ( set -o noclobber; echo "$MSG" > "${SLOTS[$1]}" ) 2>/dev/null && HELD+=("${SLOTS[$1]}"); }
-# True while an exclusive waiter is ahead in the queue: it is gathering slots, so let it have them.
+# Tickets start "v2" since slots 3 and up exist; a waiter started by an older copy of this script (no "v2") only
+# knows slots 0 to 2. For slot 0 to 2 a waiter counts every ticket ahead of it; for slot 3 and up only the "v2"
+# ones, since the others will never take those slots.
+# rank_in <all|v2>: my place among those tickets. exclusive_ahead <all|v2>: an exclusive waiter among them is ahead
+# of me, gathering slots, so let it have them.
+ahead() {
+  if [ "$1" = all ]; then ls "$Q" 2>/dev/null; else grep -l '^v2 ' "$Q"/* 2>/dev/null | sed 's#.*/##'; fi |
+    awk -v me="${TICKET##*/}" '$0 < me'
+}
+rank_in() { echo $(( $(ahead "$1" | wc -l) + 1 )); }
 exclusive_ahead() {
-  local f
-  for f in $(ls "$Q" 2>/dev/null | sort); do
-    [ "$f" = "${TICKET##*/}" ] && return 1
-    grep -q '^exclusive ' "$Q/$f" 2>/dev/null && return 0
-  done
-  return 1
+  local pat='^(v2 )?exclusive '
+  [ "$1" = v2 ] && pat='^v2 exclusive '
+  [ -n "$(grep -lE "$pat" "$Q"/* 2>/dev/null | sed 's#.*/##' | awk -v me="${TICKET##*/}" '$0 < me')" ]
 }
 # Free memory in MB (Git Bash and Linux have /proc/meminfo; elsewhere report plenty).
 free_mb() { awk '/^MemFree:/ { print int($2 / 1024); f = 1 } END { if (!f) print 999999 }' /proc/meminfo 2>/dev/null || echo 999999; }
@@ -60,11 +66,13 @@ while :; do
       for ((i = 0; i < N; i++)); do mine $i || take $i || all=; done
       [ -n "$all" ] && { SLOT=0; break; }
     fi
-  elif [ -n "$rank" ] && [ "$rank" -le "$N" ] && ! exclusive_ahead; then
-    for ((i = 0; i < N; i++)); do
-      [ $i -ge 3 ] && [ "$(free_mb)" -lt "$MINFREE" ] && break
-      take $i && { SLOT=$i; break 2; }
-    done
+  else
+    if [ "$(rank_in all)" -le "$N" ] && ! exclusive_ahead all; then
+      for ((i = 0; i < 3 && i < N; i++)); do take $i && { SLOT=$i; break 2; }; done
+    fi
+    if [ $N -gt 3 ] && [ "$(rank_in v2)" -le "$N" ] && ! exclusive_ahead v2 && [ "$(free_mb)" -ge "$MINFREE" ]; then
+      for ((i = 3; i < N; i++)); do take $i && { SLOT=$i; break 2; }; done
+    fi
   fi
   sleep 2
 done
