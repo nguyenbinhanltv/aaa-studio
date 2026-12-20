@@ -19,6 +19,7 @@
 // 5. Sáng and Tối: the Cảnh layer outside the Phòng tập has the two mode buttons, Bloom, Độ nét and Giảm chớp and no
 //    arena row; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
 //    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage.
+//    "Nền tối" in Số đo (measure.dark) turns the stage to Tối, in the Phòng tập too: never the old arena or its fight HUD.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -270,6 +271,18 @@ try {
     check(r.backFromPractice === 'studio', 'leaving the Phòng tập leaves its backdrop: ' + r.backFromPractice)
     r.backToPractice = await ws('arena')
     check(r.backToPractice === 'ink-wash-stage', 'the Phòng tập forgot its backdrop: ' + r.backToPractice)
+    // "Nền tối" in Số đo (measure.dark) darkens the shared stage, never the old arena and its fight HUD (S0 finding 7).
+    const goDark = async () => {
+      await page.evaluate(() => window.__studio.commands.run('measure.dark'))
+      await page.waitForTimeout(400)
+      const s = await stageNow(page)
+      return { key: await page.evaluate(() => window.__studio.arena().key), legacy: s.legacy, backdrop: await page.evaluate(() => document.documentElement.classList.contains('studio-backdrop')) }
+    }
+    r.measureDarkPractice = await goDark()
+    await ws('character')
+    r.measureDarkCharacter = await goDark()
+    for (const [where, d] of [['Phòng tập', r.measureDarkPractice], ['Nhân vật', r.measureDarkCharacter]])
+      check(d.key === 'neutral-grid:dark' && !d.legacy && d.backdrop, `Nền tối in ${where} does not darken the stage: ` + JSON.stringify(d))
     say('modes', JSON.stringify(r))
     await page.close()
   }
