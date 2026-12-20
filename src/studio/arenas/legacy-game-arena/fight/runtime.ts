@@ -4,13 +4,13 @@
 // helpers and src/combat.ts, Rin's moves (fight/rin.ts), the keys and mouse (fight/input.ts), the camera's frame, the
 // frame loop and tick(), and the Studio's host (fight/studio-host.ts). It returns the PracticeRoom boot uses.
 import * as T from "three";
-import type { actors } from "../../../../actors";
+import type { actors, Pose } from "../../../../actors";
 import { combat } from "../../../../combat";
 import { cameraRig, fightView } from "../../../../core/camera-rig";
 import type { audioUi } from "../../../../core/audio-ui";
 import { $, colors, notice } from "../../../../core/dom";
 import type { ItemSlot } from "../../../../core/items";
-import { warmUp } from "../../../../core/warm";
+import { warmObject, warmUp } from "../../../../core/warm";
 import { cutsceneDirector, heroLights } from "../../../../cutscene";
 import { type FightState, type Action, type Key, BUFFER, ARENA, FLOOR, fightState } from "../../../../fightstate";
 import type { foxBoss, BossKind } from "../../../../foxboss";
@@ -41,12 +41,15 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
 
+type Cast = Awaited<ReturnType<typeof actors>>;
+/** Studio v2 G9c: what Rin's load inside the page made: her model and effects, her five afterimages, her swap double. */
+export type RinLoaded = Awaited<ReturnType<Cast["bringRin"]>> & { double: T.Object3D };
 /** What src/boot.ts loads before the fight: the page's switches, the picture, the cast, the arena and the effects. */
 export interface Stage {
   query: URLSearchParams;
   /** Every page but ?qa: the Studio mounts after the warm-up. */
   studioPage: boolean;
-  /** Rin's model and effects were loaded (plan D1). */
+  /** Rin's model and effects were loaded at start-up (plan D1); else she may load in the page (Studio v2 G9c). */
   withRin: boolean;
   audio: ReturnType<typeof audioUi>;
   baking: Promise<unknown>;
@@ -61,7 +64,7 @@ export interface Stage {
   vfx: ReturnType<typeof havoc>;
   /** Studio v2 G9c: the item slots (src/core/items.ts). Suhsin is in hers when the page's set had her, or once the Studio
    *  loaded her in the page: everything here reads her through it, never a value kept from start-up. */
-  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>> };
+  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; rin: ItemSlot<RinLoaded> };
   kit: Awaited<ReturnType<typeof impactKit>>;
 }
 
@@ -84,8 +87,10 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   const { query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots, kit } = st;
   /** Suhsin, if she is loaded (start-up or in the page). */
   const foxNow = () => slots.fox.value;
+  /** Rin is on stage: loaded at start-up, or in the page once her slot passed the warm gate (Studio v2 G9c). */
+  let rinOn = withRin;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
-  const { hero, native, enemy, animate, rewind, snap, imprint, knock, hurt, phantom, spectre, warm, puppet, slump, hilt, tip, chest, head: headBone, stride: runPhase, blend } = cast;
+  const { hero, enemy, animate, rewind, snap, imprint, knock, hurt, phantom, spectre, warm, puppet, slump, hilt, tip, chest, head: headBone, stride: runPhase, blend } = cast;
   // Shared state of the fight (src/fightstate.ts): the modules split out of start() read and write it.
   const S: FightState = fightState();
   const stopFor = (name: string) => name === "Clash_Finisher" ? 0.14 : 0.07;
@@ -237,7 +242,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   // True while a boss cutscene holds the controls.
   const busy = () => boss.capturing();
   // cutscene(name) and preview(kind) (fight/fight.ts): a sequence, or a move or stance by name.
-  const { cutscene, preview } = previews({ S, withRin, boss, party, busy, aim, begin: (n, s) => begin(n, s), close: (n, s, m) => close(n, s, m), ability: (k) => ability(k) });
+  const { cutscene, preview } = previews({ S, get withRin() { return rinOn; }, boss, party, busy, aim, begin: (n, s) => begin(n, s), close: (n, s, m) => close(n, s, m), ability: (k) => ability(k) });
   // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts the bare fight (?qa) on her. On a Studio
   // page it only brings her in (src/core/items.ts): the Studio picks the boss itself, and starts on the construct.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
@@ -480,7 +485,8 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
     party.lens(audio.reduceFlash)
     {
       // Rin04 stage: what the effects need from the fight, then the screen layer they ask for.
-      const st = native.stage;
+      const native = cast.native,
+        st = native.stage;
       st.ctx.foe.copy(target).setY(1.0);
       st.ctx.landed = S.landed;
       st.ctx.reduceFlash = audio.reduceFlash;
@@ -550,7 +556,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
     if (query.has("teamQA")) {
       canvas.dataset.team = JSON.stringify({
         ...squad,
-        rinTake: squad.active===0 ? native.take : undefined,
+        rinTake: squad.active===0 ? cast.native.take : undefined,
         life: S.life,
         cd: S.cd,
         roster: party.members,
@@ -570,7 +576,40 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   }
   // The Studio's host (fight/studio-host.ts): the kit's fills and the opponent, which the old panel and ?teamQA call too,
   // and mount(), which loads the shell and hands it the StudioHost.
-  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, slots, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
+  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, get withRin() { return rinOn; }, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, slots, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
+  // Studio v2 G9c: on a page that opened without Rin, she loads in the page into her slot (src/core/items.ts): her model
+  // and effects take the stand-in's place in the hero's group (src/actors.ts bringRin), her afterimages and swap double
+  // are made again in the slot, and the warm gate shows all of it to the GPU before she counts as on stage.
+  if (!withRin)
+    slots.rin.bind(
+      async (group, progress) => {
+        const got = await cast.bringRin(group, progress);
+        return { ...got, double: jadeRig.adoptRin(got.native.scene, got.native.animations, group) };
+      },
+      async (got, progress) => {
+        // As the start-up warm-up (src/core/warm.ts warmUp): each of her takes touched once so the mixer has bound its
+        // tracks, then her idle.
+        Object.keys(takes).forEach((name, i) => animate(0.2, name as Pose, -2 - i, 0.5, 0, 0, false));
+        for (let i = 0; i < 24; i++) animate(0.02, "Idle_Graceful", -1, 0, 0, 0, false);
+        const model = got.native.scene,
+          shown = model.visible;
+        await warmObject([model, got.native.effects, slots.rin.group], {
+          device,
+          scene,
+          camera,
+          target: r.target,
+          // Her model and afterimages (and the construct's echo) drawn once, as the start-up warm-up shows them.
+          show(on) {
+            model.visible = on || shown;
+            warm(on);
+          },
+          render: () => render(0, 0),
+          progress,
+        });
+        party.join();
+        rinOn = true;
+      },
+    );
   return {
     async warm() {
       // The start-up warm-up (src/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the

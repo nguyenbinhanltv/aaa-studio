@@ -1434,6 +1434,11 @@ export function team(
     members,
     reset,
     handoff,
+    /** Studio v2 G9c: Rin loaded in the page: Qingxiao no longer fights alone, so a swap to Rin is allowed (and a reset
+     *  starts on Rin, as on a page that opened with her). */
+    join() {
+      solo = false
+    },
     settle,
     launch,
     takeoff,

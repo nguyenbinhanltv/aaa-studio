@@ -15,7 +15,7 @@ import { $ } from "./core/dom";
 import { warmAudio } from "./sound";
 import { foxBoss } from "./foxboss";
 import { audioUi } from "./core/audio-ui";
-import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
+import { practiceRoom, type RinLoaded } from "./studio/arenas/legacy-game-arena/fight/runtime";
 import { itemSlot, startSet } from "./core/items";
 import { warmObject } from "./core/warm";
 async function start() {
@@ -38,7 +38,9 @@ async function start() {
     { scene, canvas, camera, device } = r;
   // Studio v2 G9c: Suhsin's slot, made before the cast so scene.children keeps one order whenever she loads. Her duel
   // form joins the construct's group (it shares its place, facing and visibility), her colossal form the slot.
-  const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox");
+  const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox"),
+    // Rin's: her afterimages and swap double when she loads in the page (fight/runtime.ts binds it).
+    rinSlot = itemSlot<RinLoaded>(scene, "rin");
   foxSlot.bind(
     (group, progress) =>
       foxBoss(scene, cast.enemy, vfx, undefined, { group, progress }).catch((e) => {
@@ -78,7 +80,7 @@ async function start() {
   if (set.fox) await foxSlot.start();
   const kit = await impactKit(scene, r.distortion, camera);
   // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
-  const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot }, kit });
+  const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot, rin: rinSlot }, kit });
   // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
   const studioLights = await room.warm();
   $("loading").remove();

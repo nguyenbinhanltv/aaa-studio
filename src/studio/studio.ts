@@ -76,7 +76,7 @@ export interface StudioHost {
    *  G9c: what it has loaded so far, read each time (an item loaded in the page counts once it passed the warm gate). */
   readonly items: ItemSet;
   /** Studio v2 G9c: load an item's slot in the page through the warm gate; `progress` gets done of total (percent).
-   *  Rejects if it cannot (Rin, not yet: the page must open with her). */
+   *  Rejects if the files do not come. */
   load(id: SlotId, progress?: (done: number, total: number) => void): Promise<void>;
   /** The active fighter's ground position (moves with whoever is out). */
   pos: T.Vector3;
@@ -1136,8 +1136,8 @@ export function mount(host: StudioHost) {
   // The page loaded Rin and Suhsin only if the item it opened on needed them (G9b). Choosing an item outside that set
   // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
   // start-up, through the warm gate (src/core/warm.ts warmObject); the item row, the timeline and the effect list wait
-  // until it is done. Nothing here navigates. What cannot load in the page (Rin, see host.load) is refused as in G9b,
-  // with a message whose button opens the page on it.
+  // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
+  // button opens the page on it.
   /** This page can show the item now: what it needs is loaded (a local model needs nothing). */
   const loaded = (id: string) => covers(host.items, id);
   function refuse(it: Item, url = `${location.origin}${location.pathname}?item=${encodeURIComponent(it.id)}`, why = "chưa nạp ở trang này") {

@@ -554,25 +554,39 @@ try {
     assert.deepEqual(foxMoves.links, [], 'shaders compiled during Suhsin moves after the in-page load')
     assert.equal(foxMoves.alloc, 0, 'textures allocated during Suhsin moves after the in-page load')
     assert(giantIn, 'the colossal form after the in-page load')
-    // Rin still loads only with the page (Studio v2 G9c, recorded as debt): refused with the link, no navigation.
-    const urlRin = solo.url(), beforeRin = navigated.length
-    const refused = await solo.evaluate(() => window.__studio.choose('rin').then(() => 'resolved', (e) => String(e?.message ?? e)))
-    await solo.waitForTimeout(1500)
-    const after = await solo.evaluate(() => ({
-      item: window.__studio.state().item,
-      toast: [...document.querySelectorAll('.st-toasts .st-flash')].map((t) => t.textContent.trim()).find((t) => /Rin/.test(t)) ?? null,
-    }))
-    say('load choose(rin)', JSON.stringify({ refused, navigated: navigated.slice(beforeRin), url: solo.url(), after }))
-    assert(refused !== 'resolved' && /item=rin/.test(refused), 'choose(rin) on ?item=qing: ' + refused)
-    assert.deepEqual(navigated.slice(beforeRin), [], 'choose(rin) navigated')
+    // Then Rin, in the same page: her model, motion data and effects load behind the cover, she takes the stand-in's
+    // place, and choose() resolves with her on stage; her E plays, and no move of hers links a program.
+    const beforeRin = navigated.length
+    const t1 = Date.now()
+    const rinIn = await solo.evaluate(() => window.__studio.choose('rin').then(() => 'resolved', (e) => String(e?.message ?? e)))
+    const rinMs = Date.now() - t1
+    await solo.waitForTimeout(900)
+    const rinState = await solo.evaluate(() => ({ item: window.__studio.state().item, active: window.__studio.state().active, loaded: ['rin', 's:intro', 'w:eclipse'].map((id) => window.__studio.loaded(id)) }))
+    await solo.evaluate(() => window.__studio.fx('E'))
+    await solo.waitForTimeout(500)
+    const rinE = await solo.evaluate(() => window.__studio.now().name)
+    await solo.waitForTimeout(2500)
+    const rinGot = asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)).length
+    const rinMoves = await moves(solo)
+    const rinShotIn = await solo.evaluate(() => window.__studio.replay.shot('E', 45))
+    say('load choose(rin) in the page', JSON.stringify({ rinIn, ms: rinMs, navigated: navigated.slice(beforeRin), rinState, rinE, rinGot, moves: rinMoves }))
+    assert.equal(rinIn, 'resolved', 'choose(rin) on ?item=qing')
+    assert.deepEqual(navigated.slice(beforeRin), [], 'choose(rin) loaded a new document')
     assert(await solo.evaluate(() => window.__sameDocument === true), 'choose(rin) reloaded the page')
-    assert.equal(solo.url(), urlRin, 'the address changed')
-    assert.equal(after.item, 'colossus', 'the item changed')
-    assert(after.toast && /Mở trang có mục này/.test(after.toast), 'no message with the link: ' + after.toast)
-    assert.deepEqual(asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)), [], 'Rin downloaded after the refusal')
+    assert.deepEqual(rinState, { item: 'rin', active: 0, loaded: [true, true, true] }, 'Rin on stage after the in-page load')
+    assert.equal(rinE, 'Skill_Resonance', 'her E after the in-page load')
+    assert.equal(rinGot, 1, 'Rin04.glb requested once')
+    assert(rinMoves.n >= 9, 'Rin moves measured: ' + rinMoves.n)
+    assert.deepEqual(rinMoves.programs, [], 'shader programs linked during a Rin move after the in-page load')
+    assert.deepEqual(rinMoves.links, [], 'shaders compiled during Rin moves after the in-page load')
+    // Back to Qingxiao and her E: the stand-in is gone, she still plays.
+    await solo.evaluate(() => window.__studio.choose('qing'))
+    await solo.evaluate(() => window.__studio.fx('E'))
+    await solo.waitForTimeout(400)
+    assert(/Severing_Note/.test(await solo.evaluate(() => window.__studio.now().name)), 'her E after Rin loaded in the page')
     await solo.close()
-    // Suhsin's page: her two GLBs at start-up and none of Rin's; she and her colossal form can be chosen, a cutscene
-    // cannot. Her moves there are the yardstick for the in-page load: as many draw calls at most, the same picture.
+    // Suhsin's page: her two GLBs at start-up; she and her colossal form can be chosen, and a cutscene brings Rin in.
+    // Her moves there are the yardstick for her in-page load: as many draw calls at most, the same picture.
     const fox = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     fox.on('pageerror', (e) => errors.push('load suhsin: ' + e.message))
     await fox.addInitScript(counter)
@@ -592,21 +606,43 @@ try {
       await window.__studio.choose('suhsin')
       return s
     })
-    const foxRefused = await fox.evaluate(() => window.__studio.choose('s:intro').then(() => 'resolved', (e) => String(e?.message ?? e)))
+    // A cutscene there needs Rin: she loads in the page and the scene comes on.
+    const foxScene = await fox.evaluate(() => window.__studio.choose('s:intro').then(() => window.__studio.state().item, (e) => String(e?.message ?? e)))
     const foxFilesThere = [...new Set(foxAsked.filter((u) => /boss_fox/.test(u)).map((u) => new URL(u).pathname))].sort()
     const sameFox = differ(foxShotStart, foxShotIn)
     const moreCalls = Object.entries(foxMoves.calls).filter(([k, v]) => v > (foxMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${foxMovesStart.calls[k]}`)
-    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, rin: foxAsked.filter((u) => /Rin04/i.test(u)).length, foxRefused, calls: foxMovesStart.calls, sameFox }))
+    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, foxScene, calls: foxMovesStart.calls, sameFox }))
     assert.deepEqual(foxReady, { item: 'suhsin', set: { rin: false, fox: true } }, '__studio.ready on ?item=suhsin')
     assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
-    assert.deepEqual(foxAsked.filter((u) => /Rin04/i.test(u)), [], 'Rin downloaded on a Suhsin page')
     assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
-    assert(foxRefused !== 'resolved' && /item=s(%3A|:)intro/.test(foxRefused), 'a cutscene on ?item=suhsin: ' + foxRefused)
+    assert.equal(foxScene, 's:intro', 'a cutscene on ?item=suhsin, Rin loaded in the page')
     assert.deepEqual(foxMovesStart.programs, [], 'shader programs linked during a Suhsin move on ?item=suhsin')
     assert.deepEqual(moreCalls, [], 'Suhsin loaded in the page draws more than at start-up')
     assert(sameFox.same, 'Suhsin loaded in the page replays another picture than at start-up: ' + JSON.stringify(sameFox))
     await fox.close()
-    report.load = { qingMB, rinFilesOnQing: rinFiles.length, foxFilesOnQing: foxFiles.length, refused, suhsin: foxReady.set, foxInPage: { ms: foxMs, calls: foxMoves.calls, callsAtStart: foxMovesStart.calls, picture: sameFox } }
+    // Rin's page: her moves there are the yardstick for her in-page load.
+    const rin = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    rin.on('pageerror', (e) => errors.push('load rin: ' + e.message))
+    await rin.addInitScript(counter)
+    await rin.goto(base + 'studio?item=rin')
+    await rin.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await rin.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    await rin.evaluate(() => window.__studio.ready)
+    await rin.waitForTimeout(1500)
+    const rinMovesStart = await moves(rin)
+    const rinShotStart = await rin.evaluate(() => window.__studio.replay.shot('E', 45))
+    await rin.close()
+    const sameRin = differ(rinShotStart, rinShotIn)
+    const moreRinCalls = Object.entries(rinMoves.calls).filter(([k, v]) => v > (rinMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${rinMovesStart.calls[k]}`)
+    say('load rin', JSON.stringify({ calls: rinMovesStart.calls, alloc: { start: rinMovesStart.alloc, inPage: rinMoves.alloc }, sameRin }))
+    assert.deepEqual(moreRinCalls, [], 'Rin loaded in the page draws more than at start-up')
+    assert(rinMoves.alloc <= rinMovesStart.alloc, `Rin loaded in the page allocates more textures in her moves (${rinMoves.alloc}) than at start-up (${rinMovesStart.alloc})`)
+    assert(sameRin.same, 'Rin loaded in the page replays another picture than at start-up: ' + JSON.stringify(sameRin))
+    report.load = {
+      qingMB, rinFilesOnQing: rinFiles.length, foxFilesOnQing: foxFiles.length, suhsin: foxReady.set,
+      foxInPage: { ms: foxMs, calls: foxMoves.calls, callsAtStart: foxMovesStart.calls, picture: sameFox },
+      rinInPage: { ms: rinMs, calls: rinMoves.calls, callsAtStart: rinMovesStart.calls, alloc: rinMoves.alloc, allocAtStart: rinMovesStart.alloc, picture: sameRin },
+    }
   }
 
   assert.deepEqual(errors, [])

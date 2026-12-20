@@ -26,8 +26,8 @@ export function studioHost(ctx: {
   scene: T.Scene;
   canvas: HTMLCanvasElement;
   camera: T.PerspectiveCamera;
-  /** Rin's model and effects were loaded. */
-  withRin: boolean;
+  /** Rin's model and effects are loaded: read each time (Studio v2 G9c: she may load in the page later). */
+  readonly withRin: boolean;
   /** The fight's shared state, the Studio's hold on it, and the camera's springs and shake. */
   S: FightState;
   studioCtl: ReturnType<typeof studioControl>["studioCtl"];
@@ -47,7 +47,7 @@ export function studioHost(ctx: {
   jadeRig: Awaited<ReturnType<typeof stringblade>>;
   party: ReturnType<typeof team>;
   /** Studio v2 G9c: the item slots (src/core/items.ts); Suhsin is read from hers each time, as she may load later. */
-  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>> };
+  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; rin: ItemSlot<unknown> };
   boss: ReturnType<typeof bossCutsceneDirector>;
   fx: { clear(): void };
   vfx: { clear(): void };
@@ -161,7 +161,7 @@ export function studioHost(ctx: {
             return ctx.withRin;
           },
           // Studio v2 G9b: what the page has loaded (src/core/items.ts); Suhsin counts only if her files came. Studio v2
-          // G9c: read each time, as Suhsin may load in the page later.
+          // G9c: read each time, as either may load in the page later.
           items: {
             get rin() {
               return ctx.withRin;
@@ -173,7 +173,7 @@ export function studioHost(ctx: {
           // Studio v2 G9c: load an item's slot in the page through the warm gate (src/core/items.ts, src/core/warm.ts).
           async load(id: SlotId, progress?: (done: number, total: number) => void) {
             if (id === "fox") await slots.fox.load(progress);
-            else if (!ctx.withRin) throw new Error("Rin loads only with the page");
+            else if (!ctx.withRin) await slots.rin.load(progress);
           },
           pos,
           hero,
@@ -247,8 +247,9 @@ export function studioHost(ctx: {
           },
           // Studio v2 V4: Qingxiao's hilt is her coded sword's (no bone of her rig is one); Rin's the bone at her blade's base.
           hilt: () => {
-            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base") ?? hero;
-            return (squad.active === 1 ? jadeRig.hilt : rinHilt).getWorldPosition(tmp).toArray();
+            // Not kept before she is there (Studio v2 G9c: a page without her finds the bone once she loads).
+            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base");
+            return (squad.active === 1 ? jadeRig.hilt : (rinHilt ?? hero)).getWorldPosition(tmp).toArray();
           },
           // studio-9: cutscenes.
           movie: {
