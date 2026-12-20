@@ -8,6 +8,7 @@ import type { actors } from "../../../../actors";
 import type { bossCutsceneDirector, SceneName } from "../../../../boss";
 import type { cameraRig } from "../../../../core/camera-rig";
 import type { LightRig } from "../../../../core/lights";
+import type { ItemSlot, SlotId } from "../../../../core/items";
 import type { Action, FightState } from "../../../../fightstate";
 import type { foxBoss } from "../../../../foxboss";
 import { takes, mode as rinMode } from "../../../../rin04/motion";
@@ -25,8 +26,8 @@ export function studioHost(ctx: {
   scene: T.Scene;
   canvas: HTMLCanvasElement;
   camera: T.PerspectiveCamera;
-  /** Rin's model and effects were loaded. */
-  withRin: boolean;
+  /** Rin's model and effects are loaded: read each time (Studio v2 G9c: she may load in the page later). */
+  readonly withRin: boolean;
   /** The fight's shared state, the Studio's hold on it, and the camera's springs and shake. */
   S: FightState;
   studioCtl: ReturnType<typeof studioControl>["studioCtl"];
@@ -45,7 +46,8 @@ export function studioHost(ctx: {
   snap: Cast["snap"];
   jadeRig: Awaited<ReturnType<typeof stringblade>>;
   party: ReturnType<typeof team>;
-  fox: Awaited<ReturnType<typeof foxBoss>> | null;
+  /** Studio v2 G9c: the item slots (src/core/items.ts); Suhsin is read from hers each time, as she may load later. */
+  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; rin: ItemSlot<unknown> };
   boss: ReturnType<typeof bossCutsceneDirector>;
   fx: { clear(): void };
   vfx: { clear(): void };
@@ -66,12 +68,14 @@ export function studioHost(ctx: {
   /** Advance everything by `raw` seconds and render. */
   tick(raw: number): void;
 }) {
-  const { scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, fox, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick } = ctx;
+  const { scene, canvas, camera, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, slots, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick } = ctx;
   const squad = party.s,
     { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
   let rinHilt: T.Object3D | undefined;
+  /** Suhsin, if she is loaded (at start-up or in the page). */
+  const foxNow = () => slots.fox.value;
   function debugQ(run:()=>void){
     if(busy()||boss.won||cut.active)return
     if(squad.active!==1){squad.swap=0;swap(1)}
@@ -89,6 +93,7 @@ export function studioHost(ctx: {
   /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
    *  "tacet" the construct fighting back, "fox" Suhsin fighting back; null the Studio's quiet stage again. */
   function opponent(kind: "dummy" | "tacet" | "fox" | null) {
+    const fox = foxNow();
     const want = kind === "fox" && fox ? "fox" : "tacet";
     if (fox && fox.selected !== want) fox.select(want);
     studioCtl.boss = false;
@@ -121,6 +126,7 @@ export function studioHost(ctx: {
   // studio-9: the cutscenes on the studio's stage. Each starts from the fight's opening state, so it looks the same every time.
   function sceneStart(name: string) {
     enterNow();
+    const fox = foxNow();
     if (fox && fox.selected !== "tacet") fox.select("tacet");
     reset();
     if (S.test) toggleTest();
@@ -151,9 +157,24 @@ export function studioHost(ctx: {
         m.mount({
           scene,
           canvas,
-          rin: withRin,
-          // Studio v2 G9b: what the page loaded (src/core/items.ts); Suhsin counts only if her files came.
-          items: { rin: withRin, fox: !!fox },
+          get rin() {
+            return ctx.withRin;
+          },
+          // Studio v2 G9b: what the page has loaded (src/core/items.ts); Suhsin counts only if her files came. Studio v2
+          // G9c: read each time, as either may load in the page later.
+          items: {
+            get rin() {
+              return ctx.withRin;
+            },
+            get fox() {
+              return slots.fox.loaded;
+            },
+          },
+          // Studio v2 G9c: load an item's slot in the page through the warm gate (src/core/items.ts, src/core/warm.ts).
+          async load(id: SlotId, progress?: (done: number, total: number) => void) {
+            if (id === "fox") await slots.fox.load(progress);
+            else if (!ctx.withRin) await slots.rin.load(progress);
+          },
           pos,
           hero,
           head: () => (squad.active === 1 ? jadeRig.head : headBone),
@@ -226,8 +247,9 @@ export function studioHost(ctx: {
           },
           // Studio v2 V4: Qingxiao's hilt is her coded sword's (no bone of her rig is one); Rin's the bone at her blade's base.
           hilt: () => {
-            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base") ?? hero;
-            return (squad.active === 1 ? jadeRig.hilt : rinHilt).getWorldPosition(tmp).toArray();
+            // Not kept before she is there (Studio v2 G9c: a page without her finds the bone once she loads).
+            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base");
+            return (squad.active === 1 ? jadeRig.hilt : (rinHilt ?? hero)).getWorldPosition(tmp).toArray();
           },
           // studio-9: cutscenes.
           movie: {
@@ -341,6 +363,7 @@ export function studioHost(ctx: {
             studioCtl.boss = !!kind;
             if (studioCtl.dummy) target.copy(studioCtl.home);
             studioCtl.dummy = false;
+            const fox = foxNow();
             if (kind) {
               if (fox && fox.selected !== kind) fox.select(kind);
               studioCtl.solo = false;
