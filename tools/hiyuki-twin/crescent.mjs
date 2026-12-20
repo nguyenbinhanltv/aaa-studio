@@ -1,7 +1,7 @@
 import {T,V,pi,tau,ramp,paint} from './brush.mjs'
 import {sample} from './curve.mjs'
 export function create(trace,variant=1){
- const violet=V(.51,.027,.97),red=V(.79,.008,.107),hot=V(1,.115,.53),blush=V(1,.51,.91),white=V(1,.86,1)
+ const violet=V(.38,.16,.81),red=V(.79,.008,.107),hot=V(1,.089,.263),blush=V(1,.48,.74),white=V(.913,.974,1)
  const fx=paint(trace,hot),{sheet,scatter,burst,cut,updates,ripple,rand,gliss,plume,pool}=fx
  const ball=fx.orb(V(0,0,0),.38)
  const path=[[0,.27,.97],[29,.27,.97],[43,.78,.93],[55,1.23,1.03],[73,1.38,.98],[91,1.43,.94],[105,1.74,1.08],[134,1.83,1.04],[162,2.06,.98],[250,2.05,1.02]]

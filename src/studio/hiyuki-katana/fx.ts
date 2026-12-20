@@ -75,7 +75,7 @@ export function katanaFx(track: Track) {
     domeFloor: groundDecal("fog", 8.6, new T.Color(0.5, 0.62, 0.9)),
     flash: screenLayer(WHITE, true),
     dark: screenLayer(new T.Color(0, 0.01, 0.04), false),
-    cuts: CUT_BORN.map(() => rib(2, ICE)),
+    cuts: CUT_BORN.map((_,i) => rib(2, i===13 ? new T.Color(0xff548c) : i%3===0 ? WHITE : ICE)),
     slash2: groundDecal("segs", 6, ICE),
     scars: groundDecal("segs", 12, new T.Color(0.004, 0.008, 0.018), true),
   };
@@ -421,13 +421,13 @@ export function katanaFx(track: Track) {
     {
       // Measured on the reference: the frame whitens over ref 402-404 (f201-202), drops by f203.5 and keeps a faint
       // veil to about f207.
-      L.flash.set(env(f, 200.8, 201.5, 203.5, 1) * 0.55 + env(f, 201, 202, 207, 1.5) * 0.2);
+      L.flash.set(env(f, 200.8, 201.5, 203.5, 1) * 0.25 + env(f, 201, 202, 207, 1.5) * 0.08);
       L.cuts.forEach((rb, k) => {
         const cd = cutDirs[k];
         const age = f - cd.born;
         if (age < 0 || f > 236) return rb.set(() => {}, () => 0, () => 0, 0);
         const grow = clamp01(age / 0.76);
-        const i = (0.68 + 2.55 * Math.exp(-age / 2.6)) * (1 - smooth(226, 236, f));
+        const i = (0.38 + 2.55 * Math.exp(-age / 2.6)) * (1 - smooth(226, 236, f));
         const wid = 0.036 + 0.184 * Math.exp(-age / 2.52);
         rb.set((j, out) => out.copy(cd.p).addScaledVector(cd.d, (j - 0.5) * 2 * 7.5 * grow), () => wid, () => 1, i * 0.95);
       });

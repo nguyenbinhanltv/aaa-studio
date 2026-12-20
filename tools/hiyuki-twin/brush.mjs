@@ -36,7 +36,9 @@ export function paint(trace,tint){
       float tear=smoothstep(.01,.33,d-(n-.28)*rough*.96);
       float strip=exp(-abs(d-.91)*63.)+exp(-abs(d-.82)*104.)*.27;
       float s=window*smoothstep(.0,.04,x)*(1.-smoothstep(.97,1.,x))*(1.-smoothstep(.93,1.,y));
-      vec3 color=hue*gain*tear*(.22+.54*pow(d+.1,2.)+.2*n+.056*grain)+rim*gain*(strip*2.6+.56*exp(-abs(d-.84)*8.));
+      vec3 edge=mix(rim,vec3(.913,.974,1.),.74*smoothstep(.8,.93,d));
+      vec3 color=hue*gain*tear*(.16+.54*pow(max(0.,d+.1),2.)+.2*n+.056*grain)+edge*gain*(strip*2.6+.42*exp(-abs(d-.84)*8.));
+      color=mix(color,vec3(.007,.01,.028),.78*exp(-abs(d-.868)*128.));
       gl_FragColor=vec4(max(color,vec3(0.))*s,s*tear*.94);
     }`,{head:0,tail:0,flow:0,rough:brush,hue:ink,rim:glow},4,undefined,true)
   m.quaternion.copy(q)

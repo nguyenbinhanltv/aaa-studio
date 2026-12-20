@@ -6,6 +6,7 @@ import { h } from "../ui/dom";
 import { commands } from "../ui/commands";
 import type { Clip } from "../timeline";
 import { motion } from "./motion";
+import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 import "../hiyuki-combat/panel.css";
 
 const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][] }> = {
@@ -90,7 +91,10 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       body.add(root);
       return stage;
     }
-    return { id, clip, trace, info, root, mount };
+    const finish = id === "anh-liet" ? 240 : id === "loi-giang" ? 231 : 68;
+    const release = petals(root);
+    const tangent = trace[finish + 1].tip.clone().sub(trace[finish - 1].tip);
+    return { id, clip, trace, info, root, mount, finish, release, tangent };
   });
   const moves = new Map(entries.map(entry => [entry.info.name, entry]));
   let active: typeof entries[number] | undefined;
@@ -148,6 +152,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
       footR.getWorldPosition((u.footR ?? u.feetB)!.value).sub(origin).sub(body.position);
       (u.center ?? u.hip)?.value.copy(hip);
       set.draw(f, fx.checked, camera, view.value);
+      active.release(trace[active.finish].tip, active.tangent, fx.checked ? f-active.finish : -1, 2.3);
       if (set.lens) {
         set.lens.uniforms.frame.value = f;
         if (fx.checked) sceneLens.set(scene, set.lens);

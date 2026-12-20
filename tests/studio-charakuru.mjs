@@ -94,7 +94,7 @@ try {
   // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
   const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
-  const row = page.getByRole('button', { name: 'Charakuru Avatar VRM', exact: true })
+  const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
   assert.equal(await row.count(), 1, 'no Charakuru row in the tree')
   await row.click()
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
