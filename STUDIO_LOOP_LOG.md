@@ -507,3 +507,11 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **W5** (`claude/studio-v3-w5-abfb09`, a session): Thư viện SFX, `src/studio/sfx/`, lists 146 sounds (27 slots, 7 extras, 53 foley regions, 59 HIYUKI cues), plays them under `#mute`, measures waveform, spectrum and loudness offline (same numbers twice), writes nothing; first-load bytes unchanged. Not reached: the timeline has no SFX lane yet.
 - **Gate `15`:** 2 red. `studio-workshops qa` asked for shot `close` (N1 has full/portrait/back, `0a07ed0`) and round-tripped `ink-wash-stage`, which outside the Phòng tập comes back as the shared stage by N1's design (`f0dd74f`: the test round-trips Tối). `practice` timed out once at the dodge under four gates' load and passed in gates 16 and 17. Both passed on `work/15` (`work/logs/15fix-*.log`). Batches 13 and 14 were superseded by 15 and never landed alone.
 - **Queue:** a waiter frees a slot whose holder process is gone (`1cda498`).
+
+
+## Studio v3 · batch 16: B1, W2, and v2's G9d (2026-12-21, main at `c40ed92`)
+
+- **B1** (`studio-v2-b1`): the Studio's frame is static in `index.html` and shows at 0.5 s; `src/studio/boot-screen.ts` steps Khởi tạo đồ họa › Tải nhân vật › Dựng sân › Làm nóng shader › Mở Studio with byte progress, and turns a start-up error or unhandled rejection into an error screen (Tải lại, Chép chi tiết, `?item=hiyuki`). First load +3,393 B. `tests/studio-boot.mjs`.
+- **W2** (`studio-v2-w2`): Nhân vật's book gathers Nhân vật, Boss, Trang bị and Model từ máy; Vật liệu and LOD tabs read the model on stage (`characters/model.ts`, `materials.ts`); all 8 items show the right triangles, bones and textures; audit 15's broken labels fixed. `tests/studio-character.mjs`.
+- **G9d** (`studio-v2-g9d`, Studio v2's last round): `ItemSlot.dispose()` gives back an item loaded in the page (Suhsin, colossus) when the Studio moves away: 190/42/156 → 184/38/152 geometries/textures/programs each round, reload 180–265 ms, 0 programs linked after. Studio v2 is complete.
+- **Gate `16`:** all passed, with batch 15's two test fixes. Studio v3 in main: 9 of 18.
