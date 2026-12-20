@@ -192,3 +192,82 @@ html[data-vx-gray] #field,
 html[data-vx-gray] .vx-view {
   filter: grayscale(1);
 }
+/* Studio v2 V6: the skill's scripts as jobs, and step 20 (src/studio/vfx/dossier-jobs.ts). */
+#studio .vx-dz-job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-2);
+  padding-bottom: var(--st-space-3);
+  border-bottom: 1px solid var(--border);
+}
+#studio .vx-dz-job .vx-dz-step {
+  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-size: var(--st-text-xs);
+  color: var(--muted-foreground);
+}
+#studio .vx-dz-job [aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+#studio .vx-dz-why,
+#studio .vx-dz-jobline,
+#studio .vx-dz-result {
+  margin: 0;
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+  color: var(--muted-foreground);
+}
+#studio .vx-dz-jobline:empty,
+#studio .vx-dz-why:empty {
+  display: none;
+}
+#studio .vx-dz-result[data-ok="false"] {
+  color: var(--destructive);
+}
+#studio .vx-dz-out,
+#studio .vx-dz-core {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--st-space-3);
+}
+#studio .vx-dz-out:empty,
+#studio .vx-dz-core:empty {
+  display: none;
+}
+#studio .vx-dz-out > .vx-dz-result,
+#studio .vx-dz-out > .vx-dz-note,
+#studio .vx-dz-out > .vx-dz-table {
+  flex: 1 1 100%;
+}
+#studio .vx-dz-media {
+  margin: 0;
+  width: 280px;
+  max-width: 100%;
+  font-size: var(--st-text-xs);
+  color: var(--muted-foreground);
+}
+#studio .vx-dz-media :is(video, img) {
+  display: block;
+  width: 100%;
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-2);
+}
+#studio .vx-dz-log {
+  max-height: 180px;
+  margin: 0;
+  overflow: auto;
+  padding: var(--st-space-2);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-2);
+  font-family: var(--st-font-mono, ui-monospace, monospace);
+  font-size: var(--st-text-xs);
+  white-space: pre-wrap;
+}
+#studio .vx-dz-log[hidden] {
+  display: none;
+}
+#studio .vx-dz-md {
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
