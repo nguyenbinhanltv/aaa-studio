@@ -14,6 +14,19 @@ interface Sample {
   ms: number;
   calls: number;
   triangles: number;
+  /** renderer.info.render.frame of that pass (Studio v2 A5: the Perf HUD shows which frame its numbers are from). */
+  frame: number;
+}
+
+/** Studio v2 A5: what the renderer holds, by count, and an estimate of its GPU memory in bytes (perf.memory()). */
+export interface Memory {
+  /** Live geometries, textures and shader programs of the main renderer (renderer.info). */
+  geometries: number;
+  textures: number;
+  programs: number;
+  /** An estimate, not the driver's figure: compare it before and after, never across machines. */
+  gpuBytes: number;
+  parts: { geometry: number; texture: number; targets: number; screen: number; sceneGeometries: number; sceneTextures: number; targetCount: number };
 }
 /** What one move cost, from its start until it was over. */
 export interface Cost {
@@ -66,9 +79,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     return { programs: i.programs?.length ?? 0, geometries: i.memory.geometries, textures: i.memory.textures };
   };
 
+  // Studio v2 A5: the Perf HUD (perfhud.ts) hears every sampled frame.
+  const listeners = new Set<(s: Sample) => void>();
   const before = scene.onAfterRender;
   scene.onAfterRender = function (renderer, ...rest) {
     before.call(this, renderer, ...rest);
+    if (device !== renderer) track(renderer);
     device = renderer;
     eye = rest[1];
     if (!watched && !measuring) sample(renderer);
@@ -80,7 +96,8 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     // A gap of half a second is a hidden tab or a stall in loading, not a frame.
     if (!ms || ms > 500) return;
     const r = renderer.info.render;
-    const s = { ms, calls: r.calls, triangles: r.triangles };
+    const s = { ms, calls: r.calls, triangles: r.triangles, frame: r.frame };
+    for (const fn of listeners) fn(s);
     recent.push(s);
     if (recent.length > 240) recent.shift();
     if (run) step(s);
@@ -205,6 +222,110 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     }
   }
 
+  // ---- Studio v2 A5: GPU memory, estimated ----------------------------------------------------------------------
+  // The render targets the main renderer has drawn into (the composer's buffers, bloom's mips, cost()'s own): no list
+  // of them exists, so setRenderTarget is watched for them; a disposed one is forgotten.
+  const targets = new Set<T.WebGLRenderTarget>();
+  function track(gl: T.WebGLRenderer) {
+    const set = gl.setRenderTarget.bind(gl);
+    gl.setRenderTarget = (t, ...rest) => {
+      if (t && !targets.has(t as T.WebGLRenderTarget)) {
+        const rt = t as T.WebGLRenderTarget;
+        targets.add(rt);
+        rt.addEventListener("dispose", () => targets.delete(rt));
+      }
+      return set(t, ...rest);
+    };
+  }
+  /** Bytes a pixel takes in this format and type (1 for a format it does not know). */
+  function pixelBytes(format: number, type: number) {
+    const channels =
+      format === T.RGBAFormat || format === T.RGBAIntegerFormat ? 4
+      : format === T.RGFormat || format === T.RGIntegerFormat ? 2
+      : 1;
+    const packed = type === T.UnsignedInt248Type ? 4 : type === T.UnsignedShort4444Type || type === T.UnsignedShort5551Type ? 2 : 0;
+    if (packed) return packed;
+    const size =
+      type === T.FloatType || type === T.IntType || type === T.UnsignedIntType ? 4
+      : type === T.HalfFloatType || type === T.ShortType || type === T.UnsignedShortType ? 2
+      : 1;
+    return channels * size;
+  }
+  /** Width, height and layers of a texture's first level, from whatever its image is. */
+  function extent(img: unknown): [number, number, number] {
+    const i = img as { width?: number; height?: number; depth?: number; videoWidth?: number; videoHeight?: number; naturalWidth?: number; naturalHeight?: number } | null;
+    if (!i) return [0, 0, 0];
+    if (Array.isArray(img)) return img.length ? (([w, hh]) => [w, hh, img.length] as [number, number, number])(extent(img[0])) : [0, 0, 0];
+    const w = i.videoWidth || i.naturalWidth || i.width || 0,
+      hh = i.videoHeight || i.naturalHeight || i.height || 0;
+    return [w, hh, i.depth || 1];
+  }
+  const mipped = (t: T.Texture) => t.generateMipmaps && t.minFilter !== T.NearestFilter && t.minFilter !== T.LinearFilter;
+  function textureBytes(t: T.Texture) {
+    // A compressed texture carries its levels: their sizes are what is uploaded.
+    const levels = (t as T.CompressedTexture).isCompressedTexture ? (t.mipmaps as { data?: ArrayBufferView }[] | undefined) : undefined;
+    if (levels?.length) return levels.reduce((n, m) => n + (m.data?.byteLength ?? 0), 0) * ((t as T.CubeTexture).isCubeTexture ? 6 : 1);
+    const [w, hh, layers] = extent(t.image);
+    const base = w * hh * layers * pixelBytes(t.format, t.type);
+    return Math.round(base * (mipped(t) ? 4 / 3 : 1));
+  }
+  /** Geometries and textures in the scene (hidden ones too: they stay on the GPU), the render targets drawn into and
+   *  the canvas's own buffers. Texture: width x height x bytes a pixel for its format and type, 4/3 with mipmaps. */
+  function memory(): Memory {
+    const geos = new Set<T.BufferGeometry>(),
+      texs = new Set<T.Texture>();
+    const addTex = (v: unknown) => {
+      if (v && (v as T.Texture).isTexture) texs.add(v as T.Texture);
+    };
+    const fromMaterial = (m: T.Material) => {
+      for (const v of Object.values(m)) addTex(v);
+      const u = (m as T.ShaderMaterial).uniforms;
+      if (u) for (const k in u) {
+        const v = u[k]?.value;
+        if (Array.isArray(v)) v.forEach(addTex);
+        else addTex(v);
+      }
+    };
+    scene.traverse((o) => {
+      const g = (o as T.Mesh).geometry;
+      if (g?.isBufferGeometry) geos.add(g);
+      const m = (o as T.Mesh).material;
+      if (m) for (const x of Array.isArray(m) ? m : [m]) fromMaterial(x);
+    });
+    addTex(scene.background);
+    addTex(scene.environment);
+    let geometry = 0;
+    for (const g of geos) {
+      for (const a of Object.values(g.attributes)) geometry += (a as T.BufferAttribute).array?.byteLength ?? 0;
+      geometry += g.index?.array.byteLength ?? 0;
+    }
+    let targetBytes = 0;
+    const own = new Set<T.Texture>();
+    for (const rt of targets) {
+      const tx = rt.textures ?? [rt.texture];
+      for (const t of tx) {
+        own.add(t);
+        const px = rt.width * rt.height * Math.max(1, rt.depth) * pixelBytes(t.format, t.type);
+        // A multisampled target keeps its samples beside the texture it resolves into.
+        targetBytes += Math.round(px * (mipped(t) ? 4 / 3 : 1)) + px * (rt.samples || 0);
+      }
+      if (rt.depthBuffer) targetBytes += rt.width * rt.height * 4 * Math.max(1, rt.samples || 0);
+    }
+    let texture = 0;
+    for (const t of texs) if (!own.has(t)) texture += textureBytes(t);
+    const c = device?.domElement;
+    // The canvas: its colour buffer and its depth and stencil.
+    const screen = c ? c.width * c.height * 8 : 0;
+    const info = device?.info;
+    return {
+      geometries: info?.memory.geometries ?? 0,
+      textures: info?.memory.textures ?? 0,
+      programs: info?.programs?.length ?? 0,
+      gpuBytes: geometry + texture + targetBytes + screen,
+      parts: { geometry, texture, targets: targetBytes, screen, sceneGeometries: geos.size, sceneTextures: texs.size, targetCount: targets.size },
+    };
+  }
+
   /** The last `n` frames. */
   function live(n = 120) {
     const s = recent.slice(-n),
@@ -279,6 +400,12 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     },
     watch,
     cost,
+    memory,
+    /** Studio v2 A5: hear every sampled frame (the Perf HUD); returns the undo. */
+    listen(fn: (s: Sample) => void) {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
+    },
     /** Every finished record, newest first. */
     get costs() {
       return costs.slice();
