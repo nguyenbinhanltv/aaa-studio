@@ -10,12 +10,25 @@ Mở **Hoạt ảnh → HIYUKI**, tìm **Combat v2** rồi chọn **Bài diễn 
 
 ### Tuyết Mai · bản Studio
 
+- Bật **Giảm chớp** trong bảng âm thanh để hạ ánh sáng của vệt, hạt và các lớp lóe của Combat, Iai, Twin và R1. Phông, trang phục và điều khiển âm lượng giữ nguyên.
+- Combat luân phiên ba cách phát theo từng động tác. Hướng gió theo mũi kiếm chiếu lên trục ngang máy quay. Khi có thoại, phần ngân giảm 2,5 dB sau 16 ms đầu. Hủy đòn hoặc tua sẽ dừng các tiếng đang phát của lượt đó.
+- Ở sáu khung trộn, hai chân giữ điểm tì và tay phụ bám theo hệ tọa độ cổ tay chính. Nhánh né sớm của A3 dùng lại đường khép ngón đã dựng. C1 mở tay trong khoảng f4–5. Hồng Tinh và Thủy Trảm đưa tay phụ vòng qua lưỡi trước khi chia chương.
+
 - Studio chỉnh góc ngón trên các kênh kiếm lúc nạp clip và nội suy trọng số vùng cổ trên bản GLB trong bộ nhớ. Khi xuất lại model, kiểm tên mesh, số đỉnh và tỉ lệ trong `src/studio/hiyuki-katana/fit.ts`. Các bản HTML và GLB độc lập đã xuất trước đây giữ nguyên.
 - Âm thanh đi qua bộ trộn Studio. Không bia hoặc ngoài tầm vẫn có gió kiếm. Bia trong tầm có tiếng cắt, tiếng đỡ và tiếng gạt theo kết quả tiếp xúc. Các mẫu katana thử riêng của Iai dùng được trên localhost khi có sẵn gói cục bộ. Khi thiếu gói này, Studio dùng Foley CC0 và âm tổng hợp.
 - Giọng mới do **VOICEVOX:九州そら** (16) tổng hợp trên máy, WAV mono 24 kHz. Combat v2 dùng はっ！ (A1), そこっ！ (gạt), 遅い！ (C1 riêng), 断つ！ (H1) và 逃がさない！ (J1). R1 dùng 轟け！ (Lôi Giáng), これで、終わり！ (Ảnh Liệt) và 咲け！ (Hỏa Luân). Các tệp nằm trong `src/studio/hiyuki-combat/`. Khi xuất video có giọng, ghi công **VOICEVOX:九州そら**.
 - Để kiểm tra quỹ đạo so với bản dựng gốc, đặt `CHECK_TRACE=1` cho `tests/hiyuki-combat.mjs` khi có `work/hiyuki-combat/trace.json`. Đặt `SHOTS` thành đường dẫn thư mục ảnh để đo ở 720p, thêm `HYK_HD=1` để đo ở 1080p.
 
 ### Tự kiểm trong Studio
+
+Chạy `node tests/hiyuki-contacts.mjs` với Node 24 từ thư mục gốc. Bài này dùng GLB trong `public/assets/hiyuki` và dữ liệu chuyển động của Studio, kiểm 16 đòn và 95 trường hợp nối ở bước ¼ khung. Phép đo so các điểm ngón với thế thủ chuẩn, cổ tay trái khi đang nắm, chân trụ, cạnh cổ và mũi kiếm. Để kiểm đường kiếm trên trình duyệt, dùng khóa chung như sau.
+
+```powershell
+$env:LOCK_NAME = 'hiyuki-combat'
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-combat.mjs
+```
+
+Để xuất bản xem riêng sau khi đã có `work/hiyuki-combat/Hiyuki.glb` và `trace.json` từ bước dựng gốc, chạy `node tools/hiyuki-combat/portable.mjs`. Kết quả nằm trong `work/hiyuki-tuyet-mai/`. GLB có đủ 16 clip và 26 kênh biểu cảm. HTML tự chứa mô hình, bộ phối hợp và VFX, không phát âm thanh. Dùng Studio để kiểm thoại và tiếng kiếm. Giữ nguyên đầu vào của `studio.mjs` để tránh áp hai lần hiệu chỉnh.
 
 - Dùng Chrome headless tắt tiếng ở 1600×900 và 1280×720. Đối chiếu mũi kiếm trên rig Studio với dữ liệu nguồn trong từng khung phát của 16 clip, tắt **Tại chỗ**. Sai số lớn nhất dưới 0,001 mm. Kiểm tua hai chiều tám bài, so A1 f23 riêng và trong chuỗi, thử đệm lệnh bằng cả phát liên tục và bước từng khung, tua về nhánh cũ, gạt hụt, đỡ, lặp và đổi nhân vật.
 - Đã đổi nền riêng của bài kiếm vì nền sáng làm mờ nét ở A1 f17. Tách nhãn trên thanh thời gian, giữ các mốc chạm. Kiểm tra chuyển về idle, Iai, bài kiếm cũ và đi bộ. Cả năm bộ kiếm cũ qua bài kiểm tra lại. Có một lượt trước đó bị lệch âm ở tốc độ ½, khoảng 241 ms. Lượt chạy lại lệch tối đa khoảng 12 ms.
@@ -77,6 +90,7 @@ node tools/hiyuki-combat/studio.mjs
 node node_modules/typescript/bin/tsc --noEmit
 $env:CHECK_TRACE = "1"
 $env:SHOTS = "work/hiyuki-combat"
-node tests/hiyuki-combat.mjs
-node tests/hiyuki-twin.mjs
+$env:LOCK_EXCLUSIVE = '1'
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-combat.mjs
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-twin.mjs
 ```
