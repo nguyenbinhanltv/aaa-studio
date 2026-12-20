@@ -8,6 +8,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { icon } from "./ui/icons";
+import { windowSize } from "../core/view-size";
 
 interface RefInfo {
   video: HTMLVideoElement;
@@ -179,10 +180,12 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   }
 
   // ---- Drawing ----
+  // The overlay covers the window: the line is drawn and dragged in window px.
   function size() {
-    const dpr = Math.min(devicePixelRatio, 2);
-    const w = Math.round(innerWidth * dpr),
-      h = Math.round(innerHeight * dpr);
+    const dpr = Math.min(devicePixelRatio, 2),
+      win = windowSize();
+    const w = Math.round(win.width * dpr),
+      h = Math.round(win.height * dpr);
     if (over.width !== w || over.height !== h) {
       over.width = w;
       over.height = h;
@@ -316,12 +319,16 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       if (rec) record(n, m);
     }
     size();
-    og.clearRect(0, 0, innerWidth, innerHeight);
+    og.clearRect(0, 0, over.width, over.height);
     drawn = true;
     if (rulerOn) drawRuler();
     if (lineOn) drawLine();
     if (liveOn) drawLive();
-    if (rec) label("● Đang đo " + rec.name, innerWidth / 2, 66, "center");
+    if (rec) {
+      // Over the middle of the picture (Studio v2 L9: the canvas is the viewport cell).
+      const r = canvas.getBoundingClientRect();
+      label("● Đang đo " + rec.name, r.left + r.width / 2, r.top + 26, "center");
+    }
   }
   let drawn = false;
   function clearOverlay() {
@@ -359,10 +366,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   function measureMove(): Promise<Result | null> {
     if (rec) return Promise.resolve(null);
     if (!host.again()) return Promise.resolve(null);
-    // Square character heights in a whole frame: coverage in H² is the same on any framing.
+    // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
     const hp = hPixels(),
-      r = host.ref();
-    const area = hp ? (innerWidth * innerHeight) / (hp * hp) : null,
+      r = host.ref(),
+      frame = canvas.getBoundingClientRect();
+    const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
       videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
     return new Promise((done) => {
       // The clip starts on the next frame: wait for it, then record.

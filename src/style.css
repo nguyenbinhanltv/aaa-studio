@@ -22,6 +22,15 @@ canvas,
 canvas {
   touch-action: none;
 }
+/* Studio v2 L9: the picture is the Studio's viewport cell (--vp-*, written by src/studio/ui/shell.ts), not the whole
+   window under the panels; on a page without the shell (?qa) the variables are unset and it fills the window. */
+#field {
+  inset: auto;
+  left: var(--vp-left, 0px);
+  top: var(--vp-top, 0px);
+  width: var(--vp-width, 100%);
+  height: var(--vp-height, 100%);
+}
 #loading {
   /* Not fully opaque, so the HUD underneath is still composited (and its
      pipelines compiled) while loading. */

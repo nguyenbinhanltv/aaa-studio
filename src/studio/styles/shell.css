@@ -1,5 +1,5 @@
-/* Studio v2 L4: the docked shell (src/studio/ui/shell.ts). #studio is a grid of solid regions over the game's
-   canvas, which still covers the whole window (phase A): only the viewport cell lets the picture through.
+/* Studio v2 L4: the docked shell (src/studio/ui/shell.ts). #studio is a grid of solid regions; since L9 (phase B) the
+   game's canvas is placed in the viewport cell (src/style.css, by --vp-*), and the cell lets the mouse through to it.
    Track sizes are written by shell.ts (--sh-rail, --sh-browser, --sh-inspector, --sh-dock); a closed panel is 0 px.
    Tokens only (styles/tokens.css): no colour of its own, no blur, no shadow at the viewport's edges. */
 #studio {
@@ -38,7 +38,7 @@
   grid-area: browser;
   border-right: 1px solid var(--border);
 }
-/* The viewport: nothing of the Studio's, so the canvas under it shows and takes the mouse. */
+/* The viewport: nothing of the Studio's, so the canvas under it (the same box) shows and takes the mouse. */
 #studio > [data-ui="viewport"] {
   grid-area: viewport;
   background: none;
@@ -538,11 +538,6 @@ html.studio-shell #hud {
   top: var(--vp-top, 0px);
   width: var(--vp-width, 100%);
   height: var(--vp-height, 100%);
-}
-/* These two are placed by the fight in window px (src/ui.ts). */
-html.studio-shell #hud > :is(#target, #lock) {
-  left: calc(0px - var(--vp-left, 0px));
-  top: calc(0px - var(--vp-top, 0px));
 }
 html.studio-shell #bars:before,
 html.studio-shell #bars:after {

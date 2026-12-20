@@ -91,13 +91,15 @@ try {
     assert.equal(await page.$$eval('.st-item', (n, ids) => n.filter((b) => ids.includes(b.dataset.item)).length, ids), 0, `a ${group} source shows in the tree`)
   }
 
-  // Every item stands in the part of the window no panel covers.
+  // Every item stands in the canvas, which is the part of the window no panel covers (Studio v2 L9: __studio.safe is the
+  // canvas's box, the viewport cell).
   const look = () => page.evaluate(() => {
     const { eye, target, at, box } = window.__studio.view(), s = window.__studio.safe
     const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), unit = (a) => a.map((x) => x / Math.hypot(...a))
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-    const f = unit(sub(target, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), k = innerHeight / 2 / Math.tan(Math.PI / 12)
-    const px = (y) => { const d = sub([at[0], y, at[2]], eye), z = dot(d, f); return [innerWidth / 2 + (dot(d, r) / z) * k, innerHeight / 2 - (dot(d, u) / z) * k] }
+    const f = unit(sub(target, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), k = (s.bottom - s.top) / 2 / Math.tan(Math.PI / 12)
+    const cx = (s.left + s.right) / 2, cy = (s.top + s.bottom) / 2
+    const px = (y) => { const d = sub([at[0], y, at[2]], eye), z = dot(d, f); return [cx + (dot(d, r) / z) * k, cy - (dot(d, u) / z) * k] }
     const [x, top] = px(box.high), [, bottom] = px(box.low)
     return { x, top, bottom, mid: (s.left + s.right) / 2, safe: [s.top, s.bottom] }
   })

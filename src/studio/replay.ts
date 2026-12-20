@@ -6,7 +6,8 @@
 // Plan: STUDIO_PLAN.md, loop 7.
 // Studio v2 L7: the 16:9 frame. A picture is the largest 16:9 box in the middle of the canvas, not the whole canvas
 // squeezed to 320x180, and while fixed steps run (or hold) the studio camera frames its subject in that box
-// (`box()`), not in the viewport cell: a baseline saved with the inspector open compares with the inspector folded.
+// (`box()`): a baseline saved with the inspector open compares with the inspector folded. Studio v2 L9: the canvas is
+// the viewport cell, so the frame is the largest 16:9 box in the cell.
 // `REV` is that frame's version, kept with every baseline (src/studio/compare.ts): a baseline of another version is
 // shown as old and not compared. `scout()` steps a move to its end without pictures, so its own frames can be chosen.
 const STEP = 1 / 60;
@@ -195,13 +196,13 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     get heldAt() {
       return left === 0 ? taken : null;
     },
-    /** While fixed steps run or hold: the 16:9 frame of the canvas, in window pixels, for the studio camera to frame
-     *  its subject in; null in real time. */
+    /** While fixed steps run or hold: the size of the canvas's 16:9 frame (CSS px; it lies in the canvas's middle),
+     *  for the studio camera to frame its subject in; null in real time. */
     box() {
       if (left === null) return null;
       const r = source().getBoundingClientRect(),
         f = frame169(r.width, r.height);
-      return { left: r.left + f.x, top: r.top + f.y, right: r.left + f.x + f.w, bottom: r.top + f.y + f.h };
+      return { width: f.w, height: f.h };
     },
     /** Real time again after holdAt. */
     release() {

@@ -14,7 +14,7 @@ Trang kiểm thử `?qa` là trận đấu trần, không có Studio: không t�
 
 ## Bố cục (Studio v2 L4)
 
-Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`, `src/studio/styles/shell.css`): không vùng nào che vùng nào, trang không cuộn. Canvas vẫn phủ cả cửa sổ bên dưới (giai đoạn A, tới vòng L9); ô viewport ở giữa để trống cho nó. Nhân vật, HUD trận đấu, video tham khảo và phòng thử của thư viện VFX đều nằm trong ô đó.
+Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`, `src/studio/styles/shell.css`): không vùng nào che vùng nào, trang không cuộn. Từ vòng L9 canvas chính là ô viewport ở giữa (giai đoạn B): renderer lấy cỡ từ ô đó (`src/core/view-size.ts`), mỗi khung hình đổi cỡ nhiều nhất một lần và không đổi khi ô đứng yên. Nhân vật, HUD trận đấu, video tham khảo và phòng thử của thư viện VFX đều nằm trong ô đó. Từ 2400 px ngang bảng Thuộc tính rộng hai cột (2 x 360, 2 x 400 từ 3440 px) và tab đang mở chảy thành hai cột.
 
 | Vùng | Chỗ và cỡ mặc định | Có gì |
 |---|---|---|
@@ -43,8 +43,8 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 - Cửa sổ hẹp hơn 1280 px: bảng Danh mục thành lớp nổi 240 px trên viewport và đóng sẵn; nút ở thanh trên mở nó, **Esc** đóng.
 - Khi viewport sắp nhỏ hơn 560 x 360, các bảng nhường chỗ theo thứ tự: bảng dưới, Danh mục, Thuộc tính, rồi nhãn của rail. Bảng không đủ chỗ để mở thì Studio báo.
 - **Cảnh** (nút ở cuối hàng transport) và **Âm thanh** (nút cạnh loa) là lớp nổi: mở ra đè lên viewport, không đẩy gì, và ở đó tới khi bấm nút lần nữa hoặc **Esc**.
-- Ảnh của ghi chú cắt theo ô viewport, vì canvas còn nằm dưới các bảng.
-- Kiểm tra: `node tests/studio-ui.mjs <build> shell` (xem `docs/testing.md`).
+- Ảnh của ghi chú là cả canvas, tức ô viewport.
+- Kiểm tra: `node tests/studio-ui.mjs <build> shell` và `node tests/studio-ui.mjs <build> viewport` (xem `docs/testing.md`).
 
 ## Phím tắt
 
@@ -64,7 +64,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - `__studio.version` là `"2.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`.
 - `__studio.commands.list()` liệt kê mọi lệnh (id, tên, nhóm, phím, phạm vi); `__studio.commands.run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút trong Studio mang `data-cmd` là id lệnh của nó.
 - `__studio.ui.list()` cho id của workspace (`ws:vfx`), tab ở bảng Thuộc tính (`tab:Ghi chú`), tab ở bảng dưới (`dock:Hiệu năng`), bảng và lớp nổi (`panel:inspector`, `panel:scene`); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`. Tên trần cũng được (`show("Rig")`, `show("Phòng tập")`). Id của các ngăn cũ vẫn chạy tới vòng L8: `tab:Hoạt ảnh` và `tab:VFX` mở workspace cùng tên với bảng Danh mục, `tab:Cảnh` và `tab:Âm thanh` mở lớp nổi, `tab:Lab` mở bảng dưới, `dock:Rig` và `dock:Shader` mở tab ở bảng Thuộc tính.
-- `__studio.ui.viewport()` và `__studio.safe` là ô viewport lùi vào 12 px. Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; HUD trận đấu xếp theo chúng.
+- `__studio.ui.viewport()` và `__studio.safe` là khung canvas, tức ô viewport (từ L9; trước đó lùi vào 12 px). Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; canvas và HUD trận đấu xếp theo chúng.
 - Lệnh của vỏ: `ws.show` (kèm id workspace), `panel.toggle` (kèm `browser`, `inspector` hoặc `dock`), `panels.toggle`, `region.next`, `region.prev`.
 - `__studio.history.undo()`, `__studio.history.redo()` (Studio v2 L6) như Ctrl+Z và Ctrl+Shift+Z, trả `false` khi không còn gì; `__studio.history.list()` cho tên các việc ở hai ngăn, cũ trước. Lệnh: `history.undo`, `history.redo`.
 - `__studio.snapshot()` (Studio v2 L7, `src/studio/state.ts`) cho trạng thái của Studio thành một đối tượng `StudioState`: workspace, mục, sân, clip và thời điểm (giây), chiêu và bước cố định, tốc độ, Lặp, Tại chỗ, góc máy, camera, bảng màu, Bloom, độ nét, hình nộm, tab đang mở, uniform đang giữ. `__studio.restore(s)` đưa Studio về đó theo một thứ tự cố định (workspace, mục, sân, bảng màu, Bloom, độ nét, hình nộm, nguồn hiệu ứng, clip, tốc độ, Lặp, Tại chỗ, chiêu, góc máy, camera, tab, uniform) và trả `{ applied, skipped }`: phần đã áp và phần không áp được. `__studio.link()` cho địa chỉ mở Studio đúng chỗ đó (`__studio.link(s)` cho một trạng thái khác). Lệnh `link.copy` (nút liên kết ở thanh trên) chép địa chỉ đó.
