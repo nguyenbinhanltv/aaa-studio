@@ -5,14 +5,14 @@ Tests open a finished build in headless Chrome, muted. They never need `dist/`: 
 ## The full gate
 
 ```sh
-bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
+bash tools/test/suite.sh <name> [build|nobuild]
 ```
 
 It checks the documents, type-checks, builds into `work/<name>`, runs every test below and then the Studio's interface baseline. It takes over ten minutes. The log is `work/logs/<name>.log`. It exits 1 and lists the parts if anything failed.
 
 `npm test` runs only what needs no build: the type-check, the document check and `tests/combat-assets.mjs`.
 
-`locked.sh` holds `work/.perf-lock`, so two sessions do not measure at the same time. Only the owner removes the lock.
+Browser tests run in test slots, first come first served: `bash tools/test/queued.sh <command>` waits for one of three slots (`PERF_SLOTS`), and `LOCK_EXCLUSIVE=1` waits for all of them, for the tests that measure frame times. The suite queues each browser test by itself, so a gate never holds the machine for its whole run. In slot N every fixed port a test asks for moves up by 20000 × N (`tests/lib/slot-ports.mjs`), so a test takes its address from the server it started. Slot 0 is `work/.perf-lock`, the file the older `tools/test/locked.sh` takes; only the owner removes a slot.
 
 ## One test
 
