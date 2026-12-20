@@ -1,7 +1,7 @@
 // Studio v3 W5: the Thư viện SFX workspace (src/studio/sfx/), on a build served by vite preview (headless, muted,
 // port 14283). The bars of STUDIO_PLAN_V3.md round W5:
 //   list     every procedural slot but Rin's (category "rin"), every extra sound, every region of the Foley bank and
-//            every HIYUKI cue is a row (the truth is read from the source modules through vite's ssrLoadModule)
+//            every HIYUKI cue is a row (the truth is read from the source modules, bundled in memory by esbuild)
 //   uses     each row of src/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
@@ -27,13 +27,28 @@ const gitStatus = () => execFileSync('git', ['status', '--porcelain'], { encodin
 const statusBefore = gitStatus()
 
 // ---- truth, from the sources ----
-const { createServer, preview } = await import('vite')
-const ssr = await createServer({ configFile: false, root: process.cwd(), logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } })
+// The three source modules bundled by esbuild into memory and imported from a data: URL (vite's SSR loader timed
+// out on a busy machine).
 let expected, liveKeys
-try {
-  const { COMBAT_AUDIO_SLOTS } = await ssr.ssrLoadModule('/src/audio/combatAudioSlots.ts')
-  const { EXTRAS } = await ssr.ssrLoadModule('/src/audio/sfxSynth.ts')
-  const { CUES } = await ssr.ssrLoadModule('/src/studio/hiyuki-katana/sfx-cues.ts')
+{
+  const { build } = await import('esbuild')
+  const out = await build({
+    stdin: {
+      contents: [
+        "export { COMBAT_AUDIO_SLOTS } from './src/audio/combatAudioSlots.ts'",
+        "export { EXTRAS } from './src/audio/sfxSynth.ts'",
+        "export { CUES } from './src/studio/hiyuki-katana/sfx-cues.ts'",
+      ].join('\n'),
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    write: false,
+    logLevel: 'error',
+  })
+  const { COMBAT_AUDIO_SLOTS, EXTRAS, CUES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
   const regions = JSON.parse(readFileSync('src/audio/foley-index.json', 'utf8'))
   const slots = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category !== 'rin').map((s) => s.id)
   const rin = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category === 'rin').length
@@ -41,8 +56,6 @@ try {
   liveKeys = new Set([...slots, ...EXTRAS])
   report.truth = { slots: slots.length, rinSkipped: rin, extras: EXTRAS.length, foley: Object.keys(regions).length, cues: CUES.length, total: expected.length }
   say('sources:', JSON.stringify(report.truth))
-} finally {
-  await ssr.close()
 }
 
 // ---- uses (Node) ----
@@ -68,6 +81,7 @@ const chunk = assets.filter((f) => f.endsWith('.js') && readFileSync(join(outDir
 assert.equal(chunk.length, 1, 'the chunk that registers sfx.pick: ' + chunk.join(', '))
 say('chunk:', chunk[0])
 
+const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14283, strictPort: true }, logLevel: 'error' })
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
@@ -176,6 +190,17 @@ try {
     }),
   )
   assert(drawn.length === 2 && drawn.every((n) => n > 100), 'the waveform and spectrum are not drawn: ' + drawn)
+  // The plots sit in the dock (the game's full-screen canvas rule must not reach them) and leave the top bar clickable.
+  const placed = await v(() => {
+    const plots = document.querySelector('#studio .sfx-plots').getBoundingClientRect()
+    const inside = [...document.querySelectorAll('#studio .sfx-canvas')].every((c) => {
+      const r = c.getBoundingClientRect()
+      return r.top >= plots.top - 1 && r.bottom <= plots.bottom + 1 && r.height > 40
+    })
+    const m = document.querySelector('#mute').getBoundingClientRect()
+    return { inside, muteOnTop: document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)?.closest('#mute') !== null }
+  })
+  assert(placed.inside && placed.muteOnTop, 'the plots leave the dock: ' + JSON.stringify(placed))
   const rowsShown = await v(() => document.querySelectorAll('#studio .sfx-numbers tr').length)
   assert.equal(rowsShown, 11, 'the numbers table')
   // The foley region shows the sounds that use it.
