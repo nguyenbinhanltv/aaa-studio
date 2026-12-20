@@ -273,10 +273,10 @@ export function materialsRoom(): MaterialsRoom {
           const heard = (e: { name: string; time: number }) => (event.value = e.name + " · " + e.time.toFixed(2) + " s");
           study =
             a.kind === "object"
-              ? objectStudy(mod, gl, heard)
+              ? objectStudy(mod, gl, ctx.stage, heard)
               : a.id === "oil-paint"
-                ? objectStudy(await fetchModule("watercolor-tree-v4"), gl, heard, mod)
-                : await shaderStudy(mod, gl);
+                ? objectStudy(await fetchModule("watercolor-tree-v4"), gl, ctx.stage, heard, mod)
+                : await shaderStudy(mod, gl, ctx.stage);
         } catch (e) {
           ctx.progress(null);
           status.value = String(e).slice(0, 140);

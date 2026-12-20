@@ -8,7 +8,6 @@
 import * as T from "three";
 import { makeBrushSet, brushes } from "../../../vfxlib/brushes.mjs";
 import { swing } from "../../../vfxlib/brush-fx.mjs";
-import { random } from "../../../vfxlib/textures.mjs";
 import { stageSource } from "../adapters/stage";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
@@ -58,23 +57,11 @@ export function brushRoom(): LabHost {
       camera.near = 0.1;
       camera.far = 80;
       const scene = new T.Scene();
-      scene.background = new T.Color(0x080e20);
-      scene.fog = new T.FogExp2(0x080e20, 0.045);
       const set = makeBrushSet(),
         fx = swing(set);
       scene.add(fx.group);
-      const rng = random(306),
-        stars = new T.BufferGeometry();
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 900 }, () => [(rng() - 0.5) * 32, rng() * 12 - 2, -rng() * 12]).flat(), 3));
-      const starMat = new T.PointsMaterial({ color: 0x58779a, size: 0.019 });
-      scene.add(new T.Points(stars, starMat));
-      const rings = [2, 2.04, 3.8, 4, 5.6, 7, 9].map((r) => {
-        const ring = new T.Mesh(new T.RingGeometry(r, r + 0.014, 160), new T.MeshBasicMaterial({ color: 0x214366, side: T.DoubleSide }));
-        ring.position.y = -1.95;
-        ring.rotation.x = -Math.PI / 2;
-        scene.add(ring);
-        return ring;
-      });
+      // The shared stage, its floor where the lab's rings lay under the swing (Studio v3 N2).
+      ctx.stage.dress(scene, { ground: -1.95, lab: "brush" });
       const crystal = new T.Mesh(new T.OctahedronGeometry(0.43), new T.MeshStandardMaterial({ color: 0x4582ba, flatShading: true, metalness: 0.3, roughness: 0.38 }));
       crystal.scale.y = 2.25;
       crystal.position.set(1.95, 0.43, 0.15);
@@ -245,12 +232,6 @@ export function brushRoom(): LabHost {
         board.dispose();
         fx.dispose();
         set.dispose();
-        stars.dispose();
-        starMat.dispose();
-        for (const r of rings) {
-          r.geometry.dispose();
-          r.material.dispose();
-        }
         crystal.geometry.dispose();
         crystal.material.dispose();
       };

@@ -5,15 +5,19 @@
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
 //
-// Part arena (A1): the Studio opens on Lưới trung tính (light ground) and compiles the other arenas and the weapon stand
+// Part arena (A1): the Studio opens on the shared stage (Studio v3 N1, src/studio/stagekit/; Lưới trung tính before), in
+// its Sáng mode, and compiles the other arenas and the weapon stand
 // once (__studio.arena().warm). After that the lights the renderer sees, by type, and renderer.info.programs stay the same
 // through the keys 1 2 3 1, the two weapons on the stand (w:jian, w:heaven: the stand's light at 2.2, back to
 // 0 after), the dark ground and the arena buttons: 0 programs linked. The fill light fades to the arena's level. 1 2 3 do
 // nothing while typing in a field or while the Phòng tập has the controls. The old names: __studio.backdrop("studio")
 // opens the grid on its light ground, "arena" the old arena.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
+// Studio v3 N1: the arenas are chosen in the Phòng tập only, so the part works in that workspace; the mode buttons are
+// [data-ground="light"] and [data-ground="dark"] (Sáng, Tối). The rest of the stage is tests/studio-stagekit.mjs.
 //
-// Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo; the joints
+// Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo (and, since Studio v3 W2,
+// the two weapons after them, tests/studio-character.mjs); the joints
 // on stage match tools/studio/budgets.json (Qingxiao 160, HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
 // link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
@@ -100,7 +104,9 @@ async function arena() {
     assert.equal(s.programs, programs, where + ': ' + (s.programs - programs) + ' shader programs linked')
   }
 
-  // The keys, focus on the stage.
+  // The keys, focus on the stage, in the Phòng tập (Studio v3 N1: the only workspace that picks a test backdrop).
+  await ev(() => window.__studio.commands.run('ws.show', 'arena'))
+  await wait(300)
   const FILL = { 'neutral-grid': 0.9, 'ink-wash-stage': 0.75, 'legacy-game-arena': 0 }
   const IDS = { 1: 'neutral-grid', 2: 'ink-wash-stage', 3: 'legacy-game-arena' }
   r.keys = []
@@ -139,14 +145,14 @@ async function arena() {
   await wait(300)
   r.buttons = await ev(() => [...document.querySelectorAll('#studio [data-arena]')].map((b) => [b.dataset.arena, b.dataset.cmd, b.querySelector('kbd')?.textContent]))
   assert.deepEqual(r.buttons, [['neutral-grid', 'arena.neutral', '1'], ['ink-wash-stage', 'arena.ink', '2'], ['legacy-game-arena', 'arena.legacy', '3']])
-  await page.click('#studio [data-ground]')
+  await page.click('#studio [data-ground="dark"]')
   await wait(400)
   let s = await now()
   assert.deepEqual([s.ground, s.key], ['dark', 'neutral-grid:dark'], 'the ground button')
   assert(await ev(() => document.documentElement.classList.contains('studio-dark')), 'html.studio-dark')
   same(s, 'dark ground')
   keep('arena-1-dark.png', await page.screenshot())
-  await page.click('#studio [data-ground]')
+  await page.click('#studio [data-ground="light"]')
   await wait(300)
   assert.equal((await now()).ground, 'light')
   await page.click('#studio [data-arena="ink-wash-stage"]')
@@ -154,7 +160,7 @@ async function arena() {
   s = await now()
   assert.equal(s.id, 'ink-wash-stage', 'the ink-wash button')
   assert(await ev(() => document.querySelector('#studio [data-arena="ink-wash-stage"]').classList.contains('on')), 'its button is not on')
-  assert(await ev(() => document.querySelector('#studio [data-ground]').hidden), 'the ground button shows off the grid')
+  assert(await ev(() => !document.querySelector('#studio [data-ground]').checkVisibility()), 'the mode buttons show off the shared stage')
   same(s, 'ink-wash button')
   await page.click('#studio [data-arena="neutral-grid"]')
   await wait(300)
@@ -258,7 +264,8 @@ async function character() {
 
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.origin, e.files[0]]))
-  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet'], 'the book')
+  // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
+  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
@@ -366,7 +373,7 @@ async function character() {
   assert.equal(m.stats.triangles, tris, `local triangles ${m.stats.triangles}, the manifest reads ${tris}`)
   assert.equal(r.local.shown, m.entry.id, 'the local model is not on stage')
   assert.deepEqual(r.local.requests, [], 'requests for the file')
-  assert.equal((await ev(() => window.__studio.characters.list())).length, 7, 'the local entry is not in the book')
+  assert.equal((await ev(() => window.__studio.characters.list())).length, 9, 'the local entry is not in the book')
   keep('character-local.png', await page.screenshot())
   await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
   await wait(1200)

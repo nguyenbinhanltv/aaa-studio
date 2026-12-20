@@ -877,6 +877,15 @@ export async function foxBoss(
   const api = {
     root,
     colossal,
+    /** Studio v2 G9d: her two mixers, stopped and uncached when her slot gives her back (src/core/items.ts). */
+    mixers: [anim.mixer, giantAnim.mixer],
+    /** Studio v2 G9d: before her slot frees her: the construct back on stage under its own name, and the console
+     *  handle gone (a later load sets it again). */
+    release() {
+      if (selected === "fox") select("tacet");
+      const w = window as unknown as { __fox?: unknown };
+      if (w.__fox === api) delete w.__fox;
+    },
     select,
     reset,
     update,

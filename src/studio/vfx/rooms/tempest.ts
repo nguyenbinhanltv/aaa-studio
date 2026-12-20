@@ -5,7 +5,6 @@
 // byte for byte into src/vfxlib/: the pass sits in the room's composer between the scene and the bloom, as in the lab.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/tempest.md.
 import * as T from "three";
-import { random } from "../../../vfxlib/textures.mjs";
 import { ultimate } from "../../../vfxlib/tempest.mjs";
 import { stageSource } from "../adapters/stage";
 import type { LabHost } from "../labhost";
@@ -53,38 +52,8 @@ export function tempestRoom(): LabHost {
       fx.seek(OPENING, camera, 1, { hit: true });
       fx.group.traverse((o) => (o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).computeBoundingSphere());
       const scene = new T.Scene();
-      scene.background = new T.Color(0x0b0921);
-      scene.fog = new T.FogExp2(0x211d47, 0.045);
-      const rng = random(75),
-        stars = new T.BufferGeometry();
-      stars.setAttribute("position", new T.Float32BufferAttribute(Array.from({ length: 2400 }, () => [(rng() - 0.5) * 46, rng() * 13, -rng() * 16 - 3]).flat(), 3));
-      const starMat = new T.PointsMaterial({ color: 0xcac4ff, size: 0.023 });
-      scene.add(new T.Points(stars, starMat));
-      const solids: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [];
-      function solid(g: T.BufferGeometry, color: number, x: number, y: number, z: number) {
-        const o = new T.Mesh(g, new T.MeshBasicMaterial({ color }));
-        scene.add(o);
-        o.position.set(x, y, z);
-        solids.push(o);
-        return o;
-      }
-      // The lab's set, in its order: the random numbers are drawn one after another.
-      solid(new T.CircleGeometry(32, 96), 0x08081a, 0, 0, 0).rotation.x = -Math.PI / 2;
-      for (let i = 0; i < 70; i++) {
-        const h = rng() * 8,
-          x = rng() * 44 - 22;
-        solid(new T.ConeGeometry(1 + rng() * 3, h, 5), 0x100f27, x, h / 2, -11 - rng() * 9);
-      }
-      for (const side of [-1, 1])
-        for (let i = 0; i < 7; i++) {
-          const x = side * (5.5 + i * 0.65),
-            z = -1 - i * 1.6,
-            h = 1.6 + rng() * 5;
-          solid(new T.BoxGeometry(0.59, h, 0.64), 0x09061a, x, h / 2, z);
-          solid(new T.BoxGeometry(0.62, 0.055, 0.68), 0xffba63, x, h * 0.85, z);
-          solid(new T.BoxGeometry(0.025, h * 0.55, 0.04), 0x9884ed, x, h * 0.5, z + 0.32);
-          solid(new T.OctahedronGeometry(0.19), 0xffcc76, x, h + 0.4, z).scale.y = 2;
-        }
+      // The shared stage, where the lab had its fog, stars, hills and towers (Studio v3 N2).
+      ctx.stage.dress(scene, { lab: "tempest" });
       scene.add(fx.group);
 
       const saved = (ctx.initial as Partial<TempestState> | undefined)?.reduce;
@@ -156,12 +125,6 @@ export function tempestRoom(): LabHost {
       ctx.panel.append(tip);
       unmount = () => {
         fx.dispose();
-        stars.dispose();
-        starMat.dispose();
-        for (const o of solids) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
       };
     },
     unmount() {

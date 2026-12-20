@@ -65,6 +65,18 @@
   --st-note-fixed: var(--chart-2);
   --st-note-reopened: #c48cff;
 
+  /* Studio v3 N1: the shared stage (src/studio/stagekit/palette.ts has the same values; tests/studio-stagekit.mjs
+     checks they agree). The cyclorama of each mode, top / horizon / bottom; the floor, its grid and the turntable. */
+  --st-stage-light-top: #a7abb1;
+  --st-stage-light-mid: #bcbfc4;
+  --st-stage-light-bottom: #aeb1b6;
+  --st-stage-dark-top: #18191b;
+  --st-stage-dark-mid: #121314;
+  --st-stage-dark-bottom: #0e0e0f;
+  --st-stage-floor: #232427;
+  --st-stage-grid: #7d838d;
+  --st-stage-turntable: #1b1c1f;
+
   /* Type: system fonts with full Vietnamese marks, nothing downloaded. */
   --st-font: "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", Arial, sans-serif;
   --st-mono: "Cascadia Mono", Consolas, monospace;
