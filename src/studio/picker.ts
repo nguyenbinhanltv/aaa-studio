@@ -9,7 +9,6 @@ import { h } from "./ui/dom";
 import { commands } from "./ui/commands";
 import { selectField } from "./ui/field";
 import { effect, type Read } from "./ui/store";
-import type { SelectOption } from "./ui/select";
 import type { Row } from "./tree";
 
 export function itemPicker(o: {
@@ -29,8 +28,9 @@ export function itemPicker(o: {
     onChange: (id) => void commands.run("item.choose", id),
   });
   f.select.setAttribute("aria-label", "Nhân vật trên sân");
-  f.select.title = "Chọn nhân vật, boss hay cutscene: danh sách clip đổi theo";
-  const option = (r: Row): SelectOption => ({ value: r.id, label: r.sub ? `${r.name} · ${r.sub}` : r.name });
+  // The row is narrow: an option says the name, and its subtitle too only where two share a name (the two Suhsin);
+  // the full name and subtitle are the option's tooltip and the select's, for the one on stage.
+  const label = (r: Row, all: readonly Row[]) => (r.sub && all.some((x) => x !== r && x.name === r.name) ? `${r.name} · ${r.sub}` : r.name);
   effect(() => {
     const kinds = o.kinds(),
       now = o.now(),
@@ -45,8 +45,9 @@ export function itemPicker(o: {
     const shown = [...groups.values()].some((g) => g.some((r) => r.id === now));
     const outside = shown ? undefined : rows.find((r) => r.id === now);
     const parts = [...(outside ? [["Đang mở", [outside]] as const] : []), ...groups];
-    f.select.replaceChildren(...parts.map(([g, list]) => h("optgroup", { label: g }, list.map((r) => h("option", { value: r.id }, option(r).label)))));
+    f.select.replaceChildren(...parts.map(([g, list]) => h("optgroup", { label: g }, list.map((r) => h("option", { value: r.id, title: r.sub ? `${r.name} · ${r.sub}` : r.name }, label(r, rows))))));
     f.select.value = now;
+    f.select.title = f.select.selectedOptions[0]?.title ?? "Chọn nhân vật, boss hay cutscene: danh sách clip đổi theo";
     f.root.dataset.item = now;
     f.root.dataset.count = String(f.select.options.length);
   });
