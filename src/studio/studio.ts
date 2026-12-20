@@ -25,6 +25,8 @@ import { characterOf } from "./characters/registry";
 import { covers, needs, type Held, type ItemSet, type Left, type SlotId } from "../core/items";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
+import { readModel } from "./characters/model";
+import { lodPanel, materialPanel } from "./characters/materials";
 import { XUELI, xueliStand } from "./xueli";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -504,12 +506,24 @@ export function mount(host: StudioHost) {
     facing: () => subject.facing(),
     entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
   });
+  // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (src/studio/characters/) --
+  // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
+  // the giant, the boss group (the construct or Suhsin's duel body, whichever shows), else Qingxiao's root.
+  const floors = new Set<T.Object3D>([avatar.holder, xueli.holder, local.holder]);
+  const modelNow = () => {
+    const giant = item.id === "colossus" ? fox()?.colossal : undefined;
+    const roots = weaponOf() ? [stand.holder] : avatarOn() ? [avatar.holder] : xueliOn() ? [xueli.holder] : localOn() ? [local.holder] : giant ? [giant] : isBoss() ? [host.enemy] : [host.hero];
+    return readModel(roots, (o) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry");
+  };
+  materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
+  lodPanel(sh.tabs.dock.pane("LOD"), { stage: onStage, shown: shownSection("LOD"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
   const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
     item: () => item.id,
     shown: shownSection("Sổ nhân vật"),
     stage: onStage,
     stand: local,
+    model: modelNow,
     rig: () => rig.info(),
     opened(m) {
       const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
