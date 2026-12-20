@@ -10,7 +10,7 @@ import "./vfx.css";
 import type { Fx } from "../fxlist";
 import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
-import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
+import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
 import { clipSources } from "./adapters/clip";
 import { swordBrowser } from "./browser";
@@ -70,6 +70,9 @@ export interface VfxHost {
   now?(): { t: number } | null;
   /** What `root` adds to the frame on screen; with null, the whole frame's numbers. */
   cost?(root: T.Object3D | null): EffectCost | null;
+  /** Studio v2 A4: the layers of the game's moves (src/studio/vfx/layers.ts). */
+  layers?(): Layer[];
+  setLayer?(id: string, on: boolean): void;
 }
 
 const SCRUB_NOTE: Record<Scrub, string> = {
@@ -252,6 +255,8 @@ export function studioVfx(host: VfxHost) {
     game = gameSources(item, host.fx(), {
       run: host.run,
       hold: host.hold,
+      layers: host.layers,
+      setLayer: host.setLayer,
     });
     const takes = host.clips();
     clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
@@ -323,6 +328,8 @@ export function studioVfx(host: VfxHost) {
   }
   function setLayer(id: string, on: boolean) {
     active?.setLayer(id, on);
+    // Studio v2 A4: a live move goes on playing; its layers are hidden at the draw (layers.ts), not seeked again.
+    if (active?.scrub === "live") return drawHead();
     const f = shown;
     shown = -1;
     draw(Math.max(0, f));
@@ -537,6 +544,10 @@ export function studioVfx(host: VfxHost) {
       active = game.find((g) => g.id === `game:${item}:${f.id}`) ?? null;
       drawHead();
       drawList();
+    },
+    /** Studio v2 A4: a move's layers changed elsewhere (the Kỹ năng tab): its rows show them again. */
+    layersChanged() {
+      if (active?.scrub === "live") drawHead();
     },
     /** Sources a room or the reference list adds (V2, V3). */
     add(s: EffectSource) {

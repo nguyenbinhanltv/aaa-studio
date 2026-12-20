@@ -173,6 +173,36 @@ Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu.
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
 - Nút bật/tắt Bloom nằm ở lớp nổi **Cảnh**.
 
+### Tab Kỹ năng (bảng Thuộc tính; Studio v2 A4)
+
+Mỗi chiêu của game là một nguồn hiệu ứng có lớp. Mã: `src/studio/vfx/layers.ts`, `skill.ts`, `preset.ts`.
+
+- **Lớp** (cũng là các ô đánh dấu dưới tên nguồn ở bảng Danh mục; lệnh `skill.layer`, `vfx.layer`):
+  - **Kiếm**: thân kiếm vẽ bằng `BladeStyleConfig` (`src/blade-style.ts`).
+  - **Rig kiếm**: rig kiếm của Thanh Tiêu (`src/sword-rig.ts`) và vệt sau mũi kiếm.
+  - **Vệt**: dải vệt lưỡi kiếm của `effects()` (`src/fx.ts`).
+  - **Sóng xung kích**: vòng và vòm theo bảng tên `SHOCK` trong `layers.ts`: `fx_ring` (`src/fx.ts`), `havoc_ripples` (`src/havoc.ts`), hình `vfx_shockwave_ring` và `vfx_shockwave_dome` của bộ va chạm (`src/impact.ts`).
+  - **Rung camera**: tắt thì `studioCtl.shake` là 0. **Hệ số rung** (lệnh `skill.gain`) chính là ô **Rung camera** của tab Kiểm thử.
+  - **Uniform …**: mỗi giá trị đang giữ ở tab Shader. Tắt thì trả giá trị đó cho game.
+- Lớp tắt chỉ bị ẩn lúc vẽ: ẩn trong `onBeforeRender` của cảnh, hiện lại trong `onAfterRender`. Trạng thái của game không đổi, material không đổi, chiêu vẫn chạy tiếp.
+- Chưa ẩn được méo màn hình của sóng xung kích (lượt hậu kỳ của `src/render.ts`).
+- **Kiếm**: ink và qi (ba số r g b, có thể quá 1) và erosion của `BladeStyleConfig`, ghi thẳng vào uniform. **uProgress rig kiếm** giữ `style.uProgress` qua `hold()` của tab Shader (lệnh `skill.hold`). Nút ↺ trả giá trị cho game.
+- **Seed** (lệnh `skill.seed`): seed của `Math.random` khi chạy bước cố định (so hai lần chạy, về khung N, mốc), mặc định `0x9e3779b9` (2654435769). Seed khác mặc định đi vào liên kết (`seed=`) và `__studio.snapshot()`.
+- **Đường tốc độ** (lệnh `skill.ramp`, `skill.rampReset`):
+  - Có 2 đến 8 điểm `t:rate`, nối thẳng. `t` đi từ 0 đến 1 trên độ dài chiêu (số khung của nguồn). `rate` từ 0,05 đến 4.
+  - Kéo điểm trên ô vẽ. Bấm chỗ trống để thêm điểm, bấm đúp điểm giữa để bỏ. Cũng có thể gõ các điểm vào ô chữ rồi Enter.
+  - Thời gian thật: thời gian của khung nhân với rate. Bước cố định: đường được quy thành số bước 1/60 s mỗi khung, nên hai lượt chạy giống nhau.
+  - Dòng bên cạnh ghi số khung chiêu sẽ chạy.
+- **Preset**:
+  - **Lưu preset** (lệnh `skill.savePreset`) lưu `SkillPreset` phiên bản 1 vào trình duyệt (`studio_skill_presets_v1`). Preset lưu nguồn, seed, đường tốc độ, lớp và hệ số rung, màu kiếm, uniform đang giữ. Preset cũ của tab Shader (`studio_shader_presets_v1`) hiện với đuôi "(shader)".
+  - **Lưu tệp** (`skill.download`) tải preset hiện tại thành JSON.
+  - **Mở tệp** (`skill.open`) kiểm tệp bằng `validate()`. Phiên bản khác 1 hay giá trị sai thì từ chối, nói lý do và không đổi gì.
+  - Áp hay mở preset là một bước hoàn tác. Gói QA của tab Kiểm thử mang preset hiện tại theo.
+- Từ console, `__studio.skill`:
+  - Đọc và đặt: `current()`, `layers()`, `setLayer(id, on)`, `blade()`, `hold(p)`, `seed(n)`, `ramp()`, `setRamp(điểm)`, `names()` (bảng tên kèm `found`), `open(json)`.
+  - Kiểm: `runs(chiêu, khung, [seed1, seed2])` so ảnh của hai seed. `measure(chiêu)` cho số khung đường tốc độ chạy và số tính trước.
+- Kiểm tra: `node tests/studio-workshops.mjs <build> skill`.
+
 ## Thư viện VFX
 
 Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên để mở phòng trong **Kỹ năng VFX**, sau đó chọn **Đóng phòng** để về sân. Phòng **Huyết Hoa** có 10 mẫu dùng chung bộ dựng. Chọn mẫu, bấm **Khung chính**, kéo chuột để xoay hoặc bấm **Góc gốc**. Thử bật tắt **Quầng sáng** và **Lưới sàn** để kiểm tra hình.

@@ -76,6 +76,8 @@ function layers(geom: T.BufferGeometry, scene: T.Scene) {
 export function effects(scene: T.Scene, hilt: T.Object3D, tip: T.Object3D) {
   const circle = band(),
     pool = Array.from({ length: 22 }, () => layers(circle, scene));
+  // Studio v2 A4: names the Kỹ năng VFX workshop's layers find these by (src/studio/vfx/layers.ts).
+  for (const a of pool) a.group.name = "fx_ring";
   let index = 0;
   function ring(
     pos: T.Vector3,
@@ -102,6 +104,7 @@ export function effects(scene: T.Scene, hilt: T.Object3D, tip: T.Object3D) {
   const steps = 64,
     history = 32;
   const trail = layers(new T.PlaneGeometry(1, 1, 1, steps), scene);
+  trail.group.name = "fx_trail";
   const geo = (trail.group.children[0] as T.Mesh).geometry,
     buf = geo.attributes.position;
   const times = new Float32Array(history),

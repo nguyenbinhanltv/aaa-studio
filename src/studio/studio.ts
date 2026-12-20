@@ -35,7 +35,7 @@ import { studioMotion } from "./motion";
 import { studioInspect } from "./inspect";
 import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
-import { studioReplay } from "./replay";
+import { SEED, studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
@@ -48,6 +48,8 @@ import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
+import { skillLayers } from "./vfx/layers";
+import { skillWorkshop } from "./vfx/skill";
 import { casts } from "./vfx/casts";
 import { roomBrowser } from "./vfx/browser";
 import { ROOMS } from "./vfx/room-list";
@@ -288,12 +290,16 @@ export function mount(host: StudioHost) {
   let ref: ReturnType<typeof studioRefVideo> | null = null;
   // The effect player (Studio v2 V1, src/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
   let vfx: ReturnType<typeof studioVfx> | null = null;
+  // Studio v2 A4: the Kỹ năng tab (src/studio/vfx/skill.ts), set up with the player.
+  let skill: ReturnType<typeof skillWorkshop> | null = null;
   let markKey = "";
   let shownSpeed = 1;
   // Fixed steps for the replay check (src/studio/replay.ts): set up before the shell, used from the first frame.
   const replay = studioReplay(() => vfx?.canvas() ?? host.canvas);
   function each(raw: number) {
     raw = replay.step(raw);
+    // Studio v2 A4: the speed curve of the move playing (src/studio/vfx/skill.ts).
+    raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
     avatar.tick(raw, host.rate());
     xueli.tick(raw, host.rate());
@@ -349,6 +355,7 @@ export function mount(host: StudioHost) {
       { id: "Sổ nhân vật", ws: ["character"] },
       { id: "Rig", ws: ["character"], lab: true },
       { id: "Shader", ws: ["vfx"], lab: true },
+      { id: "Kỹ năng", ws: ["vfx"] }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
       { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
@@ -872,6 +879,7 @@ export function mount(host: StudioHost) {
     if (again) looped = f;
     lastFx = f;
     vfx?.ran(f);
+    skill?.start(Math.round((f.lasts ?? 1.6) * 60)); // Studio v2 A4: the speed curve runs over the move's source frames
     ran = rest = 0;
     // Every entry starts from the same stance, whatever was played before it.
     if (!isBoss() && !weaponOf()) {
@@ -973,6 +981,14 @@ export function mount(host: StudioHost) {
     target.disabled = isBoss() || apart() || !!sceneOf();
   }
 
+  // ---- Studio v2 A4: the layers of a move (src/studio/vfx/layers.ts) ------------------------------------------------
+  const moveLayers = skillLayers({
+    scene: host.scene,
+    shader,
+    // The shake's gain is A5's field (studioCtl.shake), written as it is.
+    shake: { get: () => host.tuning.shake, set: (v) => void (host.tuning.shake = v) },
+  });
+
   // ---- Effect sources (Studio v2 V1) -------------------------------------------
   vfx = studioVfx({
     scene: host.scene,
@@ -1005,8 +1021,28 @@ export function mount(host: StudioHost) {
     bones: () => rig.bones(),
     now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
     cost: (r) => perf.cost(r),
+    layers: moveLayers.layers,
+    setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
   });
   fx.prepend(vfx.root);
+  {
+    // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
+    const v = vfx;
+    skill = skillWorkshop({
+      layers: moveLayers,
+      replay,
+      shader,
+      source() {
+        const a = v.api.active();
+        return a && a.origin === "game" ? { id: a.id, name: a.name, frames: a.frames } : null;
+      },
+      changed: () => v.layersChanged(),
+      toast,
+      pane: sh.tabs.inspector.pane("Kỹ năng"),
+    });
+    const ks = shownSection("Kỹ năng");
+    effect(() => void (ks() && skill?.sync()));
+  }
   vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
   fx.prepend(castList());
   // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
@@ -1609,6 +1645,8 @@ export function mount(host: StudioHost) {
     if (sh.seen("dock").peek()) s.dock = sh.tabs.dock.value();
     const held = shader.heldValues();
     if (Object.keys(held).length) s.held = held;
+    // Studio v2 A4: the fixed steps' seed, when it is not the default.
+    if (replay.seed !== SEED) s.seed = replay.seed;
     return s;
   }
   const panelTab = (where: "inspector" | "dock", id: string | undefined) => {
@@ -1684,8 +1722,8 @@ export function mount(host: StudioHost) {
       tab: (s) => panelTab("inspector", s.tab),
       dock: (s) => panelTab("dock", s.dock),
       held: (s) => shader.holdValues(s.held!),
-      // The seed of the fixed steps is a constant until A4 makes it a setting.
-      seed: () => false,
+      // Studio v2 A4: the seed of the fixed steps (src/studio/replay.ts), as the Kỹ năng tab sets it.
+      seed: (s) => Number.isInteger(s.seed) && s.seed! >= 0 && ((replay.seed = s.seed!), skill?.sync(), true),
     },
   });
   /** The address of a state (now by default) to the clipboard; said in a message either way. */
@@ -1909,7 +1947,44 @@ export function mount(host: StudioHost) {
     stops: (clip) => withGameplay(item.id, host.clips()).find((c) => c.name === clip)?.stops ?? [],
     pane: sh.tabs.inspector.pane("Kiểm thử"),
     beside: fxHead,
+    // Studio v2 A4: the bundle carries the Kỹ năng tab's preset of now and puts it back on.
+    presets: () => (skill ? [skill.current()] : []),
+    loadPresets: (p) => void skill?.open(JSON.stringify(p[0])),
   });
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
+
+  // ---- Studio v2 A4: the Kỹ năng tab's test handle (src/studio/vfx/skill.ts) ----------------------------------------
+  /** A move played twice in fixed steps, one seed a run, and the pictures `frames` steps in compared. */
+  async function seedRuns(id: string, frames: number, seeds: [number, number]) {
+    const f = fxOf().find((x) => x.id === id);
+    if (!f) return null;
+    looped = null;
+    const was = replay.seed,
+      out: Awaited<ReturnType<typeof replay.capture>>[] = [];
+    try {
+      for (const n of seeds) {
+        replay.seed = n;
+        out.push(await replay.capture(() => fresh(f), frames));
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    } finally {
+      replay.seed = was;
+    }
+    return { id, frames, seeds, runs: replay.compare(out[0].frame, out[1].frame), still: out.map((o) => o.still) };
+  }
+  /** A move in fixed steps under the speed curve, held well past its end: the frames the curve took and the count
+   *  worked out before (rampSteps), for its `steps` (the source's frames). */
+  async function rampRun(id: string) {
+    const f = fxOf().find((x) => x.id === id);
+    if (!f || !skill) return null;
+    looped = null;
+    const steps = Math.round((f.lasts ?? 1.6) * 60),
+      expected = skill.api.rampSteps(skill.api.ramp(), steps);
+    await replay.holdAt(() => fresh(f), expected + 20);
+    const frames = skill.api.lastFrames();
+    replay.release();
+    return { id, steps, expected, frames };
+  }
+  if (skill) Object.assign((window as unknown as { __studio: object }).__studio, { skill: { ...skill.api, runs: seedRuns, measure: rampRun } });
 }
