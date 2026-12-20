@@ -48,6 +48,7 @@ run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
+q node tests/studio-boot.mjs "$DIST" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
 qx node tests/team.mjs # frame times
 qx node tests/studio.mjs # frame times
 qx node tests/studio-lab.mjs # frame times
@@ -70,6 +71,7 @@ q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
+q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 q node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle

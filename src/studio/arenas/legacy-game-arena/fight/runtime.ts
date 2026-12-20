@@ -82,6 +82,9 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   /** Suhsin, if she is loaded (start-up or in the page). */
   const foxNow = () => slots.fox.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
+  // Studio v2 G9d: how Suhsin loaded in the page is given back when the Studio moves to an item that does not need her
+  // (src/core/items.ts dispose()): her two forms, her two mixers, and the construct back on stage first.
+  slots.fox.owns({ device, roots: (fox) => [fox.root, fox.colossal], mixers: (fox) => fox.mixers, drop: (fox) => fox.release() });
   const { hero, enemy, animate, rewind, knock, phantom, spectre, warm, hilt } = cast;
   // Shared state of the fight (src/fightstate.ts): the modules split out of start() read and write it.
   const S: FightState = fightState();

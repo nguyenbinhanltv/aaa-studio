@@ -22,9 +22,11 @@ import { WEAPONS, weaponStand } from "./weapons";
 import { AVATAR, avatarStand } from "./avatar";
 import { KATANA_CLIP } from "./hiyuki-katana";
 import { characterOf } from "./characters/registry";
-import { covers, needs, type ItemSet, type SlotId } from "../core/items";
+import { covers, needs, type Held, type ItemSet, type Left, type SlotId } from "../core/items";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
+import { readModel } from "./characters/model";
+import { lodPanel, materialPanel } from "./characters/materials";
 import { XUELI, xueliStand } from "./xueli";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -80,6 +82,9 @@ export interface StudioHost {
   /** Studio v2 G9c: load an item's slot in the page through the warm gate; `progress` gets done of total (percent).
    *  Rejects if the files do not come. */
   load(id: SlotId, progress?: (done: number, total: number) => void): Promise<void>;
+  /** Studio v2 G9d: give back an item's slot loaded in the page: what its load wrote down and what dispose() left of it
+   *  (all zero when freed); null when the slot holds nothing loaded in the page. */
+  release(id: SlotId): { id: SlotId; held: Held; left: Left } | null;
   /** The fighter's ground position. */
   pos: T.Vector3;
   /** The fighter's root: its rotation is her facing. */
@@ -188,7 +193,6 @@ const STRIKES: Clip[] = [
 export function mount(host: StudioHost) {
   const root = document.documentElement;
   root.classList.add("studio-shell");
-  document.title = "Vesper · Studio";
   const ITEMS=ALL;
   const headAt = new T.Vector3();
   let item = ITEMS[0];
@@ -502,12 +506,24 @@ export function mount(host: StudioHost) {
     facing: () => subject.facing(),
     entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
   });
+  // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (src/studio/characters/) --
+  // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
+  // the giant, the boss group (the construct or Suhsin's duel body, whichever shows), else Qingxiao's root.
+  const floors = new Set<T.Object3D>([avatar.holder, xueli.holder, local.holder]);
+  const modelNow = () => {
+    const giant = item.id === "colossus" ? fox()?.colossal : undefined;
+    const roots = weaponOf() ? [stand.holder] : avatarOn() ? [avatar.holder] : xueliOn() ? [xueli.holder] : localOn() ? [local.holder] : giant ? [giant] : isBoss() ? [host.enemy] : [host.hero];
+    return readModel(roots, (o) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry");
+  };
+  materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
+  lodPanel(sh.tabs.dock.pane("LOD"), { stage: onStage, shown: shownSection("LOD"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
   const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
     item: () => item.id,
     shown: shownSection("Sổ nhân vật"),
     stage: onStage,
     stand: local,
+    model: modelNow,
     rig: () => rig.info(),
     opened(m) {
       const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
@@ -1049,6 +1065,7 @@ export function mount(host: StudioHost) {
   function sync() {
     titleName.textContent = item.name;
     titleSub.textContent = item.sub;
+    document.title = `Vesper Studio · ${item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(item.id);
     for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
     pressed(spin, cam.spin);
@@ -1245,7 +1262,15 @@ export function mount(host: StudioHost) {
     for (let i = 0; i < frame.data.length; i += 0x8000) bin += String.fromCharCode(...frame.data.subarray(i, i + 0x8000));
     return { width: frame.width, height: frame.height, data: btoa(bin), still };
   }
-  // ---- end of G9b and G9c's block --------------------------------------------------------------------------------------
+  // Studio v2 G9d: moving to an item that does not need what the page loaded in the page gives it back (its geometries,
+  // textures, materials and their programs freed, src/core/items.ts dispose()); choosing it again loads it again through
+  // the warm gate, its files from the HTTP cache. What the page loaded at start-up stays, as do Xiao and the core.
+  /** The last give-back, for the tests (__studio.released()). */
+  let released: ReturnType<StudioHost["release"]> = null;
+  function giveBack(it: Item) {
+    for (const k of ["fox"] as const) if (!needs(it.id)[k]) released = host.release(k) ?? released;
+  }
+  // ---- end of G9b, G9c and G9d's block ---------------------------------------------------------------------------------
 
   function choose(it: Item, openIai = false) {
     if (vfx?.api.room()) void vfx.api.close();
@@ -1255,6 +1280,7 @@ export function mount(host: StudioHost) {
     // A move still being played out belongs to the item before.
     drop();
     rig.reset();
+    giveBack(it);
     const wasBoss = isBoss();
     sharedStage();
     const w = weaponOf(it);
@@ -1935,6 +1961,7 @@ export function mount(host: StudioHost) {
       choose: (id: ItemId) => pick(ITEMS.find((i) => i.id === id)),
       ready,
       loaded,
+      released: () => released,
       shot: (s: Shot) => (cam.setShot(s), sync()),
       backdrop: (b: Backdrop) => setArena(b),
       // Studio v2 A1: with an id (or an old name), switch; always the arena, its lights and the shader program count.
