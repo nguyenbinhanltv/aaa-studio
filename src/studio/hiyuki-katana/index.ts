@@ -3,6 +3,7 @@
 // drives it by the clip frame; nothing here keeps time of its own.
 import * as T from "three";
 import { iaiFace } from "./face";
+import { stage } from "../hiyuki-combat/stage";
 import { katanaFx, type Track } from "./fx";
 import type { katanaSfx } from "./sfx";
 
@@ -33,6 +34,10 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
   const track = sample(o.mixer, o.action, o.model, o.grip, o.hips, o.body, frames);
   o.action.stop();
   const fx = katanaFx(track);
+  // Keep the white steel and frost readable even on the light Studio floor.
+  // The stand is detached along with the dummy when the user switches clips.
+  const stand = stage();
+  fx.group.add(stand.root);
   // Keep the stand's light count stable. Otherwise Three recompiles all lit materials
   // on the first cut, even those that do not belong to the skill.
   o.body.add(fx.light);
@@ -57,6 +62,7 @@ export function katanaSkill(o: { sfx: ReturnType<typeof katanaSfx>; mixer: T.Ani
     /** t: clip time in seconds; playing: false for a seek. */
     update(t: number, playing: boolean, rate = 1) {
       const f = Math.max(0, Math.min(frames - 1, t * FPS));
+      stand.update(o.hips, D);
       fx.update(f);
       face(f, sfx.update(f, playing, rate));
     },
