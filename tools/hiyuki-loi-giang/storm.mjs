@@ -27,10 +27,10 @@ function filaments(root){
   vertexShader:`attribute vec3 hue,to,shape;varying vec3 c;varying vec2 coord;
   void main(){
    vec3 d=to-position;vec3 axis=normalize(d);
-   vec3 normal=normalize(cross(axis,cameraPosition-position));
+   vec3 normal=normalize(cross(axis,cameraPosition-modelMatrix[3].xyz-position));
    vec3 pos=mix(position,to,shape.x)+normal*shape.y*shape.z*3.8+axis*(shape.x-.5)*.56*min(length(d),shape.z*4.);
    coord=vec2(2.*shape.x-1.,shape.y);c=hue;
-   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
   }`,
   fragmentShader:`varying vec3 c;varying vec2 coord;
    void main(){
