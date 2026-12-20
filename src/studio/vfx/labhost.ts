@@ -153,6 +153,27 @@ export interface ShellHost {
   refresh(): void;
 }
 
+/** The stage's cyclorama in a room: a full-frame quad at the far plane, drawn first, under everything of the room's
+ *  (as Bàn phối's horizon and Long Ấn's landscape are). The texture is sRGB; the output chunk encodes for the canvas
+ *  and leaves a render target linear, as three.js does with a background. */
+function cyclorama() {
+  const quad = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      name: "stage-cyclorama",
+      uniforms: { map: { value: null as T.Texture | null } },
+      vertexShader: "varying vec2 vUv;\nvoid main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
+      fragmentShader: "uniform sampler2D map;\nvarying vec2 vUv;\nvoid main(){\ngl_FragColor=texture2D(map,vUv);\n#include <colorspace_fragment>\n}",
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  quad.name = "stage:cyclorama";
+  quad.frustumCulled = false;
+  quad.renderOrder = -1000;
+  return quad;
+}
+
 /** The stage's mode in the rooms, kept for the next room and the next visit. */
 const MODE_KEY = "vesper_room_stage_v1";
 let roomMode: StageMode = (() => {
@@ -205,28 +226,44 @@ export function labShell(host: ShellHost) {
     const room = make();
     const lab = frozen ? await import("./frozen") : null;
     const dressings = new Set<Dressing>();
-    const kits = new Set<ReturnType<typeof stageKit>>();
+    /** Each stage dressed, by the mode it follows. */
+    const kits = new Set<(m: StageMode) => void>();
     const stageOf: RoomStage = {
       frozen: !!lab,
       dress(scene, o = {}) {
         let d: Dressing;
         if (lab) d = lab.labBackdrop(o.lab, scene);
         else {
+          // The kit's parts, not its arena entry (enter() hands the main scene's environment around): the floor at the
+          // room's ground, and the cyclorama as a quad of the room's own. As scene.background a texture would leave
+          // three.js's background plane on the room's renderer after the room (the leak check of left()). A sample
+          // with no floor gets the mode's middle colour as a plain background, which leaves nothing.
           const kit = stageKit(scene);
           kit.place(o.ground ? new T.Vector3(0, o.ground, 0) : null);
           // Under the room's content: the floor, its grid and its shadow before anything transparent of the room.
           kit.root.traverse((m) => (m.renderOrder -= 100));
-          kit.setMode(roomMode);
-          kit.enter();
           kit.root.visible = !o.floorless;
-          kits.add(kit);
+          scene.fog = null;
+          const sweep = o.floorless ? null : cyclorama();
+          if (sweep) scene.add(sweep);
+          const follow = (m: StageMode) => {
+            kit.setMode(m);
+            if (sweep) sweep.material.uniforms.map.value = kit.backdrops[m];
+            else scene.background = new T.Color(kit.palette.backdrop[m].mid);
+          };
+          follow(roomMode);
+          kits.add(follow);
           d = {
             floor(on) {
               kit.root.visible = on && !o.floorless;
             },
             tint() {},
             dispose() {
-              if (!kits.delete(kit)) return;
+              if (!kits.delete(follow)) return;
+              sweep?.removeFromParent();
+              sweep?.geometry.dispose();
+              sweep?.material.dispose();
+              if (!sweep) scene.background = null;
               kit.dispose();
             },
           };
@@ -377,7 +414,7 @@ export function labShell(host: ShellHost) {
         } catch {
           /* private mode: the choice lasts the visit */
         }
-        for (const kit of kits) kit.setMode(roomMode);
+        for (const follow of kits) follow(roomMode);
         view.draw();
       };
       roomValues.set("room.stage", (to) => {
