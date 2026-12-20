@@ -266,6 +266,25 @@ try {
     for(let j=0;j<5;j++)tl.step(1)
     if(!document.querySelector('.hyk-tools output').textContent.startsWith('A2'))throw Error('queue lost on step')
   })
+  // Unlike a direct tick, the Studio host receives a rate-scaled delta.
+  // Catch double scaling against the browser clock, including after a change.
+  const speeds = await page.evaluate(async()=>{
+    const {tl}=__studio
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    tl.pick('HYK_G')
+    tl.setSpeed(.25)
+    const measured=[]
+    for(const speed of [.25,.5,1]){
+      tl.setSpeed(speed)
+      const start=await frame(), t=__studio.now().t
+      let end=start
+      while(end-start<450)end=await frame()
+      measured.push((__studio.now().t-t)*1000/(end-start))
+    }
+    return measured
+  })
+  console.log('Studio clock',speeds)
+  for(const [i,speed] of [.25,.5,1].entries())assert(Math.abs(speeds[i]-speed)<.04)
   await page.evaluate(()=>{__studio.tl.setSpeed(1);__studio.tl.setLoop(true);__studio.tl.pick('HYK_A1');__studio.tl.seek(40/60);__studio.tl.stop(false)})
   await page.waitForFunction(()=>__studio.now().name==='HYK_A1'&&__studio.now().t<.45)
   for(const name of ['idle','ue_katana_iai','Hiyuki_Star','Hiyuki_Jade','walk']){
