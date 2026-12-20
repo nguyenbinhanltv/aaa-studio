@@ -316,7 +316,11 @@ export function mount(host: StudioHost) {
     // Studio v2 A4: the speed curve of the move playing (src/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
-    avatar.tick(raw, host.rate());
+    // The fight loop has already applied Mv.slowmo. The Hiyuki stand
+    // expects wall seconds plus a rate for animation and audio. Fixed
+    // replay supplies its own unscaled step.
+    const avatarRate = host.rate();
+    avatar.tick(!replay.fixed && avatarRate > 0 ? raw / avatarRate : raw, avatarRate);
     xueli.tick(raw, host.rate());
     insp?.tick();
     tl?.frame();

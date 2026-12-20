@@ -6,7 +6,7 @@
 // 2. Every item of the tree but the cutscenes (each is its own staged scene, the old arena), on a page that loaded it:
 //    the arena is the stage, none of the old arena's objects shows, a weapon stands on the turntable, and the four
 //    corners of the viewport cell (the lower quartile of a 24 x 24 patch, 8 px in: the floor between the grid's lines,
-//    which cross a lower corner when the camera stands close) are within 2 levels a channel of Rin's.
+//    which cross a lower corner when the camera stands close) are within 2 levels a channel of the first item's.
 //    The GPU here does not draw twice alike, so pictures are compared with a tolerance, never by hash.
 // 3. Shader programs: from the page's start, two passes through the items link none for the items whose models are in
 //    the page from the start. A VRM character (HIYUKI, Tuyết Ly) loads her file on her first show and is reported only:
@@ -138,6 +138,8 @@ try {
   const lazy = new Set(['hiyuki', 'xueli'])
   const elsewhere = []
   let ref = null
+  // The reference: the first item of the tree (Rin's corners until round R0 takes her out).
+  const first = items[0]
   for (const pass of [1, 2]) {
     for (const id of items) {
       const before = await programs(page)
@@ -156,10 +158,10 @@ try {
         check(s.arena === 'neutral-grid', `${id} does not open on the shared stage: ${s.arena}`)
         check(!s.legacy, `${id}: ${s.legacy} objects of the old arena show`)
         if (id.startsWith('w:')) check(s.turntable === true, `${id} does not stand on the turntable`)
-        check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from Rin's ${JSON.stringify(r.corners)} vs ${JSON.stringify(ref)}`)
+        check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from the first item's ${JSON.stringify(r.corners)} vs ${JSON.stringify(ref)}`)
         if (!lazy.has(id)) check(linked === 0, `${id}: ${linked} shader programs linked on its first show`)
       } else if (!lazy.has(id)) check(linked === 0, `${id}: ${linked} shader programs linked on its second show`)
-      say(`pass ${pass} ${id}: linked ${linked}` + (pass === 1 ? `, corners ${r.apart} from Rin's, ${JSON.stringify(r.stage)}` : ''))
+      say(`pass ${pass} ${id}: linked ${linked}` + (pass === 1 ? `, corners ${r.apart} from the first item's, ${JSON.stringify(r.stage)}` : ''))
     }
   }
   report.programs = { start: p0, end: await programs(page) }
@@ -174,14 +176,14 @@ try {
     const r = (report.items[id] = { page: '?item=' + id, corners: corners(f), stage: { arena: s.arena, legacy: s.legacy } })
     r.apart = apart(r.corners, ref)
     // Then away and back on the same page: nothing new.
-    await pick(pg, 'rin')
+    await pick(pg, first)
     await pick(pg, id)
     r.linked2 = (await programs(pg)) - p1
     check(s.arena === 'neutral-grid', `${id} does not open on the shared stage: ${s.arena}`)
     check(!s.legacy, `${id}: ${s.legacy} objects of the old arena show`)
-    check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from Rin's`)
+    check(r.apart <= 2, `${id}: the corners are ${r.apart} levels from the first item's`)
     check(r.linked2 === 0, `${id}: ${r.linked2} shader programs linked on its second show`)
-    say(`${id} (own page): corners ${r.apart} from Rin's, linked on the second show ${r.linked2}`)
+    say(`${id} (own page): corners ${r.apart} from the first item's, linked on the second show ${r.linked2}`)
     await pg.close()
   }
 
@@ -204,7 +206,7 @@ try {
   await page.waitForTimeout(600)
   report.eclipse.practiceArena = (await stageNow(page)).arena
   await page.evaluate(() => window.__studio.commands.run('ws.show', 'character'))
-  await pick(page, 'rin')
+  await pick(page, first)
   await pick(page, 'w:eclipse')
   await cliff(page, 'after-practice')
   await pick(page, 's:intro', 1200)
