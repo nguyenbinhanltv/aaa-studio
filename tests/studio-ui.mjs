@@ -69,7 +69,7 @@ async function keys() {
     return { missing, version: s.version, commands: s.commands.list().length, ui: s.ui.list(), viewport: [r.width, r.height].map(Math.round) }
   }, contract)
   assert.deepEqual(report.contract.missing, [], 'version 1 members missing')
-  assert.equal(report.contract.version, '2.0.0')
+  assert.equal(report.contract.version, '3.0.0')
   assert(report.contract.viewport[0] > 100 && report.contract.viewport[1] > 100, 'ui.viewport(): ' + report.contract.viewport)
 
   // Every shown button runs a known command.
@@ -160,7 +160,7 @@ async function keys() {
   await page.keyboard.press('Space'); await wait(100)
 
   // "Giảm chớp" in the Studio, as a command.
-  await ev(() => window.__studio.ui.show('tab:Cảnh'))
+  await ev(() => window.__studio.ui.show('panel:scene'))
   const flash = () => ev(() => JSON.parse(localStorage.getItem('vesper_display_v1') || '{}').reduceFlash === true)
   const box = await ev(() => { const b = document.getElementById('reduceFlash'); return { inStudio: !!b?.closest('#studio'), shown: !!b?.checkVisibility(), cmd: b?.dataset.cmd } })
   const f0 = await flash(), r1 = await ev(() => window.__studio.commands.run('scene.reduceFlash')), f1 = await flash()
@@ -269,7 +269,7 @@ try {
         }
         await page.evaluate(() => window.__studio.looped?.(false))
       }
-      if (drawerOpen) await toggle(page, 'Lab')
+      if (drawerOpen) await toggle(page, 'panel:dock')
     }
     await page.close()
 

@@ -273,7 +273,7 @@ export function mount(host: StudioHost) {
     },
   };
   // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
-  // reference video and the rooms are placed in it, and it is __studio.safe until L8 removes that name.
+  // reference video and the rooms are placed in it, and __studio.ui.viewport() gives it (Studio v3 F2 took the old name away).
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
   // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (src/studio/replay.ts).
   const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
@@ -340,8 +340,8 @@ export function mount(host: StudioHost) {
   const sh = studioShell({
     inspector: [
       { id: "Sổ nhân vật" },
-      { id: "Rig", lab: true },
-      { id: "Shader", lab: true },
+      { id: "Rig" },
+      { id: "Shader" },
       { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
       { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
       { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
@@ -355,10 +355,10 @@ export function mount(host: StudioHost) {
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
       { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of the sound picked in the Thư viện SFX
       { id: "Dòng thời gian" },
-      { id: "Hiệu năng", lab: true },
-      { id: "Chuyển động", lab: true },
-      { id: "So sánh", lab: true },
-      { id: "Số đo", lab: true },
+      { id: "Hiệu năng" },
+      { id: "Chuyển động" },
+      { id: "So sánh" },
+      { id: "Số đo" },
       { id: "Hồ sơ" },
     ],
     tabCmd: "ui.show",
@@ -372,8 +372,6 @@ export function mount(host: StudioHost) {
     },
   });
   const shell = sh.root;
-  // The drawers' old hook, for scripts written against them (until L8): the inspector is where they opened.
-  sh.inspector.classList.add("st-body");
   const { name: titleName, sub: titleSub } = sh.title;
 
   // Each row has a kind and a workspace lists only its own kinds (src/studio/workspaces.ts).
@@ -643,12 +641,12 @@ export function mount(host: StudioHost) {
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
-  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp", data: { tab: "Cảnh" } } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
+  const sceneButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:scene", label: "Cảnh", attrs: { class: "sh-tool", title: "Cảnh: sân chung Sáng hoặc Tối, Bloom, Độ nét, Giảm chớp" } }, icon("image"), h("span", { class: "st-word" }, "Cảnh"));
   sh.transport.append(tbar, sceneButton);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row).
   sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
   sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
-  const audioButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { class: "sh-tool", title: "Bảng âm lượng", data: { tab: "Âm thanh" } } }, icon("sliders"));
+  const audioButton = button({ variant: "bare", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { class: "sh-tool", title: "Bảng âm lượng" } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
   const speaker = sh.corner?.querySelector("#mute");
   if (speaker) speaker.after(audioButton);
@@ -1537,21 +1535,11 @@ export function mount(host: StudioHost) {
   // The game's own controls moved in by id keep src/main.ts's handlers: their commands press them.
   const fxById = (id: unknown) => fxOf().find((f) => f.id === id);
   // What __studio.ui and the commands ui.show and ui.toggle open (plan section 6): "ws:<id>", "tab:<inspector tab>",
-  // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio>". The drawers' names still work until L8:
-  // "tab:Hoạt ảnh" and "tab:VFX" are their workspaces with the browser open, "tab:Cảnh" and "tab:Âm thanh" the
-  // floating layers, "tab:Lab" the dock, "dock:Rig" and "dock:Shader" the inspector's tabs. A bare name finds any.
-  type Target = { kind: "ws"; id: WorkspaceId; browser?: boolean } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
-  const OLD: Record<string, Target> = {
-    "tab:Hoạt ảnh": { kind: "ws", id: "animation", browser: true },
-    "tab:VFX": { kind: "ws", id: "vfx", browser: true },
-    "tab:Cảnh": { kind: "pop", id: "scene" },
-    "tab:Âm thanh": { kind: "pop", id: "audio" },
-    "tab:Lab": { kind: "panel", id: "dock" },
-    "dock:Rig": { kind: "tab", panel: "inspector", id: "Rig" },
-    "dock:Shader": { kind: "tab", panel: "inspector", id: "Shader" },
-  };
+  // "dock:<dock tab>", "panel:<browser | inspector | dock | scene | audio>". A bare name finds any. The old drawers'
+  // ids ("tab:Hoạt ảnh", "tab:VFX", "tab:Cảnh", "tab:Âm thanh", "tab:Lab", "dock:Rig", "dock:Shader") went in Studio v3
+  // F2 (v2 L8); a bare "VFX" or "Hoạt ảnh" is still its workspace.
+  type Target = { kind: "ws"; id: WorkspaceId } | { kind: "tab"; panel: "inspector" | "dock"; id: string } | { kind: "panel"; id: PanelId } | { kind: "pop"; id: string };
   function panelOf(id: string): Target | null {
-    if (OLD[id]) return OLD[id];
     const m = /^(ws|tab|dock|panel):(.+)$/.exec(id);
     if (!m) {
       for (const kind of ["tab", "dock", "panel", "ws"]) {
@@ -1578,7 +1566,7 @@ export function mount(host: StudioHost) {
   };
   const isShown = (t: Target) =>
     t.kind === "ws"
-      ? sh.ws.peek() === t.id && (!t.browser || sh.seen("browser").peek())
+      ? sh.ws.peek() === t.id
       : t.kind === "tab"
         ? sh.seen(t.panel).peek() && sh.tabs[t.panel].value() === t.id
         : t.kind === "panel"
@@ -1590,10 +1578,8 @@ export function mount(host: StudioHost) {
     if (!sh.seen(p).peek()) toast("Cửa sổ quá nhỏ để mở bảng này: viewport cần ít nhất 560 x 360.");
   }
   function showTarget(t: Target) {
-    if (t.kind === "ws") {
-      setWorkspace(t.id);
-      if (t.browser) openPanel("browser");
-    } else if (t.kind === "tab") {
+    if (t.kind === "ws") setWorkspace(t.id);
+    else if (t.kind === "tab") {
       // A tab another workspace has: go to the first one that shows it.
       const where = sh.tabs[t.panel].where(t.id);
       if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
@@ -1603,7 +1589,7 @@ export function mount(host: StudioHost) {
     else sh.pop(t.id)!.set(true);
   }
   function hideTarget(t: Target) {
-    if (t.kind === "ws") t.browser && sh.open("browser", false);
+    if (t.kind === "ws") return;
     else if (t.kind === "tab") sh.open(t.panel, false);
     else if (t.kind === "panel") sh.open(t.id, false);
     else sh.pop(t.id)!.set(false);
@@ -2053,7 +2039,7 @@ export function mount(host: StudioHost) {
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = applied.then(() => ({ item: item.id, set: { ...host.items } }));
-  // For tests and tools: version 1 as before (tests/contracts/studio-api-v1.json), plus version 2 (src/studio/api.ts).
+  // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api-v1.json), plus versions 2 and 3 (src/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
       // Studio v2 G9b: a promise, and the page never reloads. Studio v2 G9c: it resolves once the item is on stage,
@@ -2114,7 +2100,6 @@ export function mount(host: StudioHost) {
       },
       notes,
       tl,
-      safe,
       now: nowOf,
       looped: () => looped?.id ?? null,
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
@@ -2155,11 +2140,11 @@ export function mount(host: StudioHost) {
       show: (id) => commands.run("ui.show", id).then(() => undefined),
       toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
       has: (id) => !!panelOf(id),
-      // The drawers' old names come first among the tabs, as scripts written against them expect (until L8).
+      // Studio v3 F2: every workspace and every tab the shell has, in the rail's and the tab rows' order.
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử", "Soi clip"].map((n) => "tab:" + n),
-        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
+        ...sh.tabs.inspector.ids().map((n) => "tab:" + n),
+        ...sh.tabs.dock.ids().map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),

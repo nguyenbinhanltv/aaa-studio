@@ -79,7 +79,8 @@ export async function tokens({ open, outDir }) {
   let minFont = { min: Infinity }
   const shouty = new Set()
   const names = await drawers(page)
-  const labs = await page.$$eval('#studio [data-lab]', (n) => n.map((b) => b.dataset.lab))
+  // The dock's tabs (Studio v3 F2: the old Lab attribute went; Rig and Shader are among the inspector's tabs).
+  const labs = await page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('dock:')).map((id) => id.slice(5)))
   const grounds = (await page.evaluate(() => typeof window.__studio.arena === 'function')) ? ['studio', 'neutral-grid:dark', 'ink-wash-stage', 'arena'] : ['studio', 'arena']
   for (const backdrop of grounds) {
     await page.evaluate((b) => window.__studio.backdrop(b), backdrop)
@@ -148,10 +149,10 @@ export async function tokens({ open, outDir }) {
     const f = await page.evaluate(() => {
       const e = document.activeElement
       if (!e || e === document.body) return null
-      if (!e.dataset.tabProbe) e.dataset.tabProbe = String(document.querySelectorAll('[data-tab-probe]').length)
+      if (!e.dataset.focusProbe) e.dataset.focusProbe = String(document.querySelectorAll('[data-focus-probe]').length)
       const s = getComputedStyle(e)
       const ring = (s.outlineStyle !== 'none' ? parseFloat(s.outlineWidth) : 0) || (s.boxShadow !== 'none' ? 2 : 0)
-      return { id: e.dataset.tabProbe, what: `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className ? '.' + String(e.className).split(' ')[0] : ''} ${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24)}`, ring }
+      return { id: e.dataset.focusProbe, what: `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className ? '.' + String(e.className).split(' ')[0] : ''} ${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24)}`, ring }
     })
     if (!f) continue
     if (seen.has(f.id)) break

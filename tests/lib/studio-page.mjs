@@ -1,9 +1,12 @@
 // Shared Studio test helpers (Studio v2, loop L0). Tests reach panels through these instead of clicking
 // navigation selectors, so the shell can change (L1–L9) while each test edits only its own checks.
-//   show(page, name)    open a drawer or workspace panel by its Vietnamese name ("Hoạt ảnh", "VFX", "Lab", ...)
-//   section(page, name) open a Lab section ("Hiệu năng", "Rig", "Shader", ...), opening Lab first
-//   toggle(page, name)  click the drawer tab even when it is open (closes it)
-//   has(page, name)     whether a drawer or section with that name exists
+//   show(page, id)      open a workspace, tab, panel or floating layer through __studio.ui.show: an id ("ws:vfx",
+//                       "tab:Rig", "dock:Hiệu năng", "panel:scene") or a bare name ("VFX", "Hoạt ảnh", "Rig")
+//   section(page, name) the same, for a tab of the inspector or the dock ("Hiệu năng", "Rig", "Shader", ...)
+//   toggle(page, id)    open it, or close it when it is open
+//   has(page, id)       whether that id or name exists
+// Since Studio v3 F2 (v2 L8) these only go through __studio.ui: the old drawer and Lab attributes went, and so did
+// the old drawers' ids ("tab:Lab" is "panel:dock", "tab:Cảnh" is "panel:scene").
 //   metrics(page)       CDP Performance.getMetrics as an object
 //   mutations(page)     start counting DOM mutations under #studio; returns stop() resolving to the count
 //   closeLayers(page)   (L4) close the floating layers (Cảnh, Âm thanh), as Esc would
@@ -23,41 +26,21 @@ export function buildDir(usage, required = false) {
   return dir || 'dist'
 }
 
-const ui = (page) => page.evaluate(() => typeof window.__studio?.ui?.show === 'function') // L3a: __studio.ui may hold only kit() until L1
+export const show = (page, name) => page.evaluate((n) => window.__studio.ui.show(n), name)
 
-export async function show(page, name) {
-  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)
-  const open = await page.$(`#studio [data-tab="${name}"].on`)
-  if (!open) await page.click(`#studio [data-tab="${name}"]`)
-}
+export const toggle = (page, name) => page.evaluate((n) => window.__studio.ui.toggle(n), name)
 
-export async function toggle(page, name) {
-  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.toggle(n), name)
-  await page.click(`#studio [data-tab="${name}"]`)
-}
+export const section = show
 
-export async function section(page, name) {
-  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.show(n), name)
-  await show(page, 'Lab')
-  await page.click(`#studio [data-lab="${name}"]`)
-}
-
-export async function has(page, name) {
-  if (await ui(page)) return page.evaluate((n) => window.__studio.ui.has(n), name)
-  return !!(await page.$(`#studio [data-tab="${name}"], #studio [data-lab="${name}"]`))
-}
+export const has = (page, name) => page.evaluate((n) => window.__studio.ui.has(n), name)
 
 /** Close every floating layer of the docked shell that is open (Studio v2 L4: Cảnh, Âm thanh). */
 export const closeLayers = (page) => page.evaluate(async () => {
   for (const e of document.querySelectorAll('#studio .sh-pop')) if (e.checkVisibility()) await window.__studio.ui.toggle(e.dataset.ui)
 })
 
-/** The drawer names, in order. */
-export async function drawers(page) {
-  // __studio.ui (Studio v2 L1) lists ids: "tab:<drawer>", "dock:<Lab section>".
-  if (await ui(page)) return page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
-  return page.$$eval('#studio [data-tab]', (n) => n.map((t) => t.dataset.tab))
-}
+/** The inspector's tab names, in order (__studio.ui.list() ids "tab:<name>"). */
+export const drawers = (page) => page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('tab:')).map((id) => id.slice(4)))
 
 export async function metrics(page) {
   const cdp = await page.context().newCDPSession(page)

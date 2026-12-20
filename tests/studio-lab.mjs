@@ -66,7 +66,7 @@ try {
     const drawer = await page.evaluate(() => ({ live: document.querySelectorAll('#studio .lab-now dd').length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
     assert(drawer.live === 7 && drawer.rows > 10, 'cost drawer ' + JSON.stringify(drawer))
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
-    await toggle(page, 'Lab')
+    await toggle(page, 'panel:dock')
   }
 
   // ---- Loop 3: rig inspector ----
@@ -149,7 +149,7 @@ try {
         await section(page, 'Chuyển động')
         await wait(400)
         await page.screenshot({ path: path.join(process.env.SHOTS, `motion-${id}.jpg`), type: 'jpeg', quality: 80 })
-        await toggle(page, 'Lab')
+        await toggle(page, 'panel:dock')
       }
       await page.evaluate(() => window.__studio.motion.trail(false))
       const worst = [...all].sort((a, b) => Math.max(...b.feet.map((f) => f.skate)) - Math.max(...a.feet.map((f) => f.skate)))
@@ -228,7 +228,7 @@ try {
       await section(page, 'Shader')
       await wait(300)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'shader.jpg'), type: 'jpeg', quality: 80 })
-      await toggle(page, 'Lab')
+      await toggle(page, 'panel:dock')
     }
   }
 
@@ -318,7 +318,7 @@ try {
       await section(page, 'So sánh')
       await wait(300)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'compare.jpg'), type: 'jpeg', quality: 80 })
-      await toggle(page, 'Lab')
+      await toggle(page, 'panel:dock')
     }
     report.compare = { same, changed }
   }
@@ -378,7 +378,7 @@ try {
     assert(!playing.paused && playing.rate === 0.5 && drift <= 2, 'playing at ½: ' + JSON.stringify(playing))
     await page.evaluate(() => { const tl = window.__studio.tl; tl.stop(true); tl.setSpeed(1) })
     // Beside the stage inside the free rectangle; over the picture; hidden.
-    const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: { ...window.__studio.safe } } })
+    const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(window.__studio.ui.viewport()) } })
     const side = await box()
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'ref-side.jpg'), type: 'jpeg', quality: 80 })
     await page.evaluate(() => window.__studio.ref.mode('over'))
@@ -449,7 +449,7 @@ try {
       await section(page, 'Số đo')
       await wait(400)
       await page.screenshot({ path: path.join(process.env.SHOTS, 'measure.jpg'), type: 'jpeg', quality: 80 })
-      await toggle(page, 'Lab')
+      await toggle(page, 'panel:dock')
     }
     await page.evaluate(() => { const s = window.__studio; s.measure.line(false); s.measure.ruler(false); s.backdrop('studio'); s.ref.mode('off') })
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }

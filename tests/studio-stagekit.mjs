@@ -203,7 +203,7 @@ try {
     page = await open()
     const r = (report.modes = {})
     const p1 = await programs(page)
-    await show(page, 'Cảnh')
+    await show(page, 'panel:scene')
     await page.waitForTimeout(300)
     const seen = (sel) => page.evaluate((s) => !!document.querySelector(s)?.checkVisibility(), sel)
     r.layer = {}
