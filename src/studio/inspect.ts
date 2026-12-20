@@ -409,13 +409,16 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     if (!had || !published) dirty = true;
   }
   const sorted = () => [...buffer.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s);
-  /** Every frame of the clip on the bar has been sampled. */
+  /** Every frame of the clip on the bar has been sampled. Played in a loop, the first and last frames are where one
+   *  round meets the next, which the game starts again a step in: a frame drawn every 1/60 s can miss them each time,
+   *  so there they may be left out. */
   function complete() {
-    const c = host.tl().current;
+    const tl = host.tl(),
+      c = tl.current;
     if (!c) return false;
-    const last = Math.round((c.dur - 1e-3) * fpsOf(c));
-    if (buffer.size < last + 1) return false;
-    for (let f = 0; f <= last; f++) if (!buffer.has(f)) return false;
+    const last = Math.round((c.dur - 1e-3) * fpsOf(c)),
+      ends = !(tl.loop && !tl.stopped);
+    for (let f = ends ? 0 : 1; f <= (ends ? last : last - 1); f++) if (!buffer.has(f)) return false;
     return true;
   }
   const colour = new T.Color();
@@ -793,7 +796,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       /** The planted stretches the markers measured, per foot (published once every frame of the clip is in). */
       locks: () => (published ? locks.map((l) => l.map((x) => ({ ...x }))) : null),
       /** What the marker line holds: vertices drawn and whether it is on screen. */
-      drawn: () => ({ vertices: geometry.drawRange.count, visible: lines.visible, frames: buffer.size }),
+      drawn: () => ({ vertices: geometry.drawRange.count, visible: lines.visible, frames: buffer.size, first: Math.min(...buffer.keys()), last: Math.max(...buffer.keys()) }),
       attach,
       detach: () => detach(),
       attached: () => attached?.ref ?? null,

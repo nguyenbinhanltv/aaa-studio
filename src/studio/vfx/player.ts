@@ -208,9 +208,15 @@ export function studioVfx(host: VfxHost) {
       layers.append(row);
     }
   }
+  // Studio v2 A3: a looping clip played again each round leaves the list as it was: no nodes rebuilt for nothing.
+  let listKey = "";
   function drawList() {
+    const all = [...spec, ...extra],
+      key = all.map((s) => s.id + (active === s ? "*" : "")).join("|");
+    if (key === listKey && list.childElementCount === all.length) return;
+    listKey = key;
     list.replaceChildren();
-    for (const s of [...spec, ...extra]) {
+    for (const s of all) {
       const b = h("button", { class: "vx-src" }, s.name);
       b.dataset.src = s.id;
       b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
