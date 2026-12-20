@@ -44,9 +44,9 @@
     "headroom": 0.1,
     "pages": {
       "/": {
-        "bytes": 81776751,
-        "maxBytes": 89954427,
-        "byType": { "api": 185, "bin": 421528, "css": 10563, "html": 2077, "image": 4492101, "js": 541440, "json": 717099, "model": 75591758 },
+        "bytes": 48525287,
+        "maxBytes": 53377816,
+        "byType": { "api": 185, "audio": 2061623, "css": 24131, "html": 1934, "image": 4492101, "js": 604490, "json": 34427, "model": 41306396 },
         "files": [
           "/",
           "/__studio/notes",
@@ -79,13 +79,10 @@
         ]
       },
       "/?item=qing": {
-        "bytes": 46367343,
-        "maxBytes": 51004078,
-        "byType": { "api": 185, "audio": 2061623, "css": 24802, "html": 2119, "image": 4492101, "js": 634024, "json": 34427, "model": 39118062 },
-        "forbid": [
-          "/assets/boss_fox/boss_fox.glb",
-          "/assets/boss_fox/boss_fox_colossal.glb"
-        ],
+        "bytes": 46281841,
+        "maxBytes": 50910026,
+        "byType": { "api": 185, "audio": 2061623, "css": 24131, "html": 1934, "image": 4492101, "js": 604490, "json": 34427, "model": 39062950 },
+        "forbid": ["/assets/boss_fox/boss_fox.glb", "/assets/boss_fox/boss_fox_colossal.glb"],
         "files": [
           "/",
           "/__studio/notes",
@@ -116,9 +113,9 @@
         ]
       },
       "/?item=suhsin": {
-        "bytes": 48610789,
-        "maxBytes": 53471868,
-        "byType": { "api": 185, "audio": 2061623, "css": 24802, "html": 2119, "image": 4492101, "js": 634024, "json": 34427, "model": 41361508 },
+        "bytes": 48525287,
+        "maxBytes": 53377816,
+        "byType": { "api": 185, "audio": 2061623, "css": 24131, "html": 1934, "image": 4492101, "js": 604490, "json": 34427, "model": 41306396 },
         "files": [
           "/",
           "/__studio/notes",
