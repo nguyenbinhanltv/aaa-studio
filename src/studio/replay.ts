@@ -4,6 +4,11 @@
 // a run plays and the camera comes to rest on the held pose, so what differs comes from clocks in the effects that do
 // not start from the same value each run.
 // Plan: STUDIO_PLAN.md, loop 7.
+// Studio v2 L7: the 16:9 frame. A picture is the largest 16:9 box in the middle of the canvas, not the whole canvas
+// squeezed to 320x180, and while fixed steps run (or hold) the studio camera frames its subject in that box
+// (`box()`), not in the viewport cell: a baseline saved with the inspector open compares with the inspector folded.
+// `REV` is that frame's version, kept with every baseline (src/studio/compare.ts): a baseline of another version is
+// shown as old and not compared. `scout()` steps a move to its end without pictures, so its own frames can be chosen.
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
 const HOLD = 1;
@@ -34,6 +39,14 @@ async function seededRun<R>(run: () => Promise<R>): Promise<R> {
 }
 const W = 320,
   H = 180;
+/** The version of the frame pictures are taken in. 1: the whole canvas at 320x180; 2 (L7): the 16:9 frame. */
+export const REV = 2;
+/** The largest 16:9 box in the middle of a rectangle. */
+function frame169(w: number, h: number) {
+  const fw = Math.min(w, (h * 16) / 9),
+    fh = (fw * 9) / 16;
+  return { x: (w - fw) / 2, y: (h - fh) / 2, w: fw, h: fh };
+}
 
 export interface Frame {
   width: number;
@@ -55,6 +68,10 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   // This frame is one of the fixed steps.
   let stepping = false;
   let reached: (() => void) | null = null;
+  // Fixed steps taken since the run started (holdAt, capture, scout).
+  let taken = 0;
+  // A scout run's look after each step: false ends it.
+  let looking: ((n: number) => boolean) | null = null;
   const small = document.createElement("canvas");
   small.width = W;
   small.height = H;
@@ -64,8 +81,11 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   function step(raw: number) {
     stepping = left !== null && left > 0;
     if (left === null) return raw;
+    // The game has moved `taken` steps: a scout looks before the next one.
+    if (looking && left > 0 && !looking(taken)) left = 1;
     if (left > 0) {
       left--;
+      taken++;
       if (!left) queueMicrotask(() => reached?.());
       return STEP;
     }
@@ -75,10 +95,12 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     const go = () => (n-- > 0 ? requestAnimationFrame(go) : r());
     go();
   });
-  /** The picture on the canvas now, at 320x180. */
+  /** The picture on the canvas now: its 16:9 frame at 320x180. */
   async function grab(): Promise<Frame> {
     await frames(2);
-    g.drawImage(source(), 0, 0, W, H);
+    const c = source(),
+      f = frame169(c.width, c.height);
+    g.drawImage(c, f.x, f.y, f.w, f.h, 0, 0, W, H);
     const d = g.getImageData(0, 0, W, H);
     return { width: W, height: H, data: d.data };
   }
@@ -86,6 +108,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   const capture = (start: () => void, n: number, settle = 30) => seededRun(() => captureRun(start, n, settle));
   async function captureRun(start: () => void, n: number, settle: number): Promise<{ frame: Frame; still: Difference }> {
     left = n;
+    taken = 0;
     const done = new Promise<void>((r) => (reached = r));
     start();
     await done;
@@ -104,6 +127,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   async function captureManyRun(start: () => void, steps: number[], settle: number): Promise<Frame[]> {
     const out: Frame[] = [];
     let at = 0;
+    taken = 0;
     start();
     for (const n of [...steps].sort((a, b) => a - b)) {
       left = n - at;
@@ -122,10 +146,29 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   const holdAt = (start: () => void, n: number) =>
     seededRun(async () => {
       left = Math.max(0, n);
+      taken = 0;
       const done = new Promise<void>((r) => (reached = r));
       start();
       if (n > 0) await done;
       reached = null;
+    });
+  /** Start fixed steps, `start()` the move, and call `see(n)` after each step n until it says false (or `max` steps):
+   *  no pictures, real time again after. Resolves to the steps taken. */
+  const scout = (start: () => void, see: (n: number) => boolean, max = 600) =>
+    seededRun(async () => {
+      left = max;
+      taken = 0;
+      looking = see;
+      const done = new Promise<void>((r) => (reached = r));
+      try {
+        start();
+        await done;
+      } finally {
+        looking = null;
+        reached = null;
+        left = null;
+      }
+      return taken;
     });
   function compare(a: Frame, b: Frame): Difference {
     let sum = 0,
@@ -143,6 +186,19 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     capture,
     captureMany,
     holdAt,
+    scout,
+    /** Held after fixed steps: the steps taken since the move started; null otherwise. */
+    get heldAt() {
+      return left === 0 ? taken : null;
+    },
+    /** While fixed steps run or hold: the 16:9 frame of the canvas, in window pixels, for the studio camera to frame
+     *  its subject in; null in real time. */
+    box() {
+      if (left === null) return null;
+      const r = source().getBoundingClientRect(),
+        f = frame169(r.width, r.height);
+      return { left: r.left + f.x, top: r.top + f.y, right: r.left + f.x + f.w, bottom: r.top + f.y + f.h };
+    },
     /** Real time again after holdAt. */
     release() {
       if (!reached) left = null;

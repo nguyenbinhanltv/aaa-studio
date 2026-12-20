@@ -309,7 +309,9 @@ try {
     const changed = await page.evaluate(() => window.__studio.compare.against('E'))
     await page.evaluate(() => window.__studio.backdrop('studio'))
     say('compare', saved, 'frames; same', JSON.stringify(same.map((d) => d.changed)), 'arena', JSON.stringify(changed.map((d) => d.changed)))
-    assert(saved === 4 && same.length === 4, 'baseline ' + saved)
+    // Studio v2 L7: the steps are the move's own; the baseline says how many it kept.
+    const steps = (await page.evaluate(() => window.__studio.compare.info('E'))).steps
+    assert(saved === steps.length && saved >= 4 && same.length === saved && changed.length === saved, 'baseline ' + saved + ' of steps ' + steps)
     for (const d of same) assert(d.changed < 0.02, 'the same move against its own baseline: ' + JSON.stringify(same))
     for (const d of changed) assert(d.changed > 0.2, 'a new backdrop does not show: ' + JSON.stringify(changed))
     if (process.env.SHOTS) {

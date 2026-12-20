@@ -55,7 +55,8 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Hoàn tác, làm lại** (Studio v2 L6): **Ctrl+Z** hoàn tác, **Ctrl+Shift+Z** hoặc **Ctrl+Y** làm lại, ở mọi chỗ trừ lúc đang gõ chữ (trong ô chữ, Ctrl+Z là của ô đó). Hai nút mũi tên ở thanh trên làm việc tương tự và ghi tên việc sẽ hoàn tác. Xem phần **Hoàn tác và làm lại** dưới đây.
 - **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** và **C** vẫn tắt tiếng, đổi bảng màu ngay cả khi tiêu điểm ở cây.
 - **Trong danh sách clip và danh sách chiêu:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn. **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
-- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây). **Ctrl+K** để dành cho bảng lệnh sau này.
+- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây).
+- **Ctrl+K** (Studio v2 L7, chạy cả lúc đang gõ chữ; hoặc nút ⌘ ở thanh trên) mở **bảng lệnh**: mọi lệnh của Studio trong một danh sách. Gõ để lọc, không cần dấu ("do tat" ra **Đo tất cả**); **↑ ↓** chọn, **Enter** chạy, **Esc** đóng và trả tiêu điểm về chỗ cũ. Lệnh vừa chạy từ bảng lệnh nằm đầu, ở nhóm **Vừa dùng**. Mỗi dòng ghi phím tắt của lệnh; lệnh đang khóa vẫn hiện, mờ đi, kèm lý do ("Khóa: chưa có gì để hoàn tác"). Lệnh cần chọn một thứ có một dòng cho mỗi lựa chọn (**Góc máy: Chân dung**, **Phát chiêu: Severing Note (E)**, **Mở workspace…: Workspace Kỹ năng VFX**); lệnh chỉ dùng được từ nút của nó trong bảng (một ghi chú, một ảnh So sánh) ghi như vậy. Mã: `src/studio/ui/palette.ts`; từ console `__studio.palette.open()`, `__studio.palette.find("do tat")`.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
 ### Lệnh từ console (`__studio` bản 2)
@@ -66,6 +67,29 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - `__studio.ui.viewport()` và `__studio.safe` là ô viewport lùi vào 12 px. Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; HUD trận đấu xếp theo chúng.
 - Lệnh của vỏ: `ws.show` (kèm id workspace), `panel.toggle` (kèm `browser`, `inspector` hoặc `dock`), `panels.toggle`, `region.next`, `region.prev`.
 - `__studio.history.undo()`, `__studio.history.redo()` (Studio v2 L6) như Ctrl+Z và Ctrl+Shift+Z, trả `false` khi không còn gì; `__studio.history.list()` cho tên các việc ở hai ngăn, cũ trước. Lệnh: `history.undo`, `history.redo`.
+- `__studio.snapshot()` (Studio v2 L7, `src/studio/state.ts`) cho trạng thái của Studio thành một đối tượng `StudioState`: workspace, mục, sân, clip và thời điểm (giây), chiêu và bước cố định, tốc độ, Lặp, Tại chỗ, góc máy, camera, bảng màu, Bloom, độ nét, hình nộm, tab đang mở, uniform đang giữ. `__studio.restore(s)` đưa Studio về đó theo một thứ tự cố định (workspace, mục, sân, bảng màu, Bloom, độ nét, hình nộm, nguồn hiệu ứng, clip, tốc độ, Lặp, Tại chỗ, chiêu, góc máy, camera, tab, uniform) và trả `{ applied, skipped }`: phần đã áp và phần không áp được. `__studio.link()` cho địa chỉ mở Studio đúng chỗ đó (`__studio.link(s)` cho một trạng thái khác). Lệnh `link.copy` (nút liên kết ở thanh trên) chép địa chỉ đó.
+
+## Liên kết sâu (Studio v2 L7)
+
+Địa chỉ trên thanh trình duyệt đi theo Studio: đổi mục, clip, sân, tab hay dừng ở một frame thì địa chỉ đổi theo (bằng `history.replaceState`, không thêm vào lịch sử, nhiều nhất bốn lần một giây khi tua). Lúc clip hay chiêu đang chạy, địa chỉ không ghi thời điểm nên không đổi. Mở lại địa chỉ đó (hoặc gửi cho người khác) là về đúng chỗ. Ví dụ `?ws=vfx&item=rin&fx=E&step=30&arena=neutral-grid` mở Rin ở workspace Kỹ năng VFX, chiêu E dừng ở bước 30 (nửa giây), trên lưới trung tính.
+
+| Tham số | Nghĩa |
+|---|---|
+| `?ws=vfx` | workspace: `character`, `animation`, `vfx`, `library`, `arena` |
+| `?item=qing` | mục trong cây: `rin`, `qing`, `hiyuki`, `xueli`, `suhsin`, `colossus`, `tacet`, `s:intro`, `w:jian`… |
+| `?arena=ink-wash-stage` | sân và nền: `neutral-grid`, `neutral-grid:dark`, `ink-wash-stage`, `legacy-game-arena` |
+| `?clip=A1&t=0.4` | clip, dừng ở giây `t` |
+| `?fx=E&step=30` | chiêu, dừng ở bước cố định 1/60 giây thứ `step` (không có `step`: phát chiêu) |
+| `?src=lib:eclipse&room=eclipse` | nguồn hiệu ứng riêng và phòng thử của nó; `outcome`, `cancelAt`, `layers` (các lớp đang tắt, cách nhau bởi dấu phẩy), `rs` (trạng thái phòng, JSON) đi kèm |
+| `?speed=0.5&loop=0&still=1` | tốc độ (1, 0.5, 0.25), Lặp, Tại chỗ |
+| `?shot=portrait&cam=0.28,0.02,1` | góc máy (`full`, `portrait`, `back`) và camera: góc quay, góc ngẩng, độ zoom |
+| `?pal=Glacio&bloom=0&q=75` | bảng màu của Rin, Bloom, độ nét (`auto`, `full`, `75`) |
+| `?dummy=1` | hình nộm trước nhân vật |
+| `?tab=Shader&dock=Hiệu năng` | tab đang mở ở bảng Thuộc tính và bảng dưới |
+| `?held={...}` | uniform đang giữ ở tab Shader, JSON `"<vật liệu>\|<uniform>": giá trị` |
+| `?seed=1` | dành cho A4 (hạt giống của bước cố định); hôm nay không áp |
+
+Tham số trùng với lúc trang vừa mở (workspace Hoạt ảnh, lưới trung tính, tốc độ 1, Lặp bật…) được bỏ đi cho gọn. Các tham số khác trên địa chỉ (`?teamQA`, `?rate`) được giữ nguyên. Mục cần Rin mở trên trang không có Rin thì trang tự mở lại cả địa chỉ, có Rin. HIYUKI và Tuyết Ly tải file lần đầu được chọn: địa chỉ chờ file vào rồi mới tới clip và thời điểm.
 
 ## Chọn mục (cây mục ở bảng Danh mục)
 
@@ -157,6 +181,7 @@ Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/s
 3. Ghi chú lưu vào `notes/studio/` (có trong git), gồm ảnh, mục, clip, frame cùng tốc độ khung của clip (`fps`; ghi chú cũ không có thì đọc là 30) và góc camera.
    - Trên thanh thời gian có dấu đỏ ở frame đã ghi chú.
    - Danh sách ghi chú là tab **Ghi chú** ở bảng Thuộc tính, có ở mọi workspace. Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
+   - Từ Studio v2 L7, ghi chú còn lưu cả trạng thái của Studio (`state`, như `__studio.snapshot()`): bấm vào ghi chú là về đúng mục, clip, frame, sân, camera, tab như lúc viết. Ghi chú viết trước đó vẫn quay lại theo cách cũ. Nút **Sao chép liên kết** trên mỗi ghi chú chép địa chỉ mở Studio đúng chỗ ghi chú đó.
    - Danh sách mở ra ở bộ lọc **Chưa xong**. Bấm **Tất cả** để xem cả ghi chú đã đóng, hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc riêng. Số bên cạnh là số ghi chú.
 4. Khi tôi sửa xong, ghi chú chuyển sang "Đã sửa". Bạn bấm **OK** để đóng, hoặc **Chưa được** để mở lại.
 5. Ghi chú viết cho một mục đã bỏ khỏi Studio (ví dụ bản Rin cũ) nằm dưới tiêu đề **Mục đã bỏ khỏi Studio**. Bấm vào nó không đưa đi đâu; bấm **Đóng ghi chú** để đóng.
@@ -180,7 +205,7 @@ Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/s
 - Mở workspace **Phòng tập** (**Alt+5**) rồi bấm **Điều khiển trực tiếp** ở chân viewport; hoặc bấm **Phòng tập** ở lớp nổi Cảnh; hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Bảng Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại, rail chuyển sang Phòng tập; thanh trên với nút tắt tiếng vẫn ở đó.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Hàng transport lúc này chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
-- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước.
+- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước. Từ Studio v2 L7 lúc vào là `__studio.snapshot()`, lúc ra là `__studio.restore()` (cộng chỗ đứng của nhân vật và chiêu đang lặp, hai thứ trạng thái không ghi).
 - Mã của Phòng tập (`src/studio/arenas/legacy-game-arena/fight/practice.ts`) chỉ tải ở lần vào đầu (dưới 8 KB). Cờ điều khiển: `src/studio/arenas/mode.ts`.
 - Từ console: `__studio.practice.enter()`, `__studio.practice.leave()`, `__studio.practice.captured`, `__studio.practice.on(fn)`.
 

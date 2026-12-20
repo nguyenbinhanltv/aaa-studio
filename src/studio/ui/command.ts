@@ -5,6 +5,8 @@
 //   typing filters (case and Vietnamese marks ignored: "huyet" finds "Huyết"); Up/Down move (no wrap, as cmdk),
 //   Home/End; Enter runs the active item; the pointer makes the item under it active. Groups without a match hide,
 //   and an empty result shows one sentence.
+// Studio v2 L7: an item may carry a `hint` (a second line: what the command does, or why it is locked), and `fold` is
+// the one accent-blind match of the Studio (the item tree's search uses it too).
 import { h, uid } from "./dom";
 import { glyph, kbd } from "./bits";
 
@@ -13,12 +15,14 @@ export interface CommandItem {
   label: string;
   keywords?: string[];
   shortcut?: string;
+  /** A second, quieter line under the label. */
+  hint?: string;
   disabled?: boolean;
   onSelect?: () => void;
 }
 
-/** Lower case, without Vietnamese tone and vowel marks, đ as d. */
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
+/** Lower case, without Vietnamese tone and vowel marks, đ as d: "do tat" finds "Đo tất cả". */
+export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 export function command(o: { label: string; placeholder?: string; empty?: string; groups: { heading: string; items: CommandItem[] }[]; onSelect?: (id: string) => void }) {
   const listId = uid("cmd-list");
@@ -50,7 +54,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
           data: { id: item.id },
           on: { pointermove: () => !item.disabled && activate(el), click: () => run(item) },
         },
-        h("span", null, item.label),
+        item.hint ? h("span", { class: "ui-command-text" }, h("span", null, item.label), h("small", { class: "ui-command-hint" }, item.hint)) : h("span", null, item.label),
         item.shortcut && h("span", { class: "ui-command-shortcut" }, kbd(item.shortcut)),
       );
       rows.push({ el, item, text: fold([item.label, ...(item.keywords ?? [])].join(" ")), group });
