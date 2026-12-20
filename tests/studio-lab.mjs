@@ -379,7 +379,7 @@ try {
     say('ref playing', JSON.stringify({ rate: playing.rate, paused: playing.paused, drift: +drift.toFixed(2) }))
     assert(!playing.paused && playing.rate === 0.5 && drift <= 2, 'playing at ½: ' + JSON.stringify(playing))
     await page.evaluate(() => { const tl = window.__studio.tl; tl.stop(true); tl.setSpeed(1) })
-    // Beside the stage inside the free rectangle; over the whole window; hidden.
+    // Beside the stage inside the free rectangle; over the picture; hidden.
     const box = () => page.evaluate(() => { const v = window.__studio.ref.video, r = v.getBoundingClientRect(); return { hidden: v.hidden, x: r.x, y: r.y, w: r.width, h: r.height, o: +v.style.opacity, safe: { ...window.__studio.safe } } })
     const side = await box()
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'ref-side.jpg'), type: 'jpeg', quality: 80 })
@@ -389,7 +389,9 @@ try {
     const off = await box()
     await page.evaluate(() => window.__studio.ref.mode('side'))
     assert(!side.hidden && side.x >= side.safe.left - 1 && side.x + side.w <= side.safe.right + 1 && side.w > 100, 'side box ' + JSON.stringify(side))
-    assert(!over.hidden && over.w >= 1360 && over.h >= 760 && over.o < 1, 'over box ' + JSON.stringify(over))
+    // Studio v2 L9: over the picture is over the canvas's box (the viewport cell), no longer the whole window.
+    const onCanvas = Math.abs(over.x - over.safe.left) <= 1 && Math.abs(over.y - over.safe.top) <= 1 && Math.abs(over.x + over.w - over.safe.right) <= 1 && Math.abs(over.y + over.h - over.safe.bottom) <= 1
+    assert(!over.hidden && onCanvas && over.o < 1, 'over box ' + JSON.stringify(over))
     assert(off.hidden, 'hidden ' + JSON.stringify(off))
     await toggle(page, 'Tham khảo')
     report.ref = { held: held.map((h) => [h.clip, h.shown]), led: led.shown, matched: matched.offsetFrames, drift: +drift.toFixed(2) }
