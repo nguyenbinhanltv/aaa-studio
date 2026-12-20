@@ -66,7 +66,9 @@ export function swordBrowser() {
   };
 }
 
-export function roomBrowser() {
+/** The Thư viện VFX's browser: the rooms and their search; `slot` holds the open room's panel and the test sources
+ *  (the player's `libraryPart`, Studio v3 W6). */
+export function roomBrowser(slot: HTMLElement) {
   const search = h("input", { class: "st-search", type: "search", placeholder: "Tìm phòng, hiệu ứng…", "aria-label": "Tìm phòng VFX" });
   const list = h("div", { class: "vx-directory" });
   const rows = ROOMS.filter(r => r.ready).map(r => {
@@ -85,7 +87,7 @@ export function roomBrowser() {
   };
   search.onkeydown = e => e.stopPropagation();
   return h("section", { class: "sh-panel sh-empty vx-browser", data: { pane: "Thư viện VFX" } },
-    h("strong", null, "Phòng thử VFX"), search, list, empty,
+    h("strong", null, "Phòng thử VFX"), slot, search, list, empty,
     button({ variant: "bare", cmd: "ui.show", args: "dock:Thư viện" }, "98 hiệu ứng tham khảo"),
     button({ variant: "bare", cmd: "ws.show", args: "vfx" }, "Về Kỹ năng VFX"));
 }

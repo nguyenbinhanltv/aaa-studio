@@ -37,8 +37,12 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
+  // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
+  // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
   { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
+  // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
+  // the test sources and the reference cards.
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
   { id: "arena", label: "Phòng tập", icon: "swords", browser: ["tree"], inspector: ["Ghi chú", "Kiểm thử"], dock: ["Hiệu năng"], stage: "light", items: ["character", "boss"] },
 ];

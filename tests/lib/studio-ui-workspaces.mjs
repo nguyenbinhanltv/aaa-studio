@@ -14,6 +14,10 @@
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
 //             and changes the clip list; an item of another kind on stage (a weapon) shows under "Đang mở", also on a
 //             page opened on ?ws=animation&item=w:jian; a cutscene in it plays (none since R0: the count is recorded)
+//   split     (Studio v3 W6) Kỹ năng VFX and Thư viện VFX share no tab (other than those of every workspace, Ghi chú
+//             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
+//             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
+//             library's; the move list is the Kỹ năng VFX's
 //   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
@@ -129,6 +133,37 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   assert.notDeepEqual(W.animation.rows, W.character.rows, 'Hoạt ảnh and Nhân vật list the same rows')
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
   assert.deepEqual(W.animation.parts, ['picker', 'clips'], 'Hoạt ảnh: the picker over the clip list, and no tree')
+
+  // ---- split: Kỹ năng VFX and Thư viện VFX (Studio v3 W6) ----
+  {
+    const every = (where) => ORDER.map(([id]) => W[id][where]).reduce((a, t) => a.filter((x) => t.includes(x)))
+    const common = new Set([...every('inspector'), ...every('dock')])
+    const buttons = (scope) => ev((scope) => [...document.querySelectorAll(scope + ' button')]
+      .filter((b) => b.checkVisibility() && !b.closest('.st-tree') && !b.closest('[role="tablist"]'))
+      .map((b) => (b.dataset.cmd ?? '') + ' ' + b.textContent.replace(/\s+/g, ' ').trim()), scope)
+    const split = {}
+    for (const id of ['vfx', 'library']) {
+      await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(300)
+      const own = { tabs: [...W[id].inspector, ...W[id].dock].filter((t) => !common.has(t)), buttons: new Set(await buttons('#studio [data-ui="browser"]')) }
+      for (const [where, list] of [['inspector', W[id].inspector], ['dock', W[id].dock]]) {
+        for (const t of list.filter((t) => !common.has(t))) {
+          await ev((n) => window.__studio.ui.show(n), (where === 'dock' ? 'dock:' : 'tab:') + t); await wait(250)
+          for (const b of await buttons(`#studio [data-ui="${where}"]`)) own.buttons.add(b)
+        }
+      }
+      split[id] = { tabs: own.tabs, buttons: [...own.buttons] }
+    }
+    report.split = split
+    const both = (k) => split.vfx[k].filter((x) => split.library[k].includes(x))
+    say('split', 'vfx', split.vfx.tabs.join(', '), split.vfx.buttons.length, 'buttons · library', split.library.tabs.join(', '), split.library.buttons.length, 'buttons')
+    assert.deepEqual(both('tabs'), [], 'tabs in both Kỹ năng VFX and Thư viện VFX')
+    assert.deepEqual(both('buttons'), [], 'buttons in both Kỹ năng VFX and Thư viện VFX')
+    const cmds = (id) => split[id].buttons.map((b) => b.split(' ')[0])
+    assert(!cmds('vfx').some((c) => /^vfx\.(cast\.|room\.|vendor)/.test(c)), 'room or Twin Casts buttons in Kỹ năng VFX: ' + cmds('vfx'))
+    assert(cmds('library').some((c) => c.startsWith('vfx.cast.')) && cmds('library').includes('vfx.room.open'), 'no rooms or Twin Casts in Thư viện VFX: ' + cmds('library'))
+    assert(!cmds('library').includes('fx.play'), 'the move list in Thư viện VFX')
+    assert(!split.vfx.buttons.some((b) => /Mẫu hợp đồng khung hình|00GameDevs/.test(b)), 'Kỹ năng VFX shows the test sample or the 00GameDevs shelf: ' + split.vfx.buttons)
+  }
 
   // ---- picker (Studio v3 W4): each character and boss changes the clip list ----
   {

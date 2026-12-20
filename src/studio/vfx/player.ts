@@ -73,6 +73,8 @@ export interface VfxHost {
   /** Studio v2 A4: the layers of the game's moves (src/studio/vfx/layers.ts). */
   layers?(): Layer[];
   setLayer?(id: string, on: boolean): void;
+  /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
+  toRoom?(): void;
 }
 
 const SCRUB_NOTE: Record<Scrub, string> = {
@@ -177,7 +179,10 @@ export function studioVfx(host: VfxHost) {
   live.append(goto, gotoB, resume, progress);
   head.append(name, origin, note, live, outcomes, layers);
   const swords = swordBrowser();
-  root.append(head, rooms, swords.root, list);
+  // Studio v3 W6: the Kỹ năng VFX keeps the move's head and HIYUKI's takes; the open room's panel and the test sources
+  // (the frame-contract sample, a room's own) are the Thư viện VFX's (`library` below, put in its browser).
+  root.append(head, swords.root);
+  const libraryPart = h("div", { class: "vx-panel vx-libpart" }, rooms, list);
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -379,6 +384,11 @@ export function studioVfx(host: VfxHost) {
     },
     refresh: drawHead,
   });
+  /** Open a room in the Thư viện VFX (Studio v3 W6). */
+  async function openRoom(id: string, state?: unknown) {
+    host.toRoom?.();
+    await shell.open(id, state);
+  }
   /** Where the player is: the source, its frame, outcome and layers, and the room with its own state. */
   function state() {
     if (!active) return null;
@@ -395,7 +405,7 @@ export function studioVfx(host: VfxHost) {
   async function restore(saved: unknown) {
     const s = saved as ReturnType<typeof state>;
     if (!s?.src) return false;
-    if (s.room) await shell.open(s.room.id, s.room.state);
+    if (s.room) await openRoom(s.room.id, s.room.state);
     else if (shell.room) await shell.close();
     // A fighter clip's source follows the clip the note already restored (picking it again would restart the clip at 0).
     if (active?.id !== s.src && (s.src.startsWith("clip:") || !(await pick(s.src)))) return false;
@@ -457,7 +467,7 @@ export function studioVfx(host: VfxHost) {
   const shelf = async (id: string) => {
     const r = shell.room as (LabHost & { select?(id: string): Promise<void> }) | null;
     if (r?.id === "vendor" && r.select) await r.select(id);
-    else await shell.open("vendor", { id });
+    else await openRoom("vendor", { id });
     return true;
   };
 
@@ -465,6 +475,8 @@ export function studioVfx(host: VfxHost) {
   drawList();
   const player = {
     root,
+    /** Studio v3 W6: the open room's panel and the test sources, for the Thư viện VFX's browser. */
+    libraryPart,
     clipsReady: () => refresh(true),
     /** Each frame, after replay.step(): move an own-clip source by the frame's time. */
     tick(raw: number, fixed = false) {
@@ -647,7 +659,7 @@ export function studioVfx(host: VfxHost) {
       rooms: async () => (await import("./rooms")).ROOMS,
       /** Open a room ("eclipse"), optionally with its saved state. */
       open: async (id: string, state?: unknown) => {
-        await shell.open(id, state);
+        await openRoom(id, state);
         return true;
       },
       close: () => shell.close(),

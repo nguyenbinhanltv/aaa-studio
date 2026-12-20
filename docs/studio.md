@@ -34,9 +34,9 @@ Bảy workspace nằm trên rail (Studio v3 W1), phím **Alt+1** tới **Alt+7**
 | **Nhân vật** (`character`) | cây mục: nhân vật, boss, vũ khí, model mở từ máy; không có danh sách clip | Sổ nhân vật, Rig, Vật liệu, Ghi chú | Hiệu năng, LOD |
 | **Xưởng Charakuru** (`charakuru`) | bảng của xưởng (Studio v3 W3): xưởng là gì, trên máy dev thêm nút **Nhân vật VRM mới**, **Mở thư mục dữ liệu**, **Về sân khấu**; không có cây mục. Xưởng phủ khung xem, bảng Thuộc tính và bảng dưới; bản build hiện ở khung xem thông báo xưởng chỉ chạy với `npm run dev` | Ghi chú | Hiệu năng |
 | **Hoạt ảnh** (`animation`, Studio mở ở đây) | một hàng **Nhân vật** (ô chọn, Studio v3 W4): nhân vật, boss, cutscene, model mở từ máy; dưới nó danh sách clip của mục đang chọn | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
-| **Kỹ năng VFX** (`vfx`) | cây mục: nhân vật, boss; danh sách chiêu | Shader, Kỹ năng, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo, Hồ sơ |
+| **Kỹ năng VFX** (`vfx`) | cây mục: nhân vật, boss; danh sách chiêu của mục (không có phòng thử, Twin Casts hay nguồn thử) | Shader, Kỹ năng, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo, Hồ sơ |
 | **Thư viện SFX** (`sfx`) | mọi âm: khe âm tổng hợp (trừ của Rin), âm phụ, kho foley, cue HIYUKI; tìm (dấu tùy ý), nhóm theo nguồn hay theo ai dùng | Âm đang chọn, Ghi chú | Đo âm, Hiệu năng |
-| **Thư viện VFX** (`library`) | 15 phòng thử, tìm kiếm và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
+| **Thư viện VFX** (`library`) | 15 phòng thử (cả ba Twin Casts), tìm kiếm, bảng của phòng đang mở, nguồn thử (mẫu hợp đồng khung hình, nguồn của phòng) và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục: nhân vật, boss | Ghi chú, Kiểm thử | Hiệu năng |
 
 **Thư viện SFX** (Studio v3 W5, `src/studio/sfx/`) chỉ tải khi workspace mở lần đầu (chunk riêng), nên byte tải đầu không đổi. Danh sách đọc thẳng từ mã âm thanh (`src/audio/`, chỉ đọc) và bảng cue của kiếm HIYUKI. Tab **Âm đang chọn** cho tham số như mã đặt (chỉ xem; sửa và lưu là bước sau, cần duyệt riêng), các biến thể, nút **Nghe**, **Dừng**, **Đo**, chiêu nào gọi âm (`src/studio/sfx/uses.ts`) và mẫu foley nào được trộn vào; với một mẫu foley thì là các âm dùng nó. **Nghe** đi qua bộ trộn của game nên nút loa `#mute` (phím M) tắt nó, và bảng ghi rõ khi đang tắt tiếng. Tab **Đo âm** vẽ dạng sóng, phổ (20 Hz – 20 kHz) và cho đỉnh, RMS, to nhất 100 ms, độ to LUFS theo BS.1770 (lọc K, khối 400 ms có cổng), hệ số đỉnh, tương quan trái/phải, trọng tâm phổ; mọi số đo trong `OfflineAudioContext`, không phát ra loa, đo hai lần ra cùng số. Âm vẫn chỉ tổng hợp trong mã; thư viện không ghi file nào. Dòng thời gian chưa có làn SFX, nên chưa đặt âm lên đó được; với cue HIYUKI bảng ghi khung bắt đầu trên clip kiếm.
@@ -202,7 +202,7 @@ Mỗi chiêu của game là một nguồn hiệu ứng có lớp. Mã: `src/stud
 
 ## Thư viện VFX
 
-Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên để mở phòng trong **Kỹ năng VFX**, sau đó chọn **Đóng phòng** để về sân. Phòng **Huyết Hoa** có 10 mẫu dùng chung bộ dựng. Chọn mẫu, bấm **Khung chính**, kéo chuột để xoay hoặc bấm **Góc gốc**. Thử bật tắt **Quầng sáng** và **Lưới sàn** để kiểm tra hình.
+Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên để mở phòng; bảng của phòng hiện ngay trên danh sách, trong **Thư viện VFX** (Studio v3 W6: phòng thuộc workspace này, mở phòng từ đâu cũng về đây, sang workspace khác thì phòng đóng). Chọn **Đóng phòng** để về sân. Phòng **Huyết Hoa** có 10 mẫu dùng chung bộ dựng. Chọn mẫu, bấm **Khung chính**, kéo chuột để xoay hoặc bấm **Góc gốc**. Thử bật tắt **Quầng sáng** và **Lưới sàn** để kiểm tra hình.
 
 Danh mục cũng có **Bàn phối**, **Mẫu vật liệu** (66 mẫu), **Eclipse 13s**, **Crystal Prism Slash** và **Crimson Starburst Leap**. Nút **98 hiệu ứng tham khảo** mở lưới thẻ ở bảng dưới. Các tệp tham khảo của 00GameDevs cho lưới thẻ và phòng vật liệu được phục vụ qua máy chủ dev hoặc preview.
 
