@@ -5,6 +5,7 @@
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
+import { pressed } from "./ui/field";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
 
@@ -261,8 +262,9 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   function draw() {
     name.textContent = loaded ? fileName : fileName ? "Đang mở…" : "Chưa có video";
-    for (const b of modes.querySelectorAll<HTMLElement>("[data-ref-mode]")) b.classList.toggle("on", b.dataset.refMode === saved.mode);
-    diffB.classList.toggle("on", saved.diff);
+    // Studio v2 L6: toggles say so with aria-pressed, beside the old class.
+    for (const b of modes.querySelectorAll<HTMLElement>("[data-ref-mode]")) pressed(b, b.dataset.refMode === saved.mode);
+    pressed(diffB, saved.diff);
     diffB.disabled = saved.mode !== "over";
     followB.classList.toggle("on", follow);
     followB.setAttribute("aria-pressed", String(follow));

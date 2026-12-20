@@ -10,7 +10,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { dialog } from "./ui/dialog";
-import { field, textarea } from "./ui/field";
+import { field, pressed, textarea } from "./ui/field";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -308,7 +308,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
       const f = b.dataset.filter as Filter,
         count = notes.filter((n) => passes(n, f, item)).length;
-      b.classList.toggle("on", f === filter);
+      // Studio v2 L6: a filter is a toggle: aria-pressed beside the old class.
+      pressed(b, f === filter);
       b.querySelector(".st-n")!.textContent = String(count);
       // A state nobody is in needs no button.
       b.hidden = f in LABEL && !count && f !== filter;

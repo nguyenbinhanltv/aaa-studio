@@ -1,7 +1,13 @@
 // Studio v2 L3a: Input, Textarea and Label in the look of shadcn/ui (MIT, LICENSES/shadcn-ui.txt), plus `field()`,
 // which ties a label (for=), a hint and an error message to one control: the hint and the error are read out
 // through aria-describedby, and an error sets aria-invalid.
+// Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,
+// selectField, searchField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
 import { h, uid, type Props } from "./dom";
+import { slider } from "./slider";
+import { select } from "./select";
+import { button } from "./button";
+import { icon } from "./icons";
 
 export const input = (props: Props = {}) => h("input", { type: "text", ...props, class: "ui-input" + (props.class ? " " + props.class : "") });
 export const textarea = (props: Props = {}) => h("textarea", { rows: 3, ...props, class: "ui-input ui-textarea" + (props.class ? " " + props.class : "") });
@@ -26,4 +32,192 @@ export function field(o: { label: string; control: Control; hint?: string; error
   };
   error(o.error ?? null);
   return { root, control: c, error };
+}
+
+// ---- Studio v2 L6: the inspector's controls ----------------------------------------------------------------------
+// Every control has its name (label[for] or aria-labelledby) and a way by keyboard; a value written from the frame
+// loop never goes through these (rule R2).
+
+/** A toggle button's state: aria-pressed, and the old `.on` class the tests and the stylesheet still read. Writes
+ *  only what changed, so an unchanged state adds no DOM mutation. */
+export function pressed(b: HTMLElement, on: boolean) {
+  b.classList.toggle("on", on);
+  if (b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
+}
+
+/** Decimals that show a step: 0.01 shows 2, 0.005 shows 3, 1 shows 0. */
+const decimals = (step: number) => Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
+
+interface NumberFieldOptions {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  /** "s", "°", "%": shown after the box and read with its name. */
+  unit?: string;
+  /** Keep a typed value inside min..max (default); off, the slider shows the nearest end and the value is kept. */
+  clamp?: boolean;
+  /** The button that gives the value back (to the game, to its default): a command, as every Studio button. */
+  reset?: { label: string; cmd: string; args?: unknown };
+  /** Class of the row (default "ui-numfield"); attributes of the slider (data-*). */
+  class?: string;
+  attrs?: Props;
+  /** Each value set by hand: every input event of the slider, a committed number. */
+  onInput(v: number): void;
+  /** The gesture ended: the slider let go, Enter or leaving the box. */
+  onCommit?(): void;
+}
+
+/** A slider with a number box beside it, its unit and a reset button, all under one label. Typing a number and Enter
+ *  (or leaving the box) sets it exactly, not rounded to the slider's step. */
+export function numberField(o: NumberFieldOptions) {
+  const clamp = o.clamp ?? true;
+  const digits = decimals(o.step);
+  const inside = (v: number) => (clamp ? Math.min(o.max, Math.max(o.min, v)) : v);
+  let now = o.value;
+  const show = (v: number) => (+v.toFixed(Math.max(digits, 0))).toString();
+  const exact = (v: number) => (+v.toFixed(6)).toString();
+  const sl = slider({
+    label: o.label,
+    look: "native",
+    min: o.min,
+    max: o.max,
+    step: o.step,
+    value: o.value,
+    attrs: o.attrs,
+    onInput: (v) => {
+      now = v;
+      box.value = show(v);
+      o.onInput(v);
+    },
+    onChange: () => o.onCommit?.(),
+  });
+  const id = uid("num");
+  sl.root.id = id;
+  const name = h("label", { class: "ui-label", htmlFor: id, id: uid("lbl"), title: o.label }, o.label);
+  const unit = o.unit ? h("span", { class: "ui-unit", "aria-hidden": "true" }, o.unit) : null;
+  const box = h("input", {
+    type: "number",
+    class: "ui-input ui-number",
+    step: "any",
+    value: show(o.value),
+    "aria-label": `${o.label}: số${o.unit ? " (" + o.unit + ")" : ""}`,
+    inputmode: "decimal",
+  });
+  if (clamp) {
+    box.min = String(o.min);
+    box.max = String(o.max);
+  }
+  const commit = () => {
+    const v = parseFloat(box.value.replace(",", "."));
+    if (!Number.isFinite(v)) {
+      box.value = show(now);
+      return;
+    }
+    const x = inside(v);
+    box.value = exact(x);
+    if (x !== now) {
+      now = x;
+      sl.set(x);
+      o.onInput(x);
+    }
+    o.onCommit?.();
+  };
+  box.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    commit();
+  });
+  box.addEventListener("change", commit);
+  const reset = o.reset
+    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
+    : null;
+  const root = h("div", { class: o.class ?? "ui-numfield" }, name, sl.root, box, unit, reset);
+  return {
+    root,
+    slider: sl.root,
+    number: box,
+    value: () => now,
+    /** Show a value set elsewhere (an undo, the game's own value): no event, nothing recorded. */
+    set(v: number) {
+      now = v;
+      sl.set(v);
+      if (document.activeElement !== box) box.value = show(v);
+    },
+  };
+}
+
+/** A colour well under its label; `onInput` on every pick, `onCommit` once the picker closes. */
+export function colorField(o: { label: string; value: string; class?: string; reset?: { label: string; cmd: string; args?: unknown }; onInput(hex: string): void; onCommit?(): void }) {
+  const well = h("input", { type: "color", class: "ui-color", id: uid("color"), value: o.value, on: { input: () => o.onInput(well.value), change: () => o.onCommit?.() } });
+  const name = h("label", { class: "ui-label", htmlFor: well.id, title: o.label }, o.label);
+  const hex = h("output", { class: "ui-hex", htmlFor: well.id }, o.value);
+  well.addEventListener("input", () => (hex.textContent = well.value));
+  const reset = o.reset
+    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
+    : null;
+  return {
+    root: h("div", { class: o.class ?? "ui-numfield" }, name, well, hex, reset),
+    well,
+    set(v: string) {
+      well.value = v;
+      hex.textContent = well.value;
+    },
+  };
+}
+
+/** A Select (src/studio/ui/select.ts) with a visible label beside it, on one row. */
+export function selectField(o: { label: string; class?: string } & Parameters<typeof select>[0]) {
+  const s = select({ size: "sm", ...o, label: undefined });
+  s.select.id = uid("sel");
+  return { root: h("div", { class: o.class ?? "ui-numfield" }, label(o.label, s.select.id), s.root), select: s.select };
+}
+
+/** A search box: type=search, named, Enter takes the first match, Esc is the Studio's (it clears and leaves). */
+export function searchField(o: { label: string; placeholder?: string; class?: string; onInput(text: string): void; onEnter?(text: string): void }) {
+  const box = h("input", { type: "search", class: o.class ?? "ui-input", placeholder: o.placeholder ?? o.label, "aria-label": o.label, autocomplete: "off", spellcheck: "false" });
+  box.addEventListener("input", () => o.onInput(box.value));
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && o.onEnter) {
+      e.preventDefault();
+      o.onEnter(box.value);
+    }
+  });
+  return box;
+}
+
+/** Two to four number boxes under one label (a vector: x y z w); each is named "<label> x". A value is set on Enter
+ *  or on leaving its box, and `onInput` gets the whole vector. */
+export function numbersField(o: { label: string; value: number[]; class?: string; reset?: { label: string; cmd: string; args?: unknown }; onInput(v: number[]): void }) {
+  const AXES = ["x", "y", "z", "w"];
+  let now = o.value.slice();
+  const name = h("span", { class: "ui-label", id: uid("lbl"), title: o.label }, o.label);
+  const boxes = now.map((v, i) => {
+    const box = h("input", { type: "number", class: "ui-input ui-number", step: "any", value: (+v.toFixed(4)).toString(), inputmode: "decimal", "aria-label": `${o.label} ${AXES[i]}` });
+    const commit = () => {
+      const x = parseFloat(box.value.replace(",", "."));
+      if (!Number.isFinite(x)) return void (box.value = (+now[i].toFixed(4)).toString());
+      box.value = (+x.toFixed(6)).toString();
+      if (x === now[i]) return;
+      now = now.slice();
+      now[i] = x;
+      o.onInput(now.slice());
+    };
+    box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), commit()));
+    box.addEventListener("change", commit);
+    return box;
+  });
+  const reset = o.reset
+    ? button({ variant: "bare", cmd: o.reset.cmd, args: o.reset.args, label: `${o.label}: ${o.reset.label}`, attrs: { class: "ui-reset", title: o.reset.label } }, icon("rotateCcw"))
+    : null;
+  const group = h("div", { class: "ui-numbers", role: "group", "aria-labelledby": name.id }, boxes);
+  return {
+    root: h("div", { class: o.class ?? "ui-numfield" }, name, group, reset),
+    boxes,
+    set(v: number[]) {
+      now = v.slice();
+      boxes.forEach((b, i) => document.activeElement !== b && (b.value = (+(v[i] ?? 0).toFixed(4)).toString()));
+    },
+  };
 }

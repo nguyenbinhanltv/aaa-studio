@@ -4,6 +4,7 @@
 //   node tests/studio-ui.mjs <buildDir> tokens         (L2) the theme checks in tests/lib/studio-ui-tokens.mjs
 //   node tests/studio-ui.mjs <buildDir> shell          (L4) the docked shell in tests/lib/studio-ui-shell.mjs
 //   node tests/studio-ui.mjs <buildDir> dock           (L5) the dock's tables, lanes and Compare row in tests/lib/studio-ui-dock.mjs
+//   node tests/studio-ui.mjs <buildDir> fields         (L6) inspector controls, the tree's roles, undo and redo in tests/lib/studio-ui-fields.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Rin E, Qingxiao R, clip A1 looped): DOM mutations per second and CDP layout and style counts per
@@ -16,10 +17,11 @@ import { buildDir, closeLayers, launch, metrics, mutations, section, toggle } fr
 import { tokens } from './lib/studio-ui-tokens.mjs'
 import { shell } from './lib/studio-ui-shell.mjs'
 import { dock } from './lib/studio-ui-dock.mjs'
+import { fields } from './lib/studio-ui-fields.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -173,6 +175,7 @@ try {
   if (part === 'keys') await keys()
   else if (part === 'shell') await shell({ open, browser, base, outDir, errors })
   else if (part === 'dock') await dock({ open, browser, outDir, errors })
+  else if (part === 'fields') await fields({ open, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir })
     assert.deepEqual(errors, [], 'page errors')

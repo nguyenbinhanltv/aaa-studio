@@ -1,9 +1,10 @@
 // Studio v2 L1: window.__studio, version 2. Every version 1 member stays as it was (tests/contracts/studio-api-v1.json);
 // version 2 adds `version`, `commands` (the table of src/studio/ui/commands.ts) and `ui` (panels by id).
-// L3b adds `tasks` (the long jobs of src/studio/ui/tasks.ts); later loops add `history` (L6), `snapshot`, `restore` and
-// `link` (L7).
+// L3b adds `tasks` (the long jobs of src/studio/ui/tasks.ts); L6 adds `history` (undo and redo); L7 will add `snapshot`,
+// `restore` and `link`.
 import { commands, type CommandInfo } from "./ui/commands";
 import { cancelTask, taskInfo } from "./ui/tasks";
+import { history } from "./ui/history";
 
 /** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:Ghi chú"),
  *  `dock:<dock tab>` ("dock:Hiệu năng"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
@@ -26,6 +27,9 @@ export interface StudioApi {
   ui: StudioUi;
   /** Long jobs running now ("Đo tất cả", "Quét tất cả", the Compare buttons): n of N done, and their stop. */
   tasks: { list(): { id: string; label: string; done: number; total: number }[]; cancel(id: string): void };
+  /** Studio v2 L6: undo and redo (src/studio/ui/history.ts), as Ctrl+Z and Ctrl+Shift+Z do; false when there was
+   *  nothing to take back. `list()`: the labels of both stacks, oldest first. */
+  history: { undo(): boolean; redo(): boolean; list(): { undo: string[]; redo: string[] } };
 }
 
 /** The version 1 members, plus version 2's. */
@@ -35,6 +39,7 @@ export function studioApi<V extends object>(v1: V, ui: StudioUi): V & StudioApi 
     commands: { list: () => commands.list(), has: (id) => commands.has(id), run: (id, args) => commands.run(id, args) },
     ui,
     tasks: { list: taskInfo, cancel: cancelTask },
+    history: { undo: () => history.undo(), redo: () => history.redo(), list: () => history.list() },
   };
   return Object.assign(v1, v2);
 }

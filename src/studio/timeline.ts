@@ -6,6 +6,8 @@ import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
+import { pressed } from "./ui/field";
+import { history } from "./ui/history";
 /** A clip without its own rate (`Clip.fps`) runs at this one. */
 const FPS = 30;
 /** The clip's own frame rate: frame numbers, the step of the arrows and the scrub bar follow it (Studio v2 L5). */
@@ -86,6 +88,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * fpsOf(c)) + "f"),
       );
       b.classList.toggle("on", clip?.name === c.name);
+      // The clip on the bar (Studio v2 L6): a selection, so aria-current, not a toggle.
+      if (clip?.name === c.name) b.setAttribute("aria-current", "true");
       rows.append(b);
     }
   }
@@ -123,7 +127,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     [0.5, "½"],
     [0.25, "¼"],
   ] as [number, string][])
-    speeds.append(button({ variant: "bare", cmd: "play.speed", args: r, attrs: { data: { speed: r } } }, text));
+    speeds.append(button({ variant: "bare", cmd: "play.speed", args: r, label: `Tốc độ ${text}`, attrs: { data: { speed: r }, title: `Tốc độ ${text}` } }, text));
   function setSpeed(r: number) {
     speed = r;
     if (!stopped) host.rate(speed);
@@ -210,15 +214,32 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         return !!c;
       },
     },
-    { id: "play.speed", title: "Tốc độ 1x, ½, ¼", group: time.group, run: (r) => [1, 0.5, 0.25].includes(Number(r)) && setSpeed(Number(r)) },
+    // Studio v2 L6: speed, loop and "Tại chỗ" go through the history as the command that takes them back.
+    {
+      id: "play.speed",
+      title: "Tốc độ 1x, ½, ¼",
+      group: time.group,
+      run(r) {
+        const to = Number(r),
+          was = speed;
+        if (![1, 0.5, 0.25].includes(to)) return false;
+        setSpeed(to);
+        if (to !== was) history.push({ label: `Tốc độ ${to}x`, undo: () => setSpeed(was), redo: () => setSpeed(to) });
+        return true;
+      },
+    },
     {
       id: "play.loop",
       title: "Lặp lại clip",
       group: time.group,
       run() {
-        if (host.scene()) loopScene = !loopScene;
-        else loop = !loop;
-        sync();
+        const flip = () => {
+          if (host.scene()) loopScene = !loopScene;
+          else loop = !loop;
+          sync();
+        };
+        flip();
+        history.push({ label: "Lặp", undo: flip, redo: flip });
       },
     },
     {
@@ -227,9 +248,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       group: time.group,
       enabled: () => !host.scene(),
       run() {
-        still = !still;
-        host.inPlace(still);
-        sync();
+        const flip = () => {
+          still = !still;
+          host.inPlace(still);
+          sync();
+        };
+        flip();
+        history.push({ label: "Tại chỗ", undo: flip, redo: flip });
       },
     },
   );
@@ -247,7 +272,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
     attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
-    for (const b of speeds.children) (b as HTMLElement).classList.toggle("on", Number((b as HTMLElement).dataset.speed) === speed);
+    for (const b of speeds.children) pressed(b as HTMLElement, Number((b as HTMLElement).dataset.speed) === speed);
     const round = host.scene() ? loopScene : loop;
     loopB.classList.toggle("on", round);
     attr(loopB, "aria-pressed", String(round));
