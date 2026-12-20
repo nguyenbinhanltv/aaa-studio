@@ -73,6 +73,11 @@ try {
     const sword = rig.getObjectByName('katana')
     const skin = rig.getObjectByName('body_00001001')
     const vertex = i => skin.localToWorld(skin.getVertexPosition(i, sword.position.clone()))
+    function handleRadius(i) {
+      const p = sword.worldToLocal(vertex(i)).multiplyScalar(1000)
+      const center = -9.45 + .083*p.z - .000195*p.z*p.z
+      return Math.hypot((p.x+.22)/9.55,(p.y-center)/17.4)
+    }
     // The old wrist/socket trace passed even with both fingertips inside
     // the handle. Probe the deformed surface and the worst collar seam.
     for (const [name, f, limit] of [['HYK_A1',16,6], ['HYK_S1',29,6], ['ue_katana_iai',82,6]]) {
@@ -83,10 +88,31 @@ try {
       if (!(edge > 2 && edge < limit)) throw Error(name+' collar '+edge)
       const fingers = name==='HYK_A1' ? [6159,16160] : [16160]
       for (const i of fingers) {
-        const p = sword.worldToLocal(vertex(i)).multiplyScalar(1000)
-        const center = -9.45 + .083*p.z - .000195*p.z*p.z
-        const radius = Math.hypot((p.x+.22)/9.55,(p.y-center)/17.4)
+        const radius = handleRadius(i)
         if (!(radius>.95 && radius<1.45)) throw Error(name+' finger '+i+' radius '+radius)
+      }
+    }
+    // During release and recovery these vertices used to cross the handle.
+    for (const [id, f, i] of [
+      ['A3',27,6323], ['A3',49,7300], ['A3',54,7289], ['A3',55,6376],
+      ['C1',31,6459], ['J2',8,6570], ['J2',40,5863], ['IN',13,17412],
+      ['IN',62,6656], ['OUT',9,6458], ['OUT',71,16307]
+    ]) {
+      tl.pick('HYK_'+id)
+      tl.seek(f/60)
+      avatarHolder.updateMatrixWorld(true)
+      if (!(handleRadius(i)>1)) throw Error(id+' f'+f+' crossed hilt at '+i)
+    }
+    // Check the far end of the sheathed blade between baked keys, including
+    // a rewind and a repeated sample to exercise Three's property cache.
+    const hip = rig.getObjectByName('katana_hipL')
+    for (const [id, frames] of [['IN',[0,10.5,13.25,9.5,9.5,16]], ['OUT',[68,74.5,71.25,74.5,81]]]) {
+      tl.pick('HYK_'+id)
+      for (const f of frames) {
+        tl.seek(f/60)
+        avatarHolder.updateMatrixWorld(true)
+        const tip = hip.worldToLocal(sword.localToWorld(sword.position.clone().set(-.00025947,-.1604652,-.7942165)))
+        if (!(Math.hypot(tip.x+.00025947,tip.y-.7942165,tip.z+.1604652)<.00001)) throw Error(id+' sheath f'+f)
       }
     }
     let worst = 0
