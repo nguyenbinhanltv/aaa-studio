@@ -990,15 +990,6 @@
 #studio .st-vrm-over[hidden] {
   display: none;
 }
-#studio .st-vrm-brand {
-  font: inherit;
-  font-weight: 700;
-  color: var(--foreground);
-  background: none;
-  border: 0;
-  padding: 4px 2px;
-  cursor: pointer;
-}
 #studio .st-vrm-crumb {
   display: flex;
   align-items: center;
@@ -2548,4 +2539,129 @@ html[data-vrm-light] body > .ui-portal .ui-dialog {
 }
 #studio .st-vrm-vload[hidden] {
   display: none;
+}
+
+/* Kit parity: the brand (logo + "Sponsored by Tripo"), the language picker and Nano's credit (screens.mjs top(),
+   overHome(); app.css .k-brand, .k-spon, .k-lang, .k-credit). */
+#studio .st-vrm-kbrand {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 2px;
+  flex: none;
+  border-right: 1px solid var(--border);
+}
+#studio .st-vrm-logo {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+#studio .st-vrm-logo img {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+#studio .st-vrm-logo:hover {
+  transform: translateY(-1px);
+}
+#studio .st-vrm-spon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  color: inherit;
+  text-decoration: none;
+  padding: 4px 8px;
+  margin-left: -4px;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+#studio .st-vrm-spon:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+#studio .st-vrm-spon small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#studio .st-vrm-spon span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 18px;
+  white-space: nowrap;
+}
+#studio .st-vrm-spon img {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+#studio .st-vrm-spon img.l,
+#studio .st-vrm.light .st-vrm-spon img.d {
+  display: none;
+}
+#studio .st-vrm.light .st-vrm-spon img.l {
+  display: block;
+}
+#studio .st-vrm-bar .st-vrm-lang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  position: relative;
+}
+#studio .st-vrm-bar .st-vrm-lang:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+#studio .st-vrm-bar .st-vrm-lang select {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--foreground);
+  padding: 0 18px 0 0;
+  cursor: pointer;
+  outline: 0;
+}
+#studio .st-vrm-bar .st-vrm-lang select option {
+  color: #111;
+}
+#studio .st-vrm-bar .st-vrm-lang > svg:last-child {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+#studio .st-vrm-credit {
+  position: absolute;
+  left: 18px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+#studio .st-vrm-credit b {
+  color: var(--foreground);
+}
+#studio .st-vrm-credit img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
 }

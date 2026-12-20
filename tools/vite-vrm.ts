@@ -5,6 +5,7 @@
 //   GET  /__vrm/status   {ready, kit, data}
 //   GET  /api/app        kit identity (agent-session)
 //   GET  /__vrm/walk.vrma  the kit's walk motion (the test drive's Đi bộ)
+//   GET  /__vrm/brand/<file>  the kit's logo, Tripo marks and Nano's picture (public/brand), shown as in the kit
 // Only requests from this machine are served.
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -66,10 +67,14 @@ function engineOf() {
   return engine
 }
 
+// The kit's brand files the workshop shows (only these names: no path from the request reaches the disk).
+const BRAND: Record<string, string> = { 'logo.svg': 'image/svg+xml', 'tripo-light.png': 'image/png', 'tripo-dark.png': 'image/png', 'nano-avatar.jpg': 'image/jpeg' }
+
 function apiPath(url: string) {
   const path = url.split('?')[0]
   if (path === '/__vrm/status') return { kind: 'status' as const, path, search: '' }
   if (path === '/__vrm/walk.vrma') return { kind: 'walk' as const, path, search: '' }
+  if (path.startsWith('/__vrm/brand/')) return { kind: 'brand' as const, path: path.slice('/__vrm/brand/'.length), search: '' }
   if (path.startsWith('/__vrm/api/')) return { kind: 'api' as const, path: '/api/' + path.slice('/__vrm/api/'.length), search: url.slice(path.length) }
   if (path === '/api' || path.startsWith('/api/')) return { kind: 'api' as const, path, search: url.slice(path.length) }
   return null
@@ -94,6 +99,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
       res.setHeader('Content-Type', 'model/gltf-binary')
       res.setHeader('Content-Length', bytes.length)
       res.setHeader('Cache-Control', 'no-cache')
+      return res.end(bytes)
+    }
+    if (route.kind === 'brand' && e) {
+      const type = BRAND[route.path]
+      const file = resolve(e.kit, 'public', 'brand', route.path)
+      if (!type || !existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
+      const bytes = readFileSync(file)
+      res.statusCode = 200
+      res.setHeader('Content-Type', type)
+      res.setHeader('Content-Length', bytes.length)
+      res.setHeader('Cache-Control', 'max-age=3600')
       return res.end(bytes)
     }
     if (!e) return send(res, 503, { error: { code: 'unconfigured', message: 'Chưa thấy kit Charakuru trên máy này.' } })

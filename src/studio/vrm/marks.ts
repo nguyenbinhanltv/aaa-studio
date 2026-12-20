@@ -7,32 +7,41 @@ import { button } from "../ui/button";
 import { textarea } from "../ui/field";
 import { vrmApi, type EarlyView } from "./api";
 import { IMAGE_KEYS, type ImageKey, type Mark, type Marks, type MarkType } from "./early";
+import { L } from "./lang";
 
 type Key = ImageKey | "source";
 type Tool = "select" | "pen" | "ring" | "arrow" | "pin" | "erase";
 
-const NAME: Record<Key, string> = {
-  source: "Ảnh nguồn",
-  "head-front": "Đầu · trước",
-  "head-left": "Đầu · trái",
-  "head-right": "Đầu · phải",
-  "head-back": "Đầu · sau",
-  "body-front": "Thân · trước",
-  "body-left": "Thân · trái",
-  "body-right": "Thân · phải",
-  "body-back": "Thân · sau",
-};
-const SHORT: Record<string, string> = { front: "Trước", left: "Trái", right: "Phải", back: "Sau" };
-const TOOLS: [Tool, string, string][] = [
-  ["select", "Chọn dấu", "↖"],
-  ["pen", "Bút", "✎"],
-  ["ring", "Khoanh", "◯"],
-  ["arrow", "Mũi tên", "↗"],
-  ["pin", "Ghi chú", "✱"],
-  ["erase", "Xóa dấu", "⌫"],
+// Words are looked up when drawn, so a change of language shows on the next redraw.
+const NAME = (): Record<Key, string> => ({
+  source: L("Ảnh nguồn", "Source"),
+  "head-front": L("Đầu · trước", "Head front"),
+  "head-left": L("Đầu · trái", "Head left"),
+  "head-right": L("Đầu · phải", "Head right"),
+  "head-back": L("Đầu · sau", "Head back"),
+  "body-front": L("Thân · trước", "Body front"),
+  "body-left": L("Thân · trái", "Body left"),
+  "body-right": L("Thân · phải", "Body right"),
+  "body-back": L("Thân · sau", "Body back"),
+});
+const nameOf = (k: Key) => NAME()[k];
+const SHORT = (): Record<string, string> => ({ front: L("Trước", "Front"), left: L("Trái", "Left"), right: L("Phải", "Right"), back: L("Sau", "Back") });
+const TOOLS = (): [Tool, string, string][] => [
+  ["select", L("Chọn dấu", "Select"), "↖"],
+  ["pen", L("Bút", "Pen"), "✎"],
+  ["ring", L("Khoanh", "Circle"), "◯"],
+  ["arrow", L("Mũi tên", "Arrow"), "↗"],
+  ["pin", L("Ghi chú", "Comment"), "✱"],
+  ["erase", L("Xóa dấu", "Erase"), "⌫"],
 ];
 const COLORS = ["#ff5a5f", "#ff9f1c", "#3d8bfd"];
-const TYPE: Record<MarkType, string> = { pen: "Bút", ring: "Khoanh", arrow: "Mũi tên", pin: "Ghi chú", whole: "Làm lại cả ảnh" };
+const TYPE = (): Record<MarkType, string> => ({
+  pen: L("Bút", "Pen"),
+  ring: L("Khoanh", "Circle"),
+  arrow: L("Mũi tên", "Arrow"),
+  pin: L("Ghi chú", "Comment"),
+  whole: L("Làm lại cả ảnh", "Redo the whole image"),
+});
 const NAV: Key[] = ["source", ...IMAGE_KEYS];
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -164,22 +173,22 @@ export function marksUi(host: MarksHost) {
       const n = marksOn(k).length;
       return h(
         "button",
-        { type: "button", class: "st-vrm-gf", title: NAME[k] + " · bấm để phóng to và đánh dấu", data: { key: k }, on: { click: () => open(k) } },
-        h("img", { src: imgSrc(k), alt: NAME[k] }),
+        { type: "button", class: "st-vrm-gf", title: nameOf(k) + L(" · bấm để phóng to và đánh dấu", " · Click to enlarge and mark it"), data: { key: k }, on: { click: () => open(k) } },
+        h("img", { src: imgSrc(k), alt: nameOf(k) }),
         n ? overlaySvg(k) : null,
-        h("span", { class: "st-vrm-cap" }, SHORT[k.split("-")[1]]),
+        h("span", { class: "st-vrm-cap" }, SHORT()[k.split("-")[1]]),
         n ? h("b", { class: "st-vrm-cnt" }, String(n)) : null,
-        wholeOn(k) ? h("i", { class: "st-vrm-whole" }, "Làm lại cả ảnh") : null,
+        wholeOn(k) ? h("i", { class: "st-vrm-whole" }, L("Làm lại cả ảnh", "Redo the whole image")) : null,
       );
     };
     const src = d?.source
-      ? h("button", { type: "button", class: "st-vrm-srcfig", on: { click: () => open("source") } }, h("img", { src: imgSrc("source"), alt: NAME.source }), h("span", { class: "st-vrm-cap" }, NAME.source))
+      ? h("button", { type: "button", class: "st-vrm-srcfig", on: { click: () => open("source") } }, h("img", { src: imgSrc("source"), alt: nameOf("source") }), h("span", { class: "st-vrm-cap" }, nameOf("source")))
       : h("i", { class: "st-vrm-srcfig ghost" });
     return h(
       "div",
       { class: "st-vrm-sheet" },
       src,
-      h("div", { class: "st-vrm-g8" }, h("span", null, "Đầu"), ...IMAGE_KEYS.slice(0, 4).map(fig), h("span", null, "Thân"), ...IMAGE_KEYS.slice(4).map(fig)),
+      h("div", { class: "st-vrm-g8" }, h("span", null, L("Đầu", "Head")), ...IMAGE_KEYS.slice(0, 4).map(fig), h("span", null, L("Thân", "Body")), ...IMAGE_KEYS.slice(4).map(fig)),
     );
   }
 
@@ -193,31 +202,31 @@ export function marksUi(host: MarksHost) {
     const isSrc = k === "source";
     const ro = host.readOnly();
     const H = viewH(k);
-    const tools = h("div", { class: "st-vrm-tools", role: "toolbar", "aria-label": "Công cụ đánh dấu" });
+    const tools = h("div", { class: "st-vrm-tools", role: "toolbar", "aria-label": L("Công cụ đánh dấu", "Marking tools") });
     if (!isSrc && !ro) {
-      for (const [id, label, glyph] of TOOLS)
+      for (const [id, label, glyph] of TOOLS())
         tools.append(button({ variant: tool === id ? "secondary" : "ghost", size: "sm", label, attrs: { title: label, "aria-pressed": String(tool === id) }, onClick: () => ((tool = id), host.redraw()) }, glyph));
       // One swatch; a click opens the three colours (the kit's colour popover).
-      const pick = (c: string) => h("button", { type: "button", class: "st-vrm-sw" + (c === color ? " on" : ""), style: { background: c }, "aria-label": "Màu " + c, "aria-pressed": String(c === color), on: { click: () => ((color = c), (colOpen = false), host.redraw()) } });
+      const pick = (c: string) => h("button", { type: "button", class: "st-vrm-sw" + (c === color ? " on" : ""), style: { background: c }, "aria-label": L(`Màu ${c}`, `Colour ${c}`), "aria-pressed": String(c === color), on: { click: () => ((color = c), (colOpen = false), host.redraw()) } });
       tools.append(
         h(
           "span",
           { class: "st-vrm-colw" },
-          h("button", { type: "button", class: "st-vrm-sw on", style: { background: color }, "aria-label": "Màu dấu", title: "Màu dấu", "aria-expanded": String(colOpen), on: { click: () => ((colOpen = !colOpen), host.redraw()) } }),
+          h("button", { type: "button", class: "st-vrm-sw on", style: { background: color }, "aria-label": L("Màu dấu", "Mark colour"), title: L("Màu dấu", "Mark colour"), "aria-expanded": String(colOpen), on: { click: () => ((colOpen = !colOpen), host.redraw()) } }),
           colOpen ? h("span", { class: "st-vrm-colpop" }, ...COLORS.map(pick)) : null,
         ),
       );
     }
     if (!isSrc) {
-      tools.append(button({ variant: cmp ? "secondary" : "ghost", size: "sm", attrs: { "aria-pressed": String(cmp) }, onClick: () => ((cmp = !cmp), host.redraw()) }, "Đặt cạnh ảnh nguồn"));
-      if (!ro) tools.append(button({ variant: wholeOn(k) ? "secondary" : "ghost", size: "sm", attrs: { "aria-pressed": String(wholeOn(k)) }, onClick: () => (toggleWhole(k), host.redraw()) }, "Làm lại cả ảnh"));
+      tools.append(button({ variant: cmp ? "secondary" : "ghost", size: "sm", attrs: { "aria-pressed": String(cmp) }, onClick: () => ((cmp = !cmp), host.redraw()) }, L("Đặt cạnh ảnh nguồn", "Side by side with the source")));
+      if (!ro) tools.append(button({ variant: wholeOn(k) ? "secondary" : "ghost", size: "sm", attrs: { "aria-pressed": String(wholeOn(k)) }, onClick: () => (toggleWhole(k), host.redraw()) }, L("Làm lại cả ảnh", "Redo the whole image")));
     }
     const svg = s("svg", { class: "st-vrm-svg tool-" + (isSrc || ro ? "none" : tool), viewBox: `0 0 1000 ${H}` });
     for (const m of marksOn(k)) svg.append(markSvg(m, numOf(m.id), hot === m.id));
     const draftG = s("g", {});
     svg.append(draftG);
     if (!isSrc && !ro) wireDrawing(svg, draftG);
-    const img = h("img", { src: imgSrc(k), alt: NAME[k], draggable: "false" });
+    const img = h("img", { src: imgSrc(k), alt: nameOf(k), draggable: "false" });
     img.addEventListener("load", () => {
       if (!nat[k] && img.naturalWidth) {
         nat[k] = img.naturalWidth / img.naturalHeight;
@@ -243,14 +252,14 @@ export function marksUi(host: MarksHost) {
     return h(
       "div",
       { class: "st-vrm-big" },
-      h("div", { class: "st-vrm-bighead" }, button({ variant: "outline", size: "sm", onClick: () => back() }, "← Về lưới ảnh"), h("b", null, NAME[k]), h("em", null, `${i + 1} / ${NAV.length}`), tools),
+      h("div", { class: "st-vrm-bighead" }, button({ variant: "outline", size: "sm", onClick: () => back() }, L("← Về lưới ảnh", "← Back to all images")), h("b", null, nameOf(k)), h("em", null, `${i + 1} / ${NAV.length}`), tools),
       h(
         "div",
         { class: "st-vrm-bigbody" },
-        cmp && !isSrc ? h("figure", { class: "st-vrm-ref" }, h("img", { src: imgSrc("source"), alt: NAME.source }), h("figcaption", null, NAME.source)) : null,
-        button({ variant: "ghost", size: "icon", label: "Ảnh trước", onClick: () => step(-1) }, "‹"),
+        cmp && !isSrc ? h("figure", { class: "st-vrm-ref" }, h("img", { src: imgSrc("source"), alt: nameOf("source") }), h("figcaption", null, nameOf("source"))) : null,
+        button({ variant: "ghost", size: "icon", label: L("Ảnh trước", "Previous image"), onClick: () => step(-1) }, "‹"),
         box,
-        button({ variant: "ghost", size: "icon", label: "Ảnh sau", onClick: () => step(1) }, "›"),
+        button({ variant: "ghost", size: "icon", label: L("Ảnh sau", "Next image"), onClick: () => step(1) }, "›"),
       ),
     );
   }
@@ -375,10 +384,10 @@ export function marksUi(host: MarksHost) {
     panel() {
       const ro = host.readOnly();
       const ns = notes();
-      if (!ns.length) return h("p", { class: "st-vrm-hint" }, ro ? "Không có dấu sửa nào." : "Muốn sửa chỗ nào thì bấm vào ảnh để phóng to rồi đánh dấu. Mỗi dấu thêm một ô ghi chú có số ở đây.");
+      if (!ns.length) return h("p", { class: "st-vrm-hint" }, ro ? L("Không có dấu sửa nào.", "No fixes are marked.") : L("Muốn sửa chỗ nào thì bấm vào ảnh để phóng to rồi đánh dấu. Mỗi dấu thêm một ô ghi chú có số ở đây.", "Mark the images where you want fixes: open an image and mark it. Each mark adds a numbered note here."));
       const list = h("div", { class: "st-vrm-notes" });
       ns.forEach((m, i) => {
-        const ta = textarea({ rows: 2, value: m.note, readOnly: ro, placeholder: "Cần sửa gì ở đây?", "aria-label": `Ghi chú ${i + 1}` });
+        const ta = textarea({ rows: 2, value: m.note, readOnly: ro, placeholder: L("Cần sửa gì ở đây?", "Describe the fix"), "aria-label": L(`Ghi chú ${i + 1}`, `Note ${i + 1}`) });
         ta.addEventListener("input", () => {
           m.note = ta.value;
           host.changed();
@@ -390,8 +399,8 @@ export function marksUi(host: MarksHost) {
             "div",
             { class: "st-vrm-nh" },
             h("span", { class: "st-vrm-num", style: { background: m.color } }, String(i + 1)),
-            h("button", { type: "button", class: "st-vrm-nimg", on: { click: () => open(m.key) } }, h("img", { src: imgSrc(m.key), alt: "" }), h("span", null, h("b", null, NAME[m.key]), " ", TYPE[m.type])),
-            ro ? null : button({ variant: "ghost", size: "icon", label: "Bỏ dấu này", onClick: () => (remove(m.id), host.redraw()) }, "✕"),
+            h("button", { type: "button", class: "st-vrm-nimg", on: { click: () => open(m.key) } }, h("img", { src: imgSrc(m.key), alt: "" }), h("span", null, h("b", null, nameOf(m.key)), " ", TYPE()[m.type])),
+            ro ? null : button({ variant: "ghost", size: "icon", label: L("Bỏ dấu này", "Remove this mark"), onClick: () => (remove(m.id), host.redraw()) }, "✕"),
           ),
           ta,
         );
