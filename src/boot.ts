@@ -25,6 +25,10 @@ async function start() {
   const studioPage = !query.has("qa");
   const { set } = startSet(query);
   const withRin = set.rin;
+  // Suhsin's files start downloading now, with the models index.html preloads, when the page's set has her.
+  if (set.fox)
+    for (const f of ["boss_fox.glb", "boss_fox_colossal.glb"])
+      document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/boss_fox/" + f, as: "fetch", crossOrigin: "anonymous" }));
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
