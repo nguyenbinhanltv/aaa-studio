@@ -268,6 +268,9 @@ try {
     const DEV = 14297
     step = 'dev server'
     const t0 = Date.now()
+    // preview() above set NODE_ENV to production, and Vite reads it for import.meta.env.DEV: without this the dev
+    // server compiles the Studio as the build does (no Charakuru row, no skill rows).
+    process.env.NODE_ENV = 'development'
     const dev = await createServer({ server: { host: '127.0.0.1', port: DEV, strictPort: true, hmr: false, watch: null }, logLevel: 'error' })
     await dev.listen()
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
@@ -284,11 +287,12 @@ try {
       const status = await page.evaluate(() => fetch('/__vrm/status').then((r) => r.json()).catch((e) => ({ error: String(e) })))
       d.vrmStatus = status
       const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
-      if (!(await row.count())) note('missing', 'no Xưởng Charakuru row in the tree on the dev server')
+      d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
+      if (!(await row.count())) note('missing', 'no Xưởng Charakuru row in the tree on the dev server; rows: ' + d.tree.join(', '))
       else {
         const r = await timed('dev workshop', async () => {
           await row.scrollIntoViewIfNeeded()
-          await row.click()
+          await row.click({ timeout: 10000 })
           await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
           await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
         })
