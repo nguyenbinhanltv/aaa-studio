@@ -44,7 +44,7 @@ import { SEED, studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
-import { CHARAKURU_ROW, studioCharakuru } from "./charakuru";
+import { CHARAKURU, charakuruPanel, studioCharakuru } from "./charakuru";
 import "./vrm/vrm.css";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
@@ -61,7 +61,7 @@ import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
-import { WORKSPACES, comingPanel, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
+import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
@@ -368,14 +368,16 @@ export function mount(host: StudioHost) {
   sh.inspector.classList.add("st-body");
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // Charakuru (dev server only): a row of its own, not a stage item; it opens in its workspace (Studio v3 W1).
   // Each row has a kind and a workspace lists only its own kinds (src/studio/workspaces.ts).
-  const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
+  const tree = itemTree([...ITEMS, ...skillRows], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
-    if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
-    openWorkshop();
+    choose(ITEMS.find((i) => i.id === id)!);
   }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
   effect(() => tree.only(workspace(sh.ws()).items));
+  // Studio v3 W3: the Xưởng Charakuru workspace owns the workshop (src/studio/charakuru.ts). Choosing it (the rail,
+  // Alt+2, ws.show, ?ws=vrm) opens the workshop over the viewport, the inspector and the dock, and the top bar names
+  // it; leaving the workspace closes it (setWorkspace), and so does choosing an item (choose), Esc and "Về sân khấu",
+  // which go back to the stage in Nhân vật. On a build the same place says the workshop runs only on the dev machine.
   const tool = studioCharakuru({
     rate: host.rate,
     canvas: host.canvas,
@@ -387,11 +389,23 @@ export function mount(host: StudioHost) {
     },
   });
   function openWorkshop() {
-    if (!CHARAKURU_ROW) return;
-    setWorkspace("charakuru");
-    tool.show();
-    tree.select(CHARAKURU_ROW.id);
+    if (CHARAKURU) setWorkspace("charakuru");
   }
+  let named = false;
+  effect(() => {
+    const on = sh.ws() === "charakuru";
+    if (on) {
+      tool.show();
+      titleName.textContent = CHARAKURU?.name ?? "Charakuru";
+      titleSub.textContent = CHARAKURU?.sub ?? "Chỉ chạy trên máy dev";
+    } else if (named) {
+      // Any way out of the workspace (the Phòng tập's toWs too): the workshop closes and the item has the bar again.
+      tool.hide();
+      titleName.textContent = item.name;
+      titleSub.textContent = item.sub;
+    }
+    named = on;
+  });
 
   const hints = h("div", { class: "st-hints" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
@@ -438,8 +452,8 @@ export function mount(host: StudioHost) {
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
   sh.section(roomBrowser(), "rooms");
-  // Xưởng Charakuru (W3) is still to come: a panel says what it will hold.
-  sh.section(comingPanel("charakuru"), "charakuru");
+  // Xưởng Charakuru (W3): what the workshop is and its commands; on a build, where it runs.
+  sh.section(charakuruPanel(), "charakuru");
   // Studio v3 W5: the Thư viện SFX (src/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
   let sfxLoad: Promise<void> | undefined;
@@ -1265,7 +1279,8 @@ export function mount(host: StudioHost) {
     if (vfx?.api.room()) void vfx.api.close();
     // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
     if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
-    tool.hide();
+    // Studio v3 W3: an item asked for in the Xưởng Charakuru is looked at in Nhân vật; the workshop closes on the way.
+    if (sh.ws.peek() === "charakuru") setWorkspace("character");
     // A move still being played out belongs to the item before.
     drop();
     rig.reset();
@@ -1563,7 +1578,7 @@ export function mount(host: StudioHost) {
         setWorkspace(w);
       },
     },
-    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU_ROW, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
+    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },

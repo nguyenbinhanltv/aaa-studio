@@ -1,5 +1,5 @@
-// Native VRM workshop in the Studio (docs/studio.md, "Charakuru"): the tree row, the
-// kit API on the Studio server, the character shelf, back to the stage.
+// Native VRM workshop in the Studio (docs/studio.md, "Charakuru"): the Xưởng Charakuru workspace on the rail
+// (Studio v3 W3), the kit API on the Studio server, the character shelf, back to the stage.
 //   node tests/studio-charakuru.mjs [kit folder]
 // Headless and muted. Character data goes to a temporary folder.
 import { chromium } from 'playwright-core'
@@ -93,18 +93,33 @@ try {
     if (mute && mute.getAttribute('aria-pressed') !== 'true') mute.click()
   })
 
-  // The workshop (its step screens) is a chunk of its own, fetched the first time the row is opened. three-vrm itself
+  // The workshop (its step screens) is a chunk of its own, fetched the first time its workspace opens. three-vrm itself
   // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
   const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
-  // Studio v3 W1: the row lives in the Xưởng Charakuru workspace (Alt+2), the only one whose tree lists it.
-  await page.evaluate(() => window.__studio.ui.show('ws:charakuru'))
-  const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
-  assert.equal(await row.count(), 1, 'no Charakuru row in the tree')
-  await row.click()
+  // Studio v3 W3: the Xưởng Charakuru workspace on the rail (Alt+2) is the workshop; the tree has no row for it.
+  assert.equal(await page.locator('[data-item="t:charakuru"]').count(), 0, 'the tree still has a Charakuru row')
+  await page.click('#studio [data-ui="ws:charakuru"]')
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
-  await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
-  assert.equal(await fetched(), true, 'opening the row did not load the workshop chunk')
+  await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 60000 })
+  assert.equal(await fetched(), true, 'opening the workspace did not load the workshop chunk')
+  // The workspace owns the frame: the top bar names the workshop, the browser holds the workshop's panel only.
+  const frame = await page.evaluate(() => {
+    const shown = (n) => n.checkVisibility()
+    return {
+      ws: document.querySelector('#studio').dataset.ws,
+      title: [...document.querySelectorAll('#studio .st-title > :not(i)')].map((n) => n.textContent),
+      parts: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-column > [data-part]')].filter(shown).map((n) => n.dataset.part),
+      panel: [...document.querySelectorAll('#studio .st-ck-panel button')].filter(shown).map((b) => b.dataset.cmd),
+      // The top bar stays on top of the workshop: #mute can still be pressed.
+      mute: (() => {
+        const m = document.getElementById('mute'), r = m.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !!at && (at === m || m.contains(at))
+      })(),
+    }
+  })
+  say('frame', frame)
+  assert.deepEqual(frame, { ws: 'charakuru', title: ['Xưởng Charakuru', 'Charakuru', 'Avatar VRM'], parts: ['charakuru'], panel: ['vrm.create', 'vrm.folder', 'vrm.close'], mute: true })
   await page.waitForSelector('#studio .st-vrm-card', { timeout: 20000 })
   const opened = await page.evaluate(() => ({
     shown: window.__studio.charakuru.shown,
@@ -160,9 +175,20 @@ try {
   const back = await page.evaluate(() => ({
     shown: window.__studio.charakuru.shown,
     canvas: document.querySelector('canvas').style.visibility,
+    ws: document.querySelector('#studio').dataset.ws,
+    name: document.querySelector('#studio .st-title strong').textContent,
   }))
   say('back', back)
   assert.equal(back.shown, false)
+  // Back on the stage, in Nhân vật, with the item named again.
+  assert.equal(back.ws, 'character')
+  assert.notEqual(back.name, 'Charakuru')
+  // The rail opens it again; another workspace closes it.
+  await page.click('#studio [data-ui="ws:charakuru"]')
+  await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
+  await page.click('#studio [data-ui="ws:animation"]')
+  await page.waitForTimeout(300)
+  assert.deepEqual(await page.evaluate(() => [window.__studio.charakuru.shown, document.querySelector('canvas').style.visibility]), [false, ''], 'another workspace did not close the workshop')
 
   for (const headers of [{ Origin: 'http://evil.example', 'X-Studio': '1' }, { 'Sec-Fetch-Site': 'cross-site', 'X-Studio': '1' }, {}]) {
     const r = await fetch(base + 'api/characters', { method: 'POST', headers, body: '{}' })
