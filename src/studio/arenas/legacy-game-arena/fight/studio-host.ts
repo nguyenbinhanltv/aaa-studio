@@ -257,6 +257,8 @@ export function studioHost(ctx: {
                   stops: m.hitboxWindow.map((h) => [h.start * m.duration, h.hitstopMs / 1000] as [number, number]),
                   // Effect cues (rune, volley, beam, impact): the R's phases on the studio timeline (src/studio/ticks.ts).
                   cues: m.vfxTrigger.map((v) => [v.t * m.duration, v.kind] as [number, string]),
+                  // Studio v2 A3: where the clip plants each foot ("fl", "fr", from and to as parts of it), in seconds.
+                  footLocks: (m.footLocks ?? []).map(([side, a, b]) => [side === "fr" ? 1 : 0, a * m.duration, b * m.duration] as [0 | 1, number, number]),
                 }))
               : (Object.keys(takes) as Pose[]).map((name) => {
                   const { duration: dur, events } = clipInfo[name],

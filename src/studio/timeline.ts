@@ -34,6 +34,9 @@ export interface Clip {
   phases?: [at: number, label: string][];
   /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it: Rin04's are 60, src/studio/ticks.ts). */
   fps?: number;
+  /** Where the clip says a foot is planted (Qingxiao's QClipMeta.footLocks, src/stringblade.ts): foot (0 left, 1 right),
+   *  from and to in seconds. Studio v2 A3 draws them on the "Khóa khai báo" lane beside the measured ones. */
+  footLocks?: [foot: 0 | 1, from: number, to: number][];
   /** Optional per-take controls. Interactive takes can change length and markers while running. */
   tools?: { panel: HTMLElement; revision: number };
 }
@@ -285,12 +288,28 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   // The frame the bar and the time show; -1 with no clip.
   let shownFrame = -2;
+  // Studio v2 A3: the frame box is written at most once per animation frame. A drag of the scrub bar sends several input
+  // events between two frames; the first writes, the rest wait for the next frame, which writes where the last one left.
+  let wroteAt = -1,
+    waiting = false;
   /** Each frame (and after sync): the scrub's value and the time, only when the rounded frame changed. */
   function drawTime(force = false) {
     const n = host.now(),
       t = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
       f = clip ? Math.round(t * fpsOf(clip)) : -1;
     if (f === shownFrame && !force) return;
+    const stamp = Number(document.timeline.currentTime ?? -1);
+    if (f !== shownFrame && stamp === wroteAt) {
+      if (!waiting) {
+        waiting = true;
+        requestAnimationFrame(() => {
+          waiting = false;
+          drawTime(true);
+        });
+      }
+      return;
+    }
+    if (f !== shownFrame) wroteAt = stamp;
     shownFrame = f;
     scrub.root.value = String(t);
     const s = clip ? `${t.toFixed(2)} s · frame ${f}/${Math.round(clip.dur * fpsOf(clip))}` : "Chưa chọn clip";
@@ -351,6 +370,17 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       const c = host.clips().find((x) => x.name === name) ?? host.hidden(name);
       if (c) pick(c);
       return !!c;
+    },
+    /** The clips on the list now, in its order (Studio v2 A3: the inspector's clip refs). */
+    list: () => host.clips(),
+    /** The list's clips changed under the same item (Studio v2 A3: their frame rates came in): the list again, and the
+     *  clip on the bar taken anew by its name, where it stands, playing or not. */
+    refresh() {
+      const c = clip && (host.clips().find((x) => x.name === clip!.name) ?? host.hidden(clip.name));
+      if (c) clip = c;
+      drawList();
+      ticks();
+      sync();
     },
     seek: (t: number) => (stop(true), seek(t)),
     stop,
