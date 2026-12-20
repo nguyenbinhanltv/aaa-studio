@@ -435,9 +435,9 @@ export function mount(host: StudioHost) {
   sh.section(tree.root, "tree");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  const castList = () => h("div", { class: "chips vx-casts" },
-    ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(roomBrowser(), "rooms");
+  // Studio v3 W6: the rooms (the Twin Casts among them) and their panel are the Thư viện VFX's only.
+  const libSlot = h("div", { class: "vx-libslot" });
+  sh.section(roomBrowser(libSlot), "rooms");
   // Xưởng Charakuru (W3) is still to come: a panel says what it will hold.
   sh.section(comingPanel("charakuru"), "charakuru");
   // Studio v3 W5: the Thư viện SFX (src/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
@@ -454,8 +454,7 @@ export function mount(host: StudioHost) {
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
     target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Mục tiêu");
-  const atlas = button({ variant: "bare", cmd: "vfx.vendor", attrs: { title: "98 hiệu ứng tham khảo của 00GameDevs (MIT) trong khung phòng; chỉ có ở bản chạy trên máy" } }, "00GameDevs");
-  fxHead.append(again, target, atlas);
+  fxHead.append(again, target);
   if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
   // "Cảnh" and "Âm thanh" are floating layers: the first hangs from the transport row, the second from the top bar.
@@ -1025,8 +1024,10 @@ export function mount(host: StudioHost) {
     cost: (r) => perf.cost(r),
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
+    toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
   });
   fx.prepend(vfx.root);
+  libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
     const v = vfx;
@@ -1046,7 +1047,6 @@ export function mount(host: StudioHost) {
     effect(() => void (ks() && skill?.sync()));
   }
   vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
-  fx.prepend(castList());
   // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
   const dossierShown = shownSection("Hồ sơ");
   const stopDossier = effect(() => {
@@ -1425,7 +1425,8 @@ export function mount(host: StudioHost) {
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
-    if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
+    // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
+    if (id !== "library" && vfx?.api.room()) void vfx.api.close();
     // The VRM workshop belongs to its workspace (Studio v3 W1).
     if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
@@ -1632,18 +1633,18 @@ export function mount(host: StudioHost) {
       id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
       async run(id) {
         if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
-        setWorkspace("vfx");
+        setWorkspace("library");
         await vfx?.api.open(id);
-        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
+        if (sh.ws.peek() !== "library") await vfx?.api.close();
       },
     },
     ...casts.map((c): Command => ({
       id: "vfx.cast." + c.id, title: c.title, group: "VFX",
       async run() {
         unlockCastAudio();
-        setWorkspace("vfx");
+        setWorkspace("library");
         await vfx?.api.open(c.id);
-        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
+        if (sh.ws.peek() !== "library") await vfx?.api.close();
       },
     })),
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
