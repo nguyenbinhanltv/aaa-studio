@@ -6,6 +6,7 @@
 //   hex             a hex colour in a stylesheet's declarations outside src/studio/styles/tokens.css (use a token)
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
+//   shouty          text-transform: uppercase or a positive letter-spacing in CSS (Vietnamese marks collide)
 //   setInterval     a setInterval() call (poll with every() of src/studio/ui/store.ts, or react to a signal)
 //   prompt, confirm a native prompt() or confirm() (use the kit's dialog, src/studio/ui/dialog.ts)
 //   terms           a string literal that is a word the glossary says not to use (references/terms.md, column
@@ -54,7 +55,7 @@ for (const line of terms.split('\n')) {
   }
 }
 
-const found = { hex: [], backdropFilter: [], smallFont: [], setInterval: [], prompt: [], confirm: [], terms: [] }
+const found = { hex: [], backdropFilter: [], smallFont: [], shouty: [], setInterval: [], prompt: [], confirm: [], terms: [] }
 const ok = (line) => /check-ui: ok\b/.test(line)
 for (const p of mine) {
   const r = rel(p)
@@ -73,6 +74,8 @@ for (const p of mine) {
       if (/backdrop-filter/.test(decl)) found.backdropFilter.push(`${r}:${i + 1}: ${l.trim()}`)
       const f = /font-size:\s*([0-9.]+)(px|rem|em)\b/.exec(decl)
       if (f && ((f[2] === 'px' && +f[1] < 12) || (f[2] !== 'px' && +f[1] < 0.75))) found.smallFont.push(`${r}:${i + 1}: ${l.trim()}`)
+      const ls = /letter-spacing:\s*(-?[0-9.]+)/.exec(decl)
+      if (/text-transform:\s*uppercase/.test(decl) || (ls && +ls[1] > 0)) found.shouty.push(`${r}:${i + 1}: ${l.trim()}`)
     })
     continue
   }
