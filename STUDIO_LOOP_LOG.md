@@ -515,3 +515,9 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **W2** (`studio-v2-w2`): Nhân vật's book gathers Nhân vật, Boss, Trang bị and Model từ máy; Vật liệu and LOD tabs read the model on stage (`characters/model.ts`, `materials.ts`); all 8 items show the right triangles, bones and textures; audit 15's broken labels fixed. `tests/studio-character.mjs`.
 - **G9d** (`studio-v2-g9d`, Studio v2's last round): `ItemSlot.dispose()` gives back an item loaded in the page (Suhsin, colossus) when the Studio moves away: 190/42/156 → 184/38/152 geometries/textures/programs each round, reload 180–265 ms, 0 programs linked after. Studio v2 is complete.
 - **Gate `16`:** all passed, with batch 15's two test fixes. Studio v3 in main: 9 of 18.
+
+## Studio v3 · batch 17: N3, W4 (2026-12-21, main at `100b922`)
+
+- **N3** (`studio-v2-n3`): the VRM workshop and the VFX library's reference room draw the shared stage through `stagekit/look.ts` (the main view's grade, corner darkening and ACES for a renderer of its own): corners 0–1 levels from the main scene (were 18–225). The stage meshes draw in the transparent pass, since 00GameDevs' impact-frame masks opaque meshes. `tests/studio-stagekit-vrm.mjs`. Debt: N2's rooms do not use `look` yet; the 98 card thumbnails stay on the gallery's dark background.
+- **W4** (`studio-v2-w4`): Hoạt ảnh has a one-row Nhân vật picker (`src/studio/picker.ts`) over the clip list instead of the tree; each pick changes the clip list (qing 47, hiyuki 123, xueli 31, suhsin 7, colossus 3, tacet 2); no cutscenes since R0.
+- **Gate `17`:** 2 red, both flaky and both passed on `work/17` (`work/logs/17fix-*.log`): `studio-ui fields` read Qingxiao's Blink mid-blink as the starting value (F1 makes it steady), `load-budget` saw the foley bank's request aborted once. Gate 18, which holds batch 17, passed both. Studio v3 in main: 11 of 18.
