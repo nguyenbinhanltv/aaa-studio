@@ -40,8 +40,8 @@ export async function warmUp(ctx: {
   animate: Cast["animate"];
   warm(on: boolean): void;
   hilt: T.Object3D;
-  /** The construct's parry ring. */
-  telegraph: T.Object3D;
+  /** The fight (its parry ring), when the page built it at start-up (Studio v3 B2); else its slot's warm gate shows it. */
+  fight: Warmed | null;
   party: Warmed;
   kit: { warm(on: boolean, hilt: T.Object3D, tip: T.Vector3): void };
   tipNow: T.Vector3;
@@ -56,9 +56,9 @@ export async function warmUp(ctx: {
   /** The fight camera's frame. */
   view(dt: number): void;
 }) {
-  const { studioPage, scene, camera, device, animate, warm, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, environment, warmup, baking, render, view } = ctx;
+  const { studioPage, scene, camera, device, animate, warm, hilt, fight, party, kit, tipNow, fox, vfx, fx, environment, warmup, baking, render, view } = ctx;
   for (let i = 0; i < 24; i++) animate(0.02, 0, false);
-  telegraph.visible = true;
+  fight?.warm(true);
   // studio-10: the Studio's fixed lights (src/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
   // before the warm-up, at 0 until used: the light count is part of every lit program, so a light added later recompiles them.
   const studioLights = studioPage ? lightRig(scene) : null;
@@ -93,7 +93,7 @@ export async function warmUp(ctx: {
   render(1, 1, 1, 1);
   render(1, 1, 1);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  telegraph.visible = false;
+  fight?.warm(false);
   party.warm(false)
   kit.warm(false, hilt, tipNow);
   warm(false);

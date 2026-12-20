@@ -6,36 +6,49 @@
 // her, as every page did before G9b. `?boss=fox` adds Suhsin. Nothing here reads
 // localStorage: a test hook gets the same set every time. Choosing an item outside the set never reloads the page:
 // since G9c src/studio/studio.ts loads what it needs in the page, into the slots below.
+// Studio v3 B2: the fight (src/studio/arenas/legacy-game-arena/fight/runtime.ts: src/combat.ts, src/skills.ts, the HUD,
+// the keys and mouse, the parry ring, the test hooks) is a slot too, and a chunk of its own. The bosses need it (their
+// attacks run on its clock), and so do the Phòng tập and every move the Studio plays; showing an item and playing its
+// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item`, and on `?qa`,
+// `?teamQA`, `?practice` and `?boss=fox`; `/?item=qing` and the other items above open without it, and the Studio loads
+// it in the page the first time it is needed (src/studio/studio.ts fightFirst()).
 import * as T from "three";
 
-export type ItemSet = { fox: boolean };
+export type ItemSet = { fox: boolean; fight: boolean };
 
-const FULL: ItemSet = { fox: true };
-/** Items that need Suhsin. */
+const FULL: ItemSet = { fox: true, fight: true };
+/** Items that need Suhsin (and the fight). */
 const FOX = ["suhsin", "colossus"];
-/** Items that do not need her: Qingxiao and her two weapons (plan D1), the construct, the two VRM characters
- *  (src/studio/avatar.ts AVATAR.id, src/studio/xueli.ts XUELI.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "tacet", "hiyuki", "xueli"];
+/** Items that need the fight only: the construct. */
+const FIGHT = ["tacet"];
+/** Items that need neither: Qingxiao and her two weapons (plan D1), the two VRM characters (src/studio/avatar.ts
+ *  AVATAR.id, src/studio/xueli.ts XUELI.id) and models opened from this machine. */
+const ALONE = ["qing", "w:jian", "w:heaven", "hiyuki", "xueli"];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {
-  if (FOX.includes(item)) return { fox: true };
-  if (ALONE.includes(item) || item.startsWith("local:")) return { fox: false };
+  if (FOX.includes(item)) return { fox: true, fight: true };
+  if (FIGHT.includes(item)) return { fox: false, fight: true };
+  if (ALONE.includes(item) || item.startsWith("local:")) return { fox: false, fight: false };
   return { ...FULL };
 }
 
-/** The set a page loads, from its address: the item it opens on and `?boss=fox`. */
+/** Switches of the address that run the fight from the start: the bare test page, the team hook, the Phòng tập. */
+const FIGHT_PAGES = ["qa", "teamQA", "practice"];
+
+/** The set a page loads, from its address: the item it opens on, `?boss=fox` and the fight's switches. */
 export function startSet(query: URLSearchParams): { item: string | null; set: ItemSet } {
   const item = query.get("item") || null;
   const set = item ? needs(item) : { ...FULL };
-  if (query.get("boss") === "fox") set.fox = true;
+  if (query.get("boss") === "fox") set.fox = set.fight = true;
+  if (FIGHT_PAGES.some((k) => query.has(k))) set.fight = true;
   return { item, set };
 }
 
 /** Whether a page that loaded `set` can show `item`. */
 export const covers = (set: ItemSet, item: string) => {
   const n = needs(item);
-  return !n.fox || set.fox;
+  return (!n.fox || set.fox) && (!n.fight || set.fight);
 };
 
 // ---- Studio v2 G9c: an item loaded inside the page, into a slot made at start-up, through the warm gate ----------------
@@ -48,7 +61,7 @@ export const covers = (set: ItemSet, item: string) => {
 // shared effect pools, or anything else the page had, is never among them); dispose() frees exactly those, stops and
 // uncaches the item's mixers and takes it out of the scene, and says what is left of them (all zero when freed). Only
 // an item loaded in the page is written down and given back; one made at start-up belongs to the page's set (G9b).
-export type SlotId = "fox";
+export type SlotId = "fox" | "fight";
 /** What dispose() left of what the load made: pieces the renderer still holds or the scene still uses, and shader
  *  programs only the item's materials used that are still linked. All zero when everything was freed. */
 export type Left = { geometries: number; materials: number; textures: number; programs: number };
