@@ -7,35 +7,25 @@
 // by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
 // vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the dock gives way first, then the
 // browser, the inspector, and last the rail's labels.
-// The rail holds the five workspaces; a workspace decides which sections of the browser and which tabs of the
-// inspector and the dock show. Everything stays in the DOM in every workspace, hidden when not used.
+// The rail holds the seven workspaces (Studio v3 W1); each one's contract (src/studio/workspaces.ts) decides which
+// parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
+// workspace, hidden when not used.
 import "../styles/shell.css";
 import { h, tabbables } from "./dom";
 import { button } from "./button";
-import { icon, type IconName } from "./icons";
+import { icon } from "./icons";
 import { tabs } from "./tabs";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../core/view-size";
-
-export type WorkspaceId = "character" | "animation" | "vfx" | "library" | "arena";
-/** The workspaces, in the rail's order (Alt+1 .. Alt+5). */
-export const WORKSPACES: readonly { id: WorkspaceId; label: string; icon: IconName }[] = [
-  { id: "character", label: "Nhân vật", icon: "user" },
-  { id: "animation", label: "Hoạt ảnh", icon: "film" },
-  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles" },
-  { id: "library", label: "Thư viện VFX", icon: "library" },
-  { id: "arena", label: "Phòng tập", icon: "swords" },
-];
-const EVERY = WORKSPACES.map((w) => w.id);
+import { WORKSPACES, workspace, type BrowserPart, type WorkspaceId } from "../workspaces";
 
 /** The regions that open, close and take a size. */
 export type PanelId = "browser" | "inspector" | "dock";
-/** A tab of the inspector or the dock: its name is its id, and the workspaces that show it (all of them if left out). */
+/** A tab of the inspector or the dock: its name is its id; the workspaces that show it list it in their contract. */
 export interface ShellTab {
   id: string;
-  ws?: readonly WorkspaceId[];
   /** A measuring tool of the old Lab drawer: carries data-lab, as its button did. */
   lab?: boolean;
 }
@@ -131,13 +121,14 @@ export function studioShell(o: {
   });
   rail.append(railTabs.root);
 
-  // Browser: sections stacked in one column; each says which workspaces show it.
+  // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
   const column = h("div", { class: "sh-column" });
-  const sections: { el: HTMLElement; ws: readonly WorkspaceId[] }[] = [];
-  /** Put a section in the browser; without `on` it shows in every workspace. */
-  function section<E extends HTMLElement>(el: E, on: readonly WorkspaceId[] = EVERY) {
-    sections.push({ el, ws: on });
-    el.hidden = !on.includes(ws);
+  const sections: { el: HTMLElement; part: BrowserPart }[] = [];
+  /** Put a section in the browser as `part`. */
+  function section<E extends HTMLElement>(el: E, part: BrowserPart) {
+    sections.push({ el, part });
+    el.hidden = !workspace(ws).browser.includes(part);
+    el.dataset.part = part;
     column.append(el);
     return el;
   }
@@ -167,15 +158,15 @@ export function studioShell(o: {
         now.set(id);
       },
     });
-    const of = (w: WorkspaceId) => list.filter((x) => (x.ws ?? EVERY).includes(w)).map((x) => x.id);
+    const of = (w: WorkspaceId) => list.filter((x) => workspace(w)[panel].includes(x.id)).map((x) => x.id);
     return {
       root: t.root,
       list: t.list,
       pane: (id: string) => panes.get(id)!,
       tab: (id: string) => t.tab(id)!,
       has: (id: string) => panes.has(id),
-      /** The workspaces that show the tab. */
-      where: (id: string) => list.find((x) => x.id === id)?.ws ?? EVERY,
+      /** The workspaces that show the tab, in the rail's order. */
+      where: (id: string) => WORKSPACES.filter((w) => w[panel].includes(id)).map((w) => w.id),
       value: () => t.value(),
       now,
       select: (id: string) => t.select(id),
@@ -361,12 +352,13 @@ export function studioShell(o: {
   function setWs(id: WorkspaceId) {
     ws = id;
     railTabs.select(id);
-    for (const s of sections) s.el.hidden = !s.ws.includes(id);
+    const now = workspace(id);
+    for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
     dockTabs.enter(id);
     flag(root, "ws", id);
     html.dataset.studioWs = id;
-    crumb.textContent = WORKSPACES.find((w) => w.id === id)!.label;
+    crumb.textContent = now.label;
     wsNow.set(id);
   }
   /** F6: the first control of the next region that has one (Shift+F6: the one before). */

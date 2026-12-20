@@ -5,6 +5,7 @@
 // show, → opens a group or goes into it, ← closes it or goes up to it, Home and End go to the ends, and typing
 // letters goes to the next row whose name starts with them ("qi" finds Qingxiao). Enter and Space press the row.
 // The keys reach it because src/studio/ui/keymap.ts leaves arrows and letters to a focused tree.
+// Studio v3 W1: each row has a kind (`kindOf`, from its id); only(kinds) lists just those, as a workspace asks.
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
@@ -21,7 +22,7 @@ const KEY = "vesper_studio_tree_v1";
 /** Lower case, no Vietnamese marks: "vo" finds "Vỏ". Studio v2 L7: the kit's one fold, shared with the Ctrl+K palette. */
 const plain = fold;
 
-export function itemTree(items: Row[], choose: (id: string) => void) {
+export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id: string) => string = () => "") {
   const root = h("nav", { class: "st-tree", "aria-label": "Nhân vật, boss và vũ khí" }),
     find = searchField({ label: "Tìm mục", placeholder: "Tìm mục…", class: "st-find", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
     box = h("div", { class: "st-treebox", role: "tree", "aria-label": "Mục" }),
@@ -36,7 +37,7 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
   } catch {
     // Unreadable: every group starts open.
   }
-  const rows = new Map<string, { it: Row; b: HTMLButtonElement; count: HTMLElement }>(),
+  const rows = new Map<string, { it: Row; kind: string; b: HTMLButtonElement; count: HTMLElement }>(),
     heads = new Map<string, { head: HTMLButtonElement; group: HTMLElement }>();
   none.hidden = true;
   root.append(none);
@@ -51,14 +52,15 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
       heads.set(it.group, g);
       box.append(head, group);
     }
-    const count = h("b", { class: "st-count" }),
+    const kind = kindOf(it.id),
+      count = h("b", { class: "st-count" }),
       b = button(
-        { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: "st-item", role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { item: it.id }, title: it.name + " · " + it.sub } },
+        { variant: "bare", cmd: "item.choose", args: it.id, attrs: { class: "st-item", role: "treeitem", "aria-level": "2", "aria-selected": "false", tabindex: "-1", data: { item: it.id, kind: kind || undefined }, title: it.name + " · " + it.sub } },
         h("span", null, it.name, h("em", null, it.sub)),
         count,
       );
     g.group.append(b);
-    rows.set(it.id, { it, b, count });
+    rows.set(it.id, { it, kind, b, count });
   }
   for (const it of items) addRow(it);
   // Studio v2 L1: the tree's buttons as commands.
@@ -139,16 +141,18 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
     if (at.matches('[role="treeitem"]')) rove(at);
   });
 
+  /** The kinds listed now; null: every row. */
+  let only: readonly string[] | null = null;
   function draw() {
     const want = plain(find.value.trim()),
       groups = new Set<string>();
-    for (const { it, b } of rows.values()) {
-      const hit = plain(it.name + " " + it.sub).includes(want);
+    for (const { it, kind, b } of rows.values()) {
+      const hit = (!only || only.includes(kind)) && plain(it.name + " " + it.sub).includes(want);
       if (hit) groups.add(it.group);
-      b.hidden = want ? !hit : folded.includes(it.group);
+      b.hidden = !hit || (!want && folded.includes(it.group));
     }
     for (const [g, { head }] of heads) {
-      head.hidden = !!want && !groups.has(g);
+      head.hidden = !groups.has(g);
       head.setAttribute("aria-expanded", String(!!want || !folded.includes(g)));
     }
     none.hidden = groups.size > 0;
@@ -183,6 +187,11 @@ export function itemTree(items: Row[], choose: (id: string) => void) {
         g?.group.remove();
         heads.delete(r.it.group);
       }
+      draw();
+    },
+    /** List only the rows of these kinds (a workspace's), or every row with null. */
+    only(kinds: readonly string[] | null) {
+      only = kinds;
       draw();
     },
     select(id: string) {
