@@ -7,6 +7,7 @@
 //   context menu: right click or the keyboard's menu key (Shift+F10) on the target opens it at the pointer.
 import { h, layer, portal, uid } from "./dom";
 import { glyph, kbd } from "./bits";
+import { windowSize } from "../../core/view-size";
 
 export type MenuEntry =
   | { label: string; onSelect?: () => void; shortcut?: string; disabled?: boolean; destructive?: boolean; checked?: boolean }
@@ -81,9 +82,10 @@ function build(entries: MenuEntry[], label: string, close: (back: boolean) => vo
 }
 
 function place(el: HTMLElement, x: number, y: number, above?: number) {
-  const r = el.getBoundingClientRect();
-  if (y + r.height > innerHeight - 4) y = above !== undefined ? above - r.height - 4 : innerHeight - r.height - 4;
-  el.style.left = `${Math.max(4, Math.min(innerWidth - r.width - 4, x))}px`;
+  const r = el.getBoundingClientRect(),
+    win = windowSize();
+  if (y + r.height > win.height - 4) y = above !== undefined ? above - r.height - 4 : win.height - r.height - 4;
+  el.style.left = `${Math.max(4, Math.min(win.width - r.width - 4, x))}px`;
   el.style.top = `${Math.max(4, y)}px`;
 }
 

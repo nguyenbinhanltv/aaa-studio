@@ -21,6 +21,7 @@ import {
 } from './stringblade'
 import { qingxiaoVfx } from './qingvfx'
 import { qingSwarm } from './qingswarm'
+import { viewSize } from './core/view-size'
 
 const V = T.Vector3
 const smooth = T.MathUtils.smoothstep
@@ -1384,7 +1385,8 @@ export function team(
       const u = dashLinesMat.uniforms
       u.k.value += ((dashing ? 1 : 0) - u.k.value) * Math.min(1, dt * 10)
       u.t.value += dt
-      u.aspect.value = innerWidth / Math.max(1, innerHeight)
+      const view = viewSize() // Studio v2 L9: the picture's aspect, not the window's
+      u.aspect.value = view.width / Math.max(1, view.height)
       dashLines.visible = u.k.value > 0.01
     }
     const flightGlide =

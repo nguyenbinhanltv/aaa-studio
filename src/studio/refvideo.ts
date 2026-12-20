@@ -16,7 +16,7 @@ interface RefHost {
   /** The timeline is held (paused or stepping). */
   stopped(): boolean;
   speed(): number;
-  /** The stage's free rectangle, between the panels. */
+  /** The canvas's box in window px (Studio v2 L9: the viewport cell, between the panels). */
   safe(): { left: number; top: number; right: number; bottom: number };
 }
 interface Saved {
@@ -253,7 +253,8 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function place() {
     const s = host.safe();
     if (saved.mode === "over") {
-      Object.assign(video.style, { left: "0px", top: "0px", width: "100vw", height: "100vh" });
+      // Over the picture: the canvas's box (Studio v2 L9).
+      Object.assign(video.style, { left: s.left + "px", top: s.top + "px", width: s.right - s.left + "px", height: s.bottom - s.top + "px" });
     } else {
       const w = Math.max(80, (s.right - s.left) * saved.size),
         h = video.videoWidth ? (w * video.videoHeight) / video.videoWidth : (w * 9) / 16;

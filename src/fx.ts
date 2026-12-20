@@ -2,6 +2,7 @@ import * as T from "three";
 import { noise } from "./world";
 import { disturb, leafTexture, petal } from "./grove";
 import { theme } from "./theme";
+import { viewSize } from "./core/view-size";
 const V = T.Vector3;
 const vertexShader =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
@@ -429,11 +430,13 @@ export function effects(scene: T.Scene, hilt: T.Object3D, tip: T.Object3D) {
         point.copy(a.p).project(camera);
         a.el.style.opacity =
           point.z < 1 ? String(Math.min(1, a.life * 3)) : "0";
+        // Studio v2 L9: in the picture's px (#hud lies over the canvas).
+        const view = viewSize();
         a.el.style.transform =
           "translate(" +
-          ((point.x + 1) * innerWidth * 0.5 + a.x) +
+          ((point.x + 1) * view.width * 0.5 + a.x) +
           "px," +
-          ((1 - point.y) * innerHeight * 0.5 - 40 - (1 - a.life) * 90) +
+          ((1 - point.y) * view.height * 0.5 - 40 - (1 - a.life) * 90) +
           "px) scale(" +
           (1 + Math.max(0, a.life - 0.8) * 2) +
           ")";

@@ -8,7 +8,7 @@ import "./styles/base.css";
 import "./ui/ui.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
-import { studioCamera, type Safe, type Shot, type Subject } from "./camera";
+import { studioCamera, type Shot, type Subject } from "./camera";
 import { ARENAS, studioStage, type Backdrop } from "./stage";
 import type { LightRig } from "../core/lights";
 import { studioNotes, type Note } from "./notes";
@@ -65,6 +65,7 @@ import { history } from "./ui/history";
 import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
+import { fixedFrame, viewSize } from "../core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -285,10 +286,11 @@ export function mount(host: StudioHost) {
       return host.hero.rotation.y + (dummyOn ? 1.15 : 0);
     },
   };
-  // Where the subject may stand: the shell's viewport cell, 12 px in (written by the shell below).
-  const safe: Safe = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-  // Studio v2 L7: while fixed steps run or hold, the subject is framed in the canvas's 16:9 frame (src/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, () => replay.box() ?? safe),
+  // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
+  // reference video and the rooms are placed in it, and it is __studio.safe until L8 removes that name.
+  const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
+  // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (src/studio/replay.ts).
+  const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
     stage = studioStage(host.scene, host.arena, host.lights);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
@@ -384,10 +386,10 @@ export function mount(host: StudioHost) {
     wsCmd: "ws.show",
     panelCmd: "panel.toggle",
     viewport(r) {
-      safe.left = r.left + 12;
-      safe.top = r.top + 12;
-      safe.right = r.right - 12;
-      safe.bottom = r.bottom - 12;
+      safe.left = r.left;
+      safe.top = r.top;
+      safe.right = r.right;
+      safe.bottom = r.bottom;
     },
   });
   const shell = sh.root;
@@ -1319,8 +1321,6 @@ export function mount(host: StudioHost) {
       get canvas() {
         return vfx?.canvas() ?? host.canvas;
       },
-      // Phase A: the game's canvas also lies under the panels, so a note's picture is cut to the viewport cell.
-      frame: () => sh.box(),
       where() {
         const c = nowOf(),
           // The clip's own rate (Studio v2 L5): the frame is counted at it and saved beside it.
