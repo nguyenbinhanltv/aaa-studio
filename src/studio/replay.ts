@@ -41,8 +41,9 @@ async function seededRun<R>(seed: number, run: () => Promise<R>): Promise<R> {
 }
 const W = 320,
   H = 180;
-/** The version of the frame pictures are taken in. 1: the whole canvas at 320x180; 2 (L7): the 16:9 frame. */
-export const REV = 2;
+/** The version of the frame pictures are taken in. 1: the whole canvas at 320x180; 2 (L7): the 16:9 frame; 3 (Studio v3
+ *  N1): the same frame on the shared stage (src/studio/stagekit/), so baselines saved on the old backdrop show as old. */
+export const REV = 3;
 /** The largest 16:9 box in the middle of a rectangle. */
 function frame169(w: number, h: number) {
   const fw = Math.min(w, (h * 16) / 9),
