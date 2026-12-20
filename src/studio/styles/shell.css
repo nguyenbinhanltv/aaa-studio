@@ -349,6 +349,30 @@
   scrollbar-width: thin;
 }
 
+/* Studio v2 L9: from 2400 px the inspector is two columns wide (shell.ts) and the open tab flows in two columns, read
+   down the first and on in the second. The tab row stays on top; the inspector scrolls the two columns together. */
+#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs {
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tablist {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--st-surface-1);
+}
+#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tabpanel:not([hidden]) {
+  display: block;
+  columns: 2;
+  column-gap: var(--st-space-6);
+  overflow: visible;
+}
+#studio[data-bp="ultra"] [data-ui="inspector"] .sh-tabs .ui-tabpanel > * {
+  break-inside: avoid;
+  margin-block-end: 4px;
+}
+
 /* ---- Splitters (src/studio/ui/splitter.ts): an 8 px hit area over the edge between two regions ---- */
 #studio .ui-splitter {
   position: absolute;
