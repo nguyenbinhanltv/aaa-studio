@@ -20,7 +20,7 @@
 | Bosses | `boss.ts` (Tacet Construct's four sequences), `foxboss.ts` (Suhsin) |
 | World | `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts` |
 | Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `src/rin04/presentation.ts`, `src/rin04/vfx/`, `surfaces.ts` (see [vfx.md](vfx.md)) |
-| Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes) |
+| Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes), `src/core/view-size.ts` (Studio v2 L9: the picture's size, the Studio's viewport cell or the window; the only module that reads the window's size) |
 | HUD | `src/studio/arenas/legacy-game-arena/hud/hud.ts` (gauges, cooldowns, the target's mark and lock, the party's cards; built by `hud()`, nothing at load), `src/core/dom.ts` (`$`, the notice line, the palette's accent), `portrait.ts`, `style.css`, `roster.css`; the top bar's `#mute` in `src/core/audio-ui.ts` |
 | Sound | `sound.ts`, `src/audio/` (see [audio.md](audio.md)) |
 | Cutscenes | `cutscene.ts` (director), `cinematics.ts` (the sequences as data) |
