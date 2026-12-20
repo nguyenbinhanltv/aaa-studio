@@ -25,7 +25,7 @@ try {
       return start.apply(this,args)
     }
   })
-  await p.goto(server.resolvedUrls.local[0]+'studio?item=rin')
+  await p.goto(server.resolvedUrls.local[0]+'studio?item=qing')
   await p.waitForFunction(()=>window.__studio?.vfx,null,{timeout:75000})
   await p.keyboard.press('Alt+4')
   const button = cmd=>p.locator('[data-cmd="'+cmd+'"]:visible').first()

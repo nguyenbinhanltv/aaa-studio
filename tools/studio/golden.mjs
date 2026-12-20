@@ -1,11 +1,10 @@
 // Golden frames for the loops that must not change behaviour (STUDIO_PLAN_V2.md section 4: G7, G8, G10). On a build,
-// headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Rin, Qingxiao,
-// Suhsin, Tacet Construct) is played from rest in fixed steps through the Studio's own baseline capture
+// headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Qingxiao, Suhsin,
+// Tacet Construct) is played from rest in fixed steps through the Studio's own baseline capture
 // (`__studio.compare.save`, src/studio/compare.ts over src/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
-// steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB), and each cutscene is sought to two points on its
-// timeline (1/3 and 2/3 of its length, Math.random seeded the same way) and read back the same way. Frames are written
-// as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
-//   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only rin,qing,s:intro]
+// steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
+// (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
+//   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only qing,suhsin]
 // --compare (alias --against) reads work/<other>/golden/ before anything is written, so a build may be compared with
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
 // in src/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
@@ -28,7 +27,7 @@ const threshold = Number(opt('--threshold') ?? 0.02)
 const only = opt('--only')?.split(',')
 const build = args[0]
 if (!build || !fs.existsSync(path.join(build, 'index.html'))) {
-  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only rin,qing,s:intro]\n  <build> must hold index.html (a vite build such as work/<name>)')
+  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only qing,suhsin]\n  <build> must hold index.html (a vite build such as work/<name>)')
   process.exit(2)
 }
 const goldenOf = (dir) => path.join('work', path.basename(path.resolve(dir)), 'golden')
@@ -110,7 +109,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await page.goto(server.resolvedUrls.local[0] + 'studio')
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
-  // Studio v2 G9b: a page without ?item loads Rin and Suhsin; __studio.ready settles once the first item is on stage.
+  // Studio v2 G9b: a page without ?item loads Suhsin; __studio.ready settles once the first item is on stage.
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1500)
@@ -122,7 +121,7 @@ try {
   const wanted = (id) => !only || only.includes(id)
 
   // ---- Moves: every row of the VFX drawer, from rest, at the baseline's fixed steps ----
-  for (const item of ['rin', 'qing', 'suhsin', 'tacet'].filter(wanted)) {
+  for (const item of ['qing', 'suhsin', 'tacet'].filter(wanted)) {
     await choose(item)
     const moves = await page.$$eval('#studio .st-fx[data-fx]', (b) => b.map((x) => x.dataset.fx).filter((id) => id !== 'hand'))
     for (const fx of moves) {
@@ -147,49 +146,6 @@ try {
     }
   }
 
-  // ---- Cutscenes: two seek points each, Math.random seeded as in replay.ts, read back after the hold ----
-  for (const scene of ['intro', 'phase2', 'clash', 'victory'].map((s) => 's:' + s).filter(wanted)) {
-    await choose(scene)
-    const dur = await page.evaluate(() => window.__studio.now().dur)
-    if (!dur) throw new Error(`${scene}: no length on the timeline`)
-    for (const share of [1 / 3, 2 / 3]) {
-      const at = +(dur * share).toFixed(3)
-      const got = await page.evaluate(async (at) => {
-        const raf = (n) => new Promise((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go() })
-        // Mulberry32 with the seed of src/studio/replay.ts.
-        let a = 0x9e3779b9 >>> 0
-        const random = Math.random
-        Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-        const small = document.createElement('canvas')
-        small.width = 320; small.height = 180
-        const g = small.getContext('2d', { willReadFrequently: true })
-        const canvas = document.querySelector('canvas[data-ready]')
-        const grab = async () => { await raf(2); g.drawImage(canvas, 0, 0, 320, 180); return g.getImageData(0, 0, 320, 180).data }
-        try {
-          // From the start of the scene: the first seek restarts it (the scene has been playing in real time since it
-          // was chosen), the second steps it forward at 60 Hz from there.
-          window.__studio.tl.seek(0)
-          await raf(3)
-          window.__studio.tl.seek(at)
-          await raf(30)
-          const one = await grab()
-          await raf(10)
-          const two = await grab()
-          let changed = 0
-          for (let i = 0; i < one.length; i += 4) if (Math.max(Math.abs(one[i] - two[i]), Math.abs(one[i + 1] - two[i + 1]), Math.abs(one[i + 2] - two[i + 2])) > 8) changed++
-          let s = ''
-          for (let i = 0; i < one.length; i += 0x8000) s += String.fromCharCode(...one.subarray(i, i + 0x8000))
-          return { width: 320, height: 180, b64: btoa(s), still: +(changed / (one.length / 4)).toFixed(4) }
-        } finally {
-          Math.random = random
-        }
-      }, at)
-      const file = `${scene.replace(':', '-')}__t${at.toFixed(2)}.png`
-      save(file, got)
-      frames.push({ file, item: scene, at, still: got.still })
-      say(scene, 't', at, 'still', got.still)
-    }
-  }
   const seconds = +((Date.now() - t0) / 1000).toFixed(1)
   fs.writeFileSync(path.join(out, 'golden.json'), JSON.stringify({ build, at: new Date().toISOString(), seconds, viewport: [1366, 768], size: [320, 180], frames }, null, 1))
   say(`${frames.length} frames in ${seconds} s -> ${out}`)

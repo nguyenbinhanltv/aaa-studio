@@ -32,7 +32,7 @@ export interface Clip {
   cues?: [at: number, kind: string][];
   /** Named beats of a long move (src/studio/ticks.ts), drawn as labelled ticks. */
   phases?: [at: number, label: string][];
-  /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it: Rin04's are 60, src/studio/ticks.ts). */
+  /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it). */
   fps?: number;
   /** Where the clip says a foot is planted (Qingxiao's QClipMeta.footLocks, src/stringblade.ts): foot (0 left, 1 right),
    *  from and to in seconds. Studio v2 A3 draws them on the "Khóa khai báo" lane beside the measured ones. */
@@ -47,10 +47,6 @@ export interface TimelineHost {
   play(name: string): void;
   /** A clip the list leaves out (an old note's). */
   hidden(name: string): Clip | undefined;
-  /** A cutscene: plays once unless told to loop, and stops on its last frame. */
-  scene(): boolean;
-  /** It has reached that frame. */
-  over(): boolean;
   /** What is playing: name, seconds in, length (none for loops and gait). */
   now(): { name: string; t?: number; dur?: number };
   /** Move the playing clip to `t` seconds. */
@@ -65,7 +61,6 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     speed = 1,
     stopped = false,
     loop = true,
-    loopScene = false,
     still = true,
     filter = "";
 
@@ -170,7 +165,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
   /** Play or pause; a clip that has run out starts again. */
   function toggle() {
-    if (clip && (stopped ? host.over() : host.now().name !== clip.name)) pick(clip);
+    if (clip && !stopped && host.now().name !== clip.name) pick(clip);
     else stop(!stopped);
   }
   function stop(on: boolean) {
@@ -237,8 +232,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       group: time.group,
       run() {
         const flip = () => {
-          if (host.scene()) loopScene = !loopScene;
-          else loop = !loop;
+          loop = !loop;
           sync();
         };
         flip();
@@ -249,7 +243,6 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       id: "play.still",
       title: "Giữ nhân vật đứng yên một chỗ",
       group: time.group,
-      enabled: () => !host.scene(),
       run() {
         const flip = () => {
           still = !still;
@@ -276,10 +269,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     attr(label, "title", clip ? null : "Chọn một clip ở ngăn Hoạt ảnh");
     setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
     for (const b of speeds.children) pressed(b as HTMLElement, Number((b as HTMLElement).dataset.speed) === speed);
-    const round = host.scene() ? loopScene : loop;
-    loopB.classList.toggle("on", round);
-    attr(loopB, "aria-pressed", String(round));
-    if (stillB.disabled !== host.scene()) stillB.disabled = host.scene();
+    loopB.classList.toggle("on", loop);
+    attr(loopB, "aria-pressed", String(loop));
     stillB.classList.toggle("on", still);
     attr(stillB, "aria-pressed", String(still));
     const name = clip?.name ?? "";
@@ -361,9 +352,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         drawList();
       }
       // The game ends a clip by going back to its idle: start it again.
-      if (host.scene()) {
-        if (!stopped && host.over()) loopScene ? host.play(clip.name) : stop(true);
-      } else if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
+      if (n.name !== clip.name && loop && !stopped) host.play(clip.name);
       sync();
     },
     pick: (name: string) => {

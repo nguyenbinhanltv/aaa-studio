@@ -24,7 +24,7 @@ import os
 from mathutils import Vector
 
 import qingxiao_clips as QC
-from rin_rig import K
+from rig_kit import K
 
 ON = os.environ.get("QX_POLISH") != "0"
 TAU = math.tau

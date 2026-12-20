@@ -4,7 +4,7 @@
 
 Mục tiêu đầu tiên là nhắm mắt vẫn phân biệt được kiếm vung hụt, chạm mục tiêu, bị đỡ và phá thế. Khi mở hình, người nghe cảm thấy tiếng gió đi theo đường kiếm, cú chạm đúng lúc mục tiêu chịu lực, và phần ngân cho biết vật gì vừa rung. Giữ màu fantasy của từng nhân vật ở lớp sau.
 
-**Làm thử một cụm trước** gồm chém nhẹ của Rin, trúng nhẹ, trúng nặng, đỡ kiếm và đỡ đúng lúc phá thế. Dùng Iai của HIYUKI làm phép thử thứ hai vì có mốc chạm cố định, thoại và chuỗi 14 nhát. Chỉ mở rộng công thức thắng khi nghe cùng độ lớn, trong cả cảnh đánh thật lẫn bản thu gọn về mono.
+**Làm thử một cụm trước** gồm chém nhẹ, trúng nhẹ, trúng nặng, đỡ kiếm và đỡ đúng lúc phá thế. Dùng Iai của HIYUKI làm phép thử thứ hai vì có mốc chạm cố định, thoại và chuỗi 14 nhát. Chỉ mở rộng công thức thắng khi nghe cùng độ lớn, trong cả cảnh đánh thật lẫn bản thu gọn về mono.
 
 ## 1. Bằng chứng và thứ tự ưu tiên
 
@@ -25,7 +25,6 @@ Mục tiêu đầu tiên là nhắm mắt vẫn phân biệt được kiếm vun
 | Trúng nhẹ, 3 biến thể | 55,0–65,2% | 2,9–3,4 dB |
 | Trúng nặng, 2 biến thể | 85,3–85,5% | 6,7–7,3 dB |
 | Thép đỡ kiếm, 2 biến thể | 24,6–25,5% | 1,1–1,2 dB |
-| Rin đáp chiêu Eclipse | 87,5% | 8,6 dB |
 | Boss đập đất | 84,2% | 7,6 dB |
 | Bước chân | 72,2% | 4,3 dB |
 
@@ -56,7 +55,7 @@ Giữ `modal()` làm bộ cộng hưởng. Bổ sung một hàm tạo xung tiế
 | 0–4 ms | Xung đầu ngắn cho thép, dài và mềm hơn cho mục tiêu có độ nhún. Cùng thời điểm giữa hai tai. | Nghe như tiếng bấm chuột khi tắt lớp thân. |
 | 3–45 ms | Cho vật bị đánh lên tiếng. Thử thân 180–650 Hz, thêm nhám ngắn ở 0,8–3 kHz. So ba mức giữ nguyên, giảm lớp sub 3 dB hoặc 6 dB rồi cân lại toàn cú. | Mọi chất liệu đều có cùng tiếng trống hoặc cùng vết xé. |
 | 15–180 ms | Tách tiếng lưỡi bị ghì khỏi vật còn rung. Đỡ kiếm giữ hai bộ cộng hưởng sẵn có, giảm thân của hit chung. | Thép ngân thành nốt đều ở cả cú chém hụt. |
-| Sau 80 ms | Mảnh băng, xích hồi, bụi đá chỉ xuất hiện khi có nguyên nhân. Giảm độ dày và thời gian ngân khi combo dồn. | Nhát tiếp theo mất đầu âm, stereo rõ nhưng mono mất lực. |
+| Sau 80 ms | Mảnh băng, bụi đá chỉ xuất hiện khi có nguyên nhân. Giảm độ dày và thời gian ngân khi combo dồn. | Nhát tiếp theo mất đầu âm, stereo rõ nhưng mono mất lực. |
 
 Các mốc và dải tần trên là điểm bắt đầu để chỉnh bằng tai. Điều chỉnh tương quan các lớp trước khi chuẩn hóa. `render()` hiện chia theo đỉnh rồi đưa từng âm về RMS 100 ms mục tiêu. Nếu chỉ nhân biên độ toàn bộ tín hiệu trước bước này, khác biệt lực sẽ bị triệt tiêu. Với bản thử, cộng các lớp cùng sự kiện rồi cân một lần, giữ riêng gain biểu đạt lực sau khi dựng buffer.
 
@@ -74,9 +73,9 @@ Mỗi vòng có một bản nghe và một phép kiểm riêng. Giữ bản cũ 
 |---|---|---|
 | 0 · Đối chứng | Mở rộng [render-sfx](../tools/audio/render-sfx.mjs) bằng công cụ so sánh riêng trong `tools/audio/`. Ghi seed, biến thể, gain, rate, thời điểm, lý do bị bỏ vì cooldown hoặc chưa có buffer. Dựng cả tiếng khô và bản đi qua cùng sơ đồ bus. | Trang nghe A/B cục bộ không tự chạy, có nút đổi ngẫu nhiên, nghe từng lớp, mono, cắt trầm và xem kết quả sau khi chọn. Phát lại cùng lịch cho cùng đầu ra trong cùng môi trường. |
 | 1 · Mẫu Phòng tập | Làm E2 và E3 trước, sau đó E1. Đặt công thức thử trong module dùng được từ worker và Node. Dùng chung timeline cho các bản thử. | Bộ sáu cảnh ở mục 4. Chọn công thức cho từng nhóm. Nếu đòn nặng vẫn mất lực, thử lại phần thân và độ dài xung trước khi đụng compressor. |
-| 2 · Tích hợp | Giữ 32 slot và chữ ký cũ. Mở rộng tùy chọn của `playSlot` cho hướng, mức lực, kiểu tiếp xúc. Lấy dữ liệu sẵn có ở điểm gọi. Tách lựa chọn âm khỏi phép tính damage. | Trận thật không báo trúng khi đánh hụt, không có tiếng kép ngoài chủ ý. Kiểm bị ngắt đòn, nhiều hit cùng khung, đổi nhân vật, lần phát đầu khi worker còn bận. |
+| 2 · Tích hợp | Giữ 32 slot và chữ ký cũ. Mở rộng tùy chọn của `playSlot` cho hướng, mức lực, kiểu tiếp xúc. Lấy dữ liệu sẵn có ở điểm gọi. Tách lựa chọn âm khỏi phép tính damage. | Trận thật không báo trúng khi đánh hụt, không có tiếng kép ngoài chủ ý. Kiểm bị ngắt đòn, nhiều hit cùng khung, lần phát đầu khi worker còn bận. |
 | 3 · HIYUKI Iai | Tách gió, thép, đáp ứng hình nộm và băng ra theo mốc clip. Chốt đồng bộ trước khi chỉnh màu âm. | Nghe f17,5, f28, f88, câu thoại f128, nhịp vòm f166,5–195, 14 nhát f201,6–220,4 và vụn rơi f229. Có bản SFX riêng và bản cùng thoại. |
-| 4 · Nhân vật và bước chân | Mở rộng công thức đã chọn sang Rin, Xiao, chuyển động, boss. Tách bước thường, hãm và đáp đất, thay đổi khoảng gót–mũi, lực và độ trượt theo nhịp. | Bản lặp 20 bước, 12 nhát mỗi nhân vật và 30 giây giao đấu. Nhận ra nhân vật và tín hiệu né/đỡ trong hỗn hợp. |
+| 4 · Nhân vật và bước chân | Mở rộng công thức đã chọn sang Xiao, chuyển động, boss. Tách bước thường, hãm và đáp đất, thay đổi khoảng gót–mũi, lực và độ trượt theo nhịp. | Bản lặp 20 bước, 12 nhát mỗi nhân vật và 30 giây giao đấu. Nhận ra nhân vật và tín hiệu né/đỡ trong hỗn hợp. |
 | 5 · Không gian và bản xuất | Kiểm tra gần/xa bằng tỷ lệ âm trực tiếp và reverb, giảm dải cao nhẹ ở xa. Giữ một convolver, thử trước trên các nguồn có khoảng cách thật. Dùng cùng tham số vật liệu cho bản dựng ngoại tuyến của hai chiêu HIYUKI nếu kết quả tốt. | So tai nghe, mono, loa nhỏ, nghe lại sau mã hóa. Không phối chồng SFX trực tiếp lên file đã chứa SFX. Chạy bộ kiểm hồi quy và cập nhật tài liệu âm thanh. |
 
 ### Quy tắc đồng bộ vòng 3
@@ -90,7 +89,6 @@ Mỗi vòng có một bản nghe và một phép kiểm riêng. Giữ bản cũ 
 
 | Nguồn | Dấu hiệu muốn nghe | Hạn chế |
 |---|---|---|
-| Rin · Xích Kiếm | Thân lưỡi nặng, mắt xích chạm lệch nhau khi đổi hướng, một nhịp hồi khi hãm. | Chỉ phát xích khi có chuyển động tương ứng. |
 | Xiao · kiếm bay và đàn | Gió mảnh chạy qua vị trí nghe, tiếng gảy có ma sát đầu ngón và cộng hưởng thùng đàn đang có. | Không thêm tiếng vỏ kiếm khi hình không có vỏ. Giảm mật độ đuôi đàn trong loạt kiếm. |
 | HIYUKI · katana | Thép ngắn, phản lực hình nộm, vỏ băng rạn rồi vỡ. | Dành khoảng trống cho phụ âm và điểm dừng của câu thoại. |
 | Chân, vải và nền | Gót chịu lực rồi đế trượt, quần áo theo gia tốc, tiếp đất có lực riêng. | Bám sự kiện chân hiện có, tránh tiếng phụ lặp theo từng khung. |

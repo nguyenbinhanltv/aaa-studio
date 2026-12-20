@@ -9,12 +9,6 @@ export type CoreCombatSlot =
   | 'sfx_player_hurt'
   | 'sfx_quick_swap_burst'
 
-export type RinKitSlot =
-  | 'sfx_rin_slash_light'
-  | 'sfx_rin_slash_heavy'
-  | 'sfx_eclipse_rush'
-  | 'sfx_eclipse_drop'
-
 export type QingxiaoKitSlot =
   | 'sfx_qing_sheathe_draw'
   | 'sfx_qing_guqin_pluck_single'
@@ -36,12 +30,11 @@ export type BossEnvUiSlot =
   | 'sfx_env_grapple_hook'
   | 'sfx_ui_click_confirm'
   | 'sfx_ui_skill_ready'
-  | 'sfx_cutscene_whoosh'
 
-export type SfxSlot = CoreCombatSlot | RinKitSlot | QingxiaoKitSlot | BossEnvUiSlot
+export type SfxSlot = CoreCombatSlot | QingxiaoKitSlot | BossEnvUiSlot
 export type CombatAudioSlot = SfxSlot
 
-export type AudioCategory = 'core' | 'rin' | 'qingxiao' | 'boss_env_ui'
+export type AudioCategory = 'core' | 'qingxiao' | 'boss_env_ui'
 export type AudioBusName = 'sfx' | 'loop'
 
 export interface AudioSlotSpec {
@@ -171,54 +164,6 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     cooldownMs: 80,
     duckDb: -3,
     duckReleaseSec: 0.26,
-  },
-
-  // ---- 2. Rin: Golden Eclipse attacks and shared impact cues (4 SFX)
-  sfx_rin_slash_light: {
-    id: 'sfx_rin_slash_light',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.86,
-    pitchSpread: 0.07,
-    gainSpread: 0.08,
-    variants: 3,
-    maxVoices: 4,
-    cooldownMs: 25,
-  },
-  sfx_rin_slash_heavy: {
-    id: 'sfx_rin_slash_heavy',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.96,
-    pitchSpread: 0.05,
-    gainSpread: 0.06,
-    variants: 2,
-    maxVoices: 3,
-    cooldownMs: 35,
-  },
-  sfx_eclipse_rush: {
-    id: 'sfx_eclipse_rush',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 0.94,
-    pitchSpread: 0.04,
-    gainSpread: 0.05,
-    variants: 2,
-    maxVoices: 2,
-    cooldownMs: 55,
-  },
-  sfx_eclipse_drop: {
-    id: 'sfx_eclipse_drop',
-    category: 'rin',
-    bus: 'sfx',
-    gain: 1.15,
-    pitchSpread: 0.02,
-    gainSpread: 0.03,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 150,
-    duckDb: -6,
-    duckReleaseSec: 0.48,
   },
 
   // ---- 3. Qingxiao Xianxia / Guqin Kit (8 SFX)
@@ -435,19 +380,6 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     maxVoices: 2,
     cooldownMs: 180,
   },
-  sfx_cutscene_whoosh: {
-    id: 'sfx_cutscene_whoosh',
-    category: 'boss_env_ui',
-    bus: 'sfx',
-    gain: 0.86,
-    pitchSpread: 0.035,
-    gainSpread: 0.04,
-    variants: 2,
-    maxVoices: 2,
-    cooldownMs: 70,
-    duckDb: -3,
-    duckReleaseSec: 0.30,
-  },
 } as const
 
 export const ALL_COMBAT_AUDIO_SLOTS: readonly CombatAudioSlot[] = Object.keys(
@@ -455,14 +387,11 @@ export const ALL_COMBAT_AUDIO_SLOTS: readonly CombatAudioSlot[] = Object.keys(
 ) as CombatAudioSlot[]
 
 export const LEGACY_SOUND_MAP: Readonly<Record<string, SfxSlot>> = {
-  slash: 'sfx_rin_slash_light',
   hit: 'sfx_hit_light',
   boom: 'sfx_hit_heavy',
   parry: 'sfx_parry_clang',
   warn: 'sfx_boss_telegraph_dodge',
   slow: 'sfx_perfect_dodge_slowmo',
-  lunge: 'sfx_eclipse_rush',
   qin: 'sfx_qing_guqin_pluck_single',
   windblade: 'sfx_qing_aero_slash',
-  drop: 'sfx_eclipse_drop',
 }

@@ -2,13 +2,13 @@
 // it, no button needed. Alt again, or Esc, gives the cursor back.
 //
 // The mode is a wish the player makes; the lock is what the browser grants.
-// While the game needs the cursor (pause card, boss cutscene, victory card) the
+// While the game needs the cursor (a menu, the pause card) the
 // lock is let go but the wish is kept, and the next left click on the canvas
 // takes it back (the browser only grants a lock inside a user gesture, so it
 // cannot come back by itself). Alt or Esc while locked end the wish.
 //
 // Combat keeps working while locked: the canvas still gets every button press,
-// and the host turns the camera through `look`, so lock-on, cutscene holds and
+// and the host turns the camera through `look`, so lock-on and
 // the pause card keep their say over it.
 
 /** One event's motion is cut to this many pixels: the browser sometimes sends a
@@ -17,7 +17,7 @@ const SPIKE = 150;
 
 export interface FreeLookHost {
   canvas: HTMLCanvasElement;
-  /** True while the cursor must be free: a menu, a boss cutscene, the victory card. */
+  /** True while the cursor must be free: a menu. */
   blocked(): boolean;
   /** Turn the camera by this mouse motion, in pixels (already cut to ±150). */
   look(dx: number, dy: number): void;
@@ -28,7 +28,7 @@ export interface FreeLookHost {
 export interface FreeLook {
   /** The browser holds the mouse for the canvas right now. */
   readonly active: boolean;
-  /** The player asked for free-look (it may be paused by a menu or cutscene). */
+  /** The player asked for free-look (it may be paused by a menu). */
   readonly wanted: boolean;
   /** Call once a frame: lets the lock go while `blocked()`. */
   frame(): void;

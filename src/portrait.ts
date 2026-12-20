@@ -1,6 +1,6 @@
 import * as T from "three";
 
-// Keep eye timing independent of combat randomness. Golden Eclipse uses its own materials.
+// Keep eye timing independent of combat randomness.
 export function expressionClock(initialSeed = 0x51494e47) {
   const point = new T.Vector3();
   let t = 0,

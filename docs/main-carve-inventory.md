@@ -42,7 +42,7 @@ git show 9d2761f:src/main.ts | grep -c 'S\.'                           # 309
 | 10 | Preview and panel buttons | 544–613 | 70 | 5 | `preview()`, the test, reset and theme buttons, `colors()` | fight/runtime.ts · G8.6 |
 | 11 | Stage flash, screen layer, panel click | 614–623 | 10 | 4 | `stageFlashOn`, `stageScreen`, `blurAtScreen`, the panel's click sound | fight/runtime.ts · G8.6 |
 | 12 | Fight helpers and combat wiring | 624–711 | 88 | 16 | `distance()`, `aim()`, `begin()`, `close()`, `jolt()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()` | fight/runtime.ts · G8.6 |
-| 13 | Rin's moves | 712–987 | 276 | 8 | `fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()` | fight/rin.ts · G8.5 |
+| 13 | The removed hero's moves | 712–987 | 276 | 8 | `fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()` | fight module of the removed hero · G8.5 |
 | 14 | Keys and pointer | 988–1075 | 88 | 11 | `uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()` | fight/input.ts · G8.3 |
 | 15 | Camera view() | 1076–1216 | 141 | 3 | `arm`, HUD flags, `clock`, `tall`, `view()` | src/core/camera-rig.ts · G8.4 |
 | 16 | Loop and tick | 1217–1472 | 256 | 6 | `rate`, `last`, frame counters, `loop()`, `heroDt`, `tick()` | fight/runtime.ts · G8.6 |
@@ -191,7 +191,7 @@ What is safe: `S` is one object passed by reference (309 lines touch it), so the
 
 The plan asks for golden frames before G7, G8 and G10 (section 4, "Ảnh mốc cho vòng không đổi hành vi"). `tools/studio/golden.mjs` makes them on a build, headless and muted, at 1366x768:
 
-- every VFX entry of Rin (10), Qingxiao (12), Suhsin (4) and the Tacet Construct (2), read from the rows of the VFX drawer, each played from rest through the Studio's own baseline capture (`__studio.compare.save`: `src/studio/compare.ts` over `src/studio/replay.ts`, Math.random seeded, 1/60 s a frame, held at steps 15, 30, 45, 60) and read back at 320x180 from the page's IndexedDB;
+- every VFX entry of the removed hero (10), Qingxiao (12), Suhsin (4) and the Tacet Construct (2), read from the rows of the VFX drawer, each played from rest through the Studio's own baseline capture (`__studio.compare.save`: `src/studio/compare.ts` over `src/studio/replay.ts`, Math.random seeded, 1/60 s a frame, held at steps 15, 30, 45, 60) and read back at 320x180 from the page's IndexedDB;
 - each of the four cutscenes sought to 1/3 and 2/3 of its length, with the same seed, read back the same way after 30 frames.
 
 That is 28 × 4 + 4 × 2 = 120 frames, written as lossless PNG to `work/<name>/golden/` with a golden.json index. With `--compare work/<old>` it reads the old frames before writing and reports per frame the share of pixels whose largest channel difference is above 8/255 (the metric of `replay.ts`), exiting 1 when one is above 0.02, the bar `tests/studio-lab.mjs` part `compare` sets for a move against its own baseline. A build compared with itself keeps what differed per frame in noise.json (the largest over every such run), and a later comparison against that build judges each frame on max(0.02, 2 × noise + 0.002), the rule of `tests/studio-lab.mjs` part `replay`.
@@ -201,10 +201,10 @@ Measured on a build of `258cd67` (`work/studio-g7-prep`, on the Windows machine,
 | Run | Result |
 |---|---|
 | A, export | 120 frames, exit 0 |
-| B, against A, flat 0.02 | 58 identical, 62 changed, worst 0.863; 28 above 0.02: all 16 Suhsin frames (0.037–0.264), the construct's `dodge` (0.022–0.050) and all 8 cutscene frames (0.088–0.863). Every Rin and Qingxiao frame at or below 0.0013 |
+| B, against A, flat 0.02 | 58 identical, 62 changed, worst 0.863; 28 above 0.02: all 16 Suhsin frames (0.037–0.264), the construct's `dodge` (0.022–0.050) and all 8 cutscene frames (0.088–0.863). Every frame of the two heroes at or below 0.0013 |
 | C, against B, noise bar from B | 61 identical, 59 changed, worst 0.787; 4 above their bar: the construct's `parry` (0.055–0.065), which had matched in B |
 
-After two self-comparisons noise.json marks 32 frames noisier than 0.02: Suhsin's 16, the construct's 8 and the 8 cutscene frames; the 88 Rin and Qingxiao frames stay at or below 0.0013. The noisy ones most likely come from state the Studio advances in real time between entries: boss entries skip the `settle()` that resets the fight and the camera's shake clock, and a cutscene's shake runs on `clock`, the time since the last `settle()`. A seek that starts each scene again did not change that. An earlier pair of runs also saw Rin `E` step 15 at 0.054 and Qingxiao `Q` at 0.029 once (the known replay flake, see the Qingxiao R entry in `STUDIO_LOOP_LOG.md`). So for G7 and G8, only the 88 character frames are a sharp check; the boss and cutscene frames catch only large changes until the Studio settles them too (a `src/` change, left for a later loop).
+After two self-comparisons noise.json marks 32 frames noisier than 0.02: Suhsin's 16, the construct's 8 and the 8 cutscene frames; the 88 frames of the two heroes stay at or below 0.0013. The noisy ones most likely come from state the Studio advances in real time between entries: boss entries skip the `settle()` that resets the fight and the camera's shake clock, and a cutscene's shake runs on `clock`, the time since the last `settle()`. A seek that starts each scene again did not change that. An earlier pair of runs also saw the removed hero's `E` step 15 at 0.054 and Qingxiao `Q` at 0.029 once (the known replay flake, see the Qingxiao R entry in `STUDIO_LOOP_LOG.md`). So for G7 and G8, only the 88 character frames are a sharp check; the boss and cutscene frames catch only large changes until the Studio settles them too (a `src/` change, left for a later loop).
 
 How G7 and G8 use it, inside `tools/test/locked.sh`:
 
@@ -254,7 +254,7 @@ The sections of the file as it stands (the tool's anchors were moved to it; sect
 | 10 | Preview and panel buttons | 411–480 | 70 | 5 | `preview()`, the test, reset and theme buttons, `colors()` | fight/runtime.ts · G8.6 |
 | 11 | Stage flash, screen layer, panel click | 481–490 | 10 | 4 | `stageFlashOn`, `stageScreen`, `blurAtScreen`, the panel's click sound | fight/runtime.ts · G8.6 |
 | 12 | Fight helpers and combat wiring | 491–570 | 80 | 15 | `distance()`, `aim()`, `begin()`, `close()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()` | fight/runtime.ts · G8.6 |
-| 13 | Rin's moves | 571–846 | 276 | 8 | `fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()` | fight/rin.ts · G8.5 |
+| 13 | The removed hero's moves | 571–846 | 276 | 8 | `fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()` | fight module of the removed hero · G8.5 |
 | 14 | Keys and pointer | 847–934 | 88 | 11 | `uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()` | fight/input.ts · G8.3 |
 | 15 | Camera view() | 935–1073 | 139 | 3 | `arm`, HUD flags, `clock`, `tall`, `view()` | src/core/camera-rig.ts · G8.4 |
 | 16 | Loop and tick | 1074–1328 | 255 | 5 | `rate`, `last`, frame counters, `loop()`, `tick()` | fight/runtime.ts · G8.6 |
@@ -270,7 +270,7 @@ The base build (`9d2761f`, `work/g7-base`) compared with its own frames, four fu
 
 | Frames | The four runs |
 |---|---|
-| Rin and Qingxiao, 88 | worst 0.0012; none above 0.02 |
+| The two heroes, 88 | worst 0.0012; none above 0.02 |
 | Suhsin `claw`, 4 | at or below 0.011 in three runs; 0.14 to 0.25 in the fourth |
 | Suhsin `dash`, `summon`, `spirit`, 12 | 0.02 to 0.14 every run |
 | Construct `parry`, 4 | 0.046–0.058, 0.029–0.038, 0.030–0.038, 0.059–0.069: never the same picture as the run before (commit 1's run matched the reference at 0.0003–0.0006, every later commit's sat at 0.030–0.038) |
@@ -289,7 +289,7 @@ G8 (2026-12-20, Windows) deleted src/main.ts and src/ui.ts, and src/roster.ts wi
 | G8.2 `338e1ab` | src/ui.ts and src/roster.ts whole: the ability row, the gauges, the target's mark and lock, the party's cards | `src/studio/arenas/legacy-game-arena/hud/hud.ts` (`hud()` returns `draw`, `roster`) | 1 346 |
 | G8.3 `e65050d` | section 14, the keys, the pointer and free-look, with G5's captured check removed | `fight/input.ts` (`attach()`, `detach()`, called by `fight/practice.ts`; `?qa` attaches at start) | 1 262 |
 | G8.4 `cab622c` | section 15, `view()`; its HUD lines; section 7, the boss host; `cutscene()`, `preview()` | `src/core/camera-rig.ts` (`fightView()`); `hud/hud.ts` (`letterbox()`); `fight/fight.ts` (`bossHost()`, `previews()`) | 988 |
-| G8.5 `cbc4241` | section 13, Rin's moves; `begin()`, `close()`, `warpTime()`, `gait`, `dash`, `staged` | `fight/rin.ts` (`rinMoves()`) | 665 |
+| G8.5 `cbc4241` | section 13, the removed hero's moves; `begin()`, `close()`, `warpTime()`, `gait`, `dash`, `staged` | a fight module of its own, deleted with that hero in R0 (2026-12-20) | 665 |
 | G8.6 `b620fe2` | sections 2 to 12 and 16 to 19: the fight's state and wiring, `reset()`, `swap()`, `toggleTest()`, `loop()`, `tick()`; the opening state; `screen()`, `spray()`, `across()` | `fight/runtime.ts` (`practiceRoom()`, a `PracticeRoom`); `fightState()` in `src/fightstate.ts`; `aimHelpers()` in `fight/fight.ts` | 64 |
 | G8.7 | what was left, sections 1, 20 and 21: the stage load and the start-up tail | `src/boot.ts` (the page's entry, `index.html`) | deleted |
 
@@ -304,7 +304,7 @@ Output of `node tools/studio/main-inventory.mjs --at a1ef1d3 --statements` on `9
 | 1–1 | 1 | 0 | `import { freeLook } from './freelook';` | split among the new modules · G8 |
 | 2–2 | 1 | 0 | `import { mode as control } from "./studio/arenas/mode";` | split among the new modules · G8 |
 | 3–3 | 1 | 0 | `import { goldenGait,combo,eclipseCombo,contactPhase,takes,takeFor,mode as rinMode } from "` | split among the new modules · G8 |
-| 4–4 | 1 | 0 | `import { KIT, RECALL, ECLIPSE, DIAL } from "./rin04/kit";` | split among the new modules · G8 |
+| 4–4 | 1 | 0 | `import { KIT, RECALL, ECLIPSE, DIAL } from` the removed hero's kit module | split among the new modules · G8 |
 | 5–5 | 1 | 0 | `import "./style.css";` | split among the new modules · G8 |
 | 6–6 | 1 | 0 | `import {expressionClock} from "./portrait"` | split among the new modules · G8 |
 | 7–7 | 1 | 0 | `import * as T from "three";` | split among the new modules · G8 |
@@ -419,8 +419,8 @@ Output of `node tools/studio/main-inventory.mjs --at a1ef1d3 --statements` on `9
 | 618–623 | 6 | 11 | `$("panel").addEventListener("click", (e) => {` | fight/runtime.ts · G8.6 |
 | 624–626 | 3 | 12 | `function distance() {` | fight/runtime.ts · G8.6 |
 | 627–631 | 5 | 12 | `function aim() {` | fight/runtime.ts · G8.6 |
-| 632–645 | 14 | 12 | `function begin(name: Pose, scale = 1) {` | fight/rin.ts · G8.5 |
-| 646–651 | 6 | 12 | `function close(name: Pose, stop: number, most: number) {` | fight/rin.ts · G8.5 |
+| 632–645 | 14 | 12 | `function begin(name: Pose, scale = 1) {` | fight module of the removed hero · G8.5 |
+| 646–651 | 6 | 12 | `function close(name: Pose, stop: number, most: number) {` | fight module of the removed hero · G8.5 |
 | 652–653 | 2 | 12 | `const camRight = new V(),` | fight/runtime.ts · G8.6 |
 | 654–661 | 8 | 12 | `function jolt(weight: number, sx = 0, sy = -1) {` | src/core/camera-rig.ts · G7.2 |
 | 662–669 | 8 | 12 | `function screen(dir: T.Vector3, out: { x: number; y: number }) {` | fight/runtime.ts · G8.6 |
@@ -433,14 +433,14 @@ Output of `node tools/studio/main-inventory.mjs --at a1ef1d3 --statements` on `9
 | 700–706 | 7 | 12 | `function flush(real: number) {` | fight/runtime.ts · G8.6 |
 | 707–707 | 1 | 12 | `bind((k) => press(k));` | fight/runtime.ts · G8.6 |
 | 708–711 | 4 | 12 | `function nextAttack() {` | fight/runtime.ts · G8.6 |
-| 712–760 | 49 | 13 | `function fire(event: ClipEvent) {` | fight/rin.ts · G8.5 |
-| 761–778 | 18 | 13 | `function recallTick() {` | fight/rin.ts · G8.5 |
-| 779–787 | 9 | 13 | `const damage: Partial<Record<Pose, [damage: number, guard: number, range: number, hitStop:` | fight/rin.ts · G8.5 |
-| 788–790 | 3 | 13 | `function jump() {` | fight/rin.ts · G8.5 |
-| 791–791 | 1 | 13 | `const VIOLET="#7a3cff";` | fight/rin.ts · G8.5 |
-| 792–870 | 79 | 13 | `function summon(dt: number) {` | fight/rin.ts · G8.5 |
+| 712–760 | 49 | 13 | `function fire(event: ClipEvent) {` | fight module of the removed hero · G8.5 |
+| 761–778 | 18 | 13 | `function recallTick() {` | fight module of the removed hero · G8.5 |
+| 779–787 | 9 | 13 | `const damage: Partial<Record<Pose, [damage: number, guard: number, range: number, hitStop:` | fight module of the removed hero · G8.5 |
+| 788–790 | 3 | 13 | `function jump() {` | fight module of the removed hero · G8.5 |
+| 791–791 | 1 | 13 | `const VIOLET="#7a3cff";` | fight module of the removed hero · G8.5 |
+| 792–870 | 79 | 13 | `function summon(dt: number) {` | fight module of the removed hero · G8.5 |
 | 871–871 | 1 | 13 | `const { ability, melee, attempt } = skills({ S, warning, distance, aim, begin, close, fx, ` | fight/runtime.ts · G8.6 |
-| 872–987 | 116 | 13 | `function step(dt: number) {` | fight/rin.ts · G8.5 |
+| 872–987 | 116 | 13 | `function step(dt: number) {` | fight module of the removed hero · G8.5 |
 | 988–991 | 4 | 14 | `const uncaptured = () => studioPage && !control.captured;` | fight/input.ts · G8.3 |
 | 992–995 | 4 | 14 | `control.on(() => {` | fight/input.ts · G8.3 |
 | 996–1026 | 31 | 14 | `window.addEventListener("keydown", (e) => {` | fight/input.ts · G8.3 |

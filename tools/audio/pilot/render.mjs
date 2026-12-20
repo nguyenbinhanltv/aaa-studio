@@ -8,12 +8,9 @@ import assert from 'node:assert/strict'
 const root = 'work/sfx-pilot/render/'+(process.argv.includes('--library')?'library/':'')
 const baseline = '9f58e6b'
 execFileSync('git', ['diff', '--exit-code', '--quiet', baseline, '--', 'src/audio', 'src/studio/hiyuki-katana', 'src/studio/hiyuki-twin/unity.mp3'])
-const light = 'rin_slash_light', heavy = 'rin_slash_heavy', note = 'qing_guqin_pluck_single'
+// The other hero's two slash slots went on 2026-12-20 (R0): her two scenes with them; Xiao's slash stands in.
+const light = 'qing_aero_slash', heavy = 'qing_aero_slash', note = 'qing_guqin_pluck_single'
 const scenes = [
-  ['rin','Rin','Xích Kiếm','Hai nhát nhẹ rồi hãm nhát nặng',3,
-    [[0,light,1.04],[.55,light,1.04],[1.16,heavy,.97]]],
-  ['rinFight','Rin','Liên kích','Đổi hướng, chạm đích và báo né',3,
-    [[0,light],[.112,'hit_light',1.04,.92],[.43,'boss_telegraph_dodge',1,.92],[.65,heavy,.97],[.83,'hit_heavy',1,.96],[1.28,light]]],
   ['qin','Xiao','Cổ cầm','Nghe đầu ngón tay ở bốn cao độ',3.6,
     [1,1.125,1.5,1.6875].map((r,i)=>[i*.53,note,r,.8])],
   ['sword','Xiao','Kiếm bay','Dây đàn dưới tiếng kiếm và gió',3.6,
@@ -66,10 +63,7 @@ try {
     function change(id,v,version) {
       const copy = bank.slice()
       const free = version==='free'
-      if (id.startsWith('sfx_rin_slash')) {
-        if (free) swap(copy,'buckle',new Float32Array(),0)
-        else swap(copy,'buckle',takes['R1'+version],1.05)
-      } else if (id==='sfx_hit_heavy') {
+      if (id==='sfx_hit_heavy') {
         // Clear competing tap in both edits, retain edge and cloth.
         swap(copy,'tap'+(3-v),sample('tap'+(3-v)),.52)
         if (!free) swap(copy,'punch'+v,takes['P1'+version],1)
@@ -102,7 +96,7 @@ try {
       try {engine.prepare()} finally {window.AudioContext=Audio}
       engine.live=true
       const trace=[]
-      const match={Rin:'sfx_rin_slash',Xiao:'sfx_qing_guqin_pluck_single','Phòng tập':'sfx_hit_heavy'}[group]
+      const match={Xiao:'sfx_qing_guqin_pluck_single','Phòng tập':'sfx_hit_heavy'}[group]
       for(const job of jobs) {
         if (job.kind==='ir') engine.accept(job)
         if (job.kind!=='sfx'||!events.some(e=>'sfx_'+e[1]===job.id)) continue

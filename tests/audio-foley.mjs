@@ -45,7 +45,7 @@ for(const kind of ['success','timeout','missing','corrupt']){
     if(kind==='success')assert(delta/energy>.05,id+' has too little recorded content')
     else assert.equal(delta,0)
   }
-  for(const id of ['sfx_rin_slash_light','sfx_qing_aero_slash','sfx_hit_heavy','sfx_hit_light','sfx_parry_clang']){
+  for(const id of ['sfx_qing_aero_slash','sfx_hit_heavy','sfx_hit_light','sfx_parry_clang']){
     check(synthSfx(id,0),id)
   }
   check(synthExtra('step'),'step')

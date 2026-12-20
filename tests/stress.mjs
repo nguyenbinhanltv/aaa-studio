@@ -17,7 +17,7 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + "?practice");
+  await page.goto(server.resolvedUrls.local[0] + "?practice&teamQA");
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
     delay = (t) => page.waitForTimeout(t);
@@ -54,12 +54,12 @@ try {
     // Liberation as the plunge lands (it cannot interrupt the Forte itself), while
     // the Echo is still slamming.
     await delay(1050 + round * 130);
-    // The Forte's last frames still refuse it, so press until the cut-in starts.
+    // The Forte's last frames still refuse it, so press until it starts.
     let liberation = false;
     for (let i = 0; i < 5 && !liberation; i++) {
       await key("r");
       await delay(320);
-      liberation = (await page.locator("#hud.cinematic").count()) > 0;
+      liberation = await page.evaluate(() => JSON.parse(document.querySelector("canvas").dataset.team || "{}").move === "liberation");
     }
     await delay(3300);
     rounds.push({ liberation });

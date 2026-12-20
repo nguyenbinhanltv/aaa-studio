@@ -15,18 +15,17 @@ import { $ } from "./core/dom";
 import { warmAudio } from "./sound";
 import { foxBoss } from "./foxboss";
 import { audioUi } from "./core/audio-ui";
-import { practiceRoom, type RinLoaded } from "./studio/arenas/legacy-game-arena/fight/runtime";
+import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
 import { itemSlot, startSet } from "./core/items";
 import { warmObject } from "./core/warm";
 async function start() {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
-  // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b: Rin and Suhsin load only when the item the
-  // page opens on needs them (src/core/items.ts); without ?item both do, as before. Studio v2 G9c: the rest loads in the
-  // page when the Studio asks for it, into a slot made here.
+  // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b: Suhsin loads only when the item the page opens
+  // on needs her (src/core/items.ts); without ?item she does, as before. Studio v2 G9c: otherwise she loads in the page
+  // when the Studio asks for her, into a slot made here.
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
   const { set } = startSet(query);
-  const withRin = set.rin;
   // Suhsin's files start downloading now, with the models index.html preloads, when the page's set has her.
   if (set.fox)
     for (const f of ["boss_fox.glb", "boss_fox_colossal.glb"])
@@ -38,9 +37,7 @@ async function start() {
     { scene, canvas, camera, device } = r;
   // Studio v2 G9c: Suhsin's slot, made before the cast so scene.children keeps one order whenever she loads. Her duel
   // form joins the construct's group (it shares its place, facing and visibility), her colossal form the slot.
-  const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox"),
-    // Rin's: her afterimages and swap double when she loads in the page (fight/runtime.ts binds it).
-    rinSlot = itemSlot<RinLoaded>(scene, "rin");
+  const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox");
   foxSlot.bind(
     (group, progress) =>
       foxBoss(scene, cast.enemy, vfx, undefined, { group, progress }).catch((e) => {
@@ -65,10 +62,10 @@ async function start() {
       });
     },
   );
-  const cast = await actors(scene, withRin),
+  const cast = await actors(scene),
     { hero } = cast;
   const expression = expressionClock();
-  const jadeRig = await stringblade(scene, hero, cast.model, cast.blade, cast.fabricGroup, cast.clips, expression);
+  const jadeRig = await stringblade(scene, hero, expression);
   const preWorld = new Set(scene.children);
   const environment = await world(scene, device, hero.position);
   // The Torii arena's own objects.
@@ -80,7 +77,7 @@ async function start() {
   if (set.fox) await foxSlot.start();
   const kit = await impactKit(scene, r.distortion, camera);
   // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
-  const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot, rin: rinSlot }, kit });
+  const room = await practiceRoom({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot }, kit });
   // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
   const studioLights = await room.warm();
   $("loading").remove();

@@ -19,7 +19,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from qingxiao_clips import Q_EASES, analyze_qingxiao_clip, q_ease
 from qingxiao_plant import plant_feet
-from rin_rig import FPS, MC, MC3, Ry, Rz, smooth
+from rig_kit import FPS, MC, MC3, Ry, Rz, smooth
 
 TAU = math.tau
 

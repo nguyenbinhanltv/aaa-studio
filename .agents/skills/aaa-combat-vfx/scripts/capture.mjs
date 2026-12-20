@@ -1,7 +1,7 @@
 // Steps 01 and 19 of references/workflow.md: plays one move in the game twice, effects off and on, and writes both takes
 // indexed by clip frame (video frame n is clip frame n; ticks held by hit-stop are dropped and listed).
 // Usage, from the project root, under the test lock:
-//   bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character rin04 --move E --out work/vfx-ref/rin04/e
+//   bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character <name> --move <move> --out work/vfx-ref/<name>/<move>
 //     [--frames 14,27,66] [--pass both|clean|take] [--take-name take] [--distance 2.2] [--design "x,y,z,tx,ty,tz,fov"] [--no-video]
 //     [--config capture.json] [--port 5263] [--width 1280] [--height 720]
 // Writes clean.mp4, take.mp4, pose-<frame>.png, take-<frame>.png, camera.json and capture.json into --out. --take-name old
@@ -40,7 +40,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   let server, browser, failed = 1;
   try {
     failed = 2;
-    const need = (name) => flag(name) ?? (() => { throw Error("Missing " + name + ". Usage: node capture.mjs --character rin04 --move E --out work/vfx-ref/rin04/e"); })();
+    const need = (name) => flag(name) ?? (() => { throw Error("Missing " + name + ". Usage: node capture.mjs --character <name> --move <move> --out work/vfx-ref/<name>/<move>"); })();
     const here = dirname(fileURLToPath(import.meta.url));
     const config = JSON.parse(readFileSync(flag("--config") ?? join(here, "../assets/capture.json"), "utf8"));
     const who = config[need("--character")];
@@ -88,14 +88,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           for (let i = 0; i < 60; i++) { calm(); q.tick(1 / 60); }
           q.hero.position.set(0, 0, -1.6 + distance); S.heading = q.hero.rotation.y = Math.PI;
           for (let i = 0; i < 20; i++) { calm(); q.tick(1 / 60); }
-          const idle = q.frame().state;
+          const idle = q.frame().clip;
           calm(); put(move.set); q.press(move.press);
           return idle;
         },
         step() {
           calm(); q.device.info.reset(); q.tick(1 / 60);
           const fr = q.frame(), c = q.camera, info = q.device.info.render;
-          const rec = { state: fr.state, f: +(fr.p * (q.clips[fr.state]?.duration ?? 0) * 60).toFixed(2), frames: Math.round((q.clips[fr.state]?.duration ?? 0) * 60), calls: info.calls, tris: info.triangles };
+          const rec = { state: fr.clip, f: +(fr.p * fr.dur * 60).toFixed(2), frames: Math.round(fr.dur * 60), calls: info.calls, tris: info.triangles };
           if (design) {
             const keep = [c.position.clone(), c.quaternion.clone(), c.fov];
             c.position.set(design[0], design[1], design[2]); c.lookAt(design[3], design[4], design[5]); c.fov = design[6]; c.updateProjectionMatrix(); c.updateMatrixWorld();

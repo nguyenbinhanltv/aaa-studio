@@ -6,7 +6,7 @@
 //   - bone markers: the motion lab's sampler (src/studio/motion.ts) also takes up to six bones every drawn frame; each
 //     bone's path is drawn with a cross on every frame of the clip;
 //   - foot-lock markers: the motion lab's rule for a planted foot (footLocks(): within 2.5 cm of its lowest, under
-//     0.3 m/s, as src/rin04/player.ts locks it) drawn as rings on the floor, coloured by how far the foot slid while
+//     0.3 m/s, the old fight's foot-lock rule) drawn as rings on the floor, coloured by how far the foot slid while
 //     planted, and as the "Khóa chân" lane of the dock (src/studio/ui/lanes.ts);
 //   - quick attach: a clip of another item of the book (src/studio/characters/registry.ts) or of a file from this
 //     machine, matched to the subject's bones by track name (PropertyBinding.parseTrackName); refused under 90 % or
@@ -35,7 +35,7 @@ import { toast } from "./toast";
 
 export interface ClipRef {
   id: string;
-  /** The item it belongs to ("rin", "qing"…), or "file" for a file from this machine. */
+  /** The item it belongs to ("qing", "hiyuki"…), or "file" for a file from this machine. */
   item: string;
   name: string;
   /** Its own frame rate; null while the GLB it is read from has not come in. */
@@ -308,7 +308,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       before,
     };
     time = 0;
-    // The game's clock stands still while the Studio's mixer has the bones (the cutscene way).
+    // The game's clock stands still while the Studio's mixer has the bones.
     host.rate(0);
     tl.pick(attached.clip.name);
     drawAttach();

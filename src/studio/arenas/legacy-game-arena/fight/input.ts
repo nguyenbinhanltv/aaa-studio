@@ -18,44 +18,30 @@ export interface InputCtx {
   canvas: HTMLCanvasElement;
   S: FightState;
   rig: ReturnType<typeof cameraRig>;
-  /** The cutscene director's live output: a locked shot ignores the mouse. */
-  cut: { readonly locked: boolean };
-  boss: { readonly won: boolean; skip(): void };
   party: ReturnType<typeof team>;
   /** The frame's move input (Qingxiao's Space reads it). */
   move: T.Vector3;
-  busy(): boolean;
   warning(): boolean;
   press(a: Action): void;
   toggleTest(): void;
   reset(): void;
-  swap(index: number): void;
-  jump(): void;
 }
 
 export interface FightInput {
   attach(): void;
   detach(): void;
-  /** Once a frame: free-look lets the pointer go while a sequence holds the controls. */
+  /** Once a frame: free-look's own frame. */
   frame(): void;
 }
 
 export function fightInput(c: InputCtx): FightInput {
-  const { canvas, S, rig, cut, boss, party, move, busy, warning, press, toggleTest, reset, swap, jump } = c;
-  const squad = party.s;
+  const { canvas, S, rig, party, move, warning, press, toggleTest, reset } = c;
   let look: FreeLook | null = null;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.code === "Tab") e.preventDefault();
     unlock();
     In.keys.add(e.code);
     if (e.repeat) return;
-    if (busy()) {
-      if (e.code === "Space" || e.code === "Escape") {
-        e.preventDefault();
-        boss.skip();
-      }
-      return;
-    }
     if (e.code === "Tab") S.locked = !S.locked;
     if (e.code === "KeyV") {
       In.walking = !In.walking;
@@ -64,13 +50,14 @@ export function fightInput(c: InputCtx): FightInput {
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
-    // Practice attacks and reset. The cutscenes are Studio items (G3).
+    // Practice attacks and reset.
     if (e.code === "KeyT") toggleTest();
     if (e.code === "KeyX") reset();
-    if(e.code==='Digit1')swap(0)
-    if (e.code === "Digit2" && !e.shiftKey) swap(1);
-    if(e.code==='Space'&&squad.active===1&&!busy()&&!boss.won){e.preventDefault();party.input('Space',false,move,false,S.locked)}
-    if(e.code==="Space"&&squad.active===0){e.preventDefault();jump()}
+    // Space: she jumps, or plunges from flight.
+    if (e.code === "Space") {
+      e.preventDefault();
+      party.input("Space", false, move, false, S.locked);
+    }
     if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   };
@@ -93,7 +80,7 @@ export function fightInput(c: InputCtx): FightInput {
     if (e.button === 0) {
       In.held = true;
       In.hold = 0;
-      In.delayed = (squad.active===1?party.ready():S.charge===100) && !warning();
+      In.delayed = party.ready() && !warning();
       if (!In.delayed) press("attack");
     }
   };
@@ -106,7 +93,7 @@ export function fightInput(c: InputCtx): FightInput {
   };
   const onMove = (e: PointerEvent) => {
     if (look!.active) return; // free-look
-    if ((!In.dragging && !e.altKey) || S.locked || cut.locked) return;
+    if ((!In.dragging && !e.altKey) || S.locked) return;
     rig.yaw -= e.movementX * 0.005;
     rig.pitch = clamp(rig.pitch + e.movementY * 0.004, -0.04, 0.96);
   };
@@ -121,9 +108,9 @@ export function fightInput(c: InputCtx): FightInput {
     // free-look: Alt locks the pointer; the mouse then turns the camera.
     look = freeLook({
       canvas,
-      blocked: () => busy() || boss.won,
+      blocked: () => false,
       look(dx, dy) {
-        if (S.locked || cut.locked) return;
+        if (S.locked) return;
         rig.yaw -= dx * 0.005;
         rig.pitch = clamp(rig.pitch + dy * 0.004, -0.04, 0.96);
       },

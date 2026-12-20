@@ -6,7 +6,7 @@ Use this for character acting, after the rig passes the range-of-motion gate. Fo
 
 Write 4–6 rules that make this character recognizable before keying any clip.
 
-- Which part moves first, and by how long. Rin's eyes lead, her head follows after 0.08 s, and her mouth after 0.2 s.
+- Which part moves first, and by how long. For example: the eyes lead, the head follows after 0.08 s, and the mouth after 0.2 s.
 - The resting lid opening, and when it may change.
 - Which side of the face or body reveals and which hides.
 - What is never shown, such as teeth, and the single exception.
@@ -17,7 +17,7 @@ Add 2–3 signature gestures that depend on this design's own parts, such as a c
 ## Plan the clips
 
 1. For each clip, list an ID, length, loop flag, four timed beats, its use in the game, and any external object such as a seat.
-2. Pose the real rig first. Check reach, clipping, and whether the camera can see the idea. Rin's collar hides her mouth only from 20–35° to her right.
+2. Pose the real rig first. Check reach, clipping, and whether the camera can see the idea. A high collar, for example, may hide the mouth only from 20–35° to one side.
 3. If concept boards are wanted, use those pose renders as construction guides. Keep sides, accessories, and camera fixed across panels.
 4. Get the list approved before building.
 
@@ -43,7 +43,7 @@ Use [secondary motion and continuity](continuity.md) for diagnosis. When reusing
 
 ## Check
 
-- **Jump test.** For every secondary bone tip, take the length of the second difference of position over three consecutive frames at 60 fps. List the worst frame per clip and look at it. Foot and loop checks do not catch this fault. Rin's first locomotion set had nearly perfect feet and jumps of up to 562 mm.
+- **Jump test.** For every secondary bone tip, take the length of the second difference of position over three consecutive frames at 60 fps. List the worst frame per clip and look at it. Foot and loop checks do not catch this fault. An earlier character's first locomotion set had nearly perfect feet and jumps of up to 562 mm.
 - Measure foot slide after adding travel, floor depth of hems, hands against face and torso, cloth against legs, and forearm twist. Rank frames by these numbers, then review them by eye. Vertex counts depend on mesh density.
 - Check every LOD. Dense meshes can show contacts that light ones miss.
 - Compare the first and last frames of loops and one-shots, then play real transitions.

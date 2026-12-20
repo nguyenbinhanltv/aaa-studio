@@ -1,7 +1,7 @@
-// Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, Thực, cooldowns, the target's mark
-// and the lock) and src/roster.ts (the party's cards and Qingxiao's gauges), with their code unchanged. Loading the
-// module touches nothing on the page: hud() builds the ability row and the cards with the Studio kit's h() when the
-// fight calls it, and returns the two calls the fight's frame makes, draw() and roster().
+// Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, cooldowns, the target's mark and the
+// lock) and src/roster.ts (Qingxiao's gauges; its fighter cards went with the quick swap on 2026-12-20, R0). Loading
+// the module touches nothing on the page: hud() builds the ability row with the Studio kit's h() when the fight calls
+// it, and returns the two calls the fight's frame makes, draw() and roster().
 import * as T from "three";
 import { playSlot } from "../../../../sound";
 import { $, note } from "../../../../core/dom";
@@ -20,18 +20,12 @@ const icons = [
   "M24 3L28 17L41 8L33 21L45 24L32 28L38 40L27 32L24 45L20 32L9 40L15 27L3 24L16 20L9 8L21 17ZM24 16L28 24L24 32L20 24Z",
   "M23 3Q8 19 22 25Q16 18 34 6Q29 15 38 22Q44 32 30 42Q36 30 25 27Q30 34 16 42Q19 35 10 28Q2 17 15 10L12 22Q14 11 23 3ZM24 18L29 24L24 30L19 24Z",
 ];
-// Rin 0, Qingxiao 1
-const NAMES = ["Rin", "Qingxiao"];
-
-/**
- * The HUD of the fight. `photos[i]` is fighter i's portrait, or null when that fighter is not on stage (the Studio
- * opened on Qingxiao alone); `swap` changes fighter (a card's click), `press` is a skill button's click.
- */
-export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap: (i: number) => void, press: (key: Key) => void) {
+/** The HUD of the fight. `press` is a skill button's click. */
+export function hud(t: ReturnType<typeof team>, press: (key: Key) => void) {
   // ---- src/ui.ts ----
   const keys = Object.keys(cooldowns) as Key[];
   const buttons = keys.map((key, i) => {
-    const el = h("button", { class: "skill", title: ["Dodge", "Echo", "Eclipse Ring", "Eclipse Strike", "Blood Eclipse"][i] });
+    const el = h("button", { class: "skill", title: ["Dodge", "Echo", "Severing Note", "Ephemeral Transcendence", "Thiên Sương Vạn Kiếm"][i] });
     el.innerHTML = svg(icons[i]) + "<i></i><kbd>" + key + "</kbd>";
     $("abilities").append(el);
     return { key, el, mask: el.querySelector("i")!, prev: "", ready: false };
@@ -41,10 +35,10 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
   let shown = "";
   // Advance both fills on the HUD clock. The delayed layer remains on the same
   // compositor surface when the first hit lands or a gauge refills.
-  const gauges = ["life", "vib", "hpFill", "chargeFill"].map((id, i) => {
+  const gauges = ["life", "vib", "hpFill"].map((id) => {
     const fill = $(id),
-      trail = i < 3 ? h("b", { class: "drain" }) : null;
-    if (trail) fill.before(trail);
+      trail = h("b", { class: "drain" });
+    fill.before(trail);
     return { fill, trail, value: -1, back: 1, delay: 0 };
   });
   function bar(i: number, percent: number, dt: number) {
@@ -113,8 +107,6 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
     bar(0, life / 100000, dt);
     bar(1, vib / 100, dt);
     bar(2, hp / 12000, dt);
-    bar(3, charge / 100, dt);
-    $("forte").classList.toggle("full", charge === 100);
     if (oldHP !== hp) {
       oldHP = hp;
       $("health").textContent = hp.toLocaleString("en-US") + " / 12,000";
@@ -141,21 +133,7 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
 
   // ---- src/roster.ts ----
   const s = t.s;
-  // One fighter has no one to swap with: the card keeps the portrait and the health, without the key and the Concerto ring.
-  const many = photos.filter(Boolean).length > 1;
-  const cards = photos.flatMap((photo, i) => {
-    if (!photo) return [];
-    const el = h(
-      "button",
-      { class: "member", data: { who: i } },
-      h("div", null, h("strong", null, NAMES[i]), h("em"), h("span", null, h("b"))),
-      h("figure", null, h("img", { src: photo, alt: "" }), h("i")),
-      many && h("kbd", null, i + 1),
-    );
-    el.onclick = () => swap(i);
-    $("roster").append(el);
-    return [{ i, el, fill: el.querySelector("b")!, badge: el.querySelector("em")!, cd: el.querySelector("i")!, ring: el.querySelector("figure")! }];
-  });
+  $("fighter").textContent = "Qingxiao";
   const bars = $("twin").querySelectorAll("i");
   const set = (el: Element, text: string) => {
     if (el.textContent !== text) el.textContent = text;
@@ -172,25 +150,13 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
     else if (k === "transform") e.style.transform = v;
     else e.style.setProperty(k, v);
   };
-  let current = -1;
-  const skill = $("abilities").querySelectorAll("button");
   function roster() {
-    const q = s.active === 1;
-    if (current !== s.active) {
-      $("hearts").hidden = !q;
-      $("forte").hidden = q;
-      current = s.active;
-      set($("fighter"), NAMES[s.active] ?? "");
-      skill[2].title = q ? "Severing Note" : "Eclipse Ring";
-      skill[3].title = q ? "Ephemeral Transcendence" : "Eclipse Strike";
-      skill[4].title = q ? "Thiên Sương Vạn Kiếm" : "Blood Eclipse";
-    }
     const status = [];
     if (s.aura > 0) status.push("Aero Aura " + Math.ceil(s.aura) + "s");
     if (s.clarity > 0) status.push("Heaven's Clarity " + Math.ceil(s.clarity) + "s");
     if (s.erosion) status.push("Erosion ×" + s.erosion);
     set($("teamAura"), status.join("  ·  "));
-    if (q) {
+    {
       set($("qin"), "Qin Heart  " + s.heart);
       set($("cadence"), s.cadence + "  Sword Cadence");
       set($("stance"), s.trans ? (s.steps >= 4 ? "Heaven’s Reckoning  ·  F" : "Transcendence   " + s.steps + " / 4") : s.form + "  ·  " + (s.flight ? "Sword Flight" : t.ascendant ? "Ascendant" : "Formless Heart Sword"));
@@ -203,73 +169,17 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
       put(bars[0], "transform", "scaleX(" + s.heart / 100 + ")");
       put(bars[1], "transform", "scaleX(" + s.cadence / 100 + ")");
     }
-    for (const c of cards) {
-      const i = c.i,
-        m = t.members[i];
-      c.el.classList.toggle("active", s.active === i);
-      c.el.classList.toggle("full", many && m.concerto === 100);
-      put(c.ring, "--concerto", (many ? m.concerto : 0) + "%"); // cleanup-r1: cards
-      put(c.el, "title", NAMES[i] + " · " + m.hp + " HP" + (many ? " · " + m.concerto + " Concerto" : ""));
-      set(c.badge, i === 1 ? (s.trans ? "Transcendence" : "Normal") : "Eclipse");
-      set(c.cd, s.active !== i && s.swap > 0 ? s.swap.toFixed(1) : "");
-      put(c.fill, "transform", "scaleX(" + m.hp / 12000 + ")"); // cleanup-r1: hp bar
-    }
   }
   return { draw, roster };
 }
 
 /**
- * The HUD's part of the camera's frame, out of view() (src/main.ts) unchanged: the 2.39:1 letterbox, the HUD fading out
- * while a sequence or the victory card holds the screen, and `canvas.dataset.scene` / `won` for tests and tools.
- * fightView() (src/core/camera-rig.ts) calls it where these lines stood.
+ * The HUD's part of the camera's frame, out of view() (src/main.ts): `#hud.defeated` while the target is down.
+ * fightView() (src/core/camera-rig.ts) calls it once a frame. The letterbox and the HUD's fade under a sequence went
+ * with the boss cutscenes on 2026-12-20 (R0).
  */
-export function letterbox(c: {
-  canvas: HTMLCanvasElement;
-  camera: T.PerspectiveCamera;
-  cut: { readonly bars: number; readonly skippable: boolean };
-  boss: { readonly won: boolean; current(): string };
-  S: { readonly life: number };
-  busy(): boolean;
-}) {
-  const { canvas, camera, cut, boss, S, busy } = c;
-  let barsShown = "",
-    skipShown = false,
-    sceneShown = "",
-    hudHidden = false,
-    revealLeft = 0;
-  const tall = () => camera.aspect < 1;
-  return (dt: number) => {
-    const bars = cut.bars;
-    const hidden = bars > 0.23 || busy() || boss.won;
-    if (cut.skippable !== skipShown)
-      $("bars").classList.toggle("skippable", (skipShown = cut.skippable));
-    // For tests and tools: which sequence is playing, and whether the victory scene has ended.
-    const tag = boss.current() + (boss.won ? "/won" : "");
-    if (tag !== sceneShown) {
-      sceneShown = tag;
-      canvas.dataset.scene = boss.current();
-      canvas.dataset.won = String(boss.won);
-    }
-    if (hidden !== hudHidden) {
-      hudHidden = hidden;
-      $("hud").classList.toggle("cinematic", hidden);
-      // Fade the HUD back in, then drop the class so nothing stays animated.
-      $("hud").classList.toggle("reveal", !hidden);
-      revealLeft = hidden ? 0 : 0.4;
-    } else if (revealLeft > 0 && (revealLeft -= dt) <= 0)
-      $("hud").classList.remove("reveal");
+export function hudChrome(S: { readonly life: number }) {
+  return () => {
     $("hud").classList.toggle("defeated", S.life <= 0);
-    // 2.39:1 letterbox: each bar takes half of what the frame has to lose. Studio v2 L9: a share of the picture's
-    // height, in px (the canvas is the viewport cell, not the window).
-    const view = viewSize();
-    const barsCss =
-      (
-        (bars *
-          (tall() ? 7 : Math.max(4, (1 - view.width / view.height / 2.39) * 50)) *
-          view.height) /
-        100
-      ).toFixed(2) + "px";
-    if (barsCss !== barsShown)
-      $("bars").style.setProperty("--bars", (barsShown = barsCss));
   };
 }
