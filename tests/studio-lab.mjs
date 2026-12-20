@@ -41,7 +41,7 @@ try {
 
   // ---- Loop 2: cost per move ----
   if (want('perf')) {
-    assert(tabs.includes('Lab'), 'no lab drawer: ' + tabs)
+    assert(await page.evaluate(() => window.__studio.ui.has('panel:dock')), 'no dock: ' + tabs)
     report.perf = {}
     for (const id of ['qing']) {
       await choose(id)

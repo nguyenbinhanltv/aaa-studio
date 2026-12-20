@@ -358,7 +358,7 @@ try {
 
   // Keys: Esc closes a floating layer and no docked panel (Studio v2 L4), H and ? open the studio's guide, the game
   // never pauses behind it.
-  await tab('Cảnh'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
+  await tab('panel:scene'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
   await page.evaluate(() => document.activeElement?.blur())
   await key('Escape'); assert(!(await seen(page, '#studio .sh-pop')), 'Esc leaves the floating layer open')
   await key('Escape'); assert(await seen(page, '#studio [data-ui="inspector"] .st-notelist, #studio [data-ui="inspector"] [role="tablist"]'), 'Esc closes a docked panel')
@@ -383,7 +383,7 @@ try {
   // the Phòng tập's browser since W7) comes and goes.
   assert(!(await page.$('#theme')), 'the Bảng màu button is still there')
   const mid = (await framed()).mid
-  await tab('Cảnh'); await wait(700)
+  await tab('panel:scene'); await wait(700)
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English or the fight in Cảnh')
