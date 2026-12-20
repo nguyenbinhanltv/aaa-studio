@@ -85,7 +85,7 @@ try {
   report.main = { cell, ...main }
 
   // The workshop's home screen.
-  await page.click('[role=treeitem][data-item="t:charakuru"]')
+  await page.click('#studio [data-ui="ws:charakuru"]') // W3: the workspace on the rail is the workshop
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
   const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
   await onb.waitFor({ timeout: 20000 })
