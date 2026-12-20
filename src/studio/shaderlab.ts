@@ -316,9 +316,11 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     pick.disabled = !entries.length;
     if (entries.some((e) => e.key === was)) pick.value = was;
     else {
-      // Open on the first one an effect's life can be scrubbed on.
-      const scrub = entries.find((e) => "uProgress" in e.material.uniforms);
-      if (scrub) pick.value = scrub.key;
+      // Open on the first one an effect's life can be scrubbed on, among those that show (Studio v3 W6: a pooled
+      // material of a fighter not on stage is not the item's own); else the first that shows.
+      const scrub = (on: boolean) => entries.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
+      const first = scrub(true) ?? entries.find((e) => e.visible) ?? scrub(false);
+      if (first) pick.value = first.key;
     }
     drawUniforms();
     presets.replaceChildren();
