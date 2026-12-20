@@ -359,15 +359,21 @@ export async function shell({ open, browser, base, outDir, errors }) {
   await run('notes.close'); await wait(250)
   report.notePicture = { picture: pic, cell: cell.slice(2) }
   assert(Math.abs(pic[0] / pic[1] - cell[2] / cell[3]) < 0.01, `a note's picture is ${pic}, the viewport ${cell.slice(2)}`)
+  // Studio v3 B3: the fight's HUD is in the page only in the Phòng tập; its viewport cell is measured there.
+  const wsBefore = await ev(() => document.documentElement.dataset.studioWs)
+  await ev(() => window.__studio.ui.show('ws:arena')); await wait(300)
+  const arenaCell = (await grid(page)).boxes.viewport
   await ev(() => window.__studio.backdrop('arena')); await wait(700)
   const hud = await ev(() => {
     const b = (s) => { const e = document.querySelector(s); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
     return { hud: b('#hud'), abilities: b('#abilities') }
   })
   await ev(() => window.__studio.backdrop('studio')); await wait(300)
+  await ev((id) => window.__studio.ui.show('ws:' + id), wsBefore); await wait(300)
   report.hud = round(Object.fromEntries(Object.entries(hud).filter(([, v]) => v)))
-  assert(hud.hud && hud.hud.every((v, i) => Math.abs(v - cell[i]) <= 1), `the HUD ${hud.hud} is not laid out in the viewport ${cell}`)
-  assert(hud.abilities && hud.abilities[0] >= cell[0] - 1 && hud.abilities[0] + hud.abilities[2] <= cell[0] + cell[2] + 1 && hud.abilities[1] + hud.abilities[3] <= cell[1] + cell[3] + 1, `the ability bar ${hud.abilities} leaves the viewport ${cell}`)
+  assert(hud.hud && hud.hud.every((v, i) => Math.abs(v - arenaCell[i]) <= 1), `the HUD ${hud.hud} is not laid out in the viewport ${arenaCell}`)
+  assert(hud.abilities && hud.abilities[0] >= arenaCell[0] - 1 && hud.abilities[0] + hud.abilities[2] <= arenaCell[0] + arenaCell[2] + 1 && hud.abilities[1] + hud.abilities[3] <= arenaCell[1] + arenaCell[3] + 1, `the ability bar ${hud.abilities} leaves the viewport ${arenaCell}`)
+  assert(!(await ev(() => document.getElementById('hud'))), 'the HUD stays in the page after the Phòng tập')
 
   // ---- requests ----
   {

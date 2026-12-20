@@ -5,7 +5,10 @@
 // capture script sends) open the same Studio with canvas.dataset.scene empty for 3 s; no page has #controls, #rematch,
 // details#inspector, the game title card's heading or the key footer; no request under /assets/bgm/; #mute is in the
 // top bar outside #hud, shows the muted glyph and one click flips the saved setting;
-// ?qa loads no Studio chunk and keeps the old panel. Studio v2 G9b: none of these pages names an item, so each loads the
+// ?qa loads no Studio chunk and keeps the old panel. Studio v3 B3: on / the page has no #hud or #panel, and in every
+// workspace but the Phòng tập no text that shows (outside the browser, the top bar and Ctrl+K, as tests/studio-sweep.mjs
+// counts it) says Combat Test, Reset Fight, Tacet Construct, Lv. 80, Lv. 90, Qin Heart, Sword Cadence or Victory, with
+// the Cảnh layer open too; the Phòng tập puts #hud in the page and takes it out again. Studio v2 G9b: none of these pages names an item, so each loads the
 // whole set (`__studio.ready` gives fox true; on ?qa, Qingxiao plays one of her clips and Suhsin is there). Since R0
 // (2026-12-20) there are no cutscene items and no second hero.
 import assert from 'node:assert/strict'
@@ -46,6 +49,19 @@ const studioUp = async (page) => {
   await page.waitForFunction(() => window.__studio?.ready && document.getElementById('studio'), null, { timeout: 60000 })
   return page.evaluate(() => window.__studio.ready)
 }
+// Studio v3 B3: the old game's words in text that shows, with the element that holds each (tests/studio-sweep.mjs).
+const LEGACY = ['Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 80', 'Lv. 90', 'Qin Heart', 'Sword Cadence', 'Victory']
+const oldWords = (page) =>
+  page.evaluate((legacy) => {
+    const found = []
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement, flat = n.textContent.replace(/\s+/g, '')
+      if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      for (const w of legacy) if (flat.includes(w.replace(/\s+/g, ''))) found.push(w + ' in ' + (el.closest('[id], [data-ui]')?.id || el.closest('[data-ui]')?.dataset.ui || el.tagName))
+    }
+    return found
+  }, LEGACY)
 const muteState = (page) =>
   page.evaluate(() => {
     const b = document.getElementById('mute')
@@ -82,6 +98,30 @@ try {
     assert.deepEqual(r.bgm, [], url + ' asks for music: ' + r.bgm)
     assert(!r.mute.inHud && r.mute.shown && r.mute.muted, url + ' #mute: ' + JSON.stringify(r.mute))
     if (url === '/') {
+      // Studio v3 B3: no trace of the game outside the Phòng tập.
+      const hud = () => page.evaluate(() => ({ hud: !!document.getElementById('hud'), panel: !!document.getElementById('panel') }))
+      const words = {}
+      const wss = await page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('ws:')).map((id) => id.slice(3)))
+      for (const ws of wss.filter((w) => w !== 'arena')) {
+        await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
+        await page.waitForTimeout(400)
+        const page0 = await hud(), seen0 = await oldWords(page)
+        await page.evaluate(() => window.__studio.ui.show('panel:scene'))
+        await page.waitForTimeout(200)
+        const seen1 = await oldWords(page)
+        await page.evaluate(() => window.__studio.ui.toggle('panel:scene'))
+        words[ws] = { ...page0, words: [...new Set([...seen0, ...seen1])] }
+      }
+      await page.evaluate(() => window.__studio.ui.show('ws:arena'))
+      await page.waitForTimeout(400)
+      const inPractice = await hud()
+      await page.evaluate(() => window.__studio.ui.show('ws:animation'))
+      await page.waitForTimeout(300)
+      const after = await hud()
+      r.oldGame = { workspaces: words, practice: inPractice, after }
+      assert(wss.length === 7 && wss.includes('arena'), 'workspaces: ' + wss)
+      for (const [ws, w] of Object.entries(words)) assert(!w.hud && !w.panel && !w.words.length, `the old game in ${ws}: ` + JSON.stringify(w))
+      assert(inPractice.hud && !inPractice.panel && !after.hud, 'the HUD in and after the Phòng tập: ' + JSON.stringify(r.oldGame))
       await page.click('#mute')
       const flipped = await page.evaluate(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted)
       await page.click('#mute')

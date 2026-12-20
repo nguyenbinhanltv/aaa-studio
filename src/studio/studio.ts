@@ -50,6 +50,8 @@ import "./vrm/vrm.css";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
+import { hudOnPage } from "./arenas/legacy-game-arena/hud/page";
+import { byId } from "../core/dom";
 import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
@@ -440,9 +442,10 @@ export function mount(host: StudioHost) {
   };
   // The subject on stage, as the rig and the comparison read it.
   const onStage = signal("");
+  // Studio v3 B3: the old panel is built in code and out of the page (arenas/legacy-game-arena/hud/page.ts): byId().
   const move = (p: HTMLElement, ids: string[]) => {
     for (const id of ids) {
-      const n = document.getElementById(id);
+      const n = byId(id);
       if (n) p.append(n);
     }
   };
@@ -498,7 +501,7 @@ export function mount(host: StudioHost) {
   move(look, ["mapBloom", "mapQuality"]);
   scene.append(look);
   // Studio v2 L1: "Giảm chớp" (#reduceFlash) is the Studio's too: its row, without the old panel's fold.
-  const flashRow = document.getElementById("reduceFlash")?.parentElement;
+  const flashRow = byId("reduceFlash")?.parentElement;
   if (flashRow) scene.append(flashRow);
   // The game's own controls (Combat Test, Reset, palette, bosses, Fox stages) all
   // need the arena: they live here.
@@ -509,6 +512,10 @@ export function mount(host: StudioHost) {
   scene.append(practiceButton, fight);
   const audio = paneOf("Âm thanh");
   move(audio, ["audioMix"]);
+  // Studio v3 B3: what the Studio did not take of the old panel (Qingxiao's kit, an empty Display fold) goes; the fight's
+  // HUD is in the page only in the Phòng tập, and the fight's buttons above show only there (studio.css).
+  byId("panel")?.remove();
+  effect(() => hudOnPage(sh.ws() === "arena"));
   const notePane = sh.tabs.inspector.pane("Ghi chú");
   // A video of the original beside the stage or over it, on the clip's frame (plan C1).
   const refPane = sh.tabs.inspector.pane("Tham khảo");

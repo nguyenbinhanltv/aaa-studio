@@ -22,6 +22,7 @@ import type { Fight } from "./studio/arenas/legacy-game-arena/fight/runtime";
 import { itemSlot, startSet } from "./core/items";
 import { warmObject } from "./core/warm";
 import { bootScreen } from "./studio/boot-screen";
+import { hudPage, hudWarming } from "./studio/arenas/legacy-game-arena/hud/page";
 type Boot = ReturnType<typeof bootScreen>;
 async function start(boot: Boot) {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
@@ -31,10 +32,15 @@ async function start(boot: Boot) {
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
   const { set } = startSet(query);
-  // Suhsin's files start downloading now, with the models index.html preloads, when the page's set has her.
-  if (set.fox)
-    for (const f of ["boss_fox.glb", "boss_fox_colossal.glb"])
-      document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/boss_fox/" + f, as: "fetch", crossOrigin: "anonymous" }));
+  // Every start-up model downloads at once (cleanup-load; the actors, the arena and the effects await them in order),
+  // Suhsin's two when the page's set has her. Studio v3 B3: from here, no longer from index.html.
+  const models = ["dummy.glb", "qingxiao/qingxiao.glb", "env/sanctuary.glb", "vfx/vfx_meshes.glb"];
+  if (set.fox) models.push("boss_fox/boss_fox.glb", "boss_fox/boss_fox_colossal.glb");
+  for (const f of models)
+    document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/" + f, as: "fetch", crossOrigin: "anonymous" }));
+  // Studio v3 B3: the fight's HUD and the old panel, built in code before anything wires them; in the page now only on
+  // ?qa (the Studio shows the HUD in the Phòng tập).
+  hudPage(!studioPage);
   // The top bar's #mute, the Audio Mix and "Giảm chớp", before any model loads.
   const audio = audioUi();
   const baking = warmAudio();
@@ -91,9 +97,12 @@ async function start(boot: Boot) {
   // which the Phòng tập and every move run on, joins it now when the page's set has it.
   const room = stageFrame({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot, fight: fightSlot }, kit });
   if (set.fight) await fightSlot.start();
-  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
+  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
+  // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
   boot.step("warm");
+  if (studioPage) hudWarming(true);
   const studioLights = await room.warm();
+  if (studioPage) hudWarming(false);
   if (query.has("qa")) {
     boot.done();
     room.exposeQa();

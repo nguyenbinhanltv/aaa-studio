@@ -203,7 +203,7 @@ export function stageFrame(st: Stage): StageFrame {
   const { preview } = previews({ S, party, echo: () => fightNow()?.echo() });
   // Boss selector (Boss: Tacet Construct / Fox Incarnate). On a Studio page it only brings her in (src/core/items.ts):
   // the Studio picks the boss itself, and starts on the construct.
-  for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
+  for (const el of $("bossPick").querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
       const fox = foxNow();
       if (!fox) return;

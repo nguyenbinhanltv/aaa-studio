@@ -8,7 +8,7 @@
   display: grid;
   grid-template: 40px minmax(0, 1fr) 40px 24px / 64px 232px minmax(0, 1fr) 304px;
   grid-template-areas: "top top top top" "rail side view insp" "rail side trans insp" "status status status status";
-  /* Not fully opaque: the old HUD under it stays composited (see boot-screen.ts), yet shows by less than a level. */
+  /* Not fully opaque: the old HUD under it (?qa) stays composited (see boot-screen.ts), yet shows by less than a level. */
   opacity: 0.996;
   background: var(--st-surface-1);
   color: var(--foreground);
