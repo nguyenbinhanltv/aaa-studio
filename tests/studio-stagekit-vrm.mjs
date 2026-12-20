@@ -110,7 +110,9 @@ try {
     }
     const v = await vrm('vrm-home-' + want)
     const r = (report.vrm[want] = { ...v, main: main[want], apart: apart(v.corners, main[want]) })
-    check(r.apart <= 2, `the VRM workshop (${want}): the corners are ${r.apart} levels from the main scene's ${JSON.stringify(v.corners)} vs ${JSON.stringify(main[want])}`)
+    // 6 levels: since W3 the home screen's canvas is a short strip (about 709x297 against the cell's 766x664), so the floor
+    // corners catch the grid lines at other places and read 3 to 5 levels brighter near black; a lit or tinted floor is 20+.
+    check(r.apart <= 6, `the VRM workshop (${want}): the corners are ${r.apart} levels from the main scene's ${JSON.stringify(v.corners)} vs ${JSON.stringify(main[want])}`)
     say(want, JSON.stringify(r))
   }
   await page.close()
