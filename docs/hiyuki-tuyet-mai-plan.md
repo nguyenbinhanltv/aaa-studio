@@ -1,6 +1,6 @@
 # HIYUKI · Tuyết Mai — kế hoạch sửa rig và nâng cấp kiếm thuật v1
 
-**Chờ duyệt kế hoạch.** Phạm vi là HIYUKI trên sân Studio. “Segment đầu” được hiểu là phần Head tiếp giáp cổ và thân. Mốc khảo sát là `17ec093` ngày 20-12-2026. Chưa đổi model, hoạt ảnh, âm thanh hay hiệu ứng đang phát.
+**Đã duyệt triển khai ngày 20-12-2026.** Phạm vi là HIYUKI trên sân Studio. “Segment đầu” là phần Head tiếp giáp cổ và thân. Kế hoạch bên dưới ghi lại hiện trạng ở `17ec093` và các mục tiêu ban đầu. Xem [hướng dẫn bản Studio](../tools/hiyuki-combat/README.md) để thử bản đã tích hợp, kiểm tra điều kiện dùng mẫu âm thanh và ghi công giọng đọc.
 
 ![Tuyết Mai, sáu màu và nhịp A1](hiyuki-tuyet-mai.svg)
 
@@ -109,7 +109,7 @@ Kiểm đủ [7 bài Twin](../src/studio/hiyuki-twin/index.ts), 67 đoạn con, 
 
 ### Kịch bản giọng thử
 
-Dùng màu giọng hiện tại **VOICEVOX:九州そら**, kiểu 16, tiếng Nhật. Thu cục bộ sau duyệt lời, hai cách diễn cho mỗi câu, một bản lạnh và một bản dồn lực. Giữ câu Iai và sáu câu diễn hiện có. Không tải giọng ngoài. Chưa tạo audio mới.
+Dùng màu giọng hiện tại **VOICEVOX:九州そら**, kiểu 16, tiếng Nhật. Đã tổng hợp trên máy hai cách diễn cho mỗi câu và chọn tám bản WAV cho Studio. Giữ câu Iai và sáu câu diễn hiện có.
 
 | Tình huống | Lời thử | Cách diễn và nhịp |
 |---|---|---|
@@ -129,4 +129,4 @@ Mỗi chuỗi ngắn có tối đa một câu rõ lời. Ưu tiên câu kết n�
 1. **Trước mỗi lượt** lưu bản gốc, hash, camera, chế độ bia, seed và mốc khung. So không VFX / bản hiện tại / bản sửa cùng góc. Tách hai nền, chế độ giảm chớp, góc sau lưng và góc rộng. Khi che màu vẫn phân biệt được trúng, đỡ và gạt qua hình.
 2. **Hiệu năng** thử lịch sự kiện tại 30/60/120 FPS, cả khung bị bỏ qua. Đo riêng FPS thực ở 720p và 1080p cùng máy, DPR, camera. Ghi p95, khung chậm nhất, draw calls, tam giác, hạt và bộ nhớ sau 20 lần phát. Mục tiêu p95 ≤16,67 ms ở 60 FPS, ≤8,33 ms nếu nhắm 120 FPS. Giảm hạt và quầng trước khi giảm độ rõ của lưỡi.
 3. **Hồi quy** dùng `npx tsc --noEmit`, các bài `tests/hiyuki-combat.mjs`, `hiyuki-twin.mjs`, `hiyuki-r1.mjs`, `hiyuki-performance.mjs`, `hiyuki-kohaku.mjs` trong cùng thư mục. Bổ sung kiểm ngón, cổ, khớp vệt, số lần phát âm và đồng bộ khi lặp, dừng, tua, đổi tốc độ. Chạy headless tắt tiếng qua khóa test, đóng tab và server khi xong.
-4. **Mốc duyệt** v1 chỉ mở lượt kiểm A1. Từng bản sửa rig, từng clip và hiệu ứng gửi bản so trước/sau riêng theo hai skill. Đề xuất tiếp theo sau khi hình sạch là A1 đủ bốn chế độ bia, rồi D1/C1, H1, các nhóm còn lại và Iai trước khi mở rộng sang Twin và R1. Tách duyệt nghe khỏi duyệt hình. Chỉ tích hợp phần đã chốt, mỗi thay đổi một commit. Không build `dist/`.
+4. **Mốc duyệt** Chủ dự án đã duyệt kế hoạch và giao tự triển khai, tự sửa lỗi cho toàn bộ phạm vi trên. Giữ bản so trước/sau và mẫu nghe riêng trong `work/hiyuki-deepdive-v1/` trên máy thực hiện. Mỗi thay đổi một commit. Không build `dist/`.
