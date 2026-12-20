@@ -26,7 +26,7 @@ Use the user's explicit approvals for the relevant design revision. The existenc
 
 ## Starting thresholds
 
-These starting points come from Rin Golden Eclipse and the Xiao texture tests. Use the current brief for acceptance. Record what was measured and compare equivalent cameras and resolutions.
+These starting points come from an earlier character's texture work and the Xiao texture tests. Use the current brief for acceptance. Record what was measured and compare equivalent cameras and resolutions.
 
 | Measure | Target |
 | --- | --- |

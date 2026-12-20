@@ -7,7 +7,7 @@ cancel points are the ones the game already used for the mocap versions, so
 nothing on the game side moves.
 """
 from qingxiao_clips import DRAWN, FLIGHT_STANCE, QClip, pose_from
-from rin_rig import K
+from rig_kit import K
 
 LAG = dict(chest=0.024, armR=0.036, sword=0.052, armL=0.042, head=0.032)
 LAG_IDLE = dict(chest=0.14, head=0.24, armR=0.28, sword=0.38, armL=0.34)

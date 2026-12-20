@@ -8,7 +8,6 @@ Mở `work/sfx-pilot/library.html` để so hai cột dưới đây. Chọn cặ
 
 | Lớp | Thư viện 1 | Thư viện 2 |
 |---|---|---|
-| Rin · [Chain](https://elevenlabs.io/sound-effects/chain) | Mắt xích chạm nhau | Kéo xích nặng |
 | Xiao · [Strings](https://elevenlabs.io/sound-effects/strings) | Đầu nốt đàn hạc | Đầu nốt cello gảy |
 | Va nặng · [Punch](https://elevenlabs.io/sound-effects/punch) | Bao đấm | Đích đấm đệm |
 | HIYUKI · [Ice](https://elevenlabs.io/sound-effects/ice) | Mảng băng nứt mạnh | Khối băng vỡ giòn, vụn nhẹ |
@@ -29,7 +28,6 @@ Tên tiếng Anh là từ khóa hoặc nhãn để tìm lại trên từng trang
 
 | Ưu tiên | Nguồn có sẵn trên ElevenLabs | Lớp cần vượt qua | Cách chọn và thử |
 |---|---|---|---|
-| 1 · Rin | [Chain](https://elevenlabs.io/sound-effects/chain) · Clinking metal chain links, Dragging heavy chain pull | `buckle` và R1 | Cắt 60–130 ms siết hoặc chạm mắt xích. Giữ gió và phần hồi của code. Nghe nhẹ, nặng và đổi hướng. Loại tiếng xe đạp, bánh răng hoặc kéo lê nền quá rõ. |
 | 1 · Phòng tập | [Punch](https://elevenlabs.io/sound-effects/punch) · Fist striking punching bag, Powerful punching pad strike | `punch0–3`, sau đó `tap0–3` và P1 | Lấy thân đích đặc, khô. Thử một cú nhẹ và hai cú nặng ở cùng mức, rồi sau đỡ phá thế. Cần còn lực ở loa nhỏ. |
 | 1 · HIYUKI | [Ice](https://elevenlabs.io/sound-effects/ice) · Realistic ice freezing crackle, Ice crystal impact burst | `ice0–4` và H1 | Tách rạn mảnh, mảng tách và vụn. Thử Iai f88 và Hồng Tinh f212 trước. Kiểm nhát giữa không che nhát kết. Loại tiếng ly và viên đá trong nước. |
 | 1 · Xiao | [Strings](https://elevenlabs.io/sound-effects/strings) · Delicate harp string pluck, Deep cello string pluck | Lớp ma sát đầu dây X1 | Chỉ lấy 15–45 ms đầu, tránh giữ nốt nhạc của nhạc cụ khác. Giữ dây đàn tổng hợp của Xiao. So bốn cao độ rồi nghe khi có kiếm bay. Đây là lớp bổ sung, kho cũ chưa có mẫu cổ cầm. |

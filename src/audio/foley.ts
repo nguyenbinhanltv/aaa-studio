@@ -1,4 +1,4 @@
-import { ar, at, band, bell, dec, grainModes, kr, makeRng, modal, panSweep, thump, type Ch, type Gen } from './dsp'
+import { ar, at, band, bell, dec, kr, makeRng, modal, panSweep, thump, type Ch, type Gen } from './dsp'
 
 // Hz, inverse decay time, coupling. Frequencies belong to the object, not to the strike.
 const surfaces = {
@@ -45,11 +45,6 @@ export function bladeAir(seed: number, ch: Ch, peak: number, top: number, dir: n
     const e = env(t)
     return e * pan(t) * (.48 * root(t) + .7 * edge(t) + .45 * e * tip(t))
   }
-}
-
-export function chain(seed: number, ch: Ch, recoil: number): Gen {
-  return modal(grainModes({ seed, count: 9, t0: recoil, t1: recoil + .074,
-    hz: [1360, 6750], decay: [47, 105], amp: [.065, .17], spread: .35 }), ch)
 }
 
 export function footstep(seed: number, ch: Ch, kind: 'step' | 'skid' | 'land'): Gen {

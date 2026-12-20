@@ -1,9 +1,9 @@
 """Qingxiao's hand-keyed clips, in place of their Tripo-mocap versions.
 
-qingxiao_clips.py holds a keyed clip set written for the same pose solver Rin
-uses (qingxiao.QingxiaoRig.solve); the export had stopped using it. This module
+qingxiao_clips.py holds a keyed clip set written for the shared pose solver
+(rig_kit.py, qingxiao.QingxiaoRig.solve); the export had stopped using it. This module
 puts the clips named in KEYED back, together with the ones written since in
-qingxiao_keyed_clips.py, and puts the attacks on Rin's timing:
+qingxiao_keyed_clips.py, and puts the attacks on the old hero's timing:
 
   - the wind-up is a little longer, the strike itself keeps its speed;
   - the pose a hit lands in is held longer;
@@ -24,7 +24,7 @@ import bpy
 
 import qingxiao_clips as QC
 import qingxiao_keyed_clips as NEW
-from rin_rig import FPS
+from rig_kit import FPS
 
 # Clip: its length in seconds once retimed (None keeps the keyed length).
 KEYED = {

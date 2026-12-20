@@ -11,13 +11,13 @@ Use the [22-step workflow](workflow.md) at every stage, substep and individual c
 
 Check foot slide against the planted interval and secondary discontinuities at 60 fps. Starting diagnostics are 2 mm of foot slip and 50 mm of unintentional secondary jumps. Compare corresponding deformed GLB positions with Blender at matched frames, starting with a 0.01 mm tolerance. Report actual scale, frame, pose, camera, missing checks, playback method and user decision. Preserve source-specific limits.
 
-- **Export rig** — Follow the target rig contract. Rin used a 94-bone limit. Xiao's new rig permits twist bones and has no fixed bone count.
+- **Export rig** — Follow the target rig contract. An earlier character used a 94-bone limit. Xiao's new rig permits twist bones and has no fixed bone count.
 - **Skinning** — Up to four influences per vertex, normalized to a total weight of 1
 - **Facial morphs** — Preserve the approved set and names. For new work budget by required expressions, visemes and independent controls.
 
 ## Rigging and export
 
-- Rin used 55 core bones for body, fingers, and face, 15 hair bones, 18 cloth bones, and 5 accessory bones, for 93 of 94. It left no room for front skirt bones. Before rigging, decide whether each front skirt panel follows the thigh behind it or gets its own chain, and reserve the bones. Count sockets exported as bones. Keep complex control rigs in Blender and recount the actual exported bones.
+- An earlier character used 55 core bones for body, fingers, and face, 15 hair bones, 18 cloth bones, and 5 accessory bones, for 93 of 94. It left no room for front skirt bones. Before rigging, decide whether each front skirt panel follows the thigh behind it or gets its own chain, and reserve the bones. Count sockets exported as bones. Keep complex control rigs in Blender and recount the actual exported bones.
 - Name secondary bones with `dtl_o_*`, such as `dtl_o_hair_back_01`, `dtl_o_skirt_front_01`, `dtl_o_cape_L_01`, and `dtl_o_cape_R_01`. Record root-to-tip order, anchors, rotation limits, stiffness, damping, and capsule collisions. Assign each motion to baking or runtime simulation. Reset on teleport. Test abrupt stops, turns, knee bends, jumps, and wind.
 - Pass the range-of-motion checks above on the first rigged build, before making LODs. Scan weights as well. Hand vertices carry no hip or leg influence, and front cloth follows the thigh. A fault found later must be fixed in every copy.
 - Use meters and Z-up in Blender. Export glTF with Y-up. Record the forward axis and check it in the viewer. Finalize transforms before binding. Bake required constraint results. On reload, check rest pose, orientation, scale, and ground contact.

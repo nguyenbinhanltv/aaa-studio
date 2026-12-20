@@ -1,7 +1,11 @@
 // Print the animation tracks in a glTF binary: node, path, key count, first and
 // last key. Used to check what Blender exported.   node tools/tracks.mjs <file.glb>
 import { readFileSync } from "node:fs";
-const file = readFileSync(process.argv[2] || "public/assets/cinematics.glb");
+if (!process.argv[2]) {
+  console.error("usage: node tools/tracks.mjs <file.glb>");
+  process.exit(1);
+}
+const file = readFileSync(process.argv[2]);
 const jsonLen = file.readUInt32LE(12);
 const gltf = JSON.parse(file.subarray(20, 20 + jsonLen).toString());
 const bin = file.subarray(20 + jsonLen + 8);

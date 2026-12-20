@@ -148,7 +148,7 @@ kbd {
   margin-left: auto;
   font-size: 21px;
 }
-/* The top bar (FPS, #mute, the Studio's guide), outside #hud since Studio v2 G6 so cutscenes never fade it. */
+/* The top bar (FPS, #mute, the Studio's guide), outside #hud since Studio v2 G6 so nothing fading the HUD hides it. */
 aside {
   position: absolute;
   right: 31px;
@@ -195,8 +195,7 @@ aside svg {
   letter-spacing: 0;
 }
 #target div,
-#hp,
-#forte {
+#hp {
   margin: 6px auto 0;
   background: #101523ad;
   padding: 1px;
@@ -250,36 +249,6 @@ i {
     38% 50%,
     0 30%
   );
-}
-#bars:after,
-#bars:before {
-  content: "";
-  position: fixed;
-  left: 0;
-  right: 0;
-  height: var(--bars, 0);
-  background: #080411;
-  pointer-events: none;
-}
-#bars:before {
-  top: 0;
-}
-#bars:after {
-  bottom: 0;
-}
-/* Skip hint, written on the lower bar itself so it needs no layer of its own. */
-#bars.skippable:after {
-  content: "SPACE  ·  SKIP";
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 34px;
-  overflow: hidden;
-  white-space: pre;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  color: #ffffff80;
 }
 /* The old panel's folds (the ?qa page; the Studio moves the Audio Mix into its drawer). */
 :is(#qingKit, #audioMix) {
@@ -369,134 +338,11 @@ i {
   border-color: var(--accent);
   color: var(--accent);
 }
-#hud.cinematic summary {
-  pointer-events: none;
-}
-/* Cutscene overlays. Each is one layer that exists (transparent) all session and
-   only ever animates opacity and transform, like the HUD; `.warm` shows them once
-   behind the loading screen so their first raster is not in the middle of a fight. */
-#title,
-#victory {
-  position: fixed;
-  pointer-events: none;
-  opacity: 0;
-  will-change: opacity, transform;
-  text-shadow: 0 1px 4px #0009;
-}
-#title {
-  left: 8.5vw;
-  bottom: 23vh;
-  padding: 2px 0 4px 20px;
-  border-left: 3px solid #ff3054;
-  transform: translateX(-34px);
-  transition:
-    opacity 0.3s ease-in,
-    transform 0.3s ease-in;
-}
-#title.on,
-#title.warm {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.34s ease-out,
-    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#title small {
-  display: block;
-  font-size: 12px;
-  letter-spacing: 4.5px;
-  text-transform: uppercase;
-}
-#title strong {
-  display: block;
-  margin: 3px 0 2px -2px;
-  font:
-    italic 600 clamp(34px, 4.6vw, 62px) / 1.08 Georgia,
-    serif;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: #fff6e6;
-}
-#title span {
-  font-size: 13px;
-  letter-spacing: 2.2px;
-  color: #ffffffb8;
-}
-#victory {
-  left: 0;
-  right: 0;
-  top: 56%;
-  padding: 22px 0 24px;
-  text-align: center;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #0a0f1cb8 24% 76%,
-    transparent
-  );
-  border-image: linear-gradient(
-      90deg,
-      transparent,
-      #f9da9aa8 30% 70%,
-      transparent
-    )
-    1;
-  border-top: 1px solid;
-  border-bottom: 1px solid;
-  transform: translateY(14px);
-  transition:
-    opacity 0.25s ease-in,
-    transform 0.25s ease-in;
-}
-#victory.on,
-#victory.warm {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.5s ease-out,
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#victory small {
-  display: block;
-  font-size: 11px;
-  letter-spacing: 5px;
-  text-transform: uppercase;
-}
-#victory strong {
-  display: block;
-  margin: 2px 0 0;
-  padding-left: 18px;
-  font:
-    italic 600 clamp(40px, 5.4vw, 72px) / 1.1 Georgia,
-    serif;
-  letter-spacing: 18px;
-  text-transform: uppercase;
-  color: #fff6e6;
-}
-/* Cutscenes fade the HUD out and back in as ONE layer that exists all session.
+/* The HUD is ONE layer that exists all session (the ultimate fades it as one).
    Fading the children instead moves each onto a new layer mid-fight, and the
    first raster there made Skia Graphite compile a pipeline for ~170 ms. */
 #hud {
   will-change: opacity;
-}
-#hud.cinematic {
-  animation: hud-out 0.16s ease-out forwards;
-}
-#hud.cinematic button {
-  pointer-events: none;
-}
-#hud.reveal {
-  animation: hud-in 0.34s ease-out;
-}
-@keyframes hud-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes hud-in {
-  from {
-    opacity: 0;
-  }
 }
 .defeated #lock,
 .defeated #target {
@@ -529,18 +375,6 @@ i {
 }
 #hp i {
   background: linear-gradient(90deg, #69e7b3, #c6ffd8);
-}
-#forte {
-  height: 7px;
-  width: 86%;
-  mask: repeating-linear-gradient(
-    to right,
-    black 0 calc(20% - 3px),
-    transparent calc(20% - 3px) 20%
-  );
-}
-#forte i {
-  background: linear-gradient(90deg, var(--accent), #ffd3e2);
 }
 .caption {
   display: flex;
@@ -734,7 +568,6 @@ h2 {
 #life,
 #vib,
 #hpFill,
-#chargeFill,
 .drain {
   will-change: transform;
 }
@@ -766,9 +599,6 @@ h2 {
     inset 0 0 6px var(--accent);
   border-radius: 50%;
   animation: charge 1.55s infinite alternate ease-in-out;
-}
-#forte.full i {
-  animation: charge 0.88s infinite alternate ease-in-out;
 }
 @keyframes charge {
   from {

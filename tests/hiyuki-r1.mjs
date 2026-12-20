@@ -140,7 +140,7 @@ try {
   await shot('idle')
   await page.evaluate(() => { __studio.tl.pick('Hiyuki_Anh_Liet'); __studio.tl.seek(221/60); __studio.tl.stop(false) })
   await page.waitForTimeout(200)
-  await page.evaluate(() => __studio.choose('rin'))
+  await page.evaluate(() => __studio.choose('qing'))
   await page.waitForTimeout(220)
   assert(await page.evaluate(() => tracks.every(a => a.paused)))
   assert.deepEqual(errors, [])

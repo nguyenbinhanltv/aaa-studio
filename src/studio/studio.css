@@ -7,7 +7,7 @@ html.studio-shell #notice {
 /* On the bare stage the fight's HUD has nothing to say. */
 html.studio-backdrop
   #hud
-  > :is(#target, #lock, #roster, #player, #abilities, #bars, #title, #victory) {
+  > :is(#target, #lock, #player, #abilities) {
   display: none !important;
 }
 #studio {
@@ -628,16 +628,6 @@ html.studio-backdrop
   width: calc(var(--long) * (100% - 16px));
   transform: none;
   background: var(--st-tick-swing);
-}
-
-/* A cutscene shows no fight controls, not even as it hands back to the fight. */
-html[data-studio-item^="s:"] #hud > :is(#target, #lock, #roster, #player, #abilities, #notice) {
-  display: none !important;
-}
-
-/* Space pauses it here; nothing skips. */
-html[data-studio-item^="s:"] #bars:after {
-  content: "" !important;
 }
 
 /* ---- VFX rows: slow play and loop ---- */

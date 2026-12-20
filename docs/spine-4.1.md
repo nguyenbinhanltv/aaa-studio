@@ -6,14 +6,14 @@ Trang này chỉ để đối chiếu khi bàn về rig và hoạt ảnh bằng 
 
 | Spine 4.1 | GLB và three.js trong dự án | Ghi chú |
 |---|---|---|
-| Skeleton (cây bone, gốc `root`) | một `skin` của glTF: danh sách joint (node) và inverse bind matrix; ở three.js là `Skeleton` của một `SkinnedMesh` | Rin04 183 joint (gốc `Root`), xích kiếm W04 84 joint là skeleton thứ hai; Qingxiao 160 (`Root`); HIYUKI 138 (`root`). Số xương ghi trong `tools/studio/budgets.json`. |
+| Skeleton (cây bone, gốc `root`) | một `skin` của glTF: danh sách joint (node) và inverse bind matrix; ở three.js là `Skeleton` của một `SkinnedMesh` | Qingxiao 160 (`Root`); HIYUKI 138 (`root`). Số xương ghi trong `tools/studio/budgets.json`. |
 | Bone: x, y, rotation, scaleX/Y, shearX/Y, chế độ thừa kế | node với translation, rotation (quaternion), scale | glTF không có shear và không có chế độ thừa kế: bone Spine có shear hay "không thừa kế xoay" phải nướng thành khóa trên node. Spine là 2D (một góc xoay), GLB là 3D. |
 | Slot (thứ tự vẽ, màu, màu tối) | một primitive của mesh; thứ tự vẽ là `renderOrder` của three.js, màu là vật liệu | Đổi thứ tự vẽ theo thời gian (draw order timeline) không có trong glTF. |
 | Skin (bộ attachment đổi được) | không có tương ứng trực tiếp; dự án bật tắt mesh theo tên, hoặc dùng mesh riêng | Có thể dùng KHR_materials_variants cho đổi vật liệu; dự án chưa dùng. |
 | Region attachment (một ảnh chữ nhật) | một quad có texture | |
 | Mesh attachment có trọng số | primitive skinned: `JOINTS_0` và `WEIGHTS_0` (4 xương một đỉnh mỗi bộ, thêm bộ `_1` nếu cần) | Spine cho nhiều xương một đỉnh hơn; khi đổi sang GLB phải cắt còn 4 (hoặc 8) và chuẩn hóa lại. Chế độ **Trọng số** và **Xương chi phối** của tab Rig cho xem kết quả. |
-| Deform timeline (dời đỉnh của mesh) | morph target (blendshape) và kênh `weights` của clip | Mặt Qingxiao có 25 blendshape (Blink, Look…, A I U E O), Rin04 36, HIYUKI 26 (EA_…). Tab Rig gom chúng thành Mắt, Miệng, Mày, Khác. |
-| Point attachment | một bone gắn (socket) | Ví dụ `Socket_Weapon_Tip` của Rin, `weapon_socket` của Qingxiao, `katana_grip.R` của HIYUKI; nút **Điểm gắn** của tab Rig vẽ trục ở đó. |
+| Deform timeline (dời đỉnh của mesh) | morph target (blendshape) và kênh `weights` của clip | Mặt Qingxiao có 25 blendshape (Blink, Look…, A I U E O), HIYUKI 26 (EA_…). Tab Rig gom chúng thành Mắt, Miệng, Mày, Khác. |
+| Point attachment | một bone gắn (socket) | Ví dụ `weapon_socket` của Qingxiao, `katana_grip.R` của HIYUKI; nút **Điểm gắn** của tab Rig vẽ trục ở đó. |
 | Bounding box, path, clipping attachment | không có trong glTF | Va chạm và đường đi của chiêu nằm trong mã của game. |
 | IK, transform, path constraint | không có trong glTF; nướng thành khóa lúc xuất | Dự án nướng trong Blender (`docs/animation.md`). |
 | Animation: timeline rotate, translate, scale, shear, attachment, color, deform, draw order | clip glTF: kênh translation, rotation, scale, weights | Shear, attachment, color và draw order không có kênh glTF. Spine 4.1 chưa có physics constraint (có từ 4.2). |

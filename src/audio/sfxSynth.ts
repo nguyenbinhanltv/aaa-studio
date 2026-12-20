@@ -8,7 +8,7 @@ import { mixFoley, type Bank } from './recordings'
 // the blade; the guqin is a plucked-string loop through a wooden soundboard.
 //
 // Pure functions of (slot, variant): see dsp.ts for where this runs.
-import { bladeAir, chain, contact, footstep } from './foley'
+import { bladeAir, contact, footstep } from './foley'
 import {
   COMBAT_AUDIO_SLOTS,
   type SfxSlot,
@@ -83,10 +83,6 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_stagger_break: -9.5,
   sfx_player_hurt: -10,
   sfx_quick_swap_burst: -12.3,
-  sfx_rin_slash_light: -14.3,
-  sfx_rin_slash_heavy: -10.8,
-  sfx_eclipse_rush: -11.5,
-  sfx_eclipse_drop: -9,
   sfx_qing_sheathe_draw: -13.5,
   sfx_qing_guqin_pluck_single: -9,
   sfx_qing_guqin_chord_gliss: -10,
@@ -105,7 +101,6 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_env_grapple_hook: -13,
   sfx_ui_click_confirm: -21,
   sfx_ui_skill_ready: -13.4,
-  sfx_cutscene_whoosh: -11,
   step: -17, stepB: -17, stepC: -17, stepD: -17, land: -14, skid: -18,
   rise: -12,
 }
@@ -422,102 +417,6 @@ const SFX: Record<SfxSlot, Build> = {
       const ring = modal(chime, ch)
       return (t) => rush(t) * pan(t) * 0.5 + pop(t) * 0.42 + ring(t)
     })
-  },
-
-  // ---------------------------------------------------------------- Rin
-  sfx_rin_slash_light: (s, v) => {
-    const dur = [.26, .23, .3][v % 3]
-    return render(dur, ch => {
-      const air = bladeAir(s, ch, dur * .41, [4100, 5100, 3500][v % 3], 1)
-      const links = chain(s, ch, dur * .56)
-      return t => air(t) + links(t) * .64
-    })
-  },
-
-  sfx_rin_slash_heavy: (s, v) => render(.42, ch => {
-    const air = bladeAir(s, ch, .163, v ? 2570 : 3040, 1)
-    const links = chain(s, ch, .23)
-    const weight = at(.095, thump(145, 63, .18, 14, 1.2))
-    return t => air(t) + links(t) + weight(t) * .23
-  }, { drive: .87 }),
-
-  sfx_eclipse_rush: (s, v) => {
-    const top = [6000, 6800][v % 2]
-    return render(0.36, (ch) => {
-      const cs = s + ch * N
-      const e = kr((t) => swell(t / 0.36, 0.68, 2, 3))
-      const zip = band(cs, 1.7, (t) => glide(700, top, t / 0.26))
-      // The rift itself: a rising FM tone that sounds torn rather than sung.
-      const fc = kr((t) => glide(180, 1400, t / 0.26) * (ch ? 1.01 : 0.99))
-      let ph = 0
-      const pop = at(0.25, mul(highNoise(cs + 1, 7000), dec(55)))
-      const sub = thump(95, 45, 0.1, 14)
-      return (t) => {
-        const a = e(t)
-        ph += (TAU * fc(t)) / SR
-        const rift = Math.sin(ph + 3 * a * Math.sin(ph * 2.41))
-        return zip(t) * a * 0.8 + rift * a * 0.22 + pop(t) * 0.4 + sub(t) * 0.28
-      }
-    })
-  },
-
-  sfx_eclipse_drop: (s) => {
-    const modes = [
-      ...grainModes({
-        seed: s,
-        count: 40,
-        t0: 0,
-        t1: 0.42,
-        skew: 1.7,
-        hz: [2300, 9800],
-        decay: [16, 70],
-        amp: [0.04, 0.11],
-      }),
-      ...grainModes({
-        seed: s + 3,
-        count: 18,
-        t0: 0.4,
-        t1: 1.6,
-        hz: [3500, 11000],
-        decay: [30, 90],
-        amp: [0.015, 0.045],
-      }),
-      ...metalModes({
-        base: 466,
-        ratios: [1, 2.32, 3.91, 5.74, 7.6],
-        seed: s + 1,
-        decay: 1.6,
-        decayK: 0.7,
-        tilt: 0.9,
-        amp: 0.2,
-        spread: 0.7,
-      }),
-    ]
-    return render(
-      2.3,
-      (ch) => {
-        const cs = s + ch * N
-        const crack = mul(highNoise(cs, 2500), dec(45))
-        const tear = mul(
-          band(cs + 1, 1, (t) => glide(3400, 260, t / 0.16)),
-          dec(14),
-        )
-        const sub = thump(70, 22, 1.4, 1.8, 2.2)
-        const roll = mul(
-          lowNoise(cs + 2, (t) => 92 + 56 * Math.sin(8.5 * t), 1.3),
-          kr((t) => ar(t, 0.025, 2.1) * (0.75 + 0.25 * Math.sin(TAU * 11 * t + ch))),
-        )
-        const wind = mul(
-          band(cs + 3, 0.7, (t) => glide(900, 300, t / 2.3)),
-          kr((t) => ar(t, 0.1, 2.5)),
-        )
-        const ring = modal(modes, ch)
-        const ground = contact('stone', s, ch, .74)
-        return (t) =>
-          ground(t) + crack(t) * 0.85 + tear(t) * 0.65 + sub(t) * .67 + roll(t) * .38 + wind(t) * 0.16 + ring(t)
-      },
-      { drive: 1.6 },
-    )
   },
 
   // ---------------------------------------------------------------- Qingxiao
@@ -1007,29 +906,6 @@ const SFX: Record<SfxSlot, Build> = {
     ]
     return render(0.55, (ch) => modal(modes, ch))
   },
-
-  sfx_cutscene_whoosh: (s, v) => {
-    const dur = 0.75
-    const pk = [3400, 2800][v % 2]
-    const dir = v % 2 ? 1 : -1
-    return render(dur, (ch) => {
-      const cs = s + ch * N
-      const pan = panSweep(ch, -0.8 * dir, 0.8 * dir, dur)
-      const e = kr((t) => bell(t / dur, 1.2))
-      const f: Gen = (t) => {
-        const u = t / dur
-        return u < 0.45 ? glide(260, pk, u / 0.45) : glide(pk, 180, (u - 0.45) / 0.55)
-      }
-      const air = band(cs, 1, f)
-      const wide = lowNoise(cs + 1, (t) => f(t) * 0.5)
-      const hiss = highNoise(cs + 2, 6500)
-      const sub = osc((t) => glide(95, 36, t / dur))
-      return (t) => {
-        const a = e(t)
-        return (air(t) * 0.7 + wide(t) * 0.5 + hiss(t) * a * 0.15) * a * pan(t) + sub(t) * a * 0.4
-      }
-    })
-  },
 }
 
 export function synthSfx(slot: SfxSlot, variant: number): Pcm {
@@ -1041,7 +917,7 @@ export const STEPS = ['step', 'stepB', 'stepC', 'stepD'] as const
 export const EXTRAS = [...STEPS, 'land', 'skid', 'rise'] as const
 export type ExtraSound = typeof EXTRAS[number]
 
-/** Sounds that are not slots: the footstep and the riser used by cutscenes. */
+/** Sounds that are not slots: the footstep and the riser. */
 export function synthExtra(name: ExtraSound): Pcm {
   const s = hash(name)
   level = LOUD[name]

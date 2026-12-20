@@ -16,9 +16,6 @@ combatAudio.subscribe((state) => {
   muted = state.muted
 })
 
-// Seeking a Studio cutscene steps the game unseen (src/main.ts sceneSeek): nothing may play meanwhile.
-export const quiet = { on: false }
-
 export function prepare() {
   combatAudio.prepare()
 }
@@ -45,7 +42,6 @@ export function playSlot(
   gain = 1,
   opts?: PlayOptions,
 ): AudioVoiceHandle {
-  if (quiet.on) return { stop() {} }
   return combatAudio.play(slot, rate, gain, opts)
 }
 
@@ -54,7 +50,6 @@ export function sound(type: string, rate = 1, gain = 1): AudioVoiceHandle {
     return playSlot(type as SfxSlot, rate, gain)
   }
   if (type === 'step' || type === 'land' || type === 'skid' || type === 'rise') {
-    if (quiet.on) return { stop() {} }
     return combatAudio.playExtra(type, rate, gain)
   }
   const mapped = LEGACY_SOUND_MAP[type]
@@ -63,11 +58,9 @@ export function sound(type: string, rate = 1, gain = 1): AudioVoiceHandle {
 }
 
 export function setFlightWind(active: boolean, glideIntensity = 0) {
-  if (quiet.on) return
   combatAudio.setFlightWind(active, glideIntensity)
 }
 
 export function dilate(seconds: number) {
-  if (quiet.on) return
   combatAudio.dilate(seconds)
 }

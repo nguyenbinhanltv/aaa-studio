@@ -33,7 +33,7 @@ The first machine (`D:\METAGRIT\aaa-game-threejs`) has every file outside git, b
 
 A clone has no `work/`, no `assets/`, no `tools/blender/out/` and none of the models of 5 MB or more.
 
-- **The three models** come from their pipeline ([assets.md](assets.md)) or, with the user's word, from git history: the copies last committed at `9947b1c^`, then `node tools/glb-meshopt-lossless.mjs` on `src/rin04/Rin04.glb` and `node tools/glb-tiny-images.mjs` on Qingxiao's old rig. `node tools/test/docs.mjs` checks their clip and triangle counts.
+- **The two Qingxiao models** come from their pipeline ([assets.md](assets.md)) or, with the user's word, from git history: the copies last committed at `9947b1c^`, then `node tools/glb-tiny-images.mjs` on Qingxiao's old rig. `node tools/test/docs.mjs` checks their clip and triangle counts.
 - **`tests/team.mjs`** reads `tools/blender/out/qingxiao-anim.glb`, which only Blender writes. Without it the test stops at its first lines. `DIST=work/<name> node tools/studio/team-noraw.mjs` runs every other check of that test, and a gate whose only failure is `tests/team.mjs` then counts as green (user, 2026-12-19). `tools/studio/merge-batch.sh` does this by itself.
 - **The tags** `vfx-library-frozen` and `game-final` are not on `origin` unless someone pushed them. `tests/vfxlib.mjs` and `tests/vfx-vendor.mjs` need the first one; `SESSION-STATE.md` records both commits.
 

@@ -2,7 +2,7 @@
 
 Use this route at the texture checkpoint, including combined stages such as Xiao 4c–4e. Start from an approved master in a fixed pose. Reuse suitable supplied paintings. Uploading views to a service and generating each batch both need the user's approval. Track which source files, service, number of outputs and retries were authorized.
 
-Generic AI pattern tiles per material were tried on Rin and not continued. Painting whole views and projecting them back gave a result close enough to build on.
+Generic AI pattern tiles per material were tried on an earlier character and not continued. Painting whole views and projecting them back gave a result close enough to build on.
 
 ## Capture
 
@@ -14,7 +14,7 @@ The 48 cameras serve capture, projection, and checking. They are not 48 images t
 
 ## Paint
 
-1. Choose the few cameras that cover the most surface. Add close-ups of the head, bust, and hips, where full-body pixels are too coarse. Rin used 13 plates.
+1. Choose the few cameras that cover the most surface. Add close-ups of the head, bust, and hips, where full-body pixels are too coarse. An earlier character used 13 plates.
 2. Pilot one front view with the exact clay and the approved concept. Preserve the original result, prompt, camera ID and source hashes. For later angles supply an approved color reference, preferably a render of the current bake from that camera. Follow the user's selected tool or prepare the same files for manual painting.
 
 > Paint this exact clay render using the approved design for colors and markings. Keep the canvas, margins, outline, pose, camera, proportions, visible parts and occlusion order unchanged. [Identity and fixed design details]. Paint all cloth opaque for projection. [Panel and material list]. On the character's left [items]. On the character's right [items]. Flat even light, no cast shadows, plain contrasting background. Add no ornaments that are not listed.

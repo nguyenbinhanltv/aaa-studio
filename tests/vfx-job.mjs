@@ -1,7 +1,8 @@
 // Studio v2 V6: the VFX job endpoint of tools/vite-studio-vfx.ts on a preview server (port 14243). No browser.
 //   bash tools/test/locked.sh node tests/vfx-job.mjs
-// Run it inside the lock: it then checks that capture answers 409 with locked.sh's own lock content, within 1 s, and starts
-// nothing. Also: unknown tools (rm, __proto__) 400; a character or move missing from capture.json 400; --out ../x, an absolute
+// Run it inside the lock: it then checks that measure (which takes the lock as capture does) answers 409 with locked.sh's own
+// lock content, within 1 s, and starts nothing. Also: unknown tools (rm, __proto__) 400; a character missing from
+// capture.json 400 (since 2026-12-20, R0, it has no character at all, so capture always refuses); --out ../x, an absolute
 // path elsewhere, a flag given twice, a flag the script does not take, a word for a number: 400; a second job while one runs
 // 409; audit on the skill's trace.json and compare --dry-run on a sample folder run to the end, with their log returned and
 // --out resolved under work/vfx-ref; a POST another site could send (text/plain) 403. With STUDIO_VFX_LOCK pointed at a
@@ -59,15 +60,15 @@ try {
     assert.equal((await state()).state, 'idle')
   })
 
-  await check('capture: character and move must be in capture.json', async () => {
+  await check('capture: the character must be in capture.json; its flags are checked', async () => {
     assert.equal((await post('capture', ['--character', 'nobody', '--move', 'E', '--out', 'x'])).status, 400)
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'Nope', '--out', 'x'])).status, 400)
+    assert.equal((await post('capture', ['--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, 'capture.json has no character')
     assert.equal((await post('capture', ['--character', 'toString', '--move', 'E', '--out', 'x'])).status, 400)
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'E'])).status, 400, 'missing --out')
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'E', '--out', 'x', '--config', 'other.json'])).status, 400, '--config')
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'E', '--move', 'K', '--out', 'x'])).status, 400, 'twice')
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'E', '--out', 'x', '--distance', 'far'])).status, 400, 'number')
-    assert.equal((await post('capture', ['--character', 'rin04', '--move', 'E', '--out', 'x', '--port', '80'])).status, 400, '--port')
+    // The flags are read in order, so each bad one comes before --character.
+    assert.equal((await post('capture', ['--config', 'other.json', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, '--config')
+    assert.equal((await post('capture', ['--move', 'E', '--move', 'K', '--character', 'qing', '--out', 'x'])).status, 400, 'twice')
+    assert.equal((await post('capture', ['--distance', 'far', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, 'number')
+    assert.equal((await post('capture', ['--port', '80', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, '--port')
   })
 
   await check('--out outside work/vfx-ref is refused', async () => {
@@ -115,7 +116,7 @@ try {
     assert.equal((await settle()).state, 'done')
   })
 
-  await check('capture under a held lock: 409 at once with the lock content, nothing started', async () => {
+  await check('measure under a held lock: 409 at once with the lock content, nothing started', async () => {
     const real = at('work/.perf-lock')
     if (!fs.existsSync(real)) {
       // Not run through locked.sh: hold a lock of our own in a temp file instead.
@@ -126,16 +127,14 @@ try {
     const lockFile = process.env.STUDIO_VFX_LOCK || real
     const before = await state()
     const t = Date.now()
-    const r = await post('capture', ['--character', 'rin04', '--move', 'E', '--out', '_v6-test/cap'])
+    const r = await post('measure', ['--spec', S + 'spec.json', '--clean', S + 'clean.mp4', '--take', S + 'take.mp4', '--out', '_v6-test/held.json'])
     const took = Date.now() - t
     assert.equal(r.status, 409, JSON.stringify(r.body))
     assert.equal(r.body.error, 'locked')
     assert.equal(r.body.lock, fs.readFileSync(lockFile, 'utf8').trim())
     assert.ok(took < 1000, took + ' ms')
     assert.deepEqual(await state(), before, 'no job started')
-    assert.ok(!fs.existsSync(path.join(sample, 'cap')))
-    const m = await post('measure', ['--spec', S + 'spec.json', '--clean', S + 'clean.mp4', '--take', S + 'take.mp4', '--out', '_v6-test/m.json'])
-    assert.equal(m.status, 409, 'measure takes the lock too')
+    assert.ok(!fs.existsSync(path.join(sample, 'held.json')))
     delete process.env.STUDIO_VFX_LOCK
     console.log(`    409 in ${took} ms, lock "${r.body.lock}"`)
   })

@@ -197,9 +197,10 @@ export function studioVfx(host: VfxHost) {
     if (!active) return;
     head.dataset.src = active.id;
     head.dataset.scrub = active.scrub;
-    name.textContent = active.name;
-    origin.textContent = ORIGIN[active.origin];
-    note.textContent = SCRUB_NOTE[active.scrub];
+    // Only when the words change: a text write, even of the same words, is a DOM mutation, and the head is drawn
+    // again each time a looped game clip comes round.
+    for (const [el, text] of [[name, active.name], [origin, ORIGIN[active.origin]], [note, SCRUB_NOTE[active.scrub]]] as const)
+      if (el.textContent !== text) el.textContent = text;
     live.hidden = active.scrub !== "live";
     outcomes.replaceChildren();
     if (active.outcomes.length > 1)

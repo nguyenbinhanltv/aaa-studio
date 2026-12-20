@@ -27,7 +27,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  await page.goto(base + 'studio?item=rin')
+  await page.goto(base + 'studio?item=qing')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   const v = (fn, arg) => page.evaluate(fn, arg)

@@ -294,7 +294,7 @@ try {
       rig.getObjectByName('katana').parent.name===((name==='idle'||name==='walk')?'katana_hipL':'katana_gripR'),name))
     await pick('HYK_A3',25)
   }
-  await page.evaluate(()=>__studio.choose('rin'))
+  await page.evaluate(()=>__studio.choose('qing'))
   assert.equal(await page.locator('.hyk-tools').count(),0)
   assert(await page.evaluate(()=>!avatarHolder.visible&&!avatarHolder.getObjectByName('HIYUKI_Combat_v2')))
   await page.evaluate(()=>__studio.choose('hiyuki'))

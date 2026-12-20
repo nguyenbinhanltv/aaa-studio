@@ -1,6 +1,6 @@
 // Studio v2 G6: the top bar's speaker button (#mute), the Audio Mix fold and "Giảm chớp", wired once at start-up,
 // before any model loads, on every page (the Studio and the ?qa test page). #mute sits in the top bar outside #hud
-// (index.html), so a cutscene fading the fight's HUD never hides it. M and the Studio's audio.mute command press it.
+// (index.html), so nothing fading the fight's HUD hides it. M and the Studio's audio.mute command press it.
 import { combatAudio, mute, muted, playSlot, unlock } from "../sound";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -17,7 +17,7 @@ function speaker(off: boolean) {
 export interface AudioUi {
   /** "Giảm chớp" (saved per origin in vesper_display_v1): halve the white area and the screen flashes. */
   readonly reduceFlash: boolean;
-  /** At most 3 strong flashes a second, whatever asks for them (impact frames or the Rin04 stage). */
+  /** At most 3 strong flashes a second, whatever asks for them (impact frames, the ultimate's screen fold). */
   allowFlash(now: number): boolean;
 }
 

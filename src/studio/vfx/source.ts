@@ -29,7 +29,7 @@ export interface Layer {
 }
 
 export interface EffectSource {
-  /** "game:rin:E" | "clip:rin:Held_Burst" | "spec:sample" | "lib:eclipse" | "vendor:fireball" */
+  /** "game:qing:E" | "clip:qing:Billows_Beneath_Heaven" | "spec:sample" | "lib:eclipse" | "vendor:fireball" */
   readonly id: string;
   readonly name: string;
   readonly origin: "game" | "spec" | "library" | "vendor";

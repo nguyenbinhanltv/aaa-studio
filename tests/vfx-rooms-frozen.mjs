@@ -336,7 +336,7 @@ let failed = 0
 try {
   const studio = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   studio.on('pageerror', (e) => errors.push('studio ' + e.message))
-  await studio.goto(server.resolvedUrls.local[0] + 'studio?item=rin')
+  await studio.goto(server.resolvedUrls.local[0] + 'studio?item=qing')
   await studio.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await studio.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   for (const id of rooms) {

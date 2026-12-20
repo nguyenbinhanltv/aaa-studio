@@ -23,7 +23,7 @@ unlink_dir() { if [ -n "$WIN" ]; then cmd //c rmdir "$(cygpath -w "$1")"; elif [
 DIR=".claude/worktrees/${2:-}"
 BRANCH="studio-v2-${2:-}"
 LINKS="node_modules work assets tools/blender/out"
-MODELS="src/rin04/Rin04.glb public/assets/qingxiao-frostblade/qingxiao-frostblade.glb public/assets/qingxiao/qingxiao.glb public/assets/hiyuki/HIYUKI.glb public/assets/xueli/xueli.vrm"
+MODELS="public/assets/qingxiao-frostblade/qingxiao-frostblade.glb public/assets/qingxiao/qingxiao.glb public/assets/hiyuki/HIYUKI.glb public/assets/xueli/xueli.vrm"
 fill() {
   # The links are files to git, so the folder rules of .gitignore miss them: keep them out of every status.
   EXCLUDE="$(git rev-parse --git-common-dir)/info/exclude"

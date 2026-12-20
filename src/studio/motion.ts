@@ -1,6 +1,6 @@
 // The studio's motion lab: plays a clip with its travel, samples both feet and the root every drawn frame,
 // and reports how far a planted foot slides. "Planted" is the game's own rule for its foot lock
-// (src/rin04/player.ts): within 2.5 cm of the foot's lowest point in the clip, moving up or down under 0.3 m/s.
+// (the old fight's foot lock): within 2.5 cm of the foot's lowest point in the clip, moving up or down under 0.3 m/s.
 // Plan: STUDIO_PLAN.md, loop 4.
 import * as T from "three";
 import "./lab.css";
@@ -100,7 +100,7 @@ export function footLocks(s: Sample[]) {
     }
     return out;
   });
-  // A clip drawn without its travel (the studio's take list has none for Rin) carries both planted feet backwards
+  // A clip drawn without its travel (an in-place take) carries both planted feet backwards
   // at the travel speed: the median planted velocity is that travel, and what is left over is the skate.
   const median = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : 0);
   const flat = steps.flat(),
