@@ -100,6 +100,14 @@ export function studioHost(ctx: {
           async load(id: SlotId, progress?: (done: number, total: number) => void) {
             if (id === "fox") await slots.fox.load(progress);
           },
+          // Studio v2 G9d: give back an item loaded in the page (src/core/items.ts dispose()): what it wrote down and
+          // what is left of that; null when the slot holds nothing loaded in the page.
+          release(id: SlotId) {
+            const s = slots[id];
+            if (!s.inPage) return null;
+            const held = s.held;
+            return { id, held, left: s.dispose() };
+          },
           pos,
           hero,
           head: () => jadeRig.head,
