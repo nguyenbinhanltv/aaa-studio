@@ -599,6 +599,9 @@ try {
     await fox.waitForTimeout(800)
     const foxMovesStart = await moves(fox)
     const foxShotStart = await fox.evaluate(() => window.__studio.replay.shot('claw', 45))
+    // The control: her entry is the same twice in one page (Studio v2 G9c: she starts each entry from one state).
+    const foxTwice = await fox.evaluate(() => window.__studio.replay.check('claw', 45))
+    const foxFloor = Math.max(...foxTwice.still.map((x) => x.changed))
     const giant = await fox.evaluate(async () => {
       await window.__studio.choose('colossus')
       await new Promise((r) => setTimeout(r, 900))
@@ -611,13 +614,14 @@ try {
     const foxFilesThere = [...new Set(foxAsked.filter((u) => /boss_fox/.test(u)).map((u) => new URL(u).pathname))].sort()
     const sameFox = differ(foxShotStart, foxShotIn)
     const moreCalls = Object.entries(foxMoves.calls).filter(([k, v]) => v > (foxMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${foxMovesStart.calls[k]}`)
-    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, foxScene, calls: foxMovesStart.calls, sameFox }))
+    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, foxScene, calls: foxMovesStart.calls, twice: foxTwice.runs, sameFox }))
     assert.deepEqual(foxReady, { item: 'suhsin', set: { rin: false, fox: true } }, '__studio.ready on ?item=suhsin')
     assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
     assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
     assert.equal(foxScene, 's:intro', 'a cutscene on ?item=suhsin, Rin loaded in the page')
     assert.deepEqual(foxMovesStart.programs, [], 'shader programs linked during a Suhsin move on ?item=suhsin')
     assert.deepEqual(moreCalls, [], 'Suhsin loaded in the page draws more than at start-up')
+    assert(foxTwice.runs.changed <= 2 * foxFloor + 0.002, 'Suhsin Claw Arc is not the same twice in one page: ' + JSON.stringify(foxTwice))
     assert(sameFox.same, 'Suhsin loaded in the page replays another picture than at start-up: ' + JSON.stringify(sameFox))
     await fox.close()
     // Rin's page: her moves there are the yardstick for her in-page load.

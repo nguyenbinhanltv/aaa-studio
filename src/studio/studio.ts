@@ -185,6 +185,8 @@ const SQUAD: ItemId[] = ["rin", "qing"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
+  /** Studio v2 G9c: her own state back to one start (clock, idle, springs, embers), as an entry begins. */
+  rewind(): void;
   pose(clip: string | null, big?: boolean): void;
   readonly held: { clip: string; t: number; giant: boolean; run: boolean } | null;
   seek(t: number): void;
@@ -894,7 +896,9 @@ export function mount(host: StudioHost) {
       host.settle();
       setDummy(wanted || !!f.target);
     }
-    // The move plays on its own: no clip held or looped over it.
+    // The move plays on its own: no clip held or looped over it. Studio v2 G9c: Suhsin starts each entry from one state,
+    // as a fighter does through settle() above, so a replay run is the same twice and on any page.
+    if (isBoss()) fox()?.studio.rewind();
     if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
     tl?.reset();
     for (const [at, run] of f.steps)

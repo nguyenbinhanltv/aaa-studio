@@ -435,9 +435,12 @@ function springRig(root: T.Object3D, skeleton: T.Skeleton, scale: number) {
   return {
     update,
     restore,
+    /** Back to rest: primed again from the pose on the next update, and the breeze and the travelling wave from their
+     *  first phase (Studio v2 G9c: their clock ran on from the load, so a replay run found the hair and tails elsewhere). */
     reset() {
       primed = false;
       acc = 0;
+      clock = 0;
     },
     count: list.length,
     capsules: capsules.length,
@@ -506,6 +509,10 @@ function player(root: T.Object3D, clips: T.AnimationClip[]) {
     },
     done(name = current) {
       return current === name && time >= this.duration(name) - 1e-3;
+    },
+    /** Studio v2 G9c: the current clip alone from now on, no blend left over from the clip before. */
+    snap() {
+      for (const [name, layer] of layers) layer.w = name === current ? 1 : 0;
     },
   };
 }
@@ -883,6 +890,32 @@ export async function foxBoss(
     },
     /** studio-6: hold a clip (null: give her back to the fight). */
     studio: {
+      /** Studio v2 G9c: back to one start, as a Studio entry begins, so a run draws her the same every time and on
+       *  every page, however long ago she loaded: her clock and shader time from 0, the idle from its first frame with
+       *  no blend, hover, lean and recoil at rest, her hair and tail springs at rest, no attack under way, and the embers
+       *  she left in the shared effect pool gone (as the fighter's settle() clears it before a fighter's entry). */
+      rewind() {
+        clock = 0;
+        uniforms.time.value = 0;
+        attack = null;
+        studioNext = null;
+        struck = defeated = lastWarning = false;
+        attackCount = dashSide = 0;
+        lastLife = 1;
+        hover.reset(0.28);
+        lean.reset(0);
+        shove.reset();
+        duel.scene.position.set(0, 0.28, 0);
+        duel.scene.rotation.x = 0;
+        uniforms.flash.value = uniforms.rim.value = 0;
+        uniforms.glow.value = 1;
+        anim.play("Fox_Idle_Float", 0, 0.01);
+        anim.snap();
+        anim.update(0);
+        springs?.reset();
+        giantSprings?.reset();
+        vfx.clear();
+      },
       pose(clip: string | null, big = false) {
         studioPose = clip ? { clip, t: 0, giant: big, run: true } : null;
         // studio-7: she is simply there, already risen out of the mist.
