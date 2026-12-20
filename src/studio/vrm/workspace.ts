@@ -546,7 +546,7 @@ export function studioVrmWorkspace(host: {
     const name = input({ value: c.name, maxLength: 80 });
     const ok = button({ variant: "default" }, L("Đổi tên", "Rename"));
     const cancel = button({ variant: "outline" }, L("Thôi", "Cancel"));
-    const dlg = dialog({ title: L("Đổi tên", "Rename"), body: field({ label: L("Tên", "Name"), control: name }).root, footer: [cancel, ok] });
+    const dlg = dialog({ title: L("Đổi tên", "Rename"), closeLabel: L("Đóng", "Close"), body: field({ label: L("Tên", "Name"), control: name }).root, footer: [cancel, ok] });
     const go = () => {
       const v = name.value.trim();
       if (!v) return;

@@ -6,7 +6,14 @@ Mở **Hoạt ảnh → HIYUKI**, tìm **Combat v2** rồi chọn **Bài diễn 
 
 - Chọn **Tự nối đòn**, giảm tốc còn ¼ và bắt đầu bằng A1. Số bên cạnh nút nối là khoảng khung cục bộ cho phép bấm. Tua ngược về đòn trước để rẽ nhánh, bấm **Về thế thủ** để bắt đầu lại. Một lượt luyện dài giữ tối đa 32 đoạn, sau đó giữ 16 đoạn cuối để giới hạn bộ nhớ.
 - Mốc cam trên thanh thời gian là nhịp dự kiến khi tắt bia và thời điểm xác nhận khi bật bia. Bia ngoài tầm bỏ mốc chạm và loại C1 sau D1. Đổi chế độ bia bắt đầu lại bài. Camera riêng áp dụng ở góc toàn thân. Chọn bài cũ hoặc đổi nhân vật sẽ gỡ bia, vệt và phông riêng.
-- Bộ mới dùng lại mô hình, vật liệu, socket và bộ phát animation của Studio. Các bài v2 im lặng như bản duyệt. Gói nén trong `src/studio/hiyuki-combat/` chỉ chứa kênh chuyển động, điểm trên lưỡi và độ tiến. Dữ liệu tải khi chọn Hiyuki lần đầu.
+- Bộ mới dùng lại mô hình, vật liệu, socket và bộ phát animation của Studio. Gói nén trong `src/studio/hiyuki-combat/` chỉ chứa kênh chuyển động, điểm trên lưỡi và độ tiến. Dữ liệu tải khi chọn Hiyuki lần đầu.
+
+### Tuyết Mai · bản Studio
+
+- Studio chỉnh góc ngón trên các kênh kiếm lúc nạp clip và nội suy trọng số vùng cổ trên bản GLB trong bộ nhớ. Khi xuất lại model, kiểm tên mesh, số đỉnh và tỉ lệ trong `src/studio/hiyuki-katana/fit.ts`. Các bản HTML và GLB độc lập đã xuất trước đây giữ nguyên.
+- Âm thanh đi qua bộ trộn Studio. Không bia hoặc ngoài tầm vẫn có gió kiếm. Bia trong tầm có tiếng cắt, tiếng đỡ và tiếng gạt theo kết quả tiếp xúc. Các mẫu katana thử riêng của Iai dùng được trên localhost khi có sẵn gói cục bộ. Khi thiếu gói này, Studio dùng Foley CC0 và âm tổng hợp.
+- Giọng mới do **VOICEVOX:九州そら** (16) tổng hợp trên máy, WAV mono 24 kHz. Combat v2 dùng はっ！ (A1), そこっ！ (gạt), 遅い！ (C1 riêng), 断つ！ (H1) và 逃がさない！ (J1). R1 dùng 轟け！ (Lôi Giáng), これで、終わり！ (Ảnh Liệt) và 咲け！ (Hỏa Luân). Các tệp nằm trong `src/studio/hiyuki-combat/`. Khi xuất video có giọng, ghi công **VOICEVOX:九州そら**.
+- Để kiểm tra quỹ đạo so với bản dựng gốc, đặt `CHECK_TRACE=1` cho `tests/hiyuki-combat.mjs` khi có `work/hiyuki-combat/trace.json`. Đặt `SHOTS` thành đường dẫn thư mục ảnh để đo ở 720p, thêm `HYK_HD=1` để đo ở 1080p.
 
 ### Tự kiểm trong Studio
 

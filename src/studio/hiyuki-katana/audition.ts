@@ -82,9 +82,9 @@ export function iaiAudition(clip: string) {
   return {
     tools: { panel, revision: 0 },
     load,
-    buffer(id: string) {
+    buffer(id: string, openingDraw = true) {
       if (mode === "original") return;
-      return clips?.get(mode === "vote" && id === "cut1-air" ? "opener" : id);
+      return clips?.get(openingDraw && mode === "vote" && id === "cut1-air" ? "opener" : id);
     },
   };
 }

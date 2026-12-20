@@ -200,6 +200,7 @@ export function requestDialog(o: { kind: string; from: string | null; text: stri
   const foot = h("div", { class: "st-vrm-reqfoot" }, cancel, go);
   const dlg = dialog({
     title: ASK[o.kind] ?? L("Gửi lời nhờ?", "Send this request?"),
+    closeLabel: L("Đóng", "Close"),
     className: "st-vrm-reqd",
     body,
     footer: foot,

@@ -138,5 +138,10 @@ export function katanaSfx(load: () => Promise<Bank> = loadBank, audition?: Retur
     void loadLine();
     preload();
   }
-  return { preload, prepare, update, pause, stop, ready: () => buffers.size === CUES.length };
+  // Combat swings use the single katana sample. Reserve the longer Samurai
+  // draw for unsheathing, even in the default local audition.
+  const sample = (id: string) => id === "draw"
+    ? audition?.buffer("cut1-air") ?? buffers.get("iai-draw-air")
+    : audition?.buffer(id, false) ?? buffers.get(id);
+  return { preload, prepare, update, pause, stop, sample, ready: () => buffers.size === CUES.length };
 }

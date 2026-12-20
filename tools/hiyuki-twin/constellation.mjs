@@ -1,6 +1,6 @@
 import {T,V,pi,tau,paint,ramp} from './brush.mjs'
 export function create(trace){
- const gold=V(1,.43,.064),cyan=V(.015,.57,1),pearl=V(1,.84,.53),foam=V(.16,1,.88),red=V(1,.05,.007),ice=V(.53,.88,1)
+ const gold=V(1,.68,.29),cyan=V(.05,.63,1),pearl=V(1,.9,.72),foam=V(.16,1,.88),red=V(1,.089,.263),ice=V(.224,.73,1)
  const fx=paint(trace,gold),{mesh,schedule,burst,guide,sheet,scatter,updates,rand,curve,root,cut,ripple,gliss,plume}=fx
  const A=V(2.99,1.23,-2.35),B=V(4.54,1.13,-.63),C=V(-1.73,1.186,-.79),P=V(-2.34,.83,2.21)
  ;[A,B,C].forEach((p,i)=>{

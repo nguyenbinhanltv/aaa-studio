@@ -75,6 +75,7 @@ function follow(dlg: ReturnType<typeof dialog>, title: () => string, redraw: () 
     if (!dlg.opened) return;
     const t = dlg.content.querySelector(".ui-dialog-title");
     if (t) t.textContent = title();
+    dlg.content.querySelector(".ui-dialog-x")?.setAttribute("aria-label", L("Đóng", "Close"));
     redraw();
   });
   return () => void off();
@@ -117,7 +118,7 @@ export function settingsDialog(o: { get(): KitSettings; set(p: SettingsPatch): P
       row(h("span", null, "Tripo", h("em", null, L("Dùng để dựng mô hình 3D", "Used to make the 3D models"))), h("a", { class: "st-vrm-link", href: TRIPO, target: "_blank", rel: "noopener noreferrer sponsored" }, L("Mở Tripo ↗", "Open Tripo ↗"))),
     );
   };
-  const dlg = dialog({ title: settingsTitle(), body, className: "st-vrm-setd", onClose: () => stop() });
+  const dlg = dialog({ title: settingsTitle(), closeLabel: L("Đóng", "Close"), body, className: "st-vrm-setd", onClose: () => stop() });
   const stop = follow(dlg, settingsTitle, draw);
   draw();
   dlg.open();
@@ -217,7 +218,7 @@ export function remakeDialog(o: { from: string; copy: boolean; go(from: string, 
     cancel.textContent = L("Thôi", "Cancel");
     okLabel.textContent = L("Làm lại", "Remake");
   };
-  const dlg = dialog({ title: remakeTitle(), body, footer: [cancel, ok], className: "st-vrm-remake", onClose: () => stop() });
+  const dlg = dialog({ title: remakeTitle(), closeLabel: L("Đóng", "Close"), body, footer: [cancel, ok], className: "st-vrm-remake", onClose: () => stop() });
   const stop = follow(dlg, remakeTitle, draw);
   cancel.addEventListener("click", () => dlg.close());
   async function run() {

@@ -5,11 +5,16 @@ import { stage } from "./stage";
 import { motion } from "./motion";
 import { panel, MANUAL } from "./panel";
 import { rig, markers } from "./rig";
+import { fitGrip } from "../hiyuki-katana/fit";
+import { combatSound } from "./sound";
+import type { katanaSfx } from "../hiyuki-katana/sfx";
 import { catalog, targets, mark, root, type Step, type Take } from "./score";
 
 export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: T.Object3D,
-  body: T.Group, holder: T.Group, at: T.Vector3) {
+  body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>) {
+  const sound = combatSound(model, steel);
   const { clips, traces, travel } = await motion();
+  for (const clip of Object.values(clips)) fitGrip(clip);
   const skeleton = rig(model, mixer, clips);
   const ui = panel(reset => {
     if (reset && take) {
@@ -43,6 +48,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
   }
   function stop() {
     if (!take) return;
+    sound.stop();
     skeleton.stop();
     group.removeFromParent();
     at.copy(holder.position);
@@ -54,6 +60,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     stop();
     take = takes.get(name);
     if (!take) return;
+    sound.prepare();
     holder.add(group);
     frame = 0;
     message = "";
@@ -103,6 +110,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     draw();
   }
   function seek(seconds: number) {
+    sound.stop();
     const f = Math.max(0, Math.min(seconds * 60, length));
     if (queued && f > frame && f - frame <= 1.000001) return advance(f);
     queued = undefined;
@@ -168,9 +176,12 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     },
     refresh: draw,
     inPlace(on: boolean) { still = on; draw(); },
-    tick(dt: number) {
-      if (!take || dt <= 0 || frame >= length) return;
-      advance(frame + Math.min(dt, .12) * 60);
+    tick(dt: number, rate: number) {
+      if (!take || dt <= 0 || frame >= length) return sound.pause();
+      const delta = Math.min(dt, .12) * 60;
+      const remaining = length - frame;
+      advance(frame + delta);
+      sound.advance(parts, frame - (manual() ? delta : Math.min(delta, remaining)), frame, rate);
     },
   };
 }

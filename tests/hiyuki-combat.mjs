@@ -27,7 +27,10 @@ try {
   page.on('request', r => urls.push(r.url()))
   await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
-    await route.fulfill({ response, body: (await response.text()).replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;') })
+    const source = (await response.text())
+      .replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;')
+      .replace('kit.inPlace(inPlace);', 'kit.inPlace(inPlace); window.testKit = kit; window.steel = skillAudio;')
+    await route.fulfill({ response, body: source })
   })
   await page.goto(server.resolvedUrls.local[0], {waitUntil:'commit'})
   await page.waitForSelector('canvas[data-ready]', {timeout:180000})
@@ -68,6 +71,24 @@ try {
       return avatarHolder.worldToLocal(node.localToWorld(p)).toArray()
     }
     const sword = rig.getObjectByName('katana')
+    const skin = rig.getObjectByName('body_00001001')
+    const vertex = i => skin.localToWorld(skin.getVertexPosition(i, sword.position.clone()))
+    // The old wrist/socket trace passed even with both fingertips inside
+    // the handle. Probe the deformed surface and the worst collar seam.
+    for (const [name, f, limit] of [['HYK_A1',16,6], ['HYK_S1',29,6], ['ue_katana_iai',82,6]]) {
+      tl.pick(name)
+      tl.seek(f/60)
+      avatarHolder.updateMatrixWorld(true)
+      const edge = 1000 * vertex(12144).distanceTo(vertex(12151))
+      if (!(edge > 2 && edge < limit)) throw Error(name+' collar '+edge)
+      const fingers = name==='HYK_A1' ? [6159,16160] : [16160]
+      for (const i of fingers) {
+        const p = sword.worldToLocal(vertex(i)).multiplyScalar(1000)
+        const center = -9.45 + .083*p.z - .000195*p.z*p.z
+        const radius = Math.hypot((p.x+.22)/9.55,(p.y-center)/17.4)
+        if (!(radius>.95 && radius<1.45)) throw Error(name+' finger '+i+' radius '+radius)
+      }
+    }
     let worst = 0
     const samples = []
     for (const id of ids) {
@@ -124,6 +145,37 @@ try {
     return [i===7?'HYK_DEMO':'HYK_CHAIN_'+(i+1),end.start+end.end]
   })})
   console.log('motion',result)
+  await page.waitForFunction(()=>window.steel.ready(), null, {timeout:60000})
+  // Drive the actual player synchronously while the timeline is stopped.
+  // Inspect mixer calls, retaining --mute-audio on the browser throughout.
+  await page.evaluate(async()=>{
+    const {combatAudio: audio}=await import('/src/audio/combatAudioEngine.ts')
+    const saved=[audio.playBuffer,audio.playDialogue,audio.play]
+    const calls=[], handle={stop(){}}
+    audio.playBuffer=b=>{calls.push(b===steel.sample('cut1-air')?'swing':b===steel.sample('cut1')?'cut':'other');return handle}
+    audio.playDialogue=()=>{calls.push('voice');return handle}
+    audio.play=slot=>{calls.push(slot);return handle}
+    const selector=document.querySelector('.hyk-tools select')
+    try {
+      for(const fps of [30,60,120])for(const mode of ['guard','none','miss','hit']){
+        selector.value=mode
+        selector.dispatchEvent(new Event('change'))
+        __studio.tl.pick('HYK_A1')
+        __studio.tl.seek(0)
+        calls.length=0
+        while(testKit.now().name)testKit.tick(1/fps,1)
+        testKit.seek(.3)
+        testKit.refresh()
+        const expected=['voice','swing']
+        if(mode==='hit')expected.push('cut')
+        if(mode==='guard')expected.push('other')
+        if(String(calls)!==String(expected))throw Error(mode+' '+fps+'Hz got '+calls)
+      }
+    } finally {
+      [audio.playBuffer,audio.playDialogue,audio.play]=saved
+    }
+  })
+  console.log('Combat voice and katana outcomes passed at 30/60/120 Hz')
   await pick('HYK_CHAIN_3',11)
   await mode.selectOption('miss')
   assert.equal(await page.evaluate(()=>Math.round(__studio.now().dur*60)),34)
@@ -181,10 +233,13 @@ try {
   await page.evaluate(()=>__studio.choose('hiyuki'))
   await page.waitForFunction(()=>__studio.now().name==='idle')
   await pick('HYK_DEMO',122)
-  assert.equal(urls.filter(u=>u.includes('motion.bin.gz')).length,1)
+  // R1 has its own motion.bin.gz. Each bundle should load once per avatar.
+  for (const group of ['combat','r1'])
+    assert.equal(urls.filter(u=>u.includes('hiyuki-'+group+'/motion.bin.gz')).length,1,group)
   console.log('8 combos, manual inputs, target modes, loop and switching passed')
   if (process.env.SHOTS) {
-    await page.setViewportSize({width:1280,height:720})
+    const hd=process.env.HYK_HD==='1'
+    await page.setViewportSize(hd?{width:1920,height:1080}:{width:1280,height:720})
     await pick('HYK_CHAIN_1',16)
     await shot('studio-small')
     const times = await page.evaluate(async()=>{
@@ -210,7 +265,7 @@ try {
       }
       return stats
     })
-    console.log('1280×720 rAF (ms)', times)
+    console.log(hd?'1920×1080 rAF (ms)':'1280×720 rAF (ms)', times)
   }
   assert.deepEqual(errors,[])
 } finally {
