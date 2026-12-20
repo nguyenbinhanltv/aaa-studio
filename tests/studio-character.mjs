@@ -55,7 +55,7 @@ function trianglesUnder(file, name) {
 const QING = 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb'
 // What each item is made of, and how its model is known on stage.
 const ITEMS = {
-  qing: { files: [QING], hide: [[QING, 'Qingxiao_Sword']], names: /^L(Face|MB00)$/ },
+  qing: { files: [QING], hide: [[QING, 'Qingxiao_Sword']], names: /^L(D\d+|MB\d+|Face)$/ }, // the Frostblade body: L.D40, L.MB00, L.Face (GLTFLoader drops the dot)
   hiyuki: { files: ['public/assets/hiyuki/HIYUKI.glb', 'public/assets/hiyuki/katana.glb', 'public/assets/hiyuki/saya.glb'], root: 'studio_avatar' },
   xueli: { files: ['public/assets/xueli/xueli.vrm'], root: 'studio_xueli', names: /^Xueli_/ },
   suhsin: { files: ['public/assets/boss_fox/boss_fox.glb'] },
