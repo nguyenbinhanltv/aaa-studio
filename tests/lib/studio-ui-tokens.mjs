@@ -104,7 +104,9 @@ export async function tokens({ open, outDir }) {
       report.contrastIncomplete += c.incomplete.length
       // "Partially obscured" / "overlaps": text half scrolled out of a drawer, or a drawer over the fight HUD on the
       // arena backdrop. Recorded, not failed, until L4 docks the panels (STUDIO_LOOP_LOG.md, L2).
-      report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap/.test(x)).length
+      // An empty text field ("has no value") has no text to measure; its placeholder's colour is a token
+      // (studio.css). Studio v3 F2: counted with these since ui.list() names every tab, which shows the tree's empty search.
+      report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap|has no value/.test(x)).length
       for (const x of [...c.violations, ...c.incomplete]) if (report.examples.length < 40 && !report.examples.includes(x)) report.examples.push(x)
     }
   }
