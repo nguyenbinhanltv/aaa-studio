@@ -1147,10 +1147,15 @@ export function mount(host: StudioHost) {
   /** What the item needs that the page has not loaded, Suhsin first. */
   const missing = (id: string): SlotId[] => (["fox", "rin"] as const).filter((k) => needs(id)[k] && !host.items[k]);
   const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
+  // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
+  const showCover = (on: boolean) => {
+    cover.hidden = !on;
+    cover.style.display = on ? "grid" : "none";
+  };
   Object.assign(cover.style, {
     position: "fixed",
     zIndex: "40",
-    display: "grid",
+    display: "none",
     placeItems: "center",
     background: "var(--background)",
     color: "var(--foreground)",
@@ -1172,7 +1177,7 @@ export function mount(host: StudioHost) {
         label = it.name;
       Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
       cover.textContent = `Đang nạp ${label}… 0%`;
-      cover.hidden = false;
+      showCover(true);
       for (const el of waits()) el.inert = true, el.setAttribute("aria-busy", "true");
       try {
         for (const [i, id] of left.entries())
@@ -1183,7 +1188,7 @@ export function mount(host: StudioHost) {
         console.warn("in-page load", it.id, e);
         throw refuse(it, url, "không nạp được ở trang này");
       } finally {
-        cover.hidden = true;
+        showCover(false);
         for (const el of waits()) el.inert = false, el.removeAttribute("aria-busy");
       }
     };

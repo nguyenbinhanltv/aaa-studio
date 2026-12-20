@@ -526,7 +526,7 @@ try {
     const watch = setInterval(() => {
       solo.evaluate(() => {
         const c = document.querySelector('.st-loadcover')
-        return c && !c.hidden ? { text: c.textContent, inert: !!document.querySelector('.st-tree')?.inert } : null
+        return c?.checkVisibility() ? { text: c.textContent, inert: !!document.querySelector('.st-tree')?.inert } : null
       }).then((c) => { if (c) { seen.add(c.text); locked.add(c.inert) } }, () => {})
     }, 60)
     const t0 = Date.now()
@@ -534,7 +534,7 @@ try {
     const foxMs = Date.now() - t0
     clearInterval(watch)
     await solo.waitForTimeout(900)
-    const inPage = await solo.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('suhsin'), colossus: window.__studio.loaded('colossus'), cover: !document.querySelector('.st-loadcover')?.hidden, inert: !!document.querySelector('.st-tree')?.inert }))
+    const inPage = await solo.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('suhsin'), colossus: window.__studio.loaded('colossus'), cover: !!document.querySelector('.st-loadcover')?.checkVisibility(), inert: !!document.querySelector('.st-tree')?.inert }))
     const foxGot = [...new Set(asked.filter((u) => /boss_fox/.test(u)).map((u) => new URL(u).pathname))].sort()
     const foxMoves = await moves(solo)
     const foxShotIn = await solo.evaluate(() => window.__studio.replay.shot('claw', 45))
@@ -561,7 +561,7 @@ try {
     const rinIn = await solo.evaluate(() => window.__studio.choose('rin').then(() => 'resolved', (e) => String(e?.message ?? e)))
     const rinMs = Date.now() - t1
     await solo.waitForTimeout(900)
-    const rinState = await solo.evaluate(() => ({ item: window.__studio.state().item, active: window.__studio.state().active, loaded: ['rin', 's:intro', 'w:eclipse'].map((id) => window.__studio.loaded(id)) }))
+    const rinState = await solo.evaluate(() => ({ item: window.__studio.state().item, active: window.__studio.state().active, loaded: ['rin', 's:intro', 'w:eclipse'].map((id) => window.__studio.loaded(id)), cover: !!document.querySelector('.st-loadcover')?.checkVisibility() }))
     await solo.evaluate(() => window.__studio.fx('E'))
     await solo.waitForTimeout(500)
     const rinE = await solo.evaluate(() => window.__studio.now().name)
@@ -573,7 +573,7 @@ try {
     assert.equal(rinIn, 'resolved', 'choose(rin) on ?item=qing')
     assert.deepEqual(navigated.slice(beforeRin), [], 'choose(rin) loaded a new document')
     assert(await solo.evaluate(() => window.__sameDocument === true), 'choose(rin) reloaded the page')
-    assert.deepEqual(rinState, { item: 'rin', active: 0, loaded: [true, true, true] }, 'Rin on stage after the in-page load')
+    assert.deepEqual(rinState, { item: 'rin', active: 0, loaded: [true, true, true], cover: false }, 'Rin on stage after the in-page load')
     assert.equal(rinE, 'Skill_Resonance', 'her E after the in-page load')
     assert.equal(rinGot, 1, 'Rin04.glb requested once')
     assert(rinMoves.n >= 9, 'Rin moves measured: ' + rinMoves.n)
