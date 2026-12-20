@@ -250,5 +250,7 @@ export function renderer() {
     warmup,
     waves,
     device: r,
+    /** Studio v2 G9c: the target the scene pass draws into, for compiling an item loaded in the page (src/core/warm.ts). */
+    target: () => composer.readBuffer,
   };
 }

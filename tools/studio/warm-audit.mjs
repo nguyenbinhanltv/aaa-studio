@@ -2,7 +2,9 @@
 // muted: after loading, each move of a fixed script is played once and the shader programs linked during it are
 // counted, with the shader names. The rule (docs/architecture.md) is 0.
 // Xiao's 7 moves on /?practice&teamQA&item=qing (Xiao alone, as the old game page was), then Rin's 9 moves on
-// /?practice&teamQA (a gate since Studio v2 G6: G5 and A1 read 0 for all nine).
+// /?practice&teamQA (a gate since Studio v2 G6: G5 and A1 read 0 for all nine). Studio v2 G9c: then Suhsin loaded in the
+// page (/?item=qing, then __studio.choose('suhsin')), each of her moves played twice from the Studio (perf.all), and Rin
+// loaded in the same page after her (__studio.choose('rin')), each of her moves played twice the same way.
 //   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one move links a program
 import { chromium } from 'playwright-core'
 
@@ -90,6 +92,35 @@ try {
   const rinOnStage = (await team()).active === 0
   console.log(`Rin (fighter ${rinOnStage ? "Rin" : "not Rin"}): ${rinScript.length} moves, ${rinLinked} linked a program mid-fight`)
   if (rinLinked || !rinOnStage) failed++
+
+  // Studio v2 G9c: Suhsin loaded in the page through the warm gate (src/core/items.ts), then every move of hers twice.
+  await page.goto(server.resolvedUrls.local[0] + '?item=qing')
+  await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForTimeout(1500)
+  const brought = await page.evaluate(() => window.__studio.choose('suhsin').then(() => window.__studio.state().item, (e) => 'refused: ' + (e?.message ?? e)))
+  await page.waitForTimeout(800)
+  await page.evaluate(() => { window.__warm.links = []; window.__warm.on = true })
+  const foxRuns = brought === 'suhsin' ? [await page.evaluate(() => window.__studio.perf.all()), await page.evaluate(() => window.__studio.perf.all())] : [[], []]
+  const foxLinks = await page.evaluate(() => { window.__warm.on = false; return window.__warm.links })
+  for (const [pass, list] of foxRuns.entries())
+    for (const c of list) console.log(`${c.programs ? 'link' : 'ok  '} ${c.label.padEnd(36)} ${c.programs} programs (${pass ? 'second' : 'first'} play)`)
+  const foxMoves = foxRuns[0].length
+  console.log(`Suhsin loaded in the page (${brought}): ${foxMoves} moves twice, ${foxLinks.length / 2} programs linked ${foxLinks.length ? [...new Set(foxLinks)].join(', ') : ''}`)
+  if (brought !== 'suhsin' || foxMoves < 4 || foxLinks.length || foxRuns.flat().some((c) => c.programs)) failed++
+
+  // Studio v2 G9c: then Rin, loaded in the same page through her warm gate, and every move of hers twice.
+  const rinBrought = await page.evaluate(() => window.__studio.choose('rin').then(() => window.__studio.state().item, (e) => 'refused: ' + (e?.message ?? e)))
+  await page.waitForTimeout(800)
+  await page.evaluate(() => { window.__warm.links = []; window.__warm.on = true })
+  const rinRuns = rinBrought === 'rin' ? [await page.evaluate(() => window.__studio.perf.all()), await page.evaluate(() => window.__studio.perf.all())] : [[], []]
+  const rinLinks = await page.evaluate(() => { window.__warm.on = false; return window.__warm.links })
+  for (const [pass, list] of rinRuns.entries())
+    for (const c of list) console.log(`${c.programs ? 'link' : 'ok  '} ${c.label.padEnd(36)} ${c.programs} programs (${pass ? 'second' : 'first'} play)`)
+  const rinInPage = rinRuns[0].length
+  console.log(`Rin loaded in the page (${rinBrought}): ${rinInPage} moves twice, ${rinLinks.length / 2} programs linked ${rinLinks.length ? [...new Set(rinLinks)].join(', ') : ''}`)
+  if (rinBrought !== 'rin' || rinInPage < 9 || rinLinks.length || rinRuns.flat().some((c) => c.programs)) failed++
   if (errors.length) { console.log('page errors:', errors); failed++ }
 } finally {
   await browser.close()
