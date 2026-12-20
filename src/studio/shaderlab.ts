@@ -391,5 +391,28 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     release: () => void releaseAll(),
     presets: () => Object.keys(store()),
     held: () => held.size,
+    /** Studio v2 L7: every held value as "<material key>|<uniform>", for the Studio's state (src/studio/state.ts). */
+    heldValues() {
+      const out: Record<string, Value> = {};
+      for (const [m, h] of held) {
+        const key = entries.find((e) => e.material === m)?.key;
+        if (key) for (const [name, v] of h) out[`${key}|${name}`] = Array.isArray(v) ? v.slice() : v;
+      }
+      return out;
+    },
+    /** Hold these values (a state's), with no history; false when one of them found no material or uniform. */
+    holdValues(values: Record<string, Value>) {
+      if (!entries.length) scan();
+      let all = true;
+      for (const [k, v] of Object.entries(values)) {
+        const at = k.lastIndexOf("|"),
+          m = find(k.slice(0, at)),
+          name = k.slice(at + 1);
+        if (m && name in m.uniforms) set(m, name, v);
+        else all = false;
+      }
+      draw();
+      return all;
+    },
   };
 }

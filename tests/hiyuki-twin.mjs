@@ -47,15 +47,19 @@ try {
   await show(page, 'Hoạt ảnh')
   await page.waitForSelector('[data-clip="Hiyuki_Jade"]', { timeout: 30000 })
   assert.equal(await page.locator('.st-clip[data-clip^=U], .st-clip[data-clip^=J]').count(), 23)
-  assert.equal(await page.locator('.st-clip[data-clip^=D], .st-clip[data-clip^=N], .st-clip[data-clip^=L]').count(), 35)
+  assert.equal(await page.locator('.st-clip[data-clip^=D], .st-clip[data-clip^=N], .st-clip[data-clip^=L]:not([data-clip^=LT])').count(), 35)
+  assert.equal(await page.locator('.st-clip[data-clip^=LT]').count(), 4)
+  assert.equal(await page.locator('.st-clip[data-clip^=WS]').count(), 5)
   assert(await page.locator('.st-clip').count() >= 70)
-  console.log('All five HIYUKI katana sets available')
+  console.log('All seven HIYUKI katana sets available')
   for (const [id, frame, part, start, frames] of [
     ['Hiyuki_Violet', 179, 'D07', 166, 360],
     ['Hiyuki_Moon', 92, 'N05', 84, 250],
     ['Hiyuki_Star', 36, 'L03', 33, 340],
     ['Hiyuki_Rose', 87, 'U02', 83, 425],
     ['Hiyuki_Jade', 193, 'J02', 181, 992],
+    ['Hiyuki_Lightning', 159, 'LT04', 145, 326],
+    ['Hiyuki_Water', 661, 'WS04', 576, 1080],
   ]) {
     await page.click('.st-clip[data-clip="' + id + '"]')
     await page.waitForFunction(() => tracks.some(a => !a.paused && a.currentTime > 0 && a.readyState >= 2), null, { timeout: 10000 })
@@ -99,7 +103,7 @@ try {
     }
     await page.evaluate(name => { __studio.tl.setSpeed(1); __studio.tl.pick(name) }, id)
     const shots = {360:[61,156,192,202,209,249],250:[42,54,130,142,220],340:[74,125,158,185,198,204],425:[196,229],992:[506,638,707]}
-    for (const f of shots[frames]) {
+    for (const f of shots[frames] ?? (frames === 326 ? [38, 104] : [342, 529, 609, 690])) {
       await page.evaluate(f => __studio.tl.seek(f / 60), f)
       await page.waitForTimeout(220)
       await snap(f)

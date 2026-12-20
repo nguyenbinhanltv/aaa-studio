@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {launch} from './lib/studio-page.mjs'
 process.env.STUDIO_NOTES_DIR = mkdtempSync(join(tmpdir(), 'studio-casts-'))
 const {createServer} = await import('vite')
-const server = await createServer({server:{host:'127.0.0.1',port:14286,open:false}})
+const server = await createServer({server:{host:'127.0.0.1',port:14286,open:false,hmr:false,watch:null}})
 let browser
 try {
   await server.listen()

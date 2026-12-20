@@ -72,7 +72,7 @@ function plumes(root){
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending,
   uniforms:{clock:{value:0}},
   vertexShader:`attribute vec4 flow;varying vec4 q;
-   void main(){q=flow;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+   void main(){q=flow;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec4 q;uniform float clock;
    float h(vec2 p){vec3 n=fract(p.xyx*.1031);n+=dot(n,n.yzx+33.33);return fract((n.x+n.y)*n.z);}
    float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);

@@ -5,6 +5,9 @@
 // frame. A mark is `.ui-lane-mark[data-kind]`, never a `.st-tl-*` class (tests count those on the whole page).
 // Rule R2: the lanes and the table are drawn when the clip or its notes change; per frame only the playhead's one
 // CSS variable is written, only while the tab is on screen and the frame shown changed.
+// Studio v2 A3 adds two lanes that show only when they have marks: "Khóa chân", the planted stretches the inspector's
+// foot-lock markers measured (src/studio/inspect.ts), and "Khóa khai báo", the plants a clip declares (Qingxiao's
+// footLocks); each a span on the left foot's half of the lane (blue) or the right's (orange, dashed).
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
@@ -14,7 +17,7 @@ import type { Read } from "./store";
 import { dataTable, int, measure } from "./table";
 import { fpsOf, type Clip } from "../timeline";
 
-type MarkKind = "hit" | "swing" | "stop" | "cancel" | "cut" | "note" | "phase";
+type MarkKind = "hit" | "swing" | "stop" | "cancel" | "cut" | "note" | "phase" | "lock" | "declared";
 interface Mark {
   kind: MarkKind;
   /** Seconds into the clip. */
@@ -25,7 +28,11 @@ interface Mark {
   detail: string;
   /** Its place in time order. */
   i: number;
+  /** A foot lock's foot: 0 left, 1 right. */
+  foot?: 0 | 1;
 }
+/** The foot locks measured on the clip (src/studio/inspect.ts): foot, from and to (seconds), slide while planted (cm). */
+export type MeasuredLocks = readonly (readonly [foot: 0 | 1, from: number, to: number, slide: number])[];
 /** The lanes, top to bottom; each kind's place breaks ties between marks on one frame. */
 const LANES: [MarkKind, string][] = [
   ["hit", "Trúng đòn"],
@@ -35,11 +42,16 @@ const LANES: [MarkKind, string][] = [
   ["cut", "Cắt máy"],
   ["note", "Ghi chú"],
   ["phase", "Nhịp"],
+  ["lock", "Khóa chân"],
+  ["declared", "Khóa khai báo"],
 ];
+/** Lanes that show only when the clip has marks of their kind. */
+const OPTIONAL: MarkKind[] = ["phase", "lock", "declared"];
+const FOOT = ["trái", "phải"];
 const NAME = Object.fromEntries(LANES) as Record<MarkKind, string>;
 
 /** Every mark of `clip`, as the scrub bar draws its ticks (src/studio/timeline.ts), in time order. */
-function marksOf(clip: Clip, notes: number[]): Mark[] {
+function marksOf(clip: Clip, notes: number[], locks: MeasuredLocks | null): Mark[] {
   const out: Omit<Mark, "i">[] = [];
   const s = (t: number) => measure(t, 2, "s");
   for (const t of clip.hits ?? []) out.push({ kind: "hit", at: t, detail: "" });
@@ -49,6 +61,8 @@ function marksOf(clip: Clip, notes: number[]): Mark[] {
   for (const t of clip.cuts ?? []) out.push({ kind: "cut", at: t, detail: "" });
   for (const t of notes) out.push({ kind: "note", at: t, detail: "" });
   (clip.phases ?? []).forEach(([at, name], k) => out.push({ kind: "phase", at, detail: `${k + 1}. ${name}` }));
+  for (const [foot, from, to, slide] of locks ?? []) out.push({ kind: "lock", at: from, end: to, foot, detail: `${FOOT[foot]}, trượt ${measure(slide, 1, "cm")}` });
+  for (const [foot, from, to] of clip.footLocks ?? []) out.push({ kind: "declared", at: from, end: to, foot, detail: `${FOOT[foot]}, tới ${s(to)}` });
   const rank = (k: MarkKind) => LANES.findIndex(([x]) => x === k);
   return out.sort((a, b) => a.at - b.at || rank(a.kind) - rank(b.kind)).map((m, i) => ({ ...m, i }));
 }
@@ -67,9 +81,12 @@ export function timelineLanes(
     seek(t: number): void;
     /** The tab is on screen. */
     shown: Read<boolean>;
+    /** Studio v2 A3: the foot locks measured on the clip on the bar (null: none); a new array when they change. */
+    feet?(): MeasuredLocks | null;
   },
 ) {
   let clip: Clip | null = null,
+    feet: MeasuredLocks | null = null,
     notes: number[] = [],
     list: Mark[] = [],
     // The mark the keys last went to; -1 when none (or the clip moved off it).
@@ -117,7 +134,7 @@ export function timelineLanes(
     grid.hidden = hint.hidden = table.root.hidden = !c;
     for (const t of tracks.values()) t.replaceChildren();
     ruler.replaceChildren();
-    list = c ? marksOf(c, notes) : [];
+    list = c ? marksOf(c, notes, feet) : [];
     cursor = -1;
     shownFrame = -2;
     if (!c) {
@@ -133,8 +150,9 @@ export function timelineLanes(
       const at = n / f;
       ruler.append(h("span", { class: "ui-tick", style: `--at: ${at / c.dur}` }, h("b", null, measure(at, 2, "s")), h("small", null, "f" + n)));
     }
-    // The six lanes always show, empty or not; Nhịp only for a long move that has beats (Xiao's R).
-    rows[LANES.length - 1].hidden = !list.some((m) => m.kind === "phase");
+    // The six lanes always show, empty or not; Nhịp only for a long move that has beats (Xiao's R), the two foot-lock
+    // lanes only when there are locks.
+    LANES.forEach(([kind], k) => OPTIONAL.includes(kind) && (rows[k].hidden = !list.some((m) => m.kind === kind)));
     for (const m of list) {
       const b = button(
         {
@@ -143,7 +161,7 @@ export function timelineLanes(
           args: m.i,
           label: `${NAME[m.kind]}${m.detail ? " " + m.detail : ""} · frame ${frameOf(m.at)} · ${measure(m.at, 2, "s")}`,
           // Custom properties go in as a style string: set as fields of el.style they are dropped.
-          attrs: { class: "ui-lane-mark", data: { kind: m.kind }, style: `--at: ${m.at / c.dur}` + (m.end !== undefined ? `; --long: ${Math.max(0, Math.min(m.end, c.dur) - m.at) / c.dur}` : "") },
+          attrs: { class: "ui-lane-mark", data: { kind: m.kind, foot: m.foot }, style: `--at: ${m.at / c.dur}` + (m.end !== undefined ? `; --long: ${Math.max(0, Math.min(m.end, c.dur) - m.at) / c.dur}` : "") },
         },
         m.kind === "phase" ? String(m.detail.split(".")[0]) : "",
       );
@@ -156,8 +174,10 @@ export function timelineLanes(
   // The playhead: one CSS variable, written only while the tab is on screen and only when the frame changes.
   let shownFrame = -2;
   function frame() {
-    if (host.clip() !== clip) {
+    const now = host.feet?.() ?? null;
+    if (host.clip() !== clip || now !== feet) {
       clip = host.clip();
+      feet = now;
       draw();
     }
     if (!clip || !host.shown.peek()) return;

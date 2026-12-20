@@ -8,6 +8,7 @@
 // The tab reads and writes only under work/vfx-ref/, through tools/vite-studio-vfx.ts (dev and preview: the static
 // build has no such server and says so). It shows the approvals, never makes one: there is no approve button and no
 // route that writes log.md. Rule R2: nothing here runs per frame; the DOM changes only after a click, a key or a reply.
+// Studio v2 V6: the skill's scripts as jobs at steps 01, 10, 18 and 19, and step 20's performance runs (dossier-jobs.ts).
 import "./dossier.css";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
@@ -18,7 +19,9 @@ import { select } from "../ui/select";
 import { dataTable, int, measure } from "../ui/table";
 import { check } from "../../../.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs";
 import { effect, type Read } from "../ui/store";
+import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
+import { dossierJobs } from "./dossier-jobs";
 
 type Spec = Record<string, unknown>;
 type CamState = { shot: "full" | "portrait" | "back"; yaw: number; pitch: number; zoom: number };
@@ -29,8 +32,12 @@ interface StepRow {
   state: "approved" | "self" | "pending" | "stopped" | "none";
   line: string | null;
 }
-interface Dossier {
+export interface Dossier {
   id: string;
+  /** The folder as a job's command line names it (V6): "work/vfx-ref/<c>/<e>", absolute when the root is elsewhere. */
+  dir: string;
+  /** capture.json's characters and their moves. */
+  capture: Record<string, string[]>;
   brief: string | null;
   specText: string | null;
   spec: Spec | null;
@@ -62,6 +69,8 @@ export interface DossierHost {
   hold(): void;
   /** Draw calls of the last frame (src/studio/perf.ts live). */
   draws(): number;
+  /** A record of the performance table (src/studio/perf.ts begin()): closes once `done` has held for 0.4 s. */
+  perf: { begin(label: string, done: () => boolean): Promise<Cost> };
   /** The canvas on screen: a room's while one is open. */
   canvas(): HTMLCanvasElement;
   camera: { state(): CamState; restore(s: CamState): void };
@@ -209,7 +218,16 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     ),
     thumbs,
   );
-  const body = h("div", { class: "vx-dz-body" }, brief, steps, spec, lanes, budget, stills);
+  const jobs = dossierJobs({
+    host,
+    current: () => current,
+    reopen: () => (current ? open(current.id) : Promise.resolve()),
+    say: (text, error) => say(text, error),
+    save: (name, text) => save(name, text),
+    setLayers: (s, on) => setLayers(s, on),
+    online: () => online,
+  });
+  const body = h("div", { class: "vx-dz-body" }, brief, steps, jobs.root, spec, lanes, budget, stills);
   const root = h("div", { class: "vx-dossier", data: { ui: "tab:dossier", state: "loading" } }, head, note, status, source, empty, body);
   pane.append(root);
 
@@ -247,6 +265,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       return draw();
     }
     say("");
+    await jobs.sync();
     if (list.some((d) => d.id === want)) await open(want);
     else {
       current = null;
@@ -278,6 +297,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     const can = !!s && (s.origin === "game" || s.origin === "spec");
     if ((s?.id ?? null) === shownSrc && make.hidden === (!can || !online)) return;
     shownSrc = s?.id ?? null;
+    jobs.source();
     srcName.textContent = s ? `${s.name} · ${s.id} · ${s.frames} khung ở ${s.fps} fps` : "Chưa mở nguồn nào: chọn một chiêu hay một nguồn ở khu Kỹ năng VFX.";
     make.hidden = !can || !online;
     if (s && can) {
@@ -291,6 +311,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     drawSource();
     empty.hidden = !online || !!current;
     body.hidden = !current;
+    jobs.draw();
     if (!current) return;
     briefArea.value = current.brief ?? "";
     briefArea.placeholder = current.brief === null ? "Hồ sơ chưa có brief.md." : "";
@@ -503,7 +524,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     return on - off;
   }
 
-  async function save(name: "brief.md" | "spec.json", text: string) {
+  async function save(name: "brief.md" | "spec.json" | "perf.md", text: string) {
     if (!current) return false;
     const r = await ask<{ kept: string | null; same?: boolean; error?: string }>(`/file?path=${encodeURIComponent(current.id + "/" + name)}`, { method: "PUT", headers: { "Content-Type": name === "spec.json" ? "application/json" : "text/markdown" }, body: text });
     if (r.status !== 200) {

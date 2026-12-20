@@ -4,6 +4,9 @@
 // palette. Notes go to the project's Vite server (tools/vite-studio-notes.ts,
 // notes/studio/); without that server they stay in this browser and can
 // be exported.
+// Studio v2 L7: a note also keeps the Studio's whole state (`state`, src/studio/state.ts) beside the old fields (the
+// notes server keeps keys it does not know); a click on it goes back through restore(), a note written before goes
+// the old way. Each card has "Sao chép liên kết": the address that opens the Studio where the note was written.
 
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
@@ -11,6 +14,7 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
+import type { StudioState } from "./state";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -33,12 +37,14 @@ export interface Note {
   /** The effect source, its frame and its room (src/studio/vfx/player.ts state()). */
   vfx?: unknown;
   shot?: string;
+  /** Studio v2 L7: where the Studio was, whole. */
+  state?: StudioState;
   /** Offline only: the picture itself. */
   thumb?: string;
   reply?: string;
   history?: { at: string; status: string; text?: string }[];
 }
-export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx">;
+export type Where = Pick<Note, "item" | "itemName" | "clip" | "t" | "frame" | "fps" | "speed" | "backdrop" | "palette" | "camera" | "vfx" | "state">;
 
 export interface NotesHost {
   canvas: HTMLCanvasElement;
@@ -53,6 +59,8 @@ export interface NotesHost {
   restore(n: Note): void;
   /** The item is still on the Studio's list. A note about one that is not can only be closed. */
   known(item: string): boolean;
+  /** Copy the address of the note's place to the clipboard (Studio v2 L7). */
+  copyLink(n: Note): void;
 }
 
 const LABEL: Record<Status, string> = {
@@ -351,6 +359,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           ),
         );
       }
+      if (rank(n) === 0)
+        words.append(h("div", { class: "st-notecard-act" }, button({ variant: "bare", cmd: "notes.link", args: n.id, stop: true, attrs: { title: "Sao chép địa chỉ mở Studio đúng chỗ ghi chú này" } }, "Sao chép liên kết")));
       if (rank(n) === 1) {
         // Nothing to go back to and nothing left to fix: the note can only be closed.
         words.append(h("div", { class: "st-notecard-act" }, button({ variant: "bare", cmd: "notes.dismiss", args: n.id, stop: true }, "Đóng ghi chú")));
@@ -426,6 +436,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       },
     },
     { id: "notes.dismiss", title: "Đóng ghi chú về mục đã bỏ", group, run: (id) => byId(id) && setStatus(byId(id)!, "done", "Mục này đã bỏ khỏi Studio.") },
+    { id: "notes.link", title: "Sao chép liên kết của ghi chú", group, run: (id) => byId(id) && host.copyLink(byId(id)!) },
     {
       id: "notes.export",
       title: "Xuất ghi chú thành JSON",

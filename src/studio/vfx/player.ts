@@ -13,6 +13,7 @@ import type { Frame } from "../replay";
 import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
 import { clipSources } from "./adapters/clip";
+import { swordBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
@@ -172,7 +173,8 @@ export function studioVfx(host: VfxHost) {
   );
   live.append(goto, gotoB, resume, progress);
   head.append(name, origin, note, live, outcomes, layers);
-  root.append(head, rooms, list);
+  const swords = swordBrowser();
+  root.append(head, rooms, swords.root, list);
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -186,6 +188,7 @@ export function studioVfx(host: VfxHost) {
     bar.title = kind ? SCRUB_NOTE[kind] : "";
   }
   function drawHead() {
+    swords.mark(active?.id);
     head.hidden = !active;
     markScrub();
     if (!active) return;
@@ -221,9 +224,15 @@ export function studioVfx(host: VfxHost) {
       layers.append(row);
     }
   }
+  // Studio v2 A3: a looping clip played again each round leaves the list as it was: no nodes rebuilt for nothing.
+  let listKey = "";
   function drawList() {
+    const all = [...spec, ...extra],
+      key = all.map((s) => s.id + (active === s ? "*" : "")).join("|");
+    if (key === listKey && list.childElementCount === all.length) return;
+    listKey = key;
     list.replaceChildren();
-    for (const s of [...spec, ...extra]) {
+    for (const s of all) {
       const b = h("button", { class: "vx-src" }, s.name);
       b.dataset.src = s.id;
       b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
@@ -234,9 +243,9 @@ export function studioVfx(host: VfxHost) {
   }
 
   // ---- Sources -----------------------------------------------------------------
-  function refresh() {
+  function refresh(reloadClips = false) {
     const now = host.item();
-    if (now === item) return;
+    if (now === item && !reloadClips) return;
     item = now;
     // A source drawn on the stage belongs to the item it was opened on.
     if (active && active.stage === "scene" && own(active) && !extra.has(active)) leave();
@@ -244,7 +253,9 @@ export function studioVfx(host: VfxHost) {
       run: host.run,
       hold: host.hold,
     });
-    clips = clipSources(item, host.clips(), { playClip: host.playClip, seek: host.seekClip });
+    const takes = host.clips();
+    clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
+    swords.populate(item === "hiyuki" ? takes : []);
     if (active && !own(active) && !extra.has(active)) active = null;
     drawHead();
   }
@@ -289,6 +300,7 @@ export function studioVfx(host: VfxHost) {
   async function pick(id: string) {
     const s = all().find((x) => x.id === id);
     if (!s) return false;
+    if (s.stage === "scene" && shell.room) await shell.close();
     if (s.scrub === "live") {
       const f = host.fx().find((x) => `game:${item}:${x.id}` === id);
       if (f) host.run(f);
@@ -445,6 +457,7 @@ export function studioVfx(host: VfxHost) {
   drawList();
   const player = {
     root,
+    clipsReady: () => refresh(true),
     /** Each frame, after replay.step(): move an own-clip source by the frame's time. */
     tick(raw: number, fixed = false) {
       refresh();

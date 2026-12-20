@@ -39,6 +39,8 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Alt + 1 … 5", "Không gian làm việc: Nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện VFX, Phòng tập"],
       ["F6, Shift + F6", "Sang vùng kế, vùng trước"],
       ["Ctrl + \\", "Ẩn hoặc hiện mọi bảng"],
+      ["Ctrl + K", "Bảng lệnh: gõ tên lệnh (không cần dấu), Enter để chạy"],
+      ["Nút liên kết", "Chép địa chỉ mở Studio đúng chỗ này: mục, clip, frame, sân, camera"],
       ["Kéo mép bảng", "Đổi cỡ bảng; khi mép đang được chọn, phím mũi tên dịch 8 px"],
     ],
   ],

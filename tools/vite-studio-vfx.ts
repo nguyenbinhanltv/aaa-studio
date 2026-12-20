@@ -10,8 +10,10 @@
 //                                                   a new dossier: the folder and brief.md from the skill's brief template,
 //                                                   filled in from the source `from` (origin game or spec; others 400);
 //                                                   names in lower case, digits and hyphens (400); 409 if brief.md exists
-//   GET  /__studio/vfx/file?path=<c>/<e>/<still>.png  a still, for the tab to show
-//   PUT  /__studio/vfx/file?path=<c>/<e>/brief.md | spec.json   the text as it is (spec.json must parse)
+//   GET  /__studio/vfx/file?path=<c>/<e>/<file>     a file for the tab to show: the stills, and what the V6 jobs write
+//                                                   (clean.mp4, take.mp4, compare.mp4 with byte ranges; accents.png,
+//                                                   strip.png, compare.md, perf.md, take-measure.json, target-measure.json)
+//   PUT  /__studio/vfx/file?path=<c>/<e>/brief.md | spec.json | perf.md   the text as it is (spec.json must parse)
 //   POST /__studio/vfx/file?path=<c>/<e>/pose-<f>.png | take-<f>.png | orbit-<n>.png   a PNG still (X-Studio: 1)
 // A path outside the root, deeper or shallower than <c>/<e>/<file>, or naming log.md or any other file gets 403. A file
 // that is replaced is kept first as <name>.r<n>.<ext>, n one more than the last kept (identical content is not written).
@@ -23,7 +25,10 @@
 // Arguments are checked before anything starts (400): only the flags each script documents, no flag twice, numbers read
 // again as numbers, capture's character and move must be keys of the skill's assets/capture.json, every written path
 // (--out, compare's --dir) must sit under work/vfx-ref/ (relative paths are taken from there), every read path must be an
-// existing file inside the project. A second job while one runs gets 409.
+// existing file inside the project or under work/vfx-ref/. $STUDIO_VFX_REF moves work/vfx-ref/ for the jobs too, so a
+// test's dossiers in a temp folder can be measured; a job's paths there are passed to the script absolute. A second job
+// while one runs gets 409. GET /__studio/vfx/effect gives each dossier its folder as a job path (`dir`) and the
+// characters and moves of capture.json (`capture`), from which the tab builds its command lines.
 // capture and measure measure frames, so they take work/.perf-lock exactly as tools/test/locked.sh does (noclobber,
 // "<name> <pid> <date>"), but never wait for it: when the file is there they answer 409 at once with its content, and start
 // nothing. The lock is removed when the job ends, only if it is still ours. compare and audit run without the lock.
@@ -37,6 +42,16 @@ import { fromStudio } from './vite-local-guard'
 const SKILL = '.agents/skills/aaa-combat-vfx'
 const LIMIT = 64 * 1024
 const KEEP = 200
+
+/** The dossiers' root, work/vfx-ref/ unless $STUDIO_VFX_REF says otherwise (read per request). */
+const refRoot = (root: string) => resolve(process.env.STUDIO_VFX_REF || resolve(root, 'work/vfx-ref'))
+/** A path as a job's command line gives it: relative to the project inside it, absolute outside (a test's temp root). */
+const jobPath = (root: string, abs: string) => {
+  const r = relative(root, abs)
+  return (r !== '' && !r.startsWith('..') && !isAbsolute(r) ? r : abs).replaceAll('\\', '/')
+}
+/** capture.json's characters and their moves. */
+const captureConfig = (root: string) => JSON.parse(readFileSync(resolve(root, SKILL, 'assets/capture.json'), 'utf8')) as Record<string, { moves: Record<string, unknown> }>
 
 type Kind = 'num' | 'nums' | 'flag' | 'in' | 'out' | 'character' | 'move' | readonly string[] | RegExp
 interface Tool {
@@ -104,13 +119,13 @@ function checkArgs(root: string, tool: string, args: unknown): string[] {
   if (!spec) throw new Bad(`unknown tool "${tool}": use ${Object.keys(TOOLS).join(', ')}`)
   if (!Array.isArray(args) || args.length > 40 || !args.every((a) => typeof a === 'string' && a.length <= 400))
     throw new Bad('args must be an array of at most 40 strings')
-  const refDir = resolve(root, 'work/vfx-ref')
-  const rel = (abs: string) => relative(root, abs).replaceAll('\\', '/')
+  const refDir = refRoot(root)
+  const rel = (abs: string) => jobPath(root, abs)
   const inside = (base: string, abs: string) => {
     const r = relative(base, abs)
     return r !== '' && !r.startsWith('..') && !isAbsolute(r)
   }
-  const capture = JSON.parse(readFileSync(resolve(root, SKILL, 'assets/capture.json'), 'utf8')) as Record<string, { moves: Record<string, unknown> }>
+  const capture = captureConfig(root)
   const seen = new Map<string, string | true>()
   const out: string[] = []
   let positional: string | undefined
@@ -134,7 +149,7 @@ function checkArgs(root: string, tool: string, args: unknown): string[] {
     }
     if (kind === 'in') {
       const abs = resolve(root, v)
-      if (!inside(root, abs) || !existsSync(abs) || !statSync(abs).isFile()) throw new Bad(`${flag}: no file "${v}" in the project`)
+      if (!(inside(root, abs) || inside(refDir, abs)) || !existsSync(abs) || !statSync(abs).isFile()) throw new Bad(`${flag}: no file "${v}" in the project`)
       return rel(abs)
     }
     if (kind === 'character') {
@@ -310,7 +325,10 @@ function runner(root: string) {
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** The stills the tab takes in the browser. */
 const STILL = /^(?:pose|take|orbit)-\d{1,4}\.png$/
-const TEXTS = new Set(['brief.md', 'spec.json'])
+const TEXTS = new Set(['brief.md', 'spec.json', 'perf.md'])
+/** What the tab may read back: the stills (capture.mjs's too, design- and old- included) and the V6 jobs' results. */
+const SHOWN = /^(?:(?:design-)?(?:pose|take|old)-\d{1,4}\.png|orbit-\d{1,4}\.png|(?:design-)?(?:clean|take|old|compare)\.mp4|accents\.png|strip\.png|compare\.md|perf\.md|(?:take|target)-measure\.json)$/
+const TYPES: Record<string, string> = { png: 'image/png', mp4: 'video/mp4', md: 'text/markdown; charset=utf-8', json: 'text/plain; charset=utf-8' }
 const STILL_LIMIT = 16 * 1024 * 1024
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -435,7 +453,7 @@ function brief(root: string, character: string, effect: string, from: Record<str
 }
 
 function dossiers(root: string) {
-  const base = () => resolve(process.env.STUDIO_VFX_REF || resolve(root, 'work/vfx-ref'))
+  const base = () => refRoot(root)
   /** The folder of dossier `id` ("<character>/<effect>"), or a Refused. */
   function folder(id: string) {
     const [c, e, ...more] = id.split('/')
@@ -508,8 +526,12 @@ function dossiers(root: string) {
       } catch (e) {
         specError = (e as Error).message
       }
+    const capture = captureConfig(root)
     return {
       id,
+      /** The folder as a job's command line names it (V6). */
+      dir: jobPath(root, dir),
+      capture: Object.fromEntries(Object.entries(capture).map(([k, v]) => [k, Object.keys(v.moves)])),
       brief: read(resolve(dir, 'brief.md')),
       specText,
       spec,
@@ -558,12 +580,29 @@ function dossiers(root: string) {
       }
       const path = url.searchParams.get('path') ?? ''
       if (req.method === 'GET') {
-        const f = file(path, (n) => STILL.test(n))
+        const f = file(path, (n) => SHOWN.test(n))
         if (!existsSync(f.abs)) return send(res, 404, { error: 'no file' })
-        res.statusCode = 200
-        res.setHeader('Content-Type', 'image/png')
+        const data = readFileSync(f.abs)
+        res.setHeader('Content-Type', TYPES[f.name.slice(f.name.lastIndexOf('.') + 1)])
         res.setHeader('Cache-Control', 'no-store')
-        return res.end(readFileSync(f.abs))
+        res.setHeader('Accept-Ranges', 'bytes')
+        // A <video> asks for byte ranges.
+        const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''))
+        if (range && (range[1] || range[2])) {
+          const size = data.length
+          const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+          const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1
+          if (start >= size || start > end) {
+            res.statusCode = 416
+            res.setHeader('Content-Range', `bytes */${size}`)
+            return res.end()
+          }
+          res.statusCode = 206
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`)
+          return res.end(data.subarray(start, end + 1))
+        }
+        res.statusCode = 200
+        return res.end(data)
       }
       if (req.method === 'PUT') {
         const f = file(path, (n) => TEXTS.has(n))

@@ -10,6 +10,8 @@ export interface Command {
   run(args?: unknown): unknown;
   /** Off: the key passes on and run() does nothing. */
   enabled?(): boolean;
+  /** Studio v2 L7: why it is off now, in a few words, for the Ctrl+K palette. */
+  why?(): string | undefined;
   /** "Space", "R", "ArrowLeft", "Ctrl+Enter", "?" (a symbol as typed, whatever Shift it took). */
   keys?: string[];
   scope?: Scope | Scope[];

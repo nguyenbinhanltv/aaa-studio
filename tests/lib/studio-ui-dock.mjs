@@ -158,6 +158,8 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.evaluate(() => window.__studio.ui.show('dock:So sánh'))
   await p2.evaluate(() => window.__studio.compare.save('E'))
   const diffs = await p2.evaluate(() => window.__studio.compare.against('E'))
+  // Studio v2 L7: the move's own steps, as many as its baseline says.
+  const steps = (await p2.evaluate(() => window.__studio.compare.info('E'))).steps.length
   await p2.waitForTimeout(200)
   report.compare = await p2.evaluate(() => {
     const d = document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect()
@@ -175,11 +177,11 @@ export async function dock({ open, browser, outDir, errors }) {
   say('So sánh', JSON.stringify({ ...report.compare, thumbs: report.compare.thumbs.length }), 'changed', diffs.map((x) => x.changed.toFixed(3)).join(' '))
   const c = report.compare
   assert.equal(c.dock, 260, 'the dock is not 260 px high')
-  assert.equal(c.thumbs.length, 12, 'four steps, three pictures each')
+  assert.equal(c.thumbs.length, 3 * steps, `${steps} steps, three pictures each`)
   assert(c.thumbs.every(([w, h]) => w >= 160 - 0.5 && h >= 90 - 0.5), 'a Compare picture under 160x90: ' + JSON.stringify(c.thumbs))
   assert(c.row.scrollWidth > c.row.clientWidth && c.row.inDock, 'the Compare row does not scroll inside the dock: ' + JSON.stringify(c.row))
   assert(c.page.scrollWidth <= c.page.W && c.page.scrollHeight <= c.page.H, 'the page scrolls: ' + JSON.stringify(c.page))
-  assert.equal(c.table, 4, 'one table row per step')
+  assert.equal(c.table, steps, 'one table row per step')
   await p2.click('#studio .lab-compare .lab-shot >> nth=1'); await p2.waitForTimeout(250)
   const big = await p2.evaluate(() => { const c = document.querySelector('.lab-zoom canvas.lab-big'); return c ? c.getBoundingClientRect().width : 0 })
   assert(big > 400, 'a Compare picture does not open large: ' + big)

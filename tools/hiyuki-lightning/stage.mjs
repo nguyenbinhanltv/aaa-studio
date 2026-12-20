@@ -179,6 +179,24 @@ export function stage(scene) {
     }),
   )
   scene.add(dust)
+  const targets = practiceTargets(scene, dummyShade)
+  return (f, model, miss) => {
+    targets(f, miss)
+    const hips = model.getObjectByName('hips').getWorldPosition(V())
+    blob.position.set(0, 0.005, hips.z)
+    blob.material.opacity = 0.54 / Math.max(hips.y, 1)
+    foot.forEach((m, i) => {
+      const p = model.getObjectByName(i ? 'footR' : 'footL').getWorldPosition(V())
+      m.position.set(p.x, 0.006, p.z)
+      m.material.opacity = 0.85 * Math.max(0, 1 - (p.y - 0.149) * 4)
+    })
+    dust.position.y = f * 0.0016
+    dust.rotation.y = f * 0.0007
+  }
+}
+
+export function practiceTargets(scene, dummyShade) {
+  const black = 0x151625
   const target = new T.Group()
   scene.add(target)
   function cyl(y, r, h, c, glow = false) {
@@ -227,22 +245,14 @@ export function stage(scene) {
     [179, 4.35, 0.253, -90],
     [194, 4.45, 0.253, -90],
   ]
-  return (f, model, miss) => {
+  return (f, miss) => {
     const [z, h, angle] = sample(marks, f)
     target.position.set(0, h, z)
     target.rotation.x = (-angle * Math.PI) / 180
-    target.visible = dummyShade.visible = !miss
+    target.visible = !miss
+    if (!dummyShade) return
+    dummyShade.visible = !miss
     dummyShade.position.set(0, 0.006, z)
     dummyShade.material.opacity = 0.59 / Math.max(h, 1)
-    const hips = model.getObjectByName('hips').getWorldPosition(V())
-    blob.position.set(0, 0.005, hips.z)
-    blob.material.opacity = 0.54 / Math.max(hips.y, 1)
-    foot.forEach((m, i) => {
-      const p = model.getObjectByName(i ? 'footR' : 'footL').getWorldPosition(V())
-      m.position.set(p.x, 0.006, p.z)
-      m.material.opacity = 0.85 * Math.max(0, 1 - (p.y - 0.149) * 4)
-    })
-    dust.position.y = f * 0.0016
-    dust.rotation.y = f * 0.0007
   }
 }

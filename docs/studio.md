@@ -23,7 +23,7 @@ Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`
 | Danh mục | cạnh rail, 232 px (280 px khi cửa sổ rộng từ 1800 px); kéo được từ 200 tới 420 px | cây mục, danh sách clip, danh sách chiêu |
 | Viewport | ở giữa, không bao giờ nhỏ hơn 560 x 360 | sân khấu |
 | Hàng transport | dưới viewport, 40 px | góc máy, Xoay, thanh thời gian, nút **Cảnh** |
-| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Sổ nhân vật, Rig, Shader, Ghi chú, Tham khảo |
+| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Sổ nhân vật, Rig, Shader, Ghi chú, Tham khảo, Soi clip |
 | Công cụ đo (bảng dưới) | dưới hàng transport, 200 px; cửa sổ cao từ 1000 px thì 260 px và mở sẵn; kéo được từ 160 px tới 60 % chiều cao cửa sổ | các tab Dòng thời gian, Hiệu năng, Chuyển động, So sánh, Số đo |
 | Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím |
 
@@ -32,9 +32,9 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 | Workspace | Danh mục | Thuộc tính | Bảng dưới |
 |---|---|---|---|
 | **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
-| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
+| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo |
-| **Thư viện VFX** (`library`) | Twin Casts (VFX 3D · SFX · Camera 360°) và nút về Kỹ năng VFX | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
+| **Thư viện VFX** (`library`) | 15 phòng thử, tìm kiếm và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú, Kiểm thử | Hiệu năng |
 
 - **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép cũng nhận **Tab**: phím mũi tên dịch 8 px (giữ **Shift**: 32 px), **Home** và **End** về cỡ nhỏ nhất và lớn nhất.
@@ -55,7 +55,8 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Hoàn tác, làm lại** (Studio v2 L6): **Ctrl+Z** hoàn tác, **Ctrl+Shift+Z** hoặc **Ctrl+Y** làm lại, ở mọi chỗ trừ lúc đang gõ chữ (trong ô chữ, Ctrl+Z là của ô đó). Hai nút mũi tên ở thanh trên làm việc tương tự và ghi tên việc sẽ hoàn tác. Xem phần **Hoàn tác và làm lại** dưới đây.
 - **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** và **C** vẫn tắt tiếng, đổi bảng màu ngay cả khi tiêu điểm ở cây.
 - **Trong danh sách clip và danh sách chiêu:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn. **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
-- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây). **Ctrl+K** để dành cho bảng lệnh sau này.
+- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây).
+- **Ctrl+K** (Studio v2 L7, chạy cả lúc đang gõ chữ; hoặc nút ⌘ ở thanh trên) mở **bảng lệnh**: mọi lệnh của Studio trong một danh sách. Gõ để lọc, không cần dấu ("do tat" ra **Đo tất cả**); **↑ ↓** chọn, **Enter** chạy, **Esc** đóng và trả tiêu điểm về chỗ cũ. Lệnh vừa chạy từ bảng lệnh nằm đầu, ở nhóm **Vừa dùng**. Mỗi dòng ghi phím tắt của lệnh; lệnh đang khóa vẫn hiện, mờ đi, kèm lý do ("Khóa: chưa có gì để hoàn tác"). Lệnh cần chọn một thứ có một dòng cho mỗi lựa chọn (**Góc máy: Chân dung**, **Phát chiêu: Severing Note (E)**, **Mở workspace…: Workspace Kỹ năng VFX**); lệnh chỉ dùng được từ nút của nó trong bảng (một ghi chú, một ảnh So sánh) ghi như vậy. Mã: `src/studio/ui/palette.ts`; từ console `__studio.palette.open()`, `__studio.palette.find("do tat")`.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
 ### Lệnh từ console (`__studio` bản 2)
@@ -66,6 +67,29 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - `__studio.ui.viewport()` và `__studio.safe` là ô viewport lùi vào 12 px. Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; HUD trận đấu xếp theo chúng.
 - Lệnh của vỏ: `ws.show` (kèm id workspace), `panel.toggle` (kèm `browser`, `inspector` hoặc `dock`), `panels.toggle`, `region.next`, `region.prev`.
 - `__studio.history.undo()`, `__studio.history.redo()` (Studio v2 L6) như Ctrl+Z và Ctrl+Shift+Z, trả `false` khi không còn gì; `__studio.history.list()` cho tên các việc ở hai ngăn, cũ trước. Lệnh: `history.undo`, `history.redo`.
+- `__studio.snapshot()` (Studio v2 L7, `src/studio/state.ts`) cho trạng thái của Studio thành một đối tượng `StudioState`: workspace, mục, sân, clip và thời điểm (giây), chiêu và bước cố định, tốc độ, Lặp, Tại chỗ, góc máy, camera, bảng màu, Bloom, độ nét, hình nộm, tab đang mở, uniform đang giữ. `__studio.restore(s)` đưa Studio về đó theo một thứ tự cố định (workspace, mục, sân, bảng màu, Bloom, độ nét, hình nộm, nguồn hiệu ứng, clip, tốc độ, Lặp, Tại chỗ, chiêu, góc máy, camera, tab, uniform) và trả `{ applied, skipped }`: phần đã áp và phần không áp được. `__studio.link()` cho địa chỉ mở Studio đúng chỗ đó (`__studio.link(s)` cho một trạng thái khác). Lệnh `link.copy` (nút liên kết ở thanh trên) chép địa chỉ đó.
+
+## Liên kết sâu (Studio v2 L7)
+
+Địa chỉ trên thanh trình duyệt đi theo Studio: đổi mục, clip, sân, tab hay dừng ở một frame thì địa chỉ đổi theo (bằng `history.replaceState`, không thêm vào lịch sử, nhiều nhất bốn lần một giây khi tua). Lúc clip hay chiêu đang chạy, địa chỉ không ghi thời điểm nên không đổi. Mở lại địa chỉ đó (hoặc gửi cho người khác) là về đúng chỗ. Ví dụ `?ws=vfx&item=rin&fx=E&step=30&arena=neutral-grid` mở Rin ở workspace Kỹ năng VFX, chiêu E dừng ở bước 30 (nửa giây), trên lưới trung tính.
+
+| Tham số | Nghĩa |
+|---|---|
+| `?ws=vfx` | workspace: `character`, `animation`, `vfx`, `library`, `arena` |
+| `?item=qing` | mục trong cây: `rin`, `qing`, `hiyuki`, `xueli`, `suhsin`, `colossus`, `tacet`, `s:intro`, `w:jian`… |
+| `?arena=ink-wash-stage` | sân và nền: `neutral-grid`, `neutral-grid:dark`, `ink-wash-stage`, `legacy-game-arena` |
+| `?clip=A1&t=0.4` | clip, dừng ở giây `t` |
+| `?fx=E&step=30` | chiêu, dừng ở bước cố định 1/60 giây thứ `step` (không có `step`: phát chiêu) |
+| `?src=lib:eclipse&room=eclipse` | nguồn hiệu ứng riêng và phòng thử của nó; `outcome`, `cancelAt`, `layers` (các lớp đang tắt, cách nhau bởi dấu phẩy), `rs` (trạng thái phòng, JSON) đi kèm |
+| `?speed=0.5&loop=0&still=1` | tốc độ (1, 0.5, 0.25), Lặp, Tại chỗ |
+| `?shot=portrait&cam=0.28,0.02,1` | góc máy (`full`, `portrait`, `back`) và camera: góc quay, góc ngẩng, độ zoom |
+| `?pal=Glacio&bloom=0&q=75` | bảng màu của Rin, Bloom, độ nét (`auto`, `full`, `75`) |
+| `?dummy=1` | hình nộm trước nhân vật |
+| `?tab=Shader&dock=Hiệu năng` | tab đang mở ở bảng Thuộc tính và bảng dưới |
+| `?held={...}` | uniform đang giữ ở tab Shader, JSON `"<vật liệu>\|<uniform>": giá trị` |
+| `?seed=1` | dành cho A4 (hạt giống của bước cố định); hôm nay không áp |
+
+Tham số trùng với lúc trang vừa mở (workspace Hoạt ảnh, lưới trung tính, tốc độ 1, Lặp bật…) được bỏ đi cho gọn. Các tham số khác trên địa chỉ (`?teamQA`, `?rate`) được giữ nguyên. Mục cần Rin mở trên trang không có Rin thì trang tự mở lại cả địa chỉ, có Rin. HIYUKI và Tuyết Ly tải file lần đầu được chọn: địa chỉ chờ file vào rồi mới tới clip và thời điểm.
 
 ## Chọn mục (cây mục ở bảng Danh mục)
 
@@ -105,8 +129,19 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng workspace Kỹ năng VFX hoặc **Phòng tập**;
   - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
   - Chiêu R của Qingxiao (`Billows_Beneath_Heaven`) có thêm bốn cột tím đánh số trên thanh: 1 ra tay, 2 dàn kiếm, 3 lao xuống, 4 va chạm (rê chuột để xem tên), lấy từ mốc hiệu ứng của clip.
-- **Số frame theo tốc độ gốc của clip** (Studio v2 L5): mỗi clip có tốc độ riêng (`Clip.fps`, mặc định 30). Clip của Rin04 là 60 fps, nên ô thời gian, số frame trong danh sách clip, phím ← → và bước của thanh thời gian đi theo 1/60 s; clip khác theo 1/30 s. Ví dụ lần chạm đầu của Hồng Ấn (A1) là frame 14.
+- **Số frame theo tốc độ gốc của clip** (Studio v2 L5): mỗi clip có tốc độ riêng (`Clip.fps`, mặc định 30). Clip của Rin04 là 60 fps, nên ô thời gian, số frame trong danh sách clip, phím ← → và bước của thanh thời gian đi theo 1/60 s; clip khác theo 1/30 s. Ví dụ lần chạm đầu của Hồng Ấn (A1) là frame 14. Từ Studio v2 A3, clip không tự ghi tốc độ thì lấy bước trung vị giữa các khóa của nó trong GLB mà game phát (Qingxiao: `public/assets/qingxiao/qingxiao.glb`; Suhsin: `boss_fox.glb`, `boss_fox_colossal.glb`): cả 47 clip của Qingxiao và mọi clip của hai dạng Suhsin là 60 fps (đòn của con rối Tacet vẫn 30). File đọc một lần khi chọn mục, chỉ phần clip; trong lúc chờ, danh sách tạm tính 30 fps.
 - **Tab Dòng thời gian** ở bảng dưới (workspace Hoạt ảnh và Kỹ năng VFX): mỗi loại mốc một làn có tên (Trúng đòn, Vung, Hit-stop, Hủy đòn, Cắt máy, Ghi chú; thêm làn Nhịp cho chiêu có nhịp), mỗi loại một hình riêng (thoi, dải, dải sọc, tam giác, vạch đứng, chấm tròn), trên thước đo giây và frame. Bấm một mốc để tới đó. Dưới các làn là bảng mốc: mỗi mốc một hàng (frame, giây, chi tiết như độ dài hit-stop), bấm tên mốc để tới đó; hàng của mốc vừa tới được tô sáng. **Ctrl+→**, **Ctrl+←** đi qua từng mốc theo thứ tự, kể cả hai mốc cùng một frame.
+  - Hai làn chỉ hiện khi có mốc (Studio v2 A3): **Khóa chân**, các lần chân chạm đất mà dấu khóa chân đo được (tab Soi clip), và **Khóa khai báo**, các lần chạm đất clip tự khai (`footLocks` của Qingxiao), để so hai thứ với nhau. Chân trái nằm nửa trên của làn, màu xanh dương; chân phải nửa dưới, màu cam, viền đứt.
+
+## Soi clip (tab ở bảng Thuộc tính, workspace Hoạt ảnh; Studio v2 A3)
+
+Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/studio/inspect.ts`.
+
+- **Dấu xương:** bật **Dấu xương** để vẽ đường đi của tối đa 6 xương, mỗi frame một dấu chéo nhỏ, mỗi xương một màu (chấm màu cạnh tên). Lần đầu bật, Studio chọn hai bàn tay, mũi vũ khí nếu xương có trong bộ xương thân, và đầu. Chọn xương ở ô **Xương** rồi bấm **Thêm**; bấm **×** cạnh tên để bỏ. Dấu đầy dần khi clip chạy hết một vòng (tắt **Tại chỗ** thì mỗi vòng mới vẽ lại từ đầu).
+- **Dấu khóa chân:** bật **Khóa chân** để vẽ một vòng trên sàn ở mỗi lần chân chạm đất, theo luật khóa chân của game (cách điểm thấp nhất của chân dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s; cùng mã với tab Chuyển động). Màu theo độ trượt khi chạm đất, đã trừ tốc độ chung của hai chân như cột Trượt của tab Chuyển động: xanh dưới 1 cm, vàng dưới 3 cm, đỏ từ 3 cm. **Lấy mọi frame** tua qua từng frame một lần (có thanh tiến độ và nút Dừng ở bảng dưới) để dấu đủ mọi frame mà không phải chờ clip chạy. Khi đủ mọi frame, bảng dưới nút ghi từng lần chạm đất (chân, frame đầu, frame cuối, trượt) và làn **Khóa chân** của tab Dòng thời gian hiện các lần đó.
+- **Gắn nhanh:** chọn **Nguồn** (một file GLB của sổ nhân vật, `xiao-performance.glb` của Qingxiao, hoặc **Tệp trên máy này…**), chọn **Clip**, bấm **Gắn**. Clip được khớp vào bộ xương của mục đang ở trên sân theo tên xương; dưới 90 % xương khớp, hoặc thiếu xương gốc, thì Studio không gắn và ghi lý do cùng tên các xương thiếu. Clip gắn chạy trên một bộ trộn hoạt ảnh riêng của Studio; đồng hồ của game đứng yên trong lúc đó, còn thanh thời gian (chạy, dừng, tua, từng frame, Lặp, tốc độ) điều khiển clip gắn. **Bỏ gắn** (hoặc **Ctrl+Z**) trả lại clip và tư thế trước khi gắn; chọn clip khác hay mục khác cũng bỏ gắn. Không có bộ chuyển hoạt ảnh giữa hai bộ xương khác nhau: clip chỉ chạy đúng khi tên xương trùng. Với Qingxiao, clip gắn vào thân Frostblade đang hiện (rig cũ ẩn của cô chỉ giữ đồng hồ clip, không lái từng xương của thân).
+- Bật tắt dấu, thêm bớt xương, gắn và bỏ gắn đều hoàn tác được (**Ctrl+Z**).
+- Lệnh: `anim.markers.bones`, `anim.markers.feet`, `anim.markers.add`, `anim.markers.remove`, `anim.markers.bake`, `anim.attach`, `anim.detach`. Từ console: `__studio.inspect.clips()` (mọi clip của mục với `fps` và `frames`), `ready()` (chờ tốc độ clip của mục), `play(id, { loop, speed })`, `pause()`, `frame(n?)`, `markers({ bones, feet })`, `bake()`, `locks()`, `sources()`, `load(nguồn hoặc File)`, `attach(clip, mục)`, `detach()`, `report()`. Kiểm tra: `node tests/studio-workshops.mjs <build> inspect`.
 
 ## Cutscene
 
@@ -116,6 +151,14 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - Cảnh dùng camera của nó: các nút Toàn thân, Chân dung, Phía sau, Xoay, Tại chỗ tắt đi.
 
 ## Kỹ năng VFX (workspace; chiêu ở bảng Danh mục)
+
+### HIYUKI
+
+Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu. Nhóm **Chiêu hoàn chỉnh** gồm 13 bản, kể cả các biến thể, Iai, [ba chiêu kiếm R1](hiyuki-r1.md), Lôi Trảm R3 và Thủy Trảm R2. Các nhóm còn lại chứa động tác chiến đấu và đoạn con. Cả danh sách có 105 mục. Chọn **Toàn thân** để theo máy quay của chiêu, **Góc rộng** để so quỹ đạo. Dùng thanh thời gian để tua và xem từng nhát. Các chiêu trình diễn này chưa gán sát thương hoặc phím mới trong Phòng tập.
+
+Để xem Thủy Trảm ở giây 11, mở `/?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11`. Đổi thành `/?ws=vfx&item=hiyuki&clip=Hiyuki_Lightning&t=2.65` để xem Lôi Trảm. Khi đã có GLB và bản phối WAV trong hai thư mục dựng R3 và R2, chạy `node tools/hiyuki-twin/elements-pack.mjs` để đóng gói lại chuyển động, quỹ đạo kiếm và âm thanh. Kiểm tra bằng `node tests/hiyuki-twin.mjs` và `node tests/studio-vfx-catalog.mjs`.
+
+### Chiêu trong trận
 
 - Danh sách chiêu nằm dưới cây mục. Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn. Mỗi lần bấm là chiêu đầu của một trận mới: hình nộm đứng yên, thanh choáng đầy, Thực rỗng.
 - Qingxiao có thêm **Đánh trên không 1→3** (bay rồi chuột trái ba lần, đòn thứ ba là nhát bổ xuống), **Plunge** (Space khi đang bay) và **Heaven's Reckoning** (đòn thứ năm sau chuỗi Ephemeral). Đỡ đòn và rời sân chưa có dòng: cần đòn của địch hoặc người thay vào.
@@ -130,7 +173,13 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
 - Nút bật/tắt Bloom nằm ở lớp nổi **Cảnh**.
 
-## Thư viện VFX: 98 thẻ tham khảo (Studio v2 V4)
+## Thư viện VFX
+
+Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên để mở phòng trong **Kỹ năng VFX**, sau đó chọn **Đóng phòng** để về sân. Phòng **Huyết Hoa** có 10 mẫu dùng chung bộ dựng. Chọn mẫu, bấm **Khung chính**, kéo chuột để xoay hoặc bấm **Góc gốc**. Thử bật tắt **Quầng sáng** và **Lưới sàn** để kiểm tra hình.
+
+Danh mục cũng có **Bàn phối**, **Mẫu vật liệu** (66 mẫu), **Eclipse 13s**, **Crystal Prism Slash** và **Crimson Starburst Leap**. Nút **98 hiệu ứng tham khảo** mở lưới thẻ ở bảng dưới. Các tệp tham khảo của 00GameDevs cho lưới thẻ và phòng vật liệu được phục vụ qua máy chủ dev hoặc preview.
+
+### 98 thẻ tham khảo (Studio v2 V4)
 
 - Bảng dưới của workspace **Thư viện VFX** có tab **Thư viện**: 98 hiệu ứng tham khảo của 00GameDevs (MIT, `vendor/00gamedevs/`), mỗi thẻ một ảnh nhỏ, tên tiếng Việt, tên gốc, nhóm, thời lượng và nhãn "Tham khảo". Sân và nhân vật vẫn ở phía trên trong lúc lưới mở. Lưới chỉ dựng các hàng đang thấy; mũi tên, **Home**, **End** di chuyển, **Enter** chọn.
 - Ô tìm không cần dấu ("hoa than kiem" ra Hỏa thần kiếm); mười nút nhóm lọc theo nhóm của thư viện cũ. Lưới chỉ tải một ảnh: atlas `vendor/thumbs/00gamedevs.webp` (dưới 1,5 MB, kèm `vendor/thumbs/thumbs.json`), do `node tools/studio/vfx-thumbs.mjs <build>` chụp lại khi file hiệu ứng đổi (trong `tools/test/locked.sh`).
@@ -146,6 +195,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 3. Ghi chú lưu vào `notes/studio/` (có trong git), gồm ảnh, mục, clip, frame cùng tốc độ khung của clip (`fps`; ghi chú cũ không có thì đọc là 30) và góc camera.
    - Trên thanh thời gian có dấu đỏ ở frame đã ghi chú.
    - Danh sách ghi chú là tab **Ghi chú** ở bảng Thuộc tính, có ở mọi workspace. Bấm một ghi chú trong danh sách để quay lại đúng chỗ đó.
+   - Từ Studio v2 L7, ghi chú còn lưu cả trạng thái của Studio (`state`, như `__studio.snapshot()`): bấm vào ghi chú là về đúng mục, clip, frame, sân, camera, tab như lúc viết. Ghi chú viết trước đó vẫn quay lại theo cách cũ. Nút **Sao chép liên kết** trên mỗi ghi chú chép địa chỉ mở Studio đúng chỗ ghi chú đó.
    - Danh sách mở ra ở bộ lọc **Chưa xong**. Bấm **Tất cả** để xem cả ghi chú đã đóng, hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc riêng. Số bên cạnh là số ghi chú.
 4. Khi tôi sửa xong, ghi chú chuyển sang "Đã sửa". Bạn bấm **OK** để đóng, hoặc **Chưa được** để mở lại.
 5. Ghi chú viết cho một mục đã bỏ khỏi Studio (ví dụ bản Rin cũ) nằm dưới tiêu đề **Mục đã bỏ khỏi Studio**. Bấm vào nó không đưa đi đâu; bấm **Đóng ghi chú** để đóng.
@@ -169,7 +219,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - Mở workspace **Phòng tập** (**Alt+5**) rồi bấm **Điều khiển trực tiếp** ở chân viewport; hoặc bấm **Phòng tập** ở lớp nổi Cảnh; hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Bảng Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại, rail chuyển sang Phòng tập; thanh trên với nút tắt tiếng vẫn ở đó.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Hàng transport lúc này chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
-- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước.
+- **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước. Từ Studio v2 L7 lúc vào là `__studio.snapshot()`, lúc ra là `__studio.restore()` (cộng chỗ đứng của nhân vật và chiêu đang lặp, hai thứ trạng thái không ghi).
 - Mã của Phòng tập (`src/studio/arenas/legacy-game-arena/fight/practice.ts`) chỉ tải ở lần vào đầu (dưới 8 KB). Cờ điều khiển: `src/studio/arenas/mode.ts`.
 - Từ console: `__studio.practice.enter()`, `__studio.practice.leave()`, `__studio.practice.captured`, `__studio.practice.on(fn)`.
 
@@ -262,6 +312,12 @@ Tab "Hồ sơ" ở bảng dưới của khu Kỹ năng VFX (`src/studio/vfx/doss
 
 - **Brief** (`brief.md`), sửa và **Lưu brief**.
 - **22 bước 00–21**, đọc từ bảng bước của `.agents/skills/aaa-combat-vfx/references/workflow.md`: trạng thái duyệt đọc từ `log.md` (Đã duyệt, Tự duyệt, Chờ duyệt, Dừng; thiếu `log.md` là chưa duyệt gì) và các file bước đó để lại đã có hay chưa. Trạng thái duyệt chỉ có trên máy này (`work/` không nằm trong git). Tab không có nút duyệt và server không có đường nào ghi `log.md`: duyệt vẫn qua trò chuyện.
+- **Chạy script của skill** (V6, `src/studio/vfx/dossier-jobs.ts`), mỗi nút chạy một job ở mục dưới; lệnh dựng từ thư mục hồ sơ và file spec.json đã lưu (chưa Lưu spec thì job dùng bản trên đĩa):
+  - **01 · Quay bản sạch**: `capture.mjs --pass clean` ở các khung nhấn và khung chính của spec. Nhân vật và chiêu lấy từ tên thư mục: nhân vật là khóa của `.agents/skills/aaa-combat-vfx/assets/capture.json` hoặc phần đầu của khóa (`rin/e` và `rin04/e` đều là `rin04`, chiêu `E`; `held-burst` là `Held_Burst`). Thư mục không khớp thì nút có `aria-disabled="true"` và lý do bên cạnh. Qingxiao chưa có khối trong `capture.json` (hiệu ứng nằm dưới nhiều gốc): nút tắt, lý do chỉ tới chuẩn đo ở `work/xiao-kit` (measure.py, measure_ult.py, kit.json).
+  - **10 · Đo**: `measure.mjs --target`, clip đích (`spec.reference.file`, trong thư mục hồ sơ) so với `clean.mp4`, ghi target-measure.json; kết quả hiện thành bảng. Tắt với lộ trình R3.
+  - **18 · Kiểm sự kiện**: `audit.mjs` trên `trace.json` của hồ sơ; hiện số lượt, độ trễ va chạm và các lỗi.
+  - **19 · Quay bản có hiệu ứng** (`capture.mjs --pass take`) và **So sánh**: `measure.mjs` trên `take.mp4` (khi có `clean.mp4`) ghi take-measure.json, rồi `compare.mjs` ghi `compare.mp4`, `accents.png` và `compare.md`. R3: bảng `compare.md` và dải `strip.png` (ảnh `old-<f>.png`, không có thì `pose-<f>.png`, trên `take-<f>.png`, ở các khung nhấn có cả hai). `compare.md` hiện thành bảng, `accents.png` và `strip.png` là ảnh, `clean.mp4`, `take.mp4`, `compare.mp4` trong thẻ `<video muted>`.
+  - **20 · Đo hiệu năng** (trong trang, không phải job): nguồn đang mở được phát từng khung từ 0 (mỗi khung hình một khung clip) thành một dòng của bảng **Hiệu năng**, ba kiểu lớp (tắt hết, **Lớp lõi**, đủ lớp), mỗi kiểu một lần nguội (lần đầu sau khi đặt lớp) và ba lần lặp; ghi `perf.md`: thiết bị (GPU, trình duyệt), độ phân giải và DPR, trung vị, p95, khung xấu nhất, số khung quá 17 ms, lệnh vẽ, program link sau `warm()`, lệnh vẽ hiệu ứng thêm (đủ lớp trừ tắt hết) so với `spec.budget.drawCalls`, và những gì chưa đo. Lớp lõi chọn bằng các nút dưới hàng (mặc định lớp đầu). Không đo khi một job đang chạy hay với nguồn chạy bằng trận đấu. Số chỉ đúng khi máy rảnh.
 - **Spec** (file spec.json của hồ sơ): một ô mỗi trường, một ô mỗi lớp, câu báo của `spec-check` cạnh từng ô. Câu báo là của chính skill (`.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs`), giống hệt dòng lệnh `node .agents/skills/aaa-combat-vfx/scripts/spec-check.mjs <spec>`. **Thêm lớp**, **Bỏ**, **Lưu spec**.
 - **Làn các lớp**: mỗi lớp một thanh từ `birth` tới `end` với điểm `peak`, rồi nhịp, mốc, khung nhấn và vạch khung chính. Bấm một mốc là tới khung đó trên nguồn đang mở.
 - **Ngân sách**: `spec.budget.drawCalls` so với số lệnh vẽ nguồn đang mở thêm vào ở khung chính (**Đo lệnh vẽ**: tắt hết lớp rồi bật lại).
@@ -272,10 +328,11 @@ Server (`tools/vite-studio-vfx.ts`): `GET /__studio/vfx/effects`, `GET /__studio
 
 ## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
 
-`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ phần giao diện của V6; hôm nay gọi thẳng điểm cuối.
+`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Các nút ở mục **Chạy script của skill** của tab "Hồ sơ" gọi điểm cuối này.
 
 - `POST /__studio/vfx/job` với `{"tool": "audit", "args": [".agents/skills/aaa-combat-vfx/assets/trace.json"]}`: `args` là dòng lệnh của script, dạng mảng chuỗi. Mỗi lúc một job; job thứ hai khi job đầu còn chạy nhận 409.
 - Tham số được kiểm trước khi chạy (sai thì 400): chỉ các cờ script ghi trong phần Usage, không cờ nào hai lần; số được đọc lại thành số; nhân vật và chiêu của `capture` phải là khóa trong `.agents/skills/aaa-combat-vfx/assets/capture.json` (không nhận `--config`, `--port`); đường ghi (`--out`, `--dir` của `compare`) phải nằm dưới `work/vfx-ref/`, đường tương đối tính từ đó; đường đọc phải là file có thật trong dự án.
 - `capture` và `measure` giữ `work/.perf-lock` như `tools/test/locked.sh` (cùng file, nội dung `studio-vfx <pid> <ngày giờ>`), nhưng không chờ: khóa đang có thì trả 409 ngay kèm nội dung khóa và không chạy gì. Xong job chỉ xóa khóa nếu còn là của mình. `compare` và `audit` chạy không khóa.
 - `GET /__studio/vfx/job`: `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` và 200 dòng log cuối.
-- Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`.
+- `STUDIO_VFX_REF` đổi gốc `work/vfx-ref/` cho cả job: đường đọc dưới gốc đó cũng được nhận, và đường ngoài dự án được đưa cho script dạng tuyệt đối. `GET /__studio/vfx/effect` trả thêm `dir` (thư mục hồ sơ như job viết) và `capture` (nhân vật và chiêu của `capture.json`). `GET /__studio/vfx/file` đọc được cả kết quả của job (`clean.mp4`, `take.mp4`, `compare.mp4` theo khoảng byte cho `<video>`, `accents.png`, `strip.png`, `compare.md`, `perf.md`, take-measure.json, target-measure.json); `PUT` ghi được `perf.md`.
+- Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`; các nút của tab: phần `jobs` của `tests/studio-vfx.mjs` (ffmpeg tạo video ngắn trong thư mục tạm; `capture` chỉ được kiểm đường 409 dưới khóa).
