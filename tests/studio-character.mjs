@@ -1,0 +1,278 @@
+// Studio v3 W2: the Nhân vật workspace (STUDIO_PLAN_V3.md, round W2; rows 15 and 16 of docs/studio-v3-audit.md), on a
+// build, headless and muted.
+//   node tests/studio-character.mjs <buildDir>       (or DIST=<buildDir>)
+// Numbers go to <buildDir>/studio-character.json, pictures of the workspace to <buildDir>/studio-character-1366x768.png
+// and -1920x1080.png.
+//
+// 1. Contract: in Nhân vật the browser shows the item tree and no clip list; the inspector's tabs are Sổ nhân vật, Rig,
+//    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (src/studio/workspaces.ts).
+// 2. The book gathers the workspace: "Trong sổ" has a button for every row of its tree (characters, bosses, weapons),
+//    each under its group, and __studio.characters.list() an entry for each; Qingxiao's entry lists her two weapons as
+//    equipment and each weapon names her.
+// 3. Every item in turn (Qingxiao, HIYUKI, Tuyết Ly, Suhsin, her giant form, Tacet Construct, w:jian, w:heaven): the
+//    right model is on stage (a weapon on the turntable, nothing on the turntable otherwise; the model's root or mesh
+//    names) and __studio.characters.model(), read from the loaded objects, agrees with the item's files as
+//    tools/studio/manifest.mjs reads them: the triangles are the files' less the meshes the game hides (Qingxiao's
+//    sword), plus at most 64 the game adds (shadow quads); the bones are the skin's joints exactly; the largest texture
+//    is the files' largest image. The Sổ nhân vật, Vật liệu and LOD tabs show those numbers: triangles, bones, texture
+//    and material counts, one material card per material, one texture row per texture, one LOD row (no model here has a
+//    T.LOD) with the model's triangles. A file not on this machine (the models of 5 MB or more) is reported and skipped.
+// 4. Labels (audit 15): at 1366x768 and 1920x1080, no label of the book (the entry's and the numbers' label column, the
+//    group names of "Trong sổ") breaks over two lines, and no several-word cell of the asset table breaks a line a word.
+// 5. A model from this machine (public/assets/dummy.glb through the file field): a button under "Model từ máy" in
+//    "Trong sổ", and its triangles and bones as the file has them; "Bỏ" takes the button away.
+// No page error anywhere.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+import { readGlb } from '../tools/studio/manifest.mjs'
+
+const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
+if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
+process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14291, strictPort: false } })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+const report = { items: {}, labels: {} }
+const say = (...a) => console.log(' ', ...a)
+const digits = (s) => Number(String(s ?? '').replace(/\D/g, ''))
+
+/** Triangles of the meshes under the node called `name` in a GLB (the parts the game hides). */
+function trianglesUnder(file, name) {
+  const buf = fs.readFileSync(file)
+  const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
+  const acc = json.accessors ?? [], nodes = json.nodes ?? []
+  const tris = (m) => m.primitives.reduce((n, p) => n + ((p.mode ?? 4) !== 4 ? 0 : p.indices !== undefined ? acc[p.indices].count / 3 : acc[p.attributes.POSITION].count / 3), 0)
+  const sum = (i) => (nodes[i].mesh !== undefined ? tris(json.meshes[nodes[i].mesh]) : 0) + (nodes[i].children ?? []).reduce((n, c) => n + sum(c), 0)
+  const at = nodes.findIndex((n) => n.name === name)
+  return at < 0 ? 0 : sum(at)
+}
+
+const QING = 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb'
+// What each item is made of, and how its model is known on stage.
+const ITEMS = {
+  qing: { files: [QING], hide: [[QING, 'Qingxiao_Sword']], names: /^L(Face|MB00)$/ },
+  hiyuki: { files: ['public/assets/hiyuki/HIYUKI.glb', 'public/assets/hiyuki/katana.glb', 'public/assets/hiyuki/saya.glb'], root: 'studio_avatar' },
+  xueli: { files: ['public/assets/xueli/xueli.vrm'], root: 'studio_xueli', names: /^Xueli_/ },
+  suhsin: { files: ['public/assets/boss_fox/boss_fox.glb'] },
+  colossus: { files: ['public/assets/boss_fox/boss_fox_colossal.glb'], root: 'fox_colossal' },
+  tacet: { files: ['public/assets/dummy.glb'], names: /^tripo_node_/ },
+  'w:jian': { weapon: true },
+  'w:heaven': { weapon: true },
+}
+
+async function open(w, h) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } })
+  page.on('pageerror', (e) => errors.push(`${w}x${h} ${e.message}`))
+  await page.goto(base + 'studio?item=qing')
+  await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.evaluate(() => window.__studio.ui.show('ws:character'))
+  await page.waitForTimeout(400)
+  return page
+}
+/** Put an item on stage and wait until its model has settled (a VRM file loads on its first show). */
+async function pick(page, id) {
+  const ok = await page.evaluate((i) => window.__studio.choose(i).then(() => true, () => false), id)
+  let last = '', same = 0
+  for (let i = 0; i < 60 && same < 2; i++) {
+    await page.waitForTimeout(500)
+    const m = await page.evaluate(() => { const m = window.__studio.characters.model(); return [m.meshes, m.triangles, m.bones, m.textures.length].join() })
+    same = m === last && !m.startsWith('0,') ? same + 1 : 0
+    last = m
+  }
+  return ok
+}
+const tab = async (page, id) => { await page.evaluate((i) => window.__studio.ui.show(i), id); await page.waitForTimeout(350) }
+/** The labels of the Sổ nhân vật that take more than one line, and the asset table's cells that break a line a word. */
+const broken = (page) => page.evaluate(() => {
+  const pane = document.querySelector('#studio [data-pane="Sổ nhân vật"]')
+  const lines = (el) => {
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size
+  }
+  const labels = [...pane.querySelectorAll('.ch-entry dt, .ch-group-name')].filter((e) => e.checkVisibility())
+  const cells = [...pane.querySelectorAll('.ch-table td:first-child')].filter((e) => e.checkVisibility() && e.textContent.trim().split(/\s+/).length > 1)
+  return {
+    labels: labels.length,
+    cells: cells.length,
+    bad: [...labels.filter((e) => lines(e) > 1).map((e) => e.textContent), ...cells.filter((e) => lines(e) >= e.textContent.trim().split(/\s+/).length).map((e) => e.textContent)],
+  }
+})
+
+try {
+  // ---- 1. contract ----
+  let page = await open(1366, 768)
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  await tab(page, 'panel:browser')
+  await tab(page, 'dock:LOD')
+  await tab(page, 'tab:Sổ nhân vật')
+  const look = await ev(() => {
+    const shown = (n) => n.checkVisibility()
+    const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
+    return {
+      ws: document.querySelector('#studio').dataset.ws,
+      parts: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-column > [data-part]')].filter(shown).map((n) => n.dataset.part),
+      inspector: tabs('inspector'),
+      dock: tabs('dock'),
+      rows: [...document.querySelectorAll('#studio [data-ui="browser"] .st-item[data-item]')].filter(shown).map((b) => b.dataset.item),
+    }
+  })
+  report.contract = look
+  say('contract', JSON.stringify(look))
+  assert.equal(look.ws, 'character')
+  assert.deepEqual(look.parts, ['tree'], 'Nhân vật shows another browser part than its tree (a clip list?)')
+  assert.deepEqual(look.inspector, ['Sổ nhân vật', 'Rig', 'Vật liệu', 'Ghi chú'], 'the inspector tabs')
+  assert.deepEqual(look.dock, ['Hiệu năng', 'LOD'], 'the dock tabs')
+
+  // ---- 2. the book ----
+  const book = await ev(() => ({
+    list: window.__studio.characters.list().map((e) => [e.item, e.kind, e.equipment ?? null, e.owner ?? null]),
+    index: [...document.querySelectorAll('#studio [data-pane="Sổ nhân vật"] .ch-group')].map((g) => [g.dataset.kind, [...g.querySelectorAll('button[data-item]')].map((b) => b.dataset.item)]),
+  }))
+  report.book = book
+  say('book', JSON.stringify(book.index))
+  const listed = book.index.flatMap(([, ids]) => ids)
+  assert.deepEqual([...listed].sort(), [...look.rows].sort(), '"Trong sổ" does not hold exactly the tree rows of Nhân vật')
+  for (const id of look.rows) assert(book.list.some(([i]) => i === id), id + ' has no entry in the book')
+  assert.deepEqual(book.index.map(([k]) => k), ['character', 'boss', 'weapon'], 'the groups of "Trong sổ"')
+  const qingEntry = book.list.find(([i]) => i === 'qing')
+  assert.deepEqual(qingEntry[2], ['w:jian', 'w:heaven'], "Qingxiao's equipment")
+  for (const w of ['w:jian', 'w:heaven']) assert.equal(book.list.find(([i]) => i === w)?.[3], 'qing', w + ' does not name its owner')
+  for (const id of Object.keys(ITEMS)) assert(look.rows.includes(id), id + ' is not in the tree of Nhân vật')
+
+  // ---- 3. every item ----
+  const weaponTris = []
+  for (const [id, want] of Object.entries(ITEMS)) {
+    const missing = (want.files ?? []).filter((f) => !fs.existsSync(f))
+    const ok = await pick(page, id)
+    const r = (report.items[id] = { ok })
+    assert(ok, id + ' could not be chosen')
+    const m = await ev(() => window.__studio.characters.model())
+    const stage = await ev(() => window.__studio.stage())
+    Object.assign(r, { roots: m.roots, meshes: m.meshes, triangles: m.triangles, bones: m.bones, materials: m.materials.length, textures: m.textures.length, largest: Math.max(0, ...m.textures.map((t) => Math.max(t.width, t.height))), lods: m.lods.length, turntable: stage.turntable })
+    if (missing.length) {
+      r.skipped = 'not on this machine: ' + missing.join(', ')
+      say(id.padEnd(9), r.skipped)
+      continue
+    }
+    assert.equal(stage.turntable, !!want.weapon, `${id}: turntable ${stage.turntable}`)
+    assert(m.meshes > 0, id + ': no model on stage')
+    if (want.root) assert.deepEqual(m.roots, [want.root], `${id}: the model read is ${m.roots}`)
+    if (want.names) assert(m.names.some((n) => want.names.test(n)), `${id}: no mesh like ${want.names} on stage: ${m.names.slice(0, 12)}`)
+    if (want.weapon) {
+      assert.deepEqual(m.roots, ['studio_weapon'], id + ': not the weapon stand')
+      assert(m.triangles > 0 && m.bones === 0, `${id}: ${m.triangles} triangles, ${m.bones} bones`)
+      weaponTris.push(m.triangles)
+    } else {
+      const files = want.files.map((f) => readGlb(f))
+      const hidden = (want.hide ?? []).reduce((n, [f, node]) => n + trianglesUnder(f, node), 0)
+      const expect = files.reduce((n, f) => n + f.triangles, 0) - hidden
+      const joints = Math.max(0, ...files.map((f) => f.joints))
+      const largest = Math.max(0, ...files.flatMap((f) => f.images.map((i) => (i.size ? Math.max(...i.size) : 0))))
+      Object.assign(r, { expect, hidden, joints, filesLargest: largest })
+      assert(m.triangles >= expect && m.triangles <= expect + 64, `${id}: ${m.triangles} triangles on stage, the files have ${expect} drawn`)
+      assert.equal(m.bones, joints, `${id}: ${m.bones} bones on stage, the skin has ${joints}`)
+      assert.equal(r.largest, largest, `${id}: largest texture ${r.largest} px on stage, ${largest} px in the files`)
+      assert(m.materials.length > 0 && (largest === 0 || m.textures.length > 0), `${id}: materials ${m.materials.length}, textures ${m.textures.length}`)
+    }
+    // What the three tabs show.
+    await tab(page, 'tab:Sổ nhân vật')
+    const book1 = await ev(() => window.__studio.characters.shown())
+    await tab(page, 'tab:Vật liệu')
+    await tab(page, 'dock:LOD')
+    const tabs = await ev(() => {
+      const pane = document.querySelector('#studio [data-pane="Vật liệu"]')
+      const lod = document.querySelector('#studio [data-pane="LOD"]')
+      const rows = (t) => [...t.querySelectorAll('tbody tr:not(.ui-table-empty)')]
+      return {
+        cards: pane.querySelectorAll('.ch-material').length,
+        typed: [...pane.querySelectorAll('.ch-material')].every((c) => c.dataset.type && c.querySelector('.ui-badge')?.textContent === c.dataset.type),
+        materials: pane.querySelector('dd[data-stat="materials"]')?.textContent,
+        textures: pane.querySelector('dd[data-stat="textures"]')?.textContent,
+        textureRows: rows(pane.querySelector('.ch-textures')).length,
+        lod: rows(lod.querySelector('.ch-lod')).map((tr) => [...tr.children].map((c) => c.textContent)),
+      }
+    })
+    Object.assign(r, { book: book1, tabs })
+    assert.equal(digits(book1.triangles), m.triangles, `${id}: Sổ nhân vật shows ${book1.triangles} triangles`)
+    assert.equal(digits(book1.bones), m.bones, `${id}: Sổ nhân vật shows ${book1.bones} bones`)
+    assert.equal(digits(book1.materials), m.materials.length, `${id}: Sổ nhân vật shows ${book1.materials} materials`)
+    assert.equal(Number(String(book1.textures).split('·')[0].replace(/\D/g, '')), m.textures.length, `${id}: Sổ nhân vật shows ${book1.textures} textures`)
+    if (m.textures.length) assert.equal(digits(String(book1.textures).split('·')[1]), r.largest, `${id}: largest texture shown ${book1.textures}`)
+    assert.equal(tabs.cards, m.materials.length, `${id}: ${tabs.cards} material cards for ${m.materials.length} materials`)
+    assert(tabs.typed, id + ': a material card without its type')
+    assert.equal(digits(tabs.materials), m.materials.length, id + ': the Vật liệu count')
+    assert.equal(digits(tabs.textures), m.textures.length, id + ': the Vật liệu texture count')
+    assert.equal(tabs.textureRows, m.textures.length, `${id}: ${tabs.textureRows} texture rows for ${m.textures.length}`)
+    assert.equal(tabs.lod.length, 1, id + ': LOD rows ' + JSON.stringify(tabs.lod))
+    assert.equal(digits(tabs.lod[0][2]), m.triangles, id + ': the LOD row\'s triangles ' + tabs.lod[0][2])
+    say(id.padEnd(9), `${m.triangles} tam giác (${r.expect ?? '-'} trong file), ${m.bones} xương, ${m.textures.length} texture (lớn nhất ${r.largest} px), ${m.materials.length} vật liệu, bàn xoay ${stage.turntable}`)
+  }
+  assert.equal(weaponTris.length, 2)
+  assert.notEqual(weaponTris[0], weaponTris[1], 'the two weapons read the same model')
+
+  // ---- 5. a model from this machine ----
+  const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
+  await tab(page, 'tab:Sổ nhân vật')
+  await page.setInputFiles('#studio input[type=file][data-local]', dummy)
+  await page.waitForFunction(() => window.__studio.characters.local().length === 1, null, { timeout: 30000 })
+  await page.waitForTimeout(1500)
+  const local = await ev(() => {
+    const m = window.__studio.characters.model(), id = window.__studio.characters.local()[0].entry.id
+    const g = document.querySelector('#studio [data-pane="Sổ nhân vật"] .ch-group[data-kind="local"]')
+    return { id, item: window.__studio.state().item, triangles: m.triangles, bones: m.bones, roots: m.roots, button: !!g?.querySelector(`button[data-item="${id}"]`), shown: window.__studio.characters.shown().triangles }
+  })
+  report.local = { ...local, file: { triangles: file.triangles, joints: file.joints } }
+  say('local', JSON.stringify(report.local))
+  assert.equal(local.item, local.id, 'the local model is not on stage')
+  assert(local.button, 'no button for the local model under Model từ máy')
+  assert.equal(local.triangles, file.triangles, 'local triangles')
+  assert.equal(local.bones, file.joints, 'local bones')
+  assert.equal(digits(local.shown), file.triangles, 'local triangles shown')
+  await page.click(`#studio .ch-model[data-id="${local.id}"] [data-cmd="char.drop"]`)
+  await page.waitForTimeout(800)
+  assert(!(await ev(() => !!document.querySelector('#studio .ch-group[data-kind="local"]'))), 'the Model từ máy group stays after Bỏ')
+  await page.close()
+
+  // ---- 4. labels, and the pictures ----
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    page = await open(w, h)
+    await tab(page, 'panel:browser')
+    await tab(page, 'tab:Sổ nhân vật')
+    const out = {}
+    for (const id of ['qing', 'w:jian']) {
+      await pick(page, id)
+      await page.waitForTimeout(400)
+      out[id] = await broken(page)
+      assert(out[id].labels >= 8, `${w}x${h} ${id}: only ${out[id].labels} labels`)
+      assert.deepEqual(out[id].bad, [], `${w}x${h} ${id}: labels that break over lines`)
+    }
+    report.labels[`${w}x${h}`] = out
+    await pick(page, 'qing')
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: path.join(outDir, `studio-character-${w}x${h}.png`) })
+    say(`labels ${w}x${h}`, JSON.stringify(out))
+    await page.close()
+  }
+
+  assert.deepEqual(errors, [], 'page errors')
+  report.pass = true
+  console.log('studio-character: PASS')
+} catch (e) {
+  report.pass = false
+  report.error = String(e?.message ?? e)
+  console.error('studio-character: FAIL', e?.message ?? e)
+  process.exitCode = 1
+} finally {
+  report.errors = errors
+  fs.writeFileSync(path.join(outDir, 'studio-character.json'), JSON.stringify(report, null, 2))
+  await browser.close()
+  await server.close()
+}
