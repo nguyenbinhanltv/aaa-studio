@@ -1983,6 +1983,7 @@ export function mount(host: StudioHost) {
         shot: cam.shot,
         backdrop: stage.mode,
         arena: stage.key,
+        active: 1, // a version 1 member (tests/contracts/studio-api-v1.json): who was out, 0 Rin or 1 Qingxiao; R0 left only Qingxiao
         cam: cam.state(),
         pos: [+host.pos.x.toFixed(3), +host.pos.z.toFixed(3)],
       }),

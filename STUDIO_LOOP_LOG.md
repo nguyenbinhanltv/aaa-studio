@@ -484,3 +484,17 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Follow-up fix:** Suhsin loaded in the page replayed another Claw Arc than at start-up (0.087), and differed even twice in one page (0.07). Cause: boss entries skip `settle()`, and her spring rig's clock (breeze, travelling wave) kept running across resets, so tail tips sat up to 0.54 m apart. `runFx` now rewinds her for every boss entry and `springRig.reset()` resets its clock: both comparisons now 0. The render-target reallocation after an in-page load was the adaptive resolution reacting to the load's stall; fps samples now skip loading seconds. Rin's in-page comparison is recorded, not asserted, ahead of her removal (round R0 of `STUDIO_PLAN_V3.md`).
 - **Batch 11** (worktree `batch-11`, `main` at `3281c31`): gate `11`, all passed (`work/logs/11.log`).
 - **Legacy debt:** `dispose()` is G9d.
+
+## Studio v3 · S0: the audit (2026-12-20, branch `studio-v2-s0`)
+
+- **Files:** new `tests/studio-sweep.mjs` (every ui target, item and runnable command on a build and on the dev server; record mode, blocking from F1), its suite line, `docs/studio-v3-audit.md`.
+- **Numbers:** 28 ui targets, 14 items, 155 commands (73 run, 12 skipped, 70 not runnable): 0 page errors, 0 console errors, 0 HTTP ≥ 400, 0 throws, 0 hangs; `/` ready in 16.2 s, `/?item=hiyuki` in 5.0 s; the old game showing 139 times in 71 steps.
+- **Findings:** 21, each with its round. New: "Nền tối" in Số đo opened Đấu trường cũ and its HUD (fixed in N1); Sân thủy mặc does not show the HUD (the plan was wrong); library card names cut at 1920 (W6); the Shader tab opens qingxiao_swarm under Rin (W6); Sổ nhân vật labels break per word (W2); on dev Charakuru keeps its own light frame (W3/N3); extra dev tree groups (W1).
+
+## Studio v3 · R0: Rin removed (2026-12-20, branch `studio-v2-r0`, user request)
+
+- **Removed:** Rin (`src/rin04/`, `fight/rin.ts`), her chain blade `w:eclipse`, the quick swap, the four boss cutscenes (`cutscene.ts`, `cinematics.ts`, `boss.ts`, `public/assets/cinematics.glb`, approved), five sound slots (32 → 27), `/?item=rin`, `tools/rin-vfx/`, `tools/rig-qa.mjs`, `tools/blender/cam_rig.py`, and the tests `rin04-kit`, `rin04-vfx`, `golden-eclipse`, `cinema`. `rin_rig.py` is now `tools/blender/rig_kit.py` (eight Qingxiao scripts import it); `heroLights` moved to `src/core/hero-lights.ts`. The VFX rooms Nhật thực and Huyết Hoa stay as references.
+- **Result:** `/` loads 48.5 MB instead of 81.8 MB (limit 53.4 MB). `Rin04.glb` is in `D:\claude-archive\rin-removed\`; tag `rin-before-removal` is main before the removal.
+- **Found:** C / `#theme` changes nothing now (W1 removes it); Qingxiao's E picture changes with the window size, so baseline and link checks use her heavy; the VFX panel rewrote its labels every loop (fixed, `3050f4c`).
+- **Batch 12** (worktree `batch-12`, `main` at `01070d7`): S0 + R0. Gate `12`: all passed but two checks R0 had not run: `studio-ui keys` (`state().active`, a version 1 member, was dropped; kept as 1) and `studio-kit` (the select now steps from Qingxiao to HIYUKI). Both passed on `work/12fix`. SESSION-STATE.md and AGENTS.md record the removal (`435e49f`); docs 0 wrong.
+- **Test queue** (main session, same day): `tools/test/queued.sh` replaces the polling lock with a first-come queue of up to six slots (three always, more while 4 GB is free); `tests/lib/slot-ports.mjs` gives each slot its own ports; the gate queues test by test and takes every slot only for the frame-time tests.
