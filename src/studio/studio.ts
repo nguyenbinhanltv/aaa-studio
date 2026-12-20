@@ -20,7 +20,7 @@ import { WEAPONS, weaponStand } from "./weapons";
 import { AVATAR, avatarStand } from "./avatar";
 import { KATANA_CLIP } from "./hiyuki-katana";
 import { characterOf } from "./characters/registry";
-import { covers, type ItemSet } from "../core/items";
+import { covers, needs, type ItemSet, type SlotId } from "../core/items";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { XUELI, xueliStand } from "./xueli";
@@ -74,8 +74,12 @@ export interface StudioHost {
   canvas: HTMLCanvasElement;
   /** Rin's model and effects were loaded: the item the page opened on needs her, or it named none (src/core/items.ts). */
   rin: boolean;
-  /** Studio v2 G9b: what the page loaded at start-up (src/core/items.ts): Rin, and Suhsin if her files came. */
-  items: ItemSet;
+  /** Studio v2 G9b: what the page loaded at start-up (src/core/items.ts): Rin, and Suhsin if her files came. Studio v2
+   *  G9c: what it has loaded so far, read each time (an item loaded in the page counts once it passed the warm gate). */
+  readonly items: ItemSet;
+  /** Studio v2 G9c: load an item's slot in the page through the warm gate; `progress` gets done of total (percent).
+   *  Rejects if the files do not come. */
+  load(id: SlotId, progress?: (done: number, total: number) => void): Promise<void>;
   /** The active fighter's ground position (moves with whoever is out). */
   pos: T.Vector3;
   /** Rin's rig root: its rotation is the active fighter's facing. */
@@ -183,6 +187,8 @@ const SQUAD: ItemId[] = ["rin", "qing"];
 const BOSSES: ItemId[] = ["suhsin", "colossus", "tacet"];
 // Suhsin's studio handle (src/foxboss.ts, studio-6).
 interface FoxStudio {
+  /** Studio v2 G9c: her own state back to one start (clock, idle, springs, embers), as an entry begins. */
+  rewind(): void;
   pose(clip: string | null, big?: boolean): void;
   readonly held: { clip: string; t: number; giant: boolean; run: boolean } | null;
   seek(t: number): void;
@@ -908,7 +914,9 @@ export function mount(host: StudioHost) {
       host.settle();
       setDummy(wanted || !!f.target);
     }
-    // The move plays on its own: no clip held or looped over it.
+    // The move plays on its own: no clip held or looped over it. Studio v2 G9c: Suhsin starts each entry from one state,
+    // as a fighter does through settle() above, so a replay run is the same twice and on any page.
+    if (isBoss()) fox()?.studio.rewind();
     if (isBoss()) fox()?.studio.pose(item.id === "colossus" ? "Colossal_Cradle_Orb" : null, true);
     tl?.reset();
     for (const [at, run] of f.steps)
@@ -1146,30 +1154,101 @@ export function mount(host: StudioHost) {
       if (f) runFx(f);
     }, 600);
   }
-  // ---- Studio v2 G9b: the page's item set (src/core/items.ts) ---------------------------------------------------------
-  // The page loaded Rin and Suhsin only if the item it opened on needed them. An item outside that set is refused, with
-  // a message whose button opens the page on it; nothing here navigates by itself (G9c will load it in the page).
-  /** This page can show the item: what it needs was loaded at start-up (a local model needs nothing). */
+  // ---- Studio v2 G9b and G9c: the page's item set (src/core/items.ts), and loading an item in the page ----------------
+  // The page loaded Rin and Suhsin only if the item it opened on needed them (G9b). Choosing an item outside that set
+  // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
+  // start-up, through the warm gate (src/core/warm.ts warmObject); the item row, the timeline and the effect list wait
+  // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
+  // button opens the page on it.
+  /** This page can show the item now: what it needs is loaded (a local model needs nothing). */
   const loaded = (id: string) => covers(host.items, id);
-  function refuse(it: Item, url = `${location.origin}${location.pathname}?item=${encodeURIComponent(it.id)}`) {
-    toast(`${it.name}${it.group === "Nhân vật" ? "" : " · " + it.sub} chưa nạp ở trang này`, { action: { label: "Mở trang có mục này", run: () => location.assign(url) } });
+  function refuse(it: Item, url = `${location.origin}${location.pathname}?item=${encodeURIComponent(it.id)}`, why = "chưa nạp ở trang này") {
+    toast(`${it.name}${it.group === "Nhân vật" ? "" : " · " + it.sub} ${why}`, { action: { label: "Mở trang có mục này", run: () => location.assign(url) } });
     return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
   }
-  /** choose() for callers that wait: resolves once the item is on stage, rejects (and says so) if it is not loaded. */
+  /** What the item needs that the page has not loaded, Suhsin first. */
+  const missing = (id: string): SlotId[] => (["fox", "rin"] as const).filter((k) => needs(id)[k] && !host.items[k]);
+  const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
+  // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
+  const showCover = (on: boolean) => {
+    cover.hidden = !on;
+    cover.style.display = on ? "grid" : "none";
+  };
+  Object.assign(cover.style, {
+    position: "fixed",
+    zIndex: "40",
+    display: "none",
+    placeItems: "center",
+    background: "var(--background)",
+    color: "var(--foreground)",
+    font: "500 14px/1.4 var(--st-font, system-ui)",
+    pointerEvents: "auto",
+  });
+  document.body.append(cover);
+  /** The rows, the timeline and the effect list: inert (no click, no focus, no key) while an item loads. */
+  const waits = () => [tree.root, anim, tbar, fxList];
+  let bringing: Promise<void> | null = null;
+  /** Load what `it` needs in the page; resolves once it passed the warm gate. One load at a time: a second waits. */
+  function bring(it: Item, url?: string): Promise<void> {
+    const want = missing(it.id);
+    if (!want.length) return Promise.resolve();
+    const run = async () => {
+      const left = missing(it.id);
+      if (!left.length) return;
+      const box = sh.box(),
+        label = it.name;
+      Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
+      cover.textContent = `Đang nạp ${label}… 0%`;
+      showCover(true);
+      for (const el of waits()) el.inert = true, el.setAttribute("aria-busy", "true");
+      try {
+        for (const [i, id] of left.entries())
+          await host.load(id, (done, total) => {
+            cover.textContent = `Đang nạp ${label}… ${Math.round(((i + done / total) / left.length) * 100)}%`;
+          });
+      } catch (e) {
+        console.warn("in-page load", it.id, e);
+        throw refuse(it, url, "không nạp được ở trang này");
+      } finally {
+        showCover(false);
+        for (const el of waits()) el.inert = false, el.removeAttribute("aria-busy");
+      }
+    };
+    const job = (bringing ?? Promise.resolve()).then(run);
+    const settled: Promise<void> = job.catch(() => {}).finally(() => {
+      if (bringing === settled) bringing = null;
+    });
+    bringing = settled;
+    return job;
+  }
+  /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
   function pick(it: Item | undefined, openIai = false): Promise<void> {
     if (!it) return Promise.reject(new Error("no such item"));
-    if (!loaded(it.id)) return Promise.reject(refuse(it));
-    choose(it, openIai);
-    return Promise.resolve();
+    if (loaded(it.id)) {
+      choose(it, openIai);
+      return Promise.resolve();
+    }
+    return bring(it).then(() => choose(it, openIai));
   }
-  // ---- end of G9b's block ------------------------------------------------------------------------------------------------
+  /** For the tests: one fixed-step run of an entry of the item on stage, its picture `frames` steps in (the 16:9 frame at
+   *  320x180, RGBA in base64) and the held frame's own change, so two pages can be compared with replay.ts's measure. */
+  async function replayShot(id: string, frames = 45) {
+    const f = fxOf().find((x) => x.id === id);
+    if (!f) return null;
+    looped = null;
+    const { frame, still } = await replay.capture(() => fresh(f), frames);
+    let bin = "";
+    for (let i = 0; i < frame.data.length; i += 0x8000) bin += String.fromCharCode(...frame.data.subarray(i, i + 0x8000));
+    return { width: frame.width, height: frame.height, data: btoa(bin), still };
+  }
+  // ---- end of G9b and G9c's block --------------------------------------------------------------------------------------
 
   // The arena to go back to: a cutscene is set in the old arena.
   let before = "studio";
   function choose(it: Item, openIai = false) {
     if (vfx?.api.room()) void vfx.api.close();
-    // Studio v2 G9b: an item the page did not load is refused; the page never reloads.
-    if (!loaded(it.id)) return void refuse(it);
+    // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
+    if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
     tool.hide();
     // A move still being played out belongs to the item before.
     drop();
@@ -1701,12 +1780,14 @@ export function mount(host: StudioHost) {
       async item(s) {
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
-        // An item the page did not load (Studio v2 G9b): the rest of the state is skipped and the message's button
-        // opens the whole state on a page that has it; the page itself stays.
-        if (!loaded(it.id)) {
-          refuse(it, stateApi.link({ ...read(), ...s } as StudioState));
-          return "reload";
-        }
+        // An item the page has not loaded (Studio v2 G9c): it loads in the page first. If it cannot, the rest of the
+        // state is skipped and the message's button opens the whole state on a page that has it; the page itself stays.
+        if (!loaded(it.id))
+          try {
+            await bring(it, stateApi.link({ ...read(), ...s } as StudioState));
+          } catch {
+            return "reload";
+          }
         if (it !== item) choose(it);
         const o = own(it);
         return o ? await o.load() : true;
@@ -1868,7 +1949,8 @@ export function mount(host: StudioHost) {
   // For tests and tools: version 1 as before (tests/contracts/studio-api-v1.json), plus version 2 (src/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
-      // Studio v2 G9b: a promise; it rejects for an item this page did not load, and never reloads the page.
+      // Studio v2 G9b: a promise, and the page never reloads. Studio v2 G9c: it resolves once the item is on stage,
+      // after loading it in the page if it must; it rejects (with the link to a page that has it) if that cannot be done.
       choose: (id: ItemId) => pick(ITEMS.find((i) => i.id === id)),
       ready,
       loaded,
@@ -1917,7 +1999,7 @@ export function mount(host: StudioHost) {
       inspect: insp.api,
       shader,
       // Studio v2 L7: grab(), the picture in the 16:9 frame at 320x180, for the link and baseline checks.
-      replay: { check: replayCheck, fixed: () => replay.fixed, grab: () => replay.grab() },
+      replay: { check: replayCheck, fixed: () => replay.fixed, grab: () => replay.grab(), shot: replayShot },
       vfx: vfx.api,
       compare,
       ref,

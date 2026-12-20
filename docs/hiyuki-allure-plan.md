@@ -1,6 +1,6 @@
 # HIYUKI · Kế hoạch diễn quyến rũ: biểu cảm và giọng
 
-**Kế hoạch · 2026-12-20 · V1 và V2 xong; sáu câu đã vào Studio với thân Idle tạm, chờ V3.** Bộ diễn mới gồm 6 câu thoại quyến rũ, mỗi câu có một clip diễn riêng và khuôn mặt khớp với giọng. Dùng cùng đường dựng với bộ diễn hiện có ([hiyuki-performance](../src/studio/hiyuki-performance/index.ts)). Giọng vẫn là 九州そら, nhưng đổi sang kiểu セクシー và ささやき. Mỗi vòng đều dừng lại cho user nghe và xem trước khi làm tiếp.
+**Kế hoạch · 2026-12-20 · V1, V2, V3 xong và đã duyệt; sáu câu có mặt, giọng và thân trong Studio. V4 xong; user đã duyệt video tổng. Kế hoạch hoàn tất.** Bộ diễn mới gồm 6 câu thoại quyến rũ, mỗi câu có một clip diễn riêng và khuôn mặt khớp với giọng. Dùng cùng đường dựng với bộ diễn hiện có ([hiyuki-performance](../src/studio/hiyuki-performance/index.ts)). Giọng vẫn là 九州そら, nhưng đổi sang kiểu セクシー và ささやき. Mỗi vòng đều dừng lại cho user nghe và xem trước khi làm tiếp.
 
 ## 1. Giới hạn nội dung
 
@@ -87,12 +87,27 @@ Mỗi câu có nhịp mặt, ánh nhìn và chớp mắt riêng, canh theo thờ
 3. Kiểm tra như bộ cũ: tiếp đất của giày, tay không xuyên qua tóc hay người, vòng lặp khép kín. Xuất bằng performance-bake.mjs vào nhánh riêng `allure` của acting.json.gz, không ghi đè 12 clip đã duyệt.
 4. **Duyệt:** video 60 fps có tiếng, mỗi clip quay ở hai góc (cận mặt, nửa người), kèm bản 1/4 tốc độ không tiếng.
 
+**Tình trạng V3 (2026-12-20): XONG, user đã duyệt.** [allure-body.mjs](../tools/hiyuki-iai/allure-body.mjs) đặt lớp thân lên đoạn cuối vòng Idle: hông đi trước, ngực trễ 0,08 s, đầu trễ 0,15 s; chân giữ nguyên chỗ Idle đặt bằng IK hai đoạn. Tay kiếm bên trái để yên vì vỏ kiếm ở hông trái, nên cử chỉ dùng tay phải.
+- Liếc nhìn: hơi quay đi rồi hông kéo người quay lại, nghiêng đầu ở câu hỏi.
+- Vén tóc: tay phải lên vén tóc sau tai ở 近くで, hạ xuống sau いいのよ？
+- Bí mật: nghiêng người tới, nhún vai và nghiêng đầu về phía mắt nháy ở 内緒ね。
+- Ngại ngùng: quay đi, vai khép, tay đặt lên ngực; nhìn lại ở 照れちゃう.
+- Ở lại thêm: nghiêng người chậm về phía máy suốt そばにいて rồi lùi về.
+- Hẹn gặp lại: vẫy tay nhỏ ngang vai, nghiêng đầu và nháy mắt ở 待ってるから.
+
+Hai tấm áo dài treo ở cánh tay phải được giữ rủ như lúc Idle (để lọt 5 % chuyển động tay), và tay phải cùng gốc hai tấm áo được khóa ở 60 Hz; phần thân còn lại khóa 30 Hz như Idle. Đo bằng [allure-audit.mjs](../tools/hiyuki-iai/allure-audit.mjs): chân trượt ≤ 1,3 mm, cú giật đầu tóc và áo ≤ 3,2 mm (các clip tĩnh đã duyệt ≤ 4,2 mm, Idle 2,2 mm), khung cuối lệch Idle ≤ 0,001 mm. Kiểm thử Studio đạt. Video duyệt dựng bằng [allure-reel.mjs](../tools/hiyuki-iai/allure-reel.mjs) từ chính dữ liệu Studio.
+
 ### V4 · Hình và tích hợp (1 buổi)
 
 1. Camera: khung cận mặt và nửa người, ống 85–100 mm, đẩy máy chậm 3–5 % trong mỗi câu. Đèn viền ấm sau lưng cho riêng bộ này; nền chung tối của reel giữ nguyên.
 2. Studio: một nhóm mới **Quyến rũ** trong danh sách clip của HIYUKI. Thêm các ca kiểm thử vào [tests/hiyuki-performance.mjs](../tests/hiyuki-performance.mjs): mốc giọng, tạm dừng, tắt tiếng, tua lại.
 3. Video tổng: quay vòng quanh HIYUKI bằng `work/hiyuki-reel` (render.mjs, mix.mjs), có phụ đề tiếng Nhật và tiếng Việt và dòng ghi công.
 4. **Duyệt cuối:** user xem video tổng. Chỉ commit sau khi user bảo, và chỉ commit file của bộ này.
+
+**Tình trạng V4 (2026-12-20): XONG, user đã duyệt video tổng.**
+- Khung hình và đèn chỉ ở bộ quay (`work/hiyuki-reel`, kiểu `allure` trong render.mjs, set.js và mix.mjs), không sửa camera Studio. Ống tương đương 90 mm (góc dọc 15°), ba câu cận mặt và hai câu nửa người, đẩy máy 4 % trong mỗi câu (câu Ở lại thêm 5 %). Máy quay chậm quanh cô; cận mặt chỉ lệch tối đa khoảng 7° so với chính diện, vì trong Studio mắt nhìn thẳng phía trước. Đèn viền ấm (#ffb48c) luôn ở sau lưng, phía đối diện máy.
+- Kiểm thử Studio thêm cho bộ này: nhóm có đủ 6 clip, giọng bắt đầu đúng mốc, tua lại thì phát lại từ đầu, tạm dừng thì giữ yên miệng; tắt tiếng đã được kiểm cho mọi clip. [tests/hiyuki-performance.mjs](../tests/hiyuki-performance.mjs) và [tests/hiyuki-kohaku.mjs](../tests/hiyuki-kohaku.mjs) đều đạt.
+- Video `work/hiyuki-reel/out/HIYUKI-quyen-ru.mp4`: 1920×1080, 60 fps, 27,7 s, phụ đề tiếng Nhật và tiếng Việt có nền mờ, ghi công VOICEVOX:九州そら, −14,5 LUFS, đỉnh −3 dBFS. Từ khi Studio v2 L9 đặt canvas trong ô nhìn, cửa sổ phải rộng hơn 64 × 104 px để canvas đúng 1920×1080.
 
 ## 5. Phép đo
 

@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import * as idle from './idle.mjs'
+import { bindAllureBody, settled } from './allure-body.mjs'
 import { ALLURE_HOLD, ALLURE_START, allureFace, allureLines, vowelsOf } from './allure-face.mjs'
 
 const OUT = 'src/studio/hiyuki-performance/'
@@ -27,7 +28,7 @@ const joint = (name) => scene.getObjectByName(name)
 const stand = animations.find((c) => c.name === 'idle')
 const axes = joint('head').getWorldQuaternion(new T.Quaternion())
 const inverse = axes.clone().invert()
-const rest = idle.bindIdle(scene, stand)
+const body = bindAllureBody(scene, stand)
 const IDLE = idle.length * 2 // idle in 60 Hz frames; a line ends where idle starts
 const round = (x, d = 1e6) => Math.round(x * d) / d
 const turn = ([yaw, lift]) => new T.Quaternion().setFromEuler(new T.Euler((-lift * Math.PI) / 180, (yaw * Math.PI) / 180, 0, 'YXZ')).premultiply(inverse).multiply(axes)
@@ -49,6 +50,7 @@ for (const [name, line] of Object.entries(allureLines)) {
   const cue = { text: line.text, start: ALLURE_START, duration, peak, gain: Math.min(2, 0.5 / peak), vowels: vowelsOf(query) }
   const frames = Math.round((ALLURE_START + duration + ALLURE_HOLD) * 60)
   assert.ok(frames < IDLE, name)
+  assert.ok(settled(name, frames / 60), name + ' body still moving at the end')
   const tracks = stand.tracks.map((t) => {
     const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(t.name)
     const field = joint(nodeName)[propertyName]
@@ -58,7 +60,7 @@ for (const [name, line] of Object.entries(allureLines)) {
   for (let k = 0; k <= frames; k++) {
     const t = k / 60
     const f = (IDLE - frames + k) / 2 // idle frame (1/30 s)
-    rest(f)
+    const turned = body(name, t, f)
     const base = idle.acting(f)
     const face = allureFace(name, t, cue)
     const out = T.MathUtils.smoothstep(t, frames / 60 - OUTRO, frames / 60)
@@ -70,12 +72,15 @@ for (const [name, line] of Object.entries(allureLines)) {
     }
     // The head takes part of the gaze offset from idle, the eyes the rest; both hand back to idle by the last frame.
     const head = lagged.map((x, i) => HEAD * (x - base.look[i]) * (1 - out))
-    const look = face.look.map((x, i) => T.MathUtils.lerp(x, base.look[i], out) - head[i])
+    // While the eyes hold the camera they also undo the body's head turn (pitch down = eyes up).
+    const hold = [-turned.yaw, turned.pitch].map((x) => x * face.cam * (1 - out))
+    const look = face.look.map((x, i) => T.MathUtils.lerp(x, base.look[i], out) - head[i] + hold[i])
     joint('head').quaternion.premultiply(turn(head)).normalize()
     for (const n of ['eyeL', 'eyeR']) joint(n).quaternion.premultiply(turn(look)).normalize()
-    // The body only replays idle (30 Hz motion): key it every other frame. Head and eyes carry the 60 Hz gaze.
+    // Most of the body moves at idle's 30 Hz: key it every other frame. Head and eyes carry the 60 Hz gaze, and the
+    // gesturing right arm and the sleeve panels it carries need 60 Hz too (30 Hz keys kink a fast arm).
     for (const { name: track, field, values, times } of tracks) {
-      const step = /^(head|eyeL|eyeR)\./.test(track) ? 1 : 2
+      const step = /^(head|eyeL|eyeR|shoulderR|upper_armR|lower_armR|handR|cape_(front|back)_R_1)\./.test(track) ? 1 : 2
       if (k % step && k !== frames) continue
       const v = field.toArray().map((x) => round(x))
       if (times.length && v.every((a, j) => a === values[values.length - v.length + j])) continue

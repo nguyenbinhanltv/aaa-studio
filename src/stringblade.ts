@@ -1086,10 +1086,7 @@ export async function stringblade(
   }
 
   // Departing Quick-Swap dissolving ghosts for both Rin (0) and Qingxiao (1).
-  const doubles = [
-    { src: rin, clips: rinClips, color: '#53bdff' },
-    { src: q, clips: qClips, color: jade.core },
-  ].map(({ src, clips, color }) => {
+  const double = (src: T.Object3D, clips: T.AnimationClip[], color: T.ColorRepresentation, into: T.Object3D) => {
     const ghost = clone(src)
     const ghostMixer = new T.AnimationMixer(ghost)
     const actions = new Map(
@@ -1131,9 +1128,10 @@ void main(){
       }
     })
     ghost.visible = false
-    scene.add(ghost)
+    into.add(ghost)
     return { ghost, mixer: ghostMixer, actions, fade, left: 0, act: null as T.AnimationAction | null }
-  })
+  }
+  const doubles = [double(rin, rinClips, '#53bdff', scene), double(q, qClips, jade.core, scene)]
   const frostGhost = frost.ghost(doubles[1].ghost)
 
   // Create the visible sword after cloning the swap doubles. The old rig stays masked.
@@ -1503,6 +1501,15 @@ void main(){
     },
     warm,
     portrait,
+    /** Studio v2 G9c: Rin loaded in the page takes the stand-in's place: select() shows and hides her model, and her
+     *  swap double is made again from it in `into` (her item slot). Returns that double, for the warm gate. Her HUD
+     *  portrait stays the one made at start-up. */
+    adoptRin(model: T.Group, clips: T.AnimationClip[], into: T.Object3D) {
+      rin = model
+      doubles[0].ghost.removeFromParent()
+      doubles[0] = double(model, clips, '#53bdff', into)
+      return doubles[0].ghost
+    },
     hilt: blades.hilt,
     tip: blades.tip,
     bladeStyle: blades.style,
