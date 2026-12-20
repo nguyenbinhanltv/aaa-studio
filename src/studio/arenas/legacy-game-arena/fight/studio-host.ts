@@ -216,6 +216,8 @@ export function studioHost(ctx: {
           },
           fill,
           opponent,
+          // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
+          tuning: studioCtl,
           tip: () => {
             (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];

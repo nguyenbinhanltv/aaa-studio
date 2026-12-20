@@ -86,6 +86,8 @@ export interface StudioHost {
   fill(what: "qing" | "forte" | "fly" | "intro" | "energy"): void;
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
+  /** Studio v2 A5: hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
+  tuning: { stop: boolean; shake: number };
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
   /** Studio v2 V4: the active fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
