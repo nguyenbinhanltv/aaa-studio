@@ -294,6 +294,8 @@ try {
     }
     for (const m of ['dark', 'light']) {
       await page.evaluate((x) => window.__studio.commands.run('room.stage', x), m)
+      // Held on its first frame: the fireball's burst reaches a corner later in its play.
+      await page.evaluate(() => window.__studio.vfx.seek(0))
       const c = corners(await roomFrame('library-room-' + m))
       r[m] = { main: main[m], room: c, apart: apart(c, main[m]) }
       check(r[m].apart <= 2, `the library's room (${m}): the corners are ${r[m].apart} levels from the main scene's ${JSON.stringify(c)} vs ${JSON.stringify(main[m])}`)
