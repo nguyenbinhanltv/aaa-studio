@@ -148,6 +148,22 @@ theo lô. Các vòng trong cùng giai đoạn chạy song song khi không chung 
 - **File chính:** `tests/studio-sweep.mjs`, `docs/studio-v3-audit.md`, `tools/test/suite.sh`.
 - **Đạt khi:** danh sách đầy đủ; test vào cổng ở chế độ ghi (chưa chặn) cho tới F1.
 
+### Giai đoạn S0b: gỡ Rin
+
+#### R0 · Xóa Rin, vũ khí của Rin và mọi thứ liên quan
+- **Mục tiêu:** bạn yêu cầu ngày 2026-12-20: xóa nhân vật Rin, vũ khí Xích Kiếm (Huyết Nhật Thực, `w:eclipse`) và toàn bộ những gì liên quan khỏi dự án.
+- **Đã chốt với bạn:**
+  - Bốn cutscene do Rin diễn (Mở màn, Giai đoạn 2, Đụng độ, Chiến thắng) bị xóa cùng `public/assets/cinematics.glb`, `src/cutscene.ts`, `src/cinematics.ts` và nhóm Cutscene trong cây. Việc xóa file dưới `public/` đã được duyệt qua câu trả lời này.
+  - Phòng Nhật thực (`eclipse`) và Huyết Hoa (`huyet-hoa`) ở lại Thư viện VFX làm tham khảo chung, bỏ chữ Rin và mọi chỗ nối với nhân vật Rin.
+- **Việc làm:**
+  - Gắn tag `rin-before-removal` trên main trước khi xóa.
+  - Qingxiao là đấu sĩ duy nhất. Lấy nhánh mã "không có Rin" có sẵn (`absentRin04`, trang `?item=qing`) làm đường duy nhất, rồi bỏ `withRin`, `XIAO_ONLY`, `bringRin` (G9c), `adoptRin`, đội hai người và nút đổi nhân vật.
+  - Xóa `src/rin04/`, `fight/rin.ts`, các khe âm và hiệu ứng chỉ Rin dùng, mục `rin` và `w:eclipse` trong cây, preload và ngân sách byte của trang `?item=rin`.
+  - Xóa `tools/rin-vfx/`, `tools/eclipse-three/` (nếu chỉ phục vụ Rin), `tools/blender/rin_rig.py`, `tests/rin04-*.mjs`; sửa mọi test, tài liệu, `SESSION-STATE.md` (qua phiên chính) và skill đang nhắc Rin.
+  - File của Rin nằm ngoài git (như `src/rin04/Rin04.glb`) được dời sang `D:\claude-archive\rin-removed\`, không xóa hẳn.
+- **Đạt khi:** `git grep -wi "rin\|rin04"` trong `src`, `tests`, `tools` không còn dòng nào (trừ lịch sử và tag); mọi trang còn lại tải và chạy; cổng đầy đủ xanh; byte tải đầu của `/` giảm, số mới được ghi lại.
+- **Rủi ro:** đụng rất nhiều file dùng chung (actors, team, runtime, studio-host, studio.ts, render, items). Chạy sau khi lô 10 (L9) và G9c vào main, trước B1–B3 và W1; N1 và S0 gộp trước hoặc gộp main sau R0.
+
 ### Giai đoạn S1: khởi động và gỡ game cũ
 
 #### B1 · Màn tải và màn lỗi của Studio
@@ -258,7 +274,7 @@ theo lô. Các vòng trong cùng giai đoạn chạy song song khi không chung 
 ## 4. Thứ tự và song song
 
 ```
-v2 đang chạy: G9c, L9  →  lô 9 gộp  →  G9d
+v2 đang chạy: G9c, L9  →  lô 9 gộp (xong)  →  lô 10 (L9)  →  G9c  →  R0 (gỡ Rin)  →  G9d
 S0 ─┬─ B1 ─ B2 ─ B3
     ├─ N1 ─┬─ N2
     │      └─ N3
