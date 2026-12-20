@@ -287,12 +287,12 @@ try {
       await oldGame(page, 'animation')
       const status = await page.evaluate(() => fetch('/__vrm/status').then((r) => r.json()).catch((e) => ({ error: String(e) })))
       d.vrmStatus = status
-      const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
+      // Studio v3 W3: the workshop is the Xưởng Charakuru workspace on the rail.
+      const row = page.locator('#studio [data-ui="ws:charakuru"]')
       d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
-      if (!(await row.count())) note('missing', 'no Xưởng Charakuru row in the tree on the dev server; rows: ' + d.tree.join(', '))
+      if (!(await row.count())) note('missing', 'no Xưởng Charakuru workspace on the rail on the dev server')
       else {
         const r = await timed('dev workshop', async () => {
-          await row.scrollIntoViewIfNeeded()
           await row.click({ timeout: 10000 })
           await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
           await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })

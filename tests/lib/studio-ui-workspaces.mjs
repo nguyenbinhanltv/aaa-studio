@@ -6,9 +6,10 @@
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
-//   coming    Xưởng Charakuru shows a panel that says what is to come, in Vietnamese, with no empty list; on a build
-//             it says it runs on the dev server (npm run dev) and its command is locked. Thư viện SFX lists its sounds
-//             (Studio v3 W5; tests/studio-sfx.mjs checks the list)
+//   charakuru Xưởng Charakuru (Studio v3 W3) shows the workshop's panel in the browser and names the workshop in the
+//             top bar; on a build a notice over the whole viewport cell says it runs on the dev machine (npm run dev),
+//             no other workspace shows it, and its command is locked (tests/studio-charakuru.mjs covers the dev server).
+//             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
 //             and changes the clip list; an item of another kind on stage (a weapon) shows under "Đang mở", also on a
@@ -79,6 +80,17 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       dock: tabs('dock'),
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
+      ck: (() => {
+        const panel = [...browser.querySelectorAll('.st-ck-panel')].find(shown), note = [...document.querySelectorAll('#studio .st-ck-dev')].find(shown)
+        const vp = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect(), r = note?.getBoundingClientRect()
+        return {
+          panel: panel ? panel.textContent.replace(/\s+/g, ' ').trim() : null,
+          notice: note ? note.textContent.replace(/\s+/g, ' ').trim() : null,
+          code: note?.querySelector('code')?.textContent ?? null,
+          covers: r ? ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - vp[k]) <= 1) : null,
+          name: document.querySelector('#studio .st-title strong')?.textContent,
+        }
+      })(),
       none: [...browser.querySelectorAll('.st-none')].some(shown),
       picker: [...browser.querySelectorAll('.st-picker select optgroup')].filter(() => shown(browser.querySelector('.st-picker')))
         .map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.value)]),
@@ -89,7 +101,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     await ev((id) => window.__studio.ui.show('ws:' + id), id); await wait(250)
     const p = await look()
     const c = p.contract
-    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming }
+    report.workspaces[id] = { parts: p.parts, rows: p.rows.map((r) => r[0]), picker: p.picker, inspector: p.inspector, dock: p.dock, stage: c.stage, items: c.items, coming: p.coming, ck: p.ck }
     say(id.padEnd(9), 'parts', p.parts.join(','), '· rows', p.rows.length, '· inspector', p.inspector.join(', '), '· dock', p.dock.join(', '), '· stage', c.stage)
     assert.equal(c.id, id, 'ui.workspace() is not ' + id)
     assert.equal(p.crumb, label, 'the top bar does not name ' + label)
@@ -97,6 +109,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
     assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
     assert(['light', 'dark'].includes(c.stage), id + ': no stage mode')
+    if (id !== 'charakuru') assert.equal(p.ck.notice, null, id + ': the Charakuru notice shows outside its workspace')
     if (c.browser.includes('tree')) {
       const want = p.all.filter(([, k]) => c.items.includes(k)).map((r) => r[0])
       assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
@@ -162,16 +175,15 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
-  // ---- coming ----
+  // ---- Xưởng Charakuru (Studio v3 W3) ----
   {
-    const [c] = W.charakuru.coming
-    assert(c && /Sắp có ở đây/.test(c.text) && c.text.length > 120, 'charakuru: no panel saying what is to come: ' + JSON.stringify(W.charakuru.coming))
-  }
-  const dev = W.charakuru.parts.includes('tree')
-  if (!dev) {
-    assert.equal(W.charakuru.coming[0].code, 'npm run dev', 'Charakuru on a build does not say how to open it')
+    const ck = W.charakuru.ck
+    assert(ck.panel && /Xưởng Charakuru/.test(ck.panel) && ck.name === 'Charakuru', 'charakuru: no workshop panel, or the top bar does not name it: ' + JSON.stringify(ck))
+    assert.equal(W.charakuru.coming.length, 0, 'Xưởng Charakuru still shows a placeholder')
     const locked = await ev(() => window.__studio.commands.list().find((c) => c.id === 'charakuru.open')?.enabled === false)
     report.charakuruLocked = locked
+    // A build (this test's page): the notice over the viewport, the command locked.
+    assert(ck.notice && /chỉ chạy trên máy dev/.test(ck.notice) && ck.code === 'npm run dev' && ck.covers, 'Charakuru on a build does not say over the viewport how to open it: ' + JSON.stringify(ck))
     assert(locked, 'charakuru.open is not locked on a build')
   }
   // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.
