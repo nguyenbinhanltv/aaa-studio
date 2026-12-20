@@ -16,7 +16,18 @@ const MASTER_HEADROOM = 0.42
 const FILTER_OPEN = 19000
 const STORAGE_KEY = 'vesper_audio_mix_v1'
 
+/** Optional movement in the stereo field and space for a spoken line.
+ * Times are seconds from the scheduled onset, independent of buffer rate. */
+export type StrokeMix = {
+  from: number
+  to: number
+  sweep: number
+  speech: number
+  brightness: number
+}
+
 export type PlayOptions = {
+  stroke?: StrokeMix
   spread?: number
   ignoreCooldown?: boolean
   direction?: number
@@ -397,7 +408,7 @@ export class CombatAudioEngine {
     const detail = slot === 'sfx_hit_crit_spark' || slot === 'sfx_env_tile_shift' || slot === 'sfx_qing_flying_sword_volley'
     return this.scheduleVoice(slot, buf, finalRate, finalGain * (1 - .34 * far), spec.maxVoices,
       detail ? 'detail' : spec.bus, far > .55 && send === 1 ? 2 : send, 0,
-      this.ctx.currentTime + (opts.delay ?? 0), opts.direction, far)
+      this.ctx.currentTime + (opts.delay ?? 0), opts.direction, far, opts.stroke)
   }
 
   playExtra(name: 'step' | 'rise' | 'land' | 'skid', rate = 1, gain = 1): AudioVoiceHandle {
@@ -412,9 +423,9 @@ export class CombatAudioEngine {
       gain, name === 'step' ? 3 : 2, name === 'rise' ? 'sfx' : 'detail', 1)
   }
 
-  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0): AudioVoiceHandle {
+  playBuffer(buffer: AudioBuffer, rate = 1, gain = 1, maxVoices = 4, tag = 'ext', when = 0, stroke?: StrokeMix): AudioVoiceHandle {
     if (!this.live || this.mix.muted || !this.ctx) return SILENT_VOICE
-    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1, 0, when)
+    return this.scheduleVoice('buf:' + tag, buffer, rate, gain, maxVoices, 'sfx', 1, 0, when, undefined, 0, stroke)
   }
 
   /** Dry dialogue follows the SFX and master controls, with its own single voice. */
@@ -435,6 +446,7 @@ export class CombatAudioEngine {
     when = 0,
     direction?: number,
     far = 0,
+    stroke?: StrokeMix,
   ): AudioVoiceHandle {
     const c = this.ctx!
     const dest = bus === 'detail' ? this.detailBus! : bus === 'loop' ? this.loopBus! : this.sfxBus!
@@ -486,6 +498,29 @@ export class CombatAudioEngine {
       distanceFilter.frequency.value = 17800 - 10200 * far
       distanceFilter.Q.value = -.5
       output = output.connect(distanceFilter)
+    }
+    if (stroke) {
+      const t = Math.max(c.currentTime, when)
+      const pan = c.createStereoPanner()
+      pan.pan.setValueAtTime(stroke.from, t)
+      pan.pan.linearRampToValueAtTime(stroke.to, t + stroke.sweep)
+      output = output.connect(pan)
+      if (stroke.brightness) {
+        const edge = c.createBiquadFilter()
+        edge.type = 'highshelf'
+        edge.frequency.value = 3200
+        edge.gain.value = stroke.brightness
+        output = output.connect(edge)
+      }
+      if (stroke.speech > .04) {
+        // Keep the transient. Separate from amp so cancellation and voice
+        // stealing can still fade immediately during the duck envelope.
+        const tail = c.createGain()
+        tail.gain.setValueAtTime(1, t + .016)
+        tail.gain.linearRampToValueAtTime(10 ** (-2.5 / 20), t + .038)
+        tail.gain.setTargetAtTime(1, t + stroke.speech, .038)
+        output = output.connect(tail)
+      }
     }
     output.connect(amp).connect(dest)
     if (send) amp.connect(this.sends[send])

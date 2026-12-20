@@ -13,8 +13,8 @@ import { catalog, targets, mark, root, type Step, type Take } from "./score";
 
 export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: T.Object3D,
   body: T.Group, holder: T.Group, at: T.Vector3, steel: ReturnType<typeof katanaSfx>) {
-  const sound = combatSound(model, steel);
   const { clips, traces, travel } = await motion();
+  const sound = combatSound(model, steel, traces);
   for (const [id, clip] of Object.entries(clips)) {
     fitGrip(clip);
     fitRelease(id, clip);
@@ -185,7 +185,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
       const delta = Math.min(dt, .12) * 60;
       const remaining = length - frame;
       advance(frame + delta);
-      sound.advance(parts, frame - (manual() ? delta : Math.min(delta, remaining)), frame, rate);
+      sound.advance(parts, frame - (manual() ? delta : Math.min(delta, remaining)), frame, rate, shot().angle);
     },
   };
 }
