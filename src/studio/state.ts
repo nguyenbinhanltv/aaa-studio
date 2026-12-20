@@ -218,12 +218,12 @@ export function studioState(host: StateHost) {
   }
 
   // ---- The address bar ------------------------------------------------------------------------------------------
-  // Looked at four times a second at most; written only when the link changed.
+  // Looked at every 300 ms (under four times a second, with room for a late frame); written only when the link changed.
   let last = 0;
   const writes: number[] = [];
   function follow(now: number) {
     requestAnimationFrame(follow);
-    if (now - last < 250 || restoring || !defaults || !host.follow()) return;
+    if (now - last < 300 || restoring || !defaults || !host.follow()) return;
     last = now;
     const to = link();
     if (to === location.href) return;

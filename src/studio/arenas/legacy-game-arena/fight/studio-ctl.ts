@@ -20,11 +20,13 @@ export function studioControl(ctx: {
   eye: T.Vector3;
   focus: T.Vector3;
   gameView: { fov: number };
+  /** The rig's lens spring (Studio v2 L7): a cut of the studio camera sets it at once. */
+  lens: { reset(fov: number): void };
 }) {
-  const { S, cut, pos, enemy, eye, focus, gameView } = ctx;
+  const { S, cut, pos, enemy, eye, focus, gameView, lens } = ctx;
   const studioCtl = {
-    /** studio-2: the studio shell drives the camera, once a frame after the game's. */
-    view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => void) | null,
+    /** studio-2: the studio shell drives the camera, once a frame after the game's. It returns true on a cut. */
+    view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => boolean | void) | null,
     /** studio-2: the boss is hidden. */
     solo: false,
     /** studio-9: once a frame, before the game moves: may shorten the frame's time. */
@@ -67,7 +69,9 @@ export function studioControl(ctx: {
       S.invincible = Math.max(S.invincible, 0.5);
       pos.set(c.spot.x, pos.y, c.spot.z);
     }
-    if (c.view && !cut.active && !c.scene) c.view(dt || c.dt, eye, focus, gameView);
+    // Studio v2 L7: on a cut the lens goes straight to the studio's. The spring after this runs on the game's clock,
+    // so a page opened on a held frame (a link with `t`) would keep the fight's 52 degrees for good.
+    if (c.view && !cut.active && !c.scene && c.view(dt || c.dt, eye, focus, gameView)) lens.reset(gameView.fov);
   }
   /** studio-2: the boss hidden, after the fight decides whether it shows. */
   const studioHide = () => {

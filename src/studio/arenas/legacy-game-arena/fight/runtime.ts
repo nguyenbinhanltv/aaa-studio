@@ -119,7 +119,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   // No fight event opens a cutscene (Studio v2 G3): the four sequences are Studio items, and a
   // defeated construct simply respawns. The old switch that turned the cutscenes off is ignored (docs/testing.md).
   // The Studio's hold on the fight (plan D3) and the four hooks the fight's frame calls: fight/studio-ctl.ts.
-  const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView });
+  const { studioCtl, studioBefore, studioTick, studioHold, studioHide } = studioControl({ S, cut, pos, enemy, eye, focus, gameView, lens: rig.zoom });
   // The four boss sequences (Studio items s:intro, s:phase2, s:clash, s:victory) play the fight through this host (fight/fight.ts).
   const boss = bossHost({ S, camera, director, gameView, hero, pos, target, facing, tipNow, bladeDir, chestAt, puppet, slump, phantom, vfx, fx, telegraph, warnLight, jolt, stopFor, reset, aim, begin: (n, s) => begin(n, s), hit: (...a) => hit(...a) });
   // Rin's and Qingxiao's swings pan with the blade's sideways travel on screen and pitch with the tip's speed.
