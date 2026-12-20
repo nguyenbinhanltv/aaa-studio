@@ -254,15 +254,18 @@ try {
 
   // ---- Loop 8, Studio v2 G5: the fight from the studio is the Phòng tập on this page (tests/practice.mjs tests it in full) ----
   if (want('battle')) {
-    await show(page, 'Cảnh')
+    // Studio v3 W7: the way in is the Phòng tập's browser; the workspace before comes back after.
+    const wsBefore = await page.evaluate(() => window.__studio.ui.workspace().id)
+    await show(page, 'ws:arena')
+    await show(page, 'panel:browser')
     await page.click('#studio [data-act="practice"]')
     await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
     const bar = await page.isVisible('#studio .st-practice')
     await page.click('#studio [data-act="leave"]')
     await page.waitForFunction(() => !window.__studio.practice.captured)
     const back = await page.isVisible('#studio [data-act="practice"]')
-    await toggle(page, 'Cảnh')
-    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the drawer ' + back)
+    await show(page, 'ws:' + wsBefore)
+    assert(bar && back, 'Phòng tập: bar ' + bar + ', back in the browser ' + back)
     report.battle = 'practice'
   }
 

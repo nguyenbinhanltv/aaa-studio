@@ -8,7 +8,10 @@
 // ?qa loads no Studio chunk and keeps the old panel. Studio v3 B3: on / the page has no #hud or #panel, and in every
 // workspace but the Phòng tập no text that shows (outside the browser, the top bar and Ctrl+K, as tests/studio-sweep.mjs
 // counts it) says Combat Test, Reset Fight, Tacet Construct, Lv. 80, Lv. 90, Qin Heart, Sword Cadence or Victory, with
-// the Cảnh layer open too; the Phòng tập puts #hud in the page and takes it out again. Studio v2 G9b: none of these pages names an item, so each loads the
+// the Cảnh layer open too; the Phòng tập puts #hud in the page and takes it out again. Studio v3 W7: the Cảnh layer has
+// no fight control in any workspace, the Phòng tập included (no #test, #reset, #theme, #bossPick, #foxDebug, arena row,
+// opponent chip or way into the fight, and none of the words Cho boss đánh, Đặt lại trận đấu, Bảng màu, Phòng tập);
+// those are in the Phòng tập's browser, and only there. Studio v2 G9b: none of these pages names an item, so each loads the
 // whole set (`__studio.ready` gives fox true; on ?qa, Qingxiao plays one of her clips and Suhsin is there). Since R0
 // (2026-12-20) there are no cutscene items and no second hero.
 import assert from 'node:assert/strict'
@@ -62,6 +65,24 @@ const oldWords = (page) =>
     }
     return found
   }, LEGACY)
+// Studio v3 W7: what of the fight the Cảnh layer holds (it opens it first), and where the fight's buttons are.
+const FIGHT_IN_SCENE = ['#test', '#reset', '#theme', '#bossPick', '#foxDebug', '.st-backdrop', '[data-arena]', '[data-opponent]', '[data-act="practice"]', '[data-act="hud"]', '[data-cmd^="fight."]', '[data-cmd^="practice."]']
+const sceneFight = async (page) => {
+  await page.evaluate(() => window.__studio.ui.show('panel:scene'))
+  await page.waitForTimeout(200)
+  const r = await page.evaluate((sels) => {
+    const layer = document.querySelector('#studio .sh-pop[data-ui="panel:scene"]')
+    const text = layer?.innerText ?? ''
+    return {
+      open: !!layer?.checkVisibility(),
+      controls: sels.filter((q) => layer?.querySelector(q)),
+      words: ['Cho boss đánh', 'Đặt lại trận đấu', 'Bảng màu', 'Phòng tập', 'Tacet'].filter((w) => text.includes(w)),
+      fightButtons: ['test', 'reset'].map((id) => document.getElementById(id)?.closest('[data-part]')?.dataset.part ?? null),
+    }
+  }, FIGHT_IN_SCENE)
+  await page.evaluate(() => window.__studio.ui.toggle('panel:scene'))
+  return r
+}
 const muteState = (page) =>
   page.evaluate(() => {
     const b = document.getElementById('mute')
@@ -111,6 +132,19 @@ try {
         const seen1 = await oldWords(page)
         await page.evaluate(() => window.__studio.ui.toggle('panel:scene'))
         words[ws] = { ...page0, words: [...new Set([...seen0, ...seen1])] }
+      }
+      // Studio v3 W7: the Cảnh layer holds no fight control anywhere.
+      const scene = {}
+      for (const ws of wss) {
+        await page.evaluate((id) => window.__studio.ui.show('ws:' + id), ws)
+        await page.waitForTimeout(300)
+        scene[ws] = await sceneFight(page)
+      }
+      r.sceneLayer = scene
+      for (const [ws, l] of Object.entries(scene)) {
+        assert(l.open, `the Cảnh layer does not open in ${ws}`)
+        assert(!l.controls.length && !l.words.length, `the Cảnh layer has fight controls in ${ws}: ` + JSON.stringify(l))
+        assert.deepEqual(l.fightButtons, ['practice', 'practice'], `Cho boss đánh and Đặt lại trận đấu are not in the Phòng tập's browser (${ws})`)
       }
       await page.evaluate(() => window.__studio.ui.show('ws:arena'))
       await page.waitForTimeout(400)

@@ -6,10 +6,18 @@
 // arenas of Studio v2 A1 and come back to the first) change neither
 // canvas.dataset.team, canvas.dataset.scene, __studio.now().name nor __studio.state() (item, position under 0.001 m),
 // R plays the chosen clip or VFX row again (Studio v2 L1) and inside it R is the fighter's ultimate,
-// M flips vesper_audio_mix_v1.muted, C leaves Qingxiao on her own palette (Aero), #mute stays shown and right;
+// M flips vesper_audio_mix_v1.muted, #mute stays shown and right; C is nobody's key (Studio v3 W7: "Bảng màu" went,
+// no #theme, no palette.next) and changes __studio.state() in no way;
 // against the Tacet chip Qingxiao dodges the red flash perfectly (Shift, her Sword Dodge), counters (click) and parries
 // the gold rings (click), the checks tests/smoke.mjs made on the old game page (Studio v2 G6; Qingxiao's since R0);
 // entering loads 0 model bytes and links 0 shader programs; the practice chunk is under 8 KB and not loaded before.
+// Studio v3 W7, the Phòng tập's browser (src/studio/arenas/practice-panel.ts): on /studio?item=qing, whose set has no
+// fight (Studio v3 B2), the opponent chosen there as the workspace opens (the fight still loading behind the cover)
+// is the one the fight faces on entering (#test on, the bar's chip pressed); "HUD trận đấu" off takes #hud out of the
+// page, in and out of captured control, and on puts it back; Đặt lại trận đấu says "Reset"; Cho boss đánh flips;
+// the arena row picks the ink-wash stage; "Lên sân" brings Qingxiao back after a boss; the practice chunk is not
+// loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's
+// chips and its "Điều khiển trực tiếp" button do the same.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -103,12 +111,12 @@ try {
   assert(m1 === !m0 && m2 === m0 && shows1 === m1 && shows2 === m2, 'M does not toggle mute: ' + [m0, m1, m2, shows1, shows2])
   // Keep it muted from here on, like any session beside the user.
   if (!(await muted())) { await page.keyboard.press('m'); await wait(200) }
-  // C: the three palettes were the other hero's; Qingxiao keeps her own (Aero) whatever C picks (src/theme.ts attune), R0.
+  // C: "Bảng màu" went (Studio v3 W7; since R0 Qingxiao kept her own palette whatever it picked).
   await choose('qing')
-  const names = []
-  for (let i = 0; i < 4; i++) { names.push(await page.textContent('#theme span')); await page.keyboard.press('c'); await wait(150) }
-  report.palettes = names
-  assert.deepEqual(names, ['Aero', 'Aero', 'Aero', 'Aero'], 'C changes her palette: ' + names)
+  const palBefore = await state()
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('c'); await wait(150) }
+  report.palette = { theme: await ev(() => !!document.getElementById('theme')), command: await ev(() => window.__studio.commands.has('palette.next')), same: JSON.stringify(await state()) === JSON.stringify(palBefore) }
+  assert.deepEqual(report.palette, { theme: false, command: false, same: true }, 'Bảng màu is still there, or C changes something: ' + JSON.stringify(report.palette))
 
   // R outside the Phòng tập plays the chosen VFX row again, then the chosen clip (Studio v2 L1).
   const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(50)) { const v = await fn(); if (v) return v } return null }
@@ -131,8 +139,10 @@ try {
   await wait(600)
   assert.equal(await ev(() => window.__studio.looped()), 'E', 'no looped row')
   const links0 = await ev(() => window.__links), req0 = page.requests.length
-  await show(page, 'Cảnh')
-  await page.click('#studio [data-act="practice"]')
+  // Studio v3 W7: the way in is the Phòng tập's browser (no longer the Cảnh layer).
+  await show(page, 'ws:arena')
+  await show(page, 'panel:browser')
+  await page.click('#studio [data-part="practice"] [data-act="practice"]')
   await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
   assert(page.requests.some(practiceJs), 'the practice chunk was not loaded on enter')
   const ui = {
@@ -247,11 +257,100 @@ try {
   await page.waitForFunction(() => !window.__studio.practice.captured)
   await page.close()
 
+  // ---- Studio v3 W7: the Phòng tập's browser, the fight loaded on entering the workspace (behind the cover) ----
+  {
+    const p = await open('studio?item=qing')
+    const w = (ms) => p.waitForTimeout(ms)
+    const e = (fn, arg) => p.evaluate(fn, arg)
+    const onPage = () => e(() => !!document.getElementById('hud'))
+    const testOn = () => e(() => document.getElementById('test').classList.contains('on'))
+    const r = (report.browser = { set: (await e(() => window.__studio.ready)).set })
+    assert.equal(r.set.fight, false, 'studio?item=qing loaded the fight at start-up: ' + JSON.stringify(r.set))
+    await e(() => window.__studio.ui.show('ws:arena'))
+    await e(() => window.__studio.ui.show('panel:browser'))
+    const panel = '#studio [data-part="practice"]'
+    // The opponent at once, while the fight may still be loading.
+    await p.click(`${panel} [data-opponent="tacet"]`)
+    r.pickedEarly = { fightIn: await e(() => window.__studio.loaded('tacet')), pressed: await e((s) => document.querySelector(s + ' [data-opponent="tacet"]').getAttribute('aria-pressed'), panel) }
+    await p.waitForFunction(() => window.__studio.loaded('tacet'), null, { timeout: 60000 })
+    await w(600)
+    r.panel = await e((s) => {
+      const root = document.querySelector(s), seen = (q) => !!root.querySelector(q)?.checkVisibility()
+      return {
+        shown: root.checkVisibility(), fighter: root.querySelector('.st-pp-fighter strong')?.textContent,
+        opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
+        arenas: [...root.querySelectorAll('[data-arena]')].map((b) => b.dataset.arena),
+        test: seen('#test'), reset: seen('#reset'), hud: seen('[data-act="hud"]'), enter: seen('[data-act="practice"]'),
+        hudOnPage: !!document.getElementById('hud'), practiceChunk: false,
+      }
+    }, panel)
+    r.panel.practiceChunk = p.requests.some(practiceJs)
+    assert(r.panel.shown && r.panel.fighter === 'Qingxiao' && r.panel.test && r.panel.reset && r.panel.hud && r.panel.enter, 'the Phòng tập browser: ' + JSON.stringify(r.panel))
+    assert.deepEqual(r.panel.opponents, ['dummy', 'tacet'], 'opponents on a page without Suhsin')
+    assert.deepEqual(r.panel.arenas, ['neutral-grid', 'ink-wash-stage', 'legacy-game-arena'], 'the arena row')
+    assert(r.panel.hudOnPage && !r.panel.practiceChunk, 'the HUD is not in the Phòng tập, or the panel loaded the practice chunk: ' + JSON.stringify(r.panel))
+    assert.equal(r.pickedEarly.pressed, 'true', 'the opponent chip')
+    // Enter: the fight faces the opponent kept.
+    await p.click(`${panel} [data-act="practice"]`)
+    await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
+    await w(300)
+    r.entered = { test: await testOn(), bar: await e(() => document.querySelector('#studio .st-practice [data-opponent="tacet"]')?.getAttribute('aria-pressed')), hud: await onPage() }
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured)
+    await w(400)
+    assert.deepEqual(r.entered, { test: true, bar: 'true', hud: true }, 'entering did not face the opponent kept: ' + JSON.stringify(r.entered))
+    // "HUD trận đấu".
+    await p.click(`${panel} [data-act="hud"]`); await w(200)
+    const off = { hud: await onPage(), checked: await e((s) => document.querySelector(s + ' [data-act="hud"]').getAttribute('aria-checked'), panel) }
+    await e(() => window.__studio.practice.enter())
+    await p.waitForFunction(() => window.__studio.practice.captured)
+    off.captured = await onPage()
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured)
+    await p.click(`${panel} [data-act="hud"]`); await w(200)
+    r.hudSwitch = { off, on: await onPage(), kept: await e(() => JSON.parse(localStorage.getItem('vesper_studio_practice_v1') || '{}').hud) }
+    assert.deepEqual(r.hudSwitch, { off: { hud: false, checked: 'false', captured: false }, on: true, kept: true }, 'HUD trận đấu: ' + JSON.stringify(r.hudSwitch))
+    // The fight's buttons.
+    await e(() => window.__studio.commands.run('practice.opponent', 'dummy'))
+    await p.click(`${panel} #reset`); await w(100)
+    const notice = await e(() => document.getElementById('notice').textContent)
+    const t0 = await testOn()
+    await p.click(`${panel} #test`); await w(200)
+    const t1 = await testOn()
+    await p.click(`${panel} #test`); await w(200)
+    r.fight = { notice, test: [t0, t1, await testOn()] }
+    assert(notice === 'Reset' && t1 === !t0 && r.fight.test[2] === t0, 'Đặt lại trận đấu or Cho boss đánh: ' + JSON.stringify(r.fight))
+    // The arena row, and Qingxiao back on stage.
+    await p.click(`${panel} [data-arena="ink-wash-stage"]`); await w(500)
+    const ink = await e(() => window.__studio.arena().id)
+    await p.click(`${panel} [data-arena="neutral-grid"]`); await w(300)
+    await e(() => window.__studio.choose('tacet')); await w(800)
+    const shown = await e((s) => document.querySelector(s + ' [data-cmd="practice.fighter"]').checkVisibility(), panel)
+    await p.click(`${panel} [data-cmd="practice.fighter"]`); await w(800)
+    r.stage = { ink, back: await e(() => window.__studio.arena().id), toStage: shown, item: await e(() => window.__studio.state().item), hidden: !(await e((s) => document.querySelector(s + ' [data-cmd="practice.fighter"]').checkVisibility(), panel)) }
+    assert.deepEqual(r.stage, { ink: 'ink-wash-stage', back: 'neutral-grid', toStage: true, item: 'qing', hidden: true }, 'the arena row or "Lên sân": ' + JSON.stringify(r.stage))
+    await p.close()
+  }
+
   // ---- ?practice ----
   {
     const p = await open('studio?practice&item=qing')
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
-    report.query = { captured: true, suhsinChip: await p.$('#studio [data-opponent="fox"]').then((n) => !!n) }
+    report.query = { captured: true, suhsinChip: await p.$('#studio [data-opponent="fox"]').then((n) => !!n?.checkVisibility()) }
+    // Studio v3 W7: back in the Studio, the browser's controls drive the next entry.
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured)
+    await p.evaluate(() => window.__studio.ui.show('panel:browser'))
+    await p.waitForTimeout(300)
+    const panel = '#studio [data-part="practice"]'
+    await p.click(`${panel} [data-opponent="tacet"]`)
+    await p.click(`${panel} [data-act="practice"]`)
+    await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
+    await p.waitForTimeout(300)
+    report.query.again = { ws: await p.evaluate(() => window.__studio.ui.workspace().id), test: await p.evaluate(() => document.getElementById('test').classList.contains('on')) }
+    assert.deepEqual(report.query.again, { ws: 'arena', test: true }, '?practice: the browser does not drive the next entry: ' + JSON.stringify(report.query.again))
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !window.__studio.practice.captured)
     await p.close()
   }
 

@@ -18,6 +18,11 @@
 //             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
 //             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
 //             library's; the move list is the Kỹ năng VFX's
+//   practice  (Studio v3 W7) the Phòng tập's browser is its practice controls, not the tree: the fighter (Qingxiao),
+//             the opponent chips (Hình nộm, Tacet đánh trả, and Suhsin while the page has her), "Điều khiển trực
+//             tiếp", Cho boss đánh and Đặt lại trận đấu, the "HUD trận đấu" switch and the arena row, every one a known
+//             command, none of them in the Cảnh layer; its Kiểm thử tab is the first; the switch takes #hud out of the
+//             page and puts it back
 //   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
@@ -133,6 +138,40 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   assert.notDeepEqual(W.animation.rows, W.character.rows, 'Hoạt ảnh and Nhân vật list the same rows')
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
   assert.deepEqual(W.animation.parts, ['picker', 'clips'], 'Hoạt ảnh: the picker over the clip list, and no tree')
+
+  // ---- practice: the Phòng tập's browser (Studio v3 W7) ----
+  {
+    await ev(() => window.__studio.ui.show('ws:arena')); await wait(300)
+    const pp = await ev(() => {
+      const root = document.querySelector('#studio [data-ui="browser"] [data-part="practice"]')
+      const shown = [...root.querySelectorAll('button')].filter((b) => b.checkVisibility())
+      const scene = document.querySelector('#studio [data-ui="panel:scene"]')
+      return {
+        heads: [...root.querySelectorAll('h3')].map((n) => n.textContent),
+        fighter: root.querySelector('.st-pp-fighter strong')?.textContent,
+        opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
+        cmds: [...new Set(shown.map((b) => b.dataset.cmd))],
+        unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
+        inScene: ['#test', '#reset', '[data-opponent]', '.st-backdrop', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
+        firstTab: document.querySelector('#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]')?.textContent.trim(),
+        fox: window.__studio.loaded('suhsin'),
+      }
+    })
+    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
+    const hudOff = await ev(() => !!document.getElementById('hud'))
+    await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
+    pp.hud = [hudOff, await ev(() => !!document.getElementById('hud'))]
+    report.practice = pp
+    say('practice', JSON.stringify(pp))
+    assert.deepEqual(pp.heads, ['Đấu sĩ', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
+    assert.equal(pp.fighter, 'Qingxiao', 'the fighter')
+    assert.deepEqual(pp.opponents, pp.fox ? ['dummy', 'tacet', 'fox'] : ['dummy', 'tacet'], 'the opponents')
+    for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'fight.test', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
+    assert.deepEqual(pp.unknown, [], 'buttons without a known command')
+    assert.deepEqual(pp.inScene, [], 'fight controls in the Cảnh layer')
+    assert.equal(pp.firstTab, 'Kiểm thử', 'the Phòng tập does not open on Kiểm thử')
+    assert.deepEqual(pp.hud, [false, true], 'HUD trận đấu does not take #hud out and back')
+  }
 
   // ---- split: Kỹ năng VFX and Thư viện VFX (Studio v3 W6) ----
   {

@@ -14,7 +14,9 @@
 // opens the grid on its light ground, "arena" the old arena.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
 // Studio v3 N1: the arenas are chosen in the Phòng tập only, so the part works in that workspace; the mode buttons are
-// [data-ground="light"] and [data-ground="dark"] (Sáng, Tối). The rest of the stage is tests/studio-stagekit.mjs.
+// [data-ground="light"] and [data-ground="dark"] (Sáng, Tối) in the Cảnh layer, the arena row in the Phòng tập's
+// browser (Studio v3 W7). The typing check uses the Kiểm thử tab's frame count. The rest of the stage is
+// tests/studio-stagekit.mjs.
 //
 // Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo (and, since Studio v3 W2,
 // the two weapons after them, tests/studio-character.mjs); the joints
@@ -140,7 +142,8 @@ async function arena() {
   assert.equal((await now()).levels.stand, 0, 'the stand light stays on without a weapon')
   same(await now(), 'back to qing')
 
-  // The buttons in the Cảnh drawer, and the dark ground.
+  // The arena row in the Phòng tập's browser (Studio v3 W7), the dark ground in the Cảnh layer.
+  await show(page, 'panel:browser')
   await show(page, 'Cảnh')
   await wait(300)
   r.buttons = await ev(() => [...document.querySelectorAll('#studio [data-arena]')].map((b) => [b.dataset.arena, b.dataset.cmd, b.querySelector('kbd')?.textContent]))
@@ -165,13 +168,16 @@ async function arena() {
   await page.click('#studio [data-arena="neutral-grid"]')
   await wait(300)
 
-  // Typing in a field: 1 2 3 are letters.
-  await page.focus('#studio .st-find')
+  // Typing in a field (the Kiểm thử tab's frame count, a field of the Phòng tập): 1 2 3 are digits.
+  const countBox = '#studio .qa-pane input[type="number"]'
+  await show(page, 'tab:Kiểm thử')
+  await ev((s) => { document.querySelector(s).value = '' }, countBox)
+  await page.focus(countBox)
   await page.keyboard.press('2')
   await page.keyboard.press('3')
-  r.typing = { id: (await now()).id, field: await ev(() => document.querySelector('#studio .st-find').value) }
+  r.typing = { id: (await now()).id, field: await ev((s) => document.querySelector(s).value, countBox) }
   assert.deepEqual(r.typing, { id: 'neutral-grid', field: '23' }, '1 2 3 while typing')
-  await ev(() => { const f = document.querySelector('#studio .st-find'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur() })
+  await ev((s) => { const f = document.querySelector(s); f.value = '60'; f.blur() }, countBox)
 
   // Old names and the notes' keys.
   await ev(() => window.__studio.arena('neutral-grid:dark'))

@@ -101,7 +101,7 @@ export async function state({ open, browser, base, outDir, errors }) {
     ['xueli clip', () => clipAt('xueli', null, 0.3, false)],
     ['qing dressed', async () => {
       await clipAt('qing', 'Stringblade_2', 0.25)
-      await ev(() => { const s = window.__studio; s.dummy(true); s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.commands.run('palette.next'); s.ui.show('dock:Hiệu năng'); s.ui.show('tab:Ghi chú') })
+      await ev(() => { const s = window.__studio; s.dummy(true); s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.ui.show('dock:Hiệu năng'); s.ui.show('tab:Ghi chú') })
       await wait(500)
     }],
     // Tacet's strikes are its clips (the game's clock plays them; they are not effect sources to hold at a step).
