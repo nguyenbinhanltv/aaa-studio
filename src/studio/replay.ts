@@ -12,7 +12,9 @@
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
 const HOLD = 1;
-const SEED = 0x9e3779b9;
+/** The seed of Math.random while fixed steps run. Studio v2 A4: a setting (the inspector's "Seed", StudioState.seed);
+ *  this default keeps the baselines saved before it comparable. */
+export const SEED = 0x9e3779b9;
 
 /** Mulberry32: a small seeded generator in place of Math.random while a run plays. The effects draw from Math.random
  *  (sparks and embers in src/havoc.ts and src/fx.ts, the angle of Echo Slam's fissures in src/main.ts), so seeded,
@@ -27,10 +29,10 @@ function seeded(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** `run` with Math.random seeded; the game's own is back after, even if the run fails. */
-async function seededRun<R>(run: () => Promise<R>): Promise<R> {
+/** `run` with Math.random seeded from `seed`; the game's own is back after, even if the run fails. */
+async function seededRun<R>(seed: number, run: () => Promise<R>): Promise<R> {
   const random = Math.random;
-  Math.random = seeded(SEED);
+  Math.random = seeded(seed);
   try {
     return await run();
   } finally {
@@ -72,6 +74,8 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   let taken = 0;
   // A scout run's look after each step: false ends it.
   let looking: ((n: number) => boolean) | null = null;
+  // Studio v2 A4: the seed of the next runs.
+  let seed = SEED;
   const small = document.createElement("canvas");
   small.width = W;
   small.height = H;
@@ -105,7 +109,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     return { width: W, height: H, data: d.data };
   }
   /** Start fixed steps now, `start()` the move, and capture the picture after `n` steps. Real time again after. */
-  const capture = (start: () => void, n: number, settle = 30) => seededRun(() => captureRun(start, n, settle));
+  const capture = (start: () => void, n: number, settle = 30) => seededRun(seed, () => captureRun(start, n, settle));
   async function captureRun(start: () => void, n: number, settle: number): Promise<{ frame: Frame; still: Difference }> {
     left = n;
     taken = 0;
@@ -123,7 +127,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     return { frame, still };
   }
   /** As `capture`, at several step counts of one run: it holds at each, takes the picture, and goes on. */
-  const captureMany = (start: () => void, steps: number[], settle = 30) => seededRun(() => captureManyRun(start, steps, settle));
+  const captureMany = (start: () => void, steps: number[], settle = 30) => seededRun(seed, () => captureManyRun(start, steps, settle));
   async function captureManyRun(start: () => void, steps: number[], settle: number): Promise<Frame[]> {
     const out: Frame[] = [];
     let at = 0;
@@ -144,7 +148,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   /** Start fixed steps now, `start()` the move and hold after `n` steps: the game stands still there until `release()`.
    *  "Back to frame N" for a live effect source (src/studio/vfx/adapters/game.ts). */
   const holdAt = (start: () => void, n: number) =>
-    seededRun(async () => {
+    seededRun(seed, async () => {
       left = Math.max(0, n);
       taken = 0;
       const done = new Promise<void>((r) => (reached = r));
@@ -155,7 +159,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   /** Start fixed steps, `start()` the move, and call `see(n)` after each step n until it says false (or `max` steps):
    *  no pictures, real time again after. Resolves to the steps taken. */
   const scout = (start: () => void, see: (n: number) => boolean, max = 600) =>
-    seededRun(async () => {
+    seededRun(seed, async () => {
       left = max;
       taken = 0;
       looking = see;
@@ -209,6 +213,13 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     },
     grab,
     compare,
+    /** Studio v2 A4: the seed of Math.random in the runs from now on (an unsigned 32-bit integer). */
+    get seed() {
+      return seed;
+    },
+    set seed(n: number) {
+      seed = n >>> 0;
+    },
     /** Fixed steps are on. */
     get fixed() {
       return left !== null;
