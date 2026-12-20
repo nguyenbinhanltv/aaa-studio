@@ -294,6 +294,39 @@
   width: 10px;
   height: 10px;
 }
+/* Studio v2 A3: a foot's planted stretch, measured (filled) or declared by the clip (hollow); the left foot on the
+   lane's upper half in blue, the right on its lower half in orange and dashed, as the Chuyển động graph draws them. */
+#studio .ui-lane-track .ui-lane-mark:is([data-kind="lock"], [data-kind="declared"]) {
+  width: max(6px, calc(var(--long) * (100% - 12px)));
+  height: 12px;
+  margin-left: 0;
+}
+#studio .ui-lane-track .ui-lane-mark:is([data-kind="lock"], [data-kind="declared"])[data-foot="1"] {
+  top: 12px;
+}
+#studio :is([data-kind="lock"], [data-kind="declared"]):is(.ui-lane-mark)::before {
+  width: 100%;
+  height: 8px;
+  border: 2px solid var(--st-foot-l, #6b9eff);
+  border-radius: 2px;
+}
+#studio [data-kind="lock"]:is(.ui-lane-mark)::before {
+  background: var(--st-foot-l, #6b9eff);
+}
+#studio [data-foot="1"]:is([data-kind="lock"], [data-kind="declared"]):is(.ui-lane-mark)::before {
+  border: 2px dashed var(--st-foot-r, #ff9f43);
+}
+#studio [data-foot="1"][data-kind="lock"]:is(.ui-lane-mark)::before {
+  background: repeating-linear-gradient(90deg, var(--st-foot-r, #ff9f43) 0 5px, transparent 5px 7px);
+}
+#studio .ui-lane-key:is([data-kind="lock"], [data-kind="declared"]) {
+  height: 8px;
+  border: 2px solid #6b9eff;
+  border-radius: 2px;
+}
+#studio .ui-lane-key[data-kind="lock"] {
+  background: #6b9eff;
+}
 #studio .ui-lane-mark:hover::before {
   outline: 1px solid var(--foreground);
   outline-offset: 2px;

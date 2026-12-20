@@ -32,6 +32,7 @@ import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
+import { studioInspect } from "./inspect";
 import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
 import { studioReplay } from "./replay";
@@ -277,6 +278,8 @@ export function mount(host: StudioHost) {
   let tl: ReturnType<typeof timeline> | null = null;
   // Studio v2 L5: the dock's lanes of the clip's marks (src/studio/ui/lanes.ts).
   let lanes: ReturnType<typeof timelineLanes> | null = null;
+  // Studio v2 A3: the animation viewer's inspector (src/studio/inspect.ts), set up with the timeline.
+  let insp: ReturnType<typeof studioInspect> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
   // The effect player (Studio v2 V1, src/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
   let vfx: ReturnType<typeof studioVfx> | null = null;
@@ -289,6 +292,7 @@ export function mount(host: StudioHost) {
     vfx?.tick(raw, replay.fixed);
     avatar.tick(raw, host.rate());
     xueli.tick(raw, host.rate());
+    insp?.tick();
     tl?.frame();
     lanes?.frame();
     ref?.frame();
@@ -343,6 +347,7 @@ export function mount(host: StudioHost) {
       { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
+      { id: "Soi clip", ws: ["animation"] },
       { id: "Kiểm thử", ws: ["arena"] }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
@@ -575,6 +580,8 @@ export function mount(host: StudioHost) {
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
+    const a = insp?.now();
+    if (a) return a;
     const v = vfx?.now();
     if (v) return v;
     if (weaponOf() || localOn()) return { name: "" };
@@ -594,6 +601,19 @@ export function mount(host: StudioHost) {
     }
     return host.clip();
   };
+  insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
+    scene: host.scene,
+    tl: () => tl!,
+    item: () => item.id,
+    key: () => `${item.id}|${host.active()}`,
+    entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
+    clips: () => tl?.list() ?? [],
+    bones: () => rig.bones(),
+    rate: host.rate,
+    now: nowOf,
+    motion,
+    shown: shownSection("Soi clip"),
+  });
   tl = timeline(
     {
       clips: () => {
@@ -602,9 +622,10 @@ export function mount(host: StudioHost) {
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
         if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
-        return grouped(item.id, withGameplay(item.id, host.clips()));
+        return grouped(item.id, insp!.rated(item.id, withGameplay(item.id, host.clips())));
       },
       hidden: (name: string) =>
+        insp?.clip(name) ??
         vfx?.clip(name) ??
         (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : withGameplay(item.id, host.clips()).find((c) => c.name === name)),
       scene: () => !!sceneOf(),
@@ -613,6 +634,7 @@ export function mount(host: StudioHost) {
         return !!s && seekTo === null && (host.movie.at() ?? 0) >= s.clip.dur - 2 * END;
       },
       play: (name: string) => {
+        if (insp?.play(name)) return;
         if (vfx?.play(name)) return;
         if (weaponOf() || localOn()) return;
         if (own()) {
@@ -641,6 +663,7 @@ export function mount(host: StudioHost) {
       },
       now: nowOf,
       seek: (t: number) => {
+        if (insp?.seekTime(t)) return;
         if (vfx?.seekTime(t)) return;
         if (weaponOf() || localOn()) return;
         if (own()) return own()!.seek(t);
@@ -649,7 +672,7 @@ export function mount(host: StudioHost) {
         else if (isBoss()) fox()?.studio.seek(t);
         else host.seek(t);
       },
-      rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
+      rate: (r?: number) => insp?.rate(r) ?? vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         avatar.inPlace(on);
         xueli.inPlace(on);
@@ -667,6 +690,7 @@ export function mount(host: StudioHost) {
     },
     seek: (t) => tl?.seek(t),
     shown: shownSection("Dòng thời gian"),
+    feet: () => insp?.feet() ?? null,
   });
   document.body.append(shell);
   sh.layout();
@@ -1571,6 +1595,8 @@ export function mount(host: StudioHost) {
       // Studio v2 A2: the book of characters (src/studio/characters/).
       characters: chars,
       motion,
+      // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (src/studio/inspect.ts).
+      inspect: insp.api,
       shader,
       replay: { check: replayCheck, fixed: () => replay.fixed },
       vfx: vfx.api,
@@ -1604,7 +1630,7 @@ export function mount(host: StudioHost) {
       // The drawers' old names come first among the tabs, as scripts written against them expect (until L8).
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử"].map((n) => "tab:" + n),
+        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử", "Soi clip"].map((n) => "tab:" + n),
         ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],

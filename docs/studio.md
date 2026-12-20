@@ -23,7 +23,7 @@ Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`
 | Danh mục | cạnh rail, 232 px (280 px khi cửa sổ rộng từ 1800 px); kéo được từ 200 tới 420 px | cây mục, danh sách clip, danh sách chiêu |
 | Viewport | ở giữa, không bao giờ nhỏ hơn 560 x 360 | sân khấu |
 | Hàng transport | dưới viewport, 40 px | góc máy, Xoay, thanh thời gian, nút **Cảnh** |
-| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Sổ nhân vật, Rig, Shader, Ghi chú, Tham khảo |
+| Thuộc tính | mép phải, 304 px (280 px khi hẹp hơn 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo được từ 280 tới 520 px mỗi cột | các tab Sổ nhân vật, Rig, Shader, Ghi chú, Tham khảo, Soi clip |
 | Công cụ đo (bảng dưới) | dưới hàng transport, 200 px; cửa sổ cao từ 1000 px thì 260 px và mở sẵn; kéo được từ 160 px tới 60 % chiều cao cửa sổ | các tab Dòng thời gian, Hiệu năng, Chuyển động, So sánh, Số đo |
 | Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím |
 
@@ -32,7 +32,7 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 | Workspace | Danh mục | Thuộc tính | Bảng dưới |
 |---|---|---|---|
 | **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
-| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
+| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo |
 | **Thư viện VFX** (`library`) | Twin Casts (VFX 3D · SFX · Camera 360°) và nút về Kỹ năng VFX | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú | Hiệu năng |
@@ -105,8 +105,19 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
   - **Tại chỗ** để giữ nhân vật đứng yên, tắt đi để thấy nhân vật di chuyển theo clip. Với Rin, clip chọn từ danh sách thường không kèm quãng di chuyển của game (quãng đó theo trạng thái trận và khoảng cách tới mục tiêu), nên cô hay đứng một chỗ; xem di chuyển thật bằng workspace Kỹ năng VFX hoặc **Phòng tập**;
   - vạch của luật chơi: dải đỏ dưới mỗi lần trúng đòn là thời gian hit-stop, cột xanh lá là lúc đòn sau được phép bắt đầu (hủy đòn). Của Rin lấy từ bảng chiêu (`src/rin04/kit.ts`), của Qingxiao từ dữ liệu clip.
   - Chiêu R của Qingxiao (`Billows_Beneath_Heaven`) có thêm bốn cột tím đánh số trên thanh: 1 ra tay, 2 dàn kiếm, 3 lao xuống, 4 va chạm (rê chuột để xem tên), lấy từ mốc hiệu ứng của clip.
-- **Số frame theo tốc độ gốc của clip** (Studio v2 L5): mỗi clip có tốc độ riêng (`Clip.fps`, mặc định 30). Clip của Rin04 là 60 fps, nên ô thời gian, số frame trong danh sách clip, phím ← → và bước của thanh thời gian đi theo 1/60 s; clip khác theo 1/30 s. Ví dụ lần chạm đầu của Hồng Ấn (A1) là frame 14.
+- **Số frame theo tốc độ gốc của clip** (Studio v2 L5): mỗi clip có tốc độ riêng (`Clip.fps`, mặc định 30). Clip của Rin04 là 60 fps, nên ô thời gian, số frame trong danh sách clip, phím ← → và bước của thanh thời gian đi theo 1/60 s; clip khác theo 1/30 s. Ví dụ lần chạm đầu của Hồng Ấn (A1) là frame 14. Từ Studio v2 A3, clip không tự ghi tốc độ thì lấy bước trung vị giữa các khóa của nó trong GLB mà game phát (Qingxiao: `public/assets/qingxiao/qingxiao.glb`; Suhsin: `boss_fox.glb`, `boss_fox_colossal.glb`): cả 47 clip của Qingxiao là 60 fps. File đọc một lần khi chọn mục, chỉ phần clip; trong lúc chờ, danh sách tạm tính 30 fps.
 - **Tab Dòng thời gian** ở bảng dưới (workspace Hoạt ảnh và Kỹ năng VFX): mỗi loại mốc một làn có tên (Trúng đòn, Vung, Hit-stop, Hủy đòn, Cắt máy, Ghi chú; thêm làn Nhịp cho chiêu có nhịp), mỗi loại một hình riêng (thoi, dải, dải sọc, tam giác, vạch đứng, chấm tròn), trên thước đo giây và frame. Bấm một mốc để tới đó. Dưới các làn là bảng mốc: mỗi mốc một hàng (frame, giây, chi tiết như độ dài hit-stop), bấm tên mốc để tới đó; hàng của mốc vừa tới được tô sáng. **Ctrl+→**, **Ctrl+←** đi qua từng mốc theo thứ tự, kể cả hai mốc cùng một frame.
+  - Hai làn chỉ hiện khi có mốc (Studio v2 A3): **Khóa chân**, các lần chân chạm đất mà dấu khóa chân đo được (tab Soi clip), và **Khóa khai báo**, các lần chạm đất clip tự khai (`footLocks` của Qingxiao), để so hai thứ với nhau. Chân trái nằm nửa trên của làn, màu xanh dương; chân phải nửa dưới, màu cam, viền đứt.
+
+## Soi clip (tab ở bảng Thuộc tính, workspace Hoạt ảnh; Studio v2 A3)
+
+Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/studio/inspect.ts`.
+
+- **Dấu xương:** bật **Dấu xương** để vẽ đường đi của tối đa 6 xương, mỗi frame một dấu chéo nhỏ, mỗi xương một màu (chấm màu cạnh tên). Lần đầu bật, Studio chọn hai bàn tay, mũi vũ khí nếu xương có trong bộ xương thân, và đầu. Chọn xương ở ô **Xương** rồi bấm **Thêm**; bấm **×** cạnh tên để bỏ. Dấu đầy dần khi clip chạy hết một vòng (tắt **Tại chỗ** thì mỗi vòng mới vẽ lại từ đầu).
+- **Dấu khóa chân:** bật **Khóa chân** để vẽ một vòng trên sàn ở mỗi lần chân chạm đất, theo luật khóa chân của game (cách điểm thấp nhất của chân dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s; cùng mã với tab Chuyển động). Màu theo độ trượt khi chạm đất, đã trừ tốc độ chung của hai chân như cột Trượt của tab Chuyển động: xanh dưới 1 cm, vàng dưới 3 cm, đỏ từ 3 cm. **Lấy mọi frame** tua qua từng frame một lần (có thanh tiến độ và nút Dừng ở bảng dưới) để dấu đủ mọi frame mà không phải chờ clip chạy. Khi đủ mọi frame, bảng dưới nút ghi từng lần chạm đất (chân, frame đầu, frame cuối, trượt) và làn **Khóa chân** của tab Dòng thời gian hiện các lần đó.
+- **Gắn nhanh:** chọn **Nguồn** (một file GLB của sổ nhân vật, `xiao-performance.glb` của Qingxiao, hoặc **Tệp trên máy này…**), chọn **Clip**, bấm **Gắn**. Clip được khớp vào bộ xương của mục đang ở trên sân theo tên xương; dưới 90 % xương khớp, hoặc thiếu xương gốc, thì Studio không gắn và ghi lý do cùng tên các xương thiếu. Clip gắn chạy trên một bộ trộn hoạt ảnh riêng của Studio; đồng hồ của game đứng yên trong lúc đó, còn thanh thời gian (chạy, dừng, tua, từng frame, Lặp, tốc độ) điều khiển clip gắn. **Bỏ gắn** (hoặc **Ctrl+Z**) trả lại clip và tư thế trước khi gắn; chọn clip khác hay mục khác cũng bỏ gắn. Không có bộ chuyển hoạt ảnh giữa hai bộ xương khác nhau: clip chỉ chạy đúng khi tên xương trùng. Với Qingxiao, clip gắn vào thân Frostblade đang hiện (rig cũ ẩn của cô chỉ giữ đồng hồ clip, không lái từng xương của thân).
+- Bật tắt dấu, thêm bớt xương, gắn và bỏ gắn đều hoàn tác được (**Ctrl+Z**).
+- Lệnh: `anim.markers.bones`, `anim.markers.feet`, `anim.markers.add`, `anim.markers.remove`, `anim.markers.bake`, `anim.attach`, `anim.detach`. Từ console: `__studio.inspect.clips()` (mọi clip của mục với `fps` và `frames`), `ready()` (chờ tốc độ clip của mục), `play(id, { loop, speed })`, `pause()`, `frame(n?)`, `markers({ bones, feet })`, `bake()`, `locks()`, `sources()`, `load(nguồn hoặc File)`, `attach(clip, mục)`, `detach()`, `report()`. Kiểm tra: `node tests/studio-workshops.mjs <build> inspect`.
 
 ## Cutscene
 
