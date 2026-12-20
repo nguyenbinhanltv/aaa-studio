@@ -20,7 +20,7 @@ fx.dispose()
 
 ## Characters with their own toolbox
 
-Some characters already draw every move as a function of the clip frame through a shared toolbox, with miss and cancel applied by the stage around it. Rin04 under `src/rin04/vfx/` is one. Write a new effect for such a character in that form, so step 21 is a one-line change. A character can have more than one form, such as hand-written move functions and data-driven layers: use the one the move's current effect has and name it in the brief. The rules of this page still hold: keys in frame numbers, no state carried between frames, particles in closed form. `seek-check.mjs` reads the `create` contract only. For a toolbox effect run the character's own VFX test instead and report that seek-check did not run.
+A character may already draw every move as a function of the clip frame through a shared toolbox, with miss and cancel applied by the stage around it. Write a new effect for such a character in that form, so step 21 is a one-line change. A character can have more than one form, such as hand-written move functions and data-driven layers: use the one the move's current effect has and name it in the brief. The rules of this page still hold: keys in frame numbers, no state carried between frames, particles in closed form. `seek-check.mjs` reads the `create` contract only. For a toolbox effect run the character's own VFX test instead and report that seek-check did not run.
 
 ## Key by frame number
 

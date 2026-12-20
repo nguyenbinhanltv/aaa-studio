@@ -22,7 +22,7 @@ For each input specify entry state, range, tactical purpose, lead side, contact 
 
 ## Worked example for a visual revision
 
-Rin Held_Atk_01 uses a 60 Hz source clock. Verify live markers with the helper. The following staging ideas are proposals for the recorded markers.
+An example clip on a 60 Hz source clock. Verify live markers with the helper. The following staging ideas are proposals for the recorded markers.
 
 | Frame | Recorded meaning | Proposed pose or test |
 |---|---|---|

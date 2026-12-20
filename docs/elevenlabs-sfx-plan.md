@@ -2,7 +2,7 @@
 
 **20/12/2026 · Chỉ lập kế hoạch · Đã dùng 0 credit.** Quyết định mới cho phép phối file SFX chất lượng cao với code thay cho giới hạn thuần tổng hợp trong [trạng thái phiên](../SESSION-STATE.md). Giữ nguyên thoại, không thêm nhạc. Chưa tạo âm, chưa nghe, chưa sửa pipeline hoặc duyệt chi phí.
 
-**Đề xuất thử bốn âm trước** gồm xích căng của Rin, đầu ngón rời dây đàn của Xiao, băng rạn của HIYUKI và thân đích chịu đòn trong Phòng tập. Mỗi âm lấy hai bản để chọn. Báo giá MCP cho tám bản là **30 credit**. Dùng lại băng rạn để thử chiêu Hồng Tinh trong Studio. Chỉ mở rộng nhóm mà người nghe nhận ra và thích hơn ở cùng độ lớn.
+**Đề xuất thử ba âm trước** gồm đầu ngón rời dây đàn của Xiao, băng rạn của HIYUKI và thân đích chịu đòn trong Phòng tập. Mỗi âm lấy hai bản để chọn. Báo giá MCP lúc lập kế hoạch là **30 credit** cho tám bản, khi danh sách còn âm thứ tư của nhân vật đã gỡ ngày 20/12/2026. Dùng lại băng rạn để thử chiêu Hồng Tinh trong Studio. Chỉ mở rộng nhóm mà người nghe nhận ra và thích hơn ở cùng độ lớn.
 
 ## 1. Chỗ đáng đầu tư
 
@@ -13,8 +13,8 @@ Phản hồi lần trước là bản thuần synth nghe gần như cũ. Lần n
 | Đường âm đã đọc | Bằng chứng trong mã | Giả thuyết cần kiểm bằng tai |
 |---|---|---|
 | [Kho mẫu](../tools/audio/pack-foley.py) và [chỉ mục](../src/audio/foley-index.json) | 1.030.654 mẫu PCM mono 48 kHz, 16 bit, khoảng 21,47 giây trong 2.061.352 byte. Có 13 tiếng gió, một khóa thắt lưng, ba tiếng rút dao và năm tiếng băng vỡ. | Kho đã đủ gió để thử. Khóa thắt lưng có thể thiếu sức kéo của cả sợi xích. Tiếng rút dao có thể khiến kiếm bay nghe như kiếm có bao. |
-| [Bộ phối](../src/audio/recordings.ts) và [synth](../src/audio/sfxSynth.ts) | `mixFoley` hạ lớp synth, cộng âm thu, cân lại theo đoạn lớn nhất rồi nén mềm. Phá thế, đập đất, Eclipse, hai tuyệt kỹ Xiao và vài điểm nhấn Iai cùng dùng công thức đá + băng + va. | Đổi gain đơn thuần có thể bị bước cân mức triệt tiêu. So khi thay đúng vật liệu ở đầu âm và giữ phần thân, rồi thử rút đuôi chung. |
-| [Phòng tập](../src/audio/combatAudioEngine.ts) và [32 slot](../src/audio/combatAudioSlots.ts) | Worker dựng trước. Một giọng phát mang cả âm thu và synth, cùng đổi tốc độ, hướng, khoảng cách và reverb. Có giới hạn số giọng, khoảng chờ và giảm tạm lớp phụ. | Tách được tiếng báo đòn trong combo có giá trị hơn tăng số lớp. Kiểm cả khi nhiều hit cùng khung và khi bộ đệm chưa sẵn sàng. |
+| [Bộ phối](../src/audio/recordings.ts) và [synth](../src/audio/sfxSynth.ts) | `mixFoley` hạ lớp synth, cộng âm thu, cân lại theo đoạn lớn nhất rồi nén mềm. Phá thế, đập đất, hai tuyệt kỹ Xiao và vài điểm nhấn Iai cùng dùng công thức đá + băng + va. | Đổi gain đơn thuần có thể bị bước cân mức triệt tiêu. So khi thay đúng vật liệu ở đầu âm và giữ phần thân, rồi thử rút đuôi chung. |
+| [Phòng tập](../src/audio/combatAudioEngine.ts) và [27 slot](../src/audio/combatAudioSlots.ts) | Worker dựng trước. Một giọng phát mang cả âm thu và synth, cùng đổi tốc độ, hướng, khoảng cách và reverb. Có giới hạn số giọng, khoảng chờ và giảm tạm lớp phụ. | Tách được tiếng báo đòn trong combo có giá trị hơn tăng số lớp. Kiểm cả khi nhiều hit cùng khung và khi bộ đệm chưa sẵn sàng. |
 | [Iai](../src/studio/hiyuki-katana/sfx.ts) và [năm bản phối](../src/studio/hiyuki-twin/index.ts) | Iai đặt lịch từng âm theo clip 30 fps. Năm chiêu 60 fps phát MP3 đã phối qua `attachStudioAudio`. | Một mẫu tốt ở nhát đơn có thể che thoại khi lặp. Cần so riêng bản phối có thoại và bản sau giải mã MP3. |
 
 Đây là nhận định từ mã và dữ liệu. Chưa có kết quả nghe mù cho bản hybrid. Trước khi mua mẫu, thử bỏ riêng `buckle`, `draw` và phần băng dùng chung. So từng lần với bản gốc. Nếu bỏ đã đủ rõ và tự nhiên, giữ cách rẻ hơn cho lớp đó.
@@ -23,16 +23,10 @@ Phản hồi lần trước là bản thuần synth nghe gần như cũ. Lần n
 
 Các khoảng thời gian và mức giảm dưới đây là điểm bắt đầu để thử. Ký hiệu **f** chỉ khung hình trong clip. Mọi thay đổi nằm ở âm thanh, giữ nguyên khung trúng, điểm hủy, sát thương, hoạt ảnh và VFX.
 
-### Rin · nghe được sức căng và lúc hãm Xích Kiếm
-
-- **Gió và vải.** Theo [sự kiện swing](../src/studio/arenas/legacy-game-arena/fight/rin.ts) và [bộ chiêu](../src/rin04/kit.ts), giữ gió CC0, hướng từ `bladeSound()` và tốc độ lưỡi. A1 gọn, A5 rộng hơn, có khoảng trống trước nhát cuối. Dùng cùng cú đánh trong và ngoài tầm. Cả hai đều có gió.
-- **Xích.** Thử R1 thay `buckle` ở khoảng 52% độ dài âm vung. Cắt phần siết rõ nhất dài 60–120 ms. So với bản dời đầu siết về lúc hãm theo clip. Giảm tiếng xích synth trùng nhịp, giữ phần hồi nhỏ ở cuối. B3 có tám hit nên chỉ nhấn xích ở lần đổi hướng, tránh tám tiếng khóa giống nhau.
-- **Va và kết.** Để [combat](../src/combat.ts) xác nhận trúng mới phát thân đích. A5 và E cần nhát chót có sức nặng ngay cả khi lọc bớt bass. Với `Held_Burst` ở `Ultimate_Short`, giữ tiếng hút f88, đáp f101, đỉnh gần f103 ở 60 fps. Thử thay băng bằng lực ép kim loại trầm. Kiếm đứng yên nên bỏ qua R1 ở đây. Giữ `Clash_Finisher` dùng âm riêng của cảnh.
-
 ### Xiao · nhận ra dây đàn trước khi thấy kiếm
 
 - **Đàn.** [team.ts](../src/team.ts) đổi cao độ từng nốt. X1 chỉ cung cấp 15–45 ms ma sát đầu ngón. Giữ dây gảy, thùng đàn, glissando và cao độ do code điều khiển. So nốt thấp nhất và cao nhất vì đổi tốc độ cả buffer cũng đổi tiếng ma sát. Bỏ take có cao độ thứ hai hoặc thành câu nhạc.
-- **Kiếm hình thành, lao qua rồi rời xa.** Giữ tên slot `sfx_qing_sheathe_draw` để tương thích. Dùng tiếng khí tụ ngắn. Ở `aero_slash` và `flying_sword_volley`, so bỏ lớp `draw0…2` đang lấy từ dao rút, thay bằng X2 nếu cần. Gió lướt mảnh và cộng hưởng ngọc ngắn cho kiếm đơn. Với loạt kiếm, nhấn đầu và cuối, giảm đuôi ở giữa. Giữ vòng gió bay thay đổi theo tốc độ, kiểm điểm nối và lúc đổi nhân vật.
+- **Kiếm hình thành, lao qua rồi rời xa.** Giữ tên slot `sfx_qing_sheathe_draw` để tương thích. Dùng tiếng khí tụ ngắn. Ở `aero_slash` và `flying_sword_volley`, so bỏ lớp `draw0…2` đang lấy từ dao rút, thay bằng X2 nếu cần. Gió lướt mảnh và cộng hưởng ngọc ngắn cho kiếm đơn. Với loạt kiếm, nhấn đầu và cuối, giảm đuôi ở giữa. Giữ vòng gió bay thay đổi theo tốc độ, kiểm điểm nối.
 - **Thiên Sương Vạn Kiếm.** Phân biệt `heavens_reckoning` bằng cụm cạnh băng rơi và `liberation_burst` bằng dây trầm 110 Hz sẵn có cùng một nhịp nứt lớn. Thử bỏ đá chung trước. So khi đàn, kiếm và cảnh báo cùng vang. Giữ điều kiện `preview` của từng sự kiện, tránh tạo hit ở bản chỉ xem động tác.
 
 ### Phòng tập · ưu tiên tín hiệu để người chơi phản ứng
@@ -41,7 +35,7 @@ Các khoảng thời gian và mức giảm dưới đây là điểm bắt đầ
 |---|---|---|
 | Hụt, trúng nhẹ, trúng nặng | Hụt chỉ có chuyển động. Nhẹ giữ `tap` và vải. Nặng thử P1 thay `punch`, giữ cạnh chạm ngay đầu, thân 30–100 ms, ép trầm bằng synth ngắn. Bảo toàn `force` và `distance`. | Hụt nghe như trúng, thêm một cú đập muộn, hoặc mất toàn bộ lực khi nghe mono lọc dưới 180 Hz. |
 | Đỡ, phá thế, chí mạng | Một đầu thép cho `parry_clang`, thử P2 nếu tiếng đỡ vẫn giống va thường. Giữ phá thế sau 32 ms, ưu tiên nứt giòn thay vì thêm tiếng đấm. Chí mạng là điểm sáng ngắn. | Đỡ kích thêm `hit_heavy`, nghe nhầm phá thế thành một đòn mới hoặc ngân che nhát sau. |
-| [Suhsin](../src/foxboss.ts), né và đổi người | Giữ nguyên hai tín hiệu báo đỡ và né. Phân biệt móng kéo trên đá, khối đá dịch và đập đất bằng độ dài ma sát. Thử hạ riêng đuôi và lớp phụ 2–4 dB trong khoảng 85 ms qua cơ chế hiện có. | Cảnh báo đến muộn, khó phân biệt, hoặc nền phập phồng khi né liên tiếp. |
+| [Suhsin](../src/foxboss.ts) và né | Giữ nguyên hai tín hiệu báo đỡ và né. Phân biệt móng kéo trên đá, khối đá dịch và đập đất bằng độ dài ma sát. Thử hạ riêng đuôi và lớp phụ 2–4 dB trong khoảng 85 ms qua cơ chế hiện có. | Cảnh báo đến muộn, khó phân biệt, hoặc nền phập phồng khi né liên tiếp. |
 | Chân, hãm, đáp và UI | Dùng bốn cặp gót–đế, vải khi hãm và nhịp chịu lực riêng khi đáp. Giữ click và báo sẵn sàng ngắn, khô. | Lặp máy móc sau 20 bước, chân lấn tiếng vung hoặc UI nghe như tín hiệu đỡ. |
 
 ### HIYUKI · Iai trực tiếp trong Studio
@@ -115,9 +109,9 @@ Trang thử riêng trên máy, mặc định im lặng, ẩn tên file, dạng s
 | Lượt | Cách làm | Mốc duyệt đề xuất |
 |---|---|---|
 | 1 · Có nghe ra khác biệt? | ABX không hình. Cho nghe A và B ẩn nguồn, X là một trong hai, chọn X trùng bản nào. Đảo ngẫu nhiên độc lập từng lượt, lưu đáp án kín. Làm 8 lượt cho mỗi lớp định giữ, trải trên ít nhất hai cảnh. | Đúng ít nhất 7/8. Nếu kém hơn, dừng mua thêm cho lớp đó và xem lại vị trí trong bản phối. |
-| 2 · Có hiểu đúng hành động? | 10 đoạn giấu hình, hai lần mỗi loại hụt, nhẹ, nặng, đỡ, đỡ kèm phá thế. Thêm 10 cảnh báo né/đỡ chen giữa combo và 9 đoạn nhận diện Rin, Xiao, HIYUKI không thoại, mỗi người ba đoạn. Chấm riêng từng bản. | Đúng ≥8/10 hành động, ≥9/10 cảnh báo và ≥7/9 nhân vật. Điểm cảnh báo không giảm so với A. |
+| 2 · Có hiểu đúng hành động? | 10 đoạn giấu hình, hai lần mỗi loại hụt, nhẹ, nặng, đỡ, đỡ kèm phá thế. Thêm 10 cảnh báo né/đỡ chen giữa combo và 6 đoạn nhận diện Xiao, HIYUKI không thoại, mỗi người ba đoạn. Chấm riêng từng bản. | Đúng ≥8/10 hành động, ≥9/10 cảnh báo và ≥5/6 nhân vật. Điểm cảnh báo không giảm so với A. |
 | 3 · Có thích hơn? | Đảo trái/phải theo cặp, cho phép chọn ngang. Sáu cảnh Phòng tập gồm năm loại trên và liên kích có báo đòn. Chấm 1–5 về vật liệu, lực, khớp hình, rõ lớp và dễ chịu. Xem lại Iai và từng chiêu Studio có thoại. | Bản cuối thắng A ở ≥4/6 cảnh Phòng tập khi duyệt cả bộ. Với từng lớp, phải thắng ở cảnh dùng lớp đó. Với Studio, duyệt từng chiêu riêng, khớp hình và rõ thoại ≥4/5, không giảm so với A. |
-| 4 · Có mệt khi lặp? | Cảnh 30 giây với 20 bước, 12 nhát Rin và 12 nhát Xiao. Nghe lại trên tai nghe, mono, mô phỏng loa nhỏ bằng lọc thông cao 180 Hz và loa nhỏ thật nếu có. | Không mất báo đòn, không có tiếng lặp gây khó chịu, không mất lực nhát cuối. Nếu có lỗi, ghi đúng mốc và lớp cần bỏ. |
+| 4 · Có mệt khi lặp? | Cảnh 30 giây với 20 bước, 12 nhát Xiao và 12 nhát HIYUKI. Nghe lại trên tai nghe, mono, mô phỏng loa nhỏ bằng lọc thông cao 180 Hz và loa nhỏ thật nếu có. | Không mất báo đòn, không có tiếng lặp gây khó chịu, không mất lực nhát cuối. Nếu có lỗi, ghi đúng mốc và lớp cần bỏ. |
 
 Phiếu mỗi lượt ghi mã cảnh, thiết bị, chế độ nghe, lựa chọn, điểm, mốc gây khó chịu và mô tả ngắn. Chỉ mở khóa đáp án sau khi nộp. Đây là ngưỡng quyết định nội bộ cho dự án. Nếu chỉ có một người nghe, báo kết quả của người đó, tránh suy rộng. Thắng ABX chỉ cho biết nghe ra khác biệt. Người dùng quyết định chất âm cuối cùng.
 
@@ -127,7 +121,7 @@ Phiếu mỗi lượt ghi mã cảnh, thiết bị, chế độ nghe, lựa ch�
 |---|---|
 | Tín hiệu | Không NaN, vô cực, cắt đỉnh hay mất đầu va. True peak bản tổng và MP3 giải mã ≤ −1 dBTP. Đo cả mono, mức gốc và mức đã cân. Ghi riêng độ suy giảm sau lọc 180 Hz của đòn nặng. |
 | Đồng bộ | Với Iai, p95 sai số lập lịch ≤ một khung hiển thị ở 60 và 120 Hz, thử 1×, 0,5×, 0,25×. Đo riêng đầu va thực tế sau khi cắt mẫu. Với năm MP3, so đỉnh đã chọn với lịch gốc sau giải mã, mục tiêu lệch thêm ≤ một khung clip 60 fps. Ghi riêng độ trễ thiết bị nếu đo được. |
-| Hành vi | Không phát hit khi hụt, không hai đầu va khi đỡ, không mất tín hiệu đầu tiên, không phát bù sau tua hoặc đổi tab. So đường bao miệng với bản gốc. Kiểm mute, hai thanh âm lượng, đổi nhân vật và thoát phòng. |
+| Hành vi | Không phát hit khi hụt, không hai đầu va khi đỡ, không mất tín hiệu đầu tiên, không phát bù sau tua hoặc đổi tab. So đường bao miệng với bản gốc. Kiểm mute, hai thanh âm lượng và thoát phòng. |
 | Hiệu năng | So cùng máy, xen kẽ ít nhất năm lần mỗi bản, tách tải lạnh và nóng. Mục tiêu giữ 60–120 FPS, p95 thời gian khung tăng ≤0,5 ms, trung vị thời gian dựng tăng ≤15%, PCM tăng ≤20% so với hybrid. Ghi thêm byte tải, số request, số giọng bị cắt và thời gian sẵn sàng lần đầu. |
 | Hồi quy | Khi triển khai, dùng [audio-foley](../tests/audio-foley.mjs) cho tải đúng, lỗi, hỏng và timeout, [audio-clock](../tests/audio-clock.mjs) cho lịch, [bench](../tools/audio/bench.mjs) cho chi phí. Bổ sung kiểm có kho thật vì bài clock đang tiêm `null`. Kiểm [team](../tests/team.mjs), [Iai](../tests/hiyuki-kohaku.mjs), [năm chiêu](../tests/hiyuki-twin.mjs) và [thoại](../tests/hiyuki-performance.mjs) ở chế độ headless tắt tiếng. Chỉ dùng [check-runtime](../tools/audio/check-runtime.mjs) nếu có bản build khớp. |
 

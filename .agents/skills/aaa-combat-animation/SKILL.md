@@ -45,7 +45,6 @@ For external research, cite the studio or paper next to the finding. Separate ob
 Run only the relevant command. Omit the clip name for all attack records. Append a candidate JSON path after a clip name, or use * in quotes for the whole set. Comparison exits 1 on a changed contract, 2 on invalid input.
 
 ```sh
-node .agents/skills/aaa-combat-animation/scripts/beats.mjs rin Held_Atk_01
 node .agents/skills/aaa-combat-animation/scripts/beats.mjs xiao Stringblade_1
 node .agents/skills/aaa-combat-animation/scripts/beats.mjs xiao "*" work/qx-out/qingxiao-events.json
 ```

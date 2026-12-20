@@ -48,7 +48,7 @@ Giữ cấu hình theo máy ngoài git. Xác nhận bằng `codex mcp list`, `co
 1. **Thử A/B cùng câu.** Dùng câu đề xuất 「凍れ。」 (Đóng băng đi.) trong f128–154. Ở 30 fps, cửa sổ gồm 27 khung, khoảng 0,90 giây. Nhấn vào lúc kiếm gom lực rồi nhường khoảng cho `star-lead` f155. Chọn hai style trong bảng, giữ tham số đầu đồng nhất. Đo từ âm đầu đến âm cuối sau khi bỏ im lặng thừa, không cắt mất phụ âm.
 2. **Tinh chỉnh bản được chọn.** Thử cách ngắt câu, tốc độ và cường độ biểu cảm từng yếu tố một. Nếu câu dài, rút lời trước khi ép tốc độ. Cân nhắc tiếng ngắn 「はっ！」 ở f74–84, tối đa 0,37 giây, chỉ khi nghe tự nhiên và không che tiếng rút kiếm. Giữ f196–236 cho tiếng vòm co, nổ và 14 nét chém. Ưu tiên một câu duy nhất trong lượt thử đầu.
 3. **Nghe trong ngữ cảnh.** Giao hai WAV riêng, bản dịch, bảng thời gian, hai video cùng hình và cùng mức SFX có ghép giọng, cùng bản đối chứng chỉ SFX. Đo lại loudness và true peak toàn bản phối. Dùng âm lượng riêng của bản thử để tránh che nhịp thép và băng. Chờ người dùng chọn giọng và câu trước khi nhân rộng.
-4. **Mở rộng theo nhân vật.** Lưu hồ sơ gồm giọng, khoảng tốc độ, cách đọc tên riêng, sắc thái thường/chiến đấu và take đã duyệt. Thử một câu trung tính và một câu chiến đấu cho mỗi nhân vật tiếp theo. Không mặc định dùng giọng HIYUKI cho Rin hoặc Xiao.
+4. **Mở rộng theo nhân vật.** Lưu hồ sơ gồm giọng, khoảng tốc độ, cách đọc tên riêng, sắc thái thường/chiến đấu và take đã duyệt. Thử một câu trung tính và một câu chiến đấu cho mỗi nhân vật tiếp theo. Không mặc định dùng giọng HIYUKI cho Xiao.
 
 ## M4 · Ranh giới với Studio
 
