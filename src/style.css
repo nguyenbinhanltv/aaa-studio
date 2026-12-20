@@ -69,6 +69,8 @@ kbd {
   border: 1px solid #ffffff83;
   border-radius: 4px;
   background: #1117218a;
+  color: #fff;
+}
 /* The top bar (FPS, #mute, the Studio's guide), outside #hud since Studio v2 G6 so nothing fading the HUD hides it.
    Studio v3 B3: the HUD and the old panel look as hud/hud.css says (src/studio/arenas/legacy-game-arena/). */
 aside {
@@ -97,7 +99,6 @@ aside button {
 aside svg {
   width: 21px;
 }
-#target,
 i {
   display: block;
   height: 100%;
