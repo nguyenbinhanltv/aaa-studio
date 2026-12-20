@@ -1,7 +1,7 @@
 # Studio v3: kiểm kê lỗi (vòng S0)
 
 Danh sách lỗi của Studio trước khi sửa, mỗi lỗi một vòng chủ của `STUDIO_PLAN_V3.md` (B1, B2, B3, N1–N3, W1–W7, F1).
-Đo ngày 2026-12-20 trên bản build của nhánh S0 (main `0290a92` cộng bài quét), headless, im lặng, 1366x768.
+Đo ngày 2026-12-20 trên bản build của nhánh S0 (main `c2ab969` cộng bài quét), headless, im lặng, 1366x768.
 
 ## 1. Cách đo
 
@@ -46,22 +46,22 @@ Hai lệnh `shader.download` và `perf.save` được thêm vào danh sách sau 
 
 ## 2. Kết quả
 
-Lượt cuối (bản build sau khi gộp main `0290a92`), 2026-12-20:
+Lượt cuối (bản build sau khi gộp main `c2ab969`), 2026-12-20:
 
 | Phần | Số | Lỗi |
 |---|---|---|
-| boot `/` | sẵn sàng ở 17,6 s | 9 lỗi hình (màn tải game, HUD và `#panel` cũ sau nó, chưa có khung Studio, ở cả 0,5 s, 1,5 s, 3 s), 1 bước chậm |
+| boot `/` | sẵn sàng ở 16,2 s | 9 lỗi hình (màn tải game, HUD và `#panel` cũ sau nó, chưa có khung Studio, ở cả 0,5 s, 1,5 s, 3 s), 1 bước chậm |
 | boot `/?item=hiyuki` | sẵn sàng ở 5,0 s | 6 lỗi hình (như trên, ở 0,5 s và 1,5 s; ở 3 s đã là Studio) |
-| ui | 28 đích | 0 lỗi; mỗi đích mở trong tối đa 11 ms |
+| ui | 28 đích | 0 lỗi; mỗi đích mở trong tối đa 10 ms |
 | items | 14 mục | 0 lỗi; lớp Cảnh mở thì hiện `#bossPick` "Tacet Construct" (lỗi 8) |
 | commands | 155 lệnh có, 73 chạy, 12 bỏ qua, 70 không chạy được (mục 4) | 0 ném lỗi, 0 treo; sau `measure.dark` HUD trận đấu hiện ở 55 bước tiếp theo (lỗi 6, 7) |
 | shots | 10 ảnh workspace, 8 ảnh khởi động | ngoài git, ở work/s0/shots |
-| dev | server Vite: Studio sẵn sàng ở 28 s (tính cả khởi động server), xưởng mở trong 0,2 s | 0 lỗi; lỗi hình 20, 21 |
+| dev | server Vite: Studio sẵn sàng ở 6,2 s tính cả khởi động server (28 s khi Vite chưa có cache), xưởng mở trong 0,2 s | 0 lỗi; lỗi hình 20, 21 |
 
 Tổng: **0 lỗi trang, 0 lỗi console, 0 HTTP ≥ 400, 0 lệnh ném lỗi, 0 lệnh treo**; 1 bước quá 15 s (tải `/`),
 139 lỗi hình ở 71 bước. Lệnh chậm nhất: ba phòng VFX
-(`vfx.cast.eclipse-13` 2,2 s, `vfx.cast.crystal-prism-slash` 1,7 s, `vfx.cast.crimson-starburst-leap` 1,0 s) và
-`vfx.vendor` 0,6 s. Hai lượt trước trên `edf97bc` cho cùng kết quả (`/` ở 15,1 s và 16,2 s).
+(`vfx.cast.eclipse-13` 2,3 s, `vfx.cast.crystal-prism-slash` 1,8 s, `vfx.cast.crimson-starburst-leap` 1,1 s) và
+`vfx.vendor` 0,6 s. Các lượt trước (trên `edf97bc` và `0290a92`) cho cùng kết quả, `/` sẵn sàng ở 15,1 s đến 17,6 s.
 
 Lỗi của chính bài quét, đã sửa: lượt dev đầu không thấy hàng Charakuru vì `preview()` chạy trước đã đặt
 `NODE_ENV=production`, và Vite dựa vào đó cho `import.meta.env.DEV`; bài quét nay đặt lại `development` trước khi mở
@@ -74,7 +74,7 @@ server dev. Lượt dev cuối chạy riêng sau lượt chính.
 | 1 | Màn tải là của game: chữ "V E S P E R / Synchronizing…" giữa màn hình ở 0,5 s, 1,5 s, 3 s. Không có màn tải của Studio. | `index.html` (`#loading`), `src/boot.ts` | mở `/` hay `/?item=hiyuki`, ảnh boot-root-0.5s.png | B1 |
 | 2 | Chưa có khung Studio trước khi sẵn sàng: `#studio` không hiện ở 0,5 s, 1,5 s, 3 s; thanh trên và thanh bên chỉ đến lúc sẵn sàng. | `src/boot.ts` (`room.mount` sau `room.warm`) | như 1 | B1 |
 | 3 | Trang game cũ hiện sau màn tải trong lúc tải: `#panel` (Combat Test, Reset Fight, Tacet Construct) và HUD (`#target` "Lv. 80", `#player` "Lv. 90") hiện ở 0,5 s, 1,5 s, 3 s. | `index.html` (`#hud`, `#panel`, `#target`, `#player`) | như 1, ảnh boot-root-1.5s.png (mờ sau chữ VESPER) | B3 (gỡ khỏi trang), B1 (khung che) |
-| 4 | Tải lâu và tải cả trận đấu cũ: `/` sẵn sàng ở 17,6 s (lần đầu, không cache), `/?item=hiyuki` ở 5,0 s. Mục mặc định (Rin) kéo theo model Rin, trận đấu, sân Torii, Suhsin, impact kit trước khi Studio mở. Ghi chú: kế hoạch đo 15 s ở `/?item=hiyuki` trên main `8b7831b`; từ bộ mục của G9b trang chậm là `/`, còn `/?item=hiyuki` nhanh hơn. | `src/boot.ts`, `src/core/items.ts` | mở `/` trong ngữ cảnh mới, đo tới `#field[data-ready]` | B2 (R0 bỏ Rin khỏi trang mặc định; B1 cho màn tải theo bước) |
+| 4 | Tải lâu và tải cả trận đấu cũ: `/` sẵn sàng ở 16,2 s (lần đầu, không cache; 15,1–17,6 s qua bốn lượt), `/?item=hiyuki` ở 5,0 s. Mục mặc định (Rin) kéo theo model Rin, trận đấu, sân Torii, Suhsin, impact kit trước khi Studio mở. Ghi chú: kế hoạch đo 15 s ở `/?item=hiyuki` trên main `8b7831b`; từ bộ mục của G9b trang chậm là `/`, còn `/?item=hiyuki` nhanh hơn. | `src/boot.ts`, `src/core/items.ts` | mở `/` trong ngữ cảnh mới, đo tới `#field[data-ready]` | B2 (R0 bỏ Rin khỏi trang mặc định; B1 cho màn tải theo bước) |
 | 5 | Tiêu đề tab là của game trong lúc tải: "Vesper · Resonance Training", thành "Vesper · Studio" khi sẵn sàng; chưa có tên mục. | `index.html` (`<title>`), `src/studio/studio.ts` | như 1, đọc `document.title` | B1 |
 | 6 | HUD trận đấu hiện trong Studio trên Đấu trường cũ: thẻ đội, "Lv. 90" (`#player`), "Lv. 80 Tacet Construct" (`#target`), hàng chiêu. Đo lại: trên Sân thủy mặc (`arena.ink`) HUD **không** hiện (sân này vẫn có lớp `studio-backdrop`); kế hoạch nói cả hai. Cutscene không làm HUD hiện trong lượt quét. | `src/studio/studio.css` (chỉ ẩn khi có `html.studio-backdrop`), `src/studio/stage.ts` | `__studio.commands.run('arena.legacy')` ở Nhân vật | B3 |
 | 7 | Nút "Nền tối" của tab Số đo (`measure.dark`) mở Đấu trường cũ (`goDark: () => setArena("arena")`) thay vì nền tối: sân đổi sang vách đá và HUD ở lỗi 6 hiện ra, kéo dài sang các bước sau tới khi đổi sân. | `src/studio/studio.ts` (`goDark`), `src/studio/measure.ts` | `__studio.commands.run('measure.dark')` | N1 (chế độ Tối của sân chung) |
