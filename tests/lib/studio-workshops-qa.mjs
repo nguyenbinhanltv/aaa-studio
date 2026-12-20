@@ -207,7 +207,7 @@ export async function qaPart({ open, base, report, outDir }) {
       const s = window.__studio
       s.choose('qing')
       await new Promise((r) => setTimeout(r, 1200))
-      s.arena('ink-wash-stage')
+      s.arena('neutral-grid:dark') // outside the Phong tap only the shared stage comes back from a state (N1); Toi differs from the default Sang
       s.shot('portrait') // N1's shots: full, portrait, back (close is gone)
       s.tl.pick('Stringblade_2')
       s.tl.seek(0.5)
@@ -220,7 +220,7 @@ export async function qaPart({ open, base, report, outDir }) {
     assert.equal(bundle.schema, 'vesper-studio-qa')
     assert.equal(bundle.version, 1)
     // The state is L7's StudioState (src/studio/state.ts, __studio.snapshot()).
-    assert(bundle.state.v === 2 && bundle.state.item === 'qing' && bundle.state.arena === 'ink-wash-stage' && bundle.state.shot === 'portrait', 'the state in the bundle: ' + JSON.stringify(bundle.state))
+    assert(bundle.state.v === 2 && bundle.state.item === 'qing' && bundle.state.arena === 'neutral-grid:dark' && bundle.state.shot === 'portrait', 'the state in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.state.clip === 'Stringblade_2' && Math.abs(bundle.state.t - 0.5) < 1e-3, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.shots.every((s) => /^[0-9a-f]{64}$/.test(s.sha256)), 'bundle shots')
     await page.close()
