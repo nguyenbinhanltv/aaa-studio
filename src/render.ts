@@ -5,6 +5,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { sceneLens } from "./core/sceneLens";
 import { theme } from "./theme";
 export const DISTORTION_LAYER = 7;
 export function renderer() {
@@ -44,6 +45,7 @@ export function renderer() {
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new T.Vector2(640, 360), 0.255, 0.24, 1.77);
   composer.addPass(bloom);
+  let lens: ShaderPass | undefined;
   const post = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
@@ -191,6 +193,12 @@ export function renderer() {
       r.setClearColor(savedClear, alpha);
       r.setRenderTarget(old);
       camera.layers.mask = mask;
+    }
+    const nextLens = sceneLens.get(scene);
+    if (lens !== nextLens) {
+      if (lens) composer.removePass(lens);
+      lens = nextLens;
+      if (lens) composer.insertPass(lens, composer.passes.indexOf(bloom) + 1);
     }
     composer.render();
   }

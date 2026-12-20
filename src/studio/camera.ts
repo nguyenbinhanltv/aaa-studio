@@ -21,7 +21,7 @@ export interface Subject {
   facing(): number;
   /** Additional elevation of the full shot for wide ground effects. */
   elevation?(): number;
-  closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number } | undefined;
+  closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number; distance32?: number } | undefined;
 }
 
 /** The part of the window no panel covers (px). */
@@ -73,6 +73,7 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       // A fighter who hovers stays in the frame.
       high = max(b.high, head + 0.14);
     return {
+      fit: max(1 / tall, 1.45 / wide),
       d: max(((high - b.low) * 1.14) / tall, (b.wide * 1.05) / wide) / LENS,
       h: (high + b.low) / 2,
       x,
@@ -185,7 +186,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
       const cut = shot === "full" ? subject.closeUp?.() : undefined;
       const a = subject.facing() + cy + (cut?.angle ?? 0);
-      const distance = cut && !cut.fullDistance ? 1.94 * zoom : cd;
+      // Preserve the 32° camera track inside the free part of the 30° Studio viewport.
+      const distance = cut?.distance32 !== undefined
+        ? cut.distance32 * (2 * Math.tan(16 * Math.PI / 180) / LENS) * (f.fit ?? 1) * zoom
+        : cut && !cut.fullDistance ? 1.94 * zoom : cd;
       const tilt = cut ? Math.min(1.32, pitch + (cut.tilt ?? 0)) : cp;
       if (cut) look.copy(cut.point);
       else look.set(subject.at.x, ch, subject.at.z);
