@@ -297,15 +297,17 @@ export function create(scene,trace,uniforms){
   const flash=bell(f-68,1.52)
   const lift=band(f,70,74,79,84)
   const fireball=hit.clone().add(V(0,.52,0))
-  halo(hit,2.17,flash*2.7+core*.95,[.913,.974,1])
-  halo(hit,10.1,flash*.41+shock*1.35,fire,.63)
-  halo(fireball,5.27,core*.82,gold)
-  halo(hit,7.8,flash*2.17+core,[1,.68,.29],.024)
+  // Lift the arc off the point of contact after the first two frames.
+  // The optical sprites are depth-independent, so their centres add up.
+  halo(hit,1.51,flash*1.9+core*.16,[.913,.974,1])
+  halo(hit,8.1,flash*.22+shock*.12,fire,.63)
+  halo(fireball,4.7,core*.09,gold)
+  halo(hit,7.8,flash*1.61+core*.32,[1,.68,.29],.024)
   halo(hit,3.56,flash*1.37,flare,1.34)
   const burst=band(f,68,72,72,77)
-  halo(hit,11.91,burst*1.29,flare,.91)
-  halo(hit,10.17,band(f,76,79,82,86)*.78,gold,.67)
-  halo(fireball,13.55,band(f,67,71,79,92)*.265,fire)
+  halo(hit,8.91,burst*.12,flare,.91)
+  halo(hit,10.17,band(f,76,79,82,86)*.14,gold,.67)
+  halo(fireball,10.55,band(f,67,71,79,92)*.06,fire)
   halo(hit,12.1,band(f,82,86,90,107)*.345,fire,.7)
   if(shock){
    // Spokes fan out from the blade dent and fragment into low skimming flames.
@@ -349,11 +351,11 @@ export function create(scene,trace,uniforms){
     const s=(u*(1-t**3)+t**3)*length
     const p=hit.clone().addScaledVector(v,s).addScaledVector(axis,.15*Math.sin(i+s*4.6)*s)
     p.y+=s*(1-s)*.8
-    return [p,axis.clone().multiplyScalar((.12+.31*random(i+59))*(1.14-u*u)),pwr*(1.24-u)*(.29+random(i+6))*(.66+.51*Math.sin(41*u+i))]
+    return [p,axis.clone().multiplyScalar((.12+.31*random(i+59))*(1.14-u*u)),ease(.14,.53,s)*pwr*(1.24-u)*(.29+random(i+6))*(.66+.51*Math.sin(41*u+i))]
    })
   }
-  sparks(f,68,hit,580,4.9,32,45,V(),1.09)
-  sparks(f,73,hit,477,3.1,38,361,V(),1.32)
+  sparks(f,68,hit,268,4.9,32,45,V(),1.09)
+  sparks(f,73,hit,197,3.1,38,361,V(),1.32)
   for(let i=0;i<73;i++){
    const t=(f-68-random(i+6)*9)/36
    if(t<0||t>1)continue
@@ -419,7 +421,7 @@ export function create(scene,trace,uniforms){
    halo(tip,1.05,sword*.81,fire)
   }
   flame.position.copy(f<68?tip:hit);flame.position.y+=.39
-  flame.intensity=sword*1.8+band(f,67,70,80,93)*12+band(f,70,82,132,198)*1.6
+  flame.intensity=sword*1.8+band(f,67,70,80,93)*4.2+band(f,70,82,132,198)*1.6
   sheets.end();pool.end()
  }
 }

@@ -84,7 +84,8 @@ export function stage(scene,trace){
     c+=.026*rough*charred;
     c+=vec3(1.,.174,.007)*coal*(.15+fissure*3.77+24.*pow(rough,7.));
     c+=vec3(1.,.52,.061)*coal*coal*pow(fissure,2.)*1.75;
-    c+=vec3(1.,.32,.059)*(wave*2.81*exp(-.58*r)+1.68*band(74.,79.,82.,86.)*exp(-.414*r))*(.63+rough*.76+turbulence*.66);
+    float rim=exp(-abs(outline-(.5+growth*2.5))*4.);
+    c+=vec3(1.,.25,.045)*(wave*(.76*exp(-.82*r)+rim)+.8*band(74.,79.,82.,86.)*exp(-.51*r))*(.63+rough*.76+turbulence*.66);
    }
    gl_FragColor=vec4(mix(c,vec3(.003,.007,.011),smoothstep(25.,63.,depth)),1.);
   }`
