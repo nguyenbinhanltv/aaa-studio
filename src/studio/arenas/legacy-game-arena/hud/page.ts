@@ -3,7 +3,9 @@
 // (src/core/dom.ts) so `$` finds them in or out of the page. They are in the page only where the fight shows:
 //   ?qa         from start-up (src/boot.ts), under the loading screen, as before
 //   the Studio  only in the Phòng tập (src/studio/studio.ts calls hudOnPage); the Studio takes the controls it uses out
-//               of #panel first (Bloom, Độ nét, Giảm chớp, the Audio Mix, the fight's buttons) and drops the rest
+//               of #panel first (Bloom, Độ nét, Giảm chớp, the Audio Mix, the fight's buttons) and drops the rest.
+//               During the start-up warm-up only its damage labels (src/fx.ts) are in the page, under the loading
+//               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
 // hud.ts fills #abilities and draws the gauges; hud.css is how it all looks.
 import { adopt } from "../../../../core/dom";
 import "./hud.css";
@@ -89,21 +91,15 @@ export function hudPage(onPage = false) {
 export function hudOnPage(on: boolean) {
   const el = hudPage();
   if (on === el.isConnected) return;
-  if (on) {
-    document.getElementById("field")!.after(el);
-    warmLabels(el);
-  } else el.remove();
+  if (on) document.getElementById("field")!.after(el);
+  else el.remove();
 }
 
-/** Chrome rasters a layer the first time it shows, and a first raster mid-fight stalls a frame (docs/architecture.md).
- *  On ?qa the start-up warm-up shows the damage labels (src/fx.ts) under the loading screen; in the Studio the HUD
- *  comes into the page later, so its labels show once here, at 1 %, for two frames. */
-function warmLabels(el: HTMLElement) {
-  const labels = [...el.querySelectorAll<HTMLElement>(".number")].filter((n) => !n.style.opacity || n.style.opacity === "0");
-  for (const n of labels) n.style.opacity = "0.01";
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      for (const n of labels) if (n.style.opacity === "0.01") n.style.opacity = "0";
-    }),
-  );
+/** The Studio's start-up warm-up (src/boot.ts): the HUD in the page with nothing of it shown but the damage labels
+ *  (`#hud.warming`, hud.css), or out of the page again. A first raster of a kind of layer makes Skia compile a pipeline
+ *  (up to 225 ms in tests/team.mjs when the labels first showed in a fight); the pipelines stay compiled after the
+ *  layers go, so once under the loading screen is enough. */
+export function hudWarming(on: boolean) {
+  hudPage().classList.toggle("warming", on);
+  hudOnPage(on);
 }

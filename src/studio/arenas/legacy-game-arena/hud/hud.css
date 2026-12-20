@@ -10,6 +10,10 @@
   pointer-events: none;
   text-shadow: 0 1px 4px #0009;
 }
+/* The Studio's start-up warm-up shows the damage labels only (page.ts hudWarming). */
+#hud.warming > :not(.number) {
+  display: none;
+}
 #panel {
   position: absolute;
   top: 26px;

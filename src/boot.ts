@@ -19,7 +19,7 @@ import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
 import { itemSlot, startSet } from "./core/items";
 import { warmObject } from "./core/warm";
 import { bootScreen } from "./studio/boot-screen";
-import { hudPage } from "./studio/arenas/legacy-game-arena/hud/page";
+import { hudPage, hudWarming } from "./studio/arenas/legacy-game-arena/hud/page";
 type Boot = ReturnType<typeof bootScreen>;
 async function start(boot: Boot) {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
@@ -88,9 +88,12 @@ async function start(boot: Boot) {
   const kit = await impactKit(scene, r.distortion, camera);
   // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
   const room = await practiceRoom({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot }, kit });
-  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
+  // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
+  // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
   boot.step("warm");
+  if (studioPage) hudWarming(true);
   const studioLights = await room.warm();
+  if (studioPage) hudWarming(false);
   if (query.has("qa")) {
     boot.done();
     room.exposeQa();
