@@ -52,5 +52,6 @@ run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 run node tests/studio-kit.mjs "$DIST"
 run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 run node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
+run node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
 run node tools/studio/warm-audit.mjs
 finish
