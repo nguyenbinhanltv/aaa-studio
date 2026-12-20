@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
-#   bash tools/test/locked.sh bash tools/test/suite.sh <name> [build|nobuild]
+#   bash tools/test/suite.sh <name> [build|nobuild]
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
-# On a busy machine the frame-time checks fail at random: compare with the previous build, run in turn.
+# Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
+# runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
+# the file checks need no slot.
 set -u
 cd "$(dirname "$0")/../.."
 [ $# -ge 1 ] || { sed -n 2,6p "$0"; exit 2; }
@@ -13,14 +15,19 @@ LOG="work/logs/$1.log"
 mkdir -p work/logs
 : > "$LOG"
 FAILED=()
-run() {
-  echo "=== $*" | tee -a "$LOG"
+runl() {
+  local label="$1"
+  shift
+  echo "=== $label" | tee -a "$LOG"
   "$@" >> "$LOG" 2>&1
   local rc=$?
   echo "--- exit $rc" | tee -a "$LOG"
-  [ $rc = 0 ] || FAILED+=("$*")
+  [ $rc = 0 ] || FAILED+=("$label")
   return $rc
 }
+run() { runl "$*" "$@"; }
+q() { runl "$*" env LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
+qx() { runl "$*" env LOCK_EXCLUSIVE=1 LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
 finish() {
   if [ ${#FAILED[@]} = 0 ]; then echo "=== ALL PASSED" | tee -a "$LOG"; exit 0; fi
   echo "=== FAILED: ${#FAILED[@]}" | tee -a "$LOG"
@@ -39,26 +46,30 @@ run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, 
 run node tests/combat-assets.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
-run node tests/vfx-job.mjs
-for t in no-game team golden-eclipse cinema studio studio-lab practice; do run node "tests/$t.mjs"; done
-run node tools/studio/load-budget.mjs "$DIST"
-run node tests/studio-ui.mjs "$DIST" baseline
-run node tests/studio-ui.mjs "$DIST" keys
-run node tests/studio-ui.mjs "$DIST" tokens
-run node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
-run node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
-run node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
-run node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
-run node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
-run node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
-run node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
-run node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
-run node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
-run node tests/studio-kit.mjs "$DIST"
-run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
-run node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
-run node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
-run node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
-run node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
-run node tools/studio/warm-audit.mjs
+q node tests/vfx-job.mjs
+q node tests/no-game.mjs
+qx node tests/team.mjs # frame times
+qx node tests/studio.mjs # frame times
+qx node tests/studio-lab.mjs # frame times
+q node tests/practice.mjs
+q node tools/studio/load-budget.mjs "$DIST"
+q node tests/studio-ui.mjs "$DIST" baseline
+q node tests/studio-ui.mjs "$DIST" keys
+q node tests/studio-ui.mjs "$DIST" tokens
+q node tests/studio-ui.mjs "$DIST" shell # Studio v2 L4: the docked shell
+q node tests/studio-ui.mjs "$DIST" dock # Studio v2 L5: the dock's tables, lanes and Compare row
+q node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, the tree's roles, undo and redo
+q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
+q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
+q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
+qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
+q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
+q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
+q node tests/studio-kit.mjs "$DIST"
+q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
+q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
+q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
+q node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
+qx node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
+q node tools/studio/warm-audit.mjs
 finish
