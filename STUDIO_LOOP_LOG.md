@@ -498,3 +498,20 @@ One entry per loop of [STUDIO_PLAN.md](STUDIO_PLAN.md): goal, what changed, how 
 - **Found:** C / `#theme` changes nothing now (W1 removes it); Qingxiao's E picture changes with the window size, so baseline and link checks use her heavy; the VFX panel rewrote its labels every loop (fixed, `3050f4c`).
 - **Batch 12** (worktree `batch-12`, `main` at `01070d7`): S0 + R0. Gate `12`: all passed but two checks R0 had not run: `studio-ui keys` (`state().active`, a version 1 member, was dropped; kept as 1) and `studio-kit` (the select now steps from Qingxiao to HIYUKI). Both passed on `work/12fix`. SESSION-STATE.md and AGENTS.md record the removal (`435e49f`); docs 0 wrong.
 - **Test queue** (main session, same day): `tools/test/queued.sh` replaces the polling lock with a first-come queue of up to six slots (three always, more while 4 GB is free); `tests/lib/slot-ports.mjs` gives each slot its own ports; the gate queues test by test and takes every slot only for the frame-time tests.
+
+## Studio v3 · batch 15: W1, N1, N2, W5 (2026-12-20, main at `89e0810`)
+
+- **W1** (`studio-v2-w1`): the rail shows seven workspaces (Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập; Alt+1..7), each with a contract in `src/studio/workspaces.ts` (browser parts, inspector and dock tabs, stage mode, item kinds); `tests/lib/studio-ui-workspaces.mjs`.
+- **N1** (`studio-v2-n1`): one shared stage, `src/studio/stagekit/` (Sáng/Tối, turntable for weapons, shots Toàn thân / Chân dung / Phía sau); every item opens on it; corners within 0–1 levels of Qingxiao's; `tests/studio-stagekit.mjs`. Adapted to R0 (`4ad06ee`, `37f2bec`).
+- **N2** (`claude/studio-v3-n2-868c2f`, a session): the VFX rooms dress the shared stage (stagekit `dispose()`, `backdrops`); the Nhật thực duel and the cinematic cast rooms keep their own sets.
+- **W5** (`claude/studio-v3-w5-abfb09`, a session): Thư viện SFX, `src/studio/sfx/`, lists 146 sounds (27 slots, 7 extras, 53 foley regions, 59 HIYUKI cues), plays them under `#mute`, measures waveform, spectrum and loudness offline (same numbers twice), writes nothing; first-load bytes unchanged. Not reached: the timeline has no SFX lane yet.
+- **Gate `15`:** 2 red. `studio-workshops qa` asked for shot `close` (N1 has full/portrait/back, `0a07ed0`) and round-tripped `ink-wash-stage`, which outside the Phòng tập comes back as the shared stage by N1's design (`f0dd74f`: the test round-trips Tối). `practice` timed out once at the dodge under four gates' load and passed in gates 16 and 17. Both passed on `work/15` (`work/logs/15fix-*.log`). Batches 13 and 14 were superseded by 15 and never landed alone.
+- **Queue:** a waiter frees a slot whose holder process is gone (`1cda498`).
+
+
+## Studio v3 · batch 16: B1, W2, and v2's G9d (2026-12-21, main at `c40ed92`)
+
+- **B1** (`studio-v2-b1`): the Studio's frame is static in `index.html` and shows at 0.5 s; `src/studio/boot-screen.ts` steps Khởi tạo đồ họa › Tải nhân vật › Dựng sân › Làm nóng shader › Mở Studio with byte progress, and turns a start-up error or unhandled rejection into an error screen (Tải lại, Chép chi tiết, `?item=hiyuki`). First load +3,393 B. `tests/studio-boot.mjs`.
+- **W2** (`studio-v2-w2`): Nhân vật's book gathers Nhân vật, Boss, Trang bị and Model từ máy; Vật liệu and LOD tabs read the model on stage (`characters/model.ts`, `materials.ts`); all 8 items show the right triangles, bones and textures; audit 15's broken labels fixed. `tests/studio-character.mjs`.
+- **G9d** (`studio-v2-g9d`, Studio v2's last round): `ItemSlot.dispose()` gives back an item loaded in the page (Suhsin, colossus) when the Studio moves away: 190/42/156 → 184/38/152 geometries/textures/programs each round, reload 180–265 ms, 0 programs linked after. Studio v2 is complete.
+- **Gate `16`:** all passed, with batch 15's two test fixes. Studio v3 in main: 9 of 18.
