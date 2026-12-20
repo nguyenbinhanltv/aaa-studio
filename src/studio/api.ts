@@ -39,8 +39,9 @@ export interface StudioApi {
   snapshot(): StudioState;
   restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
   link(s?: StudioState): string;
-  /** The Ctrl+K palette: open, close, and type in it (the rows that show). */
-  palette: { open(): void; close(): void; readonly shown: boolean; find(text: string): { id: string; label: string; disabled: boolean }[] };
+  /** The Ctrl+K palette: open, close, and type in it (the rows that show). `run(id)` runs a row by the id find() gives
+   *  ("camera.shot#1", a choice with its argument), open or not, and settles when the command does (Studio v3 F1). */
+  palette: { open(): void; close(): void; readonly shown: boolean; find(text: string): { id: string; label: string; disabled: boolean }[]; run(id: string): Promise<unknown> };
 }
 export type StateApi = Pick<StudioApi, "snapshot" | "restore" | "link" | "palette">;
 
