@@ -147,12 +147,12 @@ try {
   ok('field label, hint, error')
 
   // ---- Select: native keys. On macOS ArrowDown opens the system's menu and moves nothing, so type ahead there.
-  const selKey = process.platform === 'darwin' ? 'q' : 'ArrowDown'
+  const selKey = process.platform === 'darwin' ? 'h' : 'ArrowDown' // from Qingxiao, the first option since R0, to HIYUKI
   await page.focus(`${sel('select')} select`)
   await page.keyboard.press(selKey)
   const selValue = await page.$eval(`${sel('select')} select`, (s) => s.value)
-  assert.equal(selValue, 'qing', `${selKey} on the select`)
-  assert.equal(await outText(page, 'select'), 'qing')
+  assert.equal(selValue, 'hiyuki', `${selKey} on the select`)
+  assert.equal(await outText(page, 'select'), 'hiyuki')
   ok('select ' + selKey)
 
   // ---- Slider: arrows, PageUp, Shift+arrow, Home, End

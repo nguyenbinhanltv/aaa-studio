@@ -29,7 +29,7 @@ import os
 from mathutils import Vector
 
 import qingxiao_clips as QC
-from rin_rig import K, orient, prepare  # noqa: F401
+from rig_kit import K, orient, prepare  # noqa: F401
 
 ON = os.environ.get("QX_ARMS") != "0"
 TAU = math.tau

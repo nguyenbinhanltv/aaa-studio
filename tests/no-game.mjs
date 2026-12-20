@@ -4,10 +4,10 @@
 // Checks: / and /studio show #studio; /?kit=classic, /?studio, /?intro, /?story=1 (and ?story=0, which the VFX skill's
 // capture script sends) open the same Studio with canvas.dataset.scene empty for 3 s; no page has #controls, #rematch,
 // details#inspector, the game title card's heading or the key footer; no request under /assets/bgm/; #mute is in the
-// top bar outside #hud, shows the muted glyph and stays visible while a cutscene item fades the fight's HUD;
+// top bar outside #hud, shows the muted glyph and one click flips the saved setting;
 // ?qa loads no Studio chunk and keeps the old panel. Studio v2 G9b: none of these pages names an item, so each loads the
-// whole set (`__studio.ready` gives rin and fox true; on ?qa, Rin's model and effects layer are in the scene, one of her
-// clips plays, and Suhsin is there).
+// whole set (`__studio.ready` gives fox true; on ?qa, Qingxiao plays one of her clips and Suhsin is there). Since R0
+// (2026-12-20) there are no cutscene items and no second hero.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -60,7 +60,7 @@ try {
   for (const url of ['/', '/studio', '/?kit=classic', '/?studio', '/?intro', '/?story=1', '/?story=0']) {
     const page = await open(url)
     const ready = await studioUp(page)
-    assert.deepEqual(ready.set, { rin: true, fox: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
+    assert.deepEqual(ready.set, { fox: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
     const scenes = new Set()
     for (let t = 0; t < 3000; t += 250) {
       scenes.add(await page.evaluate(() => document.querySelector('canvas').dataset.scene || ''))
@@ -82,12 +82,6 @@ try {
     assert.deepEqual(r.bgm, [], url + ' asks for music: ' + r.bgm)
     assert(!r.mute.inHud && r.mute.shown && r.mute.muted, url + ' #mute: ' + JSON.stringify(r.mute))
     if (url === '/') {
-      // A cutscene item fades the fight's HUD out; the top bar's #mute stays.
-      await page.evaluate(() => window.__studio.choose('s:intro'))
-      await page.waitForTimeout(1500)
-      const during = { hudFaded: await page.evaluate(() => document.getElementById('hud').classList.contains('cinematic')), mute: await muteState(page) }
-      report.cutscene = during
-      assert(during.mute.shown && during.mute.muted, '#mute hidden during a cutscene: ' + JSON.stringify(during))
       await page.click('#mute')
       const flipped = await page.evaluate(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted)
       await page.click('#mute')
@@ -105,12 +99,12 @@ try {
       studio: !!(await page.$('#studio')),
       panel: await page.isVisible('#panel'),
       qa: await page.evaluate(() => typeof window.__qa?.tick === 'function'),
-      // Studio v2 G9b: ?qa without ?item still has the whole set: Rin's model and effects layer, one of her clips, Suhsin.
+      // Studio v2 G9b: ?qa without ?item still has the whole set: Qingxiao plays one of her clips, Suhsin is there.
       set: await page.evaluate(() => {
         const q = window.__qa
         q.preview('combo1')
         for (let i = 0; i < 6; i++) q.tick(1 / 60)
-        return { rin: !!q.scene.getObjectByName('Rin04 Golden Eclipse · W04'), effects: !!q.scene.getObjectByName('Rin04 effects'), clip: q.frame().state, fox: !!q.fox }
+        return { clip: q.frame().clip, fox: !!q.fox }
       }),
       gone: await gone(page),
       mute: await muteState(page),
@@ -118,7 +112,7 @@ try {
     report['/?qa'] = r
     assert(!r.chunks.length && !r.studio, '?qa loads the Studio: ' + JSON.stringify(r))
     assert(r.panel && r.qa, '?qa lost its panel or __qa: ' + JSON.stringify(r))
-    assert(r.set.rin && r.set.effects && r.set.fox && /^Combo_1$/.test(r.set.clip), '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
+    assert(r.set.fox && /^Stringblade_1$/.test(r.set.clip), '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
     assert.deepEqual(r.gone, [], '?qa keeps old shell parts: ' + r.gone)
     assert(r.mute.shown && r.mute.muted, '?qa #mute: ' + JSON.stringify(r.mute))
     await page.close()

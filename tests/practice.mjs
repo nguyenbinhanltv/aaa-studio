@@ -6,9 +6,9 @@
 // arenas of Studio v2 A1 and come back to the first) change neither
 // canvas.dataset.team, canvas.dataset.scene, __studio.now().name nor __studio.state() (item, position under 0.001 m),
 // R plays the chosen clip or VFX row again (Studio v2 L1) and inside it R is the fighter's ultimate,
-// M flips vesper_audio_mix_v1.muted, C goes through the 3 palettes, #mute stays shown and right;
-// against the Tacet chip Rin dodges the red flash perfectly (Shift), counters (click) and parries the gold rings
-// (click), the checks tests/smoke.mjs made on the old game page (Studio v2 G6);
+// M flips vesper_audio_mix_v1.muted, C leaves Qingxiao on her own palette (Aero), #mute stays shown and right;
+// against the Tacet chip Qingxiao dodges the red flash perfectly (Shift, her Sword Dodge), counters (click) and parries
+// the gold rings (click), the checks tests/smoke.mjs made on the old game page (Studio v2 G6; Qingxiao's since R0);
 // entering loads 0 model bytes and links 0 shader programs; the practice chunk is under 8 KB and not loaded before.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -103,27 +103,26 @@ try {
   assert(m1 === !m0 && m2 === m0 && shows1 === m1 && shows2 === m2, 'M does not toggle mute: ' + [m0, m1, m2, shows1, shows2])
   // Keep it muted from here on, like any session beside the user.
   if (!(await muted())) { await page.keyboard.press('m'); await wait(200) }
-  // The palettes are Rin's (Qingxiao keeps her own).
-  await choose('rin')
+  // C: the three palettes were the other hero's; Qingxiao keeps her own (Aero) whatever C picks (src/theme.ts attune), R0.
+  await choose('qing')
   const names = []
   for (let i = 0; i < 4; i++) { names.push(await page.textContent('#theme span')); await page.keyboard.press('c'); await wait(150) }
   report.palettes = names
-  assert.equal(new Set(names.slice(0, 3)).size, 3, 'C does not go through 3 palettes: ' + names)
-  assert.equal(names[3], names[0], 'C does not come round after 3: ' + names)
+  assert.deepEqual(names, ['Aero', 'Aero', 'Aero', 'Aero'], 'C changes her palette: ' + names)
 
   // R outside the Phòng tập plays the chosen VFX row again, then the chosen clip (Studio v2 L1).
   const until = async (fn, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(50)) { const v = await fn(); if (v) return v } return null }
   await ev(() => window.__studio.fx('E'))
-  await until(async () => (await now()).name === 'Skill_Resonance', 3000)
+  await until(async () => (await now()).name === 'Severing_Note_Judgement', 3000)
   const over = await until(async () => (await now()).t === undefined, 8000)
   await page.keyboard.press('r')
-  const replayedFx = await until(async () => (await now()).name === 'Skill_Resonance', 2000)
-  await ev(() => { window.__studio.tl.pick('A3'); window.__studio.tl.seek(0.3) }); await wait(200)
+  const replayedFx = await until(async () => (await now()).name === 'Severing_Note_Judgement', 2000)
+  await ev(() => { window.__studio.tl.pick('Stringblade_3'); window.__studio.tl.seek(0.3) }); await wait(200)
   await page.keyboard.press('r'); await wait(80)
   const clipAgain = { ...(await now()), stopped: await ev(() => window.__studio.tl.stopped) }
   report.replay = { fxOver: !!over, fx: !!replayedFx, clip: clipAgain }
   assert(over && replayedFx, 'R does not play the VFX row again: ' + JSON.stringify(report.replay))
-  assert(clipAgain.name === 'A3' && clipAgain.t < 0.25 && !clipAgain.stopped, 'R does not play the clip again: ' + JSON.stringify(clipAgain))
+  assert(clipAgain.name === 'Stringblade_3' && clipAgain.t < 0.25 && !clipAgain.stopped, 'R does not play the clip again: ' + JSON.stringify(clipAgain))
 
   // ---- Enter with the timeline at ¼ and a looped VFX row ----
   await show(page, 'VFX')
@@ -223,9 +222,9 @@ try {
   await page.click('#studio [data-act="leave"]')
   await page.waitForFunction(() => !window.__studio.practice.captured)
 
-  // ---- Dodge and parry against the Tacet chip, with Rin (from tests/smoke.mjs, Studio v2 G6) ----
+  // ---- Dodge and parry against the Tacet chip, with Qingxiao (from tests/smoke.mjs, Studio v2 G6) ----
   // The red flash: Shift is a perfect dodge and a click the counter; the gold rings: a click as they align parries.
-  await choose('rin')
+  await choose('qing')
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured)
   await page.click('#studio [data-opponent="tacet"]')
@@ -237,7 +236,7 @@ try {
   await waitText('#notice', 'Perfect dodge')
   await wait(240)
   await fightClick()
-  await waitText('#notice', 'Dodge counter')
+  await waitText('#notice', 'Stringblade · Counter')
   await waitText('#target em', 'PARRY')
   const p0 = Date.now()
   await wait(580)

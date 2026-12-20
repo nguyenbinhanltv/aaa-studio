@@ -8,14 +8,13 @@ import { type impactKit } from "./impact";
 import { type team } from "./team";
 import { GOLD, STOP_LIGHT, STOP_HEAVY } from "./fightstate";
 import { type renderer } from "./render";
-import { type actors, type Pose } from "./actors";
+import { type actors } from "./actors";
 import { type havoc, SPARK } from "./havoc";
 import { type effects } from "./fx";
 import { theme } from "./theme";
 import { notice } from "./core/dom";
 import { playSlot } from "./sound";
 import { type frequencyRing } from "./parry";
-import { type bossCutsceneDirector } from "./boss";
 
 const { sin, PI } = Math;
 const clamp = T.MathUtils.clamp;
@@ -23,7 +22,6 @@ const clamp = T.MathUtils.clamp;
 /** What these functions use from main.ts start(), handed over once. */
 export type CombatCtx = {
   S: FightState;
-  boss: ReturnType<typeof bossCutsceneDirector>;
   party: ReturnType<typeof team>;
   impact: T.Vector3;
   target: T.Vector3;
@@ -45,19 +43,15 @@ export type CombatCtx = {
   mode: ReturnType<typeof frequencyRing>["mode"];
   distance: () => number;
   aim: () => void;
-  squad: ReturnType<typeof team>["s"];
-  begin: (name: Pose, scale?: number) => void;
-  hurt: Awaited<ReturnType<typeof actors>>["hurt"];
   reset: () => void;
   nextAttack: () => void;
-  stopFor: (name: string, index?: number) => number;
   b: T.Vector3;
   vfx: ReturnType<typeof havoc>;
   across: (turn: number, out?: T.Vector3) => T.Vector3;
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, boss, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, squad, begin, hurt, reset, nextAttack, stopFor, b, vfx, across } = ctx;
+  const { S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack, b, vfx, across } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -71,10 +65,9 @@ export function combat(ctx: CombatCtx) {
     loud = false,
   ) {
     if (!S.life) return;
-    // Hits still in flight when a sequence takes over do not land.
-    if (boss.capturing() && !S.scripted) return;
     const crit = !type && Math.random() < 0.24;
-    if(!S.scripted){power*=party.multiplier;party.reward()}
+    power *= party.multiplier;
+    party.reward();
     let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? 1.42 : 1));
     S.life = Math.max(Math.min(S.life, 0), S.life - n);
     S.flinch = 1;
@@ -133,7 +126,7 @@ export function combat(ctx: CombatCtx) {
   }
 
   function defend(dt: number) {
-    if (!S.test || S.broken || !S.life || party.ultimate|| S.state === "Ultimate_Liberation") {
+    if (!S.test || S.broken || !S.life || party.ultimate) {
       telegraph.visible = false;
       warnLight.intensity = 0;
       return;
@@ -159,13 +152,11 @@ export function combat(ctx: CombatCtx) {
         if (!S.invincible && distance() < 7) {
           S.hp = Math.max(0, S.hp - 1320);
           aim();
-          if (squad.active === 1) party.hurt(false);
-          else begin("Hit_React");
+          party.hurt(false);
           S.buffered = null;
           S.stop = Math.max(S.stop, STOP_LIGHT);
           screen(tmp.subVectors(pos, target).normalize(), push);
           jolt(0.62, push.x, push.y - 0.4);
-          hurt("#ff2236");
           playSlot("sfx_player_hurt", 0.96, 1.0);
           impact.copy(pos);
           impact.y = 1;
@@ -182,18 +173,16 @@ export function combat(ctx: CombatCtx) {
 
   function parried() {
     nextAttack();
-    S.charge = Math.min(100, S.charge + 46);
     S.counter = 1.24;
-    S.riposte = true;
     S.invincible = 0.48;
-    hit(5120, 68, "parry", true, 0, stopFor("Parry_Deflect"));
+    hit(5120, 68, "parry", true, 0, 0.07);
     S.flash = 2;
     S.flashKind = 0;
     S.pulse = 1;
     notice("Parry");
     playSlot("sfx_parry_clang", 1, 1.04);
     // Clash point between the blades: a four-point star, twin acoustic rings
-    // and molten sparks thrown back past Rin.
+    // and molten sparks thrown back past the fighter.
     impact.lerp(tmp.copy(pos).setY(1.3), 0.35);
     kit.star(impact, 4.3, GOLD);
     kit.shock(impact, 5.3, 0.42, GOLD);

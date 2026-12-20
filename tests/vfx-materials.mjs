@@ -57,7 +57,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)) })
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith(server.resolvedUrls.local[0])) errors.push('network request ' + r.url()) })
-  await page.goto(server.resolvedUrls.local[0] + 'studio?item=rin')
+  await page.goto(server.resolvedUrls.local[0] + 'studio?item=qing')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await show(page, 'VFX')

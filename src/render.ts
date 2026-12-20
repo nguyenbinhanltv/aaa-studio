@@ -59,7 +59,8 @@ export function renderer() {
       aspect: { value: 1 },
       wave: { value: [new T.Vector4(), new T.Vector4()] },
       tint: { value: new T.Color() },
-      // Rin04 stage screen layer (src/rin04/presentation.ts view): dim, coloured flash, invert, radial blur.
+      // Stage screen layer (fight/runtime.ts stageScreen): dim, coloured flash, invert, radial blur. Since R0 only the
+      // dim moves (the fold of Qingxiao's ultimate); the other three stay at rest.
       sdim: { value: 1 },
       sflash: { value: new T.Vector3() },
       sinv: { value: 0 },

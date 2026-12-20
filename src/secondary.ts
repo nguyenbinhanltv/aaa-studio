@@ -194,7 +194,7 @@ export type BoneChainSpec = {
   /** Fastest a link may turn against its parent, rad/s: the hard angle clamp can move a tip that
    * sits outside it to the far side of its cone in one frame (Qingxiao). */
   maxTurn?: number;
-  /** rin C2: when the body moves further than this in one frame (dash, teleport, form change),
+  /** C2: when the body moves further than this in one frame (dash, teleport, form change),
    * the chain is carried along with it instead of dragged after it. */
   carry?: number;
 };
@@ -207,7 +207,7 @@ export type BoneChainSpec = {
 export function boneSpringChains(
   bone: Bone,
   specs: BoneChainSpec[],
-  /** rin C2: more body capsules [from bone, to bone, radius] for this rig. */
+  /** C2: more body capsules [from bone, to bone, radius] for this rig. */
   extra: readonly (readonly [string, string, number])[] = [],
 ) {
   const capsuleDefs = [
@@ -275,7 +275,7 @@ export function boneSpringChains(
 
   const hips = new V();
   const lastHips = new V(Infinity, 0, 0),
-    jump = new V(); // rin C2
+    jump = new V(); // C2
   const neck = new V();
   const up = new V();
   const wind = new V();
@@ -322,7 +322,7 @@ export function boneSpringChains(
         for (const l of c.links) l.obj.quaternion.copy(l.restQ);
       }
       bone("Hips").getWorldPosition(hips);
-      // rin C2: a jump of the whole body is not a gust: carry those chains along.
+      // C2: a jump of the whole body is not a gust: carry those chains along.
       if (lastHips.x !== Infinity) {
         jump.subVectors(hips, lastHips);
         for (const c of chains) {

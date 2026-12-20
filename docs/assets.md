@@ -1,6 +1,6 @@
 # Assets
 
-Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Files of 5 MB or more are not committed (see below).
+Models live under `public/assets/`. Files of 5 MB or more are not committed (see below).
 
 ## What ships
 
@@ -8,7 +8,6 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 
 | File | Clips | Triangles | What |
 |---|---:|---:|---|
-| `src/rin04/Rin04.glb` | 45 | 151,728 | Rin04 and the W04 sword |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
 | `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and holds the fight logic. Its images are one pixel each |
 | `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when chosen (`src/studio/avatar.ts`) |
@@ -18,7 +17,6 @@ Vite bundles Rin from `src/rin04/`. Other models live under `public/assets/`. Fi
 | `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
 | `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Suhsin, colossal |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
-| `public/assets/cinematics.glb` | 5 | 0 | Camera and construct tracks |
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
@@ -30,7 +28,6 @@ Since 2026-12-18 models of 5 MB or more are not committed (`.gitignore` lists th
 
 | File | Rebuilt by |
 |---|---|
-| `src/rin04/Rin04.glb` | `work/rin-kit04/game/export.py`, then `work/rin-kit04/game/pack.py`, then `node tools/glb-meshopt-lossless.mjs` on the result |
 | `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | The Xiao pipeline in `work/xiao-kit/` and `work/xiao-rig/` (body from `work/xiao-frostblade-01/`) |
 | `public/assets/qingxiao/qingxiao.glb` | `tools/blender/qingxiao.py` and the passes in [animation.md](animation.md) |
 | `public/assets/hiyuki/HIYUKI.glb` | Outside this repo, in `D:\METAGRIT\charakuru-avatar` (see below) |
@@ -60,9 +57,9 @@ Her eight clips are VRMA files under 300 KB each, committed in `public/assets/xu
 
 `node tools/optimize-assets.mjs` turns colour textures into WebP; `--check` lists the state. It only touches files that have none yet, so run it after a pipeline exports a file again.
 
-**Do not quantize positions or run gltfpack or `gltf-transform meshopt` on** the Golden Eclipse rig, the weapons or the effect meshes. Their shaders read `position` in metres and the custom attributes `_CORE`, `_FINISH`, `_INKW` and `_INKC`. Those tools break them without any error. The animated models (`qingxiao`, the fox) and the sanctuary are packed with meshopt, and their loaders expect it.
+**Do not quantize positions or run gltfpack or `gltf-transform meshopt` on** the effect meshes. Their shaders read `position` in metres and the custom attributes `_CORE`, `_FINISH`, `_INKW` and `_INKC`. Those tools break them without any error. The animated models (`qingxiao`, the fox) and the sanctuary are packed with meshopt, and their loaders expect it.
 
-To shrink such a model without changing a value: `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>`. It packs geometry, morph targets and animation with no quantization, filter or reordering, and checks that every buffer view decodes to the bytes it had. `src/rin04/Rin04.glb` is packed this way (45.3 MB to 32.6 MB); its loader in `src/rin04/player.ts` has the decoder and still reads an unpacked file.
+To shrink such a model without changing a value: `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>`. It packs geometry, morph targets and animation with no quantization, filter or reordering, and checks that every buffer view decodes to the bytes it had.
 
 `gltf-transform webp` on a meshopt file writes the geometry back unpacked. `tools/glb-splice-images.py` puts the new images into the original file instead.
 
@@ -72,14 +69,13 @@ These write into `public/assets/` as soon as they run, and some are older than t
 
 | Script | Writes | Current? |
 |---|---|---|
-| `tools/blender/cam_rig.py` | `cinematics.glb` | yes |
 | `tools/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
 | `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then the WebP into `public/assets/vfx/` | yes |
 | `tools/blender/sanctuary.py` | `crowns.json` and the PNG maps; the model goes to `work/sanctuary.glb` | yes |
 | `tools/blender/qingxiao.py` | event files unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
 | `tools/blender/weapons_tripo.py` | the weapons folder under public/assets, which no longer exists | **no**: no weapon file ships any more; `jian_v2.py` still imports its helpers |
 
-Rin's W04 sword ships inside `src/rin04/Rin04.glb`. Xiao's old jian file (qingxiao_jian.glb, in the weapons folder under public/assets) left the game on 2026-12-18: it was still downloaded but never drawn, since her swords are built in code (`src/spirit-jian.ts`, `src/sword-rig.ts`). The file is in git before that day; `tools/blender/jian_v2.py` and `tools/blender/jian_v2_game.py` are what built it.
+Xiao's old jian file (qingxiao_jian.glb, in the weapons folder under public/assets) left the game on 2026-12-18: it was still downloaded but never drawn, since her swords are built in code (`src/spirit-jian.ts`, `src/sword-rig.ts`). The file is in git before that day; `tools/blender/jian_v2.py` and `tools/blender/jian_v2_game.py` are what built it.
 
 The sanctuary: `blender -b --python-exit-code 1 -P tools/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 
@@ -89,12 +85,7 @@ To slim a finished milestone folder (drop EXR, caches and frame sequences, keep 
 
 `work/` is scratch space outside git, but these are inputs. Do not delete them in a clean-up:
 
-- `work/rin-kit04/`: Rin04's pipeline. `game/export.py` and `game/pack.py` build the model; `game/sample.py` reads the clips from the `.blend` files of milestones m1, m2, m4, m5 and m6 into `game/cache/`; `game/vfxdata.py` writes `src/rin04/vfx/data/`. Only rendered frame sequences may be deleted here: the `.npz` and `.npy` files are pipeline data, so do not run the cache rule of `tools/work-prune.mjs` on this folder
-- `work/rin-express/kit/anim`, `work/rin-express/anim`: Python modules that Rin04's move scripts import
-- `work/rin04-m08a1/`, `work/rin04-m08/`: the LOD `.blend` files and maps that `work/rin-kit04/run.sh` and `work/rin04-m09/` read
-- `work/rin04-m04/`, `work/rin04-m05/`, `work/rin-chain/`, `work/rin03-eclipse08G/`: read by the W04 sword solve in `work/rin04-eclipse-a03/`
-- `work/rin-pure/`, written by `tools/rin-vfx/` from the reference video: the beats and motion that `work/rin-kit04/vfxw/v2map.py` maps into `v2.json`
-- `work/rin-pose/.venv`: the Python environment `work/xiao-anim/ruler_x.py` runs in
+- The Python environment that `work/xiao-anim/ruler_x.py` runs in (its path is in that script)
 - `work/boss_fox/fox-rigged.glb`: the fox
 - `work/weapons/`: the jian and the other weapon sources
 - `work/kit/backup-cleanup-2/`: textures before WebP

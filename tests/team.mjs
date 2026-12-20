@@ -197,9 +197,7 @@ try {
     requestAnimationFrame(count)
   })
 
-  // 1. Full Qingxiao combat & Quick-Swap rotation at 1.0x
-  await key('2')
-  await until('active', 1)
+  // 1. Full Qingxiao combat at 1.0x (since R0 she is the only fighter: no keys 1 and 2)
   await idle()
 
   // Ground Shift triggers nimble Dodge_Ground
@@ -293,18 +291,9 @@ try {
   assert.equal((await data()).energy, 0)
   assert((await data()).cd.R > 20) // 25s cooldown includes the 4.35s cast
 
-  // Quick-Swap 1 <-> 2 at 1.0x
-  await fill('intro')
-  await key('1')
-  await until('active', 0)
-  await wait(135)
-  assert.equal((await data()).rinTake,'IN')
-
-  await wait(870)
-  await fill('intro')
-  await attack()
-  await key('2')
-  await until('active', 1)
+  // Her full-Concerto entrance (Tonality Shift): her own move since the quick swap went (R0).
+  assert.equal(await page.evaluate(() => window.__qingQA.party.entrance()), true)
+  await until('move', 'entry')
   assert((await data()).flight && (await data()).aura > 13)
   await shot('intro')
   await idle()
@@ -319,10 +308,9 @@ try {
   await wait(180)
   await shot('takeoff')
   await idle()
-  await key('1')
-  await until('active', 0)
+  await key('Space')
+  await idle()
   assert(!(await data()).flight)
-  assert.match((await data()).rinTake,/^(IN|Held_)/)
 
   console.log(
     'Rotation passed',
@@ -338,10 +326,8 @@ try {
     }),
   )
 
-  // Held heavy LMB check
+  // Reset
   await key('x')
-  await fill('qing')
-  await until('active', 1)
   await idle()
 
   // Live gameplay check of new clips: Ground Jump -> Fall_Loop -> Land_Soft, 4-way dodges, Qi Flight Land, Parry, Hurt, Victory
@@ -355,7 +341,8 @@ try {
   await idle()
   assert.equal((await data()).clip, 'Idle_Drawn', 'Expected Drawn stance idle right after grounded Jump/Land_Soft')
 
-  // 4-way locked-on dodges (Back / Left / Right)
+  // 4-way locked-on dodges (Back / Left / Right). Tab locks on: the quick swap used to (R0).
+  await key('Tab')
   for (const [holdKey, expectedClip] of [
     ['KeyS', 'Dodge_Back'],
     ['KeyA', 'Dodge_Left'],
@@ -382,7 +369,7 @@ try {
   // Perfect Sword_Dodge launching directly into Sword Flight, then Air_Hit_React & Qi depletion -> Sword_Flight_Land
   await page.evaluate(() => {
     const qa = window.__qingQA
-    qa.party.members[1].cd.Shift = 0
+    qa.party.cd.Shift = 0
     qa.party.input('Shift', false, { x: 0, y: 0, z: 0, lengthSq: () => 0 }, true, true)
   })
   await until('clip', 'Sword_Dodge')
@@ -424,8 +411,6 @@ try {
 
   // Held heavy LMB check
   await key('x')
-  await fill('qing')
-  await until('active', 1)
   await idle()
   await fill('forte')
   await wait(45)
@@ -436,16 +421,12 @@ try {
   await until('trans', true)
   await idle()
 
-  // 2. Verify ALL 47 clips + 1 <-> 2 Quick-Swaps at BOTH 1.0x and 0.5x speed with 0 NaNs
+  // 2. Verify ALL 47 clips at BOTH 1.0x and 0.5x speed with 0 NaNs
   for (const rate of [1.0, 0.5]) {
     const report = await page.evaluate(
       async ({ clips, rate }) => {
         const qa = window.__qingQA
         qa.setRate(rate)
-        if (qa.party.s.active !== 1) {
-          qa.party.s.swap = 0
-          qa.swap(1)
-        }
         const results = []
         for (const name of clips) {
           qa.party.previewClip(name)
@@ -456,17 +437,6 @@ try {
           const a = qa.party.auditPose()
           results.push({ name, ...a })
         }
-        // Test 1 <-> 2 Quick-Swap cleanly at this playback rate
-        qa.party.s.swap = 0
-        qa.swap(0)
-        for (let f = 0; f < 4; f++) await new Promise((r) => requestAnimationFrame(r))
-        const toRin = qa.party.s.active
-        qa.party.s.swap = 0
-        qa.swap(1)
-        for (let f = 0; f < 4; f++) await new Promise((r) => requestAnimationFrame(r))
-        const toXiao = qa.party.s.active
-        const swapAudit = qa.party.auditPose()
-
         // Explicit targeted checks for all 3 fixed transitions at this rate (1.0x & 0.5x):
         // 1) Sword_Flight_Loop: sandal soles cleanly above flying Jian blade (deckClearance > 0)
         qa.party.previewClip('Sword_Flight_Loop')
@@ -497,9 +467,6 @@ try {
           rate,
           tested: results.length,
           badNan: results.filter((r) => r.nanBones > 0),
-          toRin,
-          toXiao,
-          swapAudit,
           flightAudit,
           s12Audit,
           midRunAudit,
@@ -510,19 +477,17 @@ try {
     )
     assert.equal(report.tested, REQUIRED_CLIPS.length)
     assert.deepEqual(report.badNan, [], `NaN bones detected at ${rate}x`)
-    assert.equal(report.toRin, 0)
-    assert.equal(report.toXiao, 1)
-    assert.equal(report.swapAudit.nanBones, 0)
     assert(report.flightAudit.deckClearance >= 0.01, `Expected sole above blade at ${rate}x, got ${report.flightAudit.deckClearance}`)
     assert.equal(report.s12Audit.nanBones, 0)
     assert.equal(report.midRunAudit.nanBones, 0)
     assert.equal(report.plungeS3Audit.nanBones, 0)
     console.log(
-      `All ${report.tested} clips + 1<->2 Quick-Swap + 3 targeted transitions verified at ${rate}x (0 NaNs, soleClearance=${report.flightAudit.deckClearance}m)`,
+      `All ${report.tested} clips + 3 targeted transitions verified at ${rate}x (0 NaNs, soleClearance=${report.flightAudit.deckClearance}m)`,
     )
   }
 
-  // 3. Verify the 32-slot combat audio system (procedural SFX, no music) + HUD Audio Mix + Fox Boss (Chase / Colossal / Duel) + Rin Golden Eclipse
+  // 3. Verify the 27-slot combat audio system (procedural SFX, no music) + HUD Audio Mix (the other hero's four slots and the
+  // cutscene whoosh went on 2026-12-20, R0)
   // The Audio Mix fold sits in the Studio's "Âm thanh" drawer, folded away while the Phòng tập has the controls.
   await page.evaluate(() => { document.getElementById('audioMix').open = true })
   await page.evaluate(() => {
@@ -535,7 +500,7 @@ try {
     const slots = qa.audioSlots
     const sfxSlots = slots
 
-    // Exercise all 32 SFX slots including rapid voice-cap / cooldown stress test
+    // Exercise all 27 SFX slots including rapid voice-cap / cooldown stress test
     let played = 0
     for (const s of sfxSlots) {
       qa.audio.play(s, 1, 0.6, { ignoreCooldown: true })
@@ -543,7 +508,7 @@ try {
     }
     for (let i = 0; i < 12; i++) {
       qa.audio.play('sfx_env_tile_shift', 1, 0.5)
-      qa.audio.play('sfx_rin_slash_light', 1, 0.5)
+      qa.audio.play('sfx_qing_aero_slash', 1, 0.5)
     }
     qa.audio.setFlightWind(true, 1.0)
     await new Promise((r) => requestAnimationFrame(r))
@@ -590,8 +555,8 @@ try {
     }
   })
 
-  assert.equal(audioReport.totalSlots, 32, `Expected 32 combat audio slots, got ${audioReport.totalSlots}`)
-  assert.equal(audioReport.sfxPlayed, 32)
+  assert.equal(audioReport.totalSlots, 27, `Expected 27 combat audio slots, got ${audioReport.totalSlots}`)
+  assert.equal(audioReport.sfxPlayed, 27)
   assert.equal(audioReport.status.warmed, true)
   assert.equal(audioReport.status.mode, 'Hybrid')
   assert.equal(audioReport.hasMusicSlider, false)
@@ -602,28 +567,15 @@ try {
   assert.equal('bgm' in audioReport.persisted, false)
   assert.equal(Math.round(audioReport.persisted.sfx * 100), 80)
 
-  // Live check: Rin Golden Eclipse
-  // The boss chips sit in the Studio's Cảnh drawer, folded away while the Phòng tập has the controls.
-  await page.evaluate(() => document.querySelector('[data-boss="tacet"]').click())
-  await wait(200)
-  await key('1')
-  await wait(1450)
-  await key('r')
-  await wait(260)
-  const rinTake = (await data()).rinTake
-  // Huyết Nhật: the long take on the first cast of a fight, Held_Burst after.
-  assert.match(rinTake, /^(R|Held_Burst)$/)
-
   await shot('audiomix')
-  console.log('32-slot combat audio (hybrid SFX, no music) + Rin Golden Eclipse verified:', {
+  console.log('27-slot combat audio (hybrid SFX, no music) verified:', {
     slots: audioReport.totalSlots,
     mode: audioReport.status.mode,
     metaText: audioReport.metaText,
-    rinTake,
   })
 
   assert.deepEqual(errors, [])
-  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), 32 audio slots, and both swap directions passed with zero browser errors.')
+  console.log('Held heavy, new 18 clips live states, all 47 clips (1.0x & 0.5x), the entrance and 27 audio slots passed with zero browser errors.')
 } catch (e) {
   console.log(errors, await data().catch(() => null))
   throw e

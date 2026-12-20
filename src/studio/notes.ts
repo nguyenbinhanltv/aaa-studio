@@ -28,7 +28,7 @@ export interface Note {
   clip?: string;
   t?: number;
   frame?: number;
-  /** The rate `frame` is counted at (Studio v2 L5: the clip's own, 60 for Rin04). A note written before has none: 30. */
+  /** The rate `frame` is counted at (Studio v2 L5: the clip's own). A note written before has none: 30. */
   fps?: number;
   speed?: number;
   backdrop?: string;

@@ -49,7 +49,7 @@ const SECTIONS = [
   [/^function preview\(/, 10, 'Preview and panel buttons', '`preview()`, the test, reset and theme buttons, `colors()`', 'fight/runtime.ts · G8.6'],
   [/^let stageFlashOn/, 11, 'Stage flash, screen layer, panel click', '`stageFlashOn`, `stageScreen`, `blurAtScreen`, the panel\'s click sound', 'fight/runtime.ts · G8.6'],
   [/^function distance\(/, 12, 'Fight helpers and combat wiring', '`distance()`, `aim()`, `begin()`, `close()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()`', 'fight/runtime.ts · G8.6'],
-  [/^function fire\(/, 13, "Rin's moves", '`fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()`', 'fight/rin.ts · G8.5'],
+  [/^function fire\(/, 13, "The removed hero's moves", '`fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()`', 'fight module of the removed hero · G8.5'],
   [/^const uncaptured/, 14, 'Keys and pointer', '`uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()`', 'fight/input.ts · G8.3'],
   [/^let arm = 4\.25/, 15, 'Camera view()', '`arm`, HUD flags, `clock`, `tall`, `view()`', 'src/core/camera-rig.ts · G8.4'],
   [/^const rate = /, 16, 'Loop and tick', '`rate`, `last`, frame counters, `loop()`, `tick()`', 'fight/runtime.ts · G8.6'],
@@ -62,12 +62,12 @@ const SECTION = new Map(SECTIONS.filter((s) => s[2]).map(([, id, name, owns, des
 SECTION.set(21, { id: 21, name: 'start() frame and error tail', owns: '`async function start() {`, its closing brace, `start().catch`', dest: 'src/boot.ts · G8.7' })
 // Statements whose destination differs from their section's, by the first name they declare (plan G7 and G8 lists).
 const DEST = {
-  begin: 'fight/rin.ts · G8.5', close: 'fight/rin.ts · G8.5', warpTime: 'fight/rin.ts · G8.5', gait: 'fight/rin.ts · G8.5',
+  begin: 'fight module of the removed hero · G8.5', close: 'fight module of the removed hero · G8.5', warpTime: 'fight module of the removed hero · G8.5', gait: 'fight module of the removed hero · G8.5',
   preview: 'fight/fight.ts · G8.4', cutscene: 'fight/fight.ts · G8.4', showRoster: 'hud/hud.ts · G8.2', squad: 'hud/hud.ts · G8.2',
   pos: 'fight/runtime.ts · G8.6', right: 'fight/runtime.ts · G8.6',
   telegraph: 'fight/runtime.ts · G8.6', warnLight: 'fight/runtime.ts · G8.6', recovery: 'fight/runtime.ts · G8.6',
   arm: 'src/core/camera-rig.ts · G8.4',
-  rate: 'fight/runtime.ts · G8.6', fire: 'fight/rin.ts · G8.5', skills: 'fight/runtime.ts · G8.6', ability: 'fight/runtime.ts · G8.6',
+  rate: 'fight/runtime.ts · G8.6', fire: 'fight module of the removed hero · G8.5', skills: 'fight/runtime.ts · G8.6', ability: 'fight/runtime.ts · G8.6',
   focus: 'src/core/camera-rig.ts · G8.4', gameView: 'src/core/camera-rig.ts · G8.4',
   uncaptured: 'fight/input.ts · G8.3', look: 'fight/input.ts · G8.3', hit: 'fight/runtime.ts · G8.6',
 }

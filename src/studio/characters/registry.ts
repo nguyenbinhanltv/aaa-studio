@@ -1,21 +1,17 @@
 // Studio v2 A2: the book of characters. One entry per character the Studio can show, with the files it is made of (keys
-// of work/studio/asset-manifest.json, written by `npm run studio:assets`), whether the page needs Rin's model for it, its
-// rig root, sockets and the bones its gaze turns, and reference notes for Spine 4.1 (docs/spine-4.1.md: notes only, there
-// is no Spine runtime). Entries with `origin: "local"` are models opened from this machine (./local.ts): they live only
+// of work/studio/asset-manifest.json, written by `npm run studio:assets`), its rig root, sockets and the bones its gaze
+// turns, and reference notes for Spine 4.1 (docs/spine-4.1.md: notes only, there is no Spine runtime). Entries with `origin: "local"` are models opened from this machine (./local.ts): they live only
 // until the page reloads.
 import { AVATAR } from "../avatar";
 import { XUELI } from "../xueli";
-import { needs } from "../../core/items";
 
 export interface CharacterEntry {
   id: string;
   name: string;
-  /** The tree item that shows it: rin, qing, hiyuki, xueli, suhsin, colossus, tacet (a local model has its own). */
+  /** The tree item that shows it: qing, hiyuki, xueli, suhsin, colossus, tacet (a local model has its own). */
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
-  /** The page must load Rin's model to show it (src/core/items.ts, Studio v2 G9b, never worked out again). */
-  needsRin: boolean;
   origin: "repo" | "local";
   /** The root bone of the skeleton that drives the visible body (glTF names, before GLTFLoader drops dots). */
   rigRoot?: string;
@@ -27,20 +23,9 @@ export interface CharacterEntry {
 }
 
 // Studio v2 G9b: XIAO_ONLY and NO_FIGHTER became the item sets of src/core/items.ts, which say what a page loads.
-const repo = (e: Omit<CharacterEntry, "needsRin" | "origin">): CharacterEntry => ({ ...e, origin: "repo", needsRin: needs(e.item ?? e.id).rin });
+const repo = (e: Omit<CharacterEntry, "origin">): CharacterEntry => ({ ...e, origin: "repo" });
 
 export const CHARACTERS: readonly CharacterEntry[] = [
-  repo({
-    id: "rin",
-    name: "Rin",
-    item: "rin",
-    files: ["src/rin04/Rin04.glb"],
-    rigRoot: "Root",
-    sockets: ["J_Grip_L", "J_Grip_R", "Socket_Weapon_Base", "Socket_Weapon_Tip"],
-    gaze: { head: "J_Bip_C_Head", neck: "J_Bip_C_Neck", eyes: ["J_Adj_L_FaceEye", "J_Adj_R_FaceEye"] },
-    spine: { version: "4.1", notes: "Xương Rin04 (183) là bone; mỗi lưới là một slot với một skin; xích kiếm W04 (84 xương) là một skeleton riêng. Blendshape mặt ứng với deform của mesh attachment." },
-    notes: "Rin04 + W04 (Golden Eclipse). Model từ 5 MB trở lên, không có trong git: dựng lại theo docs/assets.md.",
-  }),
   repo({
     id: "qing",
     name: "Qingxiao",
@@ -94,7 +79,7 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     name: "Tacet Construct",
     item: "tacet",
     files: ["public/assets/dummy.glb"],
-    notes: "Không có bộ xương: cutscene điều khiển nó bằng một rig điều khiển trong code (src/actors.ts).",
+    notes: "Không có bộ xương: src/actors.ts dựng và điều khiển nó trong code.",
   }),
 ];
 

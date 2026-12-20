@@ -10,12 +10,11 @@ Everything is pooled, built once and compiled behind the loading screen. Colours
 | `src/curl.ts` | GPU particles on curl-noise paths |
 | `src/havoc.ts` | Cuts and spatial tears, sigils and floor cracks, pillars, spheres, shards, motes |
 | `src/fx.ts` | The blade ribbon, rings, sparks, damage numbers |
-| `src/rin04/presentation.ts`, `src/rin04/vfx/` | Rin’s effects, drawn from the clip's key points (`src/rin04/vfx/data/`) |
 | `src/qingvfx.ts`, `src/qingswarm.ts` | Qingxiao's ink-wash strings and small swords |
-| `src/rin04/shade.ts`, `src/actors.ts` | Rin’s materials, hit flash and afterimages |
+| `src/actors.ts` | The construct's hit flash, the afterimages and the Echo's spectre |
 | `src/render.ts` | Screen-space distortion, impact frames, the ultimate's grade, bloom |
 
-Rin’s effect timing follows the clip in `src/rin04/vfx/stage.ts`. Qingxiao uses `fireVfx` in `src/team.ts`.
+Qingxiao's effect timing follows her clip through `fireVfx` in `src/team.ts`.
 
 ## Adding an effect
 
@@ -24,7 +23,7 @@ Rin’s effect timing follows the clip in `src/rin04/vfx/stage.ts`. Qingxiao use
 3. Give the module a `warm(on)` and call it from the warm-up. Check with `node tools/test/probe-frame.mjs`: 0 programs linked mid-fight.
 4. Draw a dark layer under the light. Pure additive light burns out to white under the bloom (threshold in `src/render.ts`).
 5. Keep large shapes off the line between the camera and the hero.
-6. Look at it in the studio (VFX panel, ½ and ¼ speed), then run `tests/golden-eclipse.mjs` or `tests/team.mjs` for the frame times.
+6. Look at it in the studio (VFX panel, ½ and ¼ speed), then run `tests/team.mjs` for the frame times.
 
 ## Baked sources
 

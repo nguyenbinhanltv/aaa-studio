@@ -57,7 +57,7 @@ interface Listed {
 export interface DossierHost {
   /** The tab is on screen. */
   shown: Read<boolean>;
-  /** The stage item ("rin"): the first guess at the character's folder. */
+  /** The stage item ("qing"): the first guess at the character's folder. */
   item(): string;
   /** The effect source the player has open (src/studio/vfx/player.ts). */
   source(): EffectSource | null;
@@ -85,7 +85,7 @@ const KEY = "vesper_studio_dossier";
 const frames = (n: number) => new Promise<void>((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go(); });
 const isObj = (x: unknown): x is Spec => !!x && typeof x === "object" && !Array.isArray(x);
 const nums = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : []);
-/** A name for the dossier folder from a source id: "game:rin:E" gives "e", "spec:sample" gives "sample". */
+/** A name for the dossier folder from a source id: "game:qing:E" gives "e", "spec:sample" gives "sample". */
 const slug = (s: string) => s.split(":").pop()!.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "effect";
 
 /** Which field of the spec a sentence of spec-check is about: a top-level key, "layers:<i>", or "" (the spec). */

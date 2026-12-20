@@ -35,7 +35,7 @@ BASE = Path(__file__).resolve().parent
 PROJECT = BASE.parents[1]
 sys.path.insert(0, str(BASE))
 
-from rin_rig import (  # noqa: E402
+from rig_kit import (  # noqa: E402
     CHANNELS,
     FPS,
     MC,

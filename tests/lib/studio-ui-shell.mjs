@@ -15,7 +15,7 @@
 //   cell      a note's picture is cut to the viewport cell, and the fight's HUD lies in it;
 //   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
-//   frames    p95 of every move of Rin and Qingxiao with every panel open and with all hidden, A/B/A/B:
+//   frames    p95 of every move of Qingxiao with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
 // Writes <buildDir>/studio-ui-shell.json.
 import assert from 'node:assert/strict'
@@ -419,7 +419,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       requestAnimationFrame(go)
     }), ms)
     const moves = []
-    for (const item of ['rin', 'qing']) {
+    for (const item of ['qing']) {
       await ev((i) => window.__studio.choose(i), item); await wait(700)
       for (const fx of await ev(() => [...document.querySelectorAll('.st-fx')].map((b) => b.dataset.fx))) moves.push([item, fx])
     }

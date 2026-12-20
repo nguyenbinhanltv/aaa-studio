@@ -13,27 +13,27 @@ const ref = process.argv[2] || '62b02b3'
 const out = resolve(process.argv[3] || 'work/hybrid/compare')
 const base = join(out, 'baseline')
 const {priorFoley,pcm} = reference(ref,base,['combatAudioEngine.ts','sfxSynth.ts','combatAudioSlots.ts','dsp.ts'])
-const sweep = [0, 'rin_slash_light', 1.04, 1]
+const sweep = [0, 'qing_aero_slash', 1.04, 1]
 const heavy = [.112,'hit_heavy',1,.96]
 const light = [.112,'hit_light',1.04,.92]
 const clash = [.112,'parry_clang',1,1.04]
 const scenes = [
   ['Vung hụt', sweep], ['Trúng nhẹ', sweep, light], ['Trúng nặng', sweep, heavy],
   ['Đỡ', sweep, clash], ['Đỡ và phá thế', sweep, clash, [.112,'stagger_break',1,1]],
-  ['Liên kích', sweep, light, [.21,'rin_slash_light',1,1], [.32,'hit_light',1,.92],
-    [.35,'boss_telegraph_dodge',1,.92], [.61,'rin_slash_heavy',.97,1], [.78,'hit_heavy',1,.96]],
+  ['Liên kích', sweep, light, [.21,'qing_aero_slash',1,1], [.32,'hit_light',1,.92],
+    [.35,'boss_telegraph_dodge',1,.92], [.61,'qing_aero_slash',.9,1], [.78,'hit_heavy',1,.96]],
 ]
 const stress = ['30 giây']
 for (let n=0;n<20;n++) stress.push([n*.25,'step',n%2?1.13:.94,.43])
 for (let n=0;n<24;n++) {
   const t=5+n*.91
-  stress.push([t,n<12?'rin_slash_light':'qing_aero_slash',1,.88])
+  stress.push([t,'qing_aero_slash',n<12?1:1.06,.88])
   if (n%4===0) stress.push([t+.07,'boss_telegraph_dodge',1,.92])
   stress.push([t+.125,n%3?'hit_light':'hit_heavy',1,.96])
 }
 const browser = await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']})
 const report = []
-const layers = ['rin_slash_light','hit_light','hit_heavy','parry_clang','stagger_break','boss_telegraph_dodge']
+const layers = ['qing_aero_slash','hit_light','hit_heavy','parry_clang','stagger_break','boss_telegraph_dodge']
 const files={}
 try {
   const page = await browser.newPage()

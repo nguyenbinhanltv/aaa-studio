@@ -1,6 +1,6 @@
 // Studio v2 G8: the page's few shared DOM calls, out of src/ui.ts unchanged. Nothing here touches the page when the
 // module loads: `$` looks an element up by id, notice() writes the fight's one-line message (the HUD fades it on its
-// own clock, reading `note.left`), colors() puts Rin's palette on the HUD and its button.
+// own clock, reading `note.left`), colors() puts the palette on the HUD and its button.
 import { theme } from "../theme";
 
 export const $ = (id: string) => document.getElementById(id)!;

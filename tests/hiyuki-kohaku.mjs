@@ -120,7 +120,7 @@ try {
     tl.pick('ue_katana_iai')
     from(295)
     await until(() => lines.length === 5)
-    __studio.choose('rin')
+    __studio.choose('qing')
     await wait(150)
     return { paused, seek, skip, muted, switched, lines, hold, frozen, reset, keys, slowE, closed }
   })

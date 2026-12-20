@@ -116,7 +116,7 @@ export function dossierJobs(ctx: JobsContext) {
   rows.get("20")!.root.insertBefore(coreBox, rows.get("20")!.out);
 
   // ---- Plans -----------------------------------------------------------------------------------------------------
-  /** capture.json's character and move for the dossier: the folder names them ("rin04/e", or "rin/e" for rin04). */
+  /** capture.json's character and move for the dossier: the folder names them ("<character>/<move>", or a prefix of the character). */
   function who(d: Dossier): { character: string; move: string } | { why: string } {
     const [c, e] = d.id.split("/");
     const keys = Object.keys(d.capture ?? {});

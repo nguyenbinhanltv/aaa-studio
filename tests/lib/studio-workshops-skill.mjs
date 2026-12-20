@@ -1,8 +1,8 @@
 // Studio v2 A4: part skill of tests/studio-workshops.mjs (the Kỹ năng VFX workshop: src/studio/vfx/layers.ts, skill.ts,
 // preset.ts; the seed of src/studio/replay.ts).
 //
-// Names: every name of the shockwave table (layers.ts SHOCK) is found in the scene, the impact kit's shapes once Rin's
-// dodge and Echo Slam have drawn them. Layers: Qingxiao's R (game:qing:R) playing, each layer switched off and on again
+// Names: every name of the shockwave table (layers.ts SHOCK) is found in the scene, the impact kit's shapes once
+// Qingxiao's dodge and Echo Slam have drawn them. Layers: Qingxiao's R (game:qing:R) playing, each layer switched off and on again
 // (the six of the move, and a held uniform's shader:<k>): 0 shader programs linked, the lights the same; held on one frame
 // of the move, the blade and its rig switched off change the picture, and switched on again give it back. Hold: the sword
 // rig's uProgress held at 0.5 reads 0.5 on every one of 120 frames of the move playing, with 0 childList records in the
@@ -57,7 +57,7 @@ export async function skillPart({ open, base, report }) {
   assert(await ev(() => !!document.querySelector('#studio [data-ui="inspector"] .sk-pane')?.checkVisibility()), 'no Kỹ năng tab in the inspector of Kỹ năng VFX')
 
   // ---- The shockwave name table ----
-  await ev(() => window.__studio.choose('rin'))
+  await ev(() => window.__studio.choose('qing'))
   await wait(900)
   for (const id of ['dodge', 'Q']) {
     await ev((id) => window.__studio.fx(id), id)
@@ -68,7 +68,7 @@ export async function skillPart({ open, base, report }) {
   console.log('names', JSON.stringify(r.names.map((n) => `${n.name} (${n.file}) ${n.found ? 'found' : 'MISSING'}`)))
   assert.deepEqual(r.names.filter((n) => !n.found).map((n) => n.name), [], 'shockwave names no longer in the game')
 
-  // ---- Seeds (Rin) ----
+  // ---- Seeds (Qingxiao) ----
   // Echo Slam 30 steps in: its fissures and havoc's sparks are drawn from Math.random (E 45 steps in has none left).
   const same = (x) => x.runs.changed <= 2 * Math.max(...x.still.map((s) => s.changed)) + 0.002
   r.seed = {}
@@ -77,7 +77,7 @@ export async function skillPart({ open, base, report }) {
   assert(same(r.seed.same), 'one seed twice is not the same: ' + JSON.stringify(r.seed.same))
   r.seed.other = await ev(() => window.__studio.skill.runs('Q', 30, [1, 2]))
   console.log('seeds 1 and 2', JSON.stringify(r.seed.other.runs))
-  assert(r.seed.other.runs.changed > 0, 'two seeds give the same picture of Rin Q: ' + JSON.stringify(r.seed.other))
+  assert(r.seed.other.runs.changed > 0, 'two seeds give the same picture of Qingxiao Q: ' + JSON.stringify(r.seed.other))
   assert.equal(await ev(() => window.__studio.skill.seed()), SEED, 'the seed is not back after the runs')
   // In the Studio's state: the link carries it, restore() gives it back.
   await ev(() => window.__studio.skill.seed(1234))
@@ -88,7 +88,7 @@ export async function skillPart({ open, base, report }) {
   await ev((s) => window.__studio.skill.seed(s), SEED)
   assert(!/[?&]seed=/.test(await ev(() => window.__studio.link())), 'the default seed is in the link')
 
-  // ---- The speed curve (Rin E) ----
+  // ---- The speed curve (Qingxiao E) ----
   await ev((r) => window.__studio.skill.setRamp(r), RAMP)
   r.ramp = await ev(() => window.__studio.skill.measure('E'))
   r.ramp.mine = framesFor(RAMP, r.ramp.steps)
@@ -102,8 +102,6 @@ export async function skillPart({ open, base, report }) {
   assert.deepEqual(await ev(() => window.__studio.skill.ramp()), [[0, 1], [1, 1]], 'the curve is not flat again')
 
   // ---- Layers on Qingxiao's R ----
-  await ev(() => window.__studio.choose('qing'))
-  await wait(1200)
   const look = () => ev(() => ({ programs: window.__studio.vfx.programs(), lights: JSON.stringify(window.__studio.arena().lights) }))
   // A held uniform for the shader:<k> layer, then the move playing.
   await ev(() => window.__studio.skill.hold(0.3))

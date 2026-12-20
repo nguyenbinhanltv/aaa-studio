@@ -7,7 +7,7 @@ For supplied, Tripo or Meshy models, start with [the imported master checks](gen
 1. Keep editable VRoid or Blender sources and refine the likeness against approved references. Preserve vertex order on supplied meshes with locked data. If a topology change would invalidate existing controls, isolate the proposed change and flag the dependency before proceeding.
 2. Model the face, hair and head accessories, body, clothing, armor, and props in that order. Separate layers by construction, rigidity, and motion. Check thickness, lining, folds, trim, attachment points, and intersections. Build purposeful final geometry for the silhouette. Record the scale used, in millimeters per concept pixel, and reuse it. Write a part list at step 07 (legacy 4).
 3. Preserve the high-detail master. After visual approval, retopologize a copy with edge loops around eyes, lips, shoulders, elbows, hips, and knees. Bake small details, preserve geometry that affects silhouettes or deformation, and atlas compatible materials together.
-4. Compare the part list against every LOD. Each part is present or listed as a deliberate removal. Render master and LODs in the same neutral clay from at least 8 cameras, including low angles, and compare silhouettes. Triangle, bone, and weight counts do not reveal a missing part. All three Rin LODs once lost their stiletto heels while passing those checks.
+4. Compare the part list against every LOD. Each part is present or listed as a deliberate removal. Render master and LODs in the same neutral clay from at least 8 cameras, including low angles, and compare silhouettes. Triangle, bone, and weight counts do not reveal a missing part. All three LODs of an earlier character once lost their stiletto heels while passing those checks.
 
 ## Hair
 

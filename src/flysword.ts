@@ -80,7 +80,6 @@ export function flySword(o: {
   meta: Record<string, FlyMeta | undefined>
   sword: T.Object3D
   scabbard: T.Object3D
-  ghost?: T.Object3D
   /** The small swords' shape and line map (the new Qingxiao's, src/frostblade.ts). */
   swarm?: { geometry: T.BufferGeometry; glowMap: T.Texture | null } | null
   /** Where formations gather, if not the rig's own `halo_anchor` (the new Qingxiao's body, src/frostblade.ts). */
@@ -110,7 +109,6 @@ export function flySword(o: {
   const meshes: T.Mesh[] = []
   if (on) {
     o.scabbard.visible = false
-    if (o.ghost) strip(o.ghost)
     for (const c of o.clips) {
       const p = c.tracks.find((t) => t.name === 'sword_ctrl.position')
       const r = c.tracks.find((t) => t.name === 'sword_ctrl.quaternion')

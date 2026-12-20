@@ -1,7 +1,7 @@
 // Studio v2 G7: the Studio's hold on the fight, out of src/main.ts unchanged (plan D3 had gathered it there).
 // Everything src/studio/ sets through StudioHost (fight/studio-host.ts) lives in the one object `studioCtl`, and the
-// fight's frame reads it only through the four hooks made beside it: studioBefore(raw), studioTick(real),
-// studioHold(dt) and studioHide(). The "studio-N" tags name the feature each field or hook serves.
+// fight's frame reads it only through the three hooks made beside it: studioBefore(raw), studioHold(dt) and
+// studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
 import type { FightState } from "../../../../fightstate";
 
@@ -10,8 +10,6 @@ const V = T.Vector3;
 export function studioControl(ctx: {
   /** The fight's shared state. */
   S: FightState;
-  /** The cutscene director's live output. */
-  cut: { readonly active: boolean };
   /** The active fighter's ground position. */
   pos: T.Vector3;
   /** The boss's group. */
@@ -23,7 +21,7 @@ export function studioControl(ctx: {
   /** The rig's lens spring (Studio v2 L7): a cut of the studio camera sets it at once. */
   lens: { reset(fov: number): void };
 }) {
-  const { S, cut, pos, enemy, eye, focus, gameView, lens } = ctx;
+  const { S, pos, enemy, eye, focus, gameView, lens } = ctx;
   const studioCtl = {
     /** studio-2: the studio shell drives the camera, once a frame after the game's. It returns true on a cut. */
     view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => boolean | void) | null,
@@ -31,9 +29,6 @@ export function studioControl(ctx: {
     solo: false,
     /** studio-9: once a frame, before the game moves: may shorten the frame's time. */
     each: null as ((raw: number) => number) | null,
-    /** studio-9: the cutscene on the studio's stage, and how far into it. */
-    scene: "",
-    sceneAt: 0,
     /** studio-4: hold the fighter where a clip started (no root motion), at `anchor`. */
     still: false,
     anchor: new V(),
@@ -54,16 +49,12 @@ export function studioControl(ctx: {
   };
   /** studio-9: before the game moves; returns the time to move by. */
   const studioBefore = (raw: number) => (studioCtl.each ? studioCtl.each(raw) : raw);
-  /** studio-9: the studio's cutscene clock follows the fight's. */
-  const studioTick = (real: number) => {
-    if (studioCtl.scene) studioCtl.sceneAt += real;
-  };
   /** studio-4, -5, -6, -2: after the fight's own camera and moves: hold the fighter, keep the target up, boss mode, then the studio camera. */
   function studioHold(dt: number) {
     const c = studioCtl;
-    if (c.still && !cut.active && !c.scene) pos.set(c.anchor.x, pos.y, c.anchor.z);
+    if (c.still) pos.set(c.anchor.x, pos.y, c.anchor.z);
     if (c.dummy && S.life < 50000) S.life = 100000;
-    if (c.boss && !cut.active) {
+    if (c.boss) {
       if (S.attackTime < 1.9) S.attackTime = 0;
       S.life = Math.max(S.life, 50000);
       S.invincible = Math.max(S.invincible, 0.5);
@@ -71,11 +62,11 @@ export function studioControl(ctx: {
     }
     // Studio v2 L7: on a cut the lens goes straight to the studio's. The spring after this runs on the game's clock,
     // so a page opened on a held frame (a link with `t`) would keep the fight's 52 degrees for good.
-    if (c.view && !cut.active && !c.scene && c.view(dt || c.dt, eye, focus, gameView)) lens.reset(gameView.fov);
+    if (c.view && c.view(dt || c.dt, eye, focus, gameView)) lens.reset(gameView.fov);
   }
   /** studio-2: the boss hidden, after the fight decides whether it shows. */
   const studioHide = () => {
     if (studioCtl.solo) enemy.visible = false;
   };
-  return { studioCtl, studioBefore, studioTick, studioHold, studioHide };
+  return { studioCtl, studioBefore, studioHold, studioHide };
 }

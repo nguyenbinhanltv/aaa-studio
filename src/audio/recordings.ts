@@ -58,15 +58,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
     add('ice' + (num % 3), num < 3 || num === 13 ? .78 : .36, .78 + num % 4 * .09, .008)
     dry = .45
   } else switch (id) {
-    case 'sfx_rin_slash_light':
-    case 'sfx_rin_slash_heavy': {
-      const heavy = id.endsWith('heavy')
-      add('wind' + (heavy ? [7,9][v] : [4,5,2][v]), 1, heavy ? .8 : 1.12, sec * .39, 0, 1)
-      add('wind' + (10 + v), .62, heavy ? .85 : 1.16, sec * .44, 0, 1)
-      add('buckle', heavy ? .42 : .27, .88 + .12*v, sec * .52, .34)
-      add('cloth' + v, .21, 1.08)
-      break
-    }
     case 'sfx_qing_aero_slash':
     case 'sfx_qing_flying_sword_volley':
       add('wind' + (11+v), 1, 1.25, .105, 0, 1)
@@ -74,8 +65,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
       dry = .4
       break
     case 'sfx_dodge_whoosh':
-    case 'sfx_eclipse_rush':
-    case 'sfx_cutscene_whoosh':
     case 'spin':
     case 'ground-slash':
       add('wind' + (6+v), 1, .79, sec * .46, 0, v ? -1 : 1)
@@ -102,7 +91,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
     case 'sfx_stagger_break':
     case 'sfx_boss_cataclysm_slam':
     case 'sfx_boss_vortex_monolith':
-    case 'sfx_eclipse_drop':
     case 'sfx_qing_heavens_reckoning':
     case 'sfx_qing_liberation_burst':
     case 'flash':
