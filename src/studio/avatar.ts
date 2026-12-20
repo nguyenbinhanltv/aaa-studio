@@ -393,6 +393,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     closeUp() {
       if (r1?.active) return r1.shot();
       if (kit?.active) return kit.shot();
+      if (active?.move.shot) return active.move.shot(active.start + actions.get(playing)!.action.time * 60);
       if (!active?.move.closeUp || !headBone) return;
       const f = active.start + actions.get(playing)!.action.time * 60;
       if (f < 101 || f >= 170) return;

@@ -88,6 +88,32 @@ export function stage(scene) {
   )
   contact.rotation.x = -Math.PI / 2
   scene.add(contact)
+  const targets = practiceTargets(scene)
+  return (f, model, miss) => {
+    const p = model.getObjectByName('hips').getWorldPosition(v())
+    const [x, z] = sample(
+      [
+        [0, 0, 0],
+        [494, 0, -0.48],
+        [526, -0.17, 2.4],
+        [557, 0.25, 3.74],
+        [603, 1.49, 4.82],
+        [664, 2, 7.98],
+        [1080, 2.1, 7.98],
+      ],
+      f,
+    )
+    // Let the charge fall away as the sword returns to rest.
+    key.intensity=29-9*T.MathUtils.smoothstep(f,795,858)
+    center.value.set(x, 0, z)
+    key.position.set(x - 1.46, 3.68, z + 2.43)
+    contact.position.set(p.x, 0.008, p.z)
+    contact.material.uniforms.k.value = 0.78 / Math.max(1, p.y ** 2)
+    targets(f, miss)
+  }
+}
+
+export function practiceTargets(scene) {
   // Articulated practice suits. Tapered plates and separate joint balls share two draws.
   const groups = [new T.CylinderGeometry(0.84, 1, 1, 10), new T.SphereGeometry(1, 12, 9)].map((geo) => {
     const mesh = new T.InstancedMesh(
@@ -173,26 +199,7 @@ export function stage(scene) {
       if (sign === -1) link(hand, P(-0.424, 0.563 + 0.31 * fly, 0.593), 0.021, trim)
     }
   }
-  return (f, model, miss) => {
-    const p = model.getObjectByName('hips').getWorldPosition(v())
-    const [x, z] = sample(
-      [
-        [0, 0, 0],
-        [494, 0, -0.48],
-        [526, -0.17, 2.4],
-        [557, 0.25, 3.74],
-        [603, 1.49, 4.82],
-        [664, 2, 7.98],
-        [1080, 2.1, 7.98],
-      ],
-      f,
-    )
-    // Let the charge fall away as the sword returns to rest.
-    key.intensity=29-9*T.MathUtils.smoothstep(f,795,858)
-    center.value.set(x, 0, z)
-    key.position.set(x - 1.46, 3.68, z + 2.43)
-    contact.position.set(p.x, 0.008, p.z)
-    contact.material.uniforms.k.value = 0.78 / Math.max(1, p.y ** 2)
+  return (f, miss) => {
     for (const g of groups) g.count = 0
     if (!miss) victims.forEach((a, i) => sentry(f, a, i))
     for (const g of groups) {

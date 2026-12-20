@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { moves } from './camera.mjs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { stage } from './stage.mjs'
 import { create } from './lightning.mjs'
@@ -57,25 +58,7 @@ new GLTFLoader().load(
     }
     const fx = create(trace)
     scene.add(fx.root)
-    const moves = [
-      [0, -3.88, 1.76, 2.43, 0.76, 0.97],
-      [31, -3.94, 1.57, 2.29, 0.76, 1.1],
-      [43, -4.53, 1.94, 2.32, 0.85, 1.16],
-      [65, -4.73, 2.48, 1.8, 0.92, 1.01],
-      [76, -4.82, 2.43, 1.48, 0.96, 1.06],
-      [89, -5.18, 2.86, 0.89, 1.26, 1.26],
-      [100, -5.13, 2.78, 0.62, 1.41, 1.11],
-      [114, -5.42, 2.72, 0.31, 1.61, 1.32],
-      [126, -5.46, 2.84, 0.29, 1.75, 1.26],
-      [139, -5.69, 3.25, 0.64, 2.07, 1.69],
-      [151, -5.67, 3.33, 1.54, 2.29, 1.79],
-      [160, -5.91, 3.48, 2.42, 2.62, 1.54],
-      [171, -5.43, 3.1, 2.93, 2.81, 1.19],
-      [194, -4.65, 2.33, 4.37, 2.97, 0.92],
-      [233, -4.39, 1.77, 4.48, 2.84, 0.86],
-      [282, -3.4, 1.55, 4.63, 2.63, 0.91],
-      [326, -3.16, 1.47, 4.64, 2.49, 0.87],
-    ]
+    // The Studio take uses the same cinema path.
     function seek(f, view = 'cinema', effects = true, miss = false) {
       f = Math.max(0, Math.min(325.999, f))
       pose(f)
