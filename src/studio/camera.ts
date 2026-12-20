@@ -24,12 +24,10 @@ export interface Subject {
   closeUp?(): { point: T.Vector3; angle: number; fullDistance?: boolean; tilt?: number; distance32?: number } | undefined;
 }
 
-/** The part of the window no panel covers (px). */
-export interface Safe {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
+/** A size in CSS px. */
+interface Size {
+  width: number;
+  height: number;
 }
 
 const { sin, cos, exp, min, max } = Math;
@@ -38,7 +36,10 @@ const LENS = 0.536;
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
-export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: () => Safe) {
+/** `view`: the picture's size (src/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
+ *  Studio v2 L9: the canvas is the viewport cell, so the subject is framed in the middle of the picture and the rig no
+ *  longer slides sideways. */
+export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size) {
   let shot: Shot = "full",
     // Orbit around the subject, relative to the way it faces.
     yaw = 0.35,
@@ -50,25 +51,18 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
     cp = pitch,
     cd = 3.6,
     ch = 0.95,
-    // How far the safe area's middle is from the window's (fractions of its height).
-    cx = 0,
-    cv = 0,
     ready = false,
     dragging: { x: number; y: number; id: number } | null = null;
   const look = new T.Vector3(),
-    slide = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3() };
 
-  /** Distance and look height of the current shot, before zoom: the subject fills the safe area. */
+  /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
-    const s = safe(),
-      H = innerHeight,
-      tall = max(0.3, (s.bottom - s.top) / H),
-      wide = max(0.3, (s.right - s.left) / H),
-      x = ((s.left + s.right) / 2 - innerWidth / 2) / H,
-      y = ((s.top + s.bottom) / 2 - H / 2) / H,
+    const v = view(),
+      tall = 1,
+      wide = max(0.3, v.width / max(1, v.height)),
       head = subject.head();
-    if (shot === "portrait") return { d: subject.near(), h: head - 0.02, x, y };
+    if (shot === "portrait") return { d: subject.near(), h: head - 0.02 };
     const b = subject.box(),
       // A fighter who hovers stays in the frame.
       high = max(b.high, head + 0.14);
@@ -76,8 +70,6 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       fit: max(1 / tall, 1.45 / wide),
       d: max(((high - b.low) * 1.14) / tall, (b.wide * 1.05) / wide) / LENS,
       h: (high + b.low) / 2,
-      x,
-      y,
     };
   }
 
@@ -182,8 +174,6 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       cp = ease(cp, min(1.25, pitch + (shot === "full" ? subject.elevation?.() ?? 0 : 0)), rate, dt);
       cd = ease(cd, f.d * zoom, rate, dt);
       ch = ease(ch, f.h, rate, dt);
-      cx = ease(cx, f.x, rate, dt);
-      cv = ease(cv, f.y, rate, dt);
       // Use the authored cut only on the full shot. The eased orbit continues behind it.
       const cut = shot === "full" ? subject.closeUp?.() : undefined;
       const a = subject.facing() + cy + (cut?.angle ?? 0);
@@ -200,11 +190,6 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
         look.y + sin(tilt) * distance,
         look.z + cos(a) * cos(tilt) * distance,
       );
-      // Slide the whole rig, so the subject lands in the middle of the safe area.
-      const m = distance * LENS;
-      slide.set(-cos(a) * cx * m - sin(a) * sin(tilt) * cv * m, cos(tilt) * cv * m, sin(a) * cx * m - cos(a) * sin(tilt) * cv * m);
-      eye.add(slide);
-      target.add(slide);
       seen.eye.copy(eye);
       seen.target.copy(target);
       view.fov = 30;
