@@ -1031,14 +1031,15 @@ try {
     assert.equal(await phase(), 'Giai đoạn: Tụ lực')
     await shot(at(2600))
     assert.equal(await phase(), 'Giai đoạn: Tan biến')
-    // Khóa máy and the background change the picture; Thang xám only the canvas's look.
+    // Khóa máy and the shared stage's mode (Sáng, Tối; N2) change the picture; Thang xám only the canvas's look.
     const free = await shot(at(935))
     await cmd('room.motion', true)
     assert.notEqual((await shot(at(935))).hash, free.hash, 'Khóa máy changes nothing at 935 ms')
     await cmd('room.motion', false)
-    await cmd('room.background', '#ecdcca')
-    assert.notEqual((await shot(at(935))).hash, free.hash, 'the background changes nothing')
-    await cmd('room.background', '#080c20')
+    await cmd('room.stage', 'light')
+    assert.notEqual((await shot(at(935))).hash, free.hash, 'the stage in Sáng changes nothing')
+    await cmd('room.stage', 'dark')
+    await same((await shot(at(935))).hash, free.hash, 'the stage back in Tối differs')
     await cmd('room.gray', true)
     assert.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
     await same((await shot(at(935))).hash, free.hash, 'Thang xám changed the picture read')
@@ -1071,7 +1072,7 @@ try {
     say('trinity', '1400 ms', base.bright, +base.white.toFixed(4), 'bench', row[0].join(' '), 'pad', JSON.stringify(padReport))
     const left = await leave('trinity', before)
     // A note's state opens the room on its preset, settings and view.
-    const state = { preset: 1, presets: presets.map((p, i) => (i === 1 ? { ...p, tint: '#22aa66', spread: 0.8 } : { ...p })), mask: 'flame', fixed: true, gray: false, background: '#868699' }
+    const state = { preset: 1, presets: presets.map((p, i) => (i === 1 ? { ...p, tint: '#22aa66', spread: 0.8 } : { ...p })), mask: 'flame', fixed: true, gray: false }
     await v((s) => window.__studio.vfx.open('trinity', s), state)
     assert.deepEqual(await v(() => window.__studio.vfx.room().state), state)
     assert.equal(await page.inputValue('#studio input[data-cmd="room.tint"]'), '#22aa66')
