@@ -908,6 +908,10 @@ export function mount(host: StudioHost) {
     fill: host.fill,
   };
   function runFx(f: Fx): Promise<unknown> {
+    // Studio v3 F1: the stage rests behind Xưởng Charakuru (its workshop or its build notice), so a move asked for there
+    // (R, the palette) never ended and its measure ran into the 15 s cap: back to the stage in Nhân vật first, as
+    // choosing an item does.
+    if (tool.shown) setWorkspace("character");
     // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
     if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
     if (vfx?.api.room()) void vfx.api.close();
