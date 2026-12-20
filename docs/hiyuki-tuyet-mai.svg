@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="366" viewBox="0 0 1080 366" role="img" aria-labelledby="title desc">
+  <title id="title">HIYUKI · Tuyết Mai</title>
+  <desc id="desc">Bảng màu đề xuất cho hiệu ứng kiếm, kèm các mốc hình và âm thanh của A1 ở 60 Hz.</desc>
+  <rect width="1080" height="366" rx="16" fill="#090D1C"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#F5FCFF">
+    <text x="32" y="42" font-weight="700" font-size="24">HIYUKI  /  Tuyết Mai</text>
+    <text x="1048" y="40" text-anchor="end" font-size="16" fill="#B5C2DF">ĐỀ XUẤT  01    ·    sRGB</text>
+    <g transform="translate(32 64)">
+      <rect width="161" height="64" rx="6" fill="#F5FCFF" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Tuyết</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Lõi lưỡi</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#14192F" text-anchor="end">#F5FCFF</text>
+    </g>
+    <g transform="translate(203 64)">
+      <rect width="161" height="64" rx="6" fill="#82DEFF" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Lam băng</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Vệt chính</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#14192F" text-anchor="end">#82DEFF</text>
+    </g>
+    <g transform="translate(374 64)">
+      <rect width="161" height="64" rx="6" fill="#A69AE8" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Tím sương</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Đuôi tan</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#14192F" text-anchor="end">#A69AE8</text>
+    </g>
+    <g transform="translate(545 64)">
+      <rect width="161" height="64" rx="6" fill="#FF548C" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Hồng mai</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Nhát kết</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#14192F" text-anchor="end">#FF548C</text>
+    </g>
+    <g transform="translate(716 64)">
+      <rect width="161" height="64" rx="6" fill="#FFD793" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Kim sa</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Thép chạm</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#14192F" text-anchor="end">#FFD793</text>
+    </g>
+    <g transform="translate(887 64)">
+      <rect width="161" height="64" rx="6" fill="#14192F" stroke="#FFFFFF" stroke-opacity=".18"/>
+      <text y="90" font-size="18" font-weight="600">Chàm đêm</text>
+      <text y="114" font-size="16" fill="#B5C2DF">Nét tối</text>
+      <text x="146" y="42" font-family="Consolas, monospace" font-weight="bold" font-size="18" fill="#F5FCFF" text-anchor="end">#14192F</text>
+    </g>
+    <path d="M32 200H1048" stroke="#263554"/>
+    <text x="32" y="234" font-size="18" font-weight="600">A1  /  Quét ngang</text>
+    <text x="1048" y="233" text-anchor="end" font-size="16" fill="#B5C2DF">60 Hz    ·    mốc dự kiến khi chạm ở f16</text>
+    <g font-size="16" fill="#B5C2DF">
+      <text x="100" text-anchor="middle" y="271">f12</text>
+      <text x="100" text-anchor="middle" y="337">Vào vệt</text>
+      <text x="392" text-anchor="middle" y="271">f16</text>
+      <text x="392" text-anchor="middle" y="337">Chạm bia</text>
+      <text x="538" text-anchor="middle" y="271">f18</text>
+      <text x="538" text-anchor="middle" y="337">Dừng vẽ</text>
+      <text x="830" text-anchor="middle" y="271">f22</text>
+      <text x="830" text-anchor="middle" y="337">Tan hết</text>
+      <text x="976" text-anchor="middle" y="271">f24</text>
+      <text x="976" text-anchor="middle" y="337">Nối A2</text>
+    </g>
+    <path d="M100 295H976" stroke="#384565" stroke-width="4"/>
+    <path d="M100 295H538" stroke="#82DEFF" stroke-width="10"/>
+    <path d="M538 295H830" stroke="#A69AE8" stroke-dasharray="7 5" stroke-width="5"/>
+    <path d="M392 281L406 295L392 309L378 295Z" fill="#F5FCFF"/>
+    <path d="M976 283V307" stroke="#82DEFF" stroke-width="4"/>
+  </g>
+</svg>

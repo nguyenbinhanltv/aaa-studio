@@ -4,6 +4,7 @@
 // set() decides what it accepts.
 import * as T from "three";
 import type { Vec3 } from "./early";
+import { L } from "./lang";
 import type { VrmView } from "./view";
 
 export interface GizmoPart {
@@ -14,7 +15,8 @@ export interface GizmoPart {
 type Key = "x" | "y" | "z" | "s" | "free";
 interface Handle {
   key: Key;
-  name: string;
+  /** The tooltip name, in the current language. */
+  name: () => string;
   dir?: T.Vector3;
   hit: T.Mesh;
   vis: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
@@ -33,10 +35,10 @@ interface Drag {
   p0?: T.Vector3 | null;
 }
 
-const AXES: [Key, string, T.Vector3, number][] = [
-  ["x", "Trái / phải", new T.Vector3(1, 0, 0), 0xef5b6b],
-  ["y", "Trước / sau", new T.Vector3(0, 0, -1), 0x3fbf74],
-  ["z", "Lên / xuống", new T.Vector3(0, 1, 0), 0x4f8cf7],
+const AXES: [Key, () => string, T.Vector3, number][] = [
+  ["x", () => L("Trái / phải", "Left and right"), new T.Vector3(1, 0, 0), 0xef5b6b],
+  ["y", () => L("Trước / sau", "Front and back"), new T.Vector3(0, 0, -1), 0x3fbf74],
+  ["z", () => L("Lên / xuống", "Up and down"), new T.Vector3(0, 1, 0), 0x4f8cf7],
 ];
 const mat = (c: number, o = 1) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false });
 const hitMat = () => new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false });
@@ -74,11 +76,11 @@ export class PartGizmo {
     const ringHit = new T.Mesh(new T.TorusGeometry(0.32, 0.035, 8, 48), hitMat());
     this.ring.add(ring, ringHit);
     g.add(this.ring);
-    this.handles.push({ key: "s", name: "Cỡ", hit: ringHit, vis: [ring] });
+    this.handles.push({ key: "s", name: () => L("Cỡ", "Size"), hit: ringHit, vis: [ring] });
     const ball = new T.Mesh(new T.SphereGeometry(0.032, 20, 14), mat(0xffffff, 0.95));
     const ballHit = new T.Mesh(new T.SphereGeometry(0.07, 12, 8), hitMat());
     g.add(ball, ballHit);
-    this.handles.push({ key: "free", name: "Kéo tự do", hit: ballHit, vis: [ball] });
+    this.handles.push({ key: "free", name: () => L("Kéo tự do", "Move freely"), hit: ballHit, vis: [ball] });
     g.traverse((o) => (o.renderOrder = 40));
     view.scene.add(g);
     // Capture on the canvas's parent runs before the orbit controls on the canvas, so grabbing a handle never turns
@@ -192,7 +194,7 @@ export class PartGizmo {
     if (k === this.hot) return;
     this.hot = k;
     this.view.canvas.style.cursor = k ? "grab" : "";
-    this.hover(p ? { name: p.name, x: e.clientX, y: e.clientY } : null);
+    this.hover(p ? { name: p.name(), x: e.clientX, y: e.clientY } : null);
   };
 
   private leave = () => {

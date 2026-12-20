@@ -4,6 +4,7 @@
 import * as T from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { fbxSettings } from "./fbx-settings";
+import { L } from "./lang";
 
 export interface PartFile {
   path: string;
@@ -39,15 +40,15 @@ function sourceMatrix(s: Record<string, number>) {
     const row = [0, 0, 0];
     const axis = v[`${k}Axis`];
     const sign = v[`${k}AxisSign`];
-    if (![0, 1, 2].includes(axis) || ![1, -1].includes(sign)) throw new Error("Trục FBX không hợp lệ.");
+    if (![0, 1, 2].includes(axis) || ![1, -1].includes(sign)) throw new Error(L("Trục FBX không hợp lệ.", "Invalid FBX axes."));
     row[axis] = sign;
     return row;
   });
   const unit = v.UnitScaleFactor * 0.01;
-  if (!Number.isFinite(unit) || unit <= 0) throw new Error("Đơn vị FBX không hợp lệ.");
+  if (!Number.isFinite(unit) || unit <= 0) throw new Error(L("Đơn vị FBX không hợp lệ.", "Invalid FBX unit."));
   const [a, b, c] = rows;
   const m = new T.Matrix4().set(a[0], a[1], a[2], 0, b[0], b[1], b[2], 0, c[0], c[1], c[2], 0, 0, 0, 0, 1);
-  if (Math.abs(m.determinant() - 1) > 1e-6) throw new Error("Hệ trục FBX này chưa hỗ trợ.");
+  if (Math.abs(m.determinant() - 1) > 1e-6) throw new Error(L("Hệ trục FBX này chưa hỗ trợ.", "This FBX axis system is not supported yet."));
   return m.scale(new T.Vector3(unit, unit, unit));
 }
 

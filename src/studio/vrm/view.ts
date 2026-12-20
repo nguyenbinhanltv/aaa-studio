@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { L, onLang } from "./lang";
 
 /** A rectangle of the canvas in CSS pixels, from its top left. */
 export interface Rect {
@@ -174,18 +175,17 @@ export function vrmView(host: HTMLElement): VrmView {
   const fitBtn = document.createElement("button");
   fitBtn.type = "button";
   fitBtn.className = "st-vrm-fit";
-  fitBtn.setAttribute("aria-label", "Hiện toàn bộ");
-  fitBtn.title = "Hiện toàn bộ · Đưa cả nhân vật vào khung";
   fitBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3"/></svg>';
   gz.append(gcv, fitBtn);
   host.append(gz);
+  // Tooltips are words of the current language, looked up when shown.
   const AXES = [
-    { k: "X", v: new T.Vector3(1, 0, 0), c: "#ef5b6b", tip: "Nhìn từ bên phải" },
-    { k: "-X", v: new T.Vector3(-1, 0, 0), c: "#ef5b6b", tip: "Nhìn từ bên trái" },
-    { k: "Y", v: new T.Vector3(0, 0, -1), c: "#3fbf74", tip: "Nhìn từ phía sau" },
-    { k: "-Y", v: new T.Vector3(0, 0, 1), c: "#3fbf74", tip: "Nhìn từ phía trước" },
-    { k: "Z", v: new T.Vector3(0, 1, 0), c: "#4f8cf7", tip: "Nhìn từ trên xuống" },
-    { k: "-Z", v: new T.Vector3(0, -1, 0), c: "#4f8cf7", tip: "Nhìn từ dưới lên" },
+    { k: "X", v: new T.Vector3(1, 0, 0), c: "#ef5b6b", tip: () => L("Nhìn từ bên phải", "View from the right") },
+    { k: "-X", v: new T.Vector3(-1, 0, 0), c: "#ef5b6b", tip: () => L("Nhìn từ bên trái", "View from the left") },
+    { k: "Y", v: new T.Vector3(0, 0, -1), c: "#3fbf74", tip: () => L("Nhìn từ phía sau", "View from the back") },
+    { k: "-Y", v: new T.Vector3(0, 0, 1), c: "#3fbf74", tip: () => L("Nhìn từ phía trước", "View from the front") },
+    { k: "Z", v: new T.Vector3(0, 1, 0), c: "#4f8cf7", tip: () => L("Nhìn từ trên xuống", "View from the top") },
+    { k: "-Z", v: new T.Vector3(0, -1, 0), c: "#4f8cf7", tip: () => L("Nhìn từ dưới lên", "View from the bottom") },
   ];
   let gHover = -1;
   let gPos: { i: number; x: number; y: number; z: number }[] = [];
@@ -344,9 +344,16 @@ export function vrmView(host: HTMLElement): VrmView {
   // The axis already looked along turns the view around, as in Blender: its tooltip names the other side.
   const tipOf = (i: number) => {
     const a = AXES[i];
-    if (!lookingFrom(a.v)) return a.tip;
-    return AXES.find((b) => b.k === (a.k.startsWith("-") ? a.k.slice(1) : "-" + a.k))!.tip;
+    if (!lookingFrom(a.v)) return a.tip();
+    return AXES.find((b) => b.k === (a.k.startsWith("-") ? a.k.slice(1) : "-" + a.k))!.tip();
   };
+  // The texts of what is built once (the show-all button, the axis tooltip under the pointer), again on a change of
+  // language.
+  function gizmoTexts() {
+    fitBtn.setAttribute("aria-label", L("Hiện toàn bộ", "Show all"));
+    fitBtn.title = L("Hiện toàn bộ · Đưa cả nhân vật vào khung", "Show all · Brings the whole character back into view");
+    gcv.dataset.tip = gHover < 0 ? "" : tipOf(gHover);
+  }
   function gizmoHit(e: PointerEvent | MouseEvent) {
     const r = gcv.getBoundingClientRect();
     const x = ((e.clientX - r.left) * gcv.width) / r.width;
@@ -361,6 +368,8 @@ export function vrmView(host: HTMLElement): VrmView {
     gcv.dataset.tip = i < 0 ? "" : tipOf(i);
   });
   gcv.addEventListener("pointerleave", () => (gHover = -1));
+  gizmoTexts();
+  const offLang = onLang(gizmoTexts);
   gcv.addEventListener("click", (e) => {
     const i = gizmoHit(e);
     if (i < 0) return;
@@ -597,7 +606,7 @@ export function vrmView(host: HTMLElement): VrmView {
       clearModel();
       const gltf = await loader.loadAsync(url);
       const next = gltf.userData.vrm as VRM | undefined;
-      if (!next) throw new Error("File không phải VRM.");
+      if (!next) throw new Error(L("File không phải VRM.", "The file is not a VRM."));
       VRMUtils.rotateVRM0(next);
       // VRMA clips drive the eyes through this proxy; made once here instead of on every clip.
       if (next.lookAt) {
@@ -618,7 +627,7 @@ export function vrmView(host: HTMLElement): VrmView {
       const anim = await anims.get(url);
       if (!anim) {
         anims.delete(url);
-        throw new Error("File không phải VRMA.");
+        throw new Error(L("File không phải VRMA.", "The file is not a VRMA."));
       }
       if (vrm !== owner || !mixer) return;
       mixer.stopAllAction();
@@ -638,7 +647,7 @@ export function vrmView(host: HTMLElement): VrmView {
       const url = URL.createObjectURL(file);
       try {
         const g = await loader.loadAsync(url);
-        if (!(g.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0]) throw new Error("File không có chuyển động VRM.");
+        if (!(g.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0]) throw new Error(L("File không có chuyển động VRM.", "The file has no VRM animation."));
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -695,6 +704,7 @@ export function vrmView(host: HTMLElement): VrmView {
     resize,
     dispose() {
       cancelAnimationFrame(raf);
+      offLang();
       ro.disconnect();
       host.removeEventListener("pointerdown", guard, { capture: true });
       host.removeEventListener("wheel", guard, { capture: true });

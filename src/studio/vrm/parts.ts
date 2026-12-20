@@ -20,9 +20,10 @@ import { clampPart, defaultThreeView, toPlacements, type Proportion, type ThreeV
 import { PartGizmo, type GizmoPart } from "./gizmo";
 import { applyPlacement, disposeTree, loadPart, materialsOf, modelStats } from "./models";
 import { lens, vrmView, type Rect, type ViewLayout, type ViewSlot, type VrmView } from "./view";
+import { getLang, L, onLang } from "./lang";
 
 type Part = "head" | "body";
-const PART_NAME: Record<Part, string> = { head: "Đầu", body: "Thân" };
+const partName = (k: Part) => (k === "head" ? L("Đầu", "Head") : L("Thân", "Body"));
 const ROLE_PART: Record<string, "head" | "body" | "hair"> = { body: "body", head_neutral: "head", hair: "head" };
 // The ruler of the front view and the one of the side view: each camera sees only its own.
 const LAYER = { front: 5, side: 6 };
@@ -198,6 +199,8 @@ export function partsUi(host: PartsHost) {
   let rulers: Ruler[] | null = null;
   let rulerKey = "";
   let overlay: HTMLElement | null = null;
+  // The overlay is built once per visit of the proportion step: its words follow a change of language through this.
+  let overlayLang: (() => void) | null = null;
   let slotKey = "";
   let inset = false;
   let tvAdj = false;
@@ -536,21 +539,32 @@ export function partsUi(host: PartsHost) {
   function makeOverlay(v: VrmView) {
     const tip = h("div", { class: "st-vrm-tip", hidden: true });
     const src = host.data()?.source?.url;
-    const fig = src
-      ? h(
-          "figure",
-          { class: "st-vrm-inset" + (inset ? " big" : "") },
-          h("img", { src, alt: "" }),
-          h("span", { class: "st-vrm-vcap" }, "Ảnh gốc"),
-          h("button", { type: "button", "aria-label": "Đổi cỡ ảnh gốc", title: "Đổi cỡ ảnh gốc", on: { click: () => ((inset = !inset), fig?.classList.toggle("big", inset)) } }, "⤢"),
-        )
-      : null;
+    const srcCap = h("span", { class: "st-vrm-vcap" });
+    const sizeBtn = h("button", { type: "button", on: { click: () => ((inset = !inset), fig?.classList.toggle("big", inset)) } }, "⤢");
+    const fig = src ? h("figure", { class: "st-vrm-inset" + (inset ? " big" : "") }, h("img", { src, alt: "" }), srcCap, sizeBtn) : null;
+    const freeCap = h("span", { class: "st-vrm-vcap" });
+    const pickHint = h("em", { class: "st-vrm-cap2" });
+    const frontCap = h("span", { class: "st-vrm-vcap" });
+    const sideCap = h("span", { class: "st-vrm-vcap" });
+    const texts = () => {
+      srcCap.textContent = L("Ảnh gốc", "Source");
+      sizeBtn.setAttribute("aria-label", L("Đổi cỡ ảnh gốc", "Change the size"));
+      sizeBtn.title = L("Đổi cỡ ảnh gốc", "Change the size");
+      freeCap.textContent = L("Tự do", "Free view");
+      pickHint.textContent = L("Bấm vào đầu hoặc thân để chọn", "Click the head or body");
+      frontCap.textContent = L("Trước", "Front");
+      sideCap.textContent = L("Bên", "Side");
+    };
+    texts();
+    overlayLang?.();
+    const off = onLang(texts);
+    overlayLang = () => void off();
     const el = h(
       "div",
       { class: "st-vrm-over" },
-      h("div", { class: "st-vrm-slot-main" }, h("span", { class: "st-vrm-vcap" }, "Tự do"), h("em", { class: "st-vrm-cap2" }, "Bấm vào đầu hoặc thân để chọn"), fig),
-      h("div", { class: "st-vrm-slot-front" }, h("span", { class: "st-vrm-vcap" }, "Trước")),
-      h("div", { class: "st-vrm-slot-side" }, h("span", { class: "st-vrm-vcap" }, "Bên")),
+      h("div", { class: "st-vrm-slot-main" }, freeCap, pickHint, fig),
+      h("div", { class: "st-vrm-slot-front" }, frontCap),
+      h("div", { class: "st-vrm-slot-side" }, sideCap),
       tip,
     );
     v.canvas.after(el);
@@ -638,8 +652,8 @@ export function partsUi(host: PartsHost) {
       return h(
         "div",
         { class: "st-vrm-cell" + (candPart === k ? " on" : ""), role: "button", tabindex: 0, "aria-pressed": String(candPart === k), data: { part: k }, on: { click: look, keydown: keys } },
-        h("div", { class: "st-vrm-cvp", data: { vp: k } }, bad.has("cand:" + c.path) ? h("span", { class: "st-vrm-hint" }, "Không đọc được mesh này.") : cand[k] ? null : h("span", { class: "st-vrm-spin" })),
-        h("div", { class: "st-vrm-cl" }, PART_NAME[k]),
+        h("div", { class: "st-vrm-cvp", data: { vp: k } }, bad.has("cand:" + c.path) ? h("span", { class: "st-vrm-hint" }, L("Không đọc được mesh này.", "Could not read this mesh.")) : cand[k] ? null : h("span", { class: "st-vrm-spin" })),
+        h("div", { class: "st-vrm-cl" }, partName(k)),
       );
     };
     const el = h("div", { class: "st-vrm-cells" }, ...PAIR.map(cell));
@@ -719,7 +733,7 @@ export function partsUi(host: PartsHost) {
   const wireBtn = () =>
     iconBtn(
       "wire",
-      "Khung dây",
+      L("Khung dây", "Wireframe"),
       () => {
         wire = !wire;
         host.redraw();
@@ -733,7 +747,7 @@ export function partsUi(host: PartsHost) {
     return h(
       "section",
       { class: "st-vrm-box st-vrm-rvp" },
-      h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, PART_NAME[candPart]), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("expand", "Phóng to", () => ((zoom3d = true), host.redraw())))),
+      h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, partName(candPart)), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("expand", L("Phóng to", "Enlarge"), () => ((zoom3d = true), host.redraw())))),
       zoom3d ? h("div", { class: "st-vrm-mview" }) : miniHost,
     );
   }
@@ -746,15 +760,15 @@ export function partsUi(host: PartsHost) {
       h(
         "section",
         { class: "st-vrm-zbox" },
-        h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, PART_NAME[candPart]), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("shrink", "Thu nhỏ", () => ((zoom3d = false), host.redraw())))),
+        h("header", { class: "st-vrm-ph" }, h("span", { class: "st-vrm-pt" }, partName(candPart)), h("span", { class: "st-vrm-tools" }, wireBtn(), iconBtn("shrink", L("Thu nhỏ", "Shrink"), () => ((zoom3d = false), host.redraw())))),
         miniHost,
       ),
     );
   }
   function candTools() {
     return [
-      iconBtn("rotate", "Xoay chậm", () => ((spin = !spin), host.redraw()), { pressed: spin }),
-      iconBtn("front", "Nhìn từ trước", () => ((candA = 0), (candSync = true)), { tip: "Xoay mọi ứng viên về hướng trước" }),
+      iconBtn("rotate", L("Xoay chậm", "Turn slowly"), () => ((spin = !spin), host.redraw()), { pressed: spin }),
+      iconBtn("front", L("Nhìn từ trước", "Face front"), () => ((candA = 0), (candSync = true)), { tip: L("Xoay mọi ứng viên về hướng trước", "Turns every candidate to face front") }),
     ];
   }
 
@@ -832,6 +846,8 @@ export function partsUi(host: PartsHost) {
     dropRulers();
     overlay?.remove();
     overlay = null;
+    overlayLang?.();
+    overlayLang = null;
     tvAdj = false;
   }
 
@@ -867,12 +883,12 @@ export function partsUi(host: PartsHost) {
   function candidatesPanel() {
     const c = cand[candPart];
     if (!host.data()?.candidates) return null;
-    const n = (x: number) => x.toLocaleString("vi-VN");
+    const n = (x: number) => x.toLocaleString(getLang() === "en" ? "en-US" : "vi-VN");
     return h(
       "div",
       { class: "st-vrm-sec" },
-      h("p", { class: "st-vrm-label" }, "Mô hình"),
-      h("div", { class: "st-vrm-kv" }, h("span", null, "Đỉnh"), h("b", null, c ? n(c.stats.v) : "—"), h("span", null, "Tam giác"), h("b", null, c ? n(c.stats.t) : "—"), h("span", null, "Vật liệu"), h("b", null, c ? String(c.stats.m) : "—")),
+      h("p", { class: "st-vrm-label" }, L("Mô hình", "Model")),
+      h("div", { class: "st-vrm-kv" }, h("span", null, L("Đỉnh", "Vertices")), h("b", null, c ? n(c.stats.v) : "—"), h("span", null, L("Tam giác", "Triangles")), h("b", null, c ? n(c.stats.t) : "—"), h("span", null, L("Vật liệu", "Materials")), h("b", null, c ? String(c.stats.m) : "—")),
     );
   }
 
@@ -894,8 +910,8 @@ export function partsUi(host: PartsHost) {
 
   function proportionPanel() {
     const p = host.proportion();
-    if (!p || !host.data()?.assembled?.length) return h("p", { class: "st-vrm-hint" }, "Chưa lắp ráp xong. Tỷ lệ chỉnh được sau bước tách UV và lắp.");
-    if (!fit) return h("p", { class: "st-vrm-hint" }, bad.size ? "Không đọc được bản lắp ráp." : "Đang nạp bản lắp ráp…");
+    if (!p || !host.data()?.assembled?.length) return h("p", { class: "st-vrm-hint" }, L("Chưa lắp ráp xong. Tỷ lệ chỉnh được sau bước tách UV và lắp.", "Not assembled yet. The proportions can be fitted after UV unwrapping and assembly."));
+    if (!fit) return h("p", { class: "st-vrm-hint" }, bad.size ? L("Không đọc được bản lắp ráp.", "Could not read the assembled model.") : L("Đang nạp bản lắp ráp…", "Loading the assembled model…"));
     const ro = host.readOnly();
     const body = part === "body";
     const sc = body ? p.bodyScale : p.headScale;
@@ -903,40 +919,40 @@ export function partsUi(host: PartsHost) {
     const d = dims();
     const seg = h(
       "div",
-      { class: "st-vrm-seg", role: "group", "aria-label": "Phần đang chỉnh" },
-      ...(["head", "body"] as Part[]).map((k) => button({ variant: part === k ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(part === k) }, onClick: () => ((part = k), host.redraw()) }, PART_NAME[k])),
+      { class: "st-vrm-seg", role: "group", "aria-label": L("Phần đang chỉnh", "Part") },
+      ...(["head", "body"] as Part[]).map((k) => button({ variant: part === k ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(part === k) }, onClick: () => ((part = k), host.redraw()) }, partName(k))),
     );
     const dim = (k: "h" | "head" | "sh" | "leg") => h("b", { "data-dim": k }, d ? cm(d[k]) : "—");
     const sizes = fold(
       "dims",
-      "Chiều cao",
+      L("Chiều cao", "Height"),
       dim("h"),
-      h("div", { class: "st-vrm-kv" }, h("span", null, "Cao đầu"), dim("head"), h("span", null, "Rộng vai"), dim("sh"), h("span", null, "Dài chân trong"), dim("leg")),
+      h("div", { class: "st-vrm-kv" }, h("span", null, L("Cao đầu", "Head height")), dim("head"), h("span", null, L("Rộng vai", "Shoulder width")), dim("sh"), h("span", null, L("Dài chân trong", "Inseam")), dim("leg")),
     );
     const axis = (k: keyof Vec3, label: string, color: string) => num(k, label, (off[k] * 100).toFixed(1), "cm", color, (v) => setPart(part, sc, { ...off, [k]: v / 100 }), ro);
     const nums = fold(
       "nums",
-      "Nhập số",
+      L("Nhập số", "Numbers"),
       null,
-      num("h", "Chiều cao", d ? (d.h * 100).toFixed(1) : "", "cm", "#70d1d4", (v) => d && d.h > 0 && setPart("body", (p.bodyScale * (v / 100)) / d.h, p.bodyOff), ro, 0.5),
-      num("s", "Cỡ " + PART_NAME[part].toLowerCase(), String(Math.round(sc * 100)), "%", "#9a6bf5", (v) => setPart(part, v / 100, off), ro, 1),
-      axis("x", "Trái / phải", "#ef5b6b"),
-      axis("z", "Trước / sau", "#3fbf74"),
-      axis("y", "Lên / xuống", "#4f8cf7"),
-      ...(ro ? [] : [button({ variant: "outline", size: "sm", onClick: () => setPart(part, 1, { x: 0, y: 0, z: 0 }) }, "Về mặc định")]),
+      num("h", L("Chiều cao", "Height"), d ? (d.h * 100).toFixed(1) : "", "cm", "#70d1d4", (v) => d && d.h > 0 && setPart("body", (p.bodyScale * (v / 100)) / d.h, p.bodyOff), ro, 0.5),
+      num("s", L(`Cỡ ${partName(part).toLowerCase()}`, `${partName(part)} size`), String(Math.round(sc * 100)), "%", "#9a6bf5", (v) => setPart(part, v / 100, off), ro, 1),
+      axis("x", L("Trái / phải", "Left/right"), "#ef5b6b"),
+      axis("z", L("Trước / sau", "Front/back"), "#3fbf74"),
+      axis("y", L("Lên / xuống", "Up/down"), "#4f8cf7"),
+      ...(ro ? [] : [button({ variant: "outline", size: "sm", onClick: () => setPart(part, 1, { x: 0, y: 0, z: 0 }) }, L("Về mặc định", "Reset"))]),
     );
-    const out: Node[] = [h("p", { class: "st-vrm-label" }, "Phần cần chỉnh"), seg, sizes, nums];
+    const out: Node[] = [h("p", { class: "st-vrm-label" }, L("Phần cần chỉnh", "Part")), seg, sizes, nums];
     out.push(
       h(
         "div",
         { class: "st-vrm-seg" },
-        button({ variant: "outline", size: "sm", onClick: () => view?.frameShown("front") }, "Nhìn trước"),
-        button({ variant: "outline", size: "sm", onClick: () => view?.frameShown("side") }, "Nhìn bên"),
+        button({ variant: "outline", size: "sm", onClick: () => view?.frameShown("front") }, L("Nhìn trước", "Front view")),
+        button({ variant: "outline", size: "sm", onClick: () => view?.frameShown("side") }, L("Nhìn bên", "Side view")),
       ),
     );
     if (Object.keys(host.data()?.threeViews ?? {}).length) {
       const tv = host.threeView();
-      out.push(fold("tv", "Ảnh ba mặt", tv.visible ? "Đang hiện" : null, guidePanel(ro)));
+      out.push(fold("tv", L("Ảnh ba mặt", "Three views"), tv.visible ? L("Đang hiện", "On") : null, guidePanel(ro)));
     }
     panelRoot = h("div", { class: "st-vrm-sec" }, ...out);
     return panelRoot;
@@ -947,45 +963,45 @@ export function partsUi(host: PartsHost) {
   function guidePanel(ro: boolean) {
     const tv = host.threeView();
     const set = (patch: Partial<ThreeView>) => !ro && host.setThreeView({ ...host.threeView(), ...patch });
-    const vis = switchControl({ label: "Chồng lên mô hình", checked: tv.visible, disabled: ro, onChange: (on) => (set({ visible: on }), host.redraw()) });
+    const vis = switchControl({ label: L("Chồng lên mô hình", "Overlay"), checked: tv.visible, disabled: ro, onChange: (on) => (set({ visible: on }), host.redraw()) });
     const row = (label: string, min: number, max: number, step: number, value: number, unit: string, onInput: (v: number) => void) => {
       const out = h("output", null, value.toFixed(step < 1 ? 1 : 0) + unit);
       const sl = slider({ label, min, max, step, value, disabled: ro, onInput: (v) => ((out.textContent = v.toFixed(step < 1 ? 1 : 0) + unit), onInput(v)) });
       return h("label", { class: "st-vrm-sl" }, h("span", null, label), sl.root, out);
     };
-    const opacity = row("Độ đậm", 0, 100, 1, tv.opacity, "%", (v) => set({ opacity: v }));
-    const onRow = h("label", { class: "st-vrm-sw-row" }, vis.root, "Chồng lên mô hình");
+    const opacity = row(L("Độ đậm", "Opacity"), 0, 100, 1, tv.opacity, "%", (v) => set({ opacity: v }));
+    const onRow = h("label", { class: "st-vrm-sw-row" }, vis.root, L("Chồng lên mô hình", "Overlay"));
     if (!tvAdj)
       return h(
         "div",
         { class: "st-vrm-sub" },
         onRow,
         opacity,
-        h("p", { class: "st-vrm-hint" }, "Ở khung tự do, ảnh chỉ hiện khi nhìn thẳng từ trước, sau hoặc bên. Khung Trước và Bên luôn hiện."),
-        ro ? null : button({ variant: "outline", size: "sm", onClick: () => (set({ visible: true }), (tvAdj = true), folds.add("tv"), snap(tvSide), host.redraw()) }, "Khớp vị trí và cỡ"),
+        h("p", { class: "st-vrm-hint" }, L("Ở khung tự do, ảnh chỉ hiện khi nhìn thẳng từ trước, sau hoặc bên. Khung Trước và Bên luôn hiện.", "In the free view they show only while it looks straight from the front, back or side. The Front and Side views always show them.")),
+        ro ? null : button({ variant: "outline", size: "sm", onClick: () => (set({ visible: true }), (tvAdj = true), folds.add("tv"), snap(tvSide), host.redraw()) }, L("Khớp vị trí và cỡ", "Fit position and size")),
       );
     const side = h(
       "div",
-      { class: "st-vrm-seg", role: "group", "aria-label": "Mặt đang khớp" },
+      { class: "st-vrm-seg", role: "group", "aria-label": L("Mặt đang khớp", "View being fitted") },
       ...(["front", "side"] as const).map((k) =>
-        button({ variant: tvSide === k ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(tvSide === k) }, onClick: () => ((tvSide = k), snap(k), host.redraw()) }, k === "front" ? "Trước" : "Bên"),
+        button({ variant: tvSide === k ? "secondary" : "outline", size: "sm", attrs: { "aria-pressed": String(tvSide === k) }, onClick: () => ((tvSide = k), snap(k), host.redraw()) }, k === "front" ? L("Trước", "Front") : L("Bên", "Side")),
       ),
     );
     return h(
       "div",
       { class: "st-vrm-sub st-vrm-tvadj" },
       onRow,
-      h("p", { class: "st-vrm-label" }, "Khớp vị trí và cỡ"),
+      h("p", { class: "st-vrm-label" }, L("Khớp vị trí và cỡ", "Fit position and size")),
       side,
-      row("Cỡ", 80, 120, 1, Math.round(tv.scale * 100), "%", (v) => set({ scale: v / 100 })),
-      row("Chân", -10, 10, 0.5, tv.y * 100, " cm", (v) => set({ y: v / 100 })),
-      row("Trái / phải", -10, 10, 0.5, tv.x[tvSide] * 100, " cm", (v) => set({ x: { ...host.threeView().x, [tvSide]: v / 100 } })),
+      row(L("Cỡ", "Size"), 80, 120, 1, Math.round(tv.scale * 100), "%", (v) => set({ scale: v / 100 })),
+      row(L("Chân", "Feet"), -10, 10, 0.5, tv.y * 100, " cm", (v) => set({ y: v / 100 })),
+      row(L("Trái / phải", "Left/right"), -10, 10, 0.5, tv.x[tvSide] * 100, " cm", (v) => set({ x: { ...host.threeView().x, [tvSide]: v / 100 } })),
       opacity,
       h(
         "div",
         { class: "st-vrm-seg" },
-        button({ variant: "outline", size: "sm", onClick: () => (set({ ...defaultThreeView(), visible: tv.visible, opacity: tv.opacity, base: tv.base }), host.redraw()) }, "Về mặc định"),
-        button({ variant: "secondary", size: "sm", onClick: () => ((tvAdj = false), host.redraw()) }, "Xong"),
+        button({ variant: "outline", size: "sm", onClick: () => (set({ ...defaultThreeView(), visible: tv.visible, opacity: tv.opacity, base: tv.base }), host.redraw()) }, L("Về mặc định", "Reset")),
+        button({ variant: "secondary", size: "sm", onClick: () => ((tvAdj = false), host.redraw()) }, L("Xong", "Done")),
       ),
     );
   }

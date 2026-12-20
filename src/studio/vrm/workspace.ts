@@ -1,5 +1,5 @@
 // Native VRM workshop in the Studio (dev server only). The kit's JSON API is mounted
-// by tools/vite-vrm.ts; this file is the Vietnamese UI, loaded on first open by ../charakuru.ts. See docs/studio.md.
+// by tools/vite-vrm.ts; this file is the UI (Vietnamese or English, ./lang.ts), loaded on first open by ../charakuru.ts. See docs/studio.md.
 //   home:      the display stand | the shelf of cards and the action under it (./home.ts)
 //   character: the step bar in the top bar; stage (2D for the source and the images, one WebGL view for the rest) | panel
 // The step strip opens any step already reached; a step behind the current one, and every step while the agent
@@ -17,17 +17,20 @@ import { marksUi } from "./marks";
 import { partsUi } from "./parts";
 import { FIN, WORK, confirmAsk, copiedFoot, copyText, failNote, lockUi, requestDialog, runningFoot, runningPanel } from "./request";
 import { HomeStand, homeAction, homeOver, ico, iconBtn, shelf, stepBar, stepName, type CardActions, type Ico } from "./home";
+import { LANGS, L, getLang, onLang, setLang, type Lang } from "./lang";
+import { TRIPO } from "./dialogs";
 
 // The right panel's header for each step (the kit's title.* and desc.*), and the icon of each kind of work.
-const STEP_HEAD: Record<string, [Ico, string, string]> = {
-  source: ["image", "Ảnh nguồn", "Nạp một ảnh thấy cả người nhân vật"],
-  images: ["grid", "Kiểm tra ảnh", "Xem 8 ảnh và đánh dấu chỗ cần sửa"],
-  candidates: ["cube", "Kiểm tra mesh", "Xem mesh có lỗi không, rồi chốt đầu và thân"],
-  proportion: ["body", "Tỷ lệ", "Chỉnh cỡ và vị trí của đầu và thân"],
-  rig: ["bone", "Kiểm tra rig", "Cử động xương và phần đung đưa để kiểm"],
-  expressions: ["face", "Kiểm tra biểu cảm", "Chọn biểu cảm để xem"],
-  review: ["play", "Chạy thử", "Thử chuyển động và điền thông tin model"],
-};
+// A function: the words are read in the language of the moment.
+const stepHead = (): Record<string, [Ico, string, string]> => ({
+  source: ["image", L("Ảnh nguồn", "Source picture"), L("Nạp một ảnh thấy cả người nhân vật", "Load one picture of the whole character")],
+  images: ["grid", L("Kiểm tra ảnh", "Check the images"), L("Xem 8 ảnh và đánh dấu chỗ cần sửa", "Check the 8 images and mark what to fix")],
+  candidates: ["cube", L("Kiểm tra mesh", "Mesh check"), L("Xem mesh có lỗi không, rồi chốt đầu và thân", "Check the meshes for faults, then confirm the head and body")],
+  proportion: ["body", L("Tỷ lệ", "Proportions"), L("Chỉnh cỡ và vị trí của đầu và thân", "Fit the size and position of the head and body")],
+  rig: ["bone", L("Kiểm tra rig", "Check the rig"), L("Cử động xương và phần đung đưa để kiểm", "Move the bones and swaying parts to check them")],
+  expressions: ["face", L("Kiểm tra biểu cảm", "Check expressions"), L("Chọn biểu cảm để xem", "Pick expressions to check them")],
+  review: ["play", L("Chạy thử", "Test drive"), L("Thử chuyển động và điền thông tin model", "Try motions and fill in the model info")],
+});
 const KIND_ICON: Record<string, Ico> = {
   images: "grid",
   "image-fix": "pencil",
@@ -48,14 +51,14 @@ const STAGE_PIPELINE = "D:\\METAGRIT\\charakuru-avatar\\tools";
 // The kit version the first-run dialog records (tools/vite-vrm.ts serves the kit as 2.0.0).
 const KIT_VERSION = "2.0.0";
 
-// The kit answers in its own language; the codes the workshop meets get Vietnamese words.
-const CODE_SAY: Record<string, string> = {
-  locked: "Agent đang làm trên nhân vật này. Chờ xong hoặc bấm Dừng việc rồi mới sửa được.",
-  busy: "Đang có việc của nhân vật khác. Chờ việc đó xong rồi nhờ tiếp.",
-  request_busy: "Đang có một lời nhờ chưa xong.",
-  not_found: "Không tìm thấy nhân vật.",
-};
-const say = (e: unknown) => (e instanceof VrmError && CODE_SAY[e.code]) || (e instanceof Error ? e.message : String(e));
+// The kit answers in its own language; the codes the workshop meets get the workshop's words.
+const codeSay = (): Record<string, string> => ({
+  locked: L("Agent đang làm trên nhân vật này. Chờ xong hoặc bấm Dừng việc rồi mới sửa được.", "The agent is working on this character. Wait until it is done, or press Stop the work, to change it."),
+  busy: L("Đang có việc của nhân vật khác. Chờ việc đó xong rồi nhờ tiếp.", "Another character has work in progress. Wait until it is done, then make the request."),
+  request_busy: L("Đang có một lời nhờ chưa xong.", "A request is still open."),
+  not_found: L("Không tìm thấy nhân vật.", "Character not found."),
+});
+const say = (e: unknown) => (e instanceof VrmError && codeSay()[e.code]) || (e instanceof Error ? e.message : String(e));
 
 type Field = "features" | "marks" | "threeView" | "proportion";
 const WAIT: Record<Field, number> = { features: 600, marks: 400, threeView: 400, proportion: 300 };
@@ -69,20 +72,41 @@ export function studioVrmWorkspace(host: {
 }) {
   const root = h("section", { class: "st-vrm" });
   root.hidden = true;
-  root.setAttribute("aria-label", "Xưởng avatar VRM");
   bindTips(root);
   // Until the settings and the characters are in: the kit's loading box.
-  const loading = h("div", { class: "st-vrm-loading" }, h("div", { class: "st-vrm-lbox" }, h("span", { class: "st-vrm-spin" }), h("span", null, "Đang nạp")));
+  const loadingText = h("span", null);
+  const loading = h("div", { class: "st-vrm-loading" }, h("div", { class: "st-vrm-lbox" }, h("span", { class: "st-vrm-spin" }), loadingText));
   root.append(loading);
   // While a model loads into the viewer.
-  const vload = h("div", { class: "st-vrm-vload", hidden: true }, h("span", { class: "st-vrm-spin" }), h("span", null, "Đang nạp model…"));
+  const vloadText = h("span", null);
+  const vload = h("div", { class: "st-vrm-vload", hidden: true }, h("span", { class: "st-vrm-spin" }), vloadText);
 
   const bar = h("header", { class: "st-vrm-bar" });
   const state = h("span", { class: "st-vrm-state" });
   const themeBtn = h("button", { type: "button", class: "st-vrm-ib", on: { click: () => void setSettings({ theme: kitSettings?.theme === "dark" ? "light" : "dark" }) } });
-  const gearBtn = h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Cài đặt", title: "Cài đặt", on: { click: () => openSettings() } }, ico("gear", 18));
-  const close = button({ variant: "bare", cmd: "vrm.close", label: "Về sân khấu", attrs: { class: "st-vrm-close", title: "Về sân khấu" } }, "✕");
-  const brand = h("button", { type: "button", class: "st-vrm-brand", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, "Avatar VRM");
+  const gearBtn = h("button", { type: "button", class: "st-vrm-ib", on: { click: () => openSettings() } }, ico("gear", 18));
+  const close = button({ variant: "bare", cmd: "vrm.close", attrs: { class: "st-vrm-close" } }, "✕");
+  // The kit's brand: its logo (home) and the sponsor line, with Tripo's mark for each theme (screens.mjs top()).
+  // The pictures come from the kit's public/brand through tools/vite-vrm.ts; the sponsor line stays English, as in the kit.
+  const brand = h("button", { type: "button", class: "st-vrm-logo", on: { click: () => void goHome() } }, h("img", { src: "/__vrm/brand/logo.svg", alt: "Charakuru" }));
+  const kbrand = h(
+    "div",
+    { class: "st-vrm-kbrand" },
+    brand,
+    h(
+      "a",
+      { class: "st-vrm-spon", href: TRIPO, target: "_blank", rel: "noopener noreferrer sponsored", "aria-label": "Sponsored by Tripo" },
+      h("small", null, "Sponsored by"),
+      h("span", null, h("img", { class: "l", src: "/__vrm/brand/tripo-light.png", alt: "" }), h("img", { class: "d", src: "/__vrm/brand/tripo-dark.png", alt: "" }), "Tripo"),
+    ),
+  );
+  // The kit's language picker (globe, select, caret), here Tiếng Việt or English only.
+  const langSel = h("select", { on: { change: () => setLang(langSel.value as Lang) } }, LANGS.map(([v, n]) => h("option", { value: v }, n)));
+  langSel.value = getLang();
+  const langBox = h("label", { class: "st-vrm-lang", title: "Ngôn ngữ / Language" }, ico("globe", 17), langSel, ico("caret", 14));
+  langSel.setAttribute("aria-label", "Ngôn ngữ / Language");
+  // The kit's credit at the bottom left of the home screen.
+  const credit = h("div", { class: "st-vrm-credit" }, h("span", null, "Made by ", h("b", null, "Nano（ナノ）")), h("img", { src: "/__vrm/brand/nano-avatar.jpg", alt: "" }));
 
   const stage = h("div", { class: "st-vrm-stage" });
   const stage3d = h("div", { class: "st-vrm-3d" });
@@ -96,12 +120,12 @@ export function studioVrmWorkspace(host: {
   const vpc = h("section", { class: "st-vrm-vpc bare" }, vhead, stage, vfoot);
   const lcol = h("div", { class: "st-vrm-lcol" });
   const ws = h("div", { class: "st-vrm-ws" }, lcol, vpc);
-  const shelfBox = h("div", { class: "st-vrm-shelf", role: "region", "aria-label": "Kệ nhân vật" });
+  const shelfBox = h("div", { class: "st-vrm-shelf", role: "region" });
   const act = h("footer", { class: "st-vrm-act" });
   const side = h("div", { class: "st-vrm-rcol" }, shelfBox, act);
   const rpHead = h("header", { class: "st-vrm-rph" });
   const rpBody = h("div", { class: "st-vrm-rpb" });
-  const rp = h("div", { class: "st-vrm-rp", role: "region", "aria-label": "Bảng của bước" }, rpHead, rpBody);
+  const rp = h("div", { class: "st-vrm-rp", role: "region" }, rpHead, rpBody);
   const foot = h("footer", { class: "st-vrm-act" });
   const panel = h("div", { class: "st-vrm-panel" }, rp, foot);
   const body = h("div", { class: "st-vrm-body home" }, ws, side, panel);
@@ -142,6 +166,44 @@ export function studioVrmWorkspace(host: {
   const dismissed: Record<string, string> = {};
   let reqOpen: { id: string; dlg: ReturnType<typeof requestDialog> } | null = null;
   const lock = lockUi(stage);
+
+  // The words on the elements made once, set again when the language changes (the rest is drawn each time).
+  function relabel() {
+    root.setAttribute("aria-label", L("Xưởng avatar VRM", "VRM avatar workshop"));
+    loadingText.textContent = L("Đang nạp", "Loading");
+    vloadText.textContent = L("Đang nạp model…", "Loading the model…");
+    gearBtn.setAttribute("aria-label", L("Cài đặt", "Settings"));
+    gearBtn.title = L("Cài đặt", "Settings");
+    close.setAttribute("aria-label", L("Về sân khấu", "Back to the stage"));
+    close.title = L("Về sân khấu", "Back to the stage");
+    brand.title = L("Trang chính · Về danh sách nhân vật", "Home · Back to the characters");
+    brand.setAttribute("aria-label", L("Trang chính", "Home"));
+    langSel.value = getLang();
+    shelfBox.setAttribute("aria-label", L("Kệ nhân vật", "Character shelf"));
+    rp.setAttribute("aria-label", L("Bảng của bước", "Step panel"));
+    state.textContent = lastState === "unconfigured" ? L("chưa thấy kit", "kit not found") : lastState === "error" ? L("lỗi", "error") : "";
+  }
+  relabel();
+  // The text over the stage when there is nothing to show, kept as a function to say it again in another language.
+  let noted: (() => string) | null = null;
+  // The language changed while the workshop was hidden: its screen is drawn again once it is back.
+  let langStale = false;
+  // Another language: the words drawn once, then the screen as it is now (home, or the open character), from the
+  // data already loaded.
+  function redrawLang() {
+    drawBar();
+    if (screen === "home") drawHome();
+    else {
+      void drawStage();
+      drawPanel();
+    }
+    if (noted && !stage2d.hidden && stage2d.querySelector(":scope > .st-vrm-empty")) note(noted);
+  }
+  onLang(() => {
+    relabel();
+    if (shown) redrawLang();
+    else langStale = true;
+  });
 
   // The inputs as the user has them; a field with a save on its way keeps the local value.
   let local: { features: string; marks: Marks; threeView: ThreeView; proportion: Proportion } | null = null;
@@ -248,8 +310,9 @@ export function studioVrmWorkspace(host: {
     }
   }
 
-  function note(text: string) {
-    stage2d.replaceChildren(h("p", { class: "st-vrm-empty" }, text));
+  function note(text: () => string) {
+    noted = text;
+    stage2d.replaceChildren(h("p", { class: "st-vrm-empty" }, text()));
     stage2d.hidden = false;
     stage3d.hidden = true;
   }
@@ -272,13 +335,13 @@ export function studioVrmWorkspace(host: {
       chooseFile("image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm", (f) =>
         void vrmApi
           .setThumbnail(id, f)
-          .then(() => (toast("Đã đổi ảnh đại diện."), refreshList()))
+          .then(() => (toast(L("Đã đổi ảnh đại diện.", "Thumbnail changed.")), refreshList()))
           .catch((e) => toast(say(e))),
       ),
     duplicate: (id) =>
       void vrmApi
         .duplicate(id)
-        .then((c) => (toast("Đã nhân bản · " + c.name), refreshList()))
+        .then((c) => (toast(L("Đã nhân bản", "Duplicated") + " · " + c.name), refreshList()))
         .catch((e) => toast(say(e))),
     exportVrm(id) {
       const c = chars.find((x) => x.id === id);
@@ -286,7 +349,14 @@ export function studioVrmWorkspace(host: {
     },
     remove(id) {
       const c = chars.find((x) => x.id === id);
-      if (c) confirmAsk({ title: "Xóa nhân vật?", text: `“${c.name}” vào thùng rác trong thư mục dữ liệu, chưa mất ngay.`, ok: "Xóa", danger: true, run: () => void removeChar(id) });
+      if (c)
+        confirmAsk({
+          title: L("Xóa nhân vật?", "Delete it?"),
+          text: L(`“${c.name}” vào thùng rác trong thư mục dữ liệu, chưa mất ngay.`, `“${c.name}” goes to the trash in the storage folder, so it is not gone right away.`),
+          ok: L("Xóa", "Delete"),
+          danger: true,
+          run: () => void removeChar(id),
+        });
     },
   };
 
@@ -296,7 +366,7 @@ export function studioVrmWorkspace(host: {
     const c = pickChar();
     shelfBox.replaceChildren(...shelf({ chars, pick: c?.id ?? "", job: jobOf, snap: (id) => snaps[id] ?? null, importKit, create: () => void createChar(), a: cardActions }));
     act.replaceChildren(homeAction(c, jobOf(c), (id) => void openChar(id), () => void createChar()));
-    over.replaceChildren(...homeOver(c, jobOf(c)));
+    over.replaceChildren(...homeOver(c, jobOf(c)), credit);
   }
 
   // The stand shows what the picked character has: its source picture, from level 2 its model (the kit's wantRig).
@@ -359,25 +429,31 @@ export function studioVrmWorkspace(host: {
         ico(icon, 17),
         label,
       );
-    return h("nav", { class: "st-vrm-modes", "aria-label": "Chế độ" }, b("preview", "play", "Xem", "Chơi với nhân vật đã xong"), h("span", { class: "st-vrm-msep" }), b("edit", "sparkle", "Nhờ", "Nhờ agent sửa bất cứ gì"));
+    return h(
+      "nav",
+      { class: "st-vrm-modes", "aria-label": L("Chế độ", "Modes") },
+      b("preview", "play", L("Xem", "Preview"), L("Chơi với nhân vật đã xong", "Play with the finished character")),
+      h("span", { class: "st-vrm-msep" }),
+      b("edit", "sparkle", L("Nhờ", "Request"), L("Nhờ agent sửa bất cứ gì", "Ask the agent for any change")),
+    );
   }
 
   // The top bar: the name (home), the crumb and the step bar or the modes (a character).
   function drawBar() {
     const d = screen === "char" ? detail : null;
-    const bits: Node[] = [brand];
+    const bits: Node[] = [kbrand];
     if (d) {
       bits.push(
-        h("div", { class: "st-vrm-crumb" }, h("button", { type: "button", class: "st-vrm-ib", "aria-label": "Trang chính", title: "Trang chính · Về danh sách nhân vật", on: { click: () => void goHome() } }, ico("home", 18)), h("b", null, d.name)),
+        h("div", { class: "st-vrm-crumb" }, h("button", { type: "button", class: "st-vrm-ib", "aria-label": L("Trang chính", "Home"), title: L("Trang chính · Về danh sách nhân vật", "Home · Back to the characters"), on: { click: () => void goHome() } }, ico("home", 18)), h("b", null, d.name)),
         h("div", { class: "st-vrm-mid" }, d.finished ? modeBar() : stepBar({ step: d.step, finished: d.finished, job: jobOf(d), open: shownStep(), source: d.files?.source ?? null, snapshot: snaps[d.id] ?? null, go: goStep })),
       );
     } else bits.push(h("div", { class: "st-vrm-mid" }));
     const dark = kitSettings?.theme !== "light";
-    const label = dark ? "Đổi sang giao diện sáng" : "Đổi sang giao diện tối";
+    const label = dark ? L("Đổi sang giao diện sáng", "Switch to light") : L("Đổi sang giao diện tối", "Switch to dark");
     themeBtn.setAttribute("aria-label", label);
     themeBtn.title = label;
     themeBtn.replaceChildren(ico(dark ? "sun" : "moon", 18));
-    bits.push(state, themeBtn);
+    bits.push(state, langBox, themeBtn);
     if (!d) bits.push(gearBtn);
     bar.replaceChildren(...bits, close);
   }
@@ -456,7 +532,7 @@ export function studioVrmWorkspace(host: {
       void vrmApi
         .importKit(f)
         .then((c) => {
-          toast("Đã nạp kit · " + c.name);
+          toast(L("Đã nạp kit", "Kit imported") + " · " + c.name);
           pickId = c.id;
           return refreshList().then(() => homeStage());
         })
@@ -468,9 +544,9 @@ export function studioVrmWorkspace(host: {
     const c = chars.find((x) => x.id === id);
     if (!c) return;
     const name = input({ value: c.name, maxLength: 80 });
-    const ok = button({ variant: "default" }, "Đổi tên");
-    const cancel = button({ variant: "outline" }, "Thôi");
-    const dlg = dialog({ title: "Đổi tên", body: field({ label: "Tên", control: name }).root, footer: [cancel, ok] });
+    const ok = button({ variant: "default" }, L("Đổi tên", "Rename"));
+    const cancel = button({ variant: "outline" }, L("Thôi", "Cancel"));
+    const dlg = dialog({ title: L("Đổi tên", "Rename"), body: field({ label: L("Tên", "Name"), control: name }).root, footer: [cancel, ok] });
     const go = () => {
       const v = name.value.trim();
       if (!v) return;
@@ -542,8 +618,8 @@ export function studioVrmWorkspace(host: {
     srcRO?.disconnect();
     srcRO = null;
     srcFit = null;
-    if (!early?.source) return h("button", { type: "button", class: "st-vrm-drop", disabled: readOnly(), on: { click: pick } }, ico("upload", 44), h("b", null, "Thả ảnh nguồn vào đây"), h("span", null, "hoặc bấm để chọn (PNG, JPEG, WebP)"));
-    const img = h("img", { src: early.source.url, alt: "Ảnh nguồn" });
+    if (!early?.source) return h("button", { type: "button", class: "st-vrm-drop", disabled: readOnly(), on: { click: pick } }, ico("upload", 44), h("b", null, L("Thả ảnh nguồn vào đây", "Drop the picture here")), h("span", null, L("hoặc bấm để chọn (PNG, JPEG, WebP)", "or click to choose (PNG, JPEG, WebP)")));
+    const img = h("img", { src: early.source.url, alt: L("Ảnh nguồn", "Source picture") });
     const box = h("div", { class: "st-vrm-checker" }, img);
     const fit = () => (img.style.height = `${Math.max(40, Math.round((box.clientHeight - 28) * srcZoom))}px`);
     srcFit = fit;
@@ -558,12 +634,12 @@ export function studioVrmWorkspace(host: {
       drawView();
     };
     const out: Node[] = [
-      iconBtn("minus", "Thu nhỏ", () => zoom("-")),
+      iconBtn("minus", L("Thu nhỏ", "Zoom out"), () => zoom("-")),
       h("span", { class: "st-vrm-zv" }, `${Math.round(srcZoom * 100)}%`),
-      iconBtn("plus", "Phóng to", () => zoom("+")),
-      iconBtn("fit", "Hiện toàn bộ", () => zoom("fit")),
+      iconBtn("plus", L("Phóng to", "Zoom in"), () => zoom("+")),
+      iconBtn("fit", L("Hiện toàn bộ", "Show all"), () => zoom("fit")),
     ];
-    if (!readOnly()) out.push(h("i", { class: "st-vrm-sep" }), h("button", { type: "button", class: "st-vrm-btnsm", on: { click: () => chooseImage((f) => void uploadSource(f)) } }, ico("upload", 15), h("span", null, "Thay ảnh")));
+    if (!readOnly()) out.push(h("i", { class: "st-vrm-sep" }), h("button", { type: "button", class: "st-vrm-btnsm", on: { click: () => chooseImage((f) => void uploadSource(f)) } }, ico("upload", 15), h("span", null, L("Thay ảnh", "Replace"))));
     return out;
   }
 
@@ -571,7 +647,7 @@ export function studioVrmWorkspace(host: {
     const step = shownStep();
     if (step !== "candidates" && step !== "proportion") parts.detach();
     if (EARLY.includes(step)) late.detach();
-    if (!detail) return note("Chọn một nhân vật, hoặc tạo mới.");
+    if (!detail) return note(() => L("Chọn một nhân vật, hoặc tạo mới.", "Choose a character, or make a new one."));
     if (step === "source" || step === "images") {
       stage3d.hidden = true;
       stage2d.hidden = false;
@@ -584,7 +660,7 @@ export function studioVrmWorkspace(host: {
       return;
     }
     const url = detail.files?.vrm;
-    if (!url) return note("Chưa có VRM để xem. Bước này do agent làm trong thư mục kit.");
+    if (!url) return note(() => L("Chưa có VRM để xem. Bước này do agent làm trong thư mục kit.", "No VRM to show yet. The agent does this step in the kit folder."));
     const v = show3d();
     late.attach(v);
     if (vrmLoaded === url) return;
@@ -599,7 +675,7 @@ export function studioVrmWorkspace(host: {
       }
     } catch (e) {
       vrmLoaded = "";
-      note("Không mở được VRM: " + say(e));
+      note(() => L("Không mở được VRM: ", "Could not open the VRM: ") + say(e));
     } finally {
       vload.hidden = true;
     }
@@ -619,7 +695,9 @@ export function studioVrmWorkspace(host: {
     if (j && j.stage !== "failed") return null;
     const other = busyOther();
     const off = !!o.off || !!other;
-    const why = other ? `Chờ xong việc của ${other.name}; mỗi lần một nhân vật` : (o.why ?? "Copy lời nhờ để dán vào phiên agent");
+    const why = other
+      ? L(`Chờ xong việc của ${other.name}; mỗi lần một nhân vật`, `Wait until the work on ${other.name} is done; one character at a time`)
+      : (o.why ?? L("Copy lời nhờ để dán vào phiên agent", "Copies the request; paste it into the agent chat"));
     const outline = o.variant === "outline";
     return h(
       "button",
@@ -671,7 +749,7 @@ export function studioVrmWorkspace(host: {
     const busy = !!j && running();
     rp.classList.toggle("busy", busy);
     if (j && busy) {
-      rph(KIND_ICON[j.kind] ?? "sparkle", WORK[j.kind] ?? "Agent đang làm", "Agent đang làm; xong thì làm tiếp được");
+      rph(KIND_ICON[j.kind] ?? "sparkle", WORK[j.kind] ?? L("Agent đang làm", "The agent is working"), L("Agent đang làm; xong thì làm tiếp được", "The agent is working; you can continue when it is done"));
       const steps = runningPanel(j);
       rpBody.replaceChildren(...(steps ? [steps] : []));
       foot.replaceChildren(runningFoot(j, () => stopAsk(d.id, j.id)));
@@ -682,18 +760,22 @@ export function studioVrmWorkspace(host: {
     let feet: (Node | null)[] = [];
     if (d.finished) {
       const edit = mode === "edit";
-      rph(edit ? "sparkle" : "play", edit ? "Nhờ" : "Xem", edit ? "Nhờ agent sửa bất cứ gì" : "Chơi với nhân vật đã xong");
+      rph(
+        edit ? "sparkle" : "play",
+        edit ? L("Nhờ", "Request") : L("Xem", "Preview"),
+        edit ? L("Nhờ agent sửa bất cứ gì", "Ask the agent for any change") : L("Chơi với nhân vật đã xong", "Play with the finished character"),
+      );
       [body, feet] = edit ? editPanel() : previewPanel(d);
     } else {
-      const [icon, title, desc] = STEP_HEAD[step] ?? ["image", stepName(step), ""];
-      rph(icon, title, desc, lookingBack() ? "Xem lại" : undefined);
+      const [icon, title, desc] = stepHead()[step] ?? ["image", stepName(step), ""];
+      rph(icon, title, desc, lookingBack() ? L("Xem lại", "Looking back") : undefined);
       [body, feet] = stepPanel(d, step);
       // An earlier step only shows what was made: back to the current step, or remake from this one.
       if (lookingBack())
         feet = [
-          askBtn("chev", "Về bước hiện tại", () => goStep(d.step)),
+          askBtn("chev", L("Về bước hiện tại", "Back to the current step"), () => goStep(d.step)),
           // As the kit's lookFoot, on every step: from the source the dialog starts at the images.
-          wideBtn("refresh", "Làm lại từ bước này…", () => remake(d, step, false), { off: running() }),
+          wideBtn("refresh", L("Làm lại từ bước này…", "Remake from this step…"), () => remake(d, step, false), { off: running() }),
         ];
     }
     if (j?.stage === "copied") feet = [copiedFoot(() => void recopy(d.id), () => void cancelCopied(d.id))];
@@ -705,58 +787,82 @@ export function studioVrmWorkspace(host: {
 
   // The body and the button island of a step being made.
   function stepPanel(d: CharacterDetail, step: string): [(Node | null)[], (Node | null)[]] {
-    if (EARLY.includes(step) && !early) return [[h("p", { class: "st-vrm-hint" }, "Đang nạp dữ liệu bước…")], []];
+    if (EARLY.includes(step) && !early) return [[h("p", { class: "st-vrm-hint" }, L("Đang nạp dữ liệu bước…", "Loading the step…"))], []];
     if (step === "source") {
       const pick = () => chooseImage((f) => void uploadSource(f));
-      return [sourcePanel(readOnly()), [early?.source ? reqButton("images", "Nhờ vẽ 8 ảnh") : askBtn("upload", "Chọn ảnh", pick, { off: readOnly() })]];
+      return [
+        sourcePanel(readOnly()),
+        [early?.source ? reqButton("images", L("Nhờ vẽ 8 ảnh", "Request the images")) : askBtn("upload", L("Chọn ảnh", "Choose a picture"), pick, { off: readOnly() })],
+      ];
     }
     if (step === "images") {
       const n = marks.count();
       const all = IMAGE_KEYS.every((k) => early?.images[k]);
-      const body: (Node | null)[] = [h("p", { class: "st-vrm-label" }, n ? `Cần sửa · ${n}` : "Cần sửa"), marks.panel()];
-      if (n && !readOnly()) body.push(button({ variant: "outline", size: "sm", onClick: () => (marks.clear(), drawStage(), drawPanel()) }, "Xóa mọi dấu"));
-      return [body, [n ? reqButton("image-fix", `Nhờ sửa ảnh (${n})`) : reqButton("models", "Nhờ dựng mesh", { off: !all, why: all ? undefined : "Cần đủ 8 ảnh" })]];
+      const body: (Node | null)[] = [h("p", { class: "st-vrm-label" }, n ? L(`Cần sửa · ${n}`, `Fixes · ${n}`) : L("Cần sửa", "Fixes")), marks.panel()];
+      if (n && !readOnly()) body.push(button({ variant: "outline", size: "sm", onClick: () => (marks.clear(), drawStage(), drawPanel()) }, L("Xóa mọi dấu", "Clear all marks")));
+      return [
+        body,
+        [
+          n
+            ? reqButton("image-fix", L(`Nhờ sửa ảnh (${n})`, `Request the fixes (${n})`))
+            : reqButton("models", L("Nhờ dựng mesh", "Request the meshes"), { off: !all, why: all ? undefined : L("Cần đủ 8 ảnh", "Available once all 8 images exist") }),
+        ],
+      ];
     }
     if (step === "candidates") {
       const both = !!(early?.candidates?.head && early?.candidates?.body);
-      const why = both ? undefined : "Cần có cả đầu và thân";
+      const why = both ? undefined : L("Cần có cả đầu và thân", "Available once the head and the body exist");
       return [
         [parts.candidatesPanel()],
         [
-          reqButton("materials", "Nhờ tách UV và lắp", { off: !both, why }),
+          reqButton("materials", L("Nhờ tách UV và lắp", "Request texturing and assembly"), { off: !both, why }),
           h(
             "div",
             { class: "st-vrm-row2" },
-            reqButton("regenerate", "Nhờ dựng lại đầu", { off: !both, why, input: () => ((regenPart = "head"), { part: "head" }), variant: "outline" }),
-            reqButton("regenerate", "Nhờ dựng lại thân", { off: !both, why, input: () => ((regenPart = "body"), { part: "body" }), variant: "outline" }),
+            reqButton("regenerate", L("Nhờ dựng lại đầu", "Remake the head"), { off: !both, why, input: () => ((regenPart = "head"), { part: "head" }), variant: "outline" }),
+            reqButton("regenerate", L("Nhờ dựng lại thân", "Remake the body"), { off: !both, why, input: () => ((regenPart = "body"), { part: "body" }), variant: "outline" }),
           ),
         ],
       ];
     }
-    if (step === "proportion") return [[parts.proportionPanel()], [reqButton("rig", "Nhờ rig", { off: !early?.assembled?.length })]];
-    if (step === "rig") return [late.rigPanel(), [reqButton("expressions", "Nhờ biểu cảm", { off: (d.level ?? 0) < 3 })]];
+    if (step === "proportion") return [[parts.proportionPanel()], [reqButton("rig", L("Nhờ rig", "Request rigging"), { off: !early?.assembled?.length })]];
+    if (step === "rig") return [late.rigPanel(), [reqButton("expressions", L("Nhờ biểu cảm", "Request expressions"), { off: (d.level ?? 0) < 3 })]];
     if (step === "expressions") {
       const feet: (Node | null)[] = [];
       if (!lookingBack()) {
         const toReview = () =>
           void vrmApi
             .review(d.id)
-            .then(() => (toast("Sang chạy thử · Thử chuyển động và điền thông tin model"), openChar(d.id)))
+            .then(() => (toast(L("Sang chạy thử · Thử chuyển động và điền thông tin model", "On to the test drive · Try the motions and fill in the model info")), openChar(d.id)))
             .catch((e) => toast(say(e)));
         feet.push(
-          askBtn("chev", "Sang chạy thử", toReview, {
+          askBtn("chev", L("Sang chạy thử", "Go on to the test drive"), toReview, {
             off: running() || !d.integrated,
-            title: d.integrated ? "Sang chạy thử · Sang ngay, không cần agent" : "Sang chạy thử · Dùng được khi VRM đã có biểu cảm gắn vào thân",
+            title: d.integrated
+              ? L("Sang chạy thử · Sang ngay, không cần agent", "Go on to the test drive · Moves on to the test drive right away, without the agent")
+              : L("Sang chạy thử · Dùng được khi VRM đã có biểu cảm gắn vào thân", "Go on to the test drive · Available once the expressions are on the body in the VRM"),
           }),
         );
-        const redo = reqButton("expressions-redo", "Nhờ làm lại biểu cảm", { variant: "outline", why: "Viết cần sửa gì trước", input: () => ({ note: late.note() }) });
+        const redo = reqButton("expressions-redo", L("Nhờ làm lại biểu cảm", "Redo the expressions"), {
+          variant: "outline",
+          why: L("Viết cần sửa gì trước", "Write what to change first"),
+          input: () => ({ note: late.note() }),
+        });
         late.watch(redo, () => !!late.note());
         feet.push(redo);
       }
       return [late.exprPanel(), feet];
     }
     // The test drive: the model info; the motions are in the left column.
-    const feet = d.step === "review" && !lookingBack() ? [askBtn("check", "Đánh dấu hoàn thành", () => finishAsk(d), { off: running() || !d.files?.vrm, title: "Đánh dấu hoàn thành · Các bước làm đóng lại và mở nhân vật đã xong" })] : [];
+    const feet =
+      d.step === "review" && !lookingBack()
+        ? [
+            askBtn("check", L("Đánh dấu hoàn thành", "Mark as finished"), () => finishAsk(d), {
+              off: running() || !d.files?.vrm,
+              title: L("Đánh dấu hoàn thành · Các bước làm đóng lại và mở nhân vật đã xong", "Mark as finished · The production steps close and the finished character opens"),
+            }),
+          ]
+        : [];
     return [late.infoPanel(), feet];
   }
 
@@ -768,42 +874,51 @@ export function studioVrmWorkspace(host: {
         h(
           "div",
           { class: "st-vrm-sec" },
-          h("p", { class: "st-vrm-label" }, "Ảnh hợp"),
+          h("p", { class: "st-vrm-label" }, L("Ảnh hợp", "Works well")),
           h(
             "div",
             { class: "st-vrm-chips" },
-            chip("body", "Cả người", "Thấy từ đầu tới chân"),
-            chip("face", "Một nhân vật", "Chỉ vẽ một nhân vật"),
-            chip("split", "Ít che nhau", "Tay chân và tóc không che thân nhiều"),
-            chip("image", "Nền đơn giản", "Nền một màu hoặc đơn giản"),
+            chip("body", L("Cả người", "Whole body"), L("Thấy từ đầu tới chân", "From head to toe")),
+            chip("face", L("Một nhân vật", "One character"), L("Chỉ vẽ một nhân vật", "Only one character")),
+            chip("split", L("Ít che nhau", "Little overlap"), L("Tay chân và tóc không che thân nhiều", "Limbs and hair do not cover the body much")),
+            chip("image", L("Nền đơn giản", "Plain background"), L("Nền một màu hoặc đơn giản", "A plain or simple background")),
           ),
         ),
       ];
     }
-    const feat = textarea({ rows: 4, value: local?.features ?? "", readOnly: ro, placeholder: "Ví dụ: hai mắt khác màu" });
-    feat.title = "Đặc điểm giữ lại · Đưa vào lời nhờ vẽ ảnh";
+    const feat = textarea({ rows: 4, value: local?.features ?? "", readOnly: ro, placeholder: L("Ví dụ: hai mắt khác màu", "e.g. the eyes have different colours") });
+    feat.title = L("Đặc điểm giữ lại · Đưa vào lời nhờ vẽ ảnh", "Features to keep · Goes into the image request");
     feat.addEventListener("input", () => {
       if (!local || ro) return;
       local.features = feat.value;
       save("features");
     });
-    return [field({ label: "Đặc điểm giữ lại", control: feat }).root];
+    return [field({ label: L("Đặc điểm giữ lại", "Features to keep"), control: feat }).root];
   }
 
   // The finished character, Preview: the model info (and the Studio's own extras); export and remake below.
   function previewPanel(d: CharacterDetail): [(Node | null)[], (Node | null)[]] {
     const mb = d.vrmSize ? Math.max(1, Math.round(d.vrmSize / 1048576)) : 0;
-    const exportVrm = () => (late.author() ? download(vrmApi.exportVrm(d.id), d.name + ".vrm") : toast("Điền Tác giả trong Thông tin model trước khi xuất."));
-    const kit = h("div", { class: "st-vrm-sec" }, h("p", { class: "st-vrm-label" }, "Gói kit"), button({ variant: "outline", size: "sm", onClick: () => download(vrmApi.exportKit(d.id), d.name + ".charakit") }, "Xuất .charakit"));
+    const exportVrm = () =>
+      late.author() ? download(vrmApi.exportVrm(d.id), d.name + ".vrm") : toast(L("Điền Tác giả trong Thông tin model trước khi xuất.", "Enter the author in the model info before exporting."));
+    const kit = h(
+      "div",
+      { class: "st-vrm-sec" },
+      h("p", { class: "st-vrm-label" }, L("Gói kit", "Kit")),
+      button({ variant: "outline", size: "sm", onClick: () => download(vrmApi.exportKit(d.id), d.name + ".charakit") }, L("Xuất .charakit", "Export .charakit")),
+    );
     return [
       [...late.infoPanel(), stageSection(), kit],
-      [askBtn("download", "Xuất VRM", exportVrm, { title: `Xuất VRM · VRM 1.0${mb ? ` · khoảng ${mb} MB` : ""}` }), wideBtn("refresh", "Làm lại…", () => remake(d, "images", true), { off: running() })],
+      [
+        askBtn("download", L("Xuất VRM", "Export VRM"), exportVrm, { title: L(`Xuất VRM · VRM 1.0${mb ? ` · khoảng ${mb} MB` : ""}`, `Export VRM · VRM 1.0${mb ? ` · about ${mb} MB` : ""}`) }),
+        wideBtn("refresh", L("Làm lại…", "Remake…"), () => remake(d, "images", true), { off: running() }),
+      ],
     ];
   }
 
   // The finished character, Request: what to change, the request and its picture; the copy button below.
   function editPanel(): [(Node | null)[], (Node | null)[]] {
-    const free = reqButton("free", "Copy lời nhờ", { input: late.freeInput, why: "Viết lời nhờ trước" });
+    const free = reqButton("free", L("Copy lời nhờ", "Copy the request"), { input: late.freeInput, why: L("Viết lời nhờ trước", "Write your request first") });
     late.watch(free, () => !!late.freeInput().text);
     return [late.freePanel(), [free]];
   }
@@ -823,7 +938,7 @@ export function studioVrmWorkspace(host: {
     const step = shownStep();
     vhead.hidden = false;
     if (EARLY.includes(step)) {
-      vtitle.textContent = step === "proportion" ? "Nhìn tự do" : step === "candidates" ? "Kiểm tra mesh" : stepName(step);
+      vtitle.textContent = step === "proportion" ? L("Nhìn tự do", "Free view") : step === "candidates" ? L("Kiểm tra mesh", "Mesh check") : stepName(step);
       vtools.replaceChildren(...(step === "candidates" ? parts.candTools() : step === "source" && early?.source ? srcTools() : []));
       lcol.hidden = true;
       ws.classList.remove("has-l", "wide");
@@ -847,18 +962,25 @@ export function studioVrmWorkspace(host: {
     const copy = () =>
       void navigator.clipboard
         .writeText(STAGE_PIPELINE)
-        .then(() => toast("Đã copy đường dẫn pipeline.", { icon: "copy" }))
+        .then(() => toast(L("Đã copy đường dẫn pipeline.", "Pipeline path copied."), { icon: "copy" }))
         .catch((e) => toast(say(e)));
     return h(
       "div",
       { class: "st-vrm-sec" },
-      h("p", { class: "st-vrm-label" }, "Trên sân Studio"),
-      h("p", { class: "st-vrm-hint" }, "HIYUKI trên sân là GLB riêng (public/assets/hiyuki/HIYUKI.glb), dựng từ VRM bằng pipeline charakuru-avatar: retarget clip, nướng lò xo, gắn kiếm. Muốn đưa nhân vật này lên sân: Xuất VRM, chạy pipeline (docs/assets.md), rồi chép GLB khi đã duyệt."),
+      h("p", { class: "st-vrm-label" }, L("Trên sân Studio", "On the Studio stage")),
+      h(
+        "p",
+        { class: "st-vrm-hint" },
+        L(
+          "HIYUKI trên sân là GLB riêng (public/assets/hiyuki/HIYUKI.glb), dựng từ VRM bằng pipeline charakuru-avatar: retarget clip, nướng lò xo, gắn kiếm. Muốn đưa nhân vật này lên sân: Xuất VRM, chạy pipeline (docs/assets.md), rồi chép GLB khi đã duyệt.",
+          "HIYUKI on the stage is its own GLB (public/assets/hiyuki/HIYUKI.glb), built from the VRM by the charakuru-avatar pipeline: clips retargeted, springs baked, sword attached. To bring this character to the stage: export the VRM, run the pipeline (docs/assets.md), then copy the GLB once it is approved.",
+        ),
+      ),
       h(
         "div",
         { class: "st-vrm-seg" },
-        button({ variant: "outline", size: "sm", onClick: () => host.leave(STAGE_AVATAR) }, "Xem HIYUKI trên sân"),
-        button({ variant: "ghost", size: "sm", attrs: { title: STAGE_PIPELINE }, onClick: copy }, "Copy đường dẫn pipeline"),
+        button({ variant: "outline", size: "sm", onClick: () => host.leave(STAGE_AVATAR) }, L("Xem HIYUKI trên sân", "See HIYUKI on the stage")),
+        button({ variant: "ghost", size: "sm", attrs: { title: STAGE_PIPELINE }, onClick: copy }, L("Copy đường dẫn pipeline", "Copy the pipeline path")),
       ),
     );
   }
@@ -872,7 +994,7 @@ export function studioVrmWorkspace(host: {
         try {
           await flush();
           const c = await vrmApi.remake(d.id, step, asCopy);
-          toast(`Đang làm lại · ${stepName(step)}: bắt đầu từ đây`);
+          toast(L(`Đang làm lại · ${stepName(step)}: bắt đầu từ đây`, `Remaking · ${stepName(step)}: starting here`));
           await refreshList();
           if (asCopy) await openChar(c.id);
           else {
@@ -900,12 +1022,12 @@ export function studioVrmWorkspace(host: {
 
   async function uploadSource(file: File) {
     if (!detail || readOnly()) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast("Chọn ảnh PNG, JPEG hoặc WebP.");
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast(L("Chọn ảnh PNG, JPEG hoặc WebP.", "Choose a PNG, JPEG or WebP picture."));
     try {
       await flush();
       adopt(await vrmApi.putSource(detail.id, file));
       srcZoom = 1;
-      toast("Đã nạp ảnh nguồn · Nhờ vẽ 8 ảnh để agent vẽ tám góc nhìn", { icon: "image" });
+      toast(L("Đã nạp ảnh nguồn · Nhờ vẽ 8 ảnh để agent vẽ tám góc nhìn", "Picture loaded · Request the images to have the agent draw 8 views"), { icon: "image" });
       void drawStage();
       drawPanel();
     } catch (e) {
@@ -947,13 +1069,13 @@ export function studioVrmWorkspace(host: {
         text: draft.text,
         async copy(text) {
           if (!(await copyText(text))) {
-            toast("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", { error: true });
+            toast(L("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", "Could not copy to the clipboard. Select the request and copy it."), { error: true });
             return false;
           }
           try {
             const saved = await vrmApi.request(id, kind, input, draft.request.id, text);
             copiedText[id] = { text, request: saved.request.id };
-            if (kind === "free") await late.sendPicture(saved.request.id).catch((e) => toast("Không gửi được ảnh kèm: " + say(e)));
+            if (kind === "free") await late.sendPicture(saved.request.id).catch((e) => toast(L("Không gửi được ảnh kèm: ", "Could not send the attached picture: ") + say(e)));
           } catch (e) {
             toast(say(e));
             return false;
@@ -970,8 +1092,8 @@ export function studioVrmWorkspace(host: {
   async function recopy(id: string) {
     let text = copiedText[id]?.text;
     if (!text) text = (await vrmApi.currentRequest().catch(() => null))?.text ?? "";
-    if (text && (await copyText(text))) toast("Đã copy lại · Dán vào phiên agent.", { icon: "copy" });
-    else toast("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", { error: true });
+    if (text && (await copyText(text))) toast(L("Đã copy lại · Dán vào phiên agent.", "Copied again · Paste it into the agent chat."), { icon: "copy" });
+    else toast(L("Không copy được vào bộ nhớ tạm. Chọn lời nhờ rồi copy tay.", "Could not copy to the clipboard. Select the request and copy it."), { error: true });
   }
 
   async function cancelCopied(id: string) {
@@ -1001,28 +1123,28 @@ export function studioVrmWorkspace(host: {
 
   function stopAsk(id: string, jobId: string) {
     confirmAsk({
-      title: "Dừng việc?",
-      text: "Khóa được gỡ và bước trở về như trước lời nhờ. Không làm tiếp giữa chừng được.",
-      ok: "Dừng",
+      title: L("Dừng việc?", "Stop the work?"),
+      text: L("Khóa được gỡ và bước trở về như trước lời nhờ. Không làm tiếp giữa chừng được.", "The lock comes off and the step goes back to before the request. It cannot resume midway."),
+      ok: L("Dừng", "Stop"),
       danger: true,
       run: () =>
         void vrmApi
           .cancel(jobId)
-          .then(() => (stopped.add(jobId), toast("Đã dừng việc · Dừng cả trong phiên agent nữa."), openId === id ? openChar(id) : undefined))
+          .then(() => (stopped.add(jobId), toast(L("Đã dừng việc · Dừng cả trong phiên agent nữa.", "The work was stopped · Stop it in the agent chat as well.")), openId === id ? openChar(id) : undefined))
           .catch((e) => toast(say(e))),
     });
   }
 
   function finishAsk(d: CharacterDetail) {
     confirmAsk({
-      title: "Đánh dấu hoàn thành?",
-      text: "Các bước làm đóng lại và mở nhân vật đã xong.",
-      ok: "Đánh dấu hoàn thành",
-      flow: ["Chạy thử", "Hoàn thành"],
+      title: L("Đánh dấu hoàn thành?", "Mark as finished?"),
+      text: L("Các bước làm đóng lại và mở nhân vật đã xong.", "The production steps close and the finished character opens."),
+      ok: L("Đánh dấu hoàn thành", "Mark as finished"),
+      flow: [L("Chạy thử", "Test drive"), L("Hoàn thành", "Finished")],
       run: () =>
         void vrmApi
           .finish(d.id)
-          .then(() => (toast("Đã hoàn thành · Chỉnh hoặc xuất ngay tại đây."), (viewStep = null), openChar(d.id)))
+          .then(() => (toast(L("Đã hoàn thành · Chỉnh hoặc xuất ngay tại đây.", "Finished · Adjust or export it from here.")), (viewStep = null), openChar(d.id)))
           .catch((e) => toast(say(e))),
     });
   }
@@ -1048,8 +1170,9 @@ export function studioVrmWorkspace(host: {
         reqOpen = null;
       }
       // A job stopped here is gone, not done.
-      if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done") && !stopped.has(pj.id)) toast(`${open ? "Xong" : c.name + ": xong"} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
-      if (j?.stage === "failed" && pj && pj.stage !== "failed") toast(`${open ? "Không xong" : c.name + ": không xong"} · ${j.error?.message || "Agent không gửi lý do."}`, { error: true });
+      if (pj && ["lock", "run"].includes(pj.stage) && (!j || j.stage === "done") && !stopped.has(pj.id)) toast(`${open ? L("Xong", "Done") : c.name + L(": xong", ": done")} · ${FIN[pj.kind] ?? ""}`, { ms: 5000 });
+      if (j?.stage === "failed" && pj && pj.stage !== "failed")
+        toast(`${open ? L("Không xong", "It did not work") : c.name + L(": không xong", ": it did not work")} · ${j.error?.message || L("Agent không gửi lý do.", "The agent sent no reason.")}`, { error: true });
     }
     if (moved) {
       drawHome();
@@ -1068,7 +1191,7 @@ export function studioVrmWorkspace(host: {
       await vrmApi.remove(id);
       if (pickId === id) pickId = "";
       delete snaps[id];
-      toast("Đã xóa.");
+      toast(L("Đã xóa.", "Deleted."));
       await refreshList();
       await homeStage();
     } catch (e) {
@@ -1081,9 +1204,9 @@ export function studioVrmWorkspace(host: {
       const s = await vrmApi.status();
       lastState = s.ready ? "ready" : "unconfigured";
       // The data folder is in the settings, as in the kit; the bar speaks only when something is wrong.
-      state.textContent = s.ready ? "" : "chưa thấy kit";
+      state.textContent = s.ready ? "" : L("chưa thấy kit", "kit not found");
       if (!s.ready) {
-        note("Chưa thấy kit Charakuru. Đặt kit trong studio.local.json.");
+        note(() => L("Chưa thấy kit Charakuru. Đặt kit trong studio.local.json.", "Charakuru kit not found. Set the kit in studio.local.json."));
         return;
       }
       kitSettings = { ...(await vrmApi.settings()) } as KitSettings;
@@ -1099,9 +1222,9 @@ export function studioVrmWorkspace(host: {
       }
     } catch (e) {
       lastState = "error";
-      state.textContent = "lỗi";
+      state.textContent = L("lỗi", "error");
       loading.classList.add("off");
-      note(say(e));
+      note(() => say(e));
     }
   }
 
@@ -1118,11 +1241,28 @@ export function studioVrmWorkspace(host: {
   });
 
   commands.add(
-    { id: "vrm.folder", title: "Mở thư mục dữ liệu", group: "Avatar VRM", run: () => vrmApi.openFolder() },
-    { id: "vrm.close", title: "Về sân khấu", group: "Avatar VRM", run: () => host.leave() },
+    // The titles are getters: the command palette reads them in the language of the moment.
+    {
+      id: "vrm.folder",
+      get title() {
+        return L("Mở thư mục dữ liệu", "Open the data folder");
+      },
+      group: "Avatar VRM",
+      run: () => vrmApi.openFolder(),
+    },
+    {
+      id: "vrm.close",
+      get title() {
+        return L("Về sân khấu", "Back to the stage");
+      },
+      group: "Avatar VRM",
+      run: () => host.leave(),
+    },
     {
       id: "vrm.create",
-      title: "Tạo nhân vật VRM mới",
+      get title() {
+        return L("Tạo nhân vật VRM mới", "New VRM character");
+      },
       group: "Avatar VRM",
       run: () => createChar(),
     },
@@ -1171,7 +1311,12 @@ export function studioVrmWorkspace(host: {
       root.style.left = host.left() + "px";
       root.hidden = false;
       markLight();
-      void boot();
+      void boot().then(() => {
+        // The language changed while hidden: the open character's panel is drawn again in the new one.
+        if (!langStale || !shown) return;
+        langStale = false;
+        redrawLang();
+      });
       polling = true;
       const tick = () => {
         if (!polling) return;
