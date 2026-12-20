@@ -9,6 +9,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { searchField } from "./ui/field";
+import { fold } from "./ui/command";
 export interface Row {
   id: string;
   group: string;
@@ -17,9 +18,8 @@ export interface Row {
 }
 const KEY = "vesper_studio_tree_v1";
 
-/** Lower case, no Vietnamese marks: "vo" finds "Vỏ". */
-const plain = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+/** Lower case, no Vietnamese marks: "vo" finds "Vỏ". Studio v2 L7: the kit's one fold, shared with the Ctrl+K palette. */
+const plain = fold;
 
 export function itemTree(items: Row[], choose: (id: string) => void) {
   const root = h("nav", { class: "st-tree", "aria-label": "Nhân vật, boss và vũ khí" }),

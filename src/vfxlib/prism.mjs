@@ -1,8 +1,8 @@
 import * as T from "three";
-import { champion } from "../../../../../src/vfxlib/trinity-stage.mjs";
-import { presets } from "../../../../../src/vfxlib/trinity-art.mjs";
-import { random } from "../../../../../src/vfxlib/textures.mjs";
-import { shader, plane } from "../../../../../src/vfxlib/shaders.mjs";
+import { champion } from "./trinity-stage.mjs";
+import { presets } from "./trinity-art.mjs";
+import { random } from "./textures.mjs";
+import { shader, plane } from "./shaders.mjs";
 const S = T.MathUtils.smoothstep;
 export const recipes = [
   {

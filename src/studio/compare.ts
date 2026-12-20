@@ -5,6 +5,11 @@
 // Studio v2 L6: "Lưu mốc" on a move that has a baseline asks first, in a dialog that gives the old one's date (an
 // overwrite is the one thing the history cannot take back); "Ghi đè" keeps the old one as "<key>|trước", "Hủy" leaves
 // it untouched. A script's compare.save() still saves at once.
+// Studio v2 L7: a baseline keeps the Studio's state (src/studio/state.ts), its steps, the picture size, its date and the
+// version of the 16:9 frame (`rev`, src/studio/replay.ts). The steps come from the move itself: the frames where it
+// hits and its marks, and steps spaced evenly to its end (host.plan scouts it once in fixed steps), in place of the old
+// fixed 15, 30, 45, 60. "Thêm frame này" adds the frame the move is held at. A baseline of another `rev` (all those
+// saved before L7) is shown as old, with its date, and is not compared.
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -15,11 +20,13 @@ import { lockWhileBusy } from "./ui/progress";
 import { dialog } from "./ui/dialog";
 import { dataTable, measure } from "./ui/table";
 import { selectField } from "./ui/field";
-import type { Difference, Frame } from "./replay";
+import { REV, type Difference, type Frame } from "./replay";
+import type { StudioState } from "./state";
 
 const DB = "studio-baselines",
   STORE = "frames";
-const STEPS = [15, 30, 45, 60],
+// The steps baselines had before L7, in their key.
+const OLD_STEPS = [15, 30, 45, 60],
   REST = 1500,
   // Under this share of pixels changed, a step is the same as its baseline (tests/studio-lab.mjs, part compare).
   SAME = 0.02;
@@ -36,12 +43,22 @@ interface CompareHost {
   run(id: string): void;
   /** Play it twice and compare (src/studio/studio.ts). */
   twice(id: string, t?: Task): Promise<{ runs: Difference; still: Difference[] } | null>;
+  /** The move's own steps: its hits and marks, and steps spaced to its end (one scouting run in fixed steps). */
+  plan(id: string): Promise<number[]>;
+  /** The Studio's state now (src/studio/state.ts), kept with a baseline. */
+  state(): StudioState;
+  /** The step the move `id` is held at now ("Về khung" in the VFX list, a link with step), or null. */
+  heldAt(id: string): number | null;
 }
 interface Baseline {
   key: string;
   at: string;
   steps: number[];
   frames: { width: number; height: number; data: ArrayBuffer }[];
+  /** Since L7: the frame's version, the picture size and the Studio's state when it was saved. */
+  rev?: number;
+  size?: [number, number];
+  state?: StudioState;
 }
 
 function open(): Promise<IDBDatabase> {
@@ -96,7 +113,11 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     flag: (r) => (r.changed > SAME ? `khác mốc ${measure(r.changed * 100, 1, "%")}` : null),
   });
   pane.append(pickField.root, head, status, grid, table.root);
-  const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
+  const key = (id: string) => `${host.item()}|${id}|r${REV}`;
+  /** The baseline of a move: this version's, else one saved before L7 (old: shown, not compared). */
+  const find = async (id: string) => (await get(key(id))) ?? (await get(`${host.item()}|${id}|${OLD_STEPS.join(",")}`));
+  const old = (b: Baseline) => b.rev !== REV;
+  const when = (b: Baseline) => new Date(b.at).toLocaleString("vi-VN");
   let busy = false;
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
    *  items (Studio v2 L3b: a bar with "Dừng", checked between the items). */
@@ -146,44 +167,92 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     entries();
     if ([...pick.options].some((o) => o.value === id)) pick.value = id;
   }
+  const rest = (t?: Task) => new Promise((r) => setTimeout(r, REST)).then(() => !stopped(t));
   /** From rest, as the two runs of "Phát hai lần": a run never starts inside the tail of the last one. */
-  async function shoot(id: string, t?: Task) {
+  async function shoot(id: string, steps: number[], t?: Task) {
     select(id);
     status.textContent = `Đang phát ${name(id)}…`;
-    await new Promise((r) => setTimeout(r, REST));
-    if (stopped(t)) return null;
-    const frames = await replay.captureMany(() => host.run(id), STEPS);
+    if (!(await rest(t))) return null;
+    const frames = await replay.captureMany(() => host.run(id), steps);
     t?.step();
     return frames;
   }
+  const raw = (f: Frame) => ({ width: f.width, height: f.height, data: f.data.slice().buffer });
+  const frameOf = (f: Baseline["frames"][number]): Frame => ({ width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) });
 
   async function save(id: string, t?: Task) {
-    const frames = await shoot(id, t);
+    select(id);
+    status.textContent = `Đang tìm các frame của ${name(id)}…`;
+    if (!(await rest(t))) return null;
+    const steps = await host.plan(id);
+    if (stopped(t)) return null;
+    // The state as the move was picked; the steps are its own, so the state's own frame is left out.
+    const state = { ...host.state(), clip: undefined, t: undefined, step: undefined, fx: id };
+    const frames = await shoot(id, steps, t);
     if (!frames || stopped(t)) return null;
-    await put({ key: key(id), at: new Date().toISOString(), steps: STEPS, frames: frames.map((f) => ({ width: f.width, height: f.height, data: f.data.slice().buffer })) });
-    status.textContent = `${name(id)}: đã lưu mốc, ${frames.length} khung (bước ${STEPS.join(", ")}).`;
+    await put({ key: key(id), at: new Date().toISOString(), steps, frames: frames.map(raw), rev: REV, size: [frames[0].width, frames[0].height], state });
+    status.textContent = `${name(id)}: đã lưu mốc, ${frames.length} khung (bước ${steps.join(", ")}).`;
     t?.step();
-    draw(STEPS, frames.map((f) => [f, null, null]));
+    draw(steps, frames.map((f) => [f, null, null]));
     table.set([]);
     return frames.length;
   }
   async function against(id: string, t?: Task) {
-    const base = await get(key(id));
+    select(id);
+    const base = await find(id);
     t?.step();
     if (!base) {
       status.textContent = `${name(id)}: chưa có mốc, bấm Lưu mốc trước khi sửa.`;
       return null;
     }
+    if (old(base)) {
+      status.textContent = `${name(id)}: mốc cũ lưu lúc ${when(base)}, chụp theo khung trước đây nên không so được. Bấm Lưu mốc để lưu lại.`;
+      draw(base.steps, base.frames.map((f) => [frameOf(f), null, null]), "Mốc cũ");
+      table.set([]);
+      return null;
+    }
     if (stopped(t)) return null;
-    const now = await shoot(id, t);
+    const now = await shoot(id, base.steps, t);
     if (!now || stopped(t)) return null;
-    const old = base.frames.map((f) => ({ width: f.width, height: f.height, data: new Uint8ClampedArray(f.data) }));
-    const diffs = now.map((f, i) => replay.compare(old[i], f));
-    status.textContent = `${name(id)} so với mốc lưu lúc ${new Date(base.at).toLocaleString("vi-VN")}.`;
-    draw(base.steps, now.map((f, i) => [old[i], f, diffs[i]]));
-    table.set(diffs.map((d, i) => ({ step: base.steps[i] ?? STEPS[i], ...d })));
+    const was = base.frames.map(frameOf);
+    const diffs = now.map((f, i) => replay.compare(was[i], f));
+    status.textContent = `${name(id)} so với mốc lưu lúc ${when(base)}.`;
+    draw(base.steps, now.map((f, i) => [was[i], f, diffs[i]]));
+    table.set(diffs.map((d, i) => ({ step: base.steps[i], ...d })));
     t?.step();
-    return diffs.map((d, i) => ({ step: STEPS[i], ...d }));
+    return diffs.map((d, i) => ({ step: base.steps[i], ...d }));
+  }
+  /** "Thêm frame này": the step the move is held at joins its baseline, with its picture. */
+  async function addFrame(id: string, t?: Task) {
+    select(id);
+    const step = host.heldAt(id);
+    if (step === null || step < 1) {
+      status.textContent = `Dừng ${name(id)} ở một frame trước (Về khung ở bảng VFX, hoặc một liên kết có step), rồi bấm Thêm frame này.`;
+      return null;
+    }
+    const base = await find(id);
+    if (!base || old(base)) {
+      status.textContent = `${name(id)}: ${base ? "mốc cũ không thêm được frame" : "chưa có mốc"}, bấm Lưu mốc trước.`;
+      return null;
+    }
+    t?.step();
+    if (base.steps.includes(step)) {
+      status.textContent = `${name(id)}: mốc đã có bước ${step}.`;
+      return base.steps.length;
+    }
+    const frames = await shoot(id, [step], t);
+    if (!frames || stopped(t)) return null;
+    const rows = base.steps.map((s, i) => [s, base.frames[i]] as const).concat([[step, raw(frames[0])]]).sort((a, b) => a[0] - b[0]);
+    await put({ ...base, steps: rows.map((r) => r[0]), frames: rows.map((r) => r[1]) });
+    status.textContent = `${name(id)}: đã thêm bước ${step} vào mốc (${rows.length} bước).`;
+    draw(rows.map((r) => r[0]), rows.map((r) => [frameOf(r[1]), null, null]));
+    table.set([]);
+    return rows.length;
+  }
+  /** A move's baseline as saved: its steps, version, date and size, and whether it is old; null with none. */
+  async function info(id: string) {
+    const b = await find(id);
+    return b ? { key: b.key, steps: b.steps, rev: b.rev ?? 1, at: b.at, size: b.size ?? [b.frames[0]?.width, b.frames[0]?.height], old: old(b), state: b.state ?? null } : null;
   }
   async function twice(id: string, t?: Task) {
     select(id);
@@ -196,7 +265,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   }
   /** Before "Lưu mốc" over a baseline: a dialog with the old one's date. Yes keeps the old one as the one before. */
   async function overwrite(id: string) {
-    const old = await get(key(id));
+    const old = await find(id);
     if (!old) return true;
     return new Promise<boolean>((answer) => {
       let said = false;
@@ -220,9 +289,10 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
       d.open();
     });
   }
-  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", 2, (t) => save(pick.value, t), () => overwrite(pick.value));
+  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở các frame trúng đòn, các mốc và các bước cách đều tới hết chiêu", 2, (t) => save(pick.value, t), () => overwrite(pick.value));
   add("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", 3, (t) => against(pick.value, t));
   add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", 2, (t) => twice(pick.value, t));
+  add("compare.addFrame", "Thêm frame này", "Thêm vào mốc frame mà chiêu đang dừng ở đó", 2, (t) => addFrame(pick.value, t));
 
   /** A frame on a canvas of its own size. */
   function paint(f: Frame, cls: string) {
@@ -232,11 +302,12 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(f.data), f.width, f.height), 0, 0);
     return c;
   }
-  const KIND = ["Mốc", "Bây giờ", "Khác (sáng gấp 4)"];
+  let KIND = ["Mốc", "Bây giờ", "Khác (sáng gấp 4)"];
   // What the row shows, for the large view: per step its caption and its pictures.
   let groups: { caption: string; frames: Frame[] }[] = [];
   /** One group per step, in a row: baseline, now, and the difference (four times brighter); any number of steps. */
-  function draw(steps: number[], rows: [Frame, Frame | null, Difference | null][]) {
+  function draw(steps: number[], rows: [Frame, Frame | null, Difference | null][], first = "Mốc") {
+    KIND = [first, "Bây giờ", "Khác (sáng gấp 4)"];
     groups = rows.map(([a, b, d], i) => ({
       caption: `Bước ${steps[i] ?? i + 1}${d ? ` · ${measure(d.changed * 100, 1, "%")}` : ""}`,
       frames: b ? [a, b, diff(a, b)] : [a],
@@ -289,5 +360,5 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     entries();
   });
 
-  return { save, against, twice, steps: STEPS };
+  return { save, against, twice, addFrame, info, rev: REV };
 }

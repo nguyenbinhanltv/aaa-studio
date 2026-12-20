@@ -883,6 +883,28 @@
   opacity: 0.5;
   pointer-events: none;
 }
+/* Studio v2 L7: a second line under the label (what it does, or why it is locked). A locked item stays readable. */
+.ui-command-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.ui-command-hint {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.ui-command-item[data-selected="true"] .ui-command-hint {
+  color: inherit;
+}
+.ui-palette .ui-command-list {
+  max-height: min(420px, 60vh);
+}
+/* A locked command in the palette is read, not hidden: full opacity, muted text (7:1 on the popover), its reason below. */
+.ui-palette .ui-command-item[aria-disabled="true"] {
+  opacity: 1;
+  color: var(--muted-foreground);
+}
 .ui-command-empty {
   padding: 1.5rem 0;
   text-align: center;

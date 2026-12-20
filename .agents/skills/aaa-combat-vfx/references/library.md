@@ -57,7 +57,7 @@ U is sample index fraction. Resample by travel distance for constant texel densi
 
 [DataTexture](https://threejs.org/docs/pages/DataTexture.html) exposes raw texture controls. textures(seed) builds 256×256 periodic layered noise, a 256×1 response ramp and a 512×256 eight-frame ring atlas. All store numerical data in RGBA8. The field repeats with mipmaps. Atlas tiles leave padding and use linear filtering without mipmaps. Inspect at tile boundaries and at reduced resolution. Cache per theme. Dispose only after the last consumer. Change the seed to vary the noise without changing timing.
 
-### 7 · [Lab and packaging](../assets/library/build.mjs)
+### 7 · [Lab and packaging](../../../../src/studio/vfx/rooms/eclipse.ts)
 
 [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer) documents draw statistics across passes and [Material](https://threejs.org/docs/pages/Material.html) explains single-pass transparent geometry. The lab draws instanced orbit markers and uses single-pass additive strips. Its offscreen buffer prefers half float with an unsigned-byte fallback. The lab owns its renderer and resets statistics once before both passes. Do not reset a host renderer's counters unexpectedly.
 
@@ -70,7 +70,7 @@ U is sample index fraction. Resample by travel distance for constant texel densi
 | 0.817 | Comparison frame with all five layers active |
 | 1.4–2.2 | Finish tails and restore the neutral scene |
 
-Use the same playhead for a clean comparison by unchecking layers. A hit is simulated for the exercise. A real cast must use the [event contract](verification.md). In a host, remove each factory mesh from its parent before dispose(), dispose the energy material and caller-owned geometry, then the final pass, target and shared textures. The standalone page owns its animation loop for the page lifetime.
+Use the same playhead for a clean comparison by unchecking layers. A hit is simulated for the exercise. A real cast must use the [event contract](verification.md). In a host, remove each factory mesh from its parent before dispose(), dispose the energy material and caller-owned geometry, then the final pass, target and shared textures. The room draws only when the Studio's frame clock asks; the offline builders `build.mjs` and `studio-build.mjs` left HEAD in loop V9 (tag `vfx-library-frozen`).
 
 ### 8 · [Visual QA](../../../../tests/studio-vfx.mjs)
 

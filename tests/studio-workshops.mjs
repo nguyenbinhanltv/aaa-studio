@@ -1,6 +1,6 @@
 // Studio v2: the test arenas and the four workshops (STUDIO_PLAN_V2.md section 7), on a build, headless and muted.
 //   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2),
-//                                                            inspect (A3). Later loops add skill (A4), qa (A5).
+//                                                            inspect (A3), qa (A5). A later loop adds skill (A4).
 //   BASE=<buildDir of the commit before>   arena also compares the w:eclipse stand picture with that build's
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
@@ -37,10 +37,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { qaPart } from './lib/studio-workshops-qa.mjs' // Studio v2 A5: part qa, described in that file
 
-const usage = 'node tests/studio-workshops.mjs <buildDir> [arena] [character] [inspect]'
+const usage = 'node tests/studio-workshops.mjs <buildDir> [arena] [character] [inspect] [qa]'
 const outDir = buildDir(usage, true)
-const PARTS = { arena, character, inspect }
+const PARTS = { arena, character, inspect, qa: () => qaPart({ open, base, report, outDir }) }
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p + '; usage: ' + usage); process.exit(2) }
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }

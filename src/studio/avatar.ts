@@ -8,6 +8,7 @@
 // on the grip: while one plays the katana moves to katana_grip.R in her right hand and the saya stays on the hip.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { r1Skills } from "./hiyuki-r1";
 import type { combat } from "./hiyuki-combat";
 import type { twinSkills } from "./hiyuki-twin";
 import type { Clip } from "./timeline";
@@ -63,6 +64,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   let acting: ReturnType<typeof actingLayer> | undefined;
   let skill: ReturnType<typeof katanaSkill> | null = null;
   let twins: Awaited<ReturnType<typeof twinSkills>> = new Map();
+  let r1: Awaited<ReturnType<typeof r1Skills>> | undefined;
   let kit: Awaited<ReturnType<typeof combat>> | undefined;
   let active: ReturnType<typeof twins.get>;
   const wideRest = size.wide;
@@ -194,6 +196,20 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
             console.warn("HIYUKI: Combat v2 unavailable", e);
           }
         }
+        if (hips && gripBone) {
+          try {
+            const module = await import("./hiyuki-r1");
+            r1 = await module.r1Skills(scene, model, body, at);
+            r1.inPlace(inPlace);
+            for (const [name, { clip }] of r1.moves) {
+              const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
+              action.clampWhenFinished = true;
+              actions.set(name, { action, dur: clip.duration, loop: false, start: new T.Vector3() });
+            }
+          } catch (e) {
+            console.warn("HIYUKI R1 unavailable", e);
+          }
+        }
         play("idle");
         return true;
       })
@@ -209,21 +225,23 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     const a = actions.get(name);
     const combatTake = kit?.takes.get(name);
     if (!a && !combatTake) return false;
+    r1?.stop();
     kit?.stop();
     for (const [n, x] of actions) if (n !== name) x.action.stop();
     // The katana is drawn for the sword clips and sheathed for the rest; both sockets share the grip space.
     active?.move.stop();
     active = twins.get(name);
-    const socket = combatTake || active || HAND.has(name) ? gripBone : hipBone;
+    const socket = combatTake || r1?.moves.has(name) || active || HAND.has(name) ? gripBone : hipBone;
     if (katanaProp && socket && katanaProp.parent !== socket) socket.add(katanaProp);
     // The katana skill brings its dummy and effects, a floor big enough for them and a wider shot.
     const skilled = name === KATANA_CLIP;
     skill?.show(skilled);
     acting?.select(name);
     active?.move.show(body, name);
+    r1?.play(name);
     // Leave room for bright additive accents on the pale costume.
-    for (const [mat, color] of palette) mat.color.copy(color).multiplyScalar(active ? 0.51 : combatTake ? 0.78 : 1);
-    floor.visible = !active && !combatTake;
+    for (const [mat, color] of palette) mat.color.copy(color).multiplyScalar(active ? 0.51 : combatTake || r1?.active ? 0.78 : 1);
+    floor.visible = !active && !combatTake && !r1?.active;
     floor.scale.setScalar(skilled ? 3.2 : 1);
     size.wide = active?.move.width ?? (skilled ? 7.5 : wideRest);
     playing = name;
@@ -234,6 +252,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     }
     a!.action.reset().play();
     mixer?.update(0);
+    if (r1?.active) { r1.update(0, 0); return true; }
     hold();
     if (skilled) skill?.update(0, false);
     if (active) active.move.update(active.start, 0);
@@ -280,7 +299,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     },
     load,
     show(on: boolean) {
-      if (!on && kit?.active) play("idle");
+      if (!on && (kit?.active || r1?.active)) play("idle");
       if (!on) skill?.show(false);
       else if (playing === KATANA_CLIP) skill?.show(true);
       if (active && on !== holder.visible) {
@@ -300,6 +319,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if (holder.position.y !== y) {
         holder.position.y = y;
         kit?.refresh();
+        r1?.refresh();
       }
     },
     ground(dark: boolean) {
@@ -314,7 +334,8 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         tools: name === KATANA_CLIP ? audition?.tools : undefined,
         fps: gestures.has(name) ? 60 : 30, dur: actions.get(name)!.dur,
       }));
-      return [...base, ...(kit?.takes.values() ?? []), ...Array.from(twins.values(), ({ info }) => info)];
+      const approved = r1 ? Array.from(r1.moves.values(), entry => entry.info) : [];
+      return [...base, ...approved, ...(kit?.takes.values() ?? []), ...Array.from(twins.values(), ({ info }) => info)];
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
@@ -334,6 +355,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       a.action.paused = false;
       a.action.time = Math.max(0, Math.min(t, a.dur));
       mixer.update(0);
+      if (r1?.active) return r1.update(a.action.time, 0);
       hold();
       acting?.seek(a.action.time);
       if (playing === KATANA_CLIP) skill?.update(a.action.time, false);
@@ -342,7 +364,8 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     inPlace(on: boolean) {
       inPlace = on;
       kit?.inPlace(on);
-      if (!kit?.active) hold();
+      r1?.inPlace(on);
+      if (!kit?.active && !r1?.active) hold();
     },
     tick(raw: number, rate: number) {
       let dt = raw * rate;
@@ -351,9 +374,13 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
       if (playing === KATANA_CLIP && dt === 0) skillAudio.pause();
       // The first rAF after GLB loading or shader compilation can include the entire
       // setup stall. Never jump over the opening pose and first slash on that tick.
-      if ((active || playing === KATANA_CLIP) && actions.get(playing)!.action.time < 0.3 && dt > 0.1)
+      if ((active || r1?.active || playing === KATANA_CLIP) && actions.get(playing)!.action.time < 0.3 && dt > 0.1)
         dt = 1 / 30;
       mixer.update(dt);
+      if (r1?.active) {
+        const action = actions.get(playing)!.action;
+        return r1.update(action.time, action.paused ? 0 : rate);
+      }
       if (gestures.has(playing)) acting?.tick(actions.get(playing)!.action.time, dt > 0);
       hold();
       if (playing === KATANA_CLIP) skill?.update(actions.get(playing)!.action.time, true, rate);
@@ -362,8 +389,9 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         active.move.update(active.start + action.time * 60, action.paused ? 0 : rate);
       }
     },
-    elevation: () => kit?.active ? .145 : active?.move.elevation ?? 0,
+    elevation: () => kit?.active || r1?.active ? .145 : active?.move.elevation ?? 0,
     closeUp() {
+      if (r1?.active) return r1.shot();
       if (kit?.active) return kit.shot();
       if (!active?.move.closeUp || !headBone) return;
       const f = active.start + actions.get(playing)!.action.time * 60;

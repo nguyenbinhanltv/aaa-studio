@@ -1,0 +1,500 @@
+{
+ "about": "Thumbnails of vendor/00gamedevs, written by tools/studio/vfx-thumbs.mjs",
+ "width": 256,
+ "height": 144,
+ "columns": 10,
+ "quality": 0.82,
+ "three": "0.187.0",
+ "effects": [
+  {
+   "id": "fireball",
+   "cell": 0,
+   "sha256": "fe3081b4d82770c54f2e0cfc947f38db5d62e0ef0ae033a8f24cb6729a84a0ff"
+  },
+  {
+   "id": "plasma-bolt",
+   "cell": 1,
+   "sha256": "c7363bbf461d0441ac6632cc77fb0fac73d52823fa83f0ead0d12ce93e8fc7a2"
+  },
+  {
+   "id": "ice-shard",
+   "cell": 2,
+   "sha256": "1e4435794dfacfaea3852ca748dc14f6440d17ad1112ebba46c84913ceb02861"
+  },
+  {
+   "id": "arcane-missile",
+   "cell": 3,
+   "sha256": "ced2ec19df19aebe4ea93cd42279afeea55dce8cfa9017f8e147dc552617e0bf"
+  },
+  {
+   "id": "continuous-beam",
+   "cell": 4,
+   "sha256": "339a746961c4eb6f6c26ef16ef144021caa6c18c54ba2b6485f520abb424051d"
+  },
+  {
+   "id": "pulse-beam",
+   "cell": 5,
+   "sha256": "6b980dd02530c4f38c80ec23eb6b38633b6bc78078c06f0c5fea956287c39fad"
+  },
+  {
+   "id": "charged-beam",
+   "cell": 6,
+   "sha256": "4b32b2d2e344e1f0b032f380c2b597f92491c4b359e3e5056a7b7649a903b026"
+  },
+  {
+   "id": "arc-ray",
+   "cell": 7,
+   "sha256": "3d8ed333daa8af8bfc3932c5e462c847f298fdbc781b745d9cc4f30338943afd"
+  },
+  {
+   "id": "healing-field",
+   "cell": 8,
+   "sha256": "9e63dbcee743b22dcc7d5e5a200a1d55b6ea60c55e6c971cce3e6660c6db3696"
+  },
+  {
+   "id": "burning-ground",
+   "cell": 9,
+   "sha256": "be7066be763daef65dcade042f65e23bee4a0c397075228f5a20a153cac6b64a"
+  },
+  {
+   "id": "frost-field",
+   "cell": 10,
+   "sha256": "10ed9730655fc7c4556d5e57604962788098927fee8632d9fff667a9e03ae830"
+  },
+  {
+   "id": "magic-barrier",
+   "cell": 11,
+   "sha256": "63d4eee8e1e1159c26d151c041e2d4657cebb6beae84a598edc3fb8f6c53d680"
+  },
+  {
+   "id": "fire-explosion",
+   "cell": 12,
+   "sha256": "0c6580ed465b311f617927cfbccde3a2378729f3a50d80c65a90aafb6531e260"
+  },
+  {
+   "id": "energy-burst",
+   "cell": 13,
+   "sha256": "39f6cbe53f3391739c4a53a89bda1b09a68817ac5ae05cbb30589e1b40a28fe6"
+  },
+  {
+   "id": "shockwave",
+   "cell": 14,
+   "sha256": "780897f80b72180495a750e4ad24393f8dd3550fd8e44f1f91bd4e20be4306b0"
+  },
+  {
+   "id": "ice-shatter",
+   "cell": 15,
+   "sha256": "8ac404ad815b906c0d85fc7c2db02c0fcbf6d5d302b2cee8c7d1b0c18219509e"
+  },
+  {
+   "id": "wind-vortex",
+   "cell": 16,
+   "sha256": "341c7066de4f6a4e55f3adf07ddbf78d25c95641656f259f6f02533fbc43f16c"
+  },
+  {
+   "id": "dust-devil",
+   "cell": 17,
+   "sha256": "6e3c2faef3605046947aa944658180c79f7c59a6a9e554d58e35fc8d46b4b32d"
+  },
+  {
+   "id": "fire-vortex",
+   "cell": 18,
+   "sha256": "80f5e34fa52b4ed907008aa5cb15601d2261577ca32fafc38503a42ff1743433"
+  },
+  {
+   "id": "energy-vortex",
+   "cell": 19,
+   "sha256": "6376f5f2484badae8bd58143d82d109e844d945c99ef28fab8f1e1dfccf06a40"
+  },
+  {
+   "id": "smoke-column",
+   "cell": 20,
+   "sha256": "96046754aa39e104655f947d42c66d8de43c8f3ace2b6d2bf8a9f812f887f164"
+  },
+  {
+   "id": "ground-fog",
+   "cell": 21,
+   "sha256": "43a04bd567b33056edaf721532d5495264ed8ea72e5580a654b991dea5d7cffd"
+  },
+  {
+   "id": "steam-jet",
+   "cell": 22,
+   "sha256": "a69cf95b6b92cf23849b48dfa90a03529cbabd3384a927d0abb499394700d2c2"
+  },
+  {
+   "id": "smoke-puff",
+   "cell": 23,
+   "sha256": "14dfbc44e8d38e698c15444d07da44b506fc7675251cb303fafe260220505fac"
+  },
+  {
+   "id": "flame-surge",
+   "cell": 24,
+   "sha256": "fed611406ce1abfad3df2f91527a6b3c1dedb38209f7288a3548568a9f041cce"
+  },
+  {
+   "id": "frost-wheel",
+   "cell": 25,
+   "sha256": "6dd05bd047294847059051cc982fdde235233c84a637f95cde177d9fd471481f"
+  },
+  {
+   "id": "arcane-matrix",
+   "cell": 26,
+   "sha256": "b91f69829494cc2c8d5b736ef928ece6cd93d9634ed0b5f5cb5869b23d5b5b1a"
+  },
+  {
+   "id": "thunder-strike",
+   "cell": 27,
+   "sha256": "8abd775f05004aa3302bd48e4a02c26bcad38a82a88ce9aec6009b9f7e4cdaa6"
+  },
+  {
+   "id": "radiant-beam",
+   "cell": 28,
+   "sha256": "6a1f8ee7ef5ae96d055d4c4faa16997392470ab9be8a911b871b86165151ed12"
+  },
+  {
+   "id": "binding-curse",
+   "cell": 29,
+   "sha256": "e6ab23b4074c1c05b4e80d1b974fc6861cfc403780cdb3c6c2a421c02a3b830b"
+  },
+  {
+   "id": "thorn-crown",
+   "cell": 30,
+   "sha256": "c235036f5c4768379876496fa1003548e2dcb46485c5270cd1bb9157f4711504"
+  },
+  {
+   "id": "shadow-glaive",
+   "cell": 31,
+   "sha256": "971b2a69089cee0f1b85068e36a182ea1a03b60f433e130d87e6212469b534a2"
+  },
+  {
+   "id": "tidal-surge",
+   "cell": 32,
+   "sha256": "f9360ecd668ca298c336992914fab32334175fa6dc915a78d16f5e2e5f8451fa"
+  },
+  {
+   "id": "quicksand-seal",
+   "cell": 33,
+   "sha256": "35c353482c441ff7c0a6a0a21502286f8d04a8589b807f3bd2be7e9361669a9c"
+  },
+  {
+   "id": "astral-convergence",
+   "cell": 34,
+   "sha256": "f563c880e3847076f2e12b65910e784f94432ec3a2ec92a355975ebe16c59004"
+  },
+  {
+   "id": "spiral-gale",
+   "cell": 35,
+   "sha256": "b67e282a05975181aad27a9585da34df5341ed3017670b18292bcbe567093e93"
+  },
+  {
+   "id": "venom-pool",
+   "cell": 36,
+   "sha256": "49db3aff545a972084b18af859e589a1f816e01b4e7885bf4f3777903e8cf4a4"
+  },
+  {
+   "id": "magma-fissure",
+   "cell": 37,
+   "sha256": "69411cf579a77fc3864e644b2e09d159a905b8d8dd4f56a52e94b13ede4227a0"
+  },
+  {
+   "id": "prism-guard",
+   "cell": 38,
+   "sha256": "e01121af65c905457bc03f6ea73044a37f0c133d64df1bc17a3d0d973839c650"
+  },
+  {
+   "id": "prism-parry",
+   "cell": 39,
+   "sha256": "2401a1f9effeaa0b7336c5fceabd40e42f8a7c8a89c701f2b3836bdc5edd8a2a"
+  },
+  {
+   "id": "astral-gate",
+   "cell": 40,
+   "sha256": "5b049aca9598fea56eae12ee3be598241bbb00d4de82bbf2956ca9b96840180c"
+  },
+  {
+   "id": "soul-siphon",
+   "cell": 41,
+   "sha256": "77618927d42f84961c63891dee09db3a100162c46af61159f04bd2d813de8efa"
+  },
+  {
+   "id": "revival-bloom",
+   "cell": 42,
+   "sha256": "8a628f46188bb85273552aa6debbe691dd1679e6fb45c2179d7a79939cbe71ab"
+  },
+  {
+   "id": "frost-lance-rain",
+   "cell": 43,
+   "sha256": "e99c0029f7ed9457c98edbba1c324af38941985544c266ecdbc3d4c1689032f5"
+  },
+  {
+   "id": "venom-stream",
+   "cell": 44,
+   "sha256": "32778af3deeeb7805d40c18361c5d351f3e8f8d0683acd00aca37923505dc41f"
+  },
+  {
+   "id": "painterly-grass",
+   "cell": 45,
+   "sha256": "7d8af473fde02c97bd8f8020d0c3900c16f7629d026e43397a41ebac0f6f2159"
+  },
+  {
+   "id": "dimensional-rend",
+   "cell": 46,
+   "sha256": "2528e2fcf5ca7f8521b29dc258a65d17b1b91ccf0c20d6093903742802f056db"
+  },
+  {
+   "id": "black-hole",
+   "cell": 47,
+   "sha256": "12f10b854f8afe4e6b086d428fa96c787b60fd4375decb35c0652a3f8fd37c60"
+  },
+  {
+   "id": "azure-sweep",
+   "cell": 48,
+   "sha256": "ec1fe8909a81fff5eab804b7b01fd19c33ed03dc0c2c86cb73dac79801de55b2"
+  },
+  {
+   "id": "weapon-smear",
+   "cell": 49,
+   "sha256": "dccd1ee0a102d4ee93efe50ea5cd0545423eb59fcccdada0d04590ebc7fa3adb"
+  },
+  {
+   "id": "spatial-sweep",
+   "cell": 50,
+   "sha256": "cb4f5d28c37fd84c569ae81c113beb504472b120609176ecd7e5973a918082ba"
+  },
+  {
+   "id": "spatial-smear",
+   "cell": 51,
+   "sha256": "b2fc5a0570efd18d3ba4d86c71bf4f611bbb12e53c8a46f5c22de46014c8dde4"
+  },
+  {
+   "id": "darkchain-detonation",
+   "cell": 52,
+   "sha256": "1a8373ada8cceaaafe4c3327fb4b8f100664131a924782445dde86758d2c6d33"
+  },
+  {
+   "id": "electric-magic-arrow-strike",
+   "cell": 53,
+   "sha256": "1f6da34782cb0ade2a487fd61ea9e3997c3066585b7c3d69bc38046d486d07f5"
+  },
+  {
+   "id": "golden-chain-rain",
+   "cell": 54,
+   "sha256": "0223c7b6ea716acb65155b88a137da710b8b708d541dc0c4f648d3d7a252e29d"
+  },
+  {
+   "id": "billowing-airburst",
+   "cell": 55,
+   "sha256": "bae274bb9426cfb7abc599b0578c885742cff0d7effdfba15cbd5467f32aaed7"
+  },
+  {
+   "id": "spell-indicator-circle",
+   "cell": 56,
+   "sha256": "1f4d1f287ce9887e7656198541edaf4dee4680588b49ec9a34ef7b7fd4b7644a"
+  },
+  {
+   "id": "spell-indicator-sector",
+   "cell": 57,
+   "sha256": "aa0f1fe63d5c62986837583f5909b7bc153b7797accccc4352a0b772cd91a7fa"
+  },
+  {
+   "id": "spell-indicator-rectangle",
+   "cell": 58,
+   "sha256": "96a957c4d4b4253f42c6411044563098b9a0115c804c17d2506088ccd4921c8a"
+  },
+  {
+   "id": "sacred-relic-descent",
+   "cell": 59,
+   "sha256": "54fd3ffa39d16a4599cb16d4eb169d1d729d71c77779beb32a865d4d73fb2222"
+  },
+  {
+   "id": "impact-frame",
+   "cell": 60,
+   "sha256": "047f1e2b5f8bd28140b6c75d4b0888451c7db8409eacf5ea845657503023c37e"
+  },
+  {
+   "id": "verdant-restoration",
+   "cell": 61,
+   "sha256": "245234e9815f2434071c978cb4ce9ecbd22b4fdde6add5753e9dd79f199fe388"
+  },
+  {
+   "id": "aegis-weave",
+   "cell": 62,
+   "sha256": "32a26f0677784c22b048c5267ebc345cf05eb4b4b55e179d2a48f419bb1e65db"
+  },
+  {
+   "id": "sustained-arc",
+   "cell": 63,
+   "sha256": "9e2181f7c4c535c231ab69366605189a90776d1559e0386300ad82e0b5cf76c7"
+  },
+  {
+   "id": "starblade-cataclysm",
+   "cell": 64,
+   "sha256": "89213787f21465008fc5f3992c437461906692b25d8ecaa51d3600578f4b2647"
+  },
+  {
+   "id": "starblade-explosion",
+   "cell": 65,
+   "sha256": "47e54ab7530e1bef6ba71f5e13c3169a061955f9f773eab91613f1d0373c81f1"
+  },
+  {
+   "id": "interactive-ground-fog",
+   "cell": 66,
+   "sha256": "8818728a6b36ccf211eb5aa7f5139487676c7f6c4a199d91af64f0ca32983084"
+  },
+  {
+   "id": "rolling-fireburst",
+   "cell": 67,
+   "sha256": "1e75685eb5ac3f3a12a6dd27a3bfe609644b5059bd10717165e3090de1e83e70"
+  },
+  {
+   "id": "comic-ink-arcs",
+   "cell": 68,
+   "sha256": "049e853cdee7458eb444fb340d56cf9a80ab29645eb940d11e3166232f67fbc1"
+  },
+  {
+   "id": "ice-lance-study",
+   "cell": 69,
+   "sha256": "c97602e96f6e64d539f46860a57f7f813cc3950566622b731b8bb9a7bb9fc38a"
+  },
+  {
+   "id": "ice-shield-study",
+   "cell": 70,
+   "sha256": "15902e660db9baa4a2f7295a3e4cf16096bdd42ed812918f130e0f0e08e60cfb"
+  },
+  {
+   "id": "ground-freeze-study",
+   "cell": 71,
+   "sha256": "4c2411bfa7e11e1a37573159dcce7ab5f5b5f4ecc50cb9dcbbec4a5d25ce171f"
+  },
+  {
+   "id": "anime-flame-shield",
+   "cell": 72,
+   "sha256": "1e2214db165d006ea4466c90c97d11c80324e7bf50ae520e5e2a21a992a8cfd7"
+  },
+  {
+   "id": "ice-pillar-skill",
+   "cell": 73,
+   "sha256": "29ed6e82bcce0f5da95cc974675916b13b9bd51475de49ee9757b7af76465522"
+  },
+  {
+   "id": "arcane-arrow-rain",
+   "cell": 74,
+   "sha256": "dd73691ccd6b202095be39436c35b96558c82af35f7237255fe08b6e5730de84"
+  },
+  {
+   "id": "celestial-arrow-rain",
+   "cell": 75,
+   "sha256": "6a455fe32828e6b91a478af6822ec13be824b2db5368f280448504bff1876278"
+  },
+  {
+   "id": "hellfire-pillar",
+   "cell": 76,
+   "sha256": "16070530bfd910764b046c44a71d62b5f19df8a0b88951cbf53366886e2e7f1f"
+  },
+  {
+   "id": "energy-sword-wave",
+   "cell": 77,
+   "sha256": "7ee6ca50a2666900ff8f35162e32dea858e0f8669c1f89fdbb536a5ee01ad552"
+  },
+  {
+   "id": "meteor-strike",
+   "cell": 78,
+   "sha256": "0e482fa7903d951c568a55dfd310e16d4f20de1cbad03007f41592076e51645a"
+  },
+  {
+   "id": "dark-pillar-burst",
+   "cell": 79,
+   "sha256": "ba582d6d73907d57ef19a1dcc47367cd237894797dbf3b724e8ddc8d91615aaa"
+  },
+  {
+   "id": "flame-magic-bolt",
+   "cell": 80,
+   "sha256": "4bd82d94c43745e06895501ad53d233e78f7c628e32f136578a56b2df38b2791"
+  },
+  {
+   "id": "lightning-fire-tornado",
+   "cell": 81,
+   "sha256": "c00fb5b80913d72f722cdd4fab1f1550e36e0cd90fb3f95c5c423f6682462736"
+  },
+  {
+   "id": "thousand-slashes",
+   "cell": 82,
+   "sha256": "3f8c7dfccb0c66bbbee0a296a4e5a587a4113ed819e5c6bcee84ba5eb34d089c"
+  },
+  {
+   "id": "dark-lightning",
+   "cell": 83,
+   "sha256": "b0f35c076f8ccf11efa006871c3a92fe3983535e678a712e27af0aca6adb3507"
+  },
+  {
+   "id": "energy-blade-flying-slash",
+   "cell": 84,
+   "sha256": "856bdba61c0a58c0c242868f634f168b187b656bb48f777b9dbbf1f225aed050"
+  },
+  {
+   "id": "hyperdimensional-meteor-arrow",
+   "cell": 85,
+   "sha256": "e6470dfc71149acb9b678e115af6378cba924f2b07fcbcb8796e833ca41269b9"
+  },
+  {
+   "id": "doomsday-meteor",
+   "cell": 86,
+   "sha256": "776b7763ca6053ff2a7c1054051a781d9f6e5a48c4784731e206711ec6f051ff"
+  },
+  {
+   "id": "fire-god-sword",
+   "cell": 87,
+   "sha256": "09dcf88d0bbecbca589bfc581e85d378397851b9839264e25d160671553f5788"
+  },
+  {
+   "id": "dark-gravity-sphere",
+   "cell": 88,
+   "sha256": "232617fbcc98506b09669ef0bc773b3db9782486777e870f3c70ce2b9a838b1e"
+  },
+  {
+   "id": "dark-annihilation-beam",
+   "cell": 89,
+   "sha256": "f491ced794c6ffad97416080d41d62e6207297014042f1e3214a6457d4f09a1f"
+  },
+  {
+   "id": "colorful-big-explosion",
+   "cell": 90,
+   "sha256": "c359c9f95144e31660c0e37f605aa92f2f83a0a1ebdce2598d8ae48f19ee4303"
+  },
+  {
+   "id": "fireworks-bloom",
+   "cell": 91,
+   "sha256": "7892e2a06ce07e155bb21738e2cd7b6fff5da95b97e2bbbe72c9140eeb77d0d1"
+  },
+  {
+   "id": "thunderstorm",
+   "cell": 92,
+   "sha256": "0099b9a010dcad3df22d016610656a653d5c86893fbfe9bca9f6096ed2261940"
+  },
+  {
+   "id": "five-thunder-lances",
+   "cell": 93,
+   "sha256": "959a7192d90a2c15904378828754c125edc50ec9fed9e0dc884e59cac8dcc7de"
+  },
+  {
+   "id": "rainbow-black-hole",
+   "cell": 94,
+   "sha256": "dac681ef6d384033ac9b2d9a9d0fbcde0b35f827158efe93c10856a6f3d8822b"
+  },
+  {
+   "id": "watercolor-rose",
+   "cell": 95,
+   "sha256": "4105966c8e35cd80b3ea7137af1b86a1f74114548deb02fe6e41db2f3f705ce9"
+  },
+  {
+   "id": "stellar-explosion",
+   "cell": 96,
+   "sha256": "a98ca85d20b6c0fee73fa21aded87c4538c3f2719b1fc72465a9b16b42710d00"
+  },
+  {
+   "id": "impact-frame-2",
+   "cell": 97,
+   "sha256": "d015ddaa6998cf1a7065bdc7f23528eb5e01f1945bc611e8cf8114b935845b4f"
+  }
+ ]
+}
