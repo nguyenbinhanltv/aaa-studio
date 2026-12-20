@@ -27,7 +27,7 @@ if (before.changed.length) console.log('note: kit differs from its manifest befo
 const { createServer } = await import('vite')
 const server = await createServer({ server: { host: '127.0.0.1', port: 14231, strictPort: true }, logLevel: 'error' })
 await server.listen()
-const base = 'http://127.0.0.1:14231/'
+const base = `http://127.0.0.1:${server.httpServer.address().port}/` // the port moves in a second test slot (tests/lib/slot-ports.mjs)
 
 const say = (...a) => console.log(...a)
 // A valid RGB PNG of w x h grey pixels.

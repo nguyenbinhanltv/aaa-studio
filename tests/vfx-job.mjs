@@ -28,7 +28,7 @@ const S = 'work/vfx-ref/_v6-test/'
 
 const { preview } = await import('vite')
 const server = await preview({ root, build: { outDir: tmp }, preview: { host: '127.0.0.1', port: 14243, strictPort: true }, logLevel: 'silent' })
-const URL_ = 'http://127.0.0.1:14243/__studio/vfx/job'
+const URL_ = new URL('__studio/vfx/job', server.resolvedUrls.local[0]).href // the port moves in a second test slot
 const post = async (tool, args, type = 'application/json') => {
   const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify({ tool, args }) })
   return { status: r.status, body: await r.json().catch(() => ({})) }

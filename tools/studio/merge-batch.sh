@@ -4,7 +4,7 @@
 # <name> names the gate: the build goes to work/<name>, the log to work/logs/<name>.log.
 # Run it in the main checkout, on main, with a clean tree. It merges each branch (--no-ff) into
 # studio-v2-batch-<name>, runs
-#   LOCK_EXCLUSIVE=1 LOCK_NAME=studio-loops bash tools/test/queued.sh bash tools/test/suite.sh <name>
+#   bash tools/test/suite.sh <name>   (each browser test queues for a test slot by itself)
 # and on green fast-forwards main to the batch branch and deletes that branch. On red, main is where it was
 # and the batch branch stays: fix on it, then run this again with the name alone.
 # A conflict stops the batch before the gate. Merge studio-v2-batch-<name> into the round's branch in its own
@@ -51,7 +51,7 @@ for branch in "$@"; do
   fi
 done
 
-LOCK_EXCLUSIVE=1 LOCK_NAME=studio-loops bash tools/test/queued.sh bash tools/test/suite.sh "$NAME"
+bash tools/test/suite.sh "$NAME"
 RC=$?
 if [ $RC != 0 ] && [ ! -f tools/blender/out/qingxiao-anim.glb ]; then
   FAILED="$(sed -n '/^=== FAILED:/,$p' "$LOG" | sed 1d | sed 's/^  //')"
