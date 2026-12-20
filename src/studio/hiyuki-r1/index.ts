@@ -85,7 +85,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   const entries = data.map(({ id, clip, trace, hits }) => {
     const { label, beats } = catalog[id];
     const info: Clip = {
-      name: clip.name, group: "Kiếm · R1", label, fps: 60, dur: clip.duration, tools,
+      name: clip.name, group: "Tuyết Mai · Kiếm · R1", label, fps: 60, dur: clip.duration, tools,
       hits: hits.map(f => f / 60), phases: beats.map(([f, text]) => [f / 60, text]),
     };
     const root = new T.Group();
