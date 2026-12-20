@@ -2,8 +2,9 @@
 // before any model loads, on every page (the Studio and the ?qa test page). #mute sits in the top bar outside #hud
 // (index.html), so nothing fading the fight's HUD hides it. M and the Studio's audio.mute command press it.
 import { combatAudio, mute, muted, playSlot, unlock } from "../sound";
-
-const $ = (id: string) => document.getElementById(id)!;
+// Studio v3 B3: the Audio Mix and "Giảm chớp" are built in code (legacy-game-arena/hud/page.ts) and may be out of the
+// page here; `$` and byId() find them.
+import { $, byId } from "./dom";
 const DISPLAY_KEY = "vesper_display_v1";
 
 /** The speaker glyph on #mute: crossed out when muted. */
@@ -32,7 +33,7 @@ export function audioUi(): AudioUi {
   try {
     Object.assign(display, JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "{}"));
   } catch {}
-  const reduceBox = document.getElementById("reduceFlash") as HTMLInputElement | null;
+  const reduceBox = byId("reduceFlash") as HTMLInputElement | null;
   if (reduceBox) {
     reduceBox.checked = display.reduceFlash;
     reduceBox.onchange = () => {

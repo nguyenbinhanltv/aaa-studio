@@ -13,6 +13,8 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { SPARK, EMBER, type havoc } from "./havoc";
 import { Spring, Recoil } from "./motion";
 import { playSlot } from "./sound";
+// Studio v3 B3: the boss buttons and the nameplate may be out of the page (legacy-game-arena/hud/page.ts).
+import { byId } from "./core/dom";
 
 type Vfx = ReturnType<typeof havoc>;
 const V = T.Vector3,
@@ -625,10 +627,10 @@ export async function foxBoss(
     selected = kind;
     root.visible = kind === "fox";
     setDroneVisible(kind !== "fox");
-    for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
+    for (const el of byId("bossPick")?.querySelectorAll<HTMLElement>("[data-boss]") ?? [])
       el.classList.toggle("on", el.dataset.boss === kind);
     // Nameplate.
-    const plate = document.querySelector("#target");
+    const plate = byId("target");
     const label = kind === "fox" ? FOX_NAME : "Tacet Construct";
     if (plate)
       for (const n of plate.childNodes)

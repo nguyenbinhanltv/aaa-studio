@@ -3,6 +3,7 @@ import { noise } from "./world";
 import { disturb, leafTexture, petal } from "./grove";
 import { theme } from "./theme";
 import { viewSize } from "./core/view-size";
+import { $ } from "./core/dom";
 const V = T.Vector3;
 const vertexShader =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
@@ -196,7 +197,7 @@ export function effects(scene: T.Scene, hilt: T.Object3D, tip: T.Object3D) {
   const nodes = Array.from({ length: 32 }, () => {
     const el = document.createElement("div");
     el.className = "number";
-    document.querySelector("#hud")!.append(el);
+    $("hud").append(el);
     return { el, p: new V(), life: 0, x: 0 };
   });
   let digit = 0;

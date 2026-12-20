@@ -199,7 +199,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   const { preview } = previews({ S, party, echo: () => echo() });
   // Boss selector (Boss: Tacet Construct / Fox Incarnate); ?boss=fox starts the bare fight (?qa) on her. On a Studio
   // page it only brings her in (src/core/items.ts): the Studio picks the boss itself, and starts on the construct.
-  for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
+  for (const el of $("bossPick").querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
       const fox = foxNow();
       if (!fox) return;
