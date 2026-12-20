@@ -42,7 +42,7 @@ const SAME = 16,
 
 async function open(url, viewport = { width: 1366, height: 768 }) {
   const page = await browser.newPage({ viewport, acceptDownloads: true })
-  page.on('pageerror', (e) => errors.push(url + ' ' + e.message))
+  page.on('pageerror', (e) => { errors.push(url + ' ' + e.message); console.log('page error stack:', url, e.stack) })
   page.on('console', (m) => { if (m.type() === 'error') errors.push(url + ' ' + m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
   page.js = []
