@@ -97,7 +97,7 @@ export interface StudioHost {
   preview(kind: string): void;
   /** Take over the game camera, and look in once a frame before the game moves (`each` returns the time to move it by).
    *  A null frame (the Phòng tập) gives the camera back to the fight; `each` keeps running. */
-  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => void) | null, each: (raw: number) => number): void;
+  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => boolean | void) | null, each: (raw: number) => number): void;
   /** Fill a gauge of the fighter's kit, as the old panel's buttons did (Studio v2 G5). */
   fill(what: "qing" | "forte" | "fly" | "intro" | "energy"): void;
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
@@ -342,7 +342,7 @@ export function mount(host: StudioHost) {
   const frame: PracticeCtx["frame"] = (dt, eye, look, v) => {
     // Only runs between cutscenes: a won fight is over, the studio is not.
     host.rematch();
-    cam.frame(replay.camera(dt), eye, look, v);
+    return cam.frame(replay.camera(dt), eye, look, v);
   };
   host.view(frame, each);
 
@@ -1790,8 +1790,8 @@ export function mount(host: StudioHost) {
       },
       speed: (s) => !!tl && [1, 0.5, 0.25].includes(s.speed!) && (tl.setSpeed(s.speed!), true),
       loop: (s) => !!tl && (tl.setLoop(!!s.loop), true),
-      // A cutscene has no "Tại chỗ".
-      still: (s) => !!tl && (sceneOf() ? !s.still : (tl.setStill(!!s.still), true)),
+      // A cutscene has no "Tại chỗ": the switch keeps its value for the next character.
+      still: (s) => !!tl && (sceneOf() ? true : (tl.setStill(!!s.still), true)),
       async fx(s) {
         const f = fxById(s.fx);
         if (!f) return false;

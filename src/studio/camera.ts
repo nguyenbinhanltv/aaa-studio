@@ -172,9 +172,10 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       zoom = s.zoom;
     },
     /** Called by the game once a frame with its camera rig. */
-    frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }) {
+    frame(dt: number, eye: T.Vector3, target: T.Vector3, view: { fov: number }): boolean {
       if (spin && !dragging) yaw += dt * 0.45;
       const f = framing(),
+        cutting = !ready,
         rate = ready ? 9 : 1e3;
       ready = true;
       cy = ease(cy, yaw, rate, dt);
@@ -207,6 +208,8 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, safe: 
       seen.eye.copy(eye);
       seen.target.copy(target);
       view.fov = 30;
+      // Studio v2 L7: a cut, for the fight to take the lens at once too (fight/studio-ctl.ts).
+      return cutting;
     },
     attach,
     detach,
