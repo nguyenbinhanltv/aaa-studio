@@ -9,6 +9,7 @@ import { combat } from "../../../../combat";
 import { cameraRig, fightView } from "../../../../core/camera-rig";
 import type { audioUi } from "../../../../core/audio-ui";
 import { $, colors, notice } from "../../../../core/dom";
+import type { ItemSlot } from "../../../../core/items";
 import { warmUp } from "../../../../core/warm";
 import { cutsceneDirector, heroLights } from "../../../../cutscene";
 import { type FightState, type Action, type Key, BUFFER, ARENA, FLOOR, fightState } from "../../../../fightstate";
@@ -58,7 +59,9 @@ export interface Stage {
   toriiStage: T.Object3D[];
   fx: ReturnType<typeof effects>;
   vfx: ReturnType<typeof havoc>;
-  fox: Awaited<ReturnType<typeof foxBoss>> | null;
+  /** Studio v2 G9c: the item slots (src/core/items.ts). Suhsin is in hers when the page's set had her, or once the Studio
+   *  loaded her in the page: everything here reads her through it, never a value kept from start-up. */
+  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>> };
   kit: Awaited<ReturnType<typeof impactKit>>;
 }
 
@@ -78,7 +81,9 @@ export interface PracticeRoom {
 }
 
 export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
-  const { query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, fox, kit } = st;
+  const { query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots, kit } = st;
+  /** Suhsin, if she is loaded (start-up or in the page). */
+  const foxNow = () => slots.fox.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
   const { hero, native, enemy, animate, rewind, snap, imprint, knock, hurt, phantom, spectre, warm, puppet, slump, hilt, tip, chest, head: headBone, stride: runPhase, blend } = cast;
   // Shared state of the fight (src/fightstate.ts): the modules split out of start() read and write it.
@@ -237,11 +242,12 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   // page it only brings her in (src/core/items.ts): the Studio picks the boss itself, and starts on the construct.
   for (const el of document.querySelectorAll<HTMLElement>("[data-boss]"))
     el.onclick = () => {
+      const fox = foxNow();
       if (!fox) return;
       fox.select(el.dataset.boss as BossKind);
       reset();
     };
-  if (fox && !studioPage && query.get("boss") === "fox") fox.select("fox");
+  if (!studioPage && query.get("boss") === "fox") foxNow()?.select("fox");
   $("test").onclick = toggleTest;
   $("reset").onclick = () => {
     reset();
@@ -446,7 +452,7 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
       wdt,
     );
     // The fox boss (when selected) performs the same fight clock as the construct.
-    fox?.update({
+    foxNow()?.update({
       dt: wdt,
       attackTime: S.attackTime,
       warning: !!warning(),
@@ -564,21 +570,21 @@ export async function practiceRoom(st: Stage): Promise<PracticeRoom> {
   }
   // The Studio's host (fight/studio-host.ts): the kit's fills and the opponent, which the old panel and ?teamQA call too,
   // and mount(), which loads the shell and hands it the StudioHost.
-  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, fox, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
+  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, withRin, S, studioCtl, rig, cut, pos, target, move, tipNow, hero, enemy, headBone, rewind, snap, jadeRig, party, slots, boss, fx, vfx, kit, gait, toriiStage, swap, reset, toggleTest, busy, cutscene, preview, begin, press, jump, tick });
   return {
     async warm() {
       // The start-up warm-up (src/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
       // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
-      const studioLights = await warmUp({ studioPage, scene, camera, device, takes, animate, warm, puppet, hilt, telegraph, party, kit, tipNow, fox, vfx, fx, boss, environment, warmup, baking, render, view });
+      const studioLights = await warmUp({ studioPage, scene, camera, device, takes, animate, warm, puppet, hilt, telegraph, party, kit, tipNow, fox: foxNow(), vfx, fx, boss, environment, warmup, baking, render, view });
       last = performance.now();
       return studioLights;
     },
     exposeQa() {
       // Rig QA (tools/rig-qa.mjs): the audit steps the game itself, at any frame
       // rate, and reads the rig after every frame. Nothing here changes play.
-      exposeQa({ scene, hero, camera, render, device, expression, jadeRig, fox, party, tick, preview, blend, fight: S, press }, tipNow);
+      exposeQa({ scene, hero, camera, render, device, expression, jadeRig, fox: foxNow(), party, tick, preview, blend, fight: S, press }, tipNow);
     },
-    exposeTeamQa: () => exposeTeamQa({ device, party, swap, fox, fill, opponent }),
+    exposeTeamQa: () => exposeTeamQa({ device, party, swap, get fox() { return foxNow(); }, fill, opponent }),
     start: () => requestAnimationFrame(loop),
     // studio-2: the studio shell, loaded on every page but ?qa.
     mount: (lights) => mountStudio(lights!),

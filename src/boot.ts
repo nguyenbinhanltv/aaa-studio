@@ -16,11 +16,13 @@ import { warmAudio } from "./sound";
 import { foxBoss } from "./foxboss";
 import { audioUi } from "./core/audio-ui";
 import { practiceRoom } from "./studio/arenas/legacy-game-arena/fight/runtime";
-import { startSet } from "./core/items";
+import { itemSlot, startSet } from "./core/items";
+import { warmObject } from "./core/warm";
 async function start() {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
   // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b: Rin and Suhsin load only when the item the
-  // page opens on needs them (src/core/items.ts); without ?item both do, as before.
+  // page opens on needs them (src/core/items.ts); without ?item both do, as before. Studio v2 G9c: the rest loads in the
+  // page when the Studio asks for it, into a slot made here.
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
   const { set } = startSet(query);
@@ -34,6 +36,33 @@ async function start() {
   const baking = warmAudio();
   const r = renderer(),
     { scene, canvas, camera, device } = r;
+  // Studio v2 G9c: Suhsin's slot, made before the cast so scene.children keeps one order whenever she loads. Her duel
+  // form joins the construct's group (it shares its place, facing and visibility), her colossal form the slot.
+  const foxSlot = itemSlot<Awaited<ReturnType<typeof foxBoss>>>(scene, "fox");
+  foxSlot.bind(
+    (group, progress) =>
+      foxBoss(scene, cast.enemy, vfx, undefined, { group, progress }).catch((e) => {
+        console.warn("Fox boss unavailable", e);
+        return null;
+      }),
+    (fox, progress) => {
+      const { enemy } = cast,
+        seen = enemy.visible;
+      return warmObject([fox.root, fox.colossal], {
+        device,
+        scene,
+        camera,
+        target: r.target,
+        // As the start-up warm-up shows her: both forms, half dissolved; the construct's group shown for the frame.
+        show(on) {
+          enemy.visible = on || seen;
+          fox.warm(on);
+        },
+        render: () => r.render(0, 0),
+        progress,
+      });
+    },
+  );
   const cast = await actors(scene, withRin),
     { hero } = cast;
   const expression = expressionClock();
@@ -44,17 +73,12 @@ async function start() {
   const toriiStage = scene.children.filter((o) => !preWorld.has(o));
   const fx = effects(scene, cast.hilt, cast.tip);
   const vfx = havoc(scene);
-  // Second boss for the debug panel's selector: Suhsin, the vermilion fox
-  // (src/foxboss.ts), when the page's item set has her. Without her the selector simply does nothing.
-  const fox = set.fox
-    ? await foxBoss(scene, cast.enemy, vfx).catch((e) => {
-        console.warn("Fox boss unavailable", e);
-        return null;
-      })
-    : null;
+  // Second boss for the debug panel's selector: Suhsin, the vermilion fox (src/foxboss.ts), when the page's item set has
+  // her; else she loads in the page when the Studio asks (fight/studio-host.ts). Without her the selector does nothing.
+  if (set.fox) await foxSlot.start();
   const kit = await impactKit(scene, r.distortion, camera);
   // The fight (fight/runtime.ts): every Studio move and the Phòng tập run on it.
-  const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, fox, kit });
+  const room = await practiceRoom({ query, studioPage, withRin, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fox: foxSlot }, kit });
   // The start-up warm-up (src/core/warm.ts) under the loading screen; it returns the Studio's fixed lights.
   const studioLights = await room.warm();
   $("loading").remove();

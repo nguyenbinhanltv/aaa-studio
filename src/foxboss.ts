@@ -520,12 +520,18 @@ export async function foxBoss(
   enemy: T.Group,
   vfx: Vfx,
   base = "/assets/boss_fox/",
+  /** Studio v2 G9c: the item slot she loads into (src/core/items.ts), and the share of her two files downloaded. */
+  slot?: { group: T.Object3D; progress?(share: number): void },
 ) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [duel, giant] = await Promise.all([
-    loader.loadAsync(base + "boss_fox.glb"),
-    loader.loadAsync(base + "boss_fox_colossal.glb"),
-  ]);
+  const got = [0, 0], size = [0, 0];
+  const file = (name: string, i: number) =>
+    loader.loadAsync(base + name, (e) => {
+      got[i] = e.loaded;
+      size[i] = e.total || size[i];
+      if (size[0] && size[1]) slot?.progress?.((got[0] + got[1]) / (size[0] + size[1]));
+    });
+  const [duel, giant] = await Promise.all([file("boss_fox.glb", 0), file("boss_fox_colossal.glb", 1)]);
   const uniforms: FoxUniforms = {
     time: { value: 0 },
     flash: { value: 0 },
@@ -566,7 +572,7 @@ export async function foxBoss(
   colossal.name = "fox_colossal";
   colossal.add(giant.scene);
   colossal.visible = false;
-  scene.add(colossal);
+  (slot?.group ?? scene).add(colossal);
   prepare(giant.scene, giantUniforms);
   let giantSkeleton: T.Skeleton | null = null;
   giant.scene.traverse((o) => {
