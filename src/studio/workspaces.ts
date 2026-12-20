@@ -7,9 +7,9 @@ import type { IconName } from "./ui/icons";
 import { fold } from "./ui/command";
 
 export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx" | "library" | "arena";
-/** What a row of the item tree is. `tool` is a workshop's row (Charakuru, dev server only), `skill` the dev-only
- *  "Skill của tôi" videos, `local` a model opened from this machine. */
-export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill" | "tool";
+/** What a row of the item tree is. `skill` the dev-only "Skill của tôi" videos, `local` a model opened from this
+ *  machine. (The workshop's old tree row, `t:charakuru`, went when W3 made it a workspace.) */
+export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill";
 /** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
  *  list, the move list, the VFX rooms, the workshop's panel (W3), the sound list (W5) and the Phòng tập's controls (W7). */
 export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx" | "practice";
@@ -61,8 +61,8 @@ export function workspaceOf(name: unknown): WorkspaceId | undefined {
 
 export const workspace = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;
 
-/** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` and `t:` the
- *  dev rows; a boss is said by the caller (src/studio/studio.ts keeps the list). */
+/** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` the dev
+ *  rows; a boss is said by the caller (src/studio/studio.ts keeps the list). */
 export function kindOf(id: string, boss: boolean): ItemKind {
   const at = id.indexOf(":");
   const prefix = at < 0 ? "" : id.slice(0, at);
@@ -70,6 +70,5 @@ export function kindOf(id: string, boss: boolean): ItemKind {
   if (prefix === "s") return "cutscene";
   if (prefix === "local") return "local";
   if (prefix === "skill") return "skill";
-  if (prefix === "t") return "tool";
   return boss ? "boss" : "character";
 }
