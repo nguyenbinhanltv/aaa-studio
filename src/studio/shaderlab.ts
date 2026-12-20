@@ -414,5 +414,16 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       draw();
       return all;
     },
+    /** Studio v2 A4: the key of the first material `pick` takes, scanning the scene first when it has not been. */
+    keyOf(pick: (m: T.ShaderMaterial) => boolean) {
+      if (!entries.length) scan();
+      return entries.find((e) => pick(e.material))?.key ?? null;
+    },
+    /** Studio v2 A4: hold exactly these values, with no history: every other uniform goes back to the game (a skill
+     *  preset applied, or its undo). False when one of them found no material or uniform. */
+    replaceHeld(values: Record<string, Value>) {
+      restore({ held: new Map(), orig: new Map() });
+      return this.holdValues(values);
+    },
   };
 }
