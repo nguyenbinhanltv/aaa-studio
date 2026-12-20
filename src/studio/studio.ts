@@ -49,6 +49,8 @@ import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { casts } from "./vfx/casts";
+import { roomBrowser } from "./vfx/browser";
+import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
@@ -438,16 +440,7 @@ export function mount(host: StudioHost) {
   const fx = sh.section(paneOf("VFX"), ["vfx"]);
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(
-    h(
-      "section",
-      { class: "sh-panel sh-empty", data: { pane: "Thư viện VFX" } },
-      h("p", null, "VFX 3D · SFX · Camera 360°"),
-      castList(),
-      button({ variant: "bare", cmd: "ws.show", args: "vfx" }, "Về Kỹ năng VFX"),
-    ),
-    ["library"],
-  );
+  sh.section(roomBrowser(), ["library"]);
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
@@ -873,7 +866,7 @@ export function mount(host: StudioHost) {
     fill: host.fill,
   };
   function runFx(f: Fx) {
-    if (casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
+    if (vfx?.api.room()) void vfx.api.close();
     const again = looped === f;
     drop();
     if (again) looped = f;
@@ -973,7 +966,7 @@ export function mount(host: StudioHost) {
       }
       fxList.append(row);
     }
-    if (!fxList.children.length)
+    if (!fxList.children.length && !avatarOn(item))
       fxList.append(h("p", { class: "st-soon" }, sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     pressed(target, dummyOn);
@@ -986,7 +979,8 @@ export function mount(host: StudioHost) {
     item: () => item.id,
     fx: () => fxOf(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => (isBoss() || apart() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length)),
+    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === KATANA_CLIP || c.fps === 60 && !!c.hits)
+      : isBoss() || apart() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length),
     run: (f) => {
       looped = null;
       fresh(f);
@@ -994,8 +988,8 @@ export function mount(host: StudioHost) {
     hold: (f, n) => replay.holdAt(() => ((looped = null), fresh(f)), n),
     holding: () => replay.remaining,
     release: () => replay.release(),
-    playClip: host.playClip,
-    seekClip: host.seek,
+    playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
+    seekClip: t => avatarOn(item) ? avatar.seek(t) : host.seek(t),
     at: () => subject.at,
     timeline: () => tl,
     device: () => perf.device,
@@ -1098,6 +1092,7 @@ export function mount(host: StudioHost) {
   // The arena to go back to: a cutscene is set in the old arena.
   let before = "studio";
   function choose(it: Item, openIai = false) {
+    if (vfx?.api.room()) void vfx.api.close();
     // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
     if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id) && !localOn(it)) {
       toast("Đang tải Rin…");
@@ -1163,6 +1158,7 @@ export function mount(host: StudioHost) {
           void o.load().then((ok) => {
             if (own() !== o) return;
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/assets.md`);
+            if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
             else tl?.pick("idle");
@@ -1288,7 +1284,7 @@ export function mount(host: StudioHost) {
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
-    if (id !== "vfx" && casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
+    if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1486,6 +1482,15 @@ export function mount(host: StudioHost) {
         };
         flip();
         history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
+      },
+    },
+    {
+      id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
+      async run(id) {
+        if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
+        setWorkspace("vfx");
+        await vfx?.api.open(id);
+        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
       },
     },
     ...casts.map((c): Command => ({

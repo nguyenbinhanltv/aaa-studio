@@ -234,7 +234,8 @@ try {
     const before = { canvases: await canvases(), programs: await v(() => window.__studio.vfx.programs()) }
     const rooms = await v(() => window.__studio.vfx.rooms())
     say('rooms', rooms.map((r) => r.id + (r.ready ? '*' : '')).join(' '))
-    assert.equal(rooms.length, 13)
+    assert.equal(rooms.length, 15)
+    assert.ok(['huyet-hoa', 'prism', 'materials'].every(id => rooms.some(r => r.id === id && r.ready)))
     await v(() => window.__studio.vfx.open('eclipse'))
     await page.waitForTimeout(500)
     assert.equal(await canvases(), before.canvases + 1, 'opening a room adds one canvas')

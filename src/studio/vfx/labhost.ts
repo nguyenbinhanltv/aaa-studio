@@ -160,6 +160,7 @@ export function labShell(host: ShellHost) {
     const room = make();
     const panel = h("div", { class: "chips vx-roompanel" });
     panel.dataset.room = id;
+    if (id !== "vendor") panel.append(button({ variant: "bare", cmd: "vfx.cast.close" }, "Đóng phòng"));
     host.panel.append(panel);
     const rate = host.rate();
     host.rate(0);

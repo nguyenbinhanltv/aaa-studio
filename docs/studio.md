@@ -34,7 +34,7 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 | **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
 | **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo |
-| **Thư viện VFX** (`library`) | Twin Casts (VFX 3D · SFX · Camera 360°) và nút về Kỹ năng VFX | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
+| **Thư viện VFX** (`library`) | 15 phòng thử, tìm kiếm và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú | Hiệu năng |
 
 - **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép cũng nhận **Tab**: phím mũi tên dịch 8 px (giữ **Shift**: 32 px), **Home** và **End** về cỡ nhỏ nhất và lớn nhất.
@@ -152,6 +152,14 @@ Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/s
 
 ## Kỹ năng VFX (workspace; chiêu ở bảng Danh mục)
 
+### HIYUKI
+
+Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu. Nhóm **Chiêu hoàn chỉnh** gồm 13 bản, kể cả các biến thể, Iai, [ba chiêu kiếm R1](hiyuki-r1.md), Lôi Trảm R3 và Thủy Trảm R2. Các nhóm còn lại chứa động tác chiến đấu và đoạn con. Cả danh sách có 105 mục. Chọn **Toàn thân** để theo máy quay của chiêu, **Góc rộng** để so quỹ đạo. Dùng thanh thời gian để tua và xem từng nhát. Các chiêu trình diễn này chưa gán sát thương hoặc phím mới trong Phòng tập.
+
+Để xem Thủy Trảm ở giây 11, mở `/?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11`. Đổi thành `/?ws=vfx&item=hiyuki&clip=Hiyuki_Lightning&t=2.65` để xem Lôi Trảm. Khi đã có GLB và bản phối WAV trong hai thư mục dựng R3 và R2, chạy `node tools/hiyuki-twin/elements-pack.mjs` để đóng gói lại chuyển động, quỹ đạo kiếm và âm thanh. Kiểm tra bằng `node tests/hiyuki-twin.mjs` và `node tests/studio-vfx-catalog.mjs`.
+
+### Chiêu trong trận
+
 - Danh sách chiêu nằm dưới cây mục. Mỗi dòng là một chiêu. Bấm để phát đúng chiêu đó bằng input của game; hồi chiêu và năng lượng được nạp sẵn. Mỗi lần bấm là chiêu đầu của một trận mới: hình nộm đứng yên, thanh choáng đầy, Thực rỗng.
 - Qingxiao có thêm **Đánh trên không 1→3** (bay rồi chuột trái ba lần, đòn thứ ba là nhát bổ xuống), **Plunge** (Space khi đang bay) và **Heaven's Reckoning** (đòn thứ năm sau chuỗi Ephemeral). Đỡ đòn và rời sân chưa có dòng: cần đòn của địch hoặc người thay vào.
 - **Huyết nhật** của Rin là bản dài, như lần R đầu trong trận; **Huyết nhật · bản ngắn** là R từ lần thứ hai trở đi.
@@ -165,7 +173,13 @@ Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `src/s
 - **Vũ khí:** nút "Trên tay…" chuyển sang nhân vật dùng vũ khí đó và phát chiêu.
 - Nút bật/tắt Bloom nằm ở lớp nổi **Cảnh**.
 
-## Thư viện VFX: 98 thẻ tham khảo (Studio v2 V4)
+## Thư viện VFX
+
+Mở `/?ws=library` và tìm theo tên phòng hoặc chủ đề. Bấm tên để mở phòng trong **Kỹ năng VFX**, sau đó chọn **Đóng phòng** để về sân. Phòng **Huyết Hoa** có 10 mẫu dùng chung bộ dựng. Chọn mẫu, bấm **Khung chính**, kéo chuột để xoay hoặc bấm **Góc gốc**. Thử bật tắt **Quầng sáng** và **Lưới sàn** để kiểm tra hình.
+
+Danh mục cũng có **Bàn phối**, **Mẫu vật liệu** (66 mẫu), **Eclipse 13s**, **Crystal Prism Slash** và **Crimson Starburst Leap**. Nút **98 hiệu ứng tham khảo** mở lưới thẻ ở bảng dưới. Các tệp tham khảo của 00GameDevs cho lưới thẻ và phòng vật liệu được phục vụ qua máy chủ dev hoặc preview.
+
+### 98 thẻ tham khảo (Studio v2 V4)
 
 - Bảng dưới của workspace **Thư viện VFX** có tab **Thư viện**: 98 hiệu ứng tham khảo của 00GameDevs (MIT, `vendor/00gamedevs/`), mỗi thẻ một ảnh nhỏ, tên tiếng Việt, tên gốc, nhóm, thời lượng và nhãn "Tham khảo". Sân và nhân vật vẫn ở phía trên trong lúc lưới mở. Lưới chỉ dựng các hàng đang thấy; mũi tên, **Home**, **End** di chuyển, **Enter** chọn.
 - Ô tìm không cần dấu ("hoa than kiem" ra Hỏa thần kiếm); mười nút nhóm lọc theo nhóm của thư viện cũ. Lưới chỉ tải một ảnh: atlas `vendor/thumbs/00gamedevs.webp` (dưới 1,5 MB, kèm `vendor/thumbs/thumbs.json`), do `node tools/studio/vfx-thumbs.mjs <build>` chụp lại khi file hiệu ứng đổi (trong `tools/test/locked.sh`).
