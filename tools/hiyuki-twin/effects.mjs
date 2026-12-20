@@ -6,7 +6,7 @@ export function field(trace,jade){
   let seed=23432
   const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
   const root=new T.Group(), updates=[], particles=[]
-  const hue=jade?V(.19,1,.29):V(1,.238,.81), white=jade?V(.85,1,.56):V(1,.81,.99)
+  const hue=jade?V(.075,1,.48):V(1,.089,.263), white=V(.913,.974,1)
   const guide=(t,i=1)=>{
     const f=clamp(t/(trace.length-1))*(trace.length-1.001), n=Math.floor(f)
     return trace[n][i].clone().lerp(trace[n+1][i],f-n)
@@ -77,14 +77,17 @@ export function field(trace,jade){
   const n=24,g=new T.PlaneGeometry(1,1,n,1)
   const trail=mesh(g,`void main(){
     float v=st.y, t=st.x;
-    float a=pow(t,2.)*smoothstep(.0,.28,v);
-    gl_FragColor=vec4((white*(.11+pow(v,8.)*.6)+hue*.26)*a*gain,1.);
+    float a=smoothstep(.0,.87,t)*smoothstep(.28,.8,v)*(1.-smoothstep(.96,1.,v));
+    float blade=exp(-abs(v-.92+.027*sin(t*4.))*53.);
+    float split=exp(-abs(v-.79+.062*cos(t*5.))*85.);
+    vec3 ink=mix(vec3(.38,.32,.81),hue,t);
+    gl_FragColor=vec4((white*(1.6*blade+.48*split)+ink*(.27+.07*sin(117.*v+t*6.)))*a*gain,1.);
   }`,{},3)
   updates.push(f=>{
     const speed=guide(f).distanceTo(guide(f-1))
     trail.visible=speed>.028
     if(!trail.visible)return
-    trail.u.gain.value=clamp(speed*2.2)
+    trail.u.gain.value=clamp(speed*2.6)
     const pos=g.attributes.position
     for(let i=0;i<=n;i++){
       const t=f-(1-i/n)*2.55, tip=guide(t), wrist=guide(t,0)

@@ -12,6 +12,7 @@ import { create as star } from "../../../tools/hiyuki-twin/constellation.mjs";
 import { lightning, water, pathFor } from "../../../tools/hiyuki-twin/elements.mjs";
 import { elements } from "./elements";
 import { fitGrip } from "../hiyuki-katana/fit";
+import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 
 const FPS = 60;
 type Part = { name: string; start: number; end: number; label: string };
@@ -106,6 +107,14 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   // A second or third take uses the same rig, clock, audio and floor. Allocate
   // its particle buffers only on the first selection of that particular look.
   const variants = new Map<number, typeof fx>();
+  // A single release per performance. The follow-through inherits the
+  // blade direction even when seeking directly into a numbered chapter.
+  const finish = data.hits[data.hits.length - 1];
+  const origin = new T.Vector3().fromArray(data.arc[finish][1]);
+  const tangent = new T.Vector3().fromArray(data.arc[finish + 1][1])
+    .sub(new T.Vector3().fromArray(data.arc[finish - 1][1]));
+  const flowers = new T.Group();
+  const release = petals(flowers);
   let current = fx;
   if (create === moon) {
     for (const version of [2, 3]) {
@@ -129,7 +138,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
       }
       current = variants.get(version)!;
     }
-    current.root.add(floor, backdrop);
+    current.root.add(floor, backdrop, flowers);
     body.add(current.root);
     combatAudio.unlock();
     if (!connected) {
@@ -140,6 +149,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   }
   function update(frame: number, rate: number) {
     current.seek(Math.min(frame, data.arc.length - 1.001), true);
+    release(origin, tangent, frame - finish, green ? 3 : 2);
     // Stop for scrubs and background tabs. Resume from the pose, never from a queued cue.
     if (!rate || document.hidden || failed || combatAudio.isMuted) {
       if (!sound.paused) sound.pause();

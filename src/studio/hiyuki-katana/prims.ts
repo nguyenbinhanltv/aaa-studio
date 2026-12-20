@@ -4,10 +4,10 @@
 import * as T from "three";
 
 export const H = 1.62; // HIYUKI's height: the layer table (work/vfx-ref/hiyuki/ue-katana-iai/layers.md) is in H
-export const ICE = new T.Color(0.55, 0.8, 1.0);
-export const GLOW = new T.Color(0.3, 0.5, 1.0);
-export const WHITE = new T.Color(1, 1, 1);
-export const GOLD = new T.Color(1.0, 0.75, 0.42);
+export const ICE = new T.Color(0x82deff);
+export const GLOW = new T.Color(0xa69ae8);
+export const WHITE = new T.Color(0xf5fcff);
+export const GOLD = new T.Color(0xffd793);
 
 export const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 export const smooth = (a: number, b: number, x: number) => {
@@ -78,8 +78,9 @@ void main(){
     float aa = min(.22, fwidth(vSide)*.42);
     float core = 1.-smoothstep(.034,.128+aa,v);
     float glint = smoothstep(.67,.96,vU);
-    vec3 edge = mix(vec3(.56,.81,1.),vec3(1.,.81,.51),glint*glint);
-    c = edge * core * 3.8 + vec3(.08,.32,1.) * exp(-v*v*12.) * .65;
+    vec3 edge = mix(uCore,vec3(1.,.089,.263),glint*glint);
+    float hairline=exp(-abs(vSide-.28+.08*sin(vU*6.28))*52.);
+    c = edge * core * 3.35 + uGlow * exp(-v*v*12.) * .52 + uCore*hairline;
   } else if (uFlow > 0.) {
     vec2 uv = vec2(vU * 13. - uFrame * .23, vSide * 3. + uFrame * .052);
     float n = mist(uv);
@@ -91,7 +92,7 @@ void main(){
   } else if (uCut > 0.) {
     float aa = min(.6, fwidth(vSide)*.4);
     float edge = 1.-smoothstep(.12,.29+aa,v);
-    c = vec3(.29,.59,1.) * edge * 2.85 +
+    c = uCore * edge * 2.5 +
         vec3(.02,.18,2.15)*exp(-22.*pow(abs(vSide+.24),2.)) +
         vec3(.19,.055,.18)*exp(-35.*pow(abs(vSide-.28),2.));
     c *= smoothstep(0.,.12,min(vU,1.-vU));

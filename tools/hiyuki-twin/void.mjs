@@ -1,7 +1,7 @@
 import {T,V,pi,tau,paint,ramp} from './brush.mjs'
 import {sample} from './curve.mjs'
 export function create(trace){
- const purple=V(.51,.012,1),edge=V(1,.29,1),ink=V(.078,.001,.143),pink=V(.96,.02,.83),grey=V(.83,.79,.9)
+ const purple=V(.42,.085,1),edge=V(.9,.78,1),ink=V(.018,.01,.07),pink=V(1,.089,.263),grey=V(.83,.79,.9)
  const fx=paint(trace,purple)
  const {root,updates,rand,sheet,scatter,burst,ripple,cut,lens,gliss,plume,pool}=fx
  const block=new T.Mesh(new T.CylinderGeometry(.302,.302,1.13,48),new T.MeshStandardMaterial({color:0x757382,roughness:.61,metalness:.13}))

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { petals } from './petals.mjs'
 const V=(...a)=>new T.Vector3(...a)
 const smooth=T.MathUtils.smoothstep
 function mesh(parent,geo,color,x,y,z,metal=.14){
@@ -52,9 +53,10 @@ function dummy(scene){
 // previous four ticks, never carrying an old stroke across an interruption.
 export function effects(scene,traces){
  const target=dummy(scene)
+ const bloom=petals(scene),swing=V(),up=V(0,0,1),dir=V()
  const steps=28,geo=new T.PlaneGeometry(1,1,steps,1)
  const mat=new T.ShaderMaterial({
-  side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false,transparent:true,
+  side:T.DoubleSide,forceSinglePass:true,depthWrite:false,transparent:true,
   uniforms:{opacity:{value:1},tint:{value:new T.Color(0x61bbff)}},
   vertexShader:'varying vec2 p; void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 p;
@@ -62,12 +64,18 @@ export function effects(scene,traces){
   uniform float opacity;
   void main(){
     float u=p.x,v=p.y;
-    float edge=exp(-abs(v-.946+.033*sin(3.14*u))*91.);
-    float fine=exp(-abs(v-.81-.05*cos(4.*u))*210.);
-    float streak=.75+.25*sin(v*147.+3.*u);
-    float width=pow(v,3.3)*(.32+.3*streak)+.12*v;
-    vec3 rgb=tint*width+vec3(.82,.96,1.)*(edge+fine*.37);
-    gl_FragColor=vec4(rgb,opacity*smoothstep(0.,.82,u)*smoothstep(.0,.055,1.-v));
+    float grain=sin(121.*v+4.*u+.73*sin(38.*v-5.*u));
+    float d=v-.925+.032*sin(3.14*u);
+    float aa=max(.009,fwidth(d)*.58);
+    float edge=1.-smoothstep(.009,.021+aa,abs(d));
+    float fine=exp(-abs(d+.108+.066*cos(4.*u))*88.);
+    float split=exp(-abs(d+.245-.055*sin(u*7.))*72.)*smoothstep(.22,.8,u);
+    float body=smoothstep(.72-.49*u+.046*grain,.94,v);
+    vec3 frost=mix(vec3(.38,.32,.81),tint,smoothstep(.06,.78,u));
+    vec3 rgb=mix(vec3(.007,.01,.028),frost,.74*body+.07*grain);
+    rgb+=vec3(.91,.973,1.)*(2.35*edge+fine+.83*split);
+    float a=smoothstep(0.,.48,u)*(1.-smoothstep(.969,1.,v));
+    gl_FragColor=vec4(rgb,clamp(opacity*a*(body*.66+edge+fine+split),0.,1.));
   }`
  })
  const ribbon=new T.Mesh(geo,mat);ribbon.frustumCulled=false;scene.add(ribbon)
@@ -105,23 +113,29 @@ export function effects(scene,traces){
     }
     pos.needsUpdate=true
     mat.uniforms.opacity.value=1.5*smooth(f,start,start+1.5)*(1-smooth(f,stop,stop+4))
-    mat.uniforms.tint.value.setHex(['A3','S2','H1'].includes(id)?0xd8a3ff:0x52bdff)
+    mat.uniforms.tint.value.setHex(['A3','S2','H1','J2'].includes(id)?0xff548c:0x82deff)
     light.intensity=mat.uniforms.opacity.value*.36
   }
+  const finish=on&&event?.kind==='hit'&&['A3','S2','H1','J2','C1'].includes(id)
+  if(finish)swing.fromArray(traces[id][part.hit+1].tip).sub(dir.fromArray(traces[id][part.hit-1].tip))
+  bloom(event?.point,swing,finish?t:-1,id==='H1'?1.4:1)
   if(sparks.visible){
-    const block=event.kind!=='hit'
+    const parry=event.kind==='parry',block=event.kind==='block'
     ring.position.copy(event.point);if(camera)ring.quaternion.copy(camera.quaternion)
-    ring.scale.setScalar(.032+.24*(1-Math.exp(-t*.33)))
+    const r=.032+.24*(1-Math.exp(-t*.33))
+    ring.scale.set(r*(parry?1.45:1),r*(block?.34:parry?1:.14),r)
+    ring.material.color.setHex(parry?0xffd793:block?0xffb36e:0xf5fcff)
     ring.material.opacity=1-smooth(t,0,6)
-    sparks.material.color.setHex(block?0xffb15c:0xa7edff)
+    sparks.material.color.setHex(block||parry?0xffd793:0x82deff)
     sparks.material.opacity=1-smooth(t,1,13)
     for(let i=0;i<sparks.count;i++){
-      const a=i*2.39996,v=V(Math.cos(a),Math.sin(a),Math.sin(i*31)*.75)
+      const a=parry?(i%4+.5)*Math.PI/2+.09*Math.sin(i):block?.97+.9*Math.sin(i*7):i*2.39996
+      const v=dir.set(Math.cos(a),Math.sin(a),Math.sin(i*31)*.56)
       const u=.07*(1-Math.exp(-t*.17))*(1+i%7)
       obj.position.copy(event.point).addScaledVector(v,u)
       obj.position.y-=.00105*t*t
       obj.scale.set(.006,.006,(.06+.017*(i%5))*(1-t/13))
-      obj.quaternion.setFromUnitVectors(V(0,0,1),v.normalize())
+      obj.quaternion.setFromUnitVectors(up,v.normalize())
       obj.updateMatrix();sparks.setMatrixAt(i,obj.matrix)
     }
     sparks.instanceMatrix.needsUpdate=true

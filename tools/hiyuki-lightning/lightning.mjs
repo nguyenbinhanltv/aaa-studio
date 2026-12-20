@@ -15,7 +15,7 @@ void main(){
  float u=v.x;
  float head=smoothstep(-2.7,1.1,age)*.78 + .38*smoothstep(.5,16.,age);
  float pulse=exp(-abs(age-1.4)*.42);
- float lifetime=(.39+1.28*pulse)*(1.-smoothstep(10.,23.+fin*7.,age));
+ float lifetime=(.39+1.28*pulse)*(1.-smoothstep(7.,17.+fin*12.,age));
  float span=smoothstep(0.,.38,u)*(1.-smoothstep(.73,1.,u));
  float lead=1.-smoothstep(head-.13,head,u);
  float trail=smoothstep(-.04,.18,u)*lead*lifetime;
@@ -32,9 +32,10 @@ void main(){
  float rim=exp(-abs(d-.077-warp*.28)*210.)*step(.48,grain);
  float haze=exp(-abs(d)*7.)*.37;
  vec3 base=mix(vec3(.024,.215,1.),vec3(.61,.48,1.),fin);
- vec3 bright=mix(vec3(.18,.66,1.),vec3(.89,.8,1.),fin);
+ vec3 bright=mix(vec3(.224,.73,1.),vec3(.913,.974,1.),fin);
  float gate=smoothstep(.15,.5,grain+span*.6-(1.-lifetime)*.53);
  vec3 col=base*(brush*1.52+haze*1.48)+bright*(hot+rim*.84+brush*.26)+vec3(.7,.85,1.)*pow(max(0.,grain),5.)*body;
+ col+=vec3(1.,.089,.263)*rim*fin*1.8;
  gl_FragColor=vec4(col*trail*gate*(.86+fin*.1),1.);
 }`
 function add(uniforms, frag) {
