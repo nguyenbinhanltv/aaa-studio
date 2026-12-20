@@ -54,20 +54,54 @@ Liên kết cũ vẫn mở đúng chỗ: `ws=` nhận id, tên hiển thị ("Th
 
 ## Phím tắt
 
-Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó.
+Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó. Thẻ hướng dẫn (**?**) và bảng dưới đây đều sinh từ bảng lệnh (Studio v3 F2): thẻ dựng lại mỗi lần mở, bảng được ghi bằng `node tools/studio/keys-doc.mjs <build> --write` và `node tests/studio-ui.mjs <build> keyboard` báo khi hai nơi lệch nhau. Đổi phím thì sửa lệnh, rồi ghi lại bảng.
 
-- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **Esc** đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh, bảng Danh mục khi nó nổi), cái mở sau đóng trước; không đóng bảng gắn cố định nào; không còn gì thì trả tiêu điểm về khung hình · **Alt+1** tới **Alt+7** đổi workspace · **F6**, **Shift+F6** sang vùng kế, vùng trước · **Ctrl+\** ẩn hoặc hiện mọi bảng (ba phím này chạy cả lúc đang gõ chữ).
-- **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip hay chiêu) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **Ctrl+← Ctrl+→** mốc trước, mốc sau (trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú; theo thứ tự thời gian) · **PageUp PageDown** clip trước, clip sau. Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
-- **Hoàn tác, làm lại** (Studio v2 L6): **Ctrl+Z** hoàn tác, **Ctrl+Shift+Z** hoặc **Ctrl+Y** làm lại, ở mọi chỗ trừ lúc đang gõ chữ (trong ô chữ, Ctrl+Z là của ô đó). Hai nút mũi tên ở thanh trên làm việc tương tự và ghi tên việc sẽ hoàn tác. Xem phần **Hoàn tác và làm lại** dưới đây.
-- **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** vẫn tắt tiếng ngay cả khi tiêu điểm ở cây.
-- **Trong danh sách clip và danh sách chiêu:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn. **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
-- **1 2 3** đổi sân thử trong workspace Phòng tập: Sân chung, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy ở workspace khác, lúc đang gõ chữ và khi Phòng tập đang giữ điều khiển). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây).
-- **Ctrl+K** (Studio v2 L7, chạy cả lúc đang gõ chữ; hoặc nút ⌘ ở thanh trên) mở **bảng lệnh**: mọi lệnh của Studio trong một danh sách. Gõ để lọc, không cần dấu ("do tat" ra **Đo tất cả**); **↑ ↓** chọn, **Enter** chạy, **Esc** đóng và trả tiêu điểm về chỗ cũ. Lệnh vừa chạy từ bảng lệnh nằm đầu, ở nhóm **Vừa dùng**. Mỗi dòng ghi phím tắt của lệnh; lệnh đang khóa vẫn hiện, mờ đi, kèm lý do ("Khóa: chưa có gì để hoàn tác"). Lệnh cần chọn một thứ có một dòng cho mỗi lựa chọn (**Góc máy: Chân dung**, **Phát chiêu: Severing Note (E)**, **Mở workspace…: Workspace Kỹ năng VFX**); lệnh chỉ dùng được từ nút của nó trong bảng (một ghi chú, một ảnh So sánh) ghi như vậy. Mã: `src/studio/ui/palette.ts`; từ console `__studio.palette.open()`, `__studio.palette.find("do tat")`.
+- **Phạm vi:** "mọi chỗ trừ lúc gõ chữ" là khi tiêu điểm không ở ô chữ; "trên khung hình và thanh phát" là khi tiêu điểm ở khung hình, ở thanh phát, hoặc không có nút nào đang được chọn (bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó); "trong cây, danh sách, hàng tab" là khi tiêu điểm ở đó. **Esc** đóng cái mở sau cùng (ghi chú, hướng dẫn, lớp nổi Cảnh, Âm thanh, bảng Danh mục khi nó nổi), không đóng bảng gắn cố định nào; không còn gì thì trả tiêu điểm về khung hình. Trong ô chữ, **Ctrl+Z** là của ô đó.
+- **Tắt phím tắt một ký tự** (công tắc đầu thẻ hướng dẫn, lệnh `keys.single`, WCAG 2.1.4): tắt thì các phím chỉ một chữ, số hay ký hiệu không kèm Ctrl hay Alt (R, N, M, ?, H, P, 1 2 3, [ ] , .) không làm gì; phím có Ctrl, Alt, F6, Esc, mũi tên, Space và bảng lệnh vẫn chạy. Lưu trong trình duyệt (`localStorage`, khóa `vesper_studio_keys_v1`).
+
+<!-- keys:start -->
+| Phím | Làm gì | Nhóm |
+|---|---|---|
+| R | Phát lại clip hoặc chiêu đang chọn | Phát |
+| Space | Dừng hoặc chạy tiếp (trên khung hình và thanh phát) | Dòng thời gian |
+| ← | Lùi 1 frame (trên khung hình và thanh phát) | Dòng thời gian |
+| → | Tới 1 frame (trên khung hình và thanh phát) | Dòng thời gian |
+| [ hoặc , | Lùi 10 frame (trên khung hình và thanh phát) | Dòng thời gian |
+| ] hoặc . | Tới 10 frame (trên khung hình và thanh phát) | Dòng thời gian |
+| Home | Frame đầu (trên khung hình và thanh phát) | Dòng thời gian |
+| End | Frame cuối (trên khung hình và thanh phát) | Dòng thời gian |
+| PageUp | Clip trước (trên khung hình và thanh phát) | Dòng thời gian |
+| PageDown | Clip sau (trên khung hình và thanh phát) | Dòng thời gian |
+| Ctrl+→ | Mốc sau (trên khung hình và thanh phát) | Dòng thời gian |
+| Ctrl+← | Mốc trước (trên khung hình và thanh phát) | Dòng thời gian |
+| N | Ghi chú tại khung hình này | Ghi chú |
+| Ctrl+Enter | Lưu ghi chú (mọi chỗ, cả lúc gõ chữ) | Ghi chú |
+| Ctrl+Z | Hoàn tác | Sửa |
+| Ctrl+Shift+Z hoặc Ctrl+Y | Làm lại | Sửa |
+| ↓ hoặc → | Dòng kế trong danh sách (trong cây, danh sách, hàng tab) | Điều hướng |
+| ↑ hoặc ← | Dòng trước trong danh sách (trong cây, danh sách, hàng tab) | Điều hướng |
+| Esc | Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| Alt+1 … Alt+7 | Workspace: Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| Ctrl+\ | Ẩn hoặc hiện mọi bảng (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| F6 | Sang vùng kế (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| Shift+F6 | Về vùng trước (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| M | Tắt hoặc bật tiếng (mọi chỗ trừ lúc gõ chữ; cả trong Phòng tập) | Âm thanh |
+| 1 … 3 | Sân: Sân chung, Sân thủy mặc, Đấu trường cũ | Sân |
+| P | Chụp khung hình thành PNG | Kiểm thử |
+| Esc | Thoát điều khiển (khi Phòng tập giữ điều khiển) | Phòng tập |
+| ? hoặc H | Mở hoặc đóng hướng dẫn | Trợ giúp |
+| Ctrl+K | Bảng lệnh: tìm và chạy mọi lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
+<!-- keys:end -->
+
+- **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**; phím của chính cây, không phải lệnh): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** vẫn tắt tiếng ngay cả khi tiêu điểm ở cây.
+- **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
+- **1 2 3** chỉ chạy ở workspace Phòng tập (không chạy ở workspace khác, lúc đang gõ chữ và khi Phòng tập đang giữ điều khiển). Nhân vật chọn trong cây mục; không còn phím số. **P**: xem **Kiểm thử** dưới đây.
+- **Bảng lệnh** (**Ctrl+K**, Studio v2 L7, chạy cả lúc đang gõ chữ; hoặc nút ⌘ ở thanh trên): mọi lệnh của Studio trong một danh sách. Gõ để lọc, không cần dấu: mọi chữ gõ vào phải có trong tên, mô tả hoặc nhóm của dòng, và các dòng giữ thứ tự nhóm, không xếp hạng ("do tat ca tung chieu" ra đúng **Đo tất cả**; "do tat" ra cả **Quét tất cả** của Chuyển động); **↑ ↓** chọn, **Enter** chạy, **Esc** đóng và trả tiêu điểm về chỗ cũ. Lệnh vừa chạy từ bảng lệnh nằm đầu, ở nhóm **Vừa dùng**. Mỗi dòng ghi phím tắt của lệnh; lệnh đang khóa vẫn hiện, mờ đi, kèm lý do ("Khóa: chưa có gì để hoàn tác"). Lệnh cần chọn một thứ có một dòng cho mỗi lựa chọn (**Góc máy: Chân dung**, **Phát chiêu: Severing Note (E)**, **Mở workspace…: Workspace Kỹ năng VFX**, **Chọn mục: Qingxiao (Kiếm khách)**, và khi một việc dài đang chạy **Dừng việc đang chạy: Đo tất cả**, Studio v3 F2); lệnh chỉ dùng được từ nút của nó trong bảng (một ghi chú, một ảnh So sánh) ghi như vậy. Mã: `src/studio/ui/palette.ts`; từ console `__studio.palette.open()`, `__studio.palette.find("do tat")`.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc** và **M** vẫn là của Studio. Phím **C** (bảng màu) không còn: từ R0 Qingxiao luôn giữ bảng màu của mình (Studio v3 W7).
 
 ### Lệnh từ console (`__studio` bản 3)
 
-- `__studio.version` là `"3.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`, trừ `safe`: bản 3 (Studio v3 F2) bỏ nó, khung viewport là `__studio.ui.viewport()`. Cách bỏ một thành viên: giữ bí danh một vòng, rồi tăng phiên bản chính và sửa file hợp đồng cùng commit.
+- `__studio.version` là `"3.0.0"`. Mọi thành viên bản 1 (`choose`, `fx`, `tl`, `notes`, `state`…) giữ nguyên, danh sách khóa ở `tests/contracts/studio-api-v1.json`, trừ `safe`: bản 3 (Studio v3 F2) bỏ nó, khung viewport là `__studio.ui.viewport()`. Cách bỏ một thành viên: giữ bí danh một vòng, rồi tăng phiên bản chính và sửa file hợp đồng cùng commit. Mọi móc `data-*` và thành viên mà test và agent dùng, cùng các bước này, ở [studio-hooks.md](studio-hooks.md); agent làm giao diện Studio đọc skill [studio-ui](../.agents/skills/studio-ui/SKILL.md).
 - `__studio.commands.list()` liệt kê mọi lệnh (id, tên, nhóm, phím, phạm vi); `__studio.commands.run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút trong Studio mang `data-cmd` là id lệnh của nó.
 - `__studio.ui.list()` cho id của workspace (`ws:vfx`), tab ở bảng Thuộc tính (`tab:Ghi chú`), tab ở bảng dưới (`dock:Hiệu năng`), bảng và lớp nổi (`panel:inspector`, `panel:scene`); `__studio.ui.show(id)`, `__studio.ui.toggle(id)`. Tên trần cũng được (`show("Rig")`, `show("Phòng tập")`, `show("VFX")`). `list()` cho mọi workspace và mọi tab đang có, theo thứ tự của rail và hàng tab. Id của các ngăn cũ (`tab:Lab`, `tab:Cảnh`, `dock:Rig`…) đã bỏ ở Studio v3 F2: dùng `panel:dock`, `panel:scene`, `tab:Rig`.
 - `__studio.ui.viewport()` là khung canvas, tức ô viewport (từ L9; trước đó lùi vào 12 px), một `DOMRect`. Các biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó; canvas và HUD trận đấu xếp theo chúng.

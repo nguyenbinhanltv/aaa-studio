@@ -69,7 +69,7 @@ import { studioShell, type PanelId } from "./ui/shell";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
-import { startTask, type Task } from "./ui/tasks";
+import { startTask, taskInfo, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
@@ -1994,6 +1994,10 @@ export function mount(host: StudioHost) {
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
   offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
   offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
+  // Studio v3 F2: the two commands the keyboard could not reach from Ctrl+K, choosing an item and stopping a long job
+  // ("Đo tất cả"), with a row per choice.
+  offer("item.choose", () => ITEMS.map((i) => ({ args: i.id, label: i.sub ? `${i.name} (${i.sub})` : i.name })));
+  offer("task.cancel", () => taskInfo().map((t) => ({ args: t.id, label: t.label })));
   const uiChoices = () => [
     ...WORKSPACES.map((w) => ({ args: "ws:" + w.id, label: "Workspace " + w.label })),
     ...(["inspector", "dock"] as const).flatMap((p) => [...sh.tabs[p].list.querySelectorAll<HTMLElement>("[data-ui]")].map((t) => ({ args: t.dataset.ui!, label: `Tab ${t.dataset.ui!.slice(p === "inspector" ? 4 : 5)}` }))),
