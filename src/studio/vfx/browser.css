@@ -1,0 +1,37 @@
+#studio .sh-panel.sh-empty.vx-browser {
+  padding: 10px;
+  gap: 8px;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  overflow-y: auto;
+}
+#studio .vx-browser strong { color: var(--foreground); }
+#studio .vx-browser .vx-directory { flex: 1; min-height: 80px; overflow-y: auto; }
+#studio .sh-panel.vx-browser .vx-room {
+  width: 100%;
+  border: none;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px;
+  color: var(--foreground);
+}
+#studio .vx-browser .vx-room[hidden] { display: none; }
+#studio .vx-browser .vx-room small { flex: none; color: var(--muted-foreground); }
+#studio .vx-browser .vx-room:hover { background: var(--st-surface-3); }
+#studio .vx-swords { padding-block: 4px; }
+#studio .vx-swords[hidden],
+#studio .vx-panel:has(.vx-roompanel) .vx-swords,
+#studio .vx-takes :is(button, details)[hidden] { display: none; }
+#studio .vx-swords input { width: 100%; }
+#studio .vx-takes details { margin-top: 6px; }
+#studio .vx-takes button.vx-take {
+  padding: 4px 6px;
+  justify-content: space-between;
+  font-size: var(--st-text-xs);
+}
+#studio .vx-take small { flex: none; color: var(--muted-foreground); }
+#studio .vx-take[aria-current] {
+  background: var(--st-surface-3);
+  box-shadow: inset 2px 0 0 var(--primary);
+}

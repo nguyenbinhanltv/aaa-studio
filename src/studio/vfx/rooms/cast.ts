@@ -1,7 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { combatAudio, context } from "../../../sound";
-import { button } from "../../ui/button";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
 import type { casts } from "../casts";
@@ -104,7 +103,6 @@ export function castRoom({ id, title, duration }: typeof casts[number]): LabHost
       audible = initial?.audible ?? true;
       ctx.toggle("room.cast.sfx", "SFX", audible, on => { audible = on; if (!on) audio.stop(); });
       ctx.command("room.cast.reset", "Góc gốc", reset);
-      ctx.panel.append(button({ variant: "bare", cmd: "vfx.cast.close" }, "Đóng"));
       ctx.panel.append(Object.assign(document.createElement("div"), {className: "vx-note", textContent:
         duration + " giây · " + fps + " fps · Kéo xoay 360° · Cuộn để thu phóng"}));
       beats.forEach((f, i) => ctx.command("room.cast.beat", names[i], () => ctx.seek(f)));
