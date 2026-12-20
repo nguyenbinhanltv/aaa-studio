@@ -36,10 +36,10 @@ const LENS = 0.536;
 const ease = (from: number, to: number, rate: number, dt: number) =>
   to + (from - to) * exp(-rate * dt);
 
-/** `view`: the canvas's size (src/core/view-size.ts). `fit`: the part of it, centred, the subject is framed in (the
- *  16:9 frame while fixed steps run, src/studio/replay.ts), or null for all of it. Studio v2 L9: the canvas is the
- *  viewport cell, so the subject is framed in the middle of the picture and the rig no longer slides sideways. */
-export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size, fit: () => Size | null) {
+/** `view`: the picture's size (src/core/view-size.ts: the canvas's, or the fixed 16:9 frame while fixed steps run).
+ *  Studio v2 L9: the canvas is the viewport cell, so the subject is framed in the middle of the picture and the rig no
+ *  longer slides sideways. */
+export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: () => Size) {
   let shot: Shot = "full",
     // Orbit around the subject, relative to the way it faces.
     yaw = 0.35,
@@ -56,13 +56,11 @@ export function studioCamera(canvas: HTMLCanvasElement, subject: Subject, view: 
   const look = new T.Vector3(),
     seen = { eye: new T.Vector3(), target: new T.Vector3() };
 
-  /** Distance and look height of the current shot, before zoom: the subject fills the canvas, or the part `fit` gives. */
+  /** Distance and look height of the current shot, before zoom: the subject fills the picture. */
   function framing() {
     const v = view(),
-      f = fit() ?? v,
-      H = max(1, v.height),
-      tall = max(0.3, f.height / H),
-      wide = max(0.3, f.width / H),
+      tall = 1,
+      wide = max(0.3, v.width / max(1, v.height)),
       head = subject.head();
     if (shot === "portrait") return { d: subject.near(), h: head - 0.02 };
     const b = subject.box(),

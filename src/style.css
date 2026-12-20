@@ -23,8 +23,10 @@ canvas {
   touch-action: none;
 }
 /* Studio v2 L9: the picture is the Studio's viewport cell (--vp-*, written by src/studio/ui/shell.ts), not the whole
-   window under the panels; on a page without the shell (?qa) the variables are unset and it fills the window. */
+   window under the panels; on a page without the shell (?qa) the variables are unset and it fills the window. While
+   fixed steps run the picture is drawn at a fixed 16:9 size (src/studio/replay.ts) and shown whole in the cell. */
 #field {
+  object-fit: contain;
   inset: auto;
   left: var(--vp-left, 0px);
   top: var(--vp-top, 0px);

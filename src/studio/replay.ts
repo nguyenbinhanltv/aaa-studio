@@ -5,11 +5,15 @@
 // not start from the same value each run.
 // Plan: STUDIO_PLAN.md, loop 7.
 // Studio v2 L7: the 16:9 frame. A picture is the largest 16:9 box in the middle of the canvas, not the whole canvas
-// squeezed to 320x180, and while fixed steps run (or hold) the studio camera frames its subject in that box
-// (`box()`): a baseline saved with the inspector open compares with the inspector folded. Studio v2 L9: the canvas is
-// the viewport cell, so the frame is the largest 16:9 box in the cell.
+// squeezed to 320x180: a baseline saved with the inspector open compares with the inspector folded. Studio v2 L9: the
+// canvas is the viewport cell, whose size and shape follow the panels, so while fixed steps run (or hold) the picture
+// is drawn at one 16:9 size, FRAME, whatever the cell (src/core/view-size.ts fixFrame), and shown whole in the cell;
+// the studio camera frames its subject in it. A baseline saved at 1366x768 compares at 1920x1080 or with the panels
+// moved.
 // `REV` is that frame's version, kept with every baseline (src/studio/compare.ts): a baseline of another version is
 // shown as old and not compared. `scout()` steps a move to its end without pictures, so its own frames can be chosen.
+import { fixFrame } from "../core/view-size";
+
 const STEP = 1 / 60;
 // The camera's time a frame while a run is held: its exponential ease is then at rest within a frame or two.
 const HOLD = 1;
@@ -42,6 +46,8 @@ async function seededRun<R>(seed: number, run: () => Promise<R>): Promise<R> {
 }
 const W = 320,
   H = 180;
+/** The size (device px) the picture is drawn at while fixed steps run or hold (Studio v2 L9). */
+const FRAME = { width: 1280, height: 720 };
 /** The version of the frame pictures are taken in. 1: the whole canvas at 320x180; 2 (L7): the 16:9 frame. */
 export const REV = 2;
 /** The largest 16:9 box in the middle of a rectangle. */
@@ -77,6 +83,8 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   let looking: ((n: number) => boolean) | null = null;
   // Studio v2 A4: the seed of the next runs.
   let seed = SEED;
+  // The picture is drawn at FRAME (Studio v2 L9).
+  let framed = false;
   const small = document.createElement("canvas");
   small.width = W;
   small.height = H;
@@ -85,6 +93,7 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
   /** Called once a frame before the game moves, with the real time; returns the time to move by. */
   function step(raw: number) {
     stepping = left !== null && left > 0;
+    if (framed !== (left !== null)) fixFrame((framed = left !== null) ? FRAME : null);
     if (left === null) return raw;
     // The game has moved `taken` steps: a scout looks before the next one.
     if (looking && left > 0 && !looking(taken)) left = 1;
@@ -195,14 +204,6 @@ export function studioReplay(canvas: HTMLCanvasElement | (() => HTMLCanvasElemen
     /** Held after fixed steps: the steps taken since the move started; null otherwise. */
     get heldAt() {
       return left === 0 ? taken : null;
-    },
-    /** While fixed steps run or hold: the size of the canvas's 16:9 frame (CSS px; it lies in the canvas's middle),
-     *  for the studio camera to frame its subject in; null in real time. */
-    box() {
-      if (left === null) return null;
-      const r = source().getBoundingClientRect(),
-        f = frame169(r.width, r.height);
-      return { width: f.w, height: f.h };
     },
     /** Real time again after holdAt. */
     release() {

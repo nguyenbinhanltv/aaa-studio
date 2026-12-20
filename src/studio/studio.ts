@@ -65,7 +65,7 @@ import { history } from "./ui/history";
 import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
-import { viewSize } from "../core/view-size"; // Studio v2 L9: the canvas is the viewport cell
+import { fixedFrame, viewSize } from "../core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -283,8 +283,8 @@ export function mount(host: StudioHost) {
   // Studio v2 L9: the canvas's box in window px, which is the shell's viewport cell (written by the shell below); the
   // reference video and the rooms are placed in it, and it is __studio.safe until L8 removes that name.
   const safe = { left: 0, top: 0, right: viewSize().width, bottom: viewSize().height };
-  // The subject fills the canvas; L7: while fixed steps run or hold, the canvas's 16:9 frame (src/studio/replay.ts).
-  const cam = studioCamera(host.canvas, subject, viewSize, () => replay.box()),
+  // The subject fills the picture: the canvas, or while fixed steps run or hold the fixed 16:9 frame (src/studio/replay.ts).
+  const cam = studioCamera(host.canvas, subject, () => fixedFrame() ?? viewSize()),
     stage = studioStage(host.scene, host.arena, host.lights);
   // Set up below, once the shell exists.
   let tl: ReturnType<typeof timeline> | null = null;
