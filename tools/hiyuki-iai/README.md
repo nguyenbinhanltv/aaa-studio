@@ -113,4 +113,22 @@ node tests/hiyuki-performance.mjs
 node tests/hiyuki-kohaku.mjs
 ```
 
+### Allure lines
+
+Six more lines form the Studio group **Quyến rũ**: the V2 faces (`allure-face.mjs`), the V3 body and the picked あまあま takes over the end of the idle loop (plan: `docs/hiyuki-allure-plan.md`). The bake replaces only the `allure_*` entries; `performance-bake.mjs` keeps them.
+
+```powershell
+node tools/hiyuki-iai/allure-shots.mjs
+node tools/hiyuki-iai/capture.mjs work/hiyuki-allure/face-v2/stills.json work/hiyuki-allure/face-v2/C
+node tools/hiyuki-iai/capture.mjs work/hiyuki-allure/face-v2/lines.json work/hiyuki-allure/face-v2/C
+node tools/hiyuki-iai/allure-export.mjs
+node tools/hiyuki-iai/allure-bake.mjs
+node tools/hiyuki-iai/allure-audit.mjs
+node tools/hiyuki-iai/allure-reel.mjs job
+node tools/hiyuki-iai/capture.mjs work/hiyuki-allure/body-v3/reel.json work/hiyuki-allure/body-v3/C
+node tools/hiyuki-iai/allure-reel.mjs export
+```
+
+The body (V3, `allure-body.mjs`) layers over the end of the idle loop and settles before the last frame; the bake asserts it. The audit reports foot slide, the jump test on hair, cape and ribbon tips, the right hand's nearest approach to head and chest, and the gap to idle's first frame.
+
 The first test exercises seek, root travel, anchors, voice timing, missing channels, mute and pause on the stand. The second uses the full Studio and checks the Iai timing plus the new timeline entries. Both close their local server and muted headless browser. The original P2.4 and P2.5 exporters remain usable independently.

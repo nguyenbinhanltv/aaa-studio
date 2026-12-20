@@ -1,8 +1,8 @@
 // Studio v2 L4: the docked shell. `#studio` is a CSS grid of solid regions, each hooked by data-ui:
 //   top (40 px) · rail (64, 48 with icons only) · browser · viewport · transport (40) · inspector · dock · status (24)
-// Phase A: the game's canvas still covers the whole window under the panels. The viewport cell is empty and lets
-// the mouse through; a ResizeObserver on it reports its box (the Studio's `safe` area and the --vp-* variables the
-// fight's HUD is laid out in, styles/shell.css). Phase B (L9) makes the canvas a region of its own.
+// Phase B (L9): the game's canvas is the viewport cell. The cell is empty and lets the mouse through to the canvas
+// under it; a ResizeObserver on it reports its box: the --vp-* variables the canvas and the fight's HUD are placed
+// by (src/style.css, styles/shell.css), the picture's size for the renderer (src/core/view-size.ts) and the caller.
 // Sizes follow the window (plan section 6, "Theo cỡ màn hình"); the browser, the inspector and the dock are sized
 // by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
 // vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the dock gives way first, then the
@@ -17,6 +17,7 @@ import { tabs } from "./tabs";
 import { splitter } from "./splitter";
 import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
+import { provideViewSize, windowSize } from "../../core/view-size";
 
 export type WorkspaceId = "character" | "animation" | "vfx" | "library" | "arena";
 /** The workspaces, in the rail's order (Alt+1 .. Alt+5). */
@@ -204,17 +205,17 @@ export function studioShell(o: {
     // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
     bare = false,
     captured = false;
-  const fallback = () => ({
-    browser: innerWidth >= 1800 ? 280 : 232,
-    inspector: innerWidth >= 3440 ? 400 : innerWidth >= 1800 ? 360 : innerWidth < 1280 ? 280 : 304,
-    dock: innerHeight >= 1000 ? 260 : 200,
+  const fallback = ({ width: W, height: H } = windowSize()) => ({
+    browser: W >= 1800 ? 280 : 232,
+    inspector: W >= 3440 ? 400 : W >= 1800 ? 360 : W < 1280 ? 280 : 304,
+    dock: H >= 1000 ? 260 : 200,
   });
   /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
-  const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? innerWidth >= 1280 : p === "dock" ? innerHeight >= 1000 : true);
-  const dockMax = () => Math.max(LIMIT.dock[0], Math.round(innerHeight * LIMIT.dock[1]));
+  const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
+  const dockMax = () => Math.max(LIMIT.dock[0], Math.round(windowSize().height * LIMIT.dock[1]));
   /** The room a panel may take with the others as they are and the viewport at its smallest. */
   const roomFor = (p: PanelId) =>
-    p === "dock" ? innerHeight - TOP - TRANSPORT - STATUS - MIN_H : innerWidth - size.rail - (p === "browser" ? size.inspector : size.browser) - MIN_W;
+    p === "dock" ? windowSize().height - TOP - TRANSPORT - STATUS - MIN_H : windowSize().width - size.rail - (p === "browser" ? size.inspector : size.browser) - MIN_W;
   const limits = (p: PanelId): [number, number] => {
     if (p === "dock") return [LIMIT.dock[0], Math.max(LIMIT.dock[0], Math.min(dockMax(), roomFor(p)))];
     const [lo, hi] = LIMIT[p];
@@ -233,8 +234,7 @@ export function studioShell(o: {
   };
 
   function layout() {
-    const W = innerWidth,
-      H = innerHeight,
+    const { width: W, height: H } = windowSize(),
       d = fallback(),
       on = (p: PanelId) => !bare && !captured && wanted(p);
     float = W < 1280;
@@ -273,8 +273,10 @@ export function studioShell(o: {
     report();
   }
 
-  // The viewport cell, in window px: the HUD's box (--vp-*) and the caller's safe area.
+  // The viewport cell, in window px: the box the canvas and the HUD are placed in (--vp-*), the picture's size (whole
+  // px, as --vp-width and --vp-height) and the caller's.
   let box = "";
+  const cell = { width: 0, height: 0 };
   function report() {
     if (!root.isConnected) return;
     const r = viewport.getBoundingClientRect();
@@ -282,6 +284,9 @@ export function studioShell(o: {
     if (key === box) return;
     box = key;
     for (const [k, v] of [["left", r.left], ["top", r.top], ["width", r.width], ["height", r.height], ["right", r.right], ["bottom", r.bottom]] as const) html.style.setProperty("--vp-" + k, Math.round(v) + "px");
+    cell.width = Math.round(r.width);
+    cell.height = Math.round(r.height);
+    provideViewSize(() => cell);
     o.viewport(r);
   }
 

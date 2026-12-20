@@ -60,3 +60,23 @@ export function fitJade(clip: T.AnimationClip) {
     q.fromArray(arm.values, 4 * i).multiply(delta).normalize().toArray(arm.values, 4 * i);
   }
 }
+
+// The free palm crosses the cutting edge at Rose f298–322 and Water
+// f278–285. Arc the left arm away before cutting chapters from the take.
+// Local axis-angle vectors in radians, no changes to the sword hand.
+export function clearBlade(clip: T.AnimationClip, move: "rose" | "water") {
+  const track = clip.tracks.find(t => t.name === "upper_armL.quaternion");
+  if (!track) return;
+  const water = move === "water";
+  const start = water ? 260 : 275, end = water ? 309 : 349;
+  const axis = water ? new T.Vector3(.04937,-.03141,.24306) : new T.Vector3(-.10313,.17597,.22);
+  const angle = axis.length();
+  axis.normalize();
+  const q = new T.Quaternion(), turn = new T.Quaternion();
+  for (let i=0; i<track.times.length; i++) {
+    const f = track.times[i] * 60;
+    if (f<=start || f>=end) continue;
+    const w = T.MathUtils.smoothstep(f,start,start+13) * (1-T.MathUtils.smoothstep(f,end-13,end));
+    q.fromArray(track.values,i*4).multiply(turn.setFromAxisAngle(axis,angle*w)).normalize().toArray(track.values,i*4);
+  }
+}

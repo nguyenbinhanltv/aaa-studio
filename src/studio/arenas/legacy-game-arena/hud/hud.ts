@@ -8,6 +8,7 @@ import { $, note } from "../../../../core/dom";
 import { cooldowns, type Key } from "../../../../fightstate";
 import type { team } from "../../../../team";
 import { h } from "../../../ui/dom";
+import { viewSize } from "../../../../core/view-size";
 import "../../../../roster.css";
 
 const svg = (path: string) =>
@@ -78,11 +79,13 @@ export function hud(t: ReturnType<typeof team>, photos: (string | null)[], swap:
       hide = v.z > 1 || (id === "lock" && !locked);
     if (el.hidden !== hide) el.hidden = hide;
     if (hide) return;
+    // Studio v2 L9: in the picture's px; #hud lies over the canvas (the viewport cell, or the window on ?qa).
+    const view = viewSize();
     const css =
       "translate(-50%,-50%) translate(" +
-      Math.round((1 + v.x) * innerWidth * 0.5) +
+      Math.round((1 + v.x) * view.width * 0.5) +
       "px," +
-      Math.max(36, Math.round((1 - v.y) * innerHeight * 0.5)) +
+      Math.max(36, Math.round((1 - v.y) * view.height * 0.5)) +
       "px)" +
       (id === "lock" ? " rotate(45deg)" : "");
     if (placed[id] !== css) el.style.transform = placed[id] = css;
@@ -256,12 +259,16 @@ export function letterbox(c: {
     } else if (revealLeft > 0 && (revealLeft -= dt) <= 0)
       $("hud").classList.remove("reveal");
     $("hud").classList.toggle("defeated", S.life <= 0);
-    // 2.39:1 letterbox: each bar takes half of what the frame has to lose.
+    // 2.39:1 letterbox: each bar takes half of what the frame has to lose. Studio v2 L9: a share of the picture's
+    // height, in px (the canvas is the viewport cell, not the window).
+    const view = viewSize();
     const barsCss =
       (
-        bars *
-        (tall() ? 7 : Math.max(4, (1 - innerWidth / innerHeight / 2.39) * 50))
-      ).toFixed(2) + "vh";
+        (bars *
+          (tall() ? 7 : Math.max(4, (1 - view.width / view.height / 2.39) * 50)) *
+          view.height) /
+        100
+      ).toFixed(2) + "px";
     if (barsCss !== barsShown)
       $("bars").style.setProperty("--bars", (barsShown = barsCss));
   };

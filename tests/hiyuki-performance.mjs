@@ -7,9 +7,13 @@ import fs from 'node:fs'
 
 const clips=JSON.parse(gunzipSync(fs.readFileSync('src/studio/hiyuki-performance/acting.json.gz')))
 const names=clips.map(({clip})=>clip.name)
-assert.equal(names.length,12)
+assert.equal(names.length,18)
 const words=Object.fromEntries(clips.filter(c=>c.cue).map(({clip,cue})=>[clip.name,cue]))
-assert.equal(Object.keys(words).length,6)
+assert.equal(Object.keys(words).length,12)
+// The six allure lines (allure-bake.mjs) form their own group and come back to idle like the others.
+const allure=clips.filter(c=>c.clip.name.startsWith('allure_'))
+assert.equal(allure.length,6)
+for(const {group,cue,loop} of allure)assert.ok(group==='Quyến rũ'&&cue&&!loop)
 // The exit of each gesture must match its next anchor. q and -q encode the same rotation.
 for(const {clip,weights} of clips){
   const end=clip.name

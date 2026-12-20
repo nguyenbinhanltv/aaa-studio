@@ -3,6 +3,7 @@
 // the pointer leaving hide it. The pointer may move onto the tip without it closing (WCAG 1.4.13). The trigger
 // gets aria-describedby while the tip shows. Text only: a tooltip never holds controls.
 import { h, layer, portal, uid } from "./dom";
+import { windowSize } from "../../core/view-size";
 
 const DELAY = 300;
 
@@ -20,7 +21,7 @@ export function tooltip(trigger: HTMLElement, text: string, side: "top" | "botto
     if (side === "bottom" || (side === "top" && y < 4)) y = r.bottom + gap;
     if (side === "left") (x = r.left - t.width - gap), (y = r.top + r.height / 2 - t.height / 2);
     if (side === "right") (x = r.right + gap), (y = r.top + r.height / 2 - t.height / 2);
-    tip.style.left = `${Math.max(4, Math.min(innerWidth - t.width - 4, x))}px`;
+    tip.style.left = `${Math.max(4, Math.min(windowSize().width - t.width - 4, x))}px`;
     tip.style.top = `${Math.max(4, y)}px`;
   };
   const show = () => {

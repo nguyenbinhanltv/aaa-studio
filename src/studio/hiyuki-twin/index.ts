@@ -12,7 +12,8 @@ import { create as star } from "../../../tools/hiyuki-twin/constellation.mjs";
 import { lightning, water, pathFor } from "../../../tools/hiyuki-twin/elements.mjs";
 import { elements } from "./elements";
 import { fitGrip } from "../hiyuki-katana/fit";
-import { fitJade } from "./grip";
+import { clearBlade, fitJade } from "./grip";
+import { bindFlashes } from "../hiyuki-katana/flash";
 import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 
 const FPS = 60;
@@ -56,6 +57,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   full.duration = data.parts[0].end / FPS;
   fitGrip(full, true); // Chapters and Moon variants share the corrected arrays.
   if (create === jade) fitJade(full);
+  if (create === rose || create === water) clearBlade(full, create === water ? "water" : "rose");
   const fx = create(data.arc.map((pair) => pair.map((xyz) => new T.Vector3().fromArray(xyz))));
   fx.root.name = full.name + "_fx";
   // Only this move gets a low-key stage. The neutral Studio floor washes out additive trails.
@@ -117,6 +119,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     .sub(new T.Vector3().fromArray(data.arc[finish - 1][1]));
   const flowers = new T.Group();
   const release = petals(flowers);
+  const initialized = new WeakSet<T.Object3D>();
   let current = fx;
   if (create === moon) {
     for (const version of [2, 3]) {
@@ -151,6 +154,11 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   }
   function update(frame: number, rate: number) {
     current.seek(Math.min(frame, data.arc.length - 1.001), true);
+    // Water and Lightning create their material pools on the first seek.
+    if (!initialized.has(current.root)) {
+      bindFlashes(current.root);
+      initialized.add(current.root);
+    }
     release(origin, tangent, frame - finish, green ? 3 : 2);
     // Stop for scrubs and background tabs. Resume from the pose, never from a queued cue.
     if (!rate || document.hidden || failed || combatAudio.isMuted) {

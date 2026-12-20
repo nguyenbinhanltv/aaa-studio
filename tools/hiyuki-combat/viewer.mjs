@@ -1,3 +1,4 @@
+import {rig} from '../../src/studio/hiyuki-combat/rig.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {stage} from '../hiyuki-twin/stage.mjs'
@@ -24,27 +25,13 @@ size()
 new GLTFLoader().load(window.modelUrl,g=>{
  const model=g.scene
  const mixer=new T.AnimationMixer(model)
- const actions={}
- for(const c of g.animations){
-   const a=mixer.clipAction(c).setLoop(T.LoopOnce,1)
-   a.clampWhenFinished=true
-   actions[c.name.slice(4)]=a
- }
+ const clips=Object.fromEntries(g.animations.map(c=>[c.name.slice(4),c]))
  model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true}})
  const blade=model.getObjectByName('katana')
  blade.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.emissive.setHex(0x91acbf);o.material.emissiveIntensity=.65}})
  scene.add(model)
  const hips=model.getObjectByName('hips')
- let active
- function pose(id,f,x,z){
-   const action=actions[id]
-   if(active!==action){active?.stop();active=action;action.reset().play()}
-   action.paused=false
-   action.time=Math.max(0,Math.min(kit[id].n,f))/60
-   mixer.update(0)
-   model.position.set(x,0,z)
-   model.updateMatrixWorld(true)
- }
+ const skeleton=rig(model,mixer,clips,blade,!!window.bakedGrip)
  const traces=window.traces
  const fx=effects(scene,traces)
  // Read after blending, including the local sword track during draw and return.
@@ -57,13 +44,6 @@ new GLTFLoader().load(window.modelUrl,g=>{
    dot.renderOrder=10
    dots.add(dot)
  }
- const nodes=[]
- model.traverse(o=>{if(o.isBone)nodes.push(o)})
- const framePose=()=>nodes.map(o=>[o.position.clone(),o.quaternion.clone()])
- const restore=(from,t)=>nodes.forEach((o,i)=>{
-   o.position.lerp(from[i][0],t)
-   o.quaternion.slerp(from[i][1],t)
- })
  const capture=location.search.includes('capture')
  if(capture)document.body.classList.add('capture')
  const series=$('#series'),mode=$('#mode'),slider=$('input[type=range]'),play=$('#play')
@@ -85,11 +65,6 @@ new GLTFLoader().load(window.modelUrl,g=>{
    let target
    for(let i=0;i<parts.length;i++){
      const m=parts[i],prev=parts[i-1]
-     if(prev){
-       pose(prev.id,prev.end,0,0)
-       m.from=framePose()
-       m.from[nodes.indexOf(hips)][0].sub(hips.parent.worldToLocal(V(prev.x,0,prev.z)).sub(hips.parent.worldToLocal(V())))
-     }
      if(!prev||!['A2','A3','S2','J2','C1'].includes(m.id)&&!(prev.id==='A2'&&m.id==='H1')){
        target=null
        if(m.range!==null)target=V(m.x0,0,m.z0+m.range+(mode.value==='miss'?1.12:0))
@@ -113,12 +88,9 @@ new GLTFLoader().load(window.modelUrl,g=>{
  function draw(t,view=$('#view').value,on=$('#fx').checked){
    const m=parts.findLast(p=>p.start<=t)||parts[0]
    const f=Math.min(m.end,Math.max(0,t-m.start))
-   pose(m.id,f,m.x0,m.z0)
-   const saved=m.from&&f<6?framePose():null
-   if(saved){
-     restore(m.from,1-T.MathUtils.smoothstep(f,0,6))
-     model.updateMatrixWorld(true)
-   }
+   model.position.set(m.x0,0,m.z0)
+   skeleton.pose(m,f,parts[parts.indexOf(m)-1])
+   model.updateMatrixWorld(true)
    const target=mode.value==='none'?null:m.target
    // The camera follows a smoothed travel curve, independent of render rate.
    const rootAt=time=>{
@@ -165,7 +137,6 @@ new GLTFLoader().load(window.modelUrl,g=>{
      dots.children.slice(4).forEach(dot=>dot.material.color.setHex(near?0xff5683:0x70cfff))
    }
    renderer.render(scene,camera)
-   if(saved)restore(saved,1)
    if(!capture){
     slider.value=t
     $('h1').textContent=m.label
