@@ -60,7 +60,7 @@ try {
   for (const url of ['/', '/studio', '/?kit=classic', '/?studio', '/?intro', '/?story=1', '/?story=0']) {
     const page = await open(url)
     const ready = await studioUp(page)
-    assert.deepEqual(ready.set, { fox: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
+    assert.deepEqual(ready.set, { fox: true, fight: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
     const scenes = new Set()
     for (let t = 0; t < 3000; t += 250) {
       scenes.add(await page.evaluate(() => document.querySelector('canvas').dataset.scene || ''))

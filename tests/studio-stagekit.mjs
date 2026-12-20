@@ -21,11 +21,15 @@
 //    arena row; Tối makes the corners near black and links no program; each workspace keeps its mode (the VFX library
 //    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage.
 //    "Nền tối" in Số đo (measure.dark) turns the stage to Tối, in the Phòng tập too: never the old arena or its fight HUD.
+// 6. Studio v3 N3: the VFX library's reference room (a card picked, its own renderer) in Tối and Sáng: the corners of
+//    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. The VRM workshop, which runs
+//    on the dev server only, has its own part: tests/studio-stagekit-vrm.mjs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { apart, corners, decoder, median } from './lib/stage-corners.mjs'
 
 const outDir = buildDir('node tests/studio-stagekit.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
@@ -56,17 +60,7 @@ async function open(query = '') {
 }
 
 // Pictures are decoded in a page of their own.
-const decoder = await browser.newPage()
-async function decode(png) {
-  return decoder.evaluate(async (b64) => {
-    const img = new Image()
-    img.src = 'data:image/png;base64,' + b64
-    await img.decode()
-    const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')
-    g.drawImage(img, 0, 0)
-    return { w: img.width, h: img.height, data: Array.from(g.getImageData(0, 0, img.width, img.height).data) }
-  }, png.toString('base64'))
-}
+const decode = await decoder(browser)
 /** The canvas alone (the Studio's panels and the fight's HUD hidden), and the viewport cell. */
 async function frame(page, name) {
   const cell = await page.evaluate(() => { const r = window.__studio.ui.viewport(); return [r.x, r.y, r.width, r.height].map(Math.round) })
@@ -77,19 +71,6 @@ async function frame(page, name) {
   if (name) fs.writeFileSync(path.join(shots, name + '.png'), png)
   return { img: await decode(png), cell }
 }
-const quantile = (v, q) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * q)] }
-const median = (v) => quantile(v, 0.5)
-function patch({ img }, x0, y0, n) {
-  const ch = [[], [], []]
-  for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { const i = (y * img.w + x) * 4; for (let c = 0; c < 3; c++) ch[c].push(img.data[i + c]) }
-  return ch.map((v) => quantile(v, 0.25))
-}
-/** The four corners of the viewport cell: top left, top right, bottom left, bottom right. */
-function corners(f) {
-  const [x, y, w, h] = f.cell, n = 24, m = 8
-  return [[x + m, y + m], [x + w - m - n, y + m], [x + m, y + h - m - n], [x + w - m - n, y + h - m - n]].map(([a, b]) => patch(f, a, b, n))
-}
-const apart = (a, b) => Math.max(...a.flatMap((c, i) => c.map((v, j) => Math.abs(v - b[i][j]))))
 /** The backdrop beside the subject (the viewport cell's left and right thirds, rows above the floor): the share of
  *  pixels more than 12 levels off their row's median. The cyclorama is a smooth vertical sweep, so on the stage it is 0. */
 function busy({ img, cell }) {
@@ -284,6 +265,43 @@ try {
     for (const [where, d] of [['Phòng tập', r.measureDarkPractice], ['Nhân vật', r.measureDarkCharacter]])
       check(d.key === 'neutral-grid:dark' && !d.legacy && d.backdrop, `Nền tối in ${where} does not darken the stage: ` + JSON.stringify(d))
     say('modes', JSON.stringify(r))
+    await page.close()
+  }
+
+  // ---- 6. the VFX library's reference room (N3): the main scene's backdrop in its own renderer ----
+  {
+    page = await open('?ws=library')
+    const r = (report.library = { card: 'fireball' })
+    const ground = (m) => page.evaluate((x) => window.__studio.commands.run('arena.ground', x), m).then(() => page.waitForTimeout(400))
+    // The main scene in the same viewport cell first, in both modes.
+    const main = {}
+    for (const m of ['dark', 'light']) {
+      await ground(m)
+      main[m] = corners(await frame(page, 'library-main-' + m))
+    }
+    await ground('dark')
+    // The card's room, as "Xem trong khung phòng" opens it (the dock and its grid stay closed: the cell keeps its size).
+    await page.evaluate((id) => window.__studio.vfx.shelf(id), r.card)
+    await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'vendor' && document.querySelector('#studio .vx-view'), null, { timeout: 30000 })
+    // The room's canvas keeps its drawing buffer: read it alone, without the panels over the cell.
+    const roomFrame = async (name) => {
+      await page.waitForTimeout(600)
+      const url = await page.evaluate(() => document.querySelector('#studio .vx-view').toDataURL('image/png'))
+      const png = Buffer.from(url.split(',')[1], 'base64')
+      fs.writeFileSync(path.join(shots, name + '.png'), png)
+      const img = await decode(png)
+      return { img, cell: [0, 0, img.w, img.h] }
+    }
+    for (const m of ['dark', 'light']) {
+      await page.evaluate((x) => window.__studio.commands.run('room.stage', x), m)
+      // Held on its first frame: the fireball's burst reaches a corner later in its play.
+      await page.evaluate(() => window.__studio.vfx.seek(0))
+      const c = corners(await roomFrame('library-room-' + m))
+      r[m] = { main: main[m], room: c, apart: apart(c, main[m]) }
+      check(r[m].apart <= 2, `the library's room (${m}): the corners are ${r[m].apart} levels from the main scene's ${JSON.stringify(c)} vs ${JSON.stringify(main[m])}`)
+    }
+    await page.evaluate(() => window.__studio.commands.run('room.stage', 'dark'))
+    say('library', JSON.stringify(r))
     await page.close()
   }
 } finally {

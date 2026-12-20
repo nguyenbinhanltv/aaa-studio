@@ -1,6 +1,6 @@
 // The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
-//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load)
+//   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load dispose)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
 import { chromium } from 'playwright-core'
 import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
@@ -33,7 +33,7 @@ try {
   await page.goto(base + 'studio?item=qing&boss=fox')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true } }, '__studio.ready')
+  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true, fight: true } }, '__studio.ready')
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(900) }
@@ -452,27 +452,28 @@ try {
     report.measure = { tall, game: res.game, video: res.video, checks: res.checks }
   }
 
+  // Parts load and dispose. Shader programs linked and textures allocated while the counter is on (Studio v2 G9c: 0
+  // after the warm gate).
+  const counter = () => {
+    const P = (window.__g9c = { on: false, links: [], alloc: 0 })
+    const proto = WebGL2RenderingContext.prototype
+    const src = proto.shaderSource
+    proto.shaderSource = function (sh, code) { if (P.on && /void main/.test(code)) P.links.push((code.match(/#define SHADER_NAME (.*)/) || [])[1] || '?'); return src.call(this, sh, code) }
+    for (const k of ['texImage2D', 'texStorage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage3D']) {
+      const f = proto[k]
+      proto[k] = function (...a) { if (P.on) P.alloc++; return f.apply(this, a) }
+    }
+  }
+  // Each move of the item on stage, twice, with the counter on: programs per move, draw calls, links, allocations.
+  const moves = async (pg) => {
+    await pg.evaluate(() => { window.__g9c.links = []; window.__g9c.alloc = 0; window.__g9c.on = true })
+    const first = await pg.evaluate(() => window.__studio.perf.all())
+    const second = await pg.evaluate(() => window.__studio.perf.all())
+    const g = await pg.evaluate(() => { window.__g9c.on = false; return { links: window.__g9c.links, alloc: window.__g9c.alloc } })
+    return { programs: [...first, ...second].filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`), calls: Object.fromEntries(second.map((c) => [c.label, c.calls.max])), n: first.length, ...g }
+  }
   // ---- Plan D1, Studio v2 G9b and G9c: a page loads only the item set its ?item= needs; the rest loads in the page ----
   if (want('load')) {
-    // Shader programs linked and textures allocated while the counter is on (Studio v2 G9c: 0 after the warm gate).
-    const counter = () => {
-      const P = (window.__g9c = { on: false, links: [], alloc: 0 })
-      const proto = WebGL2RenderingContext.prototype
-      const src = proto.shaderSource
-      proto.shaderSource = function (sh, code) { if (P.on && /void main/.test(code)) P.links.push((code.match(/#define SHADER_NAME (.*)/) || [])[1] || '?'); return src.call(this, sh, code) }
-      for (const k of ['texImage2D', 'texStorage2D', 'compressedTexImage2D', 'texImage3D', 'texStorage3D']) {
-        const f = proto[k]
-        proto[k] = function (...a) { if (P.on) P.alloc++; return f.apply(this, a) }
-      }
-    }
-    // Each move of the item on stage, twice, with the counter on: programs per move, draw calls, links, allocations.
-    const moves = async (pg) => {
-      await pg.evaluate(() => { window.__g9c.links = []; window.__g9c.alloc = 0; window.__g9c.on = true })
-      const first = await pg.evaluate(() => window.__studio.perf.all())
-      const second = await pg.evaluate(() => window.__studio.perf.all())
-      const g = await pg.evaluate(() => { window.__g9c.on = false; return { links: window.__g9c.links, alloc: window.__g9c.alloc } })
-      return { programs: [...first, ...second].filter((c) => c.programs > 0).map((c) => `${c.label} +${c.programs}`), calls: Object.fromEntries(second.map((c) => [c.label, c.calls.max])), n: first.length, ...g }
-    }
     // replay.ts's measure between two pages' pictures of one entry: the share of pixels where a channel differs by more
     // than 8, judged against the held frames' own change, as the replay part judges two runs in one page.
     const pixels = (s) => Buffer.from(s.data, 'base64')
@@ -507,7 +508,7 @@ try {
     const move = await solo.evaluate(() => window.__studio.now().name)
     const qingMB = +(bytes.n / 1e6).toFixed(1)
     say('load qing', JSON.stringify({ ready, item: first.item, foxFiles: foxFiles.length, mb: qingMB, move }))
-    assert.deepEqual(ready, { item: 'qing', set: { fox: false } }, '__studio.ready on ?item=qing')
+    assert.deepEqual(ready, { item: 'qing', set: { fox: false, fight: false } }, '__studio.ready on ?item=qing')
     assert(first.item === 'qing', 'opened on Qingxiao ' + JSON.stringify(first))
     assert.deepEqual(foxFiles, [], 'Suhsin downloaded on a Qingxiao page')
     assert(/Severing_Note/.test(move), 'her E: ' + move)
@@ -583,7 +584,7 @@ try {
     const sameFox = differ(foxShotStart, foxShotIn)
     const moreCalls = Object.entries(foxMoves.calls).filter(([k, v]) => v > (foxMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${foxMovesStart.calls[k]}`)
     say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, calls: foxMovesStart.calls, twice: foxTwice.runs, sameFox }))
-    assert.deepEqual(foxReady, { item: 'suhsin', set: { fox: true } }, '__studio.ready on ?item=suhsin')
+    assert.deepEqual(foxReady, { item: 'suhsin', set: { fox: true, fight: true } }, '__studio.ready on ?item=suhsin')
     assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
     assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
     assert.deepEqual(foxMovesStart.programs, [], 'shader programs linked during a Suhsin move on ?item=suhsin')
@@ -595,6 +596,102 @@ try {
       qingMB, foxFilesOnQing: foxFiles.length, suhsin: foxReady.set,
       foxInPage: { ms: foxMs, calls: foxMoves.calls, callsAtStart: foxMovesStart.calls, picture: sameFox },
     }
+  }
+
+  // ---- Studio v2 G9d: leaving an item loaded in the page gives it back; the renderer's counts come back to the mark ----
+  // Five rounds on a Qingxiao page: qing, suhsin, qing, colossus, qing (Rin's round went with her, R0; Suhsin's colossal
+  // form loads into the same slot through the same gate). The mark is the renderer's geometries, textures and programs
+  // before the first round, after Qingxiao's moves played once (what a first move makes lazily is in it); each return to
+  // qing must give it back exactly, and the give-back (dispose()) must say nothing is left. Each reload links no program
+  // during her entries (the colossal form has none) or her clips; after round 5 Qingxiao's moves link nothing (the
+  // effect pools' shared materials were not freed) and her entries replay the same. The JS heap (CDP, after a
+  // collection) is recorded, not judged.
+  if (want('dispose')) {
+    const pg = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+    pg.on('pageerror', (e) => errors.push('dispose: ' + e.message))
+    pg.on('console', (m) => { if (m.type() === 'error') errors.push('dispose: ' + m.text()) })
+    await pg.addInitScript(counter)
+    await pg.goto(base + 'studio?item=qing')
+    await pg.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await pg.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
+    await pg.evaluate(() => window.__studio.ready)
+    await pg.waitForTimeout(1500)
+    const cdp = await pg.context().newCDPSession(pg)
+    const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return +((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6).toFixed(1) }
+    // The renderer's counts two frames on (src/studio/perf.ts memory(), the numbers A5's table shows).
+    const counts = () => pg.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const m = window.__studio.perf.memory()
+      return { geometries: m.geometries, textures: m.textures, programs: m.programs }
+    })
+    // Her clips (the colossal form has no entries to measure), each played up to 2.5 s with the counter on.
+    const clips = (pg, big) => pg.evaluate(async (big) => {
+      const P = window.__g9c
+      P.links = []; P.alloc = 0; P.on = true
+      const list = window.__fox.studio.clips(big)
+      for (const c of list) {
+        await window.__studio.commands.run('clip.play', c.name)
+        await new Promise((r) => setTimeout(r, Math.min(2500, c.dur * 1000 + 200)))
+      }
+      P.on = false
+      return { n: list.length, links: P.links, alloc: P.alloc }
+    }, big)
+    await pg.evaluate(() => window.__studio.perf.all())
+    const mark = await counts()
+    const heapAtMark = await heap()
+    const rounds = []
+    for (const id of ['qing', 'suhsin', 'qing', 'colossus', 'qing']) {
+      const t = Date.now()
+      const got = await pg.evaluate((id) => window.__studio.choose(id).then(() => 'resolved', (e) => String(e?.message ?? e)), id)
+      const ms = Date.now() - t
+      await pg.waitForTimeout(600)
+      const r = { id, got, ms, ...(await counts()) }
+      if (id === 'qing') r.released = await pg.evaluate(() => window.__studio.released())
+      else {
+        r.state = await pg.evaluate(() => ({ item: window.__studio.state().item, loaded: window.__studio.loaded('suhsin'), fox: !!window.__fox }))
+        const m = await moves(pg)
+        const c = await clips(pg, id === 'colossus')
+        r.moves = { n: m.n, programs: m.programs, links: m.links, alloc: m.alloc }
+        r.clips = c
+      }
+      rounds.push(r)
+      say('dispose', JSON.stringify(r))
+    }
+    const heapAfter = await heap()
+    // After round 5: Qingxiao's moves link nothing, and two of her entries replay the same.
+    const qingAfter = await moves(pg)
+    const replays = []
+    for (const fx of ['E', 'heavy']) {
+      const r = await pg.evaluate((fx) => window.__studio.replay.check(fx, 45), fx)
+      const floor = Math.max(...r.still.map((s) => s.changed))
+      replays.push({ fx, runs: r.runs.changed, floor, same: r.runs.changed <= 2 * floor + 0.002 })
+    }
+    say('dispose after round 5', JSON.stringify({ mark, heap: { mark: heapAtMark, after: heapAfter }, qing: { n: qingAfter.n, programs: qingAfter.programs, links: qingAfter.links }, replays }))
+    await pg.close()
+    const zero = { geometries: 0, materials: 0, textures: 0, programs: 0 }
+    for (const [i, r] of rounds.entries()) {
+      assert.equal(r.got, 'resolved', `round ${i + 1} choose(${r.id})`)
+      if (r.id === 'qing') {
+        assert.deepEqual({ geometries: r.geometries, textures: r.textures, programs: r.programs }, mark, `round ${i + 1}: back on qing, the renderer's counts are not the mark`)
+        if (i === 0) assert.equal(r.released, null, 'round 1: something was given back before anything loaded')
+        else {
+          assert(r.released?.id === 'fox' && r.released.held.geometries > 0 && r.released.held.materials > 0 && r.released.held.textures > 0, `round ${i + 1}: Suhsin not given back ${JSON.stringify(r.released)}`)
+          assert.deepEqual(r.released.left, zero, `round ${i + 1}: dispose() left something`)
+        }
+      } else {
+        assert.deepEqual(r.state, { item: r.id, loaded: true, fox: true }, `round ${i + 1}: ${r.id} on stage after the reload`)
+        assert(r.geometries > mark.geometries && r.textures > mark.textures, `round ${i + 1}: ${r.id} loaded nothing ${JSON.stringify(r)}`)
+        assert(r.id === 'colossus' || r.moves.n >= 1, `round ${i + 1}: no ${r.id} move measured`)
+        assert(r.clips.n >= 2, `round ${i + 1}: ${r.id} has ${r.clips.n} clips`)
+        assert.deepEqual(r.moves.programs, [], `round ${i + 1}: shader programs linked during a ${r.id} move after the reload`)
+        assert.deepEqual(r.moves.links, [], `round ${i + 1}: shaders compiled during ${r.id} moves after the reload`)
+        assert.deepEqual(r.clips.links, [], `round ${i + 1}: shaders compiled during ${r.id} clips after the reload`)
+      }
+    }
+    assert.deepEqual(qingAfter.programs, [], 'shader programs linked during a Qingxiao move after round 5')
+    assert.deepEqual(qingAfter.links, [], 'shaders compiled during Qingxiao moves after round 5')
+    for (const r of replays) assert(r.same, `Qingxiao ${r.fx} is not the same twice after round 5: ${JSON.stringify(r)}`)
+    report.dispose = { mark, rounds: rounds.map(({ id, ms, geometries, textures, programs, released }) => ({ id, ms, geometries, textures, programs, ...(released ? { held: released.held, left: released.left } : {}) })), heapMB: { mark: heapAtMark, afterRound5: heapAfter }, replays }
   }
 
   assert.deepEqual(errors, [])

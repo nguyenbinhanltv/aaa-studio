@@ -129,7 +129,7 @@ export function localStand(scene: T.Scene, key: T.Light) {
     if (stats.bytes > limits.maxBytes) over.push("bytes");
     if (stats.texture > limits.maxTexture) over.push("texture");
     const id = `local:${++count}`;
-    const entry: CharacterEntry = { id, name: file.name, item: id, files: [file.name], origin: "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
+    const entry: CharacterEntry = { id, name: file.name, kind: "local", item: id, files: [file.name], origin: "local", rigRoot: (root.getObjectByProperty("isBone", true) as T.Bone | undefined)?.name };
     const model: Loaded = { entry, stats, over, scale, root, size: { tall: box.max.y - box.min.y, wide: Math.max(0.6, box.max.x - box.min.x, box.max.z - box.min.z) } };
     models.set(id, model);
     // Compiled hidden, with the stand's floor, before the first frame that shows it.

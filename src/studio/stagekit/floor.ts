@@ -12,7 +12,15 @@ void main() {
   vXZ = world.xz;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
-// Anti-aliased lines from the screen-space size of a metre (fwidth), faded out towards the disc's rim.
+/** Anti-aliased lines every `step` metres, from the screen-space size of a metre (fwidth). Also drawn by ./look.ts. */
+export const GRID_LINES = /* glsl */ `
+float lines(vec2 p, float step, float width) {
+  vec2 d = abs(fract(p / step - 0.5) - 0.5) * step;
+  vec2 w = fwidth(p) * width;
+  vec2 a = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
+  return max(a.x, a.y);
+}`;
+// The lines, faded out towards the disc's rim.
 const GRID_FRAGMENT = /* glsl */ `
 uniform vec3 uLine;
 uniform float uMinor;
@@ -20,12 +28,7 @@ uniform float uMajor;
 uniform float uRadius;
 uniform vec2 uCentre;
 varying vec2 vXZ;
-float lines(vec2 p, float step, float width) {
-  vec2 d = abs(fract(p / step - 0.5) - 0.5) * step;
-  vec2 w = fwidth(p) * width;
-  vec2 a = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
-  return max(a.x, a.y);
-}
+${GRID_LINES}
 void main() {
   float r = length(vXZ - uCentre);
   float fade = 1.0 - smoothstep(uRadius * 0.55, uRadius, r);
@@ -34,7 +37,7 @@ void main() {
 }`;
 
 /** Radii (m): the floor, the grid on it, the shadow catcher (the sun's shadow camera covers 14.6 m). */
-const R = { floor: 40, grid: 7, shade: 14 };
+export const R = { floor: 40, grid: 7, shade: 14 };
 
 export function floor() {
   const group = new T.Group();

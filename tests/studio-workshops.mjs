@@ -16,7 +16,8 @@
 // Studio v3 N1: the arenas are chosen in the Phòng tập only, so the part works in that workspace; the mode buttons are
 // [data-ground="light"] and [data-ground="dark"] (Sáng, Tối). The rest of the stage is tests/studio-stagekit.mjs.
 //
-// Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo; the joints
+// Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo (and, since Studio v3 W2,
+// the two weapons after them, tests/studio-character.mjs); the joints
 // on stage match tools/studio/budgets.json (Qingxiao 160, HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
 // link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
@@ -263,7 +264,8 @@ async function character() {
 
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.origin, e.files[0]]))
-  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet'], 'the book')
+  // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
+  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
@@ -371,7 +373,7 @@ async function character() {
   assert.equal(m.stats.triangles, tris, `local triangles ${m.stats.triangles}, the manifest reads ${tris}`)
   assert.equal(r.local.shown, m.entry.id, 'the local model is not on stage')
   assert.deepEqual(r.local.requests, [], 'requests for the file')
-  assert.equal((await ev(() => window.__studio.characters.list())).length, 7, 'the local entry is not in the book')
+  assert.equal((await ev(() => window.__studio.characters.list())).length, 9, 'the local entry is not in the book')
   keep('character-local.png', await page.screenshot())
   await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
   await wait(1200)

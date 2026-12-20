@@ -4,7 +4,9 @@
 // Xiao's 7 moves on /?practice&teamQA&item=qing (Xiao alone, as the old game page was), then the same 7 on
 // /?practice&teamQA (the full page, Suhsin loaded at start-up). Studio v2 G9c: then Suhsin loaded in the page
 // (/?item=qing, then __studio.choose('suhsin')), each of her moves played twice from the Studio (perf.all). The other
-// hero's two passes went with her on 2026-12-20 (R0).
+// hero's two passes went with her on 2026-12-20 (R0). Studio v3 B2: first, /?item=qing opens without the fight (its
+// chunk, /assets/runtime-[hash].js, is not asked for until then), __studio.practice.enter() loads it in the page behind
+// the cover, and the same 7 moves play there.
 //   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one move links a program
 import { chromium } from 'playwright-core'
 
@@ -28,9 +30,27 @@ try {
   })
   // Xiao's kit, each from rest: name, what the player does, how long it plays. Run on a page in the Phòng tập, which
   // hands the fight keys over; the program counter above is installed again on each new document.
-  async function xiao(url, label) {
+  async function xiao(url, label, enter = false) {
+    const asked = []
+    const onRequest = (r) => asked.push(new URL(r.url()).pathname)
+    page.on('request', onRequest)
     await page.goto(server.resolvedUrls.local[0] + url)
     await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
+    if (enter) {
+      await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+      const ready = await page.evaluate(() => window.__studio.ready)
+      await page.waitForTimeout(1500)
+      const early = asked.filter((p) => /^\/assets\/runtime-.*\.js$/.test(p))
+      console.log(`${early.length || ready.set.fight ? 'FAIL' : 'ok  '} ${label} · ready without the fight: set ${JSON.stringify(ready.set)}, fight chunk asked ${early.length} times`)
+      if (early.length || ready.set.fight) failed++
+      const t0 = Date.now()
+      await page.evaluate(() => window.__studio.practice.enter())
+      const late = asked.filter((p) => /^\/assets\/runtime-.*\.js$/.test(p))
+      const set = await page.evaluate(() => ({ fight: window.__studio.loaded('tacet') }))
+      console.log(`${late.length === 1 && set.fight ? 'ok  ' : 'FAIL'} ${label} · the Phòng tập loaded the fight in the page in ${Date.now() - t0} ms (chunk asked ${late.length} times)`)
+      if (late.length !== 1 || !set.fight) failed++
+    }
+    page.off('request', onRequest)
     await page.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 60000 })
     await page.waitForTimeout(2000)
     const click = async (n = 1, gap = 320) => { for (let i = 0; i < n; i++) { await page.mouse.click(683, 384); await page.waitForTimeout(gap) } }
@@ -56,6 +76,7 @@ try {
     console.log(`${label}: ${script.length} moves, ${linked} linked a program mid-fight`)
     if (linked) failed++
   }
+  await xiao('?item=qing', 'Phòng tập loaded late', true)
   await xiao('?practice&teamQA&item=qing', 'Xiao alone')
   await xiao('?practice&teamQA', 'Full page')
 
