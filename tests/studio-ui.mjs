@@ -47,8 +47,8 @@ async function open(w, h) {
 // ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
 // 0 version 1 members missing against tests/contracts/studio-api-v1.json; 0 shown buttons in #studio without data-cmd or
 // naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
-// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C goes
-// through 3 palettes; one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
+// vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C leaves
+// Qingxiao on her own palette; one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
 // [data-act="loop"] focused by keyboard toggles the loop, not the timeline; #reduceFlash shows in the Studio and is
 // the command scene.reduceFlash. The fight keys outside the Phòng tập are tests/practice.mjs's (the one leak test).
 async function keys() {
@@ -114,12 +114,12 @@ async function keys() {
     assert(m1 === !m0 && shows === m1, 'M with the focus ' + where + ': ' + JSON.stringify(report.mute.at(-1)))
   }
   if (!(await muted())) { await page.keyboard.press('m'); await wait(200) }
-  // C: the three theme names and round.
+  // C: the three palettes were the other hero's; Qingxiao keeps her own (Aero) whatever C picks (src/theme.ts attune), R0.
   await ev(() => document.activeElement?.blur())
   const names = []
   for (let i = 0; i < 4; i++) { names.push(await page.textContent('#theme span')); await page.keyboard.press('c'); await wait(150) }
   report.palettes = names
-  assert(new Set(names.slice(0, 3)).size === 3 && names[3] === names[0], 'C: ' + names)
+  assert(names.every((n) => n === 'Aero'), 'C: ' + names)
 
   // One Tab round and back.
   const here = () => ev(() => {

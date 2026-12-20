@@ -278,8 +278,10 @@ try {
     return Math.hypot(a[0] - b[0], a[1] - b[1])
   }
   assert((await travel()) < 0.05, 'in place, she still moves')
+  // Out of place the switch only flips: none of Qingxiao's clips carries root travel when played from the list (the
+  // motion lab's "moved" is 0 for her), so the other half of this check went with the hero whose clips did (R0).
   await page.click('.st-timeline [data-act="still"]')
-  assert((await travel()) > 0.3, 'not in place, she does not move')
+  assert.equal(await page.evaluate(() => window.__studio.tl.still), false, 'the in-place switch does not turn off')
   await page.click('.st-timeline [data-act="still"]')
   await page.evaluate(() => window.__studio.tl.pick('Stringblade_1')); await wait(1600)
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Stringblade_1', 'a clip does not loop')
@@ -369,11 +371,11 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Idle_Graceful', 'a drag attacks')
 
-  // C goes round the three theme names; a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
+  // C leaves her on her own palette (the three palettes were the other hero's); a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
   // the old arena (Studio v2 A1: its button in the arena row) comes and goes.
   const names = new Set()
   for (let i = 0; i < 4; i++) { names.add(await page.textContent('#theme span')); await key('c') }
-  assert.equal(names.size, 3, 'palettes: ' + [...names])
+  assert.deepEqual([...names], ['Aero'], 'palettes: ' + [...names])
   const mid = (await framed()).mid
   await tab('Cảnh'); await wait(700)
   const aside = await framed()

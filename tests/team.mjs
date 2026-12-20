@@ -326,7 +326,11 @@ try {
     }),
   )
 
-  // Reset, then a live gameplay check of new clips: Ground Jump -> Fall_Loop -> Land_Soft, 4-way dodges, Qi Flight Land, Parry, Hurt, Victory
+  // Reset
+  await key('x')
+  await idle()
+
+  // Live gameplay check of new clips: Ground Jump -> Fall_Loop -> Land_Soft, 4-way dodges, Qi Flight Land, Parry, Hurt, Victory
   await key('Space')
   await until('clip', 'Jump')
   await wait(240)
@@ -337,7 +341,8 @@ try {
   await idle()
   assert.equal((await data()).clip, 'Idle_Drawn', 'Expected Drawn stance idle right after grounded Jump/Land_Soft')
 
-  // 4-way locked-on dodges (Back / Left / Right)
+  // 4-way locked-on dodges (Back / Left / Right). Tab locks on: the quick swap used to (R0).
+  await key('Tab')
   for (const [holdKey, expectedClip] of [
     ['KeyS', 'Dodge_Back'],
     ['KeyA', 'Dodge_Left'],

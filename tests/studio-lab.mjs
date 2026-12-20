@@ -342,7 +342,8 @@ try {
       return { shown: n, ...r.state() }
     })
     const at = async (frame) => { await page.evaluate((t) => window.__studio.tl.seek(t), frame / 30); await wait(150); return code() }
-    await page.evaluate(() => window.__studio.tl.pick('Severing_Note_Judgement'))
+    // Her R, over 4 s long: the four frames and the step past the last of them all fall inside it.
+    await page.evaluate(() => window.__studio.tl.pick('Billows_Beneath_Heaven'))
     await wait(300)
     const dur = await page.evaluate(() => window.__studio.now().dur)
     const frames = [0, 7, 13, Math.min(29, Math.floor(dur * 30) - 1)]

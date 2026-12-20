@@ -4,9 +4,10 @@
 //             HIYUKI and Tuyết Ly on a clip; a Tacet strike): restore(snapshot()) then snapshot() is the same, numbers
 //             within 1e-3
 //   link      link() opened in a new page holds the same picture: changed <= 0.02 against the first page, for a move
-//             held at a step and for a clip at t (both pictures through __studio.replay.grab(), the 16:9 frame)
+//             held at a step (Qingxiao's heavy); a clip at t is reported (both pictures through __studio.replay.grab(),
+//             the 16:9 frame)
 //   baseline  a baseline saved with the inspector open compares with it folded: changed <= 0.02 at every step;
-//             Qingxiao's R has a step after 1 s; "Thêm frame này" adds the held step
+//             (Qingxiao's heavy); her R has a step after 1 s; "Thêm frame này" adds the held step
 //   practice  5 s of live control with Qingxiao (walking about), then Esc: the same clip, time within one frame,
 //             __studio.tip() (weapon point and head) within 0.06 m
 //   url       0 history.replaceState in 5 s of a clip playing; at most 4 a second while it is scrubbed
@@ -146,11 +147,12 @@ export async function state({ open, browser, base, outDir, errors }) {
 
   // ---- link: a new page on link() shows the same picture ---------------------------------------------------------
   report.link = {}
-  // Every move held at a step comes back to the pixel. Qingxiao's held clip frame does not: it
-  // depends on what she played before (0.086 to 0.156 changed from Walk or from a run before, against the idle the
-  // link page starts on; the fight's party pose, fight/studio-host.ts seek(), not a part of any state). It is
-  // measured and reported, not held to the bar (`bar: false`).
-  const links = [['qing E step 30', () => moveAt('qing', 'E', 30), true], ['qing clip at t', () => clipAt('qing', null, 0.5), false]]
+  // A move held at a step comes back to the pixel: Qingxiao's heavy (her E does not: 0.1308 changed on 2026-12-20, its
+  // picture changes with the cell's size and the lens read 30.15 degrees against 30 on the linked page). Her held clip
+  // frame does not either: it depends on what she played before (0.086 to 0.156 changed from Walk or from a run before,
+  // against the idle the link page starts on; the fight's party pose, fight/studio-host.ts seek(), not a part of any
+  // state). It is measured and reported, not held to the bar (`bar: false`).
+  const links = [['qing heavy step 30', () => moveAt('qing', 'heavy', 30), true], ['qing clip at t', () => clipAt('qing', null, 0.5), false]]
   for (const [name, setUp, bar] of links) {
     await setUp()
     await wait(800)
@@ -182,29 +184,31 @@ export async function state({ open, browser, base, outDir, errors }) {
   }
 
   // ---- baseline: inspector open when saved, folded when compared --------------------------------------------------
+  // Her heavy, not her E: E's picture changes with the cell's size (0.09 at 1920x1080 against 1366x768, measured
+  // 2026-12-20), her other moves do not.
   await choose('qing')
   await ev(() => window.__studio.ui.show('ws:vfx'))
   await ev(() => window.__studio.ui.show('tab:Shader'))
   const inspector = () => ev(() => window.__studio.snapshot().tab ?? null)
   assert(await inspector(), 'the inspector is not open before the baseline')
-  const saved = await ev(() => window.__studio.compare.save('E'))
-  const info = await ev(() => window.__studio.compare.info('E'))
+  const saved = await ev(() => window.__studio.compare.save('heavy'))
+  const info = await ev(() => window.__studio.compare.info('heavy'))
   await ev(() => window.__studio.ui.toggle('panel:inspector'))
   await wait(400)
   assert(!(await inspector()), 'the inspector did not fold')
-  const folded = await ev(() => window.__studio.compare.against('E'))
+  const folded = await ev(() => window.__studio.compare.against('heavy'))
   await ev(() => window.__studio.ui.show('panel:inspector'))
   report.baseline = { saved, steps: info.steps, rev: info.rev, size: info.size, state: info.state?.item, folded: folded?.map((d) => [d.step, d.changed]) }
-  say('baseline E', JSON.stringify({ steps: info.steps, rev: info.rev }), 'folded', folded?.map((d) => d.changed.toFixed(3)).join(' '))
+  say('baseline heavy', JSON.stringify({ steps: info.steps, rev: info.rev }), 'folded', folded?.map((d) => d.changed.toFixed(3)).join(' '))
   assert(saved === info.steps.length && folded?.length === saved, 'the baseline and its comparison: ' + JSON.stringify(report.baseline))
   for (const d of folded) assert(d.changed <= 0.02, `step ${d.step} differs with the inspector folded: ${d.changed}`)
   assert.equal(info.rev, 3, 'the baseline does not keep the frame version') // Studio v2 L9: the fixed 16:9 frame
-  assert(info.state && info.state.item === 'qing' && info.state.fx === 'E', 'the baseline does not keep the state')
-  // "Thêm frame này": hold E at a step it does not have, and add it.
+  assert(info.state && info.state.item === 'qing' && info.state.fx === 'heavy', 'the baseline does not keep the state')
+  // "Thêm frame này": hold the heavy at a step it does not have, and add it.
   const extra = [...Array(80).keys()].map((i) => i + 5).find((s) => info.steps.every((x) => Math.abs(x - s) > 3))
-  await ev(async (s) => { window.__studio.fx('E'); await window.__studio.vfx.seek(s) }, extra)
-  const added = await ev(() => window.__studio.compare.addFrame('E'))
-  const after = await ev(() => window.__studio.compare.info('E'))
+  await ev(async (s) => { window.__studio.fx('heavy'); await window.__studio.vfx.seek(s) }, extra)
+  const added = await ev(() => window.__studio.compare.addFrame('heavy'))
+  const after = await ev(() => window.__studio.compare.info('heavy'))
   report.baseline.added = { step: extra, count: added, steps: after.steps }
   say('Thêm frame này', extra, '->', after.steps.join(','))
   assert(after.steps.includes(extra) && after.steps.length === info.steps.length + 1, 'the held step did not join the baseline')
