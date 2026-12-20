@@ -266,13 +266,21 @@ try {
     const testOn = () => e(() => document.getElementById('test').classList.contains('on'))
     const r = (report.browser = { set: (await e(() => window.__studio.ready)).set })
     assert.equal(r.set.fight, false, 'studio?item=qing loaded the fight at start-up: ' + JSON.stringify(r.set))
-    await e(() => window.__studio.ui.show('ws:arena'))
-    await e(() => window.__studio.ui.show('panel:browser'))
     const panel = '#studio [data-part="practice"]'
-    // The opponent at once, while the fight may still be loading.
-    await p.click(`${panel} [data-opponent="tacet"]`)
-    r.pickedEarly = { fightIn: await e(() => window.__studio.loaded('tacet')), pressed: await e((s) => document.querySelector(s + ' [data-opponent="tacet"]').getAttribute('aria-pressed'), panel) }
+    // The opponent in the same task that opens the workspace: the fight has only begun to load.
+    r.pickedEarly = await e((s) => {
+      const st = window.__studio
+      st.ui.show('ws:arena')
+      st.ui.show('panel:browser')
+      st.commands.run('practice.opponent', 'tacet')
+      return { fightIn: st.loaded('tacet') }
+    }, panel)
+    // The chips follow on the next frame (src/studio/ui/store.ts effects).
+    await w(150)
+    r.pickedEarly.pressed = await e((s) => document.querySelector(s + ' [data-opponent="tacet"]').getAttribute('aria-pressed'), panel)
     await p.waitForFunction(() => window.__studio.loaded('tacet'), null, { timeout: 60000 })
+    // Then by its chip, once it is in (the same choice: nothing changes).
+    await p.click(`${panel} [data-opponent="tacet"]`)
     await w(600)
     r.panel = await e((s) => {
       const root = document.querySelector(s), seen = (q) => !!root.querySelector(q)?.checkVisibility()
@@ -289,7 +297,7 @@ try {
     assert.deepEqual(r.panel.opponents, ['dummy', 'tacet'], 'opponents on a page without Suhsin')
     assert.deepEqual(r.panel.arenas, ['neutral-grid', 'ink-wash-stage', 'legacy-game-arena'], 'the arena row')
     assert(r.panel.hudOnPage && !r.panel.practiceChunk, 'the HUD is not in the Phòng tập, or the panel loaded the practice chunk: ' + JSON.stringify(r.panel))
-    assert.equal(r.pickedEarly.pressed, 'true', 'the opponent chip')
+    assert.deepEqual(r.pickedEarly, { fightIn: false, pressed: 'true' }, 'the opponent chosen as the workspace opens: ' + JSON.stringify(r.pickedEarly))
     // Enter: the fight faces the opponent kept.
     await p.click(`${panel} [data-act="practice"]`)
     await p.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 30000 })
