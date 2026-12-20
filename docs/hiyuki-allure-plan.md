@@ -1,6 +1,6 @@
 # HIYUKI · Kế hoạch diễn quyến rũ: biểu cảm và giọng
 
-**Kế hoạch · 2026-12-20 · V1, V2, V3 xong và đã duyệt; sáu câu có mặt, giọng và thân trong Studio. Còn V4.** Bộ diễn mới gồm 6 câu thoại quyến rũ, mỗi câu có một clip diễn riêng và khuôn mặt khớp với giọng. Dùng cùng đường dựng với bộ diễn hiện có ([hiyuki-performance](../src/studio/hiyuki-performance/index.ts)). Giọng vẫn là 九州そら, nhưng đổi sang kiểu セクシー và ささやき. Mỗi vòng đều dừng lại cho user nghe và xem trước khi làm tiếp.
+**Kế hoạch · 2026-12-20 · V1, V2, V3 xong và đã duyệt; sáu câu có mặt, giọng và thân trong Studio. V4 xong; user đã duyệt video tổng. Kế hoạch hoàn tất.** Bộ diễn mới gồm 6 câu thoại quyến rũ, mỗi câu có một clip diễn riêng và khuôn mặt khớp với giọng. Dùng cùng đường dựng với bộ diễn hiện có ([hiyuki-performance](../src/studio/hiyuki-performance/index.ts)). Giọng vẫn là 九州そら, nhưng đổi sang kiểu セクシー và ささやき. Mỗi vòng đều dừng lại cho user nghe và xem trước khi làm tiếp.
 
 ## 1. Giới hạn nội dung
 
@@ -103,6 +103,11 @@ Hai tấm áo dài treo ở cánh tay phải được giữ rủ như lúc Idle 
 2. Studio: một nhóm mới **Quyến rũ** trong danh sách clip của HIYUKI. Thêm các ca kiểm thử vào [tests/hiyuki-performance.mjs](../tests/hiyuki-performance.mjs): mốc giọng, tạm dừng, tắt tiếng, tua lại.
 3. Video tổng: quay vòng quanh HIYUKI bằng `work/hiyuki-reel` (render.mjs, mix.mjs), có phụ đề tiếng Nhật và tiếng Việt và dòng ghi công.
 4. **Duyệt cuối:** user xem video tổng. Chỉ commit sau khi user bảo, và chỉ commit file của bộ này.
+
+**Tình trạng V4 (2026-12-20): XONG, user đã duyệt video tổng.**
+- Khung hình và đèn chỉ ở bộ quay (`work/hiyuki-reel`, kiểu `allure` trong render.mjs, set.js và mix.mjs), không sửa camera Studio. Ống tương đương 90 mm (góc dọc 15°), ba câu cận mặt và hai câu nửa người, đẩy máy 4 % trong mỗi câu (câu Ở lại thêm 5 %). Máy quay chậm quanh cô; cận mặt chỉ lệch tối đa khoảng 7° so với chính diện, vì trong Studio mắt nhìn thẳng phía trước. Đèn viền ấm (#ffb48c) luôn ở sau lưng, phía đối diện máy.
+- Kiểm thử Studio thêm cho bộ này: nhóm có đủ 6 clip, giọng bắt đầu đúng mốc, tua lại thì phát lại từ đầu, tạm dừng thì giữ yên miệng; tắt tiếng đã được kiểm cho mọi clip. [tests/hiyuki-performance.mjs](../tests/hiyuki-performance.mjs) và [tests/hiyuki-kohaku.mjs](../tests/hiyuki-kohaku.mjs) đều đạt.
+- Video `work/hiyuki-reel/out/HIYUKI-quyen-ru.mp4`: 1920×1080, 60 fps, 27,7 s, phụ đề tiếng Nhật và tiếng Việt có nền mờ, ghi công VOICEVOX:九州そら, −14,5 LUFS, đỉnh −3 dBFS. Từ khi Studio v2 L9 đặt canvas trong ô nhìn, cửa sổ phải rộng hơn 64 × 104 px để canvas đúng 1920×1080.
 
 ## 5. Phép đo
 
