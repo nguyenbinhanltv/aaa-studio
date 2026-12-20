@@ -25,7 +25,7 @@ export const ROOMS: RoomInfo[] = [
   row("wyrm", "31–40", "Long Ấn", "rồng, plasma, vẽ khung, node", "V8", true),
   row("trinity", "41–50", "Tam Ấn", "lửa, băng, sét, benchmark", "V8", true),
   row("koi", "51–60", "Cẩm Lý", "kiếm, flow map, linh thú, socket, animation", "V8", true),
-  row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9"),
+  row("prism", "61–70", "Bàn phối", "HDR, tan biến, mảnh GPU, môi trường, nhiều nhân vật, preset", "V9", true),
   ...casts.map(c => row(c.id, c.duration + "s", c.title, "3D · SFX · 360°", "VFX", true)),
 ];
 
@@ -55,6 +55,8 @@ export async function room(id: string): Promise<() => LabHost> {
       return (await import("./rooms/trinity")).trinityRoom;
     case "koi":
       return (await import("./rooms/koi")).koiRoom;
+    case "prism":
+      return (await import("./rooms/prism")).prismRoom;
     // The 98 reference effects (V3): not a library room, the reference shelf.
     case "vendor":
       return (await import("./library")).vendorRoom;

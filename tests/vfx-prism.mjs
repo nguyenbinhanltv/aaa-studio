@@ -1,0 +1,371 @@
+// The last rooms of the VFX library (STUDIO_PLAN_V2.md loop V9): Bàn phối with the browser checks of the library's
+// studio-test.mjs.
+// Pictures are compared with a tolerance, never by hash: this machine's GPU does not draw the same pixels twice (up to
+// 48 pixels one level apart, V8). Headless and muted, port 14247.
+//   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism (default all)
+// Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildDir, launch, show } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/vfx-prism.mjs <buildDir> [part...]   (parts: prism)'
+const outDir = buildDir(USAGE, true)
+const PARTS = ['prism']
+const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
+const parts = want.length ? want : PARTS
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vfx-prism-'))
+process.env.STUDIO_NOTES_DIR = tmp // before Vite reads its config
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14247 } })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+const report = {}
+const say = (...a) => console.log(...a)
+/** Checks that do not stop the run: each failure is printed and counted, and the run fails at its end. */
+const failures = []
+const soft = (f) => (...a) => {
+  try {
+    f(...a)
+  } catch (e) {
+    if (!(e instanceof assert.AssertionError)) throw e
+    failures.push(e.message)
+    console.log('CHECK FAILED', e.message.split('\n').slice(0, 8).join('\n'))
+  }
+}
+const check = Object.assign(soft(assert), { equal: soft(assert.equal), deepEqual: soft(assert.deepEqual), match: soft(assert.match), notEqual: soft(assert.notEqual) })
+/** Pictures within this many pixels more than two levels apart are the same picture; a change is at least DIFFER. */
+const SAME = 16,
+  DIFFER = 200
+
+async function open(url, viewport = { width: 1366, height: 768 }) {
+  const page = await browser.newPage({ viewport, acceptDownloads: true })
+  page.on('pageerror', (e) => errors.push(url + ' ' + e.message))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(url + ' ' + m.text()) })
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
+  page.js = []
+  page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
+  await page.goto(base + url)
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.vfx && window.__fox?.studio, null, { timeout: 30000 })
+  await page.waitForTimeout(1200)
+  return page
+}
+
+try {
+  const page = await open('studio?item=rin')
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
+  const canvasCount = () => v(() => document.querySelectorAll('canvas').length)
+  // A moment of the library's tests as a frame of the 60 a second clock, whole: the timeline holds whole frames, and a
+  // fractional seek is drawn once and then again on its whole frame.
+  const at = (ms) => Math.round((ms / 1000) * 60)
+
+  // ---- Pictures: the room canvas read now, kept in the page; compared with a tolerance.
+  /** Read the room canvas; returns its index and its numbers (mean, bright pixels, near-white share, colours, GL error). */
+  const grab = () => v(() => {
+    const c = document.querySelector('canvas.vx-view'), g = c.getContext('webgl2')
+    const w = g.drawingBufferWidth, hgt = g.drawingBufferHeight, px = new Uint8Array(w * hgt * 4)
+    g.readPixels(0, 0, w, hgt, g.RGBA, g.UNSIGNED_BYTE, px)
+    const kept = (window.__v9shots ??= [])
+    kept.push(px)
+    let sum = 0, bright = 0, white = 0
+    const colors = new Set()
+    for (let i = 0; i < px.length; i += 4) {
+      const y = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]
+      sum += y
+      bright += +(y > 65)
+      white += +(y > 250)
+      if (i % 32 === 0) colors.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2])
+    }
+    return { i: kept.length - 1, mean: sum / (w * hgt), bright, white: white / (w * hgt), colors: colors.size, width: w, height: hgt, gl: g.getError() }
+  })
+  /** Pixels of two grabbed pictures more than two levels apart, and the largest difference. */
+  const compare = (a, b) => v(([a, b]) => {
+    const A = window.__v9shots[a.i], B = window.__v9shots[b.i]
+    if (A.length !== B.length) return { over: Infinity, max: 255 }
+    let over = 0, max = 0
+    for (let i = 0; i < A.length; i += 4) {
+      const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]))
+      over += +(d > 2)
+      if (d > max) max = d
+    }
+    return { over, max }
+  }, [a, b])
+  const same = async (a, b, what) => {
+    const d = await compare(a, b)
+    check(d.over <= SAME, what + ': not the same picture, ' + JSON.stringify(d))
+    return d
+  }
+  const differ = async (a, b, what) => {
+    const d = await compare(a, b)
+    check(d.over >= DIFFER, what + ': the picture does not change, ' + JSON.stringify(d))
+    return d
+  }
+  /** The room's picture at a frame (fractions allowed), with an outcome and the layers in `off` switched off. */
+  async function shot(frame, off = [], outcome) {
+    await v(([frame, off, outcome]) => {
+      const x = window.__studio.vfx
+      for (const l of x.layers()) if (l.on === off.includes(l.id)) x.setLayer(l.id, !l.on)
+      if (outcome && x.active().state.outcome !== outcome) x.outcome(outcome)
+      x.seek(frame)
+    }, [frame, off, outcome])
+    const p = await grab()
+    assert.equal(p.gl, 0, 'GL error ' + p.gl)
+    return p
+  }
+  /** Open a room held still on its first source; every control of its panel must be a command. */
+  async function enter(id, state) {
+    await show(page, 'VFX')
+    const before = { canvases: await canvasCount(), programs: await v(() => window.__studio.vfx.programs()) }
+    await v(([id, state]) => window.__studio.vfx.open(id, state), [id, state])
+    await v(() => window.__studio.tl.stop(true))
+    assert.equal(await v(() => document.querySelectorAll('canvas:not(.vx-roompanel *)').length), before.canvases + 1, id + ': opening the room adds one canvas')
+    assert.equal(await v(() => window.__studio.vfx.room()?.id), id)
+    assert(await page.isVisible('canvas.vx-view'), id + ': the room canvas does not show')
+    const loose = await v(() => [...document.querySelectorAll('#studio .vx-roompanel :is(button, input, select)')].filter((n) => !n.dataset.cmd).map((n) => n.outerHTML.slice(0, 80)))
+    assert.deepEqual(loose, [], id + ': a control of the room is not a command')
+    return before
+  }
+  /** Leave the room: one canvas fewer, the main renderer as before, nothing left on the room's renderer. */
+  async function leave(id, before) {
+    await v(() => window.__studio.vfx.close())
+    await page.waitForTimeout(200)
+    assert.equal(await canvasCount(), before.canvases, id + ': closing the room left a canvas')
+    assert.equal(await v(() => window.__studio.vfx.programs()), before.programs, id + ': the main renderer linked programs for the room')
+    const left = await v(() => window.__studio.vfx.left())
+    assert.deepEqual(left, { room: id, geometries: 0, textures: 0 }, id + ': the room left geometries or textures on its renderer')
+    return left
+  }
+  /** Play every frame of the active source, layers cycling; returns the programs the room's renderer linked meanwhile. */
+  const sweep = (step = 2) => v((step) => {
+    const x = window.__studio.vfx, a = x.active(), ids = x.layers().map((l) => l.id), p0 = x.roomPrograms()
+    for (let f = 0; f < a.frames; f += step) {
+      ids.forEach((l, i) => x.setLayer(l, (f / step) % (ids.length + 2) !== i + 1))
+      x.seek(f)
+    }
+    for (const l of ids) x.setLayer(l, true)
+    return x.roomPrograms() - p0
+  }, step)
+  /** A file the room saves when a command's button is clicked. */
+  async function saved(id) {
+    // Through the command, as its button would: the layout part checks that the buttons can be reached.
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), cmd(id)])
+    assert.equal(await d.failure(), null)
+    const file = path.join(tmp, d.suggestedFilename())
+    await d.saveAs(file)
+    return file
+  }
+  /** A stroke on the paint pad with the mouse, between two points given as fractions of the pad's canvas. */
+  async function stroke(x0, y0, x1, y1) {
+    const pad = page.locator('#studio canvas.vx-pad-canvas')
+    await pad.scrollIntoViewIfNeeded()
+    const b = await pad.boundingBox()
+    await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 5 })
+    await page.mouse.up()
+  }
+  const pad = () => v(() => window.__studio.vfx.pad())
+  const stats = () => page.textContent('#studio .vx-roompanel output.vx-stats')
+
+  if (parts.includes('prism')) {
+    const { recipes, budget } = await import('../src/vfxlib/prism.mjs')
+    await v(() => localStorage.removeItem('vesper_prism_presets_v1'))
+    const before = await enter('prism')
+    const a = await v(() => window.__studio.vfx.active())
+    check.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.length], ['lib:prism', 180, 'pure', 'library', 'room', 0])
+    // The player opens every source at its start and plays (the lab opened 1340 ms in, held); a theme goes to its
+    // opening moment, held.
+    check(a.frame < 10, 'the room does not open at its start: frame ' + a.frame)
+    const ids = (await v(() => window.__studio.vfx.layers())).map((l) => l.id)
+    check.deepEqual(ids, ['slash', 'bloom', 'dissolve', 'shards', 'network', 'world'])
+    // studio-test.mjs: each of the six switches changes the picture at 1580 ms; the three themes are three pictures.
+    const all = await shot(at(1580))
+    for (const l of ids) await differ(await shot(at(1580), [l]), all, 'the layer ' + l)
+    const themes = []
+    for (const r of recipes) {
+      await cmd('room.theme', r.name)
+      check.equal((await v(() => window.__studio.vfx.room().state)).recipe.name, r.name)
+      // The timeline holds whole frames: the opening moment's frame, rounded down.
+      check(Math.abs((await v(() => window.__studio.vfx.active().frame)) - (Math.round(1340 / r.speed) / 1000) * 60) < 1, r.name + ' does not go to its opening moment: frame ' + (await v(() => window.__studio.vfx.active().frame)))
+      check.equal(await v(() => window.__studio.vfx.active().frames), Math.round(Math.round(3000 / r.speed) * 0.06), r.name + ': the source is not 3000 / speed ms long')
+      themes.push(await shot(at(1100)))
+    }
+    await differ(themes[0], themes[1], 'Thiên Hồ against Xích Diệm')
+    await differ(themes[1], themes[2], 'Xích Diệm against Nguyệt Ảnh')
+    await differ(themes[0], themes[2], 'Thiên Hồ against Nguyệt Ảnh')
+    await cmd('room.theme', recipes[0].name)
+    // The same moment twice, forward, back and forward again.
+    const pose = await shot(at(1340))
+    await shot(at(2400))
+    await shot(at(300))
+    const again = await shot(at(1340))
+    const twice = await same(again, pose, '1340 ms the second time')
+    check(pose.bright > 1000 && pose.white < 0.12, 'the opening moment is dark or blown out ' + JSON.stringify(pose))
+    // 69: seven casters at 1640 ms share 1,000 particles; references/studio.md's 39 draw calls and 28,912 triangles.
+    await cmd('room.count', '7')
+    await shot(at(1640))
+    const seven = await stats()
+    check.match(seven, /^1000 \/ 1000 hạt · \d+ lệnh vẽ · [\d.]+ △$/, 'stats at seven casters: ' + seven)
+    const [, calls, tris] = /· (\d+) lệnh vẽ · ([\d.]+) △/.exec(seven)
+    await cmd('room.limit', 400)
+    await cmd('room.count', '3')
+    await shot(at(1640))
+    check.match(await stats(), /^400 \/ 400 hạt/, 'three casters, 400 particles: ' + (await stats()))
+    check.equal(budget(3, 400).reduce((a, b) => a + b), 400)
+    await cmd('room.limit', 0)
+    await shot(at(1640))
+    check.match(await stats(), /^0 \/ 0 hạt/)
+    await cmd('room.limit', 1000)
+    await cmd('room.count', '1')
+    // Thang xám is the canvas's look only; the picture read stays in colour.
+    const colour = await shot(at(1340))
+    await cmd('room.gray', true)
+    check.equal(await page.$eval('canvas.vx-view', (c) => c.style.filter), 'grayscale(1)')
+    await same(await shot(at(1340)), colour, 'Thang xám changed the picture read')
+    await cmd('room.gray', false)
+    // 63: another seed, other colours, more emission: other pictures; the field is a 256 x 256 PNG.
+    await cmd('room.roll')
+    check.equal((await v(() => window.__studio.vfx.room().state)).recipe.seed, recipes[0].seed + 1)
+    await differ(await shot(at(1340)), colour, 'a new seed')
+    const png = fs.readFileSync(await saved('room.field'))
+    check.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [256, 256], 'element.png is not 256 x 256')
+    await cmd('room.theme', recipes[0].name)
+    await cmd('room.tone', '#ff1023')
+    await differ(await shot(at(1340)), colour, 'the body colour')
+    await cmd('room.emission', 3.5)
+    check.equal((await v(() => window.__studio.vfx.room().state)).recipe.emission, 3.5)
+    // The speed: the source's length follows, the moment of the cast is kept.
+    await shot(at(1000))
+    await cmd('room.speed', 2)
+    const fast = await v(() => window.__studio.vfx.active())
+    check.deepEqual([fast.frames, Math.round(fast.frame)], [90, 30], 'speed 2: 1500 ms long, 1000 ms becomes 500 ms')
+    check.deepEqual(fast.markers.map((m) => +m.frame.toFixed(3)), [0.98, 1.34, 1.64].map((t) => +((t / 2) * 60).toFixed(3)))
+    await cmd('room.theme', recipes[0].name)
+    // The scene as a PNG of the canvas's size.
+    const scene = fs.readFileSync(await saved('room.capture'))
+    check.deepEqual([scene.readUInt32BE(16), scene.readUInt32BE(20)], [colour.width, colour.height], 'scene.png is not the canvas size')
+    // 62: the four shapes are four masks and four pictures; the paint pad's checks on Lụa.
+    const shapes = [], looks = []
+    for (const s of ['silk', 'flame', 'quill', 'shard']) {
+      await cmd('room.shape', s)
+      shapes.push((await pad()).hash)
+      looks.push(await shot(at(1340)))
+    }
+    check.equal(new Set(shapes).size, 4, 'two shapes are the same mask')
+    for (let i = 1; i < 4; i++) await differ(looks[i], looks[0], 'the shape ' + i)
+    await cmd('room.shape', 'silk')
+    const start = await pad(), drawn = await shot(at(1340))
+    check.deepEqual([start.width, start.height, start.steps], [1024, 256, 0])
+    await stroke(0.05, 0.35, 0.95, 0.35)
+    const one = await pad(), inked = await grab()
+    check.notEqual(one.hash, start.hash, 'a stroke does not change the mask')
+    await differ(inked, drawn, 'a stroke on the mask')
+    await cmd('pad.erase', true)
+    await stroke(0.05, 0.6, 0.95, 0.6)
+    const two = await pad(), rubbed = await grab()
+    check(two.erasing && two.hash !== one.hash, 'the eraser changes nothing')
+    await differ(rubbed, inked, 'erasing')
+    await cmd('pad.erase', false)
+    await cmd('pad.undo')
+    check.equal((await pad()).hash, one.hash, 'undo does not give the stroke before back')
+    await same(await grab(), inked, 'the picture after undo')
+    await cmd('pad.undo')
+    check.equal((await pad()).hash, start.hash, 'two undos do not give the original back')
+    await same(await grab(), drawn, 'the picture after two undos')
+    // A mask PNG out, the original back, in again.
+    await stroke(0.05, 0.35, 0.95, 0.35)
+    const painted = await pad(), paintedLook = await grab()
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), cmd('pad.export')])
+    check.equal(d.suggestedFilename(), 'slash.png')
+    const maskPng = path.join(tmp, 'slash.png')
+    await d.saveAs(maskPng)
+    await cmd('pad.reset')
+    check.equal((await pad()).hash, start.hash, 'Nét gốc does not give the drawing back')
+    await page.setInputFiles('#studio input[data-cmd="pad.import"]', maskPng)
+    await page.waitForFunction((n) => window.__studio.vfx.pad().changes > n, painted.changes + 1, { timeout: 10000 })
+    check.equal((await pad()).hash, painted.hash, 'a PNG out and in again is another mask')
+    await same(await grab(), paintedLook, 'the picture after the PNG came back')
+    // 70: three snapshots kept in the browser; out as the lab's JSON, in again on the same picture.
+    for (const r of recipes.slice(1)) {
+      await cmd('room.theme', r.name)
+      await cmd('room.save')
+    }
+    await cmd('room.theme', recipes[0].name)
+    await stroke(0.05, 0.35, 0.95, 0.35)
+    await shot(at(1580), ['network'])
+    await cmd('room.name', 'Thử nghiệm')
+    await cmd('room.save')
+    check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 3)
+    check.equal(await v(() => JSON.parse(localStorage.getItem('vesper_prism_presets_v1')).length), 3)
+    const mine = await shot(at(1340), ['network'])
+    const exported = JSON.parse(fs.readFileSync(await saved('room.export'), 'utf8'))
+    check.equal(exported.version, 1)
+    check.deepEqual(exported.items.map((x) => x.p.name), [recipes[1].name, recipes[2].name, 'Thử nghiệm'])
+    check.deepEqual(exported.items[2].layers, [true, true, true, true, false, true])
+    check(exported.items.every((x) => x.mask.startsWith('data:image/png;base64,')))
+    // Elsewhere, then the file in again: the set grows to six and opens on the first it brought, Xích Diệm.
+    await cmd('room.theme', recipes[2].name)
+    await cmd('room.count', '3')
+    const file = path.join(tmp, 'set.json')
+    fs.writeFileSync(file, JSON.stringify({ version: 1, items: [exported.items[2], exported.items[0]] }))
+    await page.setInputFiles('#studio input[data-cmd="room.import"]', file)
+    await page.waitForFunction(() => document.querySelectorAll('#studio button[data-cmd="room.snapshot"]').length === 5, null, { timeout: 10000 })
+    check.equal((await v(() => window.__studio.vfx.room().state)).recipe.name, 'Thử nghiệm')
+    check.equal(await v(() => window.__studio.vfx.layers().find((l) => l.id === 'network').on), false, 'the snapshot\'s layers did not come back')
+    await cmd('room.count', '1')
+    const back = await shot(at(1340), ['network'])
+    const roundTrip = await same(back, mine, 'a snapshot out as JSON and in again')
+    // Colours from another room's JSON; a broken file or a 25th snapshot changes nothing.
+    const fire = path.join(tmp, 'fire.json')
+    fs.writeFileSync(fire, JSON.stringify({ style: 'fire', tint: '#ff1023', accent: '#11de34' }))
+    await page.setInputFiles('#studio input[data-cmd="room.import"]', fire)
+    await page.waitForFunction(() => window.__studio.vfx.room().state.recipe.tone === '#ff1023', null, { timeout: 10000 })
+    check.equal(await page.inputValue('#studio input[data-cmd="room.tone"]'), '#ff1023')
+    check.equal((await v(() => window.__studio.vfx.room().state)).recipe.name, 'Tam Ấn · fire')
+    const bad = path.join(tmp, 'bad.json')
+    fs.writeFileSync(bad, JSON.stringify({ version: 1, items: Array.from({ length: 20 }, () => exported.items[0]) }))
+    await page.setInputFiles('#studio input[data-cmd="room.import"]', bad)
+    await page.waitForTimeout(400)
+    check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 5, 'a set past 24 was taken')
+    // Xóa bản removes the snapshot chosen.
+    await page.click('#studio button[data-cmd="room.snapshot"] >> nth=4')
+    await cmd('room.drop')
+    check.equal(await v(() => JSON.parse(localStorage.getItem('vesper_prism_presets_v1')).length), 4)
+    // 0 programs linked while playing after warm().
+    await cmd('room.theme', recipes[0].name)
+    await cmd('room.count', '7')
+    const linked = await sweep(1)
+    check.equal(linked, 0, 'playing after warm() linked ' + linked + ' programs')
+    await cmd('room.count', '1')
+    const left = await leave('prism', before)
+    // The snapshots stay in this browser; a note's state opens the room on its recipe and settings.
+    const state = { recipe: { ...recipes[2], tone: '#22aa66', emission: 3 }, count: 3, limit: 600, gray: true }
+    await enter('prism', state)
+    check.deepEqual(await v(() => window.__studio.vfx.room().state), state)
+    check.equal(await page.inputValue('#studio input[data-cmd="room.tone"]'), '#22aa66')
+    check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 4, 'the snapshots did not stay in the browser')
+    check.match(await stats(), /^600 \/ 600 hạt|^0 \/ 600 hạt/)
+    await leave('prism', before)
+    await v(() => localStorage.removeItem('vesper_prism_presets_v1'))
+    report.prism = { seven: { calls: +calls, triangles: tris }, twice, roundTrip, left }
+    say('prism', JSON.stringify(report.prism))
+  }
+
+  await page.close()
+
+  assert.deepEqual(errors, [], 'page errors')
+  assert.deepEqual(failures, [], failures.length + ' checks failed')
+  say('vfx-prism passed', JSON.stringify(report))
+} catch (e) {
+  console.error('FAILED', e.stack || e.message)
+  if (errors.length) console.error(errors.join('\n'))
+  process.exitCode = 1
+} finally {
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+  fs.rmSync(tmp, { recursive: true, force: true })
+}

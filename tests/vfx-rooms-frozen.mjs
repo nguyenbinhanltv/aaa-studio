@@ -3,28 +3,25 @@
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
-//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi (default all)
+//   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi prism (default all)
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildDir, launch } from './lib/studio-page.mjs'
+import { git, LIBRARY, sealed, TAG } from './lib/frozen.mjs'
 
-const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm trinity koi)'
+const USAGE = 'node tests/vfx-rooms-frozen.mjs <buildDir> [room...]   (rooms: arts brush tempest bloom moon wyrm trinity koi prism)'
 const outDir = buildDir(USAGE, true)
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const TAG = 'vfx-library-frozen'
-const OLD = '.agents/skills/aaa-combat-vfx/assets/library'
-const git = (...a) => execFileSync('git', a, { cwd: root, maxBuffer: 1 << 28 })
 
 // ---- The sealed labs: the library's top-level files as they were at the tag, next to the project's node_modules.
 const frozen = path.join(fs.realpathSync(path.join(root, 'work')), 'vfx-frozen')
 fs.rmSync(frozen, { recursive: true, force: true })
 fs.mkdirSync(frozen, { recursive: true })
-for (const line of git('ls-tree', TAG, OLD + '/').toString().split('\n')) {
+for (const line of git('ls-tree', TAG, LIBRARY + '/').split('\n')) {
   const m = /^\d+ blob \w+\t(.+)$/.exec(line)
-  if (m) fs.writeFileSync(path.join(frozen, path.basename(m[1])), git('show', `${TAG}:${m[1]}`))
+  if (m) fs.writeFileSync(path.join(frozen, path.basename(m[1])), sealed(path.basename(m[1])))
 }
 const { bundle } = await import(pathToFileURL(path.join(frozen, 'build.mjs')).href)
 
@@ -207,6 +204,33 @@ const koi = (variant, ms, mode = 'hit', off = []) => ({
     x.seek((ms / 1000) * 60)
   }, { variant, ms, mode, off }],
 })
+// Bàn phối (V9): the lab's theme buttons, caster count, particle limit and six layer buttons against the room's
+// theme, count and limit commands and its layers.
+const prism = (theme, ms, count = 1, limit = 1000, off = []) => ({
+  name: `${['fox', 'flame', 'moon'][theme]} ${ms} ms x${count}${limit === 1000 ? '' : ' limit ' + limit}${off.length ? ' off ' + off.join('+') : ''}`,
+  lab: [({ theme, ms, count, limit, off }) => {
+    const $ = (id) => document.getElementById(id)
+    const ids = ['slash', 'bloom', 'dissolve', 'shards', 'network', 'world']
+    $('themes').children[theme].click()
+    $('count').value = count
+    $('limit').value = limit
+    ;[...$('layers').children].forEach((b, i) => { if ((b.getAttribute('aria-pressed') === 'true') === off.includes(ids[i])) b.click() })
+    $('seek').value = ms
+    $('seek').dispatchEvent(new Event('input'))
+    return $('view')
+  }, { theme, ms, count, limit, off }],
+  room: [async ({ theme, ms, count, limit, off }) => {
+    const x = window.__studio.vfx, run = window.__studio.commands.run
+    await x.pick('lib:prism')
+    window.__studio.tl.stop(true)
+    await run('room.theme', ['Thiên Hồ', 'Xích Diệm', 'Nguyệt Ảnh'][theme])
+    await run('room.count', String(count))
+    await run('room.limit', limit)
+    window.__studio.tl.stop(true)
+    for (const l of x.layers()) x.setLayer(l.id, !off.includes(l.id))
+    x.seek((ms / 1000) * 60)
+  }, { theme, ms, count, limit, off }],
+})
 /** Give the lab's canvas a size in CSS pixels, so its drawing buffer (the lab's own pixel ratio) is whole. */
 const sized = (w, h) => [([w, h]) => {
   Object.assign(document.getElementById('view').style, { width: w + 'px', height: h + 'px', flex: 'none' })
@@ -240,6 +264,15 @@ const bloom = (ms, element = 0, hit = true, off = [], cut = 0, fixed = false) =>
   }, { ms, element, hit, off, cut, fixed }],
 })
 const ROOMS = {
+  prism: {
+    // studio-test.mjs drove the lab in an iframe; alone, the lab draws at a pixel ratio of 1.3: 800 x 400 is a buffer
+    // of 1040 x 520.
+    viewport: { width: 1366, height: 900 },
+    size: sized(800, 400),
+    // Moments on whole frames of the room's 60 a second clock (multiples of 50 ms): the timeline holds whole frames.
+    shots: [prism(0, 1350), prism(0, 1600), prism(0, 1100), prism(0, 1650, 7), prism(0, 1650, 3, 400), prism(0, 1600, 1, 1000, ['bloom']), prism(0, 1600, 1, 1000, ['dissolve', 'shards']),
+      prism(1, 1100), prism(1, 700), prism(2, 1100), prism(2, 2400), prism(2, 1500, 7, 1400, ['world']), prism(0, 1350)],
+  },
   koi: {
     // koi-test.mjs's page size; the lab draws at a pixel ratio of 1.35: 800 x 400 is a buffer of 1080 x 540.
     viewport: { width: 1350, height: 940 },
