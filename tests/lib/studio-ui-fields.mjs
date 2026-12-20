@@ -34,13 +34,16 @@ export async function fields({ open, outDir, errors }) {
   let morphItem = null, morph = null
   for (const id of ['hiyuki', 'qing', 'xueli']) {
     await choose(id)
-    // A blendshape the game leaves still (no blink, no lip sync): the same value over 0.6 s.
+    // A blendshape the game leaves still (no blink, no lip sync): not named for the eyes or the mouth, and the same value
+    // over 4 s (a blink comes every few seconds, so 0.6 s could fall between two: gate 17 read Blink mid-blink).
     morph = await ev(async () => {
       const r = window.__studio.rig, meshes = r.info().meshes.filter((x) => x.morphs.length)
       const read = () => meshes.flatMap((m) => m.morphs.map((s) => r.value(m.name, s)))
-      const a = read(); await new Promise((ok) => setTimeout(ok, 300)); const b = read(); await new Promise((ok) => setTimeout(ok, 300)); const c = read()
+      const takes = []
+      for (let k = 0; k < 9; k++) { if (k) await new Promise((ok) => setTimeout(ok, 500)); takes.push(read()) }
+      const moving = /blink|wink|eye|brow|mouth|lip|jaw|smile|vrc\.v_|^(a|i|u|e|o|aa|ih|ou|ee|oh)$/i
       let i = 0
-      for (const m of meshes) for (const s of m.morphs) { if (a[i] === b[i] && b[i] === c[i]) return { mesh: m.name, shape: s, count: m.morphs.length }; i++ }
+      for (const m of meshes) for (const s of m.morphs) { if (!moving.test(s) && takes.every((t) => t[i] === takes[0][i])) return { mesh: m.name, shape: s, count: m.morphs.length }; i++ }
       return null
     })
     if (morph) { morphItem = id; break }
