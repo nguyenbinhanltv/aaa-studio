@@ -6,9 +6,10 @@
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
-//   coming    Xưởng Charakuru and Thư viện SFX show a panel that says what is to come, in Vietnamese, with no empty
-//             list; on a build Charakuru says it runs on the dev server (npm run dev) and its command is locked
-//   keys      F6 reaches the browser in Thư viện SFX (its panel has a button); Ctrl+K lists the seven workspaces
+//   coming    Xưởng Charakuru shows a panel that says what is to come, in Vietnamese, with no empty list; on a build
+//             it says it runs on the dev server (npm run dev) and its command is locked. Thư viện SFX lists its sounds
+//             (Studio v3 W5; tests/studio-sfx.mjs checks the list)
+//   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
 //             Charakuru, and link() from Thư viện SFX opens Thư viện SFX
@@ -104,9 +105,9 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   assert(W.animation.parts.includes('clips') && W.vfx.parts.includes('moves') && W.library.parts.includes('rooms'), 'clips, moves or rooms out of place')
 
   // ---- coming ----
-  for (const id of ['charakuru', 'sfx']) {
-    const [c] = W[id].coming
-    assert(c && /Sắp có ở đây/.test(c.text) && c.text.length > 120, id + ': no panel saying what is to come: ' + JSON.stringify(W[id].coming))
+  {
+    const [c] = W.charakuru.coming
+    assert(c && /Sắp có ở đây/.test(c.text) && c.text.length > 120, 'charakuru: no panel saying what is to come: ' + JSON.stringify(W.charakuru.coming))
   }
   const dev = W.charakuru.parts.includes('tree')
   if (!dev) {
@@ -115,9 +116,13 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     report.charakuruLocked = locked
     assert(locked, 'charakuru.open is not locked on a build')
   }
-  assert(W.sfx.coming[0].buttons.includes('ui.show'), 'Thư viện SFX has no button to the volume layer')
+  // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.
+  assert.equal(W.sfx.coming.length, 0, 'Thư viện SFX still shows a placeholder')
+  await ev(() => window.__studio.ui.show('ws:sfx'))
+  await page.waitForSelector('#studio [data-ui="browser"] .sfx-row', { timeout: 30000 })
+  report.sfxRows = await ev(() => document.querySelectorAll('#studio [data-ui="browser"] .sfx-row').length)
 
-  // ---- keys: F6 into the placeholder's browser; Ctrl+K lists the seven ----
+  // ---- keys: F6 into the Thư viện SFX's browser; Ctrl+K lists the seven ----
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(150)
   await ev(() => document.activeElement?.blur())
   const regions = []

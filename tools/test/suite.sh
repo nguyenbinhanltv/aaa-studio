@@ -63,6 +63,7 @@ q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, link
 q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
 q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
+q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
