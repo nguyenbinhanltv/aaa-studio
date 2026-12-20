@@ -20,7 +20,7 @@
 | World | `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts` |
 | Effects | `havoc.ts`, `impact.ts`, `curl.ts`, `fx.ts`, `parry.ts`, `surfaces.ts` (see [vfx.md](vfx.md)) |
 | Picture | `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts` (palettes), `src/core/view-size.ts` (Studio v2 L9: the picture's size, the Studio's viewport cell or the window; the only module that reads the window's size) |
-| HUD | `src/studio/arenas/legacy-game-arena/hud/hud.ts` (gauges, cooldowns, the target's mark and lock, Qingxiao's gauges; built by `hud()`, nothing at load), `src/core/dom.ts` (`$`, the notice line, the palette's accent), `portrait.ts`, `style.css`, `roster.css` (Qingxiao's gauges); the top bar's `#mute` in `src/core/audio-ui.ts` |
+| HUD | `src/studio/arenas/legacy-game-arena/hud/page.ts` (the `#hud` and old `#panel` markup, built in code; in the page only on `?qa` and in the Phòng tập, Studio v3 B3), `hud/hud.ts` (gauges, cooldowns, the target's mark and lock, Qingxiao's gauges; built by `hud()`, nothing at load), `hud/hud.css`, `src/core/dom.ts` (`$` and `byId()`, which find the HUD's elements in or out of the page, the notice line, the palette's accent), `portrait.ts`, `roster.css` (Qingxiao's gauges); the top bar's `#mute` in `src/core/audio-ui.ts` |
 | Sound | `sound.ts`, `src/audio/` (see [audio.md](audio.md)) |
 | Other | `freelook.ts`, `src/studio/` |
 

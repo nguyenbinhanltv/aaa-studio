@@ -2,7 +2,7 @@
    Names follow shadcn/ui's CSS variable set so the tokens can be shared later; the values are shadcn/ui v4's
    "neutral" theme, `.dark` block, set on :root because the Studio has only this theme. No React, no Tailwind.
    Studio-only tokens carry the `--st-` prefix and are written in terms of the shadcn ones where they can be.
-   The game's `#hud` sets its own `--accent` (src/style.css, src/ui.ts); #studio is not inside #hud. */
+   The game's `#hud` sets its own `--accent` (legacy-game-arena/hud/hud.css, src/core/dom.ts); #studio is not inside #hud. */
 :root {
   --radius: 0.5rem;
   --background: oklch(0.145 0 0);
