@@ -11,7 +11,8 @@
 // of the files fetched during it whose size the server gives (not compressed ones); they stay written on its row.
 // The frame is not quite opaque (99.6 %), as the old loading screen was not: the old HUD under it is still
 // composited, so Chrome rasters its layers during the warm-up rather than in the first frames after it (a fully opaque
-// cover is culled).
+// cover is culled). Studio v3 B3: that HUD is under the frame on ?qa only; the Studio's page has none during start-up
+// (it comes in with the Phòng tập, legacy-game-arena/hud/page.ts, which shows its labels once then).
 import "./styles/tokens.css";
 import "./boot-screen.css";
 import { h } from "./ui/dom";
