@@ -1,10 +1,11 @@
 // Studio v2 L1: window.__studio, version 2. Every version 1 member stays as it was (tests/contracts/studio-api-v1.json);
 // version 2 adds `version`, `commands` (the table of src/studio/ui/commands.ts) and `ui` (panels by id).
-// L3b adds `tasks` (the long jobs of src/studio/ui/tasks.ts); L6 adds `history` (undo and redo); L7 will add `snapshot`,
-// `restore` and `link`.
+// L3b adds `tasks` (the long jobs of src/studio/ui/tasks.ts); L6 adds `history` (undo and redo); L7 adds `snapshot`,
+// `restore` and `link` (src/studio/state.ts) and `palette` (Ctrl+K).
 import { commands, type CommandInfo } from "./ui/commands";
 import { cancelTask, taskInfo } from "./ui/tasks";
 import { history } from "./ui/history";
+import type { StudioState } from "./state";
 
 /** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:Ghi chú"),
  *  `dock:<dock tab>` ("dock:Hiệu năng"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
@@ -30,11 +31,20 @@ export interface StudioApi {
   /** Studio v2 L6: undo and redo (src/studio/ui/history.ts), as Ctrl+Z and Ctrl+Shift+Z do; false when there was
    *  nothing to take back. `list()`: the labels of both stacks, oldest first. */
   history: { undo(): boolean; redo(): boolean; list(): { undo: string[]; redo: string[] } };
+  /** Studio v2 L7 (src/studio/state.ts): where the Studio is, whole; back to such a state, part by part in a fixed
+   *  order (which parts went and which could not); the address that opens it there (now by default). */
+  snapshot(): StudioState;
+  restore(s: Partial<StudioState>): Promise<{ applied: string[]; skipped: string[] }>;
+  link(s?: StudioState): string;
+  /** The Ctrl+K palette: open, close, and type in it (the rows that show). */
+  palette: { open(): void; close(): void; readonly shown: boolean; find(text: string): { id: string; label: string; disabled: boolean }[] };
 }
+export type StateApi = Pick<StudioApi, "snapshot" | "restore" | "link" | "palette">;
 
 /** The version 1 members, plus version 2's. */
-export function studioApi<V extends object>(v1: V, ui: StudioUi): V & StudioApi {
+export function studioApi<V extends object>(v1: V, ui: StudioUi, state: StateApi): V & StudioApi {
   const v2: StudioApi = {
+    ...state,
     version: "2.0.0",
     commands: { list: () => commands.list(), has: (id) => commands.has(id), run: (id, args) => commands.run(id, args) },
     ui,

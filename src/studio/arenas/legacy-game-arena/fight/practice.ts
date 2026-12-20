@@ -1,10 +1,14 @@
 // Studio v2 G5: the Phòng tập. Loaded on its first use (the "Phòng tập" button, `?practice`, `__studio.practice.enter()`);
 // enter() hands the keyboard, the mouse and the camera to the fight, leave() (Esc or "Thoát điều khiển") gives the Studio
 // back its item, clip, time, speed, loop, "Tại chỗ", looped VFX row and camera as they were.
+// Studio v2 L7: what the Studio was is its StudioState (src/studio/state.ts): snapshot() on the way in, restore() on
+// the way out. Kept beside it: the fighter's ground position (the fight's, not the Studio's) and the VFX row that
+// played again and again.
 import "../../arenas.css";
 import type { StudioHost } from "../../../studio";
 import type { studioCamera } from "../../../camera";
 import type { timeline } from "../../../timeline";
+import type { StudioState } from "../../../state";
 import { mode } from "../../mode";
 import { attach, detach } from "./input";
 import { h } from "../../../ui/dom";
@@ -26,6 +30,9 @@ export interface PracticeCtx {
   looped(): string | null;
   loop(id: string | null): void;
   sync(): void;
+  /** The Studio's state now, and back to one (src/studio/state.ts). */
+  snapshot(): StudioState;
+  restore(s: StudioState): Promise<unknown>;
 }
 
 const OPPONENTS: [Opponent, string, string][] = [
@@ -37,18 +44,7 @@ const OPPONENTS: [Opponent, string, string][] = [
 export function practice(c: PracticeCtx) {
   const { host, tl, cam } = c,
     root = document.documentElement;
-  let saved: {
-    item: string;
-    clip: string | null;
-    t?: number;
-    stopped: boolean;
-    speed: number;
-    loop: boolean;
-    still: boolean;
-    looped: string | null;
-    cam: ReturnType<typeof cam.state>;
-    pos: number[];
-  } | null = null;
+  let saved: { state: StudioState; looped: string | null; pos: number[] } | null = null;
   let against: Opponent = "dummy";
 
   const bar = document.createElement("div");
@@ -75,22 +71,10 @@ export function practice(c: PracticeCtx) {
 
   function enter() {
     if (mode.captured) return;
-    const n = c.now();
-    saved = {
-      item: c.item(),
-      clip: tl.clip,
-      t: n.name === tl.clip ? n.t : undefined,
-      stopped: tl.stopped,
-      speed: tl.speed,
-      loop: tl.loop,
-      still: tl.still,
-      looped: c.looped(),
-      cam: cam.state(),
-      pos: host.pos.toArray(),
-    };
+    saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
     // The fighter who is out; a boss, weapon or cutscene item hands the stage to them.
     const fighter = host.active() ? "qing" : "rin";
-    if (saved.item !== fighter) c.choose(fighter);
+    if (saved.state.item !== fighter) c.choose(fighter);
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);
@@ -108,7 +92,7 @@ export function practice(c: PracticeCtx) {
     bar.hidden = false;
   }
 
-  function leave() {
+  async function leave() {
     const s = saved;
     if (!mode.captured || !s) return;
     saved = null;
@@ -120,19 +104,13 @@ export function practice(c: PracticeCtx) {
     host.settle();
     host.view(c.frame, c.each);
     cam.attach();
-    c.choose(s.item);
-    tl.setSpeed(s.speed);
-    tl.setLoop(s.loop);
+    c.choose(s.state.item);
+    // "Tại chỗ" last, after the position: it holds the fighter where she stands then.
+    const { still, ...rest } = s.state;
+    await c.restore({ ...rest, still: false });
     if (s.looped) c.loop(s.looped);
-    else if (s.clip && tl.pick(s.clip)) {
-      if (s.t === undefined) tl.stop(s.stopped);
-      else if (s.stopped) tl.seek(s.t);
-      else host.seek(s.t);
-    }
     host.pos.fromArray(s.pos);
-    // After the position: "Tại chỗ" holds the fighter where she stands now.
-    tl.setStill(s.still);
-    cam.restore(s.cam);
+    tl.setStill(still);
     cam.cut();
     c.sync();
   }
