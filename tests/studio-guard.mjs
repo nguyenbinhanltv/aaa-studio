@@ -27,7 +27,7 @@ const ask = (url, { method = 'GET', headers = {}, body } = {}) =>
     r.end(body)
   })
 
-const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'rin', itemName: 'Rin', status: 'new', created: new Date().toISOString() } })
+const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'qing', itemName: 'Qingxiao', status: 'new', created: new Date().toISOString() } })
 const json = { 'Content-Type': 'application/json' }
 const evil = 'http://evil.example'
 const cases = [

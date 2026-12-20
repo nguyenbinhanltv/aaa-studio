@@ -36,8 +36,8 @@ export interface QaHandle {
   preview(kind: string): void;
   fight: FightState;
   press(a: Action): void;
-  /** What the last tick left: Qingxiao's clip and its phase (0 for a loop), the fighter's own time step. */
-  frame(): { clip: string; p: number; dt: number; stop: number; speed: number; tip: T.Vector3 };
+  /** What the last tick left: Qingxiao's clip, its phase and length (0 for a loop), the fighter's own time step. */
+  frame(): { clip: string; p: number; dur: number; dt: number; stop: number; speed: number; tip: T.Vector3 };
 }
 
 /** `window.__qingQA`: 9 keys. */
@@ -74,6 +74,7 @@ export function exposeQa(g: Omit<QaHandle, "frame">, tip: T.Vector3) {
     frame: () => ({
       clip: String(g.party.action?.clip ?? g.party.s.clip),
       p: g.party.action ? Math.min(1, g.party.action.t / g.party.action.duration) : 0,
+      dur: g.party.action?.duration ?? 0,
       dt: Mv.heroDt,
       stop: S.stop,
       speed: Mv.speed,

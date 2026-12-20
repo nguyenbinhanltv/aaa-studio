@@ -2,7 +2,7 @@
 // The inspector's controls, the tree's roles, undo and redo (src/studio/ui/field.ts, src/studio/ui/history.ts,
 // src/studio/tree.ts):
 //   axe       rules label, select-name, button-name in #studio: 0 violations, over every workspace, tab and panel of
-//             __studio.ui.list() for Rin and for the item with blendshapes (the shader list scanned, the blendshape
+//             __studio.ui.list() for Qingxiao and for the item with blendshapes (the shader list scanned, the blendshape
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
 //             Tại chỗ, note filters) carries aria-pressed, and every shown button with `.on` says why (0 missing)
 //   number    0.4321 typed into a uniform's number box and Enter: __studio.shader.value() within 1e-6
@@ -32,7 +32,7 @@ export async function fields({ open, outDir, errors }) {
 
   // The item with blendshapes for the rig rows (HIYUKI's face; else the first that has any).
   let morphItem = null, morph = null
-  for (const id of ['hiyuki', 'rin', 'qing', 'xueli']) {
+  for (const id of ['hiyuki', 'qing', 'xueli']) {
     await choose(id)
     // A blendshape the game leaves still (no blink, no lip sync): the same value over 0.6 s.
     morph = await ev(async () => {
@@ -50,7 +50,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- axe and aria-pressed --------------------------------------------------------------------------------------
   const axe = new Map(), noPressed = new Set()
-  for (const item of ['rin', morphItem]) {
+  for (const item of new Set(['qing', morphItem])) {
     await choose(item)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
@@ -201,8 +201,8 @@ export async function fields({ open, outDir, errors }) {
   await ev(() => window.__studio.shader.remove('l6-test'))
   assert(report.toasts.preset.gone && report.toasts.preset.back, 'Xóa preset, Hoàn tác: ' + JSON.stringify(report.toasts.preset))
   // Chuyển động's Xóa
-  await choose('rin')
-  await ev(() => window.__studio.motion.record('A1'))
+  await choose('qing')
+  await ev(() => window.__studio.motion.record('Stringblade_1'))
   await ev(() => window.__studio.ui.show('dock:Chuyển động'))
   const motionRows = await ev(() => window.__studio.motion.results.length)
   await page.click('#studio [data-cmd="motion.clear"]')
@@ -222,7 +222,7 @@ export async function fields({ open, outDir, errors }) {
     const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })
     db.close()
-    const b = all.find((x) => x.key.startsWith('rin|E|') && !x.key.includes('|trước'))
+    const b = all.find((x) => x.key.startsWith('qing|E|') && !x.key.includes('|trước'))
     if (!b) return null
     const bytes = new Uint8Array(b.frames.reduce((n, f) => n + f.data.byteLength, 0))
     let at = 0

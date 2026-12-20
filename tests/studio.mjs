@@ -20,19 +20,17 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-// What each VFX entry must put on the stage: a clip of the active fighter (or the boss), or a state.
+// What each VFX entry must put on the stage: a clip of the fighter (or the boss), or a state.
 // A new entry in src/studio/fxlist.ts has to be added here.
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
-  rin: { chain: ['Combo_1','Combo_2','Combo_3'], E:'Skill_Resonance', Q:echo, F:'Eclipse_Open', R:'Ultimate_Liberation', R2:'Ultimate_Short', dodge:'Dodge_Forward', counter:'Dodge_Counter', jump:'Jump', concerto:'Swap_In' },
   qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', air: ['MidAir_1', 'MidAir_2', 'MidAir_3'], plunge: 'Plunge', reckoning: [...four('Ephemeral_'), 'Heavens_Reckoning'], R: 'Billows_Beneath_Heaven' },
   suhsin: { claw: 'Fox_Claw_Arc', dash: 'Fox_Acrobatic_Dash', summon: 'Fox_Summon_Burst', spirit: 'Fox_Spirit_Unleash' },
   tacet: { parry: 'Strike_Parry', dodge: 'Strike_Dodge' },
 }
-const SCENES = ['intro', 'phase2', 'clash', 'victory']
 // Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
 // window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
-const ITEMS = ['rin', 'qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', ...SCENES.map((s) => 's:' + s), 'w:eclipse', 'w:jian', 'w:heaven']
+const ITEMS = ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven']
 const SOURCES = ['fx', 'clip', 'spec']
 
 async function open(url, width = 1366, height = 768) {
@@ -69,19 +67,18 @@ try {
   }
 
   // ---- The studio ----
-  // Studio v2 G9b: on Rin, with Suhsin brought in by ?boss=fox, so every item of the tree can be chosen on one page.
-  const page = await open('studio?teamQA&item=rin&boss=fox')
+  // Studio v2 G9b: on Qingxiao, with Suhsin brought in by ?boss=fox, so every item of the tree can be chosen on one page.
+  const page = await open('studio?teamQA&item=qing&boss=fox')
   const wait = (ms) => page.waitForTimeout(ms)
   const key = async (k) => { await page.keyboard.press(k); await wait(150) }
   const state = () => page.evaluate(() => window.__studio.state())
   const choose = async (id, ms = 900) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(ms) }
   const tab = (name) => show(page, name)
-  const sceneNow = () => page.evaluate(() => document.querySelector('canvas').dataset.scene || '')
 
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
-  assert(first.item === 'rin' && first.backdrop === 'studio' && !(await sceneNow()), 'studio opens on ' + JSON.stringify(first))
-  assert.deepEqual(page.ready, { item: 'rin', set: { rin: true, fox: true } }, '__studio.ready on ?item=rin&boss=fox')
+  assert(first.item === 'qing' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
+  assert.deepEqual(page.ready, { item: 'qing', set: { fox: true } }, '__studio.ready on ?item=qing&boss=fox')
   const withFox = page.ready.set.fox
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
@@ -120,7 +117,7 @@ try {
   await toggle(page, 'panel:inspector'); await wait(300)
   const midFolded = await cellMid()
   assert(midFolded > midOpen + 100, 'folding the inspector does not widen the viewport: ' + [midOpen, midFolded])
-  for (const id of ITEMS.filter((i) => i[0] !== 's' || i[1] !== ':')) {
+  for (const id of ITEMS) {
     // HIYUKI's GLB and Tuyết Ly's VRM load the first time each is chosen.
     await choose(id, id[0] === 'w' ? 1100 : id === 'hiyuki' || id === 'xueli' ? 2500 : 600)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
@@ -128,17 +125,15 @@ try {
     assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midFolded) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed with the inspector folded: ' + what)
   }
   await toggle(page, 'panel:inspector'); await wait(300)
-  for (const id of ITEMS.filter((i) => i[0] !== 's' || i[1] !== ':')) {
+  for (const id of ITEMS) {
     await choose(id, id[0] === 'w' ? 1100 : 600)
     const f = await framed(), what = id + ' ' + JSON.stringify(f, (k, v) => (typeof v === 'number' ? Math.round(v) : v))
     assert((await state()).item === id, 'not chosen: ' + id)
     assert(f.top >= f.safe[0] - 2 && f.bottom <= f.safe[1] + 2 && Math.abs(f.x - f.mid) < 12 && Math.abs(f.mid - midOpen) < 1 && f.bottom - f.top > (f.safe[1] - f.safe[0]) * 0.45, 'badly framed: ' + what)
     // Suhsin's colossal form exists only when the page loaded her (Studio v2 G9b).
-    const s = await page.evaluate((fox) => ({ stand: window.__studio.weapon(), giant: fox ? window.__fox.colossal.visible : null, active: window.__studio.state().active }), withFox)
+    const s = await page.evaluate((fox) => ({ stand: window.__studio.weapon(), giant: fox ? window.__fox.colossal.visible : null }), withFox)
     assert.equal(s.stand.visible, id[0] === 'w', 'weapon stand, on ' + id)
     if (withFox) assert.equal(s.giant, id === 'colossus', 'the giant, on ' + id)
-    if (id === 'qing') assert.equal(s.active, 1, 'not out: ' + id)
-    if(id==='rin')assert.equal(s.active,0,'wrong fighter: '+id)
     await shot(page, 'item-' + id)
   }
 
@@ -149,7 +144,7 @@ try {
     assert.deepEqual(await page.$$eval('.st-fx', (n) => n.map((b) => b.dataset.fx)), Object.keys(want), 'VFX list of ' + id)
     // The strings again with the target out: its hitstop slows them.
     const runs = Object.entries(want)
-    if (id === 'rin' || id === 'qing') runs.push(['chain', want.chain, true])
+    if (id === 'qing') runs.push(['chain', want.chain, true])
     for (const [f, w, dummy] of runs) {
       await page.evaluate((on) => window.__studio.dummy(on), !!dummy)
       await choose(id, 500)
@@ -171,7 +166,7 @@ try {
       assert(got.ok, `${id} ${f}${dummy ? ' on the target' : ''} did not show ${JSON.stringify(w)}: ${JSON.stringify(got)}`)
       report.vfx++
       if (f === 'blades' || f === 'trans' || f === 'skill') assert(await page.evaluate(() => document.querySelector('[data-act="dummy"]').classList.contains('on')), f + ' plays without its target')
-      if (f === 'concerto') assert.deepEqual(await page.evaluate(() => [window.__studio.state().active, window.__studio.state().item]), [{ rin: 0, qing: 1 }[id], id], 'the entrance leaves someone else out')
+      if (f === 'concerto') assert.equal(await page.evaluate(() => window.__studio.state().item), id, 'the entrance leaves the item')
       await wait(350)
       await shot(page, `fx-${id}-${f}`)
       await wait(f === 'R' || f === 'R2' ? 6000 : 900)
@@ -179,74 +174,14 @@ try {
   }
   await page.evaluate(() => window.__studio.dummy(false))
 
-  // Cutscenes: each plays through once and stops on its last frame, and a frame looks the same played to or sought.
   const now = () => page.evaluate(() => window.__studio.now())
-  const lens = () => page.evaluate(() => window.__studio.lens())
-  const ended = () => page.waitForFunction(() => window.__studio.tl.stopped, null, { timeout: 9000 })
-  for (const id of SCENES) {
-    await choose('s:' + id, 300)
-    assert.equal((await state()).backdrop, 'arena', id + ' is not in the arena')
-    assert.equal(await sceneNow(), id, id + ' does not play')
-    assert(await page.locator('.st-tl-cut, .st-tl-hit').count() > 0, id + ' has no ticks')
-    // Played: pause somewhere in the middle.
-    // (Of the clash, late: its middle is the blow, and the camera shakes.)
-    const half = (await now()).dur * (id === 'clash' ? 0.8 : 0.5)
-    await page.waitForFunction((t) => window.__studio.now().t >= t, half, { timeout: 9000 })
-    await key('Space')
-    const at = await now(), played = await lens()
-    await wait(300)
-    assert.deepEqual([(await now()).t, at.t < half + 0.2], [at.t, true], id + ' does not pause')
-    await shot(page, `scene-${id}-played`)
-    // Sought, forward and then back.
-    for (const from of [0.1, at.dur - 0.1]) {
-      await page.evaluate((t) => window.__studio.tl.seek(t), from); await wait(250)
-      await page.evaluate((t) => window.__studio.tl.seek(t), at.t); await wait(250)
-      const got = await lens(), off = Math.hypot(...[0, 1, 2].map((i) => got[i] - played[i]))
-      assert(Math.abs((await now()).t - at.t) < 0.01, `${id}: sought ${at.t}, at ${(await now()).t}`)
-      assert(off < 0.3 && Math.abs(got[3] - played[3]) < 4, `${id} at ${at.t.toFixed(2)} s from ${from}: the camera is ${off.toFixed(2)} m off, ${played} and ${got}`)
-    }
-    await shot(page, `scene-${id}-sought`)
-    await key('Space'); await ended()
-    const end = await now()
-    assert(end.t > end.dur - 0.02, `${id} stops at ${end.t} of ${end.dur}`)
-    assert(!(await seen(page, '#abilities, #player, #roster')), id + ' shows the fight HUD')
-    await key('Space'); await wait(300)
-    assert((await now()).t < 1, id + ' does not start again')
-  }
-  // A stalled frame does not carry a scene past its end: the victory would end the fight.
-  await choose('s:victory', 300)
-  await page.evaluate(() => { const s = window.__studio; s.tl.seek(s.now().dur - 0.03) }); await wait(300)
-  await page.evaluate(async () => { window.__studio.tl.toggle(); await new Promise(requestAnimationFrame); const t = performance.now(); while (performance.now() - t < 80); })
-  await ended()
-  assert.equal(await page.evaluate(() => document.querySelector('canvas').dataset.won), 'false', 'a stall runs the victory past its last frame')
-  await choose('s:victory', 300)
-  // Esc and the fight's keys leave a scene alone, PageDown goes on to the next one and round (Studio v2 L1: ] steps 10 frames).
-  for (const k of ['Escape', 'e', 'f']) await key(k)
-  assert.equal(await page.evaluate(() => window.__studio.tl.clip), 'victory', 'Esc leaves the scene')
-  await key('PageDown'); await wait(400)
-  assert.deepEqual([(await state()).item, await page.getAttribute('.st-item.on', 'data-item'), await sceneNow()], ['s:intro', 's:intro', 'intro'], 'PageDown after the last scene')
-  await page.click('[data-act="loop"]'); await page.evaluate(() => window.__studio.tl.seek(4.3)); await key('Space'); await wait(900)
-  assert((await now()).t < 1.5 && !(await page.evaluate(() => window.__studio.tl.stopped)), 'a looped scene stops')
-  await page.click('[data-act="loop"]')
-  // Out of it: the bare stage again, both at their places.
-  await page.click('.st-item[data-item="qing"]'); await wait(700)
-  assert.deepEqual([(await state()).item, (await state()).backdrop, await sceneNow()], ['qing', 'studio', ''], 'after a cutscene')
-  await choose('s:victory', 300); await page.evaluate(() => window.__studio.tl.seek(3.5)); await wait(300)
-  assert(await seen(page, '#victory'), 'no victory card at the end of its scene')
-  await choose('rin')
-  assert(!(await seen(page, '#victory')), 'the victory card stays in the studio')
-  assert.equal((await state()).active, 0, 'no swap after a victory')
-  await page.evaluate(() => window.__studio.fx('E')); await wait(200)
-  // A dash from afar, a cut within reach of the target.
-  assert.match(await page.evaluate(() => window.__studio.now().name), /^(Skill_Resonance)$/, 'no moves after a victory')
-  await wait(1200)
 
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate, 60 a second for Rin04. Since A3 a clip
-  // without its own rate takes the one of its keys in the GLB the game plays: 60 for Qingxiao's, the bosses' as read.
-  for (const [id, clip, least, rate] of [['rin', 'A3', 40, 60], ['qing', 'Stringblade_2', 40, 60], ['suhsin', 'Fox_Claw_Arc', 7, null], ['colossus', 'Colossal_Cataclysm_Slam', 3, null]]) {
+  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate. Since A3 a clip without its own rate
+  // takes the one of its keys in the GLB the game plays: 60 for Qingxiao's, the bosses' as read.
+  for (const [id, clip, least, rate] of [['qing', 'Stringblade_2', 40, 60], ['suhsin', 'Fox_Claw_Arc', 7, null], ['colossus', 'Colossal_Cataclysm_Slam', 3, null]]) {
     await choose(id)
     const read = await page.evaluate(async (clip) => { await window.__studio.inspect.ready(); return window.__studio.inspect.clips().find((c) => c.name === clip)?.fps }, clip)
     const fps = rate ?? read
@@ -267,19 +202,17 @@ try {
     assert.match((await line()).label, new RegExp(`frame ${f + 1}/`), clip + ' frame steps')
     await page.click('.st-timeline [data-act="play"]')
   }
-  // Rin04's 45 takes, each under its group and by its approved name, code after it.
+  // Qingxiao's Stringblade_3 lands twice; a click on a hit tick goes to its frame.
   const names0 = () => page.$$eval('.st-clip', (n) => n.map((b) => b.dataset.clip))
   const groups = () => page.$$eval('.st-clipgroup', (n) => n.map((b) => b.textContent))
-  await choose('rin')
-  assert.equal((await names0()).length, 45)
-  assert.deepEqual(await groups(), ['Di chuyển', 'Đánh thường', 'Kỹ năng', 'Toàn Thực', 'Né, đỡ, trúng đòn', 'Ra sân, thắng trận', 'Biểu cảm'])
-  const rows = await page.$$eval('.st-clip', (n) => n.map((b) => [b.dataset.clip, b.querySelector('span').textContent]))
-  assert.deepEqual(rows.filter(([code, text]) => !text.endsWith(' · ' + code) || text.length <= code.length + 3), [], 'Rin takes shown by their code alone')
-  assert.deepEqual(rows.slice(0, 2).concat(rows.filter(([c]) => c === 'A1' || c === 'R')), [['Held_Ready', 'Thế chờ · Held_Ready'], ['Walk', 'Đi · Walk'], ['A1', 'Hồng Ấn · A1'], ['R', 'Huyết Nhật · R']])
-  await page.evaluate(() => window.__studio.tl.pick('A1')); await wait(200)
-  assert.equal(await page.locator('.st-tl-hit').count(), 2, 'Hồng Ấn lands twice')
+  await choose('qing')
+  await page.evaluate(() => window.__studio.tl.pick('Stringblade_3')); await wait(200)
+  assert.equal(await page.locator('.st-tl-hit').count(), 2, 'Stringblade_3 lands twice')
   await page.locator('.st-tl-hit').first().click(); await wait(200)
-  assert.match((await line()).label, /^0\.23 s · frame 14\//, "Hồng Ấn's first contact, at frame 14 of 60 a second")
+  {
+    const t = await page.evaluate(() => window.__studio.now().t), f = +(await line()).label.match(/frame (\d+)\//)[1]
+    assert(t > 0.05 && Math.abs(f - t * 60) <= 1, `Stringblade_3's first contact: ${(await line()).label} at ${t} s`)
+  }
   // Space runs and stops it; ] [ and . , step 10 frames, Home and End go to the ends, R plays it again,
   // PageUp and PageDown go along the list (Studio v2 L1).
   const t0 = (await line()).t
@@ -297,8 +230,8 @@ try {
   await page.evaluate(() => window.__studio.tl.seek(0.6)); await wait(150)
   await key('r'); await wait(60)
   const again = await page.evaluate(() => window.__studio.now())
-  assert(again.name === 'A1' && again.t < 0.4 && !(await page.evaluate(() => window.__studio.tl.stopped)), 'R does not play the clip again: ' + JSON.stringify(again))
-  const order = await names0(), here = order.indexOf('A1')
+  assert(again.name === 'Stringblade_3' && again.t < 0.4 && !(await page.evaluate(() => window.__studio.tl.stopped)), 'R does not play the clip again: ' + JSON.stringify(again))
+  const order = await names0(), here = order.indexOf('Stringblade_3')
   await key('PageDown'); assert.equal((await line()).clip, order[here + 1], 'PageDown')
   await key('PageUp'); await key('PageUp'); assert.equal((await line()).clip, order[here - 1], 'PageUp')
   for (const id of ['qing', 'suhsin', 'tacet']) {
@@ -308,13 +241,13 @@ try {
   }
 
   // A VFX row: slow play, loop, and which kit it is from.
-  await choose('rin'); await tab('VFX')
+  await choose('qing'); await tab('VFX')
   const speed = () => page.evaluate(() => window.__studio.tl.speed)
   await page.click('.st-fxrow:has([data-fx="E"]) [data-slow="0.25"]'); await wait(400)
-  assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Skill_Resonance', true], '¼ on a row: ' + JSON.stringify(await now()))
+  assert.deepEqual([await speed(), (await now()).name, (await now()).t < 0.2], [0.25, 'Severing_Note_Judgement', true], '¼ on a row: ' + JSON.stringify(await now()))
   await page.click('.st-fxrow:has([data-fx="E"]) [data-slow="0.25"]'); await wait(200)
   assert.equal(await speed(), 1, '¼ again does not go back to full speed')
-  for (const [id, f, clip] of [['rin', 'E', 'Skill_Resonance'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
+  for (const [id, f, clip] of [['qing', 'E', 'Severing_Note_Judgement'], ['suhsin', 'claw', 'Fox_Claw_Arc'], ['tacet', 'parry', 'Strike_Parry']]) {
     await choose(id)
     await page.click(`[data-loop="${f}"]`)
     const times = await page.evaluate(async ([clip, boss]) => {
@@ -332,15 +265,15 @@ try {
     await page.click(`[data-loop="${f}"]`)
     assert.equal(await page.evaluate(() => window.__studio.looped()), null, 'the loop does not end')
   }
-  await choose('rin'); await page.click('[data-loop="E"]'); await page.click('[data-fx="Q"]')
+  await choose('qing'); await page.click('[data-loop="E"]'); await page.click('[data-fx="Q"]')
   assert.equal(await page.evaluate(() => window.__studio.looped()), null, 'another entry leaves the loop on')
   assert.equal(await page.locator('.st-kitmark').count(),0,'retired kit label')
   await tab('Hoạt ảnh')
 
-  await choose('rin')
+  await choose('qing')
   const travel = async () => {
     const a = (await state()).pos
-    await page.click('.st-clip[data-clip="DodgeBack"]'); await wait(800)
+    await page.click('.st-clip[data-clip="Dodge_Ground"]'); await wait(800)
     const b = (await state()).pos
     return Math.hypot(a[0] - b[0], a[1] - b[1])
   }
@@ -348,8 +281,8 @@ try {
   await page.click('.st-timeline [data-act="still"]')
   assert((await travel()) > 0.3, 'not in place, she does not move')
   await page.click('.st-timeline [data-act="still"]')
-  await page.evaluate(() => window.__studio.tl.pick('A1')); await wait(1600)
-  assert.equal(await page.evaluate(() => window.__studio.now().name), 'A1', 'a clip does not loop')
+  await page.evaluate(() => window.__studio.tl.pick('Stringblade_1')); await wait(1600)
+  assert.equal(await page.evaluate(() => window.__studio.now().name), 'Stringblade_1', 'a clip does not loop')
 
   // A frame looks the same however it was reached.
   const pose = async (clip, from, to) => {
@@ -358,7 +291,7 @@ try {
     return page.evaluate(() => window.__studio.tip())
   }
   const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
-  for (const [id, clip, t] of [['rin', 'A2', 31 / 60], ['qing', 'Stringblade_4', 0.35]]) {
+  for (const [id, clip, t] of [['qing', 'Stringblade_2', 31 / 60], ['qing', 'Stringblade_4', 0.35]]) {
     await choose(id)
     const one = await pose(clip, 0.05, t), two = await pose(clip, t + 0.3, t), other = await pose(clip, t, 0.05)
     // Straight from the stance, as an old note opens it; and played there at full speed.
@@ -367,36 +300,36 @@ try {
     for (const [what, p] of [['from later on', two], ['from the stance', cold]]) assert(apart(one, p) < 0.06, `${clip}: one frame, two poses (${what}): ${one} and ${p}`)
     assert(apart(one, other) > 0.3, `${clip}: two frames, one pose: ${one} and ${other}`)
   }
-  await choose('rin')
+  await choose('qing')
 
   // The tree chooses the fighter, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
   // checks that 1 2 3 leave the item alone).
-  for (const [from, to, active] of [['suhsin', 'qing', 1], ['w:eclipse', 'rin', 0]]) {
+  for (const [from, to] of [['suhsin', 'qing'], ['w:jian', 'qing']]) {
     await choose(from); await page.click(`.st-item[data-item="${to}"]`); await wait(500)
     const s = await state()
-    assert.deepEqual([s.item, s.active, await page.getAttribute('.st-item.on', 'data-item')], [to, active, to], `the tree, ${to} from ${from}`)
+    assert.deepEqual([s.item, await page.getAttribute('.st-item.on', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
   }
 
   // Notes: write on a frame, come back to it, the answer, OK.
   const saved = () => JSON.parse(fs.readFileSync(path.join(notesDir, 'notes.json'), 'utf-8'))
-  await page.evaluate(() => (window.__studio.tl.pick('A3'), window.__studio.tl.seek(0.5), window.__studio.shot('portrait'))); await wait(700)
+  await page.evaluate(() => (window.__studio.tl.pick('Stringblade_2'), window.__studio.tl.seek(0.5), window.__studio.shot('portrait'))); await wait(700)
   const view = (await state()).cam
   await key('n'); await page.waitForSelector('.st-note textarea')
   await page.keyboard.type('h? cổ tay'); await page.keyboard.press('Control+Enter')
   await page.waitForSelector('.st-note', { state: 'detached' }); await wait(500)
   const [note] = saved()
-  assert(note.item === 'rin' && note.clip === 'A3' && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
+  assert(note.item === 'qing' && note.clip === 'Stringblade_2' && note.frame === 30 && note.fps === 60 && note.text === 'h? cổ tay', JSON.stringify(note))
   assert(fs.statSync(path.join(notesDir, note.shot)).size > 20000, 'no picture with the note')
   assert.equal(await page.locator('.st-tl-mark').count(), 1, 'no tick on the timeline')
-  assert.equal(await page.textContent('.st-item[data-item="rin"] .st-count'), '1', 'no count in the tree')
-  await choose('qing'); await page.evaluate(() => window.__studio.shot('back'))
+  assert.equal(await page.textContent('.st-item[data-item="qing"] .st-count'), '1', 'no count in the tree')
+  await choose('suhsin'); await page.evaluate(() => window.__studio.shot('back'))
   await tab('Ghi chú')
   const filter = async (f) => { await page.click(`[data-filter="${f}"]`); return page.locator('.st-notecard').count() }
   assert.deepEqual([await filter('new'), await filter('item'), await filter('all')], [1, 0, 1], 'note filters')
   assert(!(await seen(page, '[data-filter="done"]')), 'a filter for a state no note is in')
   await filter('open'); await page.click(`[data-note="${note.id}"]`); await wait(900)
   const back = await state()
-  assert(back.item === 'rin' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
+  assert(back.item === 'qing' && Math.abs(back.cam.yaw - view.yaw) < 1e-3 && /frame 30\//.test((await line()).label), 'the note does not lead back: ' + JSON.stringify(back))
   execFileSync('node', ['tools/studio-note.mjs', 'set', note.id, 'fixed', 'xong'], { env: process.env })
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
   assert(await seen(page, `[data-note="${note.id}"] .st-reply`), 'the answer does not show')
@@ -404,7 +337,7 @@ try {
   assert.equal(saved()[0].status, 'done', 'OK does not close the note')
   assert.deepEqual([await filter('done'), await filter('open')], [1, 0], 'filters after OK')
   // A note about an item the Studio no longer has stands under its own heading, leads nowhere and can be closed.
-  fs.writeFileSync(path.join(notesDir, 'notes.json'), JSON.stringify([...saved(), { ...saved()[0], id: 'n20261218-000000-gon', item: 'sov', itemName: 'Rin · Sovereign', status: 'reopened' }]))
+  fs.writeFileSync(path.join(notesDir, 'notes.json'), JSON.stringify([...saved(), { ...saved()[0], id: 'n20261218-000000-gon', item: 'sov', itemName: 'Sovereign', status: 'reopened' }]))
   await page.evaluate(() => window.__studio.notes.reload()); await wait(400)
   assert.deepEqual([await filter('open'), await page.textContent('.st-notegroup')], [1, 'Mục đã bỏ khỏi Studio'], 'a note about a removed item')
   const here0 = (await state()).item
@@ -428,7 +361,7 @@ try {
   assert(!(await seen(page, '.st-guide')) && !(await seen(page, '#notice')), 'the guide or the game banner stays')
 
   // The stage takes the mouse: drag turns, the wheel zooms, nothing attacks.
-  await choose('rin'); await page.evaluate(() => window.__studio.shot('full'))
+  await choose('qing'); await page.evaluate(() => window.__studio.shot('full'))
   const yaw = (await state()).cam.yaw
   await page.mouse.move(800, 400); await page.mouse.down(); await page.mouse.move(1000, 400, { steps: 6 }); await page.mouse.up()
   await page.mouse.wheel(0, -400); await wait(200)
@@ -436,7 +369,7 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Idle_Graceful', 'a drag attacks')
 
-  // C goes round Rin's palettes; a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
+  // C goes round the three theme names; a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
   // the old arena (Studio v2 A1: its button in the arena row) comes and goes.
   const names = new Set()
   for (let i = 0; i < 4; i++) { names.add(await page.textContent('#theme span')); await key('c') }
@@ -460,7 +393,7 @@ try {
   // viewport cell, its controls neither spill out of it nor sit on one another, and the tree stays in the browser
   // (which floats over the viewport under 1280 px, and scrolls inside when the list is long).
   for (const [w, h] of [[1024, 768], [1920, 1080]]) {
-    const p = await open('studio?item=rin', w, h)
+    const p = await open('studio?item=qing', w, h)
     await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
@@ -476,7 +409,7 @@ try {
   }
   assert.deepEqual(errors, [])
   report.items = ITEMS.length
-  console.log('studio passed: items framed, every VFX entry plays its move, cutscenes play and seek, clip groups, timeline, notes, keys, palettes, layout, and none of it in the game', report)
+  console.log('studio passed: items framed, every VFX entry plays its move, clip groups, timeline, notes, keys, palettes, layout, and none of it in the game', report)
 } finally {
   await browser.close()
   await server.close()

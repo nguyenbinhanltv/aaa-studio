@@ -7,7 +7,7 @@
 //   drag      the inspector's splitter dragged at 1366x768: at most one resize of the canvas a frame (its drawing buffer's
 //             width written), none while the pointer rests, no shader compiled (shaderSource hooked as
 //             tools/studio/warm-audit.mjs does), the renderer's textures back to their count after;
-//   baseline  Rin's E saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled: changed <= 0.02
+//   baseline  Qingxiao's E saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled: changed <= 0.02
 //             at every step (the 16:9 frame of src/studio/replay.ts, now in the cell);
 //   ratio     the pixel ratio at 1366x768 with the panels open, at device scale 1 and 2 (recorded: the 2.1 MP ceiling
 //             now counts the cell's pixels).
@@ -164,7 +164,7 @@ export async function viewport({ browser, base, outDir, errors }) {
   {
     const { page, close } = await open(1366, 768)
     const ev = (fn, arg) => page.evaluate(fn, arg)
-    await ev(() => window.__studio.choose('rin')); await page.waitForTimeout(700)
+    await ev(() => window.__studio.choose('qing')); await page.waitForTimeout(700)
     await ev(() => window.__studio.ui.show('ws:vfx')); await settle(page)
     const saved = await ev(() => window.__studio.compare.save('E'))
     const steps = (await ev(() => window.__studio.compare.info('E'))).steps

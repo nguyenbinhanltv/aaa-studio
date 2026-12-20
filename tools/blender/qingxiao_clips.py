@@ -14,11 +14,11 @@ Authoring conventions (character space: +X = right, +Y = forward, +Z = up, metre
 import math
 from mathutils import Vector
 
-from rin_rig import CHANNELS, EASES, FPS, K, ease, mix, prepare
+from rig_kit import CHANNELS, EASES, FPS, K, ease, mix, prepare
 
 TAU = math.tau
 
-# Asymmetric anime action Bezier curves extending rin_rig.EASES
+# Asymmetric anime action Bezier curves extending rig_kit.EASES
 Q_EASES = {
     **EASES,
     "coil": (0.58, 0.0, 0.88, 0.45),    # coiled anticipation holding tension before release

@@ -1,7 +1,9 @@
-"""Rin combat animation toolkit for headless Blender (bpy).
+"""Combat animation toolkit for headless Blender (bpy): the rig library of Qingxiao's
+pipeline (qingxiao*.py). It began as the first hero's rig (removed 2026-12-20, R0); the
+base Rig still builds the old hero file work/hero-clean.glb, QingxiaoRig its own body.
 
-Authoring space ("character space"): x = Rin's right, y = forward, z = up, metres.
-Blender armature space is the same rotated half a turn about z (Rin faces -Y there).
+Authoring space ("character space"): x = the character's right, y = forward, z = up, metres.
+Blender armature space is the same rotated half a turn about z (the character faces -Y there).
 
 A clip is a list of key poses. Each key sets any of the channels below; a channel
 interpolates between the keys that mention it, using the cubic Bezier easing of the
@@ -16,8 +18,8 @@ from mathutils import Matrix, Vector, Quaternion
 FPS = 60
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
-# RIN_OUT=<dir> sends a whole export there instead of into the project.
-OUT = os.environ.get("RIN_OUT") or os.path.join(HERE, "out")
+# RIG_OUT=<dir> sends a whole export there instead of into the project.
+OUT = os.environ.get("RIG_OUT") or os.path.join(HERE, "out")
 MC = Matrix.Diagonal((-1, -1, 1, 1))  # armature space <-> character space
 MC3 = Matrix.Diagonal((-1, -1, 1))
 
@@ -128,8 +130,8 @@ CHANNELS = {
 OPTIONAL = {"two": (0.0,)}
 
 
-# RIN_RAW=1 bakes without the three motion passes below, to compare against.
-STEADY = not os.environ.get("RIN_RAW")
+# RIG_RAW=1 bakes without the three motion passes below, to compare against.
+STEADY = not os.environ.get("RIG_RAW")
 # Share of its length at which a limb starts easing into full reach.
 SOFT = 0.975 if STEADY else 0.99999
 # Most the blade or a hand may sweep in one frame, in degrees. A cut keyed
@@ -137,23 +139,23 @@ SOFT = 0.975 if STEADY else 0.99999
 SNAP = 62.0
 # Most the sword hand may roll about the blade in one frame, in degrees.
 ROLL = 40.0
-# rin-grip: how far the sword arm may turn. The forearm rolls GRIP_LO..GRIP_HI degrees from the
+# grip: how far the sword arm may turn. The forearm rolls GRIP_LO..GRIP_HI degrees from the
 # neutral grip (thumb toward the inside of the elbow), the elbow swivels at most GRIP_SWIVEL_MAX
 # off its authored side; past that the blade gives, not the arm. GRIP_SWIVEL weighs a radian of
 # swivel against a radian of blade miss (squared).
 GRIP_LO, GRIP_HI = -78.0, 90.0
 GRIP_SWIVEL, GRIP_SWIVEL_MAX = 0.12, 95.0
-GRIP_RATE = 25.0  # rin-grip2: most the forearm may roll in a frame, degrees
-GRIP_STEADY = 0.1  # rin-grip2: weight of a frame's forearm roll (rad^2) against the blade's miss
-# rin-grip3: Rin's sword arm is solved for a whole clip at once (Rig._grip_path): swivel x roll grid,
+GRIP_RATE = 25.0  # grip2: most the forearm may roll in a frame, degrees
+GRIP_STEADY = 0.1  # grip2: weight of a frame's forearm roll (rad^2) against the blade's miss
+# grip3: the sword arm is solved for a whole clip at once (Rig._grip_path): swivel x roll grid,
 # the cheapest path through the clip where each frame's turn costs W x angle^2 and stays under RATE.
 GRIP_DP = True
 GRIP_DP_PHI, GRIP_DP_ROLL = 2.5, 3.0  # grid steps, degrees
-GRIP_DP_PHI_RATE, GRIP_DP_ROLL_RATE = 12.5, 10.0  # most a frame, degrees (rin-flow: was 15)
+GRIP_DP_PHI_RATE, GRIP_DP_ROLL_RATE = 12.5, 10.0  # most a frame, degrees (flow: was 15)
 GRIP_DP_W_PHI, GRIP_DP_W_ROLL = 0.5, 8.0  # weight of a frame's turn, per rad^2
-GRIP_CONE = 100.0  # rin-flow: most the blade leaves the forearm line, degrees (was 108: wrist bent 98)
+GRIP_CONE = 100.0  # flow: most the blade leaves the forearm line, degrees (was 108: wrist bent 98)
 GRIP_DP_END = 4.0
-GRIP_DP_JOIN = 3.0  # rin-flow: pull of the clip before's last and the next clip's first (per rad^2)  # first and last frames keep to their own best answer this much harder
+GRIP_DP_JOIN = 3.0  # flow: pull of the clip before's last and the next clip's first (per rad^2)  # first and last frames keep to their own best answer this much harder
 # Most the collarbone may swing to bring the guard hand to the handle, in degrees.
 REACH = 45.0
 # ... and how far it may move in one frame, in degrees.
@@ -265,10 +267,10 @@ class Rig:
                 bpy.data.objects.remove(o)  # importer's bone-shape icosphere
         self.arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
         self.mesh = next(o for o in bpy.context.scene.objects if o.type == "MESH")
-        self.arm.name = "Rin"
-        self.mesh.name = "Rin_Body"
+        self.arm.name = "Hero"
+        self.mesh.name = "Hero_Body"
         self._edit_rig()
-        if os.environ.get("RIN_RAW_WEIGHTS"):
+        if os.environ.get("RIG_RAW_WEIGHTS"):
             self.weights = 0
         else:
             self._repair_leg("Right")
@@ -280,7 +282,7 @@ class Rig:
         self.arm.animation_data_create()
         self.blade = None
 
-    # Rin's mesh stands with her right foot a step ahead of the left, the knee
+    # The old hero's mesh stands with her right foot a step ahead of the left, the knee
     # slightly bent, but the auto-rig put the right knee, ankle and toe straight
     # under the hip, about 18 cm behind the leg they are meant to drive. These
     # are the joints measured from the mesh, in armature space (she faces -Y,
@@ -348,7 +350,7 @@ class Rig:
         print("LEG %s re-bound on %d vertices" % (side, moved))
         return moved
 
-    # Joints whose skin is relaxed, in armature space (Rin faces -Y there, her
+    # Joints whose skin is relaxed, in armature space (the character faces -Y there, her
     # left is +X): centre bone, radius of the blend region, strength, passes.
     SOFT = (
         ("LeftArm", 0.15, 0.8, 6), ("RightArm", 0.15, 0.8, 6),
@@ -864,11 +866,11 @@ class Rig:
                             dips = lambda th: wrist.z + 1.3 * (f.z * math.cos(c_) + th.z * math.sin(c_)) < 0.03
                             if not dips(slow) or dips(thumb):
                                 thumb = slow
-                    # rin-grip: the forearm turns no further than it can; past that the
+                    # grip: the forearm turns no further than it can; past that the
                     # thumb (and the blade leaving the fist on its side) stops at the limit.
                     r_ = math.atan2(f.dot(thumb0.cross(thumb)), thumb0.dot(thumb))
                     lo_, hi_ = math.radians(GRIP_LO), math.radians(GRIP_HI)
-                    # rin-grip2: and keeps the end it is at while the blade is out of reach,
+                    # grip2: and keeps the end it is at while the blade is out of reach,
                     # turning at most GRIP_RATE a frame, through its own range only.
                     held_ = carry.get("thumb") if carry is not None and carry.get("steady") else None
                     was_ = None
@@ -892,7 +894,7 @@ class Rig:
                         step_ = math.radians(GRIP_RATE)
                         r_ = was_ + max(-step_, min(step_, r_ - was_))
                     if final and carry is not None and "rollset" in carry:
-                        r_ = carry["rollset"]  # rin-grip3: the clip's path
+                        r_ = carry["rollset"]  # grip3: the clip's path
                     thumb = Quaternion(f, r_) @ thumb0
                     if final and carry is not None:
                         carry["thumb"] = thumb.copy()
@@ -904,7 +906,7 @@ class Rig:
                 lo, hi = math.radians(-78), math.radians(90)
 
                 if carry is not None and carry.get("probe"):
-                    # rin-grip3: every swivel x forearm roll on a grid, scored by how far the
+                    # grip3: every swivel x forearm roll on a grid, scored by how far the
                     # blade misses its keyed line; Rig._grip_path picks the path through a clip.
                     import numpy as np
                     rolls_ = np.radians(np.arange(GRIP_LO, GRIP_HI + 1e-6, GRIP_DP_ROLL))
@@ -938,14 +940,14 @@ class Rig:
                     carry["table"] = tab_
 
                 def cost(phi):
-                    # rin-grip: the blade's miss from its keyed line (the forearm no longer
+                    # grip: the blade's miss from its keyed line (the forearm no longer
                     # rolls past its range, so that is what an elbow swivel can buy), plus
                     # a pull back to the authored elbow that turns into a wall past the limit.
                     e_ = hold(phi)
                     miss = e_[3].angle(hold.aim, 0.0)
                     sw_ = abs(wrap(phi))
                     over = max(0.0, sw_ - math.radians(GRIP_SWIVEL_MAX))
-                    # rin-grip2: and the forearm's roll since last frame, so the shoulder and
+                    # grip2: and the forearm's roll since last frame, so the shoulder and
                     # elbow take a turn of the blade before the forearm spins end to end.
                     steady_ = 0.0 if hold.was is None else GRIP_STEADY * (e_[4] - hold.was) ** 2
                     return miss * miss + GRIP_SWIVEL * sw_ * sw_ + 40.0 * over * over + steady_
@@ -1179,7 +1181,7 @@ class Rig:
         return times
 
     def _grip_path(self, poses, start=None, end=None):
-        """rin-grip3: the sword arm's elbow swivel and forearm roll for every frame of a clip,
+        """grip3: the sword arm's elbow swivel and forearm roll for every frame of a clip,
         as the cheapest path through each frame's grid (solve() with carry["probe"]): the blade's
         miss from its keyed line, plus W x angle^2 for each frame's turn, under RATE a frame."""
         import numpy as np
@@ -1190,7 +1192,7 @@ class Rig:
             tabs.append(carry["table"])
         T = len(tabs)
         P, R = tabs[0].shape
-        # rin-flow: meet the clips before and after (rin_flow.joins): their (swivel, roll) as targets
+        # flow: meet the clips before and after (the old flow pass): their (swivel, roll) as targets
         ph_ = np.radians(-GRIP_SWIVEL_MAX + GRIP_DP_PHI * np.arange(P))[:, None]
         rl_ = np.radians(GRIP_LO + GRIP_DP_ROLL * np.arange(R))[None, :]
         for k_, tgt in ((0, start), (T - 1, end)):
@@ -1259,29 +1261,16 @@ class Rig:
         # again from the last one back, then the two are joined where they are
         # closest: the clip stays continuous and both ends take the same answer a
         # standing pose would, so it meets the idle and itself (loops) cleanly.
-        if type(self) is Rig:
-            import rin_flow  # rin-flow: a foot keyed to shuffle along the floor takes a step
-
-            if not clip.loop:
-                rin_flow.step(poses, report)
         rolls = None
-        if GRIP_DP and type(self) is Rig:
-            # rin-grip3: Rin's sword arm, swivel and forearm roll, for the whole clip at once.
-            start_, end_ = rin_flow.joins(self, clip)
-            swivel, rolls = self._grip_path(poses, start_, end_)
-            if not hasattr(self, "grip_ends"):
-                self.grip_ends = {}
-            self.grip_ends[clip.name] = (swivel[0], rolls[0], swivel[-1], rolls[-1])
-        else:
-            ahead, back = [], []
-            for run, seq in ((ahead, poses), (back, poses[::-1])):
-                carry = {"steady": STEADY and not clip.loop, "calm": clip.meta.get("calm", False)}
-                for p in seq:
-                    self.solve(p, None, carry)
-                    run.append(carry["phi"])
-            swivel, gap = self._join(ahead, back[::-1])
-            if gap > 0.5:
-                report["rejoin"] = gap
+        ahead, back = [], []
+        for run, seq in ((ahead, poses), (back, poses[::-1])):
+            carry = {"steady": STEADY and not clip.loop, "calm": clip.meta.get("calm", False)}
+            for p in seq:
+                self.solve(p, None, carry)
+                run.append(carry["phi"])
+        swivel, gap = self._join(ahead, back[::-1])
+        if gap > 0.5:
+            report["rejoin"] = gap
         carry = {"steady": STEADY and not clip.loop, "calm": clip.meta.get("calm", False)}
         for f in range(clip.frames + 1):
             carry["set"] = swivel[f]
@@ -1356,7 +1345,7 @@ class Rig:
         scene.render.resolution_percentage = 100
         scene.render.image_settings.file_format = "PNG"
         dirs = {
-            "front": Vector((0.55, 1.0, 0.28)),  # from Rin's front right, slightly above
+            "front": Vector((0.55, 1.0, 0.28)),  # from the character's front right, slightly above
             "side": Vector((1.0, 0.05, 0.12)),
             "right": Vector((-1.0, 0.05, 0.12)),
             "top": Vector((0.0, 0.01, 1.0)),

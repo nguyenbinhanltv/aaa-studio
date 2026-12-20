@@ -28,12 +28,12 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  // Studio v2 G9b: on Rin, with Suhsin brought in by ?boss=fox (the parts choose rin, qing and suhsin); __studio.ready
+  // Studio v2 G9b: on Qingxiao, with Suhsin brought in by ?boss=fox (the parts choose qing and suhsin); __studio.ready
   // settles once the first item is on stage.
-  await page.goto(base + 'studio?item=rin&boss=fox')
+  await page.goto(base + 'studio?item=qing&boss=fox')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'rin', set: { rin: true, fox: true } }, '__studio.ready')
+  assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true } }, '__studio.ready')
   await page.waitForTimeout(1500)
   const wait = (ms) => page.waitForTimeout(ms)
   const choose = async (id) => { await page.evaluate((id) => window.__studio.choose(id), id); await wait(900) }
@@ -43,7 +43,7 @@ try {
   if (want('perf')) {
     assert(tabs.includes('Lab'), 'no lab drawer: ' + tabs)
     report.perf = {}
-    for (const id of ['rin', 'qing']) {
+    for (const id of ['qing']) {
       await choose(id)
       // Nothing compiles mid-fight (docs/architecture.md): no move links a program, the first time or the second.
       const first = await page.evaluate(() => window.__studio.perf.all())
@@ -76,7 +76,7 @@ try {
     const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
     const joints = (p) => manifest?.assets.find((a) => a.path === p)?.skins.map((s) => s.joints) ?? null
     report.rig = {}
-    for (const [id, asset] of [['rin', 'src/rin04/Rin04.glb'], ['qing', 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb']]) {
+    for (const [id, asset] of [['qing', 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb']]) {
       await choose(id)
       const info = await page.evaluate(() => window.__studio.rig.info())
       const seen = info.skeletons.map((s) => s.joints)
@@ -127,7 +127,7 @@ try {
   if (want('motion')) {
     assert(await has(page, 'Chuyển động'), 'no motion section')
     report.motion = {}
-    for (const [id, idle] of [['rin', 'Held_Ready'], ['qing', 'Idle_Graceful']]) {
+    for (const [id, idle] of [['qing', 'Idle_Graceful']]) {
       await choose(id)
       const feet = await page.evaluate(() => window.__studio.motion.feet())
       assert(feet, id + ': feet not found')
@@ -159,11 +159,8 @@ try {
 
   // ---- Loop 5: gameplay ticks ----
   if (want('ticks')) {
-    // Rin's kit: which takes have a cancel frame (`next`), read from the source.
-    const kit = fs.readFileSync('src/rin04/kit.ts', 'utf8').split('clip: "').slice(1)
-    const cancels = new Set(kit.filter((b) => /^\w+",[^]*?next: \d+/.test(b.split('clip: "')[0].split(/\n\s{2}\w+: \{/)[0])).map((b) => b.split('"')[0]))
     report.ticks = {}
-    for (const id of ['rin', 'qing']) {
+    for (const id of ['qing']) {
       await choose(id)
       const rows = await page.evaluate(async () => {
         const s = window.__studio, out = []
@@ -177,15 +174,14 @@ try {
         return out
       })
       assert(rows.length > 30, `${id}: ${rows.length} clips`)
-      // Every hit has its stop; Rin's cancel posts are exactly the kit's moves with `next` (bar a move whose next is its end).
+      // Every hit has its stop; at least ten of her moves have a cancel post.
       for (const r of rows) assert(r.stops === r.hits || r.stops === 0 && r.hits === 0, `${id} ${r.name}: ${r.hits} hits, ${r.stops} stops`)
-      if (id === 'rin') for (const r of rows) if (r.cancel) assert(cancels.has(r.name), `rin ${r.name}: a cancel post without a kit next`)
       const withCancel = rows.filter((r) => r.cancel).map((r) => r.name)
-      assert(withCancel.length >= (id === 'rin' ? cancels.size - 2 : 10), `${id}: cancel posts on ${withCancel}`)
+      assert(withCancel.length >= 10, `${id}: cancel posts on ${withCancel}`)
       report.ticks[id] = { clips: rows.length, cancel: withCancel, stops: rows.reduce((n, r) => n + r.stops, 0) }
       say(id, rows.length, 'clips;', withCancel.length, 'with a cancel post;', report.ticks[id].stops, 'stops')
       if (process.env.SHOTS) {
-        await page.evaluate((c) => window.__studio.tl.pick(c), id === 'rin' ? 'E' : 'Stringblade_2')
+        await page.evaluate((c) => window.__studio.tl.pick(c), 'Stringblade_2')
         await wait(300)
         await page.screenshot({ path: path.join(process.env.SHOTS, `ticks-${id}.jpg`), type: 'jpeg', quality: 80, clip: { x: 260, y: 690, width: 1060, height: 70 } })
       }
@@ -239,7 +235,7 @@ try {
   // ---- Loop 7: replay check ----
   if (want('replay')) {
     report.replay = []
-    for (const [id, fx] of [['rin', 'E'], ['rin', 'dodge'], ['rin', 'F'], ['rin', 'Q'], ['rin', 'R'], ['rin', 'R2'], ['qing', 'E'], ['qing', 'heavy'], ['qing', 'R'], ['qing', 'Q'], ['qing', 'trans']]) {
+    for (const [id, fx] of [['qing', 'E'], ['qing', 'heavy'], ['qing', 'R'], ['qing', 'Q'], ['qing', 'trans']]) {
       await choose(id)
       const r = await page.evaluate(([fx]) => window.__studio.replay.check(fx, 45), [fx])
       assert(r, `${id} ${fx}: no such entry`)
@@ -252,8 +248,7 @@ try {
       const same = r.runs.changed <= 2 * floor + 0.002
       report.replay.push({ item: id, ...r, floor, same })
     }
-    // All replay the same since post-plan loops 5 and 6 (STUDIO_LOOP_LOG.md), each entry starting from the same state;
-    // the entries that still differ (Rin's counter on its first play in a page) are listed there.
+    // All replay the same since post-plan loops 5 and 6 (STUDIO_LOOP_LOG.md), each entry starting from the same state.
     for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 
@@ -271,16 +266,17 @@ try {
     report.battle = 'practice'
   }
 
-  // ---- Post-plan 1: every entry starts clean, Rin's eclipse included ----
+  // ---- Post-plan 1: every entry starts clean ----
   if (want('reset')) {
-    // A move still playing does not keep its fighter on stage: Qingxiao's R refuses a plain swap.
+    // A move still playing does not stay on stage once another item is chosen: Qingxiao's R ends with the choice.
     await choose('qing')
     await page.evaluate(() => window.__studio.fx('R'))
     await wait(2600)
-    await choose('rin')
-    const joints = (await page.evaluate(() => window.__studio.rig.info())).skeletons.map((s) => s.joints)
-    say('rin chosen during Xiao R:', joints)
-    assert(joints.includes(183) && !joints.includes(160), 'picked Rin during Xiao R, still on stage: ' + joints)
+    await choose('suhsin')
+    await choose('qing')
+    const after = await page.evaluate(() => window.__studio.now().name)
+    say('qing chosen again after leaving her R:', after)
+    assert.notEqual(after, 'Billows_Beneath_Heaven', 'her R still plays after another item was chosen')
     await wait(2000)
     // A move with travel leaves her elsewhere; the next entry starts at home again (0, 3.4).
     await page.evaluate(() => window.__studio.fx('dodge'))
@@ -288,22 +284,20 @@ try {
     const moved = await page.evaluate(() => window.__studio.state().pos)
     await page.evaluate(() => window.__studio.fx('E'))
     const home = await page.evaluate(() => window.__studio.state().pos)
-    say('rin after a dodge', moved, 'next entry from', home)
+    say('qing after a dodge', moved, 'next entry from', home)
     assert(Math.hypot(home[0], home[1] - 3.4) < 0.01, 'the next entry does not start at home: ' + home)
     await wait(2500)
-    // F opens Toàn Thực for 12 s; the next run of F must not start inside it.
-    const r = await page.evaluate(() => window.__studio.replay.check('F', 45))
-    say('rin F twice after settle', JSON.stringify(r.runs))
-    assert(r.runs.changed < 0.15, 'Rin F still starts from a different state: ' + JSON.stringify(r.runs))
-    // Every move of every part so far hit the construct; at half health its phase-two cutscene would take the stage.
-    assert(!(await page.evaluate(() => document.getElementById('bars').classList.contains('skippable'))), 'a cutscene plays in the studio')
+    // trans opens her Ephemeral form; the next run of it must not start inside it.
+    const r = await page.evaluate(() => window.__studio.replay.check('trans', 45))
+    say('qing trans twice after settle', JSON.stringify(r.runs))
+    assert(r.runs.changed < 0.15, 'Qingxiao trans still starts from a different state: ' + JSON.stringify(r.runs))
     report.reset = r
   }
 
   // ---- Post-plan 2: before and after ----
   if (want('compare')) {
     assert(await has(page, 'So sánh'), 'no compare section')
-    await choose('rin')
+    await choose('qing')
     const saved = await page.evaluate(() => window.__studio.compare.save('E'))
     const same = await page.evaluate(() => window.__studio.compare.against('E'))
     // A real change (the arena behind her) must show; then back.
@@ -330,7 +324,7 @@ try {
   // tests/fixtures/studio-ref.webm (30 fps, 4 s) shows its own frame number as eight black or white bars, low bit left.
   if (want('ref')) {
     assert(tabs.includes('Tham khảo'), 'no reference drawer: ' + tabs)
-    await choose('rin')
+    await choose('qing')
     await toggle(page, 'Tham khảo')
     await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
     await page.waitForFunction(() => window.__studio.ref.state().loaded, null, { timeout: 15000 })
@@ -348,7 +342,7 @@ try {
       return { shown: n, ...r.state() }
     })
     const at = async (frame) => { await page.evaluate((t) => window.__studio.tl.seek(t), frame / 30); await wait(150); return code() }
-    await page.evaluate(() => window.__studio.tl.pick('E'))
+    await page.evaluate(() => window.__studio.tl.pick('Severing_Note_Judgement'))
     await wait(300)
     const dur = await page.evaluate(() => window.__studio.now().dur)
     const frames = [0, 7, 13, Math.min(29, Math.floor(dur * 30) - 1)]
@@ -356,7 +350,7 @@ try {
     for (const f of frames) held.push({ clip: f, ...(await at(f)) })
     say('ref held', JSON.stringify(held.map((h) => [h.clip, h.shown, h.videoFrame])))
     for (const h of held) assert(h.paused && h.shown === h.clip && h.videoFrame === h.clip, 'held frame ' + JSON.stringify(h))
-    // Steps on the timeline step the video: one 30 fps video frame is fps/30 steps of the clip (2 on Rin04's 60 fps clips).
+    // Steps on the timeline step the video: one 30 fps video frame is fps/30 steps of the clip (2 on Qingxiao's 60 fps clips).
     await page.evaluate(() => window.__studio.tl.step(Math.round(window.__studio.tl.fps / 30)))
     const stepped = (await wait(150), await code())
     assert(stepped.shown === frames[3] + 1, 'a timeline step: ' + JSON.stringify(stepped))
@@ -400,7 +394,7 @@ try {
   // ---- Plan C2: measurements on the frame ----
   if (want('measure')) {
     assert(await has(page, 'Số đo'), 'no measuring section')
-    await choose('rin')
+    await choose('qing')
     const m = () => page.evaluate(() => window.__studio.measure.tall())
     await page.evaluate(() => window.__studio.measure.ruler(true))
     await wait(300)
@@ -504,22 +498,20 @@ try {
     await solo.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     const ready = await solo.evaluate(() => window.__studio.ready)
     await solo.waitForTimeout(1500)
-    const rinFiles = asked.filter((u) => /rin04|Rin04|\/keys-[^/]*\.bin|\/v2-[^/]*\.json/i.test(u))
     const foxFiles = asked.filter((u) => /boss_fox/.test(u))
     const first = await solo.evaluate(() => window.__studio.state())
-    // Her moves play without Rin.
+    // Her moves play.
     await solo.evaluate(() => window.__studio.fx('E'))
     await solo.waitForTimeout(400)
     const move = await solo.evaluate(() => window.__studio.now().name)
     const qingMB = +(bytes.n / 1e6).toFixed(1)
-    say('load qing', JSON.stringify({ ready, item: first.item, active: first.active, rinFiles: rinFiles.length, foxFiles: foxFiles.length, mb: qingMB, move }))
-    assert.deepEqual(ready, { item: 'qing', set: { rin: false, fox: false } }, '__studio.ready on ?item=qing')
-    assert(first.item === 'qing' && first.active === 1, 'opened on Qingxiao ' + JSON.stringify(first))
-    assert.deepEqual(rinFiles, [], 'Rin downloaded on a Qingxiao page')
+    say('load qing', JSON.stringify({ ready, item: first.item, foxFiles: foxFiles.length, mb: qingMB, move }))
+    assert.deepEqual(ready, { item: 'qing', set: { fox: false } }, '__studio.ready on ?item=qing')
+    assert(first.item === 'qing', 'opened on Qingxiao ' + JSON.stringify(first))
     assert.deepEqual(foxFiles, [], 'Suhsin downloaded on a Qingxiao page')
-    assert(/Severing_Note/.test(move), 'her E without Rin: ' + move)
-    const loaded = await solo.evaluate(() => ['qing', 'w:jian', 'tacet', 'hiyuki', 'rin', 's:intro', 'w:eclipse', 'suhsin', 'colossus'].map((id) => [id, window.__studio.loaded(id)]))
-    assert.deepEqual(Object.fromEntries(loaded), { qing: true, 'w:jian': true, tacet: true, hiyuki: true, rin: false, 's:intro': false, 'w:eclipse': false, suhsin: false, colossus: false }, 'loaded()')
+    assert(/Severing_Note/.test(move), 'her E: ' + move)
+    const loaded = await solo.evaluate(() => ['qing', 'w:jian', 'tacet', 'hiyuki', 'suhsin', 'colossus'].map((id) => [id, window.__studio.loaded(id)]))
+    assert.deepEqual(Object.fromEntries(loaded), { qing: true, 'w:jian': true, tacet: true, hiyuki: true, suhsin: false, colossus: false }, 'loaded()')
     // Studio v2 G9c: choosing Suhsin there loads her in the page, behind the cover, with the rows locked; the page is not
     // reloaded (the same document: no load event, the marker stays), and choose() resolves once she is on stage.
     const before = navigated.length
@@ -556,38 +548,13 @@ try {
     assert.deepEqual(foxMoves.links, [], 'shaders compiled during Suhsin moves after the in-page load')
     assert.equal(foxMoves.alloc, 0, 'textures allocated during Suhsin moves after the in-page load')
     assert(giantIn, 'the colossal form after the in-page load')
-    // Then Rin, in the same page: her model, motion data and effects load behind the cover, she takes the stand-in's
-    // place, and choose() resolves with her on stage; her E plays, and no move of hers links a program.
-    const beforeRin = navigated.length
-    const t1 = Date.now()
-    const rinIn = await solo.evaluate(() => window.__studio.choose('rin').then(() => 'resolved', (e) => String(e?.message ?? e)))
-    const rinMs = Date.now() - t1
-    await solo.waitForTimeout(900)
-    const rinState = await solo.evaluate(() => ({ item: window.__studio.state().item, active: window.__studio.state().active, loaded: ['rin', 's:intro', 'w:eclipse'].map((id) => window.__studio.loaded(id)), cover: !!document.querySelector('.st-loadcover')?.checkVisibility() }))
-    await solo.evaluate(() => window.__studio.fx('E'))
-    await solo.waitForTimeout(500)
-    const rinE = await solo.evaluate(() => window.__studio.now().name)
-    await solo.waitForTimeout(2500)
-    const rinGot = asked.filter((u) => /Rin04[^/]*\.glb/i.test(u)).length
-    const rinMoves = await moves(solo)
-    const rinShotIn = await solo.evaluate(() => window.__studio.replay.shot('E', 45))
-    say('load choose(rin) in the page', JSON.stringify({ rinIn, ms: rinMs, navigated: navigated.slice(beforeRin), rinState, rinE, rinGot, moves: rinMoves }))
-    assert.equal(rinIn, 'resolved', 'choose(rin) on ?item=qing')
-    assert.deepEqual(navigated.slice(beforeRin), [], 'choose(rin) loaded a new document')
-    assert(await solo.evaluate(() => window.__sameDocument === true), 'choose(rin) reloaded the page')
-    assert.deepEqual(rinState, { item: 'rin', active: 0, loaded: [true, true, true], cover: false }, 'Rin on stage after the in-page load')
-    assert.equal(rinE, 'Skill_Resonance', 'her E after the in-page load')
-    assert.equal(rinGot, 1, 'Rin04.glb requested once')
-    assert(rinMoves.n >= 9, 'Rin moves measured: ' + rinMoves.n)
-    assert.deepEqual(rinMoves.programs, [], 'shader programs linked during a Rin move after the in-page load')
-    assert.deepEqual(rinMoves.links, [], 'shaders compiled during Rin moves after the in-page load')
-    // Back to Qingxiao and her E: the stand-in is gone, she still plays.
+    // Back to Qingxiao and her E: she still plays.
     await solo.evaluate(() => window.__studio.choose('qing'))
     await solo.evaluate(() => window.__studio.fx('E'))
     await solo.waitForTimeout(400)
-    assert(/Severing_Note/.test(await solo.evaluate(() => window.__studio.now().name)), 'her E after Rin loaded in the page')
+    assert(/Severing_Note/.test(await solo.evaluate(() => window.__studio.now().name)), 'her E after Suhsin loaded in the page')
     await solo.close()
-    // Suhsin's page: her two GLBs at start-up; she and her colossal form can be chosen, and a cutscene brings Rin in.
+    // Suhsin's page: her two GLBs at start-up; she and her colossal form can be chosen.
     // Her moves there are the yardstick for her in-page load: as many draw calls at most, the same picture.
     const fox = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     fox.on('pageerror', (e) => errors.push('load suhsin: ' + e.message))
@@ -611,44 +578,21 @@ try {
       await window.__studio.choose('suhsin')
       return s
     })
-    // A cutscene there needs Rin: she loads in the page and the scene comes on.
-    const foxScene = await fox.evaluate(() => window.__studio.choose('s:intro').then(() => window.__studio.state().item, (e) => String(e?.message ?? e)))
     const foxFilesThere = [...new Set(foxAsked.filter((u) => /boss_fox/.test(u)).map((u) => new URL(u).pathname))].sort()
     const sameFox = differ(foxShotStart, foxShotIn)
     const moreCalls = Object.entries(foxMoves.calls).filter(([k, v]) => v > (foxMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${foxMovesStart.calls[k]}`)
-    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, foxScene, calls: foxMovesStart.calls, twice: foxTwice.runs, sameFox }))
-    assert.deepEqual(foxReady, { item: 'suhsin', set: { rin: false, fox: true } }, '__studio.ready on ?item=suhsin')
+    say('load suhsin', JSON.stringify({ ready: foxReady, giant, foxFiles: foxFilesThere, calls: foxMovesStart.calls, twice: foxTwice.runs, sameFox }))
+    assert.deepEqual(foxReady, { item: 'suhsin', set: { fox: true } }, '__studio.ready on ?item=suhsin')
     assert.deepEqual(foxFilesThere, ['/assets/boss_fox/boss_fox.glb', '/assets/boss_fox/boss_fox_colossal.glb'], 'Suhsin files')
     assert.deepEqual(giant, { item: 'colossus', giant: true }, 'the colossal form on ?item=suhsin')
-    assert.equal(foxScene, 's:intro', 'a cutscene on ?item=suhsin, Rin loaded in the page')
     assert.deepEqual(foxMovesStart.programs, [], 'shader programs linked during a Suhsin move on ?item=suhsin')
     assert.deepEqual(moreCalls, [], 'Suhsin loaded in the page draws more than at start-up')
     assert(foxTwice.runs.changed <= 2 * foxFloor + 0.002, 'Suhsin Claw Arc is not the same twice in one page: ' + JSON.stringify(foxTwice))
     assert(sameFox.same, 'Suhsin loaded in the page replays another picture than at start-up: ' + JSON.stringify(sameFox))
     await fox.close()
-    // Rin's page: her moves there are the yardstick for her in-page load.
-    const rin = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    rin.on('pageerror', (e) => errors.push('load rin: ' + e.message))
-    await rin.addInitScript(counter)
-    await rin.goto(base + 'studio?item=rin')
-    await rin.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-    await rin.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
-    await rin.evaluate(() => window.__studio.ready)
-    await rin.waitForTimeout(1500)
-    const rinMovesStart = await moves(rin)
-    const rinShotStart = await rin.evaluate(() => window.__studio.replay.shot('E', 45))
-    await rin.close()
-    const sameRin = differ(rinShotStart, rinShotIn)
-    const moreRinCalls = Object.entries(rinMoves.calls).filter(([k, v]) => v > (rinMovesStart.calls[k] ?? Infinity)).map(([k, v]) => `${k} ${v} > ${rinMovesStart.calls[k]}`)
-    say('load rin', JSON.stringify({ calls: rinMovesStart.calls, alloc: { start: rinMovesStart.alloc, inPage: rinMoves.alloc }, sameRin }))
-    // Rin's page comparison is recorded, not asserted (2026-12-20): Rin and everything about her leave the project in the
-    // next round, so this check goes with her. Her draw calls here varied between runs (Echo Slam 75, then 81 > 75).
-    const rinGaps = [...moreRinCalls, ...(rinMoves.alloc > rinMovesStart.alloc ? [`alloc ${rinMoves.alloc} > ${rinMovesStart.alloc}`] : []), ...(sameRin.same ? [] : ['picture ' + JSON.stringify(sameRin)])]
-    if (rinGaps.length) say('load rin (not asserted)', JSON.stringify(rinGaps))
     report.load = {
-      qingMB, rinFilesOnQing: rinFiles.length, foxFilesOnQing: foxFiles.length, suhsin: foxReady.set,
+      qingMB, foxFilesOnQing: foxFiles.length, suhsin: foxReady.set,
       foxInPage: { ms: foxMs, calls: foxMoves.calls, callsAtStart: foxMovesStart.calls, picture: sameFox },
-      rinInPage: { ms: rinMs, calls: rinMoves.calls, callsAtStart: rinMovesStart.calls, alloc: rinMoves.alloc, allocAtStart: rinMovesStart.alloc, picture: sameRin },
     }
   }
 

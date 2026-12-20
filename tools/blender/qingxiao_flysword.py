@@ -34,7 +34,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 import qingxiao_clips as QC
-from rin_rig import FPS, K, Ry, _assign_slot, frame, mix, orient, prepare, smooth  # noqa: F401
+from rig_kit import FPS, K, Ry, _assign_slot, frame, mix, orient, prepare, smooth  # noqa: F401
 
 ON = os.environ.get("QX_FLYSWORD") != "0"
 DEBUG = os.environ.get("QX_FLYDEBUG") == "1"
@@ -43,7 +43,7 @@ DEBUG = os.environ.get("QX_FLYDEBUG") == "1"
 # onto the real target (swordAim in qingxiao-events.json).
 AIM = Vector((0.0, 3.6, 1.2))
 
-# name: kind (see rin_rig.prepare)
+# name: kind (see rig_kit.prepare)
 FLY = {
     "sp": "vec",
     "sd": "dir",

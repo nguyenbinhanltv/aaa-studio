@@ -57,7 +57,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
 }
 
 try {
-  const page = await open('studio?item=rin')
+  const page = await open('studio?item=qing')
   const v = (fn, arg) => page.evaluate(fn, arg)
   const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
   const canvasCount = () => v(() => document.querySelectorAll('canvas').length)
@@ -464,7 +464,7 @@ try {
   if (parts.includes('layout')) {
     // studio-test.mjs's layout check, on the Studio's smallest desk, 1024 x 768: the room's picture shows, its panel
     // does not spill sideways and its last control can be reached.
-    const small = await open('studio?item=rin', { width: 1024, height: 768 })
+    const small = await open('studio?item=qing', { width: 1024, height: 768 })
     const rows = []
     for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
       await show(small, 'VFX')

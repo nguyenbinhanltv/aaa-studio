@@ -1,12 +1,12 @@
 // Studio v2 A5: part qa of tests/studio-workshops.mjs (the testing tools, src/studio/qa.ts and src/studio/perfhud.ts).
 //
-// Hit-stop: Rin's A1 on the target dummy, held in place, in fixed steps (__studio.qa.probe()): with hit-stop off it is
+// Hit-stop: Qingxiao's Stringblade_1 on the target dummy, held in place, in fixed steps (__studio.qa.probe()): with hit-stop off it is
 // shorter by the sum of its hits' stops in src/studio/ticks.ts, within one step. Shake 0: the shake moves the camera's
 // eye less than 1e-4 m (standard deviation of the eye less the studio camera's own, in the half second from the first
 // hit); shake 1 moves it. The eye itself (the studio camera turns with her facing) is logged, not gated.
 // Perf HUD: open, 10 s of a looping move make at most 40 mutation records under the strip and no childList record; the
 // draw calls and triangles it shows are those of the frame it names. GPU memory (estimated): the same item chosen twice
-// gives the same gpuBytes; rin, qing, rin are logged. "P" writes one PNG of the drawing buffer's size, not one colour; a
+// gives the same gpuBytes; qing, suhsin, qing are logged. "P" writes one PNG of the drawing buffer's size, not one colour; a
 // run of 60 fixed steps writes 60 files numbered 1 to 60; two pictures of the pure frame sample, held, match (their
 // sha256 is recorded; the GPU is not bit-identical between draws, so the gate is the pixels).
 // The QA bundle written on one page and read on a new one gives back the same state (L7's StudioState), hit-stop and
@@ -44,7 +44,7 @@ export async function qaPart({ open, base, report, outDir }) {
     const page = await open(base + 'studio')
     const ev = (fn, arg) => page.evaluate(fn, arg)
     const wait = (ms) => page.waitForTimeout(ms)
-    await ev(() => window.__studio.choose('rin'))
+    await ev(() => window.__studio.choose('qing'))
     await wait(1200)
 
     // ---- Hit-stop and shake ----
@@ -104,8 +104,8 @@ export async function qaPart({ open, base, report, outDir }) {
       await wait(1500)
       return ev(() => window.__studio.perf.memory())
     }
-    const a = await mem('rin'), b = await mem('rin')
-    const walk = [await mem('rin'), await mem('qing'), await mem('rin')]
+    const a = await mem('qing'), b = await mem('qing')
+    const walk = [await mem('qing'), await mem('suhsin'), await mem('qing')]
     r.memory = { twice: [a.gpuBytes, b.gpuBytes], walk: walk.map((m) => ({ gpuBytes: m.gpuBytes, geometries: m.geometries, textures: m.textures, programs: m.programs })), parts: a.parts }
     console.log('qa memory', JSON.stringify(r.memory))
     assert.equal(a.gpuBytes, b.gpuBytes, 'the same item twice gives two gpuBytes')
@@ -130,7 +130,7 @@ export async function qaPart({ open, base, report, outDir }) {
     }, png.toString('base64'))
     r.shot = { file: p.shot.file, size: pngSize(png), buffer: p.size, colours, sha256: p.shot.sha256 }
     console.log('qa shot', JSON.stringify(r.shot))
-    assert(p.shot.file.includes('/') && /^rin-[a-z0-9_]+-f\d+\.png$/.test(path.basename(p.shot.file)), 'shot name ' + p.shot.file)
+    assert(p.shot.file.includes('/') && /^qing-[a-z0-9_]+-f\d+\.png$/.test(path.basename(p.shot.file)), 'shot name ' + p.shot.file)
     assert.deepEqual(r.shot.size, { w: p.size.w, h: p.size.h }, 'the PNG is not the drawing buffer\'s size')
     assert(colours > 1, 'the PNG is one colour')
     })
@@ -153,7 +153,7 @@ export async function qaPart({ open, base, report, outDir }) {
 
     // ---- A pure source, twice ----
     await check('pure', async () => {
-    await ev(() => window.__studio.choose('rin'))
+    await ev(() => window.__studio.choose('qing'))
     await wait(800)
     const src = await ev(async () => {
       const v = window.__studio.vfx

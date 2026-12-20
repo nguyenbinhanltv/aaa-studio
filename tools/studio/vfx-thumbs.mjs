@@ -33,7 +33,7 @@ const open = async () => {
   await page?.close()
   page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(base + 'studio?item=rin')
+  await page.goto(base + 'studio?item=qing')
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.evaluate(async () => {
