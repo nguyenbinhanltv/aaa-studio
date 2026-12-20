@@ -39,7 +39,13 @@ try {
   await page.evaluate(() => __studio.choose('hiyuki'))
   await show(page,'Hoạt ảnh')
   await page.waitForSelector('[data-clip="HYK_DEMO"]',{timeout:60000})
+  const search = page.getByPlaceholder('Tìm clip…', {exact:true})
+  await search.fill('Tuyết Mai')
   assert.equal(await page.locator('.st-clip[data-clip^="HYK_"]').count(),25)
+  for (const name of ['ue_katana_iai','Hiyuki_Violet','Hiyuki_Moon_02','Hiyuki_Loi_Giang']) {
+    assert.equal(await page.locator(`.st-clip[data-clip="${name}"]`).count(),1,name)
+  }
+  assert.equal(await page.locator('.st-clip[data-clip="idle"]').count(),0)
   const shot = async id => {
     if (!process.env.SHOTS) return
     mkdirSync(process.env.SHOTS,{recursive:true})
@@ -51,6 +57,7 @@ try {
     __studio.tl.seek(f/60)
   },[name,f])
   await page.click('[data-clip="HYK_DEMO"]')
+  await search.fill('')
   await page.evaluate(() => __studio.tl.seek(122/60))
   await shot('studio-demo')
   const mode = page.locator('.hyk-tools select').first()
