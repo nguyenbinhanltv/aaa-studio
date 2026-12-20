@@ -3,7 +3,7 @@
 //   RECORD=1                                         records without failing (for the build before N1)
 //
 // 1. The stage tokens of src/studio/styles/tokens.css (--st-stage-*) equal the kit's palette (src/studio/stagekit/palette.ts).
-// 2. Every item of the tree but the cutscenes (each is its own staged scene, the old arena), on a page that loaded it:
+// 2. Every item of the tree (characters, bosses, weapons), on a page that loaded it:
 //    the arena is the stage, none of the old arena's objects shows, a weapon stands on the turntable, and the four
 //    corners of the viewport cell (the lower quartile of a 24 x 24 patch, 8 px in: the floor between the grid's lines,
 //    which cross a lower corner when the camera stands close) are within 2 levels a channel of the first item's.
@@ -11,8 +11,9 @@
 // 3. Shader programs: from the page's start, two passes through the items link none for the items whose models are in
 //    the page from the start. A VRM character (HIYUKI, Tuyết Ly) loads her file on her first show and is reported only:
 //    Tuyết Ly links 2 more on her second show on main before N1 too (her own clips, not the stage).
-// 4. Xích Kiếm has no cliff behind it, however it is reached: on its own link, after the Phòng tập's old arena, after a
-//    cutscene, and from a link that asks for the old arena (arena=arena) outside the Phòng tập. Each time: the stage,
+// 4. A weapon (Kiếm Thanh Tiêu, w:jian; Xích Kiếm until round R0 took it out) has no cliff behind it, however it is
+//    reached: on its own link, after the Phòng tập's old arena, and from a link that asks for the old arena (arena=arena)
+//    outside the Phòng tập. Each time: the stage,
 //    no object of the old arena shown, and the backdrop beside it as plain as the stage: in the left and right thirds of
 //    the viewport cell, the rows above the floor (row median brighter than 60), the share of pixels more than 12 levels
 //    off their row's median is under 3 % (0.05 % on the stage; 81 % with the old arena's cliff behind it before N1).
@@ -138,7 +139,7 @@ try {
   const lazy = new Set(['hiyuki', 'xueli'])
   const elsewhere = []
   let ref = null
-  // The reference: the first item of the tree (Rin's corners until round R0 takes her out).
+  // The reference: the first item of the tree.
   const first = items[0]
   for (const pass of [1, 2]) {
     for (const id of items) {
@@ -187,34 +188,31 @@ try {
     await pg.close()
   }
 
-  // ---- 4. Xích Kiếm: no cliff ----
-  report.eclipse = {}
+  // ---- 4. a weapon: no cliff ----
+  const WEAPON = 'w:jian'
+  report.weapon = { id: WEAPON }
   const cliff = async (pg, how) => {
-    const f = await frame(pg, 'eclipse-' + how)
+    const f = await frame(pg, 'weapon-' + how)
     const s = await stageNow(pg)
-    const r = (report.eclipse[how] = { arena: s.arena, legacy: s.legacy, busy: busy(f), corners: apart(corners(f), ref) })
-    check(s.arena === 'neutral-grid' && !s.legacy, `Xích Kiếm ${how}: arena ${s.arena}, ${s.legacy} objects of the old arena`)
-    check(r.busy < 0.03, `Xích Kiếm ${how}: the sides are busy (${r.busy}), something stands behind it`)
-    say(`Xích Kiếm ${how}: ${JSON.stringify(r)}`)
+    const r = (report.weapon[how] = { arena: s.arena, legacy: s.legacy, busy: busy(f), corners: apart(corners(f), ref) })
+    check(s.arena === 'neutral-grid' && !s.legacy, `${WEAPON} ${how}: arena ${s.arena}, ${s.legacy} objects of the old arena`)
+    check(r.busy < 0.03, `${WEAPON} ${how}: the sides are busy (${r.busy}), something stands behind it`)
+    say(`${WEAPON} ${how}: ${JSON.stringify(r)}`)
   }
-  page = await open('?item=w:eclipse')
+  page = await open('?item=' + WEAPON)
   await page.waitForTimeout(800)
   await cliff(page, 'link')
   await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena'))
   await page.waitForTimeout(300)
   await page.evaluate(() => window.__studio.commands.run('arena.legacy'))
   await page.waitForTimeout(600)
-  report.eclipse.practiceArena = (await stageNow(page)).arena
+  report.weapon.practiceArena = (await stageNow(page)).arena
   await page.evaluate(() => window.__studio.commands.run('ws.show', 'character'))
   await pick(page, first)
-  await pick(page, 'w:eclipse')
+  await pick(page, WEAPON)
   await cliff(page, 'after-practice')
-  await pick(page, 's:intro', 1200)
-  report.eclipse.cutscene = (await stageNow(page)).arena
-  await pick(page, 'w:eclipse')
-  await cliff(page, 'after-cutscene')
   await page.close()
-  page = await open('?ws=character&item=w:eclipse&arena=arena')
+  page = await open('?ws=character&item=' + WEAPON + '&arena=arena')
   await page.waitForTimeout(800)
   await cliff(page, 'link-arena')
   await page.close()
