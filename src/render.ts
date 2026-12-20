@@ -7,6 +7,7 @@ import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "./core/sceneLens";
 import { theme } from "./theme";
+import { viewSize } from "./core/view-size";
 export const DISTORTION_LAYER = 7;
 export function renderer() {
   const canvas = document.querySelector("canvas")!;
@@ -109,26 +110,30 @@ export function renderer() {
   composer.addPass(new SMAAPass());
   composer.addPass(new OutputPass());
   let scale = 1;
+  // Studio v2 L9: the size comes from the size provider (src/core/view-size.ts: the Studio's viewport cell, else the
+  // window). render() applies it before it draws, so the canvas is resized at most once a frame and never while
+  // nothing changes; a quality step only marks it. One setDrawingBufferSize sets the pixel ratio and the size together.
+  // The 2.1 MP ceiling counts the picture's own pixels.
+  let width = 0,
+    height = 0,
+    stale = true;
   function resize() {
-    const ratio =
-      Math.min(
-        devicePixelRatio,
-        1.5,
-        Math.sqrt(2100000 / (innerWidth * innerHeight)),
-      ) * scale;
-    r.setPixelRatio(ratio);
-    r.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight;
+    const s = viewSize(),
+      w = Math.max(1, s.width),
+      h = Math.max(1, s.height);
+    if (!stale && w === width && h === height) return;
+    stale = false;
+    width = w;
+    height = h;
+    const ratio = Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * scale;
+    r.setDrawingBufferSize(w, h, ratio);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
     post.uniforms.aspect.value = camera.aspect;
-    field.setSize(
-      Math.ceil(innerWidth * ratio * 0.5),
-      Math.ceil(innerHeight * ratio * 0.5),
-    );
-    composer.setSize(innerWidth * ratio, innerHeight * ratio);
-    bloom.setSize(innerWidth * ratio * 0.55, innerHeight * ratio * 0.55);
+    field.setSize(Math.ceil(w * ratio * 0.5), Math.ceil(h * ratio * 0.5));
+    composer.setSize(w * ratio, h * ratio);
+    bloom.setSize(w * ratio * 0.55, h * ratio * 0.55);
   }
-  window.addEventListener("resize", resize);
   resize();
   let preset=0;
   const qualityButton=document.getElementById("mapQuality");
@@ -137,7 +142,7 @@ export function renderer() {
     preset=(preset+1)%3;
     qualityButton.textContent=["Auto","Full","75%"][preset];
     scale=preset===2?.75:1;
-    resize();
+    stale=true;
   };
   if(glowButton)glowButton.onclick=()=>{
     bloom.enabled=!bloom.enabled;
@@ -154,7 +159,7 @@ export function renderer() {
           : scale;
     if (next !== scale) {
       scale = next;
-      resize();
+      stale = true;
     }
   }
   // kind: 0 = inverted monochrome flash, 1 = crimson flash, 2 and 2.5 = a
@@ -168,6 +173,7 @@ export function renderer() {
     exposure = 1,
     stage?: { dim: number; flash: [number, number, number]; invert: number; blur: number; at: [number, number] },
   ) {
+    resize();
     post.uniforms.sdim.value = stage?.dim ?? 1;
     post.uniforms.sflash.value.set(...(stage?.flash ?? [0, 0, 0]));
     post.uniforms.sinv.value = stage?.invert ?? 0;
