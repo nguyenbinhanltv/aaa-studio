@@ -183,7 +183,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const names = (s) => [...document.querySelectorAll(s)].filter((t) => t.checkVisibility()).map((t) => t.textContent.trim())
     return {
       counts: ['.st-item', '.st-clip', '.st-fx'].map((s) => document.querySelectorAll(s).length),
-      browser: { tree: seen('#studio [data-ui="browser"] .st-tree'), picker: seen('#studio [data-ui="browser"] .st-picker'), clips: seen('#studio [data-ui="browser"] .st-clip'), fx: seen('#studio [data-ui="browser"] .st-fx'), empty: seen('#studio [data-ui="browser"] .sh-empty') },
+      browser: { tree: seen('#studio [data-ui="browser"] .st-tree'), picker: seen('#studio [data-ui="browser"] .st-picker'), clips: seen('#studio [data-ui="browser"] .st-clip'), fx: seen('#studio [data-ui="browser"] .st-fx'), empty: seen('#studio [data-ui="browser"] .sh-empty'), practice: seen('#studio [data-ui="browser"] [data-part="practice"]') },
       inspector: names('#studio [data-ui="inspector"] [role="tablist"] [role="tab"]'),
       dock: names('#studio [data-ui="dock"] [role="tablist"] [role="tab"]'),
       rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui,
@@ -210,7 +210,10 @@ export async function shell({ open, browser, base, outDir, errors }) {
   for (const ws of WORKSPACES) assert(W[ws].inspector.includes('Ghi chú') && W[ws].dock.length > 0, ws + ': no Ghi chú tab, or an empty dock')
   const dockTabs = new Set(WORKSPACES.flatMap((ws) => W[ws].dock))
   for (const t of ['Hiệu năng', 'Chuyển động', 'So sánh']) assert(dockTabs.has(t), t + ' is not a dock tab')
-  for (const ws of ['character', 'vfx', 'arena']) assert(W[ws].browser.tree, 'no tree in the browser of ' + ws)
+  for (const ws of ['character', 'vfx']) assert(W[ws].browser.tree, 'no tree in the browser of ' + ws)
+  // Studio v3 W7: the Phòng tập's browser is its practice controls, and only there.
+  assert(W.arena.browser.practice && !W.arena.browser.tree, 'the Phòng tập: no practice controls, or a tree: ' + JSON.stringify(W.arena.browser))
+  for (const ws of WORKSPACES.filter((w) => w !== 'arena')) assert(!W[ws].browser.practice, 'the practice controls show in ' + ws)
   // Studio v3 W4: Hoạt ảnh picks its item in one row over the clip list.
   assert(W.animation.browser.picker && !W.animation.browser.tree, 'Hoạt ảnh: no picker, or a tree: ' + JSON.stringify(W.animation.browser))
   assert(W.animation.browser.clips && W.vfx.browser.fx && !W.animation.browser.fx && !W.vfx.browser.clips, 'clips belong to animation and moves to vfx: ' + JSON.stringify([W.animation.browser, W.vfx.browser]))

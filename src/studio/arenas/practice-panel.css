@@ -84,6 +84,10 @@
   height: 1.15rem;
   padding: 0;
   border-radius: 9999px;
+  background: color-mix(in oklch, var(--input) 80%, transparent);
+}
+#studio .sh-panel .st-pp-switch button.ui-switch[data-state="checked"] {
+  background: var(--primary);
 }
 #studio .sh-panel .st-pp .st-backdrop {
   margin: 0;
