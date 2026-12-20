@@ -106,7 +106,8 @@ async function keys() {
   report.mute = []
   for (const where of ['page', 'list', 'stage']) {
     if (where === 'page') await ev(() => document.activeElement?.blur())
-    if (where === 'list') await ev(() => document.querySelector('#studio .st-item.on').focus())
+    // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
+    if (where === 'list') await ev(() => [...document.querySelectorAll('#studio .st-item.on, #studio .st-clip')].find((n) => n.checkVisibility()).focus())
     if (where === 'stage') await page.click('#studio [data-shot="full"]')
     const focus = await ev(() => document.activeElement === document.body ? 'body' : document.activeElement.className || document.activeElement.tagName)
     const m0 = await muted()
@@ -225,7 +226,7 @@ try {
         }
         return {
           // The docked shell's regions since L4; `drawer` is the inspector, which took the drawers' place.
-          regions: { tree: box('#studio .st-tree'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
+          regions: { tree: box('#studio .st-tree'), picker: box('#studio .st-picker'), drawer: box('#studio [data-ui="inspector"]'), bar: box('#studio .st-timeline'), title: box('#studio .st-title') },
           controls: controls.length,
           unnamed: controls.filter((e) => !(e.getAttribute('aria-label') || e.title || e.textContent.trim() || e.getAttribute('placeholder'))).length,
           small: controls.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 24 || r.height < 24 }).length,

@@ -31,6 +31,7 @@ import { XUELI, xueliStand } from "./xueli";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
+import { itemPicker } from "./picker";
 import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
@@ -435,6 +436,8 @@ export function mount(host: StudioHost) {
   // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
   // W1). All of them stay in the DOM in every workspace.
   sh.section(tree.root, "tree");
+  // Studio v3 W4: the one-row picker of the same items, where a workspace has it in place of the tree (Hoạt ảnh).
+  const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => kindOf(id, BOSSES.includes(id as ItemId)), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
   const castList = () => h("div", { class: "chips vx-casts" },
@@ -1207,7 +1210,7 @@ export function mount(host: StudioHost) {
   });
   document.body.append(cover);
   /** The rows, the timeline and the effect list: inert (no click, no focus, no key) while an item loads. */
-  const waits = () => [tree.root, anim, tbar, fxList];
+  const waits = () => [tree.root, picker, anim, tbar, fxList];
   let bringing: Promise<void> | null = null;
   /** Load what `it` needs in the page; resolves once it passed the warm gate. One load at a time: a second waits. */
   function bring(it: Item, url?: string): Promise<void> {

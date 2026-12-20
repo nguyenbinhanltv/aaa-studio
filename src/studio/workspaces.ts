@@ -13,9 +13,9 @@ export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx
 /** What a row of the item tree is. `tool` is a workshop's row (Charakuru, dev server only), `skill` the dev-only
  *  "Skill của tôi" videos, `local` a model opened from this machine. */
 export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill" | "tool";
-/** A part of the browser: the item tree (filtered by `items`), the clip list, the move list, the VFX rooms, and the
- *  panels of the two workspaces still to come. */
-export type BrowserPart = "tree" | "clips" | "moves" | "rooms" | "charakuru" | "sfx";
+/** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
+ *  list, the move list, the VFX rooms, and the panels of the two workspaces still to come. */
+export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx";
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
@@ -38,7 +38,8 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
   // The workshop (W3) moves here from its tree row; on the dev server the row stays, in this workspace only.
   { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: CHARAKURU_ROW ? ["tree", "charakuru"] : ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: ["tool"] },
-  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["tree", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
+  // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
+  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
   { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
