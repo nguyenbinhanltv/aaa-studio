@@ -48,6 +48,7 @@ run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
 q node tests/no-game.mjs
+q node tests/studio-boot.mjs "$DIST" # Studio v3 B1: the frame at 0.5 s, the stepped loading screen, the error screen
 qx node tests/team.mjs # frame times
 qx node tests/studio.mjs # frame times
 qx node tests/studio-lab.mjs # frame times
