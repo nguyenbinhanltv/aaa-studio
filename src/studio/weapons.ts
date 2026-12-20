@@ -1,10 +1,10 @@
 // Studio weapon stand (step 7): a weapon standing point up on its own spot
 // well away from the arena, for the studio camera to circle. "In hand" is the
 // character item with a move that uses it. None has a file of its own: each is
-// copied from the game's scene (Rin's blade from her hand; Qingxiao's spirit jian
-// from her sword rig, src/sword-rig.ts, and the great sword of her R from
-// src/tsvk/heaven.ts, plan B1). The old jian, small sword and scythe left the list
-// on 2026-12-18. Studio v2 A1: its light is the fixed rig's "stand" (src/core/lights.ts), and each weapon is built
+// copied from the game's scene (Qingxiao's spirit jian from her sword rig,
+// src/sword-rig.ts, and the great sword of her R from src/tsvk/heaven.ts, plan B1).
+// The old jian, small sword and scythe left the list on 2026-12-18, the red chain
+// blade on 2026-12-20 (R0). Studio v2 A1: its light is the fixed rig's "stand" (src/core/lights.ts), and each weapon is built
 // once and kept, so showing one links no shader program.
 import * as T from "three";
 
@@ -24,16 +24,12 @@ interface Source {
   shader?: boolean;
 }
 const SOURCES: Record<string, Source> = {
-  // Rin04's blade is a skinned chain of 16 links (W04_Mesh on the W04_Eclipse bones). Its geometry at rest is the
-  // whole blade, straight, hilt up along Y.
-  eclipse: { name: "W04_Mesh", flip: true },
   // Point up in its own space; the rig draws it at this scale.
   jian: { name: "Xiao spirit jian", scale: [3, 2.62, 3], flip: false, shader: true },
   // Tip at y = 0, hilt up; the R plants it at this scale.
   heaven: { name: "Thiên Sương đại kiếm", scale: [1.47, 10.3, 1.47], flip: true, shader: true },
 };
 export const WEAPONS: Weapon[] = [
-  {id:"eclipse",name:"Xích Kiếm",sub:"Rin · Huyết Nhật Thực",hand:["rin","chain","Trên tay Rin"]},
   { id: "jian", name: "Kiếm linh", sub: "Qingxiao · kiếm cầm tay", hand: ["qing", "chain", "Trên tay Qingxiao"] },
   { id: "heaven", name: "Đại kiếm Thiên Sương", sub: "Qingxiao · chiêu R", hand: ["qing", "R", "Trong chiêu R"] },
 ];

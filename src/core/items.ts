@@ -1,6 +1,6 @@
 // Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. Xiao, the Tacet Construct, the
 // Torii arena and the effect pools are always there; Rin (her model, motion data and effects) and Suhsin (her two GLBs)
-// load only when the item the page opens on needs them. `?item=rin`, a cutscene (`s:*`) and Rin's weapon `w:eclipse`
+// load only when the item the page opens on needs them. `?item=rin` and a cutscene (`s:*`)
 // need Rin; Qingxiao, her weapons, the construct, HIYUKI, Tuyết Ly and a model opened from this machine need neither
 // (HIYUKI's GLB and Tuyết Ly's VRM load the first time each is chosen, src/studio/avatar.ts and xueli.ts); Suhsin and
 // her colossal form need her. No `?item` (so also `?qa` and `?teamQA` without one), or an item this table does not
@@ -12,8 +12,8 @@ import * as T from "three";
 export type ItemSet = { rin: boolean; fox: boolean };
 
 const FULL: ItemSet = { rin: true, fox: true };
-/** Items that need Rin: her own, the four boss cutscenes (her choreography) and her weapon on the stand. */
-const RIN = (id: string) => id === "rin" || id === "w:eclipse" || id.startsWith("s:");
+/** Items that need Rin: her own and the four boss cutscenes (her choreography). */
+const RIN = (id: string) => id === "rin" || id.startsWith("s:");
 /** Items that need Suhsin. */
 const FOX = ["suhsin", "colossus"];
 /** Items that need neither: Qingxiao and her two weapons (plan D1), the construct, the two VRM characters
