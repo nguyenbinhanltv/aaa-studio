@@ -267,7 +267,7 @@
   height: 90px;
   flex: none;
   border-radius: var(--st-radius-sm);
-  background-color: #070b14;
+  background-color: var(--st-surface-0);
   background-image: var(--thumbs);
   background-size: var(--atlas);
   background-repeat: no-repeat;
@@ -351,4 +351,26 @@
 }
 #studio .vx-scale .ui-slider {
   flex: 1 1 auto;
+}
+/* V9 · Bàn phối: the element field's preview, a picture in the panel, not a full-screen layer. */
+#studio .vx-roompanel canvas.vx-field {
+  position: static;
+  display: block;
+  width: 128px;
+  height: 128px;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  pointer-events: none;
+}
+/* V9 · Mẫu vật liệu: the 66 samples in a list of their own height, and the reference label. */
+#studio .vx-roompanel .vx-samples {
+  width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#studio .vx-roompanel .vx-reference {
+  color: var(--chart-3);
 }

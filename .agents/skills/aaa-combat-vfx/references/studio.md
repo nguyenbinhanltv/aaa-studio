@@ -1,8 +1,8 @@
 # Vesper VFX Studio | Studies 61–70
 
-Use [the offline shell](../assets/library/studio.html), [its builder](../assets/library/studio-build.mjs), [the composition editor](../assets/library/prism-lab.mjs) and [reusable modules](../assets/library/prism.mjs). The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
+Use the Bàn phối room of the project Studio ([rooms/prism.ts](../../../../src/studio/vfx/rooms/prism.ts), "Thư viện VFX") and [the reusable module](../../../../src/vfxlib/prism.mjs). Since Studio v2 loop V9 (2026-12-20) the offline shell, its builder, the composition editor page and its test are gone from HEAD; they stay in git tag `vfx-library-frozen`. The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
 
-**Moving into the project Studio.** [The library boundary](archive-policy.md) overrides all historical build, launch and edit instructions here.
+**In the project Studio.** [The library boundary](archive-policy.md) overrides all historical build, launch and edit instructions here. Open the room with `window.__studio.vfx.open("prism")` or from the "Thư viện VFX" area.
 
 ## 61 | Shape language
 
@@ -42,16 +42,16 @@ Use [the offline shell](../assets/library/studio.html), [its builder](../assets/
 
 ## 70 | Studio and preset exchange
 
-[MDN on iframe isolation](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe) and [srcdoc](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc) inform the shell. Build only from reviewed local modules. User JSON is validated data, never iframe content. The shell embeds 11 offline editors, searches their labels and tags without Vietnamese diacritics, keeps the main workbench mounted and removes the previous secondary frame. Switching away pauses the workbench. Export changes in secondary rooms before leaving them. No automatic persistence after closing.
+The offline shell that embedded 11 editors in iframes is gone (loop V9); every room now mounts in the project Studio's own viewport. User JSON is validated data. Build only from reviewed local modules.
 
-The main workbench saves up to 24 snapshots in memory. Each entry stores validated recipe fields, six layer flags and the painted mask as a PNG data URL. Select Lưu bản after editing. Xuất bộ exports saved snapshots, or the current recipe if no snapshots exist. JSON import appends after validation. Actor count, budget, time and grayscale stay local to the preview. The editor also accepts colors from Cẩm Lý, Tam Ấn or Long Ấn JSON. It does not convert their full scene logic. Other labs retain native exports. The gallery builder checks downloaded file hashes and preserves the embedded MIT notices.
+The room keeps up to 24 snapshots in this browser (localStorage `vesper_prism_presets_v1`, as the Studio's shader presets). Each entry stores validated recipe fields, six layer flags and the painted mask as a PNG data URL. Select Lưu bản after editing; Xóa bản removes the selected one. Xuất bộ exports saved snapshots, or the current recipe if no snapshots exist. JSON import appends after validation. Actor count, budget, time and grayscale stay local to the preview. The editor also accepts colors from Cẩm Lý, Tam Ấn or Long Ấn JSON. It does not convert their full scene logic. Other labs retain native exports. The gallery builder checks downloaded file hashes and preserves the embedded MIT notices.
 
 ## Reuse and checks
 
 ```js
 import * as THREE from 'three'
-import {paintBrush} from './brushes.mjs'
-import {recipes, caster, element} from './prism.mjs'
+import {paintBrush} from './brushes.mjs' // src/vfxlib/
+import {recipes, caster, element} from './prism.mjs' // src/vfxlib/
 const preset = recipes[0]
 const ink = new THREE.CanvasTexture(paintBrush(preset.shape))
 ink.flipY = false
@@ -65,4 +65,4 @@ ink.dispose()
 field.dispose()
 ```
 
-The host controls bloom and horizon. Use 0–1,400 instances per caster. From assets/library run `node studio-build.mjs <fresh-output.html>` and `node studio-test.mjs <capture-directory> <output.html>`. For the editor alone use `node build.mjs <fresh-path.html> prism`. Tests check quota invariants, PNG and preset transfer, palette adaptation, editing, six switches, three rendered themes, navigation through every room, session retention, narrow layout, playback and WebGL errors. Visual signoff on the intended character and device remains separate.
+The host controls bloom and horizon. Use 0–1,400 instances per caster. From the repository root, `node tests/vfxlib.mjs` checks the quota invariants, validation and palette adaptation without a browser; `node tests/vfx-prism.mjs work/<build> prism` checks the room on a build: six switches, three rendered themes, the seven-caster budget, the paint pad, PNG and preset transfer, palette adaptation, snapshots kept in the browser and WebGL errors; part `tour` opens every room in turn. `node tests/vfx-rooms-frozen.mjs work/<build> prism` compares the room with the editor built from the tag. Visual signoff on the intended character and device remains separate.

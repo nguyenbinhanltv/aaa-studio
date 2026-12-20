@@ -7,6 +7,7 @@ export interface Stage {
   id: string;
   name: string;
   fps: number;
+  /** Read whenever the player asks: a room may change it. */
   seconds: number;
   loop: boolean;
   outcomes: Outcome[];
@@ -33,7 +34,10 @@ export function stageSource(stage: Stage): EffectSource {
     stage: "room",
     scrub: "pure",
     fps: stage.fps,
-    frames: Math.round(stage.seconds * stage.fps),
+    // Read each time too: a room may change its length (Bàn phối's speed of the cast).
+    get frames() {
+      return Math.round(stage.seconds * stage.fps);
+    },
     loop: stage.loop,
     root: null,
     // Read each time: a room may move its beats (Tam Ấn's contact is a setting of its preset).
