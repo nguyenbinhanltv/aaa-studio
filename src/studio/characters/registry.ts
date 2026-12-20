@@ -78,7 +78,7 @@ export const CHARACTERS: readonly CharacterEntry[] = [
   }, "boss"),
   repo({
     id: "colossus",
-    name: "Suhsin · Dạng khổng lồ",
+    name: "Suhsin khổng lồ",
     item: "colossus",
     files: ["public/assets/boss_fox/boss_fox_colossal.glb"],
     rigRoot: "Hips",

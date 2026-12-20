@@ -82,7 +82,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       if (c.group && c.group !== group) rows.append(h("h4", { class: "st-clipgroup" }, (group = c.group)));
       const b = button(
         { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", data: { clip: c.name } } },
-        h("span", null, c.label ?? c.name.replace(/_/g, " ")),
+        // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
+        c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
         h("em", null, c.dur.toFixed(2) + " s · " + Math.round(c.dur * fpsOf(c)) + "f"),
       );
       b.classList.toggle("on", clip?.name === c.name);

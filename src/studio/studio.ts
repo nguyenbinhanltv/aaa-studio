@@ -32,7 +32,7 @@ import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
 import { itemPicker } from "./picker";
-import { vietnamese } from "./words";
+import { langOf, vietnamese } from "./words";
 import { studioPerf } from "./perf";
 import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
@@ -169,7 +169,7 @@ const ALL: Item[] = [
   // Tuyết Ly, a VRM character animated in Blender (src/studio/xueli.ts): on the same far spot, one of the two at a time.
   { id: XUELI.id, group: "Nhân vật", name: XUELI.name, sub: XUELI.sub, box: [0, 1.7, 1.2] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
-  { id: "colossus", group: "Boss", name: "Suhsin", sub: "Dạng khổng lồ", box: [-1.5, 20, 14] },
+  { id: "colossus", group: "Boss", name: "Suhsin khổng lồ", sub: "Hồ ly", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
 ];
 for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
@@ -427,7 +427,9 @@ export function mount(host: StudioHost) {
   // Studio v3 N1: the shared stage's preset shots (src/studio/stagekit/shots.ts).
   const shotButtons = new Map<Shot, HTMLButtonElement>();
   for (const { id: s, label, short } of SHOTS) {
-    const b = button({ variant: "bare", cmd: "camera.shot", args: s, label, attrs: { data: { shot: s }, title: label } }, h("span", { class: "st-long" }, label), h("span", { class: "st-short" }, short));
+    // No aria-label: the name is the words that show (the long or the short one), the title the full name (Studio v3 F2,
+    // axe label-content-name-mismatch: "Mặt" is not in "Chân dung").
+    const b = button({ variant: "bare", cmd: "camera.shot", args: s, attrs: { data: { shot: s }, title: label } }, h("span", { class: "st-long" }, label), h("span", { class: "st-short" }, short));
     shotButtons.set(s, b);
     bar.append(b);
   }
@@ -478,7 +480,7 @@ export function mount(host: StudioHost) {
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
-    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Mục tiêu");
+    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
   fxHead.append(again, target);
   if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
@@ -1001,7 +1003,7 @@ export function mount(host: StudioHost) {
   function drawFx() {
     fxList.replaceChildren();
     for (const f of fxOf()) {
-      const row = h("div", { class: "st-fxrow" }, button({ variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx", data: { fx: f.id } } }, h("span", null, f.name), h("em", null, f.how)));
+      const row = h("div", { class: "st-fxrow" }, button({ variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx", data: { fx: f.id } } }, h("span", { lang: langOf(f.name) }, f.name), h("em", null, f.how)));
       row.classList.toggle("on", lastFx === f);
       if (!weaponOf()) {
         for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {

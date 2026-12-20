@@ -163,7 +163,7 @@ Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu.
 - **½ ¼** trên mỗi dòng: phát chiêu đó ở tốc độ chậm; bấm lần nữa để về 1x.
 - Bấm nút lặp (hai mũi tên vòng) để lặp chiêu. Bấm lần nữa hoặc chọn chiêu khác để dừng lặp.
 - **Phát lại:** phát lại chiêu vừa xem.
-- **Mục tiêu:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
+- **Hình nộm:** đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục). Camera chuyển sang góc ba phần tư để thấy cả hai.
   - Các dòng cần mục tiêu ("Chuỗi Ephemeral") tự đặt hình nộm ra, rồi cất đi khi bạn bấm dòng khác.
 - **Ra sân (Concerto đầy):** đòn ra sân của Qingxiao (`Intro_Tonality_Shift`), phát như một chiêu riêng, không đổi nhân vật.
 - **Boss:** đòn thật của Suhsin cùng VFX của chúng; hai đòn của Tacet Construct.
@@ -259,7 +259,7 @@ Phòng thử đứng trên sân chung (Studio v3 N2, `src/studio/vfx/labhost.ts`
 
 Mã: `src/studio/qa.ts`, `src/studio/perfhud.ts`; ghi file qua `tools/vite-studio-qa.ts`.
 
-- **Hit-stop** (lệnh `arena.hitstop`): tắt thì trúng đòn không làm trận đấu dừng chút nào (`studioCtl.stop` trong `fight/studio-ctl.ts`; `tick()` của `fight/runtime.ts` bỏ phần dừng mà đòn đặt). **Rung camera** (lệnh `arena.shake`, 0 tới 1): hệ số nhân vào hai cú giật màn hình, độ rung `trauma` và cú giật ống kính khi trúng đòn (`studioCtl.shake`, `src/core/camera-rig.ts`). Hai nút **Hit-stop** và **Rung** cũng nằm cạnh nút **Mục tiêu** ở đầu danh sách chiêu. Mỗi lần đổi là một bước hoàn tác; tải lại trang thì về bật và 1.
+- **Hit-stop** (lệnh `arena.hitstop`): tắt thì trúng đòn không làm trận đấu dừng chút nào (`studioCtl.stop` trong `fight/studio-ctl.ts`; `tick()` của `fight/runtime.ts` bỏ phần dừng mà đòn đặt). **Rung camera** (lệnh `arena.shake`, 0 tới 1): hệ số nhân vào hai cú giật màn hình, độ rung `trauma` và cú giật ống kính khi trúng đòn (`studioCtl.shake`, `src/core/camera-rig.ts`). Hai nút **Hit-stop** và **Rung** cũng nằm cạnh nút **Hình nộm** ở đầu danh sách chiêu. Mỗi lần đổi là một bước hoàn tác; tải lại trang thì về bật và 1.
 - **Chụp ảnh** (**P**, lệnh `qa.shot`): một PNG đúng cỡ bộ đệm vẽ của khung hình (khung của phòng VFX khi phòng đang mở), đọc ngay sau lần vẽ, chỉ khi bấm. Tên `<mục>-<clip>-f<frame>.png`, frame theo tốc độ gốc của clip.
 - **Chuỗi frame** (lệnh `qa.sequence`, ô số bên cạnh, tối đa 240): phát lại chiêu vừa xem ở danh sách chiêu (không có thì clip đang chọn, từ đầu) theo bước cố định 1/60 s, dừng sau mỗi bước để chụp một PNG, frame đánh số 1, 2, 3… Giữa hai bước, camera của Studio dừng hẳn ở tư thế đang giữ, nên hai lần chạy cho cùng chuỗi. Có thanh tiến độ và nút **Dừng**.
 - Ảnh và gói QA: ở `npm run dev` và `vite preview` trên máy này, server ghi vào `work/studio/qa/<ngày>/` và trả về sha256 của file; ở bản build trên host tĩnh, trình duyệt tải file về. Server chỉ nhận yêu cầu từ chính trang Studio trên máy này (cùng origin, có header `X-Studio`), tên file một cấp dưới thư mục ngày.
