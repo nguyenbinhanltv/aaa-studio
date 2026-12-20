@@ -56,7 +56,8 @@ import { roomBrowser } from "./vfx/browser";
 import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
-import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
+import { studioShell, type PanelId } from "./ui/shell";
+import { WORKSPACES, comingPanel, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
@@ -353,28 +354,28 @@ export function mount(host: StudioHost) {
   bind(helpButton, "guide.toggle");
 
   // ---- Shell ----------------------------------------------------------------
-  // Studio v2 L4: the docked grid (src/studio/ui/shell.ts). Which workspace shows which tab follows the plan's table
-  // (section 6); Hiệu năng is in every dock, Số đo and Tham khảo where a clip or a move is studied.
+  // Studio v2 L4: the docked grid (src/studio/ui/shell.ts). Which workspace shows which tab is its contract
+  // (src/studio/workspaces.ts, Studio v3 W1); Hiệu năng is in every dock, Số đo and Tham khảo where a clip or a move is studied.
   const sh = studioShell({
     inspector: [
-      { id: "Sổ nhân vật", ws: ["character"] },
-      { id: "Rig", ws: ["character"], lab: true },
-      { id: "Shader", ws: ["vfx"], lab: true },
-      { id: "Kỹ năng", ws: ["vfx"] }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
-      { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
+      { id: "Sổ nhân vật" },
+      { id: "Rig", lab: true },
+      { id: "Shader", lab: true },
+      { id: "Kỹ năng" }, // Studio v2 A4: a move's layers, seed, speed curve and presets (src/studio/vfx/skill.ts)
+      { id: "Hiệu ứng" }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
-      { id: "Tham khảo", ws: ["animation", "vfx"] },
-      { id: "Soi clip", ws: ["animation"] },
-      { id: "Kiểm thử", ws: ["arena"] }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
+      { id: "Tham khảo" },
+      { id: "Soi clip" },
+      { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
-      { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
-      { id: "Dòng thời gian", ws: ["animation", "vfx"] },
+      { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
+      { id: "Dòng thời gian" },
       { id: "Hiệu năng", lab: true },
-      { id: "Chuyển động", ws: ["animation"], lab: true },
-      { id: "So sánh", ws: ["vfx"], lab: true },
-      { id: "Số đo", ws: ["animation", "vfx"], lab: true },
-      { id: "Hồ sơ", ws: ["vfx"] },
+      { id: "Chuyển động", lab: true },
+      { id: "So sánh", lab: true },
+      { id: "Số đo", lab: true },
+      { id: "Hồ sơ" },
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -391,19 +392,30 @@ export function mount(host: StudioHost) {
   sh.inspector.classList.add("st-body");
   const { name: titleName, sub: titleSub } = sh.title;
 
-  // Charakuru (dev server only): a row of its own, not a stage item.
+  // Charakuru (dev server only): a row of its own, not a stage item; it opens in its workspace (Studio v3 W1).
+  // Each row has a kind and a workspace lists only its own kinds (src/studio/workspaces.ts).
   const tree = itemTree([...ITEMS, ...skillRows, ...(CHARAKURU_ROW ? [CHARAKURU_ROW] : [])], (id) => {
     if (id.startsWith("skill:")) return skills?.show(id.slice(6));
     if (id !== CHARAKURU_ROW?.id) return choose(ITEMS.find((i) => i.id === id)!);
-    tool.show();
-    tree.select(id);
-  });
+    openWorkshop();
+  }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
+  effect(() => tree.only(workspace(sh.ws()).items));
   const tool = studioCharakuru({
     rate: host.rate,
     canvas: host.canvas,
     left: () => sh.box().left,
-    leave: (to?: string) => choose(ITEMS.find((i) => i.id === to) ?? item),
+    leave(to?: string) {
+      choose(ITEMS.find((i) => i.id === to) ?? item);
+      // Back on the stage: the item is looked at where items are.
+      if (sh.ws.peek() === "charakuru") setWorkspace("character");
+    },
   });
+  function openWorkshop() {
+    if (!CHARAKURU_ROW) return;
+    setWorkspace("charakuru");
+    tool.show();
+    tree.select(CHARAKURU_ROW.id);
+  }
 
   const hints = h("div", { class: "st-hints" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
@@ -446,13 +458,17 @@ export function mount(host: StudioHost) {
     }
   };
   vietnamese();
-  // Browser: the tree, then the workspace's own list. All of them stay in the DOM in every workspace.
-  sh.section(tree.root, ["character", "animation", "vfx", "arena"]);
-  const anim = sh.section(paneOf("Hoạt ảnh"), ["animation"]);
-  const fx = sh.section(paneOf("VFX"), ["vfx"]);
+  // Browser: the tree, then the workspace's own list; each workspace's contract names the parts it shows (Studio v3
+  // W1). All of them stay in the DOM in every workspace.
+  sh.section(tree.root, "tree");
+  const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
+  const fx = sh.section(paneOf("VFX"), "moves");
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(roomBrowser(), ["library"]);
+  sh.section(roomBrowser(), "rooms");
+  // Xưởng Charakuru (W3) and Thư viện SFX (W5) are still to come: a panel says what each will hold.
+  sh.section(comingPanel("charakuru"), "charakuru");
+  sh.section(comingPanel("sfx"), "sfx");
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
@@ -1338,6 +1354,8 @@ export function mount(host: StudioHost) {
   });
   function setWorkspace(id: WorkspaceId) {
     if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
+    // The VRM workshop belongs to its workspace (Studio v3 W1).
+    if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1384,8 +1402,8 @@ export function mount(host: StudioHost) {
     }
     const name = m[2];
     if (m[1] === "ws") {
-      const w = WORKSPACES.find((x) => x.id === name);
-      return w ? { kind: "ws", id: w.id } : null;
+      const w = workspaceOf(name);
+      return w ? { kind: "ws", id: w } : null;
     }
     if (m[1] === "tab") return sh.tabs.inspector.has(name) ? { kind: "tab", panel: "inspector", id: name } : null;
     if (m[1] === "dock") return sh.tabs.dock.has(name) ? { kind: "tab", panel: "dock", id: name } : null;
@@ -1417,7 +1435,7 @@ export function mount(host: StudioHost) {
     } else if (t.kind === "tab") {
       // A tab another workspace has: go to the first one that shows it.
       const where = sh.tabs[t.panel].where(t.id);
-      if (!where.includes(sh.ws.peek())) setWorkspace(where[0]);
+      if (where.length && !where.includes(sh.ws.peek())) setWorkspace(where[0]);
       sh.tabs[t.panel].select(t.id);
       openPanel(t.panel);
     } else if (t.kind === "panel") openPanel(t.id);
@@ -1462,17 +1480,18 @@ export function mount(host: StudioHost) {
         else showTarget(t);
       },
     },
-    // Studio v2 L4: workspaces (Alt+1 .. Alt+5), the panels, and F6 between the regions.
+    // Studio v2 L4: workspaces (Alt+1 .. Alt+7 since Studio v3 W1), the panels, and F6 between the regions.
     {
       id: "ws.show",
       title: "Mở workspace theo id",
       group: "Điều hướng",
       run(id) {
-        const w = WORKSPACES.find((x) => x.id === id);
+        const w = workspaceOf(id);
         if (!w) throw new Error("no such workspace: " + id);
-        setWorkspace(w.id);
+        setWorkspace(w);
       },
     },
+    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU_ROW, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
@@ -1675,7 +1694,10 @@ export function mount(host: StudioHost) {
     read,
     follow: () => !control.captured,
     apply: {
-      ws: (s) => !!WORKSPACES.find((w) => w.id === s.ws) && (setWorkspace(s.ws!), true),
+      ws(s) {
+        const w = workspaceOf(s.ws);
+        return !!w && (setWorkspace(w), true);
+      },
       async item(s) {
         const it = ITEMS.find((i) => i.id === s.item);
         if (!it) return false;
@@ -1932,6 +1954,7 @@ export function mount(host: StudioHost) {
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
+      workspace: () => workspace(sh.ws.peek()),
     }, {
       snapshot: () => read(),
       restore: (s) => stateApi.restore(s),
