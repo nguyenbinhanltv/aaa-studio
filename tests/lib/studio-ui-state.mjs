@@ -202,7 +202,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   say('baseline heavy', JSON.stringify({ steps: info.steps, rev: info.rev }), 'folded', folded?.map((d) => d.changed.toFixed(3)).join(' '))
   assert(saved === info.steps.length && folded?.length === saved, 'the baseline and its comparison: ' + JSON.stringify(report.baseline))
   for (const d of folded) assert(d.changed <= 0.02, `step ${d.step} differs with the inspector folded: ${d.changed}`)
-  assert.equal(info.rev, 3, 'the baseline does not keep the frame version') // Studio v2 L9: the fixed 16:9 frame
+  assert.equal(info.rev, 4, 'the baseline does not keep the frame version') // 3: Studio v2 L9's fixed 16:9 frame; 4: Studio v3 N1's shared stage
   assert(info.state && info.state.item === 'qing' && info.state.fx === 'heavy', 'the baseline does not keep the state')
   // "Thêm frame này": hold the heavy at a step it does not have, and add it.
   const extra = [...Array(80).keys()].map((i) => i + 5).find((s) => info.steps.every((x) => Math.abs(x - s) > 3))

@@ -1,0 +1,11 @@
+/* Studio v3 N1: the shared stage's colour behind the canvas (before its first frame, and wherever the page shows
+   through), from the stage tokens (styles/tokens.css, --st-stage-*). Tối is html.studio-dark (src/studio/stage.ts). */
+html.studio-shell {
+  --st-stage: var(--st-stage-light-mid);
+}
+html.studio-shell.studio-dark {
+  --st-stage: var(--st-stage-dark-mid);
+}
+html.studio-shell body {
+  background-color: var(--st-stage);
+}

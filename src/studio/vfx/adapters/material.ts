@@ -11,6 +11,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import type { Pass } from "three/addons/postprocessing/Pass.js";
 import type { EffectSource } from "../source";
+import type { RoomStage } from "../labhost";
 
 export const REFERENCE = "Tham khảo, không phải hiệu ứng của Vesper";
 export type View = "after" | "before" | "split";
@@ -80,9 +81,12 @@ export interface Study {
   dispose(): void;
 }
 
-/** A shader sample's own demo, on the room's renderer. */
-export async function shaderStudy(mod: SampleModule, gl: T.WebGLRenderer): Promise<Study> {
+/** A shader sample's own demo, on the room's renderer, in front of the shared stage's backdrop (Studio v3 N2: the demo's
+ *  own background colour gives way to it; no floor, as the demo's passes draw its whole scene again with their own
+ *  materials). */
+export async function shaderStudy(mod: SampleModule, gl: T.WebGLRenderer, stage: RoomStage): Promise<Study> {
   const demo = (await mod.default(gl)) as Demo;
+  const dressing = stage.dress(demo.scene, { floorless: true });
   return {
     camera: demo.camera,
     orbitTarget: demo.orbitTarget?.clone() ?? new T.Vector3(),
@@ -95,16 +99,18 @@ export async function shaderStudy(mod: SampleModule, gl: T.WebGLRenderer): Promi
     reset: () => demo.reset?.(),
     // The demo sizes the renderer itself, at a pixel ratio of 1 (the lab gave it device pixels).
     resize: (w, h) => demo.resize(w, h, 1),
-    dispose: () => demo.dispose(),
+    dispose() {
+      dressing.dispose();
+      demo.dispose();
+    },
   };
 }
 
-/** The lab's objectStudy(): the object (or, with `oil`, the tree under Oil Paint) in its own small scene. `events`
- *  hears the object's animation events. */
-export function objectStudy(mod: SampleModule, gl: T.WebGLRenderer, events: (e: { name: string; time: number }) => void, oil?: SampleModule): Study {
+/** The lab's objectStudy(): the object (or, with `oil`, the tree under Oil Paint) in its own small scene, standing on the
+ *  shared stage (Studio v3 N2). `events` hears the object's animation events. */
+export function objectStudy(mod: SampleModule, gl: T.WebGLRenderer, stage: RoomStage, events: (e: { name: string; time: number }) => void, oil?: SampleModule): Study {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(40, 1, 0.01, 500);
-  scene.background = new T.Color(0x18212b);
   const sky = new T.HemisphereLight(0xffffff, 0x9293ba, 1.7);
   const sun = new T.DirectionalLight(0xffeee0, 2.1);
   sun.position.set(4, 9, 5);
@@ -118,6 +124,8 @@ export function objectStudy(mod: SampleModule, gl: T.WebGLRenderer, events: (e: 
   const radius = sphere.radius,
     center = sphere.center.clone();
   if (!(radius > 0 && Number.isFinite(radius))) throw Error("Phạm vi vật thể không hợp lệ");
+  // The floor under the object's lowest point.
+  const dressing = stage.dress(scene, { ground: box.min.y });
   // The composer keeps the renderer's pixel ratio of its making: 1, as the demos draw in device pixels.
   gl.setPixelRatio(1);
   const passes = oil ? [new RenderPass(scene, camera), oil.default() as Pass, new OutputPass()] : [];
@@ -176,6 +184,7 @@ export function objectStudy(mod: SampleModule, gl: T.WebGLRenderer, events: (e: 
       obj.dispose();
       sun.dispose();
       sky.dispose();
+      dressing.dispose();
     },
   };
 }

@@ -49,8 +49,10 @@ const W = 320,
 /** The size (device px) the picture is drawn at while fixed steps run or hold (Studio v2 L9). */
 const FRAME = { width: 1280, height: 720 };
 /** The version of the frame pictures are taken in. 1: the whole canvas at 320x180; 2 (L7): the 16:9 frame; 3 (L9):
- *  the fixed 1280x720 frame (pictures of version 2 differ from it by up to 0.14 changed: Qingxiao's E 0.10, R 0.06). */
-export const REV = 3;
+ *  the fixed 1280x720 frame (pictures of version 2 differ from it by up to 0.14 changed: Qingxiao's E 0.10, R 0.06);
+ *  4 (Studio v3 N1): the same frame on the shared stage (src/studio/stagekit/), so baselines saved on the old backdrop
+ *  show as old. */
+export const REV = 4;
 /** The largest 16:9 box in the middle of a rectangle. */
 function frame169(w: number, h: number) {
   const fw = Math.min(w, (h * 16) / 9),
