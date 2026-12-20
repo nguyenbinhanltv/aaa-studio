@@ -7,7 +7,7 @@ import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "./core/sceneLens";
 import { theme } from "./theme";
-import { viewSize } from "./core/view-size";
+import { fixedFrame, viewSize } from "./core/view-size";
 export const DISTORTION_LAYER = 7;
 export function renderer() {
   const canvas = document.querySelector("canvas")!;
@@ -113,19 +113,23 @@ export function renderer() {
   // Studio v2 L9: the size comes from the size provider (src/core/view-size.ts: the Studio's viewport cell, else the
   // window). render() applies it before it draws, so the canvas is resized at most once a frame and never while
   // nothing changes; a quality step only marks it. One setDrawingBufferSize sets the pixel ratio and the size together.
-  // The 2.1 MP ceiling counts the picture's own pixels.
+  // The 2.1 MP ceiling counts the picture's own pixels. While the Studio's fixed steps run, the fixed 16:9 frame is
+  // drawn at its own size, one device px to a px, whatever the cell and the quality step.
   let width = 0,
     height = 0,
+    framed = false,
     stale = true;
   function resize() {
     const s = viewSize(),
-      w = Math.max(1, s.width),
-      h = Math.max(1, s.height);
-    if (!stale && w === width && h === height) return;
+      f = fixedFrame(),
+      w = Math.max(1, f?.width ?? s.width),
+      h = Math.max(1, f?.height ?? s.height);
+    if (!stale && w === width && h === height && !!f === framed) return;
     stale = false;
     width = w;
     height = h;
-    const ratio = Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * scale;
+    framed = !!f;
+    const ratio = f ? 1 : Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))) * scale;
     r.setDrawingBufferSize(w, h, ratio);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
