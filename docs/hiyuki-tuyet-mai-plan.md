@@ -4,6 +4,24 @@
 
 ![Tuyết Mai, sáu màu và nhịp A1](hiyuki-tuyet-mai.svg)
 
+## Kết quả tích hợp trên main
+
+Các số liệu ở phần 1 bên dưới là mốc trước khi sửa. Bản xem mới nằm ở `work/hiyuki-tuyet-mai/index.html` trên máy thực hiện. Bản xem v1 được giữ nguyên để đối chiếu.
+
+| Hạng mục | Phép kiểm và kết quả |
+|---|---|
+| Cán kiếm | Quét đỉnh có trọng số chính ở xương bàn tay hoặc ngón qua 27 clip. Độ xuyên lớn nhất khoảng 0,053 mm. Lấy thêm mẫu ở ¼, ½ và ¾ của 8.421 cạnh ngón tại bảy tư thế cho cực đại 1,055 mm. Ở A1 cả mười ngón có điểm tì trong 2 mm. |
+| Nối đòn | Bài `tests/hiyuki-contacts.mjs` chạy 16 đòn và 95 cặp chuyển tiếp, gồm cửa sớm và muộn. Chân trụ trượt tối đa 1,173 mm. Ở khung gốc mũi kiếm lệch dưới 0,001 mm. C1 giữ đoạn buông tay, A3 khép ngón theo đường vòng khi né sớm. |
+| Cổ | 455 đỉnh trên hai phần lưới, 745 tam giác, 59 cặp đỉnh trùng. Đo 13.443 tư thế trong 49 clip kể cả sáu clip diễn mới. Không thấy đỉnh trùng tách nhau hoặc pháp tuyến đảo hướng so với hướng nghỉ đã xoay theo xương. Cạnh dài nhất theo tỉ lệ đạt 1,804 lần lúc nghỉ. |
+| Dữ liệu độc lập | `node tools/hiyuki-combat/portable.mjs` xuất riêng bản Combat v2. Nạp lại GLB xác nhận 16 động tác, 26 morph và đầu kiếm lệch khỏi vỏ tối đa 0,104 mm trong đoạn đã tra kiếm. HTML xem riêng dùng chung bộ giải chuyển tiếp. |
+| VFX | 16 động tác Combat, Iai, bảy bài Twin, hai biến thể Hồng Nguyệt và ba bài R1. Đã so 67 chương ở 201 mốc với clip toàn phần. Trị tuyệt đối sai khác phần tử ma trận lớn nhất 0,000016. Có 81 bảng ảnh tách hiệu ứng, bản thường, giảm chớp và góc sau nền sáng. |
+| Âm thanh | Combat xoay ba biến thể theo đòn, đổi hướng stereo theo đường mũi, hạ đuôi 2,5 dB dưới giọng. Thử lịch ở 9/30/60/120 Hz, kiểm đồng hồ thực ¼×, ½×, 1×. Giữ các bản phối sẵn và cả A/B Hỏa Luân. Tám câu mới dùng VOICEVOX:九州そら (16). |
+| Nghe thử | 36 mẫu cục bộ gồm bốn tình huống × ba phương án × ba kiểu loa. Cân bằng ở −27 LUFS, đỉnh cao nhất −5 dBTP. Đây là so sánh bằng số đo, chưa có phiếu chấm của người nghe. Video 1080p dùng CC0 + DSP và kênh giọng, −18,5 LUFS, −3,7 dBTP. Không đóng gói mẫu riêng. |
+
+**Giới hạn phép đo.** Bài tay đo riêng ngón và lòng bàn tay. Quét cả kiếm còn ghi nhận điểm giao ở vải tay áo, tóc và vạt áo, trong đó có A1 f17, Iai f70 và Ngọc Liệt f790. Xem `work/hiyuki-tuyet-mai/surface-final.json`. Không thay hình học trang phục, mô hình gốc, dữ liệu dùng chung của Tuyết Ly hay mặc định âm thanh.
+
+**Hiệu năng trên RTX 3060 Ti.** Đo riêng 29 bài ở mỗi độ phân giải, DPR 1, thiết lập Full, sau khi làm nóng. Khi phát 1×, P95 cao nhất là 11,1 ms ở 720p và 12,4 ms ở 1080p, đều thuộc Lôi Giáng. Cả hai đạt mục tiêu P95 cho 60 FPS. Vẫn có khung chậm, cao nhất là 28,6 ms ở Thủy Trảm tại 720p và 38,1 ms ở Tử Đoạn tại 1080p. Ước tính bộ nhớ GPU của Studio ở cùng tư thế không tăng sau 20 vòng 8× trong cả 58 lượt. Xem `work/hiyuki-tuyet-mai/perf.csv` để đối chiếu từng bài.
+
 ## 1. Hai lỗi cần xử lý trước khi làm hiệu ứng
 
 **Tay xuyên cán ngay cả khi giữ kiếm đứng yên.** Tại G f0 và A1 f16, đỉnh 16160 ở đốt cuối ngón giữa phải nằm sâu **8,579 mm** trong cán. Đỉnh 6159 ở đốt cuối ngón trỏ trái nằm sâu **8,687 mm**. Cặp số lặp lại ở A2 f13, A3 f25, H1 f40, J1 f40. C1 f15 tay trái đã rời kiếm đúng ý đồ, tay phải vẫn xuyên 8,579 mm. Cùng đỉnh phải cũng xuyên ở Iai f15 và mốc đầu trong danh sách hits của từng bài Twin và R1.
