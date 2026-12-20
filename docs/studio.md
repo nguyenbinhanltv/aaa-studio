@@ -19,7 +19,7 @@ Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`
 | Vùng | Chỗ và cỡ mặc định | Có gì |
 |---|---|---|
 | Thanh trên | trên cùng, 40 px | workspace và mục đang chọn; ba nút hiện hoặc ẩn bảng (Danh mục, Công cụ đo, Thuộc tính); nút **Ghi chú** kèm số ghi chú chưa xong; FPS; nút loa (`#mute`) và nút bảng **Âm thanh** cạnh nó; nút **?** |
-| Rail | mép trái, 64 px; cửa sổ hẹp hơn 1280 px thì 48 px và chỉ còn biểu tượng | năm workspace |
+| Rail | mép trái, 64 px; cửa sổ hẹp hơn 1280 px thì 48 px và chỉ còn biểu tượng | bảy workspace |
 | Danh mục | cạnh rail, 232 px (280 px khi cửa sổ rộng từ 1800 px); kéo được từ 200 tới 420 px | cây mục, danh sách clip, danh sách chiêu |
 | Viewport | ở giữa, không bao giờ nhỏ hơn 560 x 360 | sân khấu |
 | Hàng transport | dưới viewport, 40 px | góc máy, Xoay, thanh thời gian, nút **Cảnh** |
@@ -27,15 +27,19 @@ Studio là một lưới các vùng gắn cố định (`src/studio/ui/shell.ts`
 | Công cụ đo (bảng dưới) | dưới hàng transport, 200 px; cửa sổ cao từ 1000 px thì 260 px và mở sẵn; kéo được từ 160 px tới 60 % chiều cao cửa sổ | các tab Dòng thời gian, Hiệu năng, Chuyển động, So sánh, Số đo |
 | Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím |
 
-Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, danh sách clip và danh sách chiêu luôn có trong trang; workspace chỉ quyết định cái gì đang hiện, và nhớ tab nó mở lần trước ở bảng Thuộc tính và bảng dưới.
+Bảy workspace nằm trên rail (Studio v3 W1), phím **Alt+1** tới **Alt+7**. Mỗi workspace có một hợp đồng (`src/studio/workspaces.ts`): phần nào của bảng Danh mục, tab nào ở bảng Thuộc tính và bảng dưới, chế độ sân (Sáng hay Tối, vòng N1 áp dụng) và loại mục nào cây mục liệt kê. Cây mục, danh sách clip và danh sách chiêu luôn có trong trang; workspace chỉ quyết định cái gì đang hiện, và nhớ tab nó mở lần trước ở bảng Thuộc tính và bảng dưới. Một mục ngoài loại của workspace vẫn chọn được qua liên kết hay bảng lệnh; cây chỉ không liệt kê nó.
 
 | Workspace | Danh mục | Thuộc tính | Bảng dưới |
 |---|---|---|---|
-| **Nhân vật** (`character`) | cây mục (cả model mở từ máy) | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
-| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục, danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
-| **Kỹ năng VFX** (`vfx`) | cây mục, danh sách chiêu | Shader, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo |
+| **Nhân vật** (`character`) | cây mục: nhân vật, boss, vũ khí, model mở từ máy | Sổ nhân vật, Rig, Ghi chú | Hiệu năng |
+| **Xưởng Charakuru** (`charakuru`) | bảng "sắp có" của xưởng (vòng W3); trên máy dev thêm hàng Charakuru và nút **Mở xưởng VRM**, bản build ghi xưởng chỉ chạy với `npm run dev` | Ghi chú | Hiệu năng |
+| **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục: nhân vật, boss, cutscene, model mở từ máy; danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
+| **Kỹ năng VFX** (`vfx`) | cây mục: nhân vật, boss; danh sách chiêu | Shader, Kỹ năng, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo, Hồ sơ |
+| **Thư viện SFX** (`sfx`) | bảng "sắp có" của thư viện âm (vòng W5) và nút mở bảng âm lượng | Ghi chú | Hiệu năng |
 | **Thư viện VFX** (`library`) | 15 phòng thử, tìm kiếm và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
-| **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục | Ghi chú, Kiểm thử | Hiệu năng |
+| **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục: nhân vật, boss | Ghi chú, Kiểm thử | Hiệu năng |
+
+Liên kết cũ vẫn mở đúng chỗ: `ws=` nhận id, tên hiển thị ("Thư viện VFX", có dấu hay không) và tên cũ (`ws=practice` là Phòng tập, `ws=vrm` là Xưởng Charakuru); `ws=library` vẫn là Thư viện VFX.
 
 - **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép cũng nhận **Tab**: phím mũi tên dịch 8 px (giữ **Shift**: 32 px), **Home** và **End** về cỡ nhỏ nhất và lớn nhất.
 - **Ẩn, hiện:** ba nút ở thanh trên, hoặc **Ctrl+\** để ẩn hay hiện mọi bảng một lúc. **F6** và **Shift+F6** đưa tiêu điểm sang vùng kế, vùng trước.
@@ -50,7 +54,7 @@ Năm workspace nằm trên rail, phím **Alt+1** tới **Alt+5**. Cây mục, da
 
 Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, bảng phím `src/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó.
 
-- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh, bảng Danh mục khi nó nổi), cái mở sau đóng trước; không đóng bảng gắn cố định nào; không còn gì thì trả tiêu điểm về khung hình · **Alt+1** tới **Alt+5** đổi workspace · **F6**, **Shift+F6** sang vùng kế, vùng trước · **Ctrl+\** ẩn hoặc hiện mọi bảng (ba phím này chạy cả lúc đang gõ chữ).
+- **Ở mọi chỗ trừ lúc đang gõ chữ:** **R** phát lại clip hoặc chiêu đang chọn · **N** ghi chú · **?** hoặc **H** (hay nút **?** góc phải) mở hoặc đóng hướng dẫn · **M** tắt/bật tiếng · **C** đổi bảng màu của Rin (Havoc → Glacio → Spectro) · **Esc** đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh, bảng Danh mục khi nó nổi), cái mở sau đóng trước; không đóng bảng gắn cố định nào; không còn gì thì trả tiêu điểm về khung hình · **Alt+1** tới **Alt+7** đổi workspace · **F6**, **Shift+F6** sang vùng kế, vùng trước · **Ctrl+\** ẩn hoặc hiện mọi bảng (ba phím này chạy cả lúc đang gõ chữ).
 - **Khi không có nút nào đang được chọn (tiêu điểm ở khung hình):** **Space** dừng hoặc chạy tiếp (clip, chiêu hay cutscene) · **← →** lùi, tới 1 frame · **[ ]** hoặc **, .** lùi, tới 10 frame · **Home End** frame đầu, frame cuối · **Ctrl+← Ctrl+→** mốc trước, mốc sau (trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú; theo thứ tự thời gian) · **PageUp PageDown** clip trước, clip sau (với cutscene: cảnh trước, cảnh sau). Bấm chuột vào một nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó.
 - **Hoàn tác, làm lại** (Studio v2 L6): **Ctrl+Z** hoàn tác, **Ctrl+Shift+Z** hoặc **Ctrl+Y** làm lại, ở mọi chỗ trừ lúc đang gõ chữ (trong ô chữ, Ctrl+Z là của ô đó). Hai nút mũi tên ở thanh trên làm việc tương tự và ghi tên việc sẽ hoàn tác. Xem phần **Hoàn tác và làm lại** dưới đây.
 - **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** và **C** vẫn tắt tiếng, đổi bảng màu ngay cả khi tiêu điểm ở cây.
@@ -242,11 +246,11 @@ Danh mục cũng có **Bàn phối**, **Mẫu vật liệu** (66 mẫu), **Eclip
   - Ba sân dùng chung đầu dò môi trường nướng từ sân Torii (`src/world.ts`): phản chiếu trên lưới và trên thép mang màu Torii. Giữ như vậy để ảnh mốc so được với trước.
   - Ghi chú nhớ sân: ghi chú cũ có `backdrop: "studio"` mở Lưới trung tính nền sáng, `"arena"` mở Đấu trường cũ; ghi chú mới ghi thêm `neutral-grid:dark` hoặc `ink-wash-stage`.
   - Từ console: `__studio.arena()` cho sân, nền, số đèn theo loại, độ sáng từng đèn, số shader program và `warm` (đã biên dịch xong); `__studio.arena("ink-wash-stage")` đổi sân (nhận cả `studio`, `arena`); `__studio.arena.draws()` đếm lệnh vẽ của sân trống. `__studio.backdrop("studio" | "arena")` vẫn chạy.
-- **Âm thanh** (nút thanh trượt cạnh loa): bảng mix âm (Master, SFX). Phím M hoặc nút loa ở thanh trên (`#mute`, góc phải) tắt tiếng; nút này gắn lúc trang khởi động (`src/core/audio-ui.ts`), nằm ngoài HUD nên vẫn hiện cả khi cutscene làm mờ HUD, ở cả năm workspace và trong Phòng tập.
+- **Âm thanh** (nút thanh trượt cạnh loa): bảng mix âm (Master, SFX). Phím M hoặc nút loa ở thanh trên (`#mute`, góc phải) tắt tiếng; nút này gắn lúc trang khởi động (`src/core/audio-ui.ts`), nằm ngoài HUD nên vẫn hiện cả khi cutscene làm mờ HUD, ở cả bảy workspace và trong Phòng tập.
 
 ## Phòng tập (điều khiển trực tiếp)
 
-- Mở workspace **Phòng tập** (**Alt+5**) rồi bấm **Điều khiển trực tiếp** ở chân viewport; hoặc bấm **Phòng tập** ở lớp nổi Cảnh; hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Bảng Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại, rail chuyển sang Phòng tập; thanh trên với nút tắt tiếng vẫn ở đó.
+- Mở workspace **Phòng tập** (**Alt+7**) rồi bấm **Điều khiển trực tiếp** ở chân viewport; hoặc bấm **Phòng tập** ở lớp nổi Cảnh; hoặc mở `/?practice`. Bàn phím, chuột và camera chuyển cho trận đấu: đánh, né, chạy, **R** chiêu cuối, **1 2** đổi nhân vật như trong game. Bảng Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại, rail chuyển sang Phòng tập; thanh trên với nút tắt tiếng vẫn ở đó.
 - Lúc vào: chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt, nhân vật đứng sạch ở chỗ cũ. Mục là boss, vũ khí hay cutscene thì nhân vật đang ra sân lên thay.
 - Hàng transport lúc này chọn đối thủ: **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục), **Tacet đánh trả**, **Suhsin** (chỉ khi trang có Rin).
 - **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước. Từ Studio v2 L7 lúc vào là `__studio.snapshot()`, lúc ra là `__studio.restore()` (cộng chỗ đứng của nhân vật và chiêu đang lặp, hai thứ trạng thái không ghi).
@@ -312,7 +316,7 @@ Việc xóa hoàn lại được thì chạy ngay và hiện thông báo có nú
 Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakuru 2.0.0 (`/api`, `/__vrm`) và giao diện ở `src/studio/vrm/` (tiếng Việt, hoặc tiếng Anh). Kit vẫn ở ngoài repo (`D:\METAGRIT\charakuru`); bản build công khai không mang API này.
 
 - **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "C:/Users/PC/AppData/Roaming/Charakuru"}}`. Biến môi trường `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này. Nếu thư mục `data` không có nhân vật, Studio dùng `%APPDATA%\Charakuru`. Thư mục dữ liệu nên ngắn, vì đường dẫn quá 260 ký tự làm Blender không mở được file.
-- **Mở:** chọn **Charakuru · Avatar VRM** trong cây. Sân khấu dừng và ẩn; xưởng hiện bên phải cây. Mã xưởng (three-vrm và các bước) chỉ tải lần đầu mở hàng này (`src/studio/charakuru.ts`), nên Studio mở nhanh như trước.
+- **Mở:** workspace **Xưởng Charakuru** (**Alt+2**), rồi chọn **Charakuru · Avatar VRM** trong cây hoặc bấm **Mở xưởng VRM** (lệnh `charakuru.open`); đổi sang workspace khác thì xưởng đóng. Sân khấu dừng và ẩn; xưởng hiện bên phải cây. Mã xưởng (three-vrm và các bước) chỉ tải lần đầu mở hàng này (`src/studio/charakuru.ts`), nên Studio mở nhanh như trước.
   - **Màn nhà** (như màn nhà của app kit, `src/studio/vrm/home.ts`): bục trưng bày bên trái lớn theo nhân vật đang chọn (trống, ảnh nguồn đứng như tượng mica, mô hình xoay, mô hình đã rig đứng thở tư thế chữ A, rồi chớp mắt); kệ thẻ bên phải (ảnh đại diện, tên, chip trạng thái, thanh tiến độ khi agent làm). Bấm thẻ để chọn, bấm đúp để mở. Nút dưới kệ: **Mở**, **Làm tiếp**, **Xem việc** hoặc **Tạo mới**. Menu **⋯** của thẻ: Mở, **Đổi tên**, **Đổi ảnh đại diện** (ảnh hoặc MP4/WebM), **Nhân bản**, **Xuất VRM** (nhân vật đã xong), **Xóa** (hỏi trước, vào `.trash` của kit). Nút tải lên trên kệ **nạp kit** `.charakit`.
   - **Thanh trên** khi mở một nhân vật: nút về nhà và tên, giữa là **dải 7 bước** (Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử) có chấm số, dấu xong, ảnh nguồn và ảnh mô hình trên bước đã qua, vòng quay và thanh nhỏ khi agent làm: bấm bước đã qua để xem lại; khi agent làm thì không bấm được. Nhân vật đã hoàn thành không có dải bước mà có hai chế độ **Xem** và **Nhờ**. Bước cũ và mọi bước khi agent đang làm là **chỉ đọc**; nút nhờ chỉ hiện ở bước hiện tại. Lỗi `locked` (agent đang làm) báo bằng tiếng Việt.
   - **Màn một nhân vật** (bố cục như app kit): khung xem có tiêu đề và công cụ của nó; ở Biểu cảm, Chạy thử và nhân vật đã xong có thêm cột trái (danh sách biểu cảm, chuyển động). Bên phải là bảng có đầu bảng (biểu tượng, tên bước, nhãn **Xem lại** khi xem bước cũ; rê chuột lên biểu tượng để đọc mô tả) và **đảo nút** dưới cùng giữ các nút chính của bước. Khi xem lại bước cũ, đảo nút là **Về bước hiện tại** và **Làm lại từ bước này…**.

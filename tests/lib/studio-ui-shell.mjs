@@ -5,14 +5,15 @@
 //             more, the page does not scroll, no rail label is cut, and __studio.safe is the cell (L9; L4: less 12 px); the
 //             same again with the dock the other way, with the browser floating (under 1280 px) and in two windows
 //             too small for every panel;
-//   places    the five workspaces: the same number of .st-item, .st-clip and .st-fx in each, what the plan puts
+//   places    the seven workspaces (Studio v3 W1; their contracts are the workspaces part): the same number of .st-item,
+//             .st-clip and .st-fx in the page in each, what the plan puts
 //             where (Rig, Shader, Ghi chú, the dock tabs, the library browser and its dock), one Tab stop in every tablist, and
 //             #mute shown with its icon and working, in each workspace and while the Phòng tập has the controls;
 //   splitters 8 px a key press, stopping at the smallest and largest size; the layout comes back after a reload;
-//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..5, Esc closes
+//   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..7, Esc closes
 //             floating layers only;
 //   cell      a note's picture is cut to the viewport cell, and the fight's HUD lies in it;
-//   requests  / then character, animation, vfx, arena: nothing asked of the effect library or the vendor files;
+//   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
 //   frames    p95 of every move of Rin and Qingxiao with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
@@ -30,7 +31,7 @@ const TABLE = {
   '2560x1080': { rail: 64, browser: 280, inspector: 720, dock: 260, viewport: [1496, 716] },
 }
 const FIXED = { top: 40, transport: 40, status: 24 }
-const WORKSPACES = ['character', 'animation', 'vfx', 'library', 'arena']
+const WORKSPACES = ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'library', 'arena']
 const MIN = [560, 360]
 
 /** The regions' boxes and what else the grid checks read, in one look at the page. */
@@ -84,7 +85,7 @@ function sound(label, g) {
   const [vx, vy, vw, vh] = g.boxes.viewport
   assert(vw >= MIN[0] && vh >= MIN[1], `${label}: the viewport is ${vw}x${vh}`)
   assert.deepEqual(g.scroll, [g.W, g.H, 0, 0], `${label}: the page scrolls`)
-  assert(!g.railScrolls && g.labels.length === 5 && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
+  assert(!g.railScrolls && g.labels.length === WORKSPACES.length && g.labels.every((l) => l.fits && l.named && l.icon), `${label}: a rail label is cut: ${JSON.stringify(g.labels)}`)
   // Studio v2 L9: the canvas is the viewport cell, and __studio.safe its box.
   const want = [vx, vy, vx + vw, vy + vh]
   assert(g.safe.every((v, i) => Math.abs(v - want[i]) <= 1), `${label}: __studio.safe ${g.safe} is not the viewport ${want}`)
@@ -108,7 +109,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const got = { rail: g.boxes.rail[2], browser: g.boxes.browser?.[2] ?? 0, inspector: g.boxes.inspector?.[2] ?? 0, dock: g.boxes.dock?.[3] ?? 0, top: g.boxes.top[3], transport: g.boxes.transport[3], status: g.boxes.status[3], viewport: g.boxes.viewport.slice(2) }
     const table = { ...want, ...FIXED }
     for (const [k, v] of Object.entries(table)) assert([v].flat().every((x, i) => Math.abs([got[k]].flat()[i] - x) <= 1), `${size}: ${k} is ${got[k]}, the table says ${v}`)
-    assert.deepEqual(g.labels.map((l) => l.text !== null), Array(5).fill(want.rail >= 64), size + ': rail labels ' + JSON.stringify(g.labels))
+    assert.deepEqual(g.labels.map((l) => l.text !== null), Array(WORKSPACES.length).fill(want.rail >= 64), size + ': rail labels ' + JSON.stringify(g.labels))
     report.sizes[size] = { regions: round(g.boxes), safe: g.safe.map(Math.round) }
 
     // The dock the other way.
@@ -150,7 +151,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await page.close()
   }
 
-  // ---- places: the five workspaces ----
+  // ---- places: the seven workspaces ----
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
@@ -187,7 +188,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       dock: names('#studio [data-ui="dock"] [role="tablist"] [role="tab"]'),
       rail: document.querySelector('#studio [data-ui="rail"] [aria-selected="true"]')?.dataset.ui,
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
-      emptyText: document.querySelector('#studio [data-ui="browser"] .sh-empty')?.textContent ?? '',
+      emptyText: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-empty')].find((n) => n.checkVisibility())?.textContent ?? '',
     }
   })
   await ui('show', 'panel:dock'); await wait(120)
@@ -331,9 +332,9 @@ export async function shell({ open, browser, base, outDir, errors }) {
   assert.deepEqual((await grid(page)).boxes, full.boxes, 'Ctrl+\\ twice does not bring the layout back')
   report.keys.bare = round({ viewport: bare.boxes.viewport })
   const byAlt = []
-  for (const n of [1, 3, 4, 5, 2]) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push((await grid(page)).ws) }
+  for (const n of [1, 2, 4, 5, 6, 7, 3]) { await page.keyboard.press('Alt+' + n); await wait(150); byAlt.push((await grid(page)).ws) }
   report.keys.alt = byAlt
-  assert.deepEqual(byAlt, ['character', 'vfx', 'library', 'arena', 'animation'], 'Alt+1..5: ' + byAlt)
+  assert.deepEqual(byAlt, ['character', 'charakuru', 'vfx', 'sfx', 'library', 'arena', 'animation'], 'Alt+1..7: ' + byAlt)
   // Esc closes the floating layers, the last opened first, and no docked panel.
   const layer = (id) => ev((id) => !!document.querySelector(`#studio [data-ui="panel:${id}"].sh-pop`)?.checkVisibility(), id)
   await ui('show', 'panel:scene'); await ui('show', 'panel:audio'); await wait(120)
@@ -377,7 +378,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p.waitForFunction(() => window.__studio, null, { timeout: 30000 })
     await p.waitForTimeout(800)
-    for (const ws of ['character', 'animation', 'vfx', 'arena']) { await p.evaluate((id) => window.__studio.ui.show(id), 'ws:' + ws); await p.waitForTimeout(500) }
+    for (const ws of ['character', 'charakuru', 'animation', 'vfx', 'sfx', 'arena']) { await p.evaluate((id) => window.__studio.ui.show(id), 'ws:' + ws); await p.waitForTimeout(500) }
     const walk = asked.counts()
     assert.deepEqual([asked.of('library'), asked.of('vendor')], [[], []], 'the walk through the workspaces asked for library or vendor files')
     assert(walk.studio > 0, 'the counter saw no studio chunk on /')
