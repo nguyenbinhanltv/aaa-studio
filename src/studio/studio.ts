@@ -2007,7 +2007,7 @@ export function mount(host: StudioHost) {
   offer("fx.play", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.loop", () => moves().map((f) => ({ args: f.id, label: f.name })));
   offer("fx.slow", () => moves().flatMap((f) => [0.5, 0.25].map((rate) => ({ args: { id: f.id, rate }, label: `${f.name} ${rate === 0.5 ? "½" : "¼"}` }))));
-  offer("scene.backdrop", choicesOf([["studio", "Nền studio"], ["arena", "Đấu trường"]]));
+  offer("scene.backdrop", choicesOf([["studio", "Sân chung"], ["arena", "Đấu trường cũ"]]));
   offer("practice.opponent", () => OPPONENTS.filter(([k]) => k !== "fox" || host.items.fox).map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
