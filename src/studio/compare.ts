@@ -2,6 +2,9 @@
 // again after a change and see baseline, now and the difference side by side. Runs in fixed steps (src/studio/replay.ts),
 // so the same frame is compared. Baselines stay in this browser (IndexedDB), raw pixels, no compression noise.
 // Plan: STUDIO_PLAN.md, post-plan loop.
+// Studio v2 L6: "Lưu mốc" on a move that has a baseline asks first, in a dialog that gives the old one's date (an
+// overwrite is the one thing the history cannot take back); "Ghi đè" keeps the old one as "<key>|trước", "Hủy" leaves
+// it untouched. A script's compare.save() still saves at once.
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -11,6 +14,7 @@ import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dialog } from "./ui/dialog";
 import { dataTable, measure } from "./ui/table";
+import { selectField } from "./ui/field";
 import type { Difference, Frame } from "./replay";
 
 const DB = "studio-baselines",
@@ -72,7 +76,8 @@ async function get(key: string): Promise<Baseline | undefined> {
 /** `shown`: the drawer section is on screen; `stage`: the item on stage changed (src/studio/studio.ts). */
 export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Read<string>, replay: Replay, host: CompareHost) {
   const head = h("div", { class: "chips" });
-  const pick = h("select");
+  const pickField = selectField({ label: "Chiêu", class: "ui-numfield lab-body", options: [] });
+  const pick = pickField.select;
   const status = h("p", { class: "st-soon" });
   // Studio v2 L5: the steps in one row that scrolls sideways inside the dock, each picture 160 x 90 or more and a
   // button that opens it large; then a table of what changed at each step (src/studio/ui/table.ts).
@@ -90,18 +95,24 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     ],
     flag: (r) => (r.changed > SAME ? `khác mốc ${measure(r.changed * 100, 1, "%")}` : null),
   });
-  pane.append(h("div", { class: "lab-row lab-body" }, pick), head, status, grid, table.root);
+  pane.append(pickField.root, head, status, grid, table.root);
   const key = (id: string) => `${host.item()}|${id}|${STEPS.join(",")}`;
   let busy = false;
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
    *  items (Studio v2 L3b: a bar with "Dừng", checked between the items). */
-  const add = (id: string, text: string, title: string, total: number, act: (t: Task) => Promise<unknown>) => {
+  const add = (id: string, text: string, title: string, total: number, act: (t: Task) => Promise<unknown>, ask?: () => Promise<boolean>) => {
     commands.add({
       id,
       title,
       group: "So sánh",
-      run() {
+      async run() {
         if (busy || !pick.value) return;
+        // A question first (an overwrite); busy only once it is answered yes.
+        if (ask) {
+          busy = true;
+          const yes = await ask().finally(() => (busy = false));
+          if (!yes || busy) return false;
+        }
         busy = true;
         const t = startTask(text, total);
         return act(t)
@@ -183,7 +194,33 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
     status.textContent = `${name(id)}: hai lần phát khác nhau ${(r.runs.changed * 100).toFixed(2)}% điểm ảnh (khung đứng yên tự đổi ${(floor * 100).toFixed(2)}%): ${r.runs.changed <= 2 * floor + 0.002 ? "giống nhau" : "không giống nhau"}.`;
     return r;
   }
-  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", 2, (t) => save(pick.value, t));
+  /** Before "Lưu mốc" over a baseline: a dialog with the old one's date. Yes keeps the old one as the one before. */
+  async function overwrite(id: string) {
+    const old = await get(key(id));
+    if (!old) return true;
+    return new Promise<boolean>((answer) => {
+      let said = false;
+      const say = (yes: boolean) => {
+        said = true;
+        d.close();
+        answer(yes);
+      };
+      const when = new Date(old.at).toLocaleString("vi-VN");
+      const d = dialog({
+        kind: "alert",
+        title: "Ghi đè mốc?",
+        description: `${name(id)} đã có mốc lưu lúc ${when}. Lưu mốc mới sẽ thay mốc đó; mốc cũ được giữ lại làm mốc trước.`,
+        className: "lab-overwrite",
+        footer: [
+          button({ variant: "outline", onClick: () => say(false) }, "Hủy"),
+          button({ variant: "destructive", onClick: () => void put({ ...old, key: key(id) + "|trước" }).then(() => say(true)) }, "Ghi đè"),
+        ],
+        onClose: () => said || answer(false),
+      });
+      d.open();
+    });
+  }
+  add("compare.save", "Lưu mốc", "Phát chiêu theo bước cố định và lưu ảnh ở bước 15, 30, 45, 60 làm mốc", 2, (t) => save(pick.value, t), () => overwrite(pick.value));
   add("compare.against", "So với mốc", "Phát lại và so với mốc đã lưu", 3, (t) => against(pick.value, t));
   add("compare.twice", "Phát hai lần", "Phát hai lần liền và so: chiêu có giống nhau mỗi lần không", 2, (t) => twice(pick.value, t));
 

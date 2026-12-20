@@ -9,6 +9,8 @@
 // keys to that component (Studio v2 L3b); only when the popup is one of the Studio's own cards (the guide, a note) do
 // its `dialog` commands still run there (Ctrl+Enter saves a note, ? closes the guide), and Esc is always the popup's. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
+// Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M and C); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
+// (src/studio/studio.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
 import { commands, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
@@ -29,6 +31,17 @@ function matches(spec: string, e: KeyboardEvent) {
 const TEXT = /^(text|search|number|email|url|password|tel)$/;
 const typing = (n: Element | null) =>
   !!n && (n.tagName === "TEXTAREA" || (n as HTMLElement).isContentEditable || (n.tagName === "INPUT" && TEXT.test((n as HTMLInputElement).type)));
+
+/** Keys a focused ARIA tree keeps: arrows, Home, End and letters (to jump to a row), with no Ctrl, Alt or Cmd.
+ *  The keys that work everywhere, even while the Phòng tập has the controls (M mutes, C the palette), stay theirs. */
+const ownKeys = (e: KeyboardEvent) =>
+  e.target instanceof Element &&
+  e.target.matches('[role="treeitem"]') &&
+  !e.ctrlKey &&
+  !e.metaKey &&
+  !e.altKey &&
+  (/^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(e.key) ||
+    (e.key.length === 1 && e.key !== " " && ![...commands.all()].some((c) => commands.scopes(c).includes("captured") && c.keys?.some((k) => matches(k, e)))));
 
 export function keymap(opts: {
   /** Rows the arrows move between (a tree, a clip list, a tab row). */
@@ -58,6 +71,8 @@ export function keymap(opts: {
         e.stopImmediatePropagation();
         return;
       }
+      // A focused tree (src/studio/tree.ts, Studio v2 L6) moves with its own arrows, Home, End and typed letters.
+      if (ownKeys(e)) return;
       const here = where(),
         open = opts.dialog();
       if (e.target instanceof Element && e.target.closest(".ui-portal")) {

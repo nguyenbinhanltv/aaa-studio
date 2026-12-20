@@ -1,21 +1,33 @@
 // The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
-// each (V7), and of group B (V8). Headless and muted.
-//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi tour load
+// each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5). Headless and muted.
+//   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
 
-const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi tour load)'
+const USAGE = 'node tests/studio-vfx.mjs <buildDir> [part...]   (parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier tour load)'
 const outDir = buildDir(USAGE, true)
-const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'tour', 'load']
+const PARTS = ['sources', 'sample', 'room', 'vendor', 'arts', 'brush', 'tempest', 'bloom', 'moon', 'wyrm', 'trinity', 'koi', 'dossier', 'tour', 'load']
 const want = process.argv.slice(3).filter((p) => PARTS.includes(p))
 const parts = want.length ? want : PARTS
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-notes-')) // before Vite reads its config
+// V5: the dossiers' root, a temp folder with one sample dossier (spec.sample.json, a brief, a log with one approval).
+process.env.STUDIO_VFX_REF = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-vfx-ref-'))
+{
+  const d = path.join(process.env.STUDIO_VFX_REF, 'sample', 'impact')
+  fs.mkdirSync(d, { recursive: true })
+  const sample = JSON.parse(fs.readFileSync('.agents/skills/aaa-combat-vfx/assets/spec.sample.json', 'utf8'))
+  fs.writeFileSync(path.join(d, 'spec.json'), JSON.stringify(sample, null, 2) + '\n')
+  fs.writeFileSync(path.join(d, 'brief.md'), '# brief r1\n')
+  fs.writeFileSync(path.join(d, 'log.md'), '2026-12-20 · 00 · r1 · Đã duyệt · "ok"\n2026-12-20 · 01 · r1 · Chờ duyệt\n')
+}
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14241 } })
 const base = server.resolvedUrls.local[0]
@@ -1146,6 +1158,160 @@ try {
     report.koi = { variants: looks.length, outcomes, sockets: sockets.length, pad: padReport, left }
   }
 
+  if (parts.includes('dossier')) {
+    // V5: the "Hồ sơ" tab and its routes on the preview server, on a sample dossier in a temp folder ($STUDIO_VFX_REF).
+    const ref = process.env.STUDIO_VFX_REF
+    const dir = path.join(ref, 'sample', 'impact')
+    const logBefore = fs.readFileSync(path.join(dir, 'log.md'), 'utf8')
+    // node:http, so that the request's own address and headers are ours to choose.
+    const ask = (url, { method = 'GET', headers = {}, body, from } = {}) =>
+      new Promise((done, fail) => {
+        const r = http.request(base.replace(/\/$/, '') + url, { method, headers, localAddress: from }, (res) => {
+          let text = ''
+          res.on('data', (c) => (text += c))
+          res.on('end', () => done({ status: res.statusCode, text }))
+        })
+        r.on('error', fail)
+        r.end(body)
+      })
+    const json = { 'Content-Type': 'application/json' }
+    const listed = JSON.parse((await ask('/__studio/vfx/effects')).text)
+    assert.deepEqual(listed.effects.map((e) => e.id), ['sample/impact'], 'the sample dossier is not the one listed')
+    // Writes outside work/vfx-ref, to log.md, or from another address: 403, and nothing written.
+    const out = `v5-outside-${process.pid}`
+    for (const p of [`../${out}/brief.md`, `sample/../../${out}/brief.md`, `sample/impact/../../../${out}/spec.json`, path.join(os.tmpdir(), out, 'y', 'brief.md'), 'sample/brief.md', 'sample/impact/x/brief.md', 'sample/impact/notes.txt']) {
+      const r = await ask('/__studio/vfx/file?path=' + encodeURIComponent(p), { method: 'PUT', headers: json, body: '{}' })
+      assert.equal(r.status, 403, 'PUT ' + p + ' ' + r.text)
+    }
+    assert(!fs.existsSync(path.join(path.dirname(ref), out)) && !fs.existsSync(path.join(os.tmpdir(), out)) && !fs.existsSync(path.join(ref, 'sample', 'impact', 'x')), 'a PUT outside the root wrote a file')
+    assert.equal((await ask('/__studio/vfx/file?path=sample/impact/log.md', { method: 'PUT', body: 'approved' })).status, 403, 'PUT log.md')
+    assert.equal((await ask('/__studio/vfx/file?path=sample/impact/log.md', { method: 'POST', headers: { 'X-Studio': '1' }, body: 'approved' })).status, 403, 'POST log.md')
+    assert.equal((await ask('/__studio/vfx/file?path=sample/impact/LOG.md', { method: 'PUT', body: 'approved' })).status, 403, 'PUT LOG.md')
+    assert.equal(fs.readFileSync(path.join(dir, 'log.md'), 'utf8'), logBefore, 'log.md changed')
+    for (const [what, opts] of [
+      ['GET from 127.0.0.2', { from: '127.0.0.2' }],
+      ['PUT from 127.0.0.2', { from: '127.0.0.2', method: 'PUT', body: 'x' }],
+      ['GET, foreign Origin', { headers: { Origin: 'http://evil.example' } }],
+      ['PUT, foreign Host', { method: 'PUT', body: 'x', headers: { Host: 'evil.example:14241' } }],
+    ]) {
+      const url = opts.method === 'PUT' ? '/__studio/vfx/file?path=sample/impact/brief.md' : '/__studio/vfx/effects'
+      assert.equal((await ask(url, opts)).status, 403, what)
+    }
+    assert.equal(fs.readFileSync(path.join(dir, 'brief.md'), 'utf8'), '# brief r1\n', 'a refused PUT wrote brief.md')
+    // A new dossier: exactly one file, brief.md; again 409 and not written over; a vendor source 400.
+    const from = { id: 'spec:sample', name: 'Mẫu hợp đồng khung hình', origin: 'spec', fps: 60, frames: 120, markers: [{ frame: 40, kind: 'impact' }] }
+    const made = await ask('/__studio/vfx/effect', { method: 'POST', headers: json, body: JSON.stringify({ character: 'sample', effect: 'from-test', from }) })
+    assert.equal(made.status, 201, made.text)
+    const madeDir = path.join(ref, 'sample', 'from-test')
+    assert.deepEqual(fs.readdirSync(madeDir), ['brief.md'], 'POST effect did not write exactly brief.md')
+    const briefMade = fs.readFileSync(path.join(madeDir, 'brief.md'), 'utf8')
+    assert(briefMade.startsWith('# VFX brief · sample · from-test') && briefMade.includes('`spec:sample`') && briefMade.includes('| 40 | 0.667 s | impact |'), 'the brief is not filled in from the source')
+    const again = await ask('/__studio/vfx/effect', { method: 'POST', headers: json, body: JSON.stringify({ character: 'sample', effect: 'from-test', from: { ...from, name: 'other' } }) })
+    assert.equal(again.status, 409, again.text)
+    assert.equal(fs.readFileSync(path.join(madeDir, 'brief.md'), 'utf8'), briefMade, 'the second POST wrote over brief.md')
+    const vendor = await ask('/__studio/vfx/effect', { method: 'POST', headers: json, body: JSON.stringify({ character: 'sample', effect: 'from-vendor', from: { ...from, id: 'vendor:fireball', origin: 'vendor' } }) })
+    assert.equal(vendor.status, 400, vendor.text)
+    assert(!fs.existsSync(path.join(ref, 'sample', 'from-vendor')), 'a vendor source made a folder')
+    for (const bad of [{ character: 'Sample', effect: 'x' }, { character: 'sample', effect: 'a/b' }, { character: 'sample', effect: '../x' }, { character: 'sample', effect: 'log.md' }])
+      assert.equal((await ask('/__studio/vfx/effect', { method: 'POST', headers: json, body: JSON.stringify({ ...bad, from }) })).status, 400, JSON.stringify(bad))
+    fs.rmSync(madeDir, { recursive: true })
+
+    // The tab, on the sample source.
+    await show(page, 'VFX')
+    await v(() => window.__studio.vfx.pick('spec:sample'))
+    await v(() => window.__studio.tl.stop(true))
+    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
+    await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="empty"]', { timeout: 15000 })
+    assert(await page.isVisible('#studio [data-ui="tab:dossier"] .vx-dz-empty'), 'no "Chưa có hồ sơ" before a dossier is opened')
+    assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]'), 'no "Tạo hồ sơ từ hiệu ứng này" on a spec source')
+    await v(() => window.__studio.commands.run('dossier.open', 'sample/impact'))
+    await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="ready"]')
+    const tab = await v(() => {
+      const t = document.querySelector('#studio [data-ui="tab:dossier"]')
+      return {
+        steps: [...t.querySelectorAll('.vx-dz-step[data-step]')].map((n) => n.dataset.step + ':' + n.dataset.state),
+        lanes: t.querySelectorAll('.ui-lane[data-layer]').length,
+        approve: document.querySelectorAll('[data-cmd*="approve" i]').length,
+        sum: t.querySelector('.vx-dz-sum').textContent,
+        brief: t.querySelector('.vx-dz-text').value,
+      }
+    })
+    say('dossier steps', tab.steps.join(' '), 'lanes', tab.lanes, '·', tab.sum)
+    assert.equal(tab.steps.length, 22, '22 step rows')
+    assert.deepEqual(tab.steps.map((s) => s.split(':')[0]), Array.from({ length: 22 }, (_, i) => String(i).padStart(2, '0')))
+    assert.deepEqual(tab.steps.slice(0, 3), ['00:approved', '01:pending', '02:none'], 'the states read from log.md')
+    assert.equal(tab.lanes, 3, 'one lane per layer of the spec')
+    assert.equal(tab.approve, 0, 'an element whose data-cmd says approve')
+    assert.match(tab.sum, /không lỗi, 3 lớp/)
+    assert.equal(tab.brief, '# brief r1\n')
+    // birth after peak: the same sentence in the tab as on the command line.
+    const sample = JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8'))
+    const broken = structuredClone(sample)
+    broken.layers[0].birth = broken.layers[0].peak + 2
+    await page.fill('#studio [data-ui="tab:dossier"] textarea[data-field="layers:0"]', JSON.stringify(broken.layers[0]))
+    const shownChecks = await v(() => [...document.querySelectorAll('#studio [data-ui="tab:dossier"] .vx-dz-check')].flatMap((u) => [...u.children].map((li) => ({ field: u.dataset.field, text: li.textContent }))))
+    const badFile = path.join(ref, 'broken.json')
+    fs.writeFileSync(badFile, JSON.stringify(broken))
+    const cli = spawnSync(process.execPath, ['.agents/skills/aaa-combat-vfx/scripts/spec-check.mjs', badFile], { encoding: 'utf8' })
+    const cliErrors = JSON.parse(cli.stdout).errors
+    say('birth > peak: tab', JSON.stringify(shownChecks), 'cli', cli.status, JSON.stringify(cliErrors))
+    assert.equal(cli.status, 1)
+    assert.equal(cliErrors.length, 1)
+    assert.deepEqual(shownChecks, [{ field: 'layers:0', text: cliErrors[0] }], 'the tab and the command line differ')
+    fs.rmSync(badFile)
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8')), sample, 'editing wrote the spec before Lưu spec')
+    // Saving keeps the file before as spec.r1.json.
+    await v(() => window.__studio.commands.run('dossier.saveSpec'))
+    await page.waitForFunction(() => /spec\.r1\.json/.test(document.querySelector('#studio .vx-dz-status')?.textContent ?? ''))
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'spec.json'), 'utf8')).layers[0].birth, broken.layers[0].birth)
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'spec.r1.json'), 'utf8')), sample, 'spec.r1.json is not the spec before')
+    // Budget: the draw calls the sample adds at its hero frame, against spec.budget.drawCalls.
+    const delta = await v(() => window.__studio.commands.run('dossier.measure'))
+    const budgetText = await page.textContent('#studio .vx-dz-budget')
+    say('dossier draw calls added', delta, '·', budgetText)
+    assert.equal(delta, 2, 'the sample at its hero frame does not add two draws')
+    assert.match(budgetText, /drawCalls 3 lệnh vẽ · đo được 2/)
+    // Stills: layers off and on at each accent and the hero frame, four views round the hero frame.
+    const written = await v(() => window.__studio.commands.run('dossier.stills'))
+    say('stills', written.join(' '))
+    const want = [10, 40, 46].flatMap((f) => [`pose-${f}.png`, `take-${f}.png`]).concat([0, 1, 2, 3].map((n) => `orbit-${n}.png`))
+    assert.deepEqual(written, want)
+    for (const f of want) assert.equal(fs.readFileSync(path.join(dir, f)).subarray(1, 4).toString(), 'PNG', f)
+    // Pictures differ by more than the GPU's one-level noise: layers off against on at the hero frame, and two views.
+    const differ = await v(async ([a, b, c, d]) => {
+      const load = async (n) => { const i = new Image(); i.src = '/__studio/vfx/file?path=' + encodeURIComponent('sample/impact/' + n); await i.decode(); return i }
+      const px = (img) => { const k = document.createElement('canvas'); k.width = 320; k.height = 180; const g = k.getContext('2d'); g.drawImage(img, 0, 0, 320, 180); return g.getImageData(0, 0, 320, 180).data }
+      const diff = async (x, y) => { const [p, q] = [px(await load(x)), px(await load(y))]; let n = 0; for (let i = 0; i < p.length; i += 4) n += +(Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 12); return n / (p.length / 4) }
+      return { layers: await diff(a, b), orbit: await diff(c, d) }
+    }, ['pose-46.png', 'take-46.png', 'orbit-0.png', 'orbit-1.png'])
+    say('stills differ', JSON.stringify(differ))
+    assert(differ.layers > 0.001, 'pose and take at the hero frame look the same')
+    assert(differ.orbit > 0.01, 'two orbit views look the same')
+    assert.equal(await page.locator('#studio [data-ui="tab:dossier"] .vx-dz-thumb').count(), want.length)
+    // A reference effect (origin vendor) has no "Tạo hồ sơ từ hiệu ứng này".
+    await v(() => window.__studio.vfx.shelf('fireball'))
+    assert.equal(await v(() => window.__studio.vfx.active()?.origin), 'vendor')
+    await page.dispatchEvent('#studio [data-ui="tab:dossier"]', 'pointerenter')
+    assert(!(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]')), 'a vendor source shows "Tạo hồ sơ từ hiệu ứng này"')
+    await v(() => window.__studio.vfx.close())
+    await v(() => window.__studio.vfx.pick('spec:sample'))
+    // Closed, the tab changes nothing in the DOM while the sample plays.
+    await v(() => window.__studio.ui.show('dock:Hiệu năng'))
+    await v(() => window.__studio.tl.stop(false))
+    const quiet = await v(() => new Promise((done) => {
+      let records = 0
+      const o = new MutationObserver((l) => (records += l.length))
+      o.observe(document.querySelector('#studio [data-ui="tab:dossier"]'), { subtree: true, childList: true, attributes: true, characterData: true })
+      let n = 0
+      const go = () => (++n < 90 ? requestAnimationFrame(go) : (o.disconnect(), done({ records, frames: n })))
+      requestAnimationFrame(go)
+    }))
+    say('dossier closed', JSON.stringify(quiet))
+    assert.equal(quiet.records, 0, 'the closed tab changed the DOM')
+    await v(() => window.__studio.tl.stop(true))
+    report.dossier = { steps: tab.steps.length, lanes: tab.lanes, cost: delta, stills: written.length, differ, quiet: quiet.records }
+  }
+
   if (parts.includes('tour')) {
     // The four rooms of group A one after another, then out (V7 "Đạt khi"): each room's renderer held nothing when
     // the next one opened, and the page is left with the canvases and the main renderer's programs it had.
@@ -1192,4 +1358,5 @@ try {
 } finally {
   await browser.close()
   await new Promise((r) => server.httpServer.close(r))
+  fs.rmSync(process.env.STUDIO_VFX_REF, { recursive: true, force: true })
 }

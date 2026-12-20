@@ -50,9 +50,11 @@ import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
 import { button } from "./ui/button";
-import { computed, signal } from "./ui/store";
+import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
+import { history } from "./ui/history";
+import { pressed } from "./ui/field";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -86,6 +88,8 @@ export interface StudioHost {
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
+  /** Studio v2 V4: the active fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
+  hilt?(): number[];
   /** Cutscenes, from the fight's opening state. */
   movie: {
     start(id: string): void;
@@ -332,15 +336,18 @@ export function mount(host: StudioHost) {
       { id: "Sổ nhân vật", ws: ["character"] },
       { id: "Rig", ws: ["character"], lab: true },
       { id: "Shader", ws: ["vfx"], lab: true },
+      { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
     ],
     dock: [
+      { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
       { id: "Dòng thời gian", ws: ["animation", "vfx"] },
       { id: "Hiệu năng", lab: true },
       { id: "Chuyển động", ws: ["animation"], lab: true },
       { id: "So sánh", ws: ["vfx"], lab: true },
       { id: "Số đo", ws: ["animation", "vfx"], lab: true },
+      { id: "Hồ sơ", ws: ["vfx"] },
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -531,7 +538,19 @@ export function mount(host: StudioHost) {
   for (const n of audio.querySelectorAll("details")) n.open = true;
 
   const noteButton = button({ variant: "bare", cmd: "notes.open", attrs: { class: "st-notebtn", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
-  sh.tools.append(noteButton);
+  // Studio v2 L6: undo and redo (src/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
+  const undoButton = button({ variant: "bare", cmd: "history.undo", label: "Hoàn tác", attrs: { title: "Hoàn tác (Ctrl+Z)" } }, icon("undo"));
+  const redoButton = button({ variant: "bare", cmd: "history.redo", label: "Làm lại", attrs: { title: "Làm lại (Ctrl+Shift+Z)" } }, icon("redo"));
+  const historyButtons = () => {
+    const { undo, redo } = history.list();
+    undoButton.disabled = !undo.length;
+    redoButton.disabled = !redo.length;
+    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} (Ctrl+Z)` : "Không còn gì để hoàn tác";
+    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} (Ctrl+Shift+Z)` : "Không còn gì để làm lại";
+  };
+  history.watch(historyButtons);
+  historyButtons();
+  sh.tools.append(undoButton, redoButton, noteButton);
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
@@ -650,9 +669,53 @@ export function mount(host: StudioHost) {
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
   keymap({ lists: ".st-tree, .st-clips, .st-fxlist", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
+  // The palette by name: an undo presses "Bảng màu" until the name it had comes back (at most once round).
+  const paletteName = () => document.querySelector("#theme span")?.textContent ?? "";
+  const paletteTo = (name: string) => {
+    for (let i = 0; i < 8 && paletteName() !== name; i++) press("theme");
+  };
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
-    { id: "palette.next", title: "Bảng màu kế của Rin", group: "Cảnh", keys: ["C"], scope: ["global", "captured"], run: () => press("theme") },
+    {
+      id: "palette.next",
+      title: "Bảng màu kế của Rin",
+      group: "Cảnh",
+      keys: ["C"],
+      scope: ["global", "captured"],
+      run() {
+        const was = paletteName();
+        press("theme");
+        const now = paletteName();
+        if (now !== was) history.push({ label: `Bảng màu ${now}`, undo: () => paletteTo(was), redo: () => paletteTo(now) });
+      },
+    },
+    // Studio v2 L6: undo and redo outside text fields (a text field keeps its own Ctrl+Z).
+    {
+      id: "history.undo",
+      title: "Hoàn tác",
+      group: "Sửa",
+      keys: ["Ctrl+Z"],
+      enabled: () => history.list().undo.length > 0,
+      run() {
+        const label = history.list().undo.at(-1);
+        const ok = history.undo();
+        if (ok) toast(`Đã hoàn tác: ${label}`);
+        return ok;
+      },
+    },
+    {
+      id: "history.redo",
+      title: "Làm lại",
+      group: "Sửa",
+      keys: ["Ctrl+Shift+Z", "Ctrl+Y"],
+      enabled: () => history.list().redo.length > 0,
+      run() {
+        const label = history.list().redo.at(-1);
+        const ok = history.redo();
+        if (ok) toast(`Đã làm lại: ${label}`);
+        return ok;
+      },
+    },
     { id: "guide.toggle", title: "Mở hoặc đóng hướng dẫn", group: "Trợ giúp", keys: ["?", "H"], dialog: true, enabled: () => !notes.writing, run: () => guide.toggle() },
     {
       id: "ui.escape",
@@ -876,7 +939,7 @@ export function mount(host: StudioHost) {
     if (!fxList.children.length)
       fxList.append(h("p", { class: "st-soon" }, sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
-    target.classList.toggle("on", dummyOn);
+    pressed(target, dummyOn);
     target.disabled = isBoss() || apart() || !!sceneOf();
   }
 
@@ -905,20 +968,38 @@ export function mount(host: StudioHost) {
     rate: host.rate,
     safe: () => safe,
     watch: (s) => perf.watch(s),
+    // Studio v2 V4: anchors and the cost meter for the reference cards.
+    tip: host.tip,
+    hilt: host.hilt,
+    bones: () => rig.bones(),
+    now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
+    cost: (r) => perf.cost(r),
   });
   fx.prepend(vfx.root);
+  vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
   fx.prepend(castList());
+  // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
+  const dossierShown = shownSection("Hồ sơ");
+  const stopDossier = effect(() => {
+    if (!dossierShown() || !vfx) return;
+    queueMicrotask(() => stopDossier());
+    const v = vfx;
+    void import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+      shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls,
+      canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+    }));
+  });
 
   // ---- State ----------------------------------------------------------------
   function sync() {
     titleName.textContent = item.name;
     titleSub.textContent = item.sub;
     tree.select(item.id);
-    for (const [s, b] of shotButtons) b.classList.toggle("on", s === cam.shot);
-    spin.classList.toggle("on", cam.spin);
+    for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
+    pressed(spin, cam.spin);
     // A cutscene has its own camera.
     for (const b of [...shotButtons.values(), spin]) b.disabled = !!sceneOf();
-    for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) b.classList.toggle("on", b.dataset.arena === stage.arena);
+    for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
     groundButton.hidden = stage.arena !== "neutral-grid";
     groundButton.setAttribute("aria-pressed", String(stage.book.groundOf === "dark"));
     root.dataset.studioItem = item.id;
@@ -960,6 +1041,14 @@ export function mount(host: StudioHost) {
     if (!stage.set(to)) return false;
     clean();
     sync();
+    return true;
+  }
+  /** The same, by hand (a button, a key, a command): the history takes it back to the arena before (Studio v2 L6). */
+  function pickArena(to: string) {
+    const was = stage.key;
+    if (!setArena(to)) return false;
+    const now = stage.key;
+    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, undo: () => setArena(was), redo: () => setArena(now) });
     return true;
   }
   function handOff(to: ItemId, fx: string) {
@@ -1263,6 +1352,10 @@ export function mount(host: StudioHost) {
     if (n) n.dataset.cmd = cmd;
   }
   for (const n of document.querySelectorAll<HTMLElement>("#bossPick [data-boss]")) n.dataset.cmd = "fight.boss";
+  // Studio v2 L6: the game marks the boss picked with `.on` (src/foxboss.ts); the buttons say it with aria-pressed too.
+  const bossShown = () => document.querySelectorAll<HTMLElement>("#bossPick [data-boss]").forEach((n) => pressed(n, n.classList.contains("on")));
+  document.getElementById("bossPick")?.addEventListener("click", () => queueMicrotask(bossShown));
+  bossShown();
   commands.add(
     { id: "camera.shot", title: "Góc máy: toàn thân, chân dung, phía sau", group: "Camera", enabled: () => !sceneOf(), run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: "Tự quay vòng", group: "Camera", enabled: () => !sceneOf(), run: () => ((cam.spin = !cam.spin), sync()) },
@@ -1313,8 +1406,11 @@ export function mount(host: StudioHost) {
       run(a) {
         const { id, rate } = a as { id: string; rate: number },
           f = fxById(id);
-        if (!f) return;
-        tl?.setSpeed(lastFx === f && tl.speed === rate ? 1 : rate);
+        if (!f || !tl) return;
+        const was = tl.speed,
+          now = lastFx === f && tl.speed === rate ? 1 : rate;
+        tl.setSpeed(now);
+        if (now !== was) history.push({ label: `Tốc độ ${now}x`, undo: () => tl?.setSpeed(was), redo: () => tl?.setSpeed(now) });
         runFx(f);
       },
     },
@@ -1339,9 +1435,13 @@ export function mount(host: StudioHost) {
       group: "VFX",
       enabled: () => !isBoss() && !apart() && !sceneOf(),
       run() {
-        wanted = !dummyOn;
-        setDummy(wanted);
-        drawFx();
+        const flip = () => {
+          wanted = !dummyOn;
+          setDummy(wanted);
+          drawFx();
+        };
+        flip();
+        history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
       },
     },
     ...casts.map((c): Command => ({
@@ -1356,15 +1456,18 @@ export function mount(host: StudioHost) {
     { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => vfx?.api.close() },
     { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", run: () => vfx?.api.open("vendor") },
     { id: "skill.show", title: "Skill của tôi (bản chạy trên máy)", group: "VFX", enabled: () => !!skills, run: (id) => skills?.show(id as string | undefined) },
-    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && setArena(b) },
-    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], run: () => setArena(a.id) })),
+    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(b) },
+    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], run: () => pickArena(a.id) })),
     {
       id: "arena.ground",
       title: "Lưới trung tính: nền sáng hoặc nền tối",
       group: "Sân",
       run(g) {
-        stage.ground(g === "light" || g === "dark" ? g : stage.book.groundOf === "dark" ? "light" : "dark");
-        sync();
+        const was = stage.book.groundOf,
+          now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
+        const set = (to: typeof now) => (stage.ground(to), sync());
+        set(now);
+        if (now !== was) history.push({ label: now === "dark" ? "Nền tối" : "Nền sáng", undo: () => set(was), redo: () => set(now) });
       },
     },
     { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", run: () => practiceApi.enter() },
@@ -1372,8 +1475,25 @@ export function mount(host: StudioHost) {
     { id: "fight.test", title: "Cho boss đánh", group: "Cảnh", run: () => press("test") },
     { id: "fight.reset", title: "Đặt lại trận đấu", group: "Cảnh", run: () => press("reset") },
     { id: "fight.boss", title: "Chọn boss của trận", group: "Cảnh", run: (b) => document.querySelector<HTMLElement>(`#bossPick [data-boss="${b}"]`)?.click() },
-    { id: "scene.quality", title: "Đổi độ phân giải khung hình", group: "Cảnh", run: () => press("mapQuality") },
-    { id: "scene.bloom", title: "Bật hoặc tắt Bloom", group: "Cảnh", run: () => press("mapBloom") },
+    // Độ nét goes round three settings: two more presses take one back. Bloom is undone by pressing it again.
+    {
+      id: "scene.quality",
+      title: "Đổi độ phân giải khung hình",
+      group: "Cảnh",
+      run() {
+        press("mapQuality");
+        history.push({ label: "Độ nét", undo: () => (press("mapQuality"), press("mapQuality")), redo: () => press("mapQuality") });
+      },
+    },
+    {
+      id: "scene.bloom",
+      title: "Bật hoặc tắt Bloom",
+      group: "Cảnh",
+      run() {
+        press("mapBloom");
+        history.push({ label: "Bloom", undo: () => press("mapBloom"), redo: () => press("mapBloom") });
+      },
+    },
     {
       id: "scene.reduceFlash",
       title: "Giảm chớp",
@@ -1480,7 +1600,7 @@ export function mount(host: StudioHost) {
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
         ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật"].map((n) => "tab:" + n),
-        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo"].map((n) => "dock:" + n),
+        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),

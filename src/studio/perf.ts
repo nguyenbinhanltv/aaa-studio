@@ -32,6 +32,18 @@ export interface Cost {
   textures: number;
 }
 
+/** What one effect adds to a frame (Studio v2 V4): the same frame drawn twice, its root hidden then shown. `whole`: the
+ *  source has no root (a live game move), so these are the numbers of the whole frame. */
+export interface EffectCost {
+  whole: boolean;
+  calls: number;
+  triangles: number;
+  /** Distinct shader programs its visible objects draw with (the whole renderer's when `whole`). */
+  programs: number;
+  /** Programs linked by the measurement itself: 0 once the effect was warmed. */
+  linked: number;
+}
+
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
@@ -40,7 +52,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
   // A room's renderer (Studio v2 V2): while one is watched, its frames are the ones measured.
-  let watched: { renderer: T.WebGLRenderer | null } | null = null;
+  let watched: { renderer: T.WebGLRenderer | null; scene: T.Scene; camera: T.Camera | null } | null = null;
+  // Frames drawn by cost() are not the game's frames: the samplers skip them.
+  let measuring = false;
   let last = 0,
     liveAt = 0;
   const recent: Sample[] = [];
@@ -57,7 +71,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     before.call(this, renderer, ...rest);
     device = renderer;
     eye = rest[1];
-    if (!watched) sample(renderer);
+    if (!watched && !measuring) sample(renderer);
   };
   function sample(renderer: T.WebGLRenderer) {
     const now = performance.now();
@@ -80,14 +94,15 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   }
   /** Measure the frames of another scene, a room's, drawn by its own renderer; returns the undo. */
   function watch(room: T.Scene) {
-    const w: { renderer: T.WebGLRenderer | null } = { renderer: null };
+    const w: { renderer: T.WebGLRenderer | null; scene: T.Scene; camera: T.Camera | null } = { renderer: null, scene: room, camera: null };
     finish();
     watched = w;
     last = 0;
     recent.length = 0;
-    room.onAfterRender = (renderer) => {
+    room.onAfterRender = (renderer, _scene, camera) => {
       w.renderer = renderer;
-      sample(renderer);
+      w.camera = camera;
+      if (!measuring) sample(renderer);
     };
     return () => {
       room.onAfterRender = () => {};
@@ -140,6 +155,54 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       const c = device ? counts() : { programs: 0, geometries: 0, textures: 0 };
       run = { label, started: performance.now(), samples: [], ...c, done, quiet: 0, resolve };
     });
+  }
+
+  // The main pass draws into the composer's target (src/render.ts), whose programs are the linear, untone-mapped variant:
+  // cost() draws into a target of its own so it uses those same programs. A room draws on its canvas, so cost() does too.
+  let target: T.WebGLRenderTarget | null = null;
+  /** What `root` adds to the frame on screen: the scene drawn twice now, `root` hidden then shown (Studio v2 V4). The
+   *  frame of a watched room is measured in the room. With no root, the numbers of the whole last frame. */
+  function cost(root: T.Object3D | null): EffectCost | null {
+    const gl = watched ? watched.renderer : device,
+      cam = watched ? watched.camera : eye;
+    // The scene root is drawn in: a room's own scene (the watched one is only its meter), or the Studio's.
+    let sc: T.Object3D = root ?? (watched ? watched.scene : scene);
+    while (sc.parent) sc = sc.parent;
+    if (!gl || !cam) return null;
+    const info = gl.info;
+    if (!root) {
+      const s = recent[recent.length - 1];
+      return { whole: true, calls: s?.calls ?? info.render.calls, triangles: s?.triangles ?? info.render.triangles, programs: info.programs?.length ?? 0, linked: 0 };
+    }
+    const kept = { ...info.render },
+      programs = info.programs?.length ?? 0,
+      shown = root.visible,
+      before = gl.getRenderTarget();
+    target ??= new T.WebGLRenderTarget(16, 16);
+    const draw = (on: boolean) => {
+      root.visible = on;
+      info.reset();
+      gl.setRenderTarget(watched ? null : target);
+      gl.render(sc, cam);
+      return { calls: info.render.calls, triangles: info.render.triangles };
+    };
+    measuring = true;
+    try {
+      const off = draw(false),
+        on = draw(true);
+      const used = new Set<unknown>();
+      root.traverseVisible((o) => {
+        const m = (o as T.Mesh).material;
+        if (m) for (const x of Array.isArray(m) ? m : [m]) used.add((gl.properties.get(x) as { currentProgram?: unknown }).currentProgram);
+      });
+      used.delete(undefined);
+      return { whole: false, calls: on.calls - off.calls, triangles: on.triangles - off.triangles, programs: used.size, linked: (info.programs?.length ?? 0) - programs };
+    } finally {
+      measuring = false;
+      root.visible = shown;
+      gl.setRenderTarget(before);
+      Object.assign(info.render, kept);
+    }
   }
 
   /** The last `n` frames. */
@@ -215,6 +278,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       return device && eye ? { gl: device, camera: eye } : null;
     },
     watch,
+    cost,
     /** Every finished record, newest first. */
     get costs() {
       return costs.slice();

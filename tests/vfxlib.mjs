@@ -1,56 +1,41 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2, V7, V8): still byte for byte the sealed library, each with its
+// The library modules moved into src/vfxlib/ (Studio v2 V2, V7, V8, V9): still byte for byte the sealed library, each with its
 // type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import * as T from 'three'
+import { git, LIBRARY, root, TAG } from './lib/frozen.mjs'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = join(root, 'src/vfxlib')
-const TAG = 'vfx-library-frozen'
-const OLD = '.agents/skills/aaa-combat-vfx/assets/library/'
-const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage']
-const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim()
+const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage', 'prism']
 
 // ---- Byte for byte the sealed library, with a type file each
 const modules = readdirSync(lib).filter((f) => f.endsWith('.mjs'))
 for (const name of MOVED) assert(modules.includes(name + '.mjs'), 'missing src/vfxlib/' + name + '.mjs')
 for (const f of modules) {
-  const sealed = git('rev-parse', `${TAG}:${OLD}${f}`)
+  const sealed = git('rev-parse', `${TAG}:${LIBRARY}/${f}`)
   const now = git('hash-object', join(lib, f))
   assert.equal(now, sealed, `src/vfxlib/${f} differs from ${TAG}`)
   assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `src/vfxlib/${f} has no .d.mts`)
-  assert(!existsSync(join(root, OLD, f)), `${OLD}${f} is still in the skill`)
 }
-// Nothing left in the skill imports the old place.
-for (const f of readdirSync(join(root, OLD)).filter((n) => n.endsWith('.mjs'))) {
-  const text = readFileSync(join(root, OLD, f), 'utf8')
-  for (const m of MOVED) assert(!text.includes(`from "./${m}.mjs"`), `${OLD}${f} still imports ./${m}.mjs`)
-}
-// The library's drift since the tag: R100 or D; M for a file whose room has not moved where only import lines changed
-// to reach src/vfxlib, for the shared builders build.mjs and studio-build.mjs, and studio-test.mjs's search
-// (archive-policy.md).
-const drift = git('diff', '-M100%', '--name-status', TAG, '--', OLD).split('\n').filter(Boolean)
+// The library's drift since the tag (archive-policy.md): every file moved unchanged (R100: the 25 modules to src/vfxlib,
+// the 98 effects and the 66 material samples with their manifests to vendor/) or deleted (D: the labs, their tests and
+// pages, the builders), nothing modified. Once the folder is gone from HEAD (V9), the counts are final.
+const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY, 'src/vfxlib', 'vendor').split('\n').filter(Boolean)
+const count = { R100: 0, D: 0 }
 for (const line of drift) {
-  const [status, file] = line.split('\t')
-  if (/^(R100|D)$/.test(status)) continue
-  assert.equal(status, 'M', 'library drift: ' + line)
-  // The shared builders lose a room's entry when the room moves.
-  if (/\/(build|studio-build)\.mjs$/.test(file)) continue
-  const changed = git('diff', '-U0', TAG, '--', file).split('\n').filter((l) => /^[-+](?![-+])/.test(l))
-  // studio-test.mjs searched the shell for Long Ấn, which moved in V8: only its search and the tab it expects change.
-  if (file.endsWith('/studio-test.mjs')) {
-    assert(changed.every((l) => /^[-+]\s*(await p\.fill\("#search", "[a-z ]+"\);|assert\(await p\.locator\("button\[data-id=\w+\]"\)\.isVisible\(\)\);)$/.test(l)), file + ' changed more than its search')
-    continue
-  }
-  const other = changed.filter((l) => !/^[-+]\s*}? ?from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$|^[-+]import .* from "(\.\/|\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/src\/vfxlib\/)[\w-]+\.mjs";?$/.test(l))
-  assert.deepEqual(other, [], file + ' changed more than its import lines')
+  const [status, from, to] = line.split('\t')
+  if (status === 'A' && /^src\/vfxlib\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
+  assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
+  if (to) assert(/^(src\/vfxlib|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
+  count[status]++
 }
-console.log(`${modules.length} modules equal to ${TAG}, each with its .d.mts; library drift ${drift.length} lines, all allowed`)
+const tracked = git('ls-files', '--', LIBRARY)
+if (!tracked) assert.deepEqual(count, { R100: 195, D: 43 }, 'the final move table of archive-policy.md')
+console.log(`${modules.length} modules equal to ${TAG}, each with its .d.mts; library drift ${count.R100} R100 and ${count.D} D${tracked ? ', folder not yet empty' : ', folder empty'}`)
 
 // ---- What runs without a browser
 const load = (n) => import(pathToFileURL(join(lib, n + '.mjs')).href)
@@ -405,7 +390,37 @@ assert.throws(() => paintAtlas('silk'), /Unknown atlas/)
   fx.dispose()
 }
 
+// ---- Bàn phối (V9): what the library's studio-test.mjs checked without a browser: the budget adds up to its limit for
+// every count and the old test's limits, validate() refuses a bad seed, adaptPalette() takes the colours of the three
+// rooms' JSON and refuses a bad one
+{
+  const { budget, validate, adaptPalette, recipes } = await load('prism')
+  for (let n = 1; n < 8; n++)
+    for (const m of [0, 1, 31, 1000, 1400]) {
+      const q = budget(n, m)
+      assert.equal(q.length, n)
+      assert.equal(q.reduce((a, b) => a + b), m, `budget(${n}, ${m}) adds up to ${q.reduce((a, b) => a + b)}`)
+      if (n > 1) assert.equal(q[0], Math.ceil(m * 0.55), `budget(${n}, ${m}): the first caster's share`)
+    }
+  assert.deepEqual(budget(7, 1000), [550, 75, 75, 75, 75, 75, 75])
+  assert.throws(() => budget(8, 1000), /budget/)
+  assert.throws(() => budget(1, 1500), /budget/)
+  for (const r of recipes) assert.deepEqual(validate(r), r)
+  assert.throws(() => validate({ ...recipes[0], seed: -1 }), /Invalid preset/)
+  assert.throws(() => validate({ ...recipes[0], shape: 'ink' }), /Invalid preset/)
+  assert.throws(() => validate({ ...recipes[0], speed: 3 }), /Invalid preset/)
+  assert.deepEqual(Object.keys(validate({ ...recipes[1], extra: 1 })), Object.keys(recipes[0]), 'validate() keeps only the seven fields')
+  for (const doc of [
+    { style: 'fire', tint: '#ff1023', accent: '#11de34' },
+    { id: 'jade', tint: '#ff1023', edge: '#fff2bf' },
+    { source: 'storm', color: '#ff1023' },
+  ])
+    assert.equal(adaptPalette(doc).tone, '#ff1023')
+  assert.throws(() => adaptPalette({ style: 'fire', tint: 'invalid' }), /Invalid preset/)
+  assert.throws(() => adaptPalette({ style: 'wind' }), /Unknown palette/)
+}
+
 // duel.mjs and eclipse-fx.mjs draw canvas textures, as brushes.mjs's masks and bloom.mjs's ink: they need a browser
 // (tests/studio-vfx.mjs, part room). The rooms of V7 and V8 are checked there too, one part each; moonStage() needs a
-// WebGL renderer (the gate's world and the GPU embers).
+// WebGL renderer (the gate's world and the GPU embers). prism.mjs's element() and caster() draw too: tests/vfx-prism.mjs.
 console.log('vfxlib passed')

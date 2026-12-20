@@ -1,12 +1,36 @@
 # Studio and retained library
 
-Reopened on 2026-12-19 at the user's explicit request (Studio v2, `STUDIO_PLAN_V2.md` question 4): the library moves into the project Studio's "Thư viện VFX" workspace room by room (loops V2 to V9), and each offline page, builder and lab controller is deleted from HEAD once its room runs there. The frozen baseline stays reachable as git tag `vfx-library-frozen` (revision 28ceb0b, 238 tracked files under assets/library). Until a room has moved, its files stay byte-identical. Do not open the old shell as a fallback. Treat legacy lab directions in study notes as historical even when they use imperative wording.
+Reopened on 2026-12-19 at the user's explicit request (Studio v2, `STUDIO_PLAN_V2.md` question 4): the library moved into the project Studio's "Thư viện VFX" workspace room by room (loops V2 to V9), and each offline page, builder and lab controller left HEAD once its room ran there. Closed in V9: `assets/library` is empty and gone. The frozen baseline stays reachable as git tag `vfx-library-frozen` (revision 28ceb0b, 238 tracked files under assets/library); read an old file with `git show vfx-library-frozen:<old path>`. Do not rebuild the old shell as a fallback. Treat legacy lab directions in study notes as historical even when they use imperative wording.
+
+## Where each file went
+
+Paths are relative to `assets/library/` at the tag. "Đã bỏ, xem tag" means deleted from HEAD after its room moved; the tag keeps it.
+
+| Old path | New path or fate | Loop |
+| --- | --- | --- |
+| textures, shaders, slash, particles, impact, cinematic, duel, eclipse-fx `.mjs` (8) | `src/vfxlib/<same name>.mjs`, unchanged (R100), each with a `.d.mts` | V2 |
+| lab.mjs, lab.html, qa.mjs | Đã bỏ, xem tag (room Nhật thực: `src/studio/vfx/rooms/eclipse.ts`) | V2 |
+| 00gamedevs/ (98 effects, manifest.json, .gitattributes: 100 files) | `vendor/00gamedevs/<same name>`, unchanged (R100) | V3 |
+| gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs, preview.mjs | Đã bỏ, xem tag (the reference shelf in Thư viện VFX) | V3 |
+| arts, arts-primitives, brushes, brush-fx, tempest, bloom, bloom-stage `.mjs` (7) | `src/vfxlib/<same name>.mjs`, unchanged (R100) | V7 |
+| arts-, brush-, tempest-, bloom- `lab.mjs`, `test.mjs` and `.html` (12) | Đã bỏ, xem tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
+| moon-field, moon-motion, moon-stage, wyrm-art, wyrm-stage, trinity-art, trinity-stage, koi-runtime, koi-stage `.mjs` (9) | `src/vfxlib/<same name>.mjs`, unchanged (R100) | V8 |
+| moon-, wyrm-, trinity-, koi- `lab.mjs`, `test.mjs` and `.html` (12) | Đã bỏ, xem tag (rooms Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý) | V8 |
+| prism.mjs | `src/vfxlib/prism.mjs`, unchanged (R100) | V9 |
+| prism-lab.mjs, prism.html | Đã bỏ, xem tag (room Bàn phối: `src/studio/vfx/rooms/prism.ts`, presets in localStorage and JSON) | V9 |
+| studio.html, studio-build.mjs, studio-test.mjs, build.mjs | Đã bỏ, xem tag (the Studio's Thư viện VFX replaces the shell and its builders) | V9 |
+| materials/exports/ (66 samples, shared.js, .gitattributes: 68 files), materials/manifest.json, materials/three-r180.json | `vendor/00gamedevs-materials/<same name>`, unchanged (R100) | V9 |
+| materials/lab.mjs, materials/lab.html, materials/build.mjs, materials/check.mjs | Đã bỏ, xem tag (room Mẫu vật liệu: `src/studio/vfx/rooms/materials.ts`; checks in `tests/vfx-materials.mjs`) | V9 |
+
+In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The project's Studio imports from this skill only `scripts/spec-core.mjs`, `scripts/seek-core.mjs` and `assets/effect.sample.mjs`.
+
+## Boundaries
 
 | Boundary | Dependency observed | Production rule |
 | --- | --- | --- |
-| Studio | studio-build.mjs reads studio.html and embeds the rooms that have not moved yet (Nhật thực moved in V2, the gallery in V3, Lục thức, Nét chém, Thiên Lôi and Tứ Linh in V7, Nguyệt Môn, Long Ấn, Tam Ấn and Cẩm Lý in V8) | Each room moves into the project Studio as one loop; shell, builder and the room's own test leave HEAD together once the room runs there. |
-| Gallery | Moved in V3: the 98 modules and their manifest are in `vendor/00gamedevs/` (R100), played by the Studio's reference room; gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs and preview.mjs were deleted | Served verbatim by `tools/vite-vfx-vendor.ts` in dev and preview only (question 5) until redistribution rights are checked. Keep hashes, attribution and licenses intact. |
-| Techniques | Room controllers import shared primitives, materials, shaders and stage helpers | Read a relevant technique on demand. Trace imports, renderer assumptions, resource ownership and licenses before porting. Keep UI, DOM handlers, editor state and preview dependencies out of gameplay. |
-| Evidence | Skill scripts use the effect spec, captures, traces and measurement files independently of the shell | Use those scripts or a character-specific equivalent. Confirm the real pose, clock, camera and GPU on the target scene when authorized. |
+| Studio | Every room runs in the project Studio's Thư viện VFX; the old shell and its builders are only in the tag | Change a room in `src/studio/vfx/rooms/`; keep `src/vfxlib/` byte-identical to the tag (`node tests/vfxlib.mjs`). |
+| Third-party | The 98 effects in `vendor/00gamedevs/` and the 66 material samples in `vendor/00gamedevs-materials/`, both MIT, 00GameDevs | Served verbatim by `tools/vite-vfx-vendor.ts` in dev and preview only (question 5) until redistribution rights are checked; the server refuses to start when a hash or notice is off. Keep hashes, attribution and licenses intact. Reference only: never attached to a character's kit. |
+| Techniques | Rooms import shared primitives, materials, shaders and stage helpers from `src/vfxlib/` | Read a relevant technique on demand. Trace imports, renderer assumptions, resource ownership and licenses before porting. Keep UI, DOM handlers, editor state and preview dependencies out of gameplay. |
+| Evidence | Skill scripts use the effect spec, captures, traces and measurement files independently of the Studio | Use those scripts or a character-specific equivalent. Confirm the real pose, clock, camera and GPU on the target scene when authorized. |
 
-This is a static dependency review of the skill. It establishes no project-wide deletion safety. Check drift from project root with `git diff -M100% --name-status vfx-library-frozen HEAD -- .agents/skills/aaa-combat-vfx/assets/library`: library files may only show as `R100` (moved unchanged) or `D` (deleted after their room moved), with one exception: `M` for a file whose room has not moved yet, where only `import` lines changed to reach a module moved into `src/vfxlib` (loop V2), `M` for the shared builders `build.mjs` and `studio-build.mjs`, which drop a room's entry when it moves, and `M` for `studio-test.mjs`, whose search looked for Long Ấn (moved in V8) and now looks for Bàn phối. Check that with `git diff vfx-library-frozen HEAD -- <file>`. Check untracked files separately. Report differences without reverting other work.
+This is a static dependency review of the skill. It establishes no project-wide deletion safety. Check drift from the project root with `git diff -M100% --name-status vfx-library-frozen HEAD -- .agents/skills/aaa-combat-vfx/assets/library src/vfxlib vendor` (both sides of a move in the pathspec, or git shows renames as A and D): every library file shows as `R100` or `D`, 195 and 43, and the only additions are the `.d.mts` type files and `vendor/README.md`. `node tests/vfxlib.mjs` asserts exactly that. Report differences without reverting other work.

@@ -54,4 +54,4 @@ Read the row matching the immediate decision. IDs are capabilities, distinct fro
 
 ## Studio and library
 
-Follow the [library boundary](references/archive-policy.md). The rooms and reference effects move into the project Studio's "Thư viện VFX" workspace (`STUDIO_PLAN_V2.md`, section 8); until a room has moved, its offline page stays dormant. Retain the technical library for selective reading. Use the production evidence tools for reviews.
+Follow the [library boundary](references/archive-policy.md). Every room, the reference effects and the material samples play in the project Studio's "Thư viện VFX" workspace (`STUDIO_PLAN_V2.md`, section 8); the old offline pages are only in git tag `vfx-library-frozen`. Retain the technical library for selective reading. Use the production evidence tools for reviews.

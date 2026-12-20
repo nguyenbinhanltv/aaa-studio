@@ -10,6 +10,8 @@ import { button } from "./ui/button";
 import { startTask } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dataTable, measure as unit } from "./ui/table";
+import { history } from "./ui/history";
+import { toast } from "./toast";
 
 const PLANT = 0.025,
   STILL = 0.3,
@@ -301,11 +303,19 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     trailButton.setAttribute("aria-pressed", String(trailOn));
     trail();
   });
+  // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (src/studio/ui/history.ts).
   add("motion.clear", "Xóa", "Xóa bảng", () => {
-    results.length = 0;
-    lastSamples = [];
-    trail();
-    draw();
+    if (!results.length && !lastSamples.length) return;
+    const was = { results: results.slice(), samples: lastSamples };
+    const put = (r: Motion[], s: Sample[]) => {
+      results.splice(0, results.length, ...r);
+      lastSamples = s;
+      trail();
+      draw();
+    };
+    put([], []);
+    const e = history.push({ label: "Xóa bảng Chuyển động", undo: () => put(was.results, was.samples), redo: () => put([], []) });
+    toast("Đã xóa bảng Chuyển động", { action: { label: "Hoàn tác", run: () => history.take(e) } });
   });
 
   function plot() {
