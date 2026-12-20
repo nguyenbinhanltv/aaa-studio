@@ -373,6 +373,7 @@ export function mount(host: StudioHost) {
       { id: "Tham khảo" },
       { id: "Soi clip" },
       { id: "Kiểm thử" }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
+      { id: "Âm đang chọn" }, // Studio v3 W5: the sound picked in the Thư viện SFX (src/studio/sfx/panel.ts)
     ],
     dock: [
       { id: "Thư viện" }, // Studio v2 V4: the 98 reference cards, under the stage
@@ -382,6 +383,7 @@ export function mount(host: StudioHost) {
       { id: "So sánh", lab: true },
       { id: "Số đo", lab: true },
       { id: "Hồ sơ" },
+      { id: "Đo âm" }, // Studio v3 W5: waveform, spectrum and loudness of that sound
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -472,9 +474,18 @@ export function mount(host: StudioHost) {
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
   sh.section(roomBrowser(), "rooms");
-  // Xưởng Charakuru (W3) and Thư viện SFX (W5) are still to come: a panel says what each will hold.
+  // Xưởng Charakuru (W3) is still to come: a panel says what it will hold.
   sh.section(comingPanel("charakuru"), "charakuru");
-  sh.section(comingPanel("sfx"), "sfx");
+  // Studio v3 W5: the Thư viện SFX (src/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
+  let sfxLoad: Promise<void> | undefined;
+  effect(() => {
+    if (sh.ws() !== "sfx" || sfxLoad) return;
+    sfxLoad = import("./sfx/panel").then(
+      (m) => m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm") }),
+      (e) => void sfxPane.replaceChildren(h("p", null, "Không mở được thư viện âm: " + (e as Error).message)),
+    );
+  });
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
@@ -726,7 +737,7 @@ export function mount(host: StudioHost) {
   sh.layout();
   // Studio v2 L1: the one key table (src/studio/ui/keymap.ts). M and C press the speaker and palette buttons, as src/main.ts does.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   // The palette by name: an undo presses "Bảng màu" until the name it had comes back (at most once round).
   const paletteName = () => document.querySelector("#theme span")?.textContent ?? "";

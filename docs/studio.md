@@ -35,9 +35,11 @@ Bảy workspace nằm trên rail (Studio v3 W1), phím **Alt+1** tới **Alt+7**
 | **Xưởng Charakuru** (`charakuru`) | bảng "sắp có" của xưởng (vòng W3); trên máy dev thêm hàng Charakuru và nút **Mở xưởng VRM**, bản build ghi xưởng chỉ chạy với `npm run dev` | Ghi chú | Hiệu năng |
 | **Hoạt ảnh** (`animation`, Studio mở ở đây) | cây mục: nhân vật, boss, cutscene, model mở từ máy; danh sách clip | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
 | **Kỹ năng VFX** (`vfx`) | cây mục: nhân vật, boss; danh sách chiêu | Shader, Kỹ năng, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo, Hồ sơ |
-| **Thư viện SFX** (`sfx`) | bảng "sắp có" của thư viện âm (vòng W5) và nút mở bảng âm lượng | Ghi chú | Hiệu năng |
+| **Thư viện SFX** (`sfx`) | mọi âm: khe âm tổng hợp (trừ của Rin), âm phụ, kho foley, cue HIYUKI; tìm (dấu tùy ý), nhóm theo nguồn hay theo ai dùng | Âm đang chọn, Ghi chú | Đo âm, Hiệu năng |
 | **Thư viện VFX** (`library`) | 15 phòng thử, tìm kiếm và nút mở 98 thẻ tham khảo | Hiệu ứng (thẻ đang chọn), Ghi chú | Thư viện (98 thẻ tham khảo), Hiệu năng |
 | **Phòng tập** (`arena`, `/?practice` mở thẳng) | cây mục: nhân vật, boss | Ghi chú, Kiểm thử | Hiệu năng |
+
+**Thư viện SFX** (Studio v3 W5, `src/studio/sfx/`) chỉ tải khi workspace mở lần đầu (chunk riêng), nên byte tải đầu không đổi. Danh sách đọc thẳng từ mã âm thanh (`src/audio/`, chỉ đọc) và bảng cue của kiếm HIYUKI. Tab **Âm đang chọn** cho tham số như mã đặt (chỉ xem; sửa và lưu là bước sau, cần duyệt riêng), các biến thể, nút **Nghe**, **Dừng**, **Đo**, chiêu nào gọi âm (`src/studio/sfx/uses.ts`) và mẫu foley nào được trộn vào; với một mẫu foley thì là các âm dùng nó. **Nghe** đi qua bộ trộn của game nên nút loa `#mute` (phím M) tắt nó, và bảng ghi rõ khi đang tắt tiếng. Tab **Đo âm** vẽ dạng sóng, phổ (20 Hz – 20 kHz) và cho đỉnh, RMS, to nhất 100 ms, độ to LUFS theo BS.1770 (lọc K, khối 400 ms có cổng), hệ số đỉnh, tương quan trái/phải, trọng tâm phổ; mọi số đo trong `OfflineAudioContext`, không phát ra loa, đo hai lần ra cùng số. Âm vẫn chỉ tổng hợp trong mã; thư viện không ghi file nào. Dòng thời gian chưa có làn SFX, nên chưa đặt âm lên đó được; với cue HIYUKI bảng ghi khung bắt đầu trên clip kiếm.
 
 Liên kết cũ vẫn mở đúng chỗ: `ws=` nhận id, tên hiển thị ("Thư viện VFX", có dấu hay không) và tên cũ (`ws=practice` là Phòng tập, `ws=vrm` là Xưởng Charakuru); `ws=library` vẫn là Thư viện VFX.
 

@@ -39,7 +39,7 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: CHARAKURU_ROW ? ["tree", "charakuru"] : ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: ["tool"] },
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["tree", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
-  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
   { id: "arena", label: "Phòng tập", icon: "swords", browser: ["tree"], inspector: ["Ghi chú", "Kiểm thử"], dock: ["Hiệu năng"], stage: "light", items: ["character", "boss"] },
 ];
@@ -69,23 +69,16 @@ export function kindOf(id: string, boss: boolean): ItemKind {
   return boss ? "boss" : "character";
 }
 
-/** The browser panel of a workspace still to come: what it will hold, and what can be used meanwhile. */
-export function comingPanel(id: "charakuru" | "sfx") {
+/** The browser panel of a workspace still to come (Xưởng Charakuru, W3): what it will hold, and what can be used
+ *  meanwhile. (The Thư viện SFX's panel came in W5: src/studio/sfx/panel.ts.) */
+export function comingPanel(_id: "charakuru") {
   const p = (text: string) => h("p", null, text);
-  const parts: (Node | string)[] =
-    id === "charakuru"
-      ? [
-          h("strong", null, "Xưởng Charakuru"),
-          p("Sắp có ở đây: trang chủ của xưởng với kệ thẻ và các nhân vật VRM; các bước của xưởng ở bảng Thuộc tính, nhật ký công việc ở bảng dưới, khung 3D trên sân chung."),
-          ...(CHARAKURU_ROW
-            ? [p("Trong lúc chờ, xưởng VRM hiện có vẫn mở được."), button({ variant: "bare", cmd: "charakuru.open" }, "Mở xưởng VRM")]
-            : [p("Xưởng chỉ chạy trên máy dev. Mở Studio bằng lệnh:"), h("code", null, "npm run dev")]),
-        ]
-      : [
-          h("strong", null, "Thư viện SFX"),
-          p("Sắp có ở đây: các khe âm tổng hợp, kho foley và cue của HIYUKI; tìm và nhóm, nghe thử, đo dạng sóng, phổ và độ to; xem chiêu nào dùng âm nào và đặt âm lên làn SFX của dòng thời gian."),
-          p("Âm thanh vẫn tổng hợp trong mã. Trong lúc chờ, âm lượng từng nhóm chỉnh ở bảng âm lượng."),
-          button({ variant: "bare", cmd: "ui.show", args: "panel:audio" }, "Mở bảng âm lượng"),
-        ];
-  return h("section", { class: "sh-panel sh-empty st-coming", data: { pane: id === "charakuru" ? "Xưởng Charakuru" : "Thư viện SFX" } }, ...parts);
+  const parts: (Node | string)[] = [
+    h("strong", null, "Xưởng Charakuru"),
+    p("Sắp có ở đây: trang chủ của xưởng với kệ thẻ và các nhân vật VRM; các bước của xưởng ở bảng Thuộc tính, nhật ký công việc ở bảng dưới, khung 3D trên sân chung."),
+    ...(CHARAKURU_ROW
+      ? [p("Trong lúc chờ, xưởng VRM hiện có vẫn mở được."), button({ variant: "bare", cmd: "charakuru.open" }, "Mở xưởng VRM")]
+      : [p("Xưởng chỉ chạy trên máy dev. Mở Studio bằng lệnh:"), h("code", null, "npm run dev")]),
+  ];
+  return h("section", { class: "sh-panel sh-empty st-coming", data: { pane: "Xưởng Charakuru" } }, ...parts);
 }
