@@ -10,7 +10,7 @@
 // content. For the comparison with the sealed labs (tests/vfx-rooms-frozen.mjs) a test turns `frozen` on: the room
 // is then dressed in its lab's own backdrop (./frozen.ts) instead, so its content can be compared pixel for pixel.
 import * as T from "three";
-import { stageKit, modeLabel, type StageMode } from "../stagekit";
+import { ownStage, stageKit, modeLabel, type StageMode } from "../stagekit";
 import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { PadInfo } from "./paintpad";
@@ -67,6 +67,8 @@ export interface Dressing {
   tint(color: T.ColorRepresentation, amount: number): void;
   /** Tam Ấn's lab let its background be picked; only its frozen backdrop takes it (the test's own colour). */
   background?(color: string): void;
+  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper); null follows it again. */
+  hold?(m: StageMode | null): void;
   dispose(): void;
 }
 /** The shared stage, as a room asks for it. */
@@ -76,8 +78,10 @@ export interface RoomStage {
   /** Dress `scene`: the stage's backdrop, and its floor with the grid at `ground` (m, the room's ground; 0 by default),
    *  none with `floorless` (a sample with a floor of its own). `lab` names the sealed lab whose backdrop the
    *  comparison draws instead; a room calls this where its lab built that backdrop, so the comparison makes its
-   *  objects in the lab's order (three.js breaks ties in its draw order by the order objects were made). */
-  dress(scene: T.Scene, o?: { ground?: number; floorless?: boolean; lab?: LabId }): Dressing;
+   *  objects in the lab's order (three.js breaks ties in its draw order by the order objects were made). `look` draws
+   *  the stage with the main view's grade, vignette and ACES (stagekit's ownStage, Studio v3 N3), so it reads as in the
+   *  main scene in a room drawn without them; `floorless` does not apply to it. */
+  dress(scene: T.Scene, o?: { ground?: number; floorless?: boolean; lab?: LabId; look?: boolean }): Dressing;
 }
 
 /** What a room gets from the Studio while it is mounted. */
@@ -233,7 +237,26 @@ export function labShell(host: ShellHost) {
       dress(scene, o = {}) {
         let d: Dressing;
         if (lab) d = lab.labBackdrop(o.lab, scene);
-        else {
+        else if (o.look) {
+          const own = ownStage(scene);
+          own.ground(o.ground ?? 0);
+          scene.fog = null;
+          let held: StageMode | null = null;
+          const follow = (m: StageMode) => own.setMode(held ?? m);
+          follow(roomMode);
+          kits.add(follow);
+          d = {
+            floor: (on) => own.floor(on),
+            tint() {},
+            hold(m) {
+              held = m;
+              follow(roomMode);
+            },
+            dispose() {
+              if (kits.delete(follow)) own.dispose();
+            },
+          };
+        } else {
           // The kit's parts, not its arena entry (enter() hands the main scene's environment around): the floor at the
           // room's ground, and the cyclorama as a quad of the room's own. As scene.background a texture would leave
           // three.js's background plane on the room's renderer after the room (the leak check of left()). A sample
