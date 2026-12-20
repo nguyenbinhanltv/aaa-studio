@@ -89,6 +89,21 @@ export function hudPage(onPage = false) {
 export function hudOnPage(on: boolean) {
   const el = hudPage();
   if (on === el.isConnected) return;
-  if (on) document.getElementById("field")!.after(el);
-  else el.remove();
+  if (on) {
+    document.getElementById("field")!.after(el);
+    warmLabels(el);
+  } else el.remove();
+}
+
+/** Chrome rasters a layer the first time it shows, and a first raster mid-fight stalls a frame (docs/architecture.md).
+ *  On ?qa the start-up warm-up shows the damage labels (src/fx.ts) under the loading screen; in the Studio the HUD
+ *  comes into the page later, so its labels show once here, at 1 %, for two frames. */
+function warmLabels(el: HTMLElement) {
+  const labels = [...el.querySelectorAll<HTMLElement>(".number")].filter((n) => !n.style.opacity || n.style.opacity === "0");
+  for (const n of labels) n.style.opacity = "0.01";
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      for (const n of labels) if (n.style.opacity === "0.01") n.style.opacity = "0";
+    }),
+  );
 }
