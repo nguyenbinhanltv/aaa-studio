@@ -54,7 +54,7 @@ const contrast = (page) =>
   })
 
 export async function tokens({ open, outDir }) {
-  const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, examples: [] }
+  const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, unresolved: [], examples: [] }
   for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css', 'src/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
@@ -107,6 +107,8 @@ export async function tokens({ open, outDir }) {
       // An empty text field ("has no value") has no text to measure; its placeholder's colour is a token
       // (studio.css). Studio v3 F2: counted with these since ui.list() names every tab, which shows the tree's empty search.
       report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap|has no value/.test(x)).length
+      // The ones that fail, with the state they were seen in (Studio v3 F1).
+      for (const x of c.incomplete) if (!/obscured|overlap|has no value/.test(x)) report.unresolved.push(`${backdrop} · ${label} :: ${x}`)
       for (const x of [...c.violations, ...c.incomplete]) if (report.examples.length < 40 && !report.examples.includes(x)) report.examples.push(x)
     }
   }
@@ -216,7 +218,7 @@ export async function tokens({ open, outDir }) {
   for (const [f, d] of Object.entries(report.css)) assert.deepEqual(d, { hex: 0, backdropFilter: 0 }, f + ' still has hex colours or backdrop-filter')
   assert(report.contrastChecked > 200, 'axe checked only ' + report.contrastChecked + ' text nodes')
   assert.equal(report.contrastViolations, 0, 'color-contrast violations')
-  assert.equal(report.contrastIncomplete - report.contrastOverlap, 0, 'color-contrast incomplete (other than overlap)')
+  assert.equal(report.contrastIncomplete - report.contrastOverlap, 0, 'color-contrast incomplete (other than overlap): ' + report.unresolved.join(' | '))
   for (const [k, r] of Object.entries(report.ratios)) for (const x of [r].flat()) assert(x >= 3, `${k} under 3:1: ${x}`)
   assert(report.focus.reached >= 20, 'Tab reached only ' + report.focus.reached)
   assert.deepEqual(report.focus.thin, [], 'controls without a 2 px focus ring')

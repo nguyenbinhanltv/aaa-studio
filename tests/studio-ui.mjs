@@ -108,6 +108,9 @@ async function keys() {
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
   const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
   report.mute = []
+  // In Hoạt ảnh, whose clip list is the list: the scan above ends wherever the last tab of ui.list() lives (since F1
+  // the list names every contract tab, so a dock tab of the Thư viện VFX or SFX, with no tree or clips).
+  await ev(() => window.__studio.ui.show('ws:animation'))
   for (const where of ['page', 'list', 'stage']) {
     if (where === 'page') await ev(() => document.activeElement?.blur())
     // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
