@@ -5,7 +5,8 @@
 // 1. The stage tokens of src/studio/styles/tokens.css (--st-stage-*) equal the kit's palette (src/studio/stagekit/palette.ts).
 // 2. Every item of the tree but the cutscenes (each is its own staged scene, the old arena), on a page that loaded it:
 //    the arena is the stage, none of the old arena's objects shows, a weapon stands on the turntable, and the four
-//    corners of the viewport cell (the median of a 12 x 12 patch, 8 px in) are within 2 levels a channel of Rin's.
+//    corners of the viewport cell (the lower quartile of a 24 x 24 patch, 8 px in: the floor between the grid's lines,
+//    which cross a lower corner when the camera stands close) are within 2 levels a channel of Rin's.
 //    The GPU here does not draw twice alike, so pictures are compared with a tolerance, never by hash.
 // 3. Shader programs: from the page's start, two passes through the items link none for the items whose models are in
 //    the page from the start. A VRM character (HIYUKI, Tuyết Ly) loads her file on her first show and is reported only:
@@ -74,15 +75,16 @@ async function frame(page, name) {
   if (name) fs.writeFileSync(path.join(shots, name + '.png'), png)
   return { img: await decode(png), cell }
 }
-const median = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1] }
-function patch({ img }, x0, y0, n = 12) {
+const quantile = (v, q) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * q)] }
+const median = (v) => quantile(v, 0.5)
+function patch({ img }, x0, y0, n) {
   const ch = [[], [], []]
   for (let y = y0; y < y0 + n; y++) for (let x = x0; x < x0 + n; x++) { const i = (y * img.w + x) * 4; for (let c = 0; c < 3; c++) ch[c].push(img.data[i + c]) }
-  return ch.map(median)
+  return ch.map((v) => quantile(v, 0.25))
 }
 /** The four corners of the viewport cell: top left, top right, bottom left, bottom right. */
 function corners(f) {
-  const [x, y, w, h] = f.cell, n = 12, m = 8
+  const [x, y, w, h] = f.cell, n = 24, m = 8
   return [[x + m, y + m], [x + w - m - n, y + m], [x + m, y + h - m - n], [x + w - m - n, y + h - m - n]].map(([a, b]) => patch(f, a, b, n))
 }
 const apart = (a, b) => Math.max(...a.flatMap((c, i) => c.map((v, j) => Math.abs(v - b[i][j]))))
