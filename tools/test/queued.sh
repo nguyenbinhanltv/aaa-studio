@@ -7,7 +7,8 @@
 # always open; a higher slot is taken only while the machine has PERF_MIN_FREE_MB (default 4000) of free memory, so
 # a crowded machine falls back to three runs at once. Waiters take a ticket in work/.perf-queue/ and the oldest
 # PERF_SLOTS tickets may take a free slot. An exclusive waiter tries only when it
-# is the oldest, and keeps each slot that frees until it has them all; nobody behind it takes a slot meanwhile. Tickets of waiters that died are dropped.
+# is the oldest, and keeps each slot that frees until it has them all; nobody behind it takes a slot meanwhile.
+# A slot whose holder process is gone is freed by the next waiter. Tickets of waiters that died are dropped.
 # The command gets PERF_SLOT (0, 1, ...) and loads tests/lib/slot-ports.mjs into every Node process, which gives
 # each slot from 1 up its own ports above 20000, so two runs of the same test do not collide. Runs share the GPU:
 # frame times are fair only under LOCK_EXCLUSIVE. Hold a slot only for browser tests and measurements, not tsc,
@@ -58,6 +59,17 @@ while :; do
     [ -e "$f" ] || continue
     pid="${f##*-}"
     kill -0 "$pid" 2>/dev/null || rm -f "$f"
+  done
+  # Free slots whose holder is gone (killed hard, so its trap never ran). The second word of a slot is the holder's
+  # pid: a Git Bash pid from this script or locked.sh, or a Windows pid from the Studio's capture (studio-vfx).
+  for s in "${SLOTS[@]}"; do
+    held="$(cat "$s" 2>/dev/null)" || continue
+    pid="$(echo "$held" | awk '{ print $2 }')"
+    case "$pid" in '' | *[!0-9]*) continue ;; esac
+    [ "$pid" = $$ ] && continue
+    kill -0 "$pid" 2>/dev/null && continue
+    ps -W 2>/dev/null | awk -v p="$pid" 'NR > 1 && ($1 == p || $4 == p) { f = 1 } END { exit !f }' && continue
+    [ "$(cat "$s" 2>/dev/null)" = "$held" ] && rm -f "$s" && echo "queued.sh: freed $(basename "$s"), its holder ($held) is gone" >&2
   done
   rank=$(ls "$Q" 2>/dev/null | sort | grep -n -x -F "${TICKET##*/}" | cut -d: -f1)
   if [ -n "${LOCK_EXCLUSIVE:-}" ]; then
