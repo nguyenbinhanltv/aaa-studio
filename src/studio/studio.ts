@@ -877,7 +877,9 @@ export function mount(host: StudioHost) {
     },
     fill: host.fill,
   };
-  function runFx(f: Fx) {
+  function runFx(f: Fx): Promise<unknown> {
+    // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
+    if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
     if (vfx?.api.room()) void vfx.api.close();
     const again = looped === f;
     drop();
@@ -941,6 +943,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const one = () => replay.capture(() => fresh(f), frames);
     const a = await one();
     t?.step();
@@ -1008,7 +1011,7 @@ export function mount(host: StudioHost) {
       looped = null;
       fresh(f);
     },
-    hold: (f, n) => replay.holdAt(() => ((looped = null), fresh(f)), n),
+    hold: (f, n) => fightFirst().then(() => replay.holdAt(() => ((looped = null), fresh(f)), n)),
     holding: () => replay.remaining,
     release: () => replay.release(),
     playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
@@ -1191,7 +1194,7 @@ export function mount(host: StudioHost) {
     return new Error(`item ${it.id} is not loaded on this page; open ${url}`);
   }
   /** What the item needs that the page has not loaded. */
-  const missing = (id: string): SlotId[] => (["fox"] as const).filter((k) => needs(id)[k] && !host.items[k]);
+  const missing = (id: string): SlotId[] => (["fight", "fox"] as const).filter((k) => needs(id)[k] && !host.items[k]);
   const cover = h("div", { class: "st-loadcover", role: "status", "aria-live": "polite", hidden: true });
   // Its display is written with `hidden` (an inline display would show it through the hidden attribute).
   const showCover = (on: boolean) => {
@@ -1207,20 +1210,21 @@ export function mount(host: StudioHost) {
     color: "var(--foreground)",
     font: "500 14px/1.4 var(--st-font, system-ui)",
     pointerEvents: "auto",
+    // Not quite opaque, as the loading screen (src/studio/boot-screen.ts): what is under it is still composited, so
+    // Chrome rasters a layer that shows up behind it (the fight's HUD) before the cover goes, not in the frame after.
+    opacity: "0.996",
   });
   document.body.append(cover);
   /** The rows, the timeline and the effect list: inert (no click, no focus, no key) while an item loads. */
   const waits = () => [tree.root, picker, anim, tbar, fxList];
   let bringing: Promise<void> | null = null;
-  /** Load what `it` needs in the page; resolves once it passed the warm gate. One load at a time: a second waits. */
-  function bring(it: Item, url?: string): Promise<void> {
-    const want = missing(it.id);
-    if (!want.length) return Promise.resolve();
+  /** Load the slots `want()` names (asked again when this load's turn comes) behind the cover, `label` on it, then run
+   *  `under` while the cover is still up. One load at a time: a second waits. */
+  function loadSlots(want: () => SlotId[], label: string, under?: () => Promise<void>): Promise<void> {
     const run = async () => {
-      const left = missing(it.id);
+      const left = want();
       if (!left.length) return;
-      const box = sh.box(),
-        label = it.name;
+      const box = sh.box();
       Object.assign(cover.style, { left: box.left + "px", top: box.top + "px", width: box.right - box.left + "px", height: box.bottom - box.top + "px" });
       cover.textContent = `Đang nạp ${label}… 0%`;
       showCover(true);
@@ -1230,9 +1234,7 @@ export function mount(host: StudioHost) {
           await host.load(id, (done, total) => {
             cover.textContent = `Đang nạp ${label}… ${Math.round(((i + done / total) / left.length) * 100)}%`;
           });
-      } catch (e) {
-        console.warn("in-page load", it.id, e);
-        throw refuse(it, url, "không nạp được ở trang này");
+        await under?.();
       } finally {
         showCover(false);
         for (const el of waits()) el.inert = false, el.removeAttribute("aria-busy");
@@ -1245,6 +1247,35 @@ export function mount(host: StudioHost) {
     bringing = settled;
     return job;
   }
+  /** Load what `it` needs in the page; resolves once it passed the warm gate. */
+  function bring(it: Item, url?: string): Promise<void> {
+    if (!missing(it.id).length) return Promise.resolve();
+    return loadSlots(() => missing(it.id), it.name).catch((e) => {
+      console.warn("in-page load", it.id, e);
+      throw refuse(it, url, "không nạp được ở trang này");
+    });
+  }
+  // Studio v3 B2: the fight (src/studio/arenas/legacy-game-arena/fight/runtime.ts) is a slot too. A page opened on an item
+  // that does not need it (/?item=qing) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
+  // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
+  /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
+  function needFight(under?: () => Promise<void>): Promise<void> {
+    if (host.items.fight) return Promise.resolve();
+    return loadSlots(() => (host.items.fight ? [] : ["fight"]), "trận đấu", under).catch((e) => {
+      console.warn("in-page load", "fight", e);
+      toast("Không nạp được trận đấu ở trang này", { action: { label: "Tải lại trang", run: () => location.reload() } });
+      throw e;
+    });
+  }
+  /** Before a move of the item on stage: a fighter's moves run on the fight; a weapon, a VRM character or a local
+   *  model's do not. Never rejects (a failed load said so already). */
+  const fightFirst = (): Promise<void> => (apart() || host.items.fight ? Promise.resolve() : needFight().catch(() => {}));
+  // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
+  effect(() => {
+    const ws = sh.ws();
+    if (ws === "arena") void needFight().catch(() => {});
+    else if (ws === "vfx") void fightFirst();
+  });
   /** choose() for callers that wait: resolves once the item is on stage, loading it in the page first if it must. */
   function pick(it: Item | undefined, openIai = false): Promise<void> {
     if (!it) return Promise.reject(new Error("no such item"));
@@ -1260,6 +1291,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const { frame, still } = await replay.capture(() => fresh(f), frames);
     let bin = "";
     for (let i = 0; i < frame.data.length; i += 0x8000) bin += String.fromCharCode(...frame.data.subarray(i, i + 0x8000));
@@ -1450,7 +1482,13 @@ export function mount(host: StudioHost) {
     } else toWs(id);
   }
   const practiceApi = {
-    enter: () => practiceLoad().then((p) => p.enter()),
+    // Studio v3 B2: the fight loads first if the page has not; then the Phòng tập opens while the cover is still up, so
+    // what it shows (the HUD) is composited behind the cover before it goes.
+    enter: () => {
+      let entered = false;
+      const go = () => practiceLoad().then((p) => ((entered = true), p.enter()));
+      return needFight(() => go().then(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))).then(() => (entered ? undefined : go()));
+    },
     leave: () => (control.captured ? practiceLoad().then((p) => p.leave()) : Promise.resolve()),
     on: control.on,
     get captured() {
@@ -1837,6 +1875,7 @@ export function mount(host: StudioHost) {
         const f = fxById(s.fx);
         if (!f) return false;
         looped = null;
+        await fightFirst(); // Studio v3 B2
         runFx(f);
         if (s.step === undefined || !vfx) return true;
         // "Back to frame N" of the move's source: plays it again in fixed steps and holds there (src/studio/vfx).
@@ -1874,6 +1913,7 @@ export function mount(host: StudioHost) {
     const f = fxById(id);
     if (!f) return [];
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const book = () => (isBoss() || apart() ? [] : withGameplay(item.id, host.clips()));
     const marks: number[] = [];
     let clip = "",
@@ -1986,8 +2026,11 @@ export function mount(host: StudioHost) {
       ),
       fx: (id: string) => {
         const f = fxOf().find((x) => x.id === id);
-        if (f) runFx(f);
-        return !!f;
+        if (!f) return false;
+        // Studio v3 B2: when the fight has to load first, a promise that settles once the move started.
+        if (!apart() && !host.items.fight) return fightFirst().then(() => (void runFx(f), true));
+        void runFx(f);
+        return true;
       },
       dummy: (on: boolean) => {
         wanted = on;
@@ -2089,7 +2132,7 @@ export function mount(host: StudioHost) {
       if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);
       else if (tl?.clip) tl.pick(tl.clip);
     },
-    attack: () => {
+    attack: () => void fightFirst().then(() => {
       looped = null;
       host.preview("idle");
       host.settle();
@@ -2097,7 +2140,7 @@ export function mount(host: StudioHost) {
       tl?.reset();
       cam.cut();
       host.press("attack");
-    },
+    }),
     eye: () => cam.seen.eye.toArray(),
     stops: (clip) => withGameplay(item.id, host.clips()).find((c) => c.name === clip)?.stops ?? [],
     pane: sh.tabs.inspector.pane("Kiểm thử"),
@@ -2115,6 +2158,7 @@ export function mount(host: StudioHost) {
     const f = fxOf().find((x) => x.id === id);
     if (!f) return null;
     looped = null;
+    await fightFirst(); // Studio v3 B2
     const was = replay.seed,
       out: Awaited<ReturnType<typeof replay.capture>>[] = [];
     try {
@@ -2136,6 +2180,7 @@ export function mount(host: StudioHost) {
     looped = null;
     const steps = Math.round((f.lasts ?? 1.6) * 60),
       expected = skill.api.rampSteps(skill.api.ramp(), steps);
+    await fightFirst(); // Studio v3 B2
     await replay.holdAt(() => fresh(f), expected + 20);
     const frames = skill.api.lastFrames();
     replay.release();
