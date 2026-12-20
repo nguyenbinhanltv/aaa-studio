@@ -2153,13 +2153,17 @@ export function mount(host: StudioHost) {
       show: (id) => commands.run("ui.show", id).then(() => undefined),
       toggle: (id) => commands.run("ui.toggle", id).then(() => undefined),
       has: (id) => !!panelOf(id),
-      // The drawers' old names come first among the tabs, as scripts written against them expect (until L8).
-      list: () => [
-        ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử", "Soi clip"].map((n) => "tab:" + n),
-        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
-        ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
-      ],
+      // The drawers' old names come first among the tabs, as scripts written against them expect (until L8); then
+      // every tab a workspace's contract names (Studio v3 F1: W2's Vật liệu and LOD, W5's and W6's were missing).
+      list: () => {
+        const tabsOf = (panel: "inspector" | "dock", first: string[]) => [...new Set([...first, ...WORKSPACES.flatMap((w) => w[panel])])];
+        return [
+          ...WORKSPACES.map((w) => "ws:" + w.id),
+          ...tabsOf("inspector", ["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử", "Soi clip"]).map((n) => "tab:" + n),
+          ...tabsOf("dock", ["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"]).map((n) => "dock:" + n),
+          ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
+        ];
+      },
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
       workspace: () => workspace(sh.ws.peek()),
     }, {
