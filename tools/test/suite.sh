@@ -53,5 +53,6 @@ run node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, 
 run node tests/studio-kit.mjs "$DIST"
 run node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 run node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
+run node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
 run node tools/studio/warm-audit.mjs
 finish

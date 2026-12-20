@@ -55,7 +55,7 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Hoàn tác, làm lại** (Studio v2 L6): **Ctrl+Z** hoàn tác, **Ctrl+Shift+Z** hoặc **Ctrl+Y** làm lại, ở mọi chỗ trừ lúc đang gõ chữ (trong ô chữ, Ctrl+Z là của ô đó). Hai nút mũi tên ở thanh trên làm việc tương tự và ghi tên việc sẽ hoàn tác. Xem phần **Hoàn tác và làm lại** dưới đây.
 - **Trong cây mục** (một cây ARIA, cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng kế, dòng trước · **→** mở nhóm đang gập, hoặc vào dòng đầu của nhóm · **←** gập nhóm, hoặc về tên nhóm · **Home End** dòng đầu, dòng cuối · gõ vài chữ đầu của tên để nhảy tới (gõ "qi" tới Qingxiao; các chữ gõ trong một giây cộng dồn) · **Enter** hoặc **Space** chọn. **M** và **C** vẫn tắt tiếng, đổi bảng màu ngay cả khi tiêu điểm ở cây.
 - **Trong danh sách clip và danh sách chiêu:** **↑ ↓ ← →** sang dòng khác, **Enter** hoặc **Space** chọn. **Trong một hàng tab (rail, Thuộc tính, bảng dưới):** mũi tên sang tab kế và mở luôn tab đó, **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
-- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** và **Ctrl+K** để dành cho chụp ảnh và bảng lệnh sau này.
+- **1 2 3** đổi sân thử: Lưới trung tính, Sân thủy mặc, Đấu trường cũ (lệnh `arena.neutral`, `arena.ink`, `arena.legacy`; không chạy lúc đang gõ chữ và trong Phòng tập). Nhân vật chọn trong cây mục; không còn phím số. **P** chụp khung hình thành PNG (Studio v2 A5, xem **Kiểm thử** dưới đây). **Ctrl+K** để dành cho bảng lệnh sau này.
 - Phím đánh (**E Q F Shift**, **R** là chiêu cuối, **WASD**, **T X B 4 V I Tab**, **1 2** đổi nhân vật, chuột trái trên khung hình) chỉ có tác dụng trong **Phòng tập** (xem dưới); ngoài đó chúng không làm gì. Trong Phòng tập **Esc**, **M**, **C** vẫn là của Studio.
 
 ### Lệnh từ console (`__studio` bản 2)
@@ -172,6 +172,18 @@ Mọi phím là một lệnh trong bảng lệnh (`src/studio/ui/commands.ts`, b
 - **Esc** hoặc **Thoát điều khiển**: trả lại đúng mục, clip, thời điểm, tốc độ, Lặp, Tại chỗ, chiêu đang lặp, góc camera, workspace và các bảng lúc trước.
 - Mã của Phòng tập (`src/studio/arenas/legacy-game-arena/fight/practice.ts`) chỉ tải ở lần vào đầu (dưới 8 KB). Cờ điều khiển: `src/studio/arenas/mode.ts`.
 - Từ console: `__studio.practice.enter()`, `__studio.practice.leave()`, `__studio.practice.captured`, `__studio.practice.on(fn)`.
+
+## Kiểm thử (tab ở bảng Thuộc tính của workspace Phòng tập, Studio v2 A5)
+
+Mã: `src/studio/qa.ts`, `src/studio/perfhud.ts`; ghi file qua `tools/vite-studio-qa.ts`.
+
+- **Hit-stop** (lệnh `arena.hitstop`): tắt thì trúng đòn không làm trận đấu dừng chút nào (`studioCtl.stop` trong `fight/studio-ctl.ts`; `tick()` của `fight/runtime.ts` bỏ phần dừng mà đòn đặt). **Rung camera** (lệnh `arena.shake`, 0 tới 1): hệ số nhân vào hai cú giật màn hình, độ rung `trauma` và cú giật ống kính khi trúng đòn (`studioCtl.shake`, `src/core/camera-rig.ts`). Hai nút **Hit-stop** và **Rung** cũng nằm cạnh nút **Mục tiêu** ở đầu danh sách chiêu. Mỗi lần đổi là một bước hoàn tác; tải lại trang thì về bật và 1.
+- **Chụp ảnh** (**P**, lệnh `qa.shot`): một PNG đúng cỡ bộ đệm vẽ của khung hình (khung của phòng VFX khi phòng đang mở), đọc ngay sau lần vẽ, chỉ khi bấm. Tên `<mục>-<clip>-f<frame>.png`, frame theo tốc độ gốc của clip.
+- **Chuỗi frame** (lệnh `qa.sequence`, ô số bên cạnh, tối đa 240): phát lại chiêu vừa xem ở danh sách chiêu (không có thì clip đang chọn, từ đầu) theo bước cố định 1/60 s, dừng sau mỗi bước để chụp một PNG, frame đánh số 1, 2, 3… Giữa hai bước, camera của Studio dừng hẳn ở tư thế đang giữ, nên hai lần chạy cho cùng chuỗi. Có thanh tiến độ và nút **Dừng**.
+- Ảnh và gói QA: ở `npm run dev` và `vite preview` trên máy này, server ghi vào `work/studio/qa/<ngày>/` và trả về sha256 của file; ở bản build trên host tĩnh, trình duyệt tải file về. Server chỉ nhận yêu cầu từ chính trang Studio trên máy này (cùng origin, có header `X-Studio`), tên file một cấp dưới thư mục ngày.
+- **Xuất gói QA** (lệnh `qa.export`): một JSON `vesper-studio-qa` phiên bản 1 gồm thời điểm, bản build, trạng thái Studio (mục, sân, góc máy, workspace, clip, frame, camera), hit-stop và rung, số hiệu năng của khung (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng), danh sách ảnh đã chụp kèm sha256, và preset khi xưởng Kỹ năng VFX có. **Nhập gói** (lệnh `qa.import`) kiểm `schema` và `version` (khác thì từ chối, nói lý do, không đổi gì) rồi đưa Studio về đúng trạng thái đó.
+- **Dải hiệu năng** ở thanh trạng thái (nút **Hiệu năng**, lệnh `perf.hud`, nhớ trong trình duyệt): FPS, lệnh vẽ, tam giác, số shader và bộ nhớ GPU **ước lượng**, cập nhật 4 lần mỗi giây vào một dòng chữ. Bộ nhớ là tổng byte attribute và index của geometry trong cảnh, texture theo rộng x cao x byte mỗi điểm của định dạng (nhân 4/3 khi có mipmap), render target đã vẽ vào và bộ đệm của khung vẽ; chỉ dùng để so trước và sau, không phải số của driver.
+- Từ console: `__studio.perf.memory()` cho `{ geometries, textures, programs, gpuBytes, parts }`; `__studio.perf.hud()`; `__studio.qa.shot()`, `__studio.qa.sequence(60)`, `__studio.qa.bundle()`, `__studio.qa.load(gói)`, `__studio.qa.probe()` (A1 của Rin trên hình nộm theo bước cố định: số bước và độ lệch chuẩn vị trí mắt camera trong nửa giây sau đòn đầu).
 
 ## Tham khảo (tab ở bảng Thuộc tính, workspace Hoạt ảnh và Kỹ năng VFX)
 
