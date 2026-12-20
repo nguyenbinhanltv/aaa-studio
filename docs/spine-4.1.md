@@ -23,7 +23,7 @@ Trang này chỉ để đối chiếu khi bàn về rig và hoạt ảnh bằng 
 
 Khi cần ảnh để dựng lại một nhân vật trong Spine (hoặc để so dáng), lấy từ Studio, không cần công cụ mới:
 
-1. Chọn nhân vật ở cây mục, workspace **Nhân vật**. Sân **Lưới trung tính** (phím **1**), nền sáng hoặc tối ở lớp nổi **Cảnh**.
+1. Chọn nhân vật ở cây mục, workspace **Nhân vật**. Nhân vật đứng trên sân chung, chế độ Sáng hoặc Tối ở lớp nổi **Cảnh**.
 2. Góc máy **Toàn thân**, **Chân dung** hoặc **Phía sau** ở hàng transport; tắt **Xoay**. Muốn tư thế đứng yên thì dừng hình (Space) ở frame cần lấy.
 3. Tab Rig: **Gốc** cho ảnh màu, **Wireframe** cho đường lưới, **Xương chi phối** cho vùng ảnh hưởng của từng xương, **Khung xương** và **Điểm gắn** để thấy vị trí bone.
 4. **Ctrl+\\** ẩn các bảng, rồi chụp màn hình; hoặc **Ghi chú** (N) giữ ảnh của khung nhìn trong `notes/studio/shots/`. Ảnh nhiều frame theo bước cố định của một chiêu: `node tools/studio/golden.mjs <build>` (xem đầu file đó).
