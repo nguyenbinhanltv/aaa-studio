@@ -50,7 +50,7 @@ import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
 import { button } from "./ui/button";
-import { computed, signal } from "./ui/store";
+import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
@@ -343,6 +343,7 @@ export function mount(host: StudioHost) {
       { id: "Chuyển động", ws: ["animation"], lab: true },
       { id: "So sánh", ws: ["vfx"], lab: true },
       { id: "Số đo", ws: ["animation", "vfx"], lab: true },
+      { id: "Hồ sơ", ws: ["vfx"] },
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -966,6 +967,17 @@ export function mount(host: StudioHost) {
   });
   fx.prepend(vfx.root);
   fx.prepend(castList());
+  // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
+  const dossierShown = shownSection("Hồ sơ");
+  const stopDossier = effect(() => {
+    if (!dossierShown() || !vfx) return;
+    queueMicrotask(() => stopDossier());
+    const v = vfx;
+    void import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+      shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls,
+      canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+    }));
+  });
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -1577,7 +1589,7 @@ export function mount(host: StudioHost) {
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
         ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật"].map((n) => "tab:" + n),
-        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo"].map((n) => "dock:" + n),
+        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),

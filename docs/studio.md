@@ -235,9 +235,23 @@ Xưởng avatar VRM nằm trong Studio. Server Vite gắn API của kit Charakur
 - **Kiểm kit còn nguyên:** `node tools/studio/charakuru-check.mjs`. Bản 2.0.0 tải về đã thiếu `LICENSE` và `CONTRIBUTING.md`.
 - Test: `node tests/studio-charakuru.mjs`; `node tests/studio-guard.mjs`.
 
+## Tab "Hồ sơ" (Studio v2 V5, chỉ dev và preview)
+
+Tab "Hồ sơ" ở bảng dưới của khu Kỹ năng VFX (`src/studio/vfx/dossier.ts`, chunk riêng, tải lần đầu tab hiện) đưa quy trình 22 bước của skill VFX lên màn hình cho một hồ sơ `work/vfx-ref/<nhân vật>/<hiệu ứng>/` mỗi lúc:
+
+- **Brief** (`brief.md`), sửa và **Lưu brief**.
+- **22 bước 00–21**, đọc từ bảng bước của `.agents/skills/aaa-combat-vfx/references/workflow.md`: trạng thái duyệt đọc từ `log.md` (Đã duyệt, Tự duyệt, Chờ duyệt, Dừng; thiếu `log.md` là chưa duyệt gì) và các file bước đó để lại đã có hay chưa. Trạng thái duyệt chỉ có trên máy này (`work/` không nằm trong git). Tab không có nút duyệt và server không có đường nào ghi `log.md`: duyệt vẫn qua trò chuyện.
+- **Spec** (file spec.json của hồ sơ): một ô mỗi trường, một ô mỗi lớp, câu báo của `spec-check` cạnh từng ô. Câu báo là của chính skill (`.agents/skills/aaa-combat-vfx/scripts/spec-core.mjs`), giống hệt dòng lệnh `node .agents/skills/aaa-combat-vfx/scripts/spec-check.mjs <spec>`. **Thêm lớp**, **Bỏ**, **Lưu spec**.
+- **Làn các lớp**: mỗi lớp một thanh từ `birth` tới `end` với điểm `peak`, rồi nhịp, mốc, khung nhấn và vạch khung chính. Bấm một mốc là tới khung đó trên nguồn đang mở.
+- **Ngân sách**: `spec.budget.drawCalls` so với số lệnh vẽ nguồn đang mở thêm vào ở khung chính (**Đo lệnh vẽ**: tắt hết lớp rồi bật lại).
+- **Ảnh tĩnh** của nguồn đang mở ở mỗi khung nhấn và khung chính: tắt lớp (`pose-<f>.png`), bật lớp (`take-<f>.png`), bốn góc quanh khung chính (`orbit-<n>.png`). **Xem xám** (chỉ để xem), **Bloom**, **Giảm chớp**.
+- **Tạo hồ sơ từ hiệu ứng này**, chỉ với nguồn `game` hoặc `spec`: tạo thư mục và `brief.md` từ `.agents/skills/aaa-combat-vfx/assets/brief.template.md`, điền sẵn id nguồn, clip, số khung, mốc, điểm neo và số lệnh vẽ đã đo.
+
+Server (`tools/vite-studio-vfx.ts`): `GET /__studio/vfx/effects`, `GET /__studio/vfx/effect?id=<nhân vật>/<hiệu ứng>`, `POST /__studio/vfx/effect` (tên chỉ chữ thường, số, gạch nối; có rồi thì 409; nguồn khác `game`, `spec` thì 400), `PUT /__studio/vfx/file?path=…/brief.md|spec.json` (bản trước giữ thành `<tên>.r<n>.<đuôi>`), `POST` ảnh tĩnh, `GET` ảnh tĩnh. Đường ngoài `work/vfx-ref/`, nhắm vào `log.md`, hay từ máy khác hoặc trang khác: 403. Biến `STUDIO_VFX_REF` đổi gốc (bài kiểm thử dùng thư mục tạm). Test: phần `dossier` của `tests/studio-vfx.mjs`.
+
 ## Job VFX của skill (Studio v2 V6, chỉ dev và preview)
 
-`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ vòng V5 và vỏ L4; hôm nay gọi thẳng điểm cuối.
+`tools/vite-studio-vfx.ts` chạy bốn script Node của skill VFX trên server Vite của máy này: `capture`, `measure`, `compare`, `audit` (trong `.agents/skills/aaa-combat-vfx/scripts/`). Bản build không có gì của phần này. Nút ở tab "Hồ sơ" chờ phần giao diện của V6; hôm nay gọi thẳng điểm cuối.
 
 - `POST /__studio/vfx/job` với `{"tool": "audit", "args": [".agents/skills/aaa-combat-vfx/assets/trace.json"]}`: `args` là dòng lệnh của script, dạng mảng chuỗi. Mỗi lúc một job; job thứ hai khi job đầu còn chạy nhận 409.
 - Tham số được kiểm trước khi chạy (sai thì 400): chỉ các cờ script ghi trong phần Usage, không cờ nào hai lần; số được đọc lại thành số; nhân vật và chiêu của `capture` phải là khóa trong `.agents/skills/aaa-combat-vfx/assets/capture.json` (không nhận `--config`, `--port`); đường ghi (`--out`, `--dir` của `compare`) phải nằm dưới `work/vfx-ref/`, đường tương đối tính từ đó; đường đọc phải là file có thật trong dự án.
