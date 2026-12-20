@@ -102,7 +102,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     const info: Clip = {
       name, fps: FPS, dur: (end - start) / FPS,
       label: index ? name + " · " + label : label,
-      group: index ? data.parts[0].label : "Kiếm",
+      group: "Tuyết Mai · " + (index ? data.parts[0].label : "Kiếm"),
       hits: data.hits.filter((f) => f >= start && f < end).map((f) => (f - start) / FPS),
       phases: index ? undefined : beats.map((i) => [data.parts[i].start / FPS, data.parts[i].label]),
     };
@@ -125,7 +125,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     for (const version of [2, 3]) {
       const name = full.name + "_0" + version;
       const clip = new T.AnimationClip(name, full.duration, full.tracks);
-      parts.push({ clip, start: 0, info: { ...parts[0].info, name, label: data.parts[0].label + " · V0" + version, group: "Hồng Nguyệt · Biến thể", phases: undefined } });
+      parts.push({ clip, start: 0, info: { ...parts[0].info, name, label: data.parts[0].label + " · V0" + version, group: "Tuyết Mai · Hồng Nguyệt · Biến thể", phases: undefined } });
     }
   }
   function stop() {
