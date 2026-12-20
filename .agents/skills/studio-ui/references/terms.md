@@ -1,0 +1,64 @@
+# Thuật ngữ của Studio
+
+Giao diện Studio viết tiếng Việt, câu thường, viết hoa chữ đầu câu và tên riêng. Tên riêng của nhân vật, chiêu, clip
+và sản phẩm giữ nguyên (Qingxiao, Severing Note, Stringblade_2, Charakuru). Bảng này là nguồn của
+`scripts/check-ui.mjs`: một chuỗi trong mã đúng bằng một từ ở cột **Không dùng** bị báo, và một chuỗi chứa một nhãn ở
+bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ mỗi từ trong dấu backtick.
+
+## Bảng thuật ngữ
+
+| Dùng | Không dùng | Ghi chú |
+|---|---|---|
+| Qingxiao | `Qing Xiao`, `Thanh Tiêu` | Người dùng gọi "Xiao"; ô tìm của cây và bảng lệnh nhận "xiao" (tìm theo chuỗi con, bỏ dấu). |
+| Suhsin khổng lồ | `Dạng khổng lồ`, `Suhsin · Dạng khổng lồ` | Mục boss thứ hai (`colossus`). |
+| Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). |
+| Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. |
+| Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. |
+| Hoạt ảnh | `Animation`, `Hoạt hình` | Workspace `animation`. |
+| Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. |
+| Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. |
+| Thư viện SFX | `SFX Library` | Workspace `sfx`. |
+| Xưởng Charakuru | `Xưởng VRM` | Workspace `charakuru`. |
+| Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
+| Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
+| Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |
+| Lớp nổi | `Popover`, `Ngăn kéo` | Cảnh, Âm thanh: đè lên viewport, Esc đóng. |
+| Ghi chú | `Notes`, `Note` | |
+| Hiệu năng | `Perf`, `Performance` | Tab dock. |
+| Hoàn tác, Làm lại | `Undo`, `Redo` | Ctrl+Z, Ctrl+Shift+Z. |
+| Bảng lệnh | `Command palette`, `Palette` | Ctrl+K. |
+| Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". |
+| Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. |
+| Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |
+| Hiển thị | `Display` | |
+| Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. |
+| Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`src/studio/stagekit/`). |
+| Phông thử | `Arena` | Sân chung, Sân thủy mặc, Đấu trường cũ: chỉ trong Phòng tập. |
+| Chiêu | `Move`, `Skill` | Một đòn trong danh sách chiêu (`data-fx`). |
+| Clip | `Animation clip` | Mã clip giữ nguyên, gắn `translate="no"`. |
+| Frame | `Khung` | "tới 1 frame", "frame đầu". |
+| Mốc | `Marker` | Trúng đòn, vung, hit-stop, hủy đòn, cắt máy, ghi chú trên thanh thời gian. |
+| Đo tất cả | `Measure all` | Lệnh `perf.measureAll`. |
+| Dừng | `Stop` | Nút của việc dài (lệnh `task.cancel`). |
+| Hủy | `Cancel` | Nút bỏ qua của hộp thoại (ghi chú đang viết, preset, So sánh). |
+| Workspace | `Workspace:` | Từ đã dùng từ L4; nhãn rail "Không gian làm việc" chỉ là tên vùng cho trình đọc màn hình. Nhóm lệnh có tên ngắn ở bảng lệnh ("Workspace Kỹ năng VFX"). |
+
+Cách viết hoa: tên workspace, tab và nút viết hoa chữ đầu ("Đo tất cả", "Sổ nhân vật"), không viết hoa mọi chữ, không
+`text-transform: uppercase`, không giãn chữ (tiếng Việt có dấu chồng). Tên chiêu tiếng Anh cả câu ("Severing Note (E)")
+gắn `lang="en"` (hàm `langOf` của `src/studio/words.ts`); tên trộn ("Chuỗi Ephemeral 1→4") giữ tiếng Việt.
+
+## Chữ của game cũ
+
+Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `src/studio/arenas/legacy-game-arena/`); trong
+Studio, `src/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
+
+| Chữ | Thay bằng |
+|---|---|
+| `Combat Test` | Cho boss đánh |
+| `Reset Fight` | Đặt lại trận đấu |
+| `Fox Incarnate` | Suhsin |
+| `Bloom on`, `Bloom off` | Bloom: bật, Bloom: tắt |
+| `Synchronizing` | (màn tải của Studio: các bước khởi động) |
+| `Mute Audio`, `Unmute Audio` | Tắt tiếng, Bật tiếng |
+| `Audio Mix` | Âm lượng |
+| `Resonance Training` | Vesper Studio |

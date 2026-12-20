@@ -23,6 +23,10 @@ function live(id: string, words: Record<string, string>) {
   new MutationObserver(put).observe(n, { childList: true, characterData: true, subtree: true });
 }
 
+/** Studio v3 F2 (v2 L8): `lang="en"` for a name that is English as a whole (a move's, "Severing Note (E)"), so a screen
+ *  reader says it in English; a Vietnamese name, or one that mixes the two ("Chuỗi Ephemeral 1→4"), keeps the page's. */
+export const langOf = (name: string) => (/[A-Za-z]{3}/.test(name) && !/[À-ỹĐđ]/.test(name) ? "en" : undefined);
+
 /** Call before the controls move into the (still detached) drawers. */
 export function vietnamese() {
   word("test", "Cho boss đánh");

@@ -1,88 +1,99 @@
-// The studio's guide card (the ? button, ? or H). The long version is
-// docs/studio.md: keep the two in step.
-import { commands } from "./ui/commands";
+// The studio's guide card (the ? button, ? or H). Studio v3 F2 (v2 L8): its key sections are made from the command
+// table (src/studio/ui/commands.ts, the keys of src/studio/ui/keymap.ts) each time it opens, so the card and the keys
+// can no longer drift apart; the key table of docs/studio.md is written from this card by
+// `node tools/studio/keys-doc.mjs <build> --write` and checked by `node tests/studio-ui.mjs <build> keyboard`.
+// Only what is not a command is written here: the mouse, and the keys a component keeps (the tree, the Ctrl+K list).
+// The switch on top turns single-character shortcuts off (command keys.single, WCAG 2.1.4).
+import { bind, commands, type CommandInfo } from "./ui/commands";
+import { isSingle, keyLabel, scopeLabel, singleKeys } from "./ui/keymap";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { dialog } from "./ui/dialog";
-const SECTIONS: [string, [string, string][]][] = [
+import { switchControl } from "./ui/toggle";
+
+/** The sections of the card, in this order; a group not named here comes after them. */
+const ORDER = ["Phát", "Dòng thời gian", "Ghi chú", "Sửa", "Điều hướng", "Âm thanh", "Sân", "Kiểm thử", "Phòng tập", "Trợ giúp"];
+/** What is not a command: the mouse and the keys a component keeps for itself. */
+const OTHER: [string, [string, string][]][] = [
   [
-    "Xem",
+    "Chuột",
     [
-      ["Kéo chuột", "Xoay quanh"],
+      ["Kéo trên khung hình", "Xoay quanh"],
       ["Cuộn", "Zoom"],
-      ["Space", "Dừng hoặc chạy tiếp (khi không có nút nào đang được chọn)"],
-      ["R", "Phát lại clip hoặc chiêu đang chọn"],
-      ["← →", "Lùi hoặc tới 1 frame của clip đang chọn (theo tốc độ gốc của clip, thường là 1/30 s)"],
-      ["[ ] hoặc , .", "Lùi hoặc tới 10 frame"],
-      ["Home End", "Frame đầu, frame cuối"],
-      ["Ctrl+← Ctrl+→", "Mốc trước, mốc sau của clip (bảng mốc ở tab Dòng thời gian)"],
-      ["PageUp PageDown", "Clip trước, clip sau"],
-      ["Danh mục bên trái", "Chọn nhân vật, boss, vũ khí (không còn phím số)"],
-      ["C", "Đổi bảng màu"],
-      ["M", "Tắt hoặc bật tiếng"],
+      ["Kéo mép bảng", "Đổi cỡ bảng; khi mép đang được chọn, phím mũi tên dịch 8 px (Shift: 32 px)"],
+      ["Kéo trên ảnh ghi chú", "Khoanh chỗ cần sửa"],
     ],
   ],
   [
-    "Diễn chiêu",
+    "Trong thành phần",
     [
-      ["Kỹ năng VFX", "Alt + 3, rồi bấm tên chiêu trong danh mục: hồi chiêu và năng lượng đã nạp sẵn"],
-      ["½ ¼ ⟲", "Trên dòng chiêu: phát chậm, lặp liên tục"],
-      ["Phòng tập", "Alt + 5, rồi nút Điều khiển trực tiếp: phím đánh và chuột cho trận đấu (E Q F Shift, R là chiêu cuối, WASD); ngoài Phòng tập các phím này không làm gì; Esc để trả lại"],
-      ["Tab Tham khảo", "Ở bảng Thuộc tính: nạp video gốc, chạy cùng frame với clip, đặt Cạnh hoặc Chồng lên hình"],
-      ["Tab Số đo", "Ở bảng dưới: thước theo chiều cao nhân vật, đo đoạn, độ phủ và thời lượng so với video"],
-    ],
-  ],
-  [
-    "Bố cục",
-    [
-      ["Alt + 1 … 5", "Không gian làm việc: Nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện VFX, Phòng tập"],
-      ["F6, Shift + F6", "Sang vùng kế, vùng trước"],
-      ["Ctrl + \\", "Ẩn hoặc hiện mọi bảng"],
-      ["Ctrl + K", "Bảng lệnh: gõ tên lệnh (không cần dấu), Enter để chạy"],
-      ["Nút liên kết", "Chép địa chỉ mở Studio đúng chỗ này: mục, clip, frame, sân, camera"],
-      ["Kéo mép bảng", "Đổi cỡ bảng; khi mép đang được chọn, phím mũi tên dịch 8 px"],
-    ],
-  ],
-  [
-    "Công cụ",
-    [
-      ["Charakuru", "Mục trong cây (chỉ ở npm run dev): xưởng avatar VRM trong Studio; sân khấu dừng phía sau"],
-      ["Nhân vật mới", "Tạo nhân vật trên kệ; nút nhờ việc copy lời nhờ cho agent trong thư mục kit"],
-    ],
-  ],
-  [
-    "Ghi chú cho tôi sửa",
-    [
-      ["N", "Dừng hình và mở ghi chú"],
-      ["Kéo trên ảnh", "Khoanh chỗ cần sửa"],
-      ["Ctrl + Enter", "Lưu ghi chú"],
-      ["OK / Chưa được", "Đóng hoặc mở lại ghi chú đã sửa"],
-    ],
-  ],
-  [
-    "Đóng",
-    [
-      ["Esc", "Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (Cảnh, Âm thanh); không còn gì thì về khung hình"],
-      ["↑ ↓ ← →", "Trong cây, danh sách và hàng tab: sang dòng khác"],
-      ["? hoặc H", "Mở hoặc đóng hướng dẫn này"],
+      ["Cây mục", "↑ ↓ sang dòng, → ← mở hoặc gập nhóm, gõ vài chữ đầu để nhảy tới, Enter hoặc Space để chọn"],
+      ["Hàng tab", "Mũi tên sang tab kế và mở luôn; Home, End về đầu, cuối"],
+      ["Bảng lệnh", "Gõ để lọc (không cần dấu), ↑ ↓ chọn, Enter chạy, Esc đóng"],
+      ["Phòng tập", "Phím đánh E Q F Shift, R là chiêu cuối, WASD: chỉ khi Phòng tập giữ điều khiển"],
     ],
   ],
 ];
 
+/** One row per command with keys; the numbered ones of a group (Alt+1 … Alt+7, 1 2 3) in one row. */
+function rowsOf(list: CommandInfo[]): [key: string, what: string, single: boolean][] {
+  const rows: [string, string, boolean][] = [];
+  const numbered = (c: CommandInfo) => c.keys.length === 1 && /^(Alt\+)?\d$/.test(c.keys[0]);
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    const run = [c];
+    while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
+    const where = scopeLabel(c.scope);
+    const tail = where && where !== "mọi chỗ trừ lúc gõ chữ" ? ` (${where})` : "";
+    if (run.length > 1) {
+      // "Workspace Nhân vật", "Workspace Hoạt ảnh" → "Workspace: Nhân vật, Hoạt ảnh".
+      const head = c.title.split(" ")[0];
+      const same = run.every((x) => x.title.startsWith(head + " "));
+      const names = run.map((x) => (same ? x.title.slice(head.length + 1) : x.title)).join(", ");
+      rows.push([`${keyLabel(run[0].keys[0])} … ${keyLabel(run.at(-1)!.keys[0])}`, (same ? `${head}: ${names}` : names) + tail, run.some((x) => isSingle(x.keys[0]))]);
+    } else rows.push([c.keys.map(keyLabel).join(" hoặc "), c.title + tail, c.keys.some(isSingle)]);
+  }
+  return rows;
+}
+
 export function studioGuide() {
   // Studio v2 L3b: a dialog of the kit (src/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
   // it, focus goes back to what had it. The content keeps the class `st-guide`.
-  const cols = h(
-    "div",
-    { class: "st-guide-cols" },
-    SECTIONS.map(([name, rows]) => h("section", null, h("h3", null, name), h("dl", null, rows.map(([key, what]) => [h("dt", null, key), h("dd", null, what)])))),
+  const sw = switchControl({ label: "Tắt phím tắt một ký tự", attrs: { data: { act: "single-keys" } } });
+  bind(sw.root, "keys.single");
+  const top = h(
+    "label",
+    { class: "st-guide-switch" },
+    sw.root,
+    h("span", null, "Tắt phím tắt một ký tự", h("small", null, "R, N, M, ?, 1 2 3…: khi tắt, chỉ còn phím có Ctrl, Alt, F6, Esc, mũi tên và bảng lệnh (Ctrl+K)")),
   );
-  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: cols, footer: button({ cmd: "guide.close" }, "Đóng") });
+  const cols = h("div", { class: "st-guide-cols" });
+  const section = (name: string, rows: [string, string, boolean?][], src: string) =>
+    h(
+      "section",
+      { data: { src } },
+      h("h3", null, name),
+      h("dl", null, rows.map(([key, what, single]) => [h("dt", { data: { single: single ? "1" : undefined } }, key), h("dd", null, what)])),
+    );
+  function draw() {
+    sw.set(!singleKeys());
+    const groups = new Map<string, CommandInfo[]>();
+    for (const c of commands.list()) if (c.keys.length) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
+    const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!), "keymap")), ...OTHER.map(([g, rows]) => section(g, rows, "other")));
+  }
+  const card = dialog({ title: "Hướng dẫn studio", className: "st-guide", body: [top, cols], footer: button({ cmd: "guide.close" }, "Đóng") });
   const close = () => card.close();
   commands.add({ id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: close });
   return {
     close,
-    toggle: () => (card.opened ? close() : card.open()),
+    toggle: () => {
+      if (card.opened) close();
+      else {
+        draw();
+        card.open();
+      }
+    },
     get shown() {
       return card.opened;
     },

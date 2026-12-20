@@ -26,8 +26,6 @@ export type PanelId = "browser" | "inspector" | "dock";
 /** A tab of the inspector or the dock: its name is its id; the workspaces that show it list it in their contract. */
 export interface ShellTab {
   id: string;
-  /** A measuring tool of the old Lab drawer: carries data-lab, as its button did. */
-  lab?: boolean;
 }
 
 const TOP = 40,
@@ -113,8 +111,7 @@ export function studioShell(o: {
       label: [icon(w.icon), h("span", { class: "sh-rail-label" }, w.label)],
       cmd: o.wsCmd,
       args: w.id,
-      // The old drawers' names on the two that took their place, for scripts that click [data-tab].
-      attrs: { title: `${w.label} (Alt+${i + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id, ...(w.id === "animation" ? { tab: "Hoạt ảnh" } : w.id === "vfx" ? { tab: "VFX" } : {}) } },
+      attrs: { title: `${w.label} (Alt+${i + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
     })),
     // The arrows of the row select as they move: the same command as a click.
     onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
@@ -158,7 +155,7 @@ export function studioShell(o: {
         panel: panes.get(x.id)!,
         cmd: o.tabCmd,
         args: `${kind}:${x.id}`,
-        attrs: { data: { ui: `${kind}:${x.id}`, ...(x.lab ? { lab: x.id } : {}) } },
+        attrs: { data: { ui: `${kind}:${x.id}` } },
       })),
       onChange(id) {
         picked[ws] = id;
@@ -174,6 +171,8 @@ export function studioShell(o: {
       pane: (id: string) => panes.get(id)!,
       tab: (id: string) => t.tab(id)!,
       has: (id: string) => panes.has(id),
+      /** Every tab of the row, in its order. */
+      ids: () => list.map((x) => x.id),
       /** The workspaces that show the tab, in the rail's order. */
       where: (id: string) => WORKSPACES.filter((w) => w[panel].includes(id)).map((w) => w.id),
       value: () => t.value(),

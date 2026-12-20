@@ -60,6 +60,9 @@
   --st-tick-cancel: #3ddc84;
   --st-tick-note: #ff4d6a;
   --st-tick-phase: #b48cff;
+  /* Foot-lock lanes (Studio v2 A3): left foot solid, right foot dashed; the shape tells them apart, not the colour alone. */
+  --st-foot-l: #6b9eff;
+  --st-foot-r: #ff9f43;
   /* Note states on the note cards. */
   --st-note-working: var(--chart-3);
   --st-note-fixed: var(--chart-2);

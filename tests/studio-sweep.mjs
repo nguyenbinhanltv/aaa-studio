@@ -1,12 +1,14 @@
-// Studio v3 S0: the sweep (STUDIO_PLAN_V3.md, round S0; findings and owners in docs/studio-v3-audit.md).
-// Opens every __studio.ui.list() target, chooses every item in the tree, runs every command of the Ctrl+K palette that
-// takes no argument and is safe, and records the start-up timeline. Logs page errors, console errors, HTTP >= 400,
-// commands that throw, and any step over 15 s; also where the old game shows (its HUD, its panel, its words).
+// Studio v3 S0: the sweep (STUDIO_PLAN_V3.md, round S0; findings and owners in docs/studio-v3-audit.md); blocking in
+// the gate since F1. Opens every __studio.ui.list() target and each floating layer in each workspace, chooses every
+// item in the tree, runs every safe command of the Ctrl+K palette (those without an argument, and since F1 each choice
+// of those with one), and records the start-up timeline. Logs page errors, console errors, HTTP >= 400, commands that
+// throw or still run after 25 s, a floating layer under something, a panel's canvas painting outside its panel, where
+// the old game shows (its HUD, its panel, its words) outside the Phòng tập, and any step over 15 s (recorded only).
 // Headless and muted. Writes nothing under src/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
 //          needs --shots), dev (the Vite dev server once: the Studio and Xưởng Charakuru, which runs only there)
-//   record (default): print and save the findings, exit 0 (the gate's mode until F1). strict: exit 1 on any error.
+//   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
 import fs from 'node:fs'
 import os from 'node:os'
@@ -49,7 +51,7 @@ const SKIP = [
 const LEGACY = ['VESPER', 'Synchronizing', 'Combat Test', 'Reset Fight', 'Tacet Construct', 'Lv. 90', 'Lv. 80', 'Qin Heart', 'Sword Cadence', 'Victory']
 
 const findings = [] // { kind, step, text, ms? }
-const report = { build: outDir, parts, started: new Date().toISOString(), timeline: {}, ui: [], items: [], commands: { ran: [], skipped: [], disabled: [] }, shots: [], dev: null, findings }
+const report = { build: outDir, parts, started: new Date().toISOString(), timeline: {}, ui: [], items: [], commands: { ran: [], skipped: [], disabled: [] }, shots: [], layers: [], dev: null, findings }
 const say = (...a) => console.log(...a)
 let step = 'start'
 let current = 'animation' // the workspace now: the old game may show in the Phòng tập ('arena')
@@ -84,13 +86,14 @@ const looks = (page) => page.evaluate((legacy) => {
   const seen = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0 }
   // The words in text that shows, with where each is (the nearest element with an id or a data-ui); spaces are
   // ignored ("V E S P E R"). Not in the Studio's own lists of content: the browser (the boss row Tacet Construct,
-  // a clip called Victory), the top bar's breadcrumb (the item open) and the Ctrl+K palette (its item rows).
+  // a clip called Victory), the top bar's breadcrumb (the item open), the Ctrl+K palette (its item rows) and the book
+  // of characters (Studio v3 W2, the inspector tab Sổ nhân vật, which names the bosses; as tests/no-game.mjs).
   const where = {}
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const el = n.parentElement
     const flat = n.textContent.replace(/\s+/g, '')
-    if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], [data-pane="Sổ nhân vật"], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     for (const w of legacy) if (flat.includes(w.replace(/\s+/g, '')) && !where[w]) {
       const at = el.closest('[id], [data-ui]')
       where[w] = at ? (at.id ? '#' + at.id : '[data-ui=' + at.dataset.ui + ']') : el.tagName.toLowerCase()
@@ -107,10 +110,52 @@ const looks = (page) => page.evaluate((legacy) => {
   }
 }, LEGACY)
 
-/** A finding when the old game's HUD or words show inside the Studio, outside the Phòng tập. */
+const POPS = ['panel:scene', 'panel:audio']
+/** Studio v3 F1: a floating layer (Cảnh, Âm thanh) opened now is on top where it shows: the element at its centre and at
+ *  its four inner corners is inside it (Âm thanh opened under Xưởng Charakuru's workshop). Closed again after. */
+async function layer(page, ws, t) {
+  step = `layer ${t} in ${ws}`
+  const r = await page.evaluate(async (t) => {
+    const el = document.querySelector(`#studio [data-ui="${t}"]`)
+    if (!el) return 'missing'
+    if (!el.checkVisibility()) await window.__studio.ui.toggle(t)
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)))
+    if (!el.checkVisibility()) return 'hidden' // folded away on purpose (the Phòng tập with the controls)
+    const b = el.getBoundingClientRect(), m = 6
+    const at = [[b.left + b.width / 2, b.top + b.height / 2], [b.left + m, b.top + m], [b.right - m, b.top + m], [b.left + m, b.bottom - m], [b.right - m, b.bottom - m]]
+    const under = at.map(([x, y]) => document.elementFromPoint(x, y)).filter((e) => !el.contains(e)).map((e) => (e ? (e.id ? '#' + e.id : e.className ? '.' + String(e.className).split(' ')[0] : e.tagName.toLowerCase()) : 'nothing'))
+    await window.__studio.ui.toggle(t)
+    return under.length ? 'covered by ' + [...new Set(under)].join(', ') : 'ok'
+  }, t).catch((e) => 'threw ' + e.message.split('\n')[0])
+  report.layers.push({ ws, id: t, result: r })
+  if (r.startsWith('covered')) note('covered', `${t} opened in ${ws} is not on top: ${r}`)
+  else if (r.startsWith('threw') || r === 'missing') note('threw', `${t} in ${ws}: ${r}`)
+}
+
+/** Studio v3 F1: a canvas of a panel (browser, inspector, dock, floating layer) that paints outside it. src/style.css
+ *  makes every canvas a full-window fixed layer for the game's; a panel's canvas without its own position sat at the
+ *  window's corner (the Kỹ năng tab's speed curve, over the top bar and the tree's find box). */
+const escaped = (page) => page.evaluate(() => {
+  const out = []
+  for (const c of document.querySelectorAll('#studio canvas')) {
+    const region = c.closest('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], .sh-pop')
+    if (!region || !c.checkVisibility()) continue
+    const r = c.getBoundingClientRect(), g = region.getBoundingClientRect()
+    const x = r.left + r.width / 2, y = r.top + r.height / 2
+    if (x >= g.left && x <= g.right && y >= g.top && y <= g.bottom) continue
+    if (document.elementFromPoint(x, y) !== c) continue // scrolled out of its panel and clipped: fine
+    out.push(`canvas.${String(c.className).split(' ')[0] || '?'} of ${region.dataset.ui} at ${[r.left, r.top, r.width, r.height].map(Math.round).join(',')}`)
+  }
+  return out
+})
+
+/** A finding when the old game's HUD or words show inside the Studio, outside the Phòng tập; or a panel's canvas
+ *  paints outside its panel. */
 async function oldGame(page, where) {
+  for (const e of await escaped(page).catch(() => [])) note('escaped', e + ' paints outside its panel')
   const l = await looks(page).catch(() => null)
-  if (!l || where === 'arena') return l
+  // The workspace the page is in, which a tab or a command may have changed (ws:arena is the Phòng tập).
+  if (!l || (l.ws ?? where) === 'arena') return l
   if (l.hud) note('visual', 'the fight HUD (#target, #roster, #player, #abilities, #bars) shows in the Studio')
   if (l.panel) note('visual', 'the old game panel (#panel) shows in the Studio')
   if (l.words.length) note('visual', 'old game words on the page: ' + l.words.map((w) => `${w} (in ${l.where[w]})`).join(', '))
@@ -189,6 +234,15 @@ try {
         report.ui.push({ id: t, ms: r.ms, error: r.error })
       }
       say(`ui: ${targets.length} targets`)
+      // Studio v3 F1: each floating layer opened in each workspace is on top (layer()).
+      const pops = POPS.filter((t) => targets.includes(t))
+      for (const ws of targets.filter((t) => t.startsWith('ws:'))) {
+        current = ws.slice(3)
+        await page.evaluate((ws) => window.__studio.ui.show(ws), ws)
+        await page.waitForTimeout(300)
+        for (const t of pops) await layer(page, ws, t)
+      }
+      say(`layers: ${report.layers.map((x) => `${x.ws.slice(3)} ${x.id.slice(6)} ${x.result}`).join('; ')}`)
     }
     if (parts.includes('items')) {
       await page.evaluate(() => window.__studio.ui.show('ws:animation')).catch(() => {})
@@ -207,27 +261,52 @@ try {
     await page.close()
   }
 
-  // 3. Every command the palette offers without an argument, workspace by workspace, on a fresh page.
+  // 3. Every command the palette offers, workspace by workspace, on a fresh page: those without an argument, and since
+  // Studio v3 F1 every choice of those that take one (one row per argument its owner offers).
   if (parts.includes('commands')) {
     const { page } = await open('/')
     const workspaces = (await page.evaluate(() => window.__studio.ui.list())).filter((t) => t.startsWith('ws:'))
     const all = await page.evaluate(() => window.__studio.commands.list().map((c) => c.id))
-    const done = new Set()
+    const canChoose = await page.evaluate(() => typeof window.__studio.palette.run === 'function')
+    const done = new Set() // rows run: a command's id, or "<id> · <choice label>"
+    const ran = new Set() // commands run at least once
     const offered = new Set()
+    report.commands.gone = []
     for (const ws of workspaces) {
       current = ws.slice(3)
       await page.evaluate((ws) => window.__studio.ui.show(ws), ws)
       await page.waitForTimeout(500)
       const rows = await page.evaluate(() => { window.__studio.palette.open(); const r = window.__studio.palette.find(''); window.__studio.palette.close(); return r })
       for (const row of rows) {
-        if (row.id.includes('#') || row.id.startsWith('recent:')) continue
-        offered.add(row.id)
-        if (row.disabled || done.has(row.id)) continue
-        const why = SKIP.find(([re]) => re.test(row.id))?.[1]
-        if (why) { if (!report.commands.skipped.some((s) => s.id === row.id)) report.commands.skipped.push({ id: row.id, why }); continue }
-        done.add(row.id)
-        const r = await timed(`command ${row.id} (in ${ws})`, () => page.evaluate((id) => window.__studio.commands.run(id), row.id))
-        report.commands.ran.push({ id: row.id, ws, ms: r.ms, error: r.error })
+        if (row.id.startsWith('recent:')) continue
+        // A choice row ("camera.shot#1": a command with one of the arguments its owner offers) runs once per command
+        // and label (Studio v3 F1); __studio.palette.run gives it its argument. Builds before F1 skip them.
+        const cmd = row.id.split('#')[0]
+        const key = row.id.includes('#') ? cmd + ' · ' + row.label : row.id
+        if (row.id.includes('#') && !canChoose) continue
+        offered.add(cmd)
+        if (row.disabled || done.has(key)) continue
+        const why = SKIP.find(([re]) => re.test(cmd))?.[1]
+        if (why) { if (!report.commands.skipped.some((s) => s.id === cmd)) report.commands.skipped.push({ id: cmd, why }); continue }
+        done.add(key)
+        ran.add(cmd)
+        // A choice is looked up again just before it runs: an earlier command may have changed the list (another
+        // item, other moves), and a row that is gone or locked now is passed over, not counted as an error.
+        let gone = false
+        const r = await timed(`command ${key} (in ${ws})`, async () => {
+          const out = await page.evaluate(async ({ id, label }) => {
+            const s = window.__studio
+            if (!id.includes('#')) return s.commands.run(id).then(() => null)
+            s.palette.open()
+            const now = s.palette.find('').find((x) => x.id === id)
+            s.palette.close()
+            if (!now || now.label !== label || now.disabled) return 'gone'
+            return s.palette.run(id).then(() => null)
+          }, { id: row.id, label: row.label })
+          gone = out === 'gone'
+        })
+        if (gone) { report.commands.gone.push({ id: key, ws }); continue }
+        report.commands.ran.push({ id: key, ws, ms: r.ms, error: r.error })
         await page.waitForTimeout(150)
         await oldGame(page, current)
         // Put back what a command may leave in front: the palette, a dialog; then back to this workspace.
@@ -238,8 +317,10 @@ try {
         }, ws).catch(() => {})
       }
     }
-    report.commands.disabled = all.filter((id) => !done.has(id) && !report.commands.skipped.some((s) => s.id === id))
-    say(`commands: ${all.length} registered, ${done.size} run, ${report.commands.skipped.length} skipped, ${report.commands.disabled.length} never offered without an argument or never enabled`)
+    report.commands.disabled = all.filter((id) => !ran.has(id) && !report.commands.skipped.some((s) => s.id === id))
+    const choices = report.commands.ran.filter((c) => c.id.includes(' · ')).length
+    say(`commands: ${all.length} registered, ${ran.size} run (${report.commands.ran.length} rows, ${choices} of them choices; ${report.commands.gone.length} choices gone by their turn), ${report.commands.skipped.length} skipped, ${report.commands.disabled.length} never offered or never enabled`)
+    for (const id of report.commands.disabled) say(`  not run ${id}`)
     for (const s of report.commands.skipped) say(`  skipped ${s.id}: ${s.why}`)
     await page.close()
   }
@@ -291,6 +372,7 @@ try {
       const row = page.locator('#studio [data-ui="ws:charakuru"]')
       d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
       if (!(await row.count())) note('missing', 'no Xưởng Charakuru workspace on the rail on the dev server')
+      else if (!status?.ready) d.workshop = 'skipped: no Charakuru kit on this machine (CHARAKURU_DIR or studio.local.json)'
       else {
         const r = await timed('dev workshop', async () => {
           await row.click({ timeout: 10000 })
@@ -306,6 +388,17 @@ try {
           text: (document.querySelector('#studio .st-vrm')?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 300),
         }))
         if (shotDir) await page.screenshot({ path: path.join(shotDir, 'dev-charakuru-1366x768.png') })
+        // The floating layers over the workshop itself, which only the dev server has. The kit's first run asks for an
+        // agent in a modal dialog over everything (the data folder is a fresh temp one): answer it first, as
+        // tests/studio-charakuru.mjs does, so the layers are checked against the workshop, not the modal.
+        const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
+        if (await onb.count()) {
+          await onb.getByRole('radio', { name: /^Codex/ }).click()
+          await onb.locator('.st-vrm-ask').click()
+          await onb.waitFor({ state: 'detached', timeout: 10000 })
+        }
+        for (const t of POPS) await layer(page, 'ws:charakuru (dev workshop)', t)
+        d.layers = report.layers.filter((x) => x.ws.includes('dev workshop')).map((x) => `${x.id} ${x.result}`)
       }
     } catch (e) {
       note('dev', 'dev server pass stopped: ' + (e instanceof Error ? e.message : String(e)).split('\n')[0])
@@ -330,8 +423,11 @@ report.finished = new Date().toISOString()
 fs.mkdirSync(path.dirname(outFile), { recursive: true })
 fs.writeFileSync(outFile, JSON.stringify(report, null, 1) + '\n')
 const count = (k) => findings.filter((f) => f.kind === k).length
-const ERRORS = ['pageerror', 'console', 'http', 'hang', 'slow', 'threw', 'dialog', 'download', 'missing', 'dev', 'sweep']
-say(`findings: ${findings.length} (` + [...ERRORS, 'visual'].map((k) => `${k} ${count(k)}`).join(', ') + ')')
+// What fails strict mode (Studio v3 F1). The old game's HUD or words outside the Phòng tập ("visual", audit rows 1-8,
+// all closed) fail too, so they cannot come back. A step over 15 s ("slow": the cold load of `/` takes 12-19 s on a
+// busy machine) is recorded; one still running after 25 s is a hang and fails.
+const ERRORS = ['pageerror', 'console', 'http', 'hang', 'threw', 'dialog', 'download', 'missing', 'covered', 'escaped', 'visual', 'dev', 'sweep']
+say(`findings: ${findings.length} (` + [...ERRORS, 'slow'].map((k) => `${k} ${count(k)}`).join(', ') + ')')
 // The same finding at many steps is printed once, with how many steps had it.
 const seen = new Map()
 for (const f of findings) { const k = f.kind + ' ' + f.text; const s = seen.get(k); if (s) s.n++; else seen.set(k, { f, n: 1 }) }
@@ -339,4 +435,4 @@ for (const { f, n } of seen.values()) say(`  [${f.kind}] ${f.step}: ${f.text}${n
 say(`report: ${outFile}`)
 const errors = findings.filter((f) => ERRORS.includes(f.kind)).length
 if (strict && errors) { say(`studio-sweep: ${errors} errors (strict)`); process.exit(1) }
-say(strict ? 'studio-sweep: OK' : `studio-sweep: recorded (${errors} errors, ${count('visual')} visual; record mode does not fail)`)
+say(strict ? `studio-sweep: OK (${count('slow')} slow steps recorded)` : `studio-sweep: recorded (${errors} errors, ${count('slow')} slow; record mode does not fail)`)

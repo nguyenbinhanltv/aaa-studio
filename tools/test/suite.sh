@@ -63,6 +63,8 @@ q node tests/studio-ui.mjs "$DIST" fields # Studio v2 L6: inspector controls, th
 q node tests/studio-ui.mjs "$DIST" state # Studio v2 L7: state round trips, links, baselines, the Phòng tập, Ctrl+K
 q node tests/studio-ui.mjs "$DIST" viewport # Studio v2 L9: the canvas is the viewport cell, one resize a frame, ultra-wide
 q node tests/studio-ui.mjs "$DIST" workspaces # Studio v3 W1: the seven workspaces, their contracts, Alt+1..7, old links
+q node tests/studio-ui.mjs "$DIST" a11y # Studio v3 F2: axe on 11 states, 0 serious or critical, no old English words
+q node tests/studio-ui.mjs "$DIST" keyboard # Studio v3 F2: the main tasks by keyboard only, the key count, docs key table
 qx node tests/studio-vfx.mjs "$DIST" # Studio v2 V1: effect sources
 q node tests/studio-sfx.mjs "$DIST" # Studio v3 W5: the Thư viện SFX: every sound listed, measured twice the same, lazy, silent, nothing written
 q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, its thumbnails, "Đặt vào cảnh", effect cost
@@ -77,5 +79,5 @@ q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bo
 q node tests/studio-workshops.mjs "$DIST" skill # Studio v2 A4: layers, uProgress held, seed, speed curve, preset files
 qx node tests/studio-workshops.mjs "$DIST" qa # Studio v2 A5: hit-stop and shake, the Perf HUD, GPU memory, P, frame runs, the QA bundle
 q node tools/studio/warm-audit.mjs
-q node tests/studio-sweep.mjs "$DIST" record --out "work/logs/$1-sweep.json" # Studio v3 S0: every target, item, command; records, blocks from F1
+q node tests/studio-sweep.mjs "$DIST" strict boot ui items commands dev --out "work/logs/$1-sweep.json" # Studio v3 S0, blocking since F1: every target, layer, item, command and choice, the dev server
 finish

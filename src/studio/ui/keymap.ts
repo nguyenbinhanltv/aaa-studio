@@ -11,6 +11,9 @@
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
 // Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M and C); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
 // (src/studio/studio.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
+// Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
+// ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
+// vesper_studio_keys_v1; the guide (src/studio/guide.ts) and the key table of docs/studio.md are made from this table.
 import { commands, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
@@ -26,6 +29,43 @@ function matches(spec: string, e: KeyboardEvent) {
   // A symbol as typed: Shift is part of it ("?" is Shift+/ on most layouts).
   if (base.length === 1 && !/[A-Za-z0-9]/.test(base) && e.key === base) return true;
   return named(e) === base && e.shiftKey === parts.includes("Shift");
+}
+
+// ---- Single-character shortcuts (Studio v3 F2) ----
+const KEYS_KEY = "vesper_studio_keys_v1";
+let single = true;
+try {
+  single = (JSON.parse(localStorage.getItem(KEYS_KEY) ?? "{}") as { single?: unknown }).single !== false;
+} catch {
+  // Unreadable: on.
+}
+/** A key written as one character with no Ctrl or Alt: "R", "?", "1", "[". */
+export const isSingle = (spec: string) => {
+  const parts = spec.split("+");
+  return parts.at(-1)!.length === 1 && !parts.includes("Ctrl") && !parts.includes("Alt");
+};
+/** Whether single-character shortcuts run now. */
+export const singleKeys = () => single;
+
+const SHOWN: Record<string, string> = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc" };
+/** A key as the guide and docs/studio.md write it: "Ctrl+→", "Esc", "Shift+F6". */
+export const keyLabel = (spec: string) =>
+  spec
+    .split("+")
+    .map((p) => SHOWN[p] ?? p)
+    .join("+");
+/** Where a key works, in words, for a command's scopes (src/studio/ui/commands.ts). */
+export function scopeLabel(s: readonly Scope[]) {
+  if (s.length === 1 && s[0] === "captured") return "khi Phòng tập giữ điều khiển";
+  const parts: string[] = [];
+  if (s.includes("global")) parts.push(s.includes("text") ? "mọi chỗ, cả lúc gõ chữ" : "mọi chỗ trừ lúc gõ chữ");
+  else {
+    if (s.includes("viewport")) parts.push("trên khung hình và thanh phát");
+    if (s.includes("list")) parts.push("trong cây, danh sách, hàng tab");
+    if (s.includes("text")) parts.push("cả lúc gõ chữ");
+  }
+  if (s.includes("captured") && s.length > 1) parts.push("cả trong Phòng tập");
+  return parts.join("; ");
 }
 
 const TEXT = /^(text|search|number|email|url|password|tel)$/;
@@ -61,6 +101,8 @@ export function keymap(opts: {
     if (a.closest(opts.lists)) return "list";
     return "control";
   };
+  /** The key matches and may run: a single-character one only while those are on. */
+  const hit = (spec: string, e: KeyboardEvent) => (single || !isSingle(spec)) && matches(spec, e);
   const fits = (s: Scope[], here: Scope | "control") =>
     here === "captured" || here === "text" ? s.includes(here) : s.includes("global") || (here !== "control" && s.includes(here));
 
@@ -78,7 +120,7 @@ export function keymap(opts: {
       if (e.target instanceof Element && e.target.closest(".ui-portal")) {
         if (!open || e.key === "Escape") return;
         for (const c of commands.all()) {
-          if (!c.dialog || !c.keys?.some((k) => matches(k, e)) || !fits(commands.scopes(c), here)) continue;
+          if (!c.dialog || !c.keys?.some((k) => hit(k, e)) || !fits(commands.scopes(c), here)) continue;
           if (c.enabled && !c.enabled()) continue;
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -88,7 +130,7 @@ export function keymap(opts: {
         return;
       }
       for (const c of commands.all()) {
-        if (!c.keys?.some((k) => matches(k, e)) || !fits(commands.scopes(c), here) || (open && !c.dialog)) continue;
+        if (!c.keys?.some((k) => hit(k, e)) || !fits(commands.scopes(c), here) || (open && !c.dialog)) continue;
         if (c.enabled && !c.enabled()) continue;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -111,6 +153,16 @@ export function keymap(opts: {
     rows[(at + by + rows.length) % rows.length]?.focus();
   };
   commands.add(
+    {
+      id: "keys.single",
+      title: "Bật hoặc tắt phím tắt một ký tự",
+      group: "Trợ giúp",
+      run(on) {
+        single = typeof on === "boolean" ? on : !single;
+        localStorage.setItem(KEYS_KEY, JSON.stringify({ single }));
+        return single;
+      },
+    },
     { id: "list.next", title: "Dòng kế trong danh sách", group: "Điều hướng", keys: ["ArrowDown", "ArrowRight"], scope: "list", repeat: true, run: () => move(1) },
     { id: "list.prev", title: "Dòng trước trong danh sách", group: "Điều hướng", keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
   );
