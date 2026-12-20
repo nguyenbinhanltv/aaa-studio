@@ -13,6 +13,7 @@ import { lightning, water, pathFor } from "../../../tools/hiyuki-twin/elements.m
 import { elements } from "./elements";
 import { fitGrip } from "../hiyuki-katana/fit";
 import { fitJade } from "./grip";
+import { bindFlashes } from "../hiyuki-katana/flash";
 import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
 
 const FPS = 60;
@@ -117,6 +118,8 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
     .sub(new T.Vector3().fromArray(data.arc[finish - 1][1]));
   const flowers = new T.Group();
   const release = petals(flowers);
+  bindFlashes(fx.root);
+  bindFlashes(flowers);
   let current = fx;
   if (create === moon) {
     for (const version of [2, 3]) {
@@ -136,6 +139,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
       if (!variants.has(version)) {
         const variant = moon(data.arc.map(pair => pair.map(xyz => new T.Vector3().fromArray(xyz))), version);
         variant.root.name = name + "_fx";
+        bindFlashes(variant.root);
         variants.set(version, variant);
       }
       current = variants.get(version)!;
