@@ -23,11 +23,13 @@ What moving the Studio from `WebGLRenderer` (WebGL2) to three 0.180's `WebGPURen
 
 ## 2. Inventory commands
 
-Run from the project root. `git grep -c` counts matching lines per file; the comment is the output on `56820f0`.
+Run from the project root. `git grep -c` counts matching lines per file; the comment is the output on `56820f0`, and the
+grep lines read that commit, so they still give it after Studio v2 V9 emptied the skill's library folder from HEAD (the
+folder is found by the Bàn phối lab it held).
 
 ```sh
-L=.agents/skills/aaa-combat-vfx/assets/library; V=$L/00gamedevs
-c(){ git grep -cE "$1" -- "${@:2}" | awk -F: '{s+=$NF; n++} END{printf "%d lines / %d files\n", s, n}'; }
+R=56820f0; L=$(git ls-tree -r --name-only $R | grep '/prism-lab\.mjs$' | xargs dirname); V=$L/00gamedevs
+c(){ git grep -cE "$1" $R -- "${@:2}" | awk -F: '{s+=$NF; n++} END{printf "%d lines / %d files\n", s, n}'; }
 c 'new [A-Za-z_.]*ShaderMaterial\(' src           # 63 lines / 29 files
 c 'new [A-Za-z_.]*ShaderMaterial\(' $L ":!$V"    # 175 lines / 31 files
 c 'new [A-Za-z_.]*ShaderMaterial\(' $V           # 801 lines / 98 files
@@ -58,7 +60,7 @@ sed -n '/fragmentShader: `uniform sampler2D tDiffuse/,/gl_FragColor=vec4(c,1.);}
 grep -c "#include" src/studio/rig.ts              # 8
 grep -rl onBeforeCompile node_modules/three/src/renderers/common node_modules/three/src/materials/nodes node_modules/three/src/nodes | wc -l   # 0
 node -p "require('./node_modules/three/package.json').version"   # 0.180.0
-node -p "const m=require('./.agents/skills/aaa-combat-vfx/assets/library/00gamedevs/manifest.json'); m.three+' '+m.assets.length"   # 0.187.0 98
+git show $R:$V/manifest.json | node -p "const m=JSON.parse(require('fs').readFileSync(0,'utf8')); m.three+' '+m.assets.length"   # 0.187.0 98
 wc -c node_modules/three/build/three.core.min.js node_modules/three/build/three.module.min.js node_modules/three/build/three.webgpu.min.js   # 381124, 338908, 579780
 powershell -NoProfile -c "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion"   # 159.0.8154.59
 ```

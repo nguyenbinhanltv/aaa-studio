@@ -28,6 +28,6 @@ The priorities describe study order. Use the cheapest option that preserves the 
 - [P2 · 31–40](cinematic.md) — shafts, fog, raymarching, domains, fracture, disintegration, history, fluid simulation, grading and compositing.
 
 - [Library](library.md), [six combat families](arts.md), [Eclipse](eclipse.md), [00GameDevs atlas](atlas.md). Check each export's license and manifest before reuse.
-- [Shader and object studies](material-studies.md) for 00GameDevs materials, isolated shader comparisons, native Three.js equivalents, weapon pivots, creature events and environment props. Inspect assumptions and test the isolated math before adapting a technique.
+- [Shader and object studies](material-studies.md) (room Mẫu vật liệu in the Studio's Thư viện VFX) for 00GameDevs materials, isolated shader comparisons, native Three.js equivalents, weapon pivots, creature events and environment props. Inspect assumptions and test the isolated math before adapting a technique.
 - [Brush](brush.md) for arcs and impacts, [Tempest](tempest.md) for lightning and telegraphs, [Bloom](bloom.md) for deformation and auras, [Moon](moon.md) for VAT, ghosts and ribbons.
 - [Wyrm](wyrm.md) for drawing, summons and compositing, [Trinity](trinity.md) for painted masks and variants, [Koi](koi.md) for flow, contact and pooling.
