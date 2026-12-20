@@ -78,7 +78,7 @@ try {
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
   assert(first.item === 'qing' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
-  assert.deepEqual(page.ready, { item: 'qing', set: { fox: true } }, '__studio.ready on ?item=qing&boss=fox')
+  assert.deepEqual(page.ready, { item: 'qing', set: { fox: true, fight: true } }, '__studio.ready on ?item=qing&boss=fox')
   const withFox = page.ready.set.fox
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
@@ -378,20 +378,19 @@ try {
   assert(Math.abs(turned.cam.yaw - yaw) > 1 && turned.cam.zoom < 1, 'drag or wheel: ' + JSON.stringify(turned.cam))
   assert.equal(await page.evaluate(() => window.__studio.now().name), 'Idle_Graceful', 'a drag attacks')
 
-  // C leaves her on her own palette (the three palettes were the other hero's); a floating layer moves nobody (Studio v2 L4: only the docked panels size the viewport);
-  // the old arena (Studio v2 A1: its button in the arena row) comes and goes.
-  const names = new Set()
-  for (let i = 0; i < 4; i++) { names.add(await page.textContent('#theme span')); await key('c') }
-  assert.deepEqual([...names], ['Aero'], 'palettes: ' + [...names])
+  // No "Bảng màu" (Studio v3 W7: since R0 she kept her own palette whatever it picked); a floating layer moves nobody
+  // (Studio v2 L4: only the docked panels size the viewport); the old arena (Studio v2 A1: its button in the arena row,
+  // the Phòng tập's browser since W7) comes and goes.
+  assert(!(await page.$('#theme')), 'the Bảng màu button is still there')
   const mid = (await framed()).mid
   await tab('Cảnh'); await wait(700)
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
-  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English in Cảnh')
+  assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English or the fight in Cảnh')
   // Studio v3 N1: the arena row is the Phòng tập's; elsewhere Bloom, Độ nét, Giảm chớp and the stage's Sáng / Tối.
   assert(!(await seen(page, '#studio .st-backdrop')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
   await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena')); await wait(300)
-  await page.evaluate(() => window.__studio.ui.show('panel:scene')); await wait(300)
+  await page.evaluate(() => window.__studio.ui.show('panel:browser')); await wait(300)
   await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
   assert(await seen(page, '#abilities'), 'no fight HUD in the old arena'); await shot(page, 'arena')
   assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')

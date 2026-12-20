@@ -8,6 +8,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneLens } from "./core/sceneLens";
 import { theme } from "./theme";
 import { fixedFrame, viewSize } from "./core/view-size";
+import { byId } from "./core/dom";
 export const DISTORTION_LAYER = 7;
 export function renderer() {
   const canvas = document.querySelector("canvas")!;
@@ -141,8 +142,8 @@ export function renderer() {
   }
   resize();
   let preset=0;
-  const qualityButton=document.getElementById("mapQuality");
-  const glowButton=document.getElementById("mapBloom");
+  const qualityButton=byId("mapQuality");
+  const glowButton=byId("mapBloom");
   if(qualityButton)qualityButton.onclick=()=>{
     preset=(preset+1)%3;
     qualityButton.textContent=["Auto","Full","75%"][preset];

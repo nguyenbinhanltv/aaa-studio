@@ -4,18 +4,15 @@
 // Items are told apart by kind, from their id, so an item that goes (Rin, her weapon, the cutscenes: round R0) needs
 // no change here. Old names of a workspace still open it (workspaceOf), for links, notes and scripts.
 import type { IconName } from "./ui/icons";
-import { h } from "./ui/dom";
-import { button } from "./ui/button";
 import { fold } from "./ui/command";
-import { CHARAKURU_ROW } from "./charakuru";
 
 export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx" | "library" | "arena";
 /** What a row of the item tree is. `tool` is a workshop's row (Charakuru, dev server only), `skill` the dev-only
  *  "Skill của tôi" videos, `local` a model opened from this machine. */
 export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill" | "tool";
 /** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
- *  list, the move list, the VFX rooms, and the panels of the two workspaces still to come. */
-export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx";
+ *  list, the move list, the VFX rooms, the workshop's panel (W3), the sound list (W5) and the Phòng tập's controls (W7). */
+export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx" | "practice";
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
@@ -36,14 +33,20 @@ export interface Workspace {
 export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
   { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
-  // The workshop (W3) moves here from its tree row; on the dev server the row stays, in this workspace only.
-  { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: CHARAKURU_ROW ? ["tree", "charakuru"] : ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: ["tool"] },
+  // Studio v3 W3: the workshop itself (src/studio/charakuru.ts), over the viewport, the inspector and the dock; no tree.
+  { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
+  // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
+  // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
   { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
   { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
+  // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
+  // the test sources and the reference cards.
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["tree"], inspector: ["Ghi chú", "Kiểm thử"], dock: ["Hiệu năng"], stage: "light", items: ["character", "boss"] },
+  // Studio v3 W7: Qingxiao against an opponent; the browser is the practice controls (src/studio/arenas/practice-panel.ts:
+  // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
 ];
 
 /** Other names a workspace answers to: the ?practice flag's, the VRM workshop's. (The old drawer "VFX" is the id.) */
@@ -69,18 +72,4 @@ export function kindOf(id: string, boss: boolean): ItemKind {
   if (prefix === "skill") return "skill";
   if (prefix === "t") return "tool";
   return boss ? "boss" : "character";
-}
-
-/** The browser panel of a workspace still to come (Xưởng Charakuru, W3): what it will hold, and what can be used
- *  meanwhile. (The Thư viện SFX's panel came in W5: src/studio/sfx/panel.ts.) */
-export function comingPanel(_id: "charakuru") {
-  const p = (text: string) => h("p", null, text);
-  const parts: (Node | string)[] = [
-    h("strong", null, "Xưởng Charakuru"),
-    p("Sắp có ở đây: trang chủ của xưởng với kệ thẻ và các nhân vật VRM; các bước của xưởng ở bảng Thuộc tính, nhật ký công việc ở bảng dưới, khung 3D trên sân chung."),
-    ...(CHARAKURU_ROW
-      ? [p("Trong lúc chờ, xưởng VRM hiện có vẫn mở được."), button({ variant: "bare", cmd: "charakuru.open" }, "Mở xưởng VRM")]
-      : [p("Xưởng chỉ chạy trên máy dev. Mở Studio bằng lệnh:"), h("code", null, "npm run dev")]),
-  ];
-  return h("section", { class: "sh-panel sh-empty st-coming", data: { pane: "Xưởng Charakuru" } }, ...parts);
 }

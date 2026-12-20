@@ -35,7 +35,7 @@ Press **Phòng tập** in the Cảnh drawer, or open `?practice`. The keyboard, 
 | Hold left click | Same as F, when F is ready |
 | T / X | Practice attacks on or off / reset the fight |
 
-Outside the Phòng tập these keys do nothing; the Studio's own keys work instead (Space plays, R replays, 1 2 3 switch arenas, M mutes, C changes the palette).
+Outside the Phòng tập these keys do nothing; the Studio's own keys work instead (Space plays, R replays, 1 2 3 switch arenas in the Phòng tập, M mutes).
 
 | | Qingxiao |
 |---|---|

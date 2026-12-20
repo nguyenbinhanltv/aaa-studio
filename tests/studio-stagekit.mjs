@@ -243,7 +243,7 @@ try {
     r.inkOutside = (await stageNow(page)).arena
     check(r.inkOutside === 'neutral-grid', 'a test backdrop was chosen outside the Phòng tập')
     await ws('arena')
-    r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:scene').then(() => !!document.querySelector('#studio .st-backdrop')?.checkVisibility()) })
+    r.rowInPractice = await page.evaluate(() => { const s = window.__studio.ui; return s.show('panel:browser').then(() => !!document.querySelector('#studio [data-part="practice"] .st-backdrop')?.checkVisibility()) })
     await page.evaluate(() => window.__studio.commands.run('arena.ink'))
     await page.waitForTimeout(400)
     r.inkInside = (await stageNow(page)).arena

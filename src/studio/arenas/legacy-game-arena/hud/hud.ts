@@ -1,7 +1,8 @@
 // Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, cooldowns, the target's mark and the
 // lock) and src/roster.ts (Qingxiao's gauges; its fighter cards went with the quick swap on 2026-12-20, R0). Loading
 // the module touches nothing on the page: hud() builds the ability row with the Studio kit's h() when the fight calls
-// it, and returns the two calls the fight's frame makes, draw() and roster().
+// it, and returns the two calls the fight's frame makes, draw() and roster(). Studio v3 B3: the elements it fills are
+// page.ts's, found through `$` (src/core/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
 import { playSlot } from "../../../../sound";
 import { $, note } from "../../../../core/dom";
@@ -9,6 +10,8 @@ import { cooldowns, type Key } from "../../../../fightstate";
 import type { team } from "../../../../team";
 import { h } from "../../../ui/dom";
 import { viewSize } from "../../../../core/view-size";
+// hud.css before roster.css, which overrides a few of its rules (page.ts imports hud.css too).
+import "./hud.css";
 import "../../../../roster.css";
 
 const svg = (path: string) =>

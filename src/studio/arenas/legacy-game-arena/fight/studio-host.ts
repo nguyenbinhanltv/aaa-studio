@@ -9,6 +9,7 @@ import type { LightRig } from "../../../../core/lights";
 import type { ItemSlot, SlotId } from "../../../../core/items";
 import type { Action, FightState } from "../../../../fightstate";
 import type { foxBoss } from "../../../../foxboss";
+import type { Fight } from "./runtime";
 import type { stringblade } from "../../../../stringblade";
 import type { team } from "../../../../team";
 import type { Key } from "../../../../fightstate";
@@ -36,8 +37,9 @@ export function studioHost(ctx: {
   rewind: Cast["rewind"];
   jadeRig: Awaited<ReturnType<typeof stringblade>>;
   party: ReturnType<typeof team>;
-  /** Studio v2 G9c: Suhsin's item slot (src/core/items.ts), read each time, as she may load later. */
-  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>> };
+  /** Studio v2 G9c: Suhsin's item slot (src/core/items.ts), read each time, as she may load later. Studio v3 B2: the
+   *  fight's slot, the same way (fight/frame.ts). */
+  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; fight: ItemSlot<Fight> };
   fx: { clear(): void };
   vfx: { clear(): void };
   kit: { clear(): void };
@@ -95,10 +97,14 @@ export function studioHost(ctx: {
             get fox() {
               return slots.fox.loaded;
             },
+            // Studio v3 B2: the fight (fight/runtime.ts), once its chunk passed the warm gate.
+            get fight() {
+              return slots.fight.loaded;
+            },
           },
           // Studio v2 G9c: load an item's slot in the page through the warm gate (src/core/items.ts, src/core/warm.ts).
           async load(id: SlotId, progress?: (done: number, total: number) => void) {
-            if (id === "fox") await slots.fox.load(progress);
+            await slots[id].load(progress);
           },
           // Studio v2 G9d: give back an item loaded in the page (src/core/items.ts dispose()): what it wrote down and
           // what is left of that; null when the slot holds nothing loaded in the page.

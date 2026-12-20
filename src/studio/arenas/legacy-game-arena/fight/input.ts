@@ -58,7 +58,6 @@ export function fightInput(c: InputCtx): FightInput {
       e.preventDefault();
       party.input("Space", false, move, false, S.locked);
     }
-    if (e.code === "KeyC") $("theme").click();
     if (e.code === "KeyM") $("mute").click();
   };
   const onKeyUp = (e: KeyboardEvent) => In.keys.delete(e.code);

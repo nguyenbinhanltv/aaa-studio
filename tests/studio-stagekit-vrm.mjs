@@ -71,7 +71,9 @@ try {
   })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
-  await page.evaluate(() => window.__studio.ui.show('ws:charakuru'))
+  // The main scene in Nhân vật: since W3 the Xưởng Charakuru workspace is the workshop itself, so it no longer shows the
+  // scene (corners are scaled to the cell, so another workspace's cell measures the same places).
+  await page.evaluate(() => window.__studio.ui.show('ws:character'))
   await page.waitForTimeout(800)
 
   // The main scene in the workspace's viewport cell, in both modes.
@@ -85,7 +87,7 @@ try {
   report.main = { cell, ...main }
 
   // The workshop's home screen.
-  await page.click('[role=treeitem][data-item="t:charakuru"]')
+  await page.click('#studio [data-ui="ws:charakuru"]') // W3: the workspace on the rail is the workshop
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
   const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
   await onb.waitFor({ timeout: 20000 })

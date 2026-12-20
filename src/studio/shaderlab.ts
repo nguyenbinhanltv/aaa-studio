@@ -60,7 +60,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       for (const m of Array.isArray(mats) ? mats : [mats]) {
         const sm = m as T.ShaderMaterial;
         if (!sm.isShaderMaterial || !Object.keys(sm.uniforms ?? {}).length) continue;
-        const vis = shown.has(o) && o.layers.mask !== 0;
+        // Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (Qingxiao's sword swarm at rest).
+        const vis = shown.has(o) && o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
         if (!vis && !hidden) continue;
         const e = seen.get(sm);
         if (e) {
@@ -314,11 +315,15 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
     const was = pick.value;
     pick.replaceChildren(...entries.map((e) => new Option(`${e.visible ? "● " : "○ "}${e.key} (${e.objects})`, e.key)));
     pick.disabled = !entries.length;
-    if (entries.some((e) => e.key === was)) pick.value = was;
+    // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
+    const kept = entries.find((e) => e.key === was);
+    if (kept && (kept.visible || !entries.some((e) => e.visible))) pick.value = was;
     else {
-      // Open on the first one an effect's life can be scrubbed on.
-      const scrub = entries.find((e) => "uProgress" in e.material.uniforms);
-      if (scrub) pick.value = scrub.key;
+      // Open on the first one an effect's life can be scrubbed on, among those that show (Studio v3 W6: a pooled
+      // material of a fighter not on stage is not the item's own); else the first that shows.
+      const scrub = (on: boolean) => entries.find((e) => e.visible === on && "uProgress" in e.material.uniforms);
+      const first = scrub(true) ?? entries.find((e) => e.visible) ?? scrub(false);
+      if (first) pick.value = first.key;
     }
     drawUniforms();
     presets.replaceChildren();
