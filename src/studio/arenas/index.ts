@@ -3,10 +3,12 @@
 // the Studio mounts and compiled once (renderer.compileAsync, into the target the game draws to) before the first switch,
 // so switching arenas links no shader program. They share the game's environment probe, baked from the Torii sanctuary
 // (src/world.ts): reflections on the grid carry Torii's colours, which keeps the baseline pictures comparable.
+// Studio v3 N1: arena 1 is the shared stage (src/studio/stagekit/), where every item opens; the ink-wash stage and the
+// old arena are test backdrops the Phòng tập picks (src/studio/studio.ts).
 import * as T from "three";
 import "./index.css";
 import type { LightRig } from "../../core/lights";
-import { neutralGrid } from "./neutral-grid";
+import { stageKit } from "../stagekit";
 import { inkWashStage } from "./ink-wash-stage";
 import { legacyGameArena } from "./legacy-game-arena";
 
@@ -30,7 +32,7 @@ export interface Arena {
 const FADE_MS = 160;
 
 export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) {
-  const neutral = neutralGrid(scene),
+  const neutral = stageKit(scene),
     ink = inkWashStage(scene),
     legacy = legacyGameArena(scene, objects);
   const list: Arena[] = [neutral, ink, legacy];
@@ -62,7 +64,9 @@ export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) 
   const drawn = () => new Promise<void>((resolve) => seen.push(resolve));
 
   function show() {
-    if (current !== legacy) current.root.visible = floorOn;
+    // The shared stage keeps its floor under a prop (it stands on the turntable); the ink-wash stage hides its own.
+    if (current === neutral) neutral.root.visible = true;
+    else if (current !== legacy) current.root.visible = floorOn;
   }
   function set(id: ArenaId) {
     const next = list.find((a) => a.id === id);
@@ -116,18 +120,20 @@ export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) 
 
   return {
     list,
+    /** The shared stage (src/studio/stagekit/). */
+    kit: neutral,
     get current() {
       return current;
     },
     set,
-    /** The grid's ground; the other arenas keep theirs. */
+    /** The shared stage's mode (Sáng "light", Tối "dark"); the other arenas keep theirs. */
     ground(g: "light" | "dark") {
-      neutral.setGround(g);
+      neutral.setMode(g);
     },
     get groundOf() {
-      return neutral.ground as "light" | "dark";
+      return neutral.mode;
     },
-    /** The arena's own objects off (a weapon is on the stand) or on. */
+    /** The ink-wash stage's own objects off (a weapon is on the stand) or on; the shared stage keeps its floor. */
     floor(on: boolean) {
       floorOn = on;
       show();

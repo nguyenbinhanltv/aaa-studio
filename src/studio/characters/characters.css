@@ -1,6 +1,86 @@
 /* Studio v2 A2: the Sổ nhân vật tab (src/studio/characters/panel.ts) and the rig's gaze handle (src/studio/rig.ts). */
-#studio .ch-entry {
-  grid-template-columns: auto 1fr;
+/* Studio v3 W2 (audit 15): one label and one value a row. The label column is as wide as its longest label and never
+   breaks it; the value takes the rest and breaks only inside long bone names. (.lab-now's four columns squeezed the
+   labels to one word a line.) */
+#studio .lab-now.ch-entry {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: baseline;
+}
+#studio .ch-entry dt {
+  white-space: nowrap;
+}
+#studio .ch-entry dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#studio .ch-numbers dd {
+  font-variant-numeric: tabular-nums;
+}
+#studio .ch-entry dd .chips {
+  display: inline-flex;
+  margin: 0;
+}
+/* The asset table: the item's name keeps room for its words; the numbers scroll beside it when the panel is narrow. */
+#studio .ch-table td:first-child {
+  min-width: 14ch;
+}
+/* Studio v3 W2: "Trong sổ", the items of the book by group. */
+#studio .ch-group {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: baseline;
+  margin: 4px 0;
+}
+#studio .ch-group-name {
+  min-width: 11ch;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  white-space: nowrap;
+}
+#studio .ch-group .chips {
+  margin: 0;
+}
+/* Studio v3 W2: the Vật liệu tab (src/studio/characters/materials.ts). */
+#studio .ch-material {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+#studio .ch-material-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+#studio .ch-material-head strong {
+  overflow-wrap: anywhere;
+}
+#studio .ch-material small {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+#studio .ch-slots {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 1px 10px;
+  margin: 2px 0 0;
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+#studio .ch-slots dt {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+#studio .ch-slots dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 #studio .ch-files,
 #studio .ch-hint {

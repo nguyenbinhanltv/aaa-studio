@@ -305,11 +305,18 @@ try {
   await choose('qing')
 
   // The tree chooses the fighter, from a weapon or a boss too (Studio v2 L1: 1 and 2 no longer do; tests/practice.mjs
-  // checks that 1 2 3 leave the item alone).
+  // checks that 1 2 3 leave the item alone). Studio v3 W4: the tree is Nhân vật's; Hoạt ảnh has its one-row picker.
+  await tab('ws:character')
   for (const [from, to] of [['suhsin', 'qing'], ['w:jian', 'qing']]) {
     await choose(from); await page.click(`.st-item[data-item="${to}"]`); await wait(500)
     const s = await state()
     assert.deepEqual([s.item, await page.getAttribute('.st-item.on', 'data-item')], [to, to], `the tree, ${to} from ${from}`)
+  }
+  await tab('ws:animation')
+  for (const [from, to] of [['suhsin', 'qing'], ['w:jian', 'qing']]) {
+    await choose(from); await page.selectOption('#studio .st-picker select', to); await wait(500)
+    const s = await state()
+    assert.deepEqual([s.item, await page.$eval('#studio .st-picker select', (e) => e.value)], [to, to], `the picker, ${to} from ${from}`)
   }
 
   // Notes: write on a frame, come back to it, the answer, OK.
@@ -381,6 +388,10 @@ try {
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English in Cảnh')
+  // Studio v3 N1: the arena row is the Phòng tập's; elsewhere Bloom, Độ nét, Giảm chớp and the stage's Sáng / Tối.
+  assert(!(await seen(page, '#studio .st-backdrop')) && (await seen(page, '#studio [data-ground="dark"]')), 'the arena row shows outside the Phòng tập, or no Sáng / Tối')
+  await page.evaluate(() => window.__studio.commands.run('ws.show', 'arena')); await wait(300)
+  await page.evaluate(() => window.__studio.ui.show('panel:scene')); await wait(300)
   await page.click('[data-arena="legacy-game-arena"]'); await wait(700)
   assert(await seen(page, '#abilities'), 'no fight HUD in the old arena'); await shot(page, 'arena')
   assert.equal((await state()).backdrop, 'arena', 'the old arena is not "arena" in __studio.state()')
@@ -399,7 +410,8 @@ try {
     await show(p, 'panel:browser'); await p.waitForTimeout(150)
     const fit = await p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect()
-      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('.st-tree')
+      // Studio v3 W4: Hoạt ảnh (where the Studio opens) has the one-row picker in place of the tree.
+      const row = box('#studio [data-ui="transport"]'), cell = box('#studio [data-ui="viewport"]'), br = box('#studio [data-ui="browser"]'), t = box('#studio .st-picker')
       const parts = [...document.querySelectorAll('#studio [data-ui="transport"] button, #studio [data-ui="transport"] input, #studio .st-tl-time')].filter((n) => n.checkVisibility() && !n.closest('.sh-pop')).map((n) => n.getBoundingClientRect())
       return { under: Math.abs(row.left - cell.left) < 1 && Math.abs(row.right - cell.right) < 1 && Math.abs(row.top - cell.bottom) < 1 && row.bottom <= innerHeight,
         tree: t.width > 100 && t.left >= br.left && t.right <= br.right && t.top >= br.top && t.bottom <= br.bottom,

@@ -6,6 +6,7 @@ import { commands, type CommandInfo } from "./ui/commands";
 import { cancelTask, taskInfo } from "./ui/tasks";
 import { history } from "./ui/history";
 import type { StudioState } from "./state";
+import type { Workspace } from "./workspaces";
 
 /** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:Ghi chú"),
  *  `dock:<dock tab>` ("dock:Hiệu năng"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
@@ -21,6 +22,8 @@ export interface StudioUi {
   list(): string[];
   /** The part of the window no panel covers, where the subject stands. */
   viewport(): DOMRect;
+  /** Studio v3 W1: the workspace now and its contract: browser parts, tabs, stage mode, the kinds its tree lists. */
+  workspace(): Workspace;
 }
 export interface StudioApi {
   version: "2.0.0";

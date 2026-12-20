@@ -2,7 +2,15 @@
 // stage area through a LabHost, draws with its own renderer (viewport.ts) and hands its effects to the player as
 // sources. Until the docked shell (L4) has a [data-ui="viewport"] region, the room covers the stage area the Studio
 // keeps free of panels, and rooms open only through window.__studio.vfx (open, close, rooms).
-import type * as T from "three";
+//
+// Studio v3 N2: a room stands on the shared stage (src/studio/stagekit/, STUDIO_PLAN_V3.md 2.3). It builds no backdrop,
+// floor or fog of its own and sets no background: it asks ctx.stage.dress() for the stage (the cyclorama, the floor
+// disc and its grid), and the host takes the stage away with the room. Every room offers the stage's two modes, Sáng
+// and Tối; rooms open in Tối, where glows read. The stage's parts are unlit, so a room's own lights light only its
+// content. For the comparison with the sealed labs (tests/vfx-rooms-frozen.mjs) a test turns `frozen` on: the room
+// is then dressed in its lab's own backdrop (./frozen.ts) instead, so its content can be compared pixel for pixel.
+import * as T from "three";
+import { ownStage, stageKit, modeLabel, type StageMode } from "../stagekit";
 import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { PadInfo } from "./paintpad";
@@ -49,6 +57,33 @@ export function settle(scene: T.Object3D, pose: () => void) {
   });
 }
 
+/** The sealed labs with a backdrop of their own outside the effect library (./frozen.ts). */
+export type LabId = "arts" | "bloom" | "brush" | "koi" | "moon" | "tempest" | "trinity";
+/** What ctx.stage.dress() put in a scene. The host takes it away when the room closes. */
+export interface Dressing {
+  /** Show or hide the floor and its grid (Huyết Hoa's "Lưới sàn" layer). */
+  floor(on: boolean): void;
+  /** Lục thức's lab tinted its background with the spell's colour; the shared stage keeps its own. */
+  tint(color: T.ColorRepresentation, amount: number): void;
+  /** Tam Ấn's lab let its background be picked; only its frozen backdrop takes it (the test's own colour). */
+  background?(color: string): void;
+  /** Hold one mode whatever the room's "Sân" says (a reference effect drawn in ink for paper); null follows it again. */
+  hold?(m: StageMode | null): void;
+  dispose(): void;
+}
+/** The shared stage, as a room asks for it. */
+export interface RoomStage {
+  /** The comparison with the sealed labs is on: dress() gives the lab's own backdrop. */
+  readonly frozen: boolean;
+  /** Dress `scene`: the stage's backdrop, and its floor with the grid at `ground` (m, the room's ground; 0 by default),
+   *  none with `floorless` (a sample with a floor of its own). `lab` names the sealed lab whose backdrop the
+   *  comparison draws instead; a room calls this where its lab built that backdrop, so the comparison makes its
+   *  objects in the lab's order (three.js breaks ties in its draw order by the order objects were made). `look` draws
+   *  the stage with the main view's grade, vignette and ACES (stagekit's ownStage, Studio v3 N3), so it reads as in the
+   *  main scene in a room drawn without them; `floorless` does not apply to it. */
+  dress(scene: T.Scene, o?: { ground?: number; floorless?: boolean; lab?: LabId; look?: boolean }): Dressing;
+}
+
 /** What a room gets from the Studio while it is mounted. */
 export interface LabCtx {
   /** The room's own controls go here (the inspector of the shell to come). */
@@ -85,6 +120,8 @@ export interface LabCtx {
   swap(old: EffectSource | null, next: EffectSource): Promise<void>;
   /** The state to open in (a note's), or undefined. */
   initial: unknown;
+  /** The shared stage the room stands on (N2). */
+  stage: RoomStage;
 }
 export interface LabHost {
   readonly id: string;
@@ -120,8 +157,41 @@ export interface ShellHost {
   refresh(): void;
 }
 
+/** The stage's cyclorama in a room: a full-frame quad at the far plane, drawn first, under everything of the room's
+ *  (as Bàn phối's horizon and Long Ấn's landscape are). The texture is sRGB; the output chunk encodes for the canvas
+ *  and leaves a render target linear, as three.js does with a background. */
+function cyclorama() {
+  const quad = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      name: "stage-cyclorama",
+      uniforms: { map: { value: null as T.Texture | null } },
+      vertexShader: "varying vec2 vUv;\nvoid main(){vUv=uv;gl_Position=vec4(position.xy,1.,1.);}",
+      fragmentShader: "uniform sampler2D map;\nvarying vec2 vUv;\nvoid main(){\ngl_FragColor=texture2D(map,vUv);\n#include <colorspace_fragment>\n}",
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  quad.name = "stage:cyclorama";
+  quad.frustumCulled = false;
+  quad.renderOrder = -1000;
+  return quad;
+}
+
+/** The stage's mode in the rooms, kept for the next room and the next visit. */
+const MODE_KEY = "vesper_room_stage_v1";
+let roomMode: StageMode = (() => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+})();
+
 export function labShell(host: ShellHost) {
-  let open: { room: LabHost; view: RoomView; stage: HTMLElement | null; panel: HTMLElement; rate: number; unwatch: () => void; follow: number } | null = null;
+  let open: { room: LabHost; view: RoomView; stage: HTMLElement | null; panel: HTMLElement; rate: number; unwatch: () => void; follow: number; dressings: Set<Dressing> } | null = null;
+  /** The comparison with the sealed labs (tests only): rooms opened while it is on wear their lab's backdrop. */
+  let frozen = false;
   let busy: Promise<unknown> = Promise.resolve();
   // What the last room's renderer still held after the room and the viewport's passes were disposed (a leak check).
   let left: { room: string; geometries: number; textures: number } | null = null;
@@ -158,6 +228,78 @@ export function labShell(host: ShellHost) {
       throw e;
     }
     const room = make();
+    const lab = frozen ? await import("./frozen") : null;
+    const dressings = new Set<Dressing>();
+    /** Each stage dressed, by the mode it follows. */
+    const kits = new Set<(m: StageMode) => void>();
+    const stageOf: RoomStage = {
+      frozen: !!lab,
+      dress(scene, o = {}) {
+        let d: Dressing;
+        if (lab) d = lab.labBackdrop(o.lab, scene);
+        else if (o.look) {
+          const own = ownStage(scene);
+          own.ground(o.ground ?? 0);
+          scene.fog = null;
+          let held: StageMode | null = null;
+          const follow = (m: StageMode) => own.setMode(held ?? m);
+          follow(roomMode);
+          kits.add(follow);
+          d = {
+            floor: (on) => own.floor(on),
+            tint() {},
+            hold(m) {
+              held = m;
+              follow(roomMode);
+            },
+            dispose() {
+              if (kits.delete(follow)) own.dispose();
+            },
+          };
+        } else {
+          // The kit's parts, not its arena entry (enter() hands the main scene's environment around): the floor at the
+          // room's ground, and the cyclorama as a quad of the room's own. As scene.background a texture would leave
+          // three.js's background plane on the room's renderer after the room (the leak check of left()). A sample
+          // with no floor gets the mode's middle colour as a plain background, which leaves nothing.
+          const kit = stageKit(scene);
+          kit.place(o.ground ? new T.Vector3(0, o.ground, 0) : null);
+          // Under the room's content: the floor, its grid and its shadow before anything transparent of the room.
+          kit.root.traverse((m) => (m.renderOrder -= 100));
+          kit.root.visible = !o.floorless;
+          scene.fog = null;
+          const sweep = o.floorless ? null : cyclorama();
+          if (sweep) scene.add(sweep);
+          const follow = (m: StageMode) => {
+            kit.setMode(m);
+            if (sweep) sweep.material.uniforms.map.value = kit.backdrops[m];
+            else scene.background = new T.Color(kit.palette.backdrop[m].mid);
+          };
+          follow(roomMode);
+          kits.add(follow);
+          d = {
+            floor(on) {
+              kit.root.visible = on && !o.floorless;
+            },
+            tint() {},
+            dispose() {
+              if (!kits.delete(follow)) return;
+              sweep?.removeFromParent();
+              sweep?.geometry.dispose();
+              sweep?.material.dispose();
+              if (!sweep) scene.background = null;
+              kit.dispose();
+            },
+          };
+        }
+        const own = d.dispose;
+        d.dispose = () => {
+          if (!dressings.delete(d)) return;
+          own();
+        };
+        dressings.add(d);
+        return d;
+      },
+    };
     const panel = h("div", { class: "chips vx-roompanel" });
     panel.dataset.room = id;
     if (id !== "vendor") panel.append(button({ variant: "bare", cmd: "vfx.cast.close" }, "Đóng phòng"));
@@ -283,7 +425,32 @@ export function labShell(host: ShellHost) {
         await host.activate(next);
       },
       initial: state,
+      stage: stageOf,
     });
+    // The stage's two modes, for every room on the stage (not in the comparison, where the lab's backdrop is drawn).
+    if (!lab) {
+      const modes: StageMode[] = ["dark", "light"];
+      const set = (m: string) => {
+        roomMode = m === "light" ? "light" : "dark";
+        try {
+          localStorage.setItem(MODE_KEY, roomMode);
+        } catch {
+          /* private mode: the choice lasts the visit */
+        }
+        for (const follow of kits) follow(roomMode);
+        view.draw();
+      };
+      roomValues.set("room.stage", (to) => {
+        if (!modes.includes(to as StageMode)) return;
+        choice.select.value = String(to);
+        set(String(to));
+      });
+      roomCommand("room.stage", "Sân chung: Sáng hay Tối");
+      const choice = select({ options: modes.map((m) => ({ value: m, label: modeLabel(m) })), value: roomMode, size: "sm", label: "Sân", onChange: (to) => void commands.run("room.stage", to) });
+      choice.select.dataset.cmd = "room.stage";
+      const row = h("label", { class: "vx-row", title: "Sân chung: Sáng hay Tối" }, h("span", null, "Sân"), choice.root);
+      panel.insertBefore(row, panel.children[1] ?? null);
+    }
     const unwatch = host.watch(view.meter);
     // The free stage area moves with the panels: follow it.
     const follow = () => {
@@ -291,7 +458,7 @@ export function labShell(host: ShellHost) {
       if (stage) place(stage);
       open.follow = requestAnimationFrame(follow);
     };
-    open = { room, view, stage, panel, rate, unwatch, follow: 0 };
+    open = { room, view, stage, panel, rate, unwatch, follow: 0, dressings };
     follow();
     for (const s of room.sources()) host.add(s);
     const first = room.sources()[0];
@@ -306,6 +473,7 @@ export function labShell(host: ShellHost) {
     for (const s of o.room.sources()) host.remove(s);
     o.unwatch();
     o.room.unmount();
+    for (const d of [...o.dressings]) d.dispose();
     roomRuns.clear();
     roomValues.clear();
     left = { room: o.room.id, ...o.view.dispose() };
@@ -333,5 +501,16 @@ export function labShell(host: ShellHost) {
     left: () => left,
     /** What is on the open room's paint pad, if it has one. */
     pad: () => open?.room.pad?.() ?? null,
+    /** The comparison with the sealed labs (tests): rooms opened from now on wear their lab's backdrop, or the stage. */
+    frozen(on: boolean) {
+      frozen = on;
+    },
+    /** The frozen Tam Ấn backdrop's colour (its lab's "Nền"), then a new frame. */
+    labBackground(color: string) {
+      for (const d of open?.dressings ?? []) d.background?.(color);
+      open?.view.draw();
+    },
+    /** The stage's mode in the rooms. */
+    mode: () => roomMode,
   };
 }

@@ -111,8 +111,11 @@ export function prismRoom(): LabHost {
         gray: saved0?.gray === true,
       };
 
-      // ---- prism-lab.mjs's stage: the horizon and seven casters on one mask texture.
+      // ---- prism-lab.mjs's stage: the horizon and seven casters on one mask texture, on the shared stage (Studio v3
+      // N2). The horizon is the lab's sky that the effect's "world" layer turns: on the stage it shows only while that
+      // layer acts, and always in the comparison with the sealed lab.
       const scene = new T.Scene();
+      ctx.stage.dress(scene);
       // One canvas per shape: the mask texture reads the one of the recipe's shape. The pad keeps each one's original.
       // Each shape drawn once, then copied: a GPU's canvas 2D does not rasterize the same paths to the same pixels twice,
       // and a theme's mask must be the pad's "Đặt lại" original pixel for pixel. One canvas per shape is painted on.
@@ -146,6 +149,7 @@ export function prismRoom(): LabHost {
         camera.lookAt(0, 1.68, 0);
         camera.updateProjectionMatrix();
         sky.seek(t, p, aspect, now.layers[5]);
+        sky.visible = ctx.stage.frozen || (sky.material as T.ShaderMaterial).uniforms.world.value > 0;
         active = 0;
         units.forEach((o, i) => {
           o.group.visible = i < count;

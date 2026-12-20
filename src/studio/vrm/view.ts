@@ -7,6 +7,7 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 import { L, onLang } from "./lang";
+import { ownStage } from "../stagekit";
 
 /** A rectangle of the canvas in CSS pixels, from its top left. */
 export interface Rect {
@@ -74,9 +75,10 @@ export interface VrmView {
   readonly camera: T.PerspectiveCamera | T.OrthographicCamera;
   /** The perspective camera, whatever is shown. */
   readonly persp: T.PerspectiveCamera;
-  /** The floor under the figure (hidden on the home stand). */
+  /** The workshop's marks on the floor under the figure, its axis lines and soft shadow (hidden on the home stand);
+   *  the shared stage's floor stays. */
   readonly ground: T.Object3D;
-  /** Light or dark stage, as the kit's theme. */
+  /** The shared stage's Tối or Sáng, as the kit's theme is dark or light. */
   setTheme(dark: boolean): void;
   /** A small PNG (data URL) of one object, from the front, on a clear background: the kit's card snapshot. */
   snapshot(obj: T.Object3D, w?: number, h?: number): string;
@@ -90,6 +92,8 @@ export const lens = (c: T.PerspectiveCamera) => {
   c.filmGauge = 36;
   c.setFocalLength(FOCAL);
 };
+/** The home stand's pedestal reaches 7 cm under the ground (home.ts): there the stage's floor goes under it. */
+const PEDESTAL = 0.07;
 
 export function vrmView(host: HTMLElement): VrmView {
   const canvas = document.createElement("canvas");
@@ -99,7 +103,9 @@ export function vrmView(host: HTMLElement): VrmView {
   gl.setPixelRatio(Math.min(devicePixelRatio, 2));
   gl.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
-  scene.background = new T.Color(0x1a1b1e);
+  // Studio v3 N3: the main scene's backdrop and floor (src/studio/stagekit/look.ts), for this renderer of its own.
+  const stage = ownStage(scene);
+  stage.setMode("dark");
   // The kit's stage.mjs: a 100 mm lens on every view; an axis of the gizmo turns the view orthographic until you orbit.
   const persp = new T.PerspectiveCamera(26, 1, 0.05, 40);
   lens(persp);
@@ -125,7 +131,8 @@ export function vrmView(host: HTMLElement): VrmView {
   const key = new T.DirectionalLight(0xffffff, 1.4);
   key.position.set(1.2, 2.2, 1.6);
   scene.add(key);
-  // The floor: a grid, the X (red) and Z (green) axis lines and a soft shadow, hidden together on the home stand.
+  // On the stage's floor and its grid: the X (red) and Z (green) axis lines and a soft shadow, hidden together on the
+  // home stand.
   const floor = new T.Group();
   scene.add(floor);
   const axisLine = (a: T.Vector3, b: T.Vector3, c: number) => {
@@ -150,18 +157,6 @@ export function vrmView(host: HTMLElement): VrmView {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.003;
   floor.add(shadow);
-  let grid: T.GridHelper | null = null;
-  function setGrid() {
-    if (grid) {
-      floor.remove(grid);
-      grid.dispose();
-    }
-    grid = new T.GridHelper(4, 16, dark ? 0x3d4046 : 0xbfc3c9, dark ? 0x2c2e32 : 0xd5d8dc);
-    (grid.material as T.Material).transparent = true;
-    (grid.material as T.Material).opacity = 0.85;
-    floor.add(grid);
-  }
-  setGrid();
 
   // The axis gizmo (Blender's colours, Z up) and the show-all button, at the top right of the main slot.
   const gz = document.createElement("div");
@@ -236,6 +231,7 @@ export function vrmView(host: HTMLElement): VrmView {
     mixer?.update(dt);
     tick?.(dt);
     vrm?.update(dt);
+    stage.ground(floor.visible ? 0 : -PEDESTAL);
     if (!lay) {
       gl.setScissorTest(false);
       gl.setViewport(0, 0, W, H);
@@ -585,11 +581,9 @@ export function vrmView(host: HTMLElement): VrmView {
     ground: floor,
     snapshot,
     setTheme(d: boolean) {
-      scene.background = new T.Color(d ? 0x222427 : 0xe5e7ea);
+      stage.setMode(d ? "dark" : "light");
       gl.setClearColor(d ? 0x0d0e10 : 0xeceef1);
-      if (d === dark) return;
       dark = d;
-      setGrid();
     },
     flyTo,
     toPersp,
@@ -656,9 +650,11 @@ export function vrmView(host: HTMLElement): VrmView {
     picture() {
       const bg = scene.background;
       scene.background = new T.Color(0xffffff);
+      stage.root.visible = false;
       gl.setScissorTest(false);
       gl.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
       gl.render(scene, camera);
+      stage.root.visible = true;
       scene.background = bg;
       return new Promise((done) => canvas.toBlob(done, "image/png"));
     },
@@ -712,7 +708,7 @@ export function vrmView(host: HTMLElement): VrmView {
       layoutFn = null;
       clearModel();
       controls.dispose();
-      grid?.dispose();
+      stage.dispose();
       shadowTex.dispose();
       shadow.geometry.dispose();
       (shadow.material as T.Material).dispose();

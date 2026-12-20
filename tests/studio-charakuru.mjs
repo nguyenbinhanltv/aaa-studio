@@ -82,6 +82,9 @@ try {
 
   const page = await browser.newPage()
   page.on('pageerror', (e) => errors.push(String(e)))
+  // The dev page fetches more than the 250 resource entries Chrome keeps by default, and the full buffer would hide
+  // the workshop chunk the checks below look for.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(10000))
   await page.goto(base + 'studio', { waitUntil: 'commit', timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 240000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
@@ -94,6 +97,8 @@ try {
   // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
   const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
+  // Studio v3 W1: the row lives in the Xưởng Charakuru workspace (Alt+2), the only one whose tree lists it.
+  await page.evaluate(() => window.__studio.ui.show('ws:charakuru'))
   const row = page.locator('[role=treeitem][data-item="t:charakuru"]')
   assert.equal(await row.count(), 1, 'no Charakuru row in the tree')
   await row.click()

@@ -1,0 +1,242 @@
+// Studio v3 W5: the Thư viện SFX workspace (src/studio/sfx/), on a build served by vite preview (headless, muted,
+// port 14283). The bars of STUDIO_PLAN_V3.md round W5:
+//   list     every procedural slot but Rin's (category "rin"), every extra sound, every region of the Foley bank and
+//            every HIYUKI cue is a row (the truth is read from the source modules, bundled in memory by esbuild)
+//   uses     each row of src/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
+//   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
+//            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
+//   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows Qingxiao and Boss cáo
+//   measure  one slot measured twice gives the same numbers (waveform, spectrum, loudness), also a cue and a take of a
+//            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the dock draws them
+//   mute     with #mute on, "Nghe" plays nothing and the inspector says why; with it off it plays (Chrome --mute-audio)
+//   disk     `git status` is the same after the run, and the page sent no request other than GET
+//   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const USAGE = 'node tests/studio-sfx.mjs <buildDir> [baseBuildDir]'
+const outDir = buildDir(USAGE, true)
+const baseDir = process.argv[3]
+const say = (...a) => console.log('[studio-sfx]', ...a)
+const report = {}
+const gitStatus = () => execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
+const statusBefore = gitStatus()
+
+// ---- truth, from the sources ----
+// The three source modules bundled by esbuild into memory and imported from a data: URL (vite's SSR loader timed
+// out on a busy machine).
+let expected, liveKeys
+{
+  const { build } = await import('esbuild')
+  const out = await build({
+    stdin: {
+      contents: [
+        "export { COMBAT_AUDIO_SLOTS } from './src/audio/combatAudioSlots.ts'",
+        "export { EXTRAS } from './src/audio/sfxSynth.ts'",
+        "export { CUES } from './src/studio/hiyuki-katana/sfx-cues.ts'",
+      ].join('\n'),
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    write: false,
+    logLevel: 'error',
+  })
+  const { COMBAT_AUDIO_SLOTS, EXTRAS, CUES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
+  const regions = JSON.parse(readFileSync('src/audio/foley-index.json', 'utf8'))
+  const slots = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category !== 'rin').map((s) => s.id)
+  const rin = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category === 'rin').length
+  expected = [...slots.map((k) => 'slot:' + k), ...EXTRAS.map((k) => 'extra:' + k), ...Object.keys(regions).map((k) => 'foley:' + k), ...CUES.map((c) => 'cue:' + c.id)]
+  liveKeys = new Set([...slots, ...EXTRAS])
+  report.truth = { slots: slots.length, rinSkipped: rin, extras: EXTRAS.length, foley: Object.keys(regions).length, cues: CUES.length, total: expected.length }
+  say('sources:', JSON.stringify(report.truth))
+}
+
+// ---- uses (Node) ----
+{
+  const text = readFileSync('src/studio/sfx/uses.ts', 'utf8')
+  const rows = [...text.matchAll(/^\s*\["([\w-]+)", (?:\w+|"[^"]*"), "[^"]*", "([^"]+)"\],$/gm)].map((m) => [m[1], m[2]])
+  assert(rows.length >= 20, 'uses.ts: only ' + rows.length + ' rows read')
+  let checked = 0
+  for (const [sound, file] of rows) {
+    if (!liveKeys.has(sound)) continue // a sound that went (Rin's, R0) is never shown
+    assert(existsSync(file), `uses.ts names ${file} for ${sound}: no such file`)
+    const src = readFileSync(file, 'utf8')
+    assert(src.includes(`'${sound}'`) || src.includes(`"${sound}"`), `uses.ts: ${file} does not play ${sound}`)
+    checked++
+  }
+  report.uses = { rows: rows.length, checked }
+  say('uses:', checked, 'of', rows.length, 'rows checked against their files')
+}
+
+// The workspace's chunk: the build file that registers sfx.pick.
+const assets = readdirSync(join(outDir, 'assets'))
+const chunk = assets.filter((f) => f.endsWith('.js') && readFileSync(join(outDir, 'assets', f), 'utf8').includes('"sfx.pick"'))
+assert.equal(chunk.length, 1, 'the chunk that registers sfx.pick: ' + chunk.join(', '))
+say('chunk:', chunk[0])
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14283, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+const methods = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
+  const asked = []
+  page.on('request', (r) => {
+    asked.push(new URL(r.url()).pathname)
+    if (r.method() !== 'GET') methods.push(r.method() + ' ' + r.url())
+  })
+  await page.goto(base)
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForTimeout(800)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+
+  // ---- lazy ----
+  const first = [...new Set(asked)]
+  assert(!first.some((p) => p.endsWith('/' + chunk[0])), 'the SFX chunk was asked for before the workspace opened')
+  if (baseDir) {
+    const gz = (dir, p) => {
+      const stem = p.replace(/^\/assets\//, '').replace(/-[\w-]{8}\.(js|css)$/, '')
+      const f = readdirSync(join(dir, 'assets')).find((x) => x.replace(/-[\w-]{8}\.(js|css)$/, '') === stem && x.endsWith(p.slice(p.lastIndexOf('.'))))
+      return f ? gzipSync(readFileSync(join(dir, 'assets', f))).length : 0
+    }
+    const code = first.filter((p) => /^\/assets\/.+\.(js|css)$/.test(p))
+    const mine = code.reduce((a, p) => a + gz(outDir, p), 0)
+    const theirs = code.reduce((a, p) => a + gz(baseDir, p), 0)
+    report.firstLoad = { files: code.length, gzip: mine, base: theirs, delta: mine - theirs }
+    say('first load:', code.length, 'JS and CSS files,', mine, 'B gzip; base', theirs, 'B; delta', mine - theirs, 'B')
+    assert(Math.abs(mine - theirs) <= 1024, `first-load JS and CSS grew by ${mine - theirs} B gzip`)
+  }
+  await v(() => window.__studio.ui.show('panel:dock'))
+  await v(() => window.__studio.ui.show('panel:inspector'))
+  await v(() => window.__studio.ui.show('ws:sfx'))
+  await page.waitForSelector('#studio .sfx-row', { timeout: 30000 })
+  await page.waitForTimeout(300)
+  assert(asked.some((p) => p.endsWith('/' + chunk[0])), 'opening the workspace did not ask for its chunk')
+
+  // ---- list ----
+  const ids = await v(() => [...new Set([...document.querySelectorAll('#studio .sfx-row')].map((b) => b.dataset.sfx))])
+  const missing = expected.filter((id) => !ids.includes(id)),
+    extra = ids.filter((id) => !expected.includes(id))
+  assert.deepEqual([missing, extra], [[], []], `rows missing ${missing.join(', ')}; rows not in the sources ${extra.join(', ')}`)
+  assert(!ids.some((id) => /^slot:sfx_(rin_|eclipse_)/.test(id)), 'a Rin slot is listed')
+  assert(await v(() => [...document.querySelectorAll('#studio .sfx-row')].every((b) => b.dataset.cmd === 'sfx.pick')), 'a row runs no command')
+  report.rows = ids.length
+  say('list:', ids.length, 'sounds, all of the sources')
+
+  // ---- search and groups ----
+  const search = page.locator('#studio .sfx-search')
+  await search.fill('trung nhe')
+  await page.waitForTimeout(100)
+  const found = await v(() => [...document.querySelectorAll('#studio .sfx-row')].map((b) => b.dataset.sfx))
+  assert(found.includes('slot:sfx_hit_light') && found.length < ids.length, 'search "trung nhe": ' + found.join(', '))
+  await search.fill('')
+  await page.selectOption('#studio .sfx-groupby select', 'who')
+  await page.waitForTimeout(100)
+  const groups = await v(() => [...document.querySelectorAll('#studio .sfx-group-title')].map((t) => t.textContent))
+  assert(groups.some((g) => g.startsWith('Qingxiao')) && groups.some((g) => g.startsWith('Boss cáo')), 'groups by who: ' + groups.join(' | '))
+  await page.selectOption('#studio .sfx-groupby select', 'source')
+  report.search = { found: found.length, groupsByWho: groups }
+  say('search: "trung nhe" leaves', found.length, '; by who:', groups.length, 'groups')
+
+  // ---- measure ----
+  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
+  await page.waitForFunction(() => /Đo: /.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
+  const inspector = await v(() => document.querySelector('#studio .sfx-inspector').innerText)
+  assert(/Trúng đòn nặng/.test(inspector) && /src\/combat\.ts/.test(inspector), 'the inspector does not show the moves of sfx_hit_heavy')
+  assert(/punch\d|Đấm/.test(inspector), 'the inspector does not show the Foley regions sfx_hit_heavy mixes in')
+  const t0 = Date.now()
+  const a = await run('sfx.measure', { id: 'slot:sfx_hit_heavy', variant: 0 })
+  const took = Date.now() - t0
+  const b = await run('sfx.measure', { id: 'slot:sfx_hit_heavy', variant: 0 })
+  assert.deepEqual(b, a, 'sfx_hit_heavy measured twice gives different numbers')
+  for (const k of ['peakDb', 'rmsDb', 'loudest100Db', 'lufs', 'momentaryMax', 'centroidHz', 'rolloffHz']) assert(Number.isFinite(a[k]), `${k} is ${a[k]}`)
+  assert(a.peakDb <= 0.5 && a.seconds > 0.05 && a.spectrum.length === 64 && a.wave.max.length === 480, 'implausible numbers: ' + JSON.stringify({ ...a, wave: undefined, spectrum: undefined }))
+  assert(a.spectrum.some((x) => x === 0), 'the spectrum has no band at 0 dB')
+  const take = await run('sfx.measure', { id: 'slot:sfx_hit_heavy', variant: 2 })
+  assert.notDeepEqual(take.wave, a.wave, 'take 3 of sfx_hit_heavy is take 1')
+  const cue1 = await run('sfx.measure', 'cue:iai-boom'),
+    cue2 = await run('sfx.measure', 'cue:iai-boom')
+  assert.deepEqual(cue2, cue1, 'cue iai-boom measured twice gives different numbers')
+  const others = {}
+  for (const id of ['foley:blade0', 'extra:step', 'extra:rise', 'cue:cut1']) {
+    const m = await run('sfx.measure', id)
+    assert(Number.isFinite(m.peakDb) && Number.isFinite(m.lufs) && m.seconds > 0, id + ': ' + JSON.stringify({ ...m, wave: undefined, spectrum: undefined }))
+    others[id] = { seconds: m.seconds, peakDb: m.peakDb, lufs: m.lufs, centroidHz: m.centroidHz }
+  }
+  // The dock shows the last sound picked, drawn.
+  await page.click('#studio .sfx-row[data-sfx="slot:sfx_parry_clang"]')
+  await page.waitForFunction(() => /Đỡ đòn/.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
+  await page.waitForTimeout(200)
+  const drawn = await v(() =>
+    [...document.querySelectorAll('#studio .sfx-canvas')].map((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+      let n = 0
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++
+      return n
+    }),
+  )
+  assert(drawn.length === 2 && drawn.every((n) => n > 100), 'the waveform and spectrum are not drawn: ' + drawn)
+  // The plots sit in the dock (the game's full-screen canvas rule must not reach them) and leave the top bar clickable.
+  const placed = await v(() => {
+    const plots = document.querySelector('#studio .sfx-plots').getBoundingClientRect()
+    const inside = [...document.querySelectorAll('#studio .sfx-canvas')].every((c) => {
+      const r = c.getBoundingClientRect()
+      return r.top >= plots.top - 1 && r.bottom <= plots.bottom + 1 && r.height > 40
+    })
+    const m = document.querySelector('#mute').getBoundingClientRect()
+    return { inside, muteOnTop: document.elementFromPoint(m.x + m.width / 2, m.y + m.height / 2)?.closest('#mute') !== null }
+  })
+  assert(placed.inside && placed.muteOnTop, 'the plots leave the dock: ' + JSON.stringify(placed))
+  const rowsShown = await v(() => document.querySelectorAll('#studio .sfx-numbers tr').length)
+  assert.equal(rowsShown, 11, 'the numbers table')
+  // The foley region shows the sounds that use it.
+  await page.click('#studio .sfx-row[data-sfx="foley:punch0"]')
+  await page.waitForFunction(() => document.querySelectorAll('#studio .sfx-uses .sfx-link').length > 0, null, { timeout: 30000 })
+  const users = await v(() => [...document.querySelectorAll('#studio .sfx-uses .sfx-link')].map((b) => b.dataset.cmd === 'sfx.pick' && b.textContent))
+  assert(users.includes('Trúng nặng'), 'punch0 is not shown as used by Trúng nặng: ' + users)
+  report.measure = { hitHeavy: { ...a, wave: undefined, spectrum: undefined }, ms: took, iaiBoom: { lufs: cue1.lufs, peakDb: cue1.peakDb }, others, punch0Users: users }
+  say('measure: sfx_hit_heavy', a.seconds, 's, peak', a.peakDb, 'dBFS,', a.lufs, 'LUFS, centroid', a.centroidHz, 'Hz in', took, 'ms; same twice; cue iai-boom same twice')
+
+  // ---- mute ----
+  await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_light"]')
+  const engineMuted = () => v(() => window.__studio.commands.run('sfx.stop').then(() => document.querySelector('#studio .sfx-inspector .sfx-note[role="status"]').textContent))
+  const wasMuted = (await engineMuted()) !== ''
+  if (!wasMuted) await page.click('#mute')
+  await page.waitForTimeout(100)
+  assert.equal(await run('sfx.play'), false, 'Nghe played with #mute on')
+  assert.match(await engineMuted(), /tắt tiếng/, 'the inspector does not say the sound is muted')
+  await page.click('#mute')
+  await page.waitForTimeout(100)
+  assert.equal(await engineMuted(), '', 'the mute note stays after #mute is off')
+  assert.equal(await run('sfx.play'), true, 'Nghe did not play with #mute off')
+  await run('sfx.stop')
+  if (wasMuted) await page.click('#mute')
+  report.mute = { wasMuted }
+  say('mute: Nghe silent and explained with #mute on, plays with it off (Chrome --mute-audio)')
+  await page.close()
+} finally {
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}
+
+// ---- disk ----
+assert.deepEqual(methods, [], 'requests other than GET: ' + methods.join(', '))
+assert.equal(gitStatus(), statusBefore, 'the run changed files in the working tree')
+assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '))
+report.disk = { methods: methods.length, gitStatusSame: true }
+writeFileSync(join(outDir, 'studio-sfx.json'), JSON.stringify(report, null, 2))
+say('PASS · git status unchanged, only GET requests; wrote', join(outDir, 'studio-sfx.json'))

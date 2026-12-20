@@ -83,6 +83,10 @@ export function wyrmRoom(): LabHost {
       camera.far = 80;
       const fx = shrine();
       const scene = new T.Scene();
+      // The shared stage (Studio v3 N2). The shrine's landscape is the lab's sky that the "world" layer turns: on the
+      // stage it shows only while that layer acts, and always in the comparison with the sealed lab.
+      ctx.stage.dress(scene);
+      const sky = fx.root.children[0] as T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
       const light = new T.DirectionalLight(0xffdfad, 2.4);
       light.position.set(3, 6, 4);
       scene.add(fx.root, light, new T.HemisphereLight(0xe3ffff, 0x7393cf, 1.6));
@@ -107,6 +111,7 @@ export function wyrmRoom(): LabHost {
         follow = (_i: number) => {};
       function pose() {
         const q = fx.seek(now.t, { camera, aspect: camera.aspect, layers: now.layers, hit: now.hit, motion: !look.fixed, quality: look.quality });
+        sky.visible = ctx.stage.frozen || sky.material.uniforms.world.value > 0;
         if (q.frame >= 0) follow(q.frame);
       }
       const redraw = () => {
