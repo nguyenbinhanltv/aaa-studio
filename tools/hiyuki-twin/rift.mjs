@@ -4,7 +4,7 @@ import {source} from './jade.mjs'
 const local=f=>f-source
 export function create(trace){
  const fx=field(trace,true),{root,light,rand,mesh,schedule,updates,guide,hue,white}=fx
- const mint=V(.21,1,.264), lime=V(.78,1,.29), frost=V(.73,1,.85),gold=V(1,.81,.29)
+ const mint=V(.085,1,.45), lime=V(.54,1,.33), frost=V(.87,1,.96),gold=V(1,.68,.29)
  const arc=(f,...a)=>fx.arc(local(f),...a),cut=(f,...a)=>fx.cut(local(f),...a)
  const flash=(a,b,c,...rest)=>{
    const glow=fx.flash(local(a),local(b),local(c),...rest)

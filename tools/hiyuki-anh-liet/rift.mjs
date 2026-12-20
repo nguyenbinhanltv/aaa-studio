@@ -45,13 +45,14 @@ export function lensPass(){
    rgb*=1.-.45*black*peak(edge-2.1*n(along*.33),.37);
    float after=band(age,.2,1.27,1.78,5.3);
    rgb+=vec3(.67,.56,.88)*after*exp(-d*1.52)*(.31+rough);
-   float w=(id<1.5?5.89:4.17)+.36*rough;
+   float w=(id<1.5?4.55:3.62)+.36*rough;
    float blade=1.-smoothstep(w*.58,w*1.09,d);
    float hot=peak(edge-.36,1.31);
    float pulse=band(age,-1.98,-.32,.35,1.96);
    float slit=peak(d-w*1.18,.29)*step(.42,rough);
    vec3 lit=vec3(.24,.018,.97)*(1.54*exp(-d*.159)+.24*exp(-d*.048));
-   lit+=vec3(.95,.69,1.)*(blade*1.83+slit*.58)+hot*vec3(1.,.87,1.);
+   vec3 seam=mix(vec3(.224,.73,1.),vec3(1.,.089,.263),step(4.5,id));
+   lit+=vec3(.913,.974,1.)*blade*1.54+seam*(slit*1.3+hot);
    rgb+=pulse*lit;
   }
   void main(){

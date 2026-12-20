@@ -9,7 +9,7 @@ const jitter=i=>rand(i)*2-1
 const vec=i=>V(jitter(i),jitter(i+4.2),jitter(i-3.6))
 const circle=(p,r,a,y=0)=>p.clone().add(V(Math.cos(a)*r,y,Math.sin(a)*r))
 const add={depthWrite:false,transparent:true,blending:T.AdditiveBlending}
-const hot=[.75,.89,1],ice=[.115,.107,1],indigo=[.106,.034,1]
+const hot=[.913,.974,1],ice=[.15,.56,1],indigo=[.21,.074,.9]
 
 // A single dynamic batch. Segment widths are in metres and face the current camera.
 function filaments(root){

@@ -75,6 +75,8 @@ A generated or VFX-heavy reference breaks the filming rules above. It can still 
 - Fast swings blur. At 30 fps a frame spans 33 ms, so mark events between frames as uncertain. The low-pass filter softens impacts: compare peak frames with the overlay and re-key accents by hand.
 - Only single-person clips. A second person in frame can steal the track.
 
+When a take needs the spine, fingers, a moving camera or several people, see the proposed [RGB MoCap route](rgbmocap.md). It is not installed or tested yet. It feeds this same `sample` → `retarget` path.
+
 ## Maintenance test
 
 [test_mocap.py](../scripts/test_mocap.py) builds a procedural walking rig with IK foot plants, samples it, makes noisy synthetic landmarks with a dropout, an occlusion and a left/right swap, then runs clean and retarget and checks error limits. It needs no pose model and no project asset. It does not test MediaPipe itself.

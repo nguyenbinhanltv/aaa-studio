@@ -17,7 +17,7 @@ function sample(mixer: T.AnimationMixer, action: T.AnimationAction, model: T.Obj
     action.time = f / FPS;
     mixer.update(0);
     model.updateMatrixWorld(true);
-    tr.tip.push(space.worldToLocal(grip.localToWorld(new T.Vector3(0, 0.8, 0))));
+    tr.tip.push(space.worldToLocal(grip.localToWorld(new T.Vector3(-.00025947, .7942165, -.1604652))));
     tr.base.push(space.worldToLocal(grip.localToWorld(new T.Vector3(0, 0.06, 0))));
     tr.hips.push(space.worldToLocal(hips.getWorldPosition(new T.Vector3())));
   }

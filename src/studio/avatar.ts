@@ -16,6 +16,7 @@ import { katanaSkill, KATANA_CLIP } from "./hiyuki-katana";
 import { actingLayer, performances, recordings } from "./hiyuki-performance";
 import { katanaSfx } from "./hiyuki-katana/sfx";
 import { iaiAudition } from "./hiyuki-katana/audition";
+import { fitCollar, fitGrip } from "./hiyuki-katana/fit";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
 const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
@@ -106,6 +107,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
     ])
       .then(async ([buffers, gltf, katana, saya, samples, moves]) => {
         const model = gltf.scene;
+        fitCollar(model);
         model.traverse((o) => {
           const mesh = o as T.Mesh;
           if (!mesh.isMesh) return;
@@ -126,6 +128,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         for (const [name, , loop] of names) {
           const clip = gestures.get(name)?.clip ?? gltf.animations.find((c) => c.name === name);
           if (!clip) continue;
+          if (name === KATANA_CLIP) fitGrip(clip);
           const action = mixer.clipAction(clip);
           action.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity);
           action.clampWhenFinished = true;
@@ -202,6 +205,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
             r1 = await module.r1Skills(scene, model, body, at);
             r1.inPlace(inPlace);
             for (const [name, { clip }] of r1.moves) {
+              fitGrip(clip, true);
               const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
               action.clampWhenFinished = true;
               actions.set(name, { action, dur: clip.duration, loop: false, start: new T.Vector3() });
