@@ -5,11 +5,13 @@ import { stage } from "./stage";
 import { motion } from "./motion";
 import { panel, MANUAL } from "./panel";
 import { rig, markers } from "./rig";
+import { fitGrip } from "../hiyuki-katana/fit";
 import { catalog, targets, mark, root, type Step, type Take } from "./score";
 
 export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: T.Object3D,
   body: T.Group, holder: T.Group, at: T.Vector3) {
   const { clips, traces, travel } = await motion();
+  for (const clip of Object.values(clips)) fitGrip(clip);
   const skeleton = rig(model, mixer, clips);
   const ui = panel(reset => {
     if (reset && take) {

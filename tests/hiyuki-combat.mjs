@@ -68,6 +68,24 @@ try {
       return avatarHolder.worldToLocal(node.localToWorld(p)).toArray()
     }
     const sword = rig.getObjectByName('katana')
+    const skin = rig.getObjectByName('body_00001001')
+    const vertex = i => skin.localToWorld(skin.getVertexPosition(i, sword.position.clone()))
+    // The old wrist/socket trace passed even with both fingertips inside
+    // the handle. Probe the deformed surface and the worst collar seam.
+    for (const [name, f, limit] of [['HYK_A1',16,6], ['HYK_S1',29,6], ['ue_katana_iai',82,6]]) {
+      tl.pick(name)
+      tl.seek(f/60)
+      avatarHolder.updateMatrixWorld(true)
+      const edge = 1000 * vertex(12144).distanceTo(vertex(12151))
+      if (!(edge > 2 && edge < limit)) throw Error(name+' collar '+edge)
+      const fingers = name==='HYK_A1' ? [6159,16160] : [16160]
+      for (const i of fingers) {
+        const p = sword.worldToLocal(vertex(i)).multiplyScalar(1000)
+        const center = -9.45 + .083*p.z - .000195*p.z*p.z
+        const radius = Math.hypot((p.x+.22)/9.55,(p.y-center)/17.4)
+        if (!(radius>.95 && radius<1.45)) throw Error(name+' finger '+i+' radius '+radius)
+      }
+    }
     let worst = 0
     const samples = []
     for (const id of ids) {

@@ -11,6 +11,7 @@ import { create as moon } from "../../../tools/hiyuki-twin/crescent.mjs";
 import { create as star } from "../../../tools/hiyuki-twin/constellation.mjs";
 import { lightning, water, pathFor } from "../../../tools/hiyuki-twin/elements.mjs";
 import { elements } from "./elements";
+import { fitGrip } from "../hiyuki-katana/fit";
 
 const FPS = 60;
 type Part = { name: string; start: number; end: number; label: string };
@@ -51,6 +52,7 @@ function kit(data: Motion, url: URL, create: typeof rose, shift: number, width: 
   // The last GLB key is float32. Use the exact frame count for both LoopOnce and
   // the timeline, otherwise Jade clamps just short of its end and never restarts.
   full.duration = data.parts[0].end / FPS;
+  fitGrip(full, true); // Chapters and Moon variants share the corrected arrays.
   const fx = create(data.arc.map((pair) => pair.map((xyz) => new T.Vector3().fromArray(xyz))));
   fx.root.name = full.name + "_fx";
   // Only this move gets a low-key stage. The neutral Studio floor washes out additive trails.
