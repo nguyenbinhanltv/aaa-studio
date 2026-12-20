@@ -13,10 +13,13 @@ import type { Frame } from "../replay";
 import type { EffectSource, Outcome, Scrub, SeekState } from "./source";
 import { gameSources } from "./adapters/game";
 import { clipSources } from "./adapters/clip";
+import { swordBrowser } from "./browser";
 import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
+import { effect, type Read } from "../ui/store";
+import type { EffectCost } from "../perf";
 
 /** The slice of the timeline the player drives (src/studio/timeline.ts). */
 interface Timeline {
@@ -56,6 +59,17 @@ export interface VfxHost {
   watch(scene: T.Scene): () => void;
   compare(a: Frame, b: Frame): { mean: number; changed: number };
   toast(text: string): void;
+  // Studio v2 V4: the anchors of "Đặt vào cảnh" (src/studio/vfx/place.ts) and the cost meter (src/studio/perf.ts cost()).
+  /** The fight's weapon point (first three numbers) and head. */
+  tip?(): number[];
+  /** The active fighter's sword hilt, world position. */
+  hilt?(): number[];
+  /** The subject's bones (src/studio/rig.ts bones()). */
+  bones?(): T.Object3D[];
+  /** The clip on the timeline: seconds in. */
+  now?(): { t: number } | null;
+  /** What `root` adds to the frame on screen; with null, the whole frame's numbers. */
+  cost?(root: T.Object3D | null): EffectCost | null;
 }
 
 const SCRUB_NOTE: Record<Scrub, string> = {
@@ -159,7 +173,8 @@ export function studioVfx(host: VfxHost) {
   );
   live.append(goto, gotoB, resume, progress);
   head.append(name, origin, note, live, outcomes, layers);
-  root.append(head, rooms, list);
+  const swords = swordBrowser();
+  root.append(head, rooms, swords.root, list);
   head.hidden = true;
 
   /** The timeline's scrub bar, marked with how the active source scrubs. */
@@ -173,6 +188,7 @@ export function studioVfx(host: VfxHost) {
     bar.title = kind ? SCRUB_NOTE[kind] : "";
   }
   function drawHead() {
+    swords.mark(active?.id);
     head.hidden = !active;
     markScrub();
     if (!active) return;
@@ -208,9 +224,15 @@ export function studioVfx(host: VfxHost) {
       layers.append(row);
     }
   }
+  // Studio v2 A3: a looping clip played again each round leaves the list as it was: no nodes rebuilt for nothing.
+  let listKey = "";
   function drawList() {
+    const all = [...spec, ...extra],
+      key = all.map((s) => s.id + (active === s ? "*" : "")).join("|");
+    if (key === listKey && list.childElementCount === all.length) return;
+    listKey = key;
     list.replaceChildren();
-    for (const s of [...spec, ...extra]) {
+    for (const s of all) {
       const b = h("button", { class: "vx-src" }, s.name);
       b.dataset.src = s.id;
       b.title = `${ORIGIN[s.origin]} · ${SCRUB_NOTE[s.scrub]}`;
@@ -221,9 +243,9 @@ export function studioVfx(host: VfxHost) {
   }
 
   // ---- Sources -----------------------------------------------------------------
-  function refresh() {
+  function refresh(reloadClips = false) {
     const now = host.item();
-    if (now === item) return;
+    if (now === item && !reloadClips) return;
     item = now;
     // A source drawn on the stage belongs to the item it was opened on.
     if (active && active.stage === "scene" && own(active) && !extra.has(active)) leave();
@@ -231,7 +253,9 @@ export function studioVfx(host: VfxHost) {
       run: host.run,
       hold: host.hold,
     });
-    clips = clipSources(item, host.clips(), { playClip: host.playClip, seek: host.seekClip });
+    const takes = host.clips();
+    clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
+    swords.populate(item === "hiyuki" ? takes : []);
     if (active && !own(active) && !extra.has(active)) active = null;
     drawHead();
   }
@@ -276,6 +300,7 @@ export function studioVfx(host: VfxHost) {
   async function pick(id: string) {
     const s = all().find((x) => x.id === id);
     if (!s) return false;
+    if (s.stage === "scene" && shell.room) await shell.close();
     if (s.scrub === "live") {
       const f = host.fx().find((x) => `game:${item}:${x.id}` === id);
       if (f) host.run(f);
@@ -405,16 +430,41 @@ export function studioVfx(host: VfxHost) {
   // ---- Frames kept for the tests' picture checks ----------------------------------
   const frames: Frame[] = [];
 
+  // ---- The card grid of the "Thư viện VFX" workspace (V4) -----------------------------
+  /** Called every frame with the frame's time: a placed reference effect's own clock. */
+  const tickers = new Set<(raw: number) => void>();
+  const placeHost = { scene: host.scene, device: host.device, at: host.at, tip: host.tip, hilt: host.hilt, bones: host.bones, now: host.now };
+  let library: ReturnType<(typeof import("./library"))["libraryPanel"]>["api"] | null = null;
+  /** The active source's own cost, measured where it is drawn (a room's renderer, or the Studio's); a room draws again. */
+  function cost() {
+    if (!active || !host.cost) return null;
+    const c = host.cost(active.root);
+    if (active.stage === "room") {
+      const f = shown;
+      shown = -1;
+      draw(Math.max(0, f));
+    }
+    return c;
+  }
+  const shelf = async (id: string) => {
+    const r = shell.room as (LabHost & { select?(id: string): Promise<void> }) | null;
+    if (r?.id === "vendor" && r.select) await r.select(id);
+    else await shell.open("vendor", { id });
+    return true;
+  };
+
   all();
   drawList();
   const player = {
     root,
+    clipsReady: () => refresh(true),
     /** Each frame, after replay.step(): move an own-clip source by the frame's time. */
     tick(raw: number, fixed = false) {
       refresh();
       const now = performance.now(),
         real = wall ? (now - wall) / 1000 : 0;
       wall = now;
+      for (const f of tickers) f(raw);
       if (!own(active) || !active) return;
       // A room runs on its own clock: the game under it stands still. Fixed steps (the replay check) step it too.
       if (shell.room && active.stage === "room" && !fixed)
@@ -504,6 +554,32 @@ export function studioVfx(host: VfxHost) {
     get active() {
       return active;
     },
+    /** Studio v2 V4: the card grid in `dock` and the picked card in `inspector`, built (with its chunk loaded) the first
+     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. */
+    library(dock: HTMLElement, inspector: HTMLElement, shown: Read<boolean>) {
+      let asked = false;
+      const stop = effect(() => {
+        if (!shown() || asked) return;
+        asked = true;
+        void import("./library").then((m) => {
+          library = m.libraryPanel({
+            dock,
+            inspector,
+            place: placeHost,
+            shelf: async (id) => void (await shelf(id)),
+            closeRoom: async () => void (shell.room?.id === "vendor" && (await shell.close())),
+            roomCost: cost,
+            cost: (root) => host.cost?.(root) ?? null,
+            ticker(fn) {
+              tickers.add(fn);
+              return () => void tickers.delete(fn);
+            },
+            toast: host.toast,
+          }).api;
+          queueMicrotask(stop);
+        });
+      });
+    },
     api: {
       /** Effect sources of the item: "fx" (default, the game's moves), "clip", "spec", or "all". */
       sources(group: "fx" | "clip" | "spec" | "all" = "fx") {
@@ -537,12 +613,14 @@ export function studioVfx(host: VfxHost) {
       /** The 98 reference effects of 00GameDevs (V3; loaded on first call). The searchable list waits for the shell (L4). */
       catalog: async () => (await import("./library")).list(),
       /** Show one reference effect: opens the reference room on it, or switches the open one. */
-      shelf: async (id: string) => {
-        const r = shell.room as (LabHost & { select?(id: string): Promise<void> }) | null;
-        if (r?.id === "vendor" && r.select) await r.select(id);
-        else await shell.open("vendor", { id });
-        return true;
-      },
+      shelf,
+      /** Studio v2 V4: the card grid's test handle, once the "Thư viện VFX" workspace has been shown (else null). */
+      library: () => library,
+      /** What the active source adds to its frame (perf.ts cost()): draw calls, triangles, programs; `whole` for a live
+       *  source, which has no root of its own. */
+      cost,
+      /** One reference effect put in the Studio's scene, warmed and played twice (tests/vfx-vendor-all.mjs). */
+      sceneCheck: async (id: string) => (await import("./library")).sceneCheck(id, placeHost),
       /** For the tests, in the reference room: whether the effect's group is the app's own Object3D, and the hash of
        *  the room drawn without it. */
       vendor: () => {

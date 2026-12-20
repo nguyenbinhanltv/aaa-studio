@@ -1,0 +1,146 @@
+// Studio v2 V4: a virtualised grid of picture cards (the reference effects of the "Thư viện VFX" workspace). Only the
+// rows in view, and one row each side, are in the DOM; cards are built once and kept for when they come back. The grid
+// is one listbox: Tab reaches it once, the arrows move the cursor (aria-activedescendant), Enter or Space picks, Home
+// and End go to the ends; a click picks. Cards are placed with transforms in a sizer as tall as every row, so the
+// scroll bar is the whole list's.
+import "./thumbgrid.css";
+import { h, uid } from "./dom";
+
+export interface ThumbGrid<T> {
+  root: HTMLElement;
+  /** Show these items, in this order (a search or a filter); the cursor and the scroll go back to the top. */
+  set(items: readonly T[]): void;
+  /** How many items the grid holds now. */
+  count(): number;
+  /** The keys of the cards in the DOM now. */
+  shown(): string[];
+  /** Mark one item picked (aria-selected), or none. */
+  select(key: string | null): void;
+}
+
+export function thumbGrid<T>(o: {
+  label: string;
+  /** The picture's size in px; the caption sits under it. */
+  cell: { width: number; height: number };
+  caption: number;
+  gap?: number;
+  key(item: T): string;
+  /** A card's content; the grid gives it its role, id and place. */
+  card(item: T): HTMLElement;
+  pick(item: T): void;
+  /** Shown when there is no item. */
+  empty: string;
+}): ThumbGrid<T> {
+  const gap = o.gap ?? 8,
+    rowH = o.cell.height + o.caption + gap;
+  const sizer = h("div", { class: "ui-thumbgrid-sizer" }),
+    none = h("p", { class: "ui-thumbgrid-empty", hidden: true }, o.empty);
+  const root = h(
+    "div",
+    { class: "ui-thumbgrid", role: "listbox", tabIndex: 0, "aria-label": o.label, style: `--cell-w: ${o.cell.width}px; --cell-h: ${o.cell.height}px; --caption: ${o.caption}px` },
+    sizer,
+    none,
+  );
+  let items: readonly T[] = [],
+    cols = 1,
+    cursor = 0,
+    picked: string | null = null,
+    queued = false;
+  const built = new Map<string, HTMLElement>(),
+    inDom = new Map<string, HTMLElement>();
+  const cardOf = (item: T) => {
+    const k = o.key(item);
+    let el = built.get(k);
+    if (!el) {
+      el = o.card(item);
+      el.id = uid("card");
+      el.setAttribute("role", "option");
+      el.addEventListener("click", () => {
+        cursor = items.indexOf(item);
+        o.pick(item);
+      });
+      built.set(k, el);
+    }
+    return el;
+  };
+  function layout() {
+    cols = Math.max(1, Math.floor((root.clientWidth + gap) / (o.cell.width + gap)));
+    sizer.style.height = Math.max(0, Math.ceil(items.length / cols) * rowH - gap) + "px";
+  }
+  function paint() {
+    queued = false;
+    const top = root.scrollTop,
+      first = Math.max(0, Math.floor(top / rowH) - 1),
+      last = Math.min(Math.ceil(items.length / cols), Math.ceil((top + root.clientHeight) / rowH) + 1);
+    const want = new Map<string, HTMLElement>();
+    for (let i = first * cols; i < Math.min(items.length, last * cols); i++) {
+      const item = items[i],
+        k = o.key(item),
+        el = cardOf(item);
+      const x = (i % cols) * (o.cell.width + gap),
+        y = Math.floor(i / cols) * rowH;
+      const at = `translate(${x}px, ${y}px)`;
+      if (el.style.transform !== at) el.style.transform = at;
+      const on = k === picked;
+      if (el.getAttribute("aria-selected") !== String(on)) el.setAttribute("aria-selected", String(on));
+      el.classList.toggle("is-cursor", i === cursor);
+      want.set(k, el);
+      if (!el.isConnected) sizer.append(el);
+    }
+    for (const [k, el] of inDom) if (!want.has(k)) el.remove();
+    inDom.clear();
+    for (const [k, el] of want) inDom.set(k, el);
+    const cur = items[cursor];
+    const id = cur !== undefined ? inDom.get(o.key(cur))?.id : undefined;
+    if (id) root.setAttribute("aria-activedescendant", id);
+    else root.removeAttribute("aria-activedescendant");
+  }
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(paint);
+  };
+  root.addEventListener("scroll", later, { passive: true });
+  new ResizeObserver(() => {
+    layout();
+    paint();
+  }).observe(root);
+  /** Move the cursor and keep its row in view. */
+  function move(to: number) {
+    if (!items.length) return;
+    cursor = Math.max(0, Math.min(items.length - 1, to));
+    const y = Math.floor(cursor / cols) * rowH;
+    if (y < root.scrollTop) root.scrollTop = y;
+    else if (y + rowH - gap > root.scrollTop + root.clientHeight) root.scrollTop = y + rowH - gap - root.clientHeight;
+    paint();
+  }
+  root.addEventListener("keydown", (e) => {
+    const by: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
+    if (e.key in by) move(cursor + by[e.key]);
+    else if (e.key === "Home") move(0);
+    else if (e.key === "End") move(items.length - 1);
+    else if ((e.key === "Enter" || e.key === " ") && items[cursor] !== undefined) o.pick(items[cursor]);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  return {
+    root,
+    set(list) {
+      items = list;
+      cursor = 0;
+      none.hidden = list.length > 0;
+      root.scrollTop = 0;
+      layout();
+      paint();
+    },
+    count: () => items.length,
+    shown: () => [...inDom.keys()],
+    select(key) {
+      picked = key;
+      const at = key === null ? -1 : items.findIndex((i) => o.key(i) === key);
+      if (at >= 0) cursor = at;
+      paint();
+    },
+  };
+}

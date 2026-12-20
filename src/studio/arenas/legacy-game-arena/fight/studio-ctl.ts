@@ -47,6 +47,10 @@ export function studioControl(ctx: {
     dt: 0,
     /** studio-9: a run ahead that is neither drawn nor heard. */
     unseen: false,
+    /** Studio v2 A5: hit-stop. Off, a hit never freezes the fight (fight/runtime.ts tick()). */
+    stop: true,
+    /** Studio v2 A5 (A4 reuses it): the camera shake's gain, 0 to 1, on the recoils and the trauma (src/core/camera-rig.ts). */
+    shake: 1,
   };
   /** studio-9: before the game moves; returns the time to move by. */
   const studioBefore = (raw: number) => (studioCtl.each ? studioCtl.each(raw) : raw);

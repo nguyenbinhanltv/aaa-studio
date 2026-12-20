@@ -7,27 +7,85 @@
 // Time is kept here, not by the mixer, so the three-cut chain plays its clips back to back from one clock.
 // The walk and run loops are made in place: the game moves her root at their speed (work/xueli/v01/16/*-gait.json),
 // so with "Tại chỗ" off the Studio does the same, and her planted feet then stay put on the floor.
+// HIYUKI's Combat v2 moves are carried over to her (work/xueli/v01/16/combat/retarget.py) at 60 Hz, with the same frame
+// numbers, so the kit's hit frames and cancel windows (tools/hiyuki-combat/kit.mjs) hold for her too. Its sequences cut
+// each move at the frame the next one may start and ease over 6 frames, as the Combat v2 viewer does.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
 import type { Clip } from "./timeline";
+import { kit, sequences, score } from "../../tools/hiyuki-combat/kit.mjs";
 
 export const XUELI = { id: "xueli", name: "Tuyết Ly", sub: "VRM · Katana", url: "/assets/xueli/xueli.vrm" } as const;
 const DIR = "/assets/xueli/";
 const GROUP = "Tuyết Ly";
 
-/** The list in its order: [name, label, loop, files, speed (m/s) of an in-place loop]. */
-const LIST: [name: string, label: string, loop: boolean, files: string[], speed?: number][] = [
-  ["idle", "Đứng chờ", true, ["xueli_idle"]],
-  ["walk", "Đi bộ (1 m/s)", true, ["xueli_walk"], 1],
-  ["run", "Chạy (3 m/s)", true, ["xueli_run"], 3],
-  ["draw_guard", "Vào thế", false, ["xueli_draw_guard"]],
-  ["guard", "Thế thủ", true, ["xueli_guard"]],
-  ["atk1", "Đòn 1 · chém chéo", false, ["xueli_atk1"]],
-  ["atk2", "Đòn 2 · chém ngang", false, ["xueli_atk2"]],
-  ["atk3", "Đòn 3 · chém vòng", false, ["xueli_atk3"]],
-  ["combo", "Chuỗi 3 đòn", false, ["xueli_atk1", "xueli_atk2", "xueli_atk3"]],
+interface Row {
+  name: string;
+  label: string;
+  loop: boolean;
+  files: string[];
+  /** Speed (m/s) of an in-place loop. */
+  speed?: number;
+  /** Seconds each file plays in a chain before the next takes over; the whole file when left out. */
+  cuts?: number[];
+  group?: string;
+  fps?: number;
+  marks?: Pick<Clip, "hits" | "swings" | "cancel" | "phases">;
+}
+const row = (name: string, label: string, loop: boolean, files: string[], speed?: number): Row => ({ name, label, loop, files, speed });
+const COMBAT = "Tuyết Ly · Combat v2 (theo HIYUKI)";
+/** Tuốt kiếm and Tra kiếm need the katana to leave her hand; her katana is rigid on weapon_R, so they are left out. */
+const SHEATH = new Set(["IN", "OUT"]);
+const BLEND = 0.1;
+/** The list in its order. */
+const LIST: Row[] = [
+  row("idle", "Đứng chờ", true, ["xueli_idle"]),
+  row("walk", "Đi bộ (1 m/s)", true, ["xueli_walk"], 1),
+  row("run", "Chạy (3 m/s)", true, ["xueli_run"], 3),
+  row("draw_guard", "Vào thế", false, ["xueli_draw_guard"]),
+  row("guard", "Thế thủ", true, ["xueli_guard"]),
+  row("atk1", "Đòn 1 · chém chéo", false, ["xueli_atk1"]),
+  row("atk2", "Đòn 2 · chém ngang", false, ["xueli_atk2"]),
+  row("atk3", "Đòn 3 · chém vòng", false, ["xueli_atk3"]),
+  row("combo", "Chuỗi 3 đòn", false, ["xueli_atk1", "xueli_atk2", "xueli_atk3"]),
+  ...sequences.map(([title, ids], i): Row => {
+    const steps = score(ids.split(" ").filter((id) => !SHEATH.has(id)).join(" "));
+    const end = steps[steps.length - 1];
+    return {
+      name: "hyk_seq" + i,
+      label: title + (ids.includes("IN") ? " (không tuốt, tra kiếm)" : ""),
+      loop: false,
+      files: steps.map((m) => "xueli_hyk_" + m.id),
+      cuts: steps.map((m) => m.end / 60),
+      group: COMBAT,
+      fps: 60,
+      marks: {
+        hits: steps.filter((m) => m.hit !== null && m.hit <= m.end).map((m) => (m.start + m.hit!) / 60),
+        phases: steps.map((m) => [m.start / 60, m.id + " · " + m.label] as [number, string]),
+        cancel: (end.start + end.end) / 60,
+      },
+    };
+  }),
+  ...Object.values(kit)
+    .filter((m) => !SHEATH.has(m.id))
+    .map((m): Row => {
+      const at = Object.values(m.next).concat(m.dodge ?? []);
+      return {
+        name: "hyk_" + m.id,
+        label: m.id + " · " + m.label,
+        loop: m.id === "G",
+        files: ["xueli_hyk_" + m.id],
+        group: COMBAT,
+        fps: 60,
+        marks: {
+          hits: m.hit === null ? undefined : [m.hit / 60],
+          swings: m.trail ? [[m.trail[0] / 60, m.trail[1] / 60]] : undefined,
+          cancel: at.length ? Math.min(...at) / 60 : undefined,
+        },
+      };
+    }),
 ];
 /** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. */
 const CYCLES = { walk: 3, run: 2 } as Record<string, number>;
@@ -35,15 +93,17 @@ const CYCLES = { walk: 3, run: 2 } as Record<string, number>;
 interface Part {
   action: T.AnimationAction;
   dur: number;
-  /** Hips on the first and last frame, horizontal, in the body's space. */
+}
+/** One file's turn in an entry: it plays for len seconds. */
+interface Seg {
+  part: Part;
+  len: number;
+  /** Hips at the turn's first and last frame, horizontal, in the body's space. */
   start: T.Vector3;
   end: T.Vector3;
 }
-interface Entry {
-  name: string;
-  label: string;
-  loop: boolean;
-  parts: Part[];
+interface Entry extends Row {
+  parts: Seg[];
   dur: number;
   speed: number;
 }
@@ -104,7 +164,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
         if (!a) throw new Error(file + ".vrma holds no VRM animation");
         return [file, a] as const;
       });
-    const files = [...new Set(LIST.flatMap(([, , , f]) => f))];
+    const files = [...new Set(LIST.flatMap((r) => r.files))];
     loading ??= Promise.all([loader.loadAsync(XUELI.url), Promise.all(files.map(anim))])
       .then(([gltf, anims]) => {
         const model = gltf.userData.vrm as VRM | undefined;
@@ -131,21 +191,24 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
         for (const [file, a] of byFile) {
           const action = mixer.clipAction(createVRMAnimationClip(a, model));
           action.setLoop(T.LoopRepeat, Infinity);
-          const dur = action.getClip().duration;
-          const part: Part = { action, dur, start: new T.Vector3(), end: new T.Vector3() };
-          action.play();
-          for (const [t, out] of [[0, part.start], [dur - 1e-4, part.end]] as const) {
-            action.time = t;
-            mixer.update(0);
-            model.scene.updateMatrixWorld(true);
-            hipsAt(out);
-          }
-          action.stop();
-          parts.set(file, part);
+          parts.set(file, { action, dur: action.getClip().duration });
         }
-        for (const [name, label, loop, files, speed] of LIST) {
-          const ps = files.map((f) => parts.get(f)!);
-          entries.set(name, { name, label, loop, parts: ps, dur: ps.reduce((s, p) => s + p.dur, 0), speed: speed ?? 0 });
+        const hipsOf = (part: Part, t: number) => {
+          part.action.reset().play();
+          part.action.time = t;
+          mixer!.update(0);
+          model.scene.updateMatrixWorld(true);
+          const out = hipsAt(new T.Vector3());
+          part.action.stop();
+          return out;
+        };
+        for (const r of LIST) {
+          const segs = r.files.map((f, i): Seg => {
+            const part = parts.get(f)!;
+            const len = Math.min(r.cuts?.[i] ?? part.dur, part.dur);
+            return { part, len, start: hipsOf(part, 0), end: hipsOf(part, len - 1e-4) };
+          });
+          entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0 });
         }
         play("idle");
         return true;
@@ -178,15 +241,23 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
     // Which part of a chain, and how far the parts before it carried her.
     let i = 0;
     const carried = new T.Vector3();
-    while (i < e.parts.length - 1 && t >= e.parts[i].dur) {
+    while (i < e.parts.length - 1 && t >= e.parts[i].len) {
       carried.add(e.parts[i].end).sub(e.parts[i].start);
-      t -= e.parts[i].dur;
+      t -= e.parts[i].len;
       i++;
     }
-    const part = e.parts[i];
-    for (const p of e.parts) if (p !== part) p.action.stop();
-    if (!part.action.isRunning()) part.action.reset().play();
-    part.action.time = e.loop ? t % part.dur : Math.min(t, part.dur - 1e-4);
+    const seg = e.parts[i];
+    // A cut chain eases out of the move before, which keeps playing past its cut while it fades, so no limb stops dead.
+    const prev = i > 0 && e.cuts && t < BLEND ? e.parts[i - 1] : null;
+    const w = prev ? T.MathUtils.smoothstep(t, 0, BLEND) : 1;
+    for (const p of e.parts) if (p.part !== seg.part && p.part !== prev?.part) p.part.action.stop();
+    for (const p of prev ? [prev, seg] : [seg]) if (!p.part.action.isRunning()) p.part.action.reset().play();
+    seg.part.action.setEffectiveWeight(w);
+    seg.part.action.time = e.loop ? t % seg.part.dur : Math.min(t, seg.len - 1e-4);
+    if (prev) {
+      prev.part.action.setEffectiveWeight(1 - w);
+      prev.part.action.time = Math.min(prev.len + t, prev.part.dur - 1e-4);
+    }
     mixer.update(0);
     const before = body.position.clone();
     body.position.set(0, 0, 0);
@@ -197,7 +268,10 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
       holder.updateMatrixWorld(true);
       hipsAt(v).sub(e.parts[0].start);
       body.position.set(-v.x, 0, -v.z);
-    } else body.position.copy(carried).sub(part.start).add(e.parts[0].start);
+    } else {
+      const from = prev ? v.copy(prev.end).lerp(seg.start, w) : seg.start;
+      body.position.copy(carried).sub(from).add(e.parts[0].start);
+    }
     holder.updateMatrixWorld(true);
     // A jump of more than a stride (a travelled loop going back, a new clip) carries the springs with it.
     const dx = body.position.x - before.x,
@@ -222,7 +296,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
       floor.scale.y = (travel + 2.4) / 2.4;
       floor.position.z = travel / 2;
     }
-    size.wide = name === "combo" || name.startsWith("atk") ? 2.2 : e.speed ? 1.6 : 1.2;
+    size.wide = name.startsWith("hyk") ? 2.8 : name === "combo" || name.startsWith("atk") ? 2.2 : e.speed ? 1.6 : 1.2;
     pose(0);
     vrm?.springBoneManager?.reset();
     return true;
@@ -252,7 +326,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
       floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
     },
     clips(): Clip[] {
-      return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: GROUP, fps: 30, dur: e.dur }));
+      return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? GROUP, fps: e.fps ?? 30, dur: e.dur, ...e.marks }));
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
@@ -283,6 +357,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,
     top(): number {
+      if (playing.startsWith("hyk")) return 2.6;
       if (playing === "combo" || playing.startsWith("atk") || playing === "draw_guard") return 2.3;
       return size.tall + 0.06;
     },

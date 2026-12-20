@@ -44,8 +44,18 @@ interface Vfx {
 const STEP = 1 / 30;
 
 /** The effect `make()` built, mounted in `scene` and drawn by `gl` with `camera`; `redraw` asks the room's viewport for a
- *  frame, which calls back render(). */
-export function vendorSource(entry: VendorEntry, make: (options: object) => unknown, scene: T.Scene, gl: T.WebGLRenderer, camera: T.PerspectiveCamera, redraw: () => void) {
+ *  frame, which calls back render(). With `placed` (Studio v2 V4, "Đặt vào cảnh"), `scene` is the Studio's own: only
+ *  the effect's objects are touched, the stand-in weapon turns about `placed.origin`, and after each pose(seconds)
+ *  `placed.after` moves the group there. */
+export function vendorSource(
+  entry: VendorEntry,
+  make: (options: object) => unknown,
+  scene: T.Scene,
+  gl: T.WebGLRenderer,
+  camera: T.PerspectiveCamera,
+  redraw: () => void,
+  placed?: { origin: T.Vector3; after(group: T.Object3D): void },
+) {
   const { id } = entry;
   const fx = make({}) as Vfx;
   const eye = new T.Vector3();
@@ -60,7 +70,7 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
   }
   if (!pass && fx.group) scene.add(fx.group);
   // r180 can reuse the last explicit precision (Thunderstorm uses mediump): pin the default.
-  scene.traverse((o) => {
+  (placed && fx.group ? fx.group : scene).traverse((o) => {
     const m = (o as T.Mesh).material;
     if (!m) return;
     for (const x of Array.isArray(m) ? m : [m]) x.precision ??= "highp";
@@ -95,6 +105,7 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
       const next = Math.min(seconds, elapsed + STEP);
       if (weapon) {
         weapon.position.set(0, 1.3, 0);
+        if (placed) weapon.position.add(placed.origin);
         weapon.rotation.set(0, next * 5, 0.35 * Math.sin(next * 5));
         weapon.updateMatrixWorld(true);
       }
@@ -112,7 +123,7 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
       elapsed = next;
     }
   }
-  function draw(seconds: number) {
+  function pose(seconds: number) {
     if (disposed) throw Error("Disposed " + id);
     if (!prepared) {
       if (id === "interactive-ground-fog") fx.prepare?.(gl);
@@ -135,6 +146,10 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
     if (fx.seekVisual) fx.seekVisual(seconds);
     else if (fx.seek) fx.seek(seconds, camera);
     else advance(seconds);
+    if (placed && fx.group) placed.after(fx.group);
+  }
+  function draw(seconds: number) {
+    pose(seconds);
     if (composer) {
       composer.setSize(gl.domElement.clientWidth, gl.domElement.clientHeight);
       composer.render(0);
@@ -144,7 +159,16 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
   const duration = fx.visualDuration || fx.duration || entry.seconds;
   let shown = 0,
     empty = false;
-  const source: EffectSource & { entry: VendorEntry; render(): void; seconds: () => number; own(): boolean; blank(on: boolean): void } = {
+  const source: EffectSource & {
+    entry: VendorEntry;
+    render(): void;
+    /** The effect at `seconds`, not drawn: for an instance in the Studio's scene, which the Studio draws. */
+    pose(seconds: number): void;
+    duration: number;
+    seconds: () => number;
+    own(): boolean;
+    blank(on: boolean): void;
+  } = {
     id: "vendor:" + id,
     name: entry.name,
     origin: "vendor",
@@ -153,7 +177,8 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
     fps: 30,
     frames: Math.max(1, Math.ceil(duration * 30)),
     loop: true,
-    root: null,
+    // The cost meter (src/studio/perf.ts) hides and shows it; the player never adds a room source to the Studio's scene.
+    root: fx.group ?? null,
     markers: [],
     outcomes: [],
     licence: { spdx: "MIT", holder: "00GameDevs", page: entry.page, sha256: entry.sha256 },
@@ -187,6 +212,8 @@ export function vendorSource(entry: VendorEntry, make: (options: object) => unkn
       }
     },
     entry,
+    pose,
+    duration,
     render() {
       if (!empty) return draw(shown);
       // The stage alone, for the tests' "differs from the empty room".

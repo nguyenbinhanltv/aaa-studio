@@ -71,6 +71,7 @@ export function studioHost(ctx: {
     { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
+  let rinHilt: T.Object3D | undefined;
   function debugQ(run:()=>void){
     if(busy()||boss.won||cut.active)return
     if(squad.active!==1){squad.swap=0;swap(1)}
@@ -215,9 +216,16 @@ export function studioHost(ctx: {
           },
           fill,
           opponent,
+          // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
+          tuning: studioCtl,
           tip: () => {
             (squad.active === 1 ? jadeRig.head : headBone).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
+          },
+          // Studio v2 V4: Qingxiao's hilt is her coded sword's (no bone of her rig is one); Rin's the bone at her blade's base.
+          hilt: () => {
+            rinHilt ??= hero.getObjectByName("Socket_Weapon_Base") ?? hero;
+            return (squad.active === 1 ? jadeRig.hilt : rinHilt).getWorldPosition(tmp).toArray();
           },
           // studio-9: cutscenes.
           movie: {
@@ -257,6 +265,8 @@ export function studioHost(ctx: {
                   stops: m.hitboxWindow.map((h) => [h.start * m.duration, h.hitstopMs / 1000] as [number, number]),
                   // Effect cues (rune, volley, beam, impact): the R's phases on the studio timeline (src/studio/ticks.ts).
                   cues: m.vfxTrigger.map((v) => [v.t * m.duration, v.kind] as [number, string]),
+                  // Studio v2 A3: where the clip plants each foot ("fl", "fr", from and to as parts of it), in seconds.
+                  footLocks: (m.footLocks ?? []).map(([side, a, b]) => [side === "fr" ? 1 : 0, a * m.duration, b * m.duration] as [0 | 1, number, number]),
                 }))
               : (Object.keys(takes) as Pose[]).map((name) => {
                   const { duration: dur, events } = clipInfo[name],

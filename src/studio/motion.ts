@@ -20,11 +20,25 @@ const PLANT = 0.025,
 /** The graph's line for the left and the right foot (Studio v2 L5): blue and orange, apart for colour-blind eyes. */
 const FOOT = ["#6b9eff", "#ff9f43"];
 
-interface Sample {
+export interface Sample {
   t: number;
   root: [number, number, number];
   /** The lower of ankle and toe, per foot. */
   feet: [number, number, number][];
+  /** Studio v2 A3: the watched bones (src/studio/inspect.ts), in the order they were asked for. */
+  bones?: [number, number, number][];
+}
+/** One planted stretch of one foot (Studio v2 A3): from and to (seconds), the samples it spans, how far the foot slid
+ *  while planted with the speed both planted feet share taken out (cm, the skate of the motion table), and where it
+ *  stood (the mean of its frames, its lowest height). */
+export interface FootLock {
+  foot: 0 | 1;
+  from: number;
+  to: number;
+  first: number;
+  last: number;
+  slide: number;
+  at: [number, number, number];
 }
 export interface Motion {
   clip: string;
@@ -37,7 +51,7 @@ export interface Motion {
   carry: number;
   /** Per foot (left, right): share of frames planted, slide while planted (cm) as drawn and with `carry` taken out
    *  (skate), and the fastest skate (m/s). */
-  feet: { planted: number; slide: number; skate: number; fastest: number }[];
+  feet: { planted: number; slide: number; skate: number; fastest: number; spans: number; worst: number }[];
 }
 interface MotionHost {
   pos: T.Vector3;
@@ -68,20 +82,21 @@ function feetOf(bones: T.Bone[]) {
 /** Seconds at the start of a clip where it still blends from the pose before: left out of the slide. */
 const BLEND = 0.2;
 
-function measure(clip: string, all: Sample[]): Motion {
-  // Short clips are kept whole: their blend is most of them.
-  const s = all.length > 2 && all[all.length - 1].t - all[0].t > 3 * BLEND ? all.filter((x) => x.t - all[0].t >= BLEND) : all;
+/** Each planted step of each foot (between two samples: its horizontal velocity and length of time), the speed the
+ *  planted feet share (`mx`, `mz`: the travel a clip drawn in place leaves out) and the planted stretches the steps make,
+ *  by the game's rule, each with its skate (cm: the slide with that shared speed taken out). The one code the motion
+ *  table and the foot-lock markers of src/studio/inspect.ts both count with (Studio v2 A3). */
+export function footLocks(s: Sample[]) {
   const lows = [0, 1].map((f) => Math.min(...s.map((x) => x.feet[f][1])));
-  // Each planted step of each foot: its horizontal velocity and length of time.
-  const steps = [0, 1].map((f) => {
-    const out: { vx: number; vz: number; dt: number }[] = [];
+  const steps = ([0, 1] as const).map((f) => {
+    const out: { i: number; vx: number; vz: number; dt: number }[] = [];
     // Near its lowest and near the floor: a clip spent in the air (a fall, a flight) has a lowest point too.
     const down = (p: [number, number, number], root: [number, number, number]) => p[1] - lows[f] < PLANT && p[1] - root[1] < FLOOR;
     for (let i = 1; i < s.length; i++) {
       const a = s[i - 1].feet[f],
         b = s[i].feet[f],
         dt = s[i].t - s[i - 1].t;
-      if (dt > 0 && down(a, s[i - 1].root) && down(b, s[i].root) && Math.abs(b[1] - a[1]) / dt < STILL) out.push({ vx: (b[0] - a[0]) / dt, vz: (b[2] - a[2]) / dt, dt });
+      if (dt > 0 && down(a, s[i - 1].root) && down(b, s[i].root) && Math.abs(b[1] - a[1]) / dt < STILL) out.push({ i, vx: (b[0] - a[0]) / dt, vz: (b[2] - a[2]) / dt, dt });
     }
     return out;
   });
@@ -91,7 +106,41 @@ function measure(clip: string, all: Sample[]): Motion {
   const flat = steps.flat(),
     mx = median(flat.map((x) => x.vx)),
     mz = median(flat.map((x) => x.vz));
-  const feet = steps.map((st) => {
+  const spans = steps.map((st, f) => {
+    // Steps on consecutive samples are one stretch.
+    const out: FootLock[] = [];
+    for (const x of st) {
+      const last = out.at(-1);
+      const d = Math.hypot(x.vx - mx, x.vz - mz) * x.dt * 100;
+      if (last && last.last === x.i - 1) {
+        last.last = x.i;
+        last.to = s[x.i].t;
+        last.slide += d;
+      } else out.push({ foot: f as 0 | 1, from: s[x.i - 1].t, to: s[x.i].t, first: x.i - 1, last: x.i, slide: d, at: [0, 0, 0] });
+    }
+    for (const sp of out) {
+      let px = 0,
+        pz = 0,
+        y = Infinity;
+      for (let i = sp.first; i <= sp.last; i++) {
+        const p = s[i].feet[f];
+        px += p[0];
+        pz += p[2];
+        y = Math.min(y, p[1]);
+      }
+      const n = sp.last - sp.first + 1;
+      sp.at = [px / n, y, pz / n];
+    }
+    return out;
+  });
+  return { steps, mx, mz, spans };
+}
+
+function measure(clip: string, all: Sample[]): Motion {
+  // Short clips are kept whole: their blend is most of them.
+  const s = all.length > 2 && all[all.length - 1].t - all[0].t > 3 * BLEND ? all.filter((x) => x.t - all[0].t >= BLEND) : all;
+  const { steps, mx, mz, spans: locks } = footLocks(s);
+  const feet = steps.map((st, f) => {
     let slide = 0,
       skate = 0,
       fastest = 0;
@@ -101,7 +150,16 @@ function measure(clip: string, all: Sample[]): Motion {
       skate += r * x.dt;
       fastest = Math.max(fastest, r);
     }
-    return { planted: +(st.length / Math.max(1, s.length - 1)).toFixed(3), slide: +(slide * 100).toFixed(1), skate: +(skate * 100).toFixed(1), fastest: +fastest.toFixed(2) };
+    const spans = locks[f];
+    return {
+      planted: +(st.length / Math.max(1, s.length - 1)).toFixed(3),
+      slide: +(slide * 100).toFixed(1),
+      skate: +(skate * 100).toFixed(1),
+      fastest: +fastest.toFixed(2),
+      // Studio v2 A3: planted stretches and the most one of them skated (cm), as the foot-lock markers count them.
+      spans: spans.length,
+      worst: Math.max(0, ...spans.map((x) => x.slide)),
+    };
   });
   const first = s[0]?.root ?? [0, 0, 0],
     last = s[s.length - 1]?.root ?? first;
@@ -124,10 +182,29 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const results: Motion[] = [];
   const p = new T.Vector3();
   const world = (b: T.Bone): [number, number, number] => (b.getWorldPosition(p), [p.x, p.y, p.z]);
+  /** The lower of a foot's ankle and toe. */
+  const lower = (ankle: T.Bone, toe: T.Bone) => {
+    const a = world(ankle),
+      b = world(toe);
+    return a[1] <= b[1] ? a : b;
+  };
 
+  // Studio v2 A3: the inspector's markers watch the clip on the bar every drawn frame, root, feet and up to six bones.
+  let watching: { bones: T.Bone[]; feet: T.Bone[][] | null; sink(name: string, s: Sample): void } | null = null;
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) {
     before.apply(this, a);
+    const w = watching;
+    if (w) {
+      const n = host.now();
+      if (n.name && n.t !== undefined)
+        w.sink(n.name, {
+          t: n.t,
+          root: [host.pos.x, host.pos.y, host.pos.z],
+          feet: w.feet ? w.feet.map(([ankle, toe]) => lower(ankle, toe)) : [],
+          bones: w.bones.map(world),
+        });
+    }
     const r = recording;
     if (!r) return;
     const n = host.now();
@@ -149,11 +226,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     r.samples.push({
       t: n.t,
       root: [host.pos.x, host.pos.y, host.pos.z],
-      feet: r.feet.map(([ankle, toe]) => {
-        const a = world(ankle),
-          b = world(toe);
-        return a[1] <= b[1] ? a : b;
-      }),
+      feet: r.feet.map(([ankle, toe]) => lower(ankle, toe)),
     });
     if (dur !== undefined && n.t >= dur - 1 / 120) finish();
   };
@@ -375,5 +448,13 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       trail();
       return line.visible;
     },
+    /** Studio v2 A3: hand every drawn frame of the clip playing to `sink` (null stops): the root, both feet when the
+     *  fighter has them, and `bones` in their order. */
+    watch(w: { bones: T.Bone[]; sink(name: string, s: Sample): void } | null) {
+      watching = w && { ...w, feet: feetOf(host.bones()) };
+      return !!watching?.feet;
+    },
+    /** The planted stretches of `samples` (the last recording when left out), per foot, by footLocks(). */
+    locks: (samples?: Sample[]) => footLocks(samples ?? lastSamples).spans,
   };
 }

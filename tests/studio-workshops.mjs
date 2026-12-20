@@ -1,6 +1,6 @@
 // Studio v2: the test arenas and the four workshops (STUDIO_PLAN_V2.md section 7), on a build, headless and muted.
-//   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2).
-//                                                            Later loops add inspect (A3), skill (A4), qa (A5).
+//   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2),
+//                                                            inspect (A3), qa (A5). A later loop adds skill (A4).
 //   BASE=<buildDir of the commit before>   arena also compares the w:eclipse stand picture with that build's
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
@@ -21,15 +21,27 @@
 // and never asks for Rin04. public/assets/dummy.glb opened through the file field: a local entry with the manifest's
 // triangle count and no request for that path; after "Bỏ", the renderer's geometries and textures are back where they were.
 // package.json has no Spine.
+//
+// Part inspect (A3): every clip of rin and qing in __studio.inspect.clips() has its own fps (Qingxiao's read from the keys
+// of qingxiao.glb); the table goes to the log. One frame forward on Rin's A1 moves exactly 1/60 s, on a 30 fps clip (HIYUKI's
+// or Tuyết Ly's idle when the file is on this machine, else the construct's strike at the default rate) exactly 1/30 s.
+// Rin's Walk on the spot, every frame stepped through with the foot-lock markers on: the planted stretches per foot and
+// the most one slid equal __studio.motion.locks() of the same samples (the same code, within 1e-6). Walk playing with bone
+// and foot markers on: 0 childList records in the browser, the inspector and the dock over one second; dragging the scrub
+// bar (five input events between frames) writes the frame box at most once per frame. Idle_Graceful of
+// src/xiao-performance.glb attached to qing: ok, the share of matched bones logged; Fox_Idle_Float of boss_fox.glb: refused,
+// `missing` not empty. After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
+// Undo after an attach detaches; the markers link 0 shader programs and change no light.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch, show } from './lib/studio-page.mjs'
+import { qaPart } from './lib/studio-workshops-qa.mjs' // Studio v2 A5: part qa, described in that file
 
-const usage = 'node tests/studio-workshops.mjs <buildDir> [arena] [character]'
+const usage = 'node tests/studio-workshops.mjs <buildDir> [arena] [character] [inspect] [qa]'
 const outDir = buildDir(usage, true)
-const PARTS = { arena, character }
+const PARTS = { arena, character, inspect, qa: () => qaPart({ open, base, report, outDir }) }
 const parts = process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(PARTS)
 for (const p of parts) if (!PARTS[p]) { console.error('unknown part ' + p + '; usage: ' + usage); process.exit(2) }
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
@@ -389,6 +401,204 @@ async function character() {
   assert.deepEqual(r.qingOnly.rin, [], '?item=qing asked for Rin04')
   await q.close()
   console.log('character', JSON.stringify(r))
+}
+
+// ---- Part inspect (Studio v2 A3) ----
+async function inspect() {
+  const r = (report.inspect = {})
+  const page = await open(base + 'studio')
+  const ev = (fn, arg) => page.evaluate(fn, arg)
+  const wait = (ms) => page.waitForTimeout(ms)
+  await ev(() => window.__studio.ui.show('ws:animation'))
+  await ev(() => window.__studio.ui.show('tab:Soi clip'))
+  await wait(400)
+  const table = (item) => ev(async (item) => {
+    window.__studio.choose(item)
+    await new Promise((f) => setTimeout(f, 900))
+    await window.__studio.inspect.ready()
+    return window.__studio.inspect.clips().filter((c) => c.source === 'game').map((c) => [c.name, c.fps, c.frames, +c.dur.toFixed(4)])
+  }, item)
+
+  // Each clip's own rate.
+  r.clips = {}
+  for (const item of ['rin', 'qing']) {
+    const rows = (r.clips[item] = await table(item))
+    console.log(`${item}: ${rows.length} clips (name fps frames seconds)`)
+    for (const row of rows) console.log('  ' + row.join(' '))
+    assert(rows.length > 0, item + ' has no clips')
+    assert.deepEqual(rows.filter((c) => !c[1]).map((c) => c[0]), [], item + ': clips without fps')
+    for (const [name, fps, frames, dur] of rows) assert.equal(frames, Math.round(dur * fps), `${item} ${name}: frames`)
+  }
+
+  // One frame forward: 1/60 s on Rin's A1, 1/30 s on a 30 fps clip.
+  await ev(() => window.__studio.choose('rin'))
+  await wait(900)
+  const stepOf = (id) => ev(async (id) => {
+    const i = window.__studio.inspect
+    if (!i.play(id)) return null
+    i.pause()
+    const raf = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+    await raf()
+    i.frame(10)
+    await raf()
+    const t0 = window.__studio.now().t
+    i.frame(i.frame() + 1)
+    const t1 = window.__studio.now().t
+    await window.__studio.commands.run('time.forward')
+    const t2 = window.__studio.now().t
+    return { fps: window.__studio.tl.fps, frame: i.frame(), byFrame: t1 - t0, byKey: t2 - t1 }
+  }, id)
+  r.step = { A1: await stepOf('rin:A1') }
+  assert(r.step.A1 && r.step.A1.fps === 60, 'A1 is not at 60 fps: ' + JSON.stringify(r.step.A1))
+  assert(Math.abs(r.step.A1.byFrame - 1 / 60) < 1e-9 && Math.abs(r.step.A1.byKey - 1 / 60) < 1e-9, 'A1 frame step: ' + JSON.stringify(r.step.A1))
+  let thirty = null
+  for (const [item, clip] of [['hiyuki', 'idle'], ['xueli', null]]) {
+    await ev((item) => window.__studio.choose(item), item)
+    const name = await page.waitForFunction(() => window.__studio.now().name || null, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => null)
+    const c = await ev((want) => window.__studio.inspect.clips().find((c) => c.fps === 30 && (!want || c.name === want)), clip ?? (name || null))
+    if (name && c) { thirty = [item, c.id]; break }
+  }
+  if (!thirty) { await ev(() => window.__studio.choose('tacet')); await wait(800); thirty = ['tacet', 'tacet:Strike_Parry'] }
+  r.step.thirty = { item: thirty[0], ...(await stepOf(thirty[1])) }
+  assert(r.step.thirty.fps === 30 && Math.abs(r.step.thirty.byFrame - 1 / 30) < 1e-9 && Math.abs(r.step.thirty.byKey - 1 / 30) < 1e-9, '30 fps frame step: ' + JSON.stringify(r.step.thirty))
+
+  // Rin's Walk on the spot, every frame: the markers' foot locks are the motion lab's.
+  await ev(() => window.__studio.choose('rin'))
+  await wait(900)
+  const p0 = await ev(() => window.__studio.arena().programs), l0 = await ev(() => JSON.stringify(window.__studio.arena().lights))
+  r.walk = await ev(async () => {
+    const s = window.__studio, i = s.inspect
+    i.play('rin:Walk')
+    if (!s.tl.still) await s.commands.run('play.still')
+    i.markers({ feet: true })
+    const samples = await i.bake()
+    const mine = i.locks(), theirs = s.motion.locks(samples)
+    const sum = (l) => l.map((f) => ({ spans: f.length, worst: Math.max(0, ...f.map((x) => x.slide)), frames: f.map((x) => [Math.round(x.from * 60), Math.round(x.to * 60)]) }))
+    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), mine: sum(mine), motion: sum(theirs), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
+  })
+  console.log('walk', JSON.stringify(r.walk))
+  assert(r.walk.still, 'Walk is not on the spot')
+  assert(r.walk.samples >= r.walk.frames, `Walk sampled ${r.walk.samples} of ${r.walk.frames} frames`)
+  for (const f of [0, 1]) {
+    assert(r.walk.mine[f].spans > 0, 'no planted stretch of foot ' + f)
+    assert.equal(r.walk.mine[f].spans, r.walk.motion[f].spans, 'planted stretches of foot ' + f)
+    assert(Math.abs(r.walk.mine[f].worst - r.walk.motion[f].worst) < 1e-6, 'largest slide of foot ' + f)
+  }
+  const spans = r.walk.mine[0].spans + r.walk.mine[1].spans
+  assert.equal(r.walk.lane, spans, 'the Khóa chân lane')
+  assert.equal(r.walk.rows, spans, 'the foot-lock table')
+  assert(r.walk.drawn.visible && r.walk.drawn.vertices > 0, 'no rings drawn ' + JSON.stringify(r.walk.drawn))
+
+  // Playing with every marker on: no node added or removed in the panels; the frame box once per frame at most.
+  r.playing = await ev(async () => {
+    const s = window.__studio, i = s.inspect
+    i.markers({ bones: ['J_Bip_L_Hand', 'J_Bip_R_Hand', 'J_Bip_C_Head', 'Socket_Weapon_Tip'], feet: true })
+    await s.ui.show('dock:Dòng thời gian')
+    i.play('rin:Walk', { loop: true })
+    // Until every frame of the clip has been drawn once (a busy machine skips some in a round): the markers fill, and
+    // the lane and the table are written once.
+    const until = performance.now() + 20000
+    while (!i.locks() && performance.now() < until) await new Promise((f) => setTimeout(f, 100))
+    await new Promise((f) => setTimeout(f, 300))
+    const boxes = ['#st-browser', '#st-inspector', '#st-dock'].map((q) => document.querySelector(q))
+    const kinds = {}, where = []
+    const name = (n) => n.nodeType === 1 ? n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.split(' ').join('.') : '') + (n.dataset?.pane ? `[${n.dataset.pane}]` : '') : n.nodeName
+    const watch = new MutationObserver((list) => { for (const m of list) { kinds[m.type] = (kinds[m.type] || 0) + 1; if (m.type === 'childList' && where.length < 6) where.push(name(m.target) + ' < ' + name(m.target.parentElement ?? m.target) + ' < ' + name(m.target.closest('[data-pane]') ?? m.target)) } })
+    for (const b of boxes) watch.observe(b, { childList: true, subtree: true, attributes: true, characterData: true })
+    await new Promise((f) => setTimeout(f, 1000))
+    watch.disconnect()
+    return { kinds, where, drawn: i.drawn(), bones: i.markers().bones, whole: !!i.locks(), still: s.tl.still, loop: s.tl.loop }
+  })
+  console.log('playing', JSON.stringify(r.playing))
+  assert.equal(r.playing.kinds.childList ?? 0, 0, 'childList records in the panels while playing with markers: ' + JSON.stringify(r.playing))
+  assert(r.playing.whole, 'every frame of Walk was never drawn while it played')
+  assert(r.playing.drawn.visible && r.playing.bones.length >= 3, 'bone markers ' + JSON.stringify(r.playing))
+  r.scrub = await ev(async () => {
+    const s = window.__studio
+    s.inspect.pause()
+    const input = document.querySelector('#studio .st-scrub')
+    const box = document.querySelector('#studio .st-tl-time')
+    let writes = 0
+    const watch = new MutationObserver((list) => (writes += list.length))
+    watch.observe(box, { childList: true, subtree: true, characterData: true })
+    const per = []
+    const max = Number(input.max)
+    for (let k = 0; k < 20; k++) {
+      await new Promise((f) => requestAnimationFrame(f))
+      const before = writes
+      for (let j = 0; j < 5; j++) {
+        input.value = String(((k * 5 + j) / 100) * max)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      // What this frame wrote shows in the records taken before the next one.
+      await new Promise((f) => setTimeout(f, 0))
+      watch.takeRecords().forEach(() => writes++)
+      per.push(writes - before)
+    }
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+    watch.disconnect()
+    return { per, most: Math.max(...per), text: box.textContent }
+  })
+  console.log('scrub', JSON.stringify(r.scrub))
+  assert(r.scrub.most <= 1, 'the frame box was written more than once in a frame: ' + JSON.stringify(r.scrub))
+  await ev(() => window.__studio.inspect.markers({ bones: [], feet: false }))
+  await wait(300)
+  r.markers = { programs: (await ev(() => window.__studio.arena().programs)) - p0, lights: (await ev(() => JSON.stringify(window.__studio.arena().lights))) === l0 }
+  assert.deepEqual(r.markers, { programs: 0, lights: true }, 'markers: programs linked or lights changed')
+
+  // Quick attach on Qingxiao.
+  await ev(() => window.__studio.choose('qing'))
+  await wait(1200)
+  r.attach = await ev(async () => {
+    const s = window.__studio, i = s.inspect
+    const raf = (n = 2) => new Promise((f) => { const go = () => (--n < 0 ? f() : requestAnimationFrame(go)); go() })
+    // The drawn body's right hand (tip() reads the game's hidden rig, which stands still while a clip is attached).
+    const hand = () => { const b = s.rig.bones().find((b) => /RightHand$/.test(b.name)); b.updateWorldMatrix(true, false); return [b.matrixWorld.elements[12], b.matrixWorld.elements[13], b.matrixWorld.elements[14]] }
+    i.play('qing:Stringblade_1')
+    i.pause()
+    i.frame(12)
+    await raf(6)
+    const before = { name: s.now().name, t: s.now().t, tip: s.tip(), hand: hand() }
+    const perf = await i.load('qing:xiao-performance')
+    const idle = perf.find((c) => c.name === 'Idle_Graceful')
+    const ok = i.attach(idle, 'qing')
+    await raf(6)
+    const during = { name: s.now().name, rate: s.tl.stopped, tip: s.tip(), hand: hand(), attached: i.attached()?.id }
+    s.history.undo()
+    await raf(6)
+    const undone = { attached: i.attached(), name: s.now().name }
+    s.history.redo()
+    await raf(4)
+    const redone = i.attached()?.id
+    i.detach()
+    await raf(8)
+    const after = { name: s.now().name, t: s.now().t, tip: s.tip(), hand: hand() }
+    const fox = (await i.load('suhsin:boss_fox')).find((c) => c.name === 'Fox_Idle_Float')
+    const no = i.attach(fox, 'qing')
+    await raf(2)
+    return { before, ok, during, undone, redone, after, fox: no, attachedAfterFox: i.attached(), nameAfterFox: s.now().name }
+  })
+  const a = r.attach
+  const off = (p, q) => Math.max(...p.map((v, k) => Math.abs(v - q[k])))
+  a.tipOff = off(a.before.tip, a.after.tip)
+  a.moved = off(a.before.hand, a.during.hand)
+  a.handOff = off(a.before.hand, a.after.hand)
+  console.log('attach', JSON.stringify({ ok: a.ok, share: a.ok.matched + '/' + a.ok.total, fox: a.fox, before: a.before.name, after: a.after.name, tipOff: a.tipOff, handMoved: a.moved, handOff: a.handOff }))
+  assert(a.ok.ok && a.ok.root && a.ok.matched / a.ok.total >= 0.9, 'Idle_Graceful on qing: ' + JSON.stringify(a.ok))
+  assert(a.during.name.startsWith('attach:') && a.during.attached, 'the attached clip is not on the bar: ' + JSON.stringify(a.during))
+  assert(a.moved > 0.01, 'the attached clip does not move the drawn body: the right hand moved ' + a.moved + ' m')
+  assert.equal(a.undone.attached, null, 'undo does not detach')
+  assert.equal(a.undone.name, a.before.name, 'undo does not give the clip back')
+  assert(a.redone, 'redo does not attach again')
+  assert.equal(a.after.name, a.before.name, 'after detach(): the clip on the bar')
+  assert(a.tipOff < 0.001, 'after detach(): tip() moved ' + a.tipOff + ' m')
+  assert(a.handOff < 0.001, 'after detach(): the drawn right hand moved ' + a.handOff + ' m')
+  assert(!a.fox.ok && a.fox.missing.length > 0, 'Fox_Idle_Float on qing was not refused: ' + JSON.stringify(a.fox))
+  assert.equal(a.attachedAfterFox, null, 'a refused clip is attached')
+  assert.equal(a.nameAfterFox, a.before.name, 'a refused clip changed the clip on the bar')
+  keep('inspect-attach.png', await page.screenshot())
+  await page.close()
+  console.log('inspect', JSON.stringify({ step: r.step, walk: { mine: r.walk.mine }, markers: r.markers, scrub: r.scrub.most }))
 }
 
 try {

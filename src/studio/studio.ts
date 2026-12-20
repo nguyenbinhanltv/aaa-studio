@@ -28,8 +28,11 @@ import { toast } from "./toast";
 import { itemTree } from "./tree";
 import { vietnamese } from "./words";
 import { studioPerf } from "./perf";
+import { perfHud } from "./perfhud";
+import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
+import { studioInspect } from "./inspect";
 import { withGameplay } from "./ticks";
 import { studioShaderLab } from "./shaderlab";
 import { studioReplay } from "./replay";
@@ -46,11 +49,13 @@ import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { casts } from "./vfx/casts";
+import { roomBrowser } from "./vfx/browser";
+import { ROOMS } from "./vfx/room-list";
 import { unlock as unlockCastAudio } from "../sound";
 import { h } from "./ui/dom";
 import { studioShell, WORKSPACES, type PanelId, type WorkspaceId } from "./ui/shell";
 import { button } from "./ui/button";
-import { computed, signal } from "./ui/store";
+import { computed, effect, signal } from "./ui/store";
 import { startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
@@ -88,8 +93,12 @@ export interface StudioHost {
   fill(what: "qing" | "forte" | "fly" | "intro" | "energy"): void;
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
+  /** Studio v2 A5: hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
+  tuning: { stop: boolean; shake: number };
   /** The active fighter's weapon point and head, for tests. */
   tip(): number[];
+  /** Studio v2 V4: the active fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
+  hilt?(): number[];
   /** Cutscenes, from the fight's opening state. */
   movie: {
     start(id: string): void;
@@ -274,6 +283,8 @@ export function mount(host: StudioHost) {
   let tl: ReturnType<typeof timeline> | null = null;
   // Studio v2 L5: the dock's lanes of the clip's marks (src/studio/ui/lanes.ts).
   let lanes: ReturnType<typeof timelineLanes> | null = null;
+  // Studio v2 A3: the animation viewer's inspector (src/studio/inspect.ts), set up with the timeline.
+  let insp: ReturnType<typeof studioInspect> | null = null;
   let ref: ReturnType<typeof studioRefVideo> | null = null;
   // The effect player (Studio v2 V1, src/studio/vfx/player.ts): set up with the VFX drawer, ticked from the first frame.
   let vfx: ReturnType<typeof studioVfx> | null = null;
@@ -286,6 +297,7 @@ export function mount(host: StudioHost) {
     vfx?.tick(raw, replay.fixed);
     avatar.tick(raw, host.rate());
     xueli.tick(raw, host.rate());
+    insp?.tick();
     tl?.frame();
     lanes?.frame();
     ref?.frame();
@@ -337,15 +349,20 @@ export function mount(host: StudioHost) {
       { id: "Sổ nhân vật", ws: ["character"] },
       { id: "Rig", ws: ["character"], lab: true },
       { id: "Shader", ws: ["vfx"], lab: true },
+      { id: "Hiệu ứng", ws: ["library"] }, // Studio v2 V4: the picked reference card
       { id: "Ghi chú" },
       { id: "Tham khảo", ws: ["animation", "vfx"] },
+      { id: "Soi clip", ws: ["animation"] },
+      { id: "Kiểm thử", ws: ["arena"] }, // Studio v2 A5: hit-stop, shake, pictures, the QA bundle (src/studio/qa.ts)
     ],
     dock: [
+      { id: "Thư viện", ws: ["library"] }, // Studio v2 V4: the 98 reference cards, under the stage
       { id: "Dòng thời gian", ws: ["animation", "vfx"] },
       { id: "Hiệu năng", lab: true },
       { id: "Chuyển động", ws: ["animation"], lab: true },
       { id: "So sánh", ws: ["vfx"], lab: true },
       { id: "Số đo", ws: ["animation", "vfx"], lab: true },
+      { id: "Hồ sơ", ws: ["vfx"] },
     ],
     tabCmd: "ui.show",
     wsCmd: "ws.show",
@@ -423,16 +440,7 @@ export function mount(host: StudioHost) {
   const fx = sh.section(paneOf("VFX"), ["vfx"]);
   const castList = () => h("div", { class: "chips vx-casts" },
     ...casts.map(c => button({ variant: "bare", cmd: "vfx.cast." + c.id }, c.title)));
-  sh.section(
-    h(
-      "section",
-      { class: "sh-panel sh-empty", data: { pane: "Thư viện VFX" } },
-      h("p", null, "VFX 3D · SFX · Camera 360°"),
-      castList(),
-      button({ variant: "bare", cmd: "ws.show", args: "vfx" }, "Về Kỹ năng VFX"),
-    ),
-    ["library"],
-  );
+  sh.section(roomBrowser(), ["library"]);
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
@@ -568,6 +576,8 @@ export function mount(host: StudioHost) {
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
+    const a = insp?.now();
+    if (a) return a;
     const v = vfx?.now();
     if (v) return v;
     if (weaponOf() || localOn()) return { name: "" };
@@ -587,6 +597,19 @@ export function mount(host: StudioHost) {
     }
     return host.clip();
   };
+  insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
+    scene: host.scene,
+    tl: () => tl!,
+    item: () => item.id,
+    key: () => `${item.id}|${host.active()}`,
+    entry: () => characterOf(item.id) ?? local.list().find((m) => m.entry.id === item.id)?.entry,
+    clips: () => tl?.list() ?? [],
+    bones: () => rig.bones(),
+    rate: host.rate,
+    now: nowOf,
+    motion,
+    shown: shownSection("Soi clip"),
+  });
   tl = timeline(
     {
       clips: () => {
@@ -594,10 +617,11 @@ export function mount(host: StudioHost) {
         if (own()) return own()!.clips();
         if (sceneOf()) return SCENES.map((s) => s.clip);
         if (item.id === "tacet") return STRIKES;
-        if (isBoss()) return fox()?.studio.clips(item.id === "colossus") ?? [];
-        return grouped(item.id, withGameplay(item.id, host.clips()));
+        if (isBoss()) return insp!.rated(item.id, fox()?.studio.clips(item.id === "colossus") ?? []);
+        return grouped(item.id, insp!.rated(item.id, withGameplay(item.id, host.clips())));
       },
       hidden: (name: string) =>
+        insp?.clip(name) ??
         vfx?.clip(name) ??
         (own() ? own()!.clips().find((c) => c.name === name) : isBoss() || weaponOf() || localOn() || sceneOf() ? undefined : withGameplay(item.id, host.clips()).find((c) => c.name === name)),
       scene: () => !!sceneOf(),
@@ -606,6 +630,7 @@ export function mount(host: StudioHost) {
         return !!s && seekTo === null && (host.movie.at() ?? 0) >= s.clip.dur - 2 * END;
       },
       play: (name: string) => {
+        if (insp?.play(name)) return;
         if (vfx?.play(name)) return;
         if (weaponOf() || localOn()) return;
         if (own()) {
@@ -634,6 +659,7 @@ export function mount(host: StudioHost) {
       },
       now: nowOf,
       seek: (t: number) => {
+        if (insp?.seekTime(t)) return;
         if (vfx?.seekTime(t)) return;
         if (weaponOf() || localOn()) return;
         if (own()) return own()!.seek(t);
@@ -642,7 +668,7 @@ export function mount(host: StudioHost) {
         else if (isBoss()) fox()?.studio.seek(t);
         else host.seek(t);
       },
-      rate: (r?: number) => vfx?.rate(r) ?? host.rate(r),
+      rate: (r?: number) => insp?.rate(r) ?? vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         avatar.inPlace(on);
         xueli.inPlace(on);
@@ -660,6 +686,7 @@ export function mount(host: StudioHost) {
     },
     seek: (t) => tl?.seek(t),
     shown: shownSection("Dòng thời gian"),
+    feet: () => insp?.feet() ?? null,
   });
   document.body.append(shell);
   sh.layout();
@@ -839,7 +866,7 @@ export function mount(host: StudioHost) {
     fill: host.fill,
   };
   function runFx(f: Fx) {
-    if (casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
+    if (vfx?.api.room()) void vfx.api.close();
     const again = looped === f;
     drop();
     if (again) looped = f;
@@ -939,7 +966,7 @@ export function mount(host: StudioHost) {
       }
       fxList.append(row);
     }
-    if (!fxList.children.length)
+    if (!fxList.children.length && !avatarOn(item))
       fxList.append(h("p", { class: "st-soon" }, sceneOf() ? "Cutscene tự có hiệu ứng. Xem và tua trên thanh thời gian." : "Mục này không có chiêu riêng."));
     again.disabled = !lastFx || !fxOf().includes(lastFx);
     pressed(target, dummyOn);
@@ -952,7 +979,8 @@ export function mount(host: StudioHost) {
     item: () => item.id,
     fx: () => fxOf(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => (isBoss() || apart() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length)),
+    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === KATANA_CLIP || c.fps === 60 && !!c.hits)
+      : isBoss() || apart() || sceneOf() ? [] : withGameplay(item.id, host.clips()).filter((c) => !!c.cues?.length || !!c.stops?.length),
     run: (f) => {
       looped = null;
       fresh(f);
@@ -960,8 +988,8 @@ export function mount(host: StudioHost) {
     hold: (f, n) => replay.holdAt(() => ((looped = null), fresh(f)), n),
     holding: () => replay.remaining,
     release: () => replay.release(),
-    playClip: host.playClip,
-    seekClip: host.seek,
+    playClip: name => avatarOn(item) ? avatar.play(name) : host.playClip(name),
+    seekClip: t => avatarOn(item) ? avatar.seek(t) : host.seek(t),
     at: () => subject.at,
     timeline: () => tl,
     device: () => perf.device,
@@ -971,9 +999,27 @@ export function mount(host: StudioHost) {
     rate: host.rate,
     safe: () => safe,
     watch: (s) => perf.watch(s),
+    // Studio v2 V4: anchors and the cost meter for the reference cards.
+    tip: host.tip,
+    hilt: host.hilt,
+    bones: () => rig.bones(),
+    now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
+    cost: (r) => perf.cost(r),
   });
   fx.prepend(vfx.root);
+  vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
   fx.prepend(castList());
+  // Studio v2 V5: the dock's "Hồ sơ" tab (src/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
+  const dossierShown = shownSection("Hồ sơ");
+  const stopDossier = effect(() => {
+    if (!dossierShown() || !vfx) return;
+    queueMicrotask(() => stopDossier());
+    const v = vfx;
+    void import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+      shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
+      canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+    }));
+  });
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -1046,6 +1092,7 @@ export function mount(host: StudioHost) {
   // The arena to go back to: a cutscene is set in the old arena.
   let before = "studio";
   function choose(it: Item, openIai = false) {
+    if (vfx?.api.room()) void vfx.api.close();
     // Plan D1: a page opened on Qingxiao's own items has no Rin; anything else opens it again with her.
     if (!host.rin && !XIAO_ONLY.includes(it.id) && !NO_FIGHTER.includes(it.id) && !localOn(it)) {
       toast("Đang tải Rin…");
@@ -1111,6 +1158,7 @@ export function mount(host: StudioHost) {
           void o.load().then((ok) => {
             if (own() !== o) return;
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/assets.md`);
+            if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
             else tl?.pick("idle");
@@ -1236,7 +1284,7 @@ export function mount(host: StudioHost) {
     sh.capture(on);
   });
   function setWorkspace(id: WorkspaceId) {
-    if (id !== "vfx" && casts.some(c => c.id === vfx?.api.room()?.id)) void vfx?.api.close();
+    if (id !== "vfx" && vfx?.api.room() && vfx.api.room()?.id !== "vendor") void vfx.api.close();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1434,6 +1482,15 @@ export function mount(host: StudioHost) {
         };
         flip();
         history.push({ label: dummyOn ? "Đặt hình nộm" : "Cất hình nộm", undo: flip, redo: flip });
+      },
+    },
+    {
+      id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
+      async run(id) {
+        if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
+        setWorkspace("vfx");
+        await vfx?.api.open(id);
+        if (sh.ws.peek() !== "vfx") await vfx?.api.close();
       },
     },
     ...casts.map((c): Command => ({
@@ -1773,6 +1830,8 @@ export function mount(host: StudioHost) {
       // Studio v2 A2: the book of characters (src/studio/characters/).
       characters: chars,
       motion,
+      // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (src/studio/inspect.ts).
+      inspect: insp.api,
       shader,
       // Studio v2 L7: grab(), the picture in the 16:9 frame at 320x180, for the link and baseline checks.
       replay: { check: replayCheck, fixed: () => replay.fixed, grab: () => replay.grab() },
@@ -1807,8 +1866,8 @@ export function mount(host: StudioHost) {
       // The drawers' old names come first among the tabs, as scripts written against them expect (until L8).
       list: () => [
         ...WORKSPACES.map((w) => "ws:" + w.id),
-        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật"].map((n) => "tab:" + n),
-        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo"].map((n) => "dock:" + n),
+        ...["Hoạt ảnh", "VFX", "Cảnh", "Âm thanh", "Ghi chú", "Tham khảo", "Lab", "Rig", "Shader", "Sổ nhân vật", "Kiểm thử", "Soi clip"].map((n) => "tab:" + n),
+        ...["Dòng thời gian", "Hiệu năng", "Chuyển động", "So sánh", "Số đo", "Hồ sơ"].map((n) => "dock:" + n),
         ...["browser", "inspector", "dock", "scene", "audio"].map((n) => "panel:" + n),
       ],
       viewport: () => new DOMRect(safe.left, safe.top, safe.right - safe.left, safe.bottom - safe.top),
@@ -1819,4 +1878,52 @@ export function mount(host: StudioHost) {
       palette: commandPalette,
     }),
   });
+
+  // ---- Studio v2 A5: the Perf HUD and the testing tools (src/studio/perfhud.ts, src/studio/qa.ts) --------------------
+  const hud = perfHud(perf, sh.status);
+  const qa = studioQa({
+    host,
+    perf,
+    replay,
+    canvas: () => vfx?.canvas() ?? host.canvas,
+    item: () => item.id,
+    now: nowOf,
+    fps: () => (tl && tl.clip === nowOf().name ? tl.fps : 30),
+    state: () => {
+      const n = nowOf(),
+        fps = tl?.clip === n.name ? tl.fps : 30;
+      return { kind: "a5-local", item: item.id, arena: stage.key, shot: cam.shot, workspace: sh.ws.peek(), clip: n.name, t: n.t, frame: n.t !== undefined ? Math.round(n.t * fps) : undefined, fps, cam: cam.state() };
+    },
+    async restore(s) {
+      const it = ITEMS.find((i) => i.id === s.item);
+      if (it && it !== item) choose(it);
+      await new Promise((r) => setTimeout(r, 300));
+      setArena(s.arena);
+      setWorkspace(s.workspace as WorkspaceId);
+      if (s.clip && s.t !== undefined && tl?.pick(s.clip)) tl.seek(s.t);
+      cam.restore(s.cam as ReturnType<typeof cam.state>);
+      cam.cut();
+      sync();
+    },
+    start: () => {
+      looped = null;
+      if (lastFx && fxOf().includes(lastFx)) fresh(lastFx);
+      else if (tl?.clip) tl.pick(tl.clip);
+    },
+    attack: () => {
+      looped = null;
+      host.preview("idle");
+      host.settle();
+      setDummy(true);
+      tl?.reset();
+      cam.cut();
+      host.press("attack");
+    },
+    eye: () => cam.seen.eye.toArray(),
+    stops: (clip) => withGameplay(item.id, host.clips()).find((c) => c.name === clip)?.stops ?? [],
+    pane: sh.tabs.inspector.pane("Kiểm thử"),
+    beside: fxHead,
+  });
+  Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
+  Object.assign((window as unknown as { __studio: object }).__studio, { qa });
 }

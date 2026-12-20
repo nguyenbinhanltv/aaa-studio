@@ -234,9 +234,13 @@ try {
   // Timeline: play, seek, step, hold, loop, in place.
   await tab('Hoạt ảnh')
   const line = () => page.evaluate(() => ({ clip: document.documentElement.dataset.studioClip, label: document.querySelector('.st-tl-time').textContent, t: +document.querySelector('.st-scrub').value }))
-  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate, 60 a second for Rin04, 30 for the rest.
-  for (const [id, clip, least, fps] of [['rin', 'A3', 40, 60], ['qing', 'Stringblade_2', 40, 30], ['suhsin', 'Fox_Claw_Arc', 7, 30], ['colossus', 'Colossal_Cataclysm_Slam', 3, 30]]) {
+  // Studio v2 L5: frame numbers and the arrows' step follow the clip's own rate, 60 a second for Rin04. Since A3 a clip
+  // without its own rate takes the one of its keys in the GLB the game plays: 60 for Qingxiao's, the bosses' as read.
+  for (const [id, clip, least, rate] of [['rin', 'A3', 40, 60], ['qing', 'Stringblade_2', 40, 60], ['suhsin', 'Fox_Claw_Arc', 7, null], ['colossus', 'Colossal_Cataclysm_Slam', 3, null]]) {
     await choose(id)
+    const read = await page.evaluate(async (clip) => { await window.__studio.inspect.ready(); return window.__studio.inspect.clips().find((c) => c.name === clip)?.fps }, clip)
+    const fps = rate ?? read
+    assert(fps && read === fps, `${id} ${clip}: ${read} fps, not ${fps}`)
     const n = await page.locator('.st-clip').count()
     assert(n >= least, `${id}: ${n} clips`)
     assert(await page.evaluate(() => [...document.querySelectorAll('.st-clip')].slice(0, 5).every((b) => b.getBoundingClientRect().height >= 20)), 'clip rows are squashed')
