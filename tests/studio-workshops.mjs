@@ -517,29 +517,28 @@ async function inspect() {
     s.inspect.pause()
     const input = document.querySelector('#studio .st-scrub')
     const box = document.querySelector('#studio .st-tl-time')
-    let writes = 0
-    const watch = new MutationObserver((list) => (writes += list.length))
+    // Each write of the box, stamped with the frame it was made in (document.timeline's time is the frame's).
+    const stamps = new Map()
+    const note = (list) => { const at = document.timeline.currentTime; stamps.set(at, (stamps.get(at) || 0) + list.length) }
+    const watch = new MutationObserver(note)
     watch.observe(box, { childList: true, subtree: true, characterData: true })
-    const per = []
     const max = Number(input.max)
     for (let k = 0; k < 20; k++) {
       await new Promise((f) => requestAnimationFrame(f))
-      const before = writes
       for (let j = 0; j < 5; j++) {
         input.value = String(((k * 5 + j) / 100) * max)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
-      // What this frame wrote shows in the records taken before the next one.
-      await new Promise((f) => setTimeout(f, 0))
-      watch.takeRecords().forEach(() => writes++)
-      per.push(writes - before)
     }
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
+    note(watch.takeRecords())
     watch.disconnect()
-    return { per, most: Math.max(...per), text: box.textContent }
+    const per = [...stamps.values()].filter((n) => n > 0)
+    return { frames: per.length, writes: per.reduce((a, b) => a + b, 0), most: Math.max(0, ...per), text: box.textContent }
   })
   console.log('scrub', JSON.stringify(r.scrub))
   assert(r.scrub.most <= 1, 'the frame box was written more than once in a frame: ' + JSON.stringify(r.scrub))
+  assert(r.scrub.writes >= 10, 'the frame box did not follow the scrub bar: ' + JSON.stringify(r.scrub))
   await ev(() => window.__studio.inspect.markers({ bones: [], feet: false }))
   await wait(300)
   r.markers = { programs: (await ev(() => window.__studio.arena().programs)) - p0, lights: (await ev(() => JSON.stringify(window.__studio.arena().lights))) === l0 }
