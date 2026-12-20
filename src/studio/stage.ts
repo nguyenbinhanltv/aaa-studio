@@ -1,13 +1,16 @@
 // Studio stage: a thin layer over the book of arenas (src/studio/arenas/index.ts, Studio v2 A1). The old names still work:
-// "studio" opens Lưới trung tính on its light ground, "arena" opens Đấu trường cũ, so old notes (backdrop: "studio")
-// and __studio.backdrop() need no change. A note now keeps the arena: "studio", "arena", "neutral-grid:dark" or
-// "ink-wash-stage". Lights are the fixed rig's (src/core/lights.ts), made before the game's warm-up and only faded here.
+// "studio" opens the shared stage (Studio v3 N1, src/studio/stagekit/; Lưới trung tính before) in its Sáng mode, "arena"
+// opens Đấu trường cũ, so old notes (backdrop: "studio") and __studio.backdrop() need no change. A note now keeps the
+// arena: "studio", "arena", "neutral-grid:dark" (the stage in its Tối mode) or "ink-wash-stage". Lights are the fixed
+// rig's (src/core/lights.ts), made before the game's warm-up and only faded here.
 import type * as T from "three";
 import type { LightRig } from "../core/lights";
 import { arenaBook, type ArenaId } from "./arenas";
 
 export type Backdrop = "studio" | "arena";
 export const ARENAS: ArenaId[] = ["neutral-grid", "ink-wash-stage", "legacy-game-arena"];
+/** A key of the shared stage, in either mode: what every workspace but the Phòng tập may show. */
+export const isStageKey = (key: string) => key === "studio" || key === "neutral-grid" || key === "neutral-grid:light" || key === "neutral-grid:dark";
 
 export function studioStage(scene: T.Scene, arena: T.Object3D[], rig: LightRig) {
   const book = arenaBook(scene, arena, rig);
@@ -45,7 +48,13 @@ export function studioStage(scene: T.Scene, arena: T.Object3D[], rig: LightRig) 
       book.ground(g);
       apply();
     },
-    /** The turntable's floor; a weapon hangs away from it. */
-    floor: book.floor,
+    /** Studio v3 N1: the floor under the subject. `at` is a spot of its own (a weapon on the turntable, a VRM character
+     *  or a local model on their disc, `sink` metres under the spot: negative is over their disc); null: the fighters' middle of the stage. The ink-wash stage
+     *  hides its floor under a spot. */
+    spot(at: T.Vector3 | null, sink = 0, prop: T.Object3D | null = null, wide = 0.5) {
+      book.floor(!at);
+      book.kit.place(at, sink);
+      book.kit.turntable.carry(prop, wide);
+    },
   };
 }

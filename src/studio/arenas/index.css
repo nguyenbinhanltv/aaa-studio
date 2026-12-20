@@ -11,3 +11,7 @@
 #studio .sh-panel .st-backdrop button.on kbd {
   color: inherit;
 }
+/* Studio v3 N1: the test backdrops are the Phòng tập's; every other workspace shows the shared stage. */
+html:not([data-studio-ws="arena"]) #studio .st-backdrop {
+  display: none;
+}
