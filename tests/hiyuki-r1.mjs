@@ -29,6 +29,13 @@ try {
   page.on('response', r => { if (r.status() >= 400) console.warn(r.status(), r.url().slice(-120)) })
   await page.addInitScript(() => {
     window.tracks = []
+    window.spoken = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.numberOfChannels === 1)
+        spoken.push({ frame: __studio.now().t * 60, pitch: this.playbackRate.value })
+      return start.apply(this, args)
+    }
     const attach = AudioContext.prototype.createMediaElementSource
     AudioContext.prototype.createMediaElementSource = function (el) {
       window.tracks.push(el)
@@ -64,6 +71,15 @@ try {
     await page.click('.st-clip[data-clip="'+id+'"]')
     await page.waitForFunction(() => tracks.some(a => !a.paused && a.currentTime > 0 && a.readyState >= 2), null, { timeout: 15000 })
     assert.equal(Math.round((await page.evaluate(() => __studio.now().dur))*60), frames)
+    const cue = {416:192,451:101,251:37}[frames]
+    await seek(cue-10)
+    await page.evaluate(()=>{spoken.length=0;__studio.tl.setSpeed(.5);__studio.tl.stop(false)})
+    await page.waitForFunction(f=>__studio.now().t*60>f+7,cue,{timeout:10000})
+    const speech=await page.evaluate(()=>{__studio.tl.stop(true);return spoken})
+    assert.equal(speech.length,1,id+' battle cry')
+    assert.equal(speech[0].pitch,1)
+    assert(speech[0].frame>=cue-.01 && speech[0].frame<cue+5)
+    await page.evaluate(()=>__studio.tl.setSpeed(1))
     for (const f of marks) {
       await seek(f)
       assert.equal(Math.round((await page.evaluate(() => __studio.now().t))*60), f)

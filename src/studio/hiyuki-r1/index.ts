@@ -7,6 +7,7 @@ import { commands } from "../ui/commands";
 import type { Clip } from "../timeline";
 import { motion } from "./motion";
 import { petals } from "../../../tools/hiyuki-combat/petals.mjs";
+import { battleVoice } from "../hiyuki-combat/voice";
 import "../hiyuki-combat/panel.css";
 
 const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][] }> = {
@@ -31,6 +32,7 @@ function soundtrack() {
   const pause = () => element.pause();
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
   return {
+    duck(on: boolean) { element.volume = on ? .74 : 1; },
     pause,
     select(url: URL) {
       pause();
@@ -59,6 +61,12 @@ function soundtrack() {
 export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group, at: T.Vector3) {
   const data = await motion();
   const sound = soundtrack();
+  const voice = battleVoice(model);
+  const lines = {
+    "loi-giang": ["thunder", 192],
+    "anh-liet": ["shadow", 101],
+    "hoa-luan": ["fire", 37],
+  } as const;
   const view = h("select", { "aria-label": "Góc máy R1" },
     h("option", { value: "film" }, "Điện ảnh"), h("option", { value: "wide" }, "Góc rộng"));
   const fx = h("input", { type: "checkbox", checked: true });
@@ -103,6 +111,8 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   let angle = 0, tilt = 0, distance32 = 0;
   function stop() {
     if (!active) return;
+    voice.stop();
+    sound.duck(false);
     sound.pause();
     if (set?.lens && sceneLens.get(scene) === set.lens) sceneLens.delete(scene);
     active.root.removeFromParent();
@@ -119,6 +129,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   function play(name: string) {
     active = moves.get(name);
     if (!active) return;
+    voice.prepare(lines[active.id][0]);
     set = active.mount();
     if (active.id === "hoa-luan") panel.append(mix);
     else mix.remove();
@@ -168,7 +179,17 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     moves, play, stop, refresh,
     get active() { return !!active; },
     inPlace(on: boolean) { still = on; refresh(); },
-    update(t: number, rate: number) {
+    update(t: number, rate: number, seek = false) {
+      if (!active) return;
+      const [line, cue] = lines[active.id];
+      if (seek || t < time) {
+        voice.stop();
+        sound.duck(false);
+      } else if (!rate) voice.pause();
+      else {
+        if (time*60 < cue && t*60 >= cue) voice.speak(line, (t-cue/60)/rate);
+        sound.duck(voice.tick());
+      }
       if (time !== t || last < 0) {
         time = t;
         refresh();
