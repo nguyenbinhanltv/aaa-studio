@@ -18,6 +18,7 @@ Read AGENTS.md and docs/overview/current-state.md. Use [rig, acting and export r
 ## Specialist workflows
 
 - [Gait Motion and locomotion](references/gait.md) for walking, jogging, support phases, rolling contacts, shoe slip, flight and transitions between gaits.
+- [Secondary motion and inertia](references/secondary-motion.md) for hair, cloth and accessories. Separate carrier motion from tip motion, check seams, settling and history resets.
 - [Transition coverage](references/selection.md) for commands arriving at different stride phases. For fast sword sequences compare [beat timing](references/direction.md) with [camera and contact evidence](references/visual-loop.md).
 - [Advanced character rigging](references/advanced-rig.md) for bind-space mismatch, twist, joint collapse and grip changes.
 - [Procedural combat](references/procedural.md) for constrained two-joint IK, competing goals and correction order.

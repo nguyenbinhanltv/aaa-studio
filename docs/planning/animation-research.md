@@ -2,6 +2,55 @@
 
 **Đã thực hiện A–E ngày 21/12/2026 · mốc tài sản `ab61dc5` · nhân vật thử HIYUKI.** Người dùng duyệt triển khai cả năm phần để nâng cấp [kỹ năng hoạt ảnh](../../.agents/skills/aaa-combat-animation/SKILL.md). Đã bổ sung công cụ kiểm tra và hướng dẫn. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất, Studio và gameplay.
 
+## Chuyển động phụ và quán tính trên HIYUKI
+
+**Quyết định.** Đã bổ sung [hướng dẫn đo](../../.agents/skills/aaa-combat-animation/references/secondary-motion.md) và [công cụ phân tích](../../.agents/skills/aaa-combat-animation/scripts/secondary-trace.mjs) cho bước 06, 17, 18 và 20. Giữ chuyển động nướng sẵn trên cả sáu clip. Mỗi clip có 68 kênh xoay cho 13 chuỗi. Bảy cụm tóc và hai ruy băng gắn vào đầu. Bốn dải áo gắn vào hai cánh tay trên. Dùng model có SHA-256 bắt đầu bằng 06c131c7, gói diễn xuất 9f173152, gói di chuyển 155405f3 và gói R1 982116f2. Không gắn thêm mô phỏng vào Studio.
+
+### Nguồn và phạm vi
+
+- [Juni Kodama](https://x.com/JuniKodama/status/1565025482315563008) phân nhóm tóc theo vị trí và nhấn mạnh kiểm tra điểm neo trong [chuỗi bài về VRoid](https://threadreaderapp.com/scrolly/1565025482315563008). Đối chiếu với phân cấp xương và trọng số thật của HIYUKI. Không giả định tóc dài và ruy băng cần cùng độ trễ.
+- [m_sigepon](https://x.com/m_sigepon/status/1260541960181280770) mô tả thay đổi tâm tính chuyển động phụ khi avatar di chuyển. [Đặc tả VRM](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_springBone-1.0/README.md) giải thích lịch sử vị trí đầu chuỗi và hệ tọa độ tâm. Bản GLB đang dùng chỉ khai báo EXT_texture_webp. Không suy ra có VRM Spring Bone đang chạy từ tên mesh.
+- [Pafuhana](https://x.com/pafuhana1213/status/1300454762542817280) phối hợp Control Rig và KawaiiPhysics để hạn chế xuyên váy. [Tài liệu dự án](https://github.com/pafuhana1213/KawaiiPhysics) tách bảo toàn độ dài, giới hạn góc và va chạm. Đợt này đo chiều dài và theo dõi một điểm lưới, chưa kiểm xuyên vải. Bài đăng được đối chiếu qua dữ liệu công khai FxTwitter. Không dùng video trên X làm nguồn thông số.
+- [Bước thời gian cố định của Glenn Fiedler](https://gafferongames.com/post/fix_your_timestep/) định hướng phương pháp phát lại. Phần đo và thí nghiệm dưới đây là cách áp dụng cục bộ của dự án.
+
+### Tách chuyển động của xương gắn
+
+Tại mỗi khung, giữ hình dạng ở khung trước và đưa nó theo điểm neo cùng độ xoay của xương gắn hiện tại. So vị trí thật với vị trí dự báo đó. Độ dài các vectơ không cộng trực tiếp được vì các hướng có thể đối nhau. Đo lần nữa với cùng điểm neo nhưng thay hướng cánh tay hoặc đầu bằng hướng ngực. Mỗi chuỗi có một đỉnh lưới cố định gần đầu mút với trọng số ít nhất 0,5 cho xương cuối. Đây là mẫu đối chứng cục bộ.
+
+| Clip | Đuôi tóc giữa | Dải áo trước trái | Ruy băng trái |
+|---|---:|---:|---:|
+| Đi bộ | 9,4 · F128 | 32,1 · F502 | 8,2 · F3 |
+| Chạy nhẹ | 12,5 · F96 | 82,9 · F68 | 10,5 · F3 |
+| Đi → chạy → đi | 12,5 · F124 | 95,3 · F264 | 10,5 · F199 |
+| Lôi Giáng | 85,2 · F90 | 523,2 · F230 | 9,0 · F90 |
+| Ảnh Liệt | 78,2 · F135 | 543,6 · F287 | 8,7 · F181 |
+| Hỏa Luân | 94,9 · F68 | 613,0 · F67 | 11,6 · F68 |
+
+Mỗi ô ghi độ dịch tương đối lớn nhất của đầu chuỗi (mm trong 1/60 giây) và khung kết thúc khoảng đo. Đọc từng chuỗi trên chiều dài của nó. Ba chuỗi minh họa lần lượt dài khoảng 779, 1.156 và 112 mm.
+
+- **Tăng và giảm tốc.** Tại F264 của đoạn phối, dải áo trái dịch 95,3 mm theo tay nhưng chỉ 4,7 mm theo hướng ngực. [Bộ dựng chạy](../../pipelines/hiyuki-iai/gait-jog.mjs) giữ hướng rủ khi đổi góc tay. F280 dịch 68,9 mm khi cộng quãng tiến, còn 43,14 mm trong phép đo tại chỗ trước đây. Hai kết quả thuộc hai hệ quy chiếu.
+- **Lướt và xoay.** Tại F188 của Ảnh Liệt, đuôi tóc giữa dịch 1.373,1 mm trên sân, chỉ 18,4 mm so với đầu. Không dùng ngưỡng dịch trên sân để tự động kết luận tóc giật.
+- **Tiếp đất.** Tại F67 của Hỏa Luân, dải áo trái dịch 449,7 mm trên sân, 613,0 mm so với tay và 322,4 mm theo hướng ngực. Đỉnh 326 trên Spring_08_cape_l dịch 584,5 mm so với tay. Đây là đoạn cần soi bằng mắt trước khi sửa. F68 đuôi tóc giữa dịch 94,9 mm so với đầu, còn đỉnh 2906 trên Spring_01_ponytail dịch 95,7 mm. Ở Lôi Giáng, trong cửa sổ F221–243, đỉnh dịch chuyển do đầu mang theo nằm tại F231 và đỉnh tương đối tại F235, lệch 66,7 ms. Không coi độ lệch này là hằng số vật lý.
+
+### Thời gian ổn định và biên vòng
+
+Thử yêu cầu sáu khoảng liên tiếp ở 60 Hz có tốc độ do xương gắn mang theo ≤ 0,6 m/s và tốc độ tương đối ≤ 0,3 chiều dài chuỗi mỗi giây. Sau F68 của Hỏa Luân, ruy băng trái được xác nhận ở F85, tóc giữa ở F87, dải áo trái ở F91. Với tóc, F82 là khoảng đầu tiên đạt điều kiện, F87 là lúc đủ sáu khoảng, tương đương 317 ms kể từ mốc. Sau F231 của Lôi Giáng, cùng thứ tự đạt ở F245, F249, F253. Khi siết hệ số từ 0,3 xuống 0,2, dải áo Lôi Giáng chưa đủ thời gian ổn định tới F267. Các ngưỡng trên dành cho thí nghiệm này.
+
+Ba clip lặp có sai lệch vị trí tương đối ở biên dưới 0,001 mm. Với dải áo trước phải khi chạy nhẹ, chênh vectơ vận tốc một phía ở biên là 1,227 m/s theo tay ở 60 Hz và 0,947 m/s ở 480 Hz. Ở 480 Hz, chênh theo hướng ngực là 0,307 m/s và tại đỉnh lưới trên sân là 0,589 m/s. Đây là tín hiệu để soi điểm nối, chưa xác nhận lỗi thị giác. Lấy mẫu 30, 60, 120 Hz bằng cách tua trên cùng đồng hồ cho vị trí trùng ở các thời điểm chung. Hai lượt độc lập cho tám tệp JSON giống từng byte.
+
+### Đối chứng quán tính
+
+Chạy [chuỗi điểm độc lập](../../pipelines/hiyuki-iai/inertia-control.mjs) với đầu vào là quỹ đạo neo đo từ đoạn phối. Dùng [settle](../../.agents/skills/aaa-combat-animation/scripts/motion-kit.mjs) ở 120 Hz với hệ số giữ 0,9 mỗi bước, so ở các mốc chung 30 Hz khi phát 30, 60 và 120 Hz. Tạo bước nhảy gốc tọa độ 3 m dọc Z ở F280. Nếu giữ lịch sử cũ, sai lệch lớn nhất sau khi trừ dịch gốc là 1.503 mm ở tóc, 2.247 mm ở dải áo và 158 mm ở ruy băng. Nếu dời cả trạng thái hiện tại và trước đó hoặc dùng tâm theo quãng tiến, sai lệch dưới 0,0001 mm. Đây là lỗi cố ý trong mô hình kiểm thử. Chuỗi điểm không có lực trở về dáng gốc, giới hạn góc hay va chạm. Không dùng làm bản thay thế trực tiếp cho chuyển động đã duyệt.
+
+Chạy từ gốc dự án bằng Node 24. [Bộ đọc](../../pipelines/hiyuki-iai/secondary-study.mjs) dùng trực tiếp các gói Studio và thư mục mới. Có thể truyền thêm đường dẫn tới **review.json** của R1 sau `$out` để kiểm đăng ký khớp với ảnh.
+
+```powershell
+$out = "work/hiyuki-inertia-$([guid]::NewGuid())"
+node pipelines/hiyuki-iai/secondary-study.mjs $out
+node pipelines/hiyuki-iai/inertia-control.mjs $out
+node .agents/skills/aaa-combat-animation/scripts/test-secondary-trace.mjs
+```
+
 ## Độ che khuất trong Ảnh Liệt
 
 **Quyết định sau khi đo.** Giữ máy quay, tư thế và cả sáu mốc đã duyệt. Ưu tiên xem F228–231 khi cần làm rõ nhát thứ năm. Kết quả phân biệt hiện tượng giáp che một phần thân ở F201 với hiện tượng giáp che kiếm từ F204. Quan sát bằng mắt ở đợt trước chưa tách hai trường hợp này.
