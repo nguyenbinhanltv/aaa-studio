@@ -101,14 +101,20 @@ export interface OwnStage {
   ground(y: number): void;
   /** Show or hide the floor and its grid; the cyclorama stays. */
   floor(on: boolean): void;
+  /** Whether the floor hides what lies under the ground (it writes depth; on by default). Off, it is only drawn under
+   *  everything, as a grid of lines would be: what an effect puts below the ground shows through it. */
+  solid(on: boolean): void;
   /** Take it out of the scene and free its geometries, materials and textures. */
   dispose(): void;
 }
 
 /** The shared stage in `scene`, for a renderer without the main view's post chain (see the top of this file).
- *  Both meshes are drawn in the transparent pass, first of it (renderOrder) and fully opaque: after the scene's opaque
- *  parts, behind them by depth. A screen effect that masks the scene's opaque meshes by their materials (00GameDevs'
- *  impact-frame, setSubjects()) refuses a custom shader there and passes over transparent ones. */
+ *  Both meshes are opaque and drawn first of all (renderOrder), the cyclorama without depth at the far plane, then the
+ *  floor: whatever the scene draws comes after and over them. Drawn later, as the transparent pass's first parts, they
+ *  covered an effect's ground decals that blend in the opaque pass without writing depth (00GameDevs' fire-explosion,
+ *  energy-burst, shockwave, audit row 11). A screen effect that masks the scene's opaque meshes by their materials
+ *  (00GameDevs' impact-frame, setSubjects()) refuses a custom shader: its room hides `root` while that pass runs
+ *  (apps/studio/vfx/adapters/vendor.ts). */
 export function ownStage(scene: T.Scene): OwnStage {
   const maps = backdrop();
   const tone = (m: T.ShaderMaterial) => (renderer: T.WebGLRenderer) => {
@@ -119,7 +125,6 @@ export function ownStage(scene: T.Scene): OwnStage {
     uniforms: { map: { value: maps.light }, uTone: { value: 1 } },
     vertexShader: SWEEP_VERTEX,
     fragmentShader: SWEEP_FRAGMENT,
-    transparent: true,
     depthWrite: false,
   });
   const sweep = new T.Mesh(new T.PlaneGeometry(2, 2), sweepMaterial);
@@ -131,7 +136,6 @@ export function ownStage(scene: T.Scene): OwnStage {
     name: "stage-floor-own",
     vertexShader: FLOOR_VERTEX,
     fragmentShader: FLOOR_FRAGMENT,
-    transparent: true,
     uniforms: {
       uTone: { value: 1 },
       uFloor: { value: new T.Color(FLOOR.colour) },
@@ -145,7 +149,7 @@ export function ownStage(scene: T.Scene): OwnStage {
   const disc = new T.Mesh(new T.CircleGeometry(R.floor, 128), floorMaterial);
   disc.name = "stage:floor";
   disc.rotation.x = -Math.PI / 2;
-  // Under what stands on it: before the scene's own transparent parts.
+  // Under what stands on it: after the cyclorama, before the scene's own parts.
   disc.renderOrder = -100;
   disc.onBeforeRender = tone(floorMaterial);
   const root = new T.Group();
@@ -167,6 +171,9 @@ export function ownStage(scene: T.Scene): OwnStage {
     },
     floor(on) {
       disc.visible = on;
+    },
+    solid(on) {
+      floorMaterial.depthWrite = on;
     },
     dispose() {
       root.removeFromParent();

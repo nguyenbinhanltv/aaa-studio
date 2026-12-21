@@ -92,8 +92,9 @@ export interface RoomStage {
    *  their own materials) gets no floor and no quad: the backdrop's colour at the middle of the frame as a plain
    *  background. `lab` names the sealed lab whose backdrop the comparison draws instead; a room calls this where its
    *  lab built that backdrop, so the comparison makes its objects in the lab's order (three.js breaks ties in its draw
-   *  order by the order objects were made). */
-  dress(scene: T.Scene, o?: { ground?: number; floorless?: boolean; lab?: LabId }): Dressing;
+   *  order by the order objects were made). `solid: false`: the floor hides nothing under the ground (a reference
+   *  drawn over a grid of lines, whose effects reach below it). */
+  dress(scene: T.Scene, o?: { ground?: number; floorless?: boolean; lab?: LabId; solid?: boolean }): Dressing;
 }
 
 /** What a room gets from the Studio while it is mounted. */
@@ -257,6 +258,7 @@ export function labShell(host: ShellHost) {
           kind = "look";
           const own = ownStage(scene);
           own.ground(o.ground ?? 0);
+          own.solid(o.solid !== false);
           scene.fog = null;
           let held: StageMode | null = null;
           const follow = (m: StageMode) => own.setMode(held ?? m);
