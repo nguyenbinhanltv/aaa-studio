@@ -254,7 +254,7 @@ try {
         await page.waitForTimeout(1200)
         const l = await oldGame(page, current)
         report.items.push({ id, ms: r.ms, error: r.error, hud: l?.hud ?? null })
-        // Leave Xưởng nhân vật (and the old workshop over it) so the next item opens on the stage.
+        // Leave Xưởng nhân vật so the next item opens on the stage.
         await page.evaluate(() => { const c = window.__studio.avatar; if (c?.shown) return c.hide?.() }).catch(() => {})
       }
       say(`items: ${items.length} (${items.join(', ')})`)
