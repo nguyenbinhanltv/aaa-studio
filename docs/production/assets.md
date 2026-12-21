@@ -14,30 +14,24 @@ The [katana and scabbard](../../projects/studio-demo/content/weapons/xuyen-vu.ts
 
 | File | Clips | Triangles | What it is |
 |---|---:|---:|---|
-| `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | 46 (changing) | 336,540 | Qingxiao's body, drawn over the old rig |
-| `public/assets/qingxiao/qingxiao.glb` | 47 | 34,431 | Qingxiao's old rig: runs hidden and keeps the fight logic. Each image is only one pixel |
 | `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`apps/studio/avatar.ts`) |
 | `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in the grip coordinate frame (origin where the right hand holds it, blade along -Z, sharp edge along +Y) |
 | `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Scabbard, same coordinate frame: both hang on the attachment bone `katana_hip.L` |
-| `public/assets/xueli/xueli.vrm` | 0 | 109,121 | Tuyết Ly (VRM 1.0, MToon, 23 spring chains, expressions, katana on `weapon_R`): Studio only, loaded when selected (`apps/studio/xueli.ts`) |
-| `public/assets/boss_fox/boss_fox.glb` | 7 | 28,300 | Suhsin |
-| `public/assets/boss_fox/boss_fox_colossal.glb` | 3 | 15,536 | Giant Suhsin |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |
 | `public/assets/env/sanctuary.glb` | 0 | 55,372 | 18 reusable pieces of the arena |
 | `public/assets/vfx/vfx_meshes.glb` | 0 | 21,808 | Effect meshes |
 
 Alongside them are the flipbooks in `public/assets/vfx/` (lossless WebP; the original PNGs are in `assets/raw/vfx/`, outside git and the build). There is no music. The fight's sound effects are synthesized in code (see [audio.md](audio.md)); the only audio file for this part is the CC0 foley bank `projects/studio-demo/content/audio/foley-bank.wav` ([license](../../LICENSES/foley.md)). HIYUKI's lines and pre-mixed tracks are WAV, MP3 and OGG in `projects/studio-demo/content/characters/hiyuki-*/` (see [the HIYUKI page](character/hiyuki.md)).
 
+Qingxiao's two GLBs, Tuyết Ly's VRM and clips, and Suhsin's two GLBs left the project on 2026-12-21; copies are in `D:\claude-archive\xiao-removed` and the committed files are at git tag `before-xiao-removal`. The fight's stand-in fighter is built in code (`projects/studio-demo/content/practice/stand-in.ts`) and has no model file.
+
 ## Models not in git
 
-Models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them: rebuild each file from its pipeline. Copies of the 2026-12-18 versions are in `assets/raw/shipped/` (the old rig there still has its images).
+Models of 5 MB or more are not committed (`.gitignore` lists them). A fresh clone lacks them: rebuild each file from its pipeline. Copies of the 2026-12-18 versions are in `assets/raw/shipped/`.
 
 | File | Rebuild with |
 |---|---|
-| `public/assets/qingxiao-frostblade/qingxiao-frostblade.glb` | The Xiao pipeline in `work/xiao-kit/` and `work/xiao-rig/` (body from `work/xiao-frostblade-01/`) |
-| `public/assets/qingxiao/qingxiao.glb` | `pipelines/blender/qingxiao.py` and the passes in [animation.md](animation.md) |
 | `public/assets/hiyuki/HIYUKI.glb` | Outside this repo, in `D:\METAGRIT\charakuru-avatar` (see below) |
-| `public/assets/xueli/xueli.vrm` | `work/xueli/v01/16/coat_fit.py` writes `xueli-r11.vrm` there (see below) |
 
 Earlier versions are still in git up to commit `b61aad9`. A new worktree does not have these files: copy them from the main folder before building or testing.
 
@@ -55,17 +49,14 @@ The katana and scabbard come from Meshy's Shadow Katana, split, scaled down and 
 
 The Iai clip `ue_katana_iai` is in HIYUKI.glb. Her other clips are compressed data in `projects/studio-demo/content/characters/hiyuki-*/`, built by the pipelines listed on [the HIYUKI page](character/hiyuki.md).
 
-### Tuyết Ly
 
-An original character built in Blender from a concept (no Tripo or Charakuru). Every step, check and approval is in `work/xueli/v01/` (`log.md`, and `16/ANIM-PLAN.md` for animation). `work/xueli/v01/16/grip_fit.py` places the katana in the right fist (`xueli-16-r1.blend`); `work/xueli/v01/16/sleeve_fit.py` adds three spring chains per sleeve for the hanging pocket of the wide sleeves (`xueli-16-r2.blend`); the last step, `work/xueli/v01/16/coat_fit.py`, gives the long coat seven chains on its surface with weights blended smoothly around the body, then exports `xueli-r11.vrm`; copy it to `public/assets/xueli/xueli.vrm`.
 
-Her eight clips are VRMA files under 300 KB, committed in `public/assets/xueli/`. `work/xueli/v01/16/run_clip.sh <clip>` builds one clip from `work/xueli/v01/16/anim_gen.py` (keys, two-bone IK on every frame, export from Blender) and checks it against how three-vrm plays it. `xueli_walk` and `xueli_run` loop in place: the feet move back at 1 m/s and 3 m/s, the same speed her root moves (in the Studio with **Tại chỗ** (in place) off). The fourteen `xueli_hyk_<mã>.vrma` clips (`<mã>` = the move code) are HIYUKI's Combat moves (`projects/studio-demo/content/effects/hiyuki-combat/kit.mjs`, except IN and OUT), transferred at 60 Hz by `work/xueli/v01/16/combat/retarget.py`, run in Blender on `xueli-16-r1.blend` with `work/hiyuki-combat/Hiyuki.glb`; copy the output into `public/assets/xueli/`.
 
 ## Compression
 
 `node tools/optimize-assets.mjs` converts color textures to WebP; `--check` lists the status. The command only touches files that have no WebP yet, so run it again after a pipeline exports a file again.
 
-**Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The animated models (`qingxiao`, Suhsin) and the arena are compressed with meshopt, and their loaders need that.
+**Do not quantize positions, and do not run gltfpack or `gltf-transform meshopt`** on the effect meshes. Their shaders read `position` in meters and the custom attributes `_CORE`, `_FINISH`, `_INKW`, `_INKC`. Those tools break them without reporting an error. The arena is compressed with meshopt, and its loader needs that.
 
 To shrink such a model without changing any value: `node tools/glb-meshopt-lossless.mjs <in.glb> <out.glb>`. The command compresses geometry, morph targets and animation with no quantization, no filtering and no reordering, and checks that every buffer view decompresses to the original bytes.
 
@@ -80,10 +71,8 @@ These scripts write to `public/assets/` as soon as they run, and some are older 
 | `pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
 | `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
 | `pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
-| `pipelines/blender/qingxiao.py` | the event file, unless `QX_OUT` is set | yes, see [animation.md](animation.md) |
-| `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore; `pipelines/blender/jian.py` still uses its helper functions |
+| `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore |
 
-Xiao's sword is built in code (`projects/studio-demo/content/vfx/spirit-jian.ts`, `packages/animation/sword-rig.ts`). The old jian file (qingxiao_jian.glb) is still in git before 2026-12-18; `pipelines/blender/jian.py` and `pipelines/blender/jian_game.py` are the scripts that built it.
 
 Arena: `blender -b --python-exit-code 1 -P pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 
@@ -93,8 +82,7 @@ To slim down the folder of a finished milestone (drop EXR, caches and frame sequ
 
 `work/` is a workspace outside git, but the following items are inputs. Do not delete them when cleaning up:
 
-- The Python environment that `work/xiao-anim/ruler_x.py` runs in (the path is written in that script)
-- `work/boss_fox/fox-rigged.glb`: Suhsin
-- `work/weapons/`: source of the jian and the other weapons
+- `work/weapons/`: the weapon sources
+- The Xiao, Tuyết Ly and Suhsin folders (xiao-kit, xiao-rig, xiao-anim, xueli, boss_fox and the rest) left `work/` on 2026-12-21 for `D:\claude-archive\xiao-removed`.
 - `work/kit/backup-cleanup-2/`: textures before the switch to WebP
 - Rin's folders: `work/rin04-m04`, `work/rin04-m05`, `work/rin04-m08`, `work/rin04-m08a1`, `work/rin03-eclipse08G`, `work/rin-chain`, `work/rin-pure`, `work/rin-pose` and `work/rin-niji-material05` (locked). The user decided to keep them (2026-12-18), even after Rin was removed from the Studio.

@@ -121,7 +121,7 @@ Code: `projects/studio-demo/content/characters/hiyuki-combat/`, moves and links 
 | J2 | Bật trả (jumping return) | 58 | 30 | dodge f48 |
 | IN / OUT | Tuốt kiếm / Tra kiếm (draw / sheathe) | 70 / 84 | | |
 
-A command is accepted from 6 frames before to 3 frames after the link mark. A missed parry locks C1. Lines: はっ！ (A1), そこっ！ (parry), 遅い！ (C1 alone), 断つ！ (H1), 逃がさない！ (J1). Fourteen moves (all but IN, OUT) are also transferred to Tuyết Ly (see [assets.md](../assets.md#tuyết-ly)).
+A command is accepted from 6 frames before to 3 frames after the link mark. A missed parry locks C1. Lines: はっ！ (A1), そこっ！ (parry), 遅い！ (C1 alone), 断つ！ (H1), 逃がさない！ (J1).
 
 ## Voice
 

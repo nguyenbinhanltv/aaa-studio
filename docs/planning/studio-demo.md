@@ -9,13 +9,13 @@ Rules in force when adding or moving content:
 | Belongs to the Studio | Belongs to the project (studio-demo) |
 |---|---|
 | Project screen, seven workspaces, timeline, inspector, commands, undo and checks | Item list, character names, weapon tree, clips, sockets, markers, rule for choosing the first item |
-| GLB, VRM, animation and material loaders, renderer, camera, neutral stage, memory management | Xiao, HIYUKI, Tuyết Ly, Suhsin, dummies, props, environments, sample stages and their own lighting |
+| GLB, VRM, animation and material loaders, renderer, camera, neutral stage, memory management | HIYUKI, Tạ Hồi Yến, the stand-in fighter, dummies, props, environments, sample stages and their own lighting |
 | Effect emitters, parameter tools, library viewer, image checker | Sample moves, specific VFX recipes, own shaders, textures, meshes, presets, room catalog, previews |
 | Mixer, DSP, playback clock, measuring tools, decoding, volume control | Foley and its index, cues, per-move sound builders, recordings, voice lines, sound-to-motion link table |
 | **Phòng tập** (practice room) interface, shared input, reusable simulation | Combat rules, team setup, opponent AI, hit tables, balance and the demo's own feedback |
 | SQLite, object store, permissions, history, approvals, backups | Content records, dependencies, source permissions and the demo's editing data |
 
-- **Split by behavior, not by file.** An emitter that takes time and parameters belongs to the Studio; Xiao's sword chain, with its colors, timing and meshes, belongs to the project. Keep shared technical modules in `packages/`. Until a second project uses it, do not put character configuration into the SDK.
+- **Split by behavior, not by file.** An emitter that takes time and parameters belongs to the Studio; a character's sword chain, with its colors, timing and meshes, belongs to the project. Keep shared technical modules in `packages/`. Until a second project uses it, do not put character configuration into the SDK.
 - **Data and rights keep their current owner.** Outside download sources, the 98 reference effects, the 66 material samples, the Charakuru kit, skills, API keys and other game data do not belong to the demo. The demo only references the parts it is allowed to. Do not ship user notes or the `work/` folder.
 - **Tu Tiên** is an optional integration: not preinstalled, no card shown, loaded only when the user chooses to connect it or when the integration test runs in its own test store ([contract](../../integrations/tutien3d/README.md)).
 - **Stable IDs** such as `character-xiao`; do not use paths as keys, and do not tag v2, final or latest.
@@ -24,7 +24,7 @@ Rules in force when adding or moving content:
 
 - **Create an empty project.** Catalog with 0 assets, 0 notes, 0 presets, 0 jobs, only the neutral stage, no sample content copied. `activeProject()` in `apps/studio/project/storage.ts` currently always returns `studio-demo`; once there are several projects it must return the open project. Along with it: a per-project asset library, thumbnails, dependencies, permissions, history and restore ([roadmap](../roadmap.md)).
 - **Move the physical files.** The catalog already owns the demo's 88 files, but models and clips are still served from `public/`. Move each group into the project package, check SHA-256 and every caller before removing the old path. Large models stay outside Git under the [data rules](../operations/data.md).
-- **Opening Studio Demo without naming an item** still loads the fight chunk and Suhsin through `startSet` in `projects/studio-demo/content/items.ts`. Target: open as with `&item=qing`.
+- **Opening Studio Demo without naming an item** still loads the fight chunk through `startSet` in `projects/studio-demo/content/items.ts` (Suhsin no longer loads: she was removed on 2026-12-21). Target: open as with `&item=hiyuki`.
 - **A preset saved right after the Studio is ready can be lost:** `resumeProject` in `apps/studio/studio.ts` runs after `__studio.ready` and reapplies the saved preset.
 - **Closing a project** is a full-page navigation; the process's GPU memory has not been measured, and opening the Studio with a model missing has not been tested (only tested at cold start).
 
