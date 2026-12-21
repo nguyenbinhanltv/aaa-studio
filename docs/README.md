@@ -1,86 +1,74 @@
-# Tài liệu AAA Studio
+# AAA Studio docs
 
-**Bắt đầu** · [Khởi chạy](../README.md) · [Trạng thái hiện tại](overview/current-state.md) · [Lộ trình](roadmap.md) · [Quy tắc agent](../AGENTS.md)
+**Start** · [Getting started](../README.md) · [Current state](overview/current-state.md) · [Roadmap](roadmap.md) · [Agent rules](../AGENTS.md)
 
-Tìm theo công việc. Đọc hướng dẫn vận hành để chạy hệ thống. Xem kế hoạch và nghiên cứu để biết phần còn thử nghiệm. Mỗi chủ đề chỉ có một bản mặc định.
+Find pages by task. The [status](overview/current-state.md) records what is true now, the [roadmap](roadmap.md) records what comes next. Plans keep only open work; research is reference material. Each topic has one current page, written in English.
 
-## Tổng quan
+## Overview
 
-- [Trạng thái AAA Studio](overview/current-state.md)
+- [AAA Studio status](overview/current-state.md)
+- [Roadmap](roadmap.md)
 
-## Kiến trúc
+## Architecture
 
-- [Cấu trúc từng thư mục và thứ tự tách mã · Đề xuất](architecture/structure.md)
-- [Kiến trúc local của AAA Studio](architecture/local.md)
-- [Kiến trúc giao diện và runtime](architecture/overview.md)
+- [AAA Studio architecture: folders, dependencies, startup, project data](architecture/overview.md)
+- [Local architecture: SQLite, API, MCP and worker](architecture/local.md)
 
-## Sử dụng Studio
+## Using the Studio
 
-- [Hướng dẫn sử dụng Studio](studio/guide.md)
+- [Studio user guide](studio/guide.md)
 
-## Sản xuất nội dung
+## Content production
 
-- [Hoạt ảnh](production/animation.md)
-- [Tài nguyên](production/assets.md)
-- [Âm thanh](production/audio.md)
-- [HIYUKI · Kế hoạch diễn quyến rũ: biểu cảm và giọng](production/character/hiyuki/allure.md)
-- [Hiyuki · Kế hoạch hai bộ katana](production/character/hiyuki/jade-unity.md)
-- [Hiyuki · Bộ kiếm chiến đấu](production/character/hiyuki/katana-combat.md)
-- [HIYUKI · Nâng cấp Iai katana trong Studio](production/character/hiyuki/katana-upgrade.md)
-- [HIYUKI · Chuyển động, biểu cảm và giọng nói](production/character/hiyuki/kohaku-performance.md)
-- [Ba chiêu kiếm R1 của HIYUKI](production/character/hiyuki/r1.md)
-- [HIYUKI · Student 10 · Nghiên cứu chuyển động, hiệu ứng và âm thanh](production/character/hiyuki/student10-study.md)
-- [Hiyuki · Phân tích ba bộ kiếm thuật](production/character/hiyuki/three-slash-study.md)
-- [HIYUKI · Tử Đoạn, Hồng Nguyệt và Tinh Liên](production/character/hiyuki/three-slashes.md)
-- [HIYUKI · Tuyết Mai — kế hoạch sửa rig và nâng cấp kiếm thuật](production/character/hiyuki/tuyet-mai.md)
-- [Nhân vật](production/characters.md)
-- [Hiệu ứng](production/vfx.md)
+- [Animation](production/animation.md)
+- [Assets](production/assets.md)
+- [Audio](production/audio.md)
+- [HIYUKI: acting, voice and the sword sets](production/character/hiyuki.md)
+- [Characters](production/characters.md)
+- [Effects](production/vfx.md)
 - [Huyết Hoa](production/huyet-hoa.md)
 
-## Hướng dẫn đi cùng mã
+## Guides that live with the code
 
-Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa ngay tại nguồn của từng quy trình.
+Use these READMEs directly when you run a script or build a package. Edit them at the source of each pipeline.
 
-| Nhóm | Hướng dẫn |
+| Group | Guide |
 |---|---|
-| Dự án mẫu | [Studio Demo](../projects/studio-demo/README.md) |
-| Tích hợp tùy chọn | [Tu Tiên](../integrations/tutien3d/README.md) |
-| Kiếm thuật | [Chiến đấu](../pipelines/hiyuki-combat/README.md) · [Iai](../pipelines/hiyuki-iai/README.md) · [Song kiếm](../pipelines/hiyuki-twin/README.md) |
-| Chiêu thức | [Ảnh Liệt](../pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../pipelines/hiyuki-water/README.md) |
-| Hiệu ứng | [Nhật thực](../pipelines/eclipse-three/README.md) · [Twin Casts](../pipelines/twin-casts/README.md) |
-| Âm thanh | [Phòng nghe](../pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Giấy phép Foley](../LICENSES/foley.md) |
+| Sample project | [Studio Demo](../projects/studio-demo/README.md) |
+| Optional integration | [Tu Tiên](../integrations/tutien3d/README.md) |
+| Swordplay | [Combat](../pipelines/hiyuki-combat/README.md) · [Iai](../pipelines/hiyuki-iai/README.md) · [Twin swords](../pipelines/hiyuki-twin/README.md) |
+| Moves | [Ảnh Liệt](../pipelines/hiyuki-anh-liet/README.md) · [Hỏa Luân](../pipelines/hiyuki-hoa-luan/README.md) · [Lôi Giáng](../pipelines/hiyuki-loi-giang/README.md) · [Lôi Trảm](../pipelines/hiyuki-lightning/README.md) · [Thủy Trảm](../pipelines/hiyuki-water/README.md) |
+| Effects | [Nhật thực](../pipelines/eclipse-three/README.md) · [Twin Casts](../pipelines/twin-casts/README.md) |
+| Audio | [Phòng nghe (listening room)](../pipelines/audio/pilot/README.md) · [AivisSpeech](../pipelines/voice/aivis/README.md) · [VOICEVOX](../pipelines/voice/voicevox/README.md) · [Foley licenses](../LICENSES/foley.md) |
 
-## Phát triển
+## Development
 
-- [Phối hợp công việc trên Studio](development/studio-agents.md)
-- [Kiểm thử Studio](development/testing.md)
-- [Móc `data-*` và hợp đồng `__studio` của giao diện](development/studio-hooks.md)
+- [Coordinating work on the Studio](development/studio-agents.md): worktrees, one branch per task, the gate before merging, PRs into main
+- [Studio testing](development/testing.md): the full gate, the browser test queue, a table of every test
+- [Studio interface hooks: `data-*` and `window.__studio`](development/studio-hooks.md)
 
-## Quyết định
+## Decisions
 
-- [Tổ chức dự án và quy tắc đặt tên](decisions/organization.md)
+- [Project organization and naming rules](decisions/organization.md): folder tree, documentation language, naming and history
 
-## Vận hành
+## Operations
 
-- [Dữ liệu và quyền sở hữu](operations/data.md)
-- [AAA Studio local · Windows](operations/local.md)
-- [Kiểm chứng và bàn giao](operations/verification.md)
+- [Data and ownership](operations/data.md): Git, AAA_HOME, production sources, file cleanup
+- [Local AAA Studio · Windows](operations/local.md): API, MCP, worker, Tu Tiên integration checks, backups
+- [Verification and handoff](operations/verification.md): commands to run, reports, latest evidence
 
-## Kế hoạch chuyên đề
+## Topic plans
 
-- [Nâng cấp kỹ năng animation từ Gait Motion](planning/gait-motion.md)
-- [Nghiên cứu bài viết trên X để nâng cấp kỹ năng hoạt ảnh](planning/animation-research.md)
-- [Studio mở trống, chỉ cài kèm studio-demo](planning/studio-demo.md)
-- [Giọng nhân vật · Kế hoạch kết nối AivisSpeech với Codex](planning/audio/aivisspeech.md)
-- [Chọn SFX miễn phí có sẵn trên ElevenLabs](planning/audio/free-sfx.md)
-- [Kế hoạch nâng chất lượng SFX bằng ElevenLabs, âm thu và code](planning/audio/sfx.md)
-- [Kế hoạch nâng chất lượng âm thanh tổng hợp bằng code](planning/audio/synthesis.md)
-- [Xưởng Charakuru](planning/charakuru.md)
-- [Cloud · Tạm hoãn](planning/cloud.md)
+- [Studio Demo · boundaries and open work](planning/studio-demo.md)
+- [Audio · open work](planning/audio.md)
+- [HIYUKI animation research and diagnostic tests](planning/animation-research.md)
+- [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
+- [Xưởng Charakuru (Charakuru workshop)](planning/charakuru.md)
+- [Cloud · On hold](planning/cloud.md)
 
-## Nghiên cứu
+## Research
 
-- [Bản đồ tách runtime và giao diện](research/runtime-inventory.md)
-- [Nghiên cứu tích hợp Spine](research/spine.md)
-- [Khảo sát khởi động và workspace](research/studio-audit.md)
-- [Khả năng tích hợp WebGPU](research/webgpu.md)
+- [Spine 4.1 · reference notes](research/spine.md)
+- [HIYUKI swordplay reference videos](research/hiyuki-references.md)
+- [Startup and workspace review](research/studio-audit.md)
+- [Feasibility of moving to WebGPU](research/webgpu.md)

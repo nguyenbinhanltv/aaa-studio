@@ -12,7 +12,7 @@ file, and `manifest.json` lists each file's name, category, length, page and sha
   shows every file as `R100`.
 - **How it is used:** the Studio's reference shelf loads one file at a time with `import()` and draws it in its own room
   (`src/studio/vfx/library.ts`, `src/studio/vfx/adapters/vendor.ts`). Each one is labelled "Tham khảo, không phải hiệu ứng
-  của Vesper". None is attached to a character's kit.
+  của Vesper" (reference, not a Vesper effect). None is attached to a character's kit.
 - **Served in dev and preview only** (the user's answer to question 5 of `STUDIO_PLAN_V2.md`): `tools/vite-vfx-vendor.ts`
   checks every sha256 and MIT notice when the server or build starts, serves the files in dev and preview, and copies
   none into the build. Redistribution rights have not been checked.
@@ -30,7 +30,7 @@ shader pages to definitions that ship with three.
 
 - **Where it came from:** moved unchanged from `.agents/skills/aaa-combat-vfx/assets/library/materials/exports/` and its
   two JSON files (tag `vfx-library-frozen`) in Studio v2 loop V9, 2026-12-20. Every file shows as `R100`.
-- **How it is used:** the Studio's room "Mẫu vật liệu" (`src/studio/vfx/rooms/materials.ts`,
+- **How it is used:** the Studio's room **Mẫu vật liệu** (material samples) (`src/studio/vfx/rooms/materials.ts`,
   `src/studio/vfx/adapters/material.ts`) loads one sample at a time with `import()`, labelled "Tham khảo, không phải hiệu
   ứng của Vesper". None is attached to a character's kit.
 - **Served in dev and preview only**, by the same plugin and on the same terms as `00gamedevs/`: it checks every sha256,

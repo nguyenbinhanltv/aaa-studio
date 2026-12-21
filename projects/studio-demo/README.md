@@ -1,13 +1,13 @@
 # Studio demo
 
-[Thiết kế và kiểm nghiệm](../../docs/planning/studio-demo.md). Đây là dự án duy nhất cài kèm. Chỉ mở nội dung sau khi chọn dự án. Demo sở hữu nhân vật, model, clip, sân, chiêu, VFX, SFX, cue và dữ liệu mẫu. Không phát kèm ghi chú cá nhân.
+[Ownership boundaries and open work](../../docs/planning/studio-demo.md). This is the only project that ships with the Studio. Its content opens only after the project is chosen. The demo owns its characters, models, clips, arenas, moves, VFX, SFX, cues and sample data. No personal notes ship with it.
 
-Bạn có thể sửa và lưu trực tiếp vào chính studio-demo trên máy, không cần nhân bản. Lần mở sau dùng nội dung đã lưu. Thay đổi chỉ nằm trong kho local, không đồng bộ hoặc phát hành ra ngoài. Đặt lại mẫu ban đầu là thao tác riêng có xác nhận và sao lưu.
+You can edit and save straight into studio-demo itself on your machine, without making a copy. The next time it opens, it uses the saved content. Changes stay in the local store and are not synced or published anywhere. Resetting to the original sample is a separate action with a confirmation and a backup.
 
-## Dữ liệu dự án
+## Project data
 
-- [project.json](project.json) cung cấp metadata cho màn đầu. [index.html](index.html) khởi động phiên khi mở dự án.
-- [catalog/assets.json](catalog/assets.json) quản lý ID, loại, vị trí, kích thước và SHA-256 của 88 file. Có 42 file ở public/assets theo [quy trình sản xuất](../../docs/production/assets.md). Bản dựng chỉ sao chép file public có trong catalog. File lớn vẫn dựng bên ngoài Git.
-- [content](content) gồm characters, animation, audio, practice, vfx, effects và bảng mục. Trong đó có 38 module và shader phục vụ lúc chạy được tách khỏi pipelines cùng các khai báo kiểu. Các công cụ sản xuất nhập chúng từ dự án.
-- Dữ liệu chỉnh sửa nằm trong AAA_HOME. Mỗi lần lưu tạo bản ghi nội bộ cùng ID dự án để kiểm xung đột và phục hồi. Không đặt số phiên bản vào tên thư mục. Gỡ một mục mẫu chỉ thay đổi catalog, không làm hỏng chiêu phụ thuộc.
-- Đối chiếu bằng `node tools/studio/project-catalog.mjs`. Chỉ dùng thêm --write sau khi có đủ nguồn và đã xác nhận thay đổi. [Ngân sách](../../tools/studio/budgets.json) kiểm riêng tải demo, còn [kiểm thử dự án](../../tests/project.mjs) đo trang chưa mở.
+- [project.json](project.json) gives the metadata for the start screen. [index.html](index.html) starts the session when the project opens.
+- [catalog/assets.json](catalog/assets.json) tracks the ID, type, location, size and SHA-256 of 88 files. 42 files are in public/assets, following the [production process](../../docs/production/assets.md). The build copies only the public files listed in the catalog. Large files are still built outside Git.
+- [content](content) holds characters, animation, audio, practice, vfx, effects and the item tables. It includes 38 runtime modules and shaders split out of pipelines, together with their type declarations. The production tools import them from the project.
+- Edited data lives in AAA_HOME. Each save writes an internal record with the project ID, used to detect conflicts and to recover. Do not put a version number in a folder name. Removing a sample item changes only the catalog and does not break the moves that depend on it.
+- Check with `node tools/studio/project-catalog.mjs`. Add --write only when all sources are present and the change has been confirmed. The [budgets](../../tools/studio/budgets.json) check the demo's load separately, and the [project test](../../tests/project.mjs) measures the page before a project is opened.

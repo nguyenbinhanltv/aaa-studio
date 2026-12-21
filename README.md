@@ -1,12 +1,12 @@
 # AAA Studio
 
-Công cụ biên tập nhân vật, chuyển động, VFX và âm thanh bằng Three.js. Giao diện tiếng Việt, có Phòng tập để kiểm tra trong chiến đấu. Đầu vào của Studio là mô hình và dữ liệu đã được phép sử dụng.
+A Three.js editor for characters, motion, VFX and audio. The interface is in Vietnamese, with a **Phòng tập** (training room) to test content in combat. The Studio's inputs are models and data cleared for use.
 
-[Đọc tài liệu](docs/README.md) · [Lộ trình](docs/roadmap.md) · [Trạng thái](docs/overview/current-state.md) · [Quy tắc agent](AGENTS.md)
+[Read the docs](docs/README.md) · [Roadmap](docs/roadmap.md) · [Status](docs/overview/current-state.md) · [Agent rules](AGENTS.md)
 
-## Chạy trên Windows
+## Run on Windows
 
-Với Node 24.14–24.x, chạy các lệnh sau ở gốc bản clone mới để mở giao diện Studio. Xem [tài sản cần có](docs/production/assets.md) trước khi chạy. Trong worktree có node_modules dùng chung qua junction, bỏ qua bước cài lại.
+With Node 24.14–24.x, run these commands at the root of a fresh clone to open the Studio interface. Check the [required assets](docs/production/assets.md) before you run. A worktree made with `bash tools/studio/worktree.sh add <tên>` shares `node_modules` and `apps/node_modules` through junctions, so skip the install step.
 
 ```powershell
 npm.cmd ci
@@ -14,24 +14,24 @@ npm.cmd --prefix apps ci --ignore-scripts
 npm.cmd run dev
 ```
 
-Mở địa chỉ Vite in ra. Đường dẫn / và /studio mở danh sách dự án. Chọn **Studio Demo → Mở dự án** để vào bảy không gian làm việc. Chọn **Tài nguyên** để chỉnh trực tiếp catalog trên máy. Trong trình biên tập, mở **Dự án → Lưu trên máy** rồi **Đóng dự án**. Liên kết cũ yêu cầu chọn Mở dự án trước khi tiếp tục. Xem [hướng dẫn sử dụng](docs/studio/guide.md) và [bộ kiểm thử](docs/development/testing.md).
+Open the address Vite prints. The paths / and /studio open the project list. Choose **Studio Demo → Mở dự án** (open project) to enter the seven workspaces. Choose **Tài nguyên** (assets) to edit the local catalog directly. In the editor, open **Dự án → Lưu trên máy** (Project → save locally), then **Đóng dự án** (close project). A link without `?project=studio-demo` stops at the project page; choose **Mở dự án** to continue. See the [user guide](docs/studio/guide.md) and the [test suite](docs/development/testing.md).
 
-Kho tài nguyên SQLite, worker và MCP chạy độc lập. Xem [cài đặt local](docs/operations/local.md) để nhập, duyệt, xuất và khôi phục gói. Cloud đang tạm hoãn.
+The SQLite asset store, the worker and MCP run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.
 
-Chọn **Phòng tập** để chọn đối thủ, đổi sân và bật hoặc tắt HUD. Bấm **Lên sân** để điều khiển. **Esc** hoặc **Thoát điều khiển** trả lại góc máy và clip đang xem. **Alt+2** mở Xưởng Charakuru.
+Choose **Phòng tập** to pick an opponent, change the arena and turn the HUD on or off. Press **Lên sân** (take the field) to take control. **Esc** or **Thoát điều khiển** (exit control) gives back the camera angle and the clip you were watching. **Alt+2** opens Xưởng Charakuru (the Charakuru workshop).
 
-## Tìm đúng nơi sửa
+## Find the right place to edit
 
-| Cần làm | Nơi bắt đầu |
+| Task | Start at |
 |---|---|
-| Giao diện và sân xem | [apps/studio](apps/studio) |
-| API và kho SQLite | [apps/api](apps/api) |
-| Điều khiển bằng MCP hoặc worker | [apps/mcp](apps/mcp) và [apps/worker](apps/worker) |
-| Runtime, animation, renderer, âm thanh và hiệu ứng | [packages](packages) |
-| Tạo và kiểm tra tài nguyên | [pipelines](pipelines) và [tools](tools) |
-| Dữ liệu và nội dung game mẫu | [studio-demo](projects/studio-demo) |
-| Hợp đồng game kết nối riêng | [integrations](integrations) |
-| Kiểm thử và mẫu | [tests](tests) |
-| Dữ liệu gốc, cache và quyền | [Quản lý dữ liệu](docs/operations/data.md) |
+| Interface and viewing stage | [apps/studio](apps/studio) |
+| API and SQLite store | [apps/api](apps/api) |
+| Control through MCP or the worker | [apps/mcp](apps/mcp) and [apps/worker](apps/worker) |
+| Runtime, animation, renderer, audio and effects | [packages](packages) |
+| Creating and checking assets | [pipelines](pipelines) and [tools](tools) |
+| Sample game data and content | [studio-demo](projects/studio-demo) |
+| Contracts for separately connected games | [integrations](integrations) |
+| Tests and samples | [tests](tests) |
+| Source data, cache and rights | [Data management](docs/operations/data.md) |
 
-Thông tin phiên bản kỹ thuật nằm trong hợp đồng và migration. Dùng Git để tra cứu nội dung cũ. Chỉ giữ một bản mặc định cho mỗi tài liệu và module.
+Technical version information lives in the contracts and migrations. Use Git to look up old content. Keep only one default version of each document and module.

@@ -70,7 +70,7 @@ U is sample index fraction. Resample by travel distance for constant texel densi
 | 0.817 | Comparison frame with all five layers active |
 | 1.4–2.2 | Finish tails and restore the neutral scene |
 
-Use the same playhead for a clean comparison by unchecking layers. A hit is simulated for the exercise. A real cast must use the [event contract](verification.md). In a host, remove each factory mesh from its parent before dispose(), dispose the energy material and caller-owned geometry, then the final pass, target and shared textures. The room draws only when the Studio's frame clock asks; the offline builders `build.mjs` and `studio-build.mjs` left HEAD in loop V9 (tag `vfx-library-frozen`).
+Use the same playhead for a clean comparison by unchecking layers. A hit is simulated for the exercise. A real cast must use the [event contract](verification.md). In a host, remove each factory mesh from its parent before dispose(), dispose the energy material and caller-owned geometry, then the final pass, target and shared textures. The room draws only when the Studio's frame clock asks; the offline builders build.mjs and studio-build.mjs left HEAD in loop V9 (tag `vfx-library-frozen`).
 
 ### 8 · [Visual QA](../../../../tests/studio-vfx.mjs)
 

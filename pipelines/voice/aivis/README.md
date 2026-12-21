@@ -1,6 +1,10 @@
-# AivisSpeech auditions
+# AivisSpeech voice audition
 
-Use Python 3.12 and the existing local AivisSpeech editor. From the project root run
+An MCP stdio bridge that lets Codex call the AivisSpeech Engine on this machine (`http://127.0.0.1:10101`) and save audition takes. It plays nothing on the speakers, calls no cloud service and installs no model. Keep the user's AivisSpeech running; when the Engine is off, the tool says so clearly and lets you retry.
+
+## Installing and checking
+
+You need Python 3.12, uv and the AivisSpeech app installed. From the project root:
 
 ```powershell
 uv venv work/voice/.venv --python 3.12
@@ -9,19 +13,39 @@ $env:PYTHONUTF8 = "1"
 work/voice/.venv/Scripts/python.exe pipelines/voice/aivis/audition.py
 ```
 
-The check runs an MCP client and server over stdio and tests discovery and rejected inputs. Add `--render` to explicitly create two new local Japanese takes. No player runs. Keep the WAV and JSON together. Measure the actual mix before auditioning because raw speech may reach full scale.
+`audition.py` runs an MCP client and server over stdio, and checks tool discovery and the rejected inputs. Add `--render` to deliberately create two new Japanese takes. Keep each WAV and its JSON together. Measure the real mix before listening, because the raw voice can clip.
 
-Use the [project configuration example](../../../docs/planning/audio/aivisspeech.md) with absolute paths for this machine. Verify with `codex mcp get aivis_local` and open a new Codex session to discover the tools. Use `engine_status`, then `list_voices` to resolve the current style IDs. For `render_take` the frame interval is inclusive at 30 fps. The active interval uses a −40 dB threshold relative to sample peak and is a timing estimate. Preserve pre-roll when aligning the first active sample. A new take never replaces an earlier take.
+## Connecting to Codex
 
-Remove only the local `[mcp_servers.aivis_local]` table to disable the bridge. The editor remains independent.
+Add this to the project's local Codex config (kept out of Git), using this machine's absolute paths:
 
-The historical HIYUKI preview uses Kohaku ノーマル (1878365376) for 「凍れ。」. The [archived WAV](./kohaku-freeze.wav) preserves the selected AivisSpeech take `1878365376-bca64f4b4d81` (Kohaku 1.1.0). That preview skipped 7,563 samples at 44.1 kHz to align the first audible sample with frame 128. The current Studio clip uses [VOICEVOX:九州そら](../voicevox/README.md).
+```toml
+[mcp_servers.aivis_local]
+command = "D:/METAGRIT/aaa-game-threejs/work/voice/.venv/Scripts/python.exe"
+args = ["D:/METAGRIT/aaa-game-threejs/pipelines/voice/aivis/server.py"]
+enabled_tools = ["engine_status", "list_voices", "render_take"]
+tool_timeout_sec = 90
+```
 
-Keep the source WAV and JSON in `work/voice/hiyuki/ue_katana_iai/freeze/`. Rebuild the 48 kHz offline mix with FFmpeg on PATH. Both commands accept the same optional output directory.
+Check with `codex mcp get aivis_local`, then open a new Codex session to see the tools. Remove just the `[mcp_servers.aivis_local]` table to turn the bridge off; the AivisSpeech app is not affected.
+
+| Tool | What it does |
+|---|---|
+| `engine_status` | Reads `GET /version` and tells apart an Engine that is ready, off or timed out |
+| `list_voices` | Reads the available voices, reading styles and style IDs. Call it before each render to get the right ID |
+| `render_take` | Takes the character id, clip, line, Japanese text, style ID and frame range (30 fps, both ends included). Writes WAV and JSON to `work/voice/<nhân vật>/<clip>/<câu>/` and returns the duration, the voiced frames (threshold −40 dB below peak, an estimate) and the peak level. A new take never replaces an old one |
+
+When aligning the first voiced sample, keep the pre-roll.
+
+## HIYUKI audition
+
+The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ。」. The [archived WAV](kohaku-freeze.wav) is take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), with 7,563 samples at 44.1 kHz trimmed so the first voiced sample falls on frame 128. The Studio now uses [VOICEVOX:九州そら](../voicevox/README.md).
+
+The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
 
 ```powershell
 node pipelines/audio/hiyuki-katana.mjs
 node pipelines/voice/aivis/mix-hiyuki.mjs
 ```
 
-The mix script reads the saved take and the rendered SFX. It records the sample offset and level in `kohaku.json`. No engine or audio device is required during mixing.
+The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<thư mục đầu ra>/kohaku.json`. Mixing needs no Engine or audio device.

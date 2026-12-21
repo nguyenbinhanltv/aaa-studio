@@ -1,21 +1,23 @@
 # Animation
 
-## How the game plays a clip
+This document covers Qingxiao and the boss Suhsin. HIYUKI's clips are on [the HIYUKI page](character/hiyuki.md), Tuyết Ly's in [assets.md](assets.md#tuyết-ly).
 
-- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` maps the arena controls to her clips and runs her action clock (hitstop and Studio seeking included); `projects/studio-demo/content/vfx/stringblade.ts` plays them on the hidden old rig, which drives her Frostblade body.
-- Qingxiao's events (hit windows, cancel, power, foot locks) are in `qingxiao-frostblade-events.json`.
+## How the fight plays clips
 
-Rules learned the hard way:
+- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` binds the control keys to clips and runs her action clock (including hitstop and Studio scrubbing). `projects/studio-demo/content/vfx/stringblade.ts` plays the clips on the old hidden rig, and that rig drives the Frostblade body.
+- Qingxiao's events (hit windows, cancel windows, `power`, foot locks) are in `qingxiao-frostblade-events.json`.
 
-- Keep rotation tracks on one side of the quaternion sphere. `tools/glb-quats.mjs` counts the keys that are not, and `tests/combat-assets.mjs` fails on any. Pack with `--level medium`: the default level's filter undoes it.
-- A foot plant is an offset that fades in and out. Dropping it in one frame shows as a jump.
-- Scale start, stop and pivot clips in time, not distance, or the feet slide.
+Rules learned so far:
 
-How each rig repair and clip was tuned, with before and after numbers, is in the headers of the scripts and in the README as it was until 2026-12-16: `git show beb0c4d:README.md`.
+- Keep rotation channels on the same quaternion hemisphere. `tools/glb-quats.mjs` counts keys on the wrong hemisphere, and `tests/combat-assets.mjs` fails if there are any. Compress with `--level medium`: the filter at the default level breaks this.
+- A foot lock is an offset that ramps up and then ramps down. Dropping the lock in one frame looks like a jerk.
+- Scale clip starts, stops and turns by time, not by distance, or the feet slide.
 
-## Exporting
+How each rig fix and each clip was tuned, with before and after measurements, is in the headers of the scripts and in git.
 
-Export to a folder of your own first, look at it, then copy into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
+## Export
+
+Export to a separate folder, look at the result, and only then copy it into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 
 **Qingxiao** (`pipelines/blender/qingxiao.py`), then three passes on the uncompressed file, in this order:
 
@@ -28,14 +30,14 @@ npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/d.glb --level m
 node tools/glb-tiny-images.mjs work/qx-out/d.glb work/qx-out/qingxiao.glb
 ```
 
-The last line replaces the rig's six images with one pixel each: this rig runs hidden, with every layer off (`projects/studio-demo/content/vfx/frostblade.ts`), and nothing draws them. With `--magenta` the pixels are magenta, to check that on screen.
+The last line replaces the rig's six images with one-pixel images: this rig runs hidden, every layer is off (`projects/studio-demo/content/vfx/frostblade.ts`), and nothing draws them. Add `--magenta` to make the pixels dark pink, for when you need to check on screen.
 
-- Clips named in `KEYED` (`qingxiao_keyed.py`) are keyed by hand through the shared pose solver, and `qingxiao_polish.py` keys `Walk`. Still motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
-- `QX_KEYED=0` exports motion capture only, `QX_KEYED=A,B` keys only those, `QX_RAW=1` skips foot planting, `QX_FLYSWORD=0` puts the sword back in her hand.
-- A retimed clip that can be cancelled later hits harder by its `power` in the events, so damage per second stays the same.
-- Keep lengths, hit times, cancel points and `power` when only the look changes.
+- Clips named in `KEYED` (`pipelines/blender/qingxiao_keyed.py`) are hand-keyed through the shared pose solver; `pipelines/blender/qingxiao_polish.py` keys `Walk`. Still motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
+- `QX_KEYED=0` exports only motion capture, `QX_KEYED=A,B` keys only those clips, `QX_RAW=1` drops the foot locks, `QX_FLYSWORD=0` puts the sword back in her hand.
+- A retimed clip that can be cancelled later hits harder through `power` in its events, so damage per second stays the same.
+- When you only change the pose, keep the length, hit timing, cancel windows and `power` unchanged.
 
-**Fox**: `pipelines/blender/fox_boss.py -- duel` or `-- colossal` (clips in `fox_clips.py`) writes to `tools/blender/out/`; pack with meshopt.
+**Suhsin**: `pipelines/blender/fox_boss.py -- duel` or `-- colossal` (clips in `pipelines/blender/fox_clips.py`) writes to `tools/blender/out/`; compress with meshopt.
 
 ## Measuring motion
 
@@ -47,6 +49,6 @@ bash tools/audit/board.sh <file.glb> <out.jpg> "ClipA,ClipB" 8
 bash tools/audit/look.sh "Stringblade_1,Stringblade_2" side name
 ```
 
-- `rigaudit` gives, per clip: how long low feet stand still, how fast a foot on the floor slides, the largest turn of a joint in one frame, locked knees and elbows, and the seam of a loop.
-- `board.sh` renders a strip of frames per clip. `look.sh` bakes only the named Qingxiao clips first, in seconds.
-- Open `/studio` to inspect Qingxiao's clips frame by frame.
+- `rigaudit` reports for each clip: how long the lower foot stays still, how fast a foot on the floor slides, the largest rotation of one joint in one frame, locked knees and elbows, and the seam of the loop.
+- `board.sh` draws a strip of frames for each clip. `look.sh` bakes only the named Qingxiao clips and takes a few seconds.
+- To step through Qingxiao's clips frame by frame in the Studio: workspace **Hoạt ảnh** (animation) → Qingxiao, the **Soi clip** (inspect clip) tab in the **Thuộc tính** (properties) panel.

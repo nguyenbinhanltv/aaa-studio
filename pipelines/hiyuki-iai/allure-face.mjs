@@ -1,4 +1,4 @@
-// HIYUKI allure V2 (docs/production/character/hiyuki/allure.md): five faces from the 26 existing morphs, the face track of the six
+// HIYUKI allure V2 (docs/production/character/hiyuki.md): five faces from the 26 existing morphs, the face track of the six
 // picked lines (VOICEVOX:九州そら あまあま, work/voice/hiyuki/allure/picked) with camera gaze and vowel lip sync.
 // Review data only: nothing here is read by the Studio until V4. Seconds; angles in degrees about the head axes.
 import * as T from 'three'

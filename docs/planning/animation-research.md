@@ -1,43 +1,39 @@
-# Nghiên cứu bài viết trên X để nâng cấp kỹ năng hoạt ảnh
+# HIYUKI animation research and diagnostic tests
 
-**Đã thực hiện A–E ngày 21/12/2026 · mốc tài sản `ab61dc5` · nhân vật thử HIYUKI.** Người dùng duyệt triển khai cả năm phần để nâng cấp [kỹ năng hoạt ảnh](../../.agents/skills/aaa-combat-animation/SKILL.md). Đã bổ sung công cụ kiểm tra và hướng dẫn. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất, Studio và gameplay.
+The user approved phases A–E on 2026-12-21. The [animation skill](../../.agents/skills/aaa-combat-animation/SKILL.md) now includes reusable diagnostics. The reference is the integrated locomotion pack at `ab61dc5`. All follow-up studies preserved the [00–21 workflow](../../.agents/skills/aaa-combat-animation/references/workflow.md), approved takes, camera, gameplay and effects. Model and pack SHA-256 prefixes are 06c131c7 (GLB), 9f173152 (acting), 155405f3 (gait) and 982116f2 (R1). The scripts record full hashes.
 
-## Giao cắt giữa tóc, dải áo và cơ thể HIYUKI
+## Hair, cloth and body crossings
 
-**Quyết định.** Đã bổ sung [quy trình kiểm tra giao cắt](../../.agents/skills/aaa-combat-animation/references/cloth-collision.md) cho skill. Giữ nguyên sáu clip, mô hình, Studio, thời điểm ra đòn và hiệu ứng. Ưu tiên kiểm lại Hỏa Luân F67–70 ở vùng đùi và chạy nhẹ F82–90 ở đuôi tóc bên dải áo trái. Đã thấy giao cắt hình học. Ảnh sạch từ hai góc chạy và góc R1 lúc tiếp đất chưa đủ để đánh giá đây là lỗi phải sửa ngay trong cảnh.
+**Decision.** Use the [surface review](../../.agents/skills/aaa-combat-animation/references/cloth-collision.md) before proposing changes. Review Hỏa Luân F67–70 near the thigh and the jog F82–90 at the ponytail and left cape panel first. The surfaces intersect. Clean front and side views of the jog and the R1 landing shot leave the visual severity uncertain.
 
-### Chọn phương pháp
+### Evidence and scope
 
-- Trong [bài về Sync Bone](https://x.com/pafuhana1213/status/2009065463192650056), Pafuhana giới thiệu cách xử lý chân xuyên váy. [Tài liệu của tác giả](https://pafuhana1213.github.io/KawaiiPhysics-Portal/docs/features/sync-bone) mô tả truyền độ dịch của xương dẫn sang chuỗi phụ. [Bài trước về ràng buộc từng cặp](https://x.com/pafuhana1213/status/1755599549337633205) và [bản tường thuật](https://gamemakers.jp/article/2024_02_12_60610/) giúp phân biệt giãn chuỗi với giao cắt. Đối chiếu chữ qua FxTwitter. Chỉ xem đây là các phương án thử sau khi xác định nguyên nhân.
-- [Magica Cloth](https://magicasoft.jp/en/mc2_collision_setup/) nêu hạn chế khi chỉ kiểm các điểm trên lưới đại diện. [Tài liệu về va chạm giữa hai lớp](https://magicasoft.jp/en/mc2_selfcollision/) giúp tách tóc–áo khỏi áo–thân. [Baraff, Witkin và Kass](https://graphics.pixar.com/library/UntanglingCloth/paper.pdf) phân tích giao cắt trong các vùng cơ thể bị ép. [Bridson, Fedkiw và Anderson](https://www.cs.ubc.ca/~rbridson/docs/cloth2002.pdf) xét va chạm trong khoảng thời gian giữa hai trạng thái. Kiểm tra cục bộ dưới đây lấy mẫu rời rạc và không triển khai bộ giải của các tác giả.
+- Pafuhana's [Sync Bone announcement](https://x.com/pafuhana1213/status/2009065463192650056) and [implementation notes](https://pafuhana1213.github.io/KawaiiPhysics-Portal/docs/features/sync-bone) describe transferring a driver's displacement to a simulated chain. The [pair constraint post](https://x.com/pafuhana1213/status/1755599549337633205) and [coverage](https://gamemakers.jp/article/2024_02_12_60610/) address distance constraints. Verify the cause before trying either approach. Post text was checked via FxTwitter.
+- [Magica Cloth on edge tests](https://magicasoft.jp/en/mc2_collision_setup/) explains how point samples miss cuts. Its [mutual collision notes](https://magicasoft.jp/en/mc2_selfcollision/) motivate separating hair–cloth from cloth–body. [Baraff, Witkin and Kass](https://graphics.pixar.com/library/UntanglingCloth/paper.pdf) discuss pinched cloth and intersecting character parts. [Bridson, Fedkiw and Anderson](https://www.cs.ubc.ca/~rbridson/docs/cloth2002.pdf) address collisions between states. The local tool samples poses discretely. It provides no continuous collision guarantee or simulation.
 
-### Phạm vi và cách đọc
+The [shared loader](../../pipelines/hiyuki-iai/study-input.mjs) merges walk channels, assigns a separate clip UUID as Studio does, fits the collar and applies close grip to R1. The contact study also samples gait facial weights. Evaluate the deformed meshes in a common basis. A shared translation cancels. An early trial reused the walk mixer action because the exported gait clips lacked UUIDs. We discarded it, added an identity assertion and checked poses in reverse clip order.
 
-Dùng cùng bốn tệp nguồn và mã băm như nghiên cứu quán tính bên dưới. [Bộ đọc](../../pipelines/hiyuki-iai/study-input.mjs) ghép chuyển động đi bộ, đặt UUID riêng cho từng clip như Studio, áp dụng fitCollar và fitGrip cho đúng trường hợp. Khi kiểm tra va chạm còn lấy trọng số biểu cảm từ gói di chuyển. Tính sau biến dạng trong hệ tọa độ chung. Bỏ quãng tiến chung của hai vật khi đo giao cắt. Lượt thử ban đầu đã bị loại vì bộ nhớ đệm của mixer dùng lại clip đi bộ khi các UUID rỗng. Công cụ hiện xác nhận danh tính clip và phát lại theo thứ tự ngược.
+The [study](../../pipelines/hiyuki-iai/contact-study.mjs) checks Spring meshes 01–08 against both Body primitives and Head, plus hair 01–04 against panels 07–08. These 32 pairs exclude fixed hair as a source, self-collision, panel against panel, blade, scabbard and floor. Body includes fitted clothing. The largest summed weight over the three vertices labels a face. The table includes only source faces dominated by the second or later chain bone. Root faces remain in the raw data. For hair–cloth the entire cloth is the target. The `freshMm` field counts only source faces that did not cross the same target group at rest. An existing cut can also change during motion.
 
-[Quét 32 cặp](../../pipelines/hiyuki-iai/contact-study.mjs) gồm tám lưới Spring 01–08 đối chiếu với hai lưới Body và Head, cộng bốn lưới tóc 01–04 đối chiếu với hai dải áo 07–08. Body gồm cả trang phục liền thân. Không xét tóc cố định như nguồn va chạm, tóc tự cắt, hai dải áo với nhau, kiếm, vỏ kiếm hay sàn. Mỗi tam giác được gán xương có tổng trọng số lớn nhất ở ba đỉnh. Giữ riêng phần gần gốc trong dữ liệu. Bảng chỉ tính mặt nguồn do xương thứ hai trở đi chi phối. Tóc–áo dùng tóc làm nguồn và toàn bộ dải áo làm đích. Trường `freshMm` chỉ cộng các mặt nguồn chưa hề cắt nhóm đích ở tư thế nghỉ. Một mặt đã có giao cắt ở tư thế nghỉ vẫn có thể gây vấn đề mới.
-
-| Clip | Mẫu 60 Hz | Tóc–thân | Áo–thân | Tóc–áo | Ruy băng–thân |
+| Clip | Samples at 60 Hz | Hair–body | Cloth–body | Hair–cloth | Ribbon–body |
 |---|---:|---:|---:|---:|---:|
-| Đi bộ | 673 | 670 | 0 | 192 | 0 |
-| Chạy nhẹ | 169 | 169 | 0 | 169 | 0 |
-| Đi → chạy → đi | 393 | 390 | 0 | 226 | 0 |
+| Walk | 673 | 670 | 0 | 192 | 0 |
+| Jog | 169 | 169 | 0 | 169 | 0 |
+| Walk → jog → walk | 393 | 390 | 0 | 226 | 0 |
 | Lôi Giáng | 417 | 417 | 372 | 258 | 39 |
 | Ảnh Liệt | 452 | 452 | 409 | 334 | 0 |
 | Hỏa Luân | 252 | 252 | 246 | 205 | 0 |
 
-Mỗi ô đếm mẫu có ít nhất một giao cắt ngang, kể cả mẫu cuối vòng. Tổng cộng 2.356 tư thế và một tư thế nghỉ riêng. [Công cụ](../../.agents/skills/aaa-combat-animation/scripts/surface-crossings.mjs) lọc bằng hộp bao phân cấp, cắt hai tam giác bằng mặt phẳng của nhau rồi lấy phần chung của hai đoạn. Bỏ tiếp xúc đồng phẳng, chạm cạnh, mặt suy biến và trường hợp không vượt dung sai 0,0001 mm. Một lớp nằm hoàn toàn trong vật khác có thể không cắt biên. Tổng chiều dài theo từng cặp tam giác cộng dồn cả lớp chồng nhau. Không dùng đại lượng này để suy ra độ sâu, diện tích, số lỗi nhìn thấy hay so độ nặng giữa các kiểu lưới.
+Each cell counts poses with at least one strict cut. The 2,356 samples include clip endpoints. The bind pose was checked separately. The [helper](../../.agents/skills/aaa-combat-animation/scripts/surface-crossings.mjs) refits a bounding volume hierarchy, slices each triangle by the other's plane and intersects the two segments. It skips coplanar surfaces, touching edges, degenerate faces and cuts within 0.0001 mm. A fully enclosed surface can have no boundary crossing. Summed lengths include stacked layers for each triangle pair. They cannot establish penetration depth, area, the number of visible defects or relative severity across topologies.
 
-### Mẫu đối chứng và góc nhìn
+### Cross-checks
 
-- **Đi và chạy.** Giao tóc–thân của ba clip di chuyển nằm ở hai lọn mai. Đuôi tóc vẫn có thể cắt dải áo dù không cắt thân. Tư thế nghỉ không có giao tóc–áo. Ở F86 chạy nhẹ, tam giác 5458 trên Spring 01 và tam giác 109 trên Spring 08 cắt nhau theo đoạn dài 25,48 mm. Từ máy quay trước và nghiêng của [bản thử di chuyển](../../pipelines/hiyuki-iai/gait-view.mjs), tia tới được khoảng 0,6% và 4,3% tổng chiều dài giao tóc–áo. Ở F87,5 tổng chiều dài lớn hơn nhưng tỷ lệ từ góc nghiêng giảm còn 2,5%.
-- **Tiếp đất và xoay.** Với Hỏa Luân, tỷ lệ đường giao áo–thân không bị che theo góc hoa-film là 9,4% tại F67, 1,7% tại F68 và 15,3% tại F70. Ở F70 có đoạn 34,91 mm giữa mặt 561 của dải áo phải và mặt 3109 vùng đùi phải. Cùng clip, tổng giao tóc–thân lớn nhất ở F41. Với Lôi Giáng và Ảnh Liệt, ưu tiên các cặp mốc áo–thân và tóc–thân lần lượt F233/F235 và F290/F292 trên lưới thời gian 60 Hz.
-- **Che khuất.** [Phép thử tia](../../pipelines/hiyuki-iai/contact-visibility.mjs) chia đều mỗi đoạn thành ba phần và thử trung điểm từng phần, đối chiếu thêm với một mẫu. Tính tỷ lệ theo chiều dài 3D. Coi 13 lưới nhân vật là vật cản hai mặt đục, kể cả tóc cố định, bỏ qua kiếm, sàn, hiệu ứng và mọi khoảng che dưới 0,01 mm. Đối chiếu ma trận máy quay R1 bằng hông, đầu và hai tay trên trong sai số 0,1 mm. Kết quả không phải tỷ lệ điểm ảnh hay xác nhận khả năng nhận ra lỗi.
-- **Kiểm lại.** [Phát lại](../../pipelines/hiyuki-iai/contact-review.mjs) 85 mốc nguyên theo thứ tự clip đảo và thêm 183 mốc giữa khung ở 240 Hz trong sáu đoạn. Khi tăng dung sai mười lần, chênh lệch tổng theo nhóm ở các mốc nguyên dưới 0,041 mm. Đỉnh áo–thân Lôi Giáng trong F228–240 chuyển từ F233 sang F230,25 khi lấy mẫu dày hơn. Đợt kiểm tra chỉ bao phủ những thời điểm đã thử. [Bài kiểm hình học](../../.agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs) đối chiếu 4.800 cặp tam giác với cách bắn tia dọc các cạnh.
+- **Locomotion.** Only the two side locks cut the body away from the root. The ponytail still passes through loose fabric. Hair and panels did not cross at rest. At jog F86, triangle 5458 on Spring 01 and triangle 109 on Spring 08 share a 25.48 mm cut. From the [pilot cameras](../../pipelines/hiyuki-iai/gait-view.mjs), about 0.6% of the combined cut length is unobstructed from the front and 4.3% from the side. At F87.5, more total length intersects but the clear side fraction drops to 2.5%.
+- **Combat.** For Hỏa Luân in hoa-film, the estimated unblocked cloth–body share was 9.4% at F67, 1.7% at F68 and 15.3% at F70. At F70 the right panel face 561 and right thigh region face 3109 share a 34.91 mm cut. Hair–body length peaked at F41. At 60 Hz the corresponding cloth and hair peaks occurred at F233/F235 for Lôi Giáng and F290/F292 for Ảnh Liệt.
+- **Visibility.** The [ray test](../../pipelines/hiyuki-iai/contact-visibility.mjs) samples three equally spaced midpoints per segment, repeats with one and weights by 3D length. It treats all 13 character primitives including fixed hair as opaque and double-sided. It excludes sword, floor, effects and occluders less than 0.01 mm ahead of a sample. R1 camera registration used hips, head and upper arms with a 0.1 mm tolerance. Visibility here is geometric and gives no pixel coverage or player recognition score.
+- **Repeatability.** The [review](../../pipelines/hiyuki-iai/contact-review.mjs) revisited 85 integer frames in reverse clip order plus 183 intermediate poses at 240 Hz across six windows. Increasing epsilon tenfold changed group totals by under 0.041 mm at the integer probes. In Lôi Giáng F228–240 the sampled cloth–body peak moved from F233 to F230.25. The [geometry tests](../../.agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs) compare 4,800 face pairs with an independent finite-ray calculation.
 
-### Chạy lại phép đo
-
-Từ gốc dự án dùng Node 24. Có thể bỏ đối số cuối ở lệnh kiểm tra che khuất nếu chỉ cần hai góc chạy. Tệp máy quay R1 do đợt nghiên cứu trước tạo trong work, không lưu vào Git.
+Use Node 24 at the repository root. For the R1 cameras, supply the capture generated under Reproduction below. Omit the last argument to run the jog cameras alone.
 
 ```powershell
 $out = "work/hiyuki-contact-$([guid]::NewGuid())"
@@ -47,47 +43,42 @@ node pipelines/hiyuki-iai/contact-review.mjs $out
 node pipelines/hiyuki-iai/contact-visibility.mjs $out work/hiyuki-research/capture/review.json
 ```
 
-## Chuyển động phụ và quán tính trên HIYUKI
+## Secondary motion and inertia
 
-**Quyết định.** Đã bổ sung [hướng dẫn đo](../../.agents/skills/aaa-combat-animation/references/secondary-motion.md) và [công cụ phân tích](../../.agents/skills/aaa-combat-animation/scripts/secondary-trace.mjs) cho bước 06, 17, 18 và 20. Giữ chuyển động nướng sẵn trên cả sáu clip. Mỗi clip có 68 kênh xoay cho 13 chuỗi. Bảy cụm tóc và hai ruy băng gắn vào đầu. Bốn dải áo gắn vào hai cánh tay trên. Dùng model có SHA-256 bắt đầu bằng 06c131c7, gói diễn xuất 9f173152, gói di chuyển 155405f3 và gói R1 982116f2. Không gắn thêm mô phỏng vào Studio.
+**Decision.** The [procedure](../../.agents/skills/aaa-combat-animation/references/secondary-motion.md) and [trace analyzer](../../.agents/skills/aaa-combat-animation/scripts/secondary-trace.mjs) support steps 06, 17, 18 and 20. Keep the 68 baked rotation channels in each of the six clips. Seven hair chains and two ribbons attach to the head, four cape chains to the upper arms. No extra solver runs in Studio.
 
-### Nguồn và phạm vi
+[Juni Kodama](https://x.com/JuniKodama/status/1565025482315563008) discusses hair groups and anchors in a [VRoid thread](https://threadreaderapp.com/scrolly/1565025482315563008). We checked the actual hierarchy and weights. [m_sigepon](https://x.com/m_sigepon/status/1260541960181280770) discusses a moving reference centre. The [VRM specification](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_springBone-1.0/README.md) describes tip history in that frame. This GLB declares only EXT_texture_webp. Mesh names alone do not establish a running spring solver. [Pafuhana](https://x.com/pafuhana1213/status/1300454762542817280) combines Control Rig with [KawaiiPhysics](https://github.com/pafuhana1213/KawaiiPhysics) for skirt penetration. We separated length, angle and collision checks. Post text was checked through FxTwitter. Source videos provided no tuning constants. [Glenn Fiedler](https://gafferongames.com/post/fix_your_timestep/) informed the fixed-step control.
 
-- [Juni Kodama](https://x.com/JuniKodama/status/1565025482315563008) phân nhóm tóc theo vị trí và nhấn mạnh kiểm tra điểm neo trong [chuỗi bài về VRoid](https://threadreaderapp.com/scrolly/1565025482315563008). Đối chiếu với phân cấp xương và trọng số thật của HIYUKI. Không giả định tóc dài và ruy băng cần cùng độ trễ.
-- [m_sigepon](https://x.com/m_sigepon/status/1260541960181280770) mô tả thay đổi tâm tính chuyển động phụ khi avatar di chuyển. [Đặc tả VRM](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_springBone-1.0/README.md) giải thích lịch sử vị trí đầu chuỗi và hệ tọa độ tâm. Bản GLB đang dùng chỉ khai báo EXT_texture_webp. Không suy ra có VRM Spring Bone đang chạy từ tên mesh.
-- [Pafuhana](https://x.com/pafuhana1213/status/1300454762542817280) phối hợp Control Rig và KawaiiPhysics để hạn chế xuyên váy. [Tài liệu dự án](https://github.com/pafuhana1213/KawaiiPhysics) tách bảo toàn độ dài, giới hạn góc và va chạm. Đợt này đo chiều dài và theo dõi một điểm lưới, chưa kiểm xuyên vải. Bài đăng được đối chiếu qua dữ liệu công khai FxTwitter. Không dùng video trên X làm nguồn thông số.
-- [Bước thời gian cố định của Glenn Fiedler](https://gafferongames.com/post/fix_your_timestep/) định hướng phương pháp phát lại. Phần đo và thí nghiệm dưới đây là cách áp dụng cục bộ của dự án.
+### Separate carried motion
 
-### Tách chuyển động của xương gắn
+Transport the previous shape by the current anchor position and change in parent orientation. Subtract the predicted tip from the actual one before computing magnitude. Repeat with chest orientation while keeping the same moving origin. Each chain has a fixed witness vertex near its tip with at least 0.5 terminal bone weight.
 
-Tại mỗi khung, giữ hình dạng ở khung trước và đưa nó theo điểm neo cùng độ xoay của xương gắn hiện tại. So vị trí thật với vị trí dự báo đó. Độ dài các vectơ không cộng trực tiếp được vì các hướng có thể đối nhau. Đo lần nữa với cùng điểm neo nhưng thay hướng cánh tay hoặc đầu bằng hướng ngực. Mỗi chuỗi có một đỉnh lưới cố định gần đầu mút với trọng số ít nhất 0,5 cho xương cuối. Đây là mẫu đối chứng cục bộ.
-
-| Clip | Đuôi tóc giữa | Dải áo trước trái | Ruy băng trái |
+| Clip | Central ponytail | Left front panel | Left ribbon |
 |---|---:|---:|---:|
-| Đi bộ | 9,4 · F128 | 32,1 · F502 | 8,2 · F3 |
-| Chạy nhẹ | 12,5 · F96 | 82,9 · F68 | 10,5 · F3 |
-| Đi → chạy → đi | 12,5 · F124 | 95,3 · F264 | 10,5 · F199 |
-| Lôi Giáng | 85,2 · F90 | 523,2 · F230 | 9,0 · F90 |
-| Ảnh Liệt | 78,2 · F135 | 543,6 · F287 | 8,7 · F181 |
-| Hỏa Luân | 94,9 · F68 | 613,0 · F67 | 11,6 · F68 |
+| Walk | 9.4 · F128 | 32.1 · F502 | 8.2 · F3 |
+| Jog | 12.5 · F96 | 82.9 · F68 | 10.5 · F3 |
+| Walk → jog → walk | 12.5 · F124 | 95.3 · F264 | 10.5 · F199 |
+| Lôi Giáng | 85.2 · F90 | 523.2 · F230 | 9.0 · F90 |
+| Ảnh Liệt | 78.2 · F135 | 543.6 · F287 | 8.7 · F181 |
+| Hỏa Luân | 94.9 · F68 | 613.0 · F67 | 11.6 · F68 |
 
-Mỗi ô ghi độ dịch tương đối lớn nhất của đầu chuỗi (mm trong 1/60 giây) và khung kết thúc khoảng đo. Đọc từng chuỗi trên chiều dài của nó. Ba chuỗi minh họa lần lượt dài khoảng 779, 1.156 và 112 mm.
+Cells give peak relative tip displacement in mm over 1/60 s and the ending frame. The chains measure about 779, 1,156 and 112 mm respectively.
 
-- **Tăng và giảm tốc.** Tại F264 của đoạn phối, dải áo trái dịch 95,3 mm theo tay nhưng chỉ 4,7 mm theo hướng ngực. [Bộ dựng chạy](../../pipelines/hiyuki-iai/gait-jog.mjs) giữ hướng rủ khi đổi góc tay. F280 dịch 68,9 mm khi cộng quãng tiến, còn 43,14 mm trong phép đo tại chỗ trước đây. Hai kết quả thuộc hai hệ quy chiếu.
-- **Lướt và xoay.** Tại F188 của Ảnh Liệt, đuôi tóc giữa dịch 1.373,1 mm trên sân, chỉ 18,4 mm so với đầu. Không dùng ngưỡng dịch trên sân để tự động kết luận tóc giật.
-- **Tiếp đất.** Tại F67 của Hỏa Luân, dải áo trái dịch 449,7 mm trên sân, 613,0 mm so với tay và 322,4 mm theo hướng ngực. Đỉnh 326 trên Spring_08_cape_l dịch 584,5 mm so với tay. Đây là đoạn cần soi bằng mắt trước khi sửa. F68 đuôi tóc giữa dịch 94,9 mm so với đầu, còn đỉnh 2906 trên Spring_01_ponytail dịch 95,7 mm. Ở Lôi Giáng, trong cửa sổ F221–243, đỉnh dịch chuyển do đầu mang theo nằm tại F231 và đỉnh tương đối tại F235, lệch 66,7 ms. Không coi độ lệch này là hằng số vật lý.
+- At F264 of the mix the left panel moved 95.3 mm relative to the arm but 4.7 mm with chest orientation. The [generator](../../pipelines/hiyuki-iai/gait-jog.mjs) preserves drape as the arm rotates. At F280 the 68.9 mm world displacement includes travel, whereas the earlier 43.14 mm measurement was in place.
+- At F188 in Ảnh Liệt the ponytail moved 1,373.1 mm on stage and 18.4 mm relative to the head. A world threshold alone would misclassify this as a hair jump.
+- At F67 in Hỏa Luân the panel moved 449.7 mm on stage, 613.0 mm relative to the arm and 322.4 mm using chest orientation. Vertex 326 on Spring_08_cape_l moved 584.5 mm relative to the arm. At F68 the central ponytail and vertex 2906 on Spring_01_ponytail moved 94.9 and 95.7 mm relative to the head. In Lôi Giáng F221–243 the carrier peak at F231 preceded the relative peak at F235 by 66.7 ms. This offset depends on the measured interval.
 
-### Thời gian ổn định và biên vòng
+### Settling and seams
 
-Thử yêu cầu sáu khoảng liên tiếp ở 60 Hz có tốc độ do xương gắn mang theo ≤ 0,6 m/s và tốc độ tương đối ≤ 0,3 chiều dài chuỗi mỗi giây. Sau F68 của Hỏa Luân, ruy băng trái được xác nhận ở F85, tóc giữa ở F87, dải áo trái ở F91. Với tóc, F82 là khoảng đầu tiên đạt điều kiện, F87 là lúc đủ sáu khoảng, tương đương 317 ms kể từ mốc. Sau F231 của Lôi Giáng, cùng thứ tự đạt ở F245, F249, F253. Khi siết hệ số từ 0,3 xuống 0,2, dải áo Lôi Giáng chưa đủ thời gian ổn định tới F267. Các ngưỡng trên dành cho thí nghiệm này.
+Require six consecutive 60 Hz intervals below 0.6 m/s carried speed and 0.3 chain lengths/s relative speed for this study. After F68 of Hỏa Luân the ribbon, hair and panel qualified at F85, F87 and F91. The first quiet hair interval ended at F82 and confirmation came 317 ms after F68. After F231 in Lôi Giáng the same order qualified at F245, F249 and F253. Lowering the relative limit to 0.2 left the panel unconfirmed through F267.
 
-Ba clip lặp có sai lệch vị trí tương đối ở biên dưới 0,001 mm. Với dải áo trước phải khi chạy nhẹ, chênh vectơ vận tốc một phía ở biên là 1,227 m/s theo tay ở 60 Hz và 0,947 m/s ở 480 Hz. Ở 480 Hz, chênh theo hướng ngực là 0,307 m/s và tại đỉnh lưới trên sân là 0,589 m/s. Đây là tín hiệu để soi điểm nối, chưa xác nhận lỗi thị giác. Lấy mẫu 30, 60, 120 Hz bằng cách tua trên cùng đồng hồ cho vị trí trùng ở các thời điểm chung. Hai lượt độc lập cho tám tệp JSON giống từng byte.
+All three loops had relative position gaps below 0.001 mm. At the jog seam the front right panel's one-sided velocity vectors differed by 1.227 m/s relative to the arm at 60 Hz and 0.947 m/s at 480 Hz. At 480 Hz the chest-based gap was 0.307 m/s and the world-space surface witness gap was 0.589 m/s. Inspect the seam before inferring a visible pop. Seeking at 30, 60 and 120 Hz matched at shared timestamps. Two runs produced eight byte-identical JSON files.
 
-### Đối chứng quán tính
+### Inertia control
 
-Chạy [chuỗi điểm độc lập](../../pipelines/hiyuki-iai/inertia-control.mjs) với đầu vào là quỹ đạo neo đo từ đoạn phối. Dùng [settle](../../.agents/skills/aaa-combat-animation/scripts/motion-kit.mjs) ở 120 Hz với hệ số giữ 0,9 mỗi bước, so ở các mốc chung 30 Hz khi phát 30, 60 và 120 Hz. Tạo bước nhảy gốc tọa độ 3 m dọc Z ở F280. Nếu giữ lịch sử cũ, sai lệch lớn nhất sau khi trừ dịch gốc là 1.503 mm ở tóc, 2.247 mm ở dải áo và 158 mm ở ruy băng. Nếu dời cả trạng thái hiện tại và trước đó hoặc dùng tâm theo quãng tiến, sai lệch dưới 0,0001 mm. Đây là lỗi cố ý trong mô hình kiểm thử. Chuỗi điểm không có lực trở về dáng gốc, giới hạn góc hay va chạm. Không dùng làm bản thay thế trực tiếp cho chuyển động đã duyệt.
+The [point-chain experiment](../../pipelines/hiyuki-iai/inertia-control.mjs) drives [settle](../../.agents/skills/aaa-combat-animation/scripts/motion-kit.mjs) with mix anchors at 120 Hz and retention 0.9 per step. Compare 30, 60 and 120 Hz displays at shared 30 Hz times. Inject a 3 m Z origin shift at F280. Stale history produced maximum errors of 1,503 mm for hair, 2,247 mm for the panel and 158 mm for the ribbon. Rebasing both history states or using a travel centre kept error under 0.0001 mm. This synthetic control lacks pose attraction, angle limits and collisions. Keep it outside production.
 
-Chạy từ gốc dự án bằng Node 24. [Bộ đọc](../../pipelines/hiyuki-iai/secondary-study.mjs) dùng trực tiếp các gói Studio và thư mục mới. Có thể truyền thêm đường dẫn tới **review.json** của R1 sau `$out` để kiểm đăng ký khớp với ảnh.
+The [sampler](../../pipelines/hiyuki-iai/secondary-study.mjs) accepts an optional R1 capture review.json after the output path for registration checks.
 
 ```powershell
 $out = "work/hiyuki-inertia-$([guid]::NewGuid())"
@@ -96,69 +87,78 @@ node pipelines/hiyuki-iai/inertia-control.mjs $out
 node .agents/skills/aaa-combat-animation/scripts/test-secondary-trace.mjs
 ```
 
-## Độ che khuất trong Ảnh Liệt
+## Ảnh Liệt sword visibility
 
-**Quyết định sau khi đo.** Giữ máy quay, tư thế và cả sáu mốc đã duyệt. Ưu tiên xem F228–231 khi cần làm rõ nhát thứ năm. Kết quả phân biệt hiện tượng giáp che một phần thân ở F201 với hiện tượng giáp che kiếm từ F204. Quan sát bằng mắt ở đợt trước chưa tách hai trường hợp này.
+**Decision.** Keep the camera, poses and all six authored beats. Inspect F228–231 first if the fifth stroke needs clarification. At F201 the armour partly hides the body. At F204 it obscures the blade itself.
 
-**Nguồn bổ sung.** [Jason de Heras](https://x.com/jasondeheras/status/1341627560505921538) đề cập việc giữ hai nhân vật trong tầm nhìn và tránh che nhau trong [danh sách về chiến đấu cận chiến](https://threadreaderapp.com/thread/1341627560505921538.html). [Bài về máy quay](https://x.com/jasondeheras/status/1385104062157254660) phân tích [cách đổi khung hình để nhấn hành động](https://threadreaderapp.com/thread/1385104062157254660.html). Từ [Jude Morey](https://x.com/jude_morey/status/1581685116786864128), chỉ dùng [cách khớp máy quay giữa hai môi trường](https://threadreaderapp.com/thread/1581685116786864128.html). Phần căn vị trí bằng Motion Warping vẫn tạm gác. Xác nhận tác giả và mã bài qua FxTwitter, đọc chữ qua Thread Reader. Phép đo bên dưới do dự án xây dựng.
+Jason de Heras covers [keeping both actors visible](https://threadreaderapp.com/thread/1341627560505921538.html) in a [melee checklist](https://x.com/jasondeheras/status/1341627560505921538) and [framing to emphasize action](https://threadreaderapp.com/thread/1385104062157254660.html) in a [camera thread](https://x.com/jasondeheras/status/1385104062157254660). From [Jude Morey](https://x.com/jude_morey/status/1581685116786864128) we used [camera matching across environments](https://threadreaderapp.com/thread/1581685116786864128.html). Motion warping remains deferred until an approved attacker and target show a spacing problem.
 
-**Thử nghiệm.** Dùng lại 126 ảnh sạch F185–247 ở hai góc 880 × 704 và ma trận ghi trong cùng khung. Khôi phục vị trí máy theo hông rồi kiểm tra phép chiếu các khớp. Cập nhật 40 khối của [bộ giáp](../../projects/studio-demo/content/effects/hiyuki-anh-liet/sentinel.mjs) theo khung. Dùng [tia nhìn](https://threejs.org/docs/pages/Raycaster.html) tới 128 mẫu cách đều trên hình, hiệu chỉnh khoảng cách theo phối cảnh. Đo riêng bốn đoạn thẳng gồm tay cầm tới đầu kiếm, vai phải tới tay cầm, hông tới đầu và đường nối hai vai.
+The [capture](../../pipelines/hiyuki-student10/review-r1.mjs) supplied 126 clean 880 × 704 images from F185–247 with matched matrices. Register cameras at the hips and verify projected joints. Update 40 [armour pieces](../../projects/studio-demo/content/effects/hiyuki-anh-liet/sentinel.mjs) per pose. Cast [rays](https://threejs.org/docs/pages/Raycaster.html) at 128 uniformly spaced screen samples with perspective-correct depth. Evaluate grip to tip, right shoulder to grip, hips to head and shoulder to shoulder separately.
 
-| Nhát | Trước mốc, máy chiêu | Đúng mốc, máy chiêu | Trước mốc, góc rộng | Đúng mốc, góc rộng |
+| Stroke | Film before | Film on beat | Wide before | Wide on beat |
 |---|---:|---:|---:|---:|
-| F195 | 7,3% | 60,2% | 7,0% | 60,9% |
-| F204 | 0% | 89,1% | 0% | 78,9% |
-| F212 | 12,2% | 32,0% | 11,7% | 32,8% |
-| F221 | 7,1% | 24,2% | 7,6% | 24,2% |
-| F231 | 49,8% | 100% | 38,2% | 97,7% |
-| F240 | 0% | 49,2% | 0% | 50,0% |
+| F195 | 7.3% | 60.2% | 7.0% | 60.9% |
+| F204 | 0% | 89.1% | 0% | 78.9% |
+| F212 | 12.2% | 32.0% | 11.7% | 32.8% |
+| F221 | 7.1% | 24.2% | 7.6% | 24.2% |
+| F231 | 49.8% | 100% | 38.2% | 97.7% |
+| F240 | 0% | 49.2% | 0% | 50.0% |
 
-Tỉ lệ đường kiếm bị giáp che trước mốc bằng tổng chiều dài bị che chia cho tổng chiều dài trong hình từ F−4 đến F−1. Không có phần đường kiếm ra ngoài ảnh trong hai góc đo. F210 ở máy chiêu chỉ dài 19,2 px dù giáp không che, góc giữa trục kiếm và tia nhìn là 9,1°. Ở F229, giáp che 99,2% đoạn vai phải tới tay cầm trong góc chiêu. F231 che đủ 128 mẫu kiếm, F232 không còn mẫu bị che.
+Before each stroke, divide the sum of blocked blade lengths by the sum of in-frame lengths across F−4 to F−1. Both views contained the entire blade. At F210 the film view showed only 19.2 px of length despite no armour occlusion because the blade was 9.1° from the view ray. At F229 armour blocked 99.2% of the right shoulder-to-grip line. All 128 blade samples were blocked at F231 and none at F232.
 
-**Thử thay một yếu tố.** Xoay quỹ đạo máy chiêu quanh trục Y qua tâm giáp ở −20°, −10°, 0°, +10° và +20°. Giữ ống kính, thời gian và tư thế. Trong bốn khung trước F212, chiều dài kiếm ngoài giáp trung bình tăng từ 26,6 lên 52,7 px ở −20°. Đổi lại, trước F204 phần kiếm bị giáp che tăng từ 0 lên 11,5 px mỗi khung. Đây là dự báo hình học cho góc thử, chưa dựng lại cảnh ở góc đó.
+The virtual film camera orbited the armour about Y at −20°, −10°, 0°, +10° and +20°, holding lens, time and pose fixed. At −20° the mean clear length before F212 rose from 26.6 to 52.7 px, but blocked length before F204 increased from zero to 11.5 px per frame. This was a geometric prediction without a new render.
 
-**Kiểm tra chéo.** Hai lượt cho cùng số đo. Bỏ giáp thì số pixel bị che trở về 0. Khi tăng từ 64 lên 128 mẫu, chênh lệch chiều dài kiếm bị che tối đa 1,57 px ở máy chiêu và 1,08 px ở góc rộng. Phép tính độc lập nội suy độ sâu tam giác trên màn hình khớp 64.512/64.512 mẫu ở hai máy gốc. Cả hai cách dùng cùng mô hình giáp. Chưa xét độ cong và bề rộng kiếm, tự che bởi cơ thể, tóc, áo, hiệu ứng, độ tương phản hay khả năng nhận biết của người chơi.
+Two passes agreed. Removing armour gave zero blocked pixels. Raising samples from 64 to 128 changed blocked length by at most 1.57 px in film and 1.08 px in wide. The [screen-space triangle depth check](../../pipelines/hiyuki-student10/check-sightline.mjs), registered at the head, agreed on all 64,512 samples in the two original views. Both checks use the same armour model. Exclusions include blade width and curvature, character occlusion, effects, contrast and player recognition.
 
-Từ thư mục có kết quả của [bộ chụp R1](../../pipelines/hiyuki-student10/review-r1.mjs), chạy các lệnh dưới đây với biến `$out` như ở mục tái kiểm tra. [Bộ đo](../../pipelines/hiyuki-student10/sightline-r1.mjs) tạo **sightline.json**. [Bộ đối chiếu](../../pipelines/hiyuki-student10/check-sightline.mjs) dùng đầu làm mốc thay cho hông. Lưu cùng phiên bản hình học và thời gian của giáp khi tái kiểm tra.
+## Research decisions A–E
 
-```powershell
-node .agents/skills/aaa-combat-animation/scripts/test-sightline.mjs
-node pipelines/hiyuki-student10/sightline-r1.mjs "$out/capture"
-node pipelines/hiyuki-student10/check-sightline.mjs "$out/capture"
-```
+### A · Retain evidence that changes a test
 
-## Kết quả và quyết định
+We checked the English and Japanese posts against their public thread records. Author and post IDs were verified via FxTwitter. We used Lee's diagrams and sampled 12 images each from the opening de Heras and Turnbull videos. Compressed videos contributed no timing constants. The [Nabe post](https://x.com/nabe_ai_dev_pt/status/2134499594671366246) and [Gait Motion code](https://github.com/na-bey/gait-motion/tree/2612fc64a7327f8a0c5cfdbe87585b9b916298c5) are documented in the [gait study](gait-motion.md).
 
-**A · Bằng chứng.** Đọc bốn chuỗi bên dưới. Đã xem sơ đồ của Lee và lấy mẫu 12 hình mỗi video mở đầu của de Heras và Turnbull. Các hình cho thấy cách đặt chân, xoay thân, dàn nhịp và báo đòn trong ví dụ của từng tác giả. Không dùng số khung từ video nén. Với Lowe, chỉ dùng phần chọn dữ liệu theo nhu cầu. [Tài liệu Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) mô tả truy vấn chọn tư thế. HIYUKI hiện có một đoạn phối, chưa có cơ sở để so hiệu năng tìm kiếm hoặc huấn luyện. Hai cách nhấn nhịp ở 3a và 3b phục vụ mục tiêu khác nhau. Kiểm trên chuỗi thực tế trước khi đổi thời gian.
+| Source | Decision for HIYUKI |
+|---|---|
+| [Dan Lowe, 2019-02-06](https://x.com/danlowlows/status/1093209026563895301) · [thread](https://threadreaderapp.com/thread/1093209026563895301.html) | Choose data by movement requirements and retain lead-in and recovery. Map command coverage before adding takes. One authored mix cannot establish the cost of [motion matching](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) or learning. |
+| [Richmond Lee, 2020-02-07](https://x.com/Richmond_Lee/status/1225886892320641024) · [thread](https://threadreaderapp.com/thread/1225886892320641024.html) | Check pushing foot, twist and lean separately. Test the punching example's transfer to a sword landing with two cameras. |
+| [Jason de Heras, 2021-02-18](https://x.com/jasondeheras/status/1362294053841215494) · [thread](https://threadreaderapp.com/thread/1362294053841215494.html) | Check intervals and stroke recognition at normal speed before proposing timing edits. |
+| [Adam Turnbull, 2019-04-10](https://x.com/animturnbull/status/1116028893125677057) · [thread](https://threadreaderapp.com/thread/1116028893125677057.html) | Look for predictable anticipation in repeated cadence. An opponent's readable rhythm alone cannot establish the difficulty of playing HIYUKI. |
 
-**B · Độ phủ chuyển nhịp.** Đã so gói vừa dựng với gói Studio, khớp toàn bộ khóa Float32, độ dài, biểu cảm và quãng tiến. Hai lần phát đo ở 240 Hz cho cùng SHA-256 của **playback.json** bắt đầu bằng `e938462935dc`. Mỗi chiều có một mốc thân trên bắt đầu đổi. Đo từ pha 0 tại khung nguồn 0, chu kỳ 28 khung nguồn. Khi thân trên bắt đầu đổi ở pha 50%, chân phải đang trụ. Cả 42 mẫu trong khoảng chuyển thân dưới ở mỗi chiều đều có đế trái cách sàn tối đa 0,5 mm và đế phải ở trên ngưỡng này.
+### B · Transition coverage, steps 09 and 18–20
 
-| Chiều | Bắt đầu thân trên (s) | Chuyển thân dưới (s) | Chờ trung vị / lớn nhất trong 8 pha (ms) | Chờ nếu muộn 1 mẫu 240 Hz (ms) |
+The regenerated and shipped clips matched in Float32 keys, length, expressions and travel. Two 240 Hz passes produced the same playback.json SHA-256 beginning e938462935dc. Source frame zero sets phase zero on a 28-frame stride. At the 50% upper-body cue the right foot supports. All 42 samples during each lower-body switch show left sole height ≤ 0.5 mm and right sole height above that threshold.
+
+| Direction | Upper cue (s) | Lower window (s) | Median / max wait over 8 phases (ms) | Wait if one 240 Hz sample late (ms) |
 |---|---:|---:|---:|---:|
-| Đi → chạy | 1,400 | 1,764–1,938 | 408 / 817 | 929 |
-| Chạy → đi | 4,317 | 4,596–4,769 | 306 / 613 | 696 |
+| Walk → jog | 1.400 | 1.764–1.938 | 408 / 817 | 929 |
+| Jog → walk | 4.317 | 4.596–4.769 | 306 / 613 | 696 |
 
-Các số chờ là **mô phỏng** khi giữ nhịp nguồn và chỉ được phản ứng ở pha 50%. Chỉ 1/8 yêu cầu mỗi chiều khớp ngay. Cộng lần lượt 364 và 279 ms từ khi thân trên phản ứng tới khi chân bắt đầu đổi. Chưa chứng minh có thể cắt vào clip ở pha đó. Chưa có nhánh chuyển thân dưới trên chân phải để so A/B. Nếu cần chuyển theo lệnh, ưu tiên thử một đoạn bổ sung với chân phải và kiểm tay cầm kiếm trước khi mở rộng. Chưa dựng đoạn này.
+These simulated waits assume unchanged source cadence and reaction only at 50%. One of eight equally spaced requests matched immediately per direction. The legs begin changing 364 and 279 ms after the upper body. The study did not establish a safe cut at that phase. A future interactive branch should first compare right support while checking the sword grip. No such branch was built.
 
-Đo lại đoạn phối cho lệch neo lớn nhất 0,139 mm, xuyên sàn 0,164 mm và vận tốc P95 cùng điểm thấp ở đế trái/phải 0,360/0,290 m/s. Không có mẫu vượt tầm chân. Đầu dải áo dịch tối đa 43,14 mm mỗi khung 60 Hz ở giây 4,67. Đây là khoảng dịch, chưa phải bằng chứng va chạm.
+The mix repeated the 0.139 mm drift, 0.164 mm penetration and left/right P95 sole speeds 0.360/0.290 m/s with no overreach. The largest in-place cape-tip step at 60 Hz was 43.14 mm at 4.67 s.
 
-**C · Hỏa Luân.** Bản R1 có hash bắt đầu bằng `982116f28e11`. Chụp sạch hai góc 880 × 704, từ F60 đến F80 ở 60 Hz. Trong F66–74, F68 đế trái ở 0,60 mm và phải ở 139,49 mm so với Y = 0. F72 hai đế ở 0,60 và 0,61 mm. Dùng biên 1 mm cho quan sát gần sàn của clip này. Mũi kiếm ở 15,49 mm tại F68 và gần sàn nhất tại F69 với 5,26 mm. Góc chiêu cho thấy chân trước hãm và thân hạ, góc rộng khó phân biệt bàn chân sau với vạt áo. Hình học không xác nhận lực hoặc va chạm vật lý. Giữ mốc dựng F68.
+### C · Landing, steps 11–14 and 18
 
-**D · Ảnh Liệt.** Tua F185–247 hai lần ở hai góc. Đối chiếu toàn bộ các điểm đo của cả hai chiêu cho sai lệch bằng 0 khi tua lại cùng góc. Sáu mốc dưới đây khớp dữ liệu R1. Lấy sai phân đối xứng tại 60 Hz, cửa sổ ±3 khung, trừ vị trí hông trong cùng hệ trục sân. Đỉnh tương đối vẫn giữ khi mở rộng từ ±2 sang ±3, kể cả F214 nằm sát biên cũ.
+Two clean 880 × 704 [Hỏa Luân](../../pipelines/hiyuki-hoa-luan/README.md) views at 60 Hz cover F60–80. Within F66–74, left/right sole heights at F68 were 0.60/139.49 mm and at F72 were 0.60/0.61 mm. For this shot, use a 1 mm near-floor band. The sword tip was 15.49 mm above ground at F68 and closest at F69 at 5.26 mm. The film shot shows the front foot braking and torso lowering. The wide shot makes the rear foot hard to separate from cloth. Keep F68. Geometry alone cannot establish impact force.
 
-| Mốc dựng | 195 | 204 | 212 | 221 | 231 | 240 |
+### D · Stroke timing, steps 11, 13, 15 and 18
+
+Two seeks through [Ảnh Liệt](../../pipelines/hiyuki-anh-liet/README.md) F185–247 and Hỏa Luân matched exactly at each recorded point in the same view. The six [R1](../production/character/hiyuki.md) beats have gaps of 9, 8, 9, 10 and 9 frames. Use central differences at 60 Hz in separate ±3-frame windows, subtracting the hips in stage axes. Relative peaks were stable when expanding ±2 to ±3, including F214 at the previous boundary.
+
+| Authored beat | 195 | 204 | 212 | 221 | 231 | 240 |
 |---|---:|---:|---:|---:|---:|---:|
-| Đỉnh tốc độ mũi kiếm so hông | 196 | 203 | 214 | 220 | 232 | 239 |
-| Đỉnh tốc độ mũi kiếm so sân | 196 | 202 | 213 | 219 | 232 | 238 |
-| Dịch trên hình so hông (px phải, lên) từ F−1 đến F+1 ở góc chiêu | 14, 123 | −147, 3 | −26, 96 | −31, −164 | −14, 116 | 173, −58 |
+| Tip speed peak relative to hips | 196 | 203 | 214 | 220 | 232 | 239 |
+| Tip speed peak on stage | 196 | 202 | 213 | 219 | 232 | 238 |
+| Film tip displacement relative to hips, F−1 to F+1 (px right, up) | 14, 123 | −147, 3 | −26, 96 | −31, −164 | −14, 116 | 173, −58 |
 
-Tự xem dải hình xáo thứ tự, mỗi đoạn từ F−4 đến F−1. Ở F204 và F231, giáp đối phương che một phần tư thế chuẩn bị. Tại F240, hướng nhìn trước mốc dễ khác hướng dịch qua mốc. Phép đo cho thấy nhịp lặp xen kẽ đường kiếm hướng lên với các nhát khác. Giữ sáu mốc. Chưa có đánh giá mù từ người chơi hoặc dữ liệu trúng đích. Video xem lại được ghép từ ảnh tua chính xác, phát 1×, 0,5× và 0,25×. Chưa đo tốc độ kết xuất trực tiếp bằng video này.
+Review normal speed, then shuffle F−4 to F−1 strips before predicting direction. Armour obscured part of the anticipation at F204 and F231. F240's apparent lead-in direction can differ from the displacement through the beat. Keep all six marks. This was a self-review without blind player tests or hit confirmation. Replays at 1×, 0.5× and 0.25× use accurately sought images and cannot establish live rendering performance.
 
-**E · Phần đưa vào kỹ năng.** [Công cụ đo](../../.agents/skills/aaa-combat-animation/scripts/coverage.mjs) tách thời gian chờ với thời gian chuyển và đo đỉnh vận tốc trong cửa sổ riêng từng nhát. [Kiểm thử](../../.agents/skills/aaa-combat-animation/scripts/test-coverage.mjs) có ca thiếu bên trụ, yêu cầu qua biên, lỗi số thực, đỉnh bằng nhau, khung bị thiếu và chuyển động gốc. Hướng dẫn dùng lại trên các nhánh và chiêu khác. Các số đo của HIYUKI chỉ lưu tại đây.
+### E · Promote repeatable checks
 
-### Tái kiểm tra
+The [coverage tool](../../.agents/skills/aaa-combat-animation/scripts/coverage.mjs) separates wait from transition time and measures velocity peaks per stroke. [Regression cases](../../.agents/skills/aaa-combat-animation/scripts/test-coverage.mjs) cover missing support sides, wraparound, precision, ties, missing frames and root travel. Keep unverified source suggestions as references, store character-specific measurements here and reuse only diagnostics that distinguish positive and negative cases. Drop candidates that regress sliding, continuity, grip or approved event timing. Preserve hit, damage and cancel contracts.
 
-PowerShell từ gốc dự án, Node 24, Chrome và FFmpeg có drawtext. Cần model và nội dung Studio Demo đã cài. Dùng thư mục mới bên dưới `work/`. Dừng nếu một lệnh báo lỗi.
+## Reproduction
+
+Run from the root in PowerShell with Node 24, Chrome, FFmpeg with drawtext, the installed HIYUKI model and Studio Demo assets. Stop on error. The [phase check](../../pipelines/hiyuki-iai/phase-check.mjs) writes phase.json. The R1 capture adds test-only rig probes and writes images plus review.json. The [measurement](../../pipelines/hiyuki-student10/measure-r1.mjs) writes timing.json, hoa.mp4 and anh.mp4. Pass `--metrics-only` to skip encoding. The [sightline test](../../pipelines/hiyuki-student10/sightline-r1.mjs) writes sightline.json. Preserve the same armour geometry and clock. External post media stays outside Git.
 
 ```powershell
 $out = "work/hiyuki-research-$([guid]::NewGuid())"
@@ -166,75 +166,12 @@ node pipelines/hiyuki-iai/gait-study.mjs $out
 node pipelines/hiyuki-iai/gait-check.mjs $out
 $first = (Get-FileHash "$out/playback.json").Hash
 node pipelines/hiyuki-iai/gait-check.mjs $out
-if ((Get-FileHash "$out/playback.json").Hash -ne $first) { throw 'Hai lượt đo khác nhau' }
+if ((Get-FileHash "$out/playback.json").Hash -ne $first) { throw 'Playback mismatch' }
 node pipelines/hiyuki-iai/phase-check.mjs $out
 & 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node pipelines/hiyuki-student10/review-r1.mjs "$out/capture"
 node pipelines/hiyuki-student10/measure-r1.mjs "$out/capture"
 node .agents/skills/aaa-combat-animation/scripts/test-coverage.mjs
+node .agents/skills/aaa-combat-animation/scripts/test-sightline.mjs
+node pipelines/hiyuki-student10/sightline-r1.mjs "$out/capture"
+node pipelines/hiyuki-student10/check-sightline.mjs "$out/capture"
 ```
-
-[Đo pha](../../pipelines/hiyuki-iai/phase-check.mjs) xuất **phase.json**. [Bộ chụp](../../pipelines/hiyuki-student10/review-r1.mjs) chỉ gắn điểm đọc rig vào phản hồi trình duyệt thử nghiệm, xuất ảnh và **review.json**. [Bộ đo](../../pipelines/hiyuki-student10/measure-r1.mjs) xuất **timing.json**, `hoa.mp4` và `anh.mp4`. Thêm `--metrics-only` nếu chỉ cần tính lại số đo. Không lưu tư liệu X vào kho nguồn.
-
-## Câu hỏi quyết định
-
-1. **Khi nào có thể đổi đi ↔ chạy?** Hai chiều của `walk_jog` đều đổi khi chân trái trụ. Cần biết chính xác những pha nào đã có dữ liệu và độ trễ nếu phải chờ pha phù hợp.
-2. **Người xem có thấy lực đi từ đâu?** Với một cú đáp có kiếm, cần phân biệt lúc chân chống, lúc kiếm chạm và lúc chân còn lại hạ xuống, kể cả khi tắt hiệu ứng.
-3. **Có đọc được từng nhát của chuỗi nhanh?** Tách nhịp của thân và kiếm khỏi các mốc âm thanh, ánh sáng. Chỉ đề xuất sửa nếu phát hiện vấn đề ở tốc độ thường.
-
-## Chọn nguồn
-
-Tìm bằng tiếng Anh và Nhật trên X và bản lưu chuỗi bài. Bắt đầu từ các cụm `locomotion transition coverage`, `foot contact phase`, `combat posing weight transfer`, `combo cadence anticipation`, `歩行 走行 切り替え 接地` và `剣 アニメーション 予備動作`. Ưu tiên bài của người thực hiện có mô tả kỹ thuật, hoặc bài phân tích từng tư thế có thể kiểm chứng. Tìm thêm theo tên tác giả, liên kết mã, bài tác giả tự đính chính và ví dụ phản chứng. Đếm một chuỗi là một nguồn. Dừng khi đã có phép thử phân biệt được các giả thuyết hoặc ghi rõ bằng chứng còn thiếu.
-
-Chỉ chọn khi đủ bốn điều kiện. Xác định được tác giả và bài gốc, có nhận định kiểm chứng được, giải quyết khoảng trống cụ thể của dự án, có thể thử cục bộ trên tài sản hiện có. Loại bản đăng lại trùng, đoạn khoe thành phẩm thiếu giải thích, quảng cáo công cụ và mẹo đã có cùng phép thử trong skill. Lượt thích và độ mới không quyết định ưu tiên.
-
-Đã đối chiếu mã bài, tác giả và ngày UTC qua dữ liệu công khai của FxTwitter. Do truy cập trực tiếp X bị hạn chế, phần chữ của các chuỗi được đọc qua Thread Reader. Các liên kết dưới đây dẫn tới cả bài gốc lẫn bản đọc. Các nhận định phụ thuộc hình ảnh ngoài phần đã lấy mẫu vẫn là giả thuyết.
-
-| Ưu tiên và bài | Điều tác giả mô tả hoặc phân tích | Phần đề xuất thêm cho dự án |
-|---|---|---|
-| 1 · [Dan Lowe, 06/02/2019](https://x.com/danlowlows/status/1093209026563895301) · [bản đọc](https://threadreaderapp.com/thread/1093209026563895301.html) | Thu chuyển động phù hợp với đường đi thực tế, để dư chuyển động hai đầu khi dùng clip ngắn. | Lập bảng độ phủ theo chân, pha và hướng đổi tốc độ trước khi quyết định cần thêm clip nào. Giữ cách chọn clip thủ công làm mốc. |
-| 2 · [Richmond Lee, 07/02/2020](https://x.com/Richmond_Lee/status/1225886892320641024) · [bản đọc](https://threadreaderapp.com/thread/1225886892320641024.html) | So dáng chân đẩy, hướng nghiêng, độ xoắn và vị trí đầu để phân tích cảm giác lực trong hai tư thế đánh. | Bổ sung cách chấm riêng chân chịu lực, hướng truyền lực và đường kiếm ở nhiều góc. Bài gốc phân tích cú đấm, cần kiểm lại khi áp dụng cho kiếm. |
-| 3a · [Jason de Heras, 18/02/2021](https://x.com/jasondeheras/status/1362294053841215494) · [bản đọc](https://threadreaderapp.com/thread/1362294053841215494.html) | Phân tích khoảng cách thời gian giữa đòn, dáng chuẩn bị và nhấn nhịp kết thúc. | Đo độ phân biệt giữa các nhát khi giữ nguyên mốc dựng. Kiểm giả thuyết nhấn nhịp cuối có cần thiết cho chuỗi này hay không. |
-| 3b · [Adam Turnbull, 10/04/2019](https://x.com/animturnbull/status/1116028893125677057) · [bản đọc](https://threadreaderapp.com/thread/1116028893125677057.html) | Trong ví dụ của tác giả, mẫu nhịp ổn định và dáng báo trước giúp người chơi học chuỗi. | Dùng làm đối chiếu với 3a. Kiểm khả năng đọc nhịp lặp và hướng kế tiếp. Không suy diễn từ đòn của đối thủ sang độ khó của HIYUKI. |
-
-**Nguồn đối chứng.** [Nabe](https://x.com/nabe_ai_dev_pt/status/2134499594671366246) và [mã Gait Motion](https://github.com/na-bey/gait-motion/tree/2612fc64a7327f8a0c5cfdbe87585b9b916298c5) đã được [phân tích và đo trên HIYUKI](gait-motion.md). Dùng lại kết quả, tránh tính như một phát hiện mới.
-
-**Tạm gác.** [Jude Morey](https://x.com/jude_morey/status/1581685116786864128) mô tả [căn vị trí hai nhân vật trước tiếp xúc](https://threadreaderapp.com/thread/1581685116786864128.html). [Cơ chế chỉnh quỹ đạo](../../.agents/skills/aaa-combat-animation/references/mechanics.md) đã có. Mở lại khi có cặp tấn công và nhận đòn được duyệt với lỗi sai cự ly. Chưa đầu tư hệ thống tìm kiếm chuyển động, huấn luyện, mô phỏng vải toàn thân hay sửa VFX trong đợt này.
-
-## Phương pháp và tiêu chí quyết định
-
-### A · Lập hồ sơ bằng chứng
-
-Với mỗi bài, ghi liên kết, tác giả, ngày, phần đã xem, ý chính, điều kiện áp dụng, một phản ví dụ, hướng dẫn tương ứng trong skill và phần còn thiếu. Phân biệt nhận xét của tác giả, số đo dự án và đề xuất mới. Kiểm tra lại tài liệu kỹ thuật hoặc mã nguồn nếu có khẳng định về thuật toán. Không suy ra bộ giải từ video. Lưu bảng đo và hình thử trong `work/`, giữ liên kết đến nguồn gốc. Chỉ đưa bài qua bước tiếp khi có tiêu chí bác bỏ rõ ràng.
-
-### B · Thử trước trên di chuyển, bước 09 và 18–20
-
-- Tái lập [mốc đã duyệt](gait-motion.md) bằng đúng model và gói diễn xuất. Dùng [phép kiểm hiện có](../../pipelines/hiyuki-iai/gait-check.mjs). Chạy hai lượt cùng điều kiện để biết độ dao động. Lấy mẫu hình học ở 240 Hz và kiểm phát ở 30, 60, 120 Hz.
-- Đặt thời điểm yêu cầu giả lập tại 8 pha cách đều một chu kỳ cho mỗi chiều đi → chạy và chạy → đi. Ghi chân thực sự trụ, pha bay hoặc trụ đôi. Xét riêng khả năng nối bằng chân trái và phải cho từng yêu cầu. Ghi ô thiếu khi không có đoạn nối hợp lệ. Không nhân đôi dữ liệu bằng cách lật gương vì kiếm và trang phục bất đối xứng.
-- So phương án chờ điểm nối đã duyệt với phương án chọn điểm nối theo pha có sẵn. Đo thời gian chờ riêng với thời gian pha trộn. Ghi số yêu cầu có đường nối, độ trễ trung vị và lớn nhất, vận tốc trượt P95 khi tì, lệch neo, xuyên sàn, vượt tầm và bước nhảy ở biên. Nếu chỉ có một đường nối thì báo thiếu độ phủ, không dựng kết quả so sánh giả.
-- Mốc của đoạn phối ở 240 Hz là lệch neo tối đa 0,139 mm và xuyên sàn tối đa 0,164 mm. Đây là hai phép đo khác nhau. So lại ở cùng cửa sổ tiếp xúc, giữ pha bay và kiểm dải áo tại giây 4,67. Không áp các số này làm ngưỡng chung cho rig khác.
-- **Đầu ra** gồm bảng pha, biểu đồ độ trễ và đoạn xem yếu nhất ở 1× và 0,5×. Nếu chờ điểm nối đã đủ, giữ giải pháp hiện tại. Nếu thiếu chân phải, trình đề xuất một đoạn bổ sung riêng. Chỉ sửa [gait](../../.agents/skills/aaa-combat-animation/references/gait.md) hoặc [selection](../../.agents/skills/aaa-combat-animation/references/selection.md) khi bảng pha phát hiện được trường hợp mà kiểm từng clip bỏ sót.
-
-### C · Kiểm tư thế chịu lực, bước 11–14 và 18
-
-Chọn [Hỏa Luân](../../pipelines/hiyuki-hoa-luan/README.md). Xem F66–74 ở 60 Hz từ góc rộng và máy quay của chiêu, tắt hiệu ứng và âm thanh. F68 chân trái chống, kiếm chạm sát sàn. F72 chân phải hạ. Chấm riêng khả năng nhận ra chân trụ, hướng thân và hướng kiếm trước khi bật lớp hiển thị khớp và quỹ đạo kiểm chứng. Không lấy hình chiếu 2D làm phép đo lực vật lý.
-
-**Đầu ra** gồm dải ảnh cùng khung, bảng nhận định đúng, sai hoặc chưa rõ theo góc và vị trí bị che. Nếu chỉ một máy quay gây nhầm, ghi vấn đề góc nhìn. Nếu hai góc cùng khó đọc, đề xuất chỉnh một dáng trên bản sao. Bổ sung [hướng dẫn biên đạo](../../.agents/skills/aaa-combat-animation/references/direction.md) nếu phép thử phân biệt được hai nguyên nhân.
-
-### D · Kiểm nhịp chuỗi kiếm, bước 11, 13, 15 và 18
-
-Với [Ảnh Liệt](../../pipelines/hiyuki-anh-liet/README.md), đánh dấu sáu mốc F195, 204, 212, 221, 231 và 240. Khoảng cách lần lượt là 9, 8, 9, 10, 9 khung. Đây là mốc dựng cần đối chiếu với quỹ đạo kiếm. [R1 trong Studio](../production/character/hiyuki/r1.md) chưa gán sát thương.
-
-Xem một lượt nguyên tốc độ để đếm nhát rồi xem các đoạn cắt xáo thứ tự, dừng trước từng mốc để dự đoán hướng. Xem chậm sau khi ghi nhận định. So với chuyển hướng thân và đường mũi kiếm. Ghi dấu hiệu đầu tiên đọc được, nhát lẫn nhau và độ chắc chắn. Ghi rõ nếu chỉ tự đánh giá. Nếu đọc được chuỗi đều, giữ nhịp. Nếu bị lẫn, thử thay đổi độ tương phản giữa các dáng trên bản sao được duyệt trước khi cân nhắc đổi thời gian.
-
-**Đầu ra** gồm bảng nhịp, dải tư thế và kết luận giữ hoặc chỉnh. Không đổi mốc sự kiện, xử lý sát thương, điều kiện hủy đòn hay hiệu ứng. Chỉ thêm vào [quy trình xem lại](../../.agents/skills/aaa-combat-animation/references/visual-loop.md) phần đo từng nhát mà bài kiểm hướng đòn đơn hiện có chưa bao phủ.
-
-### E · Quyết định nâng cấp sau từng bài thử
-
-| Kết quả | Quyết định |
-|---|---|
-| Chỉ có nhận định từ X hoặc trùng kỹ thuật đã có | Giữ làm tham khảo, dừng ở hồ sơ nguồn. |
-| Phát hiện lỗi cụ thể nhưng chỉ đúng với HIYUKI | Lưu tại hồ sơ nhân vật, ghi rõ phiên bản và điều kiện. |
-| Phép thử lặp lại được, phân biệt mẫu đúng và sai, có ích trên tình huống thứ hai | Đề xuất sửa đúng tài liệu chuyên môn. Nếu tự động hóa được, thêm ca kiểm thử có chủ ý gây lỗi và ca đối chứng. |
-| Bản sửa gây trượt, giật, sai mốc hoặc làm thay đổi phần đã duyệt | Hoàn nguyên ứng viên và ghi lý do loại. |
-
-Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/aaa-combat-animation/scripts/` gồm `test-gait.mjs`, `check-motion.mjs` và `test-sampling.mjs`. Trình bảng bằng chứng, bản xem trước/sau, khung yếu nhất, phần chưa kiểm và đề xuất thay đổi cụ thể sau từng đợt. Duyệt riêng từng clip hoặc thay đổi sản xuất theo quy trình hiện hành. Việc cập nhật kỹ năng và đưa chuyển động vào Studio là hai quyết định riêng.
