@@ -2,7 +2,10 @@
 // Tuyết Ly (雪璃) on her own spot in the Studio: an original VRM 1.0 character modelled, rigged and animated in Blender
 // (work/xueli/v01, not in git). public/assets/xueli/xueli.vrm (30 MB, not in git: see docs/production/assets.md) carries her
 // MToon materials, springs, expressions and her katana, rigid on the weapon_R bone, so no props are added here.
-// Her eight clips are VRMA files played through three-vrm-animation, the same path as the VRM workshop (vrm/view.ts).
+// Her eight clips are VRMA files played through three-vrm-animation. The file and the motions open through the Studio's
+// one VRM module (apps/studio/characters/vrm.ts); the same stand shows Tạ Hồi Yến and, since round A8 of
+// docs/planning/charakuru.md, every character finished in Xưởng nhân vật (apps/studio/characters/project.ts), whose
+// file can be swapped for another of its versions.
 // Like HIYUKI she is not a fighter and no game code knows her: she stands away from the fighters on a floor disc of her
 // own, only one of the two shown at a time, and loads the first time she is chosen.
 // Time is kept here, not by the mixer, so the three-cut chain plays its clips back to back from one clock.
@@ -13,18 +16,17 @@
 // each move at the frame the next one may start and ease over 6 frames, as the Combat viewer does.
 import * as T from "three";
 import { pinnedModel } from "./project/session";
-import type { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
-import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
+import type { VRM } from "@pixiv/three-vrm";
+import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
 import type { Clip } from "./timeline";
 import { kit, sequences, score } from "../../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs";
 
 export const XUELI = { id: "xueli", name: "Tuyết Ly", sub: "VRM · Katana", url: "/assets/xueli/xueli.vrm" } as const;
 const DIR = "/assets/xueli/";
-const GROUP = "Tuyết Ly";
 
-interface Row {
+/** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
+export interface VrmRow {
   name: string;
   label: string;
   loop: boolean;
@@ -37,6 +39,7 @@ interface Row {
   fps?: number;
   marks?: Pick<Clip, "hits" | "swings" | "cancel" | "phases">;
 }
+type Row = VrmRow;
 const row = (name: string, label: string, loop: boolean, files: string[], speed?: number): Row => ({ name, label, loop, files, speed });
 const COMBAT = "Tuyết Ly · Combat (theo HIYUKI)";
 /** Tuốt kiếm and Tra kiếm need the katana to leave her hand; her katana is rigid on weapon_R, so they are left out. */
@@ -111,8 +114,31 @@ interface Entry extends Row {
   speed: number;
 }
 
-export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI | typeof TA_HOI_YEN) {
-  const rows = character.id === XUELI.id ? LIST : [];
+/** A VRM character on its own spot: where its file comes from and the clips it plays. */
+export interface VrmCharacter {
+  id: string;
+  name: string;
+  /** The file: its URL, or its bytes (a model pinned in the project's editor). */
+  source(): string | Promise<ArrayBuffer>;
+  /** Its clips, in the list's order. */
+  rows: readonly VrmRow[];
+  /** The URL of a motion file the rows name. */
+  motion(file: string): string;
+  /** Height and width (m) of the shot. */
+  size: { tall: number; wide: number };
+  /** The clip it plays once loaded; without one it stands in its rest pose with its springs settled. */
+  first?: string;
+}
+/** Tuyết Ly and Tạ Hồi Yến as VRM characters. */
+function known(character: typeof XUELI | typeof TA_HOI_YEN): VrmCharacter {
+  if (character.id === XUELI.id)
+    return { id: XUELI.id, name: XUELI.name, source: () => XUELI.url, rows: LIST, motion: (f) => DIR + f + ".vrma", size: { tall: 1.66, wide: 1.2 }, first: "idle" };
+  return { id: TA_HOI_YEN.id, name: TA_HOI_YEN.name, source: () => pinnedModel(TA_HOI_YEN), rows: [], motion: (f) => f, size: { tall: 1.607, wide: 1.45 } };
+}
+
+export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeof TA_HOI_YEN | VrmCharacter) {
+  const character = "source" in who ? who : known(who);
+  const rows = character.rows;
   const at = new T.Vector3(0, 0, -70);
   const holder = new T.Group();
   holder.name = "studio_" + character.id;
@@ -127,7 +153,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   const body = new T.Group();
   holder.add(body);
 
-  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: 1.45 };
+  const size = { ...character.size };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
@@ -136,6 +162,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   let inPlace = true;
   let loading: Promise<boolean> | null = null;
   let error = "";
+  /** Where the file comes from now (swap() changes it); a load started for another one is dropped. */
+  let source = character.source;
+  let token = 0;
   const v = new T.Vector3();
 
   function hipsAt(out: T.Vector3) {
@@ -160,44 +189,31 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
 
   function load() {
     if (loading) return loading;
-    const loader = new GLTFLoader();
-    loader.register((parser) => new VRMLoaderPlugin(parser));
-    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-    const anim = (file: string) =>
-      loader.loadAsync(DIR + file + ".vrma").then((g) => {
-        const a = (g.userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
-        if (!a) throw new Error(file + ".vrma holds no VRM animation");
-        return [file, a] as const;
-      });
+    const loader = vrmLoader();
+    const my = ++token;
     const files = [...new Set(rows.flatMap((r) => r.files))];
-    const source = "url" in character
-      ? loader.loadAsync(character.url)
-      : pinnedModel(character).then((bytes) => loader.parseAsync(bytes, ""));
-    loading = Promise.all([source, Promise.all(files.map(anim))])
-      .then(([gltf, anims]) => {
-        const model = gltf.userData.vrm as VRM | undefined;
-        if (!model) throw new Error(character.id + " holds no VRM");
+    loading = Promise.all([
+      Promise.resolve(source()).then((from) => loadVrm(from, { loader, trim: true, stage: true })),
+      Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
+    ])
+      .then(([model, anims]) => {
+        // Swapped for another file while this one loaded: give it back.
+        if (my !== token) {
+          freeVrm(model);
+          return false;
+        }
         vrm = model;
-        VRMUtils.removeUnnecessaryVertices(model.scene);
         model.scene.traverse((o) => {
           const mesh = o as T.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.castShadow = true;
-          mesh.frustumCulled = false; // skinned: the bind-pose bounds do not follow the clips
-          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) dim(m);
+          if (mesh.isMesh) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) dim(m);
         });
-        if (model.lookAt) {
-          const proxy = new VRMLookAtQuaternionProxy(model.lookAt);
-          proxy.name = "VRMLookAtQuaternionProxy";
-          model.scene.add(proxy);
-          model.lookAt.autoUpdate = false;
-        }
+        if (model.lookAt) model.lookAt.autoUpdate = false;
         body.add(model.scene);
         mixer = new T.AnimationMixer(model.scene);
         const byFile = new Map(anims);
         const parts = new Map<string, Part>();
         for (const [file, a] of byFile) {
-          const action = mixer.clipAction(createVRMAnimationClip(a, model));
+          const action = mixer.clipAction(vrmaClip(a, model));
           action.setLoop(T.LoopRepeat, Infinity);
           parts.set(file, { action, dur: action.getClip().duration });
         }
@@ -218,8 +234,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
           });
           entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0 });
         }
-        if (entries.size) play("idle");
-        else {
+        if (!character.first || !play(character.first)) {
           // Static handoff: keep the approved bind pose and initialize springs on this stand.
           holder.updateMatrixWorld(true);
           model.springBoneManager?.reset();
@@ -228,12 +243,29 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
         return true;
       })
       .catch((e) => {
+        if (my !== token) return false;
         error = String(e?.message ?? e);
         console.warn(character.name + " did not load:", error);
         loading = null;
         return false;
       });
     return loading;
+  }
+
+  /** Give back the VRM on the spot and forget its clips (the next load starts over). */
+  function unload() {
+    token++;
+    loading = null;
+    error = "";
+    mixer?.stopAllAction();
+    mixer = null;
+    entries.clear();
+    playing = "";
+    clock = 0;
+    if (vrm) freeVrm(vrm);
+    vrm = null;
+    dimmed.clear();
+    body.position.set(0, 0, 0);
   }
 
   /** Spring tails live in world space: carry them along when the body jumps, so the hair does not swing. */
@@ -326,7 +358,21 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     get ready() {
       return !!mixer;
     },
+    /** The VRM on the spot, once loaded. */
+    get vrm() {
+      return vrm;
+    },
     load,
+    /** Show another file from now on (another version of the character): the one on the spot is given back, and the
+     *  new one loads now if the spot shows, else the next time it does. False when it is the same file. */
+    swap(next: () => string | Promise<ArrayBuffer>) {
+      if (next === source) return false;
+      source = next;
+      unload();
+      if (holder.visible) void load();
+      return true;
+    },
+    unload,
     show(on: boolean) {
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
@@ -340,7 +386,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
       floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
     },
     clips(): Clip[] {
-      return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? GROUP, fps: e.fps ?? 30, dur: e.dur, ...e.marks }));
+      return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? character.name, fps: e.fps ?? 30, dur: e.dur, ...e.marks }));
     },
     play,
     now(): { name: string; t?: number; dur?: number } {

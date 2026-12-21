@@ -5,7 +5,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
+import { loadVrm } from "../characters/vrm";
 import { L, onLang } from "./lang";
 import { ownStage } from "../stagekit";
 
@@ -598,16 +599,8 @@ export function vrmView(host: HTMLElement): VrmView {
     },
     async loadVrm(url: string) {
       clearModel();
-      const gltf = await loader.loadAsync(url);
-      const next = gltf.userData.vrm as VRM | undefined;
-      if (!next) throw new Error(L("File không phải VRM.", "The file is not a VRM."));
-      VRMUtils.rotateVRM0(next);
-      // VRMA clips drive the eyes through this proxy; made once here instead of on every clip.
-      if (next.lookAt) {
-        const proxy = new VRMLookAtQuaternionProxy(next.lookAt);
-        proxy.name = "VRMLookAtQuaternionProxy";
-        next.scene.add(proxy);
-      }
+      // The Studio's one VRM module (round A8): VRM 0.x turned, the lookAt proxy VRMA clips drive the eyes through.
+      const next = await loadVrm(url, { loader });
       vrm = next;
       scene.add(vrm.scene);
       if (vrm.lookAt) vrm.lookAt.target = camera;
