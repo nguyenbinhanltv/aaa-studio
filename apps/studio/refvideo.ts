@@ -8,6 +8,7 @@ import { h } from "./ui/dom";
 import { pressed } from "./ui/field";
 import { button } from "./ui/button";
 import { slider } from "./ui/slider";
+import { projectKey } from "./project/storage";
 
 export type RefMode = "side" | "over" | "off";
 interface RefHost {
@@ -27,7 +28,7 @@ interface Saved {
   /** Per file name: where clip frame 0 falls in the video, its frame rate, and the character's height in its pixels (crown to sole). */
   files: Record<string, { offset: number; fps: number; tall?: number }>;
 }
-const KEY = "studio-demo:studio-ref-v1";
+const KEY = projectKey("refVideo");
 /** How far a playing video may drift from the clip before it is put back, in frames. */
 const DRIFT = 2;
 

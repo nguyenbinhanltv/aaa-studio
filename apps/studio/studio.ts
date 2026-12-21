@@ -76,6 +76,7 @@ import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
 import { offer, palette } from "./ui/palette";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
+import { projectKey } from "./project/storage";
 
 /** What src/main.ts hands the studio. */
 export interface StudioHost {
@@ -515,8 +516,8 @@ export function mount(host: StudioHost) {
   move(fightButtons, ["test", "reset"]);
   /** The opponent the fight faces when the Phòng tập takes the controls (command practice.opponent). */
   const against = signal<Opponent>("dummy");
-  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud), kept per browser. */
-  const HUD_KEY = "vesper_studio_practice_v1";
+  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud), kept in this browser per project. */
+  const HUD_KEY = projectKey("practice");
   const hudShown = signal(((): boolean => {
     try {
       return JSON.parse(localStorage.getItem(HUD_KEY) ?? "{}").hud !== false;
@@ -1171,7 +1172,7 @@ export function mount(host: StudioHost) {
   // ---- Studio v3 N1: the shared stage in every workspace (apps/studio/stagekit/) ---------------------------------------
   // Every item opens on the shared stage, in the mode its workspace last had (Sáng, or Tối for the VFX library at first).
   // Only the Phòng tập picks another backdrop (Sân thủy mặc, Đấu trường cũ); leaving it brings the stage back.
-  const STAGE_MEMORY = "studio-demo:vesper_studio_stage_v1";
+  const STAGE_MEMORY = projectKey("stage");
   const stageMemory: Partial<Record<WorkspaceId, string>> = (() => {
     try {
       return JSON.parse(localStorage.getItem(STAGE_MEMORY) ?? "{}") ?? {};

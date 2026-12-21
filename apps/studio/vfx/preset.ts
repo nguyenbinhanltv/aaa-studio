@@ -6,6 +6,7 @@
 //   rateAt(ramp, u)     the speed curve's rate at u (0 to 1 over the move), the points joined by straight lines
 //   rampSteps(ramp, n)  the frames a fixed-step run of a move `n` steps long takes under that curve
 import { SEED } from "../replay";
+import { projectKey } from "../project/storage";
 
 export type Ramp = [t: number, rate: number][];
 export type Held = number | number[] | string;
@@ -25,9 +26,9 @@ export interface SkillPreset {
 }
 
 export const SCHEMA = "vesper-skill-preset";
-export const STORE = "studio-demo:studio_skill_presets_v1";
+const STORE = projectKey("skillPresets");
 /** The Shader tab's presets (apps/studio/shaderlab.ts). */
-const OLD = "studio-demo:studio_shader_presets_v1";
+const OLD = projectKey("shaderPresets");
 export const FLAT: Ramp = [
   [0, 1],
   [1, 1],

@@ -15,6 +15,7 @@ import { button } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
 import type { StudioState } from "./state";
+import { projectKey } from "./project/storage";
 
 export type Status = "new" | "working" | "fixed" | "done" | "reopened";
 export interface Note {
@@ -70,7 +71,7 @@ const LABEL: Record<Status, string> = {
 /** Which notes the list shows: not closed yet, the current item's, all, or those in one state. */
 type Filter = "open" | "item" | "all" | Status;
 const API = "/__studio/notes";
-const LOCAL = "studio-demo:vesper_studio_notes_v1";
+const LOCAL = projectKey("notes");
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function newId() {

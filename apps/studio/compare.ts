@@ -22,8 +22,10 @@ import { dataTable, measure } from "./ui/table";
 import { selectField } from "./ui/field";
 import { REV, type Difference, type Frame } from "./replay";
 import type { StudioState } from "./state";
+import { adoptDatabase, projectDatabase } from "./project/storage";
 
-const DB = "studio-baselines",
+// One database per project (apps/studio/project/storage.ts); tools/studio/golden.mjs reads it by the same name.
+const DB = projectDatabase("baselines"),
   STORE = "frames";
 // The steps baselines had before L7, in their key.
 const OLD_STEPS = [15, 30, 45, 60],
@@ -61,13 +63,20 @@ interface Baseline {
   state?: StudioState;
 }
 
-function open(): Promise<IDBDatabase> {
+function openDb(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "key" });
     r.onsuccess = () => ok(r.result);
     r.onerror = () => fail(r.error);
   });
+}
+/** Baselines saved before projects (database "studio-baselines") are copied into studio-demo's once, on first use. */
+let adopted: Promise<void> | undefined;
+async function open(): Promise<IDBDatabase> {
+  const db = await openDb();
+  await (adopted ??= adoptDatabase("baselines", STORE, db).catch((e) => console.warn("Chưa nhận được mốc cũ:", e)));
+  return db;
 }
 async function put(b: Baseline) {
   const db = await open();

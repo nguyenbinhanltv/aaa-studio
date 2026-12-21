@@ -132,7 +132,8 @@ try {
         const n = await c.save(fx)
         // Since Studio v2 L7 a baseline is keyed item|move|r<rev> and keeps its own steps (the move's hits, marks and
         // even steps to its end): read the record saved just now by its item|move| prefix.
-        const db = await new Promise((ok, fail) => { const r = indexedDB.open('studio-baselines'); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
+        // Since P6 the database is studio-demo's own (apps/studio/project/storage.ts projectDatabase).
+        const db = await new Promise((ok, fail) => { const r = indexedDB.open('studio-demo:studio-baselines'); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
         const all = await new Promise((ok, fail) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error) })
         db.close()
         const base = all.filter((x) => x.key.startsWith(`${item}|${fx}|`)).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]

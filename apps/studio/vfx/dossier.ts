@@ -22,6 +22,7 @@ import { effect, type Read } from "../ui/store";
 import type { Cost } from "../perf";
 import type { EffectSource } from "./source";
 import { dossierJobs } from "./dossier-jobs";
+import { projectKey } from "../project/storage";
 
 type Spec = Record<string, unknown>;
 type CamState = { shot: "full" | "portrait" | "back"; yaw: number; pitch: number; zoom: number };
@@ -81,7 +82,7 @@ const API = "/__studio/vfx";
 const FIELDS = ["id", "character", "clip", "route", "fps", "frames", "reference", "hero", "beats", "accents", "camera", "unit", "palette", "layers", "markers", "budget"];
 const STATE: Record<StepRow["state"], string> = { approved: "Đã duyệt", self: "Tự duyệt", pending: "Chờ duyệt", stopped: "Dừng", none: "Chưa" };
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-const KEY = "studio-demo:vesper_studio_dossier";
+const KEY = projectKey("dossier");
 const frames = (n: number) => new Promise<void>((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go(); });
 const isObj = (x: unknown): x is Spec => !!x && typeof x === "object" && !Array.isArray(x);
 const nums = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is number => typeof v === "number" && Number.isFinite(v)) : []);

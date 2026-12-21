@@ -8,8 +8,9 @@ import { commands, type Command } from "./commands";
 import { command } from "./command";
 import { dialog } from "./dialog";
 import { h } from "./dom";
+import { projectKey } from "../project/storage";
 
-const RECENT = "studio-demo:vesper_studio_palette_v1",
+const RECENT = projectKey("palette"),
   KEEP = 6;
 export interface Choice {
   label: string;

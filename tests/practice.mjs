@@ -317,7 +317,7 @@ try {
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !window.__studio.practice.captured)
     await p.click(`${panel} [data-act="hud"]`); await w(200)
-    r.hudSwitch = { off, on: await onPage(), kept: await e(() => JSON.parse(localStorage.getItem('vesper_studio_practice_v1') || '{}').hud) }
+    r.hudSwitch = { off, on: await onPage(), kept: await e(() => JSON.parse(localStorage.getItem('studio-demo:vesper_studio_practice_v1') || '{}').hud) }
     assert.deepEqual(r.hudSwitch, { off: { hud: false, checked: 'false', captured: false }, on: true, kept: true }, 'HUD trận đấu: ' + JSON.stringify(r.hudSwitch))
     // The fight's buttons.
     await e(() => window.__studio.commands.run('practice.opponent', 'dummy'))

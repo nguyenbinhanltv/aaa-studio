@@ -1,5 +1,5 @@
 import { setProjectLevels } from '../../../packages/audio/combatAudioEngine'
-import { STORE } from '../vfx/preset'
+import { activeProject, projectKey } from './storage'
 
 export type Model = { id: string; label: string; rev: number }
 export type Workspace = {
@@ -24,7 +24,7 @@ export function studio() {
   return (window as unknown as { __studio?: Api }).__studio
 }
 export async function request<T = DocumentState>(body?: unknown): Promise<T> {
-  const response = await fetch('/__studio/projects/studio-demo/editor', {
+  const response = await fetch(`/__studio/projects/${activeProject()}/editor`, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
     redirect: 'error',
@@ -38,9 +38,9 @@ export async function request<T = DocumentState>(body?: unknown): Promise<T> {
 }
 let current: DocumentState | undefined
 const stores = {
-  presets: STORE,
-  shaders: 'studio-demo:studio_shader_presets_v1',
-  prism: 'studio-demo:vesper_prism_presets_v1',
+  presets: projectKey('skillPresets'),
+  shaders: projectKey('shaderPresets'),
+  prism: projectKey('prismPresets'),
 } as const
 function applyPresets(state: Workspace) {
   for (const [field, key] of Object.entries(stores)) {
@@ -56,7 +56,7 @@ export function capturePresets(state: Workspace) {
 let inFlight: Promise<DocumentState> | undefined
 export const lastSaved = () => current
 export function accept(doc: DocumentState) {
-  if (doc.project !== 'studio-demo') throw Error('WRONG_PROJECT')
+  if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   current = doc
   setProjectLevels(doc.state.cues)
   // Presets are scoped to this project. The key for global audio preferences stays unchanged.
