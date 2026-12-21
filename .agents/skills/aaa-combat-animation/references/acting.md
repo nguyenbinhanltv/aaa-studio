@@ -38,13 +38,13 @@ A full set for one playable character can contain about 8 locomotion and transit
 - Use hysteresis when a hem switches between lying on the floor and hanging. Without it, the hem flickers and sinks.
 - Limit velocity after contact correction. Do not let a contact push add a jump.
 - After repairing a loop seam, blend the frames that follow it too.
-- Blend baked chains on the same schedule as the body. Their rotations fit the body pose they were baked with. On HIYUKI's 226 combat switches a longer window or a carried rate for the chains alone raised the switches with an added cape jump from 8 to between 43 and 132 ([research record](../../../../docs/planning/animation-research.md)).
+- At a clip switch, [switch baked chains with the body](continuity.md).
 
 Use [secondary motion and continuity](continuity.md) for diagnosis. When reusing an authorized existing solver, record its source revision and test its assumptions on the current character.
 
 ## Check
 
-- **Jump test.** For every secondary bone tip, take the length of the second difference of position over three consecutive frames at 60 fps. List the worst frame per clip and look at it. Foot and loop checks do not catch this fault. An earlier character's first locomotion set had nearly perfect feet and jumps of up to 562 mm. Read each value against a control: the same tip with its chain joints frozen, carried rigidly by the body. A fast body moves a long chain by itself, and a good bake jumps less than the control. HIYUKI's worst cape tip in each of her 15 combat moves is 14 to 181 mm baked and 55 to 484 mm carried rigidly. Across a switch, compare with what the two clips do alone. [chain-switch.mjs](../../../../pipelines/hiyuki-combat/chain-switch.mjs) is the worked study.
+- **Jump test.** For every secondary bone tip, take the length of the second difference of position over three consecutive frames at 60 fps. List the worst frame per clip and look at it. Foot and loop checks do not catch this fault. An earlier character's first locomotion set had nearly perfect feet and jumps of up to 562 mm. A large value alone is not a fault: read it against what the carrier does by itself. The [secondary motion diagnostic](secondary-motion.md) splits carried from relative motion. With the chain joints frozen, HIYUKI's worst cape tip in each of her 15 combat moves jumps 55 to 484 mm, against 14 to 181 mm as baked. Across a switch, compare with what the two clips do alone. [chain-switch.mjs](../../../../pipelines/hiyuki-combat/chain-switch.mjs) is the worked study.
 - Measure foot slide after adding travel, floor depth of hems, hands against face and torso, cloth against legs, and forearm twist. Rank frames by these numbers, then review them by eye. Vertex counts depend on mesh density.
 - Check every LOD. Dense meshes can show contacts that light ones miss.
 - Compare the first and last frames of loops and one-shots, then play real transitions.
