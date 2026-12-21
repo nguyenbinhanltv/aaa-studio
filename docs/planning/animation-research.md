@@ -2,6 +2,37 @@
 
 **Đã thực hiện A–E ngày 21/12/2026 · mốc tài sản `ab61dc5` · nhân vật thử HIYUKI.** Người dùng duyệt triển khai cả năm phần để nâng cấp [kỹ năng hoạt ảnh](../../.agents/skills/aaa-combat-animation/SKILL.md). Đã bổ sung công cụ kiểm tra và hướng dẫn. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất, Studio và gameplay.
 
+## Độ che khuất trong Ảnh Liệt
+
+**Quyết định sau khi đo.** Giữ máy quay, tư thế và cả sáu mốc đã duyệt. Ưu tiên xem F228–231 khi cần làm rõ nhát thứ năm. Kết quả phân biệt hiện tượng giáp che một phần thân ở F201 với hiện tượng giáp che kiếm từ F204. Quan sát bằng mắt ở đợt trước chưa tách hai trường hợp này.
+
+**Nguồn bổ sung.** [Jason de Heras](https://x.com/jasondeheras/status/1341627560505921538) đề cập việc giữ hai nhân vật trong tầm nhìn và tránh che nhau trong [danh sách về chiến đấu cận chiến](https://threadreaderapp.com/thread/1341627560505921538.html). [Bài về máy quay](https://x.com/jasondeheras/status/1385104062157254660) phân tích [cách đổi khung hình để nhấn hành động](https://threadreaderapp.com/thread/1385104062157254660.html). Từ [Jude Morey](https://x.com/jude_morey/status/1581685116786864128), chỉ dùng [cách khớp máy quay giữa hai môi trường](https://threadreaderapp.com/thread/1581685116786864128.html). Phần căn vị trí bằng Motion Warping vẫn tạm gác. Xác nhận tác giả và mã bài qua FxTwitter, đọc chữ qua Thread Reader. Phép đo bên dưới do dự án xây dựng.
+
+**Thử nghiệm.** Dùng lại 126 ảnh sạch F185–247 ở hai góc 880 × 704 và ma trận ghi trong cùng khung. Khôi phục vị trí máy theo hông rồi kiểm tra phép chiếu các khớp. Cập nhật 40 khối của [bộ giáp](../../projects/studio-demo/content/effects/hiyuki-anh-liet/sentinel.mjs) theo khung. Dùng [tia nhìn](https://threejs.org/docs/pages/Raycaster.html) tới 128 mẫu cách đều trên hình, hiệu chỉnh khoảng cách theo phối cảnh. Đo riêng bốn đoạn thẳng gồm tay cầm tới đầu kiếm, vai phải tới tay cầm, hông tới đầu và đường nối hai vai.
+
+| Nhát | Trước mốc, máy chiêu | Đúng mốc, máy chiêu | Trước mốc, góc rộng | Đúng mốc, góc rộng |
+|---|---:|---:|---:|---:|
+| F195 | 7,3% | 60,2% | 7,0% | 60,9% |
+| F204 | 0% | 89,1% | 0% | 78,9% |
+| F212 | 12,2% | 32,0% | 11,7% | 32,8% |
+| F221 | 7,1% | 24,2% | 7,6% | 24,2% |
+| F231 | 49,8% | 100% | 38,2% | 97,7% |
+| F240 | 0% | 49,2% | 0% | 50,0% |
+
+Tỉ lệ đường kiếm bị giáp che trước mốc bằng tổng chiều dài bị che chia cho tổng chiều dài trong hình từ F−4 đến F−1. Không có phần đường kiếm ra ngoài ảnh trong hai góc đo. F210 ở máy chiêu chỉ dài 19,2 px dù giáp không che, góc giữa trục kiếm và tia nhìn là 9,1°. Ở F229, giáp che 99,2% đoạn vai phải tới tay cầm trong góc chiêu. F231 che đủ 128 mẫu kiếm, F232 không còn mẫu bị che.
+
+**Thử thay một yếu tố.** Xoay quỹ đạo máy chiêu quanh trục Y qua tâm giáp ở −20°, −10°, 0°, +10° và +20°. Giữ ống kính, thời gian và tư thế. Trong bốn khung trước F212, chiều dài kiếm ngoài giáp trung bình tăng từ 26,6 lên 52,7 px ở −20°. Đổi lại, trước F204 phần kiếm bị giáp che tăng từ 0 lên 11,5 px mỗi khung. Đây là dự báo hình học cho góc thử, chưa dựng lại cảnh ở góc đó.
+
+**Kiểm tra chéo.** Hai lượt cho cùng số đo. Bỏ giáp thì số pixel bị che trở về 0. Khi tăng từ 64 lên 128 mẫu, chênh lệch chiều dài kiếm bị che tối đa 1,57 px ở máy chiêu và 1,08 px ở góc rộng. Phép tính độc lập nội suy độ sâu tam giác trên màn hình khớp 64.512/64.512 mẫu ở hai máy gốc. Cả hai cách dùng cùng mô hình giáp. Chưa xét độ cong và bề rộng kiếm, tự che bởi cơ thể, tóc, áo, hiệu ứng, độ tương phản hay khả năng nhận biết của người chơi.
+
+Từ thư mục có kết quả của [bộ chụp R1](../../pipelines/hiyuki-student10/review-r1.mjs), chạy các lệnh dưới đây với biến `$out` như ở mục tái kiểm tra. [Bộ đo](../../pipelines/hiyuki-student10/sightline-r1.mjs) tạo **sightline.json**. [Bộ đối chiếu](../../pipelines/hiyuki-student10/check-sightline.mjs) dùng đầu làm mốc thay cho hông. Lưu cùng phiên bản hình học và thời gian của giáp khi tái kiểm tra.
+
+```powershell
+node .agents/skills/aaa-combat-animation/scripts/test-sightline.mjs
+node pipelines/hiyuki-student10/sightline-r1.mjs "$out/capture"
+node pipelines/hiyuki-student10/check-sightline.mjs "$out/capture"
+```
+
 ## Kết quả và quyết định
 
 **A · Bằng chứng.** Đọc bốn chuỗi bên dưới. Đã xem sơ đồ của Lee và lấy mẫu 12 hình mỗi video mở đầu của de Heras và Turnbull. Các hình cho thấy cách đặt chân, xoay thân, dàn nhịp và báo đòn trong ví dụ của từng tác giả. Không dùng số khung từ video nén. Với Lowe, chỉ dùng phần chọn dữ liệu theo nhu cầu. [Tài liệu Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) mô tả truy vấn chọn tư thế. HIYUKI hiện có một đoạn phối, chưa có cơ sở để so hiệu năng tìm kiếm hoặc huấn luyện. Hai cách nhấn nhịp ở 3a và 3b phục vụ mục tiêu khác nhau. Kiểm trên chuỗi thực tế trước khi đổi thời gian.

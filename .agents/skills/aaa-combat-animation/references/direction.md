@@ -12,6 +12,8 @@
 
 Count distinguishable strokes at 1× without effects. Shuffle silent cuts ending just before each cue, record predicted direction and uncertainty, then reveal the continuation and [compare the trace](visual-loop.md). Compare the first legible preparation with the preceding recovery. Separate visible reversals from authored cue intervals. For an ambiguous pair try changing pose contrast while holding clocks fixed. Preserve a predictable repeating rhythm when it reads well.
 
+When a preparatory pose disappears, [test the sightline](visual-loop.md#is-the-weapon-hidden-or-foreshortened) through the approach as well as on the marked frame. An obscured torso, a short blade projection and an occluded tip call for different revisions.
+
 ## Design both sides together
 
 For a proposed new move, use an original motif such as a still upper body over a rotating support step. Block the attacker and receiver together with no effects. Mark input, first visible response, directional cue, active interval, actual contact, receiver reaction, earliest branch and full recovery. Keep authored frames, display timestamps and simulation ticks in separate columns. For a fixed clip preserve established gates.
