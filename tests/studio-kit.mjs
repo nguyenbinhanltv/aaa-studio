@@ -55,11 +55,11 @@ async function open(base, dir) {
 const sel = (name) => `[data-kit-page] [data-kit="${name}"]`
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 const outText = (page, name) => page.textContent(`[data-kit-out="${name}"]`)
-/** What has focus: data-tab, text or aria-label, and whether it sits inside `within`. */
+/** What has focus: a tab's value (data-value), text or aria-label, and whether it sits inside `within`. */
 const focused = (page, within) =>
   page.evaluate((w) => {
     const a = document.activeElement
-    return { name: a?.dataset.tab || a?.textContent.trim() || a?.getAttribute('aria-label') || a?.tagName, inside: w ? !!a?.closest(w) : null, id: a?.id }
+    return { name: a?.dataset.value || a?.textContent.trim() || a?.getAttribute('aria-label') || a?.tagName, inside: w ? !!a?.closest(w) : null, id: a?.id }
   }, within ?? null)
 const attr = (page, s, a) => page.$eval(s, (e, a) => e.getAttribute(a), a)
 
@@ -106,7 +106,7 @@ try {
   const spaceOk = (await outText(page, 'button')) === 'Đã bấm 1 lần'
   await page.focus(`${sel('tabs')} [role=tab][aria-selected=true]`)
   await page.keyboard.press('ArrowRight')
-  const arrowOk = (await page.$eval(`${sel('tabs')} [role=tab][aria-selected=true]`, (t) => t.dataset.tab)) !== 'animation'
+  const arrowOk = (await page.$eval(`${sel('tabs')} [role=tab][aria-selected=true]`, (t) => t.dataset.value)) !== 'animation'
   if (arrowOk) await page.keyboard.press('ArrowLeft')
   await page.focus(`${sel('dialog')} [data-kit-open="dialog"]`)
   await page.keyboard.press('Enter')
@@ -215,7 +215,7 @@ try {
       const t = document.querySelector(`${root} [role=tab][aria-selected=true]`)
       const p = document.getElementById(t.getAttribute('aria-controls'))
       const shown = [...document.querySelectorAll(`${root} [role=tabpanel]`)].filter((x) => !x.hidden)
-      return { id: t.dataset.tab, focus: document.activeElement === t, panel: shown.length === 1 && shown[0] === p }
+      return { id: t.dataset.value, focus: document.activeElement === t, panel: shown.length === 1 && shown[0] === p }
     }, sel('tabs'))
     assert(s.focus && s.panel, 'tab ' + JSON.stringify(s))
     tabWalk.push(s.id)

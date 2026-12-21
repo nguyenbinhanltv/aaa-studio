@@ -178,7 +178,7 @@
   min-width: 0;
 }
 #studio .vx-layer .vx-resim {
-  font-size: 11px;
+  font-size: var(--st-text-xs);
   color: var(--chart-3);
 }
 #studio .vx-roompanel .vx-row input.vx-color {
@@ -193,7 +193,7 @@
 #studio .vx-roompanel table.vx-bench {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: var(--st-text-xs);
   font-variant-numeric: tabular-nums;
 }
 #studio .vx-roompanel table.vx-bench :is(th, td) {
@@ -301,7 +301,7 @@
 }
 #studio .vx-cardmeta {
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: var(--st-text-xs); /* was 11 px, under the Studio's smallest text (Studio v3 F1) */
 }
 #studio .vx-cardgroup {
   overflow: hidden;
@@ -310,7 +310,7 @@
 #studio .vx-cardmeta .ui-badge {
   flex: none;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: var(--st-text-xs); /* the Studio's smallest text (studio-ui tokens); was 10 px (Studio v3 F1) */
   line-height: 14px;
 }
 #studio .vx-cardprops {

@@ -45,7 +45,7 @@ export function tabs(o: {
         class: "ui-tab" + (it.attrs?.class ? " " + it.attrs.class : ""),
         "aria-controls": it.panel ? `${base}-p${i}` : o.controls,
         disabled: it.disabled,
-        data: { tab: it.id, ...(it.attrs?.data ?? {}) },
+        data: { value: it.id, ...(it.attrs?.data ?? {}) },
       },
       it.label,
     );

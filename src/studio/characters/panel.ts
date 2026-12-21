@@ -11,7 +11,7 @@ import "./characters.css";
 import { commands } from "../ui/commands";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
-import { effect, type Read } from "../ui/store";
+import { effect, every, type Read } from "../ui/store";
 import { toast } from "../toast";
 import { pressed } from "../ui/field";
 import { int } from "../ui/table";
@@ -289,10 +289,8 @@ export function characterPanel(
     void fetchAssets();
   });
   // A model still loading (a VRM file, a local model, the bosses' files) or a new skeleton: read again each second while
-  // the tab shows; the rows are written only when a number changed.
-  setInterval(() => {
-    if (o.shown.peek()) drawStats();
-  }, 1000);
+  // the tab shows; the rows are written only when a number changed. Nothing runs while it is hidden (Studio v3 F2).
+  every(o.shown, drawStats);
 
   return {
     /** Every entry of the book: characters and bosses, the weapons, the local models last. */

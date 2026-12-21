@@ -142,5 +142,13 @@ export function palette(o: { toast(text: string): void }) {
       list?.filter(text);
       return [...(d?.content.querySelectorAll<HTMLElement>(".ui-command-item:not([hidden])") ?? [])].map((e) => ({ id: e.dataset.id ?? "", label: e.querySelector("span")?.textContent ?? "", disabled: e.getAttribute("aria-disabled") === "true" }));
     },
+    /** Run a row by its id, as Enter on it would, but settle with the command and reject a locked or unknown row:
+     *  the sweep (tests/studio-sweep.mjs) runs every choice this way. */
+    run(id: string): Promise<unknown> {
+      const r = rows().out.find((x) => x.id === id.replace(/^recent:/, ""));
+      if (!r) return Promise.reject(new Error("no such row: " + id));
+      if (r.disabled) return Promise.reject(new Error("locked: " + id));
+      return Promise.resolve().then(() => commands.run(r.cmd.id, r.args));
+    },
   };
 }

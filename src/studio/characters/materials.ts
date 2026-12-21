@@ -6,7 +6,7 @@
 import { h } from "../ui/dom";
 import { badge } from "../ui/bits";
 import { dataTable, int, measure } from "../ui/table";
-import { effect, type Read } from "../ui/store";
+import { effect, every, type Read } from "../ui/store";
 import { lodLevels, type ModelStats, type MaterialRow, type TextureRow, type LodLevel } from "./model";
 
 const MB = (b: number) => measure(b / 1048576, 1, "MB");
@@ -34,7 +34,8 @@ function follow(o: Common, key: (m: ModelStats) => string, draw: (m: ModelStats)
     o.stage();
     run(true);
   });
-  setInterval(() => o.shown.peek() && run(false), 1000);
+  // A model still loading: read again each second, only while the tab shows (Studio v3 F2: no setInterval).
+  every(o.shown, () => run(false));
 }
 
 export function materialPanel(pane: HTMLElement, o: Common) {

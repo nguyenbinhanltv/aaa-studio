@@ -1,7 +1,7 @@
 // Studio v2, loop L9: the `viewport` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> viewport).
 // The game's canvas is the viewport cell (src/core/view-size.ts, src/render.ts, src/studio/ui/shell.ts):
 //   canvas    at 1024x768, 1366x768, 1920x1080, 2560x1080 and 3440x1440, as a first visit: the canvas's box is the
-//             viewport cell within 1 px, its drawing buffer is that box times one pixel ratio, __studio.safe is the same
+//             viewport cell within 1 px, its drawing buffer is that box times one pixel ratio, __studio.ui.viewport() is the same
 //             box; again with the dock toggled and with the inspector folded; from 2400 px the inspector is two columns
 //             (2 x 360, 2 x 400 from 3440 px) and the open tab's parts sit side by side, one column under 2400 px;
 //   drag      the inspector's splitter dragged at 1366x768: at most one resize of the canvas a frame (its drawing buffer's
@@ -51,7 +51,7 @@ function hooks() {
 /** The canvas, the cell, the inspector and its open tab, in one look. */
 const look = (page) => page.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
-  const c = document.getElementById('field'), s = window.__studio.safe
+  const c = document.getElementById('field'), s = window.__studio.ui.viewport()
   const ins = document.querySelector('#studio [data-ui="inspector"]')
   const panel = ins && !ins.hidden ? [...ins.querySelectorAll('.ui-tabpanel > section.sh-panel')].find((p) => p.checkVisibility()) : null
   // The open tab's parts: how many distinct left edges they start at.
@@ -68,9 +68,9 @@ const look = (page) => page.evaluate(() => {
   }
 })
 
-/** The canvas is the cell within 1 px, its buffer one ratio of it, __studio.safe the same box; the ratio. */
+/** The canvas is the cell within 1 px, its buffer one ratio of it, __studio.ui.viewport() the same box; the ratio. */
 function same(label, g) {
-  for (const [name, b] of [['canvas', g.canvas], ['__studio.safe', g.safe]])
+  for (const [name, b] of [['canvas', g.canvas], ['__studio.ui.viewport()', g.safe]])
     assert(b.every((v, i) => Math.abs(v - g.cell[i]) <= 1), `${label}: ${name} ${b.map(Math.round)} is not the viewport cell ${g.cell.map(Math.round)}`)
   const kx = g.buffer[0] / g.canvas[2], ky = g.buffer[1] / g.canvas[3]
   assert(Math.abs(kx - ky) < 0.01, `${label}: the drawing buffer ${g.buffer} is not one ratio of the canvas ${g.canvas}`)

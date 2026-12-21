@@ -47,7 +47,7 @@ try {
   await modal.waitFor({ state: "hidden" });
   await page.waitForFunction(() => !document.querySelector(".skill-viewer video").hasAttribute("src"));
   // Studio v3 W1: the "Skill của tôi" rows are in the Kỹ năng VFX's tree only (the page opens in Hoạt ảnh).
-  await page.locator('[data-tab="VFX"]').click();
+  await page.locator('[data-ui="ws:vfx"]').click();
   await page.locator('[data-item="skill:emberfall"]').click();
   await playing(456);
   await modal.locator("header button").click();

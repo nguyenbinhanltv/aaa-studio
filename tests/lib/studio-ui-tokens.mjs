@@ -54,7 +54,7 @@ const contrast = (page) =>
   })
 
 export async function tokens({ open, outDir }) {
-  const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, examples: [] }
+  const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, unresolved: [], examples: [] }
   for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css', 'src/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
@@ -79,7 +79,8 @@ export async function tokens({ open, outDir }) {
   let minFont = { min: Infinity }
   const shouty = new Set()
   const names = await drawers(page)
-  const labs = await page.$$eval('#studio [data-lab]', (n) => n.map((b) => b.dataset.lab))
+  // The dock's tabs (Studio v3 F2: the old Lab attribute went; Rig and Shader are among the inspector's tabs).
+  const labs = await page.evaluate(() => window.__studio.ui.list().filter((id) => id.startsWith('dock:')).map((id) => id.slice(5)))
   const grounds = (await page.evaluate(() => typeof window.__studio.arena === 'function')) ? ['studio', 'neutral-grid:dark', 'ink-wash-stage', 'arena'] : ['studio', 'arena']
   for (const backdrop of grounds) {
     await page.evaluate((b) => window.__studio.backdrop(b), backdrop)
@@ -103,7 +104,11 @@ export async function tokens({ open, outDir }) {
       report.contrastIncomplete += c.incomplete.length
       // "Partially obscured" / "overlaps": text half scrolled out of a drawer, or a drawer over the fight HUD on the
       // arena backdrop. Recorded, not failed, until L4 docks the panels (STUDIO_LOOP_LOG.md, L2).
-      report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap/.test(x)).length
+      // An empty text field ("has no value") has no text to measure; its placeholder's colour is a token
+      // (studio.css). Studio v3 F2: counted with these since ui.list() names every tab, which shows the tree's empty search.
+      report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap|has no value/.test(x)).length
+      // The ones that fail, with the state they were seen in (Studio v3 F1).
+      for (const x of c.incomplete) if (!/obscured|overlap|has no value/.test(x)) report.unresolved.push(`${backdrop} · ${label} :: ${x}`)
       for (const x of [...c.violations, ...c.incomplete]) if (report.examples.length < 40 && !report.examples.includes(x)) report.examples.push(x)
     }
   }
@@ -148,10 +153,10 @@ export async function tokens({ open, outDir }) {
     const f = await page.evaluate(() => {
       const e = document.activeElement
       if (!e || e === document.body) return null
-      if (!e.dataset.tabProbe) e.dataset.tabProbe = String(document.querySelectorAll('[data-tab-probe]').length)
+      if (!e.dataset.focusProbe) e.dataset.focusProbe = String(document.querySelectorAll('[data-focus-probe]').length)
       const s = getComputedStyle(e)
       const ring = (s.outlineStyle !== 'none' ? parseFloat(s.outlineWidth) : 0) || (s.boxShadow !== 'none' ? 2 : 0)
-      return { id: e.dataset.tabProbe, what: `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className ? '.' + String(e.className).split(' ')[0] : ''} ${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24)}`, ring }
+      return { id: e.dataset.focusProbe, what: `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className ? '.' + String(e.className).split(' ')[0] : ''} ${(e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24)}`, ring }
     })
     if (!f) continue
     if (seen.has(f.id)) break
@@ -213,7 +218,7 @@ export async function tokens({ open, outDir }) {
   for (const [f, d] of Object.entries(report.css)) assert.deepEqual(d, { hex: 0, backdropFilter: 0 }, f + ' still has hex colours or backdrop-filter')
   assert(report.contrastChecked > 200, 'axe checked only ' + report.contrastChecked + ' text nodes')
   assert.equal(report.contrastViolations, 0, 'color-contrast violations')
-  assert.equal(report.contrastIncomplete - report.contrastOverlap, 0, 'color-contrast incomplete (other than overlap)')
+  assert.equal(report.contrastIncomplete - report.contrastOverlap, 0, 'color-contrast incomplete (other than overlap): ' + report.unresolved.join(' | '))
   for (const [k, r] of Object.entries(report.ratios)) for (const x of [r].flat()) assert(x >= 3, `${k} under 3:1: ${x}`)
   assert(report.focus.reached >= 20, 'Tab reached only ' + report.focus.reached)
   assert.deepEqual(report.focus.thin, [], 'controls without a 2 px focus ring')

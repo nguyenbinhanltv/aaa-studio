@@ -4,6 +4,8 @@
 //   effect(fn)       runs fn now, then again when what it read changed: at most once per animation frame,
 //                    all pending effects together in one requestAnimationFrame. Returns the stop function.
 //   text(node, fn)   an effect that writes fn() into a text node only when the string differs
+//   every(on, fn)    fn every second (or `ms`) while on() is true, nothing while it is false: a slow poll tied to what
+//                    shows, in place of a setInterval that runs for ever (Studio v3 F2)
 // Values that change every frame (uProgress, the timeline time, perf numbers) are written straight into a
 // fixed text node by the frame loop, not through here; nothing in this file allocates per frame.
 
@@ -128,5 +130,19 @@ export function text(node: Text | Element, fn: () => string | number) {
   return effect(() => {
     const s = String(fn());
     if (t.data !== s) t.data = s;
+  });
+}
+
+/** Run `fn` every `ms` while `on()` is true; stop when it turns false, start again when it turns true. */
+export function every(on: Read<boolean>, fn: () => void, ms = 1000) {
+  let timer = 0;
+  const tick = () => {
+    fn();
+    timer = window.setTimeout(tick, ms);
+  };
+  return effect(() => {
+    clearTimeout(timer);
+    timer = 0;
+    if (on()) timer = window.setTimeout(tick, ms);
   });
 }

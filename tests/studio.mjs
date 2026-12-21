@@ -88,10 +88,10 @@ try {
     assert.equal(await page.$$eval('.st-item', (n, ids) => n.filter((b) => ids.includes(b.dataset.item)).length, ids), 0, `a ${group} source shows in the tree`)
   }
 
-  // Every item stands in the canvas, which is the part of the window no panel covers (Studio v2 L9: __studio.safe is the
+  // Every item stands in the canvas, which is the part of the window no panel covers (Studio v2 L9: __studio.ui.viewport() is the
   // canvas's box, the viewport cell).
   const look = () => page.evaluate(() => {
-    const { eye, target, at, box } = window.__studio.view(), s = window.__studio.safe
+    const { eye, target, at, box } = window.__studio.view(), s = window.__studio.ui.viewport()
     const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), unit = (a) => a.map((x) => x / Math.hypot(...a))
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
     const f = unit(sub(target, eye)), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), k = (s.bottom - s.top) / 2 / Math.tan(Math.PI / 12)
@@ -358,7 +358,7 @@ try {
 
   // Keys: Esc closes a floating layer and no docked panel (Studio v2 L4), H and ? open the studio's guide, the game
   // never pauses behind it.
-  await tab('Cảnh'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
+  await tab('panel:scene'); await wait(150); assert(await seen(page, '#studio .sh-pop[data-ui="panel:scene"]'), 'Cảnh does not open as a floating layer')
   await page.evaluate(() => document.activeElement?.blur())
   await key('Escape'); assert(!(await seen(page, '#studio .sh-pop')), 'Esc leaves the floating layer open')
   await key('Escape'); assert(await seen(page, '#studio [data-ui="inspector"] .st-notelist, #studio [data-ui="inspector"] [role="tablist"]'), 'Esc closes a docked panel')
@@ -383,7 +383,7 @@ try {
   // the Phòng tập's browser since W7) comes and goes.
   assert(!(await page.$('#theme')), 'the Bảng màu button is still there')
   const mid = (await framed()).mid
-  await tab('Cảnh'); await wait(700)
+  await tab('panel:scene'); await wait(700)
   const aside = await framed()
   assert(Math.abs(aside.mid - mid) < 1 && Math.abs(aside.x - aside.mid) < 12, 'the Cảnh layer moves her: ' + [mid, aside.mid, aside.x])
   assert(!/Combat Test|Reset Fight|Fox Incarnate|Bloom on|Victory|Cho boss đánh|Đặt lại trận đấu|Bảng màu/.test(await page.innerText('#studio .sh-pop[data-ui="panel:scene"]')), 'English or the fight in Cảnh')

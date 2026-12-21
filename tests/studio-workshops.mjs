@@ -144,7 +144,7 @@ async function arena() {
 
   // The arena row in the Phòng tập's browser (Studio v3 W7), the dark ground in the Cảnh layer.
   await show(page, 'panel:browser')
-  await show(page, 'Cảnh')
+  await show(page, 'panel:scene')
   await wait(300)
   r.buttons = await ev(() => [...document.querySelectorAll('#studio [data-arena]')].map((b) => [b.dataset.arena, b.dataset.cmd, b.querySelector('kbd')?.textContent]))
   assert.deepEqual(r.buttons, [['neutral-grid', 'arena.neutral', '1'], ['ink-wash-stage', 'arena.ink', '2'], ['legacy-game-arena', 'arena.legacy', '3']])

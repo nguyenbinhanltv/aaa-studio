@@ -8,6 +8,8 @@
 //   node tests/studio-ui.mjs <buildDir> state          (L7) state round trips, links, baselines, the Phòng tập, Ctrl+K in tests/lib/studio-ui-state.mjs
 //   node tests/studio-ui.mjs <buildDir> viewport       (L9) the canvas is the viewport cell, resizes, ultra-wide in tests/lib/studio-ui-viewport.mjs
 //   node tests/studio-ui.mjs <buildDir> workspaces     (v3 W1) the seven workspaces and their contracts in tests/lib/studio-ui-workspaces.mjs
+//   node tests/studio-ui.mjs <buildDir> a11y           (v3 F2) axe in 11 states and the old game's words in tests/lib/studio-ui-a11y.mjs
+//   node tests/studio-ui.mjs <buildDir> keyboard       (v3 F2) the main tasks with the keyboard only in tests/lib/studio-ui-keyboard.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Qingxiao E, Qingxiao R, clip Stringblade_1 looped): DOM mutations per second and CDP layout and style counts per
@@ -24,10 +26,12 @@ import { fields } from './lib/studio-ui-fields.mjs'
 import { state } from './lib/studio-ui-state.mjs'
 import { viewport } from './lib/studio-ui-viewport.mjs'
 import { workspaces } from './lib/studio-ui-workspaces.mjs'
+import { a11y } from './lib/studio-ui-a11y.mjs'
+import { keyboard } from './lib/studio-ui-keyboard.mjs'
 
-const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces]', true)
+const outDir = buildDir('node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard]', true)
 const part = process.argv[3] || 'baseline'
-if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces]'); process.exit(2) }
+if (!['baseline', 'keys', 'tokens', 'shell', 'dock', 'fields', 'state', 'viewport', 'workspaces', 'a11y', 'keyboard'].includes(part)) { console.error('usage: node tests/studio-ui.mjs <buildDir> [baseline|keys|tokens|shell|dock|fields|state|viewport|workspaces|a11y|keyboard]'); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14261 } })
@@ -69,7 +73,7 @@ async function keys() {
     return { missing, version: s.version, commands: s.commands.list().length, ui: s.ui.list(), viewport: [r.width, r.height].map(Math.round) }
   }, contract)
   assert.deepEqual(report.contract.missing, [], 'version 1 members missing')
-  assert.equal(report.contract.version, '2.0.0')
+  assert.equal(report.contract.version, '3.0.0')
   assert(report.contract.viewport[0] > 100 && report.contract.viewport[1] > 100, 'ui.viewport(): ' + report.contract.viewport)
 
   // Every shown button runs a known command.
@@ -104,6 +108,9 @@ async function keys() {
   const muted = () => ev(() => JSON.parse(localStorage.getItem('vesper_audio_mix_v1') || '{}').muted === true)
   const muteShows = () => ev(() => /M31 19L42 30/.test(document.getElementById('mute').innerHTML))
   report.mute = []
+  // In Hoạt ảnh, whose clip list is the list: the scan above ends wherever the last tab of ui.list() lives (since F1
+  // the list names every contract tab, so a dock tab of the Thư viện VFX or SFX, with no tree or clips).
+  await ev(() => window.__studio.ui.show('ws:animation'))
   for (const where of ['page', 'list', 'stage']) {
     if (where === 'page') await ev(() => document.activeElement?.blur())
     // Studio v3 W4: Hoạt ảnh has no tree, so its clip list is the list.
@@ -160,7 +167,7 @@ async function keys() {
   await page.keyboard.press('Space'); await wait(100)
 
   // "Giảm chớp" in the Studio, as a command.
-  await ev(() => window.__studio.ui.show('tab:Cảnh'))
+  await ev(() => window.__studio.ui.show('panel:scene'))
   const flash = () => ev(() => JSON.parse(localStorage.getItem('vesper_display_v1') || '{}').reduceFlash === true)
   const box = await ev(() => { const b = document.getElementById('reduceFlash'); return { inStudio: !!b?.closest('#studio'), shown: !!b?.checkVisibility(), cmd: b?.dataset.cmd } })
   const f0 = await flash(), r1 = await ev(() => window.__studio.commands.run('scene.reduceFlash')), f1 = await flash()
@@ -184,6 +191,8 @@ try {
   else if (part === 'state') await state({ open, browser, base, outDir, errors })
   else if (part === 'viewport') await viewport({ browser, base, outDir, errors })
   else if (part === 'workspaces') await workspaces({ open, browser, base, outDir, errors })
+  else if (part === 'a11y') await a11y({ open, outDir, errors })
+  else if (part === 'keyboard') await keyboard({ open, outDir, errors })
   else if (part === 'tokens') {
     await tokens({ open, outDir })
     assert.deepEqual(errors, [], 'page errors')
@@ -269,7 +278,7 @@ try {
         }
         await page.evaluate(() => window.__studio.looped?.(false))
       }
-      if (drawerOpen) await toggle(page, 'Lab')
+      if (drawerOpen) await toggle(page, 'panel:dock')
     }
     await page.close()
 

@@ -480,6 +480,8 @@ try {
     const rows = []
     for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
       await show(small, 'VFX')
+      // The room's panel is in the browser column, folded at 1024 x 768: open it (the old id tab:VFX did, F2 dropped it).
+      await show(small, 'panel:browser')
       await small.evaluate((id) => window.__studio.vfx.open(id), id)
       await small.evaluate(() => window.__studio.tl.stop(true))
       const box = await small.$eval('canvas.vx-view', (c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })
