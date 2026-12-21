@@ -4,6 +4,8 @@
 //   <root>/settings.json           app settings
 //   <root>/characters/c_xxxxxxxx/  one folder per character (see characters.mjs)
 //   <root>/characters/.trash/      deleted characters
+//   A Studio project's store (AAA_HOME/projects/<project>/avatars) keeps the character folders and
+//   .trash directly in <root> (isProjectStore).
 //
 // CHARAKURU_DATA_DIR replaces <root> (tests and portable setups must set it, so
 // nothing touches the real AppData).
@@ -18,7 +20,13 @@ export function dataRoot(env=process.env,platform=process.platform){
  if(platform==='darwin')return path.join(os.homedir(),'Library','Application Support',PRODUCT);
  return path.join(env.XDG_DATA_HOME||path.join(os.homedir(),'.local','share'),PRODUCT);
 }
-export const charactersDir=(root=dataRoot())=>path.join(root,'characters');
+// A Studio project's store (round A2): AAA_HOME/projects/<project>/avatars holds the character folders
+// itself, next to settings.json, request.json and motions/ (apps/api/avatar/studio.mjs).
+export function isProjectStore(root){
+ const r=path.resolve(root);
+ return path.basename(r)==='avatars'&&path.basename(path.dirname(path.dirname(r)))==='projects';
+}
+export const charactersDir=(root=dataRoot())=>isProjectStore(root)?path.resolve(root):path.join(root,'characters');
 export const settingsFile=(root=dataRoot())=>path.join(root,'settings.json');
 export const trashDir=(root=dataRoot())=>path.join(charactersDir(root),'.trash');
 

@@ -90,10 +90,13 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
     const bytes=new Uint8Array(await readBody(req,SOURCE_LIMIT));await guard();
     let info;try{info=imageInfo(bytes);}catch(e){throw new ApiError('bad_request',e.message);}
     if(!['image/png','image/jpeg','image/webp'].includes(info.mime))throw new ApiError('bad_request','PNG・JPEG・WebP の画像を選んでください。');
-    const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[info.mime],name=String(req.headers['x-filename']||'source').replace(/[^\w.\-]/g,'_').slice(0,80);
+    const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[info.mime];
+    // X-Filename: the picture's name, URL-encoded by the Studio's client (only kept as a record in project.json).
+    let given=String(req.headers['x-filename']||'');try{given=decodeURIComponent(given);}catch{}
+    const name=given.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_').trim().slice(0,80);
     const {project}=await updateCharacter(folder,async(p,files)=>{
      const rel=`assets/source/${crypto.randomUUID()}.${ext}`;
-     p.assets.push({path:rel,role:'reference',filename:decodeURIComponent(name)||'source.'+ext,mime:info.mime,width:info.width,height:info.height,sha256:await sha256(bytes)});
+     p.assets.push({path:rel,role:'reference',filename:name||'source.'+ext,mime:info.mime,width:info.width,height:info.height,sha256:await sha256(bytes)});
      // The replaced picture goes unless something else still points at it (a guide or an image's reference).
      const old=p.sourceImage,used=old&&(Object.values(p.threeViews?.views||{}).some(v=>v.path===old)||(p.imageLibrary?.versions||[]).some(v=>v.references.includes(old)));
      if(old&&!used)p.assets=p.assets.filter(a=>a.path!==old);

@@ -1,6 +1,8 @@
 // The one request the app works on with the agent (plan.md section 4). It lives in
-// <data root>/request.json so it survives an app restart; only the server process writes
-// it (the agent reports through pipelines/avatar/agent-session.mjs and the HTTP API).
+// <data root>/request.json so it survives an app restart; only server processes write it (the
+// agent reports through pipelines/avatar/agent-session.mjs and the HTTP API). In the Studio the
+// Vite server and the local API can both serve a project (one after the other): the state is read
+// again when request.json changed on disk.
 //
 //   copied  the user copied the request text; waiting for the paste
 //   lock    the agent ran `begin`; the screen of that character is locked
@@ -49,11 +51,15 @@ const say=(key,lang,...a)=>{const m=MESSAGES[key][lang]??MESSAGES[key].en;return
 
 export class RequestStore{
  constructor(root=dataRoot(),{kinds=KINDS,language}={}){
-  this.root=root;this.kinds=kinds;this.language=language||(async()=>{try{return (await readSettings(root)).language;}catch{return 'ja';}});this.state=null;this.queue=Promise.resolve();
+  this.root=root;this.kinds=kinds;this.language=language||(async()=>{try{return (await readSettings(root)).language;}catch{return 'ja';}});this.state=null;this.stamp=null;this.busy=0;this.queue=Promise.resolve();
  }
+ async fileStamp(){const s=await fs.stat(this.file).catch(()=>null);return s?`${s.mtimeMs}:${s.size}`:'none';}
  get file(){return path.join(this.root,REQUEST_FILE);}
  async load(){
-  if(this.state)return this.state;
+  if(this.state&&this.busy)return this.state;
+  const stamp=await this.fileStamp();
+  if(this.state&&stamp===this.stamp)return this.state;
+  this.stamp=stamp;
   let s;
   try{s=JSON.parse(await fs.readFile(this.file,'utf8'));}
   catch(e){if(e.code!=='ENOENT')console.warn('依頼の状態を読み取れないため、空にします: '+e.message);s=null;}
@@ -62,9 +68,9 @@ export class RequestStore{
   if(!Array.isArray(s.ended))s.ended=[];
   this.state=s;return s;
  }
- async save(){await atomicWrite(this.file,Buffer.from(JSON.stringify(this.state,null,2)));}
+ async save(){await atomicWrite(this.file,Buffer.from(JSON.stringify(this.state,null,2)));this.stamp=await this.fileStamp();}
  // One change at a time.
- serial(fn){const r=this.queue.then(async()=>{await this.load();return fn();});this.queue=r.catch(()=>{});return r;}
+ serial(fn){const r=this.queue.then(async()=>{await this.load();this.busy++;try{return await fn();}finally{this.busy--;}});this.queue=r.catch(()=>{});return r;}
  async current(){await this.load();return this.state.current;}
  async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
  async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}

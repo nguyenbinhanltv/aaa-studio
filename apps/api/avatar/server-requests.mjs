@@ -17,7 +17,7 @@ import {buildRequestText} from './requests/text.mjs';
 import {pick} from './requests/kind.mjs';
 import {remakeCharacter} from './requests/remake.mjs';
 import {characterItem,COPY_SUFFIX} from './server-characters.mjs';
-import {sendJSON,sendError,readJSON,readBody,ApiError} from './server-api.mjs';
+import {sendJSON,sendError,readJSON,readBody,ApiError,callbackBase} from './server-api.mjs';
 
 export const APP_NAME='charakuru';
 export const ATTACH_LIMIT=20*1024**2;
@@ -31,7 +31,8 @@ async function attachments(folder,requestId){
 export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,version='2.0.0'}={}){
  const store=requestStore(root);
  const language=async()=>{try{return (await readSettings(root)).language;}catch{return 'ja';}};
- const origin=req=>{const host=String(req.headers.host||'');return /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)?`http://${host}`:`http://127.0.0.1:${port}`;};
+ // The address the agent calls back: the Studio's mount names it (the exact route base); otherwise this server's origin.
+ const origin=req=>{const named=callbackBase();if(named)return named;const host=String(req.headers.host||'');return /^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)?`http://${host}`:`http://127.0.0.1:${port}`;};
  async function character(id){
   if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
   const folder=characterFolder(id,root),{project}=await readProject(folder);

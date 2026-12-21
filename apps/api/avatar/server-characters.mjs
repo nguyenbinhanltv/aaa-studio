@@ -6,14 +6,14 @@ import {readSettings} from './store/settings.mjs';
 import {readProject,checkFiles,fileIn,StoreError,KIT_LIMIT} from './store/project-folder.mjs';
 import {listCharacters,summarize,createCharacter,renameCharacter,duplicateCharacter,trashCharacter,importCharacter,exportCharacter,setThumbnail,characterFolder,characterFile} from './store/characters.mjs';
 import {currentReviewVRM,finalizeVRM} from '../../../packages/avatar/review-vrm.mjs';
-import {sendJSON,sendError,readBody,readJSON,writer,attachment,ApiError} from './server-api.mjs';
+import {sendJSON,sendError,readBody,readJSON,writer,attachment,ApiError,charactersBase} from './server-api.mjs';
 import {lateDetail} from './server-late.mjs';   // ⑥
 import {requestStore,summary} from './requests/store.mjs';
 
 export const THUMB_LIMIT=100*1024**2;
 const MIME={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.vrm':'model/gltf-binary','.glb':'model/gltf-binary','.vrma':'model/gltf-binary','.fbx':'application/octet-stream','.blend':'application/octet-stream'};
 
-export const fileURL=(id,rel,version)=>`/api/characters/${id}/files/${rel.split('/').map(encodeURIComponent).join('/')}${version?'?v='+version:''}`;
+export const fileURL=(id,rel,version)=>`${charactersBase()}/${id}/files/${rel.split('/').map(encodeURIComponent).join('/')}${version?'?v='+version:''}`;
 function present(item){
  if(!item)return item;
  const {thumb,...rest}=item;
@@ -29,7 +29,7 @@ export const characterItem=item;
 
 // The VRM to hand out for a finished character: the exported one (1.1.x vrmExport),
 // otherwise the verified review VRM with the saved model information.
-async function finishedVRM(root,id){
+export async function finishedVRM(root,id){
  const folder=characterFolder(id,root),{project:p}=await readProject(folder);
  if(!(await summarize(root,id)).finished)throw new ApiError('not_finished','完成したキャラクターだけ VRM を書き出せます。');
  const read=record=>fs.promises.readFile(fileIn(folder,record.path)).catch(()=>null);

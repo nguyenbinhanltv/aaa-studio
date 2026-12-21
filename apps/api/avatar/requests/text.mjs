@@ -35,12 +35,13 @@ export function buildRequestText({request,character,kind,origin,kitDir,lang='ja'
 }
 
 // What an agent can still read from an edited text: the request ID (in the command), the
-// character ID and the kind. Used by tests and described in the kit's AGENTS.md.
+// character ID, the kind and the address to call back (an origin, or the Studio's route base
+// http://127.0.0.1:PORT/studio-api/v1/projects/<project>/avatars). Used by tests and described in the kit's AGENTS.md.
 export function parseRequestText(text){
  const s=String(text||'');
  const requestId=/\br_[0-9a-z]{10}\b/.exec(s)?.[0]||null;
  const characterId=/\bc_[0-9a-z]{8}\b/.exec(s)?.[0]||null;
- const url=/\bhttp:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}\b/.exec(s)?.[0]||null;
+ const url=/\bhttp:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}(?:\/studio-api\/v1\/projects\/[a-z0-9][a-z0-9_-]{0,63}\/avatars\b)?/.exec(s)?.[0]||null;
  const kind=/[（(]([a-z][a-z-]{1,30})[)）]/.exec(s)?.[1]||null;
  return {requestId,characterId,kind,url};
 }

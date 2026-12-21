@@ -11,7 +11,7 @@
 // idempotency key prefix. Nothing is written.
 import fs from 'node:fs';
 import path from 'node:path';
-import {resolveCharacter} from '../../apps/api/avatar/store/characters.mjs';
+import {resolveCharacter,rootOf} from '../../apps/api/avatar/store/characters.mjs';
 import {readProject,fileIn} from '../../apps/api/avatar/store/project-folder.mjs';
 import {readSettings} from '../../apps/api/avatar/store/settings.mjs';
 import {IMAGE_KEYS,slotOf,marksOf} from '../../packages/avatar/steps/early-data.mjs';
@@ -23,7 +23,7 @@ export const overlayPath=(folder,key)=>path.join(folder,...OVERLAY_DIR.split('/'
 export async function earlyInfo(target,{root}={}){
  const folder=resolveCharacter(target,root),{project:p}=await readProject(folder);
  const abs=rel=>rel?fileIn(folder,rel):null,l=p.imageLibrary||{slots:{},versions:[]};
- let settings={};try{const s=await readSettings(root);settings={agent:s.agent,imageMode:s.imageMode};}catch{}
+ let settings={};try{const s=await readSettings(root??rootOf(folder));settings={agent:s.agent,imageMode:s.imageMode};}catch{}
  const images=IMAGE_KEYS.map(key=>{const v=l.versions.find(v=>v.id===l.slots[slotOf(key)]?.adopted);return {key,slot:slotOf(key),file:abs(v?.path),sha256:v?.sha256||null,width:v?.width||null,height:v?.height||null};});
  const m=marksOf(p),number=new Map(m.items.map((n,i)=>[n.id,i+1]));
  const marks=m.items.map(n=>({number:number.get(n.id),image:n.key,type:n.type,color:n.color,points:n.points,note:n.note}));
