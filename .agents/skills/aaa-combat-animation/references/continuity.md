@@ -19,6 +19,13 @@ Freeze a failing pose and compare neutral, raised, crossed and twisted arm silho
 
 [Animation Mentor's acting notes](https://content.animationmentor.com/pdfs/TipsAndTricks_Volume1.pdf#page=23) discuss eyes leading a performance. In [Three.js](https://threejs.org/manual/pages/animation-system.html), test separate face tracks against body animation. Give each channel an owner. Compose gaze, blink and expression explicitly when lids overlap. Compare a gaze-led attack and a deliberately delayed glance. Check camera readability, iris clipping and neutral return on an interrupted action. Avoid imposing a fixed lag across all characters.
 
+Measure a face before judging it. [face-study.mjs](../../../../pipelines/hiyuki-iai/face-study.mjs) is the worked study on HIYUKI's 20 clips ([research record](../../../../docs/planning/animation-research.md)).
+
+- **Lid closing.** Adding the weights of eye shapes does not measure it. Pair each upper-lid vertex with the lower-lid vertex it meets in the full blink and measure the gap between them: 0 is rest, 1 is the blink, above 1 the lids pass each other. Each shape then has one closing value per eye, and a frame is their weighted sum. On HIYUKI the weight sum flagged 6 clips and the mesh 3; a relaxed eye closed 7 % of the gap, a surprised eye opened it by 32 %, and the smiling blink closed fully by raising the lower lid.
+- **Blinks.** Time closing, hold and reopening apart, and list the gaps. [平松禎史](https://x.com/Hiramatz/status/1817468189451960410) treats the blink as performance that should vary. A baked loop repeats one schedule; say how long it is.
+- **Eye movements.** List each one by size, length and peak speed relative to the head. [TOAnimate](https://x.com/TOAnimate_/status/1515909810834837507) gives about one film frame for a dart, with the lids following. HIYUKI's eyes took a median 117 ms for 6°, so they glide. Decide which the performance wants.
+- **Head turns.** For each turn record whether the eyes started first and whether a blink falls inside it. [PT_CROW](https://x.com/PT_CROW/status/1482333361037524992) describes eyes first with one blink mid-turn. HIYUKI's set does so in 3 of 8 turns. Treat it as a choice to make on purpose.
+
 ## 4. Secondary motion
 
 Use the [secondary motion diagnostic](secondary-motion.md) to verify baked or simulated ownership and measure relative tip motion before changing damping.
