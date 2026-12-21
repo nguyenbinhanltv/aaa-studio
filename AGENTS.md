@@ -23,7 +23,7 @@ The user works next to these sessions and must not hear the game.
 
 ## Changing shared code
 
-The folder has git with a GitHub remote (`origin`). Edit files directly, commit each change on its own with only your own files, and undo with git. The old `wire-*.py` patch scripts were removed on 2026-12-18; they are kept at tag `patches-frozen`.
+The folder has git with a GitHub remote (`origin`). Edit files directly, commit each change on its own with only your own files, and undo with git. Changes reach `main` only through a GitHub pull request that the user merges (user, 2026-12-21): work on a branch, run the gate, push the branch and open the PR. Never merge into `main` or push `main` yourself. The old `wire-*.py` patch scripts were removed on 2026-12-18; they are kept at tag `patches-frozen`.
 
 Models of 5 MB or more (`qingxiao-frostblade.glb`, the old `qingxiao.glb`) are not committed: they are listed in `.gitignore` and rebuilt from their pipeline (see `docs/production/assets.md`). Do not force-add them.
 

@@ -16,7 +16,7 @@ Người dùng làm việc bằng tiếng Việt và gọi Qingxiao là Xiao. Tr
 
 | Việc | Quyết định |
 |---|---|
-| Thay đổi vào main | Mỗi việc làm trên nhánh và worktree riêng, qua cổng rồi mở PR vào `main` trên GitHub. User gộp PR. Agent không push lên `main`. |
+| Thay đổi vào main | Chỉ qua PR trên GitHub do user gộp (user chốt 2026-12-21, thay cho quyết định cũ "cổng xanh thì gộp"). Mỗi việc làm trên nhánh và worktree riêng, qua cổng, push nhánh rồi mở PR. Agent không tự gộp hay push vào `main`. |
 | Build | Không build vào `dist/` khi user chưa bảo. Build thử vào `work/<tên>`. |
 | `public/` | Ghi hoặc xóa file phải được duyệt từng lần. |
 | Model lớn | Model từ 5 MB trở lên ở ngoài Git và được dựng lại từ pipeline. Xem [tài nguyên](../production/assets.md). |
@@ -46,6 +46,7 @@ Người dùng làm việc bằng tiếng Việt và gọi Qingxiao là Xiao. Tr
 - Hướng import trong [kiến trúc](../architecture/overview.md) chưa được kiểm tự động (`layout.mjs` chỉ kiểm import có tồn tại). Đang có import ngược: `packages` → nội dung demo (14), nội dung demo → `apps/studio/ui` (10), `apps/studio` → `.agents`, `tools`, `vendor` (7), `tools` → `tests/lib` (10); trong `packages`, `core` và `renderer`, `vfx` import lẫn nhau.
 - `activeProject()` còn cố định là `studio-demo`. Ghi chú có ảnh vẫn ghi file qua Vite, chưa vào SQLite. Worker mới có bộ chạy `verify`.
 - Chưa rõ pipeline nào còn đọc các thư mục `rin*` trong `work/` sau khi gỡ Rin. Quyết định "Giữ lại" vẫn có hiệu lực.
+- `tools/studio/merge-batch.sh` vẫn đưa `main` ở máy tiến lên khi cổng xanh, trái với quy tắc chỉ qua PR. Cần đổi để nó chỉ chạy cổng và để lại nhánh lô cho PR.
 - Mã còn lệch với tài liệu: `pipelines/audio/pack-foley.py` vẫn ghi kho Foley vào `packages/audio/`, trong khi kho đang dùng ở `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` dùng `-b:a` với AAC (FFmpeg 9.1 treo với tổ hợp này); chú thích đầu file trong `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` và `apps/studio/project/storage.ts` còn trỏ vào vòng hoặc tài liệu cũ.
 - Worktree `D:\METAGRIT\aaa-studio-check` và nhánh `codex/studio-layout-wip` của Codex còn trên máy. Nội dung đã vào main; giữ nguyên cho tới khi user bảo dọn.
 
