@@ -225,7 +225,7 @@ export function inkWashStage(scene: T.Scene): Arena {
   root.visible = false;
   scene.add(root);
   return {
-    id: "ink-wash-stage",
+    id: "ink-wash-stage", ownGround:true,
     label: "Sân thủy mặc",
     key: "2",
     root,

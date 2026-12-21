@@ -1,5 +1,5 @@
 import './styles/home.css'
-import type {Project} from '../../packages/project-api'
+import type { Project } from '../../packages/project-api'
 
 const installed: Project[] = import.meta.env.STUDIO_PACKAGES
 const message = document.querySelector<HTMLElement>('#home-hint')!
@@ -13,9 +13,9 @@ function row(p: Project) {
   const manage = card.querySelector('button')!
   card.querySelector('h2')!.textContent = p.name
   card.querySelector('small')!.textContent = p.id
-  const url = new URL(p.entry,location.origin)
+  const url = new URL(p.entry, location.origin)
   if (!params.has('project') || params.get('project') === p.id) url.search = params.toString()
-  url.searchParams.set('project',p.id)
+  url.searchParams.set('project', p.id)
   launch.href = url.href
   if (!p.legacy) {
     launch.removeAttribute('id')
@@ -23,7 +23,7 @@ function row(p: Project) {
   }
   manage.onclick = async () => {
     if (!p.legacy || (params.has('project') && params.get('project') !== p.id)) {
-      url.searchParams.set('manage','1')
+      url.searchParams.set('manage', '1')
       location.assign(url)
       return
     }
@@ -39,23 +39,31 @@ else if (!installed.length) message.textContent = 'Tạo một dự án trống 
 const form = document.querySelector<HTMLFormElement>('#create-project')!
 const nameField = form.querySelector('input')!
 const submit = form.querySelector('button')!
-const headers = {'X-Studio':'1','Content-Type':'application/json'}
+const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 async function directory(name?: string) {
-  const response = await fetch('/__studio/projects', {headers,method:name?'POST':'GET',cache:'no-store',
-    body:name ? JSON.stringify({name}) : undefined})
+  const response = await fetch('/__studio/projects', {
+    headers,
+    method: name ? 'POST' : 'GET',
+    cache: 'no-store',
+    body: name ? JSON.stringify({ name }) : undefined,
+  })
   if (!response.ok) throw Error('PROJECT_DIRECTORY')
   return response.json()
 }
-directory().then(projects => {
-  for (const p of projects) row({...p,entry:'/editor.html'})
-}).catch(() => { message.textContent = 'Chưa kết nối được kho dự án trên máy.' })
-form.onsubmit = async event => {
+directory()
+  .then((projects) => {
+    for (const p of projects) row({ ...p, entry: '/editor.html' })
+  })
+  .catch(() => {
+    message.textContent = 'Chưa kết nối được kho dự án trên máy.'
+  })
+form.onsubmit = async (event) => {
   event.preventDefault()
   if (!nameField.value.trim() || submit.disabled) return
   submit.disabled = true
   try {
-    const {id} = await directory(nameField.value.trim())
-    location.assign('/editor.html?project='+encodeURIComponent(id))
+    const { id } = await directory(nameField.value.trim())
+    location.assign('/editor.html?project=' + encodeURIComponent(id))
   } catch {
     message.textContent = 'Chưa tạo được dự án. Kiểm tra kho trên máy rồi thử lại.'
     submit.disabled = false

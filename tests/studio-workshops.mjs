@@ -24,7 +24,7 @@
 //
 // Part character (A2): the book holds HIYUKI, Tạ Hồi Yến and the Tacet Construct, all from the repo (and, since Studio v3
 // W2, the weapon after them, tests/studio-character.mjs); the joints
-// on stage match tools/studio/budgets.json (HIYUKI 138) and, when it exists, the asset manifest.
+// on stage match projects/studio-demo/catalog/budgets.json (HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
 // link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
 // blendshape slider (HIYUKI's face) make 0 childList records in the inspector. /studio?item=hiyuki shows HIYUKI in the
@@ -283,7 +283,7 @@ async function arena() {
 // ---- Part character (Studio v2 A2) ----
 async function character() {
   const r = (report.character = {})
-  const budgets = JSON.parse(fs.readFileSync('tools/studio/budgets.json', 'utf8')).assets
+  const budgets = JSON.parse(fs.readFileSync('projects/studio-demo/catalog/budgets.json', 'utf8')).assets
   const manifestPath = 'work/studio/asset-manifest.json'
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : null
   const { readGlb } = await import('../tools/studio/manifest.mjs')

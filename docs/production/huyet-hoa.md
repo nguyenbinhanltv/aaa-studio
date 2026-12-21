@@ -2,10 +2,10 @@
 
 An ES module package for Three.js r180 and WebGL2, in `packages/vfx/huyet-hoa`. It needs only this folder and the three dependency. It loads no textures, video, models or audio. It needs no special camera or renderer. Put the origin on the floor at Y = 0, with +Y as the up axis. To see the whole picture, try a camera at (0, 3.35, 8.1) looking at (0, 1.25, 0), vertical FOV 36°, aspect 16:9.
 
-View it in the Studio: workspace **Thư viện VFX** (VFX library) → room **Huyết Hoa** (`apps/studio/vfx/rooms/huyet-hoa.ts`), 10 moves.
+View it in the Studio: workspace **Thư viện VFX** (VFX library) → room **Huyết Hoa** (`projects/studio-demo/studio/effects/rose.ts`), 10 moves.
 
 ```js
-import { createHuyetHoa, presets } from './packages/vfx/huyet-hoa/index.js'
+import { createHuyetHoa, presets } from './projects/studio-demo/studio/effects/huyet-hoa/index.js'
 
 const fx = createHuyetHoa({seed: 17})
 scene.add(fx.group)

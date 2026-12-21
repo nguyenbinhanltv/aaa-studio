@@ -15,7 +15,11 @@ const NAME = /^(\d{4}-\d{2}-\d{2})\/([a-z0-9][a-z0-9_-]{0,160})\.(png|json)$/
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 /** The folder the files go to. */
-const qaDir = () => resolve(process.env.STUDIO_QA_DIR ?? 'work/studio-demo/qa')
+import { toolProject } from './project-scope'
+const qaDir = () => {
+  const {id,legacy} = toolProject()
+  return resolve((legacy && process.env.STUDIO_QA_DIR) || 'work/'+id+'/qa')
+}
 
 function body(req: IncomingMessage): Promise<Buffer> {
   return new Promise((done, fail) => {

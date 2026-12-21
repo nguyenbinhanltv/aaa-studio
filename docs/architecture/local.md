@@ -226,7 +226,7 @@ Commands: [AAA Studio local](../operations/local.md).
 
 ## Tu Tiên integration
 
-`apps/api/demo.ts` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. `apps/api/verify.ts` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
+`integrations/tutien3d/demo.ts` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. `integrations/tutien3d/verify.ts` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
 
 ## Current limits
 

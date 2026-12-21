@@ -12,7 +12,7 @@
 import * as T from "three";
 import { moonStage } from "../../../../packages/vfx/library/moon-stage.mjs";
 import { defaultShot } from "../../../../packages/vfx/library/moon-motion.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";

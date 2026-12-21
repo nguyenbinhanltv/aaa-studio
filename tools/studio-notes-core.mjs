@@ -6,11 +6,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const home = process.env.AAA_HOME || resolve(process.env.LOCALAPPDATA || homedir(), "AAAStudio", "local");
-export const DIR = resolve(process.env.STUDIO_NOTES_DIR || resolve(home, "projects", "studio-demo", "annotations"));
-export const SHOTS = resolve(DIR, "shots");
-const JSON_FILE = resolve(DIR, "notes.json");
-const MD_FILE = resolve(DIR, "notes.md");
-
 export const STATUS = {
   new: "Mới",
   working: "Đang sửa",
@@ -18,13 +13,6 @@ export const STATUS = {
   done: "Xong",
   reopened: "Mở lại",
 };
-
-export function load() {
-  if (!existsSync(JSON_FILE)) return [];
-  const notes = JSON.parse(readFileSync(JSON_FILE, "utf-8"));
-  if (!Array.isArray(notes)) throw new Error("Invalid annotations");
-  return notes;
-}
 
 export function markdown(notes) {
   const lines = [
@@ -65,8 +53,27 @@ export function markdown(notes) {
   return lines.join("\n");
 }
 
-export function save(notes) {
-  mkdirSync(SHOTS, { recursive: true });
-  writeFileSync(JSON_FILE, JSON.stringify(notes, null, 2));
-  writeFileSync(MD_FILE, markdown(notes));
+export function notesStore(id, legacy = false) {
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw Error("Invalid project");
+  const DIR = resolve((legacy && process.env.STUDIO_NOTES_DIR) || resolve(home, "projects", id, "annotations"));
+  const SHOTS = resolve(DIR, "shots");
+  const JSON_FILE = resolve(DIR, "notes.json");
+  const MD_FILE = resolve(DIR, "notes.md");
+
+  function load() {
+    if (!existsSync(JSON_FILE)) return [];
+    const notes = JSON.parse(readFileSync(JSON_FILE, "utf-8"));
+    if (!Array.isArray(notes)) throw new Error("Invalid annotations");
+    return notes;
+  }
+
+  function save(notes) {
+    mkdirSync(SHOTS, { recursive: true });
+    writeFileSync(JSON_FILE, JSON.stringify(notes, null, 2));
+    writeFileSync(MD_FILE, markdown(notes));
+  }
+  return { DIR, SHOTS, load, save };
 }
+
+// Keep the original command-line defaults for old scripts.
+export const { DIR, SHOTS, load, save } = notesStore(process.env.AAA_PROJECT || "studio-demo", true);

@@ -10,7 +10,9 @@ import {
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const file = resolve(root, "projects/studio-demo/catalog/assets.json");
+import { selectedPackage } from "./selected-package.mjs";
+const { id, base, config } = selectedPackage();
+const file = resolve(root, base + "/catalog/assets.json");
 const read = (p) => readFileSync(resolve(root, p));
 function walk(dir) {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap(
@@ -20,14 +22,15 @@ function walk(dir) {
     },
   );
 }
+const optional = new Set(config.optional ?? []);
 const sources = [
-  ...walk("public/assets"),
-  ...walk("projects/studio-demo/content/characters").filter((p) =>
-    /\/hiyuki-[^/]+\/.*\.(wav|mp3|ogg|gz)$/.test(p),
-  ),
-  "projects/studio-demo/content/audio/foley-bank.wav",
-  "projects/studio-demo/content/audio/foley-index.json",
+  ...config.public,
+  ...(existsSync(resolve(root,base+"/content")) ? walk(base+"/content") : []).filter((p) =>
+    /\.(wav|mp3|ogg|gz|glb|vrm|vrma|webp|png|jpg|bin|mp4)$|\/foley-index\.json$/i.test(p)),
 ].sort();
+if (config.public.some(p=>!/^public\/assets\/[a-z0-9_./-]+$/i.test(p)||p.includes("..")) ||
+    new Set(sources).size !== sources.length || [...optional].some(p=>!sources.includes(p)))
+  throw Error("Invalid source declaration");
 function describe(path) {
   const type = path.includes("/vfx/")
     ? "vfx"
@@ -39,8 +42,8 @@ function describe(path) {
           ? "animations"
           : "models";
   const key = path
-    .replace("projects/studio-demo/content/characters/", "")
-    .replace("projects/studio-demo/content/", "")
+    .replace(base + "/content/characters/", "")
+    .replace(base + "/content/", "")
     .replace(/^(public\/assets|apps\/studio|packages)\//, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-");
@@ -53,12 +56,9 @@ function describe(path) {
     sha256: createHash("sha256").update(bytes).digest("hex"),
   };
 }
-const optional = new Set([
-  "public/assets/hiyuki/HIYUKI.glb",
-]);
 if (process.argv.includes("--write")) {
   for (const source of optional)
-    if (!sources.includes(source))
+    if (!existsSync(resolve(root,source)))
       throw Error("Install external file before indexing " + source);
   const assets = sources.map(describe);
   if (new Set(assets.map((a) => a.id)).size !== assets.length)
@@ -67,14 +67,14 @@ if (process.argv.includes("--write")) {
   writeFileSync(
     file,
     JSON.stringify(
-      { project: "studio-demo", scope: "private", assets },
+      { project: id, scope: "private", assets },
       null,
       2,
     ) + "\n",
   );
 }
 const { assets, project, scope } = JSON.parse(readFileSync(file));
-if (project !== "studio-demo" || scope !== "private")
+if (project !== id || scope !== "private")
   throw Error("Wrong owner");
 const keys = new Set();
 let missing = 0;
@@ -97,7 +97,7 @@ for (const source of sources)
   if (!assets.some((a) => a.source === source))
     throw Error("Unassigned " + source);
 console.log(
-  "studio-demo:",
+  id+":",
   assets.length,
   "assets,",
   missing,

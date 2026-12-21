@@ -1,6 +1,7 @@
 import {inkWashStage} from "./arena/ink"
 import {legacyGameArena} from "./arena/environment"
 import {FX} from "./effects/moves"
+import {ROOMS,SHOCK,POOL,BASE,sets,clips} from "./effects/catalog"
 import {casts} from "./effects/casts"
 import {unlock,combatAudio} from "./audio/sound"
 import {loadBank} from "./audio/recordings"
@@ -35,7 +36,7 @@ import {needs,covers} from "../content/items"
 export async function start(boot: StudioServices["boot"]) {
   // Studio v2 G6: every page is the Studio (/, and /studio as its alias) except the test hook ?qa, the bare fight
   // with its free keys. ?story=0 is accepted and ignored. Studio v2 G9b and Studio v3 B2: the fight loads at start-up only
-  // when the item the page opens on needs it (projects/studio-demo/content/items.ts); without ?item it does. Studio v2 G9c:
+  // when the item the page opens on needs it (projects/studio-demo/content/items.ts); the default selection defers the fight. Studio v2 G9c:
   // otherwise it loads in the page when the Studio asks for it, into a slot made here.
   const query = new URLSearchParams(location.search);
   const studioPage = !query.has("qa");
@@ -66,7 +67,12 @@ export async function start(boot: StudioServices["boot"]) {
       const {usesOf}=await import("./audio/uses")
       return {...lib,usesOf,loadBank,combatAudio,cueOwner:"HIYUKI",cueGroup:"Kiếm Iai"}
     },
+    arenaNames:{"ink-wash-stage":"sân thủy mặc",arena:"đấu trường cũ"},
+    rooms:ROOMS,layers:{SHOCK,POOL,BASE},
+    videos:{sets,clips,chapter:"Eclipse · từng phần",folder:"/assets/studio-skills/"},
     async castRoom(id){
+      if(id==="huyet-hoa")return (await import("./effects/rose")).huyetHoaRoom()
+      if(!casts.some(c=>c.id===id))return undefined
       const {castRoom}=await import("./effects/cast")
       return castRoom(casts.find(c=>c.id===id)!)
     },

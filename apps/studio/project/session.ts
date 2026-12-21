@@ -65,7 +65,7 @@ export const lastSaved = () => current
 export function accept(doc: DocumentState) {
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   current = doc
-  void resources().then(r => r.levels?.(doc.state.cues))
+  if (studio()) void resources().then(r => { if (doc===current) r.levels?.(doc.state.cues) })
   // Presets are scoped to this project. The key for global audio preferences stays unchanged.
   if (doc.revision > 0 && studio()) applyPresets(doc.state)
   return doc
@@ -122,6 +122,9 @@ export async function resumeProject() {
   const saved = await connect()
   const api = studio()
   if (!api) return
+  const loaded = await resources()
+  if (saved!==current) return
+  loaded.levels?.(saved.state.cues)
   const q = initialQuery
   const model = saved.state.models.find((m) => m.id === q.get('model'))
   if (model) await showModel(model)

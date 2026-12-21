@@ -1,3 +1,4 @@
+import {projectTool} from "../project/storage"
 // Studio v2 V6: the "Hồ sơ" tab's runs. The VFX skill's Node scripts (.agents/skills/aaa-combat-vfx/scripts) as jobs of
 // the local Vite server (tools/vite-studio-vfx.ts, POST and GET /__studio/vfx/job), one button per step that has one:
 //   01 "Quay bản sạch"          capture.mjs --pass clean, at the spec's accents and hero frame
@@ -44,7 +45,7 @@ export interface JobsContext {
   online(): boolean;
 }
 
-const API = "/__studio/vfx";
+const API = projectTool("vfx");
 const TOOL_TEXT: Record<Run["tool"], string> = { capture: "Quay", measure: "Đo", compare: "So sánh", audit: "Kiểm sự kiện" };
 const frames = (n: number) => new Promise<void>((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go(); });
 const isObj = (x: unknown): x is Spec => !!x && typeof x === "object" && !Array.isArray(x);

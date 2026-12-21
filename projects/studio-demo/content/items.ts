@@ -7,8 +7,8 @@
 // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
 // the keys and mouse, the parry ring, the test hooks) is a slot, and a chunk of its own. The construct needs it (its
 // attacks run on its clock), and so do the Phòng tập and every move the Studio plays; showing an item and playing its
-// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item` (so also `?qa`
-// without one), for an item this table does not know (`skill:*`), and on `?qa` and `?practice`;
+// clips does not. A page loads it at start-up when the item it opens on needs it,
+// for an item this table does not know (`skill:*`), and on `?qa` and `?practice`;
 // `/?item=hiyuki` and the other items above open without it, and the Studio loads it in the page the first time it is
 // needed (apps/studio/studio.ts fightFirst()).
 import * as T from "three";

@@ -10,7 +10,7 @@ import "./ui/ui.css";
 import "./studio.css";
 import { icon } from "./ui/icons";
 import { studioCamera, type Shot, type Subject } from "./camera";
-import { ARENAS, isStageKey, studioStage, type Backdrop } from "./stage";
+import { isStageKey, studioStage, type Backdrop } from "./stage";
 import { modeLabel, type StageMode } from "./stagekit";
 import { SHOTS, SPIN } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
@@ -1034,7 +1034,7 @@ export function mount(host: StudioHost) {
     if (inWorkshop) {
       workshopSpot.lift(bare ? 300 : 0);
       stage.spot(workshopSpot.at, -0.004, null, workshopSpot.size.wide);
-      workshopSpot.ground(stage.arena !== "ink-wash-stage");
+      workshopSpot.ground(!stage.book.current.ownGround);
       return;
     }
     host.solo((bare && !isBoss() && !dummyOn) || (bare && w));
@@ -1051,7 +1051,7 @@ export function mount(host: StudioHost) {
     // middle. The stage's floor is dark in both modes.
     const disc = !!own() || localOn();
     stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
-    const darkFloor = stage.arena !== "ink-wash-stage";
+    const darkFloor = !stage.book.current.ownGround;
     avatar.ground(darkFloor);
     for (const stand of vrmStands) stand.ground(darkFloor);
     local.ground(darkFloor);
@@ -1084,7 +1084,7 @@ export function mount(host: StudioHost) {
       return {};
     }
   })();
-  const knownKey = (k: string) => k === "studio" || k === "arena" || ARENAS.includes(k.split(":")[0] as (typeof ARENAS)[number]);
+  const knownKey = (k: string) => k === "studio" || k === "arena" || stage.ids.includes(k.split(":")[0]);
   /** The key a workspace opens on. */
   function stageFor(ws: WorkspaceId) {
     const k = stageMemory[ws];
@@ -1951,7 +1951,8 @@ export function mount(host: StudioHost) {
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
   // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
   // with her katana light.
-  void stage.book.warm([stand.warm()], { settled: avatarOn(opening) ? avatar.load() : undefined, cast: [host.enemy] });
+  const initialAvatar = avatarOn(opening) ? avatar.load() : undefined;
+  void stage.book.warm([stand.warm()], { settled: initialAvatar, cast: [host.enemy] });
   choose(opening, openIai);
   const defaults = read();
   const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
@@ -1961,8 +1962,11 @@ export function mount(host: StudioHost) {
   }
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
-  const ready = applied.then(async () => {
-    try { await (await import("./project/session")).resumeProject() }
+  const ready = Promise.all([applied, initialAvatar]).then(async () => {
+    try {
+      await (await import("./project/session")).resumeProject()
+      if (new URLSearchParams(location.search).has("manage")) await (await import("./project/panel")).openProject(true)
+    }
     catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
   }).then(() => ({ item: item.id, set: { ...host.items } }));
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
@@ -1983,7 +1987,7 @@ export function mount(host: StudioHost) {
             id: stage.arena,
             key: stage.key,
             ground: stage.book.current.ground,
-            ids: ARENAS,
+            ids: stage.ids,
             warm: stage.book.warmed,
             lights: host.lights.types(),
             levels: host.lights.levels(),

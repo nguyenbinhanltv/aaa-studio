@@ -12,7 +12,7 @@
 import * as T from "three";
 import { recipes, validate, adaptPalette, budget, caster, horizon, element, type Recipe } from "../../../../packages/vfx/library/prism.mjs";
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";

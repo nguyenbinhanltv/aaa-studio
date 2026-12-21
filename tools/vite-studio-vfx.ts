@@ -44,7 +44,11 @@ const LIMIT = 64 * 1024
 const KEEP = 200
 
 /** The dossiers' root, work/vfx-ref/ unless $STUDIO_VFX_REF says otherwise (read per request). */
-const refRoot = (root: string) => resolve(process.env.STUDIO_VFX_REF || resolve(root, 'work/vfx-ref'))
+import { toolProject } from './project-scope'
+const refRoot = (root: string) => {
+  const {id,legacy}=toolProject()
+  return legacy ? resolve(process.env.STUDIO_VFX_REF || resolve(root,'work/vfx-ref')) : resolve(root,'work',id,'vfx-ref')
+}
 /** A path as a job's command line gives it: relative to the project inside it, absolute outside (a test's temp root). */
 const jobPath = (root: string, abs: string) => {
   const r = relative(root, abs)
@@ -636,11 +640,17 @@ function dossiers(root: string) {
 
 export function studioVfx(): Plugin {
   const attach = (server: ViteDevServer | PreviewServer) => {
-    const r = runner(server.config.root)
+    const runners = new Map<string, ReturnType<typeof runner>>()
     const d = dossiers(server.config.root)
     server.middlewares.use((req, res, next) => void d.handle(req, res, next))
-    server.middlewares.use((req, res, next) => void r.handle(req, res, next))
-    server.httpServer?.once('close', r.stop)
+    server.middlewares.use((req, res, next) => {
+      if (req.url !== '/__studio/vfx/job') return next()
+      const {id}=toolProject()
+      let r=runners.get(id)
+      if (!r) runners.set(id,r=runner(server.config.root))
+      void r.handle(req,res,next)
+    })
+    server.httpServer?.once('close',()=>{ for (const r of runners.values()) r.stop() })
   }
   return {
     name: 'studio-vfx',

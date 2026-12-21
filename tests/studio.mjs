@@ -81,7 +81,7 @@ try {
   assert(page.chunks.length > 0, 'no studio code on /studio')
   const first = await state()
   assert(first.item === 'hiyuki' && first.backdrop === 'studio', 'studio opens on ' + JSON.stringify(first))
-  assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: true } }, '__studio.ready on /studio')
+  assert.deepEqual(page.ready, { item: 'hiyuki', set: { fight: false } }, '__studio.ready on /studio')
   assert(await page.evaluate(() => window.__studio.notes.online), 'notes server not found')
   assert.deepEqual(await page.$$eval('.st-item', (n) => n.map((b) => b.dataset.item)), ITEMS)
   for (const group of SOURCES) {

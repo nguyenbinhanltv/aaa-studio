@@ -1,7 +1,7 @@
 // A library room's stage (apps/studio/vfx/rooms/), timed in seconds, as an effect source: the player's frames become
 // seconds at the source's rate. Pure: the room draws any moment from the time alone. Fractional frames are allowed, so
 // a test can ask for the library's own comparison moments (0.817 s is frame 49.02 at 60 fps).
-import { layerSet, type EffectSource, type Outcome, type SeekState } from "../source";
+import { layerSet, type EffectSource, type Outcome, type SeekState } from "./effects";
 
 export interface Stage {
   id: string;

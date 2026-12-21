@@ -12,7 +12,7 @@
 // no fight control in any workspace, the Phòng tập included (no #test, #reset, #theme, #bossPick, #foxDebug, arena row,
 // opponent chip or way into the fight, and none of the words Cho boss đánh, Đặt lại trận đấu, Bảng màu, Phòng tập);
 // those are in the Phòng tập's browser, and only there. Studio v2 G9b: none of these pages names an item, so each loads the
-// whole set (`__studio.ready` gives { fight: true }, the only slot since Suhsin left on 2026-12-21; on ?qa the stand-in
+// whole set (`__studio.ready` gives { fight: false }, the only slot since Suhsin left on 2026-12-21; on ?qa the stand-in
 // fighter stands idle). Since R0 (2026-12-20) there are no cutscene items and no second hero.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -99,7 +99,7 @@ try {
   for (const url of ['/', '/studio', '/?kit=classic', '/?studio', '/?intro', '/?story=1', '/?story=0']) {
     const page = await open(url)
     const ready = await studioUp(page)
-    assert.deepEqual(ready.set, { fight: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
+    assert.deepEqual(ready.set, { fight: false }, url + ' without ?item must defer the fight: ' + JSON.stringify(ready))
     const scenes = new Set()
     for (let t = 0; t < 3000; t += 250) {
       scenes.add(await page.evaluate(() => document.querySelector('canvas').dataset.scene || ''))

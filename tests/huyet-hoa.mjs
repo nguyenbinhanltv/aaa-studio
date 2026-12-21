@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
-import { createHuyetHoa, presets } from '../packages/vfx/huyet-hoa/index.js'
+import { createHuyetHoa, presets } from '../projects/studio-demo/studio/effects/huyet-hoa/index.js'
 
 const scene = new Scene()
 const fx = createHuyetHoa({ lightning: true })

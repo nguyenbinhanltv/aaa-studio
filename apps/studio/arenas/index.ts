@@ -178,7 +178,7 @@ export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) 
   }
 
   return {
-    list,
+    list, environment:legacy,
     /** The shared stage (apps/studio/stagekit/). */
     kit: neutral,
     get current() {

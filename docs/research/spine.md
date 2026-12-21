@@ -6,7 +6,7 @@ This page is only for comparison when discussing rigging and animation in Spine 
 
 | Spine 4.1 | GLB and three.js in the project | Notes |
 |---|---|---|
-| Skeleton (bone tree, root `root`) | one glTF `skin`: a list of joints (nodes) and inverse bind matrices; in three.js, the `Skeleton` of a `SkinnedMesh` | Qingxiao had 160 (`Root`, removed 2026-12-21); HIYUKI 138 (`root`). Bone counts are recorded in `tools/studio/budgets.json`. |
+| Skeleton (bone tree, root `root`) | one glTF `skin`: a list of joints (nodes) and inverse bind matrices; in three.js, the `Skeleton` of a `SkinnedMesh` | Qingxiao had 160 (`Root`, removed 2026-12-21); HIYUKI 138 (`root`). Bone counts are recorded in `projects/studio-demo/catalog/budgets.json`. |
 | Bone: x, y, rotation, scaleX/Y, shearX/Y, inherit mode | node with translation, rotation (quaternion), scale | glTF has no shear and no inherit modes: a Spine bone with shear or "don't inherit rotation" must be baked into keys on the node. Spine is 2D (one rotation angle), GLB is 3D. |
 | Slot (draw order, color, dark color) | one mesh primitive; draw order is three.js `renderOrder`, color is the material | Changing draw order over time (draw order timeline) does not exist in glTF. |
 | Skin (swappable attachment set) | no direct equivalent; the project toggles meshes by name, or uses separate meshes | KHR_materials_variants could be used for material swaps; the project does not use it yet. |

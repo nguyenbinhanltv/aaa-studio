@@ -10,7 +10,7 @@
 import * as T from "three";
 import { ink, palettes, type Element } from "../../../../packages/vfx/library/bloom.mjs";
 import { regalia } from "../../../../packages/vfx/library/bloom-stage.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";

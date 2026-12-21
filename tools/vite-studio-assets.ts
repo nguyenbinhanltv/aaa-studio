@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
+import {toolProject} from './project-scope'
 import { fromStudio } from './vite-local-guard'
 
 const send = (res: ServerResponse, code: number, data: unknown) => {
@@ -20,7 +21,7 @@ const send = (res: ServerResponse, code: number, data: unknown) => {
 
 export function studioAssets(): Plugin {
   let root = process.cwd()
-  const manifest = () => resolve(root, 'work/studio/asset-manifest.json')
+  const manifest = () => resolve(root, 'work',toolProject().id,'asset-manifest.json')
   function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
     const url = req.url ?? ''
     if (!/^\/__studio\/assets(\?|$)/.test(url)) return next()
@@ -29,10 +30,10 @@ export function studioAssets(): Plugin {
     try {
       if (url.includes('fresh=1') || !existsSync(manifest())) {
         // Exit 1 means a budget is broken, which the table shows; the file is written either way.
-        spawnSync(process.execPath, [resolve(root, 'tools/studio/manifest.mjs'), '--quiet'], { cwd: root, timeout: 60000 })
+        spawnSync(process.execPath, [resolve(root, 'tools/studio/manifest.mjs'), '--quiet','--project',toolProject().id,'--out',manifest()], { cwd: root, timeout: 60000 })
       }
       const read = (p: string) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf-8')) : null)
-      send(res, 200, { manifest: read(manifest()), budgets: read(resolve(root, 'tools/studio/budgets.json')) })
+      send(res, 200, { manifest: read(manifest()), budgets: read(resolve(root,'projects',toolProject().id,'catalog/budgets.json')) })
     } catch (e) {
       send(res, 500, { error: String((e as Error).message ?? e) })
     }

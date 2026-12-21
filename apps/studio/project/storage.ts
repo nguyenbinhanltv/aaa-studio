@@ -37,6 +37,7 @@ const query = new URLSearchParams(location.search).get('project')
 const packagePage = installed.find(p => location.pathname === p.entry || location.pathname+'index.html' === p.entry)
 const active = packagePage?.id ?? query ?? DEMO ?? ''
 export const activeProject = () => active
+export const projectTool = (tool: 'notes'|'vfx'|'assets'|'qa') => '/__studio/projects/' + encodeURIComponent(active) + '/' + tool
 export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
 export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`
 

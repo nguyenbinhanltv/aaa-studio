@@ -9,7 +9,7 @@ from scipy import signal
 from scipy.io import wavfile
 
 root = Path('work/hybrid/raw')
-dest = Path('packages/audio')
+dest = Path('projects/studio-demo/content/audio')
 sr = 48000
 sources = {
     'impact-sounds.zip': '029d734af1582474', 'rpg-audio.zip': '6dbeaf8544da958d',

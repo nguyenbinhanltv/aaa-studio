@@ -1,6 +1,6 @@
 // Studio notes: the studio at /studio posts notes to
 // the local Vite server (dev or preview), which keeps them in
-// AAA_HOME/projects/studio-demo/annotations: notes.json, notes.md (readable, grouped by
+// AAA_HOME/projects/<id>/annotations: notes.json, notes.md (readable, grouped by
 // item) and shots/<id>.jpg (the frame the note was written on).
 // Only requests from this machine are served, and nothing outside that folder
 // is written. The build itself carries none of this.
@@ -8,7 +8,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import { SHOTS, load, save } from './studio-notes-core.mjs'
+import {toolProject} from './project-scope'
+import { notesStore } from './studio-notes-core.mjs'
 import { fromStudio } from './vite-local-guard'
 
 const LIMIT = 12 * 1024 * 1024
@@ -55,6 +56,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   // Not another site open in the browser: same origin, and a POST with a JSON body (tools/vite-local-guard.ts).
   if (!fromStudio(req)) return send(res, 403, { error: 'local only' })
   try {
+    const {id,legacy}=toolProject()
+    const {SHOTS,load,save}=notesStore(id,legacy)
     if (req.method === 'GET' && url.startsWith('/__studio/notes/shots/')) {
       const name = url.slice('/__studio/notes/shots/'.length).split('?')[0]
       if (!/^n\d{8}-\d{6}-[a-z0-9]{3}\.jpg$/.test(name)) return send(res, 404, {})

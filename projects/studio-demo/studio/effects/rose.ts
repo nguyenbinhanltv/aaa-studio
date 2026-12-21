@@ -1,9 +1,8 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createHuyetHoa, presets } from "../../../../packages/vfx/huyet-hoa";
-import { stageSource } from "../adapters/stage";
-import type { LabHost } from "../labhost";
-import type { EffectSource } from "../source";
+import { createHuyetHoa, presets } from "./huyet-hoa/index.js";
+import { stageSource } from "../../../../packages/project-api/stage-source";
+import type { CastRoom as LabHost, EffectSource } from "../../../../packages/project-api/effects";
 
 const names: Record<string, string> = {
   crescent: "Trăng khuyết", lances: "Thương máu", vortex: "Xoáy đỏ", rose: "Huyết Hoa",

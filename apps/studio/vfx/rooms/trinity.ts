@@ -10,7 +10,7 @@
 import * as T from "three";
 import { library, presets, validate, type Preset } from "../../../../packages/vfx/library/trinity-art.mjs";
 import { signature, type Signature } from "../../../../packages/vfx/library/trinity-stage.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";

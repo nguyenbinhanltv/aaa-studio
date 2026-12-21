@@ -69,5 +69,5 @@ Each required test in the [demo plan](../planning/studio-demo.md), part by part,
 | Isolation | Two projects with the same asset id; wrong-project key; cross-project notes, blobs, jobs and leases are refused; a new project has an empty catalog | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
 | | No test project in a normal install | `apps/api/tests/editor.test.ts` (default `configuredProjects`), `tests/project.mjs` (one card) | Passed |
 | Upgrade and rollback | Back up SQLite, objects, manifests, notes and images; restore into an empty folder, refuse a folder that has data | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
-| | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`apps/api/verify.ts`, calls local-check in the tutien3d repo) | Passed |
+| | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`integrations/tutien3d/verify.ts`, calls local-check in the tutien3d repo) | Passed |
 | | Mismatched rights, hash or data stops the write | `apps/api/tests/core.test.ts` (RIGHTS, BACKUP_CHECKSUM, STALE_CANDIDATE) | Passed |

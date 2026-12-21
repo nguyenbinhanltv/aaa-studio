@@ -6,7 +6,7 @@
 // The library's pages: .agents/skills/aaa-combat-vfx/references/tempest.md.
 import * as T from "three";
 import { ultimate } from "../../../../packages/vfx/library/tempest.mjs";
-import { stageSource } from "../adapters/stage";
+import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
 

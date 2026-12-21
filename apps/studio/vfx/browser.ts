@@ -76,7 +76,7 @@ export function roomBrowser(slot: HTMLElement) {
     const cast = casts.some(c => c.id === r.id);
     const row = button({ variant: "bare", cmd: cast ? "vfx.cast." + r.id : "vfx.room.open", args: r.id,
       attrs: { title: r.topics, class: "vx-room", data: { room: r.id } },
-    }, h("span", null, r.title), h("small", null, r.id === "materials" ? "66 mẫu" : r.id === "huyet-hoa" ? "10 chiêu" : r.range));
+    }, h("span", null, r.title), h("small", null, r.summary ?? r.range));
     list.append(row);
     return { row, text: fold([r.id, r.title, r.range, r.topics].join(" ")) };
   });
