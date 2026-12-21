@@ -61,6 +61,7 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 - [Studio Demo · ranh giới và việc còn mở](planning/studio-demo.md)
 - [Âm thanh · việc còn mở](planning/audio.md)
+- [Nâng cấp kỹ năng animation từ Gait Motion](planning/gait-motion.md)
 - [Xưởng Charakuru](planning/charakuru.md)
 - [Cloud · Tạm hoãn](planning/cloud.md)
 

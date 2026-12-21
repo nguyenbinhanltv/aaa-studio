@@ -33,6 +33,17 @@ import { readGlb } from '../tools/studio/manifest.mjs'
 const outDir = buildDir('node tests/studio-character.mjs <buildDir>', true)
 if (!fs.existsSync(path.join(outDir, 'index.html'))) { console.error('no build in ' + outDir); process.exit(2) }
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
+// demo-url.mjs isolates AAA_HOME. Exercise an actual private model under a different label
+// when supplied, without ever copying it into the build or writing to the user's database.
+const hoiYen = process.env.AAA_HOI_YEN_VRM
+if (hoiYen) {
+  const { localEditor } = await import('../apps/api/editor.ts')
+  const { state, revision } = await localEditor()
+  await localEditor({
+    action: 'save', base: revision, state,
+    upload: { label: 'Private avatar.vrm', base64: fs.readFileSync(hoiYen).toString('base64') },
+  })
+}
 const { preview } = await import('vite')
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14291, strictPort: false } })
 const base = server.resolvedUrls.local[0]
@@ -59,6 +70,7 @@ const ITEMS = {
   qing: { files: [QING], hide: [[QING, 'Qingxiao_Sword']], names: /^L(D\d+|MB\d+|Face)$/ }, // the Frostblade body: L.D40, L.MB00, L.Face (GLTFLoader drops the dot)
   hiyuki: { files: ['public/assets/hiyuki/HIYUKI.glb', 'public/assets/hiyuki/katana.glb', 'public/assets/hiyuki/saya.glb'], root: 'studio_avatar' },
   xueli: { files: ['public/assets/xueli/xueli.vrm'], root: 'studio_xueli', names: /^Xueli_/ },
+  ...(hoiYen && { 'ta-hoi-yen': { files: [hoiYen], root: 'studio_ta-hoi-yen' } }),
   suhsin: { files: ['public/assets/boss_fox/boss_fox.glb'] },
   colossus: { files: ['public/assets/boss_fox/boss_fox_colossal.glb'], root: 'fox_colossal' },
   tacet: { files: ['public/assets/dummy.glb'], names: /^tripo_node_/ },
@@ -143,6 +155,7 @@ try {
   assert.deepEqual([...listed].sort(), [...look.rows].sort(), '"Trong sổ" does not hold exactly the tree rows of Nhân vật')
   for (const id of look.rows) assert(book.list.some(([i]) => i === id), id + ' has no entry in the book')
   assert.deepEqual(book.index.map(([k]) => k), ['character', 'boss', 'weapon'], 'the groups of "Trong sổ"')
+  assert(book.list.some(([i, kind]) => i === 'ta-hoi-yen' && kind === 'character'))
   const qingEntry = book.list.find(([i]) => i === 'qing')
   assert.deepEqual(qingEntry[2], ['w:jian', 'w:heaven'], "Qingxiao's equipment")
   for (const w of ['w:jian', 'w:heaven']) assert.equal(book.list.find(([i]) => i === w)?.[3], 'qing', w + ' does not name its owner')
@@ -165,6 +178,12 @@ try {
     }
     assert.equal(stage.turntable, !!want.weapon, `${id}: turntable ${stage.turntable}`)
     assert(m.meshes > 0, id + ': no model on stage')
+    if (id === 'ta-hoi-yen') {
+      assert.equal(m.morphs, 26)
+      const restored = await ev(() => window.__studio.restore(window.__studio.snapshot()))
+      assert.deepEqual(restored.skipped, [])
+      assert.equal(await ev(() => window.__studio.snapshot().item), id)
+    }
     if (want.root) assert.deepEqual(m.roots, [want.root], `${id}: the model read is ${m.roots}`)
     if (want.names) assert(m.names.some((n) => want.names.test(n)), `${id}: no mesh like ${want.names} on stage: ${m.names.slice(0, 12)}`)
     if (want.weapon) {

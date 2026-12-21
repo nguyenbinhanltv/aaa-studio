@@ -13,6 +13,7 @@
 // `?teamQA`, `?practice` and `?boss=fox`; `/?item=qing` and the other items above open without it, and the Studio loads
 // it in the page the first time it is needed (apps/studio/studio.ts fightFirst()).
 import * as T from "three";
+import { TA_HOI_YEN } from "./characters/ta-hoi-yen";
 
 export type ItemSet = { fox: boolean; fight: boolean };
 
@@ -21,9 +22,9 @@ const FULL: ItemSet = { fox: true, fight: true };
 const FOX = ["suhsin", "colossus"];
 /** Items that need the fight only: the construct. */
 const FIGHT = ["tacet"];
-/** Items that need neither: Qingxiao and her two weapons (plan D1), the two VRM characters (apps/studio/avatar.ts
+/** Items that need neither: Qingxiao and her two weapons (plan D1), the VRM characters (apps/studio/avatar.ts
  *  AVATAR.id, apps/studio/xueli.ts XUELI.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "hiyuki", "xueli"];
+const ALONE = ["qing", "w:jian", "w:heaven", "hiyuki", "xueli", TA_HOI_YEN.id];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {

@@ -1,3 +1,4 @@
+import { TA_HOI_YEN } from '../../../projects/studio-demo/content/characters/ta-hoi-yen'
 import { setProjectLevels } from '../../../packages/audio/combatAudioEngine'
 import { activeProject, projectKey } from './storage'
 
@@ -13,9 +14,16 @@ export type Workspace = {
   view: string
   models: Model[]
 }
-export type DocumentState = { project: string; revision: number; state: Workspace; backups: number[] }
+export type DocumentState = {
+  project: string
+  revision: number
+  state: Workspace
+  modelHashes?: Record<string, string>
+  backups: number[]
+}
 type Api = {
   ready: Promise<unknown>
+  choose: (id: string) => Promise<unknown>
   characters: { open: (f: File) => Promise<unknown> }
   snapshot: () => unknown
   restore: (data: unknown) => Promise<unknown>
@@ -78,13 +86,34 @@ export function capture(state: Workspace) {
     state.view = JSON.stringify(api.snapshot())
   }
 }
+async function modelBytes(id: string) {
+  const res = await request<{ base64: string }>({ action: 'model', id })
+  return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
+}
+export async function pinnedModel(pin: { sha256: string; file: string; legacyLabel: string }) {
+  const { modelHashes, state } = await connect()
+  // Older editor servers only send labels. These are hints, never proof of identity.
+  const model = state.models.find((m) =>
+    modelHashes ? modelHashes[m.id] === pin.sha256 : [pin.file, pin.legacyLabel].includes(m.label),
+  )
+  if (!model) throw Error('NOT_FOUND')
+  const bytes = await modelBytes(model.id)
+  // Another editor can replace the file between the two reads.
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  const hex = Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, '0')).join('')
+  if (hex !== pin.sha256) throw Error('STALE_BASE')
+  return bytes.buffer
+}
 export async function showModel(item: Model) {
   const api = studio()
   if (!api) throw Error('NO_STUDIO')
-  const res = await request<{ base64: string }>({ action: 'model', id: item.id })
-  const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
+  if (current?.modelHashes?.[item.id] === TA_HOI_YEN.sha256) {
+    await api.choose(TA_HOI_YEN.id)
+    return
+  }
+  const bytes = await modelBytes(item.id)
   await api.characters.open(
-    new File([bytes], item.label.replace(/\.glb$/i, '') + '.glb', { type: 'model/gltf-binary' }),
+    new File([bytes], item.label.replace(/\.(glb|vrm)$/i, '') + '.glb', { type: 'model/gltf-binary' }),
   )
 }
 export async function resumeProject() {

@@ -1,5 +1,7 @@
 # Kiểm thử Studio
 
+Set `AAA_HOI_YEN_VRM` to the approved private `Xie-Huiyan-v2.vrm` for the optional Tạ Hồi Yến case in `tests/studio-character.mjs`. It imports the model into an isolated Studio Demo store under another label, checks the stage geometry and 26 morphs, and leaves the live project untouched.
+
 Bài kiểm mở một bản build trong Chrome headless, tắt âm (`--mute-audio`). Không cần và không ghi vào `dist/`: build vào `work/<name>` rồi trỏ bài kiểm tới đó. Bài kiểm mở dự án bằng `?project=studio-demo` qua `tests/lib/demo-url.mjs`, hàm này cũng đặt một `AAA_HOME` tạm, nên không đụng kho thật.
 
 ## Cổng đầy đủ

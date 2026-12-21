@@ -2,6 +2,10 @@
 
 Model nằm trong `public/assets/`. File từ 5 MB trở lên không commit (xem bên dưới). `projects/studio-demo/catalog/assets.json` ghi ID, loại, vị trí, kích thước và SHA-256 của từng file mà bản dựng chép.
 
+## Private Studio Demo character
+
+Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/studio-demo/content/characters/ta-hoi-yen.ts) pins the SHA-256 of the approved Charakuru export. The binary is not tracked or copied into the build. In Studio Demo, import the original `Xie-Huiyan-v2.vrm` through the project panel and save. A previous GLB import with identical bytes also works. The project editor accepts self-contained GLB and VRM up to 22 MiB. A reset removes the local reference until the project is restored or the file imported again.
+
 ## Những gì có trong bản phát hành
 
 `tools/test/docs.mjs` kiểm số clip và số tam giác trong bảng này.

@@ -130,9 +130,10 @@ export async function state({ open, browser, base, outDir, errors }) {
   for (const id of items) {
     const before = (await clips()).join()
     await choose(id)
-    // Weapons have no clip list of their own.
-    const own = /^w:/.test(id) ? false : await page.waitForFunction((before) => { const l = [...document.querySelectorAll('#studio .st-clip[data-clip]')].map((b) => b.dataset.clip); return l.length > 0 && l.join() !== before }, before, { timeout: 15000 }).then(() => true, () => false)
-    if (!own && !/^w:/.test(id)) say('item', id, 'no clip list of its own within 15 s (a weapon, a room): the item alone')
+    // Weapons and the static handoff have no clip list of their own.
+    const staticItem = /^w:/.test(id) || id === 'ta-hoi-yen'
+    const own = staticItem ? false : await page.waitForFunction((before) => { const l = [...document.querySelectorAll('#studio .st-clip[data-clip]')].map((b) => b.dataset.clip); return l.length > 0 && l.join() !== before }, before, { timeout: 15000 }).then(() => true, () => false)
+    if (!own && !staticItem) say('item', id, 'no clip list of its own within 15 s (a weapon, a room): the item alone')
     await wait(500)
     const a = await snap()
     const r = await ev((s) => window.__studio.restore(s), a)
@@ -141,7 +142,13 @@ export async function state({ open, browser, base, outDir, errors }) {
     const d = a.run ? differ({ ...a, t: 0 }, { ...b, t: 0 }) : differ(a, b)
     report.items[id] = { applied: r.applied, skipped: r.skipped, differ: d }
     say('item', id, JSON.stringify({ clip: a.clip, run: !!a.run, skipped: r.skipped }), d.length ? 'DIFFERS ' + d.join('; ') : 'same')
-    if (d.length || r.skipped.length) bad.push(`${id}: ${[...d, ...r.skipped.map((p) => 'skipped ' + p)].join('; ')}`)
+    // This isolated project has no private VRM. Keep the selection, flag the missing file and never show another body.
+    if (id === 'ta-hoi-yen') {
+      assert.equal(b.item, id)
+      assert.deepEqual(d, [])
+      assert.deepEqual(r.skipped, ['item'])
+      assert.equal(await ev(() => window.__studio.characters.model().meshes), 0)
+    } else if (d.length || r.skipped.length) bad.push(`${id}: ${[...d, ...r.skipped.map((p) => 'skipped ' + p)].join('; ')}`)
   }
   assert.deepEqual(bad, [], 'states that do not come back')
   await ev(() => { const s = window.__studio; s.dummy(false); s.commands.run('play.speed', 1) })

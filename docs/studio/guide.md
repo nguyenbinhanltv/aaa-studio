@@ -146,6 +146,7 @@ Cây mục ở Danh mục của Nhân vật và Kỹ năng VFX; Hoạt ảnh dù
 
 - **Tìm mục…** gõ không dấu cũng được; **Enter** chọn mục khớp đầu, **Esc** xóa ô tìm. Bấm tên nhóm để gập hay mở; trình duyệt nhớ nhóm đang gập. Số đỏ cạnh mục là số ghi chú chưa xong.
 - **Nhân vật:** Qingxiao (kiếm khách); **HIYUKI** (avatar VRM làm bằng Charakuru); **Tuyết Ly** (VRM, katana). HIYUKI và Tuyết Ly không phải nhân vật đánh: mỗi người đứng ở chỗ riêng trên đĩa sàn của mình, không có hình nộm hay Phòng tập, và tải file riêng lần đầu được chọn. Thiếu file (GLB/VRM lớn không có trong git, dựng lại theo [assets.md](../production/assets.md)) thì Studio báo bằng thông báo.
+- **Tạ Hồi Yến · Xie Huiyan v2** nằm trong **Nhân vật** của Studio Demo. Mở trực tiếp bằng `?project=studio-demo&ws=character&item=ta-hoi-yen`. Studio chỉ nạp VRM khi chọn nhân vật. Bản này có tư thế chữ T và 26 blendshape. Katana và clip chiến đấu chưa có trong bản bàn giao. Trên máy mới, mở **Dự án**, nhập `Xie-Huiyan-v2.vrm` đã duyệt, lưu rồi chọn **Tạ Hồi Yến**. Studio nhận bản đã lưu theo SHA-256, kể cả khi đã đổi nhãn. Nếu thiếu tệp, xem [cách cài model](../production/assets.md).
 - **Boss:** Suhsin, Suhsin khổng lồ, Tacet Construct (hai đòn).
 - **Vũ khí:** **Kiếm linh** (kiếm cầm tay của Qingxiao) và **Đại kiếm Thiên Sương** (thanh kiếm cắm xuống trong chiêu R), đứng trên bàn xoay.
 - **Model từ máy:** xem workspace Nhân vật.
