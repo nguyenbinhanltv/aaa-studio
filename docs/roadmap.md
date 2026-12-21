@@ -29,6 +29,16 @@ Studio v3 đã hoàn tất (khởi động và màn lỗi, gỡ game khỏi tran
 | P10 | Giao gói sản xuất có quyền cho Tu Tiên, thử offline, thu hồi và rollback |
 | P11 | Chuyển dữ liệu theo nhóm có đối chiếu, bỏ nguồn thừa khi không còn phụ thuộc |
 
+### 3. Cấu trúc mã
+
+| Việc | Đạt khi |
+|---|---|
+| Kiểm hướng import | `layout.mjs` chặn import ngược theo quy tắc trong [kiến trúc](architecture/overview.md); số import ngược hiện có về 0 |
+| Tách `apps/studio/studio.ts` (2.243 dòng) | Mỗi phần một module theo workspace hoặc chức năng; ảnh chuẩn và cổng không đổi |
+| Bỏ `packages/core` làm nơi gom chung | Mã của nó về đúng gói; không còn vòng import giữa các gói |
+| Một khóa GPU chung | `queued.sh` và `work/.perf-lock` dùng chung một khóa |
+| Sắp xếp `work/` | Mỗi pipeline một thư mục đầu vào có chủ; thư mục không còn ai đọc được liệt kê để user quyết |
+
 Thứ tự đề xuất: trả nợ trước, rồi P7. P8 và P9 làm sau P7. P10 cần P7–P9. P11 làm cuối.
 
 ## Ràng buộc chung

@@ -43,6 +43,8 @@ Người dùng làm việc bằng tiếng Việt và gọi Qingxiao là Xiao. Tr
 - Nút **Xóa** trên bảng Hiệu năng chưa hoàn tác được.
 - Các phòng thử VFX chưa áp chỉnh màu của cảnh chính, nên góc khung chưa khớp với sân chính.
 - Bộ quét chưa đi tới: 52 lệnh trong bảng lệnh, thao tác trong tab (kéo, thanh trượt, nút có tham số), điều khiển trực tiếp trong Phòng tập, hộp chọn file, tải xuống, clipboard và bên trong xưởng Charakuru. Xem [rà soát](../research/studio-audit.md).
+- Hướng import trong [kiến trúc](../architecture/overview.md) chưa được kiểm tự động (`layout.mjs` chỉ kiểm import có tồn tại). Đang có import ngược: `packages` → nội dung demo (14), nội dung demo → `apps/studio/ui` (10), `apps/studio` → `.agents`, `tools`, `vendor` (7), `tools` → `tests/lib` (10); trong `packages`, `core` và `renderer`, `vfx` import lẫn nhau.
+- `activeProject()` còn cố định là `studio-demo`. Ghi chú có ảnh vẫn ghi file qua Vite, chưa vào SQLite. Worker mới có bộ chạy `verify`.
 - Chưa rõ pipeline nào còn đọc các thư mục `rin*` trong `work/` sau khi gỡ Rin. Quyết định "Giữ lại" vẫn có hiệu lực.
 - Mã còn lệch với tài liệu: `pipelines/audio/pack-foley.py` vẫn ghi kho Foley vào `packages/audio/`, trong khi kho đang dùng ở `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` dùng `-b:a` với AAC (FFmpeg 9.1 treo với tổ hợp này); chú thích đầu file trong `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` và `apps/studio/project/storage.ts` còn trỏ vào vòng hoặc tài liệu cũ.
 - Worktree `D:\METAGRIT\aaa-studio-check` và nhánh `codex/studio-layout-wip` của Codex còn trên máy. Nội dung đã vào main; giữ nguyên cho tới khi user bảo dọn.
