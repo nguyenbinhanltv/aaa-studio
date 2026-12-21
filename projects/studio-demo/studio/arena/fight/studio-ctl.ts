@@ -3,7 +3,7 @@
 // fight's frame reads it only through the three hooks made beside it: studioBefore(raw), studioHold(dt) and
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
-import type { FightState } from "../../../../../packages/runtime/fightstate";
+import type { FightState } from "../fightstate";
 import type { PracticeFighter } from "../../../../../packages/project-api/scene";
 
 const V = T.Vector3;
@@ -46,7 +46,7 @@ export function studioControl(ctx: {
     unseen: false,
     /** Studio v2 A5: hit-stop. Off, a hit never freezes the fight (fight/runtime.ts tick()). */
     stop: true,
-    /** Studio v2 A5 (A4 reuses it): the camera shake's gain, 0 to 1, on the recoils and the trauma (packages/core/camera-rig.ts). */
+    /** Studio v2 A5 (A4 reuses it): the camera shake's gain, 0 to 1, on the recoils and the trauma (projects/studio-demo/studio/arena/camera-rig.ts). */
     shake: 1,
   };
   /** studio-9: before the game moves; returns the time to move by. */

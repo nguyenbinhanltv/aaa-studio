@@ -3,7 +3,7 @@
 // the Studio mounts and compiled (renderer.compileAsync, into the target the game draws to, each arena as it stands when
 // shown, its backgrounds drawn once) before the first switch, and again once the first item is fully on stage if it
 // brought a light of its own, so switching arenas or the stage's mode links no shader program. They share the game's
-// environment probe, baked from the Torii sanctuary (packages/renderer/world.ts): reflections on the grid carry Torii's
+// environment probe, baked from the Torii sanctuary (projects/studio-demo/studio/arena/world.ts): reflections on the grid carry Torii's
 // colours, which keeps the baseline pictures comparable.
 // Studio v3 N1: arena 1 is the shared stage (apps/studio/stagekit/), where every item opens; the ink-wash stage and the
 // old arena are test backdrops the Phòng tập picks (apps/studio/studio.ts).
@@ -11,33 +11,16 @@ import * as T from "three";
 import "./index.css";
 import type { LightRig } from "../../../packages/core/lights";
 import { stageKit } from "../stagekit";
-import { inkWashStage } from "./ink-wash-stage";
-import { legacyGameArena } from "./legacy-game-arena";
-
-export type ArenaId = "neutral-grid" | "ink-wash-stage" | "legacy-game-arena";
-export type Ground = "light" | "dark" | "fixed";
-export interface Arena {
-  readonly id: ArenaId;
-  readonly label: string;
-  readonly key: "1" | "2" | "3";
-  /** Its own objects, in the scene and hidden while another arena is up (the old arena's are the game's). */
-  readonly root: T.Object3D;
-  /** The rig's lights it fades to on entering. */
-  readonly lights: Record<string, number>;
-  /** Light or dark ground (the grid's switch), or fixed. */
-  readonly ground: Ground;
-  enter(): void;
-  leave(): void;
-}
+import {sceneTools, type Arena, type ArenaId} from "../../../packages/project-api/scene"
+export type {Arena, ArenaId, Ground} from "../../../packages/project-api/scene"
 
 /** How long a light takes to fade on a switch. */
 const FADE_MS = 160;
 
 export function arenaBook(scene: T.Scene, objects: T.Object3D[], rig: LightRig) {
   const neutral = stageKit(scene),
-    ink = inkWashStage(scene),
-    legacy = legacyGameArena(scene, objects);
-  const list: Arena[] = [neutral, ink, legacy];
+    {backdrops,environment:legacy} = sceneTools().arenas(scene, objects);
+  const list: Arena[] = [neutral, ...backdrops, legacy];
   // The scene as the game left it.
   let current: Arena = legacy;
   let floorOn = true;

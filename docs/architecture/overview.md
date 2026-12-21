@@ -12,7 +12,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `apps/mcp` | Read-only MCP adapter over stdio |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
-| `packages/runtime` | Shared fight state `packages/runtime/fightstate.ts`: the `S` object, timing constants, cooldowns |
+| `packages/runtime` | Shared fight state `projects/studio-demo/studio/arena/fightstate.ts`: the `S` object, timing constants, cooldowns |
 | `packages/renderer` | Rendering and environment: `render.ts` (shadows, bloom, distortion, SMAA, ACES, adaptive resolution), `theme.ts`, `freelook.ts`, `world.ts`, `sanctuary.ts`, `grove.ts`, `sky.ts`, `votives.ts`, `mapMaterials.ts`, `surfaces.ts` |
 | `packages/animation` | `motion.ts` |
 | `packages/audio` | `sound.ts`, the combat mixer `combatAudioEngine.ts`, Foley, recordings, DSP and the SFX synthesis worker. Workflow: [audio](../production/audio.md) |
@@ -46,7 +46,7 @@ The Studio does not import the backend. The browser only reads and writes projec
 
 There are no imports from `packages` into `apps`. The places that still point the wrong way, counted by relative imports:
 
-- `packages` into the demo content: `packages/audio/combatAudioEngine.ts` and the audio files, `packages/core/camera-rig.ts` (type imports only). Qingxiao's sword rig and ultimate, which also imported demo content, went with her on 2026-12-21.
+- `packages` into the demo content: `projects/studio-demo/studio/audio/combatAudioEngine.ts` and the audio files, `projects/studio-demo/studio/arena/camera-rig.ts` (type imports only). Qingxiao's sword rig and ultimate, which also imported demo content, went with her on 2026-12-21.
 - Content into the Studio UI: 10 imports, for example `projects/studio-demo/content/characters/hiyuki-combat/panel.ts` uses `apps/studio/ui/dom.ts`.
 - `apps/studio` into `.agents` (4, from `apps/studio/vfx/adapters/frame.ts`), into `tools/studio/budgets.json` (2) and `vendor/thumbs/thumbs.json` (1).
 - Inside `packages`: `core` imports `renderer`, `animation`, `audio` and `runtime`, while `renderer` and `vfx` import back into `core`.
@@ -78,7 +78,7 @@ When you edit a file on this list, do not add new wrong-way imports. `tools/test
 
 The fight (`projects/studio-demo/studio/arena/fight/runtime.ts`: combat, moves, HUD, keys, parry ring, test hooks) is a separate chunk in its own slot. When the page opens without the fight, the Studio loads the fight the first time it is needed, through `fightFirst()` in `apps/studio/studio.ts`: entering the **Phòng tập** (training room), playing a fighter's move or selecting the construct.
 
-Every in-page load goes through the warm gate `warmObject` in `packages/core/warm.ts`: `compileAsync` into the game's target, `initTexture` for every texture, one real frame under a cover, then `gpuFence`. Only after that does the object count as loaded, so the first move links no shaders. The fight is never unloaded. (Suhsin's slot, the one that unloaded and reported what remained, went with her on 2026-12-21.)
+Every in-page load goes through the warm gate `warmObject` in `projects/studio-demo/studio/arena/warm.ts`: `compileAsync` into the game's target, `initTexture` for every texture, one real frame under a cover, then `gpuFence`. Only after that does the object count as loaded, so the first move links no shaders. The fight is never unloaded. (Suhsin's slot, the one that unloaded and reported what remained, went with her on 2026-12-21.)
 
 The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `projects/studio-demo/studio/arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
 
@@ -91,7 +91,7 @@ The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns gro
 - **Fighter selection.** When the player takes control of Tạ Hồi Yến, the Phòng tập borrows her loaded preview rig, attaches it to the fighter group and drives movement, contact and hit reactions through the practice clock. On exit the rig returns to its stand and the previous Studio state is restored.
 - **Two clocks.** Real time, clamped at 1/24 s, drives hitstop, slow motion, shake and camera recovery. Scaled time drives motion, moves and effects. Hitstop brings scaled time to 0, so the whole picture freezes at once. The world clock (opponents, arena) slows to 4% when a fighter's move freezes time (none does since Qingxiao's ultimate left).
 - **Order.** Input → fight state → movement → mixer → procedural layers (lean, look-at, foot IK, spring chains) → effects that read the blade → camera → render. Effects spawned by clip events wait until that frame's pose exists.
-- **Input buffer.** A key pressed during a committed attack is held for `BUFFER` (0.18 s, in `packages/runtime/fightstate.ts`) and fires on the first valid frame. A parry needs a direct press.
+- **Input buffer.** A key pressed during a committed attack is held for `BUFFER` (0.18 s, in `projects/studio-demo/studio/arena/fightstate.ts`) and fires on the first valid frame. A parry needs a direct press.
 
 **Camera.** With a target locked, the focus slides toward the target and the boom lengthens with distance, keeping the character in the left third. Wide-area attacks pull the camera back and briefly widen the lens. Shake is a spring along the attack direction, plus noise that keeps running during hitstop. `packages/renderer/freelook.ts` handles the Alt key.
 

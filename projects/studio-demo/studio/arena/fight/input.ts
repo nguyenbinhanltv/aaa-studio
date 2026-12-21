@@ -4,11 +4,11 @@
 // keys or mouse at all, where G5 had listeners that returned early (the check on apps/studio/arenas/mode.ts is gone).
 // Free-look (packages/renderer/freelook.ts) is made on attach and disposed on detach for the same reason.
 import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelook";
-import type { cameraRig } from "../../../../../packages/core/camera-rig";
+import type { cameraRig } from "../camera-rig";
 import { $, notice } from "../../../../../packages/core/dom";
-import type { Action, FightState, Key } from "../../../../../packages/runtime/fightstate";
+import type { Action, FightState, Key } from "../fightstate";
 import type { StandIn } from "../../../content/practice/stand-in";
-import { unlock } from "../../../../../packages/audio/sound";
+import { unlock } from "../../audio/sound";
 import { In } from "./flags";
 import * as T from "three";
 

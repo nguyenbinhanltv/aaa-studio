@@ -1,18 +1,18 @@
 // hit and defend: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
 // work/cleanup/split-group.mjs. The code is as it was in main.ts, except that the fight's shared state
-// is read and written through `S` (FightState, packages/runtime/fightstate.ts). Everything else comes in once,
+// is read and written through `S` (FightState, projects/studio-demo/studio/arena/fightstate.ts). Everything else comes in once,
 // through the context.
 import * as T from "three";
-import type { FightState } from "../../../../packages/runtime/fightstate";
-import { type impactKit } from "../../../../packages/vfx/impact";
+import type { FightState } from "../../studio/arena/fightstate";
+import { type impactKit } from "../../studio/effects/impact";
 import { type StandIn } from "./stand-in";
-import { STOP_LIGHT, STOP_HEAVY } from "../../../../packages/runtime/fightstate";
+import { STOP_LIGHT, STOP_HEAVY } from "../../studio/arena/fightstate";
 import { type renderer } from "../../../../packages/renderer/render";
 import { type actors } from "./actors";
-import { type effects } from "../../../../packages/vfx/fx";
+import { type effects } from "../../studio/effects/fx";
 import { theme } from "../../../../packages/renderer/theme";
 import { notice } from "../../../../packages/core/dom";
-import { playSlot } from "../../../../packages/audio/sound";
+import { playSlot } from "../../studio/audio/sound";
 import { type frequencyRing } from "./parry";
 
 const { sin } = Math;

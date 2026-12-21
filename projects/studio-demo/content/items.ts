@@ -46,7 +46,7 @@ export const covers = (set: ItemSet, item: string) => !needs(item).fight || set.
 
 // ---- Studio v2 G9c: an item loaded inside the page, into a slot made at start-up, through the warm gate ----------------
 // Each slot's group is put in the scene as the page starts, before the cast, so scene.children has the same order
-// whether the item came at start-up or later. load() makes the item hidden, runs the gate (packages/core/warm.ts
+// whether the item came at start-up or later. load() makes the item hidden, runs the gate (projects/studio-demo/studio/arena/warm.ts
 // warmObject: compileAsync into the game's target, initTexture, one real frame under the Studio's cover, gpuFence)
 // and only then counts it as loaded; a move played after that links no shader program.
 // Studio v2 G9d: dispose() gives back what the load made. As it makes the item, the slot writes down the geometries,
@@ -84,7 +84,7 @@ export interface ItemSlot<V> {
   readonly loading: boolean;
   /** What the load wrote down; all zero when nothing is loaded. */
   readonly held: Held;
-  /** Start-up: make it now; the start-up warm-up (packages/core/warm.ts warmUp) shows it to the GPU. */
+  /** Start-up: make it now; the start-up warm-up (projects/studio-demo/studio/arena/warm.ts warmUp) shows it to the GPU. */
   start(): Promise<V | null>;
   /** In the page: make it, run the warm gate, then it counts as loaded. `progress` gets done of total (percent). The same
    *  promise while one load runs; after a failure the next call tries again. */

@@ -25,7 +25,7 @@ const rows: [sound: string, who: string, move: string, file: string][] = [
   ["sfx_player_hurt", ALL, "Bị trúng đòn", "projects/studio-demo/content/practice/combat.ts"],
   ["sfx_boss_telegraph_parry", ALL, "Báo hiệu đòn phải đỡ", "projects/studio-demo/content/practice/combat.ts"],
   ["sfx_boss_telegraph_dodge", ALL, "Báo hiệu đòn phải né", "projects/studio-demo/content/practice/combat.ts"],
-  ["sfx_ui_click_confirm", UI, "Bấm nút có tiếng", "packages/core/audio-ui.ts"],
+  ["sfx_ui_click_confirm", UI, "Bấm nút có tiếng", "projects/studio-demo/studio/audio/audio-ui.ts"],
 ];
 
 const bySound = new Map<string, Use[]>();

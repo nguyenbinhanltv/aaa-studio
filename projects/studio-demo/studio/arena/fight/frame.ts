@@ -9,20 +9,20 @@
 // 2026-12-21, a stand-in with no moves until a new fighter is built (Qingxiao, the only one since R0, left the Studio demo).
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
-import { cameraRig, fightView } from "../../../../../packages/core/camera-rig";
-import type { audioUi } from "../../../../../packages/core/audio-ui";
+import { cameraRig, fightView } from "../camera-rig";
+import type { audioUi } from "../../audio/audio-ui";
 import type { LightRig } from "../../../../../packages/core/lights";
 import { $, colors, notice } from "../../../../../packages/core/dom";
 import type { ItemSlot } from "../../../content/items";
-import { warmObject, warmUp } from "../../../../../packages/core/warm";
-import { type FightState, type Key, fightState } from "../../../../../packages/runtime/fightstate";
-import type { effects } from "../../../../../packages/vfx/fx";
+import { warmObject, warmUp } from "../warm";
+import { type FightState, type Key, fightState } from "../fightstate";
+import type { effects } from "../../effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
-import type { impactKit } from "../../../../../packages/vfx/impact";
+import type { impactKit } from "../../effects/impact";
 import type { renderer } from "../../../../../packages/renderer/render";
-import { playSlot, unlock } from "../../../../../packages/audio/sound";
+import { playSlot, unlock } from "../../audio/sound";
 import { standIn } from "../../../content/practice/stand-in";
-import type { world } from "../../../../../packages/renderer/world";
+import type { world } from "../world";
 import { previews } from "./fight";
 import { In, Mv } from "./flags";
 import type { Fight, FightCore } from "./runtime";
@@ -73,7 +73,7 @@ export function stageFrame(st: Stage): StageFrame {
   const fightNow = () => slots.fight.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
   const { hero, enemy, animate, rewind, phantom, warm, hilt } = cast;
-  // Shared state of the fight (packages/runtime/fightstate.ts): the modules split out of start() read and write it.
+  // Shared state of the fight (projects/studio-demo/studio/arena/fightstate.ts): the modules split out of start() read and write it.
   const S: FightState = fightState();
   const pos = hero.position,
     target = enemy.position;
@@ -89,7 +89,7 @@ export function stageFrame(st: Stage): StageFrame {
     tipPrev = new V(),
     bladeDir = new V();
   let recovery = 1;
-  // The camera's springs, shake, angles and jolt() (packages/core/camera-rig.ts); view() below drives them.
+  // The camera's springs, shake, angles and jolt() (projects/studio-demo/studio/arena/camera-rig.ts); view() below drives them.
   const rig = cameraRig(),
     { kickX, kickY, fovKick, jolt } = rig;
   // The construct's warning light. Studio v3 B2: made here, with the stage, though only the fight lights it: a light
@@ -196,7 +196,7 @@ export function stageFrame(st: Stage): StageFrame {
   }
   const warning = () => S.test && !S.broken && S.life > 0 && S.attackTime > 2.25;
   window.addEventListener("pointerdown", unlock, true);
-  // The camera's frame (packages/core/camera-rig.ts) and the HUD's part of it (the fight's, hud/hud.ts).
+  // The camera's frame (projects/studio-demo/studio/arena/camera-rig.ts) and the HUD's part of it (the fight's, hud/hud.ts).
   const view = fightView(rig, { camera, S, Mv, pos, target, forward, right, focus, eye, gameView, distance, studioHold, shake: () => studioCtl.shake, chrome: () => fightNow()?.chrome() });
 
   // ?rate=0.2 plays the whole game in slow motion, for inspecting animation.
@@ -353,7 +353,7 @@ export function stageFrame(st: Stage): StageFrame {
   // The Studio's fixed lights, once the start-up warm-up made them (none on ?qa).
   let fixed: LightRig | null = null;
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
-  // parry ring in the slot's group, and shown to the GPU before it counts as loaded (packages/core/warm.ts warmObject, under
+  // parry ring in the slot's group, and shown to the GPU before it counts as loaded (projects/studio-demo/studio/arena/warm.ts warmObject, under
   // the Studio's cover), so the first strike links no program. The fight is never given back: once in, it stays.
   const core: FightCore = { studioPage, r, cast, party, S, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, tick, preview };
   slots.fight.bind(
@@ -378,7 +378,7 @@ export function stageFrame(st: Stage): StageFrame {
   );
   return {
     async warm() {
-      // The start-up warm-up (packages/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
+      // The start-up warm-up (projects/studio-demo/studio/arena/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
       // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
       const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), party, kit, tipNow, vfx, fx, environment, warmup, baking, render, view });
       fixed = studioLights;

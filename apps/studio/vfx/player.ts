@@ -7,7 +7,8 @@
 // play, pause and speed drive the room's clock instead.
 import * as T from "three";
 import "./vfx.css";
-import type { Fx } from "../fxlist";
+import {sceneTools} from "../../../packages/project-api/scene"
+import type { Fx } from "../../../packages/project-api/scene";
 import type { Clip } from "../timeline";
 import type { Frame } from "../replay";
 import type { EffectSource, Layer, Outcome, Scrub, SeekState } from "./source";
@@ -266,7 +267,7 @@ export function studioVfx(host: VfxHost) {
     });
     const takes = host.clips();
     clips = clipSources(item, takes, { playClip: host.playClip, seek: host.seekClip });
-    swords.populate(item === "hiyuki" ? takes : []);
+    swords.populate(item === sceneTools().avatar.id ? takes : []);
     if (active && !own(active) && !extra.has(active)) active = null;
     drawHead();
   }

@@ -6,7 +6,7 @@
 // It keeps the members the fight, the Studio's host and the test hook read from the fighter (`party` in fight/frame.ts).
 import * as T from "three";
 import { notice } from "../../../../packages/core/dom";
-import type { Action, Key, Result } from "../../../../packages/runtime/fightstate";
+import type { Action, Key, Result } from "../../studio/arena/fightstate";
 
 const WALK = 1.6;
 const RUN = 4.5;

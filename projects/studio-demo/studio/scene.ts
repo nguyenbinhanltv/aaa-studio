@@ -1,19 +1,25 @@
+import {inkWashStage} from "./arena/ink"
+import {legacyGameArena} from "./arena/environment"
+import {FX} from "./effects/moves"
+import {casts} from "./effects/casts"
+import {unlock,combatAudio} from "./audio/sound"
+import {loadBank} from "./audio/recordings"
 // Entry for an opened Studio Demo. The initial shell lives in projects/studio-demo/index.html and the
-// top bar's #mute (packages/core/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the stage's frame on
+// top bar's #mute (projects/studio-demo/studio/audio/audio-ui.ts). It loads the stage (picture, cast, arena, effects), builds the stage's frame on
 // it (fight/frame.ts), warms everything up under the loading screen, then starts the frame loop and mounts the Studio,
 // or on ?qa hands the bare fight to the test hook. Studio v3 B1: the loading screen is the Studio's frame in index.html,
 // run by apps/studio/boot-screen.ts; each step below is reported to it, and a start-up error becomes its error screen.
 // Studio v3 B2: the fight (fight/runtime.ts) is a chunk of its own, in an item slot (projects/studio-demo/content/items.ts):
 // built here only when the page's set has it, else loaded in the page when the Studio needs it.
 
-import { impactKit } from "../../../packages/vfx/impact";
+import { impactKit } from "./effects/impact";
 import { renderer } from "../../../packages/renderer/render";
 import { actors } from "../content/practice/actors";
 import { havoc } from "../content/vfx/havoc";
-import { world } from "../../../packages/renderer/world";
-import { effects } from "../../../packages/vfx/fx";
-import { warmAudio } from "../../../packages/audio/sound";
-import { audioUi } from "../../../packages/core/audio-ui";
+import { world } from "./arena/world";
+import { effects } from "./effects/fx";
+import { warmAudio } from "./audio/sound";
+import { audioUi } from "./audio/audio-ui";
 import { stageFrame } from "./arena/fight/frame";
 import type { Fight } from "./arena/fight/runtime";
 import { itemSlot, startSet } from "../content/items";
@@ -51,8 +57,21 @@ export async function start(boot: StudioServices["boot"]) {
   // the stage's frame (fight/frame.ts), which owns what it is built from.
   const fightSlot = itemSlot<Fight>(scene, "fight");
   installScene({
+    fx: FX, casts, unlockAudio: unlock,
+    arenas(scene, objects) {
+      return { backdrops:[inkWashStage(scene)], environment:legacyGameArena(scene,objects) }
+    },
+    async sounds() {
+      const lib=await import("./audio/catalogue")
+      const {usesOf}=await import("./audio/uses")
+      return {...lib,usesOf,loadBank,combatAudio,cueOwner:"HIYUKI",cueGroup:"Kiếm Iai"}
+    },
+    async castRoom(id){
+      const {castRoom}=await import("./effects/cast")
+      return castRoom(casts.find(c=>c.id===id)!)
+    },
     items:ALL, bosses:BOSSES, strikes:STRIKES, characters:CHARACTERS, equipment:EQUIPMENT, weapons:WEAPONS,
-    fighters:fighters(studio.pinnedModel), avatar:AVATAR, avatarStand, showcaseClip:KATANA_CLIP, opponents, needs, covers,
+    fighters:fighters(studio.pinnedModel), avatar:{...AVATAR, complete:name=>name.startsWith("Hiyuki_") || name==="ue_katana_iai"}, avatarStand, showcaseClip:KATANA_CLIP, opponents, needs, covers,
     hudOnPage, capture(on) {
       const input=fightSlot.value?.input
       if (on) input?.attach()
@@ -74,7 +93,7 @@ export async function start(boot: StudioServices["boot"]) {
   // (fight/runtime.ts), which the Phòng tập and every move run on, joins it now when the page's set has it.
   const room = stageFrame({ studioPage, audio, baking, r, cast, environment, toriiStage, fx, vfx, slots: { fight: fightSlot }, kit });
   if (set.fight) await fightSlot.start();
-  // The start-up warm-up (packages/core/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
+  // The start-up warm-up (projects/studio-demo/studio/arena/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
   // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
   boot.step("warm");
   if (studioPage) hudWarming(true);

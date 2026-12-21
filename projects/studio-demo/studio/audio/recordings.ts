@@ -1,6 +1,6 @@
 // Canonical mono PCM produced by pipelines/audio/pack-foley.py. See LICENSES/foley.md.
-import regions from '../../projects/studio-demo/content/audio/foley-index.json'
-import { loudest, SR, type Pcm } from './dsp'
+import regions from '../../content/audio/foley-index.json'
+import { loudest, SR, type Pcm } from '../../../../packages/audio/dsp'
 
 export type Bank = Int16Array | null
 const index: Record<string, number[]> = regions
@@ -22,7 +22,7 @@ export function loadBank(): Promise<Bank> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 2200)
     try {
-      const res = await fetch(new URL('../../projects/studio-demo/content/audio/foley-bank.wav', import.meta.url), { signal: controller.signal })
+      const res = await fetch(new URL('../../content/audio/foley-bank.wav', import.meta.url), { signal: controller.signal })
       if (!res.ok) throw new Error('HTTP ' + res.status)
       return unpack(await res.arrayBuffer())
     } catch (e) {

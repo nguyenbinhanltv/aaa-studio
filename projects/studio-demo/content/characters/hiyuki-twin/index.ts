@@ -1,6 +1,6 @@
 // Both the motion tracks and the sword path use the local clock of the full clip.
 import * as T from "three";
-import { combatAudio } from "../../../../../packages/audio/combatAudioEngine";
+import { combatAudio } from "../../../studio/audio/combatAudioEngine";
 import type { Clip } from "../../../../../packages/project-api/scene";
 import { create as rose } from "../../effects/hiyuki-twin/rose.mjs";
 import { create as jade } from "../../effects/hiyuki-twin/rift.mjs";

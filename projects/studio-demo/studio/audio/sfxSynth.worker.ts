@@ -1,6 +1,6 @@
 // Synthesizes every sound effect off the main thread while the game loads.
 // One message per finished sound; the sample arrays are transferred, not copied.
-import { synthJobs, transferables, type SynthMsg } from '../../projects/studio-demo/content/audio/sfxSynth'
+import { synthJobs, transferables, type SynthMsg } from '../../content/audio/sfxSynth'
 
 const scope = self as unknown as {
   onmessage: ((e: MessageEvent<{ sampleRate: number; bank: Int16Array | null }>) => void) | null

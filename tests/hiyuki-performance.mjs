@@ -48,7 +48,7 @@ try{
   page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
   const results=await page.evaluate(async ({names,words})=>{
     const {avatarStand}=await import('/projects/studio-demo/studio/avatar.ts')
-    const {combatAudio}=await import('/packages/audio/combatAudioEngine.ts')
+    const {combatAudio}=await import('/projects/studio-demo/studio/audio/combatAudioEngine.ts')
     const {CUES}=await import('/projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts')
     const {DOME_SWEEPS,CUT_BORN}=await import('/projects/studio-demo/content/characters/hiyuki-katana/timing.ts')
     const T=await import('/node_modules/three/build/three.module.js')

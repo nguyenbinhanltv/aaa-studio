@@ -1,6 +1,6 @@
 import { TA_HOI_YEN } from "../characters/ta-hoi-yen";
 import { MathUtils, Vector3, type Object3D } from "three";
-import { BUFFER, type Action, type FightState } from "../../../../packages/runtime/fightstate";
+import { BUFFER, type Action, type FightState } from "../../studio/arena/fightstate";
 import { yenTakes, yenTravel, type createYenMotion } from "../characters/ta-hoi-yen-motion";
 
 type Motion = ReturnType<typeof createYenMotion>;

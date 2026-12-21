@@ -1,9 +1,9 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { shade, contact } from "../../../../packages/renderer/surfaces";
+import { shade, contact } from "../../studio/arena/surfaces";
 import { Spring, Recoil } from "../../../../packages/animation/motion";
-import { noise } from "../../../../packages/renderer/world";
+import { noise } from "../../studio/arena/world";
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 // The spectral Echo's silhouette shader (mode 2, violet spectre; 0 crimson-black ink and 1 crystalline hologram are

@@ -1,7 +1,8 @@
 import type * as T from "three"
 import type {VRM} from "@pixiv/three-vrm"
 import type {LightRig} from "../core/lights"
-import type {Action, FightState} from "../runtime/fightstate"
+import type {Cast, CastRoom} from "./effects"
+import type {SoundLibrary} from "./audio"
 
 export interface Clip {
   name: string;
@@ -112,7 +113,7 @@ export interface Rig {
   width(name:string):number
   height(name:string):number
 }
-export interface PracticeFighter {
+export interface PracticeFighter<Action = string, FightState = unknown> {
   id:string
   name:string
   reset():void
@@ -164,7 +165,46 @@ interface Stand {
 export interface SceneItem {id:string,group:string,name:string,sub:string,box:[number,number,number]}
 export type SlotId = "fight"
 export type ItemSet = {fight:boolean}
+export type ArenaId = string;
+export type Ground = "light" | "dark" | "fixed";
+export interface Arena {
+  readonly id: ArenaId;
+  readonly label: string;
+  readonly key: "1" | "2" | "3";
+  /** Its own objects, in the scene and hidden while another arena is up (the old arena's are the game's). */
+  readonly root: T.Object3D;
+  /** The rig's lights it fades to on entering. */
+  readonly lights: Record<string, number>;
+  /** Light or dark ground (the grid's switch), or fixed. */
+  readonly ground: Ground;
+  enter(): void;
+  leave(): void;
+}
+
+export interface FxHost {
+  /** One of the construct's strikes: parried (gold) or dodged (red). */
+  strike(parry: boolean): void;
+}
+type Step = [at: number, run: (h: FxHost) => void];
+export interface Fx {
+  id: string;
+  name: string;
+  /** What the player does to get it. */
+  how: string;
+  steps: Step[];
+  /** Seconds it takes, when it outlasts its clip. */
+  lasts?: number;
+  /** Needs the target out: it plays round it, or only counts when it lands. */
+  target?: boolean;
+}
+
 export interface SceneTools {
+  fx: Record<string,Fx[]>
+  arenas(scene:T.Scene,objects:T.Object3D[]): {backdrops:Arena[],environment:Arena}
+  casts:readonly Cast[]
+  castRoom(id:string):Promise<CastRoom>
+  unlockAudio():void
+  sounds():Promise<SoundLibrary>
   items:SceneItem[]
   bosses:string[]
   strikes:Clip[]
@@ -172,7 +212,7 @@ export interface SceneTools {
   equipment:readonly CharacterEntry[]
   weapons:Weapon[]
   fighters:FighterEntry[]
-  avatar:{id:string,url:string}
+  avatar:{id:string,name:string,url:string,complete(name:string):boolean}
   avatarStand(scene:T.Scene,light:T.Light):Stand
   showcaseClip:string
   opponents: readonly (readonly [string,string,string])[]

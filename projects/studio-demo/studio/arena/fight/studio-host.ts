@@ -5,13 +5,13 @@ import {studio} from "../../services"
 // (projects/studio-demo/content/practice/stand-in.ts): no clips, no gauges to fill, no entrance.
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
-import type { cameraRig } from "../../../../../packages/core/camera-rig";
+import type { cameraRig } from "../camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
 import type { ItemSlot, SlotId } from "../../../content/items";
-import type { Action, FightState } from "../../../../../packages/runtime/fightstate";
+import type { Action, FightState } from "../fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
-import type { Key } from "../../../../../packages/runtime/fightstate";
+import type { Key } from "../fightstate";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
 
@@ -89,7 +89,7 @@ export function studioHost(ctx: {
               return slots.fight.loaded;
             },
           },
-          // Studio v2 G9c: load an item's slot in the page through the warm gate (projects/studio-demo/content/items.ts, packages/core/warm.ts).
+          // Studio v2 G9c: load an item's slot in the page through the warm gate (projects/studio-demo/content/items.ts, projects/studio-demo/studio/arena/warm.ts).
           async load(id: SlotId, progress?: (done: number, total: number) => void) {
             await slots[id].load(progress);
           },

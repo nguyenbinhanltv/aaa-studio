@@ -3,8 +3,8 @@
 // shake's jitter runs on. view() (fightView() below, G8) reads and writes them once a frame; the fight and the Studio's
 // host reach them through this one object, so none of them holds a copy.
 import * as T from "three";
-import { Spring, Recoil } from "../animation/motion";
-import { FLOOR, type FightState } from "../runtime/fightstate";
+import { Spring, Recoil } from "../../../../packages/animation/motion";
+import { FLOOR, type FightState } from "./fightstate";
 
 /** The live third-person view: where the camera is, what it looks at, its lens. */
 export type View = { eye: T.Vector3; look: T.Vector3; fov: number };

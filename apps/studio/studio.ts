@@ -16,7 +16,7 @@ import { SHOTS, SPIN } from "./stagekit/shots";
 import { studioNotes, type Note } from "./notes";
 import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
-import { FX, type Fx } from "./fxlist";
+import type { Fx } from "../../packages/project-api/scene";
 import { WEAPONS, weaponStand } from "./weapons";
 import { characterOf } from "./characters/registry";
 import { localStand } from "./characters/local";
@@ -58,10 +58,11 @@ import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
-import { casts } from "./vfx/casts";
+import {sceneTools as roomTools} from "../../packages/project-api/scene"
+const {casts} = roomTools()
 import { roomBrowser } from "./vfx/browser";
 import { ROOMS } from "./vfx/room-list";
-import { unlock as unlockCastAudio } from "../../packages/audio/sound";
+
 import { h } from "./ui/dom";
 import { studioShell, type PanelId } from "./ui/shell";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
@@ -80,7 +81,7 @@ import {sceneTools, type SceneItem as Item, type StudioHost, type SlotId} from "
 export type {StudioHost} from "../../packages/project-api/scene"
 type ItemId = string
 const extension = sceneTools()
-const {items: ALL, bosses: BOSSES, strikes: STRIKES, needs, covers, avatar: AVATAR, avatarStand, showcaseClip, hudOnPage} = extension
+const {fx: FX, unlockAudio: unlockCastAudio, items: ALL, bosses: BOSSES, strikes: STRIKES, needs, covers, avatar: AVATAR, avatarStand, showcaseClip, hudOnPage} = extension
 
 export function mount(host: StudioHost) {
   const root = document.documentElement;
@@ -420,7 +421,7 @@ export function mount(host: StudioHost) {
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
-    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt Tacet Construct trước mặt làm hình nộm (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
+    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt hình nộm trước mặt (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
   fxHead.append(again, target);
   if (skills) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
   fx.append(fxHead,fxList);
@@ -792,7 +793,7 @@ export function mount(host: StudioHost) {
     rest = idle ? rest + raw : 0;
     if (ran > (looped.lasts ?? 1.6) && rest > 0.6) runFx(looped);
   }
-  // What an entry may do (apps/studio/fxlist.ts FxHost): the construct's strikes are its only entries now.
+  // What an entry may do (projects/studio-demo/studio/effects/moves.ts FxHost): the construct's strikes are its only entries now.
   const fxHost = {
     strike(parry: boolean) {
       // Through the timeline, so its bar follows the strike.
@@ -1116,7 +1117,7 @@ export function mount(host: StudioHost) {
   // ---- Studio v2 G9b and G9c: the page's item set (projects/studio-demo/content/items.ts), and loading an item in the page ----------------
   // The page loaded the fight only if the item it opened on needed it (G9b). Choosing an item outside that set
   // loads what it needs in the page (G9c): behind a cover over the viewport ("Đang nạp <tên>… n%"), into the slot made at
-  // start-up, through the warm gate (packages/core/warm.ts warmObject); the item row, the timeline and the effect list wait
+  // start-up, through the warm gate (projects/studio-demo/studio/arena/warm.ts warmObject); the item row, the timeline and the effect list wait
   // until it is done. Nothing here navigates. If the load fails the item is refused as in G9b, with a message whose
   // button opens the page on it.
   /** This page can show the item now: what it needs is loaded (a local model needs nothing). */

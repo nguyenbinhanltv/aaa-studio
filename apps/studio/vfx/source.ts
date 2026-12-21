@@ -3,62 +3,9 @@
 // references. The player (player.ts) drives any of them on one frame clock.
 import type * as T from "three";
 
-/** How a source can be scrubbed. pure: the picture depends on the frame number only. resim: going back means reset
- *  and step forward again. live: the fight holds the clock, so it can only be played again from the start. */
-export type Scrub = "pure" | "resim" | "live";
-export type Outcome = "hit" | "miss" | "cancel" | "block";
-export interface SeekState {
-  outcome: Outcome;
-  /** The frame a cancel happened. */
-  cancelAt: number;
-}
-export interface Licence {
-  spdx: "MIT";
-  holder: string;
-  page: string;
-  sha256: string;
-}
-export interface Layer {
-  id: string;
-  name: string;
-  on: boolean;
-  /** What to look at when the layer is switched (the library labs' hints). */
-  hint?: string;
-  /** A layer that is simulated on: going back resets it and steps it forward again (Nguyệt Môn's GPU embers). */
-  resim?: boolean;
-}
+import type { Layer } from "../../../packages/project-api/effects"
+export type {Scrub, Outcome, SeekState, Licence, Layer, EffectSource} from "../../../packages/project-api/effects"
 
-export interface EffectSource {
-  /** "game:tacet:parry" | "clip:hiyuki:<clip>" | "spec:sample" | "lib:eclipse" | "vendor:fireball" */
-  readonly id: string;
-  readonly name: string;
-  readonly origin: "game" | "spec" | "library" | "vendor";
-  /** scene: drawn in the Studio's own scene; room: in a room's viewport. */
-  readonly stage: "scene" | "room";
-  readonly scrub: Scrub;
-  readonly fps: number;
-  readonly frames: number;
-  readonly loop: boolean;
-  /** null for live sources: the game draws them. */
-  readonly root: T.Object3D | null;
-  readonly markers: readonly { frame: number; kind: string }[];
-  readonly outcomes: readonly Outcome[];
-  /** The frame a cancel happens unless the player is given another (a library spell cancels at 72 % of its contact). */
-  readonly cancelAt?: number;
-  readonly licence?: Licence;
-  layers(): Layer[];
-  setLayer(id: string, on: boolean): void;
-  /** After warm, playing links no new shader program. */
-  warm(gl: T.WebGLRenderer, camera: T.Camera, scene: T.Scene): Promise<void>;
-  seek(frame: number, state: SeekState): void;
-  /** Sync an optional soundtrack with the continuous room clock, including pauses. */
-  transport?(seconds: number, rate: number): void;
-  /** The frame it is on, for live sources that keep their own clock. */
-  at?(): number | undefined;
-  dispose(): void;
-}
-
-/** Visibility overrides for a source's layers, applied after each seek. A layer given `on: false` starts switched off. */
 export function layerSet(list: { id: string; name: string; hint?: string; resim?: boolean; on?: boolean; nodes: () => T.Object3D[] }[]) {
   const off = new Set<string>(list.filter((l) => l.on === false).map((l) => l.id));
   return {

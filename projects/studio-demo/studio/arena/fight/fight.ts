@@ -2,7 +2,7 @@
 // a stance by name, and the screen-space helpers of a hit. The boss's four sequences that played the fight through a
 // host here went with the cutscenes on 2026-12-20 (R0).
 import * as T from "three";
-import type { FightState } from "../../../../../packages/runtime/fightstate";
+import type { FightState } from "../fightstate";
 import { SPARK, INK, type havoc } from "../../../content/vfx/havoc";
 import type { StandIn } from "../../../content/practice/stand-in";
 import { theme } from "../../../../../packages/renderer/theme";

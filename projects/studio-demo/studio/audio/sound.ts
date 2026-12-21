@@ -3,12 +3,12 @@ import {
   COMBAT_AUDIO_SLOTS,
   LEGACY_SOUND_MAP,
   type SfxSlot,
-} from '../../projects/studio-demo/content/audio/combatAudioSlots'
+} from '../../content/audio/combatAudioSlots'
 
 export { combatAudio }
 export type { SfxSlot }
 export type { AudioEngineStatus, AudioMixState } from './combatAudioEngine'
-export { ALL_COMBAT_AUDIO_SLOTS, COMBAT_AUDIO_SLOTS } from '../../projects/studio-demo/content/audio/combatAudioSlots'
+export { ALL_COMBAT_AUDIO_SLOTS, COMBAT_AUDIO_SLOTS } from '../../content/audio/combatAudioSlots'
 
 export let muted = combatAudio.isMuted
 

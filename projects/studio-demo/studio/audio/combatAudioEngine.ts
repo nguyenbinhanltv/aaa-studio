@@ -7,9 +7,9 @@ import {
   COMBAT_AUDIO_SLOTS,
   type AudioSlotSpec,
   type SfxSlot,
-} from '../../projects/studio-demo/content/audio/combatAudioSlots'
-import { STEPS, synthJobs, type SynthMsg } from '../../projects/studio-demo/content/audio/sfxSynth'
-import type { Pcm } from './dsp'
+} from '../../content/audio/combatAudioSlots'
+import { STEPS, synthJobs, type SynthMsg } from '../../content/audio/sfxSynth'
+import type { Pcm } from '../../../../packages/audio/dsp'
 
 
 const MASTER_HEADROOM = 0.42

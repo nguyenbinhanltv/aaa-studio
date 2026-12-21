@@ -1,14 +1,14 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { combatAudio, context } from "../../../../packages/audio/sound";
-import type { LabHost } from "../labhost";
-import type { EffectSource } from "../source";
-import type { casts } from "../casts";
-import * as eclipse from "../../../../projects/studio-demo/content/effects/eclipse-three/effect.mjs";
-import fragmentShader from "../../../../projects/studio-demo/content/effects/eclipse-three/volume.glsl?raw";
-import * as solar from "../../../../projects/studio-demo/content/effects/eclipse-three/audio.mjs";
-import * as twin from "../../../../projects/studio-demo/content/effects/twin-casts/casts.mjs";
-import * as stereo from "../../../../projects/studio-demo/content/effects/twin-casts/sound.mjs";
+import { combatAudio, context } from "../audio/sound";
+import type { CastRoom } from "../../../../packages/project-api/effects";
+import type { EffectSource } from "../../../../packages/project-api/effects";
+import type { casts } from "./casts";
+import * as eclipse from "../../content/effects/eclipse-three/effect.mjs";
+import fragmentShader from "../../content/effects/eclipse-three/volume.glsl?raw";
+import * as solar from "../../content/effects/eclipse-three/audio.mjs";
+import * as twin from "../../content/effects/twin-casts/casts.mjs";
+import * as stereo from "../../content/effects/twin-casts/sound.mjs";
 
 // Follow Studio's continuous time. Restart only after a seek, speed change, loop or clock drift.
 function soundtrack(index: number) {
@@ -46,7 +46,7 @@ function soundtrack(index: number) {
   };
 }
 
-export function castRoom({ id, title, duration }: typeof casts[number]): LabHost {
+export function castRoom({ id, title, duration }: typeof casts[number]): CastRoom {
   let source: EffectSource;
   let cleanup = () => {};
   let state: () => unknown = () => null;

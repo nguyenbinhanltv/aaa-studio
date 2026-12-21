@@ -1,6 +1,6 @@
 import * as T from "three";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
-import { combatAudio } from "../../../../../packages/audio/combatAudioEngine";
+import { combatAudio } from "../../../studio/audio/combatAudioEngine";
 import { sceneLens } from "../../../../../packages/core/sceneLens";
 import { h } from "../../../../../packages/project-api/elements";
 import {studio} from "../../../studio/services";

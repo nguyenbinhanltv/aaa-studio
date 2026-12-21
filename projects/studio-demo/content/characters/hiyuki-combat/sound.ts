@@ -1,5 +1,5 @@
 import type * as T from "three";
-import { combatAudio, type AudioVoiceHandle } from "../../../../../packages/audio/combatAudioEngine";
+import { combatAudio, type AudioVoiceHandle } from "../../../studio/audio/combatAudioEngine";
 import type { katanaSfx } from "../hiyuki-katana/sfx";
 import { battleVoice } from "./voice";
 import type { Step } from "./score";

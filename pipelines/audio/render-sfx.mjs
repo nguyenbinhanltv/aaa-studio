@@ -19,7 +19,7 @@ const bundle = join(out, '_synth.mjs')
 await build({
   stdin: {
     contents:
-      "export { mixFoley, unpack } from './packages/audio/recordings.ts'\nexport * from './projects/studio-demo/content/audio/sfxSynth.ts'\nexport { COMBAT_AUDIO_SLOTS } from './projects/studio-demo/content/audio/combatAudioSlots.ts'\n",
+      "export { mixFoley, unpack } from './projects/studio-demo/studio/audio/recordings.ts'\nexport * from './projects/studio-demo/content/audio/sfxSynth.ts'\nexport { COMBAT_AUDIO_SLOTS } from './projects/studio-demo/content/audio/combatAudioSlots.ts'\n",
     resolveDir: process.cwd(),
     loader: 'ts',
   },

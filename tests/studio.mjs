@@ -21,7 +21,7 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = {}
 
-// What each VFX entry must put on the stage: a clip of the boss. A new entry in apps/studio/fxlist.ts has to be added
+// What each VFX entry must put on the stage: a clip of the boss. A new entry in projects/studio-demo/studio/effects/moves.ts has to be added
 // here. Since 2026-12-21 the construct's two strikes are the only entries: Qingxiao's went with her, and the stand-in
 // fighter (projects/studio-demo/content/practice/stand-in.ts) has no moves and no item.
 const FX = {

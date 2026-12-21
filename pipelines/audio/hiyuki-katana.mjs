@@ -11,7 +11,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { CUES } = await server.ssrLoadModule('/projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts')
   const { render, loudest, SR } = await server.ssrLoadModule('/packages/audio/dsp.ts')
-  const { mixFoley, unpack } = await server.ssrLoadModule('/packages/audio/recordings.ts')
+  const { mixFoley, unpack } = await server.ssrLoadModule('/projects/studio-demo/studio/audio/recordings.ts')
   const bank = unpack(Uint8Array.from(readFileSync('projects/studio-demo/content/audio/foley-bank.wav')).buffer)
   const length = Math.ceil(10.2 * SR)
   const mix = [new Float32Array(length), new Float32Array(length)]

@@ -1,5 +1,6 @@
 // Small, eager index. The renderer and room implementations stay behind import().
-import { casts } from "./casts";
+import {sceneTools as roomTools} from "../../../packages/project-api/scene"
+const {casts} = roomTools()
 
 export interface RoomInfo {
   id: string;

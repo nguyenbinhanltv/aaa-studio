@@ -3,8 +3,8 @@
 // GPU, so nothing a move shows later is new to the mixer, the compositor or the GPU. settleFrames() and gpuFence() are its two waits, on their own for the
 // loading of one item inside the page (plan G9c).
 import type * as T from "three";
-import type { actors } from "../../projects/studio-demo/content/practice/actors";
-import { lightRig } from "./lights";
+import type { actors } from "../../content/practice/actors";
+import { lightRig } from "../../../../packages/core/lights";
 
 const { sin, cos, PI } = Math;
 type Cast = Awaited<ReturnType<typeof actors>>;

@@ -32,11 +32,11 @@ const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 // qa.ts) and the loop and commit. The anchors follow the file as G7 left it (1 353 lines, 2026-12-19; the table of the
 // file as G6 left it, 1 884 lines, is in git at cf4f99c): a section whose first statement has moved out no longer
 // appears, and its rows fall to the section above. Sections 5 and the old 17 went whole in G7 (fight/flags.ts,
-// packages/core/warm.ts); what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made.
+// projects/studio-demo/studio/arena/warm.ts); what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made.
 const SECTIONS = [
   [/^import /, 0, 'Imports and module constants', 'imports, `staged`, `V`, `clamp`, `turn`, `ARENA`, `FLOOR`', 'split among the new modules · G8'],
   [/^const query = new URLSearchParams/, 1, 'Page flags and stage load', '`query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()`', 'projects/studio-demo/studio/scene.ts · G8.7'],
-  [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `packages/runtime/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
+  [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `projects/studio-demo/studio/arena/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
   [/^const stopFor/, 2],
   [/^const director = cutsceneDirector/, 3, 'Cutscene director, scratch vectors', '`director`, `cut`, `keyLight`, `pos`, `target`, 12 scratch vectors', 'fight/fight.ts · G8.4'],
   [/^const pos = hero\.position/, 3],
@@ -51,7 +51,7 @@ const SECTIONS = [
   [/^function distance\(/, 12, 'Fight helpers and combat wiring', '`distance()`, `aim()`, `begin()`, `close()`, `screen()`, `combat()`, `spray()`, `across()`, `press()`, `flush()`, `bind()`, `nextAttack()`', 'fight/runtime.ts · G8.6'],
   [/^function fire\(/, 13, "The removed hero's moves", '`fire()`, `recallTick()`, `damage`, `jump()`, `summon()`, `skills()`, `step()`', 'fight module of the removed hero · G8.5'],
   [/^const uncaptured/, 14, 'Keys and pointer', '`uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()`', 'fight/input.ts · G8.3'],
-  [/^let arm = 4\.25/, 15, 'Camera view()', '`arm`, HUD flags, `clock`, `tall`, `view()`', 'packages/core/camera-rig.ts · G8.4'],
+  [/^let arm = 4\.25/, 15, 'Camera view()', '`arm`, HUD flags, `clock`, `tall`, `view()`', 'projects/studio-demo/studio/arena/camera-rig.ts · G8.4'],
   [/^const rate = /, 16, 'Loop and tick', '`rate`, `last`, frame counters, `loop()`, `tick()`', 'fight/runtime.ts · G8.6'],
   [/^const \{ fill, opponent, mount: mountStudio \}/, 17, 'Studio host and warm-up: the calls', '`studioHost()` (`fill`, `opponent`, `mountStudio`), `warmUp()` (`studioLights`), the clock\'s first reading, the loading screen\'s removal', 'projects/studio-demo/studio/scene.ts · G8.7'],
   [/^if \(new URLSearchParams\(location\.search\)\.has\("qa"\)\)/, 18, 'QA hooks: the calls', '`exposeQa()` on `?qa` (and the return that ends the bare fight\'s start), `exposeTeamQa()` on `?teamQA`', 'projects/studio-demo/studio/scene.ts · G8.7'],
@@ -66,9 +66,9 @@ const DEST = {
   preview: 'fight/fight.ts · G8.4', cutscene: 'fight/fight.ts · G8.4', showRoster: 'hud/hud.ts · G8.2', squad: 'hud/hud.ts · G8.2',
   pos: 'fight/runtime.ts · G8.6', right: 'fight/runtime.ts · G8.6',
   telegraph: 'fight/runtime.ts · G8.6', warnLight: 'fight/runtime.ts · G8.6', recovery: 'fight/runtime.ts · G8.6',
-  arm: 'packages/core/camera-rig.ts · G8.4',
+  arm: 'projects/studio-demo/studio/arena/camera-rig.ts · G8.4',
   rate: 'fight/runtime.ts · G8.6', fire: 'fight module of the removed hero · G8.5', skills: 'fight/runtime.ts · G8.6', ability: 'fight/runtime.ts · G8.6',
-  focus: 'packages/core/camera-rig.ts · G8.4', gameView: 'packages/core/camera-rig.ts · G8.4',
+  focus: 'projects/studio-demo/studio/arena/camera-rig.ts · G8.4', gameView: 'projects/studio-demo/studio/arena/camera-rig.ts · G8.4',
   uncaptured: 'fight/input.ts · G8.3', look: 'fight/input.ts · G8.3', hit: 'fight/runtime.ts · G8.6',
 }
 // The same for statements that declare no name, by their code.

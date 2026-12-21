@@ -9,11 +9,11 @@
 import * as T from "three";
 import type { actors } from "../../../content/practice/actors";
 import { combat } from "../../../content/practice/combat";
-import type { cameraRig } from "../../../../../packages/core/camera-rig";
-import { type FightState, type Action, BUFFER } from "../../../../../packages/runtime/fightstate";
-import type { effects } from "../../../../../packages/vfx/fx";
+import type { cameraRig } from "../camera-rig";
+import { type FightState, type Action, BUFFER } from "../fightstate";
+import type { effects } from "../../effects/fx";
 import type { havoc } from "../../../content/vfx/havoc";
-import type { impactKit } from "../../../../../packages/vfx/impact";
+import type { impactKit } from "../../effects/impact";
 import { frequencyRing } from "../../../content/practice/parry";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { skills } from "../../../content/practice/skills";

@@ -112,7 +112,7 @@ export function hud() {
 
 /**
  * The HUD's part of the camera's frame, out of view() (src/main.ts): `#hud.defeated` while the target is down.
- * fightView() (packages/core/camera-rig.ts) calls it once a frame. The letterbox and the HUD's fade under a sequence went
+ * fightView() (projects/studio-demo/studio/arena/camera-rig.ts) calls it once a frame. The letterbox and the HUD's fade under a sequence went
  * with the boss cutscenes on 2026-12-20 (R0).
  */
 export function hudChrome(S: { readonly life: number }) {

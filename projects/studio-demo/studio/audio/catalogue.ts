@@ -5,32 +5,14 @@
 // Nothing is written anywhere: a sound is rendered into memory when it is heard or measured. Rin's slots (category
 // "rin") are skipped by their category, so their removal (round R0) needs no change here; a slot added later is listed
 // under its own id until it gets a name.
-import { COMBAT_AUDIO_SLOTS, SLOT_NAMES, type SfxSlot } from "../../../projects/studio-demo/content/audio/combatAudioSlots";
-import { EXTRAS, synthExtra, synthSfx, type ExtraSound } from "../../../projects/studio-demo/content/audio/sfxSynth";
-import { mixFoley, type Bank } from "../../../packages/audio/recordings";
-import { render, SR, type Pcm } from "../../../packages/audio/dsp";
-import regions from "../../../projects/studio-demo/content/audio/foley-index.json";
-import { CUES } from "../../../projects/studio-demo/content/characters/hiyuki-katana/sfx-cues";
+import { COMBAT_AUDIO_SLOTS, SLOT_NAMES, type SfxSlot } from "../../content/audio/combatAudioSlots";
+import { EXTRAS, synthExtra, synthSfx, type ExtraSound } from "../../content/audio/sfxSynth";
+import { mixFoley, type Bank } from "./recordings";
+import { render, SR, type Pcm } from "../../../../packages/audio/dsp";
+import regions from "../../content/audio/foley-index.json";
+import { CUES } from "../../content/characters/hiyuki-katana/sfx-cues";
 
-export type Source = "slot" | "extra" | "foley" | "cue";
-
-/** A read-only parameter of a sound, as its code sets it. */
-export type Param = [label: string, value: string];
-
-export interface Sound {
-  /** "slot:<id>", "extra:<name>", "foley:<region>", "cue:<id>". */
-  id: string;
-  /** The name the code knows it by. */
-  key: string;
-  source: Source;
-  /** Its group within the source: a slot's category, a Foley family. */
-  group: string;
-  label: string;
-  /** Takes of it the engine bakes (a slot's variants); 1 for the rest. */
-  variants: number;
-  params: Param[];
-}
-
+import type {Source, Sound, Param} from "../../../../packages/project-api/audio"
 export const SOURCES: Record<Source, string> = {
   slot: "Khe âm tổng hợp",
   extra: "Âm phụ tổng hợp",
@@ -165,7 +147,7 @@ export function renderSound(s: Sound, bank: Bank, variant = 0): Pcm {
   return { l, r: l.slice(), sr: SR };
 }
 
-/** The regions of the Foley bank a sound mixes in, found by letting packages/audio/recordings.ts mix it over a bank that
+/** The regions of the Foley bank a sound mixes in, found by letting projects/studio-demo/studio/audio/recordings.ts mix it over a bank that
  *  notes what is read (a short silent take is enough: the regions depend on the sound's name and variant only). */
 export function foleyOf(key: string, variant = 0): string[] {
   const names = Object.keys(index);

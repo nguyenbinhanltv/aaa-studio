@@ -1,8 +1,10 @@
+import {sceneTools} from "../../../packages/project-api/scene"
 // The library's rooms (docs/studio/guide.md), from the `tabs` table of the skill's offline studio-build.mjs,
 // and the loader of each room that runs in the Studio. Loaded with import() when a room is first asked for, so the
 // Studio carries none of this, nor packages/vfx/library/, until then.
 import type { LabHost } from "./labhost";
-import { casts } from "./casts";
+import {sceneTools as roomTools} from "../../../packages/project-api/scene"
+const {casts} = roomTools()
 import { ROOMS } from "./room-list";
 export { ROOMS };
 
@@ -10,8 +12,8 @@ export { ROOMS };
 export async function room(id: string): Promise<() => LabHost> {
   const cast = casts.find(c => c.id === id);
   if (cast) {
-    const { castRoom } = await import("./rooms/cast");
-    return () => castRoom(cast);
+    const loaded = await sceneTools().castRoom(id);
+    return () => loaded;
   }
   switch (id) {
     case "huyet-hoa":
