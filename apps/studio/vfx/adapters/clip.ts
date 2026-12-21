@@ -1,5 +1,5 @@
-// Effects that run on a clip's own time (Qingxiao's R with packages/vfx/tsvk/heaven.ts and packages/animation/sword-rig.ts):
-// playing the clip and moving it to frame / fps draws that frame. Pure by design; the replay check shows where not.
+// Effects that run on a clip's own time (HIYUKI's katana clips, a fighter's clip with its effect cues): playing the clip
+// and moving it to frame / fps draws that frame. Pure by design; the replay check shows where not.
 import type { Clip } from "../../timeline";
 import type { EffectSource } from "../source";
 

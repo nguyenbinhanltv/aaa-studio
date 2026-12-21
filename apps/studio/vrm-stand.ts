@@ -1,19 +1,12 @@
-// Shared VRM stage for the demo. Only Tuyết Ly uses the VRMA sequences below.
-// Tuyết Ly (雪璃) on her own spot in the Studio: an original VRM 1.0 character modelled, rigged and animated in Blender
-// (work/xueli/v01, not in git). public/assets/xueli/xueli.vrm (30 MB, not in git: see docs/production/assets.md) carries her
-// MToon materials, springs, expressions and her katana, rigid on the weapon_R bone, so no props are added here.
-// Her eight clips are VRMA files played through three-vrm-animation. The file and the motions open through the Studio's
-// one VRM module (apps/studio/characters/vrm.ts); the same stand shows Tạ Hồi Yến and, since round A8 of
-// docs/planning/charakuru.md, every character finished in Xưởng nhân vật (apps/studio/characters/project.ts), whose
-// file can be swapped for another of its versions.
-// Like HIYUKI she is not a fighter and no game code knows her: she stands away from the fighters on a floor disc of her
-// own, only one of the two shown at a time, and loads the first time she is chosen.
-// Time is kept here, not by the mixer, so the three-cut chain plays its clips back to back from one clock.
-// The walk and run loops are made in place: the game moves her root at their speed (work/xueli/v01/16/*-gait.json),
-// so with "Tại chỗ" off the Studio does the same, and her planted feet then stay put on the floor.
-// HIYUKI's Combat moves are carried over to her (work/xueli/v01/16/combat/retarget.py) at 60 Hz, with the same frame
-// numbers, so the kit's hit frames and cancel windows (projects/studio-demo/content/effects/hiyuki-combat/kit.mjs) hold for her too. Its sequences cut
-// each move at the frame the next one may start and ease over 6 frames, as the Combat viewer does.
+// A VRM character on a spot of its own in the Studio, on a floor disc away from the fighters, only one stand shown at a
+// time, loaded the first time it is chosen. Two kinds use it:
+// - Tạ Hồi Yến, the project's pinned model: her takes come from
+//   projects/studio-demo/content/characters/ta-hoi-yen-motion.ts and play on the Xuyên Vũ katana; the Phòng tập borrows
+//   this rig for her fighter (enterFight). `?equip=xuyen-vu` fits the katana to her right hand on this instance only.
+// - Since round A8 of docs/planning/charakuru.md, every character finished in Xưởng nhân vật
+//   (apps/studio/characters/project.ts), whose file can be swapped for another of its versions, playing VRMA rows.
+// The file and the motions open through the Studio's one VRM module (apps/studio/characters/vrm.ts). Time is kept here,
+// not by the mixer, so a row that chains several motion files plays them back to back from one clock.
 import * as T from "three";
 import { pinnedModel } from "./project/session";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
@@ -23,10 +16,6 @@ import type { YenFighter, yenFighter } from "../../projects/studio-demo/content/
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
 import type { Clip } from "./timeline";
-import { kit, sequences, score } from "../../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs";
-
-export const XUELI = { id: "xueli", name: "Tuyết Ly", sub: "VRM · Katana", url: "/assets/xueli/xueli.vrm" } as const;
-const DIR = "/assets/xueli/";
 
 /** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
 export interface VrmRow {
@@ -43,59 +32,7 @@ export interface VrmRow {
   marks?: Pick<Clip, "hits" | "swings" | "cancel" | "phases">;
 }
 type Row = VrmRow;
-const row = (name: string, label: string, loop: boolean, files: string[], speed?: number): Row => ({ name, label, loop, files, speed });
-const COMBAT = "Tuyết Ly · Combat (theo HIYUKI)";
-/** Tuốt kiếm and Tra kiếm need the katana to leave her hand; her katana is rigid on weapon_R, so they are left out. */
-const SHEATH = new Set(["IN", "OUT"]);
 const BLEND = 0.1;
-/** The list in its order. */
-const LIST: Row[] = [
-  row("idle", "Đứng chờ", true, ["xueli_idle"]),
-  row("walk", "Đi bộ (1 m/s)", true, ["xueli_walk"], 1),
-  row("run", "Chạy (3 m/s)", true, ["xueli_run"], 3),
-  row("draw_guard", "Vào thế", false, ["xueli_draw_guard"]),
-  row("guard", "Thế thủ", true, ["xueli_guard"]),
-  row("atk1", "Đòn 1 · chém chéo", false, ["xueli_atk1"]),
-  row("atk2", "Đòn 2 · chém ngang", false, ["xueli_atk2"]),
-  row("atk3", "Đòn 3 · chém vòng", false, ["xueli_atk3"]),
-  row("combo", "Chuỗi 3 đòn", false, ["xueli_atk1", "xueli_atk2", "xueli_atk3"]),
-  ...sequences.map(([title, ids], i): Row => {
-    const steps = score(ids.split(" ").filter((id) => !SHEATH.has(id)).join(" "));
-    const end = steps[steps.length - 1];
-    return {
-      name: "hyk_seq" + i,
-      label: title + (ids.includes("IN") ? " (không tuốt, tra kiếm)" : ""),
-      loop: false,
-      files: steps.map((m) => "xueli_hyk_" + m.id),
-      cuts: steps.map((m) => m.end / 60),
-      group: COMBAT,
-      fps: 60,
-      marks: {
-        hits: steps.filter((m) => m.hit !== null && m.hit <= m.end).map((m) => (m.start + m.hit!) / 60),
-        phases: steps.map((m) => [m.start / 60, m.id + " · " + m.label] as [number, string]),
-        cancel: (end.start + end.end) / 60,
-      },
-    };
-  }),
-  ...Object.values(kit)
-    .filter((m) => !SHEATH.has(m.id))
-    .map((m): Row => {
-      const at = Object.values(m.next).concat(m.dodge ?? []);
-      return {
-        name: "hyk_" + m.id,
-        label: m.id + " · " + m.label,
-        loop: m.id === "G",
-        files: ["xueli_hyk_" + m.id],
-        group: COMBAT,
-        fps: 60,
-        marks: {
-          hits: m.hit === null ? undefined : [m.hit / 60],
-          swings: m.trail ? [[m.trail[0] / 60, m.trail[1] / 60]] : undefined,
-          cancel: at.length ? Math.min(...at) / 60 : undefined,
-        },
-      };
-    }),
-];
 /** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. */
 const CYCLES = { walk: 3, run: 2 } as Record<string, number>;
 
@@ -134,16 +71,14 @@ export interface VrmCharacter {
 }
 /** `?equip=xuyen-vu`: Tạ Hồi Yến stands in the Xuyên Vũ fitting pose, with the sword in her right hand, on a wider shot. */
 const fittingXuyenVu = () => new URLSearchParams(location.search).get("equip") === "xuyen-vu";
-/** Tuyết Ly and Tạ Hồi Yến as VRM characters. */
-function known(character: typeof XUELI | typeof TA_HOI_YEN): VrmCharacter {
-  if (character.id === XUELI.id)
-    return { id: XUELI.id, name: XUELI.name, source: () => XUELI.url, rows: LIST, motion: (f) => DIR + f + ".vrma", size: { tall: 1.66, wide: 1.2 }, first: "idle" };
+/** Tạ Hồi Yến as a VRM character. */
+function known(): VrmCharacter {
   // Her pinned model's bytes; her sword clips are code (ta-hoi-yen-motion), loaded with her.
   return { id: TA_HOI_YEN.id, name: TA_HOI_YEN.name, source: () => pinnedModel(TA_HOI_YEN), rows: [], motion: (f) => f, size: { tall: 1.607, wide: fittingXuyenVu() ? 1.82 : 1.45 } };
 }
 
-export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeof TA_HOI_YEN | VrmCharacter) {
-  const character = "source" in who ? who : known(who);
+export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | VrmCharacter) {
+  const character = "source" in who ? who : known();
   const rows = character.rows;
   const at = new T.Vector3(0, 0, -70);
   const holder = new T.Group();
@@ -190,8 +125,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     return out.setY(0);
   }
 
-  // MToon adds up every light, and the Studio's (sun, sky, fill and the stand key, about 7.6 in all, then ACES) burn her
-  // white. Half her lit and shade colours bring back the look of the lavender shading she was approved with.
+  // MToon adds up every light, and the Studio's (sun, sky, fill and the stand key, about 7.6 in all, then ACES) burn it
+  // white. Half the lit and shade colours bring back the look of the approved shading.
   const dimmed = new Set<T.Material>();
   function dim(m: T.Material) {
     const mt = m as T.Material & { color?: T.Color; shadeColorFactor?: T.Color };
@@ -403,7 +338,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
       floor.scale.y = (travel + 2.4) / 2.4;
       floor.position.z = travel / 2;
     }
-    size.wide = name.startsWith("hyk") ? 2.8 : name === "combo" || name.startsWith("atk") ? 2.2 : e.speed ? 1.6 : 1.2;
+    size.wide = e.speed ? 1.6 : character.size.wide;
     if (yen) size.wide = name === "idle" ? 1.95 : name === "run" ? 2.85 : 3.3;
     pose(0);
     if (!yen) vrm?.springBoneManager?.reset();
@@ -508,8 +443,6 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,
     top(): number {
       if (yen && playing) return playing === "combo" || playing === "atk3" ? 2.8 : playing.startsWith("atk") ? 2.45 : 1.72;
-      if (playing.startsWith("hyk")) return 2.6;
-      if (playing === "combo" || playing.startsWith("atk") || playing === "draw_guard") return 2.3;
       return size.tall + 0.06;
     },
     head(): number {

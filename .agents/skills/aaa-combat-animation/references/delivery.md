@@ -11,7 +11,7 @@ Use the [22-step workflow](workflow.md) at every stage, substep and individual c
 
 Check foot slide against the planted interval and secondary discontinuities at 60 fps. Starting diagnostics are 2 mm of foot slip and 50 mm of unintentional secondary jumps. Compare corresponding deformed GLB positions with Blender at matched frames, starting with a 0.01 mm tolerance. Report actual scale, frame, pose, camera, missing checks, playback method and user decision. Preserve source-specific limits.
 
-- **Export rig** — Follow the target rig contract. An earlier character used a 94-bone limit. Xiao's new rig permits twist bones and has no fixed bone count.
+- **Export rig** — Follow the target rig contract. An earlier character used a 94-bone limit; Xiao's last rig (removed 2026-12-21) permitted twist bones and had no fixed bone count.
 - **Skinning** — Up to four influences per vertex, normalized to a total weight of 1
 - **Facial morphs** — Preserve the approved set and names. For new work budget by required expressions, visemes and independent controls.
 

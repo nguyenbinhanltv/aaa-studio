@@ -8,7 +8,7 @@ const secs = +(process.argv[3] || 10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-  await page.goto(demoURL(url + '?practice&teamQA'), { timeout: 180000 })
+  await page.goto(demoURL(url + '?practice'), { timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 180000 })
   await page.waitForTimeout(2000)
   const cdp = await page.context().newCDPSession(page)

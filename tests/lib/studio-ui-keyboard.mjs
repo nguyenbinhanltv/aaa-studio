@@ -1,9 +1,10 @@
 // Studio v3, round F2 (v2's L8): the `keyboard` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> keyboard).
 // The main tasks with the keyboard only, at 1366x768: no mouse event reaches the page (counted), every step is a key
 // press or typed text, and the page is only read in between:
-//   choose Qingxiao (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play Stringblade_2 (Alt+3,
-//   Ctrl+K "clip stringblade_2"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
-//   Hiệu năng (Ctrl+K "workspace tab hieu nang"), run and stop "Đo tất cả" (Ctrl+K "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
+//   choose HIYUKI (Alt+1, F6 to the browser, the tree's search or typeahead, Enter), play Hiyuki_Loi_Giang (Alt+3,
+//   Ctrl+K "clip hiyuki_loi_giang"), go to a frame (Esc, Space, →), write and save a note (N, text, Ctrl+Enter), open
+//   Hiệu năng (Ctrl+K "workspace tab hieu nang"), run and stop "Đo tất cả" on the construct, the item with moves since 2026-12-21 (Ctrl+K "chon muc tacet", Ctrl+K
+//   "do tat ca tung chieu", then Ctrl+K "dung viec"), type a
 //   uniform's value (Alt+4, Ctrl+K "workspace tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
 //   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
 // Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
@@ -57,34 +58,37 @@ export async function keyboard({ open, outDir, errors }) {
     }
     throw new Error('F6 did not reach ' + ui)
   }
-  // Start on another item, so choosing Qingxiao changes something.
-  await ev(() => window.__studio.choose('suhsin'))
-  await page.waitForFunction(() => window.__studio.state().item === 'suhsin', null, { timeout: 30000 })
+  // Start on another item, so choosing HIYUKI changes something.
+  await ev(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
   await wait(500)
 
-  // 1. Qingxiao, in the Nhân vật tree.
+  // 1. HIYUKI, in the Nhân vật tree.
   let at = keys
   await press('Alt+1')
   await wait(300)
   await toRegion('browser')
   if ((await active()).tag === 'INPUT') {
-    await type('qingxiao')
+    await type('hiyuki')
     await press('Enter')
   } else {
-    await type('qi')
+    await type('hi')
     await press('Enter')
   }
-  await page.waitForFunction(() => window.__studio.state().item === 'qing', null, { timeout: 30000 })
+  await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 })
+  // Her clips come once her model is in.
+  await page.waitForFunction(() => window.__studio.tl.list().some((c) => c.name === 'Hiyuki_Loi_Giang'), null, { timeout: 30000 })
   await wait(600)
-  step('chọn Qingxiao', at)
+  step('chọn HIYUKI', at)
 
-  // 2. Stringblade_2 in Hoạt ảnh.
+  // 2. Hiyuki_Loi_Giang in Hoạt ảnh.
   at = keys
   await press('Alt+3')
   await wait(300)
-  report.clipRow = await palette('clip stringblade_2')
-  await page.waitForFunction(() => window.__studio.tl.clip === 'Stringblade_2', null, { timeout: 10000 })
-  step('phát Stringblade_2', at)
+  report.clipRow = await palette('clip hiyuki_loi_giang')
+  assert(/Hiyuki_Loi_Giang/.test(report.clipRow ?? ''), 'Ctrl+K "clip hiyuki_loi_giang": ' + JSON.stringify(report.rows['clip hiyuki_loi_giang']))
+  await page.waitForFunction(() => window.__studio.tl.clip === 'Hiyuki_Loi_Giang', null, { timeout: 10000 })
+  step('phát Hiyuki_Loi_Giang', at)
 
   // 3. One frame: the stage has the focus after Esc, Space stops, → steps.
   at = keys
@@ -121,6 +125,9 @@ export async function keyboard({ open, outDir, errors }) {
   at = keys
   // "tung chieu": the palette filters without ranking, so "do tat ca" alone first lists Chuyển động's "Quét tất cả"
   // (its title says "Đo lần lượt") and Đo chiêu (whose title has "tắt" and "cả").
+  report.itemRow = await palette('chon muc tacet')
+  await page.waitForFunction(() => window.__studio.state().item === 'tacet', null, { timeout: 30000 })
+  await wait(400)
   report.measureRow = await palette('do tat ca tung chieu')
   await page.waitForFunction(() => window.__studio.tasks.list().length > 0, null, { timeout: 10000 })
   report.task = await ev(() => window.__studio.tasks.list()[0].label)
@@ -180,10 +187,10 @@ export async function keyboard({ open, outDir, errors }) {
   report.singleOff = await ev(() => ({ saved: JSON.parse(localStorage.getItem('vesper_studio_keys_v1') || '{}').single, checked: document.querySelector('[data-cmd="keys.single"]').getAttribute('aria-checked') }))
   await press('Escape')
   await page.waitForSelector('.st-guide', { state: 'hidden' })
-  // A stopped clip on the bar: R would start it again from its first frame.
-  await palette('clip stringblade_2')
+  // A stopped clip on the bar: R would start it again from its first frame. (The construct's strike lasts 1.25 s.)
+  await palette('clip strike_dodge')
   await press('Escape')
-  await wait(500)
+  await wait(200)
   await press('Space')
   await wait(300)
   const r0 = await ev(() => window.__studio.now().t)

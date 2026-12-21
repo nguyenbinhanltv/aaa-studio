@@ -34,7 +34,7 @@ export interface Clip {
   phases?: [at: number, label: string][];
   /** The clip's own frame rate, 30 when left out (Studio v2 V1 adds the field; L5 fills it). */
   fps?: number;
-  /** Where the clip says a foot is planted (Qingxiao's QClipMeta.footLocks, projects/studio-demo/content/vfx/stringblade.ts): foot (0 left, 1 right),
+  /** Where the clip says a foot is planted (a clip's own footLocks meta): foot (0 left, 1 right),
    *  from and to in seconds. Studio v2 A3 draws them on the "Khóa khai báo" lane beside the measured ones. */
   footLocks?: [foot: 0 | 1, from: number, to: number][];
   /** Optional per-take controls. Interactive takes can change length and markers while running. */

@@ -1,9 +1,9 @@
 // Studio v2 A4: the layers of a game move (docs/studio/guide.md), behind layers() and setLayer() of its
 // effect source (adapters/game.ts):
-//   blade       the meshes painted by BladeStyleConfig (packages/vfx/blade-style.ts); its ink, qi and erosion read and written,
-//               and its uProgress read
-//   sword-rig   Qingxiao's sword rig (packages/animation/sword-rig.ts, "Sword_Rig_v2"): its root and its wake; style.uProgress held
-//               through the Shader tab's hold() (apps/studio/shaderlab.ts)
+//   blade       the meshes painted by a blade style (uniforms uInk, uQi, uErosion, uProgress); its ink, qi and erosion
+//               read and written, its uProgress read and held through the Shader tab's hold() (apps/studio/shaderlab.ts).
+//               The old fighter's swords were the only ones; since 2026-12-21 (the stand-in fighter) none is in the scene.
+//               Her sword rig's own layer ("sword-rig") went with her.
 //   trail       the blade ribbon of effects() (packages/vfx/fx.ts)
 //   shockwave   the rings and domes in SHOCK below, by name
 //   shake       the camera shake's gain (studioCtl.shake, A5's field)
@@ -45,12 +45,11 @@ export interface BladeValues {
 
 const BASE: { id: string; name: string; hint: string }[] = [
   { id: "blade", name: "Kiếm", hint: "Thân kiếm vẽ bằng BladeStyleConfig: ink, qi, erosion" },
-  { id: "sword-rig", name: "Rig kiếm", hint: "Rig kiếm của Thanh Tiêu (Sword_Rig_v2) và vệt sau mũi kiếm; giữ uProgress ở thẻ Kỹ năng" },
   { id: "trail", name: "Vệt", hint: "Dải vệt lưỡi kiếm của effects() (packages/vfx/fx.ts)" },
   { id: "shockwave", name: "Sóng xung kích", hint: "Vòng và vòm của packages/vfx/fx.ts, projects/studio-demo/content/vfx/havoc.ts, packages/vfx/impact.ts theo bảng tên" },
   { id: "shake", name: "Rung camera", hint: "Hệ số rung camera khi trúng đòn (0 đến 1)" },
 ];
-const HIDES = ["blade", "sword-rig", "trail", "shockwave"];
+const HIDES = ["blade", "trail", "shockwave"];
 
 export function skillLayers(host: LayerHost) {
   const off = new Set<string>();
@@ -67,14 +66,12 @@ export function skillLayers(host: LayerHost) {
     children = -1;
   const seen = new Set<string>();
   function scan() {
-    const c: Record<string, T.Object3D[]> = { blade: [], "sword-rig": [], trail: [], shockwave: [] };
+    const c: Record<string, T.Object3D[]> = { blade: [], trail: [], shockwave: [] };
     const objects = new Set(SHOCK.filter((s) => s.kind === "object").map((s) => s.name));
     pool = [];
     style = null;
-    const wakes: T.Mesh[] = [];
     host.scene.traverse((o) => {
-      if (o.name === "sword_rig_root") c["sword-rig"].push(o);
-      else if (o.name === "fx_trail") c.trail.push(o);
+      if (o.name === "fx_trail") c.trail.push(o);
       else if (objects.has(o.name)) {
         c.shockwave.push(o);
         seen.add(o.name);
@@ -84,11 +81,8 @@ export function skillLayers(host: LayerHost) {
       if (u.uInk && u.uQi && u.uErosion) {
         c.blade.push(o);
         style ??= u;
-      } else if (u.uProgress && Object.keys(u).length === 1) wakes.push(o as T.Mesh);
+      }
     });
-    // The rig's wake shares the blade's uProgress and has nothing else.
-    const s = style as Uniforms | null;
-    if (s) c["sword-rig"].push(...wakes.filter((w) => (w.material as T.ShaderMaterial).uniforms.uProgress === s.uProgress));
     cache = c;
     scannedAt = renders;
     children = host.scene.children.length;
@@ -123,7 +117,7 @@ export function skillLayers(host: LayerHost) {
   // ---- The blade's uniforms ----------------------------------------------------------------------------------------
   const uniforms = () => (fresh(), style as Uniforms | null);
   const rgbOf = (c: T.Color): [number, number, number] => [c.r, c.g, c.b];
-  /** The blade's values now, or null when no BladeStyleConfig is in the scene. */
+  /** The blade's values now, or null when no blade style is in the scene. */
   function blade(): (BladeValues & { uProgress: number }) | null {
     const u = uniforms();
     if (!u) return null;
@@ -140,13 +134,13 @@ export function skillLayers(host: LayerHost) {
     if (v.erosion !== undefined) u.uErosion.value = v.erosion;
     return true;
   }
-  /** The Shader tab's key of the sword rig's blade material (its uProgress is BladeStyleConfig's, shared by the rig). */
+  /** The Shader tab's key of the blade material (its uProgress is the blade style's). */
   function progressKey() {
     const u = uniforms();
     if (!u) return null;
     return host.shader.keyOf((m) => m.uniforms.uProgress === u.uProgress && !!m.uniforms.uInk);
   }
-  /** Hold the sword rig's uProgress at `p` (null: give it back to the game). */
+  /** Hold the blade's uProgress at `p` (null: give it back to the game). */
   function hold(p: number | null) {
     const key = progressKey();
     return !!key && host.shader.hold(key, "uProgress", p);

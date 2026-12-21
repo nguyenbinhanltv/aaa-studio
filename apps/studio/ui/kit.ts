@@ -53,19 +53,19 @@ function fields() {
     frames.error(v >= 1 && v <= 240 ? null : "Phải từ 1 đến 240.");
   });
   const note = field({ label: "Ghi chú", control: textarea({ placeholder: "Ễ Ộ Ử ặ ằ ỡ: chữ có dấu đủ chỗ" }) });
-  const off = field({ label: "Đường dẫn GLB", control: input({ value: "public/assets/qingxiao/qingxiao.glb", disabled: true }) });
+  const off = field({ label: "Đường dẫn GLB", control: input({ value: "public/assets/hiyuki/HIYUKI.glb", disabled: true }) });
   name.root.dataset.kitField = "name";
   frames.root.dataset.kitField = "frames";
   return section("field", "Ô nhập", "Nhãn gắn for, gợi ý và lỗi đọc qua aria-describedby, lỗi đặt aria-invalid.", name.root, frames.root, note.root, off.root);
 }
 
 function selects() {
-  const o = out("select", "qing");
+  const o = out("select", "hiyuki");
   const s = select({
-    value: "qing",
+    value: "hiyuki",
     options: [
-      { group: "Nhân vật", options: [{ value: "qing", label: "Qingxiao" }, { value: "hiyuki", label: "HIYUKI" }, { value: "xiao", label: "Xiao" }] },
-      { group: "Hình nộm", options: [{ value: "dummy", label: "Tacet Construct" }, { value: "boss", label: "Suhsin", disabled: true }] },
+      { group: "Nhân vật", options: [{ value: "hiyuki", label: "HIYUKI" }, { value: "ta-hoi-yen", label: "Tạ Hồi Yến" }] },
+      { group: "Hình nộm", options: [{ value: "dummy", label: "Tacet Construct" }, { value: "boss", label: "Boss khác", disabled: true }] },
     ],
     onChange: (v) => (o.textContent = v),
   });
@@ -221,7 +221,7 @@ function commands() {
     label: "Tìm lệnh",
     placeholder: "Gõ tên lệnh, nhân vật hay chiêu…",
     groups: [
-      { heading: "Nhân vật", items: [{ id: "item.qing", label: "Qingxiao" }, { id: "item.hiyuki", label: "HIYUKI" }, { id: "item.xiao", label: "Xiao" }] },
+      { heading: "Nhân vật", items: [{ id: "item.hiyuki", label: "HIYUKI" }, { id: "item.ta-hoi-yen", label: "Tạ Hồi Yến" }] },
       {
         heading: "Chiêu",
         items: [
@@ -254,7 +254,7 @@ function bits() {
     "Mảnh nhỏ",
     "Badge, Card, Separator, Kbd, Skeleton, Scroll Area, Progress.",
     row(...variants.map((v) => badge(v === "default" ? "Mới" : v === "secondary" ? "Clip" : v === "destructive" ? "Lỗi" : "Tham khảo", v))),
-    card({ title: "Qingxiao", description: "34 MB, 92 clip", action: badge("Sẵn sàng", "secondary"), content: h("p", { class: "ui-kit-muted" }, "Thẻ lồng trong thẻ."), footer: button({ size: "sm", variant: "outline" }, "Mở") }),
+    card({ title: "HIYUKI", description: "34 MB, 92 clip", action: badge("Sẵn sàng", "secondary"), content: h("p", { class: "ui-kit-muted" }, "Thẻ lồng trong thẻ."), footer: button({ size: "sm", variant: "outline" }, "Mở") }),
     row(h("span", null, "Hoạt ảnh"), separator("vertical"), h("span", null, "VFX"), separator("vertical", false), h("span", null, "Thư viện")),
     separator(),
     row(kbd("M"), kbd("Ctrl", "K"), kbd("Shift", "F10")),

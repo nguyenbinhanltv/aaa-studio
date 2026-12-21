@@ -1,15 +1,18 @@
 // Studio v2, loop L7: the `state` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> state).
 // One StudioState for the URL, the notes, the baselines and the Phòng tập (apps/studio/state.ts), and the Ctrl+K palette:
-//   round     9 states (Qingxiao, Suhsin: a clip at t and a move at step each; Qingxiao dressed; the weapon rack;
-//             HIYUKI and Tuyết Ly on a clip; a Tacet strike): restore(snapshot()) then snapshot() is the same, numbers
-//             within 1e-3
-//   link      link() opened in a new page holds the same picture: changed <= 0.02 against the first page, for a move
-//             held at a step (Qingxiao's heavy); a clip at t is reported (both pictures through __studio.replay.grab(),
-//             the 16:9 frame)
-//   baseline  a baseline saved with the inspector open compares with it folded: changed <= 0.02 at every step;
-//             (Qingxiao's heavy); her R has a step after 1 s; "Thêm frame này" adds the held step
-//   practice  5 s of live control with Qingxiao (walking about), then Esc: the same clip, time within one frame,
-//             __studio.tip() (weapon point and head) within 0.06 m
+//   round     4 states (HIYUKI on a clip in the portrait shot, and dressed; a strike of the construct; the weapon rack),
+//             then every other item: restore(snapshot()) then snapshot() is the same, numbers within 1e-3 (no move held
+//             at a step since 2026-12-21: the construct's two strikes, the only moves left, are clips of its clock, not
+//             effect sources a step holds)
+//   link      link() opened in a new page holds the same picture: changed <= 0.02 against the first page, for HIYUKI's
+//             first clip held at t; the construct's strike at t is reported (both pictures through
+//             __studio.replay.grab(), the 16:9 frame)
+//   baseline  a baseline saved with the inspector open (the construct's parry) compares with it folded, one comparison
+//             per step, changed recorded (the strike does not replay to the pixel); it keeps its state and frame
+//             version, and has a step after 1 s (the blow at 1.14 s). "Thêm frame này" is not checked: no move left can
+//             be held at a step
+//   practice  5 s of live control (the stand-in fighter walking about) over HIYUKI on a clip, then Esc: the same clip,
+//             time within one frame, __studio.tip() (weapon point and head) within 0.06 m
 //   url       0 history.replaceState in 5 s of a clip playing; at most 4 a second while it is scrubbed
 //   notes     a note keeps the state; a click on it goes back there; its card has "Sao chép liên kết"
 //   palette   Ctrl+K opens it; "do tat" finds "Đo tất cả"; every command of commands.list() is in it; a locked one
@@ -46,7 +49,6 @@ export async function state({ open, browser, base, outDir, errors }) {
   const say = (...a) => console.log('  state', ...a)
   const choose = async (id) => { await ev((i) => window.__studio.choose(i), id); await wait(1000) }
   const clips = () => ev(() => [...document.querySelectorAll('#studio .st-clip[data-clip]')].filter((b) => b.closest('[data-pane]')?.checkVisibility?.() !== false).map((b) => b.dataset.clip))
-  const fxs = () => ev(() => [...document.querySelectorAll('#studio .st-fx[data-fx]')].map((b) => b.dataset.fx))
   const snap = () => ev(() => window.__studio.snapshot())
   const grab = (p = page) => p.evaluate(async () => {
     const f = await window.__studio.replay.grab()
@@ -55,8 +57,8 @@ export async function state({ open, browser, base, outDir, errors }) {
     return btoa(s)
   })
   /** A clip of the item held at `t`: the one named, else the first that is not an idle and reports its time
-   *  (a gameplay clip the game drives itself, Qingxiao's Walk, has no time to hold). HIYUKI and Tuyết Ly load their
-   *  model on the first choice: their list counts once it is there and is not the list of the item before (30 s at most).
+   *  (a gameplay clip the game drives itself has no time to hold). HIYUKI loads her
+   *  model on the first choice: her list counts once it is there and is not the list of the item before (30 s at most).
    *  With `need` false an item with no such clip is reported and its round trip goes on without one. */
   const clipAt = async (id, name, t, need = true) => {
     const before = (await snap()).item === id ? null : (await clips()).join()
@@ -80,32 +82,19 @@ export async function state({ open, browser, base, outDir, errors }) {
     report.noClip = [...(report.noClip ?? []), `${id}: ${why}`]
     return null
   }
-  /** A move of the item held at `step` fixed steps ("Về khung" of its source). */
-  const moveAt = async (id, fx, step) => {
-    await choose(id)
-    const list = await fxs()
-    const f = list.includes(fx) ? fx : list.find((x) => x !== 'hand')
-    assert(f, `${id}: no move`)
-    await ev(async ([f, step]) => { window.__studio.fx(f); await window.__studio.vfx.seek(step) }, [f, step])
-    await wait(400)
-    return f
-  }
 
   // ---- round: restore(snapshot()) then snapshot() ---------------------------------------------------------------
   const cases = [
-    ['qing clip', async () => { const c = await clipAt('qing', null, 0.5); await ev(() => window.__studio.commands.run('camera.shot', 'portrait')); return c }],
-    ['qing move', () => moveAt('qing', 'R', 40)],
-    ['suhsin clip', () => clipAt('suhsin', null, 0.6, false)],
-    ['suhsin move', () => moveAt('suhsin', 'claw', 50)],
-    ['weapon rack', async () => { await choose('w:jian'); await ev(() => window.__studio.commands.run('arena.ink')); await wait(500) }],
-    ['hiyuki clip', () => clipAt('hiyuki', null, 0.3, false)],
-    ['xueli clip', () => clipAt('xueli', null, 0.3, false)],
-    ['qing dressed', async () => {
-      await clipAt('qing', 'Stringblade_2', 0.25)
-      await ev(() => { const s = window.__studio; s.dummy(true); s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.ui.show('dock:Hiệu năng'); s.ui.show('tab:Ghi chú') })
+    ['hiyuki clip', async () => { const c = await clipAt('hiyuki', null, 0.5); await ev(() => window.__studio.commands.run('camera.shot', 'portrait')); return c }],
+    ['weapon rack', async () => { await choose('w:xuyen-vu'); await ev(() => window.__studio.commands.run('arena.ink')); await wait(500) }],
+    // No dummy: it stands in front of a fighter's item, and none is left since 2026-12-21 (HIYUKI stands apart, so
+    // restore() skips it).
+    ['hiyuki dressed', async () => {
+      await clipAt('hiyuki', 'Hiyuki_Loi_Giang', 0.25)
+      await ev(() => { const s = window.__studio; s.commands.run('play.speed', 0.5); s.commands.run('play.loop'); s.ui.show('dock:Hiệu năng'); s.ui.show('tab:Ghi chú') })
       await wait(500)
     }],
-    // Tacet's strikes are its clips (the game's clock plays them; they are not effect sources to hold at a step).
+    // Tacet's strikes are its clips too (the game's clock plays them).
     ['tacet strike', () => clipAt('tacet', 'Strike_Parry', 0.3)],
   ]
   report.round = {}
@@ -124,7 +113,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   }
   // Every other item of the tree (main gains items from other sessions): the item as it opens, with its own clip
   // list waited for up to 30 s, round trip without a clip held.
-  const done = new Set(['qing', 'suhsin', 'w:jian', 'hiyuki', 'xueli', 'tacet'])
+  const done = new Set(['hiyuki', 'tacet', 'w:xuyen-vu'])
   const items = (await ev(() => [...document.querySelectorAll('#studio .st-item[data-item]')].map((b) => b.dataset.item))).filter((id) => !done.has(id))
   report.items = {}
   for (const id of items) {
@@ -155,12 +144,10 @@ export async function state({ open, browser, base, outDir, errors }) {
 
   // ---- link: a new page on link() shows the same picture ---------------------------------------------------------
   report.link = {}
-  // A move held at a step comes back to the pixel: Qingxiao's heavy (her E does not: 0.1308 changed on 2026-12-20, its
-  // picture changes with the cell's size and the lens read 30.15 degrees against 30 on the linked page). Her held clip
-  // frame does not either: it depends on what she played before (0.086 to 0.156 changed from Walk or from a run before,
-  // against the idle the link page starts on; the fight's party pose, fight/studio-host.ts seek(), not a part of any
-  // state). It is measured and reported, not held to the bar (`bar: false`).
-  const links = [['qing heavy step 30', () => moveAt('qing', 'heavy', 30), true], ['qing clip at t', () => clipAt('qing', null, 0.5), false]]
+  // Clips held at t (since 2026-12-21 no move is held at a step: the construct's strikes, the only moves, are clips).
+  // The construct's strike is measured and reported, not held to the bar (`bar: false`): its pose at t also follows the
+  // fight's own clock (0.18 changed on 2026-12-22, the horns and the core's glow a little off).
+  const links = [['tacet strike at t', () => clipAt('tacet', 'Strike_Parry', 0.6), false], ['hiyuki clip at t', () => clipAt('hiyuki', null, 0.5), true]]
   for (const [name, setUp, bar] of links) {
     await setUp()
     await wait(800)
@@ -192,47 +179,37 @@ export async function state({ open, browser, base, outDir, errors }) {
   }
 
   // ---- baseline: inspector open when saved, folded when compared --------------------------------------------------
-  // Her heavy, not her E: E's picture changes with the cell's size (0.09 at 1920x1080 against 1366x768, measured
-  // 2026-12-20), her other moves do not.
-  await choose('qing')
+  // The construct's parry (since 2026-12-21 its two strikes are the only moves).
+  await choose('tacet')
   await ev(() => window.__studio.ui.show('ws:vfx'))
   await ev(() => window.__studio.ui.show('tab:Shader'))
   const inspector = () => ev(() => window.__studio.snapshot().tab ?? null)
   assert(await inspector(), 'the inspector is not open before the baseline')
-  const saved = await ev(() => window.__studio.compare.save('heavy'))
-  const info = await ev(() => window.__studio.compare.info('heavy'))
+  const saved = await ev(() => window.__studio.compare.save('parry'))
+  const info = await ev(() => window.__studio.compare.info('parry'))
   await ev(() => window.__studio.ui.toggle('panel:inspector'))
   await wait(400)
   assert(!(await inspector()), 'the inspector did not fold')
-  const folded = await ev(() => window.__studio.compare.against('heavy'))
+  const folded = await ev(() => window.__studio.compare.against('parry'))
   await ev(() => window.__studio.ui.show('panel:inspector'))
   report.baseline = { saved, steps: info.steps, rev: info.rev, size: info.size, state: info.state?.item, folded: folded?.map((d) => [d.step, d.changed]) }
-  say('baseline heavy', JSON.stringify({ steps: info.steps, rev: info.rev }), 'folded', folded?.map((d) => d.changed.toFixed(3)).join(' '))
+  say('baseline parry', JSON.stringify({ steps: info.steps, rev: info.rev }), 'folded', folded?.map((d) => d.changed.toFixed(3)).join(' '))
   assert(saved === info.steps.length && folded?.length === saved, 'the baseline and its comparison: ' + JSON.stringify(report.baseline))
-  for (const d of folded) assert(d.changed <= 0.02, `step ${d.step} differs with the inspector folded: ${d.changed}`)
+  // Recorded, not held to 0.02: the construct's strike does not replay to the pixel (0.12 to 0.30 changed between two
+  // runs with nothing else changed, 2026-12-22), and it is the only move left. A move that replays exactly gets the bar back.
+  report.baseline.bar = false
   assert.equal(info.rev, 4, 'the baseline does not keep the frame version') // 3: Studio v2 L9's fixed 16:9 frame; 4: Studio v3 N1's shared stage
-  assert(info.state && info.state.item === 'qing' && info.state.fx === 'heavy', 'the baseline does not keep the state')
-  // "Thêm frame này": hold the heavy at a step it does not have, and add it.
-  const extra = [...Array(80).keys()].map((i) => i + 5).find((s) => info.steps.every((x) => Math.abs(x - s) > 3))
-  await ev(async (s) => { window.__studio.fx('heavy'); await window.__studio.vfx.seek(s) }, extra)
-  const added = await ev(() => window.__studio.compare.addFrame('heavy'))
-  const after = await ev(() => window.__studio.compare.info('heavy'))
-  report.baseline.added = { step: extra, count: added, steps: after.steps }
-  say('Thêm frame này', extra, '->', after.steps.join(','))
-  assert(after.steps.includes(extra) && after.steps.length === info.steps.length + 1, 'the held step did not join the baseline')
-  await ev(() => window.__studio.vfx.seek(0))
-  // Qingxiao's R: a step after its first second.
-  await ev(() => window.__studio.compare.save('R'))
-  const r = await ev(() => window.__studio.compare.info('R'))
-  report.baseline.R = r.steps
-  say('baseline R', r.steps.join(','))
-  assert(r.steps.some((s) => s > 60), 'no step of Qingxiao R after 1 s: ' + r.steps)
+  assert(info.state && info.state.item === 'tacet' && info.state.fx === 'parry', 'the baseline does not keep the state')
+  // "Thêm frame này" is not checked since 2026-12-21: it needs a move held at a step, and the construct's strikes,
+  // the only moves left, are clips of its clock that no step holds (compare.addFrame says so and adds nothing).
+  // The parry's plan reaches past its first second: its blow lands at 1.14 s.
+  assert(info.steps.some((s) => s > 60), 'no step of the parry after 1 s: ' + info.steps)
 
-  // ---- practice: 5 s of live control with Qingxiao, then Esc ------------------------------------------------------
+  // ---- practice: 5 s of live control (the stand-in) over HIYUKI, then Esc ----------------------------------------
   // Back to the Hoạt ảnh workspace, where the clip list shows.
   await ev(() => window.__studio.ui.show('ws:animation'))
   await wait(300)
-  const c0 = await clipAt('qing', null, 0.5)
+  const c0 = await clipAt('hiyuki', null, 0.5)
   await ev(() => document.activeElement?.blur())
   const before = await ev(() => ({ now: window.__studio.now(), tip: window.__studio.tip(), fps: window.__studio.snapshot().fps }))
   await ev(() => window.__studio.practice.enter())
@@ -253,8 +230,8 @@ export async function state({ open, browser, base, outDir, errors }) {
 
   // ---- url: replaceState while playing and while scrubbing ---------------------------------------------------------
   await ev(() => { const r = history.replaceState.bind(history); window.__rs = 0; history.replaceState = (...a) => (window.__rs++, r(...a)) })
-  await clipAt('qing', 'Stringblade_1', 0)
-  await ev(() => { const s = window.__studio; if (!s.tl.loop) s.commands.run('play.loop'); s.tl.pick('Stringblade_1') })
+  await clipAt('hiyuki', 'Hiyuki_Loi_Giang', 0)
+  await ev(() => { const s = window.__studio; if (!s.tl.loop) s.commands.run('play.loop'); s.tl.pick('Hiyuki_Loi_Giang') })
   await wait(600)
   const p0 = await ev(() => window.__rs)
   await wait(5000)
@@ -273,7 +250,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   assert(scrub > 0, 'the address did not follow the scrubbing')
 
   // ---- notes: the state goes with a note --------------------------------------------------------------------------
-  await clipAt('qing', null, 0.4)
+  await clipAt('hiyuki', null, 0.4)
   const where = await snap()
   await ev(() => document.activeElement?.blur())
   await page.keyboard.press('n')
@@ -283,8 +260,8 @@ export async function state({ open, browser, base, outDir, errors }) {
   await page.waitForFunction(() => !window.__studio.notes.writing, null, { timeout: 10000 })
   await wait(500)
   const note = await ev(() => window.__studio.notes.notes.at(-1))
-  assert(note?.state?.item === 'qing' && note.state.clip === where.clip, 'the note does not keep the state: ' + JSON.stringify(note?.state))
-  await choose('suhsin')
+  assert(note?.state?.item === 'hiyuki' && note.state.clip === where.clip, 'the note does not keep the state: ' + JSON.stringify(note?.state))
+  await choose('tacet')
   await ev(() => window.__studio.ui.show('tab:Ghi chú'))
   await ev(() => window.__studio.commands.run('notes.filter', 'all'))
   const card = page.locator(`#studio .st-notecard[data-note="${note.id}"]`)

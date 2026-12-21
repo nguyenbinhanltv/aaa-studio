@@ -42,13 +42,6 @@
   font-size: var(--st-text-sm);
   font-weight: 600;
 }
-#studio .sh-panel .st-pp-fighter button.st-pp-mini {
-  width: auto;
-  min-height: var(--st-control-sm);
-  padding: 0 var(--st-space-4);
-  border: 1px solid var(--st-border-strong);
-  font-size: var(--st-text-xs);
-}
 /* The way in: the panel's one filled button (shadcn's default variant). */
 #studio .sh-panel button.st-pp-enter {
   justify-content: center;

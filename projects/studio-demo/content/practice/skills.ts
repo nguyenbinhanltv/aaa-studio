@@ -1,10 +1,11 @@
-// The fight's inputs and the party's Echo, out of src/main.ts start(). Every press goes to Qingxiao (projects/studio-demo/content/practice/team.ts),
-// but Q: the Echo, a violet spectre of the construct that arcs over the target and slams down (summon(), each frame).
-// A parry or perfect dodge read off the construct's warning is judged here, before the press reaches her.
+// The fight's inputs and the party's Echo, out of src/main.ts start(). Every press goes to the fighter, since 2026-12-21
+// the stand-in (projects/studio-demo/content/practice/stand-in.ts), which refuses them all: it has no moves. Q is the
+// Echo, a violet spectre of the construct that arcs over the target and slams down (summon(), each frame). The parry
+// and the perfect dodge read off the construct's warning went with Qingxiao: they were her moves.
 import * as T from "three";
 import type { FightState } from "../../../../packages/runtime/fightstate";
 import { type impactKit } from "../../../../packages/vfx/impact";
-import { type team } from "./team";
+import { type StandIn } from "./stand-in";
 import { type Action, type Result, BUFFER, cooldowns } from "../../../../packages/runtime/fightstate";
 import { type combat } from "./combat";
 import { type actors } from "./actors";
@@ -12,8 +13,7 @@ import { type havoc, SPARK, EMBER, INK } from "../vfx/havoc";
 import { type effects } from "../../../../packages/vfx/fx";
 import { disturb } from "../../../../packages/renderer/grove";
 import { theme } from "../../../../packages/renderer/theme";
-import { notice } from "../../../../packages/core/dom";
-import { dilate, playSlot, sound } from "../../../../packages/audio/sound";
+import { sound } from "../../../../packages/audio/sound";
 
 /** The spectre's edge as it is summoned, and the mist and slam of its arc. */
 const EDGE = "#a62053",
@@ -23,33 +23,28 @@ const { sin, cos, exp, PI } = Math;
 /** What these functions use from the fight (fight/runtime.ts), handed over once. */
 export type SkillsCtx = {
   S: FightState;
-  warning: () => boolean;
-  distance: () => number;
   fx: ReturnType<typeof effects>;
   hero: Awaited<ReturnType<typeof actors>>["hero"];
   pos: T.Vector3;
   target: T.Vector3;
   phantom: Awaited<ReturnType<typeof actors>>["phantom"];
   spectre: Awaited<ReturnType<typeof actors>>["spectre"];
-  /** The camera's right and forward on the ground, and the frame's move input. */
+  /** The camera's right and forward on the ground. */
   right: T.Vector3;
   forward: T.Vector3;
-  move: T.Vector3;
   /** Scratch vectors of the fight. */
   a: T.Vector3;
   b: T.Vector3;
   tmp: T.Vector3;
   vfx: ReturnType<typeof havoc>;
   kit: Awaited<ReturnType<typeof impactKit>>;
-  nextAttack: () => void;
-  party: ReturnType<typeof team>;
-  parried: ReturnType<typeof combat>["parried"];
+  party: StandIn;
   hit: ReturnType<typeof combat>["hit"];
   jolt: (weight: number, sx?: number, sy?: number) => void;
 };
 
 export function skills(ctx: SkillsCtx) {
-  const { S, warning, distance, fx, hero, pos, target, phantom, spectre, right, forward, move, a, b, tmp, vfx, kit, nextAttack, party, parried, hit, jolt } = ctx;
+  const { S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, party, hit, jolt } = ctx;
 
   /** Q: the Echo is a party action and does not interrupt her move. */
   function echo(): Result {
@@ -74,34 +69,8 @@ export function skills(ctx: SkillsCtx) {
 
   // Input buffer: a press that lands while the current move is still committed
   // is held for BUFFER seconds and fires on the first frame it becomes legal.
-  function attempt(act: Action, fromBuffer = false): Result {
-    if (act === "Q") return echo();
-    if (act === "attack" && !fromBuffer && warning() && S.parry && S.attackTime >= 2.75 && distance() < 7) {
-      parried();
-      party.parry();
-      return "ok";
-    }
-    const perfect = act === "Shift" && warning() && S.attackTime > 2.78 && distance() < 7;
-    const result = party.input(act, S.counter > 0, move, perfect, S.locked);
-    if (result === "ok") {
-      if (perfect) {
-        S.counter = 1.6;
-        S.slow = 0.66;
-        S.slowAge = 0;
-        nextAttack();
-        playSlot("sfx_perfect_dodge_slowmo", 1, 0.98);
-        dilate(0.52);
-        notice("Perfect dodge");
-        kit.dome(pos, 5, 0.64);
-      }
-      if (act === "attack") S.counter = 0;
-      if (act === "R") {
-        S.stop = 0.092;
-        S.flashKind = 0;
-        S.pulse = 0.55;
-      }
-    }
-    return result;
+  function attempt(act: Action): Result {
+    return act === "Q" ? echo() : party.input(act);
   }
 
   /** The Echo's arc over the target and its slam, on the world's clock. */

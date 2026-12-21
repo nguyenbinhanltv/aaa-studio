@@ -5,7 +5,7 @@ a = sys.argv[sys.argv.index("--") + 1:]
 src, out, names = a[0], a[1], a[2].split(",")
 count = int(a[3]) if len(a) > 3 else 8
 import json
-EV = json.load(open(a[4]))["clips"] if len(a) > 4 else {}
+EV = json.load(open(a[4]))["clips"] if len(a) > 4 and a[4] else {}
 VIEW = a[5] if len(a) > 5 else "side"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; sc.render.fps = 60

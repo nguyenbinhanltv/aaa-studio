@@ -1,7 +1,7 @@
 # Thuật ngữ của Studio
 
 Giao diện Studio viết tiếng Việt, câu thường, viết hoa chữ đầu câu và tên riêng. Tên riêng của nhân vật, chiêu, clip
-và sản phẩm giữ nguyên (Qingxiao, Severing Note, Stringblade_2, Charakuru). Bảng này là nguồn của
+và sản phẩm giữ nguyên (HIYUKI, Tacet Construct, Hiyuki_Loi_Giang, Charakuru). Bảng này là nguồn của
 `scripts/check-ui.mjs`: một chuỗi trong mã đúng bằng một từ ở cột **Không dùng** bị báo, và một chuỗi chứa một nhãn ở
 bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ mỗi từ trong dấu backtick.
 
@@ -9,8 +9,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 
 | Dùng | Không dùng | Ghi chú |
 |---|---|---|
-| Qingxiao | `Qing Xiao`, `Thanh Tiêu` | Người dùng gọi "Xiao"; ô tìm của cây và bảng lệnh nhận "xiao" (tìm theo chuỗi con, bỏ dấu). |
-| Suhsin khổng lồ | `Dạng khổng lồ`, `Suhsin · Dạng khổng lồ` | Mục boss thứ hai (`colossus`). |
+| Đấu thủ tạm | `Stand-in`, `Placeholder` | The fight's stand-in fighter since 2026-12-21 (`projects/studio-demo/content/practice/stand-in.ts`), "Chưa có chiêu" under it. Qingxiao and Suhsin, with their entries here, were removed that day. |
 | Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). |
 | Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. |
 | Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. |
@@ -67,7 +66,7 @@ Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không vi�
 |---|---|
 | `Combat Test` | Cho boss đánh |
 | `Reset Fight` | Đặt lại trận đấu |
-| `Fox Incarnate` | Suhsin |
+| `Fox Incarnate` | (no label: Suhsin was removed on 2026-12-21) |
 | `Bloom on`, `Bloom off` | Bloom: bật, Bloom: tắt |
 | `Synchronizing` | (màn tải của Studio: các bước khởi động) |
 | `Mute Audio`, `Unmute Audio` | Tắt tiếng, Bật tiếng |

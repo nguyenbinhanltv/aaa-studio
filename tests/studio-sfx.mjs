@@ -5,7 +5,8 @@
 //   uses     each row of apps/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
-//   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows Qingxiao and Boss cáo
+//   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows each "who" of uses.ts,
+//            HIYUKI's cues and the moves no row names
 //   measure  one slot measured twice gives the same numbers (waveform, spectrum, loudness), also a cue and a take of a
 //            slot with variants; a Foley region, an extra and a cue measure to finite numbers; the dock draws them
 //   mute     with #mute on, "Nghe" plays nothing and the inspector says why; with it off it plays (Chrome --mute-audio)
@@ -63,7 +64,11 @@ let expected, liveKeys
 {
   const text = readFileSync('apps/studio/sfx/uses.ts', 'utf8')
   const rows = [...text.matchAll(/^\s*\["([\w-]+)", (?:\w+|"[^"]*"), "[^"]*", "([^"]+)"\],$/gm)].map((m) => [m[1], m[2]])
-  assert(rows.length >= 20, 'uses.ts: only ' + rows.length + ' rows read')
+  // Every row of the table is read (a row the pattern misses would go unchecked), and the table is not emptied: 9 rows
+  // since the old fighter's, the fox boss's, the parry's and the perfect dodge's went on 2026-12-21.
+  const lines = text.split('\n').filter((l) => /^\s*\["/.test(l)).length
+  assert.equal(rows.length, lines, 'uses.ts: ' + rows.length + ' of its ' + lines + ' rows read')
+  assert(rows.length >= 9, 'uses.ts: only ' + rows.length + ' rows read')
   let checked = 0
   for (const [sound, file] of rows) {
     if (!liveKeys.has(sound)) continue // a sound that went (Rin's, R0) is never shown
@@ -72,6 +77,7 @@ let expected, liveKeys
     assert(src.includes(`'${sound}'`) || src.includes(`"${sound}"`), `uses.ts: ${file} does not play ${sound}`)
     checked++
   }
+  assert.equal(checked, rows.length, 'uses.ts names a sound that is not in the catalogue')
   report.uses = { rows: rows.length, checked }
   say('uses:', checked, 'of', rows.length, 'rows checked against their files')
 }
@@ -148,7 +154,8 @@ try {
   await page.selectOption('#studio .sfx-groupby select', 'who')
   await page.waitForTimeout(100)
   const groups = await v(() => [...document.querySelectorAll('#studio .sfx-group-title')].map((t) => t.textContent))
-  assert(groups.some((g) => g.startsWith('Qingxiao')) && groups.some((g) => g.startsWith('Boss cáo')), 'groups by who: ' + groups.join(' | '))
+  for (const who of ['HIYUKI (', 'Mọi nhân vật (', 'Giao diện (', 'HIYUKI · Kiếm Iai (', 'Chưa chiêu nào gọi ('])
+    assert(groups.some((g) => g.startsWith(who)), `groups by who: no "${who.slice(0, -2)}" in ` + groups.join(' | '))
   await page.selectOption('#studio .sfx-groupby select', 'source')
   report.search = { found: found.length, groupsByWho: groups }
   say('search: "trung nhe" leaves', found.length, '; by who:', groups.length, 'groups')

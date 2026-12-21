@@ -12,7 +12,6 @@ export type Action = "attack" | Key;
 export type Result = "ok" | "busy" | "no";
 
 // Constants of the fight that the runtime and the split-out modules share.
-export const GOLD = "#ffc64a";
 // FLOOR: the lowest the camera goes.
 export const FLOOR = 0.38;
 // How long an early press is remembered before it is dropped.

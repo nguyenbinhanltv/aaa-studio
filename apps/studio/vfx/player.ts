@@ -508,7 +508,8 @@ export function studioVfx(host: VfxHost) {
     },
     /** The timeline starts `name`: true when it is the own-clip source (from its first frame) or another source id. */
     play(name: string) {
-      release();
+      // A live move's own strike starts its clip while its fixed steps run ("back to frame N"): that keeps the hold.
+      if (!host.holding()) release();
       if (active && own(active) && active.id === name) {
         if (active.transport) wall = performance.now();
         time = 0;

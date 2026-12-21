@@ -51,8 +51,6 @@ export function practice(c: PracticeCtx) {
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "chips" });
   for (const [kind, label, title] of OPPONENTS) {
-    // Suhsin only when the page loaded her (Studio v2 G9b).
-    if (kind === "fox" && !host.items.fox) continue;
     // Studio v2 L1: commands of apps/studio/studio.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
@@ -71,7 +69,8 @@ export function practice(c: PracticeCtx) {
     const start = yen ? await c.prepareYen() : null;
     if (mode.captured || (yen && (!start || c.item() !== "ta-hoi-yen"))) return;
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
-    if (!start && saved.state.item !== "qing") c.choose("qing");
+    // Tạ Hồi Yến fights as herself; any other item hands the controls to the stand-in (since 2026-12-21, which is no
+    // item) whatever is on stage. The opponent below takes the boss out of boss mode.
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);

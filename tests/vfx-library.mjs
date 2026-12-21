@@ -6,8 +6,9 @@
 //   card     picking a card asks for exactly its one effect file; the inspector shows "MIT · © 2026 00GameDevs", the
 //            page, the first 12 characters of the sha256 and the two three versions; no kit or dossier button
 //   thumbs   every sha256 of vendor/thumbs/thumbs.json equals manifest.json (Node)
-//   scene    fireball at Qingxiao's sword tip in Stringblade_2: within 5 cm of host.tip() at three sampled frames; its
-//            second play links 0 programs; the scene's lights stay as many
+//   scene    fireball at the tip anchor while HIYUKI's ue_katana_iai plays: within 5 cm of host.tip() at three sampled
+//            frames; its second play links 0 programs; the scene's lights stay as many. host.tip() is the fight's
+//            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
 //   node tests/vfx-library.mjs <buildDir>
@@ -45,7 +46,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
   const asked = requests(page)
-  await page.goto(demoURL(base + 'studio?item=qing'))
+  await page.goto(demoURL(base + 'studio?item=hiyuki'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.waitForTimeout(800)
@@ -74,7 +75,7 @@ try {
   assert(grid.dom > 0 && grid.dom < 98 && grid.dom === grid.shown, 'cards in the DOM (only the rows in view): ' + grid.dom + ', grid says ' + grid.shown)
   assert.deepEqual(images, [new URL(grid.atlas, base).pathname], 'opening the grid asked for these images: ' + images)
   assert.deepEqual(vendorJs, [], 'opening the grid asked for effect files: ' + vendorJs)
-  assert(!grid.room && grid.item === 'qing' && grid.viewport[0] >= 400 && grid.viewport[1] >= 300, 'the stage is not in view with the grid open: ' + JSON.stringify(grid))
+  assert(!grid.room && grid.item === 'hiyuki' && grid.viewport[0] >= 400 && grid.viewport[1] >= 300, 'the stage is not in view with the grid open: ' + JSON.stringify(grid))
   const firstRow = await v(() => {
     const g = document.querySelector('#studio .ui-thumbgrid').getBoundingClientRect()
     const cards = [...document.querySelectorAll('#studio .vx-card[data-fx]')].filter((c) => c.checkVisibility())
@@ -139,7 +140,8 @@ try {
   await v((x) => window.__studio.vfx.library().pick(x), id)
   await wait(400)
   assert.equal(await v(() => [...document.querySelectorAll('#studio [data-cmd="lib.place"]')].length), 1, 'no "Đặt vào cảnh" for ' + id)
-  await v(() => window.__studio.tl.pick('Stringblade_2'))
+  const CLIP = 'ue_katana_iai'
+  await v((c) => window.__studio.tl.pick(c), CLIP)
   await wait(300)
   const lights0 = await v(() => window.__studio.vfx.library().lights())
   const placedOk = await v(() => window.__studio.vfx.library().place({ kind: 'tip', offset: [0, 0, 0], scale: 1 }))
@@ -165,7 +167,7 @@ try {
   const linked = (await programs()) - p0
   say('scene', JSON.stringify({ dur, linked, samples: samples.map((s) => ({ t: +s.t.toFixed(3), d: +s.d.toFixed(4), clip: s.clip, lights: s.lights })) }))
   for (const s of samples) {
-    assert.equal(s.clip, 'Stringblade_2', 'clip ' + s.clip)
+    assert.equal(s.clip, CLIP, 'clip ' + s.clip)
     assert(s.d <= 0.05, `effect root ${s.d.toFixed(3)} m from the tip at t ${s.t}`)
     assert.equal(s.room, null, 'the room stayed open over the stage')
   }

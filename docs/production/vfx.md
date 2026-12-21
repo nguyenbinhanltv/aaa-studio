@@ -10,16 +10,14 @@ Every in-fight effect uses a pool, is built once and is compiled after the loadi
 | `packages/vfx/curl.ts` | GPU particles driven by curl noise |
 | `projects/studio-demo/content/vfx/havoc.ts` | Space cuts and tears, seals and floor cracks, pillars, spheres, shards, light motes |
 | `packages/vfx/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
-| `projects/studio-demo/content/vfx/qingvfx.ts`, `projects/studio-demo/content/vfx/qingswarm.ts` | Qingxiao's ink-wash ribbons and small swords |
-| `packages/vfx/blade-style.ts`, `packages/vfx/tsvk/` | Qingxiao's blade style and the Thiên Sương Vạn Kiếm ultimate |
 | `projects/studio-demo/content/practice/actors.ts` | The dummy's hit flash, afterimages, Echo's ghosts |
 | `packages/renderer/render.ts` | Screen-space distortion, impact frames, the ultimate's color grading, bloom |
 
-Qingxiao's effect timing follows the clip through `fireVfx` in `projects/studio-demo/content/practice/team.ts`.
+Qingxiao's effects (her ink-wash ribbons, small swords, blade style and the Thiên Sương Vạn Kiếm ultimate) were removed with her on 2026-12-21; the stand-in fighter plays none. A new fighter's effect timing should follow its clips the way hers did (git tag `before-xiao-removal`).
 
 Outside the fight:
 
-- **Thư viện VFX** (VFX library; workspace `library`): the test rooms in `apps/studio/vfx/rooms/`, shared effect code in `packages/vfx/library/`, `packages/vfx/thien-quang/` and the [Huyết Hoa](huyet-hoa.md) package.
+- **Thư viện VFX** (VFX library; workspace `library`): the test rooms in `apps/studio/vfx/rooms/`, shared effect code in `packages/vfx/library/` and the [Huyết Hoa](huyet-hoa.md) package.
 - **HIYUKI**: sword effects in `projects/studio-demo/content/characters/hiyuki-katana/` (Iai) and `projects/studio-demo/content/effects/hiyuki-*/` (Combat, Twin, R1); see [the HIYUKI page](character/hiyuki.md).
 
 ## Adding an in-fight effect
@@ -29,7 +27,7 @@ Outside the fight:
 3. Give the module a `warm(on)` function and call it in the warm-up step. Check with `node tools/test/probe-frame.mjs`: 0 programs linked mid-fight.
 4. Draw a dark layer under the bright layer. Pure additive light burns to white under bloom (the threshold is in `packages/renderer/render.ts`).
 5. Keep large shapes out of the line between the camera and the character.
-6. Look at it in the Studio (workspace **Kỹ năng VFX** (VFX skills), at ½ and ¼ speed), then run `node tests/team.mjs` to measure frame time.
+6. Look at it in the Studio (workspace **Kỹ năng VFX** (VFX skills), at ½ and ¼ speed), then run `node tests/studio.mjs <build>` to measure frame time.
 
 ## Baked sources
 

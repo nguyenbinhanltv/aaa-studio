@@ -1,28 +1,27 @@
-// hit, parried, defend: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
+// hit and defend: moved out of src/main.ts start() on 2026-12-16 (cleanup stage 7) with
 // work/cleanup/split-group.mjs. The code is as it was in main.ts, except that the fight's shared state
 // is read and written through `S` (FightState, packages/runtime/fightstate.ts). Everything else comes in once,
 // through the context.
 import * as T from "three";
 import type { FightState } from "../../../../packages/runtime/fightstate";
 import { type impactKit } from "../../../../packages/vfx/impact";
-import { type team } from "./team";
-import { GOLD, STOP_LIGHT, STOP_HEAVY } from "../../../../packages/runtime/fightstate";
+import { type StandIn } from "./stand-in";
+import { STOP_LIGHT, STOP_HEAVY } from "../../../../packages/runtime/fightstate";
 import { type renderer } from "../../../../packages/renderer/render";
 import { type actors } from "./actors";
-import { type havoc, SPARK } from "../vfx/havoc";
 import { type effects } from "../../../../packages/vfx/fx";
 import { theme } from "../../../../packages/renderer/theme";
 import { notice } from "../../../../packages/core/dom";
 import { playSlot } from "../../../../packages/audio/sound";
 import { type frequencyRing } from "./parry";
 
-const { sin, PI } = Math;
+const { sin } = Math;
 const clamp = T.MathUtils.clamp;
 
 /** What these functions use from main.ts start(), handed over once. */
 export type CombatCtx = {
   S: FightState;
-  party: ReturnType<typeof team>;
+  party: StandIn;
   impact: T.Vector3;
   target: T.Vector3;
   fx: ReturnType<typeof effects>;
@@ -46,13 +45,10 @@ export type CombatCtx = {
   reset: () => void;
   hurt: () => void;
   nextAttack: () => void;
-  b: T.Vector3;
-  vfx: ReturnType<typeof havoc>;
-  across: (turn: number, out?: T.Vector3) => T.Vector3;
 };
 
 export function combat(ctx: CombatCtx) {
-  const { S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack, b, vfx, across } = ctx;
+  const { S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack } = ctx;
 
   // swing: -1/1 = blade travel direction on screen, 0 = none (slams, waves).
   function hit(
@@ -64,7 +60,7 @@ export function combat(ctx: CombatCtx) {
     hold?: number,
     /** the heavy impact sound without the heavy number, sparks and shake (a kit's finishing contact) */
     loud = false,
-    /** A measured Xuyên Vũ contact uses its own power, without Qingxiao's gauges. */
+    /** A measured Xuyên Vũ contact uses its own power, without the fighter's multiplier or reward. */
     contact?: T.Vector3,
   ) {
     if (!S.life) return;
@@ -177,43 +173,5 @@ export function combat(ctx: CombatCtx) {
     } else warnLight.intensity = 0;
   }
 
-  function parried() {
-    nextAttack();
-    S.counter = 1.24;
-    S.invincible = 0.48;
-    hit(5120, 68, "parry", true, 0, 0.07);
-    S.flash = 2;
-    S.flashKind = 0;
-    S.pulse = 1;
-    notice("Parry");
-    playSlot("sfx_parry_clang", 1, 1.04);
-    // Clash point between the blades: a four-point star, twin acoustic rings
-    // and molten sparks thrown back past the fighter.
-    impact.lerp(tmp.copy(pos).setY(1.3), 0.35);
-    kit.star(impact, 4.3, GOLD);
-    kit.shock(impact, 5.3, 0.42, GOLD);
-    kit.particles.emit(impact, 4.3, 0.69, 674, false, b.set(0, 1, 0), GOLD);
-    vfx.cut(impact, across(0), 3.8, 0.17, 0.32, "#fff1c4");
-    vfx.cut(impact, across(PI / 2), 2.7, 0.14, 0.32, "#fff1c4");
-    vfx.cut(impact, across(PI / 4), 1.3, 0.07, 0.26, GOLD);
-    vfx.cut(impact, across(-PI / 4), 1.3, 0.07, 0.26, GOLD);
-    fx.ring(impact, 3, 0.4, "#ffb332", PI / 2);
-    const at = impact.clone();
-    vfx.after(0.07, () => fx.ring(at, 4.4, 0.5, "#ffd148", PI / 2));
-    fx.ring(target, 5, 0.5, "#ffcf42");
-    b.subVectors(pos, target).setY(0).normalize().setY(0.55);
-    vfx.emit(SPARK, 80, impact, {
-      dir: b,
-      cone: 0.6,
-      speed: [6, 19],
-      life: [0.3, 0.8],
-      gravity: 22,
-      color: "#ffa028",
-      alt: "#fff3c0",
-    });
-    vfx.flare(impact, GOLD, 70);
-    vfx.shock(impact, 0.9, 0.4);
-  }
-
-  return { hit, parried, defend };
+  return { hit, defend };
 }

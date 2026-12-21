@@ -61,7 +61,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement) {
       for (const m of Array.isArray(mats) ? mats : [mats]) {
         const sm = m as T.ShaderMaterial;
         if (!sm.isShaderMaterial || !Object.keys(sm.uniforms ?? {}).length) continue;
-        // Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (Qingxiao's sword swarm at rest).
+        // Studio v3 W6 (audit 14): an instanced mesh with no instance draws nothing (a swarm at rest).
         const vis = shown.has(o) && o.layers.mask !== 0 && !((o as T.InstancedMesh).isInstancedMesh && (o as T.InstancedMesh).count === 0);
         if (!vis && !hidden) continue;
         const e = seen.get(sm);

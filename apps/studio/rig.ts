@@ -49,8 +49,6 @@ export interface GazeReading {
   pitch: number;
   off: number;
   target: number[];
-  /** Qingxiao: the head turn the game's gaze() (projects/studio-demo/content/animation/xiao-gaze.ts) applied this frame, degrees. */
-  game?: { yaw: number; pitch: number };
 }
 
 const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i;
@@ -144,7 +142,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       all: (Skin & { d: number })[] = [];
     scene.traverseVisible((o) => {
       const m = o as T.SkinnedMesh;
-      // A mesh off every layer is hidden too: Xiao's old rig still runs that way (projects/studio-demo/content/vfx/frostblade.ts).
+      // A mesh off every layer is hidden too (a rig that runs hidden to drive another body).
       if (!m.isSkinnedMesh || !m.skeleton || overlays.includes(m) || !m.layers.mask) return;
       m.skeleton.bones[0].getWorldPosition(p);
       all.push({ mesh: m, skeleton: m.skeleton, d: Math.hypot(p.x - at.x, p.z - at.z) });
@@ -397,21 +395,10 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     yaw = ((((yaw + 180) % 360) + 360) % 360) - 180;
     const pitch = (Math.asin(T.MathUtils.clamp(gd.y, -1, 1)) - Math.asin(T.MathUtils.clamp(gf.y, -1, 1))) * DEG;
     const off = gf.angleTo(gd) * DEG;
-    let game: GazeReading["game"];
-    // Qingxiao: her face is turned by the game's gaze() (projects/studio-demo/content/animation/xiao-gaze.ts), which leaves its head turn on the model.
-    for (let o: T.Object3D | null = head; o; o = o.parent) {
-      const look = o.userData.look as { yaw: number; pitch: number } | undefined;
-      if (look) {
-        game = { yaw: +(look.yaw * DEG).toFixed(1), pitch: +(look.pitch * DEG).toFixed(1) };
-        break;
-      }
-    }
-    reading = { head: head.name, yaw: +yaw.toFixed(1), pitch: +pitch.toFixed(1), off: +off.toFixed(1), target: target.toArray().map((v) => +v.toFixed(3)), game };
+    reading = { head: head.name, yaw: +yaw.toFixed(1), pitch: +pitch.toFixed(1), off: +off.toFixed(1), target: target.toArray().map((v) => +v.toFixed(3)) };
     // The readout: two text nodes, written only when the rounded numbers change.
     const a = `${reading.yaw}° ngang · ${reading.pitch}° dọc · ${reading.off}° lệch`;
     if (gazeText.data !== a) gazeText.data = a;
-    const b = game ? `gaze() của game: ${game.yaw}° ngang · ${game.pitch}° dọc` : "";
-    if (gameText.data !== b) gameText.data = b;
     if (handle && device) {
       const s = gd.copy(target).project(device.camera),
         r = host.canvas.getBoundingClientRect();
@@ -504,9 +491,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;
   const weightRow = boneField.root;
-  const gazeText = document.createTextNode(""),
-    gameText = document.createTextNode("");
-  const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText), h("p", { class: "rig-game" }, gameText));
+  const gazeText = document.createTextNode("");
+  const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
   pane.append(head0, modeRow, summary, weightRow, gazeRow, shapes);
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [

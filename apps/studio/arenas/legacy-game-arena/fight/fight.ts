@@ -4,45 +4,30 @@
 import * as T from "three";
 import type { FightState } from "../../../../../packages/runtime/fightstate";
 import { SPARK, INK, type havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
-import type { team } from "../../../../../projects/studio-demo/content/practice/team";
+import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
 import { theme } from "../../../../../packages/renderer/theme";
 
-const V = T.Vector3,
-  { sin, cos } = Math;
+const V = T.Vector3;
 
-/** preview(kind) starts one of Qingxiao's moves or stances by name ("idle", "combo1", ... "liberation"), or the Echo. */
+/** preview(kind) starts the Echo ("echo"); any other name ("idle", ...) goes to the fighter's previewClip(), which on the
+ *  stand-in (projects/studio-demo/content/practice/stand-in.ts) does nothing: it has no clips. */
 export function previews(c: {
   S: FightState;
-  party: ReturnType<typeof team>;
+  party: StandIn;
   /** The party's Echo (projects/studio-demo/content/practice/skills.ts). */
   echo(): unknown;
 }) {
   const { S, party, echo } = c;
-  const clips: Record<string, Parameters<typeof party.previewClip>[0]> = {
-    idle: "Idle_Graceful",
-    combo1: "Stringblade_1",
-    combo2: "Stringblade_2",
-    combo3: "Stringblade_3",
-    combo4: "Stringblade_4",
-    dodge: "Dodge_Ground",
-    counter: "Dodge_Counter",
-    parry: "Parry_Deflect",
-    resonance: "Severing_Note_Judgement",
-    forte: "Heavy_Stringblade",
-    liberation: "Billows_Beneath_Heaven",
-  };
   function preview(kind: string) {
-    if (clips[kind]) party.previewClip(clips[kind]);
-    else if (kind === "echo") {
-      S.cd.Q = 0;
-      echo();
-    }
+    if (kind !== "echo") return void party.previewClip(kind);
+    S.cd.Q = 0;
+    echo();
   }
   return { preview };
 }
 
-/** The screen-space helpers projects/studio-demo/content/practice/combat.ts uses: where a world direction points on screen, the sparks and ink a hit
- *  throws along the blade, and a direction in the screen's plane. */
+/** The screen-space helpers projects/studio-demo/content/practice/combat.ts uses: where a world direction points on screen, and the sparks and
+ *  ink a hit throws along the blade. */
 export function aimHelpers(c: {
   camera: T.Camera;
   vfx: ReturnType<typeof havoc>;
@@ -75,14 +60,5 @@ export function aimHelpers(c: {
     vfx.emit(INK, Math.ceil(n / 4), impact, { dir: a, cone: 0.8 });
     vfx.flare(impact, theme.core, heavy ? 46 : 22);
   }
-  // A screen-plane direction: `turn` radians from the camera's right.
-  function across(turn: number, out = a) {
-    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
-    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
-    return out
-      .copy(camRight)
-      .multiplyScalar(cos(turn))
-      .addScaledVector(camUp, sin(turn));
-  }
-  return { screen, spray, across };
+  return { screen, spray };
 }

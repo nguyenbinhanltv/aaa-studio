@@ -9,9 +9,8 @@
 //    which cross a lower corner when the camera stands close) are within 2 levels a channel of the first item's.
 //    The GPU here does not draw twice alike, so pictures are compared with a tolerance, never by hash.
 // 3. Shader programs: from the page's start, two passes through the items link none for the items whose models are in
-//    the page from the start. A VRM character (HIYUKI, Tuyết Ly) loads her file on her first show and is reported only:
-//    Tuyết Ly links 2 more on her second show on main before N1 too (her own clips, not the stage).
-// 4. A weapon (Kiếm Thanh Tiêu, w:jian; Xích Kiếm until round R0 took it out) has no cliff behind it, however it is
+//    the page from the start. A VRM character (HIYUKI, Tạ Hồi Yến) loads her file on her first show and is reported only.
+// 4. A weapon (Xuyên Vũ, w:xuyen-vu; Kiếm Thanh Tiêu until the old fighter left on 2026-12-21) has no cliff behind it, however it is
 //    reached: on its own link, after the Phòng tập's old arena, and from a link that asks for the old arena (arena=arena)
 //    outside the Phòng tập. Each time: the stage,
 //    no object of the old arena shown, and the backdrop beside it as plain as the stage: in the left and right thirds of
@@ -98,7 +97,7 @@ const stageNow = (page) => page.evaluate(() => (typeof window.__studio.stage ===
 const programs = (page) => page.evaluate(() => window.__studio.arena().programs)
 const pick = async (page, id, ms) => {
   const ok = await page.evaluate((i) => window.__studio.choose(i).then(() => true, () => false), id)
-  await page.waitForTimeout(ms ?? (/^(hiyuki|xueli|ta-hoi-yen)$/.test(id) ? 4000 : id.startsWith('w:') ? 1400 : 1600))
+  await page.waitForTimeout(ms ?? (/^(hiyuki|ta-hoi-yen)$/.test(id) ? 4000 : id.startsWith('w:') ? 1400 : 1600))
   return ok
 }
 
@@ -124,7 +123,7 @@ try {
   const items = tree.filter((id) => !id.startsWith('s:') && !id.startsWith('local:') && !id.startsWith('skill:'))
   report.items = {}
   const p0 = await programs(page)
-  const lazy = new Set(['hiyuki', 'xueli', 'ta-hoi-yen'])
+  const lazy = new Set(['hiyuki', 'ta-hoi-yen'])
   const elsewhere = []
   let ref = null
   // The reference: the first item of the tree.
@@ -155,7 +154,7 @@ try {
   }
   report.programs = { start: p0, end: await programs(page) }
   await page.close()
-  // Items another page loads (Studio v2 G9b: Suhsin's three): on their own page, against the same corners.
+  // Items another page loads (Studio v2 G9b; none since Suhsin left on 2026-12-21): on their own page, against the same corners.
   for (const id of elsewhere) {
     const pg = await open('?item=' + encodeURIComponent(id))
     await pg.waitForTimeout(1600)
@@ -177,7 +176,7 @@ try {
   }
 
   // ---- 4. a weapon: no cliff ----
-  const WEAPON = 'w:jian'
+  const WEAPON = 'w:xuyen-vu'
   report.weapon = { id: WEAPON }
   const cliff = async (pg, how) => {
     const f = await frame(pg, 'weapon-' + how)
@@ -314,7 +313,7 @@ try {
 
   // ---- 7. every VFX room on the shared stage through `look` (audit rows 11 and 18) ----
   {
-    page = await open('?item=qing')
+    page = await open()
     await show(page, 'VFX')
     await page.waitForTimeout(400)
     const r = (report.rooms = {})

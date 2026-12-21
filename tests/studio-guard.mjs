@@ -32,7 +32,7 @@ const ask = (url, { method = 'GET', headers = {}, body } = {}) =>
     r.end(body)
   })
 
-const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'qing', itemName: 'Qingxiao', status: 'new', created: new Date().toISOString() } })
+const note = JSON.stringify({ note: { id: 'n20261219-000000-abc', text: 'guard test', item: 'hiyuki', itemName: 'HIYUKI', status: 'new', created: new Date().toISOString() } })
 const json = { 'Content-Type': 'application/json' }
 const evil = 'http://evil.example'
 const AV = '/studio-api/v1/projects/studio-demo/avatars'

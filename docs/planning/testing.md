@@ -22,7 +22,7 @@
 
 1. **Every step waits for the one before.** The gate is one list of 59 steps. Six test slots exist, but a gate on its own uses one, so its time is the sum of every step.
 2. **Every browser step starts from nothing.** Each test launches Chrome and loads the whole Studio build (115 MB, compressed assets up to 5 MB), often several times: the tests make 74 page loads and 64 browser contexts. `tests/studio-ui.mjs` alone is started 11 times, one Chrome each.
-3. **Five frame-time steps take the whole machine.** `tests/team.mjs`, `tests/studio.mjs`, `tests/studio-lab.mjs`, `tests/studio-vfx.mjs` and the `qa` part of `tests/studio-workshops.mjs` each wait for every slot to empty and then hold all of them. With five gates that is 25 points where the machine drains, which is why gates side by side are slower than gates one after another.
+3. **Four frame-time steps take the whole machine.** `tests/studio.mjs`, `tests/studio-lab.mjs`, `tests/studio-vfx.mjs` and the `qa` part of `tests/studio-workshops.mjs` each wait for every slot to empty and then hold all of them (*tests/team.mjs* was a fifth until it left with Qingxiao on 2026-12-21). With five gates that is 20 points where the machine drains, which is why gates side by side are slower than gates one after another.
 4. **Every change runs everything.** A round that only touched the new workshop folder (apps/studio/avatar on the Xưởng nhân vật branch) still ran the frame-time tests, the combat tests and every VFX room.
 5. **No time limits, no partial reruns.** Phase 0 below adds both.
 6. **Tests that assume an idle machine.** Waits are fixed (173 `waitForTimeout` calls, about 115 s in all) and some checks follow the clock (the light fade). Under load they fail, the run is repeated, and the load grows.

@@ -19,7 +19,7 @@ A clip generated from text alone brings its own camera, arena and rhythm, and th
 bash tools/test/locked.sh node .agents/skills/aaa-combat-vfx/scripts/capture.mjs --character <name> --move <move> --out work/vfx-ref/<name>/<move> --frames 14,27,66 --take-name old
 ```
 
-- `--character` and `--move` are a block of `assets/capture.json`: the name of the character's effect layer in the scene, and per move the fight state to set, the key to press and the distance to the target. No character has a block today (Xiao's effects sit under several roots; her measuring standard is in `work/xiao-kit`), so add one before the first capture.
+- `--character` and `--move` are a block of `assets/capture.json`: the name of the character's effect layer in the scene, and per move the fight state to set, the key to press and the distance to the target. No character has a block today (Xiao, whose effects sat under several roots, was removed on 2026-12-21), so add one before the first capture.
 
 - It runs the game headless and muted on its own port, plays the move twice with the character's effect layer off and on, and writes both passes **indexed by clip frame**: video frame n is clip frame n. Ticks held by hit-stop are dropped and listed in `capture.json`.
 - It writes `clean.mp4`, `pose-<frame>.png`, `<take>/camera.json` with the camera of every frame, and the effect pass. `--take-name old` names that pass `old.mp4` at step 01, when it shows the effect already in the game. At step 19 use `--pass take` for `take.mp4`.

@@ -13,9 +13,10 @@
 //   keys      F6 and Shift+F6 round the regions, Ctrl+\ hides and brings back the panels, Alt+1..7, Esc closes
 //             floating layers only;
 //   cell      a note's picture is cut to the viewport cell, and the fight's HUD lies in it;
+//   (the lists are counted with the construct on stage: HIYUKI, the first item, has no moves, so no .st-fx)
 //   requests  / then character, charakuru, animation, vfx, sfx, arena: nothing asked of the effect library or the vendor files;
 //             ?qa: none of those and no studio-* chunk;
-//   frames    p95 of every move of Qingxiao with every panel open and with all hidden, A/B/A/B:
+//   frames    p95 of every move of the construct (tacet) with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
 // Writes <buildDir>/studio-ui-shell.json.
 import { demoURL } from './demo-url.mjs'
@@ -192,6 +193,8 @@ export async function shell({ open, browser, base, outDir, errors }) {
       emptyText: [...document.querySelectorAll('#studio [data-ui="browser"] .sh-empty')].find((n) => n.checkVisibility())?.textContent ?? '',
     }
   })
+  // The construct on stage, so each list (items, clips, moves) has rows: since 2026-12-21 only it has moves.
+  await ev(() => window.__studio.choose('tacet')); await wait(600)
   await ui('show', 'panel:dock'); await wait(120)
   for (const ws of WORKSPACES) {
     await ui('show', 'ws:' + ws); await wait(200)
@@ -370,13 +373,12 @@ export async function shell({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.backdrop('arena')); await wait(700)
   const hud = await ev(() => {
     const b = (s) => { const e = document.querySelector(s); if (!e?.checkVisibility()) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }
-    return { hud: b('#hud'), abilities: b('#abilities') }
+    return { hud: b('#hud') }
   })
   await ev(() => window.__studio.backdrop('studio')); await wait(300)
   await ev((id) => window.__studio.ui.show('ws:' + id), wsBefore); await wait(300)
   report.hud = round(Object.fromEntries(Object.entries(hud).filter(([, v]) => v)))
   assert(hud.hud && hud.hud.every((v, i) => Math.abs(v - arenaCell[i]) <= 1), `the HUD ${hud.hud} is not laid out in the viewport ${arenaCell}`)
-  assert(hud.abilities && hud.abilities[0] >= arenaCell[0] - 1 && hud.abilities[0] + hud.abilities[2] <= arenaCell[0] + arenaCell[2] + 1 && hud.abilities[1] + hud.abilities[3] <= arenaCell[1] + arenaCell[3] + 1, `the ability bar ${hud.abilities} leaves the viewport ${arenaCell}`)
   assert(!(await ev(() => document.getElementById('hud'))), 'the HUD stays in the page after the Phòng tập')
 
   // ---- requests ----
@@ -431,7 +433,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
       requestAnimationFrame(go)
     }), ms)
     const moves = []
-    for (const item of ['qing']) {
+    for (const item of ['tacet']) {
       await ev((i) => window.__studio.choose(i), item); await wait(700)
       for (const fx of await ev(() => [...document.querySelectorAll('.st-fx')].map((b) => b.dataset.fx))) moves.push([item, fx])
     }

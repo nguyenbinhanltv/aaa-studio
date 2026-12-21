@@ -47,16 +47,27 @@ async function open(url) {
   page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
   await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage.
   await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1200)
+  // HIYUKI opens on the "studio" arena, and a room puts the stage on the shared one in its dark mode, whose backdrop
+  // the main renderer links a program for the first time it draws it (a page opened on Qingxiao had it already). Visit it
+  // once and come back, so the checks that the main renderer links nothing for a room measure the rooms alone.
+  const arena = await page.evaluate(() => window.__studio.arena().key)
+  await page.evaluate(() => window.__studio.arena('neutral-grid:dark'))
+  await page.waitForTimeout(400)
+  await page.evaluate((k) => window.__studio.arena(k), arena)
+  await page.waitForTimeout(300)
   return page
 }
 const frames = (page, n) => page.evaluate((n) => new Promise((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go() }), n)
 
 try {
-  const page = await open('studio?item=qing')
+  // HIYUKI, the item the Studio opens on: her katana clips are the clip sources. The VFX drawer entries are the
+  // construct's (tacet) two strikes since the fighter's went with Qingxiao on 2026-12-21 (apps/studio/fxlist.ts);
+  // the sources part goes to the construct for them and comes back.
+  const page = await open('studio?item=hiyuki')
   const v = (fn, arg) => page.evaluate(fn, arg)
   // The room canvas is drawn by the GPU, and on this machine (ANGLE on D3D11, NVIDIA) the same state drawn again
   // is not always the same picture. Measured on work/7, 30 drawings of each of 13 room frames: 1 level, in at most 91
@@ -115,31 +126,31 @@ try {
   }
 
   if (parts.includes('sources')) {
-    // Every VFX drawer entry of Qingxiao is a live source, and nothing else is in the default group.
+    // HIYUKI has no VFX drawer entry, and her clips with effects are pure.
+    assert.equal((await v(() => window.__studio.vfx.sources())).length, 0, 'HIYUKI has game sources')
+    const clips = await v(() => window.__studio.vfx.sources('clip'))
+    say('clip sources', clips.length, clips.slice(0, 4).map((s) => s.id).join(' '))
+    assert(clips.length > 0 && clips.every((s) => s.scrub === 'pure' && s.id.startsWith('clip:hiyuki:')), 'clip sources')
+    // Every VFX drawer entry of the construct is a live source, and nothing else is in the default group.
+    await v(() => window.__studio.choose('tacet'))
+    await page.waitForTimeout(800)
     const rows = await page.$$eval('#studio .st-fx', (n) => n.map((b) => b.dataset.fx))
     const src = await v(() => window.__studio.vfx.sources())
     say('sources', src.length, 'rows', rows.length, rows.join(' '))
     assert.equal(src.length, rows.length, 'one source per VFX entry')
-    assert(src.length >= 10, 'Qingxiao has fewer entries than at HEAD (11)')
-    assert(src.every((s) => s.scrub === 'live' && s.origin === 'game' && s.id.startsWith('game:qing:')), 'a game entry is not live')
-    const clips = await v(() => window.__studio.vfx.sources('clip'))
-    say('clip sources', clips.length, clips.slice(0, 4).map((s) => s.id).join(' '))
-    assert(clips.length > 0 && clips.every((s) => s.scrub === 'pure'), 'clip sources')
+    assert.deepEqual(src.map((s) => s.id), ['game:tacet:parry', 'game:tacet:dodge'], "the construct's two strikes are not its entries")
+    assert(src.every((s) => s.scrub === 'live' && s.origin === 'game'), 'a game entry is not live')
     // A live source: the scrub bar is struck through and does not move under the mouse.
     await show(page, 'VFX')
-    await v(() => window.__studio.vfx.pick('game:qing:E'))
+    // On a page opened on HIYUKI the fight loads first (behind the cover), and the strike plays then. The strike is
+    // the source while it plays: it goes through the timeline (studio.ts fxHost.strike), which must not drop it.
+    await v(() => window.__studio.vfx.pick('game:tacet:parry'))
+    await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:tacet:parry', null, { timeout: 20000 }).catch(() => {})
     await page.waitForTimeout(400)
-    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:qing:E')
+    assert.equal(await v(() => window.__studio.vfx.active()?.id), 'game:tacet:parry', 'the strike picked is not the active source')
     const bar = await page.$('#studio .st-scrub[data-scrub="live"]')
     assert(bar, 'no .st-scrub[data-scrub="live"]')
     assert.equal(await bar.evaluate((n) => getComputedStyle(n).pointerEvents), 'none', 'the live bar takes the pointer')
-    const box = await bar.boundingBox()
-    const before = await bar.evaluate((n) => n.value)
-    await page.mouse.move(box.x + 4, box.y + box.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 5 })
-    await page.mouse.up()
-    assert.equal(await bar.evaluate((n) => n.value), before, 'the live bar moved')
     assert(await page.isVisible('#studio .vx-source[data-scrub="live"] .vx-live'), 'no "back to frame" control')
     assert.match(await page.textContent('#studio .vx-scrubnote'), /chỉ phát lại từ đầu/)
     // Back to frame 30: played again in fixed steps, then held.
@@ -147,10 +158,20 @@ try {
     await frames(page, 4)
     assert.equal(await v(() => window.__studio.replay.fixed()), true, 'not held after "back to frame"')
     assert.equal(await page.textContent('#studio .vx-progress'), '30/30')
+    // Held, the bar stands still: dragging it does not move it (a playing strike moves it on its own).
+    const box = await bar.boundingBox()
+    const before = await bar.evaluate((n) => n.value)
+    await page.mouse.move(box.x + 4, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 5 })
+    await page.mouse.up()
+    assert.equal(await bar.evaluate((n) => n.value), before, 'the live bar moved')
     await page.click('#studio [data-cmd="vfx.resume"]')
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
-    // A clip with effects is pure: the bar scrubs.
+    // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
+    await v(() => window.__studio.choose('hiyuki'))
+    await page.waitForTimeout(800)
     await v((id) => window.__studio.vfx.pick(id), clips[0].id)
     await page.waitForTimeout(300)
     assert.equal(await page.getAttribute('#studio .st-scrub', 'data-scrub'), 'pure')
@@ -1320,8 +1341,8 @@ try {
 
   if (parts.includes('jobs')) {
     // V6: the skill's scripts from the tab, as jobs of the preview server, on dossiers of their own in the temp root:
-    // capture's button off with the reason for a Qingxiao dossier (assets/capture.json has no character since the other
-    // hero went on 2026-12-20, R0, so the capture-under-a-held-lock check went with her dossier),
+    // capture's button off with the reason for a dossier of a character capture.json does not have (assets/capture.json
+    // has no character since the other hero went on 2026-12-20, R0, so the capture-under-a-held-lock check went with her dossier),
     // audit, measure --target, measure and compare on short videos ffmpeg makes here, the R3 table and strip, and
     // step 20's performance runs on the frame-contract sample, written to perf.md.
     const ref = process.env.STUDIO_VFX_REF
@@ -1352,7 +1373,7 @@ try {
     const r3Dir = dossier('sample/r3', { 'spec.json': JSON.stringify(r3, null, 2) + '\n' })
     for (const f of ['clean.mp4', 'take.mp4']) fs.copyFileSync(path.join(jobsDir, f), path.join(r3Dir, f))
     for (const f of sample.accents) for (const [n, c] of [['pose', 'gray'], ['take', 'white']]) ff(['-f', 'lavfi', '-i', `color=c=${c}:s=320x180`, '-frames:v', '1', path.join(r3Dir, `${n}-${f}.png`)])
-    dossier('qingxiao/sword')
+    dossier('stranger/sword')
     const T = '#studio [data-ui="tab:dossier"]'
     const jobState = async () => JSON.parse((await new Promise((done, fail) => http.get(base.replace(/\/$/, '') + '/__studio/vfx/job', { timeout: 10000 }, (res) => { let t = ''; res.on('data', (c) => (t += c)); res.on('end', () => done(t)) }).on('timeout', () => fail(Error('GET job: no answer in 10 s'))).on('error', fail))))
     const openDossier = async (id) => {
@@ -1374,17 +1395,16 @@ try {
     await v(() => window.__studio.commands.run('dossier.refresh'))
     for (const step of ['01', '10', '18', '19', '20']) assert.equal(await page.locator(`${T} .vx-dz-job[data-step="${step}"]`).count(), 1, 'no run row for step ' + step)
 
-    // Qingxiao: no block in capture.json, so "Quay bản sạch" is off and says why.
-    await openDossier('qingxiao/sword')
-    const qing = await v((T) => {
+    // A character with no block in capture.json: "Quay bản sạch" is off and says why.
+    await openDossier('stranger/sword')
+    const off = await v((T) => {
       const b = document.querySelector(T + ' [data-job="01"]')
       return { text: b.textContent, disabled: b.getAttribute('aria-disabled'), why: document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }
     }, T)
-    say('qingxiao capture', JSON.stringify(qing))
-    assert.equal(qing.text, 'Quay bản sạch')
-    assert.equal(qing.disabled, 'true', 'Quay bản sạch is not aria-disabled for Qingxiao')
-    assert.match(qing.why, /capture\.json/)
-    assert.match(qing.why, /xiao-kit/)
+    say('unknown character capture', JSON.stringify(off))
+    assert.equal(off.text, 'Quay bản sạch')
+    assert.equal(off.disabled, 'true', 'Quay bản sạch is not aria-disabled for a character capture.json does not have')
+    assert.match(off.why, /"stranger" không có trong assets\/capture\.json/)
     const refused = await run('01')
     assert.equal(refused.ok, false)
     assert.equal((await jobState()).state, 'idle', 'a disabled capture started a job')

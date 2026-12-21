@@ -86,14 +86,14 @@ function spirit(g: T.Object3D, scene: T.Object3D) {
 }
 // Where the fight's fixed points stand in the hero's own space (metres): the weapon trail's hilt and tip and the two
 // foot shadows. They are where the first fighter's idle pose held them, measured in the game (2026-12-18), and have
-// stood still since Qingxiao was the active fighter; her own sword and head come from projects/studio-demo/content/vfx/stringblade.ts.
+// stood still since; the fighter's own head and hand anchors come from projects/studio-demo/content/practice/stand-in.ts.
 const AT = {
   hilt: [-0.3968, 1.0087, 0.1609],
   tip: [-0.6891, 0.1743, 1.17],
   leftFoot: [0.1372, 0.019, 0.1495],
   rightFoot: [-0.1225, 0.019, -0.1272],
 } satisfies Record<string, [number, number, number]>;
-/** The cast around Qingxiao (projects/studio-demo/content/vfx/stringblade.ts puts her in `hero`): the Tacet Construct, the Echo's spectre and the
+/** The cast around the fighter (projects/studio-demo/content/practice/stand-in.ts puts it in `hero`): the Tacet Construct, the Echo's spectre and the
  *  fight's fixed points. */
 export async function actors(scene: T.Scene) {
   const droneFile = await loader.loadAsync("/assets/dummy.glb");

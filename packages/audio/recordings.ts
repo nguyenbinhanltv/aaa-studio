@@ -58,12 +58,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
     add('ice' + (num % 3), num < 3 || num === 13 ? .78 : .36, .78 + num % 4 * .09, .008)
     dry = .45
   } else switch (id) {
-    case 'sfx_qing_aero_slash':
-    case 'sfx_qing_flying_sword_volley':
-      add('wind' + (11+v), 1, 1.25, .105, 0, 1)
-      add('draw' + v, .39, 1.08, .012, .2)
-      dry = .4
-      break
     case 'sfx_dodge_whoosh':
     case 'spin':
     case 'ground-slash':
@@ -89,10 +83,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
       dry = .33
       break
     case 'sfx_stagger_break':
-    case 'sfx_boss_cataclysm_slam':
-    case 'sfx_boss_vortex_monolith':
-    case 'sfx_qing_heavens_reckoning':
-    case 'sfx_qing_liberation_burst':
     case 'flash':
     case 'starburst':
     case 'spin-burst':
@@ -104,7 +94,6 @@ export function mixFoley(p: Pcm, bank: Bank, id: string, v = 0): Pcm {
       dry = .46
       break
     case 'sfx_env_tile_shift':
-    case 'sfx_boss_claw_dash':
       add('rock' + v, .69, 1.15)
       add('draw' + v, .66, .66)
       add('ice1', .38, .48, .04)

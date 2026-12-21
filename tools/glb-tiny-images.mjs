@@ -1,8 +1,8 @@
 // Replace every image embedded in a GLB by one pixel. Geometry, skins and animation keep their bytes
 // (meshopt-packed views included); only offsets move.
 //   node tools/glb-tiny-images.mjs <in.glb> <out.glb> [--magenta]
-// For Qingxiao's old rig (public/assets/qingxiao/qingxiao.glb): it runs hidden, with every layer off
-// (projects/studio-demo/content/vfx/frostblade.ts), so its 3.4 MB of pictures were downloaded and never drawn.
+// Made for a rig that runs hidden, with every layer off, so its pictures were downloaded and never drawn (the old
+// fighter's, removed 2026-12-21).
 // Default pixel by image name: *_normal a flat normal, *_rm rough and not metal, anything else mid grey.
 // --magenta paints every one magenta, to check on screen that nothing draws them.
 import { readFileSync, writeFileSync } from "node:fs";

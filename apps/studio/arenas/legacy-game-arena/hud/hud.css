@@ -19,9 +19,9 @@
   top: 26px;
   left: 30px;
   width: 208px;
-  max-height: calc(100vh - 74px);
+  max-height: 81vh;
   overflow-y: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
   background: linear-gradient(100deg, #0c1421c4, #17203270 75%, transparent);
   padding: 12px 12px 10px;
   border-left: 2px solid #fbdfabbb;
@@ -139,11 +139,11 @@
   );
 }
 /* The old panel's folds (the ?qa page; the Studio moves the Audio Mix into its drawer). */
-:is(#qingKit, #audioMix) {
+#audioMix {
   margin-top: 5px;
   border-top: 1px solid #ffffff38;
 }
-:is(#qingKit, #audioMix) summary {
+#audioMix summary {
   pointer-events: auto;
   cursor: pointer;
   display: flex;
@@ -157,16 +157,16 @@
   color: #f9da9a;
   list-style: none;
 }
-:is(#qingKit, #audioMix) summary::-webkit-details-marker {
+#audioMix summary::-webkit-details-marker {
   display: none;
 }
-:is(#qingKit, #audioMix) summary:after {
+#audioMix summary:after {
   content: "–";
   margin-left: auto;
   font-size: 15px;
   color: var(--accent);
 }
-:is(#qingKit, #audioMix):not([open]) summary:after {
+#audioMix:not([open]) summary:after {
   content: "+";
 }
 #audioMix .mix-row {
@@ -222,10 +222,6 @@
   border-radius: 3px;
   background: #1117215c;
 }
-#panel #bossPick button.on {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 /* The HUD is ONE layer that exists all session (the ultimate fades it as one).
    Fading the children instead moves each onto a new layer mid-fight, and the
    first raster there made Skia Graphite compile a pipeline for ~170 ms. */
@@ -256,6 +252,16 @@
   left: 50%;
   transform: translateX(-50%);
 }
+/* Tạ Hồi Yến's cut and what it dealt (hud.ts roster), over her health; empty for the stand-in. */
+#cut:not(:empty) {
+  padding: 5px 0;
+  font-size: var(--st-text-sm, 12px);
+  font-weight: 600;
+  text-align: center;
+  color: #c4ffee;
+  text-shadow: 0 1px 3px #000;
+  background: linear-gradient(90deg, transparent, #031821c7 20% 80%, transparent);
+}
 #hp {
   height: 9px;
   margin-top: 5px;
@@ -278,66 +284,6 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-size: 12px;
-}
-#abilities {
-  position: absolute;
-  right: 38px;
-  bottom: 49px;
-  display: flex;
-  align-items: end;
-  gap: 15px;
-}
-.skill {
-  width: 58px;
-  aspect-ratio: 1;
-  position: relative;
-  border: 1px solid #fff9;
-  border-radius: 50%;
-  background: radial-gradient(#19202c95, #080a12e8);
-  box-shadow:
-    0 0 0 3px #151a2544,
-    inset 0 0 0 3px #151a2566,
-    inset 0 0 0 4px #fff4;
-  display: grid;
-  place-items: center;
-}
-.skill svg {
-  width: 70%;
-  filter: drop-shadow(0 1px 4px #fff4);
-  stroke-width: 1.55;
-}
-.skill.ready {
-  box-shadow:
-    0 0 10px #fff5,
-    inset 0 0 13px #ffffff38;
-  border-color: #fff;
-}
-.skill:last-child {
-  width: 73px;
-  background: radial-gradient(
-    color-mix(in srgb, var(--accent) 60%, #1a0e25),
-    #160e1c
-  );
-  border-color: #ffbdbb;
-}
-.skill:last-child.ready {
-  box-shadow:
-    0 0 17px var(--accent),
-    inset 0 0 13px var(--accent);
-}
-.skill kbd {
-  position: absolute;
-  top: 91%;
-  background: #101320db;
-  z-index: 1;
-}
-.skill i {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font: 600 18px "Segoe UI";
 }
 .number {
   position: fixed;
@@ -366,13 +312,6 @@
 .parry {
   color: #fff4ae;
   font-size: 46px;
-}
-@media (max-width: 1160px) {
-  #abilities {
-    transform-origin: bottom right;
-    transform: scale(0.8);
-    right: 20px;
-  }
 }
 @media (max-width: 940px) {
   #player {
@@ -469,43 +408,4 @@
 }
 #player:before {
   inset: -24px -58px;
-}
-.skill.ready {
-  animation: pop 0.32s ease-out;
-}
-.skill.ready:is(:last-child, :nth-child(4)):after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border: 1px solid var(--accent);
-  box-shadow:
-    0 0 11px var(--accent),
-    inset 0 0 6px var(--accent);
-  border-radius: 50%;
-  animation: charge 1.55s infinite alternate ease-in-out;
-}
-@keyframes charge {
-  from {
-    opacity: 0.69;
-  }
-  /* Opacity only: a brightness filter here made the compositor compile a
-     colour-matrix pipeline in the middle of a fight (a 25 ms frame). */
-  to {
-    opacity: 1;
-  }
-}
-/* Paint-only "ready" ring. A transform bounce promoted the shadowed button to its
-   own layer mid-fight, which made Skia Graphite stall ~80 ms compiling pipelines. */
-@keyframes pop {
-  0% {
-    outline: 2px solid #fff0;
-    outline-offset: -3px;
-  }
-  35% {
-    outline: 2px solid #fffc;
-  }
-  100% {
-    outline: 2px solid #fff0;
-    outline-offset: 9px;
-  }
 }

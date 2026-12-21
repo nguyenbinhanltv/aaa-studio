@@ -89,9 +89,9 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 
 ### 3.4 Bringing a character into the project
 
-Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM version of the asset in SQLite. One shared VRM loading module (gathered from `xueli.ts` and the VRM part of `vrm/view.ts`) opens every VRM character of the project in Nhân vật and Hoạt ảnh. The item list also takes characters from the catalog, not only the hard-coded `ALL` list. To go back to an earlier version, pick that version.
+Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM version of the asset in SQLite. One shared VRM loading module (gathered from *xueli.ts* and the VRM part of `vrm/view.ts`) opens every VRM character of the project in Nhân vật and Hoạt ảnh. The item list also takes characters from the catalog, not only the hard-coded `ALL` list. To go back to an earlier version, pick that version.
 
-Done in round A8: the version in use is kept in SQLite (`avatar_current`, migration 006) and read with the versions on the project's routes ([Characters](../architecture/local.md#characters)); each finished character is the item `avatar:<id>` of Nhân vật and Hoạt ảnh, on the VRM stand of `apps/studio/xueli.ts`, with the workshop's walk as its clip; Sổ nhân vật's **Phiên bản** row picks a version. The items are read only when the workshop uses the project's routes (the default since round A7), not on the mock (`?avatars=mock`).
+Done in round A8: the version in use is kept in SQLite (`avatar_current`, migration 006) and read with the versions on the project's routes ([Characters](../architecture/local.md#characters)); each finished character is the item `avatar:<id>` of Nhân vật and Hoạt ảnh, on the VRM stand of `apps/studio/vrm-stand.ts` (in *apps/studio/xueli.ts* until Tuyết Ly was removed on 2026-12-21), with the workshop's walk as its clip; Sổ nhân vật's **Phiên bản** row picks a version. The items are read only when the workshop uses the project's routes (the default since round A7), not on the mock (`?avatars=mock`).
 
 ### 3.5 The agent and paid services
 

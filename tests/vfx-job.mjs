@@ -62,13 +62,13 @@ try {
 
   await check('capture: the character must be in capture.json; its flags are checked', async () => {
     assert.equal((await post('capture', ['--character', 'nobody', '--move', 'E', '--out', 'x'])).status, 400)
-    assert.equal((await post('capture', ['--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, 'capture.json has no character')
+    assert.equal((await post('capture', ['--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, 'capture.json has no character')
     assert.equal((await post('capture', ['--character', 'toString', '--move', 'E', '--out', 'x'])).status, 400)
     // The flags are read in order, so each bad one comes before --character.
-    assert.equal((await post('capture', ['--config', 'other.json', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, '--config')
-    assert.equal((await post('capture', ['--move', 'E', '--move', 'K', '--character', 'qing', '--out', 'x'])).status, 400, 'twice')
-    assert.equal((await post('capture', ['--distance', 'far', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, 'number')
-    assert.equal((await post('capture', ['--port', '80', '--character', 'qing', '--move', 'E', '--out', 'x'])).status, 400, '--port')
+    assert.equal((await post('capture', ['--config', 'other.json', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, '--config')
+    assert.equal((await post('capture', ['--move', 'E', '--move', 'K', '--character', 'hiyuki', '--out', 'x'])).status, 400, 'twice')
+    assert.equal((await post('capture', ['--distance', 'far', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, 'number')
+    assert.equal((await post('capture', ['--port', '80', '--character', 'hiyuki', '--move', 'E', '--out', 'x'])).status, 400, '--port')
   })
 
   await check('--out outside work/vfx-ref is refused', async () => {
