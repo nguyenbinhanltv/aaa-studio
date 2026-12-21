@@ -50,15 +50,23 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
   page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
   await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
-  // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
+  // Studio v2 G9b: __studio.ready settles once the first item is on stage.
   await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForTimeout(1200)
+  // HIYUKI opens on the "studio" arena, and a room puts the stage on the shared one in its dark mode, whose backdrop
+  // the main renderer links a program for the first time it draws it (a page opened on Qingxiao had it already). Visit it
+  // once and come back, so the checks that the main renderer links nothing for a room measure the rooms alone.
+  const arena = await page.evaluate(() => window.__studio.arena().key)
+  await page.evaluate(() => window.__studio.arena('neutral-grid:dark'))
+  await page.waitForTimeout(400)
+  await page.evaluate((k) => window.__studio.arena(k), arena)
+  await page.waitForTimeout(300)
   return page
 }
 
 try {
-  const page = await open('studio?item=qing')
+  const page = await open('studio?item=hiyuki')
   const v = (fn, arg) => page.evaluate(fn, arg)
   const cmd = (id, arg) => v(([id, arg]) => window.__studio.commands.run(id, arg), [id, arg])
   const canvasCount = () => v(() => document.querySelectorAll('canvas').length)
@@ -120,7 +128,7 @@ try {
     return p
   }
   /** The main renderer's program count once it holds still. Studio v3 B2: Kỹ năng VFX brings the fight in on a lean page
-   *  (?item=qing), and its warm-up links a program a moment after the workspace opens. */
+   *  (?item=hiyuki), and its warm-up links a program a moment after the workspace opens. */
   async function settled() {
     let programs = -1
     for (let k = 0, same = 0; k < 60 && same < 4; k++) {
@@ -477,7 +485,7 @@ try {
   if (parts.includes('layout')) {
     // studio-test.mjs's layout check, on the Studio's smallest desk, 1024 x 768: the room's picture shows, its panel
     // does not spill sideways and its last control can be reached.
-    const small = await open('studio?item=qing', { width: 1024, height: 768 })
+    const small = await open('studio?item=hiyuki', { width: 1024, height: 768 })
     const rows = []
     for (const [id, last] of [['prism', 'room.import'], ['materials', 'room.backdrop']]) {
       await show(small, 'VFX')
