@@ -10,9 +10,8 @@ Tìm theo công việc. Đọc hướng dẫn vận hành để chạy hệ th�
 
 ## Kiến trúc
 
-- [Cấu trúc từng thư mục và thứ tự tách mã · Đề xuất](architecture/structure.md)
+- [Kiến trúc AAA Studio: thư mục, phụ thuộc, khởi động, dữ liệu dự án](architecture/overview.md)
 - [Kiến trúc local của AAA Studio](architecture/local.md)
-- [Kiến trúc giao diện và runtime](architecture/overview.md)
 
 ## Sử dụng Studio
 

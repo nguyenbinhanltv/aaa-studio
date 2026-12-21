@@ -1,6 +1,6 @@
 # Studio trống và dự án mẫu studio-demo
 
-**P6 local · Đã triển khai luồng một dự án.** Xem [cách sử dụng](../studio/guide.md), [sơ đồ file đang chạy](../../projects/studio-demo/README.md) và [kiểm nghiệm](../operations/verification.md). Phần khảo sát và tiêu chí dưới đây ghi mốc xuất phát và phạm vi thiết kế trong [lộ trình](../roadmap.md). Khi có khác biệt về quyền sở hữu nội dung hoặc cách mở Studio, dùng kế hoạch này thay đề xuất cũ trong [bản phân tích thư mục](../architecture/structure.md). Các lô giao diện đang chạy vẫn kiểm theo mốc của chúng.
+**P6 local · Đã triển khai luồng một dự án.** Xem [cách sử dụng](../studio/guide.md), [sơ đồ file đang chạy](../../projects/studio-demo/README.md) và [kiểm nghiệm](../operations/verification.md). Phần khảo sát và tiêu chí dưới đây ghi mốc xuất phát và phạm vi thiết kế trong [lộ trình](../roadmap.md). Các lô giao diện đang chạy vẫn kiểm theo mốc của chúng.
 
 ## Trải nghiệm đã chọn
 
