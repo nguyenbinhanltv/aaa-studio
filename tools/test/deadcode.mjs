@@ -4,6 +4,8 @@
 // A file counts as reached when the bundle from apps/studio/boot.ts includes it (static and dynamic imports),
 // when a reachable Vite module imports a local asset glob,
 // when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration.
+// The avatar engine in packages/avatar also counts as reached from its Node users (apps/api/avatar, pipelines/avatar);
+// its assets/ and PROVENANCE.json are read by path at run time (Blender, Python, the Vite routes, tools/studio/charakuru-check.mjs).
 import { build } from 'esbuild'
 import ts from 'typescript'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -56,6 +58,18 @@ const result = await build({
   ],
 })
 for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
+const engineEntries = []
+const walkEngine = (d) => {
+  for (const n of readdirSync(join(root, d))) {
+    const p = d + '/' + n
+    statSync(join(root, p)).isDirectory() ? walkEngine(p) : n.endsWith('.mjs') && engineEntries.push(p)
+  }
+}
+walkEngine('apps/api/avatar')
+walkEngine('pipelines/avatar')
+const engine = await build({ absWorkingDir: root, entryPoints: engineEntries, bundle: true, write: false, metafile: true, format: 'esm', platform: 'node', packages: 'external', outdir: 'out', logLevel: 'silent' })
+for (const p of Object.keys(engine.metafile.inputs)) reached.add(resolve(root, p))
+for (const p of all) if (/^packages\/avatar\/(assets\/|PROVENANCE\.json$)/.test(rel(p))) reached.add(p)
 for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of packages/vfx/library/*.mjs, as .d.ts
 const sources = all.filter((p) => /\.ts$/.test(p))
 for (const p of sources) {

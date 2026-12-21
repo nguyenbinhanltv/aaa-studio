@@ -1,0 +1,4 @@
+interface:
+  display_name: "キャラクターの画像"
+  short_description: "頭（髪込み）と体の8枚と三面図を完成した立ち絵の塗りで描き、印の付いた画像を直して登録します"
+  default_prompt: "$character-images を使い、依頼文の画像の依頼を進めてください。"
