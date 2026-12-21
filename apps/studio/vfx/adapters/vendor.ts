@@ -43,6 +43,17 @@ interface Vfx {
 }
 const STEP = 1 / 30;
 
+/** A pass that draws nothing: it shows or hides an object of the scene between two passes of a composer. */
+function seen(object: () => T.Object3D | undefined, visible: boolean): Pass {
+  const p = new Pass();
+  p.needsSwap = false;
+  p.render = () => {
+    const o = object();
+    if (o) o.visible = visible;
+  };
+  return p;
+}
+
 /** The effect `make()` built, mounted in `scene` and drawn by `gl` with `camera`; `redraw` asks the room's viewport for a
  *  frame, which calls back render(). With `placed` (Studio v2 V4, "Đặt vào cảnh"), `scene` is the Studio's own: only
  *  the effect's objects are touched, the stand-in weapon turns about `placed.origin`, and after each pose(seconds)
@@ -131,7 +142,12 @@ export function vendorSource(
         fx.setSubjects?.(scene, camera, target ? [target] : []);
         composer = new EffectComposer(gl);
         composer.addPass(new RenderPass(scene, camera));
+        // The shared stage (stagekit's ownStage, opaque custom shaders) is drawn, then hidden while the pass reads the
+        // scene's opaque meshes for its mask, which refuses a custom shader; it shows again for the next frame.
+        const stage = () => scene.getObjectByName("stage:own");
+        composer.addPass(seen(stage, false));
         composer.addPass(fx as unknown as Pass);
+        composer.addPass(seen(stage, true));
         output = new OutputPass();
         composer.addPass(output);
       }

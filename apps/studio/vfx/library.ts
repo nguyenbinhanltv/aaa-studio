@@ -50,8 +50,9 @@ export function vendorRoom(): VendorRoom {
     async mount(_el, ctx) {
       const { gl, camera } = ctx.view;
       // gallery.mjs's sky and sun and its long lens range for the giant effects. Studio v3 N3: on the shared stage
-      // instead of the gallery's dark floor grid and plain background, drawn as the main scene draws it (`look`): the
-      // room has no tone mapping and no bloom of its own, so the effect still looks as in the gallery.
+      // instead of the gallery's dark floor grid and plain background, drawn as the main scene draws it (every room's
+      // stage goes through `look`): the room has no tone mapping and no bloom of its own, so the effect still looks as
+      // in the gallery.
       camera.fov = 42;
       camera.near = 0.07;
       camera.far = 1700;
@@ -61,8 +62,9 @@ export function vendorRoom(): VendorRoom {
         sun = new T.DirectionalLight(0xfff6e6, 2);
       sun.position.set(4, 7, 3);
       scene.add(sky, sun);
-      // The gallery's grid stood 4 cm under the ground the effects stand on.
-      const stage = ctx.stage.dress(scene, { ground: -0.04, look: true });
+      // The gallery's grid stood 4 cm under the ground the effects stand on, and was lines: it hid nothing under the
+      // ground, where the volumes of fire-explosion, energy-burst and shockwave reach (audit row 11).
+      const stage = ctx.stage.dress(scene, { ground: -0.04, solid: false });
       const look = new T.Vector3();
       function home() {
         if (!source) return;
@@ -95,8 +97,11 @@ export function vendorRoom(): VendorRoom {
         const mod = (await import(/* @vite-ignore */ base + id + ".js")) as { default: (o: object) => unknown };
         const old = source;
         old?.dispose();
-        // Drawn in dark ink for paper (the gallery gave it a cream page): Sáng, whatever the room's Sân says.
-        stage.hold?.(id === "comic-ink-arcs" ? "light" : null);
+        // Drawn in dark ink for paper (the gallery gave it a cream page): Sáng, whatever the room's Sân says, and no
+        // floor, which is dark in both modes: the ink lies on the light cyclorama, as on the page (audit row 11).
+        const ink = id === "comic-ink-arcs";
+        stage.hold?.(ink ? "light" : null);
+        stage.floor(!ink);
         source = vendorSource(entry, mod.default, scene, gl, camera, () => ctx.view.draw());
         home();
         name.textContent = `${shotOf(entry)[0]} · ${entry.name}`;

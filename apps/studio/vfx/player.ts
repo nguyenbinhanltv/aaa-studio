@@ -676,6 +676,10 @@ export function studioVfx(host: VfxHost) {
       labBackground: (color: string) => shell.labBackground(color),
       /** The shared stage's mode in the rooms: "dark" (Tối) or "light" (Sáng). */
       stageMode: () => shell.mode(),
+      /** How the open room's scenes are dressed: per scene { kind: "look" (the shared stage through stagekit's look),
+       *  "plain" (its colour as a background) or "lab" (the comparison's lab backdrop), mode, floor, root }; null with
+       *  no room open (tests/studio-stagekit.mjs part 7). */
+      roomStage: () => shell.stages(),
       /** The open room's paint pad (paintpad.ts): size, a hash of its pixels, undo steps kept, tool, or null. */
       pad: () => shell.pad(),
       /** The room canvas's pixels now: a hash, mean and near-white share of display values, and the GL error. */
