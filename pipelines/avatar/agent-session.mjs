@@ -6,16 +6,20 @@
 //   node pipelines/avatar/agent-session.mjs fail     [URL] REQUEST_ID --reason "TEXT"
 //   node pipelines/avatar/agent-session.mjs status   [URL]
 //
-// URL is the app's address from the request text (http://127.0.0.1:8766); without it the
-// kit's running app is looked up on ports 8766-8775. begin prints, as JSON, everything the
+// URL is the address from the request text: in the Studio the project's route base
+// (http://127.0.0.1:PORT/studio-api/v1/projects/<project>/avatars), or an engine server's origin
+// (http://127.0.0.1:8766, node apps/api/avatar/server.mjs); without it the engine server is looked up on
+// ports 8766-8775. On the local API (AAA_PORT, default 47831) the project's owner key is read from
+// AAA_HOME/sessions/<project>/owner.key. begin prints, as JSON, everything the
 // agent needs: the character folder, what to read, the steps, what to make and the report
 // commands. Exit codes: 0 done, 1 error, 2 the app is not running or the user stopped the work.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import {ROOT as kit,script,skillFile,AGENT_DOCS} from './layout.mjs';
 const slash=p=>p.replaceAll('\\','/');
-const USAGE='Usage: node pipelines/avatar/agent-session.mjs begin|progress|complete|fail|status [http://127.0.0.1:8766] REQUEST_ID [--step N/TOTAL] [--line TEXT] [--reason TEXT]';
+const USAGE='Usage: node pipelines/avatar/agent-session.mjs begin|progress|complete|fail|status [URL] REQUEST_ID [--step N/TOTAL] [--line TEXT] [--reason TEXT]';
 const [command,...args]=process.argv.slice(2);
 if(!['begin','progress','complete','fail','status'].includes(command)){console.error(USAGE);process.exit(1);}
 
@@ -54,11 +58,23 @@ async function find(){
 }
 if(!base)base=await find();
 const url=new URL(base);
-if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||url.username||url.password){console.error('アプリのURL（http://127.0.0.1:ポート）を指定してください。 / Give the app URL (http://127.0.0.1:PORT).');process.exit(1);}
+// The route base: the Studio's /studio-api/v1/projects/<project>/avatars, or /api on an engine server.
+const studio=/^\/studio-api\/v1\/projects\/([a-z0-9][a-z0-9_-]{0,63})\/avatars\/?$/.exec(url.pathname);
+if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||url.username||url.password||url.search||!(studio||url.pathname==='/')){console.error('アプリのURL（http://127.0.0.1:ポート）を指定してください。 / Give the app URL (http://127.0.0.1:PORT or http://127.0.0.1:PORT/studio-api/v1/projects/<project>/avatars).');process.exit(1);}
+const routeBase=studio?`/studio-api/v1/projects/${studio[1]}/avatars`:'/api';
+const address=url.origin+(studio?routeBase:'');
+// The local API asks for the project's owner key; the Studio's Vite server asks for none.
+function ownerKey(){
+ if(!studio||Number(url.port)!==Number(process.env.AAA_PORT||47831))return null;
+ const home=process.env.AAA_HOME||path.join(process.env.LOCALAPPDATA||os.homedir(),'AAAStudio','local');
+ try{return fs.readFileSync(path.join(home,'sessions',studio[1],'owner.key'),'utf8').trim()||null;}catch{return null;}
+}
+const key=ownerKey();
 
 async function call(route,body){
  let response;
- try{response=await fetch(new URL(route,url),body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});}
+ const headers={'X-Studio':'1',...(key?{Authorization:'Bearer '+key}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})};
+ try{response=await fetch(new URL(routeBase+route,url.origin),body===undefined?{headers}:{method:'POST',headers,body:JSON.stringify(body)});}
  catch(e){if(network(e))down(url.origin);throw e;}
  const data=await response.json().catch(()=>null);
  if(!response.ok){
@@ -69,12 +85,12 @@ async function call(route,body){
 }
 const enc=encodeURIComponent,id=target;
 
-if(command==='status'){console.log(JSON.stringify(await call('/api/requests/current'),null,2));process.exit(0);}
+if(command==='status'){console.log(JSON.stringify(await call('/requests/current'),null,2));process.exit(0);}
 
 if(command==='begin'){
  const kind=flags.kind||words.shift();
- const b=await call(`/api/requests/${enc(id)}/begin`,kind?{kind}:{});
- const r=b.request,run=`node "${slash(script('agent-session.mjs'))}"`,a=`${url.origin} ${r.id}`;
+ const b=await call(`/requests/${enc(id)}/begin`,kind?{kind}:{});
+ const r=b.request,run=`node "${slash(script('agent-session.mjs'))}"`,a=`${address} ${r.id}`;
  const instructions=[path.join(AGENT_DOCS,'AGENTS.md')].find(f=>fs.existsSync(f));   // the kit's AGENTS.md, kept in .agents/avatar
  const skills=['charakit-project',...b.skills].map(skillFile).filter(f=>fs.existsSync(f));
  console.log(JSON.stringify({
@@ -101,13 +117,13 @@ if(command==='progress'){
  }
  const line=flags.line??(words.length?words.join(' '):undefined);
  if(line!==undefined)body.line=line;
- const r=await call(`/api/requests/${enc(id)}/progress`,body);
+ const r=await call(`/requests/${enc(id)}/progress`,body);
  console.log(JSON.stringify(r));process.exit(0);
 }
 
-if(command==='complete'){console.log(JSON.stringify(await call(`/api/requests/${enc(id)}/complete`,{})));process.exit(0);}
+if(command==='complete'){console.log(JSON.stringify(await call(`/requests/${enc(id)}/complete`,{})));process.exit(0);}
 
 if(command==='fail'){
  const reason=flags.reason??words.join(' ');
- console.log(JSON.stringify(await call(`/api/requests/${enc(id)}/fail`,{reason})));process.exit(0);
+ console.log(JSON.stringify(await call(`/requests/${enc(id)}/fail`,{reason})));process.exit(0);
 }
