@@ -7,7 +7,12 @@ The Studio stores project data in SQLite and a file store on the machine. It nee
 ```mermaid
 flowchart LR
   UI[Studio in the browser] -->|/__studio/projects/.../editor| Vite[Plugin Vite]
+  UI -->|/studio-api/v1/projects/.../avatars| Vite
+  Agent[Agent CLI] -->|the address in the request| Vite
   Vite --> Editor[editor.ts]
+  Vite --> Avatars[avatar/studio.mjs]
+  Avatars -->|when the backend holds the write lock| API
+  Avatars --> Store
   Console[Admin page] -->|loopback, owner key| API[server.ts]
   MCP[MCP stdio] -->|loopback, read key| API
   W[Worker] -->|loopback, worker key| API
@@ -18,13 +23,14 @@ flowchart LR
   R --> I[Game importer]
 ```
 
-In the diagram: the Studio in the browser calls the Vite plugin; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor goes through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads.
+In the diagram: the Studio in the browser calls the Vite plugin, for the working document and for the characters; the agent CLI calls back the address its request names; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor and the character routes go through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads.
 
 | Component | File | Role |
 |---|---|---|
 | Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
 | HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
 | Editor | `apps/api/editor.ts` | The working document of `studio-demo`. The `tools/vite-project.ts` plugin calls it in dev and preview |
+| Characters | `apps/api/avatar/studio.mjs`, `apps/api/avatars.ts` | The character workshop's routes for each project and their SQLite index ([Characters](#characters)). The `tools/vite-vrm.ts` plugin and `server.ts` mount them |
 | Node client | `apps/api/client.ts` | HTTP client with a session key, used by MCP, the worker and the editor |
 | MCP | `apps/mcp/index.ts` | Eight read-only tools over stdio |
 | Worker | `apps/worker/index.ts` | Takes file-check jobs, sends reports |
@@ -36,12 +42,12 @@ In the diagram: the Studio in the browser calls the Vite plugin; the admin page 
 
 - **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`. The Store refuses a root inside the repo or on a UNC network path.
 - **Connection.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. The Store checks FK and WAL again after turning them on. Each write transaction opens with `BEGIN IMMEDIATE`. A lock wait timeout returns `BUSY` (409, with `retryable`).
-- **Migrations.** Four files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
+- **Migrations.** Five files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
 - **Files.** Every path goes through `guardPath`: it refuses symlinks, junctions and paths with the wrong letter case. New files are created with the `wx` flag, mode 0600, and `fsync`. Overwrites use a temporary file and then a rename. Reading an object always checks its SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
 
 ### Tables
 
-24 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
+26 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
 
 ```mermaid
 erDiagram
@@ -64,6 +70,9 @@ erDiagram
   JOBS ||--o{ JOB_ATTEMPTS : tries
   JOB_ATTEMPTS ||--o| JOB_OUTPUTS : reports
   ASSET_VERSIONS ||--o{ NOTES : annotates
+  ASSETS ||--o| AVATARS : indexes
+  AVATARS ||--o{ AVATAR_VERSIONS : finished
+  BLOBS ||--o{ AVATAR_VERSIONS : stores
 ```
 
 | Migration | Tables | Main constraints |
@@ -72,6 +81,7 @@ erDiagram
 | `002-release.sql` | `bundles`, `bundle_items`, `reviews`, `approvals`, `qa_runs`, `releases`, `release_pins` | A review decision is `approved` or `changes_requested`, append-only, never edited. A release is in the state `publishing`, `published` or `revoked` |
 | `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | A job is unique per project and request key. An attempt stores the worker, the token hash and the lease expiry. Notes are tied to a revision and a frame |
 | `004-requests.sql` | `requests` | Results of write commands by `Idempotency-Key` |
+| `005-avatars.sql` | `avatars`, `avatar_versions` | One row per character of a project, tied to its asset: name, state (`active`, `broken`, `trashed`), step, level, finished, the request on it. A finished VRM is unique per character and hash, numbered from 1, and points to a blob |
 
 ## File store
 
@@ -86,9 +96,11 @@ erDiagram
   projects/<project>/published.json                  list of published releases
   projects/<project>/backups/<uuid>.json             copy taken before the working document is reset
   projects/<project>/annotations/                    Studio notes and images
+  projects/<project>/avatars/c_xxxxxxxx/             one character: project.json and its files
+  projects/<project>/avatars/settings.json  request.json  motions/  .trash/
 ```
 
-The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; Studio notes and images.
+The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; Studio notes and images; one character's folder; the project's workshop settings, its one agent request, its motions and its deleted characters.
 
 Objects are stored by SHA-256, once per project. The integration run creates its own store in `pilot/run-*` next to AAA_HOME.
 
@@ -151,6 +163,46 @@ Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates th
 - Errors return `{code, requestId, retryable, fieldErrors}`: 401 missing key, 403 wrong permission or wrong origin, 404 not found or outside the project, 409 conflict or busy, 412 wrong base revision, 413 body too large, 415 wrong type, 422 invalid data, 507 disk full.
 - The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write notes.
 
+## Characters
+
+Round A2 of the [character workshop plan](../planning/charakuru.md) puts each project's characters in its own store and mounts the avatar engine (`apps/api/avatar`, from the Charakuru kit 2.0.0) under the project. `apps/api/avatar/studio.mjs` maps the routes to the engine's handlers; the engine's own server (`apps/api/avatar/server.mjs`, `/api` on port 8766) stays for tests and agents without the Studio.
+
+- **Store.** `AAA_HOME/projects/<project>/avatars/` holds the character folders directly (`store/paths.mjs` `isProjectStore`). Writing a character follows the engine's rule: files first with their SHA-256, then `project.json` in one rename, refused when it changed since it was read. `project.json` stays the kit's `charakit` format (version 4–6), so a `.charakit` exported here opens in the kit. A project's store defaults its agent texts to English.
+- **Where it runs.** On the Vite server in dev and preview (`tools/vite-vrm.ts`), for the projects of `projects/` and AAA_PROJECTS, only through `fromStudio` (loopback, same origin), and every write must carry `X-Studio: 1`. When another process holds `writer.lock` and the local API answers `/health`, Vite forwards the request to the API with the project's owner key and `X-Avatar-Callback` (its own address). On the local API the routes need the project's owner key (the read key may only GET); they also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON. Vite no longer takes `/api` or `/__vrm/api`.
+- **Callback.** A request's text names the exact address to call back: the project's routes on the server the screen used (`http://<host>/studio-api/v1/projects/<project>/avatars`). `pipelines/avatar/agent-session.mjs` takes that address, sends `X-Studio: 1`, and adds the owner key from `AAA_HOME/sessions/<project>/owner.key` when the address is the local API's port.
+- **Index.** After every write that succeeds, and for every project when the local API starts, `syncIndex()` reads the store (characters and **request.json**) and `indexAvatars()` updates `assets` (head 0 until the character has catalog revisions) and `avatars`; a character gone from the store is marked `trashed`. **Hoàn tất**, and an agent's `complete` on a finished character, keep the finished VRM (the same bytes as `export.vrm`) as an object and a numbered row in `avatar_versions`. The index is derived: the folders are the source of truth.
+- **Request state across processes.** The request store re-reads **request.json** when it changed on disk, so Vite and the local API can serve a project one after the other.
+
+Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are `{error: {code, message}}` with the engine's codes; the guards' refusals (403) use the same shape on Vite and the backend's `{code}` shape on the local API.
+
+| Method and path | Body | Answer |
+|---|---|---|
+| GET `<base>` | — | the characters, newest first: `{id, name, updatedAt, step, level, finished, thumb: {kind, url}, job}` |
+| POST `<base>` | `{name?}` | 201, the new character |
+| POST `<base>/import` | `.charakit` bytes | 201, the imported character (new id) |
+| GET, PATCH, DELETE `<base>/<id>` | PATCH `{name}` | GET adds `files: {source, vrm, expressions}`, `info`, `vrmSize`, `gazeScale`, `integrated`, `warnings`; DELETE moves it to `.trash` and answers `{ok, id}` |
+| POST `<base>/<id>/duplicate` | — | 201, the copy |
+| PUT `<base>/<id>/thumbnail?kind=custom\|snapshot` | image or video bytes | the character |
+| GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |
+| GET `<base>/<id>/export.vrm`, `<base>/<id>/export.charakit` | — | downloads |
+| POST `<base>/<id>/remake` | `{from, copy}` | the character (201 for a copy) |
+| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?}` | the data of steps 1–4 |
+| PUT `<base>/<id>/early/source` | PNG, JPEG or WebP bytes; `X-Filename` (URL-encoded) | the data of steps 1–4 |
+| PUT `<base>/<id>/early/overlay/<key>` | PNG bytes (empty removes) | `{ok}` |
+| PATCH `<base>/<id>/info` | part of the VRM information | `{info}` |
+| PATCH `<base>/<id>/gaze` | `{scale}` (0.5–2.5) | `{gazeScale}` |
+| POST `<base>/<id>/review`, `<base>/<id>/finish` | — | `{ok, id, step: "review"}`, `{ok, id, finished: true}` |
+| POST `<base>/requests` | `{characterId, kind, input?, id?, text?, preview?}` | `{request, text}`: 200 for a draft, 201 when copied |
+| GET `<base>/requests/current` | — | the request or `null` |
+| PUT `<base>/requests/<rid>/attachment` | PNG, JPEG or WebP bytes | `{ok, name}` |
+| POST `<base>/requests/<rid>/cancel`, `.../dismiss` | `{}` | `null` |
+| POST `<base>/requests/<rid>/begin`, `.../progress`, `.../complete`, `.../fail` | the agent's side | as `agent-session.mjs` prints |
+| GET, POST `<base>/motions`, GET `<base>/motions/<mid>.vrma` | POST: VRMA bytes, the name as the `name` query | the motions, `{id, name, url}` |
+| GET, PATCH `<base>/settings`, POST `<base>/settings/open-folder` | PATCH: `{language?, theme?, agent?, imageMode?, onboardedVersion?}` | the settings with `dataDir` |
+| GET `<base>/app` | — | `{name: "charakuru", version, appRoot}` |
+
+Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index) and `tests/studio-guard.mjs` (the refusals).
+
 ## MCP
 
 `apps/mcp/index.ts` uses the `read` key of the project in `AAA_PROJECT` (required). Eight tools, all marked read-only: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Errors return the backend's code or `BACKEND_UNAVAILABLE`. There are no tools to write, review, release, submit jobs or run commands.
@@ -171,6 +223,8 @@ Commands: [AAA Studio local](../operations/local.md).
 
 ## Current limits
 
-- The Studio only writes the working document of `studio-demo` to SQLite. Notes with images are still written as files through Vite; presets and other data live in the browser. The current character assets are not imported into the catalog yet.
+- The Studio only writes the working document of `studio-demo` and the character index to SQLite. Notes with images are still written as files through Vite; presets and other data live in the browser. The current character assets are not imported into the catalog yet, and a finished VRM version is not a catalog revision yet (round A8).
+- The backup holds the character index and the finished VRM versions, not the character folders.
+- If the Vite server's own index write and an editor save meet on `writer.lock` in the same instant, one of them is skipped (the index catches up at the next change) or answers `STORE_UNAVAILABLE`.
 - The worker only has the `verify` runner. MCP has no write tools.
 - One Windows user, many projects. Isolation per project is logical: anyone who can read the DB file can read every project.

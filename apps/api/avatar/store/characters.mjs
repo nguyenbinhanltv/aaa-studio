@@ -21,6 +21,12 @@ export function characterFolder(id,root=dataRoot()){
  if(!validId(id))throw new StoreError('not_found','キャラクターが見つかりません。');
  return path.join(charactersDir(root),id);
 }
+// The data root a character folder belongs to: <root>/characters/<id> in the kit's layout, <root>/<id> in a
+// Studio project's store (paths.mjs isProjectStore).
+export function rootOf(folder){
+ const parent=path.dirname(path.resolve(folder));
+ return path.basename(parent)==='characters'?path.dirname(parent):parent;
+}
 // An id (c_xxxxxxxx), a character folder, or its project.json / project.prev.json.
 export function resolveCharacter(target,root=dataRoot()){
  if(typeof target!=='string'||!target)throw new StoreError('not_found','キャラクターを指定してください。');

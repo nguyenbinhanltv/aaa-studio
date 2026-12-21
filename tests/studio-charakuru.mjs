@@ -1,13 +1,14 @@
 // The old VRM workshop in the Studio (docs/studio/guide.md, "The old VRM workshop"): opened by vrm.legacy over Xưởng
-// nhân vật (round A3; until A9 deletes it), the kit API on the Studio server, the character shelf, back to the stage.
+// nhân vật (round A3; until A9 deletes it), the engine's routes of the open project on the Studio server (round A2:
+// /studio-api/v1/projects/studio-demo/avatars), the character shelf, back to the stage.
 //   node tests/studio-charakuru.mjs [engine root]
-// Headless and muted. Character data goes to a temporary folder. The engine is the repo's (round A1): no kit on drive D is needed.
+// Headless and muted. Character data goes to a temporary AAA_HOME (tests/lib/demo-url.mjs). The engine is the repo's
+// (round A1): no kit on drive D is needed.
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { charakuruConfig } from '../tools/studio/charakuru-config.mjs'
@@ -18,8 +19,8 @@ if (!kit) {
   console.log('SKIP: no avatar engine in this repo (apps/api/avatar)')
   process.exit(0)
 }
-const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-'))
-process.env.CHARAKURU_DATA_DIR = data
+const data = path.join(process.env.AAA_HOME, 'projects', 'studio-demo', 'avatars') // the project's store
+const AV = 'studio-api/v1/projects/studio-demo/avatars'
 
 const before = await checkKit(kit)
 // The engine may differ from its record (packages/avatar/PROVENANCE.json); the test only checks it changes nothing.
@@ -69,15 +70,15 @@ try {
   assert.equal(walk.status, 200)
   assert.equal(Buffer.from(await walk.arrayBuffer()).readUInt32LE(0), 0x46546c67, 'walk.vrma is not a GLB')
 
-  const app = await (await fetch(base + 'api/app')).json()
+  const app = await (await fetch(base + AV + '/app')).json()
   assert.equal(app.name, 'charakuru')
   assert.equal(path.resolve(app.appRoot).toLowerCase(), path.resolve(kit).toLowerCase())
 
   const created = await (
-    await fetch(base + 'api/characters', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ name: 'Thu VRM' }) })
+    await fetch(base + AV, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify({ name: 'Thu VRM' }) })
   ).json()
   assert.match(created.id, /^c_[0-9a-z]{8}$/)
-  const list = await (await fetch(base + 'api/characters')).json()
+  const list = await (await fetch(base + AV)).json()
   assert.equal(list.length, 1)
   assert.equal(list[0].name, 'Thu VRM')
 
@@ -137,7 +138,7 @@ try {
   let kitSettings = null
   for (let i = 0; i < 20 && kitSettings?.agent !== 'codex'; i++) {
     await page.waitForTimeout(250)
-    kitSettings = await (await fetch(base + 'api/settings')).json()
+    kitSettings = await (await fetch(base + AV + '/settings')).json()
   }
   assert.equal(kitSettings.agent, 'codex')
   assert.equal(kitSettings.onboardedVersion, '2.0.0')
@@ -165,7 +166,7 @@ try {
   await page.waitForSelector('#studio .st-vrm-checker img', { timeout: 20000 })
   await page.fill('#studio .st-vrm-panel textarea', 'Mắt hai màu')
   await page.waitForTimeout(1500)
-  const early = await (await fetch(base + 'api/characters/' + created.id + '/early')).json()
+  const early = await (await fetch(base + AV + '/' + created.id + '/early')).json()
   say('early', { source: !!early.source, features: early.features })
   assert.ok(early.source, 'the source was not saved')
   assert.equal(early.features, 'Mắt hai màu')
@@ -193,11 +194,11 @@ try {
   assert.deepEqual(await page.evaluate(() => [window.__studio.vrm.shown, document.querySelector('canvas').style.visibility]), [false, ''], 'another workspace did not close the workshop')
 
   for (const headers of [{ Origin: 'http://evil.example', 'X-Studio': '1' }, { 'Sec-Fetch-Site': 'cross-site', 'X-Studio': '1' }, {}]) {
-    const r = await fetch(base + 'api/characters', { method: 'POST', headers, body: '{}' })
+    const r = await fetch(base + AV, { method: 'POST', headers, body: '{}' })
     assert.equal(r.status, 403, 'not refused: ' + JSON.stringify(headers))
   }
   const rebound = await new Promise((done, fail) =>
-    http.request(base + 'api/characters', { method: 'POST', headers: { Host: 'evil.example:14231', 'X-Studio': '1', 'Content-Type': 'application/json' } }, (r) => done(r.statusCode)).on('error', fail).end('{}'),
+    http.request(base + AV, { method: 'POST', headers: { Host: 'evil.example:14231', 'X-Studio': '1', 'Content-Type': 'application/json' } }, (r) => done(r.statusCode)).on('error', fail).end('{}'),
   )
   assert.equal(rebound, 403, 'a foreign Host was not refused')
   assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '))
@@ -208,5 +209,5 @@ try {
 
 const after = await checkKit(kit)
 assert.deepEqual(after.changed, before.changed, 'the test changed the engine')
-fs.rmSync(data, { recursive: true, force: true })
+fs.rmSync(process.env.AAA_HOME, { recursive: true, force: true, maxRetries: 3 })
 console.log('studio-charakuru: OK')

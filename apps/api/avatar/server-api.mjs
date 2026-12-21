@@ -1,7 +1,17 @@
 // Shared pieces of the 2.0.0 JSON API (/api/settings, /api/characters).
 // Errors are { error: { code, message } }; the message can be shown as is, in the
 // language of the app (Japanese, English, Korean or Chinese; English for anything else).
+import {AsyncLocalStorage} from 'node:async_hooks';
 import {readSettings} from './store/settings.mjs';
+
+// Where the routes are mounted for the request being served. The engine's own server answers under /api; the Studio
+// (apps/api/avatar/studio.mjs) mounts them under /studio-api/v1/projects/<project>/avatars and names the address the
+// agent calls back (round A2). The URLs in the answers follow the mount.
+const mount=new AsyncLocalStorage();
+export const withMount=(m,fn)=>mount.run(m,fn);
+export const charactersBase=()=>mount.getStore()?.characters??'/api/characters';
+export const apiBase=()=>mount.getStore()?.api??'/api';
+export const callbackBase=()=>mount.getStore()?.callback??null;
 
 const STATUS={bad_request:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
 const EN={

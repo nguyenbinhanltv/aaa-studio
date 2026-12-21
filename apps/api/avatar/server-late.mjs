@@ -23,12 +23,12 @@ import {currentExpressions,currentExpressionIntegration} from '../../../packages
 
 // 動作確認 shows the avatar with its faces on the body and the review VRM of it.
 export const reviewReady=p=>progressOf(p).step!=='expressions'?'表情の工程から進めます。':currentExpressionIntegration(p)&&currentReviewVRM(p)?null:'表情を体に付けた確認用 VRM がまだありません。';
-import {sendJSON,sendError,readBody,readJSON,ApiError} from './server-api.mjs';
+import {sendJSON,sendError,readBody,readJSON,ApiError,charactersBase,apiBase} from './server-api.mjs';
 import {requestStore,moveStep} from './requests/store.mjs';
 import {progressOf} from './store/progress.mjs';
 
 export const MOTION_LIMIT=64*1024**2;
-const url=(id,rel)=>`/api/characters/${id}/files/${rel.split('/').map(encodeURIComponent).join('/')}`;
+const url=(id,rel)=>`${charactersBase()}/${id}/files/${rel.split('/').map(encodeURIComponent).join('/')}`;
 
 /* ---------- model information: the screen's fields ⇄ VRM 1.0 meta (project.json vrmMetadata) ---------- */
 export const INFO_CHOICES={
@@ -78,7 +78,7 @@ export async function lateDetail(p,id,folder){
 /* ---------- motions (app-wide) ---------- */
 export const motionsDir=root=>path.join(root,'motions');
 async function readMotions(root){try{const list=JSON.parse(await fs.readFile(path.join(motionsDir(root),'motions.json'),'utf8'));return Array.isArray(list)?list:[];}catch{return [];}}
-const motionURL=m=>`/api/motions/${m.id}.vrma`;
+const motionURL=m=>`${apiBase()}/motions/${m.id}.vrma`;
 export async function listMotions(root){return (await readMotions(root)).map(m=>({id:m.id,name:m.name,url:motionURL(m),createdAt:m.createdAt}));}
 // A VRM animation is a binary glTF whose JSON names the VRMC_vrm_animation extension.
 export function checkVRMA(bytes){

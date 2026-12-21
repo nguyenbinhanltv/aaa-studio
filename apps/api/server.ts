@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFileSync, statfsSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -8,6 +8,16 @@ import * as bundle from './release.ts'
 import * as queue from './jobs.ts'
 import { keyPath, port, type Role } from './client.ts'
 import { demoId, editor } from './editor.ts'
+
+// The character workshop's routes (round A2), in apps/api/avatar/studio.mjs: JavaScript, so loaded by URL.
+type Avatars = {
+  AVATAR_ROUTE: RegExp
+  avatarRoot: (p: string, h: string) => string
+  callbackFrom: (header: unknown, p: string, fallback: string) => string
+  serveAvatars: (req: IncomingMessage, res: ServerResponse, o: Record<string, unknown>) => Promise<void>
+  syncIndex: (index: (fn: (s: Store) => unknown) => unknown, p: string, root: string) => Promise<unknown>
+}
+const avatars = (): Promise<Avatars> => import(new URL('./avatar/studio.mjs', import.meta.url).href)
 
 export function init(s: Store, p: string) {
   const game = p === 'tutien3d'
@@ -168,6 +178,11 @@ export async function start(s: Store, projects: string[], n = port()) {
   }
   bundle.reconcile(s)
   queue.expire(s)
+  // Each project's character index follows its store, also after changes made while the API was stopped.
+  for (const p of projects) {
+    const a = await avatars()
+    await a.syncIndex((fn) => fn(s), p, a.avatarRoot(p, s.root))
+  }
   const http = createServer(async (req, res) => {
     const requestId = randomUUID()
     res.setHeader('Cache-Control', 'no-store')
@@ -184,8 +199,10 @@ export async function start(s: Store, projects: string[], n = port()) {
         'BAD_ORIGIN',
         403,
       )
-      ensure(req.method === 'GET' || req.method === 'POST', 'BAD_METHOD', 405)
       const url = req.url || ''
+      // The character workshop's routes also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON.
+      const avatar = /^\/studio-api\/v1\/projects\/[^/?#]+\/avatars(?:[/?#]|$)/.test(url)
+      ensure(req.method === 'GET' || req.method === 'POST' || avatar, 'BAD_METHOD', 405)
       if (req.method === 'GET') {
         if (url === '/health') {
           res.end('{"ready":true}')
@@ -205,6 +222,23 @@ export async function start(s: Store, projects: string[], n = port()) {
       ensure(session, 'UNAUTHORIZED', 401)
       const { p, role, contract } = session
       const prefix = '/studio-api/v1/projects/' + p + '/'
+      if (avatar) {
+        ensure(url.startsWith(prefix + 'avatars'), 'NOT_FOUND', 404)
+        ensure(role === 'owner' || (role === 'read' && (req.method === 'GET' || req.method === 'HEAD')), 'FORBIDDEN', 403)
+        const a = await avatars()
+        const [, , rest = '', search = ''] = a.AVATAR_ROUTE.exec(url) ?? []
+        const own = 'http://' + host + prefix + 'avatars'
+        await a.serveAvatars(req, res, {
+          project: p,
+          rest,
+          search,
+          // A Vite server that forwards names its own address, so the agent calls back where the screen is.
+          callback: a.callbackFrom(req.headers['x-avatar-callback'], p, own),
+          index: (fn: (s: Store) => unknown) => fn(s),
+          root: a.avatarRoot(p, s.root),
+        })
+        return
+      }
       ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND', 404)
       let body
       if (req.method === 'POST') {
