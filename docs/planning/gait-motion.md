@@ -1,6 +1,40 @@
 # Nâng cấp kỹ năng animation từ Gait Motion
 
-**Đề xuất ngày 21/12/2026 · mã khảo sát tại 5cecd25.** Bổ sung cho [aaa-combat-animation](../../.agents/skills/aaa-combat-animation/SKILL.md) khả năng giải thích lỗi dáng đi, đo trượt trên giày và chọn thời điểm chuyển bước. Đầu ra đầu tiên là báo cáo có thể tái lập trên bộ mẫu. **Nhân vật thử nghiệm đã chọn là HIYUKI · walk (Walk C)**. Đã đo ngoại tuyến bản đang dùng trong Studio. Chưa duyệt sản xuất clip hoặc tích hợp.
+**Đã triển khai thử nghiệm ngày 21/12/2026 · mã khảo sát tại 5cecd25.** Người dùng duyệt các giai đoạn và chọn HIYUKI. [aaa-combat-animation](../../.agents/skills/aaa-combat-animation/SKILL.md) đã có [hướng dẫn, phép đo và kiểm thử gait](../../.agents/skills/aaa-combat-animation/references/gait.md). Bản thử chạy riêng trong work. Walk C và mọi clip trong Studio được giữ nguyên. Bản chạy nhẹ và hai hướng chuyển bước đang chờ nhận xét hình ảnh.
+
+## Kết quả trên HIYUKI
+
+Đo clip đã lưu và nạp lại bằng Three.js ở 60, 120 và 240 Hz. Bảng dưới lấy 240 Hz. Độ lệch là khoảng cách ngang lớn nhất từ đầu đoạn giữ vertex 322 hoặc 2097. Độ hở là giá trị lớn nhất của điểm thấp hơn trong hai đế. Khi chạy, hai chân cùng bay là chủ đích.
+
+| Bản đo | Thời lượng | Khoảng khóa | Lệch neo tối đa | Độ hở tối đa | Xuyên sàn tối đa |
+|---|---:|---:|---:|---:|---:|
+| Walk C đã duyệt | 11,20 s | 24 | 0,101 mm | 2,290 mm | 0,290 mm |
+| Đi bộ thử | 11,20 s | 24 | 0,101 mm | 0,099 mm | 0,145 mm |
+| Chạy nhẹ | 2,80 s | 8 | 0,139 mm | 32,467 mm | 0,164 mm |
+| Đi → chạy → đi | 6,53 s | 16 | 0,139 mm | 32,467 mm | 0,164 mm |
+
+- **Đi bộ.** Thêm 114 khóa cục bộ cho vị trí hông ở nơi sai lệch từ 0,15 mm. 42/2.688 mẫu có hai đế cùng cao hơn 0,5 mm giảm còn 0. Thử sửa dày hơn đạt khoảng hở 0,049 mm nhưng cần 1.776 khóa thêm. Chọn bản nhẹ hơn. Đối chiếu tự động xác nhận giữ nguyên các track khác, quãng tiến và biểu cảm. Khác biệt khó thấy ở góc toàn thân.
+- **Chạy nhẹ.** [Bộ dựng riêng](../../pipelines/hiyuki-iai/gait-jog.mjs) dùng chiều dài xương, đế cao gót và dáng đi của HIYUKI. Một chu kỳ 0,70 s đi 1,58 m. Bốn chu kỳ có tám khoảng bay, gối gập tối đa 99,88°. Giữ kiếm ở hông. Chỉnh khuỷu và cổ tay để giảm giao với thân, giảm độ văng dải áo. Đã so khung trước, nghiêng và chéo sau. Chưa có mô phỏng va chạm toàn bộ tóc, vải và kiếm.
+- **Chuyển nhịp.** Ở cả hai chiều, vào nhịp bằng thân trên, đổi chậu và chân khi chân trái đang trụ. Đổi thời gian theo tích phân tốc độ bước và bù vị trí điểm neo theo quãng tiến liên tục. Bản đầu lệch 165,04 mm và có lúc vượt tầm chân 14,23 mm. Bản chọn đạt 0,139 mm, bộ giải không còn báo vượt tầm. Giảm bước dịch lớn nhất của đầu dải áo từ 51,70 xuống 43,14 mm mỗi 1/60 s. Xem kỹ giây 4,67 khi trở lại đi bộ. Hai chiều dùng cùng chân dẫn. Chưa kiểm chuyển ngẫu nhiên theo lệnh người chơi hoặc chuyển trên chân phải.
+- **Giới hạn của phép khóa.** Điểm neo có thể rời sàn khi phần khác của giày vẫn chạm. Đo bổ sung vận tốc của cùng vertex thấp nhất qua hai mẫu liên tiếp có Y ≤ 0,5 mm. P95 trái/phải ở đoạn phối là 0,360/0,290 m/s, ở chạy riêng là 0,028/0,025 m/s. Phép đo này bao gồm cả lúc tiếp nhận và rời trụ ngoài khoảng khóa, loại những cặp đổi vertex. Không suy ra cả đế đã đứng yên từ cột lệch neo.
+- **Kiểm độ nhạy.** Chưa có đôi giày thứ hai được duyệt. Thử tăng bề dày cục bộ 8 mm trong bộ nhớ rồi hoàn nguyên, phát hiện chênh 7,99–8,00 mm. Đã đo tua, lặp mười lượt mỗi tốc độ 1× và 0,5×, khớp bảo vệ, biên xoay và nối đi với đứng của bộ dựng có sẵn. Bài thử không thay model, trọng số, giao diện, gameplay hay dữ liệu trong public.
+
+### Dựng lại bản xem riêng
+
+Node 24, Chrome, Git Bash và FFmpeg có drawtext trên Windows. Chạy PowerShell từ gốc dự án. Lệnh đầu tạo thư mục mới, kiểm hash của GLB và gói diễn xuất. Không ghi đè bản cũ.
+
+```powershell
+$out = "work/hiyuki-gait-$([guid]::NewGuid())"
+node pipelines/hiyuki-iai/gait-study.mjs $out
+if ($LASTEXITCODE) { throw 'Lỗi dựng chuyển động' }
+node pipelines/hiyuki-iai/gait-check.mjs $out
+if ($LASTEXITCODE) { throw 'Lỗi phát lại' }
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node pipelines/hiyuki-iai/gait-capture.mjs $out movie
+if ($LASTEXITCODE) { throw 'Lỗi chụp' }
+node pipelines/hiyuki-iai/gait-video.mjs $out
+```
+
+[Bộ dựng](../../pipelines/hiyuki-iai/gait-study.mjs) sinh bốn gói JSON gzip chứa clip, quãng tiến, biểu cảm và một báo cáo. [Bộ kiểm tra](../../pipelines/hiyuki-iai/gait-check.mjs) mở lại trên rig, xuất CSV, SVG và playback.json. [Bộ chụp](../../pipelines/hiyuki-iai/gait-capture.mjs) phát không tiếng trong Chrome headless, không mở server. [Bộ mã hóa](../../pipelines/hiyuki-iai/gait-video.mjs) tạo ba MP4 và ảnh so đế trong thư mục review. Video đi bộ so một vòng thân đại diện. Video chạy và phối phát trọn clip ở 1× rồi 0,5×. Đường dẫn phiên thử cục bộ là work/hiyuki-gait-lab.
 
 ## Vì sao bắt đầu từ điểm tì
 
@@ -96,11 +130,11 @@ Vì thế, mỗi lần đánh giá cần trả lời riêng ba câu hỏi. Chân
 
 Đỉnh cao độ của riêng vertex 2097 trong khoảng khóa cuối đạt 3,92 mm. Phần khác của đế vẫn có thể chạm sàn. Cần theo dõi cả gót, gốc ngón và đầu ngón trước khi kết luận trượt.
 
-## Kế hoạch triển khai
+## Phạm vi từng giai đoạn
 
 Các lô dưới đây là thứ tự phát triển công cụ. Khi đi vào sản xuất, vẫn duyệt từng bước và từng clip theo quy trình hiện hành.
 
-| Lô | Thay đổi dự kiến | Điều kiện kết thúc |
+| Lô | Phạm vi | Điều kiện kiểm tra |
 |---|---|---|
 | A · Kỹ năng và mẫu chuẩn | Thêm chỉ dẫn trong SKILL.md đến tài liệu gait trong references. Liên kết từ mechanics, audit và motion-sources. Thêm trình đọc CSV + BVH và test tổng hợp trong scripts của kỹ năng. Không yêu cầu mạng hoặc Blender khi chạy test thường. | Nhận đúng hai khoảng trụ kép, hai khoảng bay, 13 mẫu chuyển thân dưới, đỉnh gối và ca lệch X. Test âm phát hiện nhầm cm/m, đảo trái phải, thiếu mẫu, chân bị kéo xuống khi đang bay. |
 | B · Đo rig đích | Mở rộng bộ lấy mẫu với cấu hình tùy chọn. Giữ nguyên cấu trúc đầu vào cũ của trace. Thêm báo cáo từng chân, ảnh đồ thị điểm tì và tệp số liệu. | Mẫu đứng yên, băng chuyền đều, gót chuyển sang mũi, chân trụ xuyên biên vòng và dịch ngang có chủ ý đều cho kết quả đã biết. Test cũ vẫn đạt. |
