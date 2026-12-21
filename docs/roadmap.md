@@ -14,6 +14,10 @@ Studio v3 đã hoàn tất (khởi động và màn lỗi, gỡ game khỏi tran
 |---|---|
 | Studio Demo không kèm `item` mở trên sân chung, không tải trận đấu và Suhsin | Mở `?project=studio-demo` không tải chunk trận đấu; Phòng tập vẫn nạp nó khi cần; `load-budget` ghi số mới |
 | Preset VFX lưu ngay sau khi Studio sẵn sàng không bị `resumeProject` ghi đè | Có bài kiểm lưu preset ngay sau `__studio.ready` rồi mở lại vẫn còn |
+| Mã khớp với tài liệu | `pack-foley.py` ghi kho Foley vào `projects/studio-demo/content/audio/`; `compare.ps1` bỏ `-b:a` với AAC; chú thích đầu file không còn trỏ vào vòng cũ |
+| **Xóa** trên bảng Hiệu năng hoàn tác được | Ctrl+Z sau **Xóa** trả lại các dòng |
+| Phòng thử VFX dùng chỉnh màu của cảnh chính | Góc khung phòng thử khớp sân chính trong ngưỡng so ảnh |
+| Bộ quét đi tới phần còn thiếu | Quét được lệnh có tham số, thao tác trong tab và điều khiển trực tiếp; 0 lỗi |
 
 ### 2. Dự án và dữ liệu
 

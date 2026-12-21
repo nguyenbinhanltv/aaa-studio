@@ -38,6 +38,13 @@ Người dùng làm việc bằng tiếng Việt và gọi Qingxiao là Xiao. Tr
 - Mở Studio Demo không kèm `item` vẫn tải trận đấu và Suhsin (3,5–11,0 s, 46,3 MB). Trang dự án `/` sẵn sàng trong 0,1–0,2 s và không tải game.
 - Một preset VFX lưu ngay sau khi Studio sẵn sàng có thể bị `resumeProject` ghi đè (`apps/studio/studio.ts`).
 - Chờ user nghe lại âm thanh và xem chuyển động Xiao sau khi sửa tay trái (ghi chú `n20261215-123219-wy3`).
+- Chờ user chọn trên hai trang nghe thử `work/sfx-pilot/index.html` và `work/sfx-pilot/library.html`. Phần katana đã chọn xong. Xem [kế hoạch âm thanh](../planning/audio.md).
+- Bảng đối chiếu 153 dòng giữa xưởng Charakuru và kit chưa làm lại kể từ commit `dd64ba5`.
+- Nút **Xóa** trên bảng Hiệu năng chưa hoàn tác được.
+- Các phòng thử VFX chưa áp chỉnh màu của cảnh chính, nên góc khung chưa khớp với sân chính.
+- Bộ quét chưa đi tới: 52 lệnh trong bảng lệnh, thao tác trong tab (kéo, thanh trượt, nút có tham số), điều khiển trực tiếp trong Phòng tập, hộp chọn file, tải xuống, clipboard và bên trong xưởng Charakuru. Xem [rà soát](../research/studio-audit.md).
+- Chưa rõ pipeline nào còn đọc các thư mục `rin*` trong `work/` sau khi gỡ Rin. Quyết định "Giữ lại" vẫn có hiệu lực.
+- Mã còn lệch với tài liệu: `pipelines/audio/pack-foley.py` vẫn ghi kho Foley vào `packages/audio/`, trong khi kho đang dùng ở `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` dùng `-b:a` với AAC (FFmpeg 9.1 treo với tổ hợp này); chú thích đầu file trong `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` và `apps/studio/project/storage.ts` còn trỏ vào vòng hoặc tài liệu cũ.
 - Worktree `D:\METAGRIT\aaa-studio-check` và nhánh `codex/studio-layout-wip` của Codex còn trên máy. Nội dung đã vào main; giữ nguyên cho tới khi user bảo dọn.
 
 ## Cách kiểm

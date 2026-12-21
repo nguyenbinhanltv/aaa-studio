@@ -1,6 +1,6 @@
 # Spine 4.1: ghi chú tham chiếu
 
-Trang này chỉ để đối chiếu khi bàn về rig và hoạt ảnh bằng từ của Spine 4.1. Dự án **không có runtime Spine và không có dependency nào của Spine**: không gói npm, không file `.skel` hay `.atlas`, không mã đọc dữ liệu Spine. Nhân vật của Studio là GLB (glTF 2.0) đọc bằng GLTFLoader của three.js. Trường `spine` trong sổ nhân vật (`apps/studio/characters/registry.ts`) chỉ là một câu ghi chú, hiện chỉ đọc ở tab **Sổ nhân vật** của workspace Nhân vật ([studio.md](../studio/guide.md)).
+Trang này chỉ để đối chiếu khi bàn về rig và hoạt ảnh bằng từ của Spine 4.1. Dự án **không có runtime Spine và không có dependency nào của Spine**: không gói npm, không file `.skel` hay `.atlas`, không mã đọc dữ liệu Spine. Nhân vật của Studio là GLB (glTF 2.0) đọc bằng GLTFLoader của three.js. Trường `spine` trong sổ nhân vật (`apps/studio/characters/registry.ts`) chỉ là một câu ghi chú, hiện chỉ đọc ở tab **Sổ nhân vật** của workspace Nhân vật ([hướng dẫn Studio](../studio/guide.md)).
 
 ## Dữ liệu Spine 4.1 ứng với gì trong GLB
 
