@@ -12,6 +12,16 @@ Save candidate and baseline identifiers, scene, camera matrix, lens, target dist
 4. For a nonempty silhouette compare intersection area divided by union area. Report empty masks as missing evidence. Compare wrist, heel and tip displacement in pixels normalized by a fixed reference body height. Compute visibility with depth when occlusion matters. A large difference localizes change. It does not establish which image looks better.
 5. Choose one cause. For example, if the tip jumps in both world and screen traces inspect IK or keys. If only screen coordinates jump inspect camera or projection. If the clean pose is stable and the trail snaps inspect history reset and socket sampling. Revise one factor, then replay the exact pair and an unseen branch.
 
+## Verify contact and stroke timing
+
+Record separate frames for authored cue, closest measured approach, first sustained support, projected motion and gameplay confirmation. State the floor, surface offset, tolerance and sampling rate. Compare tip position with the actual contact surface. A near-ground minimum at an adjacent sample does not justify moving an effect or hit.
+
+Import `beats({fps, marks, rows, radius: 2})` from [coverage.mjs](../scripts/coverage.mjs). Give strictly increasing integer cue frames and contiguous rows `{frame, tip:[x,y,z], root:[x,y,z]}` in metres at constant fps, including an extra frame outside each window for centered differences. Use a common world basis. Subtract the hips to isolate the sweep from travel, or the grip for blade motion relative to the hand. Compare with the absolute path for actual reach. For screen comparisons supply pixel x,y with z=0, keeping viewport and projection recorded.
+
+Each result includes interval in ms, two-frame relative displacement at the cue, and peak centered speed in units/s within a disjoint window. A tie or zero speed gives a null peak. Widen a boundary peak before drawing conclusions, and flag unresolved truncation by a neighboring stroke. Record separate direction judgments when the camera moves. Never use peak speed as a hit detector. See [HIYUKI measurements](../../../../docs/planning/animation-research.md).
+
+For the [R1 capture](../../../../pipelines/hiyuki-student10/review-r1.mjs), pair each frame's `points.tip.stage` with `points.hips.stage` in `views['anh-film'].frames` or its wide counterpart. See [measure-r1](../../../../pipelines/hiyuki-student10/measure-r1.mjs) for the pixel conversion and clock. Take marks from the authored sequence and verify against the current clip. Sound cues may differ.
+
 ## Decision record
 
 Record version, hypothesis, changed variable, trace times, before/after values, visible improvement, regressions, uncertain areas and links to actual frames. Keep an earlier candidate if a fix moves contact, breaks an approved transition or only hides the fault from one angle. Preserve the baseline until visual approval. When images are unavailable report a numerical audit only. Do not infer approval or generate a passing screenshot by overwriting the reference.

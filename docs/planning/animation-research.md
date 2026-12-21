@@ -1,6 +1,54 @@
 # Nghiên cứu bài viết trên X để nâng cấp kỹ năng hoạt ảnh
 
-**Đề xuất ngày 21/12/2026 · mốc dự án `ab61dc5` · nhân vật thử HIYUKI.** Đã sàng lọc nguồn và đối chiếu với [kỹ năng hiện tại](../../.agents/skills/aaa-combat-animation/SKILL.md). Các thí nghiệm bên dưới chưa chạy. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất đã duyệt và Studio.
+**Đã thực hiện A–E ngày 21/12/2026 · mốc tài sản `ab61dc5` · nhân vật thử HIYUKI.** Người dùng duyệt triển khai cả năm phần để nâng cấp [kỹ năng hoạt ảnh](../../.agents/skills/aaa-combat-animation/SKILL.md). Đã bổ sung công cụ kiểm tra và hướng dẫn. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất, Studio và gameplay.
+
+## Kết quả và quyết định
+
+**A · Bằng chứng.** Đọc bốn chuỗi bên dưới. Đã xem sơ đồ của Lee và lấy mẫu 12 hình mỗi video mở đầu của de Heras và Turnbull. Các hình cho thấy cách đặt chân, xoay thân, dàn nhịp và báo đòn trong ví dụ của từng tác giả. Không dùng số khung từ video nén. Với Lowe, chỉ dùng phần chọn dữ liệu theo nhu cầu. [Tài liệu Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) mô tả truy vấn chọn tư thế. HIYUKI hiện có một đoạn phối, chưa có cơ sở để so hiệu năng tìm kiếm hoặc huấn luyện. Hai cách nhấn nhịp ở 3a và 3b phục vụ mục tiêu khác nhau. Kiểm trên chuỗi thực tế trước khi đổi thời gian.
+
+**B · Độ phủ chuyển nhịp.** Đã so gói vừa dựng với gói Studio, khớp toàn bộ khóa Float32, độ dài, biểu cảm và quãng tiến. Hai lần phát đo ở 240 Hz cho cùng SHA-256 của **playback.json** bắt đầu bằng `e938462935dc`. Mỗi chiều có một mốc thân trên bắt đầu đổi. Đo từ pha 0 tại khung nguồn 0, chu kỳ 28 khung nguồn. Khi thân trên bắt đầu đổi ở pha 50%, chân phải đang trụ. Cả 42 mẫu trong khoảng chuyển thân dưới ở mỗi chiều đều có đế trái cách sàn tối đa 0,5 mm và đế phải ở trên ngưỡng này.
+
+| Chiều | Bắt đầu thân trên (s) | Chuyển thân dưới (s) | Chờ trung vị / lớn nhất trong 8 pha (ms) | Chờ nếu muộn 1 mẫu 240 Hz (ms) |
+|---|---:|---:|---:|---:|
+| Đi → chạy | 1,400 | 1,764–1,938 | 408 / 817 | 929 |
+| Chạy → đi | 4,317 | 4,596–4,769 | 306 / 613 | 696 |
+
+Các số chờ là **mô phỏng** khi giữ nhịp nguồn và chỉ được phản ứng ở pha 50%. Chỉ 1/8 yêu cầu mỗi chiều khớp ngay. Cộng lần lượt 364 và 279 ms từ khi thân trên phản ứng tới khi chân bắt đầu đổi. Chưa chứng minh có thể cắt vào clip ở pha đó. Chưa có nhánh chuyển thân dưới trên chân phải để so A/B. Nếu cần chuyển theo lệnh, ưu tiên thử một đoạn bổ sung với chân phải và kiểm tay cầm kiếm trước khi mở rộng. Chưa dựng đoạn này.
+
+Đo lại đoạn phối cho lệch neo lớn nhất 0,139 mm, xuyên sàn 0,164 mm và vận tốc P95 cùng điểm thấp ở đế trái/phải 0,360/0,290 m/s. Không có mẫu vượt tầm chân. Đầu dải áo dịch tối đa 43,14 mm mỗi khung 60 Hz ở giây 4,67. Đây là khoảng dịch, chưa phải bằng chứng va chạm.
+
+**C · Hỏa Luân.** Bản R1 có hash bắt đầu bằng `982116f28e11`. Chụp sạch hai góc 880 × 704, từ F60 đến F80 ở 60 Hz. Trong F66–74, F68 đế trái ở 0,60 mm và phải ở 139,49 mm so với Y = 0. F72 hai đế ở 0,60 và 0,61 mm. Dùng biên 1 mm cho quan sát gần sàn của clip này. Mũi kiếm ở 15,49 mm tại F68 và gần sàn nhất tại F69 với 5,26 mm. Góc chiêu cho thấy chân trước hãm và thân hạ, góc rộng khó phân biệt bàn chân sau với vạt áo. Hình học không xác nhận lực hoặc va chạm vật lý. Giữ mốc dựng F68.
+
+**D · Ảnh Liệt.** Tua F185–247 hai lần ở hai góc. Đối chiếu toàn bộ các điểm đo của cả hai chiêu cho sai lệch bằng 0 khi tua lại cùng góc. Sáu mốc dưới đây khớp dữ liệu R1. Lấy sai phân đối xứng tại 60 Hz, cửa sổ ±3 khung, trừ vị trí hông trong cùng hệ trục sân. Đỉnh tương đối vẫn giữ khi mở rộng từ ±2 sang ±3, kể cả F214 nằm sát biên cũ.
+
+| Mốc dựng | 195 | 204 | 212 | 221 | 231 | 240 |
+|---|---:|---:|---:|---:|---:|---:|
+| Đỉnh tốc độ mũi kiếm so hông | 196 | 203 | 214 | 220 | 232 | 239 |
+| Đỉnh tốc độ mũi kiếm so sân | 196 | 202 | 213 | 219 | 232 | 238 |
+| Dịch trên hình so hông (px phải, lên) từ F−1 đến F+1 ở góc chiêu | 14, 123 | −147, 3 | −26, 96 | −31, −164 | −14, 116 | 173, −58 |
+
+Tự xem dải hình xáo thứ tự, mỗi đoạn từ F−4 đến F−1. Ở F204 và F231, giáp đối phương che một phần tư thế chuẩn bị. Tại F240, hướng nhìn trước mốc dễ khác hướng dịch qua mốc. Phép đo cho thấy nhịp lặp xen kẽ đường kiếm hướng lên với các nhát khác. Giữ sáu mốc. Chưa có đánh giá mù từ người chơi hoặc dữ liệu trúng đích. Video xem lại được ghép từ ảnh tua chính xác, phát 1×, 0,5× và 0,25×. Chưa đo tốc độ kết xuất trực tiếp bằng video này.
+
+**E · Phần đưa vào kỹ năng.** [Công cụ đo](../../.agents/skills/aaa-combat-animation/scripts/coverage.mjs) tách thời gian chờ với thời gian chuyển và đo đỉnh vận tốc trong cửa sổ riêng từng nhát. [Kiểm thử](../../.agents/skills/aaa-combat-animation/scripts/test-coverage.mjs) có ca thiếu bên trụ, yêu cầu qua biên, lỗi số thực, đỉnh bằng nhau, khung bị thiếu và chuyển động gốc. Hướng dẫn dùng lại trên các nhánh và chiêu khác. Các số đo của HIYUKI chỉ lưu tại đây.
+
+### Tái kiểm tra
+
+PowerShell từ gốc dự án, Node 24, Chrome và FFmpeg có drawtext. Cần model và nội dung Studio Demo đã cài. Dùng thư mục mới bên dưới `work/`. Dừng nếu một lệnh báo lỗi.
+
+```powershell
+$out = "work/hiyuki-research-$([guid]::NewGuid())"
+node pipelines/hiyuki-iai/gait-study.mjs $out
+node pipelines/hiyuki-iai/gait-check.mjs $out
+$first = (Get-FileHash "$out/playback.json").Hash
+node pipelines/hiyuki-iai/gait-check.mjs $out
+if ((Get-FileHash "$out/playback.json").Hash -ne $first) { throw 'Hai lượt đo khác nhau' }
+node pipelines/hiyuki-iai/phase-check.mjs $out
+& 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node pipelines/hiyuki-student10/review-r1.mjs "$out/capture"
+node pipelines/hiyuki-student10/measure-r1.mjs "$out/capture"
+node .agents/skills/aaa-combat-animation/scripts/test-coverage.mjs
+```
+
+[Đo pha](../../pipelines/hiyuki-iai/phase-check.mjs) xuất **phase.json**. [Bộ chụp](../../pipelines/hiyuki-student10/review-r1.mjs) chỉ gắn điểm đọc rig vào phản hồi trình duyệt thử nghiệm, xuất ảnh và **review.json**. [Bộ đo](../../pipelines/hiyuki-student10/measure-r1.mjs) xuất **timing.json**, `hoa.mp4` và `anh.mp4`. Thêm `--metrics-only` nếu chỉ cần tính lại số đo. Không lưu tư liệu X vào kho nguồn.
 
 ## Câu hỏi quyết định
 
@@ -14,7 +62,7 @@ Tìm bằng tiếng Anh và Nhật trên X và bản lưu chuỗi bài. Bắt đ
 
 Chỉ chọn khi đủ bốn điều kiện. Xác định được tác giả và bài gốc, có nhận định kiểm chứng được, giải quyết khoảng trống cụ thể của dự án, có thể thử cục bộ trên tài sản hiện có. Loại bản đăng lại trùng, đoạn khoe thành phẩm thiếu giải thích, quảng cáo công cụ và mẹo đã có cùng phép thử trong skill. Lượt thích và độ mới không quyết định ưu tiên.
 
-Đã đối chiếu mã bài, tác giả và ngày UTC qua dữ liệu công khai của FxTwitter. Do truy cập trực tiếp X bị hạn chế, phần chữ của các chuỗi được đọc qua Thread Reader. Các liên kết dưới đây dẫn tới cả bài gốc lẫn bản đọc. Chưa xác nhận từng khung video đính kèm. Trước khi dùng một kết luận phụ thuộc hình ảnh, phải kiểm tra được tư liệu gốc, nếu thiếu thì giữ ở mức giả thuyết.
+Đã đối chiếu mã bài, tác giả và ngày UTC qua dữ liệu công khai của FxTwitter. Do truy cập trực tiếp X bị hạn chế, phần chữ của các chuỗi được đọc qua Thread Reader. Các liên kết dưới đây dẫn tới cả bài gốc lẫn bản đọc. Các nhận định phụ thuộc hình ảnh ngoài phần đã lấy mẫu vẫn là giả thuyết.
 
 | Ưu tiên và bài | Điều tác giả mô tả hoặc phân tích | Phần đề xuất thêm cho dự án |
 |---|---|---|
@@ -27,7 +75,7 @@ Chỉ chọn khi đủ bốn điều kiện. Xác định được tác giả v�
 
 **Tạm gác.** [Jude Morey](https://x.com/jude_morey/status/1581685116786864128) mô tả [căn vị trí hai nhân vật trước tiếp xúc](https://threadreaderapp.com/thread/1581685116786864128.html). [Cơ chế chỉnh quỹ đạo](../../.agents/skills/aaa-combat-animation/references/mechanics.md) đã có. Mở lại khi có cặp tấn công và nhận đòn được duyệt với lỗi sai cự ly. Chưa đầu tư hệ thống tìm kiếm chuyển động, huấn luyện, mô phỏng vải toàn thân hay sửa VFX trong đợt này.
 
-## Cách thực hiện sau khi duyệt kế hoạch
+## Phương pháp và tiêu chí quyết định
 
 ### A · Lập hồ sơ bằng chứng
 

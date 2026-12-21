@@ -1,5 +1,22 @@
 # P2 · Motion selection experiments
 
+## Before adding clips or search
+
+[Dan Lowe on motion coverage](https://x.com/danlowlows/status/1093209026563895301) recommends matching capture paths to actual movement and retaining context at both ends. Test authored coverage first. For each direction, equipment state and legal branch:
+
+1. Define phase zero and a complete same-foot period. Sample requests across it, including just after each legal entry. Log the foot actually down at the request, first response and lower-body transfer separately. Check double support and flight. Require pose, velocity and contact compatibility before counting a live join.
+2. Import `coverage` from [coverage.mjs](../scripts/coverage.mjs). Example for a periodic source:
+
+```js
+import {coverage} from './coverage.mjs' // from the scripts directory
+coverage({cycleSeconds: 0.8, requests: [0, .25, .5, .75],
+  gates: [{entry: .25, support: 'L', transferSeconds: .16}]})
+```
+
+Phases are fractions in [0,1). Each gate is an allowed response onset with a later transfer onto the given support. The helper models waiting at constant cadence for the next listed onset. Group comparable inputs before calling. Empty gates return missing waits. Report immediate availability, wait distribution, response-to-transfer time and impossible cases separately. A model based on a baked sequence describes timing opportunities only. Replay transitions to measure actual latency. Use a full repeat period if alternate strides differ, and a timestamped simulation for nonperiodic movement.
+
+3. If a legal phase is absent, try an authored bridge on that side before tuning search. A reflected clip needs new grip, asymmetry, contact and clearance checks. Compare on held-out requests.
+
 ## 1. Motion matching
 
 [Epic's Game Animation Sample](https://dev.epicgames.com/documentation/unreal-engine/game-animation-sample-project-in-unreal-engine) illustrates trajectory queries and animation selection. Begin with a measurable gap such as run-to-stop transitions at diagonal headings. Keep a small authored state machine as baseline.

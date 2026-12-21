@@ -26,6 +26,8 @@ The [reference reader](../scripts/gait-reference.mjs) reads the exported keys in
 5. Register the common support interval of both clips. Lead with chest and arms, transfer lower pose in that interval, remeasure both soles after blending. Keep travel continuous. Review both sides, interrupted transitions, wrap, seek and stop. Check the seam across two samples on each side in unwrapped time.
 6. Compare source, baked keys, fractional times and final playback. Try a local extra key only if the source and output disagree. Preserve the original if the difference is imperceptible. Check deep knee flexion and clothing from a rear oblique angle before adjusting weights or adding correctives.
 
+For on-demand switching run the [coverage test](selection.md) in both directions. In a changing cadence, invert the authored phase clock to locate the onset and end of each layer. Verify support over the entire lower-body interval with the skinned soles. A lead from the upper body can begin on the opposite foot. A clean loop alone gives no bound on response to a request.
+
 ## Measurement contract
 
 [Sampling](audit.md) accepts an optional plant offset [x,y,z] in the node's local coordinates before its world matrix. The existing trace output stays compatible. For a skinned shoe, measure actual vertices after pose updates.
