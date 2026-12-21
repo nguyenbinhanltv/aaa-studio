@@ -108,7 +108,10 @@ export async function warmUp(ctx: {
  *  with compileAsync into the target the game draws to (on the canvas three would build the tone-mapped variant play
  *  never uses), every texture its materials hold is uploaded, then one real frame is drawn with it shown (the shadow
  *  pass builds a skinned mesh's depth variant only there; the Studio's cover hides that frame), and the GPU is waited
- *  for. `progress` gets the share done, 0 to 1. */
+ *  for. `progress` gets the share done, 0 to 1. The count of each light type is part of every lit program (and of the
+ *  shadow pass's depth variants): `without` names lights shown now that the item may also be shown without (the item on
+ *  stage brought them, hanging from it, and takes them when the next one comes: HIYUKI's katana light), so the compile
+ *  and the real frame run once as the stage is and once with what each hangs from hidden, as without that item. */
 export async function warmObject(
   roots: T.Object3D[],
   ctx: {
@@ -122,12 +125,28 @@ export async function warmObject(
     /** Draw one frame of the game as play does. */
     render(): void;
     progress?(share: number): void;
+    without?: T.Light[];
   },
 ) {
   const { device, scene, camera } = ctx;
+  const off = [...new Set((ctx.without ?? []).map((l) => (l.parent && l.parent !== scene ? l.parent : l)))].filter((o) => o.visible);
+  /** `fn` once as the stage is, and once with `off` hidden; each run is synchronous. */
+  const each = <R>(fn: () => R): R[] => {
+    const out = [fn()];
+    if (off.length) {
+      for (const o of off) o.visible = false;
+      try {
+        out.push(fn());
+      } finally {
+        for (const o of off) o.visible = true;
+      }
+    }
+    return out;
+  };
   const was = device.getRenderTarget();
   device.setRenderTarget(ctx.target());
-  const jobs = roots.map((o) => device.compileAsync(o, camera, scene));
+  // compileAsync builds the programs at once; only the wait for them is async.
+  const jobs = each(() => roots.map((o) => device.compileAsync(o, camera, scene))).flat();
   device.setRenderTarget(was);
   await Promise.all(jobs);
   ctx.progress?.(0.6);
@@ -147,7 +166,7 @@ export async function warmObject(
   ctx.progress?.(0.8);
   ctx.show(true);
   try {
-    ctx.render();
+    each(() => ctx.render());
   } finally {
     ctx.show(false);
   }

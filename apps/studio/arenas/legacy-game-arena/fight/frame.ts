@@ -11,6 +11,7 @@ import * as T from "three";
 import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
 import { cameraRig, fightView } from "../../../../../packages/core/camera-rig";
 import type { audioUi } from "../../../../../packages/core/audio-ui";
+import type { LightRig } from "../../../../../packages/core/lights";
 import { $, colors, notice } from "../../../../../packages/core/dom";
 import type { ItemSlot } from "../../../../../projects/studio-demo/content/items";
 import { warmObject, warmUp } from "../../../../../packages/core/warm";
@@ -349,6 +350,8 @@ export function stageFrame(st: Stage): StageFrame {
   // The Studio's host (fight/studio-host.ts): mount(), which loads the shell and hands it the StudioHost.
   const { mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, head, handHilt, party, slots, fx, vfx, kit, toriiStage, toggleTest, reset, preview, press });
 
+  // The Studio's fixed lights, once the start-up warm-up made them (none on ?qa).
+  let fixed: LightRig | null = null;
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
   // parry ring in the slot's group, and shown to the GPU before it counts as loaded (packages/core/warm.ts warmObject, under
   // the Studio's cover), so the first strike links no program. The fight is never given back: once in, it stays.
@@ -368,6 +371,9 @@ export function stageFrame(st: Stage): StageFrame {
         show: (on) => fight.warm(on),
         render: () => r.render(0, 0),
         progress,
+        // A light the item on stage brought (HIYUKI's katana light) leaves with it when the construct comes: the gate
+        // builds the fight's programs with it and without it.
+        without: fixed?.strays(),
       }),
   );
   return {
@@ -375,6 +381,7 @@ export function stageFrame(st: Stage): StageFrame {
       // The start-up warm-up (packages/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
       // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
       const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), party, kit, tipNow, vfx, fx, environment, warmup, baking, render, view });
+      fixed = studioLights;
       last = performance.now();
       return studioLights;
     },

@@ -1948,8 +1948,6 @@ export function mount(host: StudioHost) {
 
   // The studio opens on the shared stage (Studio v3 N1), in the mode its workspace had, with the first item.
   stage.set(stageFor(sh.ws.peek()));
-  // Studio v2 A1: the other arenas and every weapon of the stand compiled now, hidden, so no switch links a program.
-  void stage.book.warm([stand.warm()]);
   host.solo(true);
   // Studio v2 L7: the address is read through apps/studio/state.ts; what the page shows before it is applied is the
   // default a link leaves out. The address bar follows the Studio once it is applied.
@@ -1957,7 +1955,12 @@ export function mount(host: StudioHost) {
     first = asked.item ?? null;
   const openIai = import.meta.env.DEV && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
   if (openIai) toWs("animation");
-  choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0], openIai);
+  const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
+  // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
+  // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
+  // with her katana light.
+  void stage.book.warm([stand.warm()], { settled: avatarOn(opening) ? avatar.load() : undefined, cast: [host.enemy] });
+  choose(opening, openIai);
   const defaults = read();
   const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
   if (new URLSearchParams(location.search).has("practice")) {

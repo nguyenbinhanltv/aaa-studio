@@ -11,9 +11,9 @@
 // and who brings a light of her own. On the Tacet Construct (no stand, the stand light at 0), once HIYUKI's late
 // programs have linked, the lights the renderer sees, by type, and renderer.info.programs stay the same
 // through the keys 1 2 3 1, the weapon on the stand (w:xuyen-vu: the stand's light at 2.2, back to 0 on the Tacet
-// Construct), the dark ground and the arena buttons: 0 programs linked. (Choosing the construct loads the fight, whose
-// warm-up also compiles the ink-wash stage's textured background and the old arena; on a page that has only shown
-// HIYUKI, keys 2 and 3 link 1 and 4 programs: arenas warm() leaves those two out.) The fill light fades to the arena's level. 1 2 3 do
+// Construct), the dark ground and the arena buttons: 0 programs linked. (arenas warm() compiles every arena and draws
+// each background again once HIYUKI, the item the page opens on, has loaded with her katana light, so keys 2 and 3
+// link nothing on a page that has only shown her either.) The fill light fades to the arena's level. 1 2 3 do
 // nothing while typing in a field or while the Phòng tập has the controls. The old names: __studio.backdrop("studio")
 // opens the grid on its light ground, "arena" the old arena.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
