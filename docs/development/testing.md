@@ -45,7 +45,7 @@ Theo đúng thứ tự trong `tools/test/suite.sh`. Cột Ô: "—" chạy ngoà
 | `npx tsc --noEmit` | — | Toàn repo qua type-check |
 | `npx vite build --outDir work/<name>` | — | Bản build dùng cho các bước sau. Không có build thì cổng dừng |
 | `tools/test/docs.mjs` | — | Mọi đường dẫn, liên kết, switch URL, lệnh npm run và số clip, số tam giác ghi trong tài liệu (README, AGENTS, `docs/`, skill, pipelines, projects, integrations, LICENSES) là thật |
-| `tools/test/layout.mjs` | — | Đường dẫn chuẩn của cây và quy tắc import giữa các khối. `--data <thư mục>` kiểm thêm nguồn sản xuất, xem [dữ liệu](../operations/data.md) |
+| `tools/test/layout.mjs` | — | Cây đúng chuẩn: không tài liệu lạ ở gốc, không thư mục cũ, không tên có hậu tố phiên bản, không tài liệu trùng hoặc thiếu trong mục lục, không liên kết hỏng, không import tương đối tới file không có. `--data <thư mục>` kiểm thêm nguồn sản xuất, xem [dữ liệu](../operations/data.md) |
 | `tools/test/deadcode.mjs` | — | Mọi file trong `apps/studio`, `packages`, `projects/studio-demo/content` được nạp từ `apps/studio/boot.ts` hoặc `apps/studio/home.ts`, mọi export đều được dùng |
 | `tools/studio/project-catalog.mjs` | — | Catalog của studio-demo khớp file trên đĩa (88 asset). `--check` không bao giờ ghi lại catalog |
 | `tests/project-server.mjs` | — | Không cần trình duyệt: route dev cục bộ, cầu nối khóa chủ, trạng thái cũ, hai cửa sổ lưu cùng revision (đúng một 200, một 412), API từ chối Origin lạ; bản `VITE_EDITOR_ONLY=1` chỉ có HTML và CSS, không chép gì từ `public/` |
