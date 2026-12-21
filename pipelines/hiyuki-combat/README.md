@@ -2,7 +2,7 @@
 
 ## Trong Studio
 
-Chọn **HIYUKI → Hoạt ảnh** rồi nhập **Tuyết Mai** vào ô **Tìm clip** để xem Iai, R1, Combat và Twin. Trong nhóm **Tuyết Mai · Combat · Phối hợp**, chọn **Bài diễn liên hoàn**. Có thể mở thẳng [bài diễn trong Studio](http://localhost:5173/?ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1) khi máy chủ chạy ở cổng mặc định.
+Chọn **HIYUKI → Hoạt ảnh** rồi nhập **Tuyết Mai** vào ô **Tìm clip** để xem Iai, R1, Combat và Twin. Trong nhóm **Tuyết Mai · Combat · Phối hợp**, chọn **Bài diễn liên hoàn**. Có thể mở thẳng [bài diễn trong Studio](http://localhost:5173/?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1) khi máy chủ chạy ở cổng mặc định.
 
 Combat có 16 động tác riêng, tám bài phối hợp và mục **Tự nối đòn**. Phím cách, phím mũi tên, tốc độ, lặp và **Tại chỗ** dùng thanh thời gian của Studio. Tắt **Tại chỗ** để xem quãng tiến thật. Mỗi đòn giữ nhún hông và độ cao bật nhảy khi loại quãng tiến. Bảng bên trái có bốn chế độ bia, tám góc máy, vệt kiếm và điểm khớp.
 

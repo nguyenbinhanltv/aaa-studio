@@ -1,6 +1,6 @@
 # Studio demo
 
-[Thiết kế và kiểm nghiệm](../../docs/planning/studio-demo.md). Đây là dự án duy nhất cài kèm. Chỉ mở nội dung sau khi chọn dự án. Demo sở hữu nhân vật, model, clip, sân, chiêu, VFX, SFX, cue và dữ liệu mẫu. Không phát kèm ghi chú cá nhân.
+[Ranh giới quyền sở hữu và việc còn mở](../../docs/planning/studio-demo.md). Đây là dự án duy nhất cài kèm. Chỉ mở nội dung sau khi chọn dự án. Demo sở hữu nhân vật, model, clip, sân, chiêu, VFX, SFX, cue và dữ liệu mẫu. Không phát kèm ghi chú cá nhân.
 
 Bạn có thể sửa và lưu trực tiếp vào chính studio-demo trên máy, không cần nhân bản. Lần mở sau dùng nội dung đã lưu. Thay đổi chỉ nằm trong kho local, không đồng bộ hoặc phát hành ra ngoài. Đặt lại mẫu ban đầu là thao tác riêng có xác nhận và sao lưu.
 

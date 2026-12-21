@@ -60,18 +60,14 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 ## Kế hoạch chuyên đề
 
-- [Studio mở trống, chỉ cài kèm studio-demo](planning/studio-demo.md)
-- [Giọng nhân vật · Kế hoạch kết nối AivisSpeech với Codex](planning/audio/aivisspeech.md)
-- [Chọn SFX miễn phí có sẵn trên ElevenLabs](planning/audio/free-sfx.md)
-- [Kế hoạch nâng chất lượng SFX bằng ElevenLabs, âm thu và code](planning/audio/sfx.md)
-- [Kế hoạch nâng chất lượng âm thanh tổng hợp bằng code](planning/audio/synthesis.md)
+- [Studio Demo · ranh giới và việc còn mở](planning/studio-demo.md)
+- [Âm thanh · việc còn mở](planning/audio.md)
 - [Xưởng Charakuru](planning/charakuru.md)
 - [Cloud · Tạm hoãn](planning/cloud.md)
 
 ## Nghiên cứu
 
-- [Bản đồ tách runtime và giao diện](research/runtime-inventory.md)
-- [Nghiên cứu tích hợp Spine](research/spine.md)
+- [Spine 4.1 · ghi chú tham chiếu](research/spine.md)
 - [Video tham chiếu kiếm thuật HIYUKI](research/hiyuki-references.md)
-- [Khảo sát khởi động và workspace](research/studio-audit.md)
-- [Khả năng tích hợp WebGPU](research/webgpu.md)
+- [Rà soát khởi động và workspace](research/studio-audit.md)
+- [Khả năng chuyển sang WebGPU](research/webgpu.md)
