@@ -11,7 +11,7 @@ Tìm theo công việc. Đọc hướng dẫn vận hành để chạy hệ th�
 ## Kiến trúc
 
 - [Kiến trúc AAA Studio: thư mục, phụ thuộc, khởi động, dữ liệu dự án](architecture/overview.md)
-- [Kiến trúc local của AAA Studio](architecture/local.md)
+- [Kiến trúc local: SQLite, API, MCP và worker](architecture/local.md)
 
 ## Sử dụng Studio
 
