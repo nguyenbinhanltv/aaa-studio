@@ -86,6 +86,7 @@ q node tests/studio-stagekit-vrm.mjs # Studio v3 N3: the old VRM workshop's (vrm
 q node tests/studio-charakuru.mjs # Charakuru A1: the old workshop on the repo engine, temp data folder
 q node tests/studio-guard.mjs # Charakuru A1: the Studio endpoints refuse a foreign Origin, Host or form POST
 q node tests/studio-avatar.mjs "$DIST" # Round A3: Xưởng nhân vật on the mock API: shell, steps, one WebGL context, memory, browser, requests, undo, poll
+q node tests/studio-avatar-steps57.mjs "$DIST" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
