@@ -46,7 +46,7 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 - [Phối hợp công việc trên Studio](development/studio-agents.md): worktree, một nhánh cho mỗi việc, cổng trước khi gộp, PR vào main
 - [Kiểm thử Studio](development/testing.md): cổng đầy đủ, hàng đợi bài trình duyệt, bảng mọi bài kiểm
-- [Móc `data-*` và hợp đồng `__studio` của giao diện](development/studio-hooks.md)
+- [Móc giao diện Studio: `data-*` và `window.__studio`](development/studio-hooks.md)
 
 ## Quyết định
 
