@@ -70,3 +70,90 @@ export function peaks({ fps, rows, share = 0.5, gap = 12 }) {
   for (const p of found.sort((x, y) => y.speed - x.speed)) if (kept.every((k) => Math.abs(k.frame - p.frame) >= gap)) kept.push(p)
   return kept.sort((x, y) => x.frame - y.frame)
 }
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const size = (a) => Math.hypot(a[0], a[1], a[2])
+const local = (r) => sub(r.tip, r.root)
+
+// What the tip does after the fastest frame of a stroke. `rest` is the first frame from which it
+// stays below `still` times the peak speed for `hold` frames, or null when it never does inside
+// the rows (the move goes straight into another motion).
+//   decay      speed 1, 2, ... `hold` frames after the peak, as shares of the peak (no threshold)
+//   dip        lowest speed in the `hold` frames after the swing, as a share of the peak. A value
+//              close to `still` means the end of the swing depends on that threshold
+//   reverses   true when the tip heads back against the swing in those frames
+//   restMs     time from the peak to `rest`
+//   past       distance from the furthest point of the swing back to the resting place, along the
+//              swing direction, in metres. Small: an overshoot. Large: the move returns to a stance
+//   turns      times the tip reverses along that direction between the peak and rest
+export function settle({ fps, rows, from, to, still = 0.1, hold = 6 }) {
+  const d = stroke({ fps, rows, from, to, still })
+  const s = speeds({ fps, rows })
+  const at = (frame) => rows[frame - rows[0].frame]
+  const first = s[0].frame
+  const speed = (frame) => s[frame - first]?.speed
+  const level = still * d.speed
+  const along = (frame) => sub(local(at(frame + 1)), local(at(frame - 1)))
+  const way = along(d.peak), length = size(way)
+  const dir = way.map((x) => x / length)
+  let rest = null
+  for (let f = d.end + 1; f + hold - 1 <= s.at(-1).frame; f++) {
+    let quiet = true
+    for (let k = 0; k < hold; k++) if (speed(f + k) >= level) { quiet = false; break }
+    if (quiet) { rest = f; break }
+  }
+  const after = []
+  for (let f = d.end + 1; f <= Math.min(d.end + hold, s.at(-1).frame); f++) after.push(f)
+  const out = {
+    peak: d.peak, end: d.end, rest, restMs: rest === null ? null : ((rest - d.peak) * 1000) / fps,
+    past: null, turns: null,
+    decay: Array.from({ length: hold }, (_, k) => (speed(d.peak + k + 1) ?? null) === null ? null : speed(d.peak + k + 1) / d.speed),
+    dip: after.length ? Math.min(...after.map(speed)) / d.speed : null,
+    reverses: after.length ? after.some((f) => speed(f) >= level && dot(along(f), dir) < 0) : null,
+  }
+  if (rest !== null) {
+    const home = local(at(rest))
+    let far = 0, turns = 0, last = 1
+    for (let f = d.peak; f <= rest; f++) {
+      far = Math.max(far, dot(sub(local(at(f)), home), dir))
+      const v = dot(along(f), dir)
+      if (Math.abs(v) * fps / 2 >= level / 4 && Math.sign(v) !== last) { turns++; last = Math.sign(v) }
+    }
+    out.past = far
+    out.turns = turns
+  }
+  return out
+}
+
+// The path of the tip over frames `start` to `end` of the rows (a stroke's swing).
+//   step      largest tip travel in one frame, in metres
+//   turn      largest change of travel direction between two consecutive frames, in degrees
+//   sides     times the path starts bending the other way (0 for one clean arc)
+//   sweep     with a `base` in every row: largest change of blade direction in one frame, degrees
+//   reach     with a `base`: tip path length over base path length
+export function arc({ rows, start, end, bend = 5 }) {
+  const part = rows.filter((r) => r.frame >= start && r.frame <= end)
+  assert.ok(part.length >= 3, 'An arc needs at least three frames')
+  const steps = part.slice(1).map((r, i) => sub(local(r), local(part[i])))
+  let turn = 0, sides = 0, normal = null
+  for (let i = 1; i < steps.length; i++) {
+    const a = steps[i - 1], b = steps[i]
+    if (!(size(a) > 0 && size(b) > 0)) continue
+    const angle = (Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (size(a) * size(b))))) * 180) / Math.PI
+    turn = Math.max(turn, angle)
+    if (angle < bend) continue
+    const n = cross(a, b)
+    if (normal && dot(n, normal) < 0) sides++
+    normal = n
+  }
+  const out = { step: Math.max(...steps.map(size)), travel: steps.reduce((sum, x) => sum + size(x), 0), turn, sides }
+  if (part.every((r) => Array.isArray(r.base))) {
+    const blade = part.map((r) => { const v = sub(r.tip, r.base), l = size(v); return v.map((x) => x / l) })
+    out.sweep = Math.max(...blade.slice(1).map((v, i) => (Math.acos(Math.max(-1, Math.min(1, dot(v, blade[i])))) * 180) / Math.PI))
+    const hand = part.slice(1).reduce((sum, r, i) => sum + size(sub(sub(r.base, r.root), sub(part[i].base, part[i].root))), 0)
+    out.reach = hand > 0 ? out.travel / hand : null
+  }
+  return out
+}

@@ -1,7 +1,7 @@
 // Checks for stroke.mjs on tip paths whose timing is known by construction.
 //   node .agents/skills/aaa-combat-animation/scripts/test-stroke.mjs
 import assert from 'node:assert/strict'
-import { speeds, stroke, peaks } from './stroke.mjs'
+import { speeds, stroke, peaks, settle, arc } from './stroke.mjs'
 
 const fps = 60
 // A tip that rests, travels one metre along x with the given easing over `swing` frames, rests.
@@ -54,6 +54,30 @@ const found = peaks({ fps, rows: two, share: 0.2 })
 assert.equal(found.length, 2)
 assert.ok(found[0].speed > found[1].speed, 'the short swing is the faster one')
 
+// After the swing: a clean stop rests with no overshoot; a tip that runs 10 cm past and comes
+// back reports that distance and one turn; a tip that swings straight back never rests.
+const clean = settle({ fps, rows: path(eases['slow end'], { tail: 20 }), from: 8, to: 32 })
+assert.ok(clean.rest !== null && clean.past < 0.01 && clean.turns === 0 && !clean.reverses, 'clean stop')
+assert.ok(clean.decay.length === 6 && clean.decay.every((x, i) => x < 1 && (i === 0 || x <= clean.decay[i - 1])), 'speed falls after the peak')
+const past = (u) => (u < 0.6 ? (u / 0.6) * 1.1 : 1.1 - 0.1 * eases['slow both ends']((u - 0.6) / 0.4))
+const over = settle({ fps, rows: path(past, { swing: 30, tail: 20 }), from: 8, to: 42 })
+assert.ok(Math.abs(over.past - 0.1) < 0.02 && over.turns === 1, `past ${over.past}, turns ${over.turns}`)
+assert.ok(over.restMs > clean.restMs)
+const back = settle({ fps, rows: path((u) => Math.sin(Math.PI * u), { swing: 30, tail: 2 }), from: 8, to: 24 })
+assert.ok(back.reverses, 'swings straight back')
+assert.equal(settle({ fps, rows: path(eases.even, { tail: 3 }), from: 8, to: 32 }).rest, null)
+
+// The path: a quarter circle bends one way; an S bends both ways; a blade that pivots on a still
+// hand sweeps a known angle per frame and its tip travels while the hand does not.
+const circle = Array.from({ length: 21 }, (_, f) => { const a = (f / 20) * Math.PI / 2; return { frame: f, tip: [Math.cos(a), Math.sin(a), 0], base: [0.1 * Math.cos(a), 0.1 * Math.sin(a), 0], root: [0, 0, 0] } })
+const round = arc({ rows: circle, start: 0, end: 20, bend: 1 })
+assert.equal(round.sides, 0)
+assert.ok(Math.abs(round.turn - 4.5) < 0.01 && Math.abs(round.sweep - 4.5) < 0.01, 'quarter circle in 20 steps')
+assert.ok(Math.abs(round.reach - 10) < 0.01 && Math.abs(round.step - 2 * Math.sin(Math.PI / 80)) < 1e-9)
+const wave = Array.from({ length: 41 }, (_, f) => ({ frame: f, tip: [f / 40, 0.2 * Math.sin((f / 40) * 2 * Math.PI), 0], root: [0, 0, 0] }))
+assert.equal(arc({ rows: wave, start: 0, end: 40, bend: 1 }).sides, 1)
+assert.equal(arc({ rows: wave, start: 0, end: 40 }).sweep, undefined)
+
 assert.throws(() => stroke({ fps, rows: path(() => 0), from: 8, to: 32 }), /does not move/)
 assert.throws(() => speeds({ fps, rows: [{ frame: 0, tip: [0, 0, 0], root: [0, 0, 0] }, { frame: 2, tip: [0, 0, 0], root: [0, 0, 0] }, { frame: 3, tip: [0, 0, 0], root: [0, 0, 0] }] }), /consecutive/)
-console.log('Stroke holds, phases, spacing labels and peak search OK')
+console.log('Stroke holds, phases, spacing labels, peak search, settle and arc OK')
