@@ -69,10 +69,7 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 ## Kế hoạch chuyên đề
 
 - [Studio mở trống, chỉ cài kèm studio-demo](planning/studio-demo.md)
-- [Giọng nhân vật · Kế hoạch kết nối AivisSpeech với Codex](planning/audio/aivisspeech.md)
-- [Chọn SFX miễn phí có sẵn trên ElevenLabs](planning/audio/free-sfx.md)
-- [Kế hoạch nâng chất lượng SFX bằng ElevenLabs, âm thu và code](planning/audio/sfx.md)
-- [Kế hoạch nâng chất lượng âm thanh tổng hợp bằng code](planning/audio/synthesis.md)
+- [Âm thanh · việc còn mở](planning/audio.md)
 - [Xưởng Charakuru](planning/charakuru.md)
 - [Cloud · Tạm hoãn](planning/cloud.md)
 

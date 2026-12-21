@@ -1,6 +1,10 @@
-# AivisSpeech auditions
+# Thử giọng AivisSpeech
 
-Use Python 3.12 and the existing local AivisSpeech editor. From the project root run
+Cầu nối MCP stdio để Codex gọi AivisSpeech Engine trên máy (`http://127.0.0.1:10101`) và lưu take nghe thử. Không phát loa, không gọi cloud, không cài model. Giữ AivisSpeech của người dùng đang chạy; Engine tắt thì công cụ báo rõ và cho thử lại.
+
+## Cài và kiểm
+
+Cần Python 3.12, uv và trình AivisSpeech đã cài. Từ gốc dự án:
 
 ```powershell
 uv venv work/voice/.venv --python 3.12
@@ -9,19 +13,39 @@ $env:PYTHONUTF8 = "1"
 work/voice/.venv/Scripts/python.exe pipelines/voice/aivis/audition.py
 ```
 
-The check runs an MCP client and server over stdio and tests discovery and rejected inputs. Add `--render` to explicitly create two new local Japanese takes. No player runs. Keep the WAV and JSON together. Measure the actual mix before auditioning because raw speech may reach full scale.
+`audition.py` chạy một client và server MCP qua stdio, kiểm việc tìm công cụ và các đầu vào bị từ chối. Thêm `--render` để chủ động tạo hai take tiếng Nhật mới. Giữ WAV và JSON cùng nhau. Đo bản phối thật trước khi nghe vì giọng thô có thể chạm đỉnh.
 
-Use the [project configuration example](../../../docs/planning/audio/aivisspeech.md) with absolute paths for this machine. Verify with `codex mcp get aivis_local` and open a new Codex session to discover the tools. Use `engine_status`, then `list_voices` to resolve the current style IDs. For `render_take` the frame interval is inclusive at 30 fps. The active interval uses a −40 dB threshold relative to sample peak and is a timing estimate. Preserve pre-roll when aligning the first active sample. A new take never replaces an earlier take.
+## Nối vào Codex
 
-Remove only the local `[mcp_servers.aivis_local]` table to disable the bridge. The editor remains independent.
+Thêm vào cấu hình Codex cục bộ của dự án (giữ ngoài Git), dùng đường dẫn tuyệt đối của máy này:
 
-The historical HIYUKI preview uses Kohaku ノーマル (1878365376) for 「凍れ。」. The [archived WAV](./kohaku-freeze.wav) preserves the selected AivisSpeech take `1878365376-bca64f4b4d81` (Kohaku 1.1.0). That preview skipped 7,563 samples at 44.1 kHz to align the first audible sample with frame 128. The current Studio clip uses [VOICEVOX:九州そら](../voicevox/README.md).
+```toml
+[mcp_servers.aivis_local]
+command = "D:/METAGRIT/aaa-game-threejs/work/voice/.venv/Scripts/python.exe"
+args = ["D:/METAGRIT/aaa-game-threejs/pipelines/voice/aivis/server.py"]
+enabled_tools = ["engine_status", "list_voices", "render_take"]
+tool_timeout_sec = 90
+```
 
-Keep the source WAV and JSON in `work/voice/hiyuki/ue_katana_iai/freeze/`. Rebuild the 48 kHz offline mix with FFmpeg on PATH. Both commands accept the same optional output directory.
+Kiểm bằng `codex mcp get aivis_local`, rồi mở phiên Codex mới để thấy công cụ. Gỡ riêng bảng `[mcp_servers.aivis_local]` để tắt cầu nối; trình AivisSpeech không bị ảnh hưởng.
+
+| Công cụ | Việc |
+|---|---|
+| `engine_status` | Đọc `GET /version`, phân biệt Engine sẵn sàng, tắt và quá hạn |
+| `list_voices` | Đọc giọng, kiểu đọc và style ID hiện có. Gọi trước mỗi lần tạo để lấy ID đúng |
+| `render_take` | Nhận mã nhân vật, clip, câu, văn bản Nhật, style ID và khoảng khung (30 fps, tính cả hai đầu). Ghi WAV và JSON vào `work/voice/<nhân vật>/<clip>/<câu>/`, trả thời lượng, khung có tiếng (ngưỡng −40 dB so với đỉnh, là ước lượng) và mức đỉnh. Take mới không bao giờ thay take cũ |
+
+Khi căn mẫu có tiếng đầu tiên, giữ phần pre-roll.
+
+## Bản thử HIYUKI
+
+Bản thử Iai cũ dùng Kohaku ノーマル (style 1878365376) cho 「凍れ。」. [WAV lưu trữ](kohaku-freeze.wav) là take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), bỏ 7.563 mẫu ở 44,1 kHz để mẫu có tiếng đầu tiên rơi vào khung 128. Studio hiện dùng [VOICEVOX:九州そら](../voicevox/README.md).
+
+Take nguồn nằm ở `work/voice/hiyuki/ue_katana_iai/freeze/`. Dựng lại bản phối 48 kHz, cần FFmpeg trên PATH. Hai lệnh nhận cùng một thư mục đầu ra tùy chọn (mặc định `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
 
 ```powershell
 node pipelines/audio/hiyuki-katana.mjs
 node pipelines/voice/aivis/mix-hiyuki.mjs
 ```
 
-The mix script reads the saved take and the rendered SFX. It records the sample offset and level in `kohaku.json`. No engine or audio device is required during mixing.
+Lệnh sau đọc take đã lưu và SFX đã dựng, ghi offset mẫu và mức vào `<thư mục đầu ra>/kohaku.json`. Không cần Engine hay thiết bị âm thanh khi phối.
