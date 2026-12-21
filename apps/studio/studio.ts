@@ -837,7 +837,6 @@ export function mount(host: StudioHost) {
     drop();
     if (again) looped = f;
     lastFx = f;
-    vfx?.ran(f);
     skill?.start(Math.round((f.lasts ?? 1.6) * 60)); // Studio v2 A4: the speed curve runs over the move's source frames
     ran = rest = 0;
     // Every entry starts from the same stance, whatever was played before it.
@@ -851,6 +850,8 @@ export function mount(host: StudioHost) {
     for (const [at, run] of f.steps)
       if (at) queue.push({ left: at, run: () => run(fxHost) });
       else run(fxHost);
+    // The drawer's live source after the strike started: the timeline's play() of the strike's clip drops the active source.
+    vfx?.ran(f);
     root.dataset.studioFx = f.id;
     drawFx();
     // Measured until the move is over: nothing queued, no clip of its own.
