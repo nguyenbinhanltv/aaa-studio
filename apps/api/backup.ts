@@ -54,6 +54,7 @@ export function verifyStore(s: Store) {
     'audit_events',
     'avatars',
     'avatar_versions',
+    'avatar_current',
     'schema_migrations',
   ]
   const counts = Object.fromEntries(tables.map((t) => [t, s.one('select count(*) n from ' + t).n]))

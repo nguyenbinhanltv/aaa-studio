@@ -42,7 +42,7 @@ In the diagram: the Studio in the browser calls the Vite plugin, for the working
 
 - **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`. The Store refuses a root inside the repo or on a UNC network path.
 - **Connection.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. The Store checks FK and WAL again after turning them on. Each write transaction opens with `BEGIN IMMEDIATE`. A lock wait timeout returns `BUSY` (409, with `retryable`).
-- **Migrations.** Five files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
+- **Migrations.** Six files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, `005-avatars.sql`, `006-avatar-current.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
 - **Files.** Every path goes through `guardPath`: it refuses symlinks, junctions and paths with the wrong letter case. New files are created with the `wx` flag, mode 0600, and `fsync`. Overwrites use a temporary file and then a rename. Reading an object always checks its SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
 
 ### Tables
@@ -82,6 +82,7 @@ erDiagram
 | `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | A job is unique per project and request key. An attempt stores the worker, the token hash and the lease expiry. Notes are tied to a revision and a frame |
 | `004-requests.sql` | `requests` | Results of write commands by `Idempotency-Key` |
 | `005-avatars.sql` | `avatars`, `avatar_versions` | One row per character of a project, tied to its asset: name, state (`active`, `broken`, `trashed`), step, level, finished, the request on it. A finished VRM is unique per character and hash, numbered from 1, and points to a blob |
+| `006-avatar-current.sql` | `avatar_current` | The version of each character the project uses, pointing to one of its `avatar_versions`; without a row, the newest is used |
 
 ## File store
 
@@ -171,6 +172,7 @@ Round A2 of the [character workshop plan](../planning/charakuru.md) puts each pr
 - **Where it runs.** On the Vite server in dev and preview (`tools/vite-vrm.ts`), for the projects of `projects/` and AAA_PROJECTS, only through `fromStudio` (loopback, same origin), and every write must carry `X-Studio: 1`. When another process holds `writer.lock` and the local API answers `/health`, Vite forwards the request to the API with the project's owner key and `X-Avatar-Callback` (its own address). On the local API the routes need the project's owner key (the read key may only GET); they also take PUT, PATCH, DELETE and HEAD, and bodies that are not JSON. Vite no longer takes `/api` or `/__vrm/api`.
 - **Callback.** A request's text names the exact address to call back: the project's routes on the server the screen used (`http://<host>/studio-api/v1/projects/<project>/avatars`). `pipelines/avatar/agent-session.mjs` takes that address, sends `X-Studio: 1`, and adds the owner key from `AAA_HOME/sessions/<project>/owner.key` when the address is the local API's port.
 - **Index.** After every write that succeeds, and for every project when the local API starts, `syncIndex()` reads the store (characters and **request.json**) and `indexAvatars()` updates `assets` (head 0 until the character has catalog revisions) and `avatars`; a character gone from the store is marked `trashed`. **Hoàn tất**, and an agent's `complete` on a finished character, keep the finished VRM (the same bytes as `export.vrm`) as an object and a numbered row in `avatar_versions`. The index is derived: the folders are the source of truth.
+- **Versions** (round A8). The version just kept, or the one that already had the same bytes, becomes the character's version in use (`avatar_current`). Going back to an earlier version is picking it (`POST <base>/<id>/versions/<n>/pick`); the next finished change is numbered after the newest and is in use again. The versions stay when the character is deleted (`trashed`).  A request for the versions waits for the writes before it to reach the index, so a list read right after Hoàn tất has the new version.
 - **Request state across processes.** The request store re-reads **request.json** when it changed on disk, so Vite and the local API can serve a project one after the other.
 
 Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are `{error: {code, message}}` with the engine's codes; the guards' refusals (403) use the same shape on Vite and the backend's `{code}` shape on the local API.
@@ -200,8 +202,11 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET, POST `<base>/motions`, GET `<base>/motions/<mid>.vrma` | POST: VRMA bytes, the name as the `name` query | the motions, `{id, name, url}` |
 | GET, PATCH `<base>/settings`, POST `<base>/settings/open-folder` | PATCH: `{language?, theme?, agent?, imageMode?, onboardedVersion?}` | the settings with `dataDir` |
 | GET `<base>/app` | — | `{name: "charakuru", version, appRoot}` |
+| GET `<base>/versions` | — | the characters with at least one finished VRM: `{id, name, status, current, versions: [{version, hash, bytes, created, url}]}`, versions newest first (read from SQLite, not the engine) |
+| GET `<base>/<id>/versions/<n>.vrm` | — | that version's VRM from `objects/`, `ETag` its hash (304 when unchanged) |
+| POST `<base>/<id>/versions/<n>/pick` | `{}` | the character as in `<base>/versions`, with `current` = n; 404 for a version it does not have |
 
-Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index) and `tests/studio-guard.mjs` (the refusals).
+Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite) and `tests/studio-guard.mjs` (the refusals).
 
 ## MCP
 
