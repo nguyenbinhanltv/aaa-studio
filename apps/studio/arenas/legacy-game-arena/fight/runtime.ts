@@ -10,7 +10,6 @@ import { combat } from "../../../../../projects/studio-demo/content/practice/com
 import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import { $ } from "../../../../../packages/core/dom";
 import { type FightState, type Action, BUFFER } from "../../../../../packages/runtime/fightstate";
-import type { foxBoss } from "../../../../../projects/studio-demo/content/practice/foxboss";
 import type { effects } from "../../../../../packages/vfx/fx";
 import type { havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
 import type { impactKit } from "../../../../../packages/vfx/impact";
@@ -29,7 +28,6 @@ import type { studioControl } from "./studio-ctl";
 
 /** What the fight is built from: the stage's frame (fight/frame.ts) hands it over once. */
 export interface FightCore {
-  query: URLSearchParams;
   /** Every page but ?qa: the keys and mouse wait for the Phòng tập. */
   studioPage: boolean;
   r: ReturnType<typeof renderer>;
@@ -65,13 +63,11 @@ export interface FightCore {
   warning(): boolean;
   expression: ReturnType<typeof expressionClock>;
   jadeRig: Awaited<ReturnType<typeof stringblade>>;
-  /** Suhsin, if she is loaded. */
-  fox(): Awaited<ReturnType<typeof foxBoss>> | null;
   /** The frame's tick() and preview() for the ?qa hook, and the host's fills and opponent for ?teamQA. */
   tick(raw: number): void;
   preview(kind: string): void;
   fill(what: "forte" | "fly" | "energy"): void;
-  opponent(kind: "dummy" | "tacet" | "fox" | null): void;
+  opponent(kind: "dummy" | "tacet" | null): void;
 }
 
 /** The fight as the frame calls it. */
@@ -99,7 +95,7 @@ export interface Fight {
 }
 
 export function practiceRoom(c: FightCore, group: T.Group): Fight {
-  const { query, studioPage, r, cast, party, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning } = c;
+  const { studioPage, r, cast, party, S, rig, jolt, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning } = c;
   const { camera, scene, canvas, render, device } = r;
   const { hero, enemy, knock, phantom, spectre } = cast;
   const squad = party.s;
@@ -108,8 +104,6 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   // The HUD (hud/hud.ts): the ability row and Qingxiao's gauges; a skill button presses its key.
   const { draw, roster } = hud(party, (k) => press(k));
   const chrome = hudChrome(S);
-  // ?boss=fox starts the bare fight (?qa) on Suhsin.
-  if (!studioPage && query.get("boss") === "fox") c.fox()?.select("fox");
   // Where a hit lands on screen, its sparks, a screen-plane direction (fight/fight.ts).
   const { screen, spray, across } = aimHelpers({ camera, vfx, a, bladeDir, facing, impact });
   const push = { x: 0, y: 0 };
@@ -177,8 +171,8 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
     exposeQa() {
       // The test hook: a script steps the game itself, at any frame rate, and reads the rig after every frame. Nothing
       // here changes play.
-      exposeQa({ scene, hero, camera, render, device, expression: c.expression, jadeRig: c.jadeRig, fox: c.fox(), party, tick: c.tick, preview: c.preview, fight: S, press }, tipNow);
+      exposeQa({ scene, hero, camera, render, device, expression: c.expression, jadeRig: c.jadeRig, party, tick: c.tick, preview: c.preview, fight: S, press }, tipNow);
     },
-    exposeTeamQa: () => exposeTeamQa({ device, party, get fox() { return c.fox(); }, fill: c.fill, opponent: c.opponent }),
+    exposeTeamQa: () => exposeTeamQa({ device, party, fill: c.fill, opponent: c.opponent }),
   };
 }

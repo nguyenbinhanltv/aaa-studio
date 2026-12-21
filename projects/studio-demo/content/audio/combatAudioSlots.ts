@@ -22,10 +22,6 @@ export type QingxiaoKitSlot =
 export type BossEnvUiSlot =
   | 'sfx_boss_telegraph_parry'
   | 'sfx_boss_telegraph_dodge'
-  | 'sfx_boss_claw_dash'
-  | 'sfx_boss_colossal_roar'
-  | 'sfx_boss_vortex_monolith'
-  | 'sfx_boss_cataclysm_slam'
   | 'sfx_env_tile_shift'
   | 'sfx_env_grapple_hook'
   | 'sfx_ui_click_confirm'
@@ -53,10 +49,6 @@ export const SLOT_NAMES: Record<string, string> = {
   sfx_qing_liberation_burst: "Bùng nổ tuyệt kỹ",
   sfx_boss_telegraph_parry: "Báo hiệu: đỡ",
   sfx_boss_telegraph_dodge: "Báo hiệu: né",
-  sfx_boss_claw_dash: "Boss lao vuốt",
-  sfx_boss_colossal_roar: "Boss gầm",
-  sfx_boss_vortex_monolith: "Boss lốc trụ đá",
-  sfx_boss_cataclysm_slam: "Boss đập đất",
   sfx_env_tile_shift: "Ô sàn dịch chuyển",
   sfx_env_grapple_hook: "Móc kéo",
   sfx_ui_click_confirm: "Bấm xác nhận",
@@ -294,7 +286,7 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     duckReleaseSec: 0.48,
   },
 
-  // ---- 4. Suhsin Fox Boss, Environment & UI (11 SFX)
+  // ---- 4. Boss telegraphs, Environment & UI (6 SFX)
   sfx_boss_telegraph_parry: {
     id: 'sfx_boss_telegraph_parry',
     category: 'boss_env_ui',
@@ -316,56 +308,6 @@ export const COMBAT_AUDIO_SLOTS: Readonly<Record<CombatAudioSlot, AudioSlotSpec>
     variants: 1,
     maxVoices: 2,
     cooldownMs: 90,
-  },
-  sfx_boss_claw_dash: {
-    id: 'sfx_boss_claw_dash',
-    category: 'boss_env_ui',
-    bus: 'sfx',
-    gain: 0.94,
-    pitchSpread: 0.06,
-    gainSpread: 0.06,
-    variants: 2,
-    maxVoices: 3,
-    cooldownMs: 45,
-  },
-  sfx_boss_colossal_roar: {
-    id: 'sfx_boss_colossal_roar',
-    category: 'boss_env_ui',
-    bus: 'sfx',
-    gain: 1.10,
-    pitchSpread: 0.03,
-    gainSpread: 0.04,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 220,
-    duckDb: -5.5,
-    duckReleaseSec: 0.48,
-  },
-  sfx_boss_vortex_monolith: {
-    id: 'sfx_boss_vortex_monolith',
-    category: 'boss_env_ui',
-    bus: 'sfx',
-    gain: 0.88,
-    pitchSpread: 0.065,
-    gainSpread: 0.06,
-    variants: 2,
-    maxVoices: 3,
-    cooldownMs: 55,
-    duckDb: -2.5,
-    duckReleaseSec: 0.28,
-  },
-  sfx_boss_cataclysm_slam: {
-    id: 'sfx_boss_cataclysm_slam',
-    category: 'boss_env_ui',
-    bus: 'sfx',
-    gain: 1.15,
-    pitchSpread: 0.02,
-    gainSpread: 0.03,
-    variants: 1,
-    maxVoices: 2,
-    cooldownMs: 180,
-    duckDb: -6,
-    duckReleaseSec: 0.50,
   },
   sfx_env_tile_shift: {
     id: 'sfx_env_tile_shift',

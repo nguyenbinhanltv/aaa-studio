@@ -51,8 +51,6 @@ export function practice(c: PracticeCtx) {
   bar.setAttribute("aria-label", "Phòng tập");
   const chips = h("div", { class: "chips" });
   for (const [kind, label, title] of OPPONENTS) {
-    // Suhsin only when the page loaded her (Studio v2 G9b).
-    if (kind === "fox" && !host.items.fox) continue;
     // Studio v2 L1: commands of apps/studio/studio.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }

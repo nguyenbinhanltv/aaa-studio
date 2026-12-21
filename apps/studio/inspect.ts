@@ -1,7 +1,7 @@
 // Studio v2 A3: the animation viewer's inspector (`__studio.inspect`, the "Soi clip" tab of the Hoạt ảnh workspace).
 // It wraps the timeline (apps/studio/timeline.ts) and adds what the plan's section 7 asks of it:
 //   - each clip's own frame rate: a clip without `fps` gets the median step between the keys of its tracks in the GLB
-//     the game plays it from (Qingxiao's old rig, Suhsin's two bodies), read once with the game's GLTFLoader and meshopt
+//     the game plays it from (Qingxiao's old rig), read once with the game's GLTFLoader and meshopt
 //     decoder, meshes left out; frame numbers are round(t * fps);
 //   - bone markers: the motion lab's sampler (apps/studio/motion.ts) also takes up to six bones every drawn frame; each
 //     bone's path is drawn with a cross on every frame of the clip;
@@ -91,7 +91,7 @@ const SOURCES: Source[] = [
   { id: "qing:xiao-performance", item: "qing", label: "Qingxiao · xiao-performance.glb", url: new URL("../../projects/studio-demo/content/animation/xiao-performance.glb", import.meta.url).href },
 ];
 /** The GLB whose keys give an item's clips their rate: the one the game's mixer plays them from. */
-const RATE_SOURCE: Record<string, string> = { qing: "qing:qingxiao", suhsin: "suhsin:boss_fox", colossus: "colossus:boss_fox_colossal" };
+const RATE_SOURCE: Record<string, string> = { qing: "qing:qingxiao" };
 
 interface Loaded {
   clips: T.AnimationClip[];

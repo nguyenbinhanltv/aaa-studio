@@ -65,7 +65,7 @@ function selects() {
     value: "qing",
     options: [
       { group: "Nhân vật", options: [{ value: "qing", label: "Qingxiao" }, { value: "hiyuki", label: "HIYUKI" }, { value: "xiao", label: "Xiao" }] },
-      { group: "Hình nộm", options: [{ value: "dummy", label: "Tacet Construct" }, { value: "boss", label: "Suhsin", disabled: true }] },
+      { group: "Hình nộm", options: [{ value: "dummy", label: "Tacet Construct" }, { value: "boss", label: "Boss khác", disabled: true }] },
     ],
     onChange: (v) => (o.textContent = v),
   });

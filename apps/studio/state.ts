@@ -112,7 +112,7 @@ export function studioState(host: StateHost) {
           console.warn("studio state: " + part, e);
           ok = false;
         }
-        // The page is going to another address that holds the rest (an item that needs Suhsin).
+        // The page is going to another address that holds the rest (an item this page could not load).
         if (ok === "reload") {
           skipped.push(...ORDER.slice(ORDER.indexOf(part)).filter((p) => FIELDS[p].some((k) => s[k] !== undefined)));
           break;

@@ -27,7 +27,6 @@ import {
   glide,
   grainModes,
   highNoise,
-  hold,
   kr,
   lowNoise,
   makeRng,
@@ -42,7 +41,6 @@ import {
   render as renderPcm,
   reverbIR,
   soundboard,
-  svf,
   swell,
   thump,
   type Ch,
@@ -93,10 +91,6 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_qing_liberation_burst: -9,
   sfx_boss_telegraph_parry: -15.5,
   sfx_boss_telegraph_dodge: -12.3,
-  sfx_boss_claw_dash: -11,
-  sfx_boss_colossal_roar: -9.1,
-  sfx_boss_vortex_monolith: -9.3,
-  sfx_boss_cataclysm_slam: -9,
   sfx_env_tile_shift: -9.8,
   sfx_env_grapple_hook: -13,
   sfx_ui_click_confirm: -21,
@@ -683,150 +677,6 @@ const SFX: Record<SfxSlot, Build> = {
         )
       }
     }),
-
-  sfx_boss_claw_dash: (s, v) => {
-    const dur = 0.4
-    const hi = [4400, 3700][v % 2]
-    const dir = v % 2 ? 1 : -1
-    return render(
-      dur,
-      (ch) => {
-        const cs = s + ch * N
-        const pan = panSweep(ch, -0.6 * dir, 0.6 * dir, dur)
-        const e = kr((t) => swell(t / dur, 0.28, 1, 1.7))
-        // Three claws: three narrow streaks falling together, torn by a fast flutter.
-        const f: Gen = (t) => glide(hi, 240, t / dur)
-        const c1 = band(cs, 2.6, f)
-        const c2 = band(cs + 1, 2.6, (t) => f(t) * 1.37)
-        const c3 = band(cs + 2, 2.6, (t) => f(t) * 1.83)
-        const rasp = kr((t) => 0.72 + 0.2 * Math.sin(TAU * 61 * t) + 0.08 * Math.sin(TAU * 97 * t + ch))
-        const body = thump(210, 58, 0.2, 11, 1.8)
-        const rake = at(.083, contact('stone', s, ch, .32))
-        return (t) => (c1(t) * 0.6 + c2(t) * 0.45 + c3(t) * 0.3) * e(t) * rasp(t) * pan(t) + body(t) * 0.45 + rake(t) * .41
-      },
-      { drive: 1.3 },
-    )
-  },
-
-  sfx_boss_colossal_roar: (s) => {
-    const dur = 2.2
-    return render(
-      dur,
-      (ch) => {
-        const cs = s + ch * N
-        const f0 = kr(
-          (t) =>
-            glide(132, 52, t / dur) * (1 + 0.035 * Math.sin(TAU * 6.5 * t) + 0.02 * Math.sin(TAU * 17 * t)),
-        )
-        const env = kr((t) => Math.min(1, t / 0.14) * Math.exp(-Math.max(0, t - 0.4) * 1.5))
-        const fry = lowNoise(cs + 1, 38) // slow random flutter of the throat
-        const breath = band(cs + 2, 1.4, (t) => glide(1100, 320, t / dur))
-        const rumble = lowNoise(cs + 3, 95)
-        // A throat is a set of resonances: the growl is pushed through three moving formants.
-        const tune = ch ? 1.04 : 0.96
-        const formants = [
-          { f: svf(4.5), hz: hold((t) => glide(560, 360, t / dur) * tune), g: 1 },
-          { f: svf(6), hz: hold((t) => glide(1250, 820, t / dur) * tune), g: 0.7 },
-          { f: svf(7), hz: hold((t) => glide(2700, 2100, t / dur) * tune), g: 0.35 },
-        ]
-        let ph = 0
-        return (t) => {
-          ph += (TAU * f0(t)) / SR
-          const air = breath(t)
-          const src =
-            Math.tanh(
-              2.6 *
-                Math.sin(ph + 2.4 * Math.sin(ph * 1.52) + 1.2 * Math.sin(ph * 3.07)) *
-                (1 + 0.55 * fry(t)),
-            ) +
-            air * 0.35
-          let voice = 0
-          for (const r of formants) {
-            r.f.run(src, r.hz(t))
-            voice += r.f.bp * r.g
-          }
-          return (voice * 1.2 + src * 0.25 + Math.sin(ph * 0.5) * 0.5 + rumble(t) * 0.45 + air * 0.2) * env(t)
-        }
-      },
-      { drive: 1.4 },
-    )
-  },
-
-  sfx_boss_vortex_monolith: (s, v) => {
-    const rock = grainModes({
-      seed: s,
-      count: 16,
-      t0: 0,
-      t1: 0.28,
-      skew: 1.5,
-      hz: [280, 1500],
-      decay: [30, 85],
-      amp: [0.12, 0.3],
-      spread: 0.6,
-    })
-    return render(
-      0.95,
-      (ch) => {
-        const cs = s + ch * N
-        const thud = thump([118, 96][v % 2], 28, 0.5, 4.8, 2.2)
-        const grit = mul(
-          lowNoise(cs, (t) => glide(1400, 140, t / 0.95)),
-          dec(5.2),
-        )
-        const swirl = mul(
-          band(cs + 1, 1.3, (t) => glide(420, 1650, t / 0.95)),
-          kr((t) => bell(t / 0.95) * panGain(ch, 0.6 * Math.sin(TAU * 3.1 * t))),
-        )
-        const crack = mul(highNoise(cs + 2, 2200), dec(70))
-        const stone = modal(rock, ch)
-        return (t) => thud(t) + grit(t) * 0.48 + swirl(t) * 0.3 + crack(t) * 0.38 + stone(t)
-      },
-      { drive: 1.5 },
-    )
-  },
-
-  sfx_boss_cataclysm_slam: (s) => {
-    const rocks = grainModes({
-      seed: s,
-      count: 34,
-      t0: 0,
-      t1: 1.3,
-      skew: 1.8,
-      hz: [220, 1800],
-      decay: [18, 70],
-      amp: [0.08, 0.26],
-      spread: 0.9,
-    })
-    return render(
-      2.4,
-      (ch) => {
-        const cs = s + ch * N
-        const crack = mul(highNoise(cs, 2000), dec(40))
-        const sub = thump(86, 19, 1.6, 1.65, 2.6)
-        const shock = mul(
-          band(cs + 1, 0.8, (t) => glide(3600, 65, t / 1.5)),
-          dec(2.8),
-        )
-        const debris = band(cs + 2, 1.3, (t) => glide(5800, 420, t / 2.4))
-        const falling = crackle(cs + 3, 70, 60)
-        const debrisEnv = dec(3)
-        const rumble = mul(
-          lowNoise(cs + 4, (t) => 70 + 25 * Math.sin(5.5 * t), 1.1),
-          kr((t) => ar(t, 0.05, 1.5) * (0.8 + 0.2 * Math.sin(TAU * 9 * t + ch))),
-        )
-        const stone = modal(rocks, ch)
-        const split = contact('stone', s, ch, .83)
-        return (t) =>
-          split(t) + crack(t) * 0.85 +
-          sub(t) * .74 +
-          shock(t) * 0.55 +
-          debris(t) * falling(t) * debrisEnv(t) * 0.45 +
-          rumble(t) * 0.5 +
-          stone(t)
-      },
-      { drive: 1.8 },
-    )
-  },
 
   sfx_env_tile_shift: (s, v) => {
     const ticks = grainModes({

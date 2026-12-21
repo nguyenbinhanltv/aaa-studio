@@ -2,9 +2,8 @@
 // muted: after loading, each move of a fixed script is played once and the shader programs linked during it are
 // counted, with the shader names. The rule (docs/architecture/overview.md) is 0.
 // Xiao's 7 moves on /?practice&teamQA&item=qing (Xiao alone, as the old game page was), then the same 7 on
-// /?practice&teamQA (the full page, Suhsin loaded at start-up). Studio v2 G9c: then Suhsin loaded in the page
-// (/?item=qing, then __studio.choose('suhsin')), each of her moves played twice from the Studio (perf.all). The other
-// hero's two passes went with her on 2026-12-20 (R0). Studio v3 B2: first, /?item=qing opens without the fight (its
+// /?practice&teamQA (the full page). The other hero's two passes went with her on 2026-12-20 (R0), the fox boss's pass
+// loaded in the page with her on 2026-12-21. Studio v3 B2: first, /?item=qing opens without the fight (its
 // chunk, /assets/runtime-[hash].js, is not asked for until then), __studio.practice.enter() loads it in the page behind
 // the cover, and the same 7 moves play there.
 //   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one move links a program
@@ -80,23 +79,6 @@ try {
   await xiao('?item=qing', 'Phòng tập loaded late', true)
   await xiao('?practice&teamQA&item=qing', 'Xiao alone')
   await xiao('?practice&teamQA', 'Full page')
-
-  // Studio v2 G9c: Suhsin loaded in the page through the warm gate (projects/studio-demo/content/items.ts), then every move of hers twice.
-  await page.goto(demoURL(server.resolvedUrls.local[0] + '?item=qing'))
-  await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
-  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
-  await page.evaluate(() => window.__studio.ready)
-  await page.waitForTimeout(1500)
-  const brought = await page.evaluate(() => window.__studio.choose('suhsin').then(() => window.__studio.state().item, (e) => 'refused: ' + (e?.message ?? e)))
-  await page.waitForTimeout(800)
-  await page.evaluate(() => { window.__warm.links = []; window.__warm.on = true })
-  const foxRuns = brought === 'suhsin' ? [await page.evaluate(() => window.__studio.perf.all()), await page.evaluate(() => window.__studio.perf.all())] : [[], []]
-  const foxLinks = await page.evaluate(() => { window.__warm.on = false; return window.__warm.links })
-  for (const [pass, list] of foxRuns.entries())
-    for (const c of list) console.log(`${c.programs ? 'link' : 'ok  '} ${c.label.padEnd(36)} ${c.programs} programs (${pass ? 'second' : 'first'} play)`)
-  const foxMoves = foxRuns[0].length
-  console.log(`Suhsin loaded in the page (${brought}): ${foxMoves} moves twice, ${foxLinks.length / 2} programs linked ${foxLinks.length ? [...new Set(foxLinks)].join(', ') : ''}`)
-  if (brought !== 'suhsin' || foxMoves < 4 || foxLinks.length || foxRuns.flat().some((c) => c.programs)) failed++
 
   if (errors.length) { console.log('page errors:', errors); failed++ }
 } finally {

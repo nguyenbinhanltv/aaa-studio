@@ -14,10 +14,6 @@ const MARKUP = `
 <section id="panel">
   <button id="test"><kbd>T</kbd>Combat Test<i></i></button
   ><button id="reset"><kbd>X</kbd>Reset Fight</button>
-  <div class="chips" id="bossPick" aria-label="Boss">
-    <button data-boss="tacet" class="on">Boss: Tacet Construct</button
-    ><button data-boss="fox">Fox Incarnate</button>
-  </div>
   <div class="chips" id="foxDebug" aria-label="Render">
     <button id="mapQuality" title="Cycle render resolution">Auto</button>
     <button id="mapBloom" aria-pressed="true">Bloom on</button>

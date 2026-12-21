@@ -222,10 +222,6 @@
   border-radius: 3px;
   background: #1117215c;
 }
-#panel #bossPick button.on {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 /* The HUD is ONE layer that exists all session (the ultimate fades it as one).
    Fading the children instead moves each onto a new layer mid-fight, and the
    first raster there made Skia Graphite compile a pipeline for ~170 ms. */

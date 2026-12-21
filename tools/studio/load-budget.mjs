@@ -8,10 +8,10 @@
 //                                                                 set MSYS_NO_PATHCONV=1)
 // Byte mode writes <buildDir>/load-bytes.json. Headless Chrome with --mute-audio, a fresh context per load (cold cache), port 14215.
 // Ready is `canvas[data-ready]` and, on every page but the ?qa test hook, `__studio.ready` settled (Studio v2 G9b: the first
-// item on stage and the address applied), the same signal the Studio tests wait for; a build from before G9b has no
-// `ready`, and there the Studio's mount (`window.__studio` and `window.__fox.studio`) stands for it. A request counts when the page asked for it before ready;
-// what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/` is the Studio (/studio is
-// its alias), so the pages are `/` alone and with `?item=qing`, `?item=suhsin`.
+// item on stage and the address applied), the same signal the Studio tests wait for. A request counts when the page asked
+// for it before ready; what it asks for in the next 1.5 s is listed as `late`, outside the gate. Since Studio v2 G6 `/`
+// is the Studio (/studio is its alias), so the pages are `/` alone (the fight loaded at start-up) and with `?item=qing`
+// (without it).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
 import { demoURL } from '../../tests/lib/demo-url.mjs'
@@ -31,7 +31,7 @@ const write = args.includes('--write')
 const runs = timed ? +(args[args.indexOf('--timed') + 1] || 3) || 3 : 1
 const root = resolve(import.meta.dirname, '../..')
 const budgetsPath = join(root, 'tools/studio/budgets.json')
-const ALL_PAGES = ['/', '/?item=qing', '/?item=suhsin']
+const ALL_PAGES = ['/', '/?item=qing']
 const PAGES = args.includes('--page') ? [args[args.indexOf('--page') + 1]] : ALL_PAGES
 if (!PAGES.every((p) => p?.startsWith('/'))) { console.error('--page takes a path such as /?item=qing, got ' + PAGES[0]); process.exit(2) }
 const MARK = '/__load-budget-ready'
@@ -70,7 +70,6 @@ async function load(page, mbps) {
       if (!document.querySelector('canvas[data-ready]') || (studio && !s)) return requestAnimationFrame(check)
       if (!studio) return done()
       if (s.ready) return void Promise.resolve(s.ready).catch(() => {}).then(done)
-      if (window.__fox?.studio) return done() // a build from before G9b
       requestAnimationFrame(check)
     }
     requestAnimationFrame(check)

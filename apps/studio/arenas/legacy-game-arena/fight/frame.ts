@@ -4,7 +4,7 @@
 // the Studio's host (fight/studio-host.ts). The fight itself (projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD, the keys and mouse,
 // the parry ring, the test hooks: fight/runtime.ts practiceRoom()) is a chunk of its own in an item slot
 // (projects/studio-demo/content/items.ts): built at start-up when the page's set has it, else loaded in the page through the warm gate the
-// first time the Studio needs it (the Phòng tập, a move, a boss). tick() calls it at the points its statements had,
+// first time the Studio needs it (the Phòng tập, a move, the construct). tick() calls it at the points its statements had,
 // so the same frame owns movement and hit-stop for either practice fighter.
 import * as T from "three";
 import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
@@ -15,7 +15,6 @@ import { heroLights } from "../../../../../packages/core/hero-lights";
 import type { ItemSlot } from "../../../../../projects/studio-demo/content/items";
 import { warmObject, warmUp } from "../../../../../packages/core/warm";
 import { type FightState, type Key, fightState } from "../../../../../packages/runtime/fightstate";
-import type { foxBoss, BossKind } from "../../../../../projects/studio-demo/content/practice/foxboss";
 import type { effects } from "../../../../../packages/vfx/fx";
 import type { havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
 import type { impactKit } from "../../../../../packages/vfx/impact";
@@ -53,10 +52,10 @@ export interface Stage {
   toriiStage: T.Object3D[];
   fx: ReturnType<typeof effects>;
   vfx: ReturnType<typeof havoc>;
-  /** Studio v2 G9c: Suhsin's item slot (projects/studio-demo/content/items.ts). She is in it when the page's set had her, or once the Studio
-   *  loaded her in the page: everything here reads her through it, never a value kept from start-up. Studio v3 B2: the
-   *  fight's slot, the same way; the frame binds it (it owns what the fight is built from). */
-  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; fight: ItemSlot<Fight> };
+  /** Studio v3 B2: the fight's item slot (projects/studio-demo/content/items.ts). It is in it when the page's set had it,
+   *  or once the Studio loaded it in the page: everything here reads it through the slot, never a value kept from
+   *  start-up. The frame binds it (it owns what the fight is built from). */
+  slots: { fight: ItemSlot<Fight> };
   kit: Awaited<ReturnType<typeof impactKit>>;
 }
 
@@ -77,14 +76,9 @@ export interface StageFrame {
 
 export function stageFrame(st: Stage): StageFrame {
   const { query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots, kit } = st;
-  /** Suhsin, if she is loaded (start-up or in the page). */
-  const foxNow = () => slots.fox.value;
   /** Studio v3 B2: the fight, if it is loaded (start-up or in the page). */
   const fightNow = () => slots.fight.value;
   const { camera, scene, canvas, render, quality, warmup, waves, device } = r;
-  // Studio v2 G9d: how Suhsin loaded in the page is given back when the Studio moves to an item that does not need her
-  // (projects/studio-demo/content/items.ts dispose()): her two forms, her two mixers, and the construct back on stage first.
-  slots.fox.owns({ device, roots: (fox) => [fox.root, fox.colossal], mixers: (fox) => fox.mixers, drop: (fox) => fox.release() });
   const { hero, enemy, animate, rewind, phantom, warm, hilt } = cast;
   // Shared state of the fight (packages/runtime/fightstate.ts): the modules split out of start() read and write it.
   const S: FightState = fightState();
@@ -206,15 +200,6 @@ export function stageFrame(st: Stage): StageFrame {
   }
   // preview(kind) (fight/fight.ts): one of her moves or stances by name, or the Echo (the fight's).
   const { preview } = previews({ S, party, echo: () => fightNow()?.echo() });
-  // Boss selector (Boss: Tacet Construct / Fox Incarnate). On a Studio page it only brings her in (projects/studio-demo/content/items.ts):
-  // the Studio picks the boss itself, and starts on the construct.
-  for (const el of $("bossPick").querySelectorAll<HTMLElement>("[data-boss]"))
-    el.onclick = () => {
-      const fox = foxNow();
-      if (!fox) return;
-      fox.select(el.dataset.boss as BossKind);
-      reset();
-    };
   // The construct fights back only through the fight: the button brings it in first.
   $("test").onclick = () => void slots.fight.load().then(toggleTest, (e) => console.warn("fight unavailable", e));
   $("reset").onclick = () => {
@@ -264,7 +249,7 @@ export function stageFrame(st: Stage): StageFrame {
     acc += wall;
     // Studio v2 G9c: an item loading in the page stalls a few frames; that second is not counted, or the resolution
     // would drop for it and climb back over the next six seconds, reallocating every render target each step.
-    if (slots.fox.loading || slots.fight.loading) frames = acc = 0;
+    if (slots.fight.loading) frames = acc = 0;
     else if (acc >= 1) {
       const fps = Math.round(frames / acc);
       $("fps").textContent = String(fps);
@@ -360,17 +345,6 @@ export function stageFrame(st: Stage): StageFrame {
       !!S.broken,
       wdt,
     );
-    // The fox boss (when selected) performs the same fight clock as the construct.
-    foxNow()?.update({
-      dt: wdt,
-      attackTime: S.attackTime,
-      warning: !!warning(),
-      parry: S.parry,
-      broken: S.broken > 0,
-      life: S.life / 100000,
-      flinch: S.flinch,
-      hero: pos,
-    });
     if (!yen) {
       expression.advance(dt,target,1.59,S.life>0,!!squad.move)
       party.visual(dt, real, S.echoTime, audio.reduceFlash);
@@ -430,7 +404,7 @@ export function stageFrame(st: Stage): StageFrame {
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
   // parry ring in the slot's group, and shown to the GPU before it counts as loaded (packages/core/warm.ts warmObject, under
   // the Studio's cover), so the first strike links no program. The fight is never given back: once in, it stays.
-  const core: FightCore = { query, studioPage, r, cast, party, S, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, expression, jadeRig, fox: foxNow, tick, preview, fill, opponent };
+  const core: FightCore = { studioPage, r, cast, party, S, rig, jolt, studioCtl, fx, vfx, kit, warnLight, pos, target, right, forward, move, facing, tmp, impact, a, b, tipNow, bladeDir, distance, aim, reset, toggleTest, warning, expression, jadeRig, tick, preview, fill, opponent };
   slots.fight.bind(
     async (group, progress) => {
       const m = await import("./runtime");
@@ -452,7 +426,7 @@ export function stageFrame(st: Stage): StageFrame {
     async warm() {
       // The start-up warm-up (packages/core/warm.ts): every clip, effect pool, HUD layer and arena mesh shown once under the
       // loading screen. It puts the Studio's fixed lights in the scene on the way and returns them.
-      const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), party, kit, tipNow, fox: foxNow(), vfx, fx, environment, warmup, baking, render, view });
+      const studioLights = await warmUp({ studioPage, scene, camera, device, animate, warm, hilt, fight: fightNow(), party, kit, tipNow, vfx, fx, environment, warmup, baking, render, view });
       last = performance.now();
       return studioLights;
     },

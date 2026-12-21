@@ -5,8 +5,8 @@
 // runs a command of apps/studio/studio.ts: practice.enter, practice.fighter, practice.opponent, practice.hud, fight.test,
 // fight.reset, arena.neutral / arena.ink / arena.legacy.
 // The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
-// bar has the same chips while the controls are the fight's). Suhsin shows only while the page has her (Studio v2
-// G9b/G9c): she is not loaded for a chip. The fight itself loads with the workspace (Studio v3 B2), behind the cover.
+// bar has the same chips while the controls are the fight's). The fight itself loads with the workspace (Studio v3 B2),
+// behind the cover.
 import "./practice-panel.css";
 import { button } from "../ui/button";
 import { bind } from "../ui/commands";
@@ -16,12 +16,11 @@ import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 
-export type Opponent = "dummy" | "tacet" | "fox";
+export type Opponent = "dummy" | "tacet";
 /** The opponents, as the browser's chips and the captured bar's (fight/practice.ts) name them. */
 export const OPPONENTS: readonly (readonly [Opponent, string, string])[] = [
   ["dummy", "Hình nộm", "Tacet Construct đứng trước mặt, không đánh trả, không gục"],
   ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
-  ["fox", "Suhsin", "Suhsin pha một đánh trả"],
 ];
 export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) => id === k);
 
@@ -34,8 +33,6 @@ export function practicePanel(o: {
   opponent: Read<Opponent>;
   hud: Read<boolean>;
   shown: Read<boolean>;
-  /** Suhsin is in the page now (read each time the workspace opens or the opponent changes). */
-  fox(): boolean;
   /** The arena row (Studio v2 A1) and the fight's buttons, made elsewhere and moved in. */
   backdrop: HTMLElement;
   fight: HTMLElement[];
@@ -63,7 +60,6 @@ export function practicePanel(o: {
     chip.set(kind, b);
     chips.append(b);
   }
-  const foxNote = note("Suhsin có ở đây khi trang đã nạp cô ấy (mở Suhsin ở Nhân vật).");
 
   // ---- Trận đấu ----
   const fightRow = h("div", { class: "st-pp-fight" }, ...o.fight);
@@ -81,7 +77,6 @@ export function practicePanel(o: {
     enter,
     head("Đối thủ"),
     chips,
-    foxNote,
     head("Trận đấu"),
     fightRow,
     hudRow,
@@ -92,10 +87,7 @@ export function practicePanel(o: {
 
   effect(() => {
     o.shown();
-    const fox = o.fox(),
-      now = o.opponent();
-    chip.get("fox")!.hidden = !fox;
-    foxNote.hidden = fox;
+    const now = o.opponent();
     for (const [kind, b] of chip) pressed(b, kind === now);
   });
   effect(() => (toStage.hidden = o.onStage() === o.fighter.id));

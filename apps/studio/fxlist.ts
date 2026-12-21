@@ -11,8 +11,6 @@ export interface FxHost {
   fill(what: "forte" | "fly" | "energy"): void;
   /** The old inspector demos ("chain", "counter", "parry", ...). */
   preview(kind: string): void;
-  /** Suhsin's next attack, started on the fight clock with its own VFX. */
-  foxAttack(name: string, parry: boolean): void;
   /** One of the construct's strikes: parried (gold) or dodged (red). */
   strike(parry: boolean): void;
   /** The fighter comes in on a full Concerto. */
@@ -41,9 +39,7 @@ const concerto: Fx = {
   steps: [[0, (h) => h.entrance()]],
 };
 
-const foxAttack = (name: string, parry: boolean): Step[] => [[0, (h) => h.foxAttack(name, parry)]];
-
-export const FX: Record<"qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
+export const FX: Record<"qing" | "tacet", Fx[]> = {
   qing: [
     { id: "chain", name: "Stringblade 1→4", how: "Chuột trái ×4", steps: string(4) },
     { id: "E", name: "Severing Note (E)", how: "E", steps: [tap("E")] },
@@ -81,13 +77,6 @@ export const FX: Record<"qing" | "suhsin" | "colossus" | "tacet", Fx[]> = {
       steps: [[0, (h) => h.fill("energy")], tap("R", 0.05)],
     },
   ],
-  suhsin: [
-    { id: "claw", name: "Claw Arc (đỡ được)", how: "Đòn vàng", steps: foxAttack("Fox_Claw_Arc", true) },
-    { id: "dash", name: "Acrobatic Dash", how: "Đòn đỏ, phải né", steps: foxAttack("Fox_Acrobatic_Dash", false) },
-    { id: "summon", name: "Summon Burst", how: "Đòn đỏ", steps: foxAttack("Fox_Summon_Burst", false) },
-    { id: "spirit", name: "Spirit Unleash", how: "Đòn đỏ (khi khóa chặt)", steps: foxAttack("Fox_Spirit_Unleash", false) },
-  ],
-  colossus: [],
   tacet: [
     { id: "parry", name: "Đòn đỡ được", how: "Báo trước vàng", steps: [[0, (h) => h.strike(true)]] },
     { id: "dodge", name: "Đòn phải né", how: "Báo trước đỏ", steps: [[0, (h) => h.strike(false)]] },

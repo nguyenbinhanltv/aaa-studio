@@ -45,7 +45,6 @@ export async function warmUp(ctx: {
   party: Warmed;
   kit: { warm(on: boolean, hilt: T.Object3D, tip: T.Vector3): void };
   tipNow: T.Vector3;
-  fox: Warmed | null;
   vfx: Warmed;
   fx: Warmed & { update(dt: number, camera: T.Camera, cut: boolean): void };
   environment(dt: number, ult: number, cameraDistance: number, phase?: number): void;
@@ -56,7 +55,7 @@ export async function warmUp(ctx: {
   /** The fight camera's frame. */
   view(dt: number): void;
 }) {
-  const { studioPage, scene, camera, device, animate, warm, hilt, fight, party, kit, tipNow, fox, vfx, fx, environment, warmup, baking, render, view } = ctx;
+  const { studioPage, scene, camera, device, animate, warm, hilt, fight, party, kit, tipNow, vfx, fx, environment, warmup, baking, render, view } = ctx;
   for (let i = 0; i < 24; i++) animate(0.02, 0, false);
   fight?.warm(true);
   // studio-10: the Studio's fixed lights (packages/core/lights.ts: the backdrop's fill, the weapon stand's key) are in the scene
@@ -65,7 +64,6 @@ export async function warmUp(ctx: {
   party.warm(true)
   kit.warm(true, hilt, tipNow);
   warm(true);
-  fox?.warm(true);
   vfx.warm(true);
   fx.warm(true);
   environment(0, 0, 4.25);
@@ -97,7 +95,6 @@ export async function warmUp(ctx: {
   party.warm(false)
   kit.warm(false, hilt, tipNow);
   warm(false);
-  fox?.warm(false);
   vfx.warm(false);
   fx.warm(false);
   render(0, 0);

@@ -12,7 +12,6 @@ export interface Use {
 
 const QING = "Qingxiao";
 const ALL = "Mọi nhân vật";
-const FOX = "Boss cáo";
 const UI = "Giao diện";
 
 const rows: [sound: string, who: string, move: string, file: string][] = [
@@ -43,9 +42,6 @@ const rows: [sound: string, who: string, move: string, file: string][] = [
   ["sfx_qing_liberation_burst", QING, "Tia của tuyệt kỹ R", "projects/studio-demo/content/practice/team.ts"],
   ["sfx_qing_liberation_burst", QING, "Đòn cuối tuyệt kỹ R", "projects/studio-demo/content/practice/team.ts"],
   ["sfx_qing_heavens_reckoning", QING, "Heaven's Reckoning (đáp đất)", "projects/studio-demo/content/practice/team.ts"],
-  ["sfx_boss_claw_dash", FOX, "Lao vuốt (hai nhát)", "projects/studio-demo/content/practice/foxboss.ts"],
-  ["sfx_boss_vortex_monolith", FOX, "Lốc trụ đá", "projects/studio-demo/content/practice/foxboss.ts"],
-  ["sfx_boss_cataclysm_slam", FOX, "Đập đất", "projects/studio-demo/content/practice/foxboss.ts"],
   ["sfx_ui_click_confirm", UI, "Bấm nút có tiếng", "packages/core/audio-ui.ts"],
   ["sfx_ui_skill_ready", UI, "Kỹ năng hồi xong (HUD trận đấu)", "apps/studio/arenas/legacy-game-arena/hud/hud.ts"],
   ["step", QING, "Bước chân theo clip", "projects/studio-demo/content/practice/team.ts"],

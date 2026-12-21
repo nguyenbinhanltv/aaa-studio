@@ -13,7 +13,7 @@ export interface CharacterEntry {
   name: string;
   /** What it is in the book: a character, a boss, a weapon (equipment) or a model opened from this machine. */
   kind: "character" | "boss" | "weapon" | "local";
-  /** The tree item that shows it: qing, hiyuki, suhsin, colossus, tacet (a local model has its own). */
+  /** The tree item that shows it: qing, hiyuki, tacet (a local model has its own). */
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
@@ -68,23 +68,6 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
     notes: `Xie Huiyan v2 · VRM 1.0 từ Charakuru. Tư thế chữ T, 26 blendshape. Nhập ${TA_HOI_YEN.file} trong Dự án và lưu trên máy để xem.`,
   }),
-  repo({
-    id: "suhsin",
-    name: "Suhsin",
-    item: "suhsin",
-    files: ["public/assets/boss_fox/boss_fox.glb"],
-    rigRoot: "Hips",
-    gaze: { head: "Head", neck: "Neck" },
-    spine: { version: "4.1", notes: "115 xương, không blendshape; clip Fox_* ứng với animation của skeleton." },
-  }, "boss"),
-  repo({
-    id: "colossus",
-    name: "Suhsin khổng lồ",
-    item: "colossus",
-    files: ["public/assets/boss_fox/boss_fox_colossal.glb"],
-    rigRoot: "Hips",
-    gaze: { head: "Head", neck: "Neck" },
-  }, "boss"),
   repo({
     id: "tacet",
     name: "Tacet Construct",

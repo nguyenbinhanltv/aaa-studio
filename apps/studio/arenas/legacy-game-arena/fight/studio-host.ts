@@ -8,7 +8,6 @@ import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
 import type { ItemSlot, SlotId } from "../../../../../projects/studio-demo/content/items";
 import type { Action, FightState } from "../../../../../packages/runtime/fightstate";
-import type { foxBoss } from "../../../../../projects/studio-demo/content/practice/foxboss";
 import type { Fight } from "./runtime";
 import type { stringblade } from "../../../../../projects/studio-demo/content/vfx/stringblade";
 import type { team } from "../../../../../projects/studio-demo/content/practice/team";
@@ -37,9 +36,9 @@ export function studioHost(ctx: {
   rewind: Cast["rewind"];
   jadeRig: Awaited<ReturnType<typeof stringblade>>;
   party: ReturnType<typeof team>;
-  /** Studio v2 G9c: Suhsin's item slot (projects/studio-demo/content/items.ts), read each time, as she may load later. Studio v3 B2: the
-   *  fight's slot, the same way (fight/frame.ts). */
-  slots: { fox: ItemSlot<Awaited<ReturnType<typeof foxBoss>>>; fight: ItemSlot<Fight> };
+  /** Studio v3 B2: the fight's item slot (projects/studio-demo/content/items.ts), read each time, as it may load later
+   *  (fight/frame.ts). */
+  slots: { fight: ItemSlot<Fight> };
   fx: { clear(): void };
   vfx: { clear(): void };
   kit: { clear(): void };
@@ -57,8 +56,6 @@ export function studioHost(ctx: {
     { kickX, kickY, fovKick } = rig,
     // Scratch: each use writes it before reading it.
     tmp = new T.Vector3();
-  /** Suhsin, if she is loaded (at start-up or in the page). */
-  const foxNow = () => slots.fox.value;
   // Studio v2 G5: the kit's fills as calls (host.fill, __qingQA.fill); the old panel's buttons call the same.
   type Fill = "forte" | "fly" | "energy";
   function fill(what: Fill) {
@@ -67,16 +64,13 @@ export function studioHost(ctx: {
     else { squad.energy = 125; S.cd.R = 0 }
   }
   /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
-   *  "tacet" the construct fighting back, "fox" Suhsin fighting back; null the Studio's quiet stage again. */
-  function opponent(kind: "dummy" | "tacet" | "fox" | null) {
+   *  "tacet" the construct fighting back; null the Studio's quiet stage again. */
+  function opponent(kind: "dummy" | "tacet" | null) {
     if (studioCtl.yen) {
       studioCtl.yen.reset();
       S.stop = S.invincible = S.attackTime = S.cd.Shift = 0;
       S.vib = 100;
     }
-    const fox = foxNow();
-    const want = kind === "fox" && fox ? "fox" : "tacet";
-    if (fox && fox.selected !== want) fox.select(want);
     studioCtl.boss = false;
     if (studioCtl.dummy) target.copy(studioCtl.home);
     studioCtl.dummy = kind === "dummy";
@@ -89,7 +83,7 @@ export function studioHost(ctx: {
     }
     S.life = 100000;
     S.broken = 0;
-    if (S.test !== (kind === "tacet" || kind === "fox")) toggleTest();
+    if (S.test !== (kind === "tacet")) toggleTest();
   }
   // studio-2: the studio shell, loaded on every page but ?qa. `lights`: the fixed lights the warm-up put in the scene.
   function mount(lights: LightRig) {
@@ -98,12 +92,9 @@ export function studioHost(ctx: {
         m.mount({
           scene,
           canvas,
-          // Studio v2 G9b: what the page has loaded (projects/studio-demo/content/items.ts); Suhsin counts only if her files came. Studio v2
-          // G9c: read each time, as she may load in the page later.
+          // Studio v2 G9b: what the page has loaded (projects/studio-demo/content/items.ts). Studio v2 G9c: read each time, as
+          // it may load in the page later.
           items: {
-            get fox() {
-              return slots.fox.loaded;
-            },
             // Studio v3 B2: the fight (fight/runtime.ts), once its chunk passed the warm gate.
             get fight() {
               return slots.fight.loaded;
@@ -112,14 +103,6 @@ export function studioHost(ctx: {
           // Studio v2 G9c: load an item's slot in the page through the warm gate (projects/studio-demo/content/items.ts, packages/core/warm.ts).
           async load(id: SlotId, progress?: (done: number, total: number) => void) {
             await slots[id].load(progress);
-          },
-          // Studio v2 G9d: give back an item loaded in the page (projects/studio-demo/content/items.ts dispose()): what it wrote down and
-          // what is left of that; null when the slot holds nothing loaded in the page.
-          release(id: SlotId) {
-            const s = slots[id];
-            if (!s.inPage) return null;
-            const held = s.held;
-            return { id, held, left: s.dispose() };
           },
           pos,
           hero,
@@ -237,13 +220,11 @@ export function studioHost(ctx: {
             S.locked = false;
           },
           // studio-6: bosses.
-          boss(kind: "tacet" | "fox" | null) {
+          boss(kind: "tacet" | null) {
             studioCtl.boss = !!kind;
             if (studioCtl.dummy) target.copy(studioCtl.home);
             studioCtl.dummy = false;
-            const fox = foxNow();
             if (kind) {
-              if (fox && fox.selected !== kind) fox.select(kind);
               studioCtl.solo = false;
               if (!S.test) toggleTest();
               S.attackTime = 0;
@@ -254,9 +235,6 @@ export function studioHost(ctx: {
               if (d.lengthSq() < 0.01) d.set(0, 0, 1);
               studioCtl.spot.copy(target).addScaledVector(d.normalize(), 12);
             } else {
-              // A fighter's moves land on the construct, as when the studio opened, not on the last boss looked at:
-              // Suhsin left selected kept floating and shedding embers into every later entry.
-              if (fox && fox.selected !== "tacet") fox.select("tacet");
               if (S.test) toggleTest();
             }
           },
