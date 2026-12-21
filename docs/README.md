@@ -62,6 +62,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Studio Demo · boundaries and open work](planning/studio-demo.md)
 - [Audio · open work](planning/audio.md)
 - [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
+- [Researching posts on X to upgrade the animation skill](planning/animation-research.md)
 - [Xưởng Charakuru (Charakuru workshop)](planning/charakuru.md)
 - [Cloud · On hold](planning/cloud.md)
 

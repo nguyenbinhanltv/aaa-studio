@@ -9,23 +9,46 @@ type Entry = {
   label: string;
   group: string;
   weights: Record<string, number[]>;
+  travel?: number[];
   cue?: Cue;
 };
 
 // All dialogue was recorded offline with VOICEVOX:九州そら, style 16.
 const sounds = import.meta.glob("./*.wav", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
-export async function performances() {
-  const response = await fetch(new URL("./acting.json.gz", import.meta.url));
+async function readEntries(url: URL): Promise<Entry[]> {
+  const response = await fetch(url);
   if (!response.ok) throw Error("HIYUKI motion " + response.status);
   const bytes = await response.arrayBuffer();
   const stream = new Blob([bytes]).stream();
-  const json: Entry[] = await new Response(new Uint8Array(bytes)[0] === 31
+  return new Response(new Uint8Array(bytes)[0] === 31
     ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).json();
-  return new Map(json.map(({ clip, ...entry }) => {
+}
+
+export async function performances() {
+  const [acting, gait] = await Promise.all([
+    readEntries(new URL("./acting.json.gz", import.meta.url)),
+    readEntries(new URL("./gait.json.gz", import.meta.url)).catch(error => {
+      console.warn("HIYUKI: using original walk", error);
+      return [];
+    }),
+  ]);
+  const takes = new Map(acting.map(({ clip, ...entry }) => {
     const action = T.AnimationClip.parse({ ...clip, uuid: T.MathUtils.generateUUID() });
     return [action.name, { ...entry, clip: action }] as const;
   }));
+  // The approved walk changes only hips.position. Keep all other tracks from Walk C.
+  const walk = takes.get("walk")!;
+  if (!gait.length) takes.set("walk", { ...walk, travel: [0, 6 * 2.48675] });
+  for (const { clip, ...entry } of gait) {
+    const action = T.AnimationClip.parse({ ...clip, uuid: T.MathUtils.generateUUID() });
+    if (action.name === "walk") {
+      const hips = action.tracks[0];
+      action.tracks = walk.clip.tracks.map(track => track.name === hips.name ? hips : track);
+    }
+    takes.set(action.name, { ...entry, clip: action });
+  }
+  return takes;
 }
 
 // Start fetching in parallel with the GLB. A missing take never cancels the other clips.

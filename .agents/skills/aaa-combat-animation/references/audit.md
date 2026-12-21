@@ -9,6 +9,8 @@
 
 ## Run on an authorized candidate
 
+For gait, see [sole contacts and subframe sampling](gait.md). Each plant can include an optional local `offset` vector.
+
 Create a config in a scratch folder. Replace the example labels and intervals with actual authored ones. Times are seconds from clip zero, inclusive. Use base and tip together, plants alone or both. A plant should reference a heel or ball marker rather than the ankle. Each interval is tracked independently.
 
 ```json
