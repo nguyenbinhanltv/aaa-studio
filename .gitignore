@@ -16,7 +16,6 @@ __pycache__/
 
 # Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
 /public/assets/hiyuki/HIYUKI.glb
-/public/assets/xueli/xueli.vrm
 
 # Studio settings on this machine (Charakuru kit and data folders)
 /studio.local.json

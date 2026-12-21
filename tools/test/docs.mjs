@@ -9,7 +9,7 @@
 //   - the clip and triangle counts in the table of docs/production/assets.md match the files.
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
-// so it counts as there only with the pipeline data in it: work/xiao-kit, which docs/production/assets.md keeps.
+// so it counts as there only with the pipeline data in it: work/hiyuki-katana, which docs/production/assets.md keeps.
 //   node tools/test/docs.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -28,7 +28,7 @@ const skillDir = (doc) => doc.match(/^\.agents\/skills\/[^/]+/)?.[0]
 const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefined && existsSync(at(skillDir(doc) + '/' + path)))
 const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects/studio-demo/content')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
-const UNTRACKED = { work: 'work/xiao-kit', assets: 'assets', dist: 'dist', exports: 'exports' }
+const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
 const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 

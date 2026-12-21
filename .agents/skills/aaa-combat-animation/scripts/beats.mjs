@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-const [hero, filter = "*", candidate, ...extra] = process.argv.slice(2);
+// node beats.mjs <events.json> [clip|*] [candidate.json]: the attack clocks of a combat events file (a "clips" object whose
+// entries have duration, cancel, power and hitboxWindow), optionally compared with a candidate file of the same shape.
+// No character in the tree has such a file since Qingxiao, whose events this read by default, was removed on 2026-12-21.
+const [events, filter = "*", candidate, ...extra] = process.argv.slice(2);
 const read = path => JSON.parse(readFileSync(path, "utf8"));
 const phase = n => Number.isFinite(n) && n >= 0 && n <= 1;
 const ms = seconds => Math.round(seconds * 1000);
@@ -34,9 +37,9 @@ function describe(id, c) {
 }
 
 try {
-  if (hero !== "xiao" || extra.length)
-    throw Error("Usage: node beats.mjs xiao [clip|*] [candidate.json]");
-  const live = collect("public/assets/qingxiao-frostblade/qingxiao-frostblade-events.json");
+  if (!events || extra.length)
+    throw Error("Usage: node beats.mjs <events.json> [clip|*] [candidate.json]");
+  const live = collect(events);
   if (!live.size) throw Error("No matching live combat clips for " + filter);
   console.table(Array.from(live, ([id,c]) => describe(id,c)));
   if (candidate) {

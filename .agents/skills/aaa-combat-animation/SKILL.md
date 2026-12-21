@@ -47,14 +47,14 @@ For external research, cite the studio or paper next to the finding. Separate ob
 
 ## Read the current combat clocks
 
-Run only the relevant command. Omit the clip name for all attack records. Append a candidate JSON path after a clip name, or use * in quotes for the whole set. Comparison exits 1 on a changed contract, 2 on invalid input.
+Pass the character's combat events file (a `clips` object whose entries have `duration`, `cancel`, `power` and `hitboxWindow`). Omit the clip name for all attack records. Append a candidate JSON path after a clip name, or use * in quotes for the whole set. Comparison exits 1 on a changed contract, 2 on invalid input. Since Qingxiao was removed (2026-12-21) no character in the tree has such a file; the stand-in fighter has no clips.
 
 ```sh
-node .agents/skills/aaa-combat-animation/scripts/beats.mjs xiao Stringblade_1
-node .agents/skills/aaa-combat-animation/scripts/beats.mjs xiao "*" work/qx-out/qingxiao-events.json
+node .agents/skills/aaa-combat-animation/scripts/beats.mjs <events.json> <clip>
+node .agents/skills/aaa-combat-animation/scripts/beats.mjs <events.json> "*" <candidate.json>
 ```
 
-The helper reads live metadata and checks selected fields only. It cannot verify contact geometry, pose quality, damage code or runtime responsiveness. For other rigs, locate their actual clock and controller first.
+The helper reads the metadata it is given and checks selected fields only. It cannot verify contact geometry, pose quality, damage code or runtime responsiveness. For other rigs, locate their actual clock and controller first.
 
 ## Hand off and retain evidence
 
