@@ -69,7 +69,8 @@ export function practice(c: PracticeCtx) {
     const start = yen ? await c.prepareYen() : null;
     if (mode.captured || (yen && (!start || c.item() !== "ta-hoi-yen"))) return;
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
-    if (!start && saved.state.item !== "qing") c.choose("qing");
+    // Tạ Hồi Yến fights as herself; any other item hands the controls to the stand-in (since 2026-12-21, which is no
+    // item) whatever is on stage. The opponent below takes the boss out of boss mode.
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);

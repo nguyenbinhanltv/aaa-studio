@@ -6,9 +6,7 @@
 // Studio v3 B2: the fight (fight/runtime.ts) is a chunk of its own, in an item slot (projects/studio-demo/content/items.ts):
 // built here only when the page's set has it, else loaded in the page when the Studio needs it.
 import "./style.css";
-import { expressionClock } from "../../packages/renderer/portrait";
 import { impactKit } from "../../packages/vfx/impact";
-import { stringblade } from "../../projects/studio-demo/content/vfx/stringblade";
 import { renderer } from "../../packages/renderer/render";
 import { actors } from "../../projects/studio-demo/content/practice/actors";
 import { havoc } from "../../projects/studio-demo/content/vfx/havoc";
@@ -32,7 +30,7 @@ async function start(boot: Boot) {
   const { set } = startSet(query);
   // Every start-up model downloads at once (cleanup-load; the actors, the arena and the effects await them in order).
   // Studio v3 B3: from here, no longer from index.html.
-  const models = ["dummy.glb", "qingxiao/qingxiao.glb", "env/sanctuary.glb", "vfx/vfx_meshes.glb"];
+  const models = ["dummy.glb", "env/sanctuary.glb", "vfx/vfx_meshes.glb"];
   for (const f of models)
     document.head.append(Object.assign(document.createElement("link"), { rel: "preload", href: "/assets/" + f, as: "fetch", crossOrigin: "anonymous" }));
   // Studio v3 B3: the fight's HUD and the old panel, built in code before anything wires them; in the page now only on
@@ -49,8 +47,6 @@ async function start(boot: Boot) {
   boot.step("cast");
   const cast = await actors(scene),
     { hero } = cast;
-  const expression = expressionClock();
-  const jadeRig = await stringblade(scene, hero, expression);
   boot.step("stage");
   const preWorld = new Set(scene.children);
   const environment = await world(scene, device, hero.position);
@@ -59,9 +55,9 @@ async function start(boot: Boot) {
   const fx = effects(scene, cast.hilt, cast.tip);
   const vfx = havoc(scene);
   const kit = await impactKit(scene, r.distortion, camera);
-  // The stage's frame (fight/frame.ts): Qingxiao, the camera, the loop and the Studio's host. The fight (fight/runtime.ts),
-  // which the Phòng tập and every move run on, joins it now when the page's set has it.
-  const room = stageFrame({ query, studioPage, audio, baking, r, cast, expression, jadeRig, environment, toriiStage, fx, vfx, slots: { fight: fightSlot }, kit });
+  // The stage's frame (fight/frame.ts): the stand-in fighter, the camera, the loop and the Studio's host. The fight
+  // (fight/runtime.ts), which the Phòng tập and every move run on, joins it now when the page's set has it.
+  const room = stageFrame({ studioPage, audio, baking, r, cast, environment, toriiStage, fx, vfx, slots: { fight: fightSlot }, kit });
   if (set.fight) await fightSlot.start();
   // The start-up warm-up (packages/core/warm.ts) under the loading screen; it returns the Studio's fixed lights. Studio v3
   // B3: on a Studio page the HUD's damage labels are in the page for it, and only they (hud/page.ts).
@@ -75,7 +71,6 @@ async function start(boot: Boot) {
     canvas.dataset.ready = "true";
     return;
   }
-  if (query.has("teamQA")) room.exposeTeamQa();
   boot.step("studio");
   room.start();
   canvas.dataset.ready = "true";

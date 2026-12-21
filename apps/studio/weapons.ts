@@ -1,10 +1,8 @@
 // Studio weapon stand (step 7): a weapon standing point up on its own spot
-// well away from the arena, for the studio camera to circle. "In hand" is the
-// character item with a move that uses it. Xuyên Vũ is built from its own model. The others are
-// copied from the game's scene (Qingxiao's spirit jian from her sword rig,
-// packages/animation/sword-rig.ts, and the great sword of her R from packages/vfx/tsvk/heaven.ts, plan B1).
-// The old jian, small sword and scythe left the list on 2026-12-18, the red chain
-// blade on 2026-12-20 (R0). Studio v2 A1: its light is the fixed rig's "stand" (packages/core/lights.ts), and each weapon is built
+// well away from the arena, for the studio camera to circle. Xuyên Vũ is built from its own model.
+// The old jian, small sword and scythe left the list on 2026-12-18, the red chain blade on 2026-12-20 (R0), and the two
+// swords copied from the old fighter's scene (her spirit sword and her ultimate's great sword) on 2026-12-21.
+// Studio v2 A1: its light is the fixed rig's "stand" (packages/core/lights.ts), and each weapon is built
 // once and kept, so showing one links no shader program.
 import * as T from "three";
 import { xuyenVu } from "../../projects/studio-demo/content/weapons/xuyen-vu";
@@ -15,26 +13,8 @@ export interface Weapon {
   name: string;
   sub: string;
   owner?: string;
-  /** Where to see it in hand: a character item and one of its VFX entries. */
-  hand?: [item: string, fx: string, label: string];
 }
-/** Where a weapon comes from in the scene, and how it stands: its game scale, and turned over when its point is down. */
-interface Source {
-  name: string;
-  scale?: [number, number, number];
-  flip: boolean;
-  /** Its own shader: shown whole (gain 1), on a copy of the material, so the game's state never hides it. */
-  shader?: boolean;
-}
-const SOURCES: Record<string, Source> = {
-  // Point up in its own space; the rig draws it at this scale.
-  jian: { name: "Xiao spirit jian", scale: [3, 2.62, 3], flip: false, shader: true },
-  // Tip at y = 0, hilt up; the R plants it at this scale.
-  heaven: { name: "Thiên Sương đại kiếm", scale: [1.47, 10.3, 1.47], flip: true, shader: true },
-};
 export const WEAPONS: Weapon[] = [
-  { id: "jian", name: "Kiếm linh", sub: "Qingxiao · kiếm cầm tay", hand: ["qing", "chain", "Trên tay Qingxiao"] },
-  { id: "heaven", name: "Đại kiếm Thiên Sương", sub: "Qingxiao · chiêu R", hand: ["qing", "R", "Trong chiêu R"] },
   { id: "xuyen-vu", name: "Xuyên Vũ", sub: TA_HOI_YEN.name + " · katana", owner: TA_HOI_YEN.id },
 ];
 
@@ -54,29 +34,13 @@ export function weaponStand(scene: T.Scene, key: T.Light) {
   let shown = "";
 
   function displayModel(w: Weapon) {
-    if (w.id === "xuyen-vu") {
-      const { sword, saya } = xuyenVu();
-      // Align their tips. Leave the silk tie clear of the open throat.
-      saya.position.x = .125;
-      const pair = new T.Group();
-      pair.add(sword, saya);
-      return pair;
-    }
-    const from = SOURCES[w.id],
-      source = from && scene.getObjectByName(from.name);
-    if (!(source instanceof T.Mesh)) return null;
-    let material = source.material as T.Material;
-    if (from.shader && material instanceof T.ShaderMaterial) {
-      // The same shader source: three reuses the program, nothing compiles.
-      material = material.clone();
-      if ((material as T.ShaderMaterial).uniforms.gain) (material as T.ShaderMaterial).uniforms.gain.value = 1;
-    }
-    const piece = new T.Mesh(source.geometry, material);
-    if (from.scale) piece.scale.set(...from.scale);
-    const turn = new T.Group();
-    if (from.flip) turn.rotation.z = Math.PI;
-    turn.add(piece);
-    return turn;
+    if (w.id !== "xuyen-vu") return null;
+    const { sword, saya } = xuyenVu();
+    // Align their tips. Leave the silk tie clear of the open throat.
+    saya.position.x = .125;
+    const pair = new T.Group();
+    pair.add(sword, saya);
+    return pair;
   }
 
   function build(w: Weapon) {

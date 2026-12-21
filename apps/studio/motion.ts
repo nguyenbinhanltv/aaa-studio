@@ -210,7 +210,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     const n = host.now();
     const wall = (performance.now() - r.started) / 1000,
       dur = n.dur ?? host.clips().find((c) => c.name === r.clip)?.dur;
-    // A loop the fighter plays without an action clock (Xiao's idle, run, glide) is timed by the wall, for one cycle.
+    // A loop the fighter plays without an action clock (an idle, a run) is timed by the wall, for one cycle.
     if (n.name === r.clip && n.t === undefined) {
       if (!r.wall) r.wall = performance.now();
       n.t = (performance.now() - r.wall) / 1000;

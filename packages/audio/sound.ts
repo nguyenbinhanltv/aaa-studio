@@ -57,10 +57,6 @@ export function sound(type: string, rate = 1, gain = 1): AudioVoiceHandle {
   return { stop() {} }
 }
 
-export function setFlightWind(active: boolean, glideIntensity = 0) {
-  combatAudio.setFlightWind(active, glideIntensity)
-}
-
 export function dilate(seconds: number) {
   combatAudio.dilate(seconds)
 }

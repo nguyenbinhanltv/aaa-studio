@@ -38,7 +38,7 @@ export const SOURCES: Record<Source, string> = {
   cue: "Cue HIYUKI · Kiếm Iai",
 };
 
-const CATEGORIES: Record<string, string> = { core: "Chiến đấu chung", qingxiao: "Qingxiao", boss_env_ui: "Boss, môi trường, giao diện" };
+const CATEGORIES: Record<string, string> = { core: "Chiến đấu chung", boss_env_ui: "Boss, môi trường, giao diện" };
 const EXTRA_NAMES: Record<string, string> = { step: "Bước chân 1", stepB: "Bước chân 2", stepC: "Bước chân 3", stepD: "Bước chân 4", land: "Tiếp đất", skid: "Trượt chân", rise: "Âm dâng" };
 const FAMILIES: Record<string, string> = {
   wind: "Gió",

@@ -1,7 +1,7 @@
 // Studio v2 L7: one StudioState that the URL, notes and baselines carry and give back (docs/roadmap.md section 6).
 //   snapshot()  where the Studio is now
 //   restore(s)  back there, part by part in a fixed order; says which parts it applied and which it could not
-//   link(s)     the address that opens the Studio there: `/?ws=vfx&item=qing&fx=E&step=30&arena=neutral-grid`
+//   link(s)     the address that opens the Studio there: `/?ws=vfx&item=tacet&fx=E&step=30&arena=neutral-grid`
 //   parse(q)    the state an address asks for (only what it names)
 // Studio v3 W1: `ws` is read through workspaceOf, so an old name or a label still opens its workspace
 // (`ws=library` is Thư viện VFX, `ws=practice` the Phòng tập); a name it does not know is kept and skipped on restore.
@@ -88,7 +88,7 @@ export interface StateHost {
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
 const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
-/** Keys of a link; the rest of an address (?teamQA, ?rate) is kept as it was. */
+/** Keys of a link; the rest of an address (?qa, ?rate) is kept as it was. */
 const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
 
 export function studioState(host: StateHost) {

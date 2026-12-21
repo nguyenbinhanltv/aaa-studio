@@ -36,7 +36,7 @@ function studioRoute(): Plugin {
     }
     if (m || url.pathname === '/' || url.pathname === '/index.html') {
       const project = url.searchParams.get('project')
-      if (!editorOnly && (project === 'studio-demo' || (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA'))))) {
+      if (!editorOnly && (project === 'studio-demo' || (!project && url.searchParams.has('qa')))) {
         req.url = '/projects/studio-demo/index.html' + url.search
       } else if (m) req.url = '/index.html' + url.search
     }

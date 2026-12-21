@@ -7,7 +7,7 @@ import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelo
 import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import { $, notice } from "../../../../../packages/core/dom";
 import type { Action, FightState, Key } from "../../../../../packages/runtime/fightstate";
-import type { team } from "../../../../../projects/studio-demo/content/practice/team";
+import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
 import { unlock } from "../../../../../packages/audio/sound";
 import { In } from "./flags";
 import * as T from "three";
@@ -18,9 +18,7 @@ export interface InputCtx {
   canvas: HTMLCanvasElement;
   S: FightState;
   rig: ReturnType<typeof cameraRig>;
-  party: ReturnType<typeof team>;
-  /** The frame's move input (Qingxiao's Space reads it). */
-  move: T.Vector3;
+  party: StandIn;
   warning(): boolean;
   yen(): boolean;
   press(a: Action): void;
@@ -36,7 +34,7 @@ export interface FightInput {
 }
 
 export function fightInput(c: InputCtx): FightInput {
-  const { canvas, S, rig, party, move, warning, press, toggleTest, reset } = c;
+  const { canvas, S, rig, party, warning, press, toggleTest, reset } = c;
   let look: FreeLook | null = null;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.code === "Tab") e.preventDefault();
@@ -44,20 +42,17 @@ export function fightInput(c: InputCtx): FightInput {
     In.keys.add(e.code);
     if (e.repeat) return;
     if (e.code === "Tab") S.locked = !S.locked;
-    if (e.code === "KeyV" && !c.yen()) {
-      In.walking = !In.walking;
-      notice(In.walking ? "Walk" : "Run");
-    }
+    // Shift is held to run (fight/frame.ts reads it); it is a press as well, for a fighter with a dodge.
     if (e.key === "Shift") press("Shift");
     if (["KeyE", "KeyQ", "KeyF", "KeyR"].includes(e.code))
       press(e.code.slice(-1) as Key);
     // Practice attacks and reset.
     if (e.code === "KeyT") toggleTest();
     if (e.code === "KeyX") reset();
-    // Space: she jumps, or plunges from flight.
+    // Space: the fighter's jump (the stand-in has none and says so).
     if (e.code === "Space") {
       e.preventDefault();
-      if (!c.yen()) party.input("Space", false, move, false, S.locked);
+      if (!c.yen()) party.input("Space");
     }
     if (e.code === "KeyM") $("mute").click();
   };

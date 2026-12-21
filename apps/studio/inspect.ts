@@ -1,7 +1,7 @@
 // Studio v2 A3: the animation viewer's inspector (`__studio.inspect`, the "Soi clip" tab of the Hoạt ảnh workspace).
 // It wraps the timeline (apps/studio/timeline.ts) and adds what the plan's section 7 asks of it:
 //   - each clip's own frame rate: a clip without `fps` gets the median step between the keys of its tracks in the GLB
-//     the game plays it from (Qingxiao's old rig), read once with the game's GLTFLoader and meshopt
+//     the game plays it from (RATE_SOURCE below), read once with the game's GLTFLoader and meshopt
 //     decoder, meshes left out; frame numbers are round(t * fps);
 //   - bone markers: the motion lab's sampler (apps/studio/motion.ts) also takes up to six bones every drawn frame; each
 //     bone's path is drawn with a cross on every frame of the clip;
@@ -35,7 +35,7 @@ import { toast } from "./toast";
 
 export interface ClipRef {
   id: string;
-  /** The item it belongs to ("qing", "hiyuki"…), or "file" for a file from this machine. */
+  /** The item it belongs to ("hiyuki", "tacet"…), or "file" for a file from this machine. */
   item: string;
   name: string;
   /** Its own frame rate; null while the GLB it is read from has not come in. */
@@ -71,7 +71,7 @@ const SLIDE_OK = 1,
 const BONE_COLOURS = [0x60a5fa, 0xf472b6, 0xa78bfa, 0x34d399, 0xfbbf24, 0xf87171];
 const FOOT = ["Trái", "Phải"];
 
-/** Where clips are read from: every .glb of the book that is served from public/, and Qingxiao's performance clips. */
+/** Where clips are read from: every .glb of the book that is served from public/. */
 interface Source {
   id: string;
   item: string;
@@ -87,11 +87,10 @@ const SOURCES: Source[] = [
         return { id: `${e.id}:${base}`, item: e.id, label: `${e.name} · ${base}.glb`, url: "/" + f.slice("public/".length) };
       }),
   ),
-  // The body clips projects/studio-demo/content/vfx/frostblade.ts merges into Qingxiao's model (not a file of the book: it ships inside the build).
-  { id: "qing:xiao-performance", item: "qing", label: "Qingxiao · xiao-performance.glb", url: new URL("../../projects/studio-demo/content/animation/xiao-performance.glb", import.meta.url).href },
 ];
-/** The GLB whose keys give an item's clips their rate: the one the game's mixer plays them from. */
-const RATE_SOURCE: Record<string, string> = { qing: "qing:qingxiao" };
+/** The GLB whose keys give an item's clips their rate: the one the game's mixer plays them from. None since 2026-12-21:
+ *  the old fighter's clips were the only ones read so; the stand-in fighter has no clips. */
+const RATE_SOURCE: Record<string, string> = {};
 
 interface Loaded {
   clips: T.AnimationClip[];

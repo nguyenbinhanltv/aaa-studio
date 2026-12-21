@@ -1,15 +1,15 @@
-// Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. Xiao, the Tacet Construct, the
-// Torii arena and the effect pools are always there. Qingxiao, her weapons, HIYUKI, Tạ Hồi Yến and a model opened from
-// this machine need nothing more (HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen,
+// Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. The fighter (since 2026-12-21 the
+// stand-in), the Tacet Construct, the Torii arena and the effect pools are always there. HIYUKI, Tạ Hồi Yến, the weapon
+// Xuyên Vũ and a model opened from this machine need nothing more (HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen,
 // apps/studio/avatar.ts and vrm-stand.ts). Nothing here reads localStorage: a test hook gets the same set every time.
 // Choosing an item outside the set never reloads the page: since G9c apps/studio/studio.ts loads what it needs in the
 // page, into the slots below.
 // Studio v3 B2: the fight (apps/studio/arenas/legacy-game-arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
 // the keys and mouse, the parry ring, the test hooks) is a slot, and a chunk of its own. The construct needs it (its
 // attacks run on its clock), and so do the Phòng tập and every move the Studio plays; showing an item and playing its
-// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item` (so also `?qa` and
-// `?teamQA` without one), for an item this table does not know (`skill:*`), and on `?qa`, `?teamQA` and `?practice`;
-// `/?item=qing` and the other items above open without it, and the Studio loads it in the page the first time it is
+// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item` (so also `?qa`
+// without one), for an item this table does not know (`skill:*`), and on `?qa` and `?practice`;
+// `/?item=hiyuki` and the other items above open without it, and the Studio loads it in the page the first time it is
 // needed (apps/studio/studio.ts fightFirst()).
 import * as T from "three";
 import { TA_HOI_YEN } from "./characters/ta-hoi-yen";
@@ -18,9 +18,9 @@ export type ItemSet = { fight: boolean };
 
 /** Items that need the fight: the construct. */
 const FIGHT = ["tacet"];
-/** Items that need nothing more: Qingxiao and her two weapons (plan D1), the VRM characters (apps/studio/avatar.ts
- *  AVATAR.id, TA_HOI_YEN.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
+/** Items that need nothing more: the weapon Xuyên Vũ, the VRM characters (apps/studio/avatar.ts AVATAR.id,
+ *  TA_HOI_YEN.id) and models opened from this machine. */
+const ALONE = ["w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {
@@ -29,8 +29,8 @@ export function needs(item: string): ItemSet {
   return { fight: true };
 }
 
-/** Switches of the address that run the fight from the start: the bare test page, the team hook, the Phòng tập. */
-const FIGHT_PAGES = ["qa", "teamQA", "practice"];
+/** Switches of the address that run the fight from the start: the bare test page and the Phòng tập. */
+const FIGHT_PAGES = ["qa", "practice"];
 
 /** The set a page loads, from its address: the item it opens on and the fight's switches. */
 export function startSet(query: URLSearchParams): { item: string | null; set: ItemSet } {

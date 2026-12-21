@@ -1,16 +1,16 @@
 """Game weapons from Tripo image-to-model meshes of the concept art, refined in Blender.
 
-    blender -b --python pipelines/blender/weapons_tripo.py [-- --sheet] [--only katana|greatsword|jian]
+    blender -b --python pipelines/blender/weapons_tripo.py [-- --sheet] [--only katana|greatsword]
 
 Reads the decoded Tripo GLBs in work/weapons/tripo/ (katana, katana_scabbard,
-greatsword, jian, jian_scabbard; see the README there) and writes the same files
+greatsword; see the README there) and writes the same files
 the game loads, public/assets/weapons/:
 
     rin_katana.glb      "Katana" and "Scabbard"
     rin_greatsword.glb  "Greatsword"
-    qingxiao_jian.glb   "Qingxiao_Sword" and "Qingxiao_Scabbard"
 
-(The earlier procedural build, pipelines/blender/weapons.py, was removed on 2026-12-18; it is in git history.)
+(The earlier procedural build, pipelines/blender/weapons.py, was removed on 2026-12-18; it is in git history. The jian
+and its scabbard went with Qingxiao on 2026-12-21.)
 
 For each piece:
 
@@ -52,13 +52,9 @@ PIECES = {
                             scale_from="katana", tris=6000, tex=1024),
     "greatsword": dict(file="greatsword", name="Greatsword", kind="sword", top=78, bottom=1922, grip=330,
                        hilt=870, grip_span=(160, 440), tip=1.72, tris=12000, tex=2048),
-    "jian": dict(file="jian", name="Qingxiao_Sword", kind="sword", top=83, bottom=1930, grip=370, hilt=720,
-                 grip_span=(190, 545), tip=1.11, tris=11000, tex=2048),
-    "jian_scabbard": dict(file="jian_scabbard", name="Qingxiao_Scabbard", kind="scabbard", top=578,
-                          bottom=1915, scale_from="jian", tris=6000, tex=1024),
 }
-GROUPS = {"katana": ["katana", "katana_scabbard"], "greatsword": ["greatsword"], "jian": ["jian", "jian_scabbard"]}
-FILES = {"katana": "rin_katana.glb", "greatsword": "rin_greatsword.glb", "jian": "qingxiao_jian.glb"}
+GROUPS = {"katana": ["katana", "katana_scabbard"], "greatsword": ["greatsword"]}
+FILES = {"katana": "rin_katana.glb", "greatsword": "rin_greatsword.glb"}
 
 # Slot -> (metallic, roughness, emission strength, coat)
 SLOTS = {

@@ -5,23 +5,21 @@ import { mixFoley, type Bank } from '../../../../packages/audio/recordings'
 // (the first few milliseconds), a body (resonance of the thing that was hit or
 // swung), a tail, and sub weight where it should be felt. Metal, glass and stone
 // are modal resonator banks; air is filtered noise that follows the motion of
-// the blade; the guqin is a plucked-string loop through a wooden soundboard.
+// the blade.
 //
 // Pure functions of (slot, variant): see dsp.ts for where this runs.
-import { bladeAir, contact, footstep } from '../../../../packages/audio/foley'
+import { contact, footstep } from '../../../../packages/audio/foley'
 import {
   COMBAT_AUDIO_SLOTS,
   type SfxSlot,
 } from './combatAudioSlots'
 import {
-  SR,
   TAU,
   ar,
   at,
   band,
   bell,
   chord,
-  clamp,
   crackle,
   dec,
   glide,
@@ -29,18 +27,13 @@ import {
   highNoise,
   kr,
   lowNoise,
-  makeRng,
   metalModes,
   modal,
   mul,
-  normalize,
   osc,
-  panGain,
   panSweep,
-  pluckString,
   render as renderPcm,
   reverbIR,
-  soundboard,
   swell,
   thump,
   type Ch,
@@ -58,15 +51,6 @@ const hash = (s: string) => {
   return h
 }
 
-// A pressed guqin string: sharp for an instant as it is plucked, then a slow
-// tremble (yin); the second variant slides up into the note (chuo).
-const guqinSlide =
-  (variant: number): Gen =>
-  (t) =>
-    (1 + 0.007 * Math.exp(-t * 22)) *
-    (1 + 0.0035 * Math.sin(TAU * 5.3 * t) * clamp((t - 0.22) / 0.3) * Math.exp(-t * 0.8)) *
-    (variant % 2 ? 2 ** ((-0.7 * Math.exp(-t * 34)) / 12) : 1)
-
 type Build = (s: number, v: number) => Pcm
 
 // The mix, in one place: level of the loudest 100 ms of each sound, dB RMS.
@@ -81,14 +65,6 @@ const LOUD: Record<SfxSlot | ExtraSound, number> = {
   sfx_stagger_break: -9.5,
   sfx_player_hurt: -10,
   sfx_quick_swap_burst: -12.3,
-  sfx_qing_sheathe_draw: -13.5,
-  sfx_qing_guqin_pluck_single: -9,
-  sfx_qing_guqin_chord_gliss: -10,
-  sfx_qing_aero_slash: -12.8,
-  sfx_qing_sword_flight_wind: -16,
-  sfx_qing_flying_sword_volley: -13,
-  sfx_qing_heavens_reckoning: -10,
-  sfx_qing_liberation_burst: -9,
   sfx_boss_telegraph_parry: -15.5,
   sfx_boss_telegraph_dodge: -12.3,
   sfx_env_tile_shift: -9.8,
@@ -411,233 +387,6 @@ const SFX: Record<SfxSlot, Build> = {
       const ring = modal(chime, ch)
       return (t) => rush(t) * pan(t) * 0.5 + pop(t) * 0.42 + ring(t)
     })
-  },
-
-  // ---------------------------------------------------------------- Qingxiao
-  sfx_qing_sheathe_draw: (s, v) => {
-    // Keep the legacy slot ID. Xiao's floating sword forms in air.
-    return render(.42, ch => {
-      const breath = band(s + ch * N, .92, t => glide(410, 4250, t / .15))
-      const edge = modal(metalModes({ base: v ? 1661 : 1480, ratios: [1, 2.12, 3.56, 4.38],
-        decay: 11, tilt: .72, spread: .6, at: .085, seed: s }), ch)
-      const silk = highNoise(s + 15 + ch * N, 5400)
-      const gather = kr(t => bell(t / .19, 1.7))
-      const trail = kr(t => ar(t, .082, 14))
-      return t => breath(t) * .6 * gather(t) + edge(t) * .26 + silk(t) * .09 * trail(t)
-    })
-  },
-
-  sfx_qing_guqin_pluck_single: (s, v) => {
-    const dur = 2
-    const str = normalize(
-      pluckString({
-        hz: v % 2 ? 220.4 : 220,
-        seconds: dur,
-        seed: s,
-        sustain: 3.4,
-        damp: 0.3,
-        pos: 0.15,
-        tone: 2400,
-        slide: guqinSlide(v),
-      }),
-    )
-    return render(
-      dur,
-      (ch) => {
-        const body = soundboard(str, ch)
-        const nail = mul(band(s + ch * N, 1.2, 2600), dec(95))
-        return (t) => body(t) + nail(t) * 0.092
-      },
-      { fadeOut: 0.12 },
-    )
-  },
-
-  sfx_qing_guqin_chord_gliss: (s, v) => {
-    const dur = 2.2
-    const notes = v % 2 ? [246.94, 330, 392, 493.88, 659.25] : [220, 293.66, 330, 440, 587.33]
-    const gap = v % 2 ? 0.032 : 0.042
-    const mixed = [new Float32Array(Math.round(dur * SR)), new Float32Array(Math.round(dur * SR))]
-    notes.forEach((hz, i) => {
-      const last = i === notes.length - 1
-      // The top string slides a whole tone: up on one variant, down on the other.
-      const tone = v % 2 ? 2 : -2
-      const slide: Gen = last
-        ? (t) => guqinSlide(0)(t) * 2 ** ((tone * (1 - clamp((t - 0.1) / 0.26) ** 1.4) * -1 + tone) / 12 - tone / 12)
-        : guqinSlide(0)
-      const str = normalize(
-        pluckString({
-          hz,
-          seconds: dur - i * gap,
-          seed: s + i * 17,
-          sustain: 3.2 - i * 0.2,
-          damp: 0.3,
-          pos: 0.15,
-          tone: 2400 + i * 200,
-          slide,
-        }),
-      )
-      const off = Math.round(i * gap * SR)
-      const pan = -0.45 + (0.9 * i) / (notes.length - 1)
-      const w = 0.5 / (1 + i * 0.12)
-      for (let c = 0; c < 2; c++) {
-        const g = w * panGain(c as Ch, pan)
-        const dst = mixed[c]
-        for (let k = 0; k < str.length && off + k < dst.length; k++) dst[off + k] += str[k] * g
-      }
-    })
-    return render(dur, (ch) => soundboard(mixed[ch], ch), { fadeOut: 0.12 })
-  },
-
-  sfx_qing_aero_slash: (s, v) => {
-    const dir = 1
-    const jade = metalModes({
-      base: [1174.66, 1318.5, 1046.5][v % 3],
-      ratios: [1, 1.5, 2.76],
-      seed: s,
-      decay: 6.5,
-      decayK: 0.4,
-      tilt: 0.8,
-      amp: 0.12,
-      spread: 0.7,
-      at: 0.03,
-    })
-    return render(0.46, (ch) => {
-      const cs = s + ch * N
-      const pan = panSweep(ch, -0.6 * dir, 0.6 * dir, 0.3)
-      const lead = mul(
-        band(cs, 1.4, (t) => glide(660, 6400, t / 0.14)),
-        kr((t) => bell(Math.min(0.999, t / 0.27))),
-      )
-      const tail = mul(
-        band(cs + 1, 0.8, (t) => glide(5400, 420, t / 0.46)),
-        kr((t) => ar(t, 0.03, 7.5)),
-      )
-      const airy = mul(
-        highNoise(cs + 2, 7500),
-        kr((t) => swell(t / 0.46, 0.25, 1.2, 2.4)),
-      )
-      const ring = modal(jade, ch)
-      const gust = bladeAir(s + 83, ch, .108, 4900 + v * 420, dir)
-      return (t) => gust(t) * .53 + lead(t) * .39 * pan(t) + tail(t) * 0.42 + airy(t) * 0.18 + ring(t)
-    })
-  },
-
-  sfx_qing_sword_flight_wind: (s) =>
-    render(
-      3.2,
-      (ch) => {
-        const cs = s + ch * N
-        const p = ch * 1.3 // each ear hears its own gust
-        const bed = band(cs, 0.8, (t) => 420 + 380 * (0.5 + 0.5 * Math.sin(TAU * t * 0.625 + p)))
-        const whistle = band(cs + 1, 5, (t) => 1280 + 460 * Math.sin(TAU * t * 0.3125 + 1.2 + p))
-        const low = lowNoise(cs + 2, 150)
-        const lv = kr((t) => 0.62 + 0.38 * Math.sin(TAU * t * 0.625 + p))
-        return (t) => bed(t) * lv(t) * 0.6 + whistle(t) * 0.1 + low(t) * 0.3
-      },
-      { loop: true },
-    ),
-
-  sfx_qing_flying_sword_volley: (s, v) => {
-    const hz = [1760, 1975.5, 2217.5][v % 3]
-    const dir = v % 2 ? 1 : -1
-    const crystal = metalModes({
-      base: hz * 2.02,
-      ratios: [1, 1.5],
-      seed: s,
-      decay: 14,
-      amp: 0.08,
-      spread: 0.7,
-    })
-    return render(0.36, (ch) => {
-      const cs = s + ch * N
-      const pan = panSweep(ch, -0.7 * dir, 0.7 * dir, 0.36)
-      const zip = mul(
-        band(cs, 2.3, (t) => glide(1600, 7600, t / 0.36)),
-        kr((t) => bell(t / 0.36, 1.2)),
-      )
-      const tone = mul(
-        osc((t) => glide(hz, hz * 1.35, t / 0.36)),
-        dec(10),
-      )
-      const ring = modal(crystal, ch)
-      return (t) => (zip(t) * 0.6 + tone(t) * 0.2) * pan(t) + ring(t)
-    })
-  },
-
-  sfx_qing_heavens_reckoning: (s) => {
-    const rnd = makeRng(s + 29)
-    // Sixteen swords land one after another, left and right in turn.
-    const rain: Mode[] = []
-    for (let i = 0; i < 16; i++) {
-      const hz = 1500 + Math.abs(rnd()) * 3200
-      const pan = (i % 2 ? 0.7 : -0.7) * (0.4 + 0.6 * Math.abs(rnd()))
-      rain.push({ at: i * 0.028, hz, decay: 24, amp: 0.1, pan })
-      rain.push({ at: i * 0.028, hz: hz * 1.503, decay: 32, amp: 0.04, pan })
-    }
-    const gong = metalModes({
-      base: 330,
-      ratios: [1, 1.5, 2.67, 3.67, 5.33],
-      seed: s + 1,
-      decay: 2.2,
-      decayK: 0.5,
-      tilt: 0.8,
-      amp: 0.24,
-      spread: 0.5,
-    })
-    return render(
-      1.6,
-      (ch) => {
-        const cs = s + ch * N
-        const crack = mul(highNoise(cs, 2800), dec(60))
-        const sub = thump(100, 26, 0.85, 2.6, 2)
-        const wave = mul(
-          band(cs + 1, 0.8, (t) => glide(4800, 140, t / 0.7)),
-          dec(5.2),
-        )
-        const ring = modal([...rain, ...gong], ch)
-        return (t) => crack(t) * 0.45 + sub(t) + wave(t) * 0.48 + ring(t)
-      },
-      { drive: 1.4 },
-    )
-  },
-
-  sfx_qing_liberation_burst: (s) => {
-    const dur = 2.3
-    // Under the blast, one open low string: the move is still hers.
-    const low = normalize(
-      pluckString({ hz: 110, seconds: dur, seed: s, sustain: 4, damp: 0.28, pos: 0.12, tone: 3200 }),
-    )
-    const sparkle = grainModes({
-      seed: s + 2,
-      count: 26,
-      t0: 0.05,
-      t1: 1.4,
-      hz: [2500, 9000],
-      decay: [20, 70],
-      amp: [0.02, 0.06],
-    })
-    return render(
-      dur,
-      (ch) => {
-        const cs = s + ch * N
-        const sub = thump(74, 22, 1.5, 1.75, 2)
-        const beam = mul(
-          band(cs, 1, (t) => glide(7800, 220, t / 1.7)),
-          dec(2.6),
-        )
-        const tide = mul(
-          lowNoise(cs + 1, (t) => glide(1800, 320, t / dur)),
-          kr((t) => bell((t / dur) ** 0.65)),
-        )
-        const halo = mul(chord([440, 587.33, 659.25, 880, 1318.5], ch, 0.0035, s), dec(1.6))
-        const qin = soundboard(low, ch)
-        const crack = mul(highNoise(cs + 2, 3000), dec(50))
-        const ring = modal(sparkle, ch)
-        return (t) =>
-          sub(t) * 1.1 + beam(t) * 0.36 + tide(t) * 0.25 + halo(t) * 0.14 + qin(t) * 1.1 + crack(t) * 0.45 + ring(t)
-      },
-      { drive: 1.5 },
-    )
   },
 
   // ---------------------------------------------------------------- boss, world, UI

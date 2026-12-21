@@ -13,7 +13,7 @@ export interface CharacterEntry {
   name: string;
   /** What it is in the book: a character, a boss, a weapon (equipment) or a model opened from this machine. */
   kind: "character" | "boss" | "weapon" | "local";
-  /** The tree item that shows it: qing, hiyuki, tacet (a local model has its own). */
+  /** The tree item that shows it: hiyuki, tacet (a local model has its own). */
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
@@ -31,22 +31,10 @@ export interface CharacterEntry {
   owner?: string;
 }
 
-// Studio v2 G9b: XIAO_ONLY and NO_FIGHTER became the item sets of projects/studio-demo/content/items.ts, which say what a page loads.
+// Studio v2 G9b: the old fighter-only and fighter-free sets became the item sets of projects/studio-demo/content/items.ts, which say what a page loads.
 const repo = (e: Omit<CharacterEntry, "origin" | "kind">, kind: CharacterEntry["kind"] = "character"): CharacterEntry => ({ ...e, origin: "repo", kind });
 
 export const CHARACTERS: readonly CharacterEntry[] = [
-  repo({
-    id: "qing",
-    name: "Qingxiao",
-    item: "qing",
-    files: ["public/assets/qingxiao-frostblade/qingxiao-frostblade.glb", "public/assets/qingxiao/qingxiao.glb"],
-    rigRoot: "Root",
-    sockets: ["weapon_socket", "weapon_socket_L"],
-    gaze: { head: "Head", neck: "Neck" },
-    spine: { version: "4.1", notes: "Thân Frostblade 160 xương; 25 blendshape của L.Face (Blink, Look…, A I U E O) ứng với deform của một mesh attachment. Rig cũ 114 xương chạy ẩn và giữ đồng hồ clip." },
-    notes: "Thân Frostblade chạy theo rig cũ ẩn (projects/studio-demo/content/vfx/frostblade.ts): gắn clip vào rig đó. Hướng nhìn của game: gaze() trong projects/studio-demo/content/animation/xiao-gaze.ts.",
-    equipment: WEAPONS.filter((w) => w.hand?.[0] === "qing").map((w) => "w:" + w.id),
-  }),
   repo({
     id: AVATAR.id,
     name: AVATAR.name,
@@ -77,8 +65,6 @@ export const CHARACTERS: readonly CharacterEntry[] = [
   }, "boss"),
 ];
 
-/** Where each weapon's mesh comes from in the game's scene (apps/studio/weapons.ts copies it onto the stand). */
-const WEAPON_SOURCE: Record<string, string> = { jian: "packages/animation/sword-rig.ts", heaven: "packages/vfx/tsvk/heaven.ts" };
 /** The weapons, as equipment. A stand may have an owner without a combat move. */
 export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
   id: "w:" + w.id,
@@ -87,10 +73,10 @@ export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
   item: "w:" + w.id,
   files: [],
   origin: "repo",
-  owner: w.owner ?? w.hand?.[0],
+  owner: w.owner,
   notes: w.id === "xuyen-vu"
     ? "Katana của Tạ Hồi Yến · Lưỡi 100 cm, chuôi và hộ thủ 32 cm. Vỏ rời, chuôi quấn lụa trắng, khảm cánh én trên hộ thủ."
-    : `${w.sub}. Không có file riêng: mesh chép từ cảnh của game (${WEAPON_SOURCE[w.id] ?? "apps/studio/weapons.ts"}) lên bàn xoay.`,
+    : `${w.sub}. Không có file riêng: dựng trong apps/studio/weapons.ts.`,
 }));
 /** Every entry of the book from the project: characters and bosses, then the weapons. */
 export const BOOK: readonly CharacterEntry[] = [...CHARACTERS, ...EQUIPMENT];

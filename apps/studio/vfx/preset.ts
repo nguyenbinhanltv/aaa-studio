@@ -13,12 +13,12 @@ export type Held = number | number[] | string;
 export interface SkillPreset {
   schema: "vesper-skill-preset";
   version: 1;
-  /** The effect source (V1), "game:qing:R". */
+  /** The effect source (V1), "game:tacet:parry". */
   source: string;
   seed: number;
   /** t from 0 to 1 over the move, rate from 0.05 to 4; 2 to 8 points, t rising, the first at 0 and the last at 1. */
   ramp: Ramp;
-  /** blade, sword-rig, trail, shockwave, shake (its gain), shader:<material key>|<uniform>. */
+  /** blade, trail, shockwave, shake (its gain), shader:<material key>|<uniform>. */
   layers: Record<string, { on: boolean; gain?: number }>;
   blade?: { ink: [number, number, number]; qi: [number, number, number]; erosion: number };
   /** Held uniforms as the Shader tab keeps them, "<material key>|<uniform>": a number, a vector, or a colour "#rrggbb". */

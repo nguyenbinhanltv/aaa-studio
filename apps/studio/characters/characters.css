@@ -135,9 +135,6 @@
   margin: 4px 0;
   font-variant-numeric: tabular-nums;
 }
-#studio .rig-gaze .rig-game {
-  color: var(--muted-foreground);
-}
 /* Over the viewport at the gaze target; fixed, placed by a transform written at most once a frame. */
 .rig-gaze-handle {
   position: fixed;

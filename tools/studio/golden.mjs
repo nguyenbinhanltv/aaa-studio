@@ -1,10 +1,10 @@
 // Golden frames for the loops that must not change behaviour (docs/roadmap.md: G7, G8, G10). On a build,
-// headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Qingxiao, Tacet
-// Construct) is played from rest in fixed steps through the Studio's own baseline capture
+// headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Tacet Construct
+// since Qingxiao went on 2026-12-21) is played from rest in fixed steps through the Studio's own baseline capture
 // (`__studio.compare.save`, apps/studio/compare.ts over apps/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
 // steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
 // (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
-//   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only qing,tacet]
+//   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only tacet]
 // --compare (alias --against) reads work/<other>/golden/ before anything is written, so a build may be compared with
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
 // in apps/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
@@ -28,7 +28,7 @@ const threshold = Number(opt('--threshold') ?? 0.02)
 const only = opt('--only')?.split(',')
 const build = args[0]
 if (!build || !fs.existsSync(path.join(build, 'index.html'))) {
-  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only qing,tacet]\n  <build> must hold index.html (a vite build such as work/<name>)')
+  console.error('usage: node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only tacet]\n  <build> must hold index.html (a vite build such as work/<name>)')
   process.exit(2)
 }
 const goldenOf = (dir) => path.join('work', path.basename(path.resolve(dir)), 'golden')
@@ -122,7 +122,7 @@ try {
   const wanted = (id) => !only || only.includes(id)
 
   // ---- Moves: every row of the VFX drawer, from rest, at the baseline's fixed steps ----
-  for (const item of ['qing', 'tacet'].filter(wanted)) {
+  for (const item of ['tacet'].filter(wanted)) {
     await choose(item)
     const moves = await page.$$eval('#studio .st-fx[data-fx]', (b) => b.map((x) => x.dataset.fx).filter((id) => id !== 'hand'))
     for (const fx of moves) {

@@ -60,8 +60,8 @@ export function renderer() {
       aspect: { value: 1 },
       wave: { value: [new T.Vector4(), new T.Vector4()] },
       tint: { value: new T.Color() },
-      // Stage screen layer (fight/runtime.ts stageScreen): dim, coloured flash, invert, radial blur. Since R0 only the
-      // dim moves (the fold of Qingxiao's ultimate); the other three stay at rest.
+      // Stage screen layer (fight/frame.ts stageScreen): dim, coloured flash, invert, radial blur. All four stay at rest
+      // since 2026-12-21: the ultimate that dimmed it went with its fighter.
       sdim: { value: 1 },
       sflash: { value: new T.Vector3() },
       sinv: { value: 0 },

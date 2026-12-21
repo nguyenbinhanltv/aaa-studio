@@ -3,7 +3,7 @@
 // Studio v2 L6: an ARIA tree (WAI-ARIA APG "Tree View"): the groups are treeitems with aria-expanded, each followed
 // by a role=group of its items; one treeitem is in the Tab order (roving tabindex), ↑ ↓ move between the rows that
 // show, → opens a group or goes into it, ← closes it or goes up to it, Home and End go to the ends, and typing
-// letters goes to the next row whose name starts with them ("qi" finds Qingxiao). Enter and Space press the row.
+// letters goes to the next row whose name starts with them ("hi" finds HIYUKI). Enter and Space press the row.
 // The keys reach it because apps/studio/ui/keymap.ts leaves arrows and letters to a focused tree.
 // Studio v3 W1: each row has a kind (`kindOf`, from its id); only(kinds) lists just those, as a workspace asks.
 import { commands } from "./ui/commands";

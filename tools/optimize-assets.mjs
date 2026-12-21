@@ -5,8 +5,7 @@
 // Re-run it after a Blender pipeline re-exports one of these files: it only touches files that
 // still have no WebP. Originals are kept once, in work/kit/backup-cleanup-2/ (first run wins).
 // Geometry is never touched: shaders read raw metre positions and custom attributes
-// (weaponkit.ts, qingswarm.ts),
-// and meshopt's position quantization or gltfpack would silently break them.
+// (weaponkit.ts), and meshopt's position quantization or gltfpack would silently break them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -54,7 +53,7 @@ if (mode === '--remove') {
   process.exit(0) // the flipbook WebP files stay: the game has no other copy
 }
 
-// Optional: only these targets, e.g. `node tools/optimize-assets.mjs weapons/qingxiao_jian.glb vfx/`
+// Optional: only these targets, e.g. `node tools/optimize-assets.mjs vfx/ env/`
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const picked = (rel) => !only.length || only.some((o) => rel.startsWith(o))
 let before = 0, after = 0

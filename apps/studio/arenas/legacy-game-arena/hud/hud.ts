@@ -1,40 +1,20 @@
-// Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, cooldowns, the target's mark and the
-// lock) and src/roster.ts (Qingxiao's gauges; its fighter cards went with the quick swap on 2026-12-20, R0). Loading
-// the module touches nothing on the page: hud() builds the ability row with the Studio kit's h() when the fight calls
-// it, and returns the two calls the fight's frame makes, draw() and roster(). Studio v3 B3: the elements it fills are
+// Studio v2 G8: the fight's HUD in one module, from src/ui.ts (health, Vibration, the target's mark and the lock).
+// Since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts): no skills, so no
+// ability row or cooldowns, and no gauges (Qingxiao's went with her, as src/roster.ts's fighter cards went with the quick
+// swap on 2026-12-20, R0); the caption names it, or Tạ Hồi Yến when she fights. Loading the module touches nothing on the
+// page: hud() returns the two calls the fight's frame makes, draw() and roster(). Studio v3 B3: the elements it fills are
 // page.ts's, found through `$` (packages/core/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
-import { playSlot } from "../../../../../packages/audio/sound";
 import { $, note } from "../../../../../packages/core/dom";
-import { cooldowns, type Key } from "../../../../../packages/runtime/fightstate";
-import type { team } from "../../../../../projects/studio-demo/content/practice/team";
 import type { YenFighter } from "../../../../../projects/studio-demo/content/practice/ta-hoi-yen";
 import { h } from "../../../ui/dom";
 import { viewSize } from "../../../../../packages/core/view-size";
-// hud.css before roster.css, which overrides a few of its rules (page.ts imports hud.css too).
 import "./hud.css";
-import "../../../roster.css";
 
-const svg = (path: string) =>
-  '<svg viewBox="0 0 48 48"><path d="' + path + '"/></svg>';
-const icons = [
-  "M5 17H23L15 26H7M12 11H28L23 17M9 35L32 10L28 23L43 18L19 40L24 29Z",
-  "M6 8L17 16L24 12L31 16L42 8L38 26L31 36L24 41L17 36L10 26ZM7 11L14 23L20 26L15 28L11 26M41 11L34 23L28 26L33 28L37 26M24 17L28 21L24 29L20 21Z M21 34L24 37L27 34",
-  "M6 41L16 29L11 24L19 27L40 5L35 19L23 31L26 38L20 34ZM4 34Q1 22 25 10Q8 21 4 34M29 37L43 19Q41 31 29 37",
-  "M24 3L28 17L41 8L33 21L45 24L32 28L38 40L27 32L24 45L20 32L9 40L15 27L3 24L16 20L9 8L21 17ZM24 16L28 24L24 32L20 24Z",
-  "M23 3Q8 19 22 25Q16 18 34 6Q29 15 38 22Q44 32 30 42Q36 30 25 27Q30 34 16 42Q19 35 10 28Q2 17 15 10L12 22Q14 11 23 3ZM24 18L29 24L24 30L19 24Z",
-];
-/** The HUD of the fight. `press` is a skill button's click. */
-export function hud(t: ReturnType<typeof team>, press: (key: Key) => void) {
-  // ---- src/ui.ts ----
-  const keys = Object.keys(cooldowns) as Key[];
-  const buttons = keys.map((key, i) => {
-    const el = h("button", { class: "skill", title: ["Dodge", "Echo", "Severing Note", "Ephemeral Transcendence", "Thiên Sương Vạn Kiếm"][i] });
-    el.innerHTML = svg(icons[i]) + "<i></i><kbd>" + key + "</kbd>";
-    $("abilities").append(el);
-    return { key, el, mask: el.querySelector("i")!, prev: "", ready: false };
-  });
-  buttons.forEach((b) => (b.el.onclick = () => press(b.key)));
+/** The fighter's name in the HUD's caption. */
+const FIGHTER = "Đấu thủ tạm";
+/** The HUD of the fight. */
+export function hud() {
   const v = new T.Vector3();
   let shown = "";
   // Advance both fills on the HUD clock. The delayed layer remains on the same
@@ -96,10 +76,7 @@ export function hud(t: ReturnType<typeof team>, press: (key: Key) => void) {
     life: number,
     vib: number,
     hp: number,
-    charge: number,
-    cd: typeof cooldowns,
     warning: string,
-    aero?: { energy: number; ready: boolean; context: boolean },
   ) {
     note.left -= dt;
     // Only touch styles that actually changed: every write invalidates the HUD.
@@ -115,77 +92,20 @@ export function hud(t: ReturnType<typeof team>, press: (key: Key) => void) {
       oldHP = hp;
       $("health").textContent = hp.toLocaleString("en-US") + " / 12,000";
     }
-    for (const b of buttons) {
-      const t = aero?.context && b.key === "E" ? 0 : cd[b.key];
-      const percent = aero && b.key === "R" ? aero.energy / 125 : b.key === "F" ? (aero ? (aero.ready ? 1 : Math.min(0.99, charge / 100)) : charge / 100) : 1;
-      const f = t ? t / (aero && b.key === "R" ? 25 : aero && b.key === "E" ? 20 : cooldowns[b.key]) : 1 - percent;
-      const label = t > 0 ? t.toFixed(1) : f ? Math.floor(percent * 100) + "%" : "";
-      if (label === b.prev && b.el.dataset.init) continue;
-      const wasInit = !!b.el.dataset.init;
-      const nowReady = !f;
-      if (wasInit && nowReady && !b.ready && (b.key === "F" || b.key === "R")) {
-        playSlot("sfx_ui_skill_ready", b.key === "R" ? 1.08 : 0.96, 0.72);
-      }
-      b.ready = nowReady;
-      b.el.dataset.init = "1";
-      b.prev = label;
-      b.el.classList.toggle("ready", nowReady);
-      b.mask.style.background = "conic-gradient(#060711d9 " + f * 360 + "deg, transparent 0)";
-      b.mask.textContent = label;
-    }
   }
-
-  // ---- src/roster.ts ----
-  const s = t.s;
-  $("fighter").textContent = "Qingxiao";
-  const bars = $("twin").querySelectorAll("i");
-  const set = (el: Element, text: string) => {
-    if (el.textContent !== text) el.textContent = text;
-  };
-  // cleanup-r1: write only changes. A style or title is written only when its value differs from the last one.
-  const last = new WeakMap<Element, Record<string, string>>();
-  const put = (el: Element, k: string, v: string) => {
-    let r = last.get(el);
-    if (!r) last.set(el, (r = {}));
-    if (r[k] === v) return;
-    r[k] = v;
-    const e = el as HTMLElement;
-    if (k === "title") e.title = v;
-    else if (k === "transform") e.style.transform = v;
-    else e.style.setProperty(k, v);
-  };
+  $("fighter").textContent = FIGHTER;
+  // Tạ Hồi Yến (projects/studio-demo/content/practice/ta-hoi-yen.ts) fights as herself: her name in the caption, and the
+  // cut playing with what it dealt in the line above it.
   let swordMode = false;
   function roster(yen: YenFighter | null) {
     if (swordMode !== !!yen) {
       swordMode = !!yen;
       $("hud").classList.toggle("xuyen-vu", swordMode);
-      set($("fighter"), yen ? "Tạ Hồi Yến" : "Qingxiao");
-      $("hearts").hidden = swordMode;
-      $("abilities").style.display = yen ? "none" : "";
+      $("fighter").textContent = yen ? "Tạ Hồi Yến" : FIGHTER;
     }
-    if (yen) {
-      const hit = yen.damage ? "  ·  " + yen.damage : "";
-      set($("teamAura"), yen.label + hit + (yen.total ? "  ·  Tổng " + yen.total : ""));
-      return;
-    }
-    const status = [];
-    if (s.aura > 0) status.push("Aero Aura " + Math.ceil(s.aura) + "s");
-    if (s.clarity > 0) status.push("Heaven's Clarity " + Math.ceil(s.clarity) + "s");
-    if (s.erosion) status.push("Erosion ×" + s.erosion);
-    set($("teamAura"), status.join("  ·  "));
-    {
-      set($("qin"), "Qin Heart  " + s.heart);
-      set($("cadence"), s.cadence + "  Sword Cadence");
-      set($("stance"), s.trans ? (s.steps >= 4 ? "Heaven’s Reckoning  ·  F" : "Transcendence   " + s.steps + " / 4") : s.form + "  ·  " + (s.flight ? "Sword Flight" : t.ascendant ? "Ascendant" : "Formless Heart Sword"));
-      set($("power"), "STA  " + Math.floor(s.sta) + "     ·     Energy  " + s.energy + " / 125");
-      $("flight").hidden = !s.flight;
-      if (s.flight) {
-        set($("flight"), "Flight Qi   " + Math.ceil(s.qi));
-        put($("flight"), "--qi", s.qi + "%");
-      } // cleanup-r1: flight
-      put(bars[0], "transform", "scaleX(" + s.heart / 100 + ")");
-      put(bars[1], "transform", "scaleX(" + s.cadence / 100 + ")");
-    }
+    const line = yen ? yen.label + (yen.damage ? "  ·  " + yen.damage : "") + (yen.total ? "  ·  Tổng " + yen.total : "") : "";
+    const cut = $("cut");
+    if (cut.textContent !== line) cut.textContent = line;
   }
   return { draw, roster };
 }
