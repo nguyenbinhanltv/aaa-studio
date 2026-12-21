@@ -99,7 +99,7 @@ try {
   assert.equal(await p.locator(".project-row:visible").count(), 1);
   for (const path of [
     "studio",
-    "?item=qing",
+    "?item=ta-hoi-yen",
     "?practice",
     "?project=tutien3d",
   ]) {
@@ -178,10 +178,10 @@ try {
   );
   await p.evaluate(async () => {
     const api = window.__studio;
-    await api.choose("qing");
+    await api.choose("tacet");
     await api.ui.show("ws:vfx");
     await api.ui.show("tab:Kỹ năng");
-    await api.fx("Q");
+    await api.fx("parry");
   });
   await p.waitForFunction(() => !!window.__studio.skill?.current());
   await p.evaluate(() => window.__studio.skill.save("local-test"));

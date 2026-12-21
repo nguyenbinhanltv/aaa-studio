@@ -1,60 +1,51 @@
-// Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. Xiao, the Tacet Construct, the
-// Torii arena and the effect pools are always there; Suhsin (her two GLBs) loads only when the item the page opens on
-// needs her. Qingxiao, her weapons, the construct, HIYUKI, Tuyết Ly and a model opened from this machine do not (HIYUKI's
-// GLB and Tuyết Ly's VRM load the first time each is chosen, apps/studio/avatar.ts and xueli.ts); Suhsin and her colossal
-// form do. No `?item` (so also `?qa` and `?teamQA` without one), or an item this table does not know (`skill:*`), loads
-// her, as every page did before G9b. `?boss=fox` adds Suhsin. Nothing here reads
-// localStorage: a test hook gets the same set every time. Choosing an item outside the set never reloads the page:
-// since G9c apps/studio/studio.ts loads what it needs in the page, into the slots below.
+// Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. The fighter (since 2026-12-21 the
+// stand-in), the Tacet Construct, the Torii arena and the effect pools are always there. HIYUKI, Tạ Hồi Yến, the weapon
+// Xuyên Vũ and a model opened from this machine need nothing more (HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen,
+// apps/studio/avatar.ts and vrm-stand.ts). Nothing here reads localStorage: a test hook gets the same set every time.
+// Choosing an item outside the set never reloads the page: since G9c apps/studio/studio.ts loads what it needs in the
+// page, into the slots below.
 // Studio v3 B2: the fight (apps/studio/arenas/legacy-game-arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
-// the keys and mouse, the parry ring, the test hooks) is a slot too, and a chunk of its own. The bosses need it (their
+// the keys and mouse, the parry ring, the test hooks) is a slot, and a chunk of its own. The construct needs it (its
 // attacks run on its clock), and so do the Phòng tập and every move the Studio plays; showing an item and playing its
-// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item`, and on `?qa`,
-// `?teamQA`, `?practice` and `?boss=fox`; `/?item=qing` and the other items above open without it, and the Studio loads
-// it in the page the first time it is needed (apps/studio/studio.ts fightFirst()).
+// clips does not. A page loads it at start-up when the item it opens on needs it, without `?item` (so also `?qa`
+// without one), for an item this table does not know (`skill:*`), and on `?qa` and `?practice`;
+// `/?item=hiyuki` and the other items above open without it, and the Studio loads it in the page the first time it is
+// needed (apps/studio/studio.ts fightFirst()).
 import * as T from "three";
 import { TA_HOI_YEN } from "./characters/ta-hoi-yen";
 
-export type ItemSet = { fox: boolean; fight: boolean };
+export type ItemSet = { fight: boolean };
 
-const FULL: ItemSet = { fox: true, fight: true };
-/** Items that need Suhsin (and the fight). */
-const FOX = ["suhsin", "colossus"];
-/** Items that need the fight only: the construct. */
+/** Items that need the fight: the construct. */
 const FIGHT = ["tacet"];
-/** Items that need neither: Qingxiao and her two weapons (plan D1), the VRM characters (apps/studio/avatar.ts
- *  AVATAR.id, apps/studio/xueli.ts XUELI.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "w:xuyen-vu", "hiyuki", "xueli", TA_HOI_YEN.id];
+/** Items that need nothing more: the weapon Xuyên Vũ, the VRM characters (apps/studio/avatar.ts AVATAR.id,
+ *  TA_HOI_YEN.id) and models opened from this machine. */
+const ALONE = ["w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {
-  if (FOX.includes(item)) return { fox: true, fight: true };
-  if (FIGHT.includes(item)) return { fox: false, fight: true };
-  if (ALONE.includes(item) || item.startsWith("local:")) return { fox: false, fight: false };
-  return { ...FULL };
+  if (FIGHT.includes(item)) return { fight: true };
+  if (ALONE.includes(item) || item.startsWith("local:")) return { fight: false };
+  return { fight: true };
 }
 
-/** Switches of the address that run the fight from the start: the bare test page, the team hook, the Phòng tập. */
-const FIGHT_PAGES = ["qa", "teamQA", "practice"];
+/** Switches of the address that run the fight from the start: the bare test page and the Phòng tập. */
+const FIGHT_PAGES = ["qa", "practice"];
 
-/** The set a page loads, from its address: the item it opens on, `?boss=fox` and the fight's switches. */
+/** The set a page loads, from its address: the item it opens on and the fight's switches. */
 export function startSet(query: URLSearchParams): { item: string | null; set: ItemSet } {
   const item = query.get("item") || null;
-  const set = item ? needs(item) : { ...FULL };
-  if (query.get("boss") === "fox") set.fox = set.fight = true;
+  const set = item ? needs(item) : { fight: true };
   if (FIGHT_PAGES.some((k) => query.has(k))) set.fight = true;
   return { item, set };
 }
 
 /** Whether a page that loaded `set` can show `item`. */
-export const covers = (set: ItemSet, item: string) => {
-  const n = needs(item);
-  return (!n.fox || set.fox) && (!n.fight || set.fight);
-};
+export const covers = (set: ItemSet, item: string) => !needs(item).fight || set.fight;
 
 // ---- Studio v2 G9c: an item loaded inside the page, into a slot made at start-up, through the warm gate ----------------
 // Each slot's group is put in the scene as the page starts, before the cast, so scene.children has the same order
-// whether Suhsin came at start-up or later. load() makes the item hidden, runs the gate (packages/core/warm.ts
+// whether the item came at start-up or later. load() makes the item hidden, runs the gate (packages/core/warm.ts
 // warmObject: compileAsync into the game's target, initTexture, one real frame under the Studio's cover, gpuFence)
 // and only then counts it as loaded; a move played after that links no shader program.
 // Studio v2 G9d: dispose() gives back what the load made. As it makes the item, the slot writes down the geometries,
@@ -62,7 +53,7 @@ export const covers = (set: ItemSet, item: string) => {
 // shared effect pools, or anything else the page had, is never among them); dispose() frees exactly those, stops and
 // uncaches the item's mixers and takes it out of the scene, and says what is left of them (all zero when freed). Only
 // an item loaded in the page is written down and given back; one made at start-up belongs to the page's set (G9b).
-export type SlotId = "fox" | "fight";
+export type SlotId = "fight";
 /** What dispose() left of what the load made: pieces the renderer still holds or the scene still uses, and shader
  *  programs only the item's materials used that are still linked. All zero when everything was freed. */
 export type Left = { geometries: number; materials: number; textures: number; programs: number };
@@ -250,7 +241,7 @@ export function itemSlot<V>(scene: T.Scene, id: SlotId): ItemSlot<V> {
           say(1);
           return v;
         } catch (e) {
-          // A gate that failed leaves nothing behind: the next call makes her again.
+          // A gate that failed leaves nothing behind: the next call makes it again.
           if (v && own) free(v, own);
           throw e;
         } finally {

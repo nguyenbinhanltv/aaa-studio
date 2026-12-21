@@ -8,14 +8,10 @@ import assert from 'node:assert/strict'
 const root = 'work/sfx-pilot/render/'+(process.argv.includes('--library')?'library/':'')
 const baseline = '9f58e6b'
 execFileSync('git', ['diff', '--exit-code', '--quiet', baseline, '--', 'packages/audio', 'projects/studio-demo/content/characters/hiyuki-katana', 'projects/studio-demo/content/characters/hiyuki-twin/unity.mp3'])
-// The other hero's two slash slots went on 2026-12-20 (R0): her two scenes with them; Xiao's slash stands in.
-const light = 'qing_aero_slash', heavy = 'qing_aero_slash', note = 'qing_guqin_pluck_single'
+// The other hero's two slash slots went on 2026-12-20 (R0): her two scenes with them. Qingxiao's guqin and flying-sword
+// scenes (take X1) and the slash that stood in for a swing went with her on 2026-12-21: the dodge whoosh stands in.
+const light = 'dodge_whoosh', heavy = 'dodge_whoosh'
 const scenes = [
-  ['qin','Xiao','Cổ cầm','Nghe đầu ngón tay ở bốn cao độ',3.6,
-    [1,1.125,1.5,1.6875].map((r,i)=>[i*.53,note,r,.8])],
-  ['sword','Xiao','Kiếm bay','Dây đàn dưới tiếng kiếm và gió',3.6,
-    [[0,'qing_sheathe_draw',1.05,.82],[0,note,1,.8],[0,'qing_aero_slash',.88,.72],
-     [.56,note,1.125,.8],[.56,'qing_aero_slash',1.15,.72],[1.12,note,1.5,.8],[1.12,'qing_flying_sword_volley',1,.82]]],
   ['target','Phòng tập','Lực va','Một cú nhẹ, hai cú nặng',3,
     [[0,'hit_light',1.04,.92],[.55,'hit_heavy',1,.96],[1.29,'hit_heavy',1,.96]]],
   ['guard','Phòng tập','Đỡ và phản đòn','Nghe đòn nặng sau tiếng phá thế',3.5,
@@ -67,19 +63,6 @@ try {
         // Clear competing tap in both edits, retain edge and cloth.
         swap(copy,'tap'+(3-v),sample('tap'+(3-v)),.52)
         if (!free) swap(copy,'punch'+v,takes['P1'+version],1)
-      } else if (id==='sfx_qing_guqin_pluck_single') {
-        const pcm = lib.synthSfx(id,v)
-        const attack = free ? sample('cloth1').subarray(0,2160) : takes['X1'+version]
-        const before = lib.loudest(pcm.l,pcm.r)
-        for (const ch of [pcm.l,pcm.r]) {
-          for(let i=0;i<attack.length;i++) {
-            const fade=Math.min(1,i/32,(attack.length-1-i)/320)
-            ch[i]=ch[i]*(1-.35*fade)+attack[i]*.64*fade
-          }
-        }
-        const trim=before/lib.loudest(pcm.l,pcm.r)
-        for(const ch of [pcm.l,pcm.r]) for(let i=0;i<ch.length;i++) ch[i]*=trim
-        return pcm
       } else if (id==='iai-boom') {
         swap(copy,'rock'+id.length%4,sample('rock'+id.length%4),.4)
         if (!free) swap(copy,'ice2',takes['H1'+version],1)
@@ -96,7 +79,7 @@ try {
       try {engine.prepare()} finally {window.AudioContext=Audio}
       engine.live=true
       const trace=[]
-      const match={Xiao:'sfx_qing_guqin_pluck_single','Phòng tập':'sfx_hit_heavy'}[group]
+      const match={'Phòng tập':'sfx_hit_heavy'}[group]
       for(const job of jobs) {
         if (job.kind==='ir') engine.accept(job)
         if (job.kind!=='sfx'||!events.some(e=>'sfx_'+e[1]===job.id)) continue

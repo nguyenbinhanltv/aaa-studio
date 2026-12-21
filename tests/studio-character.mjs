@@ -7,13 +7,13 @@
 // 1. Contract: in Nhân vật the browser shows the item tree and no clip list; the inspector's tabs are Sổ nhân vật, Rig,
 //    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (apps/studio/workspaces.ts).
 // 2. The book gathers the workspace: "Trong sổ" has a button for every row of its tree (characters, bosses, weapons),
-//    each under its group, and __studio.characters.list() an entry for each; Qingxiao's entry lists her two weapons as
-//    equipment and each weapon names her.
-// 3. Every item in turn (Qingxiao, HIYUKI, Tuyết Ly, Suhsin, her giant form, Tacet Construct, w:jian, w:heaven): the
+//    each under its group, and __studio.characters.list() an entry for each; Tạ Hồi Yến's entry lists Xuyên Vũ as
+//    equipment and the weapon names her.
+// 3. Every item in turn (HIYUKI, Tạ Hồi Yến when AAA_HOI_YEN_VRM gives her file, Tacet Construct, w:xuyen-vu): the
 //    right model is on stage (a weapon on the turntable, nothing on the turntable otherwise; the model's root or mesh
 //    names) and __studio.characters.model(), read from the loaded objects, agrees with the item's files as
-//    tools/studio/manifest.mjs reads them: the triangles are the files' less the meshes the game hides (Qingxiao's
-//    sword), plus at most 64 the game adds (shadow quads); the bones are the skin's joints exactly; the largest texture
+//    tools/studio/manifest.mjs reads them: the triangles are the files' less the meshes the game hides (none since
+//    Qingxiao's sword went), plus at most 64 the game adds (shadow quads); the bones are the skin's joints exactly; the largest texture
 //    is the files' largest image. The Sổ nhân vật, Vật liệu and LOD tabs show those numbers: triangles, bones, texture
 //    and material counts, one material card per material, one texture row per texture, one LOD row (no model here has a
 //    T.LOD) with the model's triangles. A file not on this machine (the models of 5 MB or more) is reported and skipped.
@@ -64,25 +64,18 @@ function trianglesUnder(file, name) {
   return at < 0 ? 0 : sum(at)
 }
 
-const QING = 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb'
 // What each item is made of, and how its model is known on stage.
 const ITEMS = {
-  qing: { files: [QING], hide: [[QING, 'Qingxiao_Sword']], names: /^L(D\d+|MB\d+|Face)$/ }, // the Frostblade body: L.D40, L.MB00, L.Face (GLTFLoader drops the dot)
   hiyuki: { files: ['public/assets/hiyuki/HIYUKI.glb', 'public/assets/hiyuki/katana.glb', 'public/assets/hiyuki/saya.glb'], root: 'studio_avatar' },
-  xueli: { files: ['public/assets/xueli/xueli.vrm'], root: 'studio_xueli', names: /^Xueli_/ },
   ...(hoiYen && { 'ta-hoi-yen': { files: [hoiYen], root: 'studio_ta-hoi-yen' } }),
-  suhsin: { files: ['public/assets/boss_fox/boss_fox.glb'] },
-  colossus: { files: ['public/assets/boss_fox/boss_fox_colossal.glb'], root: 'fox_colossal' },
   tacet: { files: ['public/assets/dummy.glb'], names: /^tripo_node_/ },
-  'w:jian': { weapon: true },
-  'w:heaven': { weapon: true },
   'w:xuyen-vu': { weapon: true, names: /^XuyenVu_Steel$/ },
 }
 
 async function open(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } })
   page.on('pageerror', (e) => errors.push(`${w}x${h} ${e.message}`))
-  await page.goto(demoURL(base + 'studio?item=qing'))
+  await page.goto(demoURL(base + 'studio?item=hiyuki'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
@@ -159,9 +152,6 @@ try {
   assert(book.list.some(([i, kind]) => i === 'ta-hoi-yen' && kind === 'character'))
   assert.deepEqual(book.list.find(([i]) => i === 'ta-hoi-yen')[2], ['w:xuyen-vu'])
   assert.equal(book.list.find(([i]) => i === 'w:xuyen-vu')[3], 'ta-hoi-yen')
-  const qingEntry = book.list.find(([i]) => i === 'qing')
-  assert.deepEqual(qingEntry[2], ['w:jian', 'w:heaven'], "Qingxiao's equipment")
-  for (const w of ['w:jian', 'w:heaven']) assert.equal(book.list.find(([i]) => i === w)?.[3], 'qing', w + ' does not name its owner')
   for (const id of Object.keys(ITEMS)) assert(look.rows.includes(id), id + ' is not in the tree of Nhân vật')
 
   // ---- 3. every item ----
@@ -274,8 +264,7 @@ try {
       await fit.close()
     }
   }
-  assert.equal(weaponTris.length, 3)
-  assert.equal(new Set(weaponTris).size, 3, 'weapons read the same model')
+  assert.equal(weaponTris.length, 1)
 
   // ---- 5. a model from this machine ----
   const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)
@@ -306,7 +295,7 @@ try {
     await tab(page, 'panel:browser')
     await tab(page, 'tab:Sổ nhân vật')
     const out = {}
-    for (const id of ['qing', 'w:jian']) {
+    for (const id of ['hiyuki', 'w:xuyen-vu']) {
       await pick(page, id)
       await page.waitForTimeout(400)
       out[id] = await broken(page)
@@ -314,7 +303,7 @@ try {
       assert.deepEqual(out[id].bad, [], `${w}x${h} ${id}: labels that break over lines`)
     }
     report.labels[`${w}x${h}`] = out
-    await pick(page, 'qing')
+    await pick(page, 'hiyuki')
     await page.waitForTimeout(600)
     await page.screenshot({ path: path.join(outDir, `studio-character-${w}x${h}.png`) })
     say(`labels ${w}x${h}`, JSON.stringify(out))

@@ -6,28 +6,18 @@
 //               of #panel first (Bloom, Độ nét, Giảm chớp, the Audio Mix, the fight's buttons) and drops the rest.
 //               During the start-up warm-up only its damage labels (packages/vfx/fx.ts) are in the page, under the loading
 //               screen (hudWarming): Chrome compiles the pipelines that draw them there, not in the first fight.
-// hud.ts fills #abilities and draws the gauges; hud.css is how it all looks.
+// hud.ts draws the gauges, names the fighter and, for Tạ Hồi Yến, shows her cut in #cut; hud.css is how it all looks.
 import { adopt } from "../../../../../packages/core/dom";
 import "./hud.css";
 
 const MARKUP = `
 <section id="panel">
-  <button id="test"><kbd>T</kbd>Combat Test<i></i></button
+  <button id="test" aria-pressed="false"><kbd>T</kbd>Combat Test<i></i></button
   ><button id="reset"><kbd>X</kbd>Reset Fight</button>
-  <div class="chips" id="bossPick" aria-label="Boss">
-    <button data-boss="tacet" class="on">Boss: Tacet Construct</button
-    ><button data-boss="fox">Fox Incarnate</button>
-  </div>
   <div class="chips" id="foxDebug" aria-label="Render">
     <button id="mapQuality" title="Cycle render resolution">Auto</button>
     <button id="mapBloom" aria-pressed="true">Bloom on</button>
   </div>
-  <details id="qingKit">
-    <summary>Qingxiao Kit</summary>
-    <button id="fillForte">Fill Qin Heart + Sword Cadence (100/100)</button>
-    <button id="fly">Enter Sword Flight</button>
-    <button id="fillEnergy">Fill Liberation Energy</button>
-  </details>
   <details id="audioMix">
     <summary>Audio Mix</summary>
     <div class="mix-row">
@@ -57,20 +47,12 @@ const MARKUP = `
 <div id="lock"></div>
 <div id="notice"></div>
 <div id="player">
-  <div id="teamAura"></div>
-  <div id="hearts">
-  <div id="flight"></div>
-  <div id="stance"></div>
-  <div class="heart-label"><span id="qin"></span><span id="cadence"></span></div>
-  <div id="twin"><i></i><i></i></div>
-  <div id="power"></div>
-  </div>
+  <div id="cut"></div>
   <div id="hp"><i id="hpFill"></i></div>
   <div class="caption">
     <small>Lv. 90</small> &nbsp; <span id="fighter"></span><span id="health"></span>
   </div>
-</div>
-<div id="abilities"></div>`;
+</div>`;
 
 let root: HTMLElement | null = null;
 

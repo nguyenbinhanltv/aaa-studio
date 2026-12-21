@@ -17,7 +17,6 @@ const FPS = 60;
 
 export function gameSources(item: string, list: Fx[], host: GameHost): EffectSource[] {
   return list
-    .filter((f) => f.id !== "hand")
     .map((f) => ({
       id: `game:${item}:${f.id}`,
       name: f.name,
@@ -32,7 +31,7 @@ export function gameSources(item: string, list: Fx[], host: GameHost): EffectSou
       outcomes: [],
       layers: () => host.layers?.() ?? [],
       setLayer: (id, on) => host.setLayer?.(id, on),
-      // The game warms its moves behind the loading screen (tools/studio/warm-audit.mjs checks it).
+      // The game warms its moves behind the loading screen.
       warm: async () => {},
       seek(frame) {
         if (frame <= 0) host.run(f);

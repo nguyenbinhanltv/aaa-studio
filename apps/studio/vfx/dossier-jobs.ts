@@ -121,14 +121,8 @@ export function dossierJobs(ctx: JobsContext) {
     const [c, e] = d.id.split("/");
     const keys = Object.keys(d.capture ?? {});
     const character = keys.includes(c) ? c : c.length >= 3 ? keys.find((k) => k.startsWith(c)) : undefined;
-    if (!character) {
-      const xiao = /^(qing|xiao)/.test(c) || host.item() === "qing";
-      return {
-        why:
-          `"${c}" không có trong assets/capture.json của skill (có ${keys.join(", ") || "không nhân vật nào"}): capture.mjs không quay được nhân vật này.` +
-          (xiao ? " Hiệu ứng của Xiao nằm dưới nhiều gốc, chưa có khối trong capture.json; chuẩn đo của Xiao ở work/xiao-kit (measure.py, measure_ult.py, kit.json)." : ""),
-      };
-    }
+    if (!character)
+      return { why: `"${c}" không có trong assets/capture.json của skill (có ${keys.join(", ") || "không nhân vật nào"}): capture.mjs không quay được nhân vật này.` };
     const moves = d.capture[character];
     const move = moves.find((m) => m === e || slug(m) === e);
     if (!move) return { why: `Chiêu "${e}" không có trong capture.json của ${character} (có ${moves.join(", ")}): đặt tên thư mục hiệu ứng theo chiêu.` };

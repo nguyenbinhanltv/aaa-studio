@@ -148,7 +148,7 @@ try {
     __studio.tl.stop(false)
   })
   await page.waitForFunction(() => __studio.now().name === 'Hiyuki_Jade' && __studio.now().t < 1)
-  await page.evaluate(() => __studio.choose('qing'))
+  await page.evaluate(() => __studio.choose('tacet'))
   await page.waitForTimeout(220)
   assert(await page.evaluate(() => tracks.every(a => a.paused)))
   assert.deepEqual(errors, [])

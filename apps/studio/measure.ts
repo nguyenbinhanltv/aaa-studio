@@ -1,5 +1,5 @@
 // The studio's measurements on the frame (plan C2): a ruler in character heights (H, crown to sole), a line to measure
-// anything in H and metres, and an effect's screen coverage and lifetime, read the way work/xiao-kit/measure.py reads
+// anything in H and metres, and an effect's screen coverage and lifetime, read the way measure.py of the removed Xiao kit read
 // the reference video. With a reference video loaded (apps/studio/refvideo.ts) the same numbers are read off it, side by
 // side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
 import * as T from "three";
@@ -55,7 +55,7 @@ interface Reading {
   samples: number;
 }
 
-// The masks and tolerances of work/xiao-kit/measure.py, on a 320-wide picture.
+// The masks and tolerances of the removed Xiao kit's measure.py (archived in D:\claude-archive\xiao-removed), on a 320-wide picture.
 const W = 320;
 const TOL: [keyof Reading, "rel" | "abs", number][] = [
   ["cover", "rel", 0.15],

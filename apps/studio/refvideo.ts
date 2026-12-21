@@ -1,4 +1,4 @@
-// The studio's reference video (plan C1): a video from this computer (xiao.mp4, a capture of the original), beside the
+// The studio's reference video (plan C1): a video from this computer (a capture of the original), beside the
 // stage or laid over it, held on the same frame as the clip on the timeline: same ½ and ¼ speeds, same frame steps.
 // The file is read in this browser only (an object URL): it is never uploaded and never part of a build.
 // See docs/studio/guide.md.
@@ -163,7 +163,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     remember();
     draw();
   };
-  rate.title = "Số frame mỗi giây của video (xiao.mp4 thường là 30 hoặc 60)";
+  rate.title = "Số frame mỗi giây của video (thường là 30 hoặc 60)";
   rateRow.append(h("label", null, "FPS video"), rate);
 
   const readout = h("p", { class: "st-soon" });
@@ -283,7 +283,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   function say() {
     ownOut.textContent = loaded ? String(frameAt(video.currentTime)) : "";
     if (!loaded) {
-      readout.textContent = "Nạp video gốc (ví dụ xiao.mp4) để so kích thước, độ phủ và thời lượng hiệu ứng 1:1.";
+      readout.textContent = "Nạp video gốc để so kích thước, độ phủ và thời lượng hiệu ứng 1:1.";
       return;
     }
     const t = clipT(),

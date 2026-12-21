@@ -1,6 +1,6 @@
 # AAA Studio status
 
-The user works in Vietnamese and calls Qingxiao "Xiao". This page records what is true now: standing decisions, what has shipped, open debt and how to test. Upcoming work is in the [roadmap](../roadmap.md); rules for agents are in [AGENTS.md](../../AGENTS.md). History is in Git.
+The user works in Vietnamese. This page records what is true now: standing decisions, what has shipped, open debt and how to test. Upcoming work is in the [roadmap](../roadmap.md); rules for agents are in [AGENTS.md](../../AGENTS.md). History is in Git.
 
 ## On main
 
@@ -8,7 +8,7 @@ The user works in Vietnamese and calls Qingxiao "Xiao". This page records what i
 - **Opens empty, ships only studio-demo.** `/` and `/studio` open the project page. Choose **Studio Demo → Mở dự án** (open project) to reach the content; a link with `?project=studio-demo` opens it directly. The bundled demo is edited and saved straight into SQLite on the machine. Each project's browser data is kept apart by project id. See the [plan for the empty Studio](../planning/studio-demo.md) and the [demo content](../../projects/studio-demo/README.md).
 - **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, runtime), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
 - **Interface:** seven workspaces (Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập) on one shared stage with a light and a dark mode (Sáng, Tối). Every action is a command, reachable from the Ctrl+K command palette. All the main tasks can be done with the keyboard alone. Axe reports 0 serious violations. See the [Studio guide](../studio/guide.md).
-- **Phòng tập** (practice room) loads the fight only when needed. The fight HUD shows only in Phòng tập or with `?qa`.
+- **Phòng tập** (practice room) loads the fight only when needed. The fight HUD shows only in Phòng tập or with `?qa`. Tạ Hồi Yến fights there with Xuyên Vũ when she is on stage; any other item hands the controls to a stand-in fighter with no moves (`projects/studio-demo/content/practice/stand-in.ts`).
 - **Local:** SQLite, an API on the machine, a read-only MCP, a worker that checks files. Two test packages passed backup, restore and rollback. See [local operations](../operations/local.md).
 - **Interface skill:** every change to the Studio interface follows [`$studio-ui`](../../.agents/skills/studio-ui/SKILL.md).
 
@@ -26,8 +26,7 @@ The user works in Vietnamese and calls Qingxiao "Xiao". This page records what i
 | Performance | Keep 60–120 FPS. |
 | VFX | Reach the quality of the reference videos without copying another game's characters, moves or lines. Do not download wiki data. |
 | Cutscenes | Do not use video clips showing a character's face for close-ups. |
-| Xiao's animation | Long and heavy. Do not change hit timing, cancel points or power. Do not add forearm twist bones without images proving they are needed. |
-| Xiao's weapon | The sword flies with the animation, the phantom swords hide when idle, no scabbard. |
+| Xiao, Suhsin, Tuyết Ly | Removed at the user's word (2026-12-21): Qingxiao, Suhsin (both forms, duel and colossal), Tuyết Ly and the swords Kiếm linh and Đại kiếm Thiên Sương left studio-demo with their public files, Blender pipelines, tools and tests. The fight layer stays, with a stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) for every item other than Tạ Hồi Yến, who keeps her own fighter; it has no moves until a new fighter is chosen. Models and work folders are archived in `D:\claude-archive\xiao-removed`; the committed files are at git tag `before-xiao-removal`. Do not bring them back unless the user says so. |
 | Charakuru | The kit's author gave the user full rights on 2026-12-10 to customize the kit and bring it into the Studio, and allows releasing it with the Studio. The kit lives at `D:\METAGRIT\charakuru`, its data in `%APPDATA%\Charakuru`. The workshop becomes the Studio's own Xưởng nhân vật (character workshop): the kit's workflow 1:1 with a new Studio interface, see the plan in `docs/planning/charakuru.md` on branch `charakuru-plan`. Record provenance in `LICENSES/` when kit files move into the repo. Never delete or overwrite project `c_i34pcif2` (the HIYUKI copy being rigged) without asking the user. |
 | Removed for good | Rin and four cutscenes, Kaede and the scythe, the trailer, the NPR layer, the standalone game, the story, background music, Suhsin's second phase. Do not rebuild them unless the user says so. Restore points: tags `game-final`, `rin-before-removal`, `vfx-library-frozen`, `patches-frozen`. |
 | Kept folders | The `rin*` folders in `work/` that pipelines can still read are kept by the user's "Giữ lại" (keep) decision (list in [assets](../production/assets.md)). Do not delete them in a cleanup. |
@@ -35,9 +34,9 @@ The user works in Vietnamese and calls Qingxiao "Xiao". This page records what i
 
 ## Open debt
 
-- Opening Studio Demo without `item` still loads the fight and Suhsin (3.5–11.0 s, 46.3 MB). The project page `/` is ready in 0.1–0.2 s and does not load the game.
+- Opening Studio Demo without `item` still loads the fight (29.3 MB in the load budget). The project page `/` is ready in 0.1–0.2 s and does not load the game.
 - A VFX preset saved right after the Studio is ready can be overwritten by `resumeProject` (`apps/studio/studio.ts`).
-- Waiting for the user to listen to the audio again and watch Xiao's motion after the left-hand fix (note `n20261215-123219-wy3`).
+- Waiting for the user to listen to the audio again.
 - Waiting for the user to choose on the two listening pages `work/sfx-pilot/index.html` and `work/sfx-pilot/library.html`. The katana part is chosen. See the [audio plan](../planning/audio.md).
 - The 153-row parity table between the Charakuru workshop and the kit has not been redone since commit `dd64ba5`.
 - The **Xóa** (clear) button of the Hiệu năng (performance) panel cannot be undone yet.

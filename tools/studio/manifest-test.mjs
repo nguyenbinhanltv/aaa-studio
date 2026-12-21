@@ -85,7 +85,8 @@ try {
   execFileSync(process.execPath, ['tools/studio/manifest.mjs', '--quiet', '--out', join(dir, 'm2.json')], { cwd: root, stdio: 'pipe' })
   const m = JSON.parse(readFileSync(join(dir, 'm2.json'), 'utf8'))
   assert.equal(m.schema, 'studio-manifest/1')
-  assert.ok(m.assets.length >= 9, 'every model is listed')
+  // Five tracked models since Qingxiao, Suhsin and Tuyet Ly went (2026-12-21); HIYUKI.glb is rebuilt, not committed.
+  assert.ok(m.assets.length >= 5, 'every model is listed')
   console.log(`manifest-test: ok (${m.assets.length} assets in the tree, all inside budget)`)
 } finally {
   rmSync(dir, { recursive: true, force: true })

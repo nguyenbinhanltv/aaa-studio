@@ -22,9 +22,10 @@ const ROOT = path.resolve(HERE, '../../../..')
 const SRC = path.join(ROOT, 'apps/studio')
 /** Not the Studio's own interface: the VRM workshop copies the Charakuru kit's look 1:1 and is the VRM session's
  *  (docs/planning/charakuru.md); the old game's page and HUD keep their English for ?qa and only show in the Phòng tập;
- *  words.ts is the table that translates those old labels; roster.css and style.css are that page's own sheets (they
- *  sat at the root of the old src/ until the move into apps/studio, and dress #hud, #panel and the loading screen). */
-const SKIP = ['vrm/', 'arenas/legacy-game-arena/', 'words.ts', 'roster.css', 'style.css']
+ *  words.ts is the table that translates those old labels; style.css is that page's own sheet (it sat at the root of
+ *  the old src/ until the move into apps/studio, and dresses #hud, #panel and the loading screen; roster.css, the old
+ *  fighter's gauges, went with her on 2026-12-21). */
+const SKIP = ['vrm/', 'arenas/legacy-game-arena/', 'words.ts', 'style.css']
 const TOKENS = 'styles/tokens.css'
 
 const files = []

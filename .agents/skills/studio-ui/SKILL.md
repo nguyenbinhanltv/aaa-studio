@@ -23,7 +23,7 @@ Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage
 These come from the user's standing decisions and from rounds that had to undo the opposite.
 
 - **Vietnamese interface.** Labels, titles, toasts, errors and aria names are Vietnamese, in sentence case, from the
-  glossary (`references/terms.md`). Proper names stay as they are: Qingxiao, Suhsin, Severing Note, clip codes.
+  glossary (`references/terms.md`). Proper names stay as they are: HIYUKI, Tạ Hồi Yến, Tacet Construct, move names, clip codes.
   Mark a clip code `translate="no"` and an English move name `lang="en"` (`langOf` in `apps/studio/words.ts`).
 - **Silent tests.** The user works beside these sessions. Browser tests run headless with `--mute-audio`
   (`launch()` in `tests/lib/studio-page.mjs`); never open a visible tab of the game unmuted, close what you open, stop
@@ -89,7 +89,7 @@ Classes are styling and are renamed freely.
 ## 6. Terms
 
 `references/terms.md` is the glossary and the source of `scripts/check-ui.mjs`'s word check. Use its words for
-workspaces, regions and actions (Hình nộm, Suhsin khổng lồ, Danh mục, Thuộc tính, Công cụ đo, Đo tất cả, Dừng, Hủy).
+workspaces, regions and actions (Hình nộm, Đấu thủ tạm, Danh mục, Thuộc tính, Công cụ đo, Đo tất cả, Dừng, Hủy).
 A new word: add a row in the same commit. The old game's English labels (Combat Test, Reset Fight...) never show
 inside `#studio`; `apps/studio/words.ts` translates the old buttons the Phòng tập reuses.
 

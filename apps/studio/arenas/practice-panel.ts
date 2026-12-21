@@ -1,12 +1,13 @@
 // Studio v3 W7: the Phòng tập's browser (STUDIO_PLAN_V3.md section 2.4, row 7; audit rows 8 and 19). In place of the
-// item tree: the fighter, the opponent, the test backdrop (the arena row of Studio v2
-// A1, which the Cảnh layer had), the fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer:
-// the elements apps/studio/arenas/legacy-game-arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control
-// runs a command of apps/studio/studio.ts: practice.enter, practice.fighter, practice.opponent, practice.hud, fight.test,
-// fight.reset, arena.neutral / arena.ink / arena.legacy.
+// item tree: the fighter (Tạ Hồi Yến when she is on stage, else, since 2026-12-21, the stand-in, which is no item, until
+// a new fighter is built), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
+// fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer: the elements
+// apps/studio/arenas/legacy-game-arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
+// of apps/studio/studio.ts: practice.enter, practice.hoiYen, practice.opponent, practice.hud, fight.test, fight.reset,
+// arena.neutral / arena.ink / arena.legacy.
 // The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
-// bar has the same chips while the controls are the fight's). Suhsin shows only while the page has her (Studio v2
-// G9b/G9c): she is not loaded for a chip. The fight itself loads with the workspace (Studio v3 B2), behind the cover.
+// bar has the same chips while the controls are the fight's). The fight itself loads with the workspace (Studio v3 B2),
+// behind the cover.
 import "./practice-panel.css";
 import { button } from "../ui/button";
 import { bind } from "../ui/commands";
@@ -16,26 +17,23 @@ import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
 
-export type Opponent = "dummy" | "tacet" | "fox";
+export type Opponent = "dummy" | "tacet";
 /** The opponents, as the browser's chips and the captured bar's (fight/practice.ts) name them. */
 export const OPPONENTS: readonly (readonly [Opponent, string, string])[] = [
   ["dummy", "Hình nộm", "Tacet Construct đứng trước mặt, không đánh trả, không gục"],
   ["tacet", "Tacet đánh trả", "Tacet Construct đánh trả: báo trước vàng thì đỡ, đỏ thì né"],
-  ["fox", "Suhsin", "Suhsin pha một đánh trả"],
 ];
 export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) => id === k);
 
 export function practicePanel(o: {
-  /** The fighter's name and what she is ("Qingxiao", "Kiếm khách"). */
-  fighter: { id: string; name: string; sub: string };
+  /** The stand-in's name and what it is ("Đấu thủ tạm", "Chưa có chiêu"). */
+  fighter: { name: string; sub: string };
   yen: { id: string; name: string };
   /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
   onStage: Read<string>;
   opponent: Read<Opponent>;
   hud: Read<boolean>;
   shown: Read<boolean>;
-  /** Suhsin is in the page now (read each time the workspace opens or the opponent changes). */
-  fox(): boolean;
   /** The arena row (Studio v2 A1) and the fight's buttons, made elsewhere and moved in. */
   backdrop: HTMLElement;
   fight: HTMLElement[];
@@ -44,8 +42,7 @@ export function practicePanel(o: {
   const note = (text: string) => h("p", { class: "st-pp-note" }, text);
 
   // ---- Đấu sĩ ----
-  const toStage = button({ variant: "bare", cmd: "practice.fighter", attrs: { class: "st-pp-mini", title: `Đưa ${o.fighter.name} lên sân` } }, "Lên sân");
-  const fighter = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.fighter.name), h("small", null, o.fighter.sub)), toStage);
+  const fighter = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.fighter.name), h("small", null, o.fighter.sub)));
   const selectYen = button({ variant: "bare", cmd: "practice.hoiYen", attrs: { class: "st-pp-mini", title: "Đưa Tạ Hồi Yến lên sân" } }, "Lên sân");
   const yen = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.yen.name), h("small", null, "Kiếm Xuyên Vũ")), selectYen);
   const help = note("WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.");
@@ -63,7 +60,6 @@ export function practicePanel(o: {
     chip.set(kind, b);
     chips.append(b);
   }
-  const foxNote = note("Suhsin có ở đây khi trang đã nạp cô ấy (mở Suhsin ở Nhân vật).");
 
   // ---- Trận đấu ----
   const fightRow = h("div", { class: "st-pp-fight" }, ...o.fight);
@@ -81,7 +77,6 @@ export function practicePanel(o: {
     enter,
     head("Đối thủ"),
     chips,
-    foxNote,
     head("Trận đấu"),
     fightRow,
     hudRow,
@@ -92,16 +87,14 @@ export function practicePanel(o: {
 
   effect(() => {
     o.shown();
-    const fox = o.fox(),
-      now = o.opponent();
-    chip.get("fox")!.hidden = !fox;
-    foxNote.hidden = fox;
+    const now = o.opponent();
     for (const [kind, b] of chip) pressed(b, kind === now);
   });
-  effect(() => (toStage.hidden = o.onStage() === o.fighter.id));
+  // Tạ Hồi Yến on stage fights as herself; any other item hands the controls to the stand-in.
   effect(() => {
     selectYen.hidden = o.onStage() === o.yen.id;
     help.hidden = !selectYen.hidden;
+    fighter.hidden = selectYen.hidden;
   });
   effect(() => sw.set(o.hud()));
   return { root };

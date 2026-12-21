@@ -25,8 +25,6 @@ const sources = [
   ...walk("projects/studio-demo/content/characters").filter((p) =>
     /\/hiyuki-[^/]+\/.*\.(wav|mp3|ogg|gz)$/.test(p),
   ),
-  "projects/studio-demo/content/animation/xiao-performance.glb",
-  "projects/studio-demo/content/animation/xiao-ultimate.glb",
   "projects/studio-demo/content/audio/foley-bank.wav",
   "projects/studio-demo/content/audio/foley-index.json",
 ].sort();
@@ -57,9 +55,6 @@ function describe(path) {
 }
 const optional = new Set([
   "public/assets/hiyuki/HIYUKI.glb",
-  "public/assets/qingxiao/qingxiao.glb",
-  "public/assets/qingxiao-frostblade/qingxiao-frostblade.glb",
-  "public/assets/xueli/xueli.vrm",
 ]);
 if (process.argv.includes("--write")) {
   for (const source of optional)

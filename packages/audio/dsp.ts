@@ -183,13 +183,6 @@ export function dec(rate: number): Gen {
 
 export const mul = (a: Gen, b: Gen): Gen => (t) => a(t) * b(t)
 
-export function normalize(d: Float32Array, peak = 1) {
-  let m = 0
-  for (let i = 0; i < d.length; i++) m = Math.max(m, Math.abs(d[i]))
-  if (m > 1e-9) for (let i = 0; i < d.length; i++) d[i] *= peak / m
-  return d
-}
-
 /** Sparse random impulses smoothed into a crackle envelope (0..~1), `rate` hits per second. */
 export function crackle(seed: number, rate: number, decay: number): Gen {
   const rnd = makeRng(seed)
@@ -367,74 +360,6 @@ export function grainModes(o: {
     amp: o.amp[0] + (o.amp[1] - o.amp[0]) * u(),
     pan: rnd() * (o.spread ?? 0.8),
   }))
-}
-
-// ---- plucked string (guqin): a Karplus-Strong loop with a fractional, movable
-// delay so the note can slide and tremble the way a pressed guqin string does.
-export function pluckString(o: {
-  hz: number
-  seconds: number
-  seed: number
-  sustain?: number // seconds for the fundamental to fall 60 dB
-  damp?: number // 0.05 bright .. 0.5 dark: how fast the upper partials die
-  pos?: number // pluck position along the string, 0..0.5
-  tone?: number // low-pass on the pluck itself, Hz
-  slide?: Gen // pitch ratio over time
-}): Float32Array {
-  const len = Math.round(o.seconds * SR)
-  const out = new Float32Array(len)
-  const damp = o.damp ?? 0.32
-  const period = SR / o.hz
-  const size = Math.ceil(period * 2.2) + 8 // room for slides down to about an octave below
-  const line = new Float32Array(size)
-  const rnd = makeRng(o.seed)
-  const rho = 10 ** (-3 / ((o.sustain ?? 3.2) * o.hz))
-
-  // Excitation: one period of low-passed noise, combed by the pluck position.
-  const excLen = Math.round(period)
-  const exc = new Float32Array(excLen)
-  const a = Math.exp((-TAU * (o.tone ?? 2600)) / SR)
-  let l1 = 0
-  let l2 = 0
-  for (let i = 0; i < excLen; i++) {
-    l1 = l1 * a + rnd() * (1 - a)
-    l2 = l2 * a + l1 * (1 - a)
-    exc[i] = l2
-  }
-  const comb = Math.max(1, Math.round(period * (o.pos ?? 0.16)))
-  for (let i = excLen - 1; i >= comb; i--) exc[i] -= exc[i - comb]
-  const edge = Math.max(2, Math.round(excLen * 0.08))
-  for (let i = 0; i < edge; i++) {
-    exc[i] *= i / edge
-    exc[excLen - 1 - i] *= i / edge
-  }
-
-  const slide = o.slide ? kr(o.slide) : null
-  let w = 0
-  let prev = 0
-  let dc = 0
-  let dcIn = 0
-  for (let i = 0; i < len; i++) {
-    const ratio = slide ? slide(i / SR) : 1
-    const delay = clamp(period / ratio - damp, 2, size - 3)
-    const whole = Math.floor(delay)
-    const frac = delay - whole
-    let r0 = w - whole
-    if (r0 < 0) r0 += size
-    let r1 = r0 - 1
-    if (r1 < 0) r1 += size
-    const x = line[r0] * (1 - frac) + line[r1] * frac
-    const y = rho * ((1 - damp) * x + damp * prev)
-    prev = x
-    const v = (i < excLen ? exc[i] : 0) + y
-    line[w] = v
-    if (++w === size) w = 0
-    // DC blocker: a noise burst never sums to exactly zero over one period.
-    dc = v - dcIn + 0.9985 * dc
-    dcIn = v
-    out[i] = dc
-  }
-  return out
 }
 
 /** Wooden soundboard: a few fixed resonances, tuned a little apart per channel. */

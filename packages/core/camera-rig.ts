@@ -5,7 +5,6 @@
 import * as T from "three";
 import { Spring, Recoil } from "../animation/motion";
 import { FLOOR, type FightState } from "../runtime/fightstate";
-import type { team } from "../../projects/studio-demo/content/practice/team";
 
 /** The live third-person view: where the camera is, what it looks at, its lens. */
 export type View = { eye: T.Vector3; look: T.Vector3; fov: number };
@@ -82,17 +81,15 @@ export function fightView(rig: ReturnType<typeof cameraRig>, c: {
   focus: T.Vector3;
   eye: T.Vector3;
   gameView: View;
-  party: ReturnType<typeof team>;
   distance(): number;
   studioHold(dt: number): void;
   /** Studio v2 A5: the shake's gain, 0 to 1: the two screen-space recoils, the trauma jitter and the lens recoil. */
   shake?(): number;
   chrome(dt: number): void;
 }) {
-  const { camera, S, Mv, pos, target, forward, right, focus, eye, gameView, party, distance, studioHold, chrome } = c;
+  const { camera, S, Mv, pos, target, forward, right, focus, eye, gameView, distance, studioHold, chrome } = c;
   const gain = c.shake ?? (() => 1);
   const { azimuth, elevation, boom, zoom, followX, followZ, shoulder, frame, pull, kickX, kickY, fovKick } = rig;
-  const squad = party.s;
   let arm = 4.25;
   // Portrait frames (9:16 capture) open the lens so the pair still fits across.
   const tall = () => camera.aspect < 1;
@@ -120,26 +117,21 @@ export function fightView(rig: ReturnType<typeof cameraRig>, c: {
     // spacing so she holds the left third and the target the right third.
     const bias = lockW * 0.34 * smooth(d, 1.2, 3.5),
       spread = lockW * clamp(d - 2.6, 0, 6) * 0.42;
-    // Pull back for area attacks so the whole wave reads.
-    const pb = pull.to(
-      (S.echoTime > 0 ? 1.3 : 0) +
-        (party.ultimate ? 1.5 : squad.alt * 0.39) +
-        S.aoe * 1.8,
-      4.5,
-      dt,
-    );
+    // Pull back for area attacks so the whole wave reads. (The old fighter's ultimate and flight height pulled it too; the
+    // stand-in fighter has neither, 2026-12-21.)
+    const pb = pull.to((S.echoTime > 0 ? 1.3 : 0) + S.aoe * 1.8, 4.5, dt);
     arm = boom.to(4.25 + Mv.speed * 0.095 + (S.locked ? 0.65 : 0) + spread + pb, 13, dt);
     focus
       .set(
         followX.to(pos.x + (target.x - pos.x) * bias, 37, dt),
-        1.32 + pb * 0.08 + squad.alt * 0.61,
+        1.32 + pb * 0.08,
         followZ.to(pos.z + (target.z - pos.z) * bias, 37, dt),
       )
       .addScaledVector(right, shoulder.to(S.locked ? 0.55 : 1.01, 14, dt));
     eye.copy(focus).addScaledVector(forward, -arm * cos(el));
     eye.y += arm * sin(el) + pb * 0.45;
     eye.y = Math.max(eye.y, FLOOR);
-    gameView.fov = 52 + pb * 2.5 + 4 * party.dash; // cam-dash: lens kick on Xiao's dashes (VFX item 25)
+    gameView.fov = 52 + pb * 2.5;
     studioHold(dt); // studio-4, -5, -6, -2
     chrome(dt);
     camera.position.copy(eye);

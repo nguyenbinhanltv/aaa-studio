@@ -65,16 +65,16 @@ interface MotionHost {
   settle(): void;
 }
 
-/** Ankle and toe of each side, from bone names (Mixamo, VRoid and Blender conventions). */
+/** Ankle and toe of each side, from bone names (Mixamo, VRoid, Blender and camelCase `footL` conventions). */
 function feetOf(bones: T.Bone[]) {
-  const side = (re: RegExp) => {
-    const own = bones.filter((b) => re.test(b.name));
+  const side = (re: RegExp, tail: RegExp) => {
+    const own = bones.filter((b) => re.test(b.name) || tail.test(b.name));
     const ankle = own.find((b) => /foot|ankle/i.test(b.name) && !/toe|socket/i.test(b.name));
     const toe = own.find((b) => /toe/i.test(b.name));
     return ankle ? [ankle, toe ?? ankle] : null;
   };
-  const l = side(/(^|[^a-z])(left|l)([^a-z]|$)|left|_l_|\.l$/i);
-  const r = side(/(^|[^a-z])(right|r)([^a-z]|$)|right|_r_|\.r$/i);
+  const l = side(/(^|[^a-z])(left|l)([^a-z]|$)|left|_l_|\.l$/i, /[a-z]L$/);
+  const r = side(/(^|[^a-z])(right|r)([^a-z]|$)|right|_r_|\.r$/i, /[a-z]R$/);
   return l && r ? [l, r] : null;
 }
 
@@ -210,7 +210,7 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     const n = host.now();
     const wall = (performance.now() - r.started) / 1000,
       dur = n.dur ?? host.clips().find((c) => c.name === r.clip)?.dur;
-    // A loop the fighter plays without an action clock (Xiao's idle, run, glide) is timed by the wall, for one cycle.
+    // A loop the fighter plays without an action clock (an idle, a run) is timed by the wall, for one cycle.
     if (n.name === r.clip && n.t === undefined) {
       if (!r.wall) r.wall = performance.now();
       n.t = (performance.now() - r.wall) / 1000;

@@ -28,7 +28,7 @@ export function itemPicker(o: {
     onChange: (id) => void commands.run("item.choose", id),
   });
   f.select.setAttribute("aria-label", "Nhân vật trên sân");
-  // The row is narrow: an option says the name, and its subtitle too only where two share a name (the two Suhsin);
+  // The row is narrow: an option says the name, and its subtitle too only where two share a name;
   // the full name and subtitle are the option's tooltip and the select's, for the one on stage.
   const label = (r: Row, all: readonly Row[]) => (r.sub && all.some((x) => x !== r && x.name === r.name) ? `${r.name} · ${r.sub}` : r.name);
   effect(() => {

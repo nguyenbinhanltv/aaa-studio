@@ -12,7 +12,7 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 
 | Task | Done when |
 |---|---|
-| Studio Demo without `item` opens on the shared stage without loading the fight or Suhsin | Opening `?project=studio-demo` does not load the fight chunk; the **Phòng tập** (training room) still loads it when needed; `load-budget` records the new numbers |
+| Studio Demo without `item` opens on the shared stage without loading the fight | Opening `?project=studio-demo` does not load the fight chunk; the **Phòng tập** (training room) still loads it when needed; `load-budget` records the new numbers |
 | A VFX preset saved right after the Studio is ready is not overwritten by `resumeProject` | A test saves a preset right after `__studio.ready`, reopens, and the preset is still there |
 | `merge-batch.sh` follows the PR-only rule | Merges the branches into a batch branch and runs the gate; does not touch `main`; prints the push and open-PR commands |
 | Code matches the docs | `pack-foley.py` writes the Foley store to `projects/studio-demo/content/audio/`; `compare.ps1` drops `-b:a` with AAC; file header comments no longer point to old loops |

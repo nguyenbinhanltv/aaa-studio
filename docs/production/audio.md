@@ -23,7 +23,7 @@ Agents check by measurement; the user decides by ear. The Studio must be silent 
 ## How a sound is built
 
 - **Format.** Stereo, 48 kHz, in layers: attack, body, tail, sub. Metal, ice and stone are banks of decaying resonators (`modal`) with slightly detuned pairs. Wind is filtered noise that follows the blade, three noise bands driven by the motion. The guqin is a plucked string loop with a movable delay. The two channels differ, but the mono fold-down stays clean.
-- **Synthesized Foley.** It models the contact point on the blade, a contact pulse of finite length, the damping of the grip, and the resonance of steel, ice, stone and the struck object. Xiao's flying sword forms in the air. Footsteps come from four buffers, with separate slide and landing sounds.
+- **Synthesized Foley.** It models the contact point on the blade, a contact pulse of finite length, the damping of the grip, and the resonance of steel, ice, stone and the struck object. Footsteps come from four buffers, with separate slide and landing sounds.
 - **Levels.** The `LOUD` table at the top of `sfxSynth.ts` is the mix: it sets the loudness of the loudest 100 ms of each sound. The slot gain in `combatAudioSlots.ts` adds on top.
 - **Reverb.** One convolver for every effect. `REVERB` in the engine sets the send level per slot and returns to the SFX bus, so the SFX slider controls the reverb too.
 - **Controls.** Two sliders, Master and SFX, plus the M key or the speaker button `#mute`. The `bgm` value saved by old builds is ignored.

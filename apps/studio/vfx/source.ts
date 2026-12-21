@@ -29,7 +29,7 @@ export interface Layer {
 }
 
 export interface EffectSource {
-  /** "game:qing:E" | "clip:qing:Billows_Beneath_Heaven" | "spec:sample" | "lib:eclipse" | "vendor:fireball" */
+  /** "game:tacet:parry" | "clip:hiyuki:<clip>" | "spec:sample" | "lib:eclipse" | "vendor:fireball" */
   readonly id: string;
   readonly name: string;
   readonly origin: "game" | "spec" | "library" | "vendor";

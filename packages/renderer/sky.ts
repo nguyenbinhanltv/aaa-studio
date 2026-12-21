@@ -87,7 +87,7 @@ export function atmosphere(
  vec3 night=mix(vec3(.15,.008,.035),vec3(.008,.0,.022),smoothstep(.0,.5,h))+vec3(.3,.02,.06)*smoothstep(.42,.8,cloud)*.4;
  night+=vec3(2.2,.16,.3)*(.011/(abs(r-.062)+.005)+.018/(r+.1));
  night*=smoothstep(.05,.058,r);
- // Qingxiao Resonance Liberation: Celadon-Ink Xianxia Cloudscape with imperial-gold cloud rims.
+ // Celadon-ink cloudscape with gold cloud rims, mixed in by billows (0 since 2026-12-21: no move raises it).
  vec2 bq=q*.54+vec2(time*.095,-time*.042);
  float bw1=fb(bq+fb(bq*1.85-time*.065)*.92);
  float bw2=fb(bq*2.4+vec2(bw1*1.4,time*.08));

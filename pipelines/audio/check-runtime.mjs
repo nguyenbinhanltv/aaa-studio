@@ -23,13 +23,14 @@ page.on('worker', (w) => workers.push(w.url()))
 page.on('request', (r) => /\.(ogg|mp3|wav)(\?|$)/i.test(r.url()) && audioFiles.push(new URL(r.url()).pathname))
 
 const t0 = Date.now()
-await page.goto('http://127.0.0.1:4193/?story=0&teamQA')
-await page.waitForFunction(() => window.__qingQA?.audio.getStatus().warmed, { timeout: 60000 })
+// ?qa exposes window.__qa, whose `audio` is the engine (it was ?teamQA's __qingQA.audio until 2026-12-21).
+await page.goto('http://127.0.0.1:4193/?story=0&qa')
+await page.waitForFunction(() => window.__qa?.audio.getStatus().warmed, { timeout: 60000 })
 await page.waitForSelector('canvas[data-ready="true"]', { timeout: 60000 })
 const readyMs = Date.now() - t0
 
 const report = await page.evaluate(async () => {
-  const a = window.__qingQA.audio
+  const a = window.__qa.audio
   a.unlock()
   a.setMuted(false)
   const ctx = a.context()
@@ -50,7 +51,7 @@ const report = await page.evaluate(async () => {
   const wet = tap(a.reverb)
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const out = { mode: a.getStatus().mode, rate: ctx.sampleRate, state: ctx.state, synthMs: a.getStatus().synthMs, ir: a.reverb.buffer?.duration ?? 0, slots: {} }
-  for (const id of ['sfx_parry_clang', 'sfx_qing_guqin_pluck_single', 'sfx_hit_heavy', 'sfx_ui_click_confirm']) {
+  for (const id of ['sfx_parry_clang', 'sfx_stagger_break', 'sfx_hit_heavy', 'sfx_ui_click_confirm']) {
     a.play(id, 1, 1, { ignoreCooldown: true })
     await wait(450)
     out.slots[id] = { master: +master().toFixed(4), wet: +wet().toFixed(4) }

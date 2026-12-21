@@ -12,8 +12,6 @@ export const In = {
   delayed: false,
   /** A pointer button is down on the canvas: the mouse turns the camera. */
   dragging: false,
-  /** V toggles an unhurried walk. */
-  walking: false,
   /** Seconds left in which the buffered press may still start (BUFFER, packages/runtime/fightstate.ts). */
   bufferLeft: 0,
 };
@@ -21,11 +19,11 @@ export const In = {
 export const Mv = {
   /** Seconds the camera still frames the pair as under lock-on. Nothing sets it today; view() only counts it down. */
   follow: 0,
-  /** How fast she runs (projects/studio-demo/content/practice/team.ts), for the camera's arm. */
+  /** How fast the fighter goes (projects/studio-demo/content/practice/stand-in.ts), for the camera's arm. */
   speed: 0,
   /** The fighter's own time step in the last tick. */
   heroDt: 0,
-  /** The playback rate (the Studio's speed, ?teamQA's setRate). */
+  /** The playback rate (the Studio's speed). */
   slowmo: 1,
   /** The last tick ended inside an impact flash: a flash counts toward the limit once, as it starts. */
   flashFrame: false,

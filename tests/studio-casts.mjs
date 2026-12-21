@@ -26,9 +26,9 @@ try {
       return start.apply(this,args)
     }
   })
-  await p.goto(demoURL(server.resolvedUrls.local[0]+'studio?item=qing'))
+  await p.goto(demoURL(server.resolvedUrls.local[0]+'studio?item=hiyuki'))
   await p.waitForFunction(()=>window.__studio?.vfx,null,{timeout:75000})
-  await p.keyboard.press('Alt+4')
+  await p.keyboard.press('Alt+6') // Thư viện VFX, where the cinematic casts are
   const button = cmd=>p.locator('[data-cmd="'+cmd+'"]:visible').first()
   const probe = ()=>p.evaluate(()=>window.__studio.vfx.probe())
   for(const [id,fps,frames,f] of [['eclipse-13',60,780,350],['crystal-prism-slash',24,192,127],['crimson-starburst-leap',24,192,57]]){

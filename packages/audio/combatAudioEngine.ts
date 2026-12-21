@@ -68,7 +68,7 @@ type ActiveVoice = {
 }
 
 // How much of each sound goes to the shared reverb (the arena's stone court):
-// index into REVERB_SENDS. UI sounds stay dry; big hits and the guqin get the most air.
+// index into REVERB_SENDS. UI sounds stay dry; big hits get the most air.
 const REVERB_SENDS = [0, 0.1, 0.2, 0.34] as const
 const REVERB_RETURN = 0.9
 const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
@@ -81,20 +81,8 @@ const REVERB: Record<SfxSlot, 0 | 1 | 2 | 3> = {
   sfx_stagger_break: 3,
   sfx_player_hurt: 1,
   sfx_quick_swap_burst: 2,
-  sfx_qing_sheathe_draw: 2,
-  sfx_qing_guqin_pluck_single: 3,
-  sfx_qing_guqin_chord_gliss: 3,
-  sfx_qing_aero_slash: 2,
-  sfx_qing_sword_flight_wind: 0,
-  sfx_qing_flying_sword_volley: 2,
-  sfx_qing_heavens_reckoning: 3,
-  sfx_qing_liberation_burst: 3,
   sfx_boss_telegraph_parry: 2,
   sfx_boss_telegraph_dodge: 1,
-  sfx_boss_claw_dash: 2,
-  sfx_boss_colossal_roar: 3,
-  sfx_boss_vortex_monolith: 2,
-  sfx_boss_cataclysm_slam: 3,
   sfx_env_tile_shift: 2,
   sfx_env_grapple_hook: 1,
   sfx_ui_click_confirm: 0,
@@ -122,11 +110,6 @@ export class CombatAudioEngine {
 
   private procBuffers = new Map<string, AudioBuffer[]>()
   private extraBuffers = new Map<string, AudioBuffer>()
-
-  private flightWindSrc: AudioBufferSourceNode | null = null
-  private flightWindGain: GainNode | null = null
-  private flightWindFilter: BiquadFilterNode | null = null
-  private flightWindLevel = 0
 
   private activeVoices = new Map<string, ActiveVoice[]>()
   private lastVariant = new Map<string, number>()
@@ -406,7 +389,7 @@ export class CombatAudioEngine {
     }
     const far = Math.min(1, Math.max(0, ((opts.distance ?? 2) - 2) / 9))
     const send = REVERB[slot]
-    const detail = slot === 'sfx_hit_crit_spark' || slot === 'sfx_env_tile_shift' || slot === 'sfx_qing_flying_sword_volley'
+    const detail = slot === 'sfx_hit_crit_spark' || slot === 'sfx_env_tile_shift'
     return this.scheduleVoice(slot, buf, finalRate, finalGain * (1 - .34 * far), spec.maxVoices,
       detail ? 'detail' : spec.bus, far > .55 && send === 1 ? 2 : send, 0,
       this.ctx.currentTime + (opts.delay ?? 0), opts.direction, far, opts.stroke)
@@ -553,41 +536,6 @@ export class CombatAudioEngine {
           // Ignore already stopped.
         }
       },
-    }
-  }
-
-  /** Continuous modulated wind loop for Qingxiao's Sword Flight & Sword Glide (zero per-frame allocations). */
-  setFlightWind(active: boolean, glideIntensity = 0) {
-    if (!this.live || !this.ctx || !this.loopBus || !this.warmed) return
-    const target = active ? Math.min(1, 0.34 + glideIntensity * 0.66) : 0
-    if (target <= 0.005 && this.flightWindLevel <= 0.005) return
-
-    if (!this.flightWindSrc && target > 0.005) {
-      const buf = this.procBuffers.get('sfx_qing_sword_flight_wind')?.[0]
-      if (!buf) return
-      const src = this.ctx.createBufferSource()
-      src.buffer = buf
-      src.loop = true
-      const flt = this.ctx.createBiquadFilter()
-      flt.type = 'bandpass'
-      flt.frequency.value = 640
-      flt.Q.value = 0.75
-      const g = this.ctx.createGain()
-      g.gain.value = 0
-      src.connect(flt).connect(g).connect(this.loopBus)
-      src.start()
-      this.flightWindSrc = src
-      this.flightWindFilter = flt
-      this.flightWindGain = g
-    }
-
-    if (this.flightWindGain && this.flightWindFilter && this.flightWindSrc) {
-      const t = this.ctx.currentTime
-      const specGain = COMBAT_AUDIO_SLOTS.sfx_qing_sword_flight_wind.gain
-      this.flightWindLevel = target
-      this.flightWindGain.gain.setTargetAtTime(target * specGain, t, active ? 0.08 : 0.14)
-      this.flightWindFilter.frequency.setTargetAtTime(520 + glideIntensity * 1450, t, 0.08)
-      this.flightWindSrc.playbackRate.setTargetAtTime(0.90 + glideIntensity * 0.38, t, 0.08)
     }
   }
 

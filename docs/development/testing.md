@@ -20,7 +20,7 @@ Each browser test runs in a test slot, first come first served:
 
 ```sh
 LOCK_NAME=<name> bash tools/test/queued.sh node tests/project.mjs work/<name>
-LOCK_EXCLUSIVE=1 LOCK_NAME=<name> bash tools/test/queued.sh env DIST=work/<name> node tests/team.mjs
+LOCK_EXCLUSIVE=1 LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio.mjs work/<name>
 ```
 
 - There are 6 slots (`PERF_SLOTS`, at most 8). Slots 0–2 are always open; slots 3 and up open only when the machine has `PERF_MIN_FREE_MB` (4000 MB) of free memory.
@@ -63,10 +63,9 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/vfx-job.mjs` | slot | The VFX job endpoint (`tools/vite-studio-vfx.ts`), no browser: refuses unknown tools, characters, moves and flags, `--out` outside `work/vfx-ref/`, a second job; `measure` returns 409 while the lock is held; `audit` and `compare --dry-run` run to the end |
 | `tests/no-game.mjs` | slot | No game left: the old switches open the Studio, no more `#controls` or old key panel, no background music request; `#mute` is in the top bar, muted, and clicking it changes the saved state; `?qa` loads no Studio code |
 | `tests/studio-boot.mjs` | slot | Startup: the page's static frame shows at 0.5 s, the five loading steps come in the right order, the frame disappears on ready; a model 404 or an uncaught error shows an error screen with the step, the message, and the **Tải lại** (Reload) and **Chép chi tiết** (Copy details) buttons |
-| `tests/team.mjs` | exclusive | The Qingxiao model (20–35 thousand triangles, no quaternion flips), music and sound loading, frame time. Reads `tools/blender/out/qingxiao-anim.glb` (outside Git). Without the file, run `tools/studio/team-noraw.mjs`; see [coordination](studio-agents.md) |
 | `tests/studio.mjs` | exclusive | Every item, every VFX, the timeline, notes (temporary folder), keys, camera framing; about 5 minutes |
-| `tests/studio-lab.mjs` | exclusive | The Lab drawer: per-move cost, rig, motion lab, hit-stop, shader lab, replay, reference video and measuring rule; the `load` part (loads Suhsin in the page, no new shader links) and `dispose` (five rounds of switching items, renderer resources return to their initial level). Figures in `<build>/studio-lab.json` |
-| `tests/practice.mjs` | slot | **Phòng tập** (Practice room): fight keys work only while holding control, R replays the selected clip, Esc gives back the clip and the sword tip; dodge, counter, block; 0 model bytes and 0 shaders on entry; chunk under 8 KB, loaded only on entry. Writes `<build>/practice.json`. Set `AAA_HOI_YEN_VRM` to exercise Tạ Hồi Yến in an isolated store, including the three hits, dash travel, misses, cancellation, recovery, return to a paused clip and switching back to Qingxiao. |
+| `tests/studio-lab.mjs` | exclusive | The Lab drawer: per-move cost, rig, motion lab, hit-stop, shader lab, replay, reference video and measuring rule; the `load` part (a page loads only its item set; the fight loads behind the cover from a HIYUKI page). Its in-page load and `dispose` rounds ran on Suhsin's slot and Qingxiao's moves; both left on 2026-12-21, so those rounds need a new subject. The construct's strikes do not replay pixel for pixel, so their replay comparisons are recorded, not judged. Figures in `<build>/studio-lab.json` |
+| `tests/practice.mjs` | slot | **Phòng tập** (Practice room): fight keys work only while holding control, R replays the selected clip, Esc gives back the clip and the sword tip; inside it the stand-in fighter (since 2026-12-21) walks, runs, brings out the Echo on Q and refuses every other move key with a notice; 0 model bytes and 0 shaders on entry; chunk under 8 KB, loaded only on entry. Writes `<build>/practice.json`. Set `AAA_HOI_YEN_VRM` to exercise Tạ Hồi Yến in an isolated store, including the three hits, dash travel, misses, cancellation, recovery, return to a paused clip and handing the controls back to the stand-in on another item. |
 | `tools/studio/load-budget.mjs` | slot | Loaded bytes by type and the file list each page loads up to ready (studio-demo with no item selected, with `?item=qing` and `?item=suhsin`), cold cache, against the `load` block in `tools/studio/budgets.json`. A new file, a forbidden file or bytes over budget fail. `--write` updates the budget, `--timed` measures seconds (outside the gate) |
 | `tests/studio-ui.mjs` `baseline` | slot | The interface as numbers: region boxes at four window sizes, a11y figures, mutation and layout counts per second while playing three moves. Writes `<build>/studio-ui.json` |
 | `tests/studio-ui.mjs` `keys` | slot | `__studio` members against `tests/contracts/studio-api.json`, version 3.0.0; every button has `data-cmd`; M and C from three focus positions, the Tab cycle, Space |
@@ -92,7 +91,6 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-workshops.mjs` `inspect` | slot | Per-clip fps, single-frame step, foot locks, quick attach of rig-compatible clips and refusal of clips with missing bones |
 | `tests/studio-workshops.mjs` `skill` | slot | Move layers, holding `uProgress`, seed, speed curve, saving and opening a preset file |
 | `tests/studio-workshops.mjs` `qa` | exclusive | Hit-stop and shake, Perf HUD, estimated GPU memory, the P key, step capture, QA bundle; `/__studio/qa` refuses unknown sources |
-| `tools/studio/warm-audit.mjs` | slot | Opens Qingxiao without loading a fight; enters **Phòng tập** and plays every move of Qingxiao and Suhsin from rest: no move links a shader mid-fight |
 | `tests/studio-sweep.mjs` `strict` | slot | The blocking sweep: every `__studio.ui.list()` target, floating layer, item, Ctrl+K command and option, startup of `/` and `?item=hiyuki`, the dev server. Fails on a page error, a console error, HTTP 400 or above, a command hanging over 25 s, a dialog, a file download or old-game text. Findings go in the [audit](../research/studio-audit.md) |
 
 The `<build>/*.json` results and images sit next to the build and are not committed.
@@ -113,7 +111,6 @@ Run them by hand when you touch the related part, in the queue as above.
 | `tests/vfx-rooms-frozen.mjs` | One library room against the old lab at tag `vfx-library-frozen` |
 | `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | The clip scheduler and the PCM mixer, no audio device needed |
 | `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-contacts.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | HIYUKI's moveset, contacts and acting |
-| `tests/xiao-acting.mjs`, `tests/xiao-swordplay.mjs`, `tests/xiao-ultimate.mjs` | Xiao's acting, swordplay and ultimate |
 
 ## Reading frame times
 
@@ -141,12 +138,11 @@ Run them by hand when you touch the related part, in the queue as above.
 | Switch | Effect |
 |---|---|
 | `?project=studio-demo` | Opens the Studio with that project. Another project id reports not found on the project page |
-| `?item=qing` | Opens at that item (`qing`, `suhsin`, `hiyuki`, `w:jian`, ...) and loads only the set the item needs (`projects/studio-demo/content/items.ts`). Tests wait for `await __studio.ready`; `__studio.choose(id)` loads an item outside the set right in the page, without navigating |
+| `?item=hiyuki` | Opens at that item (`hiyuki`, `ta-hoi-yen`, `tacet`, `w:xuyen-vu`, ...) and loads only the set the item needs (`projects/studio-demo/content/items.ts`). Tests wait for `await __studio.ready`; `__studio.choose(id)` loads an item outside the set right in the page, without navigating |
 | `?ws=library` | Opens at that workspace (id, label or old name) |
 | `?practice` | Opens straight into **Phòng tập**; the fight holds the keyboard and mouse |
-| `?boss=fox` | Loads Suhsin with any item; with `?qa` the fight starts with Suhsin |
 | `?rate=0.2` | The fight runs slowly |
 | `?qa` | Frame-step hook for the VFX skill's capture scripts: bare fight, free keys, old panels, no Studio code |
-| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA`, on the Studio (with `?practice` to use keys) or with `?qa` |
+| `?teamQA` | Tạ Hồi Yến's fight in the **Phòng tập** as JSON on `canvas.dataset.team` (clip, time, damage, total, life, hp); Qingxiao's `window.__qingQA` went with her on 2026-12-21 |
 
 The old switches story=0, story=1, intro, studio, kit=classic no longer have any effect; the page opens as if they were absent, so old scripts still run.

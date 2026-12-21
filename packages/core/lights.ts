@@ -19,6 +19,9 @@ export interface LightRig {
   light(name: string): T.Light | undefined;
   /** Each light's intensity now. */
   levels(): Record<string, number>;
+  /** The lights shown in the scene now that are not the rig's: an item's own, added after the warm-up and leaving with it
+   *  (HIYUKI's katana light). The lit programs of a stage without that item have one light fewer of its type. */
+  strays(): T.Light[];
 }
 
 export function lightRig(scene: T.Scene): LightRig {
@@ -78,5 +81,13 @@ export function lightRig(scene: T.Scene): LightRig {
     },
     light: (name) => all.get(name),
     levels: () => Object.fromEntries([...all].map(([n, l]) => [n, +l.intensity.toFixed(3)])),
+    strays() {
+      const own = new Set(all.values()),
+        out: T.Light[] = [];
+      scene.traverseVisible((o) => {
+        if ((o as T.Light).isLight && !own.has(o as T.Light)) out.push(o as T.Light);
+      });
+      return out;
+    },
   };
 }

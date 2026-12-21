@@ -12,8 +12,8 @@
 // no fight control in any workspace, the Phòng tập included (no #test, #reset, #theme, #bossPick, #foxDebug, arena row,
 // opponent chip or way into the fight, and none of the words Cho boss đánh, Đặt lại trận đấu, Bảng màu, Phòng tập);
 // those are in the Phòng tập's browser, and only there. Studio v2 G9b: none of these pages names an item, so each loads the
-// whole set (`__studio.ready` gives fox true; on ?qa, Qingxiao plays one of her clips and Suhsin is there). Since R0
-// (2026-12-20) there are no cutscene items and no second hero.
+// whole set (`__studio.ready` gives { fight: true }, the only slot since Suhsin left on 2026-12-21; on ?qa the stand-in
+// fighter stands idle). Since R0 (2026-12-20) there are no cutscene items and no second hero.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -99,7 +99,7 @@ try {
   for (const url of ['/', '/studio', '/?kit=classic', '/?studio', '/?intro', '/?story=1', '/?story=0']) {
     const page = await open(url)
     const ready = await studioUp(page)
-    assert.deepEqual(ready.set, { fox: true, fight: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
+    assert.deepEqual(ready.set, { fight: true }, url + ' without ?item loads part of the set: ' + JSON.stringify(ready))
     const scenes = new Set()
     for (let t = 0; t < 3000; t += 250) {
       scenes.add(await page.evaluate(() => document.querySelector('canvas').dataset.scene || ''))
@@ -175,12 +175,12 @@ try {
       studio: !!(await page.$('#studio')),
       panel: await page.isVisible('#panel'),
       qa: await page.evaluate(() => typeof window.__qa?.tick === 'function'),
-      // Studio v2 G9b: ?qa without ?item still has the whole set: Qingxiao plays one of her clips, Suhsin is there.
+      // Studio v2 G9b: ?qa without ?item still has the fight: the stand-in fighter (it has no clips) stands idle.
       set: await page.evaluate(() => {
         const q = window.__qa
-        q.preview('combo1')
+        q.preview('idle')
         for (let i = 0; i < 6; i++) q.tick(1 / 60)
-        return { clip: q.frame().clip, fox: !!q.fox }
+        return { clip: q.frame().clip, party: !!q.party }
       }),
       gone: await gone(page),
       mute: await muteState(page),
@@ -188,7 +188,7 @@ try {
     report['/?qa'] = r
     assert(!r.chunks.length && !r.studio, '?qa loads the Studio: ' + JSON.stringify(r))
     assert(r.panel && r.qa, '?qa lost its panel or __qa: ' + JSON.stringify(r))
-    assert(r.set.fox && /^Stringblade_1$/.test(r.set.clip), '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
+    assert(r.set.party && r.set.clip === 'Idle', '?qa without ?item lacks part of the set: ' + JSON.stringify(r.set))
     assert.deepEqual(r.gone, [], '?qa keeps old shell parts: ' + r.gone)
     assert(r.mute.shown && r.mute.muted, '?qa #mute: ' + JSON.stringify(r.mute))
     await page.close()

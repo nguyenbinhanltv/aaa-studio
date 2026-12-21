@@ -15,10 +15,7 @@ __pycache__/
 *.pyc
 
 # Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
-/public/assets/qingxiao-frostblade/qingxiao-frostblade.glb
-/public/assets/qingxiao/qingxiao.glb
 /public/assets/hiyuki/HIYUKI.glb
-/public/assets/xueli/xueli.vrm
 
 # Studio settings on this machine (Charakuru kit and data folders)
 /studio.local.json

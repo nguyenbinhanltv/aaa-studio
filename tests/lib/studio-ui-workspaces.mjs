@@ -12,14 +12,14 @@
 //             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
-//             and changes the clip list; an item of another kind on stage (a weapon) shows under "Đang mở", also on a
-//             page opened on ?ws=animation&item=w:jian; a cutscene in it plays (none since R0: the count is recorded)
+//             and changes the clip list (Tạ Hồi Yến, whose private VRM this project does not have, empties it); an item of another kind on stage (a weapon) shows under "Đang mở", also on a
+//             page opened on ?ws=animation&item=w:xuyen-vu; a cutscene in it plays (none since R0: the count is recorded)
 //   split     (Studio v3 W6) Kỹ năng VFX and Thư viện VFX share no tab (other than those of every workspace, Ghi chú
 //             and Hiệu năng) and no button: in the browser (tree rows aside) and in each of their own inspector and dock
 //             tabs, buttons told apart by command and words. The rooms, the Twin Casts and the test sources are the
 //             library's; the move list is the Kỹ năng VFX's
-//   practice  (Studio v3 W7) the Phòng tập's browser is its practice controls, not the tree: the fighter (Qingxiao),
-//             the opponent chips (Hình nộm, Tacet đánh trả, and Suhsin while the page has her), "Điều khiển trực
+//   practice  (Studio v3 W7) the Phòng tập's browser is its practice controls, not the tree: the fighter (the stand-in,
+//             "Đấu thủ tạm", since 2026-12-21), the opponent chips (Hình nộm, Tacet đánh trả), "Điều khiển trực
 //             tiếp", Cho boss đánh and Đặt lại trận đấu, the "HUD trận đấu" switch and the arena row, every one a known
 //             command, none of them in the Cảnh layer; its Kiểm thử tab is the first; the switch takes #hud out of the
 //             page and puts it back
@@ -155,7 +155,6 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
         unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
         inScene: ['#test', '#reset', '[data-opponent]', '.st-backdrop', '[data-act="practice"]'].filter((q) => scene?.querySelector(q)),
         firstTab: document.querySelector('#studio [data-ui="inspector"] [role="tab"][aria-selected="true"]')?.textContent.trim(),
-        fox: window.__studio.loaded('suhsin'),
       }
     })
     await page.click('#studio [data-part="practice"] [data-act="hud"]'); await wait(150)
@@ -165,8 +164,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     report.practice = pp
     say('practice', JSON.stringify(pp))
     assert.deepEqual(pp.heads, ['Đấu sĩ', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
-    assert.equal(pp.fighter, 'Qingxiao', 'the fighter')
-    assert.deepEqual(pp.opponents, pp.fox ? ['dummy', 'tacet', 'fox'] : ['dummy', 'tacet'], 'the opponents')
+    assert.equal(pp.fighter, 'Đấu thủ tạm', 'the fighter')
+    assert.deepEqual(pp.opponents, ['dummy', 'tacet'], 'the opponents')
     for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'fight.test', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
     assert.deepEqual(pp.unknown, [], 'buttons without a known command')
     assert.deepEqual(pp.inScene, [], 'fight controls in the Cảnh layer')
@@ -212,19 +211,19 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const groups = Object.fromEntries(W.animation.picker)
     const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
     report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
-    assert(picks.includes('qing') && picks.length >= 4, 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
-    // This empty test project has no private VRM. With the model installed,
-    // studio-character.mjs checks the seven playable Xuyên Vũ clips.
-    const clipless = new Set(['ta-hoi-yen'])
-    await ev(() => window.__studio.choose('qing')); await wait(400)
+    assert(['hiyuki', 'ta-hoi-yen', 'tacet'].every((id) => picks.includes(id)), 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
+    // Tạ Hồi Yến has no clips here: this isolated project has no private VRM (the state part checks she stays empty).
+    const noClips = new Set(['ta-hoi-yen'])
+    // From HIYUKI, through every other one and back to her.
+    await ev(() => window.__studio.choose('hiyuki')); await wait(400)
     let before = (await clips()).join()
-    for (const id of [...picks.filter((x) => x !== 'qing'), 'qing']) {
+    for (const id of [...picks.filter((x) => x !== 'hiyuki'), 'hiyuki']) {
       await page.selectOption('#studio .st-picker select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
-      const changed = await page.waitForFunction(([before, empty]) => {
+      const changed = await page.waitForFunction(([before, none]) => {
         const l = [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip)
-        return empty ? l.length === 0 : l.length > 0 && l.join() !== before
-      }, [before, clipless.has(id)], { timeout: 30000 }).then(() => true, () => false)
+        return (none ? l.length === 0 : l.length > 0) && l.join() !== before
+      }, [before, noClips.has(id)], { timeout: 30000 }).then(() => true, () => false)
       await wait(300)
       const list = await clips(), value = await ev(() => document.querySelector('#studio .st-picker select').value)
       report.picker.picks[id] = { clips: list.length, first: list.slice(0, 3), changed, value }
@@ -243,12 +242,12 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     }
     say('picker', 'cutscenes', report.picker.cutscenes)
     // An item of another kind on stage shows under "Đang mở", and the picker takes the stage back from it.
-    await ev(() => window.__studio.choose('w:jian')); await wait(600)
+    await ev(() => window.__studio.choose('w:xuyen-vu')); await wait(600)
     const outside = await ev(() => { const s = document.querySelector('#studio .st-picker select'); return { value: s.value, group: s.selectedOptions[0]?.parentElement?.label } })
     report.picker.outside = outside
-    assert.deepEqual(outside, { value: 'w:jian', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
-    await page.selectOption('#studio .st-picker select', 'qing')
-    await page.waitForFunction(() => window.__studio.state().item === 'qing', null, { timeout: 30000 }); await wait(300)
+    assert.deepEqual(outside, { value: 'w:xuyen-vu', group: 'Đang mở' }, 'a weapon on stage is not named by the picker: ' + JSON.stringify(outside))
+    await page.selectOption('#studio .st-picker select', 'hiyuki')
+    await page.waitForFunction(() => window.__studio.state().item === 'hiyuki', null, { timeout: 30000 }); await wait(300)
     assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
@@ -298,7 +297,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   await ev(() => window.__studio.ui.show('ws:sfx')); await wait(400)
   const sfxLink = await ev(() => window.__studio.link())
   report.links = {}
-  for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=qing', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:jian', 'animation', 'w:jian']]) {
+  for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=hiyuki', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:xuyen-vu', 'animation', 'w:xuyen-vu']]) {
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push('link page: ' + e.message))
     await p2.goto(demoURL(url))

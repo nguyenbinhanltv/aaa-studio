@@ -5,8 +5,7 @@
 // Re-run it after a Blender pipeline re-exports one of these files: it only touches files that
 // still have no WebP. Originals are kept once, in work/kit/backup-cleanup-2/ (first run wins).
 // Geometry is never touched: shaders read raw metre positions and custom attributes
-// (weaponkit.ts, qingswarm.ts),
-// and meshopt's position quantization or gltfpack would silently break them.
+// (weaponkit.ts), and meshopt's position quantization or gltfpack would silently break them.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -19,12 +18,8 @@ const backup = path.join(root, 'work/kit/backup-cleanup-2')
 const tmp = path.join(root, 'work/cleanup/tmp')
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 
-// GLBs: WebP for colour textures only (normal and data maps stay as they are).
-const GLBS = [
-  // cleanup loop r5: the fox's two bodies each carry the same 1.2 MB JPEG base colour
-  'boss_fox/boss_fox.glb',
-  'boss_fox/boss_fox_colossal.glb',
-]
+// GLBs: WebP for colour textures only (normal and data maps stay as they are). None at present.
+const GLBS = []
 // Flipbooks: the PNG sources live in assets/raw (tools/bake_flipbooks.py writes them there, outside the build);
 // the lossless WebP goes to public/assets, which is what impact.ts loads.
 const IMAGES = [
@@ -58,7 +53,7 @@ if (mode === '--remove') {
   process.exit(0) // the flipbook WebP files stay: the game has no other copy
 }
 
-// Optional: only these targets, e.g. `node tools/optimize-assets.mjs weapons/qingxiao_jian.glb vfx/`
+// Optional: only these targets, e.g. `node tools/optimize-assets.mjs vfx/ env/`
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const picked = (rel) => !only.length || only.some((o) => rel.startsWith(o))
 let before = 0, after = 0

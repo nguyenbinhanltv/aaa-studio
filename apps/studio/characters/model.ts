@@ -3,8 +3,8 @@
 // hold (by slot, with their size and an estimate of what they take on the GPU), and its LOD levels (three's T.LOD; a
 // model with none draws one level at every distance). The Sổ nhân vật, Vật liệu and LOD tabs show it
 // (./panel.ts, ./materials.ts); __studio.characters.model() hands it to tests.
-// Only what is drawn counts: an object hidden by .visible, or a mesh on no layer (Qingxiao's old rig still runs that way,
-// projects/studio-demo/content/vfx/frostblade.ts), is left out, and so is what the caller's `skip` names (a stand's floor disc).
+// Only what is drawn counts: an object hidden by .visible, or a mesh on no layer (a rig that runs hidden to drive another
+// body), is left out, and so is what the caller's `skip` names (a stand's floor disc).
 import * as T from "three";
 
 export interface TextureRow {

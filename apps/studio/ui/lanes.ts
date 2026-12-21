@@ -6,7 +6,7 @@
 // Rule R2: the lanes and the table are drawn when the clip or its notes change; per frame only the playhead's one
 // CSS variable is written, only while the tab is on screen and the frame shown changed.
 // Studio v2 A3 adds two lanes that show only when they have marks: "Khóa chân", the planted stretches the inspector's
-// foot-lock markers measured (apps/studio/inspect.ts), and "Khóa khai báo", the plants a clip declares (Qingxiao's
+// foot-lock markers measured (apps/studio/inspect.ts), and "Khóa khai báo", the plants a clip declares (its
 // footLocks); each a span on the left foot's half of the lane (blue) or the right's (orange, dashed).
 import "../styles/dock.css";
 import { h } from "./dom";
@@ -150,7 +150,7 @@ export function timelineLanes(
       const at = n / f;
       ruler.append(h("span", { class: "ui-tick", style: `--at: ${at / c.dur}` }, h("b", null, measure(at, 2, "s")), h("small", null, "f" + n)));
     }
-    // The six lanes always show, empty or not; Nhịp only for a long move that has beats (Xiao's R), the two foot-lock
+    // The six lanes always show, empty or not; Nhịp only for a long move that has beats, the two foot-lock
     // lanes only when there are locks.
     LANES.forEach(([kind], k) => OPTIONAL.includes(kind) && (rows[k].hidden = !list.some((m) => m.kind === kind)));
     for (const m of list) {
