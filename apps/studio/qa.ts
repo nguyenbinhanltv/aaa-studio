@@ -403,6 +403,8 @@ export function studioQa(c: QaCtx) {
     state: c.snapshot,
     tuning: () => ({ stop: tuning.stop, shake: tuning.shake }),
     shots: () => shots.slice(),
+    /** A copy of the next drawn frame (the free request of Xưởng nhân vật sends it, round A7). */
+    frame: nextFrame,
     /** The drawing buffer's size now. */
     size: () => {
       const cv = c.canvas();

@@ -78,3 +78,31 @@ export const STAGE_WORDS: Record<Stage, string> = { preview: "Nháp", copied: "�
 export const RUNNING: readonly Stage[] = ["lock", "run"];
 export type Ended = "done" | "cancelled" | "dismissed";
 export const ENDED_WORDS: Record<Ended, string> = { done: "Xong", cancelled: "Đã hủy", dismissed: "Đã đóng" };
+
+/** Round A7: the work list each kind reports through, in the Studio's words, one line for each line of the kit's
+ *  (apps/api/avatar/requests/kinds, `progress --step i/n` points into it). The server sends the list in its store's
+ *  language (a project's store answers in English), so the screen shows these when the counts match. */
+export const WORK: Record<KindId, readonly string[]> = {
+  images: ["Đọc ảnh gốc và đặc điểm cần giữ", "Vẽ đầu bốn hướng", "Vẽ thân bốn hướng", "Vẽ ba mặt", "Ghi ảnh vào nhân vật"],
+  "image-fix": ["Đọc dấu và ghi chú", "Vẽ lại ảnh có dấu", "Ghi ảnh vào nhân vật"],
+  models: ["Gửi 8 ảnh lên Tripo", "Dựng mesh đầu", "Dựng mesh thân", "Nhận và ghi mesh"],
+  regenerate: ["Gửi 4 ảnh lên Tripo", "Dựng lại mesh", "Nhận và thay mesh"],
+  materials: ["Tách đầu và thân thành phần", "Phân loại phần", "Trải UV", "Vẽ ảnh mẫu texture", "Vẽ texture cho từng phần", "Ghép", "Chỉnh sơ tỉ lệ"],
+  rig: ["Đặt xương", "Chuyển trọng số", "Dựng phần đung đưa", "Kiểm chuyển động"],
+  expressions: ["Dựng biểu cảm", "Chỉnh mắt và miệng", "Kiểm chớp mắt và hướng nhìn", "Gắn vào thân và ghi VRM"],
+  "expressions-redo": ["Dựng biểu cảm", "Chỉnh mắt và miệng", "Kiểm chớp mắt và hướng nhìn", "Gắn vào thân và ghi VRM"],
+  free: ["Đọc việc cần làm và ảnh kèm", "Sửa trong bản Blend làm việc", "Làm lại VRM xem thử", "Chạy kiểm tra tự động"],
+};
+/** The work list to show: the Studio's words, or the server's when a kind's list is not the one known here. */
+export const workList = (r: { kind: KindId; steps: readonly string[] }) => (WORK[r.kind]?.length === r.steps.length ? WORK[r.kind] : r.steps);
+/** A request past its time limit (the server's `stale`): copied, locked or running with no sign from the agent. */
+export const STALE_WORDS = "Quá hạn, agent chưa báo";
+/** What a free request is about (the kit's SKILLS: color, shape, sway, face, other). */
+export const FREE_SKILLS = [
+  ["color", "Màu và hoa văn", "Màu tóc, màu áo, hoa văn"],
+  ["shape", "Sửa dáng nhỏ", "Lọn tóc, độ dài tay áo"],
+  ["sway", "Phần đung đưa", "Cách đung đưa, độ cứng"],
+  ["face", "Thêm hoặc sửa biểu cảm", "Biểu cảm mới, dáng mắt"],
+  ["other", "Việc khác", "Viết tự do điều cần làm"],
+] as const;
+export type FreeSkill = (typeof FREE_SKILLS)[number][0];

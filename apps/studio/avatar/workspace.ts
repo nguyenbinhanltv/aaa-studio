@@ -9,7 +9,8 @@
 //   dock       Tiến trình: the request in progress, the steps the agent reports, a log; Hiệu năng is the Studio's
 // Every action is an `avatar.*` command (palette row, key, data-cmd); edits on screen (Đặc điểm cần giữ, Thông tin VRM)
 // go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
-// workspace shows (every()); a running request is a task of ui/tasks.ts (its Dừng stops the agent's work).
+// workspace shows (every()); a running request is a task of ui/tasks.ts (its Dừng stops the agent's work). The request
+// itself (the dialog, copy, the notices, stop, the time limit, the free request) is ./requests.ts (round A7).
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
@@ -26,7 +27,8 @@ import { offer } from "../ui/palette";
 import { computed, effect, every, signal, text, type Read } from "../ui/store";
 import { startTask, type Task } from "../ui/tasks";
 import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
-import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, stepOf, STEPS, type KindId, type Place, type StepId } from "./steps";
+import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, STALE_WORDS, stepOf, STEPS, workList, type KindId, type Place, type StepId } from "./steps";
+import { requestFlow } from "./requests";
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 import { steps13, type AskGate } from "./steps/steps13";
@@ -73,7 +75,7 @@ const INFO_SELECT = [
 /** Where a character stands on the strip. */
 const placeOf = (c: Character): Place => (c.finished ? "finished" : c.step);
 /** The request state in a few words, for a row and the dock. */
-const jobWords = (c: Character) => (c.job ? STAGE_WORDS[c.job.stage] : "");
+const jobWords = (c: Character) => (c.job ? (c.job.stale ? STALE_WORDS : STAGE_WORDS[c.job.stage]) : "");
 /** Write the text only when it changed, so an idle workspace writes nothing to the page. */
 const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
@@ -91,6 +93,8 @@ export function avatarWorkshop(o: {
   toast(text: string): void;
   /** The top bar's name and line under it. */
   title(name: string, sub: string): void;
+  /** Round A7: the next drawn frame of the stage (the free request's picture). */
+  picture?(): Promise<HTMLCanvasElement>;
 }) {
   const api = o.api;
   const list = signal<Character[]>([]);
@@ -134,12 +138,13 @@ export function avatarWorkshop(o: {
       failure.set(null);
       list.set(items);
       // The log follows the request's stage and step.
-      const key = now ? `${now.id}|${now.stage}|${now.index}` : "";
+      const key = now ? `${now.id}|${now.stage}|${now.index}|${now.stale ? 1 : 0}` : "";
       if (key !== lastStage) {
         const before = request.peek();
         if (now && (!before || before.id !== now.id)) note(`Đã chép lời nhờ: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
         if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? `Lỗi: ${now.error?.message ?? ""}` : STAGE_WORDS[now.stage]);
-        if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(`Bước ${now.index + 1}/${now.steps.length}: ${now.steps[now.index]}${now.line ? " · " + now.line : ""}`);
+        if (now?.stale && !before?.stale) note(`${STALE_WORDS}: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
+        if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(`Bước ${now.index + 1}/${now.steps.length}: ${workList(now)[now.index]}${now.line ? " · " + now.line : ""}`);
         if (!now && before) {
           const c = items.find((x) => x.id === before.characterId);
           note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? `${ENDED_WORDS.done}: sang ${placeName(placeOf(c))}` : ENDED_WORDS.cancelled);
@@ -192,7 +197,8 @@ export function avatarWorkshop(o: {
       task?.end();
       taskFor = r!.id;
       const t = startTask(`Agent: ${kindOf(r!.kind).title}`, Math.max(1, r!.steps.length));
-      t.signal.addEventListener("abort", () => void stop(r!.id));
+      // The task's Dừng is the Studio's: it stops at once (avatar.stop asks first).
+      t.signal.addEventListener("abort", () => void flow.stop(true, r!.id));
       task = t;
     }
     if (on && task) task.step(Math.max(0, r!.index + 1) - task.done.peek());
@@ -209,7 +215,11 @@ export function avatarWorkshop(o: {
   const why = () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : !chosen() ? "chưa chọn nhân vật" : locked() ? "agent đang làm nhân vật này" : undefined);
 
   async function create() {
-    const c = await attempt("Không tạo được nhân vật", () => api.createCharacter());
+    // The Studio names it (the project's store would name it in its own language, English).
+    const used = new Set(list.peek().map((c) => c.name));
+    let n = 1;
+    while (used.has(`Nhân vật mới ${n}`)) n++;
+    const c = await attempt("Không tạo được nhân vật", () => api.createCharacter(`Nhân vật mới ${n}`));
     if (!c) return;
     note(`Đã tạo ${c.name}`);
     await refresh();
@@ -283,7 +293,7 @@ export function avatarWorkshop(o: {
   };
 
   // A request: its draft first (the text with its id, nothing kept), then the user copies it and it becomes the
-  // request (stage copied); the agent's begin locks the character. The full dialog (edit, attach, settings) is A7.
+  // request (stage copied); the agent's begin locks the character. The dialog is ./requests.ts (round A7).
   async function askAgent(args?: unknown) {
     const c = chosen();
     if (!c || running.peek()) return;
@@ -294,31 +304,7 @@ export function avatarWorkshop(o: {
     await early.ready();
     const gate = askGate[kind]?.();
     if (gate?.why) return void o.toast(`Chưa nhờ được: ${gate.why}.`);
-    const input = a.input ?? (await inputFor(kind));
-    const draft = await attempt("Không soạn được lời nhờ", () => api.previewRequest(c.id, kind, input));
-    if (!draft) return;
-    const body = textarea({ value: draft.text, rows: 10, readOnly: true, class: "av-request-text" });
-    const f = field({ label: "Lời nhờ gửi agent", control: body, hint: "Chép rồi dán vào Claude Code hoặc Codex. Agent báo tiến độ về Xưởng." });
-    const copy = async () => {
-      d.close();
-      try {
-        await navigator.clipboard.writeText(draft.text);
-      } catch {
-        // The clipboard may be refused (a headless page): the text is still in the box and in the request.
-      }
-      const made = await attempt("Không gửi được lời nhờ", () => api.requestJob(c.id, kind, { id: draft.request.id, text: draft.text, input }));
-      if (made) o.toast("Đã chép lời nhờ. Dán vào agent để bắt đầu.");
-      await refresh();
-    };
-    const d = dialog({
-      title: `Nhờ agent: ${kindOf(kind).title}`,
-      description: kindOf(kind).makes,
-      className: "av-request",
-      body: f.root,
-      footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, "Chép lời nhờ")],
-    });
-    d.open();
-    return draft.request.id;
+    return flow.ask(c.id, kind, a.input ?? (await inputFor(kind)));
   }
   /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
   const askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {};
@@ -328,16 +314,11 @@ export function avatarWorkshop(o: {
   /** The steps with tools of their own: their frame has no placeholder line. */
   const withTools = new Set<Place>();
 
-  async function stop(id?: string) {
-    const r = request.peek();
-    if (!r || (id && r.id !== id)) return false;
-    const failed = r.stage === "failed";
-    const done = await attempt(failed ? "Không đóng được lỗi" : "Không dừng được", () => (failed ? api.dismissFailure(r.id) : api.cancelJob(r.id)));
-    if (done === undefined) return false;
-    o.toast(failed ? "Đã đóng lỗi của agent." : RUNNING.includes(r.stage) ? "Đã dừng. Nhân vật trở về như trước khi agent bắt đầu." : "Đã rút lời nhờ.");
-    await refresh();
-    return true;
-  }
+  // Round A7: the request's dialog, notices, stop, take back, close past the time limit and the free request.
+  const flow = requestFlow({ api, shown: o.shown, request, chosen, place, nameOf, toast: o.toast, note, refresh, ask: (t, d, yes) => confirmDialog(t, d, yes), picture: o.picture });
+  askInput.free = () => flow.freeInput();
+  askGate.free = () => ({ why: flow.freeWhy() });
+
   async function remake(args?: unknown) {
     const c = chosen(),
       from = view.peek();
@@ -482,15 +463,6 @@ export function avatarWorkshop(o: {
       run: (args) => askAgent(args),
     },
     {
-      id: "avatar.stop",
-      title: "Dừng việc của agent hoặc đóng lỗi",
-      group: GROUP,
-      keys: ["Shift+X"],
-      enabled: live(() => !!request()),
-      why: () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : "không có việc nào đang nhờ agent"),
-      run: () => stop(),
-    },
-    {
       id: "avatar.remake",
       title: "Làm lại từ bước đang xem",
       group: GROUP,
@@ -620,6 +592,10 @@ export function avatarWorkshop(o: {
       v = view(),
       lock = locked();
     lockNote.hidden = !lock;
+    // While locked every step button is off: the strip itself takes the focus so a keyboard can still scroll it
+    // (axe scrollable-region-focusable; the lock note narrows it).
+    if (lock) strip.tabIndex = 0;
+    else strip.removeAttribute("tabindex");
     for (const [p, b] of stepButtons) {
       const at = now ? placeIndex(p) : -1;
       const passed = !!now && at < placeIndex(now),
@@ -665,16 +641,13 @@ export function avatarWorkshop(o: {
   const redoBox = textarea({ rows: 3, maxLength: 4000 });
   const redoField = field({ label: "Cần sửa gì ở biểu cảm", control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
-  const freeBox = textarea({ rows: 3, maxLength: 4000 });
-  const freeField = field({ label: "Việc cần làm", control: freeBox });
-  askInput.free = () => ({ skill: "other", text: freeBox.value.trim(), attach: false });
   const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Nhờ agent" });
   const flowButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Chuyển bước" });
   const remakeButton = button({ variant: "outline", cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
-  const stopButton = button({ variant: "outline", cmd: "avatar.stop", attrs: { title: "Dừng việc của agent (Shift+X)" } }, "Dừng việc của agent");
+  const stepNotice = flow.notice(true);
   const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
   o.panes.step.replaceChildren(
-    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, redoField.root, freeField.root, agentButtons, flowButtons, remakeButton, stopButton),
+    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, redoField.root, flow.freePanel, stepNotice, agentButtons, flowButtons, remakeButton),
   );
   // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
   const early = steps13({ api, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
@@ -701,7 +674,7 @@ export function avatarWorkshop(o: {
     featuresField.root.hidden = !c || v !== "source" || !early.hasSource();
     featuresBox.disabled = lock || !here;
     redoField.root.hidden = !here || now !== "expressions";
-    freeField.root.hidden = !here || now !== "finished";
+    flow.freePanel.hidden = !here || now !== "finished";
     keyed(agentButtons, here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [], (k) => k, (k) => button({ variant: "bare", cmd: "avatar.ask", args: k, attrs: { class: "st-primary", data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const k = b.dataset.ask as KindId,
@@ -717,7 +690,6 @@ export function avatarWorkshop(o: {
     for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = lock;
     remakeButton.hidden = !c || v === now || v === "finished";
     remakeButton.disabled = lock;
-    stopButton.hidden = !(request() && request()!.characterId === c?.id);
     agentButtons.hidden = !agentButtons.childElementCount;
     flowButtons.hidden = !flowButtons.childElementCount;
   });
@@ -756,10 +728,9 @@ export function avatarWorkshop(o: {
   const reqBar = progress("Tiến độ của agent", 100);
   const reqSteps = h("ol", { class: "av-worklist" });
   const reqLine = h("p", { class: "av-muted av-line" });
-  const reqError = h("p", { class: "av-error", role: "alert", hidden: true });
-  const reqStop = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { title: "Dừng việc của agent hoặc đóng lỗi (Shift+X)" } }, "Dừng hoặc đóng");
+  const reqNotice = flow.notice(false);
   const none = h("p", { class: "av-muted" }, "Không có việc nào đang nhờ agent.");
-  const current = h("div", { class: "av-current", hidden: true }, h("div", { class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqError, reqStop);
+  const current = h("div", { class: "av-current", hidden: true }, h("div", { class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqNotice);
   const logList = h("ol", { class: "av-log", "aria-label": "Nhật ký" });
   o.panes.progress.replaceChildren(
     h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": "Việc đang nhờ agent" }, h("h3", { class: "av-pane-title" }, "Việc đang nhờ"), none, current), h("section", { class: "av-col", "aria-label": "Nhật ký" }, h("h3", { class: "av-pane-title" }, "Nhật ký"), logList)),
@@ -771,9 +742,10 @@ export function avatarWorkshop(o: {
     if (!r) return;
     const t = `${kindOf(r.kind).title} · ${nameOf(r.characterId)}`;
     if (reqTitle.textContent !== t) reqTitle.textContent = t;
-    if (reqStage.textContent !== STAGE_WORDS[r.stage]) reqStage.textContent = STAGE_WORDS[r.stage];
+    const stage = r.stale ? STALE_WORDS : STAGE_WORDS[r.stage];
+    if (reqStage.textContent !== stage) reqStage.textContent = stage;
     reqBar.set(Math.round(r.progress * 100));
-    keyed(reqSteps, r.steps.map((s, i) => ({ s, i })), (x) => String(x.i), (x) => h("li", { data: { i: x.i } }, h("span", { class: "av-mark", "aria-hidden": "true" }), h("span", null, x.s)), (li, x) => {
+    keyed(reqSteps, workList(r).map((s, i) => ({ s, i })), (x) => String(x.i), (x) => h("li", { data: { i: x.i } }, h("span", { class: "av-mark", "aria-hidden": "true" }), h("span", null, x.s)), (li, x) => {
       const state = x.i < r.index ? "done" : x.i === r.index ? "now" : "todo";
       if (li.dataset.state !== state) {
         li.dataset.state = state;
@@ -782,8 +754,6 @@ export function avatarWorkshop(o: {
       }
     });
     if (reqLine.textContent !== r.line) reqLine.textContent = r.line;
-    reqError.hidden = r.stage !== "failed";
-    put(reqError, r.stage === "failed" ? `Agent báo lỗi: ${r.error?.message ?? ""}` : "");
   });
   effect(() => keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text)));
   // Round A5: step 4 Tỉ lệ.
@@ -808,7 +778,7 @@ export function avatarWorkshop(o: {
       place: place.peek(),
       viewing: view.peek(),
       locked: locked.peek(),
-      request: request.peek() && { id: request.peek()!.id, kind: request.peek()!.kind, stage: request.peek()!.stage, characterId: request.peek()!.characterId, index: request.peek()!.index },
+      request: request.peek() && { id: request.peek()!.id, kind: request.peek()!.kind, stage: request.peek()!.stage, characterId: request.peek()!.characterId, index: request.peek()!.index, stale: !!request.peek()!.stale },
       log: log.peek().map((l) => l.text),
     }),
     /** The step on the shared stage: what it shows and what it holds on the GPU. */
@@ -821,5 +791,7 @@ export function avatarWorkshop(o: {
     early: { state: early.state, flush: early.flush },
     /** Steps 5-7 and Đã xong: the tools' values and the figure in numbers. */
     late,
+    /** Round A7: the free request's inputs (kind of change, words, picture). */
+    free: flow.freeState,
   };
 }

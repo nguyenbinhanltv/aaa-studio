@@ -91,13 +91,21 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 
 Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM version of the asset in SQLite. One shared VRM loading module (gathered from `xueli.ts` and the VRM part of `vrm/view.ts`) opens every VRM character of the project in Nhân vật and Hoạt ảnh. The item list also takes characters from the catalog, not only the hard-coded `ALL` list. To go back to an earlier version, pick that version.
 
-Done in round A8: the version in use is kept in SQLite (`avatar_current`, migration 006) and read with the versions on the project's routes ([Characters](../architecture/local.md#characters)); each finished character is the item `avatar:<id>` of Nhân vật and Hoạt ảnh, on the VRM stand of `apps/studio/xueli.ts`, with the workshop's walk as its clip; Sổ nhân vật's **Phiên bản** row picks a version. The items are read only when the workshop uses the project's routes (`?avatars=http`), not on the mock.
+Done in round A8: the version in use is kept in SQLite (`avatar_current`, migration 006) and read with the versions on the project's routes ([Characters](../architecture/local.md#characters)); each finished character is the item `avatar:<id>` of Nhân vật and Hoạt ảnh, on the VRM stand of `apps/studio/xueli.ts`, with the workshop's walk as its clip; Sổ nhân vật's **Phiên bản** row picks a version. The items are read only when the workshop uses the project's routes (the default since round A7), not on the mock (`?avatars=mock`).
 
 ### 3.5 The agent and paid services
 
 - **Copying the request:** keep the way the request text is copied to Claude Code or Codex. The CLI *pipelines/avatar/agent-session.mjs* reports progress and results back to the Studio.
 - **Starting from the Studio:** the Studio does not call Tripo or an image service. Every paid step is run by the agent, and the user approves each run. Handing work over directly through MCP belongs to P9 in the roadmap.
 - **Time-out:** add a time limit for abandoned requests (the kit has none), with buttons to take it back or close it.
+
+**Differences from the kit's request lifecycle (round A7, on purpose).** Everything else follows the kit (`tests/fixtures/avatar-workflow.json` `lifecycle`), its quirks included: `fail` does not restore the character, only `cancel` does; `complete` and `fail` are taken while `copied`; `image-fix` has no done-check; the `images` check does not verify the three views.
+
+- **Time limit.** 30 minutes with no sign from the agent (the copy, begin, a resumed begin, progress) makes a waiting request `stale` (`seenAt`, `staleAt`, `stale` on the request and the list's job). It stays locked until the user chooses **Rút lại** (cancel: the character goes back) or **Đóng việc** (the new `close` action: ended as `expired`, what the agent saved stays). A later report is told to stop (code `cancelled`, exit 2). A resumed begin counts as a sign of life.
+- **Closing the dialog keeps the request.** In the kit, closing the dialog while it waits takes the copied request back; here **Đóng** only closes the dialog, and **Rút lại** takes it back.
+- **A failed clipboard does not lose the request.** The kit refuses when the copy fails; here the request is made and its text is shown selected to copy by hand.
+- **Stop asks first only from the command.** The kit always asks; here Shift+X and the Bước pane's **Dừng việc** ask, while the task's **Dừng** in the bottom panel (already a deliberate stop button) stops at once.
+- **Words.** The work list shows in Vietnamese (mapped by position from the store's English list, the server's list when the lengths differ); errors read by their code, including the local API's `{code}` refusals, never as a bare HTTP status. The free request's rules are not shown apart: they are in the request text.
 
 ## 4. Rounds
 
@@ -112,7 +120,7 @@ Each round has its own branch and worktree, passes the gate, and opens a PR into
 | A4 · Steps 1–3 · **done 2026-12-21** | Nguồn, Ảnh (marking tools), Kiểm mesh (`apps/studio/avatar/steps/`, test `tests/studio-avatar-steps13.mjs`) | Flow tests run on sample data, with no outside service |
 | A5 · Step 4 · **done 2026-12-21** | Tỉ lệ: gizmo, ruler, three frames, three-view images, undo | The saved measurements and positions equal the kit's on the same data |
 | A6 · Steps 5–7 and Đã xong · **done 2026-12-21** | Rig, Biểu cảm, Chạy thử, VRM information, VRMA, export of VRM and `.charakit` | The exported VRM opens in the kit and in the Studio |
-| A7 · Agent requests | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit | Every state of the lifecycle is tested with a simulated agent |
+| A7 · Agent requests · **done 2026-12-22** | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit (`apps/studio/avatar/requests.ts`, tests `tests/avatar-requests.mjs` and `tests/studio-avatar-requests.mjs`; the workspace uses the project's routes by default, the mock behind `?avatars=mock`) | Every state of the lifecycle is tested with a simulated agent |
 | A8 · Into the project · **done 2026-12-22** | VRM versions in SQLite (migration `apps/api/006-avatar-current.sql`, the version in use), the shared VRM loading module (`apps/studio/characters/vrm.ts`), dynamic items in Nhân vật and Hoạt ảnh (`apps/studio/characters/project.ts`; tests `tests/avatar-versions.mjs`, `tests/studio-avatar-project.mjs`) | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
 | A9 · Removing the old version | Delete `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
 

@@ -46,7 +46,8 @@ const ORDER = [
 
 export async function workspaces({ open, browser, base, outDir, errors }) {
   const report = { workspaces: {} }
-  const page = await open(1366, 768)
+  // Xưởng nhân vật is checked on its mock's sample characters (?avatars=mock).
+  const page = await open(1366, 768, '?avatars=mock')
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
   const say = (...a) => console.log('  workspaces', ...a)

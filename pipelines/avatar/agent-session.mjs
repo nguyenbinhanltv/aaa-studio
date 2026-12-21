@@ -38,7 +38,8 @@ function down(origin){
  console.error(`The app is not running at ${origin}. Start the app, then run the same command again.`);
  process.exit(2);
 }
-function stopped(){
+function stopped(message){
+ if(message)console.error(message);   // the server's words (stopped by the user, or closed past its time limit)
  console.error('中断されました。ユーザーがアプリでこの依頼の作業を中断しました。ここで作業を止めてください。');
  console.error('Stopped. The user stopped this request in the app. Stop working on it now.');
  process.exit(2);
@@ -78,8 +79,9 @@ async function call(route,body){
  catch(e){if(network(e))down(url.origin);throw e;}
  const data=await response.json().catch(()=>null);
  if(!response.ok){
-  if(data?.error?.code==='cancelled')stopped();
-  console.error(data?.error?.message||`HTTP ${response.status}`);process.exit(1);
+  if(data?.error?.code==='cancelled')stopped(data.error.message);
+  // The local API's own refusals (no key, wrong key, another origin) answer {code, requestId} without a message.
+  console.error(data?.error?.message||(data?.code?`${data.code} (HTTP ${response.status})`:`HTTP ${response.status}`));process.exit(1);
  }
  return data;
 }

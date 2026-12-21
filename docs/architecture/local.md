@@ -174,6 +174,7 @@ Round A2 of the [character workshop plan](../planning/charakuru.md) puts each pr
 - **Index.** After every write that succeeds, and for every project when the local API starts, `syncIndex()` reads the store (characters and **request.json**) and `indexAvatars()` updates `assets` (head 0 until the character has catalog revisions) and `avatars`; a character gone from the store is marked `trashed`. **Hoàn tất**, and an agent's `complete` on a finished character, keep the finished VRM (the same bytes as `export.vrm`) as an object and a numbered row in `avatar_versions`. The index is derived: the folders are the source of truth.
 - **Versions** (round A8). The version just kept, or the one that already had the same bytes, becomes the character's version in use (`avatar_current`). Going back to an earlier version is picking it (`POST <base>/<id>/versions/<n>/pick`); the next finished change is numbered after the newest and is in use again. The versions stay when the character is deleted (`trashed`). The Nhân vật and Hoạt ảnh workspaces open the version in use of every character that has one (`apps/studio/characters/project.ts`). A request for the versions waits for the writes before it to reach the index, so a list read right after Hoàn tất has the new version.
 - **Request state across processes.** The request store re-reads **request.json** when it changed on disk, so Vite and the local API can serve a project one after the other.
+- **Time limit (round A7, not in the kit).** A request waiting on the agent (`copied`, `lock`, `run`) with no sign from it for `REQUEST_LIMIT_MS` (30 minutes; `apps/api/avatar/requests/store.mjs`) is stale: the request and the list's `job` carry `seenAt` (the copy, a begin, a resumed begin or a progress), `staleAt` and `stale`. Nothing ends by itself: the screen either cancels it (the character goes back as at begin) or closes it (`close`: ended as `expired`, what the agent saved stays, like a failure). A later report on a closed request gets the code `cancelled` ("Timed out…"), so `agent-session.mjs` stops with exit 2.
 
 Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are `{error: {code, message}}` with the engine's codes; the guards' refusals (403) use the same shape on Vite and the backend's `{code}` shape on the local API.
 
@@ -198,6 +199,7 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/requests/current` | — | the request or `null` |
 | PUT `<base>/requests/<rid>/attachment` | PNG, JPEG or WebP bytes | `{ok, name}` |
 | POST `<base>/requests/<rid>/cancel`, `.../dismiss` | `{}` | `null` |
+| POST `<base>/requests/<rid>/close` | `{}` | `null`; only a stale request (`bad_stage` before the time limit) |
 | POST `<base>/requests/<rid>/begin`, `.../progress`, `.../complete`, `.../fail` | the agent's side | as `agent-session.mjs` prints |
 | GET, POST `<base>/motions`, GET `<base>/motions/<mid>.vrma` | POST: VRMA bytes, the name as the `name` query | the motions, `{id, name, url}` |
 | GET, PATCH `<base>/settings`, POST `<base>/settings/open-folder` | PATCH: `{language?, theme?, agent?, imageMode?, onboardedVersion?}` | the settings with `dataDir` |
@@ -206,7 +208,7 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/<id>/versions/<n>.vrm` | — | that version's VRM from `objects/`, `ETag` its hash (304 when unchanged) |
 | POST `<base>/<id>/versions/<n>/pick` | `{}` | the character as in `<base>/versions`, with `current` = n; 404 for a version it does not have |
 
-Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite) and `tests/studio-guard.mjs` (the refusals).
+Old characters of the kit are copied in by `pipelines/avatar/import-legacy.mjs` ([operations](../operations/local.md#copying-the-kits-old-characters)). Tests: `tests/avatar-store.mjs` (two projects, the import, dev, preview and the local API, the index), `tests/avatar-versions.mjs` (the versions on the local API and in SQLite), `tests/avatar-requests.mjs` (every state of a request with a simulated agent, the time limit, the errors) and `tests/studio-guard.mjs` (the refusals).
 
 ## MCP
 

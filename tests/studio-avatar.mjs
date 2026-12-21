@@ -48,7 +48,7 @@ try {
       return c
     }
   })
-  await page.goto(demoURL(base + '?ws=animation'))
+  await page.goto(demoURL(base + '?ws=animation&avatars=mock'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
@@ -204,11 +204,11 @@ try {
   report.locked = lockedUi
   assert(s.locked && lockedUi.strip && !lockedUi.rename && lockedUi.row === 'lock', 'begin does not lock: ' + JSON.stringify({ s, lockedUi }))
   assert(lockedUi.tasks.some((t) => /Agent: Tách phần/.test(t)), 'no task for the agent: ' + lockedUi.tasks)
-  await agent('progress', rid, { step: 1, line: 'đang trải UV' })
+  await agent('progress', rid, { step: 2, line: 'đang trải UV' })
   await refresh()
   await v(() => window.__studio.ui.show('dock:Tiến trình'))
   const dock = await v(() => ({ now: document.querySelector('#studio .av-worklist li[data-state="now"]')?.textContent, line: document.querySelector('#studio .av-line')?.textContent, task: window.__studio.tasks.list()[0] }))
-  assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 2, 'progress in the dock: ' + JSON.stringify(dock))
+  assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 3, 'progress in the dock: ' + JSON.stringify(dock))
   await v(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
   await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
   await frames()
