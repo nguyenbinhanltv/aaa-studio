@@ -1,3 +1,5 @@
+import {activeProject} from "./project/storage"
+import type {Project} from "../../packages/project-api"
 // Studio v3 B1: the Studio's loading screen and error screen. index.html paints the Studio's frame (top bar, a neutral
 // rail, empty panels and the five steps in the viewport cell) before any script runs; this module drives it.
 //   const boot = bootScreen()  take the frame over: count the bytes the page fetches, catch start-up errors
@@ -141,7 +143,9 @@ export function bootScreen() {
     };
     const reload = h("button", { class: "bt-btn", type: "button", on: { click: () => location.reload() } }, "Tải lại");
     // HIYUKI is the lightest item; an item named in the address may be what broke.
-    const light = new URLSearchParams(location.search).get("item") !== "hiyuki";
+    const id = activeProject()
+    const fallback = (import.meta.env.STUDIO_PACKAGES as Project[]).find(p=>p.id===id)?.lightItem
+    const light = fallback && new URLSearchParams(location.search).get("item") !== fallback;
     card.append(
       h(
         "div",
@@ -149,7 +153,7 @@ export function bootScreen() {
         h("p", null, "Hỏng ở bước ", h("strong", null, name), "."),
         h("code", { class: "bt-msg" }, error.message || "Lỗi không rõ"),
         h("div", { class: "bt-actions" }, reload, copy),
-        light ? h("a", { href: "/?item=hiyuki&project=studio-demo" }, "Mở với mục nhẹ (?item=hiyuki)") : null,
+        light ? h("a", { href: "/?"+new URLSearchParams({item:fallback!,project:id}) }, "Mở với mục nhẹ (?item="+fallback+")") : null,
         h("a", { href: "/" }, "Quay về danh sách dự án"),
         more,
       ),

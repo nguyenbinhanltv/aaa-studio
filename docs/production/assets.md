@@ -18,7 +18,7 @@ Use Node 24 and run `node tools/studio/export-xuyen-vu.mjs <output-directory>` t
 
 | File | Clips | Triangles | What it is |
 |---|---:|---:|---|
-| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`apps/studio/avatar.ts`) |
+| `public/assets/hiyuki/HIYUKI.glb` | 5 | 82,766 | HIYUKI, the user's VRM avatar made with Charakuru: Studio only, loaded when selected (`projects/studio-demo/studio/avatar.ts`) |
 | `public/assets/hiyuki/katana.glb` | 0 | 22,883 | HIYUKI's katana, in the grip coordinate frame (origin where the right hand holds it, blade along -Z, sharp edge along +Y) |
 | `public/assets/hiyuki/saya.glb` | 0 | 16,939 | Scabbard, same coordinate frame: both hang on the attachment bone `katana_hip.L` |
 | `public/assets/dummy.glb` | 0 | 11,708 | Tacet Construct |

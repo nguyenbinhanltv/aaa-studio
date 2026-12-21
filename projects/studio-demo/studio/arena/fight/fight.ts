@@ -3,8 +3,8 @@
 // host here went with the cutscenes on 2026-12-20 (R0).
 import * as T from "three";
 import type { FightState } from "../../../../../packages/runtime/fightstate";
-import { SPARK, INK, type havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
-import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
+import { SPARK, INK, type havoc } from "../../../content/vfx/havoc";
+import type { StandIn } from "../../../content/practice/stand-in";
 import { theme } from "../../../../../packages/renderer/theme";
 
 const V = T.Vector3;

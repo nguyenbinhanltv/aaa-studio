@@ -5,5 +5,6 @@
   "catalog": "catalog/assets.json",
   "entry": "/projects/studio-demo/index.html",
   "legacy": true,
-  "integration": "studio/index.ts"
+  "integration": "studio/index.ts",
+  "lightItem": "hiyuki"
 }

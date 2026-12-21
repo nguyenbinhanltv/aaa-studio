@@ -8,20 +8,20 @@
 // so the same frame owns movement and hit-stop for either practice fighter: Tạ Hồi Yến when she is on stage, else, since
 // 2026-12-21, a stand-in with no moves until a new fighter is built (Qingxiao, the only one since R0, left the Studio demo).
 import * as T from "three";
-import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
+import type { actors } from "../../../content/practice/actors";
 import { cameraRig, fightView } from "../../../../../packages/core/camera-rig";
 import type { audioUi } from "../../../../../packages/core/audio-ui";
 import type { LightRig } from "../../../../../packages/core/lights";
 import { $, colors, notice } from "../../../../../packages/core/dom";
-import type { ItemSlot } from "../../../../../projects/studio-demo/content/items";
+import type { ItemSlot } from "../../../content/items";
 import { warmObject, warmUp } from "../../../../../packages/core/warm";
 import { type FightState, type Key, fightState } from "../../../../../packages/runtime/fightstate";
 import type { effects } from "../../../../../packages/vfx/fx";
-import type { havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
+import type { havoc } from "../../../content/vfx/havoc";
 import type { impactKit } from "../../../../../packages/vfx/impact";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { playSlot, unlock } from "../../../../../packages/audio/sound";
-import { standIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
+import { standIn } from "../../../content/practice/stand-in";
 import type { world } from "../../../../../packages/renderer/world";
 import { previews } from "./fight";
 import { In, Mv } from "./flags";
@@ -34,7 +34,7 @@ const V = T.Vector3,
 const clamp = T.MathUtils.clamp,
   smooth = T.MathUtils.smoothstep;
 
-/** What apps/studio/boot.ts loads before the frame: the page's switches, the picture, the cast, the arena and the effects. */
+/** What projects/studio-demo/studio/scene.ts loads before the frame: the page's switches, the picture, the cast, the arena and the effects. */
 export interface Stage {
   /** Every page but ?qa: the Studio mounts after the warm-up. */
   studioPage: boolean;
@@ -55,7 +55,7 @@ export interface Stage {
 }
 
 type Lights = Awaited<ReturnType<typeof warmUp>>;
-/** The frame as apps/studio/boot.ts drives it. */
+/** The frame as projects/studio-demo/studio/scene.ts drives it. */
 export interface StageFrame {
   /** Show every clip, effect pool, HUD layer and arena mesh once under the loading screen; the Studio's fixed lights. */
   warm(): Promise<Lights>;
@@ -151,10 +151,10 @@ export function stageFrame(st: Stage): StageFrame {
         0;
     S.parry = In.held = false;
     // The mannequin steps out of sight while Tạ Hồi Yến stands in the hero group (studio-host fighter()).
-    party.show(!studioCtl.yen);
-    if (studioCtl.yen) {
-      studioCtl.yen.reset();
-      if (studioCtl.dummy) target.set(0, 0, pos.z - studioCtl.yen.dummyGap);
+    party.show(!studioCtl.activeFighter);
+    if (studioCtl.activeFighter) {
+      studioCtl.activeFighter.reset();
+      if (studioCtl.dummy) target.set(0, 0, pos.z - studioCtl.activeFighter.dummyGap);
     }
     phantom.visible = false;
     for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
@@ -233,7 +233,7 @@ export function stageFrame(st: Stage): StageFrame {
   // calls it in play; the test hooks (?qa) step it themselves.
   function tick(raw: number) {
     const fight = fightNow();
-    const yen = studioCtl.yen;
+    const activeFighter = studioCtl.activeFighter;
     const real = clamp(raw, 0, 1 / 24);
     // Studio v2 A5: with hit-stop off (studioCtl.stop), whatever a hit asked for ends before this frame moves.
     S.stop = studioCtl.stop ? Math.max(0, S.stop - real) : 0;
@@ -285,7 +285,7 @@ export function stageFrame(st: Stage): StageFrame {
       .multiplyScalar(+In.keys.has("KeyW") - +In.keys.has("KeyS"))
       .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
-    if (In.held && !yen) {
+    if (In.held && !activeFighter) {
       In.hold += real;
       // Holding the button is F too, once the fighter's gauges are full (the stand-in's never are).
       if (In.hold >= 0.32 && party.ready()) {
@@ -295,16 +295,16 @@ export function stageFrame(st: Stage): StageFrame {
     }
     fight?.defend(wdt);
     const sprinting = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
-    if (yen) {
-      yen.tick(dt, move, In.held, S, (power, shred, heavy, stop, point) => {
-        yen.tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
+    if (activeFighter) {
+      activeFighter.tick(dt, move, In.held, S, (power, shred, heavy, stop, point) => {
+        activeFighter.tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
         fight?.hit(power, shred, "", heavy, 0, stop, false, point);
       }, cue => {
         if (cue === "dash") playSlot("sfx_dodge_whoosh", 1.06, .84);
         else playSlot("sfx_dodge_whoosh", cue === "heavy" ? .98 : 1.28, .72, bladeSound());
       });
     } else party.tick(dt, real, move, false, sprinting);
-    Mv.speed = yen ? yen.speed : party.speed;
+    Mv.speed = activeFighter ? activeFighter.speed : party.speed;
     S.heading = hero.rotation.y;
     if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 1) pos.sub(target).setLength(1).add(target);
@@ -317,7 +317,7 @@ export function stageFrame(st: Stage): StageFrame {
       wdt,
     );
     party.visual(dt);
-    (yen?.tip ?? handTip).getWorldPosition(tipNow);
+    (activeFighter?.tip ?? handTip).getWorldPosition(tipNow);
     if (dt > 0) {
       bladeDir.subVectors(tipNow, tipPrev);
       const speed = bladeDir.length() / dt;
@@ -329,14 +329,14 @@ export function stageFrame(st: Stage): StageFrame {
     environment(wdt, 0, eye.distanceTo(focus));
     fx.update(dt,camera,false);
     vfx.update(dt);
-    kit.update(dt,yen?.base ?? handHilt,tipNow);
+    kit.update(dt,activeFighter?.base ?? handHilt,tipNow);
     vfx.distortion(camera, waves);
     if (!studioCtl.unseen) fight?.draw(real); // studio-9
     fight?.roster();
     // ?teamQA: Tạ Hồi Yến's fight as JSON on the canvas, for tests/practice.mjs (the stand-in has nothing to report).
-    if (teamQA && yen) {
-      const now = yen.now();
-      canvas.dataset.team = JSON.stringify({ fighter: "ta-hoi-yen", clip: now.name, time: now.t, damage: yen.damage, total: yen.total, hp: S.hp, stop: S.stop, life: S.life, cd: S.cd, rate: Mv.slowmo });
+    if (teamQA && activeFighter) {
+      const now = activeFighter.now();
+      canvas.dataset.team = JSON.stringify({ fighter: activeFighter.id, clip: now.name, time: now.t, damage: activeFighter.damage, total: activeFighter.total, hp: S.hp, stop: S.stop, life: S.life, cd: S.cd, rate: Mv.slowmo });
     }
     // Impact frames count toward the flash limit; with "Giảm chớp" they last one frame.
     if (S.flash > 0 && !Mv.flashFrame) {

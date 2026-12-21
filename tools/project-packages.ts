@@ -14,7 +14,7 @@ export function installedProjects(skip: boolean): Project[] {
     if (!meta.integration) return []
     if (meta.id !== id || meta.entry !== '/'+base+'/index.html' || meta.integration !== 'studio/index.ts' ||
         typeof meta.name !== 'string' || !existsSync(base+'/studio/index.ts')) throw Error('Invalid package '+id)
-    return [{id, name: meta.name, entry: meta.entry, legacy: meta.legacy === true}]
+    return [{id, name: meta.name, entry: meta.entry, legacy: meta.legacy === true, lightItem: meta.lightItem}]
   })
 }
 

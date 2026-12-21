@@ -1,4 +1,4 @@
-// Studio v2 G5: the Phòng tập (apps/studio/arenas/legacy-game-arena/fight/practice.ts) on /studio, headless and muted.
+// Studio v2 G5: the Phòng tập (apps/studio/arenas/practice.ts) on /studio, headless and muted.
 //   node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)      numbers go to <buildDir>/practice.json
 // Since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts): it walks (WASD),
 // runs (Shift) and takes hits, has no moves, and every attack or skill key but Q says "Chưa có đấu thủ: đấu thủ tạm không

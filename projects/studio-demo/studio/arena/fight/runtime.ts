@@ -7,17 +7,17 @@
 // (projects/studio-demo/content/practice/ta-hoi-yen.ts) when she is on stage, else, since 2026-12-21, a stand-in with no
 // moves (projects/studio-demo/content/practice/stand-in.ts), until a new fighter is built.
 import * as T from "three";
-import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
-import { combat } from "../../../../../projects/studio-demo/content/practice/combat";
+import type { actors } from "../../../content/practice/actors";
+import { combat } from "../../../content/practice/combat";
 import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import { type FightState, type Action, BUFFER } from "../../../../../packages/runtime/fightstate";
 import type { effects } from "../../../../../packages/vfx/fx";
-import type { havoc } from "../../../../../projects/studio-demo/content/vfx/havoc";
+import type { havoc } from "../../../content/vfx/havoc";
 import type { impactKit } from "../../../../../packages/vfx/impact";
-import { frequencyRing } from "../../../../../projects/studio-demo/content/practice/parry";
+import { frequencyRing } from "../../../content/practice/parry";
 import type { renderer } from "../../../../../packages/renderer/render";
-import { skills } from "../../../../../projects/studio-demo/content/practice/skills";
-import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
+import { skills } from "../../../content/practice/skills";
+import type { StandIn } from "../../../content/practice/stand-in";
 import { exposeQa } from "../qa";
 import { hud, hudChrome } from "../hud/hud";
 import { aimHelpers } from "./fight";
@@ -102,12 +102,12 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   const { screen, spray } = aimHelpers({ camera, vfx, a, bladeDir, facing, impact });
   const push = { x: 0, y: 0 };
   // hit, defend: projects/studio-demo/content/practice/combat.ts.
-  const hurt = () => c.studioCtl.yen ? c.studioCtl.yen.hurt() : party.hurt(false);
+  const hurt = () => c.studioCtl.activeFighter ? c.studioCtl.activeFighter.hurt() : party.hurt(false);
   const { hit, defend } = combat({ S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, hurt, nextAttack });
   // The fighter's inputs and the party's Echo: projects/studio-demo/content/practice/skills.ts.
   const { echo, attempt, summon } = skills({ S, fx, hero, pos, target, phantom, spectre, right, forward, a, b, tmp, vfx, kit, party, hit, jolt });
   function press(a: Action) {
-    if (c.studioCtl.yen) return c.studioCtl.yen.press(a);
+    if (c.studioCtl.activeFighter) return c.studioCtl.activeFighter.press(a);
     S.buffered = attempt(a) === "busy" ? a : null;
     In.bufferLeft = BUFFER;
   }
@@ -124,7 +124,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, party, warning, press, toggleTest, reset, yen: () => !!c.studioCtl.yen });
+  const input = fightInput({ canvas, S, rig, party, warning, press, toggleTest, reset, activeFighter: () => !!c.studioCtl.activeFighter });
   if (!studioPage) input.attach();
   return {
     telegraph,
@@ -155,7 +155,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
               : "",
       );
     },
-    roster: () => roster(c.studioCtl.yen),
+    roster: () => roster(c.studioCtl.activeFighter),
     chrome: () => chrome(),
     input,
     exposeQa() {

@@ -1,5 +1,5 @@
-import { h } from "../../../../../apps/studio/ui/dom";
-import { commands } from "../../../../../apps/studio/ui/commands";
+import { h } from "../../../../../packages/project-api/elements";
+import {studio} from "../../../studio/services";
 import { gate, kit } from "../../effects/hiyuki-combat/kit.mjs";
 import "./panel.css";
 
@@ -22,10 +22,10 @@ export function panel(refresh: (reset: boolean) => void, queue: (to: string) => 
     h("div", {}, h("label", {}, fx, "Vệt kiếm"), h("label", {}, inspect, "Điểm khớp")),
     h("div", {}, status, link), branches,
   );
-  link.onclick = () => void commands.run("clip.play", MANUAL);
+  link.onclick = () => void studio.commands.run("clip.play", MANUAL);
   mode.onchange = () => refresh(true);
   view.onchange = () => {
-    void commands.run("camera.shot", "full");
+    void studio.commands.run("camera.shot", "full");
     refresh(false);
   };
   fx.onchange = inspect.onchange = () => refresh(false);

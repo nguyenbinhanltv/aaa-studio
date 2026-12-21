@@ -6,8 +6,8 @@
 // page.ts's, found through `$` (packages/core/dom.ts) whether the HUD is in the page or not.
 import * as T from "three";
 import { $, note } from "../../../../../packages/core/dom";
-import type { YenFighter } from "../../../../../projects/studio-demo/content/practice/ta-hoi-yen";
-import { h } from "../../../ui/dom";
+import type { PracticeFighter } from "../../../../../packages/project-api/scene";
+import { h } from "../../../../../packages/project-api/elements";
 import { viewSize } from "../../../../../packages/core/view-size";
 import "./hud.css";
 
@@ -97,13 +97,13 @@ export function hud() {
   // Tạ Hồi Yến (projects/studio-demo/content/practice/ta-hoi-yen.ts) fights as herself: her name in the caption, and the
   // cut playing with what it dealt in the line above it.
   let swordMode = false;
-  function roster(yen: YenFighter | null) {
-    if (swordMode !== !!yen) {
-      swordMode = !!yen;
+  function roster(activeFighter: PracticeFighter | null) {
+    if (swordMode !== !!activeFighter) {
+      swordMode = !!activeFighter;
       $("hud").classList.toggle("xuyen-vu", swordMode);
-      $("fighter").textContent = yen ? "Tạ Hồi Yến" : FIGHTER;
+      $("fighter").textContent = activeFighter ? activeFighter.name : FIGHTER;
     }
-    const line = yen ? yen.label + (yen.damage ? "  ·  " + yen.damage : "") + (yen.total ? "  ·  Tổng " + yen.total : "") : "";
+    const line = activeFighter ? activeFighter.label + (activeFighter.damage ? "  ·  " + activeFighter.damage : "") + (activeFighter.total ? "  ·  Tổng " + activeFighter.total : "") : "";
     const cut = $("cut");
     if (cut.textContent !== line) cut.textContent = line;
   }

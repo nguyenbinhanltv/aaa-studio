@@ -121,7 +121,7 @@ Chrome 159.0.8154.59 (`work/x1-webgpu/run.mjs` also prints it through `browser.v
 - Slower startup: `compileAsync` takes about 4 to 15 times as long as WebGL on this scene, and there are more pipelines than WebGL programs (40 pipelines when warming into the frame target versus 16 programs), so warm-up and item switches take longer.
 - Two renderers forever (vendor effects): two warm-ups, two memory budgets, and the two-WebGL-context limit must be recalculated.
 - Bundle +240 872 B raw for the WebGPU build, or +579 780 B if both renderers ship.
-- The move touches `apps/studio/boot.ts` and `packages/renderer/render.ts`; the trial must not be turned into the move.
+- The move touches `projects/studio-demo/studio/scene.ts` and `packages/renderer/render.ts`; the trial must not be turned into the move.
 
 ## 6. Conditions for looking again
 

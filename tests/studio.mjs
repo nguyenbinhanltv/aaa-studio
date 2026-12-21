@@ -30,7 +30,7 @@ const FX = {
 // Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
 // window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
 const ITEMS = ['hiyuki', 'ta-hoi-yen', 'tacet', 'w:xuyen-vu']
-// HIYUKI's clips (apps/studio/avatar.ts, 60 fps): the timeline, its hit ticks and the notes are tried on one of her
+// HIYUKI's clips (projects/studio-demo/studio/avatar.ts, 60 fps): the timeline, its hit ticks and the notes are tried on one of her
 // combat clips, which lands three times.
 const CLIP = 'HYK_CHAIN_1'
 const SOURCES = ['fx', 'clip', 'spec']

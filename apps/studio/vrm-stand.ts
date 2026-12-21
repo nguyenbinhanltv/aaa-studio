@@ -1,36 +1,11 @@
-// A VRM character on a spot of its own in the Studio, on a floor disc away from the fighters, only one stand shown at a
-// time, loaded the first time it is chosen. Two kinds use it:
-// - Tạ Hồi Yến, the project's pinned model: her takes come from
-//   projects/studio-demo/content/characters/ta-hoi-yen-motion.ts and play on the Xuyên Vũ katana; the Phòng tập borrows
-//   this rig for her fighter (enterFight). `?equip=xuyen-vu` fits the katana to her right hand on this instance only.
-// - Since round A8 of docs/planning/charakuru.md, every character finished in Xưởng nhân vật
-//   (apps/studio/characters/project.ts), whose file can be swapped for another of its versions, playing VRMA rows.
-// The file and the motions open through the Studio's one VRM module (apps/studio/characters/vrm.ts). Time is kept here,
-// not by the mixer, so a row that chains several motion files plays them back to back from one clock.
 import * as T from "three";
-import { pinnedModel } from "./project/session";
-import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
-import { fitXuyenVu } from "../../projects/studio-demo/content/characters/ta-hoi-yen-fit";
-import type * as YenMotion from "../../projects/studio-demo/content/characters/ta-hoi-yen-motion";
-import type { YenFighter, yenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
+import type {PracticeFighter, VrmCharacter, VrmRow, RigMotion, MotionPlayer, FighterBuilder} from "../../packages/project-api/scene"
+export type {VrmCharacter, VrmRow} from "../../packages/project-api/scene"
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
 import type { Clip } from "./timeline";
 
 /** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
-export interface VrmRow {
-  name: string;
-  label: string;
-  loop: boolean;
-  files: string[];
-  /** Speed (m/s) of an in-place loop. */
-  speed?: number;
-  /** Seconds each file plays in a chain before the next takes over; the whole file when left out. */
-  cuts?: number[];
-  group?: string;
-  fps?: number;
-  marks?: Pick<Clip, "hits" | "swings" | "cancel" | "phases">;
-}
 type Row = VrmRow;
 const BLEND = 0.1;
 /** Loops travelled with "Tại chỗ" off jump back after this many cycles, at a seam of the loop. */
@@ -54,31 +29,8 @@ interface Entry extends Row {
   speed: number;
 }
 
-/** A VRM character on its own spot: where its file comes from and the clips it plays. */
-export interface VrmCharacter {
-  id: string;
-  name: string;
-  /** The file: its URL, or its bytes (a model pinned in the project's editor). */
-  source(): string | Promise<ArrayBuffer>;
-  /** Its clips, in the list's order. */
-  rows: readonly VrmRow[];
-  /** The URL of a motion file the rows name. */
-  motion(file: string): string;
-  /** Height and width (m) of the shot. */
-  size: { tall: number; wide: number };
-  /** The clip it plays once loaded; without one it stands in its rest pose with its springs settled. */
-  first?: string;
-}
-/** `?equip=xuyen-vu`: Tạ Hồi Yến stands in the Xuyên Vũ fitting pose, with the sword in her right hand, on a wider shot. */
-const fittingXuyenVu = () => new URLSearchParams(location.search).get("equip") === "xuyen-vu";
-/** Tạ Hồi Yến as a VRM character. */
-function known(): VrmCharacter {
-  // Her pinned model's bytes; her sword clips are code (ta-hoi-yen-motion), loaded with her.
-  return { id: TA_HOI_YEN.id, name: TA_HOI_YEN.name, source: () => pinnedModel(TA_HOI_YEN), rows: [], motion: (f) => f, size: { tall: 1.607, wide: fittingXuyenVu() ? 1.82 : 1.45 } };
-}
-
-export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | VrmCharacter) {
-  const character = "source" in who ? who : known();
+export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) {
+  const rig = character.rig
   const rows = character.rows;
   const at = new T.Vector3(0, 0, -70);
   const holder = new T.Group();
@@ -94,15 +46,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
   const body = new T.Group();
   holder.add(body);
 
-  const isYen = character.id === TA_HOI_YEN.id;
-  const fitting = isYen && fittingXuyenVu();
+
   const size = { ...character.size };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
-  let yen: typeof YenMotion | undefined;
-  let yenPlayer: ReturnType<typeof YenMotion.createYenMotion> | undefined;
-  let duel: YenFighter | null = null;
+  let program: RigMotion | undefined;
+  let player: MotionPlayer | undefined;
+  let duel: PracticeFighter | null = null;
   let fittingSword: T.Object3D | undefined;
   let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
   let gripPose: typeof standPose;
@@ -142,7 +93,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
     const my = ++token;
     const files = [...new Set(rows.flatMap((r) => r.files))];
     // Tạ Hồi Yến's sword clips load with her, never before.
-    const moves = isYen ? import("../../projects/studio-demo/content/characters/ta-hoi-yen-motion") : undefined;
+    const moves = rig?.motion();
     loading = Promise.all([
       Promise.resolve(source()).then((from) => loadVrm(from, { loader, trim: true, stage: true })),
       Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
@@ -190,12 +141,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
           // Static handoff: keep the approved bind pose and initialize springs on this stand. A fitting link only
           // affects this instance.
           holder.updateMatrixWorld(true);
-          if (fitting) fitXuyenVu(model);
+          rig?.fit(model);
           model.springBoneManager?.reset();
           model.update(0);
-          yen = motion;
-          for (const { name, label, loop, dur, ...marks } of motion?.yenTakes ?? []) {
-            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: "Xuyên Vũ", fps: 60, speed: 0, marks });
+          program = motion;
+          for (const { name, label, loop, dur, ...marks } of motion?.takes ?? []) {
+            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: rig!.group, fps: rig!.fps, speed: 0, marks });
           }
         }
         return true;
@@ -221,7 +172,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
     playing = "";
     clock = 0;
     // Tạ Hồi Yến's player and poses belong to the VRM given back.
-    yen = yenPlayer = standPose = gripPose = fittingSword = undefined;
+    program = player = standPose = gripPose = fittingSword = undefined;
     if (vrm) freeVrm(vrm);
     vrm = null;
     dimmed.clear();
@@ -242,12 +193,12 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
   function pose(dt: number) {
     const e = entries.get(playing);
     if (!e || !mixer || !vrm) return;
-    if (yen && yenPlayer) {
+    if (program && player) {
       const t = e.loop ? clock % e.dur : Math.min(clock, e.dur);
       const elapsed = e.loop ? clock % (e.dur * (CYCLES[e.name] ?? 1)) : t;
-      body.position.z = inPlace ? 0 : yen.yenTravel(e.name, elapsed);
+      body.position.z = inPlace ? 0 : program.travel(e.name, elapsed);
       at.z = holder.position.z + body.position.z;
-      yenPlayer.pose(playing, t);
+      player.pose(playing, t);
       return;
     }
     const span = e.speed && !inPlace ? e.dur * (CYCLES[e.name] ?? 1) : e.dur;
@@ -297,9 +248,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
   }
 
   function rest() {
-    if (!vrm || !yenPlayer || !standPose || !playing) return;
+    if (!vrm || !player || !standPose || !playing) return;
     playing = "";
-    yenPlayer.sword.removeFromParent();
+    player.sword.removeFromParent();
     if (fittingSword) vrm.humanoid.getRawBoneNode("rightHand")!.add(fittingSword);
     vrm.humanoid.setNormalizedPose(standPose);
     vrm.expressionManager?.resetValues();
@@ -315,22 +266,22 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
     const e = entries.get(name);
     if (!e || !mixer) return false;
     mixer.stopAllAction();
-    if (yen && vrm && !playing) {
+    if (program && vrm && !playing) {
       standPose = vrm.humanoid.getNormalizedPose();
-      fittingSword = vrm.scene.getObjectByName("XuyenVu")?.removeFromParent();
-      if (yenPlayer && gripPose) {
-        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(yenPlayer.sword);
+      fittingSword = vrm.scene.getObjectByName(rig!.attachment)?.removeFromParent();
+      if (player && gripPose) {
+        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(player.sword);
         vrm.humanoid.setNormalizedPose(gripPose);
       } else {
         vrm.humanoid.resetNormalizedPose();
-        yenPlayer = yen.createYenMotion(vrm);
+        player = program.create(vrm);
         gripPose = vrm.humanoid.getNormalizedPose();
       }
     }
     playing = name;
     clock = 0;
     const duration = e.dur * (CYCLES[name] ?? 1);
-    const travel = inPlace ? 0 : yen ? yen.yenTravel(name, duration) : e.speed * duration;
+    const travel = inPlace ? 0 : program ? program.travel(name, duration) : e.speed * duration;
     floor.scale.set(1, 1, 1);
     floor.position.z = 0;
     if (travel) {
@@ -339,9 +290,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
       floor.position.z = travel / 2;
     }
     size.wide = e.speed ? 1.6 : character.size.wide;
-    if (yen) size.wide = name === "idle" ? 1.95 : name === "run" ? 2.85 : 3.3;
+    if (program) size.wide = rig!.width(name);
     pose(0);
-    if (!yen) vrm?.springBoneManager?.reset();
+    if (!program) vrm?.springBoneManager?.reset();
     return true;
   }
 
@@ -373,10 +324,10 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
     rest,
     // Borrow the exact preview rig for the fight. The turntable and its
     // coordinate system stay behind. Only the fight advances the pose here.
-    enterFight(hero: T.Object3D, target: T.Vector3, build: typeof yenFighter) {
-      play("idle");
-      const motion = yenPlayer!;
-      for (const name of ["run", "dash", "combo"]) motion.pose(name, 0);
+    enterFight(hero: T.Object3D, target: T.Vector3, build: FighterBuilder) {
+      play(rig!.idle);
+      const motion = player!;
+      for (const name of rig!.warm) motion.pose(name, 0);
       body.position.setScalar(0);
       hero.add(body);
       holder.visible = false;
@@ -425,7 +376,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
       if (playing) {
         const time = clock;
         play(playing);
-        if (yen) {
+        if (program) {
           clock = time;
           pose(0);
         }
@@ -442,7 +393,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof TA_HOI_YEN | 
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,
     top(): number {
-      if (yen && playing) return playing === "combo" || playing === "atk3" ? 2.8 : playing.startsWith("atk") ? 2.45 : 1.72;
+      if (program && playing) return rig!.height(playing);
       return size.tall + 0.06;
     },
     head(): number {

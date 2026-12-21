@@ -19,7 +19,7 @@ const FILE = 'src/main.ts'
 const atIndex = process.argv.indexOf('--at')
 const at = atIndex > 0 ? process.argv[atIndex + 1] : null
 if (!at && !existsSync(FILE)) {
-  console.error(FILE + ' is gone since Studio v2 G8 (apps/studio/boot.ts and the fight/ modules took it); read an old state with --at <commit>, e.g. --at a1ef1d3')
+  console.error(FILE + ' is gone since Studio v2 G8 (projects/studio-demo/studio/scene.ts and the fight/ modules took it); read an old state with --at <commit>, e.g. --at a1ef1d3')
   process.exit(2)
 }
 const text = at ? execFileSync('git', ['show', at + ':' + FILE], { encoding: 'utf8', maxBuffer: 1 << 26 }) : readFileSync(FILE, 'utf8')
@@ -35,7 +35,7 @@ const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 // packages/core/warm.ts); what is left of 4, 6 and 17 to 20 is the call that builds or uses the module G7 made.
 const SECTIONS = [
   [/^import /, 0, 'Imports and module constants', 'imports, `staged`, `V`, `clamp`, `turn`, `ARENA`, `FLOOR`', 'split among the new modules · G8'],
-  [/^const query = new URLSearchParams/, 1, 'Page flags and stage load', '`query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()`', 'apps/studio/boot.ts · G8.7'],
+  [/^const query = new URLSearchParams/, 1, 'Page flags and stage load', '`query`, `studioPage`, `withRin`, `audioUi()`, `renderer()`, `actors()`, `stringblade()`, `world()`, `effects()`, `havoc()`, `foxBoss()`, `impactKit()`', 'projects/studio-demo/studio/scene.ts · G8.7'],
   [/^const S: FightState/, 2, 'Fight state', '`S` (the shape of `packages/runtime/fightstate.ts`), `stopFor`', 'fight/runtime.ts · G8.6'],
   [/^const stopFor/, 2],
   [/^const director = cutsceneDirector/, 3, 'Cutscene director, scratch vectors', '`director`, `cut`, `keyLight`, `pos`, `target`, 12 scratch vectors', 'fight/fight.ts · G8.4'],
@@ -53,13 +53,13 @@ const SECTIONS = [
   [/^const uncaptured/, 14, 'Keys and pointer', '`uncaptured`, `control.on`, keydown, keyup, blur, pointer, wheel, `freeLook()`', 'fight/input.ts · G8.3'],
   [/^let arm = 4\.25/, 15, 'Camera view()', '`arm`, HUD flags, `clock`, `tall`, `view()`', 'packages/core/camera-rig.ts · G8.4'],
   [/^const rate = /, 16, 'Loop and tick', '`rate`, `last`, frame counters, `loop()`, `tick()`', 'fight/runtime.ts · G8.6'],
-  [/^const \{ fill, opponent, mount: mountStudio \}/, 17, 'Studio host and warm-up: the calls', '`studioHost()` (`fill`, `opponent`, `mountStudio`), `warmUp()` (`studioLights`), the clock\'s first reading, the loading screen\'s removal', 'apps/studio/boot.ts · G8.7'],
-  [/^if \(new URLSearchParams\(location\.search\)\.has\("qa"\)\)/, 18, 'QA hooks: the calls', '`exposeQa()` on `?qa` (and the return that ends the bare fight\'s start), `exposeTeamQa()` on `?teamQA`', 'apps/studio/boot.ts · G8.7'],
+  [/^const \{ fill, opponent, mount: mountStudio \}/, 17, 'Studio host and warm-up: the calls', '`studioHost()` (`fill`, `opponent`, `mountStudio`), `warmUp()` (`studioLights`), the clock\'s first reading, the loading screen\'s removal', 'projects/studio-demo/studio/scene.ts · G8.7'],
+  [/^if \(new URLSearchParams\(location\.search\)\.has\("qa"\)\)/, 18, 'QA hooks: the calls', '`exposeQa()` on `?qa` (and the return that ends the bare fight\'s start), `exposeTeamQa()` on `?teamQA`', 'projects/studio-demo/studio/scene.ts · G8.7'],
   [/^requestAnimationFrame\(loop\)/, 19, 'Start', 'the first frame, the ready flag', 'fight/runtime.ts · G8.6'],
-  [/^if \(studioPage\)/, 20, 'Studio mount', '`mountStudio(studioLights)`', 'apps/studio/boot.ts · G8.7'],
+  [/^if \(studioPage\)/, 20, 'Studio mount', '`mountStudio(studioLights)`', 'projects/studio-demo/studio/scene.ts · G8.7'],
 ]
 const SECTION = new Map(SECTIONS.filter((s) => s[2]).map(([, id, name, owns, dest]) => [id, { id, name, owns, dest }]))
-SECTION.set(21, { id: 21, name: 'start() frame and error tail', owns: '`async function start() {`, its closing brace, `start().catch`', dest: 'apps/studio/boot.ts · G8.7' })
+SECTION.set(21, { id: 21, name: 'start() frame and error tail', owns: '`async function start() {`, its closing brace, `start().catch`', dest: 'projects/studio-demo/studio/scene.ts · G8.7' })
 // Statements whose destination differs from their section's, by the first name they declare (plan G7 and G8 lists).
 const DEST = {
   begin: 'fight module of the removed hero · G8.5', close: 'fight module of the removed hero · G8.5', warpTime: 'fight module of the removed hero · G8.5', gait: 'fight module of the removed hero · G8.5',
@@ -77,7 +77,7 @@ const DEST_CODE = [
   [/^requestAnimationFrame\(loop\)/, 'fight/runtime.ts · G8.6'],
   [/^canvas\.dataset\.ready = /, 'fight/runtime.ts · G8.6'],
   [/^last = performance\.now\(\)/, 'fight/runtime.ts · G8.6'],
-  [/^\$\("loading"\)\.remove\(\)/, 'apps/studio/boot.ts · G8.7'],
+  [/^\$\("loading"\)\.remove\(\)/, 'projects/studio-demo/studio/scene.ts · G8.7'],
 ]
 
 // ---- rows: every line in exactly one ----

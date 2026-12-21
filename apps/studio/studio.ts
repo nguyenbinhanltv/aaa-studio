@@ -13,24 +13,18 @@ import { studioCamera, type Shot, type Subject } from "./camera";
 import { ARENAS, isStageKey, studioStage, type Backdrop } from "./stage";
 import { modeLabel, type StageMode } from "./stagekit";
 import { SHOTS, SPIN } from "./stagekit/shots";
-import type { LightRig } from "../../packages/core/lights";
 import { studioNotes, type Note } from "./notes";
-import { timeline, type Clip } from "./timeline";
+import { timeline } from "./timeline";
 import { timelineLanes } from "./ui/lanes";
 import { FX, type Fx } from "./fxlist";
 import { WEAPONS, weaponStand } from "./weapons";
-import { AVATAR, avatarStand } from "./avatar";
-import { KATANA_CLIP } from "../../projects/studio-demo/content/characters/hiyuki-katana";
 import { characterOf } from "./characters/registry";
-import { covers, needs, type ItemSet, type SlotId } from "../../projects/studio-demo/content/items";
 import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { vrmStand } from "./vrm-stand";
-import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
-import type { YenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -54,8 +48,7 @@ import { mockAvatarApi } from "./avatar/mock";
 import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
-import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
-import { hudOnPage } from "./arenas/legacy-game-arena/hud/page";
+import type { PracticeCtx } from "./arenas/practice";
 import { OPPONENTS, isOpponent, practicePanel, type Opponent } from "./arenas/practice-panel";
 import { byId } from "../../packages/core/dom";
 import { theme } from "../../packages/renderer/theme";
@@ -83,103 +76,11 @@ import { offer, palette } from "./ui/palette";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { projectKey } from "./project/storage";
 
-/** What src/main.ts hands the studio. */
-export interface StudioHost {
-  scene: T.Scene;
-  canvas: HTMLCanvasElement;
-  /** Studio v2 G9b: what the page loaded at start-up (projects/studio-demo/content/items.ts): the fight, if it came. Studio v2
-   *  G9c: what it has loaded so far, read each time (an item loaded in the page counts once it passed the warm gate). */
-  readonly items: ItemSet;
-  /** Studio v2 G9c: load an item's slot in the page through the warm gate; `progress` gets done of total (percent).
-   *  Rejects if the files do not come. */
-  load(id: SlotId, progress?: (done: number, total: number) => void): Promise<void>;
-  /** The fighter's ground position. */
-  pos: T.Vector3;
-  /** The fighter's root: its rotation is her facing. */
-  hero: T.Object3D;
-  /** The fighter's head joint, for the portrait. */
-  head(): T.Object3D;
-  /** The Torii arena's own objects. */
-  arena: T.Object3D[];
-  /** The fixed lights (packages/core/lights.ts), made before the warm-up (`src/main.ts` studio-10) and faded, never added. */
-  lights: LightRig;
-  /** Stand the fighter clean: no effects, flight or Transcendence left from before. */
-  settle(): void;
-  /** The old inspector's clip demos ("idle", "combo1", ...). */
-  preview(kind: string): void;
-  /** Take over the game camera, and look in once a frame before the game moves (`each` returns the time to move it by).
-   *  A null frame (the Phòng tập) gives the camera back to the fight; `each` keeps running. */
-  view(frame: ((dt: number, eye: T.Vector3, look: T.Vector3, v: { fov: number }) => boolean | void) | null, each: (raw: number) => number): void;
-  /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
-  opponent(kind: "dummy" | "tacet" | null): void;
-  fighter(next: YenFighter | null): void;
-  /** Studio v2 A5: hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
-  tuning: { stop: boolean; shake: number };
-  /** The fighter's weapon point and head, for tests. */
-  tip(): number[];
-  /** Studio v2 V4: the fighter's sword hilt, the anchor "Chuôi" of a placed reference effect. */
-  hilt?(): number[];
-  /** Where the fight's camera is and its lens, for tests. */
-  lens(): number[];
-  /** Hide the boss. */
-  solo(on: boolean): void;
-  /** Playback rate (0 stops time); without an argument, just read it. */
-  rate(r?: number): number;
-  /** What the fighter is playing: clip name, seconds in, length. */
-  clip(): { name: string; t?: number; dur?: number };
-  /** Every clip of the fighter. */
-  clips(): Clip[];
-  /** Start one of them from its first frame. */
-  playClip(name: string): void;
-  /** Move the playing clip to `t` seconds. */
-  seek(t: number): void;
-  /** Hold the fighter where it stands (no root motion). */
-  inPlace(on: boolean): void;
-  /** A game input, cooldown and charge refilled. */
-  press(a: string): void;
-  /** Stand the construct in front of the fighter as a target. */
-  dummy(on: boolean): void;
-  /** Boss mode: show this boss alone (the fighter stands back), or end it. */
-  boss(kind: "tacet" | null): void;
-  /** Start one attack of the boss's fight clock: parried (gold) or dodged (red). */
-  attack(parry: boolean): void;
-  /** The fight's attack clock: the telegraph runs 2.25 s .. 3.14 s. */
-  clock: number;
-  /** The boss's group (the construct). */
-  enemy: T.Object3D;
-  /** Where the boss stands. */
-  target: T.Vector3;
-}
-
-// Studio v2 A2: `local:<n>` is a model opened from this machine (apps/studio/characters/local.ts), alive until the page reloads.
-// Which items need the fight is the table of projects/studio-demo/content/items.ts (Studio v2 G9b); the book of characters reads it too.
-// Round A8: `avatar:<c_id>` is a character finished in Xưởng nhân vật, from the project's index (apps/studio/characters/project.ts).
-type ItemId = "hiyuki" | typeof TA_HOI_YEN.id | "tacet" | `w:${string}` | `local:${string}` | `avatar:${string}`;
-interface Item {
-  id: ItemId;
-  group: string;
-  name: string;
-  sub: string;
-  /** Lowest and highest point and width (m) of the full shot; `low` and `high` are world heights. */
-  box: [low: number, high: number, wide: number];
-}
-// Since 2026-12-21 the fighter is a stand-in with no moves (projects/studio-demo/content/practice/stand-in.ts) and no item
-// of its own: it takes the controls in the Phòng tập whatever item is on stage. The first item opens the Studio.
-const ALL: Item[] = [
-  // A VRM avatar on a spot of her own (apps/studio/avatar.ts): not in the squad, with her own animation and katana clips.
-  { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
-  // A pinned VRM character on a spot of her own (apps/studio/vrm-stand.ts).
-  { id: TA_HOI_YEN.id, group: "Nhân vật", name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
-  { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
-];
-for (const w of WEAPONS) ALL.push({ id: `w:${w.id}`, group: "Vũ khí", name: w.name, sub: w.sub, box: [0, 1, 0.5] });
-const BOSSES: ItemId[] = ["tacet"];
-// The construct's two strikes, as clips of its fight clock.
-const STRIKES: Clip[] = [
-  // The warning from 0.25 s, the blow at 1.14 s.
-  { name: "Strike_Parry", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
-  { name: "Strike_Dodge", dur: 1.25, hits: [1.14], swings: [[0.25, 1.14]] },
-];
+import {sceneTools, type SceneItem as Item, type StudioHost, type SlotId} from "../../packages/project-api/scene"
+export type {StudioHost} from "../../packages/project-api/scene"
+type ItemId = string
+const extension = sceneTools()
+const {items: ALL, bosses: BOSSES, strikes: STRIKES, needs, covers, avatar: AVATAR, avatarStand, showcaseClip, hudOnPage} = extension
 
 export function mount(host: StudioHost) {
   const root = document.documentElement;
@@ -192,8 +93,9 @@ export function mount(host: StudioHost) {
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.lights.light("stand")!);
   const avatar = avatarStand(host.scene, host.lights.light("stand")!);
-  const hoiYen = vrmStand(host.scene, host.lights.light("stand")!, TA_HOI_YEN);
-  const vrmStands = [hoiYen];
+  const playable = new Map(extension.fighters.map(entry=>[entry.id,{entry,stand:vrmStand(host.scene,host.lights.light("stand")!,entry)}]))
+  const vrmStands = [...playable.values()].map(f=>f.stand)
+  const authored = new Set(vrmStands)
   // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
   // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
   const projectItem = (id: string, name: string): Item => ({ id: id as ItemId, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
@@ -240,7 +142,7 @@ export function mount(host: StudioHost) {
   // the subject the camera frames and the item is put away (the effect after the shell).
   const workshopSpot = avatarStage(host.scene);
   let inWorkshop = false;
-  const own = (it = item) => avatarOn(it) ? avatar : it.id === TA_HOI_YEN.id ? hoiYen : (made.stand(it.id) ?? null);
+  const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => (FX as Record<string, Fx[]>)[it.id] ?? [];
@@ -258,7 +160,7 @@ export function mount(host: StudioHost) {
       if (weaponOf()) return stand.at.y + stand.size.hilt;
       if (own()) return own()!.head() + 0.06;
       if (localOn()) return local.head();
-      if (item.id === "tacet") return host.target.y + 2;
+      if (isBoss()) return host.target.y + 2;
       // The fighter's head anchor (the stand-in's is the middle of its head).
       return host.head().getWorldPosition(headAt).y;
     },
@@ -272,7 +174,7 @@ export function mount(host: StudioHost) {
       // With the target dummy out, stand back to see both.
       return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
     },
-    near: () => (item.id === "tacet" ? 2.6 : 0.95),
+    near: () => (isBoss() ? 2.6 : 0.95),
     elevation: () => own()?.elevation() ?? 0,
     closeUp: () => own()?.closeUp(),
     // Studio v3 N1: "Xoay" on a weapon turns its turntable, not the camera.
@@ -320,7 +222,7 @@ export function mount(host: StudioHost) {
     avatar.tick(wall, avatarRate);
     // Tạ Hồi Yến's sword clips run on wall time like HIYUKI; the characters finished in Xưởng nhân vật take the
     // fight's step.
-    for (const stand of vrmStands) stand.tick(stand === hoiYen ? wall : raw, avatarRate);
+    for (const stand of vrmStands) stand.tick(authored.has(stand) ? wall : raw, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     insp?.tick();
@@ -569,7 +471,7 @@ export function mount(host: StudioHost) {
       // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
       // as herself when she is on stage.
       fighter: { name: "Đấu thủ tạm", sub: "Chưa có chiêu" },
-      yen: TA_HOI_YEN,
+      fighters: extension.fighters,
       onStage,
       opponent: against,
       hud: hudShown,
@@ -704,7 +606,7 @@ export function mount(host: StudioHost) {
     if (v) return v;
     if (weaponOf() || localOn()) return { name: "" };
     if (own()) return own()!.now();
-    if (item.id === "tacet") {
+    if (isBoss()) {
       const c = host.clock;
       return c >= 2 ? { name: strike, t: c - 2, dur: 1.25 } : { name: strike || "Idle" };
     }
@@ -728,7 +630,7 @@ export function mount(host: StudioHost) {
       clips: () => {
         if (weaponOf() || localOn()) return [];
         if (own()) return own()!.clips();
-        if (item.id === "tacet") return STRIKES;
+        if (isBoss()) return STRIKES;
         return insp!.rated(item.id, host.clips());
       },
       hidden: (name: string) =>
@@ -747,7 +649,7 @@ export function mount(host: StudioHost) {
           looped = null;
           drawFx();
         }
-        if (item.id === "tacet") {
+        if (isBoss()) {
           strike = name;
           host.attack(name === "Strike_Parry");
         } else host.playClip(name);
@@ -758,7 +660,7 @@ export function mount(host: StudioHost) {
         if (vfx?.seekTime(t)) return;
         if (weaponOf() || localOn()) return;
         if (own()) return own()!.seek(t);
-        if (item.id === "tacet") host.clock = 2 + Math.min(t, 1.13);
+        if (isBoss()) host.clock = 2 + Math.min(t, 1.13);
         else host.seek(t);
       },
       rate: (r?: number) => insp?.rate(r) ?? vfx?.rate(r) ?? host.rate(r),
@@ -1028,7 +930,7 @@ export function mount(host: StudioHost) {
     item: () => item.id,
     fx: () => fxOf(),
     // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === KATANA_CLIP || c.fps === 60 && !!c.hits)
+    clips: () => avatarOn(item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
       : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
     run: (f) => {
       looped = null;
@@ -1121,7 +1023,7 @@ export function mount(host: StudioHost) {
   let weaponShown = false;
   /** Show only what the item needs: nothing else stands in the background. */
   function clean() {
-    if (control.captured && item.id === TA_HOI_YEN.id) {
+    if (control.captured && playable.has(item.id)) {
       stage.spot(null, 0, null, stand.size.wide);
       return;
     }
@@ -1285,7 +1187,7 @@ export function mount(host: StudioHost) {
       throw refuse(it, url, "không nạp được ở trang này");
     });
   }
-  // Studio v3 B2: the fight (apps/studio/arenas/legacy-game-arena/fight/runtime.ts) is a slot too. A page opened on an item
+  // Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts) is a slot too. A page opened on an item
   // that does not need it (/?item=hiyuki) has not loaded it: the Phòng tập, a fighter's move and a boss load it first,
   // behind the same cover ("Đang nạp trận đấu… n%"), through its warm gate. Once in, it stays.
   /** Load the fight in the page if it is not in; `under` runs while the cover is still up (only when it had to load). */
@@ -1303,10 +1205,10 @@ export function mount(host: StudioHost) {
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
-    if (item.id === TA_HOI_YEN.id && hoiYen.ready && !control.captured) {
+    if (playable.get(item.id)?.stand.ready && !control.captured) {
       if ((ws === "animation" || ws === "arena") && !tl?.clip) tl?.pick("idle");
       if (ws === "character" && tl?.clip) {
-        hoiYen.rest();
+        playable.get(item.id)?.stand.rest();
         tl.reset();
       }
     }
@@ -1356,7 +1258,7 @@ export function mount(host: StudioHost) {
     item = it;
     strike = "";
     if (isBoss(it)) {
-      host.boss("tacet");
+      host.boss(it.id);
       clean();
     } else {
       if (wasBoss) host.boss(null);
@@ -1373,13 +1275,13 @@ export function mount(host: StudioHost) {
         if (o)
           void o.load().then((ok) => {
             if (own() !== o || control.captured) return;
-            if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
+            if (!ok && playable.has(it.id)) return toast("Không tải được "+it.name+". Trong Dự án, nhập đúng "+playable.get(it.id)!.entry.file+", lưu rồi mở lại.");
             if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
-            if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
-            else if (o !== hoiYen || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick("idle");
+            if (openIai && o === avatar && tl?.pick(showcaseClip)) tl.seek(0);
+            else if (!playable.has(it.id) || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick("idle");
           });
         return;
       }
@@ -1463,7 +1365,7 @@ export function mount(host: StudioHost) {
   // Its code loads on the first enter, never before.
   let practiceRun: Promise<{ enter(): Promise<void>; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
   const practiceLoad = () =>
-    (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
+    (practiceRun ??= import("./arenas/practice").then((m) =>
       m.practice({
         host,
         // Its bar takes the transport row while it has the controls.
@@ -1488,15 +1390,16 @@ export function mount(host: StudioHost) {
         snapshot: () => read(),
         restore: (s) => stateApi.restore(s),
         against: () => against.peek(),
-        async prepareYen() {
-          const [ok, { yenFighter }] = await Promise.all([
-            hoiYen.load(), import("../../projects/studio-demo/content/practice/ta-hoi-yen"),
-          ]);
+        async prepareFighter() {
+          const fighter = playable.get(item.id)
+          if (!fighter) return undefined
+          const {entry,stand} = fighter
+          const [ok,build] = await Promise.all([stand.load(),entry.build()])
           if (!ok) {
-            toast(`Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại Tạ Hồi Yến.`);
-            return null;
+            toast("Trong Dự án, nhập đúng "+entry.file+", lưu rồi mở lại "+entry.name+".")
+            return null
           }
-          return () => hoiYen.enterFight(host.hero, host.target, yenFighter);
+          return ()=>stand.enterFight(host.hero,host.target,build)
         },
       }),
     ));
@@ -1506,7 +1409,7 @@ export function mount(host: StudioHost) {
     if (on) {
       wsBack = sh.ws.peek();
       toWs("arena");
-      if (item.id === TA_HOI_YEN.id) clean();
+      if (playable.has(item.id)) clean();
     } else if (wsBack) toWs(wsBack);
     sh.capture(on);
   });
@@ -1767,7 +1670,7 @@ export function mount(host: StudioHost) {
         }
       },
     },
-    { id: "practice.hoiYen", title: "Đưa Tạ Hồi Yến lên sân", group: "Phòng tập", run: () => choose(ITEMS.find(i => i.id === TA_HOI_YEN.id)!) },
+    ...extension.fighters.map(f=>({id:f.command,title:"Đưa "+f.name+" lên sân",group:"Phòng tập",run:()=>choose(ITEMS.find(i=>i.id===f.id)!)})),
     { id: "fight.test", title: "Cho boss đánh", group: "Phòng tập", run: () => press("test") },
     { id: "fight.reset", title: "Đặt lại trận đấu", group: "Phòng tập", run: () => press("reset") },
     // Độ nét goes round three settings: two more presses take one back. Bloom is undone by pressing it again.
@@ -2020,7 +1923,7 @@ export function mount(host: StudioHost) {
   offer("practice.opponent", () => OPPONENTS.map(([args, label]) => ({ args, label })));
   offer("practice.hud", choicesOf([[true, "HUD trận đấu: hiện"], [false, "HUD trận đấu: ẩn"]]));
   offer("play.speed", choicesOf([[1, "1x"], [0.5, "½"], [0.25, "¼"]]));
-  offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : item.id === "tacet" ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
+  offer("clip.play", () => (weaponOf() || localOn() ? [] : own() ? own()!.clips() : isBoss() ? STRIKES : host.clips()).map((c) => ({ args: c.name, label: c.name })));
   commands.add({ id: "link.copy", title: "Sao chép liên kết tới đúng chỗ này", group: "Điều hướng", run: () => copyLink() });
   sh.tools.prepend(
     button({ variant: "bare", cmd: "palette.open", label: "Bảng lệnh", attrs: { title: "Bảng lệnh (Ctrl+K)" } }, icon("command")),

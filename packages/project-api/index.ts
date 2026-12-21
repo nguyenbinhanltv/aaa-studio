@@ -4,6 +4,7 @@ export interface Project {
   name: string
   entry: string
   legacy?: boolean
+  lightItem?: string
 }
 
 export interface ProjectResources {
@@ -16,7 +17,22 @@ export interface ProjectResources {
 /** Only trusted, bundled modules may contribute code. Local projects supply data only. */
 export interface Integration {
   resources(): Promise<ProjectResources>
-  start(): Promise<void>
+  start(services: StudioServices): Promise<void>
 }
 export const emptyResources = (): ProjectResources => ({assets: [], cues: {}, pins: {}})
 
+
+import type {StudioHost} from "./scene"
+import type {Props} from "./elements"
+
+export interface StudioServices {
+  pinnedModel(pin:{sha256:string,file:string,legacyLabel:string}):Promise<ArrayBuffer>
+  mount(host:StudioHost):Promise<void>
+  commands:{run(id:string,args?:unknown):Promise<unknown>}
+  button(o:{size?:"sm",disabled?:boolean,attrs?:Props,onClick?:()=>void},text:string):HTMLButtonElement
+  boot: {
+    step(id:"gpu"|"cast"|"stage"|"warm"|"studio"):void
+    done():void
+    handOver(mount:()=>void):void
+  }
+}

@@ -1,15 +1,16 @@
+import {studio} from "../../services"
 // Studio v2 G7: the Studio's side of the fight, out of src/main.ts: the StudioHost object apps/studio/ drives the stage
 // through (built when the shell mounts). What the host sets is kept in `studioCtl`
 // (fight/studio-ctl.ts) and read by the fight's frame through its hooks. Since 2026-12-21 the fighter is the stand-in
 // (projects/studio-demo/content/practice/stand-in.ts): no clips, no gauges to fill, no entrance.
 import * as T from "three";
-import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
+import type { actors } from "../../../content/practice/actors";
 import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import type { LightRig } from "../../../../../packages/core/lights";
-import type { ItemSlot, SlotId } from "../../../../../projects/studio-demo/content/items";
+import type { ItemSlot, SlotId } from "../../../content/items";
 import type { Action, FightState } from "../../../../../packages/runtime/fightstate";
 import type { Fight } from "./runtime";
-import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
+import type { StandIn } from "../../../content/practice/stand-in";
 import type { Key } from "../../../../../packages/runtime/fightstate";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
@@ -56,8 +57,8 @@ export function studioHost(ctx: {
   /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
    *  "tacet" the construct fighting back; null the Studio's quiet stage again. */
   function opponent(kind: "dummy" | "tacet" | null) {
-    if (studioCtl.yen) {
-      studioCtl.yen.reset();
+    if (studioCtl.activeFighter) {
+      studioCtl.activeFighter.reset();
       S.stop = S.invincible = S.attackTime = S.cd.Shift = 0;
       S.vib = 100;
     }
@@ -68,7 +69,7 @@ export function studioHost(ctx: {
     if (kind === "dummy") {
       studioCtl.home.copy(target);
       const r = hero.rotation.y;
-      const gap = studioCtl.yen?.dummyGap ?? 2.6;
+      const gap = studioCtl.activeFighter?.dummyGap ?? 2.6;
       target.set(pos.x + Math.sin(r) * gap, 0, pos.z + Math.cos(r) * gap);
     }
     S.life = 100000;
@@ -77,9 +78,7 @@ export function studioHost(ctx: {
   }
   // studio-2: the studio shell, loaded on every page but ?qa. `lights`: the fixed lights the warm-up put in the scene.
   function mount(lights: LightRig) {
-    void import("../../../studio")
-      .then((m) =>
-        m.mount({
+    void studio.mount({
           scene,
           canvas,
           // Studio v2 G9b: what the page has loaded (projects/studio-demo/content/items.ts). Studio v2 G9c: read each time, as
@@ -134,18 +133,18 @@ export function studioHost(ctx: {
           },
           opponent,
           fighter(next) {
-            studioCtl.yen?.release();
-            studioCtl.yen = next;
+            studioCtl.activeFighter?.release();
+            studioCtl.activeFighter = next;
             ctx.reset();
           },
           // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
           tuning: studioCtl,
           tip: () => {
-            (studioCtl.yen?.head ?? head).getWorldPosition(tmp);
+            (studioCtl.activeFighter?.head ?? head).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
           },
           // Studio v2 V4: Tạ Hồi Yến's hilt is her blade's base socket; the stand-in's is an anchor at its right hand.
-          hilt: () => (studioCtl.yen?.base ?? handHilt).getWorldPosition(tmp).toArray(),
+          hilt: () => (studioCtl.activeFighter?.base ?? handHilt).getWorldPosition(tmp).toArray(),
           // The camera's place and lens, for the QA bundle.
           lens: () => [...camera.position.toArray(), camera.fov],
           // studio-3: notes stop time and record the clip.
@@ -233,8 +232,7 @@ export function studioHost(ctx: {
           solo(on: boolean) {
             studioCtl.solo = on;
           },
-        }),
-      )
+        })
       .catch((e) => console.error("Studio failed to load", e));
   }
   return { mount };

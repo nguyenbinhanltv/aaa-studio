@@ -1,3 +1,4 @@
+import { connect } from './services'
 import type { Integration } from '../../../packages/project-api'
 import { TA_HOI_YEN } from '../content/characters/ta-hoi-yen'
 
@@ -12,7 +13,9 @@ export const integration: Integration = {
       pins: {[TA_HOI_YEN.sha256]: TA_HOI_YEN.id},
     }
   },
-  async start() {
-    await import('./scene')
+  async start(services) {
+    connect(services)
+    const scene=await import('./scene')
+    await scene.start(services.boot)
   },
 }

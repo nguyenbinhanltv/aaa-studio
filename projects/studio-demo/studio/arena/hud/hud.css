@@ -409,3 +409,10 @@
 #player:before {
   inset: -24px -58px;
 }
+
+/* On the bare stage the fight's HUD has nothing to say. */
+html.studio-backdrop
+  #hud:not(.xuyen-vu)
+  > :is(#target, #lock, #player) {
+  display: none !important;
+}

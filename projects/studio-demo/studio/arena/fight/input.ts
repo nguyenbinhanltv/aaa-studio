@@ -7,7 +7,7 @@ import { freeLook, type FreeLook } from "../../../../../packages/renderer/freelo
 import type { cameraRig } from "../../../../../packages/core/camera-rig";
 import { $, notice } from "../../../../../packages/core/dom";
 import type { Action, FightState, Key } from "../../../../../packages/runtime/fightstate";
-import type { StandIn } from "../../../../../projects/studio-demo/content/practice/stand-in";
+import type { StandIn } from "../../../content/practice/stand-in";
 import { unlock } from "../../../../../packages/audio/sound";
 import { In } from "./flags";
 import * as T from "three";
@@ -20,7 +20,7 @@ export interface InputCtx {
   rig: ReturnType<typeof cameraRig>;
   party: StandIn;
   warning(): boolean;
-  yen(): boolean;
+  activeFighter(): boolean;
   press(a: Action): void;
   toggleTest(): void;
   reset(): void;
@@ -52,7 +52,7 @@ export function fightInput(c: InputCtx): FightInput {
     // Space: the fighter's jump (the stand-in has none and says so).
     if (e.code === "Space") {
       e.preventDefault();
-      if (!c.yen()) party.input("Space");
+      if (!c.activeFighter()) party.input("Space");
     }
     if (e.code === "KeyM") $("mute").click();
   };
@@ -75,7 +75,7 @@ export function fightInput(c: InputCtx): FightInput {
     if (e.button === 0) {
       In.held = true;
       In.hold = 0;
-      In.delayed = !c.yen() && party.ready() && !warning();
+      In.delayed = !c.activeFighter() && party.ready() && !warning();
       if (!In.delayed) press("attack");
     }
   };
@@ -126,7 +126,7 @@ export function fightInput(c: InputCtx): FightInput {
     In.keys.clear();
     In.dragging = In.held = false;
   }
-  return (current = {
+  return ({
     attach,
     detach,
     frame() {
@@ -135,8 +135,3 @@ export function fightInput(c: InputCtx): FightInput {
   });
 }
 
-let current: FightInput | null = null;
-/** The Phòng tập takes the controls: the fight's keys and mouse start listening. */
-export const attach = () => current?.attach();
-/** The Phòng tập gives the controls back: every listener of the fight's keys and mouse is removed. */
-export const detach = () => current?.detach();

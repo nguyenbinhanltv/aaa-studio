@@ -28,8 +28,8 @@ function take(name: string, label: string, frames: number, loop = false, strokes
   return {
     name, label, dur: frames / 60, loop,
     hits: strokes.map(c => (c.hit - offset) / 60),
-    swings: strokes.map(c => [(c.hit - offset - 5) / 60, (c.hit - offset + 5) / 60]),
-    phases: strokes.map(c => [(c.start - offset) / 60, c.label]),
+    swings: strokes.map(c => [(c.hit - offset - 5) / 60, (c.hit - offset + 5) / 60] as [number,number]),
+    phases: strokes.map(c => [(c.start - offset) / 60, c.label] as [number,string]),
     cancel: strokes.length ? (strokes[strokes.length-1].hit - offset + 10) / 60 : undefined,
   };
 }

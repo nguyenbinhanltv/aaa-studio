@@ -24,7 +24,7 @@ On the transport row, the **Toàn thân** (full body) view follows the move's ow
 | `public/assets/hiyuki/HIYUKI.glb` | 5 original clips (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 joints, 26 face morphs `EA_*` (blink on both sides and on each side, eyes, brows, mouth corners, vowels `EA_aa/ih/ou/ee/oh`), two attachment bones `katana_grip.R` and `katana_hip.L`. Not in git: rebuild it as described in [assets.md](../assets.md#hiyuki) |
 | `public/assets/hiyuki/katana.glb`, `saya.glb` | Sword and scabbard in the grip coordinate frame. The scabbard is always on the left hip. When a clip needs the sword in hand, the sword moves to `katana_grip.R` |
 
-`apps/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
+`projects/studio-demo/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
 
 ## Acting and dialogue
 

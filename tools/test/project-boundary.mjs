@@ -1,14 +1,14 @@
 // Validate both directions, even for imports which disappear in a production bundle.
 import ts from "typescript"
 import { execFileSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFileSync, existsSync } from "node:fs"
 import { posix as path } from "node:path"
 
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard",
   "apps/studio", "packages", "projects"], {encoding:"utf8"}).split(/\r?\n/)
 const violations = []
 for (const f of files) {
-  if (!/\.(?:[cm]?[jt]sx?|html|css)$/.test(f)) continue
+  if (!existsSync(f) || !/\.(?:[cm]?[jt]sx?|html|css)$/.test(f)) continue
   const text = readFileSync(f, "utf8")
   const project = /^projects\/([^/]+)\//.exec(f)?.[1]
   function check(spec, index) {

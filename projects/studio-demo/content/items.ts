@@ -1,10 +1,10 @@
 // Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. The fighter (since 2026-12-21 the
 // stand-in), the Tacet Construct, the Torii arena and the effect pools are always there. HIYUKI, Tạ Hồi Yến, the weapon
 // Xuyên Vũ and a model opened from this machine need nothing more (HIYUKI's GLB and Tạ Hồi Yến's VRM load the first time each is chosen,
-// apps/studio/avatar.ts and vrm-stand.ts). Nothing here reads localStorage: a test hook gets the same set every time.
+// projects/studio-demo/studio/avatar.ts and vrm-stand.ts). Nothing here reads localStorage: a test hook gets the same set every time.
 // Choosing an item outside the set never reloads the page: since G9c apps/studio/studio.ts loads what it needs in the
 // page, into the slots below.
-// Studio v3 B2: the fight (apps/studio/arenas/legacy-game-arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
+// Studio v3 B2: the fight (projects/studio-demo/studio/arena/fight/runtime.ts: projects/studio-demo/content/practice/combat.ts, projects/studio-demo/content/practice/skills.ts, the HUD,
 // the keys and mouse, the parry ring, the test hooks) is a slot, and a chunk of its own. The construct needs it (its
 // attacks run on its clock), and so do the Phòng tập and every move the Studio plays; showing an item and playing its
 // clips does not. A page loads it at start-up when the item it opens on needs it, without `?item` (so also `?qa`
@@ -18,7 +18,7 @@ export type ItemSet = { fight: boolean };
 
 /** Items that need the fight: the construct. */
 const FIGHT = ["tacet"];
-/** Items that need nothing more: the weapon Xuyên Vũ, the VRM characters (apps/studio/avatar.ts AVATAR.id,
+/** Items that need nothing more: the weapon Xuyên Vũ, the VRM characters (projects/studio-demo/studio/avatar.ts AVATAR.id,
  *  TA_HOI_YEN.id) and models opened from this machine. */
 const ALONE = ["w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
 
@@ -36,7 +36,7 @@ const FIGHT_PAGES = ["qa", "practice"];
 /** The set a page loads, from its address: the item it opens on and the fight's switches. */
 export function startSet(query: URLSearchParams): { item: string | null; set: ItemSet } {
   const item = query.get("item") || null;
-  const set = item ? needs(item) : { fight: true };
+  const set = item ? needs(item) : { fight: false };
   if (FIGHT_PAGES.some((k) => query.has(k))) set.fight = true;
   return { item, set };
 }

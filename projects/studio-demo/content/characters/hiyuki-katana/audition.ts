@@ -1,8 +1,7 @@
 // Optional local audition. The baked file lives outside Git and is never a build asset.
 import { CUES } from "./sfx-cues";
-import { h } from "../../../../../apps/studio/ui/dom";
-import { button } from "../../../../../apps/studio/ui/button";
-import { commands } from "../../../../../apps/studio/ui/commands";
+import { h } from "../../../../../packages/project-api/elements";
+import {studio} from "../../../studio/services";
 
 const labels = { vote: "Theo phiếu", explore: "Explore", original: "Gốc" };
 type Mode = keyof typeof labels;
@@ -43,13 +42,13 @@ export function iaiAudition(clip: string) {
   }, status, controls);
 
   const buttons = (Object.keys(labels) as Mode[]).map(id => {
-    const b = button({
+    const b = studio.button({
       size: "sm", disabled: true,
       attrs: { data: { iai: id }, style: { flex: "1", padding: "0 6px" }, title: "Phát từ đầu · " + labels[id] },
       onClick: () => {
         mode = id;
         sync();
-        void commands.run("clip.play", clip);
+        void studio.commands.run("clip.play", clip);
       },
     }, labels[id]);
     controls.append(b);

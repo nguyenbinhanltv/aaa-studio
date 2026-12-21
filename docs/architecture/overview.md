@@ -6,7 +6,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 
 | Folder | Owns |
 |---|---|
-| `apps/studio` | The browser interface. `apps/studio/home.ts` is the home page, `apps/studio/boot.ts` starts a project, `apps/studio/studio.ts` assembles the shell. `ui/` holds reusable controls, `styles/` the tokens and shared CSS, `stagekit/` the background, floor, lighting and camera angles. Each workspace has its own folder: `characters/`, `vfx/`, `sfx/`, `avatar/` (Xưởng nhân vật). `arenas/` holds the arenas and the fight, `project/` holds the project session and browser storage |
+| `apps/studio` | The browser interface. `apps/studio/home.ts` is the home page, `projects/studio-demo/studio/scene.ts` starts a project, `apps/studio/studio.ts` assembles the shell. `ui/` holds reusable controls, `styles/` the tokens and shared CSS, `stagekit/` the background, floor, lighting and camera angles. Each workspace has its own folder: `characters/`, `vfx/`, `sfx/`, `avatar/` (Xưởng nhân vật). `arenas/` holds the arenas and the fight, `project/` holds the project session and browser storage |
 | `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with five migrations `001`–`005`, catalog, release, jobs, editor (the project's working document), the character index (`avatars.ts`), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. `apps/api/demo.ts` and `apps/api/verify.ts` run the integration with Tu Tiên |
 | `apps/api/avatar` | The avatar (Charakuru) engine's backend, brought in from kit 2.0.0: the character folder store `store/` (atomic save with SHA-256 stamp and conflict check, `.charakit` export and import), the requests `requests/` (the request store, the 9 kinds, remake, request text), and the route handlers `server-*.mjs`. `server.mjs` serves the API only, on loopback, with `CHARAKURU_DATA_DIR` for the data folder. `studio.mjs` mounts the handlers per project under `/studio-api/v1/projects/<project>/avatars`, with the store in `AAA_HOME/projects/<project>/avatars`, for the Vite plugin (`tools/vite-avatars.ts`) and `server.ts` ([local architecture](local.md#characters)). Where each file came from: `packages/avatar/PROVENANCE.json` |
 | `apps/mcp` | Read-only MCP adapter over stdio |
@@ -63,30 +63,30 @@ When you edit a file on this list, do not add new wrong-way imports. `tools/test
 
 ### Opening a project
 
-`projects/studio-demo/index.html` draws the loading screen frame before any script, then runs `apps/studio/boot.ts`. Each step below reports progress to `apps/studio/boot-screen.ts`. A startup error becomes an error screen.
+`projects/studio-demo/index.html` draws the loading screen frame before any script, then runs `projects/studio-demo/studio/scene.ts`. Each step below reports progress to `apps/studio/boot-screen.ts`. A startup error becomes an error screen.
 
 1. `startSet()` in `projects/studio-demo/content/items.ts` picks the set to load from the address. `?item=` is the opening object. Since 2026-12-21 the only set is the fight: it loads for Tacet Construct, `?qa`, `?teamQA`, `?practice` and a page without `?item`; HIYUKI, Tạ Hồi Yến, Xuyên Vũ and local models need nothing more.
 2. Preload models, build the HUD in code (it only enters the page with `?qa`), build the audio button, bake the sounds and create the renderer.
 3. Create the two object slots, `fox` and `fight`, before the character cast, so the order of `scene.children` stays the same no matter when objects load.
 4. Load the cast, the Torii arena, the effect pools and the collision set.
-5. `stageFrame()` in `apps/studio/arenas/legacy-game-arena/fight/frame.ts` builds the frame: shared state, the stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`), camera, loop and `StudioHost`. Tạ Hồi Yến's fighter takes its place in the **Phòng tập** when she is on stage. If the set has the fight, the fight goes into its slot right away.
+5. `stageFrame()` in `projects/studio-demo/studio/arena/fight/frame.ts` builds the frame: shared state, the stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`), camera, loop and `StudioHost`. Tạ Hồi Yến's fighter takes its place in the **Phòng tập** when she is on stage. If the set has the fight, the fight goes into its slot right away.
 6. The warm-up compiles every material under the loading screen.
-7. `?qa` stops at the bare fight for tests (`window.__qa`). Every other page runs the loop, then `apps/studio/arenas/legacy-game-arena/fight/studio-host.ts` loads `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
+7. `?qa` stops at the bare fight for tests (`window.__qa`). Every other page runs the loop, then `projects/studio-demo/studio/arena/fight/studio-host.ts` loads `apps/studio/studio.ts` as a separate chunk. The loading screen stays until the Studio enters the page.
 8. The Studio loads `apps/studio/project/session.ts` and restores the session: it reads the saved working document and applies audio levels and presets. `?model=` opens a saved model. If the address only has `?project`, the Studio restores the previous view.
 
 ### Fight chunk and late-loaded objects
 
-The fight (`apps/studio/arenas/legacy-game-arena/fight/runtime.ts`: combat, moves, HUD, keys, parry ring, test hooks) is a separate chunk in its own slot. When the page opens without the fight, the Studio loads the fight the first time it is needed, through `fightFirst()` in `apps/studio/studio.ts`: entering the **Phòng tập** (training room), playing a fighter's move or selecting the construct.
+The fight (`projects/studio-demo/studio/arena/fight/runtime.ts`: combat, moves, HUD, keys, parry ring, test hooks) is a separate chunk in its own slot. When the page opens without the fight, the Studio loads the fight the first time it is needed, through `fightFirst()` in `apps/studio/studio.ts`: entering the **Phòng tập** (training room), playing a fighter's move or selecting the construct.
 
 Every in-page load goes through the warm gate `warmObject` in `packages/core/warm.ts`: `compileAsync` into the game's target, `initTexture` for every texture, one real frame under a cover, then `gpuFence`. Only after that does the object count as loaded, so the first move links no shaders. The fight is never unloaded. (Suhsin's slot, the one that unloaded and reported what remained, went with her on 2026-12-21.)
 
-The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `apps/studio/arenas/legacy-game-arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
+The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `projects/studio-demo/studio/arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
 
 The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. The stand-in fighter (`projects/studio-demo/content/practice/stand-in.ts`) fights for every item but Tạ Hồi Yến. Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit. The active rig supplies the blade and head anchors.
 
 ## Frame
 
-`loop()` in `apps/studio/arenas/legacy-game-arena/fight/frame.ts` runs on `requestAnimationFrame` and calls `tick()`. Tests at `?qa` call `tick()` themselves with their own time step.
+`loop()` in `projects/studio-demo/studio/arena/fight/frame.ts` runs on `requestAnimationFrame` and calls `tick()`. Tests at `?qa` call `tick()` themselves with their own time step.
 
 - **Fighter selection.** When the player takes control of Tạ Hồi Yến, the Phòng tập borrows her loaded preview rig, attaches it to the fighter group and drives movement, contact and hit reactions through the practice clock. On exit the rig returns to its stand and the previous Studio state is restored.
 - **Two clocks.** Real time, clamped at 1/24 s, drives hitstop, slow motion, shake and camera recovery. Scaled time drives motion, moves and effects. Hitstop brings scaled time to 0, so the whole picture freezes at once. The world clock (opponents, arena) slows to 4% when a fighter's move freezes time (none does since Qingxiao's ultimate left).

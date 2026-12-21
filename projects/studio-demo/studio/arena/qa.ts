@@ -5,11 +5,11 @@
 // (?teamQA, window.__qingQA) and Qingxiao's own keys (expression, jadeRig) went with her.
 // Scripts outside git read these names: a key added, dropped or renamed fails tsc here. Nothing here changes play.
 import type * as T from "three";
-import type { actors } from "../../../../projects/studio-demo/content/practice/actors";
+import type { actors } from "../../content/practice/actors";
 import type { Action, FightState } from "../../../../packages/runtime/fightstate";
 import type { renderer } from "../../../../packages/renderer/render";
 import { combatAudio } from "../../../../packages/audio/sound";
-import type { StandIn } from "../../../../projects/studio-demo/content/practice/stand-in";
+import type { StandIn } from "../../content/practice/stand-in";
 import { Mv } from "./fight/flags";
 
 type Stage = ReturnType<typeof renderer>;

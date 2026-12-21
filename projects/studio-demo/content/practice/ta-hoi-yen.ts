@@ -1,3 +1,4 @@
+import { TA_HOI_YEN } from "../characters/ta-hoi-yen";
 import { MathUtils, Vector3, type Object3D } from "three";
 import { BUFFER, type Action, type FightState } from "../../../../packages/runtime/fightstate";
 import { yenTakes, yenTravel, type createYenMotion } from "../characters/ta-hoi-yen-motion";
@@ -145,6 +146,7 @@ export function yenFighter(hero: Object3D, target: Vector3, motion: Motion, rele
   }
 
   return {
+    id: TA_HOI_YEN.id, name: TA_HOI_YEN.name,
     reset, hurt, press, tick, release, tip, base, head, dummyGap: 1.55,
     get speed() { return clip === run ? 3.2 * step : 0; },
     get label() { return stun ? "Trúng đòn" : clip.label; },

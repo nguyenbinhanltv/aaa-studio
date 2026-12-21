@@ -21,14 +21,14 @@ function walk(d) {
     statSync(p).isDirectory() ? walk(p) : all.push(p)
   }
 }
-for (const dir of ['apps/studio','packages','projects/studio-demo/content']) walk(join(root,dir))
+for (const dir of ['apps/studio','packages','projects/studio-demo']) walk(join(root,dir))
 
 // ---- files
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 const reached = new Set()
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ['apps/studio/boot.ts','apps/studio/home.ts'],
+  entryPoints: ['apps/studio/boot.ts','apps/studio/home.ts','apps/studio/editor.ts','projects/studio-demo/studio/index.ts'],
   bundle: true,
   write: false,
   metafile: true,

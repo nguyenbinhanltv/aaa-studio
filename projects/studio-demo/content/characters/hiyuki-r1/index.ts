@@ -2,9 +2,9 @@ import * as T from "three";
 import { stages, type Id, type SetPiece } from "../../effects/hiyuki-student10/stages.mjs";
 import { combatAudio } from "../../../../../packages/audio/combatAudioEngine";
 import { sceneLens } from "../../../../../packages/core/sceneLens";
-import { h } from "../../../../../apps/studio/ui/dom";
-import { commands } from "../../../../../apps/studio/ui/commands";
-import type { Clip } from "../../../../../apps/studio/timeline";
+import { h } from "../../../../../packages/project-api/elements";
+import {studio} from "../../../studio/services";
+import type { Clip } from "../../../../../packages/project-api/scene";
 import { motion } from "./motion";
 import { petals } from "../../effects/hiyuki-combat/petals.mjs";
 import { battleVoice } from "../hiyuki-combat/voice";
@@ -176,7 +176,7 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
     }
   }
   fx.onchange = () => { last = -1; refresh(); };
-  view.onchange = () => { void commands.run("camera.shot", "full"); last = -1; refresh(); };
+  view.onchange = () => { void studio.commands.run("camera.shot", "full"); last = -1; refresh(); };
   mix.onchange = selectSound;
   return {
     moves, play, stop, refresh,

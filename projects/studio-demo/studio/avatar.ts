@@ -8,15 +8,15 @@
 // on the grip: while one plays the katana moves to katana_grip.R in her right hand and the saya stays on the hip.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { r1Skills } from "../../projects/studio-demo/content/characters/hiyuki-r1";
-import type { combat } from "../../projects/studio-demo/content/characters/hiyuki-combat";
-import type { twinSkills } from "../../projects/studio-demo/content/characters/hiyuki-twin";
-import type { Clip } from "./timeline";
-import { katanaSkill, KATANA_CLIP } from "../../projects/studio-demo/content/characters/hiyuki-katana";
-import { actingLayer, performances, recordings } from "../../projects/studio-demo/content/characters/hiyuki-performance";
-import { katanaSfx } from "../../projects/studio-demo/content/characters/hiyuki-katana/sfx";
-import { iaiAudition } from "../../projects/studio-demo/content/characters/hiyuki-katana/audition";
-import { fitCollar, fitGrip } from "../../projects/studio-demo/content/characters/hiyuki-katana/fit";
+import type { r1Skills } from "../content/characters/hiyuki-r1";
+import type { combat } from "../content/characters/hiyuki-combat";
+import type { twinSkills } from "../content/characters/hiyuki-twin";
+import type { Clip } from "../../../packages/project-api/scene";
+import { katanaSkill, KATANA_CLIP } from "../content/characters/hiyuki-katana";
+import { actingLayer, performances, recordings } from "../content/characters/hiyuki-performance";
+import { katanaSfx } from "../content/characters/hiyuki-katana/sfx";
+import { iaiAudition } from "../content/characters/hiyuki-katana/audition";
+import { fitCollar, fitGrip } from "../content/characters/hiyuki-katana/fit";
 
 export const AVATAR = { id: "hiyuki", name: "HIYUKI", sub: "Avatar VRM · Charakuru", url: "/assets/hiyuki/HIYUKI.glb" } as const;
 const PROPS = { katana: "/assets/hiyuki/katana.glb", saya: "/assets/hiyuki/saya.glb", hip: "katana_hip.L", grip: "katana_grip.R" } as const;
@@ -100,7 +100,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         console.warn("HIYUKI: using GLB presets", error);
         return new Map() as typeof gestures;
       }),
-      import("../../projects/studio-demo/content/characters/hiyuki-twin").then((module) => module.twinSkills()).catch((error) => {
+      import("../content/characters/hiyuki-twin").then((module) => module.twinSkills()).catch((error) => {
         console.warn("HIYUKI: katana module unavailable", error);
         return new Map() as typeof twins;
       }),
@@ -199,7 +199,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         }
         if (hips && hipBone && gripBone) {
           try {
-            const module = await import("../../projects/studio-demo/content/characters/hiyuki-combat");
+            const module = await import("../content/characters/hiyuki-combat");
             kit = await module.combat(model, mixer, katanaProp, body, holder, at, skillAudio);
             kit.inPlace(inPlace);
           } catch (e) {
@@ -208,7 +208,7 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         }
         if (hips && gripBone) {
           try {
-            const module = await import("../../projects/studio-demo/content/characters/hiyuki-r1");
+            const module = await import("../content/characters/hiyuki-r1");
             r1 = await module.r1Skills(scene, model, body, at);
             r1.inPlace(inPlace);
             for (const [name, { clip }] of r1.moves) {
