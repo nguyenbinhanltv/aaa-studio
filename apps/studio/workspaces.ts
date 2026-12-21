@@ -11,7 +11,7 @@ export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx
  *  machine. (The workshop's old tree row, `t:charakuru`, went when W3 made it a workspace.) */
 export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill";
 /** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
- *  list, the move list, the VFX rooms, the workshop's panel (W3), the sound list (W5) and the Phòng tập's controls (W7). */
+ *  list, the move list, the VFX rooms, Xưởng nhân vật's characters (A3), the sound list (W5) and the Phòng tập's controls (W7). */
 export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx" | "practice";
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
@@ -33,8 +33,10 @@ export interface Workspace {
 export const WORKSPACES: readonly Workspace[] = [
   // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
   { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
-  // Studio v3 W3: the workshop itself (apps/studio/charakuru.ts), over the viewport, the inspector and the dock; no tree.
-  { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+  // Round A3: Xưởng nhân vật (apps/studio/avatar/): the project's characters in the browser, the steps over the viewport,
+  // the step on view and the VRM's information in the inspector, the agent's progress in the dock; no tree. The id stays
+  // `charakuru` for old links (docs/planning/charakuru.md, decision 1).
+  { id: "charakuru", label: "Xưởng nhân vật", icon: "shirt", browser: ["charakuru"], inspector: ["Bước", "Thông tin VRM", "Ghi chú"], dock: ["Tiến trình", "Hiệu năng"], stage: "light", items: [] },
   // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
   { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
   // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
@@ -49,8 +51,9 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
 ];
 
-/** Other names a workspace answers to: the ?practice flag's, the VRM workshop's. (The old drawer "VFX" is the id.) */
-const ALIASES: Record<string, WorkspaceId> = { practice: "arena", vrm: "charakuru", "xuong vrm": "charakuru" };
+/** Other names a workspace answers to: the ?practice flag's, the VRM workshop's and its label before A3. (The old drawer
+ *  "VFX" is the id.) */
+const ALIASES: Record<string, WorkspaceId> = { practice: "arena", vrm: "charakuru", "xuong vrm": "charakuru", "xuong charakuru": "charakuru" };
 
 /** The workspace an id, a label ("Thư viện VFX", any case, with or without marks) or an old name stands for. */
 export function workspaceOf(name: unknown): WorkspaceId | undefined {
