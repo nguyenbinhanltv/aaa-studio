@@ -130,3 +130,26 @@ test('backup failure never resets the project and a conflicting profile cannot t
     s.close()
   }
 })
+
+test('a retried write whose answer was lost is applied once', () => {
+  using tmp = mkdtempDisposableSync(join(tmpdir(), 'aaa-editor-retry-'))
+  const s = new Store(tmp.path)
+  try {
+    const c = init(s, demoId)
+    const state = (editor(s, c) as any).state
+    const request = '6f1c1f4e-55a5-4c55-9a3d-0f8a0e8a4b11'
+    const save = { action: 'save', base: 0, request, state: { ...state, note: 'mot' } }
+    const once = editor(s, c, save) as any
+    assert.equal(once.revision, 1)
+    assert.deepEqual(editor(s, c, save), once)
+    assert.throws(() => editor(s, c, { ...save, request: '0d7c3a39-1a43-4c2e-8f55-2f4d4c3b0a77' }), /STALE_BASE/)
+    assert.throws(() => editor(s, c, { ...save, request: undefined }), /STALE_BASE/)
+    const reset = { action: 'reset', base: 1, request: '9b0e6a51-3c1d-4f7e-b2a8-5d4c3e2f1a00' }
+    assert.equal((editor(s, c, reset) as any).revision, 2)
+    assert.equal((editor(s, c, reset) as any).revision, 2)
+    assert.throws(() => editor(s, c, { ...reset, action: 'restore', revision: 1 }), /STALE_BASE/)
+    assert.equal((editor(s, c) as any).backups.length, 1)
+  } finally {
+    s.close()
+  }
+})
