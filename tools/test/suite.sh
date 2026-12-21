@@ -44,6 +44,7 @@ run node tools/test/layout.mjs
 run node tools/test/deadcode.mjs
 run node tools/studio/project-catalog.mjs
 run node tests/project-server.mjs
+run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
 q node tests/project.mjs "$DIST"
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
 q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
