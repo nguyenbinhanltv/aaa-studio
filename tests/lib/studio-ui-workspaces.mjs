@@ -213,16 +213,18 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
     report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
     assert(picks.includes('qing') && picks.length >= 4, 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
-    // From Qingxiao, through every other one and back to her.
+    // From Qingxiao, through every other one and back to Qingxiao. Tạ Hồi Yến has no clips (a T-pose VRM with blendshapes,
+    // from the private project store), so picking her must empty the list instead.
+    const clipless = new Set(['ta-hoi-yen'])
     await ev(() => window.__studio.choose('qing')); await wait(400)
     let before = (await clips()).join()
     for (const id of [...picks.filter((x) => x !== 'qing'), 'qing']) {
       await page.selectOption('#studio .st-picker select', id)
       await page.waitForFunction((id) => window.__studio.state().item === id, id, { timeout: 90000 })
-      const changed = await page.waitForFunction((before) => {
+      const changed = await page.waitForFunction(([before, empty]) => {
         const l = [...document.querySelectorAll('#studio [data-ui="browser"] .st-clip[data-clip]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.clip)
-        return l.length > 0 && l.join() !== before
-      }, before, { timeout: 30000 }).then(() => true, () => false)
+        return empty ? l.length === 0 : l.length > 0 && l.join() !== before
+      }, [before, clipless.has(id)], { timeout: 30000 }).then(() => true, () => false)
       await wait(300)
       const list = await clips(), value = await ev(() => document.querySelector('#studio .st-picker select').value)
       report.picker.picks[id] = { clips: list.length, first: list.slice(0, 3), changed, value }
