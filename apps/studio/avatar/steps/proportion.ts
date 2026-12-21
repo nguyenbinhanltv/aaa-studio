@@ -757,7 +757,8 @@ export function proportionStep(o: {
 
   /* ---------- the viewport: Tự do, Chính diện, Bên phải ---------- */
   const catcher = h("div", { class: "av-prop-catch", "aria-hidden": "true" });
-  const tip = h("span", { class: "av-prop-tip", role: "tooltip", hidden: true });
+  // The handle's name under the mouse, for the eye only (the handles are not reachable by keyboard; Nhập số is).
+  const tip = h("span", { class: "av-prop-tip", "aria-hidden": "true", hidden: true });
   const figs = (["front", "side"] as const).map((v) => h("figure", { class: "av-prop-view", data: { view: v }, "aria-label": `Khung ${VIEW_WORDS[v]}` }, h("figcaption", null, VIEW_WORDS[v])));
   const freeTag = h("span", { class: "av-prop-free" }, "Tự do");
   const views = h("div", { class: "av-prop-views", hidden: true, data: { ui: "avatar-views" } }, ...figs);
