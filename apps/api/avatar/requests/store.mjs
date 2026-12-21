@@ -12,6 +12,13 @@
 // complete, cancel and dismiss end the request. `begin` keeps the character's project.json
 // as project.request.json; stopping a working request puts it back, so the character
 // returns to where it was before the request (nothing made halfway is used).
+//
+// Xưởng nhân vật, round A7 (docs/planning/charakuru.md section 3.5): a time limit the kit has not.
+// A request copied, locked or running with no sign from the agent (create, begin, a resumed
+// begin, progress) for REQUEST_LIMIT_MS is `stale`: nothing changes by itself, the screen
+// offers to take it back (cancel, as the kit does) or to close it (`close`: the request ends as
+// `expired`, what the agent saved stays, like a failure). A report on a closed request tells the
+// agent to stop (code cancelled).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -25,6 +32,15 @@ import {pick,str} from './kind.mjs';
 
 export const REQUEST_FILE='request.json';
 export const RUNNING=Object.freeze(['lock','run']);
+/** How long a request may go without a sign from the agent before the screen offers to take it back or close it. */
+export const REQUEST_LIMIT_MS=30*60*1000;
+const WAITING=Object.freeze(['copied','lock','run']);
+/** The last sign of the agent (or the copy), and whether the request has gone past the limit. */
+export function staleness(r,at=Date.now()){
+ if(!r||!WAITING.includes(r.stage))return {seenAt:r?.seenAt??r?.updatedAt??null,staleAt:null,stale:false};
+ const seen=r.seenAt||r.updatedAt||r.createdAt,limit=Date.parse(seen)+REQUEST_LIMIT_MS;
+ return {seenAt:seen,staleAt:Number.isFinite(limit)?new Date(limit).toISOString():null,stale:Number.isFinite(limit)&&at>limit};
+}
 const ENDED_KEEP=30;
 const ALPHABET='0123456789abcdefghijklmnopqrstuvwxyz';
 export const newRequestId=()=>'r_'+Array.from(randomBytes(10),b=>ALPHABET[b%36]).join('');
@@ -33,9 +49,9 @@ const now=()=>new Date().toISOString();
 const fresh=()=>({version:1,current:null,ended:[]});
 
 // What the character list shows as `job` (the screen needs no other call).
-export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error};
+export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,...staleness(r)};
 // The request as GET /api/requests/current returns it.
-export const publicRequest=r=>r&&{id:r.id,characterId:r.characterId,kind:r.kind,from:r.from,to:r.to,stage:r.stage,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,input:r.input,createdAt:r.createdAt,updatedAt:r.updatedAt,...(r.text?{text:r.text}:{})};
+export const publicRequest=r=>r&&{id:r.id,characterId:r.characterId,kind:r.kind,from:r.from,to:r.to,stage:r.stage,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,input:r.input,createdAt:r.createdAt,updatedAt:r.updatedAt,...staleness(r),...(r.text?{text:r.text}:{})};
 
 const MESSAGES={
  busy:{ja:name=>`「${name}」の作業が終わるまで、ほかの依頼はできません。`,en:name=>`Wait until the work on "${name}" is done.`,ko:name=>`“${name}”의 작업이 끝날 때까지 다른 요청은 할 수 없습니다.`,'zh-CN':name=>`在“${name}”的工作结束前，无法发出其他请求。`},
@@ -45,6 +61,8 @@ const MESSAGES={
  unknown:{ja:'依頼が見つかりません。アプリで依頼文をコピーし直してください。',en:'The request was not found. Copy the request text from the app again.',ko:'요청을 찾을 수 없습니다. 앱에서 요청문을 다시 복사해 주세요.','zh-CN':'找不到这个请求。请在应用中重新复制请求文本。'},
  failed:{ja:'この依頼は失敗として終わっています。アプリで依頼し直してください。',en:'This request ended as failed. Make the request again in the app.',ko:'이 요청은 실패로 끝났습니다. 앱에서 다시 요청해 주세요.','zh-CN':'这个请求已以失败结束。请在应用中重新请求。'},
  notBegun:{ja:'まだ begin を実行していません。依頼文の開始のコマンドを先に実行してください。',en:'Run begin (the start command in the request text) first.',ko:'아직 begin을 실행하지 않았습니다. 요청문의 시작 명령을 먼저 실행해 주세요.','zh-CN':'还没有运行 begin。请先运行请求文本中的开始命令。'},
+ expired:{ja:'期限切れです。ユーザーがアプリでこの依頼を閉じました。ここで作業を止めてください。',en:'Timed out. The user closed this request in the app. Stop working on it now.',ko:'기한이 지났습니다. 사용자가 앱에서 이 요청을 닫았습니다. 여기서 작업을 멈춰 주세요.','zh-CN':'已超时。用户在应用中关闭了这个请求。请在此停止工作。'},
+ notStale:{ja:'期限を過ぎた依頼だけを閉じられます。',en:'Only a request past its time limit can be closed.',ko:'기한이 지난 요청만 닫을 수 있습니다.','zh-CN':'只能关闭已超时的请求。'},
  failNoReason:{ja:'エージェントから理由が届いていません。',en:'The agent sent no reason.',ko:'에이전트가 이유를 보내지 않았습니다.','zh-CN':'智能体没有发来原因。'}
 };
 const say=(key,lang,...a)=>{const m=MESSAGES[key][lang]??MESSAGES[key].en;return typeof m==='function'?m(...a):m;};
@@ -88,6 +106,7 @@ export class RequestStore{
   if(c&&(c.id===id))return c;
   const gone=this.state.ended.find(e=>e.id===id);
   if(gone?.reason==='cancelled')throw new StoreError('cancelled',say('cancelled',lang));
+  if(gone?.reason==='expired')throw new StoreError('cancelled',say('expired',lang));
   if(gone)throw new StoreError('request_done',say('done',lang));
   throw new StoreError('not_found',say('unknown',lang));
  }
@@ -105,7 +124,7 @@ export class RequestStore{
    }
    const reuse=validRequestId(id)&&c?.id!==id&&!this.state.ended.some(e=>e.id===id);
    const t=now(),r={id:reuse?id:newRequestId(),characterId,kind:name,from:kind.from,to:kind.to,stage:preview?'preview':'copied',
-    steps:pick(kind.steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:kind.input(project,input||{}),lang,createdAt:t,updatedAt:t};
+    steps:pick(kind.steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:kind.input(project,input||{}),lang,createdAt:t,updatedAt:t,seenAt:t};
    if(preview)return r;
    if(typeof text==='string'&&text.trim())r.text=text.slice(0,20000);
    if(c)this.state.ended=[{id:c.id,characterId:c.characterId,reason:c.stage==='failed'?'dismissed':'cancelled',at:t},...this.state.ended].slice(0,ENDED_KEEP);
@@ -126,8 +145,8 @@ export class RequestStore{
    const resumed=RUNNING.includes(r.stage);
    if(!resumed){
     await keepBase(characterFolder(r.characterId,this.root));
-    Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:now()});await this.save();
-   }
+    const t=now();Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:t,seenAt:t});await this.save();
+   }else{r.seenAt=now();await this.save();}   // A7: a resumed begin is a sign of the agent (the step stays)
    return {request:r,resumed};
   });
  }
@@ -140,7 +159,7 @@ export class RequestStore{
    const n=Number.isInteger(steps)&&steps>0?steps:r.steps.length||1;
    if(Number.isInteger(step)&&step>0){r.index=Math.min(step-1,Math.max(r.steps.length-1,0));r.progress=Math.max(0,Math.min(0.99,(step-1)/n));}
    if(line!==undefined)r.line=str(line,200);
-   r.stage='run';r.updatedAt=now();await this.save();
+   r.stage='run';r.updatedAt=r.seenAt=now();await this.save();
    return r;
   });
  }
@@ -184,6 +203,18 @@ export class RequestStore{
    if(!r||r.id!==id)return null;   // already gone: nothing to close
    if(r.stage!=='failed')throw new StoreError('bad_stage',r.lang==='ja'?'失敗した依頼だけを閉じられます。':'Only a failed request can be closed.');
    await this.end('dismissed');return null;
+  });
+ }
+
+ // A7: close a request past its time limit. What the agent saved stays (the base is dropped,
+ // as a failure does); the request ends as `expired` and a later report is told to stop.
+ close(id){
+  return this.serial(async()=>{
+   const r=this.state.current,lang=await this.language();
+   if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',lang));
+   if(!staleness(r).stale)throw new StoreError('bad_stage',say('notStale',lang));
+   if(RUNNING.includes(r.stage))await dropBase(characterFolder(r.characterId,this.root));
+   await this.end('expired');return null;
   });
  }
 

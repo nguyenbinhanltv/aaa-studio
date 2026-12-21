@@ -109,6 +109,7 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
    if(action==='fail'){const r=await store.fail(id,body.reason);return sendJSON(res,200,{ok:true,stage:r.stage}),true;}
    if(action==='cancel')return sendJSON(res,200,await store.cancel(id)),true;
    if(action==='dismiss')return sendJSON(res,200,await store.dismiss(id)),true;
+   if(action==='close')return sendJSON(res,200,await store.close(id)),true;   // A7: a request past its time limit
    throw new StoreError('not_found','見つかりません。');
   }catch(e){await sendError(res,e,root);return true;}
  };
