@@ -16,8 +16,8 @@ import './panel.css'
 const messages: Record<string, string> = {
   STALE_BASE: 'Dự án đã thay đổi ở cửa sổ khác. Sao chép phần cần giữ rồi tải lại trang trước khi lưu.',
   PROFILE_CONFLICT: 'Mã Studio Demo đang thuộc hồ sơ khác. Kiểm tra kho trên máy.',
-  INVALID_GLB: 'Tệp GLB không hợp lệ.',
-  EXTERNAL_URI: 'Model cần đóng gói toàn bộ dữ liệu trong GLB.',
+  INVALID_GLB: 'Tệp GLB hoặc VRM không hợp lệ.',
+  EXTERNAL_URI: 'Model cần đóng gói toàn bộ dữ liệu trong một tệp.',
   DISK_FULL: 'Ổ đĩa không đủ chỗ.',
   BODY_LIMIT: 'Dữ liệu vượt giới hạn cho một lần lưu.',
   BACKUP_FAILED: 'Sao lưu không thành công. Dự án vẫn nguyên vẹn.',
@@ -67,7 +67,7 @@ export async function openProject(inStudio: boolean) {
         <button data-bin hidden></button>
         <input type="search" aria-label="Tìm tài nguyên" placeholder="Tìm model, clip, âm thanh…" data-filter>
         <div class="pe-list" data-list></div>
-        <label>Nhập model GLB tự chứa (tối đa 22 MiB)<input type="file" accept=".glb" data-file></label>
+        <label>Nhập GLB hoặc VRM tự chứa (tối đa 22 MiB)<input type="file" accept=".glb,.vrm" data-file></label>
         <div data-upload></div>
       </div>
       <div class="pe-col">
@@ -269,10 +269,10 @@ export async function openProject(inStudio: boolean) {
   file.onchange = () => {
     const f = file.files?.[0]
     if (!f) return
-    if (f.size > 22 * 1024 ** 2 || !f.name.toLowerCase().endsWith('.glb')) {
+    if (f.size > 22 * 1024 ** 2 || !/\.(glb|vrm)$/i.test(f.name)) {
       file.value = ''
       replace = undefined
-      status.textContent = 'Chọn GLB tối đa 22 MiB.'
+      status.textContent = 'Chọn GLB hoặc VRM tối đa 22 MiB.'
       return
     }
     get('upload').textContent = (replace ? 'Thay tệp bằng ' : 'Sẽ thêm ') + f.name

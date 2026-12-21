@@ -1,5 +1,7 @@
 # Testing
 
+Set `AAA_HOI_YEN_VRM` to the approved private `Xie-Huiyan-v2.vrm` for the optional Tạ Hồi Yến case in `tests/studio-character.mjs`. It imports the model into an isolated Studio Demo store under another label, checks the stage geometry and 26 morphs, and leaves the live project untouched.
+
 Tests open a finished build in headless Chrome, muted. They never need `dist/`: build aside and point them at it.
 
 ## The full gate

@@ -27,7 +27,8 @@ import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
-import { XUELI, xueliStand } from "./xueli";
+import { XUELI, vrmStand } from "./xueli";
+import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -154,7 +155,7 @@ export interface StudioHost {
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (apps/studio/characters/local.ts), alive until the page reloads.
 // Which items need Suhsin is the table of projects/studio-demo/content/items.ts (Studio v2 G9b); the book of characters reads it too.
-type ItemId = "qing" | "hiyuki" | "xueli" | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}`;
+type ItemId = "qing" | "hiyuki" | "xueli" | typeof TA_HOI_YEN.id | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -167,8 +168,9 @@ const ALL: Item[] = [
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
   // A VRM avatar on a spot of her own (apps/studio/avatar.ts): not in the squad, with her own animation and katana clips.
   { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
-  // Tuyết Ly, a VRM character animated in Blender (apps/studio/xueli.ts): on the same far spot, one of the two at a time.
+  // VRM characters share a spot; only the selected stand is visible.
   { id: XUELI.id, group: "Nhân vật", name: XUELI.name, sub: XUELI.sub, box: [0, 1.7, 1.2] },
+  { id: TA_HOI_YEN.id, group: "Nhân vật", name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin khổng lồ", sub: "Hồ ly", box: [-1.5, 20, 14] },
   { id: "tacet", group: "Boss", name: "Tacet Construct", sub: "2 đòn", box: [0.2, 2.4, 2.2] },
@@ -208,14 +210,14 @@ export function mount(host: StudioHost) {
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.lights.light("stand")!);
   const avatar = avatarStand(host.scene, host.lights.light("stand")!);
-  const xueli = xueliStand(host.scene, host.lights.light("stand")!);
+  const xueli = vrmStand(host.scene, host.lights.light("stand")!, XUELI);
+  const hoiYen = vrmStand(host.scene, host.lights.light("stand")!, TA_HOI_YEN);
+  const vrmStands = [xueli, hoiYen];
   const avatarOn = (it = item) => it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
   const localOn = (it = item) => it.id.startsWith("local:");
-  const xueliOn = (it = item) => it.id === XUELI.id;
-  /** The VRM character on the far spot, if one is chosen: HIYUKI or Tuyết Ly. */
-  const own = (it = item) => (avatarOn(it) ? avatar : xueliOn(it) ? xueli : null);
+  const own = (it = item) => avatarOn(it) ? avatar : it.id === XUELI.id ? xueli : it.id === TA_HOI_YEN.id ? hoiYen : null;
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => {
@@ -304,7 +306,7 @@ export function mount(host: StudioHost) {
     // replay supplies its own unscaled step.
     const avatarRate = host.rate();
     avatar.tick(!replay.fixed && avatarRate > 0 ? raw / avatarRate : raw, avatarRate);
-    xueli.tick(raw, host.rate());
+    for (const stand of vrmStands) stand.tick(raw, host.rate());
     insp?.tick();
     tl?.frame();
     lanes?.frame();
@@ -561,10 +563,11 @@ export function mount(host: StudioHost) {
   // ---- Studio v3 W2: what the item on stage draws, for the Sổ nhân vật, Vật liệu and LOD tabs (apps/studio/characters/) --
   // The model of each kind of item: a weapon's stand, a VRM character's or a local model's spot (without its floor disc),
   // the giant, the boss group (the construct or Suhsin's duel body, whichever shows), else Qingxiao's root.
-  const floors = new Set<T.Object3D>([avatar.holder, xueli.holder, local.holder]);
+  const floors = new Set<T.Object3D>([avatar.holder, ...vrmStands.map((s) => s.holder), local.holder]);
   const modelNow = () => {
     const giant = item.id === "colossus" ? fox()?.colossal : undefined;
-    const roots = weaponOf() ? [stand.holder] : avatarOn() ? [avatar.holder] : xueliOn() ? [xueli.holder] : localOn() ? [local.holder] : giant ? [giant] : isBoss() ? [host.enemy] : [host.hero];
+    const currentStand = own();
+    const roots = weaponOf() ? [stand.holder] : currentStand ? [currentStand.holder] : localOn() ? [local.holder] : giant ? [giant] : isBoss() ? [host.enemy] : [host.hero];
     return readModel(roots, (o) => !!o.parent && floors.has(o.parent) && (o as T.Mesh).geometry?.type === "CircleGeometry");
   };
   materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: onStage, shown: shownSection("Vật liệu"), model: modelNow });
@@ -734,7 +737,7 @@ export function mount(host: StudioHost) {
       rate: (r?: number) => insp?.rate(r) ?? vfx?.rate(r) ?? host.rate(r),
       inPlace: (on: boolean) => {
         avatar.inPlace(on);
-        xueli.inPlace(on);
+        for (const stand of vrmStands) stand.inPlace(on);
         if (!isBoss()) host.inPlace(on);
       },
     },
@@ -1140,7 +1143,7 @@ export function mount(host: StudioHost) {
     if (w !== weaponShown || (w && stand.at.y !== y)) cam.cut();
     if (w) stand.lift(y);
     if (w) avatar.lift(y);
-    if (w) xueli.lift(y);
+    if (w) for (const stand of vrmStands) stand.lift(y);
     if (w) local.lift(y);
     // Studio v3 N1: the shared stage's floor goes with the subject: a weapon on the turntable, a VRM character or a
     // local model over the disc of its own (4 mm up, so the stage reads the same behind every item); the fighters at the
@@ -1149,7 +1152,7 @@ export function mount(host: StudioHost) {
     stage.spot(w ? subject.at : null, disc ? -0.004 : 0, weaponOf() ? stand.holder : null, stand.size.wide);
     const darkFloor = stage.arena !== "ink-wash-stage";
     avatar.ground(darkFloor);
-    xueli.ground(darkFloor);
+    for (const stand of vrmStands) stand.ground(darkFloor);
     local.ground(darkFloor);
     weaponShown = w;
   }
@@ -1358,7 +1361,7 @@ export function mount(host: StudioHost) {
     const w = weaponOf(it);
     stand.show(w ?? null);
     avatar.show(avatarOn(it));
-    xueli.show(xueliOn(it));
+    for (const stand of vrmStands) stand.show(own(it) === stand);
     local.show(localOn(it) ? it.id : null);
     cam.setShot(cam.shot);
     item = it;
@@ -1385,11 +1388,12 @@ export function mount(host: StudioHost) {
         if (o)
           void o.load().then((ok) => {
             if (own() !== o) return;
+            if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
-            else tl?.pick("idle");
+            else if (o !== hoiYen) tl?.pick("idle");
           });
         return;
       }

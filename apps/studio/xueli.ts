@@ -1,3 +1,4 @@
+// Shared VRM stage for the demo. Only Tuyết Ly uses the VRMA sequences below.
 // Tuyết Ly (雪璃) on her own spot in the Studio: an original VRM 1.0 character modelled, rigged and animated in Blender
 // (work/xueli/v01, not in git). public/assets/xueli/xueli.vrm (30 MB, not in git: see docs/production/assets.md) carries her
 // MToon materials, springs, expressions and her katana, rigid on the weapon_R bone, so no props are added here.
@@ -11,6 +12,8 @@
 // numbers, so the kit's hit frames and cancel windows (projects/studio-demo/content/effects/hiyuki-combat/kit.mjs) hold for her too. Its sequences cut
 // each move at the frame the next one may start and ease over 6 frames, as the Combat viewer does.
 import * as T from "three";
+import { pinnedModel } from "./project/session";
+import type { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { VRMAnimationLoaderPlugin, VRMLookAtQuaternionProxy, createVRMAnimationClip, type VRMAnimation } from "@pixiv/three-vrm-animation";
@@ -108,10 +111,11 @@ interface Entry extends Row {
   speed: number;
 }
 
-export function xueliStand(scene: T.Scene, key: T.Light) {
+export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI | typeof TA_HOI_YEN) {
+  const rows = character.id === XUELI.id ? LIST : [];
   const at = new T.Vector3(0, 0, -70);
   const holder = new T.Group();
-  holder.name = "studio_xueli";
+  holder.name = "studio_" + character.id;
   holder.position.copy(at);
   holder.visible = false;
   scene.add(holder);
@@ -123,7 +127,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
   const body = new T.Group();
   holder.add(body);
 
-  const size = { tall: 1.66, wide: 1.2 };
+  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: 1.45 };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
@@ -155,6 +159,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
   }
 
   function load() {
+    if (loading) return loading;
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
     loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
@@ -164,11 +169,14 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
         if (!a) throw new Error(file + ".vrma holds no VRM animation");
         return [file, a] as const;
       });
-    const files = [...new Set(LIST.flatMap((r) => r.files))];
-    loading ??= Promise.all([loader.loadAsync(XUELI.url), Promise.all(files.map(anim))])
+    const files = [...new Set(rows.flatMap((r) => r.files))];
+    const source = "url" in character
+      ? loader.loadAsync(character.url)
+      : pinnedModel(character).then((bytes) => loader.parseAsync(bytes, ""));
+    loading = Promise.all([source, Promise.all(files.map(anim))])
       .then(([gltf, anims]) => {
         const model = gltf.userData.vrm as VRM | undefined;
-        if (!model) throw new Error("xueli.vrm holds no VRM");
+        if (!model) throw new Error(character.id + " holds no VRM");
         vrm = model;
         VRMUtils.removeUnnecessaryVertices(model.scene);
         model.scene.traverse((o) => {
@@ -202,7 +210,7 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
           part.action.stop();
           return out;
         };
-        for (const r of LIST) {
+        for (const r of rows) {
           const segs = r.files.map((f, i): Seg => {
             const part = parts.get(f)!;
             const len = Math.min(r.cuts?.[i] ?? part.dur, part.dur);
@@ -210,12 +218,18 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
           });
           entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0 });
         }
-        play("idle");
+        if (entries.size) play("idle");
+        else {
+          // Static handoff: keep the approved bind pose and initialize springs on this stand.
+          holder.updateMatrixWorld(true);
+          model.springBoneManager?.reset();
+          model.update(0);
+        }
         return true;
       })
       .catch((e) => {
         error = String(e?.message ?? e);
-        console.warn("Tuyết Ly did not load:", error);
+        console.warn(character.name + " did not load:", error);
         loading = null;
         return false;
       });
@@ -352,7 +366,8 @@ export function xueliStand(scene: T.Scene, key: T.Light) {
       // The first frame after loading can carry the whole loading stall.
       const dt = Math.min(raw * rate, 0.1);
       clock += dt;
-      pose(dt);
+      if (playing) pose(dt);
+      else vrm?.update(dt);
     },
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,

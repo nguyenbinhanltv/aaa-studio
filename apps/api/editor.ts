@@ -56,7 +56,7 @@ const at = (s: Store, rev: number) => {
   )
   return changes.parse(JSON.parse(s.bytes(demoId, entry.files[0].hash).toString()))
 }
-function modelFile(s: Store, item: z.infer<typeof model>) {
+function modelHash(s: Store, item: z.infer<typeof model>) {
   const data = inspect(s, demoId, item.id, item.rev)
   ensure(
     item.id.startsWith('local-') &&
@@ -67,7 +67,10 @@ function modelFile(s: Store, item: z.infer<typeof model>) {
     'BAD_MODEL',
     422,
   )
-  return s.bytes(demoId, data.files[0].hash)
+  return data.files[0].hash
+}
+function modelFile(s: Store, item: z.infer<typeof model>) {
+  return s.bytes(demoId, modelHash(s, item))
 }
 function checkGlb(bytes: Buffer) {
   ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT', 413)
@@ -89,17 +92,22 @@ function checkGlb(bytes: Buffer) {
 export function editor(s: Store, contract: string, input?: unknown) {
   const head = () =>
     Number(s.get('select head from assets where project=? and asset=?', demoId, stateId)?.head ?? 0)
-  const result = (revision: number) => ({
-    project: demoId,
-    revision,
-    state: at(s, revision),
-    backups: s
-      .all(
-        "select detail from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
-        demoId,
-      )
-      .map((row) => JSON.parse(row.detail).revision as number),
-  })
+  const result = (revision: number) => {
+    const state = at(s, revision)
+    return {
+      project: demoId,
+      revision,
+      state,
+      // Derived from the selected versions, never accepted as editable state.
+      modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, m)])),
+      backups: s
+        .all(
+          "select detail from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
+          demoId,
+        )
+        .map((row) => JSON.parse(row.detail).revision as number),
+    }
+  }
   if (input === undefined) return result(head())
   const fetchModel = z
     .object({ action: z.literal('model'), id })

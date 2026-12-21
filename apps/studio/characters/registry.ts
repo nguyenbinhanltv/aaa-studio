@@ -5,6 +5,7 @@
 // Studio v3 W2: the book holds the bosses and the weapons too (a weapon is equipment: its entry names whose it is, and its
 // owner's entry lists it), so it gathers every item the Nhân vật workspace shows.
 import { AVATAR } from "../avatar";
+import { TA_HOI_YEN } from "../../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { XUELI } from "../xueli";
 import { WEAPONS } from "../weapons";
 
@@ -66,6 +67,15 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     sockets: ["weapon_R"],
     spine: { version: "4.1", notes: "VRM 1.0 dựng trong Blender: katana cứng trên xương weapon_R (một attachment, không slot đổi); biểu cảm VRM ứng với deform; tám clip VRMA." },
     notes: "Nhân vật VRM (apps/studio/xueli.ts), không phải đấu thủ; file 30 MB không có trong git, dựng lại theo docs/production/assets.md. Xương đầu tìm theo tên head.",
+  }),
+  repo({
+    id: TA_HOI_YEN.id,
+    name: TA_HOI_YEN.name,
+    item: TA_HOI_YEN.id,
+    files: [], // Private editor model, outside the public asset manifest.
+    rigRoot: "root",
+    gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
+    notes: `Xie Huiyan v2 · VRM 1.0 từ Charakuru. Tư thế chữ T, 26 blendshape. Nhập ${TA_HOI_YEN.file} trong Dự án và lưu trên máy để xem.`,
   }),
   repo({
     id: "suhsin",

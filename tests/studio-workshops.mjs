@@ -272,7 +272,7 @@ async function character() {
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.origin, e.files[0]]))
   // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
-  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven'], 'the book')
+  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))

@@ -139,6 +139,10 @@ Tham số trùng với lúc trang vừa mở (workspace Hoạt ảnh, lưới tr
 
 ## Chọn mục (cây mục ở bảng Danh mục)
 
+**Tạ Hồi Yến · Xie Huiyan v2** nằm trong **Nhân vật** của Studio Demo. Mở trực tiếp bằng `?project=studio-demo&ws=character&item=ta-hoi-yen`. Studio chỉ nạp VRM khi chọn nhân vật. Bản này có tư thế chữ T và 26 blendshape. Katana và clip chiến đấu chưa có trong bản bàn giao.
+
+Trên máy mới, mở **Dự án**, nhập `Xie-Huiyan-v2.vrm` đã duyệt, lưu rồi chọn **Tạ Hồi Yến**. Studio nhận bản đã lưu theo SHA-256, kể cả khi đã đổi nhãn. Nếu thiếu tệp, xem [cách cài model](../production/assets.md).
+
 - **Tìm mục…:** gõ không dấu cũng được; **Enter** chọn mục khớp đầu tiên, **Esc** xoá ô tìm.
 - Đi bằng bàn phím: xem **Trong cây mục** ở phần Phím tắt.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.

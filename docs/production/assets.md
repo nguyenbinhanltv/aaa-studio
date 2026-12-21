@@ -2,6 +2,10 @@
 
 Models live under `public/assets/`. Files of 5 MB or more are not committed (see below).
 
+## Private Studio Demo character
+
+Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/studio-demo/content/characters/ta-hoi-yen.ts) pins the SHA-256 of the approved Charakuru export. The binary is not tracked or copied into the build. In Studio Demo, import the original `Xie-Huiyan-v2.vrm` through the project panel and save. A previous GLB import with identical bytes also works. The project editor accepts self-contained GLB and VRM up to 22 MiB. A reset removes the local reference until the project is restored or the file imported again.
+
 ## What ships
 
 `tools/test/docs.mjs` checks the clip and triangle counts in this table.

@@ -98,7 +98,7 @@ const stageNow = (page) => page.evaluate(() => (typeof window.__studio.stage ===
 const programs = (page) => page.evaluate(() => window.__studio.arena().programs)
 const pick = async (page, id, ms) => {
   const ok = await page.evaluate((i) => window.__studio.choose(i).then(() => true, () => false), id)
-  await page.waitForTimeout(ms ?? (/^(hiyuki|xueli)$/.test(id) ? 4000 : id.startsWith('w:') ? 1400 : 1600))
+  await page.waitForTimeout(ms ?? (/^(hiyuki|xueli|ta-hoi-yen)$/.test(id) ? 4000 : id.startsWith('w:') ? 1400 : 1600))
   return ok
 }
 
@@ -124,7 +124,7 @@ try {
   const items = tree.filter((id) => !id.startsWith('s:') && !id.startsWith('local:') && !id.startsWith('skill:'))
   report.items = {}
   const p0 = await programs(page)
-  const lazy = new Set(['hiyuki', 'xueli'])
+  const lazy = new Set(['hiyuki', 'xueli', 'ta-hoi-yen'])
   const elsewhere = []
   let ref = null
   // The reference: the first item of the tree.

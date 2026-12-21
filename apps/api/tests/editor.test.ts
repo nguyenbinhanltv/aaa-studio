@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, readFileSync } from 'node:fs'
-import { Store, createFile } from '../db.ts'
+import { Store, createFile, hash } from '../db.ts'
 import { init, start, configuredProjects } from '../server.ts'
 import { client, keyPath, project } from '../client.ts'
 import { editor, demoId, localEditor } from '../editor.ts'
@@ -43,6 +43,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.equal(first.state.models.length, 1)
     assert.throws(() => editor(s, contract, save), /STALE_BASE/)
     const id = first.state.models[0].id
+    assert.deepEqual(first.modelHashes, { [id]: hash(Buffer.from(glb, 'base64')) })
     assert.deepEqual(editor(s, contract, { action: 'model', id }), { base64: glb })
     assert.throws(
       () => editor(s, contract, { ...save, base: 1, upload: { label: 'bad', base64: 'AQID' } }),
@@ -51,6 +52,7 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     assert.throws(() => editor(s, contract, { action: 'restore', base: 1, revision: 1 }), /NO_BACKUP/)
     const reset = editor(s, contract, { action: 'reset', base: 1 }) as any
     assert.deepEqual(reset.state, initial.state)
+    assert.deepEqual(reset.modelHashes, {})
     assert.deepEqual(reset.backups, [1])
     assert.throws(() => editor(s, contract, { action: 'model', id }), /NOT_FOUND/)
     createFile(s.file(demoId, 'annotations', 'notes.json'), '[]')
@@ -70,6 +72,10 @@ test('local defaults, durable in-place edits, conflicting tabs, reversible reset
     const saved = editor(other, c, { action: 'restore', revision: 1, base: 2 }) as any
     assert.equal(saved.state.note, 'đã sửa')
     assert.equal(saved.state.models.length, 1)
+    assert.equal(
+      saved.modelHashes[saved.state.models[0].id],
+      hash(readFileSync(new URL('../../../public/assets/dummy.glb', import.meta.url))),
+    )
     assert.equal(saved.state.cues.hit, 0.35)
     assert.deepEqual(saved.state.removed, ['test'])
     assert.equal((editor(other, c) as any).revision, 3)
