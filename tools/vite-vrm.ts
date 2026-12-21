@@ -1,11 +1,12 @@
 // Native VRM workshop on the Studio Vite server (dev and preview).
-// Mounts the Charakuru kit's JSON API at /api and /__vrm/api, so the Studio UI
-// and the kit's agent-session talk to the same character store. The kit folder
-// stays outside this repo; the public build carries none of this.
-//   GET  /__vrm/status   {ready, kit, data}
-//   GET  /api/app        kit identity (agent-session)
-//   GET  /__vrm/walk.vrma  the kit's walk motion (the test drive's Đi bộ)
-//   GET  /__vrm/brand/<file>  the kit's logo, Tripo marks and Nano's picture (public/brand), shown as in the kit
+// Mounts the avatar engine's JSON API (apps/api/avatar, the Charakuru kit 2.0.0 brought into the repo)
+// at /api and /__vrm/api, so the Studio UI and pipelines/avatar/agent-session.mjs talk to the same
+// character store. Nothing is read from the kit folder on drive D; the public build carries none of this.
+//   GET  /__vrm/status   {ready, kit, data}  (kit: the engine root, which is this repo)
+//   GET  /api/app        engine identity (agent-session)
+//   GET  /__vrm/walk.vrma  the walk motion (packages/avatar/assets, the test drive's Đi bộ)
+//   GET  /__vrm/brand/<file>  the old workshop's kit logo, Tripo marks and Nano's picture, read from the reference kit
+//                             folder when one is configured, 404 otherwise (kit branding is not in the repo; A3/A9 drop it)
 // Only requests from this machine are served.
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -32,13 +33,14 @@ const send = (res: ServerResponse, code: number, data: unknown) => {
   res.end(JSON.stringify(data))
 }
 
+// The engine modules are imported at run time by file URL, so Vite does not bundle them into its config.
 function kitUrl(kit: string, file: string) {
-  return pathToFileURL(resolve(kit, file)).href
+  return pathToFileURL(resolve(kit, 'apps', 'api', 'avatar', file)).href
 }
 
 async function load(): Promise<Engine | null> {
   const c = charakuruConfig()
-  if (!c.kit || !existsSync(resolve(c.kit, 'server.mjs'))) return null
+  if (!c.kit) return null
   if (c.data) process.env.CHARAKURU_DATA_DIR = c.data
   const [{ createSettingsHandler }, { createCharactersHandler }, { createEarlyHandler }, { createLateHandler }, { createRequestsHandler }] =
     await Promise.all([
@@ -67,7 +69,7 @@ function engineOf() {
   return engine
 }
 
-// The kit's brand files the workshop shows (only these names: no path from the request reaches the disk).
+// The kit's brand files the old workshop shows (only these names: no path from the request reaches the disk).
 const BRAND: Record<string, string> = { 'logo.svg': 'image/svg+xml', 'tripo-light.png': 'image/png', 'tripo-dark.png': 'image/png', 'nano-avatar.jpg': 'image/jpeg' }
 
 function apiPath(url: string) {
@@ -92,8 +94,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
       return send(res, 200, { ready: !!e, kit: e?.kit ?? c.kit, data: e?.data ?? c.data })
     }
     if (route.kind === 'walk' && e) {
-      const file = resolve(e.kit, 'public', 'elyth_base_walk_v1.vrma')
-      if (!existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Kit không có chuyển động đi bộ.' } })
+      const file = resolve(e.kit, 'packages', 'avatar', 'assets', 'elyth-base-walk.vrma')
+      if (!existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Thiếu chuyển động đi bộ (packages/avatar/assets).' } })
       const bytes = readFileSync(file)
       res.statusCode = 200
       res.setHeader('Content-Type', 'model/gltf-binary')
@@ -101,10 +103,11 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
       res.setHeader('Cache-Control', 'no-cache')
       return res.end(bytes)
     }
-    if (route.kind === 'brand' && e) {
+    if (route.kind === 'brand') {
       const type = BRAND[route.path]
-      const file = resolve(e.kit, 'public', 'brand', route.path)
-      if (!type || !existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
+      const kit = charakuruConfig().reference
+      const file = kit ? resolve(kit, 'public', 'brand', route.path) : ''
+      if (!type || !file || !existsSync(file)) return send(res, 404, { error: { code: 'not_found', message: 'Not found' } })
       const bytes = readFileSync(file)
       res.statusCode = 200
       res.setHeader('Content-Type', type)
@@ -112,7 +115,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
       res.setHeader('Cache-Control', 'max-age=3600')
       return res.end(bytes)
     }
-    if (!e) return send(res, 503, { error: { code: 'unconfigured', message: 'Chưa thấy kit Charakuru trên máy này.' } })
+    if (!e) return send(res, 503, { error: { code: 'unconfigured', message: 'Không thấy bộ máy nhân vật trong repo (apps/api/avatar).' } })
     req.url = route.path + route.search
     for (const handler of e.handlers) {
       if (await handler(req, res, route.path)) return
