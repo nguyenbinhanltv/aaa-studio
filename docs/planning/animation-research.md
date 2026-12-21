@@ -241,7 +241,7 @@ Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/a
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
 
-**Sources read and pilot T2-1 run on 2026-12-21; its findings are in the skill. Pilots T2-2 to T2-4 have not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+**Sources read and pilots T2-1 and T2-3 run on 2026-12-21; their findings are in the skill. Pilots T2-2 and T2-4 have not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
 
 ### What was read and how far it can be trusted
 
@@ -336,6 +336,36 @@ Parked: シドウミツキ, [01/12/2020](https://x.com/V_sdmk/status/13337083674
 Parked: Masahiro Emoto, [26/01/2024](https://x.com/masahiroemotion/status/1750763554020659317) (the claim is in an image), and stepped playback on twos or threes, which is a style decision for the user. No source gives frame counts for a 3D sword wind-up.
 
 **Pilot T2-3.** Build a spacing and dwell descriptor from the same rows track 1 already captures (`frame`, `tip`, `root`): tip travel per frame, runs of frames below 10 % of peak speed, where the longest run sits, and one of the four spacing labels. Run it on strokes the user approved and on strokes the user rejected. **If it does not separate them, drop all five sources.** Hit timing, cancel windows and hit-stop values stay read-only; anything found about them goes to gameplay as a note.
+
+**Result of T2-3 (21/12/2026).** No HIYUKI stroke is on record as rejected, so the planned test (separate approved from rejected strokes) could not run. In its place the descriptor had to pass tip paths with known timing, separate the kit's heavy moves from its light ones, and show a difference against a reference performance on the same rig. It did all three. The swing is the run of frames above 10 % of the peak tip speed; frames are at 60 Hz.
+
+| Stroke | Hit frame | Peak frame | Peak tip speed (m/s) | Held before release | To peak | Peak to rest | Spacing |
+|---|---:|---:|---:|---:|---:|---:|---|
+| A1 · sweep | 16 | 17 | 28.1 | 1 | 7 | 3 | even |
+| A2 · rising cut | 13 | 12 | 28.1 | 1 | 5 | 7 | slow both ends |
+| A3 · low cut | 25 | 27 | 24.4 | 1 | 11 | 6 | slow both ends |
+| H1 · heavy chop | 40 | 38 | 32.4 | 15 | 7 | 5 | slow start |
+| C1 · one-hand counter | 15 | 14 | 23.7 | 1 | 5 | 5 | even |
+| S1 · closing spin | 24 | 22 | 42.2 | 0 | 21 | 6 | slow start, swing starts on the first frame |
+| S2 · diagonal chop | 26 | 28 | 23.5 | 1 | 12 | 3 | slow both ends |
+| J1 · leaping chop | 40 | 38 | 33.7 | 10 | 6 | 8 | slow both ends |
+| J2 · leaping return | 30 | 28 | 26.7 | 1 | 8 | 9 | slow both ends |
+| Iai clip, final cut | – | 175 | 36.1 | 12 | 6 | 17 | slow end |
+| Iai clip, three earlier strokes | – | 47, 86, 125 | 13.2–14.7 | 1–3 | 2–24 | 8–20 | slow both ends |
+
+- **Only the two heaviest moves hold before release.** H1 holds 15 frames and J1 10; the other seven strokes hold 0 or 1. The iai clip's final cut holds 12. This is the pattern Richmond Lee times in 2D, and it separates the kit's weight classes as authored.
+- **The kit's blades stop two to three times sooner than the reference.** Tips fall below a tenth of their peak speed 3 to 9 frames after the peak (median 6); the iai strokes take 8 to 20 (median 16). A1 and S2 stop in 3 frames from 28 and 24 m/s. Whether that is the intended snap or a missing follow-through is a direction call; Black Beard Design Studio's note says a short wind-up is paid for with a longer follow-through.
+- **Every tip speed peak sits within 2 frames of its hit frame.** Nothing here asks for a change to hit timing.
+- The four spacing labels were all produced, but two sets of 9 and 4 strokes cannot say which label reads better.
+
+Limits: tip positions are in the character's own space without runtime travel. The reference is one mocap-based performance with one clear cut; it was not made for cancels. No render was reviewed and no stroke was retimed.
+
+**Decision (21/12/2026).** The five sources stay as questions to ask of a stroke, not as numbers. [The stroke descriptor](../../.agents/skills/aaa-combat-animation/scripts/stroke.mjs) and [its checks](../../.agents/skills/aaa-combat-animation/scripts/test-stroke.mjs) go into the skill's [pose blocking](../../.agents/skills/aaa-combat-animation/references/choreography.md). HIYUKI's kit is not retimed. Recorded for her: A1 and S2 are the strokes to look at first if follow-through is reviewed, and S1 has no still pose before its swing.
+
+```powershell
+node .agents/skills/aaa-combat-animation/scripts/test-stroke.mjs
+node pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
+```
 
 ### Question 4 · Does the idle face read as alive?
 
