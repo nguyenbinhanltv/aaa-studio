@@ -69,6 +69,7 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 ## Kế hoạch chuyên đề
 
 - [Nâng cấp kỹ năng animation từ Gait Motion](planning/gait-motion.md)
+- [Nghiên cứu bài viết trên X để nâng cấp kỹ năng hoạt ảnh](planning/animation-research.md)
 - [Studio mở trống, chỉ cài kèm studio-demo](planning/studio-demo.md)
 - [Giọng nhân vật · Kế hoạch kết nối AivisSpeech với Codex](planning/audio/aivisspeech.md)
 - [Chọn SFX miễn phí có sẵn trên ElevenLabs](planning/audio/free-sfx.md)
