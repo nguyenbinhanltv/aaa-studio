@@ -6,7 +6,7 @@ Công cụ biên tập nhân vật, chuyển động, VFX và âm thanh bằng T
 
 ## Chạy trên Windows
 
-Với Node 24.14–24.x, chạy các lệnh sau ở gốc bản clone mới để mở giao diện Studio. Xem [tài sản cần có](docs/production/assets.md) trước khi chạy. Trong worktree có node_modules dùng chung qua junction, bỏ qua bước cài lại.
+Với Node 24.14–24.x, chạy các lệnh sau ở gốc bản clone mới để mở giao diện Studio. Xem [tài sản cần có](docs/production/assets.md) trước khi chạy. Worktree tạo bằng `bash tools/studio/worktree.sh add <tên>` dùng chung `node_modules` và `apps/node_modules` qua junction, nên bỏ qua bước cài.
 
 ```powershell
 npm.cmd ci
@@ -14,7 +14,7 @@ npm.cmd --prefix apps ci --ignore-scripts
 npm.cmd run dev
 ```
 
-Mở địa chỉ Vite in ra. Đường dẫn / và /studio mở danh sách dự án. Chọn **Studio Demo → Mở dự án** để vào bảy không gian làm việc. Chọn **Tài nguyên** để chỉnh trực tiếp catalog trên máy. Trong trình biên tập, mở **Dự án → Lưu trên máy** rồi **Đóng dự án**. Liên kết cũ yêu cầu chọn Mở dự án trước khi tiếp tục. Xem [hướng dẫn sử dụng](docs/studio/guide.md) và [bộ kiểm thử](docs/development/testing.md).
+Mở địa chỉ Vite in ra. Đường dẫn / và /studio mở danh sách dự án. Chọn **Studio Demo → Mở dự án** để vào bảy không gian làm việc. Chọn **Tài nguyên** để chỉnh trực tiếp catalog trên máy. Trong trình biên tập, mở **Dự án → Lưu trên máy** rồi **Đóng dự án**. Liên kết không kèm `?project=studio-demo` dừng ở trang dự án; chọn **Mở dự án** để đi tiếp. Xem [hướng dẫn sử dụng](docs/studio/guide.md) và [bộ kiểm thử](docs/development/testing.md).
 
 Kho tài nguyên SQLite, worker và MCP chạy độc lập. Xem [cài đặt local](docs/operations/local.md) để nhập, duyệt, xuất và khôi phục gói. Cloud đang tạm hoãn.
 

@@ -2,11 +2,12 @@
 
 **Bắt đầu** · [Khởi chạy](../README.md) · [Trạng thái hiện tại](overview/current-state.md) · [Lộ trình](roadmap.md) · [Quy tắc agent](../AGENTS.md)
 
-Tìm theo công việc. Đọc hướng dẫn vận hành để chạy hệ thống. Xem kế hoạch và nghiên cứu để biết phần còn thử nghiệm. Mỗi chủ đề chỉ có một bản mặc định.
+Tìm theo công việc. [Trạng thái](overview/current-state.md) ghi điều đang đúng, [lộ trình](roadmap.md) ghi việc sắp làm. Kế hoạch chỉ giữ việc còn mở; nghiên cứu là tài liệu đối chiếu. Mỗi chủ đề có một trang hiện hành, viết bằng tiếng Việt.
 
 ## Tổng quan
 
 - [Trạng thái AAA Studio](overview/current-state.md)
+- [Lộ trình](roadmap.md)
 
 ## Kiến trúc
 
