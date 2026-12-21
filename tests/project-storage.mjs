@@ -4,7 +4,7 @@
 // baselines is copied into studio-demo's on first use without leaving an empty one behind where there was none.
 //   node tests/project-storage.mjs <buildDir>
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch, buildDir } from './lib/studio-page.mjs'
@@ -18,6 +18,8 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const say = (...a) => console.log('[project-storage]', ...a)
 const P = 'studio-demo:'
+// apps/studio/project/storage.ts names the demo's id itself; it must be the project's.
+assert.equal(JSON.parse(readFileSync('projects/studio-demo/project.json', 'utf8')).id + ':', P)
 let browser
 try {
   browser = await launch()

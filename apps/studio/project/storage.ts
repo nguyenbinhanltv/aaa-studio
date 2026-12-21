@@ -9,7 +9,6 @@
 //   adoptDatabase(...)    hands an old database without project to studio-demo, once
 // Data saved before P6 without a project came from the only project there was, studio-demo: it is copied there once
 // (a key already set under studio-demo wins), and the old keys are left as they were for a build that still reads them.
-import demo from '../../../projects/studio-demo/project.json'
 
 /** localStorage content, by the name it had before projects (the key studio-demo keeps is "studio-demo:" + it). */
 const CONTENT = {
@@ -27,13 +26,16 @@ const CONTENT = {
 /** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
 const DATABASES = { baselines: 'studio-baselines' } as const
 
+// The id of projects/studio-demo/project.json (tests/project-storage.mjs checks they agree). Not imported from it: the
+// launcher page imports that file too, and sharing it would give the launcher a chunk of its own (tests/project.mjs).
+const DEMO = 'studio-demo'
 // P7 adds the choice of project; until then the page always opens studio-demo.
-const active: string = demo.id
+const active: string = DEMO
 export const activeProject = () => active
 export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
 export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`
 
-const ADOPTED = `${demo.id}:adopted_v1`
+const ADOPTED = `${DEMO}:adopted_v1`
 
 /** The marker of what was adopted already: "local" for the localStorage keys, a database's old name for that one. */
 function adopted(): string[] {
@@ -50,12 +52,12 @@ function markAdopted(what: string) {
 
 /** Copy the old localStorage keys into studio-demo, once; runs before any module reads a project key. */
 function adoptLocal() {
-  if (active !== demo.id) return
+  if (active !== DEMO) return
   try {
     if (adopted().includes('local')) return
     for (const old of Object.values(CONTENT)) {
       const value = localStorage.getItem(old)
-      const key = `${demo.id}:${old}`
+      const key = `${DEMO}:${old}`
       if (value !== null && localStorage.getItem(key) === null) localStorage.setItem(key, value)
     }
     markAdopted('local')
@@ -91,7 +93,7 @@ const ask = <T>(r: IDBRequest<T>) =>
  *  A record studio-demo has under the same key wins. Failing leaves nothing marked, to try again on the next page. */
 export async function adoptDatabase(name: keyof typeof DATABASES, store: string, into: IDBDatabase) {
   const old = DATABASES[name]
-  if (active !== demo.id || adopted().includes(old)) return
+  if (active !== DEMO || adopted().includes(old)) return
   const from = await openOld(old)
   try {
     if (from?.objectStoreNames.contains(store)) {
