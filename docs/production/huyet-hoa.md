@@ -1,6 +1,8 @@
 # Huyết Hoa
 
-Gói ES module cho Three.js r180 và WebGL2. Chỉ cần thư mục `packages/vfx/huyet-hoa` và dependency three. Không tải texture, video, model hay âm thanh. Không yêu cầu camera hoặc renderer riêng. Đặt gốc trên sàn Y = 0, trục đứng +Y. Để xem toàn bộ hình, thử camera (0, 3.35, 8.1) nhìn về (0, 1.25, 0), FOV dọc 36°, tỉ lệ 16:9.
+Gói ES module cho Three.js r180 và WebGL2, ở `packages/vfx/huyet-hoa`. Chỉ cần thư mục này và dependency three. Không tải texture, video, model hay âm thanh. Không yêu cầu camera hoặc renderer riêng. Đặt gốc trên sàn Y = 0, trục đứng +Y. Để xem toàn bộ hình, thử camera (0, 3.35, 8.1) nhìn về (0, 1.25, 0), FOV dọc 36°, tỉ lệ 16:9.
+
+Xem trong Studio: workspace **Thư viện VFX** → phòng **Huyết Hoa** (`apps/studio/vfx/rooms/huyet-hoa.ts`), 10 chiêu.
 
 ```js
 import { createHuyetHoa, presets } from './packages/vfx/huyet-hoa/index.js'
@@ -48,6 +50,6 @@ Khung hình 60 Hz, khoảng [đầu, cuối). Mỗi đoạn được phát độ
 
 ## Kiểm tra
 
-Chạy node tests/huyet-hoa.mjs từ repo. Bao gồm 30/60/120 Hz, tua, hủy, 500 lần khởi động lại, nhập đích, giảm sáng và giải phóng. Khi kiểm tra Chrome headless WebGL2 ở 640×360, qua 50 chu kỳ của 10 mốc chính, bộ đếm geometry giữ ở 10 kể cả sàn và về 1 sau dispose, texture ở 0. Những lớp ngoài mốc chính có thể dùng thêm geometry. Trạng thái mẫu lặp lại theo seed. Đọc lại màu GPU có sai lệch nhỏ ở một số pixel, không bảo đảm ảnh giống từng byte.
+Chạy `node tests/huyet-hoa.mjs` từ gốc repo. Bao gồm 30/60/120 Hz, tua, hủy, 500 lần khởi động lại, nhập đích, giảm sáng và giải phóng. Khi kiểm tra Chrome headless WebGL2 ở 640×360, qua 50 chu kỳ của 10 mốc chính, bộ đếm geometry giữ ở 10 kể cả sàn và về 1 sau dispose, texture ở 0. Những lớp ngoài mốc chính có thể dùng thêm geometry. Trạng thái mẫu lặp lại theo seed. Đọc lại màu GPU có sai lệch nhỏ ở một số pixel, không bảo đảm ảnh giống từng byte.
 
 Đo riêng cảnh thử 1920×1080 có khử răng cưa trên RTX 3060 Ti, Chrome ANGLE D3D11. Mỗi phép đo dùng 10 lượt làm nóng, 50 mẫu quanh mốc chính và EXT_disjoint_timer_query_webgl2. GPU p95 cả cảnh gồm sàn khoảng 0,60 ms cho rose, 1,36 ms cho eclipse trong lần đo cuối. Tương ứng 7 và 6 draw calls kể cả sàn. Không suy ra hiệu năng game, mobile hay chi phí tăng thêm so với cảnh gốc.

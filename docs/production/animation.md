@@ -1,23 +1,25 @@
-# Animation
+# Hoạt ảnh
 
-## How the game plays a clip
+Tài liệu này cho Qingxiao và boss Suhsin. Clip của HIYUKI ở [trang HIYUKI](character/hiyuki.md), của Tuyết Ly ở [assets.md](assets.md#tuyết-ly).
 
-- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` maps the arena controls to her clips and runs her action clock (hitstop and Studio seeking included); `projects/studio-demo/content/vfx/stringblade.ts` plays them on the hidden old rig, which drives her Frostblade body.
-- Qingxiao's events (hit windows, cancel, power, foot locks) are in `qingxiao-frostblade-events.json`.
+## Trận đấu phát clip thế nào
 
-Rules learned the hard way:
+- Qingxiao là đấu thủ duy nhất. `projects/studio-demo/content/practice/team.ts` gắn phím điều khiển với clip và chạy đồng hồ hành động của cô (gồm hitstop và lúc Studio tua). `projects/studio-demo/content/vfx/stringblade.ts` phát clip trên rig cũ chạy ẩn, rig này điều khiển thân Frostblade.
+- Sự kiện của Qingxiao (cửa trúng đòn, cửa hủy, `power`, khóa chân) nằm trong `qingxiao-frostblade-events.json`.
 
-- Keep rotation tracks on one side of the quaternion sphere. `tools/glb-quats.mjs` counts the keys that are not, and `tests/combat-assets.mjs` fails on any. Pack with `--level medium`: the default level's filter undoes it.
-- A foot plant is an offset that fades in and out. Dropping it in one frame shows as a jump.
-- Scale start, stop and pivot clips in time, not distance, or the feet slide.
+Quy tắc đã rút ra:
 
-How each rig repair and clip was tuned, with before and after numbers, is in the headers of the scripts and in the README as it was until 2026-12-16: `git show beb0c4d:README.md`.
+- Giữ các kênh xoay trên cùng một nửa mặt cầu quaternion. `tools/glb-quats.mjs` đếm các khóa lệch nửa, `tests/combat-assets.mjs` báo lỗi nếu có. Nén bằng `--level medium`: bộ lọc của mức mặc định làm hỏng điều này.
+- Khóa chân là một độ dời tăng dần rồi giảm dần. Bỏ khóa trong một khung trông như cú giật.
+- Co giãn clip bắt đầu, dừng và xoay theo thời gian chứ không theo quãng đường, nếu không chân sẽ trượt.
 
-## Exporting
+Cách chỉnh từng lần sửa rig và từng clip, kèm số đo trước và sau, nằm trong phần đầu các script và trong git.
 
-Export to a folder of your own first, look at it, then copy into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
+## Xuất
 
-**Qingxiao** (`pipelines/blender/qingxiao.py`), then three passes on the uncompressed file, in this order:
+Xuất ra thư mục riêng, xem kết quả, rồi mới chép vào `public/`. `B` là `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
+
+**Qingxiao** (`pipelines/blender/qingxiao.py`), sau đó ba lượt trên file chưa nén, đúng thứ tự:
 
 ```sh
 QX_OUT="$PWD/work/qx-out" "$B" -b --python pipelines/blender/qingxiao.py
@@ -28,16 +30,16 @@ npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/d.glb --level m
 node tools/glb-tiny-images.mjs work/qx-out/d.glb work/qx-out/qingxiao.glb
 ```
 
-The last line replaces the rig's six images with one pixel each: this rig runs hidden, with every layer off (`projects/studio-demo/content/vfx/frostblade.ts`), and nothing draws them. With `--magenta` the pixels are magenta, to check that on screen.
+Dòng cuối thay sáu ảnh của rig bằng ảnh một pixel: rig này chạy ẩn, mọi lớp đều tắt (`projects/studio-demo/content/vfx/frostblade.ts`), không gì vẽ chúng. Thêm `--magenta` để pixel có màu hồng sẫm, dùng khi cần kiểm trên màn hình.
 
-- Clips named in `KEYED` (`qingxiao_keyed.py`) are keyed by hand through the shared pose solver, and `qingxiao_polish.py` keys `Walk`. Still motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
-- `QX_KEYED=0` exports motion capture only, `QX_KEYED=A,B` keys only those, `QX_RAW=1` skips foot planting, `QX_FLYSWORD=0` puts the sword back in her hand.
-- A retimed clip that can be cancelled later hits harder by its `power` in the events, so damage per second stays the same.
-- Keep lengths, hit times, cancel points and `power` when only the look changes.
+- Clip có tên trong `KEYED` (`pipelines/blender/qingxiao_keyed.py`) được đặt khóa tay qua bộ giải tư thế chung; `pipelines/blender/qingxiao_polish.py` đặt khóa cho `Walk`. Vẫn là motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
+- `QX_KEYED=0` chỉ xuất motion capture, `QX_KEYED=A,B` chỉ đặt khóa cho các clip đó, `QX_RAW=1` bỏ khóa chân, `QX_FLYSWORD=0` trả kiếm về tay cô.
+- Clip đổi nhịp mà có thể hủy muộn hơn thì đánh mạnh hơn theo `power` trong sự kiện, để sát thương mỗi giây không đổi.
+- Khi chỉ đổi dáng, giữ nguyên độ dài, thời điểm trúng, cửa hủy và `power`.
 
-**Fox**: `pipelines/blender/fox_boss.py -- duel` or `-- colossal` (clips in `fox_clips.py`) writes to `tools/blender/out/`; pack with meshopt.
+**Suhsin**: `pipelines/blender/fox_boss.py -- duel` hoặc `-- colossal` (clip trong `pipelines/blender/fox_clips.py`) ghi vào `tools/blender/out/`; nén bằng meshopt.
 
-## Measuring motion
+## Đo chuyển động
 
 ```sh
 "$B" -b --python tools/audit/rigaudit.py -- <file.glb> <out.json>
@@ -47,6 +49,6 @@ bash tools/audit/board.sh <file.glb> <out.jpg> "ClipA,ClipB" 8
 bash tools/audit/look.sh "Stringblade_1,Stringblade_2" side name
 ```
 
-- `rigaudit` gives, per clip: how long low feet stand still, how fast a foot on the floor slides, the largest turn of a joint in one frame, locked knees and elbows, and the seam of a loop.
-- `board.sh` renders a strip of frames per clip. `look.sh` bakes only the named Qingxiao clips first, in seconds.
-- Open `/studio` to inspect Qingxiao's clips frame by frame.
+- `rigaudit` cho từng clip: bàn chân thấp đứng yên bao lâu, chân trên sàn trượt nhanh bao nhiêu, góc xoay lớn nhất của một khớp trong một khung, gối và khuỷu bị khóa, và đường nối của vòng lặp.
+- `board.sh` vẽ một dải khung cho mỗi clip. `look.sh` chỉ nướng các clip Qingxiao được nêu tên, mất vài giây.
+- Xem từng khung clip của Qingxiao trong Studio: workspace **Hoạt ảnh** → Qingxiao, tab **Soi clip** ở bảng Thuộc tính.
