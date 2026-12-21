@@ -53,6 +53,7 @@ run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, 
 run node tests/combat-assets.mjs
 run node tests/huyet-hoa.mjs
 run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
+run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs

@@ -101,9 +101,10 @@ export function materials(p, files) {
   w.assemblyStamp = assemblyStamp(p)
 }
 
-/** The review VRM and its spring check, as rig.mjs finish and expressions.mjs finish register them. */
-function reviewVRM(p, files) {
-  const bytes = stand('review.vrm')
+/** The review VRM and its spring check, as rig.mjs finish and expressions.mjs finish register them; `given`: real bytes
+ *  (packages/avatar/sample-vrm.mjs) instead of a stand-in, for the export test (updateCharacter passes the folder third). */
+function reviewVRM(p, files, given) {
+  const bytes = given instanceof Uint8Array ? Buffer.from(given) : stand('review.vrm')
   const vrm = doc(p, files, `documents/vrm/${sha256(bytes)}.vrm`, bytes, 'review.vrm')
   p.reviewVRM = { version: 2, path: vrm.path, sha256: vrm.sha256, sourceStamp: reviewSourceStamp(p) }
   delete p.vrmExport
@@ -112,7 +113,7 @@ function reviewVRM(p, files) {
 }
 
 /** rig: the assembled, weighted model with springs, its source Blend and a review VRM (rig.mjs finish). */
-export function rig(p, files) {
+export function rig(p, files, vrm) {
   const bytes = fbx('assembled.fbx')
   const path = `assets/${randomUUID()}/assembled.fbx`
   p.assets.push({ path, role: 'assembled', sha256: sha256(bytes), filename: 'assembled.fbx', resources: [] })
@@ -125,11 +126,11 @@ export function rig(p, files) {
   p.springSetup = { version: 1, blendHash, modelHash: sha256(bytes) }
   const source = doc(p, files, `documents/source-blend/${blendHash}.blend`, blend, 'character.blend')
   p.sourceBlend = { version: 1, path: source.path, sha256: source.sha256, modelStamp: sourceModelStamp(p) }
-  reviewVRM(p, files)
+  reviewVRM(p, files, vrm)
 }
 
 /** expressions: the authored keys integrated into the body, a new source Blend and review VRM (expressions.mjs register). */
-export function expressions(p, files) {
+export function expressions(p, files, vrm) {
   const sourceSha256 = p.sourceBlend.sha256
   const out = {}
   for (const name of ['blend', 'glb', 'report', 'session']) {
@@ -143,7 +144,7 @@ export function expressions(p, files) {
   p.springSetup = { ...p.springSetup, blendHash }
   const source = doc(p, files, `documents/source-blend/${blendHash}.blend`, blend, 'character.blend')
   p.sourceBlend = { version: 1, path: source.path, sha256: source.sha256, modelStamp: sourceModelStamp(p) }
-  const vrm = reviewVRM(p, files)
+  const review = reviewVRM(p, files, vrm)
   p.expressionAuthoring = {
     version: 2,
     sourceStamp: expressionSourceStamp(p),
@@ -161,7 +162,7 @@ export function expressions(p, files) {
       sourceBlendHash: sourceSha256,
       authoredBlendHash: out.blend.sha256,
       resultBlendHash: source.sha256,
-      vrmHash: vrm.sha256,
+      vrmHash: review.sha256,
       modelStamp: expressionModelStamp(p),
       report: report.path,
     },
