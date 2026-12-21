@@ -13,9 +13,9 @@ Paths are relative to `assets/library/` at the tag. "Đã bỏ, xem tag" means d
 | 00gamedevs/ (98 effects, manifest.json, .gitattributes: 100 files) | `vendor/00gamedevs/<same name>`, unchanged (R100) | V3 |
 | gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs, preview.mjs | Đã bỏ, xem tag (the reference shelf in Thư viện VFX) | V3 |
 | arts, arts-primitives, brushes, brush-fx, tempest, bloom, bloom-stage `.mjs` (7) | `packages/vfx/library/<same name>.mjs`, unchanged (R100) | V7 |
-| arts-, brush-, tempest-, bloom- `lab.mjs`, `test.mjs` and `.html` (12) | Đã bỏ, xem tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
+| arts-, brush-, tempest-, bloom- lab.mjs, test.mjs and .html (12) | Đã bỏ, xem tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
 | moon-field, moon-motion, moon-stage, wyrm-art, wyrm-stage, trinity-art, trinity-stage, koi-runtime, koi-stage `.mjs` (9) | `packages/vfx/library/<same name>.mjs`, unchanged (R100) | V8 |
-| moon-, wyrm-, trinity-, koi- `lab.mjs`, `test.mjs` and `.html` (12) | Đã bỏ, xem tag (rooms Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý) | V8 |
+| moon-, wyrm-, trinity-, koi- lab.mjs, test.mjs and .html (12) | Đã bỏ, xem tag (rooms Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý) | V8 |
 | prism.mjs | `packages/vfx/library/prism.mjs`, unchanged (R100) | V9 |
 | prism-lab.mjs, prism.html | Đã bỏ, xem tag (room Bàn phối: `apps/studio/vfx/rooms/prism.ts`, presets in localStorage and JSON) | V9 |
 | studio.html, studio-build.mjs, studio-test.mjs, build.mjs | Đã bỏ, xem tag (the Studio's Thư viện VFX replaces the shell and its builders) | V9 |
@@ -33,4 +33,4 @@ In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The p
 | Techniques | Rooms import shared primitives, materials, shaders and stage helpers from `packages/vfx/library/` | Read a relevant technique on demand. Trace imports, renderer assumptions, resource ownership and licenses before porting. Keep UI, DOM handlers, editor state and preview dependencies out of gameplay. |
 | Evidence | Skill scripts use the effect spec, captures, traces and measurement files independently of the Studio | Use those scripts or a character-specific equivalent. Confirm the real pose, clock, camera and GPU on the target scene when authorized. |
 
-This is a static dependency review of the skill. It establishes no project-wide deletion safety. Check drift from the project root with `git diff -M100% --name-status vfx-library-frozen HEAD -- .agents/skills/aaa-combat-vfx/assets/library packages/vfx/library vendor` (both sides of a move in the pathspec, or git shows renames as A and D): every library file shows as `R100` or `D`, 195 and 43, and the only additions are the `.d.mts` type files and `vendor/README.md`. `node tests/vfxlib.mjs` asserts exactly that. Report differences without reverting other work.
+This is a static dependency review of the skill. It establishes no project-wide deletion safety. Check drift from the project root with `git diff -M100% --name-status vfx-library-frozen HEAD -- '.agents/skills/aaa-combat-vfx/assets/library/*' packages/vfx/library vendor` (both sides of a move in the pathspec, or git shows renames as A and D): every library file shows as `R100` or `D`, 195 and 43, and the only additions are the `.d.mts` type files, `vendor/README.md` and the card atlas `vendor/thumbs/00gamedevs.webp` with `vendor/thumbs/thumbs.json`. `node tests/vfxlib.mjs` asserts exactly that. Report differences without reverting other work.
