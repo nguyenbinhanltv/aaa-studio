@@ -161,8 +161,6 @@ try {
   same((await api(origin, 'GET', base('p-two'), undefined, { Origin: 'http://evil.example' })).status, 403, 'dev: another origin')
   const old = await api(origin, 'GET', '/api/characters')
   ok(!old.type.includes('json'), 'dev: /api is no longer the engine\'s')
-  const status = await api(origin, 'GET', '/__vrm/status?project=p-two')
-  same([status.json.ready, path.resolve(status.json.data).toLowerCase()], [true, store('p-two').toLowerCase()], 'dev: the old workshop\'s status names the project store')
   const settings = await api(origin, 'GET', `${base('p-two')}/settings`)
   same([settings.json.language, path.resolve(settings.json.dataDir).toLowerCase()], ['en', store('p-two').toLowerCase()], 'dev: settings of the project')
   // The finished copy: its VRM, and Hoàn tất keeps it as version 1 in the index.

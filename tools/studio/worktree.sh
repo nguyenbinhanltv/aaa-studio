@@ -40,7 +40,6 @@ fill() {
   for model in $MODELS; do
     if [ -f "$model" ] && [ ! -e "$1/$model" ]; then mkdir -p "$1/$(dirname "$model")" && { cp -c "$model" "$1/$model" 2>/dev/null || cp "$model" "$1/$model"; }; fi
   done
-  if [ -f studio.local.json ] && [ ! -e "$1/studio.local.json" ]; then cp studio.local.json "$1/"; fi
 }
 case "$1" in
 add)

@@ -3,7 +3,7 @@
 //   shell     the workspace `charakuru` is named Xưởng nhân vật; the browser lists the mock's characters (thumbnail,
 //             step, request state); the strip shows the seven steps and Đã xong at the top of the viewport cell; the
 //             inspector has Bước and Thông tin VRM, the dock Tiến trình; no kit branding (Charakuru, Sponsored by Tripo,
-//             Made by Nano) and no English toggle in the workspace; __studio.charakuru is __studio.avatar (alias, one round)
+//             Made by Nano) and no English toggle in the workspace; no __studio.charakuru alias (round A9)
 //   webgl     one WebGL context in the window: none is made while the workspace opens and goes through every step,
 //             and the page holds one WebGL canvas
 //   memory    going through every step three times leaves the renderer's geometries and textures where they were, and
@@ -92,7 +92,7 @@ try {
       dock: tabs('dock'),
       brand: /Charakuru|Sponsored|Tripo|Made by Nano|English/.test(text),
       english: [...document.querySelectorAll('#studio button')].some((b) => shown(b) && /^(EN|English|日本語)$/.test(b.textContent.trim())),
-      alias: window.__studio.charakuru === window.__studio.avatar,
+      alias: 'charakuru' in window.__studio,
       api: window.__studio.avatar.state().api,
     }
   })
@@ -108,7 +108,7 @@ try {
   assert.deepEqual(shell.inspector, ['Bước', 'Thông tin VRM', 'Ghi chú'])
   assert.deepEqual(shell.dock, ['Tiến trình', 'Hiệu năng'])
   assert(!shell.brand && !shell.english, 'kit branding or an English toggle in the workspace')
-  assert(shell.alias, '__studio.charakuru is not __studio.avatar')
+  assert(!shell.alias, '__studio.charakuru is still there')
 
   // ---- steps ----
   const byName = async (name) => (await st()).characters.find((c) => c.name === name)

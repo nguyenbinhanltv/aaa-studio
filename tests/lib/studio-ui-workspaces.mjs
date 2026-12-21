@@ -8,8 +8,8 @@
 //             and Nhân vật do not list the same rows
 //   charakuru Xưởng nhân vật (round A3, docs/planning/charakuru.md) lists the project's characters in the browser,
 //             shows its strip of steps and its frame in the viewport cell and names the chosen character in the top
-//             bar; the old workshop's panel and notice (.st-ck-*) show nowhere, and on a build vrm.legacy, which opens
-//             the old workshop on the dev server until A9, is locked (tests/studio-avatar.mjs covers the workspace).
+//             bar; nothing of the old VRM workshop (.st-vrm*, .st-ck-*) is on the page, and its command vrm.legacy is
+//             gone (round A9; tests/studio-avatar.mjs covers the workspace).
 //             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
@@ -93,7 +93,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       ck: (() => {
-        const old = [...document.querySelectorAll('#studio .st-ck-panel, #studio .st-ck-dev')].some(shown)
+        const old = !!document.querySelector('#studio .st-vrm-slot, #studio .st-vrm, #studio .st-ck-panel, #studio .st-ck-dev')
         const vp = document.querySelector('#studio [data-ui="viewport"]')
         return {
           old,
@@ -261,10 +261,10 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const ck = W.charakuru.ck
     assert(ck.rows.length > 0 && ck.chosen && ck.strip && ck.frame && ck.name === ck.chosen, 'charakuru: no characters, strip or frame, or the top bar does not name the chosen one: ' + JSON.stringify(ck))
     assert.equal(W.charakuru.coming.length, 0, 'Xưởng nhân vật still shows a placeholder')
-    // A build (this test's page): the old workshop's command is locked.
-    const locked = await ev(() => window.__studio.commands.list().find((c) => c.id === 'vrm.legacy')?.enabled === false)
-    report.legacyLocked = locked
-    assert(locked, 'vrm.legacy is not locked on a build')
+    // Round A9: the old workshop's command is gone.
+    const legacy = await ev(() => window.__studio.commands.list().some((c) => c.id === 'vrm.legacy'))
+    report.legacyGone = !legacy
+    assert(!legacy, 'vrm.legacy is still registered')
     assert(!(await ev(() => window.__studio.commands.list().some((c) => c.id === 'charakuru.open'))), 'charakuru.open is still registered')
   }
   // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.

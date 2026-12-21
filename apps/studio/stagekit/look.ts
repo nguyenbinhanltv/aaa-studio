@@ -1,13 +1,13 @@
-// Studio v3 N3: the shared stage in a renderer of its own: the VRM workshop's 3D view (apps/studio/vrm/view.ts) and every
-// VFX room (apps/studio/vfx/labhost.ts: the library's reference room since N3, the N2 rooms since the audit). The main view draws the stage through its
+// Studio v3 N3: the shared stage in a renderer of its own: every VFX room (apps/studio/vfx/labhost.ts: the library's
+// reference room since N3, the N2 rooms since the audit). The main view draws the stage through its
 // post chain (packages/renderer/render.ts: the grade and the vignette of its post pass, then ACES in the output pass), which such a
 // renderer does not have: the same cyclorama and floor would read some 20 levels lighter at the corners there. These
 // two meshes carry that chain themselves, and only for the stage: the cyclorama as a full-frame quad and the floor disc
 // with its grid in one draw. What stands on the stage keeps its own renderer's look. tests/studio-stagekit.mjs (the
-// library and the rooms) and tests/studio-stagekit-vrm.mjs (the workshop) compare their corners with the main scene's.
+// library and the rooms) compares their corners with the main scene's.
 //
 // Keep LOOK in step with packages/renderer/render.ts's post pass at rest (no flash, pulse, ultimate or stage screen) and its
-// exposure of 1: the two tests above fail when they part.
+// exposure of 1: the test above fails when they part.
 import * as T from "three";
 import { backdrop } from "./backdrop";
 import { GRID_LINES, R } from "./floor";

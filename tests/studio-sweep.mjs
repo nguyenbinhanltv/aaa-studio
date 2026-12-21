@@ -7,7 +7,7 @@
 // Headless and muted. Writes nothing under apps/, packages/, projects/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
-//          needs --shots), dev (the Vite dev server once: the Studio and the old VRM workshop over Xưởng nhân vật, which runs only there)
+//          needs --shots), dev (the Vite dev server once: the Studio and Xưởng nhân vật on the project's real routes)
 //   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
 import { demoURL } from './lib/demo-url.mjs'
@@ -254,7 +254,7 @@ try {
         await page.waitForTimeout(1200)
         const l = await oldGame(page, current)
         report.items.push({ id, ms: r.ms, error: r.error, hud: l?.hud ?? null })
-        // Leave Xưởng nhân vật (and the old workshop over it) so the next item opens on the stage.
+        // Leave Xưởng nhân vật so the next item opens on the stage.
         await page.evaluate(() => { const c = window.__studio.avatar; if (c?.shown) return c.hide?.() }).catch(() => {})
       }
       say(`items: ${items.length} (${items.join(', ')})`)
@@ -346,7 +346,7 @@ try {
     await page.close()
   }
 
-  // 5. The dev server once: the Studio, then the old VRM workshop (vrm.legacy; mounted only there, by tools/vite-vrm.ts).
+  // 5. The dev server once: the Studio, then Xưởng nhân vật on the project's routes (tools/vite-avatars.ts).
   if (parts.includes('dev')) {
     const DEV = 14297
     step = 'dev server'
@@ -367,37 +367,23 @@ try {
       d.readyS = (Date.now() - t0) / 1000
       await page.waitForTimeout(1500)
       await oldGame(page, 'animation')
-      const status = await page.evaluate(() => fetch('/__vrm/status').then((r) => r.json()).catch((e) => ({ error: String(e) })))
-      d.vrmStatus = status
-      // Round A3: the old workshop opens over Xưởng nhân vật with vrm.legacy (dev server only, until A9).
+      // Xưởng nhân vật on the project's real routes (the dev server's, tools/vite-avatars.ts).
       const row = page.locator('#studio [data-ui="ws:charakuru"]')
       d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
       if (!(await row.count())) note('missing', 'no Xưởng nhân vật workspace on the rail on the dev server')
-      else if (!status?.ready) d.workshop = 'skipped: no avatar engine (apps/api/avatar)'
       else {
         const r = await timed('dev workshop', async () => {
-          await page.evaluate(() => window.__studio.commands.run('vrm.legacy'))
-          await page.waitForFunction(() => window.__studio.vrm.shown === true, null, { timeout: 20000 })
-          await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
+          await page.evaluate(() => window.__studio.ui.show('ws:charakuru'))
+          await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 20000 })
         })
         d.workshopMs = r.ms
-        await page.waitForTimeout(2500)
-        d.workshop = await page.evaluate(() => ({
-          home: !!document.querySelector('#studio .st-vrm-home, #studio .st-vrm-shelf'),
-          cards: document.querySelectorAll('#studio .st-vrm-card').length,
-          onboarding: !!document.querySelector('#studio .st-vrm-onboard, #studio [class*="onboard"]'),
-          text: (document.querySelector('#studio .st-vrm')?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 300),
-        }))
+        await page.waitForTimeout(1000)
+        d.workshop = await page.evaluate(() => {
+          const s = window.__studio.avatar.state()
+          return { api: s.api, characters: s.characters.length, log: s.log.slice(-3) }
+        })
         if (shotDir) await page.screenshot({ path: path.join(shotDir, 'dev-charakuru-1366x768.png') })
-        // The floating layers over the workshop itself, which only the dev server has. The kit's first run asks for an
-        // agent in a modal dialog over everything (the data folder is a fresh temp one): answer it first, as
-        // tests/studio-charakuru.mjs does, so the layers are checked against the workshop, not the modal.
-        const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
-        if (await onb.count()) {
-          await onb.getByRole('radio', { name: /^Codex/ }).click()
-          await onb.locator('.st-vrm-ask').click()
-          await onb.waitFor({ state: 'detached', timeout: 10000 })
-        }
+        // The floating layers over the workspace on the dev server.
         for (const t of POPS) await layer(page, 'ws:charakuru (dev workshop)', t)
         d.layers = report.layers.filter((x) => x.ws.includes('dev workshop')).map((x) => `${x.id} ${x.result}`)
       }

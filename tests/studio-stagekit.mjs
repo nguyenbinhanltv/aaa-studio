@@ -22,8 +22,8 @@
 //    opens on Tối), also after a reload; a test backdrop is chosen only in the Phòng tập, and leaving it brings the stage.
 //    "Nền tối" in Số đo (measure.dark) turns the stage to Tối, in the Phòng tập too: never the old arena or its fight HUD.
 // 6. Studio v3 N3: the VFX library's reference room (a card picked, its own renderer) in Tối and Sáng: the corners of
-//    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. The VRM workshop, which runs
-//    on the dev server only, has its own part: tests/studio-stagekit-vrm.mjs.
+//    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. Xưởng nhân vật draws on the
+//    main stage with the Studio's one renderer (tests/studio-avatar.mjs checks the one WebGL context): nothing to match.
 // 7. Audit rows 11 and 18: every room of the VFX library (__studio.vfx.rooms(), not the three cinematic casts) stands on
 //    the shared stage through `look`: __studio.vfx.roomStage() gives every scene it dressed as "look", in the mode
 //    room.stage chose, its stage in the scene; and on its first frame the corners of its canvas are within 2 levels of

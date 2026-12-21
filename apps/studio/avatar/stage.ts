@@ -1,5 +1,5 @@
 // Xưởng nhân vật (round A3): the workshop's place on the shared stage, drawn by the Studio's one renderer (the old
-// workshop, apps/studio/vrm/, had a WebGLRenderer of its own). A holder on a spot of its own, away from the fighters,
+// workshop, removed in round A9, had a WebGLRenderer of its own). A holder on a spot of its own, away from the fighters,
 // with its floor disc; each step puts its content in it and the step before gives everything back (geometries,
 // materials, textures disposed), so going through the steps does not grow the GPU memory (docs/planning/charakuru.md
 // section 5). Until A4-A6 bring the steps' tools, each step's content is a placeholder in grey: the source picture's
