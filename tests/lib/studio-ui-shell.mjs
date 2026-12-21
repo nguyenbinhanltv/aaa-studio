@@ -1,5 +1,5 @@
 // Studio v2, loop L4: the `shell` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> shell).
-// The docked shell (src/studio/ui/shell.ts) as numbers:
+// The docked shell (apps/studio/ui/shell.ts) as numbers:
 //   grid      at 1024x768, 1366x768, 1920x1080 and 2560x1080, as a first visit: the regions overlap by 0 px² and
 //             cover the window, their sizes are the default table's within 1 px, the viewport cell is 560x360 or
 //             more, the page does not scroll, no rail label is cut, and __studio.ui.viewport() is the cell (L9; L4: less 12 px); the
@@ -18,6 +18,7 @@
 //   frames    p95 of every move of Qingxiao with every panel open and with all hidden, A/B/A/B:
 //             recorded and compared, never a gate.
 // Writes <buildDir>/studio-ui-shell.json.
+import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -229,7 +230,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
   {
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push(e.message))
-    await p2.goto(base + 'studio?practice')
+    await p2.goto(demoURL(base + 'studio?practice'))
     await p2.waitForFunction(() => window.__studio?.practice?.captured, null, { timeout: 90000 })
     await p2.waitForTimeout(600)
     const facts = await p2.evaluate(() => {
@@ -385,7 +386,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p.on('pageerror', (e) => errors.push(e.message))
     const asked = requests(p)
-    await p.goto(base)
+    await p.goto(demoURL(base))
     await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p.waitForFunction(() => window.__studio, null, { timeout: 30000 })
     await p.waitForTimeout(800)
@@ -405,7 +406,7 @@ export async function shell({ open, browser, base, outDir, errors }) {
     const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     qa.on('pageerror', (e) => errors.push(e.message))
     const qaAsked = requests(qa)
-    await qa.goto(base + '?qa')
+    await qa.goto(demoURL(base + '?qa'))
     await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await qa.waitForTimeout(1000)
     report.requests = { walk, withRoom: room, qa: qaAsked.counts() }

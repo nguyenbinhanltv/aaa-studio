@@ -1,0 +1,384 @@
+/* The effect player's controls (apps/studio/vfx/player.ts) and the room viewport (viewport.ts). */
+#studio .vx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+#studio .vx-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: var(--st-radius-md);
+  border: 1px solid var(--border);
+  background: var(--st-surface-2);
+}
+#studio .vx-source .vx-origin,
+#studio .vx-source .vx-scrubnote {
+  font-style: normal;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+#studio .vx-source[data-scrub="live"] .vx-scrubnote {
+  color: var(--chart-3);
+}
+#studio .vx-live {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#studio .vx-goto {
+  width: 4.5em;
+  padding: 3px 4px;
+  border-radius: var(--st-radius-sm);
+  border: 1px solid var(--input);
+  background: var(--st-surface-1);
+  color: inherit;
+  font: inherit;
+}
+#studio .vx-progress {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12px;
+}
+#studio .vx-layer {
+  cursor: pointer;
+}
+#studio .vx-sources button,
+#studio .vx-outcomes button {
+  width: auto;
+}
+#studio .vx-sources button.on,
+#studio .vx-outcomes button.on {
+  background: var(--secondary);
+  border-color: var(--primary);
+  color: var(--secondary-foreground);
+}
+/* A live source cannot be scrubbed: the bar is struck through and takes no pointer. */
+#studio .st-scrub[data-scrub="live"] {
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-linear-gradient(135deg, oklch(1 0 0 / 19%) 0 4px, transparent 4px 9px);
+  border-radius: 4px;
+}
+#studio .st-scrub[data-scrub="resim"] {
+  accent-color: var(--chart-3);
+}
+/* The room viewport sits over the stage area until the docked shell has a [data-ui="viewport"] region (L4). */
+.vx-stage {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--background);
+}
+.vx-stage > canvas.vx-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* A room's own controls (scene, particle family, the reference shelf's ◀ ▶) under the player's header. */
+#studio .vx-rooms:empty {
+  display: none;
+}
+#studio .vx-roompanel {
+  margin: 6px 0;
+}
+#studio .vx-roompanel button.on {
+  background: var(--secondary);
+  border-color: var(--primary);
+  color: var(--secondary-foreground);
+}
+#studio .vx-roompanel .vx-note {
+  display: block;
+  width: 100%;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+/* A room's sections, value rows and picture buttons (V7), and the paint pad (paintpad.ts). */
+#studio .vx-roompanel .vx-head {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+#studio .vx-roompanel .vx-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#studio .vx-roompanel .vx-row > span {
+  flex: 0 0 30%;
+}
+#studio .vx-roompanel .vx-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-roompanel .vx-row output {
+  flex: 0 0 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-roompanel button.vx-thumb {
+  width: auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+/* The game styles every canvas as a full-screen layer: not the pictures in the drawer. */
+#studio .vx-roompanel button.vx-thumb canvas {
+  position: static;
+  display: block;
+  width: 80px;
+  height: 20px;
+  border-radius: var(--st-radius-sm);
+  background: oklch(0.17 0.03 265);
+  pointer-events: none;
+}
+#studio .vx-roompanel button[data-cmd="room.tile"] canvas {
+  width: 34px;
+  height: 34px;
+}
+#studio .vx-pad {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#studio .vx-pad canvas.vx-pad-canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-md);
+  background: oklch(0.17 0.03 265);
+  cursor: crosshair;
+  touch-action: none;
+}
+#studio .vx-pad button:disabled {
+  opacity: 0.5;
+}
+/* V8: a list in a room's value row, and the label of a layer simulated on (Nguyệt Môn's embers). */
+#studio .vx-roompanel .vx-row .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-layer .vx-resim {
+  font-size: var(--st-text-xs);
+  color: var(--chart-3);
+}
+#studio .vx-roompanel .vx-row input.vx-color {
+  flex: 0 0 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  background: none;
+}
+/* Tam Ấn's 30-frame measures, one row each. */
+#studio .vx-roompanel table.vx-bench {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+#studio .vx-roompanel table.vx-bench :is(th, td) {
+  padding: 2px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+#studio .vx-roompanel table.vx-bench :is(th, td):first-child {
+  text-align: left;
+}
+/* Cẩm Lý: the variants' icons, the search row and the socket table. */
+#studio .vx-roompanel button[data-cmd="room.variant"] canvas {
+  width: 78px;
+  height: 34px;
+}
+#studio .vx-roompanel .vx-row input.vx-text {
+  flex: 1;
+  min-width: 0;
+}
+#studio .vx-roompanel table.vx-sockets td {
+  white-space: nowrap;
+}
+
+/* Studio v2 V4: the card grid of the "Thư viện VFX" workspace (library.ts libraryPanel), in the dock; the picked card
+   in the inspector. One atlas (vendor/thumbs/00gamedevs.webp) behind every card, 256 x 144 cells shown at 160 x 90. */
+#studio .vx-libpane {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+/* Studio v3 W6 (audit 12): the search and the groups share one row and the note keeps to one line, so a whole row of
+   cards, captions and all, fits in the dock at 1920x1080 (it was cut through the names). */
+#studio .vx-lib {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, auto);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 6px 12px;
+  height: 100%;
+  min-height: 0;
+}
+#studio .vx-lib > .vx-libnote,
+#studio .vx-lib > .ui-thumbgrid {
+  grid-column: 1 / -1;
+}
+#studio .vx-libbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#studio .vx-libbar .vx-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+}
+#studio .vx-count,
+#studio .vx-libnote {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+#studio .vx-libnote {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .vx-groups small {
+  color: var(--muted-foreground);
+}
+#studio .vx-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: var(--st-radius-sm);
+}
+#studio .vx-card .vx-thumb {
+  display: block;
+  width: 160px;
+  height: 90px;
+  flex: none;
+  border-radius: var(--st-radius-sm);
+  background-color: var(--st-surface-0);
+  background-image: var(--thumbs);
+  background-size: var(--atlas);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+#studio .vx-card[aria-selected="true"] .vx-thumb {
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+#studio .vx-card.is-cursor .vx-thumb {
+  outline: 1px dashed var(--muted-foreground);
+  outline-offset: 1px;
+}
+#studio .vx-cardname,
+#studio .vx-cardmeta {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+}
+#studio .vx-cardmeta {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs); /* was 11 px, under the Studio's smallest text (Studio v3 F1) */
+}
+#studio .vx-cardgroup {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#studio .vx-cardmeta .ui-badge {
+  flex: none;
+  padding: 0 4px;
+  font-size: var(--st-text-xs); /* the Studio's smallest text (studio-ui tokens); was 10 px (Studio v3 F1) */
+  line-height: 14px;
+}
+#studio .vx-cardprops {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#studio .vx-cardtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+#studio .vx-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+#studio .vx-facts dt {
+  color: var(--muted-foreground);
+}
+#studio .vx-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#studio .vx-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--st-radius-md);
+  border: 1px solid var(--border);
+}
+#studio .vx-offsets,
+#studio .vx-scale {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+#studio .vx-offsets .vx-offset {
+  width: 4.5em;
+  height: 26px;
+  padding: 2px 4px;
+}
+#studio .vx-scale .ui-slider {
+  flex: 1 1 auto;
+}
+/* V9 · Bàn phối: the element field's preview, a picture in the panel, not a full-screen layer. */
+#studio .vx-roompanel canvas.vx-field {
+  position: static;
+  display: block;
+  width: 128px;
+  height: 128px;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  pointer-events: none;
+}
+/* V9 · Mẫu vật liệu: the 66 samples in a list of their own height, and the reference label. */
+#studio .vx-roompanel .vx-samples {
+  width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#studio .vx-roompanel .vx-reference {
+  color: var(--chart-3);
+}

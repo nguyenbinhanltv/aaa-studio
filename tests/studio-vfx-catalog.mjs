@@ -1,4 +1,5 @@
 // Run with node tests/studio-vfx-catalog.mjs. Exercise the directory through the actual Studio controls.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,7 +19,7 @@ try {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  await page.goto(server.resolvedUrls.local[0] + '?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11', { waitUntil: 'commit' })
+  await page.goto(demoURL(server.resolvedUrls.local[0] + '?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11'), { waitUntil: 'commit' })
   await page.waitForFunction(() => window.__studio?.now()?.name === 'Hiyuki_Water', null, { timeout: 180000 })
   const js = (fn, arg) => page.evaluate(fn, arg)
   const clips = await js(() => __studio.vfx.sources('clip').map(s => s.id))

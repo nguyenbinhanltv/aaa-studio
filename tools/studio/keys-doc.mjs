@@ -1,13 +1,14 @@
-// Studio v3 F2 (v2 L8): the key table of docs/studio.md, made from the guide card, which is made from the command
-// table (src/studio/guide.ts). One source, so the card and the document cannot drift apart.
-//   node tools/studio/keys-doc.mjs <buildDir>           compare: exit 1 and print both when docs/studio.md differs
-//   node tools/studio/keys-doc.mjs <buildDir> --write   write the table between the two markers of docs/studio.md
+// Studio v3 F2 (v2 L8): the key table of docs/studio/guide.md, made from the guide card, which is made from the command
+// table (apps/studio/guide.ts). One source, so the card and the document cannot drift apart.
+//   node tools/studio/keys-doc.mjs <buildDir>           compare: exit 1 and print both when docs/studio/guide.md differs
+//   node tools/studio/keys-doc.mjs <buildDir> --write   write the table between the two markers of docs/studio/guide.md
 // Headless Chrome, muted, on a preview server of the build (port 14264). The table sits between
 // "<!-- keys:start -->" and "<!-- keys:end -->". tests/studio-ui.mjs part `keyboard` runs the comparison too.
 import fs from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 
-export const DOC = 'docs/studio.md'
+export const DOC = 'docs/studio/guide.md'
 const START = '<!-- keys:start -->', END = '<!-- keys:end -->'
 
 /** The guide's key sections as markdown table lines (the page has the Studio loaded; the guide is closed after). */
@@ -25,7 +26,7 @@ export async function guideTable(page) {
   return ['| Phím | Làm gì | Nhóm |', '|---|---|---|', ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)]
 }
 
-/** The table docs/studio.md has now, as lines; null without the markers. */
+/** The table docs/studio/guide.md has now, as lines; null without the markers. */
 export function docTable(file = DOC) {
   const s = fs.readFileSync(file, 'utf8')
   const a = s.indexOf(START), b = s.indexOf(END)
@@ -53,7 +54,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   let code = 0
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-    await page.goto(server.resolvedUrls.local[0])
+    await page.goto(demoURL(server.resolvedUrls.local[0]))
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await page.waitForFunction(() => window.__studio)
     await page.waitForTimeout(500)

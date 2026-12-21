@@ -32,7 +32,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |
 | Hiển thị | `Display` | |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. |
-| Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`src/studio/stagekit/`). |
+| Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). |
 | Phông thử | `Arena` | Sân chung, Sân thủy mặc, Đấu trường cũ: chỉ trong Phòng tập. |
 | Chiêu | `Move`, `Skill` | Một đòn trong danh sách chiêu (`data-fx`). |
 | Clip | `Animation clip` | Mã clip giữ nguyên, gắn `translate="no"`. |
@@ -45,12 +45,12 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 
 Cách viết hoa: tên workspace, tab và nút viết hoa chữ đầu ("Đo tất cả", "Sổ nhân vật"), không viết hoa mọi chữ, không
 `text-transform: uppercase`, không giãn chữ (tiếng Việt có dấu chồng). Tên chiêu tiếng Anh cả câu ("Severing Note (E)")
-gắn `lang="en"` (hàm `langOf` của `src/studio/words.ts`); tên trộn ("Chuỗi Ephemeral 1→4") giữ tiếng Việt.
+gắn `lang="en"` (hàm `langOf` của `apps/studio/words.ts`); tên trộn ("Chuỗi Ephemeral 1→4") giữ tiếng Việt.
 
 ## Chữ của game cũ
 
-Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `src/studio/arenas/legacy-game-arena/`); trong
-Studio, `src/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
+Nhãn tiếng Anh của trang game cũ. Trang `?qa` vẫn giữ chúng (thư mục `apps/studio/arenas/legacy-game-arena/`); trong
+Studio, `apps/studio/words.ts` dịch các nút được dời vào. Không viết lại chúng ở chỗ khác.
 
 | Chữ | Thay bằng |
 |---|---|

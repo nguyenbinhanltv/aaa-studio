@@ -1,6 +1,6 @@
 # Tam Ấn | Studies 41–50
 
-Use [art tools](../../../../src/vfxlib/trinity-art.mjs), [signature factory](../../../../src/vfxlib/trinity-stage.mjs) and the Studio room Tam Ấn ([rooms/trinity.ts](../../../../src/studio/vfx/rooms/trinity.ts)) independently; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline review editor, and the two modules live in the project at src/vfxlib. These are original studies. The sources inform artistic and engineering decisions. Timings, shapes and samples are specific to the lab.
+Use [art tools](../../../../packages/vfx/library/trinity-art.mjs), [signature factory](../../../../packages/vfx/library/trinity-stage.mjs) and the Studio room Tam Ấn ([rooms/trinity.ts](../../../../apps/studio/vfx/rooms/trinity.ts)) independently; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline review editor, and the two modules live in the project at packages/vfx/library. These are original studies. The sources inform artistic and engineering decisions. Timings, shapes and samples are specific to the lab.
 
 ## 41 | Establish a visual hierarchy
 

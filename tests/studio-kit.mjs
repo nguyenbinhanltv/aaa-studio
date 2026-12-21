@@ -1,4 +1,4 @@
-// Studio v2 L3a: the component kit (src/studio/ui/, shadcn/ui look on plain DOM) on /studio, headless and muted.
+// Studio v2 L3a: the component kit (apps/studio/ui/, shadcn/ui look on plain DOM) on /studio, headless and muted.
 //   node tests/studio-kit.mjs <buildDir> [baseBuildDir]     numbers go to <buildDir>/studio-kit.json, picture to <buildDir>/kit.png
 // Checks: the kit chunk is not requested before __studio.ui.kit(); with a base build given, the JS loaded first grows
 // by at most 6 KB gzip; per component a keyboard check (Button Enter/Space, Field label and aria-invalid, Select keys,
@@ -6,6 +6,7 @@
 // Tooltip on focus and Esc, Dialog/Alert/Sheet focus trap and focus return, Menu arrows/typeahead/Esc, Context menu,
 // Command filter and Enter, Resizable arrows and aria-valuenow, task bar 1..N and Stop, the store's one write per
 // frame); axe-core finds 0 serious or critical problems on the kit page (skipped with a note when axe-core is absent).
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -37,13 +38,13 @@ async function open(base, dir) {
     const u = new URL(r.url())
     if (u.pathname.endsWith('.js')) page.js.push(u.pathname)
   })
-  await page.goto(base + 'studio')
+  await page.goto(demoURL(base + 'studio'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.waitForTimeout(1500)
   page.firstJs = [...new Set(page.js)]
   // Bytes on the wire (gzip), the measure of the load budget (tools/studio/load-budget.mjs) and of the A1 ruling in
-  // STUDIO_LOOP_LOG.md; the raw size is reported beside it.
+  // docs/operations/verification.md; the raw size is reported beside it.
   const file = (p) => path.join(dir, decodeURIComponent(p))
   const raw = (p) => (fs.existsSync(file(p)) ? fs.statSync(file(p)).size : 0)
   const gz = (p) => (fs.existsSync(file(p)) ? zlib.gzipSync(fs.readFileSync(file(p))).length : 0)
@@ -97,7 +98,7 @@ try {
   assert.equal(await attr(page, '[data-kit-page]', 'aria-modal'), 'true')
   ok('kit page is a modal dialog')
 
-  // ---- The Studio's key table (src/studio/ui/keymap.ts) leaves keys inside `.ui-portal` to the component (Studio v2 L3b):
+  // ---- The Studio's key table (apps/studio/ui/keymap.ts) leaves keys inside `.ui-portal` to the component (Studio v2 L3b):
   // Space presses a kit button, arrows move the kit's tabs, Esc closes the kit's dialog, with a clip loaded on the stage.
   await page.evaluate(() => window.__studio.tl?.pick?.('A1'))
   await page.focus(`${sel('button')} [data-kit-btn="secondary"]`)

@@ -1,11 +1,12 @@
 // Exercise the native Studio path with an isolated notes directory and muted Chrome.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
 import { launch, show } from './lib/studio-page.mjs'
-import { kit, sequences, score } from '../tools/hiyuki-combat/kit.mjs'
+import { kit, sequences, score } from '../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs'
 
 const notes = mkdtempSync(join(tmpdir(), 'hyk-studio-'))
 process.env.STUDIO_NOTES_DIR = notes
@@ -25,14 +26,14 @@ try {
   })
   const urls = []
   page.on('request', r => urls.push(r.url()))
-  await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const source = (await response.text())
       .replace('body.add(model);', 'body.add(model); window.rig = model; window.avatarHolder = holder;')
       .replace('kit.inPlace(inPlace);', 'kit.inPlace(inPlace); window.testKit = kit; window.steel = skillAudio;')
     await route.fulfill({ response, body: source })
   })
-  await page.goto(server.resolvedUrls.local[0], {waitUntil:'commit'})
+  await page.goto(demoURL(server.resolvedUrls.local[0]), {waitUntil:'commit'})
   await page.waitForSelector('canvas[data-ready]', {timeout:180000})
   await page.waitForFunction(() => window.__studio)
   assert(!urls.some(u => u.includes('motion.bin.gz')))
@@ -65,7 +66,7 @@ try {
   await mode.selectOption('hit')
   await pick('HYK_CHAIN_1',17)
   await shot('studio-hit')
-  console.log('Studio loaded Combat v2')
+  console.log('Studio loaded Combat')
   const ids = Object.keys(kit)
   const trace = process.env.CHECK_TRACE ? JSON.parse(readFileSync('work/hiyuki-combat/trace.json')) : null
   const result = await page.evaluate(({ids,kit,trace,sequences})=>{
@@ -182,7 +183,7 @@ try {
   // Drive the actual player synchronously while the timeline is stopped.
   // Inspect mixer calls, retaining --mute-audio on the browser throughout.
   await page.evaluate(async()=>{
-    const {combatAudio: audio}=await import('/src/audio/combatAudioEngine.ts')
+    const {combatAudio: audio}=await import('/packages/audio/combatAudioEngine.ts')
     const saved=[audio.playBuffer,audio.playDialogue,audio.play]
     const calls=[], winds=[]
     let stops=0

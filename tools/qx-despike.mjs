@@ -2,7 +2,7 @@
 //
 //   node tools/qx-despike.mjs <in.glb> <out.glb> [--dry]
 //
-// Runs on the uncompressed export (tools/blender/qingxiao.py writes qingxiao-anim.glb), before the
+// Runs on the uncompressed export (pipelines/blender/qingxiao.py writes qingxiao-anim.glb), before the
 // meshopt pass. A key step is a pop when it turns a limb bone at least MIN degrees and RATIO times
 // the steps around it: the bake's two-bone IK lets a near-straight knee or elbow swap sides in one
 // frame (Dodge_Back's shin: 53 degrees against 6 either side). The jump's excess over the expected
@@ -29,7 +29,7 @@ const LIMB = /^(Left|Right)(UpLeg|Leg|Foot|ToeBase|Shoulder|Arm|ForeArm|Hand)$/;
 const LEG = /^(Left|Right)(UpLeg|Leg|Foot|ToeBase)$/;
 const FOOT_SHIFT = 0.01;
 const AIRBORNE = 0.05;
-// Ankle and toe joint heights above the sole when she stands (as in src/stringblade.ts auditPose).
+// Ankle and toe joint heights above the sole when she stands (as in projects/studio-demo/content/vfx/stringblade.ts auditPose).
 const SOLE = { Left: [0.165, 0.038], Right: [0.145, 0.051] };
 const KEEP = new Set(["Idle_Graceful", "Idle_Drawn", "Run_Loop", "Stringblade_1", "Stringblade_2", "Stringblade_3", "Stringblade_4"]);
 

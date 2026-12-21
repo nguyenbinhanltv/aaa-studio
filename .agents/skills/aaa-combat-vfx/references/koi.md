@@ -1,6 +1,6 @@
 # Cẩm Lý | Studies 51–60
 
-Use the [runtime](../../../../src/vfxlib/koi-runtime.mjs) for isolated components, [stage](../../../../src/vfxlib/koi-stage.mjs) for the original sword and fish exercise, and the Studio room Cẩm Lý ([rooms/koi.ts](../../../../src/studio/vfx/rooms/koi.ts)) for the preset workbench; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline page, and the two modules live in the project at src/vfxlib. This is a synthetic 2.4 s test clip. No timings, assets or shaders were extracted from commercial games.
+Use the [runtime](../../../../packages/vfx/library/koi-runtime.mjs) for isolated components, [stage](../../../../packages/vfx/library/koi-stage.mjs) for the original sword and fish exercise, and the Studio room Cẩm Lý ([rooms/koi.ts](../../../../apps/studio/vfx/rooms/koi.ts)) for the preset workbench; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline page, and the two modules live in the project at packages/vfx/library. This is a synthetic 2.4 s test clip. No timings, assets or shaders were extracted from commercial games.
 
 ## 51 | Vector field authoring
 

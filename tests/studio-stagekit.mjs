@@ -1,8 +1,8 @@
-// Studio v3 N1: the shared stage (src/studio/stagekit/), on a build, headless and muted, 1366 x 768.
+// Studio v3 N1: the shared stage (apps/studio/stagekit/), on a build, headless and muted, 1366 x 768.
 //   node tests/studio-stagekit.mjs <buildDir>       (or DIST=<buildDir>); numbers and pictures go to <buildDir>/stagekit/
 //   RECORD=1                                         records without failing (for the build before N1)
 //
-// 1. The stage tokens of src/studio/styles/tokens.css (--st-stage-*) equal the kit's palette (src/studio/stagekit/palette.ts).
+// 1. The stage tokens of apps/studio/styles/tokens.css (--st-stage-*) equal the kit's palette (apps/studio/stagekit/palette.ts).
 // 2. Every item of the tree (characters, bosses, weapons), on a page that loaded it:
 //    the arena is the stage, none of the old arena's objects shows, a weapon stands on the turntable, and the four
 //    corners of the viewport cell (the lower quartile of a 24 x 24 patch, 8 px in: the floor between the grid's lines,
@@ -24,6 +24,7 @@
 // 6. Studio v3 N3: the VFX library's reference room (a card picked, its own renderer) in Tối and Sáng: the corners of
 //    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. The VRM workshop, which runs
 //    on the dev server only, has its own part: tests/studio-stagekit-vrm.mjs.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -50,7 +51,7 @@ const say = (...a) => console.log(' ', ...a)
 async function open(query = '') {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(query + ' ' + e.message))
-  await page.goto(base + 'studio' + query)
+  await page.goto(demoURL(base + 'studio' + query))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)

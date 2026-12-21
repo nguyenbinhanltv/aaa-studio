@@ -6,13 +6,13 @@ import {runInNewContext} from 'node:vm'
 
 const {outputFiles}=await build({
   stdin:{resolveDir:process.cwd(),contents:`
-    export * from './src/audio/recordings'
-    export {synthSfx,synthExtra} from './src/audio/sfxSynth'
-    export {render} from './src/audio/dsp'
-    export {CUES} from './src/studio/hiyuki-katana/sfx-cues'
+    export * from './packages/audio/recordings'
+    export {synthSfx,synthExtra} from './projects/studio-demo/content/audio/sfxSynth'
+    export {render} from './packages/audio/dsp'
+    export {CUES} from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'
   `},bundle:true,write:false,globalName:'lib',format:'iife',logLevel:'silent',
 })
-const bytes=Uint8Array.from(readFileSync('src/audio/foley-bank.wav')).buffer
+const bytes=Uint8Array.from(readFileSync('projects/studio-demo/content/audio/foley-bank.wav')).buffer
 for(const kind of ['success','timeout','missing','corrupt']){
   let requests=0
   const env={

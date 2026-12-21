@@ -2,7 +2,7 @@
 // open in the browser: a foreign Origin, Host or Sec-Fetch-Site, and a POST that needs no
 // CORS preflight (a form's text/plain body). The Studio's own requests still go through.
 //   node tests/studio-guard.mjs
-// Headless Chrome, muted, for the browser case. Notes go to a temporary folder: the user's own (notes/studio) are never opened.
+// Headless Chrome, muted. Only an isolated notes folder is opened.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -53,7 +53,7 @@ try {
     console.log(`${got === want ? 'ok ' : 'BAD'} ${got} ${what}`)
     assert.equal(got, want, what)
   }
-  // In Chrome: the Studio's own POST (as src/studio/notes.ts sends it) goes through; a form
+  // In Chrome: the Studio's own POST (as apps/studio/notes.ts sends it) goes through; a form
   // posted from another origin (127.0.0.1 vs localhost) does not, and needs no preflight to try.
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
   try {

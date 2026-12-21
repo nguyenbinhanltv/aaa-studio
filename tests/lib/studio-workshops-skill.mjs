@@ -1,5 +1,5 @@
-// Studio v2 A4: part skill of tests/studio-workshops.mjs (the Kỹ năng VFX workshop: src/studio/vfx/layers.ts, skill.ts,
-// preset.ts; the seed of src/studio/replay.ts).
+// Studio v2 A4: part skill of tests/studio-workshops.mjs (the Kỹ năng VFX workshop: apps/studio/vfx/layers.ts, skill.ts,
+// preset.ts; the seed of apps/studio/replay.ts).
 //
 // Names: every name of the shockwave table (layers.ts SHOCK) is found in the scene, the impact kit's shapes once
 // Qingxiao's dodge and Echo Slam have drawn them. Layers: Qingxiao's R (game:qing:R) playing, each layer switched off and on again
@@ -13,6 +13,7 @@
 // the preset of now (layers, shake gain, seed, curve, blade, held uniforms); on a new page "Mở tệp" puts it back, every
 // number within 1e-6; a version 2 file is refused with its reason and changes nothing; undo takes an opened file back.
 // The browser's own presets, and the Shader tab's old ones read as "<name> (shader)".
+import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -20,7 +21,7 @@ import path from 'node:path'
 
 const SEED = 0x9e3779b9
 const RAMP = [[0, 1], [0.4, 0.25], [0.6, 1], [1, 1]]
-/** The same count as src/studio/vfx/preset.ts rampSteps, written again here. */
+/** The same count as apps/studio/vfx/preset.ts rampSteps, written again here. */
 function framesFor(ramp, steps) {
   const rate = (u) => {
     if (u <= ramp[0][0]) return ramp[0][1]
@@ -190,12 +191,12 @@ export async function skillPart({ open, base, report }) {
   // ---- Presets: the browser's own, the Shader tab's old ones ----
   r.presets = await ev(async () => {
     const k = window.__studio.skill
-    localStorage.setItem('studio_shader_presets_v1', JSON.stringify({ cũ: { 'no-such-material': { uTime: 1 } } }))
+    localStorage.setItem('studio-demo:studio_shader_presets_v1', JSON.stringify({ cũ: { 'no-such-material': { uTime: 1 } } }))
     k.save('a4-test')
     const list = k.presets()
     await k.remove('a4-test')
     const after = k.presets()
-    localStorage.removeItem('studio_shader_presets_v1')
+    localStorage.removeItem('studio-demo:studio_shader_presets_v1')
     return { list, after }
   })
   assert(r.presets.list.includes('a4-test') && r.presets.list.includes('cũ (shader)') && !r.presets.after.includes('a4-test'), 'stored presets ' + JSON.stringify(r.presets))
@@ -232,7 +233,7 @@ export async function skillPart({ open, base, report }) {
   assert.equal(saved.version, 1)
   // A new page on the bare address: the old one's address bar follows the Studio (L7), and its seed and held uniforms
   // would come back through the link without the file.
-  await page.goto(base + 'studio')
+  await page.goto(demoURL(base + 'studio'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.skill && window.__fox?.studio, null, { timeout: 60000 })
   await ev(() => window.__studio.choose('qing'))

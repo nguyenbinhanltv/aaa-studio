@@ -1,13 +1,13 @@
 ---
 name: studio-ui
-description: How to build and change the interface of Vesper Studio (src/studio, the Three.js studio of this game) so it stays one consistent tool - Vietnamese labels from the glossary, the shadcn-style kit in src/studio/ui, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (src/studio/vrm), 3D content, animation or effects themselves.
+description: How to build and change the interface of Vesper Studio (apps/studio, the Three.js studio of this game) so it stays one consistent tool - Vietnamese labels from the glossary, the shadcn-style kit in apps/studio/ui, tokens instead of colours, every action a command with a key and a palette row, data-* hooks tests rely on, the window.__studio contract, accessibility (axe, keyboard only) and the studio-ui tests. Use this skill whenever you add or change anything a person sees or clicks in the Studio - a panel, tab, button, field, table, dialog, key, command, workspace, VFX room UI, label or message - or rename a hook or a __studio member, or fix an accessibility, contrast, focus or wording problem there, even if the request only says "add a slider", "show X in the inspector" or "the button is too small". Not for the game's own HUD (?qa), the VRM workshop's copied look (apps/studio/vrm), 3D content, animation or effects themselves.
 ---
 
 # Vesper Studio interface
 
 ## 1. What the Studio is
 
-Vesper Studio (`index.html`, `src/studio/`) is the project's one desktop tool: a docked shell around a WebGL stage where
+Vesper Studio (`index.html`, `apps/studio/`) is the project's one desktop tool: a docked shell around a WebGL stage where
 the user (a single game developer, Vietnamese speaking, working with keyboard and mouse at 1366x768 up to ultra-wide)
 looks at characters, rigs, clips, skills, effects and sounds, measures them and writes notes for the agents that build
 them. Agents (Claude, Codex) drive it too, through `window.__studio` and headless tests. So every piece of interface has
@@ -15,8 +15,8 @@ two users: a person who reads Vietnamese and an agent that needs stable hooks.
 
 Seven workspaces on the rail, Alt+1..7: Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX,
 Phòng tập. Each one names the browser parts, inspector tabs, dock tabs, stage mode and item kinds it shows
-(`src/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
-(Thuộc tính), dock (Công cụ đo) and status. `docs/studio.md` is the user's guide; read the part you touch.
+(`apps/studio/workspaces.ts`). The regions are top, rail, browser (Danh mục), viewport, transport, inspector
+(Thuộc tính), dock (Công cụ đo) and status. `docs/studio/guide.md` is the user's guide; read the part you touch.
 
 ## 2. Hard rules
 
@@ -24,27 +24,27 @@ These come from the user's standing decisions and from rounds that had to undo t
 
 - **Vietnamese interface.** Labels, titles, toasts, errors and aria names are Vietnamese, in sentence case, from the
   glossary (`references/terms.md`). Proper names stay as they are: Qingxiao, Suhsin, Severing Note, clip codes.
-  Mark a clip code `translate="no"` and an English move name `lang="en"` (`langOf` in `src/studio/words.ts`).
+  Mark a clip code `translate="no"` and an English move name `lang="en"` (`langOf` in `apps/studio/words.ts`).
 - **Silent tests.** The user works beside these sessions. Browser tests run headless with `--mute-audio`
   (`launch()` in `tests/lib/studio-page.mjs`); never open a visible tab of the game unmuted, close what you open, stop
   the servers you start. Never change the default audio mix.
 - **System fonts.** `--st-font` is the system stack with full Vietnamese marks; download no font.
 - **Neutral grey, one accent.** Grey surfaces carry the layout; colour only means something (a state, a tick, an
-  error) and never alone. No hex outside `src/studio/styles/tokens.css`, no glass (`backdrop-filter`), no text under
+  error) and never alone. No hex outside `apps/studio/styles/tokens.css`, no glass (`backdrop-filter`), no text under
   12 px, no uppercase or letter-spacing on Vietnamese.
 - **No per-frame DOM writes.** Values that change every frame are written by the frame loop into one fixed text node,
-  only when the string differs; everything else goes through the signal store (`src/studio/ui/store.ts`: `signal`,
+  only when the string differs; everything else goes through the signal store (`apps/studio/ui/store.ts`: `signal`,
   `computed`, `effect`, `text`, `every`). A playing move makes 0 childList records in the panels.
 - **No `setInterval`, `prompt()` or `confirm()`.** Poll with `every(shown, fn)` (runs only while the panel shows);
-  ask with the kit's dialog (`src/studio/ui/dialog.ts`).
-- **Every action is a command.** A button runs a command from `src/studio/ui/commands.ts`; its key and its palette
+  ask with the kit's dialog (`apps/studio/ui/dialog.ts`).
+- **Every action is a command.** A button runs a command from `apps/studio/ui/commands.ts`; its key and its palette
   row come from the same entry. No `onclick` doing work, no `keydown` listener of your own.
 - **A component lands with its first use.** Do not add a kit component, token or helper nobody uses yet
   (`node tools/test/deadcode.mjs` fails on an unused export).
-- **Docs land with the code.** Change `docs/studio.md`, `docs/studio-hooks.md` or `docs/testing.md` in the same commit
+- **Docs land with the code.** Change `docs/studio/guide.md`, `docs/development/studio-hooks.md` or `docs/development/testing.md` in the same commit
   as the behaviour they describe; `node tools/test/docs.mjs` checks the paths and links.
-- **Keep line endings.** Some files are CRLF or mixed (`src/studio/timeline.ts`, `src/studio/api.ts`,
-  `src/studio/studio.css`). Edit them as bytes; never let a tool rewrite a whole file's endings.
+- **Keep line endings.** Some files are CRLF or mixed (`apps/studio/timeline.ts`, `apps/studio/api.ts`,
+  `apps/studio/studio.css`). Edit them as bytes; never let a tool rewrite a whole file's endings.
 
 ## 3. Tokens
 
@@ -55,7 +55,7 @@ Read `references/tokens.md` before styling anything. In short: shadcn/ui neutral
 
 ## 4. Components
 
-The kit is `src/studio/ui/` (plain DOM, shadcn/Radix behaviour, one CSS file `ui.css` plus `kit.css`). Build with it;
+The kit is `apps/studio/ui/` (plain DOM, shadcn/Radix behaviour, one CSS file `ui.css` plus `kit.css`). Build with it;
 copy its patterns if you need a new one, and add the new one there.
 
 | Need | Use | Notes |
@@ -76,11 +76,11 @@ copy its patterns if you need a new one, and add the new one there.
 | A resizable split | `splitter` (`splitter.ts`), `resizable.ts` | 8 px a key, `aria-valuenow` |
 
 The shell (`shell.ts`) owns the regions, panels, tab rows and F6 order. The palette (`palette.ts`) and the keymap
-(`keymap.ts`) read the command table; the guide (`src/studio/guide.ts`, key ?) is drawn from it too.
+(`keymap.ts`) read the command table; the guide (`apps/studio/guide.ts`, key ?) is drawn from it too.
 
 ## 5. Regions and `data-ui`
 
-Read `references/hooks.md` when you add something a test could select, and `docs/studio-hooks.md` before renaming or
+Read `references/hooks.md` when you add something a test could select, and `docs/development/studio-hooks.md` before renaming or
 removing one. The shell sets `data-ui="top|rail|browser|viewport|transport|inspector|dock|status"`,
 `data-ui="ws:<id>"` on rail tabs, `tab:<name>` / `dock:<name>` on tabs, `panel:<id>` on panel switches and floating
 layers. Rows carry a stable id (`data-item`, `data-clip`, `data-fx`, `data-uniform`), never just their words.
@@ -91,18 +91,18 @@ Classes are styling and are renamed freely.
 `references/terms.md` is the glossary and the source of `scripts/check-ui.mjs`'s word check. Use its words for
 workspaces, regions and actions (Hình nộm, Suhsin khổng lồ, Danh mục, Thuộc tính, Công cụ đo, Đo tất cả, Dừng, Hủy).
 A new word: add a row in the same commit. The old game's English labels (Combat Test, Reset Fight...) never show
-inside `#studio`; `src/studio/words.ts` translates the old buttons the Phòng tập reuses.
+inside `#studio`; `apps/studio/words.ts` translates the old buttons the Phòng tập reuses.
 
 ## 7. The `__studio` contract
 
-`window.__studio` (`src/studio/api.ts`, the v1 object in `src/studio/studio.ts`) is how tests and agents drive the
+`window.__studio` (`apps/studio/api.ts`, the v1 object in `apps/studio/studio.ts`) is how tests and agents drive the
 page: `commands`, `ui`, `choose`, `fx`, `tl`, `now`, `snapshot`/`restore`/`link`, `history`, `tasks`, `palette`.
-`version` is `"3.0.0"`; the locked members are in `tests/contracts/studio-api-v1.json`.
+`version` is `"3.0.0"`; the locked members are in `tests/contracts/studio-api.json`.
 
 To drop or rename a member or hook: keep the old one as an alias for one round (comment which round removes it), move
-every caller in `src/`, `tests/`, `tools/` and the skills' scripts; then remove the alias, bump the major version in
+every caller in `apps/`, `packages/`, `projects/`, `pipelines/`, `tests/`, `tools/` and the skills' scripts; then remove the alias, bump the major version in
 `api.ts` and the version the `keys` part expects, and edit the contract file's `about`, all in one commit. Full steps:
-`docs/studio-hooks.md`.
+`docs/development/studio-hooks.md`.
 
 ## 8. Keymap and scopes
 
@@ -115,7 +115,7 @@ One capture listener (`keymap.ts`) runs commands by their `keys` and `scope`:
   WCAG 2.1.4); every action must also be reachable from Ctrl+K. A command whose run takes an argument needs an
   `offer(id, choices)` in `palette.ts` terms, or it shows locked ("dùng từ nút") in the palette.
 - Before taking a key, list the existing ones: `node tools/studio/keys-doc.mjs <build>` compares the guide with the
-  table in `docs/studio.md`; `--write` rewrites that table after you add or change a key.
+  table in `docs/studio/guide.md`; `--write` rewrites that table after you add or change a key.
 
 ## 9. Recipes
 
@@ -128,16 +128,16 @@ if it takes an argument, `offer(id, () => [{ args, label }])`. Run the `keys` pa
 (`every(shown, draw)`). Build rows with the kit; write text only when it changed.
 
 **A dock or inspector tab.** Add the name to the `inspector` or `dock` list of each workspace that shows it in
-`src/studio/workspaces.ts` (that list is the order of the tab row), fill its pane as above, add the term if it is new,
-and list it in `docs/studio.md`. `__studio.ui.show("dock:<Tab>")` opens it; the `workspaces` part checks contracts.
+`apps/studio/workspaces.ts` (that list is the order of the tab row), fill its pane as above, add the term if it is new,
+and list it in `docs/studio/guide.md`. `__studio.ui.show("dock:<Tab>")` opens it; the `workspaces` part checks contracts.
 
 **A workspace.** A new entry in `WORKSPACES` (`id`, `label`, `icon` from `icons.ts`, `browser` parts, `inspector`,
-`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`src/studio/studio.ts`). Update `docs/studio.md`, the
+`dock`, `stage`, `items`); its command `ws.<id>` and Alt key come from its place in that list (`apps/studio/studio.ts`). Update `docs/studio/guide.md`, the
 `workspaces` and `shell` parts' expectations and the a11y states (`WORKSPACE_IDS` in `tests/lib/studio-ui-a11y.mjs`).
 
-**A VFX room through LabHost.** A room is a `LabHost` (`src/studio/vfx/labhost.ts`): `mount(el, ctx)` builds in the
+**A VFX room through LabHost.** A room is a `LabHost` (`apps/studio/vfx/labhost.ts`): `mount(el, ctx)` builds in the
 element it is given, dresses the shared stage with `ctx.stage.dress()` (no backdrop of its own), `unmount()` frees
-everything; list it in `src/studio/vfx/room-list.ts` and its loader in `rooms.ts` (each room is its own chunk). Its
+everything; list it in `apps/studio/vfx/room-list.ts` and its loader in `rooms.ts` (each room is its own chunk). Its
 buttons and sliders go through `labShell` so they become `Phòng` commands. The effect itself belongs to the
 `aaa-combat-vfx` skill; this skill covers only its controls.
 
@@ -174,6 +174,6 @@ The whole gate is `tools/test/suite.sh`.
 - [ ] A command with an argument has a palette offer.
 - [ ] Tokens only; `check-ui.mjs` reports 0.
 - [ ] Nothing written per frame; polls run only while their panel shows.
-- [ ] New hooks are `data-*` with stable ids and are in `docs/studio-hooks.md`; renamed ones keep an alias a round.
+- [ ] New hooks are `data-*` with stable ids and are in `docs/development/studio-hooks.md`; renamed ones keep an alias a round.
 - [ ] `tsc`, `deadcode.mjs`, `docs.mjs` pass; the `studio-ui.mjs` parts you touched pass, plus `a11y` for anything visible.
 - [ ] Docs changed with the code; each file's line endings kept; only your own files staged, by path.

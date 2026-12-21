@@ -40,7 +40,7 @@ Three to five sentences: what builds, what travels, what lands, what is left beh
 | rim | | |
 | dark underlayer | | |
 
-Use a key of `src/theme.ts`, or the colour constant the character's effects already use when the theme has no palette for the character. Give the file and position of a constant that has no name. No new colour values here.
+Use a key of `packages/renderer/theme.ts`, or the colour constant the character's effects already use when the theme has no palette for the character. Give the file and position of a constant that has no name. No new colour values here.
 
 ## Layers expected
 

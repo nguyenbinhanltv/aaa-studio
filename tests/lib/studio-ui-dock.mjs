@@ -1,5 +1,5 @@
 // Studio v2, loop L5: the `dock` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> dock).
-// The dock's tables, timeline lanes and Compare row (src/studio/ui/table.ts, src/studio/ui/lanes.ts, compare.ts):
+// The dock's tables, timeline lanes and Compare row (apps/studio/ui/table.ts, apps/studio/ui/lanes.ts, compare.ts):
 //   tables    at 1366x768 with the dock at its default 200 px: Hiệu năng shows all 7 columns and Chuyển động all 5,
 //             with nothing to scroll sideways (scrollWidth <= clientWidth); the Hiệu năng panel scrolled by 300 px
 //             keeps the header row's top on the top of the dock's content area; a click or Enter on a header sorts

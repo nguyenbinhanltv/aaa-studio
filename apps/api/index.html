@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AAA Studio · Kho local</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><i>AAA</i> Studio</strong><span>LOCAL / SQLITE</span
+      ><button id="logout" hidden>Ngắt kết nối</button>
+    </header>
+    <main>
+      <section id="login">
+        <small>01 &nbsp; / &nbsp; PHIÊN LÀM VIỆC</small>
+        <h1>Kho tài nguyên</h1>
+        <p>
+          Mở file owner.key theo đường dẫn hiện trong terminal. Khóa chỉ được giữ trong bộ nhớ của trang.
+        </p>
+        <form id="connect">
+          <label>Dự án<input name="project" placeholder="studio-demo" required pattern="[a-z0-9_\-]+" /></label
+          ><label>Khóa phiên<input type="password" name="key" autocomplete="off" required /></label
+          ><button class="primary">Kết nối</button>
+        </form>
+      </section>
+      <div id="desk" hidden>
+        <aside>
+          <small id="project"></small>
+          <h2>Tài nguyên</h2>
+          <input id="search" type="search" placeholder="Tìm theo mã" aria-label="Tìm theo mã" />
+          <div id="items"></div>
+          <button id="next" hidden>Xem thêm</button>
+          <details>
+            <summary>Nhập phiên bản</summary>
+            <form id="upload">
+              <label>Mã tài nguyên<input name="asset" required pattern="[a-z0-9_\-]+" /></label
+              ><label>Phiên bản gốc<input type="number" min="0" name="base" value="0" required /></label>
+              <label>Nguồn<input name="source" required /></label
+              ><label
+                >Quyền sử dụng<select name="scope">
+                  <option value="private">Riêng tư</option>
+                  <option value="local-test">Chỉ thử local</option>
+                  <option value="redistributable">Được phân phối</option>
+                </select></label
+              >
+              <label>Bằng chứng quyền<input name="proof" required /></label
+              ><input aria-label="Chọn file" type="file" multiple required name="files" /><button>
+                Nhập vào kho
+              </button>
+            </form>
+          </details>
+        </aside>
+        <article>
+          <small>CHI TIẾT PHIÊN BẢN</small>
+          <h1 id="title">Chọn tài nguyên</h1>
+          <div id="selection" hidden>
+            <div class="row">
+              <button id="prev">← Bản trước</button><button id="latest">Bản hiện tại</button
+              ><button id="verify">Gửi worker kiểm file</button><button id="check" hidden>Trạng thái</button
+              ><button id="cancel" hidden>Hủy việc</button>
+            </div>
+            <pre id="info"></pre>
+            <details>
+              <summary>Ghi chú theo frame</summary>
+              <div id="notes"></div>
+              <form id="addNote">
+                <input aria-label="Frame" type="number" min="0" value="0" name="frame" required /><textarea
+                  aria-label="Ghi chú"
+                  required
+                  name="body"
+                ></textarea
+                ><button>Lưu ghi chú</button>
+              </form>
+            </details>
+            <h2>Kiểm duyệt</h2>
+            <button id="prepare">Kiểm tra và đóng băng phiên bản</button>
+            <div id="approval" hidden>
+              <pre id="evidence"></pre>
+              <div class="row">
+                <button id="reject">Yêu cầu sửa</button><button id="approve">Duyệt nội dung</button
+                ><button id="release">Duyệt phát hành</button>
+              </div>
+              <form id="publish">
+                <label
+                  >Số bản phát hành<input name="version" type="number" min="1" value="1" required /></label
+                ><button class="primary">Xuất gói local</button>
+              </form>
+            </div>
+          </div>
+        </article>
+      </div>
+      <output id="message" role="status"></output>
+    </main>
+  </body>
+</html>

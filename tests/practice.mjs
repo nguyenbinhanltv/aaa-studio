@@ -1,4 +1,4 @@
-// Studio v2 G5: the Phòng tập (src/studio/arenas/legacy-game-arena/fight/practice.ts) on /studio, headless and muted.
+// Studio v2 G5: the Phòng tập (apps/studio/arenas/legacy-game-arena/fight/practice.ts) on /studio, headless and muted.
 //   node tests/practice.mjs <buildDir>      (or DIST=<buildDir>)      numbers go to <buildDir>/practice.json
 // Checks the plan's "Đạt khi" lines: entering with the timeline at ¼ and a looped VFX row leaves the fighter standing
 // still for 3 s and one click attacks; 5 s of fighting with Qingxiao, then Esc, gives back the clip, its time (1 frame)
@@ -11,13 +11,14 @@
 // against the Tacet chip Qingxiao dodges the red flash perfectly (Shift, her Sword Dodge), counters (click) and parries
 // the gold rings (click), the checks tests/smoke.mjs made on the old game page (Studio v2 G6; Qingxiao's since R0);
 // entering loads 0 model bytes and links 0 shader programs; the practice chunk is under 8 KB and not loaded before.
-// Studio v3 W7, the Phòng tập's browser (src/studio/arenas/practice-panel.ts): on /studio?item=qing, whose set has no
+// Studio v3 W7, the Phòng tập's browser (apps/studio/arenas/practice-panel.ts): on /studio?item=qing, whose set has no
 // fight (Studio v3 B2), the opponent chosen there as the workspace opens (the fight still loading behind the cover)
 // is the one the fight faces on entering (#test on, the bar's chip pressed); "HUD trận đấu" off takes #hud out of the
 // page, in and out of captured control, and on puts it back; Đặt lại trận đấu says "Reset"; Cho boss đánh flips;
 // the arena row picks the ink-wash stage; "Lên sân" brings Qingxiao back after a boss; the practice chunk is not
 // loaded by any of it before the first enter. On ?practice (the fight from start-up), after Esc the browser's
 // chips and its "Điều khiển trực tiếp" button do the same.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -56,7 +57,7 @@ async function open(query) {
       }
     }
   })
-  await page.goto(base + query)
+  await page.goto(demoURL(base + query))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.waitForTimeout(1200)
@@ -275,7 +276,7 @@ try {
       st.commands.run('practice.opponent', 'tacet')
       return { fightIn: st.loaded('tacet') }
     }, panel)
-    // The chips follow on the next frame (src/studio/ui/store.ts effects).
+    // The chips follow on the next frame (apps/studio/ui/store.ts effects).
     await w(150)
     r.pickedEarly.pressed = await e((s) => document.querySelector(s + ' [data-opponent="tacet"]').getAttribute('aria-pressed'), panel)
     await p.waitForFunction(() => window.__studio.loaded('tacet'), null, { timeout: 60000 })

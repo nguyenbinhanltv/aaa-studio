@@ -1,0 +1,139 @@
+/* The Studio's tokens (shadcn neutral dark), inlined by Vite so the project page and the project panel look like
+   the Studio without a chunk shared with it: the page before a project is opened loads only its own files. */
+@import './tokens.css';
+body.project-home {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    15px/1.5 'Segoe UI',
+    sans-serif;
+  min-height: 100vh;
+}
+.home-bar,
+.home-footer,
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.home-bar {
+  padding: 17px 4vw;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  font-size: 18px;
+  letter-spacing: -0.25px;
+}
+.home-bar svg {
+  color: var(--foreground);
+}
+.home-local,
+.home-footer {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.home-local {
+  margin-left: auto;
+}
+.home-local:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chart-2);
+  margin-right: 9px;
+}
+.home-main {
+  max-width: 880px;
+  margin: clamp(60px, 13vh, 150px) auto 32px;
+  padding: 0 6vw;
+}
+.home-main h1 {
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -1.1px;
+}
+.home-main p {
+  color: var(--muted-foreground);
+  margin: 4px 0 32px;
+}
+.project-row[hidden] {
+  display: none;
+}
+.project-row {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px oklch(0 0 0 / 13%);
+  border-radius: 14px;
+  padding: 24px;
+  flex-wrap: wrap;
+}
+.home-icon {
+  display: grid;
+  place-items: center;
+  color: var(--foreground);
+  background: var(--secondary);
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+}
+.home-title {
+  flex: 1;
+  min-width: 150px;
+}
+.home-title h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.home-title small {
+  color: var(--muted-foreground);
+  font:
+    13px Consolas,
+    monospace;
+}
+.project-row a,
+.project-row button {
+  font:
+    600 14px/22px 'Segoe UI',
+    sans-serif;
+  border-radius: 7px;
+  padding: 10px 16px;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid var(--input);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.project-row a {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.project-row a span {
+  margin-left: 12px;
+}
+.project-row :is(button, a):hover {
+  filter: brightness(1.14);
+}
+.home-footer {
+  margin-top: 16px;
+  justify-content: space-between;
+}
+@media (max-width: 540px) {
+  .project-row {
+    padding: 18px;
+    gap: 12px;
+  }
+  .home-title {
+    min-width: calc(100% - 84px);
+  }
+  .project-row :is(button, a) {
+    flex: 1;
+    text-align: center;
+    white-space: nowrap;
+    padding: 9px;
+  }
+}

@@ -1,6 +1,7 @@
 // Time from navigation to canvas[data-ready] for a side build, over a throttled link.
 //   node tools/test/loadtime.mjs <outDir> [runs=3] [mbps=50]
 // Headless Chrome with --mute-audio; a fresh browser context per run, so nothing is cached.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
@@ -25,7 +26,7 @@ try {
     let got = 0
     cdp.on('Network.loadingFinished', (e) => { got += e.encodedDataLength })
     const t0 = Date.now()
-    await page.goto(server.resolvedUrls.local[0] + '?practice', { waitUntil: 'commit' })
+    await page.goto(demoURL(server.resolvedUrls.local[0] + '?practice'), { waitUntil: 'commit' })
     await page.waitForSelector('canvas[data-ready]', { timeout: 300000 })
     times.push((Date.now() - t0) / 1000)
     bytes = got

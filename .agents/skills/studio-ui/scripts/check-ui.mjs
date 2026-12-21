@@ -2,13 +2,13 @@
 // The studio-ui skill's static check (Studio v3 F2, v2's L8). Run from anywhere:
 //   node .agents/skills/studio-ui/scripts/check-ui.mjs          a count per rule, the first places; exit 1 if any is not 0
 //   node .agents/skills/studio-ui/scripts/check-ui.mjs --json   the same as JSON
-// Rules, on the Studio's own interface code (src/studio, less the parts named in SKIP):
-//   hex             a hex colour in a stylesheet's declarations outside src/studio/styles/tokens.css (use a token)
+// Rules, on the Studio's own interface code (apps/studio, less the parts named in SKIP):
+//   hex             a hex colour in a stylesheet's declarations outside apps/studio/styles/tokens.css (use a token)
 //   backdropFilter  backdrop-filter in CSS, or backdropFilter in code (the theme is solid surfaces)
 //   smallFont       a font-size under 12 px (px, or rem/em under 0.75) in CSS
 //   shouty          text-transform: uppercase or a positive letter-spacing in CSS (Vietnamese marks collide)
-//   setInterval     a setInterval() call (poll with every() of src/studio/ui/store.ts, or react to a signal)
-//   prompt, confirm a native prompt() or confirm() (use the kit's dialog, src/studio/ui/dialog.ts)
+//   setInterval     a setInterval() call (poll with every() of apps/studio/ui/store.ts, or react to a signal)
+//   prompt, confirm a native prompt() or confirm() (use the kit's dialog, apps/studio/ui/dialog.ts)
 //   terms           a string literal that is a word the glossary says not to use (references/terms.md, column
 //                   "Không dùng": the whole literal), or that holds one of the old game's English labels (its
 //                   "Chữ của game cũ" table: anywhere in the literal)
@@ -19,11 +19,12 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../../../..')
-const SRC = path.join(ROOT, 'src/studio')
+const SRC = path.join(ROOT, 'apps/studio')
 /** Not the Studio's own interface: the VRM workshop copies the Charakuru kit's look 1:1 and is the VRM session's
- *  (CHARAKURU_PLAN.md); the old game's page and HUD keep their English for ?qa and only show in the Phòng tập;
- *  words.ts is the table that translates those old labels. */
-const SKIP = ['vrm/', 'arenas/legacy-game-arena/', 'words.ts']
+ *  (docs/planning/charakuru.md); the old game's page and HUD keep their English for ?qa and only show in the Phòng tập;
+ *  words.ts is the table that translates those old labels; roster.css and style.css are that page's own sheets (they
+ *  sat at the root of the old src/ until the move into apps/studio, and dress #hud, #panel and the loading screen). */
+const SKIP = ['vrm/', 'arenas/legacy-game-arena/', 'words.ts', 'roster.css', 'style.css']
 const TOKENS = 'styles/tokens.css'
 
 const files = []
@@ -97,7 +98,7 @@ const counts = Object.fromEntries(Object.entries(found).map(([k, v]) => [k, v.le
 const total = Object.values(counts).reduce((a, b) => a + b, 0)
 if (process.argv.includes('--json')) console.log(JSON.stringify({ files: mine.length, skipped: SKIP, glossary: { exact: exact.size, anywhere: anywhere.size }, counts, found }, null, 2))
 else {
-  console.log(`check-ui: ${mine.length} files in src/studio (skipped: ${SKIP.join(', ')}); glossary ${exact.size} words not to use, ${anywhere.size} old labels`)
+  console.log(`check-ui: ${mine.length} files in apps/studio (skipped: ${SKIP.join(', ')}); glossary ${exact.size} words not to use, ${anywhere.size} old labels`)
   for (const [k, v] of Object.entries(found)) {
     console.log(`  ${k}: ${v.length}`)
     for (const x of v.slice(0, 8)) console.log(`    ${x}`)

@@ -1,0 +1,28 @@
+{
+  "name": "aaa-studio-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.14 <25"
+  },
+  "scripts": {
+    "start": "node api/server.ts",
+    "mcp": "node mcp/index.ts",
+    "worker": "node worker/index.ts",
+    "test": "node --test api/tests/*.test.ts",
+    "check": "tsc --noEmit",
+    "demo": "node api/demo.ts",
+    "backup": "node api/backup.ts",
+    "verify": "node api/verify.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "5.9.3",
+    "prettier": "^3.6.2"
+  }
+}

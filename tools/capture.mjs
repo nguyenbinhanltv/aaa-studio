@@ -1,6 +1,6 @@
 // Slow-motion capture of every move for visual review:
 //   npm run build && node tools/capture.mjs <out dir> [scenario,scenario]
-// Frames are written as <scenario>_NN.jpg; stitch them with tools/blender/stitch.py
+// Frames are written as <scenario>_NN.jpg; stitch them with pipelines/blender/stitch.py
 // or any contact-sheet tool. Uses the ?rate= debug switch in src/main.ts.
 import { chromium } from "playwright-core";
 import { preview } from "vite";
@@ -22,7 +22,7 @@ try {
   page.on("console", (m) => m.type() === "error" && console.log(m.text()));
   await page.goto(
     server.resolvedUrls.local[0] +
-      "?practice&rate=" +
+      "?project=studio-demo&practice&rate=" +
       RATE +
       (process.env.QUERY || ""),
   );

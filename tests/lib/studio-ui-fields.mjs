@@ -1,6 +1,6 @@
 // Studio v2, loop L6: the `fields` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> fields).
-// The inspector's controls, the tree's roles, undo and redo (src/studio/ui/field.ts, src/studio/ui/history.ts,
-// src/studio/tree.ts):
+// The inspector's controls, the tree's roles, undo and redo (apps/studio/ui/field.ts, apps/studio/ui/history.ts,
+// apps/studio/tree.ts):
 //   axe       rules label, select-name, button-name in #studio: 0 violations, over every workspace, tab and panel of
 //             __studio.ui.list() for Qingxiao and for the item with blendshapes (the shader list scanned, the blendshape
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,

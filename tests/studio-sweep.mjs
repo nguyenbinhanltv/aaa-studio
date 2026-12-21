@@ -1,15 +1,16 @@
-// Studio v3 S0: the sweep (STUDIO_PLAN_V3.md, round S0; findings and owners in docs/studio-v3-audit.md); blocking in
+// Studio v3 S0: the sweep (findings and owners in docs/research/studio-audit.md); blocking in
 // the gate since F1. Opens every __studio.ui.list() target and each floating layer in each workspace, chooses every
 // item in the tree, runs every safe command of the Ctrl+K palette (those without an argument, and since F1 each choice
 // of those with one), and records the start-up timeline. Logs page errors, console errors, HTTP >= 400, commands that
 // throw or still run after 25 s, a floating layer under something, a panel's canvas painting outside its panel, where
 // the old game shows (its HUD, its panel, its words) outside the Phòng tập, and any step over 15 s (recorded only).
-// Headless and muted. Writes nothing under src/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
+// Headless and muted. Writes nothing under apps/, packages/, projects/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
 //          needs --shots), dev (the Vite dev server once: the Studio and Xưởng Charakuru, which runs only there)
 //   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
+import { demoURL } from './lib/demo-url.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -132,7 +133,7 @@ async function layer(page, ws, t) {
   else if (r.startsWith('threw') || r === 'missing') note('threw', `${t} in ${ws}: ${r}`)
 }
 
-/** Studio v3 F1: a canvas of a panel (browser, inspector, dock, floating layer) that paints outside it. src/style.css
+/** Studio v3 F1: a canvas of a panel (browser, inspector, dock, floating layer) that paints outside it. apps/studio/style.css
  *  makes every canvas a full-window fixed layer for the game's; a panel's canvas without its own position sat at the
  *  window's corner (the Kỹ năng tab's speed curve, over the top bar and the tree's find box). */
 const escaped = (page) => page.evaluate(() => {
@@ -176,7 +177,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
   watch(page)
   step = 'load ' + url
   const t = Date.now()
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await ready(page)
   return { page, ms: Date.now() - t }
 }
@@ -192,7 +193,7 @@ try {
       const page = await context.newPage()
       watch(page)
       const t0 = Date.now()
-      await page.goto(base + url, { waitUntil: 'commit' })
+      await page.goto(demoURL(base + url), { waitUntil: 'commit' })
       const marks = []
       const tag = url === '/' ? 'root' : url.replace(/\W+/g, '-').replace(/^-|-$/g, '')
       for (const s of [0.5, 1.5, 3]) {
@@ -360,7 +361,7 @@ try {
     const d = { url: `http://127.0.0.1:${dev.httpServer.address().port}/` }
     try {
       step = 'dev load /'
-      await page.goto(d.url, { waitUntil: 'commit', timeout: 180000 })
+      await page.goto(demoURL(d.url), { waitUntil: 'commit', timeout: 180000 })
       await page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true' && window.__studio, null, { timeout: 300000 })
       await page.evaluate(() => window.__studio.ready)
       d.readyS = (Date.now() - t0) / 1000

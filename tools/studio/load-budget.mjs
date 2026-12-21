@@ -14,6 +14,7 @@
 // its alias), so the pages are `/` alone and with `?item=qing`, `?item=suhsin`.
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { join, resolve } from 'node:path'
@@ -116,7 +117,7 @@ async function load(page, mbps) {
     return [...reqs.values()].filter((r) => !r.done)
   }
   try {
-    await tab.goto(origin + page, { waitUntil: 'commit' })
+    await tab.goto(demoURL(origin + page), { waitUntil: 'commit' })
     await tab.waitForFunction(() => window.__loadReady, null, { timeout: 300000, polling: 100 })
     const times = await tab.evaluate(() => ({
       shell: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,

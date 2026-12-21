@@ -1,0 +1,520 @@
+// The studio's measurements on the frame (plan C2): a ruler in character heights (H, crown to sole), a line to measure
+// anything in H and metres, and an effect's screen coverage and lifetime, read the way work/xiao-kit/measure.py reads
+// the reference video. With a reference video loaded (apps/studio/refvideo.ts) the same numbers are read off it, side by
+// side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
+import * as T from "three";
+import "./lab.css";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { icon } from "./ui/icons";
+import { windowSize } from "../../packages/core/view-size";
+
+interface RefInfo {
+  video: HTMLVideoElement;
+  follow: boolean;
+  offset: number;
+  tall: number;
+  shown: boolean;
+  rect: { left: number; top: number; width: number; height: number };
+}
+interface MeasureHost {
+  /** Ground point under the subject. */
+  at(): T.Vector3;
+  /** Changes when the subject does (item and fighter). */
+  key(): string;
+  /** The clip on the timeline: seconds in, none for loops and gait. */
+  now(): { name: string; t?: number };
+  /** Play the move on stage again from its stance; false when there is none. */
+  again(): boolean;
+  /** The reference video, when one is loaded. */
+  ref(): RefInfo | null;
+  setRefTall(px: number): void;
+  /** The backdrop: coverage needs the dark one, as in the reference. */
+  dark(): boolean;
+  goDark(): void;
+}
+/** One sample: clip seconds and the percentages of the frame that are effect, white and gold. */
+interface Sample {
+  t: number;
+  f: number;
+  w: number;
+  g: number;
+}
+interface Reading {
+  peak: number;
+  cover: number;
+  /** Coverage in square character heights: the same on any framing. */
+  coverH: number | null;
+  white: number;
+  gold: number;
+  rise: number;
+  fall: number;
+  /** Seconds from 20 % up to 20 % down. */
+  life: number;
+  samples: number;
+}
+
+// The masks and tolerances of work/xiao-kit/measure.py, on a 320-wide picture.
+const W = 320;
+const TOL: [keyof Reading, "rel" | "abs", number][] = [
+  ["cover", "rel", 0.15],
+  ["white", "abs", 2],
+  ["gold", "abs", 1.5],
+  ["rise", "abs", 2],
+  ["fall", "abs", 3],
+];
+const LONGEST = 6;
+
+/** Percentages of a picture that are effect (white, cyan or gold), white and gold. */
+function masks(d: Uint8ClampedArray) {
+  let f = 0,
+    w = 0,
+    g = 0;
+  const n = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i],
+      gr = d[i + 1],
+      b = d[i + 2];
+    const white = r > 225 && gr > 225 && b > 225;
+    const cyan = !white && b > 150 && b - r > 35 && gr - r > 10;
+    const gold = !white && r > 190 && r - b > 45 && gr - b > 15;
+    if (white) w++;
+    if (gold) g++;
+    if (white || cyan || gold) f++;
+  }
+  return { f: (f * 100) / n, w: (w * 100) / n, g: (g * 100) / n };
+}
+const p10 = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b);
+  return s[Math.floor((s.length - 1) * 0.1)] ?? 0;
+};
+/** measure.py's reading of one window: peak, coverage above the floor, and frames (at 60 fps) up from and down to 20 %. */
+function read(s: Sample[], area: number | null): Reading | null {
+  if (s.length < 3) return null;
+  const f = s.map((x) => x.f),
+    base = p10(f);
+  let n = 0;
+  for (let i = 1; i < f.length; i++) if (f[i] > f[n]) n = i;
+  const top = f[n] - base;
+  let up = n,
+    dn = n;
+  while (up > 0 && f[up - 1] - base > top * 0.2) up--;
+  while (dn < f.length - 1 && f[dn + 1] - base > top * 0.2) dn++;
+  const g = s.map((x) => x.g);
+  return {
+    peak: +s[n].t.toFixed(2),
+    cover: +top.toFixed(1),
+    coverH: area === null ? null : +((top / 100) * area).toFixed(2),
+    white: +Math.max(...s.map((x) => x.w)).toFixed(1),
+    gold: +(Math.max(...g) - p10(g)).toFixed(1),
+    rise: Math.round((s[n].t - s[up].t) * 60),
+    fall: Math.round((s[dn].t - s[n].t) * 60),
+    life: +(s[dn].t - s[up].t).toFixed(2),
+    samples: s.length,
+  };
+}
+
+export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: HTMLElement, shell: HTMLElement, host: MeasureHost) {
+  // ---- Overlay on the stage, above the picture and the reference video, under the panels ----
+  const over = h("canvas", { class: "lab-overlay" });
+  const og = over.getContext("2d")!;
+  const video = shell.querySelector("video.st-ref");
+  if (video) video.after(over);
+  else shell.prepend(over);
+
+  let rulerOn = false,
+    lineOn = false,
+    liveOn = false;
+  // The line being measured, in window pixels.
+  let line: [number, number, number, number] | null = null;
+  let camera: T.Camera | null = null;
+  // Character height (m) per subject, measured from its skin once.
+  const talls = new Map<string, number>();
+
+  // ---- Character height ----
+  const box = new T.Box3(),
+    part = new T.Box3();
+  function tallNow() {
+    const k = host.key();
+    const known = talls.get(k);
+    if (known) return known;
+    const at = host.at(),
+      p = new T.Vector3(),
+      skins: { m: T.SkinnedMesh; d: number }[] = [];
+    scene.traverseVisible((o) => {
+      const m = o as T.SkinnedMesh;
+      if (!m.isSkinnedMesh || !m.skeleton || !m.layers.mask) return;
+      m.skeleton.bones[0].getWorldPosition(p);
+      skins.push({ m, d: Math.hypot(p.x - at.x, p.z - at.z) });
+    });
+    if (!skins.length) return 0;
+    const best = Math.min(...skins.map((s) => s.d));
+    box.makeEmpty();
+    for (const { m, d } of skins) {
+      if (d > best + 1) continue;
+      // Posed, on the CPU: once per subject.
+      m.computeBoundingBox();
+      part.copy(m.boundingBox!).applyMatrix4(m.matrixWorld);
+      box.union(part);
+    }
+    const h = box.isEmpty() ? 0 : box.max.y - at.y;
+    if (h > 0.3 && h < 30) talls.set(k, h);
+    return h;
+  }
+  const v = new T.Vector3();
+  /** Window pixels of a world point. */
+  function toScreen(p: T.Vector3) {
+    v.copy(p).project(camera!);
+    const r = canvas.getBoundingClientRect();
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height, v.z] as const;
+  }
+  /** How many window pixels one character height is, where the subject stands. */
+  function hPixels() {
+    const m = tallNow();
+    if (!camera || !m) return 0;
+    const at = host.at(),
+      a = toScreen(at),
+      b = toScreen(v.set(at.x, at.y + m, at.z).clone());
+    return Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+
+  // ---- Drawing ----
+  // The overlay covers the window: the line is drawn and dragged in window px.
+  function size() {
+    const dpr = Math.min(devicePixelRatio, 2),
+      win = windowSize();
+    const w = Math.round(win.width * dpr),
+      h = Math.round(win.height * dpr);
+    if (over.width !== w || over.height !== h) {
+      over.width = w;
+      over.height = h;
+    }
+    og.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function label(text: string, x: number, y: number, align: CanvasTextAlign = "left") {
+    og.font = "600 12px Segoe UI, system-ui, sans-serif";
+    og.textAlign = align;
+    og.lineWidth = 3;
+    og.strokeStyle = "#0009";
+    og.strokeText(text, x, y);
+    og.fillStyle = "#fff";
+    og.fillText(text, x, y);
+  }
+  function drawRuler() {
+    const m = tallNow();
+    if (!camera || !m) return;
+    const at = host.at();
+    // Beside the subject: 0.7 m to the camera's right.
+    const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize().multiplyScalar(0.7);
+    const foot = at.clone().add(right);
+    const pts = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((k) => toScreen(foot.clone().setY(at.y + k * m)));
+    og.strokeStyle = "#ffd34d";
+    og.lineWidth = 2;
+    og.beginPath();
+    og.moveTo(pts[0][0], pts[0][1]);
+    for (const p of pts) og.lineTo(p[0], p[1]);
+    og.stroke();
+    pts.forEach((p, i) => {
+      const whole = i % 4 === 0,
+        len = whole ? 12 : i % 2 === 0 ? 8 : 4;
+      og.beginPath();
+      og.moveTo(p[0] - len, p[1]);
+      og.lineTo(p[0] + len, p[1]);
+      og.stroke();
+      if (i % 2 === 0) label(`${(i / 4).toString().replace(".", ",")} H`, p[0] + 14, p[1] + 4);
+    });
+    label(`1 H = ${m.toFixed(2).replace(".", ",")} m`, pts[0][0] + 14, pts[0][1] + 20);
+  }
+  /** What the line measures: in H and metres on the stage; over the reference video, in its pixels and its H. */
+  function lineText(l: [number, number, number, number]) {
+    const px = Math.hypot(l[2] - l[0], l[3] - l[1]);
+    const r = host.ref();
+    const mid = [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2];
+    if (r?.shown && inside(r.rect, mid[0], mid[1]) && inside(r.rect, l[0], l[1]) && inside(r.rect, l[2], l[3])) {
+      const vp = (px * r.video.videoWidth) / r.rect.width;
+      return { px, video: Math.round(vp), text: `${Math.round(vp)} px video` + (r.tall ? ` · ${(vp / r.tall).toFixed(2).replace(".", ",")} H` : " · đặt 1 H của video để đổi ra H") };
+    }
+    const hp = hPixels(),
+      m = tallNow();
+    if (!hp) return { px, video: null, text: `${Math.round(px)} px` };
+    const inH = px / hp;
+    return { px, video: null, text: `${inH.toFixed(2).replace(".", ",")} H · ${(inH * m).toFixed(2).replace(".", ",")} m` };
+  }
+  const inside = (r: RefInfo["rect"], x: number, y: number) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
+  function drawLine() {
+    if (!line) return;
+    og.strokeStyle = "#4dd2ff";
+    og.lineWidth = 2;
+    og.beginPath();
+    og.moveTo(line[0], line[1]);
+    og.lineTo(line[2], line[3]);
+    og.stroke();
+    for (const [x, y] of [
+      [line[0], line[1]],
+      [line[2], line[3]],
+    ]) {
+      og.beginPath();
+      og.arc(x, y, 3, 0, Math.PI * 2);
+      og.fillStyle = "#4dd2ff";
+      og.fill();
+    }
+    label(lineText(line).text, (line[0] + line[2]) / 2 + 8, (line[1] + line[3]) / 2 - 8);
+  }
+  function drawLive() {
+    const last = live.at(-1);
+    if (!last) return;
+    const r = canvas.getBoundingClientRect();
+    label(`Phủ ${last.f.toFixed(1)}% · trắng ${last.w.toFixed(1)}% · vàng ${last.g.toFixed(1)}%` + (host.dark() ? "" : " · nền sáng: số sai, chuyển sân Tối"), r.left + r.width / 2, 48, "center");
+  }
+
+  // ---- Reading pixels ----
+  const small = h("canvas"),
+    sg = small.getContext("2d", { willReadFrequently: true })!;
+  function sample(src: CanvasImageSource, sw: number, sh: number) {
+    const h = Math.max(1, Math.round((W * sh) / sw));
+    if (small.width !== W || small.height !== h) {
+      small.width = W;
+      small.height = h;
+    }
+    sg.drawImage(src, 0, 0, W, h);
+    return masks(sg.getImageData(0, 0, W, h).data);
+  }
+  const live: Sample[] = [];
+  // A recording of one move: the stage and, when it follows, the reference video.
+  let rec: { game: Sample[]; video: Sample[]; name: string; t0: number; done: (r: Result) => void; start: number; area: number | null; videoArea: number | null } | null = null;
+  interface Result {
+    name: string;
+    game: Reading | null;
+    video: Reading | null;
+    checks: { key: string; game: number; video: number; ok: boolean }[];
+  }
+  let lastResult: Result | null = null;
+
+  const before = scene.onAfterRender;
+  scene.onAfterRender = function (renderer, s, cam, ...rest) {
+    before.call(this, renderer, s, cam, ...rest);
+    camera = cam;
+    if (!rulerOn && !lineOn && !liveOn && !rec) {
+      if (drawn) clearOverlay();
+      return;
+    }
+    // Read once the game's frame is whole (bloom and the rest composed), with this frame's clip time.
+    if (queued) return;
+    queued = true;
+    const n = host.now();
+    queueMicrotask(() => {
+      queued = false;
+      after(n);
+    });
+  };
+  let queued = false;
+  function after(n: { name: string; t?: number }) {
+    if (liveOn || rec) {
+      const m = sample(canvas, canvas.width, canvas.height);
+      if (liveOn) {
+        live.push({ t: performance.now() / 1000, ...m });
+        if (live.length > 120) live.shift();
+      }
+      if (rec) record(n, m);
+    }
+    size();
+    og.clearRect(0, 0, over.width, over.height);
+    drawn = true;
+    if (rulerOn) drawRuler();
+    if (lineOn) drawLine();
+    if (liveOn) drawLive();
+    if (rec) {
+      // Over the middle of the picture (Studio v2 L9: the canvas is the viewport cell).
+      const r = canvas.getBoundingClientRect();
+      label("● Đang đo " + rec.name, r.left + r.width / 2, r.top + 26, "center");
+    }
+  }
+  let drawn = false;
+  function clearOverlay() {
+    og.clearRect(0, 0, over.width, over.height);
+    drawn = false;
+  }
+  function record(n: { name: string; t?: number }, m: { f: number; w: number; g: number }) {
+    const r = rec!;
+    const elapsed = performance.now() / 1000 - r.start;
+    const over = n.name !== r.name || n.t === undefined || (r.game.length > 5 && n.t < r.game.at(-1)!.t - 1e-3);
+    if (n.t !== undefined && n.name === r.name && !over) {
+      r.game.push({ t: n.t, ...m });
+      const ref = host.ref();
+      if (ref?.follow && ref.video.readyState >= 2) r.video.push({ t: ref.video.currentTime - ref.offset, ...sample(ref.video, ref.video.videoWidth, ref.video.videoHeight) });
+    }
+    if ((over && r.game.length > 5) || elapsed > LONGEST) finish();
+  }
+  function finish() {
+    const r = rec!;
+    rec = null;
+    const game = read(r.game, r.area),
+      video = read(r.video, r.videoArea);
+    const checks = game && video
+      ? TOL.map(([key, kind, tol]) => {
+          const a = game[key] as number,
+            b = video[key] as number;
+          return { key, game: a, video: b, ok: Math.abs(a - b) <= (kind === "rel" ? tol * b : tol) };
+        })
+      : [];
+    lastResult = { name: r.name, game, video, checks };
+    drawResult();
+    r.done(lastResult);
+  }
+  /** Play the move on stage again and read it, with the reference video when it follows. */
+  function measureMove(): Promise<Result | null> {
+    if (rec) return Promise.resolve(null);
+    if (!host.again()) return Promise.resolve(null);
+    // Square character heights in a whole frame (the canvas): coverage in H² is the same on any framing.
+    const hp = hPixels(),
+      r = host.ref(),
+      frame = canvas.getBoundingClientRect();
+    const area = hp ? (frame.width * frame.height) / (hp * hp) : null,
+      videoArea = r?.tall ? (r.video.videoWidth * r.video.videoHeight) / (r.tall * r.tall) : null;
+    return new Promise((done) => {
+      // The clip starts on the next frame: wait for it, then record.
+      requestAnimationFrame(() => {
+        const n = host.now();
+        rec = { game: [], video: [], name: n.name, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
+        status.textContent = "Đang đo…";
+      });
+    });
+  }
+
+  // ---- Line by drag ----
+  let drag: [number, number] | null = null;
+  over.addEventListener("pointerdown", (e) => {
+    if (!lineOn) return;
+    drag = [e.clientX, e.clientY];
+    line = [e.clientX, e.clientY, e.clientX, e.clientY];
+    over.setPointerCapture(e.pointerId);
+  });
+  over.addEventListener("pointermove", (e) => {
+    if (drag && line) line = [drag[0], drag[1], e.clientX, e.clientY];
+  });
+  over.addEventListener("pointerup", () => {
+    drag = null;
+    drawLineInfo();
+  });
+
+  // ---- Drawer ----
+  const tools = h("div", { class: "chips" });
+  // Studio v2 L1: every button runs a command (measure.ruler, measure.line, measure.live, ...).
+  const group = "Số đo";
+  const toggle = (text: string, title: string, act: string, set: (on: boolean) => void, get: () => boolean) => {
+    const id = act.replace("measure-", "measure.");
+    commands.add({
+      id,
+      title,
+      group,
+      run() {
+        set(!get());
+        sync();
+      },
+    });
+    const b = button({ variant: "bare", cmd: id, attrs: { title, data: { act } } }, text);
+    tools.append(b);
+    return b;
+  };
+  const rulerB = toggle("Thước H", "Thước theo chiều cao nhân vật (đỉnh đầu tới gót) cạnh nhân vật", "measure-ruler", (on) => (rulerOn = on), () => rulerOn);
+  const lineB = toggle("Đo đoạn", "Kéo trên khung hình để đo một đoạn ra H và mét; kéo trên video tham khảo để đo ra pixel và H của video", "measure-line", (on) => {
+    lineOn = on;
+    over.style.pointerEvents = on ? "auto" : "none";
+    over.style.cursor = on ? "crosshair" : "";
+  }, () => lineOn);
+  const liveB = toggle("Độ phủ", "Phần trăm khung hình là hiệu ứng (trắng, lam, vàng), đọc như measure.py", "measure-live", (on) => {
+    liveOn = on;
+    live.length = 0;
+  }, () => liveOn);
+  const darkTitle = "Chuyển sân chung sang Tối: mặt nạ màu của measure.py cần nền tối như video gốc";
+  commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
+  const darkB = button({ variant: "bare", cmd: "measure.dark", attrs: { title: darkTitle } }, "Nền tối");
+  tools.append(darkB);
+
+  const lineInfo = h("p", { class: "st-soon" });
+  const setTallTitle = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
+  const setTallB = button({ variant: "bare", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, "Đặt làm 1 H của video");
+  commands.add({
+    id: "measure.setTall",
+    title: setTallTitle,
+    group,
+    run() {
+      const t = line && lineText(line);
+      if (t?.video) host.setRefTall(t.video);
+      drawLineInfo();
+    },
+  });
+  const lineRow = h("div", { class: "chips" }, setTallB);
+
+  const runTitle = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
+  commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
+  const runB = button({ variant: "bare", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), "Đo chiêu");
+  const runRow = h("div", { class: "chips" }, runB);
+  const status = h("p", { class: "st-soon" }, "Chọn một chiêu ở ngăn VFX hoặc một clip, rồi bấm Đo chiêu.");
+  const table = h("table", { class: "lab-table" });
+  pane.append(tools, lineInfo, lineRow, runRow, status, table);
+
+  function drawLineInfo() {
+    const t = line ? lineText(line) : null;
+    lineInfo.textContent = t ? "Đoạn: " + t.text : lineOn ? "Kéo trên khung hình để đo." : "";
+    setTallB.hidden = !t?.video;
+  }
+  function sync() {
+    for (const [b, on] of [
+      [rulerB, rulerOn],
+      [lineB, lineOn],
+      [liveB, liveOn],
+    ] as const) {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    darkB.disabled = host.dark();
+    drawLineInfo();
+  }
+  const NAMES: Record<string, string> = { cover: "Độ phủ (%)", coverH: "Độ phủ (H²)", white: "Trắng (%)", gold: "Vàng (%)", rise: "Lên (frame)", fall: "Tắt (frame)", life: "Sống (s)", peak: "Đỉnh (s)" };
+  function drawResult() {
+    table.replaceChildren();
+    const r = lastResult;
+    if (!r) return;
+    if (!r.game) {
+      status.textContent = "Không đo được: chiêu quá ngắn hoặc không có clip.";
+      return;
+    }
+    status.textContent = `${r.name}: ${r.game.samples} khung` + (r.video ? `, video ${r.video.samples} khung` : ", không có video theo clip") + (host.dark() ? "" : " · nền sáng: số phủ không đúng");
+    const head = h("tr");
+    head.append(h("th"), h("th", null, "Game"), ...(r.video ? [h("th", null, "Video"), h("th", null, "1:1")] : []));
+    table.append(head);
+    for (const key of ["cover", "coverH", "white", "gold", "rise", "fall", "life", "peak"] as (keyof Reading)[]) {
+      const tr = h("tr"),
+        c = r.checks.find((x) => x.key === key);
+      const show = (x: Reading | null) => (x && x[key] !== null ? String(x[key]).replace(".", ",") : "—");
+      tr.append(h("td", null, NAMES[key]), h("td", null, show(r.game)));
+      if (r.video) tr.append(h("td", null, show(r.video)), h("td", null, c ? (c.ok ? "ok" : "LỆCH") : ""));
+      if (c && !c.ok) tr.className = "lab-bad";
+      table.append(tr);
+    }
+  }
+  sync();
+
+  return {
+    ruler: (on: boolean) => ((rulerOn = on), sync()),
+    line(on: boolean, at?: [number, number, number, number]) {
+      lineOn = on;
+      over.style.pointerEvents = on ? "auto" : "none";
+      if (at) line = at;
+      sync();
+      return line ? lineText(line) : null;
+    },
+    live: (on: boolean) => ((liveOn = on), (live.length = 0), sync()),
+    /** The last live reading. */
+    now: () => live.at(-1) ?? null,
+    /** One character height: metres, and window pixels where the subject stands. */
+    tall: () => ({ m: +tallNow().toFixed(3), px: +hPixels().toFixed(1) }),
+    move: measureMove,
+    setTall: () => setTallB.click(),
+    get last() {
+      return lastResult;
+    },
+  };
+}

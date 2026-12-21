@@ -1,0 +1,429 @@
+// Studio v2 L4: the docked shell. `#studio` is a CSS grid of solid regions, each hooked by data-ui:
+//   top (40 px) · rail (64, 48 with icons only) · browser · viewport · transport (40) · inspector · dock · status (24)
+// Phase B (L9): the game's canvas is the viewport cell. The cell is empty and lets the mouse through to the canvas
+// under it; a ResizeObserver on it reports its box: the --vp-* variables the canvas and the fight's HUD are placed
+// by (apps/studio/style.css, styles/shell.css), the picture's size for the renderer (packages/core/view-size.ts) and the caller.
+// Sizes follow the window (plan section 6, "Theo cỡ màn hình"); the browser, the inspector and the dock are sized
+// by a splitter (ui/splitter.ts) and opened or closed, and what the user chose is kept in localStorage under
+// vesper_studio_layout_v2. When the viewport would fall under 560 x 360 the dock gives way first, then the
+// browser, the inspector, and last the rail's labels.
+// The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
+// parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
+// workspace, hidden when not used.
+import "../styles/shell.css";
+import { h, tabbables } from "./dom";
+import { button } from "./button";
+import { icon } from "./icons";
+import { tabs } from "./tabs";
+import { splitter } from "./splitter";
+import { commands } from "./commands";
+import { signal, type Read, type Signal } from "./store";
+import { provideViewSize, windowSize } from "../../../packages/core/view-size";
+import { WORKSPACES, workspace, type BrowserPart, type WorkspaceId } from "../workspaces";
+
+/** The regions that open, close and take a size. */
+export type PanelId = "browser" | "inspector" | "dock";
+/** A tab of the inspector or the dock: its name is its id; the workspaces that show it list it in their contract. */
+export interface ShellTab {
+  id: string;
+}
+
+const TOP = 40,
+  TRANSPORT = 40,
+  STATUS = 24,
+  MIN_W = 560,
+  MIN_H = 360;
+const LIMIT = { browser: [200, 420], inspector: [280, 520], dock: [160, 0.6] } as const;
+const KEY = "vesper_studio_layout_v2";
+interface Saved {
+  browser?: number;
+  inspector?: number;
+  dock?: number;
+  open?: Partial<Record<PanelId, boolean>>;
+}
+const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
+
+export function studioShell(o: {
+  inspector: ShellTab[];
+  dock: ShellTab[];
+  /** The tab row's command: every tab is a button that runs it with "tab:<id>" or "dock:<id>". */
+  tabCmd: string;
+  /** The rail's command, run with the workspace's id. */
+  wsCmd: string;
+  /** The top bar's panel switches, run with the panel's id. */
+  panelCmd: string;
+  /** The viewport cell's box in window px, whenever it changes. */
+  viewport(box: DOMRect): void;
+}) {
+  const html = document.documentElement;
+  const root = h("div", { id: "studio" });
+  let saved: Saved = {};
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (v && typeof v === "object") saved = v as Saved;
+  } catch {
+    // Unreadable: the default layout.
+  }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(saved));
+
+  // ---- Regions, in focus order ---------------------------------------------------
+  // A label only where the element has a role to carry it (nav, section, group).
+  const region = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, label?: string) => h(tag, { id: "st-" + name, data: { ui: name }, "aria-label": label });
+  // index.html may bring the top bar itself (L2's first paint); else it is made here.
+  const top = document.querySelector<HTMLElement>('header[data-ui="top"]') ?? h("header", { data: { ui: "top" } });
+  top.id ||= "st-top";
+  const rail = region("nav", "rail", "Không gian làm việc"),
+    browser = region("section", "browser", "Danh mục"),
+    viewport = region("div", "viewport"),
+    transport = h("div", { id: "st-transport", role: "group", "aria-label": "Camera và thanh thời gian", data: { ui: "transport" } }),
+    inspector = region("section", "inspector", "Thuộc tính"),
+    dock = region("section", "dock", "Công cụ đo"),
+    status = region("footer", "status");
+  const panels: Record<PanelId, HTMLElement> = { browser, inspector, dock };
+
+  // Top bar: where you are, the panel switches, then what the page already had (frame rate, #mute, #help).
+  const crumb = h("span", { class: "sh-crumb" }),
+    name = h("strong"),
+    sub = h("span", { class: "sh-sub" });
+  const project = button({ variant: "bare", cmd: "project.edit", attrs: { class: "project-menu", title: "Dự án · Studio Demo", "aria-haspopup": "dialog" } }, "Dự án");
+  const title = h("div", { class: "st-title" }, project, crumb, name, sub);
+  const tools = h("div", { class: "sh-tools" });
+  const switches = {} as Record<PanelId, HTMLButtonElement>;
+  for (const [id, pic, label] of [["browser", "panelLeft", "Danh mục"], ["dock", "panelBottom", "Công cụ đo"], ["inspector", "panelRight", "Thuộc tính"]] as const) {
+    const b = button({ variant: "bare", cmd: o.panelCmd, args: id, label: `Hiện hoặc ẩn bảng ${label}`, attrs: { class: "sh-switch", title: `Hiện hoặc ẩn bảng ${label}`, "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic));
+    switches[id] = b;
+    tools.append(b);
+  }
+  const corner = document.querySelector<HTMLElement>("body > aside");
+  top.append(title, tools);
+  if (corner) top.append(corner);
+
+  // Rail: the workspaces, a vertical tab row.
+  let ws: WorkspaceId = "animation";
+  const wsNow = signal<WorkspaceId>(ws);
+  const railTabs = tabs({
+    label: "Không gian làm việc",
+    orientation: "vertical",
+    class: "sh-rail",
+    controls: "st-browser",
+    value: ws,
+    items: WORKSPACES.map((w, i) => ({
+      id: w.id,
+      label: [icon(w.icon), h("span", { class: "sh-rail-label" }, w.label)],
+      cmd: o.wsCmd,
+      args: w.id,
+      attrs: { title: `${w.label} (Alt+${i + 1})`, "aria-label": w.label, data: { ui: "ws:" + w.id } },
+    })),
+    // The arrows of the row select as they move: the same command as a click.
+    onChange: (id) => void (id !== ws && commands.run(o.wsCmd, id)),
+  });
+  rail.append(railTabs.root);
+
+  // Browser: sections stacked in one column; each is a part the workspaces that want it name in their contract.
+  const column = h("div", { class: "sh-column" });
+  const sections: { el: HTMLElement; part: BrowserPart }[] = [];
+  /** Put a section in the browser as `part`. */
+  function section<E extends HTMLElement>(el: E, part: BrowserPart) {
+    sections.push({ el, part });
+    el.hidden = !workspace(ws).browser.includes(part);
+    el.dataset.part = part;
+    column.append(el);
+    return el;
+  }
+
+  // Inspector and dock: one tab row each; a workspace shows some of the tabs and remembers which one it had.
+  function tabbed(panel: "inspector" | "dock", label: string, given: ShellTab[]) {
+    const kind = panel === "inspector" ? "tab" : "dock";
+    // Studio v3 W2: a tab a workspace's contract names and the caller did not give is made here, right after the tab
+    // before it in that contract (first in the row if it has none), so the row keeps the contract's order.
+    const list = [...given];
+    for (const w of WORKSPACES)
+      w[panel].forEach((id, i) => {
+        if (list.some((x) => x.id === id)) return;
+        const at = i ? list.findIndex((x) => x.id === w[panel][i - 1]) : -1;
+        list.splice(at + 1, 0, { id });
+      });
+    // sh-panel: the class the panels' content is styled under (apps/studio/studio.css).
+    const panes = new Map(list.map((t) => [t.id, h("section", { class: "sh-panel", data: { pane: t.id } })]));
+    const picked: Partial<Record<WorkspaceId, string>> = {};
+    const now = signal("");
+    const t = tabs({
+      label,
+      class: "sh-tabs",
+      items: list.map((x) => ({
+        id: x.id,
+        label: x.id,
+        panel: panes.get(x.id)!,
+        cmd: o.tabCmd,
+        args: `${kind}:${x.id}`,
+        attrs: { data: { ui: `${kind}:${x.id}` } },
+      })),
+      onChange(id) {
+        picked[ws] = id;
+        // The old drawers marked the open one with .on; still written beside aria-selected.
+        for (const x of list) t.tab(x.id)!.classList.toggle("on", x.id === id);
+        now.set(id);
+      },
+    });
+    const of = (w: WorkspaceId) => list.filter((x) => workspace(w)[panel].includes(x.id)).map((x) => x.id);
+    return {
+      root: t.root,
+      list: t.list,
+      pane: (id: string) => panes.get(id)!,
+      tab: (id: string) => t.tab(id)!,
+      has: (id: string) => panes.has(id),
+      /** Every tab of the row, in its order. */
+      ids: () => list.map((x) => x.id),
+      /** The workspaces that show the tab, in the rail's order. */
+      where: (id: string) => WORKSPACES.filter((w) => w[panel].includes(id)).map((w) => w.id),
+      value: () => t.value(),
+      now,
+      select: (id: string) => t.select(id),
+      /** The tabs of workspace `w`, on the one it had last. */
+      enter(w: WorkspaceId) {
+        const ids = of(w);
+        t.available(ids);
+        // The one it had last; the first time, the workspace's own first tab.
+        const want = picked[w] ?? ids[0];
+        if (want && ids.includes(want)) t.select(want);
+        for (const x of list) t.tab(x.id)!.classList.toggle("on", x.id === t.value());
+        now.set(t.value());
+      },
+    };
+  }
+  const inspectorTabs = tabbed("inspector", "Thuộc tính", o.inspector),
+    dockTabs = tabbed("dock", "Công cụ đo", o.dock);
+  const tabsOf = { inspector: inspectorTabs, dock: dockTabs };
+
+  // ---- Sizes ---------------------------------------------------------------------
+  // What shows now, after the window's size, the user's choices and the 560 x 360 rule.
+  const size = { rail: 64, browser: 0, inspector: 0, dock: 0 },
+    seen: Record<PanelId, boolean> = { browser: false, inspector: false, dock: false },
+    seenNow: Record<PanelId, Signal<boolean>> = { browser: signal(false), inspector: signal(false), dock: signal(false) };
+  let float = false,
+    cols = 1,
+    // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
+    bare = false,
+    captured = false;
+  const fallback = ({ width: W, height: H } = windowSize()) => ({
+    browser: W >= 1800 ? 280 : 232,
+    inspector: W >= 3440 ? 400 : W >= 1800 ? 360 : W < 1280 ? 280 : 304,
+    dock: H >= 1000 ? 260 : 200,
+  });
+  /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
+  const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
+  const dockMax = () => Math.max(LIMIT.dock[0], Math.round(windowSize().height * LIMIT.dock[1]));
+  /** The room a panel may take with the others as they are and the viewport at its smallest. */
+  const roomFor = (p: PanelId) =>
+    p === "dock" ? windowSize().height - TOP - TRANSPORT - STATUS - MIN_H : windowSize().width - size.rail - (p === "browser" ? size.inspector : size.browser) - MIN_W;
+  const limits = (p: PanelId): [number, number] => {
+    if (p === "dock") return [LIMIT.dock[0], Math.max(LIMIT.dock[0], Math.min(dockMax(), roomFor(p)))];
+    const [lo, hi] = LIMIT[p];
+    // The inspector's size is one column's; from 2400 px it has two.
+    const n = p === "inspector" ? cols : 1;
+    return [lo, Math.max(lo, Math.min(hi, Math.floor(roomFor(p) / n)))];
+  };
+  const vars: Record<string, string> = {};
+  const put = (el: HTMLElement, k: string, v: string) => {
+    if (vars[k] === v) return;
+    vars[k] = v;
+    el.style.setProperty(k, v);
+  };
+  const flag = (el: HTMLElement, k: string, v: string) => {
+    if (el.dataset[k] !== v) el.dataset[k] = v;
+  };
+
+  function layout() {
+    const { width: W, height: H } = windowSize(),
+      d = fallback(),
+      on = (p: PanelId) => !bare && !captured && wanted(p);
+    float = W < 1280;
+    cols = W >= 2400 ? 2 : 1;
+    size.rail = W < 1280 ? 48 : 64;
+    const tall = H - TOP - TRANSPORT - STATUS;
+    let dk = on("dock") ? clamp(saved.dock ?? d.dock, LIMIT.dock[0], dockMax()) : 0;
+    if (dk && tall - dk < MIN_H) dk = tall - LIMIT.dock[0] >= MIN_H ? tall - MIN_H : 0;
+    let ins = on("inspector") ? cols * clamp(saved.inspector ?? d.inspector, LIMIT.inspector[0], LIMIT.inspector[1]) : 0;
+    let br = on("browser") && !float ? clamp(saved.browser ?? d.browser, LIMIT.browser[0], LIMIT.browser[1]) : 0;
+    const wide = () => W - size.rail - br - ins;
+    if (br && wide() < MIN_W) br = wide() + br - LIMIT.browser[0] >= MIN_W ? wide() + br - MIN_W : 0;
+    if (ins && wide() < MIN_W) ins = wide() + ins - LIMIT.inspector[0] * cols >= MIN_W ? wide() + ins - MIN_W : 0;
+    if (wide() < MIN_W) size.rail = 48;
+    Object.assign(size, { browser: br, inspector: ins, dock: dk });
+    seen.browser = float ? on("browser") : br > 0;
+    seen.inspector = ins > 0;
+    seen.dock = dk > 0;
+
+    put(root, "--sh-rail", size.rail + "px");
+    put(root, "--sh-browser", br + "px");
+    put(root, "--sh-inspector", ins + "px");
+    put(root, "--sh-dock", dk + "px");
+    flag(root, "bp", W < 1280 ? "narrow" : W >= 2400 ? "ultra" : W >= 1800 ? "wide" : "normal");
+    flag(root, "rail", size.rail < 64 ? "icons" : "labels");
+    flag(browser, "float", String(float));
+    for (const p of ["browser", "inspector", "dock"] as const) {
+      const el = panels[p];
+      if (el.hidden === seen[p]) el.hidden = !seen[p];
+      flag(el, "open", String(seen[p]));
+      const pressed = String(seen[p]);
+      if (switches[p].getAttribute("aria-pressed") !== pressed) switches[p].setAttribute("aria-pressed", pressed);
+      seenNow[p].set(seen[p]);
+    }
+    for (const s of Object.values(bars)) s.sync();
+    report();
+  }
+
+  // The viewport cell, in window px: the box the canvas and the HUD are placed in (--vp-*), the picture's size (whole
+  // px, as --vp-width and --vp-height) and the caller's.
+  let box = "";
+  const cell = { width: 0, height: 0 };
+  function report() {
+    if (!root.isConnected) return;
+    const r = viewport.getBoundingClientRect();
+    const key = [r.left, r.top, r.width, r.height].map(Math.round).join();
+    if (key === box) return;
+    box = key;
+    for (const [k, v] of [["left", r.left], ["top", r.top], ["width", r.width], ["height", r.height], ["right", r.right], ["bottom", r.bottom]] as const) html.style.setProperty("--vp-" + k, Math.round(v) + "px");
+    cell.width = Math.round(r.width);
+    cell.height = Math.round(r.height);
+    provideViewSize(() => cell);
+    o.viewport(r);
+  }
+
+  // ---- Splitters -----------------------------------------------------------------
+  const resize = (p: PanelId) => (px: number, done: boolean) => {
+    saved[p] = p === "inspector" ? Math.round(px / cols) : px;
+    layout();
+    if (done) save();
+  };
+  const bars = {
+    browser: splitter({ label: "Độ rộng bảng Danh mục", controls: "st-browser", orientation: "vertical", grows: 1, size: () => size.browser, min: () => limits("browser")[0], max: () => limits("browser")[1], set: resize("browser") }),
+    inspector: splitter({ label: "Độ rộng bảng Thuộc tính", controls: "st-inspector", orientation: "vertical", grows: -1, size: () => size.inspector, min: () => limits("inspector")[0] * cols, max: () => limits("inspector")[1] * cols, set: resize("inspector") }),
+    dock: splitter({ label: "Chiều cao bảng Công cụ đo", controls: "st-dock", orientation: "horizontal", grows: -1, size: () => size.dock, min: () => limits("dock")[0], max: () => limits("dock")[1], set: resize("dock") }),
+  };
+  browser.append(column, bars.browser.root);
+  inspector.append(bars.inspector.root, inspectorTabs.root);
+  dock.append(bars.dock.root, dockTabs.root);
+  root.append(top, rail, browser, viewport, transport, inspector, dock, status);
+
+  // ---- Floating layers -----------------------------------------------------------
+  // A panel that hangs from a button of the top bar or the transport row. It stays inside #studio, right after
+  // its button, so Tab walks into it; Esc closes the one opened last.
+  const pops = new Map<string, { el: HTMLElement; set(on: boolean): void; readonly shown: boolean }>();
+  let stack: string[] = [];
+  function popover(p: { id: string; label: string; anchor: HTMLElement; /** The layer goes after this element (the button itself if left out). */ after?: HTMLElement; side: "above" | "below"; align: "start" | "end" }, ...content: Node[]) {
+    const el = h("div", { id: "st-pop-" + p.id, class: "sh-pop sh-panel", role: "dialog", "aria-label": p.label, hidden: true, data: { ui: "panel:" + p.id, side: p.side, align: p.align } }, content);
+    p.anchor.setAttribute("aria-haspopup", "dialog");
+    p.anchor.setAttribute("aria-controls", el.id);
+    p.anchor.setAttribute("aria-expanded", "false");
+    (p.after ?? p.anchor).after(el);
+    const api = {
+      el,
+      get shown() {
+        return !el.hidden;
+      },
+      set(on: boolean) {
+        if (on === !el.hidden) return;
+        el.hidden = !on;
+        p.anchor.setAttribute("aria-expanded", String(on));
+        p.anchor.classList.toggle("on", on);
+        stack = stack.filter((x) => x !== p.id);
+        if (on) stack.push(p.id);
+      },
+    };
+    pops.set(p.id, api);
+    return api;
+  }
+  /** Close the floating layer on top: a popover, else the browser where it floats. False when there was none. */
+  function closeFloating() {
+    const last = stack[stack.length - 1];
+    if (last) {
+      pops.get(last)!.set(false);
+      return true;
+    }
+    if (float && seen.browser) {
+      open("browser", false);
+      return true;
+    }
+    return false;
+  }
+
+  // ---- State ---------------------------------------------------------------------
+  function open(p: PanelId, on: boolean) {
+    // Asking for a panel brings the panels back.
+    if (on) bare = false;
+    if (wanted(p) !== on) {
+      (saved.open ??= {})[p] = on;
+      save();
+    }
+    layout();
+  }
+  function setWs(id: WorkspaceId) {
+    ws = id;
+    railTabs.select(id);
+    const now = workspace(id);
+    for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
+    inspectorTabs.enter(id);
+    dockTabs.enter(id);
+    flag(root, "ws", id);
+    html.dataset.studioWs = id;
+    crumb.textContent = now.label;
+    wsNow.set(id);
+  }
+  /** F6: the first control of the next region that has one (Shift+F6: the one before). */
+  function focusRegion(by: 1 | -1) {
+    const order = [top, rail, browser, transport, inspector, dock, status].filter((r) => !r.hidden && tabbables(r).length);
+    if (!order.length) return;
+    const at = order.findIndex((r) => r.contains(document.activeElement));
+    const to = at < 0 ? (by > 0 ? 0 : order.length - 1) : (at + by + order.length) % order.length;
+    tabbables(order[to])[0].focus();
+  }
+
+  setWs(ws);
+  layout();
+  addEventListener("resize", layout);
+  new ResizeObserver(report).observe(viewport);
+
+  return {
+    root,
+    top,
+    rail,
+    browser,
+    viewport,
+    transport,
+    inspector,
+    dock,
+    status,
+    /** The top bar's own places: the item's name and what it is, and the row of buttons. */
+    title: { name, sub },
+    tools,
+    /** The corner index.html brought (frame rate, #mute, #help), now the bar's right end; null on a page without it. */
+    corner,
+    section,
+    tabs: tabsOf,
+    popover,
+    pop: (id: string) => pops.get(id),
+    closeFloating,
+    /** The workspace now (a signal: reading it in a store effect follows it). */
+    ws: wsNow as Read<WorkspaceId>,
+    setWs,
+    /** A panel is on screen now. */
+    seen: (p: PanelId) => seenNow[p] as Read<boolean>,
+    open,
+    /** Hide every panel, or bring them back as they were. */
+    bare(on = !bare) {
+      bare = on;
+      layout();
+      return bare;
+    },
+    /** The Phòng tập took or gave back the controls: the panels fold away while it has them. */
+    capture(on: boolean) {
+      captured = on;
+      layout();
+    },
+    focusRegion,
+    layout,
+    /** The cell's box now. */
+    box: () => viewport.getBoundingClientRect(),
+  };
+}

@@ -1,43 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
-    <meta charset="utf-8" />
-    <title>Vesper Studio</title>
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="data:,">
+    <title>AAA Studio · Dự án</title>
   </head>
-  <body>
-    <canvas id="field"></canvas>
-    <!-- Studio v3 B3: the fight's HUD and the old panel are built in code (src/studio/arenas/legacy-game-arena/hud/
-         page.ts), in the page only on ?qa and in the Phòng tập. src/boot.ts preloads the start-up models. -->
-    <!-- Studio v3 B1: the Studio's frame, painted before any script (src/studio/boot-screen.css, in the first style
-         sheet). src/studio/boot-screen.ts runs its steps and its error screen, then hands over to the shell. The rail
-         is left empty: the shell fills it with its workspaces. -->
-    <div id="studio" class="st-boot" data-boot="gpu">
-      <header class="bt-top"><i class="bt-mark"></i><b>Vesper Studio</b><span>Đang mở…</span></header>
-      <div class="bt-rail" aria-hidden="true"></div>
-      <div class="bt-side" aria-hidden="true"></div>
-      <main class="bt-view">
-        <div class="bt-card" role="status" aria-live="polite">
-          <b class="bt-head">Đang mở Studio</b>
-          <ol class="bt-steps">
-            <li data-step="gpu" data-state="now">Khởi tạo đồ họa</li>
-            <li data-step="cast">Tải nhân vật</li>
-            <li data-step="stage">Dựng sân</li>
-            <li data-step="warm">Làm nóng shader</li>
-            <li data-step="studio">Mở Studio</li>
-          </ol>
-        </div>
-      </main>
-      <div class="bt-insp" aria-hidden="true"></div>
-      <div class="bt-trans" aria-hidden="true"></div>
-      <div class="bt-status" aria-hidden="true"></div>
-    </div>
-    <!-- Studio v2 G6: the top bar sits outside #hud, so nothing fading the HUD hides #mute (src/core/audio-ui.ts). -->
-    <aside>
-      <span id="fps">—</span> FPS <button aria-label="Mute" id="mute"></button
-      ><button id="help" aria-label="Controls">?</button>
-    </aside>
-    <script type="module" src="/src/boot.ts"></script>
+  <body class="project-home">
+    <header class="home-bar">
+      <svg viewBox="0 0 44 32" width="42" height="32" aria-hidden="true"><path fill="currentColor" d="M1 29 14 3h6L7 29zm10 0L24 3h6L17 29zm10 0L33 5l11 24h-7l-4-10-5 10z"/></svg>
+      <strong>AAA Studio</strong><span class="home-local">Trên máy này</span>
+    </header>
+    <main class="home-main">
+      <h1>Dự án</h1>
+      <p id="home-hint">Chọn dự án để bắt đầu chỉnh sửa.</p>
+      <article class="project-row" hidden>
+        <div class="home-icon"><svg viewBox="0 0 36 36" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l14-8 14 8v15l-14 8-14-8zM4 11l14 8v15m0-15 14-8M11 7l14 8v8"/></svg></div>
+        <div class="home-title"><h2>Studio Demo</h2><small>studio-demo</small></div>
+        <button id="manage-project" type="button">Tài nguyên</button>
+        <a id="open-project" href="/projects/studio-demo/index.html">Mở dự án <span aria-hidden="true">↗</span></a>
+      </article>
+      <footer class="home-footer"><span>Chưa mở dự án</span><span>Lưu cục bộ</span></footer>
+    </main>
+    <script type="module" src="/apps/studio/home.ts"></script>
   </body>
 </html>

@@ -7,7 +7,7 @@
 //   uniform's value (Alt+4, Ctrl+K "workspace tab shader", Ctrl+K "quet vat lieu", F6 to the inspector, Tab to the first number
 //   box, the value, Enter), undo it (Esc, Ctrl+Z), open and close the guide (?, Esc).
 // Then: single-character shortcuts turned off by keyboard (the guide's switch) leave R doing nothing and Ctrl+K working,
-// and on again; docs/studio.md's key table equals the guide's (tools/studio/keys-doc.mjs). The number of key presses
+// and on again; docs/studio/guide.md's key table equals the guide's (tools/studio/keys-doc.mjs). The number of key presses
 // is printed and written to <buildDir>/studio-ui-keyboard.json.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -197,10 +197,10 @@ export async function keyboard({ open, outDir, errors }) {
   report.singleOff = { ...report.singleOff, rDidNothing: r0 === r1, paletteOpens }
   assert.deepEqual(report.singleOff, { saved: false, checked: 'true', rDidNothing: true, paletteOpens: true }, 'single-character shortcuts off: ' + JSON.stringify(report.singleOff))
 
-  // The key table of docs/studio.md is the guide's.
+  // The key table of docs/studio/guide.md is the guide's.
   const want = await guideTable(page), have = docTable()
   report.docTable = { rows: want.length - 2, same: JSON.stringify(want) === JSON.stringify(have) }
-  assert(report.docTable.same, 'docs/studio.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
+  assert(report.docTable.same, 'docs/studio/guide.md key table differs from the guide: node tools/studio/keys-doc.mjs <build> --write')
 
   report.mouse = await ev(() => window.__mouse)
   assert.equal(report.mouse, 0, 'mouse events reached the page')

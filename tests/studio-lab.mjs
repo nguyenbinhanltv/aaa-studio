@@ -1,7 +1,8 @@
-// The studio's measuring tools (STUDIO_PLAN.md): cost per move, rig inspector, motion lab, gameplay ticks,
+// The studio's measuring tools (docs/roadmap.md): cost per move, rig inspector, motion lab, gameplay ticks,
 // shader lab and replay. Headless and muted; numbers go to <outDir>/studio-lab.json.
 //   node tests/studio-lab.mjs [outDir] [part...]      (default dist; parts: perf rig motion ticks shader replay battle reset compare ref measure load dispose)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { show, toggle, section, has, drawers } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
@@ -30,7 +31,7 @@ try {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
   // Studio v2 G9b: on Qingxiao, with Suhsin brought in by ?boss=fox (the parts choose qing and suhsin); __studio.ready
   // settles once the first item is on stage.
-  await page.goto(base + 'studio?item=qing&boss=fox')
+  await page.goto(demoURL(base + 'studio?item=qing&boss=fox'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
   assert.deepEqual(await page.evaluate(() => window.__studio.ready), { item: 'qing', set: { fox: true, fight: true } }, '__studio.ready')
@@ -45,7 +46,7 @@ try {
     report.perf = {}
     for (const id of ['qing']) {
       await choose(id)
-      // Nothing compiles mid-fight (docs/architecture.md): no move links a program, the first time or the second.
+      // Nothing compiles mid-fight (docs/architecture/overview.md): no move links a program, the first time or the second.
       const first = await page.evaluate(() => window.__studio.perf.all())
       const second = await page.evaluate(() => window.__studio.perf.all())
       say(id, first.length, 'moves measured twice')
@@ -139,7 +140,7 @@ try {
       const rest = all.find((m) => m.clip === idle)
       assert(rest, `${id}: ${idle} not measured`)
       assert(Math.max(rest.feet[0].slide, rest.feet[1].slide, rest.feet[0].skate, rest.feet[1].skate) < 2, `${id}: ${idle} slides ${JSON.stringify(rest.feet)}`)
-      // Clips from the list are drawn without the game's travel (STUDIO_LOOP_LOG.md, loop 4): recorded, not required.
+      // Clips from the list are drawn without the game's travel (docs/operations/verification.md, loop 4): recorded, not required.
       const moved = all.filter((m) => m.travel > 0.5).length
       // A run either moves the root (travel) or, drawn in place, carries its planted feet (carry): the lab sees one.
       const run = all.find((m) => /^(Run|Run_Loop)$/.test(m.clip))
@@ -248,7 +249,7 @@ try {
       const same = r.runs.changed <= 2 * floor + 0.002
       report.replay.push({ item: id, ...r, floor, same })
     }
-    // All replay the same since post-plan loops 5 and 6 (STUDIO_LOOP_LOG.md), each entry starting from the same state.
+    // All replay the same since post-plan loops 5 and 6 (docs/operations/verification.md), each entry starting from the same state.
     for (const r of report.replay) assert(r.same, `${r.item} ${r.id} is not the same twice: ${JSON.stringify(r.runs)}`)
   }
 
@@ -498,7 +499,7 @@ try {
     // which Playwright also reports as framenavigated) does not.
     const navigated = []
     solo.on('load', () => navigated.push(solo.url()))
-    await solo.goto(base + 'studio?item=qing')
+    await solo.goto(demoURL(base + 'studio?item=qing'))
     await solo.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await solo.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     const ready = await solo.evaluate(() => window.__studio.ready)
@@ -566,7 +567,7 @@ try {
     await fox.addInitScript(counter)
     const foxAsked = []
     fox.on('request', (r) => foxAsked.push(r.url()))
-    await fox.goto(base + 'studio?item=suhsin')
+    await fox.goto(demoURL(base + 'studio?item=suhsin'))
     await fox.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await fox.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     const foxReady = await fox.evaluate(() => window.__studio.ready)
@@ -614,14 +615,14 @@ try {
     pg.on('pageerror', (e) => errors.push('dispose: ' + e.message))
     pg.on('console', (m) => { if (m.type() === 'error') errors.push('dispose: ' + m.text()) })
     await pg.addInitScript(counter)
-    await pg.goto(base + 'studio?item=qing')
+    await pg.goto(demoURL(base + 'studio?item=qing'))
     await pg.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await pg.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     await pg.evaluate(() => window.__studio.ready)
     await pg.waitForTimeout(1500)
     const cdp = await pg.context().newCDPSession(pg)
     const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return +((await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6).toFixed(1) }
-    // The renderer's counts two frames on (src/studio/perf.ts memory(), the numbers A5's table shows).
+    // The renderer's counts two frames on (apps/studio/perf.ts memory(), the numbers A5's table shows).
     const counts = () => pg.evaluate(async () => {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       const m = window.__studio.perf.memory()

@@ -1,15 +1,16 @@
-// A library room in the Studio against the lab it replaces (STUDIO_PLAN_V2.md loop V7, "Rủi ro": a pass written for
+// A library room in the Studio against the lab it replaces (docs/roadmap.md loop V7, "Rủi ro": a pass written for
 // the lab's composer may read tDiffuse in another colour space). The lab page is built from git tag vfx-library-frozen
 // with the library's own build.mjs, the room is opened in a build of the Studio, both are put in the same state on a
 // drawing buffer of the same size, and the two pictures are compared pixel by pixel. Outside the gate: it bundles the
 // sealed labs with esbuild into work/vfx-frozen (outside git). Headless and muted, port 14246.
 // Studio v3 N2: a room stands on the shared stage, not on its lab's backdrop. The pictures compare the content only:
-// the Studio's comparison mode (window.__studio.vfx.frozen) dresses each room in its lab's own backdrop (src/studio/
+// the Studio's comparison mode (window.__studio.vfx.frozen) dresses each room in its lab's own backdrop (apps/studio/
 // vfx/frozen.ts) in place of the stage, so the two pictures differ only where the content does, within the same
 // tolerance as before (no channel more than 2 levels off). Masking the stage out could not do that: the content is
 // blended over the backdrop, fogged towards it and tone-mapped with it. And, without a browser, no room or material
 // sample sets a background or fog or builds a floor disc or grid of its own.
 //   node tests/vfx-rooms-frozen.mjs <buildDir> [room...]      rooms: arts brush tempest bloom moon wyrm trinity koi prism (default all)
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -33,7 +34,7 @@ const { bundle } = await import(pathToFileURL(path.join(frozen, 'build.mjs')).hr
 
 // ---- N2 "Đạt khi": the rooms build no backdrop of their own (the duel scene and the cinematic casts draw sealed sets
 // that are not room code; the distortion sample's patterned wall is the sample's refraction target, not a floor).
-const own = [...fs.readdirSync(path.join(root, 'src/studio/vfx/rooms')).map((f) => 'src/studio/vfx/rooms/' + f), 'src/studio/vfx/adapters/material.ts']
+const own = [...fs.readdirSync(path.join(root, 'apps/studio/vfx/rooms')).map((f) => 'apps/studio/vfx/rooms/' + f), 'apps/studio/vfx/adapters/material.ts']
 for (const file of own) {
   const text = fs.readFileSync(path.join(root, file), 'utf8')
   for (const [what, re] of [['sets a background', /\.background\s*=[^=]/], ['sets fog', /\.fog\s*=[^=]/], ['builds a grid', /GridHelper/], ['builds a floor disc', /CircleGeometry/]]) assert(!re.test(text), file + ' ' + what)
@@ -351,7 +352,7 @@ let failed = 0
 try {
   const studio = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   studio.on('pageerror', (e) => errors.push('studio ' + e.message))
-  await studio.goto(server.resolvedUrls.local[0] + 'studio?item=qing')
+  await studio.goto(demoURL(server.resolvedUrls.local[0] + 'studio?item=qing'))
   await studio.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await studio.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   for (const id of rooms) {

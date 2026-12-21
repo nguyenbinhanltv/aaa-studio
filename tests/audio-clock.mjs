@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 const {outputFiles}=await build({
   stdin:{resolveDir:process.cwd(),contents:`
-    export {katanaSfx} from './src/studio/hiyuki-katana/sfx'
-    export {CUES} from './src/studio/hiyuki-katana/sfx-cues'
-    export {combatAudio as engine} from './src/audio/combatAudioEngine'
-    export {COMBAT_AUDIO_SLOTS as slots} from './src/audio/combatAudioSlots'
+    export {katanaSfx} from './projects/studio-demo/content/characters/hiyuki-katana/sfx'
+    export {CUES} from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues'
+    export {combatAudio as engine} from './packages/audio/combatAudioEngine'
+    export {COMBAT_AUDIO_SLOTS as slots} from './projects/studio-demo/content/audio/combatAudioSlots'
   `}, write:false,format:'iife',globalName:'lib',bundle:true,logLevel:'silent',
 })
 const fixture={
@@ -28,7 +28,10 @@ const fixture={
 }
 runInNewContext(outputFiles[0].text,fixture)
 const {katanaSfx,CUES,engine,slots}=fixture.lib
-assert.equal(Object.keys(slots).length,32)
+assert.equal(Object.keys(slots).length,27)
+for(const id of ['sfx_rin_slash_light','sfx_rin_slash_heavy','sfx_eclipse_rush','sfx_eclipse_drop','sfx_cutscene_whoosh']) {
+  assert.equal(Object.hasOwn(slots,id),false,id)
+}
 assert.equal(slots.sfx_hit_heavy.variants,4)
 assert.equal(slots.sfx_dodge_whoosh.variants,2)
 assert.equal(new Set(CUES.map(c=>c.id)).size,CUES.length)
