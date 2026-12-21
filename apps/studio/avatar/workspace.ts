@@ -553,7 +553,7 @@ export function avatarWorkshop(o: {
     if (c.job) b.dataset.job = c.job.stage;
     else delete b.dataset.job;
     const url = c.thumb.url;
-    if ((p.thumb.dataset.url ?? "") !== (url ?? "")) {
+    if (p.thumb.dataset.url === undefined || p.thumb.dataset.url !== (url ?? "")) {
       p.thumb.dataset.url = url ?? "";
       p.thumb.replaceChildren(url ? h("img", { src: url, alt: "", loading: "lazy" }) : icon("user"));
     }
@@ -692,7 +692,7 @@ export function avatarWorkshop(o: {
     partField.root.hidden = !here || now !== "candidates";
     redoField.root.hidden = !here || now !== "expressions";
     freeField.root.hidden = !here || now !== "finished";
-    keyed(agentButtons, here ? stepOf(now!).kinds : [], (k) => k, (k) => button({ cmd: "avatar.ask", args: k, attrs: { data: { kind: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    keyed(agentButtons, here ? stepOf(now!).kinds : [], (k) => k, (k) => button({ variant: "bare", cmd: "avatar.ask", args: k, attrs: { class: "st-primary", data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = busy;
     const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
     keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: "outline", cmd, attrs: { title: `${words} (${key})` } }, words));

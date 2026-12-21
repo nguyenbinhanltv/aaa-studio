@@ -27,6 +27,17 @@
   width: auto;
   min-height: var(--st-control-sm);
 }
+/* "#studio button" takes the kit's outline away; the workshop's secondary actions keep a visible edge. */
+#studio :is(.av-tools, .av-pane, .av-current) .ui-btn[data-variant="outline"] {
+  justify-content: center;
+  padding: 0 var(--st-space-3);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+}
+#studio :is(.av-tools, .av-pane, .av-current) .ui-btn[data-variant="outline"]:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
 #studio .av-list {
   display: flex;
   flex-direction: column;

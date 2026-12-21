@@ -460,6 +460,8 @@ export function mount(host: StudioHost) {
       tool.hide();
       host.rate(workshopRate);
       queueMicrotask(() => choose(item));
+      // The workshop's spot is far from the fighters': cut back, do not fly (as clean() does for a weapon's).
+      cam.cut();
     }
   });
 
