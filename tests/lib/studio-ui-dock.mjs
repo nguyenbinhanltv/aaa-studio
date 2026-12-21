@@ -4,10 +4,12 @@
 //             with nothing to scroll sideways (scrollWidth <= clientWidth); the Hiệu năng panel scrolled by 300 px
 //             keeps the header row's top on the top of the dock's content area; a click or Enter on a header sorts
 //             and sets aria-sort; every flagged row has its icon and a reason in words (one slow frame is forced);
-//   lanes     Qingxiao's MidAir_1 in "Dòng thời gian" (a clip that declares no foot locks): the six lanes carry their
+//   lanes     the construct's Strike_Parry in "Dòng thời gian" (a clip that declares no foot locks): the six lanes carry their
 //             names, the marks' table has as many rows as the scrub bar has ticks, Ctrl+→ from the first frame visits
-//             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the contact
-//             is frame 12), and .st-tl-hit on the whole page is still 1;
+//             every mark in order and stops at the last, Ctrl+← comes back, a lane mark goes to its frame (the blow
+//             at 1.14 s is frame 34), and .st-tl-hit on the whole page is still 1;
+//   (since 2026-12-21 the construct's two strikes are the only moves: the cost rows are eight runs of them; the motion
+//             table is checked for its columns only, as no item left has feet the motion lab finds)
 //   compare   at 1366x768 with the dock at 260 px: after Lưu mốc and So với mốc each picture is 160x90 or more,
 //             the row scrolls inside the dock, the page does not scroll, and a picture opens large.
 // Writes <buildDir>/studio-ui-dock.json.
@@ -29,11 +31,10 @@ export async function dock({ open, browser, outDir, errors }) {
   await ui('show', 'panel:dock'); await wait(150)
   const dockHeight = await ev(() => document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect().height)
   assert.equal(Math.round(dockHeight), 200, 'the dock at 1366x768 opens 200 px high')
-  // Rows for the cost table: every move of Qingxiao, twice, one of them with a frame held for 60 ms.
-  await ev(() => window.__studio.choose('qing')); await wait(1200)
+  // Rows for the cost table: the construct's two strikes, eight times, one of them with a frame held for 60 ms.
+  await ev(() => window.__studio.choose('tacet')); await wait(1200)
   await ev(() => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 60); }, 900))
-  await ev(() => window.__studio.perf.all())
-  await ev(() => window.__studio.perf.all())
+  for (let i = 0; i < 8; i++) await ev(() => window.__studio.perf.all())
   await ui('show', 'dock:Hiệu năng'); await wait(300)
   const table = (name) => ev((name) => {
     const t = document.querySelector(`#studio [data-table="${name}"]`), panel = t.closest('[role="tabpanel"]')
@@ -85,22 +86,21 @@ export async function dock({ open, browser, outDir, errors }) {
   assert(flagged.length > 0, 'no flagged row although a frame was held for 60 ms')
   assert(flagged.every((f) => f.icon && f.text && f.why), 'a flagged row without its icon or reason: ' + JSON.stringify(flagged))
 
-  // The motion table: three clips measured, then its columns.
-  await ev(() => window.__studio.choose('qing')); await wait(800)
-  for (const c of ['Stringblade_1', 'Stringblade_3', 'Walk']) await ev((c) => window.__studio.motion.record(c), c)
+  // The motion table's columns. No item left has feet the motion lab finds (HIYUKI's footL/toesL), so it has no rows.
+  await ev(() => window.__studio.choose('hiyuki')); await wait(800)
   await ui('show', 'dock:Chuyển động'); await wait(300)
   const motion = await table('motion')
   say('Chuyển động', motion.rows, 'rows, columns', motion.heads.map((x) => x.text).join(' | '), JSON.stringify(motion.panel))
   report.motion = motion
   assert.equal(motion.heads.length, 5, 'Chuyển động has 5 columns')
   assert(motion.heads.every((x) => x.shown), 'a Chuyển động column is cut: ' + JSON.stringify(motion.heads))
-  assert(motion.rows >= 3, 'motion rows: ' + motion.rows)
   assert(motion.panel.scrollWidth <= motion.panel.clientWidth && motion.table.width <= motion.panel.clientWidth + 0.5, 'Chuyển động scrolls sideways: ' + JSON.stringify(motion))
   assert(motion.flagged.every((f) => f.icon && f.text && f.why), 'a flagged motion row without its icon or reason: ' + JSON.stringify(motion.flagged))
 
   // ---- Lanes ------------------------------------------------------------------------------------------------
+  await ev(() => window.__studio.choose('tacet')); await wait(600)
   await ui('show', 'ws:animation'); await ui('show', 'dock:Dòng thời gian'); await wait(150)
-  await ev(() => window.__studio.tl.pick('MidAir_1')); await wait(300)
+  await ev(() => window.__studio.tl.pick('Strike_Parry')); await wait(300)
   const lanes = () => ev(() => {
     const pane = document.querySelector('#studio [data-pane="Dòng thời gian"]')
     const rows = [...pane.querySelectorAll('[data-table="marks"] tbody tr:not(.ui-table-empty)')]
@@ -116,13 +116,13 @@ export async function dock({ open, browser, outDir, errors }) {
     }
   })
   const l0 = await lanes()
-  say('MidAir_1 lanes', JSON.stringify(l0))
+  say('Strike_Parry lanes', JSON.stringify(l0))
   report.lanes = l0
   for (const name of LANES) assert(l0.labels.includes(name), `no lane named ${name}: ${l0.labels}`)
   assert(l0.labels.every((s) => s.length > 0), 'a lane without a name')
   assert.equal(l0.rows, l0.ticks, 'the marks table and the scrub bar\'s ticks')
   assert.equal(l0.marks, l0.rows, 'marks on the lanes and rows in the table')
-  assert.equal(l0.hits, 1, '.st-tl-hit on the whole page with MidAir_1')
+  assert.equal(l0.hits, 1, '.st-tl-hit on the whole page with Strike_Parry')
   assert(l0.ruler >= 2, 'no ruler')
   // Ctrl+→ from the first frame: every mark in turn, in time order; then nothing past the last; Ctrl+← back.
   await ev(() => document.activeElement?.blur())
@@ -140,9 +140,10 @@ export async function dock({ open, browser, outDir, errors }) {
   assert.deepEqual(times, [...times].sort((a, b) => a - b), 'Ctrl+→ goes back in time')
   await page.keyboard.press('Control+ArrowLeft'); await wait(120)
   assert.equal((await lanes()).current, l0.rows - 2, 'Ctrl+← does not go to the mark before')
-  // A lane mark goes to its frame: the air cut's contact.
+  // A lane mark goes to its frame: the blow at 1.14 s, frame 34 of 38.
   await page.click('#studio [data-pane="Dòng thời gian"] .ui-lane-mark[data-kind="hit"]'); await wait(150)
-  assert.match((await lanes()).label, /frame 12\//, 'the hit mark does not go to frame 12')
+  report.hitLabel = (await lanes()).label
+  assert.match(report.hitLabel, /frame 34\//, 'the hit mark does not go to frame 34: ' + report.hitLabel)
 
   // ---- Compare ------------------------------------------------------------------------------------------------
   await page.close()
@@ -153,12 +154,12 @@ export async function dock({ open, browser, outDir, errors }) {
   await p2.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await p2.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await p2.waitForTimeout(800)
-  await p2.evaluate(() => (window.__studio.choose('qing'), window.__studio.ui.show('ws:vfx')))
+  await p2.evaluate(async () => { await window.__studio.choose('tacet'); window.__studio.ui.show('ws:vfx') })
   await p2.evaluate(() => window.__studio.ui.show('dock:So sánh'))
-  await p2.evaluate(() => window.__studio.compare.save('E'))
-  const diffs = await p2.evaluate(() => window.__studio.compare.against('E'))
+  await p2.evaluate(() => window.__studio.compare.save('parry'))
+  const diffs = await p2.evaluate(() => window.__studio.compare.against('parry'))
   // Studio v2 L7: the move's own steps, as many as its baseline says.
-  const steps = (await p2.evaluate(() => window.__studio.compare.info('E'))).steps.length
+  const steps = (await p2.evaluate(() => window.__studio.compare.info('parry'))).steps.length
   await p2.waitForTimeout(200)
   report.compare = await p2.evaluate(() => {
     const d = document.querySelector('#studio > [data-ui="dock"]').getBoundingClientRect()

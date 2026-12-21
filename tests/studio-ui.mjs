@@ -12,7 +12,7 @@
 //   node tests/studio-ui.mjs <buildDir> keyboard       (v3 F2) the main tasks with the keyboard only in tests/lib/studio-ui-keyboard.mjs
 // For each window size: the boxes of the main regions, and accessibility counts (focusable controls without a visible
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
-// For three moves (Qingxiao E, Qingxiao R, clip Stringblade_1 looped): DOM mutations per second and CDP layout and style counts per
+// For three moves (the construct's two strikes, HIYUKI's clip Hiyuki_Loi_Giang looped): DOM mutations per second and CDP layout and style counts per
 // second, with the cost drawer closed and open. Frame times are not measured here: they are noise on a busy machine.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -86,7 +86,7 @@ async function keys() {
     for (const b of await unbound()) bad.add(where + ': ' + b)
     for (const c of await ev(() => [...document.querySelectorAll('#studio button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.cmd))) seenCmds.add(c)
   }
-  for (const item of ['qing', 'suhsin', 'w:jian']) {
+  for (const item of ['hiyuki', 'tacet', 'w:xuyen-vu']) {
     await ev((i) => window.__studio.choose(i), item); await wait(500)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
@@ -94,7 +94,7 @@ async function keys() {
       await scan(item + ' ' + id)
     }
   }
-  await ev(() => window.__studio.choose('qing')); await wait(400)
+  await ev(() => window.__studio.choose('tacet')); await wait(400)
   await ev(() => window.__studio.practice.enter())
   await page.waitForFunction(() => window.__studio.practice.captured, null, { timeout: 15000 })
   await scan('practice')
@@ -125,7 +125,7 @@ async function keys() {
     assert(m1 === !m0 && shows === m1, 'M with the focus ' + where + ': ' + JSON.stringify(report.mute.at(-1)))
   }
   if (!(await muted())) { await page.keyboard.press('m'); await wait(200) }
-  // C: "Bảng màu" went (Studio v3 W7; since R0 Qingxiao kept her own palette whatever it picked): no button, no command, no key.
+  // C: "Bảng màu" went (Studio v3 W7): no button, no command, no key.
   await ev(() => document.activeElement?.blur())
   report.palette = await ev(() => ({ button: !!document.getElementById('theme'), command: window.__studio.commands.has('palette.next'), key: window.__studio.commands.list().some((c) => c.keys.includes('C')) }))
   assert.deepEqual(report.palette, { button: false, command: false, key: false }, 'C: ' + JSON.stringify(report.palette))
@@ -158,7 +158,7 @@ async function keys() {
   assert(report.tab.reversed, 'Shift+Tab does not go back the same way: ' + JSON.stringify(report.tab))
 
   // Space on the loop button focused by keyboard: the loop, not the timeline.
-  await ev(() => { window.__studio.choose('qing'); window.__studio.tl.pick('Stringblade_1') }); await wait(400)
+  await ev(async () => { await window.__studio.choose('hiyuki'); window.__studio.tl.pick('Hiyuki_Loi_Giang') }); await wait(400)
   await ev(() => document.querySelector('#studio .st-timeline [data-act="loop"]').focus())
   const s0 = await ev(() => ({ loop: window.__studio.tl.loop, stopped: window.__studio.tl.stopped }))
   await page.keyboard.press('Space'); await wait(200)
@@ -259,7 +259,7 @@ try {
     }
 
     const page = await open(1366, 768)
-    const moves = [['qing E', 'qing', 'E'], ['qing R', 'qing', 'R'], ['Stringblade_1 loop', 'qing', null]]
+    const moves = [['tacet parry', 'tacet', 'parry'], ['tacet dodge', 'tacet', 'dodge'], ['Hiyuki_Loi_Giang loop', 'hiyuki', null]]
     for (const drawerOpen of [false, true]) {
       if (drawerOpen) await section(page, 'Hiệu năng')
       for (const [label, item, fx] of moves) {
@@ -268,7 +268,7 @@ try {
         const stop = await mutations(page)
         const m0 = await metrics(page)
         if (fx) await page.evaluate((f) => window.__studio.fx(f), fx)
-        else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('Stringblade_1'); s.looped?.(true) })
+        else await page.evaluate(() => { const s = window.__studio; s.tl?.pick?.('Hiyuki_Loi_Giang'); s.looped?.(true) })
         await page.waitForTimeout(2000)
         const m1 = await metrics(page)
         const muts = await stop()
