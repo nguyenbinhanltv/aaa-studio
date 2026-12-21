@@ -53,7 +53,11 @@ try {
     assert.equal(report.plants[0].driftMm,mode==="STEP"?0:500);
     assert.equal(report.peakTip.mps,{STEP:4,LINEAR:1,CUBICSPLINE:1.375}[mode]);
   }
-  for (const bad of [{clip:"Absent"},{tip:"Missing"},{hz:0}]) {
+  const offset = [0,-.1,.2];
+  const plant = {...settings.plants[0],offset};
+  writeFileSync(config,JSON.stringify({...settings,plants:[plant]}));
+  assert.deepEqual(call("sample-glb.mjs",[file,config])[2].plants["Grip#0"],[.5,-.1,.2]);
+  for (const bad of [{clip:"Absent"},{tip:"Missing"},{hz:0},{plants:[{...plant,offset:[1]}]}]) {
     writeFileSync(config,JSON.stringify({...settings,...bad}));
     call("sample-glb.mjs",[file,config],2);
   }
