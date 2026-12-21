@@ -1,136 +1,136 @@
-# Xưởng nhân vật: đưa Charakuru thành tính năng của Studio
+# Xưởng nhân vật: making Charakuru a Studio feature
 
-**Kế hoạch · đã duyệt 2026-12-21.** Mục tiêu: xưởng làm nhân vật VRM trở thành workspace thật của Studio. Workflow giữ đúng như Charakuru kit 2.0.0: bảy bước, chín loại việc nhờ agent, cùng điều kiện hoàn thành và cùng cách làm lại. Giao diện làm mới theo hệ thống Studio. Dữ liệu nằm trong dự án Studio. Nhân vật làm xong trở thành mục của dự án, mở được ở Nhân vật và Hoạt ảnh.
+**Plan · approved 2026-12-21.** Goal: the VRM character workshop becomes a real Studio workspace, **Xưởng nhân vật** (character workshop). The workflow stays exactly as in the Charakuru kit 2.0.0: seven steps, nine kinds of agent request, the same done-checks and the same way to remake. The interface is rebuilt on the Studio system. The data lives in the Studio project. A finished character becomes an item of the project and opens in Nhân vật and Hoạt ảnh.
 
-**Quyền dùng kit.** Ngày 2026-12-10, tác giả Charakuru đã trao đổi qua tin nhắn với user và cho toàn quyền tùy biến kit, đưa kit vào Studio và phát hành cùng Studio, vì xưởng sẽ đi theo hướng riêng. Vì vậy mã, script Blender, skill và asset đi kèm kit (rig mẫu, bộ tư thế biểu cảm, chuyển động đi bộ mẫu) được đưa vào repo và sửa như mã của Studio. Mỗi file chép vào ghi nguồn gốc trong *LICENSES/charakuru.md*. Bằng chứng tin nhắn do user giữ, ngoài Git.
+**Rights to the kit.** On 2026-12-10 the author of Charakuru told the user by message that the user has full rights to customize the kit, bring it into the Studio and release it with the Studio, because the workshop will go its own way. So the code, the Blender scripts, the skills and the assets that come with the kit (the donor rig, the expression poses, the sample walk motion) are brought into the repo and changed like Studio code. Every copied file records its origin in [LICENSES/charakuru.md](../../LICENSES/charakuru.md). The user keeps the message as proof, outside Git.
 
-## 1. Hiện trạng
+## 1. Current state
 
-- **Kit** (`D:\METAGRIT\charakuru`, bản 2.0.0, không có dependency npm, thư viện để sẵn trong `charakuru/public/vendor`) gồm ba phần:
-  - giao diện SPA thuần trong `charakuru/public/app` (khoảng 4.000 dòng);
-  - server Node trong `charakuru/server*.mjs` (khoảng 800 dòng), lưu mỗi nhân vật thành một thư mục `c_xxxxxxxx` có `project.json`;
-  - agent bên ngoài (Claude Code hoặc Codex) làm mọi bước sinh và xử lý: Tripo Studio MCP, tạo ảnh, Blender 5.2 kèm VRM Add-on (khoảng 5.800 dòng Python).
+- **The kit** (`D:\METAGRIT\charakuru`, version 2.0.0, no npm dependencies, libraries bundled in `charakuru/public/vendor`) has three parts:
+  - a plain SPA interface in `charakuru/public/app` (about 4,000 lines);
+  - a Node server in `charakuru/server*.mjs` (about 800 lines) that saves each character as a folder `c_xxxxxxxx` with a `project.json`;
+  - an outside agent (Claude Code or Codex) that does every making and processing step: Tripo Studio MCP, image generation, Blender 5.2 with the VRM Add-on (about 5,800 lines of Python).
 
-  Agent báo lại cho server qua `charakuru/scripts/agent-session.mjs`. Ứng dụng không tự gọi dịch vụ trả phí nào.
-- **Xưởng trong Studio** (`apps/studio/vrm/`, khoảng 9.000 dòng kể cả `vrm.css` 2.667 dòng):
-  - là bản chép 1:1 giao diện kit, chỉ chạy ở `npm run dev`;
-  - `tools/vite-vrm.ts` nạp module server của kit từ ổ D lúc chạy và chiếm cả đường `/api` của Vite;
-  - dữ liệu ở `%APPDATA%\Charakuru`, không dính gì tới SQLite, catalog hay dự án Studio;
-  - dùng một `WebGLRenderer` thứ hai, có `setInterval` và nghe phím riêng, không theo skill `studio-ui` (`check-ui.mjs` đang bỏ qua thư mục `vrm/`);
-  - đi qua nhân vật chưa có đường nào vào Studio: HIYUKI được xuất bằng pipeline Blender bên ngoài rồi chép tay vào `public/assets`.
-- **Bảng đối chiếu giao diện** ngày 2026-12-21 (`work/vrm-c9/parity.md`, ngoài Git): 63 dòng giống, 110 khác, 7 thiếu. Theo quyết định của user, chỉ sửa ba lỗi chặn việc dùng. Phần giống giao diện kit không đuổi tiếp, vì giao diện sẽ làm mới theo kế hoạch này.
+  The agent reports back to the server through `charakuru/scripts/agent-session.mjs`. The app never calls a paid service by itself.
+- **The workshop in the Studio** (`apps/studio/vrm/`, about 9,000 lines including the 2,667 lines of `vrm.css`):
+  - is a 1:1 copy of the kit's interface and runs only under `npm run dev`;
+  - `tools/vite-vrm.ts` loads the kit's server modules from drive D at run time and takes the whole `/api` path of Vite;
+  - keeps its data in `%APPDATA%\Charakuru`, with no link to SQLite, the catalog or the Studio project;
+  - uses a second `WebGLRenderer`, its own `setInterval` and its own key listener, and does not follow the `studio-ui` skill (`check-ui.mjs` skips the `vrm/` folder);
+  - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into `public/assets`.
+- **The interface comparison** of 2026-12-21 (`work/vrm-c9/parity.md`, outside Git): 63 rows the same, 110 different, 7 missing. By the user's decision only the three bugs that block use are fixed. Matching the kit's interface is not pursued further, because this plan rebuilds the interface.
 
-## 2. Workflow phải giữ đúng
+## 2. The workflow to keep exactly
 
-Thứ tự bước cố định. Chỉ hai việc đổi bước hiện tại: agent báo `complete` khi điều kiện hoàn thành đạt, hoặc người dùng làm lại từ một bước trước.
+The order of the steps is fixed. Only two things change the current step: the agent reports `complete` when the done-check passes, or the user remakes from an earlier step. The test data of this section is [tests/fixtures/avatar-workflow.json](../../tests/fixtures/avatar-workflow.json), checked against the kit's code by [tests/avatar-workflow.mjs](../../tests/avatar-workflow.mjs).
 
-| # | Bước | Người dùng làm trên màn | Việc nhờ agent để đi tiếp | Điều kiện hoàn thành |
+| # | Step | What the user does on screen | Agent request that moves it on | Done-check |
 |---|---|---|---|---|
-| 1 | Nguồn | Tải ảnh gốc (PNG, JPEG, WebP ≤ 20 MB), ghi đặc điểm cần giữ (≤ 2.000 ký tự) | `images`: vẽ 8 ảnh (đầu và thân, mỗi phần bốn hướng) và 3 ảnh ba mặt | đủ 8 ảnh |
-| 2 | Ảnh | Đánh dấu chỗ cần sửa (bút, vòng, mũi tên, ghim, cả ảnh) kèm ghi chú | `image-fix`: vẽ lại ảnh đã đánh dấu · `models`: dựng mesh xám đầu và thân qua Tripo | có một mesh đầu và một mesh thân |
-| 3 | Kiểm mesh | Xoay xem mesh, chọn làm lại đầu hoặc thân | `regenerate {part}` · `materials`: tách phần, UV, texture 4K, ghép lại kèm MToon | có bản ghép |
-| 4 | Tỉ lệ | Chỉnh tỉ lệ và vị trí đầu, thân bằng gizmo, đặt ảnh ba mặt | `rig`: rig VRM qua Tripo, chuyển trọng số từ rig mẫu, xương tóc và lò xo | đã chuyển trọng số, có lò xo và VRM xem thử |
-| 5 | Rig | Thử khớp, lắc để xem lò xo | `expressions`: dựng 26 biểu cảm trong Blender, gắn vào VRM | đã gắn biểu cảm và có VRM xem thử |
-| 6 | Biểu cảm | Xem biểu cảm, chỉnh tầm nhìn (0,5–2,5), ghi chú nếu cần làm lại | `expressions-redo {note}`. Người dùng tự chuyển sang bước 7 | — |
-| 7 | Chạy thử | Phát chuyển động đi bộ, đứng và VRMA riêng; điền thông tin VRM; bấm Hoàn tất | — | có VRM xem thử |
-| — | Đã xong | Xem trước; xuất VRM hoặc `.charakit` | `free {skill, text, ảnh chụp}`: sửa màu, hình, độ lắc, mặt hay việc khác | có VRM xem thử |
+| 1 | Nguồn | Uploads the source picture (PNG, JPEG, WebP ≤ 20 MB), writes the features to keep (≤ 2,000 characters) | `images`: draws 8 images (head and body, four views each) and 3 three-view images | all 8 images |
+| 2 | Ảnh | Marks what to fix (pen, circle, arrow, pin, whole image) with a note | `image-fix`: redraws the marked images · `models`: builds grey head and body meshes with Tripo | one head mesh and one body mesh |
+| 3 | Kiểm mesh | Turns the meshes to check them, chooses to remake the head or the body | `regenerate {part}` · `materials`: splits into parts, UV, 4K textures, assembles with MToon | the assembly exists |
+| 4 | Tỉ lệ | Sets the proportions and positions of head and body with the gizmo, places the three views | `rig`: VRM rig with Tripo, weights transferred from the donor rig, hair bones and springs | weights transferred, springs set, review VRM exists |
+| 5 | Rig | Tries the joints, shakes the model to see the springs | `expressions`: builds 26 expressions in Blender and puts them on the VRM | expressions on the body, review VRM exists |
+| 6 | Biểu cảm | Looks at the expressions, sets the gaze range (0.5–2.5), writes a note if a redo is needed | `expressions-redo {note}`. The user moves to step 7 alone | — |
+| 7 | Chạy thử | Plays the walk, the idle pose and their own VRMA; fills in the VRM information; presses Hoàn tất | — | review VRM exists |
+| — | Đã xong | Previews; exports the VRM or a `.charakit` | `free {skill, text, screenshot}`: changes colour, shape, sway, face or anything else | review VRM exists |
 
-**Việc nhờ agent.** Mỗi lúc chỉ một việc. Các trạng thái lần lượt:
-- nháp → đã chép → khóa → đang chạy;
-- kết thúc ở một trong ba trạng thái: xong, hủy hoặc bỏ qua; nếu lỗi, việc giữ trạng thái lỗi tới khi người dùng đóng.
+**Agent requests.** Only one request at a time. Its states, in order:
+- draft (`preview`) → copied (`copied`) → locked (`lock`) → running (`run`);
+- it ends in one of three ways: completed, cancelled or dismissed; on an error the request stays failed (`failed`) until the user closes it.
 
-Trong lúc khóa, mọi thao tác ghi lên nhân vật đó bị từ chối. Bấm dừng thì nhân vật trở về bản lưu trước khi agent bắt đầu.
+While a request is locked or running, every write to that character is refused. Pressing stop puts the character back to the save from before the agent started.
 
-**Làm lại từ bước N.** Hoàn tác các việc nằm sau bước N, mới nhất trước; có thể tạo bản sao trước. Bản trước giữ ở `project.prev.json`.
+**Remake from step N.** Undoes the requests that come after step N, latest first; a copy can be made first. The previous state is kept in `project.prev.json`.
 
-**Cách lưu.** Ghi các file trước, kiểm sha256, rồi thay `project.json` một lần (atomic). Mỗi lần ghi kiểm rằng `project.json` chưa bị ai đổi từ lúc đọc. File không được `project.json` liệt kê sẽ bị dọn.
+**Saving.** Write the files first, check sha256, then replace `project.json` in one step (atomic). Every write checks that `project.json` has not been changed by anyone since it was read. Files that `project.json` does not list are cleaned up.
 
-## 3. Thiết kế đích
+## 3. Target design
 
-Đường dẫn in nghiêng là nơi sẽ tạo; đường dẫn bắt đầu bằng `charakuru/` là file trong kit.
+Paths in italics are to be created; paths that start with `charakuru/` are files in the kit.
 
-### 3.1 Vị trí mã
+### 3.1 Where the code goes
 
-| Phần | Nơi mới | Lấy từ kit |
+| Part | New place | Taken from the kit |
 |---|---|---|
-| Miền dùng chung trình duyệt và Node: schema `project.json`, tiến trình, bước, VRM xem thử, khung xương, MToon, lò xo, đóng gói `.charakit` | *packages/avatar/* (TypeScript dần dần, three r180 và `@pixiv/three-vrm` của repo) | `charakuru/public/*.mjs` |
-| Kho, việc nhờ agent, chín loại việc, làm lại, route | *apps/api/avatar/* | `charakuru/scripts/store`, `charakuru/scripts/requests`, `charakuru/server*.mjs` |
-| CLI cho agent và script Blender | *pipelines/avatar/* | `charakuru/scripts/*.mjs`, `charakuru/scripts/*.py`, script của skill |
-| Asset của bộ máy: rig mẫu `weighted-body.blend` 1,1 MB, tư thế biểu cảm, `elyth_base_walk_v1.vrma` | *packages/avatar/assets/* | `charakuru/assets/`, `charakuru/public/` |
-| Tám skill (`tripo-agent-workflow`, `character-images`, `avatar-rigging`, `avatar-spring-setup`, `avatar-weight-transfer`, `avatar-expression-authoring`, `avatar-free-edit`, `charakit-project`) | `.agents/skills/` (đang nằm chưa theo dõi trong checkout chính, giống hệt bản của kit) | `charakuru/skills/` |
-| Giao diện | *apps/studio/avatar/* (thay `apps/studio/vrm/`) | chỉ lấy hành vi, không lấy giao diện |
+| Domain shared by browser and Node: the `project.json` schema, progress, steps, review VRM, skeleton, MToon, springs, `.charakit` packing | *packages/avatar/* (TypeScript step by step, the repo's three r180 and `@pixiv/three-vrm`) | `charakuru/public/*.mjs` |
+| Store, agent requests, the nine request kinds, remake, routes | *apps/api/avatar/* | `charakuru/scripts/store`, `charakuru/scripts/requests`, `charakuru/server*.mjs` |
+| Agent CLI and Blender scripts | *pipelines/avatar/* | `charakuru/scripts/*.mjs`, `charakuru/scripts/*.py`, the skills' scripts |
+| Engine assets: the donor rig `weighted-body.blend` 1.1 MB, expression poses, `elyth_base_walk_v1.vrma` | *packages/avatar/assets/* | `charakuru/assets/`, `charakuru/public/` |
+| Eight skills (`tripo-agent-workflow`, `character-images`, `avatar-rigging`, `avatar-spring-setup`, `avatar-weight-transfer`, `avatar-expression-authoring`, `avatar-free-edit`, `charakit-project`) | `.agents/skills/` (now untracked in the main checkout, identical to the kit's) | `charakuru/skills/` |
+| Interface | *apps/studio/avatar/* (replaces `apps/studio/vrm/`) | behaviour only, not the interface |
 
-Sau khi chuyển xong, Studio không còn đọc gì ở `D:\METAGRIT\charakuru`. Kit trên ổ D chỉ còn là bản đối chiếu.
+Once the move is done, the Studio reads nothing in `D:\METAGRIT\charakuru`. The kit on drive D is only a reference copy.
 
-### 3.2 Dữ liệu trong dự án
+### 3.2 Data in the project
 
-- Mỗi dự án có kho nhân vật riêng: `AAA_HOME/projects/<dự án>/avatars/c_xxxxxxxx/`. Định dạng `project.json` vẫn là `charakit` bản 6, để `.charakit` xuất ra còn mở được bằng kit.
-- SQLite giữ chỉ mục: mỗi nhân vật là một asset của dự án, có trạng thái, bước, việc đang chạy và các phiên bản VRM đã hoàn tất. Thêm migration mới, không sửa migration cũ.
-- Route nằm dưới `/studio-api/v1/projects/<dự án>/avatars/...`, trên server của `apps/api` và middleware Vite (cả dev lẫn preview), qua `fromStudio`. Không còn chiếm `/api`. Agent gọi về đúng địa chỉ ghi trong việc nhờ.
-- **Nhập nhân vật cũ:** chép (không chuyển) từ `%APPDATA%\Charakuru` bằng `.charakit`, chỉ những nhân vật user chọn. Không đụng bản gốc, nhất là `c_i34pcif2`.
-- **Dữ liệu trình duyệt** dùng khóa theo dự án (`apps/studio/project/storage.ts`).
+- Each project has its own character store: `AAA_HOME/projects/<project>/avatars/c_xxxxxxxx/`. The `project.json` format stays `charakit` version 6, so an exported `.charakit` still opens in the kit.
+- SQLite keeps the index: each character is an asset of the project, with its state, step, running request and the finished VRM versions. Add a new migration; do not change old ones.
+- Routes live under `/studio-api/v1/projects/<project>/avatars/...`, on the `apps/api` server and the Vite middleware (dev and preview), through `fromStudio`. They no longer take `/api`. The agent calls back to the address written in the request.
+- **Importing old characters:** copy (do not move) from `%APPDATA%\Charakuru` as `.charakit`, only the characters the user picks. Do not touch the originals, above all `c_i34pcif2`.
+- **Browser data** uses project keys (`apps/studio/project/storage.ts`).
 
-### 3.3 Giao diện mới theo Studio
+### 3.3 New interface on the Studio system
 
-Xưởng dùng bố cục chung của Studio, không phủ kín cửa sổ. Viết tiếng Việt, dùng token, mọi thao tác là lệnh, axe 0 lỗi. Công cụ `check-ui.mjs` kiểm cả thư mục xưởng.
+The workshop uses the Studio's shared layout and does not cover the whole window. Vietnamese text, tokens, every action is a command, axe 0 errors. The `check-ui.mjs` tool checks the workshop folder too.
 
-| Vùng | Nội dung |
+| Area | Contents |
 |---|---|
-| Ô duyệt | Danh sách nhân vật của dự án: ảnh nhỏ, bước, trạng thái việc; tạo, nhân bản, đổi tên, xóa, nhập `.charakit` |
-| Thanh bước (đầu viewport) | Bảy bước và Đã xong; bước đã qua bấm để xem lại; khóa khi agent đang chạy |
-| Viewport | Renderer chính trên sân chung (bỏ renderer thứ hai). Tùy bước: ảnh nguồn, lưới 8 ảnh, mesh xoay, gizmo tỉ lệ với ba khung, VRM có xương, biểu cảm và chuyển động |
-| Thuộc tính | Bảng của bước hiện tại: thông số, ô ghi chú, nút **Nhờ agent**, làm lại; tab Thông tin VRM, Ghi chú |
-| Dock | **Tiến trình**: việc đang chạy, các bước agent báo, nhật ký; **Hiệu năng** |
-| Hộp thoại | Việc nhờ agent (xem và sửa chữ, chép, đang chờ agent), dừng, làm lại, cài đặt agent và chế độ ảnh |
+| Browser cell | The project's characters: thumbnail, step, request state; create, duplicate, rename, delete, import `.charakit` |
+| Step bar (top of the viewport) | The seven steps and Đã xong; a past step can be clicked to look back; locked while the agent works |
+| Viewport | The main renderer on the shared stage (the second renderer goes). By step: source picture, grid of 8 images, turning mesh, proportion gizmo with three frames, VRM with bones, expressions and motions |
+| Properties | The panel of the current step: values, note box, the **Nhờ agent** (ask the agent) button, remake; tabs Thông tin VRM, Ghi chú |
+| Dock | **Tiến trình** (Progress): the running request, the steps the agent reports, the log; **Hiệu năng** (Performance) |
+| Dialogs | The agent request (view and edit the text, copy, waiting for the agent), stop, remake, agent settings and image mode |
 
-- **Hoàn tác:** áp cho chỉnh sửa trên màn (đặc điểm, đánh dấu, tỉ lệ, tầm nhìn, thông tin VRM) qua `ui/history.ts`.
-- **Hỏi trạng thái:** chỉ chạy khi xưởng đang hiện. Tiến trình hiện trong `ui/tasks.ts`.
-- **Lệnh:** mỗi thao tác là một lệnh `avatar.*`, có dòng trong bảng lệnh, phím trong `ui/keymap.ts`, móc `data-*` và thành viên `__studio.avatar`. `__studio.charakuru` giữ làm bí danh một vòng.
+- **Undo:** for edits on screen (features, marks, proportions, gaze, VRM information) through `ui/history.ts`.
+- **Status polling:** only while the workshop is shown. Progress shows in `ui/tasks.ts`.
+- **Commands:** every action is an `avatar.*` command, with a row in the command table, a key in `ui/keymap.ts`, a `data-*` hook and a member of `__studio.avatar`. `__studio.charakuru` stays as an alias for one round.
 
-### 3.4 Đưa nhân vật vào dự án
+### 3.4 Bringing a character into the project
 
-Hoàn tất ở bước 7, hoặc sửa xong ở chế độ Đã xong, tạo một phiên bản VRM mới của asset trong SQLite. Một module dựng VRM chung (gom từ `xueli.ts` và phần VRM của `vrm/view.ts`) mở mọi nhân vật VRM của dự án ở Nhân vật và Hoạt ảnh. Danh sách mục lấy cả nhân vật từ catalog, không chỉ danh sách viết cứng `ALL`. Muốn quay lại phiên bản trước thì chọn phiên bản đó.
+Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM version of the asset in SQLite. One shared VRM loading module (gathered from `xueli.ts` and the VRM part of `vrm/view.ts`) opens every VRM character of the project in Nhân vật and Hoạt ảnh. The item list also takes characters from the catalog, not only the hard-coded `ALL` list. To go back to an earlier version, pick that version.
 
-### 3.5 Agent và dịch vụ trả phí
+### 3.5 The agent and paid services
 
-- **Chép lời nhờ:** giữ cách chép lời nhờ sang Claude Code hoặc Codex. CLI *pipelines/avatar/agent-session.mjs* báo tiến độ và kết quả về Studio.
-- **Bắt đầu từ Studio:** Studio không gọi Tripo hay dịch vụ tạo ảnh. Mọi bước tốn phí do agent chạy, và user duyệt từng lần. Giao việc trực tiếp qua MCP thuộc P9 trong lộ trình.
-- **Hết giờ:** thêm thời hạn cho việc bị bỏ dở (kit không có), có nút nhận lại hoặc đóng.
+- **Copying the request:** keep the way the request text is copied to Claude Code or Codex. The CLI *pipelines/avatar/agent-session.mjs* reports progress and results back to the Studio.
+- **Starting from the Studio:** the Studio does not call Tripo or an image service. Every paid step is run by the agent, and the user approves each run. Handing work over directly through MCP belongs to P9 in the roadmap.
+- **Time-out:** add a time limit for abandoned requests (the kit has none), with buttons to take it back or close it.
 
-## 4. Các vòng
+## 4. Rounds
 
-Mỗi vòng có nhánh và worktree riêng, qua cổng, mở PR vào `main` để user gộp.
+Each round has its own branch and worktree, passes the gate, and opens a PR into `main` for the user to merge.
 
-| Vòng | Việc | Đạt khi |
+| Round | Work | Done when |
 |---|---|---|
-| A0 · Nền | Ghi *LICENSES/charakuru.md* (quyền ngày 2026-12-10, danh sách file và sha256 lấy từ `charakuru/RELEASE-MANIFEST.json` của bản 2.0.0). Viết bảng workflow ở mục 2 thành dữ liệu kiểm thử: mỗi loại việc có đầu vào, đầu ra, điều kiện hoàn thành, cách hoàn tác | Bảng phủ đủ 7 bước, 9 loại việc, làm lại và lưu |
-| A1 · Đưa bộ máy vào repo | Chép kho, việc nhờ agent, CLI, script Blender, skill và asset vào vị trí ở mục 3.1. Chạy trên Node 24 và three r180, hành vi giữ nguyên. Xưởng cũ trỏ vào bộ máy trong repo thay cho ổ D | Bài kiểm Node của bộ máy qua: tạo, sửa bước đầu, vòng đời việc nhờ, `complete` của từng loại với dự án mẫu, làm lại, `.charakit` đi và về. Bài cũ của xưởng vẫn qua |
-| A2 · Dữ liệu theo dự án | Kho trong `AAA_HOME`, migration SQLite, route `/studio-api/...`, chặn truy cập sai nguồn; chạy ở dev, preview và API trên máy; nhập nhân vật cũ bằng bản chép | Hai dự án tách biệt; mở lại thấy đúng; bản build có xưởng; `tests/studio-guard.mjs` mở rộng qua |
-| A3 · Khung workspace mới | Đổi tên thành Xưởng nhân vật, chỉ tiếng Việt, bỏ nhận diện kit. Bố cục ở mục 3.3, ô duyệt, thanh bước, renderer chính, lệnh, phím, ghi chú, hoàn tác, `__studio.avatar` | Shell, a11y và bài kiểm phím qua; `check-ui` 0 lỗi trên thư mục mới; mỗi cửa sổ chỉ còn một ngữ cảnh WebGL |
-| A4 · Bước 1–3 | Nguồn, Ảnh (công cụ đánh dấu), Kiểm mesh | Bài kiểm luồng chạy bằng dữ liệu mẫu, không gọi dịch vụ ngoài |
-| A5 · Bước 4 | Tỉ lệ: gizmo, thước, ba khung, ảnh ba mặt, hoàn tác | Số đo và vị trí lưu ra trùng với kit trên cùng dữ liệu |
-| A6 · Bước 5–7 và Đã xong | Rig, Biểu cảm, Chạy thử, thông tin VRM, VRMA, xuất VRM và `.charakit` | VRM xuất ra mở được bằng kit và bằng Studio |
-| A7 · Việc nhờ agent | Hộp thoại, chép, khóa, tiến trình, dừng, lỗi, làm lại, việc tự do kèm ảnh chụp, thời hạn | Vòng đời đủ trạng thái kiểm bằng agent giả lập |
-| A8 · Vào dự án | Phiên bản VRM trong SQLite, module dựng VRM chung, mục động ở Nhân vật và Hoạt ảnh | Một nhân vật mẫu hoàn tất trong xưởng mở được ở Nhân vật và Hoạt ảnh; quay lại phiên bản trước được |
-| A9 · Gỡ bản cũ | Xóa `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` và khóa kit trong `studio.local.json`, CSS thừa trong `studio.css`; sửa bài kiểm và tài liệu (hướng dẫn, móc, kiểm thử, kiến trúc) | Cổng đầy đủ xanh; ảnh chuẩn không đổi ở các workspace khác; bảng workflow đạt 100% |
+| A0 · Nền (base) · **done 2026-12-21** | Write *LICENSES/charakuru.md* (the rights of 2026-12-10, the file list and sha256 from `charakuru/RELEASE-MANIFEST.json` of version 2.0.0). Turn the workflow table of section 2 into test data: for each request kind its input, output, done-check and how it is undone | The table covers all 7 steps, 9 request kinds, remake and saving |
+| A1 · Bringing the engine into the repo | Copy the store, agent requests, CLI, Blender scripts, skills and assets to the places in section 3.1. Runs on Node 24 and three r180, behaviour unchanged. The old workshop points at the engine in the repo instead of drive D | The engine's Node tests pass: create, first-step edits, the request lifecycle, `complete` of each kind with a sample project, remake, `.charakit` out and back. The workshop's old tests still pass |
+| A2 · Data per project | Store in `AAA_HOME`, SQLite migration, `/studio-api/...` routes, refusing requests from the wrong origin; runs in dev, preview and the local API; import of old characters by copy | Two projects stay apart; reopening shows the right data; the build has the workshop; the extended `tests/studio-guard.mjs` passes |
+| A3 · New workspace frame | Rename to Xưởng nhân vật, Vietnamese only, drop the kit's branding. Layout of section 3.3, browser cell, step bar, main renderer, commands, keys, notes, undo, `__studio.avatar` | Shell, a11y and key tests pass; `check-ui` 0 errors on the new folder; each window keeps only one WebGL context |
+| A4 · Steps 1–3 | Nguồn, Ảnh (marking tools), Kiểm mesh | Flow tests run on sample data, with no outside service |
+| A5 · Step 4 | Tỉ lệ: gizmo, ruler, three frames, three-view images, undo | The saved measurements and positions equal the kit's on the same data |
+| A6 · Steps 5–7 and Đã xong | Rig, Biểu cảm, Chạy thử, VRM information, VRMA, export of VRM and `.charakit` | The exported VRM opens in the kit and in the Studio |
+| A7 · Agent requests | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit | Every state of the lifecycle is tested with a simulated agent |
+| A8 · Into the project | VRM versions in SQLite, the shared VRM loading module, dynamic items in Nhân vật and Hoạt ảnh | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
+| A9 · Removing the old version | Delete `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
 
-**Thứ tự.** A0 → A1 → A2. A3 bắt đầu sau A0, chạy trên API giả lập. A4, A5, A6 chạy song song sau A3 vì không chung file. A7 cần A2 và A3. A8 cần A2 và A6. A9 làm cuối.
+**Order.** A0 → A1 → A2. A3 starts after A0, on a simulated API. A4, A5 and A6 run in parallel after A3 because they share no files. A7 needs A2 and A3. A8 needs A2 and A6. A9 comes last.
 
-## 5. Rủi ro
+## 5. Risks
 
-- **Môi trường agent:** cần Blender 5.2 kèm VRM Add-on, Tripo Studio MCP và tài khoản. Bài kiểm trong cổng dùng dữ liệu mẫu và agent giả lập; chạy thật chỉ khi user duyệt.
-- **Bộ nhớ GPU:** gom về một renderer phải giải phóng mesh và texture khi đổi bước; đo trong vòng A3.
-- **Bản kit mới:** kit có bản mới thì đối chiếu bảng workflow trước khi lấy thay đổi. Mã trong repo là của Studio, không đồng bộ tự động.
-- **`c_i34pcif2`:** chỉ chép, không sửa bản gốc.
+- **Agent environment:** needs Blender 5.2 with the VRM Add-on, Tripo Studio MCP and an account. Tests in the gate use sample data and a simulated agent; real runs only when the user approves.
+- **GPU memory:** one renderer means meshes and textures must be freed when the step changes; measure in round A3.
+- **New kit versions:** when the kit has a new version, compare the workflow table before taking changes. The code in the repo belongs to the Studio and is not synced automatically.
+- **`c_i34pcif2`:** copy only, never change the original.
 
-## 6. Quyết định đã chốt (user, 2026-12-21)
+## 6. Decisions made (user, 2026-12-21)
 
-1. **Tên workspace:** "Xưởng nhân vật". Id `charakuru` và bí danh `vrm` giữ cho liên kết cũ.
-2. **Ngôn ngữ:** chỉ tiếng Việt như phần còn lại của Studio. Bỏ nút đổi tiếng Anh và khóa `vesper_vrm_lang_v1`.
-3. **Nhận diện kit:** bỏ hẳn. Xưởng sẽ phát triển theo hướng riêng của Studio, nên không còn logo Charakuru, dòng Sponsored by Tripo hay chữ ký Made by Nano, và route `/__vrm/brand/` bị gỡ. Nguồn gốc mã vẫn ghi trong *LICENSES/charakuru.md*.
-4. **Nhân vật cũ:** chép `c_6omuh0o7` (nguồn của HIYUKI), `c_qels1j72` và một bản sao của `c_i34pcif2` vào studio-demo. Bản gốc trong `%APPDATA%\Charakuru` giữ nguyên.
-5. **Phát hành:** tác giả đã cho phép, vì xưởng được tùy biến theo hướng riêng. Studio được phát hành kèm phần đã chuyển từ kit.
+1. **Workspace name:** "Xưởng nhân vật". The id `charakuru` and the alias `vrm` stay for old links.
+2. **Language:** Vietnamese only, like the rest of the Studio. Remove the English switch and the key `vesper_vrm_lang_v1`.
+3. **Kit branding:** removed entirely. The workshop will grow in the Studio's own direction, so there is no Charakuru logo, no "Sponsored by Tripo" line and no "Made by Nano" signature, and the route `/__vrm/brand/` is removed. The origin of the code is still recorded in *LICENSES/charakuru.md*.
+4. **Old characters:** copy `c_6omuh0o7` (the source of HIYUKI), `c_qels1j72` and a duplicate of `c_i34pcif2` into studio-demo. The originals in `%APPDATA%\Charakuru` stay as they are.
+5. **Release:** the author has given permission, because the workshop is customized in its own direction. The Studio is released with the parts moved from the kit.
 
-## Kiểm thử hiện có
+## Existing tests
 
-Chạy Vite trên loopback với dữ liệu tạm và tắt âm trước khi tương tác. Có ba bài: [luồng xưởng](../../tests/studio-charakuru.mjs), [chặn truy cập sai nguồn](../../tests/studio-guard.mjs) và [góc khung 3D](../../tests/studio-stagekit-vrm.mjs). Hiện chỉ bài cuối nằm trong `tools/test/suite.sh`; hai bài kia chạy khi máy có kit. Dừng server và đóng trình duyệt sau mỗi lượt thử. Không gửi yêu cầu tạo tài nguyên ra dịch vụ ngoài.
+Run Vite on loopback with temporary data and mute before interacting. There are three tests: [the workshop flow](../../tests/studio-charakuru.mjs), [refusing requests from the wrong origin](../../tests/studio-guard.mjs) and [the corners of the 3D frame](../../tests/studio-stagekit-vrm.mjs). Only the last one is in `tools/test/suite.sh`; the other two run when the machine has the kit. Since A0 the gate also runs [the workflow test data](../../tests/avatar-workflow.mjs), with no browser. Stop the server and close the browser after each run. Send no request to create resources to outside services.
