@@ -65,17 +65,18 @@ async function run() {
     return obj;
   }
   const blade = base===undefined ? [] : [resolve(base),resolve(tip)];
-  const locks = plants.map(({node,start,end},i)=>{
+  const locks = plants.map(({node,start,end,offset=[0,0,0]},i)=>{
     check(Number.isFinite(start) && start>=0 && start<=end && Number.isFinite(end) &&
       end<=duration+1e-6, "Invalid plant interval "+i);
-    return {obj:resolve(node),label:node+"#"+i,start,end};
+    check(Array.isArray(offset) && offset.length===3 && offset.every(Number.isFinite),"Invalid local offset "+i);
+    return {obj:resolve(node),label:node+"#"+i,start,end,offset};
   });
   const mixer = new AnimationMixer(scene);
   const action = mixer.clipAction(take).setLoop(LoopOnce,1).play();
   action.paused = true;
   const rows = [];
-  const pos = obj => {
-    const v = new Vector3().setFromMatrixPosition(obj.matrixWorld).toArray();
+  const pos = (obj,offset=[0,0,0]) => {
+    const v = new Vector3().fromArray(offset).applyMatrix4(obj.matrixWorld).toArray();
     check(v.every(Number.isFinite),"Nonfinite position "+obj.name);
     return v;
   };
@@ -86,9 +87,9 @@ async function run() {
     mixer.update(0);
     scene.updateMatrixWorld(true);
     const row = {t,plants:{}};
-    if (blade.length) [row.base,row.tip] = blade.map(pos);
+    if (blade.length) [row.base,row.tip] = blade.map(obj=>pos(obj));
     for (const lock of locks) if (t>=lock.start-1e-6 && t<=lock.end+1e-6)
-      row.plants[lock.label] = pos(lock.obj);
+      row.plants[lock.label] = pos(lock.obj,lock.offset);
     rows.push(row);
   }
   for (const lock of locks) check(rows.some(r=>lock.label in r.plants),"Unsampled plant "+lock.label);

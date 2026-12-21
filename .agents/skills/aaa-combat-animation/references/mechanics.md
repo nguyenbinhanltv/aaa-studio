@@ -6,6 +6,8 @@ The experiments below are proposed tests for Blender and Three.js. The reference
 
 [Animation Mentor's turnaround](https://www.animationmentor.com/blog/animate-a-character-turnaround/) demonstrates transferring weight before lifting the free leg. Mark heel, ball, pelvis and chest at load, push, crossing and braking. For a grounded pivot, play only pelvis and legs. Check whether the free foot lifts before support arrives. In a falling lunge the body may leave support intentionally. Show where the next step catches it. Pelvis position is only a proxy for center of mass.
 
+[Richmond Lee's pose comparison](https://x.com/Richmond_Lee/status/1225886892320641024) motivates a landing check. Without effects, predict which foot receives the load, the trunk direction and the weapon line independently from two views. Then compare skinned sole heights, pelvis travel, shoulder axis and tip path in the same stage space. Separate observed proximity, intended support and actual load. A pose or height sample cannot measure force. If the evidence disagrees only in one view, check occlusion and [projection](visual-loop.md) before editing the rig.
+
 ## 2. Combat choreography
 
 [HoYoverse on Gaming](https://blog.playstation.com/2024/01/19/genshin-impact-version-4-4-brings-new-friends-and-visual-enhancements-jan-31/) describes adapting lion dance. [Kuro's Famitsu interview](https://www.gcores.com/articles/215077) relates changes of attack style to different character identities. Pick one movement principle from a performance tradition and one tactical verb. Invent the attack line, spacing and recovery independently. Compare two forms using the same camera and no effects. Can a reviewer distinguish intent before contact?
@@ -31,6 +33,8 @@ The experiments below are proposed tests for Blender and Three.js. The reference
 [Epic's motion warping](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-warping-in-unreal-engine) targets an end transform over a window. Prototype a fixed target first. In one world space compute the difference between desired stopping point and authored root at window end. Add that difference times smoothstep of window progress to the original absolute path. Retain the final offset after the window. Integrate consecutive differences only once. Cap distance and yaw by the move's reach, respect walls and allow a miss. Keep correction off firm plants when possible. Test near, far, lateral and lost targets before tracking moving targets.
 
 ## 8. Foot planting
+
+For cyclic motion, use the [gait beat sheet and measurement contract](gait.md).
 
 [Kovar, Schreiner and Gleicher](https://research.cs.wisc.edu/graphics/Gallery/kovar.vol/Cleanup/) explain heel/ball transitions and knee pops near extension. Label each support interval deliberately. Anchor the contact point, ease correction in and out and adjust pelvis reach before straightening a knee. For a turn track the pivot, not the whole rotating shoe. On a moving floor measure relative to its frame.
 

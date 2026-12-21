@@ -129,6 +129,13 @@
       "sha256": "1e74b9bd981b7230d13a656bcd524e6dfc781153a1db21881f96713529048996"
     },
     {
+      "id": "hiyuki-performance-gait-json-gz",
+      "category": "animations",
+      "source": "projects/studio-demo/content/characters/hiyuki-performance/gait.json.gz",
+      "bytes": 1874775,
+      "sha256": "155405f3c0f8ef24a0b27200e4692f52238e7c6b160fef5c2fa5f8d3fca13864"
+    },
+    {
       "id": "hiyuki-performance-greet-wav",
       "category": "audio",
       "source": "projects/studio-demo/content/characters/hiyuki-performance/greet.wav",

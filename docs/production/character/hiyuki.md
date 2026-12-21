@@ -28,12 +28,16 @@ On the transport row, the **Toàn thân** (full body) view follows the move's ow
 
 ## Acting and dialogue
 
+The approved [locomotion pack](../../planning/gait-motion.md) adds `gait.json.gz` alongside `acting.json.gz`. The original Walk C remains the reference. Studio substitutes the adjusted hips track and registers the jog and two-way transition under **Di chuyển**.
+
 Code: `projects/studio-demo/content/characters/hiyuki-performance/`. Motion, facial expressions and voice marks are in `acting.json.gz`, with one WAV per line. The body is built in code on top of the Idle loop, the face uses the 26 existing morphs, and the mouth shapes follow the vowels of the recording. Scrubbing stops the voice, pausing freezes the mouth, and muting means nothing plays. Rebuild and check: [pipelines/hiyuki-iai](../../../pipelines/hiyuki-iai/README.md).
 
 | Group | Clip | Label | Length | Line |
 |---|---|---|---:|---|
 | Biểu cảm (expression) | `idle` | Đứng chờ (standing by) | 12.3 s, loop | |
-| Biểu cảm | `walk` | Đi bộ (walk) | 11.2 s, loop | |
+| Di chuyển | `walk` | Đi bộ (walk) | 11.2 s, loop | |
+| Di chuyển | `jog` | Chạy nhẹ (jog) | 2.8 s, loop | |
+| Di chuyển | `walk_jog` | Đi bộ → Chạy nhẹ → Đi bộ | 6.53 s, loop | |
 | Biểu cảm | `cheer` | Cổ vũ (cheer) | 11.6 s | ありがとう。 |
 | Biểu cảm | `wave_goodbye_01` | Ngồi vẫy tay (sitting wave; with chair and footrest) | 5.3 s | またね。 |
 | Biểu cảm | `greet` | Chào đón (welcome) | 2.4 s | おかえり。 |

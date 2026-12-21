@@ -21,6 +21,8 @@ Freeze a failing pose and compare neutral, raised, crossed and twisted arm silho
 
 ## 4. Secondary motion
 
+Use the [secondary motion diagnostic](secondary-motion.md) to verify baked or simulated ownership and measure relative tip motion before changing damping.
+
 [Epic AnimDynamics](https://dev.epicgames.com/documentation/unreal-engine/animation-blueprint-animdynamics-in-unreal-engine) describes lightweight constrained simulation. Try one lock of hair before a full chain. Define rest direction, swing limits, damping and body proxies. Advance fixed substeps with a bounded catch-up budget. Reset history on teleport or seek. Decide whether hitstop freezes the chain with the body. Never drive the same bone fully from both simulation and a baked track. Compare tip paths at 30, 60 and 120 Hz playback and after an interrupted spin.
 
 ## 5. Inertialization

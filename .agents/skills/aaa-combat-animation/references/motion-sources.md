@@ -6,6 +6,7 @@ Use this before proposing a purchase. For each move show up to three relevant ro
 
 | Source and access | Use for | First check before investing further |
 | --- | --- | --- |
+| [Gait Motion](gait.md), offline | Walk and jog timing, double support, flight, mixed cadence | Verify paired BVH/CSV, then recalibrate soles, length and travel on the visible rig. |
 | Blender, local key poses | Precise parry, planted pivot, two hands on a weapon, unusual anatomy | Block guard, load, contact and recovery on the approved rig. Scrub both feet and grip in side and gameplay views. |
 | [HY-Motion](https://github.com/Tencent-Hunyuan/HY-Motion-1.0), local text → human motion | No filming, explore weight transfer and anticipation | Review model and body-data licenses, input language, installed exporter and joint schema. Inspect a skeleton preview before retarget. |
 | [Local video mocap](video-mocap.md), MediaPipe on this machine → motion.json → new action | Private one-person recording, a lunge, dodge or acting beat, no upload | Watch overlay.mp4 and the cleaned preview. Check report warnings, swaps, depth range and foot slide before retargeting. |
