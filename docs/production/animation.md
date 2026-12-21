@@ -2,9 +2,9 @@
 
 ## How the game plays a clip
 
-- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` maps the arena controls to her clips and runs her action clock (hitstop and Studio seeking included); `projects/studio-demo/content/vfx/stringblade.ts` plays them on the hidden old rig, which drives her Frostblade body.
+- Qingxiao is the default fighter. `projects/studio-demo/content/practice/team.ts` maps the arena controls to her clips and runs her action clock (hitstop and Studio seeking included); `projects/studio-demo/content/vfx/stringblade.ts` plays them on the hidden old rig, which drives her Frostblade body.
 - Qingxiao's events (hit windows, cancel, power, foot locks) are in `qingxiao-frostblade-events.json`.
-- Tạ Hồi Yến's [Xuyên Vũ motion](../../projects/studio-demo/content/characters/ta-hoi-yen-motion.ts) plays in Studio on the pinned v2 VRM. Idle and Run loop. Run covers 1.92 m in 36 frames and Dash covers 2.35 m in 42 frames. The three attack clips split the same 120-frame combo at frames 30 and 58. The hits at 17, 43 and 82 are timeline markers only. All times use 60 fps.
+- Tạ Hồi Yến's [Xuyên Vũ motion](../../projects/studio-demo/content/characters/ta-hoi-yen-motion.ts) plays in Studio on the pinned v2 VRM. Idle and Run loop. Run covers 1.92 m in 36 frames and Dash covers 2.35 m in 42 frames. The three attack clips split the same 120-frame combo at frames 30 and 58. The [practice controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) samples the blade from base to tip at frames 17, 43 and 82 (60 fps). Only contact with the opponent at a marker deals damage. Base damage is 900, 1100 and 1800 with 50, 55 and 80 ms of hit-stop respectively. The shared break bonus applies. The timeline alone deals no damage.
 
 Rules learned the hard way:
 

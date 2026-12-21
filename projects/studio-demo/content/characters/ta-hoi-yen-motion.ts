@@ -288,18 +288,49 @@ export function createYenMotion(vrm: VRM) {
     cache.set(name,frames);
     return frames;
   }
-  function pose(name: string, t: number) {
+  // Capture the visible pose, including an unfinished blend. The timeline and
+  // exporter always sample with weight 1 and never depend on playback history.
+  const joints = Object.values(vrm.humanoid.normalizedHumanBones).map(b => b.node);
+  const outgoing = [...joints, ...springs].map(node => ({ node, q: new Quaternion() }));
+  const hipsFrom = V();
+  const ankles = (["right", "left"] as const).map(side => ({
+    side, node: bone(`${side}Foot`), from: V(), to: V(), start: new Quaternion(), end: new Quaternion(),
+  }));
+  function readFeet(start: boolean) {
+    const inverse = origin.getWorldQuaternion(new Quaternion()).invert();
+    for (const foot of ankles) {
+      (start ? foot.from : foot.to).copy(point(foot.node));
+      foot.node.getWorldQuaternion(start ? foot.start : foot.end).premultiply(inverse);
+    }
+  }
+  function capture() {
+    hipsFrom.copy(hip.position);
+    readFeet(true);
+    for (const { node, q } of outgoing) q.copy(node.quaternion);
+  }
+  function pose(name: string, t: number, weight = 1) {
     const stroke = cuts.find((_,i)=>name==="atk"+(i+1));
     const clip = stroke ? "combo" : name;
     const frames = secondary(clip);
     const frame = MathUtils.clamp(t*60+(stroke?.start ?? 0),0,frames.length-1);
     body(clip,frame/60);
+    if (weight < 1) {
+      // Joint-space blends alone swing the shoe through the floor. Interpolate
+      // ankle goals in actor space, then solve both chains for the blended hip.
+      readFeet(false);
+      hip.position.lerp(hipsFrom, 1 - weight);
+      for (let i = 0; i < joints.length; i++) joints[i].quaternion.slerp(outgoing[i].q, 1 - weight);
+      for (const foot of ankles) {
+        leg(foot.side, foot.to.lerp(foot.from, 1 - weight), foot.end.slerp(foot.start, 1 - weight));
+      }
+    }
     vrm.update(0);
     const a = Math.floor(frame), b = Math.ceil(frame);
     springs.forEach((node,j)=>{
       node.quaternion.slerpQuaternions(frames[a][j],frames[b][j],frame-a);
+      if (weight < 1) node.quaternion.slerp(outgoing[joints.length+j].q, 1 - weight);
       node.updateMatrix();
     });
   }
-  return { pose, sword };
+  return { pose, sword, capture, head: bone("head") };
 }

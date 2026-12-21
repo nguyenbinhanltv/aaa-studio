@@ -1,6 +1,10 @@
 # Characters
 
-Qingxiao is the only fighter of the Studio (Studio v2: there is no game any more). `projects/studio-demo/content/practice/team.ts` is her controller and `projects/studio-demo/content/vfx/stringblade.ts` her body; there is no party and no swap. The second hero, her weapon and the four boss cutscenes she performed were removed on 2026-12-20 (round R0); they are in git history.
+The Phòng tập starts with Qingxiao by default. Select Tạ Hồi Yến before taking control to use Xuyên Vũ. Each session has one fighter.
+
+## Tạ Hồi Yến
+
+The [controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) uses the [local VRM](assets.md) and the same [motions](animation.md) as the timeline. WASD runs, Shift or right click dashes in the input direction or forward, and a left click starts a cut. Click again during a cut to queue the next one or hold for the three-hit chain. Dash travels 2.35 m in open space, grants 340 ms of invulnerability and can chain to an attack after frame 31. A hit from the opponent interrupts the chain.
 
 User-facing names: the user calls Qingxiao "Xiao".
 
