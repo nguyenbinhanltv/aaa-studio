@@ -36,7 +36,7 @@ export function projectEditor(installed: string[]): Plugin {
       if (!project || !installed.includes(project)) {
         const dir = await import(pathToFileURL(resolve("apps/api/projects.ts")).href);
         if (!project) {
-          res.end(JSON.stringify(req.method === "GET" ? dir.listProjects() : dir.createProject(input)));
+          res.end(JSON.stringify(req.method === "GET" ? dir.listProjects() : await dir.createProject(input)));
           return;
         }
         if (!dir.listProjects().some((row: {id: string}) => row.id === project))

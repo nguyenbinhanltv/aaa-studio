@@ -1,4 +1,4 @@
-import { backup } from 'node:sqlite'
+import { backup, DatabaseSync } from 'node:sqlite'
 import { join, resolve, dirname } from 'node:path'
 import { mkdirSync, existsSync, readFileSync, readdirSync, statSync, statfsSync, renameSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -6,10 +6,11 @@ import { Store, createFile, ensure, guardPath, hash, home, atomic } from './db.t
 import { releaseDir, checkRelease, reconcile } from './release.ts'
 import { expire } from './jobs.ts'
 
-const extraFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
+const extraFile =
+  /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
 function flatFiles(s: Store) {
   const result = new Map<string, string>()
-  for (const {id} of s.all('select id from projects')) {
+  for (const { id } of s.all('select id from projects')) {
     for (const part of ['annotations', 'annotations/shots', 'backups']) {
       const dir = s.file(id, part)
       if (!existsSync(dir)) continue
@@ -98,7 +99,8 @@ export function restore(path: string, to: string) {
   const { target, stage } = fresh(to)
   for (const [file, expected] of Object.entries(index.files)) {
     ensure(
-      file === 'studio.sqlite' || extraFile.test(file) ||
+      file === 'studio.sqlite' ||
+        extraFile.test(file) ||
         /^projects\/[a-z0-9_-]+\/(objects\/[a-f0-9]{64}|releases\/[a-z0-9_-]+\/[0-9]+\/[a-z0-9_-]+\.[a-z0-9]+)$/.test(
           file,
         ),
@@ -108,10 +110,34 @@ export function restore(path: string, to: string) {
     ensure(hash(data) === expected, 'BACKUP_CHECKSUM')
     createFile(join(stage, file), data)
   }
+  // A pre-directory snapshot checked out at migration 006 gains an empty table when Store opens it.
+  // Verify the source schema before allowing exactly that delta.
+  const previous = new DatabaseSync(join(stage, 'studio.sqlite'), { readOnly: true })
+  try {
+    if (
+      index.state.counts.schema_migrations === 6 &&
+      !Object.hasOwn(index.state.counts, 'editor_projects')
+    ) {
+      ensure(
+        previous.prepare('select max(version) as version from schema_migrations').get()?.version === 6 &&
+          !previous.prepare("select 1 from sqlite_master where name='editor_projects'").get(),
+        'RESTORE_MISMATCH',
+      )
+      index.state.counts.editor_projects = 0
+      index.state.counts.schema_migrations = 7
+    }
+  } finally {
+    previous.close()
+  }
   const s = new Store(stage)
   try {
     const check = verifyStore(s)
-    ensure(JSON.stringify(check) === JSON.stringify(index.state), 'RESTORE_MISMATCH')
+    ensure(
+      check.files === index.state.files &&
+        Object.keys(index.state.counts).length === Object.keys(check.counts).length &&
+        Object.entries(check.counts).every(([name, n]) => index.state.counts[name] === n),
+      'RESTORE_MISMATCH',
+    )
     s.run("update job_attempts set expires=0 where status='running'")
     expire(s)
     reconcile(s)

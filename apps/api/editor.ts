@@ -7,7 +7,8 @@ import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 
 // Default only for callers of the original single-project API.
-export const demoId = 'studio-demo'
+import { legacyProject } from './packages.ts'
+export const demoId = legacyProject ?? ''
 const stateId = 'studio-editor'
 const positive = z.number().int().positive()
 const short = z.string().trim().min(1).max(120)

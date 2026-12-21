@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { editableProject } from './packages.ts'
 import { z } from 'zod'
 import { Store, ensure, id, hash, fingerprint, atomic } from './db.ts'
 
@@ -27,7 +28,7 @@ export function register(s: Store, p: string, profile: unknown, contract: unknow
   const a = fingerprint(profile),
     b = fingerprint(contract)
   s.tx(() => {
-    if (p === 'studio-demo' || s.get('select 1 from editor_projects where project=?', p)) {
+    if (editableProject(s,p)) {
       ensure(!s.get('select 1 from project_profiles where project=? and hash<>?',p,a),'PROFILE_CONFLICT',409)
     }
     s.run('insert or ignore into projects values (?,?)', p, Date.now())

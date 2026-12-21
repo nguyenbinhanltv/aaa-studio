@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { REVISION } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Store, home, hash } from './db.ts'
-import { init } from './server.ts'
-import { loadRevision } from './catalog.ts'
-import { decide, prepare, publish } from './release.ts'
-import { snapshot, restore, verifyStore } from './backup.ts'
-import { submit, claim, attempt } from './jobs.ts'
+import { Store, home, hash } from '../../apps/api/db.ts'
+import { init } from '../../apps/api/server.ts'
+import { loadRevision } from '../../apps/api/catalog.ts'
+import { decide, prepare, publish } from '../../apps/api/release.ts'
+import { snapshot, restore, verifyStore } from '../../apps/api/backup.ts'
+import { submit, claim, attempt } from '../../apps/api/jobs.ts'
 
 const game = resolve(process.env.AAA_GAME || fileURLToPath(new URL('../../../tutien3d/', import.meta.url)))
 export function gameTask(name: string, ...args: string[]) {
