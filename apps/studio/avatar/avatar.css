@@ -268,3 +268,101 @@
 #studio .av-line {
   margin: 0;
 }
+
+/* ---- round A7: the request (apps/studio/avatar/requests.ts) ---- */
+#studio .av-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-2);
+  padding: var(--st-space-3);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-1);
+}
+#studio .av-notice[hidden] {
+  display: none;
+}
+#studio .av-notice[data-notice="failed"],
+#studio .av-notice[data-notice="stale"] {
+  border-color: var(--destructive);
+}
+#studio .av-notice-text {
+  margin: 0;
+  font-size: var(--st-text-sm);
+}
+#studio .av-notice-actions,
+#studio .av-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2);
+}
+#studio .sh-panel :is(.av-notice-actions, .av-skills) button {
+  width: auto;
+  min-height: var(--st-control-sm);
+}
+#studio :is(.av-notice, .av-free) .ui-btn[data-variant="outline"][aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+#studio .av-free {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+}
+#studio .av-free[hidden] {
+  display: none;
+}
+#studio .av-pane-subtitle {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+#studio .av-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  font-size: var(--st-text-sm);
+}
+/* The dialog lives in the page's portal, outside #studio. */
+.av-request .av-request-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+}
+.av-request .av-request-body[hidden] {
+  display: none;
+}
+.av-request .av-request-route,
+.av-request .av-request-wait,
+.av-request .av-request-how {
+  margin: 0;
+  font-size: var(--st-text-sm);
+}
+.av-request .av-request-how {
+  padding-inline-start: var(--st-space-5);
+}
+.av-request .av-request-wait {
+  color: var(--muted-foreground);
+}
+.av-request .av-request-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.av-request .av-request-error {
+  margin: 0;
+  color: var(--destructive);
+  font-size: var(--st-text-sm);
+}
+.av-request .av-request-text {
+  font-family: var(--st-mono);
+  font-size: var(--st-text-xs);
+}
+/* The text box a copy without the Clipboard API selects: out of sight, never focused by Tab. */
+.av-copy-buffer {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}

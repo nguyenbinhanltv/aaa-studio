@@ -1,31 +1,20 @@
-// Xưởng nhân vật (round A3): an in-browser AvatarApi (apps/studio/avatar/api.ts) for the tests and for the workspace
-// until A2 serves the project's routes. Nothing leaves the page and nothing is kept across a reload. It follows the
+// Xưởng nhân vật (round A3): an in-browser AvatarApi (apps/studio/avatar/api.ts) for the tests (`?avatars=mock`; the
+// workspace uses the project's routes by default since A7). Nothing leaves the page and nothing is kept across a reload. It follows the
 // kit's rules (charakuru/server-*.mjs, charakuru/scripts/requests/store.mjs) where the screen can see them:
 //   - one request at a time: a draft (preview) keeps nothing; copying makes it the request (stage copied);
 //   - `begin` locks the character (stage lock, then run with each progress); while locked every write on it is refused
 //     (locked), and a request for another character is refused (request_busy);
 //   - `complete` moves the character to the kind's step; `fail` keeps the request as failed until it is dismissed;
 //   - cancel while locked puts the character back as it was at begin;
-//   - remake goes back to an earlier step (optionally on a copy), finished goes off.
+//   - remake goes back to an earlier step (optionally on a copy), finished goes off;
+//   - round A7: a request the agent left (agent.idle) is stale; closeRequest ends it and keeps what is there.
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 // Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
 import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Motion, type Request } from "./api";
-import { kindOf, placeIndex, RUNNING, type KindId, type Place, type StepId } from "./steps";
+import { kindOf, placeIndex, RUNNING, WORK, type KindId, type Place, type StepId } from "./steps";
 import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
 import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putOverlay, putSource, serverInput, undoAfter, type EarlyData } from "./steps/mock-early";
 
-/** The work list each kind reports through, as the agent's begin prints it (the real one comes from the server). */
-const WORK: Record<KindId, string[]> = {
-  images: ["Đọc ảnh gốc và đặc điểm cần giữ", "Vẽ đầu bốn hướng", "Vẽ thân bốn hướng", "Vẽ ba mặt", "Ghi ảnh vào nhân vật"],
-  "image-fix": ["Đọc dấu và ghi chú", "Vẽ lại ảnh có dấu", "Ghi ảnh vào nhân vật"],
-  models: ["Gửi ảnh lên Tripo", "Dựng mesh đầu", "Dựng mesh thân", "Nhận mesh về"],
-  regenerate: ["Dựng lại phần đã chọn", "Nhận mesh về"],
-  materials: ["Tách phần", "Trải UV", "Vẽ texture 4K", "Ghép đầu và thân", "Gắn MToon"],
-  rig: ["Rig VRM qua Tripo", "Chuyển trọng số từ rig mẫu", "Thêm xương tóc và lò xo", "Xuất VRM xem thử"],
-  expressions: ["Dựng biểu cảm trong Blender", "Gắn biểu cảm vào VRM", "Xuất VRM xem thử"],
-  "expressions-redo": ["Đọc ghi chú", "Sửa biểu cảm", "Xuất VRM xem thử"],
-  free: ["Đọc việc cần làm", "Sửa trong Blender", "Xuất VRM xem thử"],
-};
 const INFO: Omit<Info, "name"> = { author: "", version: "1.0", contact: "", avatar: "everyone", commercial: "personalNonProfit", modify: "prohibited", credit: "required" };
 const LEVEL: Record<StepId, number> = { source: 0, images: 1, candidates: 2, proportion: 2, rig: 3, expressions: 4, review: 4 };
 
@@ -93,7 +82,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1, prop: mockProportion(), early: emptyEarly() });
     return id;
   }
-  const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error });
+  const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error, stale: !!r.stale });
   const publicRequest = (r: Live | null): Request | null => {
     if (!r) return null;
     const { base: _base, ...rest } = r;
@@ -126,7 +115,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       k = kindOf(kind) ?? fail("bad_request");
     if (k.from !== place(r)) fail("bad_stage");
     const t = now();
-    const steps = WORK[kind];
+    const steps = [...WORK[kind]];
     const made = serverInput(kind, r.early, r.features, clone(input ?? {}));
     return { id: id ?? "r_" + token(10), characterId, kind, from: k.from, to: k.to, stage: "preview", steps, index: -1, line: "", progress: 0, error: null, input: made, createdAt: t, updatedAt: t };
   }
@@ -221,6 +210,12 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       current = null;
       return null;
     },
+    async closeRequest(requestId) {
+      const r = live(requestId);
+      if (!r.stale || !["copied", ...RUNNING].includes(r.stage)) fail("bad_stage");
+      current = null;
+      return null;
+    },
     async dismissFailure(requestId) {
       if (!current || current.id !== requestId) return null;
       if (current.stage !== "failed") fail("bad_stage");
@@ -311,9 +306,15 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
 
   /** The agent's side, as pipelines/avatar/agent-session.mjs reports it. */
   const agent = {
+    /** Round A7: the agent goes quiet past the time limit (the server's stale). */
+    idle(requestId: string) {
+      live(requestId).stale = true;
+      return publicRequest(current);
+    },
     async begin(requestId: string) {
       const r = live(requestId);
       if (r.stage === "failed") fail("bad_stage");
+      r.stale = false;
       if (!RUNNING.includes(r.stage)) {
         r.base = clone(row(r.characterId));
         Object.assign(r, { stage: "lock", index: -1, line: "", progress: 0, updatedAt: now() });
@@ -324,6 +325,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       const r = live(requestId);
       if (!RUNNING.includes(r.stage)) fail("bad_stage");
       r.stage = "run";
+      r.stale = false;
       if (typeof p.step === "number") r.index = Math.max(0, Math.min(r.steps.length - 1, p.step));
       if (typeof p.line === "string") r.line = p.line.slice(0, 500);
       r.progress = r.steps.length ? (r.index + 1) / r.steps.length : 0;

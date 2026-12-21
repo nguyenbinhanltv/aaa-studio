@@ -52,7 +52,7 @@ try {
       return c
     }
   })
-  await page.goto(demoURL(base + '?ws=animation'))
+  await page.goto(demoURL(base + '?ws=animation&avatars=mock'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)

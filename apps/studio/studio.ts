@@ -401,8 +401,8 @@ export function mount(host: StudioHost) {
   // Round A3: the Xưởng nhân vật workspace (id `charakuru`, apps/studio/avatar/). Its regions are the shell's (the
   // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
   // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
-  // spot; leaving it brings the item back (choose). Its data is the in-browser mock until A2 serves the project's routes
-  // (`?avatars=http` uses them now). The old workshop (apps/studio/vrm/, the kit's copied look, dev server only)
+  // spot; leaving it brings the item back (choose). Its data is the project's routes (round A2; the default since A7);
+  // `?avatars=mock` uses the in-browser mock the tests drive. The old workshop (apps/studio/vrm/, the kit's copied look, dev server only)
   // still opens over the viewport with the command vrm.legacy until A9 removes it; leaving the workspace closes it.
   const tool = studioCharakuru({
     rate: host.rate,
@@ -419,7 +419,7 @@ export function mount(host: StudioHost) {
     setWorkspace("charakuru");
     tool.show();
   }
-  const avatarData = new URLSearchParams(location.search).get("avatars") === "http" ? { api: httpAvatarApi(activeProject()), agent: null } : mockAvatarApi();
+  const avatarData = new URLSearchParams(location.search).get("avatars") === "mock" ? mockAvatarApi() : { api: httpAvatarApi(activeProject()), agent: null };
   const workshopShown = computed(() => sh.ws() === "charakuru");
   // Its part of the browser; put in the browser's column below, in the parts' order.
   const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "Xưởng nhân vật" } });
@@ -435,6 +435,8 @@ export function mount(host: StudioHost) {
       titleName.textContent = name;
       titleSub.textContent = sub;
     },
+    // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
+    picture: () => qa.frame(),
   });
   /** __studio.avatar (and, for one round, __studio.charakuru): the workspace, plus the mock's agent for the tests. */
   const avatarApi = Object.assign(workshop, {

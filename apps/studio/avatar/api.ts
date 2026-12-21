@@ -26,13 +26,16 @@
 //   GET    …/avatars/requests/current                                 the one request (Request | null)
 //   PUT    …/avatars/requests/<rid>/attachment  image bytes            a picture with the free request ({ok, name})
 //   POST   …/avatars/requests/<rid>/cancel | dismiss  {}              stop (back to before the agent began) | close a failure
+//   POST   …/avatars/requests/<rid>/close   {}                         close a request past its time limit (round A7)
 //   POST   …/avatars/requests/<rid>/begin | progress | complete | fail    the agent's side (pipelines/avatar/agent-session.mjs)
 //   GET    …/avatars/motions, POST …/avatars/motions?name=  VRMA bytes, GET …/avatars/motions/<mid>.vrma
 //   GET    …/avatars/settings, PATCH …/avatars/settings                agent and image settings
 //
-// Every call sends X-Studio: 1 (the guard of /studio-api). Errors are {error: {code, message}}; the code picks the
-// Vietnamese words here, whatever language the server's message is in. Until A2 serves these routes the workspace uses
-// the in-browser mock (apps/studio/avatar/mock.ts): `?avatars=http` picks this client instead.
+// Every call sends X-Studio: 1 (the guard of /studio-api). Errors are {error: {code, message}} from the engine, or
+// {code, requestId} from the local API's own guards (no key, wrong key, another origin); the code picks the Vietnamese
+// words here, whatever language the server's message is in, and an unknown code is named by its HTTP status class.
+// Round A2 serves these routes on the Vite server (dev and preview) and the local API; since A7 the workspace uses this
+// client by default, and `?avatars=mock` picks the in-browser mock (apps/studio/avatar/mock.ts) for the tests.
 import type { KindId, Place, Stage, StepId } from "./steps";
 
 export interface Thumb {
@@ -54,6 +57,10 @@ export interface Job {
   /** 0..1 */
   progress: number;
   error: { message: string } | null;
+  /** Round A7: the last sign of the agent (or the copy); after `staleAt` the request is `stale` (past its time limit). */
+  seenAt?: string | null;
+  staleAt?: string | null;
+  stale?: boolean;
 }
 export interface Character {
   id: string;
@@ -124,7 +131,7 @@ export interface Motion {
 }
 
 export interface AvatarApi {
-  /** "mock" until A2 serves the routes, then "http". */
+  /** "http": the project's routes (the default); "mock": the in-browser mock (`?avatars=mock`, for the tests). */
   readonly kind: "mock" | "http";
   listCharacters(): Promise<Character[]>;
   getCharacter(id: string): Promise<Detail>;
@@ -142,6 +149,8 @@ export interface AvatarApi {
   currentRequest(): Promise<Request | null>;
   cancelJob(requestId: string): Promise<null>;
   dismissFailure(requestId: string): Promise<null>;
+  /** Round A7: end a request past its time limit, keeping what the agent saved. */
+  closeRequest(requestId: string): Promise<null>;
   remake(id: string, from: StepId, copy: boolean): Promise<Character>;
   finishCharacter(id: string): Promise<{ ok: true; id: string; finished: true }>;
   advanceToReview(id: string): Promise<{ ok: true; id: string; step: "review" }>;
@@ -165,7 +174,7 @@ const ERROR_WORDS: Record<string, string> = {
   invalid_kit: "Tệp này không nhập được như một tệp .charakit.",
   invalid_thumbnail: "Ảnh nhỏ cần là ảnh (PNG, JPEG, WebP, GIF) hoặc video (MP4, WebM).",
   invalid_project: "Dữ liệu nhân vật định lưu không hợp lệ.",
-  forbidden: "Không mở được tệp này.",
+  forbidden: "Server của Studio từ chối thao tác này.",
   not_found: "Không tìm thấy nhân vật hoặc tệp.",
   method_not_allowed: "Thao tác này không được hỗ trợ.",
   busy: "Đang có lần lưu khác. Thử lại sau giây lát.",
@@ -185,7 +194,33 @@ const ERROR_WORDS: Record<string, string> = {
   broken_file: "Một tệp của nhân vật bị hỏng.",
   internal: "Có lỗi. Thử lại.",
   network: "Không kết nối được tới server của Studio.",
+  request_gone: "Không còn việc này: agent hoặc thao tác khác vừa kết thúc nó.",
+  // The local API's guards (apps/api/server.ts), as {code, requestId}.
+  UNAUTHORIZED: "Thiếu khóa của dự án: mở lại Studio từ server của dự án.",
+  FORBIDDEN: "Khóa này không được ghi vào dự án.",
+  BAD_ORIGIN: "Server của dự án chỉ nhận yêu cầu từ chính nó.",
+  NOT_FOUND: "Không tìm thấy dự án hoặc đường dẫn này.",
+  BAD_METHOD: "Thao tác này không được hỗ trợ.",
+  BAD_TYPE: "Kiểu dữ liệu gửi đi không đúng.",
+  BAD_INPUT: "Dữ liệu gửi đi không hợp lệ.",
+  BODY_LIMIT: "Tệp quá lớn.",
+  DISK_FULL: "Ổ đĩa đã đầy.",
+  BUSY: "Server của dự án đang bận. Thử lại sau giây lát.",
+  INTERNAL: "Server của dự án gặp lỗi. Thử lại.",
 };
+/** Words for a code this table does not know, by the HTTP status. */
+const statusWords = (status: number) =>
+  status === 401 || status === 403
+    ? "Server của Studio từ chối thao tác này."
+    : status === 404
+      ? "Không tìm thấy nội dung cần dùng trên server."
+      : status === 409
+        ? "Thao tác vướng một việc khác. Tải lại rồi thử lại."
+        : status === 413
+          ? "Tệp quá lớn."
+          : status >= 500
+            ? "Server của Studio gặp lỗi hoặc không trả lời. Thử lại."
+            : "Yêu cầu không hợp lệ.";
 
 export class AvatarError extends Error {
   constructor(
@@ -193,10 +228,10 @@ export class AvatarError extends Error {
     message?: string,
     readonly status = 0,
   ) {
-    super(message ?? ERROR_WORDS[code] ?? ERROR_WORDS.internal);
+    super(message ?? ERROR_WORDS[code] ?? (status ? statusWords(status) : ERROR_WORDS.internal));
   }
 }
-/** The words for an error code, as the browser and the toasts show them. */
+/** The words for an error code, as the browser and the toasts show them: never a bare HTTP status. */
 export const errorWords = (e: unknown) => (e instanceof AvatarError ? (ERROR_WORDS[e.code] ?? e.message) : e instanceof Error ? e.message : String(e));
 
 /** The client of the planned routes, for the project this page opened. */
@@ -224,8 +259,15 @@ export function httpAvatarApi(project: string): AvatarApi {
       data = null;
     }
     if (!res.ok) {
-      const e = (data as { error?: { code?: string; message?: string } } | null)?.error;
-      throw new AvatarError(e?.code ?? String(res.status), e?.code && ERROR_WORDS[e.code] ? undefined : e?.message, res.status);
+      // The engine's {error: {code, message}}, or the local API guard's {code, requestId}.
+      const d = data as { error?: { code?: string; message?: string }; code?: string } | null;
+      let code = d?.error?.code ?? (typeof d?.code === "string" ? d.code : undefined);
+      // A request id the server no longer knows: the request ended meanwhile (not a missing character or file).
+      if (code === "not_found" && path.startsWith("/requests/")) code = "request_gone";
+      // Unknown codes and non-JSON answers get words by their status; the server's own message is in its store's
+      // language, so it is shown only for a code with no words here and a message to show.
+      const words = code && ERROR_WORDS[code] ? undefined : d?.error?.message && !code ? d.error.message : statusWords(res.status);
+      throw new AvatarError(code ?? "http_" + res.status, words, res.status);
     }
     return data as T;
   }
@@ -248,6 +290,7 @@ export function httpAvatarApi(project: string): AvatarApi {
     currentRequest: () => call("GET", "/requests/current"),
     cancelJob: (requestId) => call("POST", `/requests/${enc(requestId)}/cancel`, { json: {} }),
     dismissFailure: (requestId) => call("POST", `/requests/${enc(requestId)}/dismiss`, { json: {} }),
+    closeRequest: (requestId) => call("POST", `/requests/${enc(requestId)}/close`, { json: {} }),
     remake: (id, from, copy) => call("POST", `/${enc(id)}/remake`, { json: { from, copy } }),
     finishCharacter: (id) => call("POST", `/${enc(id)}/finish`),
     advanceToReview: (id) => call("POST", `/${enc(id)}/review`),
