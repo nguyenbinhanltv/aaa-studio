@@ -64,6 +64,23 @@ test(
     )
     assert.equal(claims.filter(Boolean).length, 1)
     const task = claims.find(Boolean)
+    // P6 cách ly: beta's own keys see an empty catalog and none of alpha's note, blob, job or lease.
+    const betaOwner = client('owner', 'beta', readFileSync(keyPath('owner', 'beta', root), 'utf8'), port)
+    const betaWorker = client('worker', 'beta', readFileSync(keyPath('worker', 'beta', root), 'utf8'), port)
+    assert.deepEqual((await betaOwner('assets')).items, [])
+    assert.deepEqual(await betaOwner('notes?asset=sample&rev=1'), [])
+    await assert.rejects(betaOwner('assets/sample/versions/1'), /NOT_FOUND/)
+    await assert.rejects(betaOwner('jobs/' + j.id), /NOT_FOUND/)
+    await assert.rejects(betaOwner('jobs/' + j.id + '/cancel', {}), /NOT_FOUND/)
+    assert.equal(await betaWorker('worker/claim', { worker: 'thief' }), null)
+    await assert.rejects(
+      betaWorker('attempts/' + j.id + '/heartbeat', { worker: task.worker, attempt: task.attempt, token: task.token }),
+      /NOT_FOUND|LEASE_LOST/,
+    )
+    await assert.rejects(
+      client('owner', 'alpha', readFileSync(keyPath('read', 'alpha', root), 'utf8'), port)('notes?asset=sample&rev=1'),
+      /NOT_FOUND/,
+    )
     await owner('jobs/' + j.id + '/cancel', {})
     const { worker: w, attempt, token } = task
     await worker('attempts/' + j.id + '/cancel', { worker: w, attempt, token })

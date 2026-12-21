@@ -101,6 +101,8 @@ export async function openProject(inStudio: boolean) {
     busy = false,
     closing: 'panel' | 'project' | null = null
   let replace: string | undefined
+  // One id per pending write, kept across retries until it succeeds or the edits change.
+  let attempt: { key: string; id: string } | undefined
   const before = (e: BeforeUnloadEvent) => {
     if (dirty || busy) {
       e.preventDefault()
@@ -156,6 +158,7 @@ export async function openProject(inStudio: boolean) {
   get('work').hidden = false
   const change = () => {
     dirty = true
+    attempt = undefined
     status.textContent = 'Chưa lưu'
   }
   function showLevel() {
@@ -326,6 +329,8 @@ export async function openProject(inStudio: boolean) {
     status.textContent = 'Đang lưu…'
     try {
       const base = lastSaved()!.revision
+      const key = action + ':' + (revision ?? '')
+      if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
       const upload = file.files?.[0]
       if (action === 'save' && inStudio) capture(state)
       if (action === 'save' && !inStudio && base === 0) capturePresets(state)
@@ -336,7 +341,8 @@ export async function openProject(inStudio: boolean) {
               upload: upload ? { label: upload.name, base64: await encode(upload), replace } : undefined,
             }
           : { revision }
-      accept(await request({ action, base, ...data }))
+      accept(await request({ action, base, request: attempt.id, ...data }))
+      attempt = undefined
       refresh()
       if (closing) leave(closing)
       else if (inStudio && action !== 'save') location.reload()

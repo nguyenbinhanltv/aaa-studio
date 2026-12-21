@@ -24,11 +24,14 @@ const changes = z
     models: z.array(model).max(100),
   })
   .strict()
+// The same request id on a retry returns the revision it already wrote (the answer was lost, not the save).
+const request = z.string().uuid().optional()
 const write = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('save'),
       base: positive.or(z.literal(0)),
+      request,
       state: changes,
       upload: z
         .object({ label: short, base64: z.string().base64(), replace: id.optional() })
@@ -36,8 +39,8 @@ const write = z.discriminatedUnion('action', [
         .optional(),
     })
     .strict(),
-  z.object({ action: z.literal('reset'), base: positive }).strict(),
-  z.object({ action: z.literal('restore'), base: positive, revision: positive }).strict(),
+  z.object({ action: z.literal('reset'), base: positive, request }).strict(),
+  z.object({ action: z.literal('restore'), base: positive, revision: positive, request }).strict(),
 ])
 const empty = () =>
   changes.parse({ note: '', removed: [], labels: {}, cues: {}, presets: '', view: '', models: [] })
@@ -111,6 +114,10 @@ export function editor(s: Store, contract: string, input?: unknown) {
   const disk = statfsSync(s.root)
   ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
   return s.tx(() => {
+    if (cmd.request && head() === cmd.base + 1) {
+      const last = inspect(s, demoId, stateId, head()).metadata
+      if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
+    }
     ensure(head() === cmd.base, 'STALE_BASE', 412)
     const current = at(s, cmd.base)
     const put = (asset: string, base: number, name: string, base64: string) =>
@@ -119,7 +126,7 @@ export function editor(s: Store, contract: string, input?: unknown) {
         source: 'local-editor',
         scope: 'private',
         proof: 'Local workspace only',
-        metadata: { editor: true, base },
+        metadata: { editor: true, base, ...(cmd.request && asset === stateId && { request: cmd.request, action: cmd.action }) },
         files: [{ name, base64 }],
       })
     let state = empty()
