@@ -32,6 +32,8 @@ The experiments below are proposed tests for Blender and Three.js. The reference
 
 ## 8. Foot planting
 
+For cyclic motion, use the [gait beat sheet and measurement contract](gait.md).
+
 [Kovar, Schreiner and Gleicher](https://research.cs.wisc.edu/graphics/Gallery/kovar.vol/Cleanup/) explain heel/ball transitions and knee pops near extension. Label each support interval deliberately. Anchor the contact point, ease correction in and out and adjust pelvis reach before straightening a knee. For a turn track the pivot, not the whole rotating shoe. On a moving floor measure relative to its frame.
 
 ## Trace contract

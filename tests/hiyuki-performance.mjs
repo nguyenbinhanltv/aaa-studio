@@ -8,6 +8,7 @@ import fs from 'node:fs'
 const clips=JSON.parse(gunzipSync(fs.readFileSync('projects/studio-demo/content/characters/hiyuki-performance/acting.json.gz')))
 const names=clips.map(({clip})=>clip.name)
 assert.equal(names.length,18)
+names.push('jog','walk_jog')
 const words=Object.fromEntries(clips.filter(c=>c.cue).map(({clip,cue})=>[clip.name,cue]))
 assert.equal(Object.keys(words).length,12)
 // The six allure lines (allure-bake.mjs) form their own group and come back to idle like the others.
@@ -77,9 +78,27 @@ try{
     const x=()=>scene.getObjectByName('hips').getWorldPosition(new T.Vector3()).x
     hero.inPlace(false)
     const z0=hero.at.z
-    hero.play('walk')
-    hero.seek(5.6)
-    check(Math.abs(hero.at.z-z0-3*2.48675)<.001,'walk framing')
+    const movement=list.filter(c=>c.group==='Di chuyển')
+    check(movement.map(c=>c.name).join(',')==='walk,jog,walk_jog','movement rows')
+    check(list.slice(list.indexOf(movement[0]),list.indexOf(movement[0])+3).every(c=>movement.includes(c)),'split movement group')
+    for(const [name,duration,travel] of [['walk',11.2,14.9205],['jog',2.8,6.32],['walk_jog',392/60,11.2935]]){
+      hero.play(name)
+      check(Math.abs(hero.now().dur-duration)<.00001,name+' duration')
+      hero.seek(duration/2)
+      const framed=()=>Math.abs(hero.at.z-z0-travel/2)<.0001
+      check(framed(),name+' framing')
+      hero.inPlace(true)
+      check(hero.at.z===z0,name+' in place')
+      hero.inPlace(false)
+      check(framed(),name+' restore travel')
+      if(name==='walk_jog'){
+        hero.seek(1)
+        check(Math.abs(hero.at.z-z0-1.3321875)<.0001,'transition starts at walking speed')
+      }
+      hero.seek(duration-.01)
+      hero.tick(.02,1)
+      check(hero.now().name===''&&Math.abs(hero.at.z-z0-travel)<.0001,name+' end without looping')
+    }
     hero.play('evade_side')
     check(hero.at.z===z0,'walk reset')
     const x0=x()

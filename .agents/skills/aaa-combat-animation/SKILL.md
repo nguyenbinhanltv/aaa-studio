@@ -17,6 +17,7 @@ Read AGENTS.md and docs/overview/current-state.md. Use [rig, acting and export r
 
 ## Specialist workflows
 
+- [Gait Motion and locomotion](references/gait.md) for walking, jogging, support phases, rolling contacts, shoe slip, flight and transitions between gaits.
 - [Advanced character rigging](references/advanced-rig.md) for bind-space mismatch, twist, joint collapse and grip changes.
 - [Procedural combat](references/procedural.md) for constrained two-joint IK, competing goals and correction order.
 - [Anime combat direction](references/direction.md) for attacker and receiver staging, legibility and counterplay.
