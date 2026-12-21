@@ -241,7 +241,7 @@ Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/a
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
 
-**Sources read and pilot T2-1 run on 2026-12-21. Pilots T2-2 to T2-4 have not run and the skill is unchanged by this track.** Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+**Sources read and pilot T2-1 run on 2026-12-21; its findings are in the skill. Pilots T2-2 to T2-4 have not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
 
 ### What was read and how far it can be trusted
 
@@ -278,20 +278,36 @@ Parked: あかさき, [08/06/2026](https://x.com/akasaki1211/status/206396519201
 
 - **Feet are not decided by the blend method.** Toe travel is within 20 mm between the three methods in 223 of 328 cases, and the medians differ by 3 %. Every method sinks more than 100 mm in its worst case (the iai performance interrupted into a walk). A foot solve after the blend decides this; HIYUKI's combat rig already has one.
 - **A per-frame shortest-arc blend can flip.** In 32 crossfade cases and 16 dead-blending cases the right upper arm kicks by more than 200 000 deg/s². In every one of them the two clips hold that joint 160–178° apart, so the shortest arc changes side during the blend. Inertialization fixes the offset once at the switch and had no such case.
-- **The Hermite prototype overshoots.** Without a guard a joint's offset grows by up to 17.4° at 0.2 s and 36.7° at 0.1 s before it decays.
-- **The transition cost does not rank entry frames here.** Its rank correlation with what was measured afterwards reaches 0.6 in 4 of 51 comparisons (highest 0.75). By the rule set before the run it is rejected as an entry-frame rule on this data.
+- **The Hermite prototype lets the offset grow.** A joint's offset grows by up to 17.4° at 0.2 s and 36.7° at 0.1 s before it decays.
+- **The transition cost does not rank entry frames here.** Its rank correlation with what was measured afterwards reaches 0.6 in 7 of 68 comparisons (highest 0.75; the guarded method below is counted too). By the rule set before the run it is rejected as an entry-frame rule on this data.
 - At 0.1 s the order is the same and every method kicks harder: the median rate change across the switch is 474, 390 and 365 deg/s.
 
 Limits. No render was reviewed, so "visible at normal speed" is not judged. The clips are the raw ones in the GLB, not the approved gait pack or the combat move set. Feet are measured at the toe joints, not on the sole mesh. Inertialization is the unguarded Hermite prototype the skill describes, and dead blending uses one fixed 0.1 s half-life rather than the author's per-joint fit. The cost uses the rotations of 22 body joints only.
 
-**Decision proposed.** Keep HIYUKI's current blend; this evidence does not justify inertialization at runtime. Two candidates for the skill, each waiting for a second case: a check for joints more than 150° apart across a blend window, and a note that the Hermite prototype needs an overshoot guard. The next step is to look for the flip in the real cancels of the combat rig.
+**Follow-up on the combat kit (21/12/2026).** The same comparison on HIYUKI's baked combat motion: the 226 switches a player or an authored sequence can reach (chain windows, dodge windows, openers out of guard, returns to guard, sequence joins), with the six-frame window her rig uses. Her rig freezes the outgoing pose and fades it out, so that is the baseline. Median rate change of the fastest body joint across the switch, in deg/s:
+
+| Switches | Frozen fade (today) | Inertialization | Guarded inertialization | Dead blending |
+|---|---:|---:|---:|---:|
+| Outgoing move still faster than 200 deg/s (136: chains and dodges) | 325 | 183 | 264 | 149 |
+| Outgoing move slower than 60 deg/s (76: guard, move ends) | 30 | 111 | 323 | 26 |
+| All 226 | 188 | 142 | 270 | 80 |
+
+- **Each method loses a different side.** A frozen or faded source drops the rate the outgoing move still has. Inertialization carries that rate but shows the incoming move at full rate from its first frame, which costs it when the incoming move starts fast from a still pose. Dead blending carries the outgoing rate and eases the incoming move in, and had the smallest rate change in both groups.
+- **A guard against offset growth is the wrong fix.** A guarded quintic (drop a rate that points away from the destination, shorten the window, never push) keeps the offset from growing at all, and its rate change is as large as the frozen fade or larger. Most of the growth measured above is the incoming move departing from a pose that is still catching up, not an overshoot.
+- **The flip has a tested fix.** Keeping each joint on the side of the arc it took on the frame before removes every flip in the raw-clip study: 32 crossfade cases and 16 dead-blending cases at 0.2 s, 24 and 17 at 0.1 s, all to 0. Daniel Holden [describes the same failure and the same fix](https://theorangeduck.com/page/dead-blending) for dead blending, which makes this the second case the decision table asks for.
+- **The combat kit has no flip today, and one narrow margin.** No reachable switch changes side inside the six frames. Four come within 30° of opposite: the heavy chop (H1) cancelled into the right dodge (ER) at frames 59–62 leaves the left hand 168° to 151° from the pose it blends into.
+
+Limits of the follow-up: rotations of 22 body joints only. The rig's foot and grip solve, its finger rules and the root travel are not included, and no render was reviewed.
+
+**Decision (21/12/2026).** HIYUKI's cancel blend is not changed: a runtime change needs a paired render at normal speed first, and hit timing, cancel windows and hit-stop stay with gameplay. Recorded for her: dead blending is the candidate to render against the frozen fade on chain and dodge cancels, and the H1 into ER left hand is the switch to watch if either clip is re-authored. Into the skill, in [its section on switching clips](../../.agents/skills/aaa-combat-animation/references/continuity.md): choose the method by which side is moving at the switch, check joints close to opposite before any per-frame blend, keep the arc side, do not expect the blend to fix feet, and do not rank entry frames by the transition cost alone.
 
 ```powershell
-node pipelines/hiyuki-iai/blend-test.mjs
+node .agents/skills/aaa-combat-animation/scripts/test-blend.mjs
 node pipelines/hiyuki-iai/blend-study.mjs work/x-research/claude/t2-1 0.2
+node pipelines/hiyuki-combat/cancel-blend.mjs work/x-research/claude/t2-1
 ```
 
-[The three methods](../../pipelines/hiyuki-iai/blend.mjs) are pure functions with [their own checks](../../pipelines/hiyuki-iai/blend-test.mjs); [the study](../../pipelines/hiyuki-iai/blend-study.mjs) writes one table and one JSON file per blend length.
+[The blend methods and measurements](../../.agents/skills/aaa-combat-animation/scripts/blend.mjs) are pure functions with [their own checks](../../.agents/skills/aaa-combat-animation/scripts/test-blend.mjs). [The raw-clip study](../../pipelines/hiyuki-iai/blend-study.mjs) and [the combat-kit study](../../pipelines/hiyuki-combat/cancel-blend.mjs) each write a table and a JSON file.
 
 ### Question 2 · Do hair, skirt and sash stay stable?
 

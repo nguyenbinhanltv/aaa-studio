@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { qmul, qinv, qexp, qdelta, qangle, transition, cost, spearman } from './blend.mjs'
+import { qmul, qinv, qexp, qdelta, qangle, transition, cost, spearman } from '../../.agents/skills/aaa-combat-animation/scripts/blend.mjs'
 
 const folder = process.argv[2]
 assert.ok(folder, 'Give an output folder')
@@ -135,7 +135,7 @@ function measure(frames, floor, target, r0, source) {
 const PAIRS = [['walk', 'ue_katana_iai'], ['ue_katana_iai', 'walk'], ['ue_katana_iai', 'idle'],
   ['walk', 'idle'], ['idle', 'walk'], ['cheer', 'idle']]
 const STEADY = new Set(['walk', 'idle']) // authored facing one way throughout
-const METHODS = ['crossfade', 'inertial', 'dead']
+const METHODS = ['crossfade', 'inertial', 'guarded', 'dead']
 const FRAMES = Math.round((BLEND + TAIL) / DT)
 const SPAN = FRAMES * DT
 const starts = (name) => Array.from({ length: 8 }, (_, k) => 2 * DT + (k / 7) * (clips[name].D - SPAN - 4 * DT))
@@ -179,6 +179,12 @@ for (const [from, to] of PAIRS) {
         const run = transition({ method, src, dst, T: BLEND, dt: DT, frames: FRAMES, halfLife: HALF_LIFE }).map((p) => read(p, to))
         row[method] = measure([source[0], source[1], ...run], floor, target, r0, source)
       }
+      // The same per-frame blends with each joint kept on the side of the arc it started on.
+      row.steady = {}
+      for (const method of ['crossfade', 'dead']) {
+        const run = transition({ method, src, dst, T: BLEND, dt: DT, frames: FRAMES, halfLife: HALF_LIFE, steady: true }).map((p) => read(p, to))
+        row.steady[method] = measure([source[0], source[1], ...run], floor, target, r0, source).accel
+      }
       rows.push(row)
     }
   }
@@ -191,6 +197,9 @@ const lines = [`Blend ${BLEND} s, tail ${TAIL} s, ${1 / DT} Hz, extrapolation an
   `Model sha256 ${createHash('sha256').update(file).digest('hex').slice(0, 12)}. Each cell is median / worst over the cases of that pair.`, '',
   '| Pair (cases) | What plays | Rate jump at switch (deg/s) | Peak kick of the correction (deg/s²) | Toe travel while planted in destination (mm) | Sink (mm) | Hands, toes, head off target (cm·s) | Offset growth (deg) |',
   '|---|---|---:|---:|---:|---:|---:|---:|']
+const SNAP = 200000
+const snaps = (pick) => rows.filter((r) => pick(r) > SNAP).length
+const flips = ['crossfade', 'dead'].map((m) => `${m} ${snaps((r) => r[m].accel)} of ${rows.length} cases, ${snaps((r) => r.steady[m])} when each joint keeps its side of the arc`)
 const ranks = []
 for (const [from, to] of PAIRS) {
   const set = rows.filter((r) => r.from === from && r.to === to)
@@ -214,6 +223,7 @@ for (const [from, to] of PAIRS) {
   }
 }
 mkdirSync(folder, { recursive: true })
+lines.push('', `Correction kicks above ${SNAP} deg/s²: ${flips.join('; ')}.`)
 writeFileSync(join(folder, `blend-${BLEND}.json`), JSON.stringify({ blend: BLEND, dt: DT, tail: TAIL, halfLife: HALF_LIFE, rows, ranks }))
 writeFileSync(join(folder, `blend-${BLEND}.md`), lines.join('\n') + '\n')
 console.log(lines.join('\n'))
