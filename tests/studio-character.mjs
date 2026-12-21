@@ -76,6 +76,7 @@ const ITEMS = {
   tacet: { files: ['public/assets/dummy.glb'], names: /^tripo_node_/ },
   'w:jian': { weapon: true },
   'w:heaven': { weapon: true },
+  'w:xuyen-vu': { weapon: true, names: /^XuyenVu_Steel$/ },
 }
 
 async function open(w, h) {
@@ -156,6 +157,8 @@ try {
   for (const id of look.rows) assert(book.list.some(([i]) => i === id), id + ' has no entry in the book')
   assert.deepEqual(book.index.map(([k]) => k), ['character', 'boss', 'weapon'], 'the groups of "Trong sổ"')
   assert(book.list.some(([i, kind]) => i === 'ta-hoi-yen' && kind === 'character'))
+  assert.deepEqual(book.list.find(([i]) => i === 'ta-hoi-yen')[2], ['w:xuyen-vu'])
+  assert.equal(book.list.find(([i]) => i === 'w:xuyen-vu')[3], 'ta-hoi-yen')
   const qingEntry = book.list.find(([i]) => i === 'qing')
   assert.deepEqual(qingEntry[2], ['w:jian', 'w:heaven'], "Qingxiao's equipment")
   for (const w of ['w:jian', 'w:heaven']) assert.equal(book.list.find(([i]) => i === w)?.[3], 'qing', w + ' does not name its owner')
@@ -189,6 +192,7 @@ try {
     if (want.weapon) {
       assert.deepEqual(m.roots, ['studio_weapon'], id + ': not the weapon stand')
       assert(m.triangles > 0 && m.bones === 0, `${id}: ${m.triangles} triangles, ${m.bones} bones`)
+      if (id === 'w:xuyen-vu') assert(m.names.includes('XuyenVu_Saya'))
       weaponTris.push(m.triangles)
     } else {
       const files = want.files.map((f) => readGlb(f))
@@ -235,8 +239,22 @@ try {
     assert.equal(digits(tabs.lod[0][2]), m.triangles, id + ': the LOD row\'s triangles ' + tabs.lod[0][2])
     say(id.padEnd(9), `${m.triangles} tam giác (${r.expect ?? '-'} trong file), ${m.bones} xương, ${m.textures.length} texture (lớn nhất ${r.largest} px), ${m.materials.length} vật liệu, bàn xoay ${stage.turntable}`)
   }
-  assert.equal(weaponTris.length, 2)
-  assert.notEqual(weaponTris[0], weaponTris[1], 'the two weapons read the same model')
+  if (hoiYen) {
+    const fit = await browser.newPage()
+    try {
+      fit.on('pageerror', (error) => errors.push(String(error)))
+      await fit.goto(demoURL(base + 'studio?ws=character&item=ta-hoi-yen&equip=xuyen-vu'))
+      await fit.waitForFunction(() => window.__studio?.characters?.model().names.includes('XuyenVu_Steel'), null, { timeout: 60000 })
+      const equipped = await fit.evaluate(() => window.__studio.characters.model())
+      assert.equal(equipped.bones, report.items['ta-hoi-yen'].bones)
+      assert(!equipped.names.includes('XuyenVu_Saya'))
+      assert(equipped.triangles > report.items['ta-hoi-yen'].triangles)
+    } finally {
+      await fit.close()
+    }
+  }
+  assert.equal(weaponTris.length, 3)
+  assert.equal(new Set(weaponTris).size, 3, 'weapons read the same model')
 
   // ---- 5. a model from this machine ----
   const dummy = 'public/assets/dummy.glb', file = readGlb(dummy)

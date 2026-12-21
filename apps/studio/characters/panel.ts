@@ -134,7 +134,7 @@ export function characterPanel(
     const add = (k: string, ...v: (string | Node)[]) => dl.append(h("dt", null, k), h("dd", null, ...v));
     add("Tên", e.name);
     add("Loại", kindName(e.kind));
-    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.kind === "weapon" ? "cảnh của game" : "dự án");
+    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.kind === "weapon" && e.id !== "w:xuyen-vu" ? "cảnh của game" : "dự án");
     if (e.kind === "weapon") {
       if (e.owner) add("Của", goTo(e.owner));
     } else {
