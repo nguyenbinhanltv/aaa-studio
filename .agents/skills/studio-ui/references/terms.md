@@ -18,7 +18,7 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. |
 | Thư viện SFX | `SFX Library` | Workspace `sfx`. |
-| Xưởng nhân vật | `Xưởng Charakuru`, `Xưởng VRM`, `Avatar Studio` | Workspace `charakuru` (vòng A3): nhân vật VRM dựng theo bước. Xưởng VRM cũ chỉ mở bằng lệnh `vrm.legacy` tới A9. |
+| Xưởng nhân vật | `Xưởng Charakuru`, `Xưởng VRM`, `Avatar Studio` | Workspace `charakuru` (vòng A3): nhân vật VRM dựng theo bước. Xưởng VRM cũ (lệnh `vrm.legacy`) đã bỏ ở vòng A9. |
 | Nhờ agent | `Gửi agent`, `Ask agent` | Nút tạo lời nhờ ở tab Bước; "Chép lời nhờ" là nút chép và tạo lời nhờ trong hộp thoại. |
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). |

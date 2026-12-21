@@ -12,9 +12,9 @@
   - an outside agent (Claude Code or Codex) that does every making and processing step: Tripo Studio MCP, image generation, Blender 5.2 with the VRM Add-on (about 5,800 lines of Python).
 
   The agent reports back to the server through `charakuru/scripts/agent-session.mjs`. The app never calls a paid service by itself.
-- **The workshop in the Studio** (`apps/studio/vrm/`, about 9,000 lines including the 2,667 lines of `vrm.css`):
+- **The workshop in the Studio** (*apps/studio/vrm/*, about 9,000 lines including the 2,667 lines of *vrm.css*):
   - is a 1:1 copy of the kit's interface and runs only under `npm run dev`;
-  - `tools/vite-vrm.ts` loads the kit's server modules from drive D at run time and takes the whole `/api` path of Vite;
+  - *tools/vite-vrm.ts* loads the kit's server modules from drive D at run time and takes the whole `/api` path of Vite;
   - keeps its data in `%APPDATA%\Charakuru`, with no link to SQLite, the catalog or the Studio project;
   - uses a second `WebGLRenderer`, its own `setInterval` and its own key listener, and does not follow the `studio-ui` skill (`check-ui.mjs` skips the `vrm/` folder);
   - has no way to bring a character into the Studio: HIYUKI was exported with an outside Blender pipeline and copied by hand into `public/assets`.
@@ -58,7 +58,7 @@ Paths in italics are to be created; paths that start with `charakuru/` are files
 | Agent CLI and Blender scripts | *pipelines/avatar/* | `charakuru/scripts/*.mjs`, `charakuru/scripts/*.py`, the skills' scripts |
 | Engine assets: the donor rig `weighted-body.blend` 1.1 MB, expression poses, `elyth_base_walk_v1.vrma` | *packages/avatar/assets/* | `charakuru/assets/`, `charakuru/public/` |
 | Eight skills (`tripo-agent-workflow`, `character-images`, `avatar-rigging`, `avatar-spring-setup`, `avatar-weight-transfer`, `avatar-expression-authoring`, `avatar-free-edit`, `charakit-project`) | `.agents/skills/` (now untracked in the main checkout, identical to the kit's) | `charakuru/skills/` |
-| Interface | *apps/studio/avatar/* (replaces `apps/studio/vrm/`) | behaviour only, not the interface |
+| Interface | *apps/studio/avatar/* (replaces *apps/studio/vrm/*) | behaviour only, not the interface |
 
 Once the move is done, the Studio reads nothing in `D:\METAGRIT\charakuru`. The kit on drive D is only a reference copy.
 
@@ -85,7 +85,7 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 
 - **Undo:** for edits on screen (features, marks, proportions, gaze, VRM information) through `ui/history.ts`.
 - **Status polling:** only while the workshop is shown. Progress shows in `ui/tasks.ts`.
-- **Commands:** every action is an `avatar.*` command, with a row in the command table, a key in `ui/keymap.ts`, a `data-*` hook and a member of `__studio.avatar`. `__studio.charakuru` stays as an alias for one round.
+- **Commands:** every action is an `avatar.*` command, with a row in the command table, a key in `ui/keymap.ts`, a `data-*` hook and a member of `__studio.avatar`. `__studio.charakuru` stayed as an alias until round A9 removed it.
 
 ### 3.4 Bringing a character into the project
 
@@ -122,7 +122,7 @@ Each round has its own branch and worktree, passes the gate, and opens a PR into
 | A6 · Steps 5–7 and Đã xong · **done 2026-12-21** | Rig, Biểu cảm, Chạy thử, VRM information, VRMA, export of VRM and `.charakit` | The exported VRM opens in the kit and in the Studio |
 | A7 · Agent requests · **done 2026-12-22** | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit (`apps/studio/avatar/requests.ts`, tests `tests/avatar-requests.mjs` and `tests/studio-avatar-requests.mjs`; the workspace uses the project's routes by default, the mock behind `?avatars=mock`) | Every state of the lifecycle is tested with a simulated agent |
 | A8 · Into the project · **done 2026-12-22** | VRM versions in SQLite (migration `apps/api/006-avatar-current.sql`, the version in use), the shared VRM loading module (`apps/studio/characters/vrm.ts`), dynamic items in Nhân vật and Hoạt ảnh (`apps/studio/characters/project.ts`; tests `tests/avatar-versions.mjs`, `tests/studio-avatar-project.mjs`) | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
-| A9 · Removing the old version | Delete `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
+| A9 · Removing the old version · **done 2026-12-22** | Delete *apps/studio/vrm/*, *vrm.css*, *tools/vite-vrm.ts*, *tools/studio/charakuru-config.mjs* and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture). Done: *apps/studio/charakuru.ts*, `vrm.legacy`, `__studio.vrm`, `__studio.charakuru` and every `/__vrm/` route went too; the avatar routes moved to `tools/vite-avatars.ts`; *tests/studio-charakuru.mjs* became `tests/studio-avatar-dev.mjs` and *tests/studio-stagekit-vrm.mjs* was removed (the workspace draws on the main stage) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
 
 **Order.** A0 → A1 → A2. A3 starts after A0, on a simulated API. A4, A5 and A6 run in parallel after A3 because they share no files. A7 needs A2 and A3. A8 needs A2 and A6. A9 comes last.
 
@@ -141,6 +141,6 @@ Each round has its own branch and worktree, passes the gate, and opens a PR into
 4. **Old characters:** copy `c_6omuh0o7` (the source of HIYUKI), `c_qels1j72` and a duplicate of `c_i34pcif2` into studio-demo. The originals in `%APPDATA%\Charakuru` stay as they are.
 5. **Release:** the author has given permission, because the workshop is customized in its own direction. The Studio is released with the parts moved from the kit.
 
-## Existing tests
+## Tests
 
-Run Vite on loopback with temporary data and mute before interacting. There are three tests: [the workshop flow](../../tests/studio-charakuru.mjs), [refusing requests from the wrong origin](../../tests/studio-guard.mjs) and [the corners of the 3D frame](../../tests/studio-stagekit-vrm.mjs). Only the last one is in `tools/test/suite.sh`; the other two run when the machine has the kit. Since A0 the gate also runs [the workflow test data](../../tests/avatar-workflow.mjs), with no browser. Stop the server and close the browser after each run. Send no request to create resources to outside services.
+Run Vite on loopback with temporary data and mute before interacting. Since round A9 the old workshop's tests are gone: [Xưởng nhân vật on the dev server](../../tests/studio-avatar-dev.mjs) (the project's real routes, the flow of step 1, the guard and the engine left unchanged) replaces the workshop flow, [refusing requests from the wrong origin](../../tests/studio-guard.mjs) stays, and the corners of the old 3D frame need no test because the workspace draws on the main stage. The gate also runs [the workflow test data](../../tests/avatar-workflow.mjs), with no browser, and the tests of each round named in the table above. Stop the server and close the browser after each run. Send no request to create resources to outside services.
