@@ -1,27 +1,34 @@
-# Dữ liệu và quyền sở hữu
+# Data and ownership
 
-| Loại | Nguồn chính | Quy tắc |
+| Kind | Primary source | Rule |
 |---|---|---|
-| Mã, cấu hình, tài liệu và hợp đồng | Git | Sửa tại chỗ. Dùng Git tra cứu phiên cũ |
-| Tệp phân phối | public/assets | Chỉ thay đổi theo quyết định phát hành, giữ giới hạn GLB và giấy phép |
-| Nguồn sản xuất | AAAStudio-Data/production bên ngoài repo | Bảo toàn nguồn thô, motion và mốc phục hồi. Không thu gom theo đuôi file |
-| Bản nhập qua Studio | AAA_HOME | DB, object và release theo project. Xem [sao lưu và phục hồi](local.md) |
-| Ghi chú khung hình của demo | `AAA_HOME/projects/studio-demo/annotations` | Lưu dữ liệu trong notes.json, ảnh trong shots và sinh lại notes.md. Bản sao lưu local gồm cả ghi chú và ảnh |
-| Ghi chú cũ | `notes/studio` | Giữ nguyên tại checkout chính. Không tự nhập các ghi chú chưa xác định được dự án |
-| Công việc đang chạy | work | Khóa, hàng đợi, bài đo, pipeline và bằng chứng. Chỉ loại đầu ra đã phân loại |
-| Công cụ bên thứ ba | vendor và LICENSES | Giữ nguyên byte, tên và giấy phép. Không gộp vào tài sản phát hành |
+| Code, configuration, docs and contracts | Git | Edit in place. Use Git to look up old versions |
+| Distributed files | `public/assets` | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (`.gitignore`); rebuild them from their pipeline as the [asset catalog](../production/assets.md) says |
+| Production sources | `D:\METAGRIT\AAAStudio-Data\production`, outside the repo | Preserve raw sources, motion and recovery points. Do not collect files by extension |
+| Studio store | AAA_HOME | DB, objects and releases per project. See [backup and restore](local.md) |
+| Demo frame notes | `AAA_HOME/projects/studio-demo/annotations` | Data in notes.json, images in shots; notes.md is regenerated from the data. The local backup includes both notes and images |
+| Project browser data | The page's localStorage and IndexedDB | Notes, trees, presets and reference images are keyed per project (`studio-demo:<tên>`) through `apps/studio/project/storage.ts`. App-wide options (layout, keys, audio mix and mute, display) keep shared keys |
+| Old notes | `notes/studio` | Kept as they are in the main checkout. Do not import notes automatically when it is unclear which project they belong to |
+| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete |
+| Third-party tools | `vendor` and `LICENSES` | Keep bytes, names and licenses unchanged. Do not merge them into released assets |
 
-## Trên máy Windows này
+## On this Windows machine
 
-Dữ liệu gốc ở **D:\METAGRIT\AAAStudio-Data\production**. Hai thư mục raw và studio-skills được truy cập qua junction tại các đường dẫn tương ứng trong assets. Đây là một bản vật lý. Bảng production.csv ở thư mục dữ liệu lưu đường dẫn tương đối, kích thước và SHA-256 tại lần chuyển.
+`assets/raw` and `assets/studio-skills` are junctions to the two folders of the same name in **D:\METAGRIT\AAAStudio-Data\production**: there is only one physical copy. The production.csv table in `D:\METAGRIT\AAAStudio-Data` records the relative path, size and SHA-256 of 45 files.
 
-Chạy `node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data` sau khi chuyển máy hoặc phục hồi. Đối chiếu khi nguồn thay đổi hợp lệ trước khi cập nhật bảng. Sao lưu thư mục dữ liệu và AAA_HOME riêng, ưu tiên ổ khác. Git không chứa dữ liệu từ junction. Không xóa đệ quy, không chạy dọn tự động xuyên junction.
+After moving machines or restoring, run:
 
-Để chuyển về thư mục thông thường, dừng tác vụ dùng kho, xác minh bảng và đích thật của từng junction. Đổi tên riêng junction để nhường đường rồi di chuyển từng thư mục thật về vị trí cũ khi đích còn trống. Đối chiếu SHA-256 sau khi chuyển. Không ghi đè nếu vị trí đã thay đổi.
+```sh
+node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data
+```
 
-## Trước khi dọn một nhóm
+The command only reads: it checks that each file is in the right place through the junction and still has the right size and hash ("45 production files verified"). When a source changes legitimately, compare first, then update the table. Back up the data folder and AAA_HOME separately, preferably on another drive. Git does not hold the data behind the junctions. Do not delete recursively, and do not run automatic cleanup across a junction.
 
-1. Tra [danh mục asset](../production/assets.md). Xác định đường dẫn dùng bởi Blender, import động, bản công bố, scripts và những phiên chưa gộp.
-2. Giữ file đang được tham chiếu, nguồn có giấy phép riêng, bản có pin, bằng chứng QA và dữ liệu chưa có trong Git. File trùng hash có thể thuộc hai pipeline khác nhau.
-3. Kiểm đường dẫn tuyệt đối, khóa, hardlink, junction và hash ngay trước khi thao tác. Chỉ dọn đúng danh sách đã xác minh. Không dọn dist hoặc public theo tên.
-4. Chạy kiểm tài liệu, deadcode, manifest, build riêng và các bài nạp bị ảnh hưởng. Chỉ xác nhận tiết kiệm đĩa nếu đã đo trên ổ thực.
+To return to normal folders: stop every task that uses the data, and verify the table and the real target of each junction. Rename only the junction to clear the way, then move each real folder back to its old place while the target is still empty. Compare SHA-256 after the move. Do not overwrite if a location has changed.
+
+## Before cleaning up a group of files
+
+1. Look up the [asset catalog](../production/assets.md). Find the paths that Blender, dynamic imports, published builds, scripts and unmerged branches are using.
+2. Keep files that are still referenced, sources with their own license, pinned versions, QA evidence and data not yet in Git. Files with the same hash can belong to two different pipelines.
+3. Check absolute paths, locks, hardlinks, junctions and hashes right before acting. Clean up only the exact list you verified. Do not clean `dist` or `public` by name.
+4. Run the docs check, deadcode, manifest, a separate build and the affected loading tests. Report disk savings only after measuring them on the real drive.

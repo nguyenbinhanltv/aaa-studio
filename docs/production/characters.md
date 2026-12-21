@@ -1,31 +1,35 @@
 # Characters
 
-Qingxiao is the only fighter of the Studio (Studio v2: there is no game any more). `projects/studio-demo/content/practice/team.ts` is her controller and `projects/studio-demo/content/vfx/stringblade.ts` her body; there is no party and no swap. The second hero, her weapon and the four boss cutscenes she performed were removed on 2026-12-20 (round R0); they are in git history.
+The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry.
 
-User-facing names: the user calls Qingxiao "Xiao".
+| Entry | Type | Code | Notes |
+|---|---|---|---|
+| Qingxiao | The only fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
+| HIYUKI | VRM avatar, Studio only | `apps/studio/avatar.ts` | [Own page](character/hiyuki.md) |
+| Tuyết Ly | VRM character, Studio only | `apps/studio/xueli.ts` | Eight VRMA clips and 14 of HIYUKI's Combat moves; see [assets.md](assets.md#tuyết-ly) |
+| Suhsin, giant Suhsin | Boss | `projects/studio-demo/content/practice/foxboss.ts` | Built with `pipelines/blender/fox_boss.py`; see [animation.md](animation.md) |
+| Tacet Construct | Dummy | `public/assets/dummy.glb` | |
+
+HIYUKI and Tuyết Ly are not fighters: no fight code knows about them. Each stands in her own spot on her own floor disc, only one shows at a time, and each loads the first time she is selected.
 
 ## Qingxiao
 
-`projects/studio-demo/content/practice/team.ts` (controller), `projects/studio-demo/content/vfx/stringblade.ts` (body). She does not hold her jian: it flies on a bone of its own, `sword_ctrl`, and her hands direct it.
+`projects/studio-demo/content/practice/team.ts` is the controller, and `projects/studio-demo/content/vfx/stringblade.ts` is the body. There is no team lineup and no character switching. She does not hold a sword: the jian flies on its own bone `sword_ctrl`, and her two hands command it.
 
-| Input | On the ground | Riding the sword |
+| Key | On the ground | While riding the sword |
 | --- | --- | --- |
-| Click | Four-hit chain | Two air attacks, then a plunge |
-| E | Severing Note · Judgement, 20 s. During chain hits 2–3 or a counter: Ascendant, which lifts her onto the sword | Plunge |
+| Mouse | Four-hit chain | Two air hits, then a dive |
+| E | Severing Note · Judgement, 20 s cooldown. During hits 2–3 of the chain or on a counter: Ascendant, lifting her onto the sword | Dive |
 | Shift | Dodge | Sword Glide, 20 STA |
-| Space | Jump | Plunge, 30 STA |
-| F | With Qin Heart and Sword Cadence full, 30 STA: Transcendence. Four strikes later, F or click: Heaven's Reckoning | the same |
-| R | 125 Energy, 25 s, near the ground: Thiên Sương Vạn Kiếm (the clip is still named `Billows_Beneath_Heaven`) | |
+| Space | Jump | Dive, 30 STA |
+| F | When Qin Heart and Sword Cadence are full, 30 STA: Transcendence. For the next four hits, F or mouse: Heaven's Reckoning | Same as on the ground |
+| R | 125 Energy, 25 s cooldown, near the ground: Thiên Sương Vạn Kiếm (the clip is still named `Billows_Beneath_Heaven`) | |
 
-- **The jian** (`projects/studio-demo/content/vfx/flysword.ts`) is shown only inside a clip's `swordShow` windows and is aimed at the real target (`swordAim`). She stops `Q_STANDOFF` from the target and lets the sword travel the rest.
-- **Small swords** (`projects/studio-demo/content/vfx/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) last as long as the state that owns them; moves (volley, rain, orbit, pierce) take their swords from a formation first.
-- **Entrance**: her full-Concerto entry, `Intro_Tonality_Shift` ("Ra sân" in the Studio's effect list), plays as a move of its own, without a swap.
-- **Hidden rig**: the old rig `public/assets/qingxiao/qingxiao.glb` runs hidden and holds the clip clocks; the Frostblade body (`projects/studio-demo/content/vfx/frostblade.ts`) is drawn over it.
+- **The jian** (`projects/studio-demo/content/vfx/flysword.ts`) only shows during the clip's `swordShow` ranges and aims at the real target (`swordAim`). She stops `Q_STANDOFF` from the target and lets the sword fly the rest of the way.
+- **Small swords** (`projects/studio-demo/content/vfx/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) exist for as long as the state that owns them; the stances (volley, rain, orbit, pierce) take swords from an earlier formation.
+- **Entrance**: the entry attack when Concerto is full, `Intro_Tonality_Shift` ("Ra sân" (entrance) in the Studio's effect list), plays as a stance of its own, without switching characters.
+- **Hidden rig**: the old rig `public/assets/qingxiao/qingxiao.glb` runs hidden and keeps the clip clock; the Frostblade body (`projects/studio-demo/content/vfx/frostblade.ts`) is drawn over it.
 
-## The scythe
+## Still missing
 
-Removed on 2026-12-18 at the user's request, with its studio entry and toon material. It belonged to Kaede, a hero removed on 2026-12-17. The shipped file and its material are in git (`git show ed0f902:public/assets/weapons/scythe.glb`, `git show ed0f902:apps/studio/scythetoon.ts`), Kaede's code and model at `git show ba79aac:src/kaede.ts`.
-
-## Known gaps
-
-- Qingxiao: `Victory_Sheathe` still has the sword in her hand. Nine clips are still motion capture (see [animation.md](./animation.md)) and cross-fade with the keyed ones.
+- Qingxiao: `Victory_Sheathe` still leaves the sword in hand. Nine clips are still motion capture (see [animation.md](animation.md)); smooth transitions between them and the keyframe clips are still missing.

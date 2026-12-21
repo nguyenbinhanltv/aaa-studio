@@ -10,7 +10,7 @@ const loader = new GLTFLoader()
 loader.register(() => ({ name: 'EXT_texture_webp', loadTexture: async () => new Texture() }))
 const out = 'projects/studio-demo/content/characters/hiyuki-twin/'
 const sora = 'work/voice/hiyuki/sora/'
-const names = new Map(Array.from(readFileSync('docs/production/character/hiyuki/jade-unity.md', 'utf8')
+const names = new Map(Array.from(readFileSync('docs/research/hiyuki-references.md', 'utf8')
   .matchAll(/^### ([UJ]\d+) · (.*?) · F/gm), m => [m[1], m[2]]))
 for (const kit of (process.argv.length>2 ? process.argv.slice(2) : ['unity','jade'])) {
   assert(['unity','jade','violet','moon','star'].includes(kit))

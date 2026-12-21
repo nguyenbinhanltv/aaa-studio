@@ -1,8 +1,12 @@
-# HIYUKI · P1 · Iai portrait review
+# HIYUKI · Face, idle, walk, cheer, wave and voice
 
-This standalone review reads the existing action and 26 facial controls from `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`). It does not edit the model, action, live Studio, or production build. The stage capture uses the live Iai layer. The portrait imports the same TypeScript layer into a temporary muted browser context. The portrait camera follows the eye midpoint and uses its own lighting, background and inner lip shading. The eye rotation layer assumes the two static eye tracks of this action.
+The standalone review versions are built on the actions and the 26 face controls already in `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`; the file is not in Git, rebuild it following [assets](../../docs/production/assets.md)). Do not change the model, the actions, the running Studio or the build. Run every command from the project root; you need Chrome, Node and FFmpeg. The contact sheets use Windows' Segoe UI font. The shoe-sole and foot index paths in the scripts are tied to the model hash above: check them again when the topology changes.
 
-Run from the repository root with Chrome, Node, FFmpeg and the local voice take available. The two audio commands only need to run if the approved 48 kHz mix is missing. All previews go to `work/hiyuki-katana/face-p1/out`. The contact sheets use the Segoe UI font on Windows.
+## Iai portrait
+
+The approved Iai face layer is the only layer the Studio uses at run time. The arena capture uses the running Iai layer itself; the portrait imports the same TypeScript layer into a temporary, muted browser context. The portrait camera follows the midpoint between the eyes and has its own lighting, backdrop and inner-lip shadow. The eye rotation layer assumes this action's two static eye tracks.
+
+The first two audio commands are only needed when the approved 48 kHz mix is missing (they need the local voice take). Every preview is written to `work/hiyuki-katana/face-p1/out`.
 
 ```powershell
 node pipelines/audio/hiyuki-katana.mjs
@@ -14,13 +18,13 @@ node pipelines/hiyuki-iai/stage.mjs
 node pipelines/hiyuki-iai/export.mjs
 ```
 
-The portrait samples f108 through f159.5 (30 Hz units) at 60 fps, once from the front and once at three-quarter view. It replays the same audio excerpt. The full action uses the original timeline, including one line at f128. The quarter-speed video is silent. The reverse-order test compares 18 paired PNGs byte for byte.
+The portrait samples from f108 to f159.5 (in 30 Hz units) at 60 fps, once from the front and once at three-quarter view, playing the same audio section. The full action uses the original timeline, with one voice line at f128. The ¼-speed video has no sound. The reverse-order test compares 18 PNG pairs byte for byte.
 
-The lip curves are manually keyed. The take's query stores zeros for per-phoneme duration. Use the actual vowel changes in this take to retime any new performance. At 1×, voice starts at f128 and fades by f141. The camera and cavity light treatment belong only to the close-up preview.
+The lip curves are hand-keyed because the take's query stores every phoneme duration as 0. When acting a new line, align to the take's real vowel changes. At 1×, the voice starts at f128 and fades out before f141. The camera and the mouth-cavity lighting belong only to the close-up.
 
-## P2.1 · HIYUKI facial controls
+## Facial expressions
 
-Version C uses a fixed pose from the start of the existing idle action. The eight expressions are review data. The Studio runtime only uses the approved P1 layer. Run these commands from the repository root.
+Version C uses one fixed pose at the start of the idle action. The eight expressions are review data.
 
 ```powershell
 $q = 'work/hiyuki-katana/face-p2'
@@ -30,11 +34,11 @@ node pipelines/hiyuki-iai/capture.mjs "$q/motion.json" "$q/C"
 node pipelines/hiyuki-iai/expression-export.mjs
 ```
 
-Each segment lasts 64 frames at 30 fps. The front and oblique sheets sample local frame 26 except for joy (37) and relief (21). The silent movie includes the full onset and release. The control sheet includes mixed poses with the two strongest vowels from Iai. Speech reduces the contribution of the emotional mouth shapes. The exporter checks neutral recovery against the unposed face at a fixed camera angle.
+Each section is 64 frames long at 30 fps. The front and three-quarter images take frame 26 of the section, except happy (37) and relief (21). The silent film includes both the attack and the release. The control sheet has a blended pose with Iai's two strongest vowels: while speaking, the emotional mouth shape contributes less. The export script checks that the face returns to neutral against the unposed face from one fixed camera angle.
 
-## P2.2 · Idle C
+## Idle C
 
-The preview samples the 368-frame idle from the same GLB and the approved P2.1 C expressions. It retains the original lateral step and the sheathed katana. The isolated layer drives breath, gaze, blinks, forefoot contact and loop closure. The sole indices in idle.mjs and idle-audit.mjs are specific to the model hash above. Recheck them after a topology change.
+Samples the 368-frame idle loop from the same GLB as expression C. Keeps the original sideways step and the sword in its scabbard. A separate layer drives breathing, gaze, blinking, toe contact and loop closure. The shoe-sole indices are in `pipelines/hiyuki-iai/idle.mjs` and `pipelines/hiyuki-iai/idle-audit.mjs`.
 
 ```powershell
 $q = 'work/hiyuki-katana/idle-p2'
@@ -46,11 +50,11 @@ foreach ($job in 'check','movie','stance') {
 node pipelines/hiyuki-iai/idle-export.mjs
 ```
 
-The full loop uses 736 samples at 60 fps. The 15 fps replay shows the last and first 1.5 seconds at quarter speed. The side view uses 30 fps. The contact log reports distances in millimetres, with half-frame samples in 30 Hz source time. All material stays outside the game.
+The full loop has 736 samples at 60 fps. The 15 fps playback shows the last and first 1.5 seconds at ¼ speed. The side view uses 30 fps. The contact log records distances in millimeters, with half-frame samples on the 30 Hz source time.
 
-## P2.3 · Walk C
+## Walk C
 
-Use the same GLB as Idle C. The four forefoot contacts in walk.mjs are specific to its shoe topology. The review follows 2.48675 m of root motion per 56 source frames. The eyes, upper body and breathing use a longer 336-frame phrase. The entry and exit study starts and ends with the approved idle pose. No animation, mesh or sound files are written into Studio.
+Same GLB as Idle C. The four toe contact points in `pipelines/hiyuki-iai/walk.mjs` are tied to the shoe topology. The review version follows the original root motion of 2.48675 m per 56 source frames. The eyes, upper body and breathing use a 336-frame phrase. The enter and exit tests start and end on the approved idle pose. Nothing is written to the Studio: no animation, mesh or sound.
 
 ```powershell
 $q = 'work/hiyuki-katana/walk-p2'
@@ -62,11 +66,11 @@ foreach ($job in 'check','movie','side','blend') {
 node pipelines/hiyuki-iai/walk-export.mjs
 ```
 
-The audit checks sole clearance, selected planted intervals in world space, secondary tip displacement across the loop and the largest 60 Hz second difference. The exporter tests reverse seeks against twelve reference renders and verifies the encoded frame counts.
+The test measures shoe-sole clearance, the chosen standing-foot sections in world space, the displacement of the hair tips and cloth across the loop, and the largest second-order difference at 60 Hz. The export script tests scrubbing backward with 12 reference frames and checks the encoded frame count.
 
-## P2.4 · Cheer D
+## Cheer D
 
-The source begins and ends mid-gesture. This isolated one-shot keeps the wider cheering stance, adds a lead-in and settles both arms. Only the upper body uses Idle C on entry and exit. The new expression passes use P2.1 C. This review has no dialogue.
+The source clip starts and ends mid-motion. This one-shot version keeps the wide cheering stance, adds a lead-in section and lets both arms come down. Only the upper body uses Idle C on entry and exit. The expressions use version C. There is no voice.
 
 ```powershell
 $q = 'work/hiyuki-katana/cheer-p2'
@@ -78,11 +82,11 @@ foreach ($job in 'review','movie','side') {
 node pipelines/hiyuki-iai/cheer-export.mjs
 ```
 
-The 60 Hz movie starts at source frame −24. The quarter-speed excerpt covers the second lift at source frames 156–200.5. Source frame times are in 30 Hz units. The original and candidate use the same lighting, camera controls and field of view.
+The 60 Hz film starts at source frame −24. The ¼-speed section is the second arm raise, source frames 156–200.5 (in 30 Hz units). The original and the proposed version use the same lighting, camera controls and field of view.
 
-## P2.5 · Wave Goodbye D
+## Goodbye wave D
 
-The seated wave uses `wave_goodbye_01` and the P2.1 expressions. The seat and footrest are review props. The sheathed sword rests by the step to clear the forearm. The 60 Hz audit samples the shoe contacts, sleeve vertices against the seat and floor, secondary motion and the lateral reversals of the waving hand.
+The seated wave uses `wave_goodbye_01` and the C expressions. The chair and footrest are review props. The sheathed sword leans beside the step so it does not catch the forearm. The 60 Hz test samples shoe contact, the sleeve tips against the chair and the floor, secondary motion and the sideways direction changes of the waving hand.
 
 ```powershell
 $q = 'work/hiyuki-katana/goodbye-p2'
@@ -94,11 +98,11 @@ foreach ($job in 'review','movie','side') {
 node pipelines/hiyuki-iai/goodbye-export.mjs
 ```
 
-For a fresh export, start VOICEVOX on localhost port 50021. The exporter reuses `sora.wav` if present. Credit **VOICEVOX:九州そら** for V06 (またね。), speaker 16. The WAV starts at source frame 62 including pre-roll. Both cuts retain the mouth animation. The side and quarter-speed exports are silent. Outputs stay under `goodbye-p2/out`.
+A fresh export needs VOICEVOX on localhost port 50021; if `work/hiyuki-katana/goodbye-p2/sora.wav` already exists, it is reused. Credit **VOICEVOX:九州そら** for V06 (またね。), speaker 16. The WAV starts at source frame 62, including the pre-roll. Both cuts keep the mouth shapes. The side version and the ¼-speed version have no sound. Output is in `work/hiyuki-katana/goodbye-p2/out`.
 
-## P2–P4 · Performance C
+## Voice and acting in the Studio
 
-Studio uses the baked clip library and six offline takes in `projects/studio-demo/content/characters/hiyuki-performance`. Only the authoring command for missing takes or query metadata needs a local VOICEVOX engine on port 50021. Credit **VOICEVOX:九州そら**. The facial channel arrays are sampled at 60 Hz. During playback the dialogue sample clock controls the mouth, while the mixer drives gaze and body motion. The master reel uses the same animation tracks and WAV files under portrait lighting.
+The Studio uses the baked clip library and six offline takes in `projects/studio-demo/content/characters/hiyuki-performance`. Only the command that creates missing takes or query metadata needs the local VOICEVOX Engine on port 50021. Credit **VOICEVOX:九州そら**. The face channel arrays are sampled at 60 Hz. During playback, the voice's sample clock drives the mouth, and the mixer drives the gaze and the body. The overall reel uses the same animation track and WAV under portrait lighting.
 
 ```powershell
 $q = 'work/hiyuki-katana/performance'
@@ -113,9 +117,11 @@ node tests/hiyuki-performance.mjs
 node tests/hiyuki-kohaku.mjs
 ```
 
-### Allure lines
+The first test checks scrubbing, root travel, anchor points, voice timing, missing channels, muting and stopping on the podium. The second test uses the full Studio and checks the Iai timing and the new items on the timeline. Both close their own local server and muted headless browser.
 
-Six more lines form the Studio group **Quyến rũ**: the V2 faces (`allure-face.mjs`), the V3 body and the picked あまあま takes over the end of the idle loop (plan: `docs/production/character/hiyuki/allure.md`). The bake replaces only the `allure_*` entries; `performance-bake.mjs` keeps them.
+### The Quyến rũ group
+
+Six extra lines make up the **Quyến rũ** (allure) group in the Studio: the V2 face (`pipelines/hiyuki-iai/allure-face.mjs`), the V3 body and the chosen あまあま takes, placed on the end of the idle loop. The design is in [HIYUKI](../../docs/production/character/hiyuki.md). The bake step replaces only the `allure_*` items; `pipelines/hiyuki-iai/performance-bake.mjs` leaves them unchanged.
 
 ```powershell
 node pipelines/hiyuki-iai/allure-shots.mjs
@@ -129,6 +135,4 @@ node pipelines/hiyuki-iai/capture.mjs work/hiyuki-allure/body-v3/reel.json work/
 node pipelines/hiyuki-iai/allure-reel.mjs export
 ```
 
-The body (V3, `allure-body.mjs`) layers over the end of the idle loop and settles before the last frame; the bake asserts it. The audit reports foot slide, the jump test on hair, cape and ribbon tips, the right hand's nearest approach to head and chest, and the gap to idle's first frame.
-
-The first test exercises seek, root travel, anchors, voice timing, missing channels, mute and pause on the stand. The second uses the full Studio and checks the Iai timing plus the new timeline entries. Both close their local server and muted headless browser. The original P2.4 and P2.5 exporters remain usable independently.
+The body (`pipelines/hiyuki-iai/allure-body.mjs`) is laid over the end of the idle loop and comes to rest before the last frame; the bake step asserts this. The test reports foot slip, a jerk test on the hair tips, the cape and the ribbons, the closest point of the right hand to the head and chest, and the distance to the first frame of the idle loop.

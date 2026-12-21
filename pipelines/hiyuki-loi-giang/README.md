@@ -1,22 +1,22 @@
 # HIYUKI · Lôi Giáng
 
-Bản dựng độc lập bằng Three.js trên rig HIYUKI (SHA-256 bắt đầu bằng 06C131C7D3E6). Phim dài 416 khung ở 60 Hz. Khung 0 trùng F2044 của Student 10, khung 415 trùng F2459. Dữ liệu nguồn và ghi chú ở [bản phân tích](../../docs/production/character/hiyuki/student10-study.md). Động tác dựng tay. Không dùng hình phim làm lớp phủ trong cảnh 3D.
+A standalone Three.js build on the HIYUKI rig (SHA-256 starting with 06C131C7D3E6). The film is 416 frames long at 60 Hz. Frame 0 matches F2044 of Student 10, and frame 415 matches F2459. Source data and notes are in the [analysis](../../docs/research/hiyuki-references.md). The motion is hand-authored. The film's footage is not used as an overlay in the 3D scene.
 
-| Khung | Hành động | Dấu âm và hình |
+| Frames | Action | Sound and visual cues |
 |---|---|---|
-| 0–67 | Nâng kiếm, mở tấn | Điện từ sàn, xung nạp 45–46 |
-| 68–127 | Chém lên, trả kiếm, kéo ngược | 91, 105, 119. Hướng tia tách khỏi dải bám lưỡi |
-| 128–190 | Xoay một vòng, quét thấp, nén chân | 154 và 162. Chân trái khóa từ 161, chân phải từ 163 |
-| 191–220 | Nhảy, nâng kiếm quá đầu | Điện bốn hướng, lóe sao tại 215 |
-| 221–237 | Bổ, chạm nền và nén hông | Chạm 231. Xung kim loại khô và tiếng giày |
-| 238–283 | Giữ thế sau va | Sấm lớn tại 238, nhánh lẻ ở 245 và đá rơi |
-| 284–415 | Lùi, thu kiếm, về thủ | Khói tan, điện dư tắt, vết nền còn lại |
+| 0–67 | Raise the sword, open the stance | Electricity from the floor, charge pulse at 45–46 |
+| 68–127 | Upward slash, return the sword, pull back | 91, 105, 119. Bolt directions split off from the band that clings to the blade |
+| 128–190 | Spin one full turn, low sweep, load the legs | 154 and 162. Left foot locked from 161, right foot from 163 |
+| 191–220 | Jump, raise the sword overhead | Electricity in four directions, star flash at 215 |
+| 221–237 | Downward cut, hit the ground and load the hips | Contact at 231. Dry metal pulse and shoe sound |
+| 238–283 | Hold the pose after the impact | Big thunder at 238, a stray branch at 245 and falling rocks |
+| 284–415 | Step back, sheathe, return to guard | Smoke clears, leftover electricity dies out, the ground mark stays |
 
-Dùng bộ giải hai tay và bộ đóng gói của Lôi Trảm. GLB chứa nhân vật, vỏ, kiếm, chuyển động và nét mặt. Một khóa giữ ở 416 để nội suy. Xương katana_gripR là gốc, đầu lưỡi cách gốc 0,794 m theo +Y cục bộ. Cảnh lấy mẫu sau khi cập nhật xương. Cột sét đặt trước điểm chạm theo trục tiến +Z, lệch về phía máy quay. Mảnh đá, rãnh nền và cột không đi theo chân khi hồi. Đây là chiêu đánh xuống đất trong bản xem, chưa có luật trúng đích, ngắt chiêu hay tích hợp Studio.
+Uses the two-hand solver and the packager from Lôi Trảm. The GLB holds the character, scabbard, sword, motion and facial expressions. A hold key at 416 is there for interpolation. The katana_gripR bone is the root; the blade tip is 0.794 m from the root along local +Y. The scene samples after the bones update. The lightning column sits in front of the contact point along the +Z forward axis, offset toward the camera. Rock fragments, the ground groove and the column do not follow the feet during recovery. In this preview it is a ground-strike move, with no hit rules, move cancelling or Studio integration yet.
 
-## Xuất từ thư mục gốc
+## Exporting from the root folder
 
-Cần tệp Student10.wav, cues.json và reference.mp4 của bản phân tích trong work/vfx-ref/hiyuki/student10, kho âm thanh [Foley CC0](../../LICENSES/foley.md), Python với NumPy và SciPy, Chrome, FFmpeg và ffprobe. Các lệnh không mở cổng HTTP. Chrome headless luôn tắt tiếng.
+You need the analysis files Student10.wav, cues.json and reference.mp4 in work/vfx-ref/hiyuki/student10, the [Foley CC0](../../LICENSES/foley.md) sound bank, Python with NumPy and SciPy, Chrome, FFmpeg and ffprobe. The commands open no HTTP port. Headless Chrome is always muted.
 
 ~~~powershell
 $s = 'pipelines/hiyuki-loi-giang'
@@ -30,6 +30,6 @@ node "$s/render.mjs" clean 1280 movie
 python "$s/review.py"
 ~~~
 
-Tệp ra nằm ở work/vfx-ref/hiyuki/loi-giang. film.mp4 dùng máy quay gần theo động tác. wide.mp4 giữ góc xa giống phim mẫu và chỉnh độ tỏa ánh sáng, kích thước vòng điện cho khung rộng. compare.mp4 đặt nguồn bên trái, góc rộng bên phải. clean.mp4 dùng máy quay của film, bỏ hiệu ứng, giữ âm thanh. half.mp4 phát chậm cả hình và tiếng ở 30 Hz nên cao độ giảm một quãng tám. Âm gốc im lặng. Bản phối dùng thiết kế âm thanh của bản phân tích và lớp thu thật, không có thoại.
+Output files go to work/vfx-ref/hiyuki/loi-giang. film.mp4 uses a close camera that follows the motion. wide.mp4 keeps a far angle like the reference film and adjusts the light bloom and the size of the electric ring for the wide frame. compare.mp4 puts the source on the left and the wide angle on the right. clean.mp4 uses the film camera, drops the effects and keeps the sound. half.mp4 plays both picture and sound slowed to 30 Hz, so the pitch drops one octave. The original audio is silent. The mix uses the analysis's sound design and recorded layers, with no voice.
 
-Để kiểm tra, xem các khung 91, 162, 205, 231, 238, 245. Rủi ro chính là chớp lớn che người trong vài hình và khói giao mặt sân. Lệnh test kiểm tra khi tua ngược. review.py kiểm tra khóa chân, khoảng cách kiếm, sai số tay cầm, số khung, thời lượng, giải mã, hình lặp và đỉnh trắng. Thời gian xuất phim không đại diện cho tốc độ trong trận đấu.
+To check it, look at frames 91, 162, 205, 231, 238, 245. The main risks are the big flash hiding the character in a few frames and smoke cutting into the arena floor. The test command checks scrubbing backward. review.py checks foot locks, sword distance, grip error, frame count, duration, decoding, repeated frames and white peaks. Film export time does not represent speed in a fight.

@@ -1,65 +1,65 @@
-# Hiyuki · Kiếm chiến đấu
+# Hiyuki · Combat sword
 
-## Trong Studio
+## In the Studio
 
-Chọn **HIYUKI → Hoạt ảnh** rồi nhập **Tuyết Mai** vào ô **Tìm clip** để xem Iai, R1, Combat và Twin. Trong nhóm **Tuyết Mai · Combat · Phối hợp**, chọn **Bài diễn liên hoàn**. Có thể mở thẳng [bài diễn trong Studio](http://localhost:5173/?ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1) khi máy chủ chạy ở cổng mặc định.
+Choose **HIYUKI → Hoạt ảnh** (animation), then type **Tuyết Mai** into the **Tìm clip** (find clip) box to see Iai, R1, Combat and Twin. In the **Tuyết Mai · Combat · Phối hợp** (combos) group, choose **Bài diễn liên hoàn** (linked routine). You can also open the [routine in the Studio](http://localhost:5173/?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1) directly when the server runs on the default port.
 
-Combat có 16 động tác riêng, tám bài phối hợp và mục **Tự nối đòn**. Phím cách, phím mũi tên, tốc độ, lặp và **Tại chỗ** dùng thanh thời gian của Studio. Tắt **Tại chỗ** để xem quãng tiến thật. Mỗi đòn giữ nhún hông và độ cao bật nhảy khi loại quãng tiến. Bảng bên trái có bốn chế độ bia, tám góc máy, vệt kiếm và điểm khớp.
+Combat has 16 single moves, eight combos and the **Tự nối đòn** (auto chain) item. The space bar, the arrow keys, speed, loop and **Tại chỗ** (in place) use the Studio's timeline. Turn **Tại chỗ** off to see the real forward travel. Each move keeps its hip bounce and jump height when forward travel is removed. The left panel has four target modes, eight camera angles, sword trails and joint points.
 
-- Chọn **Tự nối đòn**, giảm tốc còn ¼ và bắt đầu bằng A1. Số bên cạnh nút nối là khoảng khung cục bộ cho phép bấm. Tua ngược về đòn trước để rẽ nhánh, bấm **Về thế thủ** để bắt đầu lại. Một lượt luyện dài giữ tối đa 32 đoạn, sau đó giữ 16 đoạn cuối để giới hạn bộ nhớ.
-- Mốc cam trên thanh thời gian là nhịp dự kiến khi tắt bia và thời điểm xác nhận khi bật bia. Bia ngoài tầm bỏ mốc chạm và loại C1 sau D1. Đổi chế độ bia bắt đầu lại bài. Camera riêng áp dụng ở góc toàn thân. Chọn bài cũ hoặc đổi nhân vật sẽ gỡ bia, vệt và phông riêng.
-- Bộ mới dùng lại mô hình, vật liệu, socket và bộ phát animation của Studio. Gói nén trong `projects/studio-demo/content/characters/hiyuki-combat/` chỉ chứa kênh chuyển động, điểm trên lưỡi và độ tiến. Dữ liệu tải khi chọn Hiyuki lần đầu.
+- Choose **Tự nối đòn**, slow down to ¼ and start with A1. The number next to a chain button is the local frame window in which it can be pressed. Scrub back to an earlier move to branch, and press **Về thế thủ** (back to guard) to start again. A long practice run keeps at most 32 segments, then keeps the last 16 segments to limit memory.
+- The orange marks on the timeline are the expected beats when the target is off and the confirmed moments when the target is on. An out-of-range target drops the contact marks and removes C1 after D1. Changing the target mode restarts the routine. The custom camera applies at the full-body angle. Choosing an old routine or switching character removes the target, trails and custom backdrop.
+- The new set reuses the Studio's model, materials, sockets and animation player. The compressed package in `projects/studio-demo/content/characters/hiyuki-combat/` contains only the motion channels, the points on the blade and the forward travel. The data loads the first time Hiyuki is chosen.
 
-### Tuyết Mai · bản Studio
+### Tuyết Mai · Studio version
 
-- Bật **Giảm chớp** trong bảng âm thanh để hạ ánh sáng của vệt, hạt và các lớp lóe của Combat, Iai, Twin và R1. Phông, trang phục và điều khiển âm lượng giữ nguyên.
-- Combat luân phiên ba cách phát theo từng động tác. Hướng gió theo mũi kiếm chiếu lên trục ngang máy quay. Khi có thoại, phần ngân giảm 2,5 dB sau 16 ms đầu. Hủy đòn hoặc tua sẽ dừng các tiếng đang phát của lượt đó.
-- Ở sáu khung trộn, hai chân giữ điểm tì và tay phụ bám theo hệ tọa độ cổ tay chính. Nhánh né sớm của A3 dùng lại đường khép ngón đã dựng. C1 mở tay trong khoảng f4–5. Hồng Tinh và Thủy Trảm đưa tay phụ vòng qua lưỡi trước khi chia chương.
+- Turn on **Giảm chớp** (reduce flashes) in the sound panel to lower the light of the trails, particles and flash layers of Combat, Iai, Twin and R1. The backdrop, costume and volume controls stay unchanged.
+- Combat rotates between three playback variants per move. The wind direction follows the sword tip projected onto the camera's horizontal axis. When there is a voice line, the ringing tail drops 2.5 dB after the first 16 ms. Cancelling a move or scrubbing stops the sounds playing for that pass.
+- In the six blend frames, both feet keep their contact points and the off hand follows the main wrist's coordinate frame. A3's early dodge branch reuses the authored finger-closing path. C1 opens the hand around f4–5. Hồng Tinh and Thủy Trảm bring the off hand around the blade before splitting into chapters.
 
-- Studio chỉnh góc ngón trên các kênh kiếm lúc nạp clip và nội suy trọng số vùng cổ trên bản GLB trong bộ nhớ. Khi xuất lại model, kiểm tên mesh, số đỉnh và tỉ lệ trong `projects/studio-demo/content/characters/hiyuki-katana/fit.ts`. Các bản HTML và GLB độc lập đã xuất trước đây giữ nguyên.
-- Âm thanh đi qua bộ trộn Studio. Không bia hoặc ngoài tầm vẫn có gió kiếm. Bia trong tầm có tiếng cắt, tiếng đỡ và tiếng gạt theo kết quả tiếp xúc. Các mẫu katana thử riêng của Iai dùng được trên localhost khi có sẵn gói cục bộ. Khi thiếu gói này, Studio dùng Foley CC0 và âm tổng hợp.
-- Giọng mới do **VOICEVOX:九州そら** (16) tổng hợp trên máy, WAV mono 24 kHz. Combat dùng はっ！ (A1), そこっ！ (gạt), 遅い！ (C1 riêng), 断つ！ (H1) và 逃がさない！ (J1). R1 dùng 轟け！ (Lôi Giáng), これで、終わり！ (Ảnh Liệt) và 咲け！ (Hỏa Luân). Các tệp nằm trong `projects/studio-demo/content/characters/hiyuki-combat/`. Khi xuất video có giọng, ghi công **VOICEVOX:九州そら**.
-- Để kiểm tra quỹ đạo so với bản dựng gốc, đặt `CHECK_TRACE=1` cho `tests/hiyuki-combat.mjs` khi có `work/hiyuki-combat/trace.json`. Đặt `SHOTS` thành đường dẫn thư mục ảnh để đo ở 720p, thêm `HYK_HD=1` để đo ở 1080p.
+- The Studio adjusts finger angles on the sword channels when a clip loads, and interpolates the neck-region weights on the in-memory GLB. When re-exporting the model, check the mesh names, vertex counts and scale in `projects/studio-demo/content/characters/hiyuki-katana/fit.ts`. The standalone HTML and GLB versions exported earlier stay unchanged.
+- Sound goes through the Studio mixer. With no target or an out-of-range target there is still sword wind. An in-range target gets cut, block and parry sounds according to the contact result. Iai's separate trial katana samples work on localhost when the local package is present. Without that package, the Studio uses Foley CC0 and synthesized sound.
+- The new voice is synthesized on this machine by **VOICEVOX:九州そら** (16), mono 24 kHz WAV. Combat uses はっ！ (A1), そこっ！ (parry), 遅い！ (C1 only), 断つ！ (H1) and 逃がさない！ (J1). R1 uses 轟け！ (Lôi Giáng), これで、終わり！ (Ảnh Liệt) and 咲け！ (Hỏa Luân). The files are in `projects/studio-demo/content/characters/hiyuki-combat/`. When exporting video with the voice, credit **VOICEVOX:九州そら**.
+- To check the trajectories against the original build, set `CHECK_TRACE=1` for `tests/hiyuki-combat.mjs` when `work/hiyuki-combat/trace.json` exists. Set `SHOTS` to an image folder path to measure at 720p, and add `HYK_HD=1` to measure at 1080p.
 
-### Tự kiểm trong Studio
+### Self-checks in the Studio
 
-Chạy `node tests/hiyuki-contacts.mjs` với Node 24 từ thư mục gốc. Bài này dùng GLB trong `public/assets/hiyuki` và dữ liệu chuyển động của Studio, kiểm 16 đòn và 95 trường hợp nối ở bước ¼ khung. Phép đo so các điểm ngón với thế thủ chuẩn, cổ tay trái khi đang nắm, chân trụ, cạnh cổ và mũi kiếm. Để kiểm đường kiếm trên trình duyệt, dùng khóa chung như sau.
+Run `node tests/hiyuki-contacts.mjs` with Node 24 from the root folder. This test uses the GLB in `public/assets/hiyuki` and the Studio's motion data, and checks 16 moves and 95 chain cases at ¼-frame steps. It compares the finger points with the standard guard, the left wrist while gripping, the standing foot, the neck edge and the sword tip. To check the sword path in the browser, use the shared lock like this.
 
 ```powershell
 $env:LOCK_NAME = 'hiyuki-combat'
 & 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node tests/hiyuki-combat.mjs
 ```
 
-Để xuất bản xem riêng sau khi đã có `work/hiyuki-combat/Hiyuki.glb` và `trace.json` từ bước dựng gốc, chạy `node pipelines/hiyuki-combat/portable.mjs`. Kết quả nằm trong `work/hiyuki-tuyet-mai/`. GLB có đủ 16 clip và 26 kênh biểu cảm. HTML tự chứa mô hình, bộ phối hợp và VFX, không phát âm thanh. Dùng Studio để kiểm thoại và tiếng kiếm. Giữ nguyên đầu vào của `studio.mjs` để tránh áp hai lần hiệu chỉnh.
+To export the separate preview once you have `work/hiyuki-combat/Hiyuki.glb` and `trace.json` from the original build step, run `node pipelines/hiyuki-combat/portable.mjs`. The result is in `work/hiyuki-tuyet-mai/`. The GLB has all 16 clips and 26 expression channels. The HTML contains the model, the combo player and the VFX, and plays no sound. Use the Studio to check the voice and sword sounds. Keep the inputs of `studio.mjs` unchanged to avoid applying the corrections twice.
 
-- Dùng Chrome headless tắt tiếng ở 1600×900 và 1280×720. Đối chiếu mũi kiếm trên rig Studio với dữ liệu nguồn trong từng khung phát của 16 clip, tắt **Tại chỗ**. Sai số lớn nhất dưới 0,001 mm. Kiểm tua hai chiều tám bài, so A1 f23 riêng và trong chuỗi, thử đệm lệnh bằng cả phát liên tục và bước từng khung, tua về nhánh cũ, gạt hụt, đỡ, lặp và đổi nhân vật.
-- Đã đổi nền riêng của bài kiếm vì nền sáng làm mờ nét ở A1 f17. Tách nhãn trên thanh thời gian, giữ các mốc chạm. Kiểm tra chuyển về idle, Iai, bài kiếm cũ và đi bộ. Cả năm bộ kiếm cũ qua bài kiểm tra lại. Có một lượt trước đó bị lệch âm ở tốc độ ½, khoảng 241 ms. Lượt chạy lại lệch tối đa khoảng 12 ms.
-- Thử tua Tam liên ở 1280×720 với bia trong tầm. Đo khoảng cách giữa các lần gọi requestAnimationFrame sau 30 khung làm nóng. Từng ghi một khung 775 ms khi bật VFX. Bốn lượt kiểm tra lại, mỗi lượt 120 khung, tắt/bật/bật/tắt VFX, có trung vị 8,3 ms, p95 từ 8,4 đến 8,5 ms và tối đa 16,7 ms. Chưa xác định nguyên nhân khung chậm ở lượt trước. Đây là phép đo trình duyệt trên máy thử.
+- Uses muted headless Chrome at 1600×900 and 1280×720. Compares the sword tip on the Studio rig with the source data in every played frame of the 16 clips, with **Tại chỗ** off. The largest error is under 0.001 mm. Checks two-way scrubbing of the eight routines, compares A1 f23 alone and in a chain, tests input buffering with both continuous playback and single-frame stepping, scrubbing back to an old branch, a missed parry, a block, looping and switching character.
+- The sword routine's own backdrop was changed because the bright backdrop washed out the lines at A1 f17. The labels on the timeline were split apart, and the contact marks kept. Checked the switch back to idle, Iai, the old sword routine and walking. All five old sword sets pass the re-check. One earlier run had the sound out of sync at ½ speed, by about 241 ms. The re-run was off by at most about 12 ms.
+- Tried scrubbing **Tam liên** (triple combo) at 1280×720 with an in-range target. Measured the interval between requestAnimationFrame calls after 30 warm-up frames. One 775 ms frame was once recorded with VFX on. Four re-check runs of 120 frames each, with VFX off/on/on/off, had a median of 8.3 ms, a p95 of 8.4 to 8.5 ms and a maximum of 16.7 ms. The cause of the slow frame in the earlier run is not yet known. This is a browser measurement on the test machine.
 
-## Bản độc lập
+## Standalone version
 
-Mở **Hiyuki.html** bằng Chrome hoặc Edge có WebGL 2, nhấn **Phát** hoặc phím cách. Bản xem đã nhúng mô hình và dữ liệu. Có thể mở ngoại tuyến. Dùng ← và → để dừng và đi từng khung. Thanh thời gian ghi F theo bài, góc trên trái ghi f theo đòn. Vạch vàng đánh dấu nhịp đòn dự kiến, vạch xanh xám là điểm chuyển clip.
+Open **Hiyuki.html** in Chrome or Edge with WebGL 2 and press **Phát** (play) or the space bar. The viewer has the model and data embedded. It can be opened offline. Use ← and → to pause and step one frame. The timeline shows F per routine, and the top-left corner shows f per move. Yellow lines mark the expected move beats; blue-gray lines are clip transition points.
 
-## Xem nhanh
+## Quick look
 
-| Tệp | Nội dung |
+| File | Contents |
 | --- | --- |
-| film.mp4 | Toàn bài 12,33 giây, 1080p60. Tuốt kiếm, thủ, tam liên, né, gạt và phản, truy kích, nhánh nặng, song kích rồi tra kiếm. |
-| bia.mp4 | Tam liên trúng, nhánh nặng bị đỡ, gạt hụt, gạt thành công rồi phản, rút tầm truy kích và song kích. |
-| side.mp4 và side-half.mp4 | Cùng 740 hình từ góc ngang, không vệt kiếm. Tốc độ 1× và 0,5×. |
-| Hiyuki.glb | Bản sao có nhân vật, kiếm, vỏ và 16 clip HYK_ ở 60 Hz. Vệt kiếm và bia thuộc bản xem. |
-| moves.json và trace.json | Thời lượng, dịch chuyển, cửa nối và mẫu từng khung của hông, chân, gối trái, gốc, giữa, mũi kiếm. Đơn vị mét, tiến theo +Z. |
-| audit.json và runtime.json | Phép đo trên GLB nạp lại, thử bia, tua, thời gian dựng khung và số lệnh vẽ. |
+| film.mp4 | The whole routine, 12.33 seconds, 1080p60. Draw, guard, triple combo, dodge, parry and counter, pursuit, heavy branch, twin strike, then sheathe. |
+| bia.mp4 | Triple combo hits, heavy branch blocked, missed parry, successful parry then counter, pulled-back pursuit and twin strike. |
+| side.mp4 and side-half.mp4 | The same 740 frames from a side angle, without sword trails. Speed 1× and 0.5×. |
+| Hiyuki.glb | A copy with the character, sword, scabbard and 16 HYK_ clips at 60 Hz. Sword trails and the target belong to the viewer. |
+| moves.json and trace.json | Duration, displacement, chain windows and per-frame samples of the hips, feet, left knee, and the sword's root, middle and tip. Units in meters, forward along +Z. |
+| audit.json and runtime.json | Measurements on the reloaded GLB, target tests, scrubbing, frame render time and draw call count. |
 
-## Ba cách thử
+## Three ways to try it
 
-1. Chọn **Tam liên** và **Bia · Trong tầm**. Xem F16, F37 và F72. Đổi sang **Nhánh nặng** để so thế kết thấp A3 với H1 giữ kiếm cao rồi bổ. Tắt **Vệt kiếm** để nhìn thân và chân. **Điểm khớp** tô chân xanh lá, cổ tay cam và ba điểm trên kiếm xanh lam. Kiếm chuyển màu hồng trong ±2 khung quanh nhịp chạm hoặc nhịp dự kiến khi hụt.
-2. Chọn **Gạt và phản**. Bia trong tầm cho gạt ở f11 và nối C1 tại f17. Bia ngoài tầm chỉ chạy D1. Đổi bia sẽ đặt lại bài. Từng đòn vẫn có thể chọn riêng để soi tư thế.
-3. Bật **Tự nối đòn** ở 0,25×. Chọn A1 từ G, bấm A2 trong f18–27, rồi chọn A3 hoặc H1 trong f17–26 của A2. Có thể dừng và bấm từng khung. Lệnh sớm được giữ tối đa 6 khung, lệnh muộn được nhận thêm 3 khung. Khi hai lệnh chồng nhau, né ưu tiên. Tua ngược về đòn trước sẽ xóa nhánh sau để chọn lại.
+1. Choose **Tam liên** and **Bia · Trong tầm** (target · in range). Look at F16, F37 and F72. Switch to **Nhánh nặng** (heavy branch) to compare A3's low finish with H1, which holds the sword high and then cuts down. Turn off **Vệt kiếm** (sword trail) to see the body and legs. **Điểm khớp** (joint points) colors the feet green, the wrists orange and three points on the sword blue. The sword turns pink within ±2 frames of the contact beat, or of the expected beat on a miss.
+2. Choose **Gạt và phản** (parry and counter). An in-range target gets a parry at f11 and chains into C1 at f17. An out-of-range target runs only D1. Changing the target resets the routine. Each move can still be chosen on its own to inspect the pose.
+3. Turn on **Tự nối đòn** at 0.25×. Choose A1 from G, press A2 within f18–27, then choose A3 or H1 within f17–26 of A2. You can pause and press frame by frame. An early input is held for at most 6 frames, and a late input is accepted for 3 more frames. When two inputs overlap, the dodge takes priority. Scrubbing back to an earlier move clears the later branch so you can choose again.
 
-## Dựng lại từ gốc kho mã
+## Rebuilding from the repo root
 
-Dùng các phụ thuộc Node của dự án, Chrome, FFmpeg và ba file HIYUKI.glb, katana.glb, saya.glb trong `public/assets/hiyuki/`. Công cụ chỉ ghi vào `work/hiyuki-combat/`. Chạy lần lượt.
+Use the project's Node dependencies, Chrome, FFmpeg and the three files HIYUKI.glb, katana.glb, saya.glb in `public/assets/hiyuki/`. The tools write only to `work/hiyuki-combat/`. Run in order.
 
 ```powershell
 node pipelines/hiyuki-combat/bake.mjs
@@ -74,18 +74,18 @@ node pipelines/hiyuki-combat/render.mjs drill bia 1280
 ffmpeg -loglevel error -y -i work/hiyuki-combat/side.mp4 -an -vf "setpts=2*PTS" -r 30 -c:v libx264 -preset veryfast -crf 16 -threads 4 -movflags +faststart work/hiyuki-combat/side-half.mp4
 ```
 
-## Kết quả tự duyệt và phạm vi
+## Self-review results and scope
 
-- **Đạt cho bản xem độc lập.** Tạo tư thế theo bốn video, giải IK trên rig hiện có, giữ xương và socket. Chọn J1 nối ở f52, lớp chuyển 6 khung, đuôi kiếm 4 khung. Kiếm giữ cha cố định ở tay phải, bù biến đổi cục bộ khi nằm trong vỏ. Giữ chuyển động tiến thật và cộng độ dời một lần. Khi dùng từng clip độc lập cần áp dụng logic ghép trong viewer.mjs để có cùng chuyển tiếp.
-- **Kiểm hình học.** Nạp lại 16 clip bằng Three.js. Sai số tái tạo gốc và mũi so với bản dựng dưới 0,01 mm. Độ trượt đo tại xương bàn chân trong khoảng khóa của từng clip dưới 2 mm. Kiểm sàn trên các đỉnh biến dạng gần chân và mở rộng khi hạ người. Khoảng cách đầu dùng điểm đại diện. Các số đo này không bao phủ mọi tiếp xúc trên da, ngón tay hay mọi khung pha trộn.
-- **Chỗ cần chú ý.** Đã sửa cổ tay trái lật ở C1 và lỗi tua H1. S1 xoay trọn vòng, có khung đầu mút tóc hoặc áo dịch tới 0,31 m trong hệ thế giới. Cờ cảnh báo 50 mm tính cả chuyển động thân. Tóc và áo dùng xương có độ trễ, chưa có mô phỏng va chạm vải. Kiểm thêm ở tốc độ 0,25× khi đổi trang phục hoặc rig.
-- **Bia tập.** Đường kiếm có hai đoạn, lấy mẫu mỗi ¼ khung quanh nhịp đòn. Chọn một lần chạm gần nhất. Bia đứng tại một vị trí trong mỗi chuỗi, đặt lại giữa các bài. Gạt dùng kiếm giả lập theo nhịp và khoảng cách. Đây là phép thử hình ảnh, chưa có AI, sát thương hay phán quyết va chạm với đối thủ thật.
-- **Kiểm phát.** 30 trường hợp bia đơn, 12 mốc trong bài liên hoàn, 22 ảnh RGBA tua hai chiều và kiểm bấm A1 → A2. Kiểm logic đếm mốc ở 30/60/120 Hz. Đo p95 qua 84 khung ở 1280×720 bằng Chrome headless có đọc lại điểm ảnh. Số liệu chỉ đại diện cảnh thử trên máy ghi trong runtime.json.
-- Tất cả video im lặng. Bản độc lập vẫn chạy riêng sau khi tích hợp Studio.
+- **Passes for the standalone preview.** Poses created from four videos, IK solved on the existing rig, bones and sockets kept. J1 chosen to chain at f52, with a 6-frame transition layer and a 4-frame sword tail. The sword keeps a fixed parent in the right hand, with the local transform compensated while it is in the scabbard. The real forward motion is kept and the displacement is added once. When using each clip on its own, apply the joining logic in viewer.mjs to get the same transitions.
+- **Geometry checks.** The 16 clips were reloaded with Three.js. The reconstruction error of the root and the tip against the build is under 0.01 mm. Slip measured at the foot bone within each clip's lock window is under 2 mm. The floor is checked on the deformed vertices near the feet and widened when the body drops low. Head distance uses representative points. These measurements do not cover every skin contact, the fingers or every blend frame.
+- **Things to watch.** Fixed the left wrist flip in C1 and the H1 scrubbing bug. S1 spins a full turn, and in some frames the tips of the hair or clothing move up to 0.31 m in world space. The 50 mm warning flag includes the body's motion. Hair and clothing use lagging bones; there is no cloth collision simulation yet. Check again at 0.25× speed when changing costume or rig.
+- **Training target.** The sword path has two segments, sampled every ¼ frame around the move beat. The nearest single contact is chosen. The target stands in one position for each chain and is reset between routines. The parry uses a simulated sword driven by timing and distance. This is a visual test, with no AI, damage or hit resolution against a real opponent yet.
+- **Playback checks.** 30 single-target cases, 12 marks in the linked routine, 22 RGBA images from two-way scrubbing and a check of pressing A1 → A2. The mark-counting logic is checked at 30/60/120 Hz. p95 measured over 84 frames at 1280×720 in headless Chrome with pixel readback. The numbers only represent the test scene on the machine recorded in runtime.json.
+- All videos are silent. The standalone version still runs on its own after the Studio integration.
 
-## Cập nhật dữ liệu Studio
+## Updating the Studio data
 
-Sau khi dựng và kiểm lại GLB, chạy các lệnh dưới đây từ gốc kho mã. Bước xuất ghi đè **motion.bin.gz** đã quản lý trong git. Không chép GLB sang public. Bài kiểm tra mặc định chỉ dùng dữ liệu đã tích hợp. Bật CHECK_TRACE khi có trace.json vừa dựng để đối chiếu mũi kiếm ở từng khung phát với bản độc lập.
+After building and re-checking the GLB, run the commands below from the repo root. The export step overwrites **motion.bin.gz**, which is tracked in git. Do not copy the GLB to public. The default test uses only the integrated data. Turn on CHECK_TRACE when you have a freshly built trace.json, to compare the sword tip in every played frame with the standalone version.
 
 ```powershell
 node pipelines/hiyuki-combat/studio.mjs

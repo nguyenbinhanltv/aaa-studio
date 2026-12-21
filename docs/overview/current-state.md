@@ -1,49 +1,60 @@
-# Trạng thái AAA Studio
+# AAA Studio status
 
-Người dùng làm việc bằng tiếng Việt, gọi Qingxiao là Xiao. Xem [lộ trình](../roadmap.md), [quy tắc](../../AGENTS.md) và [kiểm thử](../development/testing.md). Tình trạng từng lô phải được xác nhận trên đúng nhánh trước khi sửa.
+The user works in Vietnamese and calls Qingxiao "Xiao". This page records what is true now: standing decisions, what has shipped, open debt and how to test. Upcoming work is in the [roadmap](../roadmap.md); rules for agents are in [AGENTS.md](../../AGENTS.md). History is in Git.
 
-## Phiên local hiện tại
+## On main
 
-**F3 và P6 (2026-12-21).** Lô 22 (F1, F2) gộp tại 87fb0bb. Cấu trúc apps, packages, projects đã gộp với lô 22 trên nhánh studio-v2-f3-int, được user duyệt, chưa vào main. Kết quả ở [nghiệm thu F3](../operations/verification.md). Cùng nhánh: dữ liệu trình duyệt của dự án theo mã dự án qua `apps/studio/project/storage.ts`, dữ liệu cũ chép về studio-demo một lần; tám bài kiểm bắt buộc của P6 có bài kiểm tương ứng (bảng trong [nghiệm thu](../operations/verification.md)); vòng audit-rooms đóng mục rà soát 11 và 18: mọi phòng VFX vẽ sân chung qua `look`, 98 ảnh thẻ chụp lại trên sân chung, phòng tham khảo hiện lại phần dưới mặt đất của hiệu ứng ([rà soát](../research/studio-audit.md) mục 2c). Mục 4 đo lại: trang dự án `/` sẵn sàng ở 0,1–0,2 s, không tải game; `?project=studio-demo` 3,5–11,0 s. Nợ còn mở: Studio Demo không `item` vẫn tải trận đấu và Suhsin (mục 4); preset VFX lưu ngay sau khi Studio sẵn sàng có thể bị `resumeProject` ghi đè.
+- **Studio v3 is complete** (PR #3 on GitHub, merged 2026-12-21). The Studio is the default page; there is no standalone game any more.
+- **Opens empty, ships only studio-demo.** `/` and `/studio` open the project page. Choose **Studio Demo → Mở dự án** (open project) to reach the content; a link with `?project=studio-demo` opens it directly. The bundled demo is edited and saved straight into SQLite on the machine. Each project's browser data is kept apart by project id. See the [plan for the empty Studio](../planning/studio-demo.md) and the [demo content](../../projects/studio-demo/README.md).
+- **Folder layout:** `apps/` (studio, api, mcp, worker), `packages/` (core, renderer, animation, audio, vfx, runtime), `projects/studio-demo/`, `integrations/tutien3d/`, `pipelines/`, `tools/`, `tests/`. See the [architecture](../architecture/overview.md).
+- **Interface:** seven workspaces (Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập) on one shared stage with a light and a dark mode (Sáng, Tối). Every action is a command, reachable from the Ctrl+K command palette. All the main tasks can be done with the keyboard alone. Axe reports 0 serious violations. See the [Studio guide](../studio/guide.md).
+- **Phòng tập** (practice room) loads the fight only when needed. The fight HUD shows only in Phòng tập or with `?qa`.
+- **Local:** SQLite, an API on the machine, a read-only MCP, a worker that checks files. Two test packages passed backup, restore and rollback. See [local operations](../operations/local.md).
+- **Interface skill:** every change to the Studio interface follows [`$studio-ui`](../../.agents/skills/studio-ui/SKILL.md).
 
-Đã đối chiếu lô 15–20 trên main. Lô 20 gộp tại 5f83a83 và được ghi nhận tại 89f3b54. Studio nạp mã trận đấu theo nhu cầu trên trang nhẹ. HUD chỉ vào trang trong Phòng tập hoặc chế độ QA. Xưởng Charakuru nằm trên thanh workspace. Thư viện VFX tách khỏi Kỹ năng VFX. Phòng tập có bộ chọn đối thủ, điều khiển trận và sân thử riêng. Hai địa chỉ mặc định chỉ hiện danh sách dự án. Studio Demo mở bằng lựa chọn chủ động và lưu vào SQLite trên máy. Xem [hướng dẫn](../studio/guide.md), [nội dung](../../projects/studio-demo/README.md) và [cách kiểm](../operations/verification.md). Các dòng mô tả trang mở thẳng vào game dưới đây là mốc trước khi tách dự án.
+## The user's standing decisions
 
-## 1. Quyết định của user còn hiệu lực
-
-| Việc | Quyết định |
+| Topic | Decision |
 |---|---|
-| `dist/` | Chỉ build khi user bảo. Lần gần nhất: 2026-12-17, từ commit `432fd30`. |
-| `public/` | Ghi hoặc xóa file phải được duyệt. |
-| Trailer | Bỏ hẳn theo lời user (2026-12-18): chế độ quay trailer, script render, tài liệu và thư mục xuất đã xóa. Bản cũ trong git, trước commit `d21af28`. |
-| Dịch vụ trả phí | Không chạy Tripo, Dreamina, fal.ai khi chưa được duyệt từng lần. Tripo hết hạn 2026-12-15, user mua lại gói 2026-12-20; vẫn hỏi trước mỗi lần chạy. |
-| Tiếng game khi test | Phải tắt. Quy tắc trong `AGENTS.md`. |
-| Âm thanh | Cho phép phối file SFX chất lượng cao với code. Đã dùng 53 mẫu Foley CC0 làm kho nguồn, giữ âm tổng hợp dự phòng. Không tải file voice. |
-| Hiệu năng | Giữ 60–120 FPS. |
-| VFX | Đạt chất lượng như video tham khảo, nhưng không sao chép nhân vật, chiêu hay lời thoại của game khác. Không tải dữ liệu wiki. |
-| Cận mặt trong cutscene | Không dùng clip video có mặt nhân vật (2026-12-15). |
-| NPR | Lớp NPR đã gỡ theo lời user (2026-12-14). |
-| Animation Xiao | "Dài và nặng như Rin". Không đổi thời điểm trúng đòn, điểm hủy đòn, sức mạnh. Không thêm xương xoắn cẳng tay nếu chưa gửi ảnh chứng minh là cần. |
-| Vũ khí Xiao | Phương án kiếm A: kiếm bay theo animation, ẩn kiếm ảo khi đứng yên, bỏ bao kiếm. Bao kiếm đã gỡ khỏi file kiếm, game và Studio (2026-12-18, commit `013fa23`). |
-| Kaede | Xóa khỏi dự án theo lời user (2026-12-17). Lưỡi hái giữ lại hôm đó cũng đã xóa theo lời user (2026-12-18): file game và shader còn trong git ở commit `ed0f902`, bản cũ của Kaede ở commit `ba79aac`. Nguồn của lưỡi hái ngoài git (các thư mục scythe07, scythe07b, scythe-split trong work và kaede-redux trong assets/raw) đã xóa hẳn theo lời user (2026-12-18), không khôi phục được; danh sách file đã xóa ở `work/cleanup/lists/scythe-sources-2026-12-18.txt`. |
-| Patch cũ | Thư mục patch cũ (`wire-*.py`) đã bỏ khỏi cây theo lời user (2026-12-18); còn ở tag `patches-frozen`. |
-| Charakuru | User (2026-12-19): đã được cấp phép, bảo build local. Studio gắn API kit lên Vite và mở xưởng VRM native (`apps/studio/vrm/`); kit vẫn ở `D:\METAGRIT\charakuru`, dữ liệu `%APPDATA%\Charakuru`. Không đưa engine vào bản build công khai. |
+| Changes to main | Only through a GitHub PR that the user merges (user, 2026-12-21; replaces the old "merge when the gate is green"). Each piece of work goes on its own branch and worktree, passes the gate, then the branch is pushed and a PR opened. Agents never merge into or push `main` themselves. |
+| Build | Never build into `dist/` unless the user says so. Build trials into `work/<name>`. |
+| `public/` | Writing or deleting files there needs approval each time. |
+| Large models | Models of 5 MB or more stay out of Git and are rebuilt from their pipeline. See [assets](../production/assets.md). |
+| Paid services | Ask before each run of Tripo, Dreamina or fal.ai. The Tripo plan was bought again on 2026-12-20. |
+| Game sound while testing | Always muted. The rule is in `AGENTS.md`. |
+| Audio | High-quality SFX files may be mixed with sound synthesized in code. The source library is 53 CC0 Foley samples; synthesized sound stays as the fallback. Do not download voice files. |
+| Performance | Keep 60–120 FPS. |
+| VFX | Reach the quality of the reference videos without copying another game's characters, moves or lines. Do not download wiki data. |
+| Cutscenes | Do not use video clips showing a character's face for close-ups. |
+| Xiao's animation | Long and heavy. Do not change hit timing, cancel points or power. Do not add forearm twist bones without images proving they are needed. |
+| Xiao's weapon | The sword flies with the animation, the phantom swords hide when idle, no scabbard. |
+| Charakuru | The kit's author gave the user full rights on 2026-12-10 to customize the kit and bring it into the Studio, and allows releasing it with the Studio. The kit lives at `D:\METAGRIT\charakuru`, its data in `%APPDATA%\Charakuru`. The workshop becomes the Studio's own Xưởng nhân vật (character workshop): the kit's workflow 1:1 with a new Studio interface, see the plan in `docs/planning/charakuru.md` on branch `charakuru-plan`. Record provenance in `LICENSES/` when kit files move into the repo. Never delete or overwrite project `c_i34pcif2` (the HIYUKI copy being rigged) without asking the user. |
+| Removed for good | Rin and four cutscenes, Kaede and the scythe, the trailer, the NPR layer, the standalone game, the story, background music, Suhsin's second phase. Do not rebuild them unless the user says so. Restore points: tags `game-final`, `rin-before-removal`, `vfx-library-frozen`, `patches-frozen`. |
+| Kept folders | The `rin*` folders in `work/` that pipelines can still read are kept by the user's "Giữ lại" (keep) decision (list in [assets](../production/assets.md)). Do not delete them in a cleanup. |
+| Documentation | One current page per topic, written in English (user, 2026-12-21). Chat with the user and the Studio's interface text stay Vietnamese, so docs quote UI labels as they appear on screen. No numbered pages or copies. |
 
+## Open debt
 
-## Quyết định đang áp dụng
+- Opening Studio Demo without `item` still loads the fight and Suhsin (3.5–11.0 s, 46.3 MB). The project page `/` is ready in 0.1–0.2 s and does not load the game.
+- A VFX preset saved right after the Studio is ready can be overwritten by `resumeProject` (`apps/studio/studio.ts`).
+- Waiting for the user to listen to the audio again and watch Xiao's motion after the left-hand fix (note `n20261215-123219-wy3`).
+- Waiting for the user to choose on the two listening pages `work/sfx-pilot/index.html` and `work/sfx-pilot/library.html`. The katana part is chosen. See the [audio plan](../planning/audio.md).
+- The 153-row parity table between the Charakuru workshop and the kit has not been redone since commit `dd64ba5`.
+- The **Xóa** (clear) button of the Hiệu năng (performance) panel cannot be undone yet.
+- The VFX test rooms do not apply the main scene's color grading yet, so their framing does not match the main stage.
+- The sweep does not reach yet: 52 commands of the palette, actions inside tabs (drags, sliders, buttons with parameters), direct control in Phòng tập, file pickers, downloads, the clipboard and the inside of the Charakuru workshop. See the [audit](../research/studio-audit.md).
+- The import direction in the [architecture](../architecture/overview.md) is not checked automatically (`layout.mjs` only checks that imports exist). Backward imports exist: `packages` → demo content (14), demo content → `apps/studio/ui` (10), `apps/studio` → `.agents`, `tools`, `vendor` (7), `tools` → `tests/lib` (10); inside `packages`, `core` and `renderer`, `vfx` import each other.
+- `activeProject()` is still fixed to `studio-demo`. Notes with images still write files through Vite, not into SQLite. The worker only has the `verify` runner.
+- It is not known which pipelines still read the `rin*` folders in `work/` after Rin's removal. The "Giữ lại" decision still holds.
+- `tools/studio/merge-batch.sh` still fast-forwards the local `main` when the gate is green, against the PR-only rule. It should only run the gate and leave the batch branch for a PR.
+- Code that disagrees with the docs: `pipelines/audio/pack-foley.py` still writes the Foley library into `packages/audio/`, while the library in use is in `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
+- Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
 
-- Studio là trang mặc định. Phòng tập dùng runtime chiến đấu. Gỡ game độc lập, cốt truyện, nhạc nền, pha hai Suhsin, Rin, Xích Kiếm và bốn cutscene. Giữ phòng VFX Huyết Hoa và Nhật thực làm tham khảo. Bộ 98 hiệu ứng bên thứ ba chỉ dùng tại máy. Mốc phục hồi nằm tại tag game-final, rin-before-removal và vfx-library-frozen.
-- Model từ 5 MB trở lên giữ ngoài Git, kể cả hai GLB của Xiao, HIYUKI và Tuyết Ly. Xem [quy trình asset](../production/assets.md).
-- Local dùng SQLite, MCP chỉ đọc và worker kiểm file. Gói Ảnh Vệ thử đã qua backup, restore và rollback. Chưa thay writer sản xuất. Cloud tạm hoãn.
-- Mỗi chủ đề chỉ giữ một bản mặc định. Chuyển nội dung còn dùng, kiểm tham chiếu và khả năng khôi phục trước khi bỏ bản lỗi thời. Không tạo thư mục lưu lịch sử trong repo.
-- Dùng cổng riêng khi thử, giữ game im lặng và đóng toàn bộ server cùng tab do phiên tạo ra. Tôn trọng worktree của các lô đang chạy. Không xóa đệ quy thư mục có junction.
+## In progress (2026-12-21)
 
-## Việc cần theo dõi
+- **Xưởng nhân vật:** plan approved (rounds A0–A9), on local branch `charakuru-plan`, file `docs/planning/charakuru.md` (to be translated into English and rebased after this PR); A0 starts after this PR.
+- **Workshop bug fixes:** branch `claude/adoring-volhard-e0013a` fixes three blocking bugs in the current workshop (shelf scroll, the "Thêm" fold, the step strip). It is local only: not pushed, no PR yet.
 
-- Chờ đánh giá âm thanh bằng tai và chuyển động Xiao sau sửa tay. Giữ các mốc đã duyệt. Không tự chạy dịch vụ tính phí.
-- Kiểm trạng thái các lô giao diện, sân chung và Phòng tập trước khi chốt ảnh chuẩn. Dùng Git để xem chi tiết những lô đã kết thúc.
+## How to test
 
-**Charakuru / xưởng VRM (bàn giao 2026-12-19 tối).** User bảo build local và nói đã được cấp phép. Lát cắt C0–C5 đã vào `main`: API kit trên Vite, UI native `apps/studio/vrm/`, HIYUKI xem được trong Studio. Plan và ràng buộc: `docs/planning/charakuru.md`. C0–C8 và R1–R9 đều XONG (2026-12-20); R9 thêm tiếng Anh (chỉ Việt/Anh), logo kit, dòng Sponsored by Tripo, chữ ký Nano. Không chép kit vào git khi chưa có văn bản phép phân phối công khai. Không hủy hay ghi đè `c_i34pcif2` (HIYUKI copy, đang `rig`, còn `project.request.json`) khi chưa hỏi user. Không chạy Tripo khi chưa duyệt từng lần.
-
-- **Giữ lại vì pipeline còn đọc** (danh sách ở `docs/production/assets.md`, mục đầu vào trong `work/`): `rin04-m04`, `rin04-m05`, `rin04-m08`, `rin04-m08a1`, `rin03-eclipse08G`, `rin-chain`, `rin-pure` cùng tools/rin-vfx/ (đã xóa ở R0), `rin-pose`, và `rin-niji-material05` (có khóa). User quyết "Giữ lại" (2026-12-18): không xóa các thư mục này trong đợt dọn sau.
-
-- Tay trái Xiao để sau người (`n20261215-123219-wy3`): đã sửa, chờ user xem.
+[Studio testing](../development/testing.md) lists each test and the shared gate. [Verification and handoff](../operations/verification.md) records how work is accepted and the latest evidence.

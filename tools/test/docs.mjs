@@ -1,4 +1,6 @@
-// Are the documents still true? Checks README.md, docs/overview/current-state.md, AGENTS.md and docs/**/*.md:
+// Are the documents still true? Checks README.md, AGENTS.md, docs/**/*.md and every tracked .md under
+// .agents/skills, pipelines, projects, integrations and LICENSES (a skill's own paths may be written from
+// its folder, so `references/x.md` in .agents/skills/<name>/ counts when it is there):
 //   - every path in backticks or in a command exists (placeholders such as <name> or * are skipped);
 //   - every file named without its folder exists somewhere in the project;
 //   - every relative link points at a file;
@@ -9,6 +11,7 @@
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
 // so it counts as there only with the pipeline data in it: work/xiao-kit, which docs/production/assets.md keeps.
 //   node tools/test/docs.mjs
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,12 +21,16 @@ const at = (p) => join(root, p)
 const read = (p) => readFileSync(at(p), 'utf8')
 
 const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
-const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md'))]
+// Tracked files only: untracked skills someone keeps beside the repo are theirs, not the project's.
+const tracked = execFileSync('git', ['ls-files', '--', '.agents/skills', 'pipelines', 'projects', 'integrations', 'LICENSES'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => f.endsWith('.md'))
+const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked]
+const skillDir = (doc) => doc.match(/^\.agents\/skills\/[^/]+/)?.[0]
+const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefined && existsSync(at(skillDir(doc) + '/' + path)))
 const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects/studio-demo/content')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/xiao-kit', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
-const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
+const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|mocap|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 
 const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
@@ -48,12 +55,12 @@ for (const doc of docs) {
       for (const run of part.matchAll(/npm run ([\w:-]+)/g)) expect(run[1] in scripts, doc, line, `no npm script "${run[1]}"`)
       for (const word of part.split(/[\s"'=]+/)) {
         const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
-        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !existsSync(at(path))) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
+        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
         if (word.includes('<') || OUTPUTS.test(path)) continue
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
         if (outside && !existsSync(at(UNTRACKED[outside]))) continue
-        expect(existsSync(at(path)), doc, line, `missing ${path}`)
+        expect(exists(doc, path), doc, line, `missing ${path}`)
       }
       for (const flag of fenced ? [] : part.matchAll(/[?&]([a-zA-Z]+)/g)) {
         if (!part.startsWith('?') && !part.startsWith('http')) continue

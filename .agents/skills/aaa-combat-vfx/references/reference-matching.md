@@ -14,7 +14,7 @@ For a procedural-only request, retain editable paths, timing curves, size, orien
 
 ## Generated targets
 
-When the target was painted over a clean take and joined into a clip per [generated reference](generated-reference.md), the camera, the picture rectangle and the character's scale are on record. Skip camera fitting and use `camera.json` in the calibration below. The rest still applies: the clip is one view, generated motion can drift between keyframes and a bright frame is not a contact. Track against the poses of the clean take, convert frames with `reference.map` from the [effect spec](effect-spec.md) and label every distance along the view ray as inferred.
+When the target was painted over a clean take and joined into a clip per [generated reference](generated-reference.md), the camera, the picture rectangle and the character's scale are on record. Skip camera fitting and use `<take>/camera.json` in the calibration below. The rest still applies: the clip is one view, generated motion can drift between keyframes and a bright frame is not a contact. Track against the poses of the clean take, convert frames with `reference.map` from the [effect spec](effect-spec.md) and label every distance along the view ray as inferred.
 
 ## Choose the constraint that supplies depth
 

@@ -1,14 +1,30 @@
-# Quy tắc tổ chức dự án
+# Project organization rules
 
-**Đang áp dụng** · 20/12/2026
+**In force** · 2026-12-21
 
-- Giữ README và AGENTS ở gốc. Mục lục [tài liệu](../README.md) dẫn tới hướng dẫn, trạng thái, quyết định và kế hoạch. Cập nhật đúng trang hiện có trước khi tạo chủ đề mới.
-- Mỗi tính năng có một bản mặc định. Không gắn số phiên bản hoặc hậu tố old, new, final, latest, copy, backup vào tên file để lưu lịch sử. Dùng Git để tra cứu nội dung cũ.
-- Khi kế hoạch hoàn tất, chuyển quyết định, cách sử dụng và điều kiện nghiệm thu còn cần thiết vào tài liệu chuẩn. Bỏ kế hoạch dư cùng liên kết đã thay. Không tạo kho lưu trữ kế hoạch trong repo.
-- Phiên bản giao thức, thứ tự migration, số revision, ID chiêu, mã model được cấp phép và version của thư viện vẫn có ý nghĩa kỹ thuật. Không đổi các giá trị này theo quy tắc đặt tên.
-- Đặt UI trong apps/studio, API trong apps/api, adapter stdio trong apps/mcp, worker trong apps/worker. Backend dùng chung một kho và một tiến trình ghi. Các module trong packages được import bằng đường dẫn nội bộ.
-- Nội dung mẫu thuộc [Studio Demo](../../projects/studio-demo/README.md). Chỉ đăng ký file có nguồn xác định trong catalog. Pipeline dựng lại nội dung và dùng chung các module cần thiết với dự án. Đặt hợp đồng game kết nối riêng dưới integrations. Không tự tạo dự án bằng cách quét thư mục.
-- Đặt công cụ tạo nội dung theo quy trình ở pipelines. Giữ test gate, audit và plugin phát triển trong tools. Dữ liệu game bên ngoài đi qua profile trong projects và importer của game.
-- Đường dẫn ghi trong tài liệu là đường dẫn tương đối từ gốc repo. Đường dẫn bên ngoài ghi rõ repo. Đánh dấu công việc dự kiến bằng mô tả, tránh trỏ liên kết tới file chưa tạo.
+## Folder tree
 
-Kiểm tra bằng `npm run check:layout`. Người thay đổi cấu trúc chịu trách nhiệm sửa đồng thời nơi gọi và kiểm thử.
+- The root holds only two documents: README and AGENTS. There is no `src/` any more.
+- Applications live in `apps`: the interface in `apps/studio`, the API in `apps/api`, the stdio adapter in `apps/mcp`, the worker in `apps/worker`. The backend shares one store and one writing process.
+- Shared modules live in `packages` (core, renderer, animation, audio, vfx, runtime) and are imported by internal paths.
+- Sample content belongs to [Studio Demo](../../projects/studio-demo/README.md) in `projects`. Only files with a known source are registered in the catalog. Never create a project by scanning folders. Outside game data goes through a profile in `projects` and that game's importer.
+- Contracts with connected games live in `integrations`. Content-making tools that follow a process live in `pipelines` and share the modules they need with the project. The test gate, audits and development plugins live in `tools`; tests live in `tests`.
+- Third-party code and assets stay unchanged in `vendor` and `LICENSES`. Shipped files live in `public`.
+- Builds, logs and local databases stay out of Git: build into `work/<name>`, the Studio store is in AAA_HOME. Models of 5 MB or more are not committed; they are rebuilt from their pipeline.
+
+## Documentation
+
+- The [docs index](../README.md) lists every document in `docs`. Each topic has one current page; update that page before creating a new topic.
+- All project documentation is written in English (user, 2026-12-21): `docs`, the READMEs of pipelines, projects and integrations, LICENSES, skills (`.agents/skills`) and AGENTS. Chat with the user and the Studio's interface stay Vietnamese, so a doc quotes a UI label exactly as it appears on screen (in Vietnamese), with a short English gloss on first use when it helps. The UI glossary `.agents/skills/studio-ui/references/terms.md` stays Vietnamese because `check-ui.mjs` reads it.
+- Documents state only what is true now. A finished plan becomes a guide or the current result, and the plan part is removed; history is in Git. Titles carry no round labels.
+- Paths are written relative to the repo root. Paths outside the repo name the repo or drive. Planned work is described in words, never linked to files that do not exist yet.
+
+## Naming and history
+
+- Each feature has one default version. Never add version numbers or suffixes such as old, new, final, latest, copy or backup to a file name to keep history. Look up old content in Git.
+- When a plan is finished, move the decisions, usage and acceptance criteria that are still needed into the canonical docs. When removing or merging a document, move its live links and open decisions first. Do not keep a plan archive in the repo.
+- Keep identifiers with a technical meaning unchanged: protocol versions, migration order, revision numbers, move IDs, licensed model codes, library versions and pinned assets. The naming rules do not apply to them.
+
+## Checks
+
+Run `node tools/test/docs.mjs` and `node tools/test/layout.mjs` after every path change, or `npm run check:layout` (adds deadcode and catalog). `layout.mjs` rejects stray documents at the root, superseded root folders, names with version suffixes, duplicate documents, documents missing from the index, broken links and relative imports of missing files or old paths. Whoever changes the structure also fixes the callers and the tests.
