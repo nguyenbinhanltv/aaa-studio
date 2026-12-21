@@ -1,0 +1,273 @@
+{
+  "about": "The Xưởng nhân vật workflow as test data: the workflow of the Charakuru kit 2.0.0 that the Studio keeps 1:1 (docs/planning/charakuru.md, section 2). Checked by tests/avatar-workflow.mjs. Every `source` is `<kit path>#<text in that file>`; kit paths are those of LICENSES/charakuru.md. Step ids, kind names, stages and file names are the kit's own and stay as they are.",
+  "kit": { "product": "Charakuru", "version": "2.0.0", "manifest": "RELEASE-MANIFEST.json" },
+
+  "limits": {
+    "sourceBytes": 20971520,
+    "sourceTypes": ["image/png", "image/jpeg", "image/webp"],
+    "features": 2000,
+    "markNote": 1000,
+    "markTypes": ["pen", "ring", "arrow", "pin", "whole"],
+    "imageKeys": ["head-front", "head-left", "head-right", "head-back", "body-front", "body-left", "body-right", "body-back"],
+    "threeViews": ["front", "side", "back"],
+    "gaze": { "min": 0.5, "max": 2.5 },
+    "motionBytes": 67108864,
+    "requestNote": 4000,
+    "freeSkills": ["color", "shape", "sway", "face", "other"],
+    "attachmentBytes": 20971520
+  },
+
+  "steps": [
+    {
+      "id": "source", "n": 1, "label": "Nguồn",
+      "user": [
+        "Uploads the source picture: PNG, JPEG or WebP, at most 20 MiB; a new picture replaces the old one",
+        "Writes the features to keep, at most 2,000 characters (autosaved)"
+      ],
+      "screen": ["PUT /api/characters/:id/early/source", "PATCH /api/characters/:id/early {features}"],
+      "requests": ["images"], "exit": "images",
+      "done": "The images request completes only with all 8 images adopted",
+      "source": ["server-early.mjs#SOURCE_LIMIT=20*1024**2", "server-early.mjs#'image/png','image/jpeg','image/webp'", "public/app/steps/early-data.mjs#FEATURES_LIMIT=2000", "public/app/state.mjs#{id:'source',icon:'image',exit:'images'}", "scripts/requests/kinds/images.mjs#imageCount(p)===8"]
+    },
+    {
+      "id": "images", "n": 2, "label": "Ảnh",
+      "user": [
+        "Marks what to fix on any of the 8 images: pen, ring (circle), arrow, pin (comment) or whole (redo the whole image), each with a note of at most 1,000 characters; at most one whole mark per image (autosaved)",
+        "The screen also saves a picture of each marked image with its marks for the agent"
+      ],
+      "screen": ["PATCH /api/characters/:id/early {marks}", "PUT /api/characters/:id/early/overlay/<key>"],
+      "requests": ["image-fix", "models"], "exit": "models",
+      "done": "The models request completes only with one head mesh and one body mesh",
+      "source": ["public/app/steps/early-data.mjs#MARK_TYPES=['pen','ring','arrow','pin','whole']", "public/app/steps/early-data.mjs#NOTE_LIMIT=1000", "public/app/steps/early.mjs#reqBtn('image-fix'", "public/app/state.mjs#{id:'images',icon:'grid',exit:'models'}", "scripts/requests/kinds/models.mjs#hasCandidates(p)"]
+    },
+    {
+      "id": "candidates", "n": 3, "label": "Kiểm mesh",
+      "user": [
+        "Turns the untextured head and body meshes to check them",
+        "Asks to remake the head or the body"
+      ],
+      "screen": [],
+      "requests": ["regenerate", "materials"], "exit": "materials",
+      "done": "The materials request completes only when the head and body are assembled",
+      "source": ["public/app/steps/early-3d.mjs#eRegen:", "public/app/steps/early-3d.mjs#reqBtn('materials'", "public/app/state.mjs#{id:'candidates',icon:'cube',exit:'materials'}", "scripts/requests/kinds/materials.mjs#hasAssembly(p)"]
+    },
+    {
+      "id": "proportion", "n": 4, "label": "Tỉ lệ",
+      "user": [
+        "Sets the scale (0 to 10, not 0) and position (each axis within ±10) of the head and body with the gizmo (autosaved); refused before the parts are assembled",
+        "Places the three views (front, side, back) beside the model"
+      ],
+      "screen": ["PATCH /api/characters/:id/early {proportion}", "PATCH /api/characters/:id/early {threeView}"],
+      "requests": ["rig"], "exit": "rig",
+      "done": "The rig request completes only when the weights are transferred, the springs are set and there is a review VRM",
+      "source": ["server-early.mjs#v.headScale>10", "server-early.mjs#組み立てが済んでから頭身を合わせます", "public/three-view-data.mjs#THREE_VIEWS", "public/app/state.mjs#{id:'proportion',icon:'body',exit:'rig'}", "scripts/requests/kinds/rig.mjs#p.workflow?.phase==='springs'"]
+    },
+    {
+      "id": "rig", "n": 5, "label": "Rig",
+      "user": ["Tries the joints and shakes the model to see the springs"],
+      "screen": [],
+      "requests": ["expressions"], "exit": "expressions",
+      "done": "The expressions request completes only when the expressions are on the body and there is a review VRM",
+      "source": ["public/app/state.mjs#{id:'rig',icon:'bone',exit:'expressions'}", "scripts/requests/kinds/expressions.mjs#currentExpressionIntegration(p)&&currentReviewVRM(p)"]
+    },
+    {
+      "id": "expressions", "n": 6, "label": "Biểu cảm",
+      "user": [
+        "Looks at the expressions",
+        "Sets how far the eyes turn: 0.5 to 2.5 (50% to 250%), autosaved",
+        "Writes a note and asks to redo the expressions",
+        "Moves on to step 7 alone, without the agent: the only step the user moves"
+      ],
+      "screen": ["PATCH /api/characters/:id/gaze {scale}", "POST /api/characters/:id/review"],
+      "requests": ["expressions-redo"], "exit": null, "userMove": "review",
+      "done": "No done-check of its own. The move to step 7 is refused unless the character is at this step with the expressions on the body and a review VRM",
+      "source": ["public/review-vrm.mjs#GAZE_SCALE={min:.5,max:2.5}", "public/app/steps/late.mjs#reqBtn('expressions-redo'", "public/app/state.mjs#{id:'expressions',icon:'face',exit:null}", "server-late.mjs#export const reviewReady", "server-late.mjs#await moveStep(folder,'review',{check:reviewReady})"]
+    },
+    {
+      "id": "review", "n": 7, "label": "Chạy thử",
+      "user": [
+        "Plays the walk, the idle pose and VRMA motions of their own (a VRMA of at most 64 MiB is kept for every character, not inside one)",
+        "Fills in the VRM information (autosaved)",
+        "Presses Hoàn tất (finish): app.finished becomes true"
+      ],
+      "screen": ["POST /api/motions?name=NAME", "PATCH /api/characters/:id/info", "POST /api/characters/:id/finish"],
+      "requests": [], "exit": null, "userMove": "finished",
+      "done": "Finishing is refused without a review VRM",
+      "source": ["server-late.mjs#MOTION_LIMIT=64*1024**2", "server-late.mjs#action==='info'", "public/app/state.mjs#{id:'review',icon:'play',exit:null}", "server-late.mjs#if(!currentReviewVRM(p))throw new ApiError('no_vrm'"]
+    },
+    {
+      "id": "finished", "n": null, "label": "Đã xong",
+      "user": [
+        "Previews the finished character",
+        "Exports the VRM (refused unless the character is finished) or the .charakit (every listed file is checked first)",
+        "Asks for a free change: kind (color, shape, sway, face or other), text, and a picture of the current screen"
+      ],
+      "screen": ["GET /api/characters/:id/export.vrm", "GET /api/characters/:id/export.charakit", "PUT /api/requests/:id/attachment"],
+      "requests": ["free"], "exit": null,
+      "done": "The free request completes only with a review VRM; the character stays finished",
+      "note": "In project.json the finished character keeps app.step at review and has app.finished true; progressOf() reports step review, finished true.",
+      "source": ["server-characters.mjs#完成したキャラクターだけ VRM を書き出せます", "server-characters.mjs#await checkFiles(folder,project)", "public/app/steps/late.mjs#reqBtn('free'", "scripts/requests/kinds/free.mjs#currentReviewVRM(p)?null", "scripts/store/progress.mjs#if(finished)step='review'"]
+    }
+  ],
+
+  "kinds": [
+    {
+      "kind": "images", "from": "source", "to": "images",
+      "skills": ["character-images"],
+      "input": "{features}: the features to keep that step 1 saved (project.json app.features, at most 2,000 characters)",
+      "output": "8 adopted images (head with hair and T-pose body; front, left, right, back) and the three views (front, side, back), registered with scripts/register-images.mjs",
+      "done": "imageCount(p) === 8; the three views are not checked",
+      "undo": "Empties the image library, drops the three views and the marks",
+      "undoneBy": "images",
+      "source": ["scripts/requests/kinds/images.mjs#input:p=>({features:str(p?.app?.features,2000)})", "scripts/requests/kinds/images.mjs#check:p=>imageCount(p)===8", "scripts/requests/kinds/images.mjs#undo:p=>{p.imageLibrary=emptyLibrary();delete p.threeViews;if(p.app)delete p.app.marks;}"]
+    },
+    {
+      "kind": "image-fix", "from": "images", "to": "images",
+      "skills": ["character-images"],
+      "input": "{marks, redo}: the marks of step 2 numbered in the order they were made; whole marks go to redo, the others to marks, each {n, image, type, note}",
+      "output": "New adopted versions of the marked images and of the ones to redo whole; the other images stay",
+      "done": "None: complete always passes",
+      "undo": "None of its own; the images kind's undo removes its images",
+      "undoneBy": "images",
+      "source": ["scripts/requests/kinds/image-fix.mjs#return {marks:all.filter(m=>m.type!=='whole'),redo:all.filter(m=>m.type==='whole')}", "scripts/requests/kind.mjs#check:()=>null,undo:()=>{}"]
+    },
+    {
+      "kind": "models", "from": "images", "to": "candidates",
+      "skills": ["tripo-agent-workflow"],
+      "input": "{}: nothing; the agent reads the 8 images",
+      "output": "One head and one body mesh made with Tripo Studio MCP without a texture (texture: false), registered as production candidates with scripts/tripo-receive.mjs",
+      "done": "hasCandidates(p): a head candidate and a body candidate",
+      "undo": "Drops the production data, the assembled parts and their placements, and the rig",
+      "undoneBy": "models",
+      "source": ["scripts/requests/kinds/models.mjs#check:p=>hasCandidates(p)", "scripts/requests/kinds/models.mjs#undo:p=>{delete p.production;dropParts(p);resetRig(p);}"]
+    },
+    {
+      "kind": "regenerate", "from": "candidates", "to": "candidates",
+      "skills": ["tripo-agent-workflow"],
+      "input": "{part}: head or body from the screen's button; anything else is head",
+      "output": "The given part made again without a texture, replacing the current candidate; the other part stays",
+      "done": "production.candidates[part] is not empty",
+      "undo": "None of its own; the models kind's undo removes the candidates",
+      "undoneBy": "models",
+      "source": ["scripts/requests/kinds/regenerate.mjs#input:(project,body)=>({part:body?.part==='body'?'body':'head'})", "scripts/requests/kinds/regenerate.mjs#check:(p,input)=>p.production?.candidates?.[input.part]?.length"]
+    },
+    {
+      "kind": "materials", "from": "candidates", "to": "proportion",
+      "skills": ["tripo-agent-workflow", "character-images"],
+      "input": "{head, body}: the chosen candidate ids, from the screen or else production.selected",
+      "output": "The chosen head and body split into parts, Smart UV, textured part by part, assembled with MToon and registered; then the head is roughly placed on the body (scripts/early.mjs place)",
+      "done": "hasAssembly(p): body and head_neutral assets, production phase assembled",
+      "undo": "Production goes back to phase candidates without its components, texture groups, spring groups and stamps; the parts, placements and rig go; the chosen candidates stay",
+      "undoneBy": "materials",
+      "source": ["scripts/requests/kinds/materials.mjs#input:(p,body)=>({head:str(body?.head,120)||p.production?.selected?.head||''", "scripts/requests/kinds/materials.mjs#check:p=>hasAssembly(p)", "scripts/requests/kinds/materials.mjs#if(w){w.phase='candidates'"]
+    },
+    {
+      "kind": "rig", "from": "proportion", "to": "rig",
+      "skills": ["avatar-rigging", "avatar-weight-transfer", "avatar-spring-setup"],
+      "input": "{}: nothing; the proportions are already saved by step 4",
+      "output": "VRM bones from Tripo (only the bone layout is used), body weights transferred from the bundled donor rig, hair and clothing springs, and a review VRM (scripts/rig.mjs export, bones, weights, finish)",
+      "done": "isWeighted(p) and workflow.phase is springs and there is a current review VRM",
+      "undo": "resetForRig: back to the placed parts; the rig, its Blend, springs and review VRM go; the spring classification of the assembly stays",
+      "undoneBy": "rig",
+      "source": ["scripts/requests/kinds/rig.mjs#check:p=>isWeighted(p)&&p.workflow?.phase==='springs'&&currentReviewVRM(p)", "scripts/requests/kinds/rig.mjs#undo:p=>{resetForRig(p);}", "scripts/late/undo.mjs#export function resetForRig"]
+    },
+    {
+      "kind": "expressions", "from": "rig", "to": "expressions",
+      "skills": ["avatar-expression-authoring"],
+      "input": "{}: nothing",
+      "output": "The 26 bundled expressions (eyes, mouth, brows) and the gaze made in Blender, put on the body, and a review VRM (scripts/expressions.mjs init, shape in Blender, register)",
+      "done": "checkExpressions: an expression integration and a current review VRM",
+      "undo": "undoExpressions: the faces come off the body (the rig's model, Blend and review VRM without faces come back), then the registered expressions go",
+      "undoneBy": "expressions",
+      "source": ["scripts/requests/kinds/expressions.mjs#export const checkExpressions", "scripts/requests/kinds/expressions.mjs#undo:p=>{undoExpressions(p);}", "scripts/late/undo.mjs#export function undoExpressions"]
+    },
+    {
+      "kind": "expressions-redo", "from": "expressions", "to": "expressions",
+      "skills": ["avatar-expression-authoring"],
+      "input": "{note}: what to change, at most 4,000 characters; the screen asks only with a note",
+      "output": "The current expressions fixed as the note says and put on the body again, with a new review VRM; expressions the note does not name stay",
+      "done": "checkExpressions, as for expressions",
+      "undo": "None of its own; the expressions kind's undo removes the faces",
+      "undoneBy": "expressions",
+      "source": ["scripts/requests/kinds/expressions-redo.mjs#input:(p,body)=>({note:str(body?.note,4000)})", "scripts/requests/kinds/expressions-redo.mjs#check:p=>checkExpressions(p)", "public/app/steps/late.mjs#late.redoNeedsNote"]
+    },
+    {
+      "kind": "free", "from": "finished", "to": null,
+      "skills": ["avatar-free-edit"],
+      "input": "{skill, text, attach}: skill is color, shape, sway, face or other (anything else is other), text at most 4,000 characters, attach defaults to true; the screen picture is sent with PUT /api/requests/:id/attachment (PNG, JPEG or WebP, at most 20 MiB) and saved in work/requests/<request id>/",
+      "output": "The finished character changed in a working Blend and a new review VRM (scripts/rig.mjs edit, fix in Blender, finish)",
+      "done": "A current review VRM; the step does not change",
+      "undo": "Never undone: it has no target step",
+      "undoneBy": null,
+      "source": ["scripts/requests/kinds/free.mjs#input:(p,body)=>({skill:FREE_SKILLS[body?.skill]?body.skill:'other'", "scripts/requests/kinds/free.mjs#kind:'free',from:'finished',to:null", "server-requests.mjs#ATTACH_LIMIT=20*1024**2", "server-requests.mjs#path.join(folder,'work','requests',requestId)"]
+    }
+  ],
+
+  "lifecycle": {
+    "about": "One request at a time for the whole data root, kept in <data root>/request.json so it survives a restart. Only the server writes it; the agent reports through scripts/agent-session.mjs (begin, progress, complete, fail, status).",
+    "draft": "preview",
+    "stages": ["copied", "lock", "run", "failed"],
+    "running": ["lock", "run"],
+    "ended": ["completed", "cancelled", "dismissed"],
+    "endedKept": 30,
+    "transitions": [
+      { "action": "preview", "from": [null, "copied", "failed"], "to": "preview", "effect": "Builds the draft and its text for the dialog; nothing is stored", "source": "scripts/requests/store.mjs#stage:preview?'preview':'copied'" },
+      { "action": "create", "from": [null, "copied", "failed"], "to": "copied", "effect": "The user copied the text. A current copied request ends as cancelled, a failed one as dismissed. Refused with request_busy (409) while any request is lock or run", "source": "scripts/requests/store.mjs#reason:c.stage==='failed'?'dismissed':'cancelled'" },
+      { "action": "begin", "from": ["copied"], "to": "lock", "effect": "Keeps project.json as project.request.json; the character is locked. Can find the request by character id and kind when the text lost the command", "source": "scripts/requests/store.mjs#await keepBase(characterFolder(r.characterId,this.root))" },
+      { "action": "begin", "from": ["lock", "run"], "to": "same", "effect": "Resumed: nothing changes", "source": "scripts/requests/store.mjs#const resumed=RUNNING.includes(r.stage)" },
+      { "action": "progress", "from": ["copied", "lock", "run"], "to": "run", "effect": "Sets the step index, line and progress (at most 0.99). From copied (a missed begin) it keeps the base first", "source": "scripts/requests/store.mjs#if(r.stage==='copied')await keepBase" },
+      { "action": "complete", "from": ["copied", "lock", "run"], "to": "completed", "effect": "Runs the kind's done-check; if it fails the request stays and the answer is not_ready (409). Then app.step becomes the kind's `to` (no new generation), the base is dropped and the request ends", "source": "server-requests.mjs#moveStep(characterFolder(r.characterId,root),kind.to,{check:p=>kind.check(p,r.input||{})})" },
+      { "action": "fail", "from": ["copied", "lock", "run"], "to": "failed", "effect": "Keeps the reason; the base is dropped, so what the agent saved stays. The screen shows the reason until the user closes it", "source": "scripts/requests/store.mjs#r.stage='failed';r.error=" },
+      { "action": "cancel", "from": ["copied"], "to": "cancelled", "effect": "The user takes the request back", "source": "scripts/requests/store.mjs#await this.end(r.stage==='failed'?'dismissed':'cancelled')" },
+      { "action": "cancel", "from": ["lock", "run"], "to": "cancelled", "effect": "Stop: project.json goes back to the base, what the agent saved becomes project.prev.json, unlisted files are swept", "source": "scripts/requests/store.mjs#if(RUNNING.includes(r.stage))await restoreBase" },
+      { "action": "cancel", "from": ["failed"], "to": "dismissed", "effect": "Same as dismiss", "source": "scripts/requests/store.mjs#await this.end(r.stage==='failed'?'dismissed':'cancelled')" },
+      { "action": "dismiss", "from": ["failed"], "to": "dismissed", "effect": "Only a failed request can be closed (bad_stage otherwise)", "source": "scripts/requests/store.mjs#if(r.stage!=='failed')throw new StoreError('bad_stage'" },
+      { "action": "forget", "from": ["copied", "lock", "run", "failed"], "to": "cancelled", "effect": "The character went to the trash", "source": "scripts/requests/store.mjs#forget(characterId)" }
+    ],
+    "rules": [
+      { "rule": "While a request is lock or run, every screen save to that character is refused with locked (409); other characters stay writable", "source": "scripts/requests/store.mjs#async assertWritable(characterId)" },
+      { "rule": "begin, progress and complete on a failed request are refused with bad_stage (409)", "source": "scripts/requests/store.mjs#if(r.stage==='failed')throw new StoreError('bad_stage'" },
+      { "rule": "A report on an ended request answers cancelled (409, the agent must stop) or request_done (409); an unknown id answers not_found (404)", "source": "scripts/requests/store.mjs#if(gone?.reason==='cancelled')throw new StoreError('cancelled'" },
+      { "rule": "The request text names the character, its id, the step, the kind in ASCII and the begin command `node scripts/agent-session.mjs begin <origin> <request id>`", "source": "scripts/requests/text.mjs#export const beginCommand" },
+      { "rule": "Request ids are r_ plus 10 characters of [0-9a-z]; character ids are c_ plus 8", "source": "scripts/requests/store.mjs#/^r_[0-9a-z]{10}$/" }
+    ],
+    "status": { "locked": 409, "request_busy": 409, "not_ready": 409, "bad_stage": 409, "cancelled": 409, "request_done": 409, "conflict": 409, "busy": 409, "not_found": 404, "broken_file": 422 }
+  },
+
+  "remake": {
+    "about": "Remake from step N: the same character, or a copy made first, goes back to step N. What step N shows stays; every kind whose `to` comes after N is undone, latest first. Saved as a new generation, so the state before is project.prev.json.",
+    "from": ["source", "images", "candidates", "proportion", "rig", "expressions"],
+    "screenFrom": ["images", "candidates", "proportion", "rig", "expressions"],
+    "refused": [
+      "A step the character has not reached yet (bad_request)",
+      "The same character while a request is lock or run on it (locked); a copy is allowed"
+    ],
+    "after": { "app.step": "N", "app.finished": false },
+    "undoOrder": {
+      "source": ["expressions", "expressions-redo", "rig", "materials", "models", "regenerate", "images", "image-fix"],
+      "images": ["expressions", "expressions-redo", "rig", "materials", "models", "regenerate"],
+      "candidates": ["expressions", "expressions-redo", "rig", "materials"],
+      "proportion": ["expressions", "expressions-redo", "rig"],
+      "rig": ["expressions", "expressions-redo"],
+      "expressions": []
+    },
+    "copyName": "The copy's name ends with the app language's suffix (' (copy)' in English)",
+    "source": ["scripts/requests/remake.mjs#export const REMAKE_FROM", "public/app/state.mjs#export const REMAKE_STEPS", "scripts/requests/remake.mjs#まだ進んでいない工程からは作り直せません", "server-requests.mjs#if(!copy)await store.assertWritable(id)", "scripts/requests/registry.mjs#export function kindsAfter", "scripts/requests/remake.mjs#step:from,finished:false", "scripts/requests/remake.mjs#{expected:stamp}"]
+  },
+
+  "save": {
+    "files": { "project": "project.json", "previous": "project.prev.json", "requestBase": "project.request.json", "lock": "project.json.lock" },
+    "managed": ["assets", "images", "documents"],
+    "rules": [
+      { "rule": "files-first", "text": "Every new or changed file is written before project.json; a staged file whose sha256 differs from its entry is refused (broken_file, 422), a listed file that is missing is refused (missing_file, 409)", "source": "scripts/store/project-folder.mjs#ファイルの内容が登録と一致しません" },
+      { "rule": "sha256", "text": "Every file entry in project.json carries its sha256; .charakit import and export re-check every file", "source": "scripts/store/project-folder.mjs#if(digest(data)!==d.sha256)throw new StoreError('broken_file'" },
+      { "rule": "atomic", "text": "project.json and every file are written to a temporary file beside the target, synced and renamed into place; a refused rename is retried (EPERM, EBUSY, EACCES, ENOTEMPTY)", "source": "scripts/store/atomic.mjs#export async function atomicWrite" },
+      { "rule": "generation", "text": "A save that makes a new generation (snapshot, the default) first copies the old project.json to project.prev.json; autosaves of screen edits, renames and moving the step use snapshot false", "source": "scripts/store/project-folder.mjs#if(snapshot&&current)await atomicWrite(path.join(folder,PREVIOUS_FILE),current)" },
+      { "rule": "conflict", "text": "A writer passes the stamp (sha256 of the project.json it read); a missing or different stamp, or another character's id, is refused with conflict (409)", "source": "scripts/store/project-folder.mjs#if(digest(current)!==expected)throw new StoreError('conflict'" },
+      { "rule": "lock", "text": "Writers share project.json.lock; a held lock answers busy (409); a lock older than 10 minutes is taken as stale and removed once", "source": "scripts/store/project-folder.mjs#STALE_LOCK=10*60*1000" },
+      { "rule": "cleanup", "text": "After project.json is written, files under assets/, images/ and documents/ that neither project.json, project.prev.json nor project.request.json lists are deleted, with empty folders and leftover temporary files; thumb/ and work/ are never touched; if the previous generation cannot be read, nothing is deleted", "source": "scripts/store/project-folder.mjs#export async function sweep" },
+      { "rule": "prune", "text": "Before saving, list entries that nothing names any more are dropped from project.json (image versions not adopted, old models); user input always stays (reference pictures, placed parts, adopted images, notes directly under documents/)", "source": "scripts/store/prune.mjs#export function pruneProject" },
+      { "rule": "revision", "text": "Each save adds 1 to revision and sets savedAt; the format is charakit version 6 with production data, 5 without", "source": "scripts/store/project-folder.mjs#p.version=p.production?6:5" }
+    ]
+  }
+}
