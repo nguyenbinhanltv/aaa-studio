@@ -65,16 +65,16 @@ interface MotionHost {
   settle(): void;
 }
 
-/** Ankle and toe of each side, from bone names (Mixamo, VRoid and Blender conventions). */
+/** Ankle and toe of each side, from bone names (Mixamo, VRoid, Blender and camelCase `footL` conventions). */
 function feetOf(bones: T.Bone[]) {
-  const side = (re: RegExp) => {
-    const own = bones.filter((b) => re.test(b.name));
+  const side = (re: RegExp, tail: RegExp) => {
+    const own = bones.filter((b) => re.test(b.name) || tail.test(b.name));
     const ankle = own.find((b) => /foot|ankle/i.test(b.name) && !/toe|socket/i.test(b.name));
     const toe = own.find((b) => /toe/i.test(b.name));
     return ankle ? [ankle, toe ?? ankle] : null;
   };
-  const l = side(/(^|[^a-z])(left|l)([^a-z]|$)|left|_l_|\.l$/i);
-  const r = side(/(^|[^a-z])(right|r)([^a-z]|$)|right|_r_|\.r$/i);
+  const l = side(/(^|[^a-z])(left|l)([^a-z]|$)|left|_l_|\.l$/i, /[a-z]L$/);
+  const r = side(/(^|[^a-z])(right|r)([^a-z]|$)|right|_r_|\.r$/i, /[a-z]R$/);
   return l && r ? [l, r] : null;
 }
 

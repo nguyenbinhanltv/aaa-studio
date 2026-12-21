@@ -12,7 +12,7 @@ import "./hud.css";
 
 const MARKUP = `
 <section id="panel">
-  <button id="test"><kbd>T</kbd>Combat Test<i></i></button
+  <button id="test" aria-pressed="false"><kbd>T</kbd>Combat Test<i></i></button
   ><button id="reset"><kbd>X</kbd>Reset Fight</button>
   <div class="chips" id="foxDebug" aria-label="Render">
     <button id="mapQuality" title="Cycle render resolution">Auto</button>

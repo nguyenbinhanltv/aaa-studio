@@ -164,6 +164,7 @@ export function stageFrame(st: Stage): StageFrame {
     S.attackTime = 0;
     S.parry = false;
     $("test").classList.toggle("on", S.test);
+    $("test").setAttribute("aria-pressed", String(S.test));
     notice(S.test ? "Dodge the red flash" : "Free training");
   }
   // preview(kind) (fight/fight.ts): the Echo (the fight's); the stand-in has no moves to preview.
