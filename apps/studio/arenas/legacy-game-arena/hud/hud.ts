@@ -8,6 +8,7 @@ import { playSlot } from "../../../../../packages/audio/sound";
 import { $, note } from "../../../../../packages/core/dom";
 import { cooldowns, type Key } from "../../../../../packages/runtime/fightstate";
 import type { team } from "../../../../../projects/studio-demo/content/practice/team";
+import type { YenFighter } from "../../../../../projects/studio-demo/content/practice/ta-hoi-yen";
 import { h } from "../../../ui/dom";
 import { viewSize } from "../../../../../packages/core/view-size";
 // hud.css before roster.css, which overrides a few of its rules (page.ts imports hud.css too).
@@ -153,7 +154,20 @@ export function hud(t: ReturnType<typeof team>, press: (key: Key) => void) {
     else if (k === "transform") e.style.transform = v;
     else e.style.setProperty(k, v);
   };
-  function roster() {
+  let swordMode = false;
+  function roster(yen: YenFighter | null) {
+    if (swordMode !== !!yen) {
+      swordMode = !!yen;
+      $("hud").classList.toggle("xuyen-vu", swordMode);
+      set($("fighter"), yen ? "Tạ Hồi Yến" : "Qingxiao");
+      $("hearts").hidden = swordMode;
+      $("abilities").style.display = yen ? "none" : "";
+    }
+    if (yen) {
+      const hit = yen.damage ? "  ·  " + yen.damage : "";
+      set($("teamAura"), yen.label + hit + (yen.total ? "  ·  Tổng " + yen.total : ""));
+      return;
+    }
     const status = [];
     if (s.aura > 0) status.push("Aero Aura " + Math.ceil(s.aura) + "s");
     if (s.clarity > 0) status.push("Heaven's Clarity " + Math.ceil(s.clarity) + "s");

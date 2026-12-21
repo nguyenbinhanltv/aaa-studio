@@ -49,6 +49,7 @@ export function studioHost(ctx: {
   /** Her full-Concerto entrance (fight/runtime.ts). */
   enter(): void;
   preview(kind: string): void;
+  reset(): void;
   press(a: Action): void;
 }) {
   const { scene, canvas, camera, S, studioCtl, rig, pos, target, move, tipNow, hero, enemy, rewind, jadeRig, party, slots, fx, vfx, kit, toriiStage, toggleTest, enter, preview, press } = ctx;
@@ -68,6 +69,11 @@ export function studioHost(ctx: {
   /** Studio v2 G5, Phòng tập: who stands opposite. "dummy" the construct 2.6 m ahead that never falls or answers,
    *  "tacet" the construct fighting back, "fox" Suhsin fighting back; null the Studio's quiet stage again. */
   function opponent(kind: "dummy" | "tacet" | "fox" | null) {
+    if (studioCtl.yen) {
+      studioCtl.yen.reset();
+      S.stop = S.invincible = S.attackTime = S.cd.Shift = 0;
+      S.vib = 100;
+    }
     const fox = foxNow();
     const want = kind === "fox" && fox ? "fox" : "tacet";
     if (fox && fox.selected !== want) fox.select(want);
@@ -78,7 +84,8 @@ export function studioHost(ctx: {
     if (kind === "dummy") {
       studioCtl.home.copy(target);
       const r = hero.rotation.y;
-      target.set(pos.x + Math.sin(r) * 2.6, 0, pos.z + Math.cos(r) * 2.6);
+      const gap = studioCtl.yen?.dummyGap ?? 2.6;
+      target.set(pos.x + Math.sin(r) * gap, 0, pos.z + Math.cos(r) * gap);
     }
     S.life = 100000;
     S.broken = 0;
@@ -155,14 +162,19 @@ export function studioHost(ctx: {
           },
           fill,
           opponent,
+          fighter(next) {
+            studioCtl.yen?.release();
+            studioCtl.yen = next;
+            ctx.reset();
+          },
           // Studio v2 A5: hit-stop and the shake's gain, read by the fight each frame.
           tuning: studioCtl,
           tip: () => {
-            jadeRig.head.getWorldPosition(tmp);
+            (studioCtl.yen?.head ?? jadeRig.head).getWorldPosition(tmp);
             return [...tipNow.toArray(), ...tmp.toArray()];
           },
           // Studio v2 V4: Qingxiao's hilt is her coded sword's (no bone of her rig is one).
-          hilt: () => jadeRig.hilt.getWorldPosition(tmp).toArray(),
+          hilt: () => (studioCtl.yen?.base ?? jadeRig.hilt).getWorldPosition(tmp).toArray(),
           // The camera's place and lens, for the QA bundle.
           lens: () => [...camera.position.toArray(), camera.fov],
           // studio-3: notes stop time and record the clip.

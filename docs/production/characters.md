@@ -1,16 +1,20 @@
 # Characters
 
-The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry.
+The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry. The Phòng tập starts with Qingxiao by default. Select Tạ Hồi Yến before taking control to use Xuyên Vũ. Each session has one fighter.
 
 | Entry | Type | Code | Notes |
 |---|---|---|---|
-| Qingxiao | The only fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
+| Qingxiao | The default fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
 | HIYUKI | VRM avatar, Studio only | `apps/studio/avatar.ts` | [Own page](character/hiyuki.md) |
 | Tuyết Ly | VRM character, Studio only | `apps/studio/xueli.ts` | Eight VRMA clips and 14 of HIYUKI's Combat moves; see [assets.md](assets.md#tuyết-ly) |
 | Suhsin, giant Suhsin | Boss | `projects/studio-demo/content/practice/foxboss.ts` | Built with `pipelines/blender/fox_boss.py`; see [animation.md](animation.md) |
 | Tacet Construct | Dummy | `public/assets/dummy.glb` | |
 
 HIYUKI and Tuyết Ly are not fighters: no fight code knows about them. Each stands in her own spot on her own floor disc, only one shows at a time, and each loads the first time she is selected.
+
+## Tạ Hồi Yến
+
+The [controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) uses the [local VRM](assets.md) and the same [motions](animation.md) as the timeline. WASD runs, Shift or right click dashes in the input direction or forward, and a left click starts a cut. Click again during a cut to queue the next one or hold for the three-hit chain. Dash travels 2.35 m in open space, grants 340 ms of invulnerability and can chain to an attack after frame 31. A hit from the opponent interrupts the chain.
 
 ## Qingxiao
 

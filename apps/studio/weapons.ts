@@ -1,17 +1,20 @@
 // Studio weapon stand (step 7): a weapon standing point up on its own spot
 // well away from the arena, for the studio camera to circle. "In hand" is the
-// character item with a move that uses it. None has a file of its own: each is
+// character item with a move that uses it. Xuyên Vũ is built from its own model. The others are
 // copied from the game's scene (Qingxiao's spirit jian from her sword rig,
 // packages/animation/sword-rig.ts, and the great sword of her R from packages/vfx/tsvk/heaven.ts, plan B1).
 // The old jian, small sword and scythe left the list on 2026-12-18, the red chain
 // blade on 2026-12-20 (R0). Studio v2 A1: its light is the fixed rig's "stand" (packages/core/lights.ts), and each weapon is built
 // once and kept, so showing one links no shader program.
 import * as T from "three";
+import { xuyenVu } from "../../projects/studio-demo/content/weapons/xuyen-vu";
+import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 
 export interface Weapon {
   id: string;
   name: string;
   sub: string;
+  owner?: string;
   /** Where to see it in hand: a character item and one of its VFX entries. */
   hand?: [item: string, fx: string, label: string];
 }
@@ -32,6 +35,7 @@ const SOURCES: Record<string, Source> = {
 export const WEAPONS: Weapon[] = [
   { id: "jian", name: "Kiếm linh", sub: "Qingxiao · kiếm cầm tay", hand: ["qing", "chain", "Trên tay Qingxiao"] },
   { id: "heaven", name: "Đại kiếm Thiên Sương", sub: "Qingxiao · chiêu R", hand: ["qing", "R", "Trong chiêu R"] },
+  { id: "xuyen-vu", name: "Xuyên Vũ", sub: TA_HOI_YEN.name + " · katana", owner: TA_HOI_YEN.id },
 ];
 
 /** The stand: one weapon at a time at `at`, lifted clear of the floor. `key` is the light rig's "stand" light
@@ -49,10 +53,15 @@ export function weaponStand(scene: T.Scene, key: T.Light) {
   const built = new Map<string, { stand: T.Group; size: typeof size }>();
   let shown = "";
 
-  /** A plain mesh of the same geometry (and material, or a copy of it), point up; null when its source is not in the scene. */
-  function build(w: Weapon) {
-    const have = built.get(w.id);
-    if (have) return have;
+  function displayModel(w: Weapon) {
+    if (w.id === "xuyen-vu") {
+      const { sword, saya } = xuyenVu();
+      // Align their tips. Leave the silk tie clear of the open throat.
+      saya.position.x = .125;
+      const pair = new T.Group();
+      pair.add(sword, saya);
+      return pair;
+    }
     const from = SOURCES[w.id],
       source = from && scene.getObjectByName(from.name);
     if (!(source instanceof T.Mesh)) return null;
@@ -67,6 +76,14 @@ export function weaponStand(scene: T.Scene, key: T.Light) {
     const turn = new T.Group();
     if (from.flip) turn.rotation.z = Math.PI;
     turn.add(piece);
+    return turn;
+  }
+
+  function build(w: Weapon) {
+    const have = built.get(w.id);
+    if (have) return have;
+    const turn = displayModel(w);
+    if (!turn) return null;
     const box = new T.Box3();
     const stand = new T.Group();
     stand.add(turn);
@@ -79,7 +96,6 @@ export function weaponStand(scene: T.Scene, key: T.Light) {
     stand.position.set(at.x - p.x, at.y + 0.3 - box.min.y, at.z - p.z);
     holder.updateMatrixWorld(true);
     box.setFromObject(turn);
-    piece.castShadow = false;
     const entry = {
       stand,
       // Heights above the stand's foot.

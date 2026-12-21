@@ -24,7 +24,7 @@ const FOX = ["suhsin", "colossus"];
 const FIGHT = ["tacet"];
 /** Items that need neither: Qingxiao and her two weapons (plan D1), the VRM characters (apps/studio/avatar.ts
  *  AVATAR.id, apps/studio/xueli.ts XUELI.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "hiyuki", "xueli", TA_HOI_YEN.id];
+const ALONE = ["qing", "w:jian", "w:heaven", "w:xuyen-vu", "hiyuki", "xueli", TA_HOI_YEN.id];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {

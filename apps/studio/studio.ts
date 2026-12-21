@@ -30,6 +30,7 @@ import { lodPanel, materialPanel } from "./characters/materials";
 import { XUELI, vrmStand } from "./xueli";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
+import type { YenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
 import { itemTree } from "./tree";
@@ -119,6 +120,7 @@ export interface StudioHost {
   fill(what: "forte" | "fly" | "energy"): void;
   /** Who stands opposite in the Phòng tập; null: the Studio's quiet stage. */
   opponent(kind: "dummy" | "tacet" | "fox" | null): void;
+  fighter(next: YenFighter | null): void;
   /** Studio v2 A5: hit-stop on or off and the camera shake's gain (0 to 1); the fight reads both every frame. */
   tuning: { stop: boolean; shake: number };
   /** The fighter's weapon point and head, for tests. */
@@ -357,8 +359,11 @@ export function mount(host: StudioHost) {
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
     const avatarRate = host.rate();
-    avatar.tick(!replay.fixed && avatarRate > 0 ? raw / avatarRate : raw, avatarRate);
-    for (const stand of vrmStands) stand.tick(raw, host.rate());
+    const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
+    avatar.tick(wall, avatarRate);
+    // Tạ Hồi Yến's sword clips run on wall time like HIYUKI; Tuyết Ly and the characters finished in Xưởng nhân vật
+    // take the fight's step.
+    for (const stand of vrmStands) stand.tick(stand === hoiYen ? wall : raw, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
     insp?.tick();
@@ -621,6 +626,7 @@ export function mount(host: StudioHost) {
   sh.section(
     practicePanel({
       fighter: fighterItem,
+      yen: TA_HOI_YEN,
       onStage,
       opponent: against,
       hud: hudShown,
@@ -1227,6 +1233,10 @@ export function mount(host: StudioHost) {
   let weaponShown = false;
   /** Show only what the item needs: nothing else stands in the background. */
   function clean() {
+    if (control.captured && item.id === TA_HOI_YEN.id) {
+      stage.spot(null, 0, null, stand.size.wide);
+      return;
+    }
     const bare = stage.mode === "studio",
       w = apart();
     // Round A3: Xưởng nhân vật stands on its own spot, high above the fighters as a weapon does in Sáng.
@@ -1413,6 +1423,13 @@ export function mount(host: StudioHost) {
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
+    if (item.id === TA_HOI_YEN.id && hoiYen.ready && !control.captured) {
+      if ((ws === "animation" || ws === "arena") && !tl?.clip) tl?.pick("idle");
+      if (ws === "character" && tl?.clip) {
+        hoiYen.rest();
+        tl.reset();
+      }
+    }
     if (ws === "arena") void needFight().catch(() => {});
     else if (ws === "vfx") void fightFirst();
   });
@@ -1488,14 +1505,14 @@ export function mount(host: StudioHost) {
         const o = own(it);
         if (o)
           void o.load().then((ok) => {
-            if (own() !== o) return;
+            if (own() !== o || control.captured) return;
             if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
             if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
-            else if (o !== hoiYen) tl?.pick("idle");
+            else if (o !== hoiYen || sh.ws() === "animation" || sh.ws() === "arena") tl?.pick("idle");
           });
         return;
       }
@@ -1577,7 +1594,7 @@ export function mount(host: StudioHost) {
 
   // ---- Phòng tập (Studio v2 G5) -------------------------------------------------
   // Its code loads on the first enter, never before.
-  let practiceRun: Promise<{ enter(): void; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
+  let practiceRun: Promise<{ enter(): Promise<void>; leave(): Promise<void>; face(kind: Opponent): void }> | null = null;
   const practiceLoad = () =>
     (practiceRun ??= import("./arenas/legacy-game-arena/fight/practice").then((m) =>
       m.practice({
@@ -1604,6 +1621,16 @@ export function mount(host: StudioHost) {
         snapshot: () => read(),
         restore: (s) => stateApi.restore(s),
         against: () => against.peek(),
+        async prepareYen() {
+          const [ok, { yenFighter }] = await Promise.all([
+            hoiYen.load(), import("../../projects/studio-demo/content/practice/ta-hoi-yen"),
+          ]);
+          if (!ok) {
+            toast(`Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại Tạ Hồi Yến.`);
+            return null;
+          }
+          return () => hoiYen.enterFight(host.hero, host.target, yenFighter);
+        },
       }),
     ));
   // Its workspace opens with it; leaving goes back to the one before.
@@ -1612,6 +1639,7 @@ export function mount(host: StudioHost) {
     if (on) {
       wsBack = sh.ws.peek();
       toWs("arena");
+      if (item.id === TA_HOI_YEN.id) clean();
     } else if (wsBack) toWs(wsBack);
     sh.capture(on);
   });
@@ -1767,11 +1795,12 @@ export function mount(host: StudioHost) {
       id: "fx.slow",
       title: "Phát chậm chiêu (½, ¼), bấm lần nữa để về 1x",
       group: "VFX",
-      enabled: () => !weaponOf(),
+      enabled: () => !weaponOf() && fxOf().length > 0,
+      why: () => "mục này chưa có chiêu để phát chậm",
       run(a) {
-        const { id, rate } = a as { id: string; rate: number },
-          f = fxById(id);
-        if (!f || !tl) return;
+        if (!a || typeof a !== "object" || !("id" in a) || !("rate" in a)) return false;
+        const { id, rate } = a, f = fxById(id);
+        if (!f || !tl || (rate !== .5 && rate !== .25)) return false;
         const was = tl.speed,
           now = lastFx === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
@@ -1876,6 +1905,7 @@ export function mount(host: StudioHost) {
       },
     },
     { id: "practice.fighter", title: "Đưa Qingxiao lên sân", group: "Phòng tập", run: () => choose(fighterItem) },
+    { id: "practice.hoiYen", title: "Đưa Tạ Hồi Yến lên sân", group: "Phòng tập", run: () => choose(ITEMS.find(i => i.id === TA_HOI_YEN.id)!) },
     { id: "fight.test", title: "Cho boss đánh", group: "Phòng tập", run: () => press("test") },
     { id: "fight.reset", title: "Đặt lại trận đấu", group: "Phòng tập", run: () => press("reset") },
     // Độ nét goes round three settings: two more presses take one back. Bloom is undone by pressing it again.

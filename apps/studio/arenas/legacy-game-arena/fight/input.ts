@@ -22,6 +22,7 @@ export interface InputCtx {
   /** The frame's move input (Qingxiao's Space reads it). */
   move: T.Vector3;
   warning(): boolean;
+  yen(): boolean;
   press(a: Action): void;
   toggleTest(): void;
   reset(): void;
@@ -43,7 +44,7 @@ export function fightInput(c: InputCtx): FightInput {
     In.keys.add(e.code);
     if (e.repeat) return;
     if (e.code === "Tab") S.locked = !S.locked;
-    if (e.code === "KeyV") {
+    if (e.code === "KeyV" && !c.yen()) {
       In.walking = !In.walking;
       notice(In.walking ? "Walk" : "Run");
     }
@@ -56,7 +57,7 @@ export function fightInput(c: InputCtx): FightInput {
     // Space: she jumps, or plunges from flight.
     if (e.code === "Space") {
       e.preventDefault();
-      party.input("Space", false, move, false, S.locked);
+      if (!c.yen()) party.input("Space", false, move, false, S.locked);
     }
     if (e.code === "KeyM") $("mute").click();
   };
@@ -79,7 +80,7 @@ export function fightInput(c: InputCtx): FightInput {
     if (e.button === 0) {
       In.held = true;
       In.hold = 0;
-      In.delayed = party.ready() && !warning();
+      In.delayed = !c.yen() && party.ready() && !warning();
       if (!In.delayed) press("attack");
     }
   };

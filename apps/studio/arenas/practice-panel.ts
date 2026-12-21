@@ -1,5 +1,5 @@
 // Studio v3 W7: the Phòng tập's browser (STUDIO_PLAN_V3.md section 2.4, row 7; audit rows 8 and 19). In place of the
-// item tree: the fighter (Qingxiao, the only one since R0), the opponent, the test backdrop (the arena row of Studio v2
+// item tree: the fighter, the opponent, the test backdrop (the arena row of Studio v2
 // A1, which the Cảnh layer had), the fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer:
 // the elements apps/studio/arenas/legacy-game-arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control
 // runs a command of apps/studio/studio.ts: practice.enter, practice.fighter, practice.opponent, practice.hud, fight.test,
@@ -28,6 +28,7 @@ export const isOpponent = (k: unknown): k is Opponent => OPPONENTS.some(([id]) =
 export function practicePanel(o: {
   /** The fighter's name and what she is ("Qingxiao", "Kiếm khách"). */
   fighter: { id: string; name: string; sub: string };
+  yen: { id: string; name: string };
   /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
   onStage: Read<string>;
   opponent: Read<Opponent>;
@@ -45,6 +46,9 @@ export function practicePanel(o: {
   // ---- Đấu sĩ ----
   const toStage = button({ variant: "bare", cmd: "practice.fighter", attrs: { class: "st-pp-mini", title: `Đưa ${o.fighter.name} lên sân` } }, "Lên sân");
   const fighter = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.fighter.name), h("small", null, o.fighter.sub)), toStage);
+  const selectYen = button({ variant: "bare", cmd: "practice.hoiYen", attrs: { class: "st-pp-mini", title: "Đưa Tạ Hồi Yến lên sân" } }, "Lên sân");
+  const yen = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.yen.name), h("small", null, "Kiếm Xuyên Vũ")), selectYen);
+  const help = note("WASD để chạy, Shift để lướt. Bấm chuột trái từng nhát hoặc giữ để chém liên tiếp 3 nhát.");
   const enter = button(
     { variant: "bare", cmd: "practice.enter", attrs: { class: "st-pp-enter", data: { act: "practice" }, title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } },
     icon("gamepad"),
@@ -72,6 +76,8 @@ export function practicePanel(o: {
     { class: "sh-panel st-pp", data: { pane: "Phòng tập" }, "aria-label": "Phòng tập" },
     head("Đấu sĩ"),
     fighter,
+    yen,
+    help,
     enter,
     head("Đối thủ"),
     chips,
@@ -93,6 +99,10 @@ export function practicePanel(o: {
     for (const [kind, b] of chip) pressed(b, kind === now);
   });
   effect(() => (toStage.hidden = o.onStage() === o.fighter.id));
+  effect(() => {
+    selectYen.hidden = o.onStage() === o.yen.id;
+    help.hidden = !selectYen.hidden;
+  });
   effect(() => sw.set(o.hud()));
   return { root };
 }

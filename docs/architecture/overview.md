@@ -82,6 +82,8 @@ Every in-page load goes through the warm gate `warmObject` in `packages/core/war
 
 The fight's keys and mouse only listen while the Phòng tập holds control (`apps/studio/arenas/mode.ts`). `apps/studio/arenas/legacy-game-arena/fight/input.ts` attaches the listeners when the Phòng tập takes control and removes them when it gives control back.
 
+The fighter's group (`projects/studio-demo/content/practice/actors.ts`) owns ground travel and facing. Qingxiao uses her own rig (`projects/studio-demo/content/vfx/stringblade.ts`). Tạ Hồi Yến borrows the loaded preview VRM while the Phòng tập holds the controls and returns it on exit. The active rig supplies the blade and head anchors.
+
 ## Frame
 
 `loop()` in `apps/studio/arenas/legacy-game-arena/fight/frame.ts` runs on `requestAnimationFrame` and calls `tick()`. Tests at `?qa` call `tick()` themselves with their own time step.

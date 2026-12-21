@@ -17,6 +17,9 @@
 import * as T from "three";
 import { pinnedModel } from "./project/session";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
+import { fitXuyenVu } from "../../projects/studio-demo/content/characters/ta-hoi-yen-fit";
+import type * as YenMotion from "../../projects/studio-demo/content/characters/ta-hoi-yen-motion";
+import type { YenFighter, yenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, vrmLoader, vrmaClip } from "./characters/vrm";
 import type { Clip } from "./timeline";
@@ -129,11 +132,14 @@ export interface VrmCharacter {
   /** The clip it plays once loaded; without one it stands in its rest pose with its springs settled. */
   first?: string;
 }
+/** `?equip=xuyen-vu`: Tạ Hồi Yến stands in the Xuyên Vũ fitting pose, with the sword in her right hand, on a wider shot. */
+const fittingXuyenVu = () => new URLSearchParams(location.search).get("equip") === "xuyen-vu";
 /** Tuyết Ly and Tạ Hồi Yến as VRM characters. */
 function known(character: typeof XUELI | typeof TA_HOI_YEN): VrmCharacter {
   if (character.id === XUELI.id)
     return { id: XUELI.id, name: XUELI.name, source: () => XUELI.url, rows: LIST, motion: (f) => DIR + f + ".vrma", size: { tall: 1.66, wide: 1.2 }, first: "idle" };
-  return { id: TA_HOI_YEN.id, name: TA_HOI_YEN.name, source: () => pinnedModel(TA_HOI_YEN), rows: [], motion: (f) => f, size: { tall: 1.607, wide: 1.45 } };
+  // Her pinned model's bytes; her sword clips are code (ta-hoi-yen-motion), loaded with her.
+  return { id: TA_HOI_YEN.id, name: TA_HOI_YEN.name, source: () => pinnedModel(TA_HOI_YEN), rows: [], motion: (f) => f, size: { tall: 1.607, wide: fittingXuyenVu() ? 1.82 : 1.45 } };
 }
 
 export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeof TA_HOI_YEN | VrmCharacter) {
@@ -153,10 +159,18 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
   const body = new T.Group();
   holder.add(body);
 
+  const isYen = character.id === TA_HOI_YEN.id;
+  const fitting = isYen && fittingXuyenVu();
   const size = { ...character.size };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
+  let yen: typeof YenMotion | undefined;
+  let yenPlayer: ReturnType<typeof YenMotion.createYenMotion> | undefined;
+  let duel: YenFighter | null = null;
+  let fittingSword: T.Object3D | undefined;
+  let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
+  let gripPose: typeof standPose;
   let playing = "";
   let clock = 0;
   let inPlace = true;
@@ -192,11 +206,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     const loader = vrmLoader();
     const my = ++token;
     const files = [...new Set(rows.flatMap((r) => r.files))];
+    // Tạ Hồi Yến's sword clips load with her, never before.
+    const moves = isYen ? import("../../projects/studio-demo/content/characters/ta-hoi-yen-motion") : undefined;
     loading = Promise.all([
       Promise.resolve(source()).then((from) => loadVrm(from, { loader, trim: true, stage: true })),
       Promise.all(files.map((file) => loadVrma(character.motion(file), loader).then((a) => [file, a] as const))),
+      moves,
     ])
-      .then(([model, anims]) => {
+      .then(([model, anims, motion]) => {
         // Swapped for another file while this one loaded: give it back.
         if (my !== token) {
           freeVrm(model);
@@ -235,10 +252,16 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
           entries.set(r.name, { ...r, parts: segs, dur: segs.reduce((s, p) => s + p.len, 0), speed: r.speed ?? 0 });
         }
         if (!character.first || !play(character.first)) {
-          // Static handoff: keep the approved bind pose and initialize springs on this stand.
+          // Static handoff: keep the approved bind pose and initialize springs on this stand. A fitting link only
+          // affects this instance.
           holder.updateMatrixWorld(true);
+          if (fitting) fitXuyenVu(model);
           model.springBoneManager?.reset();
           model.update(0);
+          yen = motion;
+          for (const { name, label, loop, dur, ...marks } of motion?.yenTakes ?? []) {
+            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: "Xuyên Vũ", fps: 60, speed: 0, marks });
+          }
         }
         return true;
       })
@@ -262,6 +285,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     entries.clear();
     playing = "";
     clock = 0;
+    // Tạ Hồi Yến's player and poses belong to the VRM given back.
+    yen = yenPlayer = standPose = gripPose = fittingSword = undefined;
     if (vrm) freeVrm(vrm);
     vrm = null;
     dimmed.clear();
@@ -282,6 +307,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
   function pose(dt: number) {
     const e = entries.get(playing);
     if (!e || !mixer || !vrm) return;
+    if (yen && yenPlayer) {
+      const t = e.loop ? clock % e.dur : Math.min(clock, e.dur);
+      const elapsed = e.loop ? clock % (e.dur * (CYCLES[e.name] ?? 1)) : t;
+      body.position.z = inPlace ? 0 : yen.yenTravel(e.name, elapsed);
+      at.z = holder.position.z + body.position.z;
+      yenPlayer.pose(playing, t);
+      return;
+    }
     const span = e.speed && !inPlace ? e.dur * (CYCLES[e.name] ?? 1) : e.dur;
     let t = e.loop ? clock % span : Math.min(clock, e.dur);
     // Which part of a chain, and how far the parts before it carried her.
@@ -328,13 +361,41 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     vrm.update(dt);
   }
 
+  function rest() {
+    if (!vrm || !yenPlayer || !standPose || !playing) return;
+    playing = "";
+    yenPlayer.sword.removeFromParent();
+    if (fittingSword) vrm.humanoid.getRawBoneNode("rightHand")!.add(fittingSword);
+    vrm.humanoid.setNormalizedPose(standPose);
+    vrm.expressionManager?.resetValues();
+    body.position.z = floor.position.z = 0;
+    at.z = holder.position.z;
+    floor.scale.y = 1;
+    size.wide = character.size.wide;
+    vrm.update(0);
+    vrm.springBoneManager?.reset();
+  }
+
   function play(name: string) {
     const e = entries.get(name);
     if (!e || !mixer) return false;
     mixer.stopAllAction();
+    if (yen && vrm && !playing) {
+      standPose = vrm.humanoid.getNormalizedPose();
+      fittingSword = vrm.scene.getObjectByName("XuyenVu")?.removeFromParent();
+      if (yenPlayer && gripPose) {
+        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(yenPlayer.sword);
+        vrm.humanoid.setNormalizedPose(gripPose);
+      } else {
+        vrm.humanoid.resetNormalizedPose();
+        yenPlayer = yen.createYenMotion(vrm);
+        gripPose = vrm.humanoid.getNormalizedPose();
+      }
+    }
     playing = name;
     clock = 0;
-    const travel = e.speed && !inPlace ? e.speed * e.dur * (CYCLES[name] ?? 1) : 0;
+    const duration = e.dur * (CYCLES[name] ?? 1);
+    const travel = inPlace ? 0 : yen ? yen.yenTravel(name, duration) : e.speed * duration;
     floor.scale.set(1, 1, 1);
     floor.position.z = 0;
     if (travel) {
@@ -343,8 +404,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
       floor.position.z = travel / 2;
     }
     size.wide = name.startsWith("hyk") ? 2.8 : name === "combo" || name.startsWith("atk") ? 2.2 : e.speed ? 1.6 : 1.2;
+    if (yen) size.wide = name === "idle" ? 1.95 : name === "run" ? 2.85 : 3.3;
     pose(0);
-    vrm?.springBoneManager?.reset();
+    if (!yen) vrm?.springBoneManager?.reset();
     return true;
   }
 
@@ -373,10 +435,29 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
       return true;
     },
     unload,
+    rest,
+    // Borrow the exact preview rig for the fight. The turntable and its
+    // coordinate system stay behind. Only the fight advances the pose here.
+    enterFight(hero: T.Object3D, target: T.Vector3, build: typeof yenFighter) {
+      play("idle");
+      const motion = yenPlayer!;
+      for (const name of ["run", "dash", "combo"]) motion.pose(name, 0);
+      body.position.setScalar(0);
+      hero.add(body);
+      holder.visible = false;
+      duel = build(hero, target, motion, () => {
+        holder.add(body);
+        holder.visible = true;
+        duel = null;
+        rest();
+      });
+      return duel;
+    },
     show(on: boolean) {
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
       if (on) void load();
+      else rest();
     },
     lift(y: number) {
       at.y = y;
@@ -390,6 +471,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
+      if (duel) return duel.now();
       const e = entries.get(playing);
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
@@ -405,7 +487,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     inPlace(on: boolean) {
       if (inPlace === on) return;
       inPlace = on;
-      if (playing) play(playing);
+      if (playing) {
+        const time = clock;
+        play(playing);
+        if (yen) {
+          clock = time;
+          pose(0);
+        }
+      }
     },
     tick(raw: number, rate: number) {
       if (!holder.visible || !mixer) return;
@@ -418,6 +507,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, who: typeof XUELI | typeo
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,
     top(): number {
+      if (yen && playing) return playing === "combo" || playing === "atk3" ? 2.8 : playing.startsWith("atk") ? 2.45 : 1.72;
       if (playing.startsWith("hyk")) return 2.6;
       if (playing === "combo" || playing.startsWith("atk") || playing === "draw_guard") return 2.3;
       return size.tall + 0.06;

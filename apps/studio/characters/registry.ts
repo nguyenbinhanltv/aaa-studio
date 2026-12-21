@@ -71,6 +71,7 @@ export const CHARACTERS: readonly CharacterEntry[] = [
   }),
   repo({
     id: TA_HOI_YEN.id,
+    equipment: WEAPONS.filter((w) => w.owner === TA_HOI_YEN.id).map((w) => "w:" + w.id),
     name: TA_HOI_YEN.name,
     item: TA_HOI_YEN.id,
     files: [], // Private editor model, outside the public asset manifest.
@@ -106,7 +107,7 @@ export const CHARACTERS: readonly CharacterEntry[] = [
 
 /** Where each weapon's mesh comes from in the game's scene (apps/studio/weapons.ts copies it onto the stand). */
 const WEAPON_SOURCE: Record<string, string> = { jian: "packages/animation/sword-rig.ts", heaven: "packages/vfx/tsvk/heaven.ts" };
-/** The weapons, as equipment: no file of their own, each copied from the game's scene. */
+/** The weapons, as equipment. A stand may have an owner without a combat move. */
 export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
   id: "w:" + w.id,
   name: w.name,
@@ -114,8 +115,10 @@ export const EQUIPMENT: readonly CharacterEntry[] = WEAPONS.map((w) => ({
   item: "w:" + w.id,
   files: [],
   origin: "repo",
-  owner: w.hand?.[0],
-  notes: `${w.sub}. Không có file riêng: mesh chép từ cảnh của game (${WEAPON_SOURCE[w.id] ?? "apps/studio/weapons.ts"}) lên bàn xoay.`,
+  owner: w.owner ?? w.hand?.[0],
+  notes: w.id === "xuyen-vu"
+    ? "Katana của Tạ Hồi Yến · Lưỡi 100 cm, chuôi và hộ thủ 32 cm. Vỏ rời, chuôi quấn lụa trắng, khảm cánh én trên hộ thủ."
+    : `${w.sub}. Không có file riêng: mesh chép từ cảnh của game (${WEAPON_SOURCE[w.id] ?? "apps/studio/weapons.ts"}) lên bàn xoay.`,
 }));
 /** Every entry of the book from the project: characters and bosses, then the weapons. */
 export const BOOK: readonly CharacterEntry[] = [...CHARACTERS, ...EQUIPMENT];
