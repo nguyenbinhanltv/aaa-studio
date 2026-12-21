@@ -27,7 +27,7 @@ if ! git show-ref --verify --quiet "refs/heads/$BRANCH" && git show-ref --verify
   BRANCH="studio-v2-${2:-}"
 fi
 LINKS="node_modules apps/node_modules work assets tools/blender/out"
-MODELS="public/assets/qingxiao-frostblade/qingxiao-frostblade.glb public/assets/qingxiao/qingxiao.glb public/assets/hiyuki/HIYUKI.glb public/assets/xueli/xueli.vrm"
+MODELS="public/assets/qingxiao-frostblade/qingxiao-frostblade.glb public/assets/qingxiao/qingxiao.glb public/assets/hiyuki/HIYUKI.glb"
 fill() {
   # The links are files to git, so the folder rules of .gitignore miss them: keep them out of every status.
   EXCLUDE="$(git rev-parse --git-common-dir)/info/exclude"

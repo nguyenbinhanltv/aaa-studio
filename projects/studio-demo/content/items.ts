@@ -1,7 +1,7 @@
 // Studio v2 G9b: the item sets a page loads, chosen once at start-up from its address. Xiao, the Tacet Construct, the
 // Torii arena and the effect pools are always there; Suhsin (her two GLBs) loads only when the item the page opens on
-// needs her. Qingxiao, her weapons, the construct, HIYUKI, Tuyết Ly and a model opened from this machine do not (HIYUKI's
-// GLB and Tuyết Ly's VRM load the first time each is chosen, apps/studio/avatar.ts and xueli.ts); Suhsin and her colossal
+// needs her. Qingxiao, her weapons, the construct, HIYUKI, Tạ Hồi Yến and a model opened from this machine do not (HIYUKI's
+// GLB and Tạ Hồi Yến's VRM load the first time each is chosen, apps/studio/avatar.ts and vrm-stand.ts); Suhsin and her colossal
 // form do. No `?item` (so also `?qa` and `?teamQA` without one), or an item this table does not know (`skill:*`), loads
 // her, as every page did before G9b. `?boss=fox` adds Suhsin. Nothing here reads
 // localStorage: a test hook gets the same set every time. Choosing an item outside the set never reloads the page:
@@ -23,8 +23,8 @@ const FOX = ["suhsin", "colossus"];
 /** Items that need the fight only: the construct. */
 const FIGHT = ["tacet"];
 /** Items that need neither: Qingxiao and her two weapons (plan D1), the VRM characters (apps/studio/avatar.ts
- *  AVATAR.id, apps/studio/xueli.ts XUELI.id) and models opened from this machine. */
-const ALONE = ["qing", "w:jian", "w:heaven", "w:xuyen-vu", "hiyuki", "xueli", TA_HOI_YEN.id];
+ *  AVATAR.id, TA_HOI_YEN.id) and models opened from this machine. */
+const ALONE = ["qing", "w:jian", "w:heaven", "w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
 
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {

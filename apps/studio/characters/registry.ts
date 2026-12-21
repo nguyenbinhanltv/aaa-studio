@@ -6,7 +6,6 @@
 // owner's entry lists it), so it gathers every item the Nhân vật workspace shows.
 import { AVATAR } from "../avatar";
 import { TA_HOI_YEN } from "../../../projects/studio-demo/content/characters/ta-hoi-yen";
-import { XUELI } from "../xueli";
 import { WEAPONS } from "../weapons";
 
 export interface CharacterEntry {
@@ -14,7 +13,7 @@ export interface CharacterEntry {
   name: string;
   /** What it is in the book: a character, a boss, a weapon (equipment) or a model opened from this machine. */
   kind: "character" | "boss" | "weapon" | "local";
-  /** The tree item that shows it: qing, hiyuki, xueli, suhsin, colossus, tacet (a local model has its own). */
+  /** The tree item that shows it: qing, hiyuki, suhsin, colossus, tacet (a local model has its own). */
   item?: string;
   /** Asset manifest keys; the first one is the visible body. A local model has its file name. */
   files: string[];
@@ -58,15 +57,6 @@ export const CHARACTERS: readonly CharacterEntry[] = [
     gaze: { head: "head", neck: "neck", eyes: ["eye.L", "eye.R"] },
     spine: { version: "4.1", notes: "Avatar VRM xuất thành GLB: 138 xương, 26 blendshape biểu cảm (EA_…) ứng với deform; katana và saya là attachment của hai slot gắn vào katana_hip.L và katana_grip.R." },
     notes: "Avatar VRM làm bằng Charakuru (apps/studio/avatar.ts); không có trong git, dựng lại theo docs/production/assets.md.",
-  }),
-  repo({
-    id: XUELI.id,
-    name: XUELI.name,
-    item: XUELI.id,
-    files: ["public/assets/xueli/xueli.vrm"],
-    sockets: ["weapon_R"],
-    spine: { version: "4.1", notes: "VRM 1.0 dựng trong Blender: katana cứng trên xương weapon_R (một attachment, không slot đổi); biểu cảm VRM ứng với deform; tám clip VRMA." },
-    notes: "Nhân vật VRM (apps/studio/xueli.ts), không phải đấu thủ; file 30 MB không có trong git, dựng lại theo docs/production/assets.md. Xương đầu tìm theo tên head.",
   }),
   repo({
     id: TA_HOI_YEN.id,

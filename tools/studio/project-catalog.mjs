@@ -59,7 +59,6 @@ const optional = new Set([
   "public/assets/hiyuki/HIYUKI.glb",
   "public/assets/qingxiao/qingxiao.glb",
   "public/assets/qingxiao-frostblade/qingxiao-frostblade.glb",
-  "public/assets/xueli/xueli.vrm",
 ]);
 if (process.argv.includes("--write")) {
   for (const source of optional)

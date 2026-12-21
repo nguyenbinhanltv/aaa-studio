@@ -27,7 +27,7 @@ import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
-import { XUELI, vrmStand } from "./xueli";
+import { vrmStand } from "./vrm-stand";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import type { YenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import { studioGuide } from "./guide";
@@ -157,7 +157,7 @@ export interface StudioHost {
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (apps/studio/characters/local.ts), alive until the page reloads.
 // Which items need Suhsin is the table of projects/studio-demo/content/items.ts (Studio v2 G9b); the book of characters reads it too.
-type ItemId = "qing" | "hiyuki" | "xueli" | typeof TA_HOI_YEN.id | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}`;
+type ItemId = "qing" | "hiyuki" | typeof TA_HOI_YEN.id | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -170,8 +170,7 @@ const ALL: Item[] = [
   { id: "qing", group: "Nhân vật", name: "Qingxiao", sub: "Kiếm khách", box: [0, 1.7, 1.4] },
   // A VRM avatar on a spot of her own (apps/studio/avatar.ts): not in the squad, with her own animation and katana clips.
   { id: AVATAR.id, group: "Nhân vật", name: AVATAR.name, sub: AVATAR.sub, box: [0, 1.62, 1.1] },
-  // VRM characters share a spot; only the selected stand is visible.
-  { id: XUELI.id, group: "Nhân vật", name: XUELI.name, sub: XUELI.sub, box: [0, 1.7, 1.2] },
+  // A pinned VRM character on a spot of her own (apps/studio/vrm-stand.ts).
   { id: TA_HOI_YEN.id, group: "Nhân vật", name: TA_HOI_YEN.name, sub: TA_HOI_YEN.sub, box: [0, 1.67, 1.45] },
   { id: "suhsin", group: "Boss", name: "Suhsin", sub: "Hồ ly", box: [0.2, 2.3, 2.7] },
   { id: "colossus", group: "Boss", name: "Suhsin khổng lồ", sub: "Hồ ly", box: [-1.5, 20, 14] },
@@ -212,14 +211,13 @@ export function mount(host: StudioHost) {
   const weaponOf = (it = item) => (it.id.startsWith("w:") ? WEAPONS.find((w) => "w:" + w.id === it.id) : undefined);
   const stand = weaponStand(host.scene, host.lights.light("stand")!);
   const avatar = avatarStand(host.scene, host.lights.light("stand")!);
-  const xueli = vrmStand(host.scene, host.lights.light("stand")!, XUELI);
   const hoiYen = vrmStand(host.scene, host.lights.light("stand")!, TA_HOI_YEN);
-  const vrmStands = [xueli, hoiYen];
+  const vrmStands = [hoiYen];
   const avatarOn = (it = item) => it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
   const localOn = (it = item) => it.id.startsWith("local:");
-  const own = (it = item) => avatarOn(it) ? avatar : it.id === XUELI.id ? xueli : it.id === TA_HOI_YEN.id ? hoiYen : null;
+  const own = (it = item) => avatarOn(it) ? avatar : it.id === TA_HOI_YEN.id ? hoiYen : null;
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => {
@@ -310,7 +308,6 @@ export function mount(host: StudioHost) {
     const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
     avatar.tick(wall, avatarRate);
     hoiYen.tick(wall, avatarRate);
-    xueli.tick(raw, avatarRate);
     insp?.tick();
     tl?.frame();
     lanes?.frame();
@@ -1405,7 +1402,7 @@ export function mount(host: StudioHost) {
           void o.load().then((ok) => {
             if (own() !== o || control.captured) return;
             if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
-            if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/production/assets.md`);
+            if (!ok) return toast(`Chưa có file ${AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
