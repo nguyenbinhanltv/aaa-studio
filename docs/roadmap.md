@@ -1,48 +1,48 @@
-# Lộ trình AAA Studio
+# AAA Studio roadmap
 
-Trang này chỉ ghi việc sắp làm. Những gì đã có và các quyết định còn hiệu lực nằm ở [trạng thái](overview/current-state.md). Lịch sử các vòng đã xong có trong Git.
+This page records only upcoming work. What exists and the decisions still in force are in the [status](overview/current-state.md). The history of finished loops is in Git.
 
-## Đã xong
+## Done
 
-Studio v3 đã hoàn tất (khởi động và màn lỗi, gỡ game khỏi trang, sân chung, bảy workspace, không lỗi khi quét, tiếng Việt và khả năng tiếp cận, chuyển sang cấu trúc `apps/`, `packages/`, `projects/`). P6 cũng đã xong: Studio mở trống, chỉ kèm studio-demo, dữ liệu lưu trên SQLite theo dự án.
+Studio v3 is complete (startup and the error screen, the game removed from the page, the shared stage, seven workspaces, no errors on a sweep, Vietnamese text and accessibility, the move to the `apps/`, `packages/`, `projects/` structure). P6 is also done: the Studio opens empty, ships only studio-demo, and stores data in SQLite per project.
 
-## Tiếp theo
+## Next
 
-### 1. Trả nợ còn mở
+### 1. Pay down open debt
 
-| Việc | Đạt khi |
+| Task | Done when |
 |---|---|
-| Studio Demo không kèm `item` mở trên sân chung, không tải trận đấu và Suhsin | Mở `?project=studio-demo` không tải chunk trận đấu; Phòng tập vẫn nạp nó khi cần; `load-budget` ghi số mới |
-| Preset VFX lưu ngay sau khi Studio sẵn sàng không bị `resumeProject` ghi đè | Có bài kiểm lưu preset ngay sau `__studio.ready` rồi mở lại vẫn còn |
-| `merge-batch.sh` theo quy tắc chỉ qua PR | Gộp các nhánh vào nhánh lô và chạy cổng; không đụng `main`; in lệnh push và mở PR |
-| Mã khớp với tài liệu | `pack-foley.py` ghi kho Foley vào `projects/studio-demo/content/audio/`; `compare.ps1` bỏ `-b:a` với AAC; chú thích đầu file không còn trỏ vào vòng cũ |
-| **Xóa** trên bảng Hiệu năng hoàn tác được | Ctrl+Z sau **Xóa** trả lại các dòng |
-| Phòng thử VFX dùng chỉnh màu của cảnh chính | Góc khung phòng thử khớp sân chính trong ngưỡng so ảnh |
-| Bộ quét đi tới phần còn thiếu | Quét được lệnh có tham số, thao tác trong tab và điều khiển trực tiếp; 0 lỗi |
+| Studio Demo without `item` opens on the shared stage without loading the fight or Suhsin | Opening `?project=studio-demo` does not load the fight chunk; the **Phòng tập** (training room) still loads it when needed; `load-budget` records the new numbers |
+| A VFX preset saved right after the Studio is ready is not overwritten by `resumeProject` | A test saves a preset right after `__studio.ready`, reopens, and the preset is still there |
+| `merge-batch.sh` follows the PR-only rule | Merges the branches into a batch branch and runs the gate; does not touch `main`; prints the push and open-PR commands |
+| Code matches the docs | `pack-foley.py` writes the Foley store to `projects/studio-demo/content/audio/`; `compare.ps1` drops `-b:a` with AAC; file header comments no longer point to old loops |
+| **Xóa** (delete) on the **Hiệu năng** (performance) panel can be undone | Ctrl+Z after **Xóa** brings the rows back |
+| The VFX test room uses the main scene's color grading | The test room's frame corners match the main stage within the image-compare threshold |
+| The sweeper reaches the missing parts | It sweeps commands with parameters, actions inside tabs and direct controls; 0 errors |
 
-### 2. Dự án và dữ liệu
+### 2. Projects and data
 
-| Mốc | Đầu ra |
+| Milestone | Output |
 |---|---|
-| P7 | Tạo dự án trống, thư viện asset theo dự án, thumbnail, phụ thuộc, quyền, lịch sử và khôi phục |
-| P8 | Worker độc lập cho pipeline được cấp phép, có báo cáo và duyệt từng bước |
-| P9 | Cấp quyền ghi cho MCP khi được duyệt, tách việc tạo khỏi việc phát hành |
-| P10 | Giao gói sản xuất có quyền cho Tu Tiên, thử offline, thu hồi và rollback |
-| P11 | Chuyển dữ liệu theo nhóm có đối chiếu, bỏ nguồn thừa khi không còn phụ thuộc |
+| P7 | Create empty projects, per-project asset library, thumbnails, dependencies, rights, history and restore |
+| P8 | A standalone worker for licensed pipelines, with reports and step-by-step review |
+| P9 | Grant MCP write access when approved, separate creating from publishing |
+| P10 | Deliver licensed production packages to Tu Tiên, offline tests, revocation and rollback |
+| P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
 
-### 3. Cấu trúc mã
+### 3. Code structure
 
-| Việc | Đạt khi |
+| Task | Done when |
 |---|---|
-| Kiểm hướng import | `layout.mjs` chặn import ngược theo quy tắc trong [kiến trúc](architecture/overview.md); số import ngược hiện có về 0 |
-| Tách `apps/studio/studio.ts` (2.243 dòng) | Mỗi phần một module theo workspace hoặc chức năng; ảnh chuẩn và cổng không đổi |
-| Bỏ `packages/core` làm nơi gom chung | Mã của nó về đúng gói; không còn vòng import giữa các gói |
-| Một khóa GPU chung | `queued.sh` và `work/.perf-lock` dùng chung một khóa |
-| Sắp xếp `work/` | Mỗi pipeline một thư mục đầu vào có chủ; thư mục không còn ai đọc được liệt kê để user quyết |
+| Check import direction | `layout.mjs` blocks reverse imports by the rules in the [architecture](architecture/overview.md); the existing count of reverse imports goes to 0 |
+| Split `apps/studio/studio.ts` (2,243 lines) | One module per workspace or function; golden images and the gate unchanged |
+| Stop using `packages/core` as a catch-all | Its code moves to the right packages; no import cycles between packages |
+| One shared GPU lock | `queued.sh` and `work/.perf-lock` share one lock |
+| Organize `work/` | Each pipeline has one input folder with an owner; folders nobody reads any more are listed for the user to decide |
 
-Thứ tự đề xuất: trả nợ trước, rồi P7. P8 và P9 làm sau P7. P10 cần P7–P9. P11 làm cuối.
+Suggested order: debt first, then P7. P8 and P9 come after P7. P10 needs P7–P9. P11 comes last.
 
-## Ràng buộc chung
+## Shared constraints
 
-- Mỗi việc trên nhánh và worktree riêng, qua cổng (`bash tools/test/suite.sh <tên>`) và so ảnh chuẩn khi đụng tới hình, rồi mở PR vào `main`. Xem [phối hợp công việc](development/studio-agents.md).
-- Chưa chuyển dữ liệu sản xuất sang SQLite. Không bật dịch vụ từ xa hay đổi cấu hình cluster. [Cloud](planning/cloud.md) đang tạm hoãn.
+- Do each task on its own branch and worktree, pass the gate (`bash tools/test/suite.sh <tên>`) and compare golden images when it touches visuals, then open a PR into `main`. See [coordinating work](development/studio-agents.md).
+- Do not move production data to SQLite yet. Do not turn on remote services or change cluster configuration. [Cloud](planning/cloud.md) is on hold.

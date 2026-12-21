@@ -1,8 +1,8 @@
-# Nguồn Foley thu sẵn
+# Recorded Foley sources
 
-Mọi mẫu trong kho mono và các lớp Foley thêm vào bản phối Studio đều lấy từ bản phát hành [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Việc chọn đoạn cắt, lấy mẫu lại, lọc, fade, phối và các lớp tổng hợp là công việc của dự án. Ghi công này áp dụng cho hiệu ứng. Thoại có [ghi công riêng](../pipelines/voice/voicevox/README.md).
+Every sample in the mono bank and the Foley layers added to the Studio mix come from releases under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Choosing the cuts, resampling, filtering, fades, mixing and the synthesized layers are the project's own work. This credit applies to the effects. Voice lines have [their own credit](../pipelines/voice/voicevox/README.md).
 
-| Nguồn và tác giả | Tệp tải gốc | Khóa trong kho |
+| Source and author | Original download | Keys in the bank |
 |---|---|---|
 | [Swishes, artisticdude](https://opengameart.org/content/swishes-sound-pack) | swishes.zip | wind1–13 |
 | [Fantasy Weapons and Apparel, Vehicle](https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library) | weapons-apparel.zip | blade0–3, boot0–3, jump, buckle |
@@ -11,4 +11,4 @@ Mọi mẫu trong kho mono và các lớp Foley thêm vào bản phối Studio �
 | [Impact Sounds, Kenney](https://kenney.nl/assets/impact-sounds) | impact-sounds.zip | punch0–3, tap0–3, rock0–3, foot0–3 |
 | [RPG Audio, Kenney](https://kenney.nl/assets/rpg-audio) | rpg-audio.zip | draw0–2, cloth0–2 |
 
-Để dựng lại, lưu các tệp tải với đúng tên trên vào work/hybrid/raw rồi chạy `python pipelines/audio/pack-foley.py` từ gốc dự án, cần FFmpeg, NumPy và SciPy. Script kiểm mã băm nguồn, đọc thành viên trong file nén mà không giải nén vào dự án, gộp mono, lọc, căn và cân mức từng bản thu. Kết quả là [kho](../projects/studio-demo/content/audio/foley-bank.wav) và [bảng offset](../projects/studio-demo/content/audio/foley-index.json) đã commit. Script vẫn ghi hai file này vào `packages/audio/`: chép chúng sang `projects/studio-demo/content/audio/` để thay kho. Lúc chạy không cần tải xuống, tài khoản hay API token.
+To rebuild, save the downloads under the exact names above in work/hybrid/raw, then run `python pipelines/audio/pack-foley.py` from the project root; it needs FFmpeg, NumPy and SciPy. The script checks the source hashes, reads the archive members without extracting them into the project, mixes to mono, and filters, aligns and levels each recording. The result is the committed [bank](../projects/studio-demo/content/audio/foley-bank.wav) and [offset table](../projects/studio-demo/content/audio/foley-index.json). The script still writes these two files to `packages/audio/`: copy them to `projects/studio-demo/content/audio/` to replace the bank. No download, account or API token is needed at run time.

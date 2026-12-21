@@ -1,35 +1,35 @@
-# Nhân vật
+# Characters
 
-Studio có các mục sau. Sổ nhân vật (`apps/studio/characters/registry.ts`, tab ở workspace Nhân vật) ghi file, gốc rig, điểm gắn và xương hướng nhìn của từng mục.
+The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry.
 
-| Mục | Loại | Mã | Ghi chú |
+| Entry | Type | Code | Notes |
 |---|---|---|---|
-| Qingxiao | Đấu thủ duy nhất | `projects/studio-demo/content/practice/team.ts` | Người dùng gọi là "Xiao". Xem bên dưới |
-| HIYUKI | Avatar VRM, chỉ trong Studio | `apps/studio/avatar.ts` | [Trang riêng](character/hiyuki.md) |
-| Tuyết Ly | Nhân vật VRM, chỉ trong Studio | `apps/studio/xueli.ts` | Tám clip VRMA và 14 động tác Combat của HIYUKI, xem [assets.md](assets.md#tuyết-ly) |
-| Suhsin, Suhsin khổng lồ | Boss | `projects/studio-demo/content/practice/foxboss.ts` | Dựng bằng `pipelines/blender/fox_boss.py`, xem [animation.md](animation.md) |
-| Tacet Construct | Hình nộm | `public/assets/dummy.glb` | |
+| Qingxiao | The only fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
+| HIYUKI | VRM avatar, Studio only | `apps/studio/avatar.ts` | [Own page](character/hiyuki.md) |
+| Tuyết Ly | VRM character, Studio only | `apps/studio/xueli.ts` | Eight VRMA clips and 14 of HIYUKI's Combat moves; see [assets.md](assets.md#tuyết-ly) |
+| Suhsin, giant Suhsin | Boss | `projects/studio-demo/content/practice/foxboss.ts` | Built with `pipelines/blender/fox_boss.py`; see [animation.md](animation.md) |
+| Tacet Construct | Dummy | `public/assets/dummy.glb` | |
 
-HIYUKI và Tuyết Ly không phải đấu thủ: không mã trận đấu nào biết họ. Mỗi người đứng ở chỗ riêng trên đĩa sàn của mình, chỉ hiện một người mỗi lúc, và tải lần đầu khi được chọn.
+HIYUKI and Tuyết Ly are not fighters: no fight code knows about them. Each stands in her own spot on her own floor disc, only one shows at a time, and each loads the first time she is selected.
 
 ## Qingxiao
 
-`projects/studio-demo/content/practice/team.ts` là bộ điều khiển, `projects/studio-demo/content/vfx/stringblade.ts` là thân. Không có đội hình và không đổi nhân vật. Cô không cầm kiếm: thanh jian bay trên xương riêng `sword_ctrl`, hai tay chỉ huy nó.
+`projects/studio-demo/content/practice/team.ts` is the controller, and `projects/studio-demo/content/vfx/stringblade.ts` is the body. There is no team lineup and no character switching. She does not hold a sword: the jian flies on its own bone `sword_ctrl`, and her two hands command it.
 
-| Phím | Trên mặt đất | Khi cưỡi kiếm |
+| Key | On the ground | While riding the sword |
 | --- | --- | --- |
-| Chuột | Chuỗi bốn đòn | Hai đòn trên không rồi lao xuống |
-| E | Severing Note · Judgement, hồi 20 s. Trong đòn 2–3 của chuỗi hoặc khi phản: Ascendant, nâng cô lên kiếm | Lao xuống |
-| Shift | Né | Sword Glide, 20 STA |
-| Space | Nhảy | Lao xuống, 30 STA |
-| F | Khi Qin Heart và Sword Cadence đầy, 30 STA: Transcendence. Bốn đòn sau đó, F hoặc chuột: Heaven's Reckoning | Như trên mặt đất |
-| R | 125 Energy, hồi 25 s, gần mặt đất: Thiên Sương Vạn Kiếm (clip vẫn tên `Billows_Beneath_Heaven`) | |
+| Mouse | Four-hit chain | Two air hits, then a dive |
+| E | Severing Note · Judgement, 20 s cooldown. During hits 2–3 of the chain or on a counter: Ascendant, lifting her onto the sword | Dive |
+| Shift | Dodge | Sword Glide, 20 STA |
+| Space | Jump | Dive, 30 STA |
+| F | When Qin Heart and Sword Cadence are full, 30 STA: Transcendence. For the next four hits, F or mouse: Heaven's Reckoning | Same as on the ground |
+| R | 125 Energy, 25 s cooldown, near the ground: Thiên Sương Vạn Kiếm (the clip is still named `Billows_Beneath_Heaven`) | |
 
-- **Thanh jian** (`projects/studio-demo/content/vfx/flysword.ts`) chỉ hiện trong các khoảng `swordShow` của clip và nhắm vào mục tiêu thật (`swordAim`). Cô dừng cách mục tiêu `Q_STANDOFF` và để kiếm bay nốt quãng còn lại.
-- **Kiếm nhỏ** (`projects/studio-demo/content/vfx/qingswarm.ts`): một instanced mesh và một mesh vệt. Đội hình (quạt, vầng, vòng hông, mũi tên) tồn tại theo trạng thái sở hữu nó; các thế (loạt bắn, mưa, quỹ đạo, xuyên) lấy kiếm từ một đội hình trước.
-- **Ra sân**: đòn vào sân khi đầy Concerto, `Intro_Tonality_Shift` ("Ra sân" trong danh sách hiệu ứng của Studio), phát như một thế riêng, không đổi người.
-- **Rig ẩn**: rig cũ `public/assets/qingxiao/qingxiao.glb` chạy ẩn và giữ đồng hồ clip; thân Frostblade (`projects/studio-demo/content/vfx/frostblade.ts`) vẽ đè lên nó.
+- **The jian** (`projects/studio-demo/content/vfx/flysword.ts`) only shows during the clip's `swordShow` ranges and aims at the real target (`swordAim`). She stops `Q_STANDOFF` from the target and lets the sword fly the rest of the way.
+- **Small swords** (`projects/studio-demo/content/vfx/qingswarm.ts`): one instanced mesh and one trail mesh. Formations (fan, halo, hip ring, arrow) exist for as long as the state that owns them; the stances (volley, rain, orbit, pierce) take swords from an earlier formation.
+- **Entrance**: the entry attack when Concerto is full, `Intro_Tonality_Shift` ("Ra sân" (entrance) in the Studio's effect list), plays as a stance of its own, without switching characters.
+- **Hidden rig**: the old rig `public/assets/qingxiao/qingxiao.glb` runs hidden and keeps the clip clock; the Frostblade body (`projects/studio-demo/content/vfx/frostblade.ts`) is drawn over it.
 
-## Điểm còn thiếu
+## Still missing
 
-- Qingxiao: `Victory_Sheathe` vẫn để kiếm trên tay. Chín clip vẫn là motion capture (xem [animation.md](animation.md)) và chuyển mượt sang các clip keyframe.
+- Qingxiao: `Victory_Sheathe` still leaves the sword in hand. Nine clips are still motion capture (see [animation.md](animation.md)); smooth transitions between them and the keyframe clips are still missing.

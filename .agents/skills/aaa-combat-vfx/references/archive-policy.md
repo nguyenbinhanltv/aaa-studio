@@ -4,23 +4,23 @@ Reopened on 2026-12-19 at the user's explicit request (see `docs/studio/guide.md
 
 ## Where each file went
 
-Paths are relative to the skill's assets/library/ folder at the tag. "Đã bỏ, xem tag" means deleted from HEAD after its room moved; the tag keeps it.
+Paths are relative to the skill's assets/library/ folder at the tag. "Removed, see tag" means deleted from HEAD after its room moved; the tag keeps it.
 
 | Old path | New path or fate | Loop |
 | --- | --- | --- |
 | textures, shaders, slash, particles, impact, cinematic, duel, eclipse-fx `.mjs` (8) | `packages/vfx/library/<same name>.mjs`, unchanged (R100), each with a `.d.mts` | V2 |
-| lab.mjs, lab.html, qa.mjs | Đã bỏ, xem tag (room Nhật thực: `apps/studio/vfx/rooms/eclipse.ts`) | V2 |
+| lab.mjs, lab.html, qa.mjs | Removed, see tag (room Nhật thực: `apps/studio/vfx/rooms/eclipse.ts`) | V2 |
 | 00gamedevs/ (98 effects, manifest.json, .gitattributes: 100 files) | `vendor/00gamedevs/<same name>`, unchanged (R100) | V3 |
-| gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs, preview.mjs | Đã bỏ, xem tag (the reference shelf in Thư viện VFX) | V3 |
+| gallery.mjs, gallery.html, gallery-build.mjs, gallery-test.mjs, collection.mjs, preview.mjs | Removed, see tag (the reference shelf in Thư viện VFX) | V3 |
 | arts, arts-primitives, brushes, brush-fx, tempest, bloom, bloom-stage `.mjs` (7) | `packages/vfx/library/<same name>.mjs`, unchanged (R100) | V7 |
-| arts-, brush-, tempest-, bloom- lab.mjs, test.mjs and .html (12) | Đã bỏ, xem tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
+| arts-, brush-, tempest-, bloom- lab.mjs, test.mjs and .html (12) | Removed, see tag (rooms Lục thức, Nét chém, Thiên Lôi, Tứ Linh) | V7 |
 | moon-field, moon-motion, moon-stage, wyrm-art, wyrm-stage, trinity-art, trinity-stage, koi-runtime, koi-stage `.mjs` (9) | `packages/vfx/library/<same name>.mjs`, unchanged (R100) | V8 |
-| moon-, wyrm-, trinity-, koi- lab.mjs, test.mjs and .html (12) | Đã bỏ, xem tag (rooms Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý) | V8 |
+| moon-, wyrm-, trinity-, koi- lab.mjs, test.mjs and .html (12) | Removed, see tag (rooms Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý) | V8 |
 | prism.mjs | `packages/vfx/library/prism.mjs`, unchanged (R100) | V9 |
-| prism-lab.mjs, prism.html | Đã bỏ, xem tag (room Bàn phối: `apps/studio/vfx/rooms/prism.ts`, presets in localStorage and JSON) | V9 |
-| studio.html, studio-build.mjs, studio-test.mjs, build.mjs | Đã bỏ, xem tag (the Studio's Thư viện VFX replaces the shell and its builders) | V9 |
+| prism-lab.mjs, prism.html | Removed, see tag (room Bàn phối: `apps/studio/vfx/rooms/prism.ts`, presets in localStorage and JSON) | V9 |
+| studio.html, studio-build.mjs, studio-test.mjs, build.mjs | Removed, see tag (the Studio's Thư viện VFX replaces the shell and its builders) | V9 |
 | materials/exports/ (66 samples, shared.js, .gitattributes: 68 files), materials/manifest.json, materials/three-r180.json | `vendor/00gamedevs-materials/<same name>`, unchanged (R100) | V9 |
-| materials/lab.mjs, materials/lab.html, materials/build.mjs, materials/check.mjs | Đã bỏ, xem tag (room Mẫu vật liệu: `apps/studio/vfx/rooms/materials.ts`; checks in `tests/vfx-materials.mjs`) | V9 |
+| materials/lab.mjs, materials/lab.html, materials/build.mjs, materials/check.mjs | Removed, see tag (room Mẫu vật liệu: `apps/studio/vfx/rooms/materials.ts`; checks in `tests/vfx-materials.mjs`) | V9 |
 
 In all: 195 files R100 (25 modules, 170 third-party files) and 43 deleted. The project's Studio imports from this skill only `scripts/spec-core.mjs`, `scripts/seek-core.mjs` and `assets/effect.sample.mjs`.
 

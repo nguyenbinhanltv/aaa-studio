@@ -1,10 +1,10 @@
-# Thử giọng AivisSpeech
+# AivisSpeech voice audition
 
-Cầu nối MCP stdio để Codex gọi AivisSpeech Engine trên máy (`http://127.0.0.1:10101`) và lưu take nghe thử. Không phát loa, không gọi cloud, không cài model. Giữ AivisSpeech của người dùng đang chạy; Engine tắt thì công cụ báo rõ và cho thử lại.
+An MCP stdio bridge that lets Codex call the AivisSpeech Engine on this machine (`http://127.0.0.1:10101`) and save audition takes. It plays nothing on the speakers, calls no cloud service and installs no model. Keep the user's AivisSpeech running; when the Engine is off, the tool says so clearly and lets you retry.
 
-## Cài và kiểm
+## Installing and checking
 
-Cần Python 3.12, uv và trình AivisSpeech đã cài. Từ gốc dự án:
+You need Python 3.12, uv and the AivisSpeech app installed. From the project root:
 
 ```powershell
 uv venv work/voice/.venv --python 3.12
@@ -13,11 +13,11 @@ $env:PYTHONUTF8 = "1"
 work/voice/.venv/Scripts/python.exe pipelines/voice/aivis/audition.py
 ```
 
-`audition.py` chạy một client và server MCP qua stdio, kiểm việc tìm công cụ và các đầu vào bị từ chối. Thêm `--render` để chủ động tạo hai take tiếng Nhật mới. Giữ WAV và JSON cùng nhau. Đo bản phối thật trước khi nghe vì giọng thô có thể chạm đỉnh.
+`audition.py` runs an MCP client and server over stdio, and checks tool discovery and the rejected inputs. Add `--render` to deliberately create two new Japanese takes. Keep each WAV and its JSON together. Measure the real mix before listening, because the raw voice can clip.
 
-## Nối vào Codex
+## Connecting to Codex
 
-Thêm vào cấu hình Codex cục bộ của dự án (giữ ngoài Git), dùng đường dẫn tuyệt đối của máy này:
+Add this to the project's local Codex config (kept out of Git), using this machine's absolute paths:
 
 ```toml
 [mcp_servers.aivis_local]
@@ -27,25 +27,25 @@ enabled_tools = ["engine_status", "list_voices", "render_take"]
 tool_timeout_sec = 90
 ```
 
-Kiểm bằng `codex mcp get aivis_local`, rồi mở phiên Codex mới để thấy công cụ. Gỡ riêng bảng `[mcp_servers.aivis_local]` để tắt cầu nối; trình AivisSpeech không bị ảnh hưởng.
+Check with `codex mcp get aivis_local`, then open a new Codex session to see the tools. Remove just the `[mcp_servers.aivis_local]` table to turn the bridge off; the AivisSpeech app is not affected.
 
-| Công cụ | Việc |
+| Tool | What it does |
 |---|---|
-| `engine_status` | Đọc `GET /version`, phân biệt Engine sẵn sàng, tắt và quá hạn |
-| `list_voices` | Đọc giọng, kiểu đọc và style ID hiện có. Gọi trước mỗi lần tạo để lấy ID đúng |
-| `render_take` | Nhận mã nhân vật, clip, câu, văn bản Nhật, style ID và khoảng khung (30 fps, tính cả hai đầu). Ghi WAV và JSON vào `work/voice/<nhân vật>/<clip>/<câu>/`, trả thời lượng, khung có tiếng (ngưỡng −40 dB so với đỉnh, là ước lượng) và mức đỉnh. Take mới không bao giờ thay take cũ |
+| `engine_status` | Reads `GET /version` and tells apart an Engine that is ready, off or timed out |
+| `list_voices` | Reads the available voices, reading styles and style IDs. Call it before each render to get the right ID |
+| `render_take` | Takes the character id, clip, line, Japanese text, style ID and frame range (30 fps, both ends included). Writes WAV and JSON to `work/voice/<nhân vật>/<clip>/<câu>/` and returns the duration, the voiced frames (threshold −40 dB below peak, an estimate) and the peak level. A new take never replaces an old one |
 
-Khi căn mẫu có tiếng đầu tiên, giữ phần pre-roll.
+When aligning the first voiced sample, keep the pre-roll.
 
-## Bản thử HIYUKI
+## HIYUKI audition
 
-Bản thử Iai cũ dùng Kohaku ノーマル (style 1878365376) cho 「凍れ。」. [WAV lưu trữ](kohaku-freeze.wav) là take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), bỏ 7.563 mẫu ở 44,1 kHz để mẫu có tiếng đầu tiên rơi vào khung 128. Studio hiện dùng [VOICEVOX:九州そら](../voicevox/README.md).
+The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ。」. The [archived WAV](kohaku-freeze.wav) is take `1878365376-bca64f4b4d81` (Kohaku 1.1.0), with 7,563 samples at 44.1 kHz trimmed so the first voiced sample falls on frame 128. The Studio now uses [VOICEVOX:九州そら](../voicevox/README.md).
 
-Take nguồn nằm ở `work/voice/hiyuki/ue_katana_iai/freeze/`. Dựng lại bản phối 48 kHz, cần FFmpeg trên PATH. Hai lệnh nhận cùng một thư mục đầu ra tùy chọn (mặc định `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
+The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
 
 ```powershell
 node pipelines/audio/hiyuki-katana.mjs
 node pipelines/voice/aivis/mix-hiyuki.mjs
 ```
 
-Lệnh sau đọc take đã lưu và SFX đã dựng, ghi offset mẫu và mức vào `<thư mục đầu ra>/kohaku.json`. Không cần Engine hay thiết bị âm thanh khi phối.
+The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<thư mục đầu ra>/kohaku.json`. Mixing needs no Engine or audio device.

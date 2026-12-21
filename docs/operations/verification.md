@@ -1,73 +1,73 @@
-# Kiểm chứng và bàn giao
+# Verification and handoff
 
-Một việc chỉ được bàn giao khi các lệnh dưới đã chạy trên đúng nhánh sẽ gộp và kết quả nằm trong báo cáo. Lịch sử các lần nghiệm thu cũ ở Git; trang này chỉ giữ cách làm và bằng chứng mới nhất.
+A piece of work is handed off only when the commands below have run on the exact branch that will be merged and the results are in the report. The history of past acceptance runs is in Git; this page keeps only the method and the latest evidence.
 
-## Lệnh cần chạy
+## Commands to run
 
-| Khi đổi | Chạy |
+| When you change | Run |
 |---|---|
-| Tài liệu hoặc đường dẫn | `node tools/test/docs.mjs` và `node tools/test/layout.mjs` (hoặc `npm run check:layout`, kèm deadcode và catalog) |
-| Mã Studio, runtime, nội dung demo | `npm test`, rồi cổng đầy đủ `bash tools/test/suite.sh <name>`, xem [kiểm thử](../development/testing.md) |
-| Hành vi chiêu hoặc VFX | Thêm ảnh chuẩn: `node tools/studio/golden.mjs work/<name> --compare work/<base>` với `<base>` là bản build của main trước thay đổi, đã tự so một lần để đo nhiễu |
-| API, MCP, worker, sao lưu, gói Tu Tiên | `npm run local:check` và `npm run local:verify` với AAA_HOME tạm và `AAA_GAME` trỏ repo tutien3d, xem [vận hành local](local.md) |
-| Nguồn sản xuất ngoài repo | `node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data`, xem [dữ liệu](data.md) |
+| Docs or paths | `node tools/test/docs.mjs` and `node tools/test/layout.mjs` (or `npm run check:layout`, which adds deadcode and catalog) |
+| Studio code, runtime, demo content | `npm test`, then the full gate `bash tools/test/suite.sh <name>`; see [testing](../development/testing.md) |
+| Move or VFX behavior | Add golden images: `node tools/studio/golden.mjs work/<name> --compare work/<base>`, where `<base>` is a build of main from before the change that has already been compared with itself once to measure noise |
+| API, MCP, worker, backup, Tu Tiên bundles | `npm run local:check` and `npm run local:verify` with a temporary AAA_HOME and `AAA_GAME` pointing at the tutien3d repo; see [local operations](local.md) |
+| Production sources outside the repo | `node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data`; see [data](data.md) |
 
-Mọi bài trình duyệt chạy headless, tắt âm, qua hàng đợi. Build vào `work/<name>`, không vào `dist/`. Không dùng kho thật làm AAA_HOME khi kiểm thử.
+Every browser test runs headless, muted, through the queue. Build into `work/<name>`, not into `dist/`. Do not use the real store as AAA_HOME when testing.
 
-## Báo cáo bàn giao
+## Handoff report
 
-- Phạm vi, nhánh, commit cuối và commit gốc trên main.
-- Lệnh đã chạy, kết quả từng lệnh, đường dẫn log (`work/logs/<name>.log`). Log nằm trên máy chạy kiểm thử, không commit, không phát hành.
-- Tiêu chí chưa đạt hoặc chưa kiểm được, giới hạn của bài kiểm, cách quay lui.
-- Không ghi khóa phiên, đường dẫn kho thật hay dữ liệu riêng của máy.
+- Scope, branch, last commit and base commit on main.
+- Commands run, the result of each, the log path (`work/logs/<name>.log`). Logs stay on the machine that ran the tests; they are not committed or released.
+- Criteria not met or not checkable, limits of the tests, how to roll back.
+- Do not write session keys, real store paths or machine-private data.
 
-Sau khi gộp: thay khối bằng chứng dưới bằng kết quả mới, đưa nợ còn mở vào [trạng thái](../overview/current-state.md), bỏ mục kế hoạch đã xong khỏi [lộ trình](../roadmap.md).
+After the merge: replace the evidence block below with the new results, move open debt into [current state](../overview/current-state.md), and remove finished plan items from [the roadmap](../roadmap.md).
 
-## Gộp các nhánh thay đổi song song
+## Merging parallel branches
 
-1. Gộp main vào nhánh (`git merge main`), không rebase nhánh đã chia sẻ. Kiểm cả thay đổi chưa commit trong checkout chính.
-2. Với từng file đổi ở cả hai phía, áp phần việc mới vào đúng chỗ. Kiểm riêng import động, URL, glob và tên nhánh đang dùng. Không chép đè cả cây, không thay file bằng kết quả `git diff` của một phía.
-3. Nhánh cắt trước khi chuyển cấu trúc sang `apps/`, `packages/`, `projects/`: bảng layout.csv trong `D:\METAGRIT\AAAStudio-Data` ghi đường dẫn trước và sau kèm SHA-256 của từng file đã chuyển. Đổi đường dẫn theo bảng ở cả hai phía trước khi gộp ba phía, để file chỉ khác đường dẫn tự khớp.
-4. Chạy lại cổng đầy đủ và ảnh chuẩn trên kết quả gộp trước khi mở PR.
+1. Merge main into the branch (`git merge main`); do not rebase a shared branch. Also check uncommitted changes in the main checkout.
+2. For each file changed on both sides, apply the new work in the right place. Check dynamic imports, URLs, globs and branch names in use separately. Do not copy a whole tree over, and do not replace a file with one side's `git diff` output.
+3. Branches cut before the move to the `apps/`, `packages/`, `projects/` structure: the layout.csv table in `D:\METAGRIT\AAAStudio-Data` records the before and after path with the SHA-256 of each moved file. Rename paths by the table on both sides before the three-way merge, so files that differ only in path match on their own.
+4. Run the full gate and the golden images again on the merge result before opening the PR.
 
-## Bằng chứng hiện hành
+## Current evidence
 
-Main tại `7b32de8` (pull request số 3: cấu trúc `apps/`, `packages/`, `projects/` gộp với giao diện đã có trên main; dữ liệu trình duyệt theo dự án; bộ kiểm nghiệm dự án demo; phòng VFX trên sân chung). Log trong `work/logs/` của checkout chính.
+Main at `7b32de8` (pull request 3: the `apps/`, `packages/`, `projects/` structure merged with the interface already on main; per-project browser data; the demo project test suite; the VFX room on the shared stage). Logs are in `work/logs/` of the main checkout.
 
-- `bash tools/test/suite.sh f3m`: 50/50 bước đạt (`work/logs/f3m.log`), gồm lượt quét chặn (`work/logs/f3m-sweep.json`, 1 bước chậm được ghi). docs 0 sai, layout 0 lỗi, deadcode 0 file và 0 export thừa trên 425 file.
-- Ảnh chuẩn so với main trước khi gộp cấu trúc (`work/f3-base`): 114 khung, 56 giống hệt, 0 vượt ngưỡng nhiễu, lệch lớn nhất 0,134 ở Tacet (`work/logs/f3m-golden.log`).
-- Ngân sách tải: studio-demo 48,55 MB, `?item=qing` 46,29 MB, `?item=suhsin` 48,55 MB.
-- `npm test` đạt. `npm run local:check` 11/11. `npm run local:verify` đạt với AAA_HOME tạm và repo Tu Tiên; p95 web 9 ms, offline 9,3 ms, rollback 9,1 ms (`work/logs/f3m-local-verify.log`). Chạy lại ngày 21/12/2026 khi cập nhật tài liệu: 11/11 và đạt, p95 web 9,6 ms, offline 9,1 ms, rollback 32,7 ms trên máy đang bận.
-- Lỗi đã sửa trong đợt này: lần lưu đã ghi vào kho nhưng mất phản hồi bị báo "cửa sổ khác" khi thử lại (`4b4e8e5`). Bảng Dự án gửi mã `request` cho mỗi lần ghi đang chờ; API trả lại revision mà request đó đã ghi.
-- Chưa sửa: `resumeProject` chạy sau `__studio.ready` (`apps/studio/studio.ts`) và áp preset đã lưu, nên preset VFX tạo ngay sau khi Studio sẵn sàng có thể bị xóa. Bài kiểm chờ bảng Dự án nạp xong rồi mới lưu preset.
-- Giới hạn: đóng dự án là điều hướng toàn trang, nên bài kiểm chỉ chứng minh trang chủ sạch sau khi đóng. Không đo bộ nhớ của tiến trình GPU. Thiếu model chỉ được thử ở khởi động lạnh.
+- `bash tools/test/suite.sh f3m`: 50/50 steps passed (`work/logs/f3m.log`), including the blocking sweep run (`work/logs/f3m-sweep.json`, 1 slow step recorded). docs 0 errors, layout 0 errors, deadcode 0 files and 0 unused exports across 425 files.
+- Golden images against main from before the structure merge (`work/f3-base`): 114 frames, 56 identical, 0 over the noise threshold, largest difference 0.134 on Tacet (`work/logs/f3m-golden.log`).
+- Load budget: studio-demo 48.55 MB, `?item=qing` 46.29 MB, `?item=suhsin` 48.55 MB.
+- `npm test` passed. `npm run local:check` 11/11. `npm run local:verify` passed with a temporary AAA_HOME and the Tu Tiên repo; p95 web 9 ms, offline 9.3 ms, rollback 9.1 ms (`work/logs/f3m-local-verify.log`). Run again on 2026-12-21 while updating the docs: 11/11 and passed, p95 web 9.6 ms, offline 9.1 ms, rollback 32.7 ms on a busy machine.
+- Bug fixed in this round: a save that was written to the store but lost its response was reported as "cửa sổ khác" (another window) on retry (`4b4e8e5`). The **Dự án** (Project) panel sends a `request` id with each pending write; the API returns the revision that request wrote.
+- Not fixed: `resumeProject` runs after `__studio.ready` (`apps/studio/studio.ts`) and applies the saved presets, so a VFX preset created right after the Studio is ready can be wiped. The test waits for the **Dự án** panel to finish loading before saving a preset.
+- Limits: closing a project is a full-page navigation, so the test only proves the home page is clean after closing. GPU process memory is not measured. A missing model is tested only on a cold start.
 
-## Bộ kiểm nghiệm của dự án demo
+## Demo project test suite
 
-Mỗi bài bắt buộc trong [kế hoạch demo](../planning/studio-demo.md), từng vế, với bài kiểm tự động chứng minh nó. Mọi bài dùng AAA_HOME tạm, Chrome headless tắt âm, chặn request ra ngoài máy.
+Each required test in the [demo plan](../planning/studio-demo.md), part by part, with the automated test that proves it. Every test uses a temporary AAA_HOME and headless Chrome, muted, with requests leaving the machine blocked.
 
-| Bài bắt buộc | Vế | Bài kiểm | Kết quả |
+| Required test | Part | Test | Result |
 |---|---|---|---|
-| Khởi động lạnh | Context mới, quan sát request và import đến khi thẻ sẵn sàng và thêm 5 giây; đúng một thẻ; 0 byte nội dung demo; không WebGL, AudioContext, worker, RAF | `tests/project.mjs` (cold launch) | Đạt |
-| | Thử lại khi thiếu model và khi API tắt | `tests/project-lifecycle.mjs` (model trả 404 và API tắt cùng lúc, Thử lại); `tests/project.mjs` (API tắt) | Đạt |
-| Bản editor độc lập | Build `VITE_EDITOR_ONLY=1` vào thư mục riêng: chỉ HTML và CSS, hai trang báo danh sách trống, không thẻ, không script, không file nào trùng đường dẫn trong public/, CSS không trỏ file demo | `tests/project-server.mjs` | Đạt |
-| | Bản mặc định vẫn đúng một thẻ; file copy từ public/ đúng bằng nguồn trong catalog, trùng SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 file) | Đạt |
-| Mở demo | Catalog | `tools/studio/project-catalog.mjs` (88 asset) | Đạt |
-| | Clip, âm thanh theo cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Đạt |
-| | Bảy workspace, Phòng tập | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, `tests/practice.mjs` | Đạt |
-| | Ảnh chuẩn | `tools/studio/golden.mjs --compare work/f3-base` (chạy tay, ngoài cổng): 114 khung, 56 giống hệt, 0 vượt ngưỡng nhiễu | Đạt |
-| | Số đo mở demo tách khỏi màn hình đầu | `tests/studio-boot.mjs` (khung tĩnh 0,5 s), `tools/studio/load-budget.mjs` (byte, cổng) và `--timed` (first paint và ready riêng, ngoài cổng): `/` first paint 0,09 s, ready 3,33 s; 50 Mbps 0,19 s và 11,1 s; 48,55 MB | Đạt |
-| Sửa và lưu tại máy | Chặn ngoài máy; sửa preset VFX, cue SFX, nhập model, gỡ và xóa mục; lưu, tải lại | `tests/project.mjs` | Đạt |
-| | Khởi động lại cả ứng dụng và API rồi mở lại: thay đổi còn, mục đã xóa không quay lại, một thẻ, không gửi ra ngoài | `tests/project-lifecycle.mjs` | Đạt |
-| Lỗi lưu và phục hồi | Request không tới API | `tests/project.mjs` | Đạt |
-| | API đã ghi nhưng mất phản hồi; API dừng giữa lúc chờ lưu rồi chạy lại; thay đổi vẫn chờ lưu, thử lại ghi đúng một lần | `tests/project-lifecycle.mjs`; `apps/api/tests/editor.test.ts` (request lặp) | Đạt sau sửa `4b4e8e5` |
-| | Hai cửa sổ cùng revision: lần lượt và cùng lúc | `tests/project.mjs`; `tests/project-server.mjs` (đúng một 200, một 412); `apps/api/tests/editor.test.ts` | Đạt |
-| | Cập nhật Studio giữ dữ liệu | `apps/api/tests/core.test.ts` (schema 1 lên hiện hành, có bản trước khi nâng); `tests/project-lifecycle.mjs` (khởi động lại) | Đạt |
-| | Hủy đặt lại, sao lưu thất bại, đặt lại, khôi phục từ sao lưu | `tests/project.mjs`; `apps/api/tests/editor.test.ts` (BACKUP_FAILED không đổi dự án) | Đạt |
-| Đóng và đổi nhanh | 10 vòng mở đến ready rồi đóng từ menu Dự án; không RAF, worker, canvas, `__studio` trên trang chủ trong 3 s; sau GC số document, listener, heap về mức trang chủ | `tests/project-lifecycle.mjs` | Đạt |
-| | Đóng lúc model đang tải rồi mở dự án thử trống; không callback cũ, không lỗi | `tests/project-lifecycle.mjs`; `tests/project.mjs` (10 lần hủy tải) | Đạt |
-| Cách ly | Hai project trùng mã asset; khóa sai project; note, blob, job, lease chéo bị từ chối; project mới có catalog trống | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Đạt |
-| | Không có project thử trong bản cài thường | `apps/api/tests/editor.test.ts` (`configuredProjects` mặc định), `tests/project.mjs` (một thẻ) | Đạt |
-| Nâng cấp và quay lui | Backup SQLite, object, manifest, ghi chú và ảnh; phục hồi vào thư mục trống, từ chối thư mục có dữ liệu | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Đạt |
-| | DB mới và DB có Tu Tiên, mở lại không nhân đôi, gói Tu Tiên ở 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`apps/api/verify.ts`, gọi local-check trong repo tutien3d) | Đạt |
-| | Lệch quyền, hash, dữ liệu thì dừng ghi | `apps/api/tests/core.test.ts` (RIGHTS, BACKUP_CHECKSUM, STALE_CANDIDATE) | Đạt |
+| Cold start | New context; watch requests and imports until the card is ready, plus 5 seconds; exactly one card; 0 bytes of demo content; no WebGL, AudioContext, worker or RAF | `tests/project.mjs` (cold launch) | Passed |
+| | Retry when the model is missing and when the API is off | `tests/project-lifecycle.mjs` (model returns 404 and API off at the same time, **Thử lại** (Retry)); `tests/project.mjs` (API off) | Passed |
+| Standalone editor build | Build `VITE_EDITOR_ONLY=1` into its own folder: only HTML and CSS, both pages report an empty list, no cards, no scripts, no file sharing a path with public/, CSS points to no demo file | `tests/project-server.mjs` | Passed |
+| | The default build still has exactly one card; files copied from public/ equal their source in the catalog, same SHA-256 | `tests/project.mjs`; `tests/project-lifecycle.mjs` (42 files) | Passed |
+| Opening the demo | Catalog | `tools/studio/project-catalog.mjs` (88 assets) | Passed |
+| | Clips, sound by cue | `tests/studio-workshops.mjs` inspect, `tests/studio-character.mjs`, `tests/studio-sfx.mjs` | Passed |
+| | Seven workspaces, **Phòng tập** (Practice room) | `tests/studio-ui.mjs` workspaces, `tests/studio-sweep.mjs`, `tests/practice.mjs` | Passed |
+| | Golden images | `tools/studio/golden.mjs --compare work/f3-base` (run by hand, outside the gate): 114 frames, 56 identical, 0 over the noise threshold | Passed |
+| | Demo opening measured separately from the first screen | `tests/studio-boot.mjs` (static frame 0.5 s), `tools/studio/load-budget.mjs` (bytes, gate) and `--timed` (first paint and ready separately, outside the gate): `/` first paint 0.09 s, ready 3.33 s; 50 Mbps 0.19 s and 11.1 s; 48.55 MB | Passed |
+| Edit and save on the machine | Outside traffic blocked; edit a VFX preset, an SFX cue, import a model, remove and delete items; save, reload | `tests/project.mjs` | Passed |
+| | Restart both the app and the API and reopen: changes remain, deleted items do not come back, one card, nothing sent out | `tests/project-lifecycle.mjs` | Passed |
+| Save errors and recovery | Request does not reach the API | `tests/project.mjs` | Passed |
+| | API wrote but the response was lost; API stopped while a save was pending, then restarted; changes stay pending, retry writes exactly once | `tests/project-lifecycle.mjs`; `apps/api/tests/editor.test.ts` (repeated request) | Passed after fix `4b4e8e5` |
+| | Two windows on the same revision: one after the other and at the same time | `tests/project.mjs`; `tests/project-server.mjs` (exactly one 200, one 412); `apps/api/tests/editor.test.ts` | Passed |
+| | Studio update keeps data | `apps/api/tests/core.test.ts` (schema 1 up to current, with a copy from before the upgrade); `tests/project-lifecycle.mjs` (restart) | Passed |
+| | Cancel reset, failed backup, reset, restore from backup | `tests/project.mjs`; `apps/api/tests/editor.test.ts` (BACKUP_FAILED leaves the project unchanged) | Passed |
+| Close and switch fast | 10 rounds of opening to ready then closing from the **Dự án** menu; no RAF, worker, canvas or `__studio` on the home page within 3 s; after GC, document, listener and heap counts return to the home page level | `tests/project-lifecycle.mjs` | Passed |
+| | Close while the model is loading, then open an empty test project; no stale callbacks, no errors | `tests/project-lifecycle.mjs`; `tests/project.mjs` (10 cancelled loads) | Passed |
+| Isolation | Two projects with the same asset id; wrong-project key; cross-project notes, blobs, jobs and leases are refused; a new project has an empty catalog | `apps/api/tests/core.test.ts`, `apps/api/tests/api.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
+| | No test project in a normal install | `apps/api/tests/editor.test.ts` (default `configuredProjects`), `tests/project.mjs` (one card) | Passed |
+| Upgrade and rollback | Back up SQLite, objects, manifests, notes and images; restore into an empty folder, refuse a folder that has data | `apps/api/tests/core.test.ts`, `apps/api/tests/editor.test.ts` | Passed |
+| | New DB and DB with Tu Tiên, reopen without duplicates, Tu Tiên bundle at 30/60/120 FPS, rollback | `npm.cmd run local:verify` (`apps/api/verify.ts`, calls local-check in the tutien3d repo) | Passed |
+| | Mismatched rights, hash or data stops the write | `apps/api/tests/core.test.ts` (RIGHTS, BACKUP_CHECKSUM, STALE_CANDIDATE) | Passed |

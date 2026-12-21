@@ -1,33 +1,33 @@
-# Studio trống và dự án mẫu studio-demo
+# Empty Studio and the studio-demo sample project
 
-**Đã có:** Studio mở trên màn hình Dự án với đúng một thẻ **Studio Demo** (`studio-demo`), không tải game trước khi người dùng bấm Mở. Demo được sửa và lưu thẳng trên máy (SQLite và kho file trong AAA_HOME), có đóng khi chưa lưu, khôi phục mẫu ban đầu kèm sao lưu, cách ly theo dự án, và khóa trình duyệt mang mã dự án (`apps/studio/project/storage.ts`). Xem [hướng dẫn](../studio/guide.md), [nội dung demo](../../projects/studio-demo/README.md), [kiến trúc local](../architecture/local.md) và [nghiệm thu](../operations/verification.md).
+**Shipped:** the Studio opens on the **Dự án** (Projects) screen with exactly one **Studio Demo** card (`studio-demo`), and does not load the game before the user clicks **Mở** (Open). The demo is edited and saved directly on the machine (SQLite and the file store in AAA_HOME), with close-without-saving, restore to the original sample with a backup, per-project isolation, and browser keys carrying the project id (`apps/studio/project/storage.ts`). See the [guide](../studio/guide.md), the [demo contents](../../projects/studio-demo/README.md), the [local architecture](../architecture/local.md) and [acceptance](../operations/verification.md).
 
-## Ranh giới quyền sở hữu
+## Ownership boundary
 
-Quy tắc đang áp dụng khi thêm hoặc chuyển nội dung:
+Rules in force when adding or moving content:
 
-| Thuộc Studio | Thuộc dự án (studio-demo) |
+| Belongs to the Studio | Belongs to the project (studio-demo) |
 |---|---|
-| Màn hình dự án, bảy workspace, timeline, inspector, lệnh, undo và kiểm tra | Danh sách mục, tên nhân vật, cây vũ khí, clip, socket, marker, quy tắc chọn mục đầu tiên |
-| Bộ nạp GLB, VRM, animation, vật liệu, renderer, camera, sân trung tính, quản lý bộ nhớ | Xiao, HIYUKI, Tuyết Ly, Suhsin, hình nhân, đạo cụ, môi trường, sân mẫu và ánh sáng riêng |
-| Bộ phát hiệu ứng, công cụ chỉnh tham số, trình xem thư viện, bộ kiểm ảnh | Chiêu mẫu, công thức VFX cụ thể, shader riêng, texture, mesh, preset, danh mục phòng, ảnh xem trước |
-| Mixer, DSP, đồng hồ phát, công cụ đo, giải mã, điều khiển âm lượng | Foley và chỉ mục, cue, bộ dựng âm từng chiêu, bản thu, lời thoại, bảng liên kết âm với động tác |
-| Giao diện Phòng tập, đầu vào chung, mô phỏng tái sử dụng được | Luật đánh, đội hình, AI đối thủ, bảng hit, cân bằng và phản hồi riêng của demo |
-| SQLite, kho object, quyền, lịch sử, phê duyệt, sao lưu | Bản ghi nội dung, quan hệ phụ thuộc, quyền nguồn và dữ liệu biên tập của demo |
+| Project screen, seven workspaces, timeline, inspector, commands, undo and checks | Item list, character names, weapon tree, clips, sockets, markers, rule for choosing the first item |
+| GLB, VRM, animation and material loaders, renderer, camera, neutral stage, memory management | Xiao, HIYUKI, Tuyết Ly, Suhsin, dummies, props, environments, sample stages and their own lighting |
+| Effect emitters, parameter tools, library viewer, image checker | Sample moves, specific VFX recipes, own shaders, textures, meshes, presets, room catalog, previews |
+| Mixer, DSP, playback clock, measuring tools, decoding, volume control | Foley and its index, cues, per-move sound builders, recordings, voice lines, sound-to-motion link table |
+| **Phòng tập** (practice room) interface, shared input, reusable simulation | Combat rules, team setup, opponent AI, hit tables, balance and the demo's own feedback |
+| SQLite, object store, permissions, history, approvals, backups | Content records, dependencies, source permissions and the demo's editing data |
 
-- **Tách theo hành vi, không theo file.** Bộ phát nhận thời gian và tham số thuộc Studio; chuỗi kiếm của Xiao cùng màu, thời điểm và mesh của nó thuộc dự án. Giữ module kỹ thuật dùng chung trong `packages/`. Chưa có dự án thứ hai dùng thì không đưa cấu hình nhân vật vào SDK.
-- **Dữ liệu và quyền giữ chủ hiện tại.** Nguồn tải ngoài, 98 hiệu ứng tham khảo, 66 mẫu vật liệu, kit Charakuru, skill, API key và dữ liệu game khác không thuộc demo. Demo chỉ tham chiếu phần được phép. Không phát kèm ghi chú người dùng hay thư mục `work/`.
-- **Tu Tiên** là tích hợp tùy chọn: không cài sẵn, không hiện thẻ, chỉ nạp khi người dùng chủ động kết nối hoặc khi chạy bài tích hợp trong kho thử riêng ([hợp đồng](../../integrations/tutien3d/README.md)).
-- **ID ổn định** như `character-xiao`, không dùng đường dẫn làm khóa, không gắn v2, final hay latest.
+- **Split by behavior, not by file.** An emitter that takes time and parameters belongs to the Studio; Xiao's sword chain, with its colors, timing and meshes, belongs to the project. Keep shared technical modules in `packages/`. Until a second project uses it, do not put character configuration into the SDK.
+- **Data and rights keep their current owner.** Outside download sources, the 98 reference effects, the 66 material samples, the Charakuru kit, skills, API keys and other game data do not belong to the demo. The demo only references the parts it is allowed to. Do not ship user notes or the `work/` folder.
+- **Tu Tiên** is an optional integration: not preinstalled, no card shown, loaded only when the user chooses to connect it or when the integration test runs in its own test store ([contract](../../integrations/tutien3d/README.md)).
+- **Stable IDs** such as `character-xiao`; do not use paths as keys, and do not tag v2, final or latest.
 
-## Còn mở
+## Still open
 
-- **Tạo dự án trống.** Catalog 0 asset, 0 note, 0 preset, 0 job, chỉ có sân trung tính, không chép nội dung mẫu. `activeProject()` trong `apps/studio/project/storage.ts` hiện trả cố định `studio-demo`; khi có nhiều dự án nó phải lấy dự án đang mở. Kèm theo: thư viện asset theo dự án, thumbnail, phụ thuộc, quyền, lịch sử và khôi phục ([lộ trình](../roadmap.md)).
-- **Chuyển file vật lý.** Catalog đã sở hữu 88 file của demo, nhưng model và clip vẫn được phục vụ từ `public/`. Chuyển từng nhóm vào gói dự án, kiểm SHA-256 và mọi nơi gọi trước khi gỡ đường cũ. Model lớn vẫn ngoài Git theo [quy tắc dữ liệu](../operations/data.md).
-- **Mở Studio Demo không chỉ định mục** vẫn tải chunk trận đấu và Suhsin theo `startSet` trong `projects/studio-demo/content/items.ts`. Đích: mở như `&item=qing`.
-- **Preset lưu ngay sau khi Studio sẵn sàng có thể mất:** `resumeProject` trong `apps/studio/studio.ts` chạy sau `__studio.ready` và áp lại preset đã lưu.
-- **Đóng dự án** là điều hướng toàn trang; chưa đo bộ nhớ GPU của tiến trình, chưa thử mở Studio khi thiếu model (chỉ thử ở khởi động lạnh).
+- **Create an empty project.** Catalog with 0 assets, 0 notes, 0 presets, 0 jobs, only the neutral stage, no sample content copied. `activeProject()` in `apps/studio/project/storage.ts` currently always returns `studio-demo`; once there are several projects it must return the open project. Along with it: a per-project asset library, thumbnails, dependencies, permissions, history and restore ([roadmap](../roadmap.md)).
+- **Move the physical files.** The catalog already owns the demo's 88 files, but models and clips are still served from `public/`. Move each group into the project package, check SHA-256 and every caller before removing the old path. Large models stay outside Git under the [data rules](../operations/data.md).
+- **Opening Studio Demo without naming an item** still loads the fight chunk and Suhsin through `startSet` in `projects/studio-demo/content/items.ts`. Target: open as with `&item=qing`.
+- **A preset saved right after the Studio is ready can be lost:** `resumeProject` in `apps/studio/studio.ts` runs after `__studio.ready` and reapplies the saved preset.
+- **Closing a project** is a full-page navigation; the process's GPU memory has not been measured, and opening the Studio with a model missing has not been tested (only tested at cold start).
 
-## Bộ kiểm nghiệm bắt buộc
+## Required test suite
 
-Tám bài (khởi động lạnh, bản editor độc lập, mở demo, sửa và lưu tại máy, lỗi lưu và phục hồi, đóng và đổi nhanh, cách ly, nâng cấp và quay lui) cùng bài kiểm tự động của từng vế nằm trong bảng [Bộ kiểm nghiệm P6](../operations/verification.md). Mọi bài dùng AAA_HOME tạm, Chrome headless tắt âm và chặn request ra ngoài máy. Thêm vế mới vào bảng đó khi làm các việc còn mở ở trên.
+Eight tests (cold start, standalone editor build, open the demo, edit and save locally, save failure and recovery, close and quick switch, isolation, upgrade and rollback) and the automatic test for each part are in the table [P6 test suite](../operations/verification.md). Every test uses a temporary AAA_HOME, headless Chrome with audio muted, and blocks requests leaving the machine. Add new parts to that table when doing the open items above.

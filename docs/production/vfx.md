@@ -1,38 +1,38 @@
-# Hiệu ứng
+# Effects
 
-Mọi hiệu ứng trong trận đều dùng pool, dựng một lần và biên dịch sau màn hình tải (`packages/core/warm.ts`). Màu lấy từ bảng màu hiện tại trong `packages/renderer/theme.ts`: hiệu ứng đọc bảng đó thay vì tự đặt màu.
+Every in-fight effect uses a pool, is built once and is compiled after the loading screen (`packages/core/warm.ts`). Colors come from the current palette in `packages/renderer/theme.ts`: effects read that palette instead of setting their own colors.
 
-## Các hệ thống
+## Systems
 
-| Hệ thống | Vẽ gì |
+| System | What it draws |
 |---|---|
-| `packages/vfx/impact.ts` | Bộ nướng sẵn: vệt chém flipbook, mực, vòm sóng, mảnh vụn, vết sàn, phễu. Một material, `FlipbookVFXMaterial`, chọn dáng bằng `mode` nên mọi thứ dùng chung một chương trình shader. Lớp tối dưới lớp sáng, thêm một lớp khúc xạ |
-| `packages/vfx/curl.ts` | Hạt GPU chạy theo nhiễu curl |
-| `projects/studio-demo/content/vfx/havoc.ts` | Vết cắt và vết xé không gian, ấn chú và vết nứt sàn, cột, cầu, mảnh, đốm sáng |
-| `packages/vfx/fx.ts` | Dải lưỡi kiếm, vòng, tia lửa, số sát thương |
-| `projects/studio-demo/content/vfx/qingvfx.ts`, `projects/studio-demo/content/vfx/qingswarm.ts` | Dây mực thủy mặc và kiếm nhỏ của Qingxiao |
-| `packages/vfx/blade-style.ts`, `packages/vfx/tsvk/` | Kiểu lưỡi kiếm của Qingxiao và tối thượng Thiên Sương Vạn Kiếm |
-| `projects/studio-demo/content/practice/actors.ts` | Chớp trúng đòn của hình nộm, dư ảnh, bóng ma của Echo |
-| `packages/renderer/render.ts` | Méo không gian màn hình, khung va chạm, chỉnh màu của tối thượng, bloom |
+| `packages/vfx/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, debris, floor marks, funnels. One material, `FlipbookVFXMaterial`, picks the shape with `mode`, so everything shares one shader program. A dark layer under the bright layer, plus a refraction layer |
+| `packages/vfx/curl.ts` | GPU particles driven by curl noise |
+| `projects/studio-demo/content/vfx/havoc.ts` | Space cuts and tears, seals and floor cracks, pillars, spheres, shards, light motes |
+| `packages/vfx/fx.ts` | Blade ribbons, rings, sparks, damage numbers |
+| `projects/studio-demo/content/vfx/qingvfx.ts`, `projects/studio-demo/content/vfx/qingswarm.ts` | Qingxiao's ink-wash ribbons and small swords |
+| `packages/vfx/blade-style.ts`, `packages/vfx/tsvk/` | Qingxiao's blade style and the Thiên Sương Vạn Kiếm ultimate |
+| `projects/studio-demo/content/practice/actors.ts` | The dummy's hit flash, afterimages, Echo's ghosts |
+| `packages/renderer/render.ts` | Screen-space distortion, impact frames, the ultimate's color grading, bloom |
 
-Thời điểm hiệu ứng của Qingxiao bám clip qua `fireVfx` trong `projects/studio-demo/content/practice/team.ts`.
+Qingxiao's effect timing follows the clip through `fireVfx` in `projects/studio-demo/content/practice/team.ts`.
 
-Ngoài trận đấu:
+Outside the fight:
 
-- **Thư viện VFX** (workspace `library`): các phòng thử trong `apps/studio/vfx/rooms/`, mã hiệu ứng dùng chung trong `packages/vfx/library/`, `packages/vfx/thien-quang/` và gói [Huyết Hoa](huyet-hoa.md).
-- **HIYUKI**: hiệu ứng kiếm trong `projects/studio-demo/content/characters/hiyuki-katana/` (Iai) và `projects/studio-demo/content/effects/hiyuki-*/` (Combat, Twin, R1), xem [trang HIYUKI](character/hiyuki.md).
+- **Thư viện VFX** (VFX library; workspace `library`): the test rooms in `apps/studio/vfx/rooms/`, shared effect code in `packages/vfx/library/`, `packages/vfx/thien-quang/` and the [Huyết Hoa](huyet-hoa.md) package.
+- **HIYUKI**: sword effects in `projects/studio-demo/content/characters/hiyuki-katana/` (Iai) and `projects/studio-demo/content/effects/hiyuki-*/` (Combat, Twin, R1); see [the HIYUKI page](character/hiyuki.md).
 
-## Thêm một hiệu ứng trong trận
+## Adding an in-fight effect
 
-1. Dùng hình hoặc `mode` có sẵn trước. Material mới là một chương trình shader mới phải làm nóng.
-2. Lấy một pool cố định. Không tạo gì trong lúc đánh.
-3. Cho module một hàm `warm(on)` và gọi nó trong bước làm nóng. Kiểm bằng `node tools/test/probe-frame.mjs`: 0 chương trình liên kết giữa trận.
-4. Vẽ lớp tối dưới lớp sáng. Ánh sáng cộng thuần cháy thành trắng dưới bloom (ngưỡng trong `packages/renderer/render.ts`).
-5. Giữ hình lớn ra khỏi đường giữa máy quay và nhân vật.
-6. Xem trong Studio (workspace **Kỹ năng VFX**, tốc độ ½ và ¼), rồi chạy `node tests/team.mjs` để đo thời gian khung.
+1. Use an existing shape or `mode` first. A new material is a new shader program that must be warmed up.
+2. Take a fixed pool. Create nothing during a fight.
+3. Give the module a `warm(on)` function and call it in the warm-up step. Check with `node tools/test/probe-frame.mjs`: 0 programs linked mid-fight.
+4. Draw a dark layer under the bright layer. Pure additive light burns to white under bloom (the threshold is in `packages/renderer/render.ts`).
+5. Keep large shapes out of the line between the camera and the character.
+6. Look at it in the Studio (workspace **Kỹ năng VFX** (VFX skills), at ½ and ¼ speed), then run `node tests/team.mjs` to measure frame time.
 
-## Nguồn nướng sẵn
+## Baked sources
 
-`pipelines/blender/vfx_kit.py` dựng bảy mesh của `vfx_meshes.glb` (UV0 là hướng chảy, COLOR_0 là độ phủ mép). `tools/bake_flipbooks.py` vẽ bốn atlas 4×4 (R năng lượng, G độ đục, B độ mòn) và normal gợn sóng. Cả hai cho kết quả giống nhau mỗi lần chạy. Mesh vào thẳng `public/assets/vfx/`; atlas ghi PNG vào `assets/raw/vfx/`, rồi `node tools/optimize-assets.mjs vfx/` tạo bản WebP không mất dữ liệu mà Studio tải.
+`pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
 
-Ghi chú làm việc của vòng VFX gần nhất, kèm những chỗ còn kém video tham chiếu: `work/vfx-loop/BACKLOG.md`.
+Working notes from the latest VFX loop, with the places that still fall short of the reference video: `work/vfx-loop/BACKLOG.md`.

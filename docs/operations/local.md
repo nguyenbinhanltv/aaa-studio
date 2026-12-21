@@ -1,12 +1,12 @@
 # AAA Studio local · Windows
 
-Studio Demo lưu trực tiếp vào SQLite và kho file theo dự án. Khi chạy giao diện Vite, bộ xử lý trên máy mở kho trong lúc thực hiện yêu cầu. Nếu API độc lập đã mở trên cùng kho, giao diện dùng API đó. Tác vụ đọc và ghi chỉ nhận yêu cầu cùng nguồn qua loopback. Khóa chủ ở phía server. MCP chỉ đọc qua stdio. Worker Windows xác minh byte và SHA-256.
+Studio Demo saves directly to SQLite and a per-project file store. When the Vite interface runs, the handler on the machine opens the store while it serves a request. If the standalone API is already open on the same store, the interface uses that API. Read and write tasks accept only same-origin requests over loopback. The owner key lives on the server side. MCP is read-only over stdio. The Windows worker verifies bytes and SHA-256.
 
-Bản cài mới chỉ có studio-demo. Khởi động giao diện theo [README](../../README.md). Trang này dành cho trang quản trị, MCP, worker, sao lưu và kiểm thử tích hợp.
+A fresh install has only studio-demo. Start the interface as the [README](../../README.md) says. This page covers the admin page, MCP, the worker, backup and integration tests.
 
-## Chạy
+## Running
 
-Cần Node 24.14–24.x (đã kiểm với 24.22.3), Git và PowerShell. Bài tích hợp cần thêm repo game tutien3d (Three r187, đã cài dependency) và Chrome. Từ gốc worktree, chỉ cài khi thiếu dependency:
+You need Node 24.14–24.x (tested with 24.22.3), Git and PowerShell. The integration test also needs the tutien3d game repo (Three r187, dependencies installed) and Chrome. From the worktree root, install only when dependencies are missing:
 
 ```powershell
 Set-Location -LiteralPath .\apps
@@ -14,30 +14,30 @@ npm.cmd ci --ignore-scripts --no-audit --no-fund
 npm.cmd start
 ```
 
-Terminal in địa chỉ và đường dẫn khóa của từng dự án, dạng `<AAA_HOME>\sessions\studio-demo\owner.key`. Mở [Studio local](http://127.0.0.1:47831), chọn dự án, dán nội dung file đó. Khóa được tạo lại mỗi lần khởi động và chỉ giữ trong bộ nhớ trang. Chỉ dùng trên máy và thư mục cá nhân đáng tin cậy: ai đọc được file dưới cùng tài khoản Windows thì đọc được cả kho và khóa. Không đưa thư mục này vào Git, ổ đồng bộ hay thư mục chia sẻ.
+The terminal prints the address and the key path of each project, in the form `<AAA_HOME>\sessions\studio-demo\owner.key`. Open [Studio local](http://127.0.0.1:47831), pick the project and paste the contents of that file. The key is regenerated on every start and kept only in the page's memory. Use this only on a trusted personal machine and folder: anyone who can read files under the same Windows account can read both the store and the key. Do not put this folder in Git, a synced drive or a shared folder.
 
-Worker chạy trong terminal khác, cùng thư mục: `$env:AAA_PROJECT='studio-demo'` rồi `npm.cmd run worker`, hoặc `node worker/index.ts --once` để lấy một việc rồi thoát. Dừng worker trước, backend sau, bằng Ctrl+C. Backend khởi động lại thì khóa đổi: khởi động lại client và worker.
+The worker runs in another terminal, in the same folder: `$env:AAA_PROJECT='studio-demo'` then `npm.cmd run worker`, or `node worker/index.ts --once` to take one job and exit. Stop the worker first and the backend second, with Ctrl+C. When the backend restarts, the key changes: restart the client and the worker.
 
-| Biến | Mặc định và vai trò |
+| Variable | Default and role |
 |---|---|
-| AAA_HOME | `%LOCALAPPDATA%\AAAStudio\local`. Mỗi kho chỉ có một writer. Đặt ngoài repo, trên ổ cục bộ |
-| AAA_PORT | 47831, host cố định 127.0.0.1 |
-| AAA_PROJECT | Bắt buộc khi chạy MCP hoặc worker; thiếu thì lệnh dừng và nhắc chọn dự án |
-| AAA_PROJECTS | Danh sách dự án của backend, cách nhau bằng dấu phẩy. Mặc định là AAA_PROJECT nếu đã đặt, nếu không thì studio-demo |
-| AAA_GAME | Repo tutien3d, mặc định nằm cạnh repo Studio. Chỉ dùng cho lệnh thử tích hợp |
+| AAA_HOME | `%LOCALAPPDATA%\AAAStudio\local`. Each store has only one writer. Put it outside the repo, on a local drive |
+| AAA_PORT | 47831, host fixed at 127.0.0.1 |
+| AAA_PROJECT | Required when running MCP or the worker; without it the command stops and asks you to pick a project |
+| AAA_PROJECTS | The backend's project list, comma-separated. Defaults to AAA_PROJECT if set, otherwise studio-demo |
+| AAA_GAME | The tutien3d repo, by default next to the Studio repo. Used only by the integration test commands |
 
-## Thao tác trong kho
+## Working in the store
 
-Để thử cách ly, dừng API, đặt AAA_HOME vào một thư mục thử mới, đặt AAA_PROJECTS thành `tutien3d,sandbox-b` rồi chạy lại API. Terminal in khóa riêng cho từng dự án. Trả biến môi trường về mặc định sau khi thử.
+To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PROJECTS to `tutien3d,sandbox-b` and run the API again. The terminal prints a separate key for each project. Set the environment variables back to their defaults after the test.
 
-1. Thử ở `sandbox-b` với một file JSON như **sample.json**. Mã dùng chữ thường, số, gạch dưới hoặc gạch ngang. Tạo mới thì chọn bản gốc 0, nhập nguồn, quyền và bằng chứng. Mặc định private. Mỗi request tối đa 32 MiB tính cả base64.
-2. Chọn tài nguyên để xem từng bản, hash, quyền, dependency và file thiếu. Ghi chú theo frame. Gửi worker kiểm file rồi xem trạng thái. Hủy khi đang chạy sẽ chờ phản hồi hoặc hết lease 30 giây. Chỉ tác vụ đọc thuần được xếp lại, tối đa ba lần.
-3. Kiểm và đóng băng đúng phiên bản mới nhất. Bản private hoặc có dependency cũ bị chặn. Đọc bằng chứng, duyệt nội dung rồi duyệt phát hành. Sau yêu cầu sửa phải duyệt lại cả hai. Số release tăng từ 1, riêng cho từng mã. Mỗi gói có manifest, quyền từng file, hai ID duyệt và hash độc lập trong **published.json**.
-4. Dự án tutien3d chỉ nhận phát hành mẫu đối thủ có **body.glb**, **clips.json**, **effects.json**, **cues.json**. Hợp đồng nằm ở [motion.json](../../integrations/tutien3d/motion.json). Gói dùng clip nhúng, bốn socket, sáu slot, không tải URI ngoài. Tham số hiệu ứng và âm thanh chỉ áp cho chiêu quét có sẵn. Trình duyệt hiện bằng chứng dạng dữ liệu; xem hình và chuyển động qua game thử.
+1. Test in `sandbox-b` with a JSON file such as **sample.json**. Ids use lowercase letters, digits, underscores or hyphens. For a new item, pick base revision 0 and enter the source, rights and evidence. The default is private. Each request is at most 32 MiB, base64 included.
+2. Select an asset to see each revision, hash, rights, dependencies and missing files. Add notes per frame. Send the worker a file check and watch its status. Cancelling while it runs waits for a reply or for the 30-second lease to expire. Only pure read tasks are requeued, at most three times.
+3. Check and freeze exactly the newest revision. A private revision or one with an outdated dependency is blocked. Read the evidence, approve the content, then approve the release. After a change request, both approvals must be given again. Release numbers start at 1, separately for each id. Each bundle has a manifest, per-file rights, two approval IDs and an independent hash in **published.json**.
+4. The tutien3d project accepts only opponent template releases that have **body.glb**, **clips.json**, **effects.json** and **cues.json**. The contract is in [motion.json](../../integrations/tutien3d/motion.json). The bundle uses embedded clips, four sockets and six slots, and loads no external URIs. Effect and sound parameters apply only to the existing sweep move. The browser shows the evidence as data; check visuals and motion in the test game.
 
-## MCP và HTTP
+## MCP and HTTP
 
-Chạy tiến trình stdio bằng `node mcp/index.ts` sau khi backend sẵn sàng. Trong cấu hình dưới, thay đường dẫn bằng kết quả của `(Resolve-Path .\mcp\index.ts).Path` trong thư mục apps, đổi dấu gạch chéo ngược thành gạch chéo xuôi. Không chép khóa vào cấu hình.
+Start the stdio process with `node mcp/index.ts` once the backend is ready. In the configuration below, replace the path with the output of `(Resolve-Path .\mcp\index.ts).Path` in the apps folder, with backslashes changed to forward slashes. Do not copy the key into the configuration.
 
 ```json
 {
@@ -51,13 +51,13 @@ Chạy tiến trình stdio bằng `node mcp/index.ts` sau khi backend sẵn sàn
 }
 ```
 
-Tám tool: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Không có quyền duyệt, chạy shell, submit, hủy hay xuất bản. Đặt `AAA_HOME` và `AAA_PORT` giống backend nếu đổi mặc định.
+Eight tools: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. They have no right to approve, run a shell, submit, cancel or publish. Set `AAA_HOME` and `AAA_PORT` the same as the backend if you change the defaults.
 
-Hợp đồng HTTP ở [server.ts](../../apps/api/server.ts), client ở [client.ts](../../apps/api/client.ts), ví dụ chạy thật ở [api.test.ts](../../apps/api/tests/api.test.ts). Prefix `/studio-api/v1/projects/{project}`, bearer riêng theo dự án và vai trò. Ghi bằng JSON, kèm `Idempotency-Key` duy nhất; payload giống hệt có thể gửi lại cùng key. Nhập revision cần `If-Match` dạng `"0"` khớp base. Mã 412 nghĩa là đọc lại head; mã 409 cần xem mã lỗi cụ thể. Thu hồi bằng POST `releases/{name}/{version}/revoke` với body `{}`. Quyền được kiểm khi cài hoặc rollback. Bản HTML đã giao và cache độc lập mạng không nhận tin thu hồi sau đó.
+The HTTP contract is in [server.ts](../../apps/api/server.ts), the client in [client.ts](../../apps/api/client.ts), and a working example in [api.test.ts](../../apps/api/tests/api.test.ts). The prefix is `/studio-api/v1/projects/{project}`, with a separate bearer per project and role. Writes use JSON with a unique `Idempotency-Key`; an identical payload may be resent with the same key. Importing a revision needs `If-Match` in the form `"0"` matching the base. Code 412 means read the head again; for code 409, look at the specific error code. Revoke with POST `releases/{name}/{version}/revoke` and the body `{}`. Rights are checked on install or rollback. HTML builds already delivered and network-independent caches do not receive a later revocation.
 
-## Kiểm chứng
+## Verification
 
-Từ gốc worktree, với kho tạm (không dùng kho thật):
+From the worktree root, with a temporary store (not the real store):
 
 ```powershell
 $env:AAA_HOME = Join-Path $env:TEMP "aaa-check-$(Get-Date -Format 'yyyyMMdd-HHmmss')\local"
@@ -66,15 +66,15 @@ npm.cmd run local:check
 npm.cmd run local:verify
 ```
 
-- `local:check` chạy `tsc --noEmit` và 11 bài `apps/api/tests` (loopback, cách ly, lease, phát hành dở, migration, khôi phục worker, sửa tại chỗ, sao lưu, lưu lặp). Mất khoảng 30 giây.
-- `local:verify` tạo thư mục mới `pilot\run-*` cạnh AAA_HOME. Lệnh dùng mô hình procedural của game, xuất các track theo tick, đo sai số khi nạp lại, tạo hai revision chỉ khác màu quét và tần số cue. Chỉ dữ liệu local-test do bài thử tạo mới được duyệt dưới tên fixture-test. Bài dừng writer trước khi mở bản khôi phục, rồi gọi tools/assets/local-check.ts trong repo tutien3d: cache trống, lỗi quyền, sai byte, sai pin, rollback, replay trúng và trượt ở 30/60/120 FPS, qua HTTP loopback và file offline, Chrome headless tắt âm và chặn kết nối ngoài. Mất khoảng 30 giây. Hai repo phải ở cùng phiên bản hợp đồng.
-- Thư mục lượt thử có **fixture.json**, **game-check.json**, **pins.json**, `offline.png`, **guardian-1.html**, **guardian-2.html**, **rollback.html**, kho Studio (`studio`), `backup`, `restore` và `game-cache`. Thư mục `negative-tests` chứa file cố tình làm hỏng: không dùng làm nguồn phát hành.
+- `local:check` runs `tsc --noEmit` and the 11 tests in `apps/api/tests` (loopback, isolation, lease, half-finished release, migration, worker recovery, edit in place, backup, repeated save). It takes about 30 seconds.
+- `local:verify` creates a new folder `pilot\run-*` next to AAA_HOME. It uses the game's procedural model, exports the tracks per tick, measures the error on reload, and creates two revisions that differ only in sweep color and cue frequency. Only the local-test data the test creates is approved, under the name fixture-test. The test stops the writer before opening the restored copy, then calls tools/assets/local-check.ts in the tutien3d repo: empty cache, rights error, wrong bytes, wrong pin, rollback, replay hits and misses at 30/60/120 FPS, over loopback HTTP and offline files, with headless Chrome muted and external connections blocked. It takes about 30 seconds. Both repos must be at the same contract version.
+- The test run folder holds **fixture.json**, **game-check.json**, **pins.json**, `offline.png`, **guardian-1.html**, **guardian-2.html**, **rollback.html**, the Studio store (`studio`), `backup`, `restore` and `game-cache`. The `negative-tests` folder holds deliberately broken files: do not use them as a release source.
 
-Trong thư mục `apps`, các lệnh tương ứng là `npm.cmd run check`, `npm.cmd test` và `npm.cmd run verify`. `npm.cmd run demo` làm phần dựng kho của verify và dừng sau bước restore. Để mở kho của một lượt thử, đặt AAA_HOME vào thư mục `studio` của lượt đó rồi chạy `npm.cmd start`. Không dùng DB thử làm kho thật.
+In the `apps` folder, the matching commands are `npm.cmd run check`, `npm.cmd test` and `npm.cmd run verify`. `npm.cmd run demo` does the store-building part of verify and stops after the restore step. To open the store of a test run, point AAA_HOME at that run's `studio` folder and run `npm.cmd start`. Do not use a test DB as the real store.
 
-### Cài gói từ phía game
+### Installing bundles from the game side
 
-Trong repo tutien3d, dùng pin từ chính lượt verify đã chọn. `$run` là đường dẫn đầy đủ tới lượt đó. Cache và file build nằm trong lượt thử, ngoài repo game.
+In the tutien3d repo, use the pins from the verify run you chose. `$run` is the full path to that run. The cache and build files stay in the test run, outside the game repo.
 
 ```powershell
 Set-Location D:\METAGRIT\tutien3d
@@ -88,11 +88,11 @@ node ./tools/assets/local.ts build $cache (Join-Path $run 'manual.html')
 node ./tools/assets/local.ts rollback $cache $source
 ```
 
-Importer kiểm danh mục công bố, manifest, schema, hash, phạm vi sử dụng, bộ file, rig và nạp model trước khi đổi lock. Game dùng adapter nội bộ, không import chéo repo. HTML nhúng byte đã ghim, không cần Studio khi chơi. Giữ mặc định của game khi khởi chạy qua entry gốc.
+The importer checks the published catalog, manifest, schema, hash, usage scope, file set and rig, and loads the model before it changes the lock. The game uses an internal adapter, with no cross-repo imports. The HTML embeds the pinned bytes and does not need the Studio to play. Keep the game's defaults when launching through the original entry.
 
-### Sao lưu và khôi phục
+### Backup and restore
 
-Chạy trong thư mục `apps`. Dừng worker và backend. Đặt AAA_HOME về kho cần sao lưu. Chọn thư mục đích mới, trên ổ khác nếu có.
+Run this in the `apps` folder. Stop the worker and the backend. Point AAA_HOME at the store to back up. Choose a new destination folder, on another drive if you have one.
 
 ```powershell
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -104,12 +104,12 @@ node api/backup.ts restore $backup
 node api/backup.ts check
 ```
 
-- `check` báo dung lượng trống, WAL, lần sao lưu cuối, job quá hạn, file thiếu, blob không được tham chiếu, số bản ghi từng bảng và số file. Hai lần `check` trước và sau khôi phục phải ra cùng số bản ghi.
-- Snapshot gồm SQLite, object, manifest, ghi chú và ảnh của demo; không chứa khóa phiên.
-- Khôi phục chỉ vào thư mục chưa có: đích đã tồn tại bị từ chối với `NEW_LOCAL_DIRECTORY_REQUIRED`.
+- `check` reports free space, WAL, the last backup, overdue jobs, missing files, unreferenced blobs, the record count per table and the file count. The two `check` runs before and after restoring must give the same record counts.
+- The snapshot includes SQLite, objects, manifests, and the demo's notes and images; it does not contain session keys.
+- Restore only into a folder that does not exist yet: an existing destination is refused with `NEW_LOCAL_DIRECTORY_REQUIRED`.
 
-Chỉ chuyển writer sang kho khôi phục sau khi so số revision, approvals, hash và chạy game. Khi cần quay lại, dừng backend, đổi AAA_HOME về kho cũ. Nếu kho mới đã có ghi, đối chiếu audit trước; không tự gộp hai kho. Không sao chép riêng file sqlite chính đang mở. Migration giữ bản DB trước nâng cấp trên cùng ổ, cần giữ cả kho object. Lỗi đầy đĩa, thiếu file, release dở hay file lạ được giữ lại để đối soát, không tự xóa. Sao lưu trên cùng máy không bảo vệ khi mất máy.
+Switch the writer to the restored store only after comparing revision counts, approvals and hashes and running the game. To go back, stop the backend and point AAA_HOME at the old store. If the new store has already been written to, compare the audit first; do not merge two stores yourself. Do not copy the main sqlite file alone while it is open. Migration keeps the pre-upgrade DB on the same drive; the object store must be kept as well. Disk-full errors, missing files, half-finished releases and unknown files are kept for reconciliation, not deleted automatically. A backup on the same machine does not protect against losing the machine.
 
-## Ngoài phạm vi
+## Out of scope
 
-Không có: chuyển dữ liệu sản xuất vào kho, tự động hóa Blender, mocap hay GPU, upload, dịch vụ trả phí, tài khoản nhiều người, SDK phát hành độc lập, xem trước 3D trong trang quản trị, đánh giá nghệ thuật. Âm thanh chỉ được kiểm ở mức cấu hình cue, không nghe duyệt. Số đo Chrome headless là kết quả của máy thử. Cloud tạm hoãn.
+Not included: moving production data into the store, Blender automation, mocap or GPU, uploads, paid services, multi-user accounts, a standalone release SDK, 3D preview in the admin page, art review. Sound is checked only at the cue configuration level, not by listening. Headless Chrome measurements are results of the test machine. Cloud is on hold.

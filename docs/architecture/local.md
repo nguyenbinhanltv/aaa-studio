@@ -1,45 +1,47 @@
-# Kiến trúc local của AAA Studio
+# AAA Studio local architecture
 
-Studio lưu dữ liệu dự án vào SQLite và một kho file trên máy. Không cần Docker, máy chủ DB, tài khoản cloud hay Internet. Chạy, sao lưu và khôi phục: [AAA Studio local](../operations/local.md). Quyền sở hữu dữ liệu: [dữ liệu](../operations/data.md). Toàn cảnh Studio: [kiến trúc](overview.md). Cloud: [tạm hoãn](../planning/cloud.md).
+The Studio stores project data in SQLite and a file store on the machine. It needs no Docker, database server, cloud account or Internet. Running, backup and restore: [AAA Studio local](../operations/local.md). Data ownership: [data](../operations/data.md). The Studio as a whole: [architecture](overview.md). Cloud: [postponed](../planning/cloud.md).
 
-## Tiến trình và người ghi
+## Processes and writers
 
 ```mermaid
 flowchart LR
-  UI[Studio trong trình duyệt] -->|/__studio/projects/.../editor| Vite[Plugin Vite]
+  UI[Studio in the browser] -->|/__studio/projects/.../editor| Vite[Plugin Vite]
   Vite --> Editor[editor.ts]
-  Console[Trang quản trị] -->|loopback, khóa owner| API[server.ts]
-  MCP[MCP stdio] -->|loopback, khóa read| API
-  W[Worker] -->|loopback, khóa worker| API
-  Editor -->|khi backend giữ quyền ghi| API
+  Console[Admin page] -->|loopback, owner key| API[server.ts]
+  MCP[MCP stdio] -->|loopback, read key| API
+  W[Worker] -->|loopback, worker key| API
+  Editor -->|when the backend holds the write lock| API
   Editor --> Store
-  API --> Store[(Store: SQLite và kho file)]
-  Store --> R[Thư mục phát hành]
-  R --> I[Importer của game]
+  API --> Store[(Store: SQLite and file store)]
+  Store --> R[Release folder]
+  R --> I[Game importer]
 ```
 
-| Thành phần | File | Vai trò |
-|---|---|---|
-| Store | `apps/api/db.ts` | Mở `studio.sqlite`, chạy migration, đọc ghi kho file. Mọi thao tác ghi đi qua đây |
-| Backend HTTP | `apps/api/server.ts` | Nghe `127.0.0.1`, cổng `AAA_PORT` (mặc định 47831). Phục vụ API và trang quản trị |
-| Editor | `apps/api/editor.ts` | Tài liệu làm việc của `studio-demo`. Plugin `tools/vite-project.ts` gọi nó ở dev và preview |
-| Client Node | `apps/api/client.ts` | HTTP client có khóa phiên, dùng cho MCP, worker và editor |
-| MCP | `apps/mcp/index.ts` | Tám tool chỉ đọc qua stdio |
-| Worker | `apps/worker/index.ts` | Nhận job kiểm file, gửi báo cáo |
-| Sao lưu | `apps/api/backup.ts` | Snapshot, kiểm tra, khôi phục. Chạy được khi server dừng |
+In the diagram: the Studio in the browser calls the Vite plugin; the admin page uses the owner key, MCP the read key and the worker the worker key, all over loopback; the editor goes through the API when the backend holds the write lock; the Store (SQLite and the file store) writes the release folder, which the game's importer reads.
 
-**Một người ghi cho mỗi thư mục dữ liệu.** Store giữ một transaction độc quyền trên `writer.lock`. Tiến trình thứ hai mở cùng thư mục nhận `WRITER_BUSY`. Khi chưa chạy backend, plugin Vite tự mở Store cho từng yêu cầu của editor. Khi backend đang chạy, editor chuyển yêu cầu sang backend bằng khóa owner. MCP và worker không bao giờ mở SQLite: chúng chỉ gọi HTTP.
+| Component | File | Role |
+|---|---|---|
+| Store | `apps/api/db.ts` | Opens `studio.sqlite`, runs migrations, reads and writes the file store. Every write goes through here |
+| HTTP backend | `apps/api/server.ts` | Listens on `127.0.0.1`, port `AAA_PORT` (default 47831). Serves the API and the admin page |
+| Editor | `apps/api/editor.ts` | The working document of `studio-demo`. The `tools/vite-project.ts` plugin calls it in dev and preview |
+| Node client | `apps/api/client.ts` | HTTP client with a session key, used by MCP, the worker and the editor |
+| MCP | `apps/mcp/index.ts` | Eight read-only tools over stdio |
+| Worker | `apps/worker/index.ts` | Takes file-check jobs, sends reports |
+| Backup | `apps/api/backup.ts` | Snapshot, check, restore. Works while the server is stopped |
+
+**One writer per data folder.** The Store holds an exclusive transaction on `writer.lock`. A second process that opens the same folder gets `WRITER_BUSY`. When the backend is not running, the Vite plugin opens the Store itself for each editor request. When the backend is running, the editor forwards requests to the backend with the owner key. MCP and the worker never open SQLite: they only call HTTP.
 
 ## Store
 
-- **Gốc dữ liệu.** `AAA_HOME`, mặc định `%LOCALAPPDATA%\AAAStudio\local`. Store từ chối gốc nằm trong repo hoặc trên đường dẫn mạng UNC.
-- **Kết nối.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. Store kiểm lại FK và WAL sau khi bật. Mỗi giao dịch ghi mở bằng `BEGIN IMMEDIATE`. Hết thời gian chờ khóa trả `BUSY` (409, có `retryable`).
-- **Migration.** Bốn file `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, mỗi file một giao dịch. `schema_migrations` lưu checksum sau khi chuẩn hóa xuống dòng. Store từ chối migration đã sửa (`MIGRATION_CHANGED`), schema mới hơn mã (`NEWER_SCHEMA`) hoặc thiếu bậc (`MIGRATION_GAP`). Trước khi nâng một kho cũ, Store chép DB ra `before-v<N>-<uuid>.sqlite` bằng `VACUUM INTO`.
-- **File.** Mọi đường dẫn đi qua `guardPath`: từ chối symlink, junction và đường dẫn sai hoa thường. File mới tạo bằng cờ `wx`, quyền 0600, `fsync`. Ghi đè dùng file tạm rồi đổi tên. Đọc object luôn kiểm SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
+- **Data root.** `AAA_HOME`, default `%LOCALAPPDATA%\AAAStudio\local`. The Store refuses a root inside the repo or on a UNC network path.
+- **Connection.** `foreign_keys=ON`, `journal_mode=WAL`, `synchronous=FULL`, `busy_timeout=2500`. The Store checks FK and WAL again after turning them on. Each write transaction opens with `BEGIN IMMEDIATE`. A lock wait timeout returns `BUSY` (409, with `retryable`).
+- **Migrations.** Four files, `001-catalog.sql`, `002-release.sql`, `003-jobs.sql`, `004-requests.sql`, each in one transaction. `schema_migrations` stores a checksum after normalizing line endings. The Store refuses an edited migration (`MIGRATION_CHANGED`), a schema newer than the code (`NEWER_SCHEMA`) or a missing step (`MIGRATION_GAP`). Before upgrading an old store, the Store copies the DB to `before-v<N>-<uuid>.sqlite` with `VACUUM INTO`.
+- **Files.** Every path goes through `guardPath`: it refuses symlinks, junctions and paths with the wrong letter case. New files are created with the `wx` flag, mode 0600, and `fsync`. Overwrites use a temporary file and then a rename. Reading an object always checks its SHA-256 (`CHECKSUM_FAILED`, `MISSING_ARTIFACT`).
 
-### Bảng
+### Tables
 
-24 bảng nghiệp vụ, tất cả `STRICT`, cộng `schema_migrations`. Mọi bảng thuộc dự án dùng khóa ghép bắt đầu bằng `project`, nên hai dự án có cùng mã asset không đọc chéo được.
+24 business tables, all `STRICT`, plus `schema_migrations`. Every project table uses a composite key that starts with `project`, so two projects with the same asset id cannot read each other's data.
 
 ```mermaid
 erDiagram
@@ -64,109 +66,111 @@ erDiagram
   ASSET_VERSIONS ||--o{ NOTES : annotates
 ```
 
-| Migration | Bảng | Ràng buộc chính |
+| Migration | Tables | Main constraints |
 |---|---|---|
-| `001-catalog.sql` | `projects`, `project_profiles`, `move_contracts`, `assets`, `asset_versions`, `rights`, `blobs`, `version_files`, `dependencies`, `import_map`, `audit_events` | Revision duy nhất theo dự án, asset và hash. Quyền là `private`, `local-test` hoặc `redistributable`, kèm bằng chứng. Phụ thuộc trỏ tới revision cụ thể |
-| `002-release.sql` | `bundles`, `bundle_items`, `reviews`, `approvals`, `qa_runs`, `releases`, `release_pins` | Quyết định duyệt là `approved` hoặc `changes_requested`, chỉ thêm, không sửa. Release ở trạng thái `publishing`, `published` hoặc `revoked` |
-| `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | Job duy nhất theo dự án và request key. Attempt lưu worker, hash token, hạn lease. Ghi chú gắn revision và frame |
-| `004-requests.sql` | `requests` | Kết quả của lệnh ghi theo `Idempotency-Key` |
+| `001-catalog.sql` | `projects`, `project_profiles`, `move_contracts`, `assets`, `asset_versions`, `rights`, `blobs`, `version_files`, `dependencies`, `import_map`, `audit_events` | A revision is unique per project, asset and hash. Rights are `private`, `local-test` or `redistributable`, with evidence. Dependencies point to a specific revision |
+| `002-release.sql` | `bundles`, `bundle_items`, `reviews`, `approvals`, `qa_runs`, `releases`, `release_pins` | A review decision is `approved` or `changes_requested`, append-only, never edited. A release is in the state `publishing`, `published` or `revoked` |
+| `003-jobs.sql` | `jobs`, `job_attempts`, `job_inputs`, `job_outputs`, `notes` | A job is unique per project and request key. An attempt stores the worker, the token hash and the lease expiry. Notes are tied to a revision and a frame |
+| `004-requests.sql` | `requests` | Results of write commands by `Idempotency-Key` |
 
-## Kho file
+## File store
 
 ```text
 <AAA_HOME>/
   studio.sqlite  writer.lock  last-backup.json  before-v<N>-<uuid>.sqlite
   sessions/<project>/owner.key  read.key  worker.key
   projects/<project>/objects/<sha256>
-  projects/<project>/staging/<uuid>/                 bản phát hành đang dựng
+  projects/<project>/staging/<uuid>/                 release being built
   projects/<project>/staging/<job>/<attempt>/report.json
-  projects/<project>/releases/<name>/<version>/      manifest.json và file của gói
-  projects/<project>/published.json                  danh mục bản đã phát hành
-  projects/<project>/backups/<uuid>.json             bản sao trước khi đặt lại tài liệu làm việc
-  projects/<project>/annotations/                    ghi chú và ảnh của Studio
+  projects/<project>/releases/<name>/<version>/      manifest.json and the package files
+  projects/<project>/published.json                  list of published releases
+  projects/<project>/backups/<uuid>.json             copy taken before the working document is reset
+  projects/<project>/annotations/                    Studio notes and images
 ```
 
-Object lưu theo SHA-256, một lần cho mỗi dự án. Bài tích hợp tạo kho riêng trong `pilot/run-*` cạnh AAA_HOME.
+The notes in the tree, in order: the release being built; manifest.json and the bundle's files; the list of published releases; a copy taken before the working document is reset; Studio notes and images.
 
-## Catalog và revision
+Objects are stored by SHA-256, once per project. The integration run creates its own store in `pilot/run-*` next to AAA_HOME.
 
-`loadRevision()` trong `apps/api/catalog.ts` nhận danh sách file (base64), metadata, quyền, bằng chứng, phụ thuộc và revision gốc.
+## Catalog and revisions
 
-1. Tính SHA-256 từng file, kiểm JSON hợp lệ, từ chối file rỗng và tên trùng.
-2. Duyệt cây phụ thuộc, từ chối vòng (`DEPENDENCY_CYCLE`).
-3. Hash revision gồm hợp đồng, metadata, quyền, bằng chứng, phụ thuộc và danh sách file. Nếu hash đã có, trả revision cũ và ghi `import_map`. Nhập lại cùng dữ liệu không tạo bản trùng.
-4. Nếu chưa có, revision gốc phải bằng head (`STALE_BASE`, 412). Ghi object trước, rồi trong một giao dịch nâng head có điều kiện. Hai phiên cùng sửa revision 7 thì chỉ một phiên lên được 8.
+`loadRevision()` in `apps/api/catalog.ts` takes a list of files (base64), metadata, rights, evidence, dependencies and the base revision.
 
-Qua HTTP, lệnh tạo revision cần thêm header `If-Match` bằng revision gốc. Asset `studio-editor` và `local-*` của `studio-demo` chỉ editor được ghi.
+1. Compute the SHA-256 of each file, check that JSON is valid, and refuse empty files and duplicate names.
+2. Walk the dependency tree and refuse cycles (`DEPENDENCY_CYCLE`).
+3. The revision hash covers the contract, metadata, rights, evidence, dependencies and the file list. If the hash already exists, return the old revision and write `import_map`. Importing the same data again creates no duplicate.
+4. If it does not exist yet, the base revision must equal the head (`STALE_BASE`, 412). Write the objects first, then raise the head conditionally in one transaction. If two sessions both edit revision 7, only one reaches 8.
 
-## Tài liệu làm việc của Studio
+Over HTTP, the create-revision command also needs an `If-Match` header equal to the base revision. Only the editor may write the `studio-editor` and `local-*` assets of `studio-demo`.
 
-`editor()` trong `apps/api/editor.ts` lưu trạng thái của `studio-demo` thành revision `private` của asset `studio-editor`, file workspace.json: ghi chú, nhãn, mức cue, preset, góc nhìn và danh sách model.
+## Studio working document
 
-- **Lưu** nêu revision gốc và một request id. Lặp lại cùng request id trả đúng revision đã ghi. Model GLB tải lên thành asset `local-<uuid>`, tối đa 22 MB, không được có URI ngoài.
-- **Đặt lại** ghi bản sao tài liệu hiện tại vào `backups/`, kiểm hash, ghi sự kiện `editor-reset` vào `audit_events`, rồi lưu tài liệu trống.
-- **Khôi phục** chỉ nhận revision đã có bản sao từ một lần đặt lại.
-- Mọi lệnh ghi từ chối khi đĩa còn dưới 128 MB (`DISK_FULL`, 507).
+`editor()` in `apps/api/editor.ts` saves the state of `studio-demo` as a `private` revision of the `studio-editor` asset, in the file workspace.json: notes, labels, cue levels, presets, views and the model list.
 
-## Kiểm duyệt và phát hành
+- **Save** names the base revision and a request id. Repeating the same request id returns the revision already written. An uploaded GLB model becomes a `local-<uuid>` asset, up to 22 MB, with no external URIs.
+- **Reset** writes a copy of the current document to `backups/`, checks its hash, writes an `editor-reset` event to `audit_events`, then saves an empty document.
+- **Restore** only accepts a revision that has a copy from an earlier reset.
+- Every write command is refused when less than 128 MB of disk is left (`DISK_FULL`, 507).
 
-Trong `apps/api/release.ts`:
+## Review and release
 
-1. `candidate()` lấy đúng tập revision và phụ thuộc của một asset, tính hash gói và hash preview. Với `tutien3d`, gói phải có đúng body.glb, clips.json, effects.json, cues.json, khớp hợp đồng chuyển động, đủ socket và cây node hợp lệ.
-2. `prepare()` ghi gói, hai bước duyệt `content` và `publish` gắn hash preview, cùng một lần chạy QA.
-3. `decide()` thêm quyết định. Preview lệch trả `STALE_PREVIEW`. Bước `publish` cần bước `content` đã duyệt.
-4. `publish()` ghi release `publishing`, dựng thư mục trong `staging/`, ghi manifest.json, đổi tên sang thư mục phát hành, kiểm lại toàn bộ file rồi chốt `published` và cập nhật published.json.
-5. `revoke()` chuyển release sang `revoked`. Khi khởi động, `reconcile()` xử lý release còn dở ở `publishing`.
+In `apps/api/release.ts`:
 
-Game chỉ đọc thư mục phát hành đã chốt, không mở DB của Studio.
+1. `candidate()` takes the exact set of revisions and dependencies of an asset and computes the bundle hash and the preview hash. For `tutien3d`, the bundle must have exactly body.glb, clips.json, effects.json and cues.json, match the motion contract, have every socket and a valid node tree.
+2. `prepare()` writes the bundle, the two review steps `content` and `publish` tied to the preview hash, and one QA run.
+3. `decide()` adds a decision. A changed preview returns `STALE_PREVIEW`. The `publish` step needs the `content` step approved.
+4. `publish()` writes a `publishing` release, builds the folder in `staging/`, writes manifest.json, renames it to the release folder, checks every file again, then commits `published` and updates published.json.
+5. `revoke()` moves a release to `revoked`. At startup, `reconcile()` handles releases left unfinished in `publishing`.
 
-## Job và worker
+The game only reads committed release folders and never opens the Studio's DB.
 
-Trong `apps/api/jobs.ts`. Hiện chỉ có runner `verify`: kiểm hash và số byte của các file trong một revision.
+## Jobs and workers
 
-1. `plan()` trả kế hoạch: revision, danh sách file, chi phí 0. Không ghi gì.
-2. `submit()` tạo job `queued` theo request key. Cùng key khác nội dung trả `KEY_CONFLICT`.
-3. `claim()` chọn job `queued` cũ nhất trong giao dịch `BEGIN IMMEDIATE`, chuyển sang `running` có điều kiện, tạo attempt với token (chỉ lưu hash) và lease 30 s.
-4. Worker lấy file qua `input`, gửi `heartbeat` để gia hạn lease, rồi `complete`, `fail` hoặc `cancel`. Backend chỉ nhận kết quả của attempt hiện hành, còn hạn, đúng token, và báo cáo phải khớp đúng danh sách file đã lập kế hoạch.
-5. Lease hết hạn: job về `queued`, sau lần thứ ba thì `failed`. Job đang `cancelling` thành `cancelled`.
+In `apps/api/jobs.ts`. There is currently only the `verify` runner: it checks the hash and byte count of the files in a revision.
 
-`apps/worker/index.ts` lặp claim mỗi 1,5 s, ghi báo cáo vào thư mục tạm riêng, dừng khi job bị hủy. Cờ `--once` chạy một lượt.
+1. `plan()` returns a plan: the revision, the file list, cost 0. It writes nothing.
+2. `submit()` creates a `queued` job by request key. The same key with different content returns `KEY_CONFLICT`.
+3. `claim()` picks the oldest `queued` job in a `BEGIN IMMEDIATE` transaction, moves it to `running` conditionally, and creates an attempt with a token (only its hash is stored) and a 30 s lease.
+4. The worker fetches files through `input`, sends `heartbeat` to extend the lease, then `complete`, `fail` or `cancel`. The backend only accepts results from the current attempt, while the lease is valid, with the right token, and the report must match exactly the planned file list.
+5. When the lease expires, the job returns to `queued`; after the third time it becomes `failed`. A job in `cancelling` becomes `cancelled`.
 
-## API HTTP
+`apps/worker/index.ts` repeats claim every 1.5 s, writes reports to its own temporary folder, and stops when the job is cancelled. The `--once` flag runs one round.
 
-Gốc: `/studio-api/v1/projects/<project>/`. Mỗi lần khởi động, server tạo ba khóa ngẫu nhiên cho mỗi dự án và ghi vào `sessions/<project>/`. Dự án lấy từ `AAA_PROJECTS` hoặc `AAA_PROJECT`, mặc định `studio-demo`. `tutien3d` được đăng ký với hợp đồng `integrations/tutien3d/motion.json`.
+## HTTP API
 
-| Khóa | Được gọi |
+Root: `/studio-api/v1/projects/<project>/`. On each start, the server creates three random keys per project and writes them to `sessions/<project>/`. Projects come from `AAA_PROJECTS` or `AAA_PROJECT`, default `studio-demo`. `tutien3d` is registered with the contract `integrations/tutien3d/motion.json`.
+
+| Key | May call |
 |---|---|
-| `read` | GET `capabilities`, `assets` (tìm, phân trang), `assets/<asset>/versions/<rev>`, `reviews/<bundle>`, `releases/<name>/<version>` và `.../manifest`, `jobs/<id>`. POST `bundles/validate`, `plans` |
-| `owner` | Mọi quyền của `read`, thêm GET `notes`. POST `assets/<asset>/versions`, `bundles/prepare`, `reviews/<bundle>/decisions`, `releases`, `releases/<name>/<version>/revoke`, `jobs` (trả 202 và `Location`), `jobs/<id>/cancel`, `notes`, `qa-runs`. GET và POST `editor`, chỉ cho `studio-demo` |
-| `worker` | Chỉ POST `worker/claim` và `attempts/<job>/<input\|heartbeat\|complete\|fail\|cancel>` |
+| `read` | GET `capabilities`, `assets` (search, pagination), `assets/<asset>/versions/<rev>`, `reviews/<bundle>`, `releases/<name>/<version>` and `.../manifest`, `jobs/<id>`. POST `bundles/validate`, `plans` |
+| `owner` | Everything `read` can, plus GET `notes`. POST `assets/<asset>/versions`, `bundles/prepare`, `reviews/<bundle>/decisions`, `releases`, `releases/<name>/<version>/revoke`, `jobs` (returns 202 and `Location`), `jobs/<id>/cancel`, `notes`, `qa-runs`. GET and POST `editor`, only for `studio-demo` |
+| `worker` | Only POST `worker/claim` and `attempts/<job>/<input\|heartbeat\|complete\|fail\|cancel>` |
 
-- Server kiểm `Host` và `Origin` đúng `127.0.0.1:<cổng>`, chỉ nhận GET và POST, body JSON tối đa 32 MB, timeout 30 s, gửi CSP chặt. `/health` không cần khóa.
-- Lệnh ghi của owner phải có `Idempotency-Key`. Kết quả lưu trong `requests`. Gửi lại cùng key trả kết quả cũ. Cùng key khác nội dung trả `KEY_CONFLICT`.
-- Lỗi trả `{code, requestId, retryable, fieldErrors}`: 401 thiếu khóa, 403 sai quyền hoặc sai origin, 404 không có hoặc nằm ngoài dự án, 409 xung đột hoặc bận, 412 sai revision gốc, 413 body quá lớn, 415 sai kiểu, 422 dữ liệu sai, 507 hết đĩa.
-- Trang quản trị (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) nằm ở `/` của backend. Chủ máy dán khóa owner để xem catalog, chuẩn bị gói, duyệt, phát hành, gửi job và ghi chú.
+- The server checks that `Host` and `Origin` are exactly `127.0.0.1:<cổng>` (`<cổng>` = the port), accepts only GET and POST, JSON bodies up to 32 MB, a 30 s timeout, and sends a strict CSP. `/health` needs no key.
+- Owner write commands must have an `Idempotency-Key`. Results are stored in `requests`. Sending the same key again returns the old result. The same key with different content returns `KEY_CONFLICT`.
+- Errors return `{code, requestId, retryable, fieldErrors}`: 401 missing key, 403 wrong permission or wrong origin, 404 not found or outside the project, 409 conflict or busy, 412 wrong base revision, 413 body too large, 415 wrong type, 422 invalid data, 507 disk full.
+- The admin page (`apps/api/index.html`, `apps/api/app.js`, `apps/api/style.css`) is at the backend's `/`. The machine owner pastes the owner key to view the catalog, prepare bundles, review, release, submit jobs and write notes.
 
 ## MCP
 
-`apps/mcp/index.ts` dùng khóa `read` của dự án trong `AAA_PROJECT` (bắt buộc). Tám tool, đều đánh dấu chỉ đọc: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Lỗi trả mã của backend hoặc `BACKEND_UNAVAILABLE`. Không có tool ghi, duyệt, phát hành, gửi job hay chạy lệnh.
+`apps/mcp/index.ts` uses the `read` key of the project in `AAA_PROJECT` (required). Eight tools, all marked read-only: `studio_capabilities`, `asset_search`, `asset_inspect`, `bundle_validate`, `review_get`, `bundle_resolve`, `request_plan`, `job_status`. Errors return the backend's code or `BACKEND_UNAVAILABLE`. There are no tools to write, review, release, submit jobs or run commands.
 
-## Sao lưu và kiểm tra
+## Backup and checks
 
 `apps/api/backup.ts`:
 
-- **Snapshot** dùng SQLite Backup API, từ chối khi còn release `publishing`. Chép object, thư mục phát hành, ghi chú và bản sao của editor kèm hash, rồi ghi last-backup.json.
-- **Khôi phục** chỉ vào thư mục local mới, chưa tồn tại. Kiểm hash từng file, `integrity_check`, `foreign_key_check` và so trạng thái với bản đã sao lưu.
-- **Kiểm tra** báo dung lượng trống, cỡ WAL, lần sao lưu cuối, lease quá hạn, object thiếu và object mồ côi, kèm kiểm toàn vẹn.
+- **Snapshot** uses the SQLite Backup API and refuses while any release is still `publishing`. It copies objects, release folders, notes and the editor's copies with their hashes, then writes last-backup.json.
+- **Restore** only goes into a new local folder that does not exist yet. It checks every file's hash, `integrity_check`, `foreign_key_check`, and compares the state with the backed-up copy.
+- **Check** reports free space, WAL size, the last backup, expired leases, missing objects and orphan objects, along with an integrity check.
 
-Lệnh chạy: [AAA Studio local](../operations/local.md).
+Commands: [AAA Studio local](../operations/local.md).
 
-## Tích hợp Tu Tiên
+## Tu Tiên integration
 
-`apps/api/demo.ts` chạy bài tích hợp trên kho thử trong `pilot/run-*`, dùng repo game ở `AAA_GAME` (mặc định thư mục `tutien3d` cạnh repo). Bài lấy fixture từ game, nạp hai revision của gói `guardian`, chạy job kiểm, duyệt, phát hành, sao lưu và khôi phục. `apps/api/verify.ts` sau đó cho importer của game nạp gói từ kho đã khôi phục. Game sở hữu importer, cache, lock và quay lui: [Tu Tiên](../../integrations/tutien3d/README.md).
+`apps/api/demo.ts` runs the integration on a test store in `pilot/run-*`, using the game repo at `AAA_GAME` (default: the `tutien3d` folder next to the repo). The run takes fixtures from the game, loads two revisions of the `guardian` bundle, runs a check job, reviews, releases, backs up and restores. `apps/api/verify.ts` then has the game's importer load the bundle from the restored store. The game owns the importer, cache, lock and rollback: [Tu Tiên](../../integrations/tutien3d/README.md).
 
-## Giới hạn hiện tại
+## Current limits
 
-- Studio chỉ ghi tài liệu làm việc của `studio-demo` vào SQLite. Ghi chú có ảnh vẫn ghi file qua Vite, preset và dữ liệu khác nằm trong trình duyệt. Tài sản nhân vật hiện hành chưa nhập vào catalog.
-- Worker chỉ có runner `verify`. MCP không có tool ghi.
-- Một người dùng Windows, nhiều dự án. Cách ly theo dự án là cách ly logic: ai đọc được file DB vẫn đọc được mọi dự án.
+- The Studio only writes the working document of `studio-demo` to SQLite. Notes with images are still written as files through Vite; presets and other data live in the browser. The current character assets are not imported into the catalog yet.
+- The worker only has the `verify` runner. MCP has no write tools.
+- One Windows user, many projects. Isolation per project is logical: anyone who can read the DB file can read every project.

@@ -1,21 +1,21 @@
 # HIYUKI · VOICEVOX:九州そら
 
-Thoại chiến đấu trong Studio dùng 九州そら, ノーマル, speaker 16, dựng trên VOICEVOX Engine 0.26.2 cục bộ. Giữ ghi công **VOICEVOX:九州そら** trên mọi media dùng các câu này. Bản Kohaku cũ và các bộ xem trước độc lập vẫn còn để so.
+Combat voice lines in the Studio use 九州そら, ノーマル, speaker 16, built on a local VOICEVOX Engine 0.26.2. Keep the credit **VOICEVOX:九州そら** on every piece of media that uses these lines. The old Kohaku version and the standalone preview sets are still kept for comparison.
 
-Từ gốc dự án, khi VOICEVOX nghe ở 127.0.0.1 cổng 50021, có Python, NumPy, SciPy và hai dự án Foley đã duyệt trong `work/hiyuki-twin`:
+From the project root, when VOICEVOX is listening on 127.0.0.1 port 50021, with Python, NumPy, SciPy and the two approved Foley projects in `work/hiyuki-twin`:
 
 ```powershell
 python pipelines/voice/voicevox/sora.py
 ```
 
-Lệnh ghi vào `work/voice/hiyuki/sora`: sáu take chiến đấu, một cuộn nghe khô, query tổng hợp, offset mẫu, hai bản phối đầy đủ 48 kHz và đường bao miệng 60 Hz. Câu Iai bắt đầu ở khung 128 trên đồng hồ 30 Hz. Hai chiêu còn lại giữ cửa sổ cue trong voice.json gốc của từng giọng, chỉ rút khoảng lặng trong 風よ、集え。. Studio không chạy Engine.
+The command writes to `work/voice/hiyuki/sora`: six combat takes, one dry listening reel, the synthesis queries, sample offsets, two full 48 kHz mixes and a 60 Hz mouth envelope. The Iai line starts at frame 128 on the 30 Hz clock. The other two moves keep the cue windows from each voice's original voice.json, and only the silences in 風よ、集え。 are shortened. The Studio does not run the Engine.
 
-## Thay một take
+## Replacing a take
 
-1. Kiểm manifest cue mới và WAV trước khi chép `work/voice/hiyuki/sora/sora-freeze.wav` vào `projects/studio-demo/content/characters/hiyuki-katana/`.
-2. Khớp offset trong `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` và metadata mẫu đã kiểm trong `tests/hiyuki-kohaku.mjs` với take đã chọn.
-3. Chạy `node pipelines/hiyuki-twin/studio.mjs` để đóng gói hai chiêu còn lại với đường bao miệng mới, rồi chạy riêng từng bài trình duyệt tắt tiếng.
+1. Check the new cue manifest and the WAV before copying `work/voice/hiyuki/sora/sora-freeze.wav` into `projects/studio-demo/content/characters/hiyuki-katana/`.
+2. Match the offsets in `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` and the checked sample metadata in `tests/hiyuki-kohaku.mjs` to the chosen take.
+3. Run `node pipelines/hiyuki-twin/studio.mjs` to package the other two moves with the new mouth envelope, then run each muted browser test on its own.
 
-## Nghe thử nhanh qua MCP
+## Quick listening through MCP
 
-Dự án Codex cục bộ có hai mục stdio `voicevox` (50021) và `aivisspeech` (10101). Cả hai chạy `npx -y @kajidog/mcp-tts-voicevox --url` kèm URL Engine. Dùng `voicevox_get_speakers` để lấy ID hiện hành và `voicevox_synthesize_file` với text, speaker, output và speedScale tùy chọn để lưu im lặng. Công thức hàng loạt gọi thẳng Engine để đặt cao độ, ngữ điệu, khoảng ngắt và pre-roll đã duyệt.
+The local Codex project has two stdio entries, `voicevox` (50021) and `aivisspeech` (10101). Both run `npx -y @kajidog/mcp-tts-voicevox --url` with the Engine URL. Use `voicevox_get_speakers` to get the current IDs, and `voicevox_synthesize_file` with text, speaker, output and an optional speedScale to save silently. The batch recipe calls the Engine directly to set the approved pitch, intonation, pauses and pre-roll.

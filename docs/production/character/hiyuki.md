@@ -1,71 +1,71 @@
 # HIYUKI
 
-HIYUKI là avatar VRM của người dùng, làm bằng Charakuru và xuất thành GLB riêng. Cô chỉ có trong Studio, không phải đấu thủ: đứng ở chỗ riêng trên đĩa sàn của mình, không vào Phòng tập, không có phím ra đòn hay sát thương. Mọi dữ liệu của cô tải lần đầu khi chọn HIYUKI.
+HIYUKI is the user's VRM avatar, made with Charakuru and exported as its own GLB. She exists only in the Studio and is not a fighter: she stands in her own spot on her floor disc, does not enter the **Phòng tập** (training room), and has no attack keys or damage. All of her data loads the first time HIYUKI is selected.
 
-**Có chớp sáng nhanh** ở nhiều bộ kiếm. Bật **Giảm chớp** trong bảng Âm thanh để hạ ánh sáng của vệt, hạt và lớp lóe ở Iai, Combat, Twin và R1. Studio phải tắt tiếng khi kiểm thử: bấm `M` hoặc nút loa trước khi phát.
+**There are fast flashes** in several sword sets. Turn on **Giảm chớp** (reduce flashes) in the **Âm thanh** (audio) panel to lower the light of the trails, particles and flare layers in Iai, Combat, Twin and R1. The Studio must be muted when testing: press `M` or the speaker button before playing.
 
-## Xem trong Studio
+## Viewing in the Studio
 
-| Muốn xem | Workspace → chỗ chọn |
+| To view | Workspace → where to select |
 |---|---|
-| Mọi clip (diễn, kiếm, Combat) | **Hoạt ảnh** → ô **Nhân vật** chọn HIYUKI → danh sách clip, theo nhóm bên dưới. Ô **Tìm clip** nhận "Tuyết Mai" để lọc các bộ kiếm |
-| Chiêu kiếm có mốc chạm | **Kỹ năng VFX** → HIYUKI → danh sách chiêu. Nhóm **Chiêu hoàn chỉnh** gồm 13 bản: Iai, 7 chiêu Twin, 2 biến thể Hồng Nguyệt và 3 chiêu R1. Các nhóm khác chứa động tác Combat và đoạn con |
-| Cue âm của Iai | **Thư viện SFX** → cue HIYUKI, kèm khung bắt đầu trên clip kiếm |
-| Model, rig, điểm gắn | **Nhân vật** → Sổ nhân vật → HIYUKI |
+| Every clip (acting, sword, Combat) | **Hoạt ảnh** (animation) → the **Nhân vật** (character) box, select HIYUKI → the clip list, by the groups below. The **Tìm clip** (find clip) box accepts "Tuyết Mai" to filter the sword sets |
+| Sword moves with contact marks | **Kỹ năng VFX** (VFX skills) → HIYUKI → the move list. The **Chiêu hoàn chỉnh** (complete moves) group has 13 entries: Iai, 7 Twin moves, 2 Hồng Nguyệt variants and 3 R1 moves. The other groups hold Combat moves and sub-segments |
+| Iai sound cues | **Thư viện SFX** (SFX library) → the HIYUKI cue, with its start frame on the sword clip |
+| Model, rig, attachment points | **Nhân vật** → **Sổ nhân vật** (character book) → HIYUKI |
 
-Mở thẳng một clip bằng địa chỉ, ví dụ bài diễn Combat: `/?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1`. Đổi `clip` thành tên clip trong các bảng dưới.
+Open a clip directly by address, for example the Combat routine: `/?project=studio-demo&ws=animation&item=hiyuki&clip=HYK_DEMO&loop=1`. Change `clip` to a clip name from the tables below.
 
-Trên hàng transport, góc **Toàn thân** theo máy quay riêng của chiêu. **Tại chỗ** trừ quãng tiến trên mặt sàn nhưng giữ nhún hông và độ cao bật nhảy; tắt nó để xem quãng tiến thật. Bỏ chọn **VFX** trong bảng của chiêu để xem tay, chân và mũi kiếm.
+On the transport row, the **Toàn thân** (full body) view follows the move's own camera. **Tại chỗ** (in place) removes the forward travel on the floor but keeps the hip bob and the jump height; turn it off to see the real travel. Uncheck **VFX** in the move's panel to see the hands, feet and sword tip.
 
-## Model và đạo cụ
+## Model and props
 
-| File | Nội dung |
+| File | Contents |
 |---|---|
-| `public/assets/hiyuki/HIYUKI.glb` | 5 clip gốc (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 khớp, 26 morph mặt `EA_*` (chớp mắt hai bên và từng bên, mắt, mày, khóe môi, nguyên âm `EA_aa/ih/ou/ee/oh`), hai xương gắn `katana_grip.R` và `katana_hip.L`. Không có trong git: dựng lại theo [assets.md](../assets.md#hiyuki) |
-| `public/assets/hiyuki/katana.glb`, `saya.glb` | Kiếm và vỏ trong hệ tọa độ tay cầm. Vỏ luôn ở hông trái. Khi clip cần kiếm trên tay, kiếm chuyển sang `katana_grip.R` |
+| `public/assets/hiyuki/HIYUKI.glb` | 5 original clips (`idle`, `walk`, `cheer`, `wave_goodbye_01`, `ue_katana_iai`), 138 joints, 26 face morphs `EA_*` (blink on both sides and on each side, eyes, brows, mouth corners, vowels `EA_aa/ih/ou/ee/oh`), two attachment bones `katana_grip.R` and `katana_hip.L`. Not in git: rebuild it as described in [assets.md](../assets.md#hiyuki) |
+| `public/assets/hiyuki/katana.glb`, `saya.glb` | Sword and scabbard in the grip coordinate frame. The scabbard is always on the left hip. When a clip needs the sword in hand, the sword moves to `katana_grip.R` |
 
-`apps/studio/avatar.ts` nạp model, gắn kiếm, dựng danh sách clip và nạp các bộ dưới đây. Lúc nạp, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` chỉnh góc ngón trên các kênh cầm kiếm và nội suy trọng số vùng cổ trên GLB trong bộ nhớ. Khi xuất lại model, kiểm tên mesh, số đỉnh và tỉ lệ trong file này.
+`apps/studio/avatar.ts` loads the model, attaches the sword, builds the clip list and loads the sets below. At load time, `projects/studio-demo/content/characters/hiyuki-katana/fit.ts` adjusts finger angles on the sword-holding channels and interpolates the neck-area weights on the in-memory GLB. When you export the model again, check the mesh names, vertex counts and scale in this file.
 
-## Diễn và lời thoại
+## Acting and dialogue
 
-Mã: `projects/studio-demo/content/characters/hiyuki-performance/`. Chuyển động, nét mặt và mốc giọng nằm trong `acting.json.gz`, mỗi câu một WAV. Thân dựng bằng code trên vòng Idle, mặt dùng 26 morph sẵn có, khẩu hình theo nguyên âm của bản thu. Tua thì giọng dừng, tạm dừng thì miệng đứng yên, tắt tiếng thì không phát. Dựng lại và kiểm: [pipelines/hiyuki-iai](../../../pipelines/hiyuki-iai/README.md).
+Code: `projects/studio-demo/content/characters/hiyuki-performance/`. Motion, facial expressions and voice marks are in `acting.json.gz`, with one WAV per line. The body is built in code on top of the Idle loop, the face uses the 26 existing morphs, and the mouth shapes follow the vowels of the recording. Scrubbing stops the voice, pausing freezes the mouth, and muting means nothing plays. Rebuild and check: [pipelines/hiyuki-iai](../../../pipelines/hiyuki-iai/README.md).
 
-| Nhóm | Clip | Nhãn | Dài | Câu thoại |
+| Group | Clip | Label | Length | Line |
 |---|---|---|---:|---|
-| Biểu cảm | `idle` | Đứng chờ | 12,3 s, lặp | |
-| Biểu cảm | `walk` | Đi bộ | 11,2 s, lặp | |
-| Biểu cảm | `cheer` | Cổ vũ | 11,6 s | ありがとう。 |
-| Biểu cảm | `wave_goodbye_01` | Ngồi vẫy tay (có ghế và bệ chân) | 5,3 s | またね。 |
-| Biểu cảm | `greet` | Chào đón | 2,4 s | おかえり。 |
-| Biểu cảm | `idle_saya` | Chạm vỏ kiếm | 4,8 s | |
-| Biểu cảm | `listen` | Lắng nghe | 2,0 s | うん、聞いてる。 |
-| Thế kiếm | `ready` | Vào thế | 1,6 s | 行きます。 |
-| Thế kiếm | `guard_idle` | Thế thủ | 3,2 s, lặp | |
-| Thế kiếm | `evade_side` | Né ngang (tiến 35,4 cm khi tắt Tại chỗ) | 0,9 s | |
-| Thế kiếm | `hit_light` | Trúng đòn nhẹ | 0,85 s | |
-| Thế kiếm | `victory` | An tâm | 3,6 s | もう、大丈夫。 |
-| Quyến rũ | `allure_glance` | Liếc nhìn | 4,0 s | ふふ…見とれてた？ |
-| Quyến rũ | `allure_hair` | Vén tóc | 4,65 s | 近くで見ても、いいのよ？ |
-| Quyến rũ | `allure_secret` | Bí mật | 4,23 s | …これは、内緒ね。 |
-| Quyến rũ | `allure_tease` | Ngại ngùng | 4,75 s | そんなに見つめたら、照れちゃう。 |
-| Quyến rũ | `allure_lean` | Ở lại thêm | 5,72 s | ねえ…もう少しだけ、そばにいて。 |
-| Quyến rũ | `allure_bye` | Hẹn gặp lại | 4,42 s | また来てね。待ってるから。 |
+| Biểu cảm (expression) | `idle` | Đứng chờ (standing by) | 12.3 s, loop | |
+| Biểu cảm | `walk` | Đi bộ (walk) | 11.2 s, loop | |
+| Biểu cảm | `cheer` | Cổ vũ (cheer) | 11.6 s | ありがとう。 |
+| Biểu cảm | `wave_goodbye_01` | Ngồi vẫy tay (sitting wave; with chair and footrest) | 5.3 s | またね。 |
+| Biểu cảm | `greet` | Chào đón (welcome) | 2.4 s | おかえり。 |
+| Biểu cảm | `idle_saya` | Chạm vỏ kiếm (touch scabbard) | 4.8 s | |
+| Biểu cảm | `listen` | Lắng nghe (listen) | 2.0 s | うん、聞いてる。 |
+| Thế kiếm (sword stance) | `ready` | Vào thế (take stance) | 1.6 s | 行きます。 |
+| Thế kiếm | `guard_idle` | Thế thủ (guard) | 3.2 s, loop | |
+| Thế kiếm | `evade_side` | Né ngang (side dodge; travels 35.4 cm with Tại chỗ off) | 0.9 s | |
+| Thế kiếm | `hit_light` | Trúng đòn nhẹ (light hit) | 0.85 s | |
+| Thế kiếm | `victory` | An tâm (at ease) | 3.6 s | もう、大丈夫。 |
+| Quyến rũ (allure) | `allure_glance` | Liếc nhìn (glance) | 4.0 s | ふふ…見とれてた？ |
+| Quyến rũ | `allure_hair` | Vén tóc (brush hair aside) | 4.65 s | 近くで見ても、いいのよ？ |
+| Quyến rũ | `allure_secret` | Bí mật (secret) | 4.23 s | …これは、内緒ね。 |
+| Quyến rũ | `allure_tease` | Ngại ngùng (shy) | 4.75 s | そんなに見つめたら、照れちゃう。 |
+| Quyến rũ | `allure_lean` | Ở lại thêm (stay a little longer) | 5.72 s | ねえ…もう少しだけ、そばにいて。 |
+| Quyến rũ | `allure_bye` | Hẹn gặp lại (see you again) | 4.42 s | また来てね。待ってるから。 |
 
-Bốn clip đầu là preset Tripo đã retarget. Các clip còn lại và mọi nét mặt được dựng cho cô. Sáu clip Quyến rũ là lớp thân đặt lên đoạn cuối vòng Idle nên kết thúc đúng khung đầu của Idle. Tay kiếm bên trái để yên vì vỏ ở hông trái, cử chỉ dùng tay phải. Giới hạn nội dung: quyến rũ là tự tin, trêu nhẹ, ánh mắt và nhịp chậm, không có nội dung người lớn (điều khoản giọng 九州そら cấm dùng cho dịch vụ tình dục và trái 公序良俗).
+The first four clips are retargeted Tripo presets. The other clips and every facial expression were made for her. The six Quyến rũ clips are a body layer placed on the end of the Idle loop, so they finish exactly on Idle's first frame. The left sword hand stays still because the scabbard is on the left hip; gestures use the right hand. Content limit: allure means confidence, light teasing, eye contact and slow timing, with no adult content (the 九州そら voice terms forbid use for sexual services and anything against 公序良俗).
 
-## Bộ kiếm Tuyết Mai
+## Tuyết Mai sword sets
 
-Mọi bộ kiếm dùng chung rig, kiếm và vỏ trên sân HIYUKI, chạy ở 60 Hz (Iai 30 Hz), và cùng bảng màu Tuyết Mai. Mốc cam trên thanh thời gian là nhịp chạm.
+All sword sets share the rig, sword and scabbard on the HIYUKI stage, run at 60 Hz (Iai at 30 Hz), and use the same Tuyết Mai palette. The orange marks on the timeline are contact beats.
 
 ### Iai
 
-Clip `ue_katana_iai`, nhãn **Iai katana (9,9 s)**, nhóm **Tuyết Mai · Kiếm**: 297 khung ở 30 Hz, kiếm trên tay phải. Câu 「凍れ。」 vào ở f128. Hiệu ứng ở `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, hình nộm trong `dummy.ts`, mốc trong `timing.ts`). Âm là cue tổng hợp trong `sfx-cues.ts`, render cùng bảng trong trình duyệt và ngoại tuyến bằng `node pipelines/audio/hiyuki-katana.mjs`. Trên localhost, bảng nghe thử (`audition.ts`) cho so các bản katana cục bộ; thiếu gói đó thì Studio dùng Foley CC0 và âm tổng hợp.
+Clip `ue_katana_iai`, label **Iai katana (9,9 s)**, group **Tuyết Mai · Kiếm**: 297 frames at 30 Hz, sword in the right hand. The line 「凍れ。」 starts at f128. The effects are in `projects/studio-demo/content/characters/hiyuki-katana/` (`fx.ts`, `prims.ts`, the dummy in `dummy.ts`, marks in `timing.ts`). The sound is a synthesized cue in `sfx-cues.ts`, rendered from the same table in the browser and offline with `node pipelines/audio/hiyuki-katana.mjs`. On localhost, the audition panel (`audition.ts`) lets you compare the local katana takes; without that pack the Studio uses CC0 Foley and synthesized sound.
 
-### Năm bộ Twin, Lôi Trảm và Thủy Trảm
+### Five Twin sets, Lôi Trảm and Thủy Trảm
 
-Mã: `projects/studio-demo/content/characters/hiyuki-twin/`. Mỗi bộ có một clip liền trong nhóm **Tuyết Mai · Kiếm** và các đoạn con trong nhóm **Tuyết Mai · <tên bộ>**. Đoạn con cắt từ cùng đồng hồ của clip liền. Mỗi bộ có sân tối riêng, một bản phối âm sẵn và mã VFX chung với trình xem độc lập. Đổi sang clip khác thì sân cũ trở lại.
+Code: `projects/studio-demo/content/characters/hiyuki-twin/`. Each set has one continuous clip in the **Tuyết Mai · Kiếm** group and sub-segments in the **Tuyết Mai · <set name>** group. The sub-segments are cut from the same clock as the continuous clip. Each set has its own dark stage, a pre-mixed audio track and VFX code shared with the standalone viewer. Switching to another clip brings back the previous stage.
 
-| Bộ | Clip | Khung | Đoạn con | Mốc chạm | Câu thoại |
+| Set | Clip | Frames | Sub-segments | Contact marks | Lines |
 |---|---|---:|---|---|---|
 | Hồng Tinh | `Hiyuki_Rose` | 425 | U01–U12 | 87, 112, 125, 134, 150, 165, 209 | 見切った。 / 終わりね。 |
 | Ngọc Liệt | `Hiyuki_Jade` | 992 | J01–J11 | 193, 239, 278, 325, 354, 583, 682 | 風よ、集え。 / 砕け。 / 静かに眠れ。 |
@@ -75,85 +75,85 @@ Mã: `projects/studio-demo/content/characters/hiyuki-twin/`. Mỗi bộ có mộ
 | Lôi Trảm R3 | `Hiyuki_Lightning` | 326 | LT01–LT04 | 38, 58, 80, 104, 130, 158 | |
 | Thủy Trảm R2 | `Hiyuki_Water` | 1080 | WS01–WS05 | 342, 529, 555, 656 | |
 
-- Hồng Nguyệt có thêm `Hiyuki_Moon_02` và `Hiyuki_Moon_03` (nhóm **Tuyết Mai · Hồng Nguyệt · Biến thể**): cùng xương và thời gian, khác độ xước, tia chém và quầng sáng.
-- Tinh Liên tự chuyển sang cảnh cận ở góc Toàn thân. Chớp mạnh ở Tử Đoạn f198–207 và Tinh Liên f153–169.
-- Chuyển động dựng bằng keyframe và IK, lấy hướng vai, hông, độ co chân từ MediaPipe khi nhận diện đủ tin cậy. Phân tích video tham chiếu: [nghiên cứu video tham chiếu](../../research/hiyuki-references.md).
-- Dựng lại và gói độc lập: [Song kiếm](../../../pipelines/hiyuki-twin/README.md), [Lôi Trảm](../../../pipelines/hiyuki-lightning/README.md), [Thủy Trảm](../../../pipelines/hiyuki-water/README.md). Lôi Trảm và Thủy Trảm vào Studio qua `node pipelines/hiyuki-twin/elements-pack.mjs`.
+- Hồng Nguyệt also has `Hiyuki_Moon_02` and `Hiyuki_Moon_03` (group **Tuyết Mai · Hồng Nguyệt · Biến thể**): same bones and timing, different scratches, slash rays and halo.
+- Tinh Liên switches to a close-up on its own in the Toàn thân view. Strong flashes in Tử Đoạn f198–207 and Tinh Liên f153–169.
+- The motion is built with keyframes and IK, taking shoulder and hip direction and leg bend from MediaPipe when detection is reliable enough. Reference video analysis: [reference video research](../../research/hiyuki-references.md).
+- Rebuild and standalone packs: [Song kiếm (twin swords)](../../../pipelines/hiyuki-twin/README.md), [Lôi Trảm](../../../pipelines/hiyuki-lightning/README.md), [Thủy Trảm](../../../pipelines/hiyuki-water/README.md). Lôi Trảm and Thủy Trảm enter the Studio through `node pipelines/hiyuki-twin/elements-pack.mjs`.
 
-### Ba chiêu R1
+### Three R1 moves
 
-Mã: `projects/studio-demo/content/characters/hiyuki-r1/`, nhóm **Tuyết Mai · Kiếm · R1**. Bảng của chiêu có góc **Điện ảnh** hoặc **Góc rộng**, nút **VFX**, và với Hỏa Luân thêm âm **B · Va chạm** (mặc định) hoặc **A · Gió xoáy**.
+Code: `projects/studio-demo/content/characters/hiyuki-r1/`, group **Tuyết Mai · Kiếm · R1**. The move's panel has the **Điện ảnh** (cinematic) or **Góc rộng** (wide) view, the **VFX** button, and for Hỏa Luân also the **B · Va chạm** (B · impact; default) or **A · Gió xoáy** (A · whirlwind) sound.
 
-| Chiêu | Clip | Khung | Mốc xem | Câu thoại |
+| Move | Clip | Frames | Marks to watch | Line |
 |---|---|---:|---|---|
-| [Lôi Giáng](../../../pipelines/hiyuki-loi-giang/README.md) | `Hiyuki_Loi_Giang` | 416 | Bổ ở 231, sét ở 238 | 轟け！ |
-| [Ảnh Liệt](../../../pipelines/hiyuki-anh-liet/README.md) | `Hiyuki_Anh_Liet` | 451 | Sáu nhát 195–240, chạm đất 288 | これで、終わり！ |
-| [Hỏa Luân](../../../pipelines/hiyuki-hoa-luan/README.md) | `Hiyuki_Hoa_Luan` | 251 | Chạm 68, lóe 72, sóng lửa 79 | 咲け！ |
+| [Lôi Giáng](../../../pipelines/hiyuki-loi-giang/README.md) | `Hiyuki_Loi_Giang` | 416 | Downward cut at 231, lightning at 238 | 轟け！ |
+| [Ảnh Liệt](../../../pipelines/hiyuki-anh-liet/README.md) | `Hiyuki_Anh_Liet` | 451 | Six cuts 195–240, ground hit 288 | これで、終わり！ |
+| [Hỏa Luân](../../../pipelines/hiyuki-hoa-luan/README.md) | `Hiyuki_Hoa_Luan` | 251 | Contact 68, flare 72, fire wave 79 | 咲け！ |
 
-Đóng gói chuyển động, quỹ đạo kiếm và âm vào Studio: `node pipelines/hiyuki-student10/studio.mjs`.
+Pack the motion, sword paths and sound into the Studio: `node pipelines/hiyuki-student10/studio.mjs`.
 
 ### Combat
 
-Mã: `projects/studio-demo/content/characters/hiyuki-combat/`, động tác và đường nối trong `projects/studio-demo/content/effects/hiyuki-combat/kit.mjs`. Hướng dẫn đầy đủ: [Kiếm chiến đấu](../../../pipelines/hiyuki-combat/README.md).
+Code: `projects/studio-demo/content/characters/hiyuki-combat/`, moves and links in `projects/studio-demo/content/effects/hiyuki-combat/kit.mjs`. Full guide: [Kiếm chiến đấu (combat sword)](../../../pipelines/hiyuki-combat/README.md).
 
-- Nhóm **Tuyết Mai · Combat · Phối hợp**: **Bài diễn liên hoàn** (`HYK_DEMO`, 18 động tác từ tuốt đến tra kiếm), **Tự nối đòn** (`HYK_LINK`) và bảy chuỗi: Tam liên, Nhánh nặng, Gạt và phản, Rút tầm và truy kích, Song kích trên không, Lách trái và đánh trả, Cắt chuỗi để né.
-- Nhóm **Tuyết Mai · Combat · Động tác**: 16 clip `HYK_<mã>`.
-- Bảng của bài có bốn chế độ bia (Không bia, Trong tầm, Đỡ kiếm, Ngoài tầm), tám góc máy, **Vệt kiếm** và **Điểm khớp**. **Tự nối đòn** nhận lệnh trong cửa nối hiện bên cạnh nút; tua ngược để rẽ nhánh, **Về thế thủ** để bắt đầu lại.
+- Group **Tuyết Mai · Combat · Phối hợp**: **Bài diễn liên hoàn** (linked routine; `HYK_DEMO`, 18 moves from draw to sheathe), **Tự nối đòn** (link it yourself; `HYK_LINK`) and seven chains: Tam liên, Nhánh nặng, Gạt và phản, Rút tầm và truy kích, Song kích trên không, Lách trái và đánh trả, Cắt chuỗi để né (triple chain, heavy branch, parry and counter, back off and pursue, double air strike, left sidestep and strike back, cancel the chain into a dodge).
+- Group **Tuyết Mai · Combat · Động tác**: 16 `HYK_<mã>` clips (`<mã>` = the move code).
+- The routine's panel has four target modes (Không bia, Trong tầm, Đỡ kiếm, Ngoài tầm: no target, in range, blocking, out of range), eight camera angles, **Vệt kiếm** (sword trail) and **Điểm khớp** (joint points). **Tự nối đòn** takes commands in the link window shown next to the button; scrub back to branch, and use **Về thế thủ** (back to guard) to start again.
 
-| Mã | Tên | Khung | Chạm | Nối |
+| Code | Name | Frames | Contact | Links |
 |---|---|---:|---:|---|
-| G | Thủ kiếm (lặp) | 120 | | mở mọi đòn |
-| A1 | Quét ngang | 42 | 16 | A2 f24, né f28 |
-| A2 | Vớt ngược | 40 | 13 | A3 hoặc H1 f23, né f27 |
-| A3 | Chém hạ gối | 66 | 25 | né f50 |
-| H1 | Bổ trọng kiếm | 78 | 40 | né f59 |
-| EL / ER | Lách trái / Lách phải | 32 | | A1 f24 |
-| EB | Lùi tránh | 38 | | S1 f30 |
-| D1 | Gạt kiếm | 34 | | C1 f17 nếu gạt trúng |
-| C1 | Phản một tay | 46 | 15 | né f34 |
-| S1 | Xoay áp sát | 52 | 24 | S2 f35, né f40 |
-| S2 | Bổ chéo | 60 | 26 | né f46 |
-| J1 | Bật bổ | 68 | 40 | J2 f52, né f58 |
-| J2 | Bật trả | 58 | 30 | né f48 |
-| IN / OUT | Tuốt kiếm / Tra kiếm | 70 / 84 | | |
+| G | Thủ kiếm (guard, loop) | 120 | | opens every move |
+| A1 | Quét ngang (horizontal sweep) | 42 | 16 | A2 f24, dodge f28 |
+| A2 | Vớt ngược (reverse upswing) | 40 | 13 | A3 or H1 f23, dodge f27 |
+| A3 | Chém hạ gối (low kneeling cut) | 66 | 25 | dodge f50 |
+| H1 | Bổ trọng kiếm (heavy downward cut) | 78 | 40 | dodge f59 |
+| EL / ER | Lách trái / Lách phải (sidestep left / right) | 32 | | A1 f24 |
+| EB | Lùi tránh (back step) | 38 | | S1 f30 |
+| D1 | Gạt kiếm (parry) | 34 | | C1 f17 if the parry lands |
+| C1 | Phản một tay (one-hand counter) | 46 | 15 | dodge f34 |
+| S1 | Xoay áp sát (spin in close) | 52 | 24 | S2 f35, dodge f40 |
+| S2 | Bổ chéo (diagonal cut) | 60 | 26 | dodge f46 |
+| J1 | Bật bổ (jumping cut) | 68 | 40 | J2 f52, dodge f58 |
+| J2 | Bật trả (jumping return) | 58 | 30 | dodge f48 |
+| IN / OUT | Tuốt kiếm / Tra kiếm (draw / sheathe) | 70 / 84 | | |
 
-Một lệnh được nhận từ 6 khung trước đến 3 khung sau mốc nối. Gạt hụt khóa C1. Câu thoại: はっ！ (A1), そこっ！ (gạt), 遅い！ (C1 riêng), 断つ！ (H1), 逃がさない！ (J1). Mười bốn động tác (trừ IN, OUT) cũng được chuyển sang Tuyết Ly (xem [assets.md](../assets.md#tuyết-ly)).
+A command is accepted from 6 frames before to 3 frames after the link mark. A missed parry locks C1. Lines: はっ！ (A1), そこっ！ (parry), 遅い！ (C1 alone), 断つ！ (H1), 逃がさない！ (J1). Fourteen moves (all but IN, OUT) are also transferred to Tuyết Ly (see [assets.md](../assets.md#tuyết-ly)).
 
-## Giọng
+## Voice
 
-Mọi câu trong Studio tổng hợp trên máy bằng **VOICEVOX:九州そら**: ノーマル (16), riêng sáu câu Quyến rũ dùng あまあま (15). Không có TTS lúc chạy. Video hay bản phát hành có giọng phải ghi công **VOICEVOX:九州そら**. Các gói Hồng Tinh và Ngọc Liệt độc lập (ngoài Studio) giữ giọng AivisSpeech コハク. Quy trình: [VOICEVOX](../../../pipelines/voice/voicevox/README.md), [AivisSpeech](../../../pipelines/voice/aivis/README.md).
+Every line in the Studio is synthesized on the machine with **VOICEVOX:九州そら**: ノーマル (16), except the six Quyến rũ lines, which use あまあま (15). There is no TTS at runtime. A video or release with the voice must credit **VOICEVOX:九州そら**. The standalone Hồng Tinh and Ngọc Liệt packs (outside the Studio) keep the AivisSpeech コハク voice. Workflow: [VOICEVOX](../../../pipelines/voice/voicevox/README.md), [AivisSpeech](../../../pipelines/voice/aivis/README.md).
 
-## Bảng màu Tuyết Mai
+## Tuyết Mai palette
 
-Màu đặt trong `projects/studio-demo/content/characters/hiyuki-katana/prims.ts` và các hiệu ứng Combat, Twin, R1.
+The colors are set in `projects/studio-demo/content/characters/hiyuki-katana/prims.ts` and in the Combat, Twin and R1 effects.
 
-| Màu | Vai trò |
+| Color | Role |
 |---|---|
-| Tuyết `#F5FCFF` | Lõi thép hẹp, điểm cắt sáng nhất |
-| Lam băng `#82DEFF` | Thân vệt, chiều đi của kiếm |
-| Tím sương `#A69AE8` | Đuôi nguội và bóng sau chuyển hướng |
-| Hồng mai `#FF548C` | Nét nhấn ở nhát kết (A3, S2, H1, J2, nét cuối của Iai) và cánh mai |
-| Kim sa `#FFD793` | Thép chạm thép, tia đỡ và gạt |
+| Snow `#F5FCFF` | Narrow steel core, the brightest cut point |
+| Ice blue `#82DEFF` | Trail body, the sword's direction of travel |
+| Mist violet `#A69AE8` | Cooling tail and shadow after a change of direction |
+| Plum pink `#FF548C` | Accent on finishing cuts (A3, S2, H1, J2, the last stroke of Iai) and plum petals |
+| Gold dust `#FFD793` | Steel on steel, block and parry sparks |
 
-## Kiểm thử
+## Testing
 
-Chạy headless tắt tiếng từ gốc repo:
+Run headless and muted from the repo root:
 
-| Lệnh | Kiểm |
+| Command | Checks |
 |---|---|
-| `node tests/hiyuki-performance.mjs` | Bộ diễn và Quyến rũ: đủ clip, mốc giọng, tua, tạm dừng, tắt tiếng |
-| `node tests/hiyuki-kohaku.mjs` | Giọng và cue của Iai |
-| `node tests/hiyuki-twin.mjs` | Năm bộ Twin, Lôi Trảm, Thủy Trảm |
-| `node tests/hiyuki-r1.mjs` | Ba chiêu R1 |
-| `node tests/hiyuki-combat.mjs` | Combat: chuyển bài, tua, nối, vị trí kiếm |
-| `node tests/hiyuki-contacts.mjs` | 16 đòn, 95 cặp nối: ngón trên chuôi, cổ tay, chân trụ, cạnh cổ, mũi kiếm |
+| `node tests/hiyuki-performance.mjs` | Acting and Quyến rũ sets: all clips present, voice marks, scrubbing, pause, mute |
+| `node tests/hiyuki-kohaku.mjs` | Iai voice and cues |
+| `node tests/hiyuki-twin.mjs` | Five Twin sets, Lôi Trảm, Thủy Trảm |
+| `node tests/hiyuki-r1.mjs` | Three R1 moves |
+| `node tests/hiyuki-combat.mjs` | Combat: routine switching, scrubbing, links, sword position |
+| `node tests/hiyuki-contacts.mjs` | 16 moves, 95 link pairs: fingers on the hilt, wrist, planted foot, neck edge, sword tip |
 
-`tests/hiyuki-twin.mjs` và `tests/hiyuki-r1.mjs` nhận thêm đường dẫn thư mục build để kiểm bản đóng gói.
+`tests/hiyuki-twin.mjs` and `tests/hiyuki-r1.mjs` also accept a build folder path to check the packaged build.
 
-## Các mốc đã duyệt
+## Approved milestones
 
-- Bộ diễn (2026-12-20): người dùng duyệt đến Ngồi vẫy tay bản D và giao quyền tự duyệt phần còn lại; tám động tác Biểu cảm và Thế kiếm cùng sáu câu V01–V06 vào Studio.
-- Quyến rũ (2026-12-20): người dùng chọn giọng あまあま cho cả sáu câu, duyệt thân và video tổng. Đo được: chân trượt ≤ 1,3 mm, môi lệch giọng ≤ 1 khung ở 60 fps.
-- Combat: kế hoạch, bản độc lập và bản Studio đều được duyệt. Trúng bia ở f16 khi bia cách 1,25 m.
-- Tuyết Mai (2026-12-20): chủ dự án duyệt và giao tự triển khai: sửa ngón xuyên chuôi (sâu nhất còn khoảng 1 mm), sửa vùng nối cổ, bảng màu chung, tám câu thoại chiến đấu.
-- Iai: bản v12 sửa tiếp đất bằng IK hai đoạn; vệt băng, nét cắt chéo và tinh thể vỡ canh theo video tham chiếu.
+- Acting set (2026-12-20): the user approved up to Ngồi vẫy tay version D and handed over self-approval for the rest; eight Biểu cảm and Thế kiếm moves and six lines V01–V06 went into the Studio.
+- Quyến rũ (2026-12-20): the user chose the あまあま voice for all six lines and approved the body and the full video. Measured: foot slide ≤ 1.3 mm, lips off the voice by ≤ 1 frame at 60 fps.
+- Combat: the plan, the standalone version and the Studio version were all approved. Hits the target at f16 when the target is 1.25 m away.
+- Tuyết Mai (2026-12-20): the project owner approved and handed over implementation: fix the fingers passing through the hilt (deepest remaining about 1 mm), fix the neck seam, shared palette, eight combat lines.
+- Iai: version v12 fixes the landing with two-bone IK; the ice trail, the diagonal cut stroke and the shattering crystals are timed to the reference video.

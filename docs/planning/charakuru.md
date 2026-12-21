@@ -1,20 +1,20 @@
 # Xưởng Charakuru
 
-**Đã có:** workspace Xưởng Charakuru native trong Studio, chạy ở `npm run dev`. [Workspace](../../apps/studio/vrm/workspace.ts) nối giao diện với [API dev](../../tools/vite-vrm.ts) của kit ngoài repo đã được cấp phép: tạo dự án và ảnh nguồn, xem mesh và VRM, chỉnh tỉ lệ, phát hoạt ảnh, bảng tác vụ, nhập dự án, vòng nhờ agent, hộp thoại và cài đặt. Cách dùng ở [hướng dẫn Studio](../studio/guide.md), mục Xưởng Charakuru.
+**Shipped:** the **Xưởng Charakuru** (Charakuru workshop) workspace, native in the Studio, runs under `npm run dev`. The [workspace](../../apps/studio/vrm/workspace.ts) connects the interface to the [dev API](../../tools/vite-vrm.ts) of the licensed kit, which lives outside the repo: create projects and source images, view the mesh and the VRM, adjust proportions, play animations, the task board, import projects, the ask-an-agent loop, dialogs and settings. How to use it is in the [Studio guide](../studio/guide.md), section Xưởng Charakuru.
 
-## Quy tắc đang áp dụng
+## Rules in force
 
-- Giao diện chỉ có tiếng Việt và tiếng Anh (`apps/studio/vrm/lang.ts`, lưu ở `localStorage` `vesper_vrm_lang_v1`, không ghi `language` của kit).
-- Giữ nhận diện của kit: logo, dòng **Sponsored by Tripo**, chữ ký **Made by Nano（ナノ）**. Ảnh thương hiệu đọc từ thư mục `charakuru/public/brand` của kit qua `/__vrm/brand/<file>`, không chép vào repo.
-- Chỉ dùng API của kit để thay đổi dự án. Bản build không mang máy chủ kit hay dữ liệu riêng. Không chép kit vào Git khi chưa có văn bản cho phép phân phối công khai.
-- Tạo mesh, rig, giọng và mọi lệnh có phí cần xác nhận riêng từng lần.
-- Dữ liệu người dùng ở ngoài repo. Khi chạy thử không tạo dự án trên AppData thật.
+- The interface has only Vietnamese and English (`apps/studio/vrm/lang.ts`, saved in `localStorage` `vesper_vrm_lang_v1`; it does not write the kit's `language`).
+- Keep the kit's identity: the logo, the line **Sponsored by Tripo**, the signature **Made by Nano（ナノ）**. Brand images are read from the kit's `charakuru/public/brand` folder through `/__vrm/brand/<file>`, not copied into the repo.
+- Change projects only through the kit's API. The build carries neither the kit server nor private data. Do not copy the kit into Git until there is written permission for public distribution.
+- Creating a mesh, a rig, a voice, and every paid command needs its own confirmation each time.
+- User data lives outside the repo. When testing, do not create projects in the real AppData.
 
-## Còn mở
+## Still open
 
-- **Đối chiếu lại khi kit thay đổi.** Bảng so đầy đủ (153 dòng, ảnh kit từng màn) ở `work/vrm-c9/parity.md` và `work/vrm-c9/rea/`, ngoài Git. Lần kê tại `dd64ba5` có 47 dòng giống, 56 khác, 38 thiếu. Các vòng sau đã làm hết những mục được chọn (tỷ lệ, vòng nhờ agent, thanh trên và màn nhà, hộp thoại, bước sau, khung 3D, bước đầu, thông báo, ngôn ngữ) nhưng chưa kê lại toàn bảng. Kê lại bằng công cụ REA trước khi nhận kit mới.
-- Bài e2e từng phần của xưởng (`work/vrm-c9/*-e2e.mjs`, `work/vrm-c4/late-e2e.mjs`) nằm ngoài Git, chạy trên bản sao riêng, không HMR.
+- **Compare again when the kit changes.** The full comparison table (153 rows, kit screenshots of each screen) is in `work/vrm-c9/parity.md` and `work/vrm-c9/rea/`, outside Git. The count at `dd64ba5` had 47 rows the same, 56 different, 38 missing. Later rounds finished every chosen item (proportions, ask-an-agent loop, top bar and home screen, dialogs, next step, 3D frame, first step, notifications, language) but the whole table has not been recounted. Recount it with the REA tools before taking a new kit.
+- The workshop's partial e2e tests (`work/vrm-c9/*-e2e.mjs`, `work/vrm-c4/late-e2e.mjs`) are outside Git, run on a separate copy, without HMR.
 
-## Kiểm thử
+## Testing
 
-Chạy Vite trên loopback với dữ liệu tạm, tắt âm trước khi tương tác. Bài trong cổng: [luồng xưởng](../../tests/studio-charakuru.mjs) và [chặn truy cập sai nguồn](../../tests/studio-guard.mjs). Xem [quy trình kiểm thử](../development/testing.md). Dừng server và đóng trình duyệt sau lượt thử. Không gửi yêu cầu tạo tài nguyên ra dịch vụ ngoài.
+Run Vite on loopback with temporary data, and mute before interacting. Tests in the gate: [workshop flow](../../tests/studio-charakuru.mjs) and [blocking wrong-origin access](../../tests/studio-guard.mjs). See the [testing process](../development/testing.md). Stop the server and close the browser after a test run. Do not send asset-creation requests to outside services.

@@ -1,34 +1,34 @@
-# Dữ liệu và quyền sở hữu
+# Data and ownership
 
-| Loại | Nguồn chính | Quy tắc |
+| Kind | Primary source | Rule |
 |---|---|---|
-| Mã, cấu hình, tài liệu và hợp đồng | Git | Sửa tại chỗ. Dùng Git tra phiên cũ |
-| Tệp phân phối | `public/assets` | Chỉ đổi theo quyết định phát hành, giữ giới hạn GLB và giấy phép. Model từ 5 MB trở lên không vào Git (`.gitignore`), dựng lại từ pipeline theo [danh mục asset](../production/assets.md) |
-| Nguồn sản xuất | `D:\METAGRIT\AAAStudio-Data\production`, ngoài repo | Bảo toàn nguồn thô, motion và mốc phục hồi. Không thu gom theo đuôi file |
-| Kho của Studio | AAA_HOME | DB, object và release theo dự án. Xem [sao lưu và khôi phục](local.md) |
-| Ghi chú khung hình của demo | `AAA_HOME/projects/studio-demo/annotations` | Dữ liệu trong notes.json, ảnh trong shots, notes.md sinh lại từ dữ liệu. Bản sao lưu local gồm cả ghi chú và ảnh |
-| Dữ liệu trình duyệt của dự án | localStorage và IndexedDB của trang | Ghi chú, cây, preset, ảnh chuẩn có khóa theo dự án (`studio-demo:<tên>`) qua `apps/studio/project/storage.ts`. Tùy chọn toàn ứng dụng (bố cục, phím, trộn âm và tắt âm, hiển thị) giữ khóa chung |
-| Ghi chú cũ | `notes/studio` | Giữ nguyên tại checkout chính. Không tự nhập ghi chú chưa rõ thuộc dự án nào |
-| Công việc đang chạy | `work` | Ô kiểm thử, bản build thử, log, bài đo, dữ liệu pipeline. Worktree nối `work` vào checkout chính. Chỉ xóa đầu ra đã phân loại: `node tools/work-prune.mjs <folder>` liệt kê trước, thêm `--apply` mới xóa hẳn |
-| Công cụ bên thứ ba | `vendor` và `LICENSES` | Giữ nguyên byte, tên và giấy phép. Không gộp vào tài sản phát hành |
+| Code, configuration, docs and contracts | Git | Edit in place. Use Git to look up old versions |
+| Distributed files | `public/assets` | Change only on a release decision; keep the GLB limits and licenses. Models of 5 MB or more are not in Git (`.gitignore`); rebuild them from their pipeline as the [asset catalog](../production/assets.md) says |
+| Production sources | `D:\METAGRIT\AAAStudio-Data\production`, outside the repo | Preserve raw sources, motion and recovery points. Do not collect files by extension |
+| Studio store | AAA_HOME | DB, objects and releases per project. See [backup and restore](local.md) |
+| Demo frame notes | `AAA_HOME/projects/studio-demo/annotations` | Data in notes.json, images in shots; notes.md is regenerated from the data. The local backup includes both notes and images |
+| Project browser data | The page's localStorage and IndexedDB | Notes, trees, presets and reference images are keyed per project (`studio-demo:<tên>`) through `apps/studio/project/storage.ts`. App-wide options (layout, keys, audio mix and mute, display) keep shared keys |
+| Old notes | `notes/studio` | Kept as they are in the main checkout. Do not import notes automatically when it is unclear which project they belong to |
+| Running work | `work` | Test cells, trial builds, logs, measurements, pipeline data. Worktrees link `work` to the main checkout. Delete only classified output: `node tools/work-prune.mjs <folder>` lists first; add `--apply` to actually delete |
+| Third-party tools | `vendor` and `LICENSES` | Keep bytes, names and licenses unchanged. Do not merge them into released assets |
 
-## Trên máy Windows này
+## On this Windows machine
 
-`assets/raw` và `assets/studio-skills` là junction tới hai thư mục cùng tên trong **D:\METAGRIT\AAAStudio-Data\production**: chỉ có một bản vật lý. Bảng production.csv trong `D:\METAGRIT\AAAStudio-Data` ghi đường dẫn tương đối, kích thước và SHA-256 của 45 file.
+`assets/raw` and `assets/studio-skills` are junctions to the two folders of the same name in **D:\METAGRIT\AAAStudio-Data\production**: there is only one physical copy. The production.csv table in `D:\METAGRIT\AAAStudio-Data` records the relative path, size and SHA-256 of 45 files.
 
-Sau khi chuyển máy hoặc khôi phục, chạy:
+After moving machines or restoring, run:
 
 ```sh
 node tools/test/layout.mjs --data D:/METAGRIT/AAAStudio-Data
 ```
 
-Lệnh chỉ đọc: kiểm từng file nằm đúng chỗ qua junction và còn đúng kích thước, hash ("45 production files verified"). Khi nguồn đổi hợp lệ, đối chiếu trước rồi mới cập nhật bảng. Sao lưu thư mục dữ liệu và AAA_HOME riêng, ưu tiên ổ khác. Git không chứa dữ liệu sau junction. Không xóa đệ quy, không chạy dọn tự động xuyên junction.
+The command only reads: it checks that each file is in the right place through the junction and still has the right size and hash ("45 production files verified"). When a source changes legitimately, compare first, then update the table. Back up the data folder and AAA_HOME separately, preferably on another drive. Git does not hold the data behind the junctions. Do not delete recursively, and do not run automatic cleanup across a junction.
 
-Để trả về thư mục thường: dừng mọi tác vụ dùng dữ liệu, xác minh bảng và đích thật của từng junction. Đổi tên riêng junction để nhường đường, rồi chuyển từng thư mục thật về chỗ cũ khi đích còn trống. Đối chiếu SHA-256 sau khi chuyển. Không ghi đè nếu vị trí đã đổi.
+To return to normal folders: stop every task that uses the data, and verify the table and the real target of each junction. Rename only the junction to clear the way, then move each real folder back to its old place while the target is still empty. Compare SHA-256 after the move. Do not overwrite if a location has changed.
 
-## Trước khi dọn một nhóm file
+## Before cleaning up a group of files
 
-1. Tra [danh mục asset](../production/assets.md). Xác định đường dẫn mà Blender, import động, bản công bố, script và các nhánh chưa gộp đang dùng.
-2. Giữ file đang được tham chiếu, nguồn có giấy phép riêng, bản có pin, bằng chứng QA và dữ liệu chưa có trong Git. File trùng hash có thể thuộc hai pipeline khác nhau.
-3. Kiểm đường dẫn tuyệt đối, khóa, hardlink, junction và hash ngay trước khi thao tác. Chỉ dọn đúng danh sách đã xác minh. Không dọn `dist` hay `public` theo tên.
-4. Chạy kiểm tài liệu, deadcode, manifest, build riêng và các bài nạp bị ảnh hưởng. Chỉ báo tiết kiệm đĩa khi đã đo trên ổ thật.
+1. Look up the [asset catalog](../production/assets.md). Find the paths that Blender, dynamic imports, published builds, scripts and unmerged branches are using.
+2. Keep files that are still referenced, sources with their own license, pinned versions, QA evidence and data not yet in Git. Files with the same hash can belong to two different pipelines.
+3. Check absolute paths, locks, hardlinks, junctions and hashes right before acting. Clean up only the exact list you verified. Do not clean `dist` or `public` by name.
+4. Run the docs check, deadcode, manifest, a separate build and the affected loading tests. Report disk savings only after measuring them on the real drive.

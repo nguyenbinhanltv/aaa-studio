@@ -1,65 +1,65 @@
-# Studio: cách dùng
+# Studio: how to use it
 
-Studio là công cụ xem và chỉnh nhân vật 3D, bộ chuyển động và VFX, chạy trong trình duyệt và lưu trên máy. Chạy `npm run dev` rồi mở địa chỉ Vite in ra. Bản build (`npx vite build --outDir work/<tên>`) chạy được mọi thứ trừ các phần cần máy chủ Vite: Xưởng Charakuru, ngân sách model và Skill của tôi chỉ chạy ở `npm run dev`; tab Hồ sơ, job VFX và việc ghi ảnh QA chạy ở dev hoặc `vite preview`.
+The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It runs in the browser and saves on the machine. Run `npm run dev` and open the address Vite prints. A build (`npx vite build --outDir work/<tên>`) runs everything except the parts that need the Vite server: **Xưởng Charakuru** (Charakuru workshop), the model budget and **Skill của tôi** (My skills) run only under `npm run dev`; the **Hồ sơ** (Dossier) tab, VFX jobs and QA image writing run under dev or `vite preview`.
 
-## Mở dự án
+## Opening a project
 
-- `/` mở **danh sách dự án**: chưa có dự án nào mở. Hôm nay máy chỉ có **Studio Demo** (`studio-demo`).
-- **Mở dự án** vào Studio. Mở `/` kèm tham số (một liên kết sâu chưa chọn dự án) thì danh sách nói "Mở Studio Demo để tiếp tục từ liên kết này" và nút mang theo các tham số đó. Liên kết có sẵn `?project=studio-demo` vào thẳng Studio.
-- **Tài nguyên** (ở danh sách) và nút **Dự án · Studio Demo** (đầu thanh trên của Studio) mở cùng một bảng:
-  - tìm tài nguyên theo tên, đổi tên, nhập model GLB tự chứa (tối đa 22 MiB); với model đã nhập có **Xem 3D**, **Thay tệp**, **Xóa**;
-  - **Gỡ khỏi catalog** một mục mẫu và **Đưa lại** sau; tệp nguồn vẫn phục vụ các chiêu đang dùng nó;
-  - ghi chú dự án, mức phát của từng cue âm thanh chiến đấu;
-  - **Lưu trên máy**: lưu vào kho SQLite trên máy; lưu từ trong Studio thì kèm trạng thái sân và các preset của Kỹ năng VFX;
-  - **Khôi phục dữ liệu**: **Đặt lại demo** sao lưu bản đã lưu rồi đưa catalog, ghi chú, âm thanh và preset về ban đầu; các bản sao lưu nằm ngay dưới để lấy lại.
-- **Đóng dự án** về danh sách. Còn thay đổi chưa lưu thì chọn **Lưu trên máy**, **Bỏ thay đổi** hoặc **Hủy đóng**. Báo "Dự án đã thay đổi ở cửa sổ khác" thì chép phần cần giữ, tải lại trang rồi mới sửa tiếp.
-- Trang kiểm thử `?qa` là trận đấu trần, không tải mã Studio. `?teamQA` mở Studio như thường, thêm móc kiểm thử `window.__qingQA`.
+- `/` opens the **danh sách dự án** (project list): no project is open yet. Today the machine has only **Studio Demo** (`studio-demo`).
+- **Mở dự án** (Open project) enters the Studio. When `/` is opened with parameters (a deep link that has not picked a project), the list says "Mở Studio Demo để tiếp tục từ liên kết này" (Open Studio Demo to continue from this link) and the button carries those parameters along. A link that already has `?project=studio-demo` goes straight into the Studio.
+- **Tài nguyên** (Assets, in the list) and the **Dự án · Studio Demo** button (at the start of the Studio's top bar) open the same panel:
+  - search assets by name, rename, import a self-contained GLB model (at most 22 MiB); an imported model has **Xem 3D** (View 3D), **Thay tệp** (Replace file), **Xóa** (Delete);
+  - **Gỡ khỏi catalog** (Remove from catalog) a sample item and **Đưa lại** (Bring back) later; the source file still serves the moves that use it;
+  - project notes, the playback level of each combat sound cue;
+  - **Lưu trên máy** (Save on this machine): saves to the SQLite store on the machine; saving from inside the Studio also includes the stage state and the **Kỹ năng VFX** (VFX skills) presets;
+  - **Khôi phục dữ liệu** (Restore data): **Đặt lại demo** (Reset demo) backs up the saved version, then returns the catalog, notes, sounds and presets to their initial state; the backups are listed right below so you can get them back.
+- **Đóng dự án** (Close project) returns to the list. If there are unsaved changes, choose **Lưu trên máy**, **Bỏ thay đổi** (Discard changes) or **Hủy đóng** (Cancel close). If it reports "Dự án đã thay đổi ở cửa sổ khác" (The project changed in another window), copy what you need to keep, reload the page, and only then continue editing.
+- The `?qa` test page is a bare fight that loads no Studio code. `?teamQA` opens the Studio as usual and adds the `window.__qingQA` test hook.
 
-## Màn hình
+## The screen
 
-Studio là một lưới vùng gắn cố định: không vùng nào che vùng nào, trang không cuộn. Canvas là ô viewport ở giữa; nhân vật, HUD trận đấu, video tham khảo và khung phòng VFX đều nằm trong ô đó.
+The Studio is a grid of fixed regions: no region covers another, and the page does not scroll. The canvas is the viewport box in the middle; the character, the fight HUD, the reference video and the VFX room view all sit inside that box.
 
-| Vùng | Chỗ và cỡ mặc định | Có gì |
+| Region | Place and default size | Contents |
 |---|---|---|
-| Thanh trên | trên cùng, 40 px | nút **Dự án**, workspace và mục đang chọn, **Bảng lệnh** (⌘), **Sao chép liên kết**, ba nút hiện/ẩn bảng (Danh mục, Công cụ đo, Thuộc tính), **Hoàn tác**, **Làm lại**, **Ghi chú** kèm số ghi chú chưa xong, FPS, nút loa (`#mute`) và nút **Bảng âm lượng**, nút **?** |
-| Rail | mép trái, 64 px (48 px, chỉ biểu tượng, khi cửa sổ hẹp hơn 1280 px) | bảy workspace |
-| Danh mục | cạnh rail, 232 px (280 px từ 1800 px); kéo 200–420 px | phần của workspace: cây mục, danh sách clip, danh sách chiêu, phòng VFX… |
-| Viewport | ở giữa, không nhỏ hơn 560 x 360 | sân khấu |
-| Hàng transport | dưới viewport, 40 px | góc máy, **Xoay**, thanh thời gian, nút **Cảnh** |
-| Thuộc tính | mép phải, 304 px (280 px dưới 1280 px, 360 px từ 1800 px, hai cột từ 2400 px); kéo 280–520 px mỗi cột | các tab của workspace |
-| Công cụ đo (bảng dưới) | dưới hàng transport, 200 px (260 px và mở sẵn khi cửa sổ cao từ 1000 px); kéo 160 px tới 60 % chiều cao | các tab đo của workspace |
-| Thanh trạng thái | dưới cùng, 24 px | gợi ý chuột và phím, dải hiệu năng khi bật |
+| Top bar | top, 40 px | the **Dự án** (Project) button, the current workspace and item, **Bảng lệnh** (Command palette, ⌘), **Sao chép liên kết** (Copy link), three panel show/hide buttons (Danh mục, Công cụ đo, Thuộc tính), **Hoàn tác** (Undo), **Làm lại** (Redo), **Ghi chú** (Notes) with the count of unfinished notes, FPS, the speaker button (`#mute`) and the **Bảng âm lượng** (Volume panel) button, the **?** button |
+| Rail | left edge, 64 px (48 px, icons only, when the window is narrower than 1280 px) | seven workspaces |
+| Danh mục (Catalog) | next to the rail, 232 px (280 px from 1800 px); drag 200–420 px | the workspace's parts: item tree, clip list, move list, VFX rooms… |
+| Viewport | in the middle, no smaller than 560 x 360 | the stage |
+| Transport row | under the viewport, 40 px | camera angle, **Xoay** (Spin), timeline, **Cảnh** (Scene) button |
+| Thuộc tính (Properties) | right edge, 304 px (280 px under 1280 px, 360 px from 1800 px, two columns from 2400 px); drag 280–520 px per column | the workspace's tabs |
+| Công cụ đo (Measuring tools, the bottom panel) | under the transport row, 200 px (260 px and open by default when the window is 1000 px tall or more); drag 160 px up to 60% of the height | the workspace's measuring tabs |
+| Status bar | bottom, 24 px | mouse and key hints, the performance strip when on |
 
-- **Đổi cỡ:** kéo mép giữa bảng và viewport. Mép nhận **Tab**: mũi tên dịch 8 px (**Shift**: 32 px), **Home**, **End** về cỡ nhỏ nhất, lớn nhất.
-- **Ẩn, hiện:** ba nút ở thanh trên; **Ctrl+\\** ẩn hay hiện mọi bảng; **F6**, **Shift+F6** đưa tiêu điểm sang vùng kế, vùng trước.
-- Cỡ và bảng nào đang mở được nhớ trong trình duyệt (`vesper_studio_layout_v2`).
-- Cửa sổ hẹp hơn 1280 px: Danh mục thành lớp nổi 240 px, đóng sẵn; nút ở thanh trên mở, **Esc** đóng.
-- Viewport sắp nhỏ hơn 560 x 360 thì các bảng nhường chỗ theo thứ tự: bảng dưới, Danh mục, Thuộc tính, rồi nhãn của rail. Bảng không đủ chỗ để mở thì Studio báo.
-- **Cảnh** và **Bảng âm lượng** là lớp nổi: đè lên viewport, không đẩy gì, đóng khi bấm lại nút hoặc **Esc**.
+- **Resize:** drag the edge between a panel and the viewport. The edge takes **Tab**: arrows move it 8 px (**Shift**: 32 px), **Home** and **End** go to the smallest and largest size.
+- **Hide, show:** the three buttons in the top bar; **Ctrl+\\** hides or shows every panel; **F6** and **Shift+F6** move focus to the next and previous region.
+- Sizes and which panels are open are remembered in the browser (`vesper_studio_layout_v2`).
+- Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; the button in the top bar opens it, **Esc** closes it.
+- When the viewport is about to get smaller than 560 x 360, panels give way in this order: the bottom panel, Danh mục, Thuộc tính, then the rail labels. When a panel has no room to open, the Studio says so.
+- **Cảnh** and **Bảng âm lượng** are floating layers: they sit over the viewport, push nothing, and close when you click the button again or press **Esc**.
 
-## Bảy workspace
+## The seven workspaces
 
-Rail có bảy workspace, phím **Alt+1** tới **Alt+7**. Mỗi workspace quyết định phần nào của Danh mục hiện, tab nào ở Thuộc tính và bảng dưới, chế độ sân (Sáng hay Tối) và loại mục cây liệt kê (`apps/studio/workspaces.ts`). Workspace nhớ tab mở lần trước. Một mục ngoài loại của workspace vẫn chọn được qua liên kết hay bảng lệnh; cây chỉ không liệt kê nó.
+The rail has seven workspaces, keys **Alt+1** to **Alt+7**. Each workspace decides which parts of Danh mục show, which tabs are in Thuộc tính and the bottom panel, the stage mode (**Sáng** or **Tối**, light or dark) and which item kinds the tree lists (`apps/studio/workspaces.ts`). A workspace remembers the tab that was open last time. An item outside the workspace's kinds can still be selected through a link or the command palette; the tree just does not list it.
 
-| Workspace | Danh mục | Thuộc tính | Bảng dưới |
+| Workspace | Danh mục | Thuộc tính | Bottom panel |
 |---|---|---|---|
-| **Nhân vật** (`character`) | cây mục: nhân vật, boss, vũ khí, model mở từ máy | Sổ nhân vật, Rig, Vật liệu, Ghi chú | Hiệu năng, LOD |
-| **Xưởng Charakuru** (`charakuru`, chỉ dev) | bảng của xưởng; xưởng phủ viewport, Thuộc tính và bảng dưới | Ghi chú | Hiệu năng |
-| **Hoạt ảnh** (`animation`, Studio mở ở đây) | hàng **Nhân vật** (ô chọn một hàng) và danh sách clip của mục | Ghi chú, Tham khảo, Soi clip | Dòng thời gian, Hiệu năng, Chuyển động, Số đo |
-| **Kỹ năng VFX** (`vfx`) | cây mục (nhân vật, boss) và danh sách chiêu | Shader, Kỹ năng, Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh, Số đo, Hồ sơ |
-| **Thư viện SFX** (`sfx`) | danh sách âm | Âm đang chọn, Ghi chú | Đo âm, Hiệu năng |
-| **Thư viện VFX** (`library`, sân Tối) | phòng thử, nguồn thử, nút 98 hiệu ứng tham khảo | Hiệu ứng, Ghi chú | Thư viện, Hiệu năng |
-| **Phòng tập** (`arena`) | đấu sĩ, đối thủ, trận đấu, phông thử | Kiểm thử, Ghi chú | Hiệu năng |
+| **Nhân vật** (Character, `character`) | item tree: characters, bosses, weapons, models opened from the machine | Sổ nhân vật (character sheet), Rig, Vật liệu (materials), Ghi chú | Hiệu năng (performance), LOD |
+| **Xưởng Charakuru** (`charakuru`, dev only) | the workshop's panel; the workshop covers the viewport, Thuộc tính and the bottom panel | Ghi chú | Hiệu năng |
+| **Hoạt ảnh** (Animation, `animation`, the Studio opens here) | the **Nhân vật** row (a single-row picker) and the item's clip list | Ghi chú, Tham khảo (reference), Soi clip (clip inspector) | Dòng thời gian (timeline), Hiệu năng, Chuyển động (motion), Số đo (measurements) |
+| **Kỹ năng VFX** (`vfx`) | item tree (characters, bosses) and move list | Shader, Kỹ năng (skill), Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh (compare), Số đo, Hồ sơ |
+| **Thư viện SFX** (SFX library, `sfx`) | sound list | Âm đang chọn (selected sound), Ghi chú | Đo âm (sound meter), Hiệu năng |
+| **Thư viện VFX** (VFX library, `library`, **Tối** stage) | test rooms, test sources, the 98 reference effects button | Hiệu ứng (effect), Ghi chú | Thư viện (library), Hiệu năng |
+| **Phòng tập** (Practice room, `arena`) | fighter, opponent, fight, test backdrop | Kiểm thử (testing), Ghi chú | Hiệu năng |
 
-Ghi chú và Hiệu năng có ở mọi workspace. Liên kết `?ws=` nhận id, tên hiển thị (có dấu hay không) và tên cũ: `ws=practice` là Phòng tập, `ws=vrm` là Xưởng Charakuru.
+Ghi chú and Hiệu năng are in every workspace. A `?ws=` link accepts the id, the display name (with or without diacritics) and old names: `ws=practice` is **Phòng tập**, `ws=vrm` is **Xưởng Charakuru**.
 
-## Phím tắt
+## Keyboard shortcuts
 
-Mọi phím là một lệnh của bảng lệnh (`apps/studio/ui/commands.ts`, phím ở `apps/studio/ui/keymap.ts`); nút và `__studio.commands.run(id)` gọi đúng lệnh đó. Thẻ hướng dẫn (**?**) dựng bảng phím từ các lệnh mỗi lần mở. Bảng dưới đây được ghi từ thẻ bằng `node tools/studio/keys-doc.mjs <build> --write`; `node tests/studio-ui.mjs <build> keyboard` báo khi hai nơi lệch nhau. Đổi phím thì sửa lệnh rồi ghi lại bảng, không sửa tay.
+Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys in `apps/studio/ui/keymap.ts`); buttons and `__studio.commands.run(id)` call exactly that command. The guide card (**?**) builds the key table from the commands each time it opens. The table below is written from the card by `node tools/studio/keys-doc.mjs <build> --write`; `node tests/studio-ui.mjs <build> keyboard` reports when the two differ. To change a key, edit the command and rewrite the table; do not edit it by hand.
 
-- **Phạm vi:** "mọi chỗ trừ lúc gõ chữ" là khi tiêu điểm không ở ô chữ; "trên khung hình và thanh phát" là khi tiêu điểm ở khung hình, ở thanh phát hoặc không ở nút nào (bấm chuột vào nút trả tiêu điểm về khung hình; dùng **Tab** tới một nút thì **Space** bấm nút đó); "trong cây, danh sách, hàng tab" là khi tiêu điểm ở đó. Trong ô chữ, **Ctrl+Z** là của ô đó.
-- **Esc** đóng cái mở sau cùng (ghi chú, hướng dẫn, lớp nổi, Danh mục khi nổi), không đóng bảng gắn cố định; không còn gì thì trả tiêu điểm về khung hình.
-- **Tắt phím tắt một ký tự** (công tắc đầu thẻ hướng dẫn, lệnh `keys.single`): khi tắt, phím một chữ, số hay ký hiệu không kèm Ctrl, Alt (R, N, M, ?, H, P, 1 2 3, [ ] , .) không làm gì; phím có Ctrl, Alt, F6, Esc, mũi tên, Space và bảng lệnh vẫn chạy. Nhớ trong trình duyệt (`vesper_studio_keys_v1`).
+- **Scope:** "mọi chỗ trừ lúc gõ chữ" (everywhere except while typing) is when focus is not in a text field; "trên khung hình và thanh phát" (on the view and the play bar) is when focus is on the view, on the play bar or on no button (clicking a button returns focus to the view; when you **Tab** to a button, **Space** presses it); "trong cây, danh sách, hàng tab" (in the tree, lists, tab rows) is when focus is there. In a text field, **Ctrl+Z** belongs to that field.
+- **Esc** closes the last thing opened (a note, the guide, a floating layer, Danh mục when floating), not a fixed panel; when nothing is left, it returns focus to the view.
+- **Tắt phím tắt một ký tự** (Turn off single-key shortcuts; the switch at the top of the guide card, command `keys.single`): when off, single letter, digit or symbol keys without Ctrl or Alt (R, N, M, ?, H, P, 1 2 3, [ ] , .) do nothing; keys with Ctrl or Alt, F6, Esc, the arrows, Space and the command palette still work. Remembered in the browser (`vesper_studio_keys_v1`).
 
 <!-- keys:start -->
 | Phím | Làm gì | Nhóm |
@@ -95,234 +95,234 @@ Mọi phím là một lệnh của bảng lệnh (`apps/studio/ui/commands.ts`, 
 | Ctrl+K | Bảng lệnh: tìm và chạy mọi lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
 <!-- keys:end -->
 
-- **Trong cây mục** (cả cây là một điểm dừng của **Tab**): **↑ ↓** sang dòng; **→** mở nhóm đang gập hoặc vào dòng đầu của nhóm; **←** gập nhóm hoặc về tên nhóm; **Home End** dòng đầu, dòng cuối; gõ vài chữ đầu của tên để nhảy tới (các chữ gõ trong một giây cộng dồn); **Enter** hoặc **Space** chọn. **M** vẫn tắt tiếng khi tiêu điểm ở cây.
-- **Trong hàng tab** (rail, Thuộc tính, bảng dưới): mũi tên sang tab kế và mở luôn; **Home End** về tab đầu, tab cuối; cả hàng là một điểm dừng của **Tab**.
-- **1 2 3** chỉ đổi phông trong Phòng tập, khi khung hình đang chọn và Phòng tập chưa giữ điều khiển.
-- Phím đánh (**E Q F Shift**, **R** chiêu cuối, **WASD**, **T X B 4 V I Tab**, chuột trái) chỉ chạy khi Phòng tập giữ điều khiển; lúc đó **Esc** và **M** vẫn là của Studio.
+- **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
+- **In a tab row** (rail, Thuộc tính, bottom panel): arrows move to the next tab and open it right away; **Home End** go to the first and last tab; the whole row is one **Tab** stop.
+- **1 2 3** change the backdrop only in **Phòng tập**, when the view is selected and **Phòng tập** does not hold control yet.
+- Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **T X B 4 V I Tab**, left mouse button) work only when **Phòng tập** holds control; then **Esc** and **M** still belong to the Studio.
 
-## Bảng lệnh
+## Command palette
 
-**Ctrl+K** (cả lúc gõ chữ) hoặc nút ⌘ ở thanh trên mở mọi lệnh của Studio trong một danh sách (`apps/studio/ui/palette.ts`).
+**Ctrl+K** (even while typing) or the ⌘ button in the top bar opens every Studio command in one list (`apps/studio/ui/palette.ts`).
 
-- Gõ để lọc, không cần dấu: mọi chữ gõ vào phải có trong tên, mô tả hoặc nhóm của dòng; các dòng giữ thứ tự nhóm, không xếp hạng ("do tat" ra **Đo tất cả**, **Quét tất cả**, **Đo chiêu**…).
-- **↑ ↓** chọn, **Enter** chạy, **Esc** đóng và trả tiêu điểm về chỗ cũ. Lệnh vừa chạy nằm đầu, ở nhóm **Vừa dùng**.
-- Mỗi dòng ghi phím tắt của lệnh. Lệnh đang khóa vẫn hiện, mờ đi, kèm lý do ("Khóa: chưa có gì để hoàn tác"); lệnh chỉ dùng được từ nút của nó trong bảng ghi như vậy.
-- Lệnh cần chọn một thứ có một dòng cho mỗi lựa chọn: **Góc máy: Chân dung**, **Phát chiêu: Severing Note (E)**, **Chọn mục: Qingxiao (Kiếm khách)**; khi một việc dài đang chạy có **Dừng việc đang chạy: …**.
+- Type to filter, diacritics not needed: every letter typed must appear in the row's name, description or group; rows keep their group order and are not ranked ("do tat" gives **Đo tất cả** (Measure all), **Quét tất cả** (Sweep all), **Đo chiêu** (Measure move)…).
+- **↑ ↓** select, **Enter** runs, **Esc** closes and returns focus to where it was. Commands just run come first, in the **Vừa dùng** (Recently used) group.
+- Each row shows the command's shortcut. A locked command still shows, dimmed, with the reason ("Khóa: chưa có gì để hoàn tác", Locked: nothing to undo); a command usable only from its button in a panel is marked that way.
+- A command that needs a choice has one row per option: **Góc máy: Chân dung** (Camera angle: Portrait), **Phát chiêu: Severing Note (E)** (Play move), **Chọn mục: Qingxiao (Kiếm khách)** (Select item: Qingxiao, swordswoman); while a long task runs there is **Dừng việc đang chạy: …** (Stop the running task).
 
-## Liên kết sâu
+## Deep links
 
-Địa chỉ trên thanh trình duyệt đi theo Studio: đổi mục, clip, sân, tab hay dừng ở một frame thì địa chỉ đổi theo (`history.replaceState`, không thêm vào lịch sử, nhiều nhất bốn lần một giây khi tua). Lúc clip hay chiêu đang chạy, địa chỉ không ghi thời điểm. Mở lại địa chỉ đó là về đúng chỗ. **Sao chép liên kết** ở thanh trên (lệnh `link.copy`) chép nó.
+The address in the browser bar follows the Studio: changing the item, clip, stage or tab, or stopping on a frame, changes the address (`history.replaceState`, nothing added to history, at most four times a second while scrubbing). While a clip or move is playing, the address does not record the time. Opening that address again brings you back to the same place. **Sao chép liên kết** in the top bar (command `link.copy`) copies it.
 
-Ví dụ: `?project=studio-demo&ws=vfx&item=qing&fx=E&step=30` mở Qingxiao ở Kỹ năng VFX, chiêu E dừng ở bước 30 (nửa giây).
+Example: `?project=studio-demo&ws=vfx&item=qing&fx=E&step=30` opens Qingxiao in **Kỹ năng VFX**, move E stopped at step 30 (half a second).
 
-| Tham số | Nghĩa |
+| Parameter | Meaning |
 |---|---|
-| `project=studio-demo` | dự án; thiếu thì `/` mở danh sách dự án |
+| `project=studio-demo` | project; without it, `/` opens the project list |
 | `ws=vfx` | workspace: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena` |
-| `item=qing` | mục: `qing`, `hiyuki`, `xueli`, `suhsin`, `colossus`, `tacet`, `w:jian`, `w:heaven`, `skill:umbra`… |
-| `arena=neutral-grid:dark` | sân: `neutral-grid` (sân chung, Sáng), `neutral-grid:dark` (Tối), `ink-wash-stage`, `legacy-game-arena`; ngoài Phòng tập chỉ nhận sân chung |
-| `clip=Walk&t=0.4` | clip, dừng ở giây `t` |
-| `fx=E&step=30` | chiêu, dừng ở bước 1/60 giây thứ `step`; không có `step` thì phát chiêu |
-| `src=lib:eclipse&room=eclipse` | nguồn hiệu ứng và phòng thử; kèm `outcome`, `cancelAt`, `layers` (lớp đang tắt, cách nhau dấu phẩy), `rs` (trạng thái phòng, JSON) |
-| `speed=0.5&loop=0&still=1` | tốc độ (1, 0.5, 0.25), Lặp, Tại chỗ |
-| `shot=portrait&cam=0.28,0.02,1` | góc máy (`full`, `portrait`, `back`) và camera: góc quay, góc ngẩng, zoom |
-| `bloom=0&q=75` | Bloom, độ nét (`auto`, `full`, `75`); `pal` chỉ còn để đọc liên kết cũ, không đổi gì |
-| `dummy=1` | hình nộm trước nhân vật |
-| `tab=Shader&dock=Hiệu năng` | tab đang mở ở Thuộc tính và bảng dưới |
-| `held={...}` | uniform đang giữ ở tab Shader, JSON `"<vật liệu>\|<uniform>": giá trị` |
-| `seed=1` | seed của các lượt chạy bước cố định (tab Kỹ năng) |
+| `item=qing` | item: `qing`, `hiyuki`, `xueli`, `suhsin`, `colossus`, `tacet`, `w:jian`, `w:heaven`, `skill:umbra`… |
+| `arena=neutral-grid:dark` | stage: `neutral-grid` (shared stage, **Sáng**), `neutral-grid:dark` (**Tối**), `ink-wash-stage`, `legacy-game-arena`; outside **Phòng tập** only the shared stage is accepted |
+| `clip=Walk&t=0.4` | clip, stopped at second `t` |
+| `fx=E&step=30` | move, stopped at 1/60-second step number `step`; without `step` the move plays |
+| `src=lib:eclipse&room=eclipse` | effect source and test room; with `outcome`, `cancelAt`, `layers` (layers turned off, comma-separated), `rs` (room state, JSON) |
+| `speed=0.5&loop=0&still=1` | speed (1, 0.5, 0.25), **Lặp** (Loop), **Tại chỗ** (In place) |
+| `shot=portrait&cam=0.28,0.02,1` | camera angle (`full`, `portrait`, `back`) and camera: orbit angle, pitch, zoom |
+| `bloom=0&q=75` | Bloom, sharpness (`auto`, `full`, `75`); `pal` remains only to read old links and changes nothing |
+| `dummy=1` | the dummy in front of the character |
+| `tab=Shader&dock=Hiệu năng` | the open tab in Thuộc tính and in the bottom panel |
+| `held={...}` | uniforms held in the Shader tab, JSON `"<vật liệu>\|<uniform>": giá trị` |
+| `seed=1` | the seed of fixed-step runs (Kỹ năng tab) |
 
-Tham số trùng mặc định (Hoạt ảnh, sân chung Sáng, tốc độ 1, Lặp bật…) được bỏ cho gọn; tham số lạ (`?teamQA`, `?rate`) được giữ. HIYUKI và Tuyết Ly tải file lần đầu được chọn: địa chỉ chờ file về rồi mới tới clip và thời điểm.
+Parameters equal to the default (**Hoạt ảnh**, shared stage **Sáng**, speed 1, **Lặp** on…) are dropped to keep the link short; unknown parameters (`?teamQA`, `?rate`) are kept. HIYUKI and Tuyết Ly load their files the first time they are selected: the address waits for the file before going to the clip and time.
 
-## Hoàn tác và làm lại
+## Undo and redo
 
-**Ctrl+Z**, **Ctrl+Shift+Z** (hoặc **Ctrl+Y**) và hai nút ở thanh trên đi qua lịch sử sâu 100 bước (`apps/studio/ui/history.ts`). Vào lịch sử: giữ uniform hay blendshape, **Trả hết**, áp và xóa preset, đổi phông và Sáng/Tối, Bloom, Độ nét, tốc độ, Lặp, Tại chỗ, hình nộm, lớp và tham số của tab Kỹ năng, dấu và gắn clip của Soi clip, hit-stop và rung, **Xóa** bảng Chuyển động. Một lần kéo thanh trượt là một bước; gõ số rồi **Enter** cũng là một bước. Với nút của Cảnh, hoàn tác là lệnh ngược lại (bấm Bloom lần nữa), không phải trạng thái bên trong.
+**Ctrl+Z**, **Ctrl+Shift+Z** (or **Ctrl+Y**) and the two buttons in the top bar walk a history 100 steps deep (`apps/studio/ui/history.ts`). What goes into history: holding a uniform or blendshape, **Trả hết** (Release all), applying and deleting presets, changing the backdrop and **Sáng**/**Tối**, Bloom, **Độ nét** (Sharpness), speed, **Lặp**, **Tại chỗ**, the dummy, layers and parameters of the Kỹ năng tab, Soi clip's traces and clip attachment, hit-stop and shake, **Xóa** in the Chuyển động table. One slider drag is one step; typing a number and pressing **Enter** is also one step. For the Cảnh buttons, undo is the opposite command (clicking Bloom again), not the internal state.
 
-Việc xóa hoàn lại được thì chạy ngay và hiện thông báo có nút **Hoàn tác** trong 8 giây (**Trả hết**, xóa preset, **Xóa** bảng Chuyển động). Ghi đè mốc của So sánh hỏi trước. **Xóa** bảng Hiệu năng không hoàn tác được.
+Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for 8 seconds (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
 
-## Chọn mục
+## Selecting an item
 
-Cây mục ở Danh mục của Nhân vật và Kỹ năng VFX; Hoạt ảnh dùng một ô chọn một hàng với cùng các mục, theo nhóm, và một nhóm "Đang mở" khi mục trên sân khác loại.
+The item tree is in Danh mục of **Nhân vật** and **Kỹ năng VFX**; **Hoạt ảnh** uses a single-row picker with the same items, grouped, plus a group "Đang mở" (Open now) when the item on stage is of another kind.
 
-- **Tìm mục…** gõ không dấu cũng được; **Enter** chọn mục khớp đầu, **Esc** xóa ô tìm. Bấm tên nhóm để gập hay mở; trình duyệt nhớ nhóm đang gập. Số đỏ cạnh mục là số ghi chú chưa xong.
-- **Nhân vật:** Qingxiao (kiếm khách); **HIYUKI** (avatar VRM làm bằng Charakuru); **Tuyết Ly** (VRM, katana). HIYUKI và Tuyết Ly không phải nhân vật đánh: mỗi người đứng ở chỗ riêng trên đĩa sàn của mình, không có hình nộm hay Phòng tập, và tải file riêng lần đầu được chọn. Thiếu file (GLB/VRM lớn không có trong git, dựng lại theo [assets.md](../production/assets.md)) thì Studio báo bằng thông báo.
-- **Tạ Hồi Yến · Xie Huiyan v2** nằm trong **Nhân vật** của Studio Demo. Mở trực tiếp bằng `?project=studio-demo&ws=character&item=ta-hoi-yen`. Studio chỉ nạp VRM khi chọn nhân vật. Bản này có tư thế chữ T và 26 blendshape. Katana và clip chiến đấu chưa có trong bản bàn giao. Trên máy mới, mở **Dự án**, nhập `Xie-Huiyan-v2.vrm` đã duyệt, lưu rồi chọn **Tạ Hồi Yến**. Studio nhận bản đã lưu theo SHA-256, kể cả khi đã đổi nhãn. Nếu thiếu tệp, xem [cách cài model](../production/assets.md).
-- **Boss:** Suhsin, Suhsin khổng lồ, Tacet Construct (hai đòn).
-- **Vũ khí:** **Kiếm linh** (kiếm cầm tay của Qingxiao) và **Đại kiếm Thiên Sương** (thanh kiếm cắm xuống trong chiêu R), đứng trên bàn xoay.
-- **Model từ máy:** xem workspace Nhân vật.
-- **Skill của tôi** (chỉ dev): video các bộ chiêu chạy trên máy, ở cây mục và danh sách chiêu của Kỹ năng VFX. Mở thẳng `?item=skill:umbra`, thay `umbra` bằng `prism`, `emberfall` hoặc `eclipse`. Video giữ 60 khung/giây; −1, +1 dừng và xem từng khung; Esc đóng. Video nằm ở `assets/studio-skills/` (ngoài git và bản build); nhập lại bằng `node tools/studio/import-skills.mjs`, kiểm bằng `node tests/studio-skills.mjs`.
+- **Tìm mục…** (Find item…) works without diacritics; **Enter** selects the first match, **Esc** clears the search box. Click a group name to collapse or expand it; the browser remembers collapsed groups. The red number next to an item is the count of unfinished notes.
+- **Characters:** Qingxiao (swordswoman); **HIYUKI** (a VRM avatar made with Charakuru); **Tuyết Ly** (VRM, katana). HIYUKI and Tuyết Ly are not fighting characters: each stands in their own place on their own floor disc, has no dummy or **Phòng tập**, and loads their own file the first time they are selected. When a file is missing (large GLB/VRM files are not in git; rebuild them as [assets.md](../production/assets.md) says), the Studio reports it with a notice.
+- **Tạ Hồi Yến · Xie Huiyan v2** is in **Nhân vật** of Studio Demo. Open it directly with `?project=studio-demo&ws=character&item=ta-hoi-yen`. The Studio loads the VRM only when the character is selected. This version has a T-pose and 26 blendshapes. The katana and combat clips are not in the handoff yet. On a new machine, open **Dự án**, import the approved `Xie-Huiyan-v2.vrm`, save, then select **Tạ Hồi Yến**. The Studio recognizes the saved copy by SHA-256, even after its label has changed. If the file is missing, see [how to install models](../production/assets.md).
+- **Bosses:** Suhsin, giant Suhsin, Tacet Construct (two strikes).
+- **Weapons:** **Kiếm linh** (Qingxiao's hand-held sword) and **Đại kiếm Thiên Sương** (the sword that plunges down in move R), standing on a turntable.
+- **Models from the machine:** see the **Nhân vật** workspace.
+- **Skill của tôi** (dev only): videos of movesets that run on the machine, in the item tree and move list of **Kỹ năng VFX**. Open directly with `?item=skill:umbra`, replacing `umbra` with `prism`, `emberfall` or `eclipse`. The videos keep 60 frames per second; −1 and +1 stop and step one frame; Esc closes. The videos are in `assets/studio-skills/` (outside git and the build); import them again with `node tools/studio/import-skills.mjs` and check with `node tests/studio-skills.mjs`.
 
-Trang chỉ tải bộ mục mà `?item=` cần (`projects/studio-demo/content/items.ts`). Chọn một mục chưa nạp thì Studio nạp ngay trong trang: viewport che với dòng "Đang nạp <tên>… n%", cây, timeline và danh sách chiêu khóa tới khi xong; mục qua cổng biên dịch trước khi hiện nên không chiêu nào biên dịch shader sau đó. Nạp lỗi thì thông báo có nút **Mở trang có mục này**. Rời Suhsin đã nạp trong trang sang mục không cần nàng thì Studio giải phóng geometry, texture, vật liệu và shader của lần nạp đó.
+The page loads only the item set that `?item=` needs (`projects/studio-demo/content/items.ts`). When you select an item that is not loaded, the Studio loads it right in the page: the viewport is covered with the line "Đang nạp <tên>… n%" (Loading <name>… n%), and the tree, timeline and move list are locked until it finishes; the item goes through the compile gate before it shows, so no move compiles a shader after that. If loading fails, the notice has a **Mở trang có mục này** (Open a page with this item) button. When you leave a Suhsin that was loaded in the page for an item that does not need her, the Studio frees the geometry, textures, materials and shaders of that load.
 
-## Camera và thanh thời gian
+## Camera and timeline
 
-Hàng transport dưới viewport.
+The transport row under the viewport.
 
-- **Toàn thân**, **Chân dung**, **Phía sau** (hàng hẹp hơn 860 px: **Thân**, **Mặt**, **Sau**). Với boss khung theo cỡ boss; với vũ khí "Chân dung" là cận chuôi.
-- Kéo chuột trên khung hình để xoay, cuộn để zoom. **Xoay** tự quay vòng (với vũ khí thì bàn xoay quay, camera đứng yên). Nhân vật luôn ở giữa ô viewport, kể cả khi bảng đổi cỡ.
-- Nút chạy/dừng, hai nút bước 1 frame, kéo để tua, tốc độ **1x ½ ¼**, **Lặp**, **Tại chỗ** (tắt để thấy nhân vật đi theo clip). Hàng hẹp hơn 1040 px thì Xoay, Lặp, Tại chỗ chỉ còn biểu tượng.
-- Vạch dưới thanh: cam là lúc trúng đòn, dải xanh là lúc vung vũ khí, dải đỏ là hit-stop, cột xanh lá là lúc được hủy đòn; bấm vạch để nhảy tới. Chiêu R của Qingxiao có thêm bốn cột tím đánh số (ra tay, dàn kiếm, lao xuống, va chạm). Clip của Suhsin không có dữ liệu trúng đòn.
-- Số frame theo tốc độ riêng của clip (`Clip.fps`; clip không ghi thì đọc từ GLB, mặc định 30 trong lúc chờ): clip 60 fps bước 1/60 s, clip 30 fps bước 1/30 s.
+- **Toàn thân** (Full body), **Chân dung** (Portrait), **Phía sau** (Back) (in a row narrower than 860 px: **Thân**, **Mặt**, **Sau**). For a boss the framing follows the boss's size; for a weapon "Chân dung" is a close-up of the hilt.
+- Drag the mouse on the view to orbit, scroll to zoom. **Xoay** spins automatically (for a weapon the turntable turns and the camera stays still). The character always stays in the middle of the viewport box, even when panels change size.
+- Play/stop button, two 1-frame step buttons, drag to scrub, speed **1x ½ ¼**, **Lặp**, **Tại chỗ** (turn it off to see the character travel with the clip). In a row narrower than 1040 px, **Xoay**, **Lặp** and **Tại chỗ** show only icons.
+- Marks under the bar: orange is a hit, a blue band is a weapon swing, a red band is hit-stop, a green column is a cancel window; click a mark to jump to it. Qingxiao's move R also has four numbered purple columns (release, sword formation, plunge, impact). Suhsin's clips have no hit data.
+- Frame numbers follow the clip's own rate (`Clip.fps`; a clip without it is read from the GLB, 30 by default while waiting): a 60 fps clip steps 1/60 s, a 30 fps clip steps 1/30 s.
 
-## Cảnh, âm lượng và sân
+## Scene, volume and stage
 
-- **Cảnh** (nút hình bức ảnh ở cuối hàng transport): **Sáng** và **Tối** của sân chung, **Bloom**, **Độ nét** (tự động, đầy đủ, 75 %), **Giảm chớp** (giảm nửa vùng trắng và chớp màn hình, nhớ theo trình duyệt).
-- **Bảng âm lượng** (nút cạnh loa): mức **Tổng** và **Hiệu ứng**, **Tắt tiếng**. Phím **M** hoặc nút loa `#mute` ở thanh trên tắt tiếng ở mọi workspace, cả trong Phòng tập. Mức âm nhớ theo trình duyệt (`vesper_audio_mix_v1`).
-- **Sân chung** (`apps/studio/stagekit/`): mọi mục mở trên cùng một sân: phông cong xám trung tính, sàn đĩa tối có lưới mờ (vạch mảnh mỗi 0,5 m, vạch đậm mỗi 1 m), bóng nhân vật, bộ đèn cố định, không sương, không bầu trời. **Sáng** (phông xám) và **Tối** (phông gần đen); mỗi workspace nhớ chế độ của nó. Màu là token `--st-stage-*` trong `apps/studio/styles/tokens.css`, cùng giá trị với `apps/studio/stagekit/palette.ts`.
-- Khung 3D của Xưởng Charakuru và khung phòng của Thư viện VFX vẽ bằng renderer riêng nhưng đứng trên cùng sân, với chỉnh màu của cảnh chính vẽ sẵn vào phông và sàn (`apps/studio/stagekit/look.ts`).
+- **Cảnh** (the picture button at the end of the transport row): **Sáng** and **Tối** of the shared stage, **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
+- **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master) and **Hiệu ứng** (Effects) levels, **Tắt tiếng** (Mute). The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
+- **Sân chung** (Shared stage, `apps/studio/stagekit/`): every item opens on the same stage: a neutral grey curved backdrop, a dark floor disc with a faint grid (thin lines every 0.5 m, bold lines every 1 m), character shadows, a fixed light rig, no fog, no sky. **Sáng** (grey backdrop) and **Tối** (near-black backdrop); each workspace remembers its mode. The colors are the `--st-stage-*` tokens in `apps/studio/styles/tokens.css`, with the same values as `apps/studio/stagekit/palette.ts`.
+- The 3D view of **Xưởng Charakuru** and the room view of **Thư viện VFX** draw with their own renderers but stand on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).
 
-## Ghi chú
+## Notes
 
-1. Bấm **Ghi chú** (biểu tượng bút ở thanh trên) hoặc **N**. Hình dừng và ô viewport được chụp.
-2. Khoanh chỗ cần sửa bằng chuột, gõ nội dung, **Ctrl+Enter** để lưu.
-3. Ghi chú lưu vào thư mục annotations của studio-demo trong AAA_HOME: ảnh, mục, clip, frame, tốc độ khung của clip, góc camera và trạng thái Studio (như `__studio.snapshot()`). Thanh thời gian có dấu đỏ ở frame đã ghi chú.
-4. Tab **Ghi chú** ở Thuộc tính (mọi workspace) liệt kê ghi chú, mở ở bộ lọc **Chưa xong**; **Tất cả** hoặc một trạng thái (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong) để lọc. Bấm một ghi chú để về đúng mục, clip, frame, sân, camera và tab lúc viết. **Sao chép liên kết** chép địa chỉ tới đúng chỗ đó; **Xuất ghi chú thành JSON** có trong bảng lệnh.
-5. Khi agent sửa xong, ghi chú chuyển sang "Đã sửa": bấm **OK** để đóng hoặc **Chưa được** để mở lại.
-6. Ghi chú của mục đã bỏ khỏi Studio nằm dưới **Mục đã bỏ khỏi Studio**; bấm **Đóng ghi chú** để đóng.
+1. Click **Ghi chú** (the pen icon in the top bar) or press **N**. The still image and the viewport box are captured.
+2. Circle the spot to fix with the mouse, type the text, and press **Ctrl+Enter** to save.
+3. Notes are saved to the studio-demo annotations folder in AAA_HOME: image, item, clip, frame, the clip's frame rate, camera angle and Studio state (like `__studio.snapshot()`). The timeline has a red mark at frames that have notes.
+4. The **Ghi chú** tab in Thuộc tính (every workspace) lists the notes, opening on the **Chưa xong** (Unfinished) filter; use **Tất cả** (All) or a status (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong: new, in progress, waiting for you, reopened, done) to filter. Click a note to return to the exact item, clip, frame, stage, camera and tab it was written at. **Sao chép liên kết** copies the address of that exact place; **Xuất ghi chú thành JSON** (Export notes as JSON) is in the command palette.
+5. When an agent has finished a fix, the note moves to "Đã sửa" (Fixed): click **OK** to close it or **Chưa được** (Not yet) to reopen it.
+6. Notes for items removed from the Studio are under **Mục đã bỏ khỏi Studio** (Items removed from the Studio); click **Đóng ghi chú** (Close note) to close them.
 
 ## Workspace Nhân vật
 
-- **Sổ nhân vật** (`apps/studio/characters/registry.ts`): một nút cho mỗi mục, theo nhóm Nhân vật, Boss, Trang bị, Model từ máy. Mục đang xem: tên, loại, nguồn, gốc rig, điểm gắn, xương hướng nhìn, trang bị, file, ghi chú và ghi chú tham chiếu Spine 4.1 (chỉ đọc, xem [spine.md](../research/spine.md)). **Model trên sân**: tam giác, đỉnh, mesh, xương, texture, vật liệu, mức LOD và blendshape đọc từ chính đối tượng đang vẽ, đọc lại mỗi giây khi tab mở.
-- **Ngân sách model** (chỉ dev): bảng đọc `work/studio/asset-manifest.json` và `tools/studio/budgets.json` qua `/__studio/assets`; ô đỏ là vượt (byte, tam giác, xương, cỡ texture). **Đọc lại** ghi manifest mới. Bản build chỉ có số đọc từ cảnh và câu nhắc `npm run studio:assets`.
-- **Mở model từ máy…** nhận `.glb` hoặc `.gltf` tự chứa, đọc qua object URL (không tải lên, không chép vào dự án), biên dịch rồi mới hiện ở chỗ riêng có đĩa sàn. Model vào cây ở nhóm **Model từ máy** và mất khi tải lại trang; dòng của nó ghi byte, tam giác, xương, cỡ texture và ô vượt ngân sách `default`; file trên 40 MB có cảnh báo. **Bỏ** gỡ model và giải phóng nó. Muốn giữ model trong dự án thì nhập ở bảng **Tài nguyên**.
-- **Rig:** số skin, bộ xương, xương, đỉnh, tam giác, blendshape, điểm gắn, xương đầu.
-  - **Khung xương** vẽ xương lên người; **Điểm gắn** vẽ trục ở xương tay, tay cầm, vũ khí.
-  - **Chế độ vật liệu:** **Gốc**, **Wireframe**, **Trọng số** (trọng số skin của một xương: xanh đậm 0, đỏ 1), **Xương chi phối** (mỗi đỉnh mang màu xương ảnh hưởng nhiều nhất). Mỗi chế độ là một lưới skin thứ hai, biên dịch sẵn khi rig được đọc; vật liệu gốc không đổi.
-  - **Hướng nhìn:** tia vàng từ xương đầu tới điểm đích; kéo vòng vàng để dời điểm đích; dòng số đọc góc lệch.
-  - Blendshape theo nhóm Mắt, Miệng, Mày, Khác; thanh kéo và ô số giữ giá trị đè lên game; nút trả (mũi tên quay ngược) trả lại cho game. Đổi mục là trả hết.
-- **Vật liệu** (chỉ đọc): số vật liệu, texture và bộ nhớ texture ước tính; một thẻ mỗi vật liệu; bảng texture sắp xếp được.
-- **LOD** (bảng dưới, chỉ đọc): mỗi mức của `T.LOD` với khoảng cách, tam giác, mesh. Hôm nay chưa model nào có LOD: bảng có một dòng "Gốc · LOD0".
+- **Sổ nhân vật** (`apps/studio/characters/registry.ts`): one button per item, in the groups Nhân vật, Boss, Trang bị, Model từ máy (characters, bosses, equipment, models from the machine). For the item on view: name, kind, source, rig root, attachment points, look-at bone, equipment, files, notes and Spine 4.1 reference notes (read-only, see [spine.md](../research/spine.md)). **Model trên sân** (Model on stage): triangles, vertices, meshes, bones, textures, materials, LOD levels and blendshapes read from the object actually being drawn, re-read every second while the tab is open.
+- **Ngân sách model** (Model budget, dev only): a table that reads `work/studio/asset-manifest.json` and `tools/studio/budgets.json` through `/__studio/assets`; a red cell is over budget (bytes, triangles, bones, texture size). **Đọc lại** (Reload) writes a new manifest. A build has only the numbers read from the scene and a reminder to run `npm run studio:assets`.
+- **Mở model từ máy…** (Open model from this machine…) takes a self-contained `.glb` or `.gltf`, reads it through an object URL (no upload, no copy into the project), compiles it and only then shows it in its own place with a floor disc. The model goes into the tree in the **Model từ máy** group and is gone when the page reloads; its row shows bytes, triangles, bones, texture size and the cells over the `default` budget; files over 40 MB get a warning. **Bỏ** (Remove) takes the model down and frees it. To keep a model in the project, import it in the **Tài nguyên** panel.
+- **Rig:** skin count, skeletons, bones, vertices, triangles, blendshapes, attachment points, head bone.
+  - **Khung xương** (Skeleton) draws the bones on the body; **Điểm gắn** (Attachment points) draws axes at the hand bones, grips and weapons.
+  - **Chế độ vật liệu** (Material mode): **Gốc** (Original), **Wireframe**, **Trọng số** (Weights; skin weights of one bone: dark blue 0, red 1), **Xương chi phối** (Dominant bone; each vertex takes the color of the bone that influences it most). Each mode is a second skinned mesh, compiled in advance when the rig is read; the original material does not change.
+  - **Hướng nhìn** (Look-at): a yellow ray from the head bone to the target point; drag the yellow ring to move the target; a line of numbers reads the angle offset.
+  - Blendshapes in the groups Mắt, Miệng, Mày, Khác (eyes, mouth, brows, other); sliders and number fields hold values over the game; the reset button (the counter-clockwise arrow) gives them back to the game. Changing items releases everything.
+- **Vật liệu** (read-only): material count, textures and estimated texture memory; one card per material; a sortable texture table.
+- **LOD** (bottom panel, read-only): each level of `T.LOD` with distance, triangles, meshes. Today no model has LODs: the table has one row "Gốc · LOD0" (Original · LOD0).
 
 ## Workspace Hoạt ảnh
 
-- Chọn nhân vật ở hàng **Nhân vật**; danh sách clip của mục nằm dưới, theo nhóm, có ô tìm, mỗi dòng ghi độ dài và số frame. Chọn clip để tua và xem tư thế từng frame. Tacet Construct không có clip: "clip" của nó là hai đòn `Strike_Parry` (vàng) và `Strike_Dodge` (đỏ). HIYUKI có các nhóm Biểu cảm, Tuyết Mai · Kiếm, Combat…; Tuyết Ly có đi, chạy, thế thủ, ba đòn và các đòn Combat chuyển từ HIYUKI.
-- **Dòng thời gian** (bảng dưới, cả ở Kỹ năng VFX): mỗi loại mốc một làn có tên (Trúng đòn, Vung, Hit-stop, Hủy đòn, Cắt máy, Ghi chú; Nhịp khi chiêu có nhịp), mỗi loại một hình riêng, trên thước giây và frame. Bấm mốc để tới. Dưới làn là bảng mốc (frame, giây, chi tiết). **Ctrl+→**, **Ctrl+←** đi qua từng mốc. Hai làn chỉ hiện khi có mốc: **Khóa chân** (đo từ dấu khóa chân) và **Khóa khai báo** (`footLocks` clip tự khai); chân trái nửa trên màu xanh dương, chân phải nửa dưới màu cam.
+- Pick a character in the **Nhân vật** row; the item's clip list is below, grouped, with a search box, and each row shows the length and frame count. Select a clip to scrub and see the pose at each frame. Tacet Construct has no clips: its "clips" are the two strikes `Strike_Parry` (yellow) and `Strike_Dodge` (red). HIYUKI has the groups Biểu cảm (expressions), Tuyết Mai · Kiếm, Combat…; Tuyết Ly has walk, run, guard stance, three strikes and the Combat strikes transferred from HIYUKI.
+- **Dòng thời gian** (bottom panel, also in **Kỹ năng VFX**): one named lane per mark kind (Trúng đòn, Vung, Hit-stop, Hủy đòn, Cắt máy, Ghi chú; Nhịp when the move has beats: hit, swing, hit-stop, cancel, camera cut, notes, beat), each kind with its own shape, over a ruler of seconds and frames. Click a mark to go to it. Under the lanes is the mark table (frame, second, detail). **Ctrl+→** and **Ctrl+←** step through the marks. Two lanes show only when they have marks: **Khóa chân** (Foot locks, measured from the foot-lock traces) and **Khóa khai báo** (Declared locks, the clip's own `footLocks`); the left foot is the upper half in blue, the right foot the lower half in orange.
 - **Soi clip** (Thuộc tính, `apps/studio/inspect.ts`):
-  - **Dấu xương:** vẽ đường đi của tối đa 6 xương, mỗi frame một dấu, mỗi xương một màu. Chọn xương ở ô **Xương**, **Thêm**; **×** để bỏ.
-  - **Khóa chân:** một vòng trên sàn ở mỗi lần chân chạm đất, theo luật khóa chân của game (dưới 2,5 cm, lên xuống chậm hơn 0,3 m/s); màu theo độ trượt: xanh dưới 1 cm, vàng dưới 3 cm, đỏ từ 3 cm. **Lấy mọi frame** tua qua từng frame một lần (có tiến độ và **Dừng**) rồi ghi bảng các lần chạm đất.
-  - **Gắn nhanh:** chọn **Nguồn** (GLB của sổ nhân vật, `xiao-performance.glb` hoặc **Tệp trên máy này…**), chọn **Clip**, **Gắn**. Clip khớp vào bộ xương trên sân theo tên xương; dưới 90 % khớp hay thiếu xương gốc thì không gắn và ghi lý do. Thanh thời gian điều khiển clip gắn. **Bỏ gắn** (hoặc **Ctrl+Z**) trả lại như trước. Không chuyển hoạt ảnh giữa hai bộ xương khác tên.
-- **Tham khảo** (Thuộc tính, cả ở Kỹ năng VFX): so với video gốc ngay trên sân, theo chuẩn 1:1 về kích thước, độ phủ và thời lượng.
-  1. **Nạp video…** chọn file trên máy; video chỉ mở trong trình duyệt này, không tải lên, không có tiếng.
-  2. Chọn clip. Khi **Theo clip** bật, video đứng đúng frame ứng với clip: dừng, **← →**, tua, **½ ¼** đều kéo video theo; lệch quá 2 frame khi chạy thì video được kéo lại.
-  3. Tìm frame bắt đầu chiêu trong video (**◀ Video**, **Video ▶**, **Tua video**), dừng clip ở frame tương ứng, **Khớp frame này**; **−1f / +1f** chỉnh độ lệch. Độ lệch và **FPS video** nhớ theo tên file.
-  4. **Cạnh** (khung góc trên trái, chỉnh **Cỡ khung**), **Chồng** (phủ cả khung hình, chỉnh **Độ mờ**; **Hiệu số** làm chỗ trùng tối đi, chỗ lệch sáng lên), **Ẩn**.
-- **Chuyển động** (bảng dưới): **● Đo clip này** phát clip một lần; **▶ Quét tất cả** đo mọi clip. Bảng ghi quãng chân trượt khi chạm đất (cm, trái và phải) theo luật khóa chân; cột **mang** là tốc độ chung của hai chân, đã trừ đi. Đồ thị là độ cao hai chân (trái xanh dương nét liền, phải cam nét đứt), vạch đỏ là lúc trượt nhanh. **Vết** vẽ đường đi của gốc và điểm chạm đất. **Xóa** có **Hoàn tác** 8 giây.
-- **Số đo** (bảng dưới, cả ở Kỹ năng VFX), theo chuẩn 1:1 của `work/xiao-kit` (1 H là chiều cao nhân vật):
-  - **Thước H**: thước vàng cạnh nhân vật, vạch mỗi 0,25 H tới 2 H, ghi 1 H bằng bao nhiêu mét.
-  - **Đo đoạn**: kéo trên khung hình ra H và mét; kéo trên video tham khảo ra pixel; **Đặt làm 1 H của video** để đổi ra H (nhớ theo tên file). Khi bật, kéo chuột là đo, không xoay camera.
-  - **Độ phủ**: phần trăm khung hình là hiệu ứng (trắng, lam, vàng), cùng mặt nạ của `work/xiao-kit/measure.py`; cần nền tối: bấm **Nền tối**.
-  - **▶ Đo chiêu**: phát lại chiêu hoặc clip và đọc độ phủ, độ phủ theo H², đỉnh trắng, vàng, số frame lên và tắt, thời gian sống. Có video **Theo clip** thì đọc cả video và cột **1:1** báo ok hoặc LỆCH (phủ ±15 %, trắng ±2, vàng ±1,5, lên ±2, tắt ±3 frame).
+  - **Dấu xương** (Bone traces): draws the path of up to 6 bones, one mark per frame, one color per bone. Pick a bone in the **Xương** (Bone) box, **Thêm** (Add); **×** removes it.
+  - **Khóa chân:** a ring on the floor each time a foot touches the ground, by the game's foot-lock rule (under 2.5 cm, rising or falling slower than 0.3 m/s); colored by slip: green under 1 cm, yellow under 3 cm, red from 3 cm. **Lấy mọi frame** (Capture every frame) scrubs through each frame once (with progress and **Dừng**, Stop) and then writes the table of ground contacts.
+  - **Gắn nhanh** (Quick attach): pick **Nguồn** (Source: a GLB from the character sheet, `xiao-performance.glb` or **Tệp trên máy này…**, a file on this machine), pick **Clip**, **Gắn** (Attach). The clip is matched to the skeleton on stage by bone name; under 90% match or a missing root bone, it is not attached and the reason is shown. The timeline controls the attached clip. **Bỏ gắn** (Detach, or **Ctrl+Z**) restores the previous state. Animation is not transferred between two skeletons with different bone names.
+- **Tham khảo** (Thuộc tính, also in **Kỹ năng VFX**): compare with the source video right on the stage, by the 1:1 standard for size, coverage and duration.
+  1. **Nạp video…** (Load video…) picks a file on the machine; the video opens only in this browser, is not uploaded, and has no sound.
+  2. Pick a clip. When **Theo clip** (Follow clip) is on, the video stays on the frame that matches the clip: stopping, **← →**, scrubbing and **½ ¼** all carry the video along; if it drifts more than 2 frames while playing, the video is pulled back.
+  3. Find the move's start frame in the video (**◀ Video**, **Video ▶**, **Tua video**, scrub video), stop the clip at the matching frame, **Khớp frame này** (Match this frame); **−1f / +1f** adjust the offset. The offset and **FPS video** are remembered by file name.
+  4. **Cạnh** (Side; a frame in the top-left corner, adjust **Cỡ khung**, frame size), **Chồng** (Overlay; covers the whole view, adjust **Độ mờ**, opacity; **Hiệu số**, difference, darkens what matches and brightens what differs), **Ẩn** (Hide).
+- **Chuyển động** (bottom panel): **● Đo clip này** (Measure this clip) plays the clip once; **▶ Quét tất cả** measures every clip. The table records how far the feet slip while on the ground (cm, left and right) by the foot-lock rule; the **mang** (carry) column is the shared speed of both feet, already subtracted. The graph is the height of both feet (left blue solid line, right orange dashed line); a red line marks fast slipping. **Vết** (Trail) draws the path of the root and the ground contacts. **Xóa** has **Hoàn tác** for 8 seconds.
+- **Số đo** (bottom panel, also in **Kỹ năng VFX**), by the 1:1 standard of `work/xiao-kit` (1 H is the character's height):
+  - **Thước H** (H ruler): a yellow ruler next to the character, marks every 0.25 H up to 2 H, showing how many meters 1 H is.
+  - **Đo đoạn** (Measure segment): drag on the view to get H and meters; drag on the reference video to get pixels; **Đặt làm 1 H của video** (Set as the video's 1 H) to convert to H (remembered by file name). When on, dragging the mouse measures instead of orbiting the camera.
+  - **Độ phủ** (Coverage): the percentage of the view that is effect (white, blue, yellow), with the same mask as `work/xiao-kit/measure.py`; it needs a dark background: click **Nền tối** (Dark background).
+  - **▶ Đo chiêu**: replays the move or clip and reads coverage, coverage per H², white and yellow peaks, rise and fade frame counts, and lifetime. With a **Theo clip** video it reads the video too, and the **1:1** column reports ok or LỆCH (off) (coverage ±15%, white ±2, yellow ±1.5, rise ±2, fade ±3 frames).
 
 ## Workspace Kỹ năng VFX
 
-- **Danh sách chiêu** nằm dưới cây mục. Bấm một dòng để phát đúng chiêu đó bằng input của game, hồi chiêu và năng lượng nạp sẵn, mỗi lần là chiêu đầu của một trận mới. **½ ¼** phát chậm (bấm lại về 1x); nút lặp lặp chiêu. Đầu danh sách: **Phát lại**, **Hình nộm** (Tacet Construct đứng trước mặt, không đánh trả, không gục; dòng cần mục tiêu tự đặt hình nộm), **Hit-stop**, **Rung**.
-- **Qingxiao** có chuỗi đánh thường, Severing Note (E), Echo (Q), Heavy Stringblade, chuỗi Ephemeral, Ra sân, Né + phản đòn, Bay trên kiếm, Đánh trên không 1→3, Plunge, Heaven's Reckoning và Thiên Sương Vạn Kiếm (R); mỗi dòng ghi cách bấm trong game. Boss có đòn thật cùng VFX của chúng.
-- **HIYUKI:** nhóm **Chiêu hoàn chỉnh** có 13 bản (Iai, các chiêu kiếm R1, Lôi Trảm, Thủy Trảm và các biến thể), các nhóm Tuyết Mai còn lại chứa động tác và đoạn con. Ví dụ `?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11` (Thủy Trảm), `clip=Hiyuki_Lightning&t=2.65` (Lôi Trảm). Các chiêu này là bản trình diễn, chưa có sát thương hay phím trong Phòng tập. Đóng gói lại bằng `node pipelines/hiyuki-twin/elements-pack.mjs`; kiểm bằng `node tests/hiyuki-twin.mjs`, `node tests/studio-vfx-catalog.mjs`. Xem [hồ sơ HIYUKI](../production/character/hiyuki.md).
-- **Kỹ năng** (Thuộc tính; `apps/studio/vfx/layers.ts`, `skill.ts`, `preset.ts`): mỗi chiêu là một nguồn hiệu ứng có lớp.
-  - **Lớp** (cũng là ô đánh dấu dưới tên nguồn ở Danh mục): **Kiếm**, **Rig kiếm**, **Vệt**, **Sóng xung kích**, **Rung camera**, **Uniform …** (giá trị đang giữ ở tab Shader). Lớp tắt chỉ ẩn lúc vẽ; trạng thái game và vật liệu không đổi. Chưa ẩn được méo màn hình của sóng xung kích.
-  - **Kiếm:** ink, qi, erosion của thân kiếm; **uProgress rig kiếm**; nút ↺ trả giá trị cho game.
-  - **Seed** của các lượt chạy bước cố định (mặc định `0x9e3779b9`); seed khác mặc định vào liên kết.
-  - **Đường tốc độ:** 2–8 điểm `t:rate` nối thẳng (`t` 0–1 trên độ dài chiêu, `rate` 0,05–4); kéo điểm, bấm chỗ trống để thêm, bấm đúp để bỏ, hoặc gõ vào ô chữ rồi Enter.
-  - **Preset:** **Lưu preset** lưu nguồn, seed, đường tốc độ, lớp, hệ số rung, màu kiếm, uniform đang giữ vào trình duyệt theo dự án; preset của tab Shader hiện với đuôi "(shader)". **Lưu tệp** tải JSON; **Mở tệp** kiểm tệp trước, sai phiên bản hay giá trị thì từ chối và nói lý do.
-- **Shader** (Thuộc tính): **Quét** liệt kê vật liệu shader trong cảnh (● đang hiện, ○ đang ẩn); dừng hình giữa chiêu rồi quét để thấy hiệu ứng đang hiện. Chọn vật liệu; mỗi uniform số có thanh kéo và ô số (`uProgress` 0–1 là vòng đời hiệu ứng; số gõ vào được giữ đúng, kể cả ngoài thanh), màu có ô chọn màu, vector có một ô mỗi thành phần. Giá trị giữ đè lên game; nút trả hoặc **Trả hết** trả lại. **Lưu preset** hỏi tên; bấm tên để áp, thùng rác để xóa; **Tải JSON** lưu mọi preset.
-- **So sánh** (bảng dưới): chọn chiêu ở ô **Chiêu**, **Lưu mốc** trước khi sửa: chiêu phát theo bước cố định 1/60 s, ảnh ở các frame trúng đòn, các mốc và các bước cách đều tới hết chiêu được giữ trong trình duyệt (theo dự án); **Thêm frame này** thêm frame chiêu đang dừng. Chiêu đã có mốc thì hỏi trước: **Hủy** hoặc **Ghi đè** (mốc cũ thành mốc trước). Sửa xong, **So với mốc**: mỗi bước gồm mốc, bây giờ và chỗ khác (đỏ, sáng gấp bốn); bấm ảnh để phóng to; bước lệch quá 2 % có cảnh báo. **Phát hai lần** cho biết chiêu có giống nhau mỗi lần không. Chạy bước cố định vẽ ở khung 16:9 cố định (1280 x 720) nên mốc so được giữa các cỡ cửa sổ. Mốc cũ khác phiên bản khung hiện là "Mốc cũ" và cần lưu lại.
-- **Hồ sơ** (bảng dưới, chỉ dev và preview, `apps/studio/vfx/dossier.ts`): quy trình 22 bước của skill VFX cho một hồ sơ `work/vfx-ref/<nhân vật>/<hiệu ứng>/`:
-  - **Brief** (`brief.md`), sửa và **Lưu brief**.
-  - **22 bước 00–21** từ `.agents/skills/aaa-combat-vfx/references/workflow.md`: trạng thái duyệt đọc từ `log.md` (Đã duyệt, Tự duyệt, Chờ duyệt, Dừng) và file mỗi bước để lại. Tab không có nút duyệt; duyệt vẫn qua trò chuyện.
-  - **Chạy script của skill** (xem **Việc dài và job**): **01 · Quay bản sạch**, **10 · Đo**, **18 · Kiểm sự kiện**, **19 · Quay bản có hiệu ứng** và **So sánh**. Thư mục không khớp nhân vật nào của `capture.json` thì nút tắt kèm lý do; hôm nay `capture.json` không có nhân vật nào nên nút quay tắt.
-  - **20 · Đo hiệu năng** (trong trang): phát nguồn đang mở từng khung với ba kiểu lớp (tắt hết, **Lớp lõi**, đủ lớp), ghi `perf.md`. Số chỉ đúng khi máy rảnh.
-  - **Spec** (spec.json): một ô mỗi trường và mỗi lớp, câu báo của `spec-check` cạnh từng ô (giống `node .agents/skills/aaa-combat-vfx/scripts/spec-check.mjs <spec>`); **Thêm lớp**, **Bỏ**, **Lưu spec**.
-  - **Làn các lớp**, **Ngân sách** (`spec.budget.drawCalls` so với lệnh vẽ đo được, **Đo lệnh vẽ**), **Ảnh tĩnh** ở mỗi khung nhấn và khung chính (`pose-<f>.png`, `take-<f>.png`, `orbit-<n>.png`).
-  - **Tạo hồ sơ từ hiệu ứng này** (nguồn `game` hoặc `spec`): tạo thư mục và `brief.md` từ mẫu của skill, điền sẵn nguồn, clip, số khung, mốc, điểm neo, lệnh vẽ.
+- The **move list** is under the item tree. Click a row to play exactly that move through the game's input, with cooldowns and energy preloaded; each time it is the first move of a new fight. **½ ¼** plays slowly (click again to return to 1x); the loop button loops the move. At the top of the list: **Phát lại** (Replay), **Hình nộm** (Dummy; Tacet Construct stands in front, does not hit back and does not fall; rows that need a target place the dummy themselves), **Hit-stop**, **Rung** (Shake).
+- **Qingxiao** has the basic attack chain, Severing Note (E), Echo (Q), Heavy Stringblade, the Ephemeral chain, Ra sân (entrance), Né + phản đòn (dodge + counter), Bay trên kiếm (sword flight), Đánh trên không 1→3 (air attacks 1→3), Plunge, Heaven's Reckoning and Thiên Sương Vạn Kiếm (R); each row shows how to press it in the game. Bosses have their real strikes with their VFX.
+- **HIYUKI:** the **Chiêu hoàn chỉnh** (Complete moves) group has 13 versions (Iai, the R1 sword moves, Lôi Trảm, Thủy Trảm and their variants); the remaining Tuyết Mai groups hold motions and sub-sections. For example `?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11` (Thủy Trảm), `clip=Hiyuki_Lightning&t=2.65` (Lôi Trảm). These moves are showcase versions, with no damage or keys in **Phòng tập** yet. Repack them with `node pipelines/hiyuki-twin/elements-pack.mjs`; check with `node tests/hiyuki-twin.mjs`, `node tests/studio-vfx-catalog.mjs`. See the [HIYUKI profile](../production/character/hiyuki.md).
+- **Kỹ năng** (Thuộc tính; `apps/studio/vfx/layers.ts`, `skill.ts`, `preset.ts`): each move is an effect source with layers.
+  - **Lớp** (Layers; also the checkboxes under the source name in Danh mục): **Kiếm** (Sword), **Rig kiếm** (Sword rig), **Vệt** (Trail), **Sóng xung kích** (Shockwave), **Rung camera** (Camera shake), **Uniform …** (values held in the Shader tab). A layer that is off is only hidden when drawing; game state and materials do not change. The shockwave's screen distortion cannot be hidden yet.
+  - **Kiếm:** ink, qi, erosion of the blade; **uProgress rig kiếm** (sword rig uProgress); the ↺ button gives the value back to the game.
+  - **Seed** of fixed-step runs (default `0x9e3779b9`); a non-default seed goes into the link.
+  - **Đường tốc độ** (Speed curve): 2–8 `t:rate` points joined by straight lines (`t` 0–1 over the move's length, `rate` 0.05–4); drag points, click an empty spot to add one, double-click to remove one, or type into the text field and press Enter.
+  - **Preset:** **Lưu preset** (Save preset) saves the source, seed, speed curve, layers, shake factor, sword color and held uniforms in the browser, per project; Shader tab presets show with the suffix "(shader)". **Lưu tệp** (Save file) downloads JSON; **Mở tệp** (Open file) checks the file first, and refuses a wrong version or value and says why.
+- **Shader** (Thuộc tính): **Quét** (Scan) lists the shader materials in the scene (● visible, ○ hidden); freeze the image mid-move and scan to see the effects on screen. Pick a material; each number uniform has a slider and a number field (`uProgress` 0–1 is the effect's lifetime; typed numbers are held exactly, even outside the slider's range), colors have a color picker, vectors have one field per component. Held values override the game; the reset button or **Trả hết** gives them back. **Lưu preset** asks for a name; click a name to apply it, the trash can to delete it; **Tải JSON** (Download JSON) saves every preset.
+- **So sánh** (bottom panel): pick a move in the **Chiêu** (Move) box and **Lưu mốc** (Save baseline) before editing: the move plays at fixed 1/60 s steps, and images at the hit frames, the marks and evenly spaced steps to the end of the move are kept in the browser (per project); **Thêm frame này** (Add this frame) adds the frame the move is stopped at. A move that already has a baseline asks first: **Hủy** (Cancel) or **Ghi đè** (Overwrite; the old baseline becomes the previous baseline). When done editing, **So với mốc** (Compare with baseline): each step shows the baseline, now and the difference (red, four times brighter); click an image to enlarge it; a step that differs by more than 2% gets a warning. **Phát hai lần** (Play twice) tells you whether the move is the same each time. Fixed-step runs draw in a fixed 16:9 frame (1280 x 720), so baselines compare across window sizes. An old baseline from a different frame version shows as "Mốc cũ" (Old baseline) and needs to be saved again.
+- **Hồ sơ** (bottom panel, dev and preview only, `apps/studio/vfx/dossier.ts`): the VFX skill's 22-step process for one dossier `work/vfx-ref/<nhân vật>/<hiệu ứng>/`:
+  - **Brief** (`brief.md`), edit it and **Lưu brief** (Save brief).
+  - **22 bước 00–21** (22 steps 00–21) from `.agents/skills/aaa-combat-vfx/references/workflow.md`: the approval state read from `log.md` (Đã duyệt, Tự duyệt, Chờ duyệt, Dừng: approved, self-approved, waiting for approval, stopped) and the files each step left. The tab has no approve button; approval still goes through chat.
+  - **Running the skill's scripts** (see **Long tasks and jobs**): **01 · Quay bản sạch** (Capture clean take), **10 · Đo** (Measure), **18 · Kiểm sự kiện** (Check events), **19 · Quay bản có hiệu ứng** (Capture take with effects) and **So sánh**. When the folder does not match any character in `capture.json`, the buttons are off with the reason; today `capture.json` has no characters, so the capture buttons are off.
+  - **20 · Đo hiệu năng** (Measure performance, in the page): plays the open source frame by frame with three layer setups (all off, **Lớp lõi** (Core layers), all layers) and writes `perf.md`. The numbers are right only when the machine is idle.
+  - **Spec** (spec.json): one field per entry and per layer, with `spec-check`'s message next to each field (the same as `node .agents/skills/aaa-combat-vfx/scripts/spec-check.mjs <spec>`); **Thêm lớp** (Add layer), **Bỏ** (Remove), **Lưu spec** (Save spec).
+  - **Làn các lớp** (Layer lanes), **Ngân sách** (Budget; `spec.budget.drawCalls` against the measured draw calls, **Đo lệnh vẽ**, Measure draw calls), **Ảnh tĩnh** (Stills) at each accent frame and key frame (`pose-<f>.png`, `take-<f>.png`, `orbit-<n>.png`).
+  - **Tạo hồ sơ từ hiệu ứng này** (Create a dossier from this effect; source `game` or `spec`): creates the folder and `brief.md` from the skill's template, prefilled with the source, clip, frame count, marks, anchor points and draw calls.
 
 ## Thư viện SFX
 
-Danh sách mọi âm (`apps/studio/sfx/`, tải lần đầu workspace mở): khe âm tổng hợp, âm phụ, kho foley, cue của kiếm HIYUKI. Tìm không cần dấu; **Nhóm theo** **Nguồn** hoặc **Ai dùng**.
+A list of every sound (`apps/studio/sfx/`, loaded the first time the workspace opens): synthesized sound slots, extra sounds, the foley bank, the cues of HIYUKI's sword. Search works without diacritics; **Nhóm theo** (Group by) **Nguồn** (Source) or **Ai dùng** (Used by).
 
-- **Âm đang chọn** (Thuộc tính): tham số như mã đặt (chỉ xem), các biến thể, **Nghe**, **Dừng**, **Đo**, chiêu nào gọi âm và mẫu foley nào được trộn vào. **Nghe** đi qua bộ trộn của game nên **M** tắt nó.
-- **Đo âm** (bảng dưới): dạng sóng, phổ 20 Hz – 20 kHz, đỉnh, RMS, to nhất 100 ms, LUFS (BS.1770), hệ số đỉnh, tương quan trái/phải, trọng tâm phổ. Đo trong `OfflineAudioContext`, không phát ra loa.
-- Âm chỉ tổng hợp trong mã (`packages/audio/`); thư viện không ghi file nào. Dòng thời gian chưa có làn SFX.
+- **Âm đang chọn** (Thuộc tính): the parameters as the code sets them (view only), the variants, **Nghe** (Listen), **Dừng**, **Đo** (Measure), which moves call the sound and which foley samples are mixed in. **Nghe** goes through the game's mixer, so **M** mutes it.
+- **Đo âm** (bottom panel): waveform, spectrum 20 Hz – 20 kHz, peak, RMS, loudest 100 ms, LUFS (BS.1770), crest factor, left/right correlation, spectral centroid. Measured in an `OfflineAudioContext`, not played through the speakers.
+- Sounds are synthesized in code only (`packages/audio/`); the library writes no files. The timeline has no SFX lane yet.
 
 ## Thư viện VFX
 
-Danh mục liệt kê phòng thử (Huyết Hoa, Nhật thực, Lục thức, Nét chém, Thiên Lôi, Tứ Linh, Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý, **Bàn phối**, **Mẫu vật liệu**), nguồn thử **Mẫu hợp đồng khung hình**, ba bản dựng **Eclipse 13s**, **Crystal Prism Slash**, **Crimson Starburst Leap**, nút **98 hiệu ứng tham khảo** và **Về Kỹ năng VFX**.
+Danh mục lists the test rooms (Huyết Hoa, Nhật thực, Lục thức, Nét chém, Thiên Lôi, Tứ Linh, Nguyệt Môn, Long Ấn, Tam Ấn, Cẩm Lý, **Bàn phối** (Mixing desk), **Mẫu vật liệu** (Material samples)), the test source **Mẫu hợp đồng khung hình** (Frame contract sample), three builds **Eclipse 13s**, **Crystal Prism Slash**, **Crimson Starburst Leap**, the **98 hiệu ứng tham khảo** (98 reference effects) button and **Về Kỹ năng VFX** (Back to VFX skills).
 
-- Bấm tên để mở phòng; bảng của phòng hiện ngay trên danh sách. Phòng mở từ đâu cũng về workspace này; sang workspace khác thì phòng đóng. **Đóng phòng** về sân.
-- Phòng đứng trên sân chung (`apps/studio/vfx/labhost.ts`); ô **Sân** đổi **Tối** (mặc định) và **Sáng**, Studio nhớ cho các phòng sau. **Tứ Linh** giữ bộ sân riêng; cảnh dựng sẵn **Nhật thực** và ba bản dựng giữ nguyên như bản gốc.
-- **Huyết Hoa** có 10 mẫu dùng chung bộ dựng: chọn mẫu, **Khung chính**, kéo để xoay hoặc **Góc gốc**, bật tắt **Quầng sáng** và **Lưới sàn**.
-- **98 hiệu ứng tham khảo** mở tab **Thư viện** ở bảng dưới: 98 hiệu ứng của 00GameDevs (MIT, `vendor/00gamedevs/`), mỗi thẻ một ảnh nhỏ, tên tiếng Việt, tên gốc, nhóm, thời lượng. Tìm không cần dấu, mười nút nhóm; mũi tên, **Home**, **End**, **Enter**. Ảnh nhỏ là một atlas (`vendor/thumbs/00gamedevs.webp`), chụp lại bằng `node tools/studio/vfx-thumbs.mjs <build>`.
-- Chọn thẻ thì tải đúng file của nó và xem trong khung phòng (không tone mapping, không bloom). Tab **Hiệu ứng** ghi giấy phép, trang gốc, sha256, phiên bản three và chi phí riêng (lệnh vẽ, tam giác, program).
-- **Đặt vào cảnh** chỉ có với hiệu ứng trong `tools/studio/vfx-scene-ok.json`: tạo bản của hiệu ứng trong cảnh Studio, đèn của nó bị ẩn, neo ở **Vị trí nhân vật**, **Mũi kiếm**, **Chuôi** hoặc **Điểm gắn**, cộng độ lệch và tỉ lệ; phát theo thời gian của clip đang chọn. Đây là tài liệu tham khảo: không gắn vào bộ chiêu.
-- Các tệp của 00GameDevs được phục vụ qua máy chủ dev hoặc preview.
+- Click a name to open a room; the room's panel shows right above the list. A room opened from anywhere returns to this workspace; switching to another workspace closes the room. **Đóng phòng** (Close room) returns to the stage.
+- Rooms stand on the shared stage (`apps/studio/vfx/labhost.ts`); the **Sân** (Stage) box switches between **Tối** (default) and **Sáng**, and the Studio remembers it for later rooms. **Tứ Linh** keeps its own stage set; the prebuilt **Nhật thực** scene and the three builds stay exactly as the originals.
+- **Huyết Hoa** has 10 templates sharing one build: pick a template, **Khung chính** (Key frame), drag to orbit or **Góc gốc** (Original angle), toggle **Quầng sáng** (Glow) and **Lưới sàn** (Floor grid).
+- **98 hiệu ứng tham khảo** opens the **Thư viện** tab in the bottom panel: 98 effects by 00GameDevs (MIT, `vendor/00gamedevs/`), each card with a thumbnail, a Vietnamese name, the original name, group and duration. Search works without diacritics, with ten group buttons; arrows, **Home**, **End**, **Enter**. The thumbnails are one atlas (`vendor/thumbs/00gamedevs.webp`), recaptured with `node tools/studio/vfx-thumbs.mjs <build>`.
+- Selecting a card loads exactly its file and shows it in the room view (no tone mapping, no bloom). The **Hiệu ứng** tab shows the license, original page, sha256, three version and its own cost (draw calls, triangles, programs).
+- **Đặt vào cảnh** (Place in scene) exists only for effects in `tools/studio/vfx-scene-ok.json`: it creates an instance of the effect in the Studio scene, hides its lights, anchors it at **Vị trí nhân vật** (Character position), **Mũi kiếm** (Sword tip), **Chuôi** (Hilt) or **Điểm gắn**, plus an offset and scale; it plays on the time of the selected clip. This is reference material: it is not attached to the moveset.
+- The 00GameDevs files are served through the dev or preview server.
 
 ## Phòng tập
 
-Qingxiao đấu với một đối thủ, điều khiển như trong game.
+Qingxiao fights one opponent, controlled as in the game.
 
 - **Danh mục** (`apps/studio/arenas/practice-panel.ts`):
-  - **Đấu sĩ:** Qingxiao; **Lên sân** đưa cô lên khi đang xem mục khác; **Điều khiển trực tiếp**.
-  - **Đối thủ:** **Hình nộm**, **Tacet đánh trả**, **Suhsin** (khi trang đã nạp nàng); chọn trước khi vào và được giữ.
-  - **Trận đấu:** **Cho boss đánh** (phím T khi đang điều khiển), **Đặt lại trận đấu** (X), công tắc **HUD trận đấu** (thanh máu, chiêu, thông báo; nhớ theo dự án).
-  - **Phông thử:** **Sân chung** (1), **Sân thủy mặc** (2: giấy dó, núi vẽ mực, vũng mực, vẽ bằng canvas trong mã), **Đấu trường cũ** (3: sân Torii có HUD). Rời Phòng tập thì về sân chung; vào lại thì phông cũ được nhớ.
-- **Điều khiển trực tiếp** (ở Danh mục hoặc chân viewport), hoặc mở `?project=studio-demo&practice` để vào thẳng: bàn phím, chuột và camera chuyển cho trận đấu. Danh mục, Thuộc tính, bảng dưới và thanh thời gian thu lại; thanh trên và nút tắt tiếng vẫn ở đó. Lúc vào, chiêu đang lặp dừng, tốc độ về 1x, Lặp và Tại chỗ tắt; mục là boss hay vũ khí thì Qingxiao lên thay.
-- **Esc** hoặc **Thoát điều khiển** trả lại đúng mục, clip, thời điểm, tốc độ, camera, workspace và các bảng lúc trước.
+  - **Đấu sĩ** (Fighter): Qingxiao; **Lên sân** (Enter stage) brings Qingxiao on while you are viewing another item; **Điều khiển trực tiếp** (Direct control).
+  - **Đối thủ** (Opponent): **Hình nộm**, **Tacet đánh trả** (Tacet fights back), **Suhsin** (when the page has loaded her); pick before entering, and the choice is kept.
+  - **Trận đấu** (Fight): **Cho boss đánh** (Let the boss attack; key T while in control), **Đặt lại trận đấu** (Reset fight; X), the **HUD trận đấu** (Fight HUD) switch (health bars, moves, notices; remembered per project).
+  - **Phông thử** (Test backdrop): **Sân chung** (1), **Sân thủy mặc** (ink-wash stage; 2: dó paper, ink-painted mountains, ink pools, drawn with a canvas in code), **Đấu trường cũ** (old arena; 3: the Torii stage with a HUD). Leaving **Phòng tập** returns to the shared stage; entering again remembers the previous backdrop.
+- **Điều khiển trực tiếp** (in Danh mục or at the bottom of the viewport), or open `?project=studio-demo&practice` to go straight in: keyboard, mouse and camera pass to the fight. Danh mục, Thuộc tính, the bottom panel and the timeline collapse; the top bar and the mute button stay. On entry, a looping move stops, speed returns to 1x, **Lặp** and **Tại chỗ** turn off; if the item is a boss or a weapon, Qingxiao takes its place.
+- **Esc** or **Thoát điều khiển** (Leave control) restores the exact item, clip, time, speed, camera, workspace and panels from before.
 - **Kiểm thử** (Thuộc tính; `apps/studio/qa.ts`):
-  - **Hit-stop** bật/tắt và **Rung camera** (0–1); cũng là hai nút **Hit-stop**, **Rung** ở đầu danh sách chiêu. Tải lại trang thì về bật và 1.
-  - **Chụp ảnh** (**P**): một PNG đúng cỡ bộ đệm vẽ, tên `<mục>-<clip>-f<frame>.png`.
-  - **Chuỗi frame** (tối đa 240): phát lại chiêu vừa xem (hoặc clip) theo bước 1/60 s, chụp một PNG mỗi bước; hai lần chạy cho cùng chuỗi.
-  - **Xuất gói QA**: JSON `vesper-studio-qa` phiên bản 1 gồm trạng thái Studio, hit-stop và rung, số hiệu năng, ảnh đã chụp kèm sha256 và preset. **Nhập gói** kiểm `schema`, `version` rồi đưa Studio về đúng trạng thái đó.
-  - Ở dev hoặc preview, ảnh và gói QA ghi vào `work/studio-demo/qa/<ngày>/` (máy chủ chỉ nhận yêu cầu từ chính trang Studio trên máy này); trên host tĩnh trình duyệt tải file về.
+  - **Hit-stop** on/off and **Rung camera** (0–1); these are also the two buttons **Hit-stop** and **Rung** at the top of the move list. Reloading the page returns them to on and 1.
+  - **Chụp ảnh** (Take screenshot, **P**): one PNG at the exact draw buffer size, named `<mục>-<clip>-f<frame>.png`.
+  - **Chuỗi frame** (Frame sequence, at most 240): replays the move just viewed (or the clip) at 1/60 s steps and captures one PNG per step; two runs give the same sequence.
+  - **Xuất gói QA** (Export QA bundle): `vesper-studio-qa` JSON version 1 with the Studio state, hit-stop and shake, performance numbers, captured images with sha256, and presets. **Nhập gói** (Import bundle) checks `schema` and `version`, then returns the Studio to exactly that state.
+  - Under dev or preview, images and QA bundles are written to `work/studio-demo/qa/<ngày>/` (the server accepts requests only from the Studio page itself on this machine); on a static host the browser downloads the files.
 
-## Xưởng Charakuru (chỉ dev)
+## Xưởng Charakuru (dev only)
 
-Xưởng avatar VRM trong Studio: máy chủ Vite gắn API của kit Charakuru 2.0.0 (`/api`, `/__vrm`) và giao diện ở `apps/studio/vrm/`. Kit nằm ngoài repo; bản build không mang API này, nên trên bản build viewport chỉ ghi xưởng chạy với `npm run dev`. Kế hoạch: [charakuru.md](../planning/charakuru.md).
+The VRM avatar workshop in the Studio: the Vite server mounts the API of the Charakuru 2.0.0 kit (`/api`, `/__vrm`) and the interface is in `apps/studio/vrm/`. The kit lives outside the repo; a build does not carry this API, so on a build the viewport only says the workshop runs with `npm run dev`. Plan: [charakuru.md](../planning/charakuru.md).
 
-- **Cấu hình:** `studio.local.json` ở gốc dự án (không vào git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "<thư mục dữ liệu>"}}`; biến `CHARAKURU_DIR`, `CHARAKURU_DATA_DIR` thắng file này; thiếu `data` thì dùng `%APPDATA%\Charakuru`. Giữ đường dẫn ngắn: quá 260 ký tự thì Blender không mở được file.
-- **Mở:** **Alt+2**, rail, lệnh `charakuru.open` hoặc `?ws=vrm`. Xưởng phủ viewport, Thuộc tính và bảng dưới; sân khấu dừng. **✕**, **Esc** hay chọn một mục thì xưởng đóng và về workspace Nhân vật; Esc khi đang mở hộp thì chỉ đóng hộp. Mã xưởng chỉ tải lần đầu mở.
-- **Màn nhà:** bục trưng bày nhân vật đang chọn và kệ thẻ (ảnh, tên, trạng thái, tiến độ khi agent làm). Bấm thẻ để chọn, bấm đúp để mở; nút **Mở**, **Làm tiếp**, **Xem việc**, **Tạo mới**. Menu **⋯**: **Đổi tên**, **Đổi ảnh đại diện**, **Nhân bản**, **Xuất VRM**, **Xóa** (hỏi trước, vào `.trash` của kit). Nút tải lên nạp kit `.charakit`.
-- **Bảy bước** (dải trên thanh trên): **Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử**. Bấm bước đã qua để xem lại (chỉ đọc); khi xem lại có **Về bước hiện tại** và **Làm lại từ bước này…**. Nút nhờ agent chỉ ở bước hiện tại.
-  - **Nguồn:** thả ảnh nguồn (cả người, một nhân vật, ít che nhau, nền đơn giản); **Đặc điểm giữ lại** tự lưu.
-  - **Ảnh:** ảnh nguồn và 8 ảnh; phóng to một ảnh để đánh dấu (bút, khoanh, mũi tên, ghi chú). Có dấu thì nút là **Nhờ sửa ảnh (n)**, không thì **Nhờ dựng mesh** (cần đủ 8 ảnh).
-  - **Mesh:** hai ô **Đầu**, **Thân** trên bàn xoay; **Khung dây**, **Phóng to**; **Nhờ tách UV và lắp**, **Nhờ dựng lại đầu / thân**.
-  - **Tỷ lệ:** khung **Tự do**, **Trước**, **Bên** có thước; gizmo kéo theo trục, đổi cỡ; **Chiều cao**, **Nhập số**, **Về mặc định**; **Ảnh ba mặt** và **Khớp vị trí và cỡ**. Mọi giá trị tự lưu.
-  - **Rig:** xương chuẩn và xương đung đưa vẽ đè lên thân; thanh thử khớp, **Về tư thế đầu**, **Lắc thử phần đung đưa**.
-  - **Biểu cảm:** ô biểu cảm có ảnh, **Nhìn vào mặt**; **Độ mạnh**, khẩu hình A I U E O, **Đọc lần lượt**, tự chớp mắt, hướng nhìn, **Độ xoay mắt**, **Cần sửa gì**.
-  - **Chạy thử:** cột **Chuyển động** (Đi bộ, Đứng chờ, VRMA đã đăng ký, **Đứng yên**, **Thêm chuyển động**), **Cả người / Mặt**, **Xoay**, thanh phát; **Thông tin model** tự lưu; **Đánh dấu hoàn thành**.
-- **Nhân vật hoàn thành:** chế độ **Xem** (biểu cảm, thông tin model, **Xuất VRM** cần Tác giả, **Xuất .charakit**, **Làm lại…**) và **Nhờ** (năm thẻ **Cần sửa gì**, **Lời nhờ**, **Gửi kèm ảnh khung xem này**, **Copy lời nhờ**). **Làm lại** chọn một trong năm bước, trên bản sao hoặc chính nhân vật này.
-- **Nhờ agent:** nút nhờ mở hộp ghi việc agent sẽ làm, **Xem hoặc sửa lời nhờ**; **Copy lời nhờ** rồi mở phiên Claude hoặc Codex **trong thư mục kit** và dán. Khi agent nhận việc, khung xem khóa với trạng thái, tiến độ và **Dừng việc**; mỗi lần chỉ một nhân vật. Lời nhờ ghi địa chỉ Studio, không cần bật app riêng của kit.
-- **Khung 3D** (`apps/studio/vrm/view.ts`): ống kính 100 mm trên sân chung (Tối khi giao diện xưởng tối, Sáng khi sáng); gizmo trục kiểu Blender ở góc trên phải (bấm trục để nhìn dọc trục đó), **Hiện toàn bộ**.
-- **Thanh trên:** logo kit, ô **ngôn ngữ** (**Tiếng Việt** hoặc **English**, nhớ ở `vesper_vrm_lang_v1`), nút sáng/tối, **Cài đặt** (agent Claude hoặc Codex, cách làm ảnh, nơi giữ nhân vật; ghi vào settings.json của kit, dùng chung với app kit), ✕.
-- HIYUKI trên sân là GLB riêng dựng từ VRM bằng pipeline `charakuru-avatar` ([assets.md](../production/assets.md)); xưởng không ghi `public/`. **Xem HIYUKI trên sân** đóng xưởng và chọn HIYUKI.
-- Kit cần Blender 5.2 trở lên và Tripo Studio MCP cho bước tạo model và rig. Không chạy Tripo khi chưa được duyệt. Kiểm kit: `node tools/studio/charakuru-check.mjs`. Test: `node tests/studio-charakuru.mjs`, `node tests/studio-guard.mjs`.
+- **Configuration:** `studio.local.json` at the project root (not in git): `{"charakuru": {"kit": "D:/METAGRIT/charakuru", "data": "<thư mục dữ liệu>"}}`; the variables `CHARAKURU_DIR` and `CHARAKURU_DATA_DIR` win over this file; without `data`, `%APPDATA%\Charakuru` is used. Keep paths short: over 260 characters, Blender cannot open the files.
+- **Opening:** **Alt+2**, the rail, the `charakuru.open` command or `?ws=vrm`. The workshop covers the viewport, Thuộc tính and the bottom panel; the stage pauses. **✕**, **Esc** or selecting an item closes the workshop and returns to the **Nhân vật** workspace; Esc while a dialog is open closes only the dialog. The workshop code loads only the first time it opens.
+- **Home screen:** a display pedestal for the selected character and a shelf of cards (image, name, status, progress while an agent works). Click a card to select it, double-click to open it; the buttons **Mở** (Open), **Làm tiếp** (Continue), **Xem việc** (View task), **Tạo mới** (Create new). The **⋯** menu: **Đổi tên** (Rename), **Đổi ảnh đại diện** (Change avatar image), **Nhân bản** (Duplicate), **Xuất VRM** (Export VRM), **Xóa** (asks first, goes into the kit's `.trash`). The upload button loads a `.charakit` kit.
+- **Seven steps** (the strip on the top bar): **Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử** (Source → Images → Mesh → Proportions → Rig → Expressions → Test run). Click a finished step to review it (read-only); while reviewing there are **Về bước hiện tại** (Back to current step) and **Làm lại từ bước này…** (Redo from this step…). The ask-the-agent button is only on the current step.
+  - **Nguồn:** drop a source image (full body, one character, little overlap, simple background); **Đặc điểm giữ lại** (Features to keep) saves itself.
+  - **Ảnh:** the source image and 8 images; enlarge an image to mark it up (pen, circle, arrow, note). With marks, the button is **Nhờ sửa ảnh (n)** (Ask to fix images), otherwise **Nhờ dựng mesh** (Ask to build the mesh; needs all 8 images).
+  - **Mesh:** two boxes **Đầu** (Head) and **Thân** (Body) on a turntable; **Khung dây** (Wireframe), **Phóng to** (Enlarge); **Nhờ tách UV và lắp** (Ask to unwrap UVs and assemble), **Nhờ dựng lại đầu / thân** (Ask to rebuild head / body).
+  - **Tỷ lệ:** views **Tự do** (Free), **Trước** (Front), **Bên** (Side) with rulers; a gizmo to drag along axes and resize; **Chiều cao** (Height), **Nhập số** (Enter numbers), **Về mặc định** (Reset to default); **Ảnh ba mặt** (Three-view image) and **Khớp vị trí và cỡ** (Match position and size). Every value saves itself.
+  - **Rig:** standard bones and swing bones drawn over the body; a joint test slider, **Về tư thế đầu** (Back to initial pose), **Lắc thử phần đung đưa** (Shake-test the swinging parts).
+  - **Biểu cảm:** expression boxes with images, **Nhìn vào mặt** (Look at the face); **Độ mạnh** (Strength), mouth shapes A I U E O, **Đọc lần lượt** (Read in turn), auto blink, look direction, **Độ xoay mắt** (Eye rotation), **Cần sửa gì** (What needs fixing).
+  - **Chạy thử:** the **Chuyển động** column (Đi bộ, Đứng chờ, registered VRMA, **Đứng yên**, **Thêm chuyển động**: walk, idle, registered VRMA, stand still, add motion), **Cả người / Mặt** (Full body / Face), **Xoay**, the play bar; **Thông tin model** (Model info) saves itself; **Đánh dấu hoàn thành** (Mark as finished).
+- **Finished character:** **Xem** (View) mode (expressions, model info, **Xuất VRM** needs **Tác giả** (Author), **Xuất .charakit** (Export .charakit), **Làm lại…** (Redo…)) and **Nhờ** (Ask) mode (five cards **Cần sửa gì**, **Lời nhờ** (Request text), **Gửi kèm ảnh khung xem này** (Attach an image of this view), **Copy lời nhờ** (Copy request)). **Làm lại** picks one of five steps, on a copy or on this character itself.
+- **Asking the agent:** the ask button opens a dialog that states what the agent will do, with **Xem hoặc sửa lời nhờ** (View or edit request); **Copy lời nhờ**, then open a Claude or Codex session **in the kit folder** and paste. When the agent takes the task, the view locks with status, progress and **Dừng việc** (Stop task); only one character at a time. The request text includes the Studio address, so the kit's own app does not need to run.
+- **3D view** (`apps/studio/vrm/view.ts`): a 100 mm lens on the shared stage (**Tối** when the workshop interface is dark, **Sáng** when light); a Blender-style axis gizmo in the top-right corner (click an axis to look along it), **Hiện toàn bộ** (Frame all).
+- **Top bar:** the kit logo, the **ngôn ngữ** (language) box (**Tiếng Việt** or **English**, remembered in `vesper_vrm_lang_v1`), the light/dark button, **Cài đặt** (Settings: Claude or Codex agent, how images are made, where characters are kept; written to the kit's settings.json and shared with the kit app), ✕.
+- HIYUKI on the stage is a separate GLB built from the VRM by the `charakuru-avatar` pipeline ([assets.md](../production/assets.md)); the workshop does not write `public/`. **Xem HIYUKI trên sân** (View HIYUKI on stage) closes the workshop and selects HIYUKI.
+- The kit needs Blender 5.2 or later and the Tripo Studio MCP for the model and rig creation steps. Do not run Tripo without approval. Check the kit: `node tools/studio/charakuru-check.mjs`. Tests: `node tests/studio-charakuru.mjs`, `node tests/studio-guard.mjs`.
 
-## Hiệu năng và bảng số liệu
+## Performance and data tables
 
-- **Hiệu năng** (bảng dưới, mọi workspace): FPS, ms p95, lệnh vẽ, tam giác, shader, hình học, texture, cập nhật 4 lần mỗi giây. Mỗi chiêu bấm ở danh sách chiêu được đo từ đầu tới cuối: thời gian khung (p95, lớn nhất, số khung quá 17 ms), lệnh vẽ, tam giác và **shader mới** (phải là 0). **Đo tất cả** phát lần lượt mọi chiêu của mục. **Tải JSON** lưu bảng.
-- **Dải ở thanh trạng thái** (nút trong tab Hiệu năng, lệnh `perf.hud`, nhớ theo trình duyệt): FPS, lệnh vẽ, tam giác, shader và bộ nhớ GPU **ước lượng** (geometry, texture, render target, bộ đệm khung vẽ), chỉ để so trước và sau.
-- **Bảng số liệu** (Hiệu năng, Chuyển động, So sánh, bảng mốc): đầu bảng đứng yên khi cuộn; bấm hoặc **Enter** trên tên cột để sắp xếp (cột số từ lớn tới nhỏ trước); hàng cần xem có biểu tượng cảnh báo và lý do bằng chữ ("2 khung quá 17 ms", "1 shader mới"). Số nguyên tách nghìn bằng khoảng trắng hẹp (12 345), số đo dùng dấu chấm thập phân kèm đơn vị (16.7 ms).
+- **Hiệu năng** (bottom panel, every workspace): FPS, p95 ms, draw calls, triangles, shaders, geometries, textures, updated 4 times a second. Each move clicked in the move list is measured from start to end: frame time (p95, maximum, number of frames over 17 ms), draw calls, triangles and **shader mới** (new shaders; must be 0). **Đo tất cả** plays every move of the item in turn. **Tải JSON** saves the table.
+- **The status bar strip** (a button in the Hiệu năng tab, command `perf.hud`, remembered per browser): FPS, draw calls, triangles, shaders and **ước lượng** (estimated) GPU memory (geometry, textures, render targets, frame buffers), only for before-and-after comparison.
+- **Data tables** (Hiệu năng, Chuyển động, So sánh, the mark table): the header stays put while scrolling; click or press **Enter** on a column name to sort (number columns largest first); rows that need attention have a warning icon and a reason in words ("2 khung quá 17 ms", 2 frames over 17 ms; "1 shader mới", 1 new shader). Integers separate thousands with a thin space (12 345); measurements use a decimal point with a unit (16.7 ms).
 
-## Việc dài và job
+## Long tasks and jobs
 
-- **Việc dài** trong trang (**Đo tất cả**, **Quét tất cả**, **Lấy mọi frame**, các nút So sánh, **Chuỗi frame**): thanh tiến độ n / N và nút **Dừng** ở đầu bảng dưới. Mỗi lần một việc; trong lúc đó các nút việc dài khác khóa và nói lý do. Bảng lệnh có **Dừng việc đang chạy**; từ console `__studio.tasks.list()`, `__studio.tasks.cancel(id)`.
-- **Job của skill VFX** (chỉ dev và preview, `tools/vite-studio-vfx.ts`): các nút của tab Hồ sơ chạy bốn script của `.agents/skills/aaa-combat-vfx/scripts/` (`capture`, `measure`, `compare`, `audit`) trên máy chủ Vite của máy này. Mỗi lúc một job; job thứ hai nhận 409.
-  - `POST /__studio/vfx/job` với `{"tool": "audit", "args": [...]}`; tham số được kiểm trước (chỉ cờ trong phần Usage của script, nhân vật và chiêu phải có trong `capture.json`, đường ghi phải dưới `work/vfx-ref/`, đường đọc phải là file có thật), sai thì 400.
-  - `capture` và `measure` giữ `work/.perf-lock` như `tools/test/locked.sh` nhưng không chờ: khóa đang có thì 409 ngay.
-  - `GET /__studio/vfx/job` cho `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` và 200 dòng log cuối.
-  - Hồ sơ: `GET /__studio/vfx/effects`, `GET` và `POST /__studio/vfx/effect`, `GET`/`PUT /__studio/vfx/file` (brief.md, spec.json, perf.md, kết quả job; bản trước giữ thành `<tên>.r<n>.<đuôi>`). Đường ngoài `work/vfx-ref/`, nhắm vào `log.md` hay từ máy khác: 403. `STUDIO_VFX_REF` đổi gốc.
-  - Test: `bash tools/test/locked.sh node tests/vfx-job.mjs`; phần `dossier` và `jobs` của `tests/studio-vfx.mjs`.
+- **Long tasks** in the page (**Đo tất cả**, **Quét tất cả**, **Lấy mọi frame**, the So sánh buttons, **Chuỗi frame**): a progress bar n / N and a **Dừng** button at the top of the bottom panel. One task at a time; meanwhile the other long-task buttons are locked and say why. The command palette has **Dừng việc đang chạy**; from the console, `__studio.tasks.list()`, `__studio.tasks.cancel(id)`.
+- **VFX skill jobs** (dev and preview only, `tools/vite-studio-vfx.ts`): the Hồ sơ tab buttons run four scripts from `.agents/skills/aaa-combat-vfx/scripts/` (`capture`, `measure`, `compare`, `audit`) on this machine's Vite server. One job at a time; a second job gets 409.
+  - `POST /__studio/vfx/job` with `{"tool": "audit", "args": [...]}`; the arguments are checked first (only flags in the script's Usage section, characters and moves must be in `capture.json`, write paths must be under `work/vfx-ref/`, read paths must be real files); otherwise 400.
+  - `capture` and `measure` hold `work/.perf-lock` like `tools/test/locked.sh` but do not wait: if the lock is taken, 409 right away.
+  - `GET /__studio/vfx/job` gives `state` (`idle`, `running`, `done`, `failed`), `tool`, `args`, `code` and the last 200 log lines.
+  - Dossiers: `GET /__studio/vfx/effects`, `GET` and `POST /__studio/vfx/effect`, `GET`/`PUT /__studio/vfx/file` (brief.md, spec.json, perf.md, job results; the previous version is kept as `<tên>.r<n>.<đuôi>`). Paths outside `work/vfx-ref/`, aimed at `log.md` or from another machine: 403. `STUDIO_VFX_REF` changes the root.
+  - Tests: `bash tools/test/locked.sh node tests/vfx-job.mjs`; the `dossier` and `jobs` parts of `tests/studio-vfx.mjs`.
 
-## Dữ liệu lưu ở đâu
+## Where data is saved
 
-- **Kho trên máy** (SQLite trong AAA_HOME): catalog, ghi chú dự án, âm thanh, preset, trạng thái sân khi **Lưu trên máy**; ghi chú trên khung hình ở thư mục annotations của studio-demo. Xem [data.md](../operations/data.md).
-- **Trình duyệt, theo dự án**: khóa mang mã dự án ở đầu, ví dụ `studio-demo:vesper_studio_notes_v1` (ghi chú dự phòng, preset shader và kỹ năng, cây đã gập, cài đặt video tham khảo, sân từng workspace, lệnh gần đây, HUD Phòng tập); mốc So sánh ở IndexedDB `studio-demo:studio-baselines`. Mọi khóa đi qua `projectKey()` và `projectDatabase()` trong `apps/studio/project/storage.ts`.
-- **Trình duyệt, chung**: bố cục, phím tắt một ký tự, dải hiệu năng, mức âm và tắt tiếng (`vesper_audio_mix_v1`), Giảm chớp, ngôn ngữ xưởng VRM, tông sân phòng VFX (`vesper_room_stage_v1`).
+- **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the studio-demo annotations folder. See [data.md](../operations/data.md).
+- **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
+- **Browser, shared**: layout, single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VRM workshop language, the VFX room stage tone (`vesper_room_stage_v1`).
 
-## Lệnh từ console
+## Console commands
 
-`window.__studio` (phiên bản `"3.0.0"`) cho test, công cụ và agent dùng cùng các lệnh của giao diện. Danh sách móc `data-*`, các thành viên và cách đổi hợp đồng ở [studio-hooks.md](../development/studio-hooks.md); agent làm giao diện đọc skill [studio-ui](../../.agents/skills/studio-ui/SKILL.md).
+`window.__studio` (version `"3.0.0"`) lets tests, tools and agents use the same commands as the interface. The list of `data-*` hooks, the members and how to change the contract are in [studio-hooks.md](../development/studio-hooks.md); agents doing interface work read the [studio-ui](../../.agents/skills/studio-ui/SKILL.md) skill.
 
-- `__studio.commands.list()`, `run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Mỗi nút mang `data-cmd` là id lệnh của nó.
-- `__studio.ui.list()`, `show(id)`, `toggle(id)`: `ws:vfx`, `tab:Ghi chú`, `dock:Hiệu năng`, `panel:inspector`, `panel:scene`; tên trần cũng được (`show("Rig")`). `__studio.ui.viewport()` là khung ô viewport (`DOMRect`); biến CSS `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` trên `<html>` là chính ô đó.
-- `__studio.snapshot()` cho trạng thái Studio (workspace, mục, sân, clip, thời điểm, chiêu, bước, tốc độ, Lặp, Tại chỗ, góc máy, camera, Bloom, độ nét, hình nộm, tab, uniform đang giữ); `restore(s)` đưa về đó và trả `{ applied, skipped }`; `link()` cho địa chỉ tới đó.
+- `__studio.commands.list()`, `run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Each button carries `data-cmd` with its command id.
+- `__studio.ui.list()`, `show(id)`, `toggle(id)`: `ws:vfx`, `tab:Ghi chú`, `dock:Hiệu năng`, `panel:inspector`, `panel:scene`; bare names work too (`show("Rig")`). `__studio.ui.viewport()` is the viewport box (`DOMRect`); the CSS variables `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` on `<html>` are that same box.
+- `__studio.snapshot()` gives the Studio state (workspace, item, stage, clip, time, move, step, speed, **Lặp**, **Tại chỗ**, camera angle, camera, Bloom, sharpness, dummy, tab, held uniforms); `restore(s)` returns to it and returns `{ applied, skipped }`; `link()` gives the address of it.
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.palette.open()`, `find("do tat")`, `run(id)`.
-- Theo bảng: `__studio.rig`, `inspect`, `ref`, `measure`, `compare`, `replay`, `shader`, `skill`, `perf`, `qa`, `practice`, `characters`, `arena`, `stage`, `vfx`.
+- By panel: `__studio.rig`, `inspect`, `ref`, `measure`, `compare`, `replay`, `shader`, `skill`, `perf`, `qa`, `practice`, `characters`, `arena`, `stage`, `vfx`.

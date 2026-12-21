@@ -1,44 +1,44 @@
-# Âm thanh
+# Audio
 
-Âm chiến đấu là Foley thu sẵn phối với các lớp tổng hợp bằng code. Không có nhạc nền. Thoại HIYUKI trong Studio dùng **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai nạp một WAV mono ngắn và phát câu thoại ở khung 128, năm clip kiếm Studio có bản phối ngoại tuyến cùng giọng. Công thức và ghi công ở [VOICEVOX](../../pipelines/voice/voicevox/README.md). Việc đang chờ quyết định nằm ở [kế hoạch âm thanh](../planning/audio.md).
+Combat sound is pre-recorded Foley mixed with layers synthesized in code. There is no background music. HIYUKI's dialogue in the Studio uses **VOICEVOX:九州そら** (ノーマル, speaker 16): Iai loads one short mono WAV and plays the line at frame 128, and the five Studio sword clips have offline mixes with the same voice. The recipe and credit are in [VOICEVOX](../../pipelines/voice/voicevox/README.md). Work waiting for a decision is in [the audio plan](../planning/audio.md).
 
-Agent kiểm bằng số đo, người dùng quyết định bằng tai. Studio phải im lặng khi kiểm: xem [AGENTS.md](../../AGENTS.md).
+Agents check by measurement; the user decides by ear. The Studio must be silent during checks: see [AGENTS.md](../../AGENTS.md).
 
-## Mã nguồn
+## Source code
 
-| Phần | File |
+| Part | File |
 |---|---|
-| Bộ công cụ DSP | `packages/audio/dsp.ts` |
-| Công thức từng âm | `projects/studio-demo/content/audio/sfxSynth.ts` |
-| Dựng âm trong worker lúc tải | `packages/audio/sfxSynth.worker.ts`. Không mở được worker thì engine dựng theo từng lát |
-| Phát, giới hạn số giọng, reverb | `packages/audio/combatAudioEngine.ts` |
-| Lệnh âm thanh cho Studio | `packages/audio/sound.ts` |
-| Mô hình Foley (điểm chạm, xung tiếp xúc, cộng hưởng vật liệu) | `packages/audio/foley.ts` |
-| Phối âm thu với lớp tổng hợp | `packages/audio/recordings.ts` |
-| 27 slot và gain của slot | `projects/studio-demo/content/audio/combatAudioSlots.ts` |
-| Kho Foley và chỉ mục | `projects/studio-demo/content/audio/foley-bank.wav`, `projects/studio-demo/content/audio/foley-index.json` |
-| Cue Iai | `projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts`, `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` |
-| Thư viện SFX của Studio | `apps/studio/sfx/` |
+| DSP toolkit | `packages/audio/dsp.ts` |
+| Recipe for each sound | `projects/studio-demo/content/audio/sfxSynth.ts` |
+| Building sounds in a worker at load time | `packages/audio/sfxSynth.worker.ts`. If a worker cannot be opened, the engine builds in slices |
+| Playback, voice limits, reverb | `packages/audio/combatAudioEngine.ts` |
+| Audio commands for the Studio | `packages/audio/sound.ts` |
+| Foley model (contact point, contact pulse, material resonance) | `packages/audio/foley.ts` |
+| Mixing recordings with synthesized layers | `packages/audio/recordings.ts` |
+| 27 slots and slot gains | `projects/studio-demo/content/audio/combatAudioSlots.ts` |
+| Foley bank and index | `projects/studio-demo/content/audio/foley-bank.wav`, `projects/studio-demo/content/audio/foley-index.json` |
+| Iai cues | `projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts`, `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` |
+| Studio SFX library | `apps/studio/sfx/` |
 
-## Cách dựng một âm
+## How a sound is built
 
-- **Định dạng.** Stereo, 48 kHz, theo lớp: đầu va, thân, đuôi, sub. Kim loại, băng và đá là dãy bộ cộng hưởng tắt dần (`modal`) có cặp lệch tần nhẹ. Gió là nhiễu lọc chạy theo lưỡi kiếm, ba dải nhiễu theo chuyển động. Cổ cầm là vòng dây gảy có delay dời được. Hai kênh khác nhau nhưng gộp mono vẫn sạch.
-- **Foley tổng hợp.** Mô hình hóa điểm chạm trên lưỡi, xung tiếp xúc có độ dài hữu hạn, độ hãm của tay cầm và cộng hưởng của thép, băng, đá và vật bị đánh. Kiếm bay của Xiao hình thành trong không khí. Bước chân lấy từ bốn buffer, có âm trượt và âm tiếp đất riêng.
-- **Mức.** Bảng `LOUD` đầu `sfxSynth.ts` là bản phối: đặt độ lớn của 100 ms lớn nhất mỗi âm. Gain của slot trong `combatAudioSlots.ts` cộng thêm.
-- **Reverb.** Một convolver cho mọi hiệu ứng. `REVERB` trong engine đặt mức gửi theo slot, trả về bus SFX nên thanh SFX điều khiển cả reverb.
-- **Điều khiển.** Hai thanh trượt Master và SFX, phím M hoặc nút loa `#mute`. Giá trị `bgm` mà bản build cũ lưu bị bỏ qua.
+- **Format.** Stereo, 48 kHz, in layers: attack, body, tail, sub. Metal, ice and stone are banks of decaying resonators (`modal`) with slightly detuned pairs. Wind is filtered noise that follows the blade, three noise bands driven by the motion. The guqin is a plucked string loop with a movable delay. The two channels differ, but the mono fold-down stays clean.
+- **Synthesized Foley.** It models the contact point on the blade, a contact pulse of finite length, the damping of the grip, and the resonance of steel, ice, stone and the struck object. Xiao's flying sword forms in the air. Footsteps come from four buffers, with separate slide and landing sounds.
+- **Levels.** The `LOUD` table at the top of `sfxSynth.ts` is the mix: it sets the loudness of the loudest 100 ms of each sound. The slot gain in `combatAudioSlots.ts` adds on top.
+- **Reverb.** One convolver for every effect. `REVERB` in the engine sets the send level per slot and returns to the SFX bus, so the SFX slider controls the reverb too.
+- **Controls.** Two sliders, Master and SFX, plus the M key or the speaker button `#mute`. The `bgm` value saved by old builds is ignored.
 
-## Foley thu sẵn
+## Pre-recorded Foley
 
-[Kho CC0](../../LICENSES/foley.md) có 53 đoạn mono 48 kHz trong một WAV 2,06 MB. `recordings.ts` khớp đỉnh tiếng vung với chuyển động lưỡi kiếm và mép đầu tiếng chạm với lúc tiếp xúc, rồi phối vào cùng buffer stereo trước khi phát. Bản dựng combat thay 46 trong 67 biến thể và âm phụ, các âm còn lại giữ công thức tổng hợp. Phòng nghe có thêm hai tiếng thép đến muộn, `blade3` và `edge0`, không dùng trong combat. Kho hiện tại không chứa đầu ra ElevenLabs.
+[The CC0 bank](../../LICENSES/foley.md) has 53 mono 48 kHz clips in one 2.06 MB WAV. `recordings.ts` aligns the peak of each swing sound with the blade motion and the leading edge of each impact with the moment of contact, then mixes them into the same stereo buffer before playback. The combat build replaces 46 of the 67 variants and extra sounds; the rest keep their synthesized recipe. The listening room has two more late-arriving steel sounds, `blade3` and `edge0`, not used in combat. The current bank contains no ElevenLabs output.
 
-Combat và Iai dùng chung một lần tải có cache. Kho thiếu, hỏng hoặc quá 2,2 s thì trang dùng đường tổng hợp cho đến khi tải lại. Không cần tài khoản hay mạng. Năm bản phối Studio dùng [bộ phối ngoại tuyến](../../pipelines/hiyuki-twin/studio_foley.py) trước bước giảm SFX theo thoại.
+Combat and Iai share one cached load. If the bank is missing, broken or longer than 2.2 s, the page uses the synthesized path until it reloads. No account or network is needed. The five Studio mixes use [the offline mixer](../../pipelines/hiyuki-twin/studio_foley.py) before the step that ducks SFX under the dialogue.
 
-## Phòng tập và Iai
+## Training room and Iai
 
-- **Phòng tập.** 27 slot sinh 50 biến thể và 7 âm phụ. Tiếng chạm lấy độ nặng từ sát thương guard, mức, lọc và reverb từ khoảng cách tới người nghe. Tốc độ lưỡi và hướng so với camera lấy từ chuyển động mũi kiếm. Đỡ đòn có tiếng va riêng, vỡ guard đến sau 32 ms. Một đường bao gain ngắn hạ âm phản xạ và hiệu ứng phụ trong lúc nhấn.
-- **Iai.** 59 cue. Trình phát nhìn trước 45 ms, kéo giãn tiếng gió theo tốc độ clip, đặt lịch riêng cho thép, hình nộm, băng và vòm. Dừng, tua, đổi tốc độ hoặc thoát thì nhả các nguồn đang chờ. Câu thoại giữ cao độ tự nhiên.
-- **Hồng Tinh và Ngọc Liệt.** Bộ phối ngoại tuyến kiểm cả đường bao miệng với các take Sora đã cache trước khi mã hóa. Các lệnh dưới thay MP3 tương ứng. Bộ đóng gói chuyển động Studio tự chạy chúng cho hai bộ này. Cần cache giọng cục bộ gốc, FFmpeg, NumPy và SciPy.
+- **Phòng tập** (training room). 27 slots produce 50 variants and 7 extra sounds. Impacts take their weight from guard damage, and their level, filtering and reverb from the distance to the listener. Blade speed and direction relative to the camera come from the sword tip's motion. Blocks have their own impact sound; a guard break arrives 32 ms later. A short gain envelope lowers reflections and secondary effects during the hit.
+- **Iai.** 59 cues. The player looks ahead 45 ms, stretches the wind sounds with the clip speed, and schedules steel, dummy, ice and dome separately. Stopping, scrubbing, changing speed or leaving releases the pending sources. The dialogue line keeps its natural pitch.
+- **Hồng Tinh and Ngọc Liệt.** The offline mixer also checks the mouth envelope against the cached Sora takes before encoding. The commands below replace the matching MP3s. The Studio motion packer runs them on its own for these two sets. You need the original local voice cache, FFmpeg, NumPy and SciPy.
 
 ```powershell
 python pipelines/hiyuki-twin/mix.py unity --studio
@@ -46,9 +46,9 @@ python pipelines/hiyuki-twin/mix.py jade --studio
 python pipelines/hiyuki-twin/studio_foley.py violet moon star
 ```
 
-## Nghe và đo
+## Listening and measuring
 
-Trong Studio: workspace **Thư viện SFX** liệt kê 146 âm (slot tổng hợp, kho Foley, cue HIYUKI), phát qua `#mute` và đo dạng sóng, phổ, độ lớn ngoại tuyến. Ngoài Studio:
+In the Studio: the **Thư viện SFX** (SFX library) workspace lists 146 sounds (synthesized slots, the Foley bank, HIYUKI cues), plays them through `#mute`, and measures waveform, spectrum and loudness offline. Outside the Studio:
 
 ```powershell
 node pipelines/audio/render-sfx.mjs
@@ -56,9 +56,9 @@ python pipelines/audio/spectro.py
 node pipelines/audio/check-runtime.mjs <thư mục build>
 ```
 
-Lệnh đầu ghi mọi âm vào `work/audio-preview/` kèm `index.html` để nghe, in độ dài, đỉnh, độ lớn và tương quan trái/phải. Lệnh thứ hai vẽ phổ. Lệnh thứ ba kiểm trong Chrome tắt tiếng rằng worker chạy, kho Foley nạp một lần và một âm đã phát tới bus và reverb.
+The first command writes every sound to `work/audio-preview/` with an `index.html` for listening, and prints length, peak, loudness and left/right correlation. The second draws spectra. The third checks in muted Chrome that the worker runs, the Foley bank loads once, and a sound has played to the bus and the reverb. (`<thư mục build>` = the build folder.)
 
-### Kiểm lặp lại được
+### Repeatable checks
 
 ```powershell
 node tests/audio-clock.mjs
@@ -68,14 +68,14 @@ node pipelines/audio/foley-lab.mjs
 node pipelines/audio/bench.mjs
 ```
 
-`foley-lab.mjs` dựng `work/hybrid/index.html` để nghe, đánh dấu và xuất 53 đoạn. Liên kết A/B mở `work/hybrid/compare/index.html`. Bản so dùng Chrome headless tắt tiếng, OfflineAudioContext và FFmpeg: sáu cặp nghe mù cùng biến thể đòn, cân mức qua ba lần lặp, kèm bản phối chưa cắt và lớp khô. Cặp thứ bảy là cảnh 30 giây với 20 bước và 12 nhát mỗi đấu sĩ. Log JSON ghi thời điểm phát thật, biến thể, tốc độ và gain. Bench xen kẽ năm lần dựng mỗi bản, tính cả thời gian tổng hợp IR.
+`foley-lab.mjs` builds `work/hybrid/index.html` to listen to, mark and export the 53 clips. The A/B link opens `work/hybrid/compare/index.html`. The comparison uses muted headless Chrome, OfflineAudioContext and FFmpeg: six blind-listening pairs of the same attack variant, level-matched over three repeats, plus the uncut mix and the dry layer. The seventh pair is a 30-second scene with 20 steps and 12 strikes per fighter. The JSON log records the real playback time, variant, speed and gain. The bench interleaves five builds of each version, including the IR synthesis time.
 
-`compare.mjs` và `bench.mjs` mặc định so với bản thuần tổng hợp `62b02b3`. Để so với bản hybrid có kho Foley, truyền `9f58e6b` làm tham số đầu. `pipelines/audio/reference.mjs` đọc kho và chỉ mục của mốc đó từ Git. Truyền thư mục đầu ra riêng làm tham số thứ hai để giữ trang A/B cũ.
+`compare.mjs` and `bench.mjs` compare against the pure-synthesis version `62b02b3` by default. To compare against the hybrid version with the Foley bank, pass `9f58e6b` as the first argument. `pipelines/audio/reference.mjs` reads that milestone's bank and index from Git. Pass a separate output folder as the second argument to keep the old A/B page.
 
-### Số đo hiện có
+### Current measurements
 
-Sáu bản phối đầy đủ có đỉnh ≤ −9,5 dBTP. SFX Iai đo −19,1 LUFS và −1,6 dBTP. Hai bản Studio đã mã hóa đo −3,4 dBTP. Bài đồng hồ khung thử thiết bị giả lập 60 và 120 Hz ở tốc độ 1×, ½× và ¼×, không gồm độ trễ đầu ra thật. Các số này không thay cho nghe thử: chưa có kết quả nghe mù hay so thời gian khung trước/sau.
+The six full mixes peak at ≤ −9.5 dBTP. The Iai SFX measures −19.1 LUFS and −1.6 dBTP. The two encoded Studio versions measure −3.4 dBTP. The frame-clock test tries simulated 60 and 120 Hz devices at 1×, ½× and ¼× speed, and does not include real output latency. These numbers do not replace listening: there are no blind-listening results or before/after frame-time comparisons yet.
 
-## Thử giọng AivisSpeech
+## AivisSpeech voice trial
 
-[Cầu nối MCP](../../pipelines/voice/aivis/README.md) cho Codex gọi AivisSpeech Engine trên máy (cổng 10101) qua ba công cụ: `engine_status`, `list_voices`, `render_take`. Take lưu trong `work/voice/`, không phát loa, không ghi đè take cũ. Bản thử HIYUKI 「凍れ。」 giọng Kohaku được lưu làm tham khảo. Studio dùng VOICEVOX:九州そら.
+[The MCP bridge](../../pipelines/voice/aivis/README.md) lets Codex call the AivisSpeech Engine on the machine (port 10101) through three tools: `engine_status`, `list_voices`, `render_take`. Takes are saved in `work/voice/`, not played on the speakers, and never overwrite older takes. The HIYUKI trial 「凍れ。」 in the Kohaku voice is kept as a reference. The Studio uses VOICEVOX:九州そら.

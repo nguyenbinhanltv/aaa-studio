@@ -1,152 +1,152 @@
-# Kiểm thử Studio
+# Testing the Studio
 
 Set `AAA_HOI_YEN_VRM` to the approved private `Xie-Huiyan-v2.vrm` for the optional Tạ Hồi Yến case in `tests/studio-character.mjs`. It imports the model into an isolated Studio Demo store under another label, checks the stage geometry and 26 morphs, and leaves the live project untouched.
 
-Bài kiểm mở một bản build trong Chrome headless, tắt âm (`--mute-audio`). Không cần và không ghi vào `dist/`: build vào `work/<name>` rồi trỏ bài kiểm tới đó. Bài kiểm mở dự án bằng `?project=studio-demo` qua `tests/lib/demo-url.mjs`, hàm này cũng đặt một `AAA_HOME` tạm, nên không đụng kho thật.
+The tests open a build in headless Chrome, muted (`--mute-audio`). They neither need nor write `dist/`: build into `work/<name>` and point the test at it. The tests open the project with `?project=studio-demo` through `tests/lib/demo-url.mjs`; that function also sets a temporary `AAA_HOME`, so the real store is not touched.
 
-## Cổng đầy đủ
+## The full gate
 
 ```sh
 bash tools/test/suite.sh <name> [build|nobuild]
 ```
 
-Chạy từ gốc worktree, không cần giữ khóa. Lệnh type-check, build vào `work/<name>` (bỏ qua với `nobuild`), rồi chạy lần lượt mọi bước trong bảng dưới. Mất hơn mười phút. Log ở `work/logs/<name>.log`, báo cáo quét ở `work/logs/<name>-sweep.json`. Thoát 1 và liệt kê các bước hỏng nếu có bước không đạt.
+Run it from the worktree root; you do not need to hold a lock. The command type-checks, builds into `work/<name>` (skipped with `nobuild`), then runs every step in the table below in order. It takes more than ten minutes. The log is at `work/logs/<name>.log`, the sweep report at `work/logs/<name>-sweep.json`. It exits 1 and lists the failed steps if any step does not pass.
 
-`npm test` chỉ chạy phần không cần build: `tsc --noEmit`, `npm run check:layout` (docs, layout, deadcode, catalog), `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`. Phần API, MCP và worker chạy bằng `npm run local:check`, xem [vận hành local](../operations/local.md).
+`npm test` runs only the part that needs no build: `tsc --noEmit`, `npm run check:layout` (docs, layout, deadcode, catalog), `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`. The API, MCP and worker part runs with `npm run local:check`; see [local operations](../operations/local.md).
 
-## Hàng đợi bài trình duyệt
+## The browser test queue
 
-Mỗi bài trình duyệt chạy trong một ô kiểm thử, ai đến trước dùng trước:
+Each browser test runs in a test slot, first come first served:
 
 ```sh
 LOCK_NAME=<name> bash tools/test/queued.sh node tests/project.mjs work/<name>
 LOCK_EXCLUSIVE=1 LOCK_NAME=<name> bash tools/test/queued.sh env DIST=work/<name> node tests/team.mjs
 ```
 
-- Có 6 ô (`PERF_SLOTS`, tối đa 8). Ô 0–2 luôn mở; ô từ 3 trở lên chỉ mở khi máy còn `PERF_MIN_FREE_MB` (4000 MB) bộ nhớ trống.
-- `LOCK_EXCLUSIVE=1` chờ giữ mọi ô, dành cho bài đo thời gian khung hình.
-- Ô nằm ở `work/` của checkout chính, kể cả khi gọi từ worktree. Ô 0 là `work/.perf-lock`, cũng là file `tools/test/locked.sh` dùng. Chỉ chủ ô được xóa ô.
-- Từ ô 1 trở lên, mọi cổng cố định của bài kiểm dời sang dải riêng của ô, trên 20000 (`tests/lib/slot-ports.mjs`). Bài kiểm lấy địa chỉ từ server nó khởi động, không viết cứng cổng.
-- Không đưa type-check, docs, deadcode hay build vào hàng đợi. Xếp từng bài một, không bọc cả một script dài.
+- There are 6 slots (`PERF_SLOTS`, at most 8). Slots 0–2 are always open; slots 3 and up open only when the machine has `PERF_MIN_FREE_MB` (4000 MB) of free memory.
+- `LOCK_EXCLUSIVE=1` waits to hold every slot; it is for frame-time tests.
+- The slots live in `work/` of the main checkout, even when called from a worktree. Slot 0 is `work/.perf-lock`, which is also the file `tools/test/locked.sh` uses. Only the slot's owner may delete it.
+- From slot 1 up, every fixed port of a test moves to the slot's own range, above 20000 (`tests/lib/slot-ports.mjs`). A test takes its address from the server it starts and does not hard-code ports.
+- Do not put type-check, docs, deadcode or build in the queue. Queue one test at a time; do not wrap a whole long script.
 
-## Chạy một bài
+## Running one test
 
 ```sh
 npx vite build --outDir work/<name> --emptyOutDir
 LOCK_NAME=<name> bash tools/test/queued.sh node tests/studio-sfx.mjs work/<name>
 ```
 
-Bài nhận thư mục build qua tham số hoặc biến `DIST` (mặc định `dist`, đừng dùng). Bài nhiều phần nhận tên phần sau thư mục, ví dụ `node tests/studio-ui.mjs work/<name> a11y`.
+A test takes the build folder as an argument or through the `DIST` variable (default `dist`; do not use it). A multi-part test takes the part name after the folder, for example `node tests/studio-ui.mjs work/<name> a11y`.
 
-## Các bước của cổng
+## Gate steps
 
-Theo đúng thứ tự trong `tools/test/suite.sh`. Cột Ô: "—" chạy ngoài hàng đợi, "ô" giữ một ô, "độc quyền" giữ mọi ô.
+In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the queue, "slot" holds one slot, "exclusive" holds every slot.
 
-| Bước | Ô | Chứng minh |
+| Step | Slot | Proves |
 |---|---|---|
-| `npx tsc --noEmit` | — | Toàn repo qua type-check |
-| `npx vite build --outDir work/<name>` | — | Bản build dùng cho các bước sau. Không có build thì cổng dừng |
-| `tools/test/docs.mjs` | — | Mọi đường dẫn, liên kết, switch URL, lệnh npm run và số clip, số tam giác ghi trong tài liệu (README, AGENTS, `docs/`, skill, pipelines, projects, integrations, LICENSES) là thật |
-| `tools/test/layout.mjs` | — | Cây đúng chuẩn: không tài liệu lạ ở gốc, không thư mục cũ, không tên có hậu tố phiên bản, không tài liệu trùng hoặc thiếu trong mục lục, không liên kết hỏng, không import tương đối tới file không có. `--data <thư mục>` kiểm thêm nguồn sản xuất, xem [dữ liệu](../operations/data.md) |
-| `tools/test/deadcode.mjs` | — | Mọi file trong `apps/studio`, `packages`, `projects/studio-demo/content` được nạp từ `apps/studio/boot.ts` hoặc `apps/studio/home.ts`, mọi export đều được dùng |
-| `tools/studio/project-catalog.mjs` | — | Catalog của studio-demo khớp file trên đĩa (88 asset). `--check` không bao giờ ghi lại catalog |
-| `tests/project-server.mjs` | — | Không cần trình duyệt: route dev cục bộ, cầu nối khóa chủ, trạng thái cũ, hai cửa sổ lưu cùng revision (đúng một 200, một 412), API từ chối Origin lạ; bản `VITE_EDITOR_ONLY=1` chỉ có HTML và CSS, không chép gì từ `public/` |
-| `tests/project.mjs` | ô | Trang dự án và studio-demo: khởi động lạnh 5 giây không tải game, WebGL hay âm thanh; đúng một thẻ; offline, API tắt, hai cửa sổ, nhập và gỡ GLB, sửa preset VFX và cue SFX, đặt lại, sao lưu lỗi, khôi phục, đóng phiên, 10 lần hủy tải |
-| `tests/project-storage.mjs` | ô | Dữ liệu trình duyệt theo dự án (`apps/studio/project/storage.ts`): khóa có tiền tố dự án; dữ liệu cũ chép vào studio-demo đúng một lần, khóa đã có thắng; tùy chọn toàn ứng dụng không bị chép; IndexedDB ảnh chuẩn cũ chép sang, không tạo DB rỗng |
-| `tests/project-lifecycle.mjs` | ô | Vòng đời dự án: file chép từ `public/` trùng byte với catalog; model 404 và API tắt cùng lúc rồi Thử lại; lưu đã ghi nhưng mất phản hồi chỉ ghi một lần; API dừng và chạy lại khi đang chờ lưu; 10 vòng mở đến ready rồi đóng, trang chủ sạch, bộ nhớ về mức cũ; đóng khi model đang tải; khởi động lại cả app và API, thay đổi còn nguyên |
-| `tests/vfxlib.mjs` | — | Các module thư viện trong `packages/vfx/library` trùng byte với thư viện đã đóng băng, có file kiểu, phần chạy không cần trình duyệt vẫn chạy |
-| `tests/vfx-vendor.mjs` | — | 98 hiệu ứng tham khảo và 66 mẫu vật liệu bên thứ ba: trùng byte, có giấy phép, không lọt vào bản build |
-| `tests/combat-assets.mjs` | — | Mesh hiệu ứng và atlas flipbook đọc được, đúng định dạng và kích thước |
-| `tests/huyet-hoa.mjs` | — | Module VFX Huyết Hoa: 10 preset, mã lạ bị từ chối, dữ liệu vẽ hữu hạn, không vượt pool |
-| `tools/studio/manifest-test.mjs` | — | Bản thân công cụ manifest: ngân sách phải đạt, phải hỏng, đọc đúng header ảnh |
-| `tools/studio/manifest.mjs --quiet` | — | Byte, tam giác, khớp xương, blendshape, clip, texture của mọi model so với `tools/studio/budgets.json`; ghi `work/studio/asset-manifest.json` |
-| `tests/vfx-job.mjs` | ô | Endpoint chạy job VFX (`tools/vite-studio-vfx.ts`), không trình duyệt: từ chối công cụ, nhân vật, chiêu, cờ lạ, `--out` ngoài `work/vfx-ref/`, job thứ hai; `measure` trả 409 khi khóa đang bị giữ; `audit` và `compare --dry-run` chạy hết |
-| `tests/no-game.mjs` | ô | Không còn game: các switch cũ mở Studio, không còn `#controls` hay bảng phím cũ, không request nhạc nền; `#mute` ở thanh trên, đã tắt âm, bấm thì đổi trạng thái đã lưu; `?qa` không nạp mã Studio |
-| `tests/studio-boot.mjs` | ô | Khởi động: khung tĩnh của trang hiện ở 0,5 s, năm bước nạp đúng thứ tự, khung biến mất khi ready; model 404 hoặc lỗi chưa bắt hiện màn hình lỗi có bước, thông điệp, nút Tải lại và Chép chi tiết |
-| `tests/team.mjs` | độc quyền | Model Qingxiao (20–35 nghìn tam giác, không lật quaternion), nạp nhạc và âm thanh, thời gian khung. Đọc `tools/blender/out/qingxiao-anim.glb` (ngoài Git). Thiếu file thì chạy `tools/studio/team-noraw.mjs`, xem [phối hợp](studio-agents.md) |
-| `tests/studio.mjs` | độc quyền | Mọi mục, mọi VFX, dòng thời gian, ghi chú (thư mục tạm), phím, khung camera; khoảng 5 phút |
-| `tests/studio-lab.mjs` | độc quyền | Ngăn Lab: chi phí từng chiêu, rig, motion lab, hit-stop, shader lab, replay, video tham chiếu và thước đo; phần `load` (nạp Suhsin trong trang, không link shader mới) và `dispose` (năm vòng đổi mục, tài nguyên renderer trả về mức ban đầu). Số liệu ở `<build>/studio-lab.json` |
-| `tests/practice.mjs` | ô | Phòng tập: phím trận đấu chỉ có tác dụng khi giữ điều khiển, R phát lại clip đang chọn, Esc trả lại clip và đầu kiếm; né, phản đòn, đỡ; 0 byte model, 0 shader khi vào; chunk dưới 8 KB, chỉ nạp khi vào. Ghi `<build>/practice.json` |
-| `tools/studio/load-budget.mjs` | ô | Byte tải theo loại và danh sách file mỗi trang tải tới ready (studio-demo không chọn mục, với `?item=qing` và `?item=suhsin`), cache lạnh, so với khối `load` trong `tools/studio/budgets.json`. File mới, file cấm hoặc vượt byte là hỏng. `--write` cập nhật ngân sách, `--timed` đo giây (ngoài cổng) |
-| `tests/studio-ui.mjs` `baseline` | ô | Giao diện thành số: hộp vùng ở bốn kích thước cửa sổ, số liệu a11y, số mutation và layout mỗi giây khi phát ba chiêu. Ghi `<build>/studio-ui.json` |
-| `tests/studio-ui.mjs` `keys` | ô | Thành viên `__studio` so với `tests/contracts/studio-api.json`, version 3.0.0; mọi nút có `data-cmd`; M và C từ ba vị trí focus, vòng Tab, Space |
-| `tests/studio-ui.mjs` `tokens` | ô | Token giao diện (`tests/lib/studio-ui-tokens.mjs`) |
-| `tests/studio-ui.mjs` `shell` | ô | Khung dock ở bốn kích thước: vùng không chồng, phủ kín cửa sổ, viewport tối thiểu 560x360, không cuộn trang; splitter, F6, Ctrl+\\, Alt+1..7, Esc; trang đầu không request thư viện VFX; p95 thời gian khung được ghi lại, không chặn |
-| `tests/studio-ui.mjs` `dock` | ô | Bảng Hiệu năng và Chuyển động đủ cột, header dính, sắp xếp có `aria-sort`; sáu làn Dòng thời gian, Ctrl+→ qua mọi mốc; ảnh Compare đủ cỡ |
-| `tests/studio-ui.mjs` `fields` | ô | Điều khiển inspector, vai trò ARIA của cây, hoàn tác và làm lại |
-| `tests/studio-ui.mjs` `state` | ô | Lưu và nạp lại trạng thái, liên kết, ảnh chuẩn, Phòng tập, Ctrl+K |
-| `tests/studio-ui.mjs` `viewport` | ô | Canvas đúng ô viewport ở năm kích thước tới 3440x1440, resize tối đa một lần mỗi khung, không biên dịch shader; inspector hai cột từ 2400 px |
-| `tests/studio-ui.mjs` `workspaces` | ô | Bảy workspace đúng thứ tự, mỗi cái chỉ hiện phần trong hợp đồng; Alt+1..7, Ctrl+K, `?ws=library`, `?ws=vrm`; Xưởng Charakuru trên bản build báo cần `npm run dev` |
-| `tests/studio-ui.mjs` `a11y` | ô | axe-core (WCAG 2.2 AA) trên 11 trạng thái: 0 lỗi serious hoặc critical; không còn nhãn tiếng Anh của game cũ |
-| `tests/studio-ui.mjs` `keyboard` | ô | Các việc chính chỉ bằng bàn phím, 0 sự kiện chuột; tắt phím một ký tự thì R không làm gì mà Ctrl+K vẫn chạy; bảng phím trong [hướng dẫn](../studio/guide.md) khớp bảng lệnh |
-| `tests/studio-vfx.mjs` | độc quyền | Nguồn hiệu ứng: một hợp đồng, một đồng hồ khung; các phòng VFX, kệ tham khảo, tab Hồ sơ trên hồ sơ mẫu, script của skill chạy từ tab |
-| `tests/studio-sfx.mjs` | ô | Thư viện SFX: mọi slot, âm thêm, vùng Foley và cue đều có dòng; đo hai lần ra cùng số; chunk chỉ nạp khi mở; khi tắt âm, Nghe không phát; không ghi gì, chỉ GET |
-| `tests/vfx-library.mjs` | ô | Lưới thẻ Thư viện VFX: 98 thẻ, một ảnh atlas, không tải hiệu ứng trước khi chọn; tìm không dấu; "Đặt vào cảnh" bám đầu kiếm trong 5 cm, vòng hai không link shader |
-| `tests/vfx-prism.mjs` | ô | Bàn phối, ba mẫu vật liệu, mở và đóng lần lượt mọi phòng, bố cục ở 1024x768; so ảnh theo ngưỡng, không theo hash |
-| `tests/studio-kit.mjs` | ô | Bộ component `apps/studio/ui/`: trang kit chỉ nạp khi gọi, kiểm bàn phím từng component, axe không lỗi nặng. Ghi `<build>/studio-kit.json` |
-| `tests/studio-workshops.mjs` `arena` | ô | Ba sân thử: đèn và số shader không đổi khi đổi sân, số draw call của sân trống và sân thủy mặc |
-| `tests/studio-stagekit.mjs` | ô | Sân chung (`apps/studio/stagekit/`): token sân khớp bảng màu, mọi mục đứng cùng nền ở Sáng và Tối, không link shader khi đổi mục, mọi phòng VFX vẽ sân qua `look` |
-| `tests/studio-stagekit-vrm.mjs` | ô | Khung 3D của Xưởng Charakuru trên dev server cùng nền với sân chung; bỏ qua khi máy không có kit |
-| `tests/studio-workshops.mjs` `character` | ô | Sổ nhân vật, chế độ rig, model từ máy |
-| `tests/studio-character.mjs` | ô | Workspace Nhân vật: mỗi mục có model, tam giác, xương, texture khớp file; Vật liệu, LOD; nhãn không xuống dòng; mở `dummy.glb` từ máy rồi bỏ |
-| `tests/studio-workshops.mjs` `inspect` | ô | fps riêng từng clip, bước một khung, khóa chân, gắn nhanh clip hợp rig và từ chối clip thiếu xương |
-| `tests/studio-workshops.mjs` `skill` | ô | Lớp của chiêu, giữ `uProgress`, seed, đường cong tốc độ, lưu và mở file preset |
-| `tests/studio-workshops.mjs` `qa` | độc quyền | Hit-stop và rung, Perf HUD, bộ nhớ GPU ước tính, phím P, chụp theo bước, gói QA; `/__studio/qa` từ chối nguồn lạ |
-| `tools/studio/warm-audit.mjs` | ô | Mở Qingxiao không tải trận đấu; vào Phòng tập rồi phát mọi chiêu của Qingxiao và Suhsin từ trạng thái nghỉ: không chiêu nào link shader giữa trận |
-| `tests/studio-sweep.mjs` `strict` | ô | Lượt quét chặn: mọi đích `__studio.ui.list()`, lớp nổi, mục, lệnh Ctrl+K và lựa chọn, khởi động `/` và `?item=hiyuki`, dev server. Hỏng khi có lỗi trang, lỗi console, HTTP từ 400, lệnh treo quá 25 s, hộp thoại, tải file hoặc chữ của game cũ. Phát hiện ghi ở [rà soát](../research/studio-audit.md) |
+| `npx tsc --noEmit` | — | The whole repo passes type-check |
+| `npx vite build --outDir work/<name>` | — | The build used by the later steps. Without a build the gate stops |
+| `tools/test/docs.mjs` | — | Every path, link, URL switch, npm run command and clip and triangle count written in the docs (README, AGENTS, `docs/`, skills, pipelines, projects, integrations, LICENSES) is real |
+| `tools/test/layout.mjs` | — | The tree follows the standard: no stray docs at the root, no old folders, no names with version suffixes, no docs duplicated or missing from the index, no broken links, no relative imports of files that do not exist. `--data <thư mục>` also checks the production sources; see [data](../operations/data.md) |
+| `tools/test/deadcode.mjs` | — | Every file in `apps/studio`, `packages`, `projects/studio-demo/content` is loaded from `apps/studio/boot.ts` or `apps/studio/home.ts`, and every export is used |
+| `tools/studio/project-catalog.mjs` | — | The studio-demo catalog matches the files on disk (88 assets). `--check` never rewrites the catalog |
+| `tests/project-server.mjs` | — | No browser needed: local dev routes, the owner-key bridge, stale state, two windows saving the same revision (exactly one 200, one 412), the API refuses an unknown Origin; the `VITE_EDITOR_ONLY=1` build has only HTML and CSS and copies nothing from `public/` |
+| `tests/project.mjs` | slot | The project page and studio-demo: a 5-second cold start that loads no game, WebGL or audio; exactly one card; offline, API off, two windows, GLB import and removal, editing a VFX preset and an SFX cue, reset, failed backup, restore, closing the session, 10 cancelled loads |
+| `tests/project-storage.mjs` | slot | Per-project browser data (`apps/studio/project/storage.ts`): keys carry the project prefix; old data is copied into studio-demo exactly once, existing keys win; app-wide options are not copied; the old reference-image IndexedDB is copied over, no empty DB is created |
+| `tests/project-lifecycle.mjs` | slot | Project lifecycle: files copied from `public/` match the catalog byte for byte; model 404 and API off at the same time, then **Thử lại** (Retry); a save that was written but lost its response writes only once; the API stops and restarts while a save is pending; 10 rounds of opening to ready then closing, the home page is clean, memory returns to its old level; closing while the model is loading; restarting both app and API keeps the changes intact |
+| `tests/vfxlib.mjs` | — | The library modules in `packages/vfx/library` match the frozen library byte for byte, have type files, and the part that needs no browser still runs |
+| `tests/vfx-vendor.mjs` | — | 98 reference effects and 66 third-party material samples: byte-identical, licensed, not leaking into the build |
+| `tests/combat-assets.mjs` | — | Effect meshes and flipbook atlases are readable, with the right format and size |
+| `tests/huyet-hoa.mjs` | — | The Huyết Hoa VFX module: 10 presets, unknown ids refused, finite draw data, pool not exceeded |
+| `tools/studio/manifest-test.mjs` | — | The manifest tool itself: budgets that must pass, must fail, image headers read correctly |
+| `tools/studio/manifest.mjs --quiet` | — | Bytes, triangles, joints, blendshapes, clips and textures of every model against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` |
+| `tests/vfx-job.mjs` | slot | The VFX job endpoint (`tools/vite-studio-vfx.ts`), no browser: refuses unknown tools, characters, moves and flags, `--out` outside `work/vfx-ref/`, a second job; `measure` returns 409 while the lock is held; `audit` and `compare --dry-run` run to the end |
+| `tests/no-game.mjs` | slot | No game left: the old switches open the Studio, no more `#controls` or old key panel, no background music request; `#mute` is in the top bar, muted, and clicking it changes the saved state; `?qa` loads no Studio code |
+| `tests/studio-boot.mjs` | slot | Startup: the page's static frame shows at 0.5 s, the five loading steps come in the right order, the frame disappears on ready; a model 404 or an uncaught error shows an error screen with the step, the message, and the **Tải lại** (Reload) and **Chép chi tiết** (Copy details) buttons |
+| `tests/team.mjs` | exclusive | The Qingxiao model (20–35 thousand triangles, no quaternion flips), music and sound loading, frame time. Reads `tools/blender/out/qingxiao-anim.glb` (outside Git). Without the file, run `tools/studio/team-noraw.mjs`; see [coordination](studio-agents.md) |
+| `tests/studio.mjs` | exclusive | Every item, every VFX, the timeline, notes (temporary folder), keys, camera framing; about 5 minutes |
+| `tests/studio-lab.mjs` | exclusive | The Lab drawer: per-move cost, rig, motion lab, hit-stop, shader lab, replay, reference video and measuring rule; the `load` part (loads Suhsin in the page, no new shader links) and `dispose` (five rounds of switching items, renderer resources return to their initial level). Figures in `<build>/studio-lab.json` |
+| `tests/practice.mjs` | slot | **Phòng tập** (Practice room): fight keys work only while holding control, R replays the selected clip, Esc gives back the clip and the sword tip; dodge, counter, block; 0 model bytes and 0 shaders on entry; chunk under 8 KB, loaded only on entry. Writes `<build>/practice.json` |
+| `tools/studio/load-budget.mjs` | slot | Loaded bytes by type and the file list each page loads up to ready (studio-demo with no item selected, with `?item=qing` and `?item=suhsin`), cold cache, against the `load` block in `tools/studio/budgets.json`. A new file, a forbidden file or bytes over budget fail. `--write` updates the budget, `--timed` measures seconds (outside the gate) |
+| `tests/studio-ui.mjs` `baseline` | slot | The interface as numbers: region boxes at four window sizes, a11y figures, mutation and layout counts per second while playing three moves. Writes `<build>/studio-ui.json` |
+| `tests/studio-ui.mjs` `keys` | slot | `__studio` members against `tests/contracts/studio-api.json`, version 3.0.0; every button has `data-cmd`; M and C from three focus positions, the Tab cycle, Space |
+| `tests/studio-ui.mjs` `tokens` | slot | Interface tokens (`tests/lib/studio-ui-tokens.mjs`) |
+| `tests/studio-ui.mjs` `shell` | slot | The dock frame at four sizes: regions do not overlap, they cover the window, viewport at least 560x360, no page scrolling; splitter, F6, Ctrl+\\, Alt+1..7, Esc; the first page does not request the VFX library; p95 frame time is recorded, not blocking |
+| `tests/studio-ui.mjs` `dock` | slot | The **Hiệu năng** (Performance) and **Chuyển động** (Motion) tables have all columns, sticky headers, sorting with `aria-sort`; six **Dòng thời gian** (Timeline) lanes, Ctrl+→ through every mark; Compare images at full size |
+| `tests/studio-ui.mjs` `fields` | slot | Inspector controls, ARIA roles of the tree, undo and redo |
+| `tests/studio-ui.mjs` `state` | slot | Saving and reloading state, links, reference images, **Phòng tập**, Ctrl+K |
+| `tests/studio-ui.mjs` `viewport` | slot | The canvas fills the viewport box at five sizes up to 3440x1440, resizes at most once per frame, compiles no shaders; two-column inspector from 2400 px |
+| `tests/studio-ui.mjs` `workspaces` | slot | Seven workspaces in the right order, each showing only the parts in its contract; Alt+1..7, Ctrl+K, `?ws=library`, `?ws=vrm`; **Xưởng Charakuru** (Charakuru workshop) on a build says it needs `npm run dev` |
+| `tests/studio-ui.mjs` `a11y` | slot | axe-core (WCAG 2.2 AA) on 11 states: 0 serious or critical errors; no English labels from the old game left |
+| `tests/studio-ui.mjs` `keyboard` | slot | The main tasks by keyboard only, 0 mouse events; with single-key shortcuts off, R does nothing but Ctrl+K still works; the key table in the [guide](../studio/guide.md) matches the command table |
+| `tests/studio-vfx.mjs` | exclusive | Effect sources: one contract, one frame clock; the VFX rooms, the reference shelf, the **Hồ sơ** (Profile) tab on a sample profile, skill scripts run from the tab |
+| `tests/studio-sfx.mjs` | slot | **Thư viện SFX** (SFX library): every slot, extra sound, Foley zone and cue has a row; measuring twice gives the same numbers; the chunk loads only when opened; when muted, **Nghe** (Listen) plays nothing; writes nothing, only GET |
+| `tests/vfx-library.mjs` | slot | The **Thư viện VFX** (VFX library) card grid: 98 cards, one atlas image, no effect loaded before selection; search without diacritics; **Đặt vào cảnh** (Place in scene) follows the sword tip within 5 cm, the second round links no shaders |
+| `tests/vfx-prism.mjs` | slot | The mixing desk, three material samples, opening and closing every room in turn, layout at 1024x768; image comparison by threshold, not by hash |
+| `tests/studio-kit.mjs` | slot | The `apps/studio/ui/` component set: the kit page loads only when called, keyboard checks for each component, axe with no severe errors. Writes `<build>/studio-kit.json` |
+| `tests/studio-workshops.mjs` `arena` | slot | Three test stages: lights and shader count do not change when switching stages, draw call counts of the empty stage and **Sân thủy mặc** (ink-wash stage) |
+| `tests/studio-stagekit.mjs` | slot | The shared stage (`apps/studio/stagekit/`): stage tokens match the palette, every item stands on the same ground in **Sáng** and **Tối** (Light and Dark), no shader links when switching items, every VFX room draws the stage through `look` |
+| `tests/studio-stagekit-vrm.mjs` | slot | The 3D view of **Xưởng Charakuru** on the dev server shares the ground with the shared stage; skipped when the machine has no kit |
+| `tests/studio-workshops.mjs` `character` | slot | **Sổ nhân vật** (Character sheet), rig mode, models from the machine |
+| `tests/studio-character.mjs` | slot | The **Nhân vật** (Character) workspace: each item has a model, and triangles, bones and textures match the file; **Vật liệu** (Materials), LOD; labels do not wrap; opens `dummy.glb` from the machine, then removes it |
+| `tests/studio-workshops.mjs` `inspect` | slot | Per-clip fps, single-frame step, foot locks, quick attach of rig-compatible clips and refusal of clips with missing bones |
+| `tests/studio-workshops.mjs` `skill` | slot | Move layers, holding `uProgress`, seed, speed curve, saving and opening a preset file |
+| `tests/studio-workshops.mjs` `qa` | exclusive | Hit-stop and shake, Perf HUD, estimated GPU memory, the P key, step capture, QA bundle; `/__studio/qa` refuses unknown sources |
+| `tools/studio/warm-audit.mjs` | slot | Opens Qingxiao without loading a fight; enters **Phòng tập** and plays every move of Qingxiao and Suhsin from rest: no move links a shader mid-fight |
+| `tests/studio-sweep.mjs` `strict` | slot | The blocking sweep: every `__studio.ui.list()` target, floating layer, item, Ctrl+K command and option, startup of `/` and `?item=hiyuki`, the dev server. Fails on a page error, a console error, HTTP 400 or above, a command hanging over 25 s, a dialog, a file download or old-game text. Findings go in the [audit](../research/studio-audit.md) |
 
-Kết quả `<build>/*.json` và ảnh nằm cạnh bản build, không commit.
+The `<build>/*.json` results and images sit next to the build and are not committed.
 
-## Bài ngoài cổng
+## Tests outside the gate
 
-Chạy tay khi đụng phần liên quan, trong hàng đợi như trên.
+Run them by hand when you touch the related part, in the queue as above.
 
-| Bài | Dùng khi |
+| Test | Use when |
 |---|---|
-| `tests/stress.mjs` | Thời gian khung khi các chiêu diện rộng chồng lên nhau |
-| `tests/vistas.mjs`, `tests/studio-casts.mjs` | Ảnh sân và clip của từng mục, để xem bằng mắt |
-| `tests/studio-guard.mjs` | Endpoint của Vite server (`tools/vite-local-guard.ts`) từ chối Origin, Host, Sec-Fetch-Site lạ và POST không preflight |
-| `tests/studio-charakuru.mjs` | Xưởng Charakuru trên dev server, cần thư mục kit |
-| `tests/studio-skills.mjs` | Skill của tôi; nhập media trước bằng `tools/studio/import-skills.mjs` |
-| `tests/studio-vfx-catalog.mjs`, `tests/vfx-materials.mjs` | Danh mục VFX và 66 mẫu vật liệu, từng mẫu |
-| `tests/vfx-vendor-all.mjs` | Cả 98 hiệu ứng tham khảo trong phòng tham khảo, khi file vendor đổi |
-| `tests/vfx-rooms-frozen.mjs` | Một phòng thư viện so với lab cũ ở tag `vfx-library-frozen` |
-| `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | Bộ lập lịch clip và bộ trộn PCM, không cần thiết bị âm thanh |
-| `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-contacts.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | Bộ chiêu, va chạm và diễn xuất của HIYUKI |
-| `tests/xiao-acting.mjs`, `tests/xiao-swordplay.mjs`, `tests/xiao-ultimate.mjs` | Diễn xuất, kiếm pháp và chiêu cuối của Xiao |
+| `tests/stress.mjs` | Frame time when wide-area moves overlap |
+| `tests/vistas.mjs`, `tests/studio-casts.mjs` | Stage images and clips of each item, for checking by eye |
+| `tests/studio-guard.mjs` | The Vite server endpoint (`tools/vite-local-guard.ts`) refuses unknown Origin, Host, Sec-Fetch-Site and POST without preflight |
+| `tests/studio-charakuru.mjs` | **Xưởng Charakuru** on the dev server; needs the kit folder |
+| `tests/studio-skills.mjs` | **Skill của tôi** (My skills); import the media first with `tools/studio/import-skills.mjs` |
+| `tests/studio-vfx-catalog.mjs`, `tests/vfx-materials.mjs` | The VFX catalog and the 66 material samples, one by one |
+| `tests/vfx-vendor-all.mjs` | All 98 reference effects in the reference room, when vendor files change |
+| `tests/vfx-rooms-frozen.mjs` | One library room against the old lab at tag `vfx-library-frozen` |
+| `tests/audio-clock.mjs`, `tests/audio-foley.mjs` | The clip scheduler and the PCM mixer, no audio device needed |
+| `tests/hiyuki-r1.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-combat.mjs`, `tests/hiyuki-contacts.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-performance.mjs` | HIYUKI's moveset, contacts and acting |
+| `tests/xiao-acting.mjs`, `tests/xiao-swordplay.mjs`, `tests/xiao-ultimate.mjs` | Xiao's acting, swordplay and ultimate |
 
-## Đọc thời gian khung
+## Reading frame times
 
-- Không chạy gì khác cùng lúc: không có game trong trình duyệt đang hiện, không bài thứ hai, không build. Máy bận làm bài đo hỏng ngẫu nhiên. Bài đo luôn chạy với `LOCK_EXCLUSIVE=1`.
-- Trước khi kết luận chậm đi, chạy bản cũ và bản mới xen kẽ, nhiều lần.
-- Chụp ảnh làm trang chậm. Để trống `SCREENSHOTS` và `SHOTS` khi đo.
+- Run nothing else at the same time: no game in a visible browser, no second test, no build. A busy machine makes measurements fail at random. Measurement tests always run with `LOCK_EXCLUSIVE=1`.
+- Before concluding that something got slower, run the old and new builds alternately, several times.
+- Screenshots slow the page. Leave `SCREENSHOTS` and `SHOTS` empty when measuring.
 
-## Công cụ dò
+## Probing tools
 
-| Lệnh | Cho biết |
+| Command | Tells you |
 |---|---|
-| `node tools/test/loadtime.mjs work/<name> [runs] [mbps]` | Thời gian tải lạnh qua đường truyền giới hạn và số MB tải |
-| `node tools/test/probe-load.mjs work/<name>` | Request hỏng và lỗi console khi tải |
-| `node tools/test/probe-frame.mjs [devUrl]` | Shader link giữa trận (phải bằng 0), lượt tải texture mỗi khung |
-| `node tools/test/profile.mjs [devUrl]` | Thời gian CPU mỗi khung theo file và hàm |
-| `node tools/studio/golden.mjs work/<name> [--compare work/<old>]` | Ảnh chuẩn: mọi chiêu VFX của mọi mục theo bước cố định, ghi vào `work/<name>/golden/`. `--compare` báo tỉ lệ điểm ảnh đổi mỗi khung, thoát 1 khi vượt 2 % (hoặc vượt hai lần nhiễu của khung khi bản cũ đã tự so với chính nó). Chạy trong `tools/test/locked.sh`, ngoài cổng; dùng trước khi gộp thay đổi chạm runtime |
-| `node tools/studio/keys-doc.mjs work/<name> [--write]` | Bảng phím từ bảng lệnh so với bảng giữa hai dấu `keys:start` và `keys:end` trong [hướng dẫn](../studio/guide.md); `--write` ghi lại bảng |
-| `node tools/studio/main-inventory.mjs --at <commit> [--statements]` | Các phần của src/main.ts cũ tại commit đó và chúng đọc, ghi gì của nhau. Bản kiểm kê cũ: git show f7107d9:docs/research/runtime-inventory.md |
-| `node tools/probe.mjs`, `node tools/trace.mjs` | Thời gian khung theo hành động; trace Chrome của một lần nhấn phím. Cả hai đọc `dist/` |
+| `node tools/test/loadtime.mjs work/<name> [runs] [mbps]` | Cold load time over a throttled connection and the MB loaded |
+| `node tools/test/probe-load.mjs work/<name>` | Failed requests and console errors during load |
+| `node tools/test/probe-frame.mjs [devUrl]` | Shader links mid-fight (must be 0), texture uploads per frame |
+| `node tools/test/profile.mjs [devUrl]` | CPU time per frame by file and function |
+| `node tools/studio/golden.mjs work/<name> [--compare work/<old>]` | Golden images: every VFX move of every item at fixed steps, written to `work/<name>/golden/`. `--compare` reports the share of changed pixels per frame and exits 1 above 2% (or above twice the frame's noise when the old build has been compared with itself). Runs inside `tools/test/locked.sh`, outside the gate; use it before merging changes that touch the runtime |
+| `node tools/studio/keys-doc.mjs work/<name> [--write]` | The key table from the command table against the table between the `keys:start` and `keys:end` markers in the [guide](../studio/guide.md); `--write` rewrites the table |
+| `node tools/studio/main-inventory.mjs --at <commit> [--statements]` | The parts of the old src/main.ts at that commit and what they read and write of each other. The old inventory: git show f7107d9:docs/research/runtime-inventory.md |
+| `node tools/probe.mjs`, `node tools/trace.mjs` | Frame time per action; a Chrome trace of one key press. Both read `dist/` |
 
-## Switch URL
+## URL switches
 
-`/` và `/studio` không có `?project` mở trang dự án (một thẻ studio-demo, không tải game). `?project=studio-demo` mở Studio của dự án. `?qa` và `?teamQA` không kèm dự án cũng mở studio-demo.
+`/` and `/studio` without `?project` open the project page (one studio-demo card, no game loaded). `?project=studio-demo` opens the project's Studio. `?qa` and `?teamQA` without a project also open studio-demo.
 
-| Switch | Tác dụng |
+| Switch | Effect |
 |---|---|
-| `?project=studio-demo` | Mở Studio với dự án đó. Mã dự án khác báo không tìm thấy trên trang dự án |
-| `?item=qing` | Mở ở mục đó (`qing`, `suhsin`, `hiyuki`, `w:jian`, ...) và chỉ nạp bộ cần cho mục (`projects/studio-demo/content/items.ts`). Bài kiểm chờ `await __studio.ready`; `__studio.choose(id)` nạp mục ngoài bộ ngay trong trang, không điều hướng |
-| `?ws=library` | Mở ở workspace đó (id, nhãn hoặc tên cũ) |
-| `?practice` | Mở thẳng vào Phòng tập, trận đấu giữ bàn phím và chuột |
-| `?boss=fox` | Nạp Suhsin cùng mục bất kỳ; với `?qa` trận đấu bắt đầu với Suhsin |
-| `?rate=0.2` | Trận đấu chạy chậm |
-| `?qa` | Hook bước khung cho script chụp của skill VFX: trận đấu trần, phím tự do, bảng cũ, không mã Studio |
-| `?teamQA` | Trạng thái trên `canvas.dataset` và handle như `window.__qingQA`, trên Studio (kèm `?practice` để dùng phím) hoặc với `?qa` |
+| `?project=studio-demo` | Opens the Studio with that project. Another project id reports not found on the project page |
+| `?item=qing` | Opens at that item (`qing`, `suhsin`, `hiyuki`, `w:jian`, ...) and loads only the set the item needs (`projects/studio-demo/content/items.ts`). Tests wait for `await __studio.ready`; `__studio.choose(id)` loads an item outside the set right in the page, without navigating |
+| `?ws=library` | Opens at that workspace (id, label or old name) |
+| `?practice` | Opens straight into **Phòng tập**; the fight holds the keyboard and mouse |
+| `?boss=fox` | Loads Suhsin with any item; with `?qa` the fight starts with Suhsin |
+| `?rate=0.2` | The fight runs slowly |
+| `?qa` | Frame-step hook for the VFX skill's capture scripts: bare fight, free keys, old panels, no Studio code |
+| `?teamQA` | State on `canvas.dataset` and handles such as `window.__qingQA`, on the Studio (with `?practice` to use keys) or with `?qa` |
 
-Các switch cũ story=0, story=1, intro, studio, kit=classic không còn tác dụng; trang mở như không có chúng, nên script cũ vẫn chạy.
+The old switches story=0, story=1, intro, studio, kit=classic no longer have any effect; the page opens as if they were absent, so old scripts still run.

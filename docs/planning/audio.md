@@ -1,47 +1,47 @@
-# Âm thanh · việc còn mở
+# Audio · open work
 
-**Đã có:** Foley CC0 phối với âm tổng hợp, thoại VOICEVOX:九州そら, cầu nối AivisSpeech và Thư viện SFX trong Studio. Xem [âm thanh](../production/audio.md). Quyết định chung trong [trạng thái hiện hành](../overview/current-state.md) cho phép phối file SFX chất lượng cao với code. Không thêm nhạc, giữ nguyên thoại.
+**Shipped:** CC0 Foley mixed with synthesized sound, VOICEVOX:九州そら voice lines, the AivisSpeech bridge and the **Thư viện SFX** (SFX library) in the Studio. See [audio](../production/audio.md). The shared decision in [current state](../overview/current-state.md) allows mixing high-quality SFX files with code. Add no music, keep the voice lines as they are.
 
-Việc còn lại là **chọn có thay lớp CC0 nào bằng mẫu ElevenLabs hay không**. Mọi bản thử đã dựng sẵn trên máy. Chưa thay âm nào trong sản phẩm.
+What is left is **choosing whether to replace any CC0 layer with an ElevenLabs sample**. Every trial is already built on the machine. No sound in the product has been replaced yet.
 
-## Bản nghe đang chờ người dùng
+## Listening pages waiting for the user
 
-Hướng dẫn mở, dựng lại và kiểm ở [phòng nghe cục bộ](../../pipelines/audio/pilot/README.md). Ba trang đều trong `work/sfx-pilot/`, mặc định im lặng, mỗi trang có khóa lưu phiếu riêng.
+How to open, rebuild and check them is in the [local listening room](../../pipelines/audio/pilot/README.md). All three pages are in `work/sfx-pilot/`, silent by default, and each page has its own key for saving its ballot.
 
-| Trang | So gì | Trạng thái |
+| Page | What it compares | Status |
 |---|---|---|
-| `work/sfx-pilot/index.html` | Bản hybrid `9f58e6b`, bản CC0 chỉnh lại miễn phí và hai take ElevenLabs đã sinh (a, b) cho X1 (ma sát đầu dây cổ cầm của Xiao), P1 (thân đích chịu đòn), H1 (băng rạn của HIYUKI) | Chờ phiếu |
-| `work/sfx-pilot/library.html` | Hai ứng viên tải miễn phí từ thư viện công khai ElevenLabs mỗi lớp: [Strings](https://elevenlabs.io/sound-effects/strings) cho Xiao, [Punch](https://elevenlabs.io/sound-effects/punch) cho đòn nặng, [Ice](https://elevenlabs.io/sound-effects/ice) cho HIYUKI. Chín cặp, gồm từng ứng viên với bốn bản của trang đầu | Chờ phiếu |
-| `work/sfx-pilot/katana.html` | Bốn mẫu [Samurai](https://elevenlabs.io/sound-effects/samurai) với bốn WAV Explore do người dùng gửi, đối chứng CC0 | Đã có phiếu: Samurai ở hai cảnh rút kiếm, Explore ở tám cảnh còn lại. Nghe cùng hình bằng bộ chọn Iai trên Vite dev |
+| `work/sfx-pilot/index.html` | The hybrid `9f58e6b`, the free reworked CC0 version and the two generated ElevenLabs takes (a, b) for X1 (string-head friction of Xiao's guqin), P1 (target body taking a hit), H1 (HIYUKI's cracking ice) | Waiting for ballot |
+| `work/sfx-pilot/library.html` | Two free download candidates per layer from the ElevenLabs public library: [Strings](https://elevenlabs.io/sound-effects/strings) for Xiao, [Punch](https://elevenlabs.io/sound-effects/punch) for heavy hits, [Ice](https://elevenlabs.io/sound-effects/ice) for HIYUKI. Nine pairs, including each candidate against the four versions of the first page | Waiting for ballot |
+| `work/sfx-pilot/katana.html` | Four [Samurai](https://elevenlabs.io/sound-effects/samurai) samples against four Explore WAVs sent by the user, with a CC0 control | Ballot in: Samurai in the two sword-draw scenes, Explore in the other eight. Listen with the picture using the Iai selector on Vite dev |
 
-R1 (xích kiếm) trong trang đầu không còn đích vì Xích Kiếm đã gỡ ngày 20/12/2026. Bỏ qua khi chấm.
+R1 (sword chain) on the first page no longer has a target because Xích Kiếm was removed on 2026-12-20. Skip it when scoring.
 
-## Cách quyết định
+## How to decide
 
-Mỗi lần chỉ đổi một lớp, cùng lịch, cao độ, hướng, reverb và giới hạn số giọng. WAV so sánh cân trong ±0,5 LU mỗi cảnh, true peak ≤ −1 dBTP.
+Change only one layer at a time, with the same schedule, pitch, direction, reverb and voice limit. Comparison WAVs are matched within ±0.5 LU per scene, true peak ≤ −1 dBTP.
 
-1. So hai ứng viên với nhau, cho phép bỏ cả hai.
-2. So bản thắng với bản CC0 tốt hơn giữa bản hiện tại và bản chỉnh lại. Nếu ngang, giữ CC0.
-3. Đề xuất thay khi ABX đạt ít nhất 7/8, được thích hơn CC0 ở cả hai cảnh của nhóm, chất liệu ít nhất 4/5 và không giảm độ rõ của báo đòn hay thoại. Thắng ABX chỉ cho biết nghe ra khác biệt.
+1. Compare the two candidates with each other; dropping both is allowed.
+2. Compare the winner with the better CC0 of the current version and the reworked version. If they tie, keep CC0.
+3. Propose a replacement when ABX reaches at least 7/8, it is preferred over CC0 in both scenes of the group, material scores at least 4/5, and it does not reduce the clarity of hit cues or voice lines. Winning ABX only shows that a difference can be heard.
 
-Bàn giao bảng theo lớp: **giữ CC0**, **mẫu thư viện**, **mẫu đã sinh** hoặc **tìm tiếp**. Chỉ thay âm trong sản phẩm sau khi người dùng duyệt.
+Hand over a table per layer: **keep CC0**, **library sample**, **generated sample** or **keep looking**. Replace sound in the product only after the user approves.
 
-## Nếu cần thêm mẫu
+## If more samples are needed
 
-- **Thư viện miễn phí, 0 credit.** Ưu tiên 2 và 3 chỉ mở khi phiếu chỉ ra nhóm còn yếu: gió kiếm bay và đỡ kiếm ([Sword](https://elevenlabs.io/sound-effects/sword), thay `wind1–13`, `draw0–2`, `blade0–3`, `edge0–2`), vải ([Cloth](https://elevenlabs.io/sound-effects/cloth)), chân ([Footstep](https://elevenlabs.io/sound-effects/footstep)), đá ([Destruction](https://elevenlabs.io/sound-effects/destruction)). Chỉ dùng nút Download của mẫu có sẵn, không Generate hay remix. Loại bản có giọng, nhạc, nhiều cú dính liền hoặc tiếng phòng dài.
-- **Sinh thêm, có phí.** Ba prompt dự phòng đã báo giá: X2 (gió lướt mảnh, khoảng 5 credit cho hai bản), P2 (hai lưỡi thép bị tay hãm, khoảng 10), H2 (vụn băng lắng, khoảng 15). Chỉ chạy khi phiếu chỉ ra thiếu đúng lớp đó. Trước lô: kiểm số dư một lần, báo giá lại từng prompt, trình tổng chi phí và chờ duyệt. Không tự chạy lại khi lỗi.
+- **Free library, 0 credits.** Priorities 2 and 3 open only when the ballots show a weak group: sword whoosh and sword parry ([Sword](https://elevenlabs.io/sound-effects/sword), replacing `wind1–13`, `draw0–2`, `blade0–3`, `edge0–2`), cloth ([Cloth](https://elevenlabs.io/sound-effects/cloth)), feet ([Footstep](https://elevenlabs.io/sound-effects/footstep)), stone ([Destruction](https://elevenlabs.io/sound-effects/destruction)). Use only the Download button of existing samples, no Generate or remix. Reject takes with voice, music, several joined hits or long room tone.
+- **Generate more, paid.** Three backup prompts have been quoted: X2 (thin passing wind, about 5 credits for two takes), P2 (two steel blades stopped by hand, about 10), H2 (settling ice debris, about 15). Run them only when the ballots show exactly that layer is missing. Before a batch: check the balance once, quote each prompt again, present the total cost and wait for approval. Do not rerun on your own after an error.
 
-## Quyền sử dụng
+## Usage rights
 
-Theo [ElevenCreative Terms, Exhibit 4](https://elevenlabs.io/creative-terms), SFX được kết hợp vào sản phẩm theo điều kiện của gói, nhưng việc cung cấp âm rời hoặc thư viện âm bị hạn chế. Điều này áp dụng cả mẫu cộng đồng tải miễn phí.
+Under [ElevenCreative Terms, Exhibit 4](https://elevenlabs.io/creative-terms), SFX may be combined into a product under the plan's conditions, but providing standalone sounds or a sound library is restricted. This applies to free community samples too.
 
-- Lưu mẫu và bản thử ngoài Git, trong `work/sfx-pilot/private/`. Ghi URL hoặc ID, tác giả, ngày lấy, gói và điều khoản lúc lấy, SHA-256, điểm cắt và lớp đích.
-- Không đưa mẫu ElevenLabs vào kho CC0, trang nghe 53 mẫu, `public/`, gói stem hay repo công khai. WAV có bảng offset cho phép tách từng mẫu, đổi đuôi hay nén vẫn lộ âm rời.
-- Trước khi tích hợp, kiểm quyền theo cách đóng gói thật. Còn vướng thì giữ thử nghiệm trên máy và dùng CC0 cộng âm tổng hợp trong bản phát hành.
+- Keep samples and trials outside Git, in `work/sfx-pilot/private/`. Record the URL or ID, author, date taken, plan and terms at the time, SHA-256, cut points and target layer.
+- Do not put ElevenLabs samples into the CC0 store, the 53-sample listening page, `public/`, stem packs or a public repo. A WAV with an offset table lets each sample be split out; renaming or compressing still exposes the standalone sounds.
+- Before integrating, check the rights for the real packaging. If anything is still unclear, keep the trial on the machine and use CC0 plus synthesized sound in the release.
 
-## Khi tích hợp một lớp thắng
+## When integrating a winning layer
 
-- Dựng trước trong worker hoặc ngoại tuyến, không gọi dịch vụ từ trình duyệt. Lớp thử lỗi thì về hybrid, kho CC0 lỗi thì về âm tổng hợp như hiện nay.
-- Iai: p95 sai số lập lịch ≤ một khung hiển thị ở 60 và 120 Hz, tốc độ 1×, 0,5×, 0,25×. Năm MP3 Studio: so đỉnh với lịch gốc sau giải mã, lệch thêm ≤ một khung 60 fps. `encode` của bộ phối Studio ghi đè MP3 nguồn: đổi đích trước khi chạy thử.
-- Hiệu năng so cùng máy, năm lần xen kẽ: p95 thời gian khung tăng ≤ 0,5 ms, trung vị thời gian dựng tăng ≤ 15 %, PCM tăng ≤ 20 % so với hybrid.
-- Hồi quy ở chế độ headless tắt tiếng: `tests/audio-foley.mjs`, `tests/audio-clock.mjs`, `tests/team.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-performance.mjs`, và `pipelines/audio/bench.mjs` cho chi phí. Mỗi lớp một commit để hoàn tác riêng.
+- Prebuild in a worker or offline; do not call the service from the browser. If the trial layer fails, fall back to the hybrid; if the CC0 store fails, fall back to synthesized sound as now.
+- Iai: p95 scheduling error ≤ one display frame at 60 and 120 Hz, at speeds 1×, 0.5×, 0.25×. Five Studio MP3s: compare peaks with the original schedule after decoding, extra offset ≤ one 60 fps frame. The Studio mixer's `encode` overwrites the source MP3: change the target before a trial run.
+- Compare performance on the same machine, five interleaved runs: p95 frame time rises ≤ 0.5 ms, median build time rises ≤ 15 %, PCM rises ≤ 20 % compared with the hybrid.
+- Regression in headless muted mode: `tests/audio-foley.mjs`, `tests/audio-clock.mjs`, `tests/team.mjs`, `tests/hiyuki-kohaku.mjs`, `tests/hiyuki-twin.mjs`, `tests/hiyuki-performance.mjs`, and `pipelines/audio/bench.mjs` for cost. One commit per layer so each can be undone on its own.

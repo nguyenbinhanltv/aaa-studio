@@ -1,51 +1,51 @@
-# Phối hợp công việc trên Studio
+# Coordinating work on the Studio
 
-Đọc [trạng thái](../overview/current-state.md), [quy tắc](../../AGENTS.md) và [lộ trình](../roadmap.md) trước khi chia việc. Mỗi việc có một nhánh và một worktree riêng. Việc chỉ vào main sau khi cổng đạt, qua pull request trên GitHub (`origin`, repo nguyenbinhanltv/aaa-studio). Người dùng gộp PR. Agent không push main, không force-push.
+Read [current state](../overview/current-state.md), [the rules](../../AGENTS.md) and [the roadmap](../roadmap.md) before splitting up work. Each task has its own branch and worktree. Work reaches main only after the gate passes, through a pull request on GitHub (`origin`, repo nguyenbinhanltv/aaa-studio). The user merges PRs. Agents do not push main and do not force-push.
 
-## Quy trình
+## Process
 
-Phiên chính làm các bước này, agent không làm.
+The main session does these steps, not the agents.
 
-1. **Chia việc.** Một việc chỉ mở khi mọi việc nó dựa vào đã ở main, và không có hai việc đang mở cùng sửa một file. Mỗi file dùng chung có một chủ. Tối đa bốn agent cùng lúc: máy Windows đã treo khi chạy sáu.
-2. **Một worktree cho mỗi việc.** `bash tools/studio/worktree.sh add <task>` tạo `.claude/worktrees/<task>` trên nhánh `codex/studio-<task>`, cắt từ main, nối `node_modules`, `apps/node_modules`, `work`, `assets`, `tools/blender/out` vào checkout chính và chép các model ngoài Git. Phiên do ứng dụng desktop tạo đã có worktree và nhánh riêng (`claude/...`): lệnh đầu tiên trong đó là `bash tools/studio/worktree.sh link`.
-3. **Giao việc** bằng tên việc, phạm vi file và các quy tắc ở cuối trang.
-4. **Khi agent báo cáo,** đọc diff và log cổng của nhánh trước khi tin báo cáo.
-5. **Chạy cổng trước khi gộp.** Một nhánh: `bash tools/test/suite.sh <name>` trong worktree của nhánh. Nhiều nhánh cùng lúc: `bash tools/studio/merge-batch.sh <name> <branch>...` trong worktree lô (`bash tools/studio/worktree.sh add batch-<name>`). Lệnh gộp các nhánh vào `codex/studio-batch-<name>` và chạy một cổng đầy đủ. Bản hiện tại còn đưa main local tới lô khi xanh: đừng dùng phần đó, vì thay đổi chỉ vào main qua PR do user gộp. Push nhánh lô và mở PR thay cho bước ấy.
-6. **Đưa lên GitHub.** Push nhánh việc hoặc nhánh lô (không phải main) và mở PR vào main, kèm tên cổng, log và kết quả. Người dùng xem và gộp. Ghi phần chưa xong vào [trạng thái](../overview/current-state.md).
-7. **Dọn.** `bash tools/studio/worktree.sh remove <task>`, rồi `git branch -d codex/studio-<task>`.
+1. **Split the work.** A task opens only when everything it depends on is already in main, and no two open tasks edit the same file. Each shared file has one owner. At most four agents at a time: the Windows machine has hung when running six.
+2. **One worktree per task.** `bash tools/studio/worktree.sh add <task>` creates `.claude/worktrees/<task>` on branch `codex/studio-<task>`, cut from main, links `node_modules`, `apps/node_modules`, `work`, `assets`, `tools/blender/out` to the main checkout and copies the models that are outside Git. A session created by the desktop app already has its own worktree and branch (`claude/...`): the first command in it is `bash tools/studio/worktree.sh link`.
+3. **Hand out the task** with the task name, the file scope and the rules at the end of this page.
+4. **When an agent reports,** read the branch's diff and gate log before trusting the report.
+5. **Run the gate before merging.** One branch: `bash tools/test/suite.sh <name>` in the branch's worktree. Several branches at once: `bash tools/studio/merge-batch.sh <name> <branch>...` in a batch worktree (`bash tools/studio/worktree.sh add batch-<name>`). The command merges the branches into `codex/studio-batch-<name>` and runs one full gate. The current version also moves local main to the batch when it is green: do not use that part, because changes reach main only through a PR the user merges. Push the batch branch and open a PR instead of that step.
+6. **Put it on GitHub.** Push the task branch or batch branch (not main) and open a PR into main, with the gate name, log and results. The user reviews and merges. Record what is unfinished in [current state](../overview/current-state.md).
+7. **Clean up.** `bash tools/studio/worktree.sh remove <task>`, then `git branch -d codex/studio-<task>`.
 
-Giới hạn luôn áp dụng:
+Limits that always apply:
 
-- **Không sửa `apps/studio/` và `packages/` trong checkout đang chạy cổng.** Bài dev server đọc cây trên đĩa.
-- **Ô kiểm thử, không phải một khóa.** Bài trình duyệt chạy qua `tools/test/queued.sh`, xem [kiểm thử](testing.md). Hàng đợi nằm ở checkout chính kể cả khi bản build ở trong worktree.
-- **Chuyển file dùng chung thành một việc riêng.** So ảnh chuẩn trước và sau khi chuyển. Kiểm các nhánh đang chờ gộp trước.
+- **Do not edit `apps/studio/` and `packages/` in a checkout that is running the gate.** The dev server tests read the tree on disk.
+- **Test cells, not one lock.** Browser tests run through `tools/test/queued.sh`; see [testing](testing.md). The queue lives in the main checkout even when the build is in a worktree.
+- **Make moving shared files a task of its own.** Compare golden images before and after the move. Check the branches waiting to be merged first.
 
-## Máy Windows
+## The Windows machine
 
-Checkout chính (`D:\METAGRIT\aaa-game-threejs`) có mọi file ngoài Git, và các phiên khác (HIYUKI, xưởng VRM) làm việc ngay trong đó, để lại file chưa commit.
+The main checkout (`D:\METAGRIT\aaa-game-threejs`) has every file outside Git, and other sessions (HIYUKI, the VRM workshop) work right inside it and leave uncommitted files.
 
-- **Checkout chính không bao giờ đổi nhánh.** Gộp lô trong worktree lô như bước 5. Khi xanh, main nhận lô bằng `git merge`, không đụng file chưa commit của phiên khác.
-- **Liên kết là junction.** `tools/studio/worktree.sh` tạo bằng `New-Item -ItemType Junction` của PowerShell, và `remove` gỡ từng junction bằng `rmdir` trước khi git đụng vào thư mục. Không chạy `git worktree remove --force` hay `rm -rf` trên worktree còn liên kết: cả hai đi theo junction và xóa sạch thư mục của checkout chính (đã mất `node_modules/.bin` một lần). Với worktree do ứng dụng desktop tạo, gỡ từng liên kết bằng `cmd //c rmdir <path>`.
-- **Line ending:** nhiều file là CRLF, ví dụ `apps/studio/boot.ts`, `apps/studio/timeline.ts`, `vite.config.ts`, `index.html`. Xem bằng `git ls-files --eol <file>`. Sửa bằng byte hoặc bằng công cụ giữ nguyên line ending. Python `write_text` trên máy này đổi LF thành CRLF.
+- **The main checkout never switches branches.** Merge batches in a batch worktree as in step 5. When green, main takes the batch with `git merge`, without touching other sessions' uncommitted files.
+- **Links are junctions.** `tools/studio/worktree.sh` creates them with PowerShell's `New-Item -ItemType Junction`, and `remove` takes each junction down with `rmdir` before git touches the folder. Do not run `git worktree remove --force` or `rm -rf` on a worktree that still has links: both follow the junctions and wipe the main checkout's folders (this lost `node_modules/.bin` once). For a worktree created by the desktop app, remove each link with `cmd //c rmdir <path>`.
+- **Line endings:** many files are CRLF, for example `apps/studio/boot.ts`, `apps/studio/timeline.ts`, `vite.config.ts`, `index.html`. Check with `git ls-files --eol <file>`. Edit by bytes or with a tool that keeps line endings. Python `write_text` on this machine turns LF into CRLF.
 
-## Máy không có file ngoài Git
+## Machines without the files outside Git
 
-Bản clone không có `work/`, `assets/`, `tools/blender/out/` và các model từ 5 MB trở lên.
+A clone has no `work/`, `assets/`, `tools/blender/out/` and no models of 5 MB or more.
 
-- **Hai model Qingxiao** dựng lại từ pipeline ([asset](../production/assets.md)) hoặc, khi người dùng đồng ý, lấy từ lịch sử Git: bản commit cuối ở `9947b1c^`, rồi chạy `node tools/glb-tiny-images.mjs` trên rig cũ của Qingxiao. `node tools/test/docs.mjs` kiểm số clip và tam giác của chúng.
-- **`tests/team.mjs`** đọc `tools/blender/out/qingxiao-anim.glb`, chỉ Blender ghi ra. Thiếu file thì bài dừng ngay. `DIST=work/<name> node tools/studio/team-noraw.mjs` chạy mọi phần còn lại của bài; cổng chỉ hỏng ở `tests/team.mjs` thì tính là xanh khi bài này đạt (người dùng quyết định ngày 19/12/2026). `tools/studio/merge-batch.sh` tự làm việc này.
-- **Tag** `vfx-library-frozen` và `game-final` chỉ có trên `origin` nếu đã được push. `tests/vfxlib.mjs` và `tests/vfx-vendor.mjs` cần tag đầu.
+- **The two Qingxiao models** are rebuilt from their pipeline ([assets](../production/assets.md)) or, when the user agrees, taken from Git history: the last committed version is at `9947b1c^`; then run `node tools/glb-tiny-images.mjs` on Qingxiao's old rig. `node tools/test/docs.mjs` checks their clip and triangle counts.
+- **`tests/team.mjs`** reads `tools/blender/out/qingxiao-anim.glb`, which only Blender writes. Without the file the test stops at once. `DIST=work/<name> node tools/studio/team-noraw.mjs` runs every other part of the test; a gate that fails only at `tests/team.mjs` counts as green when this test passes (the user decided on 2026-12-19). `tools/studio/merge-batch.sh` does this by itself.
+- **The tags** `vfx-library-frozen` and `game-final` exist on `origin` only if they have been pushed. `tests/vfxlib.mjs` and `tests/vfx-vendor.mjs` need the first one.
 
-## Quy tắc giao cho agent
+## Rules to give an agent
 
-Giao các quy tắc này cùng tên việc.
+Give these rules together with the task name.
 
-1. **Đọc trước** `AGENTS.md`, [trạng thái](../overview/current-state.md), phần liên quan trong [lộ trình](../roadmap.md) và [kiểm chứng và bàn giao](../operations/verification.md).
-2. **Ở trong worktree của mình,** trên nhánh của việc. Chưa có `node_modules` thì chạy `bash tools/studio/worktree.sh link` trước. Không đổi nhánh, không đụng checkout chính hay worktree khác, không push. `node_modules` và `work` là liên kết vào checkout chính: không xóa chúng hay thứ chúng trỏ tới.
-3. **Làm đúng phạm vi việc.** Sửa file của việc và những gì việc đó buộc phải sửa; hỏi chủ trước khi đụng file dùng chung. Bài kiểm mới thêm vào `tools/test/suite.sh` thành một dòng. Tìm code theo việc nó làm, không theo số dòng trong kế hoạch.
-4. **Commit nhỏ và biên dịch được.** Mỗi commit qua `npx tsc --noEmit`, `node tools/test/deadcode.mjs`, `node tools/test/docs.mjs` và bài kiểm của việc. Thêm file theo đường dẫn, không dùng `git add -A`. Giữ line ending của từng file. File mới dưới `apps/studio/` và `packages/` vào cùng commit đầu tiên dùng nó, nếu không `deadcode.mjs` hỏng.
-5. **Kiểm thử im lặng và qua hàng đợi.** Mọi `chromium.launch` là headless với `--mute-audio`. Mỗi bài trình duyệt chạy riêng bằng `LOCK_NAME=<task> bash tools/test/queued.sh <command>` từ gốc worktree; bài đo thời gian khung thêm `LOCK_EXCLUSIVE=1`. Type-check, deadcode, docs và build chạy ngoài hàng đợi. Build vào `work/<task>`, không vào `dist/`. Dừng mọi server và đóng mọi trang đã mở.
-6. **Dừng và hỏi trước khi:** ghi hoặc xóa trong `public/`; dùng dịch vụ trả phí; xóa thứ việc không nêu tên; sửa file của việc khác đang mở; gặp tiêu chí không đạt được như đã viết.
-7. **Trước khi báo cáo:** `git merge main` vào nhánh và gỡ xung đột; rồi type-check, deadcode, docs, build vào `work/<task>` và các bài của việc, mỗi bài trong hàng đợi. Phiên chính chạy cổng đầy đủ. Thời gian khung được ghi và so, không chặn. Nếu chỉ `tests/team.mjs` hỏng vì thiếu `tools/blender/out/qingxiao-anim.glb`, chạy `LOCK_EXCLUSIVE=1 LOCK_NAME=<task> bash tools/test/queued.sh env DIST=work/<task> node tools/studio/team-noraw.mjs` và báo cả hai kết quả.
-8. **Không sửa `docs/operations/verification.md` hay `docs/overview/current-state.md`.** Hai nhánh cùng thêm vào cuối một file sẽ xung đột. Đưa kết quả vào báo cáo: file đã đổi, số đo, nợ còn lại, lệnh đã chạy và kết quả.
-9. **Báo cáo** nhánh và commit cuối, các commit đã làm, kết quả cổng kèm đường dẫn log, tiêu chí chưa đạt hoặc chưa kiểm được. Nói thẳng phần hỏng; một kết quả đỏ có output đáng giá hơn một lời báo xanh.
+1. **Read first** `AGENTS.md`, [current state](../overview/current-state.md), the relevant part of [the roadmap](../roadmap.md) and [verification and handoff](../operations/verification.md).
+2. **Stay in your own worktree,** on the task's branch. If there is no `node_modules` yet, run `bash tools/studio/worktree.sh link` first. Do not switch branches, do not touch the main checkout or other worktrees, do not push. `node_modules` and `work` are links into the main checkout: do not delete them or what they point to.
+3. **Stay within the task's scope.** Edit the task's files and whatever the task forces you to edit; ask the owner before touching a shared file. A new test is added to `tools/test/suite.sh` as one line. Find code by what it does, not by line numbers in the plan.
+4. **Small commits that compile.** Each commit passes `npx tsc --noEmit`, `node tools/test/deadcode.mjs`, `node tools/test/docs.mjs` and the task's tests. Add files by path; do not use `git add -A`. Keep each file's line endings. A new file under `apps/studio/` and `packages/` goes into the same commit as the first use of it, otherwise `deadcode.mjs` fails.
+5. **Test silently and through the queue.** Every `chromium.launch` is headless with `--mute-audio`. Each browser test runs on its own with `LOCK_NAME=<task> bash tools/test/queued.sh <command>` from the worktree root; frame-time tests add `LOCK_EXCLUSIVE=1`. Type-check, deadcode, docs and build run outside the queue. Build into `work/<task>`, not into `dist/`. Stop every server and close every page you opened.
+6. **Stop and ask before:** writing or deleting in `public/`; using a paid service; deleting something the task does not name; editing files of another open task; meeting a criterion that cannot be met as written.
+7. **Before reporting:** `git merge main` into the branch and resolve conflicts; then type-check, deadcode, docs, build into `work/<task>` and the task's tests, each test in the queue. The main session runs the full gate. Frame times are recorded and compared, not blocking. If only `tests/team.mjs` fails because `tools/blender/out/qingxiao-anim.glb` is missing, run `LOCK_EXCLUSIVE=1 LOCK_NAME=<task> bash tools/test/queued.sh env DIST=work/<task> node tools/studio/team-noraw.mjs` and report both results.
+8. **Do not edit `docs/operations/verification.md` or `docs/overview/current-state.md`.** Two branches appending to the end of one file will conflict. Put the results in the report: files changed, measurements, remaining debt, commands run and results.
+9. **Report** the branch and last commit, the commits made, the gate results with log paths, and the criteria not met or not checkable. Say plainly what is broken; a red result with output is worth more than a green claim.

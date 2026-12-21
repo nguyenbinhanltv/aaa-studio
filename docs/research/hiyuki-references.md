@@ -1,108 +1,108 @@
-# Video tham chiếu kiếm thuật HIYUKI
+# HIYUKI swordplay reference videos
 
-Phân tích các video người dùng cung cấp, dùng để dựng các bộ kiếm của [HIYUKI](../production/character/hiyuki.md). Video gốc và ảnh so sánh chỉ nằm trên máy, không vào git hay tài sản của Studio. Chuyển động, hiệu ứng và âm của HIYUKI là bản dựng mới bám nhịp và bố cục, không chép hình hay âm của video.
+Analysis of the videos the user provided, used to build the sword sets of [HIYUKI](../production/character/hiyuki.md). The original videos and comparison images stay on the machine only, never in git or the Studio's assets. HIYUKI's motion, effects and sound are new builds that follow the timing and layout; they do not copy the videos' images or sound.
 
-## Quy ước và giới hạn
+## Conventions and limits
 
-- **F** là khung của video gốc, F0 là hình đầu; khoảng ghi cả hai đầu. **f** là khung trên clip của HIYUKI. Khung clip = F nguồn trừ khung đầu đoạn.
-- Độ sáng đo trên ảnh thu nhỏ: đếm pixel có kênh vượt ngưỡng (ngưỡng ghi trong script đo của từng bộ). Số này gồm cả sàn, trang phục và chớp toàn màn hình: chỉ so trong cùng một cảnh, không coi là diện tích lưỡi, vùng sát thương hay chi phí GPU. Đỉnh sáng, đỉnh âm và lúc chạm có thể lệch nhau.
-- Tư thế lấy bằng MediaPipe Pose Landmarker Heavy chạy cục bộ (vai, hông đạt visibility 0,55; cổ tay, cổ chân 0,60). Pha vung, bay và đáp thường không đạt ngưỡng: dùng mốc đứng ở đầu và cuối để căn tỷ lệ, tự đặt khóa cho phần còn lại. Không suy độ xoắn cổ tay, độ sâu hay vị trí chuôi từ điểm 2D, không ghép các góc máy khác lượt thành một quỹ đạo 3D.
-- Vệt sáng không chứng minh có sát thương, choáng hay khung bất tử. Không đặt luật chiến đấu từ đỉnh sáng.
-- Phần lớn video im lặng (mẫu toàn số 0). Âm của các bộ HIYUKI là tổng hợp mới.
+- **F** is a frame of the original video, F0 is the first image; ranges include both ends. **f** is a frame on HIYUKI's clip. Clip frame = source F minus the segment's first frame.
+- Brightness is measured on downscaled images: count the pixels with a channel above a threshold (the threshold is recorded in each set's measuring script). This number includes the floor, costume and full-screen flashes: compare it only within the same scene, and do not treat it as blade area, damage zone or GPU cost. Brightness peaks, sound peaks and the moment of contact can differ.
+- Poses come from MediaPipe Pose Landmarker Heavy run locally (shoulders and hips at visibility 0.55; wrists and ankles 0.60). Swing, flight and landing phases often miss the threshold: use the standing landmarks at the start and end to set the scale, and place keys by hand for the rest. Do not infer wrist twist, depth or grip position from 2D points, and do not merge camera angles from different passes into one 3D path.
+- A light streak does not prove damage, stun or invincibility frames. Do not set combat rules from brightness peaks.
+- Most videos are silent (samples all zero). The sound of the HIYUKI sets is newly synthesized.
 
-| Video | Mã | Hình | Dùng cho |
+| Video | ID | Image | Used for |
 |---|---|---|---|
-| Student 10 | GnoA5k-ktdM | 2560 × 1440, 60 fps, 2.873 khung | Lôi Giáng, Ảnh Liệt, Hỏa Luân (R1) |
-| Unity Sword Slash Skill Effect | aMqSlPjJdoM | 3840 × 2160, 60 fps, 994 khung | Tinh Liên |
-| Slash Sword VFX Sound Design | MMSEi_SnSlQ | 1920 × 1080, 60 fps, 360 khung, có âm | Tử Đoạn |
-| UE5 Sword Slash VFX | nYz4OSqgwFs | 1728 × 1080, 30 fps, 913 khung | Hồng Nguyệt |
-| Jade Guardian’s Rift Execution | PdHngb5xoW4 | 3840 × 2160, 60 fps, 3.547 khung | Ngọc Liệt |
-| Unity Katana Slash | cWzdRVobGro | 2560 × 1440, 60 fps, 425 khung | Hồng Tinh |
-| Water Slash | sWmOa9It3bs | 60 fps, dùng 18 s đầu | Thủy Trảm ([pipeline](../../pipelines/hiyuki-water/README.md)) |
-| Cool Katana Sword Combat Animations V3 | qmX7ETjLtuo | 2560 × 1348, 60 fps | Combat: thứ tự chuyển lực |
-| Cool Katana Sword Combat Animations Preview | Ss47yIYonP4 | 2560 × 1382, 60 fps | Combat: thứ tự chuyển lực |
-| Epic 3D Katana Fight Animation | ymxQZRC013g | 1080 × 1920, 30 fps | Combat: khoảng dừng, phản ứng hai người |
-| GhostSamurai Katana FX Skill V1 | 8uH32su3Zx8 | 1920 × 1080, 30000/1001 fps | Combat: lớp sáng của vệt |
+| Student 10 | GnoA5k-ktdM | 2560 × 1440, 60 fps, 2,873 frames | Lôi Giáng, Ảnh Liệt, Hỏa Luân (R1) |
+| Unity Sword Slash Skill Effect | aMqSlPjJdoM | 3840 × 2160, 60 fps, 994 frames | Tinh Liên |
+| Slash Sword VFX Sound Design | MMSEi_SnSlQ | 1920 × 1080, 60 fps, 360 frames, with sound | Tử Đoạn |
+| UE5 Sword Slash VFX | nYz4OSqgwFs | 1728 × 1080, 30 fps, 913 frames | Hồng Nguyệt |
+| Jade Guardian’s Rift Execution | PdHngb5xoW4 | 3840 × 2160, 60 fps, 3,547 frames | Ngọc Liệt |
+| Unity Katana Slash | cWzdRVobGro | 2560 × 1440, 60 fps, 425 frames | Hồng Tinh |
+| Water Slash | sWmOa9It3bs | 60 fps, first 18 s used | Thủy Trảm ([pipeline](../../pipelines/hiyuki-water/README.md)) |
+| Cool Katana Sword Combat Animations V3 | qmX7ETjLtuo | 2560 × 1348, 60 fps | Combat: order of force transfer |
+| Cool Katana Sword Combat Animations Preview | Ss47yIYonP4 | 2560 × 1382, 60 fps | Combat: order of force transfer |
+| Epic 3D Katana Fight Animation | ymxQZRC013g | 1080 × 1920, 30 fps | Combat: pauses, two-person reactions |
+| GhostSamurai Katana FX Skill V1 | 8uH32su3Zx8 | 1920 × 1080, 30000/1001 fps | Combat: light layers of the streak |
 
 ## Student 10
 
-Đo đủ 2.873 khung, PTS đều 1/60 s. Bảy động tác, năm nhóm hình:
+All 2,873 frames measured, PTS evenly 1/60 s. Seven moves, five image groups:
 
-| Đoạn | F nguồn | Điều cần nhìn |
+| Segment | Source F | What to look at |
 |---|---|---|
-| Ảnh liệt | 0–450 | Đạn dẫn, sáu vệt xuyên khung, treo rồi giáng |
-| Lôi tuyến | 451–779 | Điện dưới chân chuyển thành tia nhắm hướng |
-| Lục trụ | 780–1139 | Sáu chân sét quét ra ngoài |
-| Địa nha | 1140–1536 | Đánh tâm, chờ, dựng vành đá |
-| Hỏa luân A | 1537–1787 | Cuộn trái, lao phải, nổ dưới đất |
-| Hỏa luân B | 1788–2043 | Lượt lặp để so âm |
-| Lôi giáng | 2044–2459 | Chuỗi kiếm, nhảy, giáng, hồi |
-| Tinh ấn | 2460–2872 | Trục giữa truyền sáng sang hai bên |
+| Ảnh liệt | 0–450 | Guided shots, six streaks crossing the frame, hang then drop |
+| Lôi tuyến | 451–779 | Electricity under the feet turns into an aimed beam |
+| Lục trụ | 780–1139 | Six lightning legs sweep outward |
+| Địa nha | 1140–1536 | Center strike, wait, raise a stone ring |
+| Hỏa luân A | 1537–1787 | Curl left, dash right, explode on the ground |
+| Hỏa luân B | 1788–2043 | Repeat pass for comparing sound |
+| Lôi giáng | 2044–2459 | Sword chain, jump, drop, recover |
+| Tinh ấn | 2460–2872 | Central axis passes light to both sides |
 
-**Lôi giáng** (f = F − 2044, 416 khung). Cú chạm F2275 (f231) phải đọc được cả khi tắt cột sét; sấm và chớp lớn đến sau 7 khung, ở F2282 (f238). Phần trắng tăng gần mười lần trong 117 ms (1,33 % lên 12,91 %).
+**Lôi giáng** (f = F − 2044, 416 frames). The contact at F2275 (f231) must read even with the lightning column turned off; thunder and the big flash come 7 frames later, at F2282 (f238). The white area grows almost tenfold in 117 ms (1.33 % to 12.91 %).
 
-| F nguồn | f | Trên phim |
+| Source F | f | On screen |
 |---|---|---|
-| 2044–2070 | 0–26 | Đứng bên trái, sân rộng về phải |
-| 2071–2111 | 27–67 | Điện đất, chớp nhỏ F2089–2090 |
-| 2112–2134 | 68–90 | Nén thấp trước cú tiến |
-| 2135–2171 | 91–127 | Chéo phải, đảo F2149, trục tím F2163 |
-| 2172–2234 | 128–190 | Gom điện, vòng dài F2198, giao sát đất F2206 |
-| 2235–2258 | 191–214 | Nhảy, điện phân nhánh F2249 |
-| 2259–2274 | 215–230 | Sao ở đỉnh, khoảng trống rồi cung cong F2273 |
-| 2275–2281 | 231–237 | Sét chạm nền trước khi bùng |
-| 2282–2327 | 238–283 | Trụ trắng, hồ điện, mảnh vỡ |
-| 2328–2459 | 284–415 | Bước về trái, hồi thế, dư vệt tối |
+| 2044–2070 | 0–26 | Standing on the left, the stage open to the right |
+| 2071–2111 | 27–67 | Ground electricity, small flash F2089–2090 |
+| 2112–2134 | 68–90 | Low crouch before the advance |
+| 2135–2171 | 91–127 | Diagonal right, reversal F2149, purple axis F2163 |
+| 2172–2234 | 128–190 | Gather electricity, long ring F2198, crossing near the ground F2206 |
+| 2235–2258 | 191–214 | Jump, branching electricity F2249 |
+| 2259–2274 | 215–230 | Star at the apex, a gap then a curved arc F2273 |
+| 2275–2281 | 231–237 | Lightning touches the ground before the burst |
+| 2282–2327 | 238–283 | White pillar, electric pool, debris |
+| 2328–2459 | 284–415 | Step back left, recover, dark streak remains |
 
-**Ảnh liệt.** Sáu vệt sáng xuyên khung ở F195, 204, 212, 221, 231, 240, cách nhau 133–167 ms, trục lần lượt 135°, 17°, 54°, 72°, 89°, 107° (đo bằng Hough, chiều kim đồng hồ từ trục ngang). Để sáu nhấn trong 0,75 s không dính nhau, mỗi lưỡi sáng chỉ sống 2–3 hình. F254–285 treo cao, F288 va, F290 sáng 27 %.
+**Ảnh liệt.** Six light streaks cross the frame at F195, 204, 212, 221, 231, 240, 133–167 ms apart, with axes of 135°, 17°, 54°, 72°, 89°, 107° in turn (measured with Hough, clockwise from the horizontal axis). For six accents in 0.75 s not to run together, each light blade lives only 2–3 images. F254–285 hangs high, F288 impact, F290 at 27 % bright.
 
-**Hỏa luân.** F1544 hai cung lửa quét ngược, F1571 dựng vòng nghiêng, chạm F1605, trắng cực đại F1609, quầng rộng nhất F1616, dấu đen F1755. Lượt B (F1788–2043) trùng hình lượt A khi lệch 245 khung (sai khác RGB trung bình 1,5/255): cùng một chuyển động, hai cách phối âm. Studio giữ cả hai (A gió xoáy, B va chạm).
+**Hỏa luân.** F1544 two fire arcs sweep backward, F1571 raises a tilted ring, contact F1605, maximum white F1609, widest halo F1616, black mark F1755. Pass B (F1788–2043) matches pass A's images at an offset of 245 frames (mean RGB difference 1.5/255): the same motion, two ways of mixing sound. The Studio keeps both (A swirling wind, B impact).
 
-**Lôi tuyến, Lục trụ, Địa nha, Tinh ấn** chưa dựng. Ghi nhận chính: Lôi tuyến báo vòng F514, tia đứng F548, nạp F623–684; Lục trụ đặt sáu điểm F879, cột F882, rút F1035; Địa nha va giữa F1224, vành ngoài nở F1316 (trễ 92 khung, cần hai hình cảnh báo riêng); Tinh ấn sáng rất nhẹ (cao nhất 2,54 %), tín hiệu chính là độ mảnh và nhịp quay.
+**Lôi tuyến, Lục trụ, Địa nha, Tinh ấn** are not built yet. Main notes: Lôi tuyến signals its ring at F514, upright beam F548, charge F623–684; Lục trụ places six points F879, columns F882, withdraws F1035; Địa nha center impact F1224, outer ring blooms F1316 (92 frames later, needs two separate warning images); Tinh ấn is very faintly bright (highest 2.54 %), its main signal is thinness and rotation rhythm.
 
-Đo lại: `pipelines/hiyuki-student10/` (`measure.py`, `pose.py`, `score.py`, `publish.py`), đầu ra ở `work/vfx-ref/hiyuki/student10`.
+Measure again: `pipelines/hiyuki-student10/` (`measure.py`, `pose.py`, `score.py`, `publish.py`), output in `work/vfx-ref/hiyuki/student10`.
 
 ## Tinh Liên, Tử Đoạn, Hồng Nguyệt
 
-**Tinh Liên** (60 fps). F0–339 là góc chính, F340–652 góc cố định, từ F653 là bảng kỹ thuật. Độ lệch giữa hai góc không đều (379 khung ở đầu, 368–370 về sau): căn theo từng mốc. Đòn đầu dịch thân, chuỗi sau F170 phát từ các điểm đích đã lưu. Chớp đảo sắc F153–169.
+**Tinh Liên** (60 fps). F0–339 is the main angle, F340–652 a fixed angle, from F653 on a technical breakdown. The offset between the two angles is uneven (379 frames at the start, 368–370 later): align landmark by landmark. The first strike moves the body; the chain after F170 fires from saved target points. Inverted-color flash F153–169.
 
-| Khoảng | Mốc xem | Pha |
+| Range | Key frame | Phase |
 |---|---|---|
-| F0–21 | F20 | Dồn lực, ba mục tiêu trên sàn |
-| F22–32 | F30 | Lao tới mục tiêu giữa |
-| F33–42 | F36 | Va chạm trên cao |
-| F43–64 | F51 | Vòng co |
-| F65–77 | F74 | Đổi mục tiêu |
-| F78–93 | F88 | Trở về tiền cảnh |
-| F94–100 | F99 | Hãm đà, quét sát sàn |
-| F101–152 | F136 | Cận cảnh |
-| F153–169 | F158 | Chớp đảo sắc |
-| F170–192 | F188 | Chuỗi đòn trễ ở các mục tiêu xa |
-| F193–203 | F198 | Hai cung khóa |
-| F204–210 | F204 | Bổ kết |
-| F211–339 | F239 | Hồi thế |
+| F0–21 | F20 | Gather force, three targets on the floor |
+| F22–32 | F30 | Dash to the middle target |
+| F33–42 | F36 | Impact up high |
+| F43–64 | F51 | Contracting ring |
+| F65–77 | F74 | Change target |
+| F78–93 | F88 | Return to the foreground |
+| F94–100 | F99 | Brake, sweep along the floor |
+| F101–152 | F136 | Close-up |
+| F153–169 | F158 | Inverted-color flash |
+| F170–192 | F188 | Delayed strike chain on the far targets |
+| F193–203 | F198 | Two locking arcs |
+| F204–210 | F204 | Finishing cleave |
+| F211–339 | F239 | Recovery |
 
-**Tử Đoạn** (60 fps, có âm). Hất trụ, xoay trên không, nện xuống rồi để trụ rơi tự do. Trong F61–220, 94/160 hình gần như không đổi so với hình trước: giữ các thế dừng 2–3 hình, đừng coi 60 hình là 60 tư thế. F198–207 đổi đen trắng 10 hình; nhát chém, chớp và tiếng va là ba mốc riêng. Đỉnh âm lớn nhất F210, năng lượng dồn dưới 150 Hz (lõi gần 39 Hz).
+**Tử Đoạn** (60 fps, with sound). Flick the pillar up, spin in the air, slam down, then let the pillar fall freely. In F61–220, 94/160 images are almost unchanged from the previous image: hold the stopped poses for 2–3 images; do not treat 60 images as 60 poses. F198–207 turns black and white for 10 images; the slash, the flash and the impact sound are three separate landmarks. The largest sound peak is F210, energy concentrated below 150 Hz (core near 39 Hz).
 
-| Khoảng | Mốc xem | Pha |
+| Range | Key frame | Phase |
 |---|---|---|
-| F0–50 | F42 | Nâng kiếm |
-| F51–65 | F61 | Nhát mở |
-| F66–90 | F81 | Giữ cung |
-| F91–115 | F99 | Quét trả |
-| F116–131 | F120 | Cắt chéo |
-| F132–150 | F149 | Nén thấp |
-| F151–165 | F156 | Hất trụ |
-| F166–180 | F179 | Xoay trên không |
-| F181–197 | F191 | Bổ vòng |
-| F198–207 | F203 | Đóng hình |
-| F208–220 | F210 | Nện xuống |
-| F221–262 | F247 | Dư chấn |
-| F263–359 | F296 | Đứng lại |
+| F0–50 | F42 | Raise the sword |
+| F51–65 | F61 | Opening cut |
+| F66–90 | F81 | Hold the arc |
+| F91–115 | F99 | Return sweep |
+| F116–131 | F120 | Diagonal cut |
+| F132–150 | F149 | Low crouch |
+| F151–165 | F156 | Flick the pillar up |
+| F166–180 | F179 | Spin in the air |
+| F181–197 | F191 | Circular cleave |
+| F198–207 | F203 | Freeze frame |
+| F208–220 | F210 | Slam down |
+| F221–262 | F247 | Aftershock |
+| F263–359 | F296 | Stand still |
 
-**Hồng Nguyệt** (30 fps, mỗi khung bằng hai khung 60 Hz: F46 là f92). Ba phiên bản V01 (F0–249), V02 (F250–557), V03 (F558–912), mỗi bản hai lượt cùng nhịp. Dùng một rig và ba bộ tham số (màu, độ rách, hướng tia, độ ngân); số tia biến thiên ngay trong một phiên bản.
+**Hồng Nguyệt** (30 fps, each frame equals two 60 Hz frames: F46 is f92). Three versions V01 (F0–249), V02 (F250–557), V03 (F558–912), each with two passes at the same timing. Use one rig and three parameter sets (color, raggedness, ray direction, ring-out); the number of rays varies even within one version.
 
-| Nhãn | Lượt | Xiên | Dựng | Ngang | Thu |
+| Label | Pass | Diagonal | Upright | Horizontal | Retract |
 |---|---:|---:|---:|---:|---:|
 | V01 | 1 | 21 | 46 | 65 | 110 |
 | V01 | 2 | 147 | 172 | 190 | 235 |
@@ -111,126 +111,126 @@ Phân tích các video người dùng cung cấp, dùng để dựng các bộ k
 | V03 | 1 | 622 | 647 | 665 | 708 |
 | V03 | 2 | 775 | 800 | 818 | 864 |
 
-Đo lại và đối chiếu: `pipelines/hiyuki-twin/` (`slash_pose.py`, `compare.py`, `revision.py`), kết quả ở `work/hiyuki-twin/<bộ>/` (`frames.csv`, `peaks.csv`). Lần đối chiếu cuối: trong 30 cửa sổ đo của `peaks.csv`, cả 30 đỉnh sáng trùng khung; hình dạng, độ rộng và vị trí vùng sáng vẫn khác.
+Measure again and compare: `pipelines/hiyuki-twin/` (`slash_pose.py`, `compare.py`, `revision.py`), results in `work/hiyuki-twin/<bộ>/` (`frames.csv`, `peaks.csv`). Last comparison: in the 30 measuring windows of `peaks.csv`, all 30 brightness peaks fall on the same frame; the shape, width and position of the bright area still differ.
 
-## Ngọc Liệt và Hồng Tinh
+## Ngọc Liệt and Hồng Tinh
 
-Tiêu đề các đoạn dưới đây là tên đoạn con trong Studio: `pipelines/hiyuki-twin/studio.mjs` đọc chúng. Giữ đúng dạng `### <mã> · <tên> · F…` khi sửa.
+The headings of the segments below are sub-segment names in the Studio: `pipelines/hiyuki-twin/studio.mjs` reads them. Keep the exact form `### <mã> · <tên> · F…` when editing.
 
-**Ngọc Liệt.** Hai góc cận F0–144, khung đen F145, F1138, F2008 tách các lượt. Lượt chính F146–1137 (992 khung, f = F − 146); lượt hai lệch khoảng 946 khung, lượt quay chậm giãn không đều nên căn theo từng mốc. Đỉnh trắng F828 chiếm khoảng 66 % ảnh.
+**Ngọc Liệt.** Two close angles F0–144; black frames F145, F1138, F2008 separate the passes. The main pass is F146–1137 (992 frames, f = F − 146); the second pass is offset by about 946 frames; the slow-motion pass stretches unevenly, so align landmark by landmark. The white peak at F828 covers about 66 % of the image.
 
 ### J01 · Rút kiếm · F146–326
 
-Mốc F295. Thân hạ trước khi tay phải đưa kiếm lên; tay trái khóa ở miệng vỏ.
+Key frame F295. The body lowers before the right hand brings the sword up; the left hand locks at the scabbard mouth.
 
 ### J02 · Vòng dựng đứng · F327–373
 
-Mốc F339. Vệt cong lướt từ cao xuống, để lại đường thẳng rất hẹp ở mép phải.
+Key frame F339. A curved streak glides from high to low, leaving a very thin straight line at the right edge.
 
 ### J03 · Quét trả · F374–423
 
-Mốc F385. Ánh sàn bật trước, cung thứ hai kéo từ thấp lên, tia phụ ngang mặt đất ở F393 (không phải va chạm mới).
+Key frame F385. The floor glow fires first, a second arc pulls from low to high, a secondary ray level with the ground at F393 (not a new impact).
 
 ### J04 · Đâm xuyên · F424–459
 
-Mốc F424. Đường nhọn lao xuống phải F428–436, kèm vòng khí và vết tối dưới sàn.
+Key frame F424. A pointed line dives down to the right F428–436, with an air ring and a dark mark on the floor.
 
 ### J05 · Chém xiên · F460–499
 
-Mốc F471. Vệt từ trên trái xuống dưới phải; phần đen dày còn lại khi lõi tắt.
+Key frame F471. A streak from upper left to lower right; a thick black part remains when the core goes out.
 
 ### J06 · Vòng ngang rộng · F500–607
 
-Mốc F500. Vòng mở vượt khung (bán kính thấy được chỉ là giới hạn dưới), hạt lơ lửng F548.
+Key frame F500. The opening ring goes past the frame (the visible radius is only a lower bound), floating particles F548.
 
 ### J07 · Tụ ngọc · F608–727
 
-Mốc F652. Hai luồng khói chéo dưới chân, hạt bay cong vào tâm.
+Key frame F652. Two diagonal smoke streams under the feet, particles curving into the center.
 
 ### J08 · Phá tâm · F728–753
 
-Mốc F729. Trắng ở tâm rồi mảnh xanh tỏa ra rìa F735.
+Key frame F729. White at the center, then green shards spread to the edges F735.
 
 ### J09 · Quỹ đạo cầu · F754–825
 
-Mốc F784. Nhiều cung chạy trên các mặt phẳng nghiêng quanh một tâm vẫn đọc được.
+Key frame F784. Many arcs run on tilted planes around a center that still reads.
 
 ### J10 · Xé không gian · F826–885
 
-Mốc F828. Khung trắng F826–828, đường cắt thẳng phủ màn hình, chùm tia mới F852, F873 chỉ còn nét mảnh.
+Key frame F828. White frames F826–828, a straight cut line covering the screen, a new ray cluster F852; at F873 only thin strokes remain.
 
 ### J11 · Dư chấn · F886–1137
 
-Mốc F975. Nét tối còn trên sàn rất lâu rồi mờ dần, F1138 cắt đen.
+Key frame F975. Dark strokes stay on the floor for a long time, then fade; F1138 cuts to black.
 
-**Hồng Tinh.** Dùng trọn F0–424, không có lượt chậm. Đổi góc máy F170 và F197 không phải bước nhảy của nhân vật. Sáu đỉnh F87, 112, 125, 134, 150, 165 cách nhau 25, 13, 9, 16, 15 khung; F204 tối hẳn rồi F209 sáng khoảng 17 %: khoảng lặng ngắn làm cú kết nổi bật.
+**Hồng Tinh.** Uses all of F0–424; there is no slow pass. The camera changes at F170 and F197 are not the character jumping. Six peaks F87, 112, 125, 134, 150, 165, spaced 25, 13, 9, 16, 15 frames; F204 goes fully dark, then F209 is about 17 % bright: the short silence makes the finisher stand out.
 
 ### U01 · Nén và rút · F0–82
 
-Mốc F64. Thế thấp, điểm hồng nhỏ ở chuôi F63–68.
+Key frame F64. Low stance, a small pink point at the hilt F63–68.
 
 ### U02 · Cung mở · F83–107
 
-Mốc F87. Dải rộng quét ngang, chớp bên trái rồi dải rỗng ở F94.
+Key frame F87. A wide band sweeps horizontally, a flash on the left, then a hollow band at F94.
 
 ### U03 · Chéo lên · F108–120
 
-Mốc F112. Đường dốc lên bên phải thay cung ngang.
+Key frame F112. A line rising to the right replaces the horizontal arc.
 
 ### U04 · Cắt ngược · F121–129
 
-Mốc F125. Tia từ trên trái xuống dưới phải cắt ngang vệt cũ.
+Key frame F125. A ray from upper left to lower right cuts across the old streak.
 
 ### U05 · Vòng thấp · F130–146
 
-Mốc F134. Cung gần ngang khi đường chéo còn sáng, cách đỉnh trước 150 ms.
+Key frame F134. A nearly horizontal arc while the diagonal is still bright, 150 ms after the previous peak.
 
 ### U06 · Xiên trả · F147–160
 
-Mốc F150. Vệt xuyên lên phải, mảnh sáng tỏa từ dưới trái.
+Key frame F150. A streak cutting up to the right, light shards spreading from the lower left.
 
 ### U07 · Quét tới máy · F161–170
 
-Mốc F165. Vành hồng áp sát máy, cỡ nhân vật đổi mạnh quanh F170.
+Key frame F165. A pink rim right up against the camera; the character's size changes sharply around F170.
 
 ### U08 · Ép lực lần hai · F171–205
 
-Mốc F196. Cận cảnh hạ gối, bụi vòng, quả cầu trắng hồng trước thân; gần như tắt ở F204.
+Key frame F196. Close-up of the knee dropping, ring of dust, a white-pink sphere in front of the body; nearly out at F204.
 
 ### U09 · Bổ kết · F206–220
 
-Mốc F209. Chùm sáng mọc từ sàn F206, đỉnh F209, mảnh đặc từ F212.
+Key frame F209. A light cluster grows from the floor F206, peak F209, dense shards from F212.
 
 ### U10 · Mọc tinh thể · F221–277
 
-Mốc F229. Mảnh hồng đứng dọc cung trước F229–248, vệt sàn còn đến F278.
+Key frame F229. Pink shards stand along the front arc F229–248; the floor streak lasts until F278.
 
 ### U11 · Thu kiếm · F278–324
 
-Mốc F301. Lóe ngang sát tay F300–303 khi tra kiếm.
+Key frame F301. A horizontal flash close to the hand F300–303 when sheathing.
 
 ### U12 · Hồi thế · F325–424
 
-Mốc F354. Thân về thế đứng, giữ yên đến hết.
+Key frame F354. The body returns to standing and holds still to the end.
 
-## Bốn video Combat
+## The four Combat videos
 
-V và P (60 fps) quyết định thứ tự chuyển lực; B (30 fps) cho khoảng dừng và phản ứng của người nhận; X (30000/1001 fps, đọc như 30 fps sẽ sớm khoảng 67 ms ở F2017) cho cách phân lớp sáng. Khi các mốc xung đột, ưu tiên bàn chân, đường lưỡi thật và xác nhận giao bia trên HIYUKI.
+V and P (60 fps) decide the order of force transfer; B (30 fps) gives pauses and the receiver's reactions; X (30000/1001 fps; read as 30 fps it would be about 67 ms early at F2017) gives the light layering. When landmarks conflict, prioritize the feet, the real blade path and confirming target contact on HIYUKI.
 
-| Nguồn và khung | Quan sát | Dùng cho |
+| Source and frames | Observation | Used for |
 |---|---|---|
-| V F1140–1272 | Lưỡi xuống ngang thân F1175–1179, vươn ngược F1188 chỉ sau 100 ms | A1 → A2 |
-| V F1452–1614 | Xoay qua lưng, xuống gần gối, kéo lên đỉnh F1554, bổ F1572 | S1 → S2 |
-| V F1800–1932 | Thân gập khoảng 333 ms sau nhát nặng, thả một tay F1890 | Khoảng hãm H1 |
-| V F2382–2454 | Mở tay trái, vớt từ thấp lên cao | C1 lấy tay trái làm đối trọng |
-| V F2850–2976 | Cao, thấp, cao, thấp rồi bật tiếp | J1 → J2, chỉ một lần bật lại |
-| P F444–522 | Mở qua thân trong 133 ms rồi giữ hướng ngang khoảng 300 ms | A1: quét ngắn, hãm dài |
-| P F522–606 | Rời sàn F540, gập F564, thấp F576–588 | J1: bật thẳng, tách lúc kiếm qua đích và lúc đáp |
-| P F762–878 | Gối sát đất khoảng 600 ms | A3: thân thấp, tay đối trọng |
-| B F220–321 | Đáp → chịu lực → hồi, F250–260 là 333 ms | J1 |
-| B F322–387 | Hai người, vũ khí giữa hai thân F337 | D1 → C1 |
-| B F388–528 | Phản ứng đầu của người nhận tách khỏi cú ngã muộn | Phản ứng bia của H1 |
-| X F578–635 | Ba đỉnh lam cách 367 và 534 ms | So nhịp A1–A3 (350 và 583 ms) |
-| X F2017 | Trắng 8,8 % trong một khung làm mất dáng | Giới hạn độ sáng của H1 |
+| V F1140–1272 | Blade comes down level with the body F1175–1179, reaches back F1188 only 100 ms later | A1 → A2 |
+| V F1452–1614 | Turns across the back, down near the knee, pulls up to the apex F1554, cleaves F1572 | S1 → S2 |
+| V F1800–1932 | Body folds about 333 ms after the heavy cut, releases one hand F1890 | H1 brake window |
+| V F2382–2454 | Opens the left hand, scoops from low to high | C1 uses the left hand as counterweight |
+| V F2850–2976 | High, low, high, low, then springs again | J1 → J2, only one rebound |
+| P F444–522 | Opens across the body in 133 ms, then holds the horizontal direction for about 300 ms | A1: short sweep, long brake |
+| P F522–606 | Leaves the floor F540, folds F564, low F576–588 | J1: straight spring, separate the moment the sword passes the target from the landing |
+| P F762–878 | Knee near the ground for about 600 ms | A3: low body, counterweight arm |
+| B F220–321 | Land → absorb → recover, F250–260 is 333 ms | J1 |
+| B F322–387 | Two people, weapon between the two bodies F337 | D1 → C1 |
+| B F388–528 | The receiver's first reaction is separate from the later fall | H1's target reaction |
+| X F578–635 | Three blue peaks 367 and 534 ms apart | Compare with A1–A3 timing (350 and 583 ms) |
+| X F2017 | 8.8 % white in one frame loses the silhouette | H1 brightness limit |
 
-Nhịp nhấn của bản âm B (đo đỉnh thay đổi phổ, F337–524): hai trung vị khoảng 175 và 347 ms. Đây là nhịp của bản đã trộn, không đủ để suy BPM hay số lần chạm.
+Accent rhythm of B's audio (spectral-flux peaks, F337–524): two medians of about 175 and 347 ms. This is the rhythm of the mixed track; it is not enough to infer BPM or the number of hits.

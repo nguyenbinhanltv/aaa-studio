@@ -1,12 +1,12 @@
-# HIYUKI · Mặt, đứng chờ, đi, cổ vũ, vẫy tay và thoại
+# HIYUKI · Face, idle, walk, cheer, wave and voice
 
-Các bản duyệt độc lập dựng trên action và 26 điều khiển mặt có sẵn trong `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`; file không có trong Git, dựng lại theo [tài nguyên](../../docs/production/assets.md)). Không sửa model, action, Studio đang chạy hay bản build. Chạy mọi lệnh từ gốc dự án, cần Chrome, Node và FFmpeg. Ảnh ghép dùng font Segoe UI của Windows. Đường dẫn chỉ số đế giày và chân trong các script gắn với mã băm model trên: kiểm lại khi topology đổi.
+The standalone review versions are built on the actions and the 26 face controls already in `public/assets/hiyuki/HIYUKI.glb` (SHA-256 `06c131c7d3e6df33fb41ba932b5cb6854bc01fa1c3eb71f117844cc23960c68d`; the file is not in Git, rebuild it following [assets](../../docs/production/assets.md)). Do not change the model, the actions, the running Studio or the build. Run every command from the project root; you need Chrome, Node and FFmpeg. The contact sheets use Windows' Segoe UI font. The shoe-sole and foot index paths in the scripts are tied to the model hash above: check them again when the topology changes.
 
-## Chân dung Iai
+## Iai portrait
 
-Lớp mặt Iai đã duyệt là lớp duy nhất Studio dùng lúc chạy. Bản chụp sân dùng chính lớp Iai đang chạy; chân dung nhập cùng lớp TypeScript vào một ngữ cảnh trình duyệt tạm, tắt tiếng. Camera chân dung bám trung điểm hai mắt, có ánh sáng, nền và bóng trong môi riêng. Lớp xoay mắt giả định hai track mắt tĩnh của action này.
+The approved Iai face layer is the only layer the Studio uses at run time. The arena capture uses the running Iai layer itself; the portrait imports the same TypeScript layer into a temporary, muted browser context. The portrait camera follows the midpoint between the eyes and has its own lighting, backdrop and inner-lip shadow. The eye rotation layer assumes this action's two static eye tracks.
 
-Hai lệnh âm thanh đầu chỉ cần khi thiếu bản phối 48 kHz đã duyệt (cần take giọng cục bộ). Mọi bản xem trước ghi vào `work/hiyuki-katana/face-p1/out`.
+The first two audio commands are only needed when the approved 48 kHz mix is missing (they need the local voice take). Every preview is written to `work/hiyuki-katana/face-p1/out`.
 
 ```powershell
 node pipelines/audio/hiyuki-katana.mjs
@@ -18,13 +18,13 @@ node pipelines/hiyuki-iai/stage.mjs
 node pipelines/hiyuki-iai/export.mjs
 ```
 
-Chân dung lấy mẫu từ f108 đến f159,5 (đơn vị 30 Hz) ở 60 fps, một lần chính diện và một lần góc ba phần tư, phát lại cùng đoạn âm. Action đầy đủ dùng dòng thời gian gốc, có một câu thoại ở f128. Video tốc độ ¼ không có tiếng. Bài thứ tự ngược so 18 cặp PNG từng byte.
+The portrait samples from f108 to f159.5 (in 30 Hz units) at 60 fps, once from the front and once at three-quarter view, playing the same audio section. The full action uses the original timeline, with one voice line at f128. The ¼-speed video has no sound. The reverse-order test compares 18 PNG pairs byte for byte.
 
-Đường cong môi được đặt khóa tay vì query của take lưu thời lượng từng âm vị bằng 0. Khi diễn lại câu mới, căn theo thay đổi nguyên âm thật của take. Ở 1×, giọng bắt đầu ở f128 và tắt dần trước f141. Camera và ánh sáng khoang miệng chỉ thuộc bản cận cảnh.
+The lip curves are hand-keyed because the take's query stores every phoneme duration as 0. When acting a new line, align to the take's real vowel changes. At 1×, the voice starts at f128 and fades out before f141. The camera and the mouth-cavity lighting belong only to the close-up.
 
-## Biểu cảm mặt
+## Facial expressions
 
-Bản C dùng một tư thế cố định ở đầu action đứng chờ. Tám biểu cảm là dữ liệu duyệt.
+Version C uses one fixed pose at the start of the idle action. The eight expressions are review data.
 
 ```powershell
 $q = 'work/hiyuki-katana/face-p2'
@@ -34,11 +34,11 @@ node pipelines/hiyuki-iai/capture.mjs "$q/motion.json" "$q/C"
 node pipelines/hiyuki-iai/expression-export.mjs
 ```
 
-Mỗi đoạn dài 64 khung ở 30 fps. Ảnh chính diện và chéo lấy khung 26 của đoạn, trừ vui (37) và nhẹ nhõm (21). Phim không tiếng gồm cả lúc vào và lúc nhả. Bảng điều khiển có tư thế trộn với hai nguyên âm mạnh nhất của Iai: khi nói, khẩu hình cảm xúc giảm phần đóng góp. Script xuất kiểm mặt trở về trung tính so với mặt chưa đặt tư thế ở một góc camera cố định.
+Each section is 64 frames long at 30 fps. The front and three-quarter images take frame 26 of the section, except happy (37) and relief (21). The silent film includes both the attack and the release. The control sheet has a blended pose with Iai's two strongest vowels: while speaking, the emotional mouth shape contributes less. The export script checks that the face returns to neutral against the unposed face from one fixed camera angle.
 
-## Đứng chờ C
+## Idle C
 
-Lấy mẫu vòng đứng chờ 368 khung từ cùng GLB với biểu cảm C. Giữ bước ngang gốc và kiếm trong vỏ. Lớp riêng điều khiển thở, ánh nhìn, chớp mắt, tiếp xúc mũi chân và khép vòng. Chỉ số đế giày nằm trong `pipelines/hiyuki-iai/idle.mjs` và `pipelines/hiyuki-iai/idle-audit.mjs`.
+Samples the 368-frame idle loop from the same GLB as expression C. Keeps the original sideways step and the sword in its scabbard. A separate layer drives breathing, gaze, blinking, toe contact and loop closure. The shoe-sole indices are in `pipelines/hiyuki-iai/idle.mjs` and `pipelines/hiyuki-iai/idle-audit.mjs`.
 
 ```powershell
 $q = 'work/hiyuki-katana/idle-p2'
@@ -50,11 +50,11 @@ foreach ($job in 'check','movie','stance') {
 node pipelines/hiyuki-iai/idle-export.mjs
 ```
 
-Vòng đầy đủ có 736 mẫu ở 60 fps. Bản phát 15 fps cho thấy 1,5 giây cuối và đầu ở tốc độ ¼. Góc nghiêng dùng 30 fps. Log tiếp xúc ghi khoảng cách bằng milimét, mẫu nửa khung theo thời gian nguồn 30 Hz.
+The full loop has 736 samples at 60 fps. The 15 fps playback shows the last and first 1.5 seconds at ¼ speed. The side view uses 30 fps. The contact log records distances in millimeters, with half-frame samples on the 30 Hz source time.
 
-## Đi bộ C
+## Walk C
 
-Cùng GLB với Đứng chờ C. Bốn điểm tiếp xúc mũi chân trong `pipelines/hiyuki-iai/walk.mjs` gắn với topology giày. Bản duyệt đi theo 2,48675 m chuyển động gốc mỗi 56 khung nguồn. Mắt, thân trên và nhịp thở dùng câu dài 336 khung. Bài vào và ra bắt đầu và kết thúc ở tư thế đứng chờ đã duyệt. Không ghi animation, mesh hay âm thanh vào Studio.
+Same GLB as Idle C. The four toe contact points in `pipelines/hiyuki-iai/walk.mjs` are tied to the shoe topology. The review version follows the original root motion of 2.48675 m per 56 source frames. The eyes, upper body and breathing use a 336-frame phrase. The enter and exit tests start and end on the approved idle pose. Nothing is written to the Studio: no animation, mesh or sound.
 
 ```powershell
 $q = 'work/hiyuki-katana/walk-p2'
@@ -66,11 +66,11 @@ foreach ($job in 'check','movie','side','blend') {
 node pipelines/hiyuki-iai/walk-export.mjs
 ```
 
-Bài kiểm đo khoảng hở đế giày, các đoạn chân trụ đã chọn trong không gian thế giới, độ dời của đầu tóc và vải qua vòng lặp, và sai phân bậc hai lớn nhất ở 60 Hz. Script xuất thử tua ngược với 12 khung chuẩn và kiểm số khung đã mã hóa.
+The test measures shoe-sole clearance, the chosen standing-foot sections in world space, the displacement of the hair tips and cloth across the loop, and the largest second-order difference at 60 Hz. The export script tests scrubbing backward with 12 reference frames and checks the encoded frame count.
 
-## Cổ vũ D
+## Cheer D
 
-Clip nguồn bắt đầu và kết thúc giữa động tác. Bản một lần này giữ thế đứng cổ vũ rộng, thêm đoạn dẫn vào và cho hai tay hạ xuống. Chỉ thân trên dùng Đứng chờ C lúc vào và ra. Biểu cảm dùng bản C. Không có thoại.
+The source clip starts and ends mid-motion. This one-shot version keeps the wide cheering stance, adds a lead-in section and lets both arms come down. Only the upper body uses Idle C on entry and exit. The expressions use version C. There is no voice.
 
 ```powershell
 $q = 'work/hiyuki-katana/cheer-p2'
@@ -82,11 +82,11 @@ foreach ($job in 'review','movie','side') {
 node pipelines/hiyuki-iai/cheer-export.mjs
 ```
 
-Phim 60 Hz bắt đầu ở khung nguồn −24. Đoạn tốc độ ¼ là lần nâng tay thứ hai, khung nguồn 156–200,5 (đơn vị 30 Hz). Bản gốc và bản đề xuất dùng cùng ánh sáng, điều khiển camera và trường nhìn.
+The 60 Hz film starts at source frame −24. The ¼-speed section is the second arm raise, source frames 156–200.5 (in 30 Hz units). The original and the proposed version use the same lighting, camera controls and field of view.
 
-## Vẫy tay tạm biệt D
+## Goodbye wave D
 
-Vẫy tay khi ngồi dùng `wave_goodbye_01` và các biểu cảm C. Ghế và chỗ gác chân là đạo cụ duyệt. Kiếm trong vỏ dựa cạnh bậc để không vướng cẳng tay. Bài kiểm 60 Hz lấy mẫu tiếp xúc giày, đỉnh tay áo so với ghế và sàn, chuyển động phụ và các lần đảo chiều ngang của bàn tay vẫy.
+The seated wave uses `wave_goodbye_01` and the C expressions. The chair and footrest are review props. The sheathed sword leans beside the step so it does not catch the forearm. The 60 Hz test samples shoe contact, the sleeve tips against the chair and the floor, secondary motion and the sideways direction changes of the waving hand.
 
 ```powershell
 $q = 'work/hiyuki-katana/goodbye-p2'
@@ -98,11 +98,11 @@ foreach ($job in 'review','movie','side') {
 node pipelines/hiyuki-iai/goodbye-export.mjs
 ```
 
-Xuất mới cần VOICEVOX ở localhost cổng 50021; có sẵn `work/hiyuki-katana/goodbye-p2/sora.wav` thì dùng lại. Ghi công **VOICEVOX:九州そら** cho V06 (またね。), speaker 16. WAV bắt đầu ở khung nguồn 62, tính cả pre-roll. Cả hai bản cắt giữ khẩu hình. Bản nghiêng và bản tốc độ ¼ không tiếng. Đầu ra ở `work/hiyuki-katana/goodbye-p2/out`.
+A fresh export needs VOICEVOX on localhost port 50021; if `work/hiyuki-katana/goodbye-p2/sora.wav` already exists, it is reused. Credit **VOICEVOX:九州そら** for V06 (またね。), speaker 16. The WAV starts at source frame 62, including the pre-roll. Both cuts keep the mouth shapes. The side version and the ¼-speed version have no sound. Output is in `work/hiyuki-katana/goodbye-p2/out`.
 
-## Thoại và diễn xuất trong Studio
+## Voice and acting in the Studio
 
-Studio dùng thư viện clip đã nướng và sáu take ngoại tuyến trong `projects/studio-demo/content/characters/hiyuki-performance`. Chỉ lệnh tạo take còn thiếu hoặc metadata query cần VOICEVOX Engine cục bộ cổng 50021. Ghi công **VOICEVOX:九州そら**. Mảng kênh mặt lấy mẫu 60 Hz. Khi phát, đồng hồ mẫu của thoại điều khiển miệng, bộ trộn điều khiển ánh nhìn và thân. Cuộn tổng dùng cùng track animation và WAV dưới ánh sáng chân dung.
+The Studio uses the baked clip library and six offline takes in `projects/studio-demo/content/characters/hiyuki-performance`. Only the command that creates missing takes or query metadata needs the local VOICEVOX Engine on port 50021. Credit **VOICEVOX:九州そら**. The face channel arrays are sampled at 60 Hz. During playback, the voice's sample clock drives the mouth, and the mixer drives the gaze and the body. The overall reel uses the same animation track and WAV under portrait lighting.
 
 ```powershell
 $q = 'work/hiyuki-katana/performance'
@@ -117,11 +117,11 @@ node tests/hiyuki-performance.mjs
 node tests/hiyuki-kohaku.mjs
 ```
 
-Bài thứ nhất kiểm tua, quãng đi của gốc, điểm neo, thời điểm giọng, kênh thiếu, tắt tiếng và dừng trên bục. Bài thứ hai dùng Studio đầy đủ, kiểm thời điểm Iai và các mục mới trên dòng thời gian. Cả hai tự đóng server cục bộ và trình duyệt headless tắt tiếng.
+The first test checks scrubbing, root travel, anchor points, voice timing, missing channels, muting and stopping on the podium. The second test uses the full Studio and checks the Iai timing and the new items on the timeline. Both close their own local server and muted headless browser.
 
-### Nhóm Quyến rũ
+### The Quyến rũ group
 
-Sáu câu thêm tạo nhóm **Quyến rũ** trong Studio: mặt bản V2 (`pipelines/hiyuki-iai/allure-face.mjs`), thân bản V3 và các take あまあま đã chọn, đặt lên cuối vòng đứng chờ. Thiết kế ở [HIYUKI](../../docs/production/character/hiyuki.md). Bước nướng chỉ thay các mục `allure_*`; `pipelines/hiyuki-iai/performance-bake.mjs` giữ nguyên chúng.
+Six extra lines make up the **Quyến rũ** (allure) group in the Studio: the V2 face (`pipelines/hiyuki-iai/allure-face.mjs`), the V3 body and the chosen あまあま takes, placed on the end of the idle loop. The design is in [HIYUKI](../../docs/production/character/hiyuki.md). The bake step replaces only the `allure_*` items; `pipelines/hiyuki-iai/performance-bake.mjs` leaves them unchanged.
 
 ```powershell
 node pipelines/hiyuki-iai/allure-shots.mjs
@@ -135,4 +135,4 @@ node pipelines/hiyuki-iai/capture.mjs work/hiyuki-allure/body-v3/reel.json work/
 node pipelines/hiyuki-iai/allure-reel.mjs export
 ```
 
-Thân (`pipelines/hiyuki-iai/allure-body.mjs`) phủ lên cuối vòng đứng chờ và về yên trước khung cuối; bước nướng khẳng định điều đó. Bài kiểm báo trượt chân, phép thử giật ở đầu tóc, áo choàng và ruy băng, điểm gần nhất của tay phải tới đầu và ngực, và khoảng cách tới khung đầu của vòng đứng chờ.
+The body (`pipelines/hiyuki-iai/allure-body.mjs`) is laid over the end of the idle loop and comes to rest before the last frame; the bake step asserts this. The test reports foot slip, a jerk test on the hair tips, the cape and the ribbons, the closest point of the right hand to the head and chest, and the distance to the first frame of the idle loop.

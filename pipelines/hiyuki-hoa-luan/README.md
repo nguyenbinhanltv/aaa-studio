@@ -1,23 +1,23 @@
 # HIYUKI · Hỏa Luân R1
 
-Bản xem trước Three.js độc lập. Đoạn đầu của Hỏa Luân trong [Student 10](../../docs/research/hiyuki-references.md) chạy từ F1537 tới hết F1787 ở 60 fps. Khung 0 bên dưới tương ứng F1537. Cảnh có chớp sáng nhanh.
+A standalone Three.js preview. The opening part of Hỏa Luân in [Student 10](../../docs/research/hiyuki-references.md) runs from F1537 to the end of F1787 at 60 fps. Frame 0 below matches F1537. The scene has fast flashes.
 
-| Khung | Chuyển động và điểm bám | Hiệu ứng và âm thanh |
+| Frames | Motion and contact points | Effects and sound |
 |---|---|---|
-| 0–20 | Bật lùi, cuộn người một vòng, kiếm đi qua đầu | Hai vệt lửa tách nhau, tiếng rút gió và nhát cắt |
-| 21–31 | Chạm chân ở phía sau, hạ gối, đưa kiếm về sát hông | Tro và bụi ở điểm xuất phát, lửa tụ ở tay |
-| 32–67 | Xoay hai vòng về trước trên quãng đường 6,06 m | Vành lửa nghiêng bám hông, vệt kiếm theo khớp tay, gió quét từ trái sang phải |
-| 68–84 | Chân trái chống, kiếm chạm sát sàn ở F68, chân phải hạ ở F72 | Chớp từ mũi kiếm, đá vỡ F72, trụ lửa và chấn động lan ra F79 |
-| 85–164 | Nén thân, nhấc kiếm khỏi sàn, bước lùi | Mảnh đá rơi, đốm lửa bốc lên và tiếng than nổ lách tách |
-| 165–250 | Giữ thế thủ, thở nhẹ | Vết nứt nguội dần, dấu cháy còn trên sàn |
+| 0–20 | Spring backward, roll the body one turn, the sword passes overhead | Two separate flame trails, an air-draw sound and a cut |
+| 21–31 | Feet land behind, knees drop, the sword comes in close to the hip | Ash and dust at the starting point, flame gathers at the hands |
+| 32–67 | Two forward spins over a distance of 6.06 m | A tilted flame ring clings to the hips, the sword trail follows the hand joint, wind sweeps from left to right |
+| 68–84 | Left foot plants, the sword touches close to the floor at F68, right foot lands at F72 | Flash from the sword tip, rock breaks at F72, a fire pillar and a shockwave spreading out at F79 |
+| 85–164 | Compress the body, lift the sword off the floor, step back | Rock fragments fall, embers rise and coals crackle |
+| 165–250 | Hold guard, breathe lightly | The crack cools down, burn marks stay on the floor |
 
-GLB gồm rig HIYUKI (SHA-256 nguồn bắt đầu bằng 06C131C7D3E6), kiếm, vỏ và clip Hiyuki_Hoa_Luan có khóa cuối để nội suy. Chuyển động dựng tay. Phép lộn quanh hông thực hiện sau khi giải chân và hai tay. Mũi kiếm tại +Y 0,794 m trong hệ katana_gripR. Tâm vụ nổ lấy từ vị trí đó ở F68, chiếu xuống mặt sân. Vành lửa, tia và mảnh vỡ dựng lại theo khung trong thế giới 3D. Camera, shader mặt đất, bloom và nhòe hướng tâm nằm trong cảnh Three.js. Cảnh chỉ nạp GLB, không cần video nguồn để chạy.
+The GLB has the HIYUKI rig (source SHA-256 starting with 06C131C7D3E6), the sword, the scabbard and the Hiyuki_Hoa_Luan clip with an end key for interpolation. The motion is hand-authored. The flip around the hips is applied after the legs and both arms are solved. The sword tip is at +Y 0.794 m in the katana_gripR frame. The explosion center is taken from that position at F68 and projected onto the arena floor. The flame ring, bolts and debris are rebuilt frame by frame in the 3D world. Camera, ground shader, bloom and radial blur are in the Three.js scene. The scene loads only the GLB and needs no source video to run.
 
-Nguồn tham chiếu có track âm thanh im lặng. Hai bản dựng dùng âm tổng hợp của nghiên cứu và [Foley CC0](../../LICENSES/foley.md). A nhấn gió từ lượt đầu. B ghép đoạn mở với lượt lặp, tăng lực va và đá vỡ. Hai bản dùng chung mốc chạm, không thoại. Mỗi khung tương ứng 800 mẫu ở 48 kHz. B là bản mặc định của video. Chưa đưa vào Studio, chưa kiểm thử ngắt đòn hay chi phí chạy nhiều hiệu ứng cùng lúc trong game.
+The reference source has a silent audio track. The two builds use the research's synthesized sound and [Foley CC0](../../LICENSES/foley.md). A stresses wind from the first pass. B joins the opening with the repeat pass and boosts the impact and the rock break. Both share the same contact marks, with no voice. Each frame equals 800 samples at 48 kHz. B is the video's default. Not yet in the Studio; move cancelling and the cost of running many effects at once in the game are not yet tested.
 
-## Dựng lại ở thư mục gốc
+## Rebuilding in the root folder
 
-Cần Node và phụ thuộc dự án, Chrome, Python với NumPy và SciPy, FFmpeg, ffprobe, kho Foley và các tệp nghiên cứu Student10.wav, cues.json, reference.mp4 trong work/vfx-ref/hiyuki/student10.
+You need Node and the project dependencies, Chrome, Python with NumPy and SciPy, FFmpeg, ffprobe, the Foley bank and the research files Student10.wav, cues.json, reference.mp4 in work/vfx-ref/hiyuki/student10.
 
 ~~~powershell
 $s = 'pipelines/hiyuki-hoa-luan'
@@ -33,4 +33,4 @@ node $r clean 1280 movie "$s/score.mjs"
 python "$s/review.py"
 ~~~
 
-Kết quả ở work/vfx-ref/hiyuki/hoa-luan. film và film-A dùng cùng luồng hình. wide và compare giữ máy toàn, nguồn ở bên trái bản so sánh. clean giữ máy film và tắt hiệu ứng. half phát từng khung ở 30 fps, âm thanh cũng kéo dài gấp đôi.
+Results are in work/vfx-ref/hiyuki/hoa-luan. film and film-A use the same picture stream. wide and compare keep the wide camera, with the source on the left of the comparison. clean keeps the film camera and turns off the effects. half plays each frame at 30 fps, and the sound is also stretched to twice the length.

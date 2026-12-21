@@ -1,25 +1,25 @@
-# Hoạt ảnh
+# Animation
 
-Tài liệu này cho Qingxiao và boss Suhsin. Clip của HIYUKI ở [trang HIYUKI](character/hiyuki.md), của Tuyết Ly ở [assets.md](assets.md#tuyết-ly).
+This document covers Qingxiao and the boss Suhsin. HIYUKI's clips are on [the HIYUKI page](character/hiyuki.md), Tuyết Ly's in [assets.md](assets.md#tuyết-ly).
 
-## Trận đấu phát clip thế nào
+## How the fight plays clips
 
-- Qingxiao là đấu thủ duy nhất. `projects/studio-demo/content/practice/team.ts` gắn phím điều khiển với clip và chạy đồng hồ hành động của cô (gồm hitstop và lúc Studio tua). `projects/studio-demo/content/vfx/stringblade.ts` phát clip trên rig cũ chạy ẩn, rig này điều khiển thân Frostblade.
-- Sự kiện của Qingxiao (cửa trúng đòn, cửa hủy, `power`, khóa chân) nằm trong `qingxiao-frostblade-events.json`.
+- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` binds the control keys to clips and runs her action clock (including hitstop and Studio scrubbing). `projects/studio-demo/content/vfx/stringblade.ts` plays the clips on the old hidden rig, and that rig drives the Frostblade body.
+- Qingxiao's events (hit windows, cancel windows, `power`, foot locks) are in `qingxiao-frostblade-events.json`.
 
-Quy tắc đã rút ra:
+Rules learned so far:
 
-- Giữ các kênh xoay trên cùng một nửa mặt cầu quaternion. `tools/glb-quats.mjs` đếm các khóa lệch nửa, `tests/combat-assets.mjs` báo lỗi nếu có. Nén bằng `--level medium`: bộ lọc của mức mặc định làm hỏng điều này.
-- Khóa chân là một độ dời tăng dần rồi giảm dần. Bỏ khóa trong một khung trông như cú giật.
-- Co giãn clip bắt đầu, dừng và xoay theo thời gian chứ không theo quãng đường, nếu không chân sẽ trượt.
+- Keep rotation channels on the same quaternion hemisphere. `tools/glb-quats.mjs` counts keys on the wrong hemisphere, and `tests/combat-assets.mjs` fails if there are any. Compress with `--level medium`: the filter at the default level breaks this.
+- A foot lock is an offset that ramps up and then ramps down. Dropping the lock in one frame looks like a jerk.
+- Scale clip starts, stops and turns by time, not by distance, or the feet slide.
 
-Cách chỉnh từng lần sửa rig và từng clip, kèm số đo trước và sau, nằm trong phần đầu các script và trong git.
+How each rig fix and each clip was tuned, with before and after measurements, is in the headers of the scripts and in git.
 
-## Xuất
+## Export
 
-Xuất ra thư mục riêng, xem kết quả, rồi mới chép vào `public/`. `B` là `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
+Export to a separate folder, look at the result, and only then copy it into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 
-**Qingxiao** (`pipelines/blender/qingxiao.py`), sau đó ba lượt trên file chưa nén, đúng thứ tự:
+**Qingxiao** (`pipelines/blender/qingxiao.py`), then three passes on the uncompressed file, in this order:
 
 ```sh
 QX_OUT="$PWD/work/qx-out" "$B" -b --python pipelines/blender/qingxiao.py
@@ -30,16 +30,16 @@ npx -y @gltf-transform/cli meshopt work/qx-out/c.glb work/qx-out/d.glb --level m
 node tools/glb-tiny-images.mjs work/qx-out/d.glb work/qx-out/qingxiao.glb
 ```
 
-Dòng cuối thay sáu ảnh của rig bằng ảnh một pixel: rig này chạy ẩn, mọi lớp đều tắt (`projects/studio-demo/content/vfx/frostblade.ts`), không gì vẽ chúng. Thêm `--magenta` để pixel có màu hồng sẫm, dùng khi cần kiểm trên màn hình.
+The last line replaces the rig's six images with one-pixel images: this rig runs hidden, every layer is off (`projects/studio-demo/content/vfx/frostblade.ts`), and nothing draws them. Add `--magenta` to make the pixels dark pink, for when you need to check on screen.
 
-- Clip có tên trong `KEYED` (`pipelines/blender/qingxiao_keyed.py`) được đặt khóa tay qua bộ giải tư thế chung; `pipelines/blender/qingxiao_polish.py` đặt khóa cho `Walk`. Vẫn là motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
-- `QX_KEYED=0` chỉ xuất motion capture, `QX_KEYED=A,B` chỉ đặt khóa cho các clip đó, `QX_RAW=1` bỏ khóa chân, `QX_FLYSWORD=0` trả kiếm về tay cô.
-- Clip đổi nhịp mà có thể hủy muộn hơn thì đánh mạnh hơn theo `power` trong sự kiện, để sát thương mỗi giây không đổi.
-- Khi chỉ đổi dáng, giữ nguyên độ dài, thời điểm trúng, cửa hủy và `power`.
+- Clips named in `KEYED` (`pipelines/blender/qingxiao_keyed.py`) are hand-keyed through the shared pose solver; `pipelines/blender/qingxiao_polish.py` keys `Walk`. Still motion capture: `Jump`, `Fall_Loop`, `Land_Soft`, `Sword_Flight_Takeoff`, `Sword_Flight_Land`, `Sword_Glide_Start`, `Sword_Glide_Stop`, `Victory_Sheathe`, `Outro_Depart`.
+- `QX_KEYED=0` exports only motion capture, `QX_KEYED=A,B` keys only those clips, `QX_RAW=1` drops the foot locks, `QX_FLYSWORD=0` puts the sword back in her hand.
+- A retimed clip that can be cancelled later hits harder through `power` in its events, so damage per second stays the same.
+- When you only change the pose, keep the length, hit timing, cancel windows and `power` unchanged.
 
-**Suhsin**: `pipelines/blender/fox_boss.py -- duel` hoặc `-- colossal` (clip trong `pipelines/blender/fox_clips.py`) ghi vào `tools/blender/out/`; nén bằng meshopt.
+**Suhsin**: `pipelines/blender/fox_boss.py -- duel` or `-- colossal` (clips in `pipelines/blender/fox_clips.py`) writes to `tools/blender/out/`; compress with meshopt.
 
-## Đo chuyển động
+## Measuring motion
 
 ```sh
 "$B" -b --python tools/audit/rigaudit.py -- <file.glb> <out.json>
@@ -49,6 +49,6 @@ bash tools/audit/board.sh <file.glb> <out.jpg> "ClipA,ClipB" 8
 bash tools/audit/look.sh "Stringblade_1,Stringblade_2" side name
 ```
 
-- `rigaudit` cho từng clip: bàn chân thấp đứng yên bao lâu, chân trên sàn trượt nhanh bao nhiêu, góc xoay lớn nhất của một khớp trong một khung, gối và khuỷu bị khóa, và đường nối của vòng lặp.
-- `board.sh` vẽ một dải khung cho mỗi clip. `look.sh` chỉ nướng các clip Qingxiao được nêu tên, mất vài giây.
-- Xem từng khung clip của Qingxiao trong Studio: workspace **Hoạt ảnh** → Qingxiao, tab **Soi clip** ở bảng Thuộc tính.
+- `rigaudit` reports for each clip: how long the lower foot stays still, how fast a foot on the floor slides, the largest rotation of one joint in one frame, locked knees and elbows, and the seam of the loop.
+- `board.sh` draws a strip of frames for each clip. `look.sh` bakes only the named Qingxiao clips and takes a few seconds.
+- To step through Qingxiao's clips frame by frame in the Studio: workspace **Hoạt ảnh** (animation) → Qingxiao, the **Soi clip** (inspect clip) tab in the **Thuộc tính** (properties) panel.

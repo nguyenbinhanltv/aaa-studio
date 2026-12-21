@@ -1,47 +1,47 @@
-# Rà soát khởi động và workspace
+# Startup and workspace audit
 
-Danh sách lỗi mà bài quét `tests/studio-sweep.mjs` tìm ra trên Studio, và kết quả hiện tại của từng lỗi. Số thứ tự cố định: mã và bài kiểm trích dẫn theo số hàng. Trạng thái chung ở [trang tổng quan](../overview/current-state.md), cách chạy bài quét ở [quy trình kiểm thử](../development/testing.md).
+The list of faults that the sweep `tests/studio-sweep.mjs` found in the Studio, and the current result for each one. The numbering is fixed: code and tests cite faults by row number. Overall status is on the [overview page](../overview/current-state.md); how to run the sweep is in the [testing process](../development/testing.md).
 
-## Bài quét
+## The sweep
 
 ```
 LOCK_NAME=<tên> bash tools/test/queued.sh timeout 2400 node tests/studio-sweep.mjs work/<name> strict boot ui items commands dev
 LOCK_NAME=<tên> bash tools/test/queued.sh timeout 900 node tests/studio-sweep.mjs work/<name> record shots --shots work/<name>/shots
 ```
 
-Cổng chạy bài quét ở chế độ chặn (`strict`): đỏ khi có lỗi trang, lỗi console, HTTP ≥ 400, lệnh ném lỗi hoặc còn chạy sau 25 s, hộp thoại, tải file, lớp nổi bị che, canvas của một bảng vẽ ra ngoài bảng, hay HUD hoặc chữ game cũ hiện ngoài Phòng tập. Bước quá 15 s chỉ được ghi. Lượt quét gần nhất trong cổng: 0 lỗi, một bước chậm được ghi (`fx.again` 15,0 s, phát lại Thiên Sương Vạn Kiếm đang lặp ở tốc độ ¼).
+The gate runs the sweep in blocking mode (`strict`): red on a page error, a console error, HTTP ≥ 400, a command that throws or is still running after 25 s, a dialog, a file download, a covered overlay, a panel canvas drawing outside its panel, or the HUD or old game text showing outside **Phòng tập** (practice room). Steps over 15 s are only logged. The latest sweep in the gate: 0 faults, one slow step logged (`fx.again` 15.0 s, replaying Thiên Sương Vạn Kiếm looping at ¼ speed).
 
-Bài quét không chạy những lệnh vào điều khiển trực tiếp của Phòng tập (`practice.enter`), mở hộp chọn file, tải file, ghi clipboard hoặc chạy script của skill VFX (`dossier.*`, đã kiểm trong `tests/studio-vfx.mjs`).
+The sweep does not run commands that enter Phòng tập's direct control (`practice.enter`), open a file picker, download files, write the clipboard or run VFX skill scripts (`dossier.*`, already checked in `tests/studio-vfx.mjs`).
 
-## Danh sách lỗi
+## Fault list
 
-| # | Lỗi khi phát hiện | Kết quả hiện tại |
+| # | Fault when found | Current result |
 |---|---|---|
-| 1 | Màn tải là của game ("V E S P E R / Synchronizing…"), Studio không có màn tải riêng. | **Đóng.** Khung Studio tĩnh trong `index.html` hiện ở 0,5 s, màn tải theo bước ở `apps/studio/boot-screen.ts`; `tests/studio-boot.mjs` trong cổng. |
-| 2 | Chưa có khung Studio trước khi sẵn sàng: `#studio` không hiện ở 0,5 s, 1,5 s, 3 s. | **Đóng.** `#studio` hiện từ 0,5 s. |
-| 3 | Trang game cũ (`#panel`, HUD "Lv. 80", "Lv. 90") hiện sau màn tải trong lúc tải. | **Đóng.** HUD và bảng trận đấu dựng bằng mã, chỉ có ở `?qa` và Phòng tập. |
-| 4 | Tải lâu và tải cả trận đấu cũ: `/` sẵn sàng ở 15–18 s. | **Một phần.** `/` là trang dự án, "Mở dự án" hiện ở 0,1–0,2 s, không GLB, không game. `?project=studio-demo` sẵn sàng ở 3,5–11,0 s (trung vị 3,7 s) nhưng vẫn tải chunk trận đấu và Suhsin (`boss_fox.glb`, `boss_fox_colossal.glb`), 46,3 MB, theo `startSet` của `projects/studio-demo/content/items.ts`. `&item=qing` 2,9–3,6 s, 44,1 MB, không trận đấu; `&item=hiyuki` 4,7–7,3 s, 73 MB. **Còn:** cho Studio Demo không chỉ định mục mở như `&item=qing`; đổi kỳ vọng của nhiều bài trong cổng. |
-| 5 | Tiêu đề tab là của game trong lúc tải. | **Đóng.** "Vesper Studio" lúc tải, "Vesper Studio · <mục>" khi sẵn sàng. |
-| 6 | HUD trận đấu hiện trong Studio trên Đấu trường cũ. | **Đóng.** HUD chỉ hiện trong Phòng tập khi bật "HUD trận đấu". |
-| 7 | Nút "Nền tối" của tab Số đo mở Đấu trường cũ thay vì nền tối. | **Đóng.** `measure.dark` đổi sân chung sang Tối. |
-| 8 | Lớp nổi Cảnh mang nút trận đấu (chọn boss, Cho boss đánh, Đặt lại trận đấu) ở mọi workspace. | **Đóng.** Các nút này ở ô duyệt của Phòng tập (`tests/practice.mjs`). |
-| 9 | Mọi workspace hiện cùng một cây mục. | **Đóng.** Mỗi workspace có hợp đồng ô duyệt riêng (`apps/studio/workspaces.ts`). |
-| 10 | Thanh bên thiếu Xưởng Charakuru và Thư viện SFX. | **Đóng.** Bảy workspace; Xưởng Charakuru có chỗ cả trên bản build (báo cần `npm run dev`). |
-| 11 | Thư viện VFX: khung xem là nhân vật trên sân chính; thẻ tham khảo vẽ trên nền tối riêng. | **Đóng.** Phòng thử chỉ ở Thư viện VFX. 98 ảnh thẻ chụp lại trên sân chung (Tối) bằng `tools/studio/vfx-thumbs.mjs`, sha256 của 98 hiệu ứng không đổi (`tests/vfx-library.mjs`). Phòng tham khảo có sàn không ghi depth (`solid: false`) nên phần dưới mặt đất của fire-explosion, energy-burst, shockwave hiện lại (`tests/vfx-vendor-all.mjs` 98/98). |
-| 12 | Tên thẻ Thư viện VFX bị cắt chân ở 1920x1080. | **Đóng.** Một hàng thẻ vừa dock. |
-| 13 | Kỹ năng VFX trùng nút với Thư viện VFX. | **Đóng.** Hai workspace chỉ chung Ghi chú và Hiệu năng (`tests/lib/studio-ui-workspaces.mjs`). |
-| 14 | Tab Shader mở trên vật liệu không thuộc mục đang xem. | **Đóng.** Tab Shader mở trên vật liệu đang hiện của mục. |
-| 15 | Sổ nhân vật: cột nhãn quá hẹp, nhãn bẻ từng chữ. | **Đóng.** Không nhãn nào bẻ dòng ở 1366x768 và 1920x1080 (`tests/studio-character.mjs`). |
-| 16 | Nhân vật chưa có tab Vật liệu và LOD. | **Đóng.** Có cả hai; `__studio.ui.list()` liệt kê mọi tab trong hợp đồng workspace nên bài quét mở chúng. |
-| 17 | Chưa có Thư viện SFX. | **Đóng.** Thư viện SFX: 146 âm, nghe dưới `#mute`, đo ngoại tuyến (`tests/studio-sfx.mjs`). |
-| 18 | Mỗi nơi một phông: cảnh chính, thẻ thư viện, phòng VFX, xưởng VRM. | **Đóng.** Sân chung cho mọi mục, xưởng VRM, phòng tham khảo và mọi phòng VFX (`apps/studio/vfx/labhost.ts` dựng sân bằng `look`). `tests/studio-stagekit.mjs` phần 7 (`__studio.vfx.roomStage()`): 12 phòng ở Tối và Sáng lệch góc khung 0–2 mức so với cảnh chính, trừ Tứ Linh. Ngoài sân theo thiết kế: cảnh duel của Nhật thực và ba phòng phim. |
-| 19 | Phòng tập: ô duyệt là cây mục đầy đủ, chưa có chọn đối thủ, phông thử, công tắc HUD. | **Đóng.** Ô duyệt là bảng điều khiển: đấu sĩ, đối thủ, phông thử, nút trận đấu, "HUD trận đấu". |
-| 20 | Xưởng Charakuru đè lên khung xem nhưng không làm chủ khung Studio, giao diện và sân riêng. | **Đóng.** Xưởng là workspace, mở dưới thanh trên, sân qua `look`; lớp Cảnh và Âm thanh mở đè lên xưởng. |
-| 21 | Cây mục trên máy dev có thêm nhóm "Skill của tôi" và "Công cụ". | **Đóng.** Nhóm "Công cụ" đã bỏ. "Skill của tôi" chỉ có trên máy dev theo thiết kế, trong cây của Kỹ năng VFX. |
+| 1 | The loading screen is the game's ("V E S P E R / Synchronizing…"); the Studio has no loading screen of its own. | **Closed.** A static Studio frame in `index.html` shows at 0.5 s, a step-by-step loading screen in `apps/studio/boot-screen.ts`; `tests/studio-boot.mjs` is in the gate. |
+| 2 | No Studio frame before ready: `#studio` not shown at 0.5 s, 1.5 s, 3 s. | **Closed.** `#studio` shows from 0.5 s. |
+| 3 | The old game page (`#panel`, HUD "Lv. 80", "Lv. 90") shows after the loading screen while loading. | **Closed.** The HUD and fight panels are built in code, only present in `?qa` and Phòng tập. |
+| 4 | Slow load that also loads the old fight: `/` ready at 15–18 s. | **Partial.** `/` is the project page, "Mở dự án" (Open project) shows at 0.1–0.2 s, no GLB, no game. `?project=studio-demo` is ready at 3.5–11.0 s (median 3.7 s) but still loads the fight chunk and Suhsin (`boss_fox.glb`, `boss_fox_colossal.glb`), 46.3 MB, through `startSet` in `projects/studio-demo/content/items.ts`. `&item=qing` 2.9–3.6 s, 44.1 MB, no fight; `&item=hiyuki` 4.7–7.3 s, 73 MB. **Left:** make Studio Demo without a named item open like `&item=qing`; change the expectations of several tests in the gate. |
+| 5 | The tab title is the game's while loading. | **Closed.** "Vesper Studio" while loading, "Vesper Studio · <mục>" (item) when ready. |
+| 6 | The fight HUD shows in the Studio on the old Đấu trường (Arena). | **Closed.** The HUD shows only in Phòng tập when "HUD trận đấu" (fight HUD) is on. |
+| 7 | The "Nền tối" (dark background) button of the **Số đo** (measurements) tab opens the old Đấu trường instead of the dark background. | **Closed.** `measure.dark` switches the shared stage to Tối (dark). |
+| 8 | The **Cảnh** (scene) overlay carries fight buttons (choose boss, Cho boss đánh (let the boss attack), Đặt lại trận đấu (reset fight)) in every workspace. | **Closed.** These buttons are in Phòng tập's browser pane (`tests/practice.mjs`). |
+| 9 | Every workspace shows the same item tree. | **Closed.** Each workspace has its own browser-pane contract (`apps/studio/workspaces.ts`). |
+| 10 | The sidebar lacks Xưởng Charakuru and Thư viện SFX. | **Closed.** Seven workspaces; Xưởng Charakuru has a place even on the build (it says `npm run dev` is needed). |
+| 11 | Thư viện VFX (VFX library): the viewer is the character on the main stage; reference cards are drawn on their own dark background. | **Closed.** The test room is only in Thư viện VFX. The 98 card images were recaptured on the shared stage (Tối) with `tools/studio/vfx-thumbs.mjs`; the sha256 of the 98 effects is unchanged (`tests/vfx-library.mjs`). The reference room has a floor that does not write depth (`solid: false`), so the below-ground part of fire-explosion, energy-burst and shockwave shows again (`tests/vfx-vendor-all.mjs` 98/98). |
+| 12 | Thư viện VFX card names are cut off at the bottom at 1920x1080. | **Closed.** One row of cards fits the dock. |
+| 13 | Kỹ năng VFX (VFX skills) duplicates buttons with Thư viện VFX. | **Closed.** The two workspaces share only Ghi chú (notes) and Hiệu năng (performance) (`tests/lib/studio-ui-workspaces.mjs`). |
+| 14 | The Shader tab opens on a material that does not belong to the item being viewed. | **Closed.** The Shader tab opens on the item's currently shown material. |
+| 15 | Sổ nhân vật (character register): the label column is too narrow, labels break word by word. | **Closed.** No label wraps at 1366x768 and 1920x1080 (`tests/studio-character.mjs`). |
+| 16 | Nhân vật (Characters) has no Vật liệu (materials) and LOD tabs. | **Closed.** It has both; `__studio.ui.list()` lists every tab in the workspace contract, so the sweep opens them. |
+| 17 | There is no Thư viện SFX yet. | **Closed.** Thư viện SFX: 146 sounds, listened to under `#mute`, measured offline (`tests/studio-sfx.mjs`). |
+| 18 | Each place has its own backdrop: main scene, library cards, VFX room, VRM workshop. | **Closed.** One shared stage for every item, the VRM workshop, the reference room and every VFX room (`apps/studio/vfx/labhost.ts` builds the stage with `look`). `tests/studio-stagekit.mjs` part 7 (`__studio.vfx.roomStage()`): 12 rooms in Tối and Sáng (light) differ by 0–2 levels in frame corners from the main scene, except Tứ Linh. Off the stage by design: the Nhật thực duel scene and the three film rooms. |
+| 19 | Phòng tập: the browser pane is the full item tree; no opponent choice, test backdrop or HUD switch yet. | **Closed.** The browser pane is a control panel: fighter, opponent, test backdrop, fight buttons, "HUD trận đấu". |
+| 20 | Xưởng Charakuru covers the viewer but does not own the Studio frame, interface and its own stage. | **Closed.** The workshop is a workspace, opens under the top bar, stage through `look`; the Cảnh and Âm thanh (audio) overlays open over the workshop. |
+| 21 | The item tree on the dev machine has the extra groups "Skill của tôi" (my skills) and "Công cụ" (tools). | **Closed.** The "Công cụ" group was removed. "Skill của tôi" exists only on the dev machine by design, in the tree of Kỹ năng VFX. |
 
-## Chưa quét được
+## Not yet swept
 
-- 52 lệnh không bao giờ mở: cần tham số mà bảng lệnh không đưa lựa chọn (`item.choose`, `skill.layer`, `rig.mode`, `ref.mode`, `vfx.pick`, `notes.accept`…) hoặc chỉ bật khi có thứ đang mở (`time.mark*`, `anim.markers.*`, `practice.leave`, `task.cancel`…). Danh sách đầy đủ ở dòng "not run" của log và `commands.disabled` trong báo cáo JSON.
-- Thao tác trong tab ngoài bảng lệnh: kéo thả, thanh trượt, nút mang tham số.
-- Phòng tập ở chế độ điều khiển trực tiếp, hộp chọn file, tải file, clipboard.
-- Bên trong Xưởng Charakuru: bài quét chỉ mở xưởng và trả lời hộp chọn agent lần đầu; các bước của xưởng thuộc `tests/studio-charakuru.mjs`.
+- 52 commands never open: they need a parameter that the command palette does not offer a choice for (`item.choose`, `skill.layer`, `rig.mode`, `ref.mode`, `vfx.pick`, `notes.accept`…) or they are only enabled while something is open (`time.mark*`, `anim.markers.*`, `practice.leave`, `task.cancel`…). The full list is in the "not run" lines of the log and `commands.disabled` in the JSON report.
+- Actions inside tabs outside the command palette: drag and drop, sliders, buttons with parameters.
+- Phòng tập in direct-control mode, file pickers, file downloads, the clipboard.
+- Inside Xưởng Charakuru: the sweep only opens the workshop and answers the first-time agent picker; the workshop's steps belong to `tests/studio-charakuru.mjs`.
