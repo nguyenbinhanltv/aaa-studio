@@ -1,4 +1,4 @@
-# Hiyuki · Hồng Tinh và Ngọc Liệt
+# Hiyuki · Năm bộ kiếm Twin
 
 Mỗi gói chứa một chiêu. Giải nén và mở **Hiyuki.html** bằng Chrome có WebGL 2. Trang chạy cục bộ, mặc định tắt tiếng. Bấm **Bật tiếng** để nghe, **Space** để phát hoặc dừng, **←** và **→** để đi từng khung. Chọn đoạn con, một trong năm góc máy và tốc độ 1×, 0,5× hoặc 0,25×. Bỏ chọn **VFX** để xem tay và mũi kiếm. Bỏ chọn **Kohaku** để chỉ nghe hiệu ứng.
 
@@ -9,7 +9,7 @@ Mỗi gói chứa một chiêu. Giải nén và mở **Hiyuki.html** bằng Chro
 
 Ngọc Liệt sử dụng lượt chính. Các lượt lặp và quay chậm dùng để tham khảo. Khung 0 của clip tương ứng với khung đầu của dải nguồn. Hai phim gốc không có tiếng. Giọng Nhật được tạo trên máy qua MCP và AivisSpeech, コハク 1.1.0, ノーマル 1878365376. Chuyển động miệng theo biên độ thoại.
 
-## Tệp sử dụng
+## Hồng Tinh và Ngọc Liệt: tệp trong gói
 
 - **cinema.mp4** là bản có chuyển động máy quay và đầy đủ âm thanh. **profile.mp4** dùng góc đối chiếu. **side.mp4** cho thấy động tác từ bên cạnh khi tắt VFX. **SFX.mp4** dùng góc điện ảnh và bỏ giọng nói.
 - **Hiyuki.glb** có clip liền ở vị trí đầu, các đoạn con, nhân vật, katana, vỏ kiếm và chuyển động mặt. Dùng trình đọc hỗ trợ EXT_texture_webp. Shader, sân, máy quay và âm thanh nằm ở trình xem và mã nguồn riêng. Chỉ chạy một clip trên cùng bộ xương tại mỗi thời điểm.
@@ -26,7 +26,7 @@ checks.txt ghi kiểm tra GLB, độ trượt chân, khoảng cách với đầu
 
 ## Trong Studio
 
-Vào **Hoạt ảnh**, chọn **HIYUKI**, mở nhóm **Kiếm**. Hai clip liền nằm ngay dưới Iai. Cuộn tiếp để xem U01–U12 và J01–J11. Tua hoặc bấm mốc trên thanh thời gian để xem một tư thế. Hai clip dùng 60 hình/giây. Có thể xoay, thu phóng, giảm tốc và lặp. Bật tiếng ở thanh trên để nghe cả hiệu ứng và lời thoại qua kênh SFX.
+Vào **Hoạt ảnh**, chọn **HIYUKI**. Clip liền của mỗi bộ nằm trong nhóm **Tuyết Mai · Kiếm**, các đoạn con (U01–U12, J01–J11, D01–D12, N01–N10, L01–L13) trong nhóm **Tuyết Mai · <tên bộ>**. Xem thêm [trang HIYUKI](../../docs/production/character/hiyuki.md). Tua hoặc bấm mốc trên thanh thời gian để xem một tư thế. Hai clip dùng 60 hình/giây. Có thể xoay, thu phóng, giảm tốc và lặp. Bật tiếng ở thanh trên để nghe cả hiệu ứng và lời thoại qua kênh SFX.
 
 Studio dùng trực tiếp rig HIYUKI hiện có. Mỗi bộ dùng một tệp chuyển động nén, một bản phối MP3 và cùng mã VFX với trình xem. Bản Studio từ commit `7e8d26c` dùng VOICEVOX Kyushu Sora và khẩu hình đã căn lại. Các gói độc lập ở phần trên giữ giọng Kohaku. Ở góc toàn thân, máy quay được nâng lên để thấy các vệt sáng trên sàn tối. Đổi sang clip khác sẽ khôi phục sân cũ. Studio cần tệp nhân vật cục bộ như trước.
 
@@ -55,3 +55,42 @@ node "$s/playback.mjs" $kit > "$d/playback.log"
 ```
 
 Sau khi dựng đủ hai bộ, chạy `& $py -X utf8 "$s/bundle.py"` để kiểm tra video, âm thanh và đóng hai gói ZIP trong work/hiyuki-twin.
+
+## Tử Đoạn, Hồng Nguyệt và Tinh Liên
+
+Ba gói violet, moon và star dùng cùng trình xem. Mở **Hiyuki.html** từ thư mục gốc của gói. **cinema.mp4** có góc máy điện ảnh, **profile.mp4** dùng góc đối chiếu. Bản ngoại tuyến của Hồng Nguyệt dùng V01. Gói có chớp sáng nhanh, nhất là Tử Đoạn F198–207 và Tinh Liên F153–169.
+
+| Gói | Clip | Đoạn con | Khung gốc của lượt chính | Khung 60 fps |
+| --- | --- | --- | --- | ---: |
+| Tử Đoạn · violet | Hiyuki_Violet | D01–D12 | MMSEi_SnSlQ · 0–359 | 360 |
+| Hồng Nguyệt · moon | Hiyuki_Moon | N01–N10 | nYz4OSqgwFs · 0–124 (30 fps) | 250 |
+| Tinh Liên · star | Hiyuki_Star | L01–L13 | aMqSlPjJdoM · 0–339 | 340 |
+
+- **Hiyuki.glb** chứa nhân vật, kiếm, vỏ kiếm, clip liền, từng đoạn con và biểu cảm. Hiệu ứng Three.js và âm thanh nằm ngoài GLB.
+- **audio/** có ba câu thoại, giọng riêng, hiệu ứng riêng, bản phối stereo 48 kHz và lịch phát `audio/cues.json`. Giọng **VOICEVOX:九州そら** · ノーマル · 16, kết xuất sẵn trên máy. Giữ ghi công khi dùng.
+- **checks.txt** kiểm GLB, điểm cầm kiếm, chân trụ và đường mũi kiếm từng đoạn. **frames.csv** ghép từng khung nguồn với khung dựng; **peaks.csv** đo độ lệch thời điểm vùng sáng lớn nhất trong từng cửa sổ (cột `delta60` tính bằng khung 60 fps). Phân tích nguồn: [video tham chiếu](../../docs/research/hiyuki-references.md).
+
+Dựng lại từ gốc repo với Node, Chrome, FFmpeg có NVENC và môi trường Python có MediaPipe, NumPy, SciPy, OpenCV. Đặt ba MP4 nguồn trong Downloads, trỏ biến POSE_TASK đến mô hình Heavy và chạy VOICEVOX cục bộ ở cổng 50021. Có sẵn dữ liệu phân tích và Foley trong `work/hiyuki-slash-study` thì bỏ hai lệnh đầu.
+
+```powershell
+$s = "pipelines/hiyuki-twin"
+python "$s/slash_pose.py"
+python "$s/slash_foley.py"
+foreach ($k in "violet","moon","star") {
+  $dir = "work/hiyuki-twin/$k"
+  python "$s/score.py" $k
+  node "$s/bake.mjs" $k
+  node "$s/verify.mjs" $k > "$dir/checks.txt"
+  node "$s/playback.mjs" $k > "$dir/playback.log"
+  node "$s/studio.mjs" $k
+  node "$s/render.mjs" $k movie profile 1920
+  python "$s/compare.py" $k --video
+  node "$s/render.mjs" $k review profile 1440 > "$dir/review.log"
+  node "$s/render.mjs" $k movie cinema 1920
+  node "$s/render.mjs" $k ui cinema 1440 > "$dir/ui.log"
+}
+node tests/hiyuki-twin.mjs
+python "$s/release.py"
+```
+
+`release.py` đóng mỗi bộ thành `Hiyuki-<tên>.zip` trong work/hiyuki-twin, với README này làm README của gói. Để tạo video đối chiếu bản trước và bản mới, chạy `python pipelines/hiyuki-twin/revision.py` sau khi xuất cả ba bộ; lệnh đọc các bản trước ở `work/hiyuki-twin/refine/<bộ>`.

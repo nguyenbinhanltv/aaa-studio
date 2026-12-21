@@ -1,6 +1,6 @@
 # HIYUKI · Ảnh Liệt R1
 
-Cảnh Three.js độc lập, dùng rig HIYUKI (SHA-256 bắt đầu bằng 06C131C7D3E6). Bản tham chiếu là [Student 10](../../docs/production/character/hiyuki/student10-study.md), đoạn F0–450, 60 Hz. Hai góc quay dùng cùng một chuyển động. Bản film theo gần HIYUKI, bản wide bám góc toàn của nguồn. Có nhiều chớp nhanh.
+Cảnh Three.js độc lập, dùng rig HIYUKI (SHA-256 bắt đầu bằng 06C131C7D3E6). Bản tham chiếu là [Student 10](../../docs/research/hiyuki-references.md), đoạn F0–450, 60 Hz. Hai góc quay dùng cùng một chuyển động. Bản film theo gần HIYUKI, bản wide bám góc toàn của nguồn. Có nhiều chớp nhanh.
 
 ## Nhịp hành động
 

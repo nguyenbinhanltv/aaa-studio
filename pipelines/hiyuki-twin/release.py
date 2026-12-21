@@ -64,7 +64,7 @@ def check(name, title, length, chapters, count, effect):
             assert (track.getframerate(),track.getnchannels(),track.getnframes()) == (48000,2,length*800)
     dest = root/f'Hiyuki-{title}.zip'
     with zipfile.ZipFile(dest,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
-        z.write('docs/production/character/hiyuki/three-slashes.md', 'README.md')
+        z.write('pipelines/hiyuki-twin/README.md', 'README.md')
         revision = folder/'revision.csv'
         if revision.exists() and revision.stat().st_mtime >= (folder/'frames.csv').stat().st_mtime:
             z.write(revision,revision.name)

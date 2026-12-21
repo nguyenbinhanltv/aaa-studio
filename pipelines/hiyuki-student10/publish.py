@@ -54,7 +54,7 @@ html = (here/'viewer.html').read_text('utf8')
 payload = dict(chapters=clips,data=data,points=points,thumbs=thumbs)
 (out/'Student10.html').write_text(html.replace('/*DATA*/{}', json.dumps(payload,separators=(',',':'))),'utf8')
 shutil.copyfile(here/'chapters.json',out/'chapters.json')
-shutil.copyfile('docs/production/character/hiyuki/student10-study.md',out/'study.md')
+shutil.copyfile('docs/research/hiyuki-references.md',out/'study.md')
 files = ['Student10.html','Student10-SFX.mp4','reference.mp4','Student10.wav','cues.json',
          'frames.csv','chapters.json','study.md','keyframes.jpg']
 with zipfile.ZipFile(out/'Student10.zip','w',zipfile.ZIP_DEFLATED,compresslevel=1) as z:
