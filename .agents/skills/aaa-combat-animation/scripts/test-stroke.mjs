@@ -62,9 +62,11 @@ assert.ok(clean.decay.length === 6 && clean.decay.every((x, i) => x < 1 && (i ==
 const past = (u) => (u < 0.6 ? (u / 0.6) * 1.1 : 1.1 - 0.1 * eases['slow both ends']((u - 0.6) / 0.4))
 const over = settle({ fps, rows: path(past, { swing: 30, tail: 20 }), from: 8, to: 42 })
 assert.ok(Math.abs(over.past - 0.1) < 0.02 && over.turns === 1, `past ${over.past}, turns ${over.turns}`)
+assert.equal(clean.then, 'end')
+assert.ok(clean.stop.frames >= 19 && clean.stop.dead >= clean.stop.frames - 3 && clean.stop.drift < 0.03 && clean.stop.over < 0.03, `a clean stop is a hold to the end: ${JSON.stringify(clean.stop)}`)
 assert.ok(over.restMs > clean.restMs)
 const back = settle({ fps, rows: path((u) => Math.sin(Math.PI * u), { swing: 30, tail: 2 }), from: 8, to: 24 })
-assert.ok(back.reverses, 'swings straight back')
+assert.ok(back.reverses && back.then === 'back' && back.stop.frames <= 2, 'swings straight back')
 assert.equal(settle({ fps, rows: path(eases.even, { tail: 3 }), from: 8, to: 32 }).rest, null)
 
 // The path: a quarter circle bends one way; an S bends both ways; a blade that pivots on a still

@@ -84,6 +84,12 @@ const local = (r) => sub(r.tip, r.root)
 //   dip        lowest speed in the `hold` frames after the swing, as a share of the peak. A value
 //              close to `still` means the end of the swing depends on that threshold
 //   reverses   true when the tip heads back against the swing in those frames
+//   stop       the frames right after the swing in which the tip stays under `still`: how many,
+//              how many of them under a fifth of `still` (dead) and above it (moving), the path
+//              the tip travels in them (drift, metres) and how far it runs past where the stop
+//              ends (over, metres)
+//   then       what ends the stop: 'back' (the tip returns against the swing), 'on' (it carries
+//              on the same way) or 'end' (the rows end)
 //   restMs     time from the peak to `rest`
 //   past       distance from the furthest point of the swing back to the resting place, along the
 //              swing direction, in metres. Small: an overshoot. Large: the move returns to a stance
@@ -106,7 +112,17 @@ export function settle({ fps, rows, from, to, still = 0.1, hold = 6 }) {
   }
   const after = []
   for (let f = d.end + 1; f <= Math.min(d.end + hold, s.at(-1).frame); f++) after.push(f)
+  const stop = { frames: 0, dead: 0, moving: 0, drift: 0, over: 0 }
+  let then = 'end'
+  for (let f = d.end + 1; f <= s.at(-1).frame; f++) {
+    if (speed(f) >= level) { then = dot(along(f), dir) < 0 ? 'back' : 'on'; break }
+    stop.frames++
+    if (speed(f) < level / 5) stop.dead++; else stop.moving++
+    stop.drift += speed(f) / fps
+  }
+  for (let f = d.end; f <= d.end + stop.frames; f++) stop.over = Math.max(stop.over, dot(sub(local(at(f)), local(at(d.end + stop.frames))), dir))
   const out = {
+    stop, then,
     peak: d.peak, end: d.end, rest, restMs: rest === null ? null : ((rest - d.peak) * 1000) / fps,
     past: null, turns: null,
     decay: Array.from({ length: hold }, (_, k) => (speed(d.peak + k + 1) ?? null) === null ? null : speed(d.peak + k + 1) / d.speed),
