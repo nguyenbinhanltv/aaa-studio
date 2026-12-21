@@ -22,6 +22,10 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Nhờ agent | `Gửi agent`, `Ask agent` | Nút tạo lời nhờ ở tab Bước; "Chép lời nhờ" là nút chép và tạo lời nhờ trong hộp thoại. |
 | Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. |
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). |
+| Xương chuẩn, Xương đung đưa | `Humanoid bone`, `Spring bone`, `Xương lò xo` | Bước Rig của Xưởng nhân vật (vòng A6): xương humanoid của VRM và xương tóc, váy... có lò xo. |
+| Khẩu hình | `Viseme`, `Nguyên âm` | A I U E O của bước Biểu cảm. |
+| Độ xoay mắt | `Gaze range`, `Tầm nhìn` | Mắt xoay xa bao nhiêu (50–250 %), lưu cùng nhân vật và ghi vào lookAt của VRM xuất. |
+| Chuyển động | `Motion`, `Hoạt cảnh` | Bước Chạy thử: Đi bộ, Đứng chờ, Đứng yên và VRMA người dùng thêm. |
 | Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |

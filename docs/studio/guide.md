@@ -107,6 +107,13 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Shift+F | Hoàn tất nhân vật | Xưởng nhân vật |
 | Shift+E | Xuất VRM | Xưởng nhân vật |
 | Shift+K | Xuất tệp .charakit | Xưởng nhân vật |
+| Shift+B | Hiện hoặc ẩn xương chuẩn | Xưởng nhân vật |
+| Shift+O | Về tư thế đầu | Xưởng nhân vật |
+| Shift+S | Lắc thử phần đung đưa | Xưởng nhân vật |
+| Shift+V | Đọc lần lượt khẩu hình | Xưởng nhân vật |
+| Shift+L | Tự chớp mắt: bật hoặc tắt | Xưởng nhân vật |
+| Shift+P | Chạy hoặc tạm dừng chuyển động | Xưởng nhân vật |
+| Shift+M | Thêm chuyển động VRMA | Xưởng nhân vật |
 <!-- keys:end -->
 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
@@ -290,7 +297,7 @@ Qingxiao fights one opponent, controlled as in the game.
 
 ## Xưởng nhân vật
 
-The workshop where an agent builds a VRM avatar from one picture, step by step (round A3 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`, in Vietnamese only. The workspace keeps the id `charakuru` so old links still work. The tools of steps 1 to 7 come in rounds A4 to A6; until then each step shows a grey placeholder on the stage and a frame that says what the step does.
+The workshop where an agent builds a VRM avatar from one picture, step by step (round A3 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`, in Vietnamese only. The workspace keeps the id `charakuru` so old links still work. Steps 5 to 7 and **Đã xong** show the character's VRM on the stage with their tools (round A6); the tools of steps 1 to 4 come in rounds A4 and A5, and until then those steps show a grey placeholder on the stage and a frame that says what the step does.
 
 - **Opening:** **Alt+2**, the rail, `?ws=charakuru` or `?ws=vrm`. Entering puts the item away and rests the stage. The workshop's spot on the shared stage is drawn by the main renderer: there is no second WebGL context, and each step's meshes and textures are freed when another step shows.
 - **Danh mục:** the project's characters, newest first, each with its thumbnail, its step and the agent's state (**Đã chép, chờ agent**, **Agent đã nhận, đang khóa**, **Agent đang chạy**, **Lỗi**). The toolbar: **Tạo mới** (Shift+N), **Nhân bản** (Shift+D), **Đổi tên** (F2), **Xóa** (Shift+Delete, asks first), **Nhập .charakit** (Shift+I).
@@ -299,7 +306,11 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 - **Thông tin VRM:** name, author, version, contact and the licence choices written into the VRM. Each field saves when it loses focus; Ctrl+Z undoes it.
 - **Asking the agent:** **Nhờ agent** opens a dialog with the request text; **Chép lời nhờ** (Copy request) copies it and makes the request. Paste it in a Claude or Codex session. When the agent takes it, the character locks, the request becomes a long task (the progress bar and **Dừng** at the top of the bottom panel) and shows in **Tiến trình**: the work list, the agent's last line and **Dừng việc của agent** (Stop, Shift+X). Stopping puts the character back as it was. A failure stays in Tiến trình with its reason until Shift+X closes it. Only one character works with an agent at a time.
 - **Tiến trình** (bottom panel): the current request and **Nhật ký** (log). The list and the request are asked for every 2 seconds, and only while the workspace shows.
-- **Data:** the workspace talks to `/studio-api/v1/projects/<project>/avatars/…` through `apps/studio/avatar/api.ts`. Until round A2 serves those routes, it runs on an in-browser mock (`apps/studio/avatar/mock.ts`) with three sample characters; `?avatars=http` uses the routes. Test: `node tests/studio-avatar.mjs <build>`.
+- **Rig** (step 5): the VRM the rig request made, with its bones drawn over it. **Hiện**: **Xương chuẩn** (standard bones, Shift+B) and **Xương đung đưa** (swaying bones), each with its count. **Thử khớp** (joint test): **Nâng hạ tay**, **Khuỷu tay**, **Đầu gối**, **Vặn người**, **Nghiêng đầu**, one slider each in degrees within the kit's limits; **Về tư thế đầu** (rest pose, Shift+O); **Lắc thử phần đung đưa** (shake test, Shift+S) shakes the figure once so the swaying parts follow. Nothing here is saved: it is how the user checks the agent's weights and springs.
+- **Biểu cảm** (step 6): the grid of expressions (**Không biểu cảm** first), **Độ mạnh** (strength), **Khẩu hình** (mouth shapes A I U E O, **Đọc lần lượt** reads them in turn, Shift+V), **Tự chớp mắt** (automatic blink, Shift+L), **Hướng nhìn** (gaze: Thẳng, Lên, Xuống, Trái, Phải) and **Độ xoay mắt** (gaze range, 50 to 250 %, shown in degrees). The gaze range is saved with the character a moment after the last change, Ctrl+Z undoes it, and it is written into the exported VRM's lookAt. **Cần sửa gì ở biểu cảm** under the tools goes with **Nhờ agent: Sửa biểu cảm**.
+- **Chạy thử** (step 7) and **Đã xong**: **Chuyển động**: **Đi bộ** (the kit's walk VRMA, `packages/avatar/assets/elyth-base-walk.vrma`), **Đứng chờ** (idle), **Đứng yên** (rest pose) and every VRMA added with **Thêm chuyển động** (Shift+M; kept for every character, as in the kit); **Tạm dừng** / **Chạy** (Shift+P). **Tệp VRM** lists what the file holds (standard, bones, swaying bones and chains, expressions, gaze, size) and what export still needs: **Xuất VRM** needs an author in **Thông tin VRM**, whose name, author, version, contact and licence are written into the exported VRM. **Đã xong** also shows the grid of expressions: the one the preview wears.
+- The frame at the foot of the viewport says what the figure does (bones, the expression and its strength, the motion). The VRM is drawn by the main renderer and freed when another step shows; the view of each step is made again from the file each time it shows.
+- **Data:** the workspace talks to `/studio-api/v1/projects/<project>/avatars/…` through `apps/studio/avatar/api.ts`. Until round A2 serves those routes, it runs on an in-browser mock (`apps/studio/avatar/mock.ts`) with three sample characters; `?avatars=http` uses the routes. From Rig on, the mock's characters carry a small VRM made in code (`packages/avatar/sample-vrm.mjs`). Tests: `node tests/studio-avatar.mjs <build>`, `node tests/studio-avatar-steps57.mjs <build>` (steps 5 to 7), `node tests/avatar-export.mjs` (the exported VRM and `.charakit`).
 
 ## The old VRM workshop (dev only, until A9)
 
