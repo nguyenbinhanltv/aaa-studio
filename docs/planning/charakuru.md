@@ -97,6 +97,14 @@ Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM 
 - **Starting from the Studio:** the Studio does not call Tripo or an image service. Every paid step is run by the agent, and the user approves each run. Handing work over directly through MCP belongs to P9 in the roadmap.
 - **Time-out:** add a time limit for abandoned requests (the kit has none), with buttons to take it back or close it.
 
+**Differences from the kit's request lifecycle (round A7, on purpose).** Everything else follows the kit (`tests/fixtures/avatar-workflow.json` `lifecycle`), its quirks included: `fail` does not restore the character, only `cancel` does; `complete` and `fail` are taken while `copied`; `image-fix` has no done-check; the `images` check does not verify the three views.
+
+- **Time limit.** 30 minutes with no sign from the agent (the copy, begin, a resumed begin, progress) makes a waiting request `stale` (`seenAt`, `staleAt`, `stale` on the request and the list's job). It stays locked until the user chooses **Rút lại** (cancel: the character goes back) or **Đóng việc** (the new `close` action: ended as `expired`, what the agent saved stays). A later report is told to stop (code `cancelled`, exit 2). A resumed begin counts as a sign of life.
+- **Closing the dialog keeps the request.** In the kit, closing the dialog while it waits takes the copied request back; here **Đóng** only closes the dialog, and **Rút lại** takes it back.
+- **A failed clipboard does not lose the request.** The kit refuses when the copy fails; here the request is made and its text is shown selected to copy by hand.
+- **Stop asks first only from the command.** The kit always asks; here Shift+X and the Bước pane's **Dừng việc** ask, while the task's **Dừng** in the bottom panel (already a deliberate stop button) stops at once.
+- **Words.** The work list shows in Vietnamese (mapped by position from the store's English list, the server's list when the lengths differ); errors read by their code, including the local API's `{code}` refusals, never as a bare HTTP status. The free request's rules are not shown apart: they are in the request text.
+
 ## 4. Rounds
 
 Each round has its own branch and worktree, passes the gate, and opens a PR into `main` for the user to merge.
@@ -110,7 +118,7 @@ Each round has its own branch and worktree, passes the gate, and opens a PR into
 | A4 · Steps 1–3 · **done 2026-12-21** | Nguồn, Ảnh (marking tools), Kiểm mesh (`apps/studio/avatar/steps/`, test `tests/studio-avatar-steps13.mjs`) | Flow tests run on sample data, with no outside service |
 | A5 · Step 4 · **done 2026-12-21** | Tỉ lệ: gizmo, ruler, three frames, three-view images, undo | The saved measurements and positions equal the kit's on the same data |
 | A6 · Steps 5–7 and Đã xong · **done 2026-12-21** | Rig, Biểu cảm, Chạy thử, VRM information, VRMA, export of VRM and `.charakit` | The exported VRM opens in the kit and in the Studio |
-| A7 · Agent requests | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit | Every state of the lifecycle is tested with a simulated agent |
+| A7 · Agent requests · **done 2026-12-22** | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit (`apps/studio/avatar/requests.ts`, tests `tests/avatar-requests.mjs` and `tests/studio-avatar-requests.mjs`; the workspace uses the project's routes by default, the mock behind `?avatars=mock`) | Every state of the lifecycle is tested with a simulated agent |
 | A8 · Into the project | VRM versions in SQLite, the shared VRM loading module, dynamic items in Nhân vật and Hoạt ảnh | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
 | A9 · Removing the old version | Delete `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
 
