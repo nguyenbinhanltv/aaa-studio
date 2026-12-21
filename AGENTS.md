@@ -8,6 +8,10 @@ For rigging, skinning, facial controls, acting, animation, movesets, transitions
 
 For ability effects, weapon trails, impacts, cinematic VFX and effect performance, use [`$aaa-combat-vfx`](.agents/skills/aaa-combat-vfx/SKILL.md). For mixed requests, use each skill only for its assigned work. Preserve approved handoffs.
 
+## Studio interface
+
+For Studio interface work (panels, commands, keys, wording, `data-*` hooks, accessibility), use [`$studio-ui`](.agents/skills/studio-ui/SKILL.md).
+
 ## Keep the game silent while testing
 
 The user works next to these sessions and must not hear the game.
