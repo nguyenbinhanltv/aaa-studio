@@ -7,7 +7,7 @@
 // Headless and muted. Writes nothing under apps/, packages/, projects/ or public/; notes, QA bundles and VFX dossiers go to temp folders.
 //   node tests/studio-sweep.mjs <buildDir> [record|strict] [part...] [--shots <dir>] [--out <file.json>]
 //   parts: boot ui items commands (the default), shots (one picture per workspace at 1366x768 and 1920x1080,
-//          needs --shots), dev (the Vite dev server once: the Studio and Xưởng Charakuru, which runs only there)
+//          needs --shots), dev (the Vite dev server once: the Studio and the old VRM workshop over Xưởng nhân vật, which runs only there)
 //   record (default): print and save the findings, exit 0. strict (the gate's mode since F1): exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
 import { demoURL } from './lib/demo-url.mjs'
@@ -113,7 +113,7 @@ const looks = (page) => page.evaluate((legacy) => {
 
 const POPS = ['panel:scene', 'panel:audio']
 /** Studio v3 F1: a floating layer (Cảnh, Âm thanh) opened now is on top where it shows: the element at its centre and at
- *  its four inner corners is inside it (Âm thanh opened under Xưởng Charakuru's workshop). Closed again after. */
+ *  its four inner corners is inside it (Âm thanh opened over the old VRM workshop). Closed again after. */
 async function layer(page, ws, t) {
   step = `layer ${t} in ${ws}`
   const r = await page.evaluate(async (t) => {
@@ -254,8 +254,8 @@ try {
         await page.waitForTimeout(1200)
         const l = await oldGame(page, current)
         report.items.push({ id, ms: r.ms, error: r.error, hud: l?.hud ?? null })
-        // Leave the workshop (the Charakuru row) so the next item opens on the stage.
-        await page.evaluate(() => { const c = window.__studio.charakuru; if (c?.shown) return c.hide?.() }).catch(() => {})
+        // Leave Xưởng nhân vật (and the old workshop over it) so the next item opens on the stage.
+        await page.evaluate(() => { const c = window.__studio.avatar; if (c?.shown) return c.hide?.() }).catch(() => {})
       }
       say(`items: ${items.length} (${items.join(', ')})`)
     }
@@ -346,7 +346,7 @@ try {
     await page.close()
   }
 
-  // 5. The dev server once: the Studio, then Xưởng Charakuru (mounted only there, by tools/vite-vrm.ts).
+  // 5. The dev server once: the Studio, then the old VRM workshop (vrm.legacy; mounted only there, by tools/vite-vrm.ts).
   if (parts.includes('dev')) {
     const DEV = 14297
     step = 'dev server'
@@ -369,15 +369,15 @@ try {
       await oldGame(page, 'animation')
       const status = await page.evaluate(() => fetch('/__vrm/status').then((r) => r.json()).catch((e) => ({ error: String(e) })))
       d.vrmStatus = status
-      // Studio v3 W3: the workshop is the Xưởng Charakuru workspace on the rail.
+      // Round A3: the old workshop opens over Xưởng nhân vật with vrm.legacy (dev server only, until A9).
       const row = page.locator('#studio [data-ui="ws:charakuru"]')
       d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
-      if (!(await row.count())) note('missing', 'no Xưởng Charakuru workspace on the rail on the dev server')
+      if (!(await row.count())) note('missing', 'no Xưởng nhân vật workspace on the rail on the dev server')
       else if (!status?.ready) d.workshop = 'skipped: no Charakuru kit on this machine (CHARAKURU_DIR or studio.local.json)'
       else {
         const r = await timed('dev workshop', async () => {
-          await row.click({ timeout: 10000 })
-          await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
+          await page.evaluate(() => window.__studio.commands.run('vrm.legacy'))
+          await page.waitForFunction(() => window.__studio.vrm.shown === true, null, { timeout: 20000 })
           await page.waitForSelector('#studio .st-vrm:not([hidden])', { timeout: 20000 })
         })
         d.workshopMs = r.ms

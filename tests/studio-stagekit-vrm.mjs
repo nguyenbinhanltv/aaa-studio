@@ -2,8 +2,8 @@
 // headless and muted, 1366 x 768. Character data goes to a temporary folder; the kit folder is left as it is.
 //   node tests/studio-stagekit-vrm.mjs [kit folder]     pictures and numbers go to work/stagekit-vrm/ (OUT=<folder>)
 //   RECORD=1                                             records without failing (for the tree before N3)
-// The main scene's corners in the Xưởng Charakuru workspace's viewport cell, in Tối and Sáng (arena.ground); then the
-// workshop's home screen (the stand in its 3D view): the four corners of the 3D canvas, in the kit's dark theme and
+// The main scene's corners in Nhân vật's viewport cell, in Tối and Sáng (arena.ground); then the
+// old VRM workshop's home screen (vrm.legacy; the stand in its 3D view): the four corners of the 3D canvas, in the kit's dark theme and
 // then its light one, are within 2 levels of the main scene's in the matching mode (dark: Tối, light: Sáng), measured
 // as tests/studio-stagekit.mjs measures them (tests/lib/stage-corners.mjs), with the patches scaled to the 3D canvas
 // so they lie at the same places in its frame as in the viewport cell's (the main view's vignette follows the frame).
@@ -72,7 +72,7 @@ try {
   })
   await page.evaluate(() => window.__studio.ready)
   await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
-  // The main scene in Nhân vật: since W3 the Xưởng Charakuru workspace is the workshop itself, so it no longer shows the
+  // The main scene in Nhân vật: Xưởng nhân vật draws its own spot, and the old workshop covers the
   // scene (corners are scaled to the cell, so another workspace's cell measures the same places).
   await page.evaluate(() => window.__studio.ui.show('ws:character'))
   await page.waitForTimeout(800)
@@ -88,8 +88,8 @@ try {
   report.main = { cell, ...main }
 
   // The workshop's home screen.
-  await page.click('#studio [data-ui="ws:charakuru"]') // W3: the workspace on the rail is the workshop
-  await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
+  await page.evaluate(() => window.__studio.commands.run('vrm.legacy')) // A3: the old workshop, over Xưởng nhân vật
+  await page.waitForFunction(() => window.__studio.vrm.shown === true, null, { timeout: 20000 })
   const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
   try {
     await onb.waitFor({ timeout: 60000 })
