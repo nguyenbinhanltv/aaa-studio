@@ -213,8 +213,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     const picks = [...(groups['Nhân vật'] ?? []), ...(groups['Boss'] ?? [])]
     report.picker = { groups: W.animation.picker, cutscenes: (groups['Cutscene'] ?? []).length, picks: {} }
     assert(picks.includes('qing') && picks.length >= 4, 'the picker lacks the characters and bosses: ' + JSON.stringify(W.animation.picker))
-    // From Qingxiao, through every other one and back to Qingxiao. Tạ Hồi Yến has no clips (a T-pose VRM with blendshapes,
-    // from the private project store), so picking her must empty the list instead.
+    // This empty test project has no private VRM. With the model installed,
+    // studio-character.mjs checks the seven playable Xuyên Vũ clips.
     const clipless = new Set(['ta-hoi-yen'])
     await ev(() => window.__studio.choose('qing')); await wait(400)
     let before = (await clips()).join()

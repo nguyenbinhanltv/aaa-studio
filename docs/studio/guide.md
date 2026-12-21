@@ -119,7 +119,7 @@ Example: `?project=studio-demo&ws=vfx&item=qing&fx=E&step=30` opens Qingxiao in 
 |---|---|
 | `project=studio-demo` | project; without it, `/` opens the project list |
 | `ws=vfx` | workspace: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena` |
-| `item=qing` | item: `qing`, `hiyuki`, `xueli`, `suhsin`, `colossus`, `tacet`, `w:jian`, `w:heaven`, `skill:umbra`… |
+| `item=qing` | item: `qing`, `hiyuki`, `xueli`, `ta-hoi-yen`, `suhsin`, `colossus`, `tacet`, `w:jian`, `w:heaven`, `w:xuyen-vu`, `skill:umbra`… |
 | `arena=neutral-grid:dark` | stage: `neutral-grid` (shared stage, **Sáng**), `neutral-grid:dark` (**Tối**), `ink-wash-stage`, `legacy-game-arena`; outside **Phòng tập** only the shared stage is accepted |
 | `clip=Walk&t=0.4` | clip, stopped at second `t` |
 | `fx=E&step=30` | move, stopped at 1/60-second step number `step`; without `step` the move plays |
@@ -146,9 +146,10 @@ The item tree is in Danh mục of **Nhân vật** and **Kỹ năng VFX**; **Ho�
 
 - **Tìm mục…** (Find item…) works without diacritics; **Enter** selects the first match, **Esc** clears the search box. Click a group name to collapse or expand it; the browser remembers collapsed groups. The red number next to an item is the count of unfinished notes.
 - **Characters:** Qingxiao (swordswoman); **HIYUKI** (a VRM avatar made with Charakuru); **Tuyết Ly** (VRM, katana). HIYUKI and Tuyết Ly are not fighting characters: each stands in their own place on their own floor disc, has no dummy or **Phòng tập**, and loads their own file the first time they are selected. When a file is missing (large GLB/VRM files are not in git; rebuild them as [assets.md](../production/assets.md) says), the Studio reports it with a notice.
-- **Tạ Hồi Yến · Xie Huiyan v2** is in **Nhân vật** of Studio Demo. Open it directly with `?project=studio-demo&ws=character&item=ta-hoi-yen`. The Studio loads the VRM only when the character is selected. This version has a T-pose and 26 blendshapes. The katana and combat clips are not in the handoff yet. On a new machine, open **Dự án**, import the approved `Xie-Huiyan-v2.vrm`, save, then select **Tạ Hồi Yến**. The Studio recognizes the saved copy by SHA-256, even after its label has changed. If the file is missing, see [how to install models](../production/assets.md).
+- **Tạ Hồi Yến · Xie Huiyan v2** is in **Nhân vật** of Studio Demo. Open it directly with `?project=studio-demo&ws=character&item=ta-hoi-yen`. The Studio loads the VRM only when the character is selected. This version has a T-pose and 26 blendshapes. Append `&equip=xuyen-vu` to check the right-hand grip. On a new machine, open **Dự án**, import the approved `Xie-Huiyan-v2.vrm`, save, then select **Tạ Hồi Yến**. The Studio recognizes the saved copy by SHA-256, even after its label has changed. If the file is missing, see [how to install models](../production/assets.md).
+- In **Hoạt ảnh**, open `?project=studio-demo&ws=animation&item=ta-hoi-yen`. Tạ Hồi Yến takes up Xuyên Vũ in **Thế chờ**. Select **Chạy**, **Lướt tới**, **Chém chéo**, **Chém ngược**, **Bổ kiếm** or the complete **Liên trảm · 3 nhát**. Turn **Tại chỗ** off to see travel.
 - **Bosses:** Suhsin, giant Suhsin, Tacet Construct (two strikes).
-- **Weapons:** **Kiếm linh** (Qingxiao's hand-held sword) and **Đại kiếm Thiên Sương** (the sword that plunges down in move R), standing on a turntable.
+- **Weapons:** **Kiếm linh** (Qingxiao's hand-held sword) and **Đại kiếm Thiên Sương** (the sword that plunges down in move R), standing on a turntable. Select **Xuyên Vũ** (`w:xuyen-vu`) to inspect the katana and its scabbard even without the private VRM.
 - **Models from the machine:** see the **Nhân vật** workspace.
 - **Skill của tôi** (dev only): videos of movesets that run on the machine, in the item tree and move list of **Kỹ năng VFX**. Open directly with `?item=skill:umbra`, replacing `umbra` with `prism`, `emberfall` or `eclipse`. The videos keep 60 frames per second; −1 and +1 stop and step one frame; Esc closes. The videos are in `assets/studio-skills/` (outside git and the build); import them again with `node tools/studio/import-skills.mjs` and check with `node tests/studio-skills.mjs`.
 
@@ -257,10 +258,12 @@ Danh mục lists the test rooms (Huyết Hoa, Nhật thực, Lục thức, Nét 
 
 ## Phòng tập
 
-Qingxiao fights one opponent, controlled as in the game.
+Choose Qingxiao or Tạ Hồi Yến before taking control. To start with Xuyên Vũ, open `?project=studio-demo&practice&item=ta-hoi-yen` after installing the [private model](../production/assets.md).
+
+For Tạ Hồi Yến, use **WASD** to run and **Shift** or right click to dash. Click once for a single cut. Click during the cut to queue the next one, or hold the left button for three cuts. An attack queued during the dash starts on landing. After a hit you can dash out at the cancel marker. The HUD shows each hit and the combo total. The three base values are 900, 1,100 and 1,800. A miss deals no damage. A broken opponent takes 42% more damage.
 
 - **Danh mục** (`apps/studio/arenas/practice-panel.ts`):
-  - **Đấu sĩ** (Fighter): Qingxiao; **Lên sân** (Enter stage) brings Qingxiao on while you are viewing another item; **Điều khiển trực tiếp** (Direct control).
+  - Under **Đấu sĩ** (Fighter), click **Lên sân** (Enter stage) beside the fighter, then **Điều khiển trực tiếp** (Direct control).
   - **Đối thủ** (Opponent): **Hình nộm**, **Tacet đánh trả** (Tacet fights back), **Suhsin** (when the page has loaded her); pick before entering, and the choice is kept.
   - **Trận đấu** (Fight): **Cho boss đánh** (Let the boss attack; key T while in control), **Đặt lại trận đấu** (Reset fight; X), the **HUD trận đấu** (Fight HUD) switch (health bars, moves, notices; remembered per project).
   - **Phông thử** (Test backdrop): **Sân chung** (1), **Sân thủy mặc** (ink-wash stage; 2: dó paper, ink-painted mountains, ink pools, drawn with a canvas in code), **Đấu trường cũ** (old arena; 3: the Torii stage with a HUD). Leaving **Phòng tập** returns to the shared stage; entering again remembers the previous backdrop.

@@ -4,10 +4,14 @@
 
 You can edit and save straight into studio-demo itself on your machine, without making a copy. The next time it opens, it uses the saved content. Changes stay in the local store and are not synced or published anywhere. Resetting to the original sample is a separate action with a confirmation and a backup.
 
+## Tạ Hồi Yến
+
+The [project entry](content/characters/ta-hoi-yen.ts) uses the private VRM saved in Studio Demo. Follow [model setup](../../docs/production/assets.md) once on each machine. The project supplies [Xuyên Vũ](content/weapons/xuyen-vu.ts), [seven clips](content/characters/ta-hoi-yen-motion.ts) and [practice combat](content/practice/ta-hoi-yen.ts). Open `?project=studio-demo&practice&item=ta-hoi-yen` for direct control or see the [guide](../../docs/studio/guide.md) for the character and animation views.
+
 ## Project data
 
 - [project.json](project.json) gives the metadata for the start screen. [index.html](index.html) starts the session when the project opens.
-- [catalog/assets.json](catalog/assets.json) tracks the ID, type, location, size and SHA-256 of 88 files. 42 files are in public/assets, following the [production process](../../docs/production/assets.md). The build copies only the public files listed in the catalog. Large files are still built outside Git.
+- [catalog/assets.json](catalog/assets.json) tracks the ID, type, location, size and SHA-256 of 89 files. 42 files are in public/assets, following the [production process](../../docs/production/assets.md). The build copies only the public files listed in the catalog. Large files are still built outside Git.
 - [content](content) holds characters, animation, audio, practice, vfx, effects and the item tables. It includes 38 runtime modules and shaders split out of pipelines, together with their type declarations. The production tools import them from the project.
 - Edited data lives in AAA_HOME. Each save writes an internal record with the project ID, used to detect conflicts and to recover. Do not put a version number in a folder name. Removing a sample item changes only the catalog and does not break the moves that depend on it.
 - Check with `node tools/studio/project-catalog.mjs`. Add --write only when all sources are present and the change has been confirmed. The [budgets](../../tools/studio/budgets.json) check the demo's load separately, and the [project test](../../tests/project.mjs) measures the page before a project is opened.

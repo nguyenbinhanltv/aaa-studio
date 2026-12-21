@@ -24,6 +24,7 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-item="<id>"]`, `[data-kind="<loại>"]` | A row of the item tree (`qing`, `suhsin`, `w:jian`…) and its kind. |
 | `[data-clip="<tên>"]` | A row of the clip list; the text is the clip id, with `translate="no"`. |
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` are the row's small buttons. |
+| `[data-cmd="practice.fighter"]`, `[data-cmd="practice.hoiYen"]` | Bring Qingxiao or Tạ Hồi Yến onto the stage before taking direct control. |
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera angle, speed, test backdrop, **Sáng** and **Tối** (light and dark) of the shared stage, the **Phòng tập** opponent. |
 | `[data-uniform="<tên>"]` | A uniform row in the Shader tab; its number field is `input[type=number]`. |
 | `[data-table="<id>"]`, `th[data-col]` | A table of the component set (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable column headers. |
