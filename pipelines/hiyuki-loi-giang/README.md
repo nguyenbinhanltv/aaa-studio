@@ -1,6 +1,6 @@
 # HIYUKI · Lôi Giáng
 
-Bản dựng độc lập bằng Three.js trên rig HIYUKI (SHA-256 bắt đầu bằng 06C131C7D3E6). Phim dài 416 khung ở 60 Hz. Khung 0 trùng F2044 của Student 10, khung 415 trùng F2459. Dữ liệu nguồn và ghi chú ở [bản phân tích](../../docs/production/character/hiyuki/student10-study.md). Động tác dựng tay. Không dùng hình phim làm lớp phủ trong cảnh 3D.
+Bản dựng độc lập bằng Three.js trên rig HIYUKI (SHA-256 bắt đầu bằng 06C131C7D3E6). Phim dài 416 khung ở 60 Hz. Khung 0 trùng F2044 của Student 10, khung 415 trùng F2459. Dữ liệu nguồn và ghi chú ở [bản phân tích](../../docs/research/hiyuki-references.md). Động tác dựng tay. Không dùng hình phim làm lớp phủ trong cảnh 3D.
 
 | Khung | Hành động | Dấu âm và hình |
 |---|---|---|

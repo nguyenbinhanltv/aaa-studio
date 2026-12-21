@@ -1,32 +1,38 @@
-# Effects
+# Hiệu ứng
 
-Everything is pooled, built once and compiled behind the loading screen. Colours come from `packages/renderer/theme.ts`: each hero has a palette, and effects read it instead of naming a colour.
+Mọi hiệu ứng trong trận đều dùng pool, dựng một lần và biên dịch sau màn hình tải (`packages/core/warm.ts`). Màu lấy từ bảng màu hiện tại trong `packages/renderer/theme.ts`: hiệu ứng đọc bảng đó thay vì tự đặt màu.
 
-## The systems
+## Các hệ thống
 
-| System | What it draws |
+| Hệ thống | Vẽ gì |
 |---|---|
-| `packages/vfx/impact.ts` | The baked kit: flipbook slashes, ink, shock domes, splinters, floor decals, funnels. One material, `FlipbookVFXMaterial`, picks its look with `mode`, so all of it shares one program. Dark under light, plus a refraction layer |
-| `packages/vfx/curl.ts` | GPU particles on curl-noise paths |
-| `projects/studio-demo/content/vfx/havoc.ts` | Cuts and spatial tears, sigils and floor cracks, pillars, spheres, shards, motes |
-| `packages/vfx/fx.ts` | The blade ribbon, rings, sparks, damage numbers |
-| `projects/studio-demo/content/vfx/qingvfx.ts`, `projects/studio-demo/content/vfx/qingswarm.ts` | Qingxiao's ink-wash strings and small swords |
-| `projects/studio-demo/content/practice/actors.ts` | The construct's hit flash, the afterimages and the Echo's spectre |
-| `packages/renderer/render.ts` | Screen-space distortion, impact frames, the ultimate's grade, bloom |
+| `packages/vfx/impact.ts` | Bộ nướng sẵn: vệt chém flipbook, mực, vòm sóng, mảnh vụn, vết sàn, phễu. Một material, `FlipbookVFXMaterial`, chọn dáng bằng `mode` nên mọi thứ dùng chung một chương trình shader. Lớp tối dưới lớp sáng, thêm một lớp khúc xạ |
+| `packages/vfx/curl.ts` | Hạt GPU chạy theo nhiễu curl |
+| `projects/studio-demo/content/vfx/havoc.ts` | Vết cắt và vết xé không gian, ấn chú và vết nứt sàn, cột, cầu, mảnh, đốm sáng |
+| `packages/vfx/fx.ts` | Dải lưỡi kiếm, vòng, tia lửa, số sát thương |
+| `projects/studio-demo/content/vfx/qingvfx.ts`, `projects/studio-demo/content/vfx/qingswarm.ts` | Dây mực thủy mặc và kiếm nhỏ của Qingxiao |
+| `packages/vfx/blade-style.ts`, `packages/vfx/tsvk/` | Kiểu lưỡi kiếm của Qingxiao và tối thượng Thiên Sương Vạn Kiếm |
+| `projects/studio-demo/content/practice/actors.ts` | Chớp trúng đòn của hình nộm, dư ảnh, bóng ma của Echo |
+| `packages/renderer/render.ts` | Méo không gian màn hình, khung va chạm, chỉnh màu của tối thượng, bloom |
 
-Qingxiao's effect timing follows her clip through `fireVfx` in `projects/studio-demo/content/practice/team.ts`.
+Thời điểm hiệu ứng của Qingxiao bám clip qua `fireVfx` trong `projects/studio-demo/content/practice/team.ts`.
 
-## Adding an effect
+Ngoài trận đấu:
 
-1. Use an existing shape or `mode` first. A new material is a new program to warm.
-2. Take a fixed pool. Nothing may be created during play.
-3. Give the module a `warm(on)` and call it from the warm-up. Check with `node tools/test/probe-frame.mjs`: 0 programs linked mid-fight.
-4. Draw a dark layer under the light. Pure additive light burns out to white under the bloom (threshold in `packages/renderer/render.ts`).
-5. Keep large shapes off the line between the camera and the hero.
-6. Look at it in the studio (VFX panel, ½ and ¼ speed), then run `tests/team.mjs` for the frame times.
+- **Thư viện VFX** (workspace `library`): các phòng thử trong `apps/studio/vfx/rooms/`, mã hiệu ứng dùng chung trong `packages/vfx/library/`, `packages/vfx/thien-quang/` và gói [Huyết Hoa](huyet-hoa.md).
+- **HIYUKI**: hiệu ứng kiếm trong `projects/studio-demo/content/characters/hiyuki-katana/` (Iai) và `projects/studio-demo/content/effects/hiyuki-*/` (Combat, Twin, R1), xem [trang HIYUKI](character/hiyuki.md).
 
-## Baked sources
+## Thêm một hiệu ứng trong trận
 
-`pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is flow, COLOR_0 edge coverage). `tools/bake_flipbooks.py` paints the four 4×4 atlases (R energy, G opacity, B erosion) and the ripple normal. Both are deterministic. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, and `node tools/optimize-assets.mjs vfx/` makes the lossless WebP copies the game loads.
+1. Dùng hình hoặc `mode` có sẵn trước. Material mới là một chương trình shader mới phải làm nóng.
+2. Lấy một pool cố định. Không tạo gì trong lúc đánh.
+3. Cho module một hàm `warm(on)` và gọi nó trong bước làm nóng. Kiểm bằng `node tools/test/probe-frame.mjs`: 0 chương trình liên kết giữa trận.
+4. Vẽ lớp tối dưới lớp sáng. Ánh sáng cộng thuần cháy thành trắng dưới bloom (ngưỡng trong `packages/renderer/render.ts`).
+5. Giữ hình lớn ra khỏi đường giữa máy quay và nhân vật.
+6. Xem trong Studio (workspace **Kỹ năng VFX**, tốc độ ½ và ¼), rồi chạy `node tests/team.mjs` để đo thời gian khung.
 
-Work notes of the last VFX round, with what is still weaker than the reference videos: `work/vfx-loop/BACKLOG.md`.
+## Nguồn nướng sẵn
+
+`pipelines/blender/vfx_kit.py` dựng bảy mesh của `vfx_meshes.glb` (UV0 là hướng chảy, COLOR_0 là độ phủ mép). `tools/bake_flipbooks.py` vẽ bốn atlas 4×4 (R năng lượng, G độ đục, B độ mòn) và normal gợn sóng. Cả hai cho kết quả giống nhau mỗi lần chạy. Mesh vào thẳng `public/assets/vfx/`; atlas ghi PNG vào `assets/raw/vfx/`, rồi `node tools/optimize-assets.mjs vfx/` tạo bản WebP không mất dữ liệu mà Studio tải.
+
+Ghi chú làm việc của vòng VFX gần nhất, kèm những chỗ còn kém video tham chiếu: `work/vfx-loop/BACKLOG.md`.

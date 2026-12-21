@@ -1,6 +1,6 @@
 # HIYUKI · Hỏa Luân R1
 
-Bản xem trước Three.js độc lập. Đoạn đầu của Hỏa Luân trong [Student 10](../../docs/production/character/hiyuki/student10-study.md) chạy từ F1537 tới hết F1787 ở 60 fps. Khung 0 bên dưới tương ứng F1537. Cảnh có chớp sáng nhanh.
+Bản xem trước Three.js độc lập. Đoạn đầu của Hỏa Luân trong [Student 10](../../docs/research/hiyuki-references.md) chạy từ F1537 tới hết F1787 ở 60 fps. Khung 0 bên dưới tương ứng F1537. Cảnh có chớp sáng nhanh.
 
 | Khung | Chuyển động và điểm bám | Hiệu ứng và âm thanh |
 |---|---|---|
