@@ -25,8 +25,26 @@ Use the [secondary motion diagnostic](secondary-motion.md) to verify baked or si
 
 [Epic AnimDynamics](https://dev.epicgames.com/documentation/unreal-engine/animation-blueprint-animdynamics-in-unreal-engine) describes lightweight constrained simulation. Try one lock of hair before a full chain. Define rest direction, swing limits, damping and body proxies. Advance fixed substeps with a bounded catch-up budget. Reset history on teleport or seek. Decide whether hitstop freezes the chain with the body. Never drive the same bone fully from both simulation and a baked track. Compare tip paths at 30, 60 and 120 Hz playback and after an interrupted spin.
 
-## 5. Inertialization
+## 5. Switching clips mid-motion
 
-[Epic's blend documentation](https://dev.epicgames.com/documentation/unreal-engine/animation-blueprint-blend-nodes-in-unreal-engine) warns that outgoing events stop when their source stops being evaluated. Keep event ownership in gameplay. Test ordinary crossfade first.
+[Epic's blend documentation](https://dev.epicgames.com/documentation/unreal-engine/animation-blueprint-blend-nodes-in-unreal-engine) warns that outgoing events stop when their source stops being evaluated. Keep event ownership in gameplay. Find what the rig does today before proposing another method.
 
-For an interrupted pose, capture the displayed position and velocity relative to the incoming sample. Add a decaying offset to the incoming motion. One prototype uses cubic Hermite interpolation from offset and velocity difference to zero offset and zero velocity. For orientation use shortest-path relative rotations in tangent space. On another interruption recapture the displayed result. Reset on discontinuous seeks. Apply foot or grip constraints after this correction. Compare hand velocity, shortest angular step, foot drift and event counts to crossfade. Reject a smoother transition if it displaces the strike or delays controls.
+**Measure both sides at the switch first.** At the earliest and latest legal frame of each switch, record how fast the outgoing move still is, how fast the incoming move starts and the widest joint gap. Each method loses a different side:
+
+| Method | Outgoing rate | Incoming first frames | Watch for |
+|---|---|---|---|
+| Frozen fade: the outgoing pose stops and fades out | Dropped. The fastest joint stops for a frame. | Eased in | The shown pose trails the incoming wind-up. |
+| Crossfade: both clips keep playing | Faded | Eased in | The source needs frames past the switch, and its events. |
+| Inertialization: only the incoming clip plays, plus a decaying offset | Carried | Shown at full rate from the first frame | The offset can grow before it decays. |
+| [Dead blending](https://theorangeduck.com/page/dead-blending): the outgoing pose coasts on a decaying rate, then fades | Carried | Eased in | Needs only the shown pose and rate. Long windows coast into extreme poses. |
+
+Import `transition` from [blend.mjs](../scripts/blend.mjs) to run `hold`, `crossfade`, `inertial`, `guarded` and `dead` on the same sampled poses. Compare the rate change across the switch, the peak kick afterwards and planted-foot travel. [cancel-blend.mjs](../../../../pipelines/hiyuki-combat/cancel-blend.mjs) is a worked study over every reachable switch of one kit.
+
+Measured on HIYUKI's 226 reachable combat switches with a six-frame window ([research record](../../../../docs/planning/animation-research.md)): where the outgoing move was still faster than 200 deg/s the median rate change was 325 deg/s for the frozen fade, 183 for inertialization and 149 for dead blending. Where it was slower than 60 deg/s they were 30, 111 and 26. No render was reviewed, so these numbers rank candidates for a paired render. They do not prove a visible pop.
+
+- **Inertialization.** Capture the shown position and rate relative to the incoming sample and add a decaying offset. `inertial` is a cubic Hermite from offset and rate difference to rest. For orientation use shortest-path relative rotations in tangent space, fixed once at the switch. On another interruption recapture the shown result. Reset on discontinuous seeks. A guard that forbids any offset growth (`guarded`) brought the rate change back to the frozen fade's level on the same switches: most of the growth is the incoming move departing, so do not clamp it away.
+- **Joints close to opposite.** A blend that takes the shortest arc on every frame, as `Quaternion.slerp` does, changes side when the two poses pass 180° apart inside the window, and the joint snaps. `opposed` lists joints at least 150° from the pose they blend into. On raw HIYUKI clips 32 of 328 crossfades snapped the right upper arm this way. Keep each joint on the side it took on the frame before (`steady: true`, the fix Holden describes), fix the arc once at the switch, or move the switch frame. The option removed all 32.
+- **Feet and grips.** The blend method does not decide them: toe travel was within 20 mm across methods in 223 of 328 cases. Apply foot and grip constraints after the blend and judge them on the constrained result.
+- **Entry frames.** Holden's [transition cost](https://theorangeduck.com/page/inertialization-transition-cost) (`cost`) is cheap to compute. On HIYUKI its rank correlation with the measured result reached 0.6 in 7 of 68 comparisons. Use it to shortlist and measure the shortlist.
+
+Compare hand velocity, shortest angular step, foot drift and event counts against what plays today. Reject a smoother transition if it displaces the strike or delays controls.
