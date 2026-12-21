@@ -4,6 +4,7 @@
 
 - Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` maps the arena controls to her clips and runs her action clock (hitstop and Studio seeking included); `projects/studio-demo/content/vfx/stringblade.ts` plays them on the hidden old rig, which drives her Frostblade body.
 - Qingxiao's events (hit windows, cancel, power, foot locks) are in `qingxiao-frostblade-events.json`.
+- Tạ Hồi Yến's [Xuyên Vũ motion](../../projects/studio-demo/content/characters/ta-hoi-yen-motion.ts) plays in Studio on the pinned v2 VRM. Idle and Run loop. Run covers 1.92 m in 36 frames and Dash covers 2.35 m in 42 frames. The three attack clips split the same 120-frame combo at frames 30 and 58. The hits at 17, 43 and 82 are timeline markers only. All times use 60 fps.
 
 Rules learned the hard way:
 
@@ -14,6 +15,10 @@ Rules learned the hard way:
 How each rig repair and clip was tuned, with before and after numbers, is in the headers of the scripts and in the README as it was until 2026-12-16: `git show beb0c4d:README.md`.
 
 ## Exporting
+
+**Tạ Hồi Yến** stays local. Set `AAA_HOI_YEN_VRM` to the approved VRM path and run `node pipelines/ta-hoi-yen/bake.mjs`. The [baker](../../pipelines/ta-hoi-yen/bake.mjs) checks the source hash, bakes the character, sword, root travel and seven clips, then reloads the GLB to compare the feet and blade tip at every frame. Keep both outputs local, `work/ta-hoi-yen/motion/Ta-Hoi-Yen.glb` and `work/ta-hoi-yen/motion/clips.json`.
+
+### Public models
 
 Export to a folder of your own first, look at it, then copy into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 
