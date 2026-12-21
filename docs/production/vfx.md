@@ -31,6 +31,6 @@ Outside the fight:
 
 ## Baked sources
 
-`pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
+`projects/studio-demo/pipelines/blender/vfx_kit.py` builds the seven meshes of `vfx_meshes.glb` (UV0 is the flow direction, COLOR_0 is the edge coverage). `tools/bake_flipbooks.py` draws four 4×4 atlases (R energy, G opacity, B erosion) and a ripple normal map. Both give the same result on every run. The meshes go straight into `public/assets/vfx/`; the atlases are written as PNG to `assets/raw/vfx/`, then `node tools/optimize-assets.mjs vfx/` makes the lossless WebP versions that the Studio loads.
 
 Working notes from the latest VFX loop, with the places that still fall short of the reference video: `work/vfx-loop/BACKLOG.md`.

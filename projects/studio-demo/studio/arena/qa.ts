@@ -1,6 +1,6 @@
 // Studio v2 G7: the fight's test hook, out of src/main.ts unchanged, with its keys frozen in an interface.
 //   window.__qa      on ?qa, the bare fight: the audit steps the game itself, at any frame rate, and reads the fighter
-//                    after every frame (the VFX skill's capture.mjs, pipelines/audio/check-runtime.mjs).
+//                    after every frame (the VFX skill's capture.mjs, projects/studio-demo/pipelines/audio/check-runtime.mjs).
 // Since 2026-12-21 the fighter is the stand-in (projects/studio-demo/content/practice/stand-in.ts). The team hook
 // (?teamQA, window.__qingQA) and Qingxiao's own keys (expression, jadeRig) went with her.
 // Scripts outside git read these names: a key added, dropped or renamed fails tsc here. Nothing here changes play.

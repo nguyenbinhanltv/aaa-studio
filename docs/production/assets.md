@@ -72,13 +72,13 @@ These scripts write to `public/assets/` as soon as they run, and some are older 
 
 | Script | Writes | Still used? |
 |---|---|---|
-| `pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
+| `projects/studio-demo/pipelines/blender/vfx_kit.py` | `public/assets/vfx/` | yes |
 | `tools/bake_flipbooks.py`, then `node tools/optimize-assets.mjs vfx/` | PNG into `assets/raw/vfx/`, then WebP into `public/assets/vfx/` | yes |
-| `pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
+| `projects/studio-demo/pipelines/blender/sanctuary.py` | `crowns.json` and the PNG images; the model is written to `work/sanctuary.glb` | yes |
 | `pipelines/blender/weapons_tripo.py` | the weapons folder in public/assets, now gone | **no**: no weapon files ship anymore |
 
 
-Arena: `blender -b --python-exit-code 1 -P pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
+Arena: `blender -b --python-exit-code 1 -P projects/studio-demo/pipelines/blender/sanctuary.py`, then `gltf-transform meshopt work/sanctuary.glb public/assets/env/sanctuary.glb`.
 
 ## Pipeline inputs kept in `work/`
 

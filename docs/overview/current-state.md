@@ -45,7 +45,7 @@ The user works in Vietnamese. This page records what is true now: standing decis
 - `activeProject()` is still fixed to `studio-demo`. Notes with images still write files through Vite, not into SQLite. The worker only has the `verify` runner.
 - It is not known which pipelines still read the `rin*` folders in `work/` after Rin's removal. The "Giữ lại" decision still holds.
 - `tools/studio/merge-batch.sh` still fast-forwards the local `main` when the gate is green, against the PR-only rule. It should only run the gate and leave the batch branch for a PR.
-- Code that disagrees with the docs: `pipelines/audio/pack-foley.py` still writes the Foley library into `packages/audio/`, while the library in use is in `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
+- Code that disagrees with the docs: `projects/studio-demo/pipelines/audio/pack-foley.py` still writes the Foley library into `packages/audio/`, while the library in use is in `projects/studio-demo/content/audio/`; `projects/studio-demo/pipelines/twin-casts/compare.ps1` uses `-b:a` with AAC (FFmpeg 9.1 hangs on that combination); the header comments of `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` and `apps/studio/project/storage.ts` still point at old rounds or docs.
 - Codex's worktree `D:\METAGRIT\aaa-studio-check` and branch `codex/studio-layout-wip` are still on the machine. Their content is in main; leave them until the user says to clean up.
 
 ## In progress (2026-12-22)

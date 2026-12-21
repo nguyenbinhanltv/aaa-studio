@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {kit, sequences, score, request} from '../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs'
-import {poses} from '../pipelines/hiyuki-combat/poses.mjs'
+import {poses} from '../projects/studio-demo/pipelines/hiyuki-combat/poses.mjs'
 import {decodeMotion} from '../projects/studio-demo/content/characters/hiyuki-combat/motion.ts'
 import {fitCollar, fitGrip} from '../projects/studio-demo/content/characters/hiyuki-katana/fit.ts'
 import {fitRelease} from '../projects/studio-demo/content/characters/hiyuki-combat/release.ts'
@@ -77,7 +77,7 @@ for (const id in kit) for (const to in kit) {
     if (end!==null) add({...a,end},b)
   }
 }
-// Same plant windows as pipelines/hiyuki-combat/verify.mjs.
+// Same plant windows as projects/studio-demo/pipelines/hiyuki-combat/verify.mjs.
 function planted(id,side,f) {
   if (id==='IN') return f>=43
   if (id==='OUT') return f<=36

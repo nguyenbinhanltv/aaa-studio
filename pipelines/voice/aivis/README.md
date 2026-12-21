@@ -44,8 +44,8 @@ The old Iai audition uses Kohaku ノーマル (style 1878365376) for 「凍れ�
 The source take is in `work/voice/hiyuki/ue_katana_iai/freeze/`. To rebuild the 48 kHz mix you need FFmpeg on PATH. Both commands take the same optional output folder (default `work/vfx-ref/hiyuki/ue-katana-iai/audio`):
 
 ```powershell
-node pipelines/audio/hiyuki-katana.mjs
-node pipelines/voice/aivis/mix-hiyuki.mjs
+node projects/studio-demo/pipelines/audio/hiyuki-katana.mjs
+node projects/studio-demo/pipelines/voice/aivis/mix-hiyuki.mjs
 ```
 
 The second command reads the saved take and the built SFX, and writes the sample offset and levels to `<thư mục đầu ra>/kohaku.json`. Mixing needs no Engine or audio device.

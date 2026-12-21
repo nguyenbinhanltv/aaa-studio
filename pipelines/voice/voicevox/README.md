@@ -14,7 +14,7 @@ The command writes to `work/voice/hiyuki/sora`: six combat takes, one dry listen
 
 1. Check the new cue manifest and the WAV before copying `work/voice/hiyuki/sora/sora-freeze.wav` into `projects/studio-demo/content/characters/hiyuki-katana/`.
 2. Match the offsets in `projects/studio-demo/content/characters/hiyuki-katana/sfx.ts` and the checked sample metadata in `tests/hiyuki-kohaku.mjs` to the chosen take.
-3. Run `node pipelines/hiyuki-twin/studio.mjs` to package the other two moves with the new mouth envelope, then run each muted browser test on its own.
+3. Run `node projects/studio-demo/pipelines/hiyuki-twin/studio.mjs` to package the other two moves with the new mouth envelope, then run each muted browser test on its own.
 
 ## Quick listening through MCP
 

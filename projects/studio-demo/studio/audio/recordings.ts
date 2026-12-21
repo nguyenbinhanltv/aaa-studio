@@ -1,4 +1,4 @@
-// Canonical mono PCM produced by pipelines/audio/pack-foley.py. See LICENSES/foley.md.
+// Canonical mono PCM produced by projects/studio-demo/pipelines/audio/pack-foley.py. See LICENSES/foley.md.
 import regions from '../../content/audio/foley-index.json'
 import { loudest, SR, type Pcm } from '../../../../packages/audio/dsp'
 

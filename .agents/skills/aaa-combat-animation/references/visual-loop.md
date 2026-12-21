@@ -20,7 +20,7 @@ Import `beats({fps, marks, rows, radius: 2})` from [coverage.mjs](../scripts/cov
 
 Each result includes interval in ms, two-frame relative displacement at the cue, and peak centered speed in units/s within a disjoint window. A tie or zero speed gives a null peak. Widen a boundary peak before drawing conclusions, and flag unresolved truncation by a neighboring stroke. Record separate direction judgments when the camera moves. Never use peak speed as a hit detector. See [HIYUKI measurements](../../../../docs/planning/animation-research.md).
 
-For the [R1 capture](../../../../pipelines/hiyuki-student10/review-r1.mjs), pair each frame's `points.tip.stage` with `points.hips.stage` in `views['anh-film'].frames` or its wide counterpart. See [measure-r1](../../../../pipelines/hiyuki-student10/measure-r1.mjs) for the pixel conversion and clock. Take marks from the authored sequence and verify against the current clip. Sound cues may differ.
+For the [R1 capture](../../../../projects/studio-demo/pipelines/hiyuki-student10/review-r1.mjs), pair each frame's `points.tip.stage` with `points.hips.stage` in `views['anh-film'].frames` or its wide counterpart. See [measure-r1](../../../../projects/studio-demo/pipelines/hiyuki-student10/measure-r1.mjs) for the pixel conversion and clock. Take marks from the authored sequence and verify against the current clip. Sound cues may differ.
 
 ## Is the weapon hidden or foreshortened?
 

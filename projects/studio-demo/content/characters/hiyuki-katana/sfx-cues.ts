@@ -1,6 +1,6 @@
 // Procedural sound for HIYUKI's katana skill, cue by cue on the clip frames of the effects (projects/studio-demo/content/characters/hiyuki-katana/fx.ts).
 // Synthesized with packages/audio/dsp.ts only, no audio files. The same table renders in the browser (sfx.ts) and offline to
-// WAV for audition (pipelines/audio/hiyuki-katana.mjs).
+// WAV for audition (projects/studio-demo/pipelines/audio/hiyuki-katana.mjs).
 import { ar, at, band, bell, crackle, glide, lowNoise, metalModes, modal, osc, panSweep, swell, thump, type Ch, type Gen, type Mode, type RenderOpts } from "../../../../../packages/audio/dsp";
 import { bladeAir, contact } from "../../../../../packages/audio/foley";
 import { CUT_BORN, DOME_SWEEPS } from "./timing";
