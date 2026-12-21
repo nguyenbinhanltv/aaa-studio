@@ -192,7 +192,7 @@ Mọi thứ ở đây chạy trên clip đang ở thanh thời gian. Mã: `apps/
 
 ### HIYUKI
 
-Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu. Nhóm **Chiêu hoàn chỉnh** gồm 13 bản, kể cả các biến thể, Iai, [ba chiêu kiếm R1](../production/character/hiyuki.md), Lôi Trảm R3 và Thủy Trảm R2. Các nhóm còn lại chứa động tác chiến đấu và đoạn con. Cả danh sách có 105 mục. Chọn **Toàn thân** để theo máy quay của chiêu, **Góc rộng** để so quỹ đạo. Dùng thanh thời gian để tua và xem từng nhát. Các chiêu trình diễn này chưa gán sát thương hoặc phím mới trong Phòng tập.
+Chọn **HIYUKI → Kỹ năng VFX** và gõ tên có dấu hoặc không dấu. Nhóm **Chiêu hoàn chỉnh** gồm 13 bản, kể cả các biến thể, Iai, [ba chiêu kiếm R1](../production/character/hiyuki/r1.md), Lôi Trảm R3 và Thủy Trảm R2. Các nhóm còn lại chứa động tác chiến đấu và đoạn con. Cả danh sách có 105 mục. Chọn **Toàn thân** để theo máy quay của chiêu, **Góc rộng** để so quỹ đạo. Dùng thanh thời gian để tua và xem từng nhát. Các chiêu trình diễn này chưa gán sát thương hoặc phím mới trong Phòng tập.
 
 Để xem Thủy Trảm ở giây 11, mở `/?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11`. Đổi thành `/?ws=vfx&item=hiyuki&clip=Hiyuki_Lightning&t=2.65` để xem Lôi Trảm. Khi đã có GLB và bản phối WAV trong hai thư mục dựng R3 và R2, chạy `node pipelines/hiyuki-twin/elements-pack.mjs` để đóng gói lại chuyển động, quỹ đạo kiếm và âm thanh. Kiểm tra bằng `node tests/hiyuki-twin.mjs` và `node tests/studio-vfx-catalog.mjs`.
 
