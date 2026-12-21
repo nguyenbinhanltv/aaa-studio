@@ -1,5 +1,5 @@
 // The Studio's one way to open a VRM (round A8 of docs/planning/charakuru.md), gathered from Tuyết Ly's stand
-// (apps/studio/xueli.ts) and the old workshop's view (apps/studio/vrm/view.ts, until round A9 removes it). Every VRM
+// (apps/studio/xueli.ts) and the old VRM workshop's view (removed in round A9). Every VRM
 // character of the project opens through here in Nhân vật and Hoạt ảnh: Tuyết Ly, Tạ Hồi Yến and the characters
 // finished in Xưởng nhân vật (./project.ts). three-vrm reads the file; its VRMA motions bind through
 // three-vrm-animation. (Xưởng nhân vật's own steps 5-7 play the VRM with the engine's player,

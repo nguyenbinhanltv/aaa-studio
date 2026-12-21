@@ -45,9 +45,8 @@ const cases = [
   ['note from a form (text/plain)', '/__studio/notes', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: note }, 403],
   ['note, JSON from another site', '/__studio/notes', { method: 'POST', headers: { ...json, Origin: evil }, body: note }, 403],
   ['note, JSON same origin', '/__studio/notes', { method: 'POST', headers: { ...json, Origin: base, 'Sec-Fetch-Site': 'same-origin' }, body: note }, 200],
-  // The character workshop (tools/vite-vrm.ts). The writes name a character that does not exist, so a guard that let
+  // Xưởng nhân vật's routes (tools/vite-avatars.ts). The writes name a character that does not exist, so a guard that let
   // one through would get the engine's 404 and change nothing in the project's store.
-  ['VRM status, same origin', '/__vrm/status', {}, 200],
   ['avatars list, same origin', AV, {}, 200],
   ['avatars list, foreign Origin', AV, { headers: { Origin: evil } }, 403],
   ['avatars list, cross-site fetch', AV, { headers: { 'Sec-Fetch-Site': 'cross-site' } }, 403],
@@ -90,14 +89,14 @@ try {
     }, [base + '/__studio/notes', note.replace('000000-abc', '000002-bad')])
     console.log('ok  form-style POST from another origin sent (' + foreign + ')')
     // The workshop: the Studio's own create goes through; the same POST from the other origin does not.
-    await page.goto(base + '/__vrm/status')
+    await page.goto(base + '/__studio/notes')
     const made = await page.evaluate(async (url) => {
       const r = await fetch(url, { method: 'POST', headers: { 'X-Studio': '1', 'Content-Type': 'application/json' }, body: '{"name":"guard"}' })
       return r.status
     }, AV)
     console.log(`${made === 201 ? 'ok ' : 'BAD'} ${made} character from the Studio's page in Chrome`)
     assert.equal(made, 201, 'the Studio page cannot create a character')
-    await page.goto(`http://localhost:${port}/__vrm/status`)
+    await page.goto(`http://localhost:${port}/__studio/notes`)
     await page.evaluate(async (url) => {
       await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: '{"name":"forged"}' }).catch(() => {})
     }, base + AV)

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // The character studio at /studio: the game's engine with a viewer's shell.
 // Loaded on demand from src/main.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
@@ -48,8 +49,6 @@ import { SEED, studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
-import { CHARAKURU, studioCharakuru } from "./charakuru";
-import "./vrm/vrm.css";
 import { avatarStage } from "./avatar/stage";
 import { avatarWorkshop } from "./avatar/workspace";
 import { httpAvatarApi } from "./avatar/api";
@@ -447,23 +446,7 @@ export function mount(host: StudioHost) {
   // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
   // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
   // spot; leaving it brings the item back (choose). Its data is the project's routes (round A2; the default since A7);
-  // `?avatars=mock` uses the in-browser mock the tests drive. The old workshop (apps/studio/vrm/, the kit's copied look, dev server only)
-  // still opens over the viewport with the command vrm.legacy until A9 removes it; leaving the workspace closes it.
-  const tool = studioCharakuru({
-    rate: host.rate,
-    canvas: host.canvas,
-    left: () => sh.box().left,
-    leave(to?: string) {
-      choose(ITEMS.find((i) => i.id === to) ?? item);
-      // Back on the stage: the item is looked at where items are.
-      if (sh.ws.peek() === "charakuru") setWorkspace("character");
-    },
-  });
-  function openLegacy() {
-    if (!CHARAKURU) return;
-    setWorkspace("charakuru");
-    tool.show();
-  }
+  // `?avatars=mock` uses the in-browser mock the tests drive.
   const avatarData = new URLSearchParams(location.search).get("avatars") === "mock" ? mockAvatarApi() : { api: httpAvatarApi(activeProject()), agent: null };
   const workshopShown = computed(() => sh.ws() === "charakuru");
   // Its part of the browser; put in the browser's column below, in the parts' order.
@@ -483,7 +466,7 @@ export function mount(host: StudioHost) {
     // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
     picture: () => qa.frame(),
   });
-  /** __studio.avatar (and, for one round, __studio.charakuru): the workspace, plus the mock's agent for the tests. */
+  /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
   const avatarApi = Object.assign(workshop, {
     agent: avatarData.agent,
     show: () => setWorkspace("charakuru"),
@@ -505,8 +488,7 @@ export function mount(host: StudioHost) {
       host.rate(0);
       cam.cut();
     } else {
-      // Any way out of the workspace (the Phòng tập's toWs too): the old workshop closes, the item comes back.
-      tool.hide();
+      // Any way out of the workspace (the Phòng tập's toWs too): the item comes back.
       host.rate(workshopRate);
       queueMicrotask(() => choose(item));
       // The workshop's spot is far from the fighters': cut back, do not fly (as clean() does for a weapon's).
@@ -757,7 +739,6 @@ export function mount(host: StudioHost) {
   else sh.tools.append(audioButton);
   sh.popover({ id: "audio", label: "Âm thanh", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
-  shell.append(tool.root);
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
@@ -903,9 +884,6 @@ export function mount(host: StudioHost) {
         if (notes.writing) notes.close();
         else if (guide.shown) guide.close();
         else if (tree.clear()) return;
-        else if (tool.shown) {
-          if (!tool.escape()) choose(item);
-        }
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
         // Nothing floating: the focus goes back to the stage.
@@ -1012,10 +990,9 @@ export function mount(host: StudioHost) {
     fill: host.fill,
   };
   function runFx(f: Fx): Promise<unknown> {
-    // Studio v3 F1: the stage rests in Xưởng nhân vật (and behind the old workshop), so a move asked for there (R, the
-    // palette) never ended and its measure ran into the 15 s cap: back to the stage in Nhân vật first, as choosing an
-    // item does.
-    if (inWorkshop || tool.shown) setWorkspace("character");
+    // Studio v3 F1: the stage rests in Xưởng nhân vật, so a move asked for there (R, the palette) never ended and its
+    // measure ran into the 15 s cap: back to the stage in Nhân vật first, as choosing an item does.
+    if (inWorkshop) setWorkspace("character");
     // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
     if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
     if (vfx?.api.room()) void vfx.api.close();
@@ -1649,8 +1626,6 @@ export function mount(host: StudioHost) {
   function setWorkspace(id: WorkspaceId) {
     // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
     if (id !== "library" && vfx?.api.room()) void vfx.api.close();
-    // The VRM workshop belongs to its workspace (Studio v3 W1).
-    if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1775,8 +1750,6 @@ export function mount(host: StudioHost) {
         setWorkspace(w);
       },
     },
-    // Round A3: the old workshop (apps/studio/vrm/), on the dev server only, until A9 removes it.
-    { id: "vrm.legacy", title: "Mở xưởng VRM cũ (chỉ trên máy dev)", group: "Điều hướng", enabled: () => !!CHARAKURU, why: () => "chỉ chạy trên máy dev (npm run dev)", run: () => openLegacy() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
@@ -2274,11 +2247,8 @@ export function mount(host: StudioHost) {
       compare,
       ref,
       measure,
-      // Round A3: Xưởng nhân vật (apps/studio/avatar/workspace.ts). `charakuru` is its old name, kept as an alias for one
-      // round (removed in the round after A3); `vrm` is the old workshop of apps/studio/vrm/ until A9 removes it.
+      // Round A3: Xưởng nhân vật (apps/studio/avatar/workspace.ts).
       avatar: avatarApi,
-      charakuru: avatarApi,
-      vrm: tool,
       practice: practiceApi,
       lens: host.lens,
       tip: host.tip,

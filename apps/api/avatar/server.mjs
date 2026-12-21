@@ -1,6 +1,6 @@
 // The avatar engine's JSON API on its own (the kit's server.mjs without the kit UI): the 2.0.0 flow on
 // 127.0.0.1:PORT (8766), data in CHARAKURU_DATA_DIR or the kit's data folder. The Studio mounts the same
-// handlers on its Vite server (tools/vite-vrm.ts); this server is for agents and tests.
+// handlers per project on its Vite server (tools/vite-avatars.ts); this server is for agents and tests.
 //   node apps/api/avatar/server.mjs
 import http from 'node:http';
 import {sameOrigin} from './server-jobs.mjs';

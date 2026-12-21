@@ -1,5 +1,5 @@
 // Xưởng nhân vật, round A2 (docs/planning/charakuru.md section 3.2): the avatar engine's routes for one Studio project,
-// on the Vite server (tools/vite-vrm.ts, dev and preview) and on the local API (apps/api/server.ts).
+// on the Vite server (tools/vite-avatars.ts, dev and preview) and on the local API (apps/api/server.ts).
 //
 //   <base> = /studio-api/v1/projects/<project>/avatars      maps to the engine's routes (server-*.mjs):
 //   <base>                        /api/characters             GET list, POST {name?} create

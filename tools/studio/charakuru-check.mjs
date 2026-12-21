@@ -3,14 +3,13 @@
 // from the kit: packages/avatar/PROVENANCE.json, sha256 as copied in round A1) or a Charakuru kit
 // folder kept for reference (its RELEASE-MANIFEST.json).
 //   node tools/studio/charakuru-check.mjs [repo or kit folder]
-// The folder defaults to the engine the Studio uses (tools/studio/charakuru-config.mjs): the repo.
+// The folder defaults to the engine the Studio uses: this repo.
 // Tests compare `changed` before and after a run: the engine may differ from the record, a test must not change it.
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { charakuruConfig } from './charakuru-config.mjs'
 
 async function manifestOf(folder) {
   if (existsSync(join(folder, 'RELEASE-MANIFEST.json'))) return JSON.parse(await readFile(join(folder, 'RELEASE-MANIFEST.json'), 'utf8'))
@@ -34,11 +33,7 @@ export async function checkKit(kit) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const kit = process.argv[2] || charakuruConfig().kit
-  if (!kit) {
-    console.error('No avatar engine in this repo (apps/api/avatar)')
-    process.exit(2)
-  }
+  const kit = process.argv[2] || resolve(import.meta.dirname, '..', '..')
   const r = await checkKit(kit)
   console.log(`${r.version}: ${r.files - r.changed.length - r.missing.length}/${r.files} files match the record (${kit})`)
   for (const f of r.changed) console.log('  changed: ' + f)

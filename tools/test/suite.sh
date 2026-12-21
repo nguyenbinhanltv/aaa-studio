@@ -168,8 +168,7 @@ q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material s
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room; audit rows 11, 18: every VFX room through look
-q node tests/studio-stagekit-vrm.mjs # Studio v3 N3: the old VRM workshop's (vrm.legacy) 3D view on the stage (dev server, the avatar engine in the repo)
-q node tests/studio-charakuru.mjs # Charakuru A1: the old workshop on the repo engine, temp data folder
+q node tests/studio-avatar-dev.mjs # Round A9: Xưởng nhân vật on the dev server's real routes: list, pick, source saved, leave, guard, engine unchanged
 q node tests/studio-guard.mjs # Charakuru A1: the Studio endpoints refuse a foreign Origin, Host or form POST
 q node tests/studio-avatar.mjs "$DIST" # Round A3: Xưởng nhân vật on the mock API: shell, steps, one WebGL context, memory, browser, requests, undo, poll
 q node tests/studio-avatar-step4.mjs "$DIST" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
