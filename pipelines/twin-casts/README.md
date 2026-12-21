@@ -1,21 +1,23 @@
 # Twin Casts
 
-Open Twin-Casts.html in Chrome or Edge with WebGL 2. Both scenes and their synthesized sounds are embedded. Click Enable SFX. Drag to orbit, scroll to zoom, press C to reset the view, Space to pause, R to replay, M to toggle sound and the arrow keys to step frames. Each scene loops over 192 frames at 24 fps.
+Mở `work/twin-casts/Twin-Casts.html` bằng Chrome hoặc Edge có WebGL 2. Hai cảnh và âm tổng hợp của chúng đã nhúng sẵn. Bấm **Enable SFX** để nghe. Kéo để xoay, cuộn để phóng, C đặt lại góc nhìn, Space dừng, R phát lại, M bật tắt tiếng, phím mũi tên bước từng khung. Mỗi cảnh lặp 192 khung ở 24 fps.
 
-The real-time effects are character-free reconstructions. Camera depth, particle paths, flame shapes and surfaces are estimated from a single view. The default camera targets the original framing at 1280 × 720. Lens effects are screen-space.
+Hiệu ứng thời gian thực là bản dựng lại không có nhân vật. Độ sâu camera, đường bay hạt, dáng lửa và bề mặt được ước lượng từ một góc nhìn. Camera mặc định nhắm theo khung hình gốc 1280 × 720. Hiệu ứng ống kính là screen-space.
 
-- The 3D videos show the procedural effects with new synthesized stereo sound.
-- The 1to1 videos retain the supplied video streams, including their characters. New sound plays by default. The second audio track holds the original mix.
-- The comparison videos show the reference on the left and the recreation on the right.
-- The WAV files contain the new sound alone at 48 kHz.
+Thư mục đầu ra còn có:
 
-## Rebuild from the project root
+- video **3D**: hiệu ứng thủ tục với âm stereo tổng hợp mới;
+- video **1to1**: giữ nguyên luồng hình được cung cấp, kể cả nhân vật. Âm mới phát mặc định, track âm thứ hai là bản phối gốc;
+- video **compare**: bản tham chiếu bên trái, bản dựng lại bên phải;
+- WAV: riêng âm mới, 48 kHz.
 
-Use Node.js with the project dependencies including Three.js, esbuild and playwright-core, plus installed Chrome and FFmpeg.
+## Dựng lại từ gốc dự án
+
+Cần Node.js với dependency của dự án (Three.js, esbuild, playwright-core), Chrome và FFmpeg.
 
 ```powershell
 node pipelines/twin-casts/export.mjs render
 ./pipelines/twin-casts/compare.ps1 -References "$HOME/Downloads"
 ```
 
-Output goes to work/twin-casts. Omit render for viewer, WAV and silent headless smoke tests only. The comparison script expects crystal-prism-slash.mp4 and crimson-starburst-leap.mp4 and verifies video stream hashes after remuxing.
+Đầu ra nằm ở `work/twin-casts`. Bỏ `render` nếu chỉ cần trang xem, WAV và bài kiểm headless im lặng. Script so sánh cần crystal-prism-slash.mp4 và crimson-starburst-leap.mp4 trong thư mục `-References`, và kiểm mã băm luồng hình sau khi ghép lại.

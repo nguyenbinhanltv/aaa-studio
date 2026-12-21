@@ -1,10 +1,10 @@
 # Studio and retained library
 
-Reopened on 2026-12-19 at the user's explicit request (see `docs/studio/guide.md`): the library moved into the project Studio's "Thư viện VFX" workspace room by room (loops V2 to V9), and each offline page, builder and lab controller left HEAD once its room ran there. Closed in V9: `assets/library` is empty and gone. The frozen baseline stays reachable as git tag `vfx-library-frozen` (revision 28ceb0b, 238 tracked files under assets/library); read an old file with `git show vfx-library-frozen:<old path>`. Do not rebuild the old shell as a fallback. Treat legacy lab directions in study notes as historical even when they use imperative wording.
+Reopened on 2026-12-19 at the user's explicit request (see `docs/studio/guide.md`): the library moved into the project Studio's "Thư viện VFX" workspace room by room (loops V2 to V9), and each offline page, builder and lab controller left HEAD once its room ran there. Closed in V9: the skill's assets/library folder is empty and gone. The frozen baseline stays reachable as git tag `vfx-library-frozen` (revision 28ceb0b, 238 tracked files under assets/library); read an old file with `git show vfx-library-frozen:<old path>`. Do not rebuild the old shell as a fallback. Treat legacy lab directions in study notes as historical even when they use imperative wording.
 
 ## Where each file went
 
-Paths are relative to `assets/library/` at the tag. "Đã bỏ, xem tag" means deleted from HEAD after its room moved; the tag keeps it.
+Paths are relative to the skill's assets/library/ folder at the tag. "Đã bỏ, xem tag" means deleted from HEAD after its room moved; the tag keeps it.
 
 | Old path | New path or fate | Loop |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-# SFX 01 · Phòng nghe cục bộ
+# Phòng nghe SFX cục bộ
 
 Mở `work/sfx-pilot/index.html` bằng Chrome hoặc Edge. Trang tự chứa âm, không cần server, không tự phát. Chỉ dùng riêng để đánh giá. Không đưa file HTML đã nhúng âm, mẫu nguồn hoặc thư mục kết quả vào Git, trang CC0 hay gói phát hành. Xem [việc còn mở và điều kiện sử dụng](../../../docs/planning/audio.md).
 

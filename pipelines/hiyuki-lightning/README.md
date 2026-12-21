@@ -17,7 +17,7 @@ Mở Hiyuki.html trực tiếp bằng Chrome hoặc Edge có WebGL2. Nhấn Phá
 
 Các đoạn có thêm khóa cuối trùng đầu đoạn kế để nội suy. Vị trí hông theo sân, không cộng dồn lần nữa khi ghép. Điểm nhấn là mốc trình diễn. Bia là vật thể diễn hoạt theo thời gian. Chưa gắn luật chiến đấu.
 
-## Chỉnh sửa R3
+## Chuyển động
 
 Hiyuki giữ chuôi bằng cả hai tay khi xoay. Sau nhát ngang, cô xoay trụ, bật thấp hai lần và hạ trọng tâm trước khi tung người. Cô xoay tiếp trên không, co một gối, ngả lưng và chuyển mũi kiếm qua đầu. Cú chém trúng bia ở F158, hai khung trước khi chân tiếp đất. Cô hạ thấp tấn rồi quét kiếm về trước. Vệt kiếm, tiếng gió và nhịp sét dùng cùng đồng hồ với chuyển động.
 
