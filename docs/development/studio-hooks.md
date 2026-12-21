@@ -37,6 +37,8 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-ask="<việc>"]` | A **Nhờ agent** button in the Bước tab, by request kind: `images`, `image-fix`, `models`, `regenerate`, `materials`, `rig`, `expressions`, `expressions-redo`, `free`. |
 | `[data-field="features"]`, `[data-info="<khóa>"]` | **Đặc điểm cần giữ** and the fields of **Thông tin VRM** (`name`, `author`, `version`, `contact`, `avatar`, `commercial`, `modify`, `credit`). |
 | `[data-slot="step-tools"]` | Where a step's own tools go in the Bước tab (rounds A4 to A6). |
+| `[data-ui="avatar-proportion"]` | Step 4 **Tỉ lệ** in the Bước tab (round A5): `[data-part="head\|body"]` the part buttons, `[data-dim="h\|head\|sh\|leg"]` the four measurements as shown, `[data-num="h\|s\|x\|z\|y"]` the **Nhập số** fields, `[data-guides]` **Hiện ảnh ba mặt**, `[data-fit="front\|side"]` the picture being fitted, `[data-guide="opacity\|scale\|y\|x"]` its fields. |
+| `[data-ui="avatar-views"]`, `figure[data-view="front\|side"]` | The **Chính diện** and **Bên phải** frames of step 4 on the right of the viewport; the renderer draws into their boxes. |
 | `.av-request [data-act="copy-request"]` | **Chép lời nhờ** in the request dialog: copies the text and makes the request. |
 | `.st-guide section[data-src="keymap"]` | A part of the guide card built from the command table (`apps/studio/guide.ts`); `data-src="other"` for the mouse and the components' keys. |
 
@@ -58,6 +60,7 @@ Members new scripts often need:
 - `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`, `run(id)` (runs a row by the id that `find` returns).
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.tasks.list()`, `cancel(id)`.
 - `__studio.avatar` (round A3, **Xưởng nhân vật**): `shown`, `state()`, `refresh()`, `api` (the data client of `apps/studio/avatar/api.ts`, the mock until A2), `stage()` (the step on the shared stage, its geometries and textures), `slots` (`frame`, `stepTools`: where A4 to A6 put their tools), `agent` (the mock's agent: `begin(rid)`, `progress(rid, {step, line})`, `complete(rid)`, `fail(rid, reason)`; null with `?avatars=http`), `show()`, `hide()`. Its commands are `avatar.*`. `__studio.charakuru` is the same object, an alias kept for one round after A3. `__studio.vrm` is the old VRM workshop (`shown`, `show()`, `hide()`), opened with `vrm.legacy` on the dev server until A9.
+- `__studio.avatar.proportion` (round A5, step 4 **Tỉ lệ**): `state()` (status, read-only, the chosen part, the picture being fitted, `proportion`, `threeView`, `dims`, the stored `placements`, saves in flight, the three-view pictures loaded, `views` (frames drawn, their boxes as shares of the canvas), `gizmo` (on, the handle under the mouse, dragging)), `settled()` (resolves when every save has its answer), `handles()` (each gizmo handle's page position: `x`, `y`, `z`, `s`, `free`; null while the gizmo is off), `parts()` (the page position of the head and the body, for a click). Its commands: `avatar.part`, `avatar.propSet` (`{part, key: h\|s\|x\|y\|z, value}` in cm or %), `avatar.propReset`, `avatar.guides`, `avatar.guideView`, `avatar.guideSet` (`{key: scale\|y\|x\|opacity, value, view}`), `avatar.guideReset`.
 
 ### Changing the contract
 
