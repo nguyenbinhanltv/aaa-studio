@@ -15,6 +15,7 @@ import * as T from "three";
 import { pinnedModel } from "./project/session";
 import { fitXuyenVu } from "../../projects/studio-demo/content/characters/ta-hoi-yen-fit";
 import type * as YenMotion from "../../projects/studio-demo/content/characters/ta-hoi-yen-motion";
+import type { YenFighter, yenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import type { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
@@ -136,6 +137,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   const entries = new Map<string, Entry>();
   let yen: typeof YenMotion | undefined;
   let yenPlayer: ReturnType<typeof YenMotion.createYenMotion> | undefined;
+  let duel: YenFighter | null = null;
   let fittingSword: T.Object3D | undefined;
   let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
   let gripPose: typeof standPose;
@@ -379,6 +381,23 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     },
     load,
     rest,
+    // Borrow the exact preview rig for the fight. The turntable and its
+    // coordinate system stay behind. Only the fight advances the pose here.
+    enterFight(hero: T.Object3D, target: T.Vector3, build: typeof yenFighter) {
+      play("idle");
+      const motion = yenPlayer!;
+      for (const name of ["run", "dash", "combo"]) motion.pose(name, 0);
+      body.position.setScalar(0);
+      hero.add(body);
+      holder.visible = false;
+      duel = build(hero, target, motion, () => {
+        holder.add(body);
+        holder.visible = true;
+        duel = null;
+        rest();
+      });
+      return duel;
+    },
     show(on: boolean) {
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
@@ -397,6 +416,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
+      if (duel) return duel.now();
       const e = entries.get(playing);
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
@@ -412,7 +432,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     inPlace(on: boolean) {
       if (inPlace === on) return;
       inPlace = on;
-      if (playing) play(playing);
+      if (playing) {
+        const time = clock;
+        play(playing);
+        if (yen) {
+          clock = time;
+          pose(0);
+        }
+      }
     },
     tick(raw: number, rate: number) {
       if (!holder.visible || !mixer) return;

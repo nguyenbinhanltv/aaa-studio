@@ -44,6 +44,7 @@ export type CombatCtx = {
   distance: () => number;
   aim: () => void;
   reset: () => void;
+  hurt: () => void;
   nextAttack: () => void;
   b: T.Vector3;
   vfx: ReturnType<typeof havoc>;
@@ -63,11 +64,15 @@ export function combat(ctx: CombatCtx) {
     hold?: number,
     /** the heavy impact sound without the heavy number, sparks and shake (a kit's finishing contact) */
     loud = false,
+    /** A measured Xuyên Vũ contact uses its own power, without Qingxiao's gauges. */
+    contact?: T.Vector3,
   ) {
     if (!S.life) return;
-    const crit = !type && Math.random() < 0.24;
-    power *= party.multiplier;
-    party.reward();
+    const crit = !contact && !type && Math.random() < 0.24;
+    if (!contact) {
+      power *= party.multiplier;
+      party.reward();
+    }
     let n = Math.round(power * (crit ? 1.63 : 1) * (S.broken ? 1.42 : 1));
     S.life = Math.max(Math.min(S.life, 0), S.life - n);
     S.flinch = 1;
@@ -83,6 +88,7 @@ export function combat(ctx: CombatCtx) {
     }
     impact.copy(target);
     impact.y = 1.24;
+    if (contact) impact.copy(contact);
     fx.burst(
       impact,
       heavy ? 34 : 12,
@@ -152,7 +158,7 @@ export function combat(ctx: CombatCtx) {
         if (!S.invincible && distance() < 7) {
           S.hp = Math.max(0, S.hp - 1320);
           aim();
-          party.hurt(false);
+          ctx.hurt();
           S.buffered = null;
           S.stop = Math.max(S.stop, STOP_LIGHT);
           screen(tmp.subVectors(pos, target).normalize(), push);

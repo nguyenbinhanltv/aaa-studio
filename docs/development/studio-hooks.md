@@ -28,6 +28,7 @@ first Studio, the inspector's old class and the old ids `tab:Lab`, `tab:Cảnh`,
 | `[data-item="<id>"]`, `[data-kind="<kind>"]` | A row of the item tree (`qing`, `suhsin`, `w:jian`…) and its kind. |
 | `[data-clip="<name>"]` | A row of the clip list; its words are the clip code with `translate="no"`. |
 | `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` its small buttons. |
+| `[data-cmd="practice.fighter"]`, `[data-cmd="practice.hoiYen"]` | Bring Qingxiao or Tạ Hồi Yến onto the stage before taking direct control. |
 | `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera shots, speeds, test backdrops, the shared stage's Sáng and Tối, the Phòng tập's opponents. |
 | `[data-uniform="<name>"]` | A uniform's row in the Shader tab; its number box is `input[type=number]`. |
 | `[data-table="<id>"]`, `th[data-col]` | A table of the kit (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable headers. |

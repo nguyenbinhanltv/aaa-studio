@@ -1,5 +1,6 @@
 #hud.billows #panel,#hud.billows #target,#hud.billows #player,#hud.billows #abilities,#hud.billows #lock{opacity:0;pointer-events:none}
 #hud.billows button{pointer-events:none}
+#hud.xuyen-vu #teamAura{font-size:var(--st-text-sm);letter-spacing:normal}
 #teamAura,#hearts{font-size:11px;font-weight:600;text-align:center;color:#c4ffee;text-shadow:0 1px 3px #000;letter-spacing:.04em}
 #teamAura:not(:empty),#hearts{background:linear-gradient(90deg,transparent,#031821c7 20% 80%,transparent);padding:5px 0}
 #stance{letter-spacing:.12em;font-size:10px;text-transform:uppercase}

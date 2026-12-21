@@ -6,6 +6,7 @@
 // played again and again.
 import "../../arenas.css";
 import type { StudioHost } from "../../../studio";
+import type { YenFighter } from "../../../../../projects/studio-demo/content/practice/ta-hoi-yen";
 import type { studioCamera } from "../../../camera";
 import type { timeline } from "../../../timeline";
 import type { StudioState } from "../../../state";
@@ -35,6 +36,7 @@ export interface PracticeCtx {
   restore(s: StudioState): Promise<unknown>;
   /** Studio v3 W7: the opponent the Phòng tập's browser keeps (apps/studio/arenas/practice-panel.ts). */
   against(): Opponent;
+  prepareYen(): Promise<(() => YenFighter) | null>;
 }
 
 export function practice(c: PracticeCtx) {
@@ -63,11 +65,13 @@ export function practice(c: PracticeCtx) {
     for (const b of chips.children) (b as HTMLElement).setAttribute("aria-pressed", String((b as HTMLElement).dataset.opponent === kind));
   }
 
-  function enter() {
+  async function enter() {
     if (mode.captured) return;
+    const yen = c.item() === "ta-hoi-yen";
+    const start = yen ? await c.prepareYen() : null;
+    if (mode.captured || (yen && (!start || c.item() !== "ta-hoi-yen"))) return;
     saved = { state: c.snapshot(), looped: c.looped(), pos: host.pos.toArray() };
-    // Qingxiao; a boss or weapon item hands the stage to her.
-    if (saved.state.item !== "qing") c.choose("qing");
+    if (!start && saved.state.item !== "qing") c.choose("qing");
     c.loop(null);
     tl.setSpeed(1);
     tl.setLoop(false);
@@ -75,6 +79,7 @@ export function practice(c: PracticeCtx) {
     tl.reset();
     host.preview("idle");
     host.settle();
+    if (start) host.fighter(start());
     cam.detach();
     host.view(null, c.each);
     face(c.against());
@@ -89,6 +94,7 @@ export function practice(c: PracticeCtx) {
     const s = saved;
     if (!mode.captured || !s) return;
     saved = null;
+    if (s.state.item === "ta-hoi-yen") host.fighter(null);
     mode.set(false);
     detach();
     root.classList.remove("studio-practice");
