@@ -1,30 +1,30 @@
-# Quy tắc tổ chức dự án
+# Project organization rules
 
-**Đang áp dụng** · 21/12/2026
+**In force** · 2026-12-21
 
-## Cây thư mục
+## Folder tree
 
-- Ở gốc chỉ có hai tài liệu: README và AGENTS. Không còn `src/`.
-- Ứng dụng nằm trong `apps`: giao diện ở `apps/studio`, API ở `apps/api`, adapter stdio ở `apps/mcp`, worker ở `apps/worker`. Backend dùng chung một kho và một tiến trình ghi.
-- Module dùng chung nằm trong `packages` (core, renderer, animation, audio, vfx, runtime), import bằng đường dẫn nội bộ.
-- Nội dung mẫu thuộc [Studio Demo](../../projects/studio-demo/README.md) trong `projects`. Chỉ đăng ký file có nguồn xác định trong catalog. Không tạo dự án bằng cách quét thư mục. Dữ liệu game bên ngoài đi qua profile trong `projects` và importer của game.
-- Hợp đồng với game kết nối nằm trong `integrations`. Công cụ tạo nội dung theo quy trình nằm trong `pipelines`, dùng chung module cần thiết với dự án. Cổng kiểm thử, audit và plugin phát triển nằm trong `tools`; bài kiểm nằm trong `tests`.
-- Mã và tài sản bên thứ ba giữ nguyên trong `vendor` và `LICENSES`. Tệp phân phối nằm trong `public`.
-- Bản build, log và DB local không vào Git: build vào `work/<name>`, kho Studio ở AAA_HOME. Model từ 5 MB trở lên không commit, dựng lại từ pipeline.
+- The root holds only two documents: README and AGENTS. There is no `src/` any more.
+- Applications live in `apps`: the interface in `apps/studio`, the API in `apps/api`, the stdio adapter in `apps/mcp`, the worker in `apps/worker`. The backend shares one store and one writing process.
+- Shared modules live in `packages` (core, renderer, animation, audio, vfx, runtime) and are imported by internal paths.
+- Sample content belongs to [Studio Demo](../../projects/studio-demo/README.md) in `projects`. Only files with a known source are registered in the catalog. Never create a project by scanning folders. Outside game data goes through a profile in `projects` and that game's importer.
+- Contracts with connected games live in `integrations`. Content-making tools that follow a process live in `pipelines` and share the modules they need with the project. The test gate, audits and development plugins live in `tools`; tests live in `tests`.
+- Third-party code and assets stay unchanged in `vendor` and `LICENSES`. Shipped files live in `public`.
+- Builds, logs and local databases stay out of Git: build into `work/<name>`, the Studio store is in AAA_HOME. Models of 5 MB or more are not committed; they are rebuilt from their pipeline.
 
-## Tài liệu
+## Documentation
 
-- [Mục lục tài liệu](../README.md) liệt kê mọi tài liệu trong `docs`. Mỗi chủ đề có một trang hiện hành; sửa đúng trang đó trước khi tạo chủ đề mới.
-- Tài liệu trong `docs` và README của pipelines, projects, integrations, LICENSES viết bằng tiếng Việt. Skill (`.agents/skills`) và AGENTS viết bằng tiếng Anh vì dành cho agent.
-- Tài liệu chỉ nói điều đang đúng. Kế hoạch đã xong thành hướng dẫn hoặc kết quả hiện hành, bỏ phần kế hoạch; lịch sử ở Git. Tiêu đề không mang nhãn vòng việc.
-- Đường dẫn ghi tương đối từ gốc repo. Đường dẫn ngoài repo ghi rõ repo hoặc ổ đĩa. Việc dự kiến được mô tả bằng lời, không liên kết tới file chưa có.
+- The [docs index](../README.md) lists every document in `docs`. Each topic has one current page; update that page before creating a new topic.
+- All project documentation is written in English (user, 2026-12-21): `docs`, the READMEs of pipelines, projects and integrations, LICENSES, skills (`.agents/skills`) and AGENTS. Chat with the user and the Studio's interface stay Vietnamese, so a doc quotes a UI label exactly as it appears on screen (in Vietnamese), with a short English gloss on first use when it helps. The UI glossary `.agents/skills/studio-ui/references/terms.md` stays Vietnamese because `check-ui.mjs` reads it.
+- Documents state only what is true now. A finished plan becomes a guide or the current result, and the plan part is removed; history is in Git. Titles carry no round labels.
+- Paths are written relative to the repo root. Paths outside the repo name the repo or drive. Planned work is described in words, never linked to files that do not exist yet.
 
-## Đặt tên và lịch sử
+## Naming and history
 
-- Mỗi tính năng có một bản mặc định. Không gắn số phiên bản hay hậu tố old, new, final, latest, copy, backup vào tên file để giữ lịch sử. Tra nội dung cũ bằng Git.
-- Khi kế hoạch hoàn tất, chuyển quyết định, cách dùng và điều kiện nghiệm thu còn cần vào tài liệu chuẩn. Khi bỏ hoặc gộp một tài liệu, chuyển liên kết đang dùng và quyết định còn mở trước. Không tạo kho lưu kế hoạch trong repo.
-- Giữ nguyên các định danh có nghĩa kỹ thuật: phiên bản giao thức, thứ tự migration, số revision, ID chiêu, mã model được cấp phép, phiên bản thư viện và asset đã ghim. Quy tắc đặt tên không áp lên chúng.
+- Each feature has one default version. Never add version numbers or suffixes such as old, new, final, latest, copy or backup to a file name to keep history. Look up old content in Git.
+- When a plan is finished, move the decisions, usage and acceptance criteria that are still needed into the canonical docs. When removing or merging a document, move its live links and open decisions first. Do not keep a plan archive in the repo.
+- Keep identifiers with a technical meaning unchanged: protocol versions, migration order, revision numbers, move IDs, licensed model codes, library versions and pinned assets. The naming rules do not apply to them.
 
-## Kiểm tra
+## Checks
 
-Chạy `node tools/test/docs.mjs` và `node tools/test/layout.mjs` sau mỗi lần đổi đường dẫn, hoặc `npm run check:layout` (thêm deadcode và catalog). `layout.mjs` từ chối tài liệu lạ ở gốc, thư mục gốc đã thay thế, tên có hậu tố phiên bản, tài liệu trùng nội dung, tài liệu chưa có trong mục lục, liên kết hỏng và import tương đối tới file không có hoặc tới đường dẫn cũ. Người đổi cấu trúc sửa luôn nơi gọi và bài kiểm.
+Run `node tools/test/docs.mjs` and `node tools/test/layout.mjs` after every path change, or `npm run check:layout` (adds deadcode and catalog). `layout.mjs` rejects stray documents at the root, superseded root folders, names with version suffixes, duplicate documents, documents missing from the index, broken links and relative imports of missing files or old paths. Whoever changes the structure also fixes the callers and the tests.
