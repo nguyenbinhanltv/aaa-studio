@@ -305,8 +305,10 @@ export function mount(host: StudioHost) {
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
     const avatarRate = host.rate();
-    avatar.tick(!replay.fixed && avatarRate > 0 ? raw / avatarRate : raw, avatarRate);
-    for (const stand of vrmStands) stand.tick(raw, host.rate());
+    const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
+    avatar.tick(wall, avatarRate);
+    hoiYen.tick(wall, avatarRate);
+    xueli.tick(raw, avatarRate);
     insp?.tick();
     tl?.frame();
     lanes?.frame();
@@ -1312,6 +1314,13 @@ export function mount(host: StudioHost) {
   // The Phòng tập and the Kỹ năng VFX play moves: opening either workspace brings the fight in.
   effect(() => {
     const ws = sh.ws();
+    if (item.id === TA_HOI_YEN.id && hoiYen.ready) {
+      if (ws === "animation" && !tl?.clip) tl?.pick("idle");
+      if (ws === "character" && tl?.clip) {
+        hoiYen.rest();
+        tl.reset();
+      }
+    }
     if (ws === "arena") void needFight().catch(() => {});
     else if (ws === "vfx") void fightFirst();
   });
@@ -1393,7 +1402,7 @@ export function mount(host: StudioHost) {
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
             if (openIai && o === avatar && tl?.pick(KATANA_CLIP)) tl.seek(0);
-            else if (o !== hoiYen) tl?.pick("idle");
+            else if (o !== hoiYen || sh.ws() === "animation") tl?.pick("idle");
           });
         return;
       }

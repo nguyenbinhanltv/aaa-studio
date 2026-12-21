@@ -249,6 +249,27 @@ try {
       assert.equal(equipped.bones, report.items['ta-hoi-yen'].bones)
       assert(!equipped.names.includes('XuyenVu_Saya'))
       assert(equipped.triangles > report.items['ta-hoi-yen'].triangles)
+      await fit.evaluate(() => window.__studio.ready)
+      await tab(fit, 'ws:animation')
+      const takes = await fit.evaluate(() => {
+        const s = window.__studio
+        return s.tl.list().map(({name, dur, fps, hits}) => {
+          s.tl.pick(name)
+          s.tl.seek(dur / 2)
+          return { name, fps, dur, hits, now: s.now(), triangles: s.characters.model().triangles }
+        })
+      })
+      assert.deepEqual(takes.map(c => c.name), ['idle','run','dash','atk1','atk2','atk3','combo'])
+      for (const c of takes) {
+        assert.equal(c.fps, 60)
+        assert.equal(c.now.name, c.name)
+        assert(Math.abs(c.now.t - c.dur / 2) < 1e-5)
+        assert.equal(c.triangles, equipped.triangles, 'only one sword when playing ' + c.name)
+      }
+      assert.deepEqual(takes.at(-1).hits.map(t => Math.round(t * 60)), [17,43,82])
+      await tab(fit, 'ws:character')
+      assert.equal(await fit.evaluate(() => window.__studio.now().name), '')
+      assert.equal(await fit.evaluate(() => window.__studio.characters.model().triangles), equipped.triangles)
     } finally {
       await fit.close()
     }
