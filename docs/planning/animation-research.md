@@ -241,7 +241,7 @@ Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/a
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
 
-**Sources read on 2026-12-21. No pilot has run yet and the skill is unchanged by this track.** Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+**Sources read and pilot T2-1 run on 2026-12-21. Pilots T2-2 to T2-4 have not run and the skill is unchanged by this track.** Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
 
 ### What was read and how far it can be trusted
 
@@ -265,6 +265,33 @@ Limits that apply to every row: attached videos and images were not viewed, repl
 Parked: あかさき, [08/06/2026](https://x.com/akasaki1211/status/2063965192011305144) and [09/06/2026](https://x.com/akasaki1211/status/2064360291820069240), a view of source, offset and result curves; useful as a debug plot, not as a rule. Dropped: a 2019 post crediting the Gears team, with no technical claim. No source compares foot sliding between the three methods, and two failure reports seen in search results (feet under the floor, legs breaking) could not be traced to a post.
 
 **Pilot T2-1.** Offline, on sampled HIYUKI clip data. Take interrupt pairs (attack recovery into jog, jog into a draw cut, a reaction into idle) at several source phases. Run crossfade, inertialization and dead blending with the same blend time. Measure the angular velocity jump at the switch, support-foot slide, foot sink below the floor, the remaining deviation after 0.4 s, and that authored event counts are unchanged. Then test whether Holden's cost ranks the entry frames. **Reject** a method that moves a contact or delays control. **Reject** the cost as an entry-frame rule if its rank correlation with the measured jump is below 0.6. Keep the crossfade if the differences cannot be seen at normal speed.
+
+**Result of T2-1 (21/12/2026).** Run offline on four clips in HIYUKI's GLB (walk, idle, the iai draw performance, cheer): 6 interrupt pairs and 328 cases, with a 0.2 s blend and with the 0.1 s blend her cancel uses today. Each cell for 0.2 s is median / 90th percentile / worst.
+
+| Measure | Crossfade | Inertialization | Dead blending |
+|---|---:|---:|---:|
+| Joint rate change across the switch (deg/s) | 186 / 672 / 830 | 148 / 348 / 468 | 101 / 192 / 236 |
+| Peak kick of the correction (deg/s²) | 20 290 / 72 949 / 1 316 998 | 14 771 / 26 368 / 32 828 | 13 718 / 20 721 / 1 283 652 |
+| Toe travel while the destination has that foot planted, both feet (mm) | 224 / 751 / 2623 | 230 / 577 / 1282 | 227 / 587 / 1382 |
+| Sink below the floor (mm) | 3.0 / 19.6 / 109 | 1.4 / 11.1 / 123 | 1.9 / 10.7 / 130 |
+| Growth of a joint's offset after the switch (deg) | 3.7 / 20.1 / 33.0 | 2.3 / 11.3 / 17.4 | 3.5 / 16.9 / 29.6 |
+
+- **Feet are not decided by the blend method.** Toe travel is within 20 mm between the three methods in 223 of 328 cases, and the medians differ by 3 %. Every method sinks more than 100 mm in its worst case (the iai performance interrupted into a walk). A foot solve after the blend decides this; HIYUKI's combat rig already has one.
+- **A per-frame shortest-arc blend can flip.** In 32 crossfade cases and 16 dead-blending cases the right upper arm kicks by more than 200 000 deg/s². In every one of them the two clips hold that joint 160–178° apart, so the shortest arc changes side during the blend. Inertialization fixes the offset once at the switch and had no such case.
+- **The Hermite prototype overshoots.** Without a guard a joint's offset grows by up to 17.4° at 0.2 s and 36.7° at 0.1 s before it decays.
+- **The transition cost does not rank entry frames here.** Its rank correlation with what was measured afterwards reaches 0.6 in 4 of 51 comparisons (highest 0.75). By the rule set before the run it is rejected as an entry-frame rule on this data.
+- At 0.1 s the order is the same and every method kicks harder: the median rate change across the switch is 474, 390 and 365 deg/s.
+
+Limits. No render was reviewed, so "visible at normal speed" is not judged. The clips are the raw ones in the GLB, not the approved gait pack or the combat move set. Feet are measured at the toe joints, not on the sole mesh. Inertialization is the unguarded Hermite prototype the skill describes, and dead blending uses one fixed 0.1 s half-life rather than the author's per-joint fit. The cost uses the rotations of 22 body joints only.
+
+**Decision proposed.** Keep HIYUKI's current blend; this evidence does not justify inertialization at runtime. Two candidates for the skill, each waiting for a second case: a check for joints more than 150° apart across a blend window, and a note that the Hermite prototype needs an overshoot guard. The next step is to look for the flip in the real cancels of the combat rig.
+
+```powershell
+node pipelines/hiyuki-iai/blend-test.mjs
+node pipelines/hiyuki-iai/blend-study.mjs work/x-research/claude/t2-1 0.2
+```
+
+[The three methods](../../pipelines/hiyuki-iai/blend.mjs) are pure functions with [their own checks](../../pipelines/hiyuki-iai/blend-test.mjs); [the study](../../pipelines/hiyuki-iai/blend-study.mjs) writes one table and one JSON file per blend length.
 
 ### Question 2 · Do hair, skirt and sash stay stable?
 
