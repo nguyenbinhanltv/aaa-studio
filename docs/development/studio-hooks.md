@@ -1,68 +1,58 @@
-# Studio hooks
+# Móc giao diện Studio
 
-What tests, tools and agents hold on to in the Studio's page: the `data-*` attributes, the `window.__studio` contract and
-the rules for changing either (Studio v3 F2, v2's L8). Class names (`.st-*`, `.sh-*`, `.ui-*`) are styling and may change;
-a script that needs an element uses one of the hooks below or asks `__studio`. The skill
-[studio-ui](../../.agents/skills/studio-ui/SKILL.md) tells agents how to build interface that keeps them.
+Những gì test, công cụ và agent bám vào trong trang Studio: thuộc tính `data-*`, hợp đồng `window.__studio` và luật đổi chúng. Tên class (`.st-*`, `.sh-*`, `.ui-*`) chỉ để trang trí và có thể đổi; script cần một phần tử thì dùng một móc dưới đây hoặc hỏi `__studio`. Skill [studio-ui](../../.agents/skills/studio-ui/SKILL.md) hướng dẫn agent làm giao diện giữ được các móc này. Cách dùng giao diện: [hướng dẫn Studio](../studio/guide.md).
 
-## Regions and panels: `data-ui`
+## Vùng và bảng: `data-ui`
 
-| Hook | What it is |
+| Móc | Là gì |
 |---|---|
-| `[data-ui="top"]`, `rail`, `browser`, `viewport`, `transport`, `inspector`, `dock`, `status` | The eight regions of the docked shell (`apps/studio/ui/shell.ts`). A region that shows has `data-open="true"`. |
-| `[data-ui="ws:<id>"]` | A workspace's tab on the rail: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena`. `#studio` carries the open one as `data-ws`. |
-| `[data-ui="tab:<name>"]`, `[data-ui="dock:<name>"]` | A tab of the inspector or of the dock, by its Vietnamese name (`tab:Shader`, `dock:Hiệu năng`); `aria-selected="true"` on the open one. Its panel is `section[data-pane="<name>"]`. |
-| `[data-ui="panel:<id>"]` | The top bar's panel switches (`browser`, `inspector`, `dock`) and the floating layers (`panel:scene`, `panel:audio`). |
-| `[data-part="<part>"]` | A part of the browser that a workspace's contract shows (`tree`, `picker`, `clips`, `moves`, `rooms`, `charakuru`, `sfx`, `practice`; `apps/studio/workspaces.ts`). |
-| `[data-ui="palette"]` | The Ctrl+K palette's content, inside its dialog. |
+| `[data-ui="top"]`, `rail`, `browser`, `viewport`, `transport`, `inspector`, `dock`, `status` | Tám vùng của vỏ gắn cố định (`apps/studio/ui/shell.ts`). Vùng đang hiện có `data-open="true"`. |
+| `[data-ui="ws:<id>"]` | Tab của một workspace trên rail: `character`, `charakuru`, `animation`, `vfx`, `sfx`, `library`, `arena`. `#studio` mang workspace đang mở ở `data-ws`. |
+| `[data-ui="tab:<tên>"]`, `[data-ui="dock:<tên>"]` | Tab của bảng Thuộc tính hoặc bảng dưới, theo tên tiếng Việt (`tab:Shader`, `dock:Hiệu năng`); tab đang mở có `aria-selected="true"`. Nội dung của nó là `section[data-pane="<tên>"]`. |
+| `[data-ui="panel:<id>"]` | Nút hiện/ẩn bảng ở thanh trên (`browser`, `inspector`, `dock`) và các lớp nổi (`panel:scene`, `panel:audio`). |
+| `[data-part="<phần>"]` | Một phần của bảng Danh mục mà hợp đồng workspace cho hiện (`tree`, `picker`, `clips`, `moves`, `rooms`, `charakuru`, `sfx`, `practice`; `apps/studio/workspaces.ts`). |
+| `[data-ui="palette"]` | Nội dung bảng lệnh Ctrl+K, trong hộp thoại của nó. |
 
-The ids are the same as `__studio.ui.show(id)` takes. The old drawers' hooks (the drawer and Lab attributes of the
-first Studio, the inspector's old class and the old ids `tab:Lab`, `tab:Cảnh`, `dock:Rig`) went in Studio v3 F2.
+Các id này chính là id mà `__studio.ui.show(id)` nhận. Móc của các ngăn cũ (thuộc tính ngăn kéo và Lab, class cũ của bảng Thuộc tính, id `tab:Lab`, `tab:Cảnh`, `dock:Rig`) đã bỏ; dùng `panel:dock`, `panel:scene`, `tab:Rig`.
 
-## Controls and rows
+## Nút và dòng
 
-| Hook | What it is |
+| Móc | Là gì |
 |---|---|
-| `[data-cmd="<id>"]` | Every button of the Studio runs one command of `apps/studio/ui/commands.ts`; the attribute is its id (`play.toggle`, `perf.measureAll`). `tests/studio-ui.mjs` part `keys` fails on a shown button without one. |
-| `[data-act="<what>"]` | A control of a bar whose command takes no item: `play`, `back`, `fwd`, `loop`, `still`, `spin`, `dummy`, `again`, `hud`, `single-keys`. |
-| `[data-item="<id>"]`, `[data-kind="<kind>"]` | A row of the item tree (`qing`, `suhsin`, `w:jian`…) and its kind. |
-| `[data-clip="<name>"]` | A row of the clip list; its words are the clip code with `translate="no"`. |
-| `[data-fx="<id>"]` | A row of the move list (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` its small buttons. |
-| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Camera shots, speeds, test backdrops, the shared stage's Sáng and Tối, the Phòng tập's opponents. |
-| `[data-uniform="<name>"]` | A uniform's row in the Shader tab; its number box is `input[type=number]`. |
-| `[data-table="<id>"]`, `th[data-col]` | A table of the kit (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; sortable headers. |
-| `[data-stat="<name>"]` | A number of the Sổ nhân vật (`triangles`, `bones`, `meshes`…), as written. |
-| `[data-sfx="<id>"]` | A row of the Thư viện SFX. |
-| `[data-value]` | A tab of the kit's Tabs component carries its id there (`apps/studio/ui/tabs.ts`). |
-| `[data-state]` | The kit's open, closed, active and checked states (as Radix writes them). |
-| `.st-guide section[data-src="keymap"]` | A section of the guide made from the command table (`apps/studio/guide.ts`); `data-src="other"` for the mouse and component keys. |
+| `[data-cmd="<id>"]` | Mọi nút của Studio chạy một lệnh của `apps/studio/ui/commands.ts`; thuộc tính là id lệnh (`play.toggle`, `perf.measureAll`). Phần `keys` của `tests/studio-ui.mjs` báo lỗi khi một nút đang hiện không có nó. |
+| `[data-act="<việc>"]` | Nút của một thanh mà lệnh không nhận mục: `play`, `back`, `fwd`, `loop`, `still`, `spin`, `dummy`, `again`, `hud`, `single-keys`, `practice` (vào Phòng tập), `leave` (thoát điều khiển), `place` (Đặt vào cảnh), `measure-run`, `measure-set-tall`, `ref-file`, `ref-follow`, `ref-match`, `ref-diff`. |
+| `[data-item="<id>"]`, `[data-kind="<loại>"]` | Dòng của cây mục (`qing`, `suhsin`, `w:jian`…) và loại của nó. |
+| `[data-clip="<tên>"]` | Dòng của danh sách clip; chữ là mã clip, có `translate="no"`. |
+| `[data-fx="<id>"]` | Dòng của danh sách chiêu (`E`, `R`, `chain`); `[data-slow]`, `[data-loop]` là các nút nhỏ của dòng. |
+| `[data-shot]`, `[data-speed]`, `[data-arena]`, `[data-ground]`, `[data-opponent]` | Góc máy, tốc độ, phông thử, Sáng và Tối của sân chung, đối thủ của Phòng tập. |
+| `[data-uniform="<tên>"]` | Dòng của một uniform ở tab Shader; ô số của nó là `input[type=number]`. |
+| `[data-table="<id>"]`, `th[data-col]` | Bảng của bộ thành phần (`apps/studio/ui/table.ts`): `perf`, `marks`, `compare`, `footlocks`…; tiêu đề cột sắp xếp được. |
+| `[data-stat="<tên>"]` | Một số của Sổ nhân vật (`triangles`, `bones`, `meshes`…), đúng như hiện. |
+| `[data-sfx="<id>"]` | Dòng của Thư viện SFX. |
+| `[data-value]` | Tab của thành phần Tabs mang id ở đây (`apps/studio/ui/tabs.ts`). |
+| `[data-state]` | Trạng thái mở, đóng, đang chọn, đã đánh dấu của bộ thành phần (theo cách Radix ghi). |
+| `.st-guide section[data-src="keymap"]` | Một phần của thẻ hướng dẫn dựng từ bảng lệnh (`apps/studio/guide.ts`); `data-src="other"` cho chuột và phím của thành phần. |
 
-## Page state
+## Trạng thái trang
 
-- `canvas[data-ready]`: the first frame is drawn; then `await __studio.ready` (`{ item, set }`).
-- `<html>` carries `data-studio-item`, `data-studio-shot`, and while a clip or move is on the bar `data-studio-clip`, `data-studio-fx`.
-- `#mute` (top bar) and `localStorage.vesper_audio_mix_v1.muted`: tests mute before anything plays.
+- `canvas[data-ready]`: khung hình đầu đã vẽ; sau đó `await __studio.ready` (`{ item, set }`).
+- `<html>` mang `data-studio-item`, `data-studio-shot`, và khi một clip hay chiêu đang ở thanh thời gian thì `data-studio-clip`, `data-studio-fx`.
+- `#mute` (thanh trên) và `localStorage.vesper_audio_mix_v1.muted`: test tắt tiếng trước khi phát gì.
 
 ## `window.__studio`
 
-`__studio.version` is `"3.0.0"`. The members tests and tools call are locked in `tests/contracts/studio-api.json` and
-checked by `node tests/studio-ui.mjs <build> keys`. Version 2 added `version`, `commands`, `ui`, `tasks`, `history`,
-`snapshot`, `restore`, `link` and `palette` (`apps/studio/api.ts`); version 3 dropped `safe` (the viewport cell is
-`__studio.ui.viewport()`, a `DOMRect`).
+`__studio.version` là `"3.0.0"`. Các thành viên mà test và công cụ gọi được khóa trong `tests/contracts/studio-api.json` và kiểm bằng `node tests/studio-ui.mjs <build> keys`. Bản 2 thêm `version`, `commands`, `ui`, `tasks`, `history`, `snapshot`, `restore`, `link` và `palette` (`apps/studio/api.ts`); bản 3 bỏ `safe` (ô viewport là `__studio.ui.viewport()`, một `DOMRect`).
 
-The ones a new script needs most:
+Những thành viên script mới hay cần:
 
-- `__studio.commands.list()`, `has(id)`, `run(id, args)`: every action of the Studio, the same a button or a key runs.
+- `__studio.commands.list()`, `has(id)`, `run(id, args)`: mọi việc của Studio, đúng việc mà nút hay phím chạy.
 - `__studio.ui.list()`, `show(id)`, `toggle(id)`, `has(id)`, `viewport()`, `workspace()`.
-- `__studio.choose(id)`, `fx(id)`, `tl` (the timeline: `pick`, `seek`, `step`, `clip`, `stopped`, `fps`), `now()`.
-- `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`, `run(id)` (a row by the id `find` gives, Studio v3 F1).
+- `__studio.choose(id)`, `fx(id)`, `tl` (thanh thời gian: `pick`, `seek`, `step`, `clip`, `stopped`, `fps`), `now()`.
+- `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`, `run(id)` (chạy một dòng theo id mà `find` cho).
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.tasks.list()`, `cancel(id)`.
 
-### Changing the contract
+### Đổi hợp đồng
 
-1. **Adding** a member or a hook: add it, name it here and in `docs/studio/guide.md`, and use it in the test that covers it.
-2. **Renaming or dropping** one: keep the old name as an alias for one round, with a comment naming the round that takes
-   it away; move every caller in `apps/`, `packages/`, `projects/`, `pipelines/`, `tests/`, `tools/` and the skills' scripts to the new name.
-3. **Taking the alias away**: bump the major version of `__studio.version` in `apps/studio/api.ts`, edit
-   `tests/contracts/studio-api.json` (its `about` says what went and when) and the version the `keys` part expects,
-   in the same commit. `grep -rn "<old name>" src tests tools` gives 0 lines after it.
+1. **Thêm** một thành viên hay một móc: thêm vào, ghi tên ở đây và trong `docs/studio/guide.md`, và dùng nó trong test phủ phần đó.
+2. **Đổi tên hay bỏ** một cái: giữ tên cũ làm bí danh một vòng, kèm chú thích ghi vòng sẽ bỏ nó; chuyển mọi chỗ gọi trong `apps/`, `packages/`, `projects/`, `pipelines/`, `tests/`, `tools/` và script của các skill sang tên mới.
+3. **Bỏ bí danh**: tăng phiên bản chính của `__studio.version` trong `apps/studio/api.ts`, sửa `tests/contracts/studio-api.json` (trường `about` ghi cái gì đã bỏ và khi nào) và phiên bản mà phần `keys` chờ, trong cùng một commit. Sau đó `grep -rn "<tên cũ>" apps packages projects pipelines tests tools` ra 0 dòng.
