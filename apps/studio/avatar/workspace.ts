@@ -30,6 +30,7 @@ import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORD
 import type { avatarStage } from "./stage";
 import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 import { steps13, type AskGate } from "./steps/steps13";
+import { lateSteps } from "./steps/late";
 
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
@@ -645,7 +646,7 @@ export function avatarWorkshop(o: {
     const s = stepOf(v);
     put(frameTitle, placeName(v));
     put(frameText, s.does);
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -788,6 +789,9 @@ export function avatarWorkshop(o: {
   // Round A5: step 4 Tỉ lệ.
   const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 
+  // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
+  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note });
+
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
     get shown() {
@@ -815,5 +819,7 @@ export function avatarWorkshop(o: {
     proportion,
     /** Steps 1-3 (A4): the early data on view, the open image, the marks, the meshes; flush() sends what waits. */
     early: { state: early.state, flush: early.flush },
+    /** Steps 5-7 and Đã xong: the tools' values and the figure in numbers. */
+    late,
   };
 }

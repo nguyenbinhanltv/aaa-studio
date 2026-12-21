@@ -9,7 +9,7 @@
 //   - remake goes back to an earlier step (optionally on a copy), finished goes off.
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 // Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
-import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Request } from "./api";
+import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Motion, type Request } from "./api";
 import { kindOf, placeIndex, RUNNING, type KindId, type Place, type StepId } from "./steps";
 import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
 import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putOverlay, putSource, serverInput, undoAfter, type EarlyData } from "./steps/mock-early";
@@ -60,6 +60,21 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     throw new AvatarError(code);
   };
   const row = (id: string) => rows.get(id) ?? fail("not_found");
+  const motions: Motion[] = [];
+  const samples = new Map<string, Promise<{ url: string; size: number }>>();
+  const sampleBytes = (name: string, expressions: boolean) => {
+    const key = `${name}|${expressions}`;
+    let got = samples.get(key);
+    if (!got)
+      samples.set(
+        key,
+        (got = import("../../../packages/avatar/sample-vrm.mjs").then(({ sampleVRM }) => {
+          const bytes = sampleVRM({ name, expressions });
+          return { url: URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" })), size: bytes.byteLength };
+        })),
+      );
+    return got;
+  };
   const running = () => !!current && RUNNING.includes(current.stage);
   const writable = (id: string) => {
     if (running() && current!.characterId === id) fail("locked");
@@ -138,7 +153,16 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   const api: AvatarApi = {
     kind: "mock",
     listCharacters: async () => ordered().map(item),
-    getCharacter: async (id) => detail(row(id)),
+    async getCharacter(id) {
+      const r = row(id),
+        d = detail(r);
+      // Round A6: from Rig on, a small VRM made in code (packages/avatar/sample-vrm.mjs) stands for the agent's.
+      if (LEVEL[r.step] >= 3 || r.finished) {
+        const bytes = await sampleBytes(r.name, LEVEL[r.step] >= 4 || r.finished);
+        Object.assign(d, { files: { ...d.files, vrm: bytes.url }, vrmSize: bytes.size });
+      }
+      return d;
+    },
     createCharacter: async (name) => item(row(add(name ? clean(name) : nextName("Nhân vật mới")))),
     async renameCharacter(id, name) {
       const r = row(id);
@@ -275,8 +299,12 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       putOverlay(r.early, key, png);
       return { ok: true };
     },
-    listMotions: async () => [],
-    addMotion: async () => fail("method_not_allowed"),
+    listMotions: async () => motions.map((m) => ({ ...m })),
+    async addMotion(file, name) {
+      const m = { id: "m_" + token(8), name: (name ?? "").replace(/\.vrma$/i, "").trim().slice(0, 80) || "Chuyển động " + (motions.length + 1), url: URL.createObjectURL(file), createdAt: now() };
+      motions.push(m);
+      return { ...m };
+    },
     getSettings: async () => ({}),
     patchSettings: async (patch) => ({ ...patch }),
   };

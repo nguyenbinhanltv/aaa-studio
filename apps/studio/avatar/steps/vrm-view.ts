@@ -1,0 +1,396 @@
+// Xưởng nhân vật, steps 5-7 and Đã xong (round A6): the character's VRM on the workshop's spot, drawn by the Studio's
+// one renderer. The VRM is played by the engine's player (packages/avatar/preview-avatar.mjs, the kit's: three-vrm,
+// the springs at 60 steps a second, the VRMA motions), the same code that checks an exported VRM in Node
+// (tests/avatar-export.mjs). One view is made each time a step shows and gives everything back when it goes
+// (stage.ts frees the root after dispose()). What each step does with the figure, every frame:
+//   rig          the joint test (normalized pose), a shake of the hips that the springs follow, the bones drawn as
+//                Blender's octahedra over the body (standard ones light, swaying ones orange)
+//   expressions  the expression on view at its strength, the automatic blink, the mouth shapes read in turn, the eyes
+//                turned to a direction with the gaze range applied to the lookAt
+//   review       the motion: the walk VRMA, the idle sway, the rest pose or one of the user's VRMA
+//   finished     the same, and the expression the preview wears
+import * as T from "three";
+import type { VRM } from "@pixiv/three-vrm";
+import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
+import { effect } from "../../ui/store";
+import { errorWords } from "../api";
+
+import { BLINKS, GAZE, VOWELS, type LateContext, type LatePlace, type LateState } from "./state";
+
+const WALK = new URL("../../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
+let engine: Promise<typeof import("../../../../packages/avatar/preview-avatar.mjs")> | null = null;
+/** The last files fetched (the VRM, motions), kept so going through the steps does not fetch them again. */
+const fetched = new Map<string, Promise<ArrayBuffer>>();
+const KEEP = 6;
+function bytesOf(url: string) {
+  let p = fetched.get(url);
+  if (!p) {
+    p = fetch(url, { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
+    p.catch(() => fetched.delete(url));
+    fetched.set(url, p);
+    while (fetched.size > KEEP) fetched.delete(fetched.keys().next().value!);
+  }
+  return p;
+}
+
+/** Blender's bone: an octahedron from the head (0) to the tail (y = 1). */
+function octahedron() {
+  const w = 0.1;
+  const p = [
+    [0, 0, 0],
+    [w, w, w],
+    [-w, w, w],
+    [-w, w, -w],
+    [w, w, -w],
+    [0, 1, 0],
+  ].map(([x, y, z]) => new T.Vector3(x, y, z));
+  const f = [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1];
+  const g = new T.BufferGeometry().setFromPoints(f.map((i) => p[i]));
+  g.computeVertexNormals();
+  return g;
+}
+const humanNodes = (vrm: VRM) => new Set(Object.keys(vrm.humanoid.humanBones).map((n) => vrm.humanoid.getRawBoneNode(n as never)));
+
+/** How many standard and swaying bones the VRM has (the kit's counts), and its spring chains (joints whose parent is
+ *  not a joint). */
+function boneCounts(vrm: VRM) {
+  const hum = humanNodes(vrm);
+  const joints = [...(vrm.springBoneManager?.joints ?? [])];
+  const bones = new Set(joints.map((j) => j.bone));
+  return {
+    bones: Object.keys(vrm.humanoid.humanBones).length,
+    springs: joints.filter((j) => !hum.has(j.bone)).length,
+    chains: joints.filter((j) => !bones.has(j.bone.parent!)).length,
+  };
+}
+
+/** The bones over the body, hanging on the VRM's own nodes (freed with the VRM). */
+function buildBones(vrm: VRM) {
+  const geo = octahedron();
+  const edges = new T.EdgesGeometry(geo);
+  const mat = (c: number, l: number) => ({
+    solid: new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }),
+    line: new T.LineBasicMaterial({ color: l, transparent: true, opacity: 0.95, depthTest: false }),
+  });
+  const M = { std: mat(0xdfe3f2, 0x2c3150), spr: mat(0xffb04a, 0x9a4d00) };
+  const octa = { std: [] as T.Object3D[], spr: [] as T.Object3D[] };
+  vrm.scene.updateMatrixWorld(true);
+  const W = (n: T.Object3D) => n.getWorldPosition(new T.Vector3());
+  const add = (bone: T.Object3D, tail: T.Vector3, kind: "std" | "spr") => {
+    const local = bone.worldToLocal(tail.clone());
+    const len = local.length();
+    if (len < 1e-4) return;
+    const g = new T.Group();
+    g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), local.normalize());
+    g.scale.setScalar(len);
+    const s = new T.Mesh(geo, M[kind].solid);
+    const l = new T.LineSegments(edges, M[kind].line);
+    s.renderOrder = l.renderOrder = 31;
+    g.add(s, l);
+    g.visible = false;
+    bone.add(g);
+    octa[kind].push(g);
+  };
+  const leaf = (b: T.Object3D, scale = 0.5) => {
+    const p = W(b);
+    const d = p.clone().sub(W(b.parent!));
+    return p.add(d.normalize().multiplyScalar(T.MathUtils.clamp(d.length() * scale, 0.02, 0.14)));
+  };
+  const h = vrm.humanoid;
+  const names = Object.keys(h.humanBones).filter((n) => !/Eye|jaw/.test(n));
+  const node = (n: string) => h.getRawBoneNode(n as never);
+  const hum = humanNodes(vrm);
+  const rank = (n: string) => (/UpperLeg|Shoulder/.test(n) ? 2 : /Thumb|Index|Ring|Little/.test(n) ? 1 : 0);
+  for (const n of names) {
+    const b = node(n);
+    if (!b) continue;
+    const kids = names.filter((m) => node(m)?.parent === b).sort((a, c) => rank(a) - rank(c));
+    add(b, kids.length ? W(node(kids[0])!) : leaf(b), "std");
+  }
+  for (const j of vrm.springBoneManager?.joints ?? []) {
+    if (hum.has(j.bone)) continue;
+    add(j.bone, j.child ? W(j.child) : leaf(j.bone, 0.6), "spr");
+  }
+  return octa;
+}
+
+/** The automatic blink (the kit's): now and then the eyes close quickly, stay shut a moment and open a little slower. */
+class Blink {
+  t0 = -1;
+  next = -1;
+  again = false;
+  weight(now: number) {
+    const ease = (x: number) => x * x * (3 - 2 * x);
+    if (this.next < 0) this.next = now + 1 + Math.random() * 2;
+    if (this.t0 < 0) {
+      if (now < this.next) return 0;
+      this.t0 = now;
+    }
+    const t = now - this.t0;
+    if (t < 0.06) return ease(t / 0.06);
+    if (t < 0.1) return 1;
+    if (t < 0.2) return 1 - ease((t - 0.1) / 0.1);
+    this.t0 = -1;
+    if (this.again) {
+      this.again = false;
+      this.next = now + 0.08 + Math.random() * 0.08;
+    } else {
+      this.next = now + 2 + Math.random() * 4;
+      this.again = Math.random() < 0.2;
+    }
+    return 0;
+  }
+}
+
+/** A short word for a VRMA file name (the motion's id). */
+const vrmaName = (id: string) => (id === "walk" ? "elyth-base-walk.vrma" : id + ".vrma");
+
+export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
+  const root = new T.Group();
+  root.name = "avatar_vrm_" + place;
+  let player: PreviewAvatar | null = null;
+  let disposed = false;
+  let url: string | null = null;
+  let token = 0;
+  let loading = 0;
+  let octa: ReturnType<typeof buildBones> | null = null;
+  let gazeBase: number[] | null = null;
+  const rest = new Map<T.Object3D, T.Quaternion>();
+  let motionNow = "";
+  let motionToken = 0;
+  let idleT = 0;
+  let shakeLeft = 0;
+  let shakeSeen = s.shake.peek();
+  let saySeen = s.say.peek();
+  let sayT = -1;
+  let clock = 0;
+  const blink = new Blink();
+
+  async function load(next: string | null) {
+    url = next;
+    const my = ++token;
+    motionNow = "";
+    octa = null;
+    gazeBase = null;
+    rest.clear();
+    if (!next) {
+      player?.unload();
+      s.facts.set(null);
+      return;
+    }
+    loading++;
+    try {
+      const [{ PreviewAvatar }, bytes] = await Promise.all([(engine ??= import("../../../../packages/avatar/preview-avatar.mjs")), bytesOf(next)]);
+      if (disposed || my !== token) return;
+      if (!player) {
+        player = new PreviewAvatar({ scene: root });
+        player.setActive(true);
+      }
+      const done = await player.loadVRM(new File([bytes], "review.vrm"));
+      if (!done || disposed || my !== token || !player.vrm) return;
+      const vrm = player.vrm;
+      const n = boneCounts(vrm);
+      const ap = vrm.lookAt?.applier as unknown as { rangeMapHorizontalOuter?: { outputScale: number }; rangeMapHorizontalInner: { outputScale: number }; rangeMapVerticalUp: { outputScale: number }; rangeMapVerticalDown: { outputScale: number } } | undefined;
+      const maps = ap?.rangeMapHorizontalOuter ? [ap.rangeMapHorizontalOuter, ap.rangeMapHorizontalInner, ap.rangeMapVerticalUp, ap.rangeMapVerticalDown] : null;
+      gazeBase = maps ? maps.map((m) => m.outputScale) : null;
+      const meta = vrm.meta as { metaVersion?: string; name?: string; title?: string; authors?: string[]; author?: string };
+      s.facts.set({
+        spec: meta.metaVersion === "1" ? "VRM 1.0" : "VRM 0.x",
+        bones: n.bones,
+        springs: n.springs,
+        chains: n.chains,
+        expressions: (vrm.expressionManager?.expressions ?? []).map((e) => e.expressionName),
+        gaze: !!maps,
+        outer: maps ? maps[0].outputScale : 0,
+        name: meta.name ?? meta.title ?? "",
+        authors: meta.authors ?? (meta.author ? [meta.author] : []),
+        bytes: bytes.byteLength,
+      });
+      for (const b of ["leftEye", "hips"] as const) {
+        const node = vrm.humanoid.getRawBoneNode(b);
+        if (node) rest.set(node, node.quaternion.clone());
+      }
+      for (const j of vrm.springBoneManager?.joints ?? []) rest.set(j.bone, j.bone.quaternion.clone());
+      if (place === "rig") octa = buildBones(vrm);
+    } catch (e) {
+      if (!disposed && my === token) {
+        s.facts.set(null);
+        c.toast("Không nạp được VRM xem thử: " + errorWords(e));
+      }
+    } finally {
+      loading--;
+    }
+  }
+  const stopWatch = effect(() => {
+    const next = s.detail()?.files.vrm ?? null;
+    if (next !== url) void load(next);
+  });
+
+  /** Chạy thử and Đã xong: start the motion chosen (a VRMA is fetched and bound once per choice). */
+  async function motion(id: string) {
+    const p = player!;
+    const my = ++motionToken;
+    p.stop();
+    p.clearMotion();
+    idleT = 0;
+    if (id === "idle" || id === "pose") return;
+    const where = id === "walk" ? WALK : s.motions.peek().find((m) => m.id === id)?.url;
+    if (!where) return;
+    loading++;
+    try {
+      const bytes = await bytesOf(where);
+      if (disposed || my !== motionToken || player !== p) return;
+      if (await p.loadVRMA(new File([bytes], vrmaName(id)))) {
+        p.play();
+        p.playing = s.playing.peek();
+      }
+    } catch (e) {
+      if (!disposed && my === motionToken) c.toast("Không chạy được chuyển động này: " + errorWords(e));
+    } finally {
+      loading--;
+    }
+  }
+
+  function faces(vrm: VRM, name: string, weight: number, blinking: boolean) {
+    const em = vrm.expressionManager;
+    if (!em) return;
+    for (const e of em.expressions) em.setValue(e.expressionName, 0);
+    if (name && em.getExpression(name)) em.setValue(name, weight);
+    if (blinking && !BLINKS.includes(name) && em.getExpression("blink")) em.setValue("blink", blink.weight(clock));
+  }
+
+  function tick(dt: number) {
+    clock += dt;
+    const vrm = player?.vrm;
+    if (!player || !vrm) return;
+    const hum = vrm.humanoid;
+    const R = Math.PI / 180;
+    // The gaze range: the file's ranges times the one set in Biểu cảm (what the export writes).
+    const ap = vrm.lookAt?.applier as unknown as Record<string, { outputScale: number }> | undefined;
+    if (gazeBase && ap) {
+      const k = s.gazeScale.peek();
+      ["rangeMapHorizontalOuter", "rangeMapHorizontalInner", "rangeMapVerticalUp", "rangeMapVerticalDown"].forEach((key, i) => (ap[key].outputScale = gazeBase![i] * k));
+    }
+    if (vrm.lookAt) {
+      vrm.lookAt.autoUpdate = false;
+      const [yaw, pitch] = place === "expressions" ? GAZE[s.gaze.peek()] : GAZE.front;
+      vrm.lookAt.yaw = yaw;
+      vrm.lookAt.pitch = pitch;
+    }
+    if (place === "rig") {
+      const t = s.joints.peek();
+      hum.resetNormalizedPose();
+      const add = (b: string, x: number, y: number, z: number) => {
+        const n = hum.getNormalizedBoneNode(b as never);
+        if (n) n.rotation.set(n.rotation.x + x * R, n.rotation.y + y * R, n.rotation.z + z * R);
+      };
+      add("leftUpperArm", 0, 0, t.arm);
+      add("rightUpperArm", 0, 0, -t.arm);
+      add("leftLowerArm", 0, -t.elbow, 0);
+      add("rightLowerArm", 0, t.elbow, 0);
+      add("leftUpperLeg", -t.knee * 0.6, 0, 0);
+      add("rightUpperLeg", -t.knee * 0.6, 0, 0);
+      add("leftLowerLeg", t.knee, 0, 0);
+      add("rightLowerLeg", t.knee, 0, 0);
+      add("spine", 0, t.twist, 0);
+      add("neck", 0, 0, t.tilt);
+      if (s.shake.peek() !== shakeSeen) {
+        shakeSeen = s.shake.peek();
+        shakeLeft = 1;
+      }
+      if (shakeLeft > 0) {
+        shakeLeft = Math.max(0, shakeLeft - dt * 1.4);
+        const hips = hum.getNormalizedBoneNode("hips");
+        if (hips) hips.rotation.y = Math.sin(shakeLeft * 24) * 0.35 * shakeLeft;
+      }
+      if (octa) {
+        const std = s.bones.peek(),
+          spr = s.springs.peek();
+        for (const g of octa.std) if (g.visible !== std) g.visible = std;
+        for (const g of octa.spr) if (g.visible !== spr) g.visible = spr;
+      }
+    } else if (place === "expressions") {
+      hum.resetNormalizedPose();
+      if (s.say.peek() !== saySeen) {
+        saySeen = s.say.peek();
+        sayT = 0;
+      }
+      let name = s.face.peek(),
+        weight = s.strength.peek();
+      if (sayT >= 0) {
+        const vowels = VOWELS.filter((v) => vrm.expressionManager?.getExpression(v));
+        const i = Math.floor(sayT / 0.38);
+        sayT += dt;
+        if (i < vowels.length) (name = vowels[i]), (weight = 1);
+        else sayT = -1;
+      }
+      faces(vrm, name, weight, s.blink.peek());
+    } else {
+      const want = s.motion.peek();
+      if (want !== motionNow) {
+        motionNow = want;
+        void motion(want);
+      }
+      const go = s.playing.peek();
+      if (player.action) player.playing = go;
+      if (want === "idle") {
+        if (go) idleT += dt;
+        const sw = Math.sin(idleT * 1.6);
+        hum.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.15);
+        hum.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.15);
+        hum.getNormalizedBoneNode("chest")?.rotation.set(sw * 0.03, 0, 0);
+        hum.getNormalizedBoneNode("head")?.rotation.set(-sw * 0.02, Math.sin(idleT * 0.7) * 0.08, 0);
+      } else if (want === "pose") hum.resetNormalizedPose();
+      faces(vrm, place === "finished" ? s.look.peek() : "", 1, false);
+    }
+    player.tick(dt);
+  }
+
+  return {
+    root,
+    tick,
+    loading: () => loading > 0,
+    dispose() {
+      disposed = true;
+      token++;
+      motionToken++;
+      stopWatch();
+      player?.dispose();
+      player = null;
+      octa = null;
+      if (s.facts.peek()) s.facts.set(null);
+    },
+    /** What the figure does now, in numbers (for __studio.avatar.late.probe() and the tests). */
+    probe() {
+      const vrm = player?.vrm;
+      if (!vrm) return null;
+      const turn = (n: T.Object3D | null | undefined, from = new T.Quaternion()) => (n ? +T.MathUtils.radToDeg(n.quaternion.angleTo(from)).toFixed(2) : null);
+      const raw = (b: string) => vrm.humanoid.getRawBoneNode(b as never);
+      const eye = raw("leftEye");
+      const hair = [...(vrm.springBoneManager?.joints ?? [])][0]?.bone;
+      let morph = 0;
+      vrm.scene.traverse((o) => {
+        for (const v of (o as T.Mesh).morphTargetInfluences ?? []) morph = Math.max(morph, v);
+      });
+      return {
+        place,
+        url,
+        motion: motionNow,
+        clip: player?.action ? +player.action.time.toFixed(3) : null,
+        playing: !!player?.playing,
+        leftUpperArm: turn(vrm.humanoid.getNormalizedBoneNode("leftUpperArm")),
+        leftUpperLeg: turn(vrm.humanoid.getNormalizedBoneNode("leftUpperLeg")),
+        hips: turn(raw("hips"), rest.get(raw("hips")!)),
+        leftEye: turn(eye, eye ? rest.get(eye) : undefined),
+        hair: turn(hair, hair ? rest.get(hair) : undefined),
+        morph: +morph.toFixed(3),
+        bonesShown: octa ? octa.std.filter((g) => g.visible).length : 0,
+        springsShown: octa ? octa.spr.filter((g) => g.visible).length : 0,
+        lookOuter: (vrm.lookAt?.applier as unknown as { rangeMapHorizontalOuter?: { outputScale: number } } | undefined)?.rangeMapHorizontalOuter?.outputScale ?? null,
+      };
+    },
+  };
+}

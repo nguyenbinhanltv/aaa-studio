@@ -1,0 +1,75 @@
+// Xưởng nhân vật, step 5 · Rig (round A6): look at the bones the rig request made and move the joints to check the
+// weights; shake the figure to see the swaying parts follow (the kit's rig screen). Nothing here is saved: it is how
+// the user checks the agent's work before asking for the expressions.
+//   avatar.rigBones    Shift+B  show or hide the standard bones
+//   avatar.rigSprings           show or hide the swaying bones
+//   avatar.rigJoint    {joint, value}  one joint of the test (Nâng hạ tay, Khuỷu tay, Đầu gối, Vặn người, Nghiêng đầu)
+//   avatar.rigReset    Shift+T  back to the rest pose
+//   avatar.rigShake    Shift+J  shake the figure once
+import { h } from "../../ui/dom";
+import { button } from "../../ui/button";
+import { bind, commands } from "../../ui/commands";
+import { offer } from "../../ui/palette";
+import { slider } from "../../ui/slider";
+import { checkbox } from "../../ui/toggle";
+import { effect } from "../../ui/store";
+import { GROUP, JOINTS, put, restJoints, section, when, type Joint, type LateContext, type LateState } from "./state";
+
+export function rigTools(s: LateState, c: LateContext) {
+  const on = when(s, c, ["rig"]);
+  const joint = (a: unknown) => {
+    const o = (a ?? {}) as { joint?: Joint; value?: number };
+    const j = JOINTS.find((x) => x[0] === o.joint);
+    if (!j || typeof o.value !== "number" || !Number.isFinite(o.value)) return false;
+    s.joints.set({ ...s.joints.peek(), [j[0]]: Math.max(j[2], Math.min(j[3], Math.round(o.value))) });
+    return true;
+  };
+  commands.add(
+    { id: "avatar.rigBones", title: "Hiện hoặc ẩn xương chuẩn", group: GROUP, keys: ["Shift+B"], ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
+    { id: "avatar.rigSprings", title: "Hiện hoặc ẩn xương đung đưa", group: GROUP, ...on, run: () => (s.springs.set(!s.springs.peek()), s.springs.peek()) },
+    { id: "avatar.rigJoint", title: "Thử khớp", group: GROUP, ...on, run: joint },
+    { id: "avatar.rigReset", title: "Về tư thế đầu", group: GROUP, keys: ["Shift+T"], ...on, run: () => (s.joints.set(restJoints()), true) },
+    { id: "avatar.rigShake", title: "Lắc thử phần đung đưa", group: GROUP, keys: ["Shift+J"], ...on, run: () => (s.shake.set(s.shake.peek() + 1), true) },
+  );
+  offer("avatar.rigJoint", () => JOINTS.flatMap(([joint, label, lo, hi]) => [...new Set([lo, Math.round((lo + hi) / 2), hi])].map((value) => ({ label: `${label}: ${value}°`, args: { joint, value } }))));
+
+  // ---- Hiện: the two kinds of bones, with their counts and the colour they are drawn in
+  const show = (cmd: string, words: string) => {
+    const box = checkbox({ label: words, checked: true });
+    bind(box.root, cmd);
+    const n = h("span", { class: "avl-count" });
+    const row = h("label", { class: "avl-check" }, box.root, h("span", null, words), n);
+    return { row, box, n };
+  };
+  const std = show("avatar.rigBones", "Xương chuẩn");
+  const spr = show("avatar.rigSprings", "Xương đung đưa");
+  effect(() => std.box.set(s.bones()));
+  effect(() => spr.box.set(s.springs()));
+  effect(() => {
+    const f = s.facts();
+    put(std.n, f ? String(f.bones) : "");
+    put(spr.n, f ? String(f.springs) : "");
+  });
+
+  // ---- Thử khớp: a slider each, then reset and shake
+  const sliders = JOINTS.map(([key, label, lo, hi]) => {
+    const out = h("output", { class: "avl-out" }, "0°");
+    const sl = slider({ label, min: lo, max: hi, step: 1, value: 0, attrs: { data: { cmd: "avatar.rigJoint", joint: key } }, onInput: (v) => void commands.run("avatar.rigJoint", { joint: key, value: v }) });
+    return { key, sl, out, row: h("label", { class: "avl-slider" }, h("span", null, label), sl.root, out) };
+  });
+  effect(() => {
+    const t = s.joints();
+    for (const x of sliders) {
+      if (x.sl.value() !== t[x.key]) x.sl.set(t[x.key]);
+      put(x.out, `${t[x.key]}°`);
+    }
+  });
+  const act = h(
+    "div",
+    { class: "avl-row" },
+    button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: "Về tư thế đầu (Shift+T)" } }, "Về tư thế đầu"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: "Lắc thử phần đung đưa (Shift+J)" } }, "Lắc thử phần đung đưa"),
+  );
+  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", "Hiện", std.row, spr.row), section("rig-test", "Thử khớp", ...sliders.map((x) => x.row), act));
+  return root;
+}

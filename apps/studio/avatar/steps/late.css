@@ -1,0 +1,98 @@
+/* Xưởng nhân vật, steps 5-7 and Đã xong (round A6, apps/studio/avatar/steps/late.ts): the tools in the Bước pane and
+   the line in the viewport's frame. Tokens only (apps/studio/styles/tokens.css). */
+.avl-tools {
+  display: grid;
+  gap: var(--st-space-3);
+}
+.avl-tools[hidden],
+.avl-group[hidden],
+.avl-sec[hidden] {
+  display: none;
+}
+.avl-group {
+  display: grid;
+  gap: var(--st-space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.avl-sec {
+  display: grid;
+  gap: var(--st-space-2);
+}
+.avl-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+  font-weight: 600;
+}
+.avl-check {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+}
+.avl-count {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-family: var(--st-mono);
+  font-variant-numeric: tabular-nums;
+}
+.avl-slider {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) 1fr 3.5rem;
+  align-items: center;
+  gap: var(--st-space-2);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+}
+.avl-out {
+  color: var(--muted-foreground);
+  font-family: var(--st-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.avl-row,
+.avl-faces,
+.avl-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--st-space-1);
+}
+.avl-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+}
+.avl-hint:empty {
+  display: none;
+}
+.avl-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--st-space-1) var(--st-space-3);
+  margin: 0;
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+}
+.avl-facts dt {
+  color: var(--muted-foreground);
+}
+.avl-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.avl-frame-line {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+}
+.avl-frame-line:empty,
+.avl-frame-line[hidden] {
+  display: none;
+}

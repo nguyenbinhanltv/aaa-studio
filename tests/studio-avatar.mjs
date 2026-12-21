@@ -141,6 +141,9 @@ try {
       await run('avatar.step', p)
       await page.waitForTimeout(60)
     }
+    // Round A6: steps 5-7 and Đã xong load the character's VRM after they show.
+    await page.waitForFunction(() => !window.__studio.avatar.stage().loading, null, { timeout: 20000 })
+    await page.waitForTimeout(200)
   }
   await round()
   const m0 = await mem()
