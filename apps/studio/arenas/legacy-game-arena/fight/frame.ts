@@ -5,7 +5,7 @@
 // the parry ring, the test hooks: fight/runtime.ts practiceRoom()) is a chunk of its own in an item slot
 // (projects/studio-demo/content/items.ts): built at start-up when the page's set has it, else loaded in the page through the warm gate the
 // first time the Studio needs it (the Phòng tập, a move, a boss). tick() calls it at the points its statements had,
-// so with the fight in, a frame runs exactly as before. Since 2026-12-20 (R0) Qingxiao is the only fighter.
+// so the same frame owns movement and hit-stop for either practice fighter.
 import * as T from "three";
 import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
 import { cameraRig, fightView } from "../../../../../packages/core/camera-rig";
@@ -188,6 +188,11 @@ export function stageFrame(st: Stage): StageFrame {
       S.pulse =
         0;
     S.parry = In.held = false;
+    if (studioCtl.yen) {
+      jadeRig.warm(false);
+      studioCtl.yen.reset();
+      if (studioCtl.dummy) target.set(0, 0, pos.z - studioCtl.yen.dummyGap);
+    }
     phantom.visible = false;
     for (const k of Object.keys(S.cd) as Key[]) S.cd[k] = 0;
   }
@@ -272,6 +277,7 @@ export function stageFrame(st: Stage): StageFrame {
   // calls it in play; the test hooks (?qa) step it themselves.
   function tick(raw: number) {
     const fight = fightNow();
+    const yen = studioCtl.yen;
     const real = clamp(raw, 0, 1 / 24);
     // Studio v2 A5: with hit-stop off (studioCtl.stop), whatever a hit asked for ends before this frame moves.
     S.stop = studioCtl.stop ? Math.max(0, S.stop - real) : 0;
@@ -323,7 +329,7 @@ export function stageFrame(st: Stage): StageFrame {
       .multiplyScalar(+In.keys.has("KeyW") - +In.keys.has("KeyS"))
       .addScaledVector(right, +In.keys.has("KeyD") - +In.keys.has("KeyA"))
       .normalize();
-    if (In.held) {
+    if (In.held && !yen) {
       In.hold += real;
       // Holding the button is F too, once her gauges are full.
       if (In.hold >= 0.32 && party.ready()) {
@@ -333,8 +339,16 @@ export function stageFrame(st: Stage): StageFrame {
     }
     fight?.defend(wdt);
     const sprinting = In.keys.has("ShiftLeft") || In.keys.has("ShiftRight");
-    party.tick(dt, real, move, false, sprinting, In.walking && !sprinting);
-    Mv.speed = party.speed;
+    if (yen) {
+      yen.tick(dt, move, In.held, S, (power, shred, heavy, stop, point) => {
+        yen.tip.getWorldPosition(bladeDir).sub(tipPrev).normalize();
+        fight?.hit(power, shred, "", heavy, 0, stop, false, point);
+      }, cue => {
+        if (cue === "dash") playSlot("sfx_dodge_whoosh", 1.06, .84);
+        else playSlot("sfx_qing_aero_slash", cue === "heavy" ? .92 : 1.16, .72, bladeSound());
+      });
+    } else party.tick(dt, real, move, false, sprinting, In.walking && !sprinting);
+    Mv.speed = yen ? yen.speed : party.speed;
     S.heading = hero.rotation.y;
     if (pos.length() > 12.25) pos.setLength(12.25);
     if (distance() < 1) pos.sub(target).setLength(1).add(target);
@@ -357,9 +371,11 @@ export function stageFrame(st: Stage): StageFrame {
       flinch: S.flinch,
       hero: pos,
     });
-    expression.advance(dt,target,1.59,S.life>0,!!squad.move)
-    party.visual(dt, real, S.echoTime, audio.reduceFlash);
-    jadeRig.tip.getWorldPosition(tipNow);
+    if (!yen) {
+      expression.advance(dt,target,1.59,S.life>0,!!squad.move)
+      party.visual(dt, real, S.echoTime, audio.reduceFlash);
+    }
+    (yen?.tip ?? jadeRig.tip).getWorldPosition(tipNow);
     if (dt > 0) {
       bladeDir.subVectors(tipNow, tipPrev);
       const speed = bladeDir.length() / dt;
@@ -368,7 +384,7 @@ export function stageFrame(st: Stage): StageFrame {
     }
     tipPrev.copy(tipNow);
     view(real);
-    party.lens(audio.reduceFlash)
+    if (!yen) party.lens(audio.reduceFlash)
     stageScreen.dim = 1;
     if (party.ultimate) {
       const t = party.action!.t
@@ -383,13 +399,14 @@ export function stageFrame(st: Stage): StageFrame {
     environment(wdt, 0, eye.distanceTo(focus));
     fx.update(dt,camera,false);
     vfx.update(dt);
-    kit.update(dt,jadeRig.hilt,tipNow);
+    kit.update(dt,yen?.base ?? jadeRig.hilt,tipNow);
     vfx.distortion(camera, waves);
     if (!studioCtl.unseen) fight?.draw(real); // studio-9
     fight?.roster();
     if (query.has("teamQA")) {
       canvas.dataset.team = JSON.stringify({
         ...squad,
+        ...(yen && { fighter: "ta-hoi-yen", clip: yen.now().name, time: yen.now().t, damage: yen.damage, total: yen.total, hp: S.hp, stop: S.stop }),
         life: S.life,
         cd: S.cd,
         ascendant: party.ascendant,
@@ -408,7 +425,7 @@ export function stageFrame(st: Stage): StageFrame {
   }
   // The Studio's host (fight/studio-host.ts): the kit's fills and the opponent, which the old panel and ?teamQA call too,
   // and mount(), which loads the shell and hands it the StudioHost.
-  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, move, tipNow, hero, enemy, rewind, jadeRig, party, slots, fx, vfx, kit, toriiStage, toggleTest, enter, preview, press });
+  const { fill, opponent, mount: mountStudio } = studioHost({ scene, canvas, camera, S, studioCtl, rig, pos, target, move, tipNow, hero, enemy, rewind, jadeRig, party, slots, fx, vfx, kit, toriiStage, toggleTest, reset, enter, preview, press });
 
   // Studio v3 B2: the fight's slot. Its code is a chunk of its own (fight/runtime.ts); built from what the frame has, its
   // parry ring in the slot's group, and shown to the GPU before it counts as loaded (packages/core/warm.ts warmObject, under
