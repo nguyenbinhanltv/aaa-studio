@@ -1,3 +1,4 @@
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { mkdirSync } from "node:fs";
@@ -24,7 +25,7 @@ try {
       if (m.type() === "error") errors.push(m.text());
     }
   });
-  await p.goto(server.resolvedUrls.local[0] + "?practice");
+  await p.goto(demoURL(server.resolvedUrls.local[0] + "?practice"));
   await p.waitForSelector("canvas[data-ready]", { timeout: 18000 });
   const shot = async (name, ms = 700) => {
     await p.waitForTimeout(ms);

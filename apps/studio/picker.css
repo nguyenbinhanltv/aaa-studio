@@ -1,0 +1,12 @@
+/* Studio v3 W4: the browser's one-row item picker (apps/studio/picker.ts), above the clip list in Hoạt ảnh. */
+#studio .sh-column > .st-picker {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: var(--st-space-3) var(--st-space-4);
+  overflow: visible;
+  border-bottom: 1px solid var(--border);
+}
+#studio .st-picker > .ui-label {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+}

@@ -1,5 +1,5 @@
 // Studio v2 V4: the card grid of the "Thư viện VFX" workspace, on a build served by vite preview (headless, muted,
-// port 14247). The bars of STUDIO_PLAN_V2.md loop V4:
+// port 14247). The bars of docs/studio/guide.md:
 //   grid     98 cards; "impact-frame" leaves 2; the group screen leaves 2; opening the grid asks for exactly one image,
 //            the atlas, at most 1.5 MB, and no .js under /vfx-vendor/; the stage and the subject stay in view
 //            (Studio v3 W6, audit 12) the first row of cards, names and meta lines, is whole inside the grid's box
@@ -11,6 +11,7 @@
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
 //   node tests/vfx-library.mjs <buildDir>
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { buildDir, launch, requests } from './lib/studio-page.mjs'
@@ -44,7 +45,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
   const asked = requests(page)
-  await page.goto(base + 'studio?item=qing')
+  await page.goto(demoURL(base + 'studio?item=qing'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.waitForTimeout(800)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One worktree per Studio v2 round, on macOS, Linux and Windows (Git Bash).
-#   bash tools/studio/worktree.sh add <round>      .claude/worktrees/<round> on branch studio-v2-<round>, cut from main
+# One worktree per Studio round, on macOS, Linux and Windows (Git Bash).
+#   bash tools/studio/worktree.sh add <round>      .claude/worktrees/<round> on branch codex/studio-<round>, cut from main
 #   bash tools/studio/worktree.sh remove <round>   takes the links out first, then the worktree; the branch stays
 #   bash tools/studio/worktree.sh link             run inside a worktree someone else made: links and models only
 # A new worktree holds only what git tracks. `add` and `link` link node_modules, work, assets and
@@ -21,7 +21,11 @@ mklink() { if [ -n "$WIN" ]; then powershell -NoProfile -Command "New-Item -Item
 unlink_dir() { if [ -n "$WIN" ]; then cmd //c rmdir "$(cygpath -w "$1")"; elif [ -L "$1" ]; then rm "$1"; fi; }
 [ $# = 2 ] || [ "${1:-}" = link ] || { sed -n 2,5p "$0"; exit 2; }
 DIR=".claude/worktrees/${2:-}"
-BRANCH="studio-v2-${2:-}"
+BRANCH="codex/studio-${2:-}"
+# Resume a pre-existing round without renaming its branch.
+if ! git show-ref --verify --quiet "refs/heads/$BRANCH" && git show-ref --verify --quiet "refs/heads/studio-v2-${2:-}"; then
+  BRANCH="studio-v2-${2:-}"
+fi
 LINKS="node_modules work assets tools/blender/out"
 MODELS="public/assets/qingxiao-frostblade/qingxiao-frostblade.glb public/assets/qingxiao/qingxiao.glb public/assets/hiyuki/HIYUKI.glb public/assets/xueli/xueli.vrm"
 fill() {

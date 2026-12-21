@@ -1,5 +1,6 @@
 // Load a side build headless (muted) and print console errors, failed requests and whether it got ready.
 //   node tools/test/probe-load.mjs <outDir>
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 const outDir = process.argv[2] || 'dist'
@@ -11,7 +12,7 @@ try {
   page.on('pageerror', (e) => console.log('pageerror', e.message.slice(0, 300)))
   page.on('requestfailed', (r) => console.log('requestfailed', r.url(), r.failure()?.errorText))
   page.on('response', (r) => { if (r.status() >= 400) console.log('http', r.status(), r.url()) })
-  await page.goto(server.resolvedUrls.local[0] + '?practice')
+  await page.goto(demoURL(server.resolvedUrls.local[0] + '?practice'))
   const ok = await page.waitForSelector('canvas[data-ready]', { timeout: 60000 }).then(() => true, () => false)
   console.log('ready', ok)
 } finally {

@@ -1,0 +1,702 @@
+// The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets, the material
+// modes (Gốc, Wireframe, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's own
+// materials: a mode is a second skinned mesh on the same skeleton, drawn over the body (the weights) or in its place (the
+// wireframe hides the body while it is on). Blendshape overrides are applied in the scene's onBeforeRender, after the game
+// has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
+// links no shader program.
+// See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
+// Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
+// through the history (apps/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
+import * as T from "three";
+import "./lab.css";
+import { commands } from "./ui/commands";
+import { h } from "./ui/dom";
+import { button } from "./ui/button";
+import { numberField, selectField } from "./ui/field";
+import { history } from "./ui/history";
+import { effect, type Read } from "./ui/store";
+import { icon } from "./ui/icons";
+import type { CharacterEntry } from "./characters/registry";
+
+interface Skin {
+  mesh: T.SkinnedMesh;
+  skeleton: T.Skeleton;
+}
+export interface RigInfo {
+  skeletons: { root: string; joints: number; meshes: string[] }[];
+  meshes: { name: string; vertices: number; triangles: number; joints: number; morphs: string[] }[];
+}
+/** Gốc (the game's own look), Wireframe, Trọng số (one bone's weights), Xương chi phối (each vertex in its leading bone's colour). */
+export type RigMode = "base" | "wire" | "weight" | "segment";
+const MODES: [RigMode, string, string][] = [
+  ["base", "Gốc", "Vật liệu của game"],
+  ["wire", "Wireframe", "Lưới khung trên cùng bộ xương; thân gốc ẩn"],
+  ["weight", "Trọng số", "Tô màu trọng số skin của một xương"],
+  ["segment", "Xương chi phối", "Mỗi đỉnh mang màu của xương chi phối nó"],
+];
+/** What the rig needs from the Studio beyond the scene. */
+export interface RigHost {
+  canvas: HTMLCanvasElement;
+  /** The subject's facing (yaw, radians), for where the gaze target starts. */
+  facing(): number;
+  /** The book entry of the item on stage (apps/studio/characters/registry.ts), for its gaze bones. */
+  entry(): CharacterEntry | undefined;
+}
+export interface GazeReading {
+  head: string;
+  /** Degrees from where the head points to the target: across (+ her left), up, and in all. */
+  yaw: number;
+  pitch: number;
+  off: number;
+  target: number[];
+  /** Qingxiao: the head turn the game's gaze() (projects/studio-demo/content/animation/xiao-gaze.ts) applied this frame, degrees. */
+  game?: { yaw: number; pitch: number };
+}
+
+const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i;
+// Finger joints are not sockets.
+const FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
+// Blendshape groups by name: mắt, miệng, mày, then the rest. "eyebrow" is a brow, so brows are tested first.
+const FACE: [string, RegExp][] = [
+  ["Mày", /brow/i],
+  ["Mắt", /eye|blink|wink|lid|look/i],
+  ["Miệng", /mouth|jaw|lip|smile|smirk|purse|stretch|frown|cheek|^(ea_)?(a|i|u|e|o|aa|ih|ou|ee|oh)$/i],
+];
+const FACE_ORDER = ["Mắt", "Miệng", "Mày", "Khác"];
+const faceGroup = (name: string) => FACE.find(([, re]) => re.test(name))?.[0] ?? "Khác";
+const DEG = 180 / Math.PI;
+
+const weightVertex = /* glsl */ `
+#include <common>
+#include <morphtarget_pars_vertex>
+#include <skinning_pars_vertex>
+uniform float uBone;
+uniform float uMode;
+varying float vW;
+varying vec3 vSeg;
+vec3 hue(float i) {
+  return 0.55 + 0.45 * cos(6.2831 * (fract(i * 0.6180339) + vec3(0.0, 0.33, 0.67)));
+}
+float of(float idx, float w) { return abs(idx - uBone) < 0.5 ? w : 0.0; }
+void main() {
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  #include <skinning_vertex>
+  #include <project_vertex>
+  vW = of(skinIndex.x, skinWeight.x) + of(skinIndex.y, skinWeight.y) + of(skinIndex.z, skinWeight.z) + of(skinIndex.w, skinWeight.w);
+  float top = skinIndex.x;
+  float best = skinWeight.x;
+  if (skinWeight.y > best) { best = skinWeight.y; top = skinIndex.y; }
+  if (skinWeight.z > best) { best = skinWeight.z; top = skinIndex.z; }
+  if (skinWeight.w > best) { best = skinWeight.w; top = skinIndex.w; }
+  vSeg = hue(top);
+}`;
+const weightFragment = /* glsl */ `
+uniform float uMode;
+varying float vW;
+varying vec3 vSeg;
+void main() {
+  // Weight: dark blue at 0 through green to red at 1. Mode 1: each vertex in the colour of the bone that leads it.
+  vec3 heat = vW <= 0.001 ? vec3(0.08, 0.1, 0.18) : mix(mix(vec3(0.1, 0.35, 1.0), vec3(0.2, 0.9, 0.3), smoothstep(0.0, 0.5, vW)), vec3(1.0, 0.2, 0.1), smoothstep(0.5, 1.0, vW));
+  gl_FragColor = vec4(uMode > 0.5 ? vSeg : heat, 1.0);
+}`;
+
+/** `shown`: the drawer section is on screen; `stage`: the subject on stage changed (apps/studio/studio.ts). */
+export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vector3, key: () => string, shown: Read<boolean>, stage: Read<string>, host: RigHost) {
+  let skins: Skin[] = [];
+  let seenKey = "";
+  const helpers: T.Object3D[] = [];
+  let skeletonOn = false,
+    socketsOn = false,
+    gazeOn = false,
+    mode: RigMode = "base";
+  // Kept for the page's life: their programs stay linked once warm() has compiled them.
+  const weight = new T.ShaderMaterial({
+    vertexShader: weightVertex,
+    fragmentShader: weightFragment,
+    uniforms: { uBone: { value: 0 }, uMode: { value: 0 } },
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -4,
+  });
+  const wire = new T.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true });
+  // One line material for the skeleton, the sockets and the gaze ray (the helpers' own, made shared).
+  const lines = new T.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
+  const overlays: T.SkinnedMesh[] = [];
+  // Bodies the wireframe stands in for, and whether they were visible.
+  const bodies = new Map<T.Object3D, boolean>();
+  // mesh -> blendshape index -> value held over the game's.
+  const held = new Map<T.Mesh, Map<number, number>>();
+  // mesh -> blendshape index -> its value before it was first held.
+  const orig = new Map<T.Mesh, Map<number, number>>();
+  // The rows on the list, by "mesh|shape", for an undo to show its value.
+  const rows = new Map<string, ReturnType<typeof numberField>>();
+
+  // The renderer, camera and target of the last frame (for the compile and the gaze handle).
+  let device: { r: T.WebGLRenderer; camera: T.Camera; target: T.WebGLRenderTarget | null } | null = null;
+  const seen: (() => void)[] = [];
+
+  /** The visible skins whose root stands near the subject (within 12 m: a model still loading is not someone else's). */
+  function find() {
+    const at = near(),
+      p = new T.Vector3(),
+      all: (Skin & { d: number })[] = [];
+    scene.traverseVisible((o) => {
+      const m = o as T.SkinnedMesh;
+      // A mesh off every layer is hidden too: Xiao's old rig still runs that way (projects/studio-demo/content/vfx/frostblade.ts).
+      if (!m.isSkinnedMesh || !m.skeleton || overlays.includes(m) || !m.layers.mask) return;
+      m.skeleton.bones[0].getWorldPosition(p);
+      all.push({ mesh: m, skeleton: m.skeleton, d: Math.hypot(p.x - at.x, p.z - at.z) });
+    });
+    const best = Math.min(...all.map((s) => s.d));
+    if (!(best < 12)) return [];
+    return all.filter((s) => s.d < best + 2.5).map(({ mesh, skeleton }) => ({ mesh, skeleton }));
+  }
+  function refresh(force = false) {
+    const k = key();
+    // With no skin found yet (HIYUKI or a local model still loading), look again.
+    if (!force && k === seenKey && skins.length) return;
+    seenKey = k;
+    const on = [skeletonOn, socketsOn, gazeOn] as const,
+      was = mode;
+    clear();
+    skins = find();
+    held.clear();
+    [skeletonOn, socketsOn, gazeOn] = [false, false, false];
+    findHead();
+    void warm();
+    if (on[0]) setSkeleton(true);
+    if (on[1]) setSockets(true);
+    if (on[2]) setGaze(true);
+    setMode(was);
+    draw();
+  }
+  const skeletons = () => [...new Set(skins.map((s) => s.skeleton))];
+
+  function info(): RigInfo {
+    return {
+      skeletons: skeletons().map((k) => ({
+        root: k.bones[0]?.name ?? "",
+        joints: k.bones.length,
+        meshes: skins.filter((s) => s.skeleton === k).map((s) => s.mesh.name),
+      })),
+      meshes: skins.map(({ mesh }) => ({
+        name: mesh.name,
+        vertices: mesh.geometry.attributes.position.count,
+        triangles: Math.round((mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3),
+        joints: mesh.skeleton.bones.length,
+        morphs: Object.keys(mesh.morphTargetDictionary ?? {}),
+      })),
+    };
+  }
+
+  function clear() {
+    setGaze(false);
+    for (const h of helpers) {
+      h.removeFromParent();
+      (h as T.LineSegments).geometry?.dispose();
+    }
+    helpers.length = 0;
+    dropOverlays();
+  }
+  function dropOverlays() {
+    for (const o of overlays) o.removeFromParent();
+    overlays.length = 0;
+    for (const [b, was] of bodies) b.visible = was;
+    bodies.clear();
+  }
+  /** A skinned mesh on the body's own skeleton, geometry and blendshapes, in another material. */
+  function overlay(mesh: T.SkinnedMesh, material: T.Material, name: string) {
+    const o = new T.SkinnedMesh(mesh.geometry, material);
+    o.name = `${mesh.name} (${name})`;
+    o.bindMode = mesh.bindMode;
+    o.bind(mesh.skeleton, mesh.bindMatrix);
+    o.frustumCulled = mesh.frustumCulled;
+    // The same blendshapes as the body, so the face lines up.
+    o.morphTargetInfluences = mesh.morphTargetInfluences;
+    o.morphTargetDictionary = mesh.morphTargetDictionary;
+    o.renderOrder = mesh.renderOrder + 1;
+    return o;
+  }
+  function skeletonHelper(k: T.Skeleton) {
+    const h = new T.SkeletonHelper(k.bones[0]);
+    (h.material as T.Material).dispose();
+    h.material = lines;
+    h.renderOrder = 999;
+    return h;
+  }
+  function axes() {
+    const a = new T.AxesHelper(0.12);
+    (a.material as T.Material).dispose();
+    a.material = lines;
+    a.renderOrder = 999;
+    return a;
+  }
+  function setMode(m: RigMode) {
+    mode = m;
+    dropOverlays();
+    if (m === "base") return;
+    if (m === "wire") {
+      for (const { mesh } of skins) {
+        // In the body's place: a sibling with its transform, so hiding the body leaves the wireframe drawn.
+        const o = overlay(mesh, wire, "wireframe");
+        o.position.copy(mesh.position);
+        o.quaternion.copy(mesh.quaternion);
+        o.scale.copy(mesh.scale);
+        mesh.parent?.add(o);
+        overlays.push(o);
+        bodies.set(mesh, mesh.visible);
+        mesh.visible = false;
+      }
+      return;
+    }
+    weight.uniforms.uMode.value = m === "segment" ? 1 : 0;
+    for (const { mesh } of skins) {
+      const o = overlay(mesh, weight, "trọng số");
+      mesh.add(o);
+      overlays.push(o);
+    }
+  }
+  function setSkeleton(on: boolean) {
+    skeletonOn = on;
+    for (const h of helpers.filter((h) => h.userData.lab === "skeleton")) {
+      h.removeFromParent();
+      (h as T.SkeletonHelper).geometry.dispose();
+    }
+    helpers.splice(0, helpers.length, ...helpers.filter((h) => h.userData.lab !== "skeleton"));
+    if (!on) return;
+    for (const k of skeletons()) {
+      const h = skeletonHelper(k);
+      h.userData.lab = "skeleton";
+      scene.add(h);
+      helpers.push(h);
+    }
+  }
+  function sockets() {
+    return skeletons().flatMap((k) => k.bones.filter((b) => SOCKET.test(b.name) && !FINGER.test(b.name)));
+  }
+  function setSockets(on: boolean) {
+    socketsOn = on;
+    for (const h of helpers.filter((h) => h.userData.lab === "socket")) {
+      h.removeFromParent();
+      (h as T.AxesHelper).geometry.dispose();
+    }
+    helpers.splice(0, helpers.length, ...helpers.filter((h) => h.userData.lab !== "socket"));
+    if (!on) return;
+    for (const b of sockets()) {
+      const a = axes();
+      a.userData.lab = "socket";
+      // In the bone's own space, so it follows the hand; its scale undone so every socket reads the same size.
+      b.add(a);
+      const s = new T.Vector3();
+      b.getWorldScale(s);
+      a.scale.setScalar(1 / Math.max(1e-4, s.x));
+      helpers.push(a);
+    }
+  }
+
+  // ---- Gaze -------------------------------------------------------------------
+  // A ray from the head bone to a target dragged in the viewport, and how far off the head's own line the target is. The
+  // head's line is the model's +Z at bind (glTF faces +Z), carried by the head bone: the rotation of its inverse bind
+  // matrix takes it into the bone's own space.
+  let head: T.Object3D | null = null;
+  const headLine = new T.Vector3(0, 0, 1);
+  const target = new T.Vector3();
+  let ray: T.LineSegments | null = null;
+  let handle: HTMLElement | null = null;
+  let reading: GazeReading | null = null;
+  const gp = new T.Vector3(),
+    gf = new T.Vector3(),
+    gd = new T.Vector3();
+  function findHead() {
+    head = null;
+    const want = host.entry()?.gaze?.head;
+    const name = want ? T.PropertyBinding.sanitizeNodeName(want) : null;
+    for (const k of skeletons()) {
+      const i = k.bones.findIndex((b) => (name ? b.name === name : /head$/i.test(b.name)));
+      if (i < 0) continue;
+      head = k.bones[i];
+      headLine.set(0, 0, 1).applyMatrix4(new T.Matrix4().extractRotation(k.boneInverses[i])).normalize();
+      break;
+    }
+  }
+  function aimDefault() {
+    if (!head) return;
+    head.getWorldPosition(target);
+    const y = host.facing();
+    target.add(gd.set(Math.sin(y), 0, Math.cos(y)).multiplyScalar(1.5));
+  }
+  function setGaze(on: boolean) {
+    gazeOn = on && !!head;
+    if (ray) {
+      ray.removeFromParent();
+      ray.geometry.dispose();
+      helpers.splice(helpers.indexOf(ray), 1);
+      ray = null;
+    }
+    handle?.remove();
+    handle = null;
+    reading = null;
+    if (!gazeOn) return;
+    aimDefault();
+    ray = gazeLines();
+    ray.userData.lab = "gaze";
+    scene.add(ray);
+    helpers.push(ray);
+    handle = gazeHandle();
+    document.body.append(handle);
+  }
+  /** The ray and a cross at the target: four segments, yellow. */
+  function gazeLines() {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(8 * 3), 3));
+    g.setAttribute("color", new T.BufferAttribute(new Float32Array(8 * 3).fill(1).map((v, i) => (i % 3 === 2 ? 0.2 : v)), 3));
+    const l = new T.LineSegments(g, lines);
+    l.frustumCulled = false;
+    l.renderOrder = 999;
+    return l;
+  }
+  function gazeHandle() {
+    const el = h("div", { class: "rig-gaze-handle", title: "Kéo để đổi điểm nhìn", "aria-hidden": "true" });
+    let id = -1;
+    const plane = new T.Plane(),
+      caster = new T.Raycaster(),
+      hit = new T.Vector3();
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      id = e.pointerId;
+      el.setPointerCapture(id);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id || !device) return;
+      const r = host.canvas.getBoundingClientRect(),
+        cam = device.camera;
+      caster.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+      plane.setFromNormalAndCoplanarPoint(cam.getWorldDirection(gd), target);
+      if (caster.ray.intersectPlane(plane, hit)) target.copy(hit);
+    });
+    const up = (e: PointerEvent) => e.pointerId === id && (id = -1);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return el;
+  }
+  /** After the game posed the frame: the ray, the reading, the handle over the target. */
+  function gazeFrame() {
+    if (!gazeOn || !head || !ray) return;
+    head.getWorldPosition(gp);
+    gf.copy(headLine).transformDirection(head.matrixWorld);
+    gd.subVectors(target, gp).normalize();
+    const p = ray.geometry.attributes.position as T.BufferAttribute,
+      c = 0.05;
+    const pts = [gp, target, [target.x - c, target.y, target.z], [target.x + c, target.y, target.z], [target.x, target.y - c, target.z], [target.x, target.y + c, target.z], [target.x, target.y, target.z - c], [target.x, target.y, target.z + c]];
+    pts.forEach((v, i) => (Array.isArray(v) ? p.setXYZ(i, v[0], v[1], v[2]) : p.setXYZ(i, v.x, v.y, v.z)));
+    p.needsUpdate = true;
+    let yaw = (Math.atan2(gd.x, gd.z) - Math.atan2(gf.x, gf.z)) * DEG;
+    yaw = ((((yaw + 180) % 360) + 360) % 360) - 180;
+    const pitch = (Math.asin(T.MathUtils.clamp(gd.y, -1, 1)) - Math.asin(T.MathUtils.clamp(gf.y, -1, 1))) * DEG;
+    const off = gf.angleTo(gd) * DEG;
+    let game: GazeReading["game"];
+    // Qingxiao: her face is turned by the game's gaze() (projects/studio-demo/content/animation/xiao-gaze.ts), which leaves its head turn on the model.
+    for (let o: T.Object3D | null = head; o; o = o.parent) {
+      const look = o.userData.look as { yaw: number; pitch: number } | undefined;
+      if (look) {
+        game = { yaw: +(look.yaw * DEG).toFixed(1), pitch: +(look.pitch * DEG).toFixed(1) };
+        break;
+      }
+    }
+    reading = { head: head.name, yaw: +yaw.toFixed(1), pitch: +pitch.toFixed(1), off: +off.toFixed(1), target: target.toArray().map((v) => +v.toFixed(3)), game };
+    // The readout: two text nodes, written only when the rounded numbers change.
+    const a = `${reading.yaw}° ngang · ${reading.pitch}° dọc · ${reading.off}° lệch`;
+    if (gazeText.data !== a) gazeText.data = a;
+    const b = game ? `gaze() của game: ${game.yaw}° ngang · ${game.pitch}° dọc` : "";
+    if (gameText.data !== b) gameText.data = b;
+    if (handle && device) {
+      const s = gd.copy(target).project(device.camera),
+        r = host.canvas.getBoundingClientRect();
+      const v = s.z < 1 ? `translate(${(r.left + ((s.x + 1) / 2) * r.width).toFixed(0)}px, ${(r.top + ((1 - s.y) / 2) * r.height).toFixed(0)}px)` : "translate(-99px, -99px)";
+      if (handle.style.transform !== v) handle.style.transform = v;
+    }
+  }
+
+  // ---- Compile once per subject -------------------------------------------------
+  let warmed = "";
+  let ready: Promise<void> = Promise.resolve();
+  /** Compile every overlay of the subject now, hidden, into the target the game draws to: no toggle links a program after. */
+  function warm() {
+    // The skins in the key: a subject that finished loading under the same item is compiled again.
+    const k = `${seenKey}|${skins.length}`;
+    if (warmed === k) return ready;
+    warmed = k;
+    const list = skins.slice(),
+      ks = skeletons();
+    ready = ready.then(async () => {
+      if (!device) await new Promise<void>((resolve) => seen.push(resolve));
+      // Out of the frame being drawn.
+      await new Promise((resolve) => setTimeout(resolve));
+      const group = new T.Group();
+      for (const { mesh } of list) group.add(overlay(mesh, weight, "warm"), overlay(mesh, wire, "warm"));
+      if (ks[0]) group.add(skeletonHelper(ks[0]));
+      group.add(axes(), gazeLines());
+      const { r, camera, target: into } = device!;
+      const was = r.getRenderTarget();
+      r.setRenderTarget(into);
+      const job = r.compileAsync(group, camera, scene);
+      r.setRenderTarget(was);
+      await job;
+      group.traverse((o) => {
+        if (!(o as T.SkinnedMesh).isSkinnedMesh) (o as T.LineSegments).geometry?.dispose();
+      });
+      group.clear();
+    });
+    return ready;
+  }
+
+  /** Hold or let go of one blendshape, with no history (the history's undo and redo come here). */
+  function set(m: T.Mesh, i: number, value: number | null) {
+    let h = held.get(m),
+      o = orig.get(m);
+    if (value === null) {
+      if (h?.has(i) && m.morphTargetInfluences && o?.has(i)) m.morphTargetInfluences[i] = o.get(i)!;
+      h?.delete(i);
+      o?.delete(i);
+    } else {
+      if (!h) held.set(m, (h = new Map()));
+      if (!o) orig.set(m, (o = new Map()));
+      if (!o.has(i)) o.set(i, m.morphTargetInfluences?.[i] ?? 0);
+      h.set(i, value);
+      if (m.morphTargetInfluences) m.morphTargetInfluences[i] = value;
+    }
+  }
+  /** Hold one blendshape of one mesh at `value` over the game's; null lets the game drive it again. One entry of the
+   *  history per blendshape while its slider is dragged. */
+  function hold(mesh: string, shape: string, value: number | null) {
+    const m = skins.find((s) => s.mesh.name === mesh)?.mesh;
+    const i = m?.morphTargetDictionary?.[shape];
+    if (!m || i === undefined) return false;
+    const was = held.get(m)?.get(i) ?? null;
+    if (was === value) return true;
+    set(m, i, value);
+    const show = () => rows.get(`${mesh}|${shape}`)?.set(m.morphTargetInfluences?.[i] ?? 0);
+    history.push({
+      label: `Blendshape ${shape}`,
+      mergeKey: `rig:${mesh}:${shape}`,
+      undo: () => (set(m, i, was), show()),
+      redo: () => (set(m, i, value), show()),
+    });
+    return true;
+  }
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (...a) {
+    before.apply(this, a);
+    const [r, , camera, into] = a as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
+    device = { r, camera, target: into };
+    for (const fn of seen.splice(0)) fn();
+    for (const [m, h] of held) for (const [i, v] of h) if (m.morphTargetInfluences) m.morphTargetInfluences[i] = v;
+    gazeFrame();
+  };
+
+  // ---- Drawer ----------------------------------------------------------------
+  const head0 = h("div", { class: "chips" });
+  const modeRow = h("div", { class: "chips rig-modes", role: "group", "aria-label": "Chế độ vật liệu" });
+  const summary = h("dl", { class: "lab-now" });
+  const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
+  const boneSelect = boneField.select;
+  const weightRow = boneField.root;
+  const gazeText = document.createTextNode(""),
+    gameText = document.createTextNode("");
+  const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText), h("p", { class: "rig-game" }, gameText));
+  const shapes = h("div");
+  pane.append(head0, modeRow, summary, weightRow, gazeRow, shapes);
+  const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
+    ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
+    ["rig.sockets", "Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
+    ["rig.gaze", "Hướng nhìn", "Tia từ xương đầu tới một điểm kéo được trong khung nhìn, và góc lệch", () => gazeOn, setGaze],
+  ];
+  // Studio v2 L1: every button runs a command.
+  const toggleButtons = toggles.map(([id, text, title, get, set]) => {
+    commands.add({
+      id,
+      title,
+      group: "Rig",
+      run() {
+        refresh();
+        set(!get());
+        draw();
+      },
+    });
+    const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
+    head0.append(b);
+    return b;
+  });
+  const modeButtons = MODES.map(([m, text, title]) => {
+    const b = button({ variant: "bare", cmd: "rig.mode", args: m, attrs: { title, data: { mode: m } } }, text);
+    modeRow.append(b);
+    return b;
+  });
+  const isMode = (m: unknown): m is RigMode => MODES.some(([x]) => x === m);
+  commands.add(
+    {
+      id: "rig.mode",
+      title: "Chế độ vật liệu: Gốc, Wireframe, Trọng số, Xương chi phối",
+      group: "Rig",
+      run(m) {
+        if (!isMode(m)) return mode;
+        refresh();
+        setMode(m);
+        draw();
+        return mode;
+      },
+    },
+    // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
+    { id: "rig.weights", title: "Bật hoặc tắt chế độ Trọng số", group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
+    { id: "rig.reread", title: "Tìm lại rig của mục đang xem", group: "Rig", run: () => refresh(true) },
+    {
+      id: "rig.release",
+      title: "Trả một blendshape cho game",
+      group: "Rig",
+      run(a) {
+        const { mesh, name } = a as { mesh: string; name: string };
+        hold(mesh, name, null);
+        const m = skins.find((s) => s.mesh.name === mesh)?.mesh,
+          i = m?.morphTargetDictionary?.[name];
+        if (m && i !== undefined) rows.get(`${mesh}|${name}`)?.set(m.morphTargetInfluences?.[i] ?? 0);
+      },
+    },
+  );
+  head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
+
+  function bones() {
+    return skeletons()[0]?.bones ?? [];
+  }
+  function pickBone(name: string) {
+    const k = skeletons()[0];
+    const i = k ? k.bones.findIndex((b) => b.name === name) : -1;
+    if (i >= 0) weight.uniforms.uBone.value = i;
+    return i;
+  }
+
+  function draw() {
+    toggleButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(toggles[i][3]())));
+    modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i][0] === mode)));
+    toggleButtons[2].disabled = !head;
+    const r = info();
+    summary.replaceChildren();
+    const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
+    add("Skin", r.meshes.length);
+    add("Bộ xương", r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || "không có");
+    add("Đỉnh", r.meshes.reduce((n, m) => n + m.vertices, 0).toLocaleString("vi"));
+    add("Tam giác", r.meshes.reduce((n, m) => n + m.triangles, 0).toLocaleString("vi"));
+    add("Blendshape", r.meshes.reduce((n, m) => n + m.morphs.length, 0));
+    add("Điểm gắn", sockets().length);
+    add("Đầu", head?.name ?? "không thấy");
+    const list = bones();
+    if (boneSelect.options.length !== list.length || boneSelect.options[0]?.value !== list[0]?.name) {
+      boneSelect.replaceChildren(...list.map((b) => new Option(b.name, b.name)));
+      const start = list.findIndex((b) => /spine|chest/i.test(b.name));
+      if (start >= 0) {
+        boneSelect.selectedIndex = start;
+        pickBone(list[start].name);
+      }
+    }
+    weightRow.hidden = mode !== "weight";
+    gazeRow.hidden = !gazeOn;
+    shapes.replaceChildren();
+    rows.clear();
+    for (const { mesh } of skins) {
+      const names = Object.entries(mesh.morphTargetDictionary ?? {});
+      if (!names.length) continue;
+      const d = h("details", null, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
+      // Grouped by name (mắt, miệng, mày, khác); every slider still goes through hold().
+      for (const group of FACE_ORDER) {
+        const mine = names.filter(([n]) => faceGroup(n) === group);
+        if (!mine.length) continue;
+        d.append(h("p", { class: "rig-group", data: { group } }, `${group} (${mine.length})`));
+        for (const [name, i] of mine) {
+          // No element is added or taken out while a slider is dragged: the number box's value changes, nothing else.
+          const row = numberField({
+            label: name,
+            class: "ui-numfield lab-field",
+            min: 0,
+            max: 1,
+            step: 0.01,
+            value: mesh.morphTargetInfluences?.[i] ?? 0,
+            attrs: { data: { shape: name } },
+            reset: { label: "Trả blendshape này cho game", cmd: "rig.release", args: { mesh: mesh.name, name } },
+            onInput: (v) => hold(mesh.name, name, v),
+            onCommit: history.seal,
+          });
+          row.root.dataset.mesh = mesh.name;
+          rows.set(`${mesh.name}|${name}`, row);
+          d.append(row.root);
+        }
+      }
+      shapes.append(d);
+    }
+  }
+  // The subject changed while the drawer is open, or the drawer opened: read its rig again (a store effect, no polling).
+  effect(() => {
+    if (!shown()) return;
+    stage();
+    refresh();
+  });
+
+  return {
+    info: () => (refresh(), info()),
+    skeleton: (on: boolean) => (refresh(), setSkeleton(on), draw()),
+    sockets: (on: boolean) => (refresh(), setSockets(on), draw(), sockets().map((b) => b.name)),
+    /** The old switch: Trọng số (mode 0) or Xương chi phối (mode 1) on, or back to Gốc. */
+    weight: (on: boolean, bone?: string, m = 0) => {
+      refresh();
+      setMode(on ? (m ? "segment" : "weight") : "base");
+      const i = bone ? pickBone(bone) : weight.uniforms.uBone.value;
+      draw();
+      return i;
+    },
+    /** The material mode; with an argument, switch to it. */
+    mode(m?: RigMode) {
+      refresh();
+      if (m !== undefined) {
+        if (!isMode(m)) throw new Error("no such mode: " + m);
+        setMode(m);
+        draw();
+      }
+      return mode;
+    },
+    /** The gaze ray on or off; the reading of the last frame (null when off or no head bone). */
+    gaze(on?: boolean, at?: number[]) {
+      refresh();
+      if (on !== undefined && on !== gazeOn) {
+        setGaze(on);
+        draw();
+      }
+      if (at && gazeOn) target.fromArray(at);
+      return reading;
+    },
+    /** Resolves once every overlay of the subject on stage is compiled. */
+    ready: () => (refresh(), warm()),
+    hold,
+    /** The first skeleton's bones (the body's). */
+    bones: () => (refresh(), bones()),
+    /** A blendshape's value as last drawn. */
+    value(mesh: string, shape: string) {
+      const m = skins.find((s) => s.mesh.name === mesh)?.mesh;
+      const i = m?.morphTargetDictionary?.[shape];
+      return m && i !== undefined ? m.morphTargetInfluences?.[i] ?? null : null;
+    },
+    /** Objects the inspector has added to the scene right now. */
+    added: () => helpers.length + overlays.length,
+    /** Everything off and every blendshape back to the game: for a new subject. */
+    reset() {
+      setSkeleton(false);
+      setSockets(false);
+      setGaze(false);
+      setMode("base");
+      held.clear();
+      orig.clear();
+      seenKey = "";
+      if (shown.peek()) refresh();
+    },
+  };
+}

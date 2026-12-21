@@ -1,11 +1,11 @@
-// Studio v2: the test arenas and the four workshops (STUDIO_PLAN_V2.md section 7), on a build, headless and muted.
+// Studio v2: the test arenas and the four workshops (docs/roadmap.md section 7), on a build, headless and muted.
 //   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2),
 //                                                            inspect (A3), skill (A4), qa (A5).
 //   BASE=<buildDir of the commit before>   arena also compares the w:jian stand picture with that build's
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
 //
-// Part arena (A1): the Studio opens on the shared stage (Studio v3 N1, src/studio/stagekit/; Lưới trung tính before), in
+// Part arena (A1): the Studio opens on the shared stage (Studio v3 N1, apps/studio/stagekit/; Lưới trung tính before), in
 // its Sáng mode, and compiles the other arenas and the weapon stand
 // once (__studio.arena().warm). After that the lights the renderer sees, by type, and renderer.info.programs stay the same
 // through the keys 1 2 3 1, the two weapons on the stand (w:jian, w:heaven: the stand's light at 2.2, back to
@@ -36,9 +36,10 @@
 // same samples (the same code, within 1e-6). Run_Stop playing with bone and foot markers on: 0 childList records in the
 // browser, the inspector and the dock over one second; dragging the scrub
 // bar (five input events between frames) writes the frame box at most once per frame. Idle_Graceful of
-// src/xiao-performance.glb attached to qing: ok, the share of matched bones logged; Fox_Idle_Float of boss_fox.glb: refused,
+// projects/studio-demo/content/animation/xiao-performance.glb attached to qing: ok, the share of matched bones logged; Fox_Idle_Float of boss_fox.glb: refused,
 // `missing` not empty. After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
 // Undo after an attach detaches; the markers link 0 shader programs and change no light.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -70,7 +71,7 @@ const jsonFile = path.join(outDir, 'studio-workshops.json')
 async function open(url) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(url + ' ' + e.message))
-  await page.goto(url)
+  await page.goto(demoURL(url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
@@ -392,7 +393,7 @@ async function character() {
   // Qingxiao alone.
   const q = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   q.on('pageerror', (e) => errors.push('?item=qing ' + e.message))
-  await q.goto(base + 'studio?item=qing')
+  await q.goto(demoURL(base + 'studio?item=qing'))
   await q.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await q.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await q.evaluate(() => window.__studio.ready)

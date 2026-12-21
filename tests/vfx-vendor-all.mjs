@@ -3,11 +3,12 @@
 //   node tests/vfx-vendor-all.mjs <buildDir>        headless, muted, port 14242
 // Each effect: loaded by import() from /vfx-vendor/, its fx.group the app's own three, five moments drawn with no GL
 // error and no page error, and at least one moment that differs from the empty room.
-// Studio v2 V4: then each effect in the Studio's own scene (window.__studio.vfx.sceneCheck, src/studio/vfx/library.ts):
+// Studio v2 V4: then each effect in the Studio's own scene (window.__studio.vfx.sceneCheck, apps/studio/vfx/library.ts):
 // put at the subject's place with its lights hidden, warmed, played twice in fixed steps of 1/30 s. It may be placed
 // ("Đặt vào cảnh") when the second play links 0 programs and the scene's visible lights stay as many; the list is
 // written to tools/studio/vfx-scene-ok.json, which the Studio reads at build time (build again after a run).
 //   SCENE=0 skips the scene part; ONLY=<id,id> runs only those effects and updates only their place in the list.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { buildDir, launch } from './lib/studio-page.mjs'
@@ -27,7 +28,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
-  await page.goto(base + 'studio?item=qing')
+  await page.goto(demoURL(base + 'studio?item=qing'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   const v = (fn, arg) => page.evaluate(fn, arg)

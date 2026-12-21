@@ -7,7 +7,7 @@ try {
     viewport: { width: 1366, height: 768 },
   });
   await page.goto(
-    server.resolvedUrls.local[0] + (process.env.QUERY || "?practice"),
+    server.resolvedUrls.local[0] + (process.env.QUERY || "?practice") + "&project=studio-demo",
   );
   await page.waitForSelector("canvas[data-ready]");
   if (process.env.CSS) await page.addStyleTag({ content: process.env.CSS });

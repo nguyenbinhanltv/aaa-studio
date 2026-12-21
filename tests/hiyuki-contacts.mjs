@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {kit, sequences, score, request} from '../tools/hiyuki-combat/kit.mjs'
-import {poses} from '../tools/hiyuki-combat/poses.mjs'
-import {decodeMotion} from '../src/studio/hiyuki-combat/motion.ts'
-import {fitCollar, fitGrip} from '../src/studio/hiyuki-katana/fit.ts'
-import {fitRelease} from '../src/studio/hiyuki-combat/release.ts'
-import {rig} from '../src/studio/hiyuki-combat/rig.ts'
+import {kit, sequences, score, request} from '../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs'
+import {poses} from '../pipelines/hiyuki-combat/poses.mjs'
+import {decodeMotion} from '../projects/studio-demo/content/characters/hiyuki-combat/motion.ts'
+import {fitCollar, fitGrip} from '../projects/studio-demo/content/characters/hiyuki-katana/fit.ts'
+import {fitRelease} from '../projects/studio-demo/content/characters/hiyuki-combat/release.ts'
+import {rig} from '../projects/studio-demo/content/characters/hiyuki-combat/rig.ts'
 
 const loader = new GLTFLoader()
 loader.register(()=>({name:'EXT_texture_webp', loadTexture:async()=>new T.Texture()}))
@@ -25,7 +25,7 @@ sword.name = 'katana'
 bone('katana_gripR').add(sword)
 sword.rotation.x = Math.PI/2
 model.updateMatrixWorld(true)
-const {clips,traces} = decodeMotion(Uint8Array.from(gunzipSync(readFileSync('src/studio/hiyuki-combat/motion.bin.gz'))).buffer)
+const {clips,traces} = decodeMotion(Uint8Array.from(gunzipSync(readFileSync('projects/studio-demo/content/characters/hiyuki-combat/motion.bin.gz'))).buffer)
 for (const [id,c] of Object.entries(clips)) {
   fitGrip(c)
   fitRelease(id,c)
@@ -77,7 +77,7 @@ for (const id in kit) for (const to in kit) {
     if (end!==null) add({...a,end},b)
   }
 }
-// Same plant windows as tools/hiyuki-combat/verify.mjs.
+// Same plant windows as pipelines/hiyuki-combat/verify.mjs.
 function planted(id,side,f) {
   if (id==='IN') return f>=43
   if (id==='OUT') return f<=36

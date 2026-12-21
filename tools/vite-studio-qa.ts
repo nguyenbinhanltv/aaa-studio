@@ -1,5 +1,5 @@
 // Studio v2 A5: the Studio's QA pictures and bundles on the local Vite server (dev and preview). The page posts a PNG
-// (a "P" shot, a frame of a fixed-step run) or a QA bundle's JSON; it is written under work/studio/qa/<date>/ and
+// (a "P" shot, a frame of a fixed-step run) or a QA bundle's JSON; it is written under work/studio-demo/qa/<date>/ and
 // nowhere else (STUDIO_QA_DIR moves that folder, for the tests). Only this machine's own Studio page is served
 // (tools/vite-local-guard.ts); a build on a static host has no such route, and the page downloads the files instead.
 import { createHash } from 'node:crypto'
@@ -15,7 +15,7 @@ const NAME = /^(\d{4}-\d{2}-\d{2})\/([a-z0-9][a-z0-9_-]{0,160})\.(png|json)$/
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 /** The folder the files go to. */
-const qaDir = () => resolve(process.env.STUDIO_QA_DIR ?? 'work/studio/qa')
+const qaDir = () => resolve(process.env.STUDIO_QA_DIR ?? 'work/studio-demo/qa')
 
 function body(req: IncomingMessage): Promise<Buffer> {
   return new Promise((done, fail) => {

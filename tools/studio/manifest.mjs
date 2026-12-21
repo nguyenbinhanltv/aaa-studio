@@ -1,8 +1,8 @@
 // The Studio's asset manifest: what every model in the project holds, and whether it is inside its budget.
 //   node tools/studio/manifest.mjs [--out work/studio/asset-manifest.json] [--budgets tools/studio/budgets.json] [--quiet]
-// Reads every .glb under public/ and src/ (no dependency: the glTF JSON chunk and the image headers only).
+// Reads the GLBs in public, apps/studio, packages and demo content (glTF JSON and image headers only).
 // Writes the manifest (schema studio-manifest/1), prints one line per asset, and exits 1 when a budget is broken.
-// A model that is not on disk (the large ones are rebuilt from their pipeline, docs/assets.md) is reported as missing,
+// A model that is not on disk (the large ones are rebuilt from their pipeline, docs/production/assets.md) is reported as missing,
 // which fails only when its budget says `required: true`.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -112,7 +112,7 @@ export function check(entry, budget) {
 
 function main() {
   const budgets = JSON.parse(readFileSync(budgetsPath, 'utf8'))
-  const files = [...walk(join(root, 'public')), ...walk(join(root, 'src'))].filter((f) => f.endsWith('.glb'))
+  const files = [...walk(join(root, 'public')), ...walk(join(root, 'apps/studio')), ...walk(join(root, 'packages')), ...walk(join(root,'projects/studio-demo/content'))].filter((f) => f.endsWith('.glb'))
   const seen = new Set(files.map(rel))
   // Budgeted assets that are not on disk still get an entry, so a missing model is visible.
   for (const p of Object.keys(budgets.assets)) if (!seen.has(p)) files.push(join(root, p))

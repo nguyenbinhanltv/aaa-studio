@@ -1,4 +1,4 @@
-// Studio v3 S0: the sweep (STUDIO_PLAN_V3.md, round S0; findings and owners in docs/studio-v3-audit.md).
+// Studio v3 S0: the sweep (findings and owners in docs/research/studio-audit.md).
 // Opens every __studio.ui.list() target, chooses every item in the tree, runs every command of the Ctrl+K palette that
 // takes no argument and is safe, and records the start-up timeline. Logs page errors, console errors, HTTP >= 400,
 // commands that throw, and any step over 15 s; also where the old game shows (its HUD, its panel, its words).
@@ -8,6 +8,7 @@
 //          needs --shots), dev (the Vite dev server once: the Studio and Xưởng Charakuru, which runs only there)
 //   record (default): print and save the findings, exit 0 (the gate's mode until F1). strict: exit 1 on any error.
 // The report goes to --out (default work/logs/studio-sweep.json).
+import { demoURL } from './lib/demo-url.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -131,7 +132,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
   watch(page)
   step = 'load ' + url
   const t = Date.now()
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await ready(page)
   return { page, ms: Date.now() - t }
 }
@@ -147,7 +148,7 @@ try {
       const page = await context.newPage()
       watch(page)
       const t0 = Date.now()
-      await page.goto(base + url, { waitUntil: 'commit' })
+      await page.goto(demoURL(base + url), { waitUntil: 'commit' })
       const marks = []
       const tag = url === '/' ? 'root' : url.replace(/\W+/g, '-').replace(/^-|-$/g, '')
       for (const s of [0.5, 1.5, 3]) {
@@ -279,7 +280,7 @@ try {
     const d = { url: `http://127.0.0.1:${dev.httpServer.address().port}/` }
     try {
       step = 'dev load /'
-      await page.goto(d.url, { waitUntil: 'commit', timeout: 180000 })
+      await page.goto(demoURL(d.url), { waitUntil: 'commit', timeout: 180000 })
       await page.waitForFunction(() => document.querySelector('#field')?.dataset.ready === 'true' && window.__studio, null, { timeout: 300000 })
       await page.evaluate(() => window.__studio.ready)
       d.readyS = (Date.now() - t0) / 1000

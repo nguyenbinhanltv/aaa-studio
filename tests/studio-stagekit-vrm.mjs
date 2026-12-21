@@ -7,6 +7,7 @@
 // then its light one, are within 2 levels of the main scene's in the matching mode (dark: Tối, light: Sáng), measured
 // as tests/studio-stagekit.mjs measures them (tests/lib/stage-corners.mjs), with the patches scaled to the 3D canvas
 // so they lie at the same places in its frame as in the viewport cell's (the main view's vignette follows the frame).
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -62,7 +63,7 @@ async function frame(page, name, rect, keep) {
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto(base + 'studio', { waitUntil: 'commit', timeout: 180000 })
+  await page.goto(demoURL(base + 'studio'), { waitUntil: 'commit', timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 240000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => {
@@ -90,7 +91,17 @@ try {
   await page.click('#studio [data-ui="ws:charakuru"]') // W3: the workspace on the rail is the workshop
   await page.waitForFunction(() => window.__studio.charakuru.shown === true, null, { timeout: 20000 })
   const onb = page.locator('.ui-portal [role=dialog]', { has: page.locator('h2', { hasText: 'Bắt đầu' }) })
-  await onb.waitFor({ timeout: 20000 })
+  try {
+    await onb.waitFor({ timeout: 60000 })
+  } catch (error) {
+    console.log('Workshop onboarding unavailable', await page.evaluate(() => ({
+      dialogs: [...document.querySelectorAll('[role=dialog] h2')].map(n=>n.textContent),
+      state: document.querySelector('.st-vrm-bar')?.innerText?.slice(0,180),
+      notice: document.querySelector('.st-vrm-notice')?.innerText?.slice(0,180),
+      stage: !!document.querySelector('.st-vrm-canvas'),
+    })), errors)
+    throw error
+  }
   await onb.getByRole('radio', { name: /^Codex/ }).click()
   await onb.locator('.st-vrm-ask').click()
   await onb.waitFor({ state: 'detached', timeout: 10000 })

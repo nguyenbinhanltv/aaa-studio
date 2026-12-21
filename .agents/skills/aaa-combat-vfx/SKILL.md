@@ -5,7 +5,7 @@ description: Research, design, reconstruct and review editable Three.js combat V
 
 # AAA Combat VFX
 
-Respond in Vietnamese. Read AGENTS.md and SESSION-STATE.md. Preserve approved model and motion handoffs. Follow the [socket and playback rules](references/motion-vfx.md) and [effect review](references/effect-review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) for action timing, rigging or choreography. For internet-only research use external evidence and avoid project analysis.
+Respond in Vietnamese. Read AGENTS.md and docs/overview/current-state.md. Preserve approved model and motion handoffs. Follow the [socket and playback rules](references/motion-vfx.md) and [effect review](references/effect-review.md). Use [combat animation](../aaa-combat-animation/SKILL.md) for action timing, rigging or choreography. For internet-only research use external evidence and avoid project analysis.
 
 ## Production contract
 
@@ -54,4 +54,4 @@ Read the row matching the immediate decision. IDs are capabilities, distinct fro
 
 ## Studio and library
 
-Follow the [library boundary](references/archive-policy.md). Every room, the reference effects and the material samples play in the project Studio's "Thư viện VFX" workspace (`STUDIO_PLAN_V2.md`, section 8); the old offline pages are only in git tag `vfx-library-frozen`. Retain the technical library for selective reading. Use the production evidence tools for reviews.
+Follow the [library boundary](references/archive-policy.md). Every room, the reference effects and the material samples play in the project Studio's "Thư viện VFX" workspace (`docs/studio/guide.md`); the old offline pages are only in git tag `vfx-library-frozen`. Retain the technical library for selective reading. Use the production evidence tools for reviews.

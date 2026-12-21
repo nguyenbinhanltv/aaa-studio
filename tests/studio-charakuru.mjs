@@ -1,7 +1,8 @@
-// Native VRM workshop in the Studio (docs/studio.md, "Charakuru"): the Xưởng Charakuru workspace on the rail
+// Native VRM workshop in the Studio (docs/studio/guide.md, "Charakuru"): the Xưởng Charakuru workspace on the rail
 // (Studio v3 W3), the kit API on the Studio server, the character shelf, back to the stage.
 //   node tests/studio-charakuru.mjs [kit folder]
 // Headless and muted. Character data goes to a temporary folder.
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -85,7 +86,7 @@ try {
   // The dev page fetches more than the 250 resource entries Chrome keeps by default, and the full buffer would hide
   // the workshop chunk the checks below look for.
   await page.addInitScript(() => performance.setResourceTimingBufferSize(10000))
-  await page.goto(base + 'studio', { waitUntil: 'commit', timeout: 180000 })
+  await page.goto(demoURL(base + 'studio'), { waitUntil: 'commit', timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 240000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.evaluate(() => {
@@ -94,7 +95,7 @@ try {
   })
 
   // The workshop (its step screens) is a chunk of its own, fetched the first time its workspace opens. three-vrm itself
-  // loads with the Studio since Tuyet Ly stands on the stage (src/studio/xueli.ts).
+  // loads with the Studio since Tuyet Ly stands on the stage (apps/studio/xueli.ts).
   const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
   // Studio v3 W3: the Xưởng Charakuru workspace on the rail (Alt+2) is the workshop; the tree has no row for it.
@@ -114,7 +115,7 @@ try {
     }
   })
   say('frame', frame)
-  assert.deepEqual(frame, { ws: 'charakuru', title: ['Xưởng Charakuru', 'Charakuru', 'Avatar VRM'], parts: ['charakuru'], panel: ['vrm.create', 'vrm.folder', 'vrm.close'] })
+  assert.deepEqual(frame, { ws: 'charakuru', title: ['Dự án', 'Xưởng Charakuru', 'Charakuru', 'Avatar VRM'], parts: ['charakuru'], panel: ['vrm.create', 'vrm.folder', 'vrm.close'] })
   await page.waitForSelector('#studio .st-vrm-card', { timeout: 20000 })
   const opened = await page.evaluate(() => ({
     shown: window.__studio.charakuru.shown,
@@ -147,6 +148,7 @@ try {
     return !!at && (at === m || m.contains(at))
   })
   assert.equal(muteOnTop, true, 'the workshop covers #mute')
+  await page.locator('#studio .project-menu').click({ trial: true, timeout: 5000 })
 
   // C9: the workshop opens on the home screen (stand and shelf); a double-click opens the character.
   assert.equal(await page.evaluate(() => document.querySelector('#studio .st-vrm-body').classList.contains('home')), true, 'not on the home screen')

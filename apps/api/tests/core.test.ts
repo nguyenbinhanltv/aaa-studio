@@ -1,0 +1,177 @@
+import { test, type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+import { Store, hash } from '../db.ts'
+import { init } from '../server.ts'
+import { inspect, loadRevision, list } from '../catalog.ts'
+import { prepare, decide, publish, resolveRelease, reconcile, revoke } from '../release.ts'
+import { submit, status, claim, attempt, expire, cancel } from '../jobs.ts'
+import { verifyStore, snapshot, restore } from '../backup.ts'
+
+const p = 'alpha',
+  r = { asset: 'sample', rev: 1 }
+const root = () => mkdtempSync(join(tmpdir(), 'aaa-unit-'))
+export function input(value = 1, base = 0, scope = 'local-test') {
+  return {
+    source: 'test',
+    base,
+    scope,
+    proof: 'technical test',
+    files: [{ name: 'sample.json', base64: Buffer.from(JSON.stringify({ value })).toString('base64') }],
+  }
+}
+function setup(t: TestContext) {
+  const s = new Store(root()),
+    contract = init(s, p)
+  t.after(() => s.close())
+  const v = loadRevision(s, p, r.asset, contract, input())
+  return { s, v, contract }
+}
+test('isolation, idempotence, lock, concurrent edits, rights and stale reviews', (t) => {
+  const { s, v, contract } = setup(t)
+  assert.throws(() => new Store(s.root), /WRITER_BUSY/)
+  assert.equal(loadRevision(s, p, r.asset, contract, input()).hash, v.hash)
+  assert.equal(list(s, p).items.length, 1)
+  const b = prepare(s, p, r)
+  assert.throws(() => publish(s, p, b.bundle, 1), /APPROVAL_REQUIRED/)
+  assert.throws(
+    () => decide(s, p, b.bundle, { step: 'publish', preview: b.preview, decision: 'approved' }),
+    /CONTENT/,
+  )
+  assert.throws(() => loadRevision(s, p, r.asset, contract, input(2)), /STALE_BASE/)
+  loadRevision(s, p, r.asset, contract, input(2, 1, 'private'))
+  assert.throws(() => prepare(s, p, r), /STALE/)
+  assert.throws(() => prepare(s, p, { ...r, rev: 2 }), /RIGHTS/)
+  const c = init(s, 'bravo')
+  assert.throws(() => inspect(s, 'bravo', r.asset, 1), /NOT_FOUND/)
+  loadRevision(s, 'bravo', r.asset, c, input(4))
+  assert.throws(() => s.bytes('bravo', v.files[0].hash), /MISSING/)
+  assert.throws(() => loadRevision(s, p, '../', contract, input()))
+  assert.throws(() => loadRevision(s, p, r.asset, contract, { ...input(3, 2), dependencies: [r] }), /CYCLE/)
+})
+test('lease expiry and cancellation fence old workers', (t) => {
+  const { s } = setup(t)
+  const j = submit(s, p, 'one', r)
+  assert.equal(submit(s, p, 'one', r).id, j.id)
+  const a = claim(s, p, 'first')!
+  assert.equal(claim(s, p, 'second'), null)
+  expire(s, Date.now() + 40000)
+  const b = claim(s, p, 'second')!
+  const grant = (x: typeof a) => ({ attempt: x.attempt, worker: x.worker, token: x.token })
+  assert.throws(() => attempt(s, p, j.id, 'complete', grant(a)), /LEASE_LOST/)
+  assert.throws(() => attempt(s, p, j.id, 'complete', grant(b)), /WRONG_OUTPUT/)
+  const result = { ...grant(b), report: j.payload.files }
+  attempt(s, p, j.id, 'complete', result)
+  attempt(s, p, j.id, 'complete', result)
+  assert.equal(s.all('select * from job_outputs').length, 1)
+  const next = submit(s, p, 'two', r)
+  const task = claim(s, p, 'third')!
+  assert.equal(cancel(s, p, next.id).status, 'cancelling')
+  attempt(s, p, next.id, 'complete', { ...grant(task), report: j.payload.files })
+  assert.equal(status(s, p, next.id).status, 'cancelled')
+  assert.equal(s.all('select * from job_outputs').length, 1)
+})
+test('interrupted publication, verified restore, corruption & revocation', async (t) => {
+  const { s } = setup(t)
+  const b = prepare(s, p, r)
+  for (const step of ['content', 'publish'])
+    decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview })
+  const original = s.bytes.bind(s)
+  let n = 0
+  s.bytes = (...args) => {
+    if (++n === 2) throw Error('ENOSPC')
+    return original(...args)
+  }
+  assert.throws(() => publish(s, p, b.bundle, 1), /ENOSPC/)
+  assert.throws(() => resolveRelease(s, p, r.asset, 1), /NOT_FOUND/)
+  s.bytes = original
+  reconcile(s)
+  const out = resolveRelease(s, p, r.asset, 1)
+  const path = join(root(), 'backup'),
+    dest = join(root(), 'restored')
+  const baseline = await snapshot(s, path)
+  assert.deepEqual(restore(path, dest), baseline)
+  assert.throws(() => restore(path, dest), /NEW_LOCAL/)
+  const copy = new Store(dest)
+  try {
+    assert.deepEqual(verifyStore(copy), baseline)
+    assert.equal(resolveRelease(copy, p, r.asset, 1).hash, out.hash)
+    revoke(copy, p, r.asset, 1)
+    assert.throws(() => resolveRelease(copy, p, r.asset, 1), /NOT_FOUND/)
+  } finally {
+    copy.close()
+  }
+  writeFileSync(join(path, 'studio.sqlite'), 'bad')
+  assert.throws(() => restore(path, join(root(), 'invalid')), /BACKUP_CHECKSUM/)
+})
+test('migrate schema 1 to current, reject busy writer', () => {
+  const target = root(),
+    path = join(target, 'studio.sqlite')
+  const db = new DatabaseSync(path)
+  const sql = readFileSync(new URL('../001-catalog.sql', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  db.exec(
+    'create table schema_migrations(version integer primary key, checksum text, applied integer);' + sql,
+  )
+  db.prepare('insert into schema_migrations values(1,?,0)').run(hash(sql))
+  db.exec("insert into projects values('legacy',0)")
+  db.close()
+  const s = new Store(target),
+    busy = new DatabaseSync(path)
+  try {
+    assert.equal(s.project('legacy').id, 'legacy')
+    assert.equal(readdirSync(target).filter((name) => name.startsWith('before-v2-')).length, 1)
+    assert.equal(verifyStore(s).counts.schema_migrations, 4)
+    busy.exec('begin immediate')
+    s.db.exec('pragma busy_timeout=20')
+    assert.throws(() => init(s, p), /locked/)
+  } finally {
+    busy.close()
+    s.close()
+  }
+})
+test('restart and restore a crashed worker, preserve same-named assets in different projects', async (t) => {
+  const { s } = setup(t)
+  const other = init(s, 'bravo')
+  loadRevision(s, 'bravo', r.asset, other, input(44))
+  const j = submit(s, p, 'crash', r)
+  const a = claim(s, p, 'offline')!
+  const path = join(root(), 'safe'),
+    dest = join(root(), 'copy')
+  await snapshot(s, path)
+  restore(path, dest)
+  const restored = new Store(dest)
+  try {
+    assert.notEqual(inspect(restored, p, r.asset, 1).hash, inspect(restored, 'bravo', r.asset, 1).hash)
+    assert.equal(status(restored, p, j.id).status, 'queued')
+    assert.throws(() => status(restored, 'bravo', j.id), /NOT_FOUND/)
+    const b = claim(restored, p, 'resumed')!
+    assert.equal(b.attempt, 2)
+    assert.throws(
+      () =>
+        attempt(restored, p, j.id, 'heartbeat', { worker: a.worker, attempt: a.attempt, token: a.token }),
+      /LEASE_LOST/,
+    )
+  } finally {
+    restored.close()
+  }
+})
+test('dependency revisions and latest approval govern publication', (t) => {
+  const { s, contract } = setup(t)
+  const rootAsset = { asset: 'hero', rev: 1 }
+  loadRevision(s, p, rootAsset.asset, contract, {
+    ...input(),
+    files: [{ name: 'hero.json', base64: 'e30=' }],
+    dependencies: [r],
+  })
+  const b = prepare(s, p, rootAsset)
+  assert.equal(b.summary.dependencies.length, 2)
+  for (const step of ['content', 'publish'])
+    decide(s, p, b.bundle, { step, decision: 'approved', preview: b.preview })
+  decide(s, p, b.bundle, { step: 'content', decision: 'changes_requested', preview: b.preview })
+  assert.throws(() => publish(s, p, b.bundle, 1), /APPROVAL_REQUIRED/)
+  loadRevision(s, p, r.asset, contract, input(9, 1))
+  assert.throws(() => publish(s, p, b.bundle, 1), /STALE_CANDIDATE/)
+})

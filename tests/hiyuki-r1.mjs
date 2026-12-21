@@ -1,4 +1,5 @@
 // Run with node tests/hiyuki-r1.mjs. Use the real Studio controls in an isolated, silent Chrome.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -42,11 +43,11 @@ try {
       return attach.call(this, el)
     }
   })
-  if (!build) await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
+  if (!build) await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     await route.fulfill({ response, body: (await response.text()).replace('body.add(model);', 'body.add(model); window.rig = model; window.stand = holder;') })
   })
-  await page.goto(server.resolvedUrls.local[0], { waitUntil: 'commit' })
+  await page.goto(demoURL(server.resolvedUrls.local[0]), { waitUntil: 'commit' })
   await page.waitForSelector('canvas[data-ready]', { timeout: 180000 })
   await page.waitForFunction(() => window.__studio)
   await page.mouse.click(690, 422)

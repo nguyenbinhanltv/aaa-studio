@@ -1,10 +1,11 @@
-// The Studio's effect sources (STUDIO_PLAN_V2.md section 8): one contract, one frame clock (V1); rooms with their own
+// The Studio's effect sources (docs/roadmap.md section 8): one contract, one frame clock (V1); rooms with their own
 // renderer, Nhật thực first (V2); six of the 98 reference effects on their shelf (V3); the rooms of group A, one part
 // each (V7), and of group B (V8); the "Hồ sơ" tab and its routes on a sample dossier in a temp folder (V5); the skill's
 // scripts run from the tab and step 20's performance runs, on dossiers of their own in the same folder (V6). Headless and muted.
 //   node tests/studio-vfx.mjs <buildDir> [part...]      parts: sources sample room vendor arts brush tempest bloom moon wyrm trinity koi dossier jobs tour load
 //                                                       (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -44,7 +45,7 @@ async function open(url) {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
   page.js = []
   page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
   await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
@@ -226,7 +227,7 @@ try {
       const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
       const js = []
       qa.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) js.push(new URL(r.url()).pathname) })
-      await qa.goto(base + '?qa')
+      await qa.goto(demoURL(base + '?qa'))
       await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
       await qa.waitForTimeout(800)
       assert.deepEqual(loaded({ js }), [], '?qa loads room code')
@@ -355,7 +356,7 @@ try {
       const qa = await browser.newPage({ viewport: { width: 1366, height: 768 } })
       const asked = []
       qa.on('request', (r) => { if (/^\/(vfx-)?vendor\//.test(new URL(r.url()).pathname)) asked.push(r.url()) })
-      await qa.goto(base + '?qa')
+      await qa.goto(demoURL(base + '?qa'))
       await qa.waitForSelector('canvas[data-ready]', { timeout: 90000 })
       await qa.waitForTimeout(800)
       assert.deepEqual(asked, [], '?qa asks for vendor files')
@@ -457,7 +458,7 @@ try {
 
   if (parts.includes('arts')) {
     // Lục thức: the checks of the library's arts-test.mjs on each of the 14 spells, each a source of its own.
-    const { spells } = await import('../src/vfxlib/arts.mjs')
+    const { spells } = await import('../packages/vfx/library/arts.mjs')
     const before = await enter('arts')
     const src = (await v(() => window.__studio.vfx.sources('all'))).filter((s) => s.id.startsWith('lib:arts:'))
     assert.deepEqual(src.map((s) => s.id.slice(9)), Object.keys(spells), 'one source per spell')
@@ -591,7 +592,7 @@ try {
 
   if (parts.includes('brush')) {
     // Nét chém: the checks of the library's brush-test.mjs, then the paint pad on the ink shown.
-    const { brushes } = await import('../src/vfxlib/brushes.mjs')
+    const { brushes } = await import('../packages/vfx/library/brushes.mjs')
     const before = await enter('brush')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:brush', 48, 'pure', 'library', 'room', 'hit,miss,cancel'])
@@ -726,7 +727,7 @@ try {
 
   if (parts.includes('bloom')) {
     // Tứ Linh: the browser checks of the library's bloom-test.mjs, at its 1340 ms; the mask on the paint pad.
-    const { palettes } = await import('../src/vfxlib/bloom.mjs')
+    const { palettes } = await import('../packages/vfx/library/bloom.mjs')
     const before = await enter('bloom')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:bloom', 168, 'pure', 'library', 'room', 'hit,miss'])
@@ -787,7 +788,7 @@ try {
   if (parts.includes('moon')) {
     // Nguyệt Môn: the browser checks of the library's moon-test.mjs, at its 1520 ms; the embers resimulated, the RGB
     // mask on the paint pad, the VAT and the camera keys written out.
-    const { defaultShot } = await import('../src/vfxlib/moon-motion.mjs')
+    const { defaultShot } = await import('../packages/vfx/library/moon-motion.mjs')
     const before = await enter('moon')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:moon', 192, 'pure', 'library', 'room', 'hit,miss'])
@@ -879,7 +880,7 @@ try {
   if (parts.includes('wyrm')) {
     // Long Ấn: the browser checks of the library's wyrm-test.mjs at its 2320 ms; the six frames on the paint pad, the
     // core's graph as a form and its JSON, the quality tiers.
-    const { graphDefault } = await import('../src/vfxlib/wyrm-art.mjs')
+    const { graphDefault } = await import('../packages/vfx/library/wyrm-art.mjs')
     const before = await enter('wyrm')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:wyrm', 240, 'pure', 'library', 'room', 'hit,miss'])
@@ -974,7 +975,7 @@ try {
   if (parts.includes('trinity')) {
     // Tam Ấn: the browser checks of the library's trinity-test.mjs; presets only through validate(), the masks on the
     // paint pad, and the 30-frame measure as a row of the room's table.
-    const { presets } = await import('../src/vfxlib/trinity-art.mjs')
+    const { presets } = await import('../packages/vfx/library/trinity-art.mjs')
     const before = await enter('trinity')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join()], ['lib:trinity', 228, 'pure', 'library', 'room', 'hit,miss'])
@@ -1083,7 +1084,7 @@ try {
   if (parts.includes('koi')) {
     // Cẩm Lý: the browser checks of the library's koi-test.mjs at its 1130 ms; the refraction pass in the room's
     // composer, the flow map on the paint pad, the socket table from recordSockets().
-    const { catalog } = await import('../src/vfxlib/koi-runtime.mjs')
+    const { catalog } = await import('../packages/vfx/library/koi-runtime.mjs')
     const before = await enter('koi')
     const a = await v(() => window.__studio.vfx.active())
     assert.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.join(), a.state.cancelAt], ['lib:koi', 144, 'pure', 'library', 'room', 'hit,miss,cancel', 0.83 * 60])

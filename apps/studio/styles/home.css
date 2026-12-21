@@ -1,0 +1,136 @@
+body.project-home {
+  margin: 0;
+  background: #111316;
+  color: #edf0f4;
+  font:
+    15px/1.5 'Segoe UI',
+    sans-serif;
+  min-height: 100vh;
+}
+.home-bar,
+.home-footer,
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.home-bar {
+  padding: 17px 4vw;
+  border-bottom: 1px solid #2b2f33;
+  background: #16181b;
+  font-size: 18px;
+  letter-spacing: -0.25px;
+}
+.home-bar svg {
+  color: #9ce4ca;
+}
+.home-local,
+.home-footer {
+  font-size: 13px;
+  color: #a0a9b5;
+}
+.home-local {
+  margin-left: auto;
+}
+.home-local:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ce4ca;
+  margin-right: 9px;
+}
+.home-main {
+  max-width: 880px;
+  margin: clamp(60px, 13vh, 150px) auto 32px;
+  padding: 0 6vw;
+}
+.home-main h1 {
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -1.1px;
+}
+.home-main p {
+  color: #abb4c1;
+  margin: 4px 0 32px;
+}
+.project-row[hidden] {
+  display: none;
+}
+.project-row {
+  background: #1b1e22;
+  border: 1px solid #343a41;
+  box-shadow: 0 10px 28px #0002;
+  border-radius: 14px;
+  padding: 24px;
+  flex-wrap: wrap;
+}
+.home-icon {
+  display: grid;
+  place-items: center;
+  color: #a9ebd4;
+  background: #233e39;
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+}
+.home-title {
+  flex: 1;
+  min-width: 150px;
+}
+.home-title h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.home-title small {
+  color: #a4afbc;
+  font:
+    13px Consolas,
+    monospace;
+}
+.project-row a,
+.project-row button {
+  font:
+    600 14px/22px 'Segoe UI',
+    sans-serif;
+  border-radius: 7px;
+  padding: 10px 16px;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid #454a53;
+  background: #23272d;
+  color: #e5e9ef;
+}
+.project-row a {
+  color: #112b25;
+  background: #9ce4ca;
+  border-color: #9ce4ca;
+}
+.project-row a span {
+  margin-left: 12px;
+}
+.project-row :is(button, a):hover {
+  filter: brightness(1.14);
+}
+.home-footer {
+  margin-top: 16px;
+  justify-content: space-between;
+}
+@media (max-width: 540px) {
+  .project-row {
+    padding: 18px;
+    gap: 12px;
+  }
+  .home-title {
+    min-width: calc(100% - 84px);
+  }
+  .project-row :is(button, a) {
+    flex: 1;
+    text-align: center;
+    white-space: nowrap;
+    padding: 9px;
+  }
+}

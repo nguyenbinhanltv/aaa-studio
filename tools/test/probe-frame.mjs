@@ -1,6 +1,7 @@
 // Who compiles shaders mid-fight, who uploads textures and who searches the scene graph every frame.
 //   node tools/test/probe-frame.mjs [url=http://localhost:5173/] [seconds=12]
 // Dev server (unminified), headless, muted. Hooks are installed before the page's own scripts run.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 const url = process.argv[2] || 'http://localhost:5173/'
 const secs = +(process.argv[3] || 12)
@@ -23,7 +24,7 @@ try {
     window.requestAnimationFrame = (f) => raf((t) => { if (P.phase === 'fight') P.frames++; f(t) })
   })
   const page = await ctx.newPage()
-  await page.goto(url + '?practice&teamQA', { timeout: 180000 })
+  await page.goto(demoURL(url + '?practice&teamQA'), { timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 180000 })
   await page.waitForTimeout(1500)
   await page.evaluate(() => { window.__probe.phase = 'fight' })

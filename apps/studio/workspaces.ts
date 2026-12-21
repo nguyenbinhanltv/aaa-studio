@@ -1,0 +1,75 @@
+// Studio v3 W1: the seven workspaces of the rail and the contract each one keeps (docs/roadmap.md section 2.4).
+// A workspace names the parts of the browser it shows, its inspector and dock tabs, the shared stage's mode and the
+// kinds of item its tree lists; apps/studio/ui/shell.ts shows and hides by it and apps/studio/studio.ts filters the tree.
+// Items are told apart by kind, from their id, so an item that goes (Rin, her weapon, the cutscenes: round R0) needs
+// no change here. Old names of a workspace still open it (workspaceOf), for links, notes and scripts.
+import type { IconName } from "./ui/icons";
+import { fold } from "./ui/command";
+
+export type WorkspaceId = "character" | "charakuru" | "animation" | "vfx" | "sfx" | "library" | "arena";
+/** What a row of the item tree is. `tool` is a workshop's row (Charakuru, dev server only), `skill` the dev-only
+ *  "Skill của tôi" videos, `local` a model opened from this machine. */
+export type ItemKind = "character" | "boss" | "weapon" | "cutscene" | "local" | "skill" | "tool";
+/** A part of the browser: the item tree (filtered by `items`), the one-row item picker (the same items, W4), the clip
+ *  list, the move list, the VFX rooms, the workshop's panel (W3), the sound list (W5) and the Phòng tập's controls (W7). */
+export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "charakuru" | "sfx" | "practice";
+/** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
+export type StageMode = "light" | "dark";
+
+export interface Workspace {
+  id: WorkspaceId;
+  label: string;
+  icon: IconName;
+  browser: readonly BrowserPart[];
+  /** Its tabs, by name, in the order the shell's tab rows have them. */
+  inspector: readonly string[];
+  dock: readonly string[];
+  stage: StageMode;
+  /** The kinds of item its tree lists; an item of another kind can still be chosen (a link, the palette). */
+  items: readonly ItemKind[];
+}
+
+/** The workspaces, in the rail's order (Alt+1 .. Alt+7). Ghi chú and Hiệu năng are in every one. */
+export const WORKSPACES: readonly Workspace[] = [
+  // Studio v3 W2: the book, the rig and the materials of the item on stage; its LOD levels beside Hiệu năng. No clip list.
+  { id: "character", label: "Nhân vật", icon: "user", browser: ["tree"], inspector: ["Sổ nhân vật", "Rig", "Vật liệu", "Ghi chú"], dock: ["Hiệu năng", "LOD"], stage: "light", items: ["character", "boss", "weapon", "local"] },
+  // Studio v3 W3: the workshop itself (apps/studio/charakuru.ts), over the viewport, the inspector and the dock; no tree.
+  { id: "charakuru", label: "Xưởng Charakuru", icon: "shirt", browser: ["charakuru"], inspector: ["Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+  // W4: a one-row picker over the clip list, no full tree; its cutscenes went with Rin (R0), the kind stays for new ones.
+  { id: "animation", label: "Hoạt ảnh", icon: "film", browser: ["picker", "clips"], inspector: ["Ghi chú", "Tham khảo", "Soi clip"], dock: ["Dòng thời gian", "Hiệu năng", "Chuyển động", "Số đo"], stage: "light", items: ["character", "boss", "cutscene", "local"] },
+  // Studio v3 W6: authoring a character's moves (layers, shader, dossier, timeline). No room, Twin Casts or test source:
+  // those are the Thư viện VFX's, and the two share no tab but Ghi chú and Hiệu năng (tests/lib/studio-ui-workspaces.mjs).
+  { id: "vfx", label: "Kỹ năng VFX", icon: "sparkles", browser: ["tree", "moves"], inspector: ["Shader", "Kỹ năng", "Ghi chú", "Tham khảo"], dock: ["Dòng thời gian", "Hiệu năng", "So sánh", "Số đo", "Hồ sơ"], stage: "light", items: ["character", "boss", "skill"] },
+  { id: "sfx", label: "Thư viện SFX", icon: "audioLines", browser: ["sfx"], inspector: ["Âm đang chọn", "Ghi chú"], dock: ["Đo âm", "Hiệu năng"], stage: "light", items: [] },
+  // Studio v3 W6: the test rooms (a room opens here, wherever it is asked from, and closes when another workspace opens),
+  // the test sources and the reference cards.
+  { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Thư viện", "Hiệu năng"], stage: "dark", items: [] },
+  // Studio v3 W7: Qingxiao against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
+  // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", items: [] },
+];
+
+/** Other names a workspace answers to: the ?practice flag's, the VRM workshop's. (The old drawer "VFX" is the id.) */
+const ALIASES: Record<string, WorkspaceId> = { practice: "arena", vrm: "charakuru", "xuong vrm": "charakuru" };
+
+/** The workspace an id, a label ("Thư viện VFX", any case, with or without marks) or an old name stands for. */
+export function workspaceOf(name: unknown): WorkspaceId | undefined {
+  if (typeof name !== "string") return undefined;
+  const want = fold(name.trim());
+  return WORKSPACES.find((w) => w.id === want || fold(w.label) === want)?.id ?? ALIASES[want];
+}
+
+export const workspace = (id: WorkspaceId) => WORKSPACES.find((w) => w.id === id)!;
+
+/** An item's kind from its id: `w:` weapons, `s:` cutscenes, `local:` models from this machine, `skill:` and `t:` the
+ *  dev rows; a boss is said by the caller (apps/studio/studio.ts keeps the list). */
+export function kindOf(id: string, boss: boolean): ItemKind {
+  const at = id.indexOf(":");
+  const prefix = at < 0 ? "" : id.slice(0, at);
+  if (prefix === "w") return "weapon";
+  if (prefix === "s") return "cutscene";
+  if (prefix === "local") return "local";
+  if (prefix === "skill") return "skill";
+  if (prefix === "t") return "tool";
+  return boss ? "boss" : "character";
+}

@@ -1,20 +1,21 @@
-// Golden frames for the loops that must not change behaviour (STUDIO_PLAN_V2.md section 4: G7, G8, G10). On a build,
+// Golden frames for the loops that must not change behaviour (docs/roadmap.md: G7, G8, G10). On a build,
 // headless and muted, at 1366x768: every VFX entry of every Studio item (the rows of the VFX drawer: Qingxiao, Suhsin,
 // Tacet Construct) is played from rest in fixed steps through the Studio's own baseline capture
-// (`__studio.compare.save`, src/studio/compare.ts over src/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
+// (`__studio.compare.save`, apps/studio/compare.ts over apps/studio/replay.ts: Math.random seeded, 1/60 s a frame, held at
 // steps 15, 30, 45 and 60, read back at 320x180 from IndexedDB). The boss cutscenes it also sought went on 2026-12-20
 // (R0). Frames are written as lossless PNG to work/<name>/golden/ (<name> = the build folder's last part) with golden.json.
 //   node tools/studio/golden.mjs <build> [--compare <otherBuild>] [--threshold 0.02] [--only qing,suhsin]
 // --compare (alias --against) reads work/<other>/golden/ before anything is written, so a build may be compared with
 // its own previous run, then reports per frame the share of pixels `changed` (any channel off by more than 8/255, as
-// in src/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
+// in apps/studio/replay.ts and tests/studio-lab.mjs) and exits 1 when one is above the threshold (0.02: the bar
 // tests/studio-lab.mjs part `compare` sets for a move against its own baseline) or a frame is missing on one side.
-// Not every frame is reproducible on one build (boss entries and cutscenes run partly on real time: STUDIO_LOOP_LOG.md,
+// Not every frame is reproducible on one build (boss entries and cutscenes run partly on real time: docs/operations/verification.md,
 // G7 and G8 preparation). A build compared with itself (`--compare` naming its own folder) keeps what differed per frame
 // in noise.json, the largest over every such run; a later comparison against that build judges each frame on
 // max(threshold, 2 x noise + 0.002), the rule of tests/studio-lab.mjs part `replay`. So, around a G7 or G8 commit:
 //   golden.mjs work/<before>; golden.mjs work/<before> --compare work/<before>; golden.mjs work/<after> --compare work/<before>
 // Port 14214. Run by hand around G7, G8 and G10, inside tools/test/locked.sh; not part of the gate.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -71,7 +72,7 @@ function decodePng(buf) {
   }
   return { width: w, height: h, data: px }
 }
-/** The metric of src/studio/replay.ts `compare()`. */
+/** The metric of apps/studio/replay.ts `compare()`. */
 function difference(a, b) {
   let sum = 0, changed = 0
   for (let i = 0; i < a.data.length; i += 4) {
@@ -107,7 +108,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
-  await page.goto(server.resolvedUrls.local[0] + 'studio')
+  await page.goto(demoURL(server.resolvedUrls.local[0] + 'studio'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   // Studio v2 G9b: a page without ?item loads Suhsin; __studio.ready settles once the first item is on stage.
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })

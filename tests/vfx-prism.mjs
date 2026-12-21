@@ -1,9 +1,10 @@
-// The last rooms of the VFX library (STUDIO_PLAN_V2.md loop V9): Bàn phối with the browser checks of the library's
+// The last rooms of the VFX library (docs/studio/guide.md): Bàn phối with the browser checks of the library's
 // studio-test.mjs, three of the 66 material samples, every room opened and closed in turn, and the rooms at 1024 x 768.
 // Pictures are compared with a tolerance, never by hash: this machine's GPU does not draw the same pixels twice (up to
 // 48 pixels one level apart, V8). Headless and muted, port 14247.
 //   node tests/vfx-prism.mjs <buildDir> [part...]      parts: prism materials tour layout (default all)
 // Needs a build folder (DIST or argv); exits 2 with this usage otherwise.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -47,7 +48,7 @@ async function open(url, viewport = { width: 1366, height: 768 }) {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
   page.js = []
   page.on('request', (r) => { if (/\.m?js(\?|$)/.test(r.url())) page.js.push(new URL(r.url()).pathname) })
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   // Studio v2 G9b: __studio.ready settles once the first item is on stage (Suhsin is loaded only for her own items).
   await page.waitForFunction(() => window.__studio?.vfx && window.__studio.ready, null, { timeout: 30000 })
@@ -186,8 +187,8 @@ try {
   const stats = () => page.textContent('#studio .vx-roompanel output.vx-stats')
 
   if (parts.includes('prism')) {
-    const { recipes, budget } = await import('../src/vfxlib/prism.mjs')
-    await v(() => localStorage.removeItem('vesper_prism_presets_v1'))
+    const { recipes, budget } = await import('../packages/vfx/library/prism.mjs')
+    await v(() => localStorage.removeItem('studio-demo:vesper_prism_presets_v1'))
     const before = await enter('prism')
     const a = await v(() => window.__studio.vfx.active())
     check.deepEqual([a.id, a.frames, a.scrub, a.origin, a.stage, a.outcomes.length], ['lib:prism', 180, 'pure', 'library', 'room', 0])
@@ -314,7 +315,7 @@ try {
     await cmd('room.name', 'Thử nghiệm')
     await cmd('room.save')
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 3)
-    check.equal(await v(() => JSON.parse(localStorage.getItem('vesper_prism_presets_v1')).length), 3)
+    check.equal(await v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).length), 3)
     const mine = await shot(at(1340), ['network'])
     const exported = JSON.parse(fs.readFileSync(await saved('room.export'), 'utf8'))
     check.equal(exported.version, 1)
@@ -348,7 +349,7 @@ try {
     // Xóa bản removes the snapshot chosen.
     await page.click('#studio button[data-cmd="room.snapshot"] >> nth=4')
     await cmd('room.drop')
-    check.equal(await v(() => JSON.parse(localStorage.getItem('vesper_prism_presets_v1')).length), 4)
+    check.equal(await v(() => JSON.parse(localStorage.getItem('studio-demo:vesper_prism_presets_v1')).length), 4)
     // 0 programs linked while playing after warm().
     await cmd('room.theme', recipes[0].name)
     await cmd('room.count', '7')
@@ -364,7 +365,7 @@ try {
     check.equal(await page.locator('#studio button[data-cmd="room.snapshot"]').count(), 4, 'the snapshots did not stay in the browser')
     check.match(await stats(), /^600 \/ 600 hạt|^0 \/ 600 hạt/)
     await leave('prism', before)
-    await v(() => localStorage.removeItem('vesper_prism_presets_v1'))
+    await v(() => localStorage.removeItem('studio-demo:vesper_prism_presets_v1'))
     report.prism = { seven: { calls: +calls, triangles: tris }, twice, roundTrip, left }
     say('prism', JSON.stringify(report.prism))
   }

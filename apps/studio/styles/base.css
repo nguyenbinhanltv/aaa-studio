@@ -1,0 +1,43 @@
+/* Studio base (Studio v2, loop L2): type, the focus ring and reduced motion, on top of tokens.css.
+   This file loads only with the Studio chunk, so the page-wide rules here never reach another page. */
+#studio,
+.st-note,
+.st-flash {
+  font-family: var(--st-font);
+  font-size: var(--st-text-sm);
+  line-height: var(--st-leading-sm);
+  color: var(--foreground);
+}
+/* Every Studio layer is fixed, so the body (overflow: hidden, apps/studio/style.css) had no height, and axe-core took
+   all of it as clipped away and checked nothing. A full-height body changes nothing on screen. */
+body {
+  min-height: 100vh;
+}
+#studio :is(code, kbd, samp, .st-code) {
+  font-family: var(--st-mono);
+}
+
+/* One ring for every control, reached by keyboard: 2 px of --ring, 1 px off the edge. */
+#studio :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,
+.st-note :is(button, input, select, textarea, canvas, [tabindex]):focus-visible,
+aside button:focus-visible {
+  outline: var(--st-focus-width) solid var(--st-focus);
+  outline-offset: var(--st-focus-offset);
+}
+#studio :is(button, a, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Motion (--st-motion-fast, --st-motion) is none at all when the system asks for less. */
+@media (prefers-reduced-motion: reduce) {
+  #studio *,
+  #studio *::before,
+  #studio *::after,
+  .st-note *,
+  .st-flash {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

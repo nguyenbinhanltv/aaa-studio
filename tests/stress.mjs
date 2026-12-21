@@ -1,5 +1,6 @@
 // Worst case for the VFX pools: Echo, Forte and Liberation fired on top of each
 // other. Reports frame times for that window:  npm run build && node tests/stress.mjs
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -17,7 +18,7 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + "?practice&teamQA");
+  await page.goto(demoURL(server.resolvedUrls.local[0] + "?practice&teamQA"));
   await page.waitForSelector("canvas[data-ready]");
   const key = (k) => page.keyboard.press(k),
     delay = (t) => page.waitForTimeout(t);

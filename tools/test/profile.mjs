@@ -1,13 +1,14 @@
 // CPU profile of a fight on the dev server (unminified modules), headless and muted.
 //   node tools/test/profile.mjs [url=http://localhost:5173/] [seconds=10]
 // Prints self time by source file and the top functions, plus WebGL draw calls per frame.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 const url = process.argv[2] || 'http://localhost:5173/'
 const secs = +(process.argv[3] || 10)
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-  await page.goto(url + '?practice&teamQA', { timeout: 180000 })
+  await page.goto(demoURL(url + '?practice&teamQA'), { timeout: 180000 })
   await page.waitForSelector('canvas[data-ready]', { timeout: 180000 })
   await page.waitForTimeout(2000)
   const cdp = await page.context().newCDPSession(page)

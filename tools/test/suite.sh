@@ -40,10 +40,15 @@ if [ "$MODE" = build ]; then
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
+run node tools/test/layout.mjs
 run node tools/test/deadcode.mjs
-run node tests/vfxlib.mjs # Studio v2 V2: the library modules in src/vfxlib
+run node tools/studio/project-catalog.mjs
+run node tests/project-server.mjs
+q node tests/project.mjs "$DIST"
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, byte for byte, none in the build
 run node tests/combat-assets.mjs
+run node tests/huyet-hoa.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs

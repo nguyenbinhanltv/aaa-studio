@@ -1,6 +1,6 @@
 # Thiên Lôi | Studies 09–13
 
-Use [tempest.mjs](../../../../src/vfxlib/tempest.mjs) for modular Three.js effects and the Studio room Thiên Lôi ([rooms/tempest.ts](../../../../src/studio/vfx/rooms/tempest.ts)) for the complete exercise. Since Studio v2 (loop V7, 2026-12-19) the room replaces the offline lab and the module lives in the project at src/vfxlib. The curve values, motifs, GLSL and timing below are original choices. None are measurements of commercial games.
+Use [tempest.mjs](../../../../packages/vfx/library/tempest.mjs) for modular Three.js effects and the Studio room Thiên Lôi ([rooms/tempest.ts](../../../../apps/studio/vfx/rooms/tempest.ts)) for the complete exercise. Since Studio v2 (loop V7, 2026-12-19) the room replaces the offline lab and the module lives in the project at packages/vfx/library. The curve values, motifs, GLSL and timing below are original choices. None are measurements of commercial games.
 
 ## Research and art direction
 

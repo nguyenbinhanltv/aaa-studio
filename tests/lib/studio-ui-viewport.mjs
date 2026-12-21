@@ -1,5 +1,5 @@
 // Studio v2, loop L9: the `viewport` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> viewport).
-// The game's canvas is the viewport cell (src/core/view-size.ts, src/render.ts, src/studio/ui/shell.ts):
+// The game's canvas is the viewport cell (packages/core/view-size.ts, packages/renderer/render.ts, apps/studio/ui/shell.ts):
 //   canvas    at 1024x768, 1366x768, 1920x1080, 2560x1080 and 3440x1440, as a first visit: the canvas's box is the
 //             viewport cell within 1 px, its drawing buffer is that box times one pixel ratio, __studio.safe is the same
 //             box; again with the dock toggled and with the inspector folded; from 2400 px the inspector is two columns
@@ -8,10 +8,11 @@
 //             width written), none while the pointer rests, no shader compiled (shaderSource hooked as
 //             tools/studio/warm-audit.mjs does), the renderer's textures back to their count after;
 //   baseline  Qingxiao's heavy (her E changes with the cell's size) saved at 1366x768 compares at 1920x1080 and with the browser and the dock toggled: changed <= 0.02
-//             at every step (the 16:9 frame of src/studio/replay.ts, now in the cell);
+//             at every step (the 16:9 frame of apps/studio/replay.ts, now in the cell);
 //   ratio     the pixel ratio at 1366x768 with the panels open, at device scale 1 and 2 (recorded: the 2.1 MP ceiling
 //             now counts the cell's pixels).
 // Writes <buildDir>/studio-ui-viewport.json.
+import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -85,7 +86,7 @@ export async function viewport({ browser, base, outDir, errors }) {
     const page = await ctx.newPage()
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(hooks)
-    await page.goto(base + 'studio')
+    await page.goto(demoURL(base + 'studio'))
     await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
     await page.waitForTimeout(800)

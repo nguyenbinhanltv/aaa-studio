@@ -14,6 +14,7 @@
 // those are in the Phòng tập's browser, and only there. Studio v2 G9b: none of these pages names an item, so each loads the
 // whole set (`__studio.ready` gives fox true; on ?qa, Qingxiao plays one of her clips and Suhsin is there). Since R0
 // (2026-12-20) there are no cutscene items and no second hero.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -42,7 +43,7 @@ async function open(url) {
     if (/\/studio-[^/]*\.(js|css)$/.test(u.pathname)) page.chunks.push(u.pathname)
   })
   await page.addInitScript(() => localStorage.setItem('vesper_audio_mix_v1', JSON.stringify({ muted: true })))
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   return page
 }

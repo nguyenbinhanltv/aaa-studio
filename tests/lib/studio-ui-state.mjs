@@ -1,5 +1,5 @@
 // Studio v2, loop L7: the `state` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> state).
-// One StudioState for the URL, the notes, the baselines and the Phòng tập (src/studio/state.ts), and the Ctrl+K palette:
+// One StudioState for the URL, the notes, the baselines and the Phòng tập (apps/studio/state.ts), and the Ctrl+K palette:
 //   round     9 states (Qingxiao, Suhsin: a clip at t and a move at step each; Qingxiao dressed; the weapon rack;
 //             HIYUKI and Tuyết Ly on a clip; a Tacet strike): restore(snapshot()) then snapshot() is the same, numbers
 //             within 1e-3
@@ -15,6 +15,7 @@
 //   palette   Ctrl+K opens it; "do tat" finds "Đo tất cả"; every command of commands.list() is in it; a locked one
 //             says why; the command run last comes first; Esc closes it
 // Writes <buildDir>/studio-ui-state.json.
+import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +29,7 @@ function differ(a, b, eps = 1e-3, at = '') {
   }
   return a === b ? [] : [`${at}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`]
 }
-/** Share of pixels where a channel differs by more than 8/255 (src/studio/replay.ts compare()). */
+/** Share of pixels where a channel differs by more than 8/255 (apps/studio/replay.ts compare()). */
 function changed(a, b) {
   const x = Buffer.from(a, 'base64'), y = Buffer.from(b, 'base64')
   assert.equal(x.length, y.length, 'two pictures of different sizes')
@@ -162,7 +163,7 @@ export async function state({ open, browser, base, outDir, errors }) {
     await page.screenshot({ path: path.join(outDir, `studio-ui-state-link-${tag}-a.png`) })
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push('link page: ' + e.message))
-    await p2.goto(url)
+    await p2.goto(demoURL(url))
     await p2.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p2.waitForFunction(() => window.__studio?.snapshot, null, { timeout: 30000 })
     await p2.waitForFunction((w) => { const s = window.__studio.snapshot(); return s.item === w.item && s.clip === w.clip && s.fx === w.fx && s.step === w.step && (w.t === undefined || Math.abs(s.t - w.t) < 1e-3) }, want, { timeout: 60000 })

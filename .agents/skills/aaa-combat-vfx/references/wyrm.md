@@ -1,6 +1,6 @@
 # Long Ấn | Studies 31–40
 
-Use [art and shader tools](../../../../src/vfxlib/wyrm-art.mjs), [3D stage](../../../../src/vfxlib/wyrm-stage.mjs) and the Studio room Long Ấn ([rooms/wyrm.ts](../../../../src/studio/vfx/rooms/wyrm.ts)) as separate references; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline editor, and the two modules live in the project at src/vfxlib. The dragon, vector paths, scene and timings are original. The links below document underlying techniques. No timings or assets were extracted from a commercial game.
+Use [art and shader tools](../../../../packages/vfx/library/wyrm-art.mjs), [3D stage](../../../../packages/vfx/library/wyrm-stage.mjs) and the Studio room Long Ấn ([rooms/wyrm.ts](../../../../apps/studio/vfx/rooms/wyrm.ts)) as separate references; since Studio v2 (loop V8, 2026-12-20) the room replaces the offline editor, and the two modules live in the project at packages/vfx/library. The dragon, vector paths, scene and timings are original. The links below document underlying techniques. No timings or assets were extracted from a commercial game.
 
 ## 31 | Slash shape
 

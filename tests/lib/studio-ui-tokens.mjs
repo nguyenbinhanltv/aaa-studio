@@ -55,7 +55,7 @@ const contrast = (page) =>
 
 export async function tokens({ open, outDir }) {
   const report = { css: {}, states: {}, contrastChecked: 0, contrastViolations: 0, contrastIncomplete: 0, contrastOverlap: 0, examples: [] }
-  for (const f of ['src/studio/studio.css', 'src/studio/lab.css', 'src/studio/arenas/arenas.css', 'src/studio/arenas/index.css', 'src/studio/skill-viewer.css', 'src/studio/vfx/vfx.css', 'src/studio/ui/ui.css', 'src/studio/ui/kit.css', 'src/studio/styles/shell.css']) report.css[f] = cssDebt(f)
+  for (const f of ['apps/studio/studio.css', 'apps/studio/lab.css', 'apps/studio/arenas/arenas.css', 'apps/studio/arenas/index.css', 'apps/studio/skill-viewer.css', 'apps/studio/vfx/vfx.css', 'apps/studio/ui/ui.css', 'apps/studio/ui/kit.css', 'apps/studio/styles/shell.css']) report.css[f] = cssDebt(f)
 
   const page = await open(1366, 768)
   await page.addScriptTag({ path: AXE })
@@ -69,10 +69,12 @@ export async function tokens({ open, outDir }) {
   })
 
   // All WCAG 2.x A/AA rules once on the opening view (recorded, not a gate here: L8 owns zero).
-  report.wcag = await page.evaluate(async () => {
+  report.wcagTargets = await page.evaluate(async () => {
     const r = await window.axe.run(document.querySelector('#studio'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
-    return Object.fromEntries(r.violations.map((v) => [v.id, v.nodes.length]))
+    return Object.fromEntries(r.violations.map(v => [v.id, v.nodes.map(n => n.target.join(" "))]))
   })
+  report.wcag = Object.fromEntries(Object.entries(report.wcagTargets).map(([rule, targets]) => [rule, targets.length]))
+  if (Object.keys(report.wcagTargets).length) console.log("WCAG targets", JSON.stringify(report.wcagTargets))
 
   // color-contrast on every drawer and Lab section, on each arena and ground (A1): the light grid ("studio"), the
   // dark grid, the ink-wash stage and the old arena ("arena"); older builds without A1 run the first and the last.
@@ -102,7 +104,7 @@ export async function tokens({ open, outDir }) {
       report.contrastViolations += c.violations.length
       report.contrastIncomplete += c.incomplete.length
       // "Partially obscured" / "overlaps": text half scrolled out of a drawer, or a drawer over the fight HUD on the
-      // arena backdrop. Recorded, not failed, until L4 docks the panels (STUDIO_LOOP_LOG.md, L2).
+      // arena backdrop. Recorded, not failed, until L4 docks the panels (docs/operations/verification.md, L2).
       report.contrastOverlap += c.incomplete.filter((x) => /obscured|overlap/.test(x)).length
       for (const x of [...c.violations, ...c.incomplete]) if (report.examples.length < 40 && !report.examples.includes(x)) report.examples.push(x)
     }

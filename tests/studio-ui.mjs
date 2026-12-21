@@ -12,6 +12,7 @@
 // focus style, controls without a name, text under 4.5:1 contrast, click targets under 24 px).
 // For three moves (Qingxiao E, Qingxiao R, clip Stringblade_1 looped): DOM mutations per second and CDP layout and style counts per
 // second, with the cost drawer closed and open. Frame times are not measured here: they are noise on a busy machine.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -39,7 +40,7 @@ const report = { sizes: {}, moves: {} }
 async function open(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(base + 'studio')
+  await page.goto(demoURL(base + 'studio'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.waitForTimeout(800)
@@ -47,7 +48,7 @@ async function open(w, h) {
 }
 
 // ---- Part keys (Studio v2 L1): commands, the key table and the __studio v2 contract ----
-// 0 version 1 members missing against tests/contracts/studio-api-v1.json; 0 shown buttons in #studio without data-cmd or
+// 0 version 1 members missing against tests/contracts/studio-api.json; 0 shown buttons in #studio without data-cmd or
 // naming no command (every drawer, Lab section, the shader list after a scan, and the Phòng tập bar); M flips
 // vesper_audio_mix_v1.muted and #mute with the focus on the page, in a list and back on the stage after a click; C is
 // no key (Studio v3 W7: "Bảng màu" went); one Tab round passes 20 or more controls and comes back, Shift+Tab goes the other way; Space on
@@ -58,7 +59,7 @@ async function keys() {
   const page = await open(1366, 768)
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
-  const contract = JSON.parse(fs.readFileSync(new URL('./contracts/studio-api-v1.json', import.meta.url), 'utf8'))
+  const contract = JSON.parse(fs.readFileSync(new URL('./contracts/studio-api.json', import.meta.url), 'utf8'))
   report.contract = await ev((c) => {
     const s = window.__studio, missing = []
     for (const [k, type] of Object.entries(c.members)) if (typeof s[k] !== type || s[k] === null) missing.push(`${k} (${typeof s[k]})`)

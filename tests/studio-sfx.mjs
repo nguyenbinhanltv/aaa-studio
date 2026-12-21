@@ -1,8 +1,8 @@
-// Studio v3 W5: the Thư viện SFX workspace (src/studio/sfx/), on a build served by vite preview (headless, muted,
-// port 14283). The bars of STUDIO_PLAN_V3.md round W5:
+// Studio v3 W5: the Thư viện SFX workspace (apps/studio/sfx/), on a build served by vite preview (headless, muted,
+// port 14283). The bars of docs/roadmap.md round W5:
 //   list     every procedural slot but Rin's (category "rin"), every extra sound, every region of the Foley bank and
 //            every HIYUKI cue is a row (the truth is read from the source modules, bundled in memory by esbuild)
-//   uses     each row of src/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
+//   uses     each row of apps/studio/sfx/uses.ts whose sound exists names a file that still calls that sound (Node)
 //   lazy     the workspace's chunk is not asked for before the workspace opens, and is once it does; with a base build
 //            as second argument, the gzip bytes of what `/` asks for first are compared (within 1 KB)
 //   search   accents optional ("trung nhe" finds "Trúng nhẹ"); grouping by who plays a sound shows Qingxiao and Boss cáo
@@ -11,6 +11,7 @@
 //   mute     with #mute on, "Nghe" plays nothing and the inspector says why; with it off it plays (Chrome --mute-audio)
 //   disk     `git status` is the same after the run, and the page sent no request other than GET
 //   node tests/studio-sfx.mjs <buildDir> [baseBuildDir]
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -35,9 +36,9 @@ let expected, liveKeys
   const out = await build({
     stdin: {
       contents: [
-        "export { COMBAT_AUDIO_SLOTS } from './src/audio/combatAudioSlots.ts'",
-        "export { EXTRAS } from './src/audio/sfxSynth.ts'",
-        "export { CUES } from './src/studio/hiyuki-katana/sfx-cues.ts'",
+        "export { COMBAT_AUDIO_SLOTS } from './projects/studio-demo/content/audio/combatAudioSlots.ts'",
+        "export { EXTRAS } from './projects/studio-demo/content/audio/sfxSynth.ts'",
+        "export { CUES } from './projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts'",
       ].join('\n'),
       resolveDir: process.cwd(),
       loader: 'ts',
@@ -49,7 +50,7 @@ let expected, liveKeys
     logLevel: 'error',
   })
   const { COMBAT_AUDIO_SLOTS, EXTRAS, CUES } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'))
-  const regions = JSON.parse(readFileSync('src/audio/foley-index.json', 'utf8'))
+  const regions = JSON.parse(readFileSync('projects/studio-demo/content/audio/foley-index.json', 'utf8'))
   const slots = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category !== 'rin').map((s) => s.id)
   const rin = Object.values(COMBAT_AUDIO_SLOTS).filter((s) => s.category === 'rin').length
   expected = [...slots.map((k) => 'slot:' + k), ...EXTRAS.map((k) => 'extra:' + k), ...Object.keys(regions).map((k) => 'foley:' + k), ...CUES.map((c) => 'cue:' + c.id)]
@@ -60,7 +61,7 @@ let expected, liveKeys
 
 // ---- uses (Node) ----
 {
-  const text = readFileSync('src/studio/sfx/uses.ts', 'utf8')
+  const text = readFileSync('apps/studio/sfx/uses.ts', 'utf8')
   const rows = [...text.matchAll(/^\s*\["([\w-]+)", (?:\w+|"[^"]*"), "[^"]*", "([^"]+)"\],$/gm)].map((m) => [m[1], m[2]])
   assert(rows.length >= 20, 'uses.ts: only ' + rows.length + ' rows read')
   let checked = 0
@@ -96,7 +97,7 @@ try {
     asked.push(new URL(r.url()).pathname)
     if (r.method() !== 'GET') methods.push(r.method() + ' ' + r.url())
   })
-  await page.goto(base)
+  await page.goto(demoURL(base))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)
@@ -156,7 +157,7 @@ try {
   await page.click('#studio .sfx-row[data-sfx="slot:sfx_hit_heavy"]')
   await page.waitForFunction(() => /Đo: /.test(document.querySelector('#studio .sfx-dock-title')?.textContent ?? ''), null, { timeout: 30000 })
   const inspector = await v(() => document.querySelector('#studio .sfx-inspector').innerText)
-  assert(/Trúng đòn nặng/.test(inspector) && /src\/combat\.ts/.test(inspector), 'the inspector does not show the moves of sfx_hit_heavy')
+  assert(/Trúng đòn nặng/.test(inspector) && inspector.includes('projects/studio-demo/content/practice/combat.ts'), 'the inspector does not show the moves of sfx_hit_heavy')
   assert(/punch\d|Đấm/.test(inspector), 'the inspector does not show the Foley regions sfx_hit_heavy mixes in')
   const t0 = Date.now()
   const a = await run('sfx.measure', { id: 'slot:sfx_hit_heavy', variant: 0 })

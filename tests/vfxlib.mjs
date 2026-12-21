@@ -1,4 +1,4 @@
-// The library modules moved into src/vfxlib/ (Studio v2 V2, V7, V8, V9): still byte for byte the sealed library, each with its
+// The library modules moved into packages/vfx/library/ (Studio v2 V2, V7, V8, V9): still byte for byte the sealed library, each with its
 // type file, and what can run without a browser still does. No browser, no server.
 //   node tests/vfxlib.mjs
 import assert from 'node:assert/strict'
@@ -9,28 +9,28 @@ import { pathToFileURL } from 'node:url'
 import * as T from 'three'
 import { git, LIBRARY, root, TAG } from './lib/frozen.mjs'
 
-const lib = join(root, 'src/vfxlib')
+const lib = join(root, 'packages/vfx/library')
 const MOVED = ['textures', 'shaders', 'slash', 'particles', 'impact', 'cinematic', 'duel', 'eclipse-fx', 'arts', 'arts-primitives', 'brushes', 'brush-fx', 'tempest', 'bloom', 'bloom-stage', 'moon-field', 'moon-motion', 'moon-stage', 'wyrm-art', 'wyrm-stage', 'trinity-art', 'trinity-stage', 'koi-runtime', 'koi-stage', 'prism']
 
 // ---- Byte for byte the sealed library, with a type file each
 const modules = readdirSync(lib).filter((f) => f.endsWith('.mjs'))
-for (const name of MOVED) assert(modules.includes(name + '.mjs'), 'missing src/vfxlib/' + name + '.mjs')
+for (const name of MOVED) assert(modules.includes(name + '.mjs'), 'missing packages/vfx/library/' + name + '.mjs')
 for (const f of modules) {
   const sealed = git('rev-parse', `${TAG}:${LIBRARY}/${f}`)
   const now = git('hash-object', join(lib, f))
-  assert.equal(now, sealed, `src/vfxlib/${f} differs from ${TAG}`)
-  assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `src/vfxlib/${f} has no .d.mts`)
+  assert.equal(now, sealed, `packages/vfx/library/${f} differs from ${TAG}`)
+  assert(existsSync(join(lib, f.replace(/\.mjs$/, '.d.mts'))), `packages/vfx/library/${f} has no .d.mts`)
 }
-// The library's drift since the tag (archive-policy.md): every file moved unchanged (R100: the 25 modules to src/vfxlib,
+// The library's drift since the tag (archive-policy.md): every file moved unchanged (R100: the 25 modules to packages/vfx/library,
 // the 98 effects and the 66 material samples with their manifests to vendor/) or deleted (D: the labs, their tests and
 // pages, the builders), nothing modified. Once the folder is gone from HEAD (V9), the counts are final.
-const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY, 'src/vfxlib', 'vendor').split('\n').filter(Boolean)
+const drift = git('diff', '-M100%', '--name-status', TAG, 'HEAD', '--', LIBRARY, 'src/vfxlib', 'packages/vfx/library', 'vendor').split('\n').filter(Boolean)
 const count = { R100: 0, D: 0 }
 for (const line of drift) {
   const [status, from, to] = line.split('\t')
-  if (status === 'A' && /^src\/vfxlib\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
+  if (status === 'A' && /^(?:src\/vfxlib|packages\/vfx\/library)\/[\w-]+\.d\.mts$|^vendor\/README\.md$|^vendor\/thumbs\//.test(from)) continue // V4 adds the card atlas
   assert(status in count && from.startsWith(LIBRARY + '/'), 'library drift: ' + line)
-  if (to) assert(/^(src\/vfxlib|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
+  if (to) assert(/^((?:src\/vfxlib|packages\/vfx\/library)|vendor\/00gamedevs(-materials)?)\//.test(to), 'moved somewhere else: ' + line)
   count[status]++
 }
 const tracked = git('ls-files', '--', LIBRARY)

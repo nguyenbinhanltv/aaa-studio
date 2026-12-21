@@ -2,6 +2,7 @@
 // and that the game at / carries none of it. Headless and muted.
 //   node tests/studio.mjs [outDir]      (default dist, after a build; SHOTS=<folder> keeps screenshots)
 // Notes go to a temporary folder: the user's own (notes/studio) are never opened.
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { show, toggle } from './lib/studio-page.mjs'
 import assert from 'node:assert/strict'
@@ -21,7 +22,7 @@ const errors = []
 const report = {}
 
 // What each VFX entry must put on the stage: a clip of the fighter (or the boss), or a state.
-// A new entry in src/studio/fxlist.ts has to be added here.
+// A new entry in apps/studio/fxlist.ts has to be added here.
 const echo = { echo: true }, four = (s) => [1, 2, 3, 4].map((n) => s + n)
 const FX = {
   qing: { chain: four('Stringblade_'), E: 'Severing_Note_Judgement', Q: echo, heavy: 'Heavy_Stringblade', trans: ['Heavy_Stringblade', ...four('Ephemeral_')], concerto: 'Intro_Tonality_Shift', dodge: ['Dodge_Ground', 'Dodge_Counter'], fly: 'Sword_Flight_Takeoff', air: ['MidAir_1', 'MidAir_2', 'MidAir_3'], plunge: 'Plunge', reckoning: [...four('Ephemeral_'), 'Heavens_Reckoning'], R: 'Billows_Beneath_Heaven' },
@@ -40,7 +41,7 @@ async function open(url, width = 1366, height = 768) {
   page.on('response', (r) => { if (r.status() >= 400) errors.push(url + ' ' + r.status() + ' ' + r.url()) })
   page.chunks = []
   page.on('request', (r) => { if (/\/studio-[^/]*\.(js|css)$/.test(r.url())) page.chunks.push(r.url()) })
-  await page.goto(base + url)
+  await page.goto(demoURL(base + url))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   // Studio v2 G9b: __studio.ready settles once the first item is on stage; it gives the item and the set the page loaded.
   if (url.startsWith('studio')) {

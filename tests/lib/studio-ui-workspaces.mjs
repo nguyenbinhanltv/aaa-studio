@@ -1,5 +1,5 @@
 // Studio v3, round W1: the `workspaces` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> workspaces).
-// The seven workspaces of the rail and their contracts (src/studio/workspaces.ts), at 1366x768:
+// The seven workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768:
 //   rail      seven tabs in the user's order (Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện
 //             VFX, Phòng tap), each with its icon and a label that is not cut; Alt+1..7 open them in that order
 //   contract  in each workspace (__studio.ui.workspace()): the browser shows exactly the parts its contract names, the
@@ -28,6 +28,7 @@
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
 //             Charakuru, and link() from Thư viện SFX opens Thư viện SFX
 // Writes <buildDir>/studio-ui-workspaces.json and one picture per workspace next to it.
+import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -298,7 +299,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
   for (const [url, want, item] of [[base + 'studio?ws=library', 'library'], [base + 'studio?ws=vrm&item=qing', 'charakuru'], [sfxLink, 'sfx'], [base + 'studio?ws=animation&item=w:jian', 'animation', 'w:jian']]) {
     const p2 = await browser.newPage({ viewport: { width: 1366, height: 768 } })
     p2.on('pageerror', (e) => errors.push('link page: ' + e.message))
-    await p2.goto(url)
+    await p2.goto(demoURL(url))
     await p2.waitForSelector('canvas[data-ready]', { timeout: 90000 })
     await p2.waitForFunction(() => window.__studio?.ready, null, { timeout: 30000 })
     await p2.evaluate(() => window.__studio.ready)
