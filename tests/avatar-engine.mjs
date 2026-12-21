@@ -112,7 +112,9 @@ try {
   const parsed = parseRequestText(text)
   same([parsed.requestId, parsed.characterId, parsed.kind, parsed.url], [made.json.request.id, B, 'images', base], 'request text: id, character, kind and address')
   ok(text.includes(`node pipelines/avatar/agent-session.mjs begin ${base} ${made.json.request.id}`), 'request text: the begin command of the repo')
-  ok(text.includes(ROOT.replaceAll('\\', '/')) && !/charakuru|きゃらくる/i.test(text), 'request text: run in the repo, no kit name')
+  // The repo path itself may contain the word (a worktree named charakuru-plan), so look for the kit name outside it.
+  const repo = ROOT.replaceAll('\\', '/')
+  ok(text.includes(repo) && !/charakuru|きゃらくる/i.test(text.replaceAll(repo, '')), 'request text: run in the repo, no kit name')
   let r = made.json.request
   const begun = agent('begin', base, r.id)
   same(begun.code, 0, 'begin: exit 0 ' + begun.err)
