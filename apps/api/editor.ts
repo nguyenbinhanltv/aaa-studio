@@ -1,4 +1,4 @@
-// One local project. Keep edits in private, immutable catalog revisions, never in Git or the demo seed.
+// The caller selects an authorized project. Keep edits in private, immutable catalog revisions, never in Git or the demo seed.
 import { randomUUID } from 'node:crypto'
 import { statfsSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
@@ -6,6 +6,7 @@ import { Store, ensure, id, createFile, hash, Fault } from './db.ts'
 import { register, loadRevision, inspect } from './catalog.ts'
 import { client } from './client.ts'
 
+// Default only for callers of the original single-project API.
 export const demoId = 'studio-demo'
 const stateId = 'studio-editor'
 const positive = z.number().int().positive()
@@ -44,9 +45,9 @@ const write = z.discriminatedUnion('action', [
 ])
 const empty = () =>
   changes.parse({ note: '', removed: [], labels: {}, cues: {}, presets: '', view: '', models: [] })
-const at = (s: Store, rev: number) => {
+const at = (s: Store, project: string, rev: number) => {
   if (!rev) return empty()
-  const entry = inspect(s, demoId, stateId, rev)
+  const entry = inspect(s, project, stateId, rev)
   ensure(
     entry.scope === 'private' &&
       entry.metadata.editor === true &&
@@ -54,10 +55,10 @@ const at = (s: Store, rev: number) => {
     'PROJECT_CONFLICT',
     409,
   )
-  return changes.parse(JSON.parse(s.bytes(demoId, entry.files[0].hash).toString()))
+  return changes.parse(JSON.parse(s.bytes(project, entry.files[0].hash).toString()))
 }
-function modelHash(s: Store, item: z.infer<typeof model>) {
-  const data = inspect(s, demoId, item.id, item.rev)
+function modelHash(s: Store, project: string, item: z.infer<typeof model>) {
+  const data = inspect(s, project, item.id, item.rev)
   ensure(
     item.id.startsWith('local-') &&
       data.scope === 'private' &&
@@ -69,8 +70,8 @@ function modelHash(s: Store, item: z.infer<typeof model>) {
   )
   return data.files[0].hash
 }
-function modelFile(s: Store, item: z.infer<typeof model>) {
-  return s.bytes(demoId, modelHash(s, item))
+function modelFile(s: Store, project: string, item: z.infer<typeof model>) {
+  return s.bytes(project, modelHash(s, project, item))
 }
 function checkGlb(bytes: Buffer) {
   ensure(bytes.length <= 22 * 1024 ** 2, 'BODY_LIMIT', 413)
@@ -89,21 +90,22 @@ function checkGlb(bytes: Buffer) {
     ensure(group === undefined || (Array.isArray(group) && group.every((e) => !e.uri)), 'EXTERNAL_URI')
   }
 }
-export function editor(s: Store, contract: string, input?: unknown) {
+export function editor(s: Store, contract: string, input?: unknown, project: string = demoId) {
+  id.parse(project)
   const head = () =>
-    Number(s.get('select head from assets where project=? and asset=?', demoId, stateId)?.head ?? 0)
+    Number(s.get('select head from assets where project=? and asset=?', project, stateId)?.head ?? 0)
   const result = (revision: number) => {
-    const state = at(s, revision)
+    const state = at(s, project, revision)
     return {
-      project: demoId,
+      project,
       revision,
       state,
       // Derived from the selected versions, never accepted as editable state.
-      modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, m)])),
+      modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, project, m)])),
       backups: s
         .all(
           "select detail from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
-          demoId,
+          project,
         )
         .map((row) => JSON.parse(row.detail).revision as number),
     }
@@ -114,22 +116,22 @@ export function editor(s: Store, contract: string, input?: unknown) {
     .strict()
     .safeParse(input)
   if (fetchModel.success) {
-    const m = at(s, head()).models.find((x) => x.id === fetchModel.data.id)
+    const m = at(s, project, head()).models.find((x) => x.id === fetchModel.data.id)
     ensure(m, 'NOT_FOUND', 404)
-    return { base64: modelFile(s, m).toString('base64') }
+    return { base64: modelFile(s, project, m).toString('base64') }
   }
   const cmd = write.parse(input)
   const disk = statfsSync(s.root)
   ensure(disk.bavail * disk.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
   return s.tx(() => {
     if (cmd.request && head() === cmd.base + 1) {
-      const last = inspect(s, demoId, stateId, head()).metadata
+      const last = inspect(s, project, stateId, head()).metadata
       if (last.request === cmd.request && last.action === cmd.action && last.base === cmd.base) return result(head())
     }
     ensure(head() === cmd.base, 'STALE_BASE', 412)
-    const current = at(s, cmd.base)
+    const current = at(s, project, cmd.base)
     const put = (asset: string, base: number, name: string, base64: string) =>
-      loadRevision(s, demoId, asset, contract, {
+      loadRevision(s, project, asset, contract, {
         base,
         source: 'local-editor',
         scope: 'private',
@@ -151,7 +153,7 @@ export function editor(s: Store, contract: string, input?: unknown) {
         const old = state.models.find((m) => m.id === upload.replace)
         ensure(!upload.replace || old, 'UNKNOWN_MODEL')
         const a = old?.id ?? 'local-' + randomUUID()
-        const base = old ? s.one('select head from assets where project=? and asset=?', demoId, a).head : 0
+        const base = old ? s.one('select head from assets where project=? and asset=?', project, a).head : 0
         const row = put(a, base, 'model.glb', upload.base64)
         state.models = state.models
           .filter((m) => m.id !== a)
@@ -159,28 +161,28 @@ export function editor(s: Store, contract: string, input?: unknown) {
       }
     } else if (cmd.action === 'reset') {
       // Preserve the last committed document plus references to verified immutable objects.
-      for (const m of current.models) modelFile(s, m)
-      const file = s.file(demoId, 'backups', randomUUID() + '.json')
-      const copy = JSON.stringify({ project: demoId, revision: cmd.base, state: current })
+      for (const m of current.models) modelFile(s, project, m)
+      const file = s.file(project, 'backups', randomUUID() + '.json')
+      const copy = JSON.stringify({ project, revision: cmd.base, state: current })
       try {
         createFile(file, copy)
         ensure(hash(readFileSync(file)) === hash(Buffer.from(copy)), 'BACKUP_FAILED')
       } catch {
         throw new Fault('BACKUP_FAILED', 503)
       }
-      s.audit(demoId, 'editor-reset', stateId, { revision: cmd.base })
+      s.audit(project, 'editor-reset', stateId, { revision: cmd.base })
     } else {
       ensure(
         cmd.revision <= cmd.base &&
           s.get(
             "select 1 from audit_events where project=? and event='editor-reset' and json_extract(detail,'$.revision')=?",
-            demoId,
+            project,
             cmd.revision,
           ),
         'NO_BACKUP',
       )
-      state = at(s, cmd.revision)
-      for (const m of state.models) modelFile(s, m)
+      state = at(s, project, cmd.revision)
+      for (const m of state.models) modelFile(s, project, m)
     }
     const data = Buffer.from(JSON.stringify(changes.parse(state)))
     const row = put(stateId, cmd.base, 'workspace.json', data.toString('base64'))
@@ -189,22 +191,23 @@ export function editor(s: Store, contract: string, input?: unknown) {
 }
 
 // Dev/preview use the same owner-only operations. Never send a session key to the browser.
-export async function localEditor(input?: unknown) {
+export async function localEditor(input?: unknown, project: string = demoId) {
+  id.parse(project)
   let store: Store
   try {
     store = new Store()
   } catch (e) {
     if (!(e instanceof Fault) || e.message !== 'WRITER_BUSY') throw e
-    return client('owner', demoId)('editor', input)
+    return client('owner', project)('editor', input)
   }
   try {
     const contract = register(
       store,
-      demoId,
-      { projectId: demoId, sdk: 1, profile: 'generic' },
-      { projectId: demoId, schema: 1 },
+      project,
+      { projectId: project, sdk: 1, profile: 'generic' },
+      { projectId: project, schema: 1 },
     )
-    return editor(store, contract, input)
+    return editor(store, contract, input, project)
   } finally {
     store.close()
   }

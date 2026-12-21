@@ -57,9 +57,10 @@ function route(
   const [group, a, b, c, ...rest] = url.pathname.slice(1).split('/')
   ensure(!rest.length, 'NOT_FOUND', 404)
   const post = req.method === 'POST'
+  const editable = p === demoId || !!s.get('select 1 from editor_projects where project=?',p)
   if (path === 'editor') {
-    ensure(role === 'owner' && p === demoId, 'FORBIDDEN', 403)
-    return editor(s,contract,post ? body : undefined)
+    ensure(role === 'owner' && editable, 'FORBIDDEN', 403)
+    return editor(s,contract,post ? body : undefined,p)
   }
   const key = req.headers['idempotency-key']
   const query = (name: string) => url.searchParams.get(name) ?? ''
@@ -121,7 +122,7 @@ function route(
     if (group === 'jobs' && b === 'cancel' && !c)
       return s.tx(() => remember(queue.cancel(s, p, id.parse(a))))
     if (group === 'assets' && a && b === 'versions' && !c) {
-      ensure(p !== demoId || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
+      ensure(!editable || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
       ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED', 412)
       return remember(loadRevision(s, p, id.parse(a), contract, body))
     }

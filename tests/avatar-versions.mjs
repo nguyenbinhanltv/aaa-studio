@@ -92,7 +92,7 @@ let server = null
 try {
   // ---- 1. The migration.
   store = new Store(home)
-  same(store.all('select version from schema_migrations order by version').map((r) => r.version), [1, 2, 3, 4, 5, 6], 'store: six migrations')
+  same(store.all('select version from schema_migrations order by version').map((r) => r.version), [1, 2, 3, 4, 5, 6, 7], 'store: seven migrations')
   ok(store.get("select 1 from sqlite_master where type='table' and name='avatar_current'"), 'store: avatar_current exists')
   server = await start(store, [P], port)
 

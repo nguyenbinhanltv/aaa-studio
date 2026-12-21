@@ -6,16 +6,16 @@ import { Store, createFile, ensure, guardPath, hash, home, atomic } from './db.t
 import { releaseDir, checkRelease, reconcile } from './release.ts'
 import { expire } from './jobs.ts'
 
-const extraFile = /^projects\/studio-demo\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
+const extraFile = /^projects\/[a-z0-9][a-z0-9_-]{0,63}\/(annotations\/(notes\.(md|json)|shots\/n\d{8}-\d{6}-[a-z0-9]{3}\.jpg)|backups\/[a-f0-9-]{36}\.json)$/
 function flatFiles(s: Store) {
   const result = new Map<string, string>()
-  if (s.get("select 1 from projects where id='studio-demo'")) {
+  for (const {id} of s.all('select id from projects')) {
     for (const part of ['annotations', 'annotations/shots', 'backups']) {
-      const dir = s.file('studio-demo', part)
+      const dir = s.file(id, part)
       if (!existsSync(dir)) continue
       for (const name of readdirSync(dir)) {
-        const key = 'projects/studio-demo/' + part + '/' + name
-        if (extraFile.test(key)) result.set(key, hash(readFileSync(s.file('studio-demo', part, name))))
+        const key = 'projects/' + id + '/' + part + '/' + name
+        if (extraFile.test(key)) result.set(key, hash(readFileSync(s.file(id, part, name))))
       }
     }
   }
@@ -39,6 +39,7 @@ export function verifyStore(s: Store) {
   )
   const tables = [
     'projects',
+    'editor_projects',
     'assets',
     'asset_versions',
     'rights',
