@@ -1,17 +1,17 @@
-// Studio v3 N3: the shared stage in a renderer of its own: the VRM workshop's 3D view (apps/studio/vrm/view.ts) and the
-// VFX library's reference room (apps/studio/vfx/library.ts, through LabHost). The main view draws the stage through its
+// Studio v3 N3: the shared stage in a renderer of its own: the VRM workshop's 3D view (apps/studio/vrm/view.ts) and every
+// VFX room (apps/studio/vfx/labhost.ts: the library's reference room since N3, the N2 rooms since the audit). The main view draws the stage through its
 // post chain (packages/renderer/render.ts: the grade and the vignette of its post pass, then ACES in the output pass), which such a
 // renderer does not have: the same cyclorama and floor would read some 20 levels lighter at the corners there. These
 // two meshes carry that chain themselves, and only for the stage: the cyclorama as a full-frame quad and the floor disc
 // with its grid in one draw. What stands on the stage keeps its own renderer's look. tests/studio-stagekit.mjs (the
-// library) and tests/studio-stagekit-vrm.mjs (the workshop) compare their corners with the main scene's.
+// library and the rooms) and tests/studio-stagekit-vrm.mjs (the workshop) compare their corners with the main scene's.
 //
 // Keep LOOK in step with packages/renderer/render.ts's post pass at rest (no flash, pulse, ultimate or stage screen) and its
 // exposure of 1: the two tests above fail when they part.
 import * as T from "three";
 import { backdrop } from "./backdrop";
 import { GRID_LINES, R } from "./floor";
-import { FLOOR, type StageMode } from "./palette";
+import { BACKDROP, FLOOR, type StageMode } from "./palette";
 
 /** The main view's grade and vignette, then three.js's ACES Filmic at exposure 1, on a linear colour at a point of the
  *  frame (uv 0..1). uTone is 0 when the renderer tone maps by itself (it then applies its own ACES). */
@@ -70,6 +70,27 @@ void main() {
   float a = max(lines(vXZ, 0.5, 1.0) * uMinor, lines(vXZ, 1.0, 1.6) * uMajor) * fade;
   gl_FragColor = vec4(stageLook(mix(uFloor, uLine, a), vClip.xy / vClip.z * 0.5 + 0.5), 1.0);
 ${OUT}`;
+
+/** LOOK's stageLook() in JS, at the middle of the frame (no vignette) with ACES: the colour the cyclorama shows there.
+ *  For a scene that can take no quad of its own (a shader sample whose passes draw its whole scene again with their own
+ *  materials, Studio v3 N2): its plain background, as a linear colour (a cleared colour is neither graded nor tone mapped). */
+export function lookColour(m: StageMode): T.Color {
+  const c = new T.Color(BACKDROP[m].mid);
+  const v = [c.r, c.g, c.b];
+  const y = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  const t = Math.min(1, Math.max(0, (y - 0.07) / 0.86)),
+    s = t * t * (3 - 2 * t);
+  const lo = [0.85, 0.945, 1.11],
+    hi = [1.075, 1.02, 0.935];
+  const g = v.map((x, i) => Math.max(0, x * (lo[i] + (hi[i] - lo[i]) * s) - 0.004) / 0.6);
+  // The GLSL matrices are column-major: into[col][row].
+  const into = [[0.59719, 0.076, 0.0284], [0.35458, 0.90834, 0.13383], [0.04823, 0.01566, 0.83777]];
+  const back = [[1.60475, -0.10208, -0.00327], [-0.53108, 1.10813, -0.07276], [-0.07367, -0.00605, 1.07602]];
+  const mul = (m3: number[][], x: number[]) => [0, 1, 2].map((r) => m3[0][r] * x[0] + m3[1][r] * x[1] + m3[2][r] * x[2]);
+  const fit = mul(into, g).map((x) => (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081));
+  const out = mul(back, fit).map((x) => Math.min(1, Math.max(0, x)));
+  return new T.Color().setRGB(out[0], out[1], out[2], T.LinearSRGBColorSpace);
+}
 
 export interface OwnStage {
   /** The cyclorama and the floor (the scene's child "stage:own"). */

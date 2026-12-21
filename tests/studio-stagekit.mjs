@@ -24,6 +24,12 @@
 // 6. Studio v3 N3: the VFX library's reference room (a card picked, its own renderer) in Tối and Sáng: the corners of
 //    its canvas are within 2 levels of the main scene's in the same viewport cell and mode. The VRM workshop, which runs
 //    on the dev server only, has its own part: tests/studio-stagekit-vrm.mjs.
+// 7. Audit rows 11 and 18: every room of the VFX library (__studio.vfx.rooms(), not the three cinematic casts) stands on
+//    the shared stage through `look`: __studio.vfx.roomStage() gives every scene it dressed as "look", in the mode
+//    room.stage chose, its stage in the scene; and on its first frame the corners of its canvas are within 2 levels of
+//    the main scene's in the same cell and mode, in Tối and Sáng (Nhật thực on "Quỹ đạo lam", its duel being vfxlib's
+//    own scene; Mẫu vật liệu on an object sample, after its first shader sample, whose plain background must be the
+//    look's colour; Tứ Linh by kind and mode only: its library set and grade cover the corners).
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -303,6 +309,83 @@ try {
     }
     await page.evaluate(() => window.__studio.commands.run('room.stage', 'dark'))
     say('library', JSON.stringify(r))
+    await page.close()
+  }
+
+  // ---- 7. every VFX room on the shared stage through `look` (audit rows 11 and 18) ----
+  {
+    page = await open('?item=qing')
+    await show(page, 'VFX')
+    await page.waitForTimeout(400)
+    const r = (report.rooms = {})
+    const main = {}
+    for (const m of ['dark', 'light']) {
+      await page.evaluate((x) => window.__studio.commands.run('arena.ground', x), m)
+      await page.waitForTimeout(400)
+      main[m] = corners(await frame(page, 'rooms-main-' + m))
+    }
+    const roomShot = async (name) => {
+      await page.waitForTimeout(500)
+      const url = await page.evaluate(() => document.querySelector('#studio .vx-view, canvas.vx-view').toDataURL('image/png'))
+      const png = Buffer.from(url.split(',')[1], 'base64')
+      fs.writeFileSync(path.join(shots, name + '.png'), png)
+      const img = await decode(png)
+      return { img, cell: [0, 0, img.w, img.h] }
+    }
+    // The cinematic casts draw the sets of tools/eclipse-three and tools/twin-casts at hundreds of metres: not rooms
+    // of the stage (docs/research/studio-audit.md row 18).
+    const rooms = (await page.evaluate(() => window.__studio.vfx.rooms())).filter((x) => x.ready && !/360°/.test(x.topics)).map((x) => x.id)
+    // What a room may show at a corner on its first frame instead of the stage: Tứ Linh's set and grade are the sealed
+    // library's (packages/vfx/library/bloom*.mjs, byte for byte); its stage is checked by kind and mode only.
+    const COVERED = new Set(['bloom'])
+    // How each room is put on show: the scene on the stage (Nhật thực's duel is vfxlib's own scene), or a sample.
+    const SETUP = {
+      eclipse: [['room.scene', 'Quỹ đạo lam']],
+      materials: [['room.find', 'rong'], ['click', 'mat:divine-flame-dragon']],
+    }
+    const tried = []
+    for (const id of rooms) {
+      await page.evaluate((i) => window.__studio.vfx.open(i), id)
+      await page.evaluate(() => window.__studio.tl.stop(true))
+      const x = (r[id] = {})
+      // A shader sample first (materials opens on one): a plain background of the look's colour, no floor.
+      if (id === 'materials') {
+        for (const m of ['dark', 'light']) {
+          await page.evaluate((v) => window.__studio.commands.run('room.stage', v), m)
+          const st = await page.evaluate(() => window.__studio.vfx.roomStage())
+          const f = await roomShot(`room-${id}-shader-${m}`)
+          const hex = st[0]?.colour ?? '#000000', want = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))
+          const c = corners(f).slice(0, 2)
+          x['shader-' + m] = { stage: st, top: c, apart: apart(c, [want, want]) }
+          check(st.length === 1 && st[0].kind === 'plain' && st[0].mode === m, `${id} (shader sample, ${m}): ${JSON.stringify(st)}`)
+          check(x['shader-' + m].apart <= 2, `${id} (shader sample, ${m}): the top corners ${JSON.stringify(c)} are not the look's colour ${hex}`)
+        }
+      }
+      for (const [cmd, arg] of SETUP[id] ?? []) {
+        if (cmd === 'click') {
+          await page.click('#studio .vx-roompanel button[data-cmd="room.sample"]:not([hidden]) >> nth=0')
+          await page.waitForFunction((a) => window.__studio.vfx.active()?.id === a, arg, { timeout: 20000 })
+          await page.evaluate(() => window.__studio.tl.stop(true))
+        } else await page.evaluate(([c, a]) => window.__studio.commands.run(c, a), [cmd, arg])
+        await page.waitForTimeout(300)
+      }
+      for (const m of ['dark', 'light']) {
+        await page.evaluate((v) => window.__studio.commands.run('room.stage', v), m)
+        await page.evaluate(() => window.__studio.vfx.seek(0))
+        const st = await page.evaluate(() => window.__studio.vfx.roomStage())
+        const c = corners(await roomShot(`room-${id}-${m}`))
+        x[m] = { stage: st, room: c, main: main[m], apart: apart(c, main[m]) }
+        check(st.length > 0 && st.every((s) => s.kind === 'look' && s.mode === m && s.root), `${id} (${m}) is not on the shared stage through look: ${JSON.stringify(st)}`)
+        if (!COVERED.has(id)) check(x[m].apart <= 2, `${id} (${m}): the corners are ${x[m].apart} levels from the main scene's ${JSON.stringify(c)} vs ${JSON.stringify(main[m])}`)
+      }
+      tried.push(id)
+      say(`room ${id}: dark ${x.dark.apart}, light ${x.light.apart}` + (COVERED.has(id) ? ' (its own set and grade at the corners)' : ''))
+      await page.evaluate(() => window.__studio.vfx.close())
+      await page.waitForTimeout(200)
+    }
+    r.tried = tried
+    check(tried.length >= 12, 'only ' + tried.length + ' rooms tried: ' + tried.join(' '))
+    await page.evaluate(() => window.__studio.commands.run('room.stage', 'dark'))
     await page.close()
   }
 } finally {

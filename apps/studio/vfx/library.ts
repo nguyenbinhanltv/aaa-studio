@@ -50,8 +50,9 @@ export function vendorRoom(): VendorRoom {
     async mount(_el, ctx) {
       const { gl, camera } = ctx.view;
       // gallery.mjs's sky and sun and its long lens range for the giant effects. Studio v3 N3: on the shared stage
-      // instead of the gallery's dark floor grid and plain background, drawn as the main scene draws it (`look`): the
-      // room has no tone mapping and no bloom of its own, so the effect still looks as in the gallery.
+      // instead of the gallery's dark floor grid and plain background, drawn as the main scene draws it (every room's
+      // stage goes through `look`): the room has no tone mapping and no bloom of its own, so the effect still looks as
+      // in the gallery.
       camera.fov = 42;
       camera.near = 0.07;
       camera.far = 1700;
@@ -62,7 +63,7 @@ export function vendorRoom(): VendorRoom {
       sun.position.set(4, 7, 3);
       scene.add(sky, sun);
       // The gallery's grid stood 4 cm under the ground the effects stand on.
-      const stage = ctx.stage.dress(scene, { ground: -0.04, look: true });
+      const stage = ctx.stage.dress(scene, { ground: -0.04 });
       const look = new T.Vector3();
       function home() {
         if (!source) return;

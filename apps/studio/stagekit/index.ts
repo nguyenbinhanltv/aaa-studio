@@ -10,8 +10,8 @@
 // puts back whatever another arena set when it leaves. A neutral probe of its own would change how every character
 // looks; that is a separate decision, not part of N1.
 //
-// A renderer of its own (the VRM workshop, the VFX library's reference room) has none of the main view's post chain:
-// ./look.ts gives it the same stage with that chain drawn in (Studio v3 N3).
+// A renderer of its own (the VRM workshop, every VFX room) has none of the main view's post chain: ./look.ts gives it
+// the same stage with that chain drawn in (Studio v3 N3).
 import * as T from "three";
 import "./stage.css";
 import type { Arena, Ground } from "../arenas";
@@ -21,7 +21,7 @@ import { turntable } from "./turntable";
 import { BACKDROP, FLOOR, MODE_LABEL, STAGE_LIGHTS, TURNTABLE, type StageMode } from "./palette";
 
 export type { StageMode } from "./palette";
-export { ownStage } from "./look";
+export { lookColour, ownStage } from "./look";
 
 export interface StageKit extends Arena {
   readonly mode: StageMode;
@@ -32,11 +32,6 @@ export interface StageKit extends Arena {
   readonly turntable: ReturnType<typeof turntable>;
   /** For tests and the CSS check: the colours as the code has them. */
   readonly palette: { backdrop: typeof BACKDROP; floor: typeof FLOOR; turntable: typeof TURNTABLE };
-  /** The cyclorama's textures, one per mode (a VFX room draws its own quad with them, N2). */
-  readonly backdrops: Record<StageMode, T.Texture>;
-  /** Take the stage out of its scene and free its geometries, materials and textures (a VFX room's stage, N2, goes
-   *  with the room's renderer). */
-  dispose(): void;
 }
 
 export function stageKit(scene: T.Scene): StageKit {
@@ -96,19 +91,6 @@ export function stageKit(scene: T.Scene): StageKit {
     },
     turntable: table,
     palette: { backdrop: BACKDROP, floor: FLOOR, turntable: TURNTABLE },
-    backdrops: backgrounds,
-    dispose() {
-      if (on && scene.background === backgrounds[mode]) scene.background = null;
-      root.removeFromParent();
-      root.traverse((o) => {
-        const m = o as T.Mesh;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        (m.material as T.Material).dispose();
-      });
-      backgrounds.light.dispose();
-      backgrounds.dark.dispose();
-    },
   };
 }
 
