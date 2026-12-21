@@ -11,9 +11,8 @@ Tìm theo công việc. [Trạng thái](overview/current-state.md) ghi điều �
 
 ## Kiến trúc
 
-- [Cấu trúc từng thư mục và thứ tự tách mã · Đề xuất](architecture/structure.md)
-- [Kiến trúc local của AAA Studio](architecture/local.md)
-- [Kiến trúc giao diện và runtime](architecture/overview.md)
+- [Kiến trúc AAA Studio: thư mục, phụ thuộc, khởi động, dữ liệu dự án](architecture/overview.md)
+- [Kiến trúc local: SQLite, API, MCP và worker](architecture/local.md)
 
 ## Sử dụng Studio
 
