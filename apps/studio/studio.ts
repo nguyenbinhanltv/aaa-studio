@@ -1691,11 +1691,12 @@ export function mount(host: StudioHost) {
       id: "fx.slow",
       title: "Phát chậm chiêu (½, ¼), bấm lần nữa để về 1x",
       group: "VFX",
-      enabled: () => !weaponOf(),
+      enabled: () => !weaponOf() && fxOf().length > 0,
+      why: () => "mục này chưa có chiêu để phát chậm",
       run(a) {
-        const { id, rate } = a as { id: string; rate: number },
-          f = fxById(id);
-        if (!f || !tl) return;
+        if (!a || typeof a !== "object" || !("id" in a) || !("rate" in a)) return false;
+        const { id, rate } = a, f = fxById(id);
+        if (!f || !tl || (rate !== .5 && rate !== .25)) return false;
         const was = tl.speed,
           now = lastFx === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
