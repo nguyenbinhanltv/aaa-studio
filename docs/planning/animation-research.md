@@ -241,7 +241,7 @@ Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/a
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
 
-**Sources read and pilots T2-1 and T2-3 run on 2026-12-21; their findings are in the skill. Pilots T2-2 and T2-4 have not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+**Sources read and pilots T2-1, T2-2 and T2-3 run on 2026-12-21; their findings are in the skill. Pilot T2-4 has not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
 
 ### What was read and how far it can be trusted
 
@@ -322,6 +322,20 @@ node pipelines/hiyuki-combat/cancel-blend.mjs work/x-research/claude/t2-1
 Parked: シドウミツキ, [01/12/2020](https://x.com/V_sdmk/status/1333708367412424706) (thread body could not be read). Dropped: tips that only exist in VRChat PhysBones, tool advertising, showcases.
 
 **Pilot T2-2.** One fixed body path (fast dash, two-frame stop, fast turn, teleport) through both solvers at 30, 60 and 120 Hz. Report per chain the peak tip excursion on the teleport frame, the settle time to 2 cm, the RMS difference between rates, and penetration counted along chain segments rather than at tips only. **Reject** the centre-space advice if the existing carry and re-seed logic already keeps the teleport excursion within the settle tolerance. For HIYUKI, record which baked chains would have failed these checks if simulated; that decides bake or simulate per chain.
+
+**Result of T2-2 (21/12/2026), re-aimed at HIYUKI.** She has no runtime solver, so the solver tests above (30, 60 and 120 Hz, centre space, teleport, segment penetration) were not run and those sources stay untested references. What can be measured on her is what baked chains do: inside each combat clip, and across the 226 reachable switches. The measure is the skill's jump test, the second difference of a tip's position over three 60 Hz frames, on her 13 chain tips (7 hair, 2 ribbon, 4 cape).
+
+- **The jump test needs a control, and with one her bakes pass.** The same tip carried rigidly by the body (chain joints frozen at the clip's first frame) jumps more than the baked tip in all 15 moves: the worst baked cape tip per move is 14 to 181 mm, the same tip carried rigidly 55 to 484 mm. In the guard stance nothing moves and both stay under 2 mm. The largest baked value, 181 mm in the closing spin (S1), sits under 257 mm for the rigid tip. Without the control those numbers read as faults.
+- **The switches add almost nothing.** With today's blend (chains fade with the body over six frames) a tip jumps more than 20 mm beyond what the two clips do alone in 8 of 226 switches. All eight are the rising cut (A2) cancelled into a side dodge at frames 27–28: cape tips reach 50–64 mm where the clips alone reach 15–27 mm.
+- **A blend of their own makes baked chains worse.** Giving only the chain joints a longer window or a carried rate, while the body keeps its six-frame fade, raises those 8 switches to between 43 and 132, with cape tips up to 250–449 mm. Baked chain rotations fit the body pose they were baked with; on another schedule the cape swings with a body it was not solved for.
+
+Limits: joint tips only, not the cape mesh; positions are relative to the hips' rest position, so root travel is excluded. No render was reviewed.
+
+**Decision (21/12/2026).** Into the skill's [baked hair and cloth notes and jump test](../../.agents/skills/aaa-combat-animation/references/acting.md): read every jump against the rigid control, compare a switch with the two clips alone, and blend baked chains on the body's schedule. Recorded for HIYUKI: A2 into a side dodge is the only switch that adds a cape jump. Hand-keyed versus simulated-then-edited secondary motion (安田現象 against Live2D) is not decided by this data.
+
+```powershell
+node pipelines/hiyuki-combat/chain-switch.mjs work/x-research/claude/t2-2
+```
 
 ### Question 3 · How is one stroke timed inside?
 

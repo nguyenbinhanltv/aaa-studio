@@ -5,65 +5,15 @@
 // Rotations only: the rig's foot and grip solve, finger rules and root travel are not included.
 //   node pipelines/hiyuki-combat/cancel-blend.mjs <output folder under work/>
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
-import { createHash } from 'node:crypto'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { decodeMotion } from '../../projects/studio-demo/content/characters/hiyuki-combat/motion.ts'
-import { kit, dodges, openers, sequences, score } from '../../projects/studio-demo/content/effects/hiyuki-combat/kit.mjs'
 import { qdelta, transition, opposed } from '../../.agents/skills/aaa-combat-animation/scripts/blend.mjs'
+import { sha, names, core, pose, switches } from './switches.mjs'
 
 const folder = process.argv[2]
 assert.ok(folder, 'Give an output folder')
 const DT = 1 / 60, BLEND = 6 * DT, FRAMES = 9, HALF_LIFE = 0.05
-const packed = readFileSync('projects/studio-demo/content/characters/hiyuki-combat/motion.bin.gz')
-const raw = gunzipSync(packed)
-const { clips } = decodeMotion(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
-
-const rotations = (id) => clips[id].tracks.filter((t) => t.name.endsWith('.quaternion'))
-const names = rotations('G').map((t) => t.name.replace('.quaternion', ''))
-for (const id in clips) assert.deepEqual(rotations(id).map((t) => t.name.replace('.quaternion', '')), names, id + ' has other joints')
-const sided = (list) => list.flatMap((n) => [n + 'L', n + 'R'])
-const core = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
-  ...sided(['shoulder', 'upper_arm', 'lower_arm', 'hand', 'upper_leg', 'lower_leg', 'foot', 'toes'])].map((n) => names.indexOf(n))
-assert.ok(core.every((i) => i >= 0), 'A body joint is missing from the motion data')
-
-// Keys sit on every 60 Hz frame, so a whole frame needs no interpolation.
-const cache = new Map()
-function pose(id, frame) {
-  const k = Math.min(Math.max(Math.round(frame), 0), kit[id].n)
-  const key = id + ':' + k
-  let p = cache.get(key)
-  if (!p) {
-    const q = new Float64Array(4 * names.length)
-    rotations(id).forEach((t, i) => {
-      const at = t.times.length > 1 ? 4 * k : 0
-      const len = Math.hypot(t.values[at], t.values[at + 1], t.values[at + 2], t.values[at + 3])
-      for (let a = 0; a < 4; a++) q[4 * i + a] = t.values[at + a] / len
-    })
-    p = { q, p: [0, 0, 0] }
-    cache.set(key, p)
-  }
-  return p
-}
-
-// The switches a player or an authored sequence can reach: chained attacks inside their window,
-// a dodge out of an attack, any opener out of guard, guard (or the draw, after sheathing) once a
-// move plays to its end, and the joins the authored sequences make that manual play cannot.
-const cases = []
-for (const m of Object.values(kit)) {
-  for (const [to, at] of Object.entries(m.next)) for (let f = at; f <= at + 3; f++) cases.push({ kind: 'chain', from: m.id, end: f, to })
-  if (m.dodge !== null) for (const to of dodges) for (let f = m.dodge; f <= m.dodge + 3; f++) cases.push({ kind: 'dodge', from: m.id, end: f, to })
-  if (m.id === 'G') for (const to of openers) for (let f = 0; f <= m.n; f += 20) cases.push({ kind: 'guard', from: 'G', end: f, to })
-  else cases.push({ kind: 'end', from: m.id, end: m.n, to: m.id === 'OUT' ? 'IN' : 'G' })
-}
-for (const [, ids] of sequences) {
-  const parts = score(ids)
-  parts.slice(0, -1).forEach((m, i) => {
-    const to = parts[i + 1].id
-    if (!cases.some((c) => c.from === m.id && c.end === m.end && c.to === to)) cases.push({ kind: 'sequence', from: m.id, end: m.end, to })
-  })
-}
+const cases = switches()
 
 const deg = 180 / Math.PI
 const METHODS = ['hold', 'inertial', 'guarded', 'dead']
@@ -105,7 +55,7 @@ const median = (v) => { const s = [...v].sort((a, b) => a - b); return (s[(s.len
 const p90 = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length * 0.9)]
 const fmt = (x) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2))
 const cell = (v) => `${fmt(median(v))} / ${fmt(p90(v))} / ${fmt(Math.max(...v))}`
-const lines = [`HIYUKI combat motion sha256 ${createHash('sha256').update(packed).digest('hex').slice(0, 12)}. ${cases.length} switches, blend ${6} frames at 60 Hz.`,
+const lines = [`HIYUKI combat motion sha256 ${sha}. ${cases.length} switches, blend ${6} frames at 60 Hz.`,
   'Each cell is median / 90th percentile / worst. Body joints only, rotations only, no foot or grip solve.', '',
   '| Switches | Rate the outgoing move still has (deg/s) | Method | Rate change across the switch (deg/s) | Peak kick afterwards (deg/s²) | Offset growth (deg) |',
   '|---|---:|---|---:|---:|---:|']
