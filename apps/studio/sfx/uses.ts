@@ -17,7 +17,7 @@ const UI = "Giao diện";
 const rows: [sound: string, who: string, move: string, file: string][] = [
   ["sfx_dodge_whoosh", "Tạ Hồi Yến", "Lướt né trong Phòng tập", "apps/studio/arenas/legacy-game-arena/fight/frame.ts"],
   ["sfx_dodge_whoosh", "Tạ Hồi Yến", "Nhát chém Xuyên Vũ (cao giọng hơn)", "apps/studio/arenas/legacy-game-arena/fight/frame.ts"],
-  ["sfx_parry_clang", "HIYUKI","Đỡ đòn trong trận của HIYUKI", "projects/studio-demo/content/characters/hiyuki-combat/sound.ts"],
+  ["sfx_parry_clang", "HIYUKI", "Đỡ đòn trong trận của HIYUKI", "projects/studio-demo/content/characters/hiyuki-combat/sound.ts"],
   ["sfx_hit_light", ALL, "Trúng đòn nhẹ", "projects/studio-demo/content/practice/combat.ts"],
   ["sfx_hit_heavy", ALL, "Trúng đòn nặng", "projects/studio-demo/content/practice/combat.ts"],
   ["sfx_hit_crit_spark", ALL, "Chí mạng", "projects/studio-demo/content/practice/combat.ts"],
