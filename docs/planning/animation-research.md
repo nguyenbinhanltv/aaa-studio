@@ -2,6 +2,51 @@
 
 **Đã thực hiện A–E ngày 21/12/2026 · mốc tài sản `ab61dc5` · nhân vật thử HIYUKI.** Người dùng duyệt triển khai cả năm phần để nâng cấp [kỹ năng hoạt ảnh](../../.agents/skills/aaa-combat-animation/SKILL.md). Đã bổ sung công cụ kiểm tra và hướng dẫn. Giữ nguyên [quy trình 00–21](../../.agents/skills/aaa-combat-animation/references/workflow.md), bản diễn xuất, Studio và gameplay.
 
+## Giao cắt giữa tóc, dải áo và cơ thể HIYUKI
+
+**Quyết định.** Đã bổ sung [quy trình kiểm tra giao cắt](../../.agents/skills/aaa-combat-animation/references/cloth-collision.md) cho skill. Giữ nguyên sáu clip, mô hình, Studio, thời điểm ra đòn và hiệu ứng. Ưu tiên kiểm lại Hỏa Luân F67–70 ở vùng đùi và chạy nhẹ F82–90 ở đuôi tóc bên dải áo trái. Đã thấy giao cắt hình học. Ảnh sạch từ hai góc chạy và góc R1 lúc tiếp đất chưa đủ để đánh giá đây là lỗi phải sửa ngay trong cảnh.
+
+### Chọn phương pháp
+
+- Trong [bài về Sync Bone](https://x.com/pafuhana1213/status/2009065463192650056), Pafuhana giới thiệu cách xử lý chân xuyên váy. [Tài liệu của tác giả](https://pafuhana1213.github.io/KawaiiPhysics-Portal/docs/features/sync-bone) mô tả truyền độ dịch của xương dẫn sang chuỗi phụ. [Bài trước về ràng buộc từng cặp](https://x.com/pafuhana1213/status/1755599549337633205) và [bản tường thuật](https://gamemakers.jp/article/2024_02_12_60610/) giúp phân biệt giãn chuỗi với giao cắt. Đối chiếu chữ qua FxTwitter. Chỉ xem đây là các phương án thử sau khi xác định nguyên nhân.
+- [Magica Cloth](https://magicasoft.jp/en/mc2_collision_setup/) nêu hạn chế khi chỉ kiểm các điểm trên lưới đại diện. [Tài liệu về va chạm giữa hai lớp](https://magicasoft.jp/en/mc2_selfcollision/) giúp tách tóc–áo khỏi áo–thân. [Baraff, Witkin và Kass](https://graphics.pixar.com/library/UntanglingCloth/paper.pdf) phân tích giao cắt trong các vùng cơ thể bị ép. [Bridson, Fedkiw và Anderson](https://www.cs.ubc.ca/~rbridson/docs/cloth2002.pdf) xét va chạm trong khoảng thời gian giữa hai trạng thái. Kiểm tra cục bộ dưới đây lấy mẫu rời rạc và không triển khai bộ giải của các tác giả.
+
+### Phạm vi và cách đọc
+
+Dùng cùng bốn tệp nguồn và mã băm như nghiên cứu quán tính bên dưới. [Bộ đọc](../../pipelines/hiyuki-iai/study-input.mjs) ghép chuyển động đi bộ, đặt UUID riêng cho từng clip như Studio, áp dụng fitCollar và fitGrip cho đúng trường hợp. Khi kiểm tra va chạm còn lấy trọng số biểu cảm từ gói di chuyển. Tính sau biến dạng trong hệ tọa độ chung. Bỏ quãng tiến chung của hai vật khi đo giao cắt. Lượt thử ban đầu đã bị loại vì bộ nhớ đệm của mixer dùng lại clip đi bộ khi các UUID rỗng. Công cụ hiện xác nhận danh tính clip và phát lại theo thứ tự ngược.
+
+[Quét 32 cặp](../../pipelines/hiyuki-iai/contact-study.mjs) gồm tám lưới Spring 01–08 đối chiếu với hai lưới Body và Head, cộng bốn lưới tóc 01–04 đối chiếu với hai dải áo 07–08. Body gồm cả trang phục liền thân. Không xét tóc cố định như nguồn va chạm, tóc tự cắt, hai dải áo với nhau, kiếm, vỏ kiếm hay sàn. Mỗi tam giác được gán xương có tổng trọng số lớn nhất ở ba đỉnh. Giữ riêng phần gần gốc trong dữ liệu. Bảng chỉ tính mặt nguồn do xương thứ hai trở đi chi phối. Tóc–áo dùng tóc làm nguồn và toàn bộ dải áo làm đích. Trường `freshMm` chỉ cộng các mặt nguồn chưa hề cắt nhóm đích ở tư thế nghỉ. Một mặt đã có giao cắt ở tư thế nghỉ vẫn có thể gây vấn đề mới.
+
+| Clip | Mẫu 60 Hz | Tóc–thân | Áo–thân | Tóc–áo | Ruy băng–thân |
+|---|---:|---:|---:|---:|---:|
+| Đi bộ | 673 | 670 | 0 | 192 | 0 |
+| Chạy nhẹ | 169 | 169 | 0 | 169 | 0 |
+| Đi → chạy → đi | 393 | 390 | 0 | 226 | 0 |
+| Lôi Giáng | 417 | 417 | 372 | 258 | 39 |
+| Ảnh Liệt | 452 | 452 | 409 | 334 | 0 |
+| Hỏa Luân | 252 | 252 | 246 | 205 | 0 |
+
+Mỗi ô đếm mẫu có ít nhất một giao cắt ngang, kể cả mẫu cuối vòng. Tổng cộng 2.356 tư thế và một tư thế nghỉ riêng. [Công cụ](../../.agents/skills/aaa-combat-animation/scripts/surface-crossings.mjs) lọc bằng hộp bao phân cấp, cắt hai tam giác bằng mặt phẳng của nhau rồi lấy phần chung của hai đoạn. Bỏ tiếp xúc đồng phẳng, chạm cạnh, mặt suy biến và trường hợp không vượt dung sai 0,0001 mm. Một lớp nằm hoàn toàn trong vật khác có thể không cắt biên. Tổng chiều dài theo từng cặp tam giác cộng dồn cả lớp chồng nhau. Không dùng đại lượng này để suy ra độ sâu, diện tích, số lỗi nhìn thấy hay so độ nặng giữa các kiểu lưới.
+
+### Mẫu đối chứng và góc nhìn
+
+- **Đi và chạy.** Giao tóc–thân của ba clip di chuyển nằm ở hai lọn mai. Đuôi tóc vẫn có thể cắt dải áo dù không cắt thân. Tư thế nghỉ không có giao tóc–áo. Ở F86 chạy nhẹ, tam giác 5458 trên Spring 01 và tam giác 109 trên Spring 08 cắt nhau theo đoạn dài 25,48 mm. Từ máy quay trước và nghiêng của [bản thử di chuyển](../../pipelines/hiyuki-iai/gait-view.mjs), tia tới được khoảng 0,6% và 4,3% tổng chiều dài giao tóc–áo. Ở F87,5 tổng chiều dài lớn hơn nhưng tỷ lệ từ góc nghiêng giảm còn 2,5%.
+- **Tiếp đất và xoay.** Với Hỏa Luân, tỷ lệ đường giao áo–thân không bị che theo góc hoa-film là 9,4% tại F67, 1,7% tại F68 và 15,3% tại F70. Ở F70 có đoạn 34,91 mm giữa mặt 561 của dải áo phải và mặt 3109 vùng đùi phải. Cùng clip, tổng giao tóc–thân lớn nhất ở F41. Với Lôi Giáng và Ảnh Liệt, ưu tiên các cặp mốc áo–thân và tóc–thân lần lượt F233/F235 và F290/F292 trên lưới thời gian 60 Hz.
+- **Che khuất.** [Phép thử tia](../../pipelines/hiyuki-iai/contact-visibility.mjs) chia đều mỗi đoạn thành ba phần và thử trung điểm từng phần, đối chiếu thêm với một mẫu. Tính tỷ lệ theo chiều dài 3D. Coi 13 lưới nhân vật là vật cản hai mặt đục, kể cả tóc cố định, bỏ qua kiếm, sàn, hiệu ứng và mọi khoảng che dưới 0,01 mm. Đối chiếu ma trận máy quay R1 bằng hông, đầu và hai tay trên trong sai số 0,1 mm. Kết quả không phải tỷ lệ điểm ảnh hay xác nhận khả năng nhận ra lỗi.
+- **Kiểm lại.** [Phát lại](../../pipelines/hiyuki-iai/contact-review.mjs) 85 mốc nguyên theo thứ tự clip đảo và thêm 183 mốc giữa khung ở 240 Hz trong sáu đoạn. Khi tăng dung sai mười lần, chênh lệch tổng theo nhóm ở các mốc nguyên dưới 0,041 mm. Đỉnh áo–thân Lôi Giáng trong F228–240 chuyển từ F233 sang F230,25 khi lấy mẫu dày hơn. Đợt kiểm tra chỉ bao phủ những thời điểm đã thử. [Bài kiểm hình học](../../.agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs) đối chiếu 4.800 cặp tam giác với cách bắn tia dọc các cạnh.
+
+### Chạy lại phép đo
+
+Từ gốc dự án dùng Node 24. Có thể bỏ đối số cuối ở lệnh kiểm tra che khuất nếu chỉ cần hai góc chạy. Tệp máy quay R1 do đợt nghiên cứu trước tạo trong work, không lưu vào Git.
+
+```powershell
+$out = "work/hiyuki-contact-$([guid]::NewGuid())"
+node .agents/skills/aaa-combat-animation/scripts/test-surface-crossings.mjs
+node pipelines/hiyuki-iai/contact-study.mjs $out
+node pipelines/hiyuki-iai/contact-review.mjs $out
+node pipelines/hiyuki-iai/contact-visibility.mjs $out work/hiyuki-research/capture/review.json
+```
+
 ## Chuyển động phụ và quán tính trên HIYUKI
 
 **Quyết định.** Đã bổ sung [hướng dẫn đo](../../.agents/skills/aaa-combat-animation/references/secondary-motion.md) và [công cụ phân tích](../../.agents/skills/aaa-combat-animation/scripts/secondary-trace.mjs) cho bước 06, 17, 18 và 20. Giữ chuyển động nướng sẵn trên cả sáu clip. Mỗi clip có 68 kênh xoay cho 13 chuỗi. Bảy cụm tóc và hai ruy băng gắn vào đầu. Bốn dải áo gắn vào hai cánh tay trên. Dùng model có SHA-256 bắt đầu bằng 06c131c7, gói diễn xuất 9f173152, gói di chuyển 155405f3 và gói R1 982116f2. Không gắn thêm mô phỏng vào Studio.

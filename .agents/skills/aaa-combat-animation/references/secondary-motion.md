@@ -30,6 +30,8 @@ const quiet = quietWindow(trace, {
 
 ## Inertia controls
 
+For hair or cloth crossing another surface use the [collision review](cloth-collision.md). A stable tip path can coexist with a panel cutting through a leg.
+
 [VRM spring bones](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_springBone-1.0/README.md) and [m_sigepon's account](https://x.com/m_sigepon/status/1260541960181280770) motivate comparing reference spaces. Distinguish a simulation centre from a measurement basis. A centre that removes all locomotion can also remove intentional acceleration response. Keep gravity consistent when rotating the simulation frame.
 
 - Use the same anchor trajectory at each [fixed substep](https://gafferongames.com/post/fix_your_timestep/). Compare shared timestamps at several display rates. Specify whether a drag parameter is retention or loss per step. Recalibrate if the step changes.
