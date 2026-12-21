@@ -121,7 +121,7 @@ Bài thứ nhất kiểm tua, quãng đi của gốc, điểm neo, thời điể
 
 ### Nhóm Quyến rũ
 
-Sáu câu thêm tạo nhóm **Quyến rũ** trong Studio: mặt bản V2 (`pipelines/hiyuki-iai/allure-face.mjs`), thân bản V3 và các take あまあま đã chọn, đặt lên cuối vòng đứng chờ. Thiết kế ở [Quyến rũ](../../docs/production/character/hiyuki/allure.md). Bước nướng chỉ thay các mục `allure_*`; `pipelines/hiyuki-iai/performance-bake.mjs` giữ nguyên chúng.
+Sáu câu thêm tạo nhóm **Quyến rũ** trong Studio: mặt bản V2 (`pipelines/hiyuki-iai/allure-face.mjs`), thân bản V3 và các take あまあま đã chọn, đặt lên cuối vòng đứng chờ. Thiết kế ở [HIYUKI](../../docs/production/character/hiyuki.md). Bước nướng chỉ thay các mục `allure_*`; `pipelines/hiyuki-iai/performance-bake.mjs` giữ nguyên chúng.
 
 ```powershell
 node pipelines/hiyuki-iai/allure-shots.mjs
