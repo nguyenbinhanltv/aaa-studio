@@ -307,7 +307,7 @@ Qingxiao fights one opponent, controlled as in the game.
 
 ## Xưởng nhân vật
 
-The workshop where an agent builds a VRM avatar from one picture, step by step (rounds A3 to A6 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`, in Vietnamese only. The workspace keeps the id `charakuru` so old links still work. Steps 1 to 3 have their tools (round A4, `apps/studio/avatar/steps/`); the tools of steps 4 to 7 come in rounds A5 and A6, and until then those steps show a grey placeholder on the stage and a frame that says what the step does.
+The workshop where an agent builds a VRM avatar from one picture, step by step (rounds A3 to A6 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`, in Vietnamese only. The workspace keeps the id `charakuru` so old links still work. Every step has its own tools in `apps/studio/avatar/steps/`: steps 1 to 3 from round A4, step 4 from A5, steps 5 to 7 and Đã xong from A6.
 
 - **Opening:** **Alt+2**, the rail, `?ws=charakuru` or `?ws=vrm`. Entering puts the item away and rests the stage. The workshop's spot on the shared stage is drawn by the main renderer: there is no second WebGL context, and each step's meshes and textures are freed when another step shows.
 - **Danh mục:** the project's characters, newest first, each with its thumbnail, its step and the agent's state (**Đã chép, chờ agent**, **Agent đã nhận, đang khóa**, **Agent đang chạy**, **Lỗi**). The toolbar: **Tạo mới** (Shift+N), **Nhân bản** (Shift+D), **Đổi tên** (F2), **Xóa** (Shift+Delete, asks first), **Nhập .charakit** (Shift+I).
