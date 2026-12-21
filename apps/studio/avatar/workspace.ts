@@ -11,7 +11,8 @@
 // go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
 // workspace shows (every()); a running request is a task of ui/tasks.ts (its Dừng stops the agent's work).
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
-// `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`.
+// `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
+// ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { badge, progress } from "../ui/bits";
@@ -27,6 +28,7 @@ import { startTask, type Task } from "../ui/tasks";
 import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, stepOf, STEPS, type KindId, type Place, type StepId } from "./steps";
 import type { avatarStage } from "./stage";
+import { steps13, type AskGate } from "./steps/steps13";
 
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
@@ -285,9 +287,12 @@ export function avatarWorkshop(o: {
     if (!c || running.peek()) return;
     const a = (typeof args === "string" ? { kind: args } : (args ?? {})) as { kind?: KindId; input?: Record<string, unknown> };
     const p = placeOf(c);
-    const kind = a.kind ?? stepOf(p).kinds[0];
+    const kind = a.kind ?? stepOf(p).kinds.find((k) => !askGate[k]?.().hidden);
     if (!kind || kindOf(kind).from !== p || view.peek() !== p) return;
-    const input = a.input ?? inputFor(kind);
+    await early.ready();
+    const gate = askGate[kind]?.();
+    if (gate?.why) return void o.toast(`Chưa nhờ được: ${gate.why}.`);
+    const input = a.input ?? (await inputFor(kind));
     const draft = await attempt("Không soạn được lời nhờ", () => api.previewRequest(c.id, kind, input));
     if (!draft) return;
     const body = textarea({ value: draft.text, rows: 10, readOnly: true, class: "av-request-text" });
@@ -314,8 +319,12 @@ export function avatarWorkshop(o: {
     return draft.request.id;
   }
   /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
-  const askInput: Partial<Record<KindId, () => Record<string, unknown>>> = {};
-  const inputFor = (kind: KindId) => askInput[kind]?.() ?? {};
+  const askInput: Partial<Record<KindId, () => Record<string, unknown> | Promise<Record<string, unknown>>>> = {};
+  const inputFor = async (kind: KindId) => (await askInput[kind]?.()) ?? {};
+  /** Whether a kind can be asked now (a step's own rule, e.g. the images need the source picture). */
+  const askGate: Partial<Record<KindId, () => AskGate>> = {};
+  /** The steps with tools of their own: their frame has no placeholder line. */
+  const withTools = new Set<Place>();
 
   async function stop(id?: string) {
     const r = request.peek();
@@ -635,7 +644,7 @@ export function avatarWorkshop(o: {
     const s = stepOf(v);
     put(frameTitle, placeName(v));
     put(frameText, s.does);
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : withTools.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -650,10 +659,7 @@ export function avatarWorkshop(o: {
     const v = features();
     if (document.activeElement !== featuresBox && featuresBox.value !== v) featuresBox.value = v;
   });
-  // Inputs some kinds take, filled here until A4-A7 bring their own controls.
-  const partSelect = h("select", { class: "ui-select-el av-part" }, h("option", { value: "head" }, "Đầu"), h("option", { value: "body" }, "Thân"));
-  const partField = field({ label: "Phần dựng lại", control: partSelect });
-  askInput.regenerate = () => ({ part: partSelect.value });
+  // Inputs some kinds take, filled here until A5-A7 bring their own controls (the part to regenerate is step 3's, A4).
   const redoBox = textarea({ rows: 3, maxLength: 4000 });
   const redoField = field({ label: "Cần sửa gì ở biểu cảm", control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
@@ -666,8 +672,10 @@ export function avatarWorkshop(o: {
   const stopButton = button({ variant: "outline", cmd: "avatar.stop", attrs: { title: "Dừng việc của agent (Shift+X)" } }, "Dừng việc của agent");
   const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
   o.panes.step.replaceChildren(
-    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, partField.root, redoField.root, freeField.root, agentButtons, flowButtons, remakeButton, stopButton),
+    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, redoField.root, freeField.root, agentButtons, flowButtons, remakeButton, stopButton),
   );
+  // Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh).
+  const early = steps13({ api, shown: o.shown, chosen, place, view, locked, reviewing, request, frame, stepTools, stage: o.stage, askInput, askGate, withTools, toast: o.toast, note, refresh });
   effect(() => {
     const v = view(),
       now = place(),
@@ -687,13 +695,21 @@ export function avatarWorkshop(o: {
       put(stepDone, s.n ? "Đi tiếp khi: " + s.done : "");
     }
     const here = !!c && v === now;
-    featuresField.root.hidden = !c || v !== "source";
+    // The kit asks for the features once there is a source picture.
+    featuresField.root.hidden = !c || v !== "source" || !early.hasSource();
     featuresBox.disabled = lock || !here;
-    partField.root.hidden = !here || now !== "candidates";
     redoField.root.hidden = !here || now !== "expressions";
     freeField.root.hidden = !here || now !== "finished";
-    keyed(agentButtons, here ? stepOf(now!).kinds : [], (k) => k, (k) => button({ variant: "bare", cmd: "avatar.ask", args: k, attrs: { class: "st-primary", data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
-    for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = busy;
+    keyed(agentButtons, here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [], (k) => k, (k) => button({ variant: "bare", cmd: "avatar.ask", args: k, attrs: { class: "st-primary", data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
+      const k = b.dataset.ask as KindId,
+        g = askGate[k]?.();
+      b.disabled = busy || !!g?.why;
+      const words = g?.label ?? "Nhờ agent: " + kindOf(k).title,
+        title = g?.why ? `${kindOf(k).makes} Chưa nhờ được: ${g.why}.` : kindOf(k).makes;
+      if (b.textContent !== words) b.textContent = words;
+      if (b.title !== title) b.title = title;
+    }
     const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
     keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: "outline", cmd, attrs: { title: `${words} (${key})` } }, words));
     for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = lock;
@@ -792,5 +808,7 @@ export function avatarWorkshop(o: {
     stage: () => o.stage.info(),
     /** Where the steps' tools go (A4-A6). */
     slots: { frame, stepTools },
+    /** Steps 1-3 (A4): the early data on view, the open image, the marks, the meshes; flush() sends what waits. */
+    early: { state: early.state, flush: early.flush },
   };
 }

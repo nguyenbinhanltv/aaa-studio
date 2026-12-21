@@ -1,0 +1,340 @@
+// Round A4, step 3 · Kiểm mesh (the kit's メッシュ確認, step id candidates: charakuru/public/app/steps/early-3d.mjs
+// data, makeSolid, stats, wsCandidates, rpCandidates, ftCandidates). The untextured head and body meshes the agent
+// made with Tripo, read from their FBX files as the kit reads them (packages/avatar/models.mjs: the file's axes and
+// unit, the recorded normalization and source orientation), shown one at a time on the workshop's spot of the shared
+// stage, drawn by the Studio's one renderer:
+//   - a plain grey solid for the whole mesh, both sides of the faces, to find faults (the file's own materials are
+//     only counted); the wireframe over it; turning slowly (0.45 rad/s) or still; Chính diện faces front;
+//   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
+//   - the numbers in the Bước pane: vertices, triangles, materials of the file;
+//   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
+//     (materials) needs both meshes.
+// The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
+// another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
+import * as T from "three";
+import { h } from "../../ui/dom";
+import { button } from "../../ui/button";
+import { commands, type Command } from "../../ui/commands";
+import { pressed } from "../../ui/field";
+import { offer } from "../../ui/palette";
+import { computed, effect, signal } from "../../ui/store";
+import { errorWords } from "../api";
+import { RUNNING } from "../steps";
+import type { EarlyState, Workshop } from "./steps13";
+
+const GROUP = "Xưởng nhân vật";
+type Part = "head" | "body";
+const PART_NAMES: Record<Part, string> = { head: "Đầu", body: "Thân" };
+/** The model file as GET …/early lists a candidate. */
+interface ModelFile {
+  id: string;
+  path: string;
+  url: string;
+  normalization?: { scale: number; offset: number[] } | null;
+  orientation?: number[] | null;
+  resources?: { path: string; url: string }[];
+}
+interface Loaded {
+  key: string;
+  obj: T.Group;
+  stats: { v: number; t: number; m: number };
+  size: T.Vector3;
+}
+const SPIN = 0.45; // rad/s, the kit's turntable
+const TALL = 1.6,
+  WIDE = 1.3;
+
+const fetchBytes = async (url: string) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
+};
+/** One model file as the kit shows it: normalization, then the recorded source orientation. */
+async function loadModel(d: ModelFile) {
+  const { parseModel, orient } = await import("../../../../packages/avatar/models.mjs");
+  const files = new Map<string, Uint8Array>();
+  await Promise.all((d.resources ?? []).map(async (r) => files.set(r.path, await fetchBytes(r.url))));
+  const root = await parseModel(await fetchBytes(d.url), { path: d.path, resources: d.resources ?? [], files });
+  const n = d.normalization ?? { scale: 1, offset: [0, 0, 0] };
+  const normal = new T.Group();
+  normal.scale.setScalar(n.scale);
+  normal.position.fromArray(n.offset);
+  normal.add(orient(root, d.orientation));
+  return normal;
+}
+const matsOf = (m: T.Mesh) => [m.material].flat().filter(Boolean) as T.Material[];
+/** The shape alone: one neutral grey, both sides, pushed back a little so the wireframe drawn over it shows. */
+const solid = new T.MeshStandardMaterial({ color: 0xc4c7cd, roughness: 0.78, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+const wireMaterial = new T.LineBasicMaterial({ color: 0x4b62d6, transparent: true, opacity: 0.38 });
+function makeSolid(o: T.Object3D) {
+  const old = new Set<T.Material>();
+  o.traverse((n) => {
+    const m = n as T.Mesh;
+    if (!m.isMesh || m.userData.wire) return;
+    matsOf(m).forEach((x) => old.add(x));
+    m.material = solid;
+    m.castShadow = true;
+  });
+  for (const m of old) {
+    for (const v of Object.values(m)) if (v instanceof T.Texture) v.dispose();
+    m.dispose();
+  }
+}
+function stats(o: T.Object3D) {
+  let v = 0,
+    t = 0;
+  const mats = new Set<T.Material>();
+  o.traverse((n) => {
+    const m = n as T.Mesh;
+    if (!m.isMesh || m.userData.wire) return;
+    const g = m.geometry;
+    v += g.attributes.position.count;
+    t += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    matsOf(m).forEach((x) => mats.add(x));
+  });
+  return { v, t: Math.round(t), m: mats.size };
+}
+function setWire(o: T.Object3D, on: boolean) {
+  if (on && !o.userData.wired) {
+    o.userData.wired = true;
+    const meshes: T.Mesh[] = [];
+    o.traverse((n) => (n as T.Mesh).isMesh && !n.userData.wire && meshes.push(n as T.Mesh));
+    for (const m of meshes) {
+      const l = new T.LineSegments(new T.WireframeGeometry(m.geometry), wireMaterial);
+      l.userData.wire = true;
+      m.add(l);
+    }
+  }
+  if (o.userData.wired) o.traverse((n) => n.userData.wire && (n.visible = on));
+}
+function dispose(o: T.Object3D) {
+  o.traverse((n) => {
+    const m = n as T.Mesh;
+    m.geometry?.dispose();
+  });
+  o.removeFromParent();
+}
+
+export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
+  const here = computed(() => E.on() && w.view() === "candidates");
+  const part = signal<Part>("head");
+  const spin = signal(true);
+  const wire = signal(false);
+  /** What each part shows: loading, loaded, or why it could not be read. */
+  const status = signal<Record<Part, { key: string; state: "none" | "loading" | "ready" | "error"; error?: string; stats?: Loaded["stats"] }>>({
+    head: { key: "", state: "none" },
+    body: { key: "", state: "none" },
+  });
+  const loaded = new Map<Part, Loaded>();
+  let forId: string | null = null;
+  const files = computed(() => (E.data()?.candidates ?? null) as Record<Part, ModelFile | null> | null);
+  const both = computed(() => !!files()?.head && !!files()?.body);
+  const busy = computed(() => {
+    const r = w.request();
+    return !!r && RUNNING.includes(r.stage);
+  });
+  /** The part the agent makes again now (its mesh is the old one until the agent registers the new one). */
+  const remaking = computed(() => {
+    const r = w.request();
+    return r && RUNNING.includes(r.stage) && r.characterId === w.chosen()?.id && r.kind === "regenerate" ? ((r.input as { part?: Part }).part ?? "head") : null;
+  });
+
+  // ---- the spot on the stage --------------------------------------------------------------------------------------
+  let table: T.Group | null = null;
+  let angle = 0;
+  w.stage.builders.candidates = () => {
+    const g = new T.Group();
+    g.name = "avatar_step_candidates";
+    table = new T.Group();
+    table.name = "avatar_turntable";
+    g.add(table);
+    queueMicrotask(put);
+    return g;
+  };
+  /** The part on view on the turntable (when its mesh is read), fitted to the spot. */
+  /** The turntable is on stage (its step's group is still in the holder: the stage frees and detaches it on leaving). */
+  const onStage = () => !!table?.parent?.parent;
+  function put() {
+    if (!table || !onStage()) return;
+    const l = loaded.get(part.peek());
+    for (const c of [...table.children]) if (c.userData.part !== part.peek() || c.userData.key !== l?.key) table.remove(c);
+    if (!l || table.children.length) return;
+    const fit = new T.Group();
+    fit.userData = { part: part.peek(), key: l.key };
+    fit.scale.setScalar(Math.min(TALL / Math.max(l.size.y, 1e-6), WIDE / Math.max(l.size.x, l.size.z, 1e-6)));
+    fit.add(l.obj);
+    setWire(l.obj, wire.peek());
+    table.add(fit);
+    table.rotation.y = angle;
+  }
+  async function read(p: Part, d: ModelFile, id: string) {
+    const key = d.path || d.url;
+    status.set({ ...status.peek(), [p]: { key, state: "loading" } });
+    try {
+      const normal = await loadModel(d);
+      const obj = new T.Group();
+      obj.add(normal);
+      obj.updateMatrixWorld(true);
+      // Standing on the floor at the middle, as the kit's turntable frames it.
+      const b = new T.Box3().setFromObject(obj),
+        size = b.getSize(new T.Vector3()),
+        c = b.getCenter(new T.Vector3());
+      normal.position.sub(new T.Vector3(c.x, b.min.y, c.z));
+      const st = stats(obj); // the file's numbers (its own materials); the look is the solid
+      makeSolid(obj);
+      if (forId !== id || files.peek()?.[p]?.path !== d.path) return void dispose(obj);
+      const old = loaded.get(p);
+      if (old) dispose(old.obj);
+      loaded.set(p, { key, obj, stats: st, size });
+      status.set({ ...status.peek(), [p]: { key, state: "ready", stats: st } });
+      put();
+    } catch (e) {
+      if (forId === id) status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
+      w.note(`Không đọc được mesh ${PART_NAMES[p].toLowerCase()}: ${errorWords(e)}`);
+    }
+  }
+  // New data: read what changed (only while the step shows; kept until the character changes).
+  effect(() => {
+    const id = E.id(),
+      f = files(),
+      on = here();
+    if (id !== forId) {
+      forId = id;
+      for (const l of loaded.values()) dispose(l.obj);
+      loaded.clear();
+      status.set({ head: { key: "", state: "none" }, body: { key: "", state: "none" } });
+      part.set("head");
+    }
+    if (!on) return;
+    for (const p of ["head", "body"] as const) {
+      const d = f?.[p] ?? null,
+        key = d ? d.path || d.url : "",
+        s = status.peek()[p];
+      if (s.key === key && s.state !== "none") continue;
+      if (!d) {
+        const old = loaded.get(p);
+        if (old) dispose(old.obj);
+        loaded.delete(p);
+        status.set({ ...status.peek(), [p]: { key: "", state: "none" } });
+        continue;
+      }
+      if (id) void read(p, d, id);
+    }
+  });
+  effect(() => {
+    void part();
+    put();
+  });
+  effect(() => {
+    const on = wire();
+    for (const l of loaded.values()) setWire(l.obj, on);
+  });
+  // The slow turn, only while the step shows (no DOM is written).
+  let raf = 0,
+    last = 0;
+  const turn = (t: number) => {
+    raf = 0;
+    if (!spin.peek() || !here.peek()) return;
+    angle += Math.min(0.1, (t - (last || t)) / 1000) * SPIN;
+    last = t;
+    if (table) table.rotation.y = angle;
+    raf = requestAnimationFrame(turn);
+  };
+  effect(() => {
+    if (here() && spin() && !raf) {
+      last = 0;
+      raf = requestAnimationFrame(turn);
+    }
+  });
+
+  // ---- commands -----------------------------------------------------------------------------------------------------
+  const why = () => (!here() ? "chỉ ở bước Kiểm mesh" : !files() ? "chưa có mesh" : undefined);
+  const list: Command[] = [
+    { id: "avatar.meshPart", title: "Xem mesh", group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
+    { id: "avatar.meshSpin", title: "Xoay chậm hoặc dừng xoay mesh", group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
+    {
+      id: "avatar.meshFront",
+      title: "Quay mesh về chính diện",
+      group: GROUP,
+      enabled: () => !why(),
+      why,
+      run: () => {
+        angle = 0;
+        if (table) table.rotation.y = 0;
+        return true;
+      },
+    },
+    { id: "avatar.meshWire", title: "Bật hoặc tắt wireframe của mesh", group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
+  ];
+  commands.add(...list);
+  offer("avatar.meshPart", () => (["head", "body"] as const).map((p) => ({ args: p, label: PART_NAMES[p] })));
+
+  // ---- the frame: which part, the turn, the wireframe ----------------------------------------------------------------
+  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.meshPart", args: p, attrs: { data: { part: p }, title: "Xem mesh " + PART_NAMES[p].toLowerCase() } }, PART_NAMES[p]));
+  const spinButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshSpin", attrs: { title: "Xoay chậm (Shift+Space)" } }, "Xoay chậm");
+  const frontButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshFront", attrs: { title: "Quay về chính diện" } }, "Chính diện");
+  const wireButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshWire", attrs: { title: "Wireframe (Shift+L)" } }, "Wireframe");
+  const line = h("p", { class: "av-muted", "aria-live": "polite", data: { mesh: "status" } });
+  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Xem mesh" }, h("span", { class: "av-sws", role: "group", "aria-label": "Phần" }, partButtons), spinButton, frontButton, wireButton);
+  const view = h("div", { class: "av-mesh", data: { pane: "candidates" } }, tools, line);
+  box.append(view);
+  effect(() => {
+    const on = here(),
+      f = files(),
+      s = status()[part()],
+      again = remaking();
+    view.hidden = !on;
+    tools.hidden = !f;
+    for (const b of partButtons) pressed(b, b.dataset.part === part());
+    pressed(spinButton, spin());
+    pressed(wireButton, wire());
+    const t = !E.data()
+      ? "Đang tải dữ liệu của bước…"
+      : !f
+        ? "Chưa có mesh: agent dựng mesh đầu và thân ở bước Ảnh."
+        : again
+          ? `Agent đang dựng lại ${PART_NAMES[again].toLowerCase()}; đây là bản cũ.`
+          : s.state === "loading"
+            ? `Đang đọc mesh ${PART_NAMES[part()].toLowerCase()}…`
+            : s.state === "error"
+              ? `Không đọc được mesh ${PART_NAMES[part()].toLowerCase()}: ${s.error}`
+              : s.state === "ready"
+                ? `Mesh ${PART_NAMES[part()].toLowerCase()}, xám trơn, thấy cả hai mặt.`
+                : `Chưa có mesh ${PART_NAMES[part()].toLowerCase()}.`;
+    if (line.textContent !== t) line.textContent = t;
+  });
+
+  // ---- the Bước pane: the numbers and the two remakes ------------------------------------------------------------------
+  const nums = (["v", "t", "m"] as const).map((k) => [k, h("dd", { data: { stat: k } })] as const);
+  const title = h("h4");
+  const dl = h("dl", { class: "av-kv" }, nums.map(([k, dd]) => [h("dt", null, k === "v" ? "Đỉnh" : k === "t" ? "Tam giác" : "Vật liệu"), dd]));
+  const regen = (["head", "body"] as const).map((p) =>
+    button({ variant: "bare", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { class: "st-primary", data: { ask: "regenerate", part: p }, title: `Chỉ dựng lại ${PART_NAMES[p].toLowerCase()} bằng Tripo; phần kia giữ nguyên` } }, `Nhờ agent: Dựng lại ${PART_NAMES[p].toLowerCase()}`),
+  );
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": "Dựng lại" }, regen));
+  w.stepTools.append(pane);
+  effect(() => {
+    const on = here(),
+      f = files(),
+      s = status()[part()],
+      r = E.ro();
+    pane.hidden = !on || !f;
+    const t = `Mesh ${PART_NAMES[part()].toLowerCase()}`;
+    if (title.textContent !== t) title.textContent = t;
+    for (const [k, dd] of nums) {
+      const v = s.stats ? s.stats[k].toLocaleString("vi-VN") : "—";
+      if (dd.textContent !== v) dd.textContent = v;
+    }
+    for (const b of regen) {
+      b.hidden = r;
+      b.disabled = !both() || busy();
+    }
+  });
+
+  // The regenerate request has its two buttons here; materials needs both meshes (the kit's ftCandidates).
+  w.askInput.regenerate = () => ({ part: part.peek() });
+  w.askGate.regenerate = () => ({ hidden: true, why: !both() ? "cần đủ mesh đầu và thân" : undefined });
+  w.askGate.materials = () => (!both() ? { why: "cần đủ mesh đầu và thân" } : {});
+
+  return { state: () => ({ part: part.peek(), spin: spin.peek(), wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
+}
