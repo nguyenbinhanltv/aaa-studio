@@ -7,10 +7,14 @@ The tests open a build in headless Chrome, muted (`--mute-audio`). They neither 
 ## The full gate
 
 ```sh
-bash tools/test/suite.sh <name> [build|nobuild]
+bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]...
 ```
 
-Run it from the worktree root; you do not need to hold a lock. The command type-checks, builds into `work/<name>` (skipped with `nobuild`), then runs every step in the table below in order. It takes more than ten minutes. The log is at `work/logs/<name>.log`, the sweep report at `work/logs/<name>-sweep.json`. It exits 1 and lists the failed steps if any step does not pass.
+Run it from the worktree root; you do not need to hold a lock. The command type-checks, builds into `work/<name>` (skipped with `nobuild`), then runs every step in the table below in order. It takes more than ten minutes. The log is at `work/logs/<name>.log`, the sweep report at `work/logs/<name>-sweep.json`. It exits 1 and lists the failed steps if any step does not pass. Making the gate faster is planned in [testing speed](../planning/testing.md).
+
+- **Step times.** Each step runs through `tools/test/step.mjs`. Its `--- exit` line gives the run time and the time spent waiting for a test slot, and `work/logs/<name>.times.tsv` keeps one row per step (start, kind, run s, wait s, exit, step). At the end the log shows the ten slowest steps. `node tools/test/times.mjs <name>... [--top n] [--by kind]` adds up one or more runs, slowest first.
+- **Time limits.** A step that runs longer than `STEP_TIMEOUT` (900 s) is stopped with every process it started, its browsers included, and fails with exit 124. The frame-time steps (exclusive) have `QX_TIMEOUT` (1200 s). The time waited for a slot does not count. `0` turns a limit off.
+- **Running failed steps again.** The failed steps are listed in `work/logs/<name>.failed`. `bash tools/test/suite.sh <name> nobuild --failed` runs only those on the build already there; `--only <text>` runs only the steps whose command contains the text (repeatable). Both add to the log and keep the earlier failures they did not run in the list. Without `nobuild` they build again first, which is what a code fix needs.
 
 `npm test` runs only the part that needs no build: `tsc --noEmit`, `npm run check:layout` (docs, layout, deadcode, catalog), `tests/project-server.mjs`, `tests/combat-assets.mjs`, `tests/huyet-hoa.mjs`. The API, MCP and worker part runs with `npm run local:check`; see [local operations](../operations/local.md).
 

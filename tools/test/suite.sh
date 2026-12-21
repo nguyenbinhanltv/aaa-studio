@@ -1,42 +1,124 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
-#   bash tools/test/suite.sh <name> [build|nobuild]
+#   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]...
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
 # runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
 # the file checks need no slot.
+# Each step runs through tools/test/step.mjs: its time goes on its "--- exit" line and in work/logs/<name>.times.tsv
+# (start, kind, run s, wait s, exit, step), and a step over its time limit is stopped with its browsers (exit 124).
+# Limits: STEP_TIMEOUT (default 900 s) and, for the frame-time steps, QX_TIMEOUT (default 1200 s); 0 means none.
+# The failed steps are listed in work/logs/<name>.failed. --failed runs only those again, --only only the steps whose
+# command contains the text (repeatable); both add to the log instead of starting it over. Pass nobuild with them to
+# test the build already in work/<name>.
 set -u
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,6p "$0"; exit 2; }
-export DIST="work/$1"
-MODE="${2:-build}"
-LOG="work/logs/$1.log"
-mkdir -p work/logs
-: > "$LOG"
-FAILED=()
-runl() {
-  local label="$1"
+[ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
+NAME="$1"
+shift
+export DIST="work/$NAME"
+MODE=build
+case "${1:-}" in build | nobuild) MODE="$1"; shift ;; esac
+ONLY=()
+RERUN_FAILED=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --failed) RERUN_FAILED=1 ;;
+    --only) [ $# -ge 2 ] || { echo "suite.sh: --only needs a text" >&2; exit 2; }; ONLY+=("$2"); shift ;;
+    *) echo "suite.sh: unknown argument $1" >&2; exit 2 ;;
+  esac
   shift
+done
+set -- "$NAME" # the steps below name their outputs after $1
+LOG="work/logs/$NAME.log"
+TIMES="work/logs/$NAME.times.tsv"
+FAILED_LIST="work/logs/$NAME.failed"
+REC="work/logs/$NAME.step.json"
+mkdir -p work/logs
+PICK=()
+if [ -n "$RERUN_FAILED" ]; then
+  [ -s "$FAILED_LIST" ] || { echo "suite.sh: no failed steps recorded in $FAILED_LIST" >&2; exit 2; }
+  mapfile -t PICK < "$FAILED_LIST"
+fi
+if [ -z "$RERUN_FAILED" ] && [ ${#ONLY[@]} = 0 ]; then
+  : > "$LOG"
+  printf 'start\tkind\trun_s\twait_s\texit\tstep\n' > "$TIMES"
+else
+  echo "=== rerun $(date '+%F %T'): ${RERUN_FAILED:+failed steps }${ONLY[*]:-}" | tee -a "$LOG"
+  [ -f "$TIMES" ] || printf 'start\tkind\trun_s\twait_s\texit\tstep\n' > "$TIMES"
+fi
+FAILED=()
+RAN=()
+# wanted <label>: the step is in this run (every step, the failed ones, or those matching --only).
+wanted() {
+  local p
+  [ -n "${ALWAYS:-}" ] && return 0
+  if [ -n "$RERUN_FAILED" ]; then
+    for p in "${PICK[@]}"; do [ "$p" = "$1" ] && return 0; done
+    return 1
+  fi
+  [ ${#ONLY[@]} = 0 ] && return 0
+  for p in "${ONLY[@]}"; do case "$1" in *"$p"*) return 0 ;; esac; done
+  return 1
+}
+now_ms() { date +%s%3N; }
+# runl <label> <kind> <limit s> <command...>: the command is either the step itself or queued.sh around step.mjs.
+runl() {
+  local label="$1" kind="$2" limit="$3"
+  shift 3
+  wanted "$label" || return 0
+  RAN+=("$label")
   echo "=== $label" | tee -a "$LOG"
+  local t0 started
+  t0=$(now_ms)
+  started=$(date '+%F %T')
+  rm -f "$REC"
   "$@" >> "$LOG" 2>&1
   local rc=$?
-  echo "--- exit $rc" | tee -a "$LOG"
+  local wall=$(($(now_ms) - t0)) ran
+  ran=$(node -e 'try { process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).ms)) } catch { process.stdout.write("") }' "$REC")
+  [ -n "$ran" ] || ran=$wall
+  local wait=$((wall > ran ? wall - ran : 0))
+  [ "$kind" = run ] && wait=0 # no queue: the rest is starting node
+  local secs
+  secs=$(awk -v r="$ran" -v w="$wait" 'BEGIN { printf "%.1f\t%.1f", r / 1000, w / 1000 }')
+  local note="run ${secs%%$'\t'*} s, wait ${secs##*$'\t'} s"
+  [ $rc = 124 ] && note="timed out after $limit s; $note"
+  echo "--- exit $rc ($note)" | tee -a "$LOG"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$started" "$kind" "$secs" "$rc" "$label" >> "$TIMES"
   [ $rc = 0 ] || FAILED+=("$label")
   return $rc
 }
-run() { runl "$*" "$@"; }
-q() { runl "$*" env LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
-qx() { runl "$*" env LOCK_EXCLUSIVE=1 LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
+STEP="node tools/test/step.mjs --record $REC"
+run() { runl "$*" run "${STEP_TIMEOUT:-900}" $STEP --timeout "${STEP_TIMEOUT:-900}" -- "$@"; }
+q() { runl "$*" slot "${STEP_TIMEOUT:-900}" env LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh $STEP --timeout "${STEP_TIMEOUT:-900}" -- "$@"; }
+qx() { runl "$*" exclusive "${QX_TIMEOUT:-1200}" env LOCK_EXCLUSIVE=1 LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh $STEP --timeout "${QX_TIMEOUT:-1200}" -- "$@"; }
+# The verdict stays the last lines of the log (tools/studio/merge-batch.sh reads the list after "=== FAILED:").
+# A rerun keeps the earlier failures it did not run again in the list, and reports on the whole list.
+ran_now() { local r; for r in ${RAN[@]+"${RAN[@]}"}; do [ "$r" = "$1" ] && return 0; done; return 1; }
 finish() {
+  rm -f "$REC"
+  local f
+  if [ -n "$RERUN_FAILED" ] || [ ${#ONLY[@]} -gt 0 ]; then
+    if [ -f "$FAILED_LIST" ]; then
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        ran_now "$f" || FAILED+=("$f")
+      done < "$FAILED_LIST"
+    fi
+  fi
+  printf '%s\n' ${FAILED[@]+"${FAILED[@]}"} | sed '/^$/d' > "$FAILED_LIST"
+  node tools/test/times.mjs "$NAME" --top 10 | tee -a "$LOG"
   if [ ${#FAILED[@]} = 0 ]; then echo "=== ALL PASSED" | tee -a "$LOG"; exit 0; fi
+  echo "Run only the failed steps again: bash tools/test/suite.sh $NAME nobuild --failed" | tee -a "$LOG"
   echo "=== FAILED: ${#FAILED[@]}" | tee -a "$LOG"
   printf '  %s\n' "${FAILED[@]}" | tee -a "$LOG"
   exit 1
 }
 if [ "$MODE" = build ]; then
-  run npx tsc --noEmit
-  run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
+  ALWAYS=1 run npx tsc --noEmit
+  ALWAYS=1 run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
