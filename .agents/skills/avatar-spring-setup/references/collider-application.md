@@ -26,7 +26,7 @@
 - スケール・鏡映・shearを含む親変換は、配置計算が対応していないため拒否します。通すために元モデルへ無条件でTransform Applyしません。
 
 ```sh
-blender --background BASELINE.blend --disable-autoexec --python-exit-code 1 --python KIT/scripts/apply-skirt-colliders.py -- CONFIG.json
+blender --background BASELINE.blend --disable-autoexec --python-exit-code 1 --python pipelines/avatar/apply-skirt-colliders.py -- CONFIG.json
 ```
 
 別名Blendと配置・保持レポートを出力します。同じリグへの二重適用は拒否するので、次の試行は保存した基準コピーから始めます。既存コライダーの本体は消さず、新規UUIDで必要な追加と参照変更だけを行います。以前の別手段によるガードが既にある場合は、それを含む構成を確認し、不要な追加を避けます。

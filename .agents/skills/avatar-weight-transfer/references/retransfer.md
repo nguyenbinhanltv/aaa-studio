@@ -19,7 +19,7 @@
 ```
 
 ```sh
-blender --background CURRENT.blend --disable-autoexec --python-exit-code 1 --python KIT/skills/avatar-weight-transfer/scripts/replace_body.py -- CONFIG.json
+blender --background CURRENT.blend --disable-autoexec --python-exit-code 1 --python pipelines/avatar/avatar-weight-transfer/replace_body.py -- CONFIG.json
 ```
 
 骨名は同梱素体の名前を維持します。名前を変更したモデルでは`bone_map`に新骨名→既存骨名の完全な一対一対応を指定します。スクリプトは体側の骨・対象メッシュの変形ウェイト・レスト調整後の座標だけを置換します。その他の骨・メッシュ・ウェイト・UV・材質・画像、揺れ物の値・参照を保持検査し、コライダーは元のworld位置を新しい親骨のlocal座標へ戻します。

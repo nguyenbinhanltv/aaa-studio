@@ -63,9 +63,8 @@ gravityDirは既存値と座標系を確認して保持します。最後のjoin
 Python 3.10以降、標準ライブラリだけで実行できます。パスは利用環境に合わせて指定します。
 
 ```sh
-python -B KIT/scripts/plan-skirt-colliders.py --input samples.json
-python -B KIT/scripts/plan-skirt-colliders.py --input samples.json --output plan.json
-python -B tests/skirt-planner-test.py
+python -B pipelines/avatar/plan-skirt-colliders.py --input samples.json
+python -B pipelines/avatar/plan-skirt-colliders.py --input samples.json --output plan.json
 ```
 
 最初は診断JSONを標準出力へ返すだけです。`--output` を付けた場合だけ、新規JSONを排他的に作成します。既存ファイルを上書きしません。適用・エクスポート機能はありません。

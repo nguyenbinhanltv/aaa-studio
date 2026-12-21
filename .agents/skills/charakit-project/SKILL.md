@@ -20,7 +20,7 @@ description: きゃらくるのアプリから受けた依頼の入口。begin �
 | `work/` | 作業用の場所。Blend や途中のファイルは `work/<作業名>/` に置きます |
 | `thumb/` | ホームのサムネ。触りません |
 
-- Python・Blender から読むときは `scripts/unpack.py` の `locate(フォルダ)` を使います。フォルダをそのまま読み、並べたファイルがあるかだけを確かめます（コピーしません）。
+- Python・Blender から読むときは `pipelines/avatar/charakit-project/unpack.py` の `locate(フォルダ)` を使います。フォルダをそのまま読み、並べたファイルがあるかだけを確かめます（コピーしません）。
 - 依頼に添えられた画像は `begin` の `attachments` にあります。
 
 ## 結果を戻す

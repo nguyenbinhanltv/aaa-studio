@@ -24,7 +24,7 @@ FBX は VRM の設定の保管先ではありません。いつも保存した B
 ## 揺れ骨の登録（spring-setup.py）
 
 ```sh
-blender --background work/character.blend --disable-autoexec --python-exit-code 1 --python KIT/scripts/spring-setup.py -- setup work/spring-config.json work/character.blend work/spring-plan.json
+blender --background work/character.blend --disable-autoexec --python-exit-code 1 --python pipelines/avatar/spring-setup.py -- setup work/spring-config.json work/character.blend work/spring-plan.json
 ```
 
 ```json
@@ -50,7 +50,7 @@ blender --background work/character.blend --disable-autoexec --python-exit-code 
 既存の Blend の center だけを直すとき（自由依頼など）は `update-centers` を使い、`null` で解除します。その後 `node pipelines/avatar/rig.mjs finish CHARACTER` で登録し直します。
 
 ```sh
-blender --background work/character.blend --disable-autoexec --python-exit-code 1 --python KIT/scripts/spring-setup.py -- update-centers work/center-changes.json work/character.blend work/center-result.json
+blender --background work/character.blend --disable-autoexec --python-exit-code 1 --python pipelines/avatar/spring-setup.py -- update-centers work/center-changes.json work/character.blend work/center-result.json
 ```
 
 ```json

@@ -109,28 +109,28 @@
    "kit": "skills/avatar-spring-setup/references/collider-application.md",
    "repo": ".agents/skills/avatar-spring-setup/references/collider-application.md",
    "kitSha256": "fb9ce870efc9b09713838123fb0796b3a50b081f023a72b2f5e4ba4e4f5754ab",
-   "sha256": "6606af5a2fd4c6ca9d41b2acc32146bb06bfb719c5574e05368dd0a740dbd439",
-   "change": "line endings"
+   "sha256": "0c641f7f4f8fd39c80a4606ba650b14d4704d1124d901a05f9304555ed6a561a",
+   "change": "adapted"
   },
   {
    "kit": "skills/avatar-spring-setup/references/skirt-placement.md",
    "repo": ".agents/skills/avatar-spring-setup/references/skirt-placement.md",
    "kitSha256": "f122491591a36becfe5d832ffa6d6d153c072200e8ca8f4afb489b0a43ee5bd6",
-   "sha256": "b8d64c094c104763163633c5b508549e095e641d61fd65bf736d78f84daadeee",
-   "change": "line endings"
+   "sha256": "570ba15283ee80833e367c82baaeb77e91e18b36425129213412e6757e596975",
+   "change": "adapted"
   },
   {
    "kit": "skills/avatar-spring-setup/SKILL.md",
    "repo": ".agents/skills/avatar-spring-setup/SKILL.md",
    "kitSha256": "5a79887ed12b82ab32310d3c645cadb4c1f66914bed28707e768412eb752ec5b",
-   "sha256": "26ee3e175affd7b2e9b75990137ac1c21fcca91632536a821c26daf33fc12b42",
+   "sha256": "a8b58c83ec774ff6b0ea915489922640018c74d1934e998962bb541bdcc4601a",
    "change": "adapted"
   },
   {
    "kit": "skills/avatar-weight-transfer/references/retransfer.md",
    "repo": ".agents/skills/avatar-weight-transfer/references/retransfer.md",
    "kitSha256": "83a761d617cf10657a5bc3bcbecfc28684d91db98162c46ac5e36a56ed388ab1",
-   "sha256": "c7354b5744f2f24393a5236853baa31c349b9b2b910846d0e6850feee5fe15dd",
+   "sha256": "ee3b892176c03cb08372dd0ca15f050ab7d218dc6a89e1f9ed942b71c4045a6a",
    "change": "adapted"
   },
   {
@@ -193,7 +193,7 @@
    "kit": "skills/charakit-project/SKILL.md",
    "repo": ".agents/skills/charakit-project/SKILL.md",
    "kitSha256": "07de811505a633cd0002ad9699b2f8c43774054b24a408e52023cac4bab1a7cb",
-   "sha256": "a2f0ec2b5a6f2eac25c344df15a36eabeff71a2e874c7dc429763b26d45aa2c9",
+   "sha256": "9cf8718c601b93e293fd323fa46f9355ada49447f10c859d52068150dddc3291",
    "change": "adapted"
   },
   {
