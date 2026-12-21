@@ -1,0 +1,238 @@
+// The one request the app works on with the agent (plan.md section 4). It lives in
+// <data root>/request.json so it survives an app restart; only the server process writes
+// it (the agent reports through pipelines/avatar/agent-session.mjs and the HTTP API).
+//
+//   copied  the user copied the request text; waiting for the paste
+//   lock    the agent ran `begin`; the screen of that character is locked
+//   run     the agent reports steps (`progress`)
+//   failed  the agent reported a failure (`fail`); the screen shows the reason until dismissed
+//
+// complete, cancel and dismiss end the request. `begin` keeps the character's project.json
+// as project.request.json; stopping a working request puts it back, so the character
+// returns to where it was before the request (nothing made halfway is used).
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {atomicWrite,digest,retry} from '../store/atomic.mjs';
+import {StoreError,PROJECT_FILE,PREVIOUS_FILE,REQUEST_BASE_FILE,readProject,readProjectBytes,saveLocked,withLock,FolderFiles,sweep} from '../store/project-folder.mjs';
+import {characterFolder} from '../store/characters.mjs';
+import {dataRoot,validId} from '../store/paths.mjs';
+import {readSettings} from '../store/settings.mjs';
+import {KINDS} from './registry.mjs';
+import {pick,str} from './kind.mjs';
+
+export const REQUEST_FILE='request.json';
+export const RUNNING=Object.freeze(['lock','run']);
+const ENDED_KEEP=30;
+const ALPHABET='0123456789abcdefghijklmnopqrstuvwxyz';
+export const newRequestId=()=>'r_'+Array.from(randomBytes(10),b=>ALPHABET[b%36]).join('');
+export const validRequestId=id=>typeof id==='string'&&/^r_[0-9a-z]{10}$/.test(id);
+const now=()=>new Date().toISOString();
+const fresh=()=>({version:1,current:null,ended:[]});
+
+// What the character list shows as `job` (the screen needs no other call).
+export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error};
+// The request as GET /api/requests/current returns it.
+export const publicRequest=r=>r&&{id:r.id,characterId:r.characterId,kind:r.kind,from:r.from,to:r.to,stage:r.stage,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,input:r.input,createdAt:r.createdAt,updatedAt:r.updatedAt,...(r.text?{text:r.text}:{})};
+
+const MESSAGES={
+ busy:{ja:name=>`「${name}」の作業が終わるまで、ほかの依頼はできません。`,en:name=>`Wait until the work on "${name}" is done.`,ko:name=>`“${name}”의 작업이 끝날 때까지 다른 요청은 할 수 없습니다.`,'zh-CN':name=>`在“${name}”的工作结束前，无法发出其他请求。`},
+ locked:{ja:'エージェントの作業中です。作業が終わるか中断するまで、このキャラクターは変更できません。',en:'The agent is working on this character. It cannot be changed until the work is done or stopped.',ko:'에이전트가 작업 중입니다. 작업이 끝나거나 중단할 때까지 이 캐릭터는 바꿀 수 없습니다.','zh-CN':'智能体正在工作。在工作结束或中止之前，无法更改这个角色。'},
+ cancelled:{ja:'中断されました。ユーザーがアプリでこの依頼の作業を中断しました。ここで作業を止めてください。',en:'Stopped. The user stopped this request in the app. Stop working on it now.',ko:'중단되었습니다. 사용자가 앱에서 이 요청의 작업을 중단했습니다. 여기서 작업을 멈춰 주세요.','zh-CN':'已中止。用户在应用中中止了这个请求的工作。请在此停止工作。'},
+ done:{ja:'この依頼はもう終わっています。',en:'This request has already ended.',ko:'이 요청은 이미 끝났습니다.','zh-CN':'这个请求已经结束。'},
+ unknown:{ja:'依頼が見つかりません。アプリで依頼文をコピーし直してください。',en:'The request was not found. Copy the request text from the app again.',ko:'요청을 찾을 수 없습니다. 앱에서 요청문을 다시 복사해 주세요.','zh-CN':'找不到这个请求。请在应用中重新复制请求文本。'},
+ failed:{ja:'この依頼は失敗として終わっています。アプリで依頼し直してください。',en:'This request ended as failed. Make the request again in the app.',ko:'이 요청은 실패로 끝났습니다. 앱에서 다시 요청해 주세요.','zh-CN':'这个请求已以失败结束。请在应用中重新请求。'},
+ notBegun:{ja:'まだ begin を実行していません。依頼文の開始のコマンドを先に実行してください。',en:'Run begin (the start command in the request text) first.',ko:'아직 begin을 실행하지 않았습니다. 요청문의 시작 명령을 먼저 실행해 주세요.','zh-CN':'还没有运行 begin。请先运行请求文本中的开始命令。'},
+ failNoReason:{ja:'エージェントから理由が届いていません。',en:'The agent sent no reason.',ko:'에이전트가 이유를 보내지 않았습니다.','zh-CN':'智能体没有发来原因。'}
+};
+const say=(key,lang,...a)=>{const m=MESSAGES[key][lang]??MESSAGES[key].en;return typeof m==='function'?m(...a):m;};
+
+export class RequestStore{
+ constructor(root=dataRoot(),{kinds=KINDS,language}={}){
+  this.root=root;this.kinds=kinds;this.language=language||(async()=>{try{return (await readSettings(root)).language;}catch{return 'ja';}});this.state=null;this.queue=Promise.resolve();
+ }
+ get file(){return path.join(this.root,REQUEST_FILE);}
+ async load(){
+  if(this.state)return this.state;
+  let s;
+  try{s=JSON.parse(await fs.readFile(this.file,'utf8'));}
+  catch(e){if(e.code!=='ENOENT')console.warn('依頼の状態を読み取れないため、空にします: '+e.message);s=null;}
+  if(!s||s.version!==1||typeof s!=='object')s=fresh();
+  if(s.current&&(!validRequestId(s.current.id)||!validId(s.current.characterId)||!this.kinds[s.current.kind]))s.current=null;
+  if(!Array.isArray(s.ended))s.ended=[];
+  this.state=s;return s;
+ }
+ async save(){await atomicWrite(this.file,Buffer.from(JSON.stringify(this.state,null,2)));}
+ // One change at a time.
+ serial(fn){const r=this.queue.then(async()=>{await this.load();return fn();});this.queue=r.catch(()=>{});return r;}
+ async current(){await this.load();return this.state.current;}
+ async jobFor(characterId){const c=await this.current();return c?.characterId===characterId?summary(c):null;}
+ async isLocked(characterId){const c=await this.current();return !!c&&c.characterId===characterId&&RUNNING.includes(c.stage);}
+ // For every screen save of a character (PATCH routes of the steps): 409 while the agent works on it.
+ async assertWritable(characterId){if(await this.isLocked(characterId))throw new StoreError('locked',say('locked',await this.language()));}
+
+ async end(reason){
+  const c=this.state.current;if(!c)return;
+  this.state.ended=[{id:c.id,characterId:c.characterId,reason,at:now()},...this.state.ended].slice(0,ENDED_KEEP);
+  this.state.current=null;await this.save();
+ }
+ // The request a report is about: the current one, or why it is gone.
+ async find(id){
+  const c=this.state.current,lang=await this.language();
+  if(c&&(c.id===id))return c;
+  const gone=this.state.ended.find(e=>e.id===id);
+  if(gone?.reason==='cancelled')throw new StoreError('cancelled',say('cancelled',lang));
+  if(gone)throw new StoreError('request_done',say('done',lang));
+  throw new StoreError('not_found',say('unknown',lang));
+ }
+
+ // A new request in `copied`, or with preview a draft that is not kept (the screen shows its
+ // text before the user copies). id: the draft's id, so the copied text and the request match.
+ create({characterId,kind:name,input,id,text,lang='ja',preview=false,name:characterName='',project}){
+  return this.serial(async()=>{
+   const kind=this.kinds[name];
+   if(!kind)throw new StoreError('bad_request',lang==='ja'?'依頼の種類が正しくありません。':'Unknown request kind.');
+   const c=this.state.current;
+   if(c&&RUNNING.includes(c.stage)){
+    let other=c.characterId;try{other=(await readProject(characterFolder(c.characterId,this.root))).project.name;}catch{}
+    throw new StoreError('request_busy',say('busy',lang,other));
+   }
+   const reuse=validRequestId(id)&&c?.id!==id&&!this.state.ended.some(e=>e.id===id);
+   const t=now(),r={id:reuse?id:newRequestId(),characterId,kind:name,from:kind.from,to:kind.to,stage:preview?'preview':'copied',
+    steps:pick(kind.steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:kind.input(project,input||{}),lang,createdAt:t,updatedAt:t};
+   if(preview)return r;
+   if(typeof text==='string'&&text.trim())r.text=text.slice(0,20000);
+   if(c)this.state.ended=[{id:c.id,characterId:c.characterId,reason:c.stage==='failed'?'dismissed':'cancelled',at:t},...this.state.ended].slice(0,ENDED_KEEP);
+   this.state.current=r;await this.save();
+   return r;
+  });
+ }
+
+ // target: a request id, or a character id (with the kind) when the user's edit lost the command.
+ begin(target,kindName){
+  return this.serial(async()=>{
+   const lang=await this.language();let r;
+   if(validId(target)){
+    r=this.state.current;
+    if(!r||r.characterId!==target||(kindName&&r.kind!==kindName))throw new StoreError('not_found',say('unknown',lang));
+   }else r=await this.find(target);
+   if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',lang));
+   const resumed=RUNNING.includes(r.stage);
+   if(!resumed){
+    await keepBase(characterFolder(r.characterId,this.root));
+    Object.assign(r,{stage:'lock',line:'',index:-1,progress:0,updatedAt:now()});await this.save();
+   }
+   return {request:r,resumed};
+  });
+ }
+
+ progress(id,{step,steps,line}={}){
+  return this.serial(async()=>{
+   const r=await this.find(id);
+   if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
+   if(r.stage==='copied')await keepBase(characterFolder(r.characterId,this.root));   // a missed begin
+   const n=Number.isInteger(steps)&&steps>0?steps:r.steps.length||1;
+   if(Number.isInteger(step)&&step>0){r.index=Math.min(step-1,Math.max(r.steps.length-1,0));r.progress=Math.max(0,Math.min(0.99,(step-1)/n));}
+   if(line!==undefined)r.line=str(line,200);
+   r.stage='run';r.updatedAt=now();await this.save();
+   return r;
+  });
+ }
+
+ // finishing: (request, kind) => Promise, run before the request ends (the server moves app.step).
+ complete(id,finishing){
+  return this.serial(async()=>{
+   const r=await this.find(id);
+   if(r.stage==='failed')throw new StoreError('bad_stage',say('failed',await this.language()));
+   await finishing(r,this.kinds[r.kind]);
+   await dropBase(characterFolder(r.characterId,this.root));
+   await this.end('completed');
+   return r;
+  });
+ }
+
+ fail(id,reason){
+  return this.serial(async()=>{
+   const r=await this.find(id);
+   if(r.stage==='failed')return r;
+   r.stage='failed';r.error={message:str(reason,1000)||say('failNoReason',r.lang)};r.updatedAt=now();
+   await dropBase(characterFolder(r.characterId,this.root));
+   await this.save();return r;
+  });
+ }
+
+ // copied: take the request back. lock/run: stop the work and put the character back.
+ cancel(id){
+  return this.serial(async()=>{
+   const r=this.state.current;
+   if(!r||r.id!==id)throw new StoreError('not_found',say('unknown',await this.language()));
+   if(RUNNING.includes(r.stage))await restoreBase(characterFolder(r.characterId,this.root));
+   await this.end(r.stage==='failed'?'dismissed':'cancelled');
+   return null;
+  });
+ }
+
+ dismiss(id){
+  return this.serial(async()=>{
+   const r=this.state.current;
+   if(!r||r.id!==id)return null;   // already gone: nothing to close
+   if(r.stage!=='failed')throw new StoreError('bad_stage',r.lang==='ja'?'失敗した依頼だけを閉じられます。':'Only a failed request can be closed.');
+   await this.end('dismissed');return null;
+  });
+ }
+
+ // A character moved to the trash takes its request with it.
+ forget(characterId){
+  return this.serial(async()=>{if(this.state.current?.characterId===characterId)await this.end('cancelled');});
+ }
+}
+
+/* ---------- the character's state before the request ---------- */
+const baseFile=folder=>path.join(folder,REQUEST_BASE_FILE);
+async function keepBase(folder){
+ const bytes=await readProjectBytes(folder);
+ if(!bytes)throw new StoreError('not_found','キャラクターが見つかりません。');
+ await atomicWrite(baseFile(folder),bytes);
+}
+async function dropBase(folder){await retry(()=>fs.rm(baseFile(folder),{force:true})).catch(()=>{});}
+// Put project.json back as it was at begin. What the agent saved meanwhile becomes the
+// previous generation (so its files stay one generation), then unused files are swept.
+async function restoreBase(folder){
+ let base;try{base=await fs.readFile(baseFile(folder));}catch(e){if(e.code==='ENOENT')return;throw e;}
+ for(let attempt=0;;attempt++){
+  try{
+   await withLock(folder,async()=>{
+    const current=await readProjectBytes(folder);
+    if(current&&digest(current)!==digest(base)){
+     await atomicWrite(path.join(folder,PREVIOUS_FILE),current);
+     await atomicWrite(path.join(folder,PROJECT_FILE),base);
+    }
+    await dropBase(folder);
+   });
+   break;
+  }catch(e){if(e.code!=='busy'||attempt>=20)throw e;await new Promise(r=>setTimeout(r,250));}
+ }
+ await sweep(folder).catch(()=>{});
+}
+
+// Move the character to the step a completed request leads to (project.json app.step).
+// No new generation: the agent's registrations already made them.
+export async function moveStep(folder,to,{check}={}){
+ return withLock(folder,async()=>{
+  const {project,stamp}=await readProject(folder);
+  const problem=check?.(project);
+  if(problem)throw new StoreError('not_ready',problem);
+  if(!to)return project;
+  project.app={...(project.app&&typeof project.app==='object'?project.app:{}),step:to};
+  await saveLocked(folder,project,new FolderFiles(folder),{expected:stamp,snapshot:false});
+  return project;
+ });
+}
+
+const stores=new Map();
+// The store of a data root, shared by every handler of the server process.
+export function requestStore(root=dataRoot(),options){
+ const key=path.resolve(root);
+ if(!stores.has(key))stores.set(key,new RequestStore(key,options));
+ return stores.get(key);
+}

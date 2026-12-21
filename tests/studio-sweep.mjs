@@ -373,7 +373,7 @@ try {
       const row = page.locator('#studio [data-ui="ws:charakuru"]')
       d.tree = await page.evaluate(() => [...document.querySelectorAll('#studio [data-item]')].map((e) => e.dataset.item + (e.checkVisibility() ? '' : ' (hidden)')))
       if (!(await row.count())) note('missing', 'no Xưởng Charakuru workspace on the rail on the dev server')
-      else if (!status?.ready) d.workshop = 'skipped: no Charakuru kit on this machine (CHARAKURU_DIR or studio.local.json)'
+      else if (!status?.ready) d.workshop = 'skipped: no avatar engine (apps/api/avatar)'
       else {
         const r = await timed('dev workshop', async () => {
           await row.click({ timeout: 10000 })

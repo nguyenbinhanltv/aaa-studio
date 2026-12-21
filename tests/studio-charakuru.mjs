@@ -1,7 +1,7 @@
 // Native VRM workshop in the Studio (docs/studio/guide.md, "Charakuru"): the Xưởng Charakuru workspace on the rail
 // (Studio v3 W3), the kit API on the Studio server, the character shelf, back to the stage.
-//   node tests/studio-charakuru.mjs [kit folder]
-// Headless and muted. Character data goes to a temporary folder.
+//   node tests/studio-charakuru.mjs [engine root]
+// Headless and muted. Character data goes to a temporary folder. The engine is the repo's (round A1): no kit on drive D is needed.
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
@@ -15,15 +15,15 @@ import { checkKit } from '../tools/studio/charakuru-check.mjs'
 
 const kit = process.argv[2] || charakuruConfig().kit
 if (!kit) {
-  console.log('SKIP: no Charakuru kit (set CHARAKURU_DIR or studio.local.json)')
+  console.log('SKIP: no avatar engine in this repo (apps/api/avatar)')
   process.exit(0)
 }
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-'))
-Object.assign(process.env, { CHARAKURU_DIR: kit, CHARAKURU_DATA_DIR: data })
+process.env.CHARAKURU_DATA_DIR = data
 
 const before = await checkKit(kit)
-// The kit may differ from its release manifest on this machine; the test only checks it changes nothing.
-if (before.changed.length) console.log('note: kit differs from its manifest before the test: ' + before.changed.join(', '))
+// The engine may differ from its record (packages/avatar/PROVENANCE.json); the test only checks it changes nothing.
+if (before.changed.length) console.log('note: engine differs from its record before the test: ' + before.changed.join(', '))
 
 const { createServer } = await import('vite')
 const server = await createServer({ server: { host: '127.0.0.1', port: 14231, strictPort: true }, logLevel: 'error' })
@@ -64,7 +64,7 @@ try {
   say('status', status)
   assert.equal(status.ready, true)
   assert.equal(path.resolve(status.data).toLowerCase(), path.resolve(data).toLowerCase())
-  // The test drive's walk is the kit's own VRMA, served from the kit folder (a binary glTF).
+  // The test drive's walk is the kit's own VRMA, served from packages/avatar/assets (a binary glTF).
   const walk = await fetch(base + '__vrm/walk.vrma')
   assert.equal(walk.status, 200)
   assert.equal(Buffer.from(await walk.arrayBuffer()).readUInt32LE(0), 0x46546c67, 'walk.vrma is not a GLB')
@@ -208,6 +208,6 @@ try {
 }
 
 const after = await checkKit(kit)
-assert.deepEqual(after.changed, before.changed, 'the test changed the kit')
+assert.deepEqual(after.changed, before.changed, 'the test changed the engine')
 fs.rmSync(data, { recursive: true, force: true })
 console.log('studio-charakuru: OK')

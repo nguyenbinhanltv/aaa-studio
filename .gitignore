@@ -22,3 +22,6 @@ __pycache__/
 
 # Studio settings on this machine (Charakuru kit and data folders)
 /studio.local.json
+
+# The avatar engine's donor rig (1.1 MB, from the Charakuru kit; docs/planning/charakuru.md 3.1)
+!/packages/avatar/assets/donor/weighted-body.blend

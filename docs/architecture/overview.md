@@ -8,6 +8,7 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 |---|---|
 | `apps/studio` | The browser interface. `apps/studio/home.ts` is the home page, `apps/studio/boot.ts` starts a project, `apps/studio/studio.ts` assembles the shell. `ui/` holds reusable controls, `styles/` the tokens and shared CSS, `stagekit/` the background, floor, lighting and camera angles. Each workspace has its own folder: `characters/`, `vfx/`, `sfx/`, `vrm/` (the Charakuru workshop). `arenas/` holds the arenas and the fight, `project/` holds the project session and browser storage |
 | `apps/api` | The local backend: the SQLite Store in `apps/api/db.ts` with four migrations `001`–`004`, catalog, release, jobs, editor (the project's working document), backup, the loopback HTTP server and the admin page (`index.html`, `app.js`, `style.css`). `apps/api/client.ts` is the shared Node HTTP client. `apps/api/demo.ts` and `apps/api/verify.ts` run the integration with Tu Tiên |
+| `apps/api/avatar` | The avatar (Charakuru) engine's backend, brought in from kit 2.0.0: the character folder store `store/` (atomic save with SHA-256 stamp and conflict check, `.charakit` export and import), the requests `requests/` (the request store, the 9 kinds, remake, request text), and the route handlers `server-*.mjs`. `server.mjs` serves the API only, on loopback, with `CHARAKURU_DATA_DIR` for the data folder. The Vite workshop route (`tools/vite-vrm.ts`) loads these handlers at run time. Where each file came from: `packages/avatar/PROVENANCE.json` |
 | `apps/mcp` | Read-only MCP adapter over stdio |
 | `apps/worker` | Worker that takes file-check jobs over HTTP |
 | `apps/package.json` | The separate Node package for the three processes above (Node 24, `zod`, MCP SDK). How to run: [AAA Studio local](../operations/local.md) |
@@ -16,14 +17,16 @@ The Studio is a Three.js application that runs in the browser, with a Node backe
 | `packages/animation` | `motion.ts`, `secondary.ts`, `sword-rig.ts` |
 | `packages/audio` | `sound.ts`, the combat mixer `combatAudioEngine.ts`, Foley, recordings, DSP and the SFX synthesis worker. Workflow: [audio](../production/audio.md) |
 | `packages/vfx` | `fx.ts`, `impact.ts`, `curl.ts`, `blade-style.ts`, the effect library `library/` and the sets `tsvk/`, `huyet-hoa/`, `thien-quang/`. Workflow: [effects](../production/vfx.md) |
+| `packages/avatar` | The avatar engine's shared domain, used by the backend, the pipelines and the workshop: the project schema and validation (`project.mjs`, `schema.mjs`), the journey and step data (`journey.mjs`, `steps/`), production, review VRM, MToon, spring physics and expression authoring. `assets/` holds the engine's inputs: the donor body `packages/avatar/assets/donor/weighted-body.blend`, the expression poses and the sample walk `packages/avatar/assets/elyth-base-walk.vrma`. `PROVENANCE.json` maps every copied file to its kit path with both SHA-256 |
 | `packages/core` | The glue between the fight and the page: `dom.ts`, `audio-ui.ts` (the `#mute` button, Audio Mix, **Giảm chớp** (reduce flashes)), `camera-rig.ts`, `hero-lights.ts`, `lights.ts`, `sceneLens.ts`, `view-size.ts` (the only module that reads the window size), `warm.ts` |
 | `projects/studio-demo` | The only bundled project. `project.json` declares the id and entry page. `index.html` is the project's page. `catalog/assets.json` lists the prebuilt files in `public/` with SHA-256. `content/` is the content used at play time: `practice/` (Qingxiao, the fight, the boss), `vfx/`, `animation/`, `audio/`, `characters/`, `effects/` and `items.ts` |
 | `integrations/tutien3d` | The motion contract `integrations/tutien3d/motion.json` for the Tu Tiên game. Used only when you connect it on purpose: [Tu Tiên](../../integrations/tutien3d/README.md) |
 | `pipelines` | Production workflows that run outside the Studio: `blender/`, `audio/`, `voice/`, the `hiyuki-*` sets, `eclipse-three/`, `twin-casts/`. Each set has its own README |
+| `pipelines/avatar` | The avatar engine's agent side: the CLIs a coding agent runs inside a character folder (`agent-session.mjs`, `register-images.mjs`, `expressions.mjs`, the `late/` steps), the Blender and Python scripts, and the scripts of the avatar skills (one folder per skill). `layout.mjs` names the repo folders the engine uses (scripts, skills, assets, agent docs), in place of the kit's own root |
 | `tools` | Vite plugins (`tools/vite-*.ts`), Studio tools in `tools/studio` (manifest, load budgets, golden images), checkers in `tools/test` (docs, layout, deadcode, suite, GPU queue), `tools/audit`, `tools/blender` and the GLB scripts |
 | `tests` | Node and Playwright tests. `tests/lib` holds shared helpers, `tests/contracts` and `tests/fixtures` hold reference data. How to run: [Studio testing](../development/testing.md) |
 
-Besides the folders above: `public/assets` holds prebuilt models and data, served at the URL `/assets/...`. `vendor/` and `LICENSES/` keep third-party inputs and their credits. `.agents/skills` holds the agent workflows.
+Besides the folders above: `public/assets` holds prebuilt models and data, served at the URL `/assets/...`. `vendor/` and `LICENSES/` keep third-party inputs and their credits. `.agents/skills` holds the agent workflows, among them the 8 avatar skills. `.agents/avatar` holds the agent instructions the avatar engine gives a coding agent (`AGENTS.md`, the character folder's `project-AGENTS.md`).
 
 ## Dependency direction
 
@@ -35,6 +38,8 @@ Besides the folders above: `public/assets` holds prebuilt models and data, serve
 | `apps/mcp`, `apps/worker` | `apps/api/client.ts`, that is, HTTP to the backend | SQLite, files in AAA_HOME |
 | `apps/api` | Its own modules, `integrations/tutien3d/motion.json` | Vite, browser code |
 | `pipelines` | Project content, `packages/*` | `apps/studio` |
+| `packages/avatar` | npm packages (`three`, `@pixiv/three-vrm`) | Every repo folder outside it |
+| `apps/api/avatar`, `pipelines/avatar` | `packages/avatar`, and each other: the routes start the agent CLIs, the CLIs write through the backend's store | `apps/studio`, the rest of `apps/api` |
 | `tests`, `tools` | Every other folder | — |
 
 The Studio does not import the backend. The browser only reads and writes project data through Vite's HTTP route `/__studio/...`.

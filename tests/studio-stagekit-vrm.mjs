@@ -1,6 +1,6 @@
 // Studio v3 N3: the VRM workshop's 3D view on the shared stage, on the dev server (the workshop runs there only),
-// headless and muted, 1366 x 768. Character data goes to a temporary folder; the kit folder is left as it is.
-//   node tests/studio-stagekit-vrm.mjs [kit folder]     pictures and numbers go to work/stagekit-vrm/ (OUT=<folder>)
+// headless and muted, 1366 x 768. Character data goes to a temporary folder; the engine in the repo is left as it is.
+//   node tests/studio-stagekit-vrm.mjs [engine root]    pictures and numbers go to work/stagekit-vrm/ (OUT=<folder>)
 //   RECORD=1                                             records without failing (for the tree before N3)
 // The main scene's corners in the Xưởng Charakuru workspace's viewport cell, in Tối and Sáng (arena.ground); then the
 // workshop's home screen (the stand in its 3D view): the four corners of the 3D canvas, in the kit's dark theme and
@@ -19,14 +19,14 @@ import { apart, corners, decoder } from './lib/stage-corners.mjs'
 
 const kit = process.argv[2] || charakuruConfig().kit
 if (!kit) {
-  console.log('SKIP: no Charakuru kit (set CHARAKURU_DIR or studio.local.json)')
+  console.log('SKIP: no avatar engine in this repo (apps/api/avatar)')
   process.exit(0)
 }
 const RECORD = !!process.env.RECORD
 const out = process.env.OUT || 'work/stagekit-vrm'
 fs.mkdirSync(out, { recursive: true })
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-'))
-Object.assign(process.env, { CHARAKURU_DIR: kit, CHARAKURU_DATA_DIR: data })
+process.env.CHARAKURU_DATA_DIR = data
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-notes-'))
 const before = await checkKit(kit)
 
@@ -138,7 +138,7 @@ const after = await checkKit(kit)
 fs.rmSync(data, { recursive: true, force: true })
 for (const e of errors) console.log('  page error: ' + e)
 console.log(`studio-stagekit-vrm: ${failures.length} failures, ${errors.length} page errors -> ${path.join(out, 'stagekit-vrm.json')}`)
-assert.deepEqual(after.changed, before.changed, 'the test changed the kit')
+assert.deepEqual(after.changed, before.changed, 'the test changed the engine')
 if (!RECORD) {
   assert.equal(errors.length, 0, 'page errors')
   assert.equal(failures.length, 0, failures.join('\n'))

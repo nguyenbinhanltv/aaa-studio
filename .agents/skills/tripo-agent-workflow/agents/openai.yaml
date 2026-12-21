@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tripo制作エージェント"
+  short_description: "Tripo Studio MCPで頭と体を生成し、分割・分類・4K再テクスチャ・組み立てまで進めます"
+  default_prompt: "tripo-agent-workflowで、依頼文のモデルの依頼を進めてください。"

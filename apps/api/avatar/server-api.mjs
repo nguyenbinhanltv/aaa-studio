@@ -1,0 +1,129 @@
+// Shared pieces of the 2.0.0 JSON API (/api/settings, /api/characters).
+// Errors are { error: { code, message } }; the message can be shown as is, in the
+// language of the app (Japanese, English, Korean or Chinese; English for anything else).
+import {readSettings} from './store/settings.mjs';
+
+const STATUS={bad_request:400,invalid_name:400,invalid_setting:400,invalid_kit:400,invalid_thumbnail:400,invalid_project:400,forbidden:403,not_found:404,method_not_allowed:405,busy:409,conflict:409,in_use:409,not_finished:409,no_vrm:409,missing_file:409,locked:409,request_busy:409,cancelled:409,request_done:409,not_ready:409,bad_stage:409,too_large:413,broken:422,broken_file:422,internal:500};
+const EN={
+ bad_request:'The request is not valid.',
+ invalid_name:'Enter a name of 1 to 200 characters.',
+ invalid_setting:'This setting value is not valid.',
+ invalid_kit:'This file cannot be imported as a Charakuru kit (.charakit).',
+ invalid_thumbnail:'Choose an image (PNG, JPEG, WebP, GIF) or a video (MP4, WebM) for the thumbnail.',
+ invalid_project:'The character data to save is not valid.',
+ forbidden:'This file cannot be opened.',
+ not_found:'The character or file was not found.',
+ method_not_allowed:'This operation is not supported.',
+ busy:'Another save is in progress. Please try again in a moment.',
+ conflict:'The character was changed by another operation. Reload and try again.',
+ in_use:'Some files are in use, so the character could not be deleted. Close other apps (such as Blender) and try again.',
+ not_finished:'Only finished characters can be exported as VRM.',
+ no_vrm:'There is no VRM to export yet.',
+ missing_file:'A file of this character is missing.',
+ too_large:'The file is too large.',
+ broken:'The character data cannot be read.',
+ broken_file:'A file of this character is damaged.',
+ internal:'Something went wrong. Please try again.',
+ locked:'The agent is working on this character. It cannot be changed until the work is done or stopped.',
+ request_busy:'Another character is being worked on. Wait until that work is done.',
+ cancelled:'Stopped. The user stopped this request in the app.',
+ request_done:'This request has already ended.',
+ not_ready:'The result is not complete yet. Register what the next step needs, then complete again.',
+ bad_stage:'This request cannot do that now.',
+};
+const KO={
+ bad_request:'요청이 올바르지 않습니다.',
+ invalid_name:'이름은 1~200자로 입력해 주세요.',
+ invalid_setting:'이 설정 값은 올바르지 않습니다.',
+ invalid_kit:'이 파일은 Charakuru 키트(.charakit)로 가져올 수 없습니다.',
+ invalid_thumbnail:'썸네일에는 이미지(PNG, JPEG, WebP, GIF)나 동영상(MP4, WebM)을 골라 주세요.',
+ invalid_project:'저장할 캐릭터 데이터가 올바르지 않습니다.',
+ forbidden:'이 파일은 열 수 없습니다.',
+ not_found:'캐릭터나 파일을 찾을 수 없습니다.',
+ method_not_allowed:'이 조작은 지원하지 않습니다.',
+ busy:'다른 저장이 진행 중입니다. 잠시 후 다시 시도해 주세요.',
+ conflict:'다른 조작으로 캐릭터가 바뀌었습니다. 다시 불러온 뒤 시도해 주세요.',
+ in_use:'사용 중인 파일이 있어 캐릭터를 삭제하지 못했습니다. 다른 앱(Blender 등)을 닫고 다시 시도해 주세요.',
+ not_finished:'완성한 캐릭터만 VRM으로 내보낼 수 있습니다.',
+ no_vrm:'아직 내보낼 VRM이 없습니다.',
+ missing_file:'이 캐릭터의 파일이 없습니다.',
+ too_large:'파일이 너무 큽니다.',
+ broken:'캐릭터 데이터를 읽을 수 없습니다.',
+ broken_file:'이 캐릭터의 파일이 손상되었습니다.',
+ internal:'문제가 발생했습니다. 다시 시도해 주세요.',
+ locked:'에이전트가 이 캐릭터를 작업 중입니다. 작업이 끝나거나 중단할 때까지 바꿀 수 없습니다.',
+ request_busy:'다른 캐릭터를 작업 중입니다. 그 작업이 끝날 때까지 기다려 주세요.',
+ cancelled:'중단되었습니다. 사용자가 앱에서 이 요청을 중단했습니다.',
+ request_done:'이 요청은 이미 끝났습니다.',
+ not_ready:'결과가 아직 갖춰지지 않았습니다. 다음 단계에 필요한 것을 등록한 뒤 다시 complete 해 주세요.',
+ bad_stage:'이 요청은 지금 그 조작을 할 수 없습니다.',
+};
+const ZH={
+ bad_request:'请求无效。',
+ invalid_name:'请输入 1 到 200 个字符的名称。',
+ invalid_setting:'此设置值无效。',
+ invalid_kit:'此文件无法作为 Charakuru 套件（.charakit）导入。',
+ invalid_thumbnail:'缩略图请选择图像（PNG、JPEG、WebP、GIF）或视频（MP4、WebM）。',
+ invalid_project:'要保存的角色数据无效。',
+ forbidden:'无法打开此文件。',
+ not_found:'找不到角色或文件。',
+ method_not_allowed:'不支持此操作。',
+ busy:'另一个保存正在进行。请稍后再试。',
+ conflict:'角色已被其他操作更改。请重新加载后再试。',
+ in_use:'有文件正在使用，无法删除角色。请关闭其他应用（如 Blender）后再试。',
+ not_finished:'只有已完成的角色才能导出为 VRM。',
+ no_vrm:'还没有可以导出的 VRM。',
+ missing_file:'这个角色的文件缺失。',
+ too_large:'文件太大。',
+ broken:'无法读取角色数据。',
+ broken_file:'这个角色的文件已损坏。',
+ internal:'出现了问题。请再试一次。',
+ locked:'智能体正在处理这个角色。在工作结束或中止之前无法更改。',
+ request_busy:'正在处理另一个角色。请等待那项工作结束。',
+ cancelled:'已中止。用户在应用中中止了这个请求。',
+ request_done:'这个请求已经结束。',
+ not_ready:'结果还不完整。请登记下一步需要的内容后再次 complete。',
+ bad_stage:'这个请求现在无法执行该操作。',
+};
+const OTHER={en:EN,ko:KO,'zh-CN':ZH};
+const JA={bad_request:'リクエストの形式が正しくありません。',method_not_allowed:'この操作には対応していません。',too_large:'ファイルが大きすぎます。',internal:'問題が発生しました。もう一度お試しください。'};
+
+export class ApiError extends Error{constructor(code,message){super(message||JA[code]||code);this.code=code;}}
+
+export function sendJSON(res,status,data){
+ res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+ res.end(JSON.stringify(data));
+}
+export async function sendError(res,error,root){
+ let code=error?.code&&STATUS[error.code]?error.code:'internal';
+ if(code==='internal')console.error(error);
+ let language='ja';try{language=(await readSettings(root)).language;}catch{}
+ const message=language==='ja'?(code==='internal'?JA.internal:error.message||JA[code]):(OTHER[language]||EN)[code]??EN[code];
+ if(res.headersSent){res.destroy();return;}
+ sendJSON(res,STATUS[code],{error:{code,message}});
+}
+export async function readBody(req,limit){
+ if(Number(req.headers['content-length'])>limit)throw new ApiError('too_large');
+ const chunks=[];let total=0;
+ for await(const chunk of req){total+=chunk.length;if(total>limit)throw new ApiError('too_large');chunks.push(chunk);}
+ return Buffer.concat(chunks);
+}
+export async function readJSON(req,limit=64*1024){
+ const bytes=await readBody(req,limit);
+ if(!bytes.length)return {};
+ try{return JSON.parse(bytes.toString('utf8'));}catch{throw new ApiError('bad_request');}
+}
+// Write to a response, waiting when its buffer is full.
+export function writer(res){
+ return chunk=>new Promise((resolve,reject)=>{
+  if(res.destroyed)return reject(Error('The download was cancelled.'));
+  if(res.write(chunk))return resolve();
+  const done=()=>{res.off('close',fail);resolve();},fail=()=>{res.off('drain',done);reject(Error('The download was cancelled.'));};
+  res.once('drain',done);res.once('close',fail);
+ });
+}
+export function attachment(name,ext){
+ const base=(name||'character').replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_').trim().slice(0,120)||'character';
+ const ascii=base.replace(/[^\x20-\x7e]/g,'_');
+ return `attachment; filename="${ascii}${ext}"; filename*=UTF-8''${encodeURIComponent(base+ext)}`;
+}

@@ -48,7 +48,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `npx vite build --outDir work/<name>` | — | The build used by the later steps. Without a build the gate stops |
 | `tools/test/docs.mjs` | — | Every path, link, URL switch, npm run command and clip and triangle count written in the docs (README, AGENTS, `docs/`, skills, pipelines, projects, integrations, LICENSES) is real |
 | `tools/test/layout.mjs` | — | The tree follows the standard: no stray docs at the root, no old folders, no names with version suffixes, no docs duplicated or missing from the index, no broken links, no relative imports of files that do not exist. `--data <thư mục>` also checks the production sources; see [data](../operations/data.md) |
-| `tools/test/deadcode.mjs` | — | Every file in `apps/studio`, `packages`, `projects/studio-demo/content` is loaded from `apps/studio/boot.ts` or `apps/studio/home.ts`, and every export is used |
+| `tools/test/deadcode.mjs` | — | Every file in `apps/studio`, `packages`, `projects/studio-demo/content` is loaded from `apps/studio/boot.ts` or `apps/studio/home.ts`, and every export is used; every file of the avatar engine in `apps/api/avatar` and `pipelines/avatar` is reached from one of its Node entry points |
 | `tools/studio/project-catalog.mjs` | — | The studio-demo catalog matches the files on disk (88 assets). `--check` never rewrites the catalog |
 | `tests/project-server.mjs` | — | No browser needed: local dev routes, the owner-key bridge, stale state, two windows saving the same revision (exactly one 200, one 412), the API refuses an unknown Origin; the `VITE_EDITOR_ONLY=1` build has only HTML and CSS and copies nothing from `public/` |
 | `tests/avatar-workflow.mjs` | — | The **Xưởng nhân vật** (character workshop) workflow in `tests/fixtures/avatar-workflow.json`: 7 steps and **Đã xong** (Finished), 9 request kinds, the request lifecycle, remake and the save rules, each with its kit source. Every source is a release file of [LICENSES/charakuru.md](../../LICENSES/charakuru.md) and every step and kind is in the [plan](../planning/charakuru.md). When the Charakuru kit is on the machine (`CHARAKURU_KIT`, default `D:\METAGRIT\charakuru`), also checks the quoted code, the kit's own tables and limits, and runs its request store, remake and save in a temporary data root; without the kit those checks are skipped |
@@ -59,6 +59,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/vfx-vendor.mjs` | — | 98 reference effects and 66 third-party material samples: byte-identical, licensed, not leaking into the build |
 | `tests/combat-assets.mjs` | — | Effect meshes and flipbook atlases are readable, with the right format and size |
 | `tests/huyet-hoa.mjs` | — | The Huyết Hoa VFX module: 10 presets, unknown ids refused, finite draw data, pool not exceeded |
+| `tests/avatar-engine.mjs` | — | No browser, no network: the avatar engine's API server (`apps/api/avatar/server.mjs`) on a temporary data folder. Create a character and edit step 1; a request from draft through copied, locked and running to done, cancelled (the base comes back, the agent's state goes to `project.prev.json`), dismissed and failed; `complete` of each of the 9 kinds against the sample project (`tests/lib/avatar-sample.mjs`); remake from a step; atomic save with the SHA-256 stamp and conflict check; `.charakit` export and import round trip |
 | `tools/studio/manifest-test.mjs` | — | The manifest tool itself: budgets that must pass, must fail, image headers read correctly |
 | `tools/studio/manifest.mjs --quiet` | — | Bytes, triangles, joints, blendshapes, clips and textures of every model against `tools/studio/budgets.json`; writes `work/studio/asset-manifest.json` |
 | `tests/vfx-job.mjs` | slot | The VFX job endpoint (`tools/vite-studio-vfx.ts`), no browser: refuses unknown tools, characters, moves and flags, `--out` outside `work/vfx-ref/`, a second job; `measure` returns 409 while the lock is held; `audit` and `compare --dry-run` run to the end |
@@ -87,7 +88,9 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-kit.mjs` | slot | The `apps/studio/ui/` component set: the kit page loads only when called, keyboard checks for each component, axe with no severe errors. Writes `<build>/studio-kit.json` |
 | `tests/studio-workshops.mjs` `arena` | slot | Three test stages: lights and shader count do not change when switching stages, draw call counts of the empty stage and **Sân thủy mặc** (ink-wash stage) |
 | `tests/studio-stagekit.mjs` | slot | The shared stage (`apps/studio/stagekit/`): stage tokens match the palette, every item stands on the same ground in **Sáng** and **Tối** (Light and Dark), no shader links when switching items, every VFX room draws the stage through `look` |
-| `tests/studio-stagekit-vrm.mjs` | slot | The 3D view of **Xưởng Charakuru** on the dev server shares the ground with the shared stage; skipped when the machine has no kit |
+| `tests/studio-stagekit-vrm.mjs` | slot | The 3D view of **Xưởng Charakuru** on the dev server shares the ground with the shared stage |
+| `tests/studio-charakuru.mjs` | slot | **Xưởng Charakuru** on the dev server, on the avatar engine in the repo and a temporary data folder |
+| `tests/studio-guard.mjs` | slot | The Vite server endpoint (`tools/vite-local-guard.ts`) refuses unknown Origin, Host, Sec-Fetch-Site and POST without preflight |
 | `tests/studio-workshops.mjs` `character` | slot | **Sổ nhân vật** (Character sheet), rig mode, models from the machine |
 | `tests/studio-character.mjs` | slot | The **Nhân vật** (Character) workspace: each item has a model, and triangles, bones and textures match the file; **Vật liệu** (Materials), LOD; labels do not wrap; opens `dummy.glb` from the machine, then removes it |
 | `tests/studio-workshops.mjs` `inspect` | slot | Per-clip fps, single-frame step, foot locks, quick attach of rig-compatible clips and refusal of clips with missing bones |
@@ -106,8 +109,6 @@ Run them by hand when you touch the related part, in the queue as above.
 |---|---|
 | `tests/stress.mjs` | Frame time when wide-area moves overlap |
 | `tests/vistas.mjs`, `tests/studio-casts.mjs` | Stage images and clips of each item, for checking by eye |
-| `tests/studio-guard.mjs` | The Vite server endpoint (`tools/vite-local-guard.ts`) refuses unknown Origin, Host, Sec-Fetch-Site and POST without preflight |
-| `tests/studio-charakuru.mjs` | **Xưởng Charakuru** on the dev server; needs the kit folder |
 | `tests/studio-skills.mjs` | **Skill của tôi** (My skills); import the media first with `tools/studio/import-skills.mjs` |
 | `tests/studio-vfx-catalog.mjs`, `tests/vfx-materials.mjs` | The VFX catalog and the 66 material samples, one by one |
 | `tests/vfx-vendor-all.mjs` | All 98 reference effects in the reference room, when vendor files change |
