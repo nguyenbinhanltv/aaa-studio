@@ -3,5 +3,7 @@
   "name": "Studio Demo",
   "storage": "local",
   "catalog": "catalog/assets.json",
-  "entry": "/projects/studio-demo/index.html"
+  "entry": "/projects/studio-demo/index.html",
+  "legacy": true,
+  "integration": "studio/index.ts"
 }

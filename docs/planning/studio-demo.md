@@ -20,6 +20,12 @@ Rules in force when adding or moving content:
 - **Tu Tiên** is an optional integration: not preinstalled, no card shown, loaded only when the user chooses to connect it or when the integration test runs in its own test store ([contract](../../integrations/tutien3d/README.md)).
 - **Stable IDs** such as `character-xiao`; do not use paths as keys, and do not tag v2, final or latest.
 
+## Boundary audit after PR #10
+
+At `2a5f175` the TypeScript scan found 61 Studio-to-project references across 20 files, eight packages-to-project references across five files and ten project-to-UI references across five files. The previous scan at `c45007a` found 75, 15 and ten. The new check also follows HTML, including the project's script tag, bringing the starting total to 80. The catalog contains 59 installed sources (45 inside the project and 14 under public), down from 89. Removed cast members must stay removed.
+
+With demo modules blocked in Vite, the old standalone build emitted HTML and CSS with no JS. Home, shell, boot, the resource panel, session and mixer failed as individual entries. Stagekit built alone but inherited the environment at runtime. The new character workshop already passed a project ID to its HTTP client and stored versions per project, but the browser always supplied the demo ID. The same assumption affected notes, editor revisions, QA and backups. These paths, DOM controls, worker startup and lighting need checks beyond the import graph.
+
 ## Still open
 
 - **Create an empty project.** Catalog with 0 assets, 0 notes, 0 presets, 0 jobs, only the neutral stage, no sample content copied. `activeProject()` in `apps/studio/project/storage.ts` currently always returns `studio-demo`; once there are several projects it must return the open project. Along with it: a per-project asset library, thumbnails, dependencies, permissions, history and restore ([roadmap](../roadmap.md)).
