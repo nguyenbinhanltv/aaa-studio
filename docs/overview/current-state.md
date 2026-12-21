@@ -50,6 +50,12 @@ Người dùng làm việc bằng tiếng Việt và gọi Qingxiao là Xiao. Tr
 - Mã còn lệch với tài liệu: `pipelines/audio/pack-foley.py` vẫn ghi kho Foley vào `packages/audio/`, trong khi kho đang dùng ở `projects/studio-demo/content/audio/`; `pipelines/twin-casts/compare.ps1` dùng `-b:a` với AAC (FFmpeg 9.1 treo với tổ hợp này); chú thích đầu file trong `tests/studio.mjs`, `tools/studio/golden.mjs`, `tools/studio/main-inventory.mjs` và `apps/studio/project/storage.ts` còn trỏ vào vòng hoặc tài liệu cũ.
 - Worktree `D:\METAGRIT\aaa-studio-check` và nhánh `codex/studio-layout-wip` của Codex còn trên máy. Nội dung đã vào main; giữ nguyên cho tới khi user bảo dọn.
 
+## In progress (2026-12-21)
+
+- **This PR (#4) is being translated into English** before it is merged: the user wants project docs in English (chat and the Studio's UI stay Vietnamese). The language rule in the decisions table above and in `docs/decisions/organization.md` changes with it.
+- **Xưởng nhân vật:** plan approved (rounds A0–A9), on local branch `charakuru-plan`, file `docs/planning/charakuru.md`; A0 starts after this PR.
+- **Workshop bug fixes:** branch `claude/adoring-volhard-e0013a` fixes three blocking bugs in the current workshop (shelf scroll, the "Thêm" fold, the step strip) and opens its own PR.
+
 ## Cách kiểm
 
 [Kiểm thử Studio](../development/testing.md) liệt kê từng bài và cổng chung. [Kiểm chứng và bàn giao](../operations/verification.md) ghi cách nghiệm thu và bằng chứng mới nhất.
