@@ -1,5 +1,7 @@
 # Technique lookup
 
+For procedural GLSL, start with [Shader Skills for WebGL2](shader-lab.md). Use the module map to find a helper, its visual control and a failure test before changing a material.
+
 - If the silhouette changes with draw order, compare [crossing layers](crossing-layers.md) and [guarded refraction](refraction-guard.md). Disable temporal history first.
 - For animated textures, check [tile isolation](atlas-isolation.md) before [motion interpolation](flipbook-warp.md). Add [six-way smoke lighting](six-way-smoke.md) only for directional response.
 - For angular glyphs, forks, uneven ground or spinning shards, use [seal distances](seal-distance.md), [branch timing](branch-timing.md), [ground breaks](ground-breaks.md) or [rigid fracture](rigid-fragments.md).
