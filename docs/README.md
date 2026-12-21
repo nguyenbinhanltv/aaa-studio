@@ -53,19 +53,19 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 ## Phát triển
 
-- [Phối hợp công việc trên Studio](development/studio-agents.md)
-- [Kiểm thử Studio](development/testing.md)
+- [Phối hợp công việc trên Studio](development/studio-agents.md): worktree, một nhánh cho mỗi việc, cổng trước khi gộp, PR vào main
+- [Kiểm thử Studio](development/testing.md): cổng đầy đủ, hàng đợi bài trình duyệt, bảng mọi bài kiểm
 - [Móc `data-*` và hợp đồng `__studio` của giao diện](development/studio-hooks.md)
 
 ## Quyết định
 
-- [Tổ chức dự án và quy tắc đặt tên](decisions/organization.md)
+- [Tổ chức dự án và quy tắc đặt tên](decisions/organization.md): cây thư mục, ngôn ngữ tài liệu, đặt tên và lịch sử
 
 ## Vận hành
 
-- [Dữ liệu và quyền sở hữu](operations/data.md)
-- [AAA Studio local · Windows](operations/local.md)
-- [Kiểm chứng và bàn giao](operations/verification.md)
+- [Dữ liệu và quyền sở hữu](operations/data.md): Git, AAA_HOME, nguồn sản xuất, dọn file
+- [AAA Studio local · Windows](operations/local.md): API, MCP, worker, kiểm tích hợp Tu Tiên, sao lưu
+- [Kiểm chứng và bàn giao](operations/verification.md): lệnh cần chạy, báo cáo, bằng chứng mới nhất
 
 ## Kế hoạch chuyên đề
 
