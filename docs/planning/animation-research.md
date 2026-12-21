@@ -241,7 +241,7 @@ Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/a
 
 ## Track 2 · transitions, secondary motion, stroke timing, idle and face
 
-**Sources read and pilots T2-1, T2-2 and T2-3 run on 2026-12-21; their findings are in the skill. Pilot T2-4 has not run.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below are re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+**Sources read and all four pilots run on 2026-12-21; their findings are in the skill.** The user limited every experiment to HIYUKI on 2026-12-21, so T2-2 and T2-4 below were re-aimed at her. Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
 
 ### What was read and how far it can be trusted
 
@@ -395,6 +395,21 @@ node pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
 No source gives blink frame counts, a double-blink rate, a breathing period or a way to hide an idle loop seam for a 3D character. Repeated searches returned the same 2D, VRChat and AI-video posts.
 
 **Pilot T2-4.** Sample the lid morphs while the automatic blink runs over an eye-narrowing expression and a wink. **Fail** if the lid sum exceeds 1.0 or the lids reopen while the expression holds them shut. Then check eye-before-head order in the existing turns and the spread of blink intervals. This runs on the display-stand driver, the only place a blink is produced today. Lowest priority of the four.
+
+**Result of T2-4 (21/12/2026), re-aimed at HIYUKI.** The display-stand driver belongs to another character, so it was not run. HIYUKI's blinks, expressions and eye turns are baked into her 20 packed performance and gait clips (60 Hz), and those were measured.
+
+- **Lid closing has to be measured on the mesh.** The planned test added eye-shape weights. It flags 6 clips (sums of 1.07 to 1.28). Measured as the gap between paired upper-lid and lower-lid vertices, with the full blink as "closed", only 3 clips push the lids past each other: An tâm by 7 % for 10 frames, Bí mật and Hẹn gặp lại by 3 % during the wink. The three clips at 1.28 never pass 1.00, because a relaxed eye at full weight closes 7 % of the gap and a surprised eye opens it by 32 %. The smiling blink closes the eye fully by raising the lower lid, which an upper-lid measure reads as 74 %.
+- **Blinks.** 30 blinks, one per 3.2 s of clip. Closing takes 50–683 ms (median 100), the hold 50–300 ms (median 83), reopening 83–683 ms (median 133). Reopening is slower than closing in 16 of 30. Gaps inside a clip run 1.2–4.7 s with none under 1 s, so there is no double blink anywhere. The three loops repeat one fixed schedule every 3.2 to 12.3 s.
+- **Eyes glide more than they dart.** 37 eye movements in 13 clips: median 6°, median 117 ms, median peak 52 deg/s. Four finish within 50 ms, the length TOAnimate gives for a dart. The eye turns up to 25° from rest (Liếc nhìn), and nine clips pass the ±10° that the VRChat posts call unsettled, so that bound does not describe authored acting.
+- **Eyes lead the head in 3 of 8 turns.** In 3 they start after it, in 2 nothing moves within a third of a second, and a blink falls inside 2 turns. PT_CROW's order is a choice this set makes less than half the time.
+
+Limits: one character and baked data, so nothing is said about a runtime blink driver. The iris-through-lid fault (hinzka) needs the eye mesh against the lid and was not measured. The 3–7 % lid overlap is under a millimetre on a 10 mm blink and was not looked at in a render. Eye movement is taken on the left eye bone.
+
+**Decision (21/12/2026).** Into the skill's [facial acting section](../../.agents/skills/aaa-combat-animation/references/continuity.md): measure lid closing on the mesh, time each blink in three parts, list eye movements by size and length, and record the eye and blink order of each head turn. The sources stay questions to ask of a performance. No HIYUKI clip is changed. Recorded for her: An tâm, Bí mật and Hẹn gặp lại are the three clips to look at for lid overlap, and her eye movements are candidates for a shorter, dart-like version if the acting is revised.
+
+```powershell
+node pipelines/hiyuki-iai/face-study.mjs work/x-research/claude/t2-4
+```
 
 ### Order and ownership
 
