@@ -1,0 +1,796 @@
+// Xưởng nhân vật (round A3, docs/planning/charakuru.md sections 3.3 and 4): the workspace `charakuru` on the Studio's
+// own layout. Its regions:
+//   browser    the project's characters (thumbnail, step, request state); Tạo mới, Nhân bản, Đổi tên, Xóa, Nhập .charakit
+//   viewport   the strip of the seven steps and Đã xong at its top (a step already passed opens to review, the steps
+//              ahead are closed, all of them while the agent works), the step's frame at its foot, and the step's content
+//              on the shared stage (apps/studio/avatar/stage.ts, the Studio's one renderer)
+//   inspector  Bước: the step on view, what to do there, Nhờ agent for each request kind made from it, Làm lại từ bước
+//              này on a step already passed; Thông tin VRM: the VRM's information; Ghi chú is the Studio's
+//   dock       Tiến trình: the request in progress, the steps the agent reports, a log; Hiệu năng is the Studio's
+// Every action is an `avatar.*` command (palette row, key, data-cmd); edits on screen (Đặc điểm cần giữ, Thông tin VRM)
+// go into the Studio's history (Ctrl+Z); the list and the request are asked for again every 2 s only while the
+// workspace shows (every()); a running request is a task of ui/tasks.ts (its Dừng stops the agent's work).
+// The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
+// `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`.
+import "./avatar.css";
+import { h, keyed } from "../ui/dom";
+import { badge, progress } from "../ui/bits";
+import { button } from "../ui/button";
+import { commands, type Command } from "../ui/commands";
+import { dialog } from "../ui/dialog";
+import { field, input, textarea } from "../ui/field";
+import { history } from "../ui/history";
+import { icon } from "../ui/icons";
+import { offer } from "../ui/palette";
+import { computed, effect, every, signal, text, type Read } from "../ui/store";
+import { startTask, type Task } from "../ui/tasks";
+import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
+import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, stepOf, STEPS, type KindId, type Place, type StepId } from "./steps";
+import type { avatarStage } from "./stage";
+
+const GROUP = "Xưởng nhân vật";
+const POLL_MS = 2000;
+const LOG_KEEP = 40;
+
+const INFO_CHOICES = {
+  avatar: [
+    ["onlyAuthor", "Chỉ tác giả"],
+    ["onlySeparatelyLicensedPerson", "Người được cấp phép riêng"],
+    ["everyone", "Mọi người"],
+  ],
+  commercial: [
+    ["personalNonProfit", "Cá nhân, phi lợi nhuận"],
+    ["personalProfit", "Cá nhân, có lợi nhuận"],
+    ["corporation", "Tổ chức"],
+  ],
+  modify: [
+    ["prohibited", "Không cho sửa"],
+    ["allowModification", "Cho sửa"],
+    ["allowModificationRedistribution", "Cho sửa và phát hành lại"],
+  ],
+  credit: [
+    ["required", "Cần ghi tên"],
+    ["unnecessary", "Không cần ghi tên"],
+  ],
+} as const;
+const INFO_TEXT = [
+  ["name", "Tên"],
+  ["author", "Tác giả"],
+  ["version", "Phiên bản"],
+  ["contact", "Liên hệ"],
+] as const;
+const INFO_SELECT = [
+  ["avatar", "Ai được dùng avatar"],
+  ["commercial", "Dùng thương mại"],
+  ["modify", "Sửa đổi"],
+  ["credit", "Ghi tên tác giả"],
+] as const;
+
+/** Where a character stands on the strip. */
+const placeOf = (c: Character): Place => (c.finished ? "finished" : c.step);
+/** The request state in a few words, for a row and the dock. */
+const jobWords = (c: Character) => (c.job ? STAGE_WORDS[c.job.stage] : "");
+/** Write the text only when it changed, so an idle workspace writes nothing to the page. */
+const put = (el: HTMLElement, s: string) => {
+  if (el.textContent !== s) el.textContent = s;
+};
+
+export function avatarWorkshop(o: {
+  api: AvatarApi;
+  /** The browser's section (part `charakuru`), the inspector's and the dock's panes. */
+  browser: HTMLElement;
+  panes: { step: HTMLElement; info: HTMLElement; progress: HTMLElement };
+  viewport: HTMLElement;
+  /** The workspace is on screen. */
+  shown: Read<boolean>;
+  stage: ReturnType<typeof avatarStage>;
+  toast(text: string): void;
+  /** The top bar's name and line under it. */
+  title(name: string, sub: string): void;
+}) {
+  const api = o.api;
+  const list = signal<Character[]>([]);
+  const chosenId = signal<string | null>(null);
+  /** The step on view: the character's own, or one already passed opened to review. */
+  const viewing = signal<Place | null>(null);
+  const request = signal<Request | null>(null);
+  const loaded = signal(false);
+  const failure = signal<string | null>(null);
+  const log = signal<{ at: string; text: string }[]>([]);
+  const info = signal<Info | null>(null);
+  const features = signal("");
+
+  const chosen = computed(() => list().find((c) => c.id === chosenId()) ?? null);
+  const place = computed(() => (chosen() ? placeOf(chosen()!) : null));
+  /** The step on view, or the character's own. */
+  const view = computed(() => viewing() ?? place());
+  const running = computed(() => !!request() && RUNNING.includes(request()!.stage));
+  /** The chosen character is locked: the agent works on it. */
+  const locked = computed(() => running() && request()!.characterId === chosenId());
+  const reviewing = computed(() => !!view() && !!place() && view() !== place());
+
+  const note = (line: string) => log.set([{ at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
+  const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
+  async function attempt<T>(what: string, fn: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await fn();
+    } catch (e) {
+      const words = errorWords(e);
+      o.toast(`${what}: ${words}`);
+      note(`${what}: ${words}`);
+      return undefined;
+    }
+  }
+
+  // ---- data -----------------------------------------------------------------------------------------------------
+  let lastStage = "";
+  async function refresh() {
+    try {
+      const [items, now] = await Promise.all([api.listCharacters(), api.currentRequest()]);
+      failure.set(null);
+      list.set(items);
+      // The log follows the request's stage and step.
+      const key = now ? `${now.id}|${now.stage}|${now.index}` : "";
+      if (key !== lastStage) {
+        const before = request.peek();
+        if (now && (!before || before.id !== now.id)) note(`Đã chép lời nhờ: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
+        if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? `Lỗi: ${now.error?.message ?? ""}` : STAGE_WORDS[now.stage]);
+        if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(`Bước ${now.index + 1}/${now.steps.length}: ${now.steps[now.index]}${now.line ? " · " + now.line : ""}`);
+        if (!now && before) {
+          const c = items.find((x) => x.id === before.characterId);
+          note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? `${ENDED_WORDS.done}: sang ${placeName(placeOf(c))}` : ENDED_WORDS.cancelled);
+        }
+        lastStage = key;
+      }
+      request.set(now);
+      if (!items.some((c) => c.id === chosenId.peek())) choose(items[0]?.id ?? null);
+      loaded.set(true);
+    } catch (e) {
+      failure.set(errorWords(e));
+    }
+  }
+  async function loadDetail(id: string) {
+    const [d, e] = await Promise.all([api.getCharacter(id).catch(() => null), api.getEarly(id).catch(() => null)]);
+    if (chosenId.peek() !== id) return;
+    info.set(d?.info ?? null);
+    features.set(e?.features ?? "");
+  }
+  function choose(id: string | null) {
+    if (chosenId.peek() === id) return;
+    chosenId.set(id);
+    viewing.set(null);
+    info.set(null);
+    features.set("");
+    if (id) void loadDetail(id);
+  }
+  every(o.shown, () => void refresh(), POLL_MS);
+  effect(() => {
+    if (o.shown()) void refresh();
+  });
+
+  // ---- the stage and the top bar ----------------------------------------------------------------------------------
+  effect(() => {
+    o.stage.show(o.shown() ? view() : null);
+  });
+  effect(() => {
+    if (!o.shown()) return;
+    const c = chosen();
+    o.title(c?.name ?? "Chưa chọn nhân vật", c ? placeName(view()!) + (reviewing() ? " (xem lại)" : "") : GROUP);
+  });
+
+  // ---- the agent's work as a task (ui/tasks.ts) -------------------------------------------------------------------
+  let task: Task | null = null;
+  let taskFor = "";
+  effect(() => {
+    const r = request();
+    const on = !!r && RUNNING.includes(r.stage);
+    if (on && taskFor !== r!.id) {
+      task?.end();
+      taskFor = r!.id;
+      const t = startTask(`Agent: ${kindOf(r!.kind).title}`, Math.max(1, r!.steps.length));
+      t.signal.addEventListener("abort", () => void stop(r!.id));
+      task = t;
+    }
+    if (on && task) task.step(Math.max(0, r!.index + 1) - task.done.peek());
+    if (!on && task) {
+      task.end();
+      task = null;
+      taskFor = "";
+    }
+  });
+
+  // ---- actions ----------------------------------------------------------------------------------------------------
+  const writable = () => !!chosen() && !locked();
+  const inWs = () => o.shown.peek();
+  const why = () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : !chosen() ? "chưa chọn nhân vật" : locked() ? "agent đang làm nhân vật này" : undefined);
+
+  async function create() {
+    const c = await attempt("Không tạo được nhân vật", () => api.createCharacter());
+    if (!c) return;
+    note(`Đã tạo ${c.name}`);
+    await refresh();
+    choose(c.id);
+    return c.id;
+  }
+  async function duplicate() {
+    const c = chosen();
+    if (!c) return;
+    const copy = await attempt("Không nhân bản được", () => api.duplicateCharacter(c.id));
+    if (!copy) return;
+    note(`Đã nhân bản ${c.name} thành ${copy.name}`);
+    await refresh();
+    choose(copy.id);
+    return copy.id;
+  }
+  async function rename(name?: string) {
+    const c = chosen();
+    if (!c) return;
+    if (typeof name !== "string") name = await ask("Đổi tên nhân vật", "Tên mới", c.name);
+    if (name === undefined || name.trim() === c.name) return;
+    const done = await attempt("Không đổi được tên", () => api.renameCharacter(c.id, name!));
+    if (!done) return;
+    note(`Đã đổi tên ${c.name} thành ${done.name}`);
+    await refresh();
+    void loadDetail(c.id);
+    return done.name;
+  }
+  async function remove(sure = false) {
+    const c = chosen();
+    if (!c) return;
+    if (!sure && !(await confirmDialog(`Xóa ${c.name}?`, "Nhân vật được chuyển vào thùng rác của dự án.", "Xóa"))) return;
+    const done = await attempt("Không xóa được", () => api.deleteCharacter(c.id));
+    if (!done) return;
+    note(`Đã xóa ${c.name}`);
+    await refresh();
+    return true;
+  }
+  const picker = h("input", { type: "file", accept: ".charakit", hidden: true, tabIndex: -1, "aria-hidden": "true" });
+  picker.addEventListener("change", () => {
+    const f = picker.files?.[0];
+    picker.value = "";
+    if (f) void importKit(f);
+  });
+  async function importKit(file?: Blob) {
+    if (!file) {
+      picker.click();
+      return;
+    }
+    const c = await attempt("Không nhập được", () => api.importKit(file));
+    if (!c) return;
+    note(`Đã nhập ${c.name}`);
+    await refresh();
+    choose(c.id);
+    return c.id;
+  }
+  /** View a step: the character's own or one already passed; none while the agent works. */
+  function goStep(p: unknown) {
+    const now = place.peek();
+    if (!now || locked.peek() || typeof p !== "string" || !PLACES.includes(p as Place)) return false;
+    if (placeIndex(p as Place) > placeIndex(now)) return false;
+    viewing.set(p === now ? null : (p as Place));
+    return true;
+  }
+  const stepBy = (by: 1 | -1) => {
+    const v = view.peek(),
+      now = place.peek();
+    if (!v || !now) return false;
+    const to = PLACES[placeIndex(v) + by];
+    return !!to && goStep(to);
+  };
+
+  // A request: its draft first (the text with its id, nothing kept), then the user copies it and it becomes the
+  // request (stage copied); the agent's begin locks the character. The full dialog (edit, attach, settings) is A7.
+  async function askAgent(args?: unknown) {
+    const c = chosen();
+    if (!c || running.peek()) return;
+    const a = (typeof args === "string" ? { kind: args } : (args ?? {})) as { kind?: KindId; input?: Record<string, unknown> };
+    const p = placeOf(c);
+    const kind = a.kind ?? stepOf(p).kinds[0];
+    if (!kind || kindOf(kind).from !== p || view.peek() !== p) return;
+    const input = a.input ?? inputFor(kind);
+    const draft = await attempt("Không soạn được lời nhờ", () => api.previewRequest(c.id, kind, input));
+    if (!draft) return;
+    const body = textarea({ value: draft.text, rows: 10, readOnly: true, class: "av-request-text" });
+    const f = field({ label: "Lời nhờ gửi agent", control: body, hint: "Chép rồi dán vào Claude Code hoặc Codex. Agent báo tiến độ về Xưởng." });
+    const copy = async () => {
+      d.close();
+      try {
+        await navigator.clipboard.writeText(draft.text);
+      } catch {
+        // The clipboard may be refused (a headless page): the text is still in the box and in the request.
+      }
+      const made = await attempt("Không gửi được lời nhờ", () => api.requestJob(c.id, kind, { id: draft.request.id, text: draft.text, input }));
+      if (made) o.toast("Đã chép lời nhờ. Dán vào agent để bắt đầu.");
+      await refresh();
+    };
+    const d = dialog({
+      title: `Nhờ agent: ${kindOf(kind).title}`,
+      description: kindOf(kind).makes,
+      className: "av-request",
+      body: f.root,
+      footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, "Chép lời nhờ")],
+    });
+    d.open();
+    return draft.request.id;
+  }
+  /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
+  const askInput: Partial<Record<KindId, () => Record<string, unknown>>> = {};
+  const inputFor = (kind: KindId) => askInput[kind]?.() ?? {};
+
+  async function stop(id?: string) {
+    const r = request.peek();
+    if (!r || (id && r.id !== id)) return false;
+    const failed = r.stage === "failed";
+    const done = await attempt(failed ? "Không đóng được lỗi" : "Không dừng được", () => (failed ? api.dismissFailure(r.id) : api.cancelJob(r.id)));
+    if (done === undefined) return false;
+    o.toast(failed ? "Đã đóng lỗi của agent." : RUNNING.includes(r.stage) ? "Đã dừng. Nhân vật trở về như trước khi agent bắt đầu." : "Đã rút lời nhờ.");
+    await refresh();
+    return true;
+  }
+  async function remake(args?: unknown) {
+    const c = chosen(),
+      from = view.peek();
+    const a = (args ?? {}) as { from?: StepId; copy?: boolean };
+    const to = (a.from ?? from) as Place | null;
+    if (!c || !to || to === "finished" || placeIndex(to) >= placeIndex(placeOf(c))) return;
+    let copy = a.copy;
+    if (copy === undefined) {
+      copy = await choice(`Làm lại từ ${placeName(to)}?`, "Các việc sau bước này được hoàn tác, mới nhất trước. Bản trước được giữ để khôi phục.", [
+        ["Làm lại", false],
+        ["Làm lại trên bản sao", true],
+      ]);
+      if (copy === undefined) return;
+    }
+    const done = await attempt("Không làm lại được", () => api.remake(c.id, to as StepId, copy!));
+    if (!done) return;
+    note(`Làm lại từ ${placeName(to)}${copy ? " trên bản sao " + done.name : ""}`);
+    await refresh();
+    choose(done.id);
+    viewing.set(null);
+    return done.id;
+  }
+  async function review() {
+    const c = chosen();
+    if (!c) return;
+    if (await attempt("Chưa sang được Chạy thử", () => api.advanceToReview(c.id))) {
+      note(`${c.name}: sang ${placeName("review")}`);
+      await refresh();
+      return true;
+    }
+  }
+  async function finish() {
+    const c = chosen();
+    if (!c) return;
+    if (await attempt("Chưa hoàn tất được", () => api.finishCharacter(c.id))) {
+      note(`${c.name}: đã xong`);
+      await refresh();
+      return true;
+    }
+  }
+  function exportFile(kind: "vrm" | "charakit") {
+    const c = chosen();
+    if (!c) return;
+    if (api.kind === "mock") return void o.toast("Bản giả lập không xuất tệp: cần server của dự án.");
+    const a = h("a", { href: kind === "vrm" ? api.exportVrmUrl(c.id) : api.exportKitUrl(c.id), download: "" });
+    a.click();
+  }
+
+  // ---- on-screen edits, undone with Ctrl+Z -----------------------------------------------------------------------
+  async function saveFeatures(next: string, record = true) {
+    const c = chosen();
+    if (!c || locked.peek()) return;
+    const before = features.peek();
+    if (next === before) return;
+    features.set(next);
+    const id = c.id;
+    const ok = await attempt("Không lưu được đặc điểm", () => api.patchEarly(id, { features: next }));
+    if (!ok) return void features.set(before);
+    if (record)
+      history.push({
+        label: "Đặc điểm cần giữ",
+        undo: () => chosenId.peek() === id && void saveFeatures(before, false),
+        redo: () => chosenId.peek() === id && void saveFeatures(next, false),
+      });
+  }
+  async function saveInfo(key: keyof Info, value: string, record = true) {
+    const c = chosen(),
+      now = info.peek();
+    if (!c || !now || locked.peek() || now[key] === value) return;
+    const before = now[key];
+    const id = c.id;
+    info.set({ ...now, [key]: value } as Info);
+    const done = await attempt("Không lưu được thông tin VRM", () => api.patchInfo(id, { [key]: value }));
+    if (!done) return void info.set(now);
+    info.set(done.info);
+    if (key === "name") void refresh();
+    if (record)
+      history.push({
+        label: "Thông tin VRM: " + INFO_TEXT.concat(INFO_SELECT as never).find(([k]) => k === key)![1],
+        undo: () => chosenId.peek() === id && void saveInfo(key, before, false),
+        redo: () => chosenId.peek() === id && void saveInfo(key, value, false),
+      });
+  }
+
+  // ---- dialogs ----------------------------------------------------------------------------------------------------
+  function ask(title: string, label: string, value: string) {
+    return new Promise<string | undefined>((done) => {
+      let out: string | undefined;
+      const box = input({ value, maxLength: 200, spellcheck: "false" });
+      const f = field({ label, control: box });
+      const ok = () => {
+        out = box.value;
+        d.close();
+      };
+      box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
+      const d = dialog({ title, body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")], onClose: () => done(out) });
+      d.open();
+      box.select();
+    });
+  }
+  function confirmDialog(title: string, description: string, yes: string) {
+    return choice(title, description, [[yes, true]]).then((v) => v === true);
+  }
+  function choice<T>(title: string, description: string, options: [string, T][]) {
+    return new Promise<T | undefined>((done) => {
+      let out: T | undefined;
+      const d = dialog({
+        title,
+        description,
+        kind: "alert",
+        footer: [
+          button({ variant: "outline", onClick: () => d.close(), attrs: { data: { cancel: "" } } }, "Hủy"),
+          ...options.map(([words, v], i) =>
+            button({ variant: i === options.length - 1 && options.length === 1 && v === true && /Xóa/.test(words) ? "destructive" : "default", onClick: () => ((out = v), d.close()) }, words),
+          ),
+        ],
+        onClose: () => done(out),
+      });
+      d.open();
+    });
+  }
+
+  // ---- commands ---------------------------------------------------------------------------------------------------
+  const live = (extra: () => boolean = () => true) => () => inWs() && extra();
+  const list_: Command[] = [
+    { id: "avatar.pick", title: "Chọn nhân vật", group: GROUP, enabled: live(), why, run: (id) => (typeof id === "string" && list.peek().some((c) => c.id === id) ? (choose(id), true) : false) },
+    { id: "avatar.create", title: "Tạo nhân vật mới", group: GROUP, keys: ["Shift+N"], enabled: live(), why, run: () => create() },
+    { id: "avatar.duplicate", title: "Nhân bản nhân vật", group: GROUP, keys: ["Shift+D"], enabled: live(() => !!chosen()), why, run: () => duplicate() },
+    { id: "avatar.rename", title: "Đổi tên nhân vật", group: GROUP, keys: ["F2"], enabled: live(writable), why, run: (name) => rename(typeof name === "string" ? name : undefined) },
+    { id: "avatar.delete", title: "Xóa nhân vật", group: GROUP, keys: ["Shift+Delete"], enabled: live(writable), why, run: (sure) => remove(sure === true) },
+    { id: "avatar.import", title: "Nhập tệp .charakit", group: GROUP, keys: ["Shift+I"], enabled: live(), why, run: (file) => importKit(file instanceof Blob ? file : undefined) },
+    { id: "avatar.step", title: "Xem bước", group: GROUP, enabled: live(() => !!chosen() && !locked()), why, run: (p) => goStep(p) },
+    { id: "avatar.stepPrev", title: "Xem bước trước", group: GROUP, keys: ["Shift+ArrowLeft"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(-1) },
+    { id: "avatar.stepNext", title: "Xem bước sau (tới bước hiện tại)", group: GROUP, keys: ["Shift+ArrowRight"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(1) },
+    {
+      id: "avatar.ask",
+      title: "Nhờ agent làm bước này",
+      group: GROUP,
+      keys: ["Shift+A"],
+      enabled: live(() => !!chosen() && !running() && !reviewing() && stepOf(place()!).kinds.length > 0),
+      why: () => why() ?? (running() ? "agent đang làm một việc khác" : reviewing() ? "đang xem lại bước đã qua" : chosen() && !stepOf(place()!).kinds.length ? "bước này không nhờ agent" : undefined),
+      run: (args) => askAgent(args),
+    },
+    {
+      id: "avatar.stop",
+      title: "Dừng việc của agent hoặc đóng lỗi",
+      group: GROUP,
+      keys: ["Shift+X"],
+      enabled: live(() => !!request()),
+      why: () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : "không có việc nào đang nhờ agent"),
+      run: () => stop(),
+    },
+    {
+      id: "avatar.remake",
+      title: "Làm lại từ bước đang xem",
+      group: GROUP,
+      keys: ["Shift+R"],
+      enabled: live(() => writable() && reviewing() && view() !== "finished"),
+      why: () => why() ?? "mở một bước đã qua để làm lại từ đó",
+      run: (args) => remake(args),
+    },
+    {
+      id: "avatar.review",
+      title: "Sang bước Chạy thử",
+      group: GROUP,
+      keys: ["Shift+C"],
+      enabled: live(() => writable() && place() === "expressions" && !reviewing()),
+      why: () => why() ?? "chỉ từ bước Biểu cảm",
+      run: () => review(),
+    },
+    { id: "avatar.finish", title: "Hoàn tất nhân vật", group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? "chỉ ở bước Chạy thử", run: () => finish() },
+    { id: "avatar.exportVrm", title: "Xuất VRM", group: GROUP, keys: ["Shift+E"], enabled: live(() => place() === "finished"), why: () => why() ?? "chỉ khi nhân vật đã xong", run: () => exportFile("vrm") },
+    { id: "avatar.exportKit", title: "Xuất tệp .charakit", group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
+  ];
+  commands.add(...list_);
+  offer("avatar.pick", () => list.peek().map((c) => ({ label: `${c.name} · ${placeName(placeOf(c))}`, args: c.id })));
+  offer("avatar.step", () => {
+    const now = place.peek();
+    return now ? PLACES.filter((p) => placeIndex(p) <= placeIndex(now)).map((p) => ({ label: placeName(p), args: p })) : [];
+  });
+  offer("avatar.ask", () => {
+    const now = place.peek();
+    return now ? stepOf(now).kinds.map((k) => ({ label: kindOf(k).title, args: k })) : [];
+  });
+
+  // ---- browser ----------------------------------------------------------------------------------------------------
+  const count = h("span", { class: "av-count", "aria-live": "polite" });
+  text(count, () => (loaded() ? `${list().length} nhân vật` : "Đang tải…"));
+  const tools = h(
+    "div",
+    { class: "av-tools", role: "toolbar", "aria-label": "Thao tác nhân vật" },
+    button({ variant: "outline", size: "sm", cmd: "avatar.create", attrs: { title: "Tạo nhân vật mới (Shift+N)" } }, "Tạo mới"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.duplicate", attrs: { title: "Nhân bản nhân vật đang chọn (Shift+D)" } }, "Nhân bản"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.rename", attrs: { title: "Đổi tên nhân vật đang chọn (F2)" } }, "Đổi tên"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.delete", attrs: { title: "Xóa nhân vật đang chọn (Shift+Delete)" } }, "Xóa"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.import", attrs: { title: "Nhập tệp .charakit (Shift+I)" } }, "Nhập .charakit"),
+  );
+  const toolButtons = [...tools.querySelectorAll<HTMLButtonElement>("button")];
+  const rows = h("div", { class: "av-list", role: "group", "aria-label": "Nhân vật của dự án" });
+  const empty = h("p", { class: "av-empty", hidden: true }, "Chưa có nhân vật. Tạo mới hoặc nhập tệp .charakit.");
+  const broken = h("p", { class: "av-empty", role: "alert", hidden: true });
+  o.browser.replaceChildren(h("div", { class: "av-head" }, h("strong", null, "Nhân vật"), count), tools, broken, empty, rows, picker);
+
+  const row = (c: Character) => {
+    const thumb = h("span", { class: "av-thumb", "aria-hidden": "true" });
+    const name = h("span", { class: "av-name" });
+    const step = h("span", { class: "av-step" });
+    const state = h("span", { class: "av-state" });
+    const b = button({ variant: "bare", cmd: "avatar.pick", args: c.id, attrs: { class: "av-row", data: { avatar: c.id } } }, thumb, h("span", { class: "av-text" }, name, step), state);
+    (b as HTMLButtonElement & { _parts?: unknown })._parts = { thumb, name, step, state };
+    fill(b, c);
+    return b;
+  };
+  function fill(b: HTMLButtonElement, c: Character) {
+    const p = (b as HTMLButtonElement & { _parts: { thumb: HTMLElement; name: HTMLElement; step: HTMLElement; state: HTMLElement } })._parts;
+    if (p.name.textContent !== c.name) p.name.textContent = c.name;
+    const s = placeName(placeOf(c));
+    if (p.step.textContent !== s) p.step.textContent = s;
+    const j = jobWords(c);
+    if (p.state.textContent !== j) {
+      p.state.replaceChildren(...(j ? [badge(j, c.job?.stage === "failed" ? "destructive" : "secondary")] : []));
+    }
+    b.dataset.step = placeOf(c);
+    if (c.job) b.dataset.job = c.job.stage;
+    else delete b.dataset.job;
+    const url = c.thumb.url;
+    if ((p.thumb.dataset.url ?? "") !== (url ?? "")) {
+      p.thumb.dataset.url = url ?? "";
+      p.thumb.replaceChildren(url ? h("img", { src: url, alt: "", loading: "lazy" }) : icon("user"));
+    }
+  }
+  effect(() => {
+    const items = list();
+    keyed(rows, items, (c) => c.id, row, fill);
+    empty.hidden = !loaded() || items.length > 0;
+  });
+  effect(() => {
+    const id = chosenId();
+    for (const b of rows.querySelectorAll<HTMLElement>(".av-row")) {
+      const on = String(b.dataset.avatar === id);
+      if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
+    }
+  });
+  effect(() => {
+    const f = failure();
+    broken.hidden = !f;
+    put(broken, f ? `Không tải được danh sách: ${f}` : "");
+  });
+  effect(() => {
+    // Buttons say whether they can run now (their command's enabled), with the reason as their title.
+    void chosen(), locked(), o.shown();
+    for (const b of toolButtons) {
+      const c = commands.list().find((x) => x.id === b.dataset.cmd);
+      b.disabled = !c?.enabled;
+    }
+  });
+
+  // ---- viewport: the strip and the frame -------------------------------------------------------------------------
+  const strip = h("ol", { class: "av-strip" });
+  const stepButtons = new Map<Place, HTMLButtonElement>();
+  for (const s of STEPS) {
+    const b = button({ variant: "bare", cmd: "avatar.step", args: s.id, attrs: { class: "av-stepbtn", data: { step: s.id } } }, h("span", { class: "av-n", "aria-hidden": "true" }, s.n ? String(s.n) : "✓"), h("span", { class: "av-label" }, s.label));
+    stepButtons.set(s.id, b);
+    strip.append(h("li", null, b));
+  }
+  const lockNote = h("span", { class: "av-lock", hidden: true }, "Agent đang làm: các bước tạm khóa");
+  const nav = h("nav", { class: "av-steps", "aria-label": "Các bước của nhân vật", hidden: true, data: { ui: "avatar-steps" } }, strip, lockNote);
+  const frameTitle = h("strong", { class: "av-frame-title" });
+  const frameText = h("p", { class: "av-frame-text" });
+  const frameNote = h("p", { class: "av-frame-note" });
+  const frame = h("section", { class: "av-frame", "aria-label": "Khung của bước", hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameText, frameNote);
+  o.viewport.append(nav, frame);
+  effect(() => {
+    const on = o.shown();
+    nav.hidden = !on || !chosen();
+    frame.hidden = !on;
+  });
+  effect(() => {
+    const now = place(),
+      v = view(),
+      lock = locked();
+    lockNote.hidden = !lock;
+    for (const [p, b] of stepButtons) {
+      const at = now ? placeIndex(p) : -1;
+      const passed = !!now && at < placeIndex(now),
+        current = p === now,
+        ahead = !now || at > placeIndex(now);
+      b.dataset.state = current ? "current" : passed ? "done" : "ahead";
+      b.disabled = lock || ahead;
+      const title = ahead ? "Bước chưa tới" : lock ? "Agent đang làm: chờ xong hoặc dừng việc" : current ? "Bước hiện tại" : "Bước đã qua: bấm để xem lại";
+      if (b.title !== title) b.title = title;
+      if (current) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+      const on = String(p === v);
+      if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
+    }
+  });
+  effect(() => {
+    const v = view();
+    if (!chosen() || !v) {
+      put(frameTitle, loaded() ? "Chưa chọn nhân vật" : "Đang tải nhân vật…");
+      put(frameText, "Chọn một nhân vật ở Danh mục, tạo mới hoặc nhập tệp .charakit.");
+      put(frameNote, "");
+      return;
+    }
+    const s = stepOf(v);
+    put(frameTitle, placeName(v));
+    put(frameText, s.does);
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+  });
+
+  // ---- inspector: Bước --------------------------------------------------------------------------------------------
+  const stepHead = h("h3", { class: "av-pane-title" });
+  const stepState = h("p", { class: "av-muted" });
+  const stepDoes = h("p");
+  const stepDone = h("p", { class: "av-muted" });
+  const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
+  const featuresField = field({ label: "Đặc điểm cần giữ", control: featuresBox, hint: "Tối đa 2.000 ký tự. Lưu khi rời ô; Ctrl+Z để hoàn tác." });
+  featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
+  effect(() => {
+    const v = features();
+    if (document.activeElement !== featuresBox && featuresBox.value !== v) featuresBox.value = v;
+  });
+  // Inputs some kinds take, filled here until A4-A7 bring their own controls.
+  const partSelect = h("select", { class: "ui-select-el av-part" }, h("option", { value: "head" }, "Đầu"), h("option", { value: "body" }, "Thân"));
+  const partField = field({ label: "Phần dựng lại", control: partSelect });
+  askInput.regenerate = () => ({ part: partSelect.value });
+  const redoBox = textarea({ rows: 3, maxLength: 4000 });
+  const redoField = field({ label: "Cần sửa gì ở biểu cảm", control: redoBox });
+  askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
+  const freeBox = textarea({ rows: 3, maxLength: 4000 });
+  const freeField = field({ label: "Việc cần làm", control: freeBox });
+  askInput.free = () => ({ skill: "other", text: freeBox.value.trim(), attach: false });
+  const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Nhờ agent" });
+  const flowButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Chuyển bước" });
+  const remakeButton = button({ variant: "outline", cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
+  const stopButton = button({ variant: "outline", cmd: "avatar.stop", attrs: { title: "Dừng việc của agent (Shift+X)" } }, "Dừng việc của agent");
+  const stepTools = h("div", { class: "av-tools-slot", data: { slot: "step-tools" } });
+  o.panes.step.replaceChildren(
+    h("div", { class: "av-pane" }, stepHead, stepState, stepDoes, stepDone, stepTools, featuresField.root, partField.root, redoField.root, freeField.root, agentButtons, flowButtons, remakeButton, stopButton),
+  );
+  effect(() => {
+    const v = view(),
+      now = place(),
+      c = chosen(),
+      lock = locked(),
+      busy = running();
+    if (!c || !v || !now) {
+      put(stepHead, "Chưa chọn nhân vật");
+      put(stepState, "");
+      put(stepDoes, "Chọn một nhân vật ở Danh mục để xem bước của nó.");
+      put(stepDone, "");
+    } else {
+      const s = stepOf(v);
+      put(stepHead, placeName(v));
+      put(stepState, lock ? "Agent đang làm nhân vật này: mọi thao tác ghi đều tạm khóa." : v === now ? "Bước hiện tại." : "Bước đã qua, đang xem lại.");
+      put(stepDoes, s.does);
+      put(stepDone, s.n ? "Đi tiếp khi: " + s.done : "");
+    }
+    const here = !!c && v === now;
+    featuresField.root.hidden = !c || v !== "source";
+    featuresBox.disabled = lock || !here;
+    partField.root.hidden = !here || now !== "candidates";
+    redoField.root.hidden = !here || now !== "expressions";
+    freeField.root.hidden = !here || now !== "finished";
+    keyed(agentButtons, here ? stepOf(now!).kinds : [], (k) => k, (k) => button({ cmd: "avatar.ask", args: k, attrs: { data: { kind: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = busy;
+    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
+    keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: "outline", cmd, attrs: { title: `${words} (${key})` } }, words));
+    for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = lock;
+    remakeButton.hidden = !c || v === now || v === "finished";
+    remakeButton.disabled = lock;
+    stopButton.hidden = !(request() && request()!.characterId === c?.id);
+    agentButtons.hidden = !agentButtons.childElementCount;
+    flowButtons.hidden = !flowButtons.childElementCount;
+  });
+
+  // ---- inspector: Thông tin VRM -----------------------------------------------------------------------------------
+  const infoNote = h("p", { class: "av-muted" });
+  const infoBoxes = new Map<keyof Info, HTMLInputElement | HTMLSelectElement>();
+  const infoFields: HTMLElement[] = [];
+  for (const [key, words] of INFO_TEXT) {
+    const box = input({ maxLength: key === "name" ? 200 : 2000, spellcheck: "false", data: { info: key } });
+    box.addEventListener("change", () => void saveInfo(key, box.value));
+    infoBoxes.set(key, box);
+    infoFields.push(field({ label: words, control: box }).root);
+  }
+  for (const [key, words] of INFO_SELECT) {
+    const sel = h("select", { class: "ui-select-el", data: { info: key } }, INFO_CHOICES[key].map(([v, w]) => h("option", { value: v }, w)));
+    sel.addEventListener("change", () => void saveInfo(key, sel.value));
+    infoBoxes.set(key, sel);
+    infoFields.push(field({ label: words, control: sel }).root);
+  }
+  o.panes.info.replaceChildren(h("div", { class: "av-pane" }, h("h3", { class: "av-pane-title" }, "Thông tin VRM"), infoNote, ...infoFields));
+  effect(() => {
+    const i = info(),
+      lock = locked();
+    put(infoNote, !chosen() ? "Chọn một nhân vật để điền thông tin VRM." : !i ? "Đang tải thông tin…" : lock ? "Agent đang làm nhân vật này: tạm khóa." : "Ghi vào VRM khi xuất. Lưu khi rời ô; Ctrl+Z để hoàn tác.");
+    for (const [k, box] of infoBoxes) {
+      const v = i ? String(i[k]) : "";
+      if (document.activeElement !== box && box.value !== v) box.value = v;
+      box.disabled = !i || lock;
+    }
+  });
+
+  // ---- dock: Tiến trình --------------------------------------------------------------------------------------------
+  const reqTitle = h("strong");
+  const reqStage = h("span", { class: "av-muted" });
+  const reqBar = progress("Tiến độ của agent", 100);
+  const reqSteps = h("ol", { class: "av-worklist" });
+  const reqLine = h("p", { class: "av-muted av-line" });
+  const reqError = h("p", { class: "av-error", role: "alert", hidden: true });
+  const reqStop = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { title: "Dừng việc của agent hoặc đóng lỗi (Shift+X)" } }, "Dừng hoặc đóng");
+  const none = h("p", { class: "av-muted" }, "Không có việc nào đang nhờ agent.");
+  const current = h("div", { class: "av-current", hidden: true }, h("div", { class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqError, reqStop);
+  const logList = h("ol", { class: "av-log", "aria-label": "Nhật ký" });
+  o.panes.progress.replaceChildren(
+    h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": "Việc đang nhờ agent" }, h("h3", { class: "av-pane-title" }, "Việc đang nhờ"), none, current), h("section", { class: "av-col", "aria-label": "Nhật ký" }, h("h3", { class: "av-pane-title" }, "Nhật ký"), logList)),
+  );
+  effect(() => {
+    const r = request();
+    none.hidden = !!r;
+    current.hidden = !r;
+    if (!r) return;
+    const t = `${kindOf(r.kind).title} · ${nameOf(r.characterId)}`;
+    if (reqTitle.textContent !== t) reqTitle.textContent = t;
+    if (reqStage.textContent !== STAGE_WORDS[r.stage]) reqStage.textContent = STAGE_WORDS[r.stage];
+    reqBar.set(Math.round(r.progress * 100));
+    keyed(reqSteps, r.steps.map((s, i) => ({ s, i })), (x) => String(x.i), (x) => h("li", { data: { i: x.i } }, h("span", { class: "av-mark", "aria-hidden": "true" }), h("span", null, x.s)), (li, x) => {
+      const state = x.i < r.index ? "done" : x.i === r.index ? "now" : "todo";
+      if (li.dataset.state !== state) {
+        li.dataset.state = state;
+        li.querySelector(".av-mark")!.textContent = state === "done" ? "✓" : state === "now" ? "▸" : "·";
+        li.setAttribute("aria-label", `${x.s}: ${state === "done" ? "xong" : state === "now" ? "đang làm" : "chưa làm"}`);
+      }
+    });
+    if (reqLine.textContent !== r.line) reqLine.textContent = r.line;
+    reqError.hidden = r.stage !== "failed";
+    put(reqError, r.stage === "failed" ? `Agent báo lỗi: ${r.error?.message ?? ""}` : "");
+  });
+  effect(() => keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text)));
+
+  // ---- __studio.avatar ---------------------------------------------------------------------------------------------
+  return {
+    get shown() {
+      return o.shown.peek();
+    },
+    api,
+    refresh,
+    /** What the workspace shows, plain values (for tests and agents). */
+    state: () => ({
+      api: api.kind,
+      loaded: loaded.peek(),
+      characters: list.peek().map((c) => ({ id: c.id, name: c.name, place: placeOf(c), job: c.job?.stage ?? null })),
+      chosen: chosenId.peek(),
+      place: place.peek(),
+      viewing: view.peek(),
+      locked: locked.peek(),
+      request: request.peek() && { id: request.peek()!.id, kind: request.peek()!.kind, stage: request.peek()!.stage, characterId: request.peek()!.characterId, index: request.peek()!.index },
+      log: log.peek().map((l) => l.text),
+    }),
+    /** The step on the shared stage: what it shows and what it holds on the GPU. */
+    stage: () => o.stage.info(),
+    /** Where the steps' tools go (A4-A6). */
+    slots: { frame, stepTools },
+  };
+}

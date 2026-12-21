@@ -1,0 +1,259 @@
+/* Xưởng nhân vật (round A3, apps/studio/avatar/workspace.ts). Tokens from apps/studio/styles/tokens.css only. */
+
+/* ---- browser ---- */
+#studio .av-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--st-space-3);
+}
+#studio .av-count,
+#studio .av-step,
+#studio .av-muted,
+#studio .av-empty,
+#studio .av-log,
+#studio .av-frame-note {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+}
+#studio .av-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2);
+}
+/* Under the toolbar's class, to outweigh the panels' "#studio .sh-panel button" (full width). */
+#studio .sh-panel .av-tools button {
+  width: auto;
+  min-height: var(--st-control-sm);
+}
+#studio .av-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+  min-height: 0;
+  overflow: auto;
+}
+#studio .sh-panel button.av-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--st-space-3);
+  min-height: 48px;
+  padding: var(--st-space-2) var(--st-space-3);
+  border-radius: var(--st-radius-md);
+  text-align: start;
+}
+#studio .sh-panel button.av-row:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+#studio .sh-panel button.av-row[aria-pressed="true"] {
+  background: var(--secondary);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+#studio .av-thumb {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-2);
+  color: var(--muted-foreground);
+}
+#studio .av-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#studio .av-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#studio .av-name {
+  overflow: hidden;
+  font-size: var(--st-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- viewport: the strip of steps and the step's frame (the cell lets the mouse through; these take it) ---- */
+#studio .av-steps {
+  position: absolute;
+  top: var(--st-space-4);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-3);
+  max-width: calc(100% - 2 * var(--st-space-4));
+  padding: var(--st-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-surface-1);
+  pointer-events: auto;
+}
+#studio .av-strip {
+  display: flex;
+  gap: var(--st-space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+#studio button.av-stepbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  min-height: var(--st-control-md);
+  padding: 0 var(--st-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-md);
+  background: none;
+  color: var(--foreground);
+  font-size: var(--st-text-sm);
+  white-space: nowrap;
+}
+#studio button.av-stepbtn:hover:not(:disabled) {
+  background: var(--accent);
+}
+#studio button.av-stepbtn:disabled {
+  color: var(--st-text-disabled);
+}
+#studio button.av-stepbtn[aria-pressed="true"] {
+  border-color: var(--st-border-strong);
+  background: var(--secondary);
+}
+#studio .av-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid var(--st-border-strong);
+  border-radius: 999px;
+  font-size: var(--st-text-xs);
+}
+#studio button.av-stepbtn[data-state="done"] .av-n,
+#studio button.av-stepbtn[aria-current="step"] .av-n {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+#studio .av-lock {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  white-space: nowrap;
+}
+#studio .av-frame {
+  position: absolute;
+  left: var(--st-space-4);
+  bottom: var(--st-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+  max-width: min(420px, calc(100% - 2 * var(--st-space-4)));
+  padding: var(--st-space-3) var(--st-space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-lg);
+  background: var(--st-surface-1);
+}
+#studio .av-frame p {
+  margin: 0;
+  font-size: var(--st-text-sm);
+}
+#studio .av-frame p.av-frame-note {
+  font-size: var(--st-text-xs);
+}
+
+/* ---- inspector ---- */
+#studio .av-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-4);
+}
+#studio .av-pane p {
+  margin: 0;
+}
+#studio .av-pane-title {
+  margin: 0;
+  font-size: var(--st-text-md);
+  font-weight: 600;
+}
+#studio .av-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-2);
+}
+#studio .av-actions .ui-btn {
+  justify-content: flex-start;
+  height: auto;
+  min-height: var(--st-control-lg);
+  white-space: normal;
+  text-align: start;
+}
+
+/* ---- dock: Tiến trình ---- */
+#studio .av-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--st-space-6);
+  min-height: 0;
+}
+#studio .av-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+  min-width: 0;
+}
+#studio .av-current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+}
+#studio .av-current[hidden] {
+  display: none;
+}
+#studio .av-current-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--st-space-3);
+}
+#studio .av-worklist,
+#studio .av-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#studio .av-worklist li {
+  display: flex;
+  gap: var(--st-space-3);
+  font-size: var(--st-text-sm);
+}
+#studio .av-worklist li[data-state="todo"] {
+  color: var(--muted-foreground);
+}
+#studio .av-worklist li[data-state="now"] {
+  font-weight: 600;
+}
+#studio .av-mark {
+  width: 1em;
+  text-align: center;
+}
+#studio .av-log time {
+  font-family: var(--st-mono);
+}
+#studio .av-error {
+  margin: 0;
+  color: var(--destructive);
+  font-size: var(--st-text-sm);
+}
+#studio .av-line {
+  margin: 0;
+}
