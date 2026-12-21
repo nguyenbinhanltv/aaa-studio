@@ -320,6 +320,8 @@ export function mount(host: StudioHost) {
     const avatarRate = host.rate();
     avatar.tick(!replay.fixed && avatarRate > 0 ? raw / avatarRate : raw, avatarRate);
     for (const stand of vrmStands) stand.tick(raw, host.rate());
+    // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
+    workshopSpot.tick();
     insp?.tick();
     tl?.frame();
     lanes?.frame();

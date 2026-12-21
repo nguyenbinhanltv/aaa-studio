@@ -101,6 +101,16 @@ function free(o: T.Object3D) {
   o.removeFromParent();
 }
 
+/** A step's own content in place of its placeholder (round A6: apps/studio/avatar/steps/vrm-view.ts): its root goes
+ *  in the holder, tick() runs each frame while it shows, dispose() gives back what it made before the root is freed. */
+export interface StepView {
+  root: T.Group;
+  tick?(dt: number): void;
+  dispose(): void;
+  /** Still fetching or parsing what it shows. */
+  loading?(): boolean;
+}
+
 export function avatarStage(scene: T.Scene) {
   const at = new T.Vector3(0, 0, -180);
   const holder = new T.Group();
@@ -115,14 +125,19 @@ export function avatarStage(scene: T.Scene) {
   holder.add(floor);
   let content: T.Group | null = null;
   let shown: Place | null = null;
-  /** Geometries and textures the steps made and have not given back. */
-  const live = { geometries: 0, textures: 0 };
-  const count = (o: T.Object3D, by: number) =>
-    o.traverse((n) => {
+  const views: Partial<Record<Place, () => StepView>> = {};
+  let view: StepView | null = null;
+  let last = 0;
+  /** Geometries and textures the step on view holds now (a step's view loads after it shows). */
+  const held = () => {
+    const live = { geometries: 0, textures: 0 };
+    content?.traverse((n) => {
       const m = n as T.Mesh;
-      if (m.geometry) live.geometries += by;
-      for (const mat of [m.material].flat()) if (mat) for (const v of Object.values(mat)) if (v instanceof T.Texture) live.textures += by;
+      if (m.geometry) live.geometries++;
+      for (const mat of [m.material].flat()) if (mat) for (const v of Object.values(mat)) if (v instanceof T.Texture) live.textures++;
     });
+    return live;
+  };
   const size = { tall: 1.7, wide: 1.4 };
   return {
     holder,
@@ -132,16 +147,30 @@ export function avatarStage(scene: T.Scene) {
     show(p: Place | null) {
       if (p === shown) return;
       if (content) {
-        count(content, -1);
+        view?.dispose();
+        view = null;
         free(content);
         content = null;
       }
       shown = p;
       holder.visible = !!p;
       if (!p) return;
-      content = placeholder(p);
-      count(content, 1);
+      view = views[p]?.() ?? null;
+      content = view ? view.root : placeholder(p);
+      if (view) content.userData.label = placeName(p);
       holder.add(content);
+    },
+    /** A step's own view, made each time the step shows (round A6). */
+    use(p: Place, make: () => StepView) {
+      views[p] = make;
+    },
+    has: (p: Place) => !!views[p],
+    /** Each frame (apps/studio/studio.ts): the view's tick with the wall time since the last frame. */
+    tick() {
+      const now = performance.now();
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      if (view && holder.visible) view.tick?.(dt);
     },
     lift(y: number) {
       at.y = y;
@@ -153,6 +182,6 @@ export function avatarStage(scene: T.Scene) {
     head: () => at.y + 1.55,
     top: () => size.tall + 0.1,
     /** What is on the spot now, for __studio.avatar.stage(). */
-    info: () => ({ place: shown, visible: holder.visible, label: (content?.userData.label as string | undefined) ?? null, ...live }),
+    info: () => ({ place: shown, visible: holder.visible, label: (content?.userData.label as string | undefined) ?? null, loading: !!view?.loading?.(), ...held() }),
   };
 }

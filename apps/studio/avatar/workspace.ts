@@ -27,6 +27,7 @@ import { startTask, type Task } from "../ui/tasks";
 import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, stepOf, STEPS, type KindId, type Place, type StepId } from "./steps";
 import type { avatarStage } from "./stage";
+import { lateSteps } from "./steps/late";
 
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
@@ -635,7 +636,7 @@ export function avatarWorkshop(o: {
     const s = stepOf(v);
     put(frameTitle, placeName(v));
     put(frameText, s.does);
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : o.stage.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -769,6 +770,9 @@ export function avatarWorkshop(o: {
   });
   effect(() => keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text)));
 
+  // Steps 5-7 and Đã xong (round A6): the VRM on the stage and its tools.
+  const late = lateSteps({ api, shown: o.shown, chosen, view, place, locked, reviewing, info, stage: o.stage, slots: { frame, stepTools }, toast: o.toast, note });
+
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
     get shown() {
@@ -792,5 +796,7 @@ export function avatarWorkshop(o: {
     stage: () => o.stage.info(),
     /** Where the steps' tools go (A4-A6). */
     slots: { frame, stepTools },
+    /** Steps 5-7 and Đã xong: the tools' values and the figure in numbers. */
+    late,
   };
 }
