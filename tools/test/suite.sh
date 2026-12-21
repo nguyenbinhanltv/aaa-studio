@@ -45,6 +45,7 @@ run node tools/test/deadcode.mjs
 run node tools/studio/project-catalog.mjs
 run node tests/project-server.mjs
 run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
+run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 q node tests/project.mjs "$DIST"
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
 q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
@@ -85,6 +86,7 @@ q node tests/studio-stagekit-vrm.mjs # Studio v3 N3: the old VRM workshop's (vrm
 q node tests/studio-charakuru.mjs # Charakuru A1: the old workshop on the repo engine, temp data folder
 q node tests/studio-guard.mjs # Charakuru A1: the Studio endpoints refuse a foreign Origin, Host or form POST
 q node tests/studio-avatar.mjs "$DIST" # Round A3: Xưởng nhân vật on the mock API: shell, steps, one WebGL context, memory, browser, requests, undo, poll
+q node tests/studio-avatar-step4.mjs "$DIST" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach

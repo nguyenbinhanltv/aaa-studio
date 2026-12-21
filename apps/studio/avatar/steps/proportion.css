@@ -1,0 +1,148 @@
+/* Xưởng nhân vật, step 4 Tỉ lệ (round A5, steps/proportion.ts): the front and side frames on the right of the viewport,
+   the free frame's tag, the gizmo's tooltip and the cover that takes a drag of a handle from the Studio camera. The
+   viewport cell lets the mouse through; only the cover takes it, and only while the mouse is on a handle. */
+
+#studio .av-prop-catch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#studio .av-prop-catch[data-on] {
+  pointer-events: auto;
+  cursor: grab;
+}
+#studio .av-prop-catch[data-drag] {
+  cursor: grabbing;
+}
+
+#studio .av-prop-views {
+  position: absolute;
+  top: calc(var(--st-space-4) + 64px);
+  right: var(--st-space-4);
+  bottom: var(--st-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+  width: min(240px, 28%);
+  pointer-events: none;
+}
+#studio .av-prop-views[hidden] {
+  display: none;
+}
+#studio .av-prop-view {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+}
+#studio .av-prop-view figcaption,
+#studio .av-prop-free {
+  position: absolute;
+  top: var(--st-space-2);
+  left: var(--st-space-2);
+  padding: 0 var(--st-space-2);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-surface-1);
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+}
+#studio .av-prop-free {
+  top: calc(var(--st-space-4) + 64px);
+  left: var(--st-space-4);
+}
+#studio .av-prop-free[hidden] {
+  display: none;
+}
+
+#studio .av-prop-tip {
+  position: absolute;
+  padding: var(--st-space-1) var(--st-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: var(--st-text-xs);
+  pointer-events: none;
+}
+#studio .av-prop-tip[hidden] {
+  display: none;
+}
+
+/* ---- inspector: Bước ---- */
+#studio .av-prop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-3);
+}
+#studio .av-prop[hidden],
+#studio .av-prop-sec[hidden] {
+  display: none;
+}
+#studio .av-prop p {
+  margin: 0;
+}
+#studio .av-prop-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-space-2);
+}
+#studio .av-prop-head {
+  margin: 0;
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+#studio .av-prop-parts {
+  display: flex;
+  gap: var(--st-space-2);
+}
+/* Side by side, against the panels' full-width buttons ("#studio .sh-panel button"). */
+#studio .sh-panel .av-prop-parts button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+#studio .av-prop-dims {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--st-space-1) var(--st-space-3);
+  margin: 0;
+}
+#studio .av-prop-dims div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--st-space-2);
+}
+#studio .av-prop-dims dt {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+}
+#studio .av-prop-dims dd {
+  margin: 0;
+  font-size: var(--st-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the frame: the source picture ---- */
+#studio .av-prop-source {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-2);
+  margin: 0;
+}
+#studio .av-prop-source[hidden] {
+  display: none;
+}
+#studio .av-prop-source img {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--st-radius-sm);
+  object-fit: contain;
+  background: var(--st-surface-2);
+}
+#studio .av-prop-source figcaption {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+}

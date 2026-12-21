@@ -10,6 +10,7 @@
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
 import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Request } from "./api";
 import { kindOf, placeIndex, RUNNING, type KindId, type Place, type StepId } from "./steps";
+import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
 
 /** The work list each kind reports through, as the agent's begin prints it (the real one comes from the server). */
 const WORK: Record<KindId, string[]> = {
@@ -35,6 +36,8 @@ interface Row {
   features: string;
   info: Omit<Info, "name">;
   gazeScale: number;
+  /** Round A5: placements and three-view settings (step 4 Tỉ lệ). */
+  prop: MockProportion;
 }
 interface Live extends Request {
   /** The character as it was at begin: put back by a cancel while locked. */
@@ -69,7 +72,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   function add(name: string, step: StepId = "source", finished = false) {
     let id = "c_" + token(8);
     while (rows.has(id)) id = "c_" + token(8);
-    rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1 });
+    rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1, prop: mockProportion() });
     return id;
   }
   const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error });
@@ -96,14 +99,13 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     features: r.features,
     images: {},
     marks: { items: [] },
-    threeViews: {},
-    threeView: null,
     production: null,
     candidates: null,
-    assembled: [],
-    placements: { head: null, body: null, hair: null },
-    proportion: null,
+    // Round A5: assembled, placements, proportion, threeViews, threeView (none before step 4).
+    ...proportionEarly(r.prop, assembled(r)),
   });
+  /** The assembly exists from step 4 on (the materials request made it). */
+  const assembled = (r: Row) => r.finished || placeIndex(r.step) >= placeIndex("proportion");
   const touch = (r: Row) => (r.updatedAt = now());
   const place = (r: Row): Place => (r.finished ? "finished" : r.step);
   const live = (rid: string) => (current && current.id === rid ? current : fail("not_found"));
@@ -141,7 +143,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     async duplicateCharacter(id) {
       const r = row(id);
       const copy = row(add(r.name + " (bản sao)", r.step, r.finished));
-      Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale });
+      Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale, prop: clone(r.prop) });
       return item(copy);
     },
     async deleteCharacter(id) {
@@ -201,6 +203,8 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       if (placeIndex(from) >= placeIndex(place(r))) fail("bad_request");
       const target = copy ? row(add(r.name + " (bản sao)")) : r;
       Object.assign(target, { step: from, finished: false, features: r.features, info: { ...r.info } });
+      // Back before step 4 undoes the assembly: the next materials request makes new placements.
+      target.prop = placeIndex(from) < placeIndex("proportion") ? mockProportion() : clone(r.prop);
       touch(target);
       return item(target);
     },
@@ -243,6 +247,10 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       const r = row(id);
       writable(id);
       if (patch.features !== undefined) r.features = String(patch.features).slice(0, 2000);
+      if (patch.proportion !== undefined || patch.threeView !== undefined) {
+        const refused = patchProportion(r.prop, patch, assembled(r));
+        if (refused) throw new AvatarError("bad_request", refused, 400);
+      }
       touch(r);
       return early(r);
     },
