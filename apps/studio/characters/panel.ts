@@ -7,6 +7,8 @@
 // from this machine) in "Trong sổ"; "Model trên sân" says what the item on stage draws (triangles, bones, textures,
 // materials, LOD levels), read from the loaded objects (./model.ts) by the caller's `model()`, again each second while
 // the tab shows until it settles (a VRM file or a local model may still be loading). The label column fits its words.
+// Round A8: the characters finished in Xưởng nhân vật (./project.ts) are in the book too; their entry has a row
+// "Phiên bản" with a button per finished version, the one in use pressed (char.version picks another).
 import "./characters.css";
 import { commands } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -19,6 +21,7 @@ import { BOOK, CHARACTERS, bookOf, type CharacterEntry } from "./registry";
 import { largestTexture, lodLevels, type ModelStats } from "./model";
 import { HEAVY_BYTES, type LocalModel, type localStand } from "./local";
 import type { RigInfo } from "../rig";
+import type { projectCharacters } from "./project";
 
 type Stand = ReturnType<typeof localStand>;
 interface Budget {
@@ -70,6 +73,8 @@ export function characterPanel(
     dropping(id: string): void;
     /** What the item on stage draws, read from its objects now. */
     model(): ModelStats;
+    /** The characters finished in Xưởng nhân vật. */
+    project: ReturnType<typeof projectCharacters>;
   },
 ) {
   const index = h("div", { class: "ch-index", role: "group", "aria-label": "Các mục trong sổ" });
@@ -106,7 +111,7 @@ export function characterPanel(
     return asked;
   }
 
-  const entries = (): CharacterEntry[] => [...BOOK, ...o.stand.list().map((m) => m.entry)];
+  const entries = (): CharacterEntry[] => [...BOOK, ...o.project.entries(), ...o.stand.list().map((m) => m.entry)];
   const entryNow = () => entries().find((e) => e.item === o.item());
   const nameOf = (item: string) => entries().find((e) => e.item === item)?.name ?? item;
   /** A button that puts an item of the book on stage. */
@@ -134,7 +139,21 @@ export function characterPanel(
     const add = (k: string, ...v: (string | Node)[]) => dl.append(h("dt", null, k), h("dd", null, ...v));
     add("Tên", e.name);
     add("Loại", kindName(e.kind));
-    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.kind === "weapon" ? "cảnh của game" : "dự án");
+    add("Nguồn", e.origin === "local" ? "máy này (mất khi tải lại trang)" : e.origin === "project" ? "Xưởng nhân vật của dự án" : e.kind === "weapon" ? "cảnh của game" : "dự án");
+    const made = e.origin === "project" ? o.project.character(e.item!) : undefined;
+    if (made)
+      add(
+        "Phiên bản",
+        h(
+          "span",
+          { class: "chips", role: "group", "aria-label": "Các bản của " + e.name, data: { versions: e.item! } },
+          ...made.versions.map((v) => {
+            const b = button({ variant: "bare", cmd: "char.version", args: { item: e.item, version: v.version }, attrs: { data: { version: String(v.version) }, title: `Bản ${v.version}, ${new Date(v.created).toLocaleString("vi")}` } }, `Bản ${v.version}`);
+            pressed(b, v.version === made.current);
+            return b;
+          }),
+        ),
+      );
     if (e.kind === "weapon") {
       if (e.owner) add("Của", goTo(e.owner));
     } else {
@@ -285,6 +304,7 @@ export function characterPanel(
   effect(() => {
     if (!o.shown()) return;
     o.stage();
+    o.project.rev();
     draw();
     void fetchAssets();
   });

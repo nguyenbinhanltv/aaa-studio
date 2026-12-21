@@ -91,6 +91,8 @@ The workshop uses the Studio's shared layout and does not cover the whole window
 
 Hoàn tất at step 7, or finishing a change in Đã xong mode, makes a new VRM version of the asset in SQLite. One shared VRM loading module (gathered from `xueli.ts` and the VRM part of `vrm/view.ts`) opens every VRM character of the project in Nhân vật and Hoạt ảnh. The item list also takes characters from the catalog, not only the hard-coded `ALL` list. To go back to an earlier version, pick that version.
 
+Done in round A8: the version in use is kept in SQLite (`avatar_current`, migration 006) and read with the versions on the project's routes ([Characters](../architecture/local.md#characters)); each finished character is the item `avatar:<id>` of Nhân vật and Hoạt ảnh, on the VRM stand of `apps/studio/xueli.ts`, with the workshop's walk as its clip; Sổ nhân vật's **Phiên bản** row picks a version. The items are read only when the workshop uses the project's routes (`?avatars=http`), not on the mock.
+
 ### 3.5 The agent and paid services
 
 - **Copying the request:** keep the way the request text is copied to Claude Code or Codex. The CLI *pipelines/avatar/agent-session.mjs* reports progress and results back to the Studio.
@@ -111,7 +113,7 @@ Each round has its own branch and worktree, passes the gate, and opens a PR into
 | A5 · Step 4 · **done 2026-12-21** | Tỉ lệ: gizmo, ruler, three frames, three-view images, undo | The saved measurements and positions equal the kit's on the same data |
 | A6 · Steps 5–7 and Đã xong · **done 2026-12-21** | Rig, Biểu cảm, Chạy thử, VRM information, VRMA, export of VRM and `.charakit` | The exported VRM opens in the kit and in the Studio |
 | A7 · Agent requests | Dialog, copy, lock, progress, stop, errors, remake, free request with screenshot, time limit | Every state of the lifecycle is tested with a simulated agent |
-| A8 · Into the project | VRM versions in SQLite, the shared VRM loading module, dynamic items in Nhân vật and Hoạt ảnh | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
+| A8 · Into the project · **done 2026-12-22** | VRM versions in SQLite (migration `apps/api/006-avatar-current.sql`, the version in use), the shared VRM loading module (`apps/studio/characters/vrm.ts`), dynamic items in Nhân vật and Hoạt ảnh (`apps/studio/characters/project.ts`; tests `tests/avatar-versions.mjs`, `tests/studio-avatar-project.mjs`) | A sample character finished in the workshop opens in Nhân vật and Hoạt ảnh; going back to an earlier version works |
 | A9 · Removing the old version | Delete `apps/studio/vrm/`, `vrm.css`, `tools/vite-vrm.ts`, `tools/studio/charakuru-config.mjs` and the kit keys in `studio.local.json`, the unused CSS in `studio.css`; update tests and docs (guide, hooks, testing, architecture) | Full gate green; reference images unchanged in the other workspaces; the workflow table passes 100% |
 
 **Order.** A0 → A1 → A2. A3 starts after A0, on a simulated API. A4, A5 and A6 run in parallel after A3 because they share no files. A7 needs A2 and A3. A8 needs A2 and A6. A9 comes last.

@@ -10,6 +10,9 @@
 //   <base>/motions[/...]          /api/motions/...            VRMA motions of the project
 //   <base>/settings[/open-folder] /api/settings/...           agent and image settings of the project
 //   <base>/app                    /api/app                    which engine answers (agent-session without a URL)
+//   <base>/versions               (the SQLite index)          round A8: GET the characters with finished VRM versions
+//   <base>/<c_id>/versions/<n>.vrm                            GET one version's VRM (the blob in objects/)
+//   <base>/<c_id>/versions/<n>/pick                           POST: the project uses this version from now on
 //
 // Data: AAA_HOME/projects/<project>/avatars/ holds the character folders c_xxxxxxxx (project.json stays charakit
 // version 4-6, so an exported .charakit opens in the kit), .trash/, settings.json, request.json and motions/. The
@@ -32,7 +35,7 @@ import {listCharacters} from './store/characters.mjs';
 import {requestStore} from './requests/store.mjs';
 import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Store,Fault,home,guardPath,id as projectId} from '../db.ts';
-import {indexAvatars,addAvatarVersion} from '../avatars.ts';
+import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
 
 export const ENGINE_VERSION='2.0.0';
 export const baseOf=project=>`/studio-api/v1/projects/${project}/avatars`;
@@ -83,8 +86,52 @@ export async function syncIndex(index,project,root,finished=null){
  });
 }
 
+// Round A8: the finished VRM versions are read from the index, not the engine (docs/architecture/local.md#characters).
+const VERSIONS=/^\/(?:versions|(c_[0-9a-z]{8})\/versions\/([1-9][0-9]{0,8})(\.vrm|\/pick))$/;
+/** One character of the index as the Studio's item list reads it: the versions with their URLs, newest first. */
+const versionsOf=(base,r)=>({id:r.id,name:r.name,status:r.status,current:r.current,
+ versions:r.versions.map(v=>({...v,url:`${base}/${r.id}/versions/${v.version}.vrm`}))});
+async function serveVersions(req,res,{project,m,index}){
+ const base=baseOf(project),[,avatar,n,what]=m,version=Number(n),method=req.method;
+ const fail=(status,code,message)=>sendJSON(res,status,{error:{code,message}});
+ const want=what==='/pick'?'POST':'GET';
+ if(method!==want&&!(want==='GET'&&method==='HEAD'))return fail(405,'method_not_allowed','Method not allowed');
+ if(!index)return fail(503,'store_busy','The Store is busy.');
+ try{
+  const out=await index(s=>{
+   if(!avatar)return avatarIndex(s,project).filter(r=>r.versions.length).map(r=>versionsOf(base,r));
+   if(what==='.vrm')return avatarVersionFile(s,project,avatar,version);
+   pickAvatarVersion(s,project,avatar,version);
+   return versionsOf(base,avatarIndex(s,project).find(r=>r.id===avatar));
+  });
+  if(out===null||out===undefined)return fail(503,'store_busy','The Store is busy.');
+  if(what!=='.vrm')return sendJSON(res,200,out);
+  const etag=`"${out.hash}"`;
+  if(req.headers['if-none-match']===etag){res.writeHead(304,{ETag:etag});return res.end();}
+  const bytes=await fs.promises.readFile(out.file);
+  res.writeHead(200,{'Content-Type':'model/gltf-binary','Content-Length':bytes.length,'Cache-Control':'no-cache',ETag:etag,'X-Content-Type-Options':'nosniff'});
+  res.end(method==='HEAD'?undefined:bytes);
+ }catch(e){
+  if(!(e instanceof Fault))throw e;
+  fail(e.status,e.status===404?'not_found':'bad_request',e.message);
+ }
+}
+
 /** Serve one request on this process. index(fn) runs fn with an open Store (or skips when none can be had). */
 export async function serveAvatars(req,res,{project,rest='',search='',callback,index,root=avatarRoot(project)}){
+ const m=VERSIONS.exec(rest);
+ // The versions are read once the writes that came before have reached the index (it follows each answer).
+ if(m)return (await writing.get(root),serveVersions(req,res,{project,m,index}));
+ const write=!['GET','HEAD'].includes(req.method);
+ if(!write)return serveEngine(req,res,{project,rest,search,callback,index,root});
+ const job=serveEngine(req,res,{project,rest,search,callback,index,root});
+ const all=Promise.all([writing.get(root),job]).catch(()=>{});
+ writing.set(root,all);
+ try{return await job;}finally{if(writing.get(root)===all)writing.delete(root);}
+}
+/** The writes of each store still being served or indexed. */
+const writing=new Map();
+async function serveEngine(req,res,{project,rest,search,callback,index,root}){
  const base=baseOf(project),pathname=enginePath(rest);
  req.url=pathname+search;
  const write=!['GET','HEAD'].includes(req.method);
