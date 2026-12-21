@@ -109,7 +109,7 @@ try {
   }
   assert.deepEqual(
     requests.filter(
-      (x) => !/^($|studio$|\?|assets\/(home-|preload-helper-))/.test(x),
+      (x) => !/^($|studio$|\?|__studio\/projects$|assets\/(home-|preload-helper-))/.test(x),
     ),
     [],
   );

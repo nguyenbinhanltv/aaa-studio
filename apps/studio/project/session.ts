@@ -1,5 +1,4 @@
-import { TA_HOI_YEN } from '../../../projects/studio-demo/content/characters/ta-hoi-yen'
-import { setProjectLevels } from '../../../packages/audio/combatAudioEngine'
+import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 
 export type Model = { id: string; label: string; rev: number }
@@ -24,7 +23,7 @@ export type DocumentState = {
 type Api = {
   ready: Promise<unknown>
   choose: (id: string) => Promise<unknown>
-  characters: { open: (f: File) => Promise<unknown> }
+  characters: { show?: (model: Model) => Promise<boolean>; open: (f: File) => Promise<unknown> }
   snapshot: () => unknown
   restore: (data: unknown) => Promise<unknown>
 }
@@ -66,7 +65,7 @@ export const lastSaved = () => current
 export function accept(doc: DocumentState) {
   if (doc.project !== activeProject()) throw Error('WRONG_PROJECT')
   current = doc
-  setProjectLevels(doc.state.cues)
+  void resources().then(r => r.levels?.(doc.state.cues))
   // Presets are scoped to this project. The key for global audio preferences stays unchanged.
   if (doc.revision > 0 && studio()) applyPresets(doc.state)
   return doc
@@ -86,7 +85,7 @@ export function capture(state: Workspace) {
     state.view = JSON.stringify(api.snapshot())
   }
 }
-async function modelBytes(id: string) {
+export async function modelBytes(id: string) {
   const res = await request<{ base64: string }>({ action: 'model', id })
   return Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0))
 }
@@ -107,8 +106,11 @@ export async function pinnedModel(pin: { sha256: string; file: string; legacyLab
 export async function showModel(item: Model) {
   const api = studio()
   if (!api) throw Error('NO_STUDIO')
-  if (current?.modelHashes?.[item.id] === TA_HOI_YEN.sha256) {
-    await api.choose(TA_HOI_YEN.id)
+  if (api.characters.show && await api.characters.show(item)) return
+  const hash = current?.modelHashes?.[item.id]
+  const pin = hash && (await resources()).pins[hash]
+  if (pin) {
+    await api.choose(pin)
     return
   }
   const bytes = await modelBytes(item.id)
@@ -120,7 +122,6 @@ export async function resumeProject() {
   const saved = await connect()
   const api = studio()
   if (!api) return
-  await api.ready
   const q = initialQuery
   const model = saved.state.models.find((m) => m.id === q.get('model'))
   if (model) await showModel(model)

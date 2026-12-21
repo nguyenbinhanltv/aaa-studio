@@ -1,3 +1,4 @@
+import {installedProjects, projectPackages} from './tools/project-packages'
 import { projectEditor } from './tools/vite-project'
 const editorOnly = process.env.VITE_EDITOR_ONLY === '1'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -12,18 +13,9 @@ import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
 
-// Leave the demo import graph out entirely, including worker builds and emitted audio.
-function emptyLauncher(): Plugin {
-  return {
-    name: 'empty-launcher',
-    transformIndexHtml: {
-      order: 'pre',
-      handler: html => html.replace(/<article class="project-row"[\s\S]*?<\/article>/, '')
-        .replace('Chọn dự án để bắt đầu chỉnh sửa.', 'Máy này chưa có dự án.')
-        .replace('<script type="module" src="/apps/studio/home.ts"></script>', '<link rel="stylesheet" href="/apps/studio/styles/home.css">')
-    }
-  }
-}
+const installed = installedProjects(editorOnly)
+const legacy = installed.find(p=>p.legacy)
+const entries = Object.fromEntries(installed.map(p=>[p.id, p.entry.slice(1)]))
 
 // Both routes start with an empty session unless given an explicit project or a QA hook.
 function studioRoute(): Plugin {
@@ -31,14 +23,16 @@ function studioRoute(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     const m = req.url?.match(/^\/studio\/?(\?.*)?$/)
     const url = new URL(req.url || '/', 'http://localhost')
-    if (url.pathname.startsWith('/projects/studio-demo/') && (editorOnly || (url.searchParams.has('project') && url.searchParams.get('project') !== 'studio-demo')) && /\/(?:index\.html)?$/.test(url.pathname)) {
-      req.url = '/index.html' + url.search
-    }
-    if (m || url.pathname === '/' || url.pathname === '/index.html') {
-      const project = url.searchParams.get('project')
-      if (!editorOnly && (project === 'studio-demo' || (!project && url.searchParams.has('qa')))) {
-        req.url = '/projects/studio-demo/index.html' + url.search
-      } else if (m) req.url = '/index.html' + url.search
+    const project = url.searchParams.get('project')
+    if (/^\/projects\/[^/]+\/(?:index\.html)?$/.test(url.pathname)) {
+      const pack = installed.find(p=>p.entry === url.pathname || p.entry === url.pathname+'index.html')
+      if (!pack || (project && project !== pack.id)) req.url = '/index.html' + url.search
+    } else if (m || url.pathname === '/' || url.pathname === '/index.html') {
+      const pack = installed.find(p=>p.id === project) ??
+        (!project && (url.searchParams.has('qa') || url.searchParams.has('teamQA')) ? legacy : undefined)
+      if (pack) req.url = pack.entry + url.search
+      else if (project?.startsWith('local-')) req.url = '/editor.html' + url.search
+      else if (m) req.url = '/index.html' + url.search
     }
     next()
   }
@@ -63,26 +57,27 @@ function studioRoute(): Plugin {
 }
 
 export default defineConfig({
-  publicDir: editorOnly ? false : 'public',
+  publicDir: installed.length ? 'public' : false,
+  define: { 'import.meta.env.STUDIO_PACKAGES': JSON.stringify(installed) },
   plugins: [
     studioRoute(),
-    editorOnly && emptyLauncher(),
-    !editorOnly && projectEditor(), // studio-1
-    !editorOnly && studioNotes(), // studio-3
-    !editorOnly && studioAvatars(), // Xưởng nhân vật's routes, dev and preview
-    !editorOnly && vfxVendor(),
-    !editorOnly && vfxThumbs(),
-    !editorOnly && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
-    !editorOnly && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
-    !editorOnly && studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles
+    projectPackages(installed),
+    projectEditor(installed.map(p=>p.id)), // studio-1
+    studioNotes(), // studio-3
+    studioAvatars(), // Xưởng nhân vật's routes, dev and preview
+    !!installed.length && vfxVendor(),
+    !!installed.length && vfxThumbs(),
+    !!installed.length && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only
+    !!installed.length && studioAssets(), // Studio v2 A2: /__studio/assets for the Character workspace, dev only
+    !!installed.length && studioQa(), // Studio v2 A5: /__studio/qa, the testing tools' PNGs and bundles
     {
       name: 'combat-assets',
       apply: 'build',
       writeBundle({ dir }) {
-        if (editorOnly) return
+        for (const {id} of installed) {
         // A private export or a developer's preview in public/ must not enter the demo build.
-        const catalog = JSON.parse(readFileSync('projects/studio-demo/catalog/assets.json', 'utf8'))
-        if (catalog.project !== 'studio-demo' || catalog.scope !== 'private') throw Error('Invalid demo catalog')
+        const catalog = JSON.parse(readFileSync('projects/'+id+'/catalog/assets.json', 'utf8'))
+        if (catalog.project !== id || catalog.scope !== 'private') throw Error('Invalid demo catalog')
         for (const entry of catalog.assets) {
           if (!entry.source.startsWith('public/')) continue
           if (!/^public\/assets\/[a-z0-9_./-]+$/i.test(entry.source) || entry.source.includes('..')) throw Error('Invalid demo source')
@@ -93,6 +88,7 @@ export default defineConfig({
           mkdirSync(dirname(target), {recursive:true})
           copyFileSync(entry.source, target)
         }
+        }
       },
     },
   ],
@@ -101,11 +97,11 @@ export default defineConfig({
     watch: { ignored: ['**/work/**', '**/dist/**', '**/exports/**'] },
   },
   // The reference effects import Pass from three's addons: prebundle it with three, or the first one loaded reloads the page.
-  optimizeDeps: { entries: editorOnly ? ['index.html'] : ['index.html', 'projects/studio-demo/index.html'], include: ['three/addons/postprocessing/Pass.js'] }, // scan only the app, not worktrees or work/
+  optimizeDeps: { entries: ['index.html','editor.html',...Object.values(entries)], include: ['three/addons/postprocessing/Pass.js'] }, // scan only the app, not worktrees or work/
   build: {
     copyPublicDir: false,
     rollupOptions: {
-      input: editorOnly ? {home:'index.html'} : {home:'index.html', index:'projects/studio-demo/index.html'},
+      input: {home:'index.html',editor:'editor.html', ...entries},
       output: {
         manualChunks(id) {
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'

@@ -30,11 +30,12 @@ const CONTENT = {
 /** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
 const DATABASES = { baselines: 'studio-baselines' } as const
 
-// The id of projects/studio-demo/project.json (tests/project-storage.mjs checks they agree). Not imported from it: the
-// launcher page imports that file too, and sharing it would give the launcher a chunk of its own (tests/project.mjs).
-const DEMO = 'studio-demo'
-// P7 adds the choice of project; until then the page always opens studio-demo.
-const active: string = DEMO
+// The active project cannot change within a page. Only the original package can adopt unscoped data.
+const installed: import('../../../packages/project-api').Project[] = import.meta.env.STUDIO_PACKAGES
+const DEMO = installed.find(p=>p.legacy)?.id
+const query = new URLSearchParams(location.search).get('project')
+const packagePage = installed.find(p => location.pathname === p.entry || location.pathname+'index.html' === p.entry)
+const active = packagePage?.id ?? query ?? DEMO ?? ''
 export const activeProject = () => active
 export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
 export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`

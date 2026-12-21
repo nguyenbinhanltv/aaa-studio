@@ -95,7 +95,8 @@ body.project-home {
     monospace;
 }
 .project-row a,
-.project-row button {
+.project-row button,
+#create-project button {
   font:
     600 14px/22px 'Segoe UI',
     sans-serif;
@@ -137,3 +138,8 @@ body.project-home {
     padding: 9px;
   }
 }
+
+#create-project { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 22px 0; }
+#create-project input { min-width: 0; flex: 1; padding: 11px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--input); border-radius: 7px; }
+#project-list { display: grid; gap: 12px; }
+#project-list .home-title { overflow-wrap: anywhere; }

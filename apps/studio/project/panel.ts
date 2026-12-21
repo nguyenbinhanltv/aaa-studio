@@ -1,5 +1,5 @@
-import catalog from '../../../projects/studio-demo/catalog/assets.json'
-import { COMBAT_AUDIO_SLOTS, SLOT_NAMES } from '../../../projects/studio-demo/content/audio/combatAudioSlots'
+import { resources } from './installed'
+import { activeProject } from './storage'
 import {
   accept,
   capture,
@@ -15,7 +15,7 @@ import './panel.css'
 
 const messages: Record<string, string> = {
   STALE_BASE: 'Dự án đã thay đổi ở cửa sổ khác. Sao chép phần cần giữ rồi tải lại trang trước khi lưu.',
-  PROFILE_CONFLICT: 'Mã Studio Demo đang thuộc hồ sơ khác. Kiểm tra kho trên máy.',
+  PROFILE_CONFLICT: 'Mã dự án đang thuộc hồ sơ khác. Kiểm tra kho trên máy.',
   INVALID_GLB: 'Tệp GLB hoặc VRM không hợp lệ.',
   EXTERNAL_URI: 'Model cần đóng gói toàn bộ dữ liệu trong một tệp.',
   DISK_FULL: 'Ổ đĩa không đủ chỗ.',
@@ -54,10 +54,11 @@ function encode(file: File) {
 }
 export async function openProject(inStudio: boolean) {
   if (document.querySelector('.project-editor')) return
+  const catalog = await resources()
   const el = document.createElement('dialog')
   el.className = 'project-editor'
   el.setAttribute('aria-labelledby', 'pe-name')
-  el.innerHTML = `<div class="pe-bar"><div><small>DỰ ÁN TRÊN MÁY</small><h2 id="pe-name">Studio Demo</h2></div>
+  el.innerHTML = `<div class="pe-bar"><div><small>DỰ ÁN TRÊN MÁY</small><h2 id="pe-name">Tài nguyên dự án</h2></div>
     <button data-done>Đóng bảng</button></div>
     <div role="status" data-status>Đang mở kho trên máy…</div>
     <div data-confirm hidden><button data-proceed>Xác nhận</button> <button data-stay>Hủy</button></div>
@@ -165,8 +166,12 @@ export async function openProject(inStudio: boolean) {
     gain.value = String(Math.round((state.cues[slot.value] ?? 1) * 100))
     get('level').textContent = gain.value + '%'
   }
-  for (const key of Object.keys(COMBAT_AUDIO_SLOTS))
-    slot.add(new Option(SLOT_NAMES[key] ?? key, key))
+  for (const key of Object.keys(catalog.cues))
+    slot.add(new Option(catalog.cues[key] ?? key, key))
+  if (!slot.length) {
+    slot.parentElement!.hidden = true
+    gain.parentElement!.hidden = true
+  }
   slot.onchange = showLevel
   gain.oninput = () => {
     state.cues[slot.value] = Number(gain.value) / 100
@@ -225,7 +230,7 @@ export async function openProject(inStudio: boolean) {
                 leave('panel')
               } else
                 location.assign(
-                  '/projects/studio-demo/index.html?project=studio-demo&model=' + encodeURIComponent(id),
+                  '/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(id),
                 )
             } catch (e) {
               status.textContent = message(e)
@@ -308,7 +313,7 @@ export async function openProject(inStudio: boolean) {
     if (action !== 'save' && !confirmed) {
       status.textContent =
         action === 'reset'
-          ? 'Sao lưu rồi đặt lại Studio Demo trên máy này?'
+          ? 'Sao lưu rồi đặt lại dự án trên máy này?'
           : 'Thay trạng thái hiện tại bằng bản sao lưu?'
       get('confirm').hidden = false
       get('work').inert = save.disabled = true

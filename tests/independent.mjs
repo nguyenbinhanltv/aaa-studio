@@ -1,0 +1,97 @@
+// No input from the sample project. Exercise the same API and UI in a build without packages installed.
+import assert from 'node:assert/strict'
+import {mkdtempDisposableSync,readdirSync,readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {launch} from './lib/studio-page.mjs'
+import {build,preview} from 'vite'
+
+using tmp=mkdtempDisposableSync(join(tmpdir(),'studio-independent-'))
+process.env.AAA_HOME=join(tmp.path,'store')
+process.env.VITE_EDITOR_ONLY='1'
+const outDir=join(tmp.path,'editor')
+await build({logLevel:'error',build:{outDir},plugins:[{
+  name:'assert-no-project', enforce:'pre',
+  load(id){ assert.ok(!id.replaceAll('\\','/').includes('/projects/'),id) }
+}]})
+for(const file of readdirSync(outDir,{recursive:true})){
+  if(/\.(js|html|css)$/.test(file))
+    assert.ok(!/ta-hoi-yen|hiyuki\/HIYUKI|studio-demo\/content|boss_fox|sanctuary\.glb/i.test(readFileSync(join(outDir,file),'utf8')),file)
+}
+function triangle(){
+  const data=Buffer.from(new Float32Array([0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,1,0]).buffer)
+  const json=JSON.stringify({asset:{version:'2.0'},scenes:[{nodes:[0]}],nodes:[{mesh:0,name:'Triangle'}],
+    meshes:[{primitives:[{attributes:{POSITION:0}}]}],buffers:[{byteLength:data.length}],
+    bufferViews:[{buffer:0,byteLength:36},{buffer:0,byteOffset:36,byteLength:8},{buffer:0,byteOffset:44,byteLength:24}],
+    accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3',min:[0,0,0],max:[1,1,0]},
+      {bufferView:1,componentType:5126,count:2,type:'SCALAR',min:[0],max:[1]},
+      {bufferView:2,componentType:5126,count:2,type:'VEC3'}],
+    animations:[{name:'Rise',samplers:[{input:1,output:2}],channels:[{sampler:0,target:{node:0,path:'translation'}}]}]})
+  const doc=Buffer.from(json.padEnd(Math.ceil(json.length/4)*4))
+  const words=(...v)=>Buffer.from(new Uint32Array(v).buffer)
+  return Buffer.concat([words(0x46546c67,2,28+doc.length+data.length,doc.length,0x4e4f534a),doc,words(data.length,0x004e4942),data])
+}
+const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:14389}})
+let browser
+try{
+  const base=server.resolvedUrls.local[0]
+  browser=await launch()
+  const p=await browser.newPage({viewport:{width:1366,height:768}})
+  const errors=[]
+  p.on('response',r=>{if(r.status()>=400) errors.push([r.status(),r.url()])})
+  p.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+  p.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,180))})
+  await p.route('**/*',route=>{
+    const url=route.request().url()
+    if(/^https?:/.test(url)&&(!url.startsWith(base)||url.includes('studio-demo'))){errors.push(url);return route.abort()}
+    return route.continue()
+  })
+  const ready=async()=>{
+    await p.waitForFunction(()=>window.__studio?.ready,null,{timeout:45000})
+    await p.evaluate(()=>window.__studio.ready)
+  }
+  async function create(name) {
+    await p.goto(base)
+    await p.fill('#project-name',name)
+    await p.click('#create-project button')
+    await p.waitForURL('**/editor.html?project=*')
+    await ready()
+    assert.equal(await p.locator('#entries button').count(),0)
+    return p.url()
+  }
+  const a=await create('Sân A')
+  await p.click('[data-cmd="project.edit"]')
+  await p.setInputFiles('[data-file]',{name:'actor.glb',mimeType:'model/gltf-binary',buffer:triangle()})
+  await p.fill('[data-note]','A only')
+  await p.click('[data-save]')
+  await p.waitForFunction(()=>document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
+  await p.click('[data-done]')
+  await p.click('#entries button')
+  await p.waitForSelector('[data-clip="Rise"]')
+  await p.evaluate(()=>window.__studio.timeline.seek(.5))
+  assert.equal(await p.evaluate(()=>window.__studio.characters.model().triangles),1)
+  await p.click('[data-cmd="project.edit"]')
+  await p.fill('[data-note]','A saved')
+  await p.click('[data-save]')
+  await p.waitForFunction(()=>document.querySelector('[data-status]')?.textContent.includes('Đã lưu'))
+  await p.click('[data-home]')
+  await p.waitForURL(base)
+  const b=await create('Sân B')
+  assert.notEqual(a,b)
+  await p.click('[data-cmd="project.edit"]')
+  await p.waitForSelector('[data-note]')
+  assert.equal(await p.inputValue('[data-note]'),'')
+  await p.click('[data-done]')
+  await p.click('[data-cmd="editor.workshop"]')
+  await p.waitForSelector('#workshop:visible')
+  await p.click('[data-cmd="editor.workshop"]')
+  await p.goto(a)
+  await ready()
+  assert.equal(await p.evaluate(()=>window.__studio.timeline.clip),'Rise')
+  assert.equal(await p.evaluate(()=>window.__studio.snapshot().t),.5)
+  assert.deepEqual(errors,[])
+  console.log('Standalone editor, workshop, timeline, project isolation and restore passed')
+}finally{
+  await browser?.close()
+  await server.close()
+}

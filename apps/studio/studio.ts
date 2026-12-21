@@ -1614,7 +1614,7 @@ export function mount(host: StudioHost) {
   commands.add(
     { id: "camera.shot", title: "Góc máy", group: "Camera", run: (s) => (cam.setShot(s as Shot), sync()) },
     { id: "camera.spin", title: "Tự quay vòng", group: "Camera", run: () => ((cam.spin = !cam.spin), sync()) },
-    { id: "project.edit", title: "Dự án · Studio Demo", group: "Điều hướng", run: async () => (await import("./project/panel")).openProject(true) },
+    { id: "project.edit", title: "Dự án · Tài nguyên", group: "Điều hướng", run: async () => (await import("./project/panel")).openProject(true) },
     { id: "ui.show", title: "Mở workspace, tab, bảng hoặc lớp nổi", group: "Điều hướng", run: (id) => showTarget(need(id)) },
     {
       id: "ui.toggle",
@@ -2057,7 +2057,10 @@ export function mount(host: StudioHost) {
   }
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
-  const ready = applied.then(() => ({ item: item.id, set: { ...host.items } }));
+  const ready = applied.then(async () => {
+    try { await (await import("./project/session")).resumeProject() }
+    catch { toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại.") }
+  }).then(() => ({ item: item.id, set: { ...host.items } }));
   // For tests and tools: version 1 as before but `safe` (tests/contracts/studio-api.json), plus versions 2 and 3 (apps/studio/api.ts).
   Object.assign(window, {
     __studio: studioApi({
@@ -2215,7 +2218,7 @@ export function mount(host: StudioHost) {
   });
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
-  void import("./project/session").then(m => m.resumeProject()).catch(() => toast("Chưa nạp được dữ liệu trên máy. Mở Dự án để thử lại."));
+
 
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------
   /** A move played twice in fixed steps, one seed a run, and the pictures `frames` steps in compared. */

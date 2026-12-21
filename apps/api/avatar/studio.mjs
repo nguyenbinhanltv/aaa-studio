@@ -37,6 +37,7 @@ import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {Store,Fault,home,guardPath,id as projectId} from '../db.ts';
 import {indexAvatars,addAvatarVersion,avatarIndex,avatarVersionFile,pickAvatarVersion} from '../avatars.ts';
 
+import { listProjects } from '../projects.ts';
 export const ENGINE_VERSION='2.0.0';
 export const baseOf=project=>`/studio-api/v1/projects/${project}/avatars`;
 /** [, project, rest, search] of a URL under /studio-api/v1/projects/<project>/avatars. */
@@ -54,7 +55,8 @@ export function avatarRoot(project,h=home()){
 export function knownProject(project,env=process.env){
  if(!projectId.safeParse(project).success)return false;
  const listed=String(env.AAA_PROJECTS||env.AAA_PROJECT||'').split(',').map(s=>s.trim());
- return listed.includes(project)||fs.existsSync(path.join(ROOT,'projects',project,'project.json'));
+ return listed.includes(project)||fs.existsSync(path.join(ROOT,'projects',project,'project.json'))||
+   (project.startsWith('local-') && listProjects().some(row=>row.id===project));
 }
 
 // The engine's path for the part after <base>.
