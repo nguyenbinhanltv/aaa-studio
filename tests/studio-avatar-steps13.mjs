@@ -1,0 +1,408 @@
+// Round A4 (docs/planning/charakuru.md section 4): steps 1-3 of Xưởng nhân vật, Nguồn, Ảnh and Kiểm mesh, on a build
+// served by vite preview (headless, muted, port 14288) with the in-browser mock API and its sample data
+// (apps/studio/avatar/steps/sample.ts: pictures drawn in the page, small FBX meshes); no outside service. Checks the
+// kit's behaviour (tests/fixtures/avatar-workflow.json, charakuru/public/app/steps/early.mjs, early-3d.mjs):
+//   source    the drop zone and the tips until there is a picture; Đặc điểm cần giữ only with a picture; the images
+//             request refused without one; a file that is not PNG, JPEG or WebP refused on screen, one whose bytes are
+//             not a picture refused by the server, one over 20 MB refused (too_large); a PNG taken, its size shown;
+//             zoom ×1.25 a step, Vừa khung; the images request carries the features (the server's input)
+//   images    after the agent's images: the sheet with the source and 8 images; models asked only with all 8 and no
+//             marks; an image opens large; pen, ring, arrow and pin drawn with the mouse (a short drag is no ring),
+//             numbered in order, their notes in the Bước pane; a note saved; Làm lại cả ảnh at most once per image;
+//             erase; undo and redo (Ctrl+Z); the marked picture sent for the agent and removed with its marks; with
+//             marks only image-fix shows, with its count, and its input lists the numbered notes and the redo; the
+//             fix gives new versions of the marked images and ends their marks; prev and next go round; read-only
+//             while looking back
+//   mesh      after the agent's models: the head and body FBX read through the engine (packages/avatar/models.mjs), a
+//             grey solid on the turntable of the shared stage, the file's vertices, triangles and materials; Thân,
+//             Wireframe, Xoay chậm, Chính diện; Dựng lại thân asks regenerate {part: body}, the screen says the agent
+//             remakes it and shows the new mesh after complete; read-only while the agent works
+//   gpu       one WebGL context; going through steps 1-3 three times leaves the geometries and textures as they were
+//   idle      an idle step writes no DOM (childList) in the panels, the strip or the frame
+//   a11y      axe (wcag2a, wcag2aa, wcag21aa, wcag22aa) on the three steps: 0 serious or critical
+// Writes <buildDir>/studio-avatar-steps13.json, studio-avatar-steps13.png (the mesh) and studio-avatar-steps13-source,
+// -image (compared with the source) and -sheet .png.
+//   node tests/studio-avatar-steps13.mjs <buildDir>
+import { demoURL } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-avatar-steps13.mjs <buildDir>', true)
+const say = (...a) => console.log('[studio-avatar-steps13]', ...a)
+const report = {}
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14288, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    window.__gl = []
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest)
+      if (c && /webgl/.test(kind) && !window.__gl.some((x) => x.c === c)) window.__gl.push(c)
+      return c
+    }
+  })
+  await page.goto(demoURL(base + '?ws=animation'))
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForTimeout(600)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+  const st = () => v(() => window.__studio.avatar.state())
+  const early = () => v(() => window.__studio.avatar.early.state())
+  const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const refresh = async () => {
+    await v(() => window.__studio.avatar.refresh())
+    await frames()
+  }
+  const agent = (what, ...a) => v(([w, a]) => window.__studio.avatar.agent[w](...a), [what, a])
+  const enabled = (id) => v((id) => window.__studio.commands.list().find((c) => c.id === id).enabled, id)
+  const shown = (sel) => v((sel) => [...document.querySelectorAll(sel)].filter((n) => n.checkVisibility()).length, sel)
+  const lastLog = async () => (await st()).log[0]
+  const ask = async (args) => {
+    const asked = run('avatar.ask', args)
+    await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
+    const text = await v(() => document.querySelector('.av-request textarea').value)
+    await page.click('.av-request [data-act="copy-request"]')
+    await asked
+    await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+    return { id: (await st()).request.id, text }
+  }
+  const finish = async (rid) => {
+    await agent('begin', rid)
+    await agent('complete', rid)
+    await refresh()
+  }
+  const loaded = () => page.waitForFunction(() => window.__studio.avatar.early.state().loaded, null, { timeout: 10000 })
+  await v(() => window.__studio.ui.show('panel:dock'))
+  await v(() => window.__studio.ui.show('panel:inspector'))
+  await v(() => window.__studio.ui.show('ws:charakuru'))
+  await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
+  await v(() => window.__studio.ui.show('tab:Bước'))
+  await page.addScriptTag({ path: AXE })
+  const axe = async (label) => {
+    const r = await v(async () => {
+      const out = await window.axe.run(document.querySelector('#studio'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })
+      return out.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical').map((x) => ({ id: x.id, nodes: x.nodes.slice(0, 3).map((n) => { const e = document.querySelector(n.target.join(' ')); return n.target.join(' ') + (e ? ` [${e.getAttribute('aria-label') ?? ''} | ${e.textContent}]` : '') }) }))
+    })
+    ;(report.axe ??= {})[label] = r
+    assert.deepEqual(r, [], `axe on ${label}: ` + JSON.stringify(r))
+  }
+  const glBefore = await v(() => window.__gl.length)
+  const byName = async (name) => (await st()).characters.find((c) => c.name === name)
+
+  // ---- source ----
+  const a = await byName('Nhân vật mẫu A')
+  assert(await run('avatar.pick', a.id))
+  await loaded()
+  await frames()
+  const empty = await v(() => ({
+    wide: 'wide' in document.querySelector('#studio [data-ui="avatar-frame"]').dataset,
+    drop: !!document.querySelector('#studio .av-drop')?.checkVisibility(),
+    tips: [...document.querySelectorAll('#studio .av-tips li strong')].filter((n) => n.checkVisibility()).map((n) => n.textContent),
+    features: !!document.querySelector('#studio [data-field="features"]')?.checkVisibility(),
+  }))
+  const imagesButton = () => v(() => { const b = document.querySelector('#studio [data-ask="images"]'); return b && { disabled: b.disabled, title: b.title } })
+  report.sourceEmpty = { ...empty, images: await imagesButton() }
+  assert(empty.wide && empty.drop, 'no wide frame or no drop zone: ' + JSON.stringify(empty))
+  assert.deepEqual(empty.tips, ['Cả người', 'Một nhân vật', 'Ít che khuất', 'Nền đơn giản'])
+  assert(!empty.features, 'Đặc điểm cần giữ shows before the source picture')
+  assert((await imagesButton()).disabled && /cần ảnh nguồn/.test((await imagesButton()).title), 'the images request is not refused without a picture')
+  await axe('source, empty')
+  // Refused: not a picture type; a picture type whose bytes are not a picture; over 20 MB.
+  await v(() => window.__studio.commands.run('avatar.sourcePick', new File(['xin chào'], 'a.txt', { type: 'text/plain' })))
+  assert(/không phải PNG, JPEG hoặc WebP/.test(await lastLog()), 'a text file: ' + (await lastLog()))
+  await v(() => window.__studio.commands.run('avatar.sourcePick', new File([new Uint8Array([1, 2, 3, 4])], 'b.png', { type: 'image/png' })))
+  assert(/Không tải được ảnh nguồn: Yêu cầu không hợp lệ/.test(await lastLog()), 'bad bytes: ' + (await lastLog()))
+  await v(() => { const big = new Uint8Array(20 * 1024 * 1024 + 1); big.set([0x89, 0x50, 0x4e, 0x47]); return window.__studio.commands.run('avatar.sourcePick', new File([big], 'c.png', { type: 'image/png' })) })
+  assert(/Tệp quá lớn/.test(await lastLog()), 'over 20 MB: ' + (await lastLog()))
+  assert.equal((await early()).source, null)
+  const took = await v(async () => {
+    const c = document.createElement('canvas')
+    c.width = 300
+    c.height = 400
+    const g = c.getContext('2d')
+    g.fillStyle = '#88aadd'
+    g.fillRect(0, 0, 300, 400)
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'))
+    return window.__studio.commands.run('avatar.sourcePick', new File([blob], 'nguon.png', { type: 'image/png' }))
+  })
+  assert.equal(took, true, 'the PNG was not taken')
+  await refresh()
+  const withSource = await v(() => ({
+    size: document.querySelector('#studio [data-source="size"]')?.textContent,
+    img: !!document.querySelector('#studio .av-checker img')?.checkVisibility(),
+    drop: !!document.querySelector('#studio .av-drop')?.checkVisibility(),
+    features: !!document.querySelector('#studio [data-field="features"]')?.checkVisibility(),
+  }))
+  report.source = { ...withSource, log: await lastLog() }
+  assert.deepEqual((await early()).source, { width: 300, height: 400 })
+  assert(withSource.size === 'Ảnh nguồn: 300 × 400 px' && withSource.img && !withSource.drop && withSource.features, 'the picture: ' + JSON.stringify(withSource))
+  assert.equal((await imagesButton()).disabled, false, 'the images request stays refused with a picture')
+  assert.equal(await run('avatar.sourceZoom', '+'), 1.25)
+  assert.equal(await run('avatar.sourceZoom', '-'), 1)
+  await run('avatar.sourceZoom', '+')
+  assert.equal(await run('avatar.sourceZoom', 'fit'), 1)
+  await v(() => { const e = document.querySelector('#studio [data-field="features"]'); e.value = 'Tóc xanh, mắt đỏ'; e.dispatchEvent(new Event('change')) })
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13-source.png') })
+  await axe('source, picture')
+  const imagesAsk = await ask('images')
+  assert(/Đặc điểm cần giữ: Tóc xanh, mắt đỏ/.test(imagesAsk.text), 'the images request does not carry the features: ' + imagesAsk.text)
+  await finish(imagesAsk.id)
+  assert.equal((await st()).place, 'images')
+  await loaded()
+  await page.waitForFunction(() => window.__studio.avatar.early.state().images.length === 8, null, { timeout: 10000 })
+  say('source: drop zone and tips, three refusals, PNG 300 × 400 taken, zoom, features in the images request')
+
+  // ---- images ----
+  await frames()
+  const sheet = await v(() => ({
+    figs: [...document.querySelectorAll('#studio .av-sheet button.av-fig')].filter((n) => n.checkVisibility()).map((n) => n.dataset.image),
+    models: (() => { const b = document.querySelector('#studio [data-ask="models"]'); return b && !b.disabled })(),
+    fix: !!document.querySelector('#studio [data-ask="image-fix"]'),
+  }))
+  report.sheet = sheet
+  assert.deepEqual(sheet.figs, ['source', 'head-front', 'head-left', 'head-right', 'head-back', 'body-front', 'body-left', 'body-right', 'body-back'])
+  assert(sheet.models && !sheet.fix, 'with 8 images and no marks, models is asked (and not image-fix): ' + JSON.stringify(sheet))
+  await page.click('#studio .av-sheet button.av-fig[data-image="head-front"]')
+  await frames()
+  assert.equal((await early()).open, 'head-front')
+  let box
+  const measure = async () => (box = await v(() => { const r = document.querySelector('#studio .av-art .av-svg').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }))
+  await measure()
+  const at = (fx, fy) => [box.x + box.w * fx, box.y + box.h * fy]
+  const drag = async (from, to, steps = 12) => {
+    await page.mouse.move(...at(...from))
+    await page.mouse.down()
+    await page.mouse.move(...at(...to), { steps })
+    await page.mouse.up()
+    await frames()
+  }
+  await drag([0.2, 0.2], [0.5, 0.4]) // pen (the default tool)
+  await run('avatar.markTool', 'ring')
+  await drag([0.3, 0.5], [0.6, 0.7])
+  await drag([0.3, 0.5], [0.305, 0.505], 2) // too short: no ring
+  await run('avatar.markTool', 'arrow')
+  await run('avatar.markColor', '#3d8bfd')
+  await drag([0.8, 0.8], [0.6, 0.6])
+  await run('avatar.markTool', 'pin')
+  await page.mouse.click(...at(0.5, 0.15))
+  await frames()
+  let e = await early()
+  report.drawn = e.marks
+  assert.deepEqual(e.marks.map((m) => [m.n, m.key, m.type]), [[1, 'head-front', 'pen'], [2, 'head-front', 'ring'], [3, 'head-front', 'arrow'], [4, 'head-front', 'pin']], 'the marks: ' + JSON.stringify(e.marks))
+  assert(e.marks[0].points > 2 && e.marks[1].points === 2 && e.marks[3].points === 1, 'the points: ' + JSON.stringify(e.marks))
+  const svgMarks = await shown('#studio .av-art .av-mk')
+  assert.equal(svgMarks, 4, 'the marks drawn over the image')
+  // The pin's note took the focus; write it.
+  assert.equal(await v(() => document.activeElement?.dataset.note), e.marks[3].id, 'the new mark\'s note is not focused')
+  await page.keyboard.type('Thêm nốt ruồi')
+  await v(() => document.activeElement.dispatchEvent(new Event('change')))
+  await page.waitForTimeout(600)
+  const saved = await v((id) => window.__studio.avatar.api.getEarly(id).then((d) => d.marks.items.map((m) => [m.id, m.type, m.note, m.color])), a.id)
+  assert.deepEqual(saved.map((m) => m[2]), ['', '', '', 'Thêm nốt ruồi'], 'the note is not saved: ' + JSON.stringify(saved))
+  assert.equal(saved[2][3], '#3d8bfd', 'the arrow keeps its colour')
+  // Làm lại cả ảnh: one per image, a toggle.
+  await v(() => document.activeElement?.blur())
+  assert.equal(await run('avatar.whole'), true)
+  assert.equal(await run('avatar.whole'), false)
+  assert.equal(await run('avatar.whole'), true)
+  e = await early()
+  assert.equal(e.marks.filter((m) => m.type === 'whole').length, 1, 'more than one whole mark on an image')
+  // Undo and redo (Ctrl+Z on the stage).
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  await frames()
+  assert.equal((await early()).marks.filter((m) => m.type === 'whole').length, 0, 'Ctrl+Z does not take the whole mark back')
+  assert(await v(() => window.__studio.history.redo()))
+  assert.equal((await early()).marks.length, 5)
+  // Erase: a pin on another image, then the erase tool on it.
+  assert.equal(await run('avatar.imageNext'), 'head-left')
+  await run('avatar.markTool', 'pin')
+  await frames()
+  await measure()
+  await page.mouse.click(...at(0.5, 0.5))
+  await frames()
+  assert.equal((await early()).marks.length, 6)
+  await v(() => document.activeElement?.blur())
+  await run('avatar.markTool', 'erase')
+  const pin = await v(() => { const r = document.querySelector('#studio .av-art .av-mk circle').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })
+  await page.mouse.click(...pin)
+  await frames()
+  assert.equal((await early()).marks.length, 5, 'erase did not remove the pin')
+  // Prev and next go round through the source and the images.
+  assert.equal(await run('avatar.imagePrev'), 'head-front')
+  assert.equal(await run('avatar.imagePrev'), 'source')
+  assert.equal(await run('avatar.imagePrev'), 'body-back')
+  assert.equal(await run('avatar.imageNext'), 'source')
+  assert.equal(await enabled('avatar.markTool'), false, 'the source picture takes marks')
+  assert.equal(await run('avatar.image', 'head-front'), true)
+  assert.equal(await run('avatar.compare'), true)
+  await frames()
+  assert.equal(await shown('#studio .av-ref img'), 1, 'Đặt cạnh ảnh nguồn')
+  await frames()
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13-image.png') })
+  await run('avatar.compare')
+  await axe('images, one image with marks')
+  // The marked picture for the agent.
+  await page.waitForTimeout(1600)
+  const overlays = await agent('overlays', a.id)
+  report.overlays = overlays
+  assert(overlays['head-front'] > 1000 && Object.keys(overlays).length === 1, 'the marked picture: ' + JSON.stringify(overlays))
+  // With marks: only image-fix, with the count; Xóa mọi dấu.
+  assert.equal(await run('avatar.imageBack'), true)
+  await frames()
+  const withMarks = await v(() => ({
+    models: !!document.querySelector('#studio [data-ask="models"]'),
+    fix: document.querySelector('#studio [data-ask="image-fix"]')?.textContent,
+    notes: [...document.querySelectorAll('#studio .av-note .av-nimg strong')].map((n) => n.textContent),
+    count: document.querySelector('#studio .av-fig[data-image="head-front"] .av-cnt')?.textContent,
+    whole: !!document.querySelector('#studio .av-fig[data-image="head-front"] .av-whole')?.checkVisibility(),
+  }))
+  report.withMarks = withMarks
+  assert(!withMarks.models && withMarks.fix === 'Nhờ agent: Vẽ lại ảnh đã đánh dấu (5)', 'the agent buttons with marks: ' + JSON.stringify(withMarks))
+  assert.deepEqual(withMarks.notes, ['1. Đầu · trước', '2. Đầu · trước', '3. Đầu · trước', '4. Đầu · trước', '5. Đầu · trước'])
+  assert(withMarks.count === '4' && withMarks.whole, 'the sheet does not show the marks: ' + JSON.stringify(withMarks))
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13-sheet.png') })
+  await axe('images, sheet with notes')
+  const before = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
+  const fix = await ask('image-fix')
+  assert(/4\. head-front: Thêm nốt ruồi/.test(fix.text) && /5\. head-front: làm lại cả ảnh/.test(fix.text), 'the image-fix input: ' + fix.text)
+  await finish(fix.id)
+  await page.waitForFunction(() => window.__studio.avatar.early.state().marks.length === 0, null, { timeout: 10000 })
+  const after = (await v((id) => window.__studio.avatar.api.getEarly(id), a.id)).images
+  assert(after['head-front'].url !== before['head-front'].url && after['head-left'].url === before['head-left'].url, 'image-fix changed the wrong images')
+  await page.waitForTimeout(1600)
+  report.fix = { text: fix.text, overlays: await agent('overlays', a.id) }
+  // Marks again, then Xóa mọi dấu: the marked picture goes too.
+  await run('avatar.image', 'body-front')
+  await run('avatar.markTool', 'pin')
+  await frames()
+  await measure()
+  await page.mouse.click(...at(0.4, 0.4))
+  await page.waitForTimeout(1600)
+  assert((await agent('overlays', a.id))['body-front'] > 0, 'no marked picture for body-front')
+  await v(() => document.activeElement?.blur())
+  await run('avatar.marksClear')
+  await page.waitForTimeout(1600)
+  assert.deepEqual(await agent('overlays', a.id), {}, 'Xóa mọi dấu left a marked picture')
+  await run('avatar.imageBack')
+  say('images: sheet of 9, pen ring arrow pin, a note saved, whole once, undo, erase, round nav, marked picture, image-fix (5), clear')
+
+  // ---- mesh ----
+  const models = await ask('models')
+  await finish(models.id)
+  assert.equal((await st()).place, 'candidates')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
+  await frames()
+  e = await early()
+  const spot = await v(() => window.__studio.avatar.stage())
+  report.mesh = { state: e.meshes, spot, turntable: e.turntable }
+  assert(!('wide' in (await v(() => ({ ...document.querySelector('#studio [data-ui="avatar-frame"]').dataset })))), 'the frame stays wide on Kiểm mesh')
+  assert(e.meshes.head.stats.v > 100 && e.meshes.head.stats.t > 100 && e.meshes.head.stats.m === 1, 'the head numbers: ' + JSON.stringify(e.meshes.head))
+  assert(spot.place === 'candidates' && spot.geometries >= 1 && e.turntable === 1, 'the mesh is not on the turntable: ' + JSON.stringify({ spot, e }))
+  const statText = await v(() => [...document.querySelectorAll('#studio [data-stat]')].map((n) => n.textContent))
+  assert(statText.every((t) => /^[\d.]+$/.test(t)), 'the numbers in the Bước pane: ' + statText)
+  assert.equal(await run('avatar.meshPart', 'body'), 'body')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshes.body.state === 'ready', null, { timeout: 15000 })
+  const g0 = (await v(() => window.__studio.avatar.stage())).geometries
+  assert.equal(await run('avatar.meshWire'), true)
+  await frames()
+  const g1 = (await v(() => window.__studio.avatar.stage())).geometries
+  assert(g1 > g0, 'Wireframe adds nothing: ' + g0 + ' -> ' + g1)
+  assert.equal(await run('avatar.meshWire'), false)
+  assert.equal(await run('avatar.meshSpin'), false)
+  assert.equal(await run('avatar.meshFront'), true)
+  assert.equal(await run('avatar.meshSpin'), true)
+  // Dựng lại thân.
+  const regen = run('avatar.ask', { kind: 'regenerate', input: { part: 'body' } })
+  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
+  const regenText = await v(() => document.querySelector('.av-request textarea').value)
+  await page.click('.av-request [data-act="copy-request"]')
+  await regen
+  await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+  const rid = (await st()).request.id
+  assert(/Phần dựng lại: thân/.test(regenText), 'the regenerate input: ' + regenText)
+  await agent('begin', rid)
+  await refresh()
+  const lockedLine = await v(() => document.querySelector('#studio [data-mesh="status"]')?.textContent)
+  assert(/Agent đang dựng lại thân/.test(lockedLine), 'the screen does not say the body is remade: ' + lockedLine)
+  assert.equal((await early()).readOnly, true, 'steps 1-3 stay writable while the agent works')
+  const { head: headBefore, body: { key: bodyBefore } } = (await early()).meshes
+  await agent('complete', rid)
+  await refresh()
+  await page.waitForFunction((k) => window.__studio.avatar.early.state().meshes.body.key !== k && window.__studio.avatar.early.state().meshes.body.state === 'ready', bodyBefore, { timeout: 15000 })
+  e = await early()
+  assert(e.meshes.head.key === headBefore.key && /\/body\//.test(e.meshes.body.key), 'regenerate changed the wrong part: ' + JSON.stringify(e.meshes))
+  assert.equal(await shown('#studio [data-ask="regenerate"][data-part]'), 2)
+  assert.equal(await v(() => !!document.querySelector('#studio [data-ask="materials"]')?.disabled), false, 'materials refused with both meshes')
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps13.png') })
+  await axe('mesh check')
+  say('mesh: head', e.meshes.head.stats, 'body', e.meshes.body.stats, '· wireframe, turn, front · regenerate body')
+
+  // ---- read-only while looking back ----
+  assert(await run('avatar.step', 'images'))
+  await frames()
+  assert.equal((await early()).readOnly, true)
+  await run('avatar.image', 'head-front')
+  await frames()
+  await measure()
+  assert.equal(await enabled('avatar.markTool'), false, 'marks can be made while looking back')
+  assert.equal(await shown('#studio .av-art + *, #studio [aria-label="Công cụ đánh dấu"]'), 0, 'the marking tools show while looking back')
+  const n0 = (await early()).marks.length
+  await page.mouse.click(...at(0.5, 0.5))
+  assert.equal((await early()).marks.length, n0, 'a mark was made while looking back')
+  await run('avatar.imageBack')
+
+  // ---- gpu and idle ----
+  const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))
+  const round = async () => {
+    for (const p of ['source', 'images', 'candidates']) {
+      await run('avatar.step', p)
+      await page.waitForTimeout(150)
+    }
+  }
+  await round()
+  const m0 = await mem()
+  for (let i = 0; i < 3; i++) await round()
+  const m1 = await mem()
+  report.memory = { before: m0, after: m1 }
+  assert.equal(m1.geometries, m0.geometries, 'geometries grew going through steps 1-3')
+  assert.equal(m1.textures, m0.textures, 'textures grew going through steps 1-3')
+  const gl = await v(() => window.__gl.length)
+  report.webgl = { before: glBefore, after: gl }
+  assert.equal(gl, glBefore, 'steps 1-3 made a WebGL context')
+  const idle = async (p) => {
+    await run('avatar.step', p)
+    await page.waitForTimeout(500)
+    return v(() => new Promise((done) => {
+      let n = 0
+      const o = new MutationObserver((l) => (n += l.filter((r) => r.type === 'childList' && r.target.closest?.('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], [data-ui="avatar-steps"], [data-ui="avatar-frame"]')).length))
+      o.observe(document.querySelector('#studio'), { subtree: true, childList: true })
+      setTimeout(() => (o.disconnect(), done(n)), 4500)
+    }))
+  }
+  report.idle = { images: await idle('images'), candidates: await idle('candidates') }
+  say('gpu: geometries', m0.geometries, '->', m1.geometries, '· textures', m0.textures, '->', m1.textures, '· contexts', glBefore, '->', gl, '· idle childList', JSON.stringify(report.idle))
+  assert.deepEqual(report.idle, { images: 0, candidates: 0 }, 'an idle step writes the DOM')
+  await v(() => window.__studio.ui.show('ws:sfx'))
+  await page.close()
+  assert.deepEqual(errors, [], 'page errors')
+} finally {
+  fs.writeFileSync(path.join(outDir, 'studio-avatar-steps13.json'), JSON.stringify(report, null, 2))
+  await browser.close()
+  await server.close()
+}
+say('passed ->', path.join(outDir, 'studio-avatar-steps13.json'))

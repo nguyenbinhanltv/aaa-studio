@@ -24,6 +24,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). |
 | Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. |
 | Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau mô hình ở khung Chính diện và Bên phải của bước Tỉ lệ. |
+| Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. |
+| Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. |
 | Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |

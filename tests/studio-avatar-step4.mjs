@@ -9,7 +9,7 @@
 //             when the drag ends and is one history entry; the Studio camera does not move with it; a click on the
 //             body chooses the body
 //   numbers   Chiều cao, Cỡ and the offsets typed into Nhập số; Về mặc định puts the part back
-//   guides    Ảnh ba mặt on and off (Shift+G), its size, height and sideways (per picture) and Về mặc định, each saved
+//   guides    Ảnh ba mặt on and off (Shift+H), its size, height and sideways (per picture) and Về mặc định, each saved
 //   undo      Ctrl+Z and redo take the last change back and forth, on screen and in the saved data
 //   keys      Shift+P changes the part
 //   readonly  a step already passed (character C, review) shows the step without the gizmo; its commands refuse
@@ -202,10 +202,10 @@ try {
   // ---- guides and keys ----
   await v(() => document.activeElement?.blur())
   const vis = (await ps()).threeView.visible
-  await page.keyboard.press('Shift+G')
+  await page.keyboard.press('Shift+H')
   await settled()
-  assert.equal((await early()).threeView.visible, !vis, 'Shift+G does not switch the guides')
-  await page.keyboard.press('Shift+G')
+  assert.equal((await early()).threeView.visible, !vis, 'Shift+H does not switch the guides')
+  await page.keyboard.press('Shift+H')
   await settled()
   assert(await run('avatar.guideSet', { key: 'scale', value: 110 }))
   assert(await run('avatar.guideSet', { key: 'x', value: 2, view: 'side' }))

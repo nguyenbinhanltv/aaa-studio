@@ -8,9 +8,11 @@
 //   - cancel while locked puts the character back as it was at begin;
 //   - remake goes back to an earlier step (optionally on a copy), finished goes off.
 // `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
+// Round A4: the data of steps 1-3 (source picture, images and marks, meshes) is ./steps/mock-early.ts.
 import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Request } from "./api";
 import { kindOf, placeIndex, RUNNING, type KindId, type Place, type StepId } from "./steps";
 import { mockProportion, patchProportion, proportionEarly, type MockProportion } from "./steps/proportion-mock";
+import { copyEarly, describe, done, emptyEarly, filled, patchMarks, produce, putOverlay, putSource, serverInput, undoAfter, type EarlyData } from "./steps/mock-early";
 
 /** The work list each kind reports through, as the agent's begin prints it (the real one comes from the server). */
 const WORK: Record<KindId, string[]> = {
@@ -38,6 +40,7 @@ interface Row {
   gazeScale: number;
   /** Round A5: placements and three-view settings (step 4 Tỉ lệ). */
   prop: MockProportion;
+  early: EarlyData;
 }
 interface Live extends Request {
   /** The character as it was at begin: put back by a cancel while locked. */
@@ -72,7 +75,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
   function add(name: string, step: StepId = "source", finished = false) {
     let id = "c_" + token(8);
     while (rows.has(id)) id = "c_" + token(8);
-    rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1, prop: mockProportion() });
+    rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1, prop: mockProportion(), early: emptyEarly() });
     return id;
   }
   const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error });
@@ -92,18 +95,12 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     job: current && current.characterId === r.id ? job(current) : null,
   });
   const detail = (r: Row): Detail => ({ ...item(r), files: { source: null, vrm: null }, info: { name: r.name, ...r.info }, vrmSize: 0, gazeScale: r.gazeScale, integrated: LEVEL[r.step] >= 4 });
-  const early = (r: Row): Early => ({
-    id: r.id,
-    updatedAt: r.updatedAt,
-    source: null,
-    features: r.features,
-    images: {},
-    marks: { items: [] },
-    production: null,
-    candidates: null,
-    // Round A5: assembled, placements, proportion, threeViews, threeView (none before step 4).
-    ...proportionEarly(r.prop, assembled(r)),
-  });
+  // Steps 1-3 (A4) come from the early data, step 4 (A5) from the proportion data; three views the agent made win.
+  const early = async (r: Row): Promise<Early> => {
+    const d = describe(r.id, r.updatedAt, r.features, await filled(r.early));
+    const p = proportionEarly(r.prop, assembled(r));
+    return { ...d, ...p, threeViews: Object.keys(d.threeViews ?? {}).length ? d.threeViews : p.threeViews };
+  };
   /** The assembly exists from step 4 on (the materials request made it). */
   const assembled = (r: Row) => r.finished || placeIndex(r.step) >= placeIndex("proportion");
   const touch = (r: Row) => (r.updatedAt = now());
@@ -115,18 +112,27 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     if (k.from !== place(r)) fail("bad_stage");
     const t = now();
     const steps = WORK[kind];
-    return { id: id ?? "r_" + token(10), characterId, kind, from: k.from, to: k.to, stage: "preview", steps, index: -1, line: "", progress: 0, error: null, input: clone(input ?? {}), createdAt: t, updatedAt: t };
+    const made = serverInput(kind, r.early, r.features, clone(input ?? {}));
+    return { id: id ?? "r_" + token(10), characterId, kind, from: k.from, to: k.to, stage: "preview", steps, index: -1, line: "", progress: 0, error: null, input: made, createdAt: t, updatedAt: t };
   }
   const text = (r: Request) => {
     const c = row(r.characterId);
-    return [`Việc nhờ agent: ${kindOf(r.kind).title}`, `Nhân vật: ${c.name} (${c.id})`, `Mã việc: ${r.id}`, "", "Đây là dữ liệu giả lập của Studio: không có agent nào nhận việc này."].join("\n");
+    // The input the agent reads (round A4): the marks and notes to fix, the part to make again.
+    const input = r.input as { marks?: { n: number; image: string; note: string }[]; redo?: { n: number; image: string }[]; part?: string; features?: string };
+    const lines = [
+      ...(input.features ? [`Đặc điểm cần giữ: ${input.features}`] : []),
+      ...(input.marks ?? []).map((m) => `${m.n}. ${m.image}: ${m.note || "(chưa ghi)"}`),
+      ...(input.redo ?? []).map((m) => `${m.n}. ${m.image}: làm lại cả ảnh`),
+      ...(input.part ? [`Phần dựng lại: ${input.part === "body" ? "thân" : "đầu"}`] : []),
+    ];
+    return [`Việc nhờ agent: ${kindOf(r.kind).title}`, `Nhân vật: ${c.name} (${c.id})`, `Mã việc: ${r.id}`, ...lines, "", "Đây là dữ liệu giả lập của Studio: không có agent nào nhận việc này."].join("\n");
   };
   const ordered = () => [...rows.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   if (o.seed !== false) {
-    add("Nhân vật mẫu C", "review", true);
-    add("Nhân vật mẫu B", "candidates");
+    const seeded = [add("Nhân vật mẫu C", "review", true), add("Nhân vật mẫu B", "candidates")];
     add("Nhân vật mẫu A", "source");
+    for (const id of seeded) row(id).early.fill = "candidates";
   }
 
   const api: AvatarApi = {
@@ -143,7 +149,7 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
     async duplicateCharacter(id) {
       const r = row(id);
       const copy = row(add(r.name + " (bản sao)", r.step, r.finished));
-      Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale, prop: clone(r.prop) });
+      Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale, prop: clone(r.prop), early: copyEarly(r.early) });
       return item(copy);
     },
     async deleteCharacter(id) {
@@ -202,7 +208,8 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       if (!copy) writable(id);
       if (placeIndex(from) >= placeIndex(place(r))) fail("bad_request");
       const target = copy ? row(add(r.name + " (bản sao)")) : r;
-      Object.assign(target, { step: from, finished: false, features: r.features, info: { ...r.info } });
+      Object.assign(target, { step: from, finished: false, features: r.features, info: { ...r.info }, early: copy ? copyEarly(await filled(r.early)) : await filled(r.early) });
+      undoAfter(target.early, from);
       // Back before step 4 undoes the assembly: the next materials request makes new placements.
       target.prop = placeIndex(from) < placeIndex("proportion") ? mockProportion() : clone(r.prop);
       touch(target);
@@ -251,18 +258,21 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
         const refused = patchProportion(r.prop, patch, assembled(r));
         if (refused) throw new AvatarError("bad_request", refused, 400);
       }
+      if (patch.marks !== undefined) patchMarks(await filled(r.early), patch.marks);
       touch(r);
       return early(r);
     },
-    async putSource(id) {
+    async putSource(id, file) {
       const r = row(id);
       writable(id);
+      await putSource(await filled(r.early), file);
       touch(r);
       return early(r);
     },
-    async putOverlay(id) {
-      row(id);
+    async putOverlay(id, key, png) {
+      const r = row(id);
       writable(id);
+      putOverlay(r.early, key, png);
       return { ok: true };
     },
     listMotions: async () => [],
@@ -296,11 +306,16 @@ export function mockAvatarApi(o: { seed?: boolean } = {}) {
       const r = live(requestId);
       if (!RUNNING.includes(r.stage)) fail("bad_stage");
       const c = row(r.characterId);
+      // What the agent registers before it reports (the samples), then the kind's done-check.
+      await produce(await filled(c.early), r.kind, r.input);
+      if (!done(c.early, r.kind)) fail("not_ready");
       if (r.to) Object.assign(c, { step: r.to, finished: false });
       touch(c);
       current = null;
       return { ok: true, step: r.to };
     },
+    /** The marked pictures the screen sent for a character (the kit's work/marks/<key>.png): key and size. */
+    overlays: (id: string) => Object.fromEntries(Object.entries(row(id).early.overlays).map(([k, b]) => [k, b.size])),
     async fail(requestId: string, reason = "") {
       const r = live(requestId);
       Object.assign(r, { stage: "failed", error: { message: reason || "Agent không gửi lý do." }, updatedAt: now() });

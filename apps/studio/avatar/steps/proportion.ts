@@ -631,7 +631,7 @@ export function proportionStep(o: {
     { id: "avatar.part", title: "Đổi phần chỉnh tỉ lệ (đầu, thân)", group: GROUP, keys: ["Shift+P"], enabled: inStep, why, run: choosePart },
     { id: "avatar.propSet", title: "Đặt số tỉ lệ", group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
     { id: "avatar.propReset", title: "Đưa phần đang chỉnh về mặc định", group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
-    { id: "avatar.guides", title: "Hiện hoặc ẩn ảnh ba mặt", group: GROUP, keys: ["Shift+G"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: toggleGuides },
+    { id: "avatar.guides", title: "Hiện hoặc ẩn ảnh ba mặt", group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: toggleGuides },
     { id: "avatar.guideView", title: "Chọn ảnh ba mặt để khớp", group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? "nhân vật chưa có ảnh ba mặt", run: (v) => (v === "front" || v === "side" ? (fitting.set(v), v) : false) },
     { id: "avatar.guideSet", title: "Đặt số ảnh ba mặt", group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: setGuide },
     { id: "avatar.guideReset", title: "Đưa ảnh ba mặt về mặc định", group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: resetGuides },
@@ -668,7 +668,7 @@ export function proportionStep(o: {
     return { key, f };
   });
   const resetButton = button({ variant: "outline", size: "sm", cmd: "avatar.propReset", attrs: { title: "Đưa phần đang chỉnh về cỡ 100% trên chỗ ngồi của nó" } }, "Về mặc định");
-  const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: "Hiện hoặc ẩn ảnh ba mặt (Shift+G)", data: { guides: "" } } }, "Hiện ảnh ba mặt");
+  const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: "Hiện hoặc ẩn ảnh ba mặt (Shift+H)", data: { guides: "" } } }, "Hiện ảnh ba mặt");
   const viewButtons = (["front", "side"] as const).map((v) => button({ variant: "outline", size: "sm", cmd: "avatar.guideView", args: v, attrs: { data: { fit: v } } }, VIEW_WORDS[v]));
   const guideField = (key: GuideKey, label: string, min: number, max: number, step: number, unit: string) => {
     const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd });
@@ -746,8 +746,8 @@ export function proportionStep(o: {
   });
 
   /* ---------- the frame: the source picture ---------- */
-  const sourceImg = h("img", { alt: "Ảnh gốc" });
-  const source = h("figure", { class: "av-prop-source", hidden: true }, sourceImg, h("figcaption", null, "Ảnh gốc"));
+  const sourceImg = h("img", { alt: "Ảnh nguồn" });
+  const source = h("figure", { class: "av-prop-source", hidden: true }, sourceImg, h("figcaption", null, "Ảnh nguồn"));
   o.frame.append(source);
   effect(() => {
     const url = active() ? (data()?.source?.url ?? null) : null;

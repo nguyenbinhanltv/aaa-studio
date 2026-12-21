@@ -4,7 +4,8 @@
 // materials, textures disposed), so going through the steps does not grow the GPU memory (docs/planning/charakuru.md
 // section 5). Until A4-A6 bring the steps' tools, each step's content is a placeholder in grey: the source picture's
 // frame, the grid of 8 images, the two meshes, the meshes with the three frames, the figure with bones, the head, the
-// figure walking and the finished figure on its plinth.
+// figure walking and the finished figure on its plinth. A step with tools of its own puts a builder in `builders`
+// (round A4: steps 1-3, apps/studio/avatar/steps/).
 import * as T from "three";
 import { placeName, type Place } from "./steps";
 
@@ -113,32 +114,37 @@ export function avatarStage(scene: T.Scene) {
   holder.add(floor);
   let content: T.Group | null = null;
   let shown: Place | null = null;
-  /** Geometries and textures the steps made and have not given back. */
-  const live = { geometries: 0, textures: 0 };
-  const count = (o: T.Object3D, by: number) =>
-    o.traverse((n) => {
-      const m = n as T.Mesh;
-      if (m.geometry) live.geometries += by;
-      for (const mat of [m.material].flat()) if (mat) for (const v of Object.values(mat)) if (v instanceof T.Texture) live.textures += by;
+  /** Geometries and textures the step on view holds (counted when asked: a step may add what it loads later). */
+  const live = () => {
+    const n = { geometries: 0, textures: 0 };
+    content?.traverse((o) => {
+      const m = o as T.Mesh;
+      if (m.geometry) n.geometries++;
+      for (const mat of [m.material].flat()) if (mat) for (const v of Object.values(mat)) if (v instanceof T.Texture) n.textures++;
     });
+    return n;
+  };
   const size = { tall: 1.7, wide: 1.4 };
+  /** A step's own content in place of its placeholder (rounds A4-A6): a group, filled now or once its files load. */
+  const builders: Partial<Record<Place, () => T.Group>> = {};
   return {
     holder,
     at,
     size,
+    builders,
     /** Show a step's content (freeing the step before), or nothing (null: the holder hides). */
     show(p: Place | null) {
       if (p === shown) return;
       if (content) {
-        count(content, -1);
         free(content);
         content = null;
       }
       shown = p;
       holder.visible = !!p;
       if (!p) return;
-      content = placeholder(p);
-      count(content, 1);
+      content = builders[p]?.() ?? placeholder(p);
+      content.name ||= "avatar_step_" + p;
+      content.userData.label ??= placeName(p);
       holder.add(content);
     },
     lift(y: number) {
@@ -151,6 +157,6 @@ export function avatarStage(scene: T.Scene) {
     head: () => at.y + 1.55,
     top: () => size.tall + 0.1,
     /** What is on the spot now, for __studio.avatar.stage(). */
-    info: () => ({ place: shown, visible: holder.visible, label: (content?.userData.label as string | undefined) ?? null, ...live }),
+    info: () => ({ place: shown, visible: holder.visible, label: (content?.userData.label as string | undefined) ?? null, ...live() }),
   };
 }
