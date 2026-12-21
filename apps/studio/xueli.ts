@@ -13,6 +13,7 @@
 // each move at the frame the next one may start and ease over 6 frames, as the Combat viewer does.
 import * as T from "three";
 import { pinnedModel } from "./project/session";
+import { fitXuyenVu } from "../../projects/studio-demo/content/characters/ta-hoi-yen-fit";
 import type { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
@@ -127,7 +128,8 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   const body = new T.Group();
   holder.add(body);
 
-  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: 1.45 };
+  const fitting = character.id === "ta-hoi-yen" && new URLSearchParams(location.search).get("equip") === "xuyen-vu";
+  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: fitting ? 1.82 : 1.45 };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
@@ -220,8 +222,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
         }
         if (entries.size) play("idle");
         else {
-          // Static handoff: keep the approved bind pose and initialize springs on this stand.
+          // The normal handoff stays in bind pose. A fitting link only affects this instance.
           holder.updateMatrixWorld(true);
+          if (fitting) fitXuyenVu(model);
           model.springBoneManager?.reset();
           model.update(0);
         }

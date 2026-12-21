@@ -139,7 +139,7 @@ Tham số trùng với lúc trang vừa mở (workspace Hoạt ảnh, lưới tr
 
 ## Chọn mục (cây mục ở bảng Danh mục)
 
-**Tạ Hồi Yến · Xie Huiyan v2** nằm trong **Nhân vật** của Studio Demo. Mở trực tiếp bằng `?project=studio-demo&ws=character&item=ta-hoi-yen`. Studio chỉ nạp VRM khi chọn nhân vật. Bản này có tư thế chữ T và 26 blendshape. Katana và clip chiến đấu chưa có trong bản bàn giao.
+**Tạ Hồi Yến · Xie Huiyan v2** nằm trong **Nhân vật** của Studio Demo. Mở trực tiếp bằng `?project=studio-demo&ws=character&item=ta-hoi-yen`. Studio chỉ nạp VRM khi chọn nhân vật. Bản này có tư thế chữ T và 26 blendshape. Chọn **Vũ khí → Xuyên Vũ** (`?project=studio-demo&ws=character&item=w:xuyen-vu`) để xem katana và vỏ rời trên bàn xoay, kể cả khi máy chưa có VRM. Để xem thử kiếm trên tay phải, dùng `?project=studio-demo&ws=character&item=ta-hoi-yen&equip=xuyen-vu` sau khi nhập VRM. Bỏ `equip` để trở về tư thế chữ T. Đây là tư thế tĩnh, chưa có clip chiến đấu.
 
 Trên máy mới, mở **Dự án**, nhập `Xie-Huiyan-v2.vrm` đã duyệt, lưu rồi chọn **Tạ Hồi Yến**. Studio nhận bản đã lưu theo SHA-256, kể cả khi đã đổi nhãn. Nếu thiếu tệp, xem [cách cài model](../production/assets.md).
 

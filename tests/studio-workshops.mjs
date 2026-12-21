@@ -8,7 +8,7 @@
 // Part arena (A1): the Studio opens on the shared stage (Studio v3 N1, apps/studio/stagekit/; Lưới trung tính before), in
 // its Sáng mode, and compiles the other arenas and the weapon stand
 // once (__studio.arena().warm). After that the lights the renderer sees, by type, and renderer.info.programs stay the same
-// through the keys 1 2 3 1, the two weapons on the stand (w:jian, w:heaven: the stand's light at 2.2, back to
+// through the keys 1 2 3 1, the weapons on the stand (w:jian, w:heaven, w:xuyen-vu: the stand's light at 2.2, back to
 // 0 after), the dark ground and the arena buttons: 0 programs linked. The fill light fades to the arena's level. 1 2 3 do
 // nothing while typing in a field or while the Phòng tập has the controls. The old names: __studio.backdrop("studio")
 // opens the grid on its light ground, "arena" the old arena.
@@ -129,7 +129,7 @@ async function arena() {
 
   // The weapon stand: the rig's own light, nothing added.
   r.weapons = []
-  for (const w of ['w:jian', 'w:heaven']) {
+  for (const w of ['w:jian', 'w:heaven', 'w:xuyen-vu']) {
     await ev((w) => window.__studio.choose(w), w)
     await wait(900)
     const s = await now(), stand = await ev(() => window.__studio.weapon())
@@ -272,7 +272,7 @@ async function character() {
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.origin, e.files[0]]))
   // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
-  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven'], 'the book')
+  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven', 'w:xuyen-vu'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))

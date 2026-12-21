@@ -6,6 +6,12 @@ Models live under `public/assets/`. Files of 5 MB or more are not committed (see
 
 Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/studio-demo/content/characters/ta-hoi-yen.ts) pins the SHA-256 of the approved Charakuru export. The binary is not tracked or copied into the build. In Studio Demo, import the original `Xie-Huiyan-v2.vrm` through the project panel and save. A previous GLB import with identical bytes also works. The project editor accepts self-contained GLB and VRM up to 22 MiB. A reset removes the local reference until the project is restored or the file imported again.
 
+### Xuyên Vũ
+
+The [katana and scabbard](../../projects/studio-demo/content/weapons/xuyen-vu.ts) use vertex colours. The stand (`w:xuyen-vu`) needs no VRM. With the private model installed, open `?project=studio-demo&ws=character&item=ta-hoi-yen&equip=xuyen-vu` to inspect the [right-hand fit](../../projects/studio-demo/content/characters/ta-hoi-yen-fit.ts). Normal character links keep the T-pose.
+
+Use Node 24 and run `node tools/studio/export-xuyen-vu.mjs <output-directory>` to produce separate self-contained GLBs. The exporter reopens both files and checks dimensions, sockets and sampled clearance in the sheathed position. Both origins coincide at the guard when sheathed. In metres, +Y runs from `Socket_Weapon_Base` to the blade end at Y = 1. The 32 cm hilt extends along −Y. Align `Socket_Hand_R` with the palm and use `Socket_Hand_L` as a support target. The static fit does not model the draw, collision during motion or combat range.
+
 ## What ships
 
 `tools/test/docs.mjs` checks the clip and triangle counts in this table.
