@@ -1,6 +1,6 @@
 # Studio: how to use it
 
-The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It runs in the browser and saves on the machine. Run `npm run dev` and open the address Vite prints. A build (`npx vite build --outDir work/<tên>`) runs everything except the parts that need the Vite server: **Xưởng Charakuru** (Charakuru workshop), the model budget and **Skill của tôi** (My skills) run only under `npm run dev`; the **Hồ sơ** (Dossier) tab, VFX jobs and QA image writing run under dev or `vite preview`.
+The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It runs in the browser and saves on the machine. Run `npm run dev` and open the address Vite prints. A build (`npx vite build --outDir work/<tên>`) runs everything except the parts that need the Vite server: the old VRM workshop (`vrm.legacy`), the model budget and **Skill của tôi** (My skills) run only under `npm run dev`; the **Hồ sơ** (Dossier) tab, VFX jobs and QA image writing run under dev or `vite preview`.
 
 ## Opening a project
 
@@ -44,14 +44,14 @@ The rail has seven workspaces, keys **Alt+1** to **Alt+7**. Each workspace decid
 | Workspace | Danh mục | Thuộc tính | Bottom panel |
 |---|---|---|---|
 | **Nhân vật** (Character, `character`) | item tree: characters, bosses, weapons, models opened from the machine | Sổ nhân vật (character sheet), Rig, Vật liệu (materials), Ghi chú | Hiệu năng (performance), LOD |
-| **Xưởng Charakuru** (`charakuru`, dev only) | the workshop's panel; the workshop covers the viewport, Thuộc tính and the bottom panel | Ghi chú | Hiệu năng |
+| **Xưởng nhân vật** (Character workshop, `charakuru`) | the project's characters; the strip of steps at the top of the viewport | Bước (step), Thông tin VRM (VRM info), Ghi chú | Tiến trình (progress), Hiệu năng |
 | **Hoạt ảnh** (Animation, `animation`, the Studio opens here) | the **Nhân vật** row (a single-row picker) and the item's clip list | Ghi chú, Tham khảo (reference), Soi clip (clip inspector) | Dòng thời gian (timeline), Hiệu năng, Chuyển động (motion), Số đo (measurements) |
 | **Kỹ năng VFX** (`vfx`) | item tree (characters, bosses) and move list | Shader, Kỹ năng (skill), Ghi chú, Tham khảo | Dòng thời gian, Hiệu năng, So sánh (compare), Số đo, Hồ sơ |
 | **Thư viện SFX** (SFX library, `sfx`) | sound list | Âm đang chọn (selected sound), Ghi chú | Đo âm (sound meter), Hiệu năng |
 | **Thư viện VFX** (VFX library, `library`, **Tối** stage) | test rooms, test sources, the 98 reference effects button | Hiệu ứng (effect), Ghi chú | Thư viện (library), Hiệu năng |
 | **Phòng tập** (Practice room, `arena`) | fighter, opponent, fight, test backdrop | Kiểm thử (testing), Ghi chú | Hiệu năng |
 
-Ghi chú and Hiệu năng are in every workspace. A `?ws=` link accepts the id, the display name (with or without diacritics) and old names: `ws=practice` is **Phòng tập**, `ws=vrm` is **Xưởng Charakuru**.
+Ghi chú and Hiệu năng are in every workspace. A `?ws=` link accepts the id, the display name (with or without diacritics) and old names: `ws=practice` is **Phòng tập**, `ws=vrm` and `ws=xuong charakuru` are **Xưởng nhân vật**.
 
 ## Keyboard shortcuts
 
@@ -83,7 +83,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | ↓ hoặc → | Dòng kế trong danh sách (trong cây, danh sách, hàng tab) | Điều hướng |
 | ↑ hoặc ← | Dòng trước trong danh sách (trong cây, danh sách, hàng tab) | Điều hướng |
 | Esc | Đóng hướng dẫn, ghi chú hoặc lớp nổi đang mở (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
-| Alt+1 … Alt+7 | Workspace: Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
+| Alt+1 … Alt+7 | Workspace: Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện VFX, Phòng tập (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
 | Ctrl+\ | Ẩn hoặc hiện mọi bảng (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
 | F6 | Sang vùng kế (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
 | Shift+F6 | Về vùng trước (mọi chỗ, cả lúc gõ chữ) | Điều hướng |
@@ -93,6 +93,20 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | Esc | Thoát điều khiển (khi Phòng tập giữ điều khiển) | Phòng tập |
 | ? hoặc H | Mở hoặc đóng hướng dẫn | Trợ giúp |
 | Ctrl+K | Bảng lệnh: tìm và chạy mọi lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
+| Shift+N | Tạo nhân vật mới | Xưởng nhân vật |
+| Shift+D | Nhân bản nhân vật | Xưởng nhân vật |
+| F2 | Đổi tên nhân vật | Xưởng nhân vật |
+| Shift+Delete | Xóa nhân vật | Xưởng nhân vật |
+| Shift+I | Nhập tệp .charakit | Xưởng nhân vật |
+| Shift+← | Xem bước trước | Xưởng nhân vật |
+| Shift+→ | Xem bước sau (tới bước hiện tại) | Xưởng nhân vật |
+| Shift+A | Nhờ agent làm bước này | Xưởng nhân vật |
+| Shift+X | Dừng việc của agent hoặc đóng lỗi | Xưởng nhân vật |
+| Shift+R | Làm lại từ bước đang xem | Xưởng nhân vật |
+| Shift+C | Sang bước Chạy thử | Xưởng nhân vật |
+| Shift+F | Hoàn tất nhân vật | Xưởng nhân vật |
+| Shift+E | Xuất VRM | Xưởng nhân vật |
+| Shift+K | Xuất tệp .charakit | Xưởng nhân vật |
 <!-- keys:end -->
 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
@@ -169,7 +183,7 @@ The transport row under the viewport.
 - **Cảnh** (the picture button at the end of the transport row): **Sáng** and **Tối** of the shared stage, **Bloom**, **Độ nét** (automatic, full, 75%), **Giảm chớp** (Reduce flashes; halves white areas and screen flashes, remembered per browser).
 - **Bảng âm lượng** (the button next to the speaker): **Tổng** (Master) and **Hiệu ứng** (Effects) levels, **Tắt tiếng** (Mute). The **M** key or the `#mute` speaker button in the top bar mutes in every workspace, including **Phòng tập**. Levels are remembered per browser (`vesper_audio_mix_v1`).
 - **Sân chung** (Shared stage, `apps/studio/stagekit/`): every item opens on the same stage: a neutral grey curved backdrop, a dark floor disc with a faint grid (thin lines every 0.5 m, bold lines every 1 m), character shadows, a fixed light rig, no fog, no sky. **Sáng** (grey backdrop) and **Tối** (near-black backdrop); each workspace remembers its mode. The colors are the `--st-stage-*` tokens in `apps/studio/styles/tokens.css`, with the same values as `apps/studio/stagekit/palette.ts`.
-- The 3D view of **Xưởng Charakuru** and the room view of **Thư viện VFX** draw with their own renderers but stand on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).
+- **Xưởng nhân vật** draws its steps with the main renderer, on a spot of the shared stage. The old VRM workshop's 3D view and the room view of **Thư viện VFX** draw with their own renderers but stand on the same stage, with the main scene's color grading baked into the backdrop and floor (`apps/studio/stagekit/look.ts`).
 
 ## Notes
 
@@ -274,13 +288,26 @@ Qingxiao fights one opponent, controlled as in the game.
   - **Xuất gói QA** (Export QA bundle): `vesper-studio-qa` JSON version 1 with the Studio state, hit-stop and shake, performance numbers, captured images with sha256, and presets. **Nhập gói** (Import bundle) checks `schema` and `version`, then returns the Studio to exactly that state.
   - Under dev or preview, images and QA bundles are written to `work/studio-demo/qa/<ngày>/` (the server accepts requests only from the Studio page itself on this machine); on a static host the browser downloads the files.
 
-## Xưởng Charakuru (dev only)
+## Xưởng nhân vật
 
-The VRM avatar workshop in the Studio: the Vite server mounts the API of the avatar engine brought in from the Charakuru 2.0.0 kit (`apps/api/avatar`, routes `/api` and `/__vrm`; owners in [the architecture](../architecture/overview.md)) and the interface is in `apps/studio/vrm/`. A build does not carry this API, so on a build the viewport only says the workshop runs with `npm run dev`. Plan: [charakuru.md](../planning/charakuru.md).
+The workshop where an agent builds a VRM avatar from one picture, step by step (round A3 of [charakuru.md](../planning/charakuru.md)). The interface is in `apps/studio/avatar/`, in Vietnamese only. The workspace keeps the id `charakuru` so old links still work. The tools of steps 1 to 7 come in rounds A4 to A6; until then each step shows a grey placeholder on the stage and a frame that says what the step does.
+
+- **Opening:** **Alt+2**, the rail, `?ws=charakuru` or `?ws=vrm`. Entering puts the item away and rests the stage. The workshop's spot on the shared stage is drawn by the main renderer: there is no second WebGL context, and each step's meshes and textures are freed when another step shows.
+- **Danh mục:** the project's characters, newest first, each with its thumbnail, its step and the agent's state (**Đã chép, chờ agent**, **Agent đã nhận, đang khóa**, **Agent đang chạy**, **Lỗi**). The toolbar: **Tạo mới** (Shift+N), **Nhân bản** (Shift+D), **Đổi tên** (F2), **Xóa** (Shift+Delete, asks first), **Nhập .charakit** (Shift+I).
+- **The strip of steps** at the top of the viewport: **Nguồn → Ảnh → Kiểm mesh → Tỉ lệ → Rig → Biểu cảm → Chạy thử → Đã xong** (Source → Images → Mesh check → Proportions → Rig → Expressions → Test run → Finished). A step already passed opens to review it; a step ahead stays closed. **Shift+←** and **Shift+→** move between the steps that can be opened. While an agent works on the character, the strip is locked.
+- **Bước** (Thuộc tính): what the step does and when it is done; **Đặc điểm cần giữ** (Features to keep, step Nguồn, saves when the box loses focus, Ctrl+Z undoes it); one **Nhờ agent: …** button per request the step can make (Shift+A asks for the first one); **Làm lại từ bước này** (Redo from this step, Shift+R, on this character or on a copy) when reviewing; **Sang Chạy thử** (Shift+C), **Hoàn tất** (Shift+F), **Xuất VRM** (Shift+E) and **Xuất .charakit** (Shift+K) on the steps they belong to.
+- **Thông tin VRM:** name, author, version, contact and the licence choices written into the VRM. Each field saves when it loses focus; Ctrl+Z undoes it.
+- **Asking the agent:** **Nhờ agent** opens a dialog with the request text; **Chép lời nhờ** (Copy request) copies it and makes the request. Paste it in a Claude or Codex session. When the agent takes it, the character locks, the request becomes a long task (the progress bar and **Dừng** at the top of the bottom panel) and shows in **Tiến trình**: the work list, the agent's last line and **Dừng việc của agent** (Stop, Shift+X). Stopping puts the character back as it was. A failure stays in Tiến trình with its reason until Shift+X closes it. Only one character works with an agent at a time.
+- **Tiến trình** (bottom panel): the current request and **Nhật ký** (log). The list and the request are asked for every 2 seconds, and only while the workspace shows.
+- **Data:** the workspace talks to `/studio-api/v1/projects/<project>/avatars/…` through `apps/studio/avatar/api.ts`. Until round A2 serves those routes, it runs on an in-browser mock (`apps/studio/avatar/mock.ts`) with three sample characters; `?avatars=http` uses the routes. Test: `node tests/studio-avatar.mjs <build>`.
+
+## The old VRM workshop (dev only, until A9)
+
+The workshop of Studio v3 W3, a copy of the Charakuru 2.0.0 kit's screens: the Vite server mounts the API of the avatar engine brought into the repo in round A1 (`apps/api/avatar`, routes `/api` and `/__vrm`; owners in [the architecture](../architecture/overview.md)) and the interface is in `apps/studio/vrm/`. A build does not carry this API. Since round A3 it opens only with the `vrm.legacy` command (**Mở xưởng VRM cũ**), over Xưởng nhân vật; round A9 deletes it.
 
 - **Configuration:** none needed for the engine. `studio.local.json` at the project root (not in git): `{"charakuru": {"data": "<thư mục dữ liệu>", "kit": "D:/METAGRIT/charakuru"}}`; `CHARAKURU_DATA_DIR` and `CHARAKURU_DIR` win over this file; without `data`, `%APPDATA%\Charakuru` is used. `kit` is optional: a reference copy of the kit, used only for its brand images on the top bar. Keep paths short: over 260 characters, Blender cannot open the files.
-- **Opening:** **Alt+2**, the rail, the `charakuru.open` command or `?ws=vrm`. The workshop covers the viewport, Thuộc tính and the bottom panel; the stage pauses. **✕**, **Esc** or selecting an item closes the workshop and returns to the **Nhân vật** workspace; Esc while a dialog is open closes only the dialog. The workshop code loads only the first time it opens.
-- **Home screen:** a display pedestal for the selected character and a shelf of cards (image, name, status, progress while an agent works). Click a card to select it, double-click to open it; the buttons **Mở** (Open), **Làm tiếp** (Continue), **Xem việc** (View task), **Tạo mới** (Create new). The **⋯** menu: **Đổi tên** (Rename), **Đổi ảnh đại diện** (Change avatar image), **Nhân bản** (Duplicate), **Xuất VRM** (Export VRM), **Xóa** (asks first, goes into the data folder's `.trash`). The upload button loads a `.charakit` kit.
+- **Opening:** the `vrm.legacy` command (Ctrl+K, **Mở xưởng VRM cũ**). The workshop covers the viewport, Thuộc tính and the bottom panel; the stage pauses. **✕**, **Esc** or selecting an item closes the workshop and returns to the **Nhân vật** workspace; Esc while a dialog is open closes only the dialog. The workshop code loads only the first time it opens.
+- **Home screen:** a display pedestal for the selected character and a shelf of cards (image, name, status, progress while an agent works). Click a card to select it, double-click to open it; the buttons **Mở** (Open), **Làm tiếp** (Continue), **Xem việc** (View task), **Tạo mới** (Create new). The **⋯** menu: **Đổi tên** (Rename), **Đổi ảnh đại diện** (Change avatar image), **Nhân bản** (Duplicate), **Xuất VRM** (Export VRM), **Xóa** (asks first, goes into the kit's `.trash`). The upload button loads a `.charakit` kit.
 - **Seven steps** (the strip on the top bar): **Nguồn → Ảnh → Mesh → Tỷ lệ → Rig → Biểu cảm → Chạy thử** (Source → Images → Mesh → Proportions → Rig → Expressions → Test run). Click a finished step to review it (read-only); while reviewing there are **Về bước hiện tại** (Back to current step) and **Làm lại từ bước này…** (Redo from this step…). The ask-the-agent button is only on the current step.
   - **Nguồn:** drop a source image (full body, one character, little overlap, simple background); **Đặc điểm giữ lại** (Features to keep) saves itself.
   - **Ảnh:** the source image and 8 images; enlarge an image to mark it up (pen, circle, arrow, note). With marks, the button is **Nhờ sửa ảnh (n)** (Ask to fix images), otherwise **Nhờ dựng mesh** (Ask to build the mesh; needs all 8 images).
@@ -327,3 +354,4 @@ The VRM avatar workshop in the Studio: the Vite server mounts the API of the ava
 - `__studio.snapshot()` gives the Studio state (workspace, item, stage, clip, time, move, step, speed, **Lặp**, **Tại chỗ**, camera angle, camera, Bloom, sharpness, dummy, tab, held uniforms); `restore(s)` returns to it and returns `{ applied, skipped }`; `link()` gives the address of it.
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.palette.open()`, `find("do tat")`, `run(id)`.
 - By panel: `__studio.rig`, `inspect`, `ref`, `measure`, `compare`, `replay`, `shader`, `skill`, `perf`, `qa`, `practice`, `characters`, `arena`, `stage`, `vfx`.
+- Xưởng nhân vật: `__studio.avatar.state()` (characters, the chosen one, its step, the request, the log), `refresh()`, `api` (the data client), `stage()` (the step on the stage and what it holds on the GPU), `agent` (the mock's agent: `begin`, `progress`, `complete`, `fail`; null with `?avatars=http`). `__studio.charakuru` is the same object until the round after A3. `__studio.vrm` is the old workshop.

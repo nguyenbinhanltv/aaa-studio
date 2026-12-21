@@ -78,7 +78,7 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-ui.mjs` `fields` | slot | Inspector controls, ARIA roles of the tree, undo and redo |
 | `tests/studio-ui.mjs` `state` | slot | Saving and reloading state, links, reference images, **Phòng tập**, Ctrl+K |
 | `tests/studio-ui.mjs` `viewport` | slot | The canvas fills the viewport box at five sizes up to 3440x1440, resizes at most once per frame, compiles no shaders; two-column inspector from 2400 px |
-| `tests/studio-ui.mjs` `workspaces` | slot | Seven workspaces in the right order, each showing only the parts in its contract; Alt+1..7, Ctrl+K, `?ws=library`, `?ws=vrm`; **Xưởng Charakuru** (Charakuru workshop) on a build says it needs `npm run dev` |
+| `tests/studio-ui.mjs` `workspaces` | slot | Seven workspaces in the right order, each showing only the parts in its contract; Alt+1..7, Ctrl+K, `?ws=library`, `?ws=vrm`; **Xưởng nhân vật** lists its characters, shows its strip and frame, and on a build `vrm.legacy` is locked |
 | `tests/studio-ui.mjs` `a11y` | slot | axe-core (WCAG 2.2 AA) on 11 states: 0 serious or critical errors; no English labels from the old game left |
 | `tests/studio-ui.mjs` `keyboard` | slot | The main tasks by keyboard only, 0 mouse events; with single-key shortcuts off, R does nothing but Ctrl+K still works; the key table in the [guide](../studio/guide.md) matches the command table |
 | `tests/studio-vfx.mjs` | exclusive | Effect sources: one contract, one frame clock; the VFX rooms, the reference shelf, the **Hồ sơ** (Profile) tab on a sample profile, skill scripts run from the tab |
@@ -88,9 +88,10 @@ In the exact order of `tools/test/suite.sh`. Slot column: "—" runs outside the
 | `tests/studio-kit.mjs` | slot | The `apps/studio/ui/` component set: the kit page loads only when called, keyboard checks for each component, axe with no severe errors. Writes `<build>/studio-kit.json` |
 | `tests/studio-workshops.mjs` `arena` | slot | Three test stages: lights and shader count do not change when switching stages, draw call counts of the empty stage and **Sân thủy mặc** (ink-wash stage) |
 | `tests/studio-stagekit.mjs` | slot | The shared stage (`apps/studio/stagekit/`): stage tokens match the palette, every item stands on the same ground in **Sáng** and **Tối** (Light and Dark), no shader links when switching items, every VFX room draws the stage through `look` |
-| `tests/studio-stagekit-vrm.mjs` | slot | The 3D view of **Xưởng Charakuru** on the dev server shares the ground with the shared stage |
-| `tests/studio-charakuru.mjs` | slot | **Xưởng Charakuru** on the dev server, on the avatar engine in the repo and a temporary data folder |
+| `tests/studio-stagekit-vrm.mjs` | slot | The 3D view of the old VRM workshop (`vrm.legacy`) on the dev server shares the ground with the shared stage, on the avatar engine in the repo |
+| `tests/studio-charakuru.mjs` | slot | The old VRM workshop (`vrm.legacy`) on the dev server, on the avatar engine in the repo and a temporary data folder |
 | `tests/studio-guard.mjs` | slot | The Vite server endpoint (`tools/vite-local-guard.ts`) refuses unknown Origin, Host, Sec-Fetch-Site and POST without preflight |
+| `tests/studio-avatar.mjs` | slot | **Xưởng nhân vật** on its in-browser mock API: the shell, the strip and its steps, one WebGL context in the window, no geometry or texture left behind going through the steps, create, duplicate, rename, delete and import, a request from the draft to locked, progress, stopped, done and failed, undo of its fields, remake, polling only while it shows and no DOM writes when idle |
 | `tests/studio-workshops.mjs` `character` | slot | **Sổ nhân vật** (Character sheet), rig mode, models from the machine |
 | `tests/studio-character.mjs` | slot | The **Nhân vật** (Character) workspace: each item has a model, and triangles, bones and textures match the file; **Vật liệu** (Materials), LOD; labels do not wrap; opens `dummy.glb` from the machine, then removes it |
 | `tests/studio-workshops.mjs` `inspect` | slot | Per-clip fps, single-frame step, foot locks, quick attach of rig-compatible clips and refusal of clips with missing bones |

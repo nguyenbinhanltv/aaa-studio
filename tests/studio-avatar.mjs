@@ -1,0 +1,316 @@
+// Round A3 (docs/planning/charakuru.md section 4): Xưởng nhân vật, the new workspace shell, on a build served by vite
+// preview (headless, muted, port 14295) with its in-browser mock API (apps/studio/avatar/mock.ts). Checks:
+//   shell     the workspace `charakuru` is named Xưởng nhân vật; the browser lists the mock's characters (thumbnail,
+//             step, request state); the strip shows the seven steps and Đã xong at the top of the viewport cell; the
+//             inspector has Bước and Thông tin VRM, the dock Tiến trình; no kit branding (Charakuru, Sponsored by Tripo,
+//             Made by Nano) and no English toggle in the workspace; __studio.charakuru is __studio.avatar (alias, one round)
+//   webgl     one WebGL context in the window: none is made while the workspace opens and goes through every step,
+//             and the page holds one WebGL canvas
+//   memory    going through every step three times leaves the renderer's geometries and textures where they were, and
+//             the workshop's spot holds only the step on view
+//   browser   create, duplicate, rename, delete (asked, then confirmed) and import a .charakit, each by its command;
+//             a file that is not a .charakit is refused with the Vietnamese words
+//   steps     a step already passed opens to review and back; a step ahead does not open; the stage shows the step
+//   request   Nhờ agent opens the draft, "Chép lời nhờ" makes the request (copied); the agent's begin locks the
+//             character (strip closed, rename refused, a task in ui/tasks.ts); progress shows in Tiến trình; the task's
+//             Dừng puts the character back; asked again and completed, the character moves to the kind's step; a
+//             failure shows its reason until avatar.stop closes it
+//   undo      Đặc điểm cần giữ and a field of Thông tin VRM are saved, undone (Ctrl+Z) and redone
+//   remake    "Làm lại từ bước này" from a step already passed moves the character back
+//   poll      the list is asked for again only while the workspace shows; an idle workspace writes no DOM
+// Writes <buildDir>/studio-avatar.json and studio-avatar.png.
+//   node tests/studio-avatar.mjs <buildDir>
+import { demoURL } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-avatar.mjs <buildDir>', true)
+const say = (...a) => console.log('[studio-avatar]', ...a)
+const report = {}
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14295, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  // Every WebGL context the page makes, counted from the first script on.
+  await page.addInitScript(() => {
+    window.__gl = []
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest)
+      if (c && /webgl/.test(kind) && !window.__gl.some((x) => x.c === c)) window.__gl.push({ c, canvas: this, at: performance.now() })
+      return c
+    }
+  })
+  await page.goto(demoURL(base + '?ws=animation'))
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  await page.waitForTimeout(600)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+  const st = () => v(() => window.__studio.avatar.state())
+  // DOM effects run in one requestAnimationFrame (ui/store.ts): wait two frames before reading the page.
+  const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const refresh = async () => {
+    await v(() => window.__studio.avatar.refresh())
+    await frames()
+  }
+  const agent = (what, ...a) => v(([w, a]) => window.__studio.avatar.agent[w](...a), [what, a])
+
+  // ---- webgl (before) ----
+  const glBefore = await v(() => window.__gl.length)
+  await v(() => window.__studio.ui.show('panel:dock'))
+  await v(() => window.__studio.ui.show('panel:inspector'))
+  await v(() => window.__studio.ui.show('ws:charakuru'))
+  await page.waitForFunction(() => window.__studio.avatar.state().loaded && window.__studio.avatar.state().chosen, null, { timeout: 15000 })
+  await page.waitForTimeout(300)
+
+  // ---- shell ----
+  const shell = await v(() => {
+    const shown = (n) => !!n && n.checkVisibility()
+    const vp = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect()
+    const strip = document.querySelector('#studio [data-ui="avatar-steps"]')
+    const sr = strip?.getBoundingClientRect()
+    const tabs = (where) => [...document.querySelectorAll(`#studio [data-ui="${where}"] [role="tablist"] [role="tab"]`)].filter(shown).map((t) => t.textContent.trim())
+    const rows = [...document.querySelectorAll('#studio [data-part="charakuru"] .av-row')].filter(shown)
+    const text = document.querySelector('#studio').innerText
+    return {
+      crumb: document.querySelector('#studio .sh-crumb')?.textContent,
+      rail: document.querySelector('#studio [data-ui="ws:charakuru"]')?.getAttribute('aria-label'),
+      rows: rows.map((r) => ({ id: r.dataset.avatar, step: r.dataset.step, name: r.querySelector('.av-name')?.textContent, stepText: r.querySelector('.av-step')?.textContent, thumb: shown(r.querySelector('.av-thumb')) })),
+      strip: shown(strip) ? [...strip.querySelectorAll('[data-step]')].map((b) => [b.dataset.step, b.querySelector('.av-label').textContent]) : null,
+      stripInTop: !!sr && sr.top >= vp.top && sr.top < vp.top + 60 && sr.left >= vp.left && sr.right <= vp.right,
+      frame: shown(document.querySelector('#studio [data-ui="avatar-frame"]')),
+      inspector: tabs('inspector'),
+      dock: tabs('dock'),
+      brand: /Charakuru|Sponsored|Tripo|Made by Nano|English/.test(text),
+      english: [...document.querySelectorAll('#studio button')].some((b) => shown(b) && /^(EN|English|日本語)$/.test(b.textContent.trim())),
+      alias: window.__studio.charakuru === window.__studio.avatar,
+      api: window.__studio.avatar.state().api,
+    }
+  })
+  report.shell = shell
+  say('shell:', shell.crumb, '·', shell.rows.length, 'characters ·', shell.strip?.map((s) => s[1]).join(' > '), '· inspector', shell.inspector.join(', '), '· dock', shell.dock.join(', '))
+  assert.equal(shell.crumb, 'Xưởng nhân vật')
+  assert.equal(shell.rail, 'Xưởng nhân vật')
+  assert.equal(shell.api, 'mock', 'the workspace does not run on the mock API')
+  assert.equal(shell.rows.length, 3, 'the mock has three characters: ' + JSON.stringify(shell.rows))
+  assert(shell.rows.every((r) => r.name && r.stepText && r.thumb), 'a row without its name, step or thumbnail: ' + JSON.stringify(shell.rows))
+  assert.deepEqual(shell.strip?.map((s) => s[1]), ['Nguồn', 'Ảnh', 'Kiểm mesh', 'Tỉ lệ', 'Rig', 'Biểu cảm', 'Chạy thử', 'Đã xong'], 'the strip')
+  assert(shell.stripInTop && shell.frame, 'the strip is not at the top of the viewport cell, or no frame: ' + JSON.stringify(shell))
+  assert.deepEqual(shell.inspector, ['Bước', 'Thông tin VRM', 'Ghi chú'])
+  assert.deepEqual(shell.dock, ['Tiến trình', 'Hiệu năng'])
+  assert(!shell.brand && !shell.english, 'kit branding or an English toggle in the workspace')
+  assert(shell.alias, '__studio.charakuru is not __studio.avatar')
+
+  // ---- steps ----
+  const byName = async (name) => (await st()).characters.find((c) => c.name === name)
+  const b = await byName('Nhân vật mẫu B')
+  assert.equal(b.place, 'candidates')
+  assert(await run('avatar.pick', b.id))
+  assert(await run('avatar.step', 'source'), 'a step already passed does not open')
+  await frames()
+  let s = await st()
+  assert(s.viewing === 'source' && s.place === 'candidates', 'reviewing: ' + JSON.stringify(s))
+  assert.equal((await v(() => window.__studio.avatar.stage())).place, 'source', 'the stage does not show the step on view')
+  assert.equal(await run('avatar.step', 'rig'), false, 'a step ahead opened')
+  await frames()
+  const pressed = await v(() => [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].map((b) => [b.dataset.step, b.dataset.state, b.getAttribute('aria-pressed'), b.disabled]))
+  report.strip = pressed
+  assert.deepEqual(pressed.find((p) => p[0] === 'source'), ['source', 'done', 'true', false])
+  assert.deepEqual(pressed.find((p) => p[0] === 'candidates'), ['candidates', 'current', 'false', false])
+  assert.equal(pressed.find((p) => p[0] === 'rig')[3], true, 'a step ahead is not closed')
+  await run('avatar.stepNext')
+  await run('avatar.stepNext')
+  assert.equal((await st()).viewing, 'candidates', 'Shift+→ does not come back to the current step')
+
+  // ---- webgl and memory ----
+  const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))
+  // Every step's content once, so programs and the stage's own buffers are made, then measured around three rounds.
+  const c = (await byName('Nhân vật mẫu C')).id
+  await run('avatar.pick', c)
+  const round = async () => {
+    for (const p of ['source', 'images', 'candidates', 'proportion', 'rig', 'expressions', 'review', 'finished']) {
+      await run('avatar.step', p)
+      await page.waitForTimeout(60)
+    }
+  }
+  await round()
+  const m0 = await mem()
+  for (let i = 0; i < 3; i++) await round()
+  const m1 = await mem()
+  report.memory = { before: { geometries: m0.geometries, textures: m0.textures, spot: m0.spot }, after: { geometries: m1.geometries, textures: m1.textures, spot: m1.spot } }
+  say('memory: geometries', m0.geometries, '->', m1.geometries, '· textures', m0.textures, '->', m1.textures, '· spot', JSON.stringify(m1.spot))
+  assert.equal(m1.geometries, m0.geometries, 'geometries grew going through the steps')
+  assert.equal(m1.textures, m0.textures, 'textures grew going through the steps')
+  assert.deepEqual([m1.spot.geometries, m1.spot.textures], [m0.spot.geometries, m0.spot.textures], 'the spot holds more than the step on view')
+  const gl = await v(() => ({ made: window.__gl.length, canvases: [...document.querySelectorAll('canvas')].filter((c) => window.__gl.some((x) => x.canvas === c)).length }))
+  report.webgl = { before: glBefore, ...gl }
+  say('webgl: contexts made', glBefore, 'before the workspace,', gl.made, 'after; WebGL canvases in the page', gl.canvases)
+  assert.equal(gl.made, glBefore, 'the workspace made a WebGL context')
+  assert.equal(gl.canvases, 1, 'more than one WebGL canvas in the window')
+
+  // ---- browser ----
+  const n0 = (await st()).characters.length
+  const made = await run('avatar.create')
+  assert(made && (await st()).chosen === made && (await st()).characters.length === n0 + 1, 'create')
+  assert.equal(await run('avatar.rename', 'Thử đổi tên'), 'Thử đổi tên')
+  const copy = await run('avatar.duplicate')
+  assert(copy && copy !== made && (await byName('Thử đổi tên (bản sao)')), 'duplicate')
+  // Delete asks first: the dialog, then Hủy keeps it.
+  const asking = run('avatar.delete')
+  await page.waitForSelector('.ui-dialog[role="alertdialog"]', { timeout: 5000 })
+  await page.keyboard.press('Escape')
+  await asking
+  assert((await st()).characters.some((x) => x.id === copy), 'Hủy deleted the character')
+  assert.equal(await run('avatar.delete', true), true)
+  assert(!(await st()).characters.some((x) => x.id === copy), 'delete')
+  const imported = await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], 'Nhập thử.charakit')))
+  assert(imported && (await byName('Nhập thử')), 'import')
+  await v(() => window.__studio.commands.run('avatar.import', new File([new Uint8Array([1, 2, 3])], 'hỏng.charakit')))
+  const refused = await v(() => window.__studio.avatar.state().log[0])
+  assert(/Không nhập được: .*charakit/.test(refused), 'a bad .charakit: ' + refused)
+  say('browser: create, rename, duplicate, delete (asked), import; bad file:', refused)
+
+  // ---- request ----
+  await run('avatar.pick', b.id)
+  const asked = run('avatar.ask', 'materials')
+  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
+  const draftText = await v(() => document.querySelector('.av-request textarea').value)
+  assert(/Tách phần, UV, texture và ghép/.test(draftText), 'the draft: ' + draftText)
+  await page.click('.av-request [data-act="copy-request"]')
+  await asked
+  await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+  const rid = (await st()).request.id
+  await agent('begin', rid)
+  await refresh()
+  s = await st()
+  const lockedUi = await v(() => ({
+    strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
+    rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
+    tasks: window.__studio.tasks.list().map((t) => t.label),
+    row: document.querySelector(`#studio .av-row[aria-pressed="true"]`)?.dataset.job,
+  }))
+  report.locked = lockedUi
+  assert(s.locked && lockedUi.strip && !lockedUi.rename && lockedUi.row === 'lock', 'begin does not lock: ' + JSON.stringify({ s, lockedUi }))
+  assert(lockedUi.tasks.some((t) => /Agent: Tách phần/.test(t)), 'no task for the agent: ' + lockedUi.tasks)
+  await agent('progress', rid, { step: 1, line: 'đang trải UV' })
+  await refresh()
+  await v(() => window.__studio.ui.show('dock:Tiến trình'))
+  const dock = await v(() => ({ now: document.querySelector('#studio .av-worklist li[data-state="now"]')?.textContent, line: document.querySelector('#studio .av-line')?.textContent, task: window.__studio.tasks.list()[0] }))
+  assert(/Trải UV/.test(dock.now) && dock.line === 'đang trải UV' && dock.task.done === 2, 'progress in the dock: ' + JSON.stringify(dock))
+  await v(() => window.__studio.tasks.cancel(window.__studio.tasks.list()[0].id))
+  await page.waitForFunction(() => !window.__studio.avatar.state().request, null, { timeout: 5000 })
+  await frames()
+  s = await st()
+  assert(!s.locked && s.place === 'candidates' && !(await v(() => window.__studio.tasks.list().length)), 'Dừng: ' + JSON.stringify(s))
+  // Again, to the end.
+  const again = run('avatar.ask', 'materials')
+  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
+  await page.click('.av-request [data-act="copy-request"]')
+  await again
+  await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+  const rid2 = (await st()).request.id
+  await agent('begin', rid2)
+  await agent('progress', rid2, { step: 4 })
+  await agent('complete', rid2)
+  await refresh()
+  s = await st()
+  assert(!s.request && s.place === 'proportion', 'complete does not move the character on: ' + JSON.stringify(s))
+  // A failure stays until closed.
+  const third = run('avatar.ask')
+  await page.waitForSelector('.av-request [data-act="copy-request"]', { timeout: 5000 })
+  await page.click('.av-request [data-act="copy-request"]')
+  await third
+  await page.waitForFunction(() => window.__studio.avatar.state().request?.stage === 'copied', null, { timeout: 5000 })
+  const rid3 = (await st()).request.id
+  await agent('begin', rid3)
+  await agent('fail', rid3, 'Tripo hết lượt')
+  await refresh()
+  const failed = await v(() => document.querySelector('#studio .av-error')?.textContent)
+  assert(/Tripo hết lượt/.test(failed), 'the failure is not shown: ' + failed)
+  assert.equal(await run('avatar.stop'), true)
+  assert(!(await st()).request, 'avatar.stop did not close the failure')
+  report.request = { log: (await st()).log.slice(0, 12) }
+  say('request: copied, locked, progress, stopped, completed (to Tỉ lệ), failed and closed')
+
+  // ---- undo ----
+  const a = await byName('Nhân vật mẫu A')
+  await run('avatar.pick', a.id)
+  await v(() => window.__studio.ui.show('tab:Bước'))
+  await page.waitForTimeout(200)
+  const setBox = (sel, value) => v(([sel, value]) => { const e = document.querySelector(sel); e.value = value; e.dispatchEvent(new Event('change')) }, [sel, value])
+  const early = () => v((id) => window.__studio.avatar.api.getEarly(id).then((e) => e.features), a.id)
+  await setBox('#studio [data-field="features"]', 'Tóc bạc, mắt xanh')
+  await page.waitForTimeout(150)
+  assert.equal(await early(), 'Tóc bạc, mắt xanh')
+  assert(await v(() => window.__studio.history.undo()))
+  await page.waitForTimeout(150)
+  assert.equal(await early(), '', 'undo does not take the features back')
+  assert(await v(() => window.__studio.history.redo()))
+  await page.waitForTimeout(150)
+  assert.equal(await early(), 'Tóc bạc, mắt xanh', 'redo')
+  await v(() => window.__studio.ui.show('tab:Thông tin VRM'))
+  await page.waitForTimeout(200)
+  const author = () => v((id) => window.__studio.avatar.api.getCharacter(id).then((d) => d.info.author), a.id)
+  await setBox('#studio [data-info="author"]', 'Vesper')
+  await page.waitForTimeout(150)
+  assert.equal(await author(), 'Vesper')
+  await page.keyboard.press('Escape')
+  await v(() => document.activeElement?.blur())
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(200)
+  assert.equal(await author(), '', 'Ctrl+Z does not take the author back')
+  report.undo = await v(() => window.__studio.history.list())
+  say('undo: features and author saved, undone, redone')
+
+  // ---- remake ----
+  await run('avatar.pick', b.id)
+  await run('avatar.step', 'images')
+  const back = await run('avatar.remake', { copy: false })
+  s = await st()
+  assert(back === b.id && s.place === 'images' && s.viewing === 'images', 'remake: ' + JSON.stringify(s))
+  say('remake: back to', s.place)
+
+  // ---- poll and idle ----
+  await v(() => {
+    const api = window.__studio.avatar.api
+    window.__lists = 0
+    const list = api.listCharacters
+    api.listCharacters = (...x) => (window.__lists++, list.apply(api, x))
+  })
+  await page.waitForTimeout(4500)
+  const shownPolls = await v(() => window.__lists)
+  const idle = await v(() => new Promise((done) => {
+    let n = 0
+    const o = new MutationObserver((l) => (n += l.filter((r) => r.type === 'childList' && r.target.closest?.('[data-ui="browser"], [data-ui="inspector"], [data-ui="dock"], [data-ui="avatar-steps"], [data-ui="avatar-frame"]')).length))
+    o.observe(document.querySelector('#studio'), { subtree: true, childList: true })
+    setTimeout(() => (o.disconnect(), done(n)), 4500)
+  }))
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar.png') })
+  await v(() => window.__studio.ui.show('ws:sfx'))
+  await page.waitForTimeout(300)
+  await v(() => (window.__lists = 0))
+  await page.waitForTimeout(4500)
+  const hiddenPolls = await v(() => window.__lists)
+  report.poll = { shown: shownPolls, hidden: hiddenPolls, idleChildList: idle }
+  say('poll: in 4.5 s', shownPolls, 'while shown,', hiddenPolls, 'while hidden; idle childList records', idle)
+  assert(shownPolls >= 2, 'the list is not asked for again while the workspace shows')
+  assert.equal(hiddenPolls, 0, 'the list is asked for while the workspace is hidden')
+  assert.equal(idle, 0, 'the idle workspace writes the DOM')
+  assert.equal((await v(() => window.__studio.avatar.stage())).visible, false, 'the spot stays on stage after leaving')
+  await page.close()
+  assert.deepEqual(errors, [], 'page errors')
+} finally {
+  fs.writeFileSync(path.join(outDir, 'studio-avatar.json'), JSON.stringify(report, null, 2))
+  await browser.close()
+  await server.close()
+}
+say('passed ->', path.join(outDir, 'studio-avatar.json'))
