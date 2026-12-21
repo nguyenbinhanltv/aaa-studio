@@ -62,7 +62,7 @@ Use these READMEs directly when you run a script or build a package. Edit them a
 - [Studio Demo · boundaries and open work](planning/studio-demo.md)
 - [Audio · open work](planning/audio.md)
 - [Upgrading the animation skill from Gait Motion](planning/gait-motion.md)
-- [Xưởng Charakuru (Charakuru workshop)](planning/charakuru.md)
+- [Xưởng nhân vật (character workshop): turning Charakuru into a Studio feature](planning/charakuru.md)
 - [Cloud · On hold](planning/cloud.md)
 
 ## Research
