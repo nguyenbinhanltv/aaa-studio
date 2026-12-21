@@ -28,6 +28,7 @@ import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
 import { XUELI, vrmStand } from "./xueli";
+import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { studioGuide } from "./guide";
 import { toast } from "./toast";
@@ -160,7 +161,8 @@ export interface StudioHost {
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (apps/studio/characters/local.ts), alive until the page reloads.
 // Which items need Suhsin is the table of projects/studio-demo/content/items.ts (Studio v2 G9b); the book of characters reads it too.
-type ItemId = "qing" | "hiyuki" | "xueli" | typeof TA_HOI_YEN.id | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}`;
+// Round A8: `avatar:<c_id>` is a character finished in Xưởng nhân vật, from the project's index (apps/studio/characters/project.ts).
+type ItemId = "qing" | "hiyuki" | "xueli" | typeof TA_HOI_YEN.id | "suhsin" | "colossus" | "tacet" | `w:${string}` | `local:${string}` | `avatar:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -218,6 +220,43 @@ export function mount(host: StudioHost) {
   const xueli = vrmStand(host.scene, host.lights.light("stand")!, XUELI);
   const hoiYen = vrmStand(host.scene, host.lights.light("stand")!, TA_HOI_YEN);
   const vrmStands = [xueli, hoiYen];
+  // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
+  // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
+  const projectItem = (id: string, name: string): Item => ({ id: id as ItemId, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
+  const made = projectCharacters({
+    project: activeProject(),
+    // The workshop is on the project's routes (`?avatars=http`), not on the in-browser mock with its simulated agent.
+    live: () => avatarData.agent === null,
+    stand(c) {
+      const s = vrmStand(host.scene, host.lights.light("stand")!, c);
+      vrmStands.push(s);
+      floors.add(s.holder);
+      return s;
+    },
+    added({ id, name }) {
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) {
+        ITEMS[at].name = name;
+        tree.remove(id);
+      } else ITEMS.push(projectItem(id, name));
+      tree.add(ITEMS.find((i) => i.id === id)!);
+      if (wantedItem === id) {
+        wantedItem = null;
+        choose(ITEMS.find((i) => i.id === id)!);
+      }
+    },
+    removed(id) {
+      if (item.id === id) choose(ITEMS.find((i) => i.id === "qing")!);
+      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
+      tree.remove(id);
+    },
+    swapped(id) {
+      if (item.id === id) choose(item);
+    },
+    toast,
+  });
+  /** A project item the address asked for before the list came. */
+  let wantedItem: string | null = null;
   const avatarOn = (it = item) => it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
@@ -226,7 +265,7 @@ export function mount(host: StudioHost) {
   // the subject the camera frames and the item is put away (the effect after the shell).
   const workshopSpot = avatarStage(host.scene);
   let inWorkshop = false;
-  const own = (it = item) => avatarOn(it) ? avatar : it.id === XUELI.id ? xueli : it.id === TA_HOI_YEN.id ? hoiYen : null;
+  const own = (it = item) => avatarOn(it) ? avatar : it.id === XUELI.id ? xueli : it.id === TA_HOI_YEN.id ? hoiYen : (made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => {
@@ -631,6 +670,7 @@ export function mount(host: StudioHost) {
     stand: local,
     model: modelNow,
     rig: () => rig.info(),
+    project: made,
     opened(m) {
       const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
       ITEMS.push(it);
@@ -1450,6 +1490,7 @@ export function mount(host: StudioHost) {
           void o.load().then((ok) => {
             if (own() !== o) return;
             if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
+            if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${o === xueli ? XUELI.url : AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
@@ -2105,6 +2146,13 @@ export function mount(host: StudioHost) {
     first = asked.item ?? null;
   const openIai = import.meta.env.DEV && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
   if (openIai) toWs("animation");
+  // Round A8: the project's characters are read each time Nhân vật or Hoạt ảnh opens (a character finished a moment ago
+  // in Xưởng nhân vật is there); one asked for by the address is put on stage when the list comes.
+  if (first?.startsWith(PROJECT_ITEM) && !ITEMS.some((i) => i.id === first)) wantedItem = first;
+  effect(() => {
+    const ws = sh.ws();
+    if (ws === "character" || ws === "animation") void made.refresh();
+  });
   choose(ITEMS.find((i) => i.id === first) ?? ITEMS[0], openIai);
   const defaults = read();
   const applied = stateApi.restore(openIai ? { ...asked, clip: undefined, t: undefined } : asked).then(() => stateApi.start(defaults));
@@ -2181,7 +2229,8 @@ export function mount(host: StudioHost) {
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
-      characters: chars,
+      // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
+      characters: Object.assign(chars, { project: made }),
       motion,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,

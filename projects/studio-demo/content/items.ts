@@ -30,7 +30,8 @@ const ALONE = ["qing", "w:jian", "w:heaven", "hiyuki", "xueli", TA_HOI_YEN.id];
 export function needs(item: string): ItemSet {
   if (FOX.includes(item)) return { fox: true, fight: true };
   if (FIGHT.includes(item)) return { fox: false, fight: true };
-  if (ALONE.includes(item) || item.startsWith("local:")) return { fox: false, fight: false };
+  // `avatar:<c_id>`: a character finished in Xưởng nhân vật (apps/studio/characters/project.ts), a VRM like Tuyết Ly.
+  if (ALONE.includes(item) || item.startsWith("local:") || item.startsWith("avatar:")) return { fox: false, fight: false };
   return { ...FULL };
 }
 
