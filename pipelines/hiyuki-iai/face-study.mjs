@@ -4,6 +4,9 @@
 // A value above 1 means the lids are pushed past each other.
 // Then the eyes: every eye movement relative to the head (size, frames, speed), and for every
 // head turn whether the eyes moved first and whether a blink fell inside it.
+// Last, the claims of the second round of sources: length of an eye movement against its size,
+// its speed profile and overshoot, whether the lids follow a vertical movement, the shape of the
+// reopening, and whether blinks cover changes of gaze.
 //   node pipelines/hiyuki-iai/face-study.mjs <output folder under work/>
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -73,9 +76,11 @@ const entries = [...read('acting'), ...read('gait')].filter((e, i, all) => all.f
 const eyes = ['eyeL', 'eyeR'].map((n) => scene.getObjectByName(n)), head = scene.getObjectByName('head')
 assert.ok(eyes.every(Boolean) && head, 'Eye or head bone missing')
 const eyeRest = eyes.map((b) => b.quaternion.clone().invert())
+scene.updateMatrixWorld(true)
+const headRest = head.getWorldQuaternion(new T.Quaternion())
 const deg = 180 / Math.PI
 const EYE_MOVE = 30, HEAD_TURN = 60 // deg/s: slower than this is not counted as a movement
-const moves = [], turns = []
+const moves = [], turns = [], cover = { blinks: 0, onMove: 0, chance: 0 }
 const BLINKS = ['blink', 'blink_L', 'blink_R', 'blink_smile', 'blink_smile_L', 'blink_smile_R']
 const rows = []
 const events = []
@@ -134,6 +139,54 @@ for (const e of entries) {
   }
   const eyeRuns = runs(look, EYE_MOVE).filter((m) => m.size >= 0.5)
   const headRuns = runs(face, HEAD_TURN).filter((m) => m.size >= 10)
+  // The left eye's direction as angles down and to the side in the head's rest frame, in degrees.
+  const gaze = look.map((q) => {
+    const d = q.clone().multiply(eyeRest[0])
+    const size = Math.hypot(d.x, d.y, d.z), k = size > 1e-9 ? (2 * Math.atan2(size, Math.abs(d.w)) * Math.sign(d.w || 1) * deg) / size : 0
+    const v = new T.Vector3(d.x * k, d.y * k, d.z * k).applyQuaternion(headRest)
+    return { down: v.x, side: v.y }
+  })
+  for (const [i, m] of eyeRuns.entries()) {
+    // Up to six frames after the movement, stopping where the next one starts.
+    const last = Math.min(n - 1, m.end + 6, eyeRuns[i + 1]?.start ?? n)
+    let far = 0
+    for (let k = m.start; k <= last; k++) far = Math.max(far, look[k].angleTo(look[m.start]) * deg)
+    // Peak speed over mean speed: 1 for a straight ramp, 1.5 for a smoothstep ease.
+    m.shape = m.peak / ((m.size / m.frames) * FPS)
+    m.over = Math.max(0, far - look[last].angleTo(look[m.start]) * deg) / m.size
+    m.down = gaze[m.end].down - gaze[m.start].down
+    m.side = gaze[m.end].side - gaze[m.start].side
+    let shutFrames = 0
+    for (let k = m.start + 1; k <= m.end; k++) if (byBlink[k] > 0.5) shutFrames++
+    m.covered = shutFrames * 2 >= m.frames
+    m.lid = found.some((b) => b.start <= m.end && b.end >= m.start) ? null : shut.L[m.end] - shut.L[m.start]
+  }
+  // Blinks that fall on an eye movement, against blinks of the same length placed anywhere.
+  const moving = new Uint8Array(n)
+  for (const m of eyeRuns) for (let k = m.start; k <= m.end; k++) moving[k] = 1
+  for (const b of found) {
+    const length = b.end - b.start
+    const hits = (from) => { for (let k = from; k <= from + length; k++) if (moving[k]) return true; return false }
+    let places = 0, hit = 0
+    for (let from = 0; from + length < n; from++) { places++; if (hits(from)) hit++ }
+    cover.blinks++
+    if (hits(b.start)) cover.onMove++
+    cover.chance += places ? hit / places : 0
+    // The reopening: share of its time spent on the first half of the travel and on the last fifth.
+    const lidAt = (t) => { const i = Math.min(Math.floor(t), n - 2); return shut.L[i] + (shut.L[i + 1] - shut.L[i]) * (t - i) }
+    const from = b.open - 1, top = shut.L[from], travel = top - shut.L[b.end]
+    const reach = (share) => { for (let t = from; t <= b.end; t += 0.05) if (lidAt(t) <= top - share * travel) return t - from; return b.end - from }
+    b.firstHalf = b.reopen ? reach(0.5) / b.reopen : null
+    b.lastFifth = b.reopen ? (b.reopen - reach(0.8)) / b.reopen : null
+    // The lid's own closing and reopening, between a tenth and nine tenths of each travel, so an
+    // expression that eases in before the blink is not counted as closing.
+    const cross = (level, a, z) => { for (let t = a; t <= z; t += 0.05) if ((lidAt(t) - level) * (lidAt(a) - level) <= 0) return t; return z }
+    const rise = shut.L[b.shut] - shut.L[b.start]
+    b.closeMs = ((cross(shut.L[b.start] + 0.9 * rise, b.start, b.shut) - cross(shut.L[b.start] + 0.1 * rise, b.start, b.shut)) * 1000) / FPS
+    b.reopenMs = ((reach(0.9) - reach(0.1)) * 1000) / FPS
+    b.smile = ['blink_smile', 'blink_smile_L', 'blink_smile_R'].reduce((sum, key) => sum + at(key, b.shut), 0) > at('blink', b.shut)
+    b.offset = Math.max(...Array.from({ length: b.end - b.start + 1 }, (_, k) => Math.abs(shut.L[b.start + k] - shut.R[b.start + k])))
+  }
   moves.push(...eyeRuns.map((m) => ({ clip: e.label, ...m })))
   for (const t of headRuns) {
     // The eye movement that starts closest to the start of the turn, within a third of a second.
@@ -169,7 +222,25 @@ const led = turns.filter((t) => t.eyeLead !== null && t.eyeLead > 0).length, tog
 lines.push('', `Eye movements (faster than ${EYE_MOVE} deg/s relative to the head, at least 0.5°): ${moves.length} in ${rows.filter((r) => r.eyeMoves).length} clips. Size ${Math.min(...sizes).toFixed(1)}–${Math.max(...sizes).toFixed(1)}°, median ${median(sizes).toFixed(1)}°. Length ${ms(Math.min(...moves.map((m) => m.frames)))}–${ms(Math.max(...moves.map((m) => m.frames)))} ms, median ${ms(median(moves.map((m) => m.frames)))}; ${quick} of ${moves.length} finish within 3 frames (50 ms).`,
   `Furthest an eye turns from its rest direction in any clip: ${Math.max(...rows.map((r) => r.away)).toFixed(1)}°. Clips above 10°: ${rows.filter((r) => r.away > 10).map((r) => `${r.label} ${r.away.toFixed(0)}°`).join(', ') || 'none'}.`,
   `Head turns (faster than ${HEAD_TURN} deg/s, at least 10°): ${turns.length}. Eyes start first in ${led}, on the same frame in ${together}, after the head in ${late}, and no eye movement within a third of a second in ${turns.filter((t) => t.eyeLead === null).length}. A blink falls inside ${turns.filter((t) => t.blink).length} of them.`)
+// Rank correlation, with ties given their mean rank.
+const ranks = (v) => { const order = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]); const r = []; for (let i = 0; i < order.length;) { let j = i; while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++; for (let k = i; k <= j; k++) r[order[k][1]] = (i + j) / 2; i = j + 1 } return r }
+const corr = (a, b) => { const ma = a.reduce((x, y) => x + y, 0) / a.length, mb = b.reduce((x, y) => x + y, 0) / b.length; let ab = 0, aa = 0, bb = 0; a.forEach((x, i) => { ab += (x - ma) * (b[i] - mb); aa += (x - ma) ** 2; bb += (b[i] - mb) ** 2 }); return ab / Math.sqrt(aa * bb) }
+const bySize = [...moves].sort((a, b) => a.size - b.size), third = Math.ceil(bySize.length / 3)
+const band = (part) => `${part[0].size.toFixed(1)}–${part.at(-1).size.toFixed(1)}°: ${ms(median(part.map((m) => m.frames)))} ms (${ms(Math.min(...part.map((m) => m.frames)))}–${ms(Math.max(...part.map((m) => m.frames)))})`
+const upDown = moves.filter((m) => Math.abs(m.down) >= 2 && m.lid !== null)
+const big = moves.filter((m) => m.size >= 10)
+const cv = (v) => { const mean = v.reduce((x, y) => x + y, 0) / v.length; return Math.sqrt(v.reduce((x, y) => x + (y - mean) ** 2, 0) / v.length) / mean }
+const plain = events.filter((b) => b.offset < 0.5)
+const kind = (smile) => { const v = events.filter((b) => b.smile === smile); const span = (k) => `${Math.round(Math.min(...v.map((b) => b[k])))}–${Math.round(Math.max(...v.map((b) => b[k])))} ms, median ${Math.round(median(v.map((b) => b[k])))}`; return v.length ? `${v.length}: closing ${span('closeMs')}; held ${spread(v.map((b) => b.hold))}; reopening ${span('reopenMs')}; reopening longer than closing in ${v.filter((b) => b.reopenMs > b.closeMs).length}` : 'none' }
+lines.push('', 'Second round of sources.', '',
+  `Length against size (rank correlation over ${moves.length} movements): ${f2(corr(ranks(moves.map((m) => m.size)), ranks(moves.map((m) => m.frames))))}. Median length by size, smallest third to largest: ${[bySize.slice(0, third), bySize.slice(third, 2 * third), bySize.slice(2 * third)].map(band).join('; ')}.`,
+  `Peak speed over mean speed (1 = straight ramp, 1.5 = smoothstep): median ${f2(median(moves.map((m) => m.shape)))}, ${moves.filter((m) => m.shape <= 1.2).length} of ${moves.length} at or under 1.2. Movements that run more than 10 % past where they end: ${moves.filter((m) => m.over > 0.1).length}.`,
+  `Movements with at least 2° up or down, outside a blink: ${upDown.length}. Lid gap changes by 2 % of a blink or more in ${upDown.filter((m) => Math.abs(m.lid) >= 0.02).length}; in the direction of the eye in ${upDown.filter((m) => Math.abs(m.lid) >= 0.02 && Math.sign(m.lid) === Math.sign(m.down)).length}.`,
+  `Movements of 10° or more: ${big.length}. Made mostly under closed lids: ${big.filter((m) => m.covered).length}. Blinks that touch an eye movement: ${cover.onMove} of ${cover.blinks}; ${cover.chance.toFixed(1)} expected if blinks fell anywhere in their clip.`,
+  `Lid travel timed between 10 % and 90 %. Plain blinks, ${kind(false)}. Eyes closed in a smile, ${kind(true)}.`,
+  `Reopening: the first half of the travel takes a median ${f2(median(events.filter((b) => b.firstHalf !== null).map((b) => b.firstHalf)))} of its time and the last fifth of the travel ${f2(median(events.filter((b) => b.lastFifth !== null).map((b) => b.lastFifth)))} (a straight ramp gives 0.50 and 0.20).`,
+  `Spread of the hold (standard deviation over mean): ${f2(cv(col('hold')))}; of the gaps between blinks: ${gaps.length > 1 ? f2(cv(gaps)) : 'n/a'}. Blinks per minute of clip: ${((events.length * 60 * FPS) / rows.reduce((sum, r) => sum + r.frames, 0)).toFixed(1)}. Blinks of both eyes where the two lids differ by more than 2 % at any frame: ${plain.filter((b) => b.offset > 0.02).length} of ${plain.length}.`)
 mkdirSync(folder, { recursive: true })
-writeFileSync(join(folder, 'face-study.json'), JSON.stringify({ closing, rows, events, moves, turns }))
+writeFileSync(join(folder, 'face-study.json'), JSON.stringify({ closing, rows, events, moves, turns, cover }))
 writeFileSync(join(folder, 'face-study.md'), lines.join('\n') + '\n')
 console.log(lines.join('\n'))

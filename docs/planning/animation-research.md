@@ -368,7 +368,7 @@ Parked: Masahiro Emoto, [26/01/2024](https://x.com/masahiroemotion/status/175076
 | Iai clip, three earlier strokes | – | 47, 86, 125 | 13.2–14.7 | 1–3 | 2–24 | 8–20 | slow both ends |
 
 - **Only the two heaviest moves hold before release.** H1 holds 15 frames and J1 10; the other seven strokes hold 0 or 1. The iai clip's final cut holds 12. This is the pattern Richmond Lee times in 2D, and it separates the kit's weight classes as authored.
-- **The kit's blades stop two to three times sooner than the reference.** Tips fall below a tenth of their peak speed 3 to 9 frames after the peak (median 6); the iai strokes take 8 to 20 (median 16). A1 and S2 stop in 3 frames from 28 and 24 m/s. Whether that is the intended snap or a missing follow-through is a direction call; Black Beard Design Studio's note says a short wind-up is paid for with a longer follow-through.
+- **The kit's blades stop two to three times sooner than the reference.** Tips fall below a tenth of their peak speed 3 to 9 frames after the peak (median 6); the iai strokes take 8 to 20 (median 16). A1 and S2 fall below that line in 3 frames from 28 and 24 m/s; round 2 below shows A1 does not stop there. Whether that is the intended snap or a missing follow-through is a direction call; Black Beard Design Studio's note says a short wind-up is paid for with a longer follow-through.
 - **Every tip speed peak sits within 2 frames of its hit frame.** Nothing here asks for a change to hit timing.
 - The four spacing labels were all produced, but two sets of 9 and 4 strokes cannot say which label reads better.
 
@@ -379,6 +379,33 @@ Limits: tip positions are in the character's own space without runtime travel. T
 ```powershell
 node .agents/skills/aaa-combat-animation/scripts/test-stroke.mjs
 node pipelines/hiyuki-combat/stroke-study.mjs work/x-research/claude/t2-3
+```
+
+**Round 2 (21/12/2026) · how a stroke ends.** A second reading pass looked for what animators say about the end of an attack. Kept, all read as text:
+
+| Source | What it says | Limit |
+|---|---|---|
+| [Richmond Lee](https://x.com/Richmond_Lee/status/1389663024584151043), a heavy punch drawing by drawing | The fastest drawing comes right before the full extension, which is held; three slower settle drawings follow, then a held pose where the arms reverse, then the return. | 2D, no weapon, a heavy attack. The drawings were not viewed. |
+| [Richmond Lee](https://x.com/Richmond_Lee/status/1431687391601778689), a 2D intro | A controlled strike goes barely past its impact pose; the body then holds still while hair and cloth carry the follow-through. | Not a cancellable attack. |
+| [Yudou](https://x.com/Yudou/status/1492213645530521600), pixel animator | Quick moves pass their end position and come back. | No amount given; disagrees with the row above. |
+| [Jason de Heras](https://x.com/jasondeheras/status/1358654467898417152), combat designer | Cancel rules are set against the hit frames, so the part after them can be cut. | His own tests of two shipped games. |
+| [Jonathan Cooper](https://x.com/GameAnim/status/983012396166856704) relaying Takahisa Taura | Response is tuned with each animation's cancel timing and start-up (about 10 frames to the hit in one attack). | One attack in one game. |
+
+No source gives a tip speed, an overshoot distance or a settle count for a 3D sword at 60 Hz, and none calls a short stop a fault. Each expects something to continue after it. [stroke-end.mjs](../../pipelines/hiyuki-combat/stroke-end.mjs) asks that of her nine strokes.
+
+- **Correction to round 1: A1 does not stop.** Its tip is under a tenth of the peak for one frame (9 %) and is back at 39 % two frames later, heading the other way. A2 and C1 do the same and carry on forward. Two of the four reference strokes in the iai clip also turn within one frame. The count "3 frames from peak to rest" hangs on the 10 % line: sampling the tip relative to the hips turned A1's 3 into 18. Read a short stop from the speed profile after the peak, not from one count.
+- **Every stop is a moving hold.** The tip stays under 10 % for 1 frame in A1, A2 and C1, 3 in S2, J1 and J2, 7 in S1, 11 in A3 and 13 in H1. In none of those frames is it under 2 %: it drifts 28 to 381 mm.
+- **Little overshoot.** The tip runs past the place where its stop ends by 96 mm in H1, 59 in A3, 51 in S2, 32 in A2 and under 8 mm in the other five.
+- **Hair and cape never stop with the blade.** Three frames after the swing ends the fastest cape tip is still at 13 to 91 % of its own peak in eight strokes, and a group takes 19 to 29 frames to fall under a tenth. The exceptions are S1 (cape at 7 %, hair quiet after 5 frames) and H1's hair (7 frames).
+- **Nothing cuts a swing.** The earliest chain or dodge comes 4 to 17 frames after the swing ends, with the tip at 3 to 30 % of its peak, and always after the hit frame. The hit comes 13 to 40 frames into the move (A2 13, C1 15, A1 16).
+- Frames after the swing over frames of the swing run from 0.86 (S1) to 2.69 (H1); the punch in the first row works out at about 1.4. A reference point only.
+
+Limits: the same tip data as round 1, no render, and no stroke the user rejected to compare with. The cape and hair shares are against each tip's own peak in that clip.
+
+**Decision (21/12/2026).** `settle` and `arc` join [the stroke descriptor](../../.agents/skills/aaa-combat-animation/scripts/stroke.mjs), and the skill's [pose blocking](../../.agents/skills/aaa-combat-animation/references/choreography.md) now reads the end of a stroke in four parts: the speed profile after the peak, the length of the stop and what follows it, whether hair and cloth still move, and the tip speed at the earliest cut. The kit is not retimed. Recorded for HIYUKI, replacing the round 1 note: A1, A2 and C1 have no held end pose; a hold of a few frames on a copy, with hit frame and gates unchanged, is the version to render beside them.
+
+```powershell
+node pipelines/hiyuki-combat/stroke-end.mjs work/x-research/claude/t2-3
 ```
 
 ### Question 4 · Does the idle face read as alive?
@@ -411,8 +438,32 @@ Limits: one character and baked data, so nothing is said about a runtime blink d
 node pipelines/hiyuki-iai/face-study.mjs work/x-research/claude/t2-4
 ```
 
+**Round 2 (21/12/2026) · eye movements and the shape of a blink.** A second pass looked for frame counts. X has few: the only numbers are in two blogs reached from [a Sega motion animator's post](https://x.com/tsubaki995/status/1933000085228621825), [Ryo Wakasugi's note on eye darts](https://ryowaks.com/quicktips-eye-darts/) and [an attendee's notes of a master class by the Pixar animator Michal Makarewicz](https://inopoa.com/animation-master-class-01/). The second is second-hand, and neither states its frame rate; 24 per second is assumed below.
+
+| Source | What it says | Limit |
+|---|---|---|
+| The two blogs | A tiny dart takes 1 frame (42 ms), a slightly larger one 2 to 3 (83–125 ms), a large eye move 5 to 6 (208–250 ms). Darts move directly and the lids move with them. The closed pose of a blink lasts 1 or 2 frames and the lid eases into the open pose. 7 to 15 blinks a minute. | Feature film, realistic eyes, no sizes in degrees. |
+| [紬](https://x.com/tsubaki995/status/1934554884197797889), Sega motion team | Copy the gaze keys onto the lid and scale them: the lid moves on the same frames as the eye. | No number. |
+| [Mike Safianoff](https://x.com/mslackinoff/status/1340002629586460673), feature animator | The whole socket moves with a dart. | Shown in a video that was not viewed. |
+| [ゼロ](https://x.com/zer0_base/status/1976215567922233469), hobbyist | Open, closed, half, open: no in-between on the way down, one on the way up. Vary the holds. | 2D portrait, own method. |
+| [Etherington Brothers](https://x.com/EtheringtonBros/status/2041827962190737590) on another artist's clip | The eyes change direction while the lids are closed. | Commentary on a clip that was not viewed. |
+
+Nothing verified covers overshoot, an offset between the two eyes, how many frames the eyes lead the head, or large anime irises. The face study was extended with a test for each row.
+
+- **Correction to round 1: blink timing.** Round 1 timed closing from the first frame the lid moved, which counted expressions easing in before the blink (up to 683 ms). Timed between a tenth and nine tenths of the lid's travel, and with 5 smiles that close the eyes set apart, the 25 plain blinks close in a median 55 ms (37–161), stay shut 83 ms (50–217) and reopen in 77 ms (55–162). Reopening is the longer side in 18 of 25. The smiles close in 78 ms, hold 167 ms and reopen in 115 ms.
+- **The reopening is close to a straight ramp.** The first half of the travel takes 0.42 of the time and the last fifth 0.33 (a ramp gives 0.50 and 0.20), so there is a mild ease into the open pose. The hold varies (spread 0.57 of its mean) and so do the gaps (0.35). The two lids never differ.
+- **Length follows size, and only the small movements are slow.** Rank correlation 0.81 over 37 movements. The smallest third (1.0–4.3°) takes a median 100 ms, the middle third (4.5–9.6°) 117 ms and the largest (9.9–33.3°) 167 ms. Against the blogs the middle and large ones fit and the small ones take more than twice the one film frame. This replaces round 1's "eyes glide".
+- **Movements are direct.** Peak speed over mean speed has a median of 1.13 (1 for a ramp, 1.5 for a smoothstep) and 4 of 37 run more than a tenth past their end, by about a degree.
+- **The lids do not follow the eyes.** Her clips drive no lid shape from the gaze. Of 6 up or down movements of 2° or more outside a blink, the lid gap changes in 3, each time because an expression changes on the same frames. This is a gap in the rig's controls before it is a fault in the acting.
+- **Blinks sit on eye movements more than chance.** 11 of 30 touch one, against 6.2 if they fell anywhere in their clip. Two of the 8 movements of 10° or more are made under closed lids.
+- 18.5 blinks per minute of clip, above the 7 to 15 of the notes; these are short acting beats, so the rate says little about an idle.
+
+Limits: 37 movements on one eye bone, two of them counted twice because the walk appears in two clips. A movement is a run above 30 deg/s, so slow starts and ends are cut. Whether a lid that follows the gaze reads better on a painted iris was not rendered.
+
+**Decision (21/12/2026).** The skill's [facial acting section](../../.agents/skills/aaa-combat-animation/references/continuity.md) now times a blink on the lid's own travel with closed-eye expressions set apart, reads the length of an eye movement against its size, asks whether the lids follow, and compares blinks on gaze shifts with chance. No clip is changed. Recorded for HIYUKI: no lid control follows her gaze, and her small eye movements take about 100 ms.
+
 ### Order and ownership
 
 All four pilots ran offline on HIYUKI only, changed no playable asset, used no paid service and needed no build. On 2026-12-21 the user asked for the research and the skill upgrade to continue without stopping, so each skill change was committed on its own with its evidence above. Track 2 changed `continuity.md`, `runtime.md`, `acting.md`, `choreography.md` and `tool-recipes.md` and added `blend.mjs` and `stroke.mjs` with their checks. It did not edit the files track 1 owns (`mechanics.md`, `direction.md`, `gait.md`, `selection.md`, `visual-loop.md`, `secondary-motion.md`, `SKILL.md`).
 
-Open after track 2, all needing a render or a direction call: dead blending against the frozen fade on chain and dodge cancels; the follow-through of A1 and S2; the lid overlap in three acting clips; dart-like eye movements; segment penetration of cape and hair.
+Open after track 2, all needing a render or a direction call: dead blending against the frozen fade on chain and dodge cancels; a held end pose on A1, A2 and C1; the lid overlap in three acting clips; shorter small eye movements and lids that follow the gaze; segment penetration of cape and hair.
