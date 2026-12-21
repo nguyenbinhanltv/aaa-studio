@@ -380,7 +380,7 @@ async function character() {
   assert.equal(m.stats.triangles, tris, `local triangles ${m.stats.triangles}, the manifest reads ${tris}`)
   assert.equal(r.local.shown, m.entry.id, 'the local model is not on stage')
   assert.deepEqual(r.local.requests, [], 'requests for the file')
-  assert.equal((await ev(() => window.__studio.characters.list())).length, 9, 'the local entry is not in the book')
+  assert.equal((await ev(() => window.__studio.characters.list())).length, r.book.length + 1, 'the local entry is not in the book')
   keep('character-local.png', await page.screenshot())
   await page.click(`#studio .ch-model[data-id="${m.entry.id}"] [data-cmd="char.drop"]`)
   await wait(1200)
