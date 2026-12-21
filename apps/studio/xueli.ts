@@ -13,6 +13,9 @@
 // each move at the frame the next one may start and ease over 6 frames, as the Combat viewer does.
 import * as T from "three";
 import { pinnedModel } from "./project/session";
+import { fitXuyenVu } from "../../projects/studio-demo/content/characters/ta-hoi-yen-fit";
+import type * as YenMotion from "../../projects/studio-demo/content/characters/ta-hoi-yen-motion";
+import type { YenFighter, yenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
 import type { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
@@ -127,10 +130,17 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   const body = new T.Group();
   holder.add(body);
 
-  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: 1.45 };
+  const fitting = character.id === "ta-hoi-yen" && new URLSearchParams(location.search).get("equip") === "xuyen-vu";
+  const size = character.id === XUELI.id ? { tall: 1.66, wide: 1.2 } : { tall: 1.607, wide: fitting ? 1.82 : 1.45 };
   let vrm: VRM | null = null;
   let mixer: T.AnimationMixer | null = null;
   const entries = new Map<string, Entry>();
+  let yen: typeof YenMotion | undefined;
+  let yenPlayer: ReturnType<typeof YenMotion.createYenMotion> | undefined;
+  let duel: YenFighter | null = null;
+  let fittingSword: T.Object3D | undefined;
+  let standPose: ReturnType<VRM["humanoid"]["getNormalizedPose"]> | undefined;
+  let gripPose: typeof standPose;
   let playing = "";
   let clock = 0;
   let inPlace = true;
@@ -173,8 +183,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     const source = "url" in character
       ? loader.loadAsync(character.url)
       : pinnedModel(character).then((bytes) => loader.parseAsync(bytes, ""));
-    loading = Promise.all([source, Promise.all(files.map(anim))])
-      .then(([gltf, anims]) => {
+    const moves = character.id === "ta-hoi-yen" ? import("../../projects/studio-demo/content/characters/ta-hoi-yen-motion") : undefined;
+    loading = Promise.all([source, Promise.all(files.map(anim)), moves])
+      .then(([gltf, anims, motion]) => {
         const model = gltf.userData.vrm as VRM | undefined;
         if (!model) throw new Error(character.id + " holds no VRM");
         vrm = model;
@@ -220,10 +231,15 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
         }
         if (entries.size) play("idle");
         else {
-          // Static handoff: keep the approved bind pose and initialize springs on this stand.
+          // The normal handoff stays in bind pose. A fitting link only affects this instance.
           holder.updateMatrixWorld(true);
+          if (fitting) fitXuyenVu(model);
           model.springBoneManager?.reset();
           model.update(0);
+          yen = motion;
+          for (const { name, label, loop, dur, ...marks } of motion?.yenTakes ?? []) {
+            entries.set(name, { name, label, loop, dur, parts: [], files: [], group: "Xuyên Vũ", fps: 60, speed: 0, marks });
+          }
         }
         return true;
       })
@@ -250,6 +266,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
   function pose(dt: number) {
     const e = entries.get(playing);
     if (!e || !mixer || !vrm) return;
+    if (yen && yenPlayer) {
+      const t = e.loop ? clock % e.dur : Math.min(clock, e.dur);
+      const elapsed = e.loop ? clock % (e.dur * (CYCLES[e.name] ?? 1)) : t;
+      body.position.z = inPlace ? 0 : yen.yenTravel(e.name, elapsed);
+      at.z = holder.position.z + body.position.z;
+      yenPlayer.pose(playing, t);
+      return;
+    }
     const span = e.speed && !inPlace ? e.dur * (CYCLES[e.name] ?? 1) : e.dur;
     let t = e.loop ? clock % span : Math.min(clock, e.dur);
     // Which part of a chain, and how far the parts before it carried her.
@@ -296,13 +320,41 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     vrm.update(dt);
   }
 
+  function rest() {
+    if (!vrm || !yenPlayer || !standPose || !playing) return;
+    playing = "";
+    yenPlayer.sword.removeFromParent();
+    if (fittingSword) vrm.humanoid.getRawBoneNode("rightHand")!.add(fittingSword);
+    vrm.humanoid.setNormalizedPose(standPose);
+    vrm.expressionManager?.resetValues();
+    body.position.z = floor.position.z = 0;
+    at.z = holder.position.z;
+    floor.scale.y = 1;
+    size.wide = fitting ? 1.82 : 1.45;
+    vrm.update(0);
+    vrm.springBoneManager?.reset();
+  }
+
   function play(name: string) {
     const e = entries.get(name);
     if (!e || !mixer) return false;
     mixer.stopAllAction();
+    if (yen && vrm && !playing) {
+      standPose = vrm.humanoid.getNormalizedPose();
+      fittingSword = vrm.scene.getObjectByName("XuyenVu")?.removeFromParent();
+      if (yenPlayer && gripPose) {
+        vrm.humanoid.getNormalizedBoneNode("rightHand")!.add(yenPlayer.sword);
+        vrm.humanoid.setNormalizedPose(gripPose);
+      } else {
+        vrm.humanoid.resetNormalizedPose();
+        yenPlayer = yen.createYenMotion(vrm);
+        gripPose = vrm.humanoid.getNormalizedPose();
+      }
+    }
     playing = name;
     clock = 0;
-    const travel = e.speed && !inPlace ? e.speed * e.dur * (CYCLES[name] ?? 1) : 0;
+    const duration = e.dur * (CYCLES[name] ?? 1);
+    const travel = inPlace ? 0 : yen ? yen.yenTravel(name, duration) : e.speed * duration;
     floor.scale.set(1, 1, 1);
     floor.position.z = 0;
     if (travel) {
@@ -311,8 +363,9 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
       floor.position.z = travel / 2;
     }
     size.wide = name.startsWith("hyk") ? 2.8 : name === "combo" || name.startsWith("atk") ? 2.2 : e.speed ? 1.6 : 1.2;
+    if (yen) size.wide = name === "idle" ? 1.95 : name === "run" ? 2.85 : 3.3;
     pose(0);
-    vrm?.springBoneManager?.reset();
+    if (!yen) vrm?.springBoneManager?.reset();
     return true;
   }
 
@@ -327,10 +380,29 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
       return !!mixer;
     },
     load,
+    rest,
+    // Borrow the exact preview rig for the fight. The turntable and its
+    // coordinate system stay behind. Only the fight advances the pose here.
+    enterFight(hero: T.Object3D, target: T.Vector3, build: typeof yenFighter) {
+      play("idle");
+      const motion = yenPlayer!;
+      for (const name of ["run", "dash", "combo"]) motion.pose(name, 0);
+      body.position.setScalar(0);
+      hero.add(body);
+      holder.visible = false;
+      duel = build(hero, target, motion, () => {
+        holder.add(body);
+        holder.visible = true;
+        duel = null;
+        rest();
+      });
+      return duel;
+    },
     show(on: boolean) {
       holder.visible = on;
       key.intensity = on ? 2.2 : key.intensity;
       if (on) void load();
+      else rest();
     },
     lift(y: number) {
       at.y = y;
@@ -344,6 +416,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     },
     play,
     now(): { name: string; t?: number; dur?: number } {
+      if (duel) return duel.now();
       const e = entries.get(playing);
       if (!e) return { name: "" };
       // A one-shot clip that has run out reads as ended, so the timeline's loop starts it again.
@@ -359,7 +432,14 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     inPlace(on: boolean) {
       if (inPlace === on) return;
       inPlace = on;
-      if (playing) play(playing);
+      if (playing) {
+        const time = clock;
+        play(playing);
+        if (yen) {
+          clock = time;
+          pose(0);
+        }
+      }
     },
     tick(raw: number, rate: number) {
       if (!holder.visible || !mixer) return;
@@ -372,6 +452,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: typeof XUELI |
     elevation: () => 0,
     closeUp: (): { point: T.Vector3; angle: number } | undefined => undefined,
     top(): number {
+      if (yen && playing) return playing === "combo" || playing === "atk3" ? 2.8 : playing.startsWith("atk") ? 2.45 : 1.72;
       if (playing.startsWith("hyk")) return 2.6;
       if (playing === "combo" || playing.startsWith("atk") || playing === "draw_guard") return 2.3;
       return size.tall + 0.06;

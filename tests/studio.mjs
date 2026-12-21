@@ -31,7 +31,7 @@ const FX = {
 }
 // Items stand on the stage and go through the framing loop below. Effect sources are not items: they come from
 // window.__studio.vfx.sources() (Studio v2 V1; tests/studio-vfx.mjs checks them) and never show as a .st-item.
-const ITEMS = ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven']
+const ITEMS = ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven', 'w:xuyen-vu']
 const SOURCES = ['fx', 'clip', 'spec']
 
 async function open(url, width = 1366, height = 768) {

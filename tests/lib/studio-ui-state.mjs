@@ -130,7 +130,7 @@ export async function state({ open, browser, base, outDir, errors }) {
   for (const id of items) {
     const before = (await clips()).join()
     await choose(id)
-    // Weapons and the static handoff have no clip list of their own.
+    // This isolated project has no private VRM to supply Tạ Hồi Yến's clips.
     const staticItem = /^w:/.test(id) || id === 'ta-hoi-yen'
     const own = staticItem ? false : await page.waitForFunction((before) => { const l = [...document.querySelectorAll('#studio .st-clip[data-clip]')].map((b) => b.dataset.clip); return l.length > 0 && l.join() !== before }, before, { timeout: 15000 }).then(() => true, () => false)
     if (!own && !staticItem) say('item', id, 'no clip list of its own within 15 s (a weapon, a room): the item alone')

@@ -6,6 +6,8 @@ Models live in `public/assets/`. Files of 5 MB or more are not committed (see be
 
 Tạ Hồi Yến is a private, local VRM. Her [project entry](../../projects/studio-demo/content/characters/ta-hoi-yen.ts) pins the SHA-256 of the approved Charakuru export. The binary is not tracked or copied into the build. In Studio Demo, import the original `Xie-Huiyan-v2.vrm` through the project panel and save. A previous GLB import with identical bytes also works. The project editor accepts self-contained GLB and VRM up to 22 MiB. A reset removes the local reference until the project is restored or the file imported again.
 
+The [katana and scabbard](../../projects/studio-demo/content/weapons/xuyen-vu.ts) are generated in the project. The weapon stand (`w:xuyen-vu`) works without the VRM. With the model installed, open `?project=studio-demo&ws=character&item=ta-hoi-yen&equip=xuyen-vu` to inspect the [right-hand fit](../../projects/studio-demo/content/characters/ta-hoi-yen-fit.ts). The [animated export](animation.md) includes the sword.
+
 ## What is in the release
 
 `tools/test/docs.mjs` checks the clip and triangle counts in this table.

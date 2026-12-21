@@ -1,10 +1,12 @@
 # Animation
 
-This document covers Qingxiao and the boss Suhsin. HIYUKI's clips are on [the HIYUKI page](character/hiyuki.md), Tuyết Ly's in [assets.md](assets.md#tuyết-ly).
+This document covers Tạ Hồi Yến, Qingxiao and the boss Suhsin. HIYUKI's clips are on [the HIYUKI page](character/hiyuki.md), Tuyết Ly's in [assets.md](assets.md#tuyết-ly).
 
 ## How the fight plays clips
 
-- Qingxiao is the only fighter. `projects/studio-demo/content/practice/team.ts` binds the control keys to clips and runs her action clock (including hitstop and Studio scrubbing). `projects/studio-demo/content/vfx/stringblade.ts` plays the clips on the old hidden rig, and that rig drives the Frostblade body.
+- Tạ Hồi Yến's [Xuyên Vũ motion](../../projects/studio-demo/content/characters/ta-hoi-yen-motion.ts) uses the approved v2 VRM. Idle and Run loop. Run covers 1.92 m in 36 frames and Dash covers 2.35 m in 42 frames. The three attacks share the 120-frame combo, split at frames 30 and 58. All clips use 60 fps.
+- The [practice controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) checks the segment between the weapon base and tip against the opponent on frames 17, 43 and 82. Each contact deals 900, 1,100 or 1,800 base damage with 50, 55 or 80 ms of hit-stop respectively. The shared break bonus applies. The preview timeline deals no damage. Dash grants 340 ms of invulnerability and can chain into an attack after frame 31. A hit from an opponent interrupts the chain.
+- Qingxiao is the default fighter. `projects/studio-demo/content/practice/team.ts` binds the control keys to clips and runs her action clock (including hitstop and Studio scrubbing). `projects/studio-demo/content/vfx/stringblade.ts` plays the clips on the old hidden rig, and that rig drives the Frostblade body.
 - Qingxiao's events (hit windows, cancel windows, `power`, foot locks) are in `qingxiao-frostblade-events.json`.
 
 Rules learned so far:
@@ -16,6 +18,10 @@ Rules learned so far:
 How each rig fix and each clip was tuned, with before and after measurements, is in the headers of the scripts and in git.
 
 ## Export
+
+**Tạ Hồi Yến** stays local. Set `AAA_HOI_YEN_VRM` to the approved VRM path and run `node pipelines/ta-hoi-yen/bake.mjs`. The [baker](../../pipelines/ta-hoi-yen/bake.mjs) checks the source hash, bakes the character, sword, travel and seven clips, then reloads the GLB to compare feet and blade tip at every frame. Keep `work/ta-hoi-yen/motion/Ta-Hoi-Yen.glb` and `work/ta-hoi-yen/motion/clips.json` local.
+
+### Public models
 
 Export to a separate folder, look at the result, and only then copy it into `public/`. `B` is `"/c/Program Files/Blender Foundation/Blender 5.3/blender.exe"`.
 

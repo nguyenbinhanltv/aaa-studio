@@ -3,8 +3,7 @@
 // (fight/frame.ts) loads into an item slot (projects/studio-demo/content/items.ts) when the page's set has it, or in the page the first time
 // the Studio needs it. practiceRoom() builds it on what the frame has: the parry ring, projects/studio-demo/content/practice/combat.ts and projects/studio-demo/content/practice/skills.ts,
 // the HUD (hud/hud.ts), the keys and mouse (fight/input.ts), the old panel's test switch and the two test hooks (qa.ts).
-// The frame calls what it returns at the points of tick() its statements had. Since 2026-12-20 (R0) Qingxiao is the
-// only fighter: the other hero, her moves, the swap and the boss's cutscenes are gone.
+// The selected controller owns inputs and interrupts while sharing the same target and combat clock.
 import * as T from "three";
 import type { actors } from "../../../../../projects/studio-demo/content/practice/actors";
 import { combat } from "../../../../../projects/studio-demo/content/practice/combat";
@@ -115,10 +114,12 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   const { screen, spray, across } = aimHelpers({ camera, vfx, a, bladeDir, facing, impact });
   const push = { x: 0, y: 0 };
   // hit, parried, defend: projects/studio-demo/content/practice/combat.ts.
-  const { hit, parried, defend } = combat({ S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, nextAttack, b, vfx, across });
+  const hurt = () => c.studioCtl.yen ? c.studioCtl.yen.hurt() : party.hurt(false);
+  const { hit, parried, defend } = combat({ S, party, impact, target, fx, spray, kit, bladeDir, screen, tmp, pos, push, jolt, knock, telegraph, warnLight, warning, camera, phase, mode, distance, aim, reset, hurt, nextAttack, b, vfx, across });
   // Her inputs and the party's Echo: projects/studio-demo/content/practice/skills.ts.
   const { echo, attempt, summon } = skills({ S, warning, distance, fx, hero, pos, target, phantom, spectre, right, forward, move, a, b, tmp, vfx, kit, nextAttack, party, parried, hit, jolt });
   function press(a: Action) {
+    if (c.studioCtl.yen) return c.studioCtl.yen.press(a);
     S.buffered = attempt(a) === "busy" ? a : null;
     In.bufferLeft = BUFFER;
   }
@@ -135,7 +136,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
   }
   // The fight's keys and mouse (fight/input.ts): nothing listens until attach(), which the Phòng tập calls as it takes
   // the controls (and detach() as it gives them back); the ?qa test page keeps every key free from the start.
-  const input = fightInput({ canvas, S, rig, party, move, warning, press, toggleTest, reset });
+  const input = fightInput({ canvas, S, rig, party, move, warning, press, toggleTest, reset, yen: () => !!c.studioCtl.yen });
   if (!studioPage) input.attach();
   return {
     telegraph,
@@ -170,7 +171,7 @@ export function practiceRoom(c: FightCore, group: T.Group): Fight {
         {energy:squad.energy,ready:party.ready(),context:squad.flight||party.ascendant},
       );
     },
-    roster,
+    roster: () => roster(c.studioCtl.yen),
     chrome: () => chrome(),
     input,
     exposeQa() {

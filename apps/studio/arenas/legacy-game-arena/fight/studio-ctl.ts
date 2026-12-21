@@ -4,6 +4,7 @@
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
 import type { FightState } from "../../../../../packages/runtime/fightstate";
+import type { YenFighter } from "../../../../../projects/studio-demo/content/practice/ta-hoi-yen";
 
 const V = T.Vector3;
 
@@ -23,6 +24,7 @@ export function studioControl(ctx: {
 }) {
   const { S, pos, enemy, eye, focus, gameView, lens } = ctx;
   const studioCtl = {
+    yen: null as YenFighter | null,
     /** studio-2: the studio shell drives the camera, once a frame after the game's. It returns true on a cut. */
     view: null as ((dt: number, eye: T.Vector3, look: T.Vector3, view: { fov: number }) => boolean | void) | null,
     /** studio-2: the boss is hidden. */

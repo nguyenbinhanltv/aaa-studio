@@ -7,7 +7,7 @@ html.studio-shell #notice {
 }
 /* On the bare stage the fight's HUD has nothing to say. */
 html.studio-backdrop
-  #hud
+  #hud:not(.xuyen-vu)
   > :is(#target, #lock, #player, #abilities) {
   display: none !important;
 }
