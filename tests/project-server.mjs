@@ -20,7 +20,7 @@ try{
   const base=server.resolvedUrls.local[0]
   const editor=base+'__studio/projects/studio-demo/editor'
   const headers={'X-Studio':'1','Content-Type':'application/json'}
-  for(const path of ['', 'studio','studio/?item=qing','?project=other','projects/studio-demo/index.html?project=other']){
+  for(const path of ['', 'studio','studio/?item=ta-hoi-yen','?project=other','projects/studio-demo/index.html?project=other']){
     const text=await (await fetch(base+path)).text()
     assert.match(text,/id="open-project"/)
     assert.doesNotMatch(text,/rel="preload"|<canvas/)
