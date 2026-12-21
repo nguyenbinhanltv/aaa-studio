@@ -1,31 +1,29 @@
-# WebGPU feasibility (Studio v2, loop X1)
+# Khả năng chuyển sang WebGPU
 
-What moving the Studio from `WebGLRenderer` (WebGL2) to three 0.180's `WebGPURenderer` would cost. Research only: the renderer was not switched, no dependency was added, and no shipped file changed. Measured on 2026-12-19.
+Chi phí nếu chuyển Studio từ `WebGLRenderer` (WebGL2) sang `WebGPURenderer` của three 0.180. Chỉ là nghiên cứu: chưa đổi renderer, chưa thêm dependency. Đo ngày 2026-12-19.
 
-**Recommendation: stay on WebGL2 and do not schedule the switch.** The prototype finds no speed gain for a Studio scene, and 32 source files, the post-processing chain and every effect of the VFX library are GLSL that `WebGPURenderer` cannot run. Section 6 lists what would change this.
+**Khuyến nghị: giữ WebGL2, không lên lịch chuyển.** Bản thử không cho thấy lợi tốc độ với một cảnh Studio, còn 32 file mã nguồn, chuỗi hậu kỳ và mọi hiệu ứng của thư viện VFX là GLSL mà `WebGPURenderer` không chạy được. Mục 6 ghi điều kiện để xem lại.
 
-## 1. Summary by area
+## 1. Tóm tắt theo phần
 
-"Lines" are lines matched by `git grep -c`; the commands are in section 2. Loops are Studio loops as in `docs/roadmap.md` section 4: a few commits, each through tsc, deadcode and docs, and one full gate per loop.
+"Dòng" là số dòng khớp của `git grep -c`, lệnh ở mục 2. Một "vòng" là vài commit, mỗi commit qua tsc, deadcode và docs, cộng một lượt cổng đầy đủ.
 
-| Area | Today | Under `WebGPURenderer` | Work | Loops |
+| Phần | Hiện nay | Với `WebGPURenderer` | Việc | Vòng |
 |---|---|---|---|---|
-| Renderer setup, `renderer()` in `packages/renderer/render.ts` | Synchronous constructor, PCF soft shadows, ACES, sRGB | Needs `await renderer.init()`; same settings exist. `compileAsync` builds into the canvas target, but the frame draws into an internal half-float target, so pipelines miss (section 3) | Async start-up; warm-up into the frame target | 1 |
-| Post chain, `packages/renderer/render.ts` | `EffectComposer`: `RenderPass`, `UnrealBloomPass`, one `ShaderPass`, `SMAAPass`, `OutputPass`; a half-resolution half-float distortion target | `PostProcessing` with `pass()`, `bloom()`, `smaa()`, `renderOutput()` (all in three 0.180). The 35-line GLSL post shader (refraction, chromatic pulse, grade, ten flash kinds) must be rewritten in TSL | Port and match frame for frame against golden frames | 2 |
-| Custom materials in `src/` | 32 of 89 `.ts` files: 63 `ShaderMaterial` lines in 29 files, 11 `onBeforeCompile` in 9 files, 30 GLSL chunk patches in 10 files (such as `packages/vfx/blade-style.ts` replacing `void main()`, and a character shader, since removed, rewriting `texture2D` with a regex) | A `ShaderMaterial` logs `NodeMaterial: Material "ShaderMaterial" is not compatible.`; `onBeforeCompile` is never called (no reference in three's WebGPU path), so a patched material silently loses its look | Rewrite each in TSL; the approved character looks (Qingxiao's cel shading, the blades) need golden comparisons | 6 to 7 |
-| Weight overlay, `apps/studio/rig.ts` | One `ShaderMaterial`, 8 `#include` lines for skinning | Same as above | A TSL node material reading `skinIndex`, `skinWeight` | ½ (with the next row) |
-| Studio measuring tools | `tools/studio/warm-audit.mjs` hooks `WebGL2RenderingContext.shaderSource`; tests and the planned perf HUD read `renderer.info.programs` | No WebGL calls, no `info.programs`; the WebGPU backend counts shadow-pass draws (73 draws where WebGL counts 37 for the same frame); info resets on the renderer's own animation frame, not per `render()` | Hook `GPUDevice.createRenderPipeline` and `createRenderPipelineAsync` (the prototype does, with labels); `info.autoReset = false`; rebase the draw-call gates | 1 |
-| Own VFX library (rooms, loops V2 to V9) | 175 `ShaderMaterial` lines in 31 files, 28 `onBeforeCompile` in 21 files, 45 chunk patches in 21 files; 12 files create their own `WebGLRenderer` | Cannot run unported | Rooms have their own canvas, so they can stay WebGL beside a WebGPU main view (0 loops); a full port is about 3 files a loop | 0, or 8 to 10 |
-| 98 reference effects (`vendor/00gamedevs`, moved there by V3) | Written for three 0.187.0 and WebGL2: 801 `ShaderMaterial` lines in 98 files, 465 `onBeforeCompile` lines in 65, 310 chunk patches in 66, render targets in 73 | Cannot run. The files are third-party and kept byte-identical to their manifest, so they cannot be ported in place | Stay on a WebGL renderer for good. "Place in scene" (plan section 8) would need a second WebGL canvas composited over the WebGPU view | not portable |
-| Start-up bundle | `three.core.min.js` + `three.module.min.js` 720 032 B | `three.core.min.js` + `three.webgpu.min.js` 960 904 B (+240 872 B); both renderers 1 299 812 B | Raw minified files, before tree-shaking | n/a |
+| Khởi tạo renderer, `renderer()` trong `packages/renderer/render.ts` | Constructor đồng bộ, bóng PCF mềm, ACES, sRGB | Cần `await renderer.init()`; các thiết lập đều có. `compileAsync` dựng cho target canvas nhưng khung vẽ vào target half-float nội bộ, nên pipeline bị dựng lại (mục 3) | Khởi động bất đồng bộ; làm nóng vào target của khung | 1 |
+| Chuỗi hậu kỳ, `packages/renderer/render.ts` | `EffectComposer`: `RenderPass`, `UnrealBloomPass`, một `ShaderPass`, `SMAAPass`, `OutputPass`; target méo nửa độ phân giải half-float | `PostProcessing` với `pass()`, `bloom()`, `smaa()`, `renderOutput()` (đều có trong three 0.180). Shader hậu kỳ GLSL 35 dòng (khúc xạ, xung sắc sai, chỉnh màu, mười kiểu chớp) phải viết lại bằng TSL | Port và so từng khung với ảnh chuẩn | 2 |
+| Vật liệu tùy biến trong mã nguồn | Tại `56820f0`: 32 trong 89 file `.ts` của `src/`: 63 dòng `ShaderMaterial` trong 29 file, 11 `onBeforeCompile` trong 9 file, 30 bản vá chunk GLSL trong 10 file (như `packages/vfx/blade-style.ts` thay `void main()`) | `ShaderMaterial` báo `NodeMaterial: Material "ShaderMaterial" is not compatible.`; `onBeforeCompile` không bao giờ được gọi (đường WebGPU của three không tham chiếu tới), nên vật liệu đã vá mất dáng vẻ mà không báo lỗi | Viết lại từng cái bằng TSL; dáng vẻ đã duyệt (cel shading của Qingxiao, lưỡi kiếm) cần so ảnh chuẩn | 6 đến 7 |
+| Lớp phủ trọng số, `apps/studio/rig.ts` | Một `ShaderMaterial`, 8 dòng `#include` cho skinning | Như trên | Node material TSL đọc `skinIndex`, `skinWeight` | ½ (cùng hàng dưới) |
+| Công cụ đo của Studio | `tools/studio/warm-audit.mjs` móc `WebGL2RenderingContext.shaderSource`; test và HUD hiệu năng đọc `renderer.info.programs` | Không có lệnh WebGL, không có `info.programs`; backend WebGPU đếm cả lượt vẽ bóng (73 draw so với 37 của WebGL trên cùng khung); info tự reset theo vòng animation của renderer, không theo mỗi `render()` | Móc `GPUDevice.createRenderPipeline` và `createRenderPipelineAsync` (bản thử đã làm, có nhãn); `info.autoReset = false`; đặt lại các ngưỡng draw call | 1 |
+| Thư viện VFX riêng (các phòng) | 175 dòng `ShaderMaterial` trong 31 file, 28 `onBeforeCompile` trong 21 file, 45 bản vá chunk trong 21 file; 12 file tự tạo `WebGLRenderer` | Không chạy nếu chưa port | Phòng có canvas riêng nên giữ WebGL cạnh khung chính WebGPU được (0 vòng); port hết khoảng 3 file mỗi vòng | 0, hoặc 8 đến 10 |
+| 98 hiệu ứng tham khảo (`vendor/00gamedevs`) | Viết cho three 0.187.0 và WebGL2: 801 dòng `ShaderMaterial` trong 98 file, 465 dòng `onBeforeCompile` trong 65, 310 bản vá chunk trong 66, render target trong 73 | Không chạy. File của bên thứ ba, giữ nguyên byte theo manifest, không port tại chỗ được | Giữ renderer WebGL mãi. Đặt vào cảnh sẽ cần canvas WebGL thứ hai phủ lên khung WebGPU | không port được |
+| Bundle khởi động | `three.core.min.js` + `three.module.min.js` 720 032 B | `three.core.min.js` + `three.webgpu.min.js` 960 904 B (+240 872 B); cả hai renderer 1 299 812 B | File minify thô, trước tree-shaking | — |
 
-**Total:** the main view alone (rows 1 to 5) is about 11 loops; with the own library ported, about 20. The 98 reference effects stay WebGL either way, so a WebGPU Studio is always a two-renderer Studio.
+**Tổng:** riêng khung chính (năm hàng đầu) khoảng 11 vòng; port cả thư viện riêng khoảng 20. 98 hiệu ứng tham khảo vẫn là WebGL, nên Studio WebGPU luôn là Studio hai renderer.
 
-## 2. Inventory commands
+## 2. Lệnh kiểm kê
 
-Run from the project root. `git grep -c` counts matching lines per file; the comment is the output on `56820f0`, and the
-grep lines read that commit, so they still give it after Studio v2 V9 emptied the skill's library folder from HEAD (the
-folder is found by the Bàn phối lab it held).
+Chạy từ gốc dự án. `git grep -c` đếm dòng khớp theo file; chú thích là kết quả trên `56820f0`. Các lệnh grep đọc chính commit đó (khi ấy mã nằm trong `src/` và thư viện VFX nằm trong skill), nên vẫn cho cùng kết quả dù HEAD đã khác. Thư mục thư viện được tìm qua file prism-lab.mjs nó từng chứa.
 
 ```sh
 R=56820f0; L=$(git ls-tree -r --name-only $R | grep '/prism-lab\.mjs$' | xargs dirname); V=$L/00gamedevs
@@ -33,17 +31,17 @@ c(){ git grep -cE "$1" $R -- "${@:2}" | awk -F: '{s+=$NF; n++} END{printf "%d li
 c 'new [A-Za-z_.]*ShaderMaterial\(' src           # 63 lines / 29 files
 c 'new [A-Za-z_.]*ShaderMaterial\(' $L ":!$V"    # 175 lines / 31 files
 c 'new [A-Za-z_.]*ShaderMaterial\(' $V           # 801 lines / 98 files
-c 'RawShaderMaterial' src $L                      # 1 lines / 1 files (one vendor file)
+c 'RawShaderMaterial' src $L                      # 1 lines / 1 files (một file vendor)
 c 'onBeforeCompile *=' src                        # 11 lines / 9 files
 c 'onBeforeCompile *=' $L ":!$V"                  # 28 lines / 21 files
 c 'onBeforeCompile *=' $V                         # 465 lines / 65 files
 c 'WebGLRenderTarget|new [A-Za-z_.]*RenderTarget\(' $V   # 140 lines / 73 files
-git grep -l 'new T.WebGLRenderer\|new THREE.WebGLRenderer\|new WebGLRenderer' -- $L ":!$V" | wc -l   # 12
-git grep -lE 'new [A-Za-z_.]*ShaderMaterial\(|onBeforeCompile *=|\.replace\(\s*["'"'"'`](#include|void main)' -- src | wc -l   # 32
-git ls-files src | grep -c '\.ts$'                # 89
+git grep -l 'new T.WebGLRenderer\|new THREE.WebGLRenderer\|new WebGLRenderer' $R -- $L ":!$V" | wc -l   # 12
+git grep -lE 'new [A-Za-z_.]*ShaderMaterial\(|onBeforeCompile *=|\.replace\(\s*["'"'"'`](#include|void main)' $R -- src | wc -l   # 32
+git ls-tree -r --name-only $R -- src | grep -c '\.ts$'   # 89
 ```
 
-GLSL chunk patches, that is `.replace(` whose first argument is an `#include <chunk>` or `void main` string (calls split over lines count too):
+Bản vá chunk GLSL, tức `.replace(` có đối số đầu là chuỗi `#include <chunk>` hoặc `void main` (kể cả lời gọi trải nhiều dòng), đếm trên một checkout của `56820f0`:
 
 ```sh
 p(){ git ls-files -z "$@" | xargs -0 perl -0777 -ne '$c+=()=/\.replace\(\s*["\x27`](?:#include\s*<\w+>|void main)/g; $f++ if /\.replace\(\s*["\x27`](?:#include\s*<\w+>|void main)/; END{print "$c patches / ".($f+0)." files\n"}'; }
@@ -52,10 +50,10 @@ p $L ":!$V"      # 45 patches / 21 files
 p $V             # 310 patches / 66 files
 ```
 
-Post chain, weight shader, versions and sizes:
+Chuỗi hậu kỳ, shader trọng số, phiên bản và kích thước, trên cây hiện tại:
 
 ```sh
-grep -oE "new (EffectComposer|RenderPass|UnrealBloomPass|ShaderPass|SMAAPass|OutputPass)" packages/renderer/render.ts   # the six, in that order
+grep -oE "new (EffectComposer|RenderPass|UnrealBloomPass|ShaderPass|SMAAPass|OutputPass)" packages/renderer/render.ts   # sáu lớp, theo thứ tự đó
 sed -n '/fragmentShader: `uniform sampler2D tDiffuse/,/gl_FragColor=vec4(c,1.);}`/p' packages/renderer/render.ts | wc -l   # 35
 grep -c "#include" apps/studio/rig.ts              # 8
 grep -rl onBeforeCompile node_modules/three/src/renderers/common node_modules/three/src/materials/nodes node_modules/three/src/nodes | wc -l   # 0
@@ -65,72 +63,71 @@ wc -c node_modules/three/build/three.core.min.js node_modules/three/build/three.
 powershell -NoProfile -c "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion"   # 159.0.8154.59
 ```
 
-## 3. Prototype
+## 3. Bản thử
 
-`work/x1-webgpu/` (outside git, like all of `work/`): `index.html`, `main.js` and `work/x1-webgpu/run.mjs`, with a copy of the skinned model of the second hero the project had then (35 meshes, 2 skins, 45 clips; removed from the project on 2026-12-20). One scene: that model playing its idle clip, a grey floor, a grid, a hemisphere fill and one 2048 px shadowing key, 1366 x 768 at pixel ratio 1, no post-processing. The same scene runs three ways: `WebGLRenderer` (today), `WebGPURenderer` on its WebGPU backend, and `WebGPURenderer` with `forceWebGL` (its WebGL2 backend). A script in the page head counts `GPUDevice.createRenderPipeline`, `createRenderPipelineAsync`, `createShaderModule` and `WebGL2RenderingContext.linkProgram` before three loads.
+`work/x1-webgpu/` (ngoài Git như toàn bộ `work/`): `work/x1-webgpu/index.html`, `work/x1-webgpu/main.js` và `work/x1-webgpu/run.mjs`, kèm bản sao model skinned của nhân vật thứ hai dự án có lúc đó (35 mesh, 2 skin, 45 clip; đã gỡ khỏi dự án ngày 2026-12-20). Một cảnh: model phát clip đứng, sàn xám, lưới, đèn bán cầu và một đèn chính đổ bóng 2048 px, 1366 x 768, pixel ratio 1, không hậu kỳ. Cùng cảnh chạy ba cách: `WebGLRenderer` (hiện nay), `WebGPURenderer` trên backend WebGPU, và `WebGPURenderer` với `forceWebGL` (backend WebGL2). Một script ở đầu trang đếm `GPUDevice.createRenderPipeline`, `createRenderPipelineAsync`, `createShaderModule` và `WebGL2RenderingContext.linkProgram` trước khi three nạp.
 
-Steps: warm-up as `packages/renderer/render.ts` does it (`compileAsync` with a hidden probe shown, then two frames), a "move" (switch to the `Run` clip and show the warmed probe for 30 frames), a cold probe added after warm-up (proves the counters see a link), 240 frames timed, 120 frames back to back with a GPU sync, then `renderer.info` for one frame.
+Các bước: làm nóng như `packages/renderer/render.ts` (`compileAsync` với một probe ẩn được hiện, rồi hai khung), một lần "chuyển" (đổi sang clip `Run` và hiện probe đã làm nóng trong 30 khung), một probe lạnh thêm sau khi làm nóng (chứng minh bộ đếm thấy được một lần link), 240 khung đo giờ, 120 khung liền có đồng bộ GPU, rồi `renderer.info` của một khung.
 
 ```sh
 bash tools/test/locked.sh node work/x1-webgpu/run.mjs 2
 ```
 
-Headless system Chrome, `--mute-audio`, port 14297; it writes `work/x1-webgpu/results.json`. Query `r=webgpu`, `r=webgpu-gl` or `r=webgl` picks the renderer; `warm=fb` compiles into the WebGPU renderer's internal frame target; `glsl=1` adds one GLSL `ShaderMaterial`.
+Chrome hệ thống headless, `--mute-audio`, cổng 14297; ghi `work/x1-webgpu/results.json`. Query `r=webgpu`, `r=webgpu-gl` hoặc `r=webgl` chọn renderer; `warm=fb` dựng vào target khung nội bộ của renderer WebGPU; `glsl=1` thêm một `ShaderMaterial` GLSL.
 
-### Counts (identical in the last three runs)
+### Số đếm (giống hệt ở ba lượt cuối)
 
-| | `WebGLRenderer` | `WebGPURenderer`, WebGPU | `WebGPURenderer`, WebGL2 backend |
+| | `WebGLRenderer` | `WebGPURenderer`, WebGPU | `WebGPURenderer`, backend WebGL2 |
 |---|---|---|---|
-| Created by `compileAsync` | 10 programs | 39 pipelines (37 async), 48 shader modules | 37 programs |
-| Created on the first frame | 6 (shadow depth) | 20 | 1 |
-| Created during the move, plain warm-up | **0** | **1** (`MeshPhysicalMaterial` probe) | **0** |
-| Created during the move, warm-up into the frame target (`warm=fb`) | n/a | **0** (first frame: 1, the output pass) | **0** |
-| Cold probe (counter check) | 1 | 1 pipeline, 2 modules | 1 |
-| `renderer.info`, one frame | 37 calls, 151 730 triangles, 39 geometries, 18 textures, 17 programs | 73 draws, 303 459 triangles, 40 geometries, 19 textures, no `programs`; 59 cached pipelines | 38 draws, 151 731 triangles, 40 geometries, 19 textures, no `programs`; 39 cached pipelines |
-| One GLSL `ShaderMaterial` (`glsl=1`) | Draws | Error `NodeMaterial: Material "ShaderMaterial" is not compatible.` | Same error |
+| Tạo bởi `compileAsync` | 10 program | 39 pipeline (37 async), 48 shader module | 37 program |
+| Tạo ở khung đầu | 6 (depth của bóng) | 20 | 1 |
+| Tạo trong lần chuyển, làm nóng thường | **0** | **1** (probe `MeshPhysicalMaterial`) | **0** |
+| Tạo trong lần chuyển, làm nóng vào target khung (`warm=fb`) | — | **0** (khung đầu: 1, lượt output) | **0** |
+| Probe lạnh (kiểm bộ đếm) | 1 | 1 pipeline, 2 module | 1 |
+| `renderer.info`, một khung | 37 call, 151 730 tam giác, 39 geometry, 18 texture, 17 program | 73 draw, 303 459 tam giác, 40 geometry, 19 texture, không có `programs`; 59 pipeline trong cache | 38 draw, 151 731 tam giác, 40 geometry, 19 texture, không có `programs`; 39 pipeline trong cache |
+| Một `ShaderMaterial` GLSL (`glsl=1`) | Vẽ được | Lỗi `NodeMaterial: Material "ShaderMaterial" is not compatible.` | Cùng lỗi |
 
-Why the WebGPU move links a pipeline: with tone mapping or an sRGB output, `WebGPURenderer` draws into an internal frame target and copies it out, but `compileAsync` builds for the current target, which is the canvas. Pipelines are keyed by target format, so what warm-up compiled is built again on first use: the 20 pipelines of the first frame are the floor, the grid, the model's two materials and the output pass, by their labels. Setting the private `_getFrameBufferTarget()` as the target during `compileAsync` fixes it (move: 0). Also, unlike `WebGLRenderer.compile`, which walks hidden objects too, `compileAsync` only builds visible ones, so the hidden-pool flip in `warmup()` stays essential.
+Vì sao lần chuyển trên WebGPU link một pipeline: khi có tone mapping hoặc đầu ra sRGB, `WebGPURenderer` vẽ vào target khung nội bộ rồi chép ra, nhưng `compileAsync` dựng cho target hiện tại là canvas. Pipeline được khóa theo định dạng target, nên thứ đã làm nóng bị dựng lại lần dùng đầu: 20 pipeline của khung đầu là sàn, lưới, hai vật liệu của model và lượt output, theo nhãn. Đặt `_getFrameBufferTarget()` (thành viên private) làm target trong lúc `compileAsync` sẽ sửa được (lần chuyển: 0). Khác với `WebGLRenderer.compile` duyệt cả vật thể ẩn, `compileAsync` chỉ dựng vật thể đang hiện, nên bước lật pool ẩn trong `warmup()` vẫn cần.
 
-### Timing (recorded only, as plan section 4 asks)
+### Thời gian (chỉ ghi lại)
 
-Ranges over the six samples of the last three runs of the command above. They move with machine load; only the order between renderers is meaningful.
+Khoảng giá trị của sáu mẫu trong ba lượt cuối của lệnh trên. Số thay đổi theo tải máy; chỉ thứ tự giữa các renderer có nghĩa.
 
-| | `WebGLRenderer` | `WebGPURenderer`, WebGPU | `WebGPURenderer`, WebGL2 backend |
+| | `WebGLRenderer` | `WebGPURenderer`, WebGPU | `WebGPURenderer`, backend WebGL2 |
 |---|---|---|---|
-| `init()` | 7.1–8.0 ms | 23.9–29.3 ms | 7.1–8.5 ms |
-| `compileAsync` | 30.6–114.9 ms | 420.6–465.6 ms | 215.7–397.5 ms |
-| CPU time in `render()`, median | 0.9–1.1 ms | 1.5–1.7 ms | 1.2–2.0 ms |
-| 120 frames with a GPU sync, per frame | 0.51–0.66 ms | 0.56–0.81 ms | 0.81–1.98 ms |
-| Animation-frame interval, median | 9.7–9.9 ms | 9.7–9.8 ms | 9.6–9.9 ms |
+| `init()` | 7,1–8,0 ms | 23,9–29,3 ms | 7,1–8,5 ms |
+| `compileAsync` | 30,6–114,9 ms | 420,6–465,6 ms | 215,7–397,5 ms |
+| Thời gian CPU trong `render()`, trung vị | 0,9–1,1 ms | 1,5–1,7 ms | 1,2–2,0 ms |
+| 120 khung có đồng bộ GPU, mỗi khung | 0,51–0,66 ms | 0,56–0,81 ms | 0,81–1,98 ms |
+| Khoảng cách animation frame, trung vị | 9,7–9,9 ms | 9,7–9,8 ms | 9,6–9,9 ms |
 
-The animation-frame interval is headless Chrome's own pacing; no renderer comes close to it with one character. `WebGLRenderer.compile` is fast on the second page of a run because Chrome keeps compiled programs per browser process. The first launch after copying the prototype was slower for every renderer (cold shader cache).
+Khoảng cách animation frame là nhịp riêng của Chrome headless; với một nhân vật, không renderer nào chạm tới nó. `WebGLRenderer.compile` nhanh ở trang thứ hai của một lượt vì Chrome giữ program đã biên dịch theo tiến trình trình duyệt. Lần chạy đầu sau khi chép bản thử chậm hơn với mọi renderer (cache shader lạnh).
 
-### Headless Chrome on this machine
+### Chrome headless trên máy này
 
-Chrome 159.0.8154.59 (also printed by `work/x1-webgpu/run.mjs` as `browser.version()`). Headless with only `--mute-audio`, `navigator.gpu` gives a hardware adapter: vendor `nvidia`, architecture `ampere`, not a fallback adapter, `maxTextureDimension2D` 16384, 16 storage buffers per stage, 22 features including `timestamp-query`, `shader-f16`, `subgroups` and `texture-compression-bc`. WebGL2 is ANGLE on Direct3D 11, NVIDIA GeForce RTX 3060 Ti. So the gate could test WebGPU here without extra flags; another machine may get a fallback adapter or none.
+Chrome 159.0.8154.59 (`work/x1-webgpu/run.mjs` cũng in qua `browser.version()`). Headless chỉ với `--mute-audio`, `navigator.gpu` cho adapter phần cứng: vendor `nvidia`, kiến trúc `ampere`, không phải fallback, `maxTextureDimension2D` 16384, 16 storage buffer mỗi stage, 22 feature gồm `timestamp-query`, `shader-f16`, `subgroups` và `texture-compression-bc`. WebGL2 là ANGLE trên Direct3D 11, NVIDIA GeForce RTX 3060 Ti. Cổng có thể thử WebGPU trên máy này không cần cờ thêm; máy khác có thể chỉ có adapter fallback hoặc không có.
 
-## 4. Against the Studio's rules
+## 4. So với quy tắc của Studio
 
-- **`compileAsync` and 0 programs linked between moves** (plan section 8, rules `warm()` and "Place in scene"). Reachable, but only through a private member (`_getFrameBufferTarget`), and only after a full frame, since the output pass is built on first draw. With the plain call the Studio uses today, the WebGPU backend links 1 pipeline in a move.
-- **`renderer.info`.** `info.programs` is gone; a pipeline count needs the private `_pipelines.caches` or a hook on `GPUDevice`. Draw and triangle counts change meaning (shadow passes counted, 73 against 37), so the hard gate "draw calls equal `renderer.info.render` of the same frame" and every recorded baseline would be rebased. Info must be reset by hand (`autoReset = false`) because the renderer resets it from its own animation loop.
-- **The 98 reference effects and the own library.** All GLSL for WebGL: none runs on the WebGPU backend, and the vendor files cannot be edited. The plan's rooms each have their own WebGL renderer, so they survive as WebGL; mixing a WebGPU main view with WebGL rooms means two kinds of GPU context and no sharing of textures between them.
-- **Chrome version.** 159 on this machine supports WebGPU headless on the real GPU, so the browser is not the blocker.
+- **`compileAsync` và 0 program link giữa các lần chuyển** (quy tắc làm nóng). Đạt được, nhưng chỉ qua thành viên private `_getFrameBufferTarget`, và chỉ sau một khung đầy đủ vì lượt output dựng ở lần vẽ đầu. Với lời gọi thường Studio đang dùng, backend WebGPU link 1 pipeline trong một lần chuyển.
+- **`renderer.info`.** Không còn `info.programs`; đếm pipeline cần `_pipelines.caches` private hoặc móc `GPUDevice`. Số draw và tam giác đổi nghĩa (tính cả lượt bóng, 73 so với 37), nên ngưỡng cứng "draw call bằng `renderer.info.render` của cùng khung" và mọi mốc đã ghi phải đặt lại. Info phải reset tay (`autoReset = false`) vì renderer reset theo vòng animation riêng.
+- **98 hiệu ứng tham khảo và thư viện riêng.** Toàn GLSL cho WebGL: không chạy trên backend WebGPU, và file vendor không được sửa. Mỗi phòng có renderer WebGL riêng nên vẫn sống dưới dạng WebGL; trộn khung chính WebGPU với phòng WebGL nghĩa là hai loại GPU context, không chia sẻ texture.
+- **Phiên bản Chrome.** Bản 159 trên máy này hỗ trợ WebGPU headless trên GPU thật, nên trình duyệt không phải trở ngại.
 
-## 5. Risks if the switch were made
+## 5. Rủi ro nếu chuyển
 
-- Silent look changes: `onBeforeCompile` is ignored without a warning, so a missed patch shows up only in pixels. Every character and arena needs golden frames before and after, and G7 to G10 already need that machinery.
-- Reliance on private three members (`_getFrameBufferTarget`, `_pipelines`), which can change in any three release.
-- Slower start: about 4 to 15 times the `compileAsync` time of WebGL on this scene, and more pipelines than WebGL programs (40 pipelines with the frame-target warm-up against 16 programs here), so the Studio's warm-up and item switches get longer.
-- Two renderers for good (vendor effects), so two warm-ups, two memory budgets and the plan's cap of two WebGL contexts to rethink.
-- Bundle +240 872 B raw for the WebGPU build, or +579 780 B if both renderers ship.
-- The swap touches src/main.ts (since Studio v2 G8: `apps/studio/boot.ts` and `packages/renderer/render.ts`), which waits for a quiet window (Q6); the prototype must not turn into the switch.
+- Dáng vẻ đổi âm thầm: `onBeforeCompile` bị bỏ qua không cảnh báo, bản vá sót chỉ lộ ra ở pixel. Mọi nhân vật và sân cần ảnh chuẩn trước và sau (`tools/studio/golden.mjs`).
+- Dựa vào thành viên private của three (`_getFrameBufferTarget`, `_pipelines`), có thể đổi ở bất kỳ bản three nào.
+- Khởi động chậm hơn: `compileAsync` khoảng 4 đến 15 lần của WebGL trên cảnh này, và nhiều pipeline hơn program WebGL (40 pipeline khi làm nóng vào target khung so với 16 program), nên làm nóng và đổi mục lâu hơn.
+- Hai renderer mãi mãi (hiệu ứng vendor): hai lần làm nóng, hai ngân sách bộ nhớ, và phải tính lại giới hạn hai WebGL context.
+- Bundle +240 872 B thô cho bản WebGPU, hoặc +579 780 B nếu phát kèm cả hai renderer.
+- Việc chuyển chạm `apps/studio/boot.ts` và `packages/renderer/render.ts`; bản thử không được biến thành bản chuyển.
 
-## 6. Conditions for revisiting
+## 6. Điều kiện để xem lại
 
-Look again when one of these holds, and rerun the prototype command first:
+Xem lại khi một trong các điều sau đúng, và chạy lại lệnh bản thử trước:
 
-1. The user wants something WebGL2 cannot do well: compute shaders (GPU particle simulation at a scale CPU particles cannot reach), storage buffers or indirect draws, and a measurement shows the need.
-2. The reference effects come in a TSL or WebGPU form, or the own library is being rewritten in TSL anyway.
-3. three is upgraded (the vendor effects already target 0.187.0) and the new release compiles into the frame target from `compileAsync` and reports pipeline counts through a public API.
-4. G7 to G10 are done, so `packages/renderer/render.ts` is the only owner of the renderer and the swap touches one module.
-5. A Studio frame is shown to be bound by CPU draw submission (`render()` CPU time, not GPU time), where WebGPU render bundles could help.
+1. Người dùng cần thứ WebGL2 làm không tốt: compute shader (mô phỏng hạt trên GPU ở quy mô hạt CPU không đạt), storage buffer hoặc indirect draw, và có số đo cho thấy nhu cầu.
+2. Hiệu ứng tham khảo có bản TSL hoặc WebGPU, hoặc thư viện riêng đằng nào cũng viết lại bằng TSL.
+3. Nâng three (hiệu ứng vendor đã nhắm 0.187.0) và bản mới dựng vào target khung từ `compileAsync`, báo số pipeline qua API công khai.
+4. Có số đo cho thấy một khung Studio bị giới hạn bởi việc gửi draw trên CPU (thời gian CPU trong `render()`, không phải GPU), nơi render bundle của WebGPU có thể giúp.

@@ -75,7 +75,6 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 ## Nghiên cứu
 
-- [Bản đồ tách runtime và giao diện](research/runtime-inventory.md)
 - [Nghiên cứu tích hợp Spine](research/spine.md)
-- [Khảo sát khởi động và workspace](research/studio-audit.md)
+- [Rà soát khởi động và workspace](research/studio-audit.md)
 - [Khả năng tích hợp WebGPU](research/webgpu.md)
