@@ -1,4 +1,6 @@
-// Browser client for the VRM workshop API mounted by tools/vite-vrm.ts.
+// Browser client for the VRM workshop API mounted by tools/vite-vrm.ts: since round A2 the open project's character
+// routes, /studio-api/v1/projects/<project>/avatars (apps/api/avatar/studio.mjs), until A9 removes this workshop.
+import { activeProject } from "../project/storage";
 import type { Marks, Proportion, ThreeView } from "./early";
 import type { PartFile, Placement } from "./models";
 import type { KitSettings, SettingsPatch } from "./dialogs";
@@ -89,44 +91,46 @@ async function call(method: string, path: string, body?: unknown) {
   return parse(res);
 }
 
+const AV = `/studio-api/v1/projects/${encodeURIComponent(activeProject())}/avatars`;
+
 export const vrmApi = {
-  status: () => call("GET", "/__vrm/status") as Promise<VrmStatus>,
-  settings: () => call("GET", "/api/settings") as Promise<KitSettings>,
-  patchSettings: (patch: SettingsPatch) => call("PATCH", "/api/settings", patch) as Promise<KitSettings>,
-  openFolder: () => call("POST", "/api/settings/open-folder", {}),
-  list: () => call("GET", "/api/characters") as Promise<CharacterSummary[]>,
-  get: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id)) as Promise<CharacterDetail>,
-  create: (name?: string) => call("POST", "/api/characters", name ? { name } : {}) as Promise<CharacterSummary>,
-  rename: (id: string, name: string) => call("PATCH", "/api/characters/" + encodeURIComponent(id), { name }) as Promise<CharacterSummary>,
-  remove: (id: string) => call("DELETE", "/api/characters/" + encodeURIComponent(id)),
-  duplicate: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/duplicate") as Promise<CharacterSummary>,
-  early: (id: string) => call("GET", "/api/characters/" + encodeURIComponent(id) + "/early") as Promise<EarlyView>,
-  patchEarly: (id: string, patch: Record<string, unknown>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/early", patch) as Promise<EarlyView>,
+  status: () => call("GET", "/__vrm/status?project=" + encodeURIComponent(activeProject())) as Promise<VrmStatus>,
+  settings: () => call("GET", AV + "/settings") as Promise<KitSettings>,
+  patchSettings: (patch: SettingsPatch) => call("PATCH", AV + "/settings", patch) as Promise<KitSettings>,
+  openFolder: () => call("POST", AV + "/settings/open-folder", {}),
+  list: () => call("GET", AV) as Promise<CharacterSummary[]>,
+  get: (id: string) => call("GET", AV + "/" + encodeURIComponent(id)) as Promise<CharacterDetail>,
+  create: (name?: string) => call("POST", AV, name ? { name } : {}) as Promise<CharacterSummary>,
+  rename: (id: string, name: string) => call("PATCH", AV + "/" + encodeURIComponent(id), { name }) as Promise<CharacterSummary>,
+  remove: (id: string) => call("DELETE", AV + "/" + encodeURIComponent(id)),
+  duplicate: (id: string) => call("POST", AV + "/" + encodeURIComponent(id) + "/duplicate") as Promise<CharacterSummary>,
+  early: (id: string) => call("GET", AV + "/" + encodeURIComponent(id) + "/early") as Promise<EarlyView>,
+  patchEarly: (id: string, patch: Record<string, unknown>) => call("PATCH", AV + "/" + encodeURIComponent(id) + "/early", patch) as Promise<EarlyView>,
   putSource: (id: string, file: Blob) =>
-    fetch("/api/characters/" + encodeURIComponent(id) + "/early/source", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse) as Promise<EarlyView>,
+    fetch(AV + "/" + encodeURIComponent(id) + "/early/source", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse) as Promise<EarlyView>,
   putOverlay: (id: string, key: string, png: Blob) =>
-    fetch("/api/characters/" + encodeURIComponent(id) + "/early/overlay/" + encodeURIComponent(key), { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
-  motions: () => call("GET", "/api/motions") as Promise<{ id: string; name: string; url: string }[]>,
+    fetch(AV + "/" + encodeURIComponent(id) + "/early/overlay/" + encodeURIComponent(key), { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
+  motions: () => call("GET", AV + "/motions") as Promise<{ id: string; name: string; url: string }[]>,
   addMotion: (file: File) =>
-    fetch("/api/motions?name=" + encodeURIComponent(file.name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<{ id: string; name: string; url: string }>,
+    fetch(AV + "/motions?name=" + encodeURIComponent(file.name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<{ id: string; name: string; url: string }>,
   attachRequest: (requestId: string, png: Blob) =>
-    fetch("/api/requests/" + encodeURIComponent(requestId) + "/attachment", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
-  patchGaze: (id: string, scale: number) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/gaze", { scale }) as Promise<{ gazeScale: number }>,
-  remake: (id: string, from: string, copy: boolean) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/remake", { from, copy }) as Promise<CharacterSummary>,
+    fetch(AV + "/requests/" + encodeURIComponent(requestId) + "/attachment", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": "image/png" }, body: png }).then(parse),
+  patchGaze: (id: string, scale: number) => call("PATCH", AV + "/" + encodeURIComponent(id) + "/gaze", { scale }) as Promise<{ gazeScale: number }>,
+  remake: (id: string, from: string, copy: boolean) => call("POST", AV + "/" + encodeURIComponent(id) + "/remake", { from, copy }) as Promise<CharacterSummary>,
   previewRequest: (characterId: string, kind: string, input: Record<string, unknown> = {}) =>
-    call("POST", "/api/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
+    call("POST", AV + "/requests", { characterId, kind, input, preview: true }) as Promise<{ request: { id: string }; text: string }>,
   request: (characterId: string, kind: string, input: Record<string, unknown> = {}, id?: string, text?: string) =>
-    call("POST", "/api/requests", { characterId, kind, input, id, text }) as Promise<{ request: { id: string }; text: string }>,
-  currentRequest: () => call("GET", "/api/requests/current") as Promise<{ text?: string } | null>,
-  cancel: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/cancel", {}),
-  dismiss: (id: string) => call("POST", "/api/requests/" + encodeURIComponent(id) + "/dismiss", {}),
-  finish: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/finish"),
-  review: (id: string) => call("POST", "/api/characters/" + encodeURIComponent(id) + "/review"),
-  patchInfo: (id: string, info: Record<string, string>) => call("PATCH", "/api/characters/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,
+    call("POST", AV + "/requests", { characterId, kind, input, id, text }) as Promise<{ request: { id: string }; text: string }>,
+  currentRequest: () => call("GET", AV + "/requests/current") as Promise<{ text?: string } | null>,
+  cancel: (id: string) => call("POST", AV + "/requests/" + encodeURIComponent(id) + "/cancel", {}),
+  dismiss: (id: string) => call("POST", AV + "/requests/" + encodeURIComponent(id) + "/dismiss", {}),
+  finish: (id: string) => call("POST", AV + "/" + encodeURIComponent(id) + "/finish"),
+  review: (id: string) => call("POST", AV + "/" + encodeURIComponent(id) + "/review"),
+  patchInfo: (id: string, info: Record<string, string>) => call("PATCH", AV + "/" + encodeURIComponent(id) + "/info", info) as Promise<{ info: Record<string, string> }>,
   setThumbnail: (id: string, file: File) =>
-    fetch("/api/characters/" + encodeURIComponent(id) + "/thumbnail", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
+    fetch(AV + "/" + encodeURIComponent(id) + "/thumbnail", { method: "PUT", headers: { "X-Studio": "1", "Content-Type": file.type || "application/octet-stream" }, body: file }).then(parse),
   importKit: (file: File) =>
-    fetch("/api/characters/import", { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<CharacterSummary>,
-  exportVrm: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.vrm",
-  exportKit: (id: string) => "/api/characters/" + encodeURIComponent(id) + "/export.charakit",
+    fetch(AV + "/import", { method: "POST", headers: { "X-Studio": "1", "Content-Type": "application/octet-stream" }, body: file }).then(parse) as Promise<CharacterSummary>,
+  exportVrm: (id: string) => AV + "/" + encodeURIComponent(id) + "/export.vrm",
+  exportKit: (id: string) => AV + "/" + encodeURIComponent(id) + "/export.charakit",
 };
