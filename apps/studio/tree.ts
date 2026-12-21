@@ -11,13 +11,14 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { searchField } from "./ui/field";
 import { fold } from "./ui/command";
+import { projectKey } from "./project/storage";
 export interface Row {
   id: string;
   group: string;
   name: string;
   sub: string;
 }
-const KEY = "studio-demo:vesper_studio_tree_v1";
+const KEY = projectKey("tree");
 
 /** Lower case, no Vietnamese marks: "vo" finds "Vỏ". Studio v2 L7: the kit's one fold, shared with the Ctrl+K palette. */
 const plain = fold;

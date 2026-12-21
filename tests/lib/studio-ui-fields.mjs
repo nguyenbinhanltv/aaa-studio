@@ -221,7 +221,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- "Lưu mốc" over a baseline -------------------------------------------------------------------------------
   const base = () => ev(async () => {
-    const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-demo:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })
     db.close()
     const b = all.find((x) => x.key.startsWith('qing|E|') && !x.key.includes('|trước'))

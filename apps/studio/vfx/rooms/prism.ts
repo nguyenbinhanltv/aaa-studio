@@ -17,6 +17,7 @@ import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
+import { projectKey } from "../../project/storage";
 
 const FPS = 60,
   /** The lab opened 1340 ms in at speed 1 (normalized time 1.34), with one caster and 1,000 particles. */
@@ -24,7 +25,7 @@ const FPS = 60,
   CASTERS = 7,
   /** Snapshots kept in this browser, the lab's own ceiling. */
   KEEP = 24,
-  STORE = "studio-demo:vesper_prism_presets_v1";
+  STORE = projectKey("prismPresets");
 // The lab's six layer buttons, in the order caster.seek() reads them.
 const LAYERS = [
   { id: "slash", name: "61 Vệt chém", hint: "Hai dải vệt chém vẽ từ mặt nạ (62)." },

@@ -133,6 +133,8 @@ flowchart LR
 
 **Không để trạng thái đi theo người dùng sang game khác.** Cache asset, waveform, shader preset, note, clip, mục gần đây, ảnh so sánh, lịch sử lệnh có tham số và thư mục đầu ra dùng khóa chứa project ID. Dữ liệu trình duyệt cũ không có project chỉ được nhận về demo một lần khi xác định được nguồn. Tách khỏi tùy chọn toàn ứng dụng như ngôn ngữ và tắt âm. Không chuyển trạng thái mute sang khóa mới.
 
+Đã làm (2026-12-21): khóa trình duyệt của nội dung dự án đi qua `projectKey()` và `projectDatabase()` trong `apps/studio/project/storage.ts`, mã dự án đặt ở một chỗ trong file đó (khớp `projects/studio-demo/project.json`, bài thử kiểm; không import file JSON để trang đầu không tải thêm chunk) và đọc qua `activeProject()` (đường dẫn API và kiểm `WRONG_PROJECT` trong `apps/studio/project/session.ts` cũng dùng nó). Khóa của studio-demo giữ nguyên `studio-demo:<tên cũ>`. Thêm: HUD Phòng tập (`vesper_studio_practice_v1`) và IndexedDB mốc so sánh (`studio-baselines` thành `studio-demo:studio-baselines`). Dữ liệu cũ không mã dự án được chép về studio-demo một lần, không ghi đè khóa đã có, không xóa khóa cũ (`tests/project-storage.mjs`). Tông sân phòng VFX (`vesper_room_stage_v1`) là tùy chọn cách nhìn nên giữ chung. P7 thêm việc chọn dự án vào `activeProject()`.
+
 ## Các đợt thực hiện
 
 Đã đối chiếu main sau lô 17. Chốt vị trí đích trước khi chuyển để tránh vừa đưa dữ liệu vào subjects lại phải chuyển tiếp sang demo. Không trộn thay đổi hành vi khởi động với việc đổi hàng loạt đường dẫn.

@@ -4,7 +4,7 @@ Người dùng làm việc bằng tiếng Việt, gọi Qingxiao là Xiao. Xem [
 
 ## Phiên local hiện tại
 
-**F3 (2026-12-21).** Lô 22 (F1, F2) gộp tại 87fb0bb. Cấu trúc apps, packages, projects đã gộp với lô 22 trên nhánh studio-v2-f3-int, chưa commit, chờ user duyệt. Kết quả ở [nghiệm thu F3](../operations/verification.md). Nợ còn mở: mục rà soát 11 và 18 (phòng VFX chưa dùng `look` của sân chung), mục 4 cần đo lại trên trang dự án, dữ liệu trình duyệt của dự án còn khóa cố định `studio-demo:` hoặc chưa có mã dự án.
+**F3 (2026-12-21).** Lô 22 (F1, F2) gộp tại 87fb0bb. Cấu trúc apps, packages, projects đã gộp với lô 22 trên nhánh studio-v2-f3-int, chưa commit, chờ user duyệt. Kết quả ở [nghiệm thu F3](../operations/verification.md). Nợ còn mở: mục rà soát 11 và 18 (phòng VFX chưa dùng `look` của sân chung), mục 4 cần đo lại trên trang dự án. Dữ liệu trình duyệt của dự án đã theo mã dự án qua `apps/studio/project/storage.ts`, dữ liệu cũ chép về studio-demo một lần (P6, nhánh claude/p6-storage-9fbb2c, chờ gộp).
 
 Đã đối chiếu lô 15–20 trên main. Lô 20 gộp tại 5f83a83 và được ghi nhận tại 89f3b54. Studio nạp mã trận đấu theo nhu cầu trên trang nhẹ. HUD chỉ vào trang trong Phòng tập hoặc chế độ QA. Xưởng Charakuru nằm trên thanh workspace. Thư viện VFX tách khỏi Kỹ năng VFX. Phòng tập có bộ chọn đối thủ, điều khiển trận và sân thử riêng. Hai địa chỉ mặc định chỉ hiện danh sách dự án. Studio Demo mở bằng lựa chọn chủ động và lưu vào SQLite trên máy. Xem [hướng dẫn](../studio/guide.md), [nội dung](../../projects/studio-demo/README.md) và [cách kiểm](../operations/verification.md). Các dòng mô tả trang mở thẳng vào game dưới đây là mốc trước khi tách dự án.
 

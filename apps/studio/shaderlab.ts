@@ -16,8 +16,9 @@ import { colorField, field, input, numberField, numbersField, selectField } from
 import { history } from "./ui/history";
 import { toast } from "./toast";
 import { icon } from "./ui/icons";
+import { projectKey } from "./project/storage";
 
-const STORE = "studio-demo:studio_shader_presets_v1";
+const STORE = projectKey("shaderPresets");
 
 interface Entry {
   key: string;
