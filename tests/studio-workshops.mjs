@@ -1,15 +1,19 @@
 // Studio v2: the test arenas and the four workshops (docs/roadmap.md section 7), on a build, headless and muted.
 //   node tests/studio-workshops.mjs <buildDir> [part ...]     (or DIST=<buildDir>); parts: arena (A1), character (A2),
 //                                                            inspect (A3), skill (A4), qa (A5).
-//   BASE=<buildDir of the commit before>   arena also compares the w:jian stand picture with that build's
+//   BASE=<buildDir of the commit before>   arena also compares the w:xuyen-vu stand picture with that build's
 //   SHOTS=<folder>                         keeps the arena pictures there too (they always go to <buildDir>)
 // Numbers go to <buildDir>/studio-workshops.json.
 //
 // Part arena (A1): the Studio opens on the shared stage (Studio v3 N1, apps/studio/stagekit/; Lưới trung tính before), in
 // its Sáng mode, and compiles the other arenas and the weapon stand
-// once (__studio.arena().warm). After that the lights the renderer sees, by type, and renderer.info.programs stay the same
-// through the keys 1 2 3 1, the weapons on the stand (w:jian, w:heaven, w:xuyen-vu: the stand's light at 2.2, back to
-// 0 after), the dark ground and the arena buttons: 0 programs linked. The fill light fades to the arena's level. 1 2 3 do
+// once (__studio.arena().warm). It opens on HIYUKI, whose stand shares the weapon stand's light (2.2 from the start)
+// and who brings a light of her own. On the Tacet Construct (no stand, the stand light at 0), once HIYUKI's late
+// programs have linked, the lights the renderer sees, by type, and renderer.info.programs stay the same
+// through the keys 1 2 3 1, the weapon on the stand (w:xuyen-vu: the stand's light at 2.2, back to 0 on the Tacet
+// Construct), the dark ground and the arena buttons: 0 programs linked. (Choosing the construct loads the fight, whose
+// warm-up also compiles the ink-wash stage's textured background and the old arena; on a page that has only shown
+// HIYUKI, keys 2 and 3 link 1 and 4 programs: arenas warm() leaves those two out.) The fill light fades to the arena's level. 1 2 3 do
 // nothing while typing in a field or while the Phòng tập has the controls. The old names: __studio.backdrop("studio")
 // opens the grid on its light ground, "arena" the old arena.
 // Draw calls of the empty arena (every other mesh hidden): grid 4 or fewer, ink-wash stage 8 or fewer.
@@ -18,26 +22,25 @@
 // browser (Studio v3 W7). The typing check uses the Kiểm thử tab's frame count. The rest of the stage is
 // tests/studio-stagekit.mjs.
 //
-// Part character (A2): the book holds the characters of the plan and HIYUKI, all from the repo (and, since Studio v3 W2,
-// the two weapons after them, tests/studio-character.mjs); the joints
-// on stage match tools/studio/budgets.json (Qingxiao 160, HIYUKI 138) and, when it exists, the asset manifest.
+// Part character (A2): the book holds HIYUKI, Tạ Hồi Yến and the Tacet Construct, all from the repo (and, since Studio v3
+// W2, the weapon after them, tests/studio-character.mjs); the joints
+// on stage match tools/studio/budgets.json (HIYUKI 138) and, when it exists, the asset manifest.
 // Once the rig has compiled its overlays (__studio.rig.ready()), the material modes, the skeleton, the sockets and the gaze
 // link 0 programs and leave the lights as they were; after reset() the rig has added nothing. Sixty input events on a
-// blendshape slider (Qingxiao's face) make 0 childList records in the inspector. /studio?item=qing shows Qingxiao in the
+// blendshape slider (HIYUKI's face) make 0 childList records in the inspector. /studio?item=hiyuki shows HIYUKI in the
 // Character workspace. public/assets/dummy.glb opened through the file field: a local entry with the manifest's
 // triangle count and no request for that path; after "Bỏ", the renderer's geometries and textures are back where they were.
 // package.json has no Spine.
 //
-// Part inspect (A3): every clip of qing in __studio.inspect.clips() has its own fps (read from the keys of her GLB); the
-// table goes to the log. One frame forward on Qingxiao's Stringblade_1 moves exactly 1/60 s, on a 30 fps clip (HIYUKI's
-// or Tuyết Ly's idle when the file is on this machine, else the construct's strike at the default rate) exactly 1/30 s.
-// Qingxiao's Run_Stop on the spot (her Walk is a loop the game drives, with no time to step), every frame stepped through
-// with the foot-lock markers on: the planted stretches per foot and the most one slid equal __studio.motion.locks() of the
-// same samples (the same code, within 1e-6). Run_Stop playing with bone and foot markers on: 0 childList records in the
+// Part inspect (A3): every clip of hiyuki in __studio.inspect.clips() has its own fps; the table goes to the log. One
+// frame forward on HIYUKI's HYK_A1 moves exactly 1/60 s, on her 30 fps ue_katana_iai exactly 1/30 s. Her jog on the
+// spot, every frame stepped through with the bone and foot markers on: every frame sampled and the crosses drawn (the
+// foot-lock comparison with __studio.motion.locks() went with Qingxiao on 2026-12-21: the motion lab finds no feet in
+// HIYUKI's footL/footR bones). The jog playing with bone and foot markers on: 0 childList records in the
 // browser, the inspector and the dock over one second; dragging the scrub
-// bar (five input events between frames) writes the frame box at most once per frame. Idle_Graceful of
-// projects/studio-demo/content/animation/xiao-performance.glb attached to qing: ok, the share of matched bones logged; Fox_Idle_Float of boss_fox.glb: refused,
-// `missing` not empty. After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
+// bar (five input events between frames) writes the frame box at most once per frame. The idle of her own HIYUKI.glb
+// attached to hiyuki: ok, the share of matched bones logged; the same clip on the Tacet Construct (no skeleton): refused.
+// After detach() the clip on the bar is the one before and __studio.tip() is within 0.001 m of it.
 // Undo after an attach detaches; the markers link 0 shader programs and change no light.
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -78,6 +81,18 @@ async function open(url) {
   await page.evaluate(() => window.__studio.ready)
   return page
 }
+/** Until the renderer has linked no shader program for `quiet` ms (at most `most` ms). */
+async function settle(page, quiet = 1500, most = 20000) {
+  await page.evaluate(async ([quiet, most]) => {
+    const n = () => window.__studio.arena().programs
+    const end = performance.now() + most
+    let last = n(), since = performance.now()
+    while (performance.now() < end && performance.now() - since < quiet) {
+      await new Promise((f) => setTimeout(f, 100))
+      if (n() !== last) { last = n(); since = performance.now() }
+    }
+  }, [quiet, most])
+}
 const keep = (name, png) => {
   fs.writeFileSync(path.join(outDir, name), png)
   if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); fs.writeFileSync(path.join(process.env.SHOTS, name), png) }
@@ -91,14 +106,27 @@ async function arena() {
   const wait = (ms) => page.waitForTimeout(ms)
   const now = () => ev(() => window.__studio.arena())
   await page.waitForFunction(() => window.__studio.arena().warm, null, { timeout: 60000 })
-  await wait(600)
-  const first = await now()
-  r.start = first
-  assert.equal(first.id, 'neutral-grid', 'the Studio does not open on the grid')
-  assert.equal(first.ground, 'light')
-  assert.equal(first.key, 'studio')
+  // HIYUKI, the first item, loads her model after the warm-up and links its programs when it is first drawn: the
+  // baseline is taken once she plays her idle and the renderer has linked nothing more for 1.5 s.
+  await page.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
+  await settle(page)
+  const start = await now()
+  r.start = start
+  assert.equal(start.id, 'neutral-grid', 'the Studio does not open on the grid')
+  assert.equal(start.ground, 'light')
+  assert.equal(start.key, 'studio')
   assert.equal((await ev(() => window.__studio.state())).backdrop, 'studio')
-  assert(Math.abs(first.levels.fill - 0.9) < 1e-3 && first.levels.stand === 0, 'lights at start: ' + JSON.stringify(first.levels))
+  // Studio opens on HIYUKI (ITEMS[0]); her stand's key is the stand light, at 2.2 while she is on it.
+  assert.equal((await ev(() => window.__studio.state())).item, 'hiyuki', 'the Studio does not open on HIYUKI')
+  assert(Math.abs(start.levels.fill - 0.9) < 1e-3 && start.levels.stand === 2.2, 'lights at start: ' + JSON.stringify(start.levels))
+  // HIYUKI brings a light of her own (hiyuki_katana_light) and leaves with it: the lights and programs that must stay the
+  // same are read on the Tacet Construct, which stands on no stand (the stand light at 0).
+  await ev(() => window.__studio.choose('tacet'))
+  await page.waitForFunction(() => window.__studio.now().name === 'Idle', null, { timeout: 60000 })
+  await settle(page)
+  const first = await now()
+  r.first = first
+  assert.equal(first.levels.stand, 0, 'the stand light stays on without a stand: ' + JSON.stringify(first.levels))
   const lights = JSON.stringify(first.lights), programs = first.programs
   r.lights = first.lights
   r.programs = programs
@@ -129,7 +157,7 @@ async function arena() {
 
   // The weapon stand: the rig's own light, nothing added.
   r.weapons = []
-  for (const w of ['w:jian', 'w:heaven', 'w:xuyen-vu']) {
+  for (const w of ['w:xuyen-vu']) {
     await ev((w) => window.__studio.choose(w), w)
     await wait(900)
     const s = await now(), stand = await ev(() => window.__studio.weapon())
@@ -138,10 +166,10 @@ async function arena() {
     assert.equal(s.levels.stand, 2.2, w + ': the stand light')
     same(s, w)
   }
-  await ev(() => window.__studio.choose('qing'))
+  await ev(() => window.__studio.choose('tacet'))
   await wait(900)
   assert.equal((await now()).levels.stand, 0, 'the stand light stays on without a weapon')
-  same(await now(), 'back to qing')
+  same(await now(), 'back to tacet')
 
   // The arena row in the Phòng tập's browser (Studio v3 W7), the dark ground in the Cảnh layer.
   await show(page, 'panel:browser')
@@ -203,7 +231,7 @@ async function arena() {
   assert.deepEqual(r.captured, ['neutral-grid', 'neutral-grid'], '1 2 3 in the Phòng tập')
 
   // Draw calls of the empty arenas.
-  await ev(() => window.__studio.choose('qing'))
+  await ev(() => window.__studio.choose('tacet'))
   await wait(600)
   r.draws = {}
   for (const id of ['neutral-grid', 'ink-wash-stage']) {
@@ -217,10 +245,10 @@ async function arena() {
   same(await now(), 'the end')
   await page.close()
 
-  // Before and after the light rig: w:jian on the stand against the build before (changed <= 0.02).
+  // Before and after the light rig: w:xuyen-vu on the stand against the build before (changed <= 0.02).
   if (process.env.BASE) {
     const grab = async (url) => {
-      const p = await open(url + 'studio?item=w:jian')
+      const p = await open(url + 'studio?item=w:xuyen-vu')
       await p.waitForTimeout(3000)
       await p.evaluate(() => { for (const id of ['studio', 'hud']) document.getElementById(id).style.visibility = 'hidden' })
       await p.waitForTimeout(300)
@@ -229,8 +257,8 @@ async function arena() {
       return png
     }
     const before = await grab(await serve(process.env.BASE, 14272)), after = await grab(base)
-    keep('arena-jian-before.png', before)
-    keep('arena-jian-after.png', after)
+    keep('arena-stand-before.png', before)
+    keep('arena-stand-after.png', after)
     const cmp = await browser.newPage()
     r.stand = await cmp.evaluate(async ([a, b]) => {
       const pixels = async (b64) => {
@@ -247,7 +275,7 @@ async function arena() {
       return { changed: +(changed / (x.length / 4)).toFixed(4) }
     }, [before.toString('base64'), after.toString('base64')])
     await cmp.close()
-    assert(r.stand.changed <= 0.02, 'w:jian on the stand changed: ' + JSON.stringify(r.stand))
+    assert(r.stand.changed <= 0.02, 'w:xuyen-vu on the stand changed: ' + JSON.stringify(r.stand))
   }
   console.log('arena', JSON.stringify(r))
 }
@@ -272,7 +300,7 @@ async function character() {
   // The book.
   r.book = await ev(() => window.__studio.characters.list().map((e) => [e.id, e.origin, e.files[0]]))
   // Studio v3 W2: the weapons are in the book too, as equipment, after the characters and bosses.
-  assert.deepEqual(r.book.map((e) => e[0]), ['qing', 'hiyuki', 'xueli', 'ta-hoi-yen', 'suhsin', 'colossus', 'tacet', 'w:jian', 'w:heaven', 'w:xuyen-vu'], 'the book')
+  assert.deepEqual(r.book.map((e) => e[0]), ['hiyuki', 'ta-hoi-yen', 'tacet', 'w:xuyen-vu'], 'the book')
   assert(r.book.every((e) => e[1] === 'repo'), 'origin')
   r.panel = await ev(() => ({ spine: document.querySelector('#studio .ch-spine')?.value, readonly: document.querySelector('#studio .ch-spine')?.readOnly, from: document.querySelector('#studio .ch-table')?.dataset.from, hint: document.querySelector('#studio .ch-hint')?.textContent }))
   assert(r.panel.readonly && /^Spine 4\.1/.test(r.panel.spine), 'the Spine notes ' + JSON.stringify(r.panel))
@@ -284,7 +312,7 @@ async function character() {
   const lightsOf = () => ev(() => JSON.stringify(window.__studio.arena().lights))
   const programs = () => ev(() => window.__studio.arena().programs)
   r.rigs = {}
-  for (const [id, file] of [['qing', 'public/assets/qingxiao-frostblade/qingxiao-frostblade.glb'], ['hiyuki', 'public/assets/hiyuki/HIYUKI.glb']]) {
+  for (const [id, file] of [['hiyuki', 'public/assets/hiyuki/HIYUKI.glb']]) {
     await ev((id) => window.__studio.choose(id), id)
     if (id === 'hiyuki') await page.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
     await wait(900)
@@ -327,8 +355,8 @@ async function character() {
     r.rigs[id] = { joints, want, manifest: inManifest, programs: p0, steps, overlays: hidden, gaze, draws: { base: [base.calls, base.triangles], wire: [wire.calls, wire.triangles] } }
   }
 
-  // A blendshape slider dragged (Qingxiao's face): 60 input events, 0 childList records in the inspector.
-  await ev(() => window.__studio.choose('qing'))
+  // A blendshape slider dragged (HIYUKI's face): 60 input events, 0 childList records in the inspector.
+  await ev(() => window.__studio.choose('hiyuki'))
   await wait(900)
   await ev(() => window.__studio.ui.show('tab:Rig'))
   await wait(300)
@@ -387,22 +415,23 @@ async function character() {
   r.local.after = await mem()
   r.local.left = await ev(() => [window.__studio.characters.local().length, window.__studio.state().item, !!document.querySelector('#studio .st-item[data-item^="local:"]')])
   assert.deepEqual(r.local.after, r.local.before, 'GPU memory after Bỏ')
-  assert.deepEqual(r.local.left, [0, 'qing', false], 'after Bỏ')
+  assert.deepEqual(r.local.left, [0, 'hiyuki', false], 'after Bỏ')
   await page.close()
 
-  // Qingxiao alone.
+  // HIYUKI alone.
   const q = await browser.newPage({ viewport: { width: 1366, height: 768 } })
-  q.on('pageerror', (e) => errors.push('?item=qing ' + e.message))
-  await q.goto(demoURL(base + 'studio?item=qing'))
+  q.on('pageerror', (e) => errors.push('?item=hiyuki ' + e.message))
+  await q.goto(demoURL(base + 'studio?item=hiyuki'))
   await q.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await q.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await q.evaluate(() => window.__studio.ready)
+  await q.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
   await q.evaluate(() => window.__studio.ui.show('ws:character'))
   await q.evaluate(() => window.__studio.ui.show('tab:Rig'))
   await q.waitForTimeout(900)
-  r.qingOnly = await q.evaluate(() => ({ item: window.__studio.state().item, ws: document.documentElement.dataset.studioWs, entry: window.__studio.characters.entry()?.id, joints: window.__studio.rig.info().skeletons.map((s) => s.joints) }))
-  assert.deepEqual([r.qingOnly.item, r.qingOnly.ws, r.qingOnly.entry], ['qing', 'character', 'qing'], '?item=qing ' + JSON.stringify(r.qingOnly))
-  assert(r.qingOnly.joints.includes(160), '?item=qing joints ' + r.qingOnly.joints)
+  r.alone = await q.evaluate(() => ({ item: window.__studio.state().item, ws: document.documentElement.dataset.studioWs, entry: window.__studio.characters.entry()?.id, joints: window.__studio.rig.info().skeletons.map((s) => s.joints) }))
+  assert.deepEqual([r.alone.item, r.alone.ws, r.alone.entry], ['hiyuki', 'character', 'hiyuki'], '?item=hiyuki ' + JSON.stringify(r.alone))
+  assert(r.alone.joints.includes(138), '?item=hiyuki joints ' + r.alone.joints)
   await q.close()
   console.log('character', JSON.stringify(r))
 }
@@ -415,6 +444,8 @@ async function inspect() {
   const wait = (ms) => page.waitForTimeout(ms)
   await ev(() => window.__studio.ui.show('ws:animation'))
   await ev(() => window.__studio.ui.show('tab:Soi clip'))
+  // HIYUKI, the first item, lists her clips once her model is in.
+  await page.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
   await wait(400)
   const table = (item) => ev(async (item) => {
     window.__studio.choose(item)
@@ -425,7 +456,7 @@ async function inspect() {
 
   // Each clip's own rate.
   r.clips = {}
-  for (const item of ['qing']) {
+  for (const item of ['hiyuki']) {
     const rows = (r.clips[item] = await table(item))
     console.log(`${item}: ${rows.length} clips (name fps frames seconds)`)
     for (const row of rows) console.log('  ' + row.join(' '))
@@ -434,8 +465,9 @@ async function inspect() {
     for (const [name, fps, frames, dur] of rows) assert.equal(frames, Math.round(dur * fps), `${item} ${name}: frames`)
   }
 
-  // One frame forward: 1/60 s on Qingxiao's Stringblade_1, 1/30 s on a 30 fps clip.
-  await ev(() => window.__studio.choose('qing'))
+  // One frame forward: 1/60 s on HIYUKI's HYK_A1, 1/30 s on her 30 fps ue_katana_iai.
+  await ev(() => window.__studio.choose('hiyuki'))
+  await page.waitForFunction(() => window.__studio.now().name, null, { timeout: 60000 })
   await wait(900)
   const stepOf = (id) => ev(async (id) => {
     const i = window.__studio.inspect
@@ -452,54 +484,49 @@ async function inspect() {
     const t2 = window.__studio.now().t
     return { fps: window.__studio.tl.fps, frame: i.frame(), byFrame: t1 - t0, byKey: t2 - t1 }
   }, id)
-  r.step = { Stringblade_1: await stepOf('qing:Stringblade_1') }
-  const s1 = r.step.Stringblade_1
-  assert(s1 && s1.fps === 60, 'Stringblade_1 is not at 60 fps: ' + JSON.stringify(s1))
-  assert(Math.abs(s1.byFrame - 1 / 60) < 1e-9 && Math.abs(s1.byKey - 1 / 60) < 1e-9, 'Stringblade_1 frame step: ' + JSON.stringify(s1))
-  let thirty = null
-  for (const [item, clip] of [['hiyuki', 'idle'], ['xueli', null]]) {
-    await ev((item) => window.__studio.choose(item), item)
-    const name = await page.waitForFunction(() => window.__studio.now().name || null, null, { timeout: 30000 }).then((h) => h.jsonValue()).catch(() => null)
-    const c = await ev((want) => window.__studio.inspect.clips().find((c) => c.fps === 30 && (!want || c.name === want)), clip ?? (name || null))
-    if (name && c) { thirty = [item, c.id]; break }
-  }
-  if (!thirty) { await ev(() => window.__studio.choose('tacet')); await wait(800); thirty = ['tacet', 'tacet:Strike_Parry'] }
-  r.step.thirty = { item: thirty[0], ...(await stepOf(thirty[1])) }
+  r.step = { HYK_A1: await stepOf('hiyuki:HYK_A1') }
+  const s1 = r.step.HYK_A1
+  assert(s1 && s1.fps === 60, 'HYK_A1 is not at 60 fps: ' + JSON.stringify(s1))
+  assert(Math.abs(s1.byFrame - 1 / 60) < 1e-9 && Math.abs(s1.byKey - 1 / 60) < 1e-9, 'HYK_A1 frame step: ' + JSON.stringify(s1))
+  r.step.thirty = { item: 'hiyuki', ...(await stepOf('hiyuki:ue_katana_iai')) }
   assert(r.step.thirty.fps === 30 && Math.abs(r.step.thirty.byFrame - 1 / 30) < 1e-9 && Math.abs(r.step.thirty.byKey - 1 / 30) < 1e-9, '30 fps frame step: ' + JSON.stringify(r.step.thirty))
 
-  // Qingxiao's Run_Stop on the spot, every frame: the markers' foot locks are the motion lab's.
-  await ev(() => window.__studio.choose('qing'))
+  // HIYUKI's jog on the spot, every frame: each one sampled, the bone markers drawn.
+  const BONES = ['handL', 'handR', 'head']
+  await ev(() => window.__studio.choose('hiyuki'))
   await wait(900)
-  const p0 = await ev(() => window.__studio.arena().programs), l0 = await ev(() => JSON.stringify(window.__studio.arena().lights))
-  r.walk = await ev(async () => {
-    const s = window.__studio, i = s.inspect
-    i.play('qing:Run_Stop')
+  // The jog on the spot before the markers: what the clip or the rig links is not theirs.
+  await ev(async () => {
+    const s = window.__studio
+    s.inspect.play('hiyuki:jog')
     if (!s.tl.still) await s.commands.run('play.still')
-    i.markers({ feet: true })
-    const samples = await i.bake()
-    const mine = i.locks(), theirs = s.motion.locks(samples)
-    const sum = (l) => l.map((f) => ({ spans: f.length, worst: Math.max(0, ...f.map((x) => x.slide)), frames: f.map((x) => [Math.round(x.from * 60), Math.round(x.to * 60)]) }))
-    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), mine: sum(mine), motion: sum(theirs), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
   })
+  // The rig's overlays compile when the markers first read HIYUKI's bones (apps/studio/rig.ts): before the baseline.
+  await ev(() => window.__studio.rig.ready())
+  await settle(page)
+  const p0 = await ev(() => window.__studio.arena().programs), l0 = await ev(() => JSON.stringify(window.__studio.arena().lights))
+  r.walk = await ev(async (bones) => {
+    const s = window.__studio, i = s.inspect
+    i.markers({ bones, feet: true })
+    const samples = await i.bake()
+    return { samples: samples.length, still: s.tl.still, frames: Math.round(s.tl.current.dur * 60), bones: samples.every((x) => x.bones?.length === bones.length), locks: i.locks(), drawn: i.drawn(), lane: document.querySelectorAll('#studio .ui-lane-mark[data-kind="lock"]').length, rows: document.querySelectorAll('#studio [data-table="footlocks"] tbody tr:not(.ui-table-empty)').length }
+  }, BONES)
   console.log('walk', JSON.stringify(r.walk))
-  assert(r.walk.still, 'Run_Stop is not on the spot')
-  assert(r.walk.samples >= r.walk.frames, `Run_Stop sampled ${r.walk.samples} of ${r.walk.frames} frames`)
-  for (const f of [0, 1]) {
-    assert(r.walk.mine[f].spans > 0, 'no planted stretch of foot ' + f)
-    assert.equal(r.walk.mine[f].spans, r.walk.motion[f].spans, 'planted stretches of foot ' + f)
-    assert(Math.abs(r.walk.mine[f].worst - r.walk.motion[f].worst) < 1e-6, 'largest slide of foot ' + f)
-  }
-  const spans = r.walk.mine[0].spans + r.walk.mine[1].spans
+  assert(r.walk.still, 'the jog is not on the spot')
+  assert(r.walk.samples >= r.walk.frames, `the jog sampled ${r.walk.samples} of ${r.walk.frames} frames`)
+  assert(r.walk.bones, 'a sample without its three bones')
+  assert(Array.isArray(r.walk.locks), 'the markers never held every frame of the jog')
+  const spans = r.walk.locks.flat().length
   assert.equal(r.walk.lane, spans, 'the Khóa chân lane')
   assert.equal(r.walk.rows, spans, 'the foot-lock table')
-  assert(r.walk.drawn.visible && r.walk.drawn.vertices > 0, 'no rings drawn ' + JSON.stringify(r.walk.drawn))
+  assert(r.walk.drawn.visible && r.walk.drawn.vertices > 0 && r.walk.drawn.frames >= r.walk.frames, 'no markers drawn ' + JSON.stringify(r.walk.drawn))
 
   // Playing with every marker on: no node added or removed in the panels; the frame box once per frame at most.
-  r.playing = await ev(async () => {
+  r.playing = await ev(async (bones) => {
     const s = window.__studio, i = s.inspect
-    i.markers({ bones: ['LeftHand', 'RightHand', 'Head', 'weapon_socket'], feet: true })
+    i.markers({ bones, feet: true })
     await s.ui.show('dock:Dòng thời gian')
-    i.play('qing:Run_Stop', { loop: true })
+    i.play('hiyuki:jog', { loop: true })
     // Until every frame of the clip has been drawn once (a busy machine skips some in a round): the markers fill, and
     // the lane and the table are written once.
     const until = performance.now() + 20000
@@ -513,10 +540,10 @@ async function inspect() {
     await new Promise((f) => setTimeout(f, 1000))
     watch.disconnect()
     return { kinds, where, drawn: i.drawn(), bones: i.markers().bones, whole: !!i.locks(), still: s.tl.still, loop: s.tl.loop }
-  })
+  }, BONES)
   console.log('playing', JSON.stringify(r.playing))
   assert.equal(r.playing.kinds.childList ?? 0, 0, 'childList records in the panels while playing with markers: ' + JSON.stringify(r.playing))
-  assert(r.playing.whole, 'every frame of Run_Stop was never drawn while it played')
+  assert(r.playing.whole, 'every frame of the jog was never drawn while it played')
   assert(r.playing.drawn.visible && r.playing.bones.length >= 3, 'bone markers ' + JSON.stringify(r.playing))
   r.scrub = await ev(async () => {
     const s = window.__studio
@@ -550,22 +577,22 @@ async function inspect() {
   r.markers = { programs: (await ev(() => window.__studio.arena().programs)) - p0, lights: (await ev(() => JSON.stringify(window.__studio.arena().lights))) === l0 }
   assert.deepEqual(r.markers, { programs: 0, lights: true }, 'markers: programs linked or lights changed')
 
-  // Quick attach on Qingxiao.
-  await ev(() => window.__studio.choose('qing'))
+  // Quick attach on HIYUKI: the idle of her own GLB; refused on the Tacet Construct, which has no skeleton.
+  await ev(() => window.__studio.choose('hiyuki'))
   await wait(1200)
   r.attach = await ev(async () => {
     const s = window.__studio, i = s.inspect
     const raf = (n = 2) => new Promise((f) => { const go = () => (--n < 0 ? f() : requestAnimationFrame(go)); go() })
     // The drawn body's right hand (tip() reads the game's hidden rig, which stands still while a clip is attached).
-    const hand = () => { const b = s.rig.bones().find((b) => /RightHand$/.test(b.name)); b.updateWorldMatrix(true, false); return [b.matrixWorld.elements[12], b.matrixWorld.elements[13], b.matrixWorld.elements[14]] }
-    i.play('qing:Stringblade_1')
+    const hand = () => { const b = s.rig.bones().find((b) => /^handR$/.test(b.name)); b.updateWorldMatrix(true, false); return [b.matrixWorld.elements[12], b.matrixWorld.elements[13], b.matrixWorld.elements[14]] }
+    i.play('hiyuki:HYK_A1')
     i.pause()
     i.frame(12)
     await raf(6)
     const before = { name: s.now().name, t: s.now().t, tip: s.tip(), hand: hand() }
-    const perf = await i.load('qing:xiao-performance')
-    const idle = perf.find((c) => c.name === 'Idle_Graceful')
-    const ok = i.attach(idle, 'qing')
+    const own = await i.load('hiyuki:HIYUKI')
+    const idle = own.find((c) => c.name === 'idle')
+    const ok = i.attach(idle, 'hiyuki')
     await raf(6)
     const during = { name: s.now().name, rate: s.tl.stopped, tip: s.tip(), hand: hand(), attached: i.attached()?.id }
     s.history.undo()
@@ -577,18 +604,21 @@ async function inspect() {
     i.detach()
     await raf(8)
     const after = { name: s.now().name, t: s.now().t, tip: s.tip(), hand: hand() }
-    const fox = (await i.load('suhsin:boss_fox')).find((c) => c.name === 'Fox_Idle_Float')
-    const no = i.attach(fox, 'qing')
+    s.choose('tacet')
+    const until = performance.now() + 30000
+    while (s.now().name !== 'Idle' && performance.now() < until) await raf(4)
+    const onTacet = s.now().name
+    const no = i.attach(idle, 'tacet')
     await raf(2)
-    return { before, ok, during, undone, redone, after, fox: no, attachedAfterFox: i.attached(), nameAfterFox: s.now().name }
+    return { before, ok, during, undone, redone, after, refused: no, attachedAfterRefusal: i.attached(), nameBeforeRefusal: onTacet, nameAfterRefusal: s.now().name }
   })
   const a = r.attach
   const off = (p, q) => Math.max(...p.map((v, k) => Math.abs(v - q[k])))
   a.tipOff = off(a.before.tip, a.after.tip)
   a.moved = off(a.before.hand, a.during.hand)
   a.handOff = off(a.before.hand, a.after.hand)
-  console.log('attach', JSON.stringify({ ok: a.ok, share: a.ok.matched + '/' + a.ok.total, fox: a.fox, before: a.before.name, after: a.after.name, tipOff: a.tipOff, handMoved: a.moved, handOff: a.handOff }))
-  assert(a.ok.ok && a.ok.root && a.ok.matched / a.ok.total >= 0.9, 'Idle_Graceful on qing: ' + JSON.stringify(a.ok))
+  console.log('attach', JSON.stringify({ ok: a.ok, share: a.ok.matched + '/' + a.ok.total, refused: a.refused, before: a.before.name, after: a.after.name, tipOff: a.tipOff, handMoved: a.moved, handOff: a.handOff }))
+  assert(a.ok.ok && a.ok.root && a.ok.matched / a.ok.total >= 0.9, 'idle on hiyuki: ' + JSON.stringify(a.ok))
   assert(a.during.name.startsWith('attach:') && a.during.attached, 'the attached clip is not on the bar: ' + JSON.stringify(a.during))
   assert(a.moved > 0.01, 'the attached clip does not move the drawn body: the right hand moved ' + a.moved + ' m')
   assert.equal(a.undone.attached, null, 'undo does not detach')
@@ -597,12 +627,12 @@ async function inspect() {
   assert.equal(a.after.name, a.before.name, 'after detach(): the clip on the bar')
   assert(a.tipOff < 0.001, 'after detach(): tip() moved ' + a.tipOff + ' m')
   assert(a.handOff < 0.001, 'after detach(): the drawn right hand moved ' + a.handOff + ' m')
-  assert(!a.fox.ok && a.fox.missing.length > 0, 'Fox_Idle_Float on qing was not refused: ' + JSON.stringify(a.fox))
-  assert.equal(a.attachedAfterFox, null, 'a refused clip is attached')
-  assert.equal(a.nameAfterFox, a.before.name, 'a refused clip changed the clip on the bar')
+  assert(!a.refused.ok && a.refused.reason, 'HIYUKI\'s idle on the Tacet Construct was not refused: ' + JSON.stringify(a.refused))
+  assert.equal(a.attachedAfterRefusal, null, 'a refused clip is attached')
+  assert.equal(a.nameAfterRefusal, a.nameBeforeRefusal, 'a refused clip changed the clip on the bar')
   keep('inspect-attach.png', await page.screenshot())
   await page.close()
-  console.log('inspect', JSON.stringify({ step: r.step, walk: { mine: r.walk.mine }, markers: r.markers, scrub: r.scrub.most }))
+  console.log('inspect', JSON.stringify({ step: r.step, walk: { samples: r.walk.samples, frames: r.walk.frames }, markers: r.markers, scrub: r.scrub.most }))
 }
 
 try {

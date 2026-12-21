@@ -95,7 +95,7 @@ try {
   })
 
   // The workshop (its step screens) is a chunk of its own, fetched the first time its workspace opens. three-vrm itself
-  // loads with the Studio since Tuyet Ly stands on the stage (apps/studio/xueli.ts).
+  // loads with the Studio since Tạ Hồi Yến's stand reads VRM files (apps/studio/vrm-stand.ts).
   const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => /\/vrm\/workspace\.ts/.test(e.name)))
   assert.equal(await fetched(), false, 'the VRM workshop was loaded with the Studio')
   // Studio v3 W3: the Xưởng Charakuru workspace on the rail (Alt+2) is the workshop; the tree has no row for it.
