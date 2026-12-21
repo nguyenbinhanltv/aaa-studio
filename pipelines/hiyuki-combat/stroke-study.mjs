@@ -28,8 +28,9 @@ for (const m of Object.values(kit)) {
   const rows = traces[m.id].map((row, frame) => ({ frame, tip: [...row.tip], base: [...row.base], root: zero }))
   const range = { fps, rows, from: m.trail[0] - 2, to: m.trail[1] + 2 }
   const d = stroke(range)
+  const path = arc({ rows, start: d.start, end: d.end })
   authored.push({ id: m.id, label: m.label, frames: m.n, hit: m.hit, cancel: Object.values(m.next)[0] ?? null, dodge: m.dodge, ...d,
-    after: settle(range), path: arc({ rows, start: d.start, end: d.end }) })
+    after: settle(range), path, trail: m.trail, bare: path.long.filter((f) => f < m.trail[0] || f > m.trail[1]) })
 }
 
 // Reference performance: sample the iai clip and take the katana tip under the grip socket.
@@ -91,6 +92,9 @@ for (const d of [...authored, ...reference]) lines.push(`| ${d.id} | ${[0, 1, 2,
 lines.push('', 'The path of the tip during the swing. The hand is the base of the blade.', '',
   '| Stroke | Frames | Largest step (m per frame) | Largest blade turn (deg per frame) | Largest change of travel direction (deg) | Bends the other way | Tip travel over hand travel |', '|---|---:|---:|---:|---:|---:|---:|')
 for (const d of [...authored, ...reference]) lines.push(`| ${d.id} | ${d.end - d.start + 1} | ${f2(d.path.step)} | ${f1(d.path.sweep)} | ${f1(d.path.turn)} | ${d.path.sides} | ${f1(d.path.reach)} |`)
+lines.push('', 'Fast frames. A long frame is one where the tip travels over half the blade length. The trail window is the kit\'s.', '',
+  '| Stroke | Largest step, share of the swing | Largest two steps | Long frames | Trail window | Long frames outside it | A straight join cuts inside the arc by (mm) | Step pattern in pairs |', '|---|---:|---:|---:|---|---|---:|---:|')
+for (const d of [...authored, ...reference]) lines.push(`| ${d.id} | ${f2(d.path.share1)} | ${f2(d.path.share2)} | ${d.path.long.length} | ${d.trail ? d.trail.join('–') : '–'} | ${d.bare ? d.bare.join(', ') || 'none' : '–'} | ${mm(d.path.sag)} | ${f1(d.path.pairs)} |`)
 mkdirSync(folder, { recursive: true })
 writeFileSync(join(folder, 'stroke-study.json'), JSON.stringify({ fps, authored, reference, iaiSpeed: speeds({ fps, rows: iai }) }))
 writeFileSync(join(folder, 'stroke-study.md'), lines.join('\n') + '\n')

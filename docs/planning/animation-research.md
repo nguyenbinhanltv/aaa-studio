@@ -408,6 +408,28 @@ Limits: the same tip data as round 1, no render, and no stroke the user rejected
 node pipelines/hiyuki-combat/stroke-end.mjs work/x-research/claude/t2-3
 ```
 
+**Round 2 (21/12/2026) · the fastest frames of a swing.** A third pass asked how a swing stays readable when the tip travels half a metre in a frame. Kept, read as text:
+
+| Source | What it says | Limit |
+|---|---|---|
+| [Avery Adams](https://x.com/Adams_Animator/status/1783843473465991434), gameplay animator | A weapon trail lets an attack travel further per frame; it does the job of a smear. | The clip was not viewed. |
+| [Blockbench](https://x.com/blockbench/status/1616060074031517696), a tool maker's tips | The largest part of an attack may pass in one or two frames if the eases are long; without motion blur, stretch the object along its motion. | Not a studio animator; frame rate not stated. |
+| [Dan Root](https://x.com/DanRoot_VGAS/status/1651209384469381122) | A smear must stay between the two frames it stands in for. | Stated for 2D. |
+| [Robert Morrison](https://x.com/RobertAnim8er/status/1652780167671033856), cinematic animator | 60 frames a second is often 30 keyed and the rest interpolated, which adds no detail and can change spacing. | Describes studio practice, not a rule. |
+
+No verified post says where the fastest frame belongs against the hit frame, or how the hand's path should relate to the tip's. `arc` in the stroke descriptor measures the path of each swing.
+
+- **Her arcs are clean.** Seven of the nine kit swings never bend the other way; H1 and J1 do once. The direction of travel changes by at most 21 to 34° between frames (62° in J2).
+- **Steps are large and spread out.** The tip moves up to 0.40 to 0.74 m in one frame and the blade turns up to 21 to 38°. The largest step is 8 to 17 % of the swing's travel and the largest two together 17 to 32 %, so the travel is not packed into one or two frames.
+- **Every long frame has a trail.** Frames where the tip moves more than half the blade length number 0 (S2) to 7 (S1) per stroke, and all lie inside the kit's trail window.
+- **The trail joins frames with straight lines.** A straight join cuts 20 to 48 mm inside the arc at these steps, and [the ribbon](../../projects/studio-demo/content/effects/hiyuki-combat/effects.mjs) places its points by straight interpolation between frame samples. This is a note for the effects work; nothing was changed.
+- **The blade turns about the hand.** The tip travels 2.7 to 4.6 times as far as the hand in the kit and 1.0 to 1.8 times in the iai clip, where the arm carries the blade. No source gives a rule for this.
+- **The reference is keyed at 30 Hz.** The iai clip's keys are 33.3 ms apart, and its steps come in pairs (pattern 1.8 to 9.1, against 1.0 to 1.6 in the kit). Sampled at 60 Hz every second frame is an in-between, so its peak frames are known to within a frame and round 1's comparison with it carries that slack.
+
+Limits: the 20 to 48 mm is the sagitta estimated from three consecutive samples, not a measured trail. Readability against the camera was not tested here; track 1's sightline tools cover it. No smear or stretched blade exists to test Dan Root's rule on.
+
+**Decision (21/12/2026).** The skill's [pose blocking](../../.agents/skills/aaa-combat-animation/references/choreography.md) reads the swing itself with `arc`: bends, largest step, long frames against the trail window, the straight-join error to hand to effects, and the key rate of any reference. Recorded for HIYUKI: the ribbon's straight joins are a candidate for the effects work, and the iai clip is a 30 Hz reference.
+
 ### Question 4 · Does the idle face read as alive?
 
 | Source | What the author states | Limit |
@@ -466,4 +488,4 @@ Limits: 37 movements on one eye bone, two of them counted twice because the walk
 
 All four pilots ran offline on HIYUKI only, changed no playable asset, used no paid service and needed no build. On 2026-12-21 the user asked for the research and the skill upgrade to continue without stopping, so each skill change was committed on its own with its evidence above. Track 2 changed `continuity.md`, `runtime.md`, `acting.md`, `choreography.md` and `tool-recipes.md` and added `blend.mjs` and `stroke.mjs` with their checks. It did not edit the files track 1 owns (`mechanics.md`, `direction.md`, `gait.md`, `selection.md`, `visual-loop.md`, `secondary-motion.md`, `SKILL.md`).
 
-Open after track 2, all needing a render or a direction call: dead blending against the frozen fade on chain and dodge cancels; a held end pose on A1, A2 and C1; the lid overlap in three acting clips; shorter small eye movements and lids that follow the gaze; segment penetration of cape and hair.
+Open after track 2, all needing a render or a direction call: dead blending against the frozen fade on chain and dodge cancels; a held end pose on A1, A2 and C1; a trail that follows the arc between frames; the lid overlap in three acting clips; shorter small eye movements and lids that follow the gaze; segment penetration of cape and hair.
