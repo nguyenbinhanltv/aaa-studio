@@ -381,6 +381,9 @@ try {
       st.tl.pick('combo')
       st.tl.seek(.75)
     })
+    // The fighter has animation clips but no slow-motion VFX choices.
+    await p.evaluate(() => window.__studio.commands.run('fx.slow'))
+    assert.equal(await p.evaluate(() => window.__studio.now().t), .75)
     await p.click('[data-part="practice"] [data-act="practice"]')
     await p.waitForFunction(() => window.__studio.practice.captured && document.querySelector('#fighter')?.textContent === 'Tạ Hồi Yến')
     assert(await p.isVisible('#player'))
