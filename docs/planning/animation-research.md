@@ -238,3 +238,77 @@ Xem một lượt nguyên tốc độ để đếm nhát rồi xem các đoạn 
 | Bản sửa gây trượt, giật, sai mốc hoặc làm thay đổi phần đã duyệt | Hoàn nguyên ứng viên và ghi lý do loại. |
 
 Khi sửa công cụ, chạy các bài kiểm liên quan trong `.agents/skills/aaa-combat-animation/scripts/` gồm `test-gait.mjs`, `check-motion.mjs` và `test-sampling.mjs`. Trình bảng bằng chứng, bản xem trước/sau, khung yếu nhất, phần chưa kiểm và đề xuất thay đổi cụ thể sau từng đợt. Duyệt riêng từng clip hoặc thay đổi sản xuất theo quy trình hiện hành. Việc cập nhật kỹ năng và đưa chuyển động vào Studio là hai quyết định riêng.
+
+## Track 2 · transitions, secondary motion, stroke timing, idle and face
+
+**Sources read on 2026-12-21. No pilot has run yet and the skill is unchanged by this track.** Track 1 above (sections A–E) covers gait phase coverage, landing poses and the rhythm between strokes. Track 2 takes four questions it leaves open. It uses the same selection rule and the same decision table (section E). Written in English because project documents are moving to English; the sections above will follow when the file is translated.
+
+### What was read and how far it can be trusted
+
+Four reading passes, one per question, searched X in English, Japanese and Korean, then read each post through the public FxTwitter data and each thread through Thread Reader. All 56 post links in the evidence notes were checked again afterwards: 55 resolve to the stated author and date; two Richmond Lee ids returned 404 and were withdrawn. The 30 posts cited below are all in the 55.
+
+Limits that apply to every row: attached videos and images were not viewed, replies were counted but not read, and blog posts were read as text only (no linked code was run). A claim that depends on a picture stays a hypothesis until the picture is checked. Evidence notes are in `work/x-research/claude/` (not in git); no X media is stored in the repository.
+
+### Corrections to the starting assumptions
+
+- **HIYUKI has no runtime springs.** Her hair, cape and ribbon are baked into the clips ([avatar.ts](../../apps/studio/avatar.ts)). Runtime chains exist on Qingxiao ([secondary.ts](../../packages/animation/secondary.ts): Verlet, step at most 1/120 s, capsules tested against chain tips only) and on Xueli (three-vrm, one update per frame, no substeps). The spring pilot therefore runs on those two, and for HIYUKI the question becomes when to bake and when to simulate.
+- **Clip switching today is a plain crossfade.** Weight easing in the practice opponent and in Xueli, and a six-frame bone lerp after a cancel in [HIYUKI's combat rig](../../projects/studio-demo/content/characters/hiyuki-combat/rig.ts). Nothing inertializes. The Studio walk and jog transition was not traced.
+- **Blink and breathing are driven only on the character display stand** ([home.ts](../../apps/studio/vrm/home.ts)): blink every 2–6 s, 20 % double blinks, a 4.2 s breathing sine. Nothing produces eye darts, leads a head turn with the eyes, or arbitrates blink against an expression that already closes the eyes.
+
+### Question 1 · Which blend survives an interrupted clip?
+
+| Source | What the author states | Limit |
+|---|---|---|
+| Daniel Holden, [26/02/2023](https://x.com/anorangeduck/status/1629912955058888706) and [10/10/2023](https://x.com/anorangeduck/status/1711758390710378838), with his two blog posts | Dead blending extrapolates the outgoing pose from its velocity with decay, then crossfades into the live clip. He presents it as often better than inertialization when clips are not synced or transitions are frequent. | The blog posts were read in summary; they are reported to admit overshoot and damped detail. Re-read before any wording enters the skill. |
+| Daniel Holden, [03/06/2022](https://x.com/anorangeduck/status/1532709955819782152) and [10/08/2024](https://x.com/anorangeduck/status/1822280109941801301), with [his article](https://theorangeduck.com/page/inertialization-transition-cost) | The cost of a transition can be measured as the total displacement an inertialized blend adds: the area under the decaying offset of a critically damped spring. Checked directly in the article. | His follow-up says the cost under-penalises some large offsets. It is per joint and says nothing about feet. |
+
+Parked: あかさき, [08/06/2026](https://x.com/akasaki1211/status/2063965192011305144) and [09/06/2026](https://x.com/akasaki1211/status/2064360291820069240), a view of source, offset and result curves; useful as a debug plot, not as a rule. Dropped: a 2019 post crediting the Gears team, with no technical claim. No source compares foot sliding between the three methods, and two failure reports seen in search results (feet under the floor, legs breaking) could not be traced to a post.
+
+**Pilot T2-1.** Offline, on sampled HIYUKI clip data. Take interrupt pairs (attack recovery into jog, jog into a draw cut, a reaction into idle) at several source phases. Run crossfade, inertialization and dead blending with the same blend time. Measure the angular velocity jump at the switch, support-foot slide, foot sink below the floor, the remaining deviation after 0.4 s, and that authored event counts are unchanged. Then test whether Holden's cost ranks the entry frames. **Reject** a method that moves a contact or delays control. **Reject** the cost as an entry-frame rule if its rank correlation with the measured jump is below 0.6. Keep the crossfade if the differences cannot be seen at normal speed.
+
+### Question 2 · Do hair, skirt and sash stay stable?
+
+| Source | What the author states | Limit |
+|---|---|---|
+| まじかる☆しげぽん, [13/05/2020](https://x.com/m_sigepon/status/1260541960181280770) | Setting the spring-bone centre stops chains from going wild when the avatar travels through the world. | The default stays world space; neither project solver uses a centre today. |
+| すのー, [22/04/2020](https://x.com/snow_mil/status/1252984489476669440) | Colliders push bones, so the mesh between two bones still passes through. | Matches the code: only chain tips are tested. |
+| kano_kenaz, [01/06/2024](https://x.com/kano_kenaz/status/1796754383289417848) | Sway grows at lower frame rates, and a stall or freeze makes chains jump. | Hearsay by the author's own account. The skill already names a 30/60/120 Hz test but gives no pass value. |
+| Iker J. de los Mozos, [23/09/2025](https://x.com/soyposmoderno/status/1970622806061932905) | Simulation should reinforce the animator's pose and be blended back per region. | Full cloth simulation is out of scope; only the per-bone blend idea is kept. |
+| 安田現象, [06/04/2020](https://x.com/gensho_yasuda/status/1247109690871271425) | Keys all secondary motion by hand, because simulation breaks on directed motion and ends up baked and edited anyway. | Counter-example: Live2D, [01/12/2017](https://x.com/Live2D/status/936498710153797633), simulate, bake, then hand-edit. Two opinions, so this is a starting rule to test. |
+
+Parked: シドウミツキ, [01/12/2020](https://x.com/V_sdmk/status/1333708367412424706) (thread body could not be read). Dropped: tips that only exist in VRChat PhysBones, tool advertising, showcases.
+
+**Pilot T2-2.** One fixed body path (fast dash, two-frame stop, fast turn, teleport) through both solvers at 30, 60 and 120 Hz. Report per chain the peak tip excursion on the teleport frame, the settle time to 2 cm, the RMS difference between rates, and penetration counted along chain segments rather than at tips only. **Reject** the centre-space advice if the existing carry and re-seed logic already keeps the teleport excursion within the settle tolerance. For HIYUKI, record which baked chains would have failed these checks if simulated; that decides bake or simulate per chain.
+
+### Question 3 · How is one stroke timed inside?
+
+| Source | What the author states | Limit |
+|---|---|---|
+| ねこまたや, [18/02/2021](https://x.com/info_nekomataya/status/1362304602415067136) and [the spacing chart](https://x.com/info_nekomataya/status/1362419662026207235) | A hold (タメ) is a dwell between motions; spacing (ツメ) is how the travel is divided. Four patterns: even, both ends, late, early. | 千葉高雪, [20/02/2021](https://x.com/takayuki_chiba/status/1362976581191303168), uses the two words differently. The terms are disputed; the measurable parts are not. |
+| Black Beard Design Studio, [13/06/2025](https://x.com/BlackBeardDS/status/1933404874299093497), with the linked article | Game motion often shortens the wind-up for light attacks, dodges and jumps, and pays for it with stronger key poses, a stronger impact pose and a longer follow-through. | No frame counts. The article also warns that enemy attacks become unreadable. |
+| Richmond Lee, 04/05/2021, [first frame](https://x.com/Richmond_Lee/status/1389662246477783041) and [the hold](https://x.com/Richmond_Lee/status/1389662252005937154) | In one 2D fighting-game attack the first frame lasts 0.02 s and the wind-up pose is held longest, 0.07 s. | 2D sprite timing, and the rest of the thread could not be read. Use the pattern, not the values. |
+| ニカイドウレンジ, [30/04/2020](https://x.com/R_Nikaido/status/1255864975337254914) | After a hit-stop of N frames, skip N later frames so the attack does not end late. | Hit-stop belongs to gameplay. Hand-off note only. |
+| Jason de Heras, 22/04/2021, [part 1](https://x.com/jasondeheras/status/1385103490670731272) and [part 2](https://x.com/jasondeheras/status/1385104062157254660) | Hit pause is chosen per stroke and affects attacker and victim. | Design context; no values adopted. |
+
+Parked: Masahiro Emoto, [26/01/2024](https://x.com/masahiroemotion/status/1750763554020659317) (the claim is in an image), and stepped playback on twos or threes, which is a style decision for the user. No source gives frame counts for a 3D sword wind-up.
+
+**Pilot T2-3.** Build a spacing and dwell descriptor from the same rows track 1 already captures (`frame`, `tip`, `root`): tip travel per frame, runs of frames below 10 % of peak speed, where the longest run sits, and one of the four spacing labels. Run it on strokes the user approved and on strokes the user rejected. **If it does not separate them, drop all five sources.** Hit timing, cancel windows and hit-stop values stay read-only; anything found about them goes to gameplay as a note.
+
+### Question 4 · Does the idle face read as alive?
+
+| Source | What the author states | Limit |
+|---|---|---|
+| TOAnimate, [18/04/2022](https://x.com/TOAnimate_/status/1515909810834837507) | An eye dart takes about one frame; vary timing and distance; the lids follow the cornea. | Feature-film framing; values need checking at game camera distance. |
+| PT_CROW, [15/01/2022](https://x.com/PT_CROW/status/1482333361037524992) | In a head turn the eyes move first and one blink falls mid-turn. | Order only, no lag value. |
+| gend_VR, [28/02/2019](https://x.com/gend_VR/status/1101090589527793664) | A blink that overlaps an expression is cancelled after 0.1 s and stays off while the expression holds. | One tool's behaviour, but it is deterministic and cheap to check. |
+| hinzka, [21/02/2021](https://x.com/hinzka/status/1363277481130610691) | The iris can pierce the lid in a blink; the fix must cover every eye-closing clip. | Extends a check the skill already names. |
+| 平松禎史, [28/07/2024](https://x.com/Hiramatz/status/1817468189451960410) | Blinking is performance and should vary; not blinking can show tension. | Only the interval-variation part can be measured. |
+| telbo2_design, [16/05/2025](https://x.com/telbo2_design/status/1923376186505249032), and enu_001, [06/12/2023](https://x.com/enu_001/status/1732240308279386336) | Automatic eye motion of ±10° looks unsettled; about ±3° and a lower rate calm it. | VRChat-specific and low confidence. A starting bound to test. |
+
+No source gives blink frame counts, a double-blink rate, a breathing period or a way to hide an idle loop seam for a 3D character. Repeated searches returned the same 2D, VRChat and AI-video posts.
+
+**Pilot T2-4.** Sample the lid morphs while the automatic blink runs over an eye-narrowing expression and a wink. **Fail** if the lid sum exceeds 1.0 or the lids reopen while the expression holds them shut. Then check eye-before-head order in the existing turns and the spread of blink intervals. This runs on the display-stand driver, the only place a blink is produced today. Lowest priority of the four.
+
+### Order and ownership
+
+T2-1, then T2-2, T2-3 and T2-4. Each pilot runs offline on copies, changes no playable asset, uses no paid service and needs no build. Track 2 proposes changes only to `continuity.md`, `runtime.md` and `acting.md`, plus new scripts beside the existing ones. Track 1 added to `mechanics.md`, `direction.md`, `gait.md`, `selection.md`, `visual-loop.md` and `SKILL.md`; track 2 does not edit those without asking. Every proposed skill change is shown with its evidence table and weakest case, and approved one at a time.
