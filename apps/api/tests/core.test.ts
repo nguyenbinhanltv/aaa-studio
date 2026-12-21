@@ -123,7 +123,7 @@ test('migrate schema 1 to current, reject busy writer', () => {
   try {
     assert.equal(s.project('legacy').id, 'legacy')
     assert.equal(readdirSync(target).filter((name) => name.startsWith('before-v2-')).length, 1)
-    assert.equal(verifyStore(s).counts.schema_migrations, 4)
+    assert.equal(verifyStore(s).counts.schema_migrations, 6)
     busy.exec('begin immediate')
     s.db.exec('pragma busy_timeout=20')
     assert.throws(() => init(s, p), /locked/)

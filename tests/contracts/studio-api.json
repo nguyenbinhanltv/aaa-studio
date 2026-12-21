@@ -1,5 +1,5 @@
 {
-  "about": "window.__studio, version 1 (Studio v2 L1): the members tests, tools and skill scripts call. Version 2 adds members; it may not drop or change these. Version 3 (Studio v3 F2, v2 L8) dropped one: safe (the viewport cell is ui.viewport()). Checked by node tests/studio-ui.mjs <buildDir> keys.",
+  "about": "window.__studio, version 1 (Studio v2 L1): the members tests, tools and skill scripts call. Version 2 adds members; it may not drop or change these. Version 3 (Studio v3 F2, v2 L8) dropped one: safe (the viewport cell is ui.viewport()). Round A3 added avatar (Xưởng nhân vật) with two members for a while: charakuru (the same object) and vrm (the old VRM workshop); round A9 dropped both, as planned when they came. Checked by node tests/studio-ui.mjs <buildDir> keys.",
   "members": {
     "choose": "function",
     "shot": "function",
@@ -25,7 +25,7 @@
     "state": "function",
     "ref": "object",
     "measure": "object",
-    "charakuru": "object",
+    "avatar": "object",
     "practice": "object"
   },
   "nested": {
@@ -33,7 +33,8 @@
     "notes": ["open", "close", "writing", "refresh", "reload", "notes", "online"],
     "perf": ["live", "costs", "all", "busy"],
     "replay": ["check", "fixed"],
-    "practice": ["enter", "leave", "on", "captured"]
+    "practice": ["enter", "leave", "on", "captured"],
+    "avatar": ["shown", "api", "refresh", "state", "stage", "slots", "agent", "show", "hide"]
   },
   "state": ["item", "shot", "backdrop", "active", "cam", "pos"]
 }

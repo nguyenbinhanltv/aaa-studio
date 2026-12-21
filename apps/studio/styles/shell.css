@@ -502,7 +502,7 @@ html.studio-practice #studio .sh-capture {
 /* ---- Floating layers (shell.ts popover): a solid panel hanging from its button ---- */
 #studio .sh-pop {
   position: absolute;
-  z-index: 50; /* over Xưởng Charakuru's workshop and its build notice (40), under the toasts (60) */
+  z-index: 50; /* under the toasts (60) */
   box-sizing: border-box;
   width: 300px;
   max-width: calc(100vw - 16px);

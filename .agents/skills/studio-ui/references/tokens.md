@@ -2,7 +2,7 @@
 
 Every colour, size and timing of the Studio's interface is a CSS variable of `apps/studio/styles/tokens.css`. Read that
 file for the values; this page says which one to reach for. A hex colour, a `backdrop-filter`, a font under 12 px or
-uppercase or letter-spaced text anywhere else under `apps/studio` fails `scripts/check-ui.mjs` (the VRM workshop and the old game page are left out, see
+uppercase or letter-spaced text anywhere else under `apps/studio` fails `scripts/check-ui.mjs` (the old game page is left out, see
 the script).
 
 ## The theme

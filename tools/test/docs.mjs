@@ -3,6 +3,7 @@
 // its folder, so `references/x.md` in .agents/skills/<name>/ counts when it is there):
 //   - every path in backticks or in a command exists (placeholders such as <name> or * are skipped);
 //   - every file named without its folder exists somewhere in the project;
+//   (in the avatar skills, a character folder's work/ paths and CAPITAL placeholders are skipped);
 //   - every relative link points at a file;
 //   - every ?switch in backticks is read somewhere in Studio;
 //   - every `npm run x` is a script in package.json;
@@ -26,6 +27,10 @@ const tracked = execFileSync('git', ['ls-files', '--', '.agents/skills', 'pipeli
 const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md')), ...tracked]
 const skillDir = (doc) => doc.match(/^\.agents\/skills\/[^/]+/)?.[0]
 const exists = (doc, path) => existsSync(at(path)) || (skillDir(doc) !== undefined && existsSync(at(skillDir(doc) + '/' + path)))
+// The avatar skills (the ones packages/avatar/PROVENANCE.json lists) run inside a character folder: their
+// work/ paths and the placeholders in capitals (CHARACTER, CONFIG.json) are that folder's, not the repo's.
+const avatarSkills = new Set(JSON.parse(read('packages/avatar/PROVENANCE.json')).files.map((f) => skillDir(f.repo)).filter(Boolean))
+const inCharacter = (doc, path) => avatarSkills.has(skillDir(doc)) && (path.startsWith('work/') || /^[A-Z][A-Z_-]*\.\w+$/.test(path))
 const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects/studio-demo/content')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/hiyuki-katana', assets: 'assets', dist: 'dist', exports: 'exports' }
@@ -55,6 +60,7 @@ for (const doc of docs) {
       for (const run of part.matchAll(/npm run ([\w:-]+)/g)) expect(run[1] in scripts, doc, line, `no npm script "${run[1]}"`)
       for (const word of part.split(/[\s"'=]+/)) {
         const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
+        if (inCharacter(doc, path)) continue
         if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !exists(doc, path)) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
         if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
         if (word.includes('<') || OUTPUTS.test(path)) continue

@@ -17,7 +17,18 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. |
 | Thư viện SFX | `SFX Library` | Workspace `sfx`. |
-| Xưởng Charakuru | `Xưởng VRM` | Workspace `charakuru`. |
+| Xưởng nhân vật | `Xưởng Charakuru`, `Xưởng VRM`, `Avatar Studio` | Workspace `charakuru` (vòng A3): nhân vật VRM dựng theo bước. Xưởng VRM cũ (lệnh `vrm.legacy`) đã bỏ ở vòng A9. |
+| Nhờ agent | `Gửi agent`, `Ask agent` | Nút tạo lời nhờ ở tab Bước; "Chép lời nhờ" là nút chép và tạo lời nhờ trong hộp thoại. |
+| Tiến trình | `Progress`, `Tiến độ` | Tab dock của Xưởng nhân vật: việc đang nhờ và Nhật ký. |
+| Làm lại từ bước này | `Remake`, `Làm lại từ đầu` | Đưa nhân vật về bước đang xem lại (trên chính nó hoặc trên bản sao). |
+| Tỉ lệ | `Tỷ lệ`, `Proportion` | Bước 4 của Xưởng nhân vật (vòng A5): cỡ và chỗ của đầu và thân, đo bằng thước. |
+| Ảnh ba mặt | `Three-view`, `Ảnh 3 mặt` | Ảnh chính diện, bên phải, sau lưng của nhân vật, đặt sau mô hình ở khung Chính diện và Bên phải của bước Tỉ lệ. |
+| Ảnh nguồn | `Ảnh gốc`, `Source` | Bước 1 · Nguồn của Xưởng nhân vật (vòng A4): ảnh agent dựa vào để vẽ 8 ảnh. |
+| Dấu, Chỗ cần sửa | `Annotation` | Bước 2 · Ảnh: bút, khoanh, mũi tên, ghi chú, làm lại cả ảnh; mỗi dấu có một ghi chú có số. |
+| Xương chuẩn, Xương đung đưa | `Humanoid bone`, `Spring bone`, `Xương lò xo` | Bước Rig của Xưởng nhân vật (vòng A6): xương humanoid của VRM và xương tóc, váy... có lò xo. |
+| Khẩu hình | `Viseme`, `Nguyên âm` | A I U E O của bước Biểu cảm. |
+| Độ xoay mắt | `Gaze range`, `Tầm nhìn` | Mắt xoay xa bao nhiêu (50–250 %), lưu cùng nhân vật và ghi vào lookAt của VRM xuất. |
+| Chuyển động | `Motion`, `Hoạt cảnh` | Bước Chạy thử: Đi bộ, Đứng chờ, Đứng yên và VRMA người dùng thêm. |
 | Danh mục | `Browser` | Bảng trái (`data-ui="browser"`). |
 | Thuộc tính | `Inspector` | Bảng phải (`data-ui="inspector"`). |
 | Công cụ đo | `Dock`, `Lab` | Bảng dưới (`data-ui="dock"`); trong câu có thể gọi "bảng dưới". |

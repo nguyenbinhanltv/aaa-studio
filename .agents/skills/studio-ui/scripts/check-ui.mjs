@@ -20,12 +20,11 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../../../..')
 const SRC = path.join(ROOT, 'apps/studio')
-/** Not the Studio's own interface: the VRM workshop copies the Charakuru kit's look 1:1 and is the VRM session's
- *  (docs/planning/charakuru.md); the old game's page and HUD keep their English for ?qa and only show in the Phòng tập;
+/** Not the Studio's own interface: the old game's page and HUD keep their English for ?qa and only show in the Phòng tập;
  *  words.ts is the table that translates those old labels; style.css is that page's own sheet (it sat at the root of
  *  the old src/ until the move into apps/studio, and dresses #hud, #panel and the loading screen; roster.css, the old
- *  fighter's gauges, went with her on 2026-12-21). */
-const SKIP = ['vrm/', 'arenas/legacy-game-arena/', 'words.ts', 'style.css']
+ *  fighter's gauges, went with her on 2026-12-21). The old VRM workshop (vrm/) was removed in round A9. */
+const SKIP = ['arenas/legacy-game-arena/', 'words.ts', 'style.css']
 const TOKENS = 'styles/tokens.css'
 
 const files = []

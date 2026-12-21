@@ -1,0 +1,1240 @@
+{
+ "about": "Files of the Charakuru kit 2.0.0 brought into the repo in round A1 of docs/planning/charakuru.md. The kit author gave the user full rights on 2026-12-10 (LICENSES/charakuru.md). kit: path in the kit folder; repo: path here; kitSha256: the kit file; sha256: the file as copied in A1 (tools/studio/charakuru-check.mjs checks against it); change: none, line endings (CRLF to LF) or adapted (imports to the repo layout and three r180 from npm, kit paths to repo paths, kit name in engine texts).",
+ "kit": {
+  "version": "2.0.0",
+  "folder": "D:/METAGRIT/charakuru",
+  "manifest": "RELEASE-MANIFEST.json"
+ },
+ "layout": "pipelines/avatar/layout.mjs",
+ "files": [
+  {
+   "kit": "AGENTS.md",
+   "repo": ".agents/avatar/AGENTS.md",
+   "kitSha256": "ea8987e3c4ad77fdef8f7c42788330d478beabbef608c531c92083ad8ffa9fc4",
+   "sha256": "8fed30830cb4fcfc668d65a04dfcc28cb1f7b9cef14069b997cc837b3408a434",
+   "change": "adapted"
+  },
+  {
+   "kit": "docs/project-AGENTS.md",
+   "repo": ".agents/avatar/project-AGENTS.md",
+   "kitSha256": "55a4da1ab28e6b6b613d8fdb3084e0b324e42f03b9832da9365c7d42ad5bf9d3",
+   "sha256": "88a7bdcc526a8fce6062428102f7c8888f726a835e82c93c63423047edf7a1a7",
+   "change": "adapted"
+  },
+  {
+   "kit": "docs/vrm-expression-integration.md",
+   "repo": ".agents/avatar/vrm-expression-integration.md",
+   "kitSha256": "1228958ffb58fb838a7294f188613be6542015814594409c0488947a84c95b8d",
+   "sha256": "920f07aa66aa1b8518f04789c2fdde75322289684ba8d0722294b090fbb779bc",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/agents/openai.yaml",
+   "repo": ".agents/skills/avatar-expression-authoring/agents/openai.yaml",
+   "kitSha256": "71ee430c7a6022d6a225dc507b94954127a1b16eaaec9fca9089917220f5d275",
+   "sha256": "328ec1e56bfe92fee76a703b1f3b35f4e1db348c0cd54d4510ece0290d47b39a",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/anatomy.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/anatomy.md",
+   "kitSha256": "44c0a996ff25792f09d1f4f783f9938159cdd2cdd464780de90b2c23a3dfb3e8",
+   "sha256": "fdbb430ce2f127af5053599d64af1e6ab8856f4b689d659799dc55cc279f1eca",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/commands.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/commands.md",
+   "kitSha256": "9a124ce009c9bf866ad50983cc9232a966c889acf090cc1bcbfa31873888e3c5",
+   "sha256": "a92c0d42eb7ef09c3fa2bfd10d04966f1d392992bca69ef4d644af3d1157fff5",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/diagnostics.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/diagnostics.md",
+   "kitSha256": "5a73c51b354b7876b8ac8b520c899d4ab41de134c03ed488c3b39004bc93fb9e",
+   "sha256": "1115334cbbfb1efca285d94e33aec9ccf166cd8ef47763be671ef2d73a8359d7",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/gaze.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/gaze.md",
+   "kitSha256": "b872bdc9af11fa8f5b24971b43006f5e6560810f9e81c8f1db809eed6a761b42",
+   "sha256": "ea3ccb34f803bc4b13d8b981fa854cc98104198de2a923390e402c7e5567651b",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/integration.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/integration.md",
+   "kitSha256": "f52659f8015a78befbe95c4cf65c98a867c7e7d3e47e77ac0ef493b0cbda6adb",
+   "sha256": "4b865b4facc63a36829ead15e571923f6bc580b4771e9551bcdf0b039bc519e3",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/transfer.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/transfer.md",
+   "kitSha256": "2f144f9aa357862208c57f64067446d942801e048f41ee2c60915f638173f79e",
+   "sha256": "ed2d14f6bae56a9cd092e63e1127e9012892d8ab5442df6e0815a98083edd34e",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/references/visual-quality.md",
+   "repo": ".agents/skills/avatar-expression-authoring/references/visual-quality.md",
+   "kitSha256": "90029d2711d77c3ce8d6a2746273d674ebb0c9a5eb108137f7fefd9657471afc",
+   "sha256": "1be6aac1d5efd47b5338ac146312fd2059cd02ad48efec815e8f639c6429abbc",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-expression-authoring/SKILL.md",
+   "repo": ".agents/skills/avatar-expression-authoring/SKILL.md",
+   "kitSha256": "fb7006e49713f2dd0e04dc55870af7b5ad41eb86c34d337edf467ce0bf60936c",
+   "sha256": "71811f6566970a9c7fb9cce713d1c1870c78826aea70ea64b606bddccf10b54e",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-free-edit/SKILL.md",
+   "repo": ".agents/skills/avatar-free-edit/SKILL.md",
+   "kitSha256": "81b260e4d210d4f6d41edb4ecbaaf451b2dafcdf66d0978abe95a3f8e938342a",
+   "sha256": "9eda2d925dd70dc284b56f2cc1c5a03e994a71b0cb5aceadd53a89fac972433a",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-rigging/SKILL.md",
+   "repo": ".agents/skills/avatar-rigging/SKILL.md",
+   "kitSha256": "a7616d0fc1419b8ce2b43a74d9f51d1fe115bf62a980bb4a9b42a44f61d98956",
+   "sha256": "c5ba29c65c06fafc8a5100c2ec36540ba170a2024d1478335a1cac064ba2e8c3",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-spring-setup/references/collider-application.md",
+   "repo": ".agents/skills/avatar-spring-setup/references/collider-application.md",
+   "kitSha256": "fb9ce870efc9b09713838123fb0796b3a50b081f023a72b2f5e4ba4e4f5754ab",
+   "sha256": "0c641f7f4f8fd39c80a4606ba650b14d4704d1124d901a05f9304555ed6a561a",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-spring-setup/references/skirt-placement.md",
+   "repo": ".agents/skills/avatar-spring-setup/references/skirt-placement.md",
+   "kitSha256": "f122491591a36becfe5d832ffa6d6d153c072200e8ca8f4afb489b0a43ee5bd6",
+   "sha256": "570ba15283ee80833e367c82baaeb77e91e18b36425129213412e6757e596975",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-spring-setup/SKILL.md",
+   "repo": ".agents/skills/avatar-spring-setup/SKILL.md",
+   "kitSha256": "5a79887ed12b82ab32310d3c645cadb4c1f66914bed28707e768412eb752ec5b",
+   "sha256": "a8b58c83ec774ff6b0ea915489922640018c74d1934e998962bb541bdcc4601a",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/references/retransfer.md",
+   "repo": ".agents/skills/avatar-weight-transfer/references/retransfer.md",
+   "kitSha256": "83a761d617cf10657a5bc3bcbecfc28684d91db98162c46ac5e36a56ed388ab1",
+   "sha256": "ee3b892176c03cb08372dd0ca15f050ab7d218dc6a89e1f9ed942b71c4045a6a",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/SKILL.md",
+   "repo": ".agents/skills/avatar-weight-transfer/SKILL.md",
+   "kitSha256": "50df5722a0338b8ffbb1e46f3fa5153fb3854b4051cee2866ac14e3c2e84ceec",
+   "sha256": "557ef0bf24e5f107915fb6cb67856b8fe1b39aa3024bcf4ee4e3970e3de53f38",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/character-images/agents/openai.yaml",
+   "repo": ".agents/skills/character-images/agents/openai.yaml",
+   "kitSha256": "f47e664296ba4a86cdc2cb041ddfb30ca73df87bb0585e34010ddcca93fc3a46",
+   "sha256": "6fc22a8e55ea74b19d87cd480ce9cbe16965d3ce2090526fb4fcd3f4b312c42c",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/references/claude-image-generation.md",
+   "repo": ".agents/skills/character-images/references/claude-image-generation.md",
+   "kitSha256": "5c659d69faa764c33b4237867697375683110446ae20b03f5fbf8ac80ba01f67",
+   "sha256": "529d769cb5a88d6f4c80f010dbe3791795f1f4761dccc4bf209db71f26fecdb4",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/references/painting.md",
+   "repo": ".agents/skills/character-images/references/painting.md",
+   "kitSha256": "ed2aaa3a6ecddcc0a50515f6afe652b58abd18360bce1ef74582650411e198bc",
+   "sha256": "7578063d7cc1d87d70513c5110db55cd2e8309c5216586bb963b7f91ee2f68a2",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/references/part-contract.md",
+   "repo": ".agents/skills/character-images/references/part-contract.md",
+   "kitSha256": "a07661577e3727117f14baa638dda6dfb08a418bdff753fdef1d0744c157f158",
+   "sha256": "86dc5df06ccf6219a934e63768757aa5030ce339fa21cfebffa8dd442c9fd2b7",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/references/prompts.md",
+   "repo": ".agents/skills/character-images/references/prompts.md",
+   "kitSha256": "d82ba47bdcc4561d1d14d0c1201164dbaa4c42cfc8c9c9d90573fe4f5b00ef1e",
+   "sha256": "629b7b4623223b53d184304540306c46c1d9422ab513296f47cf26f3650a6938",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/references/reference-research.md",
+   "repo": ".agents/skills/character-images/references/reference-research.md",
+   "kitSha256": "135b1ee64925c6287425adc0a999b81e77ebe740c18d512a251a49c44b6ba245",
+   "sha256": "a5b62e113851aa03827b8b046d6c37a85af75a3253399471402770669725341c",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/SKILL.md",
+   "repo": ".agents/skills/character-images/SKILL.md",
+   "kitSha256": "e8849e52f6376cc3e722b7e0c794b4e4dd7674b55242b3c2eb6f7690e95b3da6",
+   "sha256": "e49ed7856b553c94eecac23cd025af7243f874961b0ea566a69b799ede0a818a",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/charakit-project/SKILL.md",
+   "repo": ".agents/skills/charakit-project/SKILL.md",
+   "kitSha256": "07de811505a633cd0002ad9699b2f8c43774054b24a408e52023cac4bab1a7cb",
+   "sha256": "9cf8718c601b93e293fd323fa46f9355ada49447f10c859d52068150dddc3291",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/tripo-agent-workflow/agents/openai.yaml",
+   "repo": ".agents/skills/tripo-agent-workflow/agents/openai.yaml",
+   "kitSha256": "6753773734e556b26c8f5ed2e95515e4ef2cb3678ff69ff0f893f8a3d7af9007",
+   "sha256": "5c14e9af1d010cfcfe1d8ab6388b5c8f9825e520ac2cf5e72877716c5b11daf7",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/tripo-agent-workflow/references/retexture-images.md",
+   "repo": ".agents/skills/tripo-agent-workflow/references/retexture-images.md",
+   "kitSha256": "5fd7697164d285ac41f6a7785931cc703fa3439e891da807bdc5431a1d2a5f08",
+   "sha256": "9f5851e3e9dd1420072c4d6d3dcf1eb81d651c463ded49e2b96e948a4b251a43",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/tripo-agent-workflow/SKILL.md",
+   "repo": ".agents/skills/tripo-agent-workflow/SKILL.md",
+   "kitSha256": "ff7dff377504fd2bd8afb75708f01f974e32d8bb28aa5d145abd9d381d2e2967",
+   "sha256": "6c62d79a165a30a5bc60b7439c941dd168844a0294e7f7e2647e39520bfefd07",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kind.mjs",
+   "repo": "apps/api/avatar/requests/kind.mjs",
+   "kitSha256": "20a0649f66e04e82e7db56b716776b2c4bf304db03d2b6dbe588cf6db07d7ce9",
+   "sha256": "94a3a867aa01515423338bc3830852980b6d6f2b6a0d90abed130b6df4f4e91a",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/requests/kinds/expressions-redo.mjs",
+   "repo": "apps/api/avatar/requests/kinds/expressions-redo.mjs",
+   "kitSha256": "802140be61106572fc39c2e17e6a67f0337dd845f2d0172596fb474e1abb49e5",
+   "sha256": "f3126274b0c62c828de01755b647872ecb862f7432ff06bf512da2ae4756192f",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/expressions.mjs",
+   "repo": "apps/api/avatar/requests/kinds/expressions.mjs",
+   "kitSha256": "e1624fd566abf19ad1acdc7d653fdd0edcb2fb1e7e3b25845f0ff850c05f9510",
+   "sha256": "63aaf90870efcb2153cac709b796f8e6d4e90768fed6f18023650788e09bc6b1",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/free.mjs",
+   "repo": "apps/api/avatar/requests/kinds/free.mjs",
+   "kitSha256": "41339a6262773305d9a49cf409dfae2167fc9609f317d3160e1b8636a5663fcc",
+   "sha256": "ef68a9d8b01c0fe3db90422914296e6eb8385a7a43514bb7dc0471d61a671ab9",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/image-fix.mjs",
+   "repo": "apps/api/avatar/requests/kinds/image-fix.mjs",
+   "kitSha256": "d78eb23ff11620998afd8878cdd5b86b3178712418e5065b743e742396cfbc82",
+   "sha256": "7aced675ce2ed67fc723fca89508b9b40b56d19fd831aa5cb36c5bb10a3ac025",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/images.mjs",
+   "repo": "apps/api/avatar/requests/kinds/images.mjs",
+   "kitSha256": "63bc0d953a497d087a6c29e6e51ee24abe3d164ea2652c851c2c15591d401d73",
+   "sha256": "75abdeef86712cb8b2a7b964745762ab5eb505790b38b0dca853b9cc8b71183d",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/materials.mjs",
+   "repo": "apps/api/avatar/requests/kinds/materials.mjs",
+   "kitSha256": "f9cb2a7f268b2e09d5f62be3045949a1758abec75ee3413d1f24eb602ec79177",
+   "sha256": "a05e38536892227128af160d44afd9359ffa939947fbda4df17f21f16713ec65",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/models.mjs",
+   "repo": "apps/api/avatar/requests/kinds/models.mjs",
+   "kitSha256": "7c6007425874fd9966ee9a30e88bc8f9b202c1a3bd23df2da1c6d9e71c712c4d",
+   "sha256": "97807c6ff4d0eef6e758071f36de6b1335c8da05359b1a2d66b7c1e156e321f0",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/regenerate.mjs",
+   "repo": "apps/api/avatar/requests/kinds/regenerate.mjs",
+   "kitSha256": "b285cd06dc552108d99d493ca65052951930ad7eea0a6be5cd11a2d48457bf81",
+   "sha256": "0503a6e6799ef5cca7994eba5857a2884aafd03c07d70f678d2fe9ce6a20d222",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/kinds/rig.mjs",
+   "repo": "apps/api/avatar/requests/kinds/rig.mjs",
+   "kitSha256": "8920f3e4e0141906baf9a19fff94e57170b721e41355fdae71889e7c4170ecf0",
+   "sha256": "6f499a4c2604a61b429bd4e5873cf2da6a9584308d5723f2c34188908a70cbaa",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/registry.mjs",
+   "repo": "apps/api/avatar/requests/registry.mjs",
+   "kitSha256": "8c6edcad200b36ffde49e4c2b6bd899cc3b796e56f7340f957f0e5449a12037a",
+   "sha256": "c3ecbb8928feba3d41626a8f5250a925f1986840244866224582079b05279d5e",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/requests/remake.mjs",
+   "repo": "apps/api/avatar/requests/remake.mjs",
+   "kitSha256": "7025d9d7337b81fb90af2a0f46886395c43396f6fe853ce069930450e59c3b02",
+   "sha256": "1926f7e805369ab0ec665b48d7a6b2fc63f6ad951cf2476241dc1cdd3847801a",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/requests/store.mjs",
+   "repo": "apps/api/avatar/requests/store.mjs",
+   "kitSha256": "22da9ecd9697b3223e04324e80cef849d74c8d2c973b1a50b6350c2f6fcb3ba7",
+   "sha256": "712bd3db4922e6818da44e82f1d62bb44da96edc1099c2e6014729a8275069a9",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/requests/text.mjs",
+   "repo": "apps/api/avatar/requests/text.mjs",
+   "kitSha256": "70292ad406aa6cde8b04e9ccb58c361a376f51032030d7208a3174d95e1d502c",
+   "sha256": "3f52b75e71217eead0e5c175f2da10f40d0b26d4ed41705adab5a8fed49e3043",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-api.mjs",
+   "repo": "apps/api/avatar/server-api.mjs",
+   "kitSha256": "40c246be103541844698c22c66a5e78f26f892835d4b0d8b106cc8412ed41788",
+   "sha256": "72a8c8d5af490b6378f76b096c0298307d21b33833271b883dc7f2205b2e2b7b",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-characters.mjs",
+   "repo": "apps/api/avatar/server-characters.mjs",
+   "kitSha256": "42229863c3f01de3dcc0e307c9b048135647999ebc000bb719a75f91508ecfa1",
+   "sha256": "5b9a3df6aa04de90112e6124ca356a8b3693016de09db674d3c87131d87b147c",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-config.mjs",
+   "repo": "apps/api/avatar/server-config.mjs",
+   "kitSha256": "294d0138a2ca89580d4d3f7095eb451f59bdfa059413b93043b8f72af8dea3d5",
+   "sha256": "58d031953f2435012f46c72078f5b4fc9e94e0f02123da31007e67ad1fd8dd37",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-early.mjs",
+   "repo": "apps/api/avatar/server-early.mjs",
+   "kitSha256": "e5dd478cafa67c3d151689ede6bba6c6937488907492cee75d11f952fd62494e",
+   "sha256": "7aa54b41531fc1b639a1a2e9addc1d39496b8164bb37018537a732a2aeac5fe0",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-jobs.mjs",
+   "repo": "apps/api/avatar/server-jobs.mjs",
+   "kitSha256": "5721a2a70b92b45d0e1297d206d811b17fc8b049231e50d5d521741f19129879",
+   "sha256": "641129a05dbedbdd7a543eff5bdfca97e2414c37f377dc71528b4ed0c73e776a",
+   "change": "line endings"
+  },
+  {
+   "kit": "server-late.mjs",
+   "repo": "apps/api/avatar/server-late.mjs",
+   "kitSha256": "36fbcca9859716d34773296feb780368097864804f4d403360ec892a292a2407",
+   "sha256": "b6d8c7e5890dcb6e734d01cf0200adbdd17beb1175c1f6473e8d078eb15c99fe",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-production.mjs",
+   "repo": "apps/api/avatar/server-production.mjs",
+   "kitSha256": "a8d1ae0a8db203a1aef8dd684310d7926afeb072dd71d2cfa14806aefbfb0f62",
+   "sha256": "65b0ee2010426802cd645d69b387361b8e164f243721984a5abe510f4ffa599a",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-requests.mjs",
+   "repo": "apps/api/avatar/server-requests.mjs",
+   "kitSha256": "79ed0ca89f362f261f9aef56ceacc6fe1daaef7243bda6f49b6b1bf0e6244c9e",
+   "sha256": "f1be82065a3a073f7469f4229669980ae25f6f9b4917cd8efad97ca9db62a0c4",
+   "change": "adapted"
+  },
+  {
+   "kit": "server-settings.mjs",
+   "repo": "apps/api/avatar/server-settings.mjs",
+   "kitSha256": "293330afe27f53bc1080beae35a8c6a81638684fd292315d65fe8d0f1c6e33a4",
+   "sha256": "bf7f1d055008cb13aa61d32df771e653be8e39ffb09d5abb2b43c420b4c6a939",
+   "change": "adapted"
+  },
+  {
+   "kit": "server.mjs",
+   "repo": "apps/api/avatar/server.mjs",
+   "kitSha256": "34d151a483be52971f7155d3ee06ae62551692cab16bbbe11d595d0f7369e969",
+   "sha256": "d67b4c5e75aebe074a0a128db299b5bb1b925a90b91a030122b32451dbfee8d1",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/store/atomic.mjs",
+   "repo": "apps/api/avatar/store/atomic.mjs",
+   "kitSha256": "b618d1fe9c31b6288eb158227d233e35e225207c1dc46f07df5303dce7e87c22",
+   "sha256": "06b88574f45e355c0a8286a5049aa4adcc73119ead92df8f0c007aa6d444e1d2",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/store/characters.mjs",
+   "repo": "apps/api/avatar/store/characters.mjs",
+   "kitSha256": "f59bdc74eb773f963cad7e4effc0b756bf1dca15903e307204e81e6d5e3a051e",
+   "sha256": "22c47482c9cbed588dc9aeba4625dc731b2c4bea86d994cffca10a7c091f3a13",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/store/paths.mjs",
+   "repo": "apps/api/avatar/store/paths.mjs",
+   "kitSha256": "a04e46ca98c0f95d87ef4ab04f84869b525ad59b651946dc99448e4144f216aa",
+   "sha256": "cdc4b7c762b9ee25531aa63435694a7c34f2b700eb9eff8407a98c5099a3bfe6",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/store/progress.mjs",
+   "repo": "apps/api/avatar/store/progress.mjs",
+   "kitSha256": "8c5dbfbc6af59127e3cc62aed67f2b58605f20234b77676ce163932f94c22800",
+   "sha256": "0caf039a03b0d7072cd789911242f8dd068241ed36afd764495a35ad4bae1030",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/store/project-folder.mjs",
+   "repo": "apps/api/avatar/store/project-folder.mjs",
+   "kitSha256": "ef6f53cd1fac9e6df262117f22fd57bee009a0222dc0e6f5f851906d8f883780",
+   "sha256": "26aecf4142786753e9482efcd1bf87666b448edd9b0f25df0f13454d59dbb9e8",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/store/prune.mjs",
+   "repo": "apps/api/avatar/store/prune.mjs",
+   "kitSha256": "72f43d277e01205414055e8f05b05f2fdeda6465725fcbeab703eb249c4ab9ea",
+   "sha256": "499151d983b712198113fa3882f113ddf5b0adb901d8968f330404a5d6f86f1f",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/store/settings.mjs",
+   "repo": "apps/api/avatar/store/settings.mjs",
+   "kitSha256": "6f01d1dd1c67a58f0d8dcaac57884136950e48c30c43e8433ea9905ecb15fa4b",
+   "sha256": "d0aa9b5344c77c73b39f7d9ff93dc5b6ae7d1b19efa650b448e441238c50075b",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/archive.mjs",
+   "repo": "packages/avatar/archive.mjs",
+   "kitSha256": "cc617aaf9c85a00bf57118246fc35c715708e167ded3ed7dcc879660810725e9",
+   "sha256": "f329fd09f8cbbae529dd70aaf9069ca456e3702c1ad151143f0a4df27192dee9",
+   "change": "line endings"
+  },
+  {
+   "kit": "assets/donor/weighted-body.blend",
+   "repo": "packages/avatar/assets/donor/weighted-body.blend",
+   "kitSha256": "f18be79c8a3ef05eb7d04918025928aa0605a989c813a0872e05b0f55857036c",
+   "sha256": "f18be79c8a3ef05eb7d04918025928aa0605a989c813a0872e05b0f55857036c",
+   "change": "none"
+  },
+  {
+   "kit": "public/elyth_base_walk_v1.vrma",
+   "repo": "packages/avatar/assets/elyth-base-walk.vrma",
+   "kitSha256": "50b27c7363ff844ccb0b71373794326583a601128e90f14de0c3df7bfefe9161",
+   "sha256": "50b27c7363ff844ccb0b71373794326583a601128e90f14de0c3df7bfefe9161",
+   "change": "none"
+  },
+  {
+   "kit": "assets/expression-authoring/deformation-guide.svg",
+   "repo": "packages/avatar/assets/expression-authoring/deformation-guide.svg",
+   "kitSha256": "3c0521ee5d294ae46e510a7ceff97e272bc3d0ccac7bbfde542990aa60716419",
+   "sha256": "f55e6d91dd5d80743fae1bf4f85fd66d59dca147819a04b36a2c5db24facdc72",
+   "change": "line endings"
+  },
+  {
+   "kit": "assets/expression-authoring/feature-poses.json",
+   "repo": "packages/avatar/assets/expression-authoring/feature-poses.json",
+   "kitSha256": "974f816529dc8a2cb67632a6b996d9b63e23812626cf9a3fe88d2367ce2f13ff",
+   "sha256": "42c0fab0ba08e698330106df1ad7b64cd16ad4f94bc68873dc23f8f7f2f61ace",
+   "change": "line endings"
+  },
+  {
+   "kit": "assets/expression-authoring/pose-guide.png",
+   "repo": "packages/avatar/assets/expression-authoring/pose-guide.png",
+   "kitSha256": "e118b416375136cfc1d1df1ed3a14943b16628ef3411292ad2a5e9ca705f9be5",
+   "sha256": "e118b416375136cfc1d1df1ed3a14943b16628ef3411292ad2a5e9ca705f9be5",
+   "change": "none"
+  },
+  {
+   "kit": "assets/expression-authoring/skin-blink-mask.json",
+   "repo": "packages/avatar/assets/expression-authoring/skin-blink-mask.json",
+   "kitSha256": "bd223ed938641505e98b7e3c0fe4178e935b49c61ea404855d3c70bf2c576088",
+   "sha256": "762a6b0477123f38c9619aec2252880437028b4279a0b739a6f6787660b0e1a8",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/expression-authoring.mjs",
+   "repo": "packages/avatar/expression-authoring.mjs",
+   "kitSha256": "5637baeea377a36f9f9ae6f64e4a7bf3a9418ff0059297d8460578b526efa83a",
+   "sha256": "aacda320a59ab22395e1b43c45403f7a4cf11f771f91e6b47a2ae4decf95d571",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/expression-editor-data.mjs",
+   "repo": "packages/avatar/expression-editor-data.mjs",
+   "kitSha256": "bfd96dfc20111297289e6b4dd2b5a249400b6172c66a86f3b0ae6a06da33b563",
+   "sha256": "e1603474a3ddbcde4517c3ab81017e4c980d8cc1545f2886c5c8afc4c6dba789",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/image-background.mjs",
+   "repo": "packages/avatar/image-background.mjs",
+   "kitSha256": "f62665ad19c9bd176c162b57f87b2862d1cffc7bca68352e2e11f0f4ac1a5602",
+   "sha256": "69bab4e9f9e9a319605b106e75ada442aadfbdb8007f75186090cfb88907e9f1",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/image-info.mjs",
+   "repo": "packages/avatar/image-info.mjs",
+   "kitSha256": "68a7738aeeb3d518bf79f064ad2c33f82107213263dcd59114c1aff3b676bfd2",
+   "sha256": "bbbb0806965a6d1a4cb01e746c266951aeab00ec63a5ca6d0894aa73765fe751",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/image-metadata.mjs",
+   "repo": "packages/avatar/image-metadata.mjs",
+   "kitSha256": "5a91f456875bf9490390e42f04dfa989acf90ab66fd1b027b6fc958dea92929d",
+   "sha256": "22d3d5fe1fd877c3a585ee689c52a7a671c7ca708683b1e97de01b29fd596b23",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/image-package.mjs",
+   "repo": "packages/avatar/image-package.mjs",
+   "kitSha256": "b950880b5f96f333c9ecf8c31c12fb34088d2a19ab4ef1be03cfe43095663277",
+   "sha256": "127c4a405375afc97b7aa6dda258ccd56b30de29a68e677bddfb6b92b1cc6d5e",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/images.mjs",
+   "repo": "packages/avatar/images.mjs",
+   "kitSha256": "dffa3f7fcf73c84c5339997962e9cb3dbed1471871500a5fa46eeea4eb96b856",
+   "sha256": "37d17b79b51d10fbf80b12ab9a755f2eefa876a7994c905924dbddea51b40349",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/journey.mjs",
+   "repo": "packages/avatar/journey.mjs",
+   "kitSha256": "511e05265f60b8e754dfcb0fcbadda0ee28a522e202927f94f9e12c344a5e0dd",
+   "sha256": "caff9eb7bd30331f956fbe9be887d2d1a021f5d4b6a27b1bb321af7d0c8258d6",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/locales.mjs",
+   "repo": "packages/avatar/locales.mjs",
+   "kitSha256": "1cb50ba1f03e1e23a7b31c230a9ca2babb676917c5e95949c87aa77e15a7d177",
+   "sha256": "0b9d95371a9ceec8476e27deb6f4c598cc28734dbfb49cb523da1ce4d397dd22",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/material-preview.mjs",
+   "repo": "packages/avatar/material-preview.mjs",
+   "kitSha256": "14540fcea8d3b93de815f803795fbb669fbc857761f281924d023136653d9e2c",
+   "sha256": "6f7684f7d6061c8d9249ef8456678339d6526619842329d0e396b2e020bba8ad",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/models.mjs",
+   "repo": "packages/avatar/models.mjs",
+   "kitSha256": "43cb553bd1b06d852b0349dccd0aca9da33014ad2b91df642e24b4f3120e067a",
+   "sha256": "5053736f7155b06a32de4adc3ede06505866d77882470199b3d8855d64eed7fd",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/mtoon-materials.mjs",
+   "repo": "packages/avatar/mtoon-materials.mjs",
+   "kitSha256": "53cb00d63472b3253cc00ff2d65a863fda1b39b4c0ead41b5fe7f7ffb4e2846f",
+   "sha256": "8a3317bb17e1541178b9ce0d1db67facbd10ff9e9f896c4d254e3eff9cb6a799",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/mtoon-profile.json",
+   "repo": "packages/avatar/mtoon-profile.json",
+   "kitSha256": "168d12c8c811994870fd4f1061933ada4810120c2ed58d0b2fcc52d91d3deec0",
+   "sha256": "82c3517067446aa06e856cc574cf9e547f2f36e0fd4edea9a11263c6d4bed28b",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/mtoon-vrm.mjs",
+   "repo": "packages/avatar/mtoon-vrm.mjs",
+   "kitSha256": "fa57c822a9c3996c8922f0e1a16c3b0135d6d538a78257a6dd6fa386a15312b0",
+   "sha256": "409fcab351dd708874f54ab6397848c47be5d7c7f3948c32a31978403c268f3d",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/preview-avatar.mjs",
+   "repo": "packages/avatar/preview-avatar.mjs",
+   "kitSha256": "18e70d49aeb456e77dea8eb52a821adf5e74ee3722d953c4a0f0fe14b2c2ba72",
+   "sha256": "d8454f1d5e83ac9f20400ca1ab811e5b68e77e74972eb6cd0701b361d5b14708",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/preview-gltf.mjs",
+   "repo": "packages/avatar/preview-gltf.mjs",
+   "kitSha256": "1647509e47222d9294636ef0c83e62001d659438f1a4859cc4fa8c45ec945404",
+   "sha256": "ddc836da77911cb8c4b2c21b60cc04d78624310c63ebbd4652e1720cd3c76799",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/production-files.mjs",
+   "repo": "packages/avatar/production-files.mjs",
+   "kitSha256": "70b41f8a8b4c10b6b2e6a5096762ea98f201cfda6f33048ce817c714bbd2cf00",
+   "sha256": "4a6f552b124813d2a43c49112f50f92257c82383f1d1f5a2156afb326bf5eca6",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/production.mjs",
+   "repo": "packages/avatar/production.mjs",
+   "kitSha256": "19194c9eb018e807b09720e19acbe1ef9c01b52a2dc154364138da32586cd3bc",
+   "sha256": "3bee1f66aa330028deacb20c9fe874142091a19145b5566100402bfc4bde3b40",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/project.mjs",
+   "repo": "packages/avatar/project.mjs",
+   "kitSha256": "95fbbb7e6ee6247b50026a83874d7f0dbf9c70e99b64b52d783e902b14ddd716",
+   "sha256": "8096b59ea9bfb1d4e0c07d9864394a3f05846233005fc36cf91213ca61b1b87c",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/review-vrm.mjs",
+   "repo": "packages/avatar/review-vrm.mjs",
+   "kitSha256": "0c53f8bb90ba993569b4ef5b66677ad09b8b7bd656156d0456178d75cf9e7a70",
+   "sha256": "aec6d58fefe95ba9036f0cac03b8b600b688246b285850a5f4419866363d3195",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/review-walk-data.mjs",
+   "repo": "packages/avatar/review-walk-data.mjs",
+   "kitSha256": "a884bfb13fab5488a571a16764298051b87e6bade3bc5b7dc35627927c453667",
+   "sha256": "e5f9b55a354e74096ce78c4718f711a62fbb0fc38cde60e5cacb928b7e96bbc0",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/review-walk.mjs",
+   "repo": "packages/avatar/review-walk.mjs",
+   "kitSha256": "bcf76c2a6de9838779903173515c4786cf85410235c710d50a747aad6f795011",
+   "sha256": "33648501fb35365ce293c703d801e1bed382c1accf6853ccbb1d58cfbb57718f",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/rig-guide-data.mjs",
+   "repo": "packages/avatar/rig-guide-data.mjs",
+   "kitSha256": "fa04a78aacd02528297a0a6102db63a563a8765943ab28838aff315e0eb7b18f",
+   "sha256": "4410e1d329499f93ae9668eec6bec2b2bb0badf6dbd223d39af1a9b83eddfcd2",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/rig-guide.mjs",
+   "repo": "packages/avatar/rig-guide.mjs",
+   "kitSha256": "faf87f4106d2a5543dd88e769c14493bd0faa19a561456073cc9dda8c19dbe98",
+   "sha256": "dfe01111d17b0e678596c0a92b51e60fc8f395e6786a7caaeae157b623a80249",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/rig-review.mjs",
+   "repo": "packages/avatar/rig-review.mjs",
+   "kitSha256": "23b7a84e966c7ab90bc98ae9e8f82194a99106333e131df391e5818bab41b426",
+   "sha256": "f750aeeaa384d89587c237bd95b6fd4996c3c1d6a05b38fdd71d6e7e3c592258",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/roundtrip.mjs",
+   "repo": "packages/avatar/roundtrip.mjs",
+   "kitSha256": "54bca4d6f9bfadcd7081b43eb65bff275827b2571b370bcdd8e95e42a8b1372b",
+   "sha256": "743cea29fe5b02c86a925aa53ab4acaa8d352de08048885de843e99d5abcf18c",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/schema.mjs",
+   "repo": "packages/avatar/schema.mjs",
+   "kitSha256": "f4fb56ada2bd9fb4d06bc434c155d0a5d8f1c8d8b713a7c54b5dd802a0f9ea19",
+   "sha256": "783d2a4bdce9175cf8ded06451fcbc4e2c6f505808ee38dfe3eb86145c22a299",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/source-blend.mjs",
+   "repo": "packages/avatar/source-blend.mjs",
+   "kitSha256": "e166c0d9ee65733445d9c9db70e7c91ae5ececf544eed422383cfb3e1185c62e",
+   "sha256": "5e57e38ba8a8c4e1ecf8c8a9424463aa57b50962c03018e7d30d875ab129bbea",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/spring-physics.mjs",
+   "repo": "packages/avatar/spring-physics.mjs",
+   "kitSha256": "b36783b4b8896f89066aa8b65d811d82067074db00104488343287c6f78e2590",
+   "sha256": "d154e283bee726d606809eea6cc2d488f0144e7b302d149c3e6dc544c041bf66",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/app/steps/early-data.mjs",
+   "repo": "packages/avatar/steps/early-data.mjs",
+   "kitSha256": "1e2c6369a59467a8392fadaa8fe028d39fdc960dfb872067fdb926f6ea4ec54d",
+   "sha256": "7fbcd48eed5a8d1e3c4da3277dc6063d26259c7ac6d468b19b8d9c1ae391b256",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/app/steps/late-data.mjs",
+   "repo": "packages/avatar/steps/late-data.mjs",
+   "kitSha256": "ad68e8df8cecb8144858e71b28547c236fb7103f443298af4693e9dca7c1e1f8",
+   "sha256": "e0bf16a1075c867a5b65e26f7cbaa2b448161b083524a4185a03f46793124bec",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/three-view-data.mjs",
+   "repo": "packages/avatar/three-view-data.mjs",
+   "kitSha256": "9878d78842cadb89f8bb8af36739a5f78fd97ab3759a8d38fe0efa1a662c4fdd",
+   "sha256": "905037fef51b352eeeca5d18a80d54e145294a5c58e7331362d2c1832f876207",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/three-view-import.mjs",
+   "repo": "packages/avatar/three-view-import.mjs",
+   "kitSha256": "b8ce5964ea5c019f0e0f32f3899e33926b02c409c9224a0aa2c973cb5a6df1a1",
+   "sha256": "83eeea93197b10bdc668f2afea368fd64e54a75ab3e37404e45ce20a84967cef",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/vrm-expression-map.mjs",
+   "repo": "packages/avatar/vrm-expression-map.mjs",
+   "kitSha256": "b78f894ca4694143c5cdc241cadc7e194e146fec4fc55d7cccc361ad4f0e4ff5",
+   "sha256": "bcb488cede2e1783c0c670292356a3705e99a0c585c47b02e9ff5235932a2cb1",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/weight-plan.mjs",
+   "repo": "packages/avatar/weight-plan.mjs",
+   "kitSha256": "ffb3d4f94b5a52b70e96e691ab3ad9569737d1298efa0cc5a87651b773daf66b",
+   "sha256": "be811c9b1617dca78a3fb747276a3017b0e0e03883ce9b828c6eda3caff08726",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/workflow.mjs",
+   "repo": "packages/avatar/workflow.mjs",
+   "kitSha256": "5fc6c70c3e1e19db00d72a06ebf20064f7b29e8820c10c734825faec92c738cd",
+   "sha256": "8c51e2a453f943959e9e7a582f65cc982fb5de96580e16482161910aff915f94",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/agent-session.mjs",
+   "repo": "pipelines/avatar/agent-session.mjs",
+   "kitSha256": "4434604fda2c9a95ec8b230648024a1f3c4d6420e6b5906c05d79b0b1627d005",
+   "sha256": "f4f393193b1c7be3577a5e184d689e802d3a5cbb595674bddf49fd1e732c7392",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/apply-skirt-colliders.py",
+   "repo": "pipelines/avatar/apply-skirt-colliders.py",
+   "kitSha256": "b5d178b3f5bff63fac167be4d8cc50d7f91f0ecef8ee2e8314e861b3c649ab7d",
+   "sha256": "29c4b2b0164ae012ef730d66f254fdcbebdc0db227fb023c96bbd7f057309a8f",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/scripts/body_finish.py",
+   "repo": "pipelines/avatar/avatar-weight-transfer/body_finish.py",
+   "kitSha256": "9010d4740314dbd9c87037be59f6f620cfc4f8604e37c5866c88accccb268fcb",
+   "sha256": "551f3a70ba5d7a3037c6ceecb02fa58b520e93a8e5d70df3cbc2a1ae4a38b2d4",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/scripts/from_guide.py",
+   "repo": "pipelines/avatar/avatar-weight-transfer/from_guide.py",
+   "kitSha256": "d28b37cc089b41188d8287efd54b9c41a941cca3725e282d85a955dfb82edab9",
+   "sha256": "e87cc21abc720f78858e897880e7e8e85b3f4e4a7c311df5fcd9f799fa1fd95b",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/scripts/replace_body.py",
+   "repo": "pipelines/avatar/avatar-weight-transfer/replace_body.py",
+   "kitSha256": "e4a9d3c692f252eac5e9d8769ac1f29b5fa605930d74ab35c6bfff22a97395eb",
+   "sha256": "b989420ef62d73e89de9d502aa65c68e1e22154c686e33c1dc5204494fed13f4",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/avatar-weight-transfer/scripts/transfer.py",
+   "repo": "pipelines/avatar/avatar-weight-transfer/transfer.py",
+   "kitSha256": "7b147cf30fe8e03350cec3da1dcfaa0f685f501f01fcca82b890a17328ab0c23",
+   "sha256": "ab8707560e6a4a7a13a49a51e2b8efab59f8c72a47a09db1b5f53544bc4a2161",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/character-images/scripts/check_assets.py",
+   "repo": "pipelines/avatar/character-images/check_assets.py",
+   "kitSha256": "4559304a64cdb4dcbe4ce7f6510e2e9cf86bf821efb8c564039bd533c0e96b2e",
+   "sha256": "553d30e247c940a913a505ec368a69824d206a29585c2ea5a80d32101936fe0e",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/charakit-project/scripts/import_models.py",
+   "repo": "pipelines/avatar/charakit-project/import_models.py",
+   "kitSha256": "c76043015411850cb58b01683bd9f7b70755994346ff10c41a38b674c7bd8258",
+   "sha256": "b3ae578d1a17416cdc733ce2eb18c59d397ef1e5bb87e9d601326cff2d8a16ae",
+   "change": "line endings"
+  },
+  {
+   "kit": "skills/charakit-project/scripts/production_data.py",
+   "repo": "pipelines/avatar/charakit-project/production_data.py",
+   "kitSha256": "6004d4e03a9d44dec9e54eb8572d3315db89177746f679876af7095673f0e291",
+   "sha256": "6a56ff6c6248b125a58fc75acd81ff06ffd036fd565c46cf0bd042ad0d368c58",
+   "change": "adapted"
+  },
+  {
+   "kit": "skills/charakit-project/scripts/unpack.py",
+   "repo": "pipelines/avatar/charakit-project/unpack.py",
+   "kitSha256": "cb6afee5488fc225f9ceef9b0df95c084fee71843788c09f98ed334711e62491",
+   "sha256": "e8aa09fc02ec820762005d5fbd451574d3277086cf61c4ea7f3e43659da7693a",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/early-place.mjs",
+   "repo": "pipelines/avatar/early-place.mjs",
+   "kitSha256": "9ccd084309c340d860d9c6af5d9317c2619f0ed19129c6a4901d221b2eeadf02",
+   "sha256": "8872aa82e527992c10eca3a4a19c2b06493f0af62861a7312d7700b47db1aed0",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/early-store.mjs",
+   "repo": "pipelines/avatar/early-store.mjs",
+   "kitSha256": "9c6e0b887c2e3a474af282cf4e391f407765dd1af5fb50290c7eae3ed6328aa1",
+   "sha256": "ce377f56bbc29fd36da347ff701ef44cc3d5da748bf104541e187874d811542d",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/early.mjs",
+   "repo": "pipelines/avatar/early.mjs",
+   "kitSha256": "322a39ab2c3e2b01755a1e5c1e353b8f92a688160cb13f9aabcbf1c71c341888",
+   "sha256": "ea76af6ffbead3507c3643e6e2668d59da8ef5ed0634a7b1a6bf2c8e0656781c",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/export-review.py",
+   "repo": "pipelines/avatar/export-review.py",
+   "kitSha256": "fa5896eb74e4f980ed0c49796d582701931c02179ad55f5dcfa864813bf97cec",
+   "sha256": "e9f2904dce09a5f19c64d096a851291c602b098c41cb13be0ab4c4c411914392",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/export-rig.py",
+   "repo": "pipelines/avatar/export-rig.py",
+   "kitSha256": "76f50fa0895079d36c38355680ef6ed6d5f8c5ef74ff76c8833dd49ca1558dd7",
+   "sha256": "078a114ab0d844ee045bf490579327250a547a10bb6818fd7338ab317458e19e",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/expression-gaze.py",
+   "repo": "pipelines/avatar/expression-gaze.py",
+   "kitSha256": "c54d43456fdb79f665ec0112dd6573c26f985aa843f4dca0a4433571371ec9f6",
+   "sha256": "e720493c49a9faee22cdeed0fd123a04b4561e80a835a6ef4c053a3bd165668f",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/expression-lab.mjs",
+   "repo": "pipelines/avatar/expression-lab.mjs",
+   "kitSha256": "ff2f033da6b807ae095bb6c3d4c7cc20ae2679a6fee8927b4815dc97b310f1fe",
+   "sha256": "0f6d46ebb53bf7d0e9eb8dbd7ff06c2db06670355819b02c76c905695016c6b2",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/expression-lab/index.html",
+   "repo": "pipelines/avatar/expression-lab/index.html",
+   "kitSha256": "103aebc69e48110ec98738a7c664a940d1a14c4888ae0c4556e529df86e943aa",
+   "sha256": "3ad382e530e23e475c658b695eb0c18a7915b2b9a610846a013c6e5816b80985",
+   "change": "adapted"
+  },
+  {
+   "kit": "public/expression-lab/lab.css",
+   "repo": "pipelines/avatar/expression-lab/lab.css",
+   "kitSha256": "e345737e2a83516e3a5e7d5fbc568c4ded7cbcf6de55c0fc16c82b226ddeac15",
+   "sha256": "f19479aa7dd858d71e0ac274128701ee4820a62493b065bd4e1c279aa40635bf",
+   "change": "line endings"
+  },
+  {
+   "kit": "public/expression-lab/lab.mjs",
+   "repo": "pipelines/avatar/expression-lab/lab.mjs",
+   "kitSha256": "bd96938e95c058c9036329dd65be03df2d35e20a6275ab5e349e31152fd29bb8",
+   "sha256": "53a3b880f1ff9e73b063934109ed81205fcd562c3d0ea1811ed79dbb7a330c1b",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/expression-mask.py",
+   "repo": "pipelines/avatar/expression-mask.py",
+   "kitSha256": "6f266e1acbb6961ac929e5e702cdb80693f71c3535151e136c942503561f0ed0",
+   "sha256": "29c38334a1e8a339f077b55c7107584725b163e3329f9d9c68bb353ed939707e",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/expression-studio.py",
+   "repo": "pipelines/avatar/expression-studio.py",
+   "kitSha256": "b21c37a4c81de43d4e0578a343e063e82d6c159ce567de6a924d002d27db74b0",
+   "sha256": "8a6697591ef9f46e7e1a790ff4b5d609ebc2af72700d39dbcc266f5632282f55",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/expression-transfer.py",
+   "repo": "pipelines/avatar/expression-transfer.py",
+   "kitSha256": "582b64e94f7ad6f00c90177d8513bec0e0a91ded008a0cb6f250cf0ae016b455",
+   "sha256": "586f300a5ea223ff95f875629c590110971e43586f3c71741b4521fc55fa680e",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/expressions.mjs",
+   "repo": "pipelines/avatar/expressions.mjs",
+   "kitSha256": "ed0b12d234436049f4c5d14318857bc9f39badb271c05a0fa3bf01f2477ccc25",
+   "sha256": "43175496f5119a3d0ee21542130e35ccae125d2adbbd79a81ab2ef44445ab1af",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/image-png.mjs",
+   "repo": "pipelines/avatar/image-png.mjs",
+   "kitSha256": "9635ea4974355c783d6a8fb27d30b70e9aee4d46a4e32b7d8945176592db9ce4",
+   "sha256": "68d54f1458af8fb70168b7fe1ad507bac15414d894e5d73fcc7593439e1034dc",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/image-to-png.py",
+   "repo": "pipelines/avatar/image-to-png.py",
+   "kitSha256": "3b44d0300fe5f9f621f8754bfc52010869c027eb947de53453e78031bddb1062",
+   "sha256": "a2bda8b255d9b3ffa033e040123a2ddd3a713347097fcf31d2cc489d4f5193d9",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/integrate-expressions.py",
+   "repo": "pipelines/avatar/integrate-expressions.py",
+   "kitSha256": "6fbf5da2be722bc1bb55bb42afbd75e1328d1f2ebd93ff80854a14ea34f5c7c3",
+   "sha256": "e89828257bcddb56f95452e15724bf633b134aae7f38125e4a2c049b37ea3517",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/late/blender.mjs",
+   "repo": "pipelines/avatar/late/blender.mjs",
+   "kitSha256": "73ca7baf81924813ec79485331584a49251236814e1e556e3b3e80365a93147e",
+   "sha256": "576c68a236877810ce70ff37e484b41eefdfd709cc75f04ec989f50ead33ac60",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/late/expressions.mjs",
+   "repo": "pipelines/avatar/late/expressions.mjs",
+   "kitSha256": "d787e50e258afb4df939b1486749724d03095afe2301b400a5352b3273173af9",
+   "sha256": "3fc3e6c4a5d767ccd65cd0c9af159ae1e0e8af545e699abaae9e0af285f2af04",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/late/rig.mjs",
+   "repo": "pipelines/avatar/late/rig.mjs",
+   "kitSha256": "562c8c18913a6f776362654bd83b4f6bda836f6c64308775c23c906200e1b99b",
+   "sha256": "9368e31a05c38bf04cf08851df40eccb81d9956ca832a36465c3382c6de98e20",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/late/undo.mjs",
+   "repo": "pipelines/avatar/late/undo.mjs",
+   "kitSha256": "ca367c5ae87b43ab75fb9b075cb6ae009e231712ecb8d87724faad9d0b3de511",
+   "sha256": "85926e86740ecb5f420b9921d403184b66161e108ccf2b08bf49e4955043f413",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/mtoon-export.py",
+   "repo": "pipelines/avatar/mtoon-export.py",
+   "kitSha256": "502eafbfdb83a1fe7c536d0ab26efdaba03f41a27f734f1177266cf889647991",
+   "sha256": "f9c2e930ac0a5a2d0027d9107bb16f4e18fea069156a89486dd232b0d6ea2090",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/normalize-donor.py",
+   "repo": "pipelines/avatar/normalize-donor.py",
+   "kitSha256": "5a3352a38332ea9f241d58b1fec81815eb1378173074bbe8dfb458c98a040dfa",
+   "sha256": "076c053b4bdada1830d5a7e34ae230dffa98339e62ddfbccf7f69df1cf8eaefe",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/plan-skirt-colliders.py",
+   "repo": "pipelines/avatar/plan-skirt-colliders.py",
+   "kitSha256": "c8eb1be2928fe3863326d9bd43ae2509bbcc54b338d77580c7d5c6af741c4527",
+   "sha256": "e4cedb6ac1665252d82431c8d9e52362726676d6d2e2447228325266529c19f4",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/production.py",
+   "repo": "pipelines/avatar/production.py",
+   "kitSha256": "135803efb091c0c113b5287376e6207086529b0ef1946c6035006c9355d72547",
+   "sha256": "b2be6ddfe783a93027114e44f7cef59605f6625da0a281b692b4b0432bc38145",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/project-write.mjs",
+   "repo": "pipelines/avatar/project-write.mjs",
+   "kitSha256": "9554ad1537d8e65e9030b562acaf6c64557fbb1bd4ddc4b6fda204d4e226a4fd",
+   "sha256": "2898873a90eb253ededaacd46e4d408bbdd4d270bb1d307bda713ddc2ebebea7",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/register-images.mjs",
+   "repo": "pipelines/avatar/register-images.mjs",
+   "kitSha256": "c04a8e2d67e4e89119db3ab28d737d87c2dab9fe1a1e6a4dbc212a234acf74ce",
+   "sha256": "5c6fc299548de14336c2bd6697882715ff7615a5f9dcbac54c0aa582e4799270",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/rig.mjs",
+   "repo": "pipelines/avatar/rig.mjs",
+   "kitSha256": "06f920291db7f4d67c12bbd7a012622db978af146f4c8a99b3936279a31b142e",
+   "sha256": "674bf3776c152a9507d884c66fecccdd7564d5f999a79b6839eb9d829dafb971",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/source-blend.mjs",
+   "repo": "pipelines/avatar/source-blend.mjs",
+   "kitSha256": "103454b202b796fe3c02313601b9982cb31f5350ffc3e3551c052e28dcfb1d6b",
+   "sha256": "8ea6d739aca5d3e5eac1576d9f12b73ecd8a87c03e09aed54eec6196481550c3",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/spring-setup.py",
+   "repo": "pipelines/avatar/spring-setup.py",
+   "kitSha256": "7a2781671edbff6031da334e04e4449e9408115994637e7afa0ad90904d08541",
+   "sha256": "aa9691c8406570038ac7c9332e53f24224d6a79068ae40747bb25532178e00da",
+   "change": "line endings"
+  },
+  {
+   "kit": "scripts/transfer-weights.py",
+   "repo": "pipelines/avatar/transfer-weights.py",
+   "kitSha256": "9e1432193a0e0e27835f1112f37583b6afe33bebb819f7fcc292ad0612f8451b",
+   "sha256": "4a8f5f76f126b3c83705e2cf289ba4532374d5ac7b9ca8935bf84772d4026139",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/tripo-project.mjs",
+   "repo": "pipelines/avatar/tripo-project.mjs",
+   "kitSha256": "2e39d97bb0f67496414ceb5903f935651695072b33991be0f1df6d7f50ea2a1d",
+   "sha256": "ba47ac60834398e7c9e84c91415ec49668a668815f08d62b065c61be22d07310",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/tripo-receive.mjs",
+   "repo": "pipelines/avatar/tripo-receive.mjs",
+   "kitSha256": "2ea1443663b1905922d5dc5e6398e866740ba4b2e44cafe3580b7e74fa90de6a",
+   "sha256": "5d8f2ba4a5c24cac5fa4cd8ce68c7df155a91d5a3fd760a428a14ad23e92ac6a",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/tripo-upload.mjs",
+   "repo": "pipelines/avatar/tripo-upload.mjs",
+   "kitSha256": "56fee5dd086c627979a8188b65beb9ceea35efa180b39d40c36476c13e634c2c",
+   "sha256": "ae848281c4649fccddc3f6eb641e3407d296d580cd1045518d3e93d729e0d549",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/verify-gaze.mjs",
+   "repo": "pipelines/avatar/verify-gaze.mjs",
+   "kitSha256": "d2184c6faf309dac80dbfd54203f82ac5fbe5e8c4a0e9a4fed126b51338e09c6",
+   "sha256": "a99484d34224df8a4cb4bb803bdb7a28ef28061ffc616df83386b32a5dcae5b0",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/verify-springs.mjs",
+   "repo": "pipelines/avatar/verify-springs.mjs",
+   "kitSha256": "1558eaa46ce410d2184472dfc6089649b0a905232e966f3291e2a86e30d85d72",
+   "sha256": "b394d6a2e8cb2d1c360cb473ee94de6f8fb346f8034d027bedaca52c3c33c19f",
+   "change": "adapted"
+  },
+  {
+   "kit": "scripts/verify-vrm-expressions.mjs",
+   "repo": "pipelines/avatar/verify-vrm-expressions.mjs",
+   "kitSha256": "2494c9fc432da851a7d117341018f67cef8455b094d838a41c56c83700e6543a",
+   "sha256": "8f61f79b8a4144612ed0cb139eb678e3a450db58d5281425a95ef8730c0d8b50",
+   "change": "adapted"
+  }
+ ],
+ "notCopied": [
+  {
+   "reason": "kit documentation, README, launcher or packaging (not engine)",
+   "files": [
+    ".gitignore",
+    "CLAUDE.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.zh-CN.md",
+    "RELEASE-MANIFEST.json",
+    "docs/expression-authoring.ja.md",
+    "docs/images/en/candidates.jpg",
+    "docs/images/en/expressions.jpg",
+    "docs/images/en/first-launch.jpg",
+    "docs/images/en/free-request.jpg",
+    "docs/images/en/home.jpg",
+    "docs/images/en/image-marks.jpg",
+    "docs/images/en/preview.jpg",
+    "docs/images/en/request.jpg",
+    "docs/images/en/review.jpg",
+    "docs/images/en/rig.jpg",
+    "docs/images/en/settings.jpg",
+    "docs/images/en/source.jpg",
+    "docs/images/en/working.jpg",
+    "docs/images/ja/candidates.jpg",
+    "docs/images/ja/expressions.jpg",
+    "docs/images/ja/first-launch.jpg",
+    "docs/images/ja/free-request.jpg",
+    "docs/images/ja/home.jpg",
+    "docs/images/ja/image-marks.jpg",
+    "docs/images/ja/preview.jpg",
+    "docs/images/ja/request.jpg",
+    "docs/images/ja/review.jpg",
+    "docs/images/ja/rig.jpg",
+    "docs/images/ja/settings.jpg",
+    "docs/images/ja/source.jpg",
+    "docs/images/ja/working.jpg",
+    "docs/images/ko/candidates.jpg",
+    "docs/images/ko/expressions.jpg",
+    "docs/images/ko/first-launch.jpg",
+    "docs/images/ko/free-request.jpg",
+    "docs/images/ko/home.jpg",
+    "docs/images/ko/image-marks.jpg",
+    "docs/images/ko/preview.jpg",
+    "docs/images/ko/request.jpg",
+    "docs/images/ko/review.jpg",
+    "docs/images/ko/rig.jpg",
+    "docs/images/ko/settings.jpg",
+    "docs/images/ko/source.jpg",
+    "docs/images/ko/working.jpg",
+    "docs/images/readme-hero.png",
+    "docs/images/readme/discord-tripo.jpg",
+    "docs/images/readme/en/1-source.jpg",
+    "docs/images/readme/en/2-images.jpg",
+    "docs/images/readme/en/3-mesh-check.jpg",
+    "docs/images/readme/en/4-proportions.jpg",
+    "docs/images/readme/en/5-rigging.jpg",
+    "docs/images/readme/en/6-expressions.jpg",
+    "docs/images/readme/en/7-test.jpg",
+    "docs/images/readme/en/free-request.jpg",
+    "docs/images/readme/en/home.jpg",
+    "docs/images/readme/en/preview.jpg",
+    "docs/images/readme/en/settings.jpg",
+    "docs/images/readme/ja/1-source.jpg",
+    "docs/images/readme/ja/2-images.jpg",
+    "docs/images/readme/ja/3-mesh-check.jpg",
+    "docs/images/readme/ja/4-proportions.jpg",
+    "docs/images/readme/ja/5-rigging.jpg",
+    "docs/images/readme/ja/6-expressions.jpg",
+    "docs/images/readme/ja/7-test.jpg",
+    "docs/images/readme/ja/free-request.jpg",
+    "docs/images/readme/ja/home.jpg",
+    "docs/images/readme/ja/preview.jpg",
+    "docs/images/readme/ja/settings.jpg",
+    "docs/images/readme/model-luna-layout.jpg",
+    "docs/images/readme/showcase-dance.gif",
+    "docs/images/readme/showcase-lobby.gif",
+    "docs/images/zh-CN/candidates.jpg",
+    "docs/images/zh-CN/expressions.jpg",
+    "docs/images/zh-CN/first-launch.jpg",
+    "docs/images/zh-CN/free-request.jpg",
+    "docs/images/zh-CN/home.jpg",
+    "docs/images/zh-CN/image-marks.jpg",
+    "docs/images/zh-CN/preview.jpg",
+    "docs/images/zh-CN/request.jpg",
+    "docs/images/zh-CN/review.jpg",
+    "docs/images/zh-CN/rig.jpg",
+    "docs/images/zh-CN/settings.jpg",
+    "docs/images/zh-CN/source.jpg",
+    "docs/images/zh-CN/working.jpg",
+    "docs/setup-claude.ja.md",
+    "docs/setup-claude.ko.md",
+    "docs/setup-claude.md",
+    "docs/setup-claude.zh-CN.md",
+    "docs/setup-codex.ja.md",
+    "docs/setup-codex.ko.md",
+    "docs/setup-codex.md",
+    "docs/setup-codex.zh-CN.md",
+    "docs/tutorial.ja.md",
+    "docs/tutorial.ko.md",
+    "docs/tutorial.md",
+    "docs/tutorial.zh-CN.md",
+    "package-lock.json",
+    "package.json",
+    "start-mac.command",
+    "start-windows.cmd"
+   ]
+  },
+  {
+   "reason": "kit UI (apps/studio keeps its own; A3 builds the new one)",
+   "files": [
+    "public/app/api.mjs",
+    "public/app/app.css",
+    "public/app/i18n.mjs",
+    "public/app/icons.mjs",
+    "public/app/index.html",
+    "public/app/main.mjs",
+    "public/app/requests.mjs",
+    "public/app/screens.mjs",
+    "public/app/state.mjs",
+    "public/app/steps/early-3d.mjs",
+    "public/app/steps/early.mjs",
+    "public/app/steps/late-i18n.mjs",
+    "public/app/steps/late.mjs",
+    "public/app/three/home-stage.mjs",
+    "public/app/three/late-stage.mjs",
+    "public/app/three/part-gizmo.mjs",
+    "public/app/three/stage.mjs",
+    "public/app/three/views.mjs",
+    "public/app/ui.mjs"
+   ]
+  },
+  {
+   "reason": "kit branding (not covered by the grant: the old workshop reads it from the reference kit folder until A3/A9)",
+   "files": [
+    "public/brand/logo.svg",
+    "public/brand/nano-avatar.jpg",
+    "public/brand/tripo-dark.png",
+    "public/brand/tripo-light.png"
+   ]
+  },
+  {
+   "reason": "kit branding font (third-party OFL font, not engine)",
+   "files": [
+    "public/fonts/Orbitron-Bold.ttf",
+    "public/fonts/Orbitron-OFL.txt"
+   ]
+  },
+  {
+   "reason": "vendored three r170 and three-vrm: the repo uses three r180 and @pixiv/three-vrm from npm",
+   "files": [
+    "public/vendor/BufferGeometryUtils.js",
+    "public/vendor/FBXLoader.js",
+    "public/vendor/GLTFLoader.js",
+    "public/vendor/NURBSCurve.js",
+    "public/vendor/NURBSUtils.js",
+    "public/vendor/OrbitControls.js",
+    "public/vendor/SkeletonUtils.js",
+    "public/vendor/fflate.module.js",
+    "public/vendor/three-vrm-animation.module.js",
+    "public/vendor/three-vrm.module.js",
+    "public/vendor/three.module.js"
+   ]
+  },
+  {
+   "reason": "double-click launcher of the kit UI; the Studio is started with npm run dev",
+   "files": [
+    "scripts/launch.mjs"
+   ]
+  }
+ ]
+}

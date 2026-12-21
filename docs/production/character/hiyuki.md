@@ -32,10 +32,12 @@ The approved [locomotion pack](../../planning/gait-motion.md) adds `gait.json.gz
 
 Code: `projects/studio-demo/content/characters/hiyuki-performance/`. Motion, facial expressions and voice marks are in `acting.json.gz`, with one WAV per line. The body is built in code on top of the Idle loop, the face uses the 26 existing morphs, and the mouth shapes follow the vowels of the recording. Scrubbing stops the voice, pausing freezes the mouth, and muting means nothing plays. Rebuild and check: [pipelines/hiyuki-iai](../../../pipelines/hiyuki-iai/README.md).
 
+After the [gait set](../../planning/gait-motion.md) was approved, **HIYUKI → Hoạt ảnh → Di chuyển** (movement) holds Đi bộ (Walk C with the hip height adjusted), Chạy nhẹ (light jog) and Đi bộ → Chạy nhẹ → Đi bộ. The pack `gait.json.gz` adds to `acting.json.gz`. The original Walk C stays as the comparison reference.
+
 | Group | Clip | Label | Length | Line |
 |---|---|---|---:|---|
 | Biểu cảm (expression) | `idle` | Đứng chờ (standing by) | 12.3 s, loop | |
-| Di chuyển | `walk` | Đi bộ (walk) | 11.2 s, loop | |
+| Di chuyển (movement) | `walk` | Đi bộ (walk; Walk C with the hip height adjusted) | 11.2 s, loop | |
 | Di chuyển | `jog` | Chạy nhẹ (jog) | 2.8 s, loop | |
 | Di chuyển | `walk_jog` | Đi bộ → Chạy nhẹ → Đi bộ | 6.53 s, loop | |
 | Biểu cảm | `cheer` | Cổ vũ (cheer) | 11.6 s | ありがとう。 |

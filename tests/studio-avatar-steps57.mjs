@@ -1,0 +1,288 @@
+// Round A6 (docs/planning/charakuru.md section 4): Xưởng nhân vật steps 5-7 and Đã xong on a build served by vite
+// preview (headless, muted, port 14317) with the in-browser mock API, whose characters from Rig on carry a small VRM
+// made in code (packages/avatar/sample-vrm.mjs). Checks:
+//   finished  the finished character's VRM is on the stage and walks (the walk VRMA's clip time runs, the legs move);
+//             Tệp VRM shows the file's bones, swaying bones and 13 expressions; the export line asks for Tác giả;
+//             an expression from the grid shows on the preview
+//   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
+//             puts it back; Lắc thử moves the swaying hair
+//   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
+//   flow      remake from Rig; the agent's expressions request (begin locks Độ xoay mắt, complete moves on); Độ xoay mắt
+//             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
+//   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
+//             is not a VRMA is refused with the Vietnamese words; Hoàn tất
+//   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
+//             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
+// Writes <buildDir>/studio-avatar-steps57.json and .png.
+//   node tests/studio-avatar-steps57.mjs <buildDir>
+import { demoURL } from './lib/demo-url.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { buildDir, launch } from './lib/studio-page.mjs'
+
+const outDir = buildDir('node tests/studio-avatar-steps57.mjs <buildDir>', true)
+const say = (...a) => console.log('[studio-avatar-steps57]', ...a)
+const report = {}
+const WALK = fs.readFileSync(new URL('../packages/avatar/assets/elyth-base-walk.vrma', import.meta.url)).toString('base64')
+
+const { preview } = await import('vite')
+const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 14317, strictPort: true }, logLevel: 'error' })
+const base = server.resolvedUrls.local[0]
+const browser = await launch()
+const errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    window.__gl = []
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const c = get.call(this, kind, ...rest)
+      if (c && /webgl/.test(kind) && !window.__gl.some((x) => x.c === c)) window.__gl.push({ c, canvas: this })
+      return c
+    }
+  })
+  await page.goto(demoURL(base + '?ws=animation&avatars=mock'))
+  await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+  await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
+  await page.evaluate(() => window.__studio.ready)
+  const v = (fn, arg) => page.evaluate(fn, arg)
+  const run = (id, args) => v(([i, a]) => window.__studio.commands.run(i, a), [id, args])
+  const st = () => v(() => window.__studio.avatar.state())
+  const late = () => v(() => window.__studio.avatar.late.state())
+  const probe = () => v(() => window.__studio.avatar.late.probe())
+  const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  const agent = (what, ...a) => v(([w, a]) => window.__studio.avatar.agent[w](...a), [what, a])
+  const refresh = async () => (await v(() => window.__studio.avatar.refresh()), await frames())
+  /** The VRM of `place` is on the stage, loaded. */
+  const loaded = async (place) => {
+    await page.waitForFunction((p) => {
+      const s = window.__studio.avatar.stage(),
+        pr = window.__studio.avatar.late.probe()
+      return s.place === p && !s.loading && pr && pr.place === p && window.__studio.avatar.late.state().facts
+    }, place, { timeout: 20000 })
+    await frames()
+  }
+  /** The largest value of the probe's `key` over `ms`. */
+  const most = (key, ms = 800) => v(([key, ms]) => new Promise((done) => {
+    let m = -Infinity
+    const end = performance.now() + ms
+    const step = () => {
+      m = Math.max(m, window.__studio.avatar.late.probe()?.[key] ?? -Infinity)
+      if (performance.now() < end) requestAnimationFrame(step)
+      else done(m)
+    }
+    step()
+  }), [key, ms])
+  const shown = (sel) => v((s) => [...document.querySelectorAll(s)].filter((n) => n.checkVisibility()).length, sel)
+  const textOf = (sel) => v((s) => document.querySelector(s)?.textContent ?? null, sel)
+
+  const glBefore = await v(() => window.__gl.length)
+  await v(() => window.__studio.ui.show('panel:inspector'))
+  await v(() => window.__studio.ui.show('ws:charakuru'))
+  await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
+  const c = (await st()).characters.find((x) => x.name === 'Nhân vật mẫu C')
+  assert.equal(c.place, 'finished')
+  await run('avatar.pick', c.id)
+
+  // ---- finished ----
+  await loaded('finished')
+  let s = await late()
+  report.facts = s.facts
+  say('finished:', s.facts.spec, s.facts.bones, 'bones,', s.facts.springs, 'swaying,', s.facts.expressions.length, 'expressions, outer', s.facts.outer + '°')
+  assert(s.facts.bones >= 15 && s.facts.springs >= 1 && s.facts.chains === 1, 'Tệp VRM: ' + JSON.stringify(s.facts))
+  assert.equal(s.facts.expressions.length, 13)
+  assert.equal(s.motion, 'walk')
+  const t0 = (await probe()).clip
+  const legs = await most('leftUpperLeg', 900)
+  const t1 = (await probe()).clip
+  assert(t0 !== null && t1 > t0, `the walk does not run: ${t0} -> ${t1}`)
+  assert(legs > 3, 'the legs do not move in the walk: ' + legs)
+  const facts = await v(() => Object.fromEntries([...document.querySelectorAll('#studio [data-late="file-facts"] [data-fact]')].map((d) => [d.dataset.fact, d.textContent])))
+  assert.equal(facts.expressions, '13', 'Tệp VRM on screen: ' + JSON.stringify(facts))
+  assert.match((await textOf('#studio [data-late="export-ready"]')) ?? '', /Xuất VRM cần Tác giả/)
+  assert(await shown('#studio [data-late="face-list"] [data-face]') >= 9, 'the grid of expressions')
+  assert.equal(await shown('#studio [data-late="face-gaze"]'), 0, 'Đã xong shows the gaze tools')
+  assert(await run('avatar.face', 'happy'))
+  await page.waitForTimeout(150)
+  assert((await probe()).morph > 0.9, 'the preview does not wear the expression')
+  assert.equal(await v(() => document.querySelector('#studio [data-late="face-list"] [data-face="happy"]').getAttribute('aria-pressed')), 'true')
+  report.finished = { clip: [t0, t1], legs, facts }
+
+  // ---- rig ----
+  assert(await run('avatar.step', 'rig'))
+  await loaded('rig')
+  let p = await probe()
+  assert(p.bonesShown > 10 && p.springsShown >= 1, 'the bones do not show: ' + JSON.stringify(p))
+  assert.equal(await shown('#studio [data-late="rig-test"] input[type="range"]'), 5)
+  await page.keyboard.press('Shift+B')
+  await frames()
+  assert.equal((await probe()).bonesShown, 0, 'Shift+B does not hide the bones')
+  assert.equal(await v(() => document.querySelector('#studio [data-cmd="avatar.rigBones"]').getAttribute('aria-checked')), 'false')
+  await run('avatar.rigBones')
+  assert(await run('avatar.rigJoint', { joint: 'arm', value: 60 }))
+  await frames()
+  p = await probe()
+  assert(Math.abs(p.leftUpperArm - 60) < 1.5, 'Nâng hạ tay 60° turns the arm ' + p.leftUpperArm)
+  assert.equal(await v(() => document.querySelector('#studio [data-joint="arm"]').value), '60')
+  await run('avatar.rigReset')
+  await frames()
+  assert((await probe()).leftUpperArm < 0.5, 'Về tư thế đầu')
+  await run('avatar.rigShake')
+  const hair = await most('hair', 900)
+  assert(hair > 0.5, 'Lắc thử does not move the hair: ' + hair)
+  report.rig = { bones: p.bonesShown, springs: p.springsShown, arm: p.leftUpperArm, hair }
+  say('rig: bones', p.bonesShown, 'swaying', p.springsShown, '· arm', p.leftUpperArm + '°', '· hair swings', hair.toFixed(2) + '°')
+
+  // ---- faces (reviewing Biểu cảm of a finished character) ----
+  assert(await run('avatar.step', 'expressions'))
+  await loaded('expressions')
+  assert(await run('avatar.face', 'surprised'))
+  await frames()
+  const full = (await probe()).morph
+  await run('avatar.faceStrength', 0.5)
+  await frames()
+  const half = (await probe()).morph
+  assert(full > 0.9 && Math.abs(half - 0.5) < 0.05, `strength: ${full} at 100%, ${half} at 50%`)
+  await run('avatar.face', '')
+  assert(await run('avatar.gaze', 'left'))
+  await page.waitForTimeout(100)
+  const eye = (await probe()).leftEye
+  assert(eye > 5, 'the eyes do not turn left: ' + eye)
+  assert.equal(await run('avatar.faceBlink'), true)
+  assert.equal((await late()).blink, true)
+  await run('avatar.faceBlink')
+  assert.notEqual(await run('avatar.gazeRange', 2), true, 'Độ xoay mắt is written while reviewing')
+  assert.equal((await late()).gazeScale, 1)
+  report.faces = { full, half, eye }
+  say('faces: surprised', full, 'at 100%,', half, 'at 50% · eye turns', eye + '°')
+
+  // ---- flow: remake from Rig, the agent's expressions, gaze range, review ----
+  assert(await run('avatar.step', 'rig'))
+  await run('avatar.remake', { from: 'rig', copy: false })
+  await refresh()
+  assert.equal((await st()).place, 'rig', 'remake from Rig')
+  await loaded('rig')
+  assert.equal((await late()).facts.expressions.length, 0, 'the rig VRM has expressions')
+  const asked = await v((id) => window.__studio.avatar.api.requestJob(id, 'expressions'), c.id)
+  await refresh()
+  await agent('begin', asked.request.id)
+  await refresh()
+  assert.equal((await st()).locked, true)
+  await agent('complete', asked.request.id)
+  await refresh()
+  assert.equal((await st()).place, 'expressions')
+  await loaded('expressions')
+  await page.waitForFunction(() => window.__studio.avatar.late.state().facts?.expressions.length === 13, null, { timeout: 15000 })
+  await run('avatar.gaze', 'left')
+  await page.waitForTimeout(100)
+  const at1 = (await probe()).leftEye
+  const outer1 = (await probe()).lookOuter
+  assert(await run('avatar.gazeRange', 2))
+  await page.waitForTimeout(150)
+  p = await probe()
+  assert(Math.abs(p.lookOuter - 2 * outer1) < 0.01 && p.leftEye > at1 * 1.5, `Độ xoay mắt 200%: outer ${outer1} -> ${p.lookOuter}, eye ${at1} -> ${p.leftEye}`)
+  const saved = () => v((id) => window.__studio.avatar.api.getCharacter(id).then((d) => d.gazeScale), c.id)
+  await page.waitForTimeout(500)
+  assert.equal(await saved(), 2, 'Độ xoay mắt is not saved')
+  assert.match((await textOf('#studio [data-late="face-gaze"] output')) ?? '', /^\d+°$/)
+  assert(await v(() => window.__studio.history.undo()))
+  await page.waitForTimeout(500)
+  assert.equal((await late()).gazeScale, 1, 'Ctrl+Z does not take the gaze range back')
+  assert.equal(await saved(), 1, 'the undone gaze range is not saved')
+  assert(await v(() => window.__studio.history.redo()))
+  await page.waitForTimeout(500)
+  assert.equal(await saved(), 2, 'the redone gaze range is not saved')
+  report.gaze = { outer: [outer1, p.lookOuter], eye: [at1, p.leftEye] }
+  say('gaze range: outer', outer1, '->', p.lookOuter, '· eye', at1, '->', p.leftEye, '· saved, undone, redone')
+  assert(await run('avatar.review'))
+  await refresh()
+  assert.equal((await st()).place, 'review')
+
+  // ---- motion ----
+  await loaded('review')
+  await page.waitForFunction(() => window.__studio.avatar.late.probe()?.clip > 0.1, null, { timeout: 10000 })
+  await page.keyboard.press('Shift+U')
+  await frames()
+  assert.equal((await late()).playing, false, 'Shift+U does not pause')
+  const a = (await probe()).clip
+  await page.waitForTimeout(300)
+  assert.equal((await probe()).clip, a, 'the paused walk runs')
+  await page.keyboard.press('Shift+U')
+  await page.waitForTimeout(300)
+  assert((await probe()).clip > a, 'the walk does not go on')
+  assert(await run('avatar.motion', 'idle'))
+  const idle = await most('leftUpperArm', 600)
+  assert(idle > 30 && (await probe()).clip === null, 'Đứng chờ: arms down ' + idle)
+  assert(await run('avatar.motion', 'pose'))
+  await frames()
+  assert.equal((await probe()).motion, 'pose')
+  const added = await v(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+    return window.__studio.commands.run('avatar.motionAdd', new File([bytes], 'Đi thử.vrma'))
+  }, WALK)
+  assert(added, 'a VRMA is not added')
+  s = await late()
+  assert(s.motions.length === 1 && s.motion === added && s.motions[0].name === 'Đi thử', 'the motion added: ' + JSON.stringify(s.motions))
+  await page.waitForFunction(() => window.__studio.avatar.late.probe()?.clip > 0.1, null, { timeout: 10000 })
+  assert.equal(await shown(`#studio [data-late="motion-list"] [data-motion="${added}"]`), 1)
+  await v(() => window.__studio.commands.run('avatar.motionAdd', new File([new Uint8Array([1, 2, 3])], 'hỏng.vrma')))
+  await frames()
+  const refusedText = await v(() => [...document.querySelectorAll('.st-toasts .st-flash')].map((t) => t.textContent).join(' | '))
+  assert.match(refusedText, /cần tệp VRMA/, 'a bad VRMA: ' + refusedText)
+  assert.equal((await late()).motions.length, 1)
+  await run('avatar.motion', 'walk')
+  report.motion = { added, idle }
+  say('motion: walk paused and on, idle arms down', idle.toFixed(1) + '°, pose, VRMA added and running, bad file refused')
+
+  // ---- idle DOM ----
+  await page.waitForTimeout(400)
+  const quiet = await v(() => new Promise((done) => {
+    let n = 0
+    const o = new MutationObserver((l) => (n += l.filter((r) => r.type === 'childList').length))
+    o.observe(document.querySelector('#studio [data-ui="inspector"]'), { subtree: true, childList: true })
+    o.observe(document.querySelector('#studio [data-ui="avatar-frame"]'), { subtree: true, childList: true })
+    setTimeout(() => (o.disconnect(), done(n)), 2500)
+  }))
+  report.idleChildList = quiet
+  assert.equal(quiet, 0, 'Chạy thử writes the DOM while the walk plays')
+
+  assert(await run('avatar.finish'))
+  await refresh()
+  assert.equal((await st()).place, 'finished')
+  await loaded('finished')
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-steps57.png') })
+
+  // ---- memory ----
+  const mem = () => v(() => ({ ...window.__studio.perf.memory(), spot: window.__studio.avatar.stage() }))
+  const round = async () => {
+    for (const p of ['rig', 'expressions', 'review', 'finished']) {
+      await run('avatar.step', p)
+      await page.waitForTimeout(80)
+    }
+    await loaded('finished')
+    await page.waitForTimeout(200)
+  }
+  await round()
+  const m0 = await mem()
+  for (let i = 0; i < 3; i++) await round()
+  const m1 = await mem()
+  report.memory = { before: m0, after: m1 }
+  say('memory: geometries', m0.geometries, '->', m1.geometries, '· textures', m0.textures, '->', m1.textures)
+  assert.equal(m1.geometries, m0.geometries, 'geometries grew going through steps 5-7')
+  assert.equal(m1.textures, m0.textures, 'textures grew going through steps 5-7')
+  const gl = await v(() => ({ made: window.__gl.length, canvases: [...document.querySelectorAll('canvas')].filter((c) => window.__gl.some((x) => x.canvas === c)).length }))
+  report.webgl = { before: glBefore, ...gl }
+  assert.equal(gl.made, glBefore, 'steps 5-7 made a WebGL context')
+  assert.equal(gl.canvases, 1)
+  await v(() => window.__studio.ui.show('ws:sfx'))
+  await page.waitForTimeout(200)
+  assert.equal((await v(() => window.__studio.avatar.stage())).visible, false, 'the VRM stays on stage after leaving')
+  assert.deepEqual(errors, [], 'page errors')
+  fs.writeFileSync(path.join(outDir, 'studio-avatar-steps57.json'), JSON.stringify(report, null, 2))
+  say('passed ->', path.join(outDir, 'studio-avatar-steps57.json'))
+} finally {
+  await browser.close()
+  await new Promise((r) => server.httpServer.close(r))
+}

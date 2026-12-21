@@ -1,42 +1,124 @@
 #!/usr/bin/env bash
 # The full test gate: type-check, build into work/<name> (never dist/), run every game test on that
 # build, then the Studio's interface baseline. Headless and muted.
-#   bash tools/test/suite.sh <name> [build|nobuild]
+#   bash tools/test/suite.sh <name> [build|nobuild] [--failed] [--only <text>]...
 # Takes over 10 minutes. Log: work/logs/<name>.log. Exits 1 if any part failed and lists the parts.
 # Run it without a lock: each browser test queues for a test slot on its own (q, tools/test/queued.sh), so other
 # runs go between them, and the tests that measure frame times take every slot (qx). Type-check, build, docs and
 # the file checks need no slot.
+# Each step runs through tools/test/step.mjs: its time goes on its "--- exit" line and in work/logs/<name>.times.tsv
+# (start, kind, run s, wait s, exit, step), and a step over its time limit is stopped with its browsers (exit 124).
+# Limits: STEP_TIMEOUT (default 900 s) and, for the frame-time steps, QX_TIMEOUT (default 1200 s); 0 means none.
+# The failed steps are listed in work/logs/<name>.failed. --failed runs only those again, --only only the steps whose
+# command contains the text (repeatable); both add to the log instead of starting it over. Pass nobuild with them to
+# test the build already in work/<name>.
 set -u
 cd "$(dirname "$0")/../.."
-[ $# -ge 1 ] || { sed -n 2,6p "$0"; exit 2; }
-export DIST="work/$1"
-MODE="${2:-build}"
-LOG="work/logs/$1.log"
-mkdir -p work/logs
-: > "$LOG"
-FAILED=()
-runl() {
-  local label="$1"
+[ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
+NAME="$1"
+shift
+export DIST="work/$NAME"
+MODE=build
+case "${1:-}" in build | nobuild) MODE="$1"; shift ;; esac
+ONLY=()
+RERUN_FAILED=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --failed) RERUN_FAILED=1 ;;
+    --only) [ $# -ge 2 ] || { echo "suite.sh: --only needs a text" >&2; exit 2; }; ONLY+=("$2"); shift ;;
+    *) echo "suite.sh: unknown argument $1" >&2; exit 2 ;;
+  esac
   shift
+done
+set -- "$NAME" # the steps below name their outputs after $1
+LOG="work/logs/$NAME.log"
+TIMES="work/logs/$NAME.times.tsv"
+FAILED_LIST="work/logs/$NAME.failed"
+REC="work/logs/$NAME.step.json"
+mkdir -p work/logs
+PICK=()
+if [ -n "$RERUN_FAILED" ]; then
+  [ -s "$FAILED_LIST" ] || { echo "suite.sh: no failed steps recorded in $FAILED_LIST" >&2; exit 2; }
+  mapfile -t PICK < "$FAILED_LIST"
+fi
+if [ -z "$RERUN_FAILED" ] && [ ${#ONLY[@]} = 0 ]; then
+  : > "$LOG"
+  printf 'start\tkind\trun_s\twait_s\texit\tstep\n' > "$TIMES"
+else
+  echo "=== rerun $(date '+%F %T'): ${RERUN_FAILED:+failed steps }${ONLY[*]:-}" | tee -a "$LOG"
+  [ -f "$TIMES" ] || printf 'start\tkind\trun_s\twait_s\texit\tstep\n' > "$TIMES"
+fi
+FAILED=()
+RAN=()
+# wanted <label>: the step is in this run (every step, the failed ones, or those matching --only).
+wanted() {
+  local p
+  [ -n "${ALWAYS:-}" ] && return 0
+  if [ -n "$RERUN_FAILED" ]; then
+    for p in "${PICK[@]}"; do [ "$p" = "$1" ] && return 0; done
+    return 1
+  fi
+  [ ${#ONLY[@]} = 0 ] && return 0
+  for p in "${ONLY[@]}"; do case "$1" in *"$p"*) return 0 ;; esac; done
+  return 1
+}
+now_ms() { date +%s%3N; }
+# runl <label> <kind> <limit s> <command...>: the command is either the step itself or queued.sh around step.mjs.
+runl() {
+  local label="$1" kind="$2" limit="$3"
+  shift 3
+  wanted "$label" || return 0
+  RAN+=("$label")
   echo "=== $label" | tee -a "$LOG"
+  local t0 started
+  t0=$(now_ms)
+  started=$(date '+%F %T')
+  rm -f "$REC"
   "$@" >> "$LOG" 2>&1
   local rc=$?
-  echo "--- exit $rc" | tee -a "$LOG"
+  local wall=$(($(now_ms) - t0)) ran
+  ran=$(node -e 'try { process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).ms)) } catch { process.stdout.write("") }' "$REC")
+  [ -n "$ran" ] || ran=$wall
+  local wait=$((wall > ran ? wall - ran : 0))
+  [ "$kind" = run ] && wait=0 # no queue: the rest is starting node
+  local secs
+  secs=$(awk -v r="$ran" -v w="$wait" 'BEGIN { printf "%.1f\t%.1f", r / 1000, w / 1000 }')
+  local note="run ${secs%%$'\t'*} s, wait ${secs##*$'\t'} s"
+  [ $rc = 124 ] && note="timed out after $limit s; $note"
+  echo "--- exit $rc ($note)" | tee -a "$LOG"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$started" "$kind" "$secs" "$rc" "$label" >> "$TIMES"
   [ $rc = 0 ] || FAILED+=("$label")
   return $rc
 }
-run() { runl "$*" "$@"; }
-q() { runl "$*" env LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
-qx() { runl "$*" env LOCK_EXCLUSIVE=1 LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh "$@"; }
+STEP="node tools/test/step.mjs --record $REC"
+run() { runl "$*" run "${STEP_TIMEOUT:-900}" $STEP --timeout "${STEP_TIMEOUT:-900}" -- "$@"; }
+q() { runl "$*" slot "${STEP_TIMEOUT:-900}" env LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh $STEP --timeout "${STEP_TIMEOUT:-900}" -- "$@"; }
+qx() { runl "$*" exclusive "${QX_TIMEOUT:-1200}" env LOCK_EXCLUSIVE=1 LOCK_NAME="gate-${DIST#work/}" bash tools/test/queued.sh $STEP --timeout "${QX_TIMEOUT:-1200}" -- "$@"; }
+# The verdict stays the last lines of the log (tools/studio/merge-batch.sh reads the list after "=== FAILED:").
+# A rerun keeps the earlier failures it did not run again in the list, and reports on the whole list.
+ran_now() { local r; for r in ${RAN[@]+"${RAN[@]}"}; do [ "$r" = "$1" ] && return 0; done; return 1; }
 finish() {
+  rm -f "$REC"
+  local f
+  if [ -n "$RERUN_FAILED" ] || [ ${#ONLY[@]} -gt 0 ]; then
+    if [ -f "$FAILED_LIST" ]; then
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        ran_now "$f" || FAILED+=("$f")
+      done < "$FAILED_LIST"
+    fi
+  fi
+  printf '%s\n' ${FAILED[@]+"${FAILED[@]}"} | sed '/^$/d' > "$FAILED_LIST"
+  node tools/test/times.mjs "$NAME" --top 10 | tee -a "$LOG"
   if [ ${#FAILED[@]} = 0 ]; then echo "=== ALL PASSED" | tee -a "$LOG"; exit 0; fi
+  echo "Run only the failed steps again: bash tools/test/suite.sh $NAME nobuild --failed" | tee -a "$LOG"
   echo "=== FAILED: ${#FAILED[@]}" | tee -a "$LOG"
   printf '  %s\n' "${FAILED[@]}" | tee -a "$LOG"
   exit 1
 }
 if [ "$MODE" = build ]; then
-  run npx tsc --noEmit
-  run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
+  ALWAYS=1 run npx tsc --noEmit
+  ALWAYS=1 run npx vite build --outDir "$DIST" --emptyOutDir || finish # nothing to test without a build
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
@@ -44,6 +126,8 @@ run node tools/test/layout.mjs
 run node tools/test/deadcode.mjs
 run node tools/studio/project-catalog.mjs
 run node tests/project-server.mjs
+run node tests/avatar-workflow.mjs # Xưởng nhân vật A0: the kit's workflow as test data, against the plan and the kit's own code
+run node tests/avatar-proportion.mjs # Xưởng nhân vật A5: step 4 Tỉ lệ's saved measurements and positions against the kit's own code
 q node tests/project.mjs "$DIST"
 q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
 q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
@@ -51,6 +135,11 @@ run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/li
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, byte for byte, none in the build
 run node tests/combat-assets.mjs
 run node tests/huyet-hoa.mjs
+run node tests/avatar-engine.mjs # Charakuru A1: the engine in the repo: create, requests, the 9 kinds, remake, save, .charakit
+run node tests/avatar-export.mjs # Round A6: the exported VRM opens in the Studio (three-vrm) and the kit (its validators); .charakit back in with the same sha256
+run node tests/avatar-store.mjs # Xưởng nhân vật A2: per-project store, legacy import by copy, dev/preview/local API, SQLite index
+run node tests/avatar-versions.mjs # Xưởng nhân vật A8: finished VRM versions on the local API and in SQLite, going back to an earlier one
+run node tests/avatar-requests.mjs # Xưởng nhân vật A7: every state of an agent request on the real routes, a simulated agent (agent-session.mjs), time limit, errors
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
@@ -78,7 +167,14 @@ q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material s
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
 q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room; audit rows 11, 18: every VFX room through look
-q node tests/studio-stagekit-vrm.mjs # Studio v3 N3: the VRM workshop's 3D view on the stage (dev server, Charakuru kit; skips without it)
+q node tests/studio-avatar-dev.mjs # Round A9: Xưởng nhân vật on the dev server's real routes: list, pick, source saved, leave, guard, engine unchanged
+q node tests/studio-guard.mjs # Charakuru A1: the Studio endpoints refuse a foreign Origin, Host or form POST
+q node tests/studio-avatar.mjs "$DIST" # Round A3: Xưởng nhân vật on the mock API: shell, steps, one WebGL context, memory, browser, requests, undo, poll
+q node tests/studio-avatar-step4.mjs "$DIST" # Round A5: step 4 Tỉ lệ on the mock: gizmo by mouse, numbers, guides, undo, read-only, a11y, one WebGL context, memory
+q node tests/studio-avatar-steps13.mjs "$DIST" # Round A4: steps 1-3 (Nguồn, Ảnh, Kiểm mesh) on the mock API and its sample data: upload, marks, requests, meshes, GPU, idle, axe
+q node tests/studio-avatar-steps57.mjs "$DIST" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
+q node tests/studio-avatar-project.mjs "$DIST" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1
+q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach

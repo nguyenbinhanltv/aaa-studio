@@ -41,10 +41,11 @@ const base = server.resolvedUrls.local[0]
 const errors = []
 const report = { sizes: {}, moves: {} }
 
-async function open(w, h) {
+// query: e.g. '?avatars=mock', Xưởng nhân vật on its in-browser mock (the project's routes are the default since round A7).
+async function open(w, h, query = '') {
   const page = await browser.newPage({ viewport: { width: w, height: h } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(demoURL(base + 'studio'))
+  await page.goto(demoURL(base + 'studio' + query))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio, null, { timeout: 30000 })
   await page.waitForTimeout(800)

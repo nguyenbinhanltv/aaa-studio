@@ -44,4 +44,4 @@ The sweep does not run commands that enter Phòng tập's direct control (`pract
 - 52 commands never open: they need a parameter that the command palette does not offer a choice for (`item.choose`, `skill.layer`, `rig.mode`, `ref.mode`, `vfx.pick`, `notes.accept`…) or they are only enabled while something is open (`time.mark*`, `anim.markers.*`, `practice.leave`, `task.cancel`…). The full list is in the "not run" lines of the log and `commands.disabled` in the JSON report.
 - Actions inside tabs outside the command palette: drag and drop, sliders, buttons with parameters.
 - Phòng tập in direct-control mode, file pickers, file downloads, the clipboard.
-- Inside Xưởng Charakuru: the sweep only opens the workshop and answers the first-time agent picker; the workshop's steps belong to `tests/studio-charakuru.mjs`.
+- Inside Xưởng nhân vật: the sweep only opens the workspace on the dev server; its steps belong to the `tests/studio-avatar*.mjs` tests (the old workshop and *tests/studio-charakuru.mjs* were removed in round A9).

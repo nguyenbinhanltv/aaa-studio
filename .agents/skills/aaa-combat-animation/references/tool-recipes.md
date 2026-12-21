@@ -82,6 +82,8 @@ Only for tool maintenance. [test-stages.py](../scripts/test-stages.py) creates g
 
 ```powershell
 node "$s/test-sampling.mjs"
+node "$s/test-blend.mjs"
+node "$s/test-stroke.mjs"
 node "$s/check-motion.mjs"
 python -B "$s/test-stages.py" $b (Join-Path $env:TEMP ([guid]::NewGuid()))
 python -B "$s/test_mocap.py" $b (Join-Path $env:TEMP ([guid]::NewGuid()))

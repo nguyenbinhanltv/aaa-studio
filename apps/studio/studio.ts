@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // The character studio at /studio: the game's engine with a viewer's shell.
 // Loaded on demand from src/main.ts (studio-2), so the game itself carries
 // none of it. Plan: work/studio/PLAN.md.
@@ -26,6 +27,7 @@ import { localStand } from "./characters/local";
 import { characterPanel } from "./characters/panel";
 import { readModel } from "./characters/model";
 import { lodPanel, materialPanel } from "./characters/materials";
+import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { vrmStand } from "./vrm-stand";
 import { TA_HOI_YEN } from "../../projects/studio-demo/content/characters/ta-hoi-yen";
 import type { YenFighter } from "../../projects/studio-demo/content/practice/ta-hoi-yen";
@@ -45,8 +47,11 @@ import { SEED, studioReplay } from "./replay";
 import { studioCompare } from "./compare";
 import { studioRefVideo } from "./refvideo";
 import { studioMeasure } from "./measure";
-import { CHARAKURU, charakuruPanel, studioCharakuru } from "./charakuru";
-import "./vrm/vrm.css";
+import { avatarStage } from "./avatar/stage";
+import { avatarWorkshop } from "./avatar/workspace";
+import { httpAvatarApi } from "./avatar/api";
+import { mockAvatarApi } from "./avatar/mock";
+import { activeProject } from "./project/storage";
 import { skillRows, skillViewer } from "./skill-viewer";
 import { mode as control } from "./arenas/mode";
 import type { PracticeCtx } from "./arenas/legacy-game-arena/fight/practice";
@@ -148,7 +153,8 @@ export interface StudioHost {
 
 // Studio v2 A2: `local:<n>` is a model opened from this machine (apps/studio/characters/local.ts), alive until the page reloads.
 // Which items need the fight is the table of projects/studio-demo/content/items.ts (Studio v2 G9b); the book of characters reads it too.
-type ItemId = "hiyuki" | typeof TA_HOI_YEN.id | "tacet" | `w:${string}` | `local:${string}`;
+// Round A8: `avatar:<c_id>` is a character finished in Xưởng nhân vật, from the project's index (apps/studio/characters/project.ts).
+type ItemId = "hiyuki" | typeof TA_HOI_YEN.id | "tacet" | `w:${string}` | `local:${string}` | `avatar:${string}`;
 interface Item {
   id: ItemId;
   group: string;
@@ -188,16 +194,59 @@ export function mount(host: StudioHost) {
   const avatar = avatarStand(host.scene, host.lights.light("stand")!);
   const hoiYen = vrmStand(host.scene, host.lights.light("stand")!, TA_HOI_YEN);
   const vrmStands = [hoiYen];
+  // Round A8: the characters finished in Xưởng nhân vật, each on a VRM stand of its own once it has a version, and an
+  // item of the list beside ALL (read when Nhân vật or Hoạt ảnh opens; the project's routes only, never the mock).
+  const projectItem = (id: string, name: string): Item => ({ id: id as ItemId, group: "Nhân vật", name, sub: "VRM · Xưởng nhân vật", box: [0, 1.7, 1.2] });
+  const made = projectCharacters({
+    project: activeProject(),
+    // The workshop is on the project's routes (the default since round A7), not on the in-browser mock with its simulated
+    // agent (`?avatars=mock`).
+    live: () => avatarData.agent === null,
+    stand(c) {
+      const s = vrmStand(host.scene, host.lights.light("stand")!, c);
+      vrmStands.push(s);
+      floors.add(s.holder);
+      return s;
+    },
+    added({ id, name }) {
+      const at = ITEMS.findIndex((i) => i.id === id);
+      if (at >= 0) {
+        ITEMS[at].name = name;
+        tree.remove(id);
+      } else ITEMS.push(projectItem(id, name));
+      tree.add(ITEMS.find((i) => i.id === id)!);
+      if (wantedItem === id) {
+        wantedItem = null;
+        choose(ITEMS.find((i) => i.id === id)!);
+      }
+    },
+    removed(id) {
+      if (item.id === id) choose(ITEMS[0]);
+      ITEMS.splice(ITEMS.findIndex((i) => i.id === id), 1);
+      tree.remove(id);
+    },
+    swapped(id) {
+      if (item.id === id) choose(item);
+    },
+    toast,
+  });
+  /** A project item the address asked for before the list came. */
+  let wantedItem: string | null = null;
   const avatarOn = (it = item) => it.id === AVATAR.id;
   // Studio v2 A2: models opened from this machine, on a spot of their own.
   const local = localStand(host.scene, host.lights.light("stand")!);
   const localOn = (it = item) => it.id.startsWith("local:");
-  const own = (it = item) => avatarOn(it) ? avatar : it.id === TA_HOI_YEN.id ? hoiYen : null;
+  // Round A3: Xưởng nhân vật's spot on the shared stage (apps/studio/avatar/stage.ts); while its workspace shows, it is
+  // the subject the camera frames and the item is put away (the effect after the shell).
+  const workshopSpot = avatarStage(host.scene);
+  let inWorkshop = false;
+  const own = (it = item) => avatarOn(it) ? avatar : it.id === TA_HOI_YEN.id ? hoiYen : (made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
   const fxOf = (it = item): Fx[] => (FX as Record<string, Fx[]>)[it.id] ?? [];
   const subject: Subject = {
     get at() {
+      if (inWorkshop) return workshopSpot.at;
       if (weaponOf()) return stand.at;
       if (own()) return own()!.at;
       if (localOn()) return local.at;
@@ -205,6 +254,7 @@ export function mount(host: StudioHost) {
       return isBoss() ? host.target : dummyOn ? between.copy(host.pos).lerp(host.target, 0.5) : host.pos;
     },
     head() {
+      if (inWorkshop) return workshopSpot.head();
       if (weaponOf()) return stand.at.y + stand.size.hilt;
       if (own()) return own()!.head() + 0.06;
       if (localOn()) return local.head();
@@ -213,6 +263,7 @@ export function mount(host: StudioHost) {
       return host.head().getWorldPosition(headAt).y;
     },
     box() {
+      if (inWorkshop) return { low: workshopSpot.at.y, high: workshopSpot.at.y + workshopSpot.top(), wide: workshopSpot.size.wide };
       if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
       const o = own();
       if (o) return { low: o.at.y, high: o.at.y + o.top(), wide: o.size.wide };
@@ -227,6 +278,7 @@ export function mount(host: StudioHost) {
     // Studio v3 N1: "Xoay" on a weapon turns its turntable, not the camera.
     turn: (dt) => !!weaponOf() && stage.book.kit.turntable.turn(dt),
     facing: () => {
+      if (inWorkshop) return 0;
       if (own()) return own()!.elevation() ? -0.35 : 0;
       if (apart()) return 0;
       if (isBoss()) return host.enemy.rotation.y;
@@ -266,7 +318,11 @@ export function mount(host: StudioHost) {
     const avatarRate = host.rate();
     const wall = !replay.fixed && avatarRate > 0 ? raw / avatarRate : raw;
     avatar.tick(wall, avatarRate);
-    hoiYen.tick(wall, avatarRate);
+    // Tạ Hồi Yến's sword clips run on wall time like HIYUKI; the characters finished in Xưởng nhân vật take the
+    // fight's step.
+    for (const stand of vrmStands) stand.tick(stand === hoiYen ? wall : raw, avatarRate);
+    // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
+    workshopSpot.tick();
     insp?.tick();
     tl?.frame();
     lanes?.frame();
@@ -343,37 +399,58 @@ export function mount(host: StudioHost) {
     choose(ITEMS.find((i) => i.id === id)!);
   }, (id) => kindOf(id, BOSSES.includes(id as ItemId)));
   effect(() => tree.only(workspace(sh.ws()).items));
-  // Studio v3 W3: the Xưởng Charakuru workspace owns the workshop (apps/studio/charakuru.ts). Choosing it (the rail,
-  // Alt+2, ws.show, ?ws=vrm) opens the workshop over the viewport, the inspector and the dock, and the top bar names
-  // it; leaving the workspace closes it (setWorkspace), and so does choosing an item (choose), Esc and "Về sân khấu",
-  // which go back to the stage in Nhân vật. On a build the same place says the workshop runs only on the dev machine.
-  const tool = studioCharakuru({
-    rate: host.rate,
-    canvas: host.canvas,
-    left: () => sh.box().left,
-    leave(to?: string) {
-      choose(ITEMS.find((i) => i.id === to) ?? item);
-      // Back on the stage: the item is looked at where items are.
-      if (sh.ws.peek() === "charakuru") setWorkspace("character");
+  // Round A3: the Xưởng nhân vật workspace (id `charakuru`, apps/studio/avatar/). Its regions are the shell's (the
+  // browser part `charakuru`, the inspector's Bước and Thông tin VRM, the dock's Tiến trình) and its 3D is a spot of the
+  // shared stage drawn by this renderer: entering the workspace puts the item away, rests the stage and frames the
+  // spot; leaving it brings the item back (choose). Its data is the project's routes (round A2; the default since A7);
+  // `?avatars=mock` uses the in-browser mock the tests drive.
+  const avatarData = new URLSearchParams(location.search).get("avatars") === "mock" ? mockAvatarApi() : { api: httpAvatarApi(activeProject()), agent: null };
+  const workshopShown = computed(() => sh.ws() === "charakuru");
+  // Its part of the browser; put in the browser's column below, in the parts' order.
+  const avatarSection = h("section", { class: "sh-panel av-browser", data: { pane: "Xưởng nhân vật" } });
+  const workshop = avatarWorkshop({
+    api: avatarData.api,
+    browser: avatarSection,
+    panes: { step: sh.tabs.inspector.pane("Bước"), info: sh.tabs.inspector.pane("Thông tin VRM"), progress: sh.tabs.dock.pane("Tiến trình") },
+    viewport: sh.viewport,
+    shown: workshopShown,
+    stage: workshopSpot,
+    toast,
+    title(name, sub) {
+      titleName.textContent = name;
+      titleSub.textContent = sub;
     },
+    // Round A7: the picture of the view a free request carries (the next drawn frame, apps/studio/qa.ts).
+    picture: () => qa.frame(),
   });
-  function openWorkshop() {
-    if (CHARAKURU) setWorkspace("charakuru");
-  }
-  let named = false;
+  /** __studio.avatar: the workspace, plus the mock's agent for the tests. */
+  const avatarApi = Object.assign(workshop, {
+    agent: avatarData.agent,
+    show: () => setWorkspace("charakuru"),
+    hide: () => sh.ws.peek() === "charakuru" && setWorkspace("character"),
+  });
+  let workshopRate = 1;
   effect(() => {
-    const on = sh.ws() === "charakuru";
+    const on = workshopShown();
+    if (on === inWorkshop) return;
+    inWorkshop = on;
     if (on) {
-      tool.show();
-      titleName.textContent = CHARAKURU?.name ?? "Charakuru";
-      titleSub.textContent = CHARAKURU?.sub ?? "Chỉ chạy trên máy dev";
-    } else if (named) {
-      // Any way out of the workspace (the Phòng tập's toWs too): the workshop closes and the item has the bar again.
-      tool.hide();
-      titleName.textContent = item.name;
-      titleSub.textContent = item.sub;
+      drop();
+      stand.show(null);
+      avatar.show(false);
+      for (const s of vrmStands) s.show(false);
+      local.show(null);
+      clean();
+      workshopRate = host.rate();
+      host.rate(0);
+      cam.cut();
+    } else {
+      // Any way out of the workspace (the Phòng tập's toWs too): the item comes back.
+      host.rate(workshopRate);
+      queueMicrotask(() => choose(item));
+      // The workshop's spot is far from the fighters': cut back, do not fly (as clean() does for a weapon's).
+      cam.cut();
     }
-    named = on;
   });
 
   const hints = h("div", { class: "st-hints" });
@@ -426,8 +503,8 @@ export function mount(host: StudioHost) {
   // Studio v3 W6: the rooms (the Twin Casts among them) and their panel are the Thư viện VFX's only.
   const libSlot = h("div", { class: "vx-libslot" });
   sh.section(roomBrowser(libSlot), "rooms");
-  // Xưởng Charakuru (W3): what the workshop is and its commands; on a build, where it runs.
-  sh.section(charakuruPanel(), "charakuru");
+  // Xưởng nhân vật (round A3): the project's characters.
+  sh.section(avatarSection, "charakuru");
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
   const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
   let sfxLoad: Promise<void> | undefined;
@@ -540,6 +617,7 @@ export function mount(host: StudioHost) {
     stand: local,
     model: modelNow,
     rig: () => rig.info(),
+    project: made,
     opened(m) {
       const it: Item = { id: m.entry.id as ItemId, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
       ITEMS.push(it);
@@ -617,7 +695,6 @@ export function mount(host: StudioHost) {
   else sh.tools.append(audioButton);
   sh.popover({ id: "audio", label: "Âm thanh", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
   sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
-  shell.append(tool.root);
   // The construct's strike playing, for the timeline.
   let strike = "";
   const nowOf = (): { name: string; t?: number; dur?: number } => {
@@ -708,7 +785,7 @@ export function mount(host: StudioHost) {
   sh.layout();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
@@ -753,9 +830,6 @@ export function mount(host: StudioHost) {
         if (notes.writing) notes.close();
         else if (guide.shown) guide.close();
         else if (tree.clear()) return;
-        else if (tool.shown) {
-          if (!tool.escape()) choose(item);
-        }
         // Studio v2 L4: Esc closes floating layers only ("Cảnh", "Âm thanh", the browser where it floats); panels stay.
         else if (sh.closeFloating()) return;
         // Nothing floating: the focus goes back to the stage.
@@ -826,10 +900,9 @@ export function mount(host: StudioHost) {
     },
   };
   function runFx(f: Fx): Promise<unknown> {
-    // Studio v3 F1: the stage rests behind Xưởng Charakuru (its workshop or its build notice), so a move asked for there
-    // (R, the palette) never ended and its measure ran into the 15 s cap: back to the stage in Nhân vật first, as
-    // choosing an item does.
-    if (tool.shown) setWorkspace("character");
+    // Studio v3 F1: the stage rests in Xưởng nhân vật, so a move asked for there (R, the palette) never ended and its
+    // measure ran into the 15 s cap: back to the stage in Nhân vật first, as choosing an item does.
+    if (inWorkshop) setWorkspace("character");
     // Studio v3 B2: on a page without the fight, it loads first (behind the cover) and the move plays then.
     if (!apart() && !host.items.fight) return fightFirst().then(() => (host.items.fight ? runFx(f) : undefined));
     if (vfx?.api.room()) void vfx.api.close();
@@ -1020,8 +1093,11 @@ export function mount(host: StudioHost) {
 
   // ---- State ----------------------------------------------------------------
   function sync() {
-    titleName.textContent = item.name;
-    titleSub.textContent = item.sub;
+    // In Xưởng nhân vật the bar names the character being made (apps/studio/avatar/workspace.ts).
+    if (!inWorkshop) {
+      titleName.textContent = item.name;
+      titleSub.textContent = item.sub;
+    }
     document.title = `Vesper Studio · ${item.name}`; // Studio v3 B1: index.html's title until an item is open
     tree.select(item.id);
     for (const [s, b] of shotButtons) pressed(b, s === cam.shot);
@@ -1051,6 +1127,13 @@ export function mount(host: StudioHost) {
     }
     const bare = stage.mode === "studio",
       w = apart();
+    // Round A3: Xưởng nhân vật stands on its own spot, high above the fighters as a weapon does in Sáng.
+    if (inWorkshop) {
+      workshopSpot.lift(bare ? 300 : 0);
+      stage.spot(workshopSpot.at, -0.004, null, workshopSpot.size.wide);
+      workshopSpot.ground(stage.arena !== "ink-wash-stage");
+      return;
+    }
     host.solo((bare && !isBoss() && !dummyOn) || (bare && w));
     // High above the turntable, so nobody stands behind a weapon.
     const y = bare ? 300 : 0;
@@ -1257,7 +1340,7 @@ export function mount(host: StudioHost) {
     if (vfx?.api.room()) void vfx.api.close();
     // Studio v2 G9c: an item the page has not loaded yet loads in the page first; the page never reloads.
     if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
-    // Studio v3 W3: an item asked for in the Xưởng Charakuru is looked at in Nhân vật; the workshop closes on the way.
+    // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
     // A move still being played out belongs to the item before.
     drop();
@@ -1291,6 +1374,7 @@ export function mount(host: StudioHost) {
           void o.load().then((ok) => {
             if (own() !== o || control.captured) return;
             if (!ok && o === hoiYen) return toast(`Không tải được Tạ Hồi Yến. Trong Dự án, nhập đúng ${TA_HOI_YEN.file}, lưu rồi mở lại.`);
+            if (!ok && made.has(it.id)) return toast(`Không tải được VRM của ${it.name}: ${o.error}`, { error: true });
             if (!ok) return toast(`Chưa có file ${AVATAR.url}: dựng lại theo docs/production/assets.md`);
             if (o === avatar) vfx?.clipsReady();
             tl?.reset();
@@ -1429,8 +1513,6 @@ export function mount(host: StudioHost) {
   function setWorkspace(id: WorkspaceId) {
     // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
     if (id !== "library" && vfx?.api.room()) void vfx.api.close();
-    // The VRM workshop belongs to its workspace (Studio v3 W1).
-    if (id !== "charakuru" && tool.shown) tool.hide();
     // Another workspace while the fight has the controls: give them back, then go there.
     if (control.captured && id !== "arena") {
       wsBack = id;
@@ -1555,7 +1637,6 @@ export function mount(host: StudioHost) {
         setWorkspace(w);
       },
     },
-    { id: "charakuru.open", title: "Mở xưởng VRM", group: "Điều hướng", enabled: () => !!CHARAKURU, why: () => "xưởng chỉ chạy trên máy dev (npm run dev)", run: () => openWorkshop() },
     ...WORKSPACES.map((w, i): Command => ({ id: "ws." + w.id, title: "Workspace " + w.label, group: "Điều hướng", keys: [`Alt+${i + 1}`], scope: ["global", "text"], run: () => setWorkspace(w.id) })),
     { id: "panel.toggle", title: "Hiện hoặc ẩn bảng Danh mục, Thuộc tính hoặc Công cụ đo", group: "Điều hướng", run: (id) => (id === "browser" || id === "inspector" || id === "dock") && (sh.seen(id).peek() ? sh.open(id, false) : openPanel(id)) },
     { id: "panels.toggle", title: "Ẩn hoặc hiện mọi bảng", group: "Điều hướng", keys: ["Ctrl+\\"], scope: ["global", "text"], run: () => sh.bare() },
@@ -1955,6 +2036,13 @@ export function mount(host: StudioHost) {
     first = asked.item ?? null;
   const openIai = import.meta.env.DEV && first === AVATAR.id && new URLSearchParams(location.search).has("iai");
   if (openIai) toWs("animation");
+  // Round A8: the project's characters are read each time Nhân vật or Hoạt ảnh opens (a character finished a moment ago
+  // in Xưởng nhân vật is there); one asked for by the address is put on stage when the list comes.
+  if (first?.startsWith(PROJECT_ITEM) && !ITEMS.some((i) => i.id === first)) wantedItem = first;
+  effect(() => {
+    const ws = sh.ws();
+    if (ws === "character" || ws === "animation") void made.refresh();
+  });
   const opening = ITEMS.find((i) => i.id === first) ?? ITEMS[0];
   // Studio v2 A1: the other arenas (the old one with the construct it shows), their backgrounds and every weapon of the
   // stand compiled now, hidden, so no switch links a program; again once HIYUKI, when the page opens on her, has loaded
@@ -2035,7 +2123,8 @@ export function mount(host: StudioHost) {
       perf: { live: perf.live, costs: () => perf.costs, all: measureAll, busy: () => perf.busy },
       rig,
       // Studio v2 A2: the book of characters (apps/studio/characters/).
-      characters: chars,
+      // Round A8: .project, the characters finished in Xưởng nhân vật (refresh, pick, list, probe).
+      characters: Object.assign(chars, { project: made }),
       motion,
       // Studio v2 A3: clips at their own rate, bone and foot-lock markers, quick attach (apps/studio/inspect.ts).
       inspect: insp.api,
@@ -2046,7 +2135,8 @@ export function mount(host: StudioHost) {
       compare,
       ref,
       measure,
-      charakuru: tool,
+      // Round A3: Xưởng nhân vật (apps/studio/avatar/workspace.ts).
+      avatar: avatarApi,
       practice: practiceApi,
       lens: host.lens,
       tip: host.tip,

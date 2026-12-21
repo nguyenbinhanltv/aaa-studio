@@ -110,7 +110,7 @@ export class Store {
       this.db.exec(
         'CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,checksum TEXT NOT NULL,applied INTEGER NOT NULL)',
       )
-      const files = ['001-catalog.sql', '002-release.sql', '003-jobs.sql', '004-requests.sql']
+      const files = ['001-catalog.sql', '002-release.sql', '003-jobs.sql', '004-requests.sql', '005-avatars.sql', '006-avatar-current.sql']
       const versions = this.all('select version from schema_migrations order by version')
       ensure(versions.length <= files.length, 'NEWER_SCHEMA')
       ensure(

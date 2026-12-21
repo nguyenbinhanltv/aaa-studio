@@ -1,14 +1,15 @@
 // Studio v3, round W1: the `workspaces` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> workspaces).
 // The seven workspaces of the rail and their contracts (apps/studio/workspaces.ts), at 1366x768:
-//   rail      seven tabs in the user's order (Nhân vật, Xưởng Charakuru, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện
+//   rail      seven tabs in the user's order (Nhân vật, Xưởng nhân vật, Hoạt ảnh, Kỹ năng VFX, Thư viện SFX, Thư viện
 //             VFX, Phòng tap), each with its icon and a label that is not cut; Alt+1..7 open them in that order
 //   contract  in each workspace (__studio.ui.workspace()): the browser shows exactly the parts its contract names, the
 //             inspector and dock tabs that show are its contract's, and the tree lists every row of its kinds and no
 //             other (weapons only in Nhân vật, cutscenes only in Hoạt ảnh, no tree in Thư viện SFX or VFX); Hoạt ảnh
 //             and Nhân vật do not list the same rows
-//   charakuru Xưởng Charakuru (Studio v3 W3) shows the workshop's panel in the browser and names the workshop in the
-//             top bar; on a build a notice over the whole viewport cell says it runs on the dev machine (npm run dev),
-//             no other workspace shows it, and its command is locked (tests/studio-charakuru.mjs covers the dev server).
+//   charakuru Xưởng nhân vật (round A3, docs/planning/charakuru.md) lists the project's characters in the browser,
+//             shows its strip of steps and its frame in the viewport cell and names the chosen character in the top
+//             bar; nothing of the old VRM workshop (.st-vrm*, .st-ck-*) is on the page, and its command vrm.legacy is
+//             gone (round A9; tests/studio-avatar.mjs covers the workspace).
 //             Thư viện SFX lists its sounds (Studio v3 W5; tests/studio-sfx.mjs checks the list)
 //   picker    (Studio v3 W4) Hoạt ảnh has a one-row picker over its clip list and no tree: it lists exactly the
 //             items of its kinds, grouped as the tree is; choosing each character and boss in it puts that item on stage
@@ -26,7 +27,7 @@
 //   keys      F6 reaches the browser in Thư viện SFX (its list has buttons); Ctrl+K lists the seven workspaces
 //   links     restore({ws}) takes ids, labels with or without marks and old names (library, practice, vrm), and skips
 //             a name it does not know; a page opened on ?ws=library is in Thư viện VFX, one on ?ws=vrm in Xưởng
-//             Charakuru, and link() from Thư viện SFX opens Thư viện SFX
+//             nhân vật, and link() from Thư viện SFX opens Thư viện SFX
 // Writes <buildDir>/studio-ui-workspaces.json and one picture per workspace next to it.
 import { demoURL } from './demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -35,7 +36,7 @@ import path from 'node:path'
 
 const ORDER = [
   ['character', 'Nhân vật'],
-  ['charakuru', 'Xưởng Charakuru'],
+  ['charakuru', 'Xưởng nhân vật'],
   ['animation', 'Hoạt ảnh'],
   ['vfx', 'Kỹ năng VFX'],
   ['sfx', 'Thư viện SFX'],
@@ -45,7 +46,8 @@ const ORDER = [
 
 export async function workspaces({ open, browser, base, outDir, errors }) {
   const report = { workspaces: {} }
-  const page = await open(1366, 768)
+  // Xưởng nhân vật is checked on its mock's sample characters (?avatars=mock).
+  const page = await open(1366, 768, '?avatars=mock')
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
   const say = (...a) => console.log('  workspaces', ...a)
@@ -91,13 +93,14 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       crumb: document.querySelector('#studio .sh-crumb')?.textContent,
       coming: coming.map((c) => ({ text: c.textContent.replace(/\s+/g, ' ').trim(), buttons: [...c.querySelectorAll('button')].map((b) => b.dataset.cmd), code: c.querySelector('code')?.textContent ?? null })),
       ck: (() => {
-        const panel = [...browser.querySelectorAll('.st-ck-panel')].find(shown), note = [...document.querySelectorAll('#studio .st-ck-dev')].find(shown)
-        const vp = document.querySelector('#studio [data-ui="viewport"]').getBoundingClientRect(), r = note?.getBoundingClientRect()
+        const old = !!document.querySelector('#studio .st-vrm-slot, #studio .st-vrm, #studio .st-ck-panel, #studio .st-ck-dev')
+        const vp = document.querySelector('#studio [data-ui="viewport"]')
         return {
-          panel: panel ? panel.textContent.replace(/\s+/g, ' ').trim() : null,
-          notice: note ? note.textContent.replace(/\s+/g, ' ').trim() : null,
-          code: note?.querySelector('code')?.textContent ?? null,
-          covers: r ? ['left', 'top', 'width', 'height'].every((k) => Math.abs(r[k] - vp[k]) <= 1) : null,
+          old,
+          rows: [...browser.querySelectorAll('.av-row')].filter(shown).map((r) => r.querySelector('.av-name')?.textContent),
+          chosen: browser.querySelector('.av-row[aria-pressed="true"] .av-name')?.textContent ?? null,
+          strip: shown(vp.querySelector('[data-ui="avatar-steps"]')),
+          frame: shown(vp.querySelector('[data-ui="avatar-frame"]')),
           name: document.querySelector('#studio .st-title strong')?.textContent,
         }
       })(),
@@ -119,7 +122,8 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.deepEqual(p.inspector, [...c.inspector], id + ': the inspector tabs are not the contract\'s')
     assert.deepEqual(p.dock, [...c.dock], id + ': the dock tabs are not the contract\'s')
     assert(['light', 'dark'].includes(c.stage), id + ': no stage mode')
-    if (id !== 'charakuru') assert.equal(p.ck.notice, null, id + ': the Charakuru notice shows outside its workspace')
+    assert(!p.ck.old, id + ': the old workshop\'s panel or notice shows')
+    if (id !== 'charakuru') assert(!p.ck.strip && !p.ck.frame && !p.ck.rows.length, id + ': Xưởng nhân vật shows outside its workspace')
     if (c.browser.includes('tree')) {
       const want = p.all.filter(([, k]) => c.items.includes(k)).map((r) => r[0])
       assert.deepEqual(p.rows.map((r) => r[0]), want, id + ': the tree does not list exactly the rows of ' + c.items.join(', '))
@@ -251,16 +255,16 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     assert.equal(await ev(() => [...document.querySelectorAll('#studio .st-picker optgroup')].some((g) => g.label === 'Đang mở')), false, '"Đang mở" stays after the pick')
   }
 
-  // ---- Xưởng Charakuru (Studio v3 W3) ----
+  // ---- Xưởng nhân vật (round A3) ----
   {
     const ck = W.charakuru.ck
-    assert(ck.panel && /Xưởng Charakuru/.test(ck.panel) && ck.name === 'Charakuru', 'charakuru: no workshop panel, or the top bar does not name it: ' + JSON.stringify(ck))
-    assert.equal(W.charakuru.coming.length, 0, 'Xưởng Charakuru still shows a placeholder')
-    const locked = await ev(() => window.__studio.commands.list().find((c) => c.id === 'charakuru.open')?.enabled === false)
-    report.charakuruLocked = locked
-    // A build (this test's page): the notice over the viewport, the command locked.
-    assert(ck.notice && /chỉ chạy trên máy dev/.test(ck.notice) && ck.code === 'npm run dev' && ck.covers, 'Charakuru on a build does not say over the viewport how to open it: ' + JSON.stringify(ck))
-    assert(locked, 'charakuru.open is not locked on a build')
+    assert(ck.rows.length > 0 && ck.chosen && ck.strip && ck.frame && ck.name === ck.chosen, 'charakuru: no characters, strip or frame, or the top bar does not name the chosen one: ' + JSON.stringify(ck))
+    assert.equal(W.charakuru.coming.length, 0, 'Xưởng nhân vật still shows a placeholder')
+    // Round A9: the old workshop's command is gone.
+    const legacy = await ev(() => window.__studio.commands.list().some((c) => c.id === 'vrm.legacy'))
+    report.legacyGone = !legacy
+    assert(!legacy, 'vrm.legacy is still registered')
+    assert(!(await ev(() => window.__studio.commands.list().some((c) => c.id === 'charakuru.open'))), 'charakuru.open is still registered')
   }
   // Studio v3 W5: the Thư viện SFX's list replaced its placeholder.
   assert.equal(W.sfx.coming.length, 0, 'Thư viện SFX still shows a placeholder')

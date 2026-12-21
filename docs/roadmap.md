@@ -20,7 +20,11 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 | The VFX test room uses the main scene's color grading | The test room's frame corners match the main stage within the image-compare threshold |
 | The sweeper reaches the missing parts | It sweeps commands with parameters, actions inside tabs and direct controls; 0 errors |
 
-### 2. Projects and data
+### 2. Xưởng nhân vật
+
+Turn Charakuru into a real Studio workspace: the kit's workflow kept exactly, the interface built on the Studio's system, data kept per project, and a finished character becoming an item of the project. Ten rounds A0–A9 in the [plan](planning/charakuru.md), approved on 2026-12-21.
+
+### 3. Projects and data
 
 | Milestone | Output |
 |---|---|
@@ -30,7 +34,7 @@ Studio v3 is complete (startup and the error screen, the game removed from the p
 | P10 | Deliver licensed production packages to Tu Tiên, offline tests, revocation and rollback |
 | P11 | Move data in groups with reconciliation, drop redundant sources once nothing depends on them |
 
-### 3. Code structure
+### 4. Code structure
 
 | Task | Done when |
 |---|---|

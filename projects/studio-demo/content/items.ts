@@ -25,7 +25,8 @@ const ALONE = ["w:xuyen-vu", "hiyuki", TA_HOI_YEN.id];
 /** What the item needs; an item the table does not know needs everything. */
 export function needs(item: string): ItemSet {
   if (FIGHT.includes(item)) return { fight: true };
-  if (ALONE.includes(item) || item.startsWith("local:")) return { fight: false };
+  // `avatar:<c_id>`: a character finished in Xưởng nhân vật (apps/studio/characters/project.ts), a VRM like Tạ Hồi Yến.
+  if (ALONE.includes(item) || item.startsWith("local:") || item.startsWith("avatar:")) return { fight: false };
   return { fight: true };
 }
 

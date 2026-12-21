@@ -14,7 +14,7 @@ Times printed in milliseconds are nominal clip time. A hitstop, playback speed c
 |---|---|---|
 | Sliding on approach | Add runtime travel to the local foot path. Measure horizontal drift over each planted interval at near and far targets. | Check each heel or toe pivot separately. Fade the correction at both ends. |
 | Weak cut | Hide trails, lock camera, inspect pelvis rotation, blade spacing and the target crossing. | Compare normal speed and silhouette before adding shake or hitstop. |
-| Pop at cancel | Sample the last outgoing pose and first blended poses at the earliest legal input. | Compare joint angles, wrist velocity and support foot across queued and delayed chains. |
+| Pop at cancel | Sample the last outgoing pose and first blended poses at the earliest legal input. Record how fast each side moves there and check for [joints close to opposite](continuity.md). | Compare joint angles, wrist velocity and support foot across queued and delayed chains. |
 | Phantom impact | Trace event cursor, hit ID, target test and confirmation during a miss or interruption. | A miss keeps the swing and suppresses contact feedback. A held phase must not refire. |
 | Late trail | Compare the sampled base and tip with the posed weapon on the same tick. | Update world matrices after posing. Clear trail history on discontinuities. |
 

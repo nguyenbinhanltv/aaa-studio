@@ -17,5 +17,8 @@ __pycache__/
 # Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
 /public/assets/hiyuki/HIYUKI.glb
 
-# Studio settings on this machine (Charakuru kit and data folders)
+# The old Studio settings on this machine (Charakuru kit folder; nothing reads it since round A9): kept out of git
 /studio.local.json
+
+# The avatar engine's donor rig (1.1 MB, from the Charakuru kit; docs/planning/charakuru.md 3.1)
+!/packages/avatar/assets/donor/weighted-body.blend

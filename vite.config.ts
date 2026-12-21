@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { studioNotes } from './tools/vite-studio-notes' // studio-3
 import { vfxVendor } from './tools/vite-vfx-vendor' // Studio v2 V3: the 98 reference effects, dev and preview only
 import { vfxThumbs } from './tools/vite-vfx-thumbs' // Studio v2 V4: their thumbnail atlas, preview only
-import { studioVrm } from './tools/vite-vrm' // native VRM workshop: kit API on this server
+import { studioAvatars } from './tools/vite-avatars' // Xưởng nhân vật: the avatar engine's routes per project
 import { studioVfx } from './tools/vite-studio-vfx' // studio-v2 V6
 import { studioAssets } from './tools/vite-studio-assets' // Studio v2 A2: asset manifest and budgets, dev only
 import { studioQa } from './tools/vite-studio-qa' // Local QA pictures and bundles, dev and preview only
@@ -69,7 +69,7 @@ export default defineConfig({
     editorOnly && emptyLauncher(),
     !editorOnly && projectEditor(), // studio-1
     !editorOnly && studioNotes(), // studio-3
-    !editorOnly && studioVrm(), // native VRM workshop API
+    !editorOnly && studioAvatars(), // Xưởng nhân vật's routes, dev and preview
     !editorOnly && vfxVendor(),
     !editorOnly && vfxThumbs(),
     !editorOnly && studioVfx(), // studio-v2 V6: the VFX skill's scripts as jobs, dev and preview only

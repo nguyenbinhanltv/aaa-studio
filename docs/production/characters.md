@@ -1,6 +1,6 @@
 # Characters
 
-The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry.
+The Studio has the following entries. The **Sổ nhân vật** (character book; `apps/studio/characters/registry.ts`, a tab in the **Nhân vật** (character) workspace) records the file, rig root, attachment points and look-at bones of each entry. The Phòng tập starts with Qingxiao by default. Select Tạ Hồi Yến before taking control to use Xuyên Vũ. Each session has one fighter.
 
 | Entry | Type | Code | Notes |
 |---|---|---|---|
@@ -10,6 +10,10 @@ The Studio has the following entries. The **Sổ nhân vật** (character book; 
 | Tacet Construct | Dummy | `public/assets/dummy.glb` | |
 
 HIYUKI is not a fighter: no fight code knows about her. She stands in her own spot on her own floor disc and loads the first time she is selected. Tạ Hồi Yến stands on a spot of her own the same way, and fights as herself in the **Phòng tập**.
+
+## Tạ Hồi Yến
+
+The [controller](../../projects/studio-demo/content/practice/ta-hoi-yen.ts) uses the [local VRM](assets.md) and the same [motions](animation.md) as the timeline. WASD runs, Shift or right click dashes in the input direction or forward, and a left click starts a cut. Click again during a cut to queue the next one or hold for the three-hit chain. Dash travels 2.35 m in open space, grants 340 ms of invulnerability and can chain to an attack after frame 31. A hit from the opponent interrupts the chain.
 
 ## Stand-in
 
