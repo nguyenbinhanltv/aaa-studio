@@ -3,6 +3,20 @@
   "scope": "private",
   "assets": [
     {
+      "id": "audio-foley-bank-wav",
+      "category": "audio",
+      "source": "projects/studio-demo/content/audio/foley-bank.wav",
+      "bytes": 2061352,
+      "sha256": "422527a29e0abf19f91a6fcd0647804c50481bf4202dc32378339045b1548be5"
+    },
+    {
+      "id": "audio-foley-index-json",
+      "category": "audio",
+      "source": "projects/studio-demo/content/audio/foley-index.json",
+      "bytes": 1337,
+      "sha256": "6b8584d82f6e4bf089622e9df4bc57aaa28c90923a1a35163df297b9a9690d5c"
+    },
+    {
       "id": "hiyuki-combat-breath-wav",
       "category": "audio",
       "source": "projects/studio-demo/content/characters/hiyuki-combat/breath.wav",
@@ -304,48 +318,6 @@
       "sha256": "6b03107c761b636545cd23691104a1339c23dbe6c431a8ac7c77a246deb5eb24"
     },
     {
-      "id": "animation-xiao-performance-glb",
-      "category": "animations",
-      "source": "projects/studio-demo/content/animation/xiao-performance.glb",
-      "bytes": 624712,
-      "sha256": "dc18c52ddec06b9609f41b257c20168425f58291c96201291decf7b8221fa869"
-    },
-    {
-      "id": "animation-xiao-ultimate-glb",
-      "category": "animations",
-      "source": "projects/studio-demo/content/animation/xiao-ultimate.glb",
-      "bytes": 865824,
-      "sha256": "7e17cc78383e042a6346bb576cc7030766298156b9818d99acfc3a06dcd479cc"
-    },
-    {
-      "id": "audio-foley-bank-wav",
-      "category": "audio",
-      "source": "projects/studio-demo/content/audio/foley-bank.wav",
-      "bytes": 2061352,
-      "sha256": "422527a29e0abf19f91a6fcd0647804c50481bf4202dc32378339045b1548be5"
-    },
-    {
-      "id": "audio-foley-index-json",
-      "category": "audio",
-      "source": "projects/studio-demo/content/audio/foley-index.json",
-      "bytes": 1337,
-      "sha256": "6b8584d82f6e4bf089622e9df4bc57aaa28c90923a1a35163df297b9a9690d5c"
-    },
-    {
-      "id": "boss-fox-boss-fox-glb",
-      "category": "models",
-      "source": "public/assets/boss_fox/boss_fox.glb",
-      "bytes": 1276936,
-      "sha256": "5f7e6c6245828a45143534951c1b6318c633e100c03366b39ea3d0f05a8a1640"
-    },
-    {
-      "id": "boss-fox-boss-fox-colossal-glb",
-      "category": "models",
-      "source": "public/assets/boss_fox/boss_fox_colossal.glb",
-      "bytes": 965848,
-      "sha256": "2c259d3b8df0aa7bf4fb5cd9f0078b3cc6efd38d97c1076933886f6e5311a775"
-    },
-    {
       "id": "dummy-glb",
       "category": "models",
       "source": "public/assets/dummy.glb",
@@ -402,27 +374,6 @@
       "sha256": "ea43e79260958f0f2fee3e89ad316db28c81d9535d995fb1db2e846716fa330f"
     },
     {
-      "id": "qingxiao-frostblade-qingxiao-frostblade-events-json",
-      "category": "animations",
-      "source": "public/assets/qingxiao-frostblade/qingxiao-frostblade-events.json",
-      "bytes": 218603,
-      "sha256": "9d2fe697f1f1f455e682f1658cf20184ba38c28a93bb118baf7ebb8a4c8c1e55"
-    },
-    {
-      "id": "qingxiao-frostblade-qingxiao-frostblade-glb",
-      "category": "models",
-      "source": "public/assets/qingxiao-frostblade/qingxiao-frostblade.glb",
-      "bytes": 32826608,
-      "sha256": "4f4cc8140aaa61d470bef7245eb13d93b4611146f92626ef968ab59e980aab03"
-    },
-    {
-      "id": "qingxiao-qingxiao-glb",
-      "category": "models",
-      "source": "public/assets/qingxiao/qingxiao.glb",
-      "bytes": 2132312,
-      "sha256": "fdcdfc8f87948a8a155ac9aac3c1081fd30b4cb321b163c501afb924fcdd64d8"
-    },
-    {
       "id": "vfx-flipbook-energy-slash-webp",
       "category": "vfx",
       "source": "public/assets/vfx/flipbook_energy_slash.webp",
@@ -463,167 +414,6 @@
       "source": "public/assets/vfx/vfx_meshes.glb",
       "bytes": 664308,
       "sha256": "bfc059c63a796501e4a125c250c09624652f53a8737148edc6eab8de14514a4e"
-    },
-    {
-      "id": "xueli-xueli-vrm",
-      "category": "models",
-      "source": "public/assets/xueli/xueli.vrm",
-      "bytes": 30046052,
-      "sha256": "6db0adc16a254446da2d9baa2c46d07fd69266514fdd1d960ee9b528e4e1430d"
-    },
-    {
-      "id": "xueli-xueli-atk1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_atk1.vrma",
-      "bytes": 90740,
-      "sha256": "e925ddeef57bd3d93cea1bf2861a599fb9290ab47c21d75548cbdd195121ec4a"
-    },
-    {
-      "id": "xueli-xueli-atk2-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_atk2.vrma",
-      "bytes": 92356,
-      "sha256": "2729fb0d391861c03b01368c334dcb7a8ab6018604bbf178a6b408b2f1aaf821"
-    },
-    {
-      "id": "xueli-xueli-atk3-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_atk3.vrma",
-      "bytes": 103384,
-      "sha256": "f81fde4a6965341113ce44c8bfac3cedeb20130c639c645db7f21d31860b4aef"
-    },
-    {
-      "id": "xueli-xueli-draw-guard-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_draw_guard.vrma",
-      "bytes": 69456,
-      "sha256": "8c8601d5968f1ad68a3b1e9e507903785298bd1712bd8befde9cb5d81ae1430e"
-    },
-    {
-      "id": "xueli-xueli-guard-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_guard.vrma",
-      "bytes": 160648,
-      "sha256": "e025287e0c9c313432fc3001e6fed17a6319915773f197e99bf138751c070298"
-    },
-    {
-      "id": "xueli-xueli-hyk-a1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_A1.vrma",
-      "bytes": 85496,
-      "sha256": "dabcf999e801b1529ff1e0630fe69e3438e7beec94563e36cd5eaa4c1f5d69bf"
-    },
-    {
-      "id": "xueli-xueli-hyk-a2-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_A2.vrma",
-      "bytes": 84188,
-      "sha256": "82816d63cc34068bc22415a4c710dd2e074b3b83941873991e428ef6b861aa0e"
-    },
-    {
-      "id": "xueli-xueli-hyk-a3-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_A3.vrma",
-      "bytes": 110924,
-      "sha256": "733315aa9d916ca959327806a14abc10dee9ba008af4e66aa57bc96f5f85baed"
-    },
-    {
-      "id": "xueli-xueli-hyk-c1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_C1.vrma",
-      "bytes": 90588,
-      "sha256": "7aae774003814993415da0a8a8932efbc838e5763db613f664753dcb1c4d8306"
-    },
-    {
-      "id": "xueli-xueli-hyk-d1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_D1.vrma",
-      "bytes": 77856,
-      "sha256": "9b4305b68191a9aa8528009f1a6cfc61f58559f3ecbd823733c58a12ba4d6cc9"
-    },
-    {
-      "id": "xueli-xueli-hyk-eb-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_EB.vrma",
-      "bytes": 82120,
-      "sha256": "54508e49f3c0f143e9a82848af1f31c25bb3111f5211cff80cffcc9b3593bde5"
-    },
-    {
-      "id": "xueli-xueli-hyk-el-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_EL.vrma",
-      "bytes": 75764,
-      "sha256": "e297b6506edfa516838625f07719a625d6de19b577f90a978223dcb3cbe17a1d"
-    },
-    {
-      "id": "xueli-xueli-hyk-er-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_ER.vrma",
-      "bytes": 75748,
-      "sha256": "3fc92f23f2e41d1028eccb7fb6256f8dcdd84aa0db96333a8b966a0950bb9baf"
-    },
-    {
-      "id": "xueli-xueli-hyk-g-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_G.vrma",
-      "bytes": 168064,
-      "sha256": "dfee0a886fdcf90f118a718dbf44eed3e28f546e945c6f4c73f1283db42344da"
-    },
-    {
-      "id": "xueli-xueli-hyk-h1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_H1.vrma",
-      "bytes": 123608,
-      "sha256": "1058780e008187c3a1bfffc40c8ad42852637843b48439e18ec3ae4a863da799"
-    },
-    {
-      "id": "xueli-xueli-hyk-j1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_J1.vrma",
-      "bytes": 113880,
-      "sha256": "7f80e62212d11d0faa5fbe1e61218f6c91159f4b9de7ac5441f4bc1d399e6177"
-    },
-    {
-      "id": "xueli-xueli-hyk-j2-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_J2.vrma",
-      "bytes": 103256,
-      "sha256": "87ee20ef1c482df81f5e959122b8fba18b89083525048368cf42249701bd035c"
-    },
-    {
-      "id": "xueli-xueli-hyk-s1-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_S1.vrma",
-      "bytes": 96896,
-      "sha256": "110d3d5563eb293e0b35992762eebfd17a0977eb26986fcf8f882172ba6ebc33"
-    },
-    {
-      "id": "xueli-xueli-hyk-s2-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_hyk_S2.vrma",
-      "bytes": 104556,
-      "sha256": "2a29c26b2c975d47a532087a0584c374004884734b04b1922cd6bcc022f48acf"
-    },
-    {
-      "id": "xueli-xueli-idle-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_idle.vrma",
-      "bytes": 198748,
-      "sha256": "61d38bf97342c68810b5da2d33ee8e23403590f122b5fc9b57ebf2b2faa6c188"
-    },
-    {
-      "id": "xueli-xueli-run-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_run.vrma",
-      "bytes": 72960,
-      "sha256": "5adb2dcc654c3d0a870ccf2e4455ad4004f7e8ee2cf0bc32b7ec9f08fd8d0047"
-    },
-    {
-      "id": "xueli-xueli-walk-vrma",
-      "category": "animations",
-      "source": "public/assets/xueli/xueli_walk.vrma",
-      "bytes": 88256,
-      "sha256": "9b646fe77de67f48372eec1fdc3dc58afff48fb5031e973319e6c5afe874bf99"
     }
   ]
 }
