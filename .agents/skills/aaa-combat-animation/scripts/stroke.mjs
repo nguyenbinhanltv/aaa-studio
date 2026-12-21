@@ -147,8 +147,15 @@ export function settle({ fps, rows, from, to, still = 0.1, hold = 6 }) {
 //   step      largest tip travel in one frame, in metres
 //   turn      largest change of travel direction between two consecutive frames, in degrees
 //   sides     times the path starts bending the other way (0 for one clean arc)
+//   share1    part of the travel covered by the largest step, share2 by the largest two in a row
+//   sag       how far a straight line between two frames cuts inside the curve at most, metres
+//             (an eighth of the largest second difference): what a trail joined frame to frame loses
+//   pairs     mean change of step across even frames over the mean across odd frames, larger over
+//             smaller. Near 1 for motion keyed every frame; large when every second frame is an
+//             in-between of keys at half the rate
 //   sweep     with a `base` in every row: largest change of blade direction in one frame, degrees
 //   reach     with a `base`: tip path length over base path length
+//   long      with a `base`: frames whose step is over half the blade length
 export function arc({ rows, start, end, bend = 5 }) {
   const part = rows.filter((r) => r.frame >= start && r.frame <= end)
   assert.ok(part.length >= 3, 'An arc needs at least three frames')
@@ -164,12 +171,29 @@ export function arc({ rows, start, end, bend = 5 }) {
     if (normal && dot(n, normal) < 0) sides++
     normal = n
   }
-  const out = { step: Math.max(...steps.map(size)), travel: steps.reduce((sum, x) => sum + size(x), 0), turn, sides }
+  const lengths = steps.map(size), travel = lengths.reduce((sum, x) => sum + x, 0)
+  let sag = 0
+  const change = [0, 0], count = [0, 0]
+  for (let i = 1; i < steps.length; i++) {
+    sag = Math.max(sag, size(sub(steps[i], steps[i - 1])) / 8)
+    const side = part[i].frame % 2
+    change[side] += Math.abs(lengths[i] - lengths[i - 1])
+    count[side]++
+  }
+  const mean = change.map((x, i) => (count[i] ? x / count[i] : 0))
+  const out = {
+    step: Math.max(...lengths), travel, turn, sides, sag,
+    share1: Math.max(...lengths) / travel,
+    share2: lengths.length > 1 ? Math.max(...lengths.slice(1).map((x, i) => x + lengths[i])) / travel : 1,
+    pairs: Math.min(...mean) > 0 ? Math.max(...mean) / Math.min(...mean) : Infinity,
+  }
   if (part.every((r) => Array.isArray(r.base))) {
     const blade = part.map((r) => { const v = sub(r.tip, r.base), l = size(v); return v.map((x) => x / l) })
     out.sweep = Math.max(...blade.slice(1).map((v, i) => (Math.acos(Math.max(-1, Math.min(1, dot(v, blade[i])))) * 180) / Math.PI))
     const hand = part.slice(1).reduce((sum, r, i) => sum + size(sub(sub(r.base, r.root), sub(part[i].base, part[i].root))), 0)
     out.reach = hand > 0 ? out.travel / hand : null
+    const span = size(sub(part[0].tip, part[0].base))
+    out.long = part.slice(1).filter((_, i) => lengths[i] > span / 2).map((r) => r.frame)
   }
   return out
 }

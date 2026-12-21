@@ -78,6 +78,16 @@ assert.ok(Math.abs(round.turn - 4.5) < 0.01 && Math.abs(round.sweep - 4.5) < 0.0
 assert.ok(Math.abs(round.reach - 10) < 0.01 && Math.abs(round.step - 2 * Math.sin(Math.PI / 80)) < 1e-9)
 const wave = Array.from({ length: 41 }, (_, f) => ({ frame: f, tip: [f / 40, 0.2 * Math.sin((f / 40) * 2 * Math.PI), 0], root: [0, 0, 0] }))
 assert.equal(arc({ rows: wave, start: 0, end: 40, bend: 1 }).sides, 1)
+// A chord of the unit circle over 4.5 degrees sits 1 - cos(2.25 deg) inside it; even steps take a
+// twentieth of the travel each; a step of 0.078 m on a 0.9 m blade is not long.
+assert.ok(Math.abs(round.sag - (1 - Math.cos(Math.PI / 80))) < 1e-4, `sag ${round.sag}`)
+assert.ok(Math.abs(round.share1 - 0.05) < 1e-6 && Math.abs(round.share2 - 0.1) < 1e-6 && round.long.length === 0)
+// Keys on even frames with the odd frames half way between them: steps come in equal pairs.
+const eased = (f) => { const a = (Math.PI / 2) * (f / 20) ** 2; return [Math.cos(a), Math.sin(a), 0] }
+const everyFrame = Array.from({ length: 21 }, (_, f) => ({ frame: f, tip: eased(f), root: [0, 0, 0] }))
+const halfRate = everyFrame.map((r) => (r.frame % 2 ? { ...r, tip: eased(r.frame - 1).map((x, k) => (x + eased(r.frame + 1)[k]) / 2) } : r))
+assert.ok(arc({ rows: everyFrame, start: 0, end: 20 }).pairs < 1.5, 'keyed every frame')
+assert.ok(arc({ rows: halfRate, start: 0, end: 20 }).pairs > 20, 'in-betweens of keys at half the rate')
 assert.equal(arc({ rows: wave, start: 0, end: 40 }).sweep, undefined)
 
 assert.throws(() => stroke({ fps, rows: path(() => 0), from: 8, to: 32 }), /does not move/)
