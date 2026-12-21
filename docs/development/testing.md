@@ -129,7 +129,7 @@ Chạy tay khi đụng phần liên quan, trong hàng đợi như trên.
 | `node tools/test/profile.mjs [devUrl]` | Thời gian CPU mỗi khung theo file và hàm |
 | `node tools/studio/golden.mjs work/<name> [--compare work/<old>]` | Ảnh chuẩn: mọi chiêu VFX của mọi mục theo bước cố định, ghi vào `work/<name>/golden/`. `--compare` báo tỉ lệ điểm ảnh đổi mỗi khung, thoát 1 khi vượt 2 % (hoặc vượt hai lần nhiễu của khung khi bản cũ đã tự so với chính nó). Chạy trong `tools/test/locked.sh`, ngoài cổng; dùng trước khi gộp thay đổi chạm runtime |
 | `node tools/studio/keys-doc.mjs work/<name> [--write]` | Bảng phím từ bảng lệnh so với bảng giữa hai dấu `keys:start` và `keys:end` trong [hướng dẫn](../studio/guide.md); `--write` ghi lại bảng |
-| `node tools/studio/main-inventory.mjs --at <commit> [--statements]` | Các phần của src/main.ts cũ tại commit đó và nơi chúng được chuyển tới ([kiểm kê runtime](../research/runtime-inventory.md)) |
+| `node tools/studio/main-inventory.mjs --at <commit> [--statements]` | Các phần của src/main.ts cũ tại commit đó và chúng đọc, ghi gì của nhau. Bản kiểm kê cũ: git show f7107d9:docs/research/runtime-inventory.md |
 | `node tools/probe.mjs`, `node tools/trace.mjs` | Thời gian khung theo hành động; trace Chrome của một lần nhấn phím. Cả hai đọc `dist/` |
 
 ## Switch URL
