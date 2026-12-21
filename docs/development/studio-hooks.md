@@ -12,6 +12,7 @@ What tests, tools and agents hold on to in the Studio page: `data-*` attributes,
 | `[data-ui="panel:<id>"]` | The show/hide button of a panel in the top bar (`browser`, `inspector`, `dock`) and the floating layers (`panel:scene`, `panel:audio`). |
 | `[data-part="<phần>"]` | A part of the **Danh mục** (Catalog) panel that the workspace contract shows (`tree`, `picker`, `clips`, `moves`, `rooms`, `charakuru`, `sfx`, `practice`; `apps/studio/workspaces.ts`). |
 | `[data-ui="palette"]` | The content of the Ctrl+K command palette, inside its dialog. |
+| `[data-ui="avatar-steps"]`, `[data-ui="avatar-frame"]` | **Xưởng nhân vật**: the strip of steps at the top of the viewport cell and the frame at its foot (`apps/studio/avatar/workspace.ts`). |
 
 These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of the old drawers (the drawer and Lab attributes, the old class of the **Thuộc tính** panel, the ids `tab:Lab`, `tab:Cảnh`, `dock:Rig`) have been removed; use `panel:dock`, `panel:scene`, `tab:Rig`.
 
@@ -31,6 +32,12 @@ These ids are exactly the ids that `__studio.ui.show(id)` accepts. The hooks of 
 | `[data-sfx="<id>"]` | A row of the **Thư viện SFX** (SFX library). |
 | `[data-value]` | A tab of the Tabs component carries its id here (`apps/studio/ui/tabs.ts`). |
 | `[data-state]` | The open, closed, selected or checked state of the component set (the way Radix writes it). |
+| `.av-row[data-avatar="<id>"]` | A character in **Xưởng nhân vật**'s Danh mục; `data-step` is its step, `data-job` the agent's stage while it has a request (`copied`, `lock`, `run`, `failed`), `aria-pressed="true"` the chosen one. |
+| `.av-stepbtn[data-step="<bước>"]` | A step of the strip: `source`, `images`, `candidates`, `proportion`, `rig`, `expressions`, `review`, `finished`. `data-state` is `current`, `done` or `ahead`; the step on view has `aria-pressed="true"`, the character's step `aria-current="step"`. |
+| `[data-ask="<việc>"]` | A **Nhờ agent** button in the Bước tab, by request kind: `images`, `image-fix`, `models`, `regenerate`, `materials`, `rig`, `expressions`, `expressions-redo`, `free`. |
+| `[data-field="features"]`, `[data-info="<khóa>"]` | **Đặc điểm cần giữ** and the fields of **Thông tin VRM** (`name`, `author`, `version`, `contact`, `avatar`, `commercial`, `modify`, `credit`). |
+| `[data-slot="step-tools"]` | Where a step's own tools go in the Bước tab (rounds A4 to A6). |
+| `.av-request [data-act="copy-request"]` | **Chép lời nhờ** in the request dialog: copies the text and makes the request. |
 | `.st-guide section[data-src="keymap"]` | A part of the guide card built from the command table (`apps/studio/guide.ts`); `data-src="other"` for the mouse and the components' keys. |
 
 ## Page state
@@ -50,6 +57,7 @@ Members new scripts often need:
 - `__studio.choose(id)`, `fx(id)`, `tl` (the timeline: `pick`, `seek`, `step`, `clip`, `stopped`, `fps`), `now()`.
 - `__studio.snapshot()`, `restore(s)`, `link()`; `__studio.palette.open()`, `find(text)`, `run(id)` (runs a row by the id that `find` returns).
 - `__studio.history.undo()`, `redo()`, `list()`; `__studio.tasks.list()`, `cancel(id)`.
+- `__studio.avatar` (round A3, **Xưởng nhân vật**): `shown`, `state()`, `refresh()`, `api` (the data client of `apps/studio/avatar/api.ts`, the mock until A2), `stage()` (the step on the shared stage, its geometries and textures), `slots` (`frame`, `stepTools`: where A4 to A6 put their tools), `agent` (the mock's agent: `begin(rid)`, `progress(rid, {step, line})`, `complete(rid)`, `fail(rid, reason)`; null with `?avatars=http`), `show()`, `hide()`. Its commands are `avatar.*`. `__studio.charakuru` is the same object, an alias kept for one round after A3. `__studio.vrm` is the old VRM workshop (`shown`, `show()`, `hide()`), opened with `vrm.legacy` on the dev server until A9.
 
 ### Changing the contract
 

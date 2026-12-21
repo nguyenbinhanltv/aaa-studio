@@ -18,7 +18,7 @@ Open the address Vite prints. The paths / and /studio open the project list. Cho
 
 The SQLite asset store, the worker and MCP run on their own. See [local setup](docs/operations/local.md) to import, review, export and restore packages. Cloud is on hold.
 
-Choose **Phòng tập** to pick an opponent, change the arena and turn the HUD on or off. Press **Lên sân** (take the field) to take control. **Esc** or **Thoát điều khiển** (exit control) gives back the camera angle and the clip you were watching. **Alt+2** opens Xưởng Charakuru (the Charakuru workshop).
+Choose **Phòng tập** to pick an opponent, change the arena and turn the HUD on or off. Press **Lên sân** (take the field) to take control. **Esc** or **Thoát điều khiển** (exit control) gives back the camera angle and the clip you were watching. **Alt+2** opens Xưởng nhân vật (the character workshop).
 
 ## Find the right place to edit
 
