@@ -2,6 +2,8 @@
 
 Use inside [workflow](workflow.md) 00/08/09 or 18–20. Start with the current approved motion and one visible rig. Keep a separate review copy. [Nabe's article](https://x.com/nabe_ai_dev_pt/status/2134499594671366246) and [Gait Motion](https://github.com/na-bey/gait-motion/tree/2612fc64a7327f8a0c5cfdbe87585b9b916298c5) illustrate one character and a simpler educational skeleton. Use their phase relationships as hypotheses. Remeasure the target. See [local study and source commands](../../../../docs/planning/gait-motion.md).
 
+Use [Gait Motion Lab](gait-lab.md) for Nabe’s second article and 60 Hz exports. Keep the 30 Hz reference below separate.
+
 ## Reference and tests
 
 From the repository root, set $s to .agents/skills/aaa-combat-animation/scripts in PowerShell.

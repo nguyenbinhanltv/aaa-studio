@@ -1,42 +1,39 @@
 # Upgrading the animation skill from Gait Motion
 
-**Implemented in the Studio on 2026-12-21 · code surveyed at 5cecd25.** The user approved the stages and chose HIYUKI. [aaa-combat-animation](../../.agents/skills/aaa-combat-animation/SKILL.md) now has [gait guidance, measurements and tests](../../.agents/skills/aaa-combat-animation/references/gait.md). The user approved integrating three clips. See the [Studio guide](../studio/guide.md) to play each clip in the **Di chuyển** (Movement) group. Step transitions follow a pre-built segment and are not yet tied to character control in combat.
+**Integrated in Studio on 2026-12-21.** The user approved the HIYUKI pilots and all three [Studio clips](../studio/guide.md). The [animation skill](../../.agents/skills/aaa-combat-animation/SKILL.md) includes [gait analysis](../../.agents/skills/aaa-combat-animation/references/gait.md). The two transitions form a single authored sequence. No combat input logic changed. The original survey at 5cecd25 below records the starting point.
 
-## Results on HIYUKI
+## HIYUKI results
 
-Measured the saved clips after reloading them with Three.js at 60, 120 and 240 Hz. The table below uses 240 Hz. Drift is the largest horizontal distance from the start of the interval where vertex 322 or 2097 is held. Gap is the largest value of the lower of the two soles. In the run, both feet in the air at once is intended.
+We reloaded the saved takes in Three.js at 60, 120 and 240 Hz. These are the 240 Hz results. Drift measures horizontal distance from the start of a lock at vertex 322 or 2097. Gap measures the lower of the two soles. The jog has intentional flight.
 
-| Version | Duration | Lock intervals | Max anchor drift | Max gap | Max floor penetration |
+| Take | Seconds | Locks | Peak drift (mm) | Peak gap (mm) | Peak floor penetration (mm) |
 |---|---:|---:|---:|---:|---:|
-| Approved Walk C | 11.20 s | 24 | 0.101 mm | 2.290 mm | 0.290 mm |
-| Trial walk | 11.20 s | 24 | 0.101 mm | 0.099 mm | 0.145 mm |
-| Light run | 2.80 s | 8 | 0.139 mm | 32.467 mm | 0.164 mm |
-| Walk → run → walk | 6.53 s | 16 | 0.139 mm | 32.467 mm | 0.164 mm |
+| Approved Walk C | 11.20 | 24 | 0.101 | 2.290 | 0.290 |
+| Adjusted walk | 11.20 | 24 | 0.101 | 0.099 | 0.145 |
+| Jog | 2.80 | 8 | 0.139 | 32.467 | 0.164 |
+| Walk → jog → walk | 6.53 | 16 | 0.139 | 32.467 | 0.164 |
 
-- **Walk.** Added 114 local keys to the hip position where the error was 0.15 mm or more. The 42/2,688 samples with both soles above 0.5 mm dropped to 0. A denser fix reached a 0.049 mm gap but needed 1,776 extra keys. Chose the lighter version. An automatic comparison confirmed that the other tracks, the forward travel and the expressions are unchanged. The difference is hard to see in the full-body view.
-- **Light run.** A [dedicated builder](../../pipelines/hiyuki-iai/gait-jog.mjs) uses HIYUKI's bone lengths, high-heeled soles and gait. One 0.70 s cycle covers 1.58 m. Four cycles have eight flight intervals, with a peak knee bend of 99.88°. The sword stays at the hip. Adjusted the elbows and wrists to reduce intersection with the body, and reduced the ribbon swing. Compared the front, side and rear three-quarter views. There is no full collision simulation of the hair, cloth and sword yet.
-- **Step transitions.** In both directions, the transition starts in the upper body, and the pelvis and legs change while the left foot is supporting. Time is remapped by the integral of step rate, and the anchor position is compensated by the continuous forward travel. The first version drifted 165.04 mm and at times overreached the leg by 14.23 mm. The chosen version reaches 0.139 mm, and the solver no longer reports overreach. Reduced the largest move of the ribbon tip from 51.70 to 43.14 mm per 1/60 s. Look closely at 4.67 s, when it returns to walking. Both directions use the same leading foot. Transitions at random times on player input and transitions on the right foot are not tested yet.
-- **Limits of the lock measurement.** The anchor point can leave the floor while another part of the shoe still touches it. Also measured the velocity of the same lowest vertex across two consecutive samples with Y ≤ 0.5 mm. P95 left/right is 0.360/0.290 m/s in the blended clip and 0.028/0.025 m/s in the run alone. This measurement includes weight acceptance and leaving support outside the lock intervals, and excludes pairs where the vertex changes. Do not infer from the anchor drift column that the whole sole is still.
-- **Sensitivity check.** No second pair of shoes has been approved. Tried a local 8 mm thickening in memory, then reverted it; the check detected a difference of 7.99–8.00 mm. Measured scrubbing, ten loops at each of 1× and 0.5×, protected joints, rotation limits and the existing builder's join between walking and standing. The trial did not change the model, weights, interface, gameplay or any data in public.
+- **Walk.** Adding 114 local hips keys at deviations of 0.15 mm or more reduced samples with both soles higher than 0.5 mm from 42 of 2,688 to zero. A 0.049 mm gap cost 1,776 additional keys, so we kept the lighter take. Other tracks, expressions and travel were unchanged. The difference is subtle at full-body scale.
+- **Jog.** The [generator](../../pipelines/hiyuki-iai/gait-jog.mjs) uses HIYUKI's bone lengths, heels and gait. Each cycle covers 1.58 m in 0.70 s. Four cycles include eight flights and up to 99.88° of knee flexion. The sword stays at the hip. Elbow and wrist adjustments reduced overlap and cape swing. We reviewed front, side and rear oblique views. See [surface tests](animation-research.md) for later checks.
+- **Transitions.** In both directions the torso leads, then pelvis and legs change over left support. Integrated step speed drives time and anchor compensation uses continuous travel. Initial drift was 165.04 mm with reach exceeded by up to 14.23 mm. The selected take reached 0.139 mm with no overreach. Peak in-place cape-tip step fell from 51.70 to 43.14 mm at 60 Hz. Inspect 4.67 s during deceleration. Right support and arbitrary player requests remain untested.
+- **Limits.** The anchor may lift while another part of the shoe touches. For consecutive samples with the same lowest vertex at Y ≤ 0.5 mm, left/right P95 speeds were 0.360/0.290 m/s in the mix and 0.028/0.025 m/s in the jog. This includes entering and leaving support outside the locks. The anchor alone cannot prove the whole sole is stationary.
+- **Sensitivity.** A reversible 8 mm thickness perturbation in memory produced 7.99–8.00 mm of measured change. No second approved shoe was available. Checks included seeking, ten loops each at 1× and 0.5×, protected joints, rotation boundaries and walk-to-idle continuity.
 
-### Rebuilding the review
+### Rebuild an isolated preview
 
-Needs Node 24, Chrome, Git Bash and FFmpeg with drawtext on Windows. Run PowerShell from the project root. The first command creates a new folder and checks the hashes of the GLB and the acting pack. It does not overwrite older versions.
+Use Node 24, Chrome, Git Bash and FFmpeg with drawtext. Run from the project root and stop at the first error. The first script creates a new directory and checks model and acting hashes.
 
 ```powershell
 $out = "work/hiyuki-gait-$([guid]::NewGuid())"
 node pipelines/hiyuki-iai/gait-study.mjs $out
-if ($LASTEXITCODE) { throw 'Motion build failed' }
 node pipelines/hiyuki-iai/gait-check.mjs $out
-if ($LASTEXITCODE) { throw 'Playback failed' }
 & 'C:/Program Files/Git/bin/bash.exe' tools/test/queued.sh node pipelines/hiyuki-iai/gait-capture.mjs $out movie
-if ($LASTEXITCODE) { throw 'Capture failed' }
 node pipelines/hiyuki-iai/gait-video.mjs $out
 ```
 
-The [builder](../../pipelines/hiyuki-iai/gait-study.mjs) writes four gzip JSON packs with the clips, forward travel, expressions and a report. The [checker](../../pipelines/hiyuki-iai/gait-check.mjs) reopens them on the rig and exports CSV, SVG and playback.json. The [capture script](../../pipelines/hiyuki-iai/gait-capture.mjs) plays them silently in headless Chrome, without starting a server. The [encoder](../../pipelines/hiyuki-iai/gait-video.mjs) makes three MP4s and a sole comparison image in the review folder. The walk video compares one representative body loop. The run and blend videos play the whole clip at 1×, then at 0.5×. The local trial session path is work/hiyuki-gait-lab.
+The study writes four compressed takes and a report. The checker reloads the rig and writes CSV, SVG and playback.json. Muted headless captures become three MP4s and a sole comparison in review/. The walk shows a representative cycle. The jog and mix play at 1× and 0.5×.
 
-After the review is approved, run `node pipelines/hiyuki-iai/gait-pack.mjs $out` to pack the result for the Studio, then `node tools/studio/project-catalog.mjs --write` if the catalog needs updating. The [packer](../../pipelines/hiyuki-iai/gait-pack.mjs) checks the input hashes and the Float32 precision. The new pack holds only the hip position channel of the walk, plus the two new clips. The [acting layer](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts) combines this channel with the original Walk C and keeps the id `walk`. The Studio interpolates forward travel from the 60 Hz samples when **Tại chỗ** (in place) is off.
+Only for an approved release, run `node pipelines/hiyuki-iai/gait-pack.mjs $out` and update the catalog with `node tools/studio/project-catalog.mjs --write` if needed. The packer checks hashes and Float32 precision. The acting layer replaces only the Walk C hips position track, keeps the walk ID and adds the two new clips. Studio interpolates 60 Hz travel with **Tại chỗ** off.
 
 ## Why start from the contact point
 
@@ -102,7 +99,7 @@ In mix, at F143 the upper body has transitioned 17.27 % and the lower body 0 %. 
 
 ### Test measurement of HIYUKI · Walk C
 
-**Pick the right source.** Per the [HIYUKI profile](../production/character/hiyuki.md#acting-and-dialogue), Walk C is approved. [avatar.ts](../../apps/studio/avatar.ts) prefers the clip of the same name from the [acting layer](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts). The GLB provides the rig and geometry. The original walk clip in the GLB is only 1.8667 s long. The [bake](../../pipelines/hiyuki-iai/performance-bake.mjs) in the acting pack is 11.2 s long, 672 intervals at 60 Hz. At the time of the survey, neither source had a separate run clip.
+**Pick the right source.** Per the [HIYUKI profile](../production/character/hiyuki.md#acting-and-dialogue), Walk C is approved. [avatar.ts](../../apps/studio/avatar.ts) prefers the clip of the same name from the [acting layer](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts). The GLB provides the rig and geometry. The original walk clip in the GLB is only 1.8667 s long. The [bake](../../pipelines/hiyuki-iai/performance-bake.mjs) in the acting pack is 11.2 s long, 672 intervals at 60 Hz. No separate run clip was found in the GLB or the acting pack that was checked. The approved jog now ships separately in `gait.json.gz`.
 
 **Method.** Use GLTFLoader, fitCollar and AnimationMixer on the CPU, picking walk from acting.json.gz. No sound, no new clip built. The shortened SHA-256 of public/assets/hiyuki/HIYUKI.glb is 06c131c7d3e6, of the acting pack 9f1731529384. Measure the skinned vertices on body_00001001_1 using walk-audit's point set, taking root Y under 0.13 m and splitting by the sign of X. There are 1,912 points on the left and 1,925 on the right. Floor coordinate Y = 0. The numbers are results of isolated playback, not yet judged by eye in the Studio.
 
@@ -132,11 +129,11 @@ Measured from 0 to just before 11.2 s, taking the lower height of the two soles 
 
 The height peak of vertex 2097 alone in the last lock interval reaches 3.92 mm. Another part of the sole may still touch the floor. Track the heel, toe base and toe tip before concluding there is sliding.
 
-## Scope of each stage
+## Original implementation plan
 
 The batches below are the order of tool development. When going into production, still approve each step and each clip under the current workflow.
 
-| Batch | Scope | Test conditions |
+| Batch | Planned change | Done when |
 |---|---|---|
 | A · Skill and reference sample | Add a pointer in SKILL.md to the gait document in references. Link from mechanics, audit and motion-sources. Add a CSV + BVH reader and a synthetic test in the skill's scripts. Normal test runs need no network or Blender. | Correctly detects the two double-support intervals, two flight intervals, the 13 lower-body transition samples, the knee peak and the X-drift case. Negative tests catch cm/m mix-ups, left/right swaps, missing samples, and a foot pulled down during flight. |
 | B · Measure the target rig | Extend the sampler with optional configuration. Keep trace's old input structure. Add a per-foot report, a contact-point plot image and a data file. | A still sample, an even treadmill, heel-to-toe transfer, a support foot crossing the loop boundary and intentional sideways shift all give known results. Old tests still pass. |

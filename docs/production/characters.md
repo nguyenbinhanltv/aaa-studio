@@ -4,7 +4,8 @@ The Studio has the following entries. The **Sổ nhân vật** (character book; 
 
 | Entry | Type | Code | Notes |
 |---|---|---|---|
-| Qingxiao | The default fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
+| Tạ Hồi Yến | Fighter with a private VRM | `projects/studio-demo/content/practice/ta-hoi-yen.ts` | [Xuyên Vũ motions](animation.md) and [setup](assets.md) |
+| Qingxiao | Default fighter | `projects/studio-demo/content/practice/team.ts` | The user calls her "Xiao". See below |
 | HIYUKI | VRM avatar, Studio only | `apps/studio/avatar.ts` | [Own page](character/hiyuki.md) |
 | Tuyết Ly | VRM character, Studio only | `apps/studio/xueli.ts` | Eight VRMA clips and 14 of HIYUKI's Combat moves; see [assets.md](assets.md#tuyết-ly) |
 | Suhsin, giant Suhsin | Boss | `projects/studio-demo/content/practice/foxboss.ts` | Built with `pipelines/blender/fox_boss.py`; see [animation.md](animation.md) |
