@@ -1,6 +1,8 @@
 # Cloud · Tạm hoãn
 
-**Chỉ giữ làm tài liệu tham khảo.** Toàn bộ phần bên dưới thuộc phương án tương lai, không phải backlog đang triển khai. C0–C5 ở phụ lục là ký hiệu của bản cloud cũ. Mọi lựa chọn database, quyền truy cập từ xa, giả định hạ tầng và mục tiêu dịch vụ phải được đánh giá lại khi có yêu cầu mở lại cloud.
+**Đã có:** bản local, gồm API, MCP chỉ đọc, worker, SQLite và kho file ngoài repo. Xem [kiến trúc local](../architecture/local.md) và [hướng dẫn chạy](../operations/local.md).
+
+**Phần dưới chỉ là phương án tương lai, không phải backlog đang làm.** Cột “Mốc” C0–C3 là ký hiệu thứ tự của phương án này. Mọi lựa chọn database, quyền truy cập từ xa, giả định hạ tầng và mục tiêu dịch vụ phải được đánh giá lại khi có yêu cầu mở lại cloud.
 
 Nếu sau này chuyển sang PostgreSQL, thực hiện bằng một đợt migration riêng. Ghim phiên bản schema, snapshot SQLite và kho file, ánh xạ ID, thời gian và JSON, nhập thử vào môi trường tách biệt, rồi so FK, hash, quyền và khả năng phát lại game. Thử ngắt giữa chừng và quay lui trước khi đổi nơi ghi chính. Không chia sẻ file SQLite đang mở qua mạng. Không triển khai adapter cloud trước.
 
@@ -30,12 +32,11 @@ flowchart LR
   COPY[Kho bản phát hành độc lập] --> CI
 ```
 
-**Một đơn vị triển khai nghiệp vụ.** Đề xuất các ranh giới logic trước, hoãn đổi cấu trúc repo đến sau F3. `contracts` chứa schema và mã lỗi. `studio-core` có các module project/quyền, catalog/đồ thị, workflow/review, job, release, QA/audit. Mỗi module sở hữu truy vấn ghi của mình, dùng hàm ứng dụng cho giao dịch liên module. Adapter PostgreSQL, local FS/S3, OIDC, HTTP và MCP phụ thuộc vào giao diện của core. Core không import DOM, Vite, đường dẫn người dùng hay Blender. Web và worker chỉ cần DTO và client. Worker chạy tiến trình riêng, có thể nâng cấp độc lập theo phiên bản giao thức đã thương lượng.
+**Một đơn vị triển khai nghiệp vụ.** Cây `apps/`, `packages/` hiện tại đã tách Studio, API, MCP và worker; trong backend, đề xuất thêm các ranh giới logic sau. `contracts` chứa schema và mã lỗi. `studio-core` có các module project/quyền, catalog/đồ thị, workflow/review, job, release, QA/audit. Mỗi module sở hữu truy vấn ghi của mình, dùng hàm ứng dụng cho giao dịch liên module. Adapter PostgreSQL, local FS/S3, OIDC, HTTP và MCP phụ thuộc vào giao diện của core. Core không import DOM, Vite, đường dẫn người dùng hay Blender. Web và worker chỉ cần DTO và client. Worker chạy tiến trình riêng, có thể nâng cấp độc lập theo phiên bản giao thức đã thương lượng.
 
 | Chế độ | Nguồn ghi | Khả năng khi mất kết nối |
 |---|---|---|
-| Studio v3 hiện tại | File và trình duyệt theo từng chức năng | Giữ nguyên đường chạy hiện có, không cần DB để mở Studio |
-| Local hiện hành | SQLite và kho file ngoài repo | Xem phần chính của kế hoạch |
+| Local hiện hành | SQLite và kho file ngoài repo, API trên loopback | Studio vẫn mở màn hình Dự án khi API tắt, giữ thay đổi chưa lưu và cho thử lại |
 | Staging và production | Từng môi trường có DB, bucket, danh tính và khóa riêng. Một nơi ghi chính cho mỗi project và loại dữ liệu | Chỉ xem cache và chỉnh draft có base revision. Nối lại phải so diff trước khi ghi |
 | Game | Importer quản khóa. Build dùng gói đã xác minh, runtime chỉ đọc tài nguyên đã đóng gói | Máy sạch cần bản sao release độc lập đã cấp quyền. Máy chơi không cần API, MCP hoặc dịch vụ tạo nội dung |
 
