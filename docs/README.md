@@ -68,13 +68,13 @@ Các README sau dùng trực tiếp khi chạy script hoặc đóng gói. Sửa 
 
 ## Kế hoạch chuyên đề
 
-- [Studio mở trống, chỉ cài kèm studio-demo](planning/studio-demo.md)
+- [Studio Demo · ranh giới và việc còn mở](planning/studio-demo.md)
 - [Âm thanh · việc còn mở](planning/audio.md)
 - [Xưởng Charakuru](planning/charakuru.md)
 - [Cloud · Tạm hoãn](planning/cloud.md)
 
 ## Nghiên cứu
 
-- [Nghiên cứu tích hợp Spine](research/spine.md)
+- [Spine 4.1 · ghi chú tham chiếu](research/spine.md)
 - [Rà soát khởi động và workspace](research/studio-audit.md)
-- [Khả năng tích hợp WebGPU](research/webgpu.md)
+- [Khả năng chuyển sang WebGPU](research/webgpu.md)
