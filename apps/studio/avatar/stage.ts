@@ -64,9 +64,7 @@ function placeholder(p: Place) {
   } else if (p === "candidates") {
     g.add(figure());
   } else if (p === "proportion") {
-    g.add(figure());
-    for (const [x, n] of [[-1.1, "Chính diện"], [1.1, "Cạnh phải"]] as const) g.add(at(card(n, 0.6, 0.9), x, 0.9, -0.2));
-    g.add(at(card("Sau lưng", 0.6, 0.9), 0, 0.9, -0.6));
+    // Round A5: the step builds its own parts in the holder (steps/proportion.ts).
   } else if (p === "rig") {
     g.add(figure(), bones());
   } else if (p === "expressions") {

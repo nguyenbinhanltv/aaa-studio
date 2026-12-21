@@ -27,6 +27,7 @@ import { startTask, type Task } from "../ui/tasks";
 import { errorWords, type AvatarApi, type Character, type Info, type Request } from "./api";
 import { ENDED_WORDS, kindOf, PLACES, placeIndex, placeName, RUNNING, STAGE_WORDS, stepOf, STEPS, type KindId, type Place, type StepId } from "./steps";
 import type { avatarStage } from "./stage";
+import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
@@ -635,7 +636,7 @@ export function avatarWorkshop(o: {
     const s = stepOf(v);
     put(frameTitle, placeName(v));
     put(frameText, s.does);
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua. Làm lại từ bước này ở Thuộc tính." : v === "proportion" ? PROPORTION_NOTE : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -768,6 +769,8 @@ export function avatarWorkshop(o: {
     put(reqError, r.stage === "failed" ? `Agent báo lỗi: ${r.error?.message ?? ""}` : "");
   });
   effect(() => keyed(logList, log(), (l) => l.at + l.text, (l) => h("li", null, h("time", null, l.at), " ", l.text)));
+  // Round A5: step 4 Tỉ lệ.
+  const proportion = proportionStep({ api, chosen, place, view, locked, shown: o.shown, stage: o.stage, viewport: o.viewport, tools: stepTools, frame, toast: o.toast, note });
 
   // ---- __studio.avatar ---------------------------------------------------------------------------------------------
   return {
@@ -792,5 +795,7 @@ export function avatarWorkshop(o: {
     stage: () => o.stage.info(),
     /** Where the steps' tools go (A4-A6). */
     slots: { frame, stepTools },
+    /** Step 4 Tỉ lệ: its state, gizmo handles and parts on the page. */
+    proportion,
   };
 }
