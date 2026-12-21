@@ -22,9 +22,9 @@ The kit's `charakuru/THIRD_PARTY_NOTICES.md` is listed in the release but is not
 
 ## Files
 
-The list below is the release manifest of 2.0.0 (`charakuru/RELEASE-MANIFEST.json`, sha256 `df863c7a2cb3c9d22b8b07beaa1a44dcde5344c3d2bf69a80b52e6854baae4f2`). Kit paths are relative to the kit folder, written `charakuru/` elsewhere in the docs. **Repo path** names the file in this repository that came from the kit file; it is filled in when the file is copied. A kit file can be split or merged when it is copied, so a row can name more than one repo path.
+The list below is the release manifest of 2.0.0 (`charakuru/RELEASE-MANIFEST.json`, sha256 `df863c7a2cb3c9d22b8b07beaa1a44dcde5344c3d2bf69a80b52e6854baae4f2`). Kit paths are relative to the kit folder, written `charakuru/` elsewhere in the docs. **Repo path** names the file in this repository that came from the kit file; it is filled in from [`packages/avatar/PROVENANCE.json`](../packages/avatar/PROVENANCE.json) when the file is copied (151 files in round A1). An empty cell means the file is not in the repo. A kit file can be split or merged when it is copied, so a row can name more than one repo path.
 
-The local copy of the kit matches the manifest for every code, script, skill and asset file. Seven text files differ (`package.json`, `AGENTS.md`, the four README files and `charakuru/docs/expression-authoring.ja.md`), and `THIRD_PARTY_NOTICES.md` and `CONTRIBUTING.md` are missing. None of these is copied into the Studio.
+The local copy of the kit matches the manifest for every code, script, skill and asset file. Seven text files differ (`package.json`, `AGENTS.md`, the four README files and `charakuru/docs/expression-authoring.ja.md`), and `THIRD_PARTY_NOTICES.md` and `CONTRIBUTING.md` are missing. Of these, only `AGENTS.md` is in the repo, adapted as the agent's instructions in `.agents/avatar/AGENTS.md`.
 
 | Kit path | sha256 | Repo path |
 |---|---|---|
@@ -38,9 +38,9 @@ The local copy of the kit matches the manifest for every code, script, skill and
 | public/app/screens.mjs | `0f9d48344595dbcab598da4325118020f17f6ee67ec001e2ac8cb5d9c01fdc2e` | |
 | public/app/state.mjs | `f370be431a75dc623a858ed2c05472c2a06282c41aa844522d1795a2cfdf1c57` | |
 | public/app/steps/early-3d.mjs | `03a4cec88ffe1122fe1f520d877352203daf64eeb5a4f67590af399fea6093de` | |
-| public/app/steps/early-data.mjs | `1e2c6369a59467a8392fadaa8fe028d39fdc960dfb872067fdb926f6ea4ec54d` | |
+| public/app/steps/early-data.mjs | `1e2c6369a59467a8392fadaa8fe028d39fdc960dfb872067fdb926f6ea4ec54d` | `packages/avatar/steps/early-data.mjs` |
 | public/app/steps/early.mjs | `7206bcedde6584a9d4c5ac2ca8282a7fbd754d616884218a978ecf08f2195b52` | |
-| public/app/steps/late-data.mjs | `ad68e8df8cecb8144858e71b28547c236fb7103f443298af4693e9dca7c1e1f8` | |
+| public/app/steps/late-data.mjs | `ad68e8df8cecb8144858e71b28547c236fb7103f443298af4693e9dca7c1e1f8` | `packages/avatar/steps/late-data.mjs` |
 | public/app/steps/late-i18n.mjs | `bbf036879a5b762bb135ecf95094b5ad0dd21f896789726d65ec5d41677ea3e6` | |
 | public/app/steps/late.mjs | `c5272c6ac47a6e7ddf752b4182da8e0f4de82963f6a787169d008266ae1e673b` | |
 | public/app/three/home-stage.mjs | `a685dd7062bd2c0acc2b96119283dc22d148fbdb2a54b8936c4857bc85eb4fda` | |
@@ -49,58 +49,58 @@ The local copy of the kit matches the manifest for every code, script, skill and
 | public/app/three/stage.mjs | `0a77abf4f06972219a312dce92bebc28501b49510eb6bf9c9e5d1d99e7b8fc4b` | |
 | public/app/three/views.mjs | `d9fc43de203b03dfe063381f0f23e6e70e284ffd3ecd94eafc3ee85173c5a090` | |
 | public/app/ui.mjs | `b874518852188fdf1fad2f62dfc4a22f4cac86ad120071f505673840e0823f79` | |
-| server-api.mjs | `40c246be103541844698c22c66a5e78f26f892835d4b0d8b106cc8412ed41788` | |
-| server-characters.mjs | `42229863c3f01de3dcc0e307c9b048135647999ebc000bb719a75f91508ecfa1` | |
-| server-config.mjs | `294d0138a2ca89580d4d3f7095eb451f59bdfa059413b93043b8f72af8dea3d5` | |
-| server-early.mjs | `e5dd478cafa67c3d151689ede6bba6c6937488907492cee75d11f952fd62494e` | |
-| server-jobs.mjs | `5721a2a70b92b45d0e1297d206d811b17fc8b049231e50d5d521741f19129879` | |
-| server-late.mjs | `36fbcca9859716d34773296feb780368097864804f4d403360ec892a292a2407` | |
-| server-production.mjs | `a8d1ae0a8db203a1aef8dd684310d7926afeb072dd71d2cfa14806aefbfb0f62` | |
-| server-requests.mjs | `79ed0ca89f362f261f9aef56ceacc6fe1daaef7243bda6f49b6b1bf0e6244c9e` | |
-| server-settings.mjs | `293330afe27f53bc1080beae35a8c6a81638684fd292315d65fe8d0f1c6e33a4` | |
-| server.mjs | `34d151a483be52971f7155d3ee06ae62551692cab16bbbe11d595d0f7369e969` | |
-| public/archive.mjs | `cc617aaf9c85a00bf57118246fc35c715708e167ded3ed7dcc879660810725e9` | |
+| server-api.mjs | `40c246be103541844698c22c66a5e78f26f892835d4b0d8b106cc8412ed41788` | `apps/api/avatar/server-api.mjs` |
+| server-characters.mjs | `42229863c3f01de3dcc0e307c9b048135647999ebc000bb719a75f91508ecfa1` | `apps/api/avatar/server-characters.mjs` |
+| server-config.mjs | `294d0138a2ca89580d4d3f7095eb451f59bdfa059413b93043b8f72af8dea3d5` | `apps/api/avatar/server-config.mjs` |
+| server-early.mjs | `e5dd478cafa67c3d151689ede6bba6c6937488907492cee75d11f952fd62494e` | `apps/api/avatar/server-early.mjs` |
+| server-jobs.mjs | `5721a2a70b92b45d0e1297d206d811b17fc8b049231e50d5d521741f19129879` | `apps/api/avatar/server-jobs.mjs` |
+| server-late.mjs | `36fbcca9859716d34773296feb780368097864804f4d403360ec892a292a2407` | `apps/api/avatar/server-late.mjs` |
+| server-production.mjs | `a8d1ae0a8db203a1aef8dd684310d7926afeb072dd71d2cfa14806aefbfb0f62` | `apps/api/avatar/server-production.mjs` |
+| server-requests.mjs | `79ed0ca89f362f261f9aef56ceacc6fe1daaef7243bda6f49b6b1bf0e6244c9e` | `apps/api/avatar/server-requests.mjs` |
+| server-settings.mjs | `293330afe27f53bc1080beae35a8c6a81638684fd292315d65fe8d0f1c6e33a4` | `apps/api/avatar/server-settings.mjs` |
+| server.mjs | `34d151a483be52971f7155d3ee06ae62551692cab16bbbe11d595d0f7369e969` | `apps/api/avatar/server.mjs` |
+| public/archive.mjs | `cc617aaf9c85a00bf57118246fc35c715708e167ded3ed7dcc879660810725e9` | `packages/avatar/archive.mjs` |
 | public/brand/logo.svg | `c7f2ae3fe5bb2339f8bbee0a73688256c40977940e27b16c849b083d80afd3fb` | |
 | public/brand/nano-avatar.jpg | `f886bde9352a9a3ac743a9c920dc325660459e026852fa3b4affc8f896a03384` | |
 | public/brand/tripo-dark.png | `9fe5a15f3cbe2d4ebd5d375df9458b47c2d35104776aef46aeb660a59a24ac62` | |
 | public/brand/tripo-light.png | `b124a295220f3da65952cfdfc7d15e772d43524ab4db40ba2f60026618961115` | |
-| public/elyth_base_walk_v1.vrma | `50b27c7363ff844ccb0b71373794326583a601128e90f14de0c3df7bfefe9161` | |
-| public/expression-authoring.mjs | `5637baeea377a36f9f9ae6f64e4a7bf3a9418ff0059297d8460578b526efa83a` | |
-| public/expression-editor-data.mjs | `bfd96dfc20111297289e6b4dd2b5a249400b6172c66a86f3b0ae6a06da33b563` | |
-| public/expression-lab/index.html | `103aebc69e48110ec98738a7c664a940d1a14c4888ae0c4556e529df86e943aa` | |
-| public/expression-lab/lab.css | `e345737e2a83516e3a5e7d5fbc568c4ded7cbcf6de55c0fc16c82b226ddeac15` | |
-| public/expression-lab/lab.mjs | `bd96938e95c058c9036329dd65be03df2d35e20a6275ab5e349e31152fd29bb8` | |
+| public/elyth_base_walk_v1.vrma | `50b27c7363ff844ccb0b71373794326583a601128e90f14de0c3df7bfefe9161` | `packages/avatar/assets/elyth-base-walk.vrma` |
+| public/expression-authoring.mjs | `5637baeea377a36f9f9ae6f64e4a7bf3a9418ff0059297d8460578b526efa83a` | `packages/avatar/expression-authoring.mjs` |
+| public/expression-editor-data.mjs | `bfd96dfc20111297289e6b4dd2b5a249400b6172c66a86f3b0ae6a06da33b563` | `packages/avatar/expression-editor-data.mjs` |
+| public/expression-lab/index.html | `103aebc69e48110ec98738a7c664a940d1a14c4888ae0c4556e529df86e943aa` | `pipelines/avatar/expression-lab/index.html` |
+| public/expression-lab/lab.css | `e345737e2a83516e3a5e7d5fbc568c4ded7cbcf6de55c0fc16c82b226ddeac15` | `pipelines/avatar/expression-lab/lab.css` |
+| public/expression-lab/lab.mjs | `bd96938e95c058c9036329dd65be03df2d35e20a6275ab5e349e31152fd29bb8` | `pipelines/avatar/expression-lab/lab.mjs` |
 | public/fonts/Orbitron-Bold.ttf | `8f0b6b2958d876a4aa0a1be9e6f12847d210bc40fe7ff070db3485d6a4037940` | |
 | public/fonts/Orbitron-OFL.txt | `53300f77e8d7b25fbb971c4980630b1ef1a3a5accc00ff8f54d794d47d0bf670` | |
-| public/image-background.mjs | `f62665ad19c9bd176c162b57f87b2862d1cffc7bca68352e2e11f0f4ac1a5602` | |
-| public/image-info.mjs | `68a7738aeeb3d518bf79f064ad2c33f82107213263dcd59114c1aff3b676bfd2` | |
-| public/image-metadata.mjs | `5a91f456875bf9490390e42f04dfa989acf90ab66fd1b027b6fc958dea92929d` | |
-| public/image-package.mjs | `b950880b5f96f333c9ecf8c31c12fb34088d2a19ab4ef1be03cfe43095663277` | |
-| public/images.mjs | `dffa3f7fcf73c84c5339997962e9cb3dbed1471871500a5fa46eeea4eb96b856` | |
-| public/journey.mjs | `511e05265f60b8e754dfcb0fcbadda0ee28a522e202927f94f9e12c344a5e0dd` | |
-| public/locales.mjs | `1cb50ba1f03e1e23a7b31c230a9ca2babb676917c5e95949c87aa77e15a7d177` | |
-| public/material-preview.mjs | `14540fcea8d3b93de815f803795fbb669fbc857761f281924d023136653d9e2c` | |
-| public/models.mjs | `43cb553bd1b06d852b0349dccd0aca9da33014ad2b91df642e24b4f3120e067a` | |
-| public/mtoon-materials.mjs | `53cb00d63472b3253cc00ff2d65a863fda1b39b4c0ead41b5fe7f7ffb4e2846f` | |
-| public/mtoon-profile.json | `168d12c8c811994870fd4f1061933ada4810120c2ed58d0b2fcc52d91d3deec0` | |
-| public/mtoon-vrm.mjs | `fa57c822a9c3996c8922f0e1a16c3b0135d6d538a78257a6dd6fa386a15312b0` | |
-| public/preview-avatar.mjs | `18e70d49aeb456e77dea8eb52a821adf5e74ee3722d953c4a0f0fe14b2c2ba72` | |
-| public/preview-gltf.mjs | `1647509e47222d9294636ef0c83e62001d659438f1a4859cc4fa8c45ec945404` | |
-| public/production-files.mjs | `70b41f8a8b4c10b6b2e6a5096762ea98f201cfda6f33048ce817c714bbd2cf00` | |
-| public/production.mjs | `19194c9eb018e807b09720e19acbe1ef9c01b52a2dc154364138da32586cd3bc` | |
-| public/project.mjs | `95fbbb7e6ee6247b50026a83874d7f0dbf9c70e99b64b52d783e902b14ddd716` | |
-| public/review-vrm.mjs | `0c53f8bb90ba993569b4ef5b66677ad09b8b7bd656156d0456178d75cf9e7a70` | |
-| public/review-walk-data.mjs | `a884bfb13fab5488a571a16764298051b87e6bade3bc5b7dc35627927c453667` | |
-| public/review-walk.mjs | `bcf76c2a6de9838779903173515c4786cf85410235c710d50a747aad6f795011` | |
-| public/rig-guide-data.mjs | `fa04a78aacd02528297a0a6102db63a563a8765943ab28838aff315e0eb7b18f` | |
-| public/rig-guide.mjs | `faf87f4106d2a5543dd88e769c14493bd0faa19a561456073cc9dda8c19dbe98` | |
-| public/rig-review.mjs | `23b7a84e966c7ab90bc98ae9e8f82194a99106333e131df391e5818bab41b426` | |
-| public/roundtrip.mjs | `54bca4d6f9bfadcd7081b43eb65bff275827b2571b370bcdd8e95e42a8b1372b` | |
-| public/schema.mjs | `f4fb56ada2bd9fb4d06bc434c155d0a5d8f1c8d8b713a7c54b5dd802a0f9ea19` | |
-| public/source-blend.mjs | `e166c0d9ee65733445d9c9db70e7c91ae5ececf544eed422383cfb3e1185c62e` | |
-| public/spring-physics.mjs | `b36783b4b8896f89066aa8b65d811d82067074db00104488343287c6f78e2590` | |
-| public/three-view-data.mjs | `9878d78842cadb89f8bb8af36739a5f78fd97ab3759a8d38fe0efa1a662c4fdd` | |
-| public/three-view-import.mjs | `b8ce5964ea5c019f0e0f32f3899e33926b02c409c9224a0aa2c973cb5a6df1a1` | |
+| public/image-background.mjs | `f62665ad19c9bd176c162b57f87b2862d1cffc7bca68352e2e11f0f4ac1a5602` | `packages/avatar/image-background.mjs` |
+| public/image-info.mjs | `68a7738aeeb3d518bf79f064ad2c33f82107213263dcd59114c1aff3b676bfd2` | `packages/avatar/image-info.mjs` |
+| public/image-metadata.mjs | `5a91f456875bf9490390e42f04dfa989acf90ab66fd1b027b6fc958dea92929d` | `packages/avatar/image-metadata.mjs` |
+| public/image-package.mjs | `b950880b5f96f333c9ecf8c31c12fb34088d2a19ab4ef1be03cfe43095663277` | `packages/avatar/image-package.mjs` |
+| public/images.mjs | `dffa3f7fcf73c84c5339997962e9cb3dbed1471871500a5fa46eeea4eb96b856` | `packages/avatar/images.mjs` |
+| public/journey.mjs | `511e05265f60b8e754dfcb0fcbadda0ee28a522e202927f94f9e12c344a5e0dd` | `packages/avatar/journey.mjs` |
+| public/locales.mjs | `1cb50ba1f03e1e23a7b31c230a9ca2babb676917c5e95949c87aa77e15a7d177` | `packages/avatar/locales.mjs` |
+| public/material-preview.mjs | `14540fcea8d3b93de815f803795fbb669fbc857761f281924d023136653d9e2c` | `packages/avatar/material-preview.mjs` |
+| public/models.mjs | `43cb553bd1b06d852b0349dccd0aca9da33014ad2b91df642e24b4f3120e067a` | `packages/avatar/models.mjs` |
+| public/mtoon-materials.mjs | `53cb00d63472b3253cc00ff2d65a863fda1b39b4c0ead41b5fe7f7ffb4e2846f` | `packages/avatar/mtoon-materials.mjs` |
+| public/mtoon-profile.json | `168d12c8c811994870fd4f1061933ada4810120c2ed58d0b2fcc52d91d3deec0` | `packages/avatar/mtoon-profile.json` |
+| public/mtoon-vrm.mjs | `fa57c822a9c3996c8922f0e1a16c3b0135d6d538a78257a6dd6fa386a15312b0` | `packages/avatar/mtoon-vrm.mjs` |
+| public/preview-avatar.mjs | `18e70d49aeb456e77dea8eb52a821adf5e74ee3722d953c4a0f0fe14b2c2ba72` | `packages/avatar/preview-avatar.mjs` |
+| public/preview-gltf.mjs | `1647509e47222d9294636ef0c83e62001d659438f1a4859cc4fa8c45ec945404` | `packages/avatar/preview-gltf.mjs` |
+| public/production-files.mjs | `70b41f8a8b4c10b6b2e6a5096762ea98f201cfda6f33048ce817c714bbd2cf00` | `packages/avatar/production-files.mjs` |
+| public/production.mjs | `19194c9eb018e807b09720e19acbe1ef9c01b52a2dc154364138da32586cd3bc` | `packages/avatar/production.mjs` |
+| public/project.mjs | `95fbbb7e6ee6247b50026a83874d7f0dbf9c70e99b64b52d783e902b14ddd716` | `packages/avatar/project.mjs` |
+| public/review-vrm.mjs | `0c53f8bb90ba993569b4ef5b66677ad09b8b7bd656156d0456178d75cf9e7a70` | `packages/avatar/review-vrm.mjs` |
+| public/review-walk-data.mjs | `a884bfb13fab5488a571a16764298051b87e6bade3bc5b7dc35627927c453667` | `packages/avatar/review-walk-data.mjs` |
+| public/review-walk.mjs | `bcf76c2a6de9838779903173515c4786cf85410235c710d50a747aad6f795011` | `packages/avatar/review-walk.mjs` |
+| public/rig-guide-data.mjs | `fa04a78aacd02528297a0a6102db63a563a8765943ab28838aff315e0eb7b18f` | `packages/avatar/rig-guide-data.mjs` |
+| public/rig-guide.mjs | `faf87f4106d2a5543dd88e769c14493bd0faa19a561456073cc9dda8c19dbe98` | `packages/avatar/rig-guide.mjs` |
+| public/rig-review.mjs | `23b7a84e966c7ab90bc98ae9e8f82194a99106333e131df391e5818bab41b426` | `packages/avatar/rig-review.mjs` |
+| public/roundtrip.mjs | `54bca4d6f9bfadcd7081b43eb65bff275827b2571b370bcdd8e95e42a8b1372b` | `packages/avatar/roundtrip.mjs` |
+| public/schema.mjs | `f4fb56ada2bd9fb4d06bc434c155d0a5d8f1c8d8b713a7c54b5dd802a0f9ea19` | `packages/avatar/schema.mjs` |
+| public/source-blend.mjs | `e166c0d9ee65733445d9c9db70e7c91ae5ececf544eed422383cfb3e1185c62e` | `packages/avatar/source-blend.mjs` |
+| public/spring-physics.mjs | `b36783b4b8896f89066aa8b65d811d82067074db00104488343287c6f78e2590` | `packages/avatar/spring-physics.mjs` |
+| public/three-view-data.mjs | `9878d78842cadb89f8bb8af36739a5f78fd97ab3759a8d38fe0efa1a662c4fdd` | `packages/avatar/three-view-data.mjs` |
+| public/three-view-import.mjs | `b8ce5964ea5c019f0e0f32f3899e33926b02c409c9224a0aa2c973cb5a6df1a1` | `packages/avatar/three-view-import.mjs` |
 | public/vendor/BufferGeometryUtils.js | `5beb9dc7e9248a32f7b5e8cc0dd5fd4054d227d8e19a3a98b4715f6d2784c4ef` | |
 | public/vendor/FBXLoader.js | `0efc8a185f483aafaa81a03ab21e6a5d3caffadeb5eb0acc8299a19d02d14aca` | |
 | public/vendor/GLTFLoader.js | `956746f80fe2af1650a6c0b156ac619f2c66ab9fc697e1d81d3bce1e4654a5d0` | |
@@ -112,112 +112,112 @@ The local copy of the kit matches the manifest for every code, script, skill and
 | public/vendor/three-vrm-animation.module.js | `1075b04bb2a2682ca1f67035b06a7408e2afc62d90b3612768f90e13f2636227` | |
 | public/vendor/three-vrm.module.js | `1a7170a8adbc2cb54a8912d017afc33282f16c62c680ab333c2263e845537234` | |
 | public/vendor/three.module.js | `da7f8aecb0b1e4a55e820cce5dc5a5a8eb13dc379758f215e8fb07937be7a6a3` | |
-| public/vrm-expression-map.mjs | `b78f894ca4694143c5cdc241cadc7e194e146fec4fc55d7cccc361ad4f0e4ff5` | |
-| public/weight-plan.mjs | `ffb3d4f94b5a52b70e96e691ab3ad9569737d1298efa0cc5a87651b773daf66b` | |
-| public/workflow.mjs | `5fc6c70c3e1e19db00d72a06ebf20064f7b29e8820c10c734825faec92c738cd` | |
-| scripts/agent-session.mjs | `4434604fda2c9a95ec8b230648024a1f3c4d6420e6b5906c05d79b0b1627d005` | |
-| scripts/apply-skirt-colliders.py | `b5d178b3f5bff63fac167be4d8cc50d7f91f0ecef8ee2e8314e861b3c649ab7d` | |
-| scripts/early-place.mjs | `9ccd084309c340d860d9c6af5d9317c2619f0ed19129c6a4901d221b2eeadf02` | |
-| scripts/early-store.mjs | `9c6e0b887c2e3a474af282cf4e391f407765dd1af5fb50290c7eae3ed6328aa1` | |
-| scripts/early.mjs | `322a39ab2c3e2b01755a1e5c1e353b8f92a688160cb13f9aabcbf1c71c341888` | |
-| scripts/export-review.py | `fa5896eb74e4f980ed0c49796d582701931c02179ad55f5dcfa864813bf97cec` | |
-| scripts/export-rig.py | `76f50fa0895079d36c38355680ef6ed6d5f8c5ef74ff76c8833dd49ca1558dd7` | |
-| scripts/expression-lab.mjs | `ff2f033da6b807ae095bb6c3d4c7cc20ae2679a6fee8927b4815dc97b310f1fe` | |
-| scripts/expression-mask.py | `6f266e1acbb6961ac929e5e702cdb80693f71c3535151e136c942503561f0ed0` | |
-| scripts/expression-gaze.py | `c54d43456fdb79f665ec0112dd6573c26f985aa843f4dca0a4433571371ec9f6` | |
-| scripts/expression-studio.py | `b21c37a4c81de43d4e0578a343e063e82d6c159ce567de6a924d002d27db74b0` | |
-| scripts/expression-transfer.py | `582b64e94f7ad6f00c90177d8513bec0e0a91ded008a0cb6f250cf0ae016b455` | |
-| scripts/expressions.mjs | `ed0b12d234436049f4c5d14318857bc9f39badb271c05a0fa3bf01f2477ccc25` | |
-| scripts/image-png.mjs | `9635ea4974355c783d6a8fb27d30b70e9aee4d46a4e32b7d8945176592db9ce4` | |
-| scripts/image-to-png.py | `3b44d0300fe5f9f621f8754bfc52010869c027eb947de53453e78031bddb1062` | |
-| scripts/integrate-expressions.py | `6fbf5da2be722bc1bb55bb42afbd75e1328d1f2ebd93ff80854a14ea34f5c7c3` | |
-| scripts/late/blender.mjs | `73ca7baf81924813ec79485331584a49251236814e1e556e3b3e80365a93147e` | |
-| scripts/late/expressions.mjs | `d787e50e258afb4df939b1486749724d03095afe2301b400a5352b3273173af9` | |
-| scripts/late/rig.mjs | `562c8c18913a6f776362654bd83b4f6bda836f6c64308775c23c906200e1b99b` | |
-| scripts/late/undo.mjs | `ca367c5ae87b43ab75fb9b075cb6ae009e231712ecb8d87724faad9d0b3de511` | |
+| public/vrm-expression-map.mjs | `b78f894ca4694143c5cdc241cadc7e194e146fec4fc55d7cccc361ad4f0e4ff5` | `packages/avatar/vrm-expression-map.mjs` |
+| public/weight-plan.mjs | `ffb3d4f94b5a52b70e96e691ab3ad9569737d1298efa0cc5a87651b773daf66b` | `packages/avatar/weight-plan.mjs` |
+| public/workflow.mjs | `5fc6c70c3e1e19db00d72a06ebf20064f7b29e8820c10c734825faec92c738cd` | `packages/avatar/workflow.mjs` |
+| scripts/agent-session.mjs | `4434604fda2c9a95ec8b230648024a1f3c4d6420e6b5906c05d79b0b1627d005` | `pipelines/avatar/agent-session.mjs` |
+| scripts/apply-skirt-colliders.py | `b5d178b3f5bff63fac167be4d8cc50d7f91f0ecef8ee2e8314e861b3c649ab7d` | `pipelines/avatar/apply-skirt-colliders.py` |
+| scripts/early-place.mjs | `9ccd084309c340d860d9c6af5d9317c2619f0ed19129c6a4901d221b2eeadf02` | `pipelines/avatar/early-place.mjs` |
+| scripts/early-store.mjs | `9c6e0b887c2e3a474af282cf4e391f407765dd1af5fb50290c7eae3ed6328aa1` | `pipelines/avatar/early-store.mjs` |
+| scripts/early.mjs | `322a39ab2c3e2b01755a1e5c1e353b8f92a688160cb13f9aabcbf1c71c341888` | `pipelines/avatar/early.mjs` |
+| scripts/export-review.py | `fa5896eb74e4f980ed0c49796d582701931c02179ad55f5dcfa864813bf97cec` | `pipelines/avatar/export-review.py` |
+| scripts/export-rig.py | `76f50fa0895079d36c38355680ef6ed6d5f8c5ef74ff76c8833dd49ca1558dd7` | `pipelines/avatar/export-rig.py` |
+| scripts/expression-lab.mjs | `ff2f033da6b807ae095bb6c3d4c7cc20ae2679a6fee8927b4815dc97b310f1fe` | `pipelines/avatar/expression-lab.mjs` |
+| scripts/expression-mask.py | `6f266e1acbb6961ac929e5e702cdb80693f71c3535151e136c942503561f0ed0` | `pipelines/avatar/expression-mask.py` |
+| scripts/expression-gaze.py | `c54d43456fdb79f665ec0112dd6573c26f985aa843f4dca0a4433571371ec9f6` | `pipelines/avatar/expression-gaze.py` |
+| scripts/expression-studio.py | `b21c37a4c81de43d4e0578a343e063e82d6c159ce567de6a924d002d27db74b0` | `pipelines/avatar/expression-studio.py` |
+| scripts/expression-transfer.py | `582b64e94f7ad6f00c90177d8513bec0e0a91ded008a0cb6f250cf0ae016b455` | `pipelines/avatar/expression-transfer.py` |
+| scripts/expressions.mjs | `ed0b12d234436049f4c5d14318857bc9f39badb271c05a0fa3bf01f2477ccc25` | `pipelines/avatar/expressions.mjs` |
+| scripts/image-png.mjs | `9635ea4974355c783d6a8fb27d30b70e9aee4d46a4e32b7d8945176592db9ce4` | `pipelines/avatar/image-png.mjs` |
+| scripts/image-to-png.py | `3b44d0300fe5f9f621f8754bfc52010869c027eb947de53453e78031bddb1062` | `pipelines/avatar/image-to-png.py` |
+| scripts/integrate-expressions.py | `6fbf5da2be722bc1bb55bb42afbd75e1328d1f2ebd93ff80854a14ea34f5c7c3` | `pipelines/avatar/integrate-expressions.py` |
+| scripts/late/blender.mjs | `73ca7baf81924813ec79485331584a49251236814e1e556e3b3e80365a93147e` | `pipelines/avatar/late/blender.mjs` |
+| scripts/late/expressions.mjs | `d787e50e258afb4df939b1486749724d03095afe2301b400a5352b3273173af9` | `pipelines/avatar/late/expressions.mjs` |
+| scripts/late/rig.mjs | `562c8c18913a6f776362654bd83b4f6bda836f6c64308775c23c906200e1b99b` | `pipelines/avatar/late/rig.mjs` |
+| scripts/late/undo.mjs | `ca367c5ae87b43ab75fb9b075cb6ae009e231712ecb8d87724faad9d0b3de511` | `pipelines/avatar/late/undo.mjs` |
 | scripts/launch.mjs | `7c75ec4193bbab4cc5aa87cc76c05df1ac5366cdb9746d8cdcb8f03d183c8e7b` | |
-| scripts/mtoon-export.py | `502eafbfdb83a1fe7c536d0ab26efdaba03f41a27f734f1177266cf889647991` | |
-| scripts/normalize-donor.py | `5a3352a38332ea9f241d58b1fec81815eb1378173074bbe8dfb458c98a040dfa` | |
-| scripts/plan-skirt-colliders.py | `c8eb1be2928fe3863326d9bd43ae2509bbcc54b338d77580c7d5c6af741c4527` | |
-| scripts/production.py | `135803efb091c0c113b5287376e6207086529b0ef1946c6035006c9355d72547` | |
-| scripts/project-write.mjs | `9554ad1537d8e65e9030b562acaf6c64557fbb1bd4ddc4b6fda204d4e226a4fd` | |
-| scripts/register-images.mjs | `c04a8e2d67e4e89119db3ab28d737d87c2dab9fe1a1e6a4dbc212a234acf74ce` | |
-| scripts/requests/kind.mjs | `20a0649f66e04e82e7db56b716776b2c4bf304db03d2b6dbe588cf6db07d7ce9` | |
-| scripts/requests/kinds/expressions-redo.mjs | `802140be61106572fc39c2e17e6a67f0337dd845f2d0172596fb474e1abb49e5` | |
-| scripts/requests/kinds/expressions.mjs | `e1624fd566abf19ad1acdc7d653fdd0edcb2fb1e7e3b25845f0ff850c05f9510` | |
-| scripts/requests/kinds/free.mjs | `41339a6262773305d9a49cf409dfae2167fc9609f317d3160e1b8636a5663fcc` | |
-| scripts/requests/kinds/image-fix.mjs | `d78eb23ff11620998afd8878cdd5b86b3178712418e5065b743e742396cfbc82` | |
-| scripts/requests/kinds/images.mjs | `63bc0d953a497d087a6c29e6e51ee24abe3d164ea2652c851c2c15591d401d73` | |
-| scripts/requests/kinds/materials.mjs | `f9cb2a7f268b2e09d5f62be3045949a1758abec75ee3413d1f24eb602ec79177` | |
-| scripts/requests/kinds/models.mjs | `7c6007425874fd9966ee9a30e88bc8f9b202c1a3bd23df2da1c6d9e71c712c4d` | |
-| scripts/requests/kinds/regenerate.mjs | `b285cd06dc552108d99d493ca65052951930ad7eea0a6be5cd11a2d48457bf81` | |
-| scripts/requests/kinds/rig.mjs | `8920f3e4e0141906baf9a19fff94e57170b721e41355fdae71889e7c4170ecf0` | |
-| scripts/requests/registry.mjs | `8c6edcad200b36ffde49e4c2b6bd899cc3b796e56f7340f957f0e5449a12037a` | |
-| scripts/requests/remake.mjs | `7025d9d7337b81fb90af2a0f46886395c43396f6fe853ce069930450e59c3b02` | |
-| scripts/requests/store.mjs | `22da9ecd9697b3223e04324e80cef849d74c8d2c973b1a50b6350c2f6fcb3ba7` | |
-| scripts/requests/text.mjs | `70292ad406aa6cde8b04e9ccb58c361a376f51032030d7208a3174d95e1d502c` | |
-| scripts/rig.mjs | `06f920291db7f4d67c12bbd7a012622db978af146f4c8a99b3936279a31b142e` | |
-| scripts/source-blend.mjs | `103454b202b796fe3c02313601b9982cb31f5350ffc3e3551c052e28dcfb1d6b` | |
-| scripts/spring-setup.py | `7a2781671edbff6031da334e04e4449e9408115994637e7afa0ad90904d08541` | |
-| scripts/store/atomic.mjs | `b618d1fe9c31b6288eb158227d233e35e225207c1dc46f07df5303dce7e87c22` | |
-| scripts/store/characters.mjs | `f59bdc74eb773f963cad7e4effc0b756bf1dca15903e307204e81e6d5e3a051e` | |
-| scripts/store/paths.mjs | `a04e46ca98c0f95d87ef4ab04f84869b525ad59b651946dc99448e4144f216aa` | |
-| scripts/store/progress.mjs | `8c5dbfbc6af59127e3cc62aed67f2b58605f20234b77676ce163932f94c22800` | |
-| scripts/store/project-folder.mjs | `ef6f53cd1fac9e6df262117f22fd57bee009a0222dc0e6f5f851906d8f883780` | |
-| scripts/store/prune.mjs | `72f43d277e01205414055e8f05b05f2fdeda6465725fcbeab703eb249c4ab9ea` | |
-| scripts/store/settings.mjs | `6f01d1dd1c67a58f0d8dcaac57884136950e48c30c43e8433ea9905ecb15fa4b` | |
-| scripts/transfer-weights.py | `9e1432193a0e0e27835f1112f37583b6afe33bebb819f7fcc292ad0612f8451b` | |
-| scripts/tripo-project.mjs | `2e39d97bb0f67496414ceb5903f935651695072b33991be0f1df6d7f50ea2a1d` | |
-| scripts/tripo-receive.mjs | `2ea1443663b1905922d5dc5e6398e866740ba4b2e44cafe3580b7e74fa90de6a` | |
-| scripts/tripo-upload.mjs | `56fee5dd086c627979a8188b65beb9ceea35efa180b39d40c36476c13e634c2c` | |
-| scripts/verify-springs.mjs | `1558eaa46ce410d2184472dfc6089649b0a905232e966f3291e2a86e30d85d72` | |
-| scripts/verify-gaze.mjs | `d2184c6faf309dac80dbfd54203f82ac5fbe5e8c4a0e9a4fed126b51338e09c6` | |
-| scripts/verify-vrm-expressions.mjs | `2494c9fc432da851a7d117341018f67cef8455b094d838a41c56c83700e6543a` | |
-| skills/avatar-expression-authoring/SKILL.md | `fb7006e49713f2dd0e04dc55870af7b5ad41eb86c34d337edf467ce0bf60936c` | |
-| skills/avatar-expression-authoring/agents/openai.yaml | `71ee430c7a6022d6a225dc507b94954127a1b16eaaec9fca9089917220f5d275` | |
-| skills/avatar-expression-authoring/references/anatomy.md | `44c0a996ff25792f09d1f4f783f9938159cdd2cdd464780de90b2c23a3dfb3e8` | |
-| skills/avatar-expression-authoring/references/commands.md | `9a124ce009c9bf866ad50983cc9232a966c889acf090cc1bcbfa31873888e3c5` | |
-| skills/avatar-expression-authoring/references/diagnostics.md | `5a73c51b354b7876b8ac8b520c899d4ab41de134c03ed488c3b39004bc93fb9e` | |
-| skills/avatar-expression-authoring/references/gaze.md | `b872bdc9af11fa8f5b24971b43006f5e6560810f9e81c8f1db809eed6a761b42` | |
-| skills/avatar-expression-authoring/references/integration.md | `f52659f8015a78befbe95c4cf65c98a867c7e7d3e47e77ac0ef493b0cbda6adb` | |
-| skills/avatar-expression-authoring/references/transfer.md | `2f144f9aa357862208c57f64067446d942801e048f41ee2c60915f638173f79e` | |
-| skills/avatar-expression-authoring/references/visual-quality.md | `90029d2711d77c3ce8d6a2746273d674ebb0c9a5eb108137f7fefd9657471afc` | |
-| skills/avatar-free-edit/SKILL.md | `81b260e4d210d4f6d41edb4ecbaaf451b2dafcdf66d0978abe95a3f8e938342a` | |
-| skills/avatar-rigging/SKILL.md | `a7616d0fc1419b8ce2b43a74d9f51d1fe115bf62a980bb4a9b42a44f61d98956` | |
-| skills/avatar-spring-setup/SKILL.md | `5a79887ed12b82ab32310d3c645cadb4c1f66914bed28707e768412eb752ec5b` | |
-| skills/avatar-spring-setup/references/collider-application.md | `fb9ce870efc9b09713838123fb0796b3a50b081f023a72b2f5e4ba4e4f5754ab` | |
-| skills/avatar-spring-setup/references/skirt-placement.md | `f122491591a36becfe5d832ffa6d6d153c072200e8ca8f4afb489b0a43ee5bd6` | |
-| skills/avatar-weight-transfer/SKILL.md | `50df5722a0338b8ffbb1e46f3fa5153fb3854b4051cee2866ac14e3c2e84ceec` | |
-| skills/avatar-weight-transfer/references/retransfer.md | `83a761d617cf10657a5bc3bcbecfc28684d91db98162c46ac5e36a56ed388ab1` | |
-| skills/avatar-weight-transfer/scripts/body_finish.py | `9010d4740314dbd9c87037be59f6f620cfc4f8604e37c5866c88accccb268fcb` | |
-| skills/avatar-weight-transfer/scripts/from_guide.py | `d28b37cc089b41188d8287efd54b9c41a941cca3725e282d85a955dfb82edab9` | |
-| skills/avatar-weight-transfer/scripts/replace_body.py | `e4a9d3c692f252eac5e9d8769ac1f29b5fa605930d74ab35c6bfff22a97395eb` | |
-| skills/avatar-weight-transfer/scripts/transfer.py | `7b147cf30fe8e03350cec3da1dcfaa0f685f501f01fcca82b890a17328ab0c23` | |
-| skills/character-images/SKILL.md | `e8849e52f6376cc3e722b7e0c794b4e4dd7674b55242b3c2eb6f7690e95b3da6` | |
-| skills/character-images/agents/openai.yaml | `f47e664296ba4a86cdc2cb041ddfb30ca73df87bb0585e34010ddcca93fc3a46` | |
-| skills/character-images/references/claude-image-generation.md | `5c659d69faa764c33b4237867697375683110446ae20b03f5fbf8ac80ba01f67` | |
-| skills/character-images/references/painting.md | `ed2aaa3a6ecddcc0a50515f6afe652b58abd18360bce1ef74582650411e198bc` | |
-| skills/character-images/references/part-contract.md | `a07661577e3727117f14baa638dda6dfb08a418bdff753fdef1d0744c157f158` | |
-| skills/character-images/references/prompts.md | `d82ba47bdcc4561d1d14d0c1201164dbaa4c42cfc8c9c9d90573fe4f5b00ef1e` | |
-| skills/character-images/references/reference-research.md | `135b1ee64925c6287425adc0a999b81e77ebe740c18d512a251a49c44b6ba245` | |
-| skills/character-images/scripts/check_assets.py | `4559304a64cdb4dcbe4ce7f6510e2e9cf86bf821efb8c564039bd533c0e96b2e` | |
-| skills/charakit-project/SKILL.md | `07de811505a633cd0002ad9699b2f8c43774054b24a408e52023cac4bab1a7cb` | |
-| skills/charakit-project/scripts/import_models.py | `c76043015411850cb58b01683bd9f7b70755994346ff10c41a38b674c7bd8258` | |
-| skills/charakit-project/scripts/production_data.py | `6004d4e03a9d44dec9e54eb8572d3315db89177746f679876af7095673f0e291` | |
-| skills/charakit-project/scripts/unpack.py | `cb6afee5488fc225f9ceef9b0df95c084fee71843788c09f98ed334711e62491` | |
-| skills/tripo-agent-workflow/SKILL.md | `ff7dff377504fd2bd8afb75708f01f974e32d8bb28aa5d145abd9d381d2e2967` | |
-| skills/tripo-agent-workflow/agents/openai.yaml | `6753773734e556b26c8f5ed2e95515e4ef2cb3678ff69ff0f893f8a3d7af9007` | |
-| skills/tripo-agent-workflow/references/retexture-images.md | `5fd7697164d285ac41f6a7785931cc703fa3439e891da807bdc5431a1d2a5f08` | |
-| assets/donor/weighted-body.blend | `f18be79c8a3ef05eb7d04918025928aa0605a989c813a0872e05b0f55857036c` | |
-| assets/expression-authoring/deformation-guide.svg | `3c0521ee5d294ae46e510a7ceff97e272bc3d0ccac7bbfde542990aa60716419` | |
-| assets/expression-authoring/feature-poses.json | `974f816529dc8a2cb67632a6b996d9b63e23812626cf9a3fe88d2367ce2f13ff` | |
-| assets/expression-authoring/pose-guide.png | `e118b416375136cfc1d1df1ed3a14943b16628ef3411292ad2a5e9ca705f9be5` | |
-| assets/expression-authoring/skin-blink-mask.json | `bd223ed938641505e98b7e3c0fe4178e935b49c61ea404855d3c70bf2c576088` | |
+| scripts/mtoon-export.py | `502eafbfdb83a1fe7c536d0ab26efdaba03f41a27f734f1177266cf889647991` | `pipelines/avatar/mtoon-export.py` |
+| scripts/normalize-donor.py | `5a3352a38332ea9f241d58b1fec81815eb1378173074bbe8dfb458c98a040dfa` | `pipelines/avatar/normalize-donor.py` |
+| scripts/plan-skirt-colliders.py | `c8eb1be2928fe3863326d9bd43ae2509bbcc54b338d77580c7d5c6af741c4527` | `pipelines/avatar/plan-skirt-colliders.py` |
+| scripts/production.py | `135803efb091c0c113b5287376e6207086529b0ef1946c6035006c9355d72547` | `pipelines/avatar/production.py` |
+| scripts/project-write.mjs | `9554ad1537d8e65e9030b562acaf6c64557fbb1bd4ddc4b6fda204d4e226a4fd` | `pipelines/avatar/project-write.mjs` |
+| scripts/register-images.mjs | `c04a8e2d67e4e89119db3ab28d737d87c2dab9fe1a1e6a4dbc212a234acf74ce` | `pipelines/avatar/register-images.mjs` |
+| scripts/requests/kind.mjs | `20a0649f66e04e82e7db56b716776b2c4bf304db03d2b6dbe588cf6db07d7ce9` | `apps/api/avatar/requests/kind.mjs` |
+| scripts/requests/kinds/expressions-redo.mjs | `802140be61106572fc39c2e17e6a67f0337dd845f2d0172596fb474e1abb49e5` | `apps/api/avatar/requests/kinds/expressions-redo.mjs` |
+| scripts/requests/kinds/expressions.mjs | `e1624fd566abf19ad1acdc7d653fdd0edcb2fb1e7e3b25845f0ff850c05f9510` | `apps/api/avatar/requests/kinds/expressions.mjs` |
+| scripts/requests/kinds/free.mjs | `41339a6262773305d9a49cf409dfae2167fc9609f317d3160e1b8636a5663fcc` | `apps/api/avatar/requests/kinds/free.mjs` |
+| scripts/requests/kinds/image-fix.mjs | `d78eb23ff11620998afd8878cdd5b86b3178712418e5065b743e742396cfbc82` | `apps/api/avatar/requests/kinds/image-fix.mjs` |
+| scripts/requests/kinds/images.mjs | `63bc0d953a497d087a6c29e6e51ee24abe3d164ea2652c851c2c15591d401d73` | `apps/api/avatar/requests/kinds/images.mjs` |
+| scripts/requests/kinds/materials.mjs | `f9cb2a7f268b2e09d5f62be3045949a1758abec75ee3413d1f24eb602ec79177` | `apps/api/avatar/requests/kinds/materials.mjs` |
+| scripts/requests/kinds/models.mjs | `7c6007425874fd9966ee9a30e88bc8f9b202c1a3bd23df2da1c6d9e71c712c4d` | `apps/api/avatar/requests/kinds/models.mjs` |
+| scripts/requests/kinds/regenerate.mjs | `b285cd06dc552108d99d493ca65052951930ad7eea0a6be5cd11a2d48457bf81` | `apps/api/avatar/requests/kinds/regenerate.mjs` |
+| scripts/requests/kinds/rig.mjs | `8920f3e4e0141906baf9a19fff94e57170b721e41355fdae71889e7c4170ecf0` | `apps/api/avatar/requests/kinds/rig.mjs` |
+| scripts/requests/registry.mjs | `8c6edcad200b36ffde49e4c2b6bd899cc3b796e56f7340f957f0e5449a12037a` | `apps/api/avatar/requests/registry.mjs` |
+| scripts/requests/remake.mjs | `7025d9d7337b81fb90af2a0f46886395c43396f6fe853ce069930450e59c3b02` | `apps/api/avatar/requests/remake.mjs` |
+| scripts/requests/store.mjs | `22da9ecd9697b3223e04324e80cef849d74c8d2c973b1a50b6350c2f6fcb3ba7` | `apps/api/avatar/requests/store.mjs` |
+| scripts/requests/text.mjs | `70292ad406aa6cde8b04e9ccb58c361a376f51032030d7208a3174d95e1d502c` | `apps/api/avatar/requests/text.mjs` |
+| scripts/rig.mjs | `06f920291db7f4d67c12bbd7a012622db978af146f4c8a99b3936279a31b142e` | `pipelines/avatar/rig.mjs` |
+| scripts/source-blend.mjs | `103454b202b796fe3c02313601b9982cb31f5350ffc3e3551c052e28dcfb1d6b` | `pipelines/avatar/source-blend.mjs` |
+| scripts/spring-setup.py | `7a2781671edbff6031da334e04e4449e9408115994637e7afa0ad90904d08541` | `pipelines/avatar/spring-setup.py` |
+| scripts/store/atomic.mjs | `b618d1fe9c31b6288eb158227d233e35e225207c1dc46f07df5303dce7e87c22` | `apps/api/avatar/store/atomic.mjs` |
+| scripts/store/characters.mjs | `f59bdc74eb773f963cad7e4effc0b756bf1dca15903e307204e81e6d5e3a051e` | `apps/api/avatar/store/characters.mjs` |
+| scripts/store/paths.mjs | `a04e46ca98c0f95d87ef4ab04f84869b525ad59b651946dc99448e4144f216aa` | `apps/api/avatar/store/paths.mjs` |
+| scripts/store/progress.mjs | `8c5dbfbc6af59127e3cc62aed67f2b58605f20234b77676ce163932f94c22800` | `apps/api/avatar/store/progress.mjs` |
+| scripts/store/project-folder.mjs | `ef6f53cd1fac9e6df262117f22fd57bee009a0222dc0e6f5f851906d8f883780` | `apps/api/avatar/store/project-folder.mjs` |
+| scripts/store/prune.mjs | `72f43d277e01205414055e8f05b05f2fdeda6465725fcbeab703eb249c4ab9ea` | `apps/api/avatar/store/prune.mjs` |
+| scripts/store/settings.mjs | `6f01d1dd1c67a58f0d8dcaac57884136950e48c30c43e8433ea9905ecb15fa4b` | `apps/api/avatar/store/settings.mjs` |
+| scripts/transfer-weights.py | `9e1432193a0e0e27835f1112f37583b6afe33bebb819f7fcc292ad0612f8451b` | `pipelines/avatar/transfer-weights.py` |
+| scripts/tripo-project.mjs | `2e39d97bb0f67496414ceb5903f935651695072b33991be0f1df6d7f50ea2a1d` | `pipelines/avatar/tripo-project.mjs` |
+| scripts/tripo-receive.mjs | `2ea1443663b1905922d5dc5e6398e866740ba4b2e44cafe3580b7e74fa90de6a` | `pipelines/avatar/tripo-receive.mjs` |
+| scripts/tripo-upload.mjs | `56fee5dd086c627979a8188b65beb9ceea35efa180b39d40c36476c13e634c2c` | `pipelines/avatar/tripo-upload.mjs` |
+| scripts/verify-springs.mjs | `1558eaa46ce410d2184472dfc6089649b0a905232e966f3291e2a86e30d85d72` | `pipelines/avatar/verify-springs.mjs` |
+| scripts/verify-gaze.mjs | `d2184c6faf309dac80dbfd54203f82ac5fbe5e8c4a0e9a4fed126b51338e09c6` | `pipelines/avatar/verify-gaze.mjs` |
+| scripts/verify-vrm-expressions.mjs | `2494c9fc432da851a7d117341018f67cef8455b094d838a41c56c83700e6543a` | `pipelines/avatar/verify-vrm-expressions.mjs` |
+| skills/avatar-expression-authoring/SKILL.md | `fb7006e49713f2dd0e04dc55870af7b5ad41eb86c34d337edf467ce0bf60936c` | `.agents/skills/avatar-expression-authoring/SKILL.md` |
+| skills/avatar-expression-authoring/agents/openai.yaml | `71ee430c7a6022d6a225dc507b94954127a1b16eaaec9fca9089917220f5d275` | `.agents/skills/avatar-expression-authoring/agents/openai.yaml` |
+| skills/avatar-expression-authoring/references/anatomy.md | `44c0a996ff25792f09d1f4f783f9938159cdd2cdd464780de90b2c23a3dfb3e8` | `.agents/skills/avatar-expression-authoring/references/anatomy.md` |
+| skills/avatar-expression-authoring/references/commands.md | `9a124ce009c9bf866ad50983cc9232a966c889acf090cc1bcbfa31873888e3c5` | `.agents/skills/avatar-expression-authoring/references/commands.md` |
+| skills/avatar-expression-authoring/references/diagnostics.md | `5a73c51b354b7876b8ac8b520c899d4ab41de134c03ed488c3b39004bc93fb9e` | `.agents/skills/avatar-expression-authoring/references/diagnostics.md` |
+| skills/avatar-expression-authoring/references/gaze.md | `b872bdc9af11fa8f5b24971b43006f5e6560810f9e81c8f1db809eed6a761b42` | `.agents/skills/avatar-expression-authoring/references/gaze.md` |
+| skills/avatar-expression-authoring/references/integration.md | `f52659f8015a78befbe95c4cf65c98a867c7e7d3e47e77ac0ef493b0cbda6adb` | `.agents/skills/avatar-expression-authoring/references/integration.md` |
+| skills/avatar-expression-authoring/references/transfer.md | `2f144f9aa357862208c57f64067446d942801e048f41ee2c60915f638173f79e` | `.agents/skills/avatar-expression-authoring/references/transfer.md` |
+| skills/avatar-expression-authoring/references/visual-quality.md | `90029d2711d77c3ce8d6a2746273d674ebb0c9a5eb108137f7fefd9657471afc` | `.agents/skills/avatar-expression-authoring/references/visual-quality.md` |
+| skills/avatar-free-edit/SKILL.md | `81b260e4d210d4f6d41edb4ecbaaf451b2dafcdf66d0978abe95a3f8e938342a` | `.agents/skills/avatar-free-edit/SKILL.md` |
+| skills/avatar-rigging/SKILL.md | `a7616d0fc1419b8ce2b43a74d9f51d1fe115bf62a980bb4a9b42a44f61d98956` | `.agents/skills/avatar-rigging/SKILL.md` |
+| skills/avatar-spring-setup/SKILL.md | `5a79887ed12b82ab32310d3c645cadb4c1f66914bed28707e768412eb752ec5b` | `.agents/skills/avatar-spring-setup/SKILL.md` |
+| skills/avatar-spring-setup/references/collider-application.md | `fb9ce870efc9b09713838123fb0796b3a50b081f023a72b2f5e4ba4e4f5754ab` | `.agents/skills/avatar-spring-setup/references/collider-application.md` |
+| skills/avatar-spring-setup/references/skirt-placement.md | `f122491591a36becfe5d832ffa6d6d153c072200e8ca8f4afb489b0a43ee5bd6` | `.agents/skills/avatar-spring-setup/references/skirt-placement.md` |
+| skills/avatar-weight-transfer/SKILL.md | `50df5722a0338b8ffbb1e46f3fa5153fb3854b4051cee2866ac14e3c2e84ceec` | `.agents/skills/avatar-weight-transfer/SKILL.md` |
+| skills/avatar-weight-transfer/references/retransfer.md | `83a761d617cf10657a5bc3bcbecfc28684d91db98162c46ac5e36a56ed388ab1` | `.agents/skills/avatar-weight-transfer/references/retransfer.md` |
+| skills/avatar-weight-transfer/scripts/body_finish.py | `9010d4740314dbd9c87037be59f6f620cfc4f8604e37c5866c88accccb268fcb` | `pipelines/avatar/avatar-weight-transfer/body_finish.py` |
+| skills/avatar-weight-transfer/scripts/from_guide.py | `d28b37cc089b41188d8287efd54b9c41a941cca3725e282d85a955dfb82edab9` | `pipelines/avatar/avatar-weight-transfer/from_guide.py` |
+| skills/avatar-weight-transfer/scripts/replace_body.py | `e4a9d3c692f252eac5e9d8769ac1f29b5fa605930d74ab35c6bfff22a97395eb` | `pipelines/avatar/avatar-weight-transfer/replace_body.py` |
+| skills/avatar-weight-transfer/scripts/transfer.py | `7b147cf30fe8e03350cec3da1dcfaa0f685f501f01fcca82b890a17328ab0c23` | `pipelines/avatar/avatar-weight-transfer/transfer.py` |
+| skills/character-images/SKILL.md | `e8849e52f6376cc3e722b7e0c794b4e4dd7674b55242b3c2eb6f7690e95b3da6` | `.agents/skills/character-images/SKILL.md` |
+| skills/character-images/agents/openai.yaml | `f47e664296ba4a86cdc2cb041ddfb30ca73df87bb0585e34010ddcca93fc3a46` | `.agents/skills/character-images/agents/openai.yaml` |
+| skills/character-images/references/claude-image-generation.md | `5c659d69faa764c33b4237867697375683110446ae20b03f5fbf8ac80ba01f67` | `.agents/skills/character-images/references/claude-image-generation.md` |
+| skills/character-images/references/painting.md | `ed2aaa3a6ecddcc0a50515f6afe652b58abd18360bce1ef74582650411e198bc` | `.agents/skills/character-images/references/painting.md` |
+| skills/character-images/references/part-contract.md | `a07661577e3727117f14baa638dda6dfb08a418bdff753fdef1d0744c157f158` | `.agents/skills/character-images/references/part-contract.md` |
+| skills/character-images/references/prompts.md | `d82ba47bdcc4561d1d14d0c1201164dbaa4c42cfc8c9c9d90573fe4f5b00ef1e` | `.agents/skills/character-images/references/prompts.md` |
+| skills/character-images/references/reference-research.md | `135b1ee64925c6287425adc0a999b81e77ebe740c18d512a251a49c44b6ba245` | `.agents/skills/character-images/references/reference-research.md` |
+| skills/character-images/scripts/check_assets.py | `4559304a64cdb4dcbe4ce7f6510e2e9cf86bf821efb8c564039bd533c0e96b2e` | `pipelines/avatar/character-images/check_assets.py` |
+| skills/charakit-project/SKILL.md | `07de811505a633cd0002ad9699b2f8c43774054b24a408e52023cac4bab1a7cb` | `.agents/skills/charakit-project/SKILL.md` |
+| skills/charakit-project/scripts/import_models.py | `c76043015411850cb58b01683bd9f7b70755994346ff10c41a38b674c7bd8258` | `pipelines/avatar/charakit-project/import_models.py` |
+| skills/charakit-project/scripts/production_data.py | `6004d4e03a9d44dec9e54eb8572d3315db89177746f679876af7095673f0e291` | `pipelines/avatar/charakit-project/production_data.py` |
+| skills/charakit-project/scripts/unpack.py | `cb6afee5488fc225f9ceef9b0df95c084fee71843788c09f98ed334711e62491` | `pipelines/avatar/charakit-project/unpack.py` |
+| skills/tripo-agent-workflow/SKILL.md | `ff7dff377504fd2bd8afb75708f01f974e32d8bb28aa5d145abd9d381d2e2967` | `.agents/skills/tripo-agent-workflow/SKILL.md` |
+| skills/tripo-agent-workflow/agents/openai.yaml | `6753773734e556b26c8f5ed2e95515e4ef2cb3678ff69ff0f893f8a3d7af9007` | `.agents/skills/tripo-agent-workflow/agents/openai.yaml` |
+| skills/tripo-agent-workflow/references/retexture-images.md | `5fd7697164d285ac41f6a7785931cc703fa3439e891da807bdc5431a1d2a5f08` | `.agents/skills/tripo-agent-workflow/references/retexture-images.md` |
+| assets/donor/weighted-body.blend | `f18be79c8a3ef05eb7d04918025928aa0605a989c813a0872e05b0f55857036c` | `packages/avatar/assets/donor/weighted-body.blend` |
+| assets/expression-authoring/deformation-guide.svg | `3c0521ee5d294ae46e510a7ceff97e272bc3d0ccac7bbfde542990aa60716419` | `packages/avatar/assets/expression-authoring/deformation-guide.svg` |
+| assets/expression-authoring/feature-poses.json | `974f816529dc8a2cb67632a6b996d9b63e23812626cf9a3fe88d2367ce2f13ff` | `packages/avatar/assets/expression-authoring/feature-poses.json` |
+| assets/expression-authoring/pose-guide.png | `e118b416375136cfc1d1df1ed3a14943b16628ef3411292ad2a5e9ca705f9be5` | `packages/avatar/assets/expression-authoring/pose-guide.png` |
+| assets/expression-authoring/skin-blink-mask.json | `bd223ed938641505e98b7e3c0fe4178e935b49c61ea404855d3c70bf2c576088` | `packages/avatar/assets/expression-authoring/skin-blink-mask.json` |
 | start-windows.cmd | `717a79897b8ddaf22b8ec563b4ac85fa0bd76272888bf9fbad5925a4af3d3f93` | |
 | start-mac.command | `d84de957420fdde4ab4cb0b3aec51973ded6d2b80b8967daa4facca31b2404d7` | |
 | package.json | `69770a1d7cb54ab63909dd8f040f1e08e6d24ddb48beb393e49281b51754221a` | |
 | .gitignore | `3daf22351715e9321f5389b7b40ea4ed2f8da52013b90e5323bf3b61af02ba53` | |
-| docs/project-AGENTS.md | `55a4da1ab28e6b6b613d8fdb3084e0b324e42f03b9832da9365c7d42ad5bf9d3` | |
+| docs/project-AGENTS.md | `55a4da1ab28e6b6b613d8fdb3084e0b324e42f03b9832da9365c7d42ad5bf9d3` | `.agents/avatar/project-AGENTS.md` |
 | THIRD_PARTY_NOTICES.md | `fab0031b1a715dfa4975c97363cab3c32588e3cfc71edc809289dc3aa137de0d` | |
 | CONTRIBUTING.md | `0b4cd55f14ed98cbb7461666bee2a30b56e91e8aec1049a03224102c7ba4faf5` | |
 | README.md | `69ac8a01b06646b4e3729e4b0d4081f8d95d64463a82007a327d0db64b972fd1` | |
@@ -237,7 +237,7 @@ The local copy of the kit matches the manifest for every code, script, skill and
 | docs/setup-codex.ko.md | `b6160deaae52f5a2833a355c5668cbcc7bbcb471d1e53821333bc74c48c84f0b` | |
 | docs/setup-codex.zh-CN.md | `6fc921b65c3f68c14f51af2fbbd9b2f073dc3b4d376ff02deec37f4f53a53ddc` | |
 | docs/expression-authoring.ja.md | `e1c681d1193018f6834c5f46e0be3e5a9a3b0f7c1ed797ce6fd9329509a08ccd` | |
-| docs/vrm-expression-integration.md | `1228958ffb58fb838a7294f188613be6542015814594409c0488947a84c95b8d` | |
+| docs/vrm-expression-integration.md | `1228958ffb58fb838a7294f188613be6542015814594409c0488947a84c95b8d` | `.agents/avatar/vrm-expression-integration.md` |
 | docs/images/readme-hero.png | `24ce599d13d4e9520081349935aab3aed0917c564212cc81f76fa23ea0fde765` | |
 | docs/images/readme/showcase-dance.gif | `91459d29f267fb6cdd922dede4fd0a9c745ee8def18f012d2a84e0732a11e7f2` | |
 | docs/images/readme/showcase-lobby.gif | `6649f27103393daa080fc161cd0e1fb6b89e84e0040330072486f65dcca0fa6d` | |
@@ -317,5 +317,5 @@ The local copy of the kit matches the manifest for every code, script, skill and
 | docs/images/zh-CN/review.jpg | `901bdd98846748e52d8ec23bd3292e7657c7a1bdf838dca35a5e2a6cc732fd2d` | |
 | docs/images/zh-CN/preview.jpg | `d678f23b392da075a9071bc8848359a7d4db9d7bdc2c446d89ab2af04e9f5c11` | |
 | docs/images/zh-CN/free-request.jpg | `dbdd6fda16b22bf3945ea130bbb637289d14f2d2dd4abe4fe535c5366e1edc6f` | |
-| AGENTS.md | `f242aba7d38610adbe20e44eafd539300058e32e200e8ce1495d1da80d621669` | |
+| AGENTS.md | `f242aba7d38610adbe20e44eafd539300058e32e200e8ce1495d1da80d621669` | `.agents/avatar/AGENTS.md` |
 | CLAUDE.md | `d631d88045f74623d568adfb4783b72e3d1b732330d749bc6c72e6648d4581d3` | |
