@@ -1,0 +1,303 @@
+// Xưởng nhân vật (round A3): an in-browser AvatarApi (apps/studio/avatar/api.ts) for the tests and for the workspace
+// until A2 serves the project's routes. Nothing leaves the page and nothing is kept across a reload. It follows the
+// kit's rules (charakuru/server-*.mjs, charakuru/scripts/requests/store.mjs) where the screen can see them:
+//   - one request at a time: a draft (preview) keeps nothing; copying makes it the request (stage copied);
+//   - `begin` locks the character (stage lock, then run with each progress); while locked every write on it is refused
+//     (locked), and a request for another character is refused (request_busy);
+//   - `complete` moves the character to the kind's step; `fail` keeps the request as failed until it is dismissed;
+//   - cancel while locked puts the character back as it was at begin;
+//   - remake goes back to an earlier step (optionally on a copy), finished goes off.
+// `agent` plays the agent's side (pipelines/avatar/agent-session.mjs: begin, progress, complete, fail) for the tests.
+import { AvatarError, type AvatarApi, type Character, type Detail, type Early, type Info, type Job, type Request } from "./api";
+import { kindOf, placeIndex, RUNNING, type KindId, type Place, type StepId } from "./steps";
+
+/** The work list each kind reports through, as the agent's begin prints it (the real one comes from the server). */
+const WORK: Record<KindId, string[]> = {
+  images: ["Đọc ảnh gốc và đặc điểm cần giữ", "Vẽ đầu bốn hướng", "Vẽ thân bốn hướng", "Vẽ ba mặt", "Ghi ảnh vào nhân vật"],
+  "image-fix": ["Đọc dấu và ghi chú", "Vẽ lại ảnh có dấu", "Ghi ảnh vào nhân vật"],
+  models: ["Gửi ảnh lên Tripo", "Dựng mesh đầu", "Dựng mesh thân", "Nhận mesh về"],
+  regenerate: ["Dựng lại phần đã chọn", "Nhận mesh về"],
+  materials: ["Tách phần", "Trải UV", "Vẽ texture 4K", "Ghép đầu và thân", "Gắn MToon"],
+  rig: ["Rig VRM qua Tripo", "Chuyển trọng số từ rig mẫu", "Thêm xương tóc và lò xo", "Xuất VRM xem thử"],
+  expressions: ["Dựng biểu cảm trong Blender", "Gắn biểu cảm vào VRM", "Xuất VRM xem thử"],
+  "expressions-redo": ["Đọc ghi chú", "Sửa biểu cảm", "Xuất VRM xem thử"],
+  free: ["Đọc việc cần làm", "Sửa trong Blender", "Xuất VRM xem thử"],
+};
+const INFO: Omit<Info, "name"> = { author: "", version: "1.0", contact: "", avatar: "everyone", commercial: "personalNonProfit", modify: "prohibited", credit: "required" };
+const LEVEL: Record<StepId, number> = { source: 0, images: 1, candidates: 2, proportion: 2, rig: 3, expressions: 4, review: 4 };
+
+interface Row {
+  id: string;
+  name: string;
+  updatedAt: string;
+  step: StepId;
+  finished: boolean;
+  features: string;
+  info: Omit<Info, "name">;
+  gazeScale: number;
+}
+interface Live extends Request {
+  /** The character as it was at begin: put back by a cancel while locked. */
+  base?: Row;
+}
+
+const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const token = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ALPHABET[b % 36]).join("");
+const clone = <T>(v: T): T => structuredClone(v);
+
+export function mockAvatarApi(o: { seed?: boolean } = {}) {
+  const rows = new Map<string, Row>();
+  let current: Live | null = null;
+  let clock = Date.parse("2026-12-21T09:00:00Z");
+  const now = () => new Date((clock += 1000)).toISOString();
+  const fail = (code: string): never => {
+    throw new AvatarError(code);
+  };
+  const row = (id: string) => rows.get(id) ?? fail("not_found");
+  const running = () => !!current && RUNNING.includes(current.stage);
+  const writable = (id: string) => {
+    if (running() && current!.characterId === id) fail("locked");
+  };
+  const clean = (name: unknown) => {
+    const n = typeof name === "string" ? name.trim() : "";
+    return n && n.length <= 200 ? n : fail("invalid_name");
+  };
+  const nextName = (base: string) => {
+    const used = new Set([...rows.values()].map((r) => r.name));
+    for (let n = 1; ; n++) if (!used.has(`${base} ${n}`)) return `${base} ${n}`;
+  };
+  function add(name: string, step: StepId = "source", finished = false) {
+    let id = "c_" + token(8);
+    while (rows.has(id)) id = "c_" + token(8);
+    rows.set(id, { id, name, updatedAt: now(), step, finished, features: "", info: { ...INFO }, gazeScale: 1 });
+    return id;
+  }
+  const job = (r: Request): Job => ({ id: r.id, kind: r.kind, stage: r.stage, from: r.from, to: r.to, steps: r.steps, index: r.index, line: r.line, progress: r.progress, error: r.error });
+  const publicRequest = (r: Live | null): Request | null => {
+    if (!r) return null;
+    const { base: _base, ...rest } = r;
+    return clone(rest);
+  };
+  const item = (r: Row): Character => ({
+    id: r.id,
+    name: r.name,
+    updatedAt: r.updatedAt,
+    step: r.step,
+    level: r.finished ? 4 : LEVEL[r.step],
+    finished: r.finished,
+    thumb: { kind: "none", url: null },
+    job: current && current.characterId === r.id ? job(current) : null,
+  });
+  const detail = (r: Row): Detail => ({ ...item(r), files: { source: null, vrm: null }, info: { name: r.name, ...r.info }, vrmSize: 0, gazeScale: r.gazeScale, integrated: LEVEL[r.step] >= 4 });
+  const early = (r: Row): Early => ({
+    id: r.id,
+    updatedAt: r.updatedAt,
+    source: null,
+    features: r.features,
+    images: {},
+    marks: { items: [] },
+    threeViews: {},
+    threeView: null,
+    production: null,
+    candidates: null,
+    assembled: [],
+    placements: { head: null, body: null, hair: null },
+    proportion: null,
+  });
+  const touch = (r: Row) => (r.updatedAt = now());
+  const place = (r: Row): Place => (r.finished ? "finished" : r.step);
+  const live = (rid: string) => (current && current.id === rid ? current : fail("not_found"));
+  function draft(characterId: string, kind: KindId, input: Record<string, unknown> | undefined, id?: string): Live {
+    const r = row(characterId),
+      k = kindOf(kind) ?? fail("bad_request");
+    if (k.from !== place(r)) fail("bad_stage");
+    const t = now();
+    const steps = WORK[kind];
+    return { id: id ?? "r_" + token(10), characterId, kind, from: k.from, to: k.to, stage: "preview", steps, index: -1, line: "", progress: 0, error: null, input: clone(input ?? {}), createdAt: t, updatedAt: t };
+  }
+  const text = (r: Request) => {
+    const c = row(r.characterId);
+    return [`Việc nhờ agent: ${kindOf(r.kind).title}`, `Nhân vật: ${c.name} (${c.id})`, `Mã việc: ${r.id}`, "", "Đây là dữ liệu giả lập của Studio: không có agent nào nhận việc này."].join("\n");
+  };
+  const ordered = () => [...rows.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  if (o.seed !== false) {
+    add("Nhân vật mẫu C", "review", true);
+    add("Nhân vật mẫu B", "candidates");
+    add("Nhân vật mẫu A", "source");
+  }
+
+  const api: AvatarApi = {
+    kind: "mock",
+    listCharacters: async () => ordered().map(item),
+    getCharacter: async (id) => detail(row(id)),
+    createCharacter: async (name) => item(row(add(name ? clean(name) : nextName("Nhân vật mới")))),
+    async renameCharacter(id, name) {
+      const r = row(id);
+      writable(id);
+      r.name = clean(name);
+      return item(r);
+    },
+    async duplicateCharacter(id) {
+      const r = row(id);
+      const copy = row(add(r.name + " (bản sao)", r.step, r.finished));
+      Object.assign(copy, { features: r.features, info: { ...r.info }, gazeScale: r.gazeScale });
+      return item(copy);
+    },
+    async deleteCharacter(id) {
+      row(id);
+      writable(id);
+      rows.delete(id);
+      if (current?.characterId === id) current = null;
+      return { ok: true, id };
+    },
+    async setThumbnail(id) {
+      const r = row(id);
+      writable(id);
+      touch(r);
+      return item(r);
+    },
+    async importKit(file) {
+      // A .charakit is a zip: the mock checks the signature only and makes a character at step 1.
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      if (head[0] !== 0x50 || head[1] !== 0x4b) fail("invalid_kit");
+      const name = (file as File).name?.replace(/\.charakit$/i, "").trim();
+      return item(row(add(name || nextName("Nhân vật nhập"))));
+    },
+    exportVrmUrl: (id) => `#mock-export-vrm-${id}`,
+    exportKitUrl: (id) => `#mock-export-charakit-${id}`,
+    async previewRequest(characterId, kind, input) {
+      const r = draft(characterId, kind, input);
+      return { request: publicRequest(r)!, text: text(r) };
+    },
+    async requestJob(characterId, kind, opt = {}) {
+      if (running()) fail(current!.characterId === characterId ? "locked" : "request_busy");
+      const r = draft(characterId, kind, opt.input, opt.id);
+      r.stage = "copied";
+      if (opt.text) r.text = opt.text;
+      current = r;
+      return { request: publicRequest(r)!, text: opt.text ?? text(r) };
+    },
+    async attachRequest(requestId) {
+      live(requestId);
+      return { ok: true, name: "screen.png" };
+    },
+    currentRequest: async () => publicRequest(current),
+    async cancelJob(requestId) {
+      const r = live(requestId);
+      if (RUNNING.includes(r.stage) && r.base) rows.set(r.characterId, r.base);
+      current = null;
+      return null;
+    },
+    async dismissFailure(requestId) {
+      if (!current || current.id !== requestId) return null;
+      if (current.stage !== "failed") fail("bad_stage");
+      current = null;
+      return null;
+    },
+    async remake(id, from, copy) {
+      const r = row(id);
+      if (!copy) writable(id);
+      if (placeIndex(from) >= placeIndex(place(r))) fail("bad_request");
+      const target = copy ? row(add(r.name + " (bản sao)")) : r;
+      Object.assign(target, { step: from, finished: false, features: r.features, info: { ...r.info } });
+      touch(target);
+      return item(target);
+    },
+    async finishCharacter(id) {
+      const r = row(id);
+      writable(id);
+      if (r.step !== "review") fail("no_vrm");
+      r.finished = true;
+      touch(r);
+      return { ok: true, id, finished: true };
+    },
+    async advanceToReview(id) {
+      const r = row(id);
+      writable(id);
+      if (r.step !== "expressions" || r.finished) fail("bad_stage");
+      r.step = "review";
+      touch(r);
+      return { ok: true, id, step: "review" };
+    },
+    async patchInfo(id, info) {
+      const r = row(id);
+      writable(id);
+      for (const [k, v] of Object.entries(info)) {
+        if (k === "name") r.name = clean(v);
+        else if (k in r.info && typeof v === "string") (r.info as Record<string, string>)[k] = v;
+        else fail("bad_request");
+      }
+      touch(r);
+      return { info: { name: r.name, ...r.info } };
+    },
+    async patchGaze(id, scale) {
+      const r = row(id);
+      writable(id);
+      if (!(scale >= 0.5 && scale <= 2.5)) fail("bad_request");
+      r.gazeScale = Math.round(scale * 100) / 100;
+      return { gazeScale: r.gazeScale };
+    },
+    getEarly: async (id) => early(row(id)),
+    async patchEarly(id, patch) {
+      const r = row(id);
+      writable(id);
+      if (patch.features !== undefined) r.features = String(patch.features).slice(0, 2000);
+      touch(r);
+      return early(r);
+    },
+    async putSource(id) {
+      const r = row(id);
+      writable(id);
+      touch(r);
+      return early(r);
+    },
+    async putOverlay(id) {
+      row(id);
+      writable(id);
+      return { ok: true };
+    },
+    listMotions: async () => [],
+    addMotion: async () => fail("method_not_allowed"),
+    getSettings: async () => ({}),
+    patchSettings: async (patch) => ({ ...patch }),
+  };
+
+  /** The agent's side, as pipelines/avatar/agent-session.mjs reports it. */
+  const agent = {
+    async begin(requestId: string) {
+      const r = live(requestId);
+      if (r.stage === "failed") fail("bad_stage");
+      if (!RUNNING.includes(r.stage)) {
+        r.base = clone(row(r.characterId));
+        Object.assign(r, { stage: "lock", index: -1, line: "", progress: 0, updatedAt: now() });
+      }
+      return publicRequest(r);
+    },
+    async progress(requestId: string, p: { step?: number; line?: string } = {}) {
+      const r = live(requestId);
+      if (!RUNNING.includes(r.stage)) fail("bad_stage");
+      r.stage = "run";
+      if (typeof p.step === "number") r.index = Math.max(0, Math.min(r.steps.length - 1, p.step));
+      if (typeof p.line === "string") r.line = p.line.slice(0, 500);
+      r.progress = r.steps.length ? (r.index + 1) / r.steps.length : 0;
+      r.updatedAt = now();
+      return publicRequest(r);
+    },
+    async complete(requestId: string) {
+      const r = live(requestId);
+      if (!RUNNING.includes(r.stage)) fail("bad_stage");
+      const c = row(r.characterId);
+      if (r.to) Object.assign(c, { step: r.to, finished: false });
+      touch(c);
+      current = null;
+      return { ok: true, step: r.to };
+    },
+    async fail(requestId: string, reason = "") {
+      const r = live(requestId);
+      Object.assign(r, { stage: "failed", error: { message: reason || "Agent không gửi lý do." }, updatedAt: now() });
+      return publicRequest(r);
+    },
+  };
+  return { api, agent };
+}
