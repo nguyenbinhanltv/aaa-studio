@@ -122,8 +122,15 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
         gestures = samples;
         acting = actingLayer(model, body, gestures, buffers);
         mixer = new T.AnimationMixer(model);
-        for (const [name, { label, loop, group }] of gestures) {
-          if (!NAMES.some(([base]) => base === name)) names.push([name, label, loop, group]);
+        const movement: typeof NAMES = [];
+        for (const [name, { label, loop, group, travel }] of gestures) {
+          if (travel) movement.push([name, label, loop, group]);
+          else if (!NAMES.some(([base]) => base === name)) names.push([name, label, loop, group]);
+        }
+        // Timeline group headings follow row order. Keep the GLB walk if acting failed.
+        if (movement.length) {
+          names.splice(names.findIndex(([id]) => id === "walk"), 1);
+          names.splice(names.findIndex(([id]) => id === KATANA_CLIP), 0, ...movement);
         }
         for (const [name, , loop] of names) {
           const clip = gestures.get(name)?.clip ?? gltf.animations.find((c) => c.name === name);
@@ -265,14 +272,19 @@ export function avatarStand(scene: T.Scene, key: T.Light) {
   function hold() {
     body.position.set(0, 0, 0);
     at.z = holder.position.z;
-    const travelling = playing === "walk" && gestures.has(playing) && !inPlace;
-    floor.position.z = travelling ? 3 * 2.48675 : 0;
-    floor.scale.y = travelling ? 4.2 : floor.scale.x;
+    const gesture = gestures.get(playing);
+    const travel = inPlace ? undefined : gesture?.travel;
+    const half = (travel?.at(-1) ?? 0) / 2;
+    floor.position.z = half;
+    floor.scale.y = floor.scale.x + half / floor.geometry.parameters.radius;
     // The skill travels 3.4 m and its effects stand round the dummy: she keeps her root motion, centred on the action.
     if (skill && playing === KATANA_CLIP) return void body.position.copy(skill.shift);
-    if (gestures.has(playing)) {
-      if (travelling) {
-        body.position.z = actions.get(playing)!.action.time * 2.48675 * 30 / 56;
+    if (gesture) {
+      if (travel) {
+        const { action, dur } = actions.get(playing)!;
+        const f = (action.time / dur) * (travel.length - 1);
+        const i = Math.floor(f);
+        body.position.z = T.MathUtils.lerp(travel[i], travel[i + 1] ?? travel[i], f - i);
         at.z += body.position.z;
       }
       if (playing === "evade_side" && inPlace) body.position.x = -.354 * T.MathUtils.smoothstep(actions.get(playing)!.action.time, .128, .64);

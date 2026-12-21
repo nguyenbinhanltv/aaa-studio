@@ -147,7 +147,7 @@ Trên máy mới, mở **Dự án**, nhập `Xie-Huiyan-v2.vrm` đã duyệt, l�
 - Đi bằng bàn phím: xem **Trong cây mục** ở phần Phím tắt.
 - Bấm tên nhóm để gập hoặc mở; trình duyệt nhớ nhóm nào đang gập.
 - Số đỏ cạnh một mục là số ghi chú chưa xong của mục đó.
-- **Nhân vật:** Qingxiao, **HIYUKI** (avatar VRM làm bằng Charakuru, `apps/studio/avatar.ts`). HIYUKI không phải nhân vật đánh: cô đứng ở chỗ riêng, xa các nhân vật khác, trên một đĩa sàn của mình (như giá vũ khí), và không có chiêu VFX, hình nộm hay Phòng tập. Ngăn Hoạt ảnh có bốn clip preset của Tripo: Đứng chờ, Đi bộ, Cổ vũ, Ngồi vẫy tay (clip ngồi nên cô ngồi giữa không trung). Tua, dừng, từng frame, Lặp và **Tại chỗ** chạy như với nhân vật khác; tắt Tại chỗ thì clip Đi bộ đi tới 1,5 m mỗi vòng. Tóc, áo choàng và ruy băng lắc theo chuyển động đã nướng sẵn trong clip. File `public/assets/hiyuki/HIYUKI.glb` không có trong git (dựng lại theo [assets.md](../production/assets.md)); thiếu file thì Studio báo bằng thông báo.
+- **Nhân vật** gồm Qingxiao và **HIYUKI** (avatar VRM làm bằng Charakuru, `apps/studio/avatar.ts`). HIYUKI đứng trên đĩa sàn riêng. Trong **Studio Demo → HIYUKI → Hoạt ảnh → Di chuyển**, chọn **Đi bộ** (`walk`, 11,20 s, 14,92 m), **Chạy nhẹ** (`jog`, 2,80 s, 6,32 m) hoặc **Đi bộ → Chạy nhẹ → Đi bộ** (`walk_jog`, 6,53 s, 11,29 m). Mỗi clip có thể tua từng khung ở 60 Hz. Bật **Tại chỗ** để soi chân, tắt để theo quãng tiến và bật **Lặp** để xem lại từ đầu. Đoạn chuyển có sẵn hai chiều trong một clip. Xem [phép đo và giới hạn](../planning/gait-motion.md). Tệp `public/assets/hiyuki/HIYUKI.glb` nằm ngoài git, dựng lại theo [assets.md](../production/assets.md).
 - **Boss:**
   - Suhsin;
   - Suhsin dạng khổng lồ;

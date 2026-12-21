@@ -1,6 +1,6 @@
 # Nâng cấp kỹ năng animation từ Gait Motion
 
-**Đã triển khai thử nghiệm ngày 21/12/2026 · mã khảo sát tại 5cecd25.** Người dùng duyệt các giai đoạn và chọn HIYUKI. [aaa-combat-animation](../../.agents/skills/aaa-combat-animation/SKILL.md) đã có [hướng dẫn, phép đo và kiểm thử gait](../../.agents/skills/aaa-combat-animation/references/gait.md). Bản thử chạy riêng trong work. Walk C và mọi clip trong Studio được giữ nguyên. Bản chạy nhẹ và hai hướng chuyển bước đang chờ nhận xét hình ảnh.
+**Đã triển khai trong Studio ngày 21/12/2026 · mã khảo sát tại 5cecd25.** Người dùng duyệt các giai đoạn và chọn HIYUKI. [aaa-combat-animation](../../.agents/skills/aaa-combat-animation/SKILL.md) đã có [hướng dẫn, phép đo và kiểm thử gait](../../.agents/skills/aaa-combat-animation/references/gait.md). Người dùng đã duyệt tích hợp ba clip. Xem [hướng dẫn Studio](../studio/guide.md) để phát từng clip trong nhóm **Di chuyển**. Chuyển nhịp theo đoạn dựng sẵn, chưa gắn với điều khiển nhân vật trong trận.
 
 ## Kết quả trên HIYUKI
 
@@ -35,6 +35,8 @@ node pipelines/hiyuki-iai/gait-video.mjs $out
 ```
 
 [Bộ dựng](../../pipelines/hiyuki-iai/gait-study.mjs) sinh bốn gói JSON gzip chứa clip, quãng tiến, biểu cảm và một báo cáo. [Bộ kiểm tra](../../pipelines/hiyuki-iai/gait-check.mjs) mở lại trên rig, xuất CSV, SVG và playback.json. [Bộ chụp](../../pipelines/hiyuki-iai/gait-capture.mjs) phát không tiếng trong Chrome headless, không mở server. [Bộ mã hóa](../../pipelines/hiyuki-iai/gait-video.mjs) tạo ba MP4 và ảnh so đế trong thư mục review. Video đi bộ so một vòng thân đại diện. Video chạy và phối phát trọn clip ở 1× rồi 0,5×. Đường dẫn phiên thử cục bộ là work/hiyuki-gait-lab.
+
+Sau khi duyệt bản xem, chạy `node pipelines/hiyuki-iai/gait-pack.mjs $out` để đóng gói cho Studio rồi `node tools/studio/project-catalog.mjs --write` nếu cần cập nhật danh mục. [Bộ đóng gói](../../pipelines/hiyuki-iai/gait-pack.mjs) đối chiếu hash đầu vào và kiểm tra độ chính xác Float32. Gói mới chứa riêng kênh vị trí hông của bản đi bộ cùng hai clip mới. [Lớp diễn xuất](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts) ghép kênh này với Walk C gốc và giữ mã `walk`. Studio nội suy quãng tiến từ mẫu 60 Hz khi tắt **Tại chỗ**.
 
 ## Vì sao bắt đầu từ điểm tì
 
@@ -100,7 +102,7 @@ Vì thế, mỗi lần đánh giá cần trả lời riêng ba câu hỏi. Chân
 
 ### Đo thử HIYUKI · Walk C
 
-**Chọn đúng nguồn.** Theo [bàn giao HIYUKI](../production/character/hiyuki/kohaku-performance.md), Walk C đã được duyệt. [avatar.ts](../../apps/studio/avatar.ts) ưu tiên clip cùng tên từ [lớp diễn xuất](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts). GLB cung cấp rig và hình học. Clip walk gốc trong GLB chỉ dài 1,8667 s. [Bản nướng](../../pipelines/hiyuki-iai/performance-bake.mjs) trong gói diễn xuất dài 11,2 s, 672 khoảng ở 60 Hz. Không thấy clip chạy riêng trong GLB và gói diễn xuất đã kiểm. Chạy nhẹ là đề xuất mới cần duyệt riêng.
+**Chọn đúng nguồn.** Theo [bàn giao HIYUKI](../production/character/hiyuki/kohaku-performance.md), Walk C đã được duyệt. [avatar.ts](../../apps/studio/avatar.ts) ưu tiên clip cùng tên từ [lớp diễn xuất](../../projects/studio-demo/content/characters/hiyuki-performance/index.ts). GLB cung cấp rig và hình học. Clip walk gốc trong GLB chỉ dài 1,8667 s. [Bản nướng](../../pipelines/hiyuki-iai/performance-bake.mjs) trong gói diễn xuất dài 11,2 s, 672 khoảng ở 60 Hz. Tại thời điểm khảo sát, cả hai nguồn đều chưa có clip chạy riêng.
 
 **Phương pháp.** Dùng GLTFLoader, fitCollar và AnimationMixer trên CPU, chọn walk từ acting.json.gz. Không phát tiếng, không dựng clip mới. SHA-256 rút gọn của public/assets/hiyuki/HIYUKI.glb là 06c131c7d3e6, của gói diễn xuất là 9f1731529384. Đo các vertex đã skin trên body_00001001_1 theo tập điểm của walk-audit, lấy Y gốc dưới 0,13 m và chia theo dấu X. Có 1.912 điểm bên trái và 1.925 bên phải. Tọa độ sàn Y = 0. Các số là kết quả phát cô lập, chưa đánh giá bằng mắt trong Studio.
 
