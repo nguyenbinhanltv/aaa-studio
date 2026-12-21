@@ -6,7 +6,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsc --noEmit && node tools/test/docs.mjs && node tests/combat-assets.mjs",
+    "test": "tsc --noEmit && npm run check:layout && node tests/project-server.mjs && node tests/combat-assets.mjs && node tests/huyet-hoa.mjs",
+    "check:layout": "node tools/test/docs.mjs && node tools/test/layout.mjs && node tools/test/deadcode.mjs && node tools/studio/project-catalog.mjs",
+    "local": "npm --prefix apps start",
+    "local:check": "npm --prefix apps run check && npm --prefix apps test",
+    "local:verify": "npm --prefix apps run verify",
     "studio:assets": "node tools/studio/manifest.mjs"
   },
   "dependencies": {
@@ -17,6 +21,7 @@
   "devDependencies": {
     "@types/three": "0.180.0",
     "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
     "playwright-core": "^1.56.0",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"

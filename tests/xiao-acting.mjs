@@ -1,3 +1,4 @@
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
@@ -22,12 +23,12 @@ try {
     errors.push(e.message)
     console.error(e.message)
   })
-  await page.goto(server.resolvedUrls.local[0] + '?story=0&qa&teamQA')
+  await page.goto(demoURL(server.resolvedUrls.local[0] + '?story=0&qa&teamQA'))
   await page.waitForFunction(() => !!window.__qa, null, { timeout: 90000 })
 
   const result = await page.evaluate(async () => {
-    const { sampleActing } = await import('/src/xiao-acting.ts')
-    const { expressionClock } = await import('/src/portrait.ts')
+    const { sampleActing } = await import('/projects/studio-demo/content/animation/xiao-acting.ts')
+    const { expressionClock } = await import('/packages/renderer/portrait.ts')
     const { hero, tick, party, expression } = window.__qa
     document.querySelector('#fillEnergy').click()
     for (let i = 0; i < 32; i++) tick(1 / 24)

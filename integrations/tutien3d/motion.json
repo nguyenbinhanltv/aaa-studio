@@ -1,0 +1,195 @@
+{
+  "player": {
+    "schema": "tt-motion/1",
+    "projectId": "tutien3d",
+    "rigId": "tt.humanoid.v1",
+    "role": "player",
+    "up": "+Y",
+    "forward": "-Z",
+    "units": "m",
+    "rootMotion": "in-place",
+    "tickRate": 60,
+    "sockets": [
+      "Socket_Hand_R",
+      "Socket_Weapon_Base",
+      "Socket_Weapon_Tip",
+      "Socket_Ground_Center"
+    ],
+    "clips": [
+      {
+        "slot": "idle",
+        "name": "player.idle",
+        "fps": 60,
+        "dur": 2.2,
+        "loop": true,
+        "markers": {}
+      },
+      {
+        "slot": "run",
+        "name": "player.run",
+        "fps": 60,
+        "dur": 0.45,
+        "loop": true,
+        "markers": {}
+      },
+      {
+        "slot": "roll",
+        "name": "player.roll",
+        "fps": 60,
+        "dur": 0.3333333333333333,
+        "loop": false,
+        "markers": {
+          "invFrom": 0.05,
+          "invUntil": 0.2,
+          "travelEnd": 0.3
+        }
+      },
+      {
+        "slot": "slash1",
+        "name": "player.slash1",
+        "fps": 60,
+        "dur": 0.43333333333333335,
+        "loop": false,
+        "markers": {
+          "swing": 0.08333333333333333,
+          "hitFrom": 0.11666666666666667,
+          "hitUntil": 0.25,
+          "chain": 0.31666666666666665,
+          "dodge": 0.16666666666666666
+        }
+      },
+      {
+        "slot": "slash2",
+        "name": "player.slash2",
+        "fps": 60,
+        "dur": 0.43333333333333335,
+        "loop": false,
+        "markers": {
+          "swing": 0.08333333333333333,
+          "hitFrom": 0.11666666666666667,
+          "hitUntil": 0.25,
+          "chain": 0.31666666666666665,
+          "dodge": 0.16666666666666666
+        }
+      },
+      {
+        "slot": "slash3",
+        "name": "player.slash3",
+        "fps": 60,
+        "dur": 0.43333333333333335,
+        "loop": false,
+        "markers": {
+          "swing": 0.08333333333333333,
+          "hitFrom": 0.11666666666666667,
+          "hitUntil": 0.25,
+          "chain": 0.31666666666666665,
+          "dodge": 0.16666666666666666
+        }
+      },
+      {
+        "slot": "wave",
+        "name": "player.wave",
+        "fps": 60,
+        "dur": 0.5333333333333333,
+        "loop": false,
+        "markers": {
+          "release": 0.18333333333333332,
+          "dodge": 0.16666666666666666
+        }
+      },
+      {
+        "slot": "stagger",
+        "name": "player.stagger",
+        "fps": 60,
+        "dur": 0.35,
+        "loop": false,
+        "markers": {
+          "dodge": 0.16666666666666666
+        }
+      },
+      {
+        "slot": "death",
+        "name": "player.death",
+        "fps": 60,
+        "dur": 0.75,
+        "loop": false,
+        "markers": {}
+      }
+    ]
+  },
+  "enemy": {
+    "schema": "tt-motion/1",
+    "projectId": "tutien3d",
+    "rigId": "tt.humanoid.v1",
+    "role": "enemy",
+    "up": "+Y",
+    "forward": "-Z",
+    "units": "m",
+    "rootMotion": "in-place",
+    "tickRate": 60,
+    "sockets": [
+      "Socket_Hand_R",
+      "Socket_Weapon_Base",
+      "Socket_Weapon_Tip",
+      "Socket_Ground_Center"
+    ],
+    "clips": [
+      {
+        "slot": "idle",
+        "name": "enemy.idle",
+        "fps": 60,
+        "dur": 2.2,
+        "loop": true,
+        "markers": {}
+      },
+      {
+        "slot": "run",
+        "name": "enemy.run",
+        "fps": 60,
+        "dur": 0.45,
+        "loop": true,
+        "markers": {}
+      },
+      {
+        "slot": "wind",
+        "name": "enemy.wind",
+        "fps": 60,
+        "dur": 0.6666666666666666,
+        "loop": false,
+        "markers": {
+          "warn": 0
+        }
+      },
+      {
+        "slot": "sweep",
+        "name": "enemy.sweep",
+        "fps": 60,
+        "dur": 0.6333333333333333,
+        "loop": false,
+        "markers": {
+          "commit": 0,
+          "hitFrom": 0,
+          "hitUntil": 0.2
+        }
+      },
+      {
+        "slot": "recover",
+        "name": "enemy.recover",
+        "fps": 60,
+        "dur": 0.9166666666666666,
+        "loop": false,
+        "markers": {
+          "retreatEnd": 0.4
+        }
+      },
+      {
+        "slot": "death",
+        "name": "enemy.death",
+        "fps": 60,
+        "dur": 0.75,
+        "loop": false,
+        "markers": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,283 @@
+/* Studio v3 B1: the Studio's frame before the shell (index.html, apps/studio/boot-screen.ts). The tracks of the docked
+   shell (styles/shell.css) with nothing in them but the loading or error screen in the viewport cell. Part of the
+   page's first style sheet, so it paints before any script. Tokens only (styles/tokens.css). */
+.st-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template: 40px minmax(0, 1fr) 40px 24px / 64px 232px minmax(0, 1fr) 304px;
+  grid-template-areas: "top top top top" "rail side view insp" "rail side trans insp" "status status status status";
+  /* Not fully opaque: the old HUD under it (?qa) stays composited (see boot-screen.ts), yet shows by less than a level. */
+  opacity: 0.996;
+  background: var(--st-surface-1);
+  color: var(--foreground);
+  font: var(--st-text-sm) / var(--st-leading-sm) var(--st-font);
+  pointer-events: auto;
+}
+.st-boot > * {
+  min-width: 0;
+  min-height: 0;
+  border: 0 solid var(--border);
+}
+.bt-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-4);
+  padding: 0 var(--st-space-5);
+  border-bottom-width: 1px;
+}
+.bt-top b {
+  font-size: var(--st-text-md);
+  font-weight: 600;
+}
+.bt-top span {
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+}
+.bt-mark {
+  width: 8px;
+  height: 8px;
+  margin-right: var(--st-space-2);
+  transform: rotate(45deg);
+  border: 2px solid var(--primary);
+}
+.bt-rail {
+  grid-area: rail;
+  background: var(--st-surface-0);
+  border-right-width: 1px;
+}
+.bt-side {
+  grid-area: side;
+  border-right-width: 1px;
+}
+.bt-insp {
+  grid-area: insp;
+  border-left-width: 1px;
+}
+.bt-side::before,
+.bt-insp::before {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 10px;
+  margin: var(--st-space-6) var(--st-space-5);
+  border-radius: var(--st-radius-sm);
+  background: var(--muted);
+}
+.bt-trans {
+  grid-area: trans;
+  border-top-width: 1px;
+}
+.bt-status {
+  grid-area: status;
+  background: var(--st-surface-0);
+  border-top-width: 1px;
+}
+.bt-view {
+  grid-area: view;
+  display: grid;
+  place-items: center;
+  padding: var(--st-space-6);
+  overflow: auto;
+  background: var(--st-surface-0);
+}
+
+/* ---- The card: the steps, then the error */
+.bt-card {
+  width: min(100%, 380px);
+  padding: var(--st-space-7);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-lg);
+  background: var(--card);
+}
+.bt-head {
+  display: block;
+  margin-bottom: var(--st-space-5);
+  font-size: var(--st-text-lg);
+  line-height: var(--st-leading-lg);
+  font-weight: 600;
+}
+.bt-steps {
+  display: grid;
+  gap: var(--st-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bt-steps li {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  column-gap: var(--st-space-4);
+  color: var(--muted-foreground);
+}
+.bt-steps li::before {
+  content: "";
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--st-border-strong);
+  border-radius: 50%;
+}
+.bt-steps li[data-state="now"] {
+  color: var(--foreground);
+}
+.bt-steps li[data-state="now"]::before {
+  border-color: var(--st-highlight);
+  background: var(--st-highlight);
+}
+.bt-steps li:is([data-state="done"], [data-state="fail"])::before {
+  width: auto;
+  height: auto;
+  border: 0;
+  font-size: var(--st-text-xs);
+  line-height: 1;
+}
+.bt-steps li[data-state="done"]::before {
+  content: "✓";
+  color: var(--chart-2);
+}
+.bt-steps li[data-state="fail"] {
+  color: var(--destructive);
+}
+.bt-steps li[data-state="fail"]::before {
+  content: "✕";
+}
+.bt-steps small {
+  color: var(--muted-foreground);
+  font: 400 var(--st-text-xs) / var(--st-leading-xs) var(--st-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.bt-bar {
+  grid-column: 2 / 4;
+  height: 4px;
+  margin-top: var(--st-space-2);
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.bt-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--primary);
+}
+.bt-error p {
+  margin: var(--st-space-6) 0 var(--st-space-4);
+}
+.bt-msg {
+  display: block;
+  max-height: 96px;
+  margin-bottom: var(--st-space-6);
+  padding: var(--st-space-4);
+  overflow: auto;
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-2);
+  font: var(--st-text-xs) / var(--st-leading-xs) var(--st-mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.bt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-4);
+}
+.st-boot .bt-btn {
+  height: 36px;
+  padding: 0 var(--st-space-6);
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 500 var(--st-text-md) / 1 var(--st-font);
+  text-shadow: none;
+}
+.st-boot .bt-btn:hover {
+  filter: none;
+  color: var(--primary-foreground);
+  background: color-mix(in oklch, var(--primary) 90%, transparent);
+}
+.st-boot .bt-btn[data-variant="outline"] {
+  border-color: var(--input);
+  background: color-mix(in oklch, var(--input) 30%, transparent);
+  color: var(--foreground);
+}
+.st-boot .bt-btn[data-variant="outline"]:hover {
+  background: color-mix(in oklch, var(--input) 50%, transparent);
+}
+.bt-error a {
+  display: inline-block;
+  margin-top: var(--st-space-5);
+  color: var(--foreground);
+  font-size: var(--st-text-xs);
+  text-underline-offset: 3px;
+}
+.bt-error details {
+  margin-top: var(--st-space-4);
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+}
+.bt-error summary {
+  cursor: pointer;
+}
+.bt-error pre {
+  max-height: 160px;
+  margin: var(--st-space-4) 0 0;
+  overflow: auto;
+  font: var(--st-text-xs) / var(--st-leading-xs) var(--st-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.st-boot :is(button, a, summary):focus-visible {
+  outline: var(--st-focus-width) solid var(--st-focus);
+  outline-offset: var(--st-focus-offset);
+}
+
+/* The page's corner (frame rate, #mute, #help) stays in reach above the frame, where the shell's top bar puts it. */
+.st-boot ~ aside {
+  position: fixed;
+  z-index: 41;
+  top: 6px;
+  right: var(--st-space-5);
+  gap: var(--st-space-2);
+  color: var(--muted-foreground);
+  font: var(--st-text-xs) / var(--st-leading-xs) var(--st-font);
+  letter-spacing: normal;
+  text-shadow: none;
+}
+.st-boot ~ aside button {
+  width: var(--st-control-md);
+  height: var(--st-control-md);
+  margin-left: var(--st-space-2);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-md);
+  background: var(--st-surface-2);
+  color: var(--foreground);
+  font-size: var(--st-text-md);
+}
+.st-boot ~ aside svg {
+  width: 16px;
+}
+
+/* Narrower windows, as the shell: the browser track goes under 1280 px, the inspector under 900 px. */
+@media (max-width: 1279px) {
+  .st-boot {
+    grid-template-columns: 48px 0 minmax(0, 1fr) 280px;
+  }
+  .bt-side {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .st-boot {
+    grid-template-columns: 48px 0 minmax(0, 1fr) 0;
+  }
+  .bt-insp {
+    display: none;
+  }
+}

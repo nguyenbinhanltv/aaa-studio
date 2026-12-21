@@ -14,7 +14,7 @@ tools/blender/out/
 __pycache__/
 *.pyc
 
-# Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/assets.md)
+# Models of 5 MB or more are not committed (user, 2026-12-18): rebuild them from their pipeline (docs/production/assets.md)
 /public/assets/qingxiao-frostblade/qingxiao-frostblade.glb
 /public/assets/qingxiao/qingxiao.glb
 /public/assets/hiyuki/HIYUKI.glb

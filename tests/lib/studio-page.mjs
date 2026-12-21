@@ -62,7 +62,7 @@ export async function mutations(page) {
 }
 
 /** Path patterns of the three kinds of request the shell's gate counts (Studio v2 L4, tests/lib/studio-ui-shell.mjs).
- *  `library`: the effect library and its rooms (src/vfxlib, src/studio/vfx/rooms, the catalogue), which load only
+ *  `library`: the effect library and its rooms (packages/vfx/library, apps/studio/vfx/rooms, the catalogue), which load only
  *  when a room opens; `vendor`: the reference effects served raw (tools/vite-vfx-vendor.ts); `studio`: the Studio's
  *  own chunks, which the ?qa page must never load. A loop that adds library paths adds its pattern here. */
 export const ASKS = {

@@ -1,5 +1,5 @@
 // Studio v3 B1: the Studio's frame shows at once, a stepped loading screen fills its viewport cell, and a start-up
-// error gets a screen of its own (src/studio/boot-screen.ts, the static frame in index.html). Headless and muted.
+// error gets a screen of its own (apps/studio/boot-screen.ts, the static frame in index.html). Headless and muted.
 //   node tests/studio-boot.mjs <buildDir> [shots] [--shots <dir>]
 //   shots     only take the start-up pictures and print what shows (for a build from before B1); no checks
 //   --shots   where the pictures go (default <buildDir>/boot-shots, outside git)
@@ -14,6 +14,7 @@
 //      reloads into the loading screen.
 //   3. an unhandled rejection during start-up: the error screen with its message.
 //   4. ?qa: the frame is gone once the canvas is ready, and no Studio shell is mounted.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -76,7 +77,7 @@ try {
   {
     const { context, page } = await fresh()
     const t0 = Date.now()
-    await page.goto(base + '/', { waitUntil: 'commit' })
+    await page.goto(demoURL(base + '/'), { waitUntil: 'commit' })
     const marks = []
     for (const s of [0.5, 1.5, 3]) {
       await page.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t0)))
@@ -144,7 +145,7 @@ try {
       const { context, page } = await fresh()
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
       await context.route('**/assets/dummy.glb', (r) => r.fulfill({ status: 404, body: 'not here' }))
-      await page.goto(base + '/')
+      await page.goto(demoURL(base + '/'))
       await page.waitForSelector('.st-boot[data-boot-state="error"]', { timeout: 60000 })
       await page.screenshot({ path: path.join(shotDir, 'boot-error.png') })
       const e = await page.evaluate(() => {
@@ -180,7 +181,7 @@ try {
           Promise.reject(new Error('B1 giả lập'))
         }, 20)
       })
-      await page.goto(base + '/')
+      await page.goto(demoURL(base + '/'))
       await page.waitForSelector('.st-boot[data-boot-state="error"]', { timeout: 60000 })
       const text = await page.evaluate(() => document.querySelector('.st-boot .bt-view').innerText)
       assert.match(text, /B1 giả lập/, 'the rejection\'s message shows')
@@ -191,7 +192,7 @@ try {
     // ---- 4. ?qa: no Studio, and the frame goes at ready.
     {
       const { context, page } = await fresh()
-      await page.goto(base + '/?qa')
+      await page.goto(demoURL(base + '/?qa'))
       await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
       await page.waitForTimeout(300)
       const q = await page.evaluate(() => ({ frame: !!document.querySelector('.st-boot'), studio: !!document.getElementById('studio') }))

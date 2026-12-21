@@ -1,0 +1,66 @@
+/* Studio v2 A3: the Soi clip tab of the Hoạt ảnh workspace (apps/studio/inspect.ts). */
+#studio .insp-head {
+  margin: var(--st-space-6, 12px) 0 var(--st-space-3, 6px);
+  color: var(--foreground);
+  font-size: var(--st-text-sm);
+  font-weight: 600;
+}
+#studio .insp-head:first-child {
+  margin-top: var(--st-space-2, 4px);
+}
+#studio .insp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--st-space-3, 6px);
+  margin: var(--st-space-3, 6px) 0;
+}
+#studio .insp-actions > .insp-row {
+  flex: 1;
+  min-width: 0;
+}
+#studio .insp-actions button {
+  width: auto;
+}
+#studio .insp-actions button[aria-pressed="true"] {
+  border-color: var(--ring);
+  background: var(--accent);
+}
+#studio .insp-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+#studio .insp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--st-space-2, 4px);
+}
+#studio .insp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--st-space-2, 4px);
+  padding: 0 0 0 var(--st-space-3, 6px);
+  border: 1px solid var(--border);
+  border-radius: var(--st-radius-sm);
+  font-size: var(--st-text-xs);
+}
+#studio .insp-chip::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+#studio .insp-chip .insp-chip-x {
+  width: auto;
+  min-height: 0;
+  height: 22px;
+  padding: 0 6px;
+}
+#studio .insp-report {
+  margin: var(--st-space-3, 6px) 0;
+  color: var(--muted-foreground);
+  font-size: var(--st-text-xs);
+  line-height: var(--st-leading-xs);
+  overflow-wrap: anywhere;
+}

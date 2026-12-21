@@ -1,6 +1,6 @@
 # Brush, flipbook and contact studies 05–08
 
-Use the Studio room Nét chém ([rooms/brush.ts](../../../../src/studio/vfx/rooms/brush.ts)) to separate silhouette, exposure and contact timing. Since Studio v2 (loop V7, 2026-12-19) it replaces the offline lab, and the two modules live in the project at src/vfxlib. These are original vector studies with adjustable timing. They describe no commercial game's internals.
+Use the Studio room Nét chém ([rooms/brush.ts](../../../../apps/studio/vfx/rooms/brush.ts)) to separate silhouette, exposure and contact timing. Since Studio v2 (loop V7, 2026-12-19) it replaces the offline lab, and the two modules live in the project at packages/vfx/library. These are original vector studies with adjustable timing. They describe no commercial game's internals.
 
 Open the room in the project Studio (`window.__studio.vfx.open("brush")` until the shell lists rooms). The lab's checkboxes are the source's layers, hit, miss and cancel its outcomes. From the repository root run `node tests/vfxlib.mjs` (the swing, no browser) and `node tests/studio-vfx.mjs work/<build> brush` (the room, in a muted headless Chrome). The room's paint pad edits the mask of the ink shown, or one of the two sheets of impact drawings, with five undo steps, and its Xuất PNG saves the mask: this replaces the old test's export of six masks.
 
@@ -8,7 +8,7 @@ Open the room in the project Studio (`window.__studio.vfx.open("brush")` until t
 
 Start with glow and echoes off, miss selected and the slider at 300 ms. Compare the same silhouette at full size and thumbnail size. Silk has long negative spaces, quill breaks the leading edge, flame varies curvature and shard separates rigid islands. Pick a dominant contour. If changing hue is necessary to tell them apart, revise the shape first.
 
-[Brush generator](../../../../src/vfxlib/brushes.mjs) exports 1024 × 256 white alpha masks, tail left, leading edge right. Author closed paths with gaps wide enough to survive downsampling. Read alpha as coverage, keep color in shader space and leave texture colorSpace unset. Check texture orientation with the asymmetrical quill before authoring a new stroke.
+[Brush generator](../../../../packages/vfx/library/brushes.mjs) exports 1024 × 256 white alpha masks, tail left, leading edge right. Author closed paths with gaps wide enough to survive downsampling. Read alpha as coverage, keep color in shader space and leave texture colorSpace unset. Check texture orientation with the asymmetrical quill before authoring a new stroke.
 
 ## 06 — Animate the drawing
 
@@ -18,7 +18,7 @@ Each 1024 × 512 sheet has four columns and two rows, top left first. With flipY
 
 ## 07 — Curved stroke
 
-[Three.js module](../../../../src/vfxlib/brush-fx.mjs) uses a subdivided strip, accelerating angular sweep and delayed narrow echoes. The leading point arrives at 300 ms. Compare 210, 300 and 382 ms. If a secondary line reads as a second attack, reduce its width or delay. Check bloom last. If white regions merge, reduce bloom strength and emitter area before altering the brush.
+[Three.js module](../../../../packages/vfx/library/brush-fx.mjs) uses a subdivided strip, accelerating angular sweep and delayed narrow echoes. The leading point arrives at 300 ms. Compare 210, 300 and 382 ms. If a secondary line reads as a second attack, reduce its width or delay. Check bloom last. If white regions merge, reduce bloom strength and emitter area before altering the brush.
 
 ```js
 import { makeBrushSet } from './brushes.mjs'

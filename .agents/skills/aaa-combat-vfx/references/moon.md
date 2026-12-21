@@ -1,6 +1,6 @@
 # Nguyệt Môn | Studies 21–30
 
-[Motion and texture tools](../../../../src/vfxlib/moon-motion.mjs) and [field effects](../../../../src/vfxlib/moon-field.mjs) work independently. [Stage](../../../../src/vfxlib/moon-stage.mjs) combines them on an original faceted figure. The Studio room Nguyệt Môn ([rooms/moon.ts](../../../../src/studio/vfx/rooms/moon.ts)) owns the preview camera and exports; since Studio v2 (loop V8, 2026-12-20) it replaces the offline editor, and the three modules live in the project at src/vfxlib. Keep the demo separate from gameplay. All numerical settings, timing curves and artwork are exercise choices.
+[Motion and texture tools](../../../../packages/vfx/library/moon-motion.mjs) and [field effects](../../../../packages/vfx/library/moon-field.mjs) work independently. [Stage](../../../../packages/vfx/library/moon-stage.mjs) combines them on an original faceted figure. The Studio room Nguyệt Môn ([rooms/moon.ts](../../../../apps/studio/vfx/rooms/moon.ts)) owns the preview camera and exports; since Studio v2 (loop V8, 2026-12-20) it replaces the offline editor, and the three modules live in the project at packages/vfx/library. Keep the demo separate from gameplay. All numerical settings, timing curves and artwork are exercise choices.
 
 ## 21 | Paint independent channels
 

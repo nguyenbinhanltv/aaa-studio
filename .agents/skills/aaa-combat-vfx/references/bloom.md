@@ -1,6 +1,6 @@
 # Tứ Linh · Khai Ấn | Studies 14–20
 
-Use [bloom.mjs](../../../../src/vfxlib/bloom.mjs) for individual effects and [bloom-stage.mjs](../../../../src/vfxlib/bloom-stage.mjs) for the original geometric guardian and orchestration. The Studio room Tứ Linh ([rooms/bloom.ts](../../../../src/studio/vfx/rooms/bloom.ts)) demonstrates brush input, renderer configuration and camera ownership; since Studio v2 (loop V7, 2026-12-19) it replaces the offline lab, and the two modules live in the project at src/vfxlib. All numerical settings and equations below describe this exercise. The sources inform design decisions without implying identical implementations in commercial games.
+Use [bloom.mjs](../../../../packages/vfx/library/bloom.mjs) for individual effects and [bloom-stage.mjs](../../../../packages/vfx/library/bloom-stage.mjs) for the original geometric guardian and orchestration. The Studio room Tứ Linh ([rooms/bloom.ts](../../../../apps/studio/vfx/rooms/bloom.ts)) demonstrates brush input, renderer configuration and camera ownership; since Studio v2 (loop V7, 2026-12-19) it replaces the offline lab, and the two modules live in the project at packages/vfx/library. All numerical settings and equations below describe this exercise. The sources inform design decisions without implying identical implementations in commercial games.
 
 ## 14 | Deforming a 3D silhouette
 

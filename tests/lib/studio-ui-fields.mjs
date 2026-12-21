@@ -1,6 +1,6 @@
 // Studio v2, loop L6: the `fields` part of tests/studio-ui.mjs (node tests/studio-ui.mjs <buildDir> fields).
-// The inspector's controls, the tree's roles, undo and redo (src/studio/ui/field.ts, src/studio/ui/history.ts,
-// src/studio/tree.ts):
+// The inspector's controls, the tree's roles, undo and redo (apps/studio/ui/field.ts, apps/studio/ui/history.ts,
+// apps/studio/tree.ts):
 //   axe       rules label, select-name, button-name in #studio: 0 violations, over every workspace, tab and panel of
 //             __studio.ui.list() for Qingxiao and for the item with blendshapes (the shader list scanned, the blendshape
 //             groups open); every toggle button (shots, Xoay, arenas, ground, hình nộm, speeds, ½ ¼, loop rows, Lặp,
@@ -221,7 +221,7 @@ export async function fields({ open, outDir, errors }) {
 
   // ---- "Lưu mốc" over a baseline -------------------------------------------------------------------------------
   const base = () => ev(async () => {
-    const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('studio-demo:studio-baselines', 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) })
     const all = await new Promise((ok) => { const r = db.transaction('frames').objectStore('frames').getAll(); r.onsuccess = () => ok(r.result) })
     db.close()
     const b = all.find((x) => x.key.startsWith('qing|E|') && !x.key.includes('|trước'))

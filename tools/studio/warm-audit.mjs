@@ -1,6 +1,6 @@
 // Does the fight compile a shader the first time a move is played? In the Studio's Phòng tập on a build, headless and
 // muted: after loading, each move of a fixed script is played once and the shader programs linked during it are
-// counted, with the shader names. The rule (docs/architecture.md) is 0.
+// counted, with the shader names. The rule (docs/architecture/overview.md) is 0.
 // Xiao's 7 moves on /?practice&teamQA&item=qing (Xiao alone, as the old game page was), then the same 7 on
 // /?practice&teamQA (the full page, Suhsin loaded at start-up). Studio v2 G9c: then Suhsin loaded in the page
 // (/?item=qing, then __studio.choose('suhsin')), each of her moves played twice from the Studio (perf.all). The other
@@ -8,6 +8,7 @@
 // chunk, /assets/runtime-[hash].js, is not asked for until then), __studio.practice.enter() loads it in the page behind
 // the cover, and the same 7 moves play there.
 //   node tools/studio/warm-audit.mjs [outDir=dist]      exits 1 when one move links a program
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 
 const outDir = process.argv[2] || process.env.DIST || 'dist'
@@ -34,7 +35,7 @@ try {
     const asked = []
     const onRequest = (r) => asked.push(new URL(r.url()).pathname)
     page.on('request', onRequest)
-    await page.goto(server.resolvedUrls.local[0] + url)
+    await page.goto(demoURL(server.resolvedUrls.local[0] + url))
     await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
     if (enter) {
       await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
@@ -80,8 +81,8 @@ try {
   await xiao('?practice&teamQA&item=qing', 'Xiao alone')
   await xiao('?practice&teamQA', 'Full page')
 
-  // Studio v2 G9c: Suhsin loaded in the page through the warm gate (src/core/items.ts), then every move of hers twice.
-  await page.goto(server.resolvedUrls.local[0] + '?item=qing')
+  // Studio v2 G9c: Suhsin loaded in the page through the warm gate (projects/studio-demo/content/items.ts), then every move of hers twice.
+  await page.goto(demoURL(server.resolvedUrls.local[0] + '?item=qing'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)

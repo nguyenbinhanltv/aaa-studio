@@ -4,7 +4,7 @@ All six families use original geometry and procedural material code. No 00GameDe
 
 ## Reproduce
 
-Since Studio v2 (loop V7, 2026-12-19) the lab is the Studio room Lục thức ([rooms/arts.ts](../../../../src/studio/vfx/rooms/arts.ts)) and the factories live in the project at [src/vfxlib](../../../../src/vfxlib/arts.mjs). Open the room in the project Studio (`window.__studio.vfx.open("arts")` until the shell lists rooms). From the repository root, the factories' own checks need no browser; the room's checks need a build:
+Since Studio v2 (loop V7, 2026-12-19) the lab is the Studio room Lục thức ([rooms/arts.ts](../../../../apps/studio/vfx/rooms/arts.ts)) and the factories live in the project at [packages/vfx/library](../../../../packages/vfx/library/arts.mjs). Open the room in the project Studio (`window.__studio.vfx.open("arts")` until the shell lists rooms). From the repository root, the factories' own checks need no browser; the room's checks need a build:
 
 ```powershell
 node tests/vfxlib.mjs
@@ -43,7 +43,7 @@ Each of the 14 spells is an effect source of the room, named by its family. Pick
 
 ## Runtime contract
 
-[Factories](../../../../src/vfxlib/arts.mjs) use [geometry helpers](../../../../src/vfxlib/arts-primitives.mjs) and [shared textures](../../../../src/vfxlib/textures.mjs).
+[Factories](../../../../packages/vfx/library/arts.mjs) use [geometry helpers](../../../../packages/vfx/library/arts-primitives.mjs) and [shared textures](../../../../packages/vfx/library/textures.mjs).
 
 ```js
 import { cast } from './arts.mjs'

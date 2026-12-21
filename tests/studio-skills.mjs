@@ -1,4 +1,5 @@
 // Local Studio only. Import the media with node tools/studio/import-skills.mjs first.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
@@ -18,7 +19,7 @@ try {
   page.on("pageerror", (error) => { console.error(error.message); errors.push(error.message); });
   page.on("response", r => { if (r.status() >= 400) console.error(r.status(), r.url()); });
   await page.addInitScript(() => localStorage.setItem("vesper_audio_mix_v1", JSON.stringify({ muted: true })));
-  await page.goto(server.resolvedUrls.local[0] + "studio?item=skill:umbra", { waitUntil: "commit" });
+  await page.goto(demoURL(server.resolvedUrls.local[0] + "studio?item=skill:umbra"), { waitUntil: "commit" });
   const modal = page.locator(".skill-viewer[open]");
   await modal.waitFor({ timeout: 120000 });
   console.log("Studio opened");

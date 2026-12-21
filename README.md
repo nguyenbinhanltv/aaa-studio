@@ -1,78 +1,37 @@
-# Vesper Studio
+# AAA Studio
 
-A studio in the browser for 3D characters, their animation movesets and their effects: one hero (Qingxiao), two VRM characters (HIYUKI and Tuyết Ly), two bosses (the Tacet Construct and Suhsin), three test arenas, a timeline that steps any clip or effect frame by frame, a Lab of measuring tools, notes on the frame, and a Phòng tập (practice room) where you take the controls and fight. Three.js 0.180 (WebGL2), TypeScript, Vite. Everything runs locally; it needs no Blender and no account. The interface is in Vietnamese.
+Công cụ biên tập nhân vật, chuyển động, VFX và âm thanh bằng Three.js. Giao diện tiếng Việt, có Phòng tập để kiểm tra trong chiến đấu. Đầu vào của Studio là mô hình và dữ liệu đã được phép sử dụng.
 
-There is no game any more (Studio v2, 2026-12-19): no title, story, win or loss, music or game HUD. The fight stays as the runtime behind every move in the Studio and behind the Phòng tập.
+[Đọc tài liệu](docs/README.md) · [Lộ trình](docs/roadmap.md) · [Trạng thái](docs/overview/current-state.md) · [Quy tắc agent](AGENTS.md)
 
-## Run it
+## Chạy trên Windows
 
-Node 22.12+ and a desktop browser with hardware acceleration.
+Với Node 24.14–24.x, chạy các lệnh sau ở gốc bản clone mới để mở giao diện Studio. Xem [tài sản cần có](docs/production/assets.md) trước khi chạy. Trong worktree có node_modules dùng chung qua junction, bỏ qua bước cài lại.
 
-```sh
-npm install
-npm run dev
+```powershell
+npm.cmd ci
+npm.cmd --prefix apps ci --ignore-scripts
+npm.cmd run dev
 ```
 
-- The Studio: `http://localhost:5173/` (`/studio` is the same page)
-- Straight into the Phòng tập: `http://localhost:5173/?practice`
-- Opening on Qingxiao: `http://localhost:5173/?item=qing`
+Mở địa chỉ Vite in ra. Đường dẫn / và /studio mở danh sách dự án. Chọn **Studio Demo → Mở dự án** để vào bảy không gian làm việc. Chọn **Tài nguyên** để chỉnh trực tiếp catalog trên máy. Trong trình biên tập, mở **Dự án → Lưu trên máy** rồi **Đóng dự án**. Liên kết cũ yêu cầu chọn Mở dự án trước khi tiếp tục. Xem [hướng dẫn sử dụng](docs/studio/guide.md) và [bộ kiểm thử](docs/development/testing.md).
 
-`npm run build` type-checks and writes `dist/`. How to use the Studio, its keys and its console commands (`window.__studio`): [docs/studio.md](docs/studio.md).
+Kho tài nguyên SQLite, worker và MCP chạy độc lập. Xem [cài đặt local](docs/operations/local.md) để nhập, duyệt, xuất và khôi phục gói. Cloud đang tạm hoãn.
 
-## The Phòng tập
+Chọn **Phòng tập** để chọn đối thủ, đổi sân và bật hoặc tắt HUD. Bấm **Lên sân** để điều khiển. **Esc** hoặc **Thoát điều khiển** trả lại góc máy và clip đang xem. **Alt+2** mở Xưởng Charakuru.
 
-Press **Phòng tập** in the Cảnh drawer, or open `?practice`. The keyboard, the mouse and the camera go to the fight; the Studio's panels fold away and the speaker button (`#mute`, top right) stays. **Esc** or **Thoát điều khiển** gives back the item, clip, time, speed and camera you had. The bar at the bottom picks the opponent: a dummy that never falls, the Tacet Construct fighting back, or Suhsin.
+## Tìm đúng nơi sửa
 
-| Input (only in the Phòng tập) | Action |
+| Cần làm | Nơi bắt đầu |
 |---|---|
-| WASD | Move, relative to the camera |
-| Shift / right mouse | Dodge; hold Shift to sprint afterwards |
-| V | Walk / run |
-| Alt | Free look: the mouse turns the camera |
-| Tab / middle mouse | Lock on |
-| Left click | Attack chain. Click as the gold rings meet to parry; click after a perfect dodge to counter |
-| E / Q / F / R / Space | The hero's own moves, see below |
-| Hold left click | Same as F, when F is ready |
-| T / X | Practice attacks on or off / reset the fight |
+| Giao diện và sân xem | [apps/studio](apps/studio) |
+| API và kho SQLite | [apps/api](apps/api) |
+| Điều khiển bằng MCP hoặc worker | [apps/mcp](apps/mcp) và [apps/worker](apps/worker) |
+| Runtime, animation, renderer, âm thanh và hiệu ứng | [packages](packages) |
+| Tạo và kiểm tra tài nguyên | [pipelines](pipelines) và [tools](tools) |
+| Dữ liệu và nội dung game mẫu | [studio-demo](projects/studio-demo) |
+| Hợp đồng game kết nối riêng | [integrations](integrations) |
+| Kiểm thử và mẫu | [tests](tests) |
+| Dữ liệu gốc, cache và quyền | [Quản lý dữ liệu](docs/operations/data.md) |
 
-Outside the Phòng tập these keys do nothing; the Studio's own keys work instead (Space plays, R replays, 1 2 3 switch arenas in the Phòng tập, M mutes).
-
-| | Qingxiao |
-|---|---|
-| **Click** | Four-hit flying-sword chain |
-| **E** | Severing Note, which can lift her onto the sword in stages 2–3 or after a counter |
-| **Q** | Echo |
-| **F** | Transcendence, once both gauges are full |
-| **R** | Thiên Sương Vạn Kiếm at 125 Energy |
-| **Space** | Jump or plunge from the sword |
-
-There is no story: no fight event changes phase or ends the fight, and a defeated boss stands up again after 2 s. There are no cutscenes (the earlier second hero and her four boss cutscenes were removed on 2026-12-20, round R0; they are in git history).
-
-The full rules of each kit are in [docs/characters.md](docs/characters.md).
-
-## Where things are
-
-| Folder | What | In git |
-|---|---|---|
-| `src/` | The fight runtime and the scene; `src/studio/` is the Studio's interface, `src/core/` what both share, `src/audio/` the sound | yes |
-| `public/assets/` | Models, textures and data the Studio loads | yes |
-| `tests/` | Browser tests, run on a build | yes |
-| `tools/` | Test gate (`tools/test`), motion audits (`tools/audit`), Blender pipelines (`tools/blender`), small utilities | yes |
-| `docs/` | How it works and how to change it | yes |
-| `notes/studio/` | Notes written in the Studio, with their screenshots | yes |
-| `assets/raw/` | Source models, not loaded by the Studio | no |
-| `work/` | Scratch, side builds, reports, and a few pipeline inputs (listed in [docs/assets.md](docs/assets.md)) | no |
-| `dist/` | The build | no |
-
-## Documentation
-
-- [docs/architecture.md](docs/architecture.md): the modules, the frame, bosses and arenas, performance rules
-- [docs/characters.md](docs/characters.md): Qingxiao's kit, body and weapons
-- [docs/animation.md](docs/animation.md): rigs, clips, events, how to export and how to measure motion
-- [docs/vfx.md](docs/vfx.md): effect systems and how to add an effect
-- [Hybrid Foley, synthesized effects and listening tests](docs/audio.md)
-- [docs/assets.md](docs/assets.md): what ships, how it is compressed, what must not be compressed
-- [docs/testing.md](docs/testing.md): the test gate, probes, URL switches
-- [docs/studio.md](docs/studio.md): using the Studio and the Phòng tập (Vietnamese)
-
-Working on the project: the rules are in [AGENTS.md](AGENTS.md), the user's decisions and the open work in [SESSION-STATE.md](SESSION-STATE.md).
+Thông tin phiên bản kỹ thuật nằm trong hợp đồng và migration. Dùng Git để tra cứu nội dung cũ. Chỉ giữ một bản mặc định cho mỗi tài liệu và module.

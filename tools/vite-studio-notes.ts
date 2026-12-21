@@ -1,6 +1,6 @@
 // Studio notes: the studio at /studio posts notes to
 // the local Vite server (dev or preview), which keeps them in
-// notes/studio/ (in git): notes.json (everything), notes.md (readable, grouped by
+// AAA_HOME/projects/studio-demo/annotations: notes.json, notes.md (readable, grouped by
 // item) and shots/<id>.jpg (the frame the note was written on).
 // Only requests from this machine are served, and nothing outside that folder
 // is written. The build itself carries none of this.

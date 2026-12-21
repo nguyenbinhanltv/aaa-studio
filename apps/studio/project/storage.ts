@@ -1,0 +1,114 @@
+// What the Studio keeps in this browser for the open project (P6, docs/planning/studio-demo.md): every key of project
+// content goes through projectKey(), so another game's Studio never reads this one's notes, presets, baselines or
+// recent commands. App-wide preferences stay global and are not listed here: the layout (vesper_studio_layout_v2), the
+// keys (vesper_studio_keys_v1), the perf HUD, the audio mix and mute (vesper_audio_mix_v1), the display
+// (vesper_display_v1), the VRM language and the VFX rooms' stage tone (vesper_room_stage_v1).
+//   activeProject()       the id of the project this page opened (one per page: opening another reloads)
+//   projectKey(name)      the localStorage key of `name` in that project, "<project>:<name>"
+//   projectDatabase(name) the IndexedDB name of `name` in that project
+//   adoptDatabase(...)    hands an old database without project to studio-demo, once
+// Data saved before P6 without a project came from the only project there was, studio-demo: it is copied there once
+// (a key already set under studio-demo wins), and the old keys are left as they were for a build that still reads them.
+
+/** localStorage content, by the name it had before projects (the key studio-demo keeps is "studio-demo:" + it). */
+const CONTENT = {
+  notes: 'vesper_studio_notes_v1',
+  tree: 'vesper_studio_tree_v1',
+  refVideo: 'studio-ref-v1',
+  shaderPresets: 'studio_shader_presets_v1',
+  skillPresets: 'studio_skill_presets_v1',
+  prismPresets: 'vesper_prism_presets_v1',
+  stage: 'vesper_studio_stage_v1',
+  dossier: 'vesper_studio_dossier',
+  palette: 'vesper_studio_palette_v1',
+  practice: 'vesper_studio_practice_v1',
+} as const
+/** IndexedDB content: golden baselines per item and move (apps/studio/compare.ts, tools/studio/golden.mjs). */
+const DATABASES = { baselines: 'studio-baselines' } as const
+
+// The id of projects/studio-demo/project.json (tests/project-storage.mjs checks they agree). Not imported from it: the
+// launcher page imports that file too, and sharing it would give the launcher a chunk of its own (tests/project.mjs).
+const DEMO = 'studio-demo'
+// P7 adds the choice of project; until then the page always opens studio-demo.
+const active: string = DEMO
+export const activeProject = () => active
+export const projectKey = (name: keyof typeof CONTENT) => `${active}:${CONTENT[name]}`
+export const projectDatabase = (name: keyof typeof DATABASES) => `${active}:${DATABASES[name]}`
+
+const ADOPTED = `${DEMO}:adopted_v1`
+
+/** The marker of what was adopted already: "local" for the localStorage keys, a database's old name for that one. */
+function adopted(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(ADOPTED) ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+function markAdopted(what: string) {
+  localStorage.setItem(ADOPTED, JSON.stringify([...new Set([...adopted(), what])]))
+}
+
+/** Copy the old localStorage keys into studio-demo, once; runs before any module reads a project key. */
+function adoptLocal() {
+  if (active !== DEMO) return
+  try {
+    if (adopted().includes('local')) return
+    for (const old of Object.values(CONTENT)) {
+      const value = localStorage.getItem(old)
+      const key = `${DEMO}:${old}`
+      if (value !== null && localStorage.getItem(key) === null) localStorage.setItem(key, value)
+    }
+    markAdopted('local')
+  } catch {
+    // No storage, or it is full: nothing was marked, so the next page tries again; the old keys are untouched.
+  }
+}
+adoptLocal()
+
+function openOld(name: string): Promise<IDBDatabase | null> {
+  return new Promise((ok) => {
+    const r = indexedDB.open(name)
+    // It did not exist: do not leave an empty one behind.
+    r.onupgradeneeded = () => r.transaction?.abort()
+    r.onsuccess = () => ok(r.result)
+    r.onerror = () => ok(null)
+    r.onblocked = () => ok(null)
+  })
+}
+const done = (t: IDBTransaction) =>
+  new Promise<void>((ok, fail) => {
+    t.oncomplete = () => ok()
+    t.onerror = () => fail(t.error)
+    t.onabort = () => fail(t.error)
+  })
+const ask = <T>(r: IDBRequest<T>) =>
+  new Promise<T>((ok, fail) => {
+    r.onsuccess = () => ok(r.result)
+    r.onerror = () => fail(r.error)
+  })
+
+/** Copy the records of store `store` of the old database `name` (no project) into `into`, studio-demo's, once.
+ *  A record studio-demo has under the same key wins. Failing leaves nothing marked, to try again on the next page. */
+export async function adoptDatabase(name: keyof typeof DATABASES, store: string, into: IDBDatabase) {
+  const old = DATABASES[name]
+  if (active !== DEMO || adopted().includes(old)) return
+  const from = await openOld(old)
+  try {
+    if (from?.objectStoreNames.contains(store)) {
+      const records = await ask(from.transaction(store).objectStore(store).getAll())
+      const t = into.transaction(store, 'readwrite')
+      const target = t.objectStore(store)
+      const keyPath = target.keyPath as string
+      for (const record of records)
+        target.get(record[keyPath]).onsuccess = (e) => {
+          if ((e.target as IDBRequest).result === undefined) target.put(record)
+        }
+      await done(t)
+    }
+    markAdopted(old)
+  } finally {
+    from?.close()
+  }
+}

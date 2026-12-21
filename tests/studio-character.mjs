@@ -1,11 +1,11 @@
-// Studio v3 W2: the Nhân vật workspace (STUDIO_PLAN_V3.md, round W2; rows 15 and 16 of docs/studio-v3-audit.md), on a
+// Studio v3 W2: the Nhân vật workspace (docs/roadmap.md, round W2; rows 15 and 16 of docs/research/studio-audit.md), on a
 // build, headless and muted.
 //   node tests/studio-character.mjs <buildDir>       (or DIST=<buildDir>)
 // Numbers go to <buildDir>/studio-character.json, pictures of the workspace to <buildDir>/studio-character-1366x768.png
 // and -1920x1080.png.
 //
 // 1. Contract: in Nhân vật the browser shows the item tree and no clip list; the inspector's tabs are Sổ nhân vật, Rig,
-//    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (src/studio/workspaces.ts).
+//    Vật liệu, Ghi chú and the dock's Hiệu năng, LOD (apps/studio/workspaces.ts).
 // 2. The book gathers the workspace: "Trong sổ" has a button for every row of its tree (characters, bosses, weapons),
 //    each under its group, and __studio.characters.list() an entry for each; Qingxiao's entry lists her two weapons as
 //    equipment and each weapon names her.
@@ -22,6 +22,7 @@
 // 5. A model from this machine (public/assets/dummy.glb through the file field): a button under "Model từ máy" in
 //    "Trong sổ", and its triangles and bones as the file has them; "Bỏ" takes the button away.
 // No page error anywhere.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -68,7 +69,7 @@ const ITEMS = {
 async function open(w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } })
   page.on('pageerror', (e) => errors.push(`${w}x${h} ${e.message}`))
-  await page.goto(base + 'studio?item=qing')
+  await page.goto(demoURL(base + 'studio?item=qing'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 120000 })
   await page.waitForFunction(() => window.__studio?.ready, null, { timeout: 60000 })
   await page.evaluate(() => window.__studio.ready)

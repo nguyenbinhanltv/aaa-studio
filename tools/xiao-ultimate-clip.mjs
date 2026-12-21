@@ -57,7 +57,7 @@ function header(...words) {
   return b
 }
 writeFileSync(
-  'src/xiao-ultimate.glb',
+  'projects/studio-demo/content/animation/xiao-ultimate.glb',
   Buffer.concat([
     header(0x46546c67, 2, 28 + json.length + offset, json.length, 0x4e4f534a),
     json,

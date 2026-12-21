@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Merge a batch of Studio v2 round branches and run one full gate on the result. main moves only on green.
+# Merge a batch of Studio round branches and run one full gate on the result. main moves only on green.
 #   bash tools/studio/merge-batch.sh <name> [<branch>...]
 # <name> names the gate: the build goes to work/<name>, the log to work/logs/<name>.log.
 # Run it in the main checkout, on main, with a clean tree. It merges each branch (--no-ff) into
-# studio-v2-batch-<name>, runs
+# codex/studio-batch-<name>, runs
 #   bash tools/test/suite.sh <name>   (each browser test queues for a test slot by itself)
 # and on green fast-forwards main to the batch branch and deletes that branch. On red, main is where it was
 # and the batch branch stays: fix on it, then run this again with the name alone.
-# A conflict stops the batch before the gate. Merge studio-v2-batch-<name> into the round's branch in its own
+# A conflict stops the batch before the gate. Merge codex/studio-batch-<name> into the round's branch in its own
 # worktree, resolve there, then run this again with the branches still to merge.
 # Where tools/blender/out/qingxiao-anim.glb is absent (outside git, written only by Blender), a gate whose
 # only failure is tests/team.mjs counts as green once tools/studio/team-noraw.mjs passes on the same build
 # (user, 2026-12-19). Nothing here pushes.
 # Where other sessions share the main checkout (the Windows machine), run it instead in a worktree of its own
-# on studio-v2-batch-<name> (bash tools/studio/worktree.sh add batch-<name> makes studio-v2-batch-<name>):
+# on codex/studio-batch-<name> (bash tools/studio/worktree.sh add batch-<name> makes codex/studio-batch-<name>):
 # the main checkout never switches branch, and on green main takes the batch with git merge (a fast-forward
 # when nobody committed meanwhile), which leaves other sessions' uncommitted files alone.
 set -u
@@ -21,7 +21,11 @@ cd "$(git rev-parse --show-toplevel)" || exit 2
 [ $# -ge 1 ] || { sed -n 2,4p "$0"; exit 2; }
 NAME="$1"
 shift
-BATCH="studio-v2-batch-$NAME"
+BATCH="codex/studio-batch-$NAME"
+# Resume a pre-existing round without renaming its branch.
+if ! git show-ref --verify --quiet "refs/heads/$BATCH" && git show-ref --verify --quiet "refs/heads/studio-v2-batch-$NAME"; then
+  BATCH="studio-v2-batch-$NAME"
+fi
 LOG="work/logs/$NAME.log"
 die() { echo "merge-batch: $*" >&2; exit 2; }
 
@@ -43,7 +47,7 @@ else
 fi
 for branch in "$@"; do
   git show-ref --verify --quiet "refs/heads/$branch" || { [ -n "$OWN" ] || git switch -q main; die "no branch $branch"; }
-  if ! git merge --no-ff --no-edit -m "Merge $branch (Studio v2 batch)" "$branch"; then
+  if ! git merge --no-ff --no-edit -m "Merge $branch (Studio batch)" "$branch"; then
     git merge --abort
     [ -n "$OWN" ] || git switch -q main
     echo "merge-batch: $branch conflicts with $BATCH. In its worktree: git merge $BATCH, resolve, commit; then run this again with the branches from $branch on." >&2
@@ -70,7 +74,7 @@ if [ -n "$(git status --porcelain)" ]; then
   die "the gate changed tracked files; still on $BATCH, main unchanged"
 fi
 if [ $RC = 0 ] && [ -n "$OWN" ]; then
-  git -C "$MAIN" merge -q --no-edit -m "Merge $BATCH (Studio v2 batch)" "$BATCH" || die "could not merge $BATCH into main in $MAIN"
+  git -C "$MAIN" merge -q --no-edit -m "Merge $BATCH (Studio batch)" "$BATCH" || die "could not merge $BATCH into main in $MAIN"
   echo "merge-batch: GREEN, main at $(git -C "$MAIN" rev-parse --short main); remove this worktree, then git branch -d $BATCH"
 elif [ $RC = 0 ]; then
   git switch -q main && git merge -q --ff-only "$BATCH" && git branch -q -d "$BATCH" || die "could not fast-forward main to $BATCH"

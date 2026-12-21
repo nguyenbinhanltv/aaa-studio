@@ -1,8 +1,8 @@
 # Tokens
 
-Every colour, size and timing of the Studio's interface is a CSS variable of `src/studio/styles/tokens.css`. Read that
+Every colour, size and timing of the Studio's interface is a CSS variable of `apps/studio/styles/tokens.css`. Read that
 file for the values; this page says which one to reach for. A hex colour, a `backdrop-filter`, a font under 12 px or
-uppercase or letter-spaced text anywhere else under `src/studio` fails `scripts/check-ui.mjs` (the VRM workshop and the old game page are left out, see
+uppercase or letter-spaced text anywhere else under `apps/studio` fails `scripts/check-ui.mjs` (the VRM workshop and the old game page are left out, see
 the script).
 
 ## The theme
@@ -30,7 +30,7 @@ never for text. Chart colours mark states (notes: `--st-note-working`, `--st-not
 | Focus | `--st-focus` (= `--ring`), `--st-focus-width` 2 px, `--st-focus-offset` 1 px: every focusable control shows it |
 | Timeline marks | `--st-tick-hit`, `-swing`, `-cut`, `-stop`, `-cancel`, `-note`, `-phase` (3:1 on `--st-surface-2`) |
 | Foot-lock lanes | `--st-foot-l` (solid), `--st-foot-r` (dashed) |
-| The shared stage | `--st-stage-light-*`, `--st-stage-dark-*`, `--st-stage-floor`, `-grid`, `-turntable`: the same values as `src/studio/stagekit/palette.ts` (tests/studio-stagekit.mjs checks they agree); the interface never paints the stage itself |
+| The shared stage | `--st-stage-light-*`, `--st-stage-dark-*`, `--st-stage-floor`, `-grid`, `-turntable`: the same values as `apps/studio/stagekit/palette.ts` (tests/studio-stagekit.mjs checks they agree); the interface never paints the stage itself |
 | Type | `--st-font` (system fonts with full Vietnamese marks, nothing downloaded), `--st-mono` |
 | Sizes of text | `--st-text-xs` 12 / `--st-leading-xs` 16 … `--st-text-xl` 20 / 26; 12 px is the floor |
 | Space | `--st-space-1` 2 px … `--st-space-8` 32 px |

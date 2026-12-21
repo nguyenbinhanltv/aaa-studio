@@ -1,0 +1,269 @@
+import { createServer, type IncomingMessage } from 'node:http'
+import { readFileSync, statfsSync } from 'node:fs'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { Store, ensure, Fault, id, digest, fingerprint, atomic, guardPath } from './db.ts'
+import { register, list, inspect, loadRevision, ref } from './catalog.ts'
+import * as bundle from './release.ts'
+import * as queue from './jobs.ts'
+import { keyPath, port, type Role } from './client.ts'
+import { demoId, editor } from './editor.ts'
+
+export function init(s: Store, p: string) {
+  const game = p === 'tutien3d'
+  return register(
+    s,
+    p,
+    { projectId: p, sdk: 1, profile: game ? 'co-thanh' : 'generic' },
+    game
+      ? JSON.parse(readFileSync(new URL('../../integrations/tutien3d/motion.json', import.meta.url), 'utf8'))
+      : { projectId: p, schema: 1 },
+  )
+}
+const positive = z.number().int().positive()
+const note = ref.extend({ frame: z.number().int().nonnegative(), body: z.string().trim().min(1).max(4096) })
+const qa = z
+  .object({
+    bundle: digest,
+    replayId: id,
+    tick: z.number().int().nonnegative(),
+    actorId: id,
+    cameraProfile: id,
+    outcome: z.string().max(100),
+    expected: z.string().max(300),
+    actual: z.string().max(300),
+  })
+  .strict()
+function route(
+  s: Store,
+  p: string,
+  contract: string,
+  role: Role,
+  path: string,
+  req: IncomingMessage,
+  body: unknown,
+) {
+  const url = new URL('http://localhost/' + path)
+  const [group, a, b, c, ...rest] = url.pathname.slice(1).split('/')
+  ensure(!rest.length, 'NOT_FOUND', 404)
+  const post = req.method === 'POST'
+  if (path === 'editor') {
+    ensure(role === 'owner' && p === demoId, 'FORBIDDEN', 403)
+    return editor(s,contract,post ? body : undefined)
+  }
+  const key = req.headers['idempotency-key']
+  const query = (name: string) => url.searchParams.get(name) ?? ''
+  if (role === 'worker') {
+    ensure(post, 'FORBIDDEN', 403)
+    if (group === 'worker' && a === 'claim' && !b)
+      return queue.claim(s, p, z.object({ worker: id }).strict().parse(body).worker)
+    if (group === 'attempts' && a && b && !c) return queue.attempt(s, p, id.parse(a), b, body)
+    throw new Fault('FORBIDDEN', 403)
+  }
+  if (!post) {
+    if (group === 'capabilities' && !a)
+      return { project: p, contract, version: 1, runners: ['verify'], storage: 'sqlite', access: role }
+    if (group === 'assets') {
+      if (!a) return list(s, p, query('q'), query('cursor'))
+      if (b === 'versions' && c) return inspect(s, p, id.parse(a), positive.parse(Number(c)))
+    }
+    if (group === 'reviews' && a && !b) return bundle.review(s, p, digest.parse(a))
+    if (group === 'releases' && a && b && (!c || c === 'manifest')) {
+      const release = bundle.resolveRelease(
+        s,
+        p,
+        id.parse(a),
+        positive.parse(Number(b)),
+        query('hash') || undefined,
+      )
+      return c ? release.manifest : release
+    }
+    if (group === 'jobs' && a && !b) return queue.status(s, p, id.parse(a))
+    if (group === 'notes' && !a && role === 'owner')
+      return s.all(
+        'select * from notes where project=? and asset=? and rev=? order by seq',
+        p,
+        id.parse(query('asset')),
+        positive.parse(Number(query('rev'))),
+      )
+  } else {
+    if (group === 'bundles' && a === 'validate' && !b) return bundle.candidate(s, p, ref.parse(body))
+    if (group === 'plans' && !a) return queue.plan(s, p, body)
+    ensure(role === 'owner', 'FORBIDDEN', 403)
+    const fs = statfsSync(s.root)
+    ensure(fs.bavail * fs.bsize > 128 * 1024 ** 2, 'DISK_FULL', 507)
+    const requestKey = id.parse(key)
+    const payload = fingerprint([path, body])
+    const prior = s.get('select * from requests where project=? and key=?', p, requestKey)
+    if (prior) {
+      ensure(prior.payload === payload, 'KEY_CONFLICT', 409)
+      const result = JSON.parse(prior.result)
+      if (group === 'releases' && !a)
+        return bundle.resolveRelease(s, p, result.manifest.bundleId, result.manifest.version, result.hash)
+      if (group === 'jobs') return queue.status(s, p, result.id)
+      return result
+    }
+    function remember<T>(result: T) {
+      s.run('insert into requests values(?,?,?,?)', p, requestKey, payload, JSON.stringify(result))
+      return result
+    }
+    if (group === 'jobs' && !a) return s.tx(() => remember(queue.submit(s, p, requestKey, body)))
+    if (group === 'jobs' && b === 'cancel' && !c)
+      return s.tx(() => remember(queue.cancel(s, p, id.parse(a))))
+    if (group === 'assets' && a && b === 'versions' && !c) {
+      ensure(p !== demoId || (a !== 'studio-editor' && !a.startsWith('local-')), 'RESERVED_ASSET')
+      ensure(req.headers['if-match'] === '"' + String((body as any)?.base) + '"', 'BASE_REQUIRED', 412)
+      return remember(loadRevision(s, p, id.parse(a), contract, body))
+    }
+    if (group === 'bundles' && a === 'prepare' && !b) return remember(bundle.prepare(s, p, ref.parse(body)))
+    if (group === 'releases' && !a) {
+      const r = z.object({ bundle: digest, version: positive }).strict().parse(body)
+      return remember(bundle.publish(s, p, r.bundle, r.version))
+    }
+    if (group === 'releases' && c === 'revoke')
+      return remember(bundle.revoke(s, p, id.parse(a), positive.parse(Number(b))))
+    return s.tx(() => {
+      let result
+      if (group === 'reviews' && a && b === 'decisions' && !c)
+        result = bundle.decide(s, p, digest.parse(a), body)
+      else if (group === 'notes' && !a) {
+        const n = note.parse(body)
+        inspect(s, p, n.asset, n.rev)
+        s.run(
+          'insert into notes(project,asset,rev,frame,body,created) values(?,?,?,?,?,?)',
+          p,
+          n.asset,
+          n.rev,
+          n.frame,
+          n.body,
+          Date.now(),
+        )
+        result = { saved: true }
+      } else if (group === 'qa-runs' && !a) {
+        const r = qa.parse(body)
+        bundle.review(s, p, r.bundle)
+        s.run(
+          'insert into qa_runs(project,bundle,result,created) values(?,?,?,?)',
+          p,
+          r.bundle,
+          JSON.stringify(r),
+          Date.now(),
+        )
+        result = { saved: true }
+      } else throw new Fault('NOT_FOUND', 404)
+      return remember(result)
+    })
+  }
+  throw new Fault('NOT_FOUND', 404)
+}
+export async function start(s: Store, projects: string[], n = port()) {
+  const sessions = new Map<string, { p: string; role: Role; contract: string }>()
+  for (const p of projects) {
+    const contract = init(s, p)
+    for (const role of ['owner', 'read', 'worker'] as const) {
+      const key = randomBytes(32).toString('hex')
+      atomic(guardPath(keyPath(role, p, s.root)), key)
+      sessions.set('Bearer ' + key, { p, role, contract })
+    }
+  }
+  bundle.reconcile(s)
+  queue.expire(s)
+  const http = createServer(async (req, res) => {
+    const requestId = randomUUID()
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Content-Type', 'application/json')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; frame-ancestors 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+    )
+    try {
+      const host = '127.0.0.1:' + req.socket.localPort
+      ensure(
+        req.headers.host === host && (!req.headers.origin || req.headers.origin === 'http://' + host),
+        'BAD_ORIGIN',
+        403,
+      )
+      ensure(req.method === 'GET' || req.method === 'POST', 'BAD_METHOD', 405)
+      const url = req.url || ''
+      if (req.method === 'GET') {
+        if (url === '/health') {
+          res.end('{"ready":true}')
+          return
+        }
+        if (['/', '/app.js', '/style.css'].includes(url)) {
+          res.setHeader(
+            'Content-Type',
+            (url === '/' ? 'text/html' : url === '/app.js' ? 'text/javascript' : 'text/css') +
+              '; charset=utf-8',
+          )
+          res.end(readFileSync(new URL(url === '/' ? 'index.html' : url.slice(1), import.meta.url)))
+          return
+        }
+      }
+      const session = sessions.get(req.headers.authorization ?? '')
+      ensure(session, 'UNAUTHORIZED', 401)
+      const { p, role, contract } = session
+      const prefix = '/studio-api/v1/projects/' + p + '/'
+      ensure(url.startsWith(prefix) && !/[\\%]|\.\./.test(url.split('?')[0]), 'NOT_FOUND', 404)
+      let body
+      if (req.method === 'POST') {
+        ensure(req.headers['content-type'] === 'application/json', 'BAD_TYPE', 415)
+        const parts: Buffer[] = []
+        let size = 0
+        for await (const chunk of req) {
+          size += chunk.length
+          ensure(size <= 32 * 1024 ** 2, 'BODY_LIMIT', 413)
+          parts.push(chunk)
+        }
+        body = JSON.parse(Buffer.concat(parts).toString())
+      }
+      const path = url.slice(prefix.length)
+      const result = route(s, p, contract, role, path, req, body)
+      if (path === 'jobs' && req.method === 'POST') {
+        res.statusCode = 202
+        res.setHeader('Location', prefix + 'jobs/' + result.id)
+      }
+      res.end(JSON.stringify(result))
+    } catch (e) {
+      const err = e as NodeJS.ErrnoException & { errcode?: number }
+      const failure =
+        e instanceof Fault
+          ? e
+          : e instanceof z.ZodError || e instanceof SyntaxError
+            ? new Fault('BAD_INPUT')
+            : err.code === 'ENOSPC' || err.errcode === 13
+              ? new Fault('DISK_FULL', 507)
+              : err.errcode === 5
+                ? new Fault('BUSY', 409)
+                : new Fault('INTERNAL', 500)
+      res.statusCode = failure.status
+      res.end(
+        JSON.stringify({
+          code: failure.message,
+          requestId,
+          retryable: failure.message === 'BUSY',
+          fieldErrors: e instanceof z.ZodError ? e.issues.map((i) => i.path) : [],
+        }),
+      )
+    }
+  })
+  http.requestTimeout = 30000
+  await new Promise<void>((ok, fail) => {
+    http.once('error', fail)
+    http.listen(n, '127.0.0.1', ok)
+  })
+  return http
+}
+export function configuredProjects(){
+  return [...new Set((process.env.AAA_PROJECTS || process.env.AAA_PROJECT || demoId).split(',').map(x=>id.parse(x.trim())))]
+}
+if (import.meta.main) {
+  const s = new Store()
+  await start(
+    s,
+    configuredProjects(),
+  )
+  console.log('AAA Studio http://127.0.0.1:' + port())
+  for (const p of configuredProjects()) console.log(p, keyPath('owner', p))
+}

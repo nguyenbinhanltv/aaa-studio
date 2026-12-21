@@ -1,4 +1,5 @@
 // node tests/hiyuki-kohaku.mjs — observe actual Web Audio sources in a muted, isolated Studio.
+import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -17,7 +18,7 @@ try {
   const page = await browser.newPage()
   const errors = [], takes = []
   // Read the actual mesh in the isolated test page, without exposing it in Studio.
-  await page.route(/\/src\/studio\/avatar\.ts(\?|$)/, async route => {
+  await page.route(/\/apps\/studio\/avatar\.ts(\?|$)/, async route => {
     const response = await route.fetch()
     const body = (await response.text()).replace('body.add(model);', 'body.add(model); window.__rig = model;')
     await route.fulfill({ response, body })
@@ -46,7 +47,7 @@ try {
       return start.apply(this, args)
     }
   })
-  await page.goto(server.resolvedUrls.local[0], { waitUntil: 'commit' })
+  await page.goto(demoURL(server.resolvedUrls.local[0]), { waitUntil: 'commit' })
   await page.waitForSelector('canvas[data-ready]', { timeout: 240000 })
   await page.waitForFunction(() => window.__studio)
   await page.mouse.click(600, 360)
@@ -54,7 +55,7 @@ try {
   assert.equal(takes.length, 0)
   await page.waitForFunction(() => __studio.tl.pick('ue_katana_iai'), null, { timeout: 120000, polling: 500 })
   const result = await page.evaluate(async () => {
-    const { combatAudio } = await import('/src/audio/combatAudioEngine.ts')
+    const { combatAudio } = await import('/packages/audio/combatAudioEngine.ts')
     const tl = __studio.tl
     const wait = ms => new Promise(r => setTimeout(r, ms))
     async function until(ok) {

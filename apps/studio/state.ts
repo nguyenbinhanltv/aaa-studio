@@ -1,0 +1,257 @@
+// Studio v2 L7: one StudioState that the URL, notes and baselines carry and give back (docs/roadmap.md section 6).
+//   snapshot()  where the Studio is now
+//   restore(s)  back there, part by part in a fixed order; says which parts it applied and which it could not
+//   link(s)     the address that opens the Studio there: `/?ws=vfx&item=qing&fx=E&step=30&arena=neutral-grid`
+//   parse(q)    the state an address asks for (only what it names)
+// Studio v3 W1: `ws` is read through workspaceOf, so an old name or a label still opens its workspace
+// (`ws=library` is Thư viện VFX, `ws=practice` the Phòng tập); a name it does not know is kept and skipped on restore.
+// The address bar follows the Studio with history.replaceState, at most four times a second and only when the link
+// changes: a clip or move that plays leaves `t` and `step` out of it, so playing writes nothing.
+import { workspaceOf, type WorkspaceId } from "./workspaces";
+import type { Shot } from "./camera";
+
+/** Seconds are the measure of time; `step` counts fixed 1/60 s steps from the start of a move. */
+export interface StudioState {
+  v: 2;
+  ws: WorkspaceId;
+  item: string;
+  /** The arena and its ground (apps/studio/stage.ts `key`): "neutral-grid", "neutral-grid:dark", "ink-wash-stage". */
+  arena: string;
+  clip?: string;
+  t?: number;
+  /** The clip's own rate, for reading `t` as a frame; not applied. */
+  fps?: number;
+  /** The clip goes on playing from `t` (the Phòng tập keeps it so); a link leaves `t` out then. */
+  run?: boolean;
+  fx?: string;
+  step?: number;
+  seed?: number;
+  /** An effect source that is not the move or clip itself ("lib:eclipse"), its outcome, cancel frame and the layers
+   *  switched off; `room` the library room it is in, with the room's own state. */
+  src?: string;
+  outcome?: string;
+  cancelAt?: number;
+  layers?: string[];
+  room?: { id: string; state?: unknown };
+  speed: number;
+  loop: boolean;
+  /** "Tại chỗ". */
+  still: boolean;
+  shot: Shot;
+  cam: [yaw: number, pitch: number, zoom: number];
+  /** The palette by name ("Havoc"). */
+  pal: string;
+  bloom: boolean;
+  /** Render resolution: "auto", "full" or "75". */
+  q: string;
+  dummy: boolean;
+  /** The inspector's and the dock's tab while that panel shows; absent: the state says nothing about the panel. */
+  tab?: string;
+  dock?: string;
+  /** Shader uniforms held in the Shader tab, "<material key>|<uniform>". */
+  held?: Record<string, number | number[] | string>;
+}
+type Part = "ws" | "item" | "arena" | "pal" | "bloom" | "q" | "dummy" | "src" | "clip" | "speed" | "loop" | "still" | "fx" | "shot" | "cam" | "tab" | "dock" | "held" | "seed";
+/** The order restore() applies a state in: the page's frame first, then what stands on stage, then what plays, the
+ *  camera, and the panels. A clip's `t` goes with its clip, a move's `step` with its move. */
+export const ORDER: Part[] = ["ws", "item", "arena", "pal", "bloom", "q", "dummy", "src", "clip", "speed", "loop", "still", "fx", "shot", "cam", "tab", "dock", "held", "seed"];
+const FIELDS: Record<Part, (keyof StudioState)[]> = {
+  ws: ["ws"],
+  item: ["item"],
+  arena: ["arena"],
+  pal: ["pal"],
+  bloom: ["bloom"],
+  q: ["q"],
+  dummy: ["dummy"],
+  src: ["src", "room", "outcome", "cancelAt", "layers"],
+  clip: ["clip", "t", "run"],
+  speed: ["speed"],
+  loop: ["loop"],
+  still: ["still"],
+  fx: ["fx", "step"],
+  shot: ["shot"],
+  cam: ["cam"],
+  tab: ["tab"],
+  dock: ["dock"],
+  held: ["held"],
+  seed: ["seed"],
+};
+
+/** What apps/studio/studio.ts gives: the state now, and how to apply each part (false: it could not). */
+export interface StateHost {
+  read(): StudioState;
+  apply: Record<Part, (s: Partial<StudioState>) => unknown>;
+  /** The URL follows the Studio only while this is true (not in the Phòng tập, not before the first restore). */
+  follow(): boolean;
+}
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const num = (x: string | null) => (x === null || x === "" || !Number.isFinite(Number(x)) ? undefined : Number(x));
+const flag = (x: string | null) => (x === null ? undefined : x !== "0" && x !== "false");
+/** Keys of a link; the rest of an address (?teamQA, ?rate) is kept as it was. */
+const KEYS = ["ws", "item", "arena", "clip", "t", "fx", "step", "seed", "src", "outcome", "cancelAt", "layers", "room", "rs", "speed", "loop", "still", "shot", "cam", "pal", "bloom", "q", "dummy", "tab", "dock", "held"];
+
+export function studioState(host: StateHost) {
+  // What the page shows when an address names nothing: link() leaves out what equals it, parse() fills it in.
+  let defaults: StudioState | null = null;
+  let restoring = 0;
+
+  const snapshot = (): StudioState => host.read();
+
+  async function restore(s: Partial<StudioState>) {
+    const applied: string[] = [],
+      skipped: string[] = [];
+    restoring++;
+    try {
+      for (const part of ORDER) {
+        if (!FIELDS[part].some((k) => s[k] !== undefined)) continue;
+        let ok: unknown;
+        try {
+          ok = await host.apply[part](s);
+        } catch (e) {
+          console.warn("studio state: " + part, e);
+          ok = false;
+        }
+        // The page is going to another address that holds the rest (an item that needs Suhsin).
+        if (ok === "reload") {
+          skipped.push(...ORDER.slice(ORDER.indexOf(part)).filter((p) => FIELDS[p].some((k) => s[k] !== undefined)));
+          break;
+        }
+        (ok === false ? skipped : applied).push(part);
+      }
+    } finally {
+      restoring--;
+    }
+    return { applied, skipped };
+  }
+
+  /** The address of `s` (now by default), leaving out what a fresh page shows anyway. */
+  function link(s: StudioState = snapshot()): string {
+    const d = defaults,
+      q = new URLSearchParams();
+    const put = (k: string, v: string | number | undefined, same = false) => {
+      if (v !== undefined && !same) q.set(k, String(v));
+    };
+    put("ws", s.ws, d?.ws === s.ws);
+    put("item", s.item);
+    put("arena", s.arena, d?.arena === s.arena);
+    put("clip", s.clip);
+    if (!s.run) put("t", s.t === undefined ? undefined : r3(s.t));
+    put("fx", s.fx);
+    put("step", s.step);
+    put("seed", s.seed);
+    put("src", s.src);
+    put("outcome", s.outcome);
+    put("cancelAt", s.cancelAt);
+    if (s.layers?.length) put("layers", s.layers.join(","));
+    if (s.room) {
+      put("room", s.room.id);
+      if (s.room.state != null) put("rs", JSON.stringify(s.room.state));
+    }
+    put("speed", s.speed, (d?.speed ?? 1) === s.speed);
+    put("loop", s.loop ? 1 : 0, (d?.loop ?? true) === s.loop);
+    put("still", s.still ? 1 : 0, (d?.still ?? false) === s.still);
+    put("shot", s.shot, (d?.shot ?? "full") === s.shot);
+    const cam = s.cam.map(r3);
+    put("cam", cam.join(","), !!d && d.shot === s.shot && d.cam.every((x, i) => r3(x) === cam[i]));
+    put("pal", s.pal, d?.pal === s.pal);
+    put("bloom", s.bloom ? 1 : 0, (d?.bloom ?? true) === s.bloom);
+    put("q", s.q, (d?.q ?? "auto") === s.q);
+    put("dummy", s.dummy ? 1 : 0, !s.dummy);
+    put("tab", s.tab);
+    put("dock", s.dock);
+    if (s.held && Object.keys(s.held).length) put("held", JSON.stringify(s.held));
+    // Anything else the address had stays.
+    for (const [k, v] of new URLSearchParams(location.search)) if (!KEYS.includes(k) && !q.has(k)) q.append(k, v);
+    const text = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
+    return location.origin + location.pathname + (text ? "?" + text : "");
+  }
+
+  /** The state an address asks for: only what it names (restore() leaves the rest as it is). */
+  function parse(search: string = location.search): Partial<StudioState> {
+    const p = new URLSearchParams(search),
+      s: Partial<StudioState> = {};
+    const text = (v: string | null) => v ?? undefined;
+    const ws = p.get("ws");
+    if (ws) s.ws = workspaceOf(ws) ?? (ws as WorkspaceId);
+    s.item = text(p.get("item"));
+    s.arena = text(p.get("arena"));
+    s.clip = text(p.get("clip"));
+    s.t = num(p.get("t"));
+    s.fx = text(p.get("fx"));
+    s.step = num(p.get("step"));
+    s.seed = num(p.get("seed"));
+    s.src = text(p.get("src"));
+    s.outcome = text(p.get("outcome"));
+    s.cancelAt = num(p.get("cancelAt"));
+    const layers = p.get("layers");
+    if (layers !== null) s.layers = layers.split(",").filter(Boolean);
+    const room = p.get("room");
+    if (room) {
+      let state: unknown;
+      try {
+        state = JSON.parse(p.get("rs") ?? "null");
+      } catch {
+        state = null;
+      }
+      s.room = { id: room, state };
+    }
+    s.speed = num(p.get("speed"));
+    s.loop = flag(p.get("loop"));
+    s.still = flag(p.get("still"));
+    const shot = p.get("shot");
+    if (shot === "full" || shot === "portrait" || shot === "back") s.shot = shot;
+    const cam = (p.get("cam") ?? "").split(",").map(Number);
+    if (cam.length === 3 && cam.every(Number.isFinite)) s.cam = cam as [number, number, number];
+    s.pal = text(p.get("pal"));
+    s.bloom = flag(p.get("bloom"));
+    s.q = text(p.get("q"));
+    s.dummy = flag(p.get("dummy"));
+    s.tab = text(p.get("tab"));
+    s.dock = text(p.get("dock"));
+    try {
+      const held = p.get("held");
+      if (held) s.held = JSON.parse(held);
+    } catch {
+      // A held list that does not read is left out.
+    }
+    for (const k of Object.keys(s) as (keyof StudioState)[]) if (s[k] === undefined) delete s[k];
+    return s;
+  }
+
+  // ---- The address bar ------------------------------------------------------------------------------------------
+  // Looked at every 300 ms (under four times a second, with room for a late frame); written only when the link changed.
+  let last = 0;
+  const writes: number[] = [];
+  function follow(now: number) {
+    requestAnimationFrame(follow);
+    if (now - last < 300 || restoring || !defaults || !host.follow()) return;
+    last = now;
+    const to = link();
+    if (to === location.href) return;
+    history.replaceState(history.state, "", to);
+    writes.push(Math.round(now));
+    if (writes.length > 50) writes.shift();
+  }
+
+  return {
+    snapshot,
+    restore,
+    link,
+    parse,
+    /** Start following: `d` is what the page shows before any address is applied. */
+    start(d: StudioState) {
+      defaults = d;
+      requestAnimationFrame(follow);
+    },
+    get defaults() {
+      return defaults;
+    },
+    /** A restore is running. */
+    get restoring() {
+      return restoring > 0;
+    },
+    /** When the address bar was last written (ms of the page clock), for the tests. */
+    writes: () => writes.slice(),
+  };
+}

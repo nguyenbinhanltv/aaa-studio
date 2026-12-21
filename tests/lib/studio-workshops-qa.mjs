@@ -1,7 +1,7 @@
-// Studio v2 A5: part qa of tests/studio-workshops.mjs (the testing tools, src/studio/qa.ts and src/studio/perfhud.ts).
+// Studio v2 A5: part qa of tests/studio-workshops.mjs (the testing tools, apps/studio/qa.ts and apps/studio/perfhud.ts).
 //
 // Hit-stop: Qingxiao's Stringblade_1 on the target dummy, held in place, in fixed steps (__studio.qa.probe()): with hit-stop off it is
-// shorter by the sum of its hits' stops in src/studio/ticks.ts, within one step. Shake 0: the shake moves the camera's
+// shorter by the sum of its hits' stops in apps/studio/ticks.ts, within one step. Shake 0: the shake moves the camera's
 // eye less than 1e-4 m (standard deviation of the eye less the studio camera's own, in the half second from the first
 // hit); shake 1 moves it. The eye itself (the studio camera turns with her facing) is logged, not gated.
 // Perf HUD: open, 10 s of a looping move make at most 40 mutation records under the strip and no childList record; the
@@ -195,7 +195,7 @@ export async function qaPart({ open, base, report, outDir }) {
     r.pure = { ...pure, sameSha: pure.a === pure.b }
     console.log('qa pure', JSON.stringify(r.pure))
     assert.equal(pure.scrub, 'pure')
-    // This machine's GPU does not draw a frame bit for bit the same twice (docs/studio-v2-agents.md): the sha256 is
+    // This machine's GPU does not draw a frame bit for bit the same twice (docs/development/studio-agents.md): the sha256 is
     // compared and recorded, and the gate is the pixels, with the held-frame measure of tests/studio-lab.mjs made ten
     // times stricter: under 0.2 % of the pixels off by more than 8/255.
     assert(pure.changed < 0.002, 'two pictures of a held pure source differ beyond GPU noise: ' + JSON.stringify(r.pure))
@@ -219,7 +219,7 @@ export async function qaPart({ open, base, report, outDir }) {
     r.bundle = { state: bundle.state, tuning: bundle.tuning, perf: bundle.perf, shots: bundle.shots.length }
     assert.equal(bundle.schema, 'vesper-studio-qa')
     assert.equal(bundle.version, 1)
-    // The state is L7's StudioState (src/studio/state.ts, __studio.snapshot()).
+    // The state is L7's StudioState (apps/studio/state.ts, __studio.snapshot()).
     assert(bundle.state.v === 2 && bundle.state.item === 'qing' && bundle.state.arena === 'neutral-grid:dark' && bundle.state.shot === 'portrait', 'the state in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.state.clip === 'Stringblade_2' && Math.abs(bundle.state.t - 0.5) < 1e-3, 'the clip and time in the bundle: ' + JSON.stringify(bundle.state))
     assert(bundle.shots.every((s) => /^[0-9a-f]{64}$/.test(s.sha256)), 'bundle shots')

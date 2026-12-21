@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { mkdtempDisposableSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { launch, buildDir } from "./lib/studio-page.mjs";
+
+using tmp = mkdtempDisposableSync(join(tmpdir(), "studio-demo-e2e-"));
+process.env.AAA_HOME = join(tmp.path, "store");
+process.env.STUDIO_NOTES_DIR = join(tmp.path, "notes");
+const { preview } = await import("vite");
+const server = await preview({
+  build: { outDir: buildDir("node tests/project.mjs <buildDir>", true) },
+  preview: { host: "127.0.0.1", port: 14271 },
+});
+const base = server.resolvedUrls.local[0];
+let browser;
+try {
+  browser = await launch();
+  const ctx = await browser.newContext({
+    viewport: { width: 1366, height: 768 },
+    serviceWorkers: "block",
+  });
+  let offline = false;
+  const leaks = [],
+    errors = [],
+    requests = [];
+  await ctx.route("**/*", (route) => {
+    const url = route.request().url();
+    if (!url.startsWith(base) && /^https?:/.test(url)) {
+      leaks.push(url);
+      return route.abort();
+    }
+    if (offline && url.endsWith("/studio-demo/editor")) return route.abort();
+    return route.continue();
+  });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("request", (r) => requests.push(r.url().slice(base.length)));
+  await p.addInitScript(() => {
+    window.activity = [];
+    for (const k of [
+      "AudioContext",
+      "Worker",
+      "WebGLRenderingContext",
+      "WebGL2RenderingContext",
+    ]) {
+      if (window[k])
+        window[k] = new Proxy(window[k], {
+          construct(t, args) {
+            window.activity.push(k);
+            return Reflect.construct(t, args);
+          },
+        });
+    }
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => {
+      window.activity.push("frame");
+      return raf(cb);
+    };
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...args) {
+      window.activity.push(args[0]);
+      return get.apply(this, args);
+    };
+  });
+  const el = (name) => p.locator(".project-editor [data-" + name + "]");
+  const click = async (name) => el(name).click();
+  const check = async (message) => {
+    try {
+      await p.waitForFunction(
+        (msg) =>
+          document.querySelector(".project-editor [data-status]")?.textContent.includes(msg),
+        message,
+        { timeout: 10000 },
+      );
+    } catch {
+      throw Error(
+        message +
+          " expected, got " +
+          (await el("status").textContent()) +
+          " " +
+          errors.join(","),
+      );
+    }
+  };
+  const panel = async () => {
+    await p.click("#manage-project");
+    await el("note").waitFor({ timeout: 10000 });
+  };
+  const save = async () => {
+    await click("save");
+    await check("Đã lưu");
+  };
+  offline = true;
+  await p.goto(base);
+  await new Promise((r) => setTimeout(r, 5100));
+  assert.deepEqual(await p.evaluate(() => window.activity), []);
+  if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-home.png"});
+  assert.equal(await p.locator(".project-row:visible").count(), 1);
+  for (const path of [
+    "studio",
+    "?item=qing",
+    "?practice",
+    "?project=tutien3d",
+  ]) {
+    await p.goto(base + path);
+    assert.equal(await p.locator("canvas,#studio").count(), 0);
+    assert.equal(await p.locator(".project-row:visible").count(), 1);
+  }
+  assert.deepEqual(
+    requests.filter(
+      (x) => !/^($|studio$|\?|assets\/(home-|preload-helper-))/.test(x),
+    ),
+    [],
+  );
+  console.log("Cold launch and legacy URLs passed");
+  await p.goto(base);
+  await p.click("#manage-project");
+  await check("Chưa kết nối");
+  offline = false;
+  await click("save");
+  await check("Sẵn sàng");
+  if (process.env.STUDIO_PROJECT_SHOTS) await p.screenshot({path:"work/project-local.png"});
+  const stale = await ctx.newPage();
+  await stale.goto(base);
+  await stale.click("#manage-project");
+  await stale.waitForSelector("[data-note]");
+  await el("note").fill("Bài kiểm local");
+  await el("gain").press("ArrowLeft");
+  await p.locator(".pe-item button").first().click();
+  await el("file").setInputFiles("public/assets/dummy.glb");
+  await click("done");
+  await click("cancel");
+  offline = true;
+  await click("save");
+  await check("Chưa kết nối");
+  offline = false;
+  await save();
+  await stale.fill("[data-note]", "khác");
+  await stale.click("[data-save]");
+  await stale.getByText(/cửa sổ khác/).waitFor({ timeout: 6000 });
+  await stale.close();
+  await p.reload();
+  await panel();
+  assert.equal(await el("note").inputValue(), "Bài kiểm local");
+  assert.equal(await el("gain").inputValue(), "99");
+  await click("bin");
+  assert.equal(await p.getByText("Đưa lại", { exact: true }).count(), 1);
+  await click("bin");
+  assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 1);
+  await p.click(".project-editor summary");
+  await click("reset");
+  await click("stay");
+  await click("reset");
+  await click("proceed");
+  await check("Đã lưu");
+  assert.equal(await el("note").inputValue(), "");
+  await p.click("[data-restore] button");
+  await click("proceed");
+  await check("Đã lưu");
+  assert.equal(await el("note").inputValue(), "Bài kiểm local");
+  await click("done");
+  console.log("Offline, stale, asset edit, reset and restore passed");
+  await p.click("#open-project");
+  await p.waitForFunction(() => !!window.__studio?.ready, null, {
+    timeout: 180000,
+  });
+  await p.evaluate(() => window.__studio.ready);
+  await p.click(".project-menu");
+  await el("note").waitFor();
+  assert.equal(await el("note").inputValue(), "Bài kiểm local");
+  await p.getByText("Xem 3D", { exact: true }).click();
+  await p.locator(".project-editor").waitFor({state:"detached"});
+  await p.waitForFunction(
+    () => window.__studio.characters.local().length === 1,
+    null,
+    { timeout: 30000 },
+  );
+  await p.evaluate(async () => {
+    const api = window.__studio;
+    await api.choose("qing");
+    await api.ui.show("ws:vfx");
+    await api.ui.show("tab:Kỹ năng");
+    await api.fx("Q");
+  });
+  await p.waitForFunction(() => !!window.__studio.skill?.current());
+  await p.evaluate(() => window.__studio.skill.save("local-test"));
+  assert.ok(await p.locator('.project-menu').evaluate(button=>{
+    const rect=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+  }),"VFX controls must not cover the project menu");
+  await p.click(".project-menu");
+  await el("list").getByRole('button',{ name:"Xóa", exact: true }).click();
+  await save();
+  const state = await p.evaluate(
+    async () =>
+      (
+        await (
+          await fetch("/__studio/projects/studio-demo/editor", {
+            headers: { "X-Studio": "1" },
+          })
+        ).json()
+      ).state,
+  );
+  assert.ok(JSON.parse(state.presets)["local-test"]);
+  assert.ok(JSON.parse(state.view).item);
+  await click("home");
+  await p.waitForURL(base);
+  assert.equal(await p.locator("canvas").count(), 0);
+  for (let i = 0; i < 10; i++) {
+    await p.goto(base + "?project=studio-demo", { waitUntil: "commit" });
+    await p.goto(base);
+    assert.equal(
+      await p.evaluate(
+        () => Boolean(window.__studio) || !!document.querySelector("canvas"),
+      ),
+      false,
+    );
+  }
+  await panel();
+  assert.equal(await p.getByText("Xem 3D", { exact: true }).count(), 0);
+  assert.equal(await el("note").inputValue(), "Bài kiểm local");
+  assert.deepEqual(leaks, []);
+  assert.deepEqual(errors, []);
+  console.log(
+    "3D editor, 10 interrupted opens, durable edits and loopback-only passed",
+  );
+} finally {
+  await browser?.close();
+  await server.close();
+}

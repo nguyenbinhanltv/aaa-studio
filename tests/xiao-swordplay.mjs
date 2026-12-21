@@ -1,3 +1,4 @@
+import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
@@ -22,7 +23,7 @@ try {
     errors.push(e.message)
     console.error(e.message)
   })
-  await page.goto(server.resolvedUrls.local[0] + '?story=0&qa&teamQA')
+  await page.goto(demoURL(server.resolvedUrls.local[0] + '?story=0&qa&teamQA'))
   await page.waitForFunction(() => !!window.__qa, null, { timeout: 90000 })
 
   const results = await page.evaluate(() => {

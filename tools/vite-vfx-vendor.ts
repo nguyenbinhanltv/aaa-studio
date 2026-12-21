@@ -1,4 +1,4 @@
-// The third-party references of 00GameDevs (MIT) in the Studio, byte for byte (STUDIO_PLAN_V2.md loops V3 and V9): the
+// The third-party references of 00GameDevs (MIT) in the Studio, byte for byte (docs/studio/guide.md): the
 // 98 reference effects (vendor/00gamedevs) and the 66 material samples (vendor/00gamedevs-materials).
 // At start: every file must match the sha256 in its manifest.json and carry "The MIT License", or the server or build
 // stops. The material samples also: shared.js matches the manifest's sharedSHA256, and each of the 38 samples that
@@ -123,7 +123,7 @@ export function vfxVendor(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
-        if (!ctx.bundle) return
+        if (!ctx.bundle || !ctx.filename.replaceAll("\\", "/").endsWith("/projects/studio-demo/index.html")) return
         const imports: Record<string, string> = {}
         for (const [spec, m] of Object.entries(MASKS)) {
           const chunk = Object.values(ctx.bundle).find((c) => c.type === 'chunk' && c.facadeModuleId === '\0' + m.id)

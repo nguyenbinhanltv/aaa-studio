@@ -1,11 +1,12 @@
 // Studio v2 V4: thumbnails of the 98 reference effects of 00GameDevs (vendor/00gamedevs, MIT), for the card grid of
-// the "Thư viện VFX" workspace (src/studio/ui/thumbgrid.ts, src/studio/vfx/library.ts).
+// the "Thư viện VFX" workspace (apps/studio/ui/thumbgrid.ts, apps/studio/vfx/library.ts).
 //   node tools/studio/vfx-thumbs.mjs <buildDir>     headless, muted, port 14244; run it inside tools/test/locked.sh
 // Each effect is opened in the Studio's reference room on a build served by vite preview, moved to the moment the old
 // gallery previewed it (shots.ts), and its room picture is cut to 16:9 and drawn at 256 x 144 into one atlas of 10 x 10
 // cells. Writes vendor/thumbs/00gamedevs.webp and vendor/thumbs/thumbs.json (cell size, columns, the vendor's three, and
 // per effect its id, cell and the sha256 of its file, read from the file itself and checked against manifest.json).
 // The atlas must stay under 1.5 MB: the quality steps down until it does.
+import { demoURL } from '../../tests/lib/demo-url.mjs'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,7 +34,7 @@ const open = async () => {
   await page?.close()
   page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(base + 'studio?item=qing')
+  await page.goto(demoURL(base + 'studio?item=qing'))
   await page.waitForSelector('canvas[data-ready]', { timeout: 90000 })
   await page.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
   await page.evaluate(async () => {

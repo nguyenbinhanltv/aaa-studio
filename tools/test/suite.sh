@@ -40,10 +40,17 @@ if [ "$MODE" = build ]; then
 fi
 [ -f "$DIST/index.html" ] || { echo "no build in $DIST" | tee -a "$LOG"; exit 2; }
 run node tools/test/docs.mjs
+run node tools/test/layout.mjs
 run node tools/test/deadcode.mjs
-run node tests/vfxlib.mjs # Studio v2 V2: the library modules in src/vfxlib
+run node tools/studio/project-catalog.mjs
+run node tests/project-server.mjs
+q node tests/project.mjs "$DIST"
+q node tests/project-storage.mjs "$DIST" # P6: browser data keyed by project, old data adopted into studio-demo once
+q node tests/project-lifecycle.mjs "$DIST" # P6: public/ copies, lost save answer, API restart, 10 open/close rounds, memory
+run node tests/vfxlib.mjs # Studio v2 V2: the library modules in packages/vfx/library
 run node tests/vfx-vendor.mjs "$DIST" # Studio v2 V3: the 98 reference effects, byte for byte, none in the build
 run node tests/combat-assets.mjs
+run node tests/huyet-hoa.mjs
 run node tools/studio/manifest-test.mjs
 run node tools/studio/manifest.mjs --quiet
 q node tests/vfx-job.mjs
@@ -71,7 +78,7 @@ q node tests/vfx-library.mjs "$DIST" # Studio v2 V4: the reference card grid, it
 q node tests/vfx-prism.mjs "$DIST" # Studio v2 V9: Bàn phối, three material samples, every room in turn, 1024 x 768
 q node tests/studio-kit.mjs "$DIST"
 q node tests/studio-workshops.mjs "$DIST" arena # Studio v2 A1: the test arenas
-q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room
+q node tests/studio-stagekit.mjs "$DIST" # Studio v3 N1: the shared stage, the same backdrop for every item, Sáng and Tối; N3: the VFX library's room; audit rows 11, 18: every VFX room through look
 q node tests/studio-stagekit-vrm.mjs # Studio v3 N3: the VRM workshop's 3D view on the stage (dev server, Charakuru kit; skips without it)
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels

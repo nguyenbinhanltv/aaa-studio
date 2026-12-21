@@ -25,8 +25,12 @@ The user works next to these sessions and must not hear the game.
 
 The folder has local git (no remote). Edit files directly, commit each change on its own with only your own files, and undo with git. The old `wire-*.py` patch scripts were removed on 2026-12-18; they are kept at tag `patches-frozen`.
 
-Models of 5 MB or more (`qingxiao-frostblade.glb`, the old `qingxiao.glb`) are not committed: they are listed in `.gitignore` and rebuilt from their pipeline (see `docs/assets.md`). Do not force-add them.
+Models of 5 MB or more (`qingxiao-frostblade.glb`, the old `qingxiao.glb`) are not committed: they are listed in `.gitignore` and rebuilt from their pipeline (see `docs/production/assets.md`). Do not force-add them.
 
 ## Where things stand
 
-`SESSION-STATE.md` in this folder records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before starting work, and keep it current when asked to save state.
+`docs/overview/current-state.md` records the user's standing decisions, what is shipped, what is still open and how changes are tested. Read it before starting work, and keep it current when asked to save state.
+
+## Project organization
+
+Start at [docs/README.md](docs/README.md) and [the roadmap](docs/roadmap.md). Each topic has one current home. Update that file in place. Never create a numbered, old, final or copied variant to track edits. Keep history in Git. Preserve compatibility identifiers in public protocols, migration ordering and pinned assets. When removing superseded material, migrate live references and outstanding decisions first. Run `node tools/test/docs.mjs` and `node tools/test/layout.mjs` after changing paths. Keep generated builds and local databases outside tracked source.

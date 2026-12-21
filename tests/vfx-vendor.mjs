@@ -12,7 +12,7 @@ import { LIBRARY } from './lib/frozen.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dir = join(root, 'vendor/00gamedevs')
 const BYTES = 42424165
-// three-core-*.js + webgl-*.js at the V0 baseline (STUDIO_LOOP_LOG.md), and V3's ceiling for the mask chunks' cost.
+// three-core-*.js + webgl-*.js at the V0 baseline (docs/operations/verification.md), and V3's ceiling for the mask chunks' cost.
 const V0_THREE = 246602 + 331189
 const CEILING = 160000
 
@@ -56,7 +56,7 @@ console.log(`git: ${moved.filter((l) => l.startsWith('R100')).length} files R100
 
 // ---- Out of the build
 const out = process.argv[2] || process.env.DIST
-if (out && existsSync(join(out, 'index.html'))) {
+if (out && existsSync(join(out, 'projects/studio-demo/index.html'))) {
   assert(!existsSync(join(out, 'studio/00gamedevs.html')), 'the build still has studio/00gamedevs.html')
   assert(!existsSync(join(out, 'vendor')) && !existsSync(join(out, 'vfx-vendor')), 'vendor files were copied into the build')
   const assets = readdirSync(join(out, 'assets'))
@@ -65,7 +65,7 @@ if (out && existsSync(join(out, 'index.html'))) {
   // No material sample's code either: their files open with shared.js's import or carry 00GameDevs' notice.
   const samples = assets.filter((f) => /\.js$/.test(f) && /createShaderDemo|createGameObject\(/.test(readFileSync(join(out, 'assets', f), 'utf8')))
   assert.deepEqual(samples, [], 'a chunk carries a material sample')
-  const html = readFileSync(join(out, 'index.html'), 'utf8')
+  const html = readFileSync(join(out, 'projects/studio-demo/index.html'), 'utf8')
   const map = /<script type="importmap">([^<]+)<\/script>/.exec(html)
   assert(map, 'no import map in index.html')
   assert(html.indexOf('type="importmap"') < html.indexOf('type="module"'), 'the import map is not before the first module script')

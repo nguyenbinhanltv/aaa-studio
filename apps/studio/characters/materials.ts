@@ -1,0 +1,132 @@
+// Studio v3 W2: the Nhân vật workspace's Vật liệu tab (inspector) and LOD tab (dock), read-only. Both show the model on
+// stage as ./model.ts reads it from the loaded objects: the materials with their type, meshes and texture slots, and the
+// textures with their size, colour space and GPU estimate; the LOD levels with the distance each starts at and what it
+// draws (a model without three's T.LOD draws one level everywhere, and the tab says so). Like the Sổ nhân vật they read
+// again when the item changes and each second while shown, and write rows only when a number changed.
+import { h } from "../ui/dom";
+import { badge } from "../ui/bits";
+import { dataTable, int, measure } from "../ui/table";
+import { effect, every, type Read } from "../ui/store";
+import { lodLevels, type ModelStats, type MaterialRow, type TextureRow, type LodLevel } from "./model";
+
+const MB = (b: number) => measure(b / 1048576, 1, "MB");
+const px = (w: number, h: number) => (w || h ? `${int(w)} × ${int(h)}` : "-");
+
+interface Common {
+  /** The item on stage changed (apps/studio/studio.ts's onStage). */
+  stage: Read<string>;
+  shown: Read<boolean>;
+  model(): ModelStats;
+}
+
+/** Draw `fn` when the tab shows and the item changes, and each second while it shows when the model's numbers changed. */
+function follow(o: Common, key: (m: ModelStats) => string, draw: (m: ModelStats) => void) {
+  let last = "";
+  const run = (force: boolean) => {
+    const m = o.model();
+    const k = o.stage.peek() + "|" + key(m);
+    if (!force && k === last) return;
+    last = k;
+    draw(m);
+  };
+  effect(() => {
+    if (!o.shown()) return;
+    o.stage();
+    run(true);
+  });
+  // A model still loading: read again each second, only while the tab shows (Studio v3 F2: no setInterval).
+  every(o.shown, () => run(false));
+}
+
+export function materialPanel(pane: HTMLElement, o: Common) {
+  const head = h("div", { class: "ch-summary" });
+  const list = h("div", { class: "ch-materials" });
+  const textures = dataTable<TextureRow>({
+    id: "char-textures",
+    label: "Texture của model trên sân",
+    class: "lab-table ch-textures",
+    empty: "Model này không có texture.",
+    columns: [
+      { id: "name", label: "Texture", value: (t) => t.name, cell: (t) => h("span", { title: t.slots.join("\n") }, t.name) },
+      { id: "size", label: "Cỡ (px)", num: true, title: "Rộng × cao", value: (t) => t.width * t.height, cell: (t) => px(t.width, t.height) },
+      { id: "slots", label: "Ô", num: true, title: "Số ô vật liệu dùng nó", value: (t) => t.slots.length },
+      { id: "bytes", label: "GPU", num: true, title: "Ước tính: 4 byte mỗi pixel, thêm một phần ba khi có mipmap", value: (t) => t.bytes, cell: (t) => MB(t.bytes) },
+    ],
+  });
+  pane.append(
+    h("div", { class: "lab-section" }, h("h4", null, "Vật liệu của model"), head, list),
+    h("div", { class: "lab-section" }, h("h4", null, "Texture"), h("div", { class: "lab-scroll" }, textures.root)),
+  );
+
+  const card = (m: MaterialRow) =>
+    h(
+      "div",
+      { class: "ch-material", data: { material: m.name, type: m.type } },
+      h("div", { class: "ch-material-head" }, h("strong", null, m.name), badge(m.type, "secondary")),
+      h("small", null, `${int(m.meshes)} mesh · ${int(m.triangles)} tam giác${m.transparent ? " · trong suốt" : ""}${m.doubleSided ? " · hai mặt" : ""}`),
+      m.textures.length
+        ? h("dl", { class: "ch-slots" }, ...m.textures.flatMap((t) => [h("dt", null, t.slot), h("dd", null, `${t.texture} · ${px(t.width, t.height)}`)]))
+        : h("small", { class: "ch-none" }, "Không có texture"),
+    );
+
+  follow(
+    o,
+    (m) => [m.meshes, m.materials.length, m.textures.length, m.textureBytes].join("|"),
+    (m) => {
+      head.replaceChildren(
+        m.meshes
+          ? h(
+              "dl",
+              { class: "lab-now ch-entry ch-numbers" },
+              h("dt", null, "Vật liệu"),
+              h("dd", { data: { stat: "materials" } }, int(m.materials.length)),
+              h("dt", null, "Texture"),
+              h("dd", { data: { stat: "textures" } }, int(m.textures.length)),
+              h("dt", null, "Bộ nhớ texture"),
+              h("dd", { data: { stat: "textureBytes" }, title: "Ước tính trên GPU" }, MB(m.textureBytes)),
+            )
+          : h("p", { class: "ch-hint" }, "Chưa có model trên sân."),
+      );
+      list.replaceChildren(...m.materials.map(card));
+      textures.set(m.textures);
+    },
+  );
+  return { rows: () => [...list.querySelectorAll<HTMLElement>(".ch-material")].map((c) => ({ name: c.dataset.material!, type: c.dataset.type! })) };
+}
+
+export function lodPanel(pane: HTMLElement, o: Common) {
+  const hint = h("p", { class: "ch-hint" });
+  type Row = LodLevel & { lod: string; level: number };
+  const table = dataTable<Row>({
+    id: "char-lod",
+    label: "Các mức LOD của model trên sân",
+    class: "lab-table ch-lod",
+    empty: "Chưa có model trên sân.",
+    columns: [
+      { id: "level", label: "Mức", value: (r) => r.level, cell: (r) => `${r.lod} · LOD${r.level}` },
+      { id: "distance", label: "Từ (m)", num: true, title: "Khoảng cách máy quay mà mức này bắt đầu", value: (r) => r.distance, cell: (r) => measure(r.distance, 1, "m") },
+      { id: "triangles", label: "Tam giác", num: true, value: (r) => r.triangles, cell: (r) => int(r.triangles) },
+      { id: "meshes", label: "Mesh", num: true, value: (r) => r.meshes },
+    ],
+  });
+  pane.append(h("div", { class: "lab-section" }, hint, h("div", { class: "lab-scroll" }, table.root)));
+  follow(
+    o,
+    (m) => [m.meshes, m.triangles, lodLevels(m)].join("|"),
+    (m) => {
+      if (!m.meshes) {
+        hint.textContent = "Chưa có model trên sân.";
+        table.set([]);
+        return;
+      }
+      if (m.lods.length) {
+        hint.textContent = `${int(m.lods.length)} nhóm LOD, nhiều nhất ${int(lodLevels(m))} mức. Đọc từ T.LOD của model.`;
+        table.set(m.lods.flatMap((l) => l.levels.map((v, i) => ({ ...v, lod: l.name, level: i }))));
+      } else {
+        hint.textContent = "Model này không có LOD: một mức, vẽ đủ ở mọi khoảng cách.";
+        table.set([{ lod: "Gốc", level: 0, distance: 0, triangles: m.triangles, meshes: m.meshes }]);
+      }
+    },
+  );
+  return { rows: () => [...table.root.querySelectorAll("tbody tr:not(.ui-table-empty)")].map((tr) => [...tr.children].map((c) => c.textContent ?? "")) };
+}

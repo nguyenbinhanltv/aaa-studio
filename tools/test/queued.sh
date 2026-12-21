@@ -14,15 +14,17 @@
 # frame times are fair only under LOCK_EXCLUSIVE. Hold a slot only for browser tests and measurements, not tsc,
 # deadcode, docs or builds, and queue each test on its own rather than a long script.
 # The command runs in the caller's folder, so a worktree may call this script by the main checkout's path; the
-# slots live in the script's own checkout (in a worktree, work/ links to the main checkout's).
+# slots live in the primary worktree even when the current checkout keeps its own build directory.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+MAIN_WORKTREE="$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+SHARED="${MAIN_WORKTREE:-$ROOT}/work"
 N="${PERF_SLOTS:-6}"
 MINFREE="${PERF_MIN_FREE_MB:-4000}"
-SLOTS=("$ROOT/work/.perf-lock")
-for l in b c d e f g h; do SLOTS+=("$ROOT/work/.perf-lock-$l"); done
+SLOTS=("$SHARED/.perf-lock")
+for l in b c d e f g h; do SLOTS+=("$SHARED/.perf-lock-$l"); done
 [ "$N" -ge 1 ] && [ "$N" -le ${#SLOTS[@]} ] || { echo "queued.sh: PERF_SLOTS must be 1 to ${#SLOTS[@]}" >&2; exit 2; }
 MSG="${LOCK_NAME:-test} $$ $(date '+%F %T')"
-Q="$ROOT/work/.perf-queue"
+Q="$SHARED/.perf-queue"
 mkdir -p "$Q"
 TICKET="$Q/$(date +%s%N)-$$"
 echo "v2 ${LOCK_EXCLUSIVE:+exclusive }$MSG" > "$TICKET"

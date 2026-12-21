@@ -1,7 +1,7 @@
-// Is everything in src/ still used? Fails when a file under src/ is reached by nothing, or when an
+// Is everything in the Studio still used? Fails when a file under apps/studio, packages or projects/studio-demo/content is reached by nothing, or when an
 // exported name is imported by no other file and not used in its own. Reads only, writes nothing.
 //   node tools/test/deadcode.mjs
-// A file counts as reached when the bundle from src/boot.ts includes it (static and dynamic imports),
+// A file counts as reached when the bundle from apps/studio/boot.ts includes it (static and dynamic imports),
 // when a reachable Vite module imports a local asset glob,
 // when code loads it with `new URL("./file", import.meta.url)`, or when it is a .d.ts or .d.mts declaration.
 import { build } from 'esbuild'
@@ -13,19 +13,20 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const rel = (p) => relative(root, p).replaceAll('\\', '/')
 const all = []
-;(function walk(d) {
+function walk(d) {
   for (const n of readdirSync(d)) {
     const p = join(d, n)
     statSync(p).isDirectory() ? walk(p) : all.push(p)
   }
-})(join(root, 'src'))
+}
+for (const dir of ['apps/studio','packages','projects/studio-demo/content']) walk(join(root,dir))
 
 // ---- files
 const ASSET = /\.(glb|gltf|png|jpg|jpeg|webp|ogg|mp3|wav|bin|wasm|svg|mp4|webm)$/i
 const reached = new Set()
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ['src/boot.ts'],
+  entryPoints: ['apps/studio/boot.ts','apps/studio/home.ts'],
   bundle: true,
   write: false,
   metafile: true,
@@ -55,7 +56,7 @@ const result = await build({
   ],
 })
 for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
-for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of src/vfxlib/*.mjs, as .d.ts
+for (const p of all) if (p.endsWith('.d.mts')) reached.add(p) // declarations of packages/vfx/library/*.mjs, as .d.ts
 const sources = all.filter((p) => /\.ts$/.test(p))
 for (const p of sources) {
   if (p.endsWith('.d.ts')) reached.add(p)
@@ -130,7 +131,7 @@ for (const [file, names] of exported) {
   }
 }
 
-console.log(`${all.length} files in src, ${deadFiles.length} reached by nothing; ${[...exported.values()].reduce((n, m) => n + m.size, 0)} exports, ${deadExports.length} unused`)
+console.log(`${all.length} files in Studio, ${deadFiles.length} reached by nothing; ${[...exported.values()].reduce((n, m) => n + m.size, 0)} exports, ${deadExports.length} unused`)
 for (const f of deadFiles) console.log('  file   ' + f)
 for (const e of deadExports) console.log('  export ' + e)
 process.exitCode = deadFiles.length || deadExports.length ? 1 : 0

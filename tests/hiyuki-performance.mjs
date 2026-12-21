@@ -5,7 +5,7 @@ import {createServer} from 'vite'
 import {gunzipSync} from 'node:zlib'
 import fs from 'node:fs'
 
-const clips=JSON.parse(gunzipSync(fs.readFileSync('src/studio/hiyuki-performance/acting.json.gz')))
+const clips=JSON.parse(gunzipSync(fs.readFileSync('projects/studio-demo/content/characters/hiyuki-performance/acting.json.gz')))
 const names=clips.map(({clip})=>clip.name)
 assert.equal(names.length,18)
 const words=Object.fromEntries(clips.filter(c=>c.cue).map(({clip,cue})=>[clip.name,cue]))
@@ -33,7 +33,7 @@ for(const {clip,weights} of clips){
   for(const key of new Set([...Object.keys(weights),...Object.keys(anchor.weights)]))
     assert.equal(weights[key]?.at(-1)??0,anchor.weights[key]?.[0]??0,end+' '+key)
 }
-const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-acting',optimizeDeps:{entries:['src/studio/avatar.ts']},logLevel:'error',server:{port:14273,host:'127.0.0.1',hmr:false,watch:null}})
+const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-acting',optimizeDeps:{entries:['apps/studio/avatar.ts']},logLevel:'error',server:{port:14273,host:'127.0.0.1',hmr:false,watch:null}})
 let browser
 try{
   await server.listen()
@@ -46,10 +46,10 @@ try{
   await page.goto(server.resolvedUrls.local[0]+'stand.html')
   page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,160))})
   const results=await page.evaluate(async ({names,words})=>{
-    const {avatarStand}=await import('/src/studio/avatar.ts')
-    const {combatAudio}=await import('/src/audio/combatAudioEngine.ts')
-    const {CUES}=await import('/src/studio/hiyuki-katana/sfx-cues.ts')
-    const {DOME_SWEEPS,CUT_BORN}=await import('/src/studio/hiyuki-katana/timing.ts')
+    const {avatarStand}=await import('/apps/studio/avatar.ts')
+    const {combatAudio}=await import('/packages/audio/combatAudioEngine.ts')
+    const {CUES}=await import('/projects/studio-demo/content/characters/hiyuki-katana/sfx-cues.ts')
+    const {DOME_SWEEPS,CUT_BORN}=await import('/projects/studio-demo/content/characters/hiyuki-katana/timing.ts')
     const T=await import('/node_modules/three/build/three.module.js')
     const scene=new T.Scene(),hero=avatarStand(scene,new T.DirectionalLight())
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -159,7 +159,7 @@ try{
     check(lines.length===count,'mute')
     hero.show(false)
     check(face.morphTargetInfluences.every(v=>v===0),'hide')
-    const {actingLayer,performances}=await import('/src/studio/hiyuki-performance/index.ts')
+    const {actingLayer,performances}=await import('/projects/studio-demo/content/characters/hiyuki-performance/index.ts')
     const fallback=actingLayer(new T.Group(),new T.Group(),await performances(),new Map())
     fallback.select('ready')
     fallback.tick(.4,true)

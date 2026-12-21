@@ -1,13 +1,13 @@
-// Are the documents still true? Checks README.md, SESSION-STATE.md, AGENTS.md and docs/*.md:
+// Are the documents still true? Checks README.md, docs/overview/current-state.md, AGENTS.md and docs/**/*.md:
 //   - every path in backticks or in a command exists (placeholders such as <name> or * are skipped);
 //   - every file named without its folder exists somewhere in the project;
 //   - every relative link points at a file;
-//   - every ?switch in backticks is read somewhere in src/;
+//   - every ?switch in backticks is read somewhere in Studio;
 //   - every `npm run x` is a script in package.json;
-//   - the clip and triangle counts in the table of docs/assets.md match the files.
+//   - the clip and triangle counts in the table of docs/production/assets.md match the files.
 // Paths into folders outside git (work/, assets/, dist/, exports/) are checked only where that folder
 // is there, so a fresh clone passes. work/ also holds what the gate writes (logs, builds, test output),
-// so it counts as there only with the pipeline data in it: work/xiao-kit, which docs/assets.md keeps.
+// so it counts as there only with the pipeline data in it: work/xiao-kit, which docs/production/assets.md keeps.
 //   node tools/test/docs.mjs
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -16,15 +16,16 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const at = (p) => join(root, p)
 const read = (p) => readFileSync(at(p), 'utf8')
-const docs = ['README.md', 'SESSION-STATE.md', 'AGENTS.md', ...readdirSync(at('docs')).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)]
-const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
-const source = walk('src').filter((f) => f.endsWith('.ts')).map(read).join('\n')
+
+const walk = (dir) => readdirSync(at(dir), { withFileTypes: true }).filter(e => e.name !== 'node_modules' && !e.isSymbolicLink()).flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
+const docs = ['README.md','AGENTS.md',...walk('docs').filter(f => f.endsWith('.md'))]
+const source = [...walk('apps/studio'), ...walk('packages'), ...walk('projects/studio-demo/content')].filter((f) => f.endsWith('.ts')).map(read).join('\n')
 const scripts = JSON.parse(read('package.json')).scripts
 const UNTRACKED = { work: 'work/xiao-kit', assets: 'assets', dist: 'dist', exports: 'exports' }
 // Written by a command the document gives, so absent until someone runs it.
 const OUTPUTS = /^(work\/(logs|dist-mine|qx-out|\.perf-lock|sanctuary\.glb|g7-base)|tools\/blender\/out)/
 
-const names = new Set(['src', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
+const names = new Set(['apps/studio', 'apps/api', 'apps/mcp', 'apps/worker', 'packages', 'pipelines', 'projects', 'tests', 'tools', 'public', '.agents'].flatMap(walk).map((f) => f.split('/').pop()))
 
 const problems = []
 let checked = 0
@@ -47,8 +48,8 @@ for (const doc of docs) {
       for (const run of part.matchAll(/npm run ([\w:-]+)/g)) expect(run[1] in scripts, doc, line, `no npm script "${run[1]}"`)
       for (const word of part.split(/[\s"'=]+/)) {
         const path = word.replace(/^\$PWD\//, '').replace(/[),;:.]+$/, '').replace(/\/$/, '')
-        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !existsSync(at(path))) expect(names.has(path) || doc === 'SESSION-STATE.md', doc, line, `no file named ${path}`)
-        if (!/^(src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
+        if (!fenced && /^[\w-]+\.(ts|mjs|py|css|sh|glb|json|html)$/.test(path) && !existsSync(at(path))) expect(names.has(path) || doc === 'docs/overview/current-state.md', doc, line, `no file named ${path}`)
+        if (!/^(apps|packages|pipelines|projects|src|tools|tests|work|public|assets|scripts|exports|docs|dist|\.agents)\/[\w./-]+$/.test(path)) continue
         if (word.includes('<') || OUTPUTS.test(path)) continue
         const outside = Object.keys(UNTRACKED).find((d) => path.startsWith(d + '/'))
         if (outside && !existsSync(at(UNTRACKED[outside]))) continue
@@ -58,14 +59,14 @@ for (const doc of docs) {
         if (!part.startsWith('?') && !part.startsWith('http')) continue
         const key = flag[1]
         const used = new RegExp(`(has|get)\\(\\s*["']${key}["']|["']${key}["']\\]?\\.some|\\[\\?&\\]\\(?[\\w=|]*\\b${key}\\b|\\[[^\\]]*["']${key}["'][^\\]]*\\]\\.some`).test(source)
-        expect(used, doc, line, `no ?${key} in src/`)
+        expect(used, doc, line, `no ?${key} in apps/studio or packages`)
       }
     }
     for (const link of fenced ? [] : text.matchAll(/\]\(([^)#\s]+)(#[^)]*)?\)/g)) {
       if (/^[a-z]+:/.test(link[1])) continue
       expect(existsSync(resolve(dirname(at(doc)), link[1])), doc, line, `broken link ${link[1]}`)
     }
-    const row = doc === 'docs/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
+    const row = doc === 'docs/production/assets.md' && text.match(/^\| `(public\/assets\/[^`]+\.glb)` \| (\d+) \| ([\d,]+) \|/)
     if (row && existsSync(at(row[1]))) {
       const real = glb(row[1])
       expect(real.clips === +row[2], doc, line, `${row[1]} has ${real.clips} clips, not ${row[2]}`)

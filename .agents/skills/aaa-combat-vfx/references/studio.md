@@ -1,6 +1,6 @@
 # Vesper VFX Studio | Studies 61–70
 
-Use the Bàn phối room of the project Studio ([rooms/prism.ts](../../../../src/studio/vfx/rooms/prism.ts), "Thư viện VFX") and [the reusable module](../../../../src/vfxlib/prism.mjs). Since Studio v2 loop V9 (2026-12-20) the offline shell, its builder, the composition editor page and its test are gone from HEAD; they stay in git tag `vfx-library-frozen`. The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
+Use the Bàn phối room of the project Studio ([rooms/prism.ts](../../../../apps/studio/vfx/rooms/prism.ts), "Thư viện VFX") and [the reusable module](../../../../packages/vfx/library/prism.mjs). Since Studio v2 loop V9 (2026-12-20) the offline shell, its builder, the composition editor page and its test are gone from HEAD; they stay in git tag `vfx-library-frozen`. The sources describe principles and public APIs. The scenes, presets and numeric choices are local exercises. Do not attribute them to the internals of a commercial game.
 
 **In the project Studio.** [The library boundary](archive-policy.md) overrides all historical build, launch and edit instructions here. Open the room with `window.__studio.vfx.open("prism")` or from the "Thư viện VFX" area.
 
@@ -50,8 +50,8 @@ The room keeps up to 24 snapshots in this browser (localStorage `vesper_prism_pr
 
 ```js
 import * as THREE from 'three'
-import {paintBrush} from './brushes.mjs' // src/vfxlib/
-import {recipes, caster, element} from './prism.mjs' // src/vfxlib/
+import {paintBrush} from './brushes.mjs' // packages/vfx/library/
+import {recipes, caster, element} from './prism.mjs' // packages/vfx/library/
 const preset = recipes[0]
 const ink = new THREE.CanvasTexture(paintBrush(preset.shape))
 ink.flipY = false
