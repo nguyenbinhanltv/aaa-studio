@@ -1,6 +1,6 @@
 # Giọng nhân vật · Kế hoạch kết nối AivisSpeech với Codex
 
-**Mục tiêu đầu tiên** là tạo hai bản đọc cùng một câu để chọn chất giọng cho [Iai katana của HIYUKI](../../production/character/hiyuki.md). Dùng lại công cụ cho nhân vật khác qua hồ sơ giọng riêng. Người dùng chủ động mở bản nghe thử. Mọi kiểm thử tự động đều im lặng.
+**Mục tiêu đầu tiên** là tạo hai bản đọc cùng một câu để chọn chất giọng cho [Iai katana của HIYUKI](../../production/character/hiyuki/katana-upgrade.md). Dùng lại công cụ cho nhân vật khác qua hồ sơ giọng riêng. Người dùng chủ động mở bản nghe thử. Mọi kiểm thử tự động đều im lặng.
 
 ## Hiện trạng đã xác minh trên máy
 

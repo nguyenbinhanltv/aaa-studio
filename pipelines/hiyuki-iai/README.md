@@ -115,7 +115,7 @@ node tests/hiyuki-kohaku.mjs
 
 ### Allure lines
 
-Six more lines form the Studio group **Quyến rũ**: the V2 faces (`allure-face.mjs`), the V3 body and the picked あまあま takes over the end of the idle loop (plan: `docs/production/character/hiyuki.md`). The bake replaces only the `allure_*` entries; `performance-bake.mjs` keeps them.
+Six more lines form the Studio group **Quyến rũ**: the V2 faces (`allure-face.mjs`), the V3 body and the picked あまあま takes over the end of the idle loop (plan: `docs/production/character/hiyuki/allure.md`). The bake replaces only the `allure_*` entries; `performance-bake.mjs` keeps them.
 
 ```powershell
 node pipelines/hiyuki-iai/allure-shots.mjs
