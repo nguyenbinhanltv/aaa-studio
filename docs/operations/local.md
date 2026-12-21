@@ -35,6 +35,26 @@ To test isolation, stop the API, point AAA_HOME at a new test folder, set AAA_PR
 3. Check and freeze exactly the newest revision. A private revision or one with an outdated dependency is blocked. Read the evidence, approve the content, then approve the release. After a change request, both approvals must be given again. Release numbers start at 1, separately for each id. Each bundle has a manifest, per-file rights, two approval IDs and an independent hash in **published.json**.
 4. The tutien3d project accepts only opponent template releases that have **body.glb**, **clips.json**, **effects.json** and **cues.json**. The contract is in [motion.json](../../integrations/tutien3d/motion.json). The bundle uses embedded clips, four sockets and six slots, and loads no external URIs. Effect and sound parameters apply only to the existing sweep move. The browser shows the evidence as data; check visuals and motion in the test game.
 
+## Characters (Xưởng nhân vật)
+
+Each project keeps its characters in `<AAA_HOME>\projects\<project>\avatars\` (round A2 of the [plan](../planning/charakuru.md)): one folder `c_xxxxxxxx` per character with its `project.json` (the kit's `charakit` format, so an exported `.charakit` still opens in the Charakuru kit), plus `.trash\` (deleted characters), **settings.json** (the agent and the image mode), **request.json** (the one agent request of the project) and `motions\`. The Studio no longer reads `%APPDATA%\Charakuru`. The routes and the SQLite index are described in the [architecture](../architecture/local.md#characters).
+
+- **Where they are served.** `npm run dev` and `npm run preview` answer `/studio-api/v1/projects/<project>/avatars/...` for the projects in `projects/` and in AAA_PROJECTS. When `npm start` in `apps` holds the store, the Vite server forwards these routes to it with the project's owner key, so there is still one writer.
+- **The agent.** A request's text ends with `node pipelines/avatar/agent-session.mjs begin <address> <request>`, where the address is the project's routes on the server the screen used, for example `http://127.0.0.1:5173/studio-api/v1/projects/studio-demo/avatars`. Run it from the repo root. If the address is the local API's (port AAA_PORT), the command reads the owner key from `<AAA_HOME>\sessions\<project>\owner.key`; set AAA_HOME the same as the backend.
+- **The index.** After each change the server updates the `avatars` and `avatar_versions` tables; the local API also does it for every project when it starts, which covers changes made while the store was held by another process.
+- **Backup.** The snapshot (below) holds the index and the finished VRM versions (they are objects), not the character folders. Copy `projects\<project>\avatars` yourself while no server runs.
+
+### Copying the kit's old characters
+
+The kit's characters are copied, never moved: each goes through a `.charakit` built in memory from the kit's folder, which is only read. The copy gets a new folder id; the original keeps its own. A character already copied (same `project.json` id) is skipped, so the command can be run again. Stop `npm start` first, or the index is updated at its next start. From the repo root:
+
+```powershell
+node pipelines/avatar/import-legacy.mjs --project studio-demo --dry-run c_6omuh0o7 c_qels1j72 c_i34pcif2
+node pipelines/avatar/import-legacy.mjs --project studio-demo c_6omuh0o7 c_qels1j72 c_i34pcif2
+```
+
+`--from <folder>` names another kit data folder (default `%APPDATA%\Charakuru`). Each line of the output is `{"from":"c_…","to":"c_…","name":"…"}`, or `{"from":"c_…","skipped":"…"}`. The three ids are the user's choice of 2026-12-21: `c_6omuh0o7` (the source of HIYUKI), `c_qels1j72`, and a copy of `c_i34pcif2` (the HIYUKI being rigged, which stays untouched in the kit's folder). The copies do not carry the kit's thumbnails; the source picture stands in until a new thumbnail is set.
+
 ## MCP and HTTP
 
 Start the stdio process with `node mcp/index.ts` once the backend is ready. In the configuration below, replace the path with the output of `(Resolve-Path .\mcp\index.ts).Path` in the apps folder, with backslashes changed to forward slashes. Do not copy the key into the configuration.
@@ -105,11 +125,11 @@ node api/backup.ts check
 ```
 
 - `check` reports free space, WAL, the last backup, overdue jobs, missing files, unreferenced blobs, the record count per table and the file count. The two `check` runs before and after restoring must give the same record counts.
-- The snapshot includes SQLite, objects, manifests, and the demo's notes and images; it does not contain session keys.
+- The snapshot includes SQLite, objects (with the finished VRM versions of the characters), manifests, and the demo's notes and images; it does not contain session keys or the character folders in `projects\<project>\avatars`.
 - Restore only into a folder that does not exist yet: an existing destination is refused with `NEW_LOCAL_DIRECTORY_REQUIRED`.
 
 Switch the writer to the restored store only after comparing revision counts, approvals and hashes and running the game. To go back, stop the backend and point AAA_HOME at the old store. If the new store has already been written to, compare the audit first; do not merge two stores yourself. Do not copy the main sqlite file alone while it is open. Migration keeps the pre-upgrade DB on the same drive; the object store must be kept as well. Disk-full errors, missing files, half-finished releases and unknown files are kept for reconciliation, not deleted automatically. A backup on the same machine does not protect against losing the machine.
 
 ## Out of scope
 
-Not included: moving production data into the store, Blender automation, mocap or GPU, uploads, paid services, multi-user accounts, a standalone release SDK, 3D preview in the admin page, art review. Sound is checked only at the cue configuration level, not by listening. Headless Chrome measurements are results of the test machine. Cloud is on hold.
+Not included: moving production data into the store (except the characters copied by `import-legacy.mjs`), Blender automation, mocap or GPU, uploads, paid services, multi-user accounts, a standalone release SDK, 3D preview in the admin page, art review. Sound is checked only at the cue configuration level, not by listening. Headless Chrome measurements are results of the test machine. Cloud is on hold.
