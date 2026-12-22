@@ -3,7 +3,6 @@
   "left": {
     "apps/api": 2,
     "apps/studio/avatar": 21,
-    "apps/studio/ui": 196,
-    "projects/studio-demo": 1
+    "apps/studio/ui": 196
   }
 }

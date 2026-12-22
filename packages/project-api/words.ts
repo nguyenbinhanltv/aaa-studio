@@ -3,7 +3,7 @@
 //   label: say("Crimson Moon", "Hồng Nguyệt")
 // The page's language is on <html lang> before any script runs, and a change opens the page again, so a label read once
 // at load is right. Without a page (Node) the words are English. A plain string still works: it shows as it is.
-const vi = typeof document !== "undefined" && document.documentElement.lang === "vi";
+const vi = typeof document !== "undefined" && document.documentElement?.lang === "vi";
 const other = new Map<string, string>();
 
 // Pure for the bundler, so a worker that reads only part of a table (the sound registry) drops the rest of it.
