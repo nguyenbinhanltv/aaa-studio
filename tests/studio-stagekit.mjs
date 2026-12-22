@@ -346,10 +346,13 @@ try {
     await page.waitForTimeout(400)
     const r = (report.rooms = {})
     const main = {}
+    let cell
     for (const m of ['dark', 'light']) {
       await page.evaluate((x) => window.__studio.commands.run('arena.ground', x), m)
       await page.waitForTimeout(400)
-      main[m] = corners(await frame(page, 'rooms-main-' + m))
+      const f = await frame(page, 'rooms-main-' + m)
+      cell = f.cell
+      main[m] = corners(f)
     }
     const roomShot = async (name) => {
       await page.waitForTimeout(500)
@@ -400,7 +403,10 @@ try {
         await page.evaluate((v) => window.__studio.commands.run('room.stage', v), m)
         await page.evaluate(() => window.__studio.vfx.seek(0))
         const st = await page.evaluate(() => window.__studio.vfx.roomStage())
-        const c = corners(await roomShot(`room-${id}-${m}`))
+        // The same places in the frame: a room's canvas may be smaller than the cell (materials draws 640 x 440), and a
+        // patch of the same pixels would reach further into the vignette.
+        const f = await roomShot(`room-${id}-${m}`)
+        const c = corners(f, [f.cell[2] / cell[2], f.cell[3] / cell[3]])
         x[m] = { stage: st, room: c, main: main[m], apart: apart(c, main[m]) }
         check(st.length > 0 && st.every((s) => s.kind === 'look' && s.mode === m && s.root), `${id} (${m}) is not on the shared stage through look: ${JSON.stringify(st)}`)
         // UX14: a room seen from afar has its light floor gone into the backdrop, up to 8 levels from the floor close by.
