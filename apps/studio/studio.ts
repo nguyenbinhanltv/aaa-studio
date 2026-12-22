@@ -37,7 +37,7 @@ import { perfHud } from "./perfhud";
 import { studioQa } from "./qa";
 import { studioRig } from "./rig";
 import { studioMotion } from "./motion";
-import { subjects, type Now, type SubjectKind } from "./subject";
+import type { Now } from "./subject";
 import { studioInspect } from "./inspect";
 import { studioShaderLab } from "./shaderlab";
 import { SEED, studioReplay } from "./replay";
@@ -90,6 +90,7 @@ import { workspaceAccess } from "./project/capabilities";
 import { renderHooks } from "./renderhooks";
 import { pageLoader } from "./mount/loading";
 import { stageCast } from "./mount/cast";
+import { playback } from "./mount/playback";
 import { stageModes } from "./mount/stagemode";
 import { staging } from "./mount/staging";
 import { targets } from "./mount/targets";
@@ -132,7 +133,7 @@ export function mount(session: ProjectSession) {
     rows: { add: (it) => tree.add(it), remove: (id) => tree.remove(id) },
     live: () => avatarData.agent === null,
   });
-  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, fighterOf, playable, vrmStands, restClip, made, saved, local, floors, documentNow } = cast;
+  const { items: ITEMS, isBoss, weaponOf, avatarOn, localOn, own, apart, showcase: AVATAR, stand, avatar, fighterOf, playable, restClip, made, saved, local, floors, documentNow } = cast;
   // Round A3: Xưởng nhân vật's spot on the shared stage (apps/studio/avatar/stage.ts); while its workspace shows, it is
   // the subject the camera frames and the item is put away (the effect after the shell).
   // U2.7: the VRM of steps 5-7 takes the look the VRM stands give it (apps/studio/characters/vrm.ts).
@@ -537,99 +538,14 @@ export function mount(session: ProjectSession) {
       tree.remove(id);
     },
   });
-  // ---- U2.1: the subject of the timeline and the measuring tools (apps/studio/subject.ts) ------------------------
-  // One kind per item kind, first match wins: a prop on its spot (a weapon, a local model), a VRM stand (HIYUKI, Tạ Hồi
-  // Yến, avatar:*), the boss, the fighter. An attached clip (Soi clip) and an effect's own clip borrow the bar in front.
-  const IDLE: Now = { name: "" };
   /** A clip picked on the bar ends the move playing again and again. */
   const unloop = () => {
     if (!looped) return;
     looped = null;
     drawFx();
   };
-  // U2.6: a model from this machine or a saved GLB plays its own clips on the editor's mixer (characters/mixer.ts);
-  // its root moves with a clip's root motion while "Tại chỗ" is off, and the floor follows it.
-  const modelKind: SubjectKind = {
-    kind: "model",
-    on: () => localOn(),
-    root: (out) => local.root(out),
-    travels: true,
-    clips: () => local.clips(),
-    now: () => local.now(),
-    play: (name) => local.play(name),
-    seek: (t) => local.seek(t),
-    inPlace: (on) => local.inPlace(on),
-    settle: () => local.settle(),
-  };
-  const propKind: SubjectKind = {
-    kind: "prop",
-    on: () => !!weaponOf(),
-    root: (out) => out.copy(stand.at),
-    travels: false,
-    clips: () => [],
-    now: () => IDLE,
-    play() {},
-    seek() {},
-    inPlace() {},
-    settle() {},
-  };
-  const standKind: SubjectKind = {
-    kind: "stand",
-    on: () => !!own(),
-    root: (out) => out.copy(own()!.at),
-    travels: true,
-    clips: () => own()!.clips(),
-    now: () => own()!.now(),
-    play: (name) => void own()!.play(name),
-    seek: (t) => own()!.seek(t),
-    inPlace(on) {
-      avatar.inPlace(on);
-      for (const s of vrmStands) s.inPlace(on);
-    },
-    // Each play starts a stand's clip from its first frame; Tạ Hồi Yến's sword player goes back to her stance.
-    settle() {
-      const o = own();
-      if (o && "rest" in o) o.rest();
-    },
-  };
-  const bossKind: SubjectKind = {
-    kind: "boss",
-    on: () => isBoss(),
-    root: (out) => out.copy(host.target),
-    travels: false,
-    clips: () => STRIKES,
-    // The boss's attack clock is the practice capability's (PracticeBoss): its project keeps the timing.
-    now: () => host.boss!.now(),
-    play(name) {
-      unloop();
-      host.boss!.play(name);
-    },
-    seek: (t) => host.boss!.seek(t),
-    inPlace() {},
-    settle() {},
-  };
-  const fighterKind: SubjectKind = {
-    kind: "fighter",
-    on: () => true,
-    root: (out) => out.copy(host.pos),
-    // The fighters stand in the middle of the stage, which keeps its floor.
-    travels: false,
-    clips: () => insp?.rated(cast.item.id, host.clips()) ?? host.clips(),
-    now: () => host.clip(),
-    play(name) {
-      unloop();
-      host.playClip(name);
-    },
-    seek: (t) => host.seek(t),
-    inPlace(on) {
-      if (!isBoss()) host.inPlace(on);
-    },
-    settle() {
-      host.stance();
-      host.settle();
-    },
-  };
-  const measured = subjects({ kinds: [modelKind, propKind, standKind, bossKind, fighterKind], clocks: [() => insp, () => vfx], rate: host.rate, bones: () => rig.bones() });
+  // U2.1: the subject of the timeline and the measuring tools (apps/studio/mount/playback.ts, apps/studio/subject.ts).
+  const measured = playback({ host, cast, rated: (id, clips) => insp?.rated(id, clips) ?? clips, unloop, clocks: [() => insp, () => vfx], bones: () => rig.bones() });
   const nowOf = (): Now => measured.now();
   const motion = studioMotion(host.scene, labSection("Chuyển động"), {
     root: (out) => measured.root(out),
