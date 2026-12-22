@@ -4,6 +4,7 @@
 // Choosing runs the tree's own command, item.choose, so a pick is the same as a click on a row (load cover, history).
 // An item of another kind that is on stage anyway (a link, the palette, a weapon chosen in Nhân vật) shows under
 // "Đang mở", so the picker always names what is on stage.
+import { t } from "./lang";
 import { h } from "./ui/dom";
 import { commands } from "./ui/commands";
 import { selectField } from "./ui/field";
@@ -21,12 +22,12 @@ export function itemPicker(o: {
   now: Read<string>;
 }) {
   const f = selectField({
-    label: "Nhân vật",
+    label: t("Character"),
     class: "ui-numfield st-picker m-0 flex-none overflow-visible border-0 border-b border-solid border-line px-2 py-1.5 [&>.ui-label]:flex-none [&>.ui-label]:text-dim",
     options: [],
     onChange: (id) => void commands.run("item.choose", id),
   });
-  f.select.setAttribute("aria-label", "Nhân vật trên sân");
+  f.select.setAttribute("aria-label", t("Character on stage"));
   // The row is narrow: an option says the name, and its subtitle too only where two share a name;
   // the full name and subtitle are the option's tooltip and the select's, for the one on stage.
   const label = (r: Row, all: readonly Row[]) => (r.sub && all.some((x) => x !== r && x.name === r.name) ? `${r.name} · ${r.sub}` : r.name);
@@ -43,10 +44,10 @@ export function itemPicker(o: {
     }
     const shown = [...groups.values()].some((g) => g.some((r) => r.id === now));
     const outside = shown ? undefined : rows.find((r) => r.id === now);
-    const parts = [...(outside ? [["Đang mở", [outside]] as const] : []), ...groups];
+    const parts = [...(outside ? [[t("On stage now"), [outside]] as const] : []), ...groups];
     f.select.replaceChildren(...parts.map(([g, list]) => h("optgroup", { label: g }, list.map((r) => h("option", { value: r.id, title: r.sub ? `${r.name} · ${r.sub}` : r.name }, label(r, rows))))));
     f.select.value = now;
-    f.select.title = f.select.selectedOptions[0]?.title ?? "Chọn nhân vật, boss hay cutscene: danh sách clip đổi theo";
+    f.select.title = f.select.selectedOptions[0]?.title ?? t("Choose a character, a boss or a cutscene: the clip list follows");
     f.root.dataset.item = now;
     f.root.dataset.count = String(f.select.options.length);
   });

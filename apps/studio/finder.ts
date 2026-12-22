@@ -2,6 +2,7 @@
 // rooms, sounds and reference effects. A row says its kind; choosing it opens the workspace it is worked on in and
 // shows it there. All of them run one command, find.open. The names of the sounds and of the 98 reference effects come
 // in chunks of their own, asked for with the first letter typed, so opening the search loads nothing.
+import { t } from "./lang";
 import type { Clip } from "../../packages/project-api/scene";
 import { commands } from "./ui/commands";
 import { find, type Found } from "./ui/palette";
@@ -41,20 +42,20 @@ export function finder(o: {
     const sources = o.sources(),
       taken = new Set(sources.map((s) => s.id.slice(s.id.lastIndexOf(":") + 1)));
     return [
-      ...rows("source", "Chiêu", sources),
-      ...rows("move", "Chiêu", o.moves()),
+      ...rows("source", t("Move"), sources),
+      ...rows("move", t("Move"), o.moves()),
       ...rows("clip", "Clip", o.clips().filter((c) => !taken.has(c.name)).map((c) => ({ id: c.name, name: c.label ?? c.name, of: c.group }))),
-      ...rows("room", "Phòng thử", o.rooms),
+      ...rows("room", t("Test room"), o.rooms),
     ];
   } });
-  find("find.open", { later: async () => rows("sound", "Âm", await o.sounds()) });
-  find("find.open", { later: async () => rows("effect", "Hiệu ứng tham khảo", await o.effects()) });
+  find("find.open", { later: async () => rows("sound", t("Sound", "one"), await o.sounds()) });
+  find("find.open", { later: async () => rows("effect", t("Reference effect"), await o.effects()) });
 
   const isTarget = (a: unknown): a is Target => !!a && typeof a === "object" && "kind" in a && "id" in a;
   commands.add({
     id: "find.open",
-    title: "Mở chiêu, clip, âm hoặc hiệu ứng theo tên",
-    group: "Điều hướng",
+    title: t("Open a move, a clip, a sound or an effect by name"),
+    group: t("Navigation"),
     async run(a) {
       if (!isTarget(a)) return false;
       if (a.item) await o.item(a.item);

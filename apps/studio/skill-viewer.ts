@@ -1,8 +1,9 @@
+import { num, t } from "./lang";
 import "./skill-viewer.css";
 
 import type { EffectsCapability } from "../../packages/project-api/effects";
 type Videos = NonNullable<EffectsCapability["videos"]>;
-const group = "Skill của tôi";
+const group = t("My skills");
 /** The tree rows of the project's skill videos (dev pages only). */
 export const skillRows = (videos: Videos | undefined) => (import.meta.env.DEV && videos ? videos.sets.map(([id, name, sub]) => ({ id: "skill:" + id, name, sub, group })) : []);
 
@@ -11,17 +12,17 @@ export function skillViewer(rate: (r?: number) => number, { sets, clips, chapter
   dialog.className = "skill-viewer";
   dialog.setAttribute("aria-label", group);
   dialog.innerHTML = `
-    <header><strong>Skill của tôi</strong><button type="button">Đóng ×</button></header>
+    <header><strong>${group}</strong><button type="button">${t("Close")} ×</button></header>
     <div class="skill-layout">
-      <nav aria-label="Các bộ skill"></nav>
+      <nav aria-label="${t("Skill sets")}"></nav>
       <section>
         <h2></h2>
         <video muted playsinline controls preload="none"></video>
-        <p hidden>Không tải được video. Chạy node tools/studio/import-skills.mjs để nhập lại các bản xuất.</p>
+        <p hidden>${t("The video did not load. Run node tools/studio/import-skills.mjs to bring in the exports again.")}</p>
         <div class="skill-controls">
-          <button aria-label="Khung trước">−1</button><output></output><button aria-label="Khung sau">+1</button>
-          <select aria-label="Tốc độ"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-          <label><input type="checkbox" checked> Lặp</label>
+          <button aria-label="${t("Previous frame")}">−1</button><output></output><button aria-label="${t("Next frame")}">+1</button>
+          <select aria-label="${t("Speed")}"><option value=".25">${num(0.25)}×</option><option value=".5">${num(0.5)}×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+          <label><input type="checkbox" checked> ${t("Loop")}</label>
           <span></span>
         </div>
       </section>
@@ -59,7 +60,7 @@ export function skillViewer(rate: (r?: number) => number, { sets, clips, chapter
     active = id;
     const [, name, sub] = clips[index];
     dialog.querySelector("h2")!.textContent = name + " · " + sub;
-    dialog.querySelector(".skill-controls span")!.textContent = index >= 3 ? "Có SFX" : "Không âm thanh";
+    dialog.querySelector(".skill-controls span")!.textContent = index >= 3 ? t("With sound") : t("No sound");
     buttons.forEach((button, i) => button.setAttribute("aria-current", String(index === i)));
     error.hidden = true;
     video.src = folder + id + ".mp4";

@@ -4,7 +4,8 @@
 //   switch    the rail's button and lang.set load the page again in the other language on the same item, clip and frame,
 //             paused as it was; the next page and the project list keep it
 //   words     nothing asks for the Vietnamese words in English; without them the interface still opens, in English
-//   fits      the button's name is not cut and the rail stays inside the window, in both languages
+//   fits      the button's name is not cut and the rail stays inside the window, in both languages; the search box finds
+//             a command by its name in either
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
 
@@ -83,6 +84,13 @@ export async function language({ browser, base, errors }) {
       })
       assert.deepEqual(box, { cut: false, rail: 0, inside: true }, `${lang} at ${width}x${height}`)
     }
+    // The search box finds a command by its name in either language, on both pages.
+    await p.keyboard.press('Control+k')
+    for (const said of ['choose the theme', 'chon giao dien']) {
+      await p.fill('.ui-palette .ui-command-input', said)
+      await p.waitForSelector('.ui-palette .ui-command-item[data-id^="theme.set"]:not([hidden])', { timeout: 10000 })
+    }
+    await p.keyboard.press('Escape')
     await p.context().close()
   }))
 

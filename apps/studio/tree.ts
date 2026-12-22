@@ -9,6 +9,7 @@
 // row each, its other choice, remembered) and "rows" (no pictures, where the tree sits over another list). In the grid
 // the arrows follow what is seen: ↑ ↓ by row, ← → by card.
 // Studio v3 W1: each row has a kind (`kindOf`, from its id); only(kinds) lists just those, as a workspace asks.
+import { t } from "./lang";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
@@ -46,13 +47,13 @@ const COUNT =
 const plain = fold;
 
 export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id: string) => string = () => "", pictureOf: (id: string) => string | undefined = () => undefined) {
-  const root = h("nav", { class: "st-tree group/tree", data: { view: "rows" }, "aria-label": "Nhân vật, boss và vũ khí" }),
-    find = searchField({ label: "Tìm mục", placeholder: "Tìm mục…", class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
-    box = h("div", { class: "st-treebox flex flex-col gap-1", role: "tree", "aria-label": "Mục" }),
-    none = emptyState({ compact: true, class: "st-none", say: "Không có mục nào khớp." });
+  const root = h("nav", { class: "st-tree group/tree", data: { view: "rows" }, "aria-label": t("Characters, bosses and weapons") }),
+    find = searchField({ label: t("Find an item"), placeholder: t("Find an item…"), class: "ui-input st-find min-w-0 flex-1", onInput: () => draw(), onEnter: (text) => text.trim() && first() && choose(first()!.it.id) }),
+    box = h("div", { class: "st-treebox flex flex-col gap-1", role: "tree", "aria-label": t("Items") }),
+    none = emptyState({ compact: true, class: "st-none", say: t("No item matches.") });
   // Keys typed in the find box stay there (letters are not the Studio's shortcuts while typing).
   find.addEventListener("keydown", (e) => e.stopPropagation());
-  const look = button({ variant: "ghost", size: "icon", cmd: "tree.view", label: "Dạng danh sách" });
+  const look = button({ variant: "ghost", size: "icon", cmd: "tree.view", label: t("List view") });
   root.append(h("div", { class: "flex items-center gap-1" }, find, look), box);
   let folded: string[] = [];
   try {
@@ -98,7 +99,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
   function drawView() {
     root.dataset.view = !whole ? "rows" : asList ? "list" : "grid";
     look.hidden = !whole;
-    look.title = asList ? "Xem dạng lưới ảnh" : "Xem dạng danh sách";
+    look.title = asList ? t("See as a grid of pictures") : t("See as a list");
     setIcon(look, asList ? "grid" : "list", look.title);
   }
   drawView();
@@ -106,19 +107,19 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
   commands.add(
     {
       id: "tree.view",
-      title: "Nhân vật: đổi giữa lưới ảnh và danh sách",
-      group: "Mục",
+      title: t("Characters: switch between the grid of pictures and the list"),
+      group: t("Items"),
       run() {
         asList = !asList;
         localStorage.setItem(VIEW, asList ? "list" : "grid");
         drawView();
       },
     },
-    { id: "item.choose", title: "Chọn mục", group: "Mục", run: (id) => typeof id === "string" && rows.has(id) && choose(id) },
+    { id: "item.choose", title: t("Choose an item"), group: t("Items"), run: (id) => typeof id === "string" && rows.has(id) && choose(id) },
     {
       id: "tree.fold",
-      title: "Gập hoặc mở nhóm",
-      group: "Mục",
+      title: t("Open or close a group"),
+      group: t("Items"),
       run(g) {
         if (typeof g !== "string" || !heads.has(g)) return;
         fold(g, !folded.includes(g));
@@ -284,7 +285,7 @@ export function itemTree(items: Row[], choose: (id: string) => void, kindOf: (id
       for (const [id, { count }] of rows) {
         const n = open(id);
         count.textContent = n ? String(n) : "";
-        count.title = n ? n + " ghi chú chưa xong" : "";
+        count.title = n ? t("{n} open notes", { n }) : "";
       }
     },
   };
