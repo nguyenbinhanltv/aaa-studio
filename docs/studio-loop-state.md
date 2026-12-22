@@ -32,7 +32,7 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 | project-models | Project models as items, local GLB clips, one VRM look | U2.3, U2.6, U2.7 | todo | | |
 | shader | Stable shader material keys | U2.4 | todo | | |
 | workspace-chrome | Workspace-aware controls, empty states, tools reachable at 1366 | U3.1, U3.4 | todo | | |
-| transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | todo | | |
+| transport | Transport with the scrub first, a timeline that scrubs | U3.2, U3.3 | doing | 8 | |
 | practice | Phòng tập panel and the leftover game strings | U3.5, U3.7 | todo | | |
 | audio | Bảng âm lượng on the kit, the audition panel | U3.6, U3.11 | todo | | |
 | vfx-library | Thư viện VFX layout | U3.8 | todo | | |
@@ -57,6 +57,8 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 
 - **notes** (round 7): the shots route (`tools/vite-studio-notes.ts`) sends `Cache-Control: no-store` although each picture URL carries the note's update time, so a recreated card or a reload fetches every picture again; `where()` in Xưởng nhân vật and the libraries still records the put-away item (A Notes L3); a note's text cannot be edited or deleted (UI 4); `tools/studio-note.mjs` writes the notes file in place, not atomically (the panel keeps its list when a read catches it half written); the top bar's open count refreshes only while Ghi chú shows.
 
+- **transport** (round 8): U2.1 will let the transport and the lanes ask the subject for `now`, `seek` and `rate` instead of the six-way branch in `studio.ts` (`nowOf`, the timeline host); with Lặp off the bar still jumps back to frame 0 at the clip's end and shows Dừng (research Transport logic 1; holding the last frame needs a Phòng tập guard); the bar's ticks are still bare `<i>` with `onclick`, not commands (logic 3); the transport scrub seeks on every input event (the lanes' scrub seeks once per frame); the notes key string in `studio.ts` is still rebuilt every frame (Lanes logic 3); choosing the shot you are on no longer resets the orbit from the select (the palette's **Góc máy** still does), a camera reset command belongs to the camera round.
+
 - **errors** (round 4): localStorage writes are unguarded (`ui/shell.ts` `open()` saves before `layout()`, `ui/palette.ts`), so a quota error leaves the layout half applied; Thử lại leaves focus on the page body; the tree's keyboard step in `studio-ui fields` is flaky under parallel load.
 
 ## Round log
@@ -68,3 +70,4 @@ The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 be
 | 3 | 2026-12-22 | animation | `feat/studio-animation-3` | Clip list groups once and its search ignores marks; Tham khảo reads the clip's own frame rate and writes no DOM while held; the Hit-stop lane name shows; `scene.backdrop` goes through the Phòng tập rule |
 | 4 | 2026-12-22 | errors | `feat/studio-errors-4` | One error channel with Chép chi tiết for commands, keys, effects, restore parts and unhandled rejections; lazy parts show Không mở được with Thử lại; toasts in one live region with timers that pause and last by length |
 | 7 | 2026-12-22 | notes | `feat/studio-notes-7` | Ghi chú reads the list every 4 s while shown and at once on show, nothing while hidden, no DOM writes when unchanged; an agent's fix or close is told with Xem; cards are rows (`notes.go`, arrows by `data-rows`, focus kept through redraws); closing a typed note asks; offline pictures in IndexedDB per project; `tests/studio-notes.mjs` |
+| 8 | 2026-12-22 | transport | `feat/studio-transport-8` | The scrub takes 314 of the 766 px transport row at 1366x768 (41%, about 115 px before); one shot select, speed, Lặp and Tại chỗ in one group, the readout opens a typed frame field (`time.goto`); Dòng thời gian scrubs from the ruler and the lanes (pointer, ← →, one seek per frame), the lane marks left the Tab order, an idle clip shows no empty combat lane; `tests/studio-ui.mjs` part `dock` |
