@@ -2,10 +2,14 @@
 // user's inputs on them, saved as they change (autosave, no new generation).
 //
 //   GET   /api/characters/:id/early                  everything the four screens show (file URLs, marks, placements …)
-//   PATCH /api/characters/:id/early                  {features?, marks?, proportion?, threeView?} autosave
+//   PATCH /api/characters/:id/early                  {features?, marks?, proportion?, threeView?} autosave; meshSource?
+//                                                    (where the meshes come from, chosen in the images step) and turn?
+//                                                    (head or body: a quarter turn of the user's own FBX)
 //   PUT   /api/characters/:id/early/source           the source picture (PNG / JPEG / WebP bytes)
 //   PUT   /api/characters/:id/early/overlay/<key>    a picture of one image with its marks (PNG; empty body removes it),
 //                                                    kept in work/marks/ for the agent (pipelines/avatar/early.mjs info)
+//   PUT   /api/characters/:id/early/model/<part>     the user's own FBX as the head or the body (mesh source file)
+//   POST  /api/characters/:id/early/model            both are there: on to the mesh check, without the agent
 // While a request runs on the character the writes are refused (409 locked, ④'s request store).
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,11 +23,16 @@ import {hasAssembly} from '../../../packages/avatar/journey.mjs';
 import {fileURL} from './server-characters.mjs';
 import {sendJSON,sendError,readBody,readJSON,ApiError} from './server-api.mjs';
 import {updateCharacter} from '../../../pipelines/avatar/early-store.mjs';
-import {requestStore} from './requests/store.mjs';
+import {requestStore,moveStep} from './requests/store.mjs';
+import MODELS from './requests/kinds/models.mjs';
+import {progressOf} from './store/progress.mjs';
+import {adoptCandidate} from '../../../packages/avatar/production-files.mjs';
+import {inspectModel} from '../../../pipelines/avatar/tripo-receive.mjs';
 import {overlayPath} from '../../../pipelines/avatar/early.mjs';
-import {IMAGE_KEYS,slotOf,cleanMarks,marksOf,FEATURES_LIMIT,toPlacements,fromPlacements,cleanPlacement,cleanThreeView,threeViewOf} from '../../../packages/avatar/steps/early-data.mjs';
+import {IMAGE_KEYS,MESH_SOURCES,meshSourceOf,slotOf,cleanMarks,marksOf,FEATURES_LIMIT,toPlacements,fromPlacements,cleanPlacement,cleanThreeView,threeViewOf} from '../../../packages/avatar/steps/early-data.mjs';
 
-export const SOURCE_LIMIT=20*1024**2;
+export const SOURCE_LIMIT=20*1024**2,MODEL_LIMIT=256*1024**2;
+const TURNED=[0,0,0];   // an FBX says its own axes; a file that still faces another way is turned by the user
 
 // The screens' view of a character. URLs only; nothing here is a local path.
 export function describeEarly(id,p){
@@ -39,7 +48,7 @@ export function describeEarly(id,p){
  return {
   id,updatedAt:p.savedAt||null,
   source:src?{url:url(src.path),width:src.width||null,height:src.height||null}:null,
-  features:p.app?.features||'',
+  features:p.app?.features||'',meshSource:meshSourceOf(p),
   images,marks:marksOf(p),
   threeViews:Object.fromEntries(Object.entries(p.threeViews?.views||{}).map(([k,v])=>[k,{url:url(v.path)}])),threeView:threeViewOf(p),
   production:w?{phase:w.phase,selected:w.selected}:null,candidates,assembled,
@@ -47,9 +56,21 @@ export function describeEarly(id,p){
  };
 }
 
+// X-Filename: the file's name, URL-encoded by the Studio's client (only kept as a record in project.json).
+function givenName(req){
+ let given=String(req.headers['x-filename']||'');try{given=decodeURIComponent(given);}catch{}
+ return given.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_').trim().slice(0,80);
+}
+// Measure the user's FBX; the reason it is refused is one of two codes the screen has words for.
+async function measured(bytes,part,orientation){
+ try{return (await inspectModel(bytes,{role:part,orientation})).normalization;}
+ catch(e){throw new ApiError(/リグ付き/.test(e.message)?'rigged_model':'bad_model');}
+}
+const own=(p,steps)=>{if(meshSourceOf(p)!=='file'||!steps.includes(progressOf(p).step)||progressOf(p).finished)throw new StoreError('bad_stage','この工程では自分のモデルを登録できません。');};
+
 export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(root).assertWritable(id)}={}){
  return async function handle(req,res,pathname){
-  const m=/^\/api\/characters\/([^/]+)\/early(?:\/(source|overlay)(?:\/([^/]+))?)?$/.exec(pathname);
+  const m=/^\/api\/characters\/([^/]+)\/early(?:\/(source|overlay|model)(?:\/([^/]+))?)?$/.exec(pathname);
   if(!m)return false;
   try{
    const [,id,what,key]=m,method=req.method;
@@ -60,8 +81,9 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
     if(method==='GET'){const {project}=await readProject(folder);return sendJSON(res,200,describeEarly(id,project)),true;}
     if(method!=='PATCH')throw new ApiError('method_not_allowed');
     const body=await readJSON(req,1024*1024);await guard();
-    const allowed=['features','marks','proportion','threeView'];
-    if(!Object.keys(body).length||Object.keys(body).some(k=>!allowed.includes(k)))throw new ApiError('bad_request','変更できるのは features・marks・proportion・threeView です。');
+    const allowed=['features','marks','proportion','threeView','meshSource','turn'];
+    if(!Object.keys(body).length||Object.keys(body).some(k=>!allowed.includes(k)))throw new ApiError('bad_request','変更できるのは features・marks・proportion・threeView・meshSource・turn です。');
+    if('meshSource' in body&&!MESH_SOURCES.includes(body.meshSource)||'turn' in body&&!['head','body'].includes(body.turn))throw new ApiError('bad_request');
     let marks,proportion;
     try{
      if('marks' in body)marks=cleanMarks(body.marks);
@@ -72,8 +94,19 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      }
      if('features' in body&&typeof body.features!=='string')throw Error('残したい特徴は文字で送ってください。');
     }catch(e){throw new ApiError('bad_request',e.message);}
-    const {project}=await updateCharacter(folder,p=>{
+    const {project}=await updateCharacter(folder,async(p,files)=>{
      p.app??={};
+     // Another source starts over: meshes of the old one do not stay behind in the images step.
+     if('meshSource' in body&&body.meshSource!==meshSourceOf(p)){
+      if(progressOf(p).step!=='images')throw new StoreError('bad_stage','モデルの作り方は画像の工程で選びます。');
+      MODELS.undo(p);p.app.meshSource=body.meshSource;
+     }
+     if('turn' in body){
+      own(p,['images','candidates']);
+      const c=selectedCandidates(p)[body.turn];if(!c)throw new StoreError('not_found','モデルがありません。');
+      const o=c.orientation||TURNED,orientation=[o[0],o[1],(o[2]+90)%360];
+      c.normalization=await measured(new Uint8Array(await files.get(c.path)),body.turn,orientation);c.orientation=orientation;
+     }
      if('features' in body)p.app.features=body.features.slice(0,FEATURES_LIMIT);
      if(marks)p.app.marks=marks;
      if('threeView' in body)p.app.threeView=cleanThreeView(body.threeView,threeViewOf(p));
@@ -91,9 +124,7 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
     let info;try{info=imageInfo(bytes);}catch(e){throw new ApiError('bad_request',e.message);}
     if(!['image/png','image/jpeg','image/webp'].includes(info.mime))throw new ApiError('bad_request','PNG・JPEG・WebP の画像を選んでください。');
     const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[info.mime];
-    // X-Filename: the picture's name, URL-encoded by the Studio's client (only kept as a record in project.json).
-    let given=String(req.headers['x-filename']||'');try{given=decodeURIComponent(given);}catch{}
-    const name=given.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'_').trim().slice(0,80);
+    const name=givenName(req);
     const {project}=await updateCharacter(folder,async(p,files)=>{
      const rel=`assets/source/${crypto.randomUUID()}.${ext}`;
      p.assets.push({path:rel,role:'reference',filename:name||'source.'+ext,mime:info.mime,width:info.width,height:info.height,sha256:await sha256(bytes)});
@@ -101,6 +132,24 @@ export function createEarlyHandler({root=dataRoot(),writable=id=>requestStore(ro
      const old=p.sourceImage,used=old&&(Object.values(p.threeViews?.views||{}).some(v=>v.path===old)||(p.imageLibrary?.versions||[]).some(v=>v.references.includes(old)));
      if(old&&!used)p.assets=p.assets.filter(a=>a.path!==old);
      files.set(rel,bytes);p.sourceImage=rel;
+    },{root});
+    return sendJSON(res,200,describeEarly(id,project)),true;
+   }
+   if(what==='model'&&!key){
+    if(method!=='POST')throw new ApiError('method_not_allowed');
+    await guard();own((await readProject(folder)).project,['images']);
+    const p=await moveStep(folder,'candidates',{check:MODELS.check});
+    return sendJSON(res,200,describeEarly(id,p)),true;
+   }
+   if(what==='model'){
+    if(method!=='PUT')throw new ApiError('method_not_allowed');
+    if(!['head','body'].includes(key))throw new ApiError('bad_request');
+    const bytes=new Uint8Array(await readBody(req,MODEL_LIMIT));await guard();
+    own((await readProject(folder)).project,['images','candidates']);
+    const normalization=await measured(bytes,key,TURNED),name=givenName(req)||key+'.fbx';
+    const {project}=await updateCharacter(folder,async(p,files)=>{
+     own(p,['images','candidates']);
+     await adoptCandidate(p,files,key,{name:'model.fbx',data:bytes,resources:[]},normalization,{name,orientation:TURNED.slice()});
     },{root});
     return sendJSON(res,200,describeEarly(id,project)),true;
    }

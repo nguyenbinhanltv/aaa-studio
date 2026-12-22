@@ -355,6 +355,81 @@ try {
   await axe('mesh check')
   say('mesh: head', e.meshes.head.stats, 'body', e.meshes.body.stats, '· wireframe, turn, front · regenerate body')
 
+  // ---- where the meshes come from (./mesh-source.ts): the agent's scripts, then the user's own files ----
+  const own = await v(async () => {
+    const api = window.__studio.avatar.api
+    const c = await api.createCharacter('Mẫu nguồn')
+    const like = await api.getEarly(window.__studio.avatar.state().chosen)
+    await api.putSource(c.id, await (await fetch(like.source.url)).blob())
+    window.__fbx = await (await fetch(like.candidates.head.url)).blob()
+    return c.id
+  })
+  await refresh()
+  assert(await run('avatar.pick', own))
+  await loaded()
+  await finish((await ask('images')).id)
+  await loaded()
+  const pane = () =>
+    v(() => {
+      const p = document.querySelector('#studio [data-pane="mesh-source"]')
+      const seen = (sel) => [...document.querySelectorAll(sel)].filter((n) => n.checkVisibility())
+      return {
+        on: p.checkVisibility() && p.querySelector('[data-source][aria-pressed="true"]').dataset.source,
+        says: p.querySelector('[data-hook="mesh-source"]').textContent,
+        files: seen('#studio [data-file]').map((n) => n.textContent),
+        ask: seen('#studio [data-ask="models"]').length,
+        next: seen('#studio [data-cmd="avatar.toMeshes"]').map((b) => !b.disabled),
+      }
+    })
+  let from = await pane()
+  assert(from.on === 'tripo' && /credit/.test(from.says) && from.ask === 1 && !from.next.length && !from.files.length, 'Tripo is the source at first: ' + JSON.stringify(from))
+  await page.click('#studio [data-source="agent"]')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'agent', null, { timeout: 5000 })
+  await frames()
+  const scripted = await ask('models')
+  await refresh()
+  const list = await v(() => [...document.querySelectorAll('#studio [data-hook="request-steps"] li')].map((n) => n.textContent.trim()))
+  assert(list.length === 5 && /Đo các ảnh/.test(list[0]) && !/Tripo/.test(list.join()), 'the work list without Tripo: ' + JSON.stringify(list))
+  await v((id) => window.__studio.avatar.api.cancelJob(id), scripted.id)
+  await refresh()
+  assert(await v(() => window.__studio.history.undo()), 'Ctrl+Z takes the source back')
+  await page.waitForFunction(() => window.__studio.avatar.early.state().meshSource === 'tripo', null, { timeout: 5000 })
+  assert.equal(await run('avatar.meshSource', 'file'), 'file')
+  await frames()
+  from = await pane()
+  assert(from.on === 'file' && !from.ask && from.next.length === 1 && !from.next[0] && from.files.join() === 'Chưa chọn,Chưa chọn', 'my files: ' + JSON.stringify(from))
+  await axe('images, my files')
+  const give = (part, name, bad) => v(([part, name, bad]) => window.__studio.commands.run('avatar.meshFile', { part, file: new File([bad ? 'xin chào' : window.__fbx], name) }), [part, name, bad])
+  assert.equal(await give('head', 'a.obj', true), false)
+  assert(/Không dùng được tệp này cho đầu: Tệp này không đọc được/.test(await lastLog()), 'a file that is no FBX: ' + (await lastLog()))
+  assert.equal(await give('head', 'dau.fbx'), true)
+  assert.equal(await enabled('avatar.toMeshes'), false, 'on with one file')
+  assert.equal(await give('body', 'than.fbx'), true)
+  await frames()
+  from = await pane()
+  assert(from.files.join() === 'dau.fbx,than.fbx' && from.next[0], 'both files: ' + JSON.stringify(from))
+  await page.screenshot({ path: path.join(outDir, 'studio-avatar-mesh-source.png') })
+  await page.keyboard.press('Shift+Y')
+  await page.waitForFunction(() => window.__studio.avatar.state().place === 'candidates' && window.__studio.avatar.early.state().meshes?.head.state === 'ready', null, { timeout: 15000 })
+  await frames()
+  const mineNow = await v(() => ({
+    own: [...document.querySelectorAll('#studio [data-hook="mesh-change"], #studio [data-hook="mesh-turn"]')].filter((n) => n.checkVisibility()).map((n) => n.textContent),
+    regen: [...document.querySelectorAll('#studio [data-ask="regenerate"][data-part]')].filter((n) => n.checkVisibility()).length,
+  }))
+  assert.deepEqual(mineNow, { own: ['Đổi FBX đầu', 'Xoay 90°'], regen: 0 }, 'Kiểm mesh with my files')
+  const key0 = (await early()).meshes.head.key
+  await page.click('#studio [data-hook="mesh-turn"][data-part="head"]')
+  await page.waitForFunction((k) => { const m = window.__studio.avatar.early.state().meshes.head; return m.key !== k && m.state === 'ready' }, key0, { timeout: 15000 })
+  assert(/@0,0,90$/.test((await early()).meshes.head.key), 'the head is turned: ' + (await early()).meshes.head.key)
+  await axe('mesh check, my files')
+  await finish((await ask('materials')).id)
+  assert.equal((await st()).place, 'proportion', 'my files reach Tỉ lệ')
+  await v((id) => window.__studio.avatar.api.deleteCharacter(id), own)
+  await refresh()
+  assert(await run('avatar.pick', a.id))
+  await loaded()
+  say('mesh source: Tripo, the agent (its own work list), undo, my files (refused, two given, on, turned) → Tỉ lệ')
+
   // ---- read-only while looking back ----
   assert(await run('avatar.step', 'images'))
   await frames()

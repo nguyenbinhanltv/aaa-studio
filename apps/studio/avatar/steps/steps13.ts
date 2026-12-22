@@ -19,6 +19,7 @@ import type { avatarStage } from "../stage";
 import { marksOf, overlayPng, IMAGE_KEYS, type ImageKey, type Marks } from "./marks";
 import { sourceStep } from "./source";
 import { imagesStep } from "./images";
+import { meshSource } from "./mesh-source";
 import { meshStep } from "./mesh";
 
 /** Whether a kind can be asked now: no button of the step's row (hidden), refused with a reason (why), other words. */
@@ -202,8 +203,9 @@ export function steps13(w: Workshop) {
   // The requests read what the steps saved (the server makes their input): what waits to be saved goes first.
   for (const k of ["images", "image-fix", "models", "materials"] as const) w.askInput[k] = async () => (await E.flush(), {});
   const source = sourceStep(w, E, box);
-  const images = imagesStep(w, E, box);
-  const mesh = meshStep(w, E, box);
+  const from = meshSource(w, E);
+  const images = imagesStep(w, E, box, from);
+  const mesh = meshStep(w, E, box, from);
   return {
     /** The early data on view, plain values (for tests and agents). */
     state: () => {
@@ -217,6 +219,7 @@ export function steps13(w: Workshop) {
         images: IMAGE_KEYS.filter((k) => d?.images?.[k]),
         marks: E.marks.peek().items.map((m, i) => ({ n: i + 1, id: m.id, key: m.key, type: m.type, note: m.note, points: m.points.length })),
         candidates: d?.candidates ? Object.keys(d.candidates) : [],
+        meshSource: from.source.peek(),
         ...source.state(),
         ...images.state(),
         ...mesh.state(),
@@ -225,6 +228,8 @@ export function steps13(w: Workshop) {
     flush: E.flush,
     /** Resolves once the data of the character on view is read. */
     ready: E.ready,
+    /** The user's own mesh files take the place of the agent in Ảnh: the way on, and whether both are there. */
+    ownMeshes: () => from.source() === "file" && { ready: from.both() },
     /** There is a source picture (Đặc điểm cần giữ shows then, as in the kit). */
     hasSource: source.hasSource,
   };

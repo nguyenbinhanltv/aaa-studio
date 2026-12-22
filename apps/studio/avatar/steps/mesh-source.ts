@@ -1,0 +1,169 @@
+// Where the head and body meshes come from, chosen in step 2 · Ảnh (docs/planning/character-sources.md, round 3; the
+// kit knows Tripo only):
+//   - tripo   the agent makes them with Tripo (the kit's request, unchanged; costs Tripo credit);
+//   - agent   the agent builds them from the 8 images with scripts;
+//   - file    the user's own FBX files: one for the head, one for the body, then on to Kiểm mesh without the agent.
+// The choice is saved with the character (PATCH …/early {meshSource}) and goes into the requests of steps 2 and 3. Kiểm
+// mesh (./mesh.ts) reads it for its buttons: a file is changed or turned there, the other two are built again.
+import { t } from "../../lang";
+import { h } from "../../ui/dom";
+import { button } from "../../ui/button";
+import { commands } from "../../ui/commands";
+import { pressed } from "../../ui/field";
+import { history } from "../../ui/history";
+import { offer } from "../../ui/palette";
+import { computed, effect, signal } from "../../ui/store";
+import { errorWords, type Early } from "../api";
+import { MESH_SOURCES, type MeshSource } from "../steps";
+import type { EarlyState, Workshop } from "./steps13";
+
+const GROUP = t("Character workshop");
+type Part = "head" | "body";
+const PARTS: readonly Part[] = ["head", "body"];
+const NAMES: Record<MeshSource, string> = { tripo: "Tripo", agent: t("The agent builds"), file: t("My FBX files") };
+const SAYS: Record<MeshSource, string> = {
+  tripo: t("The agent makes the meshes with Tripo. This costs Tripo credit."),
+  agent: t("The agent builds the meshes from the 8 images with scripts, without Tripo. Slower, and the parts come out separate."),
+  file: t("Use your own models: one FBX for the head with the hair, one for the body with the clothes, without bones."),
+};
+const PICK: Record<Part, string> = { head: t("Choose the head FBX"), body: t("Choose the body FBX") };
+const CHANGE: Record<Part, string> = { head: t("Change the head FBX"), body: t("Change the body FBX") };
+
+export function meshSource(w: Workshop, E: EarlyState) {
+  const here = computed(() => E.on() && (w.view() === "images" || w.view() === "candidates"));
+  const source = computed<MeshSource>(() => E.data()?.meshSource ?? "tripo");
+  const files = computed(() => (E.data()?.candidates ?? {}) as Partial<Record<Part, { name?: string } | null>>);
+  const both = computed(() => PARTS.every((p) => files()[p]));
+  const busy = signal(false);
+  const why = () => (!here() ? t("only in the Images and Check meshes steps") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : busy() ? t("a file is being saved") : undefined);
+  const fileWhy = () => why() ?? (source() !== "file" ? t("only when the meshes come from your own files") : undefined);
+
+  /** One save on the character on view: what waits goes first, the answer is the step's new data. */
+  async function save(change: (id: string) => Promise<Early>, failed: (words: string) => string) {
+    const id = E.id();
+    if (!id || busy.peek()) return false;
+    busy.set(true);
+    try {
+      await E.flush();
+      const d = await change(id);
+      if (E.id() === id) E.adopt(d, true);
+      void w.refresh();
+      return true;
+    } catch (e) {
+      const said = failed(errorWords(e));
+      w.toast(said);
+      w.note(said);
+      return false;
+    } finally {
+      busy.set(false);
+    }
+  }
+  const setSource = (next: MeshSource) => save((id) => w.api.patchEarly(id, { meshSource: next }), (e) => t("Could not change where the meshes come from: {e}", { e }));
+  async function choose(next: MeshSource) {
+    const old = source.peek(),
+      id = E.id();
+    if (next === old || !(await setSource(next))) return false;
+    const put = (v: MeshSource) => () => void (E.id() === id && !why() && setSource(v));
+    history.push({ label: t("Where the meshes come from"), undo: put(old), redo: put(next) });
+    return next;
+  }
+
+  // ---- the user's files ----
+  let asked: Part = "head";
+  const picker = h("input", { type: "file", accept: ".fbx", hidden: true, tabIndex: -1, "aria-hidden": "true" });
+  picker.addEventListener("change", () => {
+    const f = picker.files?.[0];
+    picker.value = "";
+    if (f) void upload(asked, f);
+  });
+  async function upload(part: Part, file: Blob) {
+    const name = (file as File).name ?? "";
+    const ok = await save((id) => w.api.putModel(id, part, file, name), (e) => (part === "head" ? t("Could not use this file for the head: {e}", { e }) : t("Could not use this file for the body: {e}", { e })));
+    if (ok) w.note(part === "head" ? t("The head mesh is now the file {name}.", { name }) : t("The body mesh is now the file {name}.", { name }));
+    return ok;
+  }
+
+  commands.add(
+    {
+      id: "avatar.meshSource",
+      title: t("Choose where the meshes come from"),
+      group: GROUP,
+      enabled: () => !why() && w.view() === "images",
+      why: () => why() ?? (w.view() !== "images" ? t("only in the Images step") : undefined),
+      run: (s) => (MESH_SOURCES.includes(s as MeshSource) ? choose(s as MeshSource) : false),
+    },
+    {
+      id: "avatar.meshFile",
+      title: t("Choose or change a mesh file"),
+      group: GROUP,
+      enabled: () => !fileWhy(),
+      why: fileWhy,
+      // The part, or {part, file} (a test) to send a file without the file picker.
+      run: (a) => {
+        const { part, file } = (typeof a === "string" ? { part: a } : (a ?? {})) as { part?: string; file?: unknown };
+        if (part !== "head" && part !== "body") return false;
+        if (file instanceof Blob) return upload(part, file);
+        asked = part;
+        return void picker.click();
+      },
+    },
+    {
+      id: "avatar.meshTurn",
+      title: t("Turn a mesh file a quarter round"),
+      group: GROUP,
+      enabled: () => !fileWhy() && both(),
+      why: () => fileWhy() ?? (!both() ? t("both the head and body meshes are needed") : undefined),
+      run: (part) => (part === "head" || part === "body" ? save((id) => w.api.patchEarly(id, { turn: part }), (e) => t("Could not turn the mesh: {e}", { e })) : false),
+    },
+    {
+      id: "avatar.toMeshes",
+      title: t("Go on to Check meshes"),
+      group: GROUP,
+      keys: ["Shift+Y"],
+      enabled: () => !fileWhy() && both() && w.view() === "images",
+      why: () => fileWhy() ?? (!both() ? t("both the head and body files are needed") : t("only in the Images step")),
+      run: () => save((id) => w.api.useModels(id), (e) => t("Could not go on to Check meshes: {e}", { e })),
+    },
+  );
+  offer("avatar.meshSource", () => MESH_SOURCES.map((s) => ({ args: s, label: NAMES[s] })));
+  offer("avatar.meshFile", () => PARTS.map((p) => ({ args: p, label: PICK[p] })));
+  offer("avatar.meshTurn", () => [
+    { args: "head", label: t("Turn the head") },
+    { args: "body", label: t("Turn the body") },
+  ]);
+
+  // ---- the Bước pane at Ảnh: the choice, what it means, the two files ----
+  const title = t("Where the meshes come from");
+  const choices = MESH_SOURCES.map((s) => button({ variant: "outline", size: "sm", cmd: "avatar.meshSource", args: s, attrs: { data: { source: s }, title: SAYS[s] } }, NAMES[s]));
+  const says = h("p", { class: "av-muted", "aria-live": "polite", data: { hook: "mesh-source" } });
+  const rows = PARTS.map((p) => {
+    const name = h("dd", { data: { file: p }, class: "truncate" });
+    const pick = button({ variant: "outline", size: "sm", cmd: "avatar.meshFile", args: p, attrs: { data: { pick: p } } }, PICK[p]);
+    return { p, name, pick };
+  });
+  const own = h("div", { class: "flex flex-col gap-2" }, h("dl", { class: "av-kv" }, rows.map(({ p, name }) => [h("dt", null, p === "head" ? t("Head") : t("Body")), name])), h("div", { class: "av-actions" }, rows.map((r) => r.pick)));
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "mesh-source" }, "aria-label": title }, h("h4", null, title), h("div", { class: "av-actions", role: "group", "aria-label": title }, choices), says, own, picker);
+  w.stepTools.append(pane);
+  effect(() => {
+    const s = source(),
+      f = files(),
+      off = !!why();
+    pane.hidden = !here() || w.view() !== "images" || !E.data();
+    for (const b of choices) {
+      pressed(b, b.dataset.source === s);
+      b.disabled = off;
+    }
+    if (says.textContent !== SAYS[s]) says.textContent = SAYS[s];
+    own.hidden = s !== "file";
+    for (const { p, name, pick } of rows) {
+      const has = f[p],
+        said = has ? has.name || t("Received") : t("Not chosen yet"),
+        words = has ? CHANGE[p] : PICK[p];
+      if (name.textContent !== said) name.textContent = name.title = said;
+      if (pick.textContent !== words) pick.textContent = words;
+      pick.disabled = off;
+    }
+  });
+  return { source, both, why, CHANGE };
+}
+export type MeshSourceState = ReturnType<typeof meshSource>;

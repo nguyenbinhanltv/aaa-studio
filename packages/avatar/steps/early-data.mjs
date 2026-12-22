@@ -8,8 +8,13 @@
 //                            1000-wide viewBox of the image (the mock's coordinates).
 //   p.app.threeView          {visible, opacity, scale, y, x:{front,side}, base}: how the guides sit behind the model
 //                            on the proportion step. base is the model height the guides were first fitted to.
+//   p.app.meshSource         where the head and body meshes come from (the Studio's own, not in the kit): MESH_SOURCES;
+//                            absent = tripo, the kit's way
 //   p.placements.head/hair/body  the 1.1.x placements (Blender metres/degrees) that assembly and rig export read.
 //                            The screen edits them as the mock's head and body values (fromPlacements/toPlacements).
+// tripo: made with Tripo; agent: built by the agent's scripts from the images; file: the user's own FBX files.
+export const MESH_SOURCES=['tripo','agent','file'];
+export const meshSourceOf=p=>MESH_SOURCES.includes(p?.app?.meshSource)?p.app.meshSource:'tripo';
 export const IMAGE_KEYS=['head-front','head-left','head-right','head-back','body-front','body-left','body-right','body-back'];
 export const slotOf=key=>{const [part,view]=key.split('-');return `${part}/${view}/neutral`;};
 export const keyOf=slot=>{const [part,view,state]=String(slot).split('/');const k=`${part}-${view}`;return state==='neutral'&&IMAGE_KEYS.includes(k)?k:null;};

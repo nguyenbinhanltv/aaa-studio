@@ -157,7 +157,7 @@ Built on 2026-12-23 as `pipelines/avatar/lod.mjs`; how to run it and what it wri
 | 1b · Body | The chosen agent builds the body and clothes, then the final textures, bones, expressions and VRM | Outline overlap of 90% or more from front, both sides and back; the kept-aside view holds; the VRM plays in Chạy thử. The report counts passes, hours, image runs and faults left |
 | Decision | The user compares the pilot with the source picture, and with a Tripo version if they agree to spend the credits | Continue, continue for parts and props only, or stop |
 | 2 · Skill | Turn the pilot into a skill in `.agents/skills` and scripts in `pipelines/avatar`, with the recipe format | A second character passes with a new recipe and no script edits |
-| 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
+| 3 · Source choice | A source choice in Ảnh (Tripo, agent-built, FBX file), an upload for FBX files, and requests that do not assume Tripo. **Done on 2026-12-23** | Each source reaches Tỉ lệ in the workshop tests; the Tripo path behaves as before |
 | 4 · Shared ending | LOD, GLB and check table for a finished character; LOD levels shown in Nhân vật. **Done on 2026-12-23** | The table passes, and the LOD tab lists three levels |
 | 5 · Meshy | One test character through the FBX source, then the API if it passes | The user approves the mesh and the cost |
 

@@ -14,7 +14,7 @@ import {ROOT} from '../../../pipelines/avatar/layout.mjs';
 import {atomicWrite} from './store/atomic.mjs';
 import {requestStore,publicRequest,moveStep,validRequestId} from './requests/store.mjs';
 import {buildRequestText} from './requests/text.mjs';
-import {pick} from './requests/kind.mjs';
+import {kindFor,pick} from './requests/kind.mjs';
 import {remakeCharacter} from './requests/remake.mjs';
 import {characterItem,COPY_SUFFIX} from './server-characters.mjs';
 import {sendJSON,sendError,readJSON,readBody,ApiError,callbackBase} from './server-api.mjs';
@@ -92,7 +92,7 @@ export function createRequestsHandler({root=dataRoot(),kit=ROOT,port=8766,versio
    const body=await readJSON(req);
    if(action==='begin'){
     const {request:r,resumed}=await store.begin(id,typeof body.kind==='string'?body.kind:undefined);
-    const {folder,project}=await character(r.characterId),kind=store.kinds[r.kind],lang=r.lang;
+    const {folder,project}=await character(r.characterId),kind=kindFor(store.kinds[r.kind],r.input),lang=r.lang;
     await entry(folder);
     return sendJSON(res,200,{request:publicRequest(r),resumed,
      character:{id:r.characterId,name:project.name,folder:folder.replaceAll('\\','/'),project:path.join(folder,'project.json').replaceAll('\\','/')},

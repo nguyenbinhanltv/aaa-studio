@@ -1,6 +1,6 @@
 // Round A4, step 3 · Kiểm mesh (the kit's メッシュ確認, step id candidates: charakuru/public/app/steps/early-3d.mjs
-// data, makeSolid, stats, wsCandidates, rpCandidates, ftCandidates). The untextured head and body meshes the agent
-// made with Tripo, read from their FBX files as the kit reads them (packages/avatar/models.mjs: the file's axes and
+// data, makeSolid, stats, wsCandidates, rpCandidates, ftCandidates). The untextured head and body meshes (the
+// agent's, made with Tripo or built by its scripts, or the user's own files: ./mesh-source.ts), read from their FBX files as the kit reads them (packages/avatar/models.mjs: the file's axes and
 // unit, the recorded normalization and source orientation), shown one at a time on the workshop's spot of the shared
 // stage, drawn by the Studio's one renderer:
 //   - a plain grey solid for the whole mesh, both sides of the faces, to find faults (the file's own materials are
@@ -8,7 +8,7 @@
 //   - standing on the floor, fitted to the spot's height (as the kit's turntable frames each candidate);
 //   - the numbers in the Bước pane: vertices, triangles, materials of the file;
 //   - Dựng lại đầu, Dựng lại thân ask for the regenerate request with that part; Tách phần, UV, texture và ghép
-//     (materials) needs both meshes.
+//     (materials) needs both meshes. With the user's own files, Đổi tệp FBX and Xoay take the place of Dựng lại.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
 import { num, t } from "../../lang";
@@ -22,6 +22,7 @@ import { computed, effect, signal } from "../../ui/store";
 import { tokenColour } from "../../ui/token-colour";
 import { errorWords, fileBytes } from "../api";
 import { RUNNING } from "../steps";
+import type { MeshSourceState } from "./mesh-source";
 import type { EarlyState, Workshop } from "./steps13";
 
 const GROUP = t("Character workshop");
@@ -114,7 +115,7 @@ function dispose(o: T.Object3D) {
   o.removeFromParent();
 }
 
-export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
+export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement, from: MeshSourceState) {
   const here = computed(() => E.on() && w.view() === "candidates");
   const part = signal<Part>("head");
   const spin = signal(true);
@@ -128,6 +129,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   let forId: string | null = null;
   const files = computed(() => (E.data()?.candidates ?? null) as Record<Part, ModelFile | null> | null);
   const both = computed(() => !!files()?.head && !!files()?.body);
+  /** A mesh as it is shown: its file and the way it is turned. */
+  const keyOf = (d?: ModelFile | null) => (d ? (d.path || d.url) + "@" + (d.orientation ?? []).join() : "");
   const busy = computed(() => {
     const r = w.request();
     return !!r && RUNNING.includes(r.stage);
@@ -167,7 +170,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     table.rotation.y = angle;
   }
   async function read(p: Part, d: ModelFile, id: string) {
-    const key = d.path || d.url;
+    const key = keyOf(d);
     status.set({ ...status.peek(), [p]: { key, state: "loading" } });
     try {
       const normal = await loadModel(d);
@@ -181,7 +184,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       normal.position.sub(new T.Vector3(c.x, b.min.y, c.z));
       const st = stats(obj); // the file's numbers (its own materials); the look is the solid
       makeSolid(obj);
-      if (forId !== id || files.peek()?.[p]?.path !== d.path) return void dispose(obj);
+      if (forId !== id || keyOf(files.peek()?.[p]) !== key) return void dispose(obj);
       const old = loaded.get(p);
       if (old) dispose(old.obj);
       loaded.set(p, { key, obj, stats: st, size });
@@ -207,7 +210,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     if (!on) return;
     for (const p of ["head", "body"] as const) {
       const d = f?.[p] ?? null,
-        key = d ? d.path || d.url : "",
+        key = keyOf(d),
         s = status.peek()[p];
       if (s.key === key && s.state !== "none") continue;
       if (!d) {
@@ -308,9 +311,20 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   const title = h("h4");
   const dl = h("dl", { class: "av-kv" }, nums.map(([k, dd]) => [h("dt", null, k === "v" ? t("Vertices") : k === "t" ? t("Triangles") : t("Materials")), dd]));
   const regen = (["head", "body"] as const).map((p) =>
-    button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p }, title: t("Build only the {PART_NAMES} again with Tripo; the other part stays", { PART_NAMES: PART_NAMES[p].toLowerCase() }) } }, t("Ask the agent: Build the {PART_NAMES} again", { PART_NAMES: PART_NAMES[p].toLowerCase() })),
+    button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p } } }, t("Ask the agent: Build the {PART_NAMES} again", { PART_NAMES: PART_NAMES[p].toLowerCase() })),
   );
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": t("Build again") }, regen));
+  const regenSays = (p: Part) => {
+    const PART_NAME = PART_NAMES[p].toLowerCase();
+    return from.source() === "agent" ? t("Build only the {PART_NAME} again with the agent's scripts; the other part stays", { PART_NAME }) : t("Build only the {PART_NAMES} again with Tripo; the other part stays", { PART_NAMES: PART_NAME });
+  };
+  // The user's own files: another file for the part on view, or the same one turned.
+  const mine = (["head", "body"] as const).flatMap((p) => [
+    button({ variant: "outline", cmd: "avatar.meshFile", args: p, attrs: { data: { hook: "mesh-change", part: p } } }, from.CHANGE[p]),
+    button({ variant: "outline", cmd: "avatar.meshTurn", args: p, attrs: { data: { hook: "mesh-turn", part: p }, title: t("Turn the mesh a quarter round, until it faces front") } }, t("Turn 90°")),
+  ]);
+  const remakes = h("div", { class: "av-actions", role: "group", "aria-label": t("Build again") }, regen);
+  const own = h("div", { class: "av-actions", role: "group", "aria-label": t("My mesh file") }, mine);
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, remakes, own);
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -324,9 +338,17 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       const v = s.stats ? num(s.stats[k]) : "—";
       if (dd.textContent !== v) dd.textContent = v;
     }
+    const given = from.source() === "file";
+    remakes.hidden = given;
+    own.hidden = !given || r;
     for (const b of regen) {
       b.hidden = r;
       b.disabled = !both() || busy();
+      b.title = regenSays(b.dataset.part as Part);
+    }
+    for (const b of mine) {
+      b.hidden = b.dataset.part !== part();
+      b.disabled = !!from.why();
     }
   });
 

@@ -28,7 +28,7 @@ import {characterFolder} from '../store/characters.mjs';
 import {dataRoot,validId} from '../store/paths.mjs';
 import {readSettings} from '../store/settings.mjs';
 import {KINDS} from './registry.mjs';
-import {pick,str} from './kind.mjs';
+import {kindFor,pick,str} from './kind.mjs';
 
 export const REQUEST_FILE='request.json';
 export const RUNNING=Object.freeze(['lock','run']);
@@ -49,7 +49,7 @@ const now=()=>new Date().toISOString();
 const fresh=()=>({version:1,current:null,ended:[]});
 
 // What the character list shows as `job` (the screen needs no other call).
-export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,...staleness(r)};
+export const summary=r=>r&&{id:r.id,kind:r.kind,stage:r.stage,from:r.from,to:r.to,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,...(r.input?.source?{source:r.input.source}:{}),...staleness(r)};
 // The request as GET /api/requests/current returns it.
 export const publicRequest=r=>r&&{id:r.id,characterId:r.characterId,kind:r.kind,from:r.from,to:r.to,stage:r.stage,steps:r.steps,index:r.index,line:r.line,progress:r.progress,error:r.error,input:r.input,createdAt:r.createdAt,updatedAt:r.updatedAt,...staleness(r),...(r.text?{text:r.text}:{})};
 
@@ -123,8 +123,9 @@ export class RequestStore{
     throw new StoreError('request_busy',say('busy',lang,other));
    }
    const reuse=validRequestId(id)&&c?.id!==id&&!this.state.ended.some(e=>e.id===id);
+   const given=kind.input(project,input||{});
    const t=now(),r={id:reuse?id:newRequestId(),characterId,kind:name,from:kind.from,to:kind.to,stage:preview?'preview':'copied',
-    steps:pick(kind.steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:kind.input(project,input||{}),lang,createdAt:t,updatedAt:t,seenAt:t};
+    steps:pick(kindFor(kind,given).steps,lang).slice(),index:-1,line:'',progress:0,error:null,input:given,lang,createdAt:t,updatedAt:t,seenAt:t};
    if(preview)return r;
    if(typeof text==='string'&&text.trim())r.text=text.slice(0,20000);
    if(c)this.state.ended=[{id:c.id,characterId:c.characterId,reason:c.stage==='failed'?'dismissed':'cancelled',at:t},...this.state.ended].slice(0,ENDED_KEEP);

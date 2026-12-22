@@ -250,8 +250,10 @@ Routes, under `/studio-api/v1/projects/<project>/avatars` (`<base>`). Errors are
 | GET `<base>/<id>/files/<path>` | — | a file the character lists (Range supported) |
 | GET `<base>/<id>/export.vrm`, `<base>/<id>/export.charakit` | — | downloads |
 | POST `<base>/<id>/remake` | `{from, copy}` | the character (201 for a copy) |
-| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?}` | the data of steps 1–4 |
+| GET, PATCH `<base>/<id>/early` | `{features?, marks?, proportion?, threeView?, meshSource?, turn?}`; `meshSource` is `tripo`, `agent` or `file` (step Ảnh only), `turn` (`head` or `body`) turns the user's own file a quarter | the data of steps 1–4 |
 | PUT `<base>/<id>/early/source` | PNG, JPEG or WebP bytes; `X-Filename` (URL-encoded) | the data of steps 1–4 |
+| PUT `<base>/<id>/early/model/<head or body>` | binary FBX bytes, up to 256 MB; `X-Filename` | the data of steps 1–4; `bad_model` or `rigged_model` when it cannot be used. Mesh source `file` only |
+| POST `<base>/<id>/early/model` | `{}` | on to Kiểm mesh with the two files; `not_ready` without both |
 | PUT `<base>/<id>/early/overlay/<key>` | PNG bytes (empty removes) | `{ok}` |
 | PATCH `<base>/<id>/info` | part of the VRM information | `{info}` |
 | PATCH `<base>/<id>/gaze` | `{scale}` (0.5–2.5) | `{gazeScale}` |
