@@ -232,9 +232,13 @@ try {
     strip: [...document.querySelectorAll('#studio [data-ui="avatar-steps"] [data-step]')].every((b) => b.disabled),
     rename: window.__studio.commands.list().find((c) => c.id === 'avatar.rename').enabled,
     tasks: window.__studio.tasks.list().map((t) => t.label),
+    kinds: window.__studio.tasks.list().map((t) => t.kind),
+    // U1.4: the request is a background task: Đo tất cả and Quét tất cả stay on.
+    jobs: window.__studio.commands.list().filter((c) => c.id === 'perf.measureAll' || c.id === 'motion.scanAll').map((c) => c.enabled),
   }))
   n = await notice()
   assert(s.locked && s.request.stage === 'lock' && lockUi.strip && !lockUi.rename && lockUi.tasks.includes('Agent: Vẽ 8 ảnh và 3 ảnh ba mặt') && n.state === 'working', 'begin does not lock: ' + JSON.stringify({ s: s.request, lockUi, n }))
+  assert.deepEqual([lockUi.kinds, lockUi.jobs], [['background'], [true, true]], 'the agent request locks the jobs: ' + JSON.stringify(lockUi))
   r = await agent('progress', parsed.url, parsed.requestId, '--step', '2/5', '--line', 'vẽ đầu')
   assert.equal(r.code, 0, 'progress: ' + r.err)
   await refresh()

@@ -1,0 +1,62 @@
+// U1.2 (docs/planning/studio-upgrade.md, D-X4 and Library L3 of docs/research/studio-features.md): a part of a panel
+// that comes in its own chunk, built the first time it shows. While the chunk loads the pane says "Đang mở …"; if it
+// does not load (or building it throws), the pane says "Không mở được …" with the reason and **Thử lại**, where it
+// used to stay empty for the rest of the session. Thử lại is a command (`cmd`), added the first time the part fails and
+// enabled only while it has failed. Hooks: `[data-lazy="loading|failed"]` in the pane (docs/development/studio-hooks.md).
+import { button } from "./button";
+import { commands } from "./commands";
+import { h } from "./dom";
+import { effect, signal, type Read } from "./store";
+
+export function lazyPart(o: {
+  /** Where the loading line and the failure show (the part itself may build there too). */
+  pane: HTMLElement;
+  /** Load the first time this is true. */
+  shown: Read<boolean>;
+  /** The part's name in the sentence: "Không mở được <what>." */
+  what: string;
+  /** The Thử lại command's id and group. */
+  cmd: string;
+  group: string;
+  /** Load the chunk and build the part. */
+  load(): Promise<unknown>;
+}) {
+  const state = signal<"idle" | "loading" | "ready" | "failed">("idle");
+  let line: HTMLElement | null = null;
+  const say = (el: HTMLElement | null) => {
+    line?.remove();
+    line = el;
+    if (el) o.pane.prepend(el);
+  };
+  function go() {
+    const now = state.peek();
+    if (now === "loading" || now === "ready") return;
+    state.set("loading");
+    say(h("p", { class: "st-lazy", role: "status", data: { lazy: "loading" } }, `Đang mở ${o.what}…`));
+    o.load().then(
+      () => {
+        say(null);
+        state.set("ready");
+        stop();
+      },
+      (e: unknown) => {
+        console.warn(`Không mở được ${o.what}`, e);
+        if (!commands.has(o.cmd))
+          commands.add({ id: o.cmd, title: `Mở lại ${o.what}`, group: o.group, enabled: () => state.peek() === "failed", why: () => "chỉ dùng khi mở hỏng", run: go });
+        say(
+          h(
+            "div",
+            { class: "st-loadfail", role: "alert", data: { lazy: "failed" } },
+            h("p", null, `Không mở được ${o.what}.`),
+            h("code", null, e instanceof Error ? e.message : String(e)),
+            button({ variant: "outline", size: "sm", cmd: o.cmd }, "Thử lại"),
+          ),
+        );
+        state.set("failed");
+      },
+    );
+  }
+  const stop = effect(() => {
+    if (o.shown() && state.peek() === "idle") go();
+  });
+}

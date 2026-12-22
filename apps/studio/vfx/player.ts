@@ -19,7 +19,9 @@ import { sample } from "./adapters/frame";
 import { labShell, type LabHost } from "./labhost";
 import { bind, commands } from "../ui/commands";
 import { h } from "../ui/dom";
-import { effect, type Read } from "../ui/store";
+import { button } from "../ui/button";
+import { effect, signal, text, type Read } from "../ui/store";
+import { lazyPart } from "../ui/lazy";
 import type { EffectCost } from "../perf";
 
 /** The slice of the timeline the player drives (apps/studio/timeline.ts). */
@@ -64,7 +66,7 @@ export interface VfxHost {
   /** Sample a room's frames in the Lab's cost meter (apps/studio/perf.ts watch); returns the undo. */
   watch(scene: T.Scene): () => void;
   compare(a: Frame, b: Frame): { mean: number; changed: number };
-  toast(text: string): void;
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
   // Studio v2 V4: the anchors of "Đặt vào cảnh" (apps/studio/vfx/place.ts) and the cost meter (apps/studio/perf.ts cost()).
   /** The fight's weapon point (first three numbers) and head. */
   tip?(): number[];
@@ -81,6 +83,8 @@ export interface VfxHost {
   setLayer?(id: string, on: boolean): void;
   /** Studio v3 W6: a room is about to open; the rooms belong to the Thư viện VFX, which shows their panel. */
   toRoom?(): void;
+  /** U1.7: the Kỹ năng VFX workspace is on screen. A "back to frame N" hold ends when it closes. */
+  shown?: Read<boolean>;
 }
 
 const SCRUB_NOTE: Record<Scrub, string> = {
@@ -142,11 +146,21 @@ export function studioVfx(host: VfxHost) {
     },
     true,
   );
-  // The game is held on a frame by "back to frame N" (live sources): only the player lets it go again.
-  let held = false;
+  // The game is held on a frame by "back to frame N" (live sources): only the player lets it go again. U1.7: the frame
+  // asked for (null while the game runs) and whether the fixed steps have reached it, as signals: the transport's chip
+  // "Đang giữ khung N · Tiếp" and vfx.resume follow them. The hold ends on Tiếp, on another source or clip, on another
+  // item (refresh) and when the Kỹ năng VFX workspace closes (host.shown).
+  const heldAt = signal<number | null>(null),
+    landed = signal(false);
+  // Each hold's ticket: a release while the steps still run bumps it, so that hold is let go once it lands.
+  let holds = 0;
+  // The replay's own promise of the hold the game adapter just asked for (gameSources' hold, below).
+  let asked: Promise<void> | null = null;
   const release = () => {
-    if (held) host.release();
-    held = false;
+    if (heldAt.peek() !== null) host.release();
+    heldAt.set(null);
+    landed.set(false);
+    holds++;
   };
 
   // ---- Drawer ------------------------------------------------------------------
@@ -157,9 +171,11 @@ export function studioVfx(host: VfxHost) {
     note = h("span", { class: "vx-scrubnote" }),
     live = h("div", { class: "vx-live" }),
     goto = h("input", { class: "vx-goto" }),
-    gotoB = h("button", null, "Về khung"),
-    resume = h("button", null, "▶ Tiếp"),
+    gotoB = button({ variant: "outline", size: "sm", cmd: "vfx.goto", attrs: { title: "Phát lại từ đầu rồi chạy đúng N bước cố định 1/60 giây, rồi giữ" } }, "Về khung"),
+    resume = button({ variant: "outline", size: "sm", cmd: "vfx.resume", attrs: { title: "Thôi giữ khung, chạy tiếp" } }, "▶ Tiếp"),
     progress = h("output", { class: "vx-progress" }),
+    // The countdown "12/30": one text node, written only when the count changes.
+    count = progress.appendChild(document.createTextNode("")),
     outcomes = h("div", { class: "chips vx-outcomes" }),
     layers = h("div", { class: "vx-layers" }),
     rooms = h("div", { class: "vx-rooms" }),
@@ -169,20 +185,47 @@ export function studioVfx(host: VfxHost) {
   goto.value = "30";
   goto.title = "Số khung (60 khung một giây)";
   goto.onkeydown = (e) => e.stopPropagation();
-  gotoB.title = "Phát lại từ đầu rồi chạy đúng N bước cố định 1/60 giây, rồi giữ";
-  bind(gotoB, "vfx.goto");
-  resume.title = "Thôi giữ khung, chạy tiếp";
-  bind(resume, "vfx.resume");
+  const say = (s: string) => {
+    if (count.data !== s) count.data = s;
+  };
   // Studio v2 L1: the player's controls are commands (apps/studio/ui/commands.ts).
   const group = "Nguồn hiệu ứng";
   commands.add(
     { id: "vfx.goto", title: "Về khung N (nguồn chạy thật)", group, enabled: () => active?.scrub === "live", run: (n) => seek(Number(n ?? goto.value) || 0) },
-    { id: "vfx.resume", title: "Thôi giữ khung, chạy tiếp", group, run: release },
+    { id: "vfx.resume", title: "Thôi giữ khung, chạy tiếp", group, enabled: () => heldAt() !== null, why: () => "không có khung nào đang giữ", run: release },
     { id: "vfx.outcome", title: "Kết cục: trúng, trượt, bị ngắt", group, enabled: () => !!active, run: (o) => active?.outcomes.includes(o as Outcome) && setOutcome(o as Outcome) },
     { id: "vfx.layer", title: "Bật hoặc tắt một lớp", group, enabled: () => !!active, run: (a) => setLayer((a as { id: string; on: boolean }).id, (a as { id: string; on: boolean }).on) },
     { id: "vfx.pick", title: "Chọn nguồn hiệu ứng", group, run: (id) => pick(String(id)) },
   );
   live.append(goto, gotoB, resume, progress);
+  // U1.7: while the game is held, the transport says so with its own Tiếp (studio.ts puts the chip in the row), so a
+  // hold is never out of sight of the scrub bar it stops.
+  const holdText = h("span", { class: "vx-hold-text" }),
+    holdChip = h(
+      "div",
+      { class: "vx-hold", role: "group", "aria-label": "Khung đang giữ", data: { ui: "hold" }, hidden: true },
+      holdText,
+      button({ variant: "outline", size: "sm", cmd: "vfx.resume", attrs: { title: "Thôi giữ khung, chạy tiếp" } }, "Tiếp"),
+    );
+  effect(() => {
+    const n = heldAt();
+    if (holdChip.hidden !== (n === null)) holdChip.hidden = n === null;
+    if (n === null) delete holdChip.dataset.hold;
+    else holdChip.dataset.hold = String(n);
+    resume.disabled = n === null;
+  });
+  text(holdText, () => {
+    const n = heldAt();
+    return n === null ? "" : landed() ? `Đang giữ khung ${n}` : `Đang về khung ${n}`;
+  });
+  // U1.7: leaving the Kỹ năng VFX workspace lets the game run again.
+  let inWs = false;
+  if (host.shown)
+    effect(() => {
+      const on = host.shown!();
+      if (inWs && !on) release();
+      inWs = on;
+    });
   head.append(name, origin, note, live, outcomes, layers);
   const swords = swordBrowser(host.showcase);
   // Studio v3 W6: the Kỹ năng VFX keeps the move's head and HIYUKI's takes; the open room's panel and the test sources
@@ -261,12 +304,15 @@ export function studioVfx(host: VfxHost) {
   function refresh(reloadClips = false) {
     const now = host.item();
     if (now === item && !reloadClips) return;
+    // U1.7: a hold belongs to the item it was asked on.
+    if (item && now !== item) release();
     item = now;
     // A source drawn on the stage belongs to the item it was opened on.
     if (active && active.stage === "scene" && own(active) && !extra.has(active)) leave();
     game = gameSources(item, host.fx(), {
       run: host.run,
-      hold: host.hold,
+      // The replay's promise is kept: seek() counts down until the hold has truly landed (not before the fight loads).
+      hold: (f, n) => (asked = host.hold(f, n)),
       layers: host.layers,
       setLayer: host.setLayer,
     });
@@ -348,23 +394,47 @@ export function studioVfx(host: VfxHost) {
   }
   /** Go to a frame: through the timeline for clips and own-clip sources, by a fixed-step replay for live ones. */
   async function seek(frame: number) {
+    refresh();
     if (!active) return;
     frame = Math.max(0, Math.min(active.frames - 1, frame));
     if (active.scrub === "live") {
       frame = Math.round(frame);
       release();
-      held = true;
+      asked = null;
+      if (frame > 0) heldAt.set(frame);
+      const ticket = holds;
       active.seek(frame, state0);
-      // Count the fixed steps down while the replay runs.
-      await new Promise<void>((done) => {
-        const look = () => {
-          const left = host.holding();
-          progress.textContent = left ? `${frame - left}/${frame}` : `${frame}/${frame}`;
-          if (left) requestAnimationFrame(look);
-          else done();
-        };
-        requestAnimationFrame(look);
-      });
+      // Frame 0 plays the move again from its start: nothing is held.
+      const run = asked ?? Promise.resolve();
+      let settled = false;
+      run.then(
+        () => void (settled = true),
+        () => void (settled = true),
+      );
+      // Count the fixed steps down while the replay runs. Before the fight has loaded, holding() is still null: the
+      // count stays at 0 and waits for the hold itself (it used to end at once and resolve before the hold began).
+      const look = () => {
+        if (ticket !== holds) return;
+        const left = host.holding();
+        say(`${left ? frame - left : settled ? frame : 0}/${frame}`);
+        if (!settled) requestAnimationFrame(look);
+      };
+      look();
+      try {
+        await run;
+      } catch (e) {
+        if (ticket === holds) release();
+        say("");
+        throw e;
+      }
+      if (ticket !== holds) {
+        // Let go while the steps still ran (Tiếp, another workspace or item): the replay ignores a release until the
+        // hold has landed, so it is let go now, unless a newer hold has taken over.
+        if (heldAt.peek() === null) host.release();
+        return;
+      }
+      if (frame > 0) landed.set(true);
+      say(`${frame}/${frame}`);
       return;
     }
     host.timeline()?.seek(frame / active.fps);
@@ -485,6 +555,8 @@ export function studioVfx(host: VfxHost) {
     root,
     /** Studio v3 W6: the open room's panel and the test sources, for the Thư viện VFX's browser. */
     libraryPart,
+    /** U1.7: the transport's chip "Đang giữ khung N · Tiếp" ([data-ui="hold"]), shown while a hold lasts. */
+    holdChip,
     clipsReady: () => refresh(true),
     /** Each frame, after replay.step(): move an own-clip source by the frame's time. */
     tick(raw: number, fixed = false) {
@@ -588,13 +660,16 @@ export function studioVfx(host: VfxHost) {
       return active;
     },
     /** Studio v2 V4: the card grid in `dock` and the picked card in `inspector`, built (with its chunk loaded) the first
-     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. */
+     *  time `shown` is true, so a Studio that never opens the "Thư viện VFX" workspace asks for none of it. U1.2: a chunk
+     *  that does not load says so in the dock, with Thử lại (command lib.load, apps/studio/ui/lazy.ts). */
     library(dock: HTMLElement, inspector: HTMLElement, shown: Read<boolean>) {
-      let asked = false;
-      const stop = effect(() => {
-        if (!shown() || asked) return;
-        asked = true;
-        void import("./library").then((m) => {
+      lazyPart({
+        pane: dock,
+        shown,
+        what: "lưới hiệu ứng tham khảo",
+        cmd: "lib.load",
+        group: "Thư viện VFX",
+        load: () => import("./library").then((m) => {
           library = m.libraryPanel({
             dock,
             inspector,
@@ -609,8 +684,7 @@ export function studioVfx(host: VfxHost) {
             },
             toast: host.toast,
           }).api;
-          queueMicrotask(stop);
-        });
+        }),
       });
     },
     api: {
@@ -624,6 +698,8 @@ export function studioVfx(host: VfxHost) {
       active: () => (active ? { ...describe(active), frame: shown, state: { ...state0 } } : null),
       pick,
       seek,
+      /** U1.7: the frame "back to frame N" holds (or is counting to), null while the game runs. */
+      held: () => heldAt.peek(),
       layers: () => active?.layers() ?? [],
       setLayer,
       outcome: setOutcome,

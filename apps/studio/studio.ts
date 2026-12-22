@@ -26,7 +26,7 @@ import { lodPanel, materialPanel } from "./characters/materials";
 import { PROJECT_ITEM, projectCharacters } from "./characters/project";
 import { vrmStand } from "./vrm-stand";
 import { studioGuide } from "./guide";
-import { toast } from "./toast";
+import { showFaults, toast } from "./toast";
 import { itemTree } from "./tree";
 import { itemPicker } from "./picker";
 import { langOf, vietnamese } from "./words";
@@ -52,6 +52,7 @@ import type { PracticeCtx } from "./arenas/practice";
 import { isOpponent, practicePanel, type Opponent } from "./arenas/practice-panel";
 import { byId } from "../../packages/core/dom";
 import { bind, commands, type Command } from "./ui/commands";
+import { report } from "./ui/errors";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
@@ -64,8 +65,9 @@ import { studioShell, type PanelId } from "./ui/shell";
 import { WORKSPACES, kindOf, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { button } from "./ui/button";
 import { computed, effect, signal } from "./ui/store";
+import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo, type Task } from "./ui/tasks";
-import { lockWhileBusy, taskPanel } from "./ui/progress";
+import { lockWhileBusy, taskBadge, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
 import { pressed } from "./ui/field";
 import { studioState, type StudioState } from "./state";
@@ -103,6 +105,8 @@ export function mount(session: ProjectSession) {
   const hudOnPage = (on: boolean) => practice?.hud?.(on);
   const root = document.documentElement;
   root.classList.add("studio-shell");
+  // U1.1: errors after start-up show as messages (apps/studio/toast.ts, apps/studio/ui/errors.ts).
+  const faults = showFaults();
   // The tree's rows: the project's, or one row for its stage when it lists none.
   const ITEMS: Item[] = [...(characters?.items ?? [])];
   if (!ITEMS.length) ITEMS.push({ id: "stage", group: "Sân", name: session.project.name, sub: "Sân trống", box: [0, 1.7, 2.4] });
@@ -257,7 +261,7 @@ export function mount(session: ProjectSession) {
       drawFx();
     }
     // Timeline ticks follow the clip and the notes.
-    const key = (tl?.clip ?? "") + "|" + (notes?.notes ?? []).map((n) => n.id + n.status).join();
+    const key = (tl?.clip ?? "") + "|" + (notes?.rev ?? 0);
     if (key !== markKey) {
       markKey = key;
       marks();
@@ -434,16 +438,20 @@ export function mount(session: ProjectSession) {
   sh.section(roomBrowser(libSlot, ROOMS, casts), "rooms");
   // Xưởng nhân vật (round A3): the project's characters.
   sh.section(avatarSection, "charakuru");
-  // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens.
-  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }, h("p", null, "Đang mở thư viện âm…")), "sfx");
-  let sfxLoad: Promise<void> | undefined;
-  effect(() => {
-    if (sh.ws() !== "sfx" || sfxLoad) return;
+  // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
+  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
+  lazyPart({
+    pane: sfxPane,
+    shown: computed(() => sh.ws() === "sfx"),
+    what: "thư viện âm",
+    cmd: "sfx.load",
+    group: "Thư viện SFX",
     // The project's library (its audio capability) comes with the panel's chunk.
-    sfxLoad = (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(
-      ([m, library]) => m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm"), library }),
-      (e) => void sfxPane.replaceChildren(h("p", null, "Không mở được thư viện âm: " + (e as Error).message)),
-    );
+    load: () =>
+      (sounds ? Promise.all([import("./sfx/panel"), sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), dock: sh.tabs.dock.pane("Đo âm"), library }),
+      ),
   });
   const fxHead = h("div", { class: "chips st-fxhead" }),
     fxList = h("div", { class: "st-fxlist" }),
@@ -611,7 +619,8 @@ export function mount(session: ProjectSession) {
   };
   history.watch(historyButtons);
   historyButtons();
-  sh.tools.append(undoButton, redoButton, noteButton);
+  // U1.4: a running task shows in the top bar while the bottom panel (its bar and Dừng) is closed.
+  sh.tools.append(taskBadge(sh.seen("dock")), undoButton, redoButton, noteButton);
   const tbar = h("div", { class: "st-timeline" });
   // One row: the camera's shots, then the clip's timeline; "Cảnh" hangs from its end.
   tbar.append(bar);
@@ -712,7 +721,7 @@ export function mount(session: ProjectSession) {
   sh.layout();
   // Studio v2 L1: the one key table (apps/studio/ui/keymap.ts). M presses the speaker button, as src/main.ts did.
   // Outside the Phòng tập the fight's keys (E Q F R Shift, WASD, T I X B 4 V Tab, 1 2) reach src/main.ts, which drops them (G5).
-  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
+  keymap({ lists: ".st-tree, .st-clips, .st-fxlist, .sfx-list, .av-list, .st-notes", dialog: () => guide.shown || notes.writing, modal: () => !!skills?.open, shell });
   const press = (id: string) => document.getElementById(id)?.click();
   session.own(commands.add(
     { id: "audio.mute", title: "Tắt hoặc bật tiếng", group: "Âm thanh", keys: ["M"], scope: ["global", "captured"], dialog: true, run: () => press("mute") },
@@ -880,7 +889,7 @@ export function mount(session: ProjectSession) {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
-  });
+  }, true);
   measureButton.prepend(icon("play"));
   lockWhileBusy(measureButton);
   /** A run for the replay check and the baselines: the camera cuts to its framing, so no run inherits the last one's. */
@@ -989,8 +998,10 @@ export function mount(session: ProjectSession) {
     layers: moveLayers.layers,
     setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
     toRoom: () => sh.ws.peek() !== "library" && setWorkspace("library"),
+    shown: computed(() => sh.ws() === "vfx"),
   });
   fx.prepend(vfx.root);
+  sh.transport.insertBefore(vfx.holdChip, sceneButton);
   libSlot.append(vfx.libraryPart);
   {
     // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
@@ -1011,17 +1022,23 @@ export function mount(session: ProjectSession) {
     effect(() => void (ks() && skill?.sync()));
   }
   vfx.library(sh.tabs.dock.pane("Thư viện"), sh.tabs.inspector.pane("Hiệu ứng"), shownSection("Thư viện"));
-  // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows.
+  // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
+  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
   const dossierShown = shownSection("Hồ sơ");
-  const stopDossier = effect(() => {
-    if (!dossierShown() || !vfx) return;
-    queueMicrotask(() => stopDossier());
+  {
     const v = vfx;
-    void import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
-      shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
-      canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
-    }));
-  });
+    lazyPart({
+      pane: sh.tabs.dock.pane("Hồ sơ"),
+      shown: dossierShown,
+      what: "Hồ sơ",
+      cmd: "dossier.load",
+      group: "Hồ sơ VFX",
+      load: () => import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+        shown: dossierShown, item: () => item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
+        canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
+      })),
+    });
+  }
 
   // ---- State ----------------------------------------------------------------
   function sync() {
@@ -1390,6 +1407,8 @@ export function mount(session: ProjectSession) {
     notePane,
     // The count of open notes shows on the top bar's button.
     () => noteButton,
+    // U1.5: the list is read again only while its tab shows.
+    shownSection("Ghi chú"),
   );
   frozenAt = 0;
 
@@ -1806,9 +1825,22 @@ export function mount(session: ProjectSession) {
     showTarget({ kind: "tab", panel: where, id });
     return true;
   };
+  /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
+  const PART_NAMES: Record<string, string> = {
+    ws: "workspace", item: "mục", arena: "sân", pal: "bảng màu", bloom: "Bloom", q: "Độ nét", dummy: "Hình nộm",
+    src: "nguồn hiệu ứng", clip: "clip", speed: "tốc độ", loop: "Lặp", still: "Tại chỗ", fx: "chiêu", shot: "góc máy",
+    cam: "máy quay", tab: "tab Thuộc tính", dock: "tab bảng dưới", held: "giá trị shader đang giữ", seed: "seed",
+  };
   const stateApi = studioState({
     read,
     follow: () => !control.captured,
+    // U1.1: a link, a note or __studio.restore() that could not be applied whole says which parts it left out; a part
+    // that threw makes it an error message with "Chép chi tiết".
+    skipped(parts, errors) {
+      const text = "Không khôi phục được " + parts.map((p) => PART_NAMES[p] ?? p).join(", ");
+      if (errors.length) report(text, errors[0]);
+      else toast(text + ".");
+    },
     apply: {
       ws(s) {
         const w = workspaceOf(s.ws);
@@ -1936,7 +1968,7 @@ export function mount(session: ProjectSession) {
     return steps.sort((a, b) => a - b).slice(0, 14);
   }
   // Ctrl+K (apps/studio/ui/palette.ts): every command; those that take an argument list their choices here.
-  const commandPalette = palette({ toast });
+  const commandPalette = palette();
   const choicesOf = (list: readonly (readonly [unknown, string])[]) => () => list.map(([args, label]) => ({ args, label }));
   offer("camera.shot", choicesOf(SHOTS.map((s) => [s.id, s.label] as const)));
   offer("ws.show", choicesOf(WORKSPACES.map((w) => [w.id, w.label] as const)));
@@ -2166,6 +2198,32 @@ export function mount(session: ProjectSession) {
   });
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
+  // ---- U1.1 and U1.3: the error channel's and the messages' test handles (docs/development/studio-hooks.md) -----------
+  Object.assign((window as unknown as { __studio: object }).__studio, {
+    /** Show a message as the Studio does (apps/studio/toast.ts); `action` is the label of a button that only closes it. */
+    toast: (text: string, o: { error?: boolean; action?: string; ms?: number } = {}) =>
+      void toast(text, { error: o.error, ms: o.ms, action: o.action ? { label: o.action, run: () => {} } : undefined }),
+    errors: {
+      /** What the channel showed as messages (the last 20): where, the message, when. */
+      list: () => faults.map((f) => ({ ...f })),
+      /** The next run of command `id` throws before it starts: press its button (or key) to see the message. */
+      failCommand: (id: string) => commands.fault(id),
+      /** Two effects that run in the same frame, the first of which throws: resolves with whether the second ran. */
+      failEffect: () =>
+        new Promise<{ beside: boolean }>((done) => {
+          const go = signal(false);
+          let beside = false;
+          const stops = [
+            effect(() => {
+              if (go()) throw new Error("Lỗi thử trong một effect");
+            }),
+            effect(() => void (go() && (beside = true))),
+          ];
+          go.set(true);
+          requestAnimationFrame(() => requestAnimationFrame(() => (stops.forEach((s) => s()), done({ beside }))));
+        }),
+    },
+  });
 
 
   // ---- Studio v2 A4: the Kỹ năng tab's test handle (apps/studio/vfx/skill.ts) ----------------------------------------

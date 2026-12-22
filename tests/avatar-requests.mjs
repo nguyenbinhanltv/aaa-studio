@@ -17,6 +17,7 @@
 //     API's own {code} refusal as the agent prints it
 // Node only: no browser, no paid service, nothing outside the temp folder.
 //   node tests/avatar-requests.mjs
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'

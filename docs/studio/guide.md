@@ -37,6 +37,8 @@ The Studio is a grid of fixed regions: no region covers another, and the page do
 - Windows narrower than 1280 px: Danh mục becomes a 240 px floating layer, closed by default; the button in the top bar opens it, **Esc** closes it.
 - When the viewport is about to get smaller than 560 x 360, panels give way in this order: the bottom panel, Danh mục, Thuộc tính, then the rail labels. When a panel has no room to open, the Studio says so.
 - **Cảnh** and **Bảng âm lượng** are floating layers: they sit over the viewport, push nothing, and close when you click the button again or press **Esc**.
+- **Messages** (`apps/studio/toast.ts`) appear at the top of the viewport, at most three, also over an open card or the command palette. A message stays 4 to 12 seconds depending on its length (at least 8 seconds for an error or a message with a button), and waits while the mouse is over it or the focus is in it. A message with a button (**Hoàn tác**) is never pushed out by a plain one. Screen readers hear each message as it comes; an error is read at once.
+- **Errors after start-up** show as an error message saying where and why: a button, key or palette command that fails, a part of a panel that fails to update ("Giao diện: …"), or any other error ("Có lỗi: …"). **Chép chi tiết** (Copy details) copies where, the message, the address, the time, the browser and the stack, for a note or an agent. The same message shows at most once in 10 seconds; the error still goes to the browser console.
 
 ## The seven workspaces
 
@@ -168,11 +170,13 @@ Example: `?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30` opens Tacet C
 
 Parameters equal to the default (**Hoạt ảnh**, shared stage **Sáng**, speed 1, **Lặp** on…) are dropped to keep the link short; unknown parameters (`?teamQA`, `?rate`) are kept. HIYUKI and Tạ Hồi Yến load their files the first time they are selected: the address waits for the file before going to the clip and time.
 
+A link, a note or `__studio.restore()` that cannot be applied whole says which parts it left out, for example "Không khôi phục được clip, máy quay." (Could not restore: clip, camera). A part that failed with an error makes it an error message with **Chép chi tiết**. An item this page cannot load is not listed: its own message offers the page that has it.
+
 ## Undo and redo
 
 **Ctrl+Z**, **Ctrl+Shift+Z** (or **Ctrl+Y**) and the two buttons in the top bar walk a history 100 steps deep (`apps/studio/ui/history.ts`). What goes into history: holding a uniform or blendshape, **Trả hết** (Release all), applying and deleting presets, changing the backdrop and **Sáng**/**Tối**, Bloom, **Độ nét** (Sharpness), speed, **Lặp**, **Tại chỗ**, the dummy, layers and parameters of the Kỹ năng tab, Soi clip's traces and clip attachment, hit-stop and shake, **Xóa** in the Chuyển động table. One slider drag is one step; typing a number and pressing **Enter** is also one step. For the Cảnh buttons, undo is the opposite command (clicking Bloom again), not the internal state.
 
-Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for 8 seconds (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
+Deletions that can be undone run at once and show a notice with a **Hoàn tác** button for at least 8 seconds (longer while the mouse is over it or it has the focus) (**Trả hết**, deleting a preset, **Xóa** in the Chuyển động table). Overwriting a So sánh baseline asks first. **Xóa** in the Hiệu năng table cannot be undone.
 
 ## Selecting an item
 
@@ -212,9 +216,11 @@ The transport row under the viewport.
 1. Click **Ghi chú** (the pen icon in the top bar) or press **N**. The still image and the viewport box are captured.
 2. Circle the spot to fix with the mouse, type the text, and press **Ctrl+Enter** to save.
 3. Notes are saved to the selected project’s annotations folder in AAA_HOME: image, item, clip, frame, the clip's frame rate, camera angle and Studio state (like `__studio.snapshot()`). The timeline has a red mark at frames that have notes.
-4. The **Ghi chú** tab in Thuộc tính (every workspace) lists the notes, opening on the **Chưa xong** (Unfinished) filter; use **Tất cả** (All) or a status (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong: new, in progress, waiting for you, reopened, done) to filter. Click a note to return to the exact item, clip, frame, stage, camera and tab it was written at. **Sao chép liên kết** copies the address of that exact place; **Xuất ghi chú thành JSON** (Export notes as JSON) is in the command palette.
-5. When an agent has finished a fix, the note moves to "Đã sửa" (Fixed): click **OK** to close it or **Chưa được** (Not yet) to reopen it.
+4. The **Ghi chú** tab in Thuộc tính (every workspace) lists the notes, opening on the **Chưa xong** (Unfinished) filter; use **Tất cả** (All), **Mục đang xem** (the item on view) or a status (Mới, Đang sửa, Chờ bạn xem, Mở lại, Xong: new, in progress, waiting for you, reopened, done) to filter. Click a note, or press **Enter** on it, to return to the exact item, clip, frame, stage, camera and tab it was written at (**Về chỗ ghi chú**). Each note is a row: **Tab** reaches the list, **↑** and **↓** go from note to note, **Tab** again reaches the note's own buttons. **Sao chép liên kết** copies the address of that exact place. In the command palette (Ctrl+K): **Về chỗ ghi chú** for each open note, each filter, and **Xuất ghi chú thành JSON** (Export notes as JSON).
+5. When an agent has finished a fix, the note moves to "Đã sửa, chờ bạn xem" (Fixed, waiting for you; the filter says **Chờ bạn xem**): click **OK** to close it or **Chưa được** (Not yet) to reopen it. While the Ghi chú tab is open the list is read again every 4 seconds (and at once when the tab comes into view), so a change an agent writes on disk shows within 5 seconds, with a message such as "Đã sửa, chờ bạn xem: …" and its **Xem** button (back to the note). Nothing is read while the tab is hidden.
 6. Notes for items removed from the Studio are under **Mục đã bỏ khỏi Studio** (Items removed from the Studio); click **Đóng ghi chú** (Close note) to close them.
+7. Closing a note you are writing (Esc, **Hủy**, the X) with text typed or a ring drawn asks first: **Viết tiếp** (keep writing) or **Bỏ ghi chú** (discard it).
+8. Without the project's server the notes stay in this browser: the text in localStorage, the pictures in an IndexedDB of the project (`<project>:vesper_studio_notes_v1:pictures`); pictures an older Studio kept in localStorage move there the first time. **Xuất ghi chú** writes both into one JSON file.
 
 ## Workspace Nhân vật
 
@@ -253,6 +259,7 @@ The transport row under the viewport.
 ## Workspace Kỹ năng VFX
 
 - The **move list** is under the item tree. Click a row to play exactly that move through the game's input, with cooldowns and energy preloaded; each time it is the first move of a new fight. **½ ¼** plays slowly (click again to return to 1x); the loop button loops the move. At the top of the list: **Phát lại** (Replay), **Hình nộm** (Dummy; Tacet Construct stands in front, does not hit back and does not fall; rows that need a target place the dummy themselves), **Hit-stop**, **Rung** (Shake).
+- **Về khung** (Back to frame) for a move the fight plays (it cannot be scrubbed): type N under the source name in Danh mục and click **Về khung**; the move plays again in fixed 1/60 s steps, counts "n/N" and holds at step N (it waits for the fight to load first). While it holds, the transport shows **Đang giữ khung N** with **Tiếp** (Resume), the same as **▶ Tiếp** in Danh mục (U1.7). The hold also ends when you play another move or clip, choose another item or leave **Kỹ năng VFX**, so the game never stays frozen in another workspace.
 - Bosses have their real strikes with their VFX: Tacet Construct's two. The stand-in fighter has no moves, so no fighter rows show (Qingxiao's went with her on 2026-12-21).
 - **HIYUKI:** the **Chiêu hoàn chỉnh** (Complete moves) group has 13 versions (Iai, the R1 sword moves, Lôi Trảm, Thủy Trảm and their variants); the remaining Tuyết Mai groups hold motions and sub-sections. For example `?ws=vfx&item=hiyuki&clip=Hiyuki_Water&t=11` (Thủy Trảm), `clip=Hiyuki_Lightning&t=2.65` (Lôi Trảm). These moves are showcase versions, with no damage or keys in **Phòng tập** yet. Repack them with `node projects/studio-demo/pipelines/hiyuki-twin/elements-pack.mjs`; check with `node tests/hiyuki-twin.mjs`, `node tests/studio-vfx-catalog.mjs`. See the [HIYUKI profile](../production/character/hiyuki.md).
 - **Kỹ năng** (Thuộc tính; `apps/studio/vfx/layers.ts`, `skill.ts`, `preset.ts`): each move is an effect source with layers.
@@ -291,6 +298,7 @@ Danh mục lists the test rooms (Huyết Hoa, Nhật thực, Lục thức, Nét 
 - Selecting a card loads exactly its file and shows it in the room view (no tone mapping, no bloom). The **Hiệu ứng** tab shows the license, original page, sha256, three version and its own cost (draw calls, triangles, programs).
 - **Đặt vào cảnh** (Place in scene) exists only for effects in `tools/studio/vfx-scene-ok.json`: it creates an instance of the effect in the Studio scene, hides its lights, anchors it at **Vị trí nhân vật** (Character position), **Mũi kiếm** (Sword tip), **Chuôi** (Hilt) or **Điểm gắn**, plus an offset and scale; it plays on the time of the selected clip. This is reference material: it is not attached to the moveset.
 - The 00GameDevs files are served through the dev or preview server.
+- **When something does not load:** the card grid, **Hồ sơ** and **Thư viện SFX** each come in their own file; one that does not load shows "Không mở được …" with the reason and **Thử lại** (Retry; commands `lib.load`, `dossier.load`, `sfx.load`, which exist once that part has failed). A room that does not open says why, with **Thử lại**, and leaves the stage as it was. A card whose file does not load says so in **Hiệu ứng**, with **Thử lại**. Picking cards quickly always ends on the last card picked.
 
 ## Phòng tập
 
@@ -349,7 +357,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 ## Long tasks and jobs
 
-- **Long tasks** in the page (**Đo tất cả**, **Quét tất cả**, **Lấy mọi frame**, the So sánh buttons, **Chuỗi frame**): a progress bar n / N and a **Dừng** button at the top of the bottom panel. One task at a time; meanwhile the other long-task buttons are locked and say why. The command palette has **Dừng việc đang chạy**; from the console, `__studio.tasks.list()`, `__studio.tasks.cancel(id)`.
+- **Long tasks** in the page (**Đo tất cả**, **Quét tất cả**, **Lấy mọi frame**, the So sánh buttons, **Chuỗi frame**): a progress bar n / N and a **Dừng** button at the top of the bottom panel. These jobs drive the stage or the timeline, so one runs at a time (U1.4): while one runs, the others (and **Đo clip này**) are locked wherever they are started from, a button, a key or Ctrl+K, and say which job they wait for ("Đang chạy Đo tất cả: chờ xong hoặc bấm Dừng."). The agent's request in Xưởng nhân vật is a background task: it has its bar and **Dừng** but locks none of them. While the bottom panel is closed (the default under 1000 px high), the top bar shows the running task, its name and n / N (click to open the bottom panel) with its own **Dừng**. The command palette has **Dừng việc đang chạy**; from the console, `__studio.tasks.list()` (each task with its `kind`, `exclusive` or `background`), `__studio.tasks.cancel(id)`.
 - **VFX skill jobs** (dev and preview only, `tools/vite-studio-vfx.ts`): the Hồ sơ tab buttons run four scripts from `.agents/skills/aaa-combat-vfx/scripts/` (`capture`, `measure`, `compare`, `audit`) on this machine's Vite server. One job at a time; a second job gets 409.
   - `POST /__studio/vfx/job` with `{"tool": "audit", "args": [...]}`; the arguments are checked first (only flags in the script's Usage section, characters and moves must be in `capture.json`, write paths must be under `work/vfx-ref/`, read paths must be real files); otherwise 400.
   - `capture` and `measure` hold `work/.perf-lock` like `tools/test/locked.sh` but do not wait: if the lock is taken, 409 right away.
@@ -360,7 +368,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 ## Where data is saved
 
 - **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the selected project’s annotations folder. See [data.md](../operations/data.md).
-- **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
+- **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`, the fallback notes' pictures in `studio-demo:vesper_studio_notes_v1:pictures`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
 - **Browser, shared**: layout, single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
 
 ## Console commands

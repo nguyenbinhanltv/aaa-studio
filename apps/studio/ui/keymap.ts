@@ -14,7 +14,7 @@
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
-import { commands, type Scope } from "./commands";
+import { commands, fire, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
@@ -124,7 +124,7 @@ export function keymap(opts: {
           if (c.enabled && !c.enabled()) continue;
           e.preventDefault();
           e.stopImmediatePropagation();
-          if (!e.repeat || c.repeat) void commands.run(c.id);
+          if (!e.repeat || c.repeat) void fire(c.id);
           return;
         }
         return;
@@ -134,7 +134,7 @@ export function keymap(opts: {
         if (c.enabled && !c.enabled()) continue;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!e.repeat || c.repeat) void commands.run(c.id);
+        if (!e.repeat || c.repeat) void fire(c.id);
         return;
       }
       // Nothing reaches the stage from behind a card (typing in it still works: no preventDefault).
@@ -143,13 +143,15 @@ export function keymap(opts: {
     true,
   );
 
-  // Arrows in a list: the next or previous row that shows.
+  // Arrows in a list: the next or previous row that shows. A list whose rows hold more than one button names its rows
+  // in data-rows (the notes' cards, U1.5): the arrows go from row to row, and from a row's other button to the next row.
   const move = (by: number) => {
     const a = document.activeElement as HTMLElement | null,
-      list = a?.closest(opts.lists);
+      list = a?.closest<HTMLElement>(opts.lists);
     if (!a || !list) return;
-    const rows = [...list.querySelectorAll<HTMLElement>("button")].filter((n) => !n.hidden && n.offsetParent !== null && !(n as HTMLButtonElement).disabled);
-    const at = rows.indexOf(a);
+    const rows = [...list.querySelectorAll<HTMLElement>(list.dataset.rows || "button")].filter((n) => !n.hidden && n.offsetParent !== null && !(n as HTMLButtonElement).disabled);
+    let at = rows.indexOf(a);
+    if (at < 0) at = rows.findIndex((r) => r.parentElement?.contains(a));
     rows[(at + by + rows.length) % rows.length]?.focus();
   };
   commands.add(

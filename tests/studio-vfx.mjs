@@ -158,6 +158,8 @@ try {
     await frames(page, 4)
     assert.equal(await v(() => window.__studio.replay.fixed()), true, 'not held after "back to frame"')
     assert.equal(await page.textContent('#studio .vx-progress'), '30/30')
+    // U1.7: the transport says so, with its own Tiếp.
+    assert.equal(await page.textContent('#studio [data-ui="transport"] [data-ui="hold"]:not([hidden]) .vx-hold-text'), 'Đang giữ khung 30')
     // Held, the bar stands still: dragging it does not move it (a playing strike moves it on its own).
     const box = await bar.boundingBox()
     const before = await bar.evaluate((n) => n.value)
@@ -169,6 +171,7 @@ try {
     await page.click('#studio [data-cmd="vfx.resume"]')
     await frames(page, 2)
     assert.equal(await v(() => window.__studio.replay.fixed()), false, 'still held after "▶ Tiếp"')
+    assert.equal(await page.isVisible('#studio [data-ui="hold"]'), false, 'the hold chip stays after "▶ Tiếp"')
     // A clip with effects is pure: the bar scrubs. Back to HIYUKI, where the other parts run.
     await v(() => window.__studio.choose('hiyuki'))
     await page.waitForTimeout(800)
@@ -359,7 +362,7 @@ try {
     assert.equal(await v(() => window.__studio.vfx.room()), null)
     // Back to the note: the room opens again on the same picture.
     await show(page, 'Ghi chú')
-    await page.click(`[data-note="${note.id}"]`)
+    await page.click(`[data-note="${note.id}"] [data-cmd="notes.go"]`)
     await page.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse', null, { timeout: 15000 })
     await page.waitForTimeout(600)
     const again = await v((u) => window.__studio.vfx.against(u), shotUrl)
@@ -1215,9 +1218,11 @@ try {
     assert.equal((await ask('/__studio/vfx/file?path=sample/impact/log.md', { method: 'POST', headers: { 'X-Studio': '1' }, body: 'approved' })).status, 403, 'POST log.md')
     assert.equal((await ask('/__studio/vfx/file?path=sample/impact/LOG.md', { method: 'PUT', body: 'approved' })).status, 403, 'PUT LOG.md')
     assert.equal(fs.readFileSync(path.join(dir, 'log.md'), 'utf8'), logBefore, 'log.md changed')
+    // Another address: 127.0.0.2, or on macOS, which has no second loopback address, the machine's own on its network.
+    const other = process.platform === 'darwin' ? Object.values(os.networkInterfaces()).flat().find((x) => x.family === 'IPv4' && !x.internal)?.address : '127.0.0.2'
+    if (!other) console.log('no network address: the refusals of another address are not checked')
     for (const [what, opts] of [
-      ['GET from 127.0.0.2', { from: '127.0.0.2' }],
-      ['PUT from 127.0.0.2', { from: '127.0.0.2', method: 'PUT', body: 'x' }],
+      ...(other ? [['GET from another address', { from: other }], ['PUT from another address', { from: other, method: 'PUT', body: 'x' }]] : []),
       ['GET, foreign Origin', { headers: { Origin: 'http://evil.example' } }],
       ['PUT, foreign Host', { method: 'PUT', body: 'x', headers: { Host: 'evil.example:14241' } }],
     ]) {

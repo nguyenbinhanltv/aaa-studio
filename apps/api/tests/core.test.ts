@@ -1,3 +1,4 @@
+import '../../../tests/lib/tmp.mjs'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'

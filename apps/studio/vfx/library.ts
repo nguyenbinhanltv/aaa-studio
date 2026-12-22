@@ -101,11 +101,30 @@ export function vendorRoom(): VendorRoom {
       };
       ctx.command("room.prev", "◀", () => step(-1), "Hiệu ứng trước");
       ctx.command("room.next", "▶", () => step(1), "Hiệu ứng sau");
+      // U1.2 (Library L1-L2): each pick carries a sequence number. Files load side by side; a pick that a newer one has
+      // overtaken stops when its file comes, before it shows anything, and the swaps run one at a time, so the last card
+      // picked is always the one shown. A file that does not load clears "Đang tải" and rejects.
+      let seq = 0,
+        swaps: Promise<void> = Promise.resolve();
       select = async (id) => {
+        const mine = ++seq;
         const entry = entries.find((e) => e.id === id);
         if (!entry) throw Error("Không có hiệu ứng tham khảo " + id);
         ctx.progress("Đang tải " + entry.name + "…");
-        const mod = (await import(/* @vite-ignore */ base + id + ".js")) as { default: (o: object) => unknown };
+        let mod: { default: (o: object) => unknown };
+        try {
+          mod = (await import(/* @vite-ignore */ base + id + ".js")) as typeof mod;
+        } catch (e) {
+          if (mine !== seq) return;
+          ctx.progress(null);
+          throw e;
+        }
+        const run = swaps.then(() => (mine === seq ? show(entry, mod.default) : undefined));
+        swaps = run.catch(() => {});
+        return run;
+      };
+      const show = async (entry: VendorEntry, make: (o: object) => unknown) => {
+        const id = entry.id;
         const old = source;
         old?.dispose();
         // Drawn in dark ink for paper (the gallery gave it a cream page): Sáng, whatever the room's Sân says, and no
@@ -113,7 +132,7 @@ export function vendorRoom(): VendorRoom {
         const ink = id === "comic-ink-arcs";
         stage.hold?.(ink ? "light" : null);
         stage.floor(!ink);
-        source = vendorSource(entry, mod.default, scene, gl, camera, () => ctx.view.draw());
+        source = vendorSource(entry, make, scene, gl, camera, () => ctx.view.draw());
         home();
         name.textContent = `${shotOf(entry)[0]} · ${entry.name}`;
         page.href = entry.page;
@@ -187,6 +206,8 @@ export function libraryPanel(ctx: LibraryCtx) {
   let query = "",
     group = "",
     picked: Card | null = null,
+    /** U1.2: the card whose file did not load, and why. */
+    failed: { id: string; reason: string } | null = null,
     placed: (Placed & { stop(): void; cost: EffectCost | null }) | null = null;
   const anchor: Anchor = { kind: "tip", offset: [0, 0, 0], scale: 1 };
 
@@ -290,9 +311,17 @@ export function libraryPanel(ctx: LibraryCtx) {
     row("Thời lượng", `${c.seconds} s · ${c.group}`);
     row("Chi phí riêng", cost ? costLine(cost) : "đang đo trong khung phòng…", "cost");
     if (placed?.entry.id === c.id) row("Trong cảnh", placed.cost ? costLine(placed.cost) : "đang đo…", "scene-cost");
-    const kids: Node[] = [
+    const kids: (Node | false)[] = [
       h("h3", { class: "vx-cardtitle" }, `${c.label} · ${c.name}`),
       badge(REFERENCE, "secondary"),
+      failed?.id === c.id &&
+        h(
+          "div",
+          { class: "st-loadfail", role: "alert", data: { fail: c.id } },
+          h("p", null, `Không mở được ${c.label}.`),
+          h("code", null, failed.reason),
+          button({ variant: "outline", size: "sm", cmd: "lib.pick", args: c.id }, "Thử lại"),
+        ),
       dl,
       h("p", { class: "vx-note" }, "Hiệu ứng viết cho cảnh không tone mapping. Trong cảnh Studio nó đi qua ACES và bloom nên màu khác; bản trung thực là khung phòng."),
       button({ variant: "outline", size: "sm", cmd: "lib.room", args: c.id }, "Xem trong khung phòng"),
@@ -316,7 +345,7 @@ export function libraryPanel(ctx: LibraryCtx) {
         ),
       );
     } else kids.push(h("p", { class: "vx-note" }, "Chỉ xem trong khung phòng: hiệu ứng này chưa qua phép thử trong cảnh Studio (tools/studio/vfx-scene-ok.json)."));
-    props.replaceChildren(...kids);
+    props.replaceChildren(...kids.filter((k): k is Node => !!k));
   }
 
   // ---- Actions ----
@@ -324,9 +353,19 @@ export function libraryPanel(ctx: LibraryCtx) {
     const c = cards.find((x) => x.id === id);
     if (!c) return false;
     picked = c;
+    failed = null;
     grid.select(id);
     drawProps();
-    await ctx.shelf(id);
+    // U1.2: a file or room that does not load says so in Hiệu ứng, with Thử lại (only for the card still picked).
+    try {
+      await ctx.shelf(id);
+    } catch (e) {
+      if (picked === c) {
+        failed = { id, reason: e instanceof Error ? e.message : String(e) };
+        drawProps();
+      }
+      return false;
+    }
     // The room draws on demand: its first frame may come a little after the file loads.
     let cost: EffectCost | null = null;
     for (let k = 0; k < 10 && !cost && picked === c; k++) {

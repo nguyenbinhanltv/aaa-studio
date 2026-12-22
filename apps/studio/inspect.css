@@ -26,6 +26,13 @@
   border-color: var(--ring);
   background: var(--accent);
 }
+/* A long bone or clip name is cut at the row's edge; it must not run under the button beside it. */
+#studio .insp-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+#studio .insp-row .ui-select {
+  max-width: 100%;
+}
 #studio .insp-row select {
   min-width: 0;
   max-width: 100%;

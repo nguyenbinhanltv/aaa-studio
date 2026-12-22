@@ -4,6 +4,7 @@
 //                                        none (tests/projects-matrix.mjs, config A), which gets the no-project checks too
 // Launcher, an empty project, GLB import, the inspector's figures, the camera, playback and the timeline, save, the
 // workshop, notes kept per project, and reopening where the user left off.
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

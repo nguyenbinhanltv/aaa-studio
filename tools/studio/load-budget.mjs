@@ -14,6 +14,7 @@
 // the project is --project or AAA_PROJECT (tools/project-cli.mjs; with neither, the legacy package, said on stderr).
 // Bytes are what crossed the wire (headers included; vite preview gzips text, so JS counts compressed).
 // Build file names lose their hash (`/assets/index-[hash].js`), so the list survives a rebuild.
+import '../../tests/lib/tmp.mjs'
 import {selectedPackage} from './selected-package.mjs'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'

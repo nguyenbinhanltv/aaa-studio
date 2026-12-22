@@ -14,7 +14,8 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { numberField, pressed } from "./ui/field";
 import { history } from "./ui/history";
-import { startTask } from "./ui/tasks";
+import { job, startTask } from "./ui/tasks";
+import { lockWhileBusy } from "./ui/progress";
 import { toast } from "./toast";
 
 export interface QaShot {
@@ -368,11 +369,14 @@ export function studioQa(c: QaCtx) {
     { id: "arena.hitstop", title: "Bật hoặc tắt hit-stop khi trúng đòn", group, run: (on) => setStop(typeof on === "boolean" ? on : !tuning.stop) },
     { id: "arena.shake", title: "Rung camera khi trúng đòn: bật hoặc tắt, hoặc một mức từ 0 đến 1", group, run: (v) => setShake(typeof v === "number" ? v : tuning.shake > 0 ? 0 : 1) },
     { id: "qa.shot", title: "Chụp khung hình thành PNG", group, keys: ["P"], run: () => shot() },
-    { id: "qa.sequence", title: "Chụp chuỗi frame theo bước cố định (tối đa 240)", group, run: (n) => sequence(typeof n === "number" ? n : Number(countBox.value)) },
+    // U1.4: an exclusive job (it holds the fight step by step): off while Đo tất cả or another such job runs.
+    job({ id: "qa.sequence", title: "Chụp chuỗi frame theo bước cố định (tối đa 240)", group, run: (n) => sequence(typeof n === "number" ? n : Number(countBox.value)) }),
     { id: "qa.export", title: "Xuất gói QA (trạng thái, số hiệu năng, ảnh, preset)", group, run: () => exportBundle() },
     { id: "qa.import", title: "Nhập gói QA từ tệp JSON", group, run: () => picker.click() },
   );
   c.beside.append(stopButton, shakeButton);
+  const sequenceButton = button({ variant: "bare", cmd: "qa.sequence", attrs: { title: "Phát lại chiêu vừa xem (hoặc clip từ đầu) theo bước 1/60 s, một PNG mỗi bước" } }, "Chuỗi frame");
+  lockWhileBusy(sequenceButton);
   const countBox = h("input", { type: "number", class: "ui-input ui-number", min: "1", max: String(MOST), step: "1", value: "60", "aria-label": "Số frame của chuỗi (tối đa 240)" });
   c.pane.append(
     h("div", { class: "lab-section qa-pane" },
@@ -382,7 +386,7 @@ export function studioQa(c: QaCtx) {
       h("h3", null, "Chụp ảnh"),
       h("div", { class: "chips" },
         button({ variant: "bare", cmd: "qa.shot", attrs: { title: "PNG đúng cỡ bộ đệm vẽ (P)" } }, "Chụp ảnh ", h("kbd", null, "P")),
-        button({ variant: "bare", cmd: "qa.sequence", attrs: { title: "Phát lại chiêu vừa xem (hoặc clip từ đầu) theo bước 1/60 s, một PNG mỗi bước" } }, "Chuỗi frame"),
+        sequenceButton,
         countBox),
       h("p", { class: "st-soon" }, "Ở máy dev, ảnh vào thư mục QA của dự án theo ngày. Khi mở bản tĩnh, trình duyệt tải về."),
       h("h3", null, "Gói QA"),

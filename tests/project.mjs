@@ -1,3 +1,4 @@
+import './lib/tmp.mjs';
 import assert from "node:assert/strict";
 import { mkdtempDisposableSync } from "node:fs";
 import { join } from "node:path";

@@ -3,18 +3,25 @@ import {projectTool} from "./project/storage"
 // takes a picture of it (with a red mark you can draw on it) and stores the
 // note with where it was written: item, clip, time, speed, camera, backdrop,
 // palette. Notes go to the project's Vite server (tools/vite-studio-notes.ts,
-// notes/studio/); without that server they stay in this browser and can
-// be exported.
+// AAA_HOME/projects/<id>/annotations); without that server they stay in this
+// browser and can be exported.
 // Studio v2 L7: a note also keeps the Studio's whole state (`state`, apps/studio/state.ts) beside the old fields (the
 // notes server keeps keys it does not know); a click on it goes back through restore(), a note written before goes
 // the old way. Each card has "Sao chép liên kết": the address that opens the Studio where the note was written.
+// U1.5 (docs/planning/studio-upgrade.md): while the Ghi chú tab shows, the list is read again every 5 s (and at once
+// when it comes into view), redrawn only when the server's answer changed, and a note an agent moved to "fixed" or
+// "done" is told in a message. Each card is a row: its first button (notes.go) goes back to the note's place, the
+// arrows step from row to row (apps/studio/ui/keymap.ts, data-rows). Offline, the pictures live in IndexedDB per
+// project, not in localStorage. A typed note is not thrown away without asking.
 
 import { toast } from "./toast";
 import { commands } from "./ui/commands";
-import { h } from "./ui/dom";
+import { h, keyed } from "./ui/dom";
 import { button } from "./ui/button";
 import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
+import { offer } from "./ui/palette";
+import { effect, every, type Read } from "./ui/store";
 import type { StudioState } from "./state";
 import { projectKey } from "./project/storage";
 
@@ -75,6 +82,61 @@ const LABEL: Record<Status, string> = {
 type Filter = "open" | "item" | "all" | Status;
 const API = projectTool("notes");
 const LOCAL = projectKey("notes");
+/** How often the list is read again while the Ghi chú tab shows (U1.5: a change on disk shows within 5 s). */
+const POLL_MS = 4000;
+/** A message the user can show: the first line of a note, cut short. */
+const gist = (n: Note) => {
+  const line = n.text.split("\n")[0].trim();
+  return line.length > 48 ? line.slice(0, 47) + "…" : line;
+};
+/** Why a save failed, in the Studio's words. */
+function failure(e: unknown) {
+  if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED"))
+    return "Trình duyệt hết chỗ lưu ghi chú. Xuất ghi chú thành JSON (Ctrl+K) rồi dọn bớt dữ liệu của trang.";
+  return e instanceof Error ? e.message : String(e);
+}
+
+// ---- Offline pictures (U1.5) ---------------------------------------------------
+// Without the project's server, a note's picture (a JPEG data URL of 100-300 KB) went into the one localStorage key
+// with the notes, which filled up after a few dozen. Now it goes into an IndexedDB of the project (the name starts
+// with the project's key, like projectDatabase() in apps/studio/project/storage.ts), keyed by the note's id.
+const PICS = LOCAL + ":pictures",
+  STORE = "pictures";
+let picsDb: Promise<IDBDatabase> | null = null;
+function pics(): Promise<IDBDatabase> {
+  return (picsDb ??= new Promise<IDBDatabase>((ok, fail) => {
+    const r = indexedDB.open(PICS, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  }).catch((e: unknown) => {
+    picsDb = null;
+    throw e;
+  }));
+}
+async function picPut(id: string, data: string) {
+  const db = await pics();
+  await new Promise<void>((ok, fail) => {
+    const t = db.transaction(STORE, "readwrite");
+    t.objectStore(STORE).put(data, id);
+    t.oncomplete = () => ok();
+    t.onerror = t.onabort = () => fail(t.error);
+  });
+}
+async function picAll(): Promise<Map<string, string>> {
+  const db = await pics();
+  return new Promise((ok, fail) => {
+    const out = new Map<string, string>(),
+      r = db.transaction(STORE).objectStore(STORE).openCursor();
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c) return ok(out);
+      if (typeof c.value === "string") out.set(String(c.key), c.value);
+      c.continue();
+    };
+    r.onerror = () => fail(r.error);
+  });
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function newId() {
@@ -125,49 +187,133 @@ function grab(canvas: HTMLCanvasElement): Promise<HTMLCanvasElement> {
   );
 }
 
-export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLElement | null) {
+/** `shown`: the Ghi chú tab is on screen (apps/studio/studio.ts shownSection); the list is read again only then. */
+export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLElement | null, shown: Read<boolean>) {
   let notes: Note[] = [],
     online = false,
+    loaded = false,
     filter: Filter = "open";
+  /** Goes up whenever the list changes (the timeline's ticks and the tree's counts follow it). */
+  let rev = 0;
+  /** The server's last answer as text: the same text means nothing to redraw. */
+  let seen = "";
+  /** Saves under way or done since a read began: that read's answer may be older than the save, and is dropped. */
+  let writes = 0;
+  let reading: Promise<void> | null = null;
+  /** Offline pictures read from IndexedDB, by note id. */
+  let pictures = new Map<string, string>();
 
-  async function load() {
+  /** Read the list; a changed list is drawn again, and a note someone else moved to fixed or done is told. */
+  function load(): Promise<void> {
+    return (reading ??= read().finally(() => (reading = null)));
+  }
+  async function read() {
+    const w = writes;
     try {
       const r = await fetch(API, { cache: "no-store" });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw 0;
-      notes = await r.json();
-      online = true;
+      const body = await r.text(),
+        list: unknown = JSON.parse(body);
+      if (!Array.isArray(list)) throw 0;
+      if (w !== writes) return;
+      if (online && body === seen) return;
+      const before = loaded && online ? notes : null;
+      online = loaded = true;
+      seen = body;
+      notes = list as Note[];
+      rev++;
+      if (before) tell(before);
+      draw();
     } catch {
+      // The server went away after it answered once: keep the list, try again on the next round.
+      if (loaded && online) return;
       online = false;
-      try {
-        notes = JSON.parse(localStorage.getItem(LOCAL) ?? "[]");
-      } catch {
-        notes = [];
-      }
+      await offline();
+      loaded = true;
+      rev++;
+      draw();
     }
-    draw();
+  }
+  /** Without the server: the notes in localStorage, their pictures in IndexedDB. Pictures an older Studio kept
+   *  inline move to IndexedDB once; if that fails they stay where they were. */
+  async function offline() {
+    try {
+      notes = JSON.parse(localStorage.getItem(LOCAL) ?? "[]");
+      if (!Array.isArray(notes)) notes = [];
+    } catch {
+      notes = [];
+    }
+    try {
+      pictures = await picAll();
+      const inline = notes.filter((n) => n.thumb);
+      for (const n of inline) {
+        await picPut(n.id, n.thumb!);
+        pictures.set(n.id, n.thumb!);
+        delete n.thumb;
+      }
+      if (inline.length) localStorage.setItem(LOCAL, JSON.stringify(notes));
+    } catch (e) {
+      console.warn("Ảnh ghi chú trong trình duyệt:", e);
+    }
+  }
+  /** Notes that changed state on disk (an agent's `node tools/studio-note.mjs set`), told in one message. */
+  function tell(before: Note[]) {
+    const was = new Map(before.map((n) => [n.id, n.status]));
+    const moved = notes.filter((n) => was.has(n.id) && was.get(n.id) !== n.status && (n.status === "fixed" || n.status === "done"));
+    if (!moved.length) return;
+    const fixed = moved.filter((n) => n.status === "fixed");
+    if (moved.length === 1) {
+      const n = moved[0];
+      toast(n.status === "fixed" ? `Đã sửa, chờ bạn xem: “${gist(n)}”` : `Ghi chú đã xong: “${gist(n)}”`, host.known(n.item) ? { action: { label: "Xem", run: () => void commands.run("notes.go", n.id) } } : {});
+    } else if (fixed.length) {
+      toast(`${fixed.length} ghi chú đã sửa, chờ bạn xem` + (moved.length > fixed.length ? `, ${moved.length - fixed.length} đã xong` : ""), { action: { label: "Xem", run: () => void commands.run("notes.filter", "fixed") } });
+    } else toast(`${moved.length} ghi chú đã xong`);
   }
   async function put(n: Note, image?: string) {
     n.updated = new Date().toISOString();
-    if (online) {
-      const r = await fetch(API, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: n, image }),
-      });
-      if (!r.ok) throw new Error("Lưu không được: " + r.status);
-      const saved = (await r.json()) as Note;
-      const at = notes.findIndex((x) => x.id === n.id);
-      if (at >= 0) notes[at] = saved;
-      else notes.push(saved);
-    } else {
-      if (image) n.thumb = image;
-      const at = notes.findIndex((x) => x.id === n.id);
-      if (at >= 0) notes[at] = n;
-      else notes.push(n);
-      localStorage.setItem(LOCAL, JSON.stringify(notes));
+    writes++;
+    try {
+      if (online) {
+        const r = await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ note: n, image }),
+        });
+        if (!r.ok) throw new Error("Lưu không được (máy chủ trả " + r.status + ").");
+        const saved = (await r.json()) as Note;
+        const at = notes.findIndex((x) => x.id === n.id);
+        if (at >= 0) notes[at] = saved;
+        else notes.push(saved);
+      } else {
+        const pic = image ?? n.thumb;
+        delete n.thumb;
+        if (pic) {
+          try {
+            await picPut(n.id, pic);
+            pictures.set(n.id, pic);
+          } catch {
+            // No IndexedDB here (a private window, a full disk): the picture stays with the note, as before U1.5.
+            n.thumb = pic;
+          }
+        }
+        const next = [...notes],
+          at = next.findIndex((x) => x.id === n.id);
+        if (at >= 0) next[at] = n;
+        else next.push(n);
+        localStorage.setItem(LOCAL, JSON.stringify(next));
+        notes = next;
+      }
+      rev++;
+    } finally {
+      writes++;
     }
     draw();
   }
+  // U1.5: read again while the tab shows, at once when it comes into view. Nothing runs while it is hidden.
+  effect(() => {
+    if (shown() && loaded && online) void load();
+  });
+  every(shown, () => online && void load(), POLL_MS);
 
   // ---- Writing a note ---------------------------------------------------------
   // Studio v2 L3b: the card is a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc closes it, focus
@@ -175,8 +321,35 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   let modal: ReturnType<typeof dialog> | null = null,
     opening = false;
   /** The open card's own actions, for its buttons and Ctrl+Enter. */
-  let sheet: { save(): Promise<void>; unmark(): void } | null = null;
-  const close = () => modal?.close();
+  let sheet: { save(): Promise<void>; unmark(): void; typed(): boolean } | null = null;
+  let asking: ReturnType<typeof dialog> | null = null;
+  /** Close the card. With words typed or rings drawn, ask first (U1.5): Esc, Hủy, the X and the overlay all come here. */
+  function close() {
+    if (!modal) return;
+    if (!sheet?.typed()) return modal.close();
+    if (asking) return;
+    const a = (asking = dialog({
+      kind: "alert",
+      title: "Bỏ ghi chú đang viết?",
+      description: "Chữ đã gõ và chỗ đã khoanh trên ảnh sẽ mất.",
+      className: "st-note-discard",
+      footer: [
+        button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, "Viết tiếp"),
+        button(
+          {
+            variant: "destructive",
+            onClick: () => {
+              a.close();
+              modal?.close();
+            },
+          },
+          "Bỏ ghi chú",
+        ),
+      ],
+      onClose: () => (asking = null),
+    }));
+    a.open();
+  }
   async function open() {
     if (modal || opening) return;
     opening = true;
@@ -229,9 +402,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       className: "st-note",
       body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
       footer: [button({ variant: "outline", cmd: "notes.unmark" }, "Xóa khoanh"), button({ variant: "outline", cmd: "notes.close" }, "Hủy"), save],
+      // Esc, the X and the overlay: ask first when there is something to lose.
+      canClose() {
+        if (!sheet?.typed()) return true;
+        close();
+        return false;
+      },
       onClose() {
         modal = null;
         sheet = null;
+        asking?.close();
         host.freeze(false);
       },
     });
@@ -260,17 +440,18 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         };
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
-        close();
+        modal?.close();
         toast("Đã lưu ghi chú" + (online ? "" : " (trong trình duyệt)"));
       } catch (e) {
         save.disabled = false;
-        hint.textContent = String(e);
+        hint.textContent = failure(e);
       }
     };
     // Ctrl+Enter is the command notes.save (apps/studio/ui/keymap.ts lets a card's own commands through); Esc closes
     // the dialog; typed keys stop at the portal, short of the fight.
     sheet = {
       save: commit,
+      typed: () => !!text.value.trim() || marks.length > 0,
       unmark() {
         marks = [];
         paint();
@@ -281,7 +462,8 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   // ---- The list -------------------------------------------------------------
   const head = h("div", { class: "st-notes-head" }),
     which = h("div", { class: "chips" }),
-    list = h("div", { class: "st-notes" }),
+    // Rows the arrows step between (apps/studio/ui/keymap.ts): each card's first button, not its actions.
+    list = h("div", { class: "st-notes", data: { rows: ".st-notecard-go" } }),
     foot = h("div", { class: "st-notes-foot" });
   const filters: [Filter, string][] = [
     ["open", "Chưa xong"],
@@ -304,8 +486,43 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
 
   /** 0 open, 1 open but about an item the Studio no longer has, 2 closed. */
   const rank = (n: Note) => (n.status === "done" ? 2 : host.known(n.item) ? 0 : 1);
+  /** One note's row: its button back to the note's place, then the actions its state allows. */
+  function card(n: Note) {
+    const el = h("div", { class: "st-notecard " + n.status, data: { note: n.id, status: n.status } });
+    // The row's own button: Enter or a click goes back to where the note was written (notes.go). A note about an
+    // item that left the Studio has nowhere to go: its button stays, to be reached, and says so.
+    const go = button(
+      { variant: "bare", cmd: "notes.go", args: n.id, attrs: { class: "st-notecard-go", title: rank(n) === 1 ? "Mục này đã bỏ khỏi Studio" : "Về chỗ ghi chú này" } },
+    );
+    const src = n.thumb ?? pictures.get(n.id) ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
+    if (src) {
+      const img = h("img", { alt: "" });
+      img.src = src;
+      img.loading = "lazy";
+      go.append(img);
+    }
+    const words = h("span", { class: "st-notecard-text" });
+    words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas)));
+    if (n.reply) words.append(h("small", { class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
+    go.append(words);
+    el.append(go);
+    const act = h("div", { class: "st-notecard-act" });
+    if (n.status === "fixed") {
+      act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, "Chưa được"));
+    }
+    if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "notes.link", args: n.id, attrs: { title: "Sao chép địa chỉ mở Studio đúng chỗ ghi chú này" } }, "Sao chép liên kết"));
+    // Nothing to go back to and nothing left to fix: the note can only be closed.
+    if (rank(n) === 1) act.append(button({ variant: "bare", cmd: "notes.dismiss", args: n.id }, "Đóng ghi chú"));
+    if (act.childElementCount) el.append(act);
+    return el;
+  }
+  /** What the list was last drawn from: the same means no DOM write (a poll that found nothing new, a refresh). */
+  let drawn = "";
   function draw() {
     const item = host.where().item;
+    const key = [rev, filter, item, online, notes.map(rank).join("")].join("|");
+    if (key === drawn) return;
+    drawn = key;
     for (const b of which.children as HTMLCollectionOf<HTMLElement>) {
       const f = b.dataset.filter as Filter,
         count = notes.filter((n) => passes(n, f, item)).length;
@@ -315,53 +532,42 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       // A state nobody is in needs no button.
       b.hidden = f in LABEL && !count && f !== filter;
     }
-    const shown = notes
-        .filter((n) => passes(n, filter, item))
-        .reverse()
-        // Open notes first, then those about items no longer here, closed notes last; each group newest first.
-        .sort((a, b) => rank(a) - rank(b));
-    list.replaceChildren();
-    if (!shown.length) list.append(h("p", { class: "st-soon" }, notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi."));
+    const rows = notes
+      .filter((n) => passes(n, filter, item))
+      .reverse()
+      // Open notes first, then those about items no longer here, closed notes last; each group newest first.
+      .sort((a, b) => rank(a) - rank(b));
+    // The focus inside the list stays on the same note's same button through a redraw (or the row at its place).
+    const had = list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null,
+      hadNote = had?.closest<HTMLElement>("[data-note]")?.dataset.note,
+      hadCmd = had?.dataset.cmd,
+      hadAt = had ? [...list.querySelectorAll(".st-notecard-go")].indexOf(had.closest("[data-note]")?.querySelector(".st-notecard-go") as Element) : -1;
+    // Rows by key (apps/studio/ui/dom.ts keyed): a card whose note did not change is kept as it is, picture and all.
+    type Row = { key: string; make: () => HTMLElement };
+    const items: Row[] = [];
+    if (!rows.length) {
+      const say = notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi.";
+      items.push({ key: "empty:" + say, make: () => h("p", { class: "st-soon" }, say) });
+    }
     let gone = false;
-    for (const n of shown) {
+    for (const n of rows) {
       if (rank(n) === 1 && !gone) {
         gone = true;
-        list.append(h("h4", { class: "st-notegroup" }, "Mục đã bỏ khỏi Studio"));
+        items.push({ key: "gone", make: () => h("h4", { class: "st-notegroup" }, "Mục đã bỏ khỏi Studio") });
       }
-      const card = h("div", { class: "st-notecard " + n.status });
-      card.dataset.note = n.id;
-      const src = n.thumb ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
-      if (src) {
-        const img = h("img");
-        img.src = src;
-        img.loading = "lazy";
-        card.append(img);
-      }
-      const words = h("div", { class: "st-notecard-text" });
-      words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("p", null, n.text), h("small", null, whereText(n, host.arenas)));
-      if (n.reply) words.append(h("small", { class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
-      card.append(words);
-      card.onclick = () => host.restore(n);
-      if (n.status === "fixed") {
-        words.append(
-          h(
-            "div",
-            { class: "st-notecard-act" },
-            button({ variant: "bare", cmd: "notes.accept", args: n.id, stop: true }, "OK"),
-            button({ variant: "bare", cmd: "notes.reopen", args: n.id, stop: true }, "Chưa được"),
-          ),
-        );
-      }
-      if (rank(n) === 0)
-        words.append(h("div", { class: "st-notecard-act" }, button({ variant: "bare", cmd: "notes.link", args: n.id, stop: true, attrs: { title: "Sao chép địa chỉ mở Studio đúng chỗ ghi chú này" } }, "Sao chép liên kết")));
-      if (rank(n) === 1) {
-        // Nothing to go back to and nothing left to fix: the note can only be closed.
-        words.append(h("div", { class: "st-notecard-act" }, button({ variant: "bare", cmd: "notes.dismiss", args: n.id, stop: true }, "Đóng ghi chú")));
-      }
-      list.append(card);
+      items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id)].join("|"), make: () => card(n) });
+    }
+    keyed(list, items, (r) => r.key, (r) => r.make());
+    if (had && !list.contains(document.activeElement)) {
+      const at = hadNote ? list.querySelector<HTMLElement>(`[data-note="${CSS.escape(hadNote)}"]`) : null;
+      const back =
+        (at && hadCmd && at.querySelector<HTMLElement>(`[data-cmd="${CSS.escape(hadCmd)}"]`)) ||
+        at?.querySelector<HTMLElement>(".st-notecard-go") ||
+        [...list.querySelectorAll<HTMLElement>(".st-notecard-go")].at(Math.max(0, Math.min(hadAt, list.querySelectorAll(".st-notecard-go").length - 1)));
+      back?.focus();
     }
     foot.replaceChildren();
-    foot.append(h("small", null, online ? "Lưu vào notes/studio/" : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
+    foot.append(h("small", null, online ? "Lưu trong thư mục ghi chú của dự án (annotations). Tự đọc lại khi bảng này mở." : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
     if (!online && notes.length) {
       foot.append(button({ variant: "bare", cmd: "notes.export" }, "Xuất ghi chú"));
     }
@@ -414,6 +620,19 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         draw();
       },
     },
+    {
+      id: "notes.go",
+      title: "Về chỗ ghi chú",
+      group,
+      enabled: () => notes.length > 0,
+      why: () => "Chưa có ghi chú",
+      run(id) {
+        const n = byId(id);
+        if (!n) return;
+        if (!host.known(n.item)) return void toast("Mục của ghi chú này đã bỏ khỏi Studio; chỉ còn đóng được ghi chú.");
+        host.restore(n);
+      },
+    },
     { id: "notes.accept", title: "Ghi chú đã sửa: OK", group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
     {
       id: "notes.reopen",
@@ -435,12 +654,25 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       title: "Xuất ghi chú thành JSON",
       group,
       run() {
-        const a = h("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" }));
+        // The pictures go with the notes, inline as before U1.5, so an export reads the same.
+        const out = notes.map((n) => (n.thumb || !pictures.has(n.id) ? n : { ...n, thumb: pictures.get(n.id) }));
+        const a = h("a"),
+          url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+        a.href = url;
         a.download = "studio-notes.json";
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
     },
+  );
+  // Ctrl+K: the filters, and the notes still open to go back to.
+  offer("notes.filter", () => filters.map(([f, label]) => ({ label, args: f })));
+  offer("notes.go", () =>
+    notes
+      .filter((n) => n.status !== "done" && host.known(n.item))
+      .slice(-20)
+      .reverse()
+      .map((n) => ({ label: `${gist(n)} · ${n.itemName}`, args: n.id })),
   );
   void load();
   return {
@@ -452,6 +684,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     },
     refresh: () => draw(),
     reload: () => load(),
+    /** Goes up each time the list changes: the timeline's ticks and the tree's counts compare it, not the notes. */
+    get rev() {
+      return rev;
+    },
     get notes() {
       return notes;
     },

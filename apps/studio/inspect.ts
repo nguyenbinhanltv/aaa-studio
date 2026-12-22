@@ -29,7 +29,8 @@ import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { pressed, selectField } from "./ui/field";
 import { dataTable, int, measure as unit } from "./ui/table";
-import { startTask } from "./ui/tasks";
+import { job, startTask } from "./ui/tasks";
+import { lockWhileBusy } from "./ui/progress";
 import { effect, type Read } from "./ui/store";
 import { toast } from "./toast";
 
@@ -512,6 +513,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const chips = h("div", { class: "insp-chips", role: "list", "aria-label": "Xương có dấu" });
   const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: "Vẽ vòng trên sàn ở mỗi lần chân chạm đất, màu theo độ trượt" } }, "Khóa chân");
   const bakeButton = button({ variant: "outline", size: "sm", cmd: "anim.markers.bake", attrs: { title: "Tua qua từng frame của clip để dấu có đủ mọi frame" } }, "Lấy mọi frame");
+  lockWhileBusy(bakeButton);
   const table = dataTable<FootLock>({
     id: "footlocks",
     label: "Các lần chân chạm đất",
@@ -677,7 +679,8 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
         return true;
       },
     },
-    { id: "anim.markers.bake", title: "Lấy mọi frame của clip cho dấu", group, enabled: () => !!host.tl().current && on(), run: () => bake() },
+    // U1.4: an exclusive job (it scrubs the timeline): off while Đo tất cả or another such job runs.
+    job({ id: "anim.markers.bake", title: "Lấy mọi frame của clip cho dấu", group, enabled: () => !!host.tl().current && on(), run: () => bake() }),
     {
       id: "anim.attach",
       title: "Gắn clip của mục khác hay của tệp vào mục đang ở trên sân",

@@ -22,13 +22,18 @@ export interface DialogOptions {
   /** The close button's name for assistive technology; "Đóng" by default. */
   closeLabel?: string;
   onClose?: () => void;
+  /** Asked before the X, the overlay or Esc closes it; false keeps it open (a note being written asks first, U1.5).
+   *  close() called from code always closes. */
+  canClose?: () => boolean;
 }
 
 export function dialog(o: DialogOptions) {
   const kind = o.kind ?? "dialog";
   const titleId = uid("dlg-title"),
     descId = o.description ? uid("dlg-desc") : undefined;
-  const close = () => api.close();
+  const close = () => {
+    if (o.canClose?.() !== false) api.close();
+  };
   const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
   const content = h(
     "div",
@@ -72,8 +77,9 @@ export function dialog(o: DialogOptions) {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const host = portal();
       host.append(root);
-      // Everything else becomes inert: the page beside the portal, and earlier layers inside it.
-      muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert"));
+      // Everything else becomes inert: the page beside the portal, and earlier layers inside it. Not the messages'
+      // live region (apps/studio/toast.ts, U1.3): an inert region is not read out, and its Hoàn tác stays usable.
+      muted = [...document.body.children, ...host.children].filter((e) => e !== host && e !== root && !e.hasAttribute("inert") && !e.matches('[data-ui="toasts"]'));
       for (const e of muted) e.setAttribute("inert", "");
       pop = layer({ el: content, dismiss: close });
       const first = kind === "alert" ? content.querySelector<HTMLElement>("[data-cancel]") : null;

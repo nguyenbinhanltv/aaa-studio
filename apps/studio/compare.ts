@@ -15,7 +15,7 @@ import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { effect, type Read } from "./ui/store";
-import { startTask, type Task } from "./ui/tasks";
+import { job, startTask, type Task } from "./ui/tasks";
 import { lockWhileBusy } from "./ui/progress";
 import { dialog } from "./ui/dialog";
 import { dataTable, measure } from "./ui/table";
@@ -131,7 +131,8 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
   /** A button in the head, as a command (Studio v2 L1): one run at a time, on the picked move, as a task of `total`
    *  items (Studio v2 L3b: a bar with "Dừng", checked between the items). */
   const add = (id: string, text: string, title: string, total: number, act: (t: Task) => Promise<unknown>, ask?: () => Promise<boolean>) => {
-    commands.add({
+    // U1.4: exclusive jobs (they play the move): off while another runs.
+    commands.add(job({
       id,
       title,
       group: "So sánh",
@@ -152,7 +153,7 @@ export function studioCompare(pane: HTMLElement, shown: Read<boolean>, stage: Re
             t.end();
           });
       },
-    });
+    }));
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     lockWhileBusy(b);
     head.append(b);
