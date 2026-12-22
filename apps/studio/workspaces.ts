@@ -16,7 +16,8 @@ export type BrowserPart = "tree" | "picker" | "clips" | "moves" | "rooms" | "cha
 /** The shared stage's mode (round N1): light grey or near black. Until N1 is in, the stage stays as the item sets it. */
 export type StageMode = "light" | "dark";
 
-/** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there). */
+/** UX5: the transport row: always there, only while an effect or a room is on it, or never (nothing plays there).
+ *  UX13: in Phòng tập a fighter of the project's on stage counts (its clips play); the stand-in has nothing to play. */
 export type TransportMode = "always" | "effect" | "never";
 
 /** UX11: a page of the workspace's own over the picture's cell, shown while no effect plays there. */
@@ -58,7 +59,7 @@ export const WORKSPACES: readonly Workspace[] = [
   { id: "library", label: "Thư viện VFX", icon: "library", browser: ["rooms"], main: "library", inspector: ["Hiệu ứng", "Ghi chú"], dock: ["Hiệu năng"], stage: "dark", transport: "effect", items: [] },
   // Studio v3 W7: the fighter (since 2026-12-21 the stand-in) against an opponent; the browser is the practice controls (apps/studio/arenas/practice-panel.ts:
   // fighter, opponent, test backdrop, the fight's buttons, "HUD trận đấu"), no tree; the Kiểm thử tab first.
-  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "always", items: [] },
+  { id: "arena", label: "Phòng tập", icon: "swords", browser: ["practice"], inspector: ["Kiểm thử", "Ghi chú"], dock: ["Hiệu năng"], stage: "light", transport: "effect", items: [] },
 ];
 
 /** The rail's groups (UX4). Its order is the user's of 2026-12-22; Alt+1 .. Alt+7 keep the order of WORKSPACES. */

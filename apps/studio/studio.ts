@@ -185,6 +185,11 @@ export function mount(session: ProjectSession) {
   // the subject the camera frames and the item is put away (the effect after the shell).
   const workshopSpot = avatarStage(host.scene);
   let inWorkshop = false;
+  // UX13: in the Phòng tập with no fighter of the project's on stage the stand-in is the subject: the item is put away
+  // (dressRoom(), after clean()), so the stage shows who will fight.
+  let inRoom = false;
+  /** The stand-in picked while a fighter of the project's is the item (command practice.standIn). */
+  const standIn = signal(false);
   const own = (it = item) => avatarOn(it) ? avatar : (playable.get(it.id)?.stand ?? made.stand(it.id) ?? null);
   /** An item with a spot of its own, away from the fighters: a weapon on its stand a VRM character or a local model. */
   const apart = (it = item) => !!weaponOf(it) || !!own(it) || localOn(it);
@@ -192,6 +197,7 @@ export function mount(session: ProjectSession) {
   const subject: Subject = {
     get at() {
       if (inWorkshop) return workshopSpot.at;
+      if (inRoom) return host.pos;
       if (weaponOf()) return stand.at;
       if (own()) return own()!.at;
       if (localOn()) return local.at;
@@ -200,6 +206,7 @@ export function mount(session: ProjectSession) {
     },
     head() {
       if (inWorkshop) return workshopSpot.head();
+      if (inRoom) return host.head().getWorldPosition(headAt).y;
       if (weaponOf()) return stand.at.y + stand.size.hilt;
       if (own()) return own()!.head() + 0.06;
       if (localOn()) return local.head();
@@ -209,6 +216,7 @@ export function mount(session: ProjectSession) {
     },
     box() {
       if (inWorkshop) return { low: workshopSpot.at.y, high: workshopSpot.at.y + workshopSpot.top(), wide: workshopSpot.size.wide };
+      if (inRoom) return { low: 0, high: 1.8, wide: 1.2 };
       if (weaponOf()) return { low: stand.at.y + 0.2, high: stand.at.y + stand.size.tall, wide: stand.size.wide };
       const o = own();
       if (o) return { low: o.at.y, high: o.at.y + o.top(), wide: o.size.wide };
@@ -217,13 +225,14 @@ export function mount(session: ProjectSession) {
       // With the target dummy out, stand back to see both.
       return dummyOn && !isBoss() ? { low: low - 0.5, high: high + 0.9, wide: 4.4 } : { low, high, wide };
     },
-    near: () => (isBoss() ? 2.6 : 0.95),
-    elevation: () => own()?.elevation() ?? 0,
-    closeUp: () => own()?.closeUp(),
+    near: () => (isBoss() && !inRoom ? 2.6 : 0.95),
+    elevation: () => (inRoom ? 0 : (own()?.elevation() ?? 0)),
+    closeUp: () => (inRoom ? undefined : own()?.closeUp()),
     // Studio v3 N1: "Xoay" on a weapon turns its turntable, not the camera.
-    turn: (dt) => !!weaponOf() && stage.book.kit.turntable.turn(dt),
+    turn: (dt) => !inRoom && !!weaponOf() && stage.book.kit.turntable.turn(dt),
     facing: () => {
       if (inWorkshop) return 0;
+      if (inRoom) return host.hero.rotation.y;
       if (own()) return own()!.elevation() ? -0.35 : 0;
       if (apart()) return 0;
       if (isBoss()) return host.enemy.rotation.y;
@@ -261,7 +270,7 @@ export function mount(session: ProjectSession) {
     // Studio v2 A4: the speed curve of the move playing (apps/studio/vfx/skill.ts).
     raw = skill?.each(raw, replay.fixed) ?? raw;
     vfx?.tick(raw, replay.fixed);
-    sh.playing(!!vfx?.onRow());
+    sh.playing(!!vfx?.onRow() || (sh.ws.peek() === "arena" && !inRoom));
     // The fight loop has already applied Mv.slowmo. The Hiyuki stand
     // expects wall seconds plus a rate for animation and audio. Fixed
     // replay supplies its own unscaled step.
@@ -273,9 +282,10 @@ export function mount(session: ProjectSession) {
     for (const stand of vrmStands) stand.tick(authored.has(stand) ? wall : raw, avatarRate);
     // Xưởng nhân vật (round A6): the VRM of steps 5-7 runs on wall time; the workshop sets the fight's rate to 0.
     workshopSpot.tick();
-    follow.frame(measured.travels() ? measured.root(floorAt) : null);
+    follow.frame(!inRoom && measured.travels() ? measured.root(floorAt) : null);
     insp?.tick();
-    tl?.frame();
+    // An item put away in the Phòng tập keeps its clip, its move and its place until it is back.
+    if (!inRoom || control.captured) tl?.frame();
     lanes?.frame();
     ref?.frame();
     if (tl && tl.speed !== shownSpeed) {
@@ -532,26 +542,37 @@ export function mount(session: ProjectSession) {
   // The Cảnh layer is the stage's only (Sáng / Tối and the project's scene controls): the project's practice controls
   // (Studio Demo: Cho boss đánh, Đặt lại trận đấu), the way in, the opponent and the arena row are the Phòng tập's.
   /** The opponent the fight faces when the Phòng tập takes the controls (command practice.opponent). */
-  const against = signal<Opponent>(practice?.opponent ?? OPPONENTS[0]?.[0] ?? "");
-  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud), kept in this browser per project. */
-  const HUD_KEY = projectKey("practice");
-  const hudShown = signal(((): boolean => {
+  const ROOM_KEY = projectKey("practice");
+  const roomKept: { hud?: unknown; opponent?: unknown } = (() => {
     try {
-      return JSON.parse(localStorage.getItem(HUD_KEY) ?? "{}").hud !== false;
+      return JSON.parse(localStorage.getItem(ROOM_KEY) ?? "{}") ?? {};
     } catch {
-      return true;
+      return {};
     }
-  })());
+  })();
+  const against = signal<Opponent>(isOpponent(OPPONENTS, roomKept.opponent) ? roomKept.opponent : (practice?.opponent ?? OPPONENTS[0]?.[0] ?? ""));
+  /** "HUD trận đấu": the fight's HUD in the page while the Phòng tập shows (command practice.hud). */
+  const hudShown = signal(roomKept.hud !== false);
+  /** The opponent and the HUD switch are kept in this browser per project. */
+  const keepRoom = () => {
+    try {
+      localStorage.setItem(ROOM_KEY, JSON.stringify({ hud: hudShown.peek(), opponent: against.peek() }));
+    } catch {
+      // A browser that keeps nothing: they hold for this page.
+    }
+  };
+  const roomFighter = computed(() => (!standIn() && fighterOf.has(onStage()) ? onStage() : ""));
   sh.section(
     practicePanel({
       // The stand-in (projects/studio-demo/content/practice/stand-in.ts) until a new fighter is built; Tạ Hồi Yến fights
       // as herself when she is on stage.
-      fighter: practice?.standIn ?? { name: "Đấu thủ tạm", sub: "Chưa có chiêu" },
+      standIn: practice?.standIn ?? { name: "Đấu thủ tạm", sub: "Chưa có chiêu" },
       fighters: practice?.fighters ?? [],
       opponents: OPPONENTS,
-      onStage,
+      fighter: roomFighter,
       opponent: against,
       hud: hudShown,
+      picture: (id) => pictures.of(id),
       shown: computed(() => sh.ws() === "arena"),
       backdrop,
       fight: ctl.place("practice"),
@@ -756,7 +777,12 @@ export function mount(session: ProjectSession) {
   sh.viewport.append(camera);
   // The Phòng tập's own way in: in the viewport of its workspace (plan section 6, the table's last row), for a project
   // with a practice capability only.
-  if (practice) sh.viewport.append(button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Điều khiển trực tiếp"));
+  // UX13: one Vào trận at a time: this one stands in for the browser's while the browser is folded away.
+  if (practice) {
+    const way = button({ variant: "bare", cmd: "practice.enter", attrs: { class: "sh-capture", title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Vào trận");
+    sh.viewport.append(way);
+    effect(() => void (way.hidden = sh.seen("browser")()));
+  }
   sh.popover({ id: "scene", label: "Cảnh", anchor: sceneButton, side: "above", align: "end" }, scene);
   const audioButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:audio", label: "Bảng âm lượng", attrs: { title: "Bảng âm lượng" } }, icon("sliders"));
   // Beside #mute, in the corner the page brought (index.html); the layer itself opens under the bar.
@@ -861,6 +887,8 @@ export function mount(session: ProjectSession) {
       },
     },
     // The Phòng tập (G5): every key is the fight's but Esc (and M, C).
+    // T in the fight: the next opponent (Studio Demo: stands still, or fights back). The card and the key are one choice.
+    { id: "practice.swap", title: "Đổi đối thủ trong trận", group: "Phòng tập", keys: ["T"], scope: "captured", enabled: () => control.captured && OPPONENTS.length > 1, run: () => void fire("practice.opponent", OPPONENTS[(OPPONENTS.findIndex(([id]) => id === against.peek()) + 1) % OPPONENTS.length][0]) },
     { id: "practice.leave", title: "Thoát điều khiển", group: "Phòng tập", keys: ["Escape"], scope: "captured", enabled: () => control.captured, run: () => practiceApi.leave() },
     {
       id: "play.replay",
@@ -908,7 +936,7 @@ export function mount(session: ProjectSession) {
     const due = queue.filter((q) => q.left <= 0);
     queue = queue.filter((q) => q.left > 0);
     for (const q of due) q.run();
-    if (!looped || looped !== lastFx) return;
+    if (!looped || looped !== lastFx || inRoom) return;
     // Again once the move is over and a short rest has passed.
     ran += raw;
     const idle = !queue.length && (isBoss() ? !host.boss!.busy() : nowOf().t === undefined);
@@ -1186,7 +1214,7 @@ export function mount(session: ProjectSession) {
   let weaponShown = false;
   /** Show only what the item needs: nothing else stands in the background. */
   function clean() {
-    if (control.captured && playable.has(item.id)) {
+    if (control.captured && (inRoom || playable.has(item.id))) {
       stage.spot(null, 0, null, stand.size.wide);
       follow.reset(null);
       return;
@@ -1199,6 +1227,14 @@ export function mount(session: ProjectSession) {
       stage.spot(workshopSpot.at, -0.004, null, workshopSpot.size.wide);
       workshopSpot.ground(!stage.book.current.ownGround);
       follow.reset(null);
+      return;
+    }
+    if (inRoom) {
+      host.solo(bare);
+      if (weaponShown) cam.cut();
+      stage.spot(null, 0, null, 1.2);
+      follow.reset(null);
+      weaponShown = false;
       return;
     }
     host.solo((bare && !isBoss() && !dummyOn) || (bare && w));
@@ -1222,6 +1258,35 @@ export function mount(session: ProjectSession) {
     for (const stand of vrmStands) stand.ground(darkFloor);
     local.ground(darkFloor);
     weaponShown = w;
+  }
+  /** UX13: who stands on stage in the Phòng tập: the project's fighter that is the item, else the stand-in, with the item
+   *  put away until the workspace or the fighter changes. Asked at once on a change of either, since entering the fight
+   *  can end in the same task. */
+  function dressRoom() {
+    const on = !!practice && sh.ws.peek() === "arena" && !(fighterOf.has(item.id) && !standIn.peek());
+    if (on) {
+      stand.show(null);
+      avatar.show(false);
+      for (const s of vrmStands) s.show(false);
+      local.show(null);
+      // With the controls the fight's, who stands opposite is the fight's.
+      if (!control.captured) {
+        if (isBoss()) host.boss?.show(null);
+        if (dummyOn) host.dummy(false);
+      }
+    }
+    if (on === inRoom) return;
+    inRoom = on;
+    if (!on && !inWorkshop) {
+      stand.show(weaponOf() ?? null);
+      avatar.show(avatarOn());
+      for (const s of vrmStands) s.show(own() === s);
+      local.show(localOn() ? item.id : null);
+      if (isBoss()) host.boss?.show(item.id);
+      else if (dummyOn) host.dummy(true);
+    }
+    clean();
+    cam.cut();
   }
   /** An arena by its id, its old name ("studio", "arena") or a note's key (apps/studio/stage.ts); false if unknown. */
   function setArena(to: string) {
@@ -1272,6 +1337,7 @@ export function mount(session: ProjectSession) {
   function toWs(id: WorkspaceId) {
     if (id !== sh.ws.peek()) remember();
     sh.setWs(id);
+    dressRoom();
     // Capture can finish in the same task. Mount the requested HUD before returning control.
     hudOnPage(id === "arena" && hudShown.peek());
     const k = stageFor(id);
@@ -1413,6 +1479,7 @@ export function mount(session: ProjectSession) {
     if (!loaded(it.id)) return void pick(it, openIai).catch(() => {});
     // Studio v3 W3: an item asked for in Xưởng nhân vật is looked at in Nhân vật; the workshop closes on the way.
     if (sh.ws.peek() === "charakuru") setWorkspace("character");
+    if (it.id !== item.id) standIn.set(false);
     // A move still being played out belongs to the item before.
     drop();
     rig.reset();
@@ -1425,6 +1492,7 @@ export function mount(session: ProjectSession) {
     local.show(localOn(it) ? it.id : null);
     cam.setShot(cam.shot);
     item = it;
+    dressRoom();
     if (isBoss(it)) {
       host.boss?.show(it.id);
       clean();
@@ -1556,8 +1624,10 @@ export function mount(session: ProjectSession) {
           const f = id ? fxOf().find((x) => x.id === id) : undefined;
           drop();
           if (f) {
-            looped = f;
-            runFx(f);
+            looped = lastFx = f;
+            // Put away in the Phòng tập, it goes on once the item is back.
+            if (inRoom) drawFx();
+            else runFx(f);
           } else drawFx();
         },
         sync,
@@ -1568,7 +1638,7 @@ export function mount(session: ProjectSession) {
         // loaded character (apps/studio/vrm-stand.ts lend()) and the project's builder makes the fighter of it.
         async prepareFighter() {
           const fighter = playable.get(item.id)
-          if (!fighter?.fighter) return undefined
+          if (!fighter?.fighter || standIn.peek()) return undefined
           const {entry,stand,fighter: duel} = fighter
           const [ok,build] = await Promise.all([stand.load(),duel.build()])
           if (!ok) {
@@ -1829,7 +1899,7 @@ export function mount(session: ProjectSession) {
         if (now !== was) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was), redo: () => set(now) });
       },
     },
-    { id: "practice.enter", title: "Vào Phòng tập (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => practiceApi.enter() },
+    { id: "practice.enter", title: "Vào trận (điều khiển trực tiếp)", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => practiceApi.enter() },
     // Studio v3 W7: the opponent is kept from the Phòng tập's browser to the fight; with the controls the fight's, it
     // faces the fight at once (the captured bar's chips run this too). Choosing it loads nothing.
     {
@@ -1839,6 +1909,7 @@ export function mount(session: ProjectSession) {
       run(kind) {
         if (!isOpponent(OPPONENTS, kind)) return;
         against.set(kind);
+        keepRoom();
         if (control.captured) return practiceLoad().then((p) => p.face(kind));
       },
     },
@@ -1849,15 +1920,12 @@ export function mount(session: ProjectSession) {
       run(on) {
         const now = typeof on === "boolean" ? on : !hudShown.peek();
         hudShown.set(now);
-        try {
-          localStorage.setItem(HUD_KEY, JSON.stringify({ hud: now }));
-        } catch {
-          // A browser that keeps nothing: the switch holds for this page.
-        }
+        keepRoom();
       },
     },
-    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:"Đưa "+f.name+" lên sân",group:"Phòng tập",run:()=>choose(ITEMS.find(i=>i.id===f.id)!)})),
-    // The project's controls (Studio Demo: fight.test, fight.reset, scene.quality, scene.bloom, scene.reduceFlash,
+    ...(practice?.fighters ?? []).map(f=>({id:f.command,title:"Đưa "+f.name+" lên sân",group:"Phòng tập",run:()=>{standIn.set(false);choose(ITEMS.find(i=>i.id===f.id)!)}})),
+    { id: "practice.standIn", title: "Đưa đấu thủ tạm lên sân", group: "Phòng tập", enabled: () => !!practice, why: () => access.why("arena"), run: () => (standIn.set(true), sh.ws.peek() === "arena" ? dressRoom() : setWorkspace("arena")) },
+    // The project's controls (Studio Demo: fight.reset, scene.quality, scene.bloom, scene.reduceFlash,
     // audio.mixMute), with their undo steps.
     ...ctl.commands,
   ));

@@ -98,6 +98,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 | M | Tắt hoặc bật tiếng (mọi chỗ trừ lúc gõ chữ; cả trong Phòng tập) | Âm thanh |
 | 1 … 3 | Sân: Sân chung, Sân thủy mặc, Đấu trường cũ | Sân |
 | P | Chụp khung hình thành PNG | Kiểm thử |
+| T | Đổi đối thủ trong trận (khi Phòng tập giữ điều khiển) | Phòng tập |
 | Esc | Thoát điều khiển (khi Phòng tập giữ điều khiển) | Phòng tập |
 | ? hoặc H | Mở hoặc đóng hướng dẫn | Trợ giúp |
 | Ctrl+K | Tìm mọi thứ và chạy lệnh (mọi chỗ, cả lúc gõ chữ) | Trợ giúp |
@@ -137,7 +138,7 @@ Every key is a command of the command table (`apps/studio/ui/commands.ts`, keys 
 - **In the item tree** (the whole tree is one **Tab** stop): **↑ ↓** move between rows; **→** opens a collapsed group or goes to the group's first row; **←** collapses the group or goes back to the group name; **Home End** first row, last row; type the first few letters of a name to jump to it (letters typed within one second add up); **Enter** or **Space** selects. **M** still mutes when focus is in the tree.
 - **In a tab row** (rail, Thuộc tính, bottom panel): arrows move to the next tab and open it right away; **Home End** go to the first and last tab; the whole row is one **Tab** stop.
 - **1 2 3** change the backdrop only in **Phòng tập**, when the view is selected and **Phòng tập** does not hold control yet.
-- Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **T X B 4 V I Tab**, left mouse button) work only when **Phòng tập** holds control; then **Esc** and **M** still belong to the Studio. Since 2026-12-21 the fighter is a stand-in with no moves (unless Tạ Hồi Yến is on stage): WASD walks, Shift runs, Q is the Echo, and every other move key only shows the notice "Chưa có đấu thủ: đấu thủ tạm không có chiêu".
+- Fight keys (**E Q F Shift**, **R** ultimate, **WASD**, **X B 4 V I Tab**, left mouse button) work only when **Phòng tập** holds control; then **Esc**, **M** and **T** (the other opponent) belong to the Studio. Since 2026-12-21 the fighter is a stand-in with no moves (unless Tạ Hồi Yến is on stage): WASD walks, Shift runs, Q is the Echo, and every other move key only shows the notice "Chưa có đấu thủ: đấu thủ tạm không có chiêu".
 
 ## Search and commands
 
@@ -316,16 +317,16 @@ The main region is one grid of picture cards: the 98 reference effects and the p
 
 ## Phòng tập
 
-Choose Tạ Hồi Yến before taking control to fight with Xuyên Vũ; any other item hands the controls to the stand-in. To start with Xuyên Vũ, open `?project=studio-demo&practice&item=ta-hoi-yen` after installing the [private model](../production/assets.md).
+The card marked under **Đấu sĩ vào trận** is who stands on stage and who fights: Tạ Hồi Yến with Xuyên Vũ, or the stand-in. With any other item open (HIYUKI, a boss, a weapon) the stand-in is on stage and the item is put away until you leave the room. To start with Xuyên Vũ, open `?project=studio-demo&practice&item=ta-hoi-yen` after installing the [private model](../production/assets.md).
 
 For Tạ Hồi Yến, use **WASD** to run and **Shift** or right click to dash. Click once for a single cut. Click during the cut to queue the next one, or hold the left button for three cuts. An attack queued during the dash starts on landing. After a hit you can dash out at the cancel marker. The HUD shows each hit and the combo total. The three base values are 900, 1,100 and 1,800. A miss deals no damage. A broken opponent takes 42% more damage.
 
 - **Danh mục** (`apps/studio/arenas/practice-panel.ts`):
-  - Under **Đấu sĩ** (Fighter): the stand-in (**Đấu thủ tạm**, "Chưa có chiêu"), or **Lên sân** (Enter stage) beside Tạ Hồi Yến to bring her on; then **Điều khiển trực tiếp** (Direct control).
-  - **Đối thủ** (Opponent): **Hình nộm**, **Tacet đánh trả** (Tacet fights back); pick before entering, and the choice is kept.
-  - **Trận đấu** (Fight): **Cho boss đánh** (Let the boss attack; key T while in control), **Đặt lại trận đấu** (Reset fight; X), the **HUD trận đấu** (Fight HUD) switch (health bars, moves, notices; remembered per project).
+  - **Đấu sĩ vào trận** (Fighter): a card for the stand-in (**Đấu thủ tạm**, "Chưa có chiêu") and one for Tạ Hồi Yến, with the keys of the chosen one below. The clip bar shows only with a fighter that has clips.
+  - **Đối thủ** (Opponent): **Hình nộm** or **Tacet đánh trả** (Tacet fights back). This is the only switch for the boss's attacks; key T changes it during the fight. The choice is remembered per project.
+  - **Trận đấu** (Fight): the **HUD trận đấu** (Fight HUD) switch (health bars and notices, on every backdrop once the fight starts; remembered per project), **Đặt lại trận đấu** (Reset fight; X in the fight).
   - **Phông thử** (Test backdrop): **Sân chung** (1), **Sân thủy mặc** (ink-wash stage; 2: dó paper, ink-painted mountains, ink pools, drawn with a canvas in code), **Đấu trường cũ** (old arena; 3: the Torii stage with a HUD). Leaving **Phòng tập** returns to the shared stage; entering again remembers the previous backdrop. The palette's old command **Nền studio hoặc đấu trường** offers **Đấu trường cũ** only here too.
-- **Điều khiển trực tiếp** (in Danh mục or at the bottom of the viewport), or open `?project=studio-demo&practice` to go straight in: keyboard, mouse and camera pass to the fight. Danh mục, Thuộc tính, the bottom panel and the timeline collapse; the top bar and the mute button stay. On entry, a looping move stops, speed returns to 1x, **Lặp** and **Tại chỗ** turn off; Tạ Hồi Yến fights as herself; any other item (a boss, a weapon, HIYUKI) hands the controls to the stand-in.
+- **Vào trận** (Enter the fight; at the foot of Danh mục, or on the picture while Danh mục is folded away), or open `?project=studio-demo&practice` to go straight in: keyboard, mouse and camera pass to the fight. Danh mục, Thuộc tính, the bottom panel and the timeline collapse; the top bar and the mute button stay. On entry, a looping move stops, speed returns to 1x, **Lặp** and **Tại chỗ** turn off; Tạ Hồi Yến fights as herself; any other item (a boss, a weapon, HIYUKI) hands the controls to the stand-in.
 - **Esc** or **Thoát điều khiển** (Leave control) restores the exact item, clip, time, speed, camera, workspace and panels from before.
 - **Kiểm thử** (Thuộc tính; `apps/studio/qa.ts`):
   - **Hit-stop** on/off and **Rung camera** (0–1); these are also the two buttons **Hit-stop** and **Rung** at the top of the move list. Reloading the page returns them to on and 1.
@@ -383,7 +384,7 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 ## Where data is saved
 
 - **The store on the machine** (SQLite in AAA_HOME): catalog, project notes, sounds, presets, stage state on **Lưu trên máy**; notes on frames in the selected project’s annotations folder. See [data.md](../operations/data.md).
-- **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`, the fallback notes' pictures in `studio-demo:vesper_studio_notes_v1:pictures`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
+- **Browser, per project**: keys start with the project id, for example `studio-demo:vesper_studio_notes_v1` (fallback notes, shader and skill presets, collapsed tree groups, reference video settings, the stage of each workspace, recent commands, the **Phòng tập** opponent and HUD); So sánh baselines in the IndexedDB `studio-demo:studio-baselines`, the fallback notes' pictures in `studio-demo:vesper_studio_notes_v1:pictures`. Every key goes through `projectKey()` and `projectDatabase()` in `apps/studio/project/storage.ts`.
 - **Browser, shared**: layout, the theme (`aaa_studio_theme_v1`, nothing kept under **Theo máy**), single-key shortcuts, the performance strip, audio levels and mute (`vesper_audio_mix_v1`), **Giảm chớp**, the VFX room stage tone (`vesper_room_stage_v1`).
 
 ## Console commands

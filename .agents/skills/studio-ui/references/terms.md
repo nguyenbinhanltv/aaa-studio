@@ -13,6 +13,8 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Hình nộm | `Mục tiêu`, `Dummy` | Tacet Construct đứng yên trước mặt, không đánh trả (lệnh `fx.dummy`, chip của Phòng tập). |
 | Tacet Construct | `Construct` | Tên riêng, giữ tiếng Anh. |
 | Phòng tập | `Practice`, `Luyện tập` | Workspace `arena`; "điều khiển trực tiếp" là lúc Phòng tập giữ phím và chuột. |
+| Vào trận | `Điều khiển trực tiếp` (nhãn nút) | Nút vào Phòng tập (lệnh `practice.enter`). |
+| Né, Đỡ, Phá thế | `DODGE`, `PARRY`, `BREAK` | Báo trước đỏ, báo trước vàng, đối thủ vỡ thế (HUD trận đấu). |
 | Hoạt ảnh | `Animation`, `Hoạt hình` | Workspace `animation`. |
 | Kỹ năng VFX | `Skill VFX` | Workspace `vfx`: chiêu của một nhân vật. |
 | Thư viện VFX | `VFX Library` | Workspace `library`: phòng thử và 98 thẻ tham khảo. |

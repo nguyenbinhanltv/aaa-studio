@@ -1,13 +1,10 @@
-// Studio v3 W7: the Phòng tập's browser (STUDIO_PLAN_V3.md section 2.4, row 7; audit rows 8 and 19). In place of the
-// item tree: the fighter (one of the project's fighters when it is on stage, else the project's stand-in), the opponent, the test backdrop (the arena row of Studio v2 A1, which the Cảnh layer had), the
-// fight's own buttons (Cho boss đánh and Đặt lại trận đấu, out of the Cảnh layer: the elements
-// projects/studio-demo/studio/arena/fight/frame.ts wires) and the "HUD trận đấu" switch. Every control runs a command
-// of apps/studio/studio.ts: practice.enter, each fighter's own command, practice.opponent, practice.hud, fight.test, fight.reset,
-// arena.neutral / arena.ink / arena.legacy.
-// The opponent is chosen here before the fight has the controls, and kept: entering faces it (fight/practice.ts, whose
-// bar has the same chips while the controls are the fight's). The fight itself loads with the workspace (Studio v3 B2),
-// behind the cover.
-import "./practice-panel.css";
+// UX13: the Phòng tập's browser (docs/planning/studio-redesign.md; Studio v3 W7 before): who fights, who stands opposite,
+// the fight's buttons, the test backdrop and, at its foot, the one way in. What a card says is what the stage shows and
+// what the fight takes: with no fighter of the project on stage the stand-in stands there (apps/studio/studio.ts
+// dressRoom()). The opponent picked is the only switch of the boss's attacks (key T in the fight picks the other one).
+// Every control runs a command of apps/studio/studio.ts: practice.enter, each fighter's own command, practice.standIn,
+// practice.opponent, practice.hud, fight.reset, arena.neutral / arena.ink / arena.legacy. The fight itself loads with
+// the workspace (Studio v3 B2), behind the cover.
 import { button } from "../ui/button";
 import { bind } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -15,74 +12,96 @@ import { pressed } from "../ui/field";
 import { icon } from "../ui/icons";
 import { effect, type Read } from "../ui/store";
 import { switchControl } from "../ui/toggle";
+import type { FighterEntry, PracticeCapability } from "../../../packages/project-api/practice";
 
-import type { FighterEntry, PracticeCapability } from "../../../packages/project-api/practice"
-export type Opponent = string
+export type Opponent = string;
 export const isOpponent = (opponents: PracticeCapability["opponents"], k: unknown): k is Opponent => opponents.some(([id]) => id === k);
+
+const CARD =
+  "group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-line bg-inset p-2.5 text-left font-sans text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:shadow-glow";
+const HEAD = "mt-3 mb-0 text-xs font-semibold text-dim first:mt-0";
+const NOTE = "m-0 text-xs text-dim";
 
 export function practicePanel(o: {
   /** The stand-in's name and what it is ("Đấu thủ tạm", "Chưa có chiêu"). */
-  fighter: { name: string; sub: string };
+  standIn: { name: string; sub: string };
   fighters: FighterEntry[];
   /** The project's opponents (its practice capability). */
   opponents: PracticeCapability["opponents"];
-  /** The item on stage, the opponent kept for the fight, the switch's state, and whether the workspace shows. */
-  onStage: Read<string>;
+  /** Who fights: a fighter's id, "" for the stand-in. */
+  fighter: Read<string>;
   opponent: Read<Opponent>;
   hud: Read<boolean>;
   shown: Read<boolean>;
+  /** The item's picture of Nhân vật's grid, once it has one. */
+  picture(id: string): string | undefined;
   /** The arena row (Studio v2 A1) and the fight's buttons, made elsewhere and moved in. */
   backdrop: HTMLElement;
   fight: HTMLElement[];
 }) {
-  const head = (text: string) => h("h3", { class: "st-pp-head" }, text);
-  const note = (text: string) => h("p", { class: "st-pp-note" }, text);
+  const head = (text: string) => h("h3", { class: HEAD }, text);
+  const note = (text: string) => h("p", { class: NOTE }, text);
+  const words = (name: string, sub: string) =>
+    h("span", { class: "flex min-w-0 flex-1 flex-col" }, h("strong", { class: "text-sm font-semibold" }, name), h("small", { class: "text-xs whitespace-normal text-dim" }, sub));
+  const chosen = () => h("span", { class: "flex flex-none text-accent opacity-0 group-aria-pressed:opacity-100" }, icon("check"));
 
-  // ---- Đấu sĩ ----
-  const fighter = h("div", { class: "st-pp-fighter" }, h("div", null, h("strong", null, o.fighter.name), h("small", null, o.fighter.sub)));
-  const entries = o.fighters.map(entry => {
-    const pick = button({variant:"bare",cmd:entry.command,attrs:{class:"st-pp-mini",title:"Đưa "+entry.name+" lên sân"}},"Lên sân")
-    const row = h("div",{class:"st-pp-fighter"},h("div",null,h("strong",null,entry.name),h("small",null,entry.weapon)),pick)
-    const help = note(entry.help)
-    effect(()=>{pick.hidden = o.onStage()===entry.id;help.hidden = !pick.hidden})
-    return [row,help]
-  })
-  const enter = button(
-    { variant: "bare", cmd: "practice.enter", attrs: { class: "st-pp-enter", data: { act: "practice" }, title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } },
-    icon("gamepad"),
-    "Điều khiển trực tiếp",
+  // ---- Đấu sĩ vào trận ----
+  const cards = new Map<string, HTMLButtonElement>();
+  const faces: (() => void)[] = [];
+  const card = (id: string, cmd: string, name: string, sub: string) => {
+    const face = h("span", { class: "flex size-11 flex-none items-center justify-center overflow-hidden rounded-lg bg-panel text-dim" });
+    faces.push(() => {
+      const url = id ? o.picture(id) : undefined;
+      face.replaceChildren(url ? h("img", { src: url, alt: "", class: "size-full object-cover object-top" }) : icon("user"));
+    });
+    const b = button({ variant: "bare", cmd, attrs: { class: "st-pp-fighter " + CARD, data: { fighter: id } } }, face, words(name, sub), chosen());
+    cards.set(id, b);
+    return b;
+  };
+  const list = h(
+    "div",
+    { class: "flex flex-col gap-2", role: "group", "aria-label": "Đấu sĩ vào trận" },
+    card("", "practice.standIn", o.standIn.name, o.standIn.sub),
+    ...o.fighters.map((f) => card(f.id, f.command, f.name, f.weapon)),
   );
+  const help = note("");
 
   // ---- Đối thủ ----
-  const chips = h("div", { class: "chips st-pp-opponents", role: "group", "aria-label": "Đối thủ" });
+  const chips = h("div", { class: "flex flex-col gap-2", role: "group", "aria-label": "Đối thủ" });
   const chip = new Map<Opponent, HTMLButtonElement>();
   for (const [kind, label, title] of o.opponents) {
-    const b = button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label);
+    const b = button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { class: CARD, data: { opponent: kind } } }, words(label, title), chosen());
     chip.set(kind, b);
     chips.append(b);
   }
 
   // ---- Trận đấu ----
-  const fightRow = h("div", { class: "st-pp-fight" }, ...o.fight);
   const sw = switchControl({ label: "HUD trận đấu", checked: o.hud.peek(), attrs: { data: { act: "hud" } } });
   bind(sw.root, "practice.hud");
-  const hudRow = h("label", { class: "st-pp-switch" }, h("span", null, "HUD trận đấu", h("small", null, "thanh máu, chiêu, thông báo trên khung hình")), sw.root);
+  const hudRow = h(
+    "label",
+    { class: "st-pp-switch flex cursor-pointer items-center justify-between gap-3 [&>.ui-switch]:h-5 [&>.ui-switch]:min-h-0 [&>.ui-switch]:w-9 [&>.ui-switch]:rounded-pill [&>.ui-switch]:p-0 [&>.ui-switch[data-state=checked]]:bg-fill [&>.ui-switch[data-state=unchecked]]:bg-inset" },
+    h("span", { class: "flex flex-col text-sm" }, "HUD trận đấu", h("small", { class: "text-xs text-dim" }, "Thanh máu và thông báo trên khung hình")),
+    sw.root,
+  );
+
+  const enter = button({ size: "lg", cmd: "practice.enter", attrs: { class: "st-pp-enter w-full", data: { act: "practice" }, title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Vào trận");
 
   const root = h(
     "section",
-    { class: "sh-panel st-pp", data: { pane: "Phòng tập" }, "aria-label": "Phòng tập" },
-    head("Đấu sĩ"),
-    fighter,
-    ...entries.flat(),
-    enter,
+    { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "Phòng tập" }, "aria-label": "Phòng tập" },
+    head("Đấu sĩ vào trận"),
+    list,
+    help,
     head("Đối thủ"),
     chips,
     head("Trận đấu"),
-    fightRow,
     hudRow,
+    h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, ...o.fight),
     head("Phông thử"),
     o.backdrop,
     note("Phím 1 2 3 khi khung hình đang chọn. Rời Phòng tập thì về sân chung."),
+    h("div", { class: "sticky -bottom-3 z-1 mt-auto -mb-3 border-0 border-t border-solid border-line bg-panel pt-3 pb-3" }, enter),
   );
 
   effect(() => {
@@ -90,7 +109,12 @@ export function practicePanel(o: {
     const now = o.opponent();
     for (const [kind, b] of chip) pressed(b, kind === now);
   });
-  effect(()=>{ fighter.hidden = o.fighters.some(f=>f.id===o.onStage()) })
+  effect(() => {
+    if (o.shown()) for (const f of faces) f();
+    const now = o.fighter();
+    for (const [id, b] of cards) pressed(b, id === now);
+    help.textContent = o.fighters.find((f) => f.id === now)?.help ?? "WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.";
+  });
   effect(() => sw.set(o.hud()));
   return { root };
 }

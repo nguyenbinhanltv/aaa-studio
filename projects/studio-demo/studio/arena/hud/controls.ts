@@ -1,6 +1,6 @@
 // Studio Demo's controls (packages/project-api/controls.ts): the settings and buttons of its old panel (#panel,
 // page.ts), described for the Studio, which builds elements of its own for them: Bloom, Độ nét and Giảm chớp in its Cảnh
-// layer, Cho boss đánh and Đặt lại trận đấu in the Phòng tập's browser, the volumes and the mute button in its Âm thanh
+// layer, Đặt lại trận đấu in the Phòng tập's browser (whether the boss attacks is the opponent picked there, UX13), the volumes and the mute button in its Âm thanh
 // layer. The words are the Studio's language (Vietnamese); the old panel keeps its English on ?qa. Each control acts
 // through what the game wires already: the renderer's `look`, the fight's own buttons (fight/frame.ts), the Audio Mix
 // and Giảm chớp (studio/audio/audio-ui.ts). On a Studio page the old panel leaves the HUD (the Studio has the controls).
@@ -62,16 +62,6 @@ const slider = (bus: "master" | "sfx" | "voice", id: string, label: string): Con
 export function hudControls(look: Look, paint: () => void): ControlsCapability {
   hudPage().querySelector("#panel")?.remove();
   const list: Control[] = [
-    {
-      kind: "action",
-      id: "test",
-      place: "practice",
-      label: "Cho boss đánh",
-      key: "T",
-      command: { id: "fight.test", title: "Cho boss đánh", group: "Phòng tập" },
-      run: () => $("test").click(),
-      pressed: () => $("test").classList.contains("on"),
-    },
     {
       kind: "action",
       id: "reset",

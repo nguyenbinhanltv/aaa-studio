@@ -32,10 +32,9 @@ export function projectControls(cap: ControlsCapability | undefined) {
   function element(c: Control): HTMLElement {
     if (c.kind === "action") {
       const b = button(
-        { variant: "bare", cmd: c.command.id, attrs: { id: c.id, title: c.hint, class: c.pressed ? "st-ctl-switch" : undefined } },
-        ...(c.key ? [h("kbd", null, c.key)] : []),
+        { variant: "outline", size: "sm", cmd: c.command.id, attrs: { id: c.id, title: c.hint } },
         c.label,
-        ...(c.pressed ? [h("i", { "aria-hidden": "true" })] : []),
+        ...(c.key ? [h("kbd", null, c.key)] : []),
       );
       const on = c.pressed;
       if (on) paints.push(() => pressed(b, on()));

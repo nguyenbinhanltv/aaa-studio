@@ -337,6 +337,7 @@ html[data-studio-bar="off"].studio-shell #field {
   white-space: nowrap;
   pointer-events: auto;
 }
+#studio .sh-capture[hidden],
 #studio:not([data-ws="arena"]) .sh-capture,
 html.studio-practice #studio .sh-capture {
   display: none;

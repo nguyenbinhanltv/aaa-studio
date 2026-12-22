@@ -90,7 +90,7 @@ export function hud() {
     bar(2, hp / 12000, dt);
     if (oldHP !== hp) {
       oldHP = hp;
-      $("health").textContent = hp.toLocaleString("en-US") + " / 12,000";
+      $("health").textContent = hp.toLocaleString("vi-VN") + " / 12.000";
     }
   }
   $("fighter").textContent = FIGHTER;

@@ -47,8 +47,8 @@ const ORDER = [
   ['library', 'Thư viện VFX'],
   ['arena', 'Phòng tập'],
 ]
-/** UX5: where the transport row shows; "effect" is only while an effect or a room is on it. */
-const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'always' }
+/** UX5: where the transport row shows; "effect" is only while an effect or a room is on it, or (UX13) a fighter of the project's in Phòng tập. */
+const TRANSPORT = { character: 'always', charakuru: 'never', animation: 'always', vfx: 'always', sfx: 'never', library: 'effect', arena: 'effect' }
 
 export async function workspaces({ open, browser, base, outDir, errors }) {
   const report = { workspaces: {} }
@@ -170,7 +170,7 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
       const scene = document.querySelector('#studio [data-ui="panel:scene"]')
       return {
         heads: [...root.querySelectorAll('h3')].map((n) => n.textContent),
-        fighter: root.querySelector('.st-pp-fighter strong')?.textContent,
+        fighter: root.querySelector('.st-pp-fighter[aria-pressed="true"] strong')?.textContent,
         opponents: [...root.querySelectorAll('[data-opponent]')].filter((b) => b.checkVisibility()).map((b) => b.dataset.opponent),
         cmds: [...new Set(shown.map((b) => b.dataset.cmd))],
         unknown: shown.filter((b) => !window.__studio.commands.has(b.dataset.cmd ?? '')).map((b) => b.textContent.trim()),
@@ -184,10 +184,10 @@ export async function workspaces({ open, browser, base, outDir, errors }) {
     pp.hud = [hudOff, await ev(() => !!document.getElementById('hud'))]
     report.practice = pp
     say('practice', JSON.stringify(pp))
-    assert.deepEqual(pp.heads, ['Đấu sĩ', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
+    assert.deepEqual(pp.heads, ['Đấu sĩ vào trận', 'Đối thủ', 'Trận đấu', 'Phông thử'], 'the Phòng tập browser: ' + JSON.stringify(pp))
     assert.equal(pp.fighter, 'Đấu thủ tạm', 'the fighter')
     assert.deepEqual(pp.opponents, ['dummy', 'tacet'], 'the opponents')
-    for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'fight.test', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
+    for (const c of ['practice.enter', 'practice.opponent', 'practice.hud', 'practice.standIn', 'fight.reset', 'arena.neutral', 'arena.ink', 'arena.legacy']) assert(pp.cmds.includes(c), 'no ' + c + ' in the Phòng tập browser: ' + pp.cmds)
     assert.deepEqual(pp.unknown, [], 'buttons without a known command')
     assert.deepEqual(pp.inScene, [], 'fight controls in the Cảnh layer')
     assert.equal(pp.firstTab, 'Kiểm thử', 'the Phòng tập does not open on Kiểm thử')
