@@ -16,6 +16,7 @@ import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60,
   SECONDS = 2.4,
@@ -148,10 +149,10 @@ export function koiRoom(): LabHost {
       ctx.text("room.find", t("Search"), "", (text) => {
         const q = text.trim().toLowerCase();
         // A style, not `hidden`: the buttons' own display would win over the attribute.
-        names.forEach(({ b }, i) => (b.style.display = look.variants[i].name.toLowerCase().includes(q) ? "" : "none"));
+        names.forEach(({ b }, i) => (b.style.display = libName(look.variants[i].name).toLowerCase().includes(q) ? "" : "none"));
       }, t("Find a move by name"));
       const names = look.variants.map((p, i) => {
-        const b = ctx.command("room.variant", p.name, () => choose(i), t("{name}: see and edit this move", { name: p.name }));
+        const b = ctx.command("room.variant", libName(p.name), () => choose(i), t("{name}: see and edit this move", { name: libName(p.name) }));
         const c = document.createElement("canvas");
         c.width = 156;
         c.height = 68;

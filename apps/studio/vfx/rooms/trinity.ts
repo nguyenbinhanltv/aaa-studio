@@ -16,6 +16,7 @@ import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60,
   SECONDS = 3.8;
@@ -186,7 +187,7 @@ export function trinityRoom(): LabHost {
       const hint = h("em", { data: { hook: "room-note" }, class: "vx-note" });
       head(t("49 Move settings"));
       const names = presets.map((p, i) =>
-        ctx.command("room.preset", p.title, () => pick(i), t("{title}: go to {strike} ms after the hit and draw its mask", { title: p.title, strike: Math.round((p.strike + 0.26) * 1000) })),
+        ctx.command("room.preset", libName(p.title), () => pick(i), t("{title}: go to {strike} ms after the hit and draw its mask", { title: libName(p.title), strike: Math.round((p.strike + 0.26) * 1000) })),
       );
       ctx.panel.append(hint);
       const form = {} as Record<(typeof FIELDS)[number]["key"], { set(v: never): void }>;
@@ -338,7 +339,7 @@ export function trinityRoom(): LabHost {
         });
         frame(was);
         result = { ...base, samples };
-        report.value = t("{title} · Share of bright pixels ≥ 245/255 · {samples}", { title: p.title, samples: samples.map((s) => s.ms + " ms → " + s.brightPercent + "%").join("  /  ") });
+        report.value = t("{title} · Share of bright pixels ≥ 245/255 · {samples}", { title: libName(p.title), samples: samples.map((s) => s.ms + " ms → " + s.brightPercent + "%").join("  /  ") });
       }
       function bench() {
         const was = now.t,
@@ -361,7 +362,7 @@ export function trinityRoom(): LabHost {
         const sorted = [...times].sort((a, b) => a - b);
         const row: TrinityBench = { preset: p.title, size: base.size, method: "render + synchronous readPixels, ms", median: (sorted[14] + sorted[15]) / 2, p95: sorted[28], draws, triangles, times };
         result = { ...base, ...row, preset: { ...p } };
-        report.value = t("{title} · 30 frames, reading from the GPU included · median {median} ms · p95 {p95} ms", { title: p.title, median: row.median.toFixed(1), p95: row.p95.toFixed(1) });
+        report.value = t("{title} · 30 frames, reading from the GPU included · median {median} ms · p95 {p95} ms", { title: libName(p.title), median: row.median.toFixed(1), p95: row.p95.toFixed(1) });
         rows.prepend(h("tr", { data: { preset: p.style } }, ...[row.preset, row.median.toFixed(1) + " ms", row.p95.toFixed(1) + " ms", String(row.draws), num(row.triangles)].map((c) => h("td", null, c))));
         while (rows.children.length > 6) rows.lastElementChild!.remove();
         if (!table.isConnected) report.after(table);

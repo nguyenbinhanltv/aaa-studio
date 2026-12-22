@@ -19,6 +19,7 @@ import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { projectKey } from "../../project/storage";
+import { libName } from "./names";
 
 const FPS = 60,
   /** The lab opened 1340 ms in at speed 1 (normalized time 1.34), with one caster and 1,000 particles. */
@@ -262,7 +263,7 @@ export function prismRoom(): LabHost {
       }
 
       head(t("61 Recipes"));
-      const themes = recipes.map((v) => ctx.command("room.theme", v.name, () => choose(v), t("{name}: {label}, pace {speed}×", { name: v.name, label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
+      const themes = recipes.map((v) => ctx.command("room.theme", libName(v.name), () => choose(v), t("{name}: {label}, pace {speed}×", { name: libName(v.name), label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
       ctx.choice(
         "room.count",
         t("Character"),
@@ -398,7 +399,7 @@ export function prismRoom(): LabHost {
         }
       };
       let items: PrismItem[] = [];
-      const label = (i: number) => `${i + 1} · ${items[i].p.name}`;
+      const label = (i: number) => `${i + 1} · ${libName(items[i].p.name)}`;
       function keep(next: PrismItem[]) {
         try {
           localStorage.setItem(STORE, JSON.stringify(next));

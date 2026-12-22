@@ -12,6 +12,7 @@ import { cast, packs, type Cast } from "../../../../packages/vfx/library/arts.mj
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60;
 const GLOW = "glow";
@@ -136,7 +137,7 @@ export function artsRoom(): LabHost {
         Object.entries(items).map(([id, [name, color, contact, duration, initial]]) =>
           stageSource({
             id: "lib:arts:" + id,
-            name: `${family} · ${name}`,
+            name: `${libName(family)} · ${libName(name)}`,
             fps: FPS,
             seconds: duration,
             loop: true,

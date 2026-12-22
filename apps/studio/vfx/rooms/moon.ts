@@ -18,6 +18,7 @@ import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60,
   SECONDS = 3.2,
@@ -93,7 +94,7 @@ export function moonRoom(): LabHost {
       // moon-lab.mjs draw(), with the page's controls as plain values.
       function pose() {
         const q = fx.seek(now.t, { hit: now.hit, camera, keys: look.keys, aspect: camera.aspect, layers: now.layers, motion: !look.fixed });
-        if (q.phase !== said) phase.textContent = t("Phase: {said}", { said: (said = q.phase) });
+        if (q.phase !== said) phase.textContent = t("Phase: {said}", { said: libName((said = q.phase)) });
       }
       const redraw = () => {
         pose();
