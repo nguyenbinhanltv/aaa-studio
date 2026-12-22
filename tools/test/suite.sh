@@ -201,6 +201,7 @@ q node tests/studio-avatar-steps13.mjs "$DIST" # Round A4: steps 1-3 (Nguồn, �
 q node tests/studio-avatar-steps57.mjs "$DIST" # Round A6: steps 5-7 and Đã xong on the mock: VRM on stage, rig test, expressions, gaze range saved and undone, motions, memory
 q node tests/studio-avatar-project.mjs "$DIST" # Round A8: a character finished in the workshop opens in Nhân vật and Hoạt ảnh; versions 1 and 2, going back to 1
 q node tests/studio-avatar-requests.mjs "$DIST" # Round A7: the request dialog, lock, progress, stop, fail, time limit, free request with the view's picture, error words, on the real routes with a simulated agent
+q node tests/studio-avatar-client.mjs "$DIST" # U4.9: the one /avatars client: every error code in Vietnamese words (no code, status or English in a toast), single-flight polling, abort on leave
 q node tests/studio-workshops.mjs "$DIST" character # Studio v2 A2: the book of characters, the rig modes, local models
 q node tests/studio-character.mjs "$DIST" # Studio v3 W2: Nhân vật: every item's model, triangles, bones, textures; Vật liệu, LOD, labels
 q node tests/studio-workshops.mjs "$DIST" inspect # Studio v2 A3: clip rates, bone and foot-lock markers, quick attach
