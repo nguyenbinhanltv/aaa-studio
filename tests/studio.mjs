@@ -220,7 +220,8 @@ try {
   await key('.'); assert.equal(await frameOf(), f0 + 10, '.')
   await key(','); assert.equal(await frameOf(), f0, ',')
   await key('End'); const [, fe, fn] = (await line()).label.match(/frame (\d+)\/(\d+)/); assert(fn - fe <= 1, 'End: ' + (await line()).label)
-  await key('Home'); assert.match((await line()).label, /^0\.00 s · frame 0\//, 'Home')
+  // Studio U3.2: the readout is two lines, the seconds over the frame.
+  await key('Home'); assert.match((await line()).label, /^0\.00 s\nframe 0\//, 'Home')
   await page.evaluate(() => window.__studio.tl.seek(0.6)); await wait(150)
   await key('r'); await wait(60)
   const again = await page.evaluate(() => window.__studio.now())
