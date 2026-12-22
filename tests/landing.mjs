@@ -1,7 +1,8 @@
 // The front page of `/` (docs/planning/landing.md), projects/studio-demo/landing/. Headless and muted.
 //   node tests/landing.mjs <build> [list|page|loops|links]   every part, or one
-//   list    page.html says the same as works.json, and every picture and loop is there
-//   page    addresses, first screen, widths, bytes, one loop at a time, "Dừng hình", reduced motion, both themes with axe
+//   list    page.html says the same as works.json in both languages, and every picture and loop is there
+//   page    addresses, first screen, widths, bytes, one loop at a time, the button that stops them, reduced motion, both
+//           languages and both themes with axe, English without scripts
 //   loops   no loop flashes more than three times in a second, its restart counted
 //   links   a picture opens the Studio on the frame just seen, held: a clip, a room (skipped without HIYUKI.glb), and
 //           what a visitor without the model sees
@@ -24,9 +25,9 @@ const media = (f) => folder + 'media/' + f
 if (does('list')) {
   const links = new Map([...html.matchAll(/<a class="tile[^"]*" href="([^"]+)"(?: data-from="([^"]+)")?[^>]*>\s*<img src="media\/([\w-]+)\.jpg"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[3], m]))
   assert.deepEqual([...links.keys()].sort(), works.works.map((w) => w.id).sort(), 'the wall and works.json name other works')
-  const moves = new Map([...html.matchAll(/data-move="([\w-]+)" data-from="([^"]+)" data-href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m]))
+  const moves = new Map([...html.matchAll(/data-move="([\w-]+)" data-from="([^"]+)" data-href="([^"]+)"[^>]*><span data-l="en">([^<]+)<\/span><span data-l="vi">([^<]+)</g)].map((m) => [m[1], m]))
   assert.deepEqual([...moves.keys()], works.moves.map((w) => w.id))
-  const check = (w, href, from, name) => {
+  const check = (w, href, from, name, en) => {
     const q = new URLSearchParams(href.replaceAll('&amp;', '&').slice(2))
     assert.equal(q.get('project'), 'studio-demo', w.id)
     assert.equal(q.get('clip'), w.room ? 'lib:' + w.room : w.clip, w.id + ' opens another clip')
@@ -34,13 +35,19 @@ if (does('list')) {
     assert.equal(Number(q.get('t')), w.at, w.id + ' opens another time than its picture')
     assert.equal(q.get('shot'), w.shot ?? null, w.id)
     assert.equal(from === undefined ? undefined : Number(from), w.from, w.id + ' starts its loop elsewhere')
-    assert.equal(name, w.name)
+    assert.deepEqual([name, en], [w.name, w.en])
     assert(fs.existsSync(media(w.id + '.jpg')), w.id + ' has no picture')
     assert.equal(fs.existsSync(media(w.id + '.mp4')), !!w.seconds, w.id + ': loop')
     if (w.seconds) assert(w.at >= w.from && w.at <= w.from + w.seconds, w.id + ': its picture is outside its loop')
   }
-  for (const w of works.works) check(w, links.get(w.id)[1], links.get(w.id)[2], /<span>([^<]+)<\/span>/.exec(links.get(w.id)[4])[1])
-  for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[4])
+  for (const w of works.works) {
+    const [, vi, en] = /<span>(?:<b lang="vi">)?([^<]+)(?:<\/b> <small data-l="en">([^<]+)<\/small>)?<\/span>/.exec(links.get(w.id)[4])
+    check(w, links.get(w.id)[1], links.get(w.id)[2], vi, en)
+  }
+  // Every text has its other language beside it.
+  const said = (l) => [...html.matchAll(new RegExp(`<(\\w+) data-l="${l}"`, 'g'))].filter((m) => m[1] !== 'small').length
+  assert.equal(said('en'), said('vi'), 'a text stands in one language only')
+  for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[5], moves.get(w.id)[4])
   for (const s of works.screens) for (const t of ['light', 'dark']) assert(fs.existsSync(media(`man-${s.id}-${t}.jpg`)), s.id + ' ' + t)
   const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(works.screens.flatMap((s) => [`man-${s.id}-light.jpg`, `man-${s.id}-dark.jpg`])))
   assert.deepEqual(fs.readdirSync(folder + 'media').filter((f) => !known.has(f)), [], 'media/ holds files no work names')
@@ -55,8 +62,9 @@ const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', 
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
 const errors = []
-async function open(url = base, options = {}) {
+async function open(url = base, { lang, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', ...options })
+  if (lang) await context.addInitScript((l) => localStorage.setItem('aaa_studio_lang_v1', l), lang)
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -91,7 +99,7 @@ try {
     const first = await page.evaluate(() => {
       const inside = (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth }
       const shown = (e) => { const r = e.getBoundingClientRect(); return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= 0.6 }
-      return { head: [...document.querySelectorAll('.mid h1, .mid p, .mid .go')].map(inside), tiles: [...document.querySelectorAll('.tile')].filter(shown).length, fonts: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')) }
+      return { head: [...document.querySelectorAll('.mid h1, .mid p, .mid .go')].filter((e) => e.checkVisibility()).map(inside), tiles: [...document.querySelectorAll('.tile')].filter(shown).length, fonts: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('"', '')) }
     })
     assert.deepEqual(first.head, [true, true, true], 'the headline, its line or the button is off the first screen')
     assert(first.tiles >= 6, first.tiles + ' pictures on the first screen')
@@ -109,7 +117,7 @@ try {
     await page.waitForTimeout(200)
     assert.deepEqual([await playing(page), await page.textContent('#hold')], [[], 'Cho chạy'])
     await page.waitForTimeout(4500)
-    assert.deepEqual(await playing(page), [], 'a picture moves after Dừng hình')
+    assert.deepEqual(await playing(page), [], 'a picture moves after the button stopped them')
     await page.click('#hold')
     await page.mouse.move(640, 330)
     await page.keyboard.press('Tab')
@@ -130,44 +138,54 @@ try {
     // Both themes, whole page, no serious finding; the button changes the theme for the project list too.
     const axe = createRequire(import.meta.url).resolve('axe-core')
     await page.addScriptTag({ path: axe })
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+    for (const [lang, theme] of [['en', 'light'], ['en', 'dark'], ['vi', 'light'], ['vi', 'dark']]) {
+      await page.evaluate(([l, t]) => { document.documentElement.lang = l; document.documentElement.dataset.theme = t }, [lang, theme])
       await page.waitForTimeout(300)
       const bad = await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.flatMap((v) => v.nodes.map((n) => v.id + ' ' + n.target + ' ' + (n.any[0]?.message ?? ''))))
-      assert.deepEqual(bad, [], theme)
+      assert.deepEqual(bad, [], lang + ' ' + theme)
       const shot = await page.evaluate(() => [...document.querySelectorAll('.shot')].filter((i) => i.checkVisibility()).map((i) => /light|dark/.exec(i.src)[0]))
       assert.deepEqual(shot, [theme], 'the Studio picture of the other theme')
     }
     await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; scrollTo(0, 0) })
     await page.click('.bar [data-page-theme]')
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
+    // So does the language button, and the page comes back in the other language.
+    const said = await page.evaluate(() => document.documentElement.lang)
+    const back = page.waitForEvent('load')
+    await page.click('.bar [data-page-lang]')
+    await back
+    const now = said === 'vi' ? 'en' : 'vi'
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, [...document.querySelectorAll('h1')].filter((h) => h.checkVisibility()).map((h) => h.dataset.l).join()]), [now, now])
     await page.goto(base + 'studio')
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang]), ['dark', now])
     await context.close()
 
     // Every width: nothing sideways, no words cut, the button in sight.
-    const report = {}
-    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [821, 900], [1024, 700], [1280, 800], [1920, 1080], [2560, 1300]]) {
-      const p = await open(base, { viewport: { width, height }, reducedMotion: 'reduce' })
+    const sizes = [[320, 640], [390, 844], [768, 1024], [821, 900], [1024, 700], [1280, 800], [1920, 1080], [2560, 1300]]
+    await Promise.all(['en', 'vi'].map(async (lang) => { for (const [width, height] of sizes) {
+      const p = await open(base, { lang, viewport: { width, height }, reducedMotion: 'reduce' })
       await p.evaluate(() => document.fonts.ready)
-      report[width] = await p.evaluate(() => {
+      const got = await p.evaluate(() => {
         const cut = [...document.querySelectorAll('h1, h1 span, h2, h3, p, .go, .soft, .tile span, .moves button, #rooms strong, #rooms span, footer a')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim().slice(0, 30))
         const over = [...document.querySelectorAll('h1 span, .go, .soft')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth }).map((e) => e.textContent)
         return { side: document.documentElement.scrollWidth - innerWidth, cut, over, button: document.querySelector('.mid .go').getBoundingClientRect().bottom <= innerHeight }
       })
-      assert.deepEqual(report[width], { side: 0, cut: [], over: [], button: true }, width + ' px')
+      assert.deepEqual(got, { side: 0, cut: [], over: [], button: true }, `${lang} ${width} px`)
       // Reduced motion: still until asked.
       if (width === 1280) {
         await p.waitForTimeout(1500)
-        assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], 'Cho chạy'])
+        assert.deepEqual([await playing(p), await p.textContent('#hold')], [[], lang === 'vi' ? 'Cho chạy' : 'Play pictures'])
+        const words = await p.evaluate(() => [document.querySelector('.bar .go').innerText, document.querySelector('.bar [data-page-lang]').textContent, document.querySelector('.shot').alt.slice(0, 10), getComputedStyle(document.querySelector('.tile small')).display])
+        assert.deepEqual(words, lang === 'vi' ? ['Vào Studio', 'Tiếng Việt', 'Màn Hoạt ả', 'none'] : ['Open the Studio', 'English', 'The Studio', 'block'])
       }
       await p.context().close()
-    }
+    } }))
 
     // Without scripts: the pictures, the words and the links.
     const plain = await open(base, { javaScriptEnabled: false })
     assert.equal(await plain.locator('.tile img').count(), works.works.length)
-    assert.equal(await plain.isVisible('.mid .go'), true)
+    assert.equal((await plain.locator('.mid .go').innerText()).trim(), 'Open the Studio')
+    assert.equal(await plain.isVisible('.bar [data-page-lang]'), false, 'an empty button shows')
     assert.equal(await plain.isVisible('#hold'), false)
     await plain.context().close()
     console.log('page ok:', kb, 'KB before scrolling,', first.tiles, 'pictures on the first screen')

@@ -8,7 +8,8 @@
 //   - vi.json has no entry that nothing uses, and the same English in two blocks says the same Vietnamese;
 //   - an English text holds no Vietnamese letter;
 //   - the Vietnamese texts left outside vi.json, counted per folder, never grow (tools/test/words.json): a new text goes
-//     through t(). Names stay where they are: a line ending in `words: name` is not counted.
+//     through t(). A line ending in `words: name` (a name) or `words: both` (both languages stand there)
+//     is not counted, nor is a page's text marked data-l="vi", data-vi or lang="vi" (projects/studio-demo/landing/).
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
@@ -38,12 +39,12 @@ for (const f of files) {
   const text = readFileSync(f, 'utf8')
   const lines = text.split(/\r?\n/)
   const count = (at, what) => {
-    if (!LETTER.test(what) || /words: name\s*(-->|\*\/)?\s*$/.test(lines[at])) return
+    if (!LETTER.test(what) || /words: (name|both)\s*(-->|\*\/)?\s*$/.test(lines[at])) return
     left[folder(f)] = (left[folder(f)] ?? 0) + 1
     listed.push(`${f}:${at + 1}  ${what.replace(/\s+/g, ' ').trim().slice(0, 140)}`)
   }
   if (f.endsWith('.html')) {
-    lines.forEach((line, i) => count(i, line))
+    lines.forEach((line, i) => /data-l="vi"|data-vi=|lang="vi"/.test(line) || count(i, line))
     continue
   }
   const source = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true)
