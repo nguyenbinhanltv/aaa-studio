@@ -289,9 +289,14 @@ try {
   q = await ask('models')
   await agent('begin', q.url, q.id)
   await updateCharacter(folderOf(A), (p) => void (p.name = 'Agent đã đổi tên'))
+  // Reproduce a poll spanning the timeout. Only the request endpoint has seen the new state.
+  const lockedList = (await http('GET', '')).json
+  assert(lockedList.some((c) => c.id === A && c.job?.stage === 'lock' && !c.job.stale))
+  await page.route(routes, (route) => route.fulfill({ json: lockedList }))
   age()
   await refresh()
   n = await notice()
+  await page.unroute(routes)
   const staleUi = { notice: n, row: await row(A), dock: await v(() => document.querySelector('#studio .av-current-head .av-muted')?.textContent), close: await enabled('avatar.closeRequest') }
   assert(n.state === 'stale' && /chưa báo gì từ .*quá 30 phút/.test(n.text) && n.buttons.includes('stop:Rút lại') && n.buttons.includes('close:Đóng việc') && staleUi.row === 'Quá hạn, agent chưa báo' && staleUi.dock === 'Quá hạn, agent chưa báo' && staleUi.close, 'time limit: ' + JSON.stringify(staleUi))
   assert((await st()).locked, 'time limit: unlocked by itself')

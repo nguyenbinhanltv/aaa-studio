@@ -132,11 +132,17 @@ export function avatarWorkshop(o: {
 
   // ---- data -----------------------------------------------------------------------------------------------------
   let lastStage = "";
+  let sent = 0, applied = 0;
   async function refresh() {
+    const ticket = ++sent;
     try {
       const [items, now] = await Promise.all([api.listCharacters(), api.currentRequest()]);
+      if (ticket < applied) return;
+      applied = ticket;
       failure.set(null);
-      list.set(items);
+      // A project has one live request. The two reads can straddle a heartbeat or a timeout.
+      // Use the same snapshot for the browser rows, the lock and the request controls.
+      list.set(items.map((c) => ({ ...c, job: now?.characterId === c.id ? now : null })));
       // The log follows the request's stage and step.
       const key = now ? `${now.id}|${now.stage}|${now.index}|${now.stale ? 1 : 0}` : "";
       if (key !== lastStage) {
@@ -155,6 +161,8 @@ export function avatarWorkshop(o: {
       if (!items.some((c) => c.id === chosenId.peek())) choose(items[0]?.id ?? null);
       loaded.set(true);
     } catch (e) {
+      if (ticket < applied) return;
+      applied = ticket;
       failure.set(errorWords(e));
     }
   }
