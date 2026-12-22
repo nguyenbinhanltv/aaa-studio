@@ -515,7 +515,7 @@ export function mount(session: ProjectSession) {
       ),
   });
   const fxHead = h("div", { class: "chips st-fxhead" }),
-    fxList = h("div", { class: "st-fxlist" }),
+    fxList = h("div", { class: "st-fxlist my-2 flex flex-col gap-2" }),
     again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
     target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt hình nộm trước mặt (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
   fxHead.append(again, target);
@@ -736,7 +736,13 @@ export function mount(session: ProjectSession) {
     clips: () => measured.clips(),
     settle: () => measured.settle(),
   });
-  const shader = studioShaderLab(host.scene, labSection("Shader"));
+  const shader = studioShaderLab(host.scene, labSection("Shader"), {
+    shown: shownSection("Shader"),
+    // Held: the bar is stopped, or "back to frame N" has the fight.
+    held: () => !!tl?.clip && (tl.stopped || vfx?.api.held() !== null),
+    playing: () => !!tl?.clip,
+    where: () => `${item.id}|${tl?.clip}|${nowOf().t?.toFixed(3)}|${vfx?.api.held() ?? ""}`,
+  });
   // Ruler in character heights, a measuring line, coverage and lifetime against the reference video (plan C2).
   const measure = studioMeasure(host.scene, host.canvas, labSection("Số đo"), shell, {
     at: () => subject.at,
@@ -1078,6 +1084,7 @@ export function mount(session: ProjectSession) {
   const compare = studioCompare(labSection("So sánh"), shownSection("So sánh"), computed(() => `${onStage()}#${sourcesRev()}`), replay, {
     entries: () => sources.entries().map((e) => ({ id: e.id, name: e.name, group: GROUP_NAMES[e.group] })),
     item: () => item.id,
+    now: () => vfx?.api.active()?.id.replace(/^game:[^:]+:/, ""),
     run: (id) => void sources.run(id),
     ready: (id) => sources.ready(id),
     twice: (id, t) => replayCheck(id, 45, t),
@@ -1098,25 +1105,54 @@ export function mount(session: ProjectSession) {
     },
     hide: [measureButton, clearCosts, saveCosts],
   });
+  // The rows are built when the item's moves change; a move starting, a speed or a loop only writes what changed.
+  let fxKey: string | null = null;
+  const fxTools: (() => void)[] = [];
   function drawFx() {
-    fxList.replaceChildren();
-    for (const f of fxOf()) {
-      const row = h("div", { class: "st-fxrow" }, button({ variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx", data: { fx: f.id } } }, h("span", { lang: langOf(f.name) }, f.name), h("em", null, f.how)));
-      row.classList.toggle("on", lastFx === f);
-      if (!weaponOf()) {
-        for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const) {
-          const on = lastFx === f && tl?.speed === r,
-            title = on ? "Về tốc độ thường" : `Phát chậm ${what}`;
-          row.append(button({ variant: "bare", cmd: "fx.slow", args: { id: f.id, rate: r }, label: `${f.name}: ${title}`, attrs: { class: "st-mini", data: { slow: r }, title, "aria-pressed": String(on) } }, text));
-        }
-        const title = looped === f ? "Thôi lặp" : "Lặp liên tục";
-        row.append(button({ variant: "bare", cmd: "fx.loop", args: f.id, label: `${f.name}: ${title}`, attrs: { class: "st-mini", data: { loop: f.id }, title, "aria-pressed": String(looped === f) } }, icon("repeat")));
-      }
-      fxList.append(row);
+    const fxs = fxOf(),
+      key = fxs.length || !avatarOn(item) ? [item.id, ...fxs.map((f) => f.id)].join("|") : "";
+    if (key !== fxKey) {
+      fxKey = key;
+      fxTools.length = 0;
+      fxList.replaceChildren(...fxs.map(fxRow));
+      if (!fxs.length && !avatarOn(item)) fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
     }
-    if (!fxList.children.length && !avatarOn(item))
-      fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
+    for (const f of fxTools) f();
     headChips();
+  }
+  const MINI =
+    "st-mini inline-flex size-7 min-h-7 flex-none cursor-pointer items-center justify-center rounded-pill border border-solid border-transparent bg-transparent p-0 font-sans text-xs text-dim hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-accent [&>svg]:size-3.5";
+  function fxRow(f: Fx) {
+    const row = h(
+      "div",
+      { class: "st-fxrow flex items-center gap-0.5 rounded-xl border border-solid border-line bg-inset pr-1.5 data-[on=true]:border-accent data-[on=true]:bg-tint" },
+      button(
+        { variant: "bare", cmd: "fx.play", args: f.id, attrs: { class: "st-fx flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0 rounded-xl border-0 bg-transparent px-3 py-2 text-left font-sans text-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus", data: { fx: f.id } } },
+        h("span", { lang: langOf(f.name) }, f.name),
+        h("em", { class: "text-xs font-normal text-dim not-italic" }, f.how),
+      ),
+    );
+    /** A small button of the row: its state and its words follow `on()`. */
+    const mini = (cmd: string, args: unknown, data: Record<string, string | number>, face: Node | string, on: () => boolean, say: (on: boolean) => string) => {
+      const b = button({ variant: "bare", cmd, args, attrs: { class: MINI, data } }, face);
+      let was: boolean | null = null;
+      fxTools.push(() => {
+        const now = on();
+        if (now === was) return;
+        was = now;
+        b.setAttribute("aria-pressed", String(now));
+        b.title = say(now);
+        b.setAttribute("aria-label", `${f.name}: ${b.title}`);
+      });
+      row.append(b);
+    };
+    fxTools.push(() => row.dataset.on !== String(lastFx?.id === f.id) && (row.dataset.on = String(lastFx?.id === f.id)));
+    if (!weaponOf()) {
+      for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const)
+        mini("fx.slow", { id: f.id, rate: r }, { slow: r }, text, () => lastFx?.id === f.id && tl?.speed === r, (on) => (on ? "Về tốc độ thường" : `Phát chậm ${what}`));
+      mini("fx.loop", f.id, { loop: f.id }, icon("repeat"), () => looped?.id === f.id, (on) => (on ? "Thôi lặp" : "Lặp liên tục"));
+    }
+    return row;
   }
   /** The move head: Phát lại follows the entry seen last; U2.5: Hình nộm, Hit-stop and Rung act on the fight, so they show
    *  only for its items (the boss has no Hình nộm), never for a VRM character, a weapon or a local model. */
@@ -2463,6 +2499,8 @@ export function mount(session: ProjectSession) {
     presets: () => (skill ? [skill.current()] : []),
     loadPresets: (p) => void skill?.open(JSON.stringify(p[0])),
   });
+  // Its Hit-stop and Rung stand in the move head: off for an item that fights nothing.
+  headChips();
   Object.assign((window as unknown as { __studio: { perf: object } }).__studio.perf, { memory: perf.memory, hud: hud.state });
   Object.assign((window as unknown as { __studio: object }).__studio, { qa });
   // ---- U1.1 and U1.3: the error channel's and the messages' test handles (docs/development/studio-hooks.md) -----------
