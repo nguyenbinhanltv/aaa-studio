@@ -1,13 +1,14 @@
 // The studio's rig inspector: the subject's skins and joints, its blendshapes, a skeleton overlay, sockets, the material
 // modes (Gốc, Wireframe, Trọng số, Xương chi phối) and the gaze. It reads the scene graph and never changes the game's own
 // materials: a mode is a second skinned mesh on the same skeleton, drawn over the body (the weights) or in its place (the
-// wireframe hides the body while it is on). Blendshape overrides are applied in the scene's onBeforeRender, after the game
-// has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
+// wireframe hides the body while it is on). Blendshape overrides are applied before each draw (render hook rig.hold,
+// apps/studio/renderhooks.ts), after the game has posed the frame. Every overlay is compiled (renderer.compileAsync) when the subject is first read, so turning one on
 // links no shader program.
 // See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
 // Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
 // through the history (apps/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -482,15 +483,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     });
     return true;
   }
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
-    const [r, , camera, into] = a as unknown as [T.WebGLRenderer, T.Scene, T.Camera, T.WebGLRenderTarget | null];
+  renderHooks(scene).before("rig.hold", (r, _scene, camera, into = null) => {
     device = { r, camera, target: into };
     for (const fn of seen.splice(0)) fn();
     for (const [m, h] of held) for (const [i, v] of h) if (m.morphTargetInfluences) m.morphTargetInfluences[i] = v;
     gazeFrame();
-  };
+  });
 
   // ---- Drawer ----------------------------------------------------------------
   const head0 = h("div", { class: "chips" });

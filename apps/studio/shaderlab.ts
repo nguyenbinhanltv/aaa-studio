@@ -1,5 +1,5 @@
 // The studio's shader lab: the uniforms of every shader material in the scene, live. A value set here is held over
-// the game's own writes (applied in the scene's onBeforeRender, after the game has updated the frame), so an effect's
+// the game's own writes (applied before each draw by render hook shader.hold, after the game has updated the frame), so an effect's
 // `uProgress` can be scrubbed by hand. Presets of held values are kept in this browser (localStorage) and as JSON.
 // See docs/studio/guide.md. Material keys (U2.4) come from apps/studio/shaderkeys.ts: the scene path and name, stable
 // through visibility and reloads; presets and links saved with the older keys are still found.
@@ -11,6 +11,7 @@
 // "Trả hết", applying and deleting a preset. Letting a uniform go writes back the value it had when it was first held,
 // so an undo gives back the game's value even for a uniform the game never writes again.
 import * as T from "three";
+import { renderHooks } from "./renderhooks";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -184,11 +185,9 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   }
   /** After an undo or redo: the rows show the material's values again, if it is the one on the list. */
   const redraw = (m: T.ShaderMaterial) => find(pick.value) === m && drawUniforms();
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) {
-    before.apply(this, a);
+  renderHooks(scene).before("shader.hold", () => {
     if (held.size) apply();
-  };
+  });
   function value(key: string, name: string) {
     return uniforms(key).find((u) => u.name === name)?.value ?? null;
   }
