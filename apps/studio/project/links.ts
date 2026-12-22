@@ -4,11 +4,15 @@
 // /?project=<id> both stay as they are; the builder only adds what is missing.
 import { activeProject } from "./storage";
 
-/** Flags that act once, on the page that was opened with them: opening the project panel, showing a saved model. */
-export const ONE_TIME = ["manage", "model"] as const;
+/** The parameters, besides a link's own (apps/studio/state.ts), that describe the page and stay in its address and in
+ *  every link made from it (U1.6): the project; the bare fight's test pages (`qa`, `teamQA`, `rate`); the workshop's
+ *  in-browser mock (`avatars=mock`); the Iai audition's mode (`iai`); the fitting copy of the katana (`equip`). Any
+ *  other parameter is read as the page opens and then dropped: the one-time flags `manage` (open Dự án), `model` (show
+ *  a saved model) and `practice` (enter the Phòng tập) act once, on the page that was opened with them. */
+export const KEPT = ["project", "qa", "teamQA", "rate", "avatars", "iai", "equip"] as const;
 
-/** The address of `params` on this page's path, for the open project: its own parameters first, then `project`. A
- *  one-time flag stays only when `params` names it. */
+/** The address of `params` on this page's path, for the open project: its own parameters first, then `project`.
+ *  Only what `params` names goes in (a one-time flag too, when it is named). */
 export function projectLink(params: Record<string, string | number | undefined> | URLSearchParams = {}): string {
   const q = new URLSearchParams();
   const given = params instanceof URLSearchParams ? [...params] : Object.entries(params);
