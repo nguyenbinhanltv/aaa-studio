@@ -6,6 +6,7 @@
 //   avatar.rigJoint    {joint, value}  one joint of the test (Nâng hạ tay, Khuỷu tay, Đầu gối, Vặn người, Nghiêng đầu)
 //   avatar.rigReset    Shift+T  back to the rest pose
 //   avatar.rigShake    Shift+J  shake the figure once
+import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { button } from "../../ui/button";
 import { bind, commands } from "../../ui/commands";
@@ -25,11 +26,11 @@ export function rigTools(s: LateState, c: LateContext) {
     return true;
   };
   commands.add(
-    { id: "avatar.rigBones", title: "Hiện hoặc ẩn xương chuẩn", group: GROUP, keys: ["Shift+B"], ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
-    { id: "avatar.rigSprings", title: "Hiện hoặc ẩn xương đung đưa", group: GROUP, ...on, run: () => (s.springs.set(!s.springs.peek()), s.springs.peek()) },
-    { id: "avatar.rigJoint", title: "Thử khớp", group: GROUP, ...on, run: joint },
-    { id: "avatar.rigReset", title: "Về tư thế đầu", group: GROUP, keys: ["Shift+T"], ...on, run: () => (s.joints.set(restJoints()), true) },
-    { id: "avatar.rigShake", title: "Lắc thử phần đung đưa", group: GROUP, keys: ["Shift+J"], ...on, run: () => (s.shake.set(s.shake.peek() + 1), true) },
+    { id: "avatar.rigBones", title: t("Show or hide the standard bones"), group: GROUP, keys: ["Shift+B"], ...on, run: () => (s.bones.set(!s.bones.peek()), s.bones.peek()) },
+    { id: "avatar.rigSprings", title: t("Show or hide the swaying bones"), group: GROUP, ...on, run: () => (s.springs.set(!s.springs.peek()), s.springs.peek()) },
+    { id: "avatar.rigJoint", title: t("Try the joints"), group: GROUP, ...on, run: joint },
+    { id: "avatar.rigReset", title: t("Back to the first pose"), group: GROUP, keys: ["Shift+T"], ...on, run: () => (s.joints.set(restJoints()), true) },
+    { id: "avatar.rigShake", title: t("Shake the swaying parts"), group: GROUP, keys: ["Shift+J"], ...on, run: () => (s.shake.set(s.shake.peek() + 1), true) },
   );
   offer("avatar.rigJoint", () => JOINTS.flatMap(([joint, label, lo, hi]) => [...new Set([lo, Math.round((lo + hi) / 2), hi])].map((value) => ({ label: `${label}: ${value}°`, args: { joint, value } }))));
 
@@ -41,8 +42,8 @@ export function rigTools(s: LateState, c: LateContext) {
     const row = h("label", { class: "avl-check" }, box.root, h("span", null, words), n);
     return { row, box, n };
   };
-  const std = show("avatar.rigBones", "Xương chuẩn");
-  const spr = show("avatar.rigSprings", "Xương đung đưa");
+  const std = show("avatar.rigBones", t("Standard bones"));
+  const spr = show("avatar.rigSprings", t("Swaying bones"));
   effect(() => std.box.set(s.bones()));
   effect(() => spr.box.set(s.springs()));
   effect(() => {
@@ -67,9 +68,9 @@ export function rigTools(s: LateState, c: LateContext) {
   const act = h(
     "div",
     { class: "avl-row" },
-    button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: "Về tư thế đầu (Shift+T)" } }, "Về tư thế đầu"),
-    button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: "Lắc thử phần đung đưa (Shift+J)" } }, "Lắc thử phần đung đưa"),
+    button({ variant: "outline", size: "sm", cmd: "avatar.rigReset", attrs: { title: t("Back to the first pose (Shift+T)") } }, t("Back to the first pose")),
+    button({ variant: "outline", size: "sm", cmd: "avatar.rigShake", attrs: { title: t("Shake the swaying parts (Shift+J)") } }, t("Shake the swaying parts")),
   );
-  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", "Hiện", std.row, spr.row), section("rig-test", "Thử khớp", ...sliders.map((x) => x.row), act));
+  const root = h("fieldset", { class: "avl-group", data: { late: "rig" } }, section("rig-show", t("Show"), std.row, spr.row), section("rig-test", t("Try the joints"), ...sliders.map((x) => x.row), act));
   return root;
 }

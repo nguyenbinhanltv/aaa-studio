@@ -11,7 +11,7 @@
 // Commands: avatar.stop (Shift+X), avatar.recopy, avatar.closeRequest, avatar.freeSkill, avatar.freeAttach.
 // The kit's behaviour the screen keeps: one request at a time; Rút lại on a copied request takes it back without
 // asking; stopping a working request puts the character back as it was at begin; a failure stays until it is closed.
-import { when } from "../lang";
+import { when, t } from "../lang";
 import { progress } from "../ui/bits";
 import { h } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -25,7 +25,7 @@ import { switchControl } from "../ui/toggle";
 import { errorWords, type AvatarApi, type Character, type Request } from "./api";
 import { FREE_SKILLS, kindOf, placeName, RUNNING, workList, type FreeSkill, type KindId, type Place } from "./steps";
 
-const GROUP = "Xưởng nhân vật";
+const GROUP = t("Character workshop");
 /** The widest picture of the view sent with a free request. */
 const PICTURE_WIDTH = 1280;
 
@@ -93,13 +93,13 @@ export function requestFlow(c: RequestContext) {
       out.width = Math.max(1, Math.round(frame.width * scale));
       out.height = Math.max(1, Math.round(frame.height * scale));
       out.getContext("2d")!.drawImage(frame, 0, 0, out.width, out.height);
-      const png = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error("Không đọc được hình trên sân"))), "image/png"));
+      const png = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error(t("The picture on the stage could not be read")))), "image/png"));
       await api.attachRequest(requestId, png);
-      c.note("Đã gửi ảnh màn hình kèm lời nhờ");
+      c.note(t("Sent the picture of the screen with the request"));
       return true;
     } catch (e) {
       // As in the kit, the request stands without its picture.
-      c.toast("Không gửi được ảnh màn hình: " + errorWords(e));
+      c.toast(t("Could not send the picture of the screen: {e}", { e: errorWords(e) }));
       return false;
     }
   }
@@ -109,31 +109,31 @@ export function requestFlow(c: RequestContext) {
   function open(characterId: string, kind: KindId, input: Record<string, unknown>, draft: { request: Request; text: string }) {
     const k = kindOf(kind);
     let made: string | null = null;
-    const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : `${placeName(k.from)} (bước giữ nguyên)`;
+    const route = k.to && k.to !== k.from ? `${placeName(k.from)} → ${placeName(k.to)}` : t("{from} (the step stays)", { from: placeName(k.from) });
     const box = textarea({ value: draft.text, rows: 10, spellcheck: "false", class: "av-request-text", data: { field: "request-text" } });
-    const f = field({ label: "Lời nhờ gửi agent", control: box, hint: "Sửa được trước khi chép. Chép rồi dán vào Claude Code hoặc Codex; agent báo tiến độ về Xưởng." });
-    const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: "Đặt lại lời nhờ như server đã soạn" } }, "Đặt lại lời nhờ");
+    const f = field({ label: t("Request to the agent"), control: box, hint: t("You can edit it before you copy it. Copy it, then paste it into Claude Code or Codex; the agent reports its progress here.") });
+    const reset = button({ variant: "outline", size: "sm", onClick: () => ((box.value = draft.text), box.focus()), attrs: { data: { act: "reset-request" }, title: t("Put back the request as the server wrote it") } }, t("Reset the request"));
     const problem = h("p", { class: "av-request-error", role: "alert", hidden: true });
-    const draftView = h("div", { class: "av-request-body" }, h("p", { class: "av-request-route" }, h("strong", null, "Bước: "), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
-    const waitLine = h("p", { class: "av-request-wait", role: "status" }, "Đang chờ agent nhận việc…");
+    const draftView = h("div", { class: "av-request-body" }, h("p", { class: "av-request-route" }, h("strong", null, t("Step: ")), route), f.root, h("div", { class: "av-request-row" }, reset), problem);
+    const waitLine = h("p", { class: "av-request-wait", role: "status" }, t("Waiting for the agent to take the job…"));
     const manual = h("div", { class: "av-request-body", hidden: true });
     const waitView = h(
       "div",
       { class: "av-request-body", hidden: true },
-      h("ol", { class: "av-request-how" }, h("li", null, "Đã chép lời nhờ."), h("li", null, "Dán vào phiên Claude Code hoặc Codex.")),
+      h("ol", { class: "av-request-how" }, h("li", null, t("The request is copied.")), h("li", null, t("Paste it into a Claude Code or Codex session."))),
       waitLine,
       manual,
     );
-    const copyButton = button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, "Chép lời nhờ");
-    const draftFoot = [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), copyButton];
+    const copyButton = button({ onClick: () => void copy(), attrs: { data: { act: "copy-request" } } }, t("Copy the request"));
+    const draftFoot = [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), copyButton];
     const waitFoot = [
-      button({ variant: "outline", cmd: "avatar.stop", attrs: { data: { act: "withdraw" }, title: "Rút lời nhờ lại: agent không nhận được nữa" } }, "Rút lại"),
-      button({ variant: "outline", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: "Chép lời nhờ vào bộ nhớ tạm lần nữa" } }, "Chép lại"),
-      button({ onClick: () => d.close(), attrs: { data: { act: "hide" }, title: "Đóng hộp này; lời nhờ vẫn chờ agent (xem ở Tiến trình)" } }, "Đóng"),
+      button({ variant: "outline", cmd: "avatar.stop", attrs: { data: { act: "withdraw" }, title: t("Withdraw the request: the agent can no longer take it") } }, t("Withdraw")),
+      button({ variant: "outline", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again")),
+      button({ onClick: () => d.close(), attrs: { data: { act: "hide" }, title: t("Close this box; the request still waits for the agent (see Progress)") } }, t("Close")),
     ];
     let watch = () => {};
     const d = dialog({
-      title: `Nhờ agent: ${k.title}`,
+      title: t("Ask the agent: {title}", { title: k.title }),
       description: k.makes,
       className: "av-request",
       body: [draftView, waitView],
@@ -155,10 +155,10 @@ export function requestFlow(c: RequestContext) {
       } catch (e) {
         // The dialog stays on the draft with the reason (the kit's toast), so the user can try again or cancel.
         const words = errorWords(e);
-        put(problem, "Chưa nhờ được: " + words);
+        put(problem, t("Not asked yet: {words}", { words }));
         problem.hidden = false;
         copyButton.disabled = false;
-        c.note("Không gửi được lời nhờ: " + words);
+        c.note(t("Could not send the request: {words}", { words }));
         return;
       }
       const copied = await copyText(text, d.content);
@@ -170,11 +170,11 @@ export function requestFlow(c: RequestContext) {
       if (!copied) {
         // The request is made either way: its text is here (and in Tiến trình) to copy by hand.
         const again = textarea({ value: text, rows: 6, readOnly: true, class: "av-request-text", data: { field: "request-copy" } });
-        manual.replaceChildren(field({ label: "Chép bằng tay", control: again, hint: keyText("Không chép được vào bộ nhớ tạm. Chọn chữ trong ô rồi nhấn Ctrl+C.") }).root);
+        manual.replaceChildren(field({ label: t("Copy it by hand"), control: again, hint: keyText(t("It could not be copied to the clipboard. Select the text in the box, then press Ctrl+C.")) }).root);
         manual.hidden = false;
         again.select();
       }
-      c.toast(copied ? "Đã chép lời nhờ. Dán vào agent để bắt đầu." : "Chưa chép được vào bộ nhớ tạm: chép lời nhờ bằng tay.");
+      c.toast(copied ? t("The request is copied. Paste it to the agent to start.") : t("It could not be copied to the clipboard: copy the request by hand."));
       await c.refresh();
       if (copied) (waitFoot[1] as HTMLElement).focus();
     }
@@ -194,8 +194,8 @@ export function requestFlow(c: RequestContext) {
       draft = await api.previewRequest(characterId, kind, input);
     } catch (e) {
       const words = errorWords(e);
-      c.toast("Không soạn được lời nhờ: " + words);
-      c.note("Không soạn được lời nhờ: " + words);
+      c.toast(t("Could not write the request: {words}", { words }));
+      c.note(t("Could not write the request: {words}", { words }));
       return undefined;
     }
     open(characterId, kind, input, draft);
@@ -209,17 +209,17 @@ export function requestFlow(c: RequestContext) {
     if (!r || (id && r.id !== id)) return false;
     const failed = r.stage === "failed",
       working = RUNNING.includes(r.stage);
-    if (working && !sure && !(await c.ask("Dừng việc của agent?", "Nhân vật trở về như trước khi agent bắt đầu; phần agent làm dở không được dùng và không tiếp tục giữa chừng được.", "Dừng việc"))) return false;
+    if (working && !sure && !(await c.ask(t("Stop the agent's job?"), t("The character goes back to how it was before the agent started; the unfinished work is not used and cannot be continued."), t("Stop the job")))) return false;
     try {
       await (failed ? api.dismissFailure(r.id) : api.cancelJob(r.id));
     } catch (e) {
       const words = errorWords(e);
-      c.toast((failed ? "Không đóng được lỗi: " : working ? "Không dừng được: " : "Không rút lại được: ") + words);
-      c.note((failed ? "Không đóng được lỗi: " : "Không dừng được: ") + words);
+      c.toast(failed ? t("Could not close the error: {words}", { words }) : working ? t("Could not stop it: {words}", { words }) : t("Could not withdraw it: {words}", { words }));
+      c.note(failed ? t("Could not close the error: {words}", { words }) : t("Could not stop it: {words}", { words }));
       await c.refresh();
       return false;
     }
-    c.toast(failed ? "Đã đóng lỗi của agent." : working ? "Đã dừng. Nhân vật trở về như trước khi agent bắt đầu; dừng cả agent trong phiên chat." : "Đã rút lời nhờ.");
+    c.toast(failed ? t("The agent's error is closed.") : working ? t("Stopped. The character is as it was before the agent started; stop the agent in its chat session too.") : t("The request is withdrawn."));
     await c.refresh();
     return true;
   }
@@ -227,16 +227,16 @@ export function requestFlow(c: RequestContext) {
   async function closeStale(sure = false) {
     const r = c.request.peek();
     if (!r?.stale) return false;
-    if (RUNNING.includes(r.stage) && !sure && !(await c.ask("Đóng việc quá hạn?", "Việc kết thúc, nhân vật giữ những gì agent đã lưu và không sang bước sau. Nếu agent báo về sau, nó được bảo dừng.", "Đóng việc"))) return false;
+    if (RUNNING.includes(r.stage) && !sure && !(await c.ask(t("Close the overdue job?"), t("The job ends; the character keeps what the agent has saved and does not go to the next step. If the agent reports later, it is told to stop."), t("Close the job")))) return false;
     try {
       await api.closeRequest(r.id);
     } catch (e) {
-      c.toast("Không đóng được việc: " + errorWords(e));
+      c.toast(t("Could not close the job: {e}", { e: errorWords(e) }));
       await c.refresh();
       return false;
     }
-    c.toast("Đã đóng việc quá hạn. Nhân vật giữ những gì agent đã lưu.");
-    c.note(`Đóng việc quá hạn: ${kindOf(r.kind).title} (${c.nameOf(r.characterId)})`);
+    c.toast(t("The overdue job is closed. The character keeps what the agent has saved."));
+    c.note(t("Closed the overdue job: {title} ({characterId})", { title: kindOf(r.kind).title, characterId: c.nameOf(r.characterId) }));
     await c.refresh();
     return true;
   }
@@ -246,7 +246,7 @@ export function requestFlow(c: RequestContext) {
     if (!r || r.stage !== "copied") return false;
     const text = r.text ?? (await api.currentRequest().catch(() => null))?.text ?? "";
     const ok = !!text && (await copyText(text, document.body));
-    c.toast(ok ? "Đã chép lại lời nhờ. Dán vào agent." : keyText("Không chép được: chọn chữ của lời nhờ trong Tiến trình rồi nhấn Ctrl+C."));
+    c.toast(ok ? t("The request is copied again. Paste it to the agent.") : keyText(t("It could not be copied: select the request's text in Progress, then press Ctrl+C.")));
     return ok;
   }
 
@@ -255,13 +255,13 @@ export function requestFlow(c: RequestContext) {
   function notice(mine: boolean) {
     const say = h("p", { class: "av-notice-text" });
     const fault = h("p", { class: "av-error", role: "alert", hidden: true });
-    const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, "Dừng việc của agent");
-    const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: "Chép lời nhờ vào bộ nhớ tạm lần nữa" } }, "Chép lại");
-    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: "Kết thúc việc quá hạn, giữ những gì agent đã lưu" } }, "Đóng việc");
+    const stopB = button({ variant: "outline", size: "sm", cmd: "avatar.stop", attrs: { data: { act: "stop" } } }, t("Stop the agent's job"));
+    const recopyB = button({ variant: "outline", size: "sm", cmd: "avatar.recopy", attrs: { data: { act: "recopy" }, title: t("Copy the request to the clipboard again") } }, t("Copy again"));
+    const closeB = button({ variant: "outline", size: "sm", cmd: "avatar.closeRequest", attrs: { data: { act: "close" }, title: t("End the overdue job and keep what the agent has saved") } }, t("Close the job"));
     const text = textarea({ rows: 4, readOnly: true, class: "av-request-text", data: { field: "request-copied" } });
-    const textField = field({ label: "Lời nhờ đã chép", control: text });
+    const textField = field({ label: t("Copied request"), control: text });
     // UX8: how far the agent is, beside the step's button (Tiến trình has the whole list of its steps).
-    const bar = progress("Tiến độ của agent ở bước này", 100);
+    const bar = progress(t("The agent's progress in this step"), 100);
     const at = h("p", { class: "m-0 text-xs text-dim" });
     const far = mine ? h("div", { class: "flex flex-col gap-1", hidden: true }, bar.root, at) : null;
     const root = h("div", { class: "av-notice", hidden: true, data: { notice: "" } }, say, far, fault, mine ? null : textField.root, h("div", { class: "av-notice-actions" }, recopyB, stopB, closeB));
@@ -277,24 +277,24 @@ export function requestFlow(c: RequestContext) {
       put(
         say,
         state === "copied"
-          ? `Đã chép lời nhờ${who}. Dán vào Claude Code hoặc Codex để agent bắt đầu.`
+          ? t("The request is copied{who}. Paste it into Claude Code or Codex so the agent can start.", { who })
           : state === "working"
-            ? `Agent đang làm${who}: mọi thao tác ghi trên nhân vật này tạm khóa.`
+            ? t("The agent is working{who}: nothing can be changed on this character for now.", { who })
             : state === "stale"
-              ? `Agent chưa báo gì từ ${clock(r.seenAt)}${who}, quá ${limitOf(r)} phút. Có thể agent đã dừng: rút lại để nhân vật về như trước, hoặc đóng việc để giữ phần đã làm.`
-              : `Việc không xong${who}.`,
+              ? t("The agent has not reported since {seenAt}{who}, more than {r} minutes. It may have stopped: withdraw to put the character back, or close the job to keep what is done.", { seenAt: clock(r.seenAt), who, r: limitOf(r) })
+              : t("The job did not finish{who}.", { who }),
       );
       if (far) {
         far.hidden = !RUNNING.includes(r.stage);
         bar.set(Math.round(r.progress * 100));
-        put(at, r.index >= 0 && r.steps[r.index] ? `Bước ${r.index + 1}/${r.steps.length}: ${workList(r)[r.index]}` : "Agent đang chuẩn bị");
+        put(at, r.index >= 0 && r.steps[r.index] ? t("Step {index}/{n}: {r}", { index: r.index + 1, n: r.steps.length, r: workList(r)[r.index] }) : t("The agent is getting ready"));
       }
       fault.hidden = state !== "failed";
-      put(fault, state === "failed" ? `Agent báo lỗi: ${r.error?.message ?? ""}` : "");
+      put(fault, state === "failed" ? t("The agent reports an error: {error}", { error: r.error?.message ?? "" }) : "");
       recopyB.hidden = r.stage !== "copied";
       closeB.hidden = state !== "stale";
-      put(stopB, state === "failed" ? "Đóng lỗi" : state === "working" ? "Dừng việc của agent" : "Rút lại");
-      const tip = state === "failed" ? "Đóng lỗi (Shift+X)" : state === "working" ? "Dừng việc của agent, nhân vật về như trước (Shift+X)" : "Rút lại: nhân vật về như trước khi nhờ (Shift+X)";
+      put(stopB, state === "failed" ? t("Close the error") : state === "working" ? t("Stop the agent's job") : t("Withdraw"));
+      const tip = state === "failed" ? t("Close the error (Shift+X)") : state === "working" ? t("Stop the agent's job and put the character back (Shift+X)") : t("Withdraw: the character goes back to how it was before you asked (Shift+X)");
       if (stopB.title !== tip) stopB.title = tip;
       textField.root.hidden = mine || r.stage !== "copied" || !r.text;
       if (text.value !== (r.text ?? "")) text.value = r.text ?? "";
@@ -305,25 +305,25 @@ export function requestFlow(c: RequestContext) {
   // ---- the free request's panel -------------------------------------------------------------------------------------
   const skills = h(
     "div",
-    { class: "av-skills", role: "group", "aria-label": "Loại việc" },
+    { class: "av-skills", role: "group", "aria-label": t("Kind of job") },
     FREE_SKILLS.map(([id, words, hint]) => button({ variant: "outline", size: "sm", cmd: "avatar.freeSkill", args: id, attrs: { data: { skill: id }, title: hint } }, words)),
   );
   effect(() => {
     const now = skill();
     for (const b of skills.querySelectorAll<HTMLButtonElement>("button")) pressed(b, b.dataset.skill === now);
   });
-  const freeBox = textarea({ rows: 4, maxLength: 4000, placeholder: "Ví dụ: cắt mái ngắn hơn một chút", data: { field: "free-text" } });
+  const freeBox = textarea({ rows: 4, maxLength: 4000, placeholder: t("For example: cut the fringe a little shorter"), data: { field: "free-text" } });
   freeBox.addEventListener("input", () => freeText.set(freeBox.value));
-  const attachSwitch = switchControl({ label: "Gửi kèm ảnh màn hình hiện tại" });
+  const attachSwitch = switchControl({ label: t("Send a picture of the screen now with it") });
   bind(attachSwitch.root, "avatar.freeAttach");
   effect(() => attachSwitch.set(attach()));
   const freePanel = h(
     "div",
     { class: "av-free", data: { slot: "free-request" } },
-    h("h4", { class: "av-pane-subtitle" }, "Nhờ agent sửa nhân vật đã xong"),
+    h("h4", { class: "av-pane-subtitle" }, t("Ask the agent to change the finished character")),
     skills,
-    field({ label: "Việc cần làm", control: freeBox, hint: "Tối đa 4.000 ký tự." }).root,
-    h("label", { class: "av-switch" }, attachSwitch.root, h("span", null, "Gửi kèm ảnh màn hình hiện tại")),
+    field({ label: t("What to do"), control: freeBox, hint: t("4,000 characters at most.") }).root,
+    h("label", { class: "av-switch" }, attachSwitch.root, h("span", null, t("Send a picture of the screen now with it"))),
   );
   effect(() => {
     const r = c.request();
@@ -336,43 +336,43 @@ export function requestFlow(c: RequestContext) {
   commands.add(
     {
       id: "avatar.stop",
-      title: "Dừng việc của agent, rút lời nhờ hoặc đóng lỗi",
+      title: t("Stop the agent's job, withdraw the request or close the error"),
       group: GROUP,
       keys: ["Shift+X"],
       enabled: () => inWs() && !!c.request(),
-      why: () => (!inWs() ? "chỉ dùng trong Xưởng nhân vật" : "không có việc nào đang nhờ agent"),
+      why: () => (!inWs() ? t("only in the Character workshop") : t("the agent has no job")),
       run: (sure) => stop(sure === true),
     },
     {
       id: "avatar.recopy",
-      title: "Chép lại lời nhờ",
+      title: t("Copy the request again"),
       group: GROUP,
       enabled: () => inWs() && c.request()?.stage === "copied",
-      why: () => (!inWs() ? "chỉ dùng trong Xưởng nhân vật" : "không có lời nhờ nào đang chờ agent"),
+      why: () => (!inWs() ? t("only in the Character workshop") : t("no request is waiting for the agent")),
       run: () => recopy(),
     },
     {
       id: "avatar.closeRequest",
-      title: "Đóng việc quá hạn, giữ phần agent đã lưu",
+      title: t("Close the overdue job and keep what the agent has saved"),
       group: GROUP,
       enabled: () => inWs() && !!c.request()?.stale,
-      why: () => (!inWs() ? "chỉ dùng trong Xưởng nhân vật" : "chỉ khi agent quá hạn chưa báo"),
+      why: () => (!inWs() ? t("only in the Character workshop") : t("only when the agent is overdue")),
       run: (sure) => closeStale(sure === true),
     },
     {
       id: "avatar.freeSkill",
-      title: "Chọn loại việc nhờ agent sửa",
+      title: t("Choose the kind of change to ask for"),
       group: GROUP,
       enabled: atFinished,
-      why: () => (!inWs() ? "chỉ dùng trong Xưởng nhân vật" : "chỉ ở bước Đã xong, khi agent không làm"),
+      why: () => (!inWs() ? t("only in the Character workshop") : t("only in the Finished step, while the agent is not working")),
       run: (a) => (FREE_SKILLS.some(([id]) => id === a) ? (skill.set(a as FreeSkill), true) : false),
     },
     {
       id: "avatar.freeAttach",
-      title: "Gửi kèm ảnh màn hình: bật hoặc tắt",
+      title: t("Send a picture of the screen with it: on or off"),
       group: GROUP,
       enabled: atFinished,
-      why: () => (!inWs() ? "chỉ dùng trong Xưởng nhân vật" : "chỉ ở bước Đã xong, khi agent không làm"),
+      why: () => (!inWs() ? t("only in the Character workshop") : t("only in the Finished step, while the agent is not working")),
       run: (a) => (attach.set(typeof a === "boolean" ? a : !attach.peek()), attach.peek()),
     },
   );
@@ -388,7 +388,7 @@ export function requestFlow(c: RequestContext) {
     freePanel,
     freeInput,
     /** The free request needs words (the kit's button is off without them). */
-    freeWhy: () => (freeText().trim() ? undefined : "chưa ghi việc cần làm"),
+    freeWhy: () => (freeText().trim() ? undefined : t("what to do is not written yet")),
     /** The free request's state, for the tests. */
     freeState: () => ({ skill: skill.peek(), text: freeText.peek(), attach: attach.peek() }),
   };

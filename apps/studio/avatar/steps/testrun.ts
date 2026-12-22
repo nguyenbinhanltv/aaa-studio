@@ -4,6 +4,7 @@
 //   avatar.motion       {id}     walk, idle, pose or a motion the user added
 //   avatar.motionPlay   Shift+U  pause or go on
 //   avatar.motionAdd    Shift+M  add a VRMA (a file picker, or the file as argument)
+import { t } from "../../lang";
 import { h, keyed } from "../../ui/dom";
 import { button } from "../../ui/button";
 import { commands } from "../../ui/commands";
@@ -49,24 +50,24 @@ export function motionTools(s: LateState, c: LateContext) {
   });
   async function add(file?: Blob) {
     if (!file) return void picker.click();
-    if (!(await isVrma(file))) return void c.toast("Tệp này không dùng làm chuyển động được: cần tệp VRMA (hoạt ảnh VRM).");
+    if (!(await isVrma(file))) return void c.toast(t("This file cannot be used as a motion: it needs a VRMA file (a VRM animation)."));
     try {
       const m = await c.api.addMotion(file, (file as File).name ?? "");
       await list();
       s.motion.set(m.id);
       s.playing.set(true);
-      c.toast("Đã thêm chuyển động: " + m.name);
-      c.note("Thêm chuyển động " + m.name);
+      c.toast(t("Added the motion {name}", { name: m.name }));
+      c.note(t("Add the motion {name}", { name: m.name }));
       return m.id;
     } catch (e) {
-      c.toast("Không thêm được chuyển động: " + errorWords(e));
+      c.toast(t("Could not add the motion: {e}", { e: errorWords(e) }));
     }
   }
 
   commands.add(
     {
       id: "avatar.motion",
-      title: "Chọn chuyển động",
+      title: t("Choose a motion"),
       group: GROUP,
       ...on,
       run: (a) => {
@@ -77,12 +78,12 @@ export function motionTools(s: LateState, c: LateContext) {
         return true;
       },
     },
-    { id: "avatar.motionPlay", title: "Chạy hoặc tạm dừng chuyển động", group: GROUP, keys: ["Shift+U"], ...when(s, c, ["review", "finished"], () => (s.motion.peek() === "pose" ? "đang đứng yên" : undefined)), run: () => (s.playing.set(!s.playing.peek()), s.playing.peek()) },
-    { id: "avatar.motionAdd", title: "Thêm chuyển động VRMA", group: GROUP, keys: ["Shift+M"], ...on, run: (f) => add(f instanceof Blob ? f : undefined) },
+    { id: "avatar.motionPlay", title: t("Play or pause the motion"), group: GROUP, keys: ["Shift+U"], ...when(s, c, ["review", "finished"], () => (s.motion.peek() === "pose" ? t("the character is standing still") : undefined)), run: () => (s.playing.set(!s.playing.peek()), s.playing.peek()) },
+    { id: "avatar.motionAdd", title: t("Add a VRMA motion"), group: GROUP, keys: ["Shift+M"], ...on, run: (f) => add(f instanceof Blob ? f : undefined) },
   );
   offer("avatar.motion", () => [...MOTIONS.map(([id, words]) => ({ label: words, args: id })), ...s.motions.peek().map((m) => ({ label: m.name, args: m.id }))]);
 
-  const rows = h("div", { class: "avl-list", role: "group", "aria-label": "Chuyển động" });
+  const rows = h("div", { class: "avl-list", role: "group", "aria-label": t("Motion") });
   const row = (m: { id: string; name: string }) => button({ variant: "outline", size: "sm", cmd: "avatar.motion", args: m.id, attrs: { data: { motion: m.id } } }, m.name);
   effect(() => keyed(rows, [...MOTIONS.map(([id, name]) => ({ id, name })), ...s.motions().map((m: Motion) => ({ id: m.id, name: m.name }))], (m) => m.id, row));
   effect(() => {
@@ -90,18 +91,18 @@ export function motionTools(s: LateState, c: LateContext) {
     void s.motions();
     for (const b of rows.querySelectorAll<HTMLButtonElement>("button")) pressed(b, b.dataset.motion === now);
   });
-  const play = button({ variant: "outline", size: "sm", cmd: "avatar.motionPlay", attrs: { title: "Chạy hoặc tạm dừng (Shift+U)" } });
+  const play = button({ variant: "outline", size: "sm", cmd: "avatar.motionPlay", attrs: { title: t("Play or pause (Shift+U)") } });
   effect(() => {
-    put(play, s.playing() ? "Tạm dừng" : "Chạy");
+    put(play, s.playing() ? t("Pause", "motion") : t("Play", "button"));
     play.disabled = s.motion() === "pose";
   });
-  const addButton = button({ variant: "outline", size: "sm", cmd: "avatar.motionAdd", attrs: { title: "Chọn tệp VRMA; chuyển động đã thêm dùng được cho mọi nhân vật (Shift+M)" } }, "Thêm chuyển động");
-  return h("fieldset", { class: "avl-group", data: { late: "motion" } }, section("motion-list", "Chuyển động", rows, h("div", { class: "avl-row" }, play, addButton), picker));
+  const addButton = button({ variant: "outline", size: "sm", cmd: "avatar.motionAdd", attrs: { title: t("Choose a VRMA file; an added motion works for every character (Shift+M)") } }, t("Add a motion"));
+  return h("fieldset", { class: "avl-group", data: { late: "motion" } }, section("motion-list", t("Motion"), rows, h("div", { class: "avl-row" }, play, addButton), picker));
 }
 
 /** The frame's line for Chạy thử and Đã xong: the motion and whether it runs. */
 export const motionLine = (s: LateState) => {
   const id = s.motion();
   const name = MOTIONS.find((m) => m[0] === id)?.[1] ?? s.motions().find((m) => m.id === id)?.name ?? id;
-  return `Chuyển động: ${name}${id === "pose" ? "" : s.playing() ? " · đang chạy" : " · tạm dừng"}`;
+  return id === "pose" ? t("Motion: {name}", { name }) : s.playing() ? t("Motion: {name} · playing", { name }) : t("Motion: {name} · paused", { name });
 };

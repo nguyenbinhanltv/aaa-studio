@@ -18,7 +18,7 @@ const VI = 'apps/studio/lang/vi.json'
 const LEFT = 'tools/test/words.json'
 const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
 // Words that Vietnamese writes with no mark at all, when they are the whole text.
-const PLAIN = /^(Cam|Cao|Ngang( vai)?|Nghe|Quay|Rung|Sau( vai)?|Tia|Tua|Xanh|Xem|Xoay( quanh)?|Xong)$/
+const PLAIN = /^(Cam|Cao|Khoanh|Ngang( vai)?|Nghe|Quay|Rung|Sau( vai)?|Tia|Tua|Vui|Xanh|Xem|Xoay( quanh)?|Xong)$/
 const LETTER = { test: (text) => MARKED.test(text) || PLAIN.test(text) }
 const args = process.argv.slice(2)
 const problems = []

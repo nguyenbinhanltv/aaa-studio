@@ -1,6 +1,7 @@
 // Xưởng nhân vật, steps 5-7 and Đã xong (round A6 of docs/planning/charakuru.md): what the late steps share. The
 // workspace (apps/studio/avatar/workspace.ts) hands over its signals as `LateContext`; `LateState` is what the tools of
 // Rig, Biểu cảm, Chạy thử and Đã xong set and the VRM on the stage (vrm-view.ts) reads each frame.
+import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { signal, type Read } from "../../ui/store";
 import type { AvatarApi, Character, Detail, Info, Motion } from "../api";
@@ -31,11 +32,11 @@ export interface LateContext {
 
 /** Rig's joint test: [key, label, min°, max°] (the kit's limits). */
 export const JOINTS = [
-  ["arm", "Nâng hạ tay", -70, 70],
-  ["elbow", "Khuỷu tay", 0, 110],
-  ["knee", "Đầu gối", 0, 100],
-  ["twist", "Vặn người", -40, 40],
-  ["tilt", "Nghiêng đầu", -30, 30],
+  ["arm", t("Raise the arms"), -70, 70],
+  ["elbow", t("Elbows"), 0, 110],
+  ["knee", t("Knees"), 0, 100],
+  ["twist", t("Twist the body"), -40, 40],
+  ["tilt", t("Tilt the head"), -30, 30],
 ] as const;
 export type Joint = (typeof JOINTS)[number][0];
 export const restJoints = (): Record<Joint, number> => ({ arm: 0, elbow: 0, knee: 0, twist: 0, tilt: 0 });
@@ -43,38 +44,38 @@ export const restJoints = (): Record<Joint, number> => ({ arm: 0, elbow: 0, knee
 /** Gaze directions: [yaw, pitch] in degrees, left and right as seen on the screen. */
 export const GAZE = { front: [0, 0], up: [0, 90], down: [0, -90], left: [-90, 0], right: [90, 0] } as const;
 export type Gaze = keyof typeof GAZE;
-export const GAZE_WORDS: Record<Gaze, string> = { front: "Thẳng", up: "Lên", down: "Xuống", left: "Trái", right: "Phải" };
+export const GAZE_WORDS: Record<Gaze, string> = { front: t("Straight ahead"), up: t("Up"), down: t("Down"), left: t("Left"), right: t("Right") };
 export const GAZE_RANGE = { min: 0.5, max: 2.5 } as const;
 
 export const VOWELS = ["aa", "ih", "ou", "ee", "oh"];
 export const BLINKS = ["blink", "blinkLeft", "blinkRight"];
 const FACE_WORDS: Record<string, string> = {
-  happy: "Vui",
-  angry: "Giận",
-  sad: "Buồn",
-  relaxed: "Thư thái",
-  surprised: "Ngạc nhiên",
-  blink: "Nhắm mắt",
-  blinkLeft: "Nháy mắt trái",
-  blinkRight: "Nháy mắt phải",
+  happy: t("Happy"),
+  angry: t("Angry"),
+  sad: t("Sad"),
+  relaxed: t("Relaxed"),
+  surprised: t("Surprised"),
+  blink: t("Eyes closed"),
+  blinkLeft: t("Wink left"),
+  blinkRight: t("Wink right"),
   aa: "A",
   ih: "I",
   ou: "U",
   ee: "E",
   oh: "O",
-  neutral: "Mặt thường",
-  lookUp: "Nhìn lên",
-  lookDown: "Nhìn xuống",
-  lookLeft: "Nhìn trái",
-  lookRight: "Nhìn phải",
-  blink_smile: "Cười nhắm mắt",
-  blink_smile_L: "Cười nháy trái",
-  blink_smile_R: "Cười nháy phải",
+  neutral: t("Neutral face"),
+  lookUp: t("Look up"),
+  lookDown: t("Look down"),
+  lookLeft: t("Look left"),
+  lookRight: t("Look right"),
+  blink_smile: t("Smile, eyes closed"),
+  blink_smile_L: t("Smile, wink left"),
+  blink_smile_R: t("Smile, wink right"),
 };
-const PART_WORDS: Record<string, string> = { eye: "mắt", mouth: "miệng", brow: "mày" };
+const PART_WORDS: Record<string, string> = { eye: t("eyes"), mouth: t("mouth"), brow: t("brows") };
 /** An expression's name on screen; a custom name the kit does not know stays as it is. */
 export function faceWords(name: string) {
-  if (!name) return "Không biểu cảm";
+  if (!name) return t("No expression");
   if (FACE_WORDS[name]) return FACE_WORDS[name];
   const m = /^(happy|angry|sad|relaxed|surprised)_(eye|mouth)$/.exec(name) ?? /^brow_(happy|angry|sad|relaxed|surprised)$/.exec(name);
   return m ? `${FACE_WORDS[m[1]]} · ${PART_WORDS[m[2] ?? "brow"]}` : name;
@@ -88,9 +89,9 @@ export function faceOrder(names: string[]) {
 
 /** The built-in motions of Chạy thử (the kit's): the walk VRMA, an idle sway made in code, the rest pose. */
 export const MOTIONS = [
-  ["walk", "Đi bộ"],
-  ["idle", "Đứng chờ"],
-  ["pose", "Đứng yên"],
+  ["walk", t("Walk")],
+  ["idle", t("Idle")],
+  ["pose", t("Stand still")],
 ] as const;
 
 /** What the VRM file holds, read when it loads (Tệp VRM). */
@@ -134,7 +135,7 @@ export function lateState() {
 }
 export type LateState = ReturnType<typeof lateState>;
 
-export const GROUP = "Xưởng nhân vật";
+export const GROUP = t("Character workshop");
 /** Write the text only when it changed, so an idle workspace writes nothing to the page. */
 export const put = (el: HTMLElement, s: string) => {
   if (el.textContent !== s) el.textContent = s;
@@ -144,6 +145,6 @@ export const section = (key: string, title: string, ...kids: Node[]) => h("secti
 /** A command's enabled() and why() for the late steps: in the workspace, on one of `places`, with the VRM loaded. */
 export function when(s: LateState, c: LateContext, places: readonly Place[], extra: () => string | undefined = () => undefined) {
   const why = () =>
-    !c.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : !c.chosen.peek() ? "chưa chọn nhân vật" : !places.includes(c.view.peek()!) ? "chỉ ở bước " + places.map((p) => stepOf(p).label).join(", ") : !s.facts.peek() ? "chưa có VRM xem thử" : extra();
+    !c.shown.peek() ? t("only in the Character workshop") : !c.chosen.peek() ? t("no character is chosen") : !places.includes(c.view.peek()!) ? t("only in the step {places}", { places: places.map((p) => stepOf(p).label).join(", ") }) : !s.facts.peek() ? t("there is no preview VRM yet") : extra();
   return { enabled: () => !why(), why };
 }

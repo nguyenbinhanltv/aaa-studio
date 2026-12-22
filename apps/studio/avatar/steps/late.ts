@@ -4,6 +4,7 @@
 // viewport's frame. The workspace calls lateSteps once and hands its signals over (state.ts LateContext).
 //   __studio.avatar.late.state()   the tools' values
 //   __studio.avatar.late.probe()   the figure on the stage in numbers (bones, morphs, clip), or null
+import { t } from "../../lang";
 import "./late.css";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
@@ -59,7 +60,7 @@ export function lateSteps(c: LateContext) {
         s.detail.set(d);
         s.gazeScale.set(d.gazeScale ?? 1);
       },
-      (e) => my === ask && c.toast("Không tải được nhân vật: " + errorWords(e)),
+      (e) => my === ask && c.toast(t("Could not load the character: {e}", { e: errorWords(e) })),
     );
   });
 
@@ -87,7 +88,7 @@ export function lateSteps(c: LateContext) {
       if (el.hidden !== hide) el.hidden = hide;
     }
     const d = s.detail();
-    put(empty, !on || has ? "" : d && !d.files.vrm ? "Nhân vật này chưa có VRM xem thử: nhờ agent làm bước này." : "Đang nạp VRM xem thử…");
+    put(empty, !on || has ? "" : d && !d.files.vrm ? t("This character has no preview VRM yet: ask the agent to do this step.") : t("Loading the preview VRM…"));
     if (empty.hidden !== (!on || has)) empty.hidden = !on || has;
   });
 
@@ -105,10 +106,10 @@ export function lateSteps(c: LateContext) {
         ? ""
         : !f
           ? s.detail() && !s.detail()!.files.vrm
-            ? "Chưa có VRM xem thử."
-            : "Đang nạp VRM xem thử…"
+            ? t("No preview VRM yet.")
+            : t("Loading the preview VRM…")
           : v === "rig"
-            ? `${f.bones} xương chuẩn, ${f.springs} xương đung đưa. Kéo các khớp ở Bước để thử.`
+            ? t("{bones} standard bones, {springs} swaying bones. Drag the joints in Step to try them.", { bones: f.bones, springs: f.springs })
             : v === "expressions"
               ? faceLine(s)
               : motionLine(s),

@@ -18,7 +18,7 @@
 // The steps' own tools (source picture, marks, meshes, gizmo, rig, faces, motions) are rounds A4-A6: they plug into
 // `frame` (the viewport's foot), the Bước pane (`stepTools`) and the stage's `show(place)`. Steps 1-3 (A4) are
 // ./steps/steps13.ts; they also gate the agent buttons of their step (askGate) and make the requests' input (askInput).
-import { when } from "../lang";
+import { when, t } from "../lang";
 import "./avatar.css";
 import { h, keyed } from "../ui/dom";
 import { keyText } from "../ui/keymap";
@@ -41,46 +41,46 @@ import { PROPORTION_NOTE, proportionStep } from "./steps/proportion";
 import { steps13, type AskGate } from "./steps/steps13";
 import { lateSteps } from "./steps/late";
 
-const GROUP = "Xưởng nhân vật";
+const GROUP = t("Character workshop");
 const POLL_MS = 2000;
 /** The longest wait between reads after failures, and the time limit of one read. */
 const POLL_MAX = 16000;
 const POLL_LIMIT = 10000;
 const LOG_KEEP = 40;
-const NO_AUTHOR = "Xuất VRM cần Tác giả ở Thông tin VRM.";
+const NO_AUTHOR = t("To export a VRM, fill in Author in VRM details.");
 
 const INFO_CHOICES = {
   avatar: [
-    ["onlyAuthor", "Chỉ tác giả"],
-    ["onlySeparatelyLicensedPerson", "Người được cấp phép riêng"],
-    ["everyone", "Mọi người"],
+    ["onlyAuthor", t("The author only")],
+    ["onlySeparatelyLicensedPerson", t("People with permission")],
+    ["everyone", t("Everyone")],
   ],
   commercial: [
-    ["personalNonProfit", "Cá nhân, phi lợi nhuận"],
-    ["personalProfit", "Cá nhân, có lợi nhuận"],
-    ["corporation", "Tổ chức"],
+    ["personalNonProfit", t("Personal, not for profit")],
+    ["personalProfit", t("Personal, for profit")],
+    ["corporation", t("Organisations")],
   ],
   modify: [
-    ["prohibited", "Không cho sửa"],
-    ["allowModification", "Cho sửa"],
-    ["allowModificationRedistribution", "Cho sửa và phát hành lại"],
+    ["prohibited", t("No changes allowed")],
+    ["allowModification", t("Changes allowed")],
+    ["allowModificationRedistribution", t("Changes and sharing them allowed")],
   ],
   credit: [
-    ["required", "Cần ghi tên"],
-    ["unnecessary", "Không cần ghi tên"],
+    ["required", t("Credit needed")],
+    ["unnecessary", t("No credit needed")],
   ],
 } as const;
 const INFO_TEXT = [
-  ["name", "Tên"],
-  ["author", "Tác giả"],
-  ["version", "Phiên bản"],
-  ["contact", "Liên hệ"],
+  ["name", t("Name")],
+  ["author", t("Author")],
+  ["version", t("Version")],
+  ["contact", t("Contact")],
 ] as const;
 const INFO_SELECT = [
-  ["avatar", "Ai được dùng avatar"],
-  ["commercial", "Dùng thương mại"],
-  ["modify", "Sửa đổi"],
-  ["credit", "Ghi tên tác giả"],
+  ["avatar", t("Who may use the avatar")],
+  ["commercial", t("Commercial use")],
+  ["modify", t("Changes")],
+  ["credit", t("Credit to the author")],
 ] as const;
 
 /** Where a character stands on the strip. */
@@ -159,10 +159,10 @@ export function avatarWorkshop(o: {
       const key = now ? `${now.id}|${now.stage}|${now.index}|${now.stale ? 1 : 0}` : "";
       if (key !== lastStage) {
         const before = request.peek();
-        if (now && (!before || before.id !== now.id)) note(`Đã chép lời nhờ: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
-        if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? `Lỗi: ${now.error?.message ?? ""}` : STAGE_WORDS[now.stage]);
+        if (now && (!before || before.id !== now.id)) note(t("Copied the request: {title} ({characterId})", { title: kindOf(now.kind).title, characterId: nameOf(now.characterId) }));
+        if (now && now.stage !== before?.stage && now.stage !== "copied") note(now.stage === "failed" ? t("Error: {error}", { error: now.error?.message ?? "" }) : STAGE_WORDS[now.stage]);
         if (now?.stale && !before?.stale) note(`${STALE_WORDS}: ${kindOf(now.kind).title} (${nameOf(now.characterId)})`);
-        if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(`Bước ${now.index + 1}/${now.steps.length}: ${workList(now)[now.index]}${now.line ? " · " + now.line : ""}`);
+        if (now && now.index >= 0 && now.index !== before?.index && now.steps[now.index]) note(t("Step {index}/{n}: {now}{x}", { index: now.index + 1, n: now.steps.length, now: workList(now)[now.index], x: now.line ? " · " + now.line : "" }));
         if (!now && before) {
           const c = items.find((x) => x.id === before.characterId);
           note(c && before.to && c.step === before.to && RUNNING.includes(before.stage) ? `${ENDED_WORDS.done}: sang ${placeName(placeOf(c))}` : ENDED_WORDS.cancelled);
@@ -214,7 +214,7 @@ export function avatarWorkshop(o: {
   effect(() => {
     if (!o.shown()) return;
     const c = chosen();
-    o.title(c?.name ?? "Chưa chọn nhân vật", c ? placeName(view()!) + (reviewing() ? " (xem lại)" : "") : GROUP);
+    o.title(c?.name ?? t("No character chosen"), c ? (reviewing() ? t("{view} (looking back)", { view: placeName(view()!) }) : placeName(view()!)) : GROUP);
   });
 
   // ---- the agent's work as a task (ui/tasks.ts) -------------------------------------------------------------------
@@ -243,16 +243,16 @@ export function avatarWorkshop(o: {
   // ---- actions ----------------------------------------------------------------------------------------------------
   const writable = () => !!chosen() && !locked();
   const inWs = () => o.shown.peek();
-  const why = () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : !chosen() ? "chưa chọn nhân vật" : locked() ? "agent đang làm nhân vật này" : undefined);
+  const why = () => (!o.shown.peek() ? t("only in the Character workshop") : !chosen() ? t("no character is chosen") : locked() ? t("the agent is working on this character") : undefined);
 
   async function create() {
     // The Studio names it (the project's store would name it in its own language, English).
     const used = new Set(list.peek().map((c) => c.name));
     let n = 1;
-    while (used.has(`Nhân vật mới ${n}`)) n++;
-    const c = await attempt("Không tạo được nhân vật", () => api.createCharacter(`Nhân vật mới ${n}`));
+    while (used.has(t("New character {n}", { n }))) n++;
+    const c = await attempt(t("Could not make the character"), () => api.createCharacter(t("New character {n}", { n })));
     if (!c) return;
-    note(`Đã tạo ${c.name}`);
+    note(t("Made {name}", { name: c.name }));
     await refresh();
     choose(c.id);
     return c.id;
@@ -260,9 +260,9 @@ export function avatarWorkshop(o: {
   async function duplicate() {
     const c = chosen();
     if (!c) return;
-    const copy = await attempt("Không nhân bản được", () => api.duplicateCharacter(c.id));
+    const copy = await attempt(t("Could not make the copy"), () => api.duplicateCharacter(c.id));
     if (!copy) return;
-    note(`Đã nhân bản ${c.name} thành ${copy.name}`);
+    note(t("Copied {name} as {name2}", { name: c.name, name2: copy.name }));
     await refresh();
     choose(copy.id);
     return copy.id;
@@ -270,11 +270,11 @@ export function avatarWorkshop(o: {
   async function rename(name?: string) {
     const c = chosen();
     if (!c) return;
-    if (typeof name !== "string") name = await ask("Đổi tên nhân vật", "Tên mới", c.name);
+    if (typeof name !== "string") name = await ask(t("Rename the character"), t("New name"), c.name);
     if (name === undefined || name.trim() === c.name) return;
-    const done = await attempt("Không đổi được tên", () => api.renameCharacter(c.id, name!));
+    const done = await attempt(t("Could not rename it"), () => api.renameCharacter(c.id, name!));
     if (!done) return;
-    note(`Đã đổi tên ${c.name} thành ${done.name}`);
+    note(t("Renamed {name} to {name2}", { name: c.name, name2: done.name }));
     await refresh();
     void loadDetail(c.id);
     return done.name;
@@ -282,10 +282,10 @@ export function avatarWorkshop(o: {
   async function remove(sure = false) {
     const c = chosen();
     if (!c) return;
-    if (!sure && !(await confirmDialog(`Xóa ${c.name}?`, "Nhân vật được chuyển vào thùng rác của dự án.", "Xóa"))) return;
-    const done = await attempt("Không xóa được", () => api.deleteCharacter(c.id));
+    if (!sure && !(await confirmDialog(t("Delete {name}?", { name: c.name }), t("The character goes to the project's bin."), t("Delete")))) return;
+    const done = await attempt(t("Could not delete it"), () => api.deleteCharacter(c.id));
     if (!done) return;
-    note(`Đã xóa ${c.name}`);
+    note(t("Deleted {name}", { name: c.name }));
     await refresh();
     return true;
   }
@@ -300,9 +300,9 @@ export function avatarWorkshop(o: {
       picker.click();
       return;
     }
-    const c = await attempt("Không nhập được", () => api.importKit(file));
+    const c = await attempt(t("Could not import it"), () => api.importKit(file));
     if (!c) return;
-    note(`Đã nhập ${c.name}`);
+    note(t("Imported {name}", { name: c.name }));
     await refresh();
     choose(c.id);
     return c.id;
@@ -334,7 +334,7 @@ export function avatarWorkshop(o: {
     if (!kind || kindOf(kind).from !== p || view.peek() !== p) return;
     await early.ready();
     const gate = askGate[kind]?.();
-    if (gate?.why) return void o.toast(`Chưa nhờ được: ${gate.why}.`);
+    if (gate?.why) return void o.toast(t("Not asked yet: {why}.", { why: gate.why }));
     return flow.ask(c.id, kind, a.input ?? (await inputFor(kind)));
   }
   /** What a kind takes from the screen: the regenerated part, the note for the faces, the free request's words. */
@@ -358,15 +358,15 @@ export function avatarWorkshop(o: {
     if (!c || !to || to === "finished" || placeIndex(to) >= placeIndex(placeOf(c))) return;
     let copy = a.copy;
     if (copy === undefined) {
-      copy = await choice(`Làm lại từ ${placeName(to)}?`, "Các việc sau bước này được hoàn tác, mới nhất trước. Bản trước được giữ để khôi phục.", [
-        ["Làm lại", false],
-        ["Làm lại trên bản sao", true],
+      copy = await choice(t("Go back to {to}?", { to: placeName(to) }), t("The work after this step is undone, the newest first. The earlier version is kept so you can restore it."), [
+        [t("Go back"), false],
+        [t("Go back on a copy"), true],
       ]);
       if (copy === undefined) return;
     }
-    const done = await attempt("Không làm lại được", () => api.remake(c.id, to as StepId, copy!));
+    const done = await attempt(t("Could not go back"), () => api.remake(c.id, to as StepId, copy!));
     if (!done) return;
-    note(`Làm lại từ ${placeName(to)}${copy ? " trên bản sao " + done.name : ""}`);
+    note(copy ? t("Went back to {to} on the copy {name}", { to: placeName(to), name: done.name }) : t("Went back to {to}", { to: placeName(to) }));
     await refresh();
     choose(done.id);
     viewing.set(null);
@@ -375,7 +375,7 @@ export function avatarWorkshop(o: {
   async function review() {
     const c = chosen();
     if (!c) return;
-    if (await attempt("Chưa sang được Chạy thử", () => api.advanceToReview(c.id))) {
+    if (await attempt(t("Could not go on to Test run"), () => api.advanceToReview(c.id))) {
       note(`${c.name}: sang ${placeName("review")}`);
       await refresh();
       return true;
@@ -385,9 +385,9 @@ export function avatarWorkshop(o: {
   async function finish(sure = false) {
     const c = chosen();
     if (!c) return;
-    if (!sure && !(await confirmDialog(`Hoàn tất ${c.name}?`, "Nhân vật sang Đã xong và dự án giữ thêm một bản của nó. Xuất VRM cần Tác giả ở Thông tin VRM; muốn sửa tiếp thì làm lại từ một bước đã qua.", "Hoàn tất"))) return;
-    if (await attempt("Chưa hoàn tất được", () => api.finishCharacter(c.id))) {
-      note(`${c.name}: đã xong`);
+    if (!sure && !(await confirmDialog(t("Finish {name}?", { name: c.name }), t("The character moves to Finished and the project keeps one more copy of it. Exporting a VRM needs Author in VRM details; to change it later, go back to a past step."), t("Finish")))) return;
+    if (await attempt(t("Could not finish it"), () => api.finishCharacter(c.id))) {
+      note(t("{name}: finished", { name: c.name }));
       await refresh();
       return true;
     }
@@ -397,7 +397,7 @@ export function avatarWorkshop(o: {
     if (!c) return;
     // U0.5: a VRM names its author; the server would write an empty one (avatar.exportVrm is off until then).
     if (kind === "vrm" && !hasAuthor.peek()) return void o.toast(NO_AUTHOR);
-    if (api.kind === "mock") return void o.toast("Bản giả lập không xuất tệp: cần server của dự án.");
+    if (api.kind === "mock") return void o.toast(t("The sample copy exports no files: it needs the project's server."));
     const a = h("a", { href: kind === "vrm" ? api.exportVrmUrl(c.id) : api.exportKitUrl(c.id), download: "" });
     a.click();
   }
@@ -412,11 +412,11 @@ export function avatarWorkshop(o: {
     const id = c.id;
     // U4.4: the step belongs where the edit began, not where the page is when the save answers.
     const scope = history.here();
-    const ok = await attempt("Không lưu được đặc điểm", () => api.patchEarly(id, { features: next }));
+    const ok = await attempt(t("Could not save the features"), () => api.patchEarly(id, { features: next }));
     if (!ok) return void features.set(before);
     if (record)
       history.push({
-        label: "Đặc điểm cần giữ",
+        label: t("Features to keep"),
         scope,
         undo: () => chosenId.peek() === id && void saveFeatures(before, false),
         redo: () => chosenId.peek() === id && void saveFeatures(next, false),
@@ -430,13 +430,13 @@ export function avatarWorkshop(o: {
     const id = c.id;
     const scope = history.here();
     info.set({ ...now, [key]: value } as Info);
-    const done = await attempt("Không lưu được thông tin VRM", () => api.patchInfo(id, { [key]: value }));
+    const done = await attempt(t("Could not save the VRM details"), () => api.patchInfo(id, { [key]: value }));
     if (!done) return void info.set(now);
     info.set(done.info);
     if (key === "name") void refresh();
     if (record)
       history.push({
-        label: "Thông tin VRM: " + INFO_TEXT.concat(INFO_SELECT as never).find(([k]) => k === key)![1],
+        label: t("VRM details: {find}", { find: INFO_TEXT.concat(INFO_SELECT as never).find(([k]) => k === key)![1] }),
         scope,
         undo: () => chosenId.peek() === id && void saveInfo(key, before, false),
         redo: () => chosenId.peek() === id && void saveInfo(key, value, false),
@@ -454,7 +454,7 @@ export function avatarWorkshop(o: {
         d.close();
       };
       box.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-      const d = dialog({ title, body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")], onClose: () => done(out) });
+      const d = dialog({ title, body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))], onClose: () => done(out) });
       d.open();
       box.select();
     });
@@ -470,7 +470,7 @@ export function avatarWorkshop(o: {
         description,
         kind: "alert",
         footer: [
-          button({ variant: "outline", onClick: () => d.close(), attrs: { data: { cancel: "" } } }, "Hủy"),
+          button({ variant: "outline", onClick: () => d.close(), attrs: { data: { cancel: "" } } }, t("Cancel")),
           ...options.map(([words, v], i) =>
             button({ variant: i === options.length - 1 && options.length === 1 && v === true && /Xóa/.test(words) ? "destructive" : "default", onClick: () => ((out = v), d.close()) }, words),
           ),
@@ -484,53 +484,53 @@ export function avatarWorkshop(o: {
   // ---- commands ---------------------------------------------------------------------------------------------------
   const live = (extra: () => boolean = () => true) => () => inWs() && extra();
   const list_: Command[] = [
-    { id: "avatar.pick", title: "Chọn nhân vật", group: GROUP, enabled: live(), why, run: (id) => (typeof id === "string" && list.peek().some((c) => c.id === id) ? (choose(id), true) : false) },
-    { id: "avatar.create", title: "Tạo nhân vật mới", group: GROUP, keys: ["Shift+N"], enabled: live(), why, run: () => create() },
-    { id: "avatar.duplicate", title: "Nhân bản nhân vật", group: GROUP, keys: ["Shift+D"], enabled: live(() => !!chosen()), why, run: () => duplicate() },
-    { id: "avatar.rename", title: "Đổi tên nhân vật", group: GROUP, keys: ["F2"], enabled: live(writable), why, run: (name) => rename(typeof name === "string" ? name : undefined) },
-    { id: "avatar.delete", title: "Xóa nhân vật", group: GROUP, keys: ["Shift+Delete"], enabled: live(writable), why, run: (sure) => remove(sure === true) },
-    { id: "avatar.import", title: "Nhập tệp .charakit", group: GROUP, keys: ["Shift+I"], enabled: live(), why, run: (file) => importKit(file instanceof Blob ? file : undefined) },
-    { id: "avatar.step", title: "Xem bước", group: GROUP, enabled: live(() => !!chosen() && !locked()), why, run: (p) => goStep(p) },
-    { id: "avatar.stepPrev", title: "Xem bước trước", group: GROUP, keys: ["Shift+ArrowLeft"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(-1) },
-    { id: "avatar.stepNext", title: "Xem bước sau (tới bước hiện tại)", group: GROUP, keys: ["Shift+ArrowRight"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(1) },
+    { id: "avatar.pick", title: t("Choose a character"), group: GROUP, enabled: live(), why, run: (id) => (typeof id === "string" && list.peek().some((c) => c.id === id) ? (choose(id), true) : false) },
+    { id: "avatar.create", title: t("Make a new character"), group: GROUP, keys: ["Shift+N"], enabled: live(), why, run: () => create() },
+    { id: "avatar.duplicate", title: t("Copy the character"), group: GROUP, keys: ["Shift+D"], enabled: live(() => !!chosen()), why, run: () => duplicate() },
+    { id: "avatar.rename", title: t("Rename the character"), group: GROUP, keys: ["F2"], enabled: live(writable), why, run: (name) => rename(typeof name === "string" ? name : undefined) },
+    { id: "avatar.delete", title: t("Delete the character"), group: GROUP, keys: ["Shift+Delete"], enabled: live(writable), why, run: (sure) => remove(sure === true) },
+    { id: "avatar.import", title: t("Import a .charakit file"), group: GROUP, keys: ["Shift+I"], enabled: live(), why, run: (file) => importKit(file instanceof Blob ? file : undefined) },
+    { id: "avatar.step", title: t("See a step"), group: GROUP, enabled: live(() => !!chosen() && !locked()), why, run: (p) => goStep(p) },
+    { id: "avatar.stepPrev", title: t("See the previous step"), group: GROUP, keys: ["Shift+ArrowLeft"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(-1) },
+    { id: "avatar.stepNext", title: t("See the next step (up to the step now)"), group: GROUP, keys: ["Shift+ArrowRight"], enabled: live(() => !!chosen() && !locked()), why, run: () => stepBy(1) },
     {
       id: "avatar.ask",
-      title: "Nhờ agent làm bước này",
+      title: t("Ask the agent to do this step"),
       group: GROUP,
       keys: ["Shift+A"],
       enabled: live(() => !!chosen() && !running() && !reviewing() && stepOf(place()!).kinds.length > 0),
-      why: () => why() ?? (running() ? "agent đang làm một việc khác" : reviewing() ? "đang xem lại bước đã qua" : chosen() && !stepOf(place()!).kinds.length ? "bước này không nhờ agent" : undefined),
+      why: () => why() ?? (running() ? t("the agent is on another job") : reviewing() ? t("this is a past step") : chosen() && !stepOf(place()!).kinds.length ? t("this step needs no agent") : undefined),
       run: (args) => askAgent(args),
     },
     {
       id: "avatar.remake",
-      title: "Làm lại từ bước đang xem",
+      title: t("Go back to the step on show"),
       group: GROUP,
       keys: ["Shift+R"],
       enabled: live(() => writable() && reviewing() && view() !== "finished"),
-      why: () => why() ?? "mở một bước đã qua để làm lại từ đó",
+      why: () => why() ?? t("open a past step to go back to it"),
       run: (args) => remake(args),
     },
     {
       id: "avatar.review",
-      title: "Sang bước Chạy thử",
+      title: t("Go on to Test run", "command"),
       group: GROUP,
       keys: ["Shift+C"],
       enabled: live(() => writable() && place() === "expressions" && !reviewing()),
-      why: () => why() ?? "chỉ từ bước Biểu cảm",
+      why: () => why() ?? t("only from the Expressions step"),
       run: () => review(),
     },
-    { id: "avatar.finish", title: "Hoàn tất nhân vật", group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? "chỉ ở bước Chạy thử", run: (sure) => finish(sure === true) },
+    { id: "avatar.finish", title: t("Finish the character"), group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? t("only in the Test run step"), run: (sure) => finish(sure === true) },
     {
       id: "avatar.exportVrm",
-      title: "Xuất VRM",
+      title: t("Export VRM"),
       group: GROUP,
       keys: ["Shift+E"],
       enabled: live(() => place() === "finished" && hasAuthor()),
-      why: () => why() ?? (place() !== "finished" ? "chỉ khi nhân vật đã xong" : !info() ? "đang tải Thông tin VRM" : "cần Tác giả ở Thông tin VRM"),
+      why: () => why() ?? (place() !== "finished" ? t("only when the character is finished") : !info() ? t("VRM details are loading") : t("Author in VRM details is needed")),
       run: () => exportFile("vrm"),
     },
-    { id: "avatar.exportKit", title: "Xuất tệp .charakit", group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
+    { id: "avatar.exportKit", title: t("Export a .charakit file"), group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
   ];
   commands.add(...list_);
   offer("avatar.pick", () => list.peek().map((c) => ({ label: `${c.name} · ${placeName(placeOf(c))}`, args: c.id })));
@@ -545,24 +545,24 @@ export function avatarWorkshop(o: {
 
   // ---- browser ----------------------------------------------------------------------------------------------------
   const count = h("span", { class: "av-count", "aria-live": "polite" });
-  text(count, () => (loaded() ? `${list().length} nhân vật` : "Đang tải…"));
+  text(count, () => (loaded() ? t("{n} characters", { n: list().length }) : t("Loading…")));
   const tools = h(
     "div",
-    { class: "av-tools", role: "toolbar", "aria-label": "Thêm nhân vật" },
-    button({ variant: "secondary", size: "sm", cmd: "avatar.create", attrs: { title: "Tạo nhân vật mới (Shift+N)" } }, icon("plus"), "Tạo mới"),
-    button({ variant: "outline", size: "sm", cmd: "avatar.import", attrs: { title: "Nhập tệp .charakit (Shift+I)" } }, "Nhập .charakit"),
+    { class: "av-tools", role: "toolbar", "aria-label": t("Add a character") },
+    button({ variant: "secondary", size: "sm", cmd: "avatar.create", attrs: { title: t("Make a new character (Shift+N)") } }, icon("plus"), t("New")),
+    button({ variant: "outline", size: "sm", cmd: "avatar.import", attrs: { title: t("Import a .charakit file (Shift+I)") } }, t("Import .charakit")),
   );
   // What is done to the chosen character, beside the count.
-  const act = (cmd: string, name: IconName, label: string, key: string) => button({ variant: "bare", cmd, label, attrs: { class: TOOL, title: `${label} nhân vật đang chọn (${key})` } }, icon(name));
+  const act = (cmd: string, name: IconName, label: string, key: string) => button({ variant: "bare", cmd, label, attrs: { class: TOOL, title: t("{label} the chosen character ({key})", { label, key }) } }, icon(name));
   const chosenTools = h(
     "div",
-    { class: "av-tools", role: "toolbar", "aria-label": "Nhân vật đang chọn" },
-    act("avatar.duplicate", "copy", "Nhân bản", "Shift+D"),
-    act("avatar.rename", "pencil", "Đổi tên", "F2"),
-    act("avatar.delete", "trash", "Xóa", "Shift+Delete"),
+    { class: "av-tools", role: "toolbar", "aria-label": t("Chosen character") },
+    act("avatar.duplicate", "copy", t("Copy", "character"), "Shift+D"),
+    act("avatar.rename", "pencil", t("Rename"), "F2"),
+    act("avatar.delete", "trash", t("Delete"), "Shift+Delete"),
   );
   const toolButtons = [tools, chosenTools].flatMap((t) => [...t.querySelectorAll<HTMLButtonElement>("button")]);
-  const rows = h("div", { class: "av-list", role: "group", "aria-label": "Nhân vật của dự án" });
+  const rows = h("div", { class: "av-list", role: "group", "aria-label": t("The project's characters") });
   const broken = h("p", { class: "av-empty", role: "alert", hidden: true });
   o.browser.replaceChildren(tools, h("div", { class: "av-head" }, count, chosenTools), broken, rows, picker);
 
@@ -610,7 +610,7 @@ export function avatarWorkshop(o: {
   effect(() => {
     const f = failure();
     broken.hidden = !f;
-    put(broken, f ? `Không tải được danh sách: ${f}` : "");
+    put(broken, f ? t("Could not load the list: {f}", { f }) : "");
   });
   effect(() => {
     // Buttons say whether they can run now (their command's enabled), with the reason as their title.
@@ -656,15 +656,15 @@ export function avatarWorkshop(o: {
     stepButtons.set(s.id, b);
     strip.append(h("li", null, b));
   }
-  const lockNote = h("span", { class: "flex-none pr-2 text-xs whitespace-nowrap text-dim", hidden: true }, "Agent đang làm: các bước tạm khóa");
+  const lockNote = h("span", { class: "flex-none pr-2 text-xs whitespace-nowrap text-dim", hidden: true }, t("The agent is working: the steps are locked for now"));
   const nav = h(
     "nav",
-    { class: "av-steps pointer-events-none absolute inset-x-2 top-2 @container flex justify-center", "aria-label": "Các bước của nhân vật", hidden: true, data: { ui: "avatar-steps" } },
+    { class: "av-steps pointer-events-none absolute inset-x-2 top-2 @container flex justify-center", "aria-label": t("The character's steps"), hidden: true, data: { ui: "avatar-steps" } },
     h("div", { class: "pointer-events-auto flex max-w-full items-center gap-2 rounded-pill border border-line bg-panel p-1 shadow-float" }, strip, lockNote),
   );
   const frameTitle = h("strong", { class: "av-frame-title" });
   const frameNote = h("p", { class: "av-frame-note" });
-  const frame = h("section", { class: "av-frame", "aria-label": "Khung của bước", hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
+  const frame = h("section", { class: "av-frame", "aria-label": t("The step's frame"), hidden: true, data: { ui: "avatar-frame" } }, frameTitle, frameNote);
   const start = startCards();
   o.viewport.append(nav, frame, start);
   effect(() => {
@@ -693,7 +693,7 @@ export function avatarWorkshop(o: {
         ahead = !now || at > placeIndex(now);
       b.dataset.state = current ? "current" : passed ? "done" : "ahead";
       b.disabled = lock || ahead;
-      const title = ahead ? "Bước chưa tới" : lock ? "Agent đang làm: chờ xong hoặc dừng việc" : current ? "Bước hiện tại" : "Bước đã qua: bấm để xem lại";
+      const title = ahead ? t("A step to come") : lock ? t("The agent is working: wait for it, or stop the job") : current ? t("The step now") : t("A past step: click to look back");
       if (b.title !== title) b.title = title;
       if (current) b.setAttribute("aria-current", "step");
       else b.removeAttribute("aria-current");
@@ -704,12 +704,12 @@ export function avatarWorkshop(o: {
   effect(() => {
     const v = view();
     if (!chosen() || !v) {
-      put(frameTitle, "Đang tải nhân vật…");
+      put(frameTitle, t("Loading the character…"));
       put(frameNote, "");
       return;
     }
     put(frameTitle, placeName(v));
-    put(frameNote, locked() ? "Agent đang làm nhân vật này." : reviewing() ? "Đang xem lại bước đã qua." : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : "Công cụ của bước này đang được làm; trên sân là hình giữ chỗ.");
+    put(frameNote, locked() ? t("The agent is working on this character.") : reviewing() ? t("You are looking back at a past step.") : v === "proportion" ? PROPORTION_NOTE : withTools.has(v) || o.stage.has(v) ? "" : t("This step's tools are still being made; the stage shows a placeholder."));
   });
 
   // ---- inspector: Bước --------------------------------------------------------------------------------------------
@@ -718,7 +718,7 @@ export function avatarWorkshop(o: {
   const stepDoes = h("p");
   const stepDone = h("p", { class: "av-muted" });
   const featuresBox = textarea({ rows: 4, maxLength: 2000, class: "av-features", data: { field: "features" } });
-  const featuresField = field({ label: "Đặc điểm cần giữ", control: featuresBox, hint: keyText("Tối đa 2.000 ký tự. Lưu khi rời ô; Ctrl+Z để hoàn tác.") });
+  const featuresField = field({ label: t("Features to keep"), control: featuresBox, hint: keyText(t("2,000 characters at most. Saved when you leave the field; Ctrl+Z to undo.")) });
   featuresBox.addEventListener("change", () => void saveFeatures(featuresBox.value));
   effect(() => {
     const v = features();
@@ -726,11 +726,11 @@ export function avatarWorkshop(o: {
   });
   // Inputs some kinds take, filled here until A5-A7 bring their own controls (the part to regenerate is step 3's, A4).
   const redoBox = textarea({ rows: 3, maxLength: 4000 });
-  const redoField = field({ label: "Cần sửa gì ở biểu cảm", control: redoBox });
+  const redoField = field({ label: t("What to change in the expressions"), control: redoBox });
   askInput["expressions-redo"] = () => ({ note: redoBox.value.trim() });
-  const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": "Nhờ agent" });
-  const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1", role: "group", "aria-label": "Chuyển bước" });
-  const remakeButton = button({ cmd: "avatar.remake", attrs: { title: "Làm lại từ bước đang xem (Shift+R)" } }, "Làm lại từ bước này");
+  const agentButtons = h("div", { class: "av-actions", role: "group", "aria-label": t("Ask the agent") });
+  const flowButtons = h("div", { class: "flex gap-2 [&>*]:min-w-0 [&>*]:flex-1", role: "group", "aria-label": t("Change step") });
+  const remakeButton = button({ cmd: "avatar.remake", attrs: { title: t("Go back to the step on show (Shift+R)") } }, t("Go back to this step"));
   // Why the step's main button is off, or what it brings: words on screen, not only the button's title.
   const doNote = h("p", { class: "m-0 text-xs text-dim", "aria-live": "polite", data: { why: "step-action" } });
   const roadmap = road();
@@ -757,10 +757,10 @@ export function avatarWorkshop(o: {
     } else {
       const s = stepOf(v);
       put(stepHead, placeName(v));
-      put(stepState, lock ? "Agent đang làm" : v === now ? "Bước hiện tại" : "Xem lại");
+      put(stepState, lock ? t("The agent is working") : v === now ? t("The step now") : t("Looking back"));
       stepState.dataset.state = lock || v === now ? "current" : "review";
       put(stepDoes, s.does);
-      put(stepDone, s.n ? "Đi tiếp khi: " + s.done : "");
+      put(stepDone, s.n ? t("To go on: {done}", { done: s.done }) : "");
     }
     const here = !!c && v === now;
     // The kit asks for the features once there is a source picture.
@@ -769,16 +769,16 @@ export function avatarWorkshop(o: {
     redoField.root.hidden = !here || now !== "expressions";
     flow.freePanel.hidden = !here || now !== "finished";
     // One main button a step: the user's own step forward where there is one, else the first request that can be made.
-    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
+    const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", t("Go on to Test run"), "Shift+C"]] : here && now === "review" ? [["avatar.finish", t("Finish"), "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", t("Export VRM"), "Shift+E"], ["avatar.exportKit", t("Export .charakit"), "Shift+K"]] : [];
     const kinds = here ? stepOf(now!).kinds.filter((k) => !askGate[k]?.().hidden) : [];
     const main = flows.length ? null : kinds[0];
-    keyed(agentButtons, kinds, (k) => k + (k === main), (k) => button({ variant: k === main ? "default" : "outline", cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, "Nhờ agent: " + kindOf(k).title));
+    keyed(agentButtons, kinds, (k) => k + (k === main), (k) => button({ variant: k === main ? "default" : "outline", cmd: "avatar.ask", args: k, attrs: { data: { ask: k }, title: kindOf(k).makes } }, t("Ask the agent: {title}", { title: kindOf(k).title })));
     for (const b of agentButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const k = b.dataset.ask as KindId,
         g = askGate[k]?.();
       b.disabled = busy || !!g?.why;
-      const words = g?.label ?? "Nhờ agent: " + kindOf(k).title,
-        title = g?.why ? `${kindOf(k).makes} Chưa nhờ được: ${g.why}.` : kindOf(k).makes;
+      const words = g?.label ?? t("Ask the agent: {title}", { title: kindOf(k).title }),
+        title = g?.why ? t("{makes} Not possible yet: {why}.", { makes: kindOf(k).makes, why: g.why }) : kindOf(k).makes;
       if (b.textContent !== words) b.textContent = words;
       if (b.title !== title) b.title = title;
     }
@@ -788,7 +788,7 @@ export function avatarWorkshop(o: {
     for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) {
       const [, words, key] = flows.find((f) => f[0] === b.dataset.cmd)!;
       const noAuthor = b.dataset.cmd === "avatar.exportVrm" && !author;
-      const title = noAuthor && !lock ? `${words}: cần Tác giả ở Thông tin VRM` : `${words} (${key})`;
+      const title = noAuthor && !lock ? t("{words}: fill in Author in VRM details first", { words }) : `${words} (${key})`;
       b.disabled = lock || noAuthor;
       if (b.title !== title) b.title = title;
     }
@@ -797,7 +797,7 @@ export function avatarWorkshop(o: {
     // The note speaks for the first request on offer; while the agent works here, its progress is there instead.
     const first = kinds[0],
       off = first && askGate[first]?.().why;
-    put(doNote, lock ? "" : !remakeButton.hidden ? "Các việc sau bước này được hoàn tác. Bản trước được giữ." : !first ? "" : busy ? `Agent đang làm ${nameOf(request()!.characterId)}: mỗi lúc một việc.` : off ? `Chưa nhờ được: ${off}.` : kindOf(first).makes);
+    put(doNote, lock ? "" : !remakeButton.hidden ? t("The work after this step is undone. The earlier version is kept.") : !first ? "" : busy ? t("The agent is working on {characterId}: one job at a time.", { characterId: nameOf(request()!.characterId) }) : off ? t("Not possible yet: {off}.", { off }) : kindOf(first).makes);
     doNote.hidden = !doNote.textContent;
     // On Đã xong the request belongs to the free request's own fields above; the foot keeps the two exports.
     const free = here && now === "finished",
@@ -830,11 +830,11 @@ export function avatarWorkshop(o: {
     infoBoxes.set(key, sel);
     infoFields.push(field({ label: words, control: sel }).root);
   }
-  o.panes.info.replaceChildren(h("div", { class: "av-pane" }, h("h3", { class: "av-pane-title" }, "Thông tin VRM"), infoNote, ...infoFields));
+  o.panes.info.replaceChildren(h("div", { class: "av-pane" }, h("h3", { class: "av-pane-title" }, t("VRM details")), infoNote, ...infoFields));
   effect(() => {
     const i = info(),
       lock = locked();
-    put(infoNote, !chosen() ? "Chọn một nhân vật để điền thông tin VRM." : !i ? "Đang tải thông tin…" : lock ? "Agent đang làm nhân vật này: tạm khóa." : keyText("Ghi vào VRM khi xuất. Lưu khi rời ô; Ctrl+Z để hoàn tác."));
+    put(infoNote, !chosen() ? t("Choose a character to fill in its VRM details.") : !i ? t("Loading the details…") : lock ? t("The agent is working on this character: locked for now.") : keyText(t("Written into the VRM on export. Saved when you leave the field; Ctrl+Z to undo.")));
     for (const [k, box] of infoBoxes) {
       const v = i ? String(i[k]) : "";
       if (document.activeElement !== box && box.value !== v) box.value = v;
@@ -845,23 +845,23 @@ export function avatarWorkshop(o: {
   // ---- dock: Tiến trình --------------------------------------------------------------------------------------------
   const reqTitle = h("strong");
   const reqStage = h("span", { class: "av-muted" });
-  const reqBar = progress("Tiến độ của agent", 100);
+  const reqBar = progress(t("The agent's progress"), 100);
   const reqSteps = h("ol", { class: "av-worklist" });
   const reqLine = h("p", { class: "av-muted av-line" });
   const reqNotice = flow.notice(false);
-  const none = h("p", { class: "av-muted" }, "Không có việc nào đang nhờ agent.");
+  const none = h("p", { class: "av-muted" }, t("The agent has no job."));
   const current = h("div", { class: "av-current", hidden: true }, h("div", { class: "av-current-head" }, reqTitle, reqStage), reqBar.root, reqSteps, reqLine, reqNotice);
-  const logList = h("ol", { class: "av-log", "aria-label": "Nhật ký" });
+  const logList = h("ol", { class: "av-log", "aria-label": t("Log") });
   o.panes.progress.replaceChildren(
-    h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": "Việc đang nhờ agent" }, h("h3", { class: "av-pane-title" }, "Việc đang nhờ"), none, current), h("section", { class: "av-col", "aria-label": "Nhật ký" }, h("h3", { class: "av-pane-title" }, "Nhật ký"), logList)),
+    h("div", { class: "av-progress" }, h("section", { class: "av-col", "aria-label": t("The agent's job") }, h("h3", { class: "av-pane-title" }, t("Job now")), none, current), h("section", { class: "av-col", "aria-label": t("Log") }, h("h3", { class: "av-pane-title" }, t("Log")), logList)),
   );
   effect(() => {
     const r = request();
     none.hidden = !!r;
     current.hidden = !r;
     if (!r) return;
-    const t = `${kindOf(r.kind).title} · ${nameOf(r.characterId)}`;
-    if (reqTitle.textContent !== t) reqTitle.textContent = t;
+    const said = `${kindOf(r.kind).title} · ${nameOf(r.characterId)}`;
+    if (reqTitle.textContent !== said) reqTitle.textContent = said;
     const stage = r.stale ? STALE_WORDS : STAGE_WORDS[r.stage];
     if (reqStage.textContent !== stage) reqStage.textContent = stage;
     reqBar.set(Math.round(r.progress * 100));
@@ -870,7 +870,7 @@ export function avatarWorkshop(o: {
       if (li.dataset.state !== state) {
         li.dataset.state = state;
         li.querySelector(".av-mark")!.textContent = state === "done" ? "✓" : state === "now" ? "▸" : "·";
-        li.setAttribute("aria-label", `${x.s}: ${state === "done" ? "xong" : state === "now" ? "đang làm" : "chưa làm"}`);
+        li.setAttribute("aria-label", `${x.s}: ${state === "done" ? "xong" : state === "now" ? t("working") : t("not started")}`);
       }
     });
     if (reqLine.textContent !== r.line) reqLine.textContent = r.line;

@@ -12,6 +12,7 @@
 // last change, the pictures for the agent 900 ms after (./steps13.ts). Every change of the marks is one entry of the
 // Studio's history (Ctrl+Z). With marks, the step asks for image-fix (the count in its words) and Xóa mọi dấu; with
 // none, for models, once all 8 images are there.
+import { t, tn } from "../../lang";
 import { h, keyed } from "../../ui/dom";
 import { button } from "../../ui/button";
 import { emptyState } from "../../ui/bits";
@@ -24,16 +25,16 @@ import { RUNNING } from "../steps";
 import { COLORS, IMAGE_KEYS, IMAGE_NAMES, markSvg, svgEl, TYPE_NAMES, VIEW_NAMES, viewHeight, WHOLE_COLOR, type ImageKey, type Mark, type Marks, type MarkType } from "./marks";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = "Xưởng nhân vật";
+const GROUP = t("Character workshop");
 type Key = ImageKey | "source";
 type Tool = "select" | "pen" | "ring" | "arrow" | "pin" | "erase";
 const TOOLS: [Tool, string][] = [
-  ["select", "Chọn dấu"],
-  ["pen", "Bút"],
-  ["ring", "Khoanh"],
-  ["arrow", "Mũi tên"],
-  ["pin", "Ghi chú"],
-  ["erase", "Xóa dấu"],
+  ["select", t("Select marks")],
+  ["pen", t("Pen")],
+  ["ring", t("Ring", "mark")],
+  ["arrow", t("Arrow")],
+  ["pin", t("Note")],
+  ["erase", t("Delete a mark")],
 ];
 const NAV: Key[] = ["source", ...IMAGE_KEYS];
 const NOTE_LIMIT = 1000;
@@ -94,7 +95,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     const k = big.peek();
     if (!k || k === "source") return;
     let made = "";
-    edit("Thêm dấu sửa ảnh", (l) => {
+    edit(t("Add a mark"), (l) => {
       const n: Mark = { id: `n${++l.seq}`, key: k, note: "", ...m };
       l.items.push(n);
       made = n.id;
@@ -102,12 +103,12 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     focusNote = made;
     return made;
   }
-  const removeMark = (id: string) => (notes.peek().some((n) => n.id === id) ? edit("Xóa dấu sửa ảnh", (l) => void (l.items = l.items.filter((n) => n.id !== id))) : false);
+  const removeMark = (id: string) => (notes.peek().some((n) => n.id === id) ? edit(t("Delete a mark", "history"), (l) => void (l.items = l.items.filter((n) => n.id !== id))) : false);
   function toggleWhole(k: Key) {
     if (k === "source") return false;
     const on = wholeOn(k);
     let made = "";
-    edit(on ? "Bỏ làm lại cả ảnh" : "Làm lại cả ảnh", (l) => {
+    edit(on ? t("Do not draw the whole image again") : t("Draw the whole image again"), (l) => {
       const i = l.items.findIndex((n) => n.key === k && n.type === "whole");
       if (i >= 0) l.items.splice(i, 1);
       else {
@@ -121,10 +122,10 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   }
 
   // ---- commands ---------------------------------------------------------------------------------------------------
-  const whyHere = () => (!here() ? "chỉ ở bước Ảnh" : undefined);
-  const whyBig = () => whyHere() ?? (!big() ? "mở một ảnh trước" : undefined);
-  const whyMark = () => whyBig() ?? (big() === "source" ? "ảnh nguồn không đánh dấu" : E.ro() ? (w.locked() ? "agent đang làm nhân vật này" : "đang xem lại bước đã qua") : undefined);
-  const whyMarks = () => whyHere() ?? (E.ro() ? (w.locked() ? "agent đang làm nhân vật này" : "đang xem lại bước đã qua") : !notes().length ? "chưa có dấu nào" : undefined);
+  const whyHere = () => (!here() ? t("only in the Images step") : undefined);
+  const whyBig = () => whyHere() ?? (!big() ? t("open an image first") : undefined);
+  const whyMark = () => whyBig() ?? (big() === "source" ? t("the source picture takes no marks") : E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : undefined);
+  const whyMarks = () => whyHere() ?? (E.ro() ? (w.locked() ? t("the agent is working on this character") : t("this is a past step")) : !notes().length ? t("there are no marks yet") : undefined);
   const nav = (by: number) => {
     const all = available(),
       at = all.indexOf(sel.peek() as Key);
@@ -132,16 +133,16 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     return sel.peek();
   };
   const list: Command[] = [
-    { id: "avatar.image", title: "Mở ảnh để đánh dấu", group: GROUP, enabled: () => !whyHere(), why: whyHere, run: (k) => (typeof k === "string" && available().includes(k as Key) ? (sel.set(k as Key), true) : false) },
-    { id: "avatar.imageBack", title: "Về lưới ảnh", group: GROUP, keys: ["Shift+G"], enabled: () => !whyBig(), why: whyBig, run: () => (sel.set(""), true) },
-    { id: "avatar.imagePrev", title: "Ảnh trước", group: GROUP, keys: ["Shift+PageUp"], enabled: () => !whyBig(), why: whyBig, run: () => nav(-1) },
-    { id: "avatar.imageNext", title: "Ảnh sau", group: GROUP, keys: ["Shift+PageDown"], enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
-    { id: "avatar.markTool", title: "Công cụ đánh dấu", group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
-    { id: "avatar.markColor", title: "Màu dấu", group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (c) => (COLORS.some(([v]) => v === c) ? (color.set(c as string), c) : false) },
-    { id: "avatar.compare", title: "Đặt cạnh ảnh nguồn", group: GROUP, keys: ["Shift+S"], enabled: () => !whyBig() && big() !== "source", why: () => whyBig() ?? "đang xem ảnh nguồn", run: () => (cmp.set(!cmp.peek()), cmp.peek()) },
-    { id: "avatar.whole", title: "Làm lại cả ảnh đang mở", group: GROUP, keys: ["Shift+W"], enabled: () => !whyMark(), why: whyMark, run: () => toggleWhole(big.peek() as Key) },
-    { id: "avatar.markDelete", title: "Xóa dấu", group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: (id) => (typeof id === "string" ? removeMark(id) : false) },
-    { id: "avatar.marksClear", title: "Xóa mọi dấu", group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: () => edit("Xóa mọi dấu", (l) => void (l.items = [])) },
+    { id: "avatar.image", title: t("Open an image to mark it"), group: GROUP, enabled: () => !whyHere(), why: whyHere, run: (k) => (typeof k === "string" && available().includes(k as Key) ? (sel.set(k as Key), true) : false) },
+    { id: "avatar.imageBack", title: t("Back to all images"), group: GROUP, keys: ["Shift+G"], enabled: () => !whyBig(), why: whyBig, run: () => (sel.set(""), true) },
+    { id: "avatar.imagePrev", title: t("Previous image"), group: GROUP, keys: ["Shift+PageUp"], enabled: () => !whyBig(), why: whyBig, run: () => nav(-1) },
+    { id: "avatar.imageNext", title: t("Next image"), group: GROUP, keys: ["Shift+PageDown"], enabled: () => !whyBig(), why: whyBig, run: () => nav(1) },
+    { id: "avatar.markTool", title: t("Marking tools"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (t) => (TOOLS.some(([id]) => id === t) ? (tool.set(t as Tool), t) : false) },
+    { id: "avatar.markColor", title: t("Mark colour"), group: GROUP, enabled: () => !whyMark(), why: whyMark, run: (c) => (COLORS.some(([v]) => v === c) ? (color.set(c as string), c) : false) },
+    { id: "avatar.compare", title: t("Put it beside the source"), group: GROUP, keys: ["Shift+S"], enabled: () => !whyBig() && big() !== "source", why: () => whyBig() ?? t("the source picture is on show"), run: () => (cmp.set(!cmp.peek()), cmp.peek()) },
+    { id: "avatar.whole", title: t("Draw the whole open image again"), group: GROUP, keys: ["Shift+W"], enabled: () => !whyMark(), why: whyMark, run: () => toggleWhole(big.peek() as Key) },
+    { id: "avatar.markDelete", title: t("Delete a mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: (id) => (typeof id === "string" ? removeMark(id) : false) },
+    { id: "avatar.marksClear", title: t("Delete every mark"), group: GROUP, enabled: () => !whyMarks(), why: whyMarks, run: () => edit(t("Delete every mark"), (l) => void (l.items = [])) },
   ];
   commands.add(...list);
   offer("avatar.image", () => (here.peek() ? available().map((k) => ({ args: k, label: IMAGE_NAMES[k] })) : []));
@@ -157,12 +158,12 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     });
     const svg = svgEl("svg", { class: "av-over", "aria-hidden": "true" });
     const count = h("b", { class: "av-cnt", hidden: true });
-    const whole = h("span", { class: "av-whole", hidden: true }, "Làm lại cả ảnh");
+    const whole = h("span", { class: "av-whole", hidden: true }, t("Draw the whole image again"));
     const cap = h("span", { class: "av-cap" }, k === "source" ? IMAGE_NAMES.source : VIEW_NAMES[k.split("-")[1]]);
     const b = button({ variant: "bare", cmd: "avatar.image", args: k, attrs: { class: "av-fig", data: { image: k } } }, img, cap, " ", whole, " ", count);
     // The marks lie over the button, not in it: their numbers are not part of its name.
     const fig = h("div", { class: "av-figbox" }, b, svg);
-    const ghost = h("div", { class: "av-fig av-ghost", data: { image: k, empty: "" } }, h("span", { class: "av-cap" }, k === "source" ? "Chưa có ảnh nguồn" : "Chưa có ảnh"));
+    const ghost = h("div", { class: "av-fig av-ghost", data: { image: k, empty: "" } }, h("span", { class: "av-cap" }, k === "source" ? t("No source picture yet") : t("No image yet")));
     let sig = "";
     const fill = () => {
       const u = url(k),
@@ -183,7 +184,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       count.textContent = String(ms.length);
       whole.hidden = !wh;
       // The words on the picture, in their order, then what a click does (the name holds the visible text).
-      const label = `${IMAGE_NAMES[k]}${wh ? ", Làm lại cả ảnh" : ""}${ms.length ? `, ${ms.length} dấu` : ""}. Mở to để ${k === "source" ? "xem" : "đánh dấu"}`;
+      const shown = [IMAGE_NAMES[k], ...(wh ? [t("Draw the whole image again")] : []), ...(ms.length ? [tn("{n} drawn mark", "{n} drawn marks", ms.length)] : [])].join(", ");
+      const label = k === "source" ? t("{shown}. Open it to look", { shown }) : t("{shown}. Open it to mark", { shown });
       b.setAttribute("aria-label", label);
       b.title = label;
     };
@@ -195,7 +197,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     "div",
     { class: "av-sheet" },
     h("div", { class: "av-srcfig" }, cells[0][1].el),
-    h("div", { class: "av-g8" }, row("Đầu", IMAGE_KEYS.slice(0, 4) as ImageKey[]), row("Thân", IMAGE_KEYS.slice(4) as ImageKey[])),
+    h("div", { class: "av-g8" }, row(t("Head"), IMAGE_KEYS.slice(0, 4) as ImageKey[]), row(t("Body"), IMAGE_KEYS.slice(4) as ImageKey[])),
   );
   effect(() => {
     if (!here()) return;
@@ -204,16 +206,16 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
 
   // ---- one image, large ---------------------------------------------------------------------------------------------
   const toolButtons = TOOLS.map(([id, label]) => button({ variant: "outline", size: "sm", cmd: "avatar.markTool", args: id, attrs: { data: { tool: id }, title: label } }, label));
-  const colorButtons = COLORS.map(([c, label]) => button({ variant: "bare", cmd: "avatar.markColor", args: c, attrs: { class: "av-sw", data: { color: c }, title: "Màu dấu: " + label, "aria-label": "Màu dấu: " + label, style: `--c:${c}` } }));
-  const cmpButton = button({ variant: "outline", size: "sm", cmd: "avatar.compare", attrs: { title: "Đặt cạnh ảnh nguồn (Shift+S)" } }, "Đặt cạnh ảnh nguồn");
-  const wholeButton = button({ variant: "outline", size: "sm", cmd: "avatar.whole", attrs: { title: "Làm lại cả ảnh (Shift+W)" } }, "Làm lại cả ảnh");
-  const prev = button({ variant: "outline", size: "sm", cmd: "avatar.imagePrev", attrs: { title: "Ảnh trước (Shift+PageUp)" } }, "Ảnh trước");
-  const next = button({ variant: "outline", size: "sm", cmd: "avatar.imageNext", attrs: { title: "Ảnh sau (Shift+PageDown)" } }, "Ảnh sau");
-  const back = button({ variant: "outline", size: "sm", cmd: "avatar.imageBack", attrs: { title: "Về lưới ảnh (Shift+G)" } }, "Về lưới ảnh");
-  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Công cụ đánh dấu" }, toolButtons, h("span", { class: "av-sws", role: "group", "aria-label": "Màu dấu" }, colorButtons));
-  const bar = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Ảnh đang mở" }, back, prev, next, cmpButton, wholeButton);
+  const colorButtons = COLORS.map(([c, label]) => button({ variant: "bare", cmd: "avatar.markColor", args: c, attrs: { class: "av-sw", data: { color: c }, title: t("Mark colour: {label}", { label }), "aria-label": t("Mark colour: {label}", { label }), style: `--c:${c}` } }));
+  const cmpButton = button({ variant: "outline", size: "sm", cmd: "avatar.compare", attrs: { title: t("Put it beside the source (Shift+S)") } }, t("Put it beside the source"));
+  const wholeButton = button({ variant: "outline", size: "sm", cmd: "avatar.whole", attrs: { title: t("Draw the whole image again (Shift+W)") } }, t("Draw the whole image again"));
+  const prev = button({ variant: "outline", size: "sm", cmd: "avatar.imagePrev", attrs: { title: t("Previous image (Shift+PageUp)") } }, t("Previous image"));
+  const next = button({ variant: "outline", size: "sm", cmd: "avatar.imageNext", attrs: { title: t("Next image (Shift+PageDown)") } }, t("Next image"));
+  const back = button({ variant: "outline", size: "sm", cmd: "avatar.imageBack", attrs: { title: t("Back to all images (Shift+G)") } }, t("Back to all images"));
+  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": t("Marking tools") }, toolButtons, h("span", { class: "av-sws", role: "group", "aria-label": t("Mark colour") }, colorButtons));
+  const bar = h("div", { class: "av-bar", role: "toolbar", "aria-label": t("Open image") }, back, prev, next, cmpButton, wholeButton);
   const caption = h("span", { class: "av-icap", "aria-live": "polite" });
-  const refImg = h("img", { alt: "Ảnh nguồn để so", draggable: "false" });
+  const refImg = h("img", { alt: t("Source picture to compare with"), draggable: "false" });
   const ref = h("figure", { class: "av-ref" }, refImg, h("figcaption", { class: "av-cap" }, IMAGE_NAMES.source));
   const artImg = h("img", { alt: "", draggable: "false" });
   artImg.addEventListener("load", () => {
@@ -258,9 +260,9 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     svg.setAttribute("viewBox", `0 0 1000 ${viewHeight(ar)}`);
     svg.dataset.tool = src || r ? "none" : tool();
     const at = available().indexOf(k);
-    const t = `${IMAGE_NAMES[k]} · ${at + 1} / ${available().length}`;
-    if (caption.textContent !== t) caption.textContent = t;
-    const label = src ? "Ảnh nguồn" : r ? `${IMAGE_NAMES[k]} (chỉ xem)` : `${IMAGE_NAMES[k]}: kéo chuột để đánh dấu, Enter đặt một ghi chú ở giữa ảnh`;
+    const said = `${IMAGE_NAMES[k]} · ${at + 1} / ${available().length}`;
+    if (caption.textContent !== said) caption.textContent = said;
+    const label = src ? t("Source picture") : r ? t("{IMAGE_NAMES} (view only)", { IMAGE_NAMES: IMAGE_NAMES[k] }) : t("{IMAGE_NAMES}: drag to mark, Enter puts a note in the middle of the image", { IMAGE_NAMES: IMAGE_NAMES[k] });
     if (art.getAttribute("aria-label") !== label) art.setAttribute("aria-label", label);
   });
   let drawn = "";
@@ -333,18 +335,18 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
 
   // ---- the notes, in the Bước pane ------------------------------------------------------------------------------------
-  const empty = emptyState({ compact: true, class: "av-empty-notes", say: "Mở một ảnh và đánh dấu chỗ cần sửa; mỗi dấu thêm một ô ghi chú có số ở đây." });
+  const empty = emptyState({ compact: true, class: "av-empty-notes", say: t("Open an image and mark what to change; each mark adds a numbered note here.") });
   const count = h("span", { class: "av-muted" });
-  const clear = button({ variant: "outline", size: "sm", cmd: "avatar.marksClear", attrs: { title: "Xóa mọi dấu" } }, "Xóa mọi dấu");
-  const noteList = h("ol", { class: "av-notes", "aria-label": "Chỗ cần sửa" });
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "images" }, "aria-label": "Chỗ cần sửa" }, h("div", { class: "av-sec-head" }, h("h4", null, "Chỗ cần sửa"), count), empty, noteList, clear);
+  const clear = button({ variant: "outline", size: "sm", cmd: "avatar.marksClear", attrs: { title: t("Delete every mark") } }, t("Delete every mark"));
+  const noteList = h("ol", { class: "av-notes", "aria-label": t("What to change") });
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "images" }, "aria-label": t("What to change") }, h("div", { class: "av-sec-head" }, h("h4", null, t("What to change")), count), empty, noteList, clear);
   w.stepTools.append(pane);
   const before = new Map<string, string>();
   const noteItem = (m: Mark) => {
     const num = h("span", { class: "av-num", "aria-hidden": "true" });
     const open = button({ variant: "bare", cmd: "avatar.image", args: m.key, attrs: { class: "av-nimg" } }, h("strong"), " ", h("span", { class: "av-muted" }));
-    const del = button({ variant: "outline", size: "sm", cmd: "avatar.markDelete", args: m.id, attrs: { title: "Xóa dấu này", class: "av-ndel" } }, "Xóa");
-    const box = textarea({ rows: 2, maxLength: NOTE_LIMIT, placeholder: "Cần sửa gì ở đây", data: { note: m.id } });
+    const del = button({ variant: "outline", size: "sm", cmd: "avatar.markDelete", args: m.id, attrs: { title: t("Delete this mark"), class: "av-ndel" } }, t("Delete"));
+    const box = textarea({ rows: 2, maxLength: NOTE_LIMIT, placeholder: t("What to change here"), data: { note: m.id } });
     box.addEventListener("focus", () => before.set(m.id, box.value));
     box.addEventListener("input", () => {
       const id = m.id,
@@ -367,7 +369,7 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
           n = l.items.find((x) => x.id === id);
         if (n) (n.note = v), E.setMarks(l);
       };
-      history.push({ label: "Ghi chú của dấu", undo: put(old), redo: put(now) });
+      history.push({ label: t("The mark's note"), undo: put(old), redo: put(now) });
     });
     const li = h("li", { class: "av-note", data: { mark: m.id } }, h("div", { class: "av-nh" }, num, open, del), box);
     li.addEventListener("pointerenter", () => hot.set(m.id));
@@ -386,13 +388,13 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     const [name, type] = [open.querySelector("strong")!, open.querySelector("span")!];
     if (name.textContent !== `${i}. ${IMAGE_NAMES[m.key]}`) name.textContent = `${i}. ${IMAGE_NAMES[m.key]}`;
     if (type.textContent !== TYPE_NAMES[m.type]) type.textContent = TYPE_NAMES[m.type];
-    open.setAttribute("aria-label", `Dấu ${i}: ${IMAGE_NAMES[m.key]}, ${TYPE_NAMES[m.type]}. Mở ảnh này`);
+    open.setAttribute("aria-label", t("Mark {i}: {IMAGE_NAMES}, {TYPE_NAMES}. Open this image", { i, IMAGE_NAMES: IMAGE_NAMES[m.key], TYPE_NAMES: TYPE_NAMES[m.type] }));
     const del = li.querySelector<HTMLButtonElement>(".av-ndel")!;
     del.hidden = r;
-    del.setAttribute("aria-label", `Xóa dấu ${i}`);
+    del.setAttribute("aria-label", t("Delete mark {i}", { i }));
     const box = li.querySelector("textarea")!;
     box.readOnly = r;
-    box.setAttribute("aria-label", `Ghi chú của dấu ${i}`);
+    box.setAttribute("aria-label", t("The note of mark {i}", { i }));
     if (document.activeElement !== box && box.value !== m.note) box.value = m.note;
     li.classList.toggle("hot", hot() === m.id);
   };
@@ -420,8 +422,8 @@ export function imagesStep(w: Workshop, E: EarlyState, box: HTMLElement) {
 
   // ---- the agent buttons of the step (the kit's ftImages) -----------------------------------------------------------
   const all8 = () => IMAGE_KEYS.every((k) => E.data()?.images?.[k]);
-  w.askGate["image-fix"] = () => (notes().length ? { label: `Nhờ agent: Vẽ lại ảnh đã đánh dấu (${notes().length})` } : { hidden: true, why: "chưa có dấu nào" });
-  w.askGate.models = () => (notes().length ? { hidden: true, why: "còn dấu chưa sửa: nhờ vẽ lại hoặc xóa dấu trước" } : !all8() ? { why: "cần đủ 8 ảnh" } : {});
+  w.askGate["image-fix"] = () => (notes().length ? { label: t("Ask the agent: Draw the marked images again ({n})", { n: notes().length }) } : { hidden: true, why: t("there are no marks yet") });
+  w.askGate.models = () => (notes().length ? { hidden: true, why: t("some marks are not done: ask for new images or delete the marks first") } : !all8() ? { why: t("all 8 images are needed") } : {});
 
   return { state: () => ({ open: big.peek() || null, tool: tool.peek(), color: color.peek(), compare: cmp.peek() }) };
 }

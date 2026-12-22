@@ -1,6 +1,7 @@
 // Xưởng nhân vật, Chạy thử and Đã xong (round A6): what the VRM file holds (Tệp VRM), read from the file itself when it
 // loads, and what export still needs. The information written into the exported VRM is the workspace's Thông tin VRM
 // pane; export is avatar.exportVrm and avatar.exportKit (Shift+E, Shift+K).
+import { t } from "../../lang";
 import { h } from "../../ui/dom";
 import { effect } from "../../ui/store";
 import { put, section, type LateContext, type LateState } from "./state";
@@ -9,13 +10,13 @@ const size = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(
 
 export function fileFacts(s: LateState, c: LateContext) {
   const rows: [string, string][] = [
-    ["spec", "Chuẩn"],
-    ["bones", "Xương chuẩn"],
-    ["springs", "Xương đung đưa"],
-    ["chains", "Chuỗi đung đưa"],
-    ["expressions", "Biểu cảm"],
-    ["gaze", "Xoay mắt"],
-    ["size", "Dung lượng"],
+    ["spec", t("Standard")],
+    ["bones", t("Standard bones")],
+    ["springs", t("Swaying bones")],
+    ["chains", t("Swaying chains")],
+    ["expressions", t("Expressions")],
+    ["gaze", t("Eye turn", "check")],
+    ["size", t("File size")],
   ];
   const cells = new Map<string, HTMLElement>();
   const list = h(
@@ -38,7 +39,7 @@ export function fileFacts(s: LateState, c: LateContext) {
           springs: String(f.springs),
           chains: String(f.chains),
           expressions: String(f.expressions.length),
-          gaze: f.gaze ? `${Math.round(f.outer * k)}° (${Math.round(k * 100)}%)` : "không",
+          gaze: f.gaze ? `${Math.round(f.outer * k)}° (${Math.round(k * 100)}%)` : t("none", "avatar"),
           size: size(f.bytes),
         }
       : {};
@@ -51,8 +52,8 @@ export function fileFacts(s: LateState, c: LateContext) {
     const author = !!info?.author?.trim();
     put(
       ready,
-      !author ? "Xuất VRM cần Tác giả ở Thông tin VRM." : p === "finished" ? "Sẵn sàng xuất: tên, tác giả và giấy phép ở Thông tin VRM được ghi vào tệp VRM." : v === "review" ? "Hoàn tất (Shift+F) để xuất VRM; tệp .charakit xuất được lúc nào cũng được." : "",
+      !author ? t("To export a VRM, fill in Author in VRM details.") : p === "finished" ? t("Ready to export: the name, author and licence in VRM details are written into the VRM file.") : v === "review" ? t("Finish (Shift+F) to export the VRM; a .charakit file can be exported at any time.") : "",
     );
   });
-  return h("fieldset", { class: "avl-group", data: { late: "file" } }, section("file-facts", "Tệp VRM", list, ready));
+  return h("fieldset", { class: "avl-group", data: { late: "file" } }, section("file-facts", t("VRM file"), list, ready));
 }

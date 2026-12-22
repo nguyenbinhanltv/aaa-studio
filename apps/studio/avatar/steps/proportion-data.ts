@@ -12,6 +12,7 @@
 //   charakuru/public/image-background.mjs       characterRows (the rows a three-view picture's character takes)
 // Only `three` is imported, so Node runs this file as it is: tests/avatar-proportion.mjs runs the kit's code and this
 // one on the same sample and compares the numbers. No DOM here.
+import { t } from "../../lang";
 import * as T from "three";
 
 export type Part = "head" | "body";
@@ -83,10 +84,10 @@ export function toPlacements(v: Proportion, placements: Placements = {}): { body
   const head = { position: [bo.x + bs * ho.x, -(bo.z + bs * ho.z), bo.y + bs * (HEAD_SEAT + ho.y)].map(r) as Triple, rotation: rot("head"), scale: r(bs * v.headScale) };
   return { body, head, hair: structuredClone(head) };
 }
-export function cleanPlacement(t: Placement | null | undefined): Placement {
+export function cleanPlacement(place: Placement | null | undefined): Placement {
   const vec = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every((n) => finite(n) && Math.abs(n) <= 100);
-  if (!t || !vec(t.position) || !vec(t.rotation) || !finite(t.scale) || t.scale <= 0 || t.scale > 100) throw Error("Giá trị tỉ lệ không hợp lệ.");
-  return { position: t.position.slice() as Triple, rotation: t.rotation.slice() as Triple, scale: t.scale };
+  if (!place || !vec(place.position) || !vec(place.rotation) || !finite(place.scale) || place.scale <= 0 || place.scale > 100) throw Error(t("The proportion value is not valid."));
+  return { position: place.position.slice() as Triple, rotation: place.rotation.slice() as Triple, scale: place.scale };
 }
 const validPlacement = (t: Placement) => {
   try {
@@ -114,7 +115,7 @@ export function proportionOk(v: unknown): v is Proportion {
 }
 export const defaultThreeView = (): ThreeView => ({ visible: true, opacity: 40, scale: 1, y: 0, x: { front: 0, side: 0 }, base: null });
 export function cleanThreeView(v: Partial<ThreeView> | null | undefined, old: ThreeView = defaultThreeView()): ThreeView {
-  if (!v || typeof v !== "object") throw Error("Giá trị ảnh ba mặt không hợp lệ.");
+  if (!v || typeof v !== "object") throw Error(t("The three-view value is not valid."));
   const n = (x: unknown, lo: number, hi: number, d: number) => (finite(x) ? Math.max(lo, Math.min(hi, x)) : d);
   return {
     visible: typeof v.visible === "boolean" ? v.visible : old.visible,
@@ -442,9 +443,9 @@ export const ndc = (x: number, y: number, r: Rect) => new T.Vector2(((x - r.x) /
 /** The handles: X, Y, Z arrows in the Blender colours (Blender's Y is three.js -z, its Z three.js y), the ring, the ball. */
 export type HandleKey = "x" | "y" | "z" | "s" | "free";
 export const AXES: readonly [HandleKey, string, T.Vector3, number][] = [
-  ["x", "Trái phải", new T.Vector3(1, 0, 0), 0xef5b6b],
-  ["y", "Trước sau", new T.Vector3(0, 0, -1), 0x3fbf74],
-  ["z", "Lên xuống", new T.Vector3(0, 1, 0), 0x4f8cf7],
+  ["x", t("Left and right"), new T.Vector3(1, 0, 0), 0xef5b6b],
+  ["y", t("Forward and back"), new T.Vector3(0, 0, -1), 0x3fbf74],
+  ["z", t("Up and down"), new T.Vector3(0, 1, 0), 0x4f8cf7],
 ];
 export interface Drag {
   key: HandleKey;
