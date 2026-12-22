@@ -22,6 +22,9 @@ export interface Command {
   dialog?: boolean;
   /** Held down, the key runs again. */
   repeat?: boolean;
+  /** U4.4: the key also works in a text field nobody has typed in since it took the focus (a new mark's note box),
+   *  whose own undo has nothing to take back. */
+  untouched?: boolean;
 }
 export interface CommandInfo {
   id: string;
