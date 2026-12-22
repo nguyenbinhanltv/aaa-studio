@@ -26,7 +26,9 @@ for l in b c d e f g h; do SLOTS+=("$SHARED/.perf-lock-$l"); done
 MSG="${LOCK_NAME:-test} $$ $(date '+%F %T')"
 Q="$SHARED/.perf-queue"
 mkdir -p "$Q"
-TICKET="$Q/$(date +%s%N)-$$"
+NOW="$(date +%s%N)"
+case "$NOW" in *[!0-9]*) NOW="$(node -p 'Date.now() + "000000"')" ;; esac # macOS date has no %N
+TICKET="$Q/$NOW-$$"
 echo "v2 ${LOCK_EXCLUSIVE:+exclusive }$MSG" > "$TICKET"
 HELD=()
 cleanup() {

@@ -1,4 +1,5 @@
 // Independent of a browser, GPU, game assets and the user's real store.
+import './lib/tmp.mjs'
 import { build, createServer } from 'vite'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempDisposableSync, readdirSync, readFileSync } from 'node:fs'

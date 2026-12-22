@@ -5,6 +5,7 @@
 // The character workshop's routes (/studio-api/v1/projects/<project>/avatars, apps/api/avatar/studio.mjs) also need
 // X-Studio: 1 on every write (PUT, PATCH and DELETE too).
 // Headless Chrome, muted. Only an isolated notes folder and AAA_HOME are opened.
+import './lib/tmp.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

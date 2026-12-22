@@ -12,6 +12,7 @@
 //      a numbered version (blob in objects/).
 // Node only: no browser, no paid service, nothing outside the temp folder (AAA_HOME and the kit folder are temp).
 //   node tests/avatar-store.mjs
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'

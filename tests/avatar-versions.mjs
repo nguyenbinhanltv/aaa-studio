@@ -11,6 +11,7 @@
 //      is opened again; a version that does not exist is 404, a wrong method 405, the read key may list but not pick.
 //   5. A further change after the pick makes version 3, in use; deleting the character keeps its versions, `trashed`.
 //   node tests/avatar-versions.mjs
+import './lib/tmp.mjs'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
