@@ -13,6 +13,11 @@
 @source "../ui/{bits,button,dialog,field,select,slider,tabs}.ts";
 
 @layer studio {
+/* One language at a time (apps/studio/lang/page.ts). */
+:root[lang='vi'] [data-l='en'],
+:root:not([lang='vi']) [data-l='vi'] {
+  display: none;
+}
 body.project-home,
 body.project-home * {
   box-sizing: border-box;

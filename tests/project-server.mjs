@@ -62,7 +62,8 @@ assert.ok(files.some(e=>/^editor-.*\.js$/.test(e.name)))
 for(const page of ['index.html','studio/index.html']){
   const html=readFileSync(join(outDir,page),'utf8')
   assert.doesNotMatch(html,/studio-demo|\.glb/)
-  assert.match(html,/Tạo dự án trống/)
+  assert.match(html,/data-l="en">Create an empty project</)
+  assert.match(html,/data-l="vi">Tạo dự án trống</)
 }
 // Nothing from public/ (models, audio, vendor effects) and no CSS that points at demo files.
 for(const e of files){

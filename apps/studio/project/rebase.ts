@@ -7,7 +7,8 @@
 // is a conflict: it is named, with what each side has, and nothing is decided here (the caller asks and calls again with
 // the choices). The fields are the note, each asset's name, each removed asset, each model's name and presence, the
 // saved view, and each tool's part, entry by entry where the tool says its entries stand alone (extensions.ts
-// `entries`). It imports only extensions.ts, so tests run it in Node (tests/project-rebase.mjs).
+// `entries`). It imports only extensions.ts and the words, so tests run it in Node (tests/project-rebase.mjs).
+import { t } from '../lang'
 import { extension, type Part, type Parts } from './extensions'
 import type { Model, Workspace } from './session'
 
@@ -92,16 +93,16 @@ function joinPart(r: Resolver, names: Names | undefined, id: string, base: Part 
     field = 'extensions.' + id
   // Entries can be told apart only when every side is at the same version.
   const versions = new Set([base, mine, theirs].flatMap((p) => (p ? [p.version] : [])))
-  const [b, m, t] = [base, mine, theirs].map((p) => (versions.size === 1 ? entriesOf(id, p) : undefined))
-  if (!b || !m || !t || !mine)
-    return r.settle(field, base, mine, theirs, () => ({ label, mine: mine ? 'Bản đang có ở cửa sổ này' : 'Không có', theirs: theirs ? 'Bản vừa được lưu' : 'Không có' }))
+  const [b, m, th] = [base, mine, theirs].map((p) => (versions.size === 1 ? entriesOf(id, p) : undefined))
+  if (!b || !m || !th || !mine)
+    return r.settle(field, base, mine, theirs, () => ({ label, mine: mine ? t('The copy in this window') : t('Nothing'), theirs: theirs ? t('The copy just saved') : t('Nothing') }))
   const out: Record<string, unknown> = {}
-  const say = (was: unknown, now: unknown) => (now === undefined ? 'Đã xóa' : ext?.words ? ext.words(now) : was === undefined ? 'Mới thêm' : 'Đã sửa')
-  for (const key of new Set([...Object.keys(t), ...Object.keys(m), ...Object.keys(b)])) {
-    const v = r.settle(`${field}.${key}`, b[key], m[key], t[key], () => ({
+  const say = (was: unknown, now: unknown) => (now === undefined ? t('Deleted') : ext?.words ? ext.words(now) : was === undefined ? t('Added') : t('Changed'))
+  for (const key of new Set([...Object.keys(th), ...Object.keys(m), ...Object.keys(b)])) {
+    const v = r.settle(`${field}.${key}`, b[key], m[key], th[key], () => ({
       label: `${label} “${names?.entry?.(id, key) ?? key}”`,
       mine: say(b[key], m[key]),
-      theirs: say(b[key], t[key]),
+      theirs: say(b[key], th[key]),
     }))
     if (v !== undefined) out[key] = v
   }
@@ -120,14 +121,14 @@ export function rebasePart(id: string, base: Part | undefined, mine: Part | unde
 export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: RebaseOptions = {}): { state: Workspace; conflicts: Conflict[] } {
   const r = resolver(o),
     names = o.names
-  const text = (s: string) => (s.trim() ? short(s) : 'Để trống')
-  const note = r.settle('note', base.note, mine.note, theirs.note, () => ({ label: 'Ghi chú dự án', mine: text(mine.note), theirs: text(theirs.note) }))
+  const text = (s: string) => (s.trim() ? short(s) : t('Empty', 'note'))
+  const note = r.settle('note', base.note, mine.note, theirs.note, () => ({ label: t('Project notes'), mine: text(mine.note), theirs: text(theirs.note) }))
 
   const labels: Record<string, string> = {}
   for (const id of new Set([...Object.keys(theirs.labels), ...Object.keys(mine.labels), ...Object.keys(base.labels)])) {
     const file = names?.asset?.(id) ?? id
     const label = r.settle<string | undefined>('labels.' + id, base.labels[id], mine.labels[id], theirs.labels[id], () => ({
-      label: `Tên của ${file}`,
+      label: t('Name of {file}', { file }),
       mine: mine.labels[id] ?? file,
       theirs: theirs.labels[id] ?? file,
     }))
@@ -145,17 +146,17 @@ export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: R
   const models: Model[] = []
   const was = new Map(base.models.map((m) => [m.id, m])),
     here = new Map(mine.models.map((m) => [m.id, m]))
-  for (const t of theirs.models) {
-    const b = was.get(t.id),
-      m = here.get(t.id),
-      field = 'models.' + t.id
+  for (const their of theirs.models) {
+    const b = was.get(their.id),
+      m = here.get(their.id),
+      field = 'models.' + their.id
     if (m) {
-      const label = r.settle(field, b?.label ?? m.label, m.label, t.label, () => ({ label: `Tên model ${b?.label ?? t.label}`, mine: m.label, theirs: t.label }))
-      models.push({ ...t, label })
-    } else if (!b) models.push(t)
+      const label = r.settle(field, b?.label ?? m.label, m.label, their.label, () => ({ label: t('Name of the model {label}', { label: b?.label ?? their.label }), mine: m.label, theirs: their.label }))
+      models.push({ ...their, label })
+    } else if (!b) models.push(their)
     else {
-      const how = t.rev !== b.rev ? 'Thay tệp' + (t.label !== b.label ? ` và đổi tên thành ${t.label}` : '') : 'Đổi tên thành ' + t.label
-      if (r.settle<Model | null>(field, b, null, t, () => ({ label: `Model ${b.label}`, mine: 'Xóa', theirs: how }))) models.push(t)
+      const how = their.rev === b.rev ? t('Rename it {label}', { label: their.label }) : their.label === b.label ? t('Replace the file') : t('Replace the file and rename it {label}', { label: their.label })
+      if (r.settle<Model | null>(field, b, null, their, () => ({ label: `Model ${b.label}`, mine: t('Delete'), theirs: how }))) models.push(their)
     }
   }
   const left = new Set(theirs.models.map((m) => m.id))
@@ -163,13 +164,13 @@ export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: R
     const b = was.get(m.id),
       field = 'models.' + m.id
     if (left.has(m.id) || !b || b.label === m.label || o.choices?.[field]) continue
-    r.conflicts.push({ field, label: `Model ${b.label}`, mine: 'Đổi tên thành ' + m.label, theirs: 'Đã xóa (tệp không còn để giữ)', only: 'theirs' })
+    r.conflicts.push({ field, label: `Model ${b.label}`, mine: t('Rename it {label}', { label: m.label }), theirs: t('Deleted (there is no file left to keep)'), only: 'theirs' })
   }
 
   // Every save captures the view: only one the person changed here speaks against theirs.
   const alike = o.sameView ?? ((a: string, b: string) => a === b)
   const view = o.viewTouched
-    ? r.settle('view', base.view, mine.view, theirs.view, () => ({ label: 'Góc nhìn đã lưu', mine: names?.view?.(mine.view) ?? '', theirs: names?.view?.(theirs.view) ?? '' }), alike)
+    ? r.settle('view', base.view, mine.view, theirs.view, () => ({ label: t('Saved view'), mine: names?.view?.(mine.view) ?? '', theirs: names?.view?.(theirs.view) ?? '' }), alike)
     : alike(theirs.view, base.view)
       ? mine.view
       : theirs.view
@@ -185,12 +186,12 @@ export function rebase(base: Workspace, mine: Workspace, theirs: Workspace, o: R
 /** What differs from `a` to `b`, by the names the panel uses: what another window's save changed. */
 export function differences(a: Workspace, b: Workspace, sameView: (a: string, b: string) => boolean = same): string[] {
   const out: string[] = []
-  if (a.note !== b.note) out.push('Ghi chú dự án')
-  if (!same(a.labels, b.labels)) out.push('Tên tài nguyên')
-  if (!same([...a.removed].sort(), [...b.removed].sort())) out.push('Tài nguyên đã gỡ')
+  if (a.note !== b.note) out.push(t('Project notes'))
+  if (!same(a.labels, b.labels)) out.push(t('Asset names'))
+  if (!same([...a.removed].sort(), [...b.removed].sort())) out.push(t('Removed assets'))
   if (!same(a.models, b.models)) out.push('Model')
   for (const id of new Set([...Object.keys(a.extensions), ...Object.keys(b.extensions)]))
     if (!same(a.extensions[id], b.extensions[id])) out.push(extension(id)?.label ?? id)
-  if (!sameView(a.view, b.view)) out.push('Góc nhìn đã lưu')
+  if (!sameView(a.view, b.view)) out.push(t('Saved view'))
   return out
 }

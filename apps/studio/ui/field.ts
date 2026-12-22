@@ -3,6 +3,7 @@
 // through aria-describedby, and an error sets aria-invalid.
 // Studio v2 L6: the inspector's rows (below): numberField (slider, number box, unit, reset), colorField, numbersField,
 // selectField, searchField, and pressed() for every toggle button (aria-pressed beside the old `.on`).
+import { t } from "../lang";
 import { h, uid, type Props } from "./dom";
 import { slider } from "./slider";
 import { select } from "./select";
@@ -102,7 +103,7 @@ export function numberField(o: NumberFieldOptions) {
     class: "ui-input ui-number",
     step: "any",
     value: show(o.value),
-    "aria-label": `${o.label}: số${o.unit ? " (" + o.unit + ")" : ""}`,
+    "aria-label": t("{label}: number{x}", { label: o.label, x: o.unit ? " (" + o.unit + ")" : "" }),
     inputmode: "decimal",
   });
   if (clamp) {

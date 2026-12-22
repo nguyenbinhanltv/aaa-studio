@@ -19,7 +19,7 @@ import { commands } from './ui/commands'
 import { keymap } from './ui/keymap'
 import { button } from './ui/button'
 import { signal } from './ui/store'
-import { num } from './lang'
+import { num, t } from './lang'
 import { langButton } from './lang/switch'
 import { toast } from './toast'
 import { themeButton, themeCommands } from './ui/theme-switch'
@@ -40,7 +40,7 @@ const status = (text: string) => {
 
 async function start() {
   const project = (await localProjects()).find((p) => p.id === activeProject())
-  if (!project) throw Error('Không tìm thấy dự án trên máy.')
+  if (!project) throw Error(t('The project is not on this machine.'))
   const saved = await connect()
   markOpened(project.id)
   el('#project-title').textContent = project.name
@@ -172,7 +172,7 @@ async function start() {
     selectedRev = 0
     subject = vrm = mixer = undefined
     tl.reset()
-    el('#selection').textContent = 'Chưa chọn đối tượng'
+    el('#selection').textContent = t('Nothing chosen')
     el('dl').replaceChildren()
     el('#empty').hidden = shown()
   }
@@ -205,13 +205,13 @@ async function start() {
     el('#empty').hidden = true
     mixer = clipMixer(subject, gltf.animations)
     mixer.inPlace(still)
-    for (const [title, value] of Object.entries({
-      Lưới: stats.meshes,
-      'Tam giác': stats.triangles,
-      Xương: stats.bones,
-      'Vật liệu': stats.materials.length,
-      Clip: clips().length,
-    })) {
+    for (const [title, value] of [
+      [t('Meshes'), stats.meshes],
+      [t('Triangles'), stats.triangles],
+      [t('Bones'), stats.bones],
+      [t('Materials'), stats.materials.length],
+      ['Clip', clips().length],
+    ] as const) {
       const dt = document.createElement('dt'),
         dd = document.createElement('dd')
       dt.textContent = title
@@ -270,13 +270,13 @@ async function start() {
         if (v && row.status !== 'trashed') versions.set('avatar:' + row.id, { name: row.name, url: v.url })
       }
     } catch (e) {
-      status('Không đọc được danh sách nhân vật: ' + errorWords(e))
+      status(t('Could not read the character list: {e}', { e: errorWords(e) }))
     }
     list()
   }
   async function showWorkshop(on: boolean) {
     shown.set(on)
-    toggle.textContent = on ? 'Về sân chung' : 'Xưởng nhân vật'
+    toggle.textContent = on ? t('Back to the shared stage') : t('Character workshop')
     if (subject) subject.visible = !on
     el('#empty').hidden = on || !!subject
     for (const name of ['#models', '#stats', '.st-timeline']) el(name).hidden = on
@@ -288,31 +288,31 @@ async function start() {
     }
   }
   commands.add(
-    { id: 'project.edit', group: 'Dự án', title: 'Tài nguyên', run: () => openProject(true) },
+    { id: 'project.edit', group: t('Project'), title: t('Assets'), run: () => openProject(true) },
     {
       id: 'item.choose',
-      group: 'Dự án',
-      title: 'Chọn mô hình',
-      run: (id) => choose(String(id)).catch(() => status('Không đọc được mô hình.')),
+      group: t('Project'),
+      title: t('Choose a model'),
+      run: (id) => choose(String(id)).catch(() => status(t('Could not read the model.'))),
     },
-    { id: 'editor.workshop', group: 'Dự án', title: 'Xưởng nhân vật', run: () => showWorkshop(!shown()) },
+    { id: 'editor.workshop', group: t('Project'), title: t('Character workshop'), run: () => showWorkshop(!shown()) },
     {
       id: 'stage.mode',
-      group: 'Sân',
-      title: 'Đổi nền',
+      group: t('Stage'),
+      title: t('Change the background'),
       run: () => stage.setMode(stage.mode === 'light' ? 'dark' : 'light'),
     },
-    { id: 'stage.frame', group: 'Sân', title: 'Đặt lại góc nhìn', run: focus },
+    { id: 'stage.frame', group: t('Stage'), title: t('Reset the view'), run: focus },
   )
   themeCommands()
-  const toggle = button({ cmd: 'editor.workshop', variant: 'outline' }, 'Xưởng nhân vật')
+  const toggle = button({ cmd: 'editor.workshop', variant: 'outline' }, t('Character workshop'))
   el('nav').append(
     toggle,
-    button({ cmd: 'stage.mode', variant: 'ghost' }, 'Đổi nền'),
-    button({ cmd: 'stage.frame', variant: 'ghost' }, 'Đặt lại góc nhìn'),
+    button({ cmd: 'stage.mode', variant: 'ghost' }, t('Change the background')),
+    button({ cmd: 'stage.frame', variant: 'ghost' }, t('Reset the view')),
     langButton(true),
     themeButton(true),
-    button({ cmd: 'project.edit', variant: 'default' }, 'Tài nguyên'),
+    button({ cmd: 'project.edit', variant: 'default' }, t('Assets')),
   )
   keymap({
     lists: '.st-clips, .av-list',
@@ -334,7 +334,7 @@ async function start() {
   let revision = saved.revision
   const ready = (async () => {
     list()
-    await refresh().catch(() => status('Chưa kết nối được Xưởng nhân vật.'))
+    await refresh().catch(() => status(t('The Character workshop does not answer yet.')))
     if (q.has('model')) await choose(q.get('model')!)
     else if (saved.state.view) await restore(JSON.parse(saved.state.view))
     // U4.5: from now on another view is unsaved work, and what another window saves is told at once.
@@ -344,7 +344,7 @@ async function start() {
         read: () => ({ ...snapshot(), v: 1, run: !tl.stopped }),
         name(view) {
           const { item, clip } = view as { item?: string; clip?: string }
-          return [models().find((m) => m.id === item)?.label ?? versions.get(item ?? '')?.name ?? 'sân trống', clip].filter(Boolean).join(' · ')
+          return [models().find((m) => m.id === item)?.label ?? versions.get(item ?? '')?.name ?? t('empty stage'), clip].filter(Boolean).join(' · ')
         },
       },
       restore: (view) => restore(view as ReturnType<typeof snapshot>),
@@ -354,7 +354,7 @@ async function start() {
       bare: true,
     })
     if (q.has('manage')) await openProject(true)
-    status('Sẵn sàng')
+    status(t('Ready'))
     return { item: selected }
   })()
   Object.assign(window, {
@@ -391,7 +391,7 @@ async function start() {
         const model = models().find((m) => m.id === selected)
         if (!model) clear()
         else if (model.rev !== selectedRev)
-          void choose(selected).catch(() => status('Không đọc được phiên bản mới.'))
+          void choose(selected).catch(() => status(t('Could not read the new version.')))
         else el('#selection').textContent = model.label
       }
       list()

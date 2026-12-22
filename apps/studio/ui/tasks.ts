@@ -7,6 +7,7 @@
 // cả, Quét tất cả, Lấy mọi frame, Chuỗi frame, So sánh): one at a time, and while one runs every other exclusive job's
 // command is off (`job()`) and its button locked (progress.ts lockWhileBusy). A `background` task only reports work done
 // elsewhere (the agent's request in Xưởng nhân vật, which may run for many minutes): it shows a bar and Dừng, locks nothing.
+import { t } from "../lang";
 import { computed, signal, type Read, type Signal } from "./store";
 import { commands, type Command } from "./commands";
 
@@ -30,7 +31,7 @@ export const tasks: Read<Task[]> = list;
 /** U1.4: the exclusive job running now, or null. Exclusive commands (`job()`) and locked buttons follow it. */
 export const busy: Read<Task | null> = computed(() => list().find((t) => t.kind === "exclusive") ?? null);
 /** Why an exclusive job cannot start now, in a few words (a command's `why`, a locked button's title). */
-export const busyWhy = (t = busy()) => (t ? `Đang chạy ${t.label}: chờ xong hoặc bấm Dừng.` : undefined);
+export const busyWhy = (task = busy()) => (task ? t("{label} is running: wait for it or press Stop.", { label: task.label }) : undefined);
 
 let next = 0;
 export function startTask(label: string, total: number, kind: TaskKind = "exclusive"): Task {
@@ -61,4 +62,4 @@ export function job(c: Command): Command {
 export const taskInfo = () => list.peek().map((t) => ({ id: t.id, label: t.label, kind: t.kind, done: t.done.peek(), total: t.total }));
 /** Stop a task by id (its "Dừng" button, `__studio.tasks.cancel`). */
 export const cancelTask = (id: string) => list.peek().find((t) => t.id === id)?.cancel();
-commands.add({ id: "task.cancel", title: "Dừng việc đang chạy", group: "Việc dài", run: (id) => cancelTask(String(id)) });
+commands.add({ id: "task.cancel", title: t("Stop the running task"), group: t("Long tasks"), run: (id) => cancelTask(String(id)) });

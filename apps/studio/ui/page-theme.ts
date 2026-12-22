@@ -1,10 +1,12 @@
 import { LANG_NAMES, langNow, setLang } from '../lang/setting'
+import { pageWords } from '../lang/page'
 import { nextTheme, onTheme, themeSetting } from './theme'
 
 // The theme button of a page that loads without the kit: the project list, and a package's front page. The page brings
 // the button (one in its bar, one in its foot), marked `data-page-theme`. Its few words stand here in both languages:
 // the front page does not load vi.json.
 const lang = langNow()
+if (lang === 'vi') pageWords()
 const names =
   lang === 'vi'
     ? { system: 'Giao diện: Theo máy', light: 'Giao diện: Sáng', dark: 'Giao diện: Tối' } // words: both

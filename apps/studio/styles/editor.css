@@ -8,6 +8,8 @@
   gap: 1px;
 }
 .editor [hidden] { display: none !important; }
+/* One language at a time (apps/studio/lang/page.ts). */
+:root[lang="vi"] .editor [data-l="en"], :root:not([lang="vi"]) .editor [data-l="vi"] { display: none; }
 .editor > header, .editor > footer, .editor > #transport { grid-column: 1/-1; padding: 12px 16px; }
 .editor > header, .editor > header nav, .editor .st-timeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .editor > header nav { margin-left: auto; }

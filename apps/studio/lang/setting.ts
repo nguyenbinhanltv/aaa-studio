@@ -18,7 +18,7 @@ export const isLang = (v: unknown): v is Lang => v === 'en' || v === 'vi'
 // top-level await makes Rollup cut the whole Studio into more files.
 export const langBoot = (words?: string) => `(function(d,l){try{l=localStorage.getItem("${KEY}")}catch(e){}
 l=d.documentElement.lang=l==="vi"||l==="en"?l:l==="long"?"en":"${DEFAULT_LANG}";
-${words ? `if(l==="vi")d.write('<script charset="utf-8" src="${words}"><\\/script>')` : ''}})(document)`
+${words ? `self.studioWordsAt="${words}";if(l==="vi")d.write('<script charset="utf-8" src="${words}"><\\/script>')` : ''}})(document)`
 
 function stored(): string | null {
   try {

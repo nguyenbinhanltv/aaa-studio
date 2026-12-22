@@ -1,3 +1,4 @@
+import { t } from '../lang'
 import { resources } from './installed'
 import { activeProject, projectKey } from './storage'
 import { captureParts, extensions, openParts, readPart, type DocumentExtension, type Parts, type Refusal } from './extensions'
@@ -191,7 +192,7 @@ function capture(state: Workspace): Refusal[] {
       refused.push({
         id: 'view',
         code: 'VIEW_LIMIT',
-        message: `Góc nhìn dài ${Math.ceil(view.length / 1000)} nghìn ký tự, quá 16 nghìn, nên giữ góc nhìn đã lưu trước. Bỏ giữ bớt giá trị trong tab Shader rồi lưu lại. Phần còn lại của dự án vẫn được lưu.`,
+        message: t('The view is {n} thousand characters long, over the limit of 16 thousand, so the view saved before is kept. Drop some held values in the Shader tab and save again. The rest of the project is still saved.', { n: Math.ceil(view.length / 1000) }),
       })
   }
   return refused
@@ -265,9 +266,9 @@ export function leftPlace(): { view: unknown; name: string } | undefined {
 }
 const viewWords = (view: string) => {
   try {
-    return view ? (place?.name(JSON.parse(view)) ?? 'Góc nhìn khác') : 'Chưa có'
+    return view ? (place?.name(JSON.parse(view)) ?? t('Another view')) : t('None yet')
   } catch {
-    return 'Góc nhìn khác'
+    return t('Another view')
   }
 }
 /** A project never saved has no parts, while this browser may hold presets from before: what it held when it opened. */
@@ -281,7 +282,7 @@ const changedParts = () => {
  *  part and each tool's own unsaved work. Empty before the page has opened. */
 export function unsaved(): string[] {
   if (!origin || !studio()) return []
-  return [...(placeMoved() ? ['Góc nhìn'] : []), ...changedParts().map((e) => e.label), ...[...works].filter((w) => w.changed()).map((w) => w.label)]
+  return [...(placeMoved() ? [t('View')] : []), ...changedParts().map((e) => e.label), ...[...works].filter((w) => w.changed()).map((w) => w.label)]
 }
 /** Leave the view and the tools' data as the project has them. */
 export function discardUnsaved() {

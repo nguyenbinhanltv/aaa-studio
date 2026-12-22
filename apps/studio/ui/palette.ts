@@ -9,6 +9,7 @@
 // ranks the rows (the kit's `ranked` list, apps/studio/ui/command.ts), the commands used last a little higher, and
 // marks the matched letters. UX4: it is the search of the top bar; with something typed it also finds things by name
 // (`find()`: moves, clips, rooms, sounds, effects; apps/studio/finder.ts), each row saying its kind. Saving Vừa dùng never stops the command: a full or closed storage is skipped.
+import { loadOther, otherWords, t } from "../lang";
 import { commands, type Command } from "./commands";
 import { command } from "./command";
 import { dialog } from "./dialog";
@@ -86,14 +87,19 @@ export function palette() {
     const cmd = [...commands.all()].find((c) => c.id === cmdId);
     return cmd ? list.map((f) => ({ id: `${cmdId}#${argKey(f.args)}`, cmd, args: f.args, label: f.label, hint: f.hint, keys: "", disabled: false })) : [];
   };
-  const foundGroup = (rs: Row[]) => ({ heading: "Theo tên", typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
+  /** What a command is found by besides its label: its id, group and title, and all of them in the other language. */
+  const words = (r: Row) => {
+    const here = [r.cmd.group, r.cmd.title];
+    return [r.cmd.id, ...here, ...[...here, ...r.label.split(": ")].map(otherWords)].filter(Boolean);
+  };
+  const foundGroup = (rs: Row[]) => ({ heading: t("By name"), typed: true, items: rs.map((r) => ({ id: r.id, label: r.label, hint: r.hint, keywords: [r.hint ?? ""] })) });
   function rows() {
     const all = [...commands.all()],
       used = recent();
     const out: Row[] = [];
     for (const c of all) {
       const on = !c.enabled || c.enabled(),
-        why = on ? undefined : (c.why?.() ?? "Không dùng được lúc này"),
+        why = on ? undefined : (c.why?.() ?? t("Not available right now")),
         keys = c.keys?.length ? keyText(keyLabel(c.keys[0])) : "",
         // A command with an argument: its buttons name one choice each, not the command.
         named = c.run.length ? "" : buttonName(c.id),
@@ -107,7 +113,7 @@ export function palette() {
           let id = `${c.id}#${argKey(ch.args)}`;
           for (let n = 2; taken.has(id); n++) id = `${c.id}#${argKey(ch.args)}~${n}`;
           taken.add(id);
-          out.push({ id, cmd: c, args: ch.args, label: `${c.title}: ${ch.label}`, hint: why && "Khóa: " + why, keys: "", disabled: !on });
+          out.push({ id, cmd: c, args: ch.args, label: `${c.title}: ${ch.label}`, hint: why && t("Locked: {why}", { why }), keys: "", disabled: !on });
         }
         continue;
       }
@@ -117,7 +123,7 @@ export function palette() {
         id: c.id,
         cmd: c,
         label,
-        hint: needs ? "Khóa: dùng từ nút của nó trong bảng (cần chọn một mục)" : why ? "Khóa: " + why : about,
+        hint: needs ? t("Locked: use it from its button in the panel (it needs a chosen item)") : why ? t("Locked: {why}", { why }) : about,
         keys,
         disabled: !on || needs,
       });
@@ -127,6 +133,7 @@ export function palette() {
     const commandRows = out.slice();
     out.push(...named);
     const byId = new Map(out.map((r) => [r.id, r]));
+    const byName = new Map(commandRows.map((r) => [r.id, r]));
     const first = used.map((id) => byId.get(id)).filter((r): r is Row => !!r && !r.disabled);
     const groups = new Map<string, Row[]>();
     for (const r of commandRows) (groups.get(r.cmd.group) ?? groups.set(r.cmd.group, []).get(r.cmd.group)!).push(r);
@@ -139,12 +146,13 @@ export function palette() {
       shortcut: r.keys || undefined,
       disabled: r.disabled,
       boost: boost.get(r.id),
-      keywords: [r.cmd.id, r.cmd.group, r.cmd.title],
+      keywords: words(r),
     });
     return {
       out,
+      named: byName,
       groups: [
-        ...(first.length ? [{ heading: "Vừa dùng", idle: true, items: first.map((r) => item(r, "recent:")) }] : []),
+        ...(first.length ? [{ heading: t("Recently used"), idle: true, items: first.map((r) => item(r, "recent:")) }] : []),
         ...(named.length ? [foundGroup(named)] : []),
         ...[...groups].map(([heading, rs]) => ({ heading, items: rs.map((r) => item(r)) })),
       ],
@@ -162,8 +170,8 @@ export function palette() {
   }
   function open() {
     if (d) return;
-    const { out, groups } = rows();
-    const l = (list = command({ label: "Tìm", placeholder: "Tìm clip, chiêu, âm, hiệu ứng hoặc lệnh… (không cần dấu)", empty: "Không thấy gì khớp. Thử một từ khác, ví dụ \"hong nguyet\", \"ghi chu\" hoặc \"san\".", groups, ranked: true, onSelect: (id) => run(id, out) }));
+    const { out, named, groups } = rows();
+    const l = (list = command({ label: t("Search"), placeholder: t("Find a clip, a move, a sound, an effect or a command… (accents do not matter)"), empty: t("Nothing matches. Try another word, for example \"hong nguyet\", \"notes\" or \"stage\"."), groups, ranked: true, onSelect: (id) => run(id, out) }));
     l.input.addEventListener(
       "input",
       () => {
@@ -176,14 +184,14 @@ export function palette() {
                 out.push(...more);
                 if (list === l) l.add(foundGroup(more));
               },
-              (e: unknown) => console.warn("Tìm: một danh sách tên không tải được", e),
+              (e: unknown) => console.warn(t("Search: a list of names did not load"), e),
             );
       },
       { once: true },
     );
     d = dialog({
-      title: "Tìm",
-      description: "Clip, chiêu, âm, hiệu ứng và mọi lệnh. ↑ ↓ để chọn, Enter để mở, Esc để đóng.",
+      title: t("Search"),
+      description: t("Clips, moves, sounds, effects and every command. ↑ ↓ to choose, Enter to open, Esc to close."),
       className: "ui-palette",
       body: h("div", { data: { ui: "palette" } }, list.root),
       onClose() {
@@ -193,14 +201,21 @@ export function palette() {
     });
     d.open();
     list.input.focus();
+    void loadOther().then((came) => {
+      if (!came || list !== l) return;
+      l.rekey((id) => {
+        const r = named.get(id.replace(/^recent:/, ""));
+        return r && words(r);
+      });
+    });
   }
   function close() {
     d?.close();
   }
   commands.add({
     id: "palette.open",
-    title: "Tìm mọi thứ và chạy lệnh",
-    group: "Trợ giúp",
+    title: t("Find anything and run commands"),
+    group: t("Help"),
     keys: ["Ctrl+K"],
     scope: ["global", "text"],
     run: () => (d ? close() : open()),

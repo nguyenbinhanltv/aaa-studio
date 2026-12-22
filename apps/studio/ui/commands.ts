@@ -2,6 +2,7 @@
 // window.__studio.commands.run(id) all reach the same run().
 // U1.1: a button or a key runs it through fire(): a failure shows as an error message with the command's title
 // (apps/studio/ui/errors.ts) and still rejects, as before, for the console and the tests.
+import { t } from "../lang";
 import { report } from "./errors";
 /** Where a key works: anywhere outside text fields, with the stage focused, in a list or tree, while typing,
  *  or while the Phòng tập has the controls (apps/studio/arenas/mode.ts). */
@@ -108,7 +109,7 @@ export const commands = {
     const c = all.get(id);
     if (!c) throw new Error("no such command: " + id);
     if (c.enabled && !c.enabled()) return undefined;
-    if (faults.delete(id)) throw new Error("Lỗi thử của lệnh " + id);
+    if (faults.delete(id)) throw new Error(t("Test error of the command {id}", { id }));
     return c.run(args);
   },
   /** For the tests: the next run of `id` throws, without running it. */

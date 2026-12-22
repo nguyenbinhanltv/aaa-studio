@@ -13,6 +13,7 @@
 // focus on it the arrows step one frame (Shift ten, Home and End the ends). It is the timeline's one Tab stop; the
 // marks on the lanes take no Tab (the table below has a button per mark). A clip with no combat mark (an idle, a walk)
 // shows no empty combat lanes: only the lanes that have marks, and one line when none has.
+import { t, tn } from "../lang";
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
@@ -43,21 +44,21 @@ interface Mark {
 export type MeasuredLocks = readonly (readonly [foot: 0 | 1, from: number, to: number, slide: number])[];
 /** The lanes, top to bottom; each kind's place breaks ties between marks on one frame. */
 const LANES: [MarkKind, string][] = [
-  ["hit", "Trúng đòn"],
+  ["hit", t("Hit")],
   ["swing", "Vung"],
   ["stop", "Hit-stop"],
-  ["cancel", "Hủy đòn"],
-  ["cut", "Cắt máy"],
-  ["note", "Ghi chú"],
-  ["phase", "Nhịp"],
-  ["lock", "Khóa chân"],
-  ["declared", "Khóa khai báo"],
+  ["cancel", t("Cancel", "move")],
+  ["cut", t("Camera cut")],
+  ["note", t("Notes")],
+  ["phase", t("Beat")],
+  ["lock", t("Foot lock")],
+  ["declared", t("Declared lock")],
 ];
 /** The lanes of a fight move (U3.3): with one of the combat kinds the six named lanes show, empty or not, so one move
  *  reads like the next; a clip with none of them (an idle, a walk, an expression) shows only the lanes that have marks. */
 const COMBAT: MarkKind[] = ["hit", "swing", "stop", "cancel", "cut"];
 const CORE: MarkKind[] = [...COMBAT, "note"];
-const FOOT = ["trái", "phải"];
+const FOOT = [t("left"), t("right")];
 const NAME = Object.fromEntries(LANES) as Record<MarkKind, string>;
 
 /** Every mark of `clip`, as the scrub bar draws its ticks (apps/studio/timeline.ts), in time order. */
@@ -65,14 +66,14 @@ function marksOf(clip: Clip, notes: number[], locks: MeasuredLocks | null): Mark
   const out: Omit<Mark, "i">[] = [];
   const s = (t: number) => measure(t, 2, "s");
   for (const t of clip.hits ?? []) out.push({ kind: "hit", at: t, detail: "" });
-  for (const [from, to] of clip.swings ?? []) out.push({ kind: "swing", at: from, end: to, detail: `tới ${s(to)}` });
+  for (const [from, to] of clip.swings ?? []) out.push({ kind: "swing", at: from, end: to, detail: t("to {to}", { to: s(to) }) });
   for (const [at, long] of clip.stops ?? []) out.push({ kind: "stop", at, end: at + long, detail: `${int(long * 1000)} ms` });
-  if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) out.push({ kind: "cancel", at: clip.cancel, detail: "đòn sau bắt đầu được" });
+  if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) out.push({ kind: "cancel", at: clip.cancel, detail: t("the next move can start") });
   for (const t of clip.cuts ?? []) out.push({ kind: "cut", at: t, detail: "" });
   for (const t of notes) out.push({ kind: "note", at: t, detail: "" });
   (clip.phases ?? []).forEach(([at, name], k) => out.push({ kind: "phase", at, detail: `${k + 1}. ${name}` }));
-  for (const [foot, from, to, slide] of locks ?? []) out.push({ kind: "lock", at: from, end: to, foot, detail: `${FOOT[foot]}, trượt ${measure(slide, 1, "cm")}` });
-  for (const [foot, from, to] of clip.footLocks ?? []) out.push({ kind: "declared", at: from, end: to, foot, detail: `${FOOT[foot]}, tới ${s(to)}` });
+  for (const [foot, from, to, slide] of locks ?? []) out.push({ kind: "lock", at: from, end: to, foot, detail: t("{FOOT}, slides {measure}", { FOOT: FOOT[foot], measure: measure(slide, 1, "cm") }) });
+  for (const [foot, from, to] of clip.footLocks ?? []) out.push({ kind: "declared", at: from, end: to, foot, detail: t("{FOOT}, to {to}", { FOOT: FOOT[foot], to: s(to) }) });
   const rank = (k: MarkKind) => LANES.findIndex(([x]) => x === k);
   return out.sort((a, b) => a.at - b.at || rank(a.kind) - rank(b.kind)).map((m, i) => ({ ...m, i }));
 }
@@ -116,12 +117,12 @@ export function timelineLanes(
   // input events between two frames: only the last is sought, once, in the next animation frame.
   let pending = -1;
   const scrub = slider({
-    label: "Thời điểm trên dòng thời gian (frame)",
+    label: t("Time on the timeline (frame)"),
     look: "native",
     min: 0,
     max: 1,
     step: 1,
-    attrs: { class: "ui-lanes-scrub", data: { act: "lane-scrub" }, title: "Bấm hoặc kéo để tua; ← → từng frame" },
+    attrs: { class: "ui-lanes-scrub", data: { act: "lane-scrub" }, title: t("Click or drag to scrub; ← → step one frame") },
     onInput: (f) => {
       if (pending < 0)
         requestAnimationFrame(() => {
@@ -135,39 +136,39 @@ export function timelineLanes(
   const grid = h(
     "div",
     { class: "ui-lanes" },
-    h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, "Giây · frame"), ruler),
+    h("div", { class: "ui-lane ui-lane-ruler" }, h("span", { class: "ui-lane-label" }, t("Seconds · frame")), ruler),
     rows,
     scrub.root,
     h("div", { class: "ui-lanes-over" }, playhead),
   );
-  const none = emptyState({ compact: true, class: "ui-lanes-none", say: "Clip này không có mốc nào: kéo trên thước để tua." });
+  const none = emptyState({ compact: true, class: "ui-lanes-none", say: t("This clip has no marks: drag on the ruler to scrub.") });
   const table = dataTable<Mark>({
     id: "marks",
-    label: "Các mốc của clip",
-    empty: "Clip này không có mốc nào.",
+    label: t("The clip's marks"),
+    empty: t("This clip has no marks."),
     columns: [
       {
         id: "kind",
-        label: "Mốc",
+        label: t("Mark"),
         value: (m) => LANES.findIndex(([k]) => k === m.kind),
-        cell: (m) => button({ variant: "bare", cmd: "time.mark", args: m.i, attrs: { class: "ui-mark-go", title: `Tới mốc này (${NAME[m.kind]}, frame ${frameOf(m.at)})` } }, h("i", { class: "ui-lane-key", data: { kind: m.kind } }), NAME[m.kind]),
+        cell: (m) => button({ variant: "bare", cmd: "time.mark", args: m.i, attrs: { class: "ui-mark-go", title: t("Go to this mark ({NAME}, frame {at})", { NAME: NAME[m.kind], at: frameOf(m.at) }) } }, h("i", { class: "ui-lane-key", data: { kind: m.kind } }), NAME[m.kind]),
       },
-      { id: "frame", label: "Frame", title: "Frame theo tốc độ gốc của clip", num: true, value: (m) => m.at, cell: (m) => int(frameOf(m.at)) },
-      { id: "at", label: "Thời điểm", title: "Giây từ đầu clip", num: true, value: (m) => m.at, cell: (m) => measure(m.at, 2, "s") },
-      { id: "detail", label: "Chi tiết", value: (m) => m.detail },
+      { id: "frame", label: "Frame", title: t("The frame at the clip's own rate"), num: true, value: (m) => m.at, cell: (m) => int(frameOf(m.at)) },
+      { id: "at", label: t("Time"), title: t("Seconds from the start of the clip"), num: true, value: (m) => m.at, cell: (m) => measure(m.at, 2, "s") },
+      { id: "detail", label: t("Details"), value: (m) => m.detail },
     ],
     current: (m) => m.i === cursor,
   });
-  const empty = emptyState({ icon: icon("film"), say: "Chọn một clip ở danh sách clip, hoặc một chiêu: các mốc của nó hiện ở đây." });
+  const empty = emptyState({ icon: icon("film"), say: t("Choose a clip in the clip list, or a move: its marks show here.") });
   const hint = h(
     "p",
     { class: "ui-lanes-hint" },
     kbd(keyText("Ctrl+←")),
     kbd(keyText("Ctrl+→")),
-    " mốc trước, mốc sau (khi tiêu điểm ở khung hình) · bấm một mốc để tới đó · bấm hoặc kéo trên thước và các dòng để tua, ",
+    t(" previous and next mark (with the focus on the picture) · click a mark to go to it · click or drag on the ruler and the lanes to scrub, "),
     kbd("←"),
     kbd("→"),
-    " từng frame khi tiêu điểm ở thước",
+    t(" step one frame with the focus on the ruler"),
   );
   pane.append(head, empty, grid, none, hint, table.root);
 
@@ -194,7 +195,7 @@ export function timelineLanes(
     const f = fps(),
       frames = Math.max(1, Math.round(c.dur * f));
     scrub.range(0, frames, 1);
-    head.textContent = `${c.label ?? c.name.replace(/_/g, " ")} · ${measure(c.dur, 2, "s")} · ${int(frames)} frame ở ${f} fps · ${list.length} mốc`;
+    head.textContent = [c.label ?? c.name.replace(/_/g, " "), measure(c.dur, 2, "s"), t("{frames} frames at {f} fps", { frames: int(frames), f }), tn("{n} mark", "{n} marks", list.length)].join(" · ");
     const step = STEPS.find((n) => frames / n <= 8) ?? STEPS[STEPS.length - 1];
     for (let n = 0; n <= frames; n += step) {
       const at = n / f;
@@ -270,11 +271,11 @@ export function timelineLanes(
     }
     return i >= 0 && i < list.length ? go(i) : false;
   }
-  const time = { group: "Dòng thời gian", scope: "viewport" as const, enabled: () => list.length > 0 };
+  const time = { group: t("Timeline"), scope: "viewport" as const, enabled: () => list.length > 0 };
   commands.add(
-    { ...time, id: "time.markNext", title: "Mốc sau", keys: ["Ctrl+ArrowRight"], repeat: true, run: () => step(1) },
-    { ...time, id: "time.markPrev", title: "Mốc trước", keys: ["Ctrl+ArrowLeft"], repeat: true, run: () => step(-1) },
-    { id: "time.mark", title: "Tới một mốc của clip", group: "Dòng thời gian", run: (i) => go(Number(i)) },
+    { ...time, id: "time.markNext", title: t("Next mark"), keys: ["Ctrl+ArrowRight"], repeat: true, run: () => step(1) },
+    { ...time, id: "time.markPrev", title: t("Previous mark"), keys: ["Ctrl+ArrowLeft"], repeat: true, run: () => step(-1) },
+    { id: "time.mark", title: t("Go to a mark of the clip"), group: t("Timeline"), run: (i) => go(Number(i)) },
   );
   draw();
 

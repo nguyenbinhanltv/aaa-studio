@@ -9,6 +9,7 @@
 //   - at most three. A new message pushes out the oldest one without an action; an action is pushed out only by a newer
 //     action (three actions and a plain message make four for a while).
 // U1.1: showFaults() turns the error channel (apps/studio/ui/errors.ts) into error messages with "Chép chi tiết".
+import { t } from "./lang";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
 import { onFault, report } from "./ui/errors";
@@ -74,7 +75,7 @@ function drop(t: Shown) {
 /** The live region, made once and kept in the page. */
 function region() {
   if (!stack) {
-    const s = (stack = h("section", { class: "st-toasts", "aria-label": "Thông báo", "aria-live": "polite", data: { ui: "toasts" } }));
+    const s = (stack = h("section", { class: "st-toasts", "aria-label": t("Notifications"), "aria-live": "polite", data: { ui: "toasts" } }));
     const set = (hover: boolean, focus: boolean) => ((hovered = hover), (focused = focus), sync());
     s.addEventListener("pointerenter", () => set(true, focused));
     s.addEventListener("pointerleave", () => set(false, focused));
@@ -129,7 +130,7 @@ export function showFaults() {
   const last = new Map<string, number>();
   onFault(({ title, error }) => {
     const e = error instanceof Error ? error : new Error(String(error));
-    const message = e.message || "Lỗi không rõ",
+    const message = e.message || t("Unknown error"),
       text = `${title}: ${message}`,
       now = performance.now();
     if (now - (last.get(text) ?? -Infinity) < 10000) return;
@@ -137,22 +138,22 @@ export function showFaults() {
     const at = new Date().toISOString();
     log.push({ title, message, at });
     if (log.length > 20) log.shift();
-    const details = ["Vesper Studio: lỗi", `Ở: ${title}`, `Lỗi: ${message}`, `Địa chỉ: ${location.href}`, `Lúc: ${at}`, `Trình duyệt: ${navigator.userAgent}`, "Stack:", e.stack ?? "(không có)"].join("\n");
-    toast(text, { error: true, action: { label: "Chép chi tiết", run: () => void copy(details) } });
+    const details = [t("Vesper Studio: error"), t("At: {title}", { title }), t("Error: {message}", { message }), t("Address: {href}", { href: location.href }), t("Time: {at}", { at }), t("Browser: {userAgent}", { userAgent: navigator.userAgent }), "Stack:", e.stack ?? t("(none)")].join("\n");
+    toast(text, { error: true, action: { label: t("Copy the details"), run: () => void copy(details) } });
   });
   const booting = () => !!document.getElementById("st-boot");
-  addEventListener("unhandledrejection", (ev) => void (booting() || report("Có lỗi", ev.reason)));
+  addEventListener("unhandledrejection", (ev) => void (booting() || report(t("Something went wrong"), ev.reason)));
   // A ResizeObserver loop note and other errors without an error object are left to the console.
-  addEventListener("error", (ev) => void (ev.error != null && !booting() && report("Có lỗi", ev.error)));
+  addEventListener("error", (ev) => void (ev.error != null && !booting() && report(t("Something went wrong"), ev.error)));
   return log;
 }
 
 async function copy(details: string) {
   try {
     await navigator.clipboard.writeText(details);
-    toast("Đã chép chi tiết lỗi.");
+    toast(t("Error details copied."));
   } catch {
     console.info(details);
-    toast("Không chép được. Chi tiết đã ghi vào Console (F12).");
+    toast(t("Could not copy. The details are in the Console (F12)."));
   }
 }

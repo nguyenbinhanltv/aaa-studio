@@ -3,7 +3,6 @@
 //   The button in the bar stops them all; with reduced motion they start stopped.
 //   A picture that was playing opens the Studio on the frame just seen.
 const vi = document.documentElement.lang === 'vi'
-if (vi) for (const e of document.querySelectorAll<HTMLElement>('[data-vi]')) e.setAttribute(e.hasAttribute('alt') ? 'alt' : 'aria-label', e.dataset.vi!)
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const hold = $<HTMLButtonElement>('hold')

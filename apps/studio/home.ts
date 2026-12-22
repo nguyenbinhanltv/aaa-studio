@@ -1,3 +1,4 @@
+import { t, tn } from './lang'
 import './styles/home.css'
 import type { Project } from '../../packages/project-api'
 import './ui/page-theme'
@@ -45,11 +46,11 @@ function row(p: Row) {
   card.querySelector('[data-art]')!.append(...art(p))
   const title = card.querySelector('h2')!
   title.textContent = title.title = p.name
-  const count = p.assets === undefined ? (p.models ? p.models + ' model' : 'Chưa có model') : p.assets + ' tài nguyên'
+  const count = p.assets === undefined ? (p.models ? tn('{n} model', '{n} models', p.models) : t('No model yet')) : tn('{n} asset', '{n} assets', p.assets)
   const at = opened[p.id]
-  card.querySelector('[data-about]')!.textContent = count + ' · ' + (at ? 'Mở ' + whenOpened(at) : 'Chưa mở trên trình duyệt này')
-  launch.setAttribute('aria-label', 'Mở dự án ' + p.name)
-  manage.setAttribute('aria-label', 'Tài nguyên của ' + p.name)
+  card.querySelector('[data-about]')!.textContent = count + ' · ' + (at ? t('Opened {at}', { at: whenOpened(at) }) : t('Not opened in this browser yet'))
+  launch.setAttribute('aria-label', t('Open the project {name}', { name: p.name }))
+  manage.setAttribute('aria-label', t('Assets of {name}', { name: p.name }))
   const url = new URL(p.entry, location.origin)
   if (!params.has('project') || params.get('project') === p.id) url.search = params.toString()
   url.searchParams.set('project', p.id)
@@ -85,9 +86,10 @@ function show(projects: Row[]) {
 const form = document.querySelector<HTMLFormElement>('#create-project')!
 const nameField = form.querySelector('input')!
 const submit = form.querySelector('button')!
+document.title = t('Projects') + ' · AAA Studio'
 show(installed)
-if (params.has('project')) message.textContent = 'Không tìm thấy dự án trên máy. Chọn một dự án có sẵn.'
-else if (!installed.length) message.textContent = 'Tạo một dự án trống để bắt đầu.'
+if (params.has('project')) message.textContent = t('That project is not on this machine. Choose one from the list.')
+else if (!installed.length) message.textContent = t('Create an empty project to start.')
 const headers = { 'X-Studio': '1', 'Content-Type': 'application/json' }
 async function directory(name?: string) {
   const response = await fetch('/__studio/projects', {
@@ -104,7 +106,7 @@ directory()
     if (projects.length) show([...installed, ...projects.map((p) => ({ ...p, entry: '/editor.html' }))])
   })
   .catch(() => {
-    message.textContent = 'Chưa kết nối được kho dự án trên máy.'
+    message.textContent = t('The project store on this machine does not answer yet.')
   })
 form.onsubmit = async (event) => {
   event.preventDefault()
@@ -114,7 +116,7 @@ form.onsubmit = async (event) => {
     const { id } = await directory(nameField.value.trim())
     location.assign('/editor.html?project=' + encodeURIComponent(id))
   } catch {
-    message.textContent = 'Chưa tạo được dự án. Kiểm tra kho trên máy rồi thử lại.'
+    message.textContent = t('The project was not created. Check the store on this machine and try again.')
     submit.disabled = false
   }
 }

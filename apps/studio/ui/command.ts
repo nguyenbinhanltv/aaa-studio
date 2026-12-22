@@ -12,6 +12,7 @@
 // item's `boost` adds to its score; locked items last), and marks the matched letters of each label. The rows are
 // moved, not rebuilt, and only when the order changes; an `idle` group (the palette's Vừa dùng) shows only while
 // nothing is typed.
+import { t } from "../lang";
 import { h, uid } from "./dom";
 import { glyph, kbd } from "./bits";
 
@@ -84,7 +85,7 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     "aria-autocomplete": "list",
     autocomplete: "off",
     spellcheck: "false",
-    placeholder: o.placeholder ?? "Gõ để tìm…",
+    placeholder: o.placeholder ?? t("Type to search…"),
   });
   type Row = { el: HTMLElement; item: CommandItem; text: string; group: HTMLElement; idle: boolean; typed: boolean; name: HTMLElement; label: Folded | null; keys: string; marked: string; at: number };
   const rows: Row[] = [];
@@ -116,8 +117,8 @@ export function command(o: { label: string; placeholder?: string; empty?: string
   // U3.12: the matches of a ranked list, in score order. After the groups, which hide while it shows, so the first
   // group in the list is still the first heading with nothing typed.
   const bestId = uid("cmd-group");
-  const best = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, "Khớp nhất"));
-  const empty = h("div", { class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? "Không có kết quả.");
+  const best = h("div", { class: "ui-command-group", role: "group", "aria-labelledby": bestId, hidden: true }, h("div", { class: "ui-command-heading", id: bestId, "aria-hidden": "true" }, t("Best match")));
+  const empty = h("div", { class: "ui-command-empty", role: "presentation", hidden: true }, o.empty ?? t("No results."));
   const list = h("div", { class: "ui-command-list", role: "listbox", id: listId, "aria-label": o.label }, groups, best, empty);
   const root = h("div", { class: "ui-command" }, h("div", { class: "ui-command-search" }, glyph("search"), input), list);
 
@@ -248,6 +249,17 @@ export function command(o: { label: string; placeholder?: string; empty?: string
       run(rows.find((r) => r.el === active)!.item);
     }
   });
+  /** Other words a row is found by, that came after the list opened; none for a row leaves it as it is. */
+  function rekey(words: (id: string) => string[] | undefined) {
+    for (const r of rows) {
+      const keywords = words(r.item.id);
+      if (!keywords) continue;
+      r.item = { ...r.item, keywords };
+      r.text = fold([r.item.label, ...keywords].join(" "));
+      r.keys = "";
+    }
+    if (input.value) filter(input.value);
+  }
   /** More rows, that came after the list opened. */
   function add(more: CommandGroup) {
     const was = active,
@@ -260,5 +272,5 @@ export function command(o: { label: string; placeholder?: string; empty?: string
     if (moved && was && !was.hidden) activate(was);
   }
   filter("");
-  return { root, input, add, filter: (q: string) => ((input.value = q), filter(q)) };
+  return { root, input, add, rekey, filter: (q: string) => ((input.value = q), filter(q)) };
 }
