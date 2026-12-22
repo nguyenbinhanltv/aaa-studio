@@ -55,6 +55,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   let ran = false,
     ended = false,
     once = false;
+  // Another clip came on the bar: its row is to be brought into view, now or when the list shows next.
+  let toShow = false;
 
   // ---- Clip list ------------------------------------------------------------
   const search = h("input", { class: "st-search" });
@@ -62,6 +64,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   search.oninput = () => {
     // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
     filter = search.value.trim();
+    // The box cleared: the whole list again, at the clip on the bar (the one just found, most often).
+    if (!filter) toShow = true;
     drawList();
   };
   search.onkeydown = (e) => e.stopPropagation();
@@ -194,6 +198,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     revision = clip?.tools?.revision ?? -1;
   }
   function pick(c: Clip, single = false) {
+    toShow ||= clip?.name !== c.name;
     clip = c;
     stopped = ran = ended = false;
     once = single;
@@ -210,7 +215,6 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     if (!all.length) return;
     const at = all.findIndex((c) => c.name === clip?.name);
     pick(all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length]);
-    rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
   }
   /** Play or pause; a clip that has run out, or is held on its last frame with Lặp off, starts again. */
   function toggle() {
@@ -408,6 +412,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     /** Each frame: keep the clip looping and the bar in step. */
     frame() {
       if (!clip) return;
+      // Chosen from Ctrl+K, a link, a note or the keys, not only by a click on its row.
+      if (toShow && rows.checkVisibility()) {
+        toShow = false;
+        rows.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+      }
       const n = host.now();
       if (clip.tools && revision !== clip.tools.revision) {
         updateTools();
