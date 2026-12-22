@@ -145,6 +145,23 @@ export async function shell({ open, browser, base, outDir, errors }) {
       await page.keyboard.press('Escape'); await page.waitForTimeout(120)
       assert(!(await grid(page)).floating.browser, size + ': Esc leaves the floating browser open')
       report.sizes[size].floatingBrowser = g3.floating.browser.map(Math.round).join(' ')
+      // The rail is where one looks for the folded list: a press opens it, another workspace keeps it open with its own
+      // list, a press on the lit one closes it; Esc from inside gives the focus back to that button.
+      const rail = (id) => page.locator(`#studio [data-ui="ws:${id}"]`)
+      const list = async () => ({ open: !!(await grid(page)).floating.browser, ws: await page.evaluate(() => document.querySelector('#studio').dataset.ws), says: await page.evaluate(() => document.querySelector('#studio [data-ui="rail"] [role="tab"][aria-selected="true"]').getAttribute('aria-expanded')) })
+      const lit = (await list()).ws
+      const other = lit === 'sfx' ? 'library' : 'sfx'
+      const steps = []
+      for (const id of [lit, other, other, lit]) { await rail(id).click(); await page.waitForTimeout(150); steps.push(await list()) }
+      assert.deepEqual(steps, [{ open: true, ws: lit, says: 'true' }, { open: true, ws: other, says: 'true' }, { open: false, ws: other, says: 'false' }, { open: true, ws: lit, says: 'true' }], size + ': the rail and the folded list: ' + JSON.stringify(steps))
+      await page.evaluate(() => [...document.querySelectorAll('#studio [data-ui="browser"] button')].find((b) => b.checkVisibility()).focus())
+      await page.keyboard.press('Escape'); await page.waitForTimeout(150)
+      assert.deepEqual([(await list()).open, await page.evaluate(() => document.activeElement.dataset.ui)], [false, 'ws:' + lit], size + ': Esc from the folded list')
+      // Closed here, it is still open in a wide window, which never asked for it to go.
+      await page.setViewportSize({ width: 1366, height: 768 }); await page.waitForTimeout(250)
+      assert(await page.locator('#st-browser').isVisible(), 'closing the list in a small window hides it in a wide one')
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250)
+      assert(!(await list()).open, size + ': the list is open over the picture without being asked for')
     }
     say(size, JSON.stringify(report.sizes[size].regions))
     await page.close()

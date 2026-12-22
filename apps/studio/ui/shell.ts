@@ -269,6 +269,8 @@ export function studioShell(o: {
     seen: Record<PanelId, boolean> = { browser: false, inspector: false, dock: false },
     seenNow: Record<PanelId, Signal<boolean>> = { browser: signal(false), inspector: signal(false), dock: signal(false) };
   let float = false,
+    // The browser over the picture, under 1280 px. Not saved: closing it there must not hide the list of a wide window.
+    floated = false,
     cols = 1,
     // Every panel hidden (Ctrl+\), and the Phòng tập holding the controls: neither changes what the user opened.
     bare = false,
@@ -280,7 +282,7 @@ export function studioShell(o: {
     dock: H >= 1000 ? 260 : 200,
   });
   /** The user's choice, else the window's: the browser folds away under 1280 px, the dock opens from 1000 px high. */
-  const wanted = (p: PanelId) => saved.open?.[p] ?? (p === "browser" ? windowSize().width >= 1280 : p === "dock" ? windowSize().height >= 1000 : true);
+  const wanted = (p: PanelId) => (p === "browser" && windowSize().width < 1280 ? floated : (saved.open?.[p] ?? (p === "dock" ? windowSize().height >= 1000 : true)));
   /** The transport row: the workspace's contract, and whether an effect or a room is on it now (UX5). */
   const barHeight = () => {
     const mode = workspace(ws).transport;
@@ -314,6 +316,7 @@ export function studioShell(o: {
       d = fallback(),
       on = (p: PanelId) => !bare && !captured && wanted(p);
     float = W < 1280;
+    if (!float) floated = false;
     cols = W >= 2400 ? 2 : 1;
     size.gap = W < 1280 ? 4 : 8;
     const icons = W < 1280 ? 48 : 56;
@@ -355,6 +358,7 @@ export function studioShell(o: {
       seenNow[p].set(seen[p]);
     }
     shortcuts.hidden = seen.dock || captured;
+    tellRail();
     showMain();
     for (const s of Object.values(bars)) s.sync();
     report();
@@ -434,11 +438,32 @@ export function studioShell(o: {
       return true;
     }
     if (float && seen.browser) {
+      // Its focus goes to the button that opens it again.
+      if (browser.contains(document.activeElement)) railTabs.tab(ws)?.focus();
       open("browser", false);
       return true;
     }
     return false;
   }
+  /** The rail's lit button says whether the list it opens is open; only where pressing it does that. */
+  function tellRail() {
+    for (const w of WORKSPACES) {
+      const at = railTabs.tab(w.id)!;
+      if (float && w.id === ws) at.setAttribute("aria-expanded", String(seen.browser));
+      else at.removeAttribute("aria-expanded");
+    }
+  }
+  // Under 1280 px the browser is folded away, and the rail is where one looks for it: a press on a workspace opens its
+  // list over the picture, and a press on the one already open closes it. Capture: before the press changes the workspace.
+  railTabs.root.addEventListener(
+    "click",
+    (e) => {
+      const at = (e.target as HTMLElement).closest<HTMLButtonElement>('[role="tab"]');
+      if (!float || !at || at.disabled) return;
+      if (!seen.browser || at === railTabs.tab(ws)) open("browser", !seen.browser);
+    },
+    true,
+  );
 
   popover(
     { id: "layout", label: t("Panel layout"), anchor: layoutButton, side: "below", align: "end" },
@@ -451,7 +476,8 @@ export function studioShell(o: {
   function open(p: PanelId, on: boolean) {
     // Asking for a panel brings the panels back.
     if (on) bare = false;
-    if (wanted(p) !== on) {
+    if (p === "browser" && float) floated = on;
+    else if (wanted(p) !== on) {
       (saved.open ??= {})[p] = on;
       save();
     }
@@ -464,6 +490,7 @@ export function studioShell(o: {
     showMain();
     if (barHeight() !== was) layout();
     railTabs.select(id);
+    tellRail();
     const now = workspace(id);
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
