@@ -2,6 +2,7 @@
 // stage or laid over it, held on the same frame as the clip on the timeline: same ½ and ¼ speeds, same frame steps.
 // The file is read in this browser only (an object URL): it is never uploaded and never part of a build.
 // See docs/studio/guide.md.
+import { t } from "./lang";
 import "./lab.css";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
@@ -62,7 +63,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   file.accept = "video/*";
   file.hidden = true;
   file.dataset.act = "ref-file";
-  const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu và không vào bản build" } }, "Đổi video…");
+  const openB = button({ variant: "outline", size: "sm", cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere and is not part of a build") } }, t("Change the video…"));
   const name = h("span", { class: "min-w-0 flex-1 truncate text-sm font-semibold text-fg" });
   const top = h("div", { class: "flex items-center gap-2 [&>button]:w-auto" }, name, openB);
   // UX9: until a video is in, the panel is one sentence and one button; its settings come with the video.
@@ -70,18 +71,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   const empty = emptyState({
     icon: icon("video"),
     say: said,
-    actions: [button({ cmd: "ref.open", attrs: { title: "Chọn một video trên máy. Video chỉ mở trong trình duyệt này, không tải lên đâu" } }, "Nạp video…")],
+    actions: [button({ cmd: "ref.open", attrs: { title: t("Choose a video on this machine. It opens in this browser only: it is not uploaded anywhere") } }, t("Open a video…"))],
   });
 
   const modes = h("div", { class: "chips" });
   for (const [m, text, what] of [
-    ["side", "Cạnh", "Đặt video trong một khung ở góc sân khấu"],
-    ["over", "Chồng", "Phủ video lên cả khung hình, chỉnh độ mờ để so kích thước và độ phủ"],
-    ["off", "Ẩn", "Ẩn video (vẫn chạy theo clip)"],
+    ["side", t("Beside"), t("Show the video in a frame at the corner of the stage")],
+    ["over", t("Over"), t("Lay the video over the whole picture; set its opacity to compare size and coverage")],
+    ["off", t("Hide"), t("Hide the video (it still follows the clip)")],
   ] as [RefMode, string, string][]) {
     modes.append(button({ variant: "bare", cmd: "ref.mode", args: m, attrs: { data: { refMode: m }, title: what } }, text));
   }
-  const diffB = button({ variant: "bare", cmd: "ref.diff", attrs: { data: { act: "ref-diff" }, title: "Chỗ hai hình giống nhau thành tối, chỗ lệch sáng lên (chỉ khi Chồng)" } }, "Hiệu số");
+  const diffB = button({ variant: "bare", cmd: "ref.diff", attrs: { data: { act: "ref-diff" }, title: t("Where the two pictures agree it is dark, where they differ it lights up (only with Over)") } }, t("Difference"));
   modes.append(diffB);
 
   /** Typed keys stay with a field of the drawer, short of the fight's own listener. */
@@ -105,34 +106,34 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     s.root.addEventListener("keydown", quiet);
     return h("div", { class: "lab-row lab-body" }, h("label", null, label), s.root, out);
   };
-  const opacityRow = row("Độ mờ (Chồng)", 0.1, 1, 0.05, () => saved.opacity, (v) => (saved.opacity = v), (v) => Math.round(v * 100) + "%");
-  const sizeRow = row("Cỡ khung (Cạnh)", 0.2, 0.8, 0.02, () => saved.size, (v) => (saved.size = v), (v) => Math.round(v * 100) + "%");
+  const opacityRow = row(t("Opacity (Over)"), 0.1, 1, 0.05, () => saved.opacity, (v) => (saved.opacity = v), (v) => Math.round(v * 100) + "%");
+  const sizeRow = row(t("Frame size (Beside)"), 0.2, 0.8, 0.02, () => saved.size, (v) => (saved.size = v), (v) => Math.round(v * 100) + "%");
 
   // Following the clip, or free to find the frame the move starts on.
   let follow = true;
   let fps = 30,
     offset = 0,
     tall = 0;
-  const followB = button({ variant: "bare", cmd: "ref.follow", attrs: { data: { act: "ref-follow" }, title: "Video chạy cùng frame với clip. Tắt để tự tua video tìm frame bắt đầu chiêu, rồi bấm Khớp" } }, "Theo clip");
-  const matchB = button({ variant: "bare", cmd: "ref.match", attrs: { data: { act: "ref-match" }, title: "Frame video đang hiện ứng với frame clip đang hiện (chỉnh độ lệch)" } }, "Khớp frame này");
-  const minus = button({ variant: "bare", cmd: "ref.nudge", args: -1, attrs: { title: "Video sớm hơn clip 1 frame" } }, "−1f"),
-    plus = button({ variant: "bare", cmd: "ref.nudge", args: 1, attrs: { title: "Video muộn hơn clip 1 frame" } }, "+1f");
+  const followB = button({ variant: "bare", cmd: "ref.follow", attrs: { data: { act: "ref-follow" }, title: t("The video runs on the clip's frame. Turn it off to scrub the video yourself and find where the move starts, then press Match") } }, t("Follow the clip"));
+  const matchB = button({ variant: "bare", cmd: "ref.match", attrs: { data: { act: "ref-match" }, title: t("The video frame shown now goes with the clip frame shown now (sets the offset)") } }, t("Match this frame"));
+  const minus = button({ variant: "bare", cmd: "ref.nudge", args: -1, attrs: { title: t("Video 1 frame earlier than the clip") } }, "−1f"),
+    plus = button({ variant: "bare", cmd: "ref.nudge", args: 1, attrs: { title: t("Video 1 frame later than the clip") } }, "+1f");
   const sync = h("div", { class: "chips" }, followB, matchB, minus, plus);
 
   // Free mode: the video's own scrub and frame steps.
   const own = h("div", { class: "flex items-center gap-1 [&>button]:w-auto" }),
-    back = button({ variant: "bare", cmd: "ref.step", args: -1, label: "Video lùi 1 frame", attrs: { class: TOOL, title: "Video lùi 1 frame" } }, icon("stepBack")),
-    seekBar = slider({ label: "Tua video", look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
+    back = button({ variant: "bare", cmd: "ref.step", args: -1, label: t("Video back 1 frame"), attrs: { class: TOOL, title: t("Video back 1 frame") } }, icon("stepBack")),
+    seekBar = slider({ label: t("Scrub the video"), look: "native", min: 0, max: 1, step: 0.001, onInput: (v) => seekVideo(v) }),
     scrub = seekBar.root,
-    fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: "Video tới 1 frame", attrs: { class: TOOL, title: "Video tới 1 frame" } }, icon("stepForward"));
+    fwd = button({ variant: "bare", cmd: "ref.step", args: 1, label: t("Video forward 1 frame"), attrs: { class: TOOL, title: t("Video forward 1 frame") } }, icon("stepForward"));
   scrub.addEventListener("keydown", quiet);
   // Studio v2 L1: the drawer's buttons as commands.
-  const group = "Tham khảo";
+  const group = t("Reference");
   commands.add(
-    { id: "ref.open", title: "Nạp video tham khảo", group, run: () => file.click() },
+    { id: "ref.open", title: t("Open a reference video"), group, run: () => file.click() },
     {
       id: "ref.mode",
-      title: "Video cạnh sân khấu, chồng lên hình hoặc ẩn",
+      title: t("Video beside the stage, over the picture or hidden"),
       group,
       run(m) {
         if (m !== "side" && m !== "over" && m !== "off") return;
@@ -143,7 +144,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     },
     {
       id: "ref.diff",
-      title: "Hiệu số (khi Chồng)",
+      title: t("Difference (with Over)"),
       group,
       run() {
         saved.diff = !saved.diff;
@@ -151,10 +152,10 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
         draw();
       },
     },
-    { id: "ref.follow", title: "Video theo clip", group, run: () => setFollow(!follow) },
-    { id: "ref.match", title: "Khớp frame video với frame clip", group, run: () => match() },
-    { id: "ref.nudge", title: "Lệch video 1 frame", group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
-    { id: "ref.step", title: "Video lùi hoặc tới 1 frame", group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
+    { id: "ref.follow", title: t("The video follows the clip"), group, run: () => setFollow(!follow) },
+    { id: "ref.match", title: t("Match the video frame with the clip frame"), group, run: () => match() },
+    { id: "ref.nudge", title: t("Shift the video by 1 frame"), group, run: (by) => nudge(Number(by) < 0 ? -1 : 1) },
+    { id: "ref.step", title: t("Video back or forward 1 frame"), group, run: (by) => stepVideo(Number(by) < 0 ? -1 : 1) },
   );
   const ownOut = h("output", { class: "w-10 flex-none text-right text-xs text-dim tabular-nums" });
   // Studio U0.3 (rule "No per-frame DOM writes"): frame() runs every frame, so each readout is one fixed text node,
@@ -175,7 +176,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     remember();
     draw();
   };
-  rate.title = "Số frame mỗi giây của video (thường là 30 hoặc 60)";
+  rate.title = t("Frames per second of the video (usually 30 or 60)");
   rateRow.append(h("label", null, "FPS video"), rate);
 
   const readout = h("p", { class: "st-soon", data: { hook: "ref-readout" } });
@@ -184,7 +185,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
     if (t.data !== s) t.data = s;
   };
   const heading = (text: string) => h("h3", { class: "mt-4 mb-1 text-sm font-semibold text-fg" }, text);
-  const settings = h("div", { hidden: true }, top, heading("Cách xem"), modes, opacityRow, sizeRow, heading("Khớp với clip"), sync, own, rateRow);
+  const settings = h("div", { hidden: true }, top, heading(t("View", "how")), modes, opacityRow, sizeRow, heading(t("Match with the clip")), sync, own, rateRow);
   pane.append(file, empty, settings, readout);
 
   // ---- State ----
@@ -291,7 +292,7 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
   }
   function draw() {
     name.textContent = name.title = fileName;
-    said.textContent = failed ? `Không mở được ${fileName}. Chọn một video khác.` : fileName ? `Đang mở ${fileName}…` : "Nạp video gốc để so kích thước, độ phủ và thời lượng 1:1 với clip.";
+    said.textContent = failed ? t("Could not open {fileName}. Choose another video.", { fileName }) : fileName ? t("Opening {fileName}…", { fileName }) : t("Open the original video to compare size, coverage and length 1:1 with the clip.");
     empty.hidden = loaded;
     settings.hidden = readout.hidden = !loaded;
     opacityRow.hidden = saved.mode !== "over";
@@ -318,16 +319,18 @@ export function studioRefVideo(pane: HTMLElement, shell: HTMLElement, host: RefH
       put(readText, "");
       return;
     }
-    const t = clipT(),
+    const at = clipT(),
       v = frameAt(video.currentTime),
       lead = Math.round(offset * fps);
     put(
       readText,
-      `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}` +
-      (t !== undefined ? ` · clip frame ${Math.round(t * host.fps())}` : "") +
-      ` · lệch ${lead >= 0 ? "+" : ""}${lead}f` +
-      (tall ? ` · 1 H = ${tall} px` : "") +
-      (follow ? "" : " · đang tự tua"),
+      [
+        `Video ${video.currentTime.toFixed(2)} s · frame ${v}/${Math.round(video.duration * fps)}`,
+        ...(at === undefined ? [] : [`clip frame ${Math.round(at * host.fps())}`]),
+        t("offset {x}f", { x: lead >= 0 ? "+" + lead : lead }),
+        ...(tall ? [`1 H = ${tall} px`] : []),
+        ...(follow ? [] : [t("scrubbed by hand")]),
+      ].join(" · "),
     );
   }
 

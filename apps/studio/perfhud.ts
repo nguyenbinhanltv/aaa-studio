@@ -4,6 +4,7 @@
 // or removed while it runs. The draw calls and triangles shown are those of one sampled frame, whose number it keeps.
 // Its switch is a button in the Hiệu năng drawer's row and the command perf.hud: the status bar keeps no control, so
 // F6 still goes round the regions without it (tests/lib/studio-ui-shell.mjs).
+import { t } from "./lang";
 import { commands } from "./ui/commands";
 import { h } from "./ui/dom";
 import { button } from "./ui/button";
@@ -20,8 +21,8 @@ const mb = (n: number) => (n / 1048576).toFixed(n < 104857600 ? 1 : 0);
 
 export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement) {
   const node = document.createTextNode("");
-  const strip = h("span", { data: { hook: "perf-hud" }, class: "pf-hud truncate text-fg tabular-nums", title: "Số của một khung vẽ. Bộ nhớ GPU là ước lượng: cộng geometry, texture, render target và khung vẽ; chỉ dùng để so trước và sau." }, node);
-  const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn [&.on]:bg-inset [&.on]:text-fg", title: "Bật hoặc tắt dải hiệu năng ở thanh trạng thái (FPS, lệnh vẽ, tam giác, shader, bộ nhớ GPU ước lượng)" } }, "Dải ở thanh trạng thái");
+  const strip = h("span", { data: { hook: "perf-hud" }, class: "pf-hud truncate text-fg tabular-nums", title: t("The numbers of one drawn frame. GPU memory is an estimate: geometry, textures, render targets and the frame buffer added up; use it only to compare before and after.") }, node);
+  const toggle = button({ variant: "bare", cmd: "perf.hud", attrs: { class: "pf-hud-btn [&.on]:bg-inset [&.on]:text-fg", title: t("Show or hide the performance strip in the status bar (FPS, draw calls, triangles, shaders, estimated GPU memory)") } }, t("Strip in the status bar"));
   perf.head.append(toggle);
   const root = h("div", { data: { hook: "perf-hud-row" }, class: "pf-hud-row flex min-w-0 items-center gap-2" }, strip);
   status.insertBefore(root, status.querySelector(".sh-keys"));
@@ -44,7 +45,7 @@ export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement
     }
     const l = perf.live();
     shown = { fps: l.fps, calls: s.calls, triangles: s.triangles, programs: mem.programs, gpuBytes: mem.gpuBytes, frame: s.frame };
-    const text = `${l.fps} FPS · ${int(s.calls)} lệnh vẽ · ${int(s.triangles)} tam giác · ${mem.programs} shader · GPU ~${mb(mem.gpuBytes)} MB ước lượng`;
+    const text = t("{fps} FPS · {calls} draw calls · {triangles} triangles · {programs} shaders · GPU ~{gpuBytes} MB estimated", { fps: l.fps, calls: int(s.calls), triangles: int(s.triangles), programs: mem.programs, gpuBytes: mb(mem.gpuBytes) });
     if (node.data !== text) {
       node.data = text;
       writes++;
@@ -67,7 +68,7 @@ export function perfHud(perf: ReturnType<typeof studioPerf>, status: HTMLElement
       // Private mode: the choice lasts this page.
     }
   }
-  commands.add({ id: "perf.hud", title: "Bật hoặc tắt dải hiệu năng ở thanh trạng thái", group: "Hiệu năng", run: (on) => set(typeof on === "boolean" ? on : !open) });
+  commands.add({ id: "perf.hud", title: t("Show or hide the performance strip in the status bar"), group: t("Performance"), run: (on) => set(typeof on === "boolean" ? on : !open) });
   let saved = false;
   try {
     saved = localStorage.getItem(KEY) === "1";

@@ -1,3 +1,4 @@
+import { t } from "./lang"
 import {projectTool} from "./project/storage"
 // Studio notes (docs/studio/guide.md §4). N or "✎ Ghi chú" freezes the frame,
 // takes a picture of it (with a red mark you can draw on it) and stores the
@@ -76,11 +77,11 @@ export interface NotesHost {
 }
 
 const LABEL: Record<Status, string> = {
-  new: "Mới",
-  working: "Đang sửa",
-  fixed: "Đã sửa, chờ bạn xem",
-  done: "Xong",
-  reopened: "Mở lại",
+  new: t("New", "note"),
+  working: t("In work"),
+  fixed: t("Fixed, waiting for you"),
+  done: t("Done"),
+  reopened: t("Reopened"),
 };
 /** Which notes the list shows: not closed yet, the current item's, all, or those in one state. */
 type Filter = "open" | "item" | "all" | Status;
@@ -96,7 +97,7 @@ const gist = (n: Note) => {
 /** Why a save failed, in the Studio's words. */
 function failure(e: unknown) {
   if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED"))
-    return "Trình duyệt hết chỗ lưu ghi chú. Xuất ghi chú thành JSON (ô tìm phía trên) rồi dọn bớt dữ liệu của trang.";
+    return t("The browser has no room left for notes. Export the notes as JSON (the search box above), then clear some of the page's data.");
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -167,7 +168,7 @@ export function whereText(n: Partial<Note>, arenas: Record<string, string> = {})
     n.frame !== undefined ? `frame ${n.frame} (${n.fps ?? 30} fps)` : "",
     n.speed !== undefined && n.speed !== 1 ? n.speed + "x" : "",
     // The arena (Studio v2 A1, apps/studio/stage.ts): old notes say "studio" or "arena".
-    ({ studio: "lưới trung tính", "neutral-grid:dark": "lưới nền tối", ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
+    ({ studio: t("neutral grid"), "neutral-grid:dark": t("dark grid"), ...arenas } as Record<string, string>)[n.backdrop ?? ""] ?? "",
     n.palette,
   ]
     .filter(Boolean)
@@ -257,7 +258,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       }
       if (inline.length) localStorage.setItem(LOCAL, JSON.stringify(notes));
     } catch (e) {
-      console.warn("Ảnh ghi chú trong trình duyệt:", e);
+      console.warn(t("Note pictures in the browser:"), e);
     }
   }
   /** Notes that changed state on disk (an agent's `node tools/studio-note.mjs set`), told in one message. */
@@ -268,10 +269,10 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     const fixed = moved.filter((n) => n.status === "fixed");
     if (moved.length === 1) {
       const n = moved[0];
-      toast(n.status === "fixed" ? `Đã sửa, chờ bạn xem: “${gist(n)}”` : `Ghi chú đã xong: “${gist(n)}”`, host.known(n.item) ? { action: { label: "Xem", run: () => void commands.run("notes.go", n.id) } } : {});
+      toast(n.status === "fixed" ? t("Fixed, waiting for you: “{n}”", { n: gist(n) }) : t("Note done: “{n}”", { n: gist(n) }), host.known(n.item) ? { action: { label: t("See"), run: () => void commands.run("notes.go", n.id) } } : {});
     } else if (fixed.length) {
-      toast(`${fixed.length} ghi chú đã sửa, chờ bạn xem` + (moved.length > fixed.length ? `, ${moved.length - fixed.length} đã xong` : ""), { action: { label: "Xem", run: () => void commands.run("notes.filter", "fixed") } });
-    } else toast(`${moved.length} ghi chú đã xong`);
+      toast(t("{n} notes fixed, waiting for you{x}", { n: fixed.length, x: moved.length > fixed.length ? t(", {n} done", { n: moved.length - fixed.length }) : "" }), { action: { label: t("See"), run: () => void commands.run("notes.filter", "fixed") } });
+    } else toast(t("{n} notes done", { n: moved.length }));
   }
   async function put(n: Note, image?: string) {
     n.updated = new Date().toISOString();
@@ -283,7 +284,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ note: n, image }),
         });
-        if (!r.ok) throw new Error("Lưu không được (máy chủ trả " + r.status + ").");
+        if (!r.ok) throw new Error(t("Could not save (the server answered {status}).", { status: r.status }));
         const saved = (await r.json()) as Note;
         const at = notes.findIndex((x) => x.id === n.id);
         if (at >= 0) notes[at] = saved;
@@ -334,12 +335,12 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     if (asking) return;
     const a = (asking = dialog({
       kind: "alert",
-      title: "Bỏ ghi chú đang viết?",
-      description: "Chữ đã gõ và chỗ đã khoanh trên ảnh sẽ mất.",
+      title: t("Discard the note you are writing?"),
+      description: t("The text and the ring on the picture will be lost."),
       name: "note-discard",
       className: "st-note-discard",
       footer: [
-        button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, "Viết tiếp"),
+        button({ variant: "outline", onClick: () => a.close(), attrs: { data: { cancel: "true" } } }, t("Keep writing")),
         button(
           {
             variant: "destructive",
@@ -348,7 +349,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
               modal?.close();
             },
           },
-          "Bỏ ghi chú",
+          t("Discard the note"),
         ),
       ],
       onClose: () => (asking = null),
@@ -398,16 +399,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       from = null;
       paint();
     };
-    const text = textarea({ placeholder: keyText("Bạn thấy gì cần sửa? (Ctrl+Enter để lưu)"), "aria-label": "Nội dung ghi chú" });
-    const save = button({ cmd: "notes.save" }, "Lưu");
-    const hint = h("small", { class: "st-note-hint" }, "Kéo trên ảnh để khoanh chỗ cần sửa.");
+    const text = textarea({ placeholder: keyText(t("What needs fixing? (Ctrl+Enter to save)")), "aria-label": t("Note text") });
+    const save = button({ cmd: "notes.save" }, t("Save"));
+    const hint = h("small", { class: "st-note-hint" }, t("Drag on the picture to ring what needs fixing."));
     modal = dialog({
-      title: "Ghi chú",
+      title: t("Notes"),
       description: whereText(where, host.arenas),
       name: "note",
       className: "st-note",
       body: h("div", { class: "st-note-card" }, pic, h("div", { class: "st-note-side" }, text, hint)),
-      footer: [button({ variant: "outline", cmd: "notes.unmark" }, "Xóa khoanh"), button({ variant: "outline", cmd: "notes.close" }, "Hủy"), save],
+      footer: [button({ variant: "outline", cmd: "notes.unmark" }, t("Clear the ring")), button({ variant: "outline", cmd: "notes.close" }, t("Cancel")), save],
       // Esc, the X and the overlay: ask first when there is something to lose.
       canClose() {
         if (!sheet?.typed()) return true;
@@ -447,7 +448,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       try {
         await put(n, out.toDataURL("image/jpeg", 0.85));
         modal?.close();
-        toast("Đã lưu ghi chú" + (online ? "" : " (trong trình duyệt)"));
+        toast(t("Note saved{x}", { x: online ? "" : t(" (in the browser)") }));
       } catch (e) {
         save.disabled = false;
         hint.textContent = failure(e);
@@ -472,21 +473,21 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     list = h("div", { class: "st-notes", data: { rows: ".st-notecard-go" } }),
     foot = h("div", { class: "st-notes-foot" });
   const filters: [Filter, string][] = [
-    ["open", "Chưa xong"],
-    ["item", "Mục đang xem"],
-    ["all", "Tất cả"],
-    ["new", "Mới"],
-    ["working", "Đang sửa"],
-    ["fixed", "Chờ bạn xem"],
-    ["reopened", "Mở lại"],
-    ["done", "Xong"],
+    ["open", t("Not done")],
+    ["item", t("Item on view")],
+    ["all", t("All")],
+    ["new", t("New", "note")],
+    ["working", t("In work")],
+    ["fixed", t("Waiting for you")],
+    ["reopened", t("Reopened")],
+    ["done", t("Done")],
   ];
   const passes = (n: Note, f: Filter, item: string) =>
     f === "all" || (f === "open" ? n.status !== "done" : f === "item" ? n.item === item : n.status === f);
   for (const [f, label] of filters) {
     which.append(button({ variant: "bare", cmd: "notes.filter", args: f, attrs: { data: { filter: f } } }, label, h("b", { class: "st-n" })));
   }
-  const write = button({ cmd: "notes.open", attrs: { class: "w-full", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú mới");
+  const write = button({ cmd: "notes.open", attrs: { class: "w-full", title: t("Note on this frame (N)") } }, icon("pencil"), t("New note"));
   head.append(write, which);
   pane.append(head, list, foot);
 
@@ -499,7 +500,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     // The row's own button: Enter or a click goes back to where the note was written (notes.go). A note about an
     // item that left the Studio has nowhere to go: its button stays, to be reached, and says so.
     const go = button(
-      { variant: "bare", cmd: "notes.go", args: n.id, attrs: { class: "st-notecard-go", title: rank(n) === 1 ? "Mục này đã bỏ khỏi Studio" : "Về chỗ ghi chú này" } },
+      { variant: "bare", cmd: "notes.go", args: n.id, attrs: { class: "st-notecard-go", title: rank(n) === 1 ? t("This item is no longer in the Studio") : t("Go to where this note is") } },
     );
     const src = n.thumb ?? pictures.get(n.id) ?? (n.shot ? API + "/" + n.shot + "?v=" + encodeURIComponent(n.updated) : "");
     if (src) {
@@ -510,16 +511,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     }
     const words = h("span", { class: "st-notecard-text" });
     words.append(h("span", { class: "st-pill" }, LABEL[n.status]), h("span", { class: "st-notecard-body" }, n.text), h("small", null, whereText(n, host.arenas)));
-    if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, "Đã sửa: " + n.reply.replace(/^Đã sửa:\s*/, "")));
+    if (n.reply) words.append(h("small", { data: { hook: "note-reply" }, class: "st-reply" }, t("Fixed: {reply}", { reply: n.reply.replace(/^Đã sửa:\s*/, "") })));
     go.append(words);
     el.append(go);
     const act = h("div", { data: { hook: "note-actions" }, class: "st-notecard-act" });
     if (n.status === "fixed") {
-      act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, "Chưa được"));
+      act.append(button({ variant: "bare", cmd: "notes.accept", args: n.id }, "OK"), button({ variant: "bare", cmd: "notes.reopen", args: n.id }, t("Not yet", "button")));
     }
-    if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "notes.link", args: n.id, attrs: { title: "Sao chép địa chỉ mở Studio đúng chỗ ghi chú này" } }, "Sao chép liên kết"));
+    if (rank(n) === 0) act.append(button({ variant: "bare", cmd: "notes.link", args: n.id, attrs: { title: t("Copy the address that opens the Studio at this note") } }, t("Copy the link")));
     // Nothing to go back to and nothing left to fix: the note can only be closed.
-    if (rank(n) === 1) act.append(button({ variant: "bare", cmd: "notes.dismiss", args: n.id }, "Đóng ghi chú"));
+    if (rank(n) === 1) act.append(button({ variant: "bare", cmd: "notes.dismiss", args: n.id }, t("Close the note")));
     if (act.childElementCount) el.append(act);
     return el;
   }
@@ -553,14 +554,14 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     type Row = { key: string; make: () => HTMLElement };
     const items: Row[] = [];
     if (!rows.length) {
-      const say = notes.length ? (filter === "open" ? "Không còn ghi chú nào chưa xong." : "Không có ghi chú nào ở đây.") : "Chưa có ghi chú. Bấm N khi đang xem để ghi.";
+      const say = notes.length ? (filter === "open" ? t("Every note is done.") : t("No notes here.")) : t("No notes yet. Press N while looking to write one.");
       items.push({ key: "empty:" + say, make: () => emptyState({ compact: true, say }) });
     }
     let gone = false;
     for (const n of rows) {
       if (rank(n) === 1 && !gone) {
         gone = true;
-        items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, "Mục đã bỏ khỏi Studio") });
+        items.push({ key: "gone", make: () => h("h4", { data: { hook: "note-group" }, class: "st-notegroup" }, t("Item no longer in the Studio")) });
       }
       items.push({ key: [n.id, n.updated, n.status, rank(n), pictures.has(n.id)].join("|"), make: () => card(n) });
     }
@@ -574,26 +575,26 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
       back?.focus();
     }
     foot.replaceChildren();
-    foot.append(h("small", null, online ? "Lưu trong thư mục ghi chú của dự án (annotations). Tự đọc lại khi bảng này mở." : "Không thấy server dự án: ghi chú lưu trong trình duyệt."));
+    foot.append(h("small", null, online ? t("Kept in the project's notes folder (annotations). Read again whenever this panel opens.") : t("No project server: notes are kept in the browser.")));
     if (!online && notes.length) {
-      foot.append(button({ variant: "bare", cmd: "notes.export" }, "Xuất ghi chú"));
+      foot.append(button({ variant: "bare", cmd: "notes.export" }, t("Export notes")));
     }
-    const t = tab();
-    if (t) t.dataset.count = String(notes.filter((n) => n.status !== "done").length || "");
+    const kind = tab();
+    if (kind) kind.dataset.count = String(notes.filter((n) => n.status !== "done").length || "");
   }
   /** "Chưa được": what is still wrong, in a dialog (Studio v2 L3b, in place of the browser's prompt box). */
   function reopen(n: Note) {
     const text = textarea({ rows: 4 });
-    const f = field({ label: "Còn gì chưa được?", control: text, hint: "Để trống nếu chỉ cần mở lại." });
+    const f = field({ label: t("What is still wrong?"), control: text, hint: t("Leave empty to only reopen it.") });
     const done = () => {
       d.close();
       void setStatus(n, "reopened", text.value.trim());
     };
     const d = dialog({
-      title: "Mở lại ghi chú",
+      title: t("Reopen the note"),
       description: n.text.split("\n")[0],
       body: f.root,
-      footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: done }, "Mở lại")],
+      footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: done }, t("Reopened"))],
     });
     d.open();
   }
@@ -610,16 +611,16 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
   }
 
   // Studio v2 L1: every button and key of the notes is a command (apps/studio/ui/commands.ts).
-  const group = "Ghi chú",
+  const group = t("Notes"),
     byId = (id: unknown) => notes.find((n) => n.id === id);
   commands.add(
-    { id: "notes.open", title: "Ghi chú tại khung hình này", group, keys: ["N"], run: () => open() },
-    { id: "notes.save", title: "Lưu ghi chú", group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
-    { id: "notes.unmark", title: "Xóa khoanh trên ảnh", group, dialog: true, enabled: () => !!sheet, run: () => sheet?.unmark() },
-    { id: "notes.close", title: "Hủy ghi chú đang viết", group, dialog: true, enabled: () => !!modal, run: close },
+    { id: "notes.open", title: t("Note on this frame"), group, keys: ["N"], run: () => open() },
+    { id: "notes.save", title: t("Save the note"), group, keys: ["Ctrl+Enter"], scope: ["global", "text"], dialog: true, enabled: () => !!sheet, run: () => sheet?.save() },
+    { id: "notes.unmark", title: t("Clear the ring on the picture"), group, dialog: true, enabled: () => !!sheet, run: () => sheet?.unmark() },
+    { id: "notes.close", title: t("Cancel the note being written"), group, dialog: true, enabled: () => !!modal, run: close },
     {
       id: "notes.filter",
-      title: "Lọc danh sách ghi chú",
+      title: t("Filter the notes"),
       group,
       run(f) {
         if (!filters.some(([x]) => x === f)) return;
@@ -629,21 +630,21 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     },
     {
       id: "notes.go",
-      title: "Về chỗ ghi chú",
+      title: t("Go to a note's place"),
       group,
       enabled: () => notes.length > 0,
-      why: () => "Chưa có ghi chú",
+      why: () => t("No notes yet"),
       run(id) {
         const n = byId(id);
         if (!n) return;
-        if (!host.known(n.item)) return void toast("Mục của ghi chú này đã bỏ khỏi Studio; chỉ còn đóng được ghi chú.");
+        if (!host.known(n.item)) return void toast(t("This note's item is no longer in the Studio; the note can only be closed."));
         host.restore(n);
       },
     },
-    { id: "notes.accept", title: "Ghi chú đã sửa: OK", group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
+    { id: "notes.accept", title: t("Fixed note: OK"), group, run: (id) => byId(id) && setStatus(byId(id)!, "done") },
     {
       id: "notes.reopen",
-      title: "Ghi chú đã sửa: chưa được",
+      title: t("Fixed note: not yet"),
       group,
       // An id asks what is still wrong in a dialog; { id, text } (scripts, tests) reopens at once.
       run(a) {
@@ -654,11 +655,11 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
         reopen(n);
       },
     },
-    { id: "notes.dismiss", title: "Đóng ghi chú về mục đã bỏ", group, run: (id) => byId(id) && setStatus(byId(id)!, "done", "Mục này đã bỏ khỏi Studio.") },
-    { id: "notes.link", title: "Sao chép liên kết của ghi chú", group, run: (id) => byId(id) && host.copyLink(byId(id)!) },
+    { id: "notes.dismiss", title: t("Close the note of a removed item"), group, run: (id) => byId(id) && setStatus(byId(id)!, "done", t("This item is no longer in the Studio.")) },
+    { id: "notes.link", title: t("Copy the note's link"), group, run: (id) => byId(id) && host.copyLink(byId(id)!) },
     {
       id: "notes.export",
-      title: "Xuất ghi chú thành JSON",
+      title: t("Export the notes as JSON"),
       group,
       run() {
         // The pictures go with the notes, inline as before U1.5, so an export reads the same.

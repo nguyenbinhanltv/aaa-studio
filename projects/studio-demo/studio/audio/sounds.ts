@@ -3,6 +3,7 @@
 // `uses`, the fighters whose cues name it and this layer's own calls (STUDIO_USES), its level its row's gain, a cue's frame its cue's own. The project keeps what is its own: the Foley bank a
 // sound mixes in (runtime/audio/recordings.ts), the regions of that bank as samples, the recorded files (decoded here),
 // and the combat mixer the library plays through (so the top bar's #mute silences it).
+import { say } from "../../../../packages/project-api/words";
 import type { Sound, SoundLibrary } from "../../../../packages/project-api/audio";
 import { combatAudio } from "../../runtime/audio/combatAudioEngine";
 import { RECORDED_ROWS, rowOf, type SfxSlot } from "../../content/audio/registry";
@@ -29,9 +30,9 @@ const FIGHTERS = fighterUses(
 
 async function decode(file: string) {
   const url = FILES[file];
-  if (!url) throw new Error("không thấy tệp " + file);
+  if (!url) throw new Error(say(`the file ${file} was not found`, `không thấy tệp ${file}`));
   const response = await fetch(url);
-  if (!response.ok) throw new Error("không tải được " + file + " (" + response.status + ")");
+  if (!response.ok) throw new Error(say(`could not load ${file} (${response.status})`, `không tải được ${file} (${response.status})`));
   const b = await combatAudio.context().decodeAudioData(await response.arrayBuffer());
   const l = b.getChannelData(0).slice();
   return { l, r: b.numberOfChannels > 1 ? b.getChannelData(1).slice() : l.slice(), sr: b.sampleRate };

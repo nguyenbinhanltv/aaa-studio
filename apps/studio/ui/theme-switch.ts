@@ -1,4 +1,5 @@
 // UX2: the theme's commands and the button that shows the setting now (the foot of the rail).
+import { t } from "../lang";
 import { button } from "./button";
 import { commands } from "./commands";
 import { h } from "./dom";
@@ -10,11 +11,11 @@ const isSetting = (v: unknown): v is ThemeSetting => v === "system" || v === "li
 
 export function themeCommands() {
   commands.add(
-    { id: "theme.next", title: "Đổi giao diện sáng, tối, theo máy", group: "Giao diện", run: () => nextTheme() },
+    { id: "theme.next", title: t("Change the theme: light, dark, system"), group: t("Interface"), run: () => nextTheme() },
     {
       id: "theme.set",
-      title: "Chọn giao diện",
-      group: "Giao diện",
+      title: t("Choose the theme"),
+      group: t("Interface"),
       run(v) {
         if (!isSetting(v)) return false;
         setTheme(v);
@@ -31,11 +32,11 @@ export function themeButton() {
   const show = () => {
     const s = themeSetting(),
       name = THEME_NAMES[s],
-      now = s === "system" ? `${name} (đang ${THEME_NAMES[themeShown()].toLowerCase()})` : name;
+      now = s === "system" ? t("{name} (now {THEME_NAMES})", { name, THEME_NAMES: THEME_NAMES[themeShown()].toLowerCase() }) : name;
     b.firstElementChild!.replaceWith(icon(PICTURE[s]));
     label.textContent = name;
-    b.setAttribute("aria-label", `Giao diện: ${now}`);
-    b.title = `Giao diện: ${now}. Bấm để đổi.`;
+    b.setAttribute("aria-label", t("Theme: {now}", { now }));
+    b.title = t("Theme: {now}. Click to change it.", { now });
   };
   show();
   onTheme(show);

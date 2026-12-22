@@ -132,8 +132,8 @@ try {
   asked.clear()
   await open(plain(first))
   same(
-    await v(() => Object.fromEntries(['#studio', '#studio [data-ui="top"]', '#studio [data-ui="rail"]', '#studio [data-hook="search"]', '[data-cmd="history.undo"]', '[data-cmd="history.redo"]', '[data-ui="top"] [data-cmd="notes.open"]', '[data-cmd="guide.toggle"]', '[data-pane="Ghi chú"]', '[data-ui="toasts"]', 'main.editor, #entries, #project-title, body > main > footer'].map((s) => [s, document.querySelectorAll(s).length]))),
-    { '#studio': 1, '#studio [data-ui="top"]': 1, '#studio [data-ui="rail"]': 1, '#studio [data-hook="search"]': 1, '[data-cmd="history.undo"]': 1, '[data-cmd="history.redo"]': 1, '[data-ui="top"] [data-cmd="notes.open"]': 1, '[data-cmd="guide.toggle"]': 1, '[data-pane="Ghi chú"]': 1, '[data-ui="toasts"]': 1, 'main.editor, #entries, #project-title, body > main > footer': 0 },
+    await v(() => Object.fromEntries(['#studio', '#studio [data-ui="top"]', '#studio [data-ui="rail"]', '#studio [data-hook="search"]', '[data-cmd="history.undo"]', '[data-cmd="history.redo"]', '[data-ui="top"] [data-cmd="notes.open"]', '[data-cmd="guide.toggle"]', '[data-pane="notes"]', '[data-ui="toasts"]', 'main.editor, #entries, #project-title, body > main > footer'].map((s) => [s, document.querySelectorAll(s).length]))),
+    { '#studio': 1, '#studio [data-ui="top"]': 1, '#studio [data-ui="rail"]': 1, '#studio [data-hook="search"]': 1, '[data-cmd="history.undo"]': 1, '[data-cmd="history.redo"]': 1, '[data-ui="top"] [data-cmd="notes.open"]': 1, '[data-cmd="guide.toggle"]': 1, '[data-pane="notes"]': 1, '[data-ui="toasts"]': 1, 'main.editor, #entries, #project-title, body > main > footer': 0 },
     'one: of each part, none of the old page',
   )
   // The palette.
@@ -155,9 +155,9 @@ try {
   await page.fill('[data-dialog="note"] textarea', 'sân này trống quá')
   await page.keyboard.press('Control+Enter')
   await page.waitForSelector('[data-dialog="note"]', { state: 'detached' })
-  await run('ui.show', 'tab:Ghi chú')
-  await page.waitForSelector('[data-pane="Ghi chú"] [data-note]')
-  same(await v(() => [...document.querySelectorAll('[data-note]')].map((e) => e.closest('[data-pane]')?.dataset.pane)), ['Ghi chú'], 'one: the note is in the one list')
+  await run('ui.show', 'tab:notes')
+  await page.waitForSelector('[data-pane="notes"] [data-note]')
+  same(await v(() => [...document.querySelectorAll('[data-note]')].map((e) => e.closest('[data-pane]')?.dataset.pane)), ['notes'], 'one: the note is in the one list')
   same([(await ask(`__studio/projects/${first}/notes`)).map((n) => [n.text, n.item]), await ask(`__studio/projects/${second}/notes`)], [[['sân này trống quá', 'stage']], []], "one: the note is this project's alone")
   // Undo and redo, by key and by the top bar.
   const mode = () => v(() => window.__studio.stage().mode)

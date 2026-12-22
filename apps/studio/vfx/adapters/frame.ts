@@ -1,5 +1,6 @@
 // The skill's frame contract, create(T, opt) -> { root, frames, fps, markers, seek(frame, state), dispose }
 // (.agents/skills/aaa-combat-vfx/references/frame-authoring.md), as an effect source. Pure: any frame, any order.
+import { t } from "../../lang";
 import type * as THREE from "three";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Points, RingGeometry, Scene, ShaderMaterial } from "three";
 import { create } from "../../../../packages/vfx/frame-sample.mjs";
@@ -11,7 +12,7 @@ type Factory = typeof create;
 // three in the first chunk (no tree-shaking, +130 KB), so effects get the names they use: add one here when a new
 // frame-contract source needs it.
 const T = { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, Points, RingGeometry, Scene, ShaderMaterial } as unknown as typeof THREE;
-const NAMES: Record<string, string> = { Mesh: "Vòng", Points: "Tia lửa", LineSegments: "Nét", Sprite: "Ảnh" };
+const NAMES: Record<string, string> = { Mesh: t("Ring"), Points: t("Sparks"), LineSegments: t("Lines"), Sprite: t("Picture") };
 
 /** One frame-contract effect. `make` builds a fresh instance (seekCheck builds its own). */
 export function frameSource(id: string, name: string, make: Factory, opt: Parameters<Factory>[1] = {}): EffectSource & { seekCheck(): SeekReport } {
@@ -59,4 +60,4 @@ export function frameSource(id: string, name: string, make: Factory, opt: Parame
   };
 }
 
-export const sample = () => frameSource("spec:sample", "Mẫu hợp đồng khung hình", create, { impact: 40 });
+export const sample = () => frameSource("spec:sample", t("Sample of the frame contract"), create, { impact: 40 });

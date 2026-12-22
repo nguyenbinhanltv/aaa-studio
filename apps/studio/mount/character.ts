@@ -1,5 +1,6 @@
 // Nhân vật: the rig and its overlays, what the item on stage draws (Sổ nhân vật, Vật liệu, LOD) and the book of
 // characters; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
 import { lodPanel, materialPanel } from "../characters/materials";
@@ -33,7 +34,7 @@ export function characterWorkspace(o: {
 }) {
   const { sh, host, cast, subject, book } = o;
   const { items: ITEMS, isBoss, weaponOf, own, localOn, stand, local, floors, made, saved } = cast;
-  const rig = studioRig(host.scene, o.panes.lab("Rig"), () => subject.at, () => cast.item.id, o.panes.shown("Rig"), o.onStage, {
+  const rig = studioRig(host.scene, o.panes.lab("rig"), () => subject.at, () => cast.item.id, o.panes.shown("rig"), o.onStage, {
     canvas: host.canvas,
     facing: () => subject.facing(),
     entry: () => book.characterOf(cast.item.id) ?? local.entry(cast.item.id),
@@ -60,8 +61,8 @@ export function characterWorkspace(o: {
     rigBar();
   });
   every(o.inCharacter, rigBar);
-  materialPanel(sh.tabs.inspector.pane("Vật liệu"), { stage: o.onStage, shown: o.panes.shown("Vật liệu"), model: modelNow });
-  lodPanel(sh.tabs.dock.pane("LOD"), { stage: o.onStage, shown: o.panes.shown("LOD"), model: modelNow });
+  materialPanel(sh.tabs.inspector.pane("materials"), { stage: o.onStage, shown: o.panes.shown("materials"), model: modelNow });
+  lodPanel(sh.tabs.dock.pane("lod"), { stage: o.onStage, shown: o.panes.shown("lod"), model: modelNow });
   // Studio v2 A2: the book of characters, the asset table and the models opened from this machine.
   const bookRev = signal(0);
   effect(() => {
@@ -69,9 +70,9 @@ export function characterWorkspace(o: {
     saved.rev();
     bookRev.set(bookRev.peek() + 1);
   });
-  const chars = characterPanel(sh.tabs.inspector.pane("Sổ nhân vật"), {
+  const chars = characterPanel(sh.tabs.inspector.pane("book"), {
     item: () => cast.item.id,
-    shown: o.panes.shown("Sổ nhân vật"),
+    shown: o.panes.shown("book"),
     stage: o.onStage,
     stand: local,
     model: modelNow,
@@ -80,7 +81,7 @@ export function characterWorkspace(o: {
     project: { ...made, rev: bookRev, entries: () => [...made.entries(), ...saved.entries()] },
     book,
     opened(m) {
-      const it: Item = { id: m.entry.id, group: "Model từ máy", name: m.entry.name, sub: "Trên máy này", box: [0, 1.8, 1.2] };
+      const it: Item = { id: m.entry.id, group: t("Models from this machine"), name: m.entry.name, sub: t("On this computer"), box: [0, 1.8, 1.2] };
       ITEMS.push(it);
       o.rows.add(it);
       o.choose(it);

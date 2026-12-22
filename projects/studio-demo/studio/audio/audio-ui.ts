@@ -1,6 +1,7 @@
 // Studio v2 G6: the top bar's speaker button (#mute), the Audio Mix fold and "Giảm chớp", wired once at start-up,
 // before any model loads, on every page (the Studio and the ?qa test page). #mute sits in the top bar outside #hud
 // (index.html), so nothing fading the fight's HUD hides it. M and the Studio's audio.mute command press it.
+import { say } from "../../../../packages/project-api/words";
 import { combatAudio, mute, muted, playSlot, unlock } from "../../runtime/audio/sound";
 // Studio v3 B3: the Audio Mix and "Giảm chớp" are built in code (legacy-game-arena/hud/page.ts) and may be out of the
 // page here; `$` and byId() find them.
@@ -9,9 +10,9 @@ const DISPLAY_KEY = "vesper_display_v1";
 
 /** The speaker glyph on #mute: crossed out when muted. */
 function speaker(off: boolean) {
-  $("mute").setAttribute("aria-label", "Tắt tiếng");
+  $("mute").setAttribute("aria-label", say("Sound off", "Tắt tiếng"));
   $("mute").setAttribute("aria-pressed", String(off));
-  $("mute").title = off ? "Bật tiếng (M)" : "Tắt tiếng (M)";
+  $("mute").title = off ? say("Sound on (M)", "Bật tiếng (M)") : say("Sound off (M)", "Tắt tiếng (M)");
   $("mute").innerHTML =
     '<svg viewBox="0 0 48 48"><path d="M6 19H14L24 10V38L14 29H6Z ' +
     (off ? "M31 19L42 30M31 30L42 19" : "M30 17Q37 24 30 31M36 12Q47 24 36 36") +

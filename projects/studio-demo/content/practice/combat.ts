@@ -2,6 +2,7 @@
 // work/cleanup/split-group.mjs. The code is as it was in main.ts, except that the fight's shared state
 // is read and written through `S` (FightState, projects/studio-demo/runtime/combat/fightstate.ts). Everything else comes in once,
 // through the context.
+import { say } from "../../../../packages/project-api/words";
 import * as T from "three";
 import type { FightState } from "../../runtime/combat/fightstate";
 import { type impactKit } from "../../runtime/effects/impact";
@@ -71,7 +72,7 @@ export function combat(ctx: CombatCtx) {
       if (!S.vib) {
         S.broken = TACET.brokenFor;
         S.attackTime = 0;
-        notice("Đối thủ vỡ thế");
+        notice(say("The opponent's guard is broken", "Đối thủ vỡ thế"));
         playSlot("sfx_stagger_break", 1, 0.88, { delay: 0.032 });
         heavy = true;
       }
@@ -115,7 +116,7 @@ export function combat(ctx: CombatCtx) {
     }
     if (!S.life) {
       S.respawn = TACET.respawn;
-      notice("Đối thủ gục");
+      notice(say("The opponent is down", "Đối thủ gục"));
       fx.ring(target, 5, 0.7);
     }
   }
@@ -160,7 +161,7 @@ export function combat(ctx: CombatCtx) {
           fx.burst(impact, 28, "#ff1218");
           if (!S.hp) {
             reset();
-            notice("Đã hồi sức");
+            notice(say("Health restored", "Đã hồi sức"));
           }
         }
         nextAttack();

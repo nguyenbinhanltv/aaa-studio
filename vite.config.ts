@@ -190,6 +190,8 @@ export default defineConfig({
           if (id.endsWith('/three/build/three.module.js')) return 'webgl'
           // Studio v2 V3: the reference effects' import map points at Pass; kept with three so the first files stay the same.
           if (id.endsWith('/three/examples/jsm/postprocessing/Pass.js')) return 'webgl'
+          // Every page asks for the language first; its file is named after what it is, and holds Vite's own first lines too.
+          if (/\/apps\/studio\/lang\/(index|setting)\.ts$|vite\/modulepreload-polyfill/.test(id)) return 'lang'
         },
       },
     },

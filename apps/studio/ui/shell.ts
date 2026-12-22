@@ -15,6 +15,7 @@
 // The rail holds the seven workspaces (Studio v3 W1); each one's contract (apps/studio/workspaces.ts) decides which
 // parts of the browser and which tabs of the inspector and the dock show. Everything stays in the DOM in every
 // workspace, hidden when not used.
+import { t } from "../lang";
 import "../styles/shell.css";
 import { h, tabbables } from "./dom";
 import { button } from "./button";
@@ -29,6 +30,7 @@ import { commands } from "./commands";
 import { signal, type Read, type Signal } from "./store";
 import { provideViewSize, windowSize } from "../../../packages/core/view-size";
 import { RAIL, WORKSPACES, workspace, type BrowserPart, type MainPage, type WorkspaceId } from "../workspaces";
+import { tabName } from "../tabnames";
 
 /** The regions that open, close and take a size. */
 export type PanelId = "browser" | "inspector" | "dock";
@@ -89,12 +91,12 @@ export function studioShell(o: {
   // index.html may bring the top bar itself (L2's first paint); else it is made here.
   const top = document.querySelector<HTMLElement>('header[data-ui="top"]') ?? h("header", { data: { ui: "top" } });
   top.id ||= "st-top";
-  const rail = region("nav", "rail", "Không gian làm việc"),
-    browser = region("section", "browser", "Danh mục"),
+  const rail = region("nav", "rail", t("Workspaces")),
+    browser = region("section", "browser", t("Browser")),
     viewport = region("div", "viewport"),
-    transport = h("div", { id: "st-transport", role: "group", "aria-label": "Thanh phát", data: { ui: "transport" } }),
-    inspector = region("section", "inspector", "Thuộc tính"),
-    dock = region("section", "dock", "Công cụ đo"),
+    transport = h("div", { id: "st-transport", role: "group", "aria-label": t("Transport bar"), data: { ui: "transport" } }),
+    inspector = region("section", "inspector", t("Inspector")),
+    dock = region("section", "dock", t("Tools")),
     status = region("footer", "status");
   const panels: Record<PanelId, HTMLElement> = { browser, inspector, dock };
 
@@ -108,12 +110,12 @@ export function studioShell(o: {
       cmd: "palette.open",
       attrs: {
         data: { hook: "search" }, class: "sh-search flex h-9 min-w-40 flex-[0_1_560px] cursor-text items-center gap-3 rounded-xl border border-edge bg-panel px-4 text-left text-md text-dim shadow-float hover:border-accent",
-        title: keyText("Tìm mọi thứ (Ctrl+K)"),
+        title: keyText(t("Find anything (Ctrl+K)")),
         "aria-haspopup": "dialog",
       },
     },
     icon("search"),
-    h("span", { class: "min-w-0 flex-1 truncate" }, "Tìm clip, chiêu, âm, hiệu ứng hoặc lệnh…"),
+    h("span", { class: "min-w-0 flex-1 truncate" }, t("Find a clip, a move, a sound, an effect or a command…")),
     kbd(keyText("Ctrl+K")),
   );
   // The browser's head: the workspace, and the item it is about.
@@ -121,13 +123,13 @@ export function studioShell(o: {
     name = h("strong", { class: "font-medium text-fg" }),
     sub = h("span", { class: "sh-sub" }),
     about = h("p", { class: "m-0 truncate text-xs text-dim" }, name, " ", sub);
-  const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: "Sao chép liên kết", attrs: { title: "Sao chép liên kết tới đúng chỗ này: mục, clip, frame, sân, camera" } }, icon("link"));
+  const link = button({ variant: "ghost", size: "icon", cmd: "link.copy", label: t("Copy the link"), attrs: { title: t("Copy a link to this exact place: item, clip, frame, stage, camera") } }, icon("link"));
   const title = h("div", { data: { hook: "title" }, class: "st-title flex flex-none items-center gap-2 border-0 border-b border-solid border-line py-1.5 pr-2 pl-4" }, h("div", { class: "min-w-0 flex-1" }, crumb, about), link);
   const switches = {} as Record<PanelId, HTMLButtonElement>;
-  for (const [id, pic, label] of [["browser", "panelLeft", "Danh mục"], ["dock", "panelBottom", "Công cụ đo"], ["inspector", "panelRight", "Thuộc tính"]] as const) {
-    switches[id] = button({ variant: "bare", cmd: o.panelCmd, args: id, attrs: { class: LAYOUT_ROW, title: `Hiện hoặc ẩn bảng ${label}`, "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic), "Bảng " + label);
+  for (const [id, pic, label] of [["browser", "panelLeft", t("Browser")], ["dock", "panelBottom", t("Tools")], ["inspector", "panelRight", t("Inspector")]] as const) {
+    switches[id] = button({ variant: "bare", cmd: o.panelCmd, args: id, attrs: { class: LAYOUT_ROW, title: t("Show or hide the {label} panel", { label }), "aria-controls": "st-" + id, data: { ui: "panel:" + id } } }, icon(pic), t("{label} panel", { label }));
   }
-  const labelSwitch = button({ variant: "bare", cmd: "rail.labels", attrs: { class: LAYOUT_ROW, title: "Thanh bên: hiện hoặc ẩn chữ" } }, icon("layout"), "Chữ ở thanh bên");
+  const labelSwitch = button({ variant: "bare", cmd: "rail.labels", attrs: { class: LAYOUT_ROW, title: t("Sidebar: show or hide the words") } }, icon("layout"), t("Words in the sidebar"));
   const corner = document.querySelector<HTMLElement>("body > aside");
   const fps = corner?.querySelector("#fps"),
     help = corner?.querySelector<HTMLElement>("#help");
@@ -142,7 +144,7 @@ export function studioShell(o: {
   let ws: WorkspaceId = "animation";
   const wsNow = signal<WorkspaceId>(ws);
   const railTabs = tabs({
-    label: "Không gian làm việc",
+    label: t("Workspaces"),
     orientation: "vertical",
     class: "sh-rail",
     controls: "st-browser",
@@ -160,12 +162,12 @@ export function studioShell(o: {
   // A workspace the project cannot use is not on the rail (its tab stays, hidden, so Alt+<n> keeps its number).
   if (o.offers) for (const w of WORKSPACES) if (!o.offers(w.id)) railTabs.root.querySelector<HTMLElement>(`[data-ui="ws:${w.id}"]`)?.setAttribute("hidden", "");
   for (const g of RAIL) if (!o.offers || g.items.some(o.offers)) railTabs.tab(g.items[0])!.before(h("div", { class: "sh-rail-group", "aria-hidden": "true" }, h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, g.label)));
-  const project = button({ variant: "bare", cmd: "project.edit", label: "Dự án", attrs: { class: "project-menu sh-rail-row", title: "Dự án · " + (o.project ?? "chưa chọn"), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, "Dự án"));
+  const project = button({ variant: "bare", cmd: "project.edit", label: t("Project"), attrs: { class: "project-menu sh-rail-row", title: t("Project · {project}", { project: o.project ?? t("none chosen") }), "aria-haspopup": "dialog" } }, icon("folder"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, t("Project")));
   // The foot: the guide, the language (L1), and the interface theme (UX2).
   const foot = h("div", { class: "sh-rail-foot" });
   if (help) {
     help.className = "sh-rail-row";
-    help.replaceChildren(icon("help"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, "Hướng dẫn"));
+    help.replaceChildren(icon("help"), h("span", { data: { hook: "rail-label" }, class: "sh-rail-label" }, t("Guide")));
     foot.append(help);
   }
   foot.append(langButton(), themeButton());
@@ -204,7 +206,7 @@ export function studioShell(o: {
       class: "sh-tabs",
       items: list.map((x) => ({
         id: x.id,
-        label: x.id,
+        label: tabName(x.id),
         panel: panes.get(x.id)!,
         cmd: o.tabCmd,
         args: `${kind}:${x.id}`,
@@ -243,8 +245,8 @@ export function studioShell(o: {
       },
     };
   }
-  const inspectorTabs = tabbed("inspector", "Thuộc tính", o.inspector),
-    dockTabs = tabbed("dock", "Công cụ đo", o.dock);
+  const inspectorTabs = tabbed("inspector", t("Inspector"), o.inspector),
+    dockTabs = tabbed("dock", t("Tools"), o.dock);
   const tabsOf = { inspector: inspectorTabs, dock: dockTabs };
 
   // ---- Main pages ----
@@ -382,18 +384,18 @@ export function studioShell(o: {
     if (done) save();
   };
   const bars = {
-    browser: splitter({ label: "Độ rộng bảng Danh mục", controls: "st-browser", orientation: "vertical", grows: 1, size: () => size.browser, min: () => limits("browser")[0], max: () => limits("browser")[1], set: resize("browser") }),
-    inspector: splitter({ label: "Độ rộng bảng Thuộc tính", controls: "st-inspector", orientation: "vertical", grows: -1, size: () => size.inspector, min: () => limits("inspector")[0] * cols, max: () => limits("inspector")[1] * cols, set: resize("inspector") }),
-    dock: splitter({ label: "Chiều cao bảng Công cụ đo", controls: "st-dock", orientation: "horizontal", grows: -1, size: () => size.dock, min: () => limits("dock")[0], max: () => limits("dock")[1], set: resize("dock") }),
+    browser: splitter({ label: t("Width of the Browser panel"), controls: "st-browser", orientation: "vertical", grows: 1, size: () => size.browser, min: () => limits("browser")[0], max: () => limits("browser")[1], set: resize("browser") }),
+    inspector: splitter({ label: t("Width of the Inspector panel"), controls: "st-inspector", orientation: "vertical", grows: -1, size: () => size.inspector, min: () => limits("inspector")[0] * cols, max: () => limits("inspector")[1] * cols, set: resize("inspector") }),
+    dock: splitter({ label: t("Height of the Tools panel"), controls: "st-dock", orientation: "horizontal", grows: -1, size: () => size.dock, min: () => limits("dock")[0], max: () => limits("dock")[1], set: resize("dock") }),
   };
   // A closed dock's tabs, one press away.
-  const shortcuts = h("div", { data: { hook: "shortcuts" }, class: "sh-shortcuts flex items-center gap-1", role: "group", "aria-label": "Mở công cụ đo" });
+  const shortcuts = h("div", { data: { hook: "shortcuts" }, class: "sh-shortcuts flex items-center gap-1", role: "group", "aria-label": t("Open the tools") });
   status.prepend(shortcuts);
   browser.append(title, column, bars.browser.root);
   inspector.append(bars.inspector.root, inspectorTabs.root);
   dock.append(bars.dock.root, dockTabs.root);
   root.append(top, rail, browser, viewport, transport, inspector, dock, status);
-  const layoutButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:layout", label: "Bố cục bảng", attrs: { title: "Bố cục bảng: hiện hoặc ẩn từng bảng" } }, icon("layout"));
+  const layoutButton = button({ variant: "ghost", size: "icon", cmd: "ui.toggle", args: "panel:layout", label: t("Panel layout"), attrs: { title: t("Panel layout: show or hide each panel") } }, icon("layout"));
   tools.append(layoutButton);
 
   // ---- Floating layers -----------------------------------------------------------
@@ -439,10 +441,10 @@ export function studioShell(o: {
   }
 
   popover(
-    { id: "layout", label: "Bố cục bảng", anchor: layoutButton, side: "below", align: "end" },
+    { id: "layout", label: t("Panel layout"), anchor: layoutButton, side: "below", align: "end" },
     ...Object.values(switches),
     labelSwitch,
-    button({ variant: "bare", cmd: "panels.toggle", attrs: { class: LAYOUT_ROW, title: keyText("Ẩn hoặc hiện mọi bảng (Ctrl+\\)") } }, icon("monitor"), "Ẩn mọi bảng", h("span", { class: "ml-auto" }, kbd(keyText("Ctrl+\\")))),
+    button({ variant: "bare", cmd: "panels.toggle", attrs: { class: LAYOUT_ROW, title: keyText(t("Hide or show every panel (Ctrl+\\)")) } }, icon("monitor"), t("Hide every panel"), h("span", { class: "ml-auto" }, kbd(keyText("Ctrl+\\")))),
   );
 
   // ---- State ---------------------------------------------------------------------
@@ -466,7 +468,7 @@ export function studioShell(o: {
     for (const s of sections) s.el.hidden = !now.browser.includes(s.part);
     inspectorTabs.enter(id);
     dockTabs.enter(id);
-    shortcuts.replaceChildren(...now.dock.map((t) => button({ variant: "ghost", size: "sm", cmd: o.tabCmd, args: "dock:" + t, attrs: { title: `Mở ${t} ở bảng dưới` } }, t)));
+    shortcuts.replaceChildren(...now.dock.map((name) => button({ variant: "ghost", size: "sm", cmd: o.tabCmd, args: "dock:" + name, attrs: { title: t("Open {name} in the bottom panel", { name: tabName(name) }), data: { tab: name } } }, tabName(name))));
     // The item's name, where the workspace is about one and has no picker that names it.
     about.hidden = !now.items.length || now.browser.includes("picker");
     flag(root, "ws", id);
@@ -539,7 +541,7 @@ export function studioShell(o: {
     main(id: MainPage, label: string) {
       let el = mains.get(id);
       if (!el) {
-        el = h("section", { class: "sh-main sh-panel", "aria-label": label, hidden: true, data: { main: id, pane: label } });
+        el = h("section", { class: "sh-main sh-panel", "aria-label": label, hidden: true, data: { main: id, pane: id } });
         mains.set(id, el);
         viewport.append(el);
         showMain();

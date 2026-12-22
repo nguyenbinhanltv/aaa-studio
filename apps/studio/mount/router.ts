@@ -1,5 +1,6 @@
 // Which workspace shows, taken out of apps/studio/studio.ts (U4.2). A workspace with a part to put on or take off the
 // stage hands onWorkspace() its enter and leave (apps/studio/mount/workshop.ts); its contract is apps/studio/workspaces.ts.
+import { t } from "../lang";
 import { mode as control } from "../arenas/mode";
 import { toast } from "../toast";
 import { effect, type Read } from "../ui/store";
@@ -54,7 +55,7 @@ export function workspaceRouter(o: {
   });
   function setWorkspace(id: WorkspaceId) {
     // A workspace the project cannot use (apps/studio/project/capabilities.ts) stays closed, with the reason.
-    if (!access.has(id)) return void toast(access.why(id) ?? "Không mở được workspace này");
+    if (!access.has(id)) return void toast(access.why(id) ?? t("This workspace could not be opened"));
     // A room is the Thư viện VFX's (Studio v3 W6): it closes when another workspace opens.
     if (id !== "library" && o.vfx()?.api.room()) void o.vfx()!.api.close();
     // Another workspace while the fight has the controls: give them back, then go there.

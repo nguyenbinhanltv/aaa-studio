@@ -239,10 +239,10 @@ try {
   }
 
   if (parts.includes('room')) {
-    // Which chunks hold the rooms and the library: found by strings only they carry.
+    // Which chunks hold the rooms and the library: found by strings only they and the Vietnamese words (vi-*.js) carry.
     const assets = path.join(outDir, 'assets')
-    const marked = (s) => fs.readdirSync(assets).filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(assets, f), 'utf8').includes(s))
-    const roomChunks = [...new Set([...marked('Read-write feedback'), ...marked('chưa vào Studio'), ...marked('ngữ cảnh WebGL thứ hai')])]
+    const marked = (s) => fs.readdirSync(assets).filter((f) => f.endsWith('.js') && !/^vi-/.test(f) && fs.readFileSync(path.join(assets, f), 'utf8').includes(s))
+    const roomChunks = [...new Set([...marked('Read-write feedback'), ...marked('is not in the Studio yet'), ...marked('A second WebGL context for the test room')])]
     say('room chunks', roomChunks.join(' '))
     assert(roomChunks.length >= 2, 'the room and library chunks were not found in the build')
     const loaded = (p) => p.js.filter((u) => roomChunks.some((c) => u.endsWith('/' + c)))
@@ -1252,7 +1252,7 @@ try {
     await show(page, 'VFX')
     await v(() => window.__studio.vfx.pick('spec:sample'))
     await v(() => window.__studio.tl.stop(true))
-    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
+    await v(() => window.__studio.ui.show('dock:dossier'))
     await page.waitForSelector('#studio [data-ui="tab:dossier"][data-state="empty"]', { timeout: 15000 })
     assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-hook="dossier-empty"]'), 'no "Chưa có hồ sơ" before a dossier is opened')
     assert(await page.isVisible('#studio [data-ui="tab:dossier"] [data-cmd="dossier.create"]'), 'no "Tạo hồ sơ từ hiệu ứng này" on a spec source')
@@ -1330,7 +1330,7 @@ try {
     await v(() => window.__studio.vfx.close())
     await v(() => window.__studio.vfx.pick('spec:sample'))
     // Closed, the tab changes nothing in the DOM while the sample plays.
-    await v(() => window.__studio.ui.show('dock:Hiệu năng'))
+    await v(() => window.__studio.ui.show('dock:performance'))
     await v(() => window.__studio.tl.stop(false))
     const quiet = await v(() => new Promise((done) => {
       let records = 0
@@ -1397,7 +1397,7 @@ try {
     await show(page, 'VFX')
     await v(() => window.__studio.vfx.pick('spec:sample'))
     await v(() => window.__studio.tl.stop(true))
-    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
+    await v(() => window.__studio.ui.show('dock:dossier'))
     await page.waitForSelector(T + '[data-state]', { timeout: 15000 })
     await v(() => window.__studio.commands.run('dossier.refresh'))
     for (const step of ['01', '10', '18', '19', '20']) assert.equal(await page.locator(`${T} [data-hook="dossier-job"][data-step="${step}"]`).count(), 1, 'no run row for step ' + step)
@@ -1496,7 +1496,7 @@ try {
     const takePerf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf on the take did not end in 180 s')), 180000))]))
     say('step 20 on a take', JSON.stringify({ added: takePerf?.added, runs: takePerf?.runs.map((r) => `${r.mode}/${r.run}: ${r.frames} frames, calls ${r.calls}`) }))
     assert(takePerf, 'step 20 refused the take')
-    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/nguội', 'full/lặp 1', 'full/lặp 2', 'full/lặp 3'])
+    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/cold', 'full/repeat 1', 'full/repeat 2', 'full/repeat 3'])
     assert(takePerf.runs.every((r) => r.frames > 0 && r.calls > 0), 'a run of the take drew nothing')
     const takeMd = fs.readFileSync(path.join(jobsDir, 'perf.md'), 'utf8')
     assert.match(takeMd, /`clip:hiyuki:HYK_CHAIN_1`/)

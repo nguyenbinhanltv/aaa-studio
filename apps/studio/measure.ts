@@ -2,6 +2,7 @@
 // anything in H and metres, and an effect's screen coverage and lifetime, read the way measure.py of the removed Xiao kit read
 // the reference video. With a reference video loaded (apps/studio/refvideo.ts) the same numbers are read off it, side by
 // side, with the 1:1 tolerances of that script. Plan: docs/roadmap.md, part C2.
+import { num, t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -224,10 +225,11 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       og.moveTo(p[0] - len, p[1]);
       og.lineTo(p[0] + len, p[1]);
       og.stroke();
-      if (i % 2 === 0) label(`${(i / 4).toString().replace(".", ",")} H`, p[0] + 14, p[1] + 4);
+      if (i % 2 === 0) label(`${num(i / 4)} H`, p[0] + 14, p[1] + 4);
     });
-    label(`1 H = ${m.toFixed(2).replace(".", ",")} m`, pts[0][0] + 14, pts[0][1] + 20);
+    label(`1 H = ${two(m)} m`, pts[0][0] + 14, pts[0][1] + 20);
   }
+  const two = (n: number) => num(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   /** What the line measures: in H and metres on the stage; over the reference video, in its pixels and its H. */
   function lineText(l: [number, number, number, number]) {
     const px = Math.hypot(l[2] - l[0], l[3] - l[1]);
@@ -235,13 +237,13 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const mid = [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2];
     if (r?.shown && inside(r.rect, mid[0], mid[1]) && inside(r.rect, l[0], l[1]) && inside(r.rect, l[2], l[3])) {
       const vp = (px * r.video.videoWidth) / r.rect.width;
-      return { px, video: Math.round(vp), text: `${Math.round(vp)} px video` + (r.tall ? ` · ${(vp / r.tall).toFixed(2).replace(".", ",")} H` : " · đặt 1 H của video để đổi ra H") };
+      return { px, video: Math.round(vp), text: `${Math.round(vp)} px video` + (r.tall ? ` · ${two(vp / r.tall)} H` : t(" · set 1 H of the video to convert to H")) };
     }
     const hp = hPixels(),
       m = tallNow();
     if (!hp) return { px, video: null, text: `${Math.round(px)} px` };
     const inH = px / hp;
-    return { px, video: null, text: `${inH.toFixed(2).replace(".", ",")} H · ${(inH * m).toFixed(2).replace(".", ",")} m` };
+    return { px, video: null, text: `${two(inH)} H · ${two(inH * m)} m` };
   }
   const inside = (r: RefInfo["rect"], x: number, y: number) => x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
   function drawLine() {
@@ -267,7 +269,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     const last = live.at(-1);
     if (!last) return;
     const r = canvas.getBoundingClientRect();
-    label(`Phủ ${last.f.toFixed(1)}% · trắng ${last.w.toFixed(1)}% · vàng ${last.g.toFixed(1)}%` + (host.dark() ? "" : " · nền sáng: số sai, chuyển sân Tối"), r.left + r.width / 2, 48, "center");
+    label([t("Cover {f}% · white {w}% · gold {g}%", { f: last.f.toFixed(1), w: last.w.toFixed(1), g: last.g.toFixed(1) }), ...(host.dark() ? [] : [t("light background: the numbers are wrong, switch the stage to Dark")])].join(" · "), r.left + r.width / 2, 48, "center");
   }
 
   // ---- Reading pixels ----
@@ -327,7 +329,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     if (rec) {
       // Over the middle of the picture (Studio v2 L9: the canvas is the viewport cell).
       const r = canvas.getBoundingClientRect();
-      label("● Đang đo " + rec.name, r.left + r.width / 2, r.top + 26, "center");
+      label(t("● Measuring {name}", { name: rec.name }), r.left + r.width / 2, r.top + 26, "center");
     }
   }
   let drawn = false;
@@ -377,7 +379,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
       requestAnimationFrame(() => {
         const n = host.now();
         rec = { game: [], video: [], name: n.name, t0: n.t ?? 0, done, start: performance.now() / 1000, area, videoArea };
-        status.textContent = "Đang đo…";
+        status.textContent = t("Measuring…");
       });
     });
   }
@@ -402,7 +404,7 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   // UX9: what the panel is for first (measure the move), then what it draws on the picture.
   const tools = h("div", { class: "flex flex-wrap items-center gap-2 [&>button]:w-auto" });
   // Studio v2 L1: every button runs a command (measure.ruler, measure.line, measure.live, ...).
-  const group = "Số đo";
+  const group = t("Measures");
   const toggle = (text: string, title: string, act: string, set: (on: boolean) => void, get: () => boolean) => {
     const id = act.replace("measure-", "measure.");
     commands.add({
@@ -418,24 +420,24 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     tools.append(b);
     return b;
   };
-  const rulerB = toggle("Thước H", "Thước theo chiều cao nhân vật (đỉnh đầu tới gót) cạnh nhân vật", "measure-ruler", (on) => (rulerOn = on), () => rulerOn);
-  const lineB = toggle("Đo đoạn", "Kéo trên khung hình để đo một đoạn ra H và mét; kéo trên video tham khảo để đo ra pixel và H của video", "measure-line", (on) => {
+  const rulerB = toggle(t("H ruler"), t("A ruler as tall as the character (crown to heel) beside the character"), "measure-ruler", (on) => (rulerOn = on), () => rulerOn);
+  const lineB = toggle(t("Measure a line"), t("Drag on the picture to measure a line in H and metres; drag on the reference video to measure it in pixels and the video's H"), "measure-line", (on) => {
     lineOn = on;
     over.style.pointerEvents = on ? "auto" : "none";
     over.style.cursor = on ? "crosshair" : "";
   }, () => lineOn);
-  const liveB = toggle("Độ phủ", "Phần trăm khung hình là hiệu ứng (trắng, lam, vàng), đọc như measure.py", "measure-live", (on) => {
+  const liveB = toggle(t("Coverage"), t("The share of the picture that is effect (white, blue, gold), read as measure.py does"), "measure-live", (on) => {
     liveOn = on;
     live.length = 0;
   }, () => liveOn);
-  const darkTitle = "Chuyển sân chung sang Tối: mặt nạ màu của measure.py cần nền tối như video gốc";
+  const darkTitle = t("Switch the shared stage to Dark: measure.py's colour masks need a dark background, as in the original videos");
   commands.add({ id: "measure.dark", title: darkTitle, group, run: () => (host.goDark(), sync()) });
-  const darkB = button({ variant: "outline", size: "sm", cmd: "measure.dark", attrs: { title: darkTitle } }, "Nền tối");
+  const darkB = button({ variant: "outline", size: "sm", cmd: "measure.dark", attrs: { title: darkTitle } }, t("Dark background"));
   tools.append(darkB);
 
   const lineInfo = h("p", { class: "m-0 text-xs text-dim" });
-  const setTallTitle = "Đoạn vừa kéo trên video (từ đỉnh đầu tới gót nhân vật) thành 1 H của video";
-  const setTallB = button({ variant: "secondary", size: "sm", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, "Đặt làm 1 H của video");
+  const setTallTitle = t("Make the line just dragged on the video (the character's crown to heel) 1 H of the video");
+  const setTallB = button({ variant: "secondary", size: "sm", cmd: "measure.setTall", attrs: { title: setTallTitle, data: { act: "measure-set-tall" } } }, t("Set as 1 H of the video"));
   commands.add({
     id: "measure.setTall",
     title: setTallTitle,
@@ -448,18 +450,18 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
   });
   const lineRow = h("div", { class: "mt-2 flex flex-wrap items-center gap-2 [&>button]:w-auto" }, lineInfo, setTallB);
 
-  const runTitle = "Phát lại chiêu hoặc clip đang chọn và đo độ phủ, thời gian lên, thời gian tắt; có video tham khảo thì đo cả video";
+  const runTitle = t("Play the chosen move or clip again and measure its coverage, rise and fall; with a reference video, measure the whole video too");
   commands.add({ id: "measure.run", title: runTitle, group, run: () => measureMove() });
-  const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), "Đo chiêu");
+  const runB = button({ variant: "secondary", size: "sm", cmd: "measure.run", attrs: { title: runTitle, data: { act: "measure-run" } } }, icon("play"), t("Measure the move"));
   tools.prepend(runB, h("span", { class: "mx-1 h-4 w-px bg-line", "aria-hidden": "true" }));
-  const status = h("p", { class: "st-soon" }, "Chọn một chiêu hoặc một clip, rồi bấm Đo chiêu.");
+  const status = h("p", { class: "st-soon" }, t("Choose a move or a clip, then press Measure the move."));
   const table = h("table", { class: "lab-table" });
   pane.append(tools, lineRow, status, table);
 
   function drawLineInfo() {
-    const t = line ? lineText(line) : null;
-    lineInfo.textContent = t ? "Đoạn: " + t.text : lineOn ? "Kéo trên khung hình để đo." : "";
-    setTallB.hidden = !t?.video;
+    const text = line ? lineText(line) : null;
+    lineInfo.textContent = text ? t("Line: {text}", { text: text.text }) : lineOn ? t("Drag on the picture to measure.") : "";
+    setTallB.hidden = !text?.video;
     lineRow.hidden = !lineInfo.textContent;
   }
   function sync() {
@@ -474,25 +476,26 @@ export function studioMeasure(scene: T.Scene, canvas: HTMLCanvasElement, pane: H
     darkB.disabled = host.dark();
     drawLineInfo();
   }
-  const NAMES: Record<string, string> = { cover: "Độ phủ (%)", coverH: "Độ phủ (H²)", white: "Trắng (%)", gold: "Vàng (%)", rise: "Lên (frame)", fall: "Tắt (frame)", life: "Sống (s)", peak: "Đỉnh (s)" };
+  const NAMES: Record<string, string> = { cover: t("Coverage (%)"), coverH: t("Coverage (H²)"), white: t("White (%)"), gold: t("Gold (%)"), rise: t("Rise (frames)"), fall: t("Fall (frames)"), life: t("Alive (s)"), peak: t("Peak (s)") };
   function drawResult() {
     table.replaceChildren();
     const r = lastResult;
     if (!r) return;
     if (!r.game) {
-      status.textContent = "Không đo được: chiêu quá ngắn hoặc không có clip.";
+      status.textContent = t("Cannot measure: the move is too short or there is no clip.");
       return;
     }
-    status.textContent = `${r.name}: ${r.game.samples} khung` + (r.video ? `, video ${r.video.samples} khung` : ", không có video theo clip") + (host.dark() ? "" : " · nền sáng: số phủ không đúng");
+    const said = r.video ? t("{name}: {n} frames, {video} frames of video", { name: r.name, n: r.game.samples, video: r.video.samples }) : t("{name}: {n} frames, no video for this clip", { name: r.name, n: r.game.samples });
+    status.textContent = [said, ...(host.dark() ? [] : [t("light background: the coverage numbers are wrong")])].join(" · ");
     const head = h("tr");
     head.append(h("th"), h("th", null, "Game"), ...(r.video ? [h("th", null, "Video"), h("th", null, "1:1")] : []));
     table.append(head);
     for (const key of ["cover", "coverH", "white", "gold", "rise", "fall", "life", "peak"] as (keyof Reading)[]) {
       const tr = h("tr"),
         c = r.checks.find((x) => x.key === key);
-      const show = (x: Reading | null) => (x && x[key] !== null ? String(x[key]).replace(".", ",") : "—");
+      const show = (x: Reading | null) => (x && x[key] !== null ? num(Number(x[key])) : "—");
       tr.append(h("td", null, NAMES[key]), h("td", null, show(r.game)));
-      if (r.video) tr.append(h("td", null, show(r.video)), h("td", null, c ? (c.ok ? "ok" : "LỆCH") : ""));
+      if (r.video) tr.append(h("td", null, show(r.video)), h("td", null, c ? (c.ok ? "ok" : t("OFF")) : ""));
       if (c && !c.ok) tr.className = "lab-bad";
       table.append(tr);
     }

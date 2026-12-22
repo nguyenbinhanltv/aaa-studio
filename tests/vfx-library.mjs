@@ -74,15 +74,15 @@ async function failures() {
 
     // The dossier's chunk.
     const dos = await block(/\/assets\/dossier-[^/]+\.js$/)
-    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
-    const dossier = '#studio section[data-pane="Hồ sơ"] [data-lazy="failed"]'
+    await v(() => window.__studio.ui.show('dock:dossier'))
+    const dossier = '#studio section[data-pane="dossier"] [data-lazy="failed"]'
     await p.waitForSelector(dossier, { timeout: 15000 })
     report.dossier = await v((sel) => ({ text: document.querySelector(sel + ' p').textContent, retry: document.querySelector(sel + ' button')?.dataset.cmd }), dossier)
     assert.deepEqual(report.dossier, { text: 'Không mở được Hồ sơ.', retry: 'dossier.load' }, 'dossier chunk blocked: ' + JSON.stringify(report.dossier))
     await dos()
     await p.click(dossier + ' button')
-    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="Hồ sơ"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
-    report.dossier.again = await v(() => document.querySelector('#studio section[data-pane="Hồ sơ"]').children.length)
+    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="dossier"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
+    report.dossier.again = await v(() => document.querySelector('#studio section[data-pane="dossier"]').children.length)
 
     // The rooms' chunk: the message offers Thử lại.
     await v(() => window.__studio.ui.show('ws:library'))

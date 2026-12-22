@@ -9,7 +9,7 @@
 // and the camera keys are written out as JSON as the lab did.
 // The stage is moon-lab.mjs's own; moon-stage.mjs, moon-motion.mjs and moon-field.mjs moved byte for byte into
 // packages/vfx/library/. The library's pages: .agents/skills/aaa-combat-vfx/references/moon.md.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { moonStage } from "../../../../packages/vfx/library/moon-stage.mjs";
 import { defaultShot } from "../../../../packages/vfx/library/moon-motion.mjs";
@@ -18,6 +18,7 @@ import { h } from "../../ui/dom";
 import { paintPad, type PaintPad } from "../paintpad";
 import { download, settle, type LabHost } from "../labhost";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60,
   SECONDS = 3.2,
@@ -28,24 +29,24 @@ const FPS = 60,
   OPENING = 1.52;
 // The lab's ten buttons with their hints, in the order of moonStage()'s `layers`.
 const LAYERS = [
-  { id: "mask", name: "21 Mặt nạ RGB", hint: "Vẽ lên mặt nạ lúc 1.420 ms. Tắt 21 để so với dải màu phẳng. Cần bật 26." },
-  { id: "scarf", name: "22 Khăn VAT", hint: "Quan sát khăn đỏ. Tắt 22 để giữ nguyên hàng dữ liệu đầu tiên." },
-  { id: "embers", name: "23 Hạt GPU", hint: "Tua ngược để tính lại quỹ đạo từ hạt giống ban đầu.", resim: true },
-  { id: "rays", name: "24 Tia sáng", hint: "Quan sát ánh trăng trên các lớp núi khi bật cổng 28." },
-  { id: "burst", name: "25 Nổ và khói", hint: "So sánh chớp sáng ở 1.520 ms với khói ở 1.920 ms." },
-  { id: "trail", name: "26 Vệt kiếm", hint: "Vệt nối các vị trí gốc và mũi kiếm trong 520 ms gần nhất." },
-  { id: "echoes", name: "27 Ảnh dư", hint: "Ở 1.420 ms, so ba tư thế trước với nhân vật hiện tại." },
-  { id: "gate", name: "28 Cổng trăng", hint: "Cổng hiển thị một cảnh núi riêng với các lớp chuyển động lệch tốc độ." },
-  { id: "grass", name: "29 Cỏ phản ứng", hint: "Tại 1.920 ms, quan sát cỏ nghiêng và sáng lên ở mặt sóng." },
-  { id: "camera", name: "30 Góc máy", hint: "So góc máy khi tụ lực và xuất kiếm. Bỏ khóa máy để xem chuyển động." },
+  { id: "mask", name: t("21 RGB mask"), hint: t("Draw on the mask at 1,420 ms. Turn 21 off to compare with a flat band of colour. Needs 26 on.") },
+  { id: "scarf", name: t("22 VAT scarf"), hint: t("Watch the red scarf. Turn 22 off to hold the first row of data.") },
+  { id: "embers", name: t("23 GPU particles"), hint: t("Scrub back to work the paths out again from the first seed."), resim: true },
+  { id: "rays", name: t("24 Light rays"), hint: t("Watch the moonlight on the layers of mountains with the gate 28 on.") },
+  { id: "burst", name: t("25 Blast and smoke"), hint: t("Compare the flash at 1,520 ms with the smoke at 1,920 ms.") },
+  { id: "trail", name: t("26 Blade trail"), hint: t("The trail joins where the hilt and tip were in the last 520 ms.") },
+  { id: "echoes", name: t("27 Afterimages"), hint: t("At 1,420 ms, compare the three earlier poses with the figure now.") },
+  { id: "gate", name: t("28 Moon gate"), hint: t("The gate shows a mountain scene of its own, its layers moving at different speeds.") },
+  { id: "grass", name: t("29 Grass that answers"), hint: t("At 1,920 ms, watch the grass bend and light up at the front of the wave.") },
+  { id: "camera", name: t("30 Camera"), hint: t("Compare the camera at the charge and at the draw of the sword. Unlock the camera to see it move.") },
 ];
 // The lab's five moments.
 const MOMENTS: [string, number][] = [
-  ["Khai môn", 810],
-  ["Xuất kiếm", 1420],
-  ["Chạm đất", 1520],
-  ["Khói tỏa", 1920],
-  ["Thu hồi", 2630],
+  [t("Gate opens"), 810],
+  [t("Sword drawn"), 1420],
+  [t("Planted"), 1520],
+  [t("Smoke spreads"), 1920],
+  [t("Recover"), 2630],
 ];
 /** A note's state: whether the camera is fixed, and the camera keys with the fields of view set in the room. */
 export interface MoonState {
@@ -64,7 +65,7 @@ export function moonRoom(): LabHost {
   const look: MoonState = { fixed: false, keys: defaultShot.map((k) => k.slice()) };
   return {
     id: "moon",
-    title: "Nguyệt Môn",
+    title: "Nguyệt Môn", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera;
@@ -93,7 +94,7 @@ export function moonRoom(): LabHost {
       // moon-lab.mjs draw(), with the page's controls as plain values.
       function pose() {
         const q = fx.seek(now.t, { hit: now.hit, camera, keys: look.keys, aspect: camera.aspect, layers: now.layers, motion: !look.fixed });
-        if (q.phase !== said) phase.textContent = "Giai đoạn: " + (said = q.phase);
+        if (q.phase !== said) phase.textContent = t("Phase: {said}", { said: libName((said = q.phase)) });
       }
       const redraw = () => {
         pose();
@@ -104,7 +105,7 @@ export function moonRoom(): LabHost {
       view.set({ scene, bloom: { strength: 0.19, radius: 0.22, threshold: 0.76 }, toneMapping: T.ACESFilmicToneMapping, resize: pose });
       source = stageSource({
         id: "lib:moon",
-        name: "Nguyệt Môn",
+        name: "Nguyệt Môn", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -138,38 +139,38 @@ export function moonRoom(): LabHost {
       // ---- The room's own controls: the moments, the fixed camera, the mask, the scarf, the camera keys.
       const note = (text: string) => ctx.panel.appendChild(h("em", { class: "vx-note", data: { hook: "room-note" } }, text));
       ctx.panel.append(phase);
-      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), `Tới ${ms} ms`);
+      for (const [label, ms] of MOMENTS) ctx.command("room.moment", label, () => ctx.seek((ms / 1000) * FPS), t("Go to {ms} ms", { ms }));
       ctx.toggle(
         "room.motion",
-        "Khóa máy",
+        t("Lock the camera"),
         look.fixed,
         (on) => {
           look.fixed = on;
           redraw();
         },
-        "Giữ máy quay ở khung cố định; lớp 30 không chạy",
+        t("Keep the camera on a fixed view; layer 30 does not run"),
       );
-      note(fx.gpu ? "1.024 hạt GPU · 30 bước/giây" : "Thiếu EXT_color_buffer_float. Đã tắt hạt GPU.");
+      note(fx.gpu ? t("1,024 GPU particles · 30 steps a second") : t("EXT_color_buffer_float is missing. The GPU particles are off."));
       const board = (pad = paintPad(ctx, {
         changed() {
           fx.map.needsUpdate = true;
           redraw();
         },
         size: 11,
-        channels: ["R · Thân", "G · Lửa", "B · Lõi"],
+        channels: [t("R · Body"), t("G · Fire"), t("B · Core")],
       }));
-      board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "black", ink: "rgb", file: "moon-mask.png", name: "Mặt nạ RGB" });
+      board.attach({ canvas: fx.map.image as HTMLCanvasElement, erase: "black", ink: "rgb", file: "moon-mask.png", name: t("RGB mask") });
       ctx.panel.append(board.root);
-      note("Vẽ theo từng kênh màu: vệt kiếm (26) đọc mặt nạ khi lớp 21 bật. Tua tới 1.420 ms để xem.");
+      note(t("Draw one colour channel at a time: the blade trail (26) reads the mask while layer 21 is on. Go to 1,420 ms to see it."));
       ctx.command(
         "room.vat",
-        "Tải VAT",
+        t("Download the VAT"),
         () => {
           const { data, width, height } = fx.vat.image as { data: Float32Array; width: number; height: number };
           const json = { width, height, fps: 36, format: "RGBA32F", space: "local", layout: "frame-major", geometry: "PlaneGeometry(2.24,.32,44,5).translate(-1.12,0,0)", data: Array.from(data) };
           download("scarf-vat.json", new Blob([JSON.stringify(json)], { type: "application/json" }));
         },
-        "Lưu hoạt ảnh đỉnh của khăn (48 khung, 36 khung/giây) thành tệp JSON",
+        t("Save the scarf's vertex animation (48 frames, 36 a second) as a JSON file"),
       );
       let at = 1;
       const focus = () => {
@@ -178,14 +179,14 @@ export function moonRoom(): LabHost {
       };
       ctx.choice(
         "room.key",
-        "Mốc máy",
+        t("Camera key"),
         look.keys.map((k, i) => ({ value: String(i), label: num(Math.round(k[0] * 1000)) + " ms" })),
         String(at),
         (v) => {
           at = +v;
           focus();
         },
-        "Mốc góc máy để chỉnh góc nhìn dọc; thanh thời gian tới mốc đó",
+        t("The camera key whose vertical angle you edit; the timeline goes to that key"),
       );
       const fov = ctx.slider(
         "room.fov",
@@ -196,13 +197,13 @@ export function moonRoom(): LabHost {
           focus();
           redraw();
         },
-        "Góc nhìn dọc (độ) tại mốc đã chọn. Bật 30 và bỏ khóa máy để xem nội suy giữa các mốc.",
+        t("The vertical angle (degrees) at the chosen key. Turn 30 on and unlock the camera to see it move between the keys."),
       );
       ctx.command(
         "room.track",
-        "Tải góc máy",
+        t("Download the camera"),
         () => download("moon-shot.json", new Blob([JSON.stringify({ columns: ["seconds", "fovDegrees", "x", "y"], keys: look.keys })], { type: "application/json" })),
-        "Lưu các mốc góc máy thành tệp JSON",
+        t("Save the camera keys as a JSON file"),
       );
 
       unmount = () => {

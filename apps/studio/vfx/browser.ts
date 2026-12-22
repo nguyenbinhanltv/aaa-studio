@@ -4,6 +4,7 @@
 //   a version  a whole move whose name is another one's and more ("Hồng Nguyệt" and "Hồng Nguyệt · V02")
 //   a part     a take of the group named after a whole move ("… · Tử Đoạn": D01, D02, …)
 // These rows select the very same take as the animation workspace, including the chapter's offset into the full score.
+import { t } from "../lang";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { commands } from "../ui/commands";
@@ -13,7 +14,7 @@ import type { EffectsCapability } from "../../../packages/project-api/effects";
 import { emptyState, glyph } from "../ui/bits";
 import type { Clip } from "../timeline";
 
-const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d"); // words: name
 
 /** One item whose takes the list shows (the project's effects capability, `takes`). */
 export type Takes = NonNullable<EffectsCapability["takes"]>[number];
@@ -44,7 +45,7 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
     else moves.push({ clip, versions: [], parts: [] });
   }
   for (const clip of takes.filter((c) => !whole(c.name))) {
-    const title = last(clip.group ?? "Các đoạn"),
+    const title = last(clip.group ?? t("Parts")),
       move = moves.find((m) => nameOf(m.clip) === title);
     if (move) move.parts.push(clip);
     else if (groups.has(title)) groups.get(title)!.push(clip);
@@ -54,9 +55,9 @@ function sort(takes: Clip[], whole: (name: string) => boolean) {
 }
 
 export function takeBrowser() {
-  const find = searchField({ label: "Tìm chiêu", onInput: () => filter() });
+  const find = searchField({ label: t("Find a move"), onInput: () => filter() });
   const list = h("div", { data: { hook: "takes" }, class: "vx-takes flex flex-col gap-3" });
-  const empty = emptyState({ compact: true, hidden: true, say: "Không tìm thấy chiêu phù hợp." });
+  const empty = emptyState({ compact: true, hidden: true, say: t("No move matches.") });
   const root = h("div", { data: { hook: "takes-panel" }, class: "vx-swords flex flex-col gap-3", hidden: true }, find, list, empty);
   const rows = new Map<string, HTMLButtonElement>();
   /** Each move's folded parts: its box, its button, and whether the user has it open. */
@@ -72,10 +73,10 @@ export function takeBrowser() {
   };
   commands.add({
     id: "vfx.parts",
-    title: "Mở hoặc đóng các đoạn của một chiêu",
-    group: "Nguồn hiệu ứng",
+    title: t("Open or close the parts of a move"),
+    group: t("Effect sources"),
     enabled: () => folds.size > 0,
-    why: () => "mục này không có chiêu chia đoạn",
+    why: () => t("this item has no move in parts"),
     run(id) {
       const f = folds.get(String(id));
       if (!f) return false;
@@ -117,9 +118,9 @@ export function takeBrowser() {
   }
   function moveRow(avatar: Takes, m: Move) {
     const id = m.clip.name;
-    const box = h("div", { data: { hook: "move-parts" }, class: "vx-parts ml-3 flex flex-col border-0 border-l border-solid border-line pl-1", hidden: true, role: "group", "aria-label": "Các đoạn của " + nameOf(m.clip) }, m.parts.map((c) => row(avatar, c)));
+    const box = h("div", { data: { hook: "move-parts" }, class: "vx-parts ml-3 flex flex-col border-0 border-l border-solid border-line pl-1", hidden: true, role: "group", "aria-label": t("Parts of {clip}", { clip: nameOf(m.clip) }) }, m.parts.map((c) => row(avatar, c)));
     const more = m.parts.length
-      ? button({ variant: "bare", cmd: "vfx.parts", args: id, label: `${nameOf(m.clip)}: ${m.parts.length} đoạn`, attrs: { class: PARTS, "aria-expanded": "false", title: "Mở hoặc đóng các đoạn" } }, `${m.parts.length} đoạn`, glyph("chevron"))
+      ? button({ variant: "bare", cmd: "vfx.parts", args: id, label: t("{clip}: {n} parts", { clip: nameOf(m.clip), n: m.parts.length }), attrs: { class: PARTS, "aria-expanded": "false", title: t("Open or close the parts") } }, t("{n} parts", { n: m.parts.length }), glyph("chevron"))
       : null;
     if (more) folds.set(id, { box, button: more, open: false });
     return h(
@@ -127,7 +128,7 @@ export function takeBrowser() {
       { class: "flex flex-col", data: { move: id } },
       h("div", { class: "flex items-center gap-1" }, row(avatar, m.clip), more),
       m.versions.length
-        ? h("div", { data: { hook: "move-versions" }, class: "vx-versions flex flex-wrap items-center gap-1 pb-1 pl-2", role: "group", "aria-label": "Các bản khác của " + nameOf(m.clip) }, m.versions.map((c, i) => row(avatar, c, VERSION, `Bản ${i + 2}`)))
+        ? h("div", { data: { hook: "move-versions" }, class: "vx-versions flex flex-wrap items-center gap-1 pb-1 pl-2", role: "group", "aria-label": t("Other versions of {clip}", { clip: nameOf(m.clip) }) }, m.versions.map((c, i) => row(avatar, c, VERSION, t("Version {i}", { i: i + 2 }))))
         : null,
       m.parts.length ? box : null,
     );
@@ -146,8 +147,8 @@ export function takeBrowser() {
       if (!avatar) takes = [];
       else if (named !== avatar.item) {
         named = avatar.item;
-        find.placeholder = "Tìm chiêu " + avatar.name + "…";
-        find.setAttribute("aria-label", "Tìm chiêu " + avatar.name);
+        find.placeholder = t("Find a move of {name}…", { name: avatar.name });
+        find.setAttribute("aria-label", t("Find a move of {name}", { name: avatar.name }));
       }
       rows.clear();
       folds.clear();
@@ -157,7 +158,7 @@ export function takeBrowser() {
       find.value = "";
       if (!avatar || !takes.length) return;
       const { moves, groups } = sort(takes, (name) => avatar.complete(name));
-      if (moves.length) list.append(group("Chiêu", moves.length, true, moves.map((m) => moveRow(avatar, m))));
+      if (moves.length) list.append(group(t("Move"), moves.length, true, moves.map((m) => moveRow(avatar, m))));
       for (const [title, clips] of groups) list.append(group(title, clips.length, true, clips.map((c) => row(avatar, c))));
       filter();
     },

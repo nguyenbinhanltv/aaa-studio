@@ -8,6 +8,7 @@
 // U0.1: what the Studio itself puts on a model (the Rig tab's Wireframe and Trọng số overlays, its skeleton, socket and
 // gaze helpers) carries userData.studio and is left out with all it holds; a body the Studio hid in an overlay's place
 // carries userData.studioHidden and still counts. So a Rig mode never changes the numbers.
+import { t } from "../lang";
 import * as T from "three";
 
 /** Mark an object (and so everything under it) as the Studio's own, not the model's (U0.1). */
@@ -106,20 +107,20 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
   const drawn = (o: T.Object3D) => (o.visible || o.userData.studioHidden === true) && !isStudio(o) && !skip(o);
   const meshOn = (o: T.Object3D): o is T.Mesh => (o as T.Mesh).isMesh === true && o.layers.mask !== 0;
 
-  function textureRow(t: T.Texture) {
-    let row = textures.get(t);
+  function textureRow(tex: T.Texture) {
+    let row = textures.get(tex);
     if (!row) {
-      const { width, height } = sizeOf(t);
-      const src = (t.image as { src?: string } | undefined)?.src;
+      const { width, height } = sizeOf(tex);
+      const src = (tex.image as { src?: string } | undefined)?.src;
       row = {
-        name: t.name || (src && !src.startsWith("data:") && !src.startsWith("blob:") ? decodeURIComponent(src.split("/").pop()!.split("?")[0]) : "") || `Texture ${textures.size + 1}`,
+        name: tex.name || (src && !src.startsWith("data:") && !src.startsWith("blob:") ? decodeURIComponent(src.split("/").pop()!.split("?")[0]) : "") || `Texture ${textures.size + 1}`,
         width,
         height,
         slots: [],
-        colorSpace: t.colorSpace || "không",
-        bytes: Math.round(width * height * 4 * (mipmapped(t) ? 4 / 3 : 1)),
+        colorSpace: tex.colorSpace || t("none", "colour space"),
+        bytes: Math.round(width * height * 4 * (mipmapped(tex) ? 4 / 3 : 1)),
       };
-      textures.set(t, row);
+      textures.set(tex, row);
     }
     return row;
   }
@@ -158,7 +159,7 @@ export function readModel(roots: T.Object3D[], skip: (o: T.Object3D) => boolean 
       for (const mat of [o.material].flat()) {
         let row = materials.get(mat);
         if (!row) {
-          row = { name: mat.name || "(không tên)", type: mat.type, meshes: 0, triangles: 0, textures: [], transparent: mat.transparent, doubleSided: mat.side === T.DoubleSide };
+          row = { name: mat.name || t("(no name)"), type: mat.type, meshes: 0, triangles: 0, textures: [], transparent: mat.transparent, doubleSided: mat.side === T.DoubleSide };
           for (const [slot, t] of texturesOf(mat)) {
             const tr = textureRow(t);
             tr.slots.push(`${slot} · ${row.name}`);

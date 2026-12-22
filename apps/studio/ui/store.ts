@@ -8,6 +8,7 @@
 //                    shows, in place of a setInterval that runs for ever (Studio v3 F2)
 // Values that change every frame (uProgress, the timeline time, perf numbers) are written straight into a
 // fixed text node by the frame loop, not through here; nothing in this file allocates per frame.
+import { t } from "../lang";
 import { escalate, report } from "./errors";
 
 interface Source {
@@ -128,14 +129,14 @@ export function effect(fn: () => void): () => void {
         within(e, fn);
         return null;
       } catch (error) {
-        report("Giao diện", error);
+        report(t("Interface"), error);
         return { error };
       }
     },
   };
   // The first run is the caller's: a throw is shown and thrown on outside it, and the panel being built carries on.
   const first = e.run();
-  if (first) escalate("Giao diện", first.error);
+  if (first) escalate(t("Interface"), first.error);
   return () => {
     stopped = true;
     queue.delete(e);

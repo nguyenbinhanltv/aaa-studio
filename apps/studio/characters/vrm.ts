@@ -5,6 +5,7 @@
 // three-vrm-animation. The models saved through Tài nguyên open here too (./saved.ts, U2.3). (Xưởng nhân vật's own
 // steps 5-7 play the VRM with the engine's player, packages/avatar/preview-avatar.mjs, as the kit does, and take the
 // Studio's look below.)
+import { SaidError, t } from "../lang";
 import type * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
@@ -33,7 +34,7 @@ export async function loadVrm(source: string | ArrayBuffer, o: VrmOptions = {}):
   const loader = o.loader ?? vrmLoader();
   const gltf = typeof source === "string" ? await loader.loadAsync(source) : await loader.parseAsync(source, "");
   const vrm = gltf.userData.vrm as VRM | undefined;
-  if (!vrm) throw new Error("File không phải VRM.");
+  if (!vrm) throw new SaidError(t("The file is not a VRM."));
   VRMUtils.rotateVRM0(vrm);
   if (o.trim) VRMUtils.removeUnnecessaryVertices(vrm.scene);
   if (o.stage)
@@ -54,7 +55,7 @@ export async function loadVrm(source: string | ArrayBuffer, o: VrmOptions = {}):
 /** The VRM animation of a VRMA file (its URL); throws when it holds none. */
 export async function loadVrma(url: string, loader: GLTFLoader = vrmLoader()): Promise<VRMAnimation> {
   const anim = ((await loader.loadAsync(url)).userData.vrmAnimations as VRMAnimation[] | undefined)?.[0];
-  if (!anim) throw new Error(url.split("/").pop() + ": không có chuyển động VRM.");
+  if (!anim) throw new SaidError(t("{pop}: it has no VRM animation.", { pop: url.split("/").pop() ?? "" }));
   return anim;
 }
 

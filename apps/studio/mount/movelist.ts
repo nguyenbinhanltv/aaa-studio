@@ -1,5 +1,6 @@
 // The list of the item's moves in Kỹ năng VFX: its head (Phát lại, Hình nộm), a row per move with ½, ¼ and the loop, and
 // the fx.* commands; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
 import { emptyState } from "../ui/bits";
 import { button } from "../ui/button";
@@ -30,10 +31,10 @@ export function moveList(o: {
   const { isBoss, weaponOf, avatarOn, apart } = cast;
   const fxHead = h("div", { data: { hook: "moves-head" }, class: "chips st-fxhead" }),
     fxList = h("div", { data: { hook: "move-list" }, class: "st-fxlist my-2 flex flex-col gap-2" }),
-    again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), "Phát lại"),
-    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: "Đặt hình nộm trước mặt (không đánh trả, không gục)" } }, icon("target"), "Hình nộm");
+    again = button({ variant: "bare", cmd: "fx.again", attrs: { data: { act: "again" } } }, icon("replay"), t("Play again", "move")),
+    target = button({ variant: "bare", cmd: "fx.dummy", attrs: { data: { act: "dummy" }, title: t("Put a dummy in front (never hits back, never falls)") } }, icon("target"), t("Dummy"));
   fxHead.append(again, target);
-  if (o.videos) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, "Skill của tôi"));
+  if (o.videos) fxHead.prepend(button({ variant: "bare", cmd: "skill.show" }, t("My skills")));
   o.pane.append(fxHead, fxList);
   // The rows are built when the item's moves change; a move starting, a speed or a loop only writes what changed.
   let fxKey: string | null = null;
@@ -45,7 +46,7 @@ export function moveList(o: {
       fxKey = key;
       fxTools.length = 0;
       fxList.replaceChildren(...fxs.map(fxRow));
-      if (!fxs.length && !avatarOn()) fxList.append(emptyState({ compact: true, say: "Mục này không có chiêu riêng." }));
+      if (!fxs.length && !avatarOn()) fxList.append(emptyState({ compact: true, say: t("This item has no moves of its own.") }));
     }
     for (const f of fxTools) f();
     headChips();
@@ -78,9 +79,9 @@ export function moveList(o: {
     };
     fxTools.push(() => row.dataset.on !== String(moves.last?.id === f.id) && (row.dataset.on = String(moves.last?.id === f.id)));
     if (!weaponOf()) {
-      for (const [r, text, what] of [[0.5, "½", "một nửa"], [0.25, "¼", "một phần tư"]] as const)
-        mini("fx.slow", { id: f.id, rate: r }, { slow: r }, text, () => moves.last?.id === f.id && o.tl()?.speed === r, (on) => (on ? "Về tốc độ thường" : `Phát chậm ${what}`));
-      mini("fx.loop", f.id, { loop: f.id }, icon("repeat"), () => moves.looped?.id === f.id, (on) => (on ? "Thôi lặp" : "Lặp liên tục"));
+      for (const [r, text, what] of [[0.5, "½", t("half")], [0.25, "¼", t("a quarter")]] as const)
+        mini("fx.slow", { id: f.id, rate: r }, { slow: r }, text, () => moves.last?.id === f.id && o.tl()?.speed === r, (on) => (on ? t("Back to normal speed") : t("Play at {what} speed", { what })));
+      mini("fx.loop", f.id, { loop: f.id }, icon("repeat"), () => moves.looped?.id === f.id, (on) => (on ? t("Stop looping") : t("Loop", "move")));
     }
     return row;
   }
@@ -104,7 +105,7 @@ export function moveList(o: {
   const list: Command[] = [
     {
       id: "fx.play",
-      title: "Phát chiêu",
+      title: t("Play a move"),
       group: "VFX",
       run(id) {
         const f = moves.find(id);
@@ -116,10 +117,10 @@ export function moveList(o: {
     },
     {
       id: "fx.slow",
-      title: "Phát chậm chiêu (½, ¼), bấm lần nữa để về 1x",
+      title: t("Play moves slowly (½, ¼), press again to go back to 1x"),
       group: "VFX",
       enabled: () => !weaponOf() && moves.of().length > 0,
-      why: () => "mục này chưa có chiêu để phát chậm",
+      why: () => t("this item has no moves to slow down"),
       run(a) {
         if (!a || typeof a !== "object" || !("id" in a) || !("rate" in a)) return false;
         const { id, rate } = a, f = moves.find(id), tl = o.tl();
@@ -127,13 +128,13 @@ export function moveList(o: {
         const was = tl.speed,
           now = moves.last === f && tl.speed === rate ? 1 : rate;
         tl.setSpeed(now);
-        if (now !== was) history.push({ label: `Tốc độ ${now}x`, by: "workspace", undo: () => tl.setSpeed(was), redo: () => tl.setSpeed(now) });
+        if (now !== was) history.push({ label: t("Speed {now}x", { now }), by: "workspace", undo: () => tl.setSpeed(was), redo: () => tl.setSpeed(now) });
         moves.run(f);
       },
     },
     {
       id: "fx.loop",
-      title: "Lặp chiêu liên tục, hoặc thôi lặp",
+      title: t("Loop the move, or stop looping"),
       group: "VFX",
       enabled: () => !weaponOf(),
       run(id) {
@@ -146,10 +147,10 @@ export function moveList(o: {
     },
     {
       id: "fx.again",
-      title: "Phát lại chiêu hoặc nguồn vừa xem",
+      title: t("Play the last move or source again"),
       group: "VFX",
       enabled: () => !!o.again(),
-      why: () => "chưa phát chiêu hay nguồn nào của mục này",
+      why: () => t("no move or source of this item has played yet"),
       run() {
         const id = o.again(),
           f = moves.find(id);
@@ -159,15 +160,15 @@ export function moveList(o: {
     },
     {
       id: "fx.dummy",
-      title: "Đặt hoặc cất hình nộm",
+      title: t("Put the dummy there or take it away"),
       group: "VFX",
       enabled: () => !isBoss() && !apart(),
-      why: () => "chỉ đặt được trước đấu thủ của trận đấu",
+      why: () => t("only in front of the fight's fighter"),
       run() {
         // U4.4: undone to the state before, not pressed again.
         const was = dummy.on;
         wantDummy(!was);
-        history.push({ label: dummy.on ? "Đặt hình nộm" : "Cất hình nộm", by: "workspace", undo: () => wantDummy(was), redo: () => wantDummy(!was) });
+        history.push({ label: dummy.on ? t("Put the dummy there") : t("Take the dummy away"), by: "workspace", undo: () => wantDummy(was), redo: () => wantDummy(!was) });
       },
     },
   ];

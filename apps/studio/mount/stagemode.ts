@@ -2,6 +2,7 @@
 // taken out of apps/studio/studio.ts (U4.2).
 // Every item opens on the shared stage, in the mode its workspace last had (Sáng, or Tối for the VFX library at first).
 // Only the Phòng tập picks another backdrop (Sân thủy mặc, Đấu trường cũ); leaving it brings the stage back.
+import { t } from "../lang";
 import { isStageKey } from "../stage";
 import { modeLabel, type StageMode } from "../stagekit";
 import { fixedArena } from "../state";
@@ -30,14 +31,14 @@ export function stageModes(o: {
   // Studio v3 N1: a test backdrop is the Phòng tập's; everywhere the shared stage's two modes, Sáng and Tối (command
   // arena.ground), remembered per workspace. Studio v3 W7: the arena row is in the Phòng tập's browser (arenas/practice-panel.ts).
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
-  const backdrop = h("div", { data: { hook: "backdrop" }, class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
+  const backdrop = h("div", { data: { hook: "backdrop" }, class: "chips st-backdrop", role: "group", "aria-label": t("The Training room's test backdrop") });
   for (const a of stage.book.list) {
-    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
+    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: t("{label} (key {key})", { label: a.label, key: a.key }) } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
   }
-  const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
+  const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": t("Shared stage") });
   const modeButtons = new Map<StageMode, HTMLButtonElement>();
   for (const m of ["light", "dark"] as const) {
-    const b = button({ variant: "bare", cmd: "arena.ground", args: m, attrs: { data: { ground: m }, title: `Sân chung: ${modeLabel(m)}` } }, modeLabel(m));
+    const b = button({ variant: "bare", cmd: "arena.ground", args: m, attrs: { data: { ground: m }, title: t("Shared stage: {m}", { m: modeLabel(m) }) } }, modeLabel(m));
     modeButtons.set(m, b);
     stageMode.append(b);
   }
@@ -50,7 +51,7 @@ export function stageModes(o: {
       return false;
     }
   })());
-  const followButton = button({ variant: "bare", cmd: "arena.follow", attrs: { title: "Phông theo giao diện: Sáng khi giao diện sáng, Tối khi giao diện tối" } }, "Theo giao diện");
+  const followButton = button({ variant: "bare", cmd: "arena.follow", attrs: { title: t("The backdrop follows the theme: light with the light theme, dark with the dark one") } }, t("Follow the theme"));
   stageMode.append(followButton);
   /** An arena by its id, its old name ("studio", "arena") or a note's key (apps/studio/stage.ts); false if unknown. */
   function setArena(to: string) {
@@ -64,7 +65,7 @@ export function stageModes(o: {
     const was = stage.key;
     if (!setArena(to)) return false;
     const now = stage.key;
-    if (now !== was) history.push({ label: `Sân ${stage.book.current.label}`, by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
+    if (now !== was) history.push({ label: t("{label} stage", { label: stage.book.current.label }), by: "workspace", undo: () => setArena(was), redo: () => setArena(now) });
     remember();
     return true;
   }
@@ -130,28 +131,28 @@ export function stageModes(o: {
   const list: Command[] = [
     // Studio U0.7: the old name goes through the same rule as a note or a link, so "arena" (Đấu trường cũ) is only taken
     // in the Phòng tập; elsewhere it gives the workspace's stage.
-    { id: "scene.backdrop", title: "Nền studio hoặc đấu trường (tên cũ của sân)", group: "Cảnh", run: (b) => (b === "studio" || b === "arena") && pickArena(allowedKey(b)) },
+    { id: "scene.backdrop", title: t("Studio ground or arena (the stage's old names)"), group: t("Scene"), run: (b) => (b === "studio" || b === "arena") && pickArena(allowedKey(b)) },
     // Studio v3 N1: a test backdrop is the Phòng tập's; elsewhere every item stands on the shared stage.
-    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: "Sân " + a.label, group: "Sân", keys: [a.key], enabled: () => o.ws() === "arena", why: () => "phông thử chỉ chọn trong Phòng tập", run: () => pickArena(a.id) })),
+    ...stage.book.list.map((a) => ({ id: arenaCommand(a.id), title: t("{label} stage", { label: a.label }), group: t("Stage"), keys: [a.key], enabled: () => o.ws() === "arena", why: () => t("a test backdrop is chosen only in the Training room"), run: () => pickArena(a.id) })),
     {
       id: "arena.ground",
-      title: "Sân chung: Sáng hoặc Tối",
-      group: "Sân",
+      title: t("Shared stage: Light or Dark", "command"),
+      group: t("Stage"),
       enabled: () => stage.arena === "neutral-grid",
-      why: () => "chỉ sân chung có hai chế độ",
+      why: () => t("only the shared stage has two modes"),
       run(g) {
         const was = stage.book.groundOf,
           now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
         const followed = follows.peek();
         const set = (to: typeof now, on = false) => (setFollows(on), stage.ground(to), remember(), o.sync());
         set(now);
-        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), by: "workspace", undo: () => set(was, followed), redo: () => set(now) });
+        if (now !== was || followed) history.push({ label: t("{now} stage", { now: modeLabel(now) }), by: "workspace", undo: () => set(was, followed), redo: () => set(now) });
       },
     },
     {
       id: "arena.follow",
-      title: "Phông theo giao diện (sáng hoặc tối)",
-      group: "Sân",
+      title: t("Backdrop follows the theme (light or dark)"),
+      group: t("Stage"),
       run(on) {
         const now = typeof on === "boolean" ? on : !follows.peek();
         const set = (to: boolean) => {
@@ -163,7 +164,7 @@ export function stageModes(o: {
         };
         if (now === follows.peek()) return;
         set(now);
-        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", by: "workspace", undo: () => set(!now), redo: () => set(now) });
+        history.push({ label: now ? t("The backdrop follows the theme") : t("The backdrop is set on its own"), by: "workspace", undo: () => set(!now), redo: () => set(now) });
       },
     },
   ];

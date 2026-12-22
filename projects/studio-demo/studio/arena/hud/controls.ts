@@ -4,6 +4,7 @@
 // layer. The words are the Studio's language (Vietnamese); the old panel keeps its English on ?qa. Each control acts
 // through what the game wires already: the renderer's `look`, the fight's own buttons (fight/frame.ts), the Audio Mix
 // and Giảm chớp (studio/audio/audio-ui.ts). On a Studio page the old panel leaves the HUD (the Studio has the controls).
+import { say } from "../../../../../packages/project-api/words";
 import type { Control, ControlsCapability } from "../../../../../packages/project-api";
 import type { renderer } from "../../../../../packages/renderer/render";
 import { $, byId } from "../../../runtime/hud/dom";
@@ -13,9 +14,9 @@ import { hudPage } from "./page";
 
 type Look = ReturnType<typeof renderer>["look"];
 const QUALITY = [
-  { value: "auto", label: "Độ nét: tự động", en: "Auto" },
-  { value: "full", label: "Độ nét: đầy đủ", en: "Full" },
-  { value: "75", label: "Độ nét: 75%", en: "75%" },
+  { value: "auto", label: say("Sharpness: automatic", "Độ nét: tự động"), en: "Auto" },
+  { value: "full", label: say("Sharpness: full", "Độ nét: đầy đủ"), en: "Full" },
+  { value: "75", label: say("Sharpness: 75%", "Độ nét: 75%"), en: "75%" },
 ];
 
 /** The old panel's Bloom and Độ nét buttons (the ?qa page) on the renderer's look; returns what keeps their text in step. */
@@ -66,9 +67,9 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       kind: "action",
       id: "reset",
       place: "practice",
-      label: "Đặt lại trận đấu",
+      label: say("Reset the fight", "Đặt lại trận đấu"),
       key: "X",
-      command: { id: "fight.reset", title: "Đặt lại trận đấu", group: "Phòng tập" },
+      command: { id: "fight.reset", title: say("Reset the fight", "Đặt lại trận đấu"), group: say("Training room", "Phòng tập") },
       run: () => $("reset").click(),
     },
     {
@@ -76,8 +77,8 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       look: "switch",
       id: "mapBloom",
       place: "scene",
-      label: (on) => (on ? "Bloom: bật" : "Bloom: tắt"),
-      command: { id: "scene.bloom", title: "Bật hoặc tắt Bloom", group: "Cảnh" },
+      label: (on) => (on ? say("Bloom: on", "Bloom: bật") : say("Bloom: off", "Bloom: tắt")),
+      command: { id: "scene.bloom", title: say("Turn Bloom on or off", "Bật hoặc tắt Bloom"), group: say("Scene", "Cảnh") },
       undo: "Bloom",
       link: "bloom",
       get: () => look.bloom(),
@@ -90,10 +91,10 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       kind: "choice",
       id: "mapQuality",
       place: "scene",
-      hint: "Đổi độ phân giải khung hình",
+      hint: say("Change the picture's resolution", "Đổi độ phân giải khung hình"),
       options: QUALITY.map(({ value, label }) => ({ value, label })),
-      command: { id: "scene.quality", title: "Đổi độ phân giải khung hình", group: "Cảnh" },
-      undo: "Độ nét",
+      command: { id: "scene.quality", title: say("Change the picture's resolution", "Đổi độ phân giải khung hình"), group: say("Scene", "Cảnh") },
+      undo: say("Sharpness", "Độ nét"),
       link: "q",
       get: () => QUALITY[look.preset()].value,
       set(value) {
@@ -107,24 +108,24 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
       look: "check",
       id: "reduceFlash",
       place: "scene",
-      label: "Giảm chớp",
-      command: { id: "scene.reduceFlash", title: "Giảm chớp", group: "Cảnh" },
+      label: say("Reduce flashes", "Giảm chớp"),
+      command: { id: "scene.reduceFlash", title: say("Reduce flashes", "Giảm chớp"), group: say("Scene", "Cảnh") },
       get: () => box("reduceFlash").checked,
       set(on) {
         box("reduceFlash").checked = on;
         box("reduceFlash").dispatchEvent(new Event("change"));
       },
     },
-    slider("master", "volMaster", "Tổng"),
-    slider("sfx", "volSfx", "Hiệu ứng"),
-    slider("voice", "volVoice", "Lời thoại"),
+    slider("master", "volMaster", say("Master", "Tổng")),
+    slider("sfx", "volSfx", say("Effects", "Hiệu ứng")),
+    slider("voice", "volVoice", say("Voice", "Lời thoại")),
     {
       kind: "toggle",
       look: "button",
       id: "audioMuteBtn",
       place: "audio",
-      label: (on) => (on ? "Bật tiếng" : "Tắt tiếng"),
-      command: { id: "audio.mixMute", title: "Tắt hoặc bật tiếng (bảng âm lượng)", group: "Âm thanh" },
+      label: (on) => (on ? say("Sound on", "Bật tiếng") : say("Sound off", "Tắt tiếng")),
+      command: { id: "audio.mixMute", title: say("Sound off or on (volume panel)", "Tắt hoặc bật tiếng (bảng âm lượng)"), group: say("Sound", "Âm thanh") },
       get: () => muted,
       set(on) {
         if (on !== muted) mute();
@@ -136,7 +137,7 @@ export function hudControls(look: Look, paint: () => void): ControlsCapability {
     status: {
       audio() {
         const s = combatAudio.getStatus();
-        return `${s.slotCount} âm chiến đấu, ${!s.warmed ? "chưa dựng" : s.mode === "Hybrid" ? "có mẫu ghi âm" : "chỉ âm tổng hợp"}`;
+        return say(`${s.slotCount} combat sounds, ${!s.warmed ? say("not built yet", "chưa dựng") : s.mode === "Hybrid" ? say("with recorded samples", "có mẫu ghi âm") : say("synthesised only", "chỉ âm tổng hợp")}`, `${s.slotCount} âm chiến đấu, ${!s.warmed ? say("not built yet", "chưa dựng") : s.mode === "Hybrid" ? say("with recorded samples", "có mẫu ghi âm") : say("synthesised only", "chỉ âm tổng hợp")}`);
       },
     },
     watch(changed) {

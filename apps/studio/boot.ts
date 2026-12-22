@@ -8,6 +8,7 @@
 //             none; a project that called services.standalone() keeps its page (the ?qa test page)
 //   suspend / resume on the back-forward cache, dispose when the page goes
 // No page needs any of the Studio's DOM: the canvas, the loading frame and the shell are made here.
+import { t } from './lang'
 import './style.css'
 import { bootScreen } from './boot-screen'
 import { activeProject } from './project/storage'
@@ -38,9 +39,9 @@ async function shell(session: ProjectSession) {
 }
 
 async function open() {
-  if (!id) throw Error('Trang này chưa chọn dự án. Mở danh sách dự án để chọn.')
+  if (!id) throw Error(t('This page names no project. Open the project list and choose one.'))
   const info = meta ?? (await localProject(id))
-  if (!info) throw Error(`Không tìm thấy dự án "${id}" trên máy này.`)
+  if (!info) throw Error(t('There is no project "{id}" on this computer.', { id }))
   boot.opening(info.name)
   const project = await integration(id)
   const session = projectSession(info)

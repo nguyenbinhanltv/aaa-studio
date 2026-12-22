@@ -1,5 +1,6 @@
 // Kỹ năng VFX in the shell: the effect player with its two hosts (apps/studio/vfx/player.ts, U4.3), a move's layers, the
 // Kỹ năng tab and Hồ sơ; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type * as T from "three";
 import type { Subject } from "../camera";
 import type { EffectsCapability } from "../../../packages/project-api/effects";
@@ -141,9 +142,9 @@ export function effectPlayer(o: {
     gameLayers: () => !apart(),
     changed: () => vfx.layersChanged(),
     toast,
-    pane: sh.tabs.inspector.pane("Kỹ năng"),
+    pane: sh.tabs.inspector.pane("skill"),
   });
-  const ks = panes.shown("Kỹ năng");
+  const ks = panes.shown("skill");
   effect(() => {
     o.onStage();
     o.sourcesRev();
@@ -153,14 +154,14 @@ export function effectPlayer(o: {
   function dossier() {
     // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
     // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-    const dossierShown = panes.shown("Hồ sơ");
+    const dossierShown = panes.shown("dossier");
     lazyPart({
-      pane: sh.tabs.dock.pane("Hồ sơ"),
+      pane: sh.tabs.dock.pane("dossier"),
       shown: dossierShown,
-      what: "Hồ sơ",
+      what: t("Dossier"),
       cmd: "dossier.load",
-      group: "Hồ sơ VFX",
-      load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
+      group: t("VFX dossier"),
+      load: () => import("../vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("dossier"), {
         shown: dossierShown, item: () => cast.item.id, source: () => vfx.active, player: vfx.api, hold: () => o.tl()?.stop(true), draws: () => perf.live(1).calls, perf,
         canvas: () => vfx.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
       })),

@@ -4,6 +4,7 @@
 // the room's own switch. The stage is tempest-lab.mjs's own; ultimate() and its ripple pass are tempest.mjs, moved
 // byte for byte into packages/vfx/library/: the pass sits in the room's composer between the scene and the bloom, as in the lab.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/tempest.md.
+import { t } from "../../lang";
 import * as T from "three";
 import { ultimate } from "../../../../packages/vfx/library/tempest.mjs";
 import { stageSource } from "../../../../packages/project-api/stage-source";
@@ -19,11 +20,11 @@ const FPS = 60,
   OPENING = 1.36;
 // The lab's five buttons with their hints, in the order of ultimate()'s `layers`.
 const LAYERS = [
-  { id: "flow", name: "09 Dòng hạt", hint: "Chú ý hướng của hạt khi đổi độ cao. Tua lại cùng một mốc để kiểm tra đường xoắn." },
-  { id: "bolt", name: "10 Sét phân nhánh", hint: "Ở 1.100 ms, so điểm bắt đầu của nhánh với thân sét. Từ 1.200 ms, đổi sang trượt để kiểm tra phản hồi." },
-  { id: "ripple", name: "11 Sóng biến dạng", hint: "Quan sát các cánh hoa bên trong ấn từ 1.250 đến 1.650 ms. Sóng chỉ chạy khi trúng và khi không bật giảm chuyển động." },
-  { id: "sigil", name: "12 Ấn mặt đất", hint: "Vòng vàng ngoài giữ nguyên bán kính. Vành sáng bên trong thể hiện thời gian tích điện." },
-  { id: "cinema", name: "13 Tuyệt kỹ điện ảnh", hint: "So góc máy lúc 1.180 và 1.640 ms. Bật giảm chuyển động để giữ máy cố định." },
+  { id: "flow", name: t("09 Particle stream"), hint: t("Watch which way the particles turn as the height changes. Scrub to the same moment again to check the spiral.") },
+  { id: "bolt", name: t("10 Forked lightning"), hint: t("At 1,100 ms, compare where the branches start with the main bolt. From 1,200 ms, change to a miss to check the answer.") },
+  { id: "ripple", name: t("11 Distortion wave"), hint: t("Watch the petals inside the seal from 1,250 to 1,650 ms. The wave runs only on a hit, and not with reduced motion on.") },
+  { id: "sigil", name: t("12 Ground seal"), hint: t("The outer gold ring keeps its radius. The bright ring inside shows the time of the charge.") },
+  { id: "cinema", name: t("13 Cinematic finish"), hint: t("Compare the camera at 1,180 and 1,640 ms. Turn reduced motion on to keep the camera still.") },
 ];
 /** A note's state: whether motion is reduced. */
 export interface TempestState {
@@ -36,7 +37,7 @@ export function tempestRoom(): LabHost {
   let reduce = false;
   return {
     id: "tempest",
-    title: "Thiên Lôi",
+    title: "Thiên Lôi", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera;
@@ -66,8 +67,8 @@ export function tempestRoom(): LabHost {
       // tempest-lab.mjs render(), with the page's controls as plain values.
       function pose() {
         fx.seek(now.t, camera, camera.aspect, { hit: now.hit, motion: !reduce, layers: now.layers, controlCamera: true });
-        const name = now.t < LEADER ? "Tích điện" : now.t < CONTACT ? "Dẫn sét" : now.t < RECOVER && now.hit ? "Phóng điện" : "Thu hồi";
-        if (name !== said) phase.textContent = "Giai đoạn: " + (said = name);
+        const name = now.t < LEADER ? t("Charging") : now.t < CONTACT ? t("Leader") : now.t < RECOVER && now.hit ? t("Discharge") : t("Recover");
+        if (name !== said) phase.textContent = t("Phase: {said}", { said: (said = name) });
       }
       const redraw = () => {
         pose();
@@ -76,7 +77,7 @@ export function tempestRoom(): LabHost {
       view.set({ scene, pass: fx.pass, bloom: { strength: 0.38, radius: 0.3, threshold: 0.55 }, resize: pose });
       source = stageSource({
         id: "lib:tempest",
-        name: "Thiên Lôi",
+        name: "Thiên Lôi", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -112,18 +113,18 @@ export function tempestRoom(): LabHost {
       ctx.panel.append(phase);
       ctx.toggle(
         "room.motion",
-        "Giảm chuyển động",
+        t("Reduce motion"),
         reduce,
         (on) => {
           reduce = on;
           redraw();
         },
-        "Giữ máy quay cố định, dừng vòng xoay và bỏ sóng biến dạng; hạt và sét vẫn chạy",
+        t("Keep the camera still, stop the turning rings and leave out the distortion wave; particles and lightning still run"),
       );
       const tip = document.createElement("em");
       tip.className = "vx-note";
       tip.dataset.hook = "room-note";
-      tip.textContent = "Bật tắt từng lớp 09-13 ở trên. Kéo thanh thời gian qua mốc 1.200 ms để so sánh lúc tích điện và phóng điện.";
+      tip.textContent = t("Turn each of the layers 09-13 on or off above. Scrub past 1,200 ms to compare the charge with the discharge.");
       ctx.panel.append(tip);
       unmount = () => {
         fx.dispose();

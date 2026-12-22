@@ -1,3 +1,4 @@
+import { t, tn } from "../lang"
 import {projectTool} from "../project/storage"
 // Studio v2 V5: the dock's "Hồ sơ" tab in the Kỹ năng VFX workspace. The VFX skill's 22-step workflow and its contracts
 // (.agents/skills/aaa-combat-vfx) on screen, for one dossier under work/vfx-ref/<character>/<effect>/ at a time:
@@ -82,7 +83,7 @@ export interface DossierHost {
 
 const API = projectTool("vfx");
 const FIELDS = ["id", "character", "clip", "route", "fps", "frames", "reference", "hero", "beats", "accents", "camera", "unit", "palette", "layers", "markers", "budget"];
-const STATE: Record<StepRow["state"], string> = { approved: "Đã duyệt", self: "Tự duyệt", pending: "Chờ bạn duyệt", stopped: "Dừng", none: "Chưa" };
+const STATE: Record<StepRow["state"], string> = { approved: t("Approved"), self: t("Self-approved"), pending: t("Waiting for your approval"), stopped: t("Stop"), none: t("Not yet") };
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 const KEY = projectKey("dossier");
 const frames = (n: number) => new Promise<void>((r) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : r()); go(); });
@@ -125,40 +126,40 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     layerTexts: { area: HTMLTextAreaElement; out: HTMLElement }[] = [];
 
   // ---- Layout --------------------------------------------------------------------------------------------------
-  const picker = select({ options: [], label: "Hồ sơ", size: "sm", onChange: (id) => void commands.run("dossier.open", id) });
+  const picker = select({ options: [], label: t("Dossier"), size: "sm", onChange: (id) => void commands.run("dossier.open", id) });
   const status = h("p", { data: { hook: "dossier-status" }, class: "vx-dz-status", role: "status" });
   const head = h(
     "div",
     { class: "vx-dz-head chips" },
     picker.root,
-    button({ variant: "outline", size: "sm", cmd: "dossier.refresh", attrs: { title: "Đọc lại work/vfx-ref/" } }, "Làm mới"),
-    badge("Chỉ trên máy này", "outline"),
+    button({ variant: "outline", size: "sm", cmd: "dossier.refresh", attrs: { title: t("Read work/vfx-ref/ again") } }, t("Refresh")),
+    badge(t("On this machine only"), "outline"),
   );
-  const note = h("p", { class: "vx-dz-note" }, "Tab này đọc và ghi dưới work/vfx-ref/. Trạng thái duyệt đọc từ log.md của từng hồ sơ, chỉ có trên máy này (work/ không nằm trong git); duyệt vẫn qua trò chuyện, tab không duyệt thay.");
+  const note = h("p", { class: "vx-dz-note" }, t("This tab reads and writes under work/vfx-ref/. The approvals are read from each dossier's log.md, which is on this machine only (work/ is not in git); approving is still done in the chat, the tab does not approve for you."));
   // The source on stage, and making a dossier from it (origin game or spec only).
   const srcName = h("span", { class: "vx-dz-src" });
-  const character = input({ "aria-label": "Thư mục nhân vật", placeholder: "nhân vật", class: "vx-dz-name" });
-  const effectName = input({ "aria-label": "Tên hiệu ứng", placeholder: "hiệu ứng", class: "vx-dz-name" });
-  const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: "Tạo work/vfx-ref/<nhân vật>/<hiệu ứng>/brief.md từ mẫu brief của skill, điền sẵn từ nguồn đang mở" } }, "Tạo hồ sơ từ hiệu ứng này");
+  const character = input({ "aria-label": t("Character folder"), placeholder: t("character"), class: "vx-dz-name" });
+  const effectName = input({ "aria-label": t("Effect name"), placeholder: t("effect"), class: "vx-dz-name" });
+  const createB = button({ variant: "secondary", size: "sm", cmd: "dossier.create", attrs: { title: t("Create work/vfx-ref/<character>/<effect>/brief.md from the skill's brief template, filled in from the open source") } }, t("Create a dossier from this effect"));
   const make = h("div", { class: "vx-dz-make chips" }, character, h("span", null, "/"), effectName, createB);
-  const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, "Nguồn đang mở"), srcName, make);
-  const empty = emptyState({ compact: true, hook: "dossier-empty", class: "vx-dz-empty", say: "Chưa có hồ sơ." });
+  const source = h("section", { class: "vx-dz-part", data: { part: "source" } }, h("h4", null, t("Open source")), srcName, make);
+  const empty = emptyState({ compact: true, hook: "dossier-empty", class: "vx-dz-empty", say: t("No dossiers yet.") });
 
   const briefArea = textarea({ rows: 10, data: { hook: "dossier-brief" }, class: "vx-dz-text", "aria-label": "brief.md", spellcheck: false });
-  const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, "Brief (bước 00)"), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: "Ghi brief.md; bản trước giữ thành brief.r<n>.md" } }, "Lưu brief")));
+  const brief = h("section", { class: "vx-dz-part", data: { part: "brief" } }, h("h4", null, t("Brief (step 00)")), briefArea, h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.saveBrief", attrs: { title: t("Write brief.md; the copy before is kept as brief.r<n>.md") } }, t("Save the brief"))));
 
   const stepTable = dataTable<StepRow>({
     id: "dossier-steps",
-    label: "22 bước của quy trình VFX",
-    empty: "Không đọc được bảng bước của skill.",
+    label: t("The 22 steps of the VFX process"),
+    empty: t("The skill's table of steps could not be read."),
     columns: [
-      { id: "step", label: "Bước", value: (s) => s.step, cell: (s) => h("span", { class: "vx-dz-step", data: { hook: "dossier-step", step: s.step, state: s.state } }, s.step) },
-      { id: "title", label: "Việc", value: (s) => s.title },
-      { id: "state", label: "Duyệt", title: "Đọc từ log.md; thiếu log.md là chưa duyệt gì", value: (s) => STATE[s.state], cell: (s) => h("span", { class: "vx-dz-state", data: { state: s.state } }, STATE[s.state]) },
+      { id: "step", label: t("Step"), value: (s) => s.step, cell: (s) => h("span", { class: "vx-dz-step", data: { hook: "dossier-step", step: s.step, state: s.state } }, s.step) },
+      { id: "title", label: t("Work"), value: (s) => s.title },
+      { id: "state", label: t("Approval"), title: t("Read from log.md; without a log.md nothing is approved"), value: (s) => STATE[s.state], cell: (s) => h("span", { class: "vx-dz-state", data: { state: s.state } }, STATE[s.state]) },
       {
         id: "files",
         label: "File",
-        title: "File bước này để lại, có trong thư mục hay chưa",
+        title: t("The files this step leaves, and whether the folder has them"),
         value: (s) => s.files.filter((f) => f.have).length,
         cell: (s) => {
           const need = s.files.filter((f) => !f.optional);
@@ -166,9 +167,9 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
         },
       },
     ],
-    title: (s) => s.line ?? "Không có dòng nào trong log.md",
+    title: (s) => s.line ?? t("log.md has no line for it"),
   });
-  const steps = h("section", { class: "vx-dz-part", data: { part: "steps" } }, h("h4", null, "Các bước 00–21"), stepTable.root);
+  const steps = h("section", { class: "vx-dz-part", data: { part: "steps" } }, h("h4", null, t("Steps 00–21")), stepTable.root);
 
   const fieldsBox = h("div", { class: "vx-dz-fields" });
   const specSum = h("p", { data: { hook: "dossier-spec" }, class: "vx-dz-sum", role: "status" });
@@ -177,15 +178,15 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const spec = h(
     "section",
     { class: "vx-dz-part", data: { part: "spec" } },
-    h("h4", null, "Spec (bước 10)"),
+    h("h4", null, t("Spec (step 10)")),
     specSum,
     generalOut,
     fieldsBox,
     h(
       "div",
       { class: "vx-dz-row chips" },
-      button({ variant: "outline", size: "sm", cmd: "dossier.layerAdd", attrs: { title: "Thêm một lớp chép từ lớp cuối" } }, "Thêm lớp"),
-      button({ variant: "outline", size: "sm", cmd: "dossier.saveSpec", attrs: { title: "Ghi spec.json; bản trước giữ thành spec.r<n>.json" } }, "Lưu spec"),
+      button({ variant: "outline", size: "sm", cmd: "dossier.layerAdd", attrs: { title: t("Add a layer copied from the last one") } }, t("Add a layer")),
+      button({ variant: "outline", size: "sm", cmd: "dossier.saveSpec", attrs: { title: t("Write spec.json; the copy before is kept as spec.r<n>.json") } }, t("Save the spec")),
     ),
   );
 
@@ -194,31 +195,31 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   const laneRows = h("div", { class: "vx-dz-lanes-rows" });
   const hero = h("div", { class: "ui-playhead vx-dz-hero", "aria-hidden": "true" });
   const lanesGrid = h("div", { class: "ui-lanes" }, h("div", { data: { hook: "lane-ruler" }, class: "ui-lane ui-lane-ruler" }, h("span", { data: { hook: "lane-label" }, class: "ui-lane-label" }, "Frame"), ruler), laneRows, h("div", { class: "ui-lanes-over" }, hero));
-  const lanes = h("section", { class: "vx-dz-part", data: { part: "lanes" } }, h("h4", null, "Làn các lớp"), lanesHead, lanesGrid);
+  const lanes = h("section", { class: "vx-dz-part", data: { part: "lanes" } }, h("h4", null, t("Layer lanes")), lanesHead, lanesGrid);
 
   const budgetLine = h("p", { class: "vx-dz-budget", data: { hook: "dossier-budget", state: "none" } });
   const budget = h(
     "section",
     { class: "vx-dz-part", data: { part: "budget" } },
-    h("h4", null, "Ngân sách"),
+    h("h4", null, t("Budget")),
     budgetLine,
-    h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.measure", attrs: { title: "Ở khung chính: tắt hết lớp của nguồn đang mở rồi bật lại, đếm lệnh vẽ chênh lệch" } }, "Đo lệnh vẽ")),
+    h("div", { class: "vx-dz-row chips" }, button({ variant: "outline", size: "sm", cmd: "dossier.measure", attrs: { title: t("At the hero frame: turn every layer of the open source off and on again, and count the difference in draw calls") } }, t("Measure draw calls"))),
   );
 
-  const grayB = button({ variant: "outline", size: "sm", cmd: "dossier.gray", attrs: { title: "Xem khung hình đen trắng (chỉ để xem; ảnh tĩnh vẫn giữ màu)", "aria-pressed": "false" } }, "Xem xám");
+  const grayB = button({ variant: "outline", size: "sm", cmd: "dossier.gray", attrs: { title: t("See the picture in black and white (to look at only; the stills keep their colours)"), "aria-pressed": "false" } }, t("See in grey"));
   const thumbs = h("div", { class: "vx-dz-thumbs" });
   const stills = h(
     "section",
     { class: "vx-dz-part", data: { part: "stills" } },
-    h("h4", null, "Ảnh tĩnh"),
+    h("h4", null, t("Stills")),
     h(
       "div",
       { class: "vx-dz-row chips" },
-      button({ variant: "secondary", size: "sm", cmd: "dossier.stills", attrs: { title: "Ở mỗi khung nhấn và khung chính: tắt lớp (pose-<f>.png), bật lớp (take-<f>.png); bốn góc quanh khung chính (orbit-<n>.png)" } }, "Chụp ảnh tĩnh"),
+      button({ variant: "secondary", size: "sm", cmd: "dossier.stills", attrs: { title: t("At each accent frame and the hero frame: layers off (pose-<f>.png), layers on (take-<f>.png); four angles round the hero frame (orbit-<n>.png)") } }, t("Take the stills")),
       grayB,
       // Bloom and Giảm chớp are the project's own controls (its controls capability): shown only when it registered them.
-      ...(commands.has("scene.bloom") ? [button({ variant: "outline", size: "sm", cmd: "scene.bloom", attrs: { title: "Bật hoặc tắt Bloom của cảnh" } }, "Bloom")] : []),
-      ...(commands.has("scene.reduceFlash") ? [button({ variant: "outline", size: "sm", cmd: "scene.reduceFlash", attrs: { title: "Giảm chớp" } }, "Giảm chớp")] : []),
+      ...(commands.has("scene.bloom") ? [button({ variant: "outline", size: "sm", cmd: "scene.bloom", attrs: { title: t("Turn the scene's Bloom on or off") } }, "Bloom")] : []),
+      ...(commands.has("scene.reduceFlash") ? [button({ variant: "outline", size: "sm", cmd: "scene.reduceFlash", attrs: { title: t("Reduce flashes") } }, t("Reduce flashes"))] : []),
     ),
     thumbs,
   );
@@ -234,13 +235,13 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   // UX10: one part at a time, in the order the work goes; the spec has its lanes and its budget beside it.
   const part = (...parts: HTMLElement[]) => h("div", { class: "flex flex-col gap-4 pt-3" }, parts);
   const parts = tabs({
-    label: "Các phần của hồ sơ",
+    label: t("Parts of the dossier"),
     items: [
       { id: "brief", label: "Brief", panel: part(brief) },
-      { id: "steps", label: "Các bước", panel: part(steps) },
-      { id: "run", label: "Chạy", panel: part(jobs.root) },
+      { id: "steps", label: t("Steps"), panel: part(steps) },
+      { id: "run", label: t("Play", "button"), panel: part(jobs.root) },
       { id: "spec", label: "Spec", panel: part(spec, lanes, budget) },
-      { id: "stills", label: "Ảnh tĩnh", panel: part(stills) },
+      { id: "stills", label: t("Stills"), panel: part(stills) },
     ].map((x) => ({ ...x, cmd: "dossier.part", args: x.id })),
   });
   const body = h("div", { class: "vx-dz-body" }, parts.root);
@@ -271,12 +272,12 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     }
     const want = current?.id ?? localStorage.getItem(KEY) ?? "";
     picker.select.replaceChildren(
-      h("option", { value: "" }, list.length ? "Chọn hồ sơ…" : "Chưa có hồ sơ"),
-      ...list.map((d) => h("option", { value: d.id }, `${d.id}${d.approved.length ? ` · ${d.approved.length} bước đã duyệt` : d.log ? "" : " · chưa có log.md"}`)),
+      h("option", { value: "" }, list.length ? t("Choose a dossier…") : t("No dossiers yet")),
+      ...list.map((d) => h("option", { value: d.id }, [d.id, ...(d.approved.length ? [tn("{n} step approved", "{n} steps approved", d.approved.length)] : d.log ? [] : [t("no log.md yet")])].join(" · "))),
     );
     if (!online) {
       root.dataset.state = "offline";
-      say("Hồ sơ chỉ có khi Studio chạy trên máy này (vite dev hoặc preview): bản build tĩnh không có điểm cuối ghi file.");
+      say(t("Dossiers exist only while the Studio runs on this machine (vite dev or preview): a static build has no endpoint that writes files."));
       current = null;
       return draw();
     }
@@ -296,7 +297,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     }
     const r = await ask<Dossier>("/effect?id=" + encodeURIComponent(id));
     if (r.status !== 200) {
-      say(`Không mở được ${id}: chưa có hồ sơ.`, true);
+      say(t("Could not open {id}: there is no such dossier.", { id }), true);
       current = null;
       return draw();
     }
@@ -314,7 +315,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     if ((s?.id ?? null) === shownSrc && make.hidden === (!can || !online)) return;
     shownSrc = s?.id ?? null;
     jobs.source();
-    srcName.textContent = s ? `${s.name} · ${s.id} · ${s.frames} khung ở ${s.fps} fps` : "Chưa mở nguồn nào: chọn một chiêu hay một nguồn ở khu Kỹ năng VFX.";
+    srcName.textContent = s ? t("{name} · {id} · {frames} frames at {fps} fps", { name: s.name, id: s.id, frames: s.frames, fps: s.fps }) : t("No source is open: choose a move or a source in Skill VFX.");
     make.hidden = !can || !online;
     if (s && can) {
       if (!character.value) character.value = host.item().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
@@ -330,7 +331,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     jobs.draw();
     if (!current) return;
     briefArea.value = current.brief ?? "";
-    briefArea.placeholder = current.brief === null ? "Hồ sơ chưa có brief.md." : "";
+    briefArea.placeholder = current.brief === null ? t("The dossier has no brief.md yet.") : "";
     stepTable.set(current.steps);
     buildSpec(current.spec ?? (current.specText === null ? null : {}), current.specError);
     drawThumbs();
@@ -374,14 +375,14 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     }
     if (!none) return void validate(parseError);
     generalOut.replaceChildren();
-    specSum.textContent = "Hồ sơ chưa có spec.json (bước 10). Viết các ô rồi Lưu spec để tạo file.";
+    specSum.textContent = t("The dossier has no spec.json yet (step 10). Fill in the fields, then press Save the spec to create the file.");
     specSum.dataset.state = "none";
     lanes.hidden = true;
-    budgetLine.textContent = "Chưa có spec: chưa có ngân sách.";
+    budgetLine.textContent = t("No spec yet, so no budget.");
     function addLayerRow(l: unknown, i: number) {
       const name = isObj(l) && typeof l.name === "string" ? l.name : String(i);
       const r = row(`layers[${i}] · ${name}`, l, "layers:" + i);
-      r.el.querySelector(".vx-dz-key")!.append(button({ variant: "ghost", size: "sm", cmd: "dossier.layerDel", args: i, attrs: { title: "Bỏ lớp này khỏi spec (chưa ghi cho tới khi Lưu spec)" } }, "Bỏ"));
+      r.el.querySelector(".vx-dz-key")!.append(button({ variant: "ghost", size: "sm", cmd: "dossier.layerDel", args: i, attrs: { title: t("Remove this layer from the spec (not written until Save the spec)") } }, t("Remove")));
       layerTexts.push({ area: r.area, out: r.out });
       fieldsBox.append(r.el);
     }
@@ -390,14 +391,14 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   function assemble(): { spec: Spec; bad: Map<HTMLElement, string> } {
     const out: Spec = {},
       bad = new Map<HTMLElement, string>();
-    for (const t of texts) {
-      if (t.key === "layers") continue;
-      const v = t.area.value.trim();
+    for (const row of texts) {
+      if (row.key === "layers") continue;
+      const v = row.area.value.trim();
       if (!v) continue;
       try {
-        out[t.key] = JSON.parse(v);
+        out[row.key] = JSON.parse(v);
       } catch (e) {
-        bad.set(t.out, "JSON không đọc được: " + (e as Error).message);
+        bad.set(row.out, t("The JSON cannot be read: {error}", { error: (e as Error).message }));
       }
     }
     const layers: unknown[] = [];
@@ -405,7 +406,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       try {
         layers.push(JSON.parse(l.area.value));
       } catch (e) {
-        bad.set(l.out, "JSON không đọc được: " + (e as Error).message);
+        bad.set(l.out, t("The JSON cannot be read: {error}", { error: (e as Error).message }));
       }
     // Keep the field order of the file: layers after palette.
     const ordered: Spec = {};
@@ -422,10 +423,10 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     const all = [generalOut, ...texts.map((t) => t.out), ...layerTexts.map((l) => l.out)];
     for (const o of all) o.replaceChildren();
     const put = (out: HTMLElement | undefined, text: string) => out?.append(h("li", { class: "vx-dz-error" }, text));
-    if (parseError) put(generalOut, "spec.json trên đĩa không đọc được: " + parseError);
+    if (parseError) put(generalOut, t("spec.json on disk cannot be read: {parseError}", { parseError }));
     if (bad.size) {
       for (const [out, text] of bad) put(out, text);
-      specSum.textContent = `spec-check chưa chạy: ${bad.size} ô không đọc được.`;
+      specSum.textContent = t("spec-check did not run: {n} fields cannot be read.", { n: bad.size });
       specSum.dataset.state = "bad";
       drawLanes(s);
       return null;
@@ -436,7 +437,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       const f = where[i];
       put(f.startsWith("layers:") ? layerTexts[Number(f.slice(7))]?.out : (texts.find((t) => t.key === f)?.out ?? generalOut), e);
     });
-    specSum.textContent = report.errors.length ? `spec-check: ${report.errors.length} lỗi, ${report.layers} lớp.` : `spec-check: không lỗi, ${report.layers} lớp.`;
+    specSum.textContent = report.errors.length ? t("spec-check: {n} errors, {layers} layers.", { n: report.errors.length, layers: report.layers }) : t("spec-check: no errors, {layers} layers.", { layers: report.layers });
     specSum.dataset.state = report.errors.length ? "bad" : "ok";
     drawLanes(s);
     drawBudget(s);
@@ -470,22 +471,22 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     for (let n = 0; n <= total; n += step) ruler.append(h("span", { data: { hook: "ruler-tick" }, class: "ui-tick", style: `--at: ${n / total}` }, h("b", null, "f" + n), h("small", null, measure(n / fps, 2, "s"))));
     layers.forEach((l, i) => {
       const o = isObj(l) ? l : {};
-      const name = typeof o.name === "string" && o.name ? o.name : `lớp ${i}`;
+      const name = typeof o.name === "string" && o.name ? o.name : t("layer {i}", { i });
       const [b, p, e] = [o.birth, o.peak, o.end].map((x) => (typeof x === "number" && Number.isFinite(x) ? x : null));
       const marks: HTMLElement[] = [];
-      if (b !== null && e !== null) marks.push(mark("swing", b, `${name}: sinh f${b}, hết f${e}`, Math.max(b, e)));
-      if (p !== null) marks.push(mark("hit", p, `${name}: đỉnh f${p}`));
+      if (b !== null && e !== null) marks.push(mark("swing", b, t("{name}: birth f{b}, end f{e}", { name, b, e }), Math.max(b, e)));
+      if (p !== null) marks.push(mark("hit", p, t("{name}: peak f{p}", { name, p })));
       laneRows.append(lane(name, { layer: name }, ...marks));
     });
     const beats = (Array.isArray(s.beats) ? s.beats : []).filter(isObj);
-    laneRows.append(lane("Nhịp", { meta: "beats" }, ...beats.filter((b) => typeof b.from === "number" && typeof b.to === "number").map((b) => mark("beat", b.from as number, `${String(b.name)} f${b.from}–f${b.to}`, b.to as number, String(b.name)))));
+    laneRows.append(lane(t("Beat"), { meta: "beats" }, ...beats.filter((b) => typeof b.from === "number" && typeof b.to === "number").map((b) => mark("beat", b.from as number, `${String(b.name)} f${b.from}–f${b.to}`, b.to as number, String(b.name)))));
     const markers = (Array.isArray(s.markers) ? s.markers : []).filter(isObj);
-    laneRows.append(lane("Mốc", { meta: "markers" }, ...markers.filter((m) => typeof m.frame === "number").map((m) => mark("note", m.frame as number, `${String(m.kind)} f${m.frame}`))));
-    laneRows.append(lane("Khung nhấn", { meta: "accents" }, ...nums(s.accents).map((f) => mark("cut", f, `khung nhấn f${f}`))));
+    laneRows.append(lane(t("Mark"), { meta: "markers" }, ...markers.filter((m) => typeof m.frame === "number").map((m) => mark("note", m.frame as number, `${String(m.kind)} f${m.frame}`))));
+    laneRows.append(lane(t("Accent frames"), { meta: "accents" }, ...nums(s.accents).map((f) => mark("cut", f, t("accent frame f{f}", { f })))));
     const heroF = typeof s.hero === "number" ? s.hero : null;
     hero.hidden = heroF === null;
     if (heroF !== null) hero.style.setProperty("--at", String(at(heroF)));
-    lanesHead.textContent = `${layers.length} lớp · ${int(total)} khung ở ${fps} fps${heroF !== null ? ` · khung chính f${heroF}` : ""}`;
+    lanesHead.textContent = [tn("{n} layer", "{n} layers", layers.length), t("{total} frames at {fps} fps", { total: int(total), fps }), ...(heroF !== null ? [t("hero frame f{heroF}", { heroF })] : [])].join(" · ");
   }
 
   function drawBudget(s: Spec) {
@@ -495,14 +496,14 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     const mine = cost && src && cost.src === src.id ? cost : null;
     const delta = mine ? mine.on - mine.off : null;
     const parts = [
-      limit !== null ? `spec.budget.drawCalls ${int(limit)} lệnh vẽ` : "spec chưa có budget.drawCalls",
-      delta !== null ? `đo được ${int(delta)} (lớp bật ${int(mine!.on)} − tắt ${int(mine!.off)}, khung ${mine!.frame}, ${src!.name})` : "chưa đo trên nguồn đang mở",
+      limit !== null ? t("spec.budget.drawCalls {limit} draw calls", { limit: int(limit) }) : t("the spec has no budget.drawCalls"),
+      delta !== null ? t("measured {delta} (layers on {on} − off {off}, frame {frame}, {name})", { delta: int(delta), on: int(mine!.on), off: int(mine!.off), frame: mine!.frame, name: src!.name }) : t("not measured on the open source yet"),
       typeof b.instances === "number" ? `instances ${int(b.instances)}` : "",
-      typeof b.peakCoverage === "number" ? `phủ ở khung chính ≤ ${b.peakCoverage}` : "",
+      typeof b.peakCoverage === "number" ? t("coverage at the hero frame ≤ {peakCoverage}", { peakCoverage: b.peakCoverage }) : "",
     ].filter(Boolean);
     budgetLine.textContent = parts.join(" · ");
     budgetLine.dataset.state = limit === null || delta === null ? "none" : delta <= limit ? "ok" : "over";
-    if (limit !== null && delta !== null && delta > limit) budgetLine.append(" ", badge(`vượt ${delta - limit}`, "destructive"));
+    if (limit !== null && delta !== null && delta > limit) budgetLine.append(" ", badge(t("over by {delta}", { delta: delta - limit }), "destructive"));
   }
 
   // ---- Actions ---------------------------------------------------------------------------------------------------
@@ -520,7 +521,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   async function measureCost() {
     const s = host.source();
     if (!s || s.scrub === "live" || !s.layers().length) {
-      host.toast(s ? "Nguồn này chạy bằng trận đấu hoặc không có lớp: không đo được lệnh vẽ." : "Chưa mở nguồn nào.", { error: true });
+      host.toast(s ? t("This source runs with the fight or has no layers: its draw calls cannot be measured.") : t("No source is open."), { error: true });
       return null;
     }
     const was = layerState(s),
@@ -536,7 +537,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     await setLayers(s, was);
     cost = { src: s.id, frame: f, off, on, programs: host.player.programs() };
     if (current) drawBudget(assemble().spec);
-    else budgetLine.textContent = `đo được ${on - off} lệnh vẽ`;
+    else budgetLine.textContent = t("measured {on} draw calls", { on: on - off });
     return on - off;
   }
 
@@ -544,10 +545,10 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     if (!current) return false;
     const r = await ask<{ kept: string | null; same?: boolean; error?: string }>(`/file?path=${encodeURIComponent(current.id + "/" + name)}`, { method: "PUT", headers: { "Content-Type": name === "spec.json" ? "application/json" : "text/markdown" }, body: text });
     if (r.status !== 200) {
-      say(`Không ghi được ${name}: ${r.data.error ?? r.status}`, true);
+      say(t("Could not write {name}: {error}", { name, error: r.data.error ?? r.status }), true);
       return false;
     }
-    say(r.data.same ? `${name} không đổi.` : `Đã ghi ${name}${r.data.kept ? `; bản trước giữ thành ${r.data.kept}` : ""}.`);
+    say(r.data.same ? t("{name} has no changes.", { name }) : r.data.kept ? t("Wrote {name}; the copy before is kept as {kept}.", { name, kept: r.data.kept }) : t("Wrote {name}.", { name }));
     await open(current.id);
     return true;
   }
@@ -567,10 +568,10 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       cost: cost?.src === s.id ? { drawCalls: cost.on - cost.off, programs: cost.programs } : undefined,
     };
     const r = await ask<{ id?: string; error?: string }>("/effect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ character: character.value.trim(), effect: effectName.value.trim(), from }) });
-    if (r.status === 409) say(`Đã có hồ sơ ${r.data.id}: không ghi đè.`, true);
-    else if (r.status !== 201) say(`Không tạo được hồ sơ: ${r.data.error ?? r.status}`, true);
+    if (r.status === 409) say(t("The dossier {id} exists already: it was not overwritten.", { id: r.data.id ?? "" }), true);
+    else if (r.status !== 201) say(t("Could not create the dossier: {error}", { error: r.data.error ?? r.status }), true);
     else {
-      say(`Đã tạo ${r.data.id}/brief.md.`);
+      say(t("Created {id}/brief.md.", { id: r.data.id ?? "" }));
       current = { id: r.data.id! } as Dossier;
       await refresh();
     }
@@ -595,7 +596,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
   async function takeStills() {
     const s = host.source();
     if (!current || !s || s.scrub === "live") {
-      host.toast(!current ? "Chọn một hồ sơ trước." : "Mở một nguồn tua được (không phải chiêu chạy bằng trận đấu) trước khi chụp.", { error: true });
+      host.toast(!current ? t("Choose a dossier first.") : t("Open a source that can be scrubbed (not a move that runs with the fight) before taking the stills."), { error: true });
       return [];
     }
     const sp = assemble().spec;
@@ -607,7 +608,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     host.hold();
     try {
       for (const f of list) {
-        say(`Chụp khung ${f}…`);
+        say(t("Taking frame {f}…", { f }));
         await host.player.seek(f);
         await setLayers(s, false);
         await put(`pose-${f}.png`, await png());
@@ -627,7 +628,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       host.camera.restore(cam);
       await setLayers(s, was);
     }
-    say(`Đã ghi ${written.length} ảnh tĩnh vào ${current.id}/.`);
+    say(t("Wrote {n} stills to {id}/.", { n: written.length, id: current.id }));
     await open(current.id);
     return written;
   }
@@ -644,28 +645,28 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
       busy = false;
     }
   };
-  const group = "Hồ sơ VFX";
+  const group = t("VFX dossier");
   commands.add(
-    { id: "dossier.refresh", title: "Đọc lại các hồ sơ dưới work/vfx-ref/", group, run: () => once(refresh) },
-    { id: "dossier.part", title: "Xem một phần của hồ sơ", group, enabled: () => !!current, why: () => "chưa mở hồ sơ nào", run: (id) => parts.select(String(id ?? "brief")) },
-    { id: "dossier.open", title: "Mở một hồ sơ", group, run: (id) => once(() => (say(""), open(String(id ?? "")))) },
-    { id: "dossier.create", title: "Tạo hồ sơ từ hiệu ứng đang mở", group, enabled: () => online, run: () => once(create) },
-    { id: "dossier.saveBrief", title: "Lưu brief.md", group, enabled: () => !!current, run: () => once(() => save("brief.md", briefArea.value)) },
+    { id: "dossier.refresh", title: t("Read the dossiers under work/vfx-ref/ again"), group, run: () => once(refresh) },
+    { id: "dossier.part", title: t("See a part of the dossier"), group, enabled: () => !!current, why: () => t("no dossier is open"), run: (id) => parts.select(String(id ?? "brief")) },
+    { id: "dossier.open", title: t("Open a dossier"), group, run: (id) => once(() => (say(""), open(String(id ?? "")))) },
+    { id: "dossier.create", title: t("Create a dossier from the open effect"), group, enabled: () => online, run: () => once(create) },
+    { id: "dossier.saveBrief", title: t("Save brief.md"), group, enabled: () => !!current, run: () => once(() => save("brief.md", briefArea.value)) },
     {
       id: "dossier.saveSpec",
-      title: "Lưu spec.json",
+      title: t("Save spec.json"),
       group,
       enabled: () => !!current,
       run: () =>
         once(async () => {
           const { spec: s, bad } = assemble();
-          if (bad.size) return say("Còn ô JSON không đọc được: chưa ghi.", true), false;
+          if (bad.size) return say(t("A JSON field still cannot be read: nothing was written."), true), false;
           return save("spec.json", JSON.stringify(s, null, 2) + "\n");
         }),
     },
     {
       id: "dossier.layerAdd",
-      title: "Thêm một lớp vào spec",
+      title: t("Add a layer to the spec"),
       group,
       enabled: () => !!current,
       run: () => {
@@ -677,7 +678,7 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
     },
     {
       id: "dossier.layerDel",
-      title: "Bỏ một lớp khỏi spec",
+      title: t("Remove a layer from the spec"),
       group,
       enabled: () => !!current,
       run: (i) => {
@@ -685,12 +686,12 @@ export function dossier(pane: HTMLElement, host: DossierHost) {
         buildSpec({ ...s, layers: (Array.isArray(s.layers) ? s.layers : []).filter((_, k) => k !== Number(i)) }, null);
       },
     },
-    { id: "dossier.seek", title: "Tới khung này trên nguồn đang mở", group, run: (f) => { const s = host.source(); if (s && s.scrub !== "live") { host.hold(); return host.player.seek(Number(f)); } } },
-    { id: "dossier.measure", title: "Đo lệnh vẽ của hiệu ứng ở khung chính", group, run: () => once(measureCost) },
-    { id: "dossier.stills", title: "Chụp ảnh tĩnh ở khung nhấn, khung chính và bốn góc quanh nó", group, enabled: () => !!current, run: () => once(takeStills) },
+    { id: "dossier.seek", title: t("Go to this frame on the open source"), group, run: (f) => { const s = host.source(); if (s && s.scrub !== "live") { host.hold(); return host.player.seek(Number(f)); } } },
+    { id: "dossier.measure", title: t("Measure the effect's draw calls at the hero frame"), group, run: () => once(measureCost) },
+    { id: "dossier.stills", title: t("Take the stills at the accent frames, the hero frame and four angles round it"), group, enabled: () => !!current, run: () => once(takeStills) },
     {
       id: "dossier.gray",
-      title: "Xem khung hình đen trắng",
+      title: t("See the picture in black and white"),
       group,
       run: () => {
         gray = !gray;

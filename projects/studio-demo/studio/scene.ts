@@ -1,3 +1,4 @@
+import { say } from "../../../packages/project-api/words"
 import {inkWashStage} from "./arena/ink"
 import {legacyGameArena} from "./arena/environment"
 import {FX} from "./effects/moves"
@@ -91,7 +92,7 @@ export async function start(services: StudioServices) {
         layers: {list: LAYERS, tune: TUNE},
         // HIYUKI's katana takes, listed in the Kỹ năng VFX when she is on stage.
         takes: [{item: AVATAR.id, name: AVATAR.name, complete: wholeTake}],
-        videos: {sets, clips, chapter: "Eclipse · từng phần", folder: "/assets/studio-skills/"},
+        videos: {sets, clips, chapter: say("Eclipse · part by part", "Eclipse · từng phần"), folder: "/assets/studio-skills/"},
         async castRoom(id) {
           if (id === "huyet-hoa") return (await import("./effects/rose")).huyetHoaRoom()
           if (!casts.some(c => c.id === id)) return undefined
@@ -107,7 +108,7 @@ export async function start(services: StudioServices) {
       environment: {
         arenas: (scene, objects) => ({backdrops: [inkWashStage(scene)], environment: legacyGameArena(scene, objects)}),
         objects: toriiStage,
-        names: {"ink-wash-stage": "sân thủy mặc", arena: "đấu trường cũ"},
+        names: {"ink-wash-stage": say("ink wash stage", "sân thủy mặc"), arena: say("old arena", "đấu trường cũ")},
       },
       // The old panel's settings and the fight's buttons, as the Studio's own controls (arena/hud/controls.ts).
       ...(studioPage ? {controls: hudControls(r.look, paintLook)} : {}),

@@ -64,7 +64,7 @@ try {
     b = await byName('Nhân vật mẫu B')
   assert(a && b, 'the mock characters A and B')
   await run('avatar.pick', a.id)
-  await v(() => window.__studio.ui.show('tab:Bước'))
+  await v(() => window.__studio.ui.show('tab:step'))
   await page.waitForTimeout(200)
   const features = () => v((id) => window.__studio.avatar.api.getEarly(id).then((e) => e.features), a.id)
   const setFeatures = async (text) => {

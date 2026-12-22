@@ -3,6 +3,7 @@
 // (make that image again, no points); its points are in a viewBox 1000 wide over the image; its number is its place in
 // the list (all 8 images, in the order the marks were made). The marked pictures sent to the agent (PUT
 // …/early/overlay/<key>) are the image on white with its marks and numbers drawn over it, 1:1 with the kit.
+import { SaidError, t } from "../../lang";
 import { IMAGE_KEYS } from "../../../../packages/avatar/steps/early-data.mjs";
 
 export { IMAGE_KEYS };
@@ -29,23 +30,23 @@ export const marksOf = (m: unknown): Marks => {
 
 /** The image names, as the step shows them. */
 export const IMAGE_NAMES: Record<ImageKey | "source", string> = {
-  source: "Ảnh nguồn",
-  "head-front": "Đầu · trước",
-  "head-left": "Đầu · trái",
-  "head-right": "Đầu · phải",
-  "head-back": "Đầu · sau",
-  "body-front": "Thân · trước",
-  "body-left": "Thân · trái",
-  "body-right": "Thân · phải",
-  "body-back": "Thân · sau",
+  source: t("Source picture"),
+  "head-front": t("Head · front"),
+  "head-left": t("Head · left"),
+  "head-right": t("Head · right"),
+  "head-back": t("Head · back"),
+  "body-front": t("Body · front"),
+  "body-left": t("Body · left"),
+  "body-right": t("Body · right"),
+  "body-back": t("Body · back"),
 };
-export const VIEW_NAMES: Record<string, string> = { front: "Trước", left: "Trái", right: "Phải", back: "Sau" };
-export const TYPE_NAMES: Record<MarkType, string> = { pen: "Bút", ring: "Khoanh", arrow: "Mũi tên", pin: "Ghi chú", whole: "Làm lại cả ảnh" };
+export const VIEW_NAMES: Record<string, string> = { front: t("Front"), left: t("Left"), right: t("Right"), back: t("Back", "view") };
+export const TYPE_NAMES: Record<MarkType, string> = { pen: t("Pen"), ring: t("Ring", "mark"), arrow: t("Arrow"), pin: t("Note"), whole: t("Draw the whole image again") };
 /** The kit's three mark colours (stored in project.json as they are) and the colour of a "whole" mark. */
 export const COLORS = [
-  ["#ff5a5f", "Đỏ"],
-  ["#ff9f1c", "Cam"],
-  ["#3d8bfd", "Xanh"],
+  ["#ff5a5f", t("Red")],
+  ["#ff9f1c", t("Orange")],
+  ["#3d8bfd", t("Blue")],
 ] as const;
 export const WHOLE_COLOR = "#ff8a4c";
 
@@ -90,7 +91,7 @@ const loadImage = (url: string) =>
   new Promise<HTMLImageElement>((done, fail) => {
     const i = new Image();
     i.onload = () => done(i);
-    i.onerror = () => fail(new Error("Không đọc được ảnh"));
+    i.onerror = () => fail(new SaidError(t("The image could not be read")));
     i.src = url;
   });
 
@@ -113,5 +114,5 @@ export async function overlayPng(url: string, marks: { mark: Mark; num: number }
   } finally {
     URL.revokeObjectURL(link);
   }
-  return new Promise<Blob>((done, fail) => cv.toBlob((b) => (b ? done(b) : fail(new Error("Không vẽ được ảnh có dấu"))), "image/png"));
+  return new Promise<Blob>((done, fail) => cv.toBlob((b) => (b ? done(b) : fail(new SaidError(t("The marked image could not be drawn")))), "image/png"));
 }

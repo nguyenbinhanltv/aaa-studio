@@ -10,6 +10,7 @@
 // a vector: two to four number boxes), and every change goes through the history (apps/studio/ui/history.ts): a hold,
 // "Trả hết", applying and deleting a preset. Letting a uniform go writes back the value it had when it was first held,
 // so an undo gives back the game's value even for a uniform the game never writes again.
+import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -227,19 +228,19 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
         else miss.push(`${key}|${u}`);
       }
     const now = snap();
-    if (n) history.push({ label: `Áp preset ${name}`, undo: () => restore(was), redo: () => restore(now) });
+    if (n) history.push({ label: t("Apply the preset {name}", { name }), undo: () => restore(was), redo: () => restore(now) });
     report(miss);
     // U2.4: a preset that found only part of its materials says which (before, it held what it found and said nothing).
-    if (miss.length) toast(`Preset "${name}": ${n ? `đã áp ${n} giá trị, ` : ""}không tìm thấy ${miss.length} trong cảnh (${short(miss)})`);
+    if (miss.length) toast(n ? t("Preset \"{name}\": {n} values applied, {n2} not found in the scene ({miss})", { name, n, n2: miss.length, miss: short(miss) }) : t("Preset \"{name}\": {n} not found in the scene ({miss})", { name, n: miss.length, miss: short(miss) }));
     draw();
     return n;
   }
   /** Up to three "<key>|<uniform>", then how many more. */
-  const short = (keys: string[]) => keys.slice(0, 3).join(", ") + (keys.length > 3 ? ` và ${keys.length - 3} nữa` : "");
+  const short = (keys: string[]) => (keys.length > 3 ? t("{keys} and {n} more", { keys: keys.slice(0, 3).join(", "), n: keys.length - 3 }) : keys.join(", "));
   /** Keeps what the last preset or state missed, and shows it under the list (nothing when all were found). */
   function report(miss: string[]) {
     missed = miss;
-    const text = miss.length ? `Không tìm thấy trong cảnh: ${short(miss)}. Quét lại khi hiệu ứng đang hiện rồi áp lại.` : "";
+    const text = miss.length ? t("Not found in the scene: {miss}. Scan again while the effect shows, then apply it again.", { miss: short(miss) }) : "";
     if (note.textContent !== text) note.textContent = text;
     note.hidden = !miss.length;
   }
@@ -252,7 +253,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     delete all[name];
     keep(all);
     return history.push({
-      label: `Xóa preset ${name}`,
+      label: t("Delete the preset {name}", { name }),
       undo: () => keep({ ...store(), [name]: p }),
       redo: () => {
         const all = store();
@@ -268,14 +269,14 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     const was = snap(),
       none: Snap = { held: new Map(), orig: new Map() };
     restore(none);
-    return history.push({ label: "Trả hết uniform", undo: () => restore(was), redo: () => restore(none) });
+    return history.push({ label: t("Release every uniform"), undo: () => restore(was), redo: () => restore(none) });
   }
 
   // ---- Drawer ----------------------------------------------------------------
   const line = document.createTextNode("");
-  const stop = button({ size: "sm", cmd: "play.toggle", attrs: { title: "Dừng hình ở khung này (Space)" } }, icon("pause"), "Dừng hình");
+  const stop = button({ size: "sm", cmd: "play.toggle", attrs: { title: t("Hold the picture on this frame (Space)") } }, icon("pause"), t("Hold the picture"));
   const state = h("div", { class: "flex flex-wrap items-center justify-between gap-2 text-xs text-dim [&>button]:w-auto" }, h("span", { class: "min-w-0 flex-1", "aria-live": "polite" }, line), stop);
-  const pickField = selectField({ label: "Vật liệu", class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
+  const pickField = selectField({ label: t("Materials"), class: "ui-numfield lab-body", options: [], onChange: () => drawUniforms() });
   const pick = pickField.select;
   const list = h("div");
   const others = h("div"),
@@ -285,8 +286,8 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   const presets = h("div", { class: "chips" });
   const more = h("div", { class: "flex flex-wrap gap-2 pt-1 [&>button]:w-auto" });
   const note = h("p", { class: "m-0 text-xs text-danger", role: "status", "data-shader": "missed", hidden: true });
-  const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, "Giá trị kéo ở đây được giữ đè lên giá trị game ghi mỗi khung; ↺ trả lại cho game.");
-  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, h("summary", null, "Nâng cao"), more, foot));
+  const foot = h("p", { class: "m-0 pt-2 text-xs text-dim" }, t("A value dragged here is held over the one the game writes each frame; ↺ gives it back to the game."));
+  const body = h("div", { class: "flex flex-col gap-3 *:flex-none" }, state, pickField.root, list, othersFold, note, tools, presets, h("details", { data: { fold: "advanced" } }, h("summary", null, t("Advanced")), more, foot));
   pane.append(body);
   // Studio v2 L1: every button runs a command.
   const add = (parent: HTMLElement, id: string, text: string, title: string, args?: unknown) => {
@@ -296,21 +297,21 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   };
   const group = "Shader";
   commands.add(
-    { id: "shader.scan", title: "Quét vật liệu shader", group, run: () => scan() },
+    { id: "shader.scan", title: t("Scan the shader materials"), group, run: () => scan() },
     {
       id: "shader.releaseAll",
-      title: "Trả mọi uniform cho game",
+      title: t("Give every uniform back to the game"),
       group,
       // At once, with "Hoàn tác" for 8 s in the message (plan section 6).
       run() {
         const e = releaseAll();
-        if (e) toast("Đã trả mọi uniform cho game", { action: { label: "Hoàn tác", run: () => history.take(e) } });
+        if (e) toast(t("Every uniform is back with the game"), { action: { label: t("Undo"), run: () => history.take(e) } });
         return !!e;
       },
     },
     {
       id: "shader.savePreset",
-      title: "Lưu preset",
+      title: t("Save a preset"),
       group,
       // A name saves at once (scripts, tests); without one a dialog asks for it (Studio v2 L3b, in place of the browser's prompt box).
       run(name) {
@@ -320,19 +321,19 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     },
     {
       id: "shader.removePreset",
-      title: "Xóa preset",
+      title: t("Delete a preset"),
       group,
       // At once, with "Hoàn tác" for 8 s in the message (plan section 6: deletes that can be taken back ask nothing).
       run(name) {
         const e = drop(String(name));
         if (!e) return false;
-        toast(`Đã xóa preset "${name}"`, { action: { label: "Hoàn tác", run: () => history.take(e) } });
+        toast(t("Deleted the preset \"{name}\"", { name: String(name) }), { action: { label: t("Undo"), run: () => history.take(e) } });
         return true;
       },
     },
     {
       id: "shader.download",
-      title: "Tải mọi preset thành JSON",
+      title: t("Download every preset as JSON"),
       group,
       run() {
         const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(store(), null, 1)], { type: "application/json" })), download: "studio-shader-presets.json" });
@@ -340,10 +341,10 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       },
     },
-    { id: "shader.preset", title: "Áp preset", group, run: (name) => load(String(name)) },
+    { id: "shader.preset", title: t("Apply a preset"), group, run: (name) => load(String(name)) },
     {
       id: "shader.release",
-      title: "Trả một uniform cho game",
+      title: t("Give one uniform back to the game"),
       group,
       run(a) {
         const { key, name } = a as { key: string; name: string };
@@ -353,11 +354,11 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     },
   );
   const heldTools = [
-    add(tools, "shader.savePreset", "Lưu preset", "Lưu các giá trị đang giữ thành một preset"),
-    add(tools, "shader.releaseAll", "Trả hết", "Trả mọi uniform đang giữ cho game"),
+    add(tools, "shader.savePreset", t("Save a preset"), t("Save the values held now as a preset")),
+    add(tools, "shader.releaseAll", t("Release all"), t("Give every held uniform back to the game")),
   ];
-  add(more, "shader.scan", "Quét lại", "Tìm lại mọi vật liệu shader trong cảnh, kể cả hiệu ứng đang ẩn");
-  add(more, "shader.download", "Tải JSON", "Lưu mọi preset thành file JSON");
+  add(more, "shader.scan", t("Scan again"), t("Look again for every shader material in the scene, hidden effects included"));
+  add(more, "shader.download", t("Download JSON"), t("Save every preset as a JSON file"));
   /** The two buttons for held values work once something is held. */
   const drawTools = () => {
     for (const b of heldTools) if (b.disabled === !!held.size) b.disabled = !held.size;
@@ -368,7 +369,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
   function follow() {
     const on = host.held(),
       at = host.where();
-    const say = on ? "Đang xem shader của khung này." : host.playing() ? "Hình đang chạy: dừng ở giữa chiêu để chỉnh shader của khung đó." : "Chọn một chiêu rồi dừng hình để chỉnh shader của nó.";
+    const say = on ? t("Showing the shaders of this frame.") : host.playing() ? t("The picture is running: hold it in the middle of the move to edit the shaders of that frame.") : t("Choose a move, then hold the picture to edit its shaders.");
     if (line.data !== say) line.data = say;
     const hide = on || !host.playing();
     if (stop.hidden !== hide) stop.hidden = hide;
@@ -392,7 +393,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       const list = entries.filter((e) => e.visible === on).sort((a, b) => floor(a) - floor(b));
       return list.length ? [h("optgroup", { label }, list.map(option))] : [];
     };
-    pick.replaceChildren(...(entries.length ? [...part("Đang hiện", true), ...part("Đang ẩn", false)] : [h("option", { value: "" }, "Dừng hình để tìm")]));
+    pick.replaceChildren(...(entries.length ? [...part(t("Showing"), true), ...part(t("Hidden", "effect"), false)] : [h("option", { value: "" }, t("Hold the picture to find it"))]));
     pick.disabled = !entries.length;
     // The one picked before stays while it shows, or while nothing shows (another item on stage hides it).
     const kept = entries.find((e) => e.key === was);
@@ -407,23 +408,23 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
     drawUniforms();
     presets.replaceChildren();
     for (const name of Object.keys(store())) {
-      add(presets, "shader.preset", name, "Áp preset này", name);
+      add(presets, "shader.preset", name, t("Apply this preset"), name);
       // Deleting is a button of its own, seen and reached by Tab (no right click, no confirm box).
-      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: `Xóa preset ${name}`, attrs: { class: TOOL, title: `Xóa preset ${name}` } }, icon("trash")));
+      presets.append(button({ variant: "bare", cmd: "shader.removePreset", args: name, label: t("Delete the preset {name}", { name }), attrs: { class: TOOL, title: t("Delete the preset {name}", { name }) } }, icon("trash")));
     }
   }
   /** "Lưu preset": the name in a dialog, with the next free "preset N" filled in. */
   function askName() {
     const name = input({ value: `preset ${Object.keys(store()).length + 1}` });
-    const f = field({ label: "Tên preset", control: name, hint: "Lưu các giá trị đang giữ của mọi shader dưới tên này." });
+    const f = field({ label: t("Preset name"), control: name, hint: t("Save the held values of every shader under this name.") });
     const ok = () => {
       const n = name.value.trim();
-      if (!n) return f.error("Cần một tên.");
+      if (!n) return f.error(t("It needs a name."));
       d.close();
       save(n);
     };
     name.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), ok()));
-    const d = dialog({ title: "Lưu preset", body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, "Hủy"), button({ onClick: ok }, "Lưu")] });
+    const d = dialog({ title: t("Save a preset"), body: f.root, footer: [button({ variant: "outline", onClick: () => d.close() }, t("Cancel")), button({ onClick: ok }, t("Save"))] });
     d.open();
     name.select();
   }
@@ -436,7 +437,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       m = find(key);
     if (!m) return;
     const h0 = held.get(m);
-    const reset = (name: string) => ({ label: "Trả uniform này cho game", cmd: "shader.release", args: { key, name } });
+    const reset = (name: string) => ({ label: t("Give this uniform back to the game"), cmd: "shader.release", args: { key, name } });
     const all = uniforms(key).map((u) => ({ u, at: rank(u) })).sort((a, b) => a.at - b.at);
     // With none of the common ones, the rest is all there is: it shows open, in the list itself.
     const some = all.some((x) => x.at < FIRST.length);
@@ -469,7 +470,7 @@ export function studioShaderLab(scene: T.Scene, pane: HTMLElement, host: ShaderH
       (some && at === FIRST.length ? others : list).append(row);
     }
     othersFold.hidden = !others.childElementCount;
-    othersName.data = `Thông số khác (${others.childElementCount})`;
+    othersName.data = t("Other settings ({childElementCount})", { childElementCount: others.childElementCount });
   }
 
   return {

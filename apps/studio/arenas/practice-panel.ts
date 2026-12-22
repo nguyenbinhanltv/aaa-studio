@@ -5,6 +5,7 @@
 // Every control runs a command of apps/studio/mount/room.ts: practice.enter, each fighter's own command, practice.standIn,
 // practice.opponent, practice.hud, fight.reset, arena.neutral / arena.ink / arena.legacy. The fight itself loads with
 // the workspace (Studio v3 B2), behind the cover.
+import { t } from "../lang";
 import { button } from "../ui/button";
 import { bind } from "../ui/commands";
 import { h } from "../ui/dom";
@@ -60,14 +61,14 @@ export function practicePanel(o: {
   };
   const list = h(
     "div",
-    { class: "flex flex-col gap-2", role: "group", "aria-label": "Đấu sĩ vào trận" },
+    { class: "flex flex-col gap-2", role: "group", "aria-label": t("Fighter") },
     card("", "practice.standIn", o.standIn.name, o.standIn.sub),
     ...o.fighters.map((f) => card(f.id, f.command, f.name, f.weapon)),
   );
   const help = note("");
 
   // ---- Đối thủ ----
-  const chips = h("div", { class: "flex flex-col gap-2", role: "group", "aria-label": "Đối thủ" });
+  const chips = h("div", { class: "flex flex-col gap-2", role: "group", "aria-label": t("Opponent") });
   const chip = new Map<Opponent, HTMLButtonElement>();
   for (const [kind, label, title] of o.opponents) {
     const b = button({ variant: "bare", cmd: "practice.opponent", args: kind, attrs: { class: CARD, data: { opponent: kind } } }, words(label, title), chosen());
@@ -76,31 +77,31 @@ export function practicePanel(o: {
   }
 
   // ---- Trận đấu ----
-  const sw = switchControl({ label: "HUD trận đấu", checked: o.hud.peek(), attrs: { data: { act: "hud" } } });
+  const sw = switchControl({ label: t("Fight HUD"), checked: o.hud.peek(), attrs: { data: { act: "hud" } } });
   bind(sw.root, "practice.hud");
   const hudRow = h(
     "label",
     { class: "st-pp-switch flex cursor-pointer items-center justify-between gap-3 [&>.ui-switch]:h-5 [&>.ui-switch]:min-h-0 [&>.ui-switch]:w-9 [&>.ui-switch]:rounded-pill [&>.ui-switch]:p-0 [&>.ui-switch[data-state=checked]]:bg-fill [&>.ui-switch[data-state=unchecked]]:bg-inset" },
-    h("span", { class: "flex flex-col text-sm" }, "HUD trận đấu", h("small", { class: "text-xs text-dim" }, "Thanh máu và thông báo trên khung hình")),
+    h("span", { class: "flex flex-col text-sm" }, t("Fight HUD"), h("small", { class: "text-xs text-dim" }, t("Health bars and messages over the picture"))),
     sw.root,
   );
 
-  const enter = button({ size: "lg", cmd: "practice.enter", attrs: { class: "st-pp-enter w-full", data: { act: "practice" }, title: "Bàn phím, chuột và camera cho trận đấu; Esc để trả lại" } }, icon("gamepad"), "Vào trận");
+  const enter = button({ size: "lg", cmd: "practice.enter", attrs: { class: "st-pp-enter w-full", data: { act: "practice" }, title: t("Keyboard, mouse and camera for the fight; Esc gives them back") } }, icon("gamepad"), t("Enter the fight"));
 
   const root = h(
     "section",
-    { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "Phòng tập" }, "aria-label": "Phòng tập" },
-    head("Đấu sĩ vào trận"),
+    { class: "sh-panel st-pp flex flex-col gap-2 *:flex-none", data: { pane: "practice" }, "aria-label": t("Training room") },
+    head(t("Fighter")),
     list,
     help,
-    head("Đối thủ"),
+    head(t("Opponent")),
     chips,
-    head("Trận đấu"),
+    head(t("Fight")),
     hudRow,
     h("div", { class: "flex flex-wrap gap-2 [&>button]:w-auto" }, ...o.fight),
-    head("Phông thử"),
+    head(t("Test backdrop")),
     o.backdrop,
-    note("Phím 1 2 3 khi khung hình đang chọn. Rời Phòng tập thì về sân chung."),
+    note(t("Keys 1 2 3 while the picture is selected. Leaving the Training room brings back the shared stage.")),
     h("div", { class: "sticky -bottom-3 z-1 mt-auto -mb-3 border-0 border-t border-solid border-line bg-panel pt-3 pb-3" }, enter),
   );
 
@@ -113,7 +114,7 @@ export function practicePanel(o: {
     if (o.shown()) for (const f of faces) f();
     const now = o.fighter();
     for (const [id, b] of cards) pressed(b, id === now);
-    help.textContent = o.fighters.find((f) => f.id === now)?.help ?? "WASD để đi, Shift để chạy, Q gọi Tiếng Vọng. Đấu thủ tạm chưa có đòn đánh.";
+    help.textContent = o.fighters.find((f) => f.id === now)?.help ?? t("WASD to walk, Shift to run, Q calls the Echo. The stand-in fighter has no attacks yet.");
   });
   effect(() => sw.set(o.hud()));
   return { root };

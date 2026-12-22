@@ -7,6 +7,7 @@
 //   num(12.5), when(date, options)                  numbers and dates as the language writes them
 // A text is a literal, so tools/test/words.mjs can check it against vi.json. Write whole sentences: never join two t().
 // The words are here before any module runs, so t() also works in a constant at the top of a file.
+import { otherWords as projectWords } from '../../../packages/project-api/words'
 import { langNow, LONG } from './setting'
 
 export type Values = Record<string, string | number>
@@ -34,5 +35,33 @@ export function tn(one: string, other: string, n: number, values?: Values): stri
   return long(put(words[other] ?? english, { n: num(n), ...values }))
 }
 
+/** The same words in the other language, for the search box: a command is found by either name. A text with values, or one
+ *  not in vi.json, has none. An English page gets the words only when `loadOther` asks for them. */
+let others: Map<string, string> | undefined
+const pairs = (vi: Record<string, string>) => Object.entries(vi).map(([key, there]) => [key.replace(/ @\w[^@]*$/, ''), there] as const)
+export function otherWords(shown: string): string {
+  others ??= new Map(langNow() === 'vi' ? pairs(words).map(([en, vi]) => [vi, en]) : pairs(words))
+  return others.get(shown) ?? projectWords(shown) ?? ''
+}
+/** Bring the Vietnamese words to an English page; false when there is nothing to bring. */
+export function loadOther(): Promise<boolean> {
+  const at = (globalThis as { studioWordsAt?: string }).studioWordsAt
+  if (langNow() === 'vi' || !at || others?.size) return Promise.resolve(false)
+  return new Promise((done) => {
+    const s = document.createElement('script')
+    s.src = at
+    s.onload = () => {
+      others = new Map(pairs((globalThis as { studioWords?: Record<string, string> }).studioWords ?? {}))
+      done(true)
+    }
+    s.onerror = () => done(false)
+    document.head.append(s)
+  })
+}
+
 export const num = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString(LOCALE, o)
 export const when = (d: Date | number | string, o?: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString(LOCALE, o)
+
+/** An error whose message is already the interface's own words, through t(): it may be shown as it is. Any other error's
+ *  message is a developer's, for the console. */
+export class SaidError extends Error {}

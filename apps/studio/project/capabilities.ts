@@ -1,6 +1,7 @@
 // Which workspaces the open project can use, from what it contributes and declares (docs/architecture/overview.md#project-api).
 // A workspace that would be empty or fake without its capability is not offered: its rail tab is hidden, its command
 // is off with the reason, and a link that names it opens the default workspace instead.
+import { t } from "../lang";
 import type { ProjectSession } from "./lifecycle";
 import type { WorkspaceId } from "../workspaces";
 
@@ -19,11 +20,11 @@ const NEEDS: Record<WorkspaceId, (s: ProjectSession) => boolean> = {
 const WHY: Record<WorkspaceId, string> = {
   character: "",
   animation: "",
-  charakuru: 'Dự án chưa khai báo "avatar"',
-  vfx: "Dự án chưa có chiêu nào",
-  library: "Dự án chưa có thư viện hiệu ứng",
-  sfx: "Dự án chưa có âm thanh",
-  arena: "Dự án chưa có Phòng tập",
+  charakuru: t("The project declares no \"avatar\""),
+  vfx: t("The project has no moves yet"),
+  library: t("The project has no effect library"),
+  sfx: t("The project has no sounds yet"),
+  arena: t("The project has no Training room"),
 };
 
 export function workspaceAccess(session: ProjectSession) {

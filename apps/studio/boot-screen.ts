@@ -1,4 +1,4 @@
-import { num } from "./lang";
+import { num, t } from "./lang";
 import {activeProject} from "./project/storage"
 import {projectLink} from "./project/links"
 import type {Project} from "../../packages/project-api"
@@ -30,18 +30,18 @@ const mb = (n: number) => num(n / 1048576, { maximumFractionDigits: 1 }) + " MB"
 function gpu() {
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
-    if (!gl) return "không có WebGL2";
+    if (!gl) return t("no WebGL2");
     const x = gl.getExtension("WEBGL_debug_renderer_info");
     const name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return name;
   } catch {
-    return "không đọc được";
+    return t("could not be read");
   }
 }
 
-const STEP_NAMES: Record<BootStep, string> = { gpu: "Khởi tạo đồ họa", cast: "Tải nhân vật", stage: "Dựng sân", warm: "Làm nóng shader", studio: "Mở Studio" };
-const openingWords = (name?: string) => (name ? `Đang mở ${name}…` : "Đang mở…");
+const STEP_NAMES: Record<BootStep, string> = { gpu: t("Start the graphics"), cast: t("Load the characters"), stage: t("Build the stage"), warm: t("Warm up the shaders"), studio: t("Open the Studio", "step") };
+const openingWords = (name?: string) => (name ? t("Opening {name}…", { name }) : t("Opening…"));
 /** The frame, as the page painted it before round 5, or built now; `name` is the project's. */
 function buildFrame(name?: string) {
   const have = document.querySelector<HTMLElement>(".st-boot");
@@ -56,7 +56,7 @@ function buildFrame(name?: string) {
     h(
       "main",
       { data: { hook: "boot-view" }, class: "bt-view" },
-      h("div", { class: "bt-card", role: "status", "aria-live": "polite" }, h("b", { class: "bt-head" }, "Đang mở Studio"),
+      h("div", { class: "bt-card", role: "status", "aria-live": "polite" }, h("b", { class: "bt-head" }, t("Opening the Studio")),
         h("ol", { data: { hook: "boot-steps" }, class: "bt-steps" }, ...STEPS.map((s, i) => h("li", { data: { step: s, state: i ? undefined : "now" } }, STEP_NAMES[s])))),
     ),
     blank("bt-insp"),
@@ -148,23 +148,23 @@ export function bootScreen(name?: string) {
     const name = rows[at].firstChild!.textContent!.trim();
     const after = num((performance.now() - t0) / 1000, { maximumFractionDigits: 1 });
     const details = [
-      "Vesper Studio: lỗi khi mở",
-      `Bước: ${name} (${STEPS[at]})`,
-      `Lỗi: ${error.message}`,
-      `Địa chỉ: ${location.href}`,
-      `Sau: ${after} s`,
-      `Trình duyệt: ${navigator.userAgent}`,
+      t("Vesper Studio: error at start-up"),
+      t("Step: {name} ({STEPS})", { name, STEPS: STEPS[at] }),
+      t("Error: {error}", { error: error.message }),
+      t("Address: {href}", { href: location.href }),
+      t("After: {after} s", { after }),
+      t("Browser: {userAgent}", { userAgent: navigator.userAgent }),
       `GPU: ${gpu()}`,
       "Stack:",
-      error.stack ?? "(không có)",
+      error.stack ?? t("(none)"),
     ].join("\n");
     frame.dataset.bootState = "error";
     rows[at].dataset.state = "fail";
     paint();
-    card.querySelector(".bt-head")!.textContent = "Không mở được Studio";
-    frame.querySelector(".bt-top span")!.textContent = "Lỗi khi mở";
-    const more = h("details", null, h("summary", null, "Chi tiết"), h("pre", null, details));
-    const copy = h("button", { data: { hook: "boot-copy" }, class: "bt-btn bt-copy", type: "button", "data-variant": "outline" }, "Chép chi tiết");
+    card.querySelector(".bt-head")!.textContent = t("The Studio did not open");
+    frame.querySelector(".bt-top span")!.textContent = t("Error at start-up");
+    const more = h("details", null, h("summary", null, t("Details")), h("pre", null, details));
+    const copy = h("button", { data: { hook: "boot-copy" }, class: "bt-btn bt-copy", type: "button", "data-variant": "outline" }, t("Copy the details"));
     copy.onclick = async () => {
       let ok = false;
       try {
@@ -175,10 +175,10 @@ export function bootScreen(name?: string) {
         more.open = true;
         getSelection()?.selectAllChildren(more.querySelector("pre")!);
       }
-      copy.textContent = ok ? "Đã chép" : "Không chép được: chọn sẵn trong Chi tiết";
-      setTimeout(() => (copy.textContent = "Chép chi tiết"), 2500);
+      copy.textContent = ok ? t("Copied") : t("Could not copy: the text is selected under Details");
+      setTimeout(() => (copy.textContent = t("Copy the details")), 2500);
     };
-    const reload = h("button", { class: "bt-btn", type: "button", on: { click: () => location.reload() } }, "Tải lại");
+    const reload = h("button", { class: "bt-btn", type: "button", on: { click: () => location.reload() } }, t("Reload"));
     // HIYUKI is the lightest item; an item named in the address may be what broke.
     const id = activeProject()
     const fallback = (import.meta.env.STUDIO_PACKAGES as Project[]).find(p=>p.id===id)?.lightItem
@@ -187,11 +187,11 @@ export function bootScreen(name?: string) {
       h(
         "div",
         { class: "bt-error", role: "alert" },
-        h("p", null, "Hỏng ở bước ", h("strong", null, name), "."),
-        h("code", { class: "bt-msg" }, error.message || "Lỗi không rõ"),
+        h("p", null, h("strong", null, t("It failed at the step {name}.", { name }))),
+        h("code", { class: "bt-msg" }, error.message || t("Unknown error")),
         h("div", { class: "bt-actions" }, reload, copy),
-        light ? h("a", { href: projectLink({ item: fallback! }) }, "Mở với mục nhẹ (?item="+fallback+")") : null,
-        h("a", { href: "/studio" }, "Quay về danh sách dự án"),
+        light ? h("a", { href: projectLink({ item: fallback! }) }, t("Open with a light item (?item={fallback})", { fallback })) : null,
+        h("a", { href: "/studio" }, t("Back to the project list")),
         more,
       ),
     );

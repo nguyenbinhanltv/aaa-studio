@@ -69,7 +69,7 @@ try {
   await v(() => window.__studio.ui.show('panel:inspector'))
   await v(() => window.__studio.ui.show('ws:charakuru'))
   await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 15000 })
-  await v(() => window.__studio.ui.show('tab:Bước'))
+  await v(() => window.__studio.ui.show('tab:step'))
   const byName = (name) => v((n) => window.__studio.avatar.state().characters.find((c) => c.name === n), name)
   const b = (await byName('Nhân vật mẫu B')).id
   const c = (await byName('Nhân vật mẫu C')).id

@@ -1,6 +1,7 @@
 // Studio v2 A1, arena 2: Sân thủy mặc. Rice paper behind, a ring of ink-wash mountains around the stage, a floor of paper
 // with an ink pool and an ensō stroke where the fighter stands, and one band of mist hiding the floor's rim. Every texture is
 // painted here on a canvas (seeded, so each page paints the same); nothing comes from public/.
+import { say } from "../../../../packages/project-api/words";
 import * as T from "three";
 import type { Arena } from "../../../../packages/project-api/environment";
 
@@ -226,7 +227,7 @@ export function inkWashStage(scene: T.Scene): Arena {
   scene.add(root);
   return {
     id: "ink-wash-stage", ownGround:true,
-    label: "Sân thủy mặc",
+    label: say("Ink wash stage", "Sân thủy mặc"),
     key: "2",
     root,
     lights: { fill: 0.75 },

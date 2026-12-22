@@ -3,6 +3,7 @@
 // and its own cancel moment (72 % of the contact, as the lab's button). The stage, the lens pass and the camera rule
 // are arts-lab.mjs's own, line for line; the spell factories are the ones moved byte for byte into packages/vfx/library/.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/arts.md.
+import { t } from "../../lang";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
@@ -11,6 +12,7 @@ import { cast, packs, type Cast } from "../../../../packages/vfx/library/arts.mj
 import { stageSource } from "../../../../packages/project-api/stage-source";
 import type { LabHost } from "../labhost";
 import type { EffectSource } from "../source";
+import { libName } from "./names";
 
 const FPS = 60;
 const GLOW = "glow";
@@ -28,7 +30,7 @@ export function artsRoom(): LabHost {
   let state = (): ArtsState => ({ camera: null });
   return {
     id: "arts",
-    title: "Lục thức",
+    title: t("Six Arts"),
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera;
@@ -135,7 +137,7 @@ export function artsRoom(): LabHost {
         Object.entries(items).map(([id, [name, color, contact, duration, initial]]) =>
           stageSource({
             id: "lib:arts:" + id,
-            name: `${family} · ${name}`,
+            name: `${libName(family)} · ${libName(name)}`,
             fps: FPS,
             seconds: duration,
             loop: true,
@@ -145,7 +147,7 @@ export function artsRoom(): LabHost {
               { at: contact * 0.72, kind: "cancel" },
               { at: contact, kind: "impact" },
             ],
-            layers: () => [{ id: GLOW, name: "Quầng sáng", hint: "Tắt để xem hình chính khi không có bloom." }],
+            layers: () => [{ id: GLOW, name: t("Glow"), hint: t("Turn it off to see the main shapes without bloom.") }],
             draw(at, s, off) {
               now = { id, color, t: Math.min(Math.max(0, at), duration), mode: s.outcome === "miss" || s.outcome === "cancel" ? s.outcome : "hit", cancelAt: s.cancelAt / FPS, glow: !off(GLOW) };
               pose();
@@ -168,21 +170,21 @@ export function artsRoom(): LabHost {
       );
       const contacts = new Map(packs.flatMap(([, items]) => Object.entries(items).map(([id, spell]) => [id, spell[2]] as const)));
       // The first frame at or after the contact: the impact starts there.
-      ctx.command("room.contact", "Điểm chạm", () => now && ctx.seek(Math.ceil((contacts.get(now.id) ?? 0) * FPS - 1e-9)), "Tua tới điểm chạm của chiêu đang xem");
+      ctx.command("room.contact", t("Hit point"), () => now && ctx.seek(Math.ceil((contacts.get(now.id) ?? 0) * FPS - 1e-9)), t("Go to the hit of the move on show"));
       ctx.command(
         "room.home",
-        "Góc gốc",
+        t("First view"),
         () => {
           home();
           pose();
           view.draw();
         },
-        "Đưa máy quay về góc nhìn ban đầu",
+        t("Turn the camera back to the view it opened with"),
       );
       const tip = document.createElement("em");
       tip.className = "vx-note";
       tip.dataset.hook = "room-note";
-      tip.textContent = "Kéo trong khung để xoay, cuộn để thu phóng. Hiệu ứng không gian và điện ảnh hợp góc nhìn chính diện.";
+      tip.textContent = t("Drag in the picture to turn, scroll to zoom. Space and cinematic effects look best from the front.");
       ctx.panel.append(tip);
       unmount = () => {
         controls.removeEventListener("change", onOrbit);

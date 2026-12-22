@@ -14,6 +14,7 @@
 // is one entry of the Studio's history (Ctrl+Z) and one save (PATCH early {proportion} or {threeView}), sent when the
 // gesture ends. A step already passed, or a character the agent works on, is shown read-only.
 // The parts are built on entering the step and every geometry and texture is given back on leaving it.
+import { t } from "../../lang";
 import "./proportion.css";
 import * as T from "three";
 import { renderHooks } from "../../renderhooks";
@@ -76,11 +77,11 @@ import {
 } from "./proportion-data";
 import { sampleGeometry, samplePicture, type SampleRole } from "./proportion-sample";
 
-const GROUP = "Xưởng nhân vật";
+const GROUP = t("Character workshop");
 /** What the step's frame says under its title. */
-export const PROPORTION_NOTE = "Bấm vào đầu hoặc thân để chọn phần. Kéo mũi tên để dời theo trục, quả cầu trắng để dời tự do, vòng trắng để đổi cỡ.";
-const PART_WORDS: Record<Part, string> = { head: "Đầu", body: "Thân" };
-const VIEW_WORDS: Record<GuideView, string> = { front: "Chính diện", side: "Bên phải" };
+export const PROPORTION_NOTE = t("Click the head or the body to choose the part. Drag an arrow to move along an axis, the white ball to move freely, the white ring to change the size.");
+const PART_WORDS: Record<Part, string> = { head: t("Head"), body: t("Body") };
+const VIEW_WORDS: Record<GuideView, string> = { front: t("Front view"), side: t("Right side") };
 /** The camera layers of the front and side frames' rulers (the main view sees neither). */
 const LAYER = { front: 5, side: 6 } as const;
 
@@ -301,11 +302,11 @@ function makeGizmo() {
     torusHit = new T.Mesh(new T.TorusGeometry(0.32, 0.035, 8, 48), hitMat());
   ring.add(torus, torusHit);
   group.add(ring);
-  handles.push({ key: "s", name: "Đổi cỡ", dir: null, hit: torusHit, vis: [torus] });
+  handles.push({ key: "s", name: t("Resize"), dir: null, hit: torusHit, vis: [torus] });
   const ball = new T.Mesh(new T.SphereGeometry(0.032, 20, 14), mat("--st-ink-handle", 0.95)),
     ballHit = new T.Mesh(new T.SphereGeometry(0.07, 12, 8), hitMat());
   group.add(ball, ballHit);
-  handles.push({ key: "free", name: "Dời tự do", dir: null, hit: ballHit, vis: [ball] });
+  handles.push({ key: "free", name: t("Move freely"), dir: null, hit: ballHit, vis: [ball] });
   group.traverse((o) => (o.renderOrder = 40));
   return { group, ring, handles };
 }
@@ -372,19 +373,19 @@ export function proportionStep(o: {
   }
   async function enter(id: string) {
     teardown();
-    const t = token;
+    const mine = token;
     loadedId = id;
     status.set("loading");
     let d: Data;
     try {
       d = asData(await api.getEarly(id));
     } catch (e) {
-      if (t !== token) return;
+      if (mine !== token) return;
       status.set("error");
-      o.note(`Không tải được tỉ lệ: ${errorWords(e)}`);
+      o.note(t("Could not load the proportions: {e}", { e: errorWords(e) }));
       return;
     }
-    if (t !== token) return;
+    if (mine !== token) return;
     stamp = d.updatedAt;
     data.set(d);
     prop.set(d.proportion);
@@ -406,18 +407,18 @@ export function proportionStep(o: {
       }
     } catch (e) {
       free(root);
-      if (t !== token) return;
+      if (mine !== token) return;
       status.set("error");
-      o.note(`Không mở được mô hình: ${errorWords(e)}`);
+      o.note(t("Could not open the model: {e}", { e: errorWords(e) }));
       return;
     }
-    if (t !== token) return void free(root);
+    if (mine !== token) return void free(root);
     group.add(root);
     for (const [view, v] of Object.entries(d.threeViews)) {
       if (!["front", "side", "back"].includes(view)) continue;
       try {
         const { map, pic } = await loadPicture(v.url);
-        if (t !== token) return void (map.dispose(), free(group));
+        if (mine !== token) return void (map.dispose(), free(group));
         const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map, transparent: true, opacity: 0.4, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
         mesh.renderOrder = -1;
         mesh.visible = false;
@@ -427,7 +428,7 @@ export function proportionStep(o: {
         // A picture that does not load only leaves its guide out, as in the kit.
       }
     }
-    if (t !== token) return void free(group);
+    if (mine !== token) return void free(group);
     const front = new T.Group(),
       side = new T.Group();
     group.add(front, side);
@@ -503,8 +504,8 @@ export function proportionStep(o: {
           data.set({ ...d, threeView: tv.peek() });
         }
       } catch (e) {
-        o.toast(`Không lưu được tỉ lệ: ${errorWords(e)}`);
-        o.note(`Không lưu được tỉ lệ: ${errorWords(e)}`);
+        o.toast(t("Could not save the proportions: {e}", { e: errorWords(e) }));
+        o.note(t("Could not save the proportions: {e}", { e: errorWords(e) }));
         if (id === loadedId) stamp = null;
       } finally {
         saving--;
@@ -562,14 +563,14 @@ export function proportionStep(o: {
   }
 
   /* ---------- actions ---------- */
-  const NUM_WORDS: Record<NumKey, string> = { h: "Chiều cao", s: "Cỡ", x: "Trái phải", y: "Lên xuống", z: "Trước sau" };
+  const NUM_WORDS: Record<NumKey, string> = { h: t("Height"), s: t("Size"), x: t("Left and right"), y: t("Up and down"), z: t("Forward and back") };
   /** A number of the Nhập số boxes, as the kit's input(): live while it moves, one entry when it ends. */
   function numberLive(key: NumKey, value: number) {
     const p = prop.peek();
     if (!p || !editable.peek()) return false;
     const e = numberEdit(p, part.peek(), key, value, dims.peek());
     if (!e) return false;
-    begin(`Tỉ lệ: ${key === "h" ? "Chiều cao" : PART_WORDS[e.part] + ", " + NUM_WORDS[key].toLowerCase()}`);
+    begin(t("Proportions: {x}", { x: key === "h" ? t("Height") : PART_WORDS[e.part] + ", " + NUM_WORDS[key].toLowerCase() }));
     setPart(e.part, e);
     return true;
   }
@@ -584,7 +585,7 @@ export function proportionStep(o: {
   function reset() {
     const p = prop.peek();
     if (!p || !editable.peek()) return false;
-    begin(`Tỉ lệ: ${PART_WORDS[part.peek()]} về mặc định`);
+    begin(t("Proportions: {PART_WORDS} back to default", { PART_WORDS: PART_WORDS[part.peek()] }));
     prop.set(resetPart(p, part.peek()));
     placeNow();
     measure();
@@ -595,10 +596,10 @@ export function proportionStep(o: {
     part.set(a === "head" || a === "body" ? a : part.peek() === "head" ? "body" : "head");
     return part.peek();
   }
-  const GUIDE_WORDS: Record<GuideKey, string> = { scale: "cỡ", y: "lên xuống", x: "trái phải", opacity: "độ đục" };
+  const GUIDE_WORDS: Record<GuideKey, string> = { scale: t("size"), y: t("up and down"), x: t("left and right"), opacity: t("opacity") };
   function guideLive(key: GuideKey, value: number) {
     if (!editable.peek() || !Number.isFinite(value)) return false;
-    guideBegin(`Ảnh ba mặt: ${GUIDE_WORDS[key]}`);
+    guideBegin(t("Three-view image: {GUIDE_WORDS}", { GUIDE_WORDS: GUIDE_WORDS[key] }));
     tv.set(guideEdit(tv.peek(), key, value, fitting.peek()));
     return true;
   }
@@ -612,30 +613,30 @@ export function proportionStep(o: {
   }
   function toggleGuides(a: unknown) {
     if (!editable.peek()) return false;
-    guideBegin("Ảnh ba mặt: hiện hoặc ẩn");
+    guideBegin(t("Three-view image: show or hide"));
     tv.set({ ...tv.peek(), visible: typeof a === "boolean" ? a : !tv.peek().visible });
     guideEnd();
     return tv.peek().visible;
   }
   function resetGuides() {
     if (!editable.peek()) return false;
-    guideBegin("Ảnh ba mặt về mặc định");
+    guideBegin(t("Three-view image back to default"));
     tv.set(guideReset(tv.peek()));
     guideEnd();
     return true;
   }
 
   const inStep = () => ready();
-  const why = () => (!o.shown.peek() ? "chỉ dùng trong Xưởng nhân vật" : !active() ? "chỉ dùng ở bước Tỉ lệ" : status() === "empty" ? "chưa ghép đầu và thân" : status() !== "ready" ? "đang tải mô hình" : undefined);
-  const whyEdit = () => why() ?? (o.locked() ? "agent đang làm nhân vật này" : ro() ? "đang xem lại bước đã qua" : undefined);
+  const why = () => (!o.shown.peek() ? t("only in the Character workshop") : !active() ? t("only in the Proportions step") : status() === "empty" ? t("the head and body are not joined yet") : status() !== "ready" ? t("the model is loading") : undefined);
+  const whyEdit = () => why() ?? (o.locked() ? t("the agent is working on this character") : ro() ? t("this is a past step") : undefined);
   const list: Command[] = [
-    { id: "avatar.part", title: "Đổi phần chỉnh tỉ lệ (đầu, thân)", group: GROUP, keys: ["Shift+P"], enabled: inStep, why, run: choosePart },
-    { id: "avatar.propSet", title: "Đặt số tỉ lệ", group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
-    { id: "avatar.propReset", title: "Đưa phần đang chỉnh về mặc định", group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
-    { id: "avatar.guides", title: "Hiện hoặc ẩn ảnh ba mặt", group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: toggleGuides },
-    { id: "avatar.guideView", title: "Chọn ảnh ba mặt để khớp", group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? "nhân vật chưa có ảnh ba mặt", run: (v) => (v === "front" || v === "side" ? (fitting.set(v), v) : false) },
-    { id: "avatar.guideSet", title: "Đặt số ảnh ba mặt", group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: setGuide },
-    { id: "avatar.guideReset", title: "Đưa ảnh ba mặt về mặc định", group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? "nhân vật chưa có ảnh ba mặt", run: resetGuides },
+    { id: "avatar.part", title: t("Change the part being set (head, body)"), group: GROUP, keys: ["Shift+P"], enabled: inStep, why, run: choosePart },
+    { id: "avatar.propSet", title: t("Set a proportion number"), group: GROUP, enabled: () => editable(), why: whyEdit, run: setNumber },
+    { id: "avatar.propReset", title: t("Put the part being set back to default"), group: GROUP, enabled: () => editable(), why: whyEdit, run: reset },
+    { id: "avatar.guides", title: t("Show or hide the three-view image"), group: GROUP, keys: ["Shift+H"], enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: toggleGuides },
+    { id: "avatar.guideView", title: t("Choose the three-view image to match"), group: GROUP, enabled: () => inStep() && hasGuides(), why: () => why() ?? t("the character has no three-view images yet"), run: (v) => (v === "front" || v === "side" ? (fitting.set(v), v) : false) },
+    { id: "avatar.guideSet", title: t("Set a three-view number"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: setGuide },
+    { id: "avatar.guideReset", title: t("Put the three-view image back to default"), group: GROUP, enabled: () => editable() && hasGuides(), why: () => whyEdit() ?? t("the character has no three-view images yet"), run: resetGuides },
   ];
   commands.add(...list);
   offer("avatar.part", () => (["head", "body"] as const).map((p) => ({ label: PART_WORDS[p], args: p })));
@@ -643,13 +644,13 @@ export function proportionStep(o: {
 
   /* ---------- inspector: Bước, the step's tools ---------- */
   const state = h("p", { class: "av-muted", "aria-live": "polite" });
-  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.part", args: p, attrs: { data: { part: p }, title: `Chỉnh ${PART_WORDS[p].toLowerCase()} (Shift+P đổi phần)` } }, PART_WORDS[p]));
-  const parts = h("div", { class: "av-prop-parts", role: "group", "aria-label": "Phần đang chỉnh" }, ...partButtons);
+  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.part", args: p, attrs: { data: { part: p }, title: t("Set the {PART_WORDS} (Shift+P changes the part)", { PART_WORDS: PART_WORDS[p].toLowerCase() }) } }, PART_WORDS[p]));
+  const parts = h("div", { class: "av-prop-parts", role: "group", "aria-label": t("Part being set") }, ...partButtons);
   const DIM_WORDS: [keyof Dims, string][] = [
-    ["h", "Chiều cao"],
-    ["head", "Cao đầu"],
-    ["sh", "Ngang vai"],
-    ["leg", "Dài chân"],
+    ["h", t("Height")],
+    ["head", t("Head height")],
+    ["sh", t("Shoulder width")],
+    ["leg", t("Leg length")],
   ];
   const dimCells = new Map<keyof Dims, HTMLElement>();
   const dimList = h(
@@ -668,23 +669,23 @@ export function proportionStep(o: {
     f.root.dataset.num = key;
     return { key, f };
   });
-  const resetButton = button({ variant: "outline", size: "sm", cmd: "avatar.propReset", attrs: { title: "Đưa phần đang chỉnh về cỡ 100% trên chỗ ngồi của nó" } }, "Về mặc định");
-  const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: "Hiện hoặc ẩn ảnh ba mặt (Shift+H)", data: { guides: "" } } }, "Hiện ảnh ba mặt");
+  const resetButton = button({ variant: "outline", size: "sm", cmd: "avatar.propReset", attrs: { title: t("Put the part being set back to 100% at its own place") } }, t("Back to default"));
+  const guideToggle = button({ variant: "outline", size: "sm", cmd: "avatar.guides", attrs: { title: t("Show or hide the three-view image (Shift+H)"), data: { guides: "" } } }, t("Show the three-view image"));
   const viewButtons = (["front", "side"] as const).map((v) => button({ variant: "outline", size: "sm", cmd: "avatar.guideView", args: v, attrs: { data: { fit: v } } }, VIEW_WORDS[v]));
   const guideField = (key: GuideKey, label: string, min: number, max: number, step: number, unit: string) => {
     const f = numberField({ label, min, max, step, unit, value: 0, attrs: { data: { guide: key } }, onInput: (v) => void guideLive(key, v), onCommit: guideEnd });
     f.root.dataset.guide = key;
     return { key, f };
   };
-  const guideFields = [guideField("opacity", "Độ đục", 0, 100, 1, "%"), guideField("scale", "Cỡ ảnh", 80, 120, 1, "%"), guideField("y", "Ảnh lên xuống", -10, 10, 0.5, "cm"), guideField("x", "Ảnh trái phải", -10, 10, 0.5, "cm")];
-  const guideResetButton = button({ variant: "outline", size: "sm", cmd: "avatar.guideReset" }, "Ảnh về mặc định");
+  const guideFields = [guideField("opacity", t("Opacity"), 0, 100, 1, "%"), guideField("scale", t("Image size"), 80, 120, 1, "%"), guideField("y", t("Image up and down"), -10, 10, 0.5, "cm"), guideField("x", t("Image left and right"), -10, 10, 0.5, "cm")];
+  const guideResetButton = button({ variant: "outline", size: "sm", cmd: "avatar.guideReset" }, t("Image back to default"));
   const guideBox = h(
     "section",
-    { class: "av-prop-sec", "aria-label": "Ảnh ba mặt" },
-    h("h4", { class: "av-prop-head" }, "Ảnh ba mặt"),
-    h("p", { class: "av-muted" }, "Hiện sau mô hình ở khung Chính diện và Bên phải."),
+    { class: "av-prop-sec", "aria-label": t("Three-view image") },
+    h("h4", { class: "av-prop-head" }, t("Three-view image")),
+    h("p", { class: "av-muted" }, t("Shown behind the model in the Front view and Right side frames.")),
     guideToggle,
-    h("div", { class: "av-prop-parts", role: "group", "aria-label": "Ảnh đang khớp" }, ...viewButtons),
+    h("div", { class: "av-prop-parts", role: "group", "aria-label": t("Image being matched") }, ...viewButtons),
     ...guideFields.map((g) => g.f.root),
     guideResetButton,
   );
@@ -692,9 +693,9 @@ export function proportionStep(o: {
     "div",
     { class: "av-prop", hidden: true, data: { ui: "avatar-proportion" } },
     state,
-    h("section", { class: "av-prop-sec", "aria-label": "Phần đang chỉnh" }, h("h4", { class: "av-prop-head" }, "Phần đang chỉnh"), parts),
-    h("section", { class: "av-prop-sec", "aria-label": "Số đo" }, h("h4", { class: "av-prop-head" }, "Số đo"), dimList),
-    h("section", { class: "av-prop-sec", "aria-label": "Nhập số" }, h("h4", { class: "av-prop-head" }, "Nhập số"), ...numbers.map((n) => n.f.root), resetButton),
+    h("section", { class: "av-prop-sec", "aria-label": t("Part being set") }, h("h4", { class: "av-prop-head" }, t("Part being set")), parts),
+    h("section", { class: "av-prop-sec", "aria-label": t("Measures") }, h("h4", { class: "av-prop-head" }, t("Measures")), dimList),
+    h("section", { class: "av-prop-sec", "aria-label": t("Type numbers") }, h("h4", { class: "av-prop-head" }, t("Type numbers")), ...numbers.map((n) => n.f.root), resetButton),
     guideBox,
   );
   o.tools.append(panel);
@@ -707,7 +708,7 @@ export function proportionStep(o: {
       r = ro();
     panel.hidden = !on;
     if (!on) return;
-    put(state, st === "loading" ? "Đang tải mô hình…" : st === "empty" ? "Chưa có đầu và thân ghép: nhờ agent ở bước Kiểm mesh." : st === "error" ? "Không mở được mô hình của bước này." : o.locked() ? "Agent đang làm nhân vật này: chỉ xem." : r ? "Bước đã qua: chỉ xem. Làm lại từ bước này để sửa." : keyText("Mỗi thay đổi tự lưu; Ctrl+Z để hoàn tác."));
+    put(state, st === "loading" ? t("Loading the model…") : st === "empty" ? t("The head and body are not joined yet: ask the agent in the Check meshes step.") : st === "error" ? t("This step's model could not be opened.") : o.locked() ? t("The agent is working on this character: view only.") : r ? t("A past step: view only. Go back to this step to change it.") : keyText(t("Every change saves itself; Ctrl+Z to undo.")));
     for (const s of panel.querySelectorAll<HTMLElement>(".av-prop-sec")) s.hidden = st !== "ready";
     guideBox.hidden = st !== "ready" || !hasGuides();
   });
@@ -747,8 +748,8 @@ export function proportionStep(o: {
   });
 
   /* ---------- the frame: the source picture ---------- */
-  const sourceImg = h("img", { alt: "Ảnh nguồn" });
-  const source = h("figure", { class: "av-prop-source", hidden: true }, sourceImg, h("figcaption", null, "Ảnh nguồn"));
+  const sourceImg = h("img", { alt: t("Source picture") });
+  const source = h("figure", { class: "av-prop-source", hidden: true }, sourceImg, h("figcaption", null, t("Source picture")));
   o.frame.append(source);
   effect(() => {
     const url = active() ? (data()?.source?.url ?? null) : null;
@@ -760,8 +761,8 @@ export function proportionStep(o: {
   const catcher = h("div", { class: "av-prop-catch", "aria-hidden": "true" });
   // The handle's name under the mouse, for the eye only (the handles are not reachable by keyboard; Nhập số is).
   const tip = h("span", { class: "av-prop-tip", "aria-hidden": "true", hidden: true });
-  const figs = (["front", "side"] as const).map((v) => h("figure", { class: "av-prop-view", data: { view: v }, "aria-label": `Khung ${VIEW_WORDS[v]}` }, h("figcaption", null, VIEW_WORDS[v])));
-  const freeTag = h("span", { class: "av-prop-free" }, "Tự do");
+  const figs = (["front", "side"] as const).map((v) => h("figure", { class: "av-prop-view", data: { view: v }, "aria-label": VIEW_WORDS[v] }, h("figcaption", null, VIEW_WORDS[v])));
+  const freeTag = h("span", { class: "av-prop-free" }, t("Free", "view"));
   const views = h("div", { class: "av-prop-views", hidden: true, data: { ui: "avatar-views" } }, ...figs);
   o.viewport.prepend(catcher);
   o.viewport.append(freeTag, views, tip);
@@ -973,7 +974,7 @@ export function proportionStep(o: {
     e.preventDefault();
     const p = prop.peek()!,
       which = part.peek();
-    begin(`Tỉ lệ: ${PART_WORDS[which]}, ${hd.name.toLowerCase()}`);
+    begin(t("Proportions: {PART_WORDS}, {name}", { PART_WORDS: PART_WORDS[which], name: hd.name.toLowerCase() }));
     drag = { ...dragStart(hd.key, hd.dir, e.clientX, e.clientY, anchor(), which === "head" ? { scale: p.headScale, off: p.headOff } : { scale: p.bodyScale, off: p.bodyOff }, mainCam, canvasRect), pointer: e.pointerId };
     catcher.setPointerCapture(e.pointerId);
     catcher.dataset.drag = "";

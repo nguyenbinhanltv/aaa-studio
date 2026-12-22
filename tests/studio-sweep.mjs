@@ -97,7 +97,7 @@ const looks = (page) => page.evaluate((legacy) => {
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const el = n.parentElement
     const flat = n.textContent.replace(/\s+/g, '')
-    if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], [data-pane="Sổ nhân vật"], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    if (!flat || !el || el.closest('#st-browser, #st-top, [data-ui=palette], [role=tree], [data-pane="book"], script, style') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     for (const w of legacy) if (flat.includes(w.replace(/\s+/g, '')) && !where[w]) {
       const at = el.closest('[id], [data-ui]')
       where[w] = at ? (at.id ? '#' + at.id : '[data-ui=' + at.dataset.ui + ']') : el.tagName.toLowerCase()

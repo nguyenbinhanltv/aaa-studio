@@ -1,6 +1,7 @@
 // Xưởng nhân vật with no character yet (UX8, docs/planning/studio-redesign.md): the two ways to begin, as cards on the
 // viewport, and the whole road in the Bước pane, so a first character can be made without the guide. The viewport is
 // the one place that says there is no character; the browser shows only its count.
+import { t } from "../lang";
 import { h } from "../ui/dom";
 import { button } from "../ui/button";
 import { icon, type IconName } from "../ui/icons";
@@ -8,13 +9,13 @@ import { STEPS } from "./steps";
 
 /** Who does what on each step, one line each (STEPS says the same at more length once a character is open). */
 const ROAD: Record<string, string> = {
-  source: "Bạn đưa một ảnh. Agent vẽ 8 ảnh từ ảnh đó.",
-  images: "Bạn duyệt ảnh. Agent dựng mesh đầu và thân.",
-  candidates: "Bạn xoay xem mesh. Agent vẽ texture rồi ghép.",
-  proportion: "Bạn chỉnh cỡ đầu và thân. Agent gắn xương.",
-  rig: "Bạn thử khớp và lò xo. Agent dựng biểu cảm.",
-  expressions: "Bạn xem từng biểu cảm.",
-  review: "Bạn cho nhân vật đi thử rồi bấm Hoàn tất.",
+  source: t("You give one picture. The agent draws 8 images from it."),
+  images: t("You approve the images. The agent builds the head and body meshes."),
+  candidates: t("You turn the meshes round. The agent paints the textures and joins them."),
+  proportion: t("You set the size of the head and body. The agent adds the bones."),
+  rig: t("You try the joints and springs. The agent makes the expressions."),
+  expressions: t("You look at each expression."),
+  review: t("You let the character walk, then press Finish."),
 };
 
 const card = (cmd: string, name: IconName, title: string, text: string, key: string) =>
@@ -37,16 +38,16 @@ const card = (cmd: string, name: IconName, title: string, text: string, key: str
 export const startCards = () =>
   h(
     "section",
-    { class: "av-start pointer-events-none absolute inset-0 @container grid place-items-center overflow-auto p-6", "aria-label": "Bắt đầu", hidden: true, data: { ui: "avatar-start" } },
+    { class: "av-start pointer-events-none absolute inset-0 @container grid place-items-center overflow-auto p-6", "aria-label": t("Start"), hidden: true, data: { ui: "avatar-start" } },
     h(
       "div",
       { class: "pointer-events-auto flex w-full max-w-[640px] flex-col gap-4 rounded-2xl bg-ground p-6 font-sans shadow-float" },
-      h("h2", { class: "m-0 text-xl font-semibold text-fg" }, "Chưa có nhân vật nào"),
+      h("h2", { class: "m-0 text-xl font-semibold text-fg" }, t("No characters yet")),
       h(
         "div",
         { class: "grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2" },
-        card("avatar.create", "image", "Tạo nhân vật mới", "Bắt đầu từ một ảnh vẽ. Agent làm phần nặng, bạn duyệt từng bước.", "Shift+N"),
-        card("avatar.import", "folder", "Nhập tệp .charakit", "Làm tiếp một nhân vật đã xuất ra tệp trước đó.", "Shift+I"),
+        card("avatar.create", "image", t("Make a new character"), t("Start from one drawing. The agent does the heavy work, you approve each step."), "Shift+N"),
+        card("avatar.import", "folder", t("Import a .charakit file"), t("Go on with a character that was exported to a file."), "Shift+I"),
       ),
     ),
   );
@@ -55,8 +56,8 @@ export const startCards = () =>
 export const road = () =>
   h(
     "section",
-    { data: { hook: "avatar-road" }, class: "av-road flex flex-col gap-4 font-sans", "aria-label": "Bảy bước làm một nhân vật", hidden: true },
-    h("h3", { class: "m-0 text-md font-semibold text-fg" }, "Bảy bước làm một nhân vật"),
+    { data: { hook: "avatar-road" }, class: "av-road flex flex-col gap-4 font-sans", "aria-label": t("The seven steps to make a character"), hidden: true },
+    h("h3", { class: "m-0 text-md font-semibold text-fg" }, t("The seven steps to make a character")),
     h(
       "ol",
       { class: "m-0 flex list-none flex-col gap-3 p-0" },
@@ -69,5 +70,5 @@ export const road = () =>
         ),
       ),
     ),
-    h("p", { class: "m-0 rounded-lg bg-inset p-3 text-xs text-dim" }, "Agent là phiên Claude Code hoặc Codex của bạn. Studio soạn sẵn lời nhờ, bạn chép rồi dán vào đó."),
+    h("p", { class: "m-0 rounded-lg bg-inset p-3 text-xs text-dim" }, t("The agent is your own Claude Code or Codex session. The Studio writes the request; you copy it and paste it there.")),
   );

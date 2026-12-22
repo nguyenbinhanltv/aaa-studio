@@ -8,6 +8,7 @@
 // swaps its file. The list is read again when Nhân vật or Hoạt ảnh opens, so a character finished a moment ago is there.
 // The routes are called through the workshop's one client (avatarRoutes() of ../avatar/api.ts, U4.9): a refusal is
 // told in its Vietnamese words, never as its code or HTTP status.
+import { t } from "../lang";
 import { avatarRoutes, errorWords } from "../avatar/api";
 import { commands } from "../ui/commands";
 import { offer } from "../ui/palette";
@@ -39,7 +40,7 @@ type Stand = ReturnType<typeof vrmStand>;
 export const PROJECT_ITEM = "avatar:";
 /** The workshop's walk, the clip of every VRM the project made or saved (./saved.ts too). */
 export const WALK = new URL("../../../packages/avatar/assets/elyth-base-walk.vrma", import.meta.url).href;
-export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: "Đi bộ", loop: true, files: ["walk"] }];
+export const WALK_ROWS: readonly VrmRow[] = [{ name: "walk", label: t("Walk"), loop: true, files: ["walk"] }];
 const ROWS = WALK_ROWS;
 
 export function projectCharacters(o: {
@@ -116,10 +117,10 @@ export function projectCharacters(o: {
     try {
       keep(await call<ProjectCharacter>("POST", `/${encodeURIComponent(c.id)}/versions/${version}/pick`, { json: {} }));
       rev.set(rev.peek() + 1);
-      o.toast(`${c.name}: dùng bản ${version}`);
+      o.toast(t("{name}: now version {version}", { name: c.name, version }));
       return true;
     } catch (e) {
-      o.toast(`Không đổi được bản của ${c.name}: ${errorWords(e)}`, { error: true });
+      o.toast(t("Could not change the version of {name}: {e}", { name: c.name, e: errorWords(e) }), { error: true });
       return false;
     }
   }
@@ -127,17 +128,17 @@ export function projectCharacters(o: {
   const argsOf = (a: unknown) => (a && typeof a === "object" ? (a as { item?: unknown; version?: unknown }) : {});
   commands.add({
     id: "char.version",
-    title: "Dùng một bản khác của nhân vật (quay lại bản trước)",
-    group: "Nhân vật",
+    title: t("Use another version of the character (go back to an earlier one)"),
+    group: t("Characters"),
     enabled: () => list.size > 0,
-    why: () => "dự án chưa có nhân vật nào làm xong ở Xưởng nhân vật",
+    why: () => t("the project has no character finished in the Character workshop yet"),
     run: (a) => {
       const { item, version } = argsOf(a);
       return typeof item === "string" && typeof version === "number" && pick(item, version);
     },
   });
   offer("char.version", () =>
-    [...list.entries()].flatMap(([item, c]) => c.versions.filter((v) => v.version !== c.current).map((v) => ({ args: { item, version: v.version }, label: `${c.name}: bản ${v.version}` }))),
+    [...list.entries()].flatMap(([item, c]) => c.versions.filter((v) => v.version !== c.current).map((v) => ({ args: { item, version: v.version }, label: t("{name}: version {version}", { name: c.name, version: v.version }) }))),
   );
 
   return {
@@ -158,7 +159,7 @@ export function projectCharacters(o: {
         item,
         files: [],
         origin: "project",
-        notes: `Nhân vật VRM làm xong ở Xưởng nhân vật (${c.id}). Mỗi lần Hoàn tất hay xong một thay đổi là một bản mới; chọn bản cũ để quay lại.`,
+        notes: t("A VRM character finished in the Character workshop ({id}). Each Finish or finished change makes a new version; choose an older one to go back.", { id: c.id }),
       })),
     /** What a project item's stand shows now, for the tests (__studio.characters.project.shown()). */
     probe(item: string) {

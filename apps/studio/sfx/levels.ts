@@ -3,6 +3,7 @@
 // heard at once; "Lưu trên máy" saves the document the way the project panel does (session.ts saveDocument()). Until then
 // it is unsaved work (U4.5): Đóng dự án names it, and a save in Tài nguyên carries it.
 // Without the local API (a build served on its own) there is no document, so no row.
+import { t } from "../lang";
 import { cueLevels } from "../project/parts";
 import { readPart, writePart } from "../project/extensions";
 import { resources } from "../project/installed";
@@ -12,6 +13,8 @@ import { connect, draft, lastSaved, saveDocument, trackUnsaved, watchDocument } 
 import { button } from "../ui/button";
 import { h } from "../ui/dom";
 import { numberField } from "../ui/field";
+
+const UNSAVED = t("Not saved yet");
 
 /** `own`: the session takes what is to stop with the project. */
 export function soundLevels(own: (cleanup: () => void) => void) {
@@ -24,21 +27,21 @@ export function soundLevels(own: (cleanup: () => void) => void) {
   };
   const now = () => ({ ...saved(), ...changed });
   const note = h("p", { class: "m-0 text-xs text-dim", role: "status" });
-  const save = button({ variant: "outline", size: "sm", disabled: true, attrs: { data: { act: "save-level" } }, onClick: () => void write() }, "Lưu trên máy");
+  const save = button({ variant: "outline", size: "sm", disabled: true, attrs: { data: { act: "save-level" } }, onClick: () => void write() }, t("Save on this machine"));
   const level = numberField({
-    label: "Mức phát",
+    label: t("Level", "sound"),
     min: 0,
     max: 200,
     step: 1,
     unit: "%",
     value: 100,
-    attrs: { title: "Mức của âm này trong dự án, nghe được ở mọi nơi dự án phát nó: Phòng tập, các clip và Nghe như trong trận" },
+    attrs: { title: t("This sound's level in the project, heard wherever the project plays it: the Training room, the clips and Hear it as in a fight") },
     onInput(v) {
       if (!key) return;
       changed[key] = v / 100;
       cueLevels.apply?.(now(), lastSaved()?.revision ?? 0);
       save.disabled = false;
-      note.textContent = "Chưa lưu";
+      note.textContent = UNSAVED;
     },
   });
   const root = h("div", { data: { hook: "sfx-level" }, class: "sfx-level flex flex-wrap items-center gap-3", hidden: true }, h("div", { class: "min-w-64 flex-1" }, level.root), save, note);
@@ -55,7 +58,7 @@ export function soundLevels(own: (cleanup: () => void) => void) {
       }
       if (left) cueLevels.apply?.(now(), doc.revision);
       save.disabled = !left;
-      if (!left && note.textContent === "Chưa lưu") note.textContent = "";
+      if (!left && note.textContent === UNSAVED) note.textContent = "";
       if (key) level.set(Math.round((now()[key] ?? 1) * 100));
     }),
   );
@@ -74,14 +77,14 @@ export function soundLevels(own: (cleanup: () => void) => void) {
   async function write() {
     if (!lastSaved()) return;
     save.disabled = true;
-    note.textContent = "Đang lưu…";
+    note.textContent = t("Saving…");
     try {
       const { cues } = await resources();
       const { refused, joined } = await saveDocument({ ...draft(), id: crypto.randomUUID(), names: { entry: (_, k) => cues[k] }, ask: askConflicts });
       const left = Object.keys(changed).length > 0;
       note.textContent = [
-        left ? "Chưa lưu" : "Đã lưu trên máy",
-        joined.length ? "Đã ghép từ cửa sổ khác: " + joined.join(", ") : "",
+        left ? UNSAVED : t("Saved on this machine"),
+        joined.length ? t("Joined from another window: {joined}", { joined: joined.join(", ") }) : "",
         ...refused.map((r) => r.message),
       ].filter(Boolean).join(". ");
     } catch (e) {

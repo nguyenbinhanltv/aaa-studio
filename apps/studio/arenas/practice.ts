@@ -6,6 +6,7 @@
 // Studio v2 L7: what the Studio was is its StudioState (apps/studio/state.ts): snapshot() on the way in, restore() on
 // the way out. Kept beside it: the fighter's ground position (the fight's, not the Studio's) and the VFX row that
 // played again and again.
+import { t } from "../lang";
 import type { CameraFrame, ProjectStage } from "../../../packages/project-api";
 import type { PracticeCapability, PracticeFighter } from "../../../packages/project-api/practice";
 import type { studioCamera } from "../camera";
@@ -53,14 +54,14 @@ export function practice(c: PracticeCtx) {
   bar.dataset.hook = "practice-bar";
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
-  bar.setAttribute("aria-label", "Phòng tập");
-  const chips = h("div", { class: "flex gap-1", role: "group", "aria-label": "Đối thủ", title: "Phím T đổi đối thủ" });
+  bar.setAttribute("aria-label", t("Training room"));
+  const chips = h("div", { class: "flex gap-1", role: "group", "aria-label": t("Opponent"), title: t("The T key changes the opponent") });
   for (const [kind, label, title] of practice.opponents) {
     // Studio v2 L1: commands of apps/studio/mount/room.ts (practice.opponent, practice.leave).
     chips.append(button({ variant: "outline", size: "sm", cmd: "practice.opponent", args: kind, attrs: { title, data: { opponent: kind } } }, label));
   }
-  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: "Trả bàn phím, chuột và camera cho Studio (Esc)", data: { act: "leave" } } }, "Thoát điều khiển ", h("kbd", null, "Esc"));
-  bar.append(h("strong", null, "Phòng tập"), chips, h("span", { class: "text-xs text-dim" }, "Phím ", h("kbd", null, "T"), " đổi đối thủ"), out);
+  const out = button({ variant: "outline", size: "sm", cmd: "practice.leave", attrs: { title: t("Give the keyboard, mouse and camera back to the Studio (Esc)"), data: { act: "leave" } } }, t("Leave control "), h("kbd", null, "Esc"));
+  bar.append(h("strong", null, t("Training room")), chips, h("span", { class: "text-xs text-dim" }, t("Key "), h("kbd", null, "T"), t(" changes the opponent")), out);
   c.shell.append(bar);
 
   /** Show who stands opposite; `tell` hands it to the fight too (a pick while the controls are the fight's). */

@@ -58,7 +58,7 @@ export function stageChecks(o: {
     }),
     eye: () => cam.seen.eye.toArray(),
     stops: (clip) => host.clips().find((c) => c.name === clip)?.stops ?? [],
-    pane: sh.tabs.inspector.pane("Kiểm thử"),
+    pane: sh.tabs.inspector.pane("checks"),
     beside: o.beside,
     // Studio v2 A4: the bundle carries the Kỹ năng tab's preset of now and puts it back on.
     presets: () => [skill.current()],

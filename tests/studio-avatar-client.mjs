@@ -59,7 +59,7 @@ try {
   const st = () => v(() => window.__studio.avatar.state())
   const frames = () => v(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const toasts = () => v(() => window.__toasts.slice())
-  const line = () => v(() => document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? '')
+  const line = () => v(() => document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? '')
 
   await v(() => window.__studio.avatar.show())
   await page.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 10000 })
@@ -106,6 +106,32 @@ try {
     assert(!got.some((t) => RAW.test(t)), `${name}: a raw code reached a toast: ${JSON.stringify(got)}`)
   }
   report.words = words
+
+  // ---- english: the same refusals on an English page, in English
+  const other = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage()
+  other.on('pageerror', (e) => errors.push(e.message))
+  await other.addInitScript(() => {
+    localStorage.setItem('aaa_studio_lang_v1', 'en')
+    window.__toasts = []
+    new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches('[data-hook="toast"]')) window.__toasts.push(n.textContent) }).observe(document, { childList: true, subtree: true })
+  })
+  await other.goto(demoURL(base + '?ws=animation'))
+  await other.waitForFunction(() => window.__studio?.ready, null, { timeout: 90000 })
+  await other.evaluate(() => window.__studio.ready)
+  await other.evaluate(() => window.__studio.avatar.show())
+  await other.waitForFunction(() => window.__studio.avatar.state().loaded, null, { timeout: 10000 })
+  await other.evaluate((id) => window.__studio.commands.run('avatar.pick', id), id)
+  for (const [name, expect] of [['kit code', 'The agent is working on this character. Wait for it, or stop the task, before editing.'], ['unknown code', 'The request is not valid.'], ['non-JSON 500', "The Studio's server had an error or did not answer. Try again."], ['no answer', "The Studio's server cannot be reached."]]) {
+    const answer = CASES.find((c) => c[0] === name)[1]
+    await other.route(target, (route) => (route.request().method() !== 'PATCH' ? route.fallback() : answer ? route.fulfill(answer) : route.abort('connectionrefused')))
+    await other.evaluate(() => (window.__toasts = []))
+    await other.evaluate((n) => window.__studio.commands.run('avatar.rename', n), 'Name for ' + name)
+    await other.waitForTimeout(150)
+    const got = await other.evaluate(() => window.__toasts)
+    await other.unroute(target)
+    assert(got.some((t) => t.includes('Could not rename it: ' + expect)), `English, ${name}: ${JSON.stringify(got)}`)
+  }
+  await other.context().close()
   say('words:', CASES.length, 'routed refusals, each in Vietnamese words, no code or status')
 
   // ---- thrown: plain errors under the client
@@ -180,7 +206,7 @@ try {
     const aborted = signal.aborted
     const calls = w.calls
     await new Promise((r) => setTimeout(r, 4500))
-    return { aborted, live: w.live, more: w.calls - calls, failure: document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? '' }
+    return { aborted, live: w.live, more: w.calls - calls, failure: document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? '' }
   })
   report.leave = leave
   say('leave:', JSON.stringify(leave))
@@ -194,7 +220,7 @@ try {
     api.listCharacters = (o = {}) => new Promise((_, fail) => o.signal?.addEventListener('abort', () => fail(o.signal.reason)))
     window.__studio.avatar.show()
   })
-  await page.waitForFunction(() => /không trả lời kịp/.test(document.querySelector('#studio [data-pane="Xưởng nhân vật"] [role="alert"]')?.textContent ?? ''), null, { timeout: 15000 })
+  await page.waitForFunction(() => /không trả lời kịp/.test(document.querySelector('#studio [data-pane="workshop"] [role="alert"]')?.textContent ?? ''), null, { timeout: 15000 })
   const timeoutLine = await line()
   await v(() => {
     const api = window.__studio.avatar.api

@@ -3,6 +3,7 @@
 // and moving the character to another when the agent reports `complete`. The ids are the kit's (project.json
 // `app.step`, the request kinds of charakuru/scripts/requests/kinds), so the data stays readable by the kit; the words
 // are the Studio's. Only two things change the step: a request's `complete`, or "Làm lại từ bước N" (remake).
+import { t } from "../lang";
 
 /** The kit's step ids, in order. */
 export const STEP_IDS = ["source", "images", "candidates", "proportion", "rig", "expressions", "review"] as const;
@@ -38,26 +39,26 @@ export interface Kind {
 }
 
 export const STEPS: readonly Step[] = [
-  { id: "source", n: 1, label: "Nguồn", does: "Tải ảnh gốc (PNG, JPEG, WebP, tới 20 MB) và ghi những đặc điểm cần giữ.", done: "Đủ 8 ảnh.", kinds: ["images"] },
-  { id: "images", n: 2, label: "Ảnh", does: "Đánh dấu chỗ cần sửa trên ảnh (bút, vòng, mũi tên, ghim hoặc cả ảnh) kèm ghi chú.", done: "Có một mesh đầu và một mesh thân.", kinds: ["models", "image-fix"] },
-  { id: "candidates", n: 3, label: "Kiểm mesh", does: "Xoay xem mesh, chọn làm lại đầu hoặc thân.", done: "Có bản ghép.", kinds: ["materials", "regenerate"] },
-  { id: "proportion", n: 4, label: "Tỉ lệ", does: "Chỉnh tỉ lệ và vị trí đầu, thân bằng gizmo, đặt ảnh ba mặt.", done: "Đã chuyển trọng số, có lò xo và VRM xem thử.", kinds: ["rig"] },
-  { id: "rig", n: 5, label: "Rig", does: "Thử khớp, lắc để xem lò xo.", done: "Đã gắn biểu cảm và có VRM xem thử.", kinds: ["expressions"] },
-  { id: "expressions", n: 6, label: "Biểu cảm", does: "Xem biểu cảm, chỉnh tầm nhìn, ghi chú nếu cần làm lại. Tự chuyển sang Chạy thử khi đã ưng.", done: "Người dùng tự chuyển sang bước 7.", kinds: ["expressions-redo"] },
-  { id: "review", n: 7, label: "Chạy thử", does: "Phát chuyển động đi bộ, đứng và VRMA riêng; điền thông tin VRM; bấm Hoàn tất.", done: "Có VRM xem thử.", kinds: [] },
-  { id: "finished", n: 0, label: "Đã xong", does: "Xem trước, xuất VRM hoặc .charakit; nhờ agent sửa màu, hình, độ lắc, mặt hay việc khác.", done: "Có VRM xem thử.", kinds: ["free"] },
+  { id: "source", n: 1, label: t("Source", "step"), does: t("Upload the original picture (PNG, JPEG or WebP, up to 20 MB) and write down the features to keep."), done: t("All 8 images are there."), kinds: ["images"] },
+  { id: "images", n: 2, label: t("Images"), does: t("Mark what to change on the images (pen, ring, arrow, pin or the whole image), each with a note."), done: t("There is one head mesh and one body mesh."), kinds: ["models", "image-fix"] },
+  { id: "candidates", n: 3, label: t("Check meshes"), does: t("Turn the meshes round; choose to make the head or the body again."), done: t("The joined model is there."), kinds: ["materials", "regenerate"] },
+  { id: "proportion", n: 4, label: t("Proportions"), does: t("Set the size and place of the head and body with the gizmo, and place the three-view images."), done: t("The weights are transferred, the springs and the preview VRM are there."), kinds: ["rig"] },
+  { id: "rig", n: 5, label: "Rig", does: t("Try the joints, shake to see the springs."), done: t("The expressions are in and the preview VRM is there."), kinds: ["expressions"] },
+  { id: "expressions", n: 6, label: t("Expressions"), does: t("Look at the expressions, set how far the eyes turn, write a note if one must be made again. Go on to Test run yourself when you are happy."), done: t("You go on to step 7 yourself."), kinds: ["expressions-redo"] },
+  { id: "review", n: 7, label: t("Test run"), does: t("Play the walk, the idle and your own VRMA motions; fill in the VRM details; press Finish."), done: t("The preview VRM is there."), kinds: [] },
+  { id: "finished", n: 0, label: t("Finished"), does: t("Preview it, export a VRM or .charakit file; ask the agent to change the colours, shape, sway, face or something else."), done: t("The preview VRM is there."), kinds: ["free"] },
 ];
 
 export const KINDS: readonly Kind[] = [
-  { id: "images", from: "source", to: "images", title: "Vẽ 8 ảnh và 3 ảnh ba mặt", makes: "Đầu và thân, mỗi phần bốn hướng, cùng ba mặt chính diện, cạnh phải, sau lưng." },
-  { id: "image-fix", from: "images", to: "images", title: "Vẽ lại ảnh đã đánh dấu", makes: "Chỉ những ảnh có dấu; ảnh khác giữ nguyên." },
-  { id: "models", from: "images", to: "candidates", title: "Dựng mesh đầu và thân", makes: "Mesh xám, chưa có texture, một cho đầu và một cho thân." },
-  { id: "regenerate", from: "candidates", to: "candidates", title: "Dựng lại đầu hoặc thân", makes: "Chỉ phần đã chọn; phần kia giữ nguyên." },
-  { id: "materials", from: "candidates", to: "proportion", title: "Tách phần, UV, texture và ghép", makes: "Texture 4K, ghép đầu và thân, vật liệu MToon." },
-  { id: "rig", from: "proportion", to: "rig", title: "Rig VRM, trọng số và lò xo", makes: "Rig VRM, chuyển trọng số từ rig mẫu, xương tóc và lò xo." },
-  { id: "expressions", from: "rig", to: "expressions", title: "Dựng 26 biểu cảm", makes: "Biểu cảm dựng trong Blender, gắn vào VRM xem thử." },
-  { id: "expressions-redo", from: "expressions", to: "expressions", title: "Làm lại biểu cảm", makes: "Sửa biểu cảm theo ghi chú; biểu cảm khác giữ nguyên." },
-  { id: "free", from: "finished", to: null, title: "Việc tự do", makes: "Sửa màu, hình, độ lắc, mặt hay việc khác trên nhân vật đã xong." },
+  { id: "images", from: "source", to: "images", title: t("Draw 8 images and 3 three-view images"), makes: t("The head and the body from four sides each, and the front, right and back views.") },
+  { id: "image-fix", from: "images", to: "images", title: t("Draw the marked images again"), makes: t("Only the images with marks; the others stay.") },
+  { id: "models", from: "images", to: "candidates", title: t("Build the head and body meshes"), makes: t("Grey meshes without textures, one for the head and one for the body.") },
+  { id: "regenerate", from: "candidates", to: "candidates", title: t("Build the head or the body again"), makes: t("Only the chosen part; the other stays.") },
+  { id: "materials", from: "candidates", to: "proportion", title: t("Split the parts, UVs, textures and join"), makes: t("4K textures, the head and body joined, MToon materials.") },
+  { id: "rig", from: "proportion", to: "rig", title: t("VRM rig, weights and springs"), makes: t("A VRM rig, weights transferred from the template rig, hair bones and springs.") },
+  { id: "expressions", from: "rig", to: "expressions", title: t("Make 26 expressions"), makes: t("Expressions made in Blender, put into the preview VRM.") },
+  { id: "expressions-redo", from: "expressions", to: "expressions", title: t("Make expressions again"), makes: t("Changes the expressions your notes name; the others stay.") },
+  { id: "free", from: "finished", to: null, title: t("Free request"), makes: t("Changes the colours, shape, sway, face or something else on the finished character.") },
 ];
 
 export const stepOf = (id: Place) => STEPS.find((s) => s.id === id)!;
@@ -67,42 +68,42 @@ export const placeIndex = (p: Place) => PLACES.indexOf(p);
 /** "Bước 3 · Kiểm mesh", or "Đã xong". */
 export const placeName = (p: Place) => {
   const s = stepOf(p);
-  return s.n ? `Bước ${s.n} · ${s.label}` : s.label;
+  return s.n ? t("Step {n} · {label}", { n: s.n, label: s.label }) : s.label;
 };
 
 /** The request's stages (charakuru/scripts/requests/store.mjs): draft (`preview`, not kept), copied, locked, running,
  *  failed; the request then ends as done, cancelled or dismissed (the kit's `ended` reasons). */
 export type Stage = "preview" | "copied" | "lock" | "run" | "failed";
-export const STAGE_WORDS: Record<Stage, string> = { preview: "Nháp", copied: "Đã chép, chờ agent", lock: "Agent đã nhận, đang khóa", run: "Agent đang chạy", failed: "Lỗi" };
+export const STAGE_WORDS: Record<Stage, string> = { preview: t("Draft"), copied: t("Copied, waiting for the agent"), lock: t("The agent took it, locking"), run: t("The agent is running"), failed: t("Error") };
 /** Stages in which the character is locked: every write is refused (409 locked). */
 export const RUNNING: readonly Stage[] = ["lock", "run"];
 export type Ended = "done" | "cancelled" | "dismissed";
-export const ENDED_WORDS: Record<Ended, string> = { done: "Xong", cancelled: "Đã hủy", dismissed: "Đã đóng" };
+export const ENDED_WORDS: Record<Ended, string> = { done: t("Done"), cancelled: t("Cancelled"), dismissed: t("Closed") };
 
 /** Round A7: the work list each kind reports through, in the Studio's words, one line for each line of the kit's
  *  (apps/api/avatar/requests/kinds, `progress --step i/n` points into it). The server sends the list in its store's
  *  language (a project's store answers in English), so the screen shows these when the counts match. */
 export const WORK: Record<KindId, readonly string[]> = {
-  images: ["Đọc ảnh gốc và đặc điểm cần giữ", "Vẽ đầu bốn hướng", "Vẽ thân bốn hướng", "Vẽ ba mặt", "Ghi ảnh vào nhân vật"],
-  "image-fix": ["Đọc dấu và ghi chú", "Vẽ lại ảnh có dấu", "Ghi ảnh vào nhân vật"],
-  models: ["Gửi 8 ảnh lên Tripo", "Dựng mesh đầu", "Dựng mesh thân", "Nhận và ghi mesh"],
-  regenerate: ["Gửi 4 ảnh lên Tripo", "Dựng lại mesh", "Nhận và thay mesh"],
-  materials: ["Tách đầu và thân thành phần", "Phân loại phần", "Trải UV", "Vẽ ảnh mẫu texture", "Vẽ texture cho từng phần", "Ghép", "Chỉnh sơ tỉ lệ"],
-  rig: ["Đặt xương", "Chuyển trọng số", "Dựng phần đung đưa", "Kiểm chuyển động"],
-  expressions: ["Dựng biểu cảm", "Chỉnh mắt và miệng", "Kiểm chớp mắt và hướng nhìn", "Gắn vào thân và ghi VRM"],
-  "expressions-redo": ["Dựng biểu cảm", "Chỉnh mắt và miệng", "Kiểm chớp mắt và hướng nhìn", "Gắn vào thân và ghi VRM"],
-  free: ["Đọc việc cần làm và ảnh kèm", "Sửa trong bản Blend làm việc", "Làm lại VRM xem thử", "Chạy kiểm tra tự động"],
+  images: [t("Read the original picture and the features to keep"), t("Draw the head from four sides"), t("Draw the body from four sides"), t("Draw the three views"), t("Save the images to the character")],
+  "image-fix": [t("Read the marks and notes"), t("Draw the marked images again", "stage"), t("Save the images to the character")],
+  models: [t("Send 8 images to Tripo"), t("Build the head mesh"), t("Build the body mesh"), t("Receive and save the meshes")],
+  regenerate: [t("Send 4 images to Tripo"), t("Build the mesh again"), t("Receive and replace the mesh")],
+  materials: [t("Split the head and body into parts"), t("Sort the parts"), t("Unwrap the UVs"), t("Draw the texture sample"), t("Paint each part's texture"), t("Join"), t("Set the rough proportions")],
+  rig: [t("Place the bones"), t("Transfer the weights"), t("Make the swaying parts"), t("Check the motion")],
+  expressions: [t("Make the expressions"), t("Adjust the eyes and mouth"), t("Check the blink and the gaze"), t("Put them on the body and write the VRM")],
+  "expressions-redo": [t("Make the expressions"), t("Adjust the eyes and mouth"), t("Check the blink and the gaze"), t("Put them on the body and write the VRM")],
+  free: [t("Read what to do and the picture sent with it"), t("Make the change in the working Blend file"), t("Make the preview VRM again"), t("Run the automatic checks")],
 };
 /** The work list to show: the Studio's words, or the server's when a kind's list is not the one known here. */
 export const workList = (r: { kind: KindId; steps: readonly string[] }) => (WORK[r.kind]?.length === r.steps.length ? WORK[r.kind] : r.steps);
 /** A request past its time limit (the server's `stale`): copied, locked or running with no sign from the agent. */
-export const STALE_WORDS = "Quá hạn, agent chưa báo";
+export const STALE_WORDS = t("Overdue, no report from the agent");
 /** What a free request is about (the kit's SKILLS: color, shape, sway, face, other). */
 export const FREE_SKILLS = [
-  ["color", "Màu và hoa văn", "Màu tóc, màu áo, hoa văn"],
-  ["shape", "Sửa dáng nhỏ", "Lọn tóc, độ dài tay áo"],
-  ["sway", "Phần đung đưa", "Cách đung đưa, độ cứng"],
-  ["face", "Thêm hoặc sửa biểu cảm", "Biểu cảm mới, dáng mắt"],
-  ["other", "Việc khác", "Viết tự do điều cần làm"],
+  ["color", t("Colours and patterns"), t("Hair colour, clothes colour, patterns")],
+  ["shape", t("Small changes of shape"), t("Locks of hair, sleeve length")],
+  ["sway", t("Swaying parts"), t("How they sway, how stiff they are")],
+  ["face", t("Add or change an expression"), t("A new expression, the shape of the eyes")],
+  ["other", t("Something else"), t("Write freely what to do")],
 ] as const;
 export type FreeSkill = (typeof FREE_SKILLS)[number][0];

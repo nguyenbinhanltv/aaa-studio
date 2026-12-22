@@ -203,7 +203,7 @@ async function arena() {
 
   // Typing in a field (the Kiểm thử tab's frame count, a field of the Phòng tập): 1 2 3 are digits.
   const countBox = '#studio [data-hook="qa"] input[type="number"]'
-  await show(page, 'tab:Kiểm thử')
+  await show(page, 'tab:checks')
   await ev((s) => { document.querySelector(s).value = '' }, countBox)
   await page.focus(countBox)
   await page.keyboard.press('2')
@@ -298,7 +298,7 @@ async function character() {
   const ev = (fn, arg) => page.evaluate(fn, arg)
   const wait = (ms) => page.waitForTimeout(ms)
   await ev(() => window.__studio.ui.show('ws:character'))
-  await ev(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await ev(() => window.__studio.ui.show('tab:book'))
   await wait(400)
 
   // The book.
@@ -312,7 +312,7 @@ async function character() {
   assert.equal(r.panel.from, 'scene', 'the asset table of a build')
 
   // Joints against the budgets (and the manifest), then the overlays: compiled once, no program after.
-  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await ev(() => window.__studio.ui.show('tab:rig'))
   const lightsOf = () => ev(() => JSON.stringify(window.__studio.arena().lights))
   const programs = () => ev(() => window.__studio.arena().programs)
   r.rigs = {}
@@ -369,11 +369,11 @@ async function character() {
   // A blendshape slider dragged (HIYUKI's face): 60 input events, 0 childList records in the inspector.
   await ev(() => window.__studio.choose('hiyuki'))
   await wait(900)
-  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await ev(() => window.__studio.ui.show('tab:rig'))
   await wait(300)
   r.slider = await ev(async () => {
     const box = document.querySelector('#st-inspector')
-    const d = box.querySelector('[data-pane="Rig"] details')
+    const d = box.querySelector('[data-pane="rig"] details')
     d.open = true
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const groups = [...d.querySelectorAll('[data-hook="rig-group"]')].map((g) => g.dataset.group)
@@ -399,7 +399,7 @@ async function character() {
   // A model from this machine: dummy.glb through the file field.
   const dummy = 'public/assets/dummy.glb'
   const tris = readGlb(dummy).triangles
-  await ev(() => window.__studio.ui.show('tab:Sổ nhân vật'))
+  await ev(() => window.__studio.ui.show('tab:book'))
   await wait(400)
   const mem = () => ev(() => { const l = window.__studio.perf.live(); return { geometries: l.geometries, textures: l.textures } })
   r.local = { before: await mem() }
@@ -438,7 +438,7 @@ async function character() {
   await q.evaluate(() => window.__studio.ready)
   await q.waitForFunction(() => window.__studio.now().name === 'idle', null, { timeout: 60000 })
   await q.evaluate(() => window.__studio.ui.show('ws:character'))
-  await q.evaluate(() => window.__studio.ui.show('tab:Rig'))
+  await q.evaluate(() => window.__studio.ui.show('tab:rig'))
   await q.waitForTimeout(900)
   r.alone = await q.evaluate(() => ({ item: window.__studio.state().item, ws: document.documentElement.dataset.studioWs, entry: window.__studio.characters.entry()?.id, joints: window.__studio.rig.info().skeletons.map((s) => s.joints) }))
   assert.deepEqual([r.alone.item, r.alone.ws, r.alone.entry], ['hiyuki', 'character', 'hiyuki'], '?item=hiyuki ' + JSON.stringify(r.alone))
@@ -463,12 +463,12 @@ async function inspect() {
     return !!e?.checkVisibility() && r.height > 40 && r.top < innerHeight && r.left < innerWidth
   }, pane)
   r.tools = {}
-  for (const [pane, tab] of [['Soi clip', 'tab'], ['Tham khảo', 'tab'], ['Chuyển động', 'dock'], ['Số đo', 'dock']]) {
+  for (const [pane, tab] of [['clip', 'tab'], ['reference', 'tab'], ['motion', 'dock'], ['measure', 'dock']]) {
     let clicks = 0
     if (!(await seen(pane))) {
       const at = await ev((ui) => {
         // a tab, or its button in the status bar while the bottom panel is closed
-        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio [data-hook="shortcuts"] button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.textContent) === ui), r = b?.getBoundingClientRect()
+        const b = [...document.querySelectorAll(`#studio [data-ui="${ui}"], #studio [data-hook="shortcuts"] button`)].find((e) => e.checkVisibility() && (e.dataset.ui || 'dock:' + e.dataset.tab) === ui), r = b?.getBoundingClientRect()
         return r && r.right <= innerWidth && r.bottom <= innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null
       }, tab + ':' + pane)
       assert(at, pane + ': its tab is not on screen')
@@ -481,9 +481,9 @@ async function inspect() {
     if (tab === 'dock') await ev(() => window.__studio.commands.run('panel.toggle', 'dock'))
     await wait(200)
   }
-  assert.equal(r.tools['Soi clip'], 0, 'Soi clip is not the tab Hoạt ảnh opens on')
-  await ev(() => window.__studio.ui.show('tab:Soi clip'))
-  r.about = await ev(() => ({ rows: [...document.querySelectorAll('#studio [data-clip] em')].map((e) => e.textContent), facts: document.querySelector('#studio [data-ui="clip-facts"] p').textContent, bones: document.querySelector('#studio section[data-pane="Soi clip"] select').options.length }))
+  assert.equal(r.tools.clip, 0, 'Soi clip is not the tab Hoạt ảnh opens on')
+  await ev(() => window.__studio.ui.show('tab:clip'))
+  r.about = await ev(() => ({ rows: [...document.querySelectorAll('#studio [data-clip] em')].map((e) => e.textContent), facts: document.querySelector('#studio [data-ui="clip-facts"] p').textContent, bones: document.querySelector('#studio section[data-pane="clip"] select').options.length }))
   assert(r.about.rows.length > 5 && r.about.rows.every((t) => /^\d+\.\d\d s$/.test(t)), 'clip rows: ' + r.about.rows.slice(0, 3))
   assert.match(r.about.facts, /^12\.27 s · 736 frame · 60 FPS$/)
   assert(r.about.bones > 20, 'the bone list is empty: ' + r.about.bones)
@@ -569,7 +569,7 @@ async function inspect() {
   r.playing = await ev(async (bones) => {
     const s = window.__studio, i = s.inspect
     i.markers({ bones, feet: true })
-    await s.ui.show('dock:Dòng thời gian')
+    await s.ui.show('dock:timeline')
     i.play('hiyuki:jog', { loop: true })
     // Until every frame of the clip has been drawn once (a busy machine skips some in a round): the markers fill, and
     // the lane and the table are written once.

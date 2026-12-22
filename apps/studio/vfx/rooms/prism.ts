@@ -9,7 +9,7 @@
 // in this browser like apps/studio/shaderlab.ts's presets (localStorage, at most 24) and go out and in as the lab's JSON;
 // the JSON of Cẩm Lý, Tam Ấn or Long Ấn gives its colours through adaptPalette(). The library's pages:
 // .agents/skills/aaa-combat-vfx/references/studio.md.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { recipes, validate, adaptPalette, budget, caster, horizon, element, type Recipe } from "../../../../packages/vfx/library/prism.mjs";
 import { paintBrush } from "../../../../packages/vfx/library/brushes.mjs";
@@ -19,6 +19,7 @@ import { download, settle, type LabHost } from "../labhost";
 import { h } from "../../ui/dom";
 import type { EffectSource } from "../source";
 import { projectKey } from "../../project/storage";
+import { libName } from "./names";
 
 const FPS = 60,
   /** The lab opened 1340 ms in at speed 1 (normalized time 1.34), with one caster and 1,000 particles. */
@@ -29,23 +30,23 @@ const FPS = 60,
   STORE = projectKey("prismPresets");
 // The lab's six layer buttons, in the order caster.seek() reads them.
 const LAYERS = [
-  { id: "slash", name: "61 Vệt chém", hint: "Hai dải vệt chém vẽ từ mặt nạ (62)." },
-  { id: "bloom", name: "64 Bloom HDR", hint: "Quầng sáng chọn theo độ sáng, ngưỡng 1,01. So bật và tắt ở cùng một mốc." },
-  { id: "dissolve", name: "65 Tan biến", hint: "Một cổng GLSL cho bề mặt và mảnh vỡ: tắt là tắt cả hai." },
-  { id: "shards", name: "66 Mảnh GPU", hint: "Mảnh vỡ instance, tuổi tính từ thời gian tuyệt đối. Thử mốc 1.650 ms." },
-  { id: "network", name: "67 Mạch sáng", hint: "Hai đường năng lượng trên nhân vật chính." },
-  { id: "world", name: "68 Đổi cảnh", hint: "Môi trường của chiêu cuối: dãy núi, tia sáng, nhật thực." },
+  { id: "slash", name: t("61 Slash trail"), hint: t("Two slash trails drawn from the mask (62).") },
+  { id: "bloom", name: "64 Bloom HDR", hint: t("The glow is chosen by brightness, threshold 1.01. Compare on and off at the same moment.") },
+  { id: "dissolve", name: t("65 Dissolve"), hint: t("One GLSL gate for the surface and the shards: off turns both off.") },
+  { id: "shards", name: t("66 GPU shards"), hint: t("Instanced shards, their age counted from absolute time. Try 1,650 ms.") },
+  { id: "network", name: t("67 Light veins"), hint: t("Two lines of energy on the main figure.") },
+  { id: "world", name: t("68 Scene change"), hint: t("The world of the ultimate: mountains, light rays, an eclipse.") },
 ];
 const SHAPES = [
-  { value: "silk", label: "Lụa" },
-  { value: "flame", label: "Lửa" },
-  { value: "quill", label: "Bút" },
-  { value: "shard", label: "Mảnh" },
+  { value: "silk", label: t("Silk") },
+  { value: "flame", label: t("Fire") },
+  { value: "quill", label: t("Brush") },
+  { value: "shard", label: t("Shards") },
 ];
 const COUNTS = [
-  { value: "1", label: "1 nhân vật" },
-  { value: "3", label: "3 nhân vật" },
-  { value: "7", label: "7 nhân vật" },
+  { value: "1", label: t("1 figure") },
+  { value: "3", label: t("3 figures") },
+  { value: "7", label: t("7 figures") },
 ];
 /** A snapshot, as the lab saved and exported it: the recipe, the six layers, the painted mask as a PNG data URL. */
 export interface PrismItem {
@@ -88,7 +89,7 @@ export function prismRoom(): LabHost {
   let look: PrismState = { recipe: { ...recipes[0] }, count: 1, limit: 1000, gray: false };
   return {
     id: "prism",
-    title: "Bàn phối",
+    title: t("Mixing Desk"),
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera,
@@ -171,13 +172,13 @@ export function prismRoom(): LabHost {
         pose();
         view.draw();
         const r = gl.info.render;
-        stats.value = `${active} / ${look.limit} hạt · ${r.calls} lệnh vẽ · ${num(r.triangles)} △`;
+        stats.value = t("{active} / {limit} particles · {calls} draw calls · {triangles} △", { active, limit: look.limit, calls: r.calls, triangles: num(r.triangles) });
       };
       settle(scene, pose);
       view.set({ scene, bloom, toneMapping: T.ACESFilmicToneMapping, resize: pose });
       source = stageSource({
         id: "lib:prism",
-        name: "Bàn phối",
+        name: t("Mixing Desk"),
         fps: FPS,
         // The lab's scrub bar ran to 3000 / speed ms.
         get seconds() {
@@ -244,7 +245,7 @@ export function prismRoom(): LabHost {
         const canvas = masks.get(p.shape)!;
         mask.image = canvas;
         mask.needsUpdate = true;
-        board.attach({ canvas, erase: "clear", file: "slash.png", name: "Vệt chém · " + SHAPES.find((s) => s.value === p.shape)!.label });
+        board.attach({ canvas, erase: "clear", file: "slash.png", name: t("Slash trail · {label}", { label: SHAPES.find((s) => s.value === p.shape)!.label }) });
       }
       /** The lab's choose(): a recipe and its opening moment; the mask is the shape's drawing, or a snapshot's. */
       function choose(v: Recipe, img?: CanvasImageSource) {
@@ -261,56 +262,56 @@ export function prismRoom(): LabHost {
         ctx.seek(Math.round(1340 / p.speed) * (FPS / 1000));
       }
 
-      head("61 Công thức");
-      const themes = recipes.map((v) => ctx.command("room.theme", v.name, () => choose(v), `${v.name}: ${SHAPES.find((s) => s.value === v.shape)!.label}, nhịp ${v.speed}×`));
+      head(t("61 Recipes"));
+      const themes = recipes.map((v) => ctx.command("room.theme", libName(v.name), () => choose(v), t("{name}: {label}, pace {speed}×", { name: libName(v.name), label: SHAPES.find((s) => s.value === v.shape)!.label, speed: v.speed })));
       ctx.choice(
         "room.count",
-        "Nhân vật",
+        t("Character"),
         COUNTS,
         String(look.count),
         (v) => {
           look.count = +v;
           redraw();
         },
-        "Một, ba hoặc bảy nhân vật chia ngân sách hạt (69)",
+        t("One, three or seven figures share the particle budget (69)"),
       );
       ctx.toggle(
         "room.gray",
-        "Thang xám",
+        t("Greyscale"),
         look.gray,
         (on) => {
           look.gray = on;
           view.canvas.style.filter = on ? "grayscale(1)" : "";
         },
-        "Xem khung hình ở thang xám để so hình dáng (ảnh tải về vẫn có màu)",
+        t("See the picture in greyscale to compare the shapes (a downloaded picture keeps its colours)"),
       );
-      note("Thử mốc 1.650 ms để xem mảnh vỡ tách khỏi nhân vật. Chuyển sang 7 nhân vật để kiểm tra giới hạn hạt.");
+      note(t("Try 1,650 ms to see the shards leave the figure. Change to 7 figures to check the particle limit."));
       ctx.panel.append(stats);
       ctx.slider(
         "room.limit",
-        "Ngân sách hạt",
+        t("Particle budget"),
         { min: 0, max: 1400, step: 100, value: look.limit },
         (v) => {
           look.limit = v;
           redraw();
         },
-        "Số mảnh GPU tối đa cho cả nhóm (69): nhân vật chính lấy 55 %",
+        t("The most GPU shards for the whole group (69): the main figure takes 55%"),
       );
       ctx.command(
         "room.capture",
-        "Tải ảnh cảnh",
+        t("Download the picture"),
         () => {
           redraw();
           view.canvas.toBlob((b) => b && download("scene.png", b), "image/png");
         },
-        "Lưu khung hình đang xem thành tệp PNG (có màu, kể cả khi xem thang xám)",
+        t("Save the picture on show as a PNG file (in colour, even while you see it in greyscale)"),
       );
 
       // ---- 62: the slash mask on the paint pad.
-      head("62 Mặt nạ vệt chém");
+      head(t("62 Slash mask"));
       const shape = ctx.choice(
         "room.shape",
-        "Nét",
+        t("Lines"),
         SHAPES,
         p.shape,
         (v) => {
@@ -324,7 +325,7 @@ export function prismRoom(): LabHost {
           attach();
           redraw();
         },
-        "Hình nét cọ của mặt nạ; mỗi nét giữ nét vẽ của mình",
+        t("The shape of the mask's brush stroke; each stroke keeps what you drew on it"),
       );
       const board = (pad = paintPad(ctx, {
         changed() {
@@ -334,30 +335,30 @@ export function prismRoom(): LabHost {
         size: 31,
       }));
       ctx.panel.append(board.root);
-      note("Mực và tẩy đổi kênh alpha. Trục ngang đi từ đuôi tới mũi. Dùng PNG 1024 × 256 có nền trong.");
+      note(t("Ink and eraser change the alpha channel. The horizontal axis goes from the tail to the tip. Use a 1024 × 256 PNG with a transparent background."));
 
       // ---- 63: the elemental field and the recipe's colours.
-      head("63 Vân nguyên tố");
+      head(t("63 Element pattern"));
       const seedView = h("canvas", { width: 256, height: 256, class: "vx-field" });
       ctx.panel.append(seedView);
       ctx.command(
         "room.roll",
-        "Tạo vân",
+        t("New pattern"),
         () => {
           p = validate({ ...p, seed: (p.seed % 255) + 1 });
           look.recipe = { ...p };
           noise();
           redraw();
         },
-        "Đổi hạt giống của vân (1 đến 255)",
+        t("Change the pattern's seed (1 to 255)"),
       );
-      ctx.command("room.field", "Tải vân", () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), "Lưu vân nguyên tố thành tệp PNG");
+      ctx.command("room.field", t("Download the pattern"), () => (field.image as HTMLCanvasElement).toBlob((b) => b && download("element.png", b), "image/png"), t("Save the element pattern as a PNG file"));
       /** One of the recipe's fields changed: validate() takes the whole recipe or refuses it. */
       function edit(next: Partial<Recipe>) {
         try {
           p = validate({ ...p, ...next });
         } catch {
-          ctx.toast("Cấu hình không hợp lệ.");
+          ctx.toast(t("The settings are not valid."));
           show();
           return;
         }
@@ -365,12 +366,12 @@ export function prismRoom(): LabHost {
         redraw();
       }
       const form = {
-        tone: ctx.color("room.tone", "Thân", p.tone, (v) => edit({ tone: v }), "Màu thân vệt và mép tan biến"),
-        edge: ctx.color("room.edge", "Viền", p.edge, (v) => edit({ edge: v }), "Màu viền vệt, mảnh vỡ và môi trường"),
-        emission: ctx.slider("room.emission", "Phát sáng", { min: 0.5, max: 4, step: 0.05, value: p.emission }, (v) => edit({ emission: v }), "Độ sáng HDR của chiêu (0,5 đến 4)"),
+        tone: ctx.color("room.tone", t("Body"), p.tone, (v) => edit({ tone: v }), t("The colour of the trail's body and the dissolving edge")),
+        edge: ctx.color("room.edge", t("Edge"), p.edge, (v) => edit({ edge: v }), t("The colour of the trail's edge, the shards and the world")),
+        emission: ctx.slider("room.emission", t("Brightness"), { min: 0.5, max: 4, step: 0.05, value: p.emission }, (v) => edit({ emission: v }), t("The move's HDR brightness (0.5 to 4)")),
         speed: ctx.slider(
           "room.speed",
-          "Nhịp chiêu",
+          t("Pace"),
           { min: 0.25, max: 2, step: 0.01, value: p.speed },
           (v) => {
             // The same moment of the cast at the new speed, as the lab kept it.
@@ -379,14 +380,14 @@ export function prismRoom(): LabHost {
             ctx.refresh();
             ctx.seek(at / p.speed);
           },
-          "Nhịp của chiêu (0,25 đến 2): đổi độ dài của nguồn",
+          t("The move's pace (0.25 to 2): it changes the length of the source"),
         ),
-        name: ctx.text("room.name", "Tên", p.name, (v) => (draft = v), "Tên của bản lưu (42 ký tự)"),
+        name: ctx.text("room.name", t("Name"), p.name, (v) => (draft = v), t("The name of the saved copy (42 characters)")),
       };
       (form.name.root.querySelector("input") as HTMLInputElement).maxLength = 42;
 
       // ---- 70: snapshots in this browser, out and in as JSON.
-      head("70 Bộ sưu tập");
+      head(t("70 Collection"));
       const shelf = h("div", { class: "chips vx-shelf" });
       ctx.panel.append(shelf);
       const store = (): PrismItem[] => {
@@ -398,12 +399,12 @@ export function prismRoom(): LabHost {
         }
       };
       let items: PrismItem[] = [];
-      const label = (i: number) => `${i + 1} · ${items[i].p.name}`;
+      const label = (i: number) => `${i + 1} · ${libName(items[i].p.name)}`;
       function keep(next: PrismItem[]) {
         try {
           localStorage.setItem(STORE, JSON.stringify(next));
         } catch {
-          ctx.toast("Không lưu được vào trình duyệt (hết chỗ). Xuất bộ để giữ.");
+          ctx.toast(t("It could not be saved in the browser (no room left). Export the set to keep it."));
           return false;
         }
         items = next;
@@ -415,12 +416,12 @@ export function prismRoom(): LabHost {
         shelf.replaceChildren(
           ...items.map((_, i) => {
             const name = label(i);
-            const b = ctx.command("room.snapshot", name, () => void load(items.findIndex((_, j) => label(j) === name)), "Mở bản đã lưu: công thức, lớp và mặt nạ");
+            const b = ctx.command("room.snapshot", name, () => void load(items.findIndex((_, j) => label(j) === name)), t("Open a saved copy: recipe, layers and mask"));
             mark(b, i === chosen);
             return b;
           }),
         );
-        if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, "Chưa có bản lưu."));
+        if (!items.length) shelf.append(h("em", { data: { hook: "room-note" }, class: "vx-note" }, t("No saved copies yet.")));
       }
       /** Open snapshot `i`: its recipe, mask and layers, at the recipe's opening moment. */
       async function load(i: number) {
@@ -429,7 +430,7 @@ export function prismRoom(): LabHost {
         try {
           got = await decode(items[i]);
         } catch {
-          return ctx.toast("Bản lưu không hợp lệ.");
+          return ctx.toast(t("The saved copy is not valid."));
         }
         chosen = i;
         got.item.layers.forEach((on, k) => ctx.layer(LAYERS[k].id, on));
@@ -443,38 +444,38 @@ export function prismRoom(): LabHost {
       }
       ctx.command(
         "room.save",
-        "Lưu bản",
+        t("Save a copy"),
         () => {
-          if (items.length >= KEEP) return ctx.toast("Tối đa 24 bản.");
+          if (items.length >= KEEP) return ctx.toast(t("24 copies at most."));
           if (!keep([...items, snapshot()])) return;
           chosen = items.length - 1;
           list();
-          ctx.toast(`Đã giữ ${items.length} bản trong trình duyệt.`);
+          ctx.toast(t("{n} copies are kept in the browser.", { n: items.length }));
         },
-        "Giữ công thức, sáu lớp và mặt nạ đang vẽ trong trình duyệt này (tối đa 24)",
+        t("Keep the recipe, the six layers and the mask being drawn in this browser (24 at most)"),
       );
       ctx.command(
         "room.drop",
-        "Xóa bản",
+        t("Delete the copy"),
         () => {
-          if (chosen < 0 || !items[chosen]) return ctx.toast("Chọn một bản đã lưu để xóa.");
+          if (chosen < 0 || !items[chosen]) return ctx.toast(t("Choose a saved copy to delete."));
           const gone = items[chosen].p.name;
           keep(items.filter((_, i) => i !== chosen));
           chosen = -1;
           list();
-          ctx.toast(`Đã xóa bản "${gone}".`);
+          ctx.toast(t("Deleted the copy \"{gone}\".", { gone }));
         },
-        "Xóa bản đã lưu đang chọn khỏi trình duyệt",
+        t("Delete the chosen copy from the browser"),
       );
       ctx.command(
         "room.export",
-        "Xuất bộ",
+        t("Export the set"),
         () => download("vesper-presets.json", new Blob([JSON.stringify({ version: 1, items: items.length ? items : [snapshot()] })], { type: "application/json" })),
-        "Lưu mọi bản đã giữ thành JSON, hoặc bản đang xem khi chưa giữ bản nào",
+        t("Save every kept copy as JSON, or the one on show when none is kept"),
       );
       ctx.file(
         "room.import",
-        "Nạp JSON",
+        t("Load JSON"),
         ".json,application/json",
         async (file) => {
           try {
@@ -484,7 +485,7 @@ export function prismRoom(): LabHost {
               const colors = adaptPalette(doc);
               edit({ name: colors.name, tone: colors.tone, edge: colors.edge });
               show();
-              ctx.toast("Đã chuyển màu. Lưu bản để giữ thay đổi.");
+              ctx.toast(t("The colours are taken over. Save a copy to keep the change."));
               return;
             }
             if (doc.version !== 1 || !Array.isArray(doc.items) || !doc.items.length || doc.items.length + items.length > KEEP) throw Error();
@@ -493,14 +494,14 @@ export function prismRoom(): LabHost {
             const start = items.length;
             if (!keep([...items, ...incoming])) return;
             await load(start);
-            ctx.toast(`Đã nạp ${incoming.length} bản.`);
+            ctx.toast(t("Loaded {n} copies.", { n: incoming.length }));
           } catch {
-            ctx.toast("Kiểm tra JSON và giới hạn 24 bản.");
+            ctx.toast(t("Check the JSON and the limit of 24 copies."));
           }
         },
-        "Nạp bộ JSON của Bàn phối, hoặc lấy màu từ JSON của Cẩm Lý, Tam Ấn, Long Ấn",
+        t("Load a JSON set of the Mixing Desk, or take the colours from the JSON of the rooms koi, trinity or wyrm"),
       );
-      note("Nạp bộ hoặc lấy màu từ JSON của Cẩm Lý, Tam Ấn, Long Ấn. Bản lưu ở lại trong trình duyệt này; xuất bộ để mang đi.");
+      note(t("Load a set, or take the colours from the JSON of the rooms koi, trinity or wyrm. Saved copies stay in this browser; export the set to take them with you."));
 
       items = store();
       list();

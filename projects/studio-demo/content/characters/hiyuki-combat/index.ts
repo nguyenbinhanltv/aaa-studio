@@ -1,3 +1,4 @@
+import { say } from "../../../../../packages/project-api/words";
 import * as T from "three";
 import { kit, score, request, dodges } from "../../effects/hiyuki-combat/kit.mjs";
 import { effects } from "../../effects/hiyuki-combat/effects.mjs";
@@ -90,7 +91,7 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     if (!manual()) return;
     const m = last();
     const when = request(m.id, to, Math.floor(frame - m.start + 1e-6), ui.mode.value !== "miss");
-    if (when === null) message = "Ngoài cửa " + to;
+    if (when === null) message = say(`Too early or late for ${to}`, `Ngoài cửa ${to}`);
     else if (!queued || dodges.includes(to) || !dodges.includes(queued.to)) {
       queued = { to, at: when };
       message = "";
@@ -173,8 +174,8 @@ export async function combat(model: T.Object3D, mixer: T.AnimationMixer, blade: 
     focus.y += 1.12 + lift * .32;
     focus.z += ui.mode.value === "none" ? .18 : .52;
     if (ui.view.value === "hands") hips.getWorldPosition(focus).add(new T.Vector3(0,.31,.19));
-    const result = event ? ({parry:"Gạt",block:"Đỡ",hit:"Chạm"}[event.kind] + " " + event.at) :
-      m.target ? "Hụt" : m.hit !== null ? "Đòn " + m.hit : "";
+    const result = event ? ({parry:say("Parry", "Gạt"),block:say("Block", "Đỡ"),hit:say("Hit", "Chạm")}[event.kind] + " " + event.at) :
+      m.target ? say("Miss", "Hụt") : m.hit !== null ? say(`Hit ${m.hit}`, `Đòn ${m.hit}`) : "";
     const text = queued ? "→ " + queued.to + " f" + queued.at : message || result;
     ui.show(m.id, manual(), m.id + " f" + Math.floor(f+1e-6) + (text ? " · " + text : ""));
   }

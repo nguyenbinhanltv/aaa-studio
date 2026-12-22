@@ -5,6 +5,7 @@
 // as the samples other sounds mix in. A row's typed fields (its level, a cue's frame, who plays it) reach the Studio as
 // they are; nothing is parsed back out of a display label. Nothing is written anywhere: a sound is rendered into memory
 // when it is heard or measured.
+import { say } from "../../../../packages/project-api/words";
 import { CUE_TABLES, EXTRA_ROWS, RECORDED_ROWS, SLOT_ROWS, type ExtraSound, type SfxSlot } from "../../content/audio/registry";
 import { synthExtra, synthSfx } from "../../content/audio/sfxSynth";
 import { mixFoley, type Bank } from "../../runtime/audio/recordings";
@@ -21,27 +22,27 @@ export type CueTables = { owner: string; group: string; gain: number; cues: read
 export const loadCueTables = (): Promise<CueTables> =>
   Promise.all(CUE_TABLES.map(async (t) => ({ owner: t.owner, group: t.group, ...(await t.load()) })));
 export const sources = (tables: CueTables): Record<Source, string> => ({
-  slot: "Khe âm tổng hợp",
-  extra: "Âm phụ tổng hợp",
-  foley: "Kho foley",
+  slot: say("Synthesised slots", "Khe âm tổng hợp"),
+  extra: say("Synthesised extras", "Âm phụ tổng hợp"),
+  foley: say("Foley store", "Kho foley"),
   cue: "Cue " + tables.map((t) => `${t.owner} · ${t.group}`).join(", "),
-  recorded: "Âm thu sẵn",
+  recorded: say("Recordings", "Âm thu sẵn"),
 });
 
 const FAMILIES: Record<string, string> = {
-  wind: "Gió",
-  blade: "Lưỡi kiếm",
-  edge: "Cạnh kim loại",
-  ice: "Băng",
-  boot: "Giày",
-  foot: "Bàn chân",
-  punch: "Đấm",
-  tap: "Gõ",
-  rock: "Đá",
-  cloth: "Vải",
-  draw: "Rút kiếm",
-  jump: "Nhảy",
-  buckle: "Khóa cài",
+  wind: say("Wind", "Gió"),
+  blade: say("Blade", "Lưỡi kiếm"),
+  edge: say("Metal edge", "Cạnh kim loại"),
+  ice: say("Ice", "Băng"),
+  boot: say("Boot", "Giày"),
+  foot: say("Foot", "Bàn chân"),
+  punch: say("Punch", "Đấm"),
+  tap: say("Tap", "Gõ"),
+  rock: say("Rock", "Đá"),
+  cloth: say("Cloth", "Vải"),
+  draw: say("Draw", "Rút kiếm"),
+  jump: say("Jump", "Nhảy"),
+  buckle: say("Buckle", "Khóa cài"),
 };
 
 const index = regions as Record<string, number[]>;
@@ -51,16 +52,16 @@ const num = (n: number, d = 2) => (Number.isInteger(n) ? String(n) : n.toFixed(d
 function slots(): Sound[] {
   return SLOT_ROWS.map((spec) => {
     const params: Param[] = [
-      ["Kênh", spec.bus === "loop" ? "lặp" : "sfx"],
-      ["Âm lượng", num(spec.gain)],
-      ["Dao động cao độ", "±" + Math.round(spec.pitchSpread * 100) + " %"],
-      ["Dao động âm lượng", "±" + Math.round(spec.gainSpread * 100) + " %"],
-      ["Biến thể", String(spec.variants)],
-      ["Số tiếng cùng lúc", String(spec.maxVoices)],
-      ["Hồi", spec.cooldownMs + " ms"],
+      [say("Channel", "Kênh"), spec.bus === "loop" ? say("loop", "lặp") : "sfx"],
+      [say("Volume", "Âm lượng"), num(spec.gain)],
+      [say("Pitch spread", "Dao động cao độ"), "±" + Math.round(spec.pitchSpread * 100) + " %"],
+      [say("Volume spread", "Dao động âm lượng"), "±" + Math.round(spec.gainSpread * 100) + " %"],
+      [say("Variants", "Biến thể"), String(spec.variants)],
+      [say("Voices at once", "Số tiếng cùng lúc"), String(spec.maxVoices)],
+      [say("Cooldown", "Hồi"), spec.cooldownMs + " ms"],
     ];
-    if (spec.duckDb !== undefined) params.push(["Nén nền", `${spec.duckDb} dB, nhả ${ms(spec.duckReleaseSec ?? 0.3)}`]);
-    if (spec.loop) params.push(["Lặp", "có"]);
+    if (spec.duckDb !== undefined) params.push([say("Ducking", "Nén nền"), say(`${spec.duckDb} dB, release ${ms(spec.duckReleaseSec ?? 0.3)}`, `${spec.duckDb} dB, nhả ${ms(spec.duckReleaseSec ?? 0.3)}`)]);
+    if (spec.loop) params.push([say("Loop", "Lặp"), say("yes", "có")]);
     return {
       id: "slot:" + spec.key,
       key: spec.key,
@@ -83,7 +84,7 @@ const extras = (): Sound[] =>
     group: r.group,
     label: r.label,
     variants: 1,
-    params: [["Trộn foley", r.foley ? "có" : "không"]],
+    params: [[say("Foley mix", "Trộn foley"), r.foley ? say("yes", "có") : say("no", "không")]],
   }));
 
 const recorded = (): Sound[] =>
@@ -95,8 +96,8 @@ const recorded = (): Sound[] =>
     label: r.label,
     variants: 1,
     params: [
-      ["Loại", r.kind === "line" ? "lời thoại" : "nhạc của clip"],
-      ["Tệp", r.file],
+      [say("Kind", "Loại"), r.kind === "line" ? say("voice line", "lời thoại") : say("clip music", "nhạc của clip")],
+      [say("File", "Tệp"), r.file],
     ],
   }));
 
@@ -113,9 +114,9 @@ function foley(): Sound[] {
       variants: 1,
       sample: true,
       params: [
-        ["Độ dài", ms(length / SR)],
-        ["Vị trí trong kho", `mẫu ${offset}`],
-        ["Đỉnh gió", apex ? ms(apex / SR) : "không"],
+        [say("Length", "Độ dài"), ms(length / SR)],
+        [say("Place in the store", "Vị trí trong kho"), say(`sample ${offset}`, `mẫu ${offset}`)],
+        [say("Whoosh peak", "Đỉnh gió"), apex ? ms(apex / SR) : say("no", "không")],
       ],
     };
   });
@@ -125,18 +126,18 @@ const cues = (tables: CueTables): Sound[] =>
   tables.flatMap((t) =>
     t.cues.map((c) => {
       const params: Param[] = [
-        ["Khung trong clip", num(c.f, 1) + " (30 khung/s)"],
-        ["Độ dài", ms(c.sec)],
+        [say("Frame in the clip", "Khung trong clip"), num(c.f, 1) + say(" (30 frames/s)", " (30 khung/s)")],
+        [say("Length", "Độ dài"), ms(c.sec)],
       ];
-      if (c.o.loud !== undefined) params.push(["Độ to đặt", `${num(c.o.loud)} dB`]);
-      if (c.o.width !== undefined) params.push(["Độ rộng stereo", num(c.o.width)]);
-      if (c.o.drive !== undefined) params.push(["Bão hòa", num(c.o.drive)]);
-      if (c.followSpeed) params.push(["Theo tốc độ clip", "có"]);
+      if (c.o.loud !== undefined) params.push([say("Set loudness", "Độ to đặt"), `${num(c.o.loud)} dB`]);
+      if (c.o.width !== undefined) params.push([say("Stereo width", "Độ rộng stereo"), num(c.o.width)]);
+      if (c.o.drive !== undefined) params.push([say("Saturation", "Bão hòa"), num(c.o.drive)]);
+      if (c.followSpeed) params.push([say("Follows the clip's speed", "Theo tốc độ clip"), say("yes", "có")]);
       return {
         id: "cue:" + c.id,
         key: c.id,
         source: "cue" as const,
-        group: c.id.endsWith("-air") ? "Gió của nhát chém" : c.id.startsWith("space-cut") || c.id.startsWith("dome-cut") ? "Nhát cắt" : "Cue",
+        group: c.id.endsWith("-air") ? say("The cut's whoosh", "Gió của nhát chém") : c.id.startsWith("space-cut") || c.id.startsWith("dome-cut") ? say("The cut", "Nhát cắt") : "Cue",
         label: c.id,
         variants: 1,
         params,
@@ -150,8 +151,8 @@ type Use = { who: string; move: string; file: string };
 /** The sounds this Studio layer plays itself (the registry, being content, does not name Studio files). */
 export const STUDIO_USES: Readonly<Record<string, readonly Use[]>> = {
   sfx_ui_click_confirm: [
-    { who: "Giao diện", move: "Bấm nút có tiếng", file: "projects/studio-demo/studio/audio/audio-ui.ts" },
-    { who: "Giao diện", move: "Bấm nút của bảng Phòng tập", file: "projects/studio-demo/studio/arena/fight/frame.ts" },
+    { who: say("Interface", "Giao diện"), move: say("Clicking a button with sound", "Bấm nút có tiếng"), file: "projects/studio-demo/studio/audio/audio-ui.ts" },
+    { who: say("Interface", "Giao diện"), move: say("Clicking a button of the Training room panel", "Bấm nút của bảng Phòng tập"), file: "projects/studio-demo/studio/arena/fight/frame.ts" },
   ],
 };
 /** The uses the fighters' data add (the sounds of their actions and moves), by sound key: `data` by the path of each
@@ -186,8 +187,8 @@ export function renderSound(s: Sound, bank: Bank, tables: CueTables, variant = 0
     const c = tables.flatMap((t) => t.cues).find((x) => x.id === s.key)!;
     return mixFoley(render(c.sec, c.make, c.o), bank, c.id);
   }
-  if (s.source !== "foley") throw new Error("không tự tạo được âm này: " + s.id);
-  if (!bank) throw new Error("kho foley chưa tải được");
+  if (s.source !== "foley") throw new Error(say(`this sound could not be made: ${s.id}`, `không tự tạo được âm này: ${s.id}`));
+  if (!bank) throw new Error(say("the foley store has not loaded", "kho foley chưa tải được"));
   const [offset, length] = index[s.key];
   const l = new Float32Array(length);
   for (let i = 0; i < length; i++) l[i] = bank[offset + i] / 32768;

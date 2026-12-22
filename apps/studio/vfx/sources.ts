@@ -7,6 +7,7 @@
 //
 // Later, a project's effects capability (round 5's `effects` in packages/project-api) supplies the sources: the host's
 // `moves()` and `sources()` read what the project declares (its moves, takes and rooms) and nothing here changes.
+import { t } from "../lang";
 import type { EffectSource, Scrub } from "./source";
 
 export type SourceKind = Scrub;
@@ -24,14 +25,14 @@ const TAKES: Record<SourceTool, readonly SourceKind[]> = {
   goto: ["live"],
 };
 const WHY: Partial<Record<SourceTool, string>> = {
-  perf: "Nguồn này chạy bằng trận đấu: đo bằng Đo tất cả ở bảng Hiệu năng.",
-  goto: "Nguồn này tua được: kéo thanh thời gian tới frame cần xem.",
+  perf: t("This source runs in the fight: measure it with Measure all in the Performance panel."),
+  goto: t("This source scrubs: drag the time bar to the frame you want."),
 };
 
 /** Why `tool` cannot take a source of `kind` (null: it can). */
 export function refusal(tool: SourceTool, kind: SourceKind | null | undefined): string | null {
-  if (!kind) return "Chưa chọn nguồn hiệu ứng.";
-  return TAKES[tool].includes(kind) ? null : (WHY[tool] ?? "Nguồn này không dùng được ở đây.");
+  if (!kind) return t("No effect source is chosen.");
+  return TAKES[tool].includes(kind) ? null : (WHY[tool] ?? t("This source does not work here."));
 }
 
 /** Fixed steps a second (apps/studio/replay.ts STEP). */
@@ -43,7 +44,7 @@ export const stepsOf = (s: { frames: number; fps: number }) => Math.max(1, Math.
 export type SourceInfo = Pick<EffectSource, "id" | "name" | "scrub" | "fps" | "frames" | "markers">;
 
 export type SourceGroup = "move" | "clip" | "test";
-export const GROUP_NAMES: Record<SourceGroup, string> = { move: "Chiêu trận đấu", clip: "Đoạn có hiệu ứng", test: "Nguồn thử" };
+export const GROUP_NAMES: Record<SourceGroup, string> = { move: t("Fight move"), clip: t("Clip with effects"), test: t("Test source") };
 
 export interface SourceEntry {
   /** A game move keeps its entry's id ("parry"): So sánh's baselines are keyed by it. Every other source, its own id. */

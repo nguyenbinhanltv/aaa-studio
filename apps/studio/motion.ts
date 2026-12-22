@@ -2,6 +2,7 @@
 // and reports how far a planted foot slides. "Planted" is the game's own rule for its foot lock
 // (the old fight's foot lock): within 2.5 cm of the foot's lowest point in the clip, moving up or down under 0.3 m/s.
 // See docs/studio/guide.md.
+import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -261,25 +262,25 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   async function scan() {
     // Without feet every clip would play through and measure nothing.
     if (!host.feet()) {
-      toast("Không quét được: bộ xương của mục này không có bàn chân.");
+      toast(t("Cannot scan: this item's skeleton has no feet."));
       return [];
     }
     const list = host.clips().map((c) => c.name),
       out: Motion[] = [],
-      t = startTask("Quét tất cả", list.length);
+      task = startTask(t("Scan every clip"), list.length);
     try {
       for (const c of list) {
-        if (t.signal.aborted) break;
+        if (task.signal.aborted) break;
         // From the idle stance each time: a blend out of the clip before would count as slide.
         host.settle();
         await new Promise((r) => setTimeout(r, 350));
         const m = await record(c);
         if (m) out.push(m);
-        t.step();
+        task.step();
         await new Promise((r) => setTimeout(r, 120));
       }
     } finally {
-      t.end();
+      task.end();
     }
     return out;
   }
@@ -324,69 +325,69 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
   const SKATE = 15;
   const table = dataTable<Motion>({
     id: "motion",
-    label: "Trượt chân từng clip",
+    label: t("Foot slide of each clip"),
     class: "lab-table",
-    empty: "Chưa đo clip nào. Bấm Đo clip này, hoặc Quét tất cả.",
+    empty: t("No clip measured yet. Press Measure this clip, or Scan every clip."),
     columns: [
       { id: "clip", label: "Clip", value: (m) => m.clip },
-      { id: "left", label: "Trượt trái", title: "Quãng chân trái trượt khi chạm đất, đã trừ tốc độ mang, cm", num: true, value: (m) => m.feet[0].skate, cell: (m) => unit(m.feet[0].skate, 1, "cm") },
-      { id: "right", label: "Trượt phải", title: "Quãng chân phải trượt khi chạm đất, đã trừ tốc độ mang, cm", num: true, value: (m) => m.feet[1].skate, cell: (m) => unit(m.feet[1].skate, 1, "cm") },
+      { id: "left", label: t("Left slide"), title: t("How far the left foot slides while planted, less the carried speed, cm"), num: true, value: (m) => m.feet[0].skate, cell: (m) => unit(m.feet[0].skate, 1, "cm") },
+      { id: "right", label: t("Right slide"), title: t("How far the right foot slides while planted, less the carried speed, cm"), num: true, value: (m) => m.feet[1].skate, cell: (m) => unit(m.feet[1].skate, 1, "cm") },
       {
         id: "planted",
-        label: "Chạm đất",
-        title: "Phần khung chân trái và chân phải chạm đất, %",
+        label: t("Planted"),
+        title: t("The share of frames with the left and the right foot planted, %"),
         num: true,
         value: (m) => m.feet[0].planted + m.feet[1].planted,
         cell: (m) => `${Math.round(m.feet[0].planted * 100)}/${Math.round(m.feet[1].planted * 100)}\u00a0%`,
       },
-      { id: "carry", label: "Mang", title: "Tốc độ chung của hai chân chạm đất (quãng di chuyển clip không kèm), m/s", num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
+      { id: "carry", label: t("Travel"), title: t("The common speed of the two planted feet (the travel the clip does not hold), m/s"), num: true, value: (m) => m.carry, cell: (m) => unit(m.carry, 2, "m/s") },
     ],
     flag: (m) => {
       const worst = Math.max(m.feet[0].skate, m.feet[1].skate);
-      return worst > SKATE ? `trượt ${unit(worst, 1, "cm")}, quá ${SKATE} cm` : null;
+      return worst > SKATE ? t("slides {unit}, over {SKATE} cm", { unit: unit(worst, 1, "cm"), SKATE }) : null;
     },
-    title: (m) => `${m.frames} khung, ${m.seconds} s; gốc đi ${m.travel} m; trượt như vẽ ${m.feet[0].slide}/${m.feet[1].slide} cm; trượt nhanh nhất ${m.feet[0].fastest}/${m.feet[1].fastest} m/s`,
+    title: (m) => t("{frames} frames, {seconds} s; the root travels {travel} m; slide as drawn {slide}/{slide2} cm; fastest slide {fastest}/{fastest2} m/s", { frames: m.frames, seconds: m.seconds, travel: m.travel, slide: m.feet[0].slide, slide2: m.feet[1].slide, fastest: m.feet[0].fastest, fastest2: m.feet[1].fastest }),
   });
   const foot = h(
     "p",
     { class: "st-soon" },
-    "Trượt (cm): quãng chân trượt khi đang chạm đất (cách điểm thấp nhất dưới 2,5 cm, theo quy tắc khóa chân của game), đã trừ tốc độ chung của hai chân (cột mang): clip trong danh sách không kèm quãng di chuyển của game.",
+    t("Slide (cm): how far a foot slides while it is planted (less than 2.5 cm above its lowest point, by the game's foot lock rule), less the common speed of the two feet (the Carried column): the clips in the list do not hold the game's travel."),
   );
   pane.append(head, drawn, table.root, foot);
   /** A button in the drawer's head, as a command (Studio v2 L1). */
   const add = (id: string, pic: "circleDot" | "play" | "footprints" | "trash", variant: "secondary" | "outline" | "ghost", text: string, title: string, act: () => void, exclusive = false) => {
     // U1.4: the two that play clips on the stage are exclusive jobs: off while another runs.
-    const c = { id, title, group: "Chuyển động", run: act };
+    const c = { id, title, group: t("Motion"), run: act };
     commands.add(exclusive ? job(c) : c);
     const b = button({ variant, size: "sm", cmd: id, attrs: { title } }, icon(pic), text);
     head.append(b);
     return b;
   };
   let busy = false;
-  const record1 = add("motion.record", "circleDot", "secondary", "Đo clip này", "Phát clip đang chọn một lần, có di chuyển, và đo hai chân", () => {
+  const record1 = add("motion.record", "circleDot", "secondary", t("Measure this clip"), t("Play the chosen clip once, travelling, and measure both feet"), () => {
     const c = host.now().name;
     if (!busy && c) {
       busy = true;
       // Research Chuyển động UI 2: a run that measures nothing says why.
       void record(c)
-        .then((m) => m || toast(host.feet() ? `Không đo được ${c}: clip chưa chạy đủ ba khung hình.` : "Không đo được: bộ xương của mục này không có bàn chân."))
+        .then((m) => m || toast(host.feet() ? t("Cannot measure {c}: the clip did not run for three frames.", { c }) : t("Cannot measure: this item's skeleton has no feet.")))
         .finally(() => (busy = false));
     }
   }, true);
-  const scanAll = add("motion.scanAll", "play", "outline", "Quét tất cả", "Đo lần lượt mọi clip của mục này", () => {
+  const scanAll = add("motion.scanAll", "play", "outline", t("Scan every clip"), t("Measure every clip of this item, one after another"), () => {
     if (busy) return;
     busy = true;
     void scan().finally(() => (busy = false));
   }, true);
   for (const b of [record1, scanAll]) lockWhileBusy(b);
-  const trailButton = add("motion.trail", "footprints", "outline", "Vết", "Vẽ đường đi của gốc và các khung chân chạm đất", () => {
+  const trailButton = add("motion.trail", "footprints", "outline", t("Trail"), t("Draw the root's path and the frames with a planted foot"), () => {
     trailOn = !trailOn;
     trailButton.setAttribute("aria-pressed", String(trailOn));
     trail();
   });
   // Studio v2 L6: at once, with "Hoàn tác" in the message for 8 s (apps/studio/ui/history.ts).
   trailButton.setAttribute("aria-pressed", "false");
-  const clearButton = add("motion.clear", "trash", "ghost", "Xóa", "Xóa bảng", () => {
+  const clearButton = add("motion.clear", "trash", "ghost", t("Clear"), t("Clear the table"), () => {
     if (!results.length && !lastSamples.length) return;
     const was = { results: results.slice(), samples: lastSamples };
     const put = (r: Motion[], s: Sample[]) => {
@@ -396,8 +397,8 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
       draw();
     };
     put([], []);
-    const e = history.push({ label: "Xóa bảng Chuyển động", undo: () => put(was.results, was.samples), redo: () => put([], []) });
-    toast("Đã xóa bảng Chuyển động", { action: { label: "Hoàn tác", run: () => history.take(e) } });
+    const e = history.push({ label: t("Clear the Motion table"), undo: () => put(was.results, was.samples), redo: () => put([], []) });
+    toast(t("Motion table cleared"), { action: { label: t("Undo"), run: () => history.take(e) } });
   });
 
   clearButton.hidden = true;
@@ -445,9 +446,9 @@ export function studioMotion(scene: T.Scene, pane: HTMLElement, host: MotionHost
     });
     key.replaceChildren(
       h("b", { class: "font-semibold text-fg" }, results[0]?.clip ?? ""),
-      h("span", { class: "inline-flex items-center gap-1.5" }, line2(0), "Chân trái"),
-      h("span", { class: "inline-flex items-center gap-1.5" }, line2(1), "Chân phải"),
-      h("span", null, `Cao nhất ${Math.round(top * 100)} cm`),
+      h("span", { class: "inline-flex items-center gap-1.5" }, line2(0), t("Left foot")),
+      h("span", { class: "inline-flex items-center gap-1.5" }, line2(1), t("Right foot")),
+      h("span", null, t("Highest {top} cm", { top: Math.round(top * 100) })),
     );
   }
   function draw() {

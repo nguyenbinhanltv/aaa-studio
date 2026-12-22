@@ -3,6 +3,7 @@
 // does not load (or building it throws), the pane says "Không mở được …" with the reason and **Thử lại**, where it
 // used to stay empty for the rest of the session. Thử lại is a command (`cmd`), added the first time the part fails and
 // enabled only while it has failed. Hooks: `[data-lazy="loading|failed"]` in the pane (docs/development/studio-hooks.md).
+import { t } from "../lang";
 import { button } from "./button";
 import { commands } from "./commands";
 import { h } from "./dom";
@@ -34,7 +35,7 @@ export function lazyPart(o: {
     const now = state.peek();
     if (now === "loading" || now === "ready") return coming;
     state.set("loading");
-    say(h("p", { class: "st-lazy", role: "status", data: { lazy: "loading" } }, `Đang mở ${o.what}…`));
+    say(h("p", { class: "st-lazy", role: "status", data: { lazy: "loading" } }, t("Opening {what}…", { what: o.what })));
     return (coming = o.load().then(
       () => {
         say(null);
@@ -42,16 +43,16 @@ export function lazyPart(o: {
         stop();
       },
       (e: unknown) => {
-        console.warn(`Không mở được ${o.what}`, e);
+        console.warn(t("Could not open {what}", { what: o.what }), e);
         if (!commands.has(o.cmd))
-          commands.add({ id: o.cmd, title: `Mở lại ${o.what}`, group: o.group, enabled: () => state.peek() === "failed", why: () => "chỉ dùng khi mở hỏng", run: go });
+          commands.add({ id: o.cmd, title: t("Open {what} again", { what: o.what }), group: o.group, enabled: () => state.peek() === "failed", why: () => t("only after it failed to open"), run: go });
         say(
           h(
             "div",
             { class: "st-loadfail", role: "alert", data: { lazy: "failed" } },
-            h("p", null, `Không mở được ${o.what}.`),
+            h("p", null, t("{what} did not open.", { what: o.what })),
             h("code", null, e instanceof Error ? e.message : String(e)),
-            button({ variant: "outline", size: "sm", cmd: o.cmd }, "Thử lại"),
+            button({ variant: "outline", size: "sm", cmd: o.cmd }, t("Try again")),
           ),
         );
         state.set("failed");

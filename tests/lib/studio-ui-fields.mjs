@@ -38,6 +38,8 @@ export async function fields({ open, outDir, errors }) {
   let morphItem = null, morph = null
   for (const id of ['hiyuki', 'ta-hoi-yen']) {
     await choose(id)
+    // The model may still be arriving on a busy computer.
+    await page.waitForFunction(() => window.__studio.rig.info().meshes.some((m) => m.morphs.length), null, { timeout: 20000 }).catch(() => {})
     // A blendshape the game leaves still (no blink, no lip sync): not named for the eyes or the mouth, and the same value
     // over 4 s (a blink comes every few seconds, so 0.6 s could fall between two: gate 17 read Blink mid-blink).
     morph = await ev(async () => {
@@ -61,8 +63,8 @@ export async function fields({ open, outDir, errors }) {
     await choose(item)
     for (const id of await ev(() => window.__studio.ui.list())) {
       await ev((id) => window.__studio.ui.show(id), id)
-      if (id === 'tab:Shader') await ev(() => window.__studio.commands.run('shader.scan'))
-      if (id === 'tab:Rig') await ev(() => document.querySelectorAll('#studio [data-pane="Rig"] details').forEach((d) => (d.open = true)))
+      if (id === 'tab:shader') await ev(() => window.__studio.commands.run('shader.scan'))
+      if (id === 'tab:rig') await ev(() => document.querySelectorAll('#studio [data-pane="rig"] details').forEach((d) => (d.open = true)))
       await wait(120)
       const v = await ev(async () => (await window.axe.run(document.querySelector('#studio'), { runOnly: ['label', 'select-name', 'button-name'], resultTypes: ['violations'] })).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(' ')} | ${n.html.slice(0, 100)}`)))
       for (const x of v) if (!axe.has(x)) axe.set(x, `${item} ${id}`)
@@ -86,8 +88,8 @@ export async function fields({ open, outDir, errors }) {
   const list = await ev(() => window.__studio.shader.scan())
   const prog = list.find((m) => m.uniforms.some((u) => u.name === 'uProgress')) ?? list.find((m) => m.uniforms.some((u) => u.kind === 'number'))
   const uname = prog.uniforms.find((u) => u.name === 'uProgress')?.name ?? prog.uniforms.find((u) => u.kind === 'number').name
-  await ev(() => window.__studio.ui.show('tab:Shader'))
-  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="Shader"] select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
+  await ev(() => window.__studio.ui.show('tab:shader'))
+  const pickMaterial = (key) => ev((key) => { const s = document.querySelector('#studio [data-pane="shader"] select'); const sel = [...document.querySelectorAll('#studio select')].find((x) => [...x.options].some((o) => o.value === key) && x.closest('[role="tabpanel"]')?.checkVisibility()) ?? s; sel.value = key; sel.dispatchEvent(new Event('change', { bubbles: true })) }, key)
   await pickMaterial(prog.key)
   const box = page.locator(`#studio [data-uniform="${uname}"] input[type="number"]`)
   await box.fill('0.4321')
@@ -120,7 +122,7 @@ export async function fields({ open, outDir, errors }) {
   const first = await read()
   const depth0 = (await rows()).undo.length
   // (1) the number, typed in its box
-  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => window.__studio.ui.show('tab:shader'))
   await pickMaterial(num.key)
   // UX10: a setting few effects share is under "Thông số khác".
   const unfold = () => ev(() => (document.querySelector('#studio [data-fold="uniforms"]').open = true))
@@ -134,7 +136,7 @@ export async function fields({ open, outDir, errors }) {
   const colTo = first.col === '#13579b' ? '#2468ac' : '#13579b'
   await ev(([name, to]) => { const w = document.querySelector(`#studio [data-uniform="${name}"] input[type="color"]`); for (const v of ['#000000', to]) { w.value = v; w.dispatchEvent(new Event('input', { bubbles: true })) } w.dispatchEvent(new Event('change', { bubbles: true })) }, [col.name, colTo])
   // (3) the blendshape: one drag of its slider, 60 input events, then change
-  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await ev(() => window.__studio.ui.show('tab:rig'))
   await wait(400)
   const beforeDrag = (await stack()).undo.length
   const shapeTo = await ev(([mesh, shape]) => {
@@ -170,13 +172,13 @@ export async function fields({ open, outDir, errors }) {
   const undoneHere = await read()
   for (const k of NV) assert(near(undoneHere[k], first[k]), `Ctrl+Z x5 in Nhân vật: ${k} is ${undoneHere[k]}, was ${first[k]}`)
   for (const k of VFX) assert(near(undoneHere[k], edited[k]), `Ctrl+Z x5 in Nhân vật undid ${k} of Kỹ năng VFX: ${undoneHere[k]}`)
-  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => window.__studio.ui.show('tab:shader'))
   await ev(() => document.activeElement?.blur())
   await keys('Control+z', 2)
   const undone = await read()
   await keys('Control+Shift+z', 2)
   const redoneVfx = await read()
-  await ev(() => window.__studio.ui.show('tab:Rig'))
+  await ev(() => window.__studio.ui.show('tab:rig'))
   await ev(() => document.activeElement?.blur())
   await keys('Control+Shift+z', 3)
   const redone = await read()
@@ -206,7 +208,7 @@ export async function fields({ open, outDir, errors }) {
   report.toasts = {}
   // Trả hết
   await ev(([num, col]) => { window.__studio.shader.hold(num.key, num.name, 3.5); window.__studio.shader.hold(col.key, col.name, '#ff00ff') }, [num, col])
-  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => window.__studio.ui.show('tab:shader'))
   await page.click('#studio [data-cmd="shader.releaseAll"]')
   const afterRelease = await ev(() => window.__studio.shader.held())
   await wait(2500)
@@ -216,7 +218,7 @@ export async function fields({ open, outDir, errors }) {
   assert(afterRelease === 0 && report.toasts.releaseAll.back >= 1 && Math.abs(report.toasts.releaseAll.value - 3.5) < 1e-6 && report.toasts.releaseAll.colour === '#ff00ff', 'Trả hết, Hoàn tác: ' + JSON.stringify(report.toasts.releaseAll))
   // Xóa preset
   await ev(() => { window.__studio.shader.save('l6-test'); window.__studio.shader.release() })
-  await ev(() => window.__studio.ui.show('tab:Shader'))
+  await ev(() => window.__studio.ui.show('tab:shader'))
   await page.click('#studio [data-cmd="shader.removePreset"][aria-label="Xóa preset l6-test"]')
   const gone = !(await ev(() => window.__studio.shader.presets().includes('l6-test')))
   await wait(2500)
@@ -226,7 +228,7 @@ export async function fields({ open, outDir, errors }) {
   assert(report.toasts.preset.gone && report.toasts.preset.back, 'Xóa preset, Hoàn tác: ' + JSON.stringify(report.toasts.preset))
   await choose('tacet')
   // Hiệu năng's Xóa: recorded only (perf.ts belongs to an open round).
-  await ev(() => window.__studio.ui.show('dock:Hiệu năng'))
+  await ev(() => window.__studio.ui.show('dock:performance'))
   await page.click('#studio [data-cmd="perf.clear"]')
   report.toasts.perf = { undo: (await page.locator('[data-ui="toasts"] [data-hook="toast"]', { hasText: 'Hiệu năng' }).count()) > 0 }
   say('toasts', JSON.stringify(report.toasts))
@@ -246,7 +248,7 @@ export async function fields({ open, outDir, errors }) {
   })
   await ev(() => window.__studio.compare.save('parry'))
   const old = await base()
-  await ev(() => window.__studio.ui.show('dock:So sánh'))
+  await ev(() => window.__studio.ui.show('dock:compare'))
   await ev(() => { const s = [...document.querySelectorAll('#studio select')].find((x) => x.closest('[role="tabpanel"]')?.checkVisibility() && [...x.options].some((o) => o.value === 'parry')); s.value = 'parry'; s.dispatchEvent(new Event('change', { bubbles: true })) })
   await page.click('#studio [data-cmd="compare.save"]')
   const dlg = page.locator('[data-dialog="baseline-overwrite"][role="alertdialog"]')
@@ -264,6 +266,8 @@ export async function fields({ open, outDir, errors }) {
   // Studio v3 W4: in Nhân vật, which has the full tree (Hoạt ảnh has a one-row picker).
   await ev(() => window.__studio.ui.show('ws:character'))
   await ev(() => window.__studio.ui.show('panel:browser'))
+  // The tree takes the workspace's rows in the next frame.
+  await page.waitForSelector('#studio [data-view="grid"] [role="tree"]')
   const tree = () => ev(() => {
     const items = [...document.querySelectorAll('#studio [role="tree"] [role="treeitem"]')]
     const a = document.activeElement

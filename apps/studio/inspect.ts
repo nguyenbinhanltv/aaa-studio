@@ -15,6 +15,7 @@
 //     section 11).
 // Rule R2: nothing here writes the DOM from the frame loop. The markers are one LineSegments drawn with the rig's line
 // material settings (apps/studio/rig.ts warms that program), rebuilt only when a new frame was sampled.
+import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -71,7 +72,7 @@ const CROSS = 0.008,
 const SLIDE_OK = 1,
   SLIDE_BAD = 3;
 const BONE_INKS = [1, 2, 3, 4, 5, 6].map((n) => `--st-ink-bone-${n}` as const);
-const FOOT = ["Trái", "Phải"];
+const FOOT = [t("Left"), t("Right")];
 
 /** Where clips are read from: every .glb of the book that is served from public/. */
 interface Source {
@@ -248,10 +249,10 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   function check(ref: ClipRef, to: string): { report: AttachReport; top?: T.Object3D; names?: Map<string, T.Object3D>; tracks?: T.KeyframeTrack[] } {
     const fail = (reason: string, part: Partial<AttachReport> = {}) => ({ report: { ok: false, matched: 0, total: 0, root: false, missing: [], reason, ...part } });
     const l = loaded.find((x) => x.ref.id === ref.id);
-    if (!l) return fail("Clip này chưa được mở từ một tệp hay một mục khác.");
-    if (to !== host.item()) return fail("Chỉ gắn được vào mục đang ở trên sân.");
+    if (!l) return fail(t("This clip was not opened from a file or another item."));
+    if (to !== host.item()) return fail(t("A clip can only be attached to the item on stage."));
     const bones = host.bones();
-    if (!bones.length) return fail("Mục này không có bộ xương.");
+    if (!bones.length) return fail(t("This item has no skeleton."));
     const top = topOf(bones[0]);
     const names = new Map<string, T.Object3D>();
     top.traverse((o) => names.has(o.name) || names.set(o.name, o));
@@ -270,11 +271,11 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     const rootOk = names.has(clipRoot) && (!rigRoot || names.has(T.PropertyBinding.sanitizeNodeName(rigRoot)));
     const share = wanted.length ? matched / wanted.length : 0;
     const reason = !wanted.length
-      ? "Clip không có track nào."
+      ? t("The clip has no tracks.")
       : !rootOk
-        ? `Thiếu xương gốc ${names.has(clipRoot) ? rigRoot : clipRoot}.`
+        ? t("The root bone {x} is missing.", { x: (names.has(clipRoot) ? rigRoot : clipRoot) ?? "" })
         : share < MATCH
-          ? `Chỉ khớp ${Math.round(share * 100)} % xương, dưới ${MATCH * 100} %.`
+          ? t("Only {share}% of the bones match, under {MATCH}%.", { share: Math.round(share * 100), MATCH: MATCH * 100 })
           : "";
     const r: AttachReport = { ok: !reason, matched, total: wanted.length, root: rootOk, missing, reason };
     return { report: r, top, names, tracks: l.clip.tracks.filter((t) => names.has(nodeOf(t))) };
@@ -283,7 +284,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   /** Put the clip on the subject's bones, or refuse it; the report says which. */
   function attach(c: ClipRef | string, to = host.item(), record = true): AttachReport {
     const ref = typeof c === "string" ? clips().find((x) => x.id === c) : c;
-    if (!ref) return (report = { ok: false, matched: 0, total: 0, root: false, missing: [], reason: "Không có clip " + c });
+    if (!ref) return (report = { ok: false, matched: 0, total: 0, root: false, missing: [], reason: t("There is no clip {c}", { c: String(c) }) });
     const tl = host.tl();
     const got = check(ref, to);
     report = got.report;
@@ -304,7 +305,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     attached = {
       ref,
       key: host.key(),
-      clip: { name: PREFIX + l.clip.name, label: `${l.clip.name} · gắn từ ${l.label}`, group: "Clip gắn", dur: l.clip.duration, fps: ref.fps ?? undefined },
+      clip: { name: PREFIX + l.clip.name, label: t("{name} · attached from {label}", { name: l.clip.name, label: l.label }), group: t("Attached clip"), dur: l.clip.duration, fps: ref.fps ?? undefined },
       mixer,
       action,
       top: got.top!,
@@ -316,7 +317,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     host.rate(0);
     tl.pick(attached.clip.name);
     drawAttach();
-    if (record) history.push({ label: `Gắn ${l.clip.name}`, undo: () => detach(), redo: () => attach(ref, to, false) });
+    if (record) history.push({ label: t("Attach {name}", { name: l.clip.name }), undo: () => detach(), redo: () => attach(ref, to, false) });
     return got.report;
   }
   /** Seconds into the clip on the bar, when it is the one playing. */
@@ -351,7 +352,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
       } else tl.reset();
     }
     drawAttach();
-    if (record && restore) history.push({ label: `Bỏ gắn ${a.ref.name}`, undo: () => attach(a.ref, host.item(), false), redo: () => detach(true, false) });
+    if (record && restore) history.push({ label: t("Detach {name}", { name: a.ref.name }), undo: () => attach(a.ref, host.item(), false), redo: () => detach(true, false) });
     return true;
   }
 
@@ -488,7 +489,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     const was = { t: nowT(), stopped: tl.stopped };
     buffer.clear();
     published = false;
-    const task = startTask("Lấy mọi frame", last + 1);
+    const task = startTask(t("Take every frame"), last + 1);
     const frame = () => new Promise((r) => requestAnimationFrame(r));
     try {
       for (let f = 0; f <= last && !task.signal.aborted; f++) {
@@ -512,51 +513,51 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   const heading = (text: string, ...tools: Node[]) => h("div", { class: "flex min-h-7 items-center justify-between gap-2 [&>button]:w-auto" }, h("h3", { class: "m-0 text-sm font-semibold text-fg" }, text), ...tools);
   const clipName = h("h3", { class: "m-0 text-sm font-semibold text-fg [overflow-wrap:anywhere]" }),
     clipFacts = h("p", { class: "m-0 text-xs text-dim tabular-nums" });
-  const boneToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.bones", attrs: { "aria-pressed": "false", title: "Vẽ đường đi của các xương chọn, mỗi frame một dấu chéo" } }, "Dấu xương");
-  const boneSelect = selectField({ label: "Xương", options: [], class: "min-w-0 flex-1 grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0" });
-  const addBone = button({ variant: "outline", size: "sm", cmd: "anim.markers.add", attrs: { title: `Thêm xương đang chọn vào dấu (tối đa ${MAX_BONES})` } }, "Thêm");
-  const chips = h("div", { class: "flex flex-wrap gap-1", role: "list", "aria-label": "Xương có dấu" });
-  const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: "Vẽ vòng trên sàn ở mỗi lần chân chạm đất, màu theo độ trượt" } }, "Khóa chân");
-  const bakeButton = button({ variant: "outline", size: "sm", cmd: "anim.markers.bake", attrs: { title: "Tua qua từng frame của clip để dấu có đủ mọi frame" } }, "Lấy mọi frame");
+  const boneToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.bones", attrs: { "aria-pressed": "false", title: t("Draw the path of the chosen bones, one cross per frame") } }, t("Bone traces"));
+  const boneSelect = selectField({ label: t("Bones"), options: [], class: "min-w-0 flex-1 grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0" });
+  const addBone = button({ variant: "outline", size: "sm", cmd: "anim.markers.add", attrs: { title: t("Add the chosen bone to the traces ({MAX_BONES} at most)", { MAX_BONES }) } }, t("Add"));
+  const chips = h("div", { class: "flex flex-wrap gap-1", role: "list", "aria-label": t("Traced bones") });
+  const feetToggle = button({ variant: "outline", size: "sm", cmd: "anim.markers.feet", attrs: { "aria-pressed": "false", title: t("Draw a ring on the floor at each foot contact, coloured by how far it slides") } }, t("Foot lock"));
+  const bakeButton = button({ variant: "outline", size: "sm", cmd: "anim.markers.bake", attrs: { title: t("Step through every frame of the clip so the traces have them all") } }, t("Take every frame"));
   lockWhileBusy(bakeButton);
   const table = dataTable<FootLock>({
     id: "footlocks",
-    label: "Các lần chân chạm đất",
-    empty: "Bật Khóa chân rồi phát hết clip một vòng, hoặc bấm Lấy mọi frame.",
+    label: t("Foot contacts"),
+    empty: t("Turn on Foot lock and play the clip through once, or press Take every frame."),
     columns: [
-      { id: "foot", label: "Chân", value: (l) => l.foot, cell: (l) => FOOT[l.foot] },
-      { id: "from", label: "Từ", title: "Frame đầu chân chạm đất", num: true, value: (l) => l.from, cell: (l) => int(Math.round(l.from * fps())) },
-      { id: "to", label: "Tới", title: "Frame cuối chân chạm đất", num: true, value: (l) => l.to, cell: (l) => int(Math.round(l.to * fps())) },
-      { id: "slide", label: "Trượt", title: "Quãng chân trượt khi chạm đất, đã trừ tốc độ chung của hai chân, cm", num: true, value: (l) => l.slide, cell: (l) => unit(l.slide, 1, "cm") },
+      { id: "foot", label: t("Foot"), value: (l) => l.foot, cell: (l) => FOOT[l.foot] },
+      { id: "from", label: t("From"), title: t("First frame of the contact"), num: true, value: (l) => l.from, cell: (l) => int(Math.round(l.from * fps())) },
+      { id: "to", label: t("To"), title: t("Last frame of the contact"), num: true, value: (l) => l.to, cell: (l) => int(Math.round(l.to * fps())) },
+      { id: "slide", label: t("Slide", "foot"), title: t("How far the foot slides while it touches the ground, less the speed both feet share, cm"), num: true, value: (l) => l.slide, cell: (l) => unit(l.slide, 1, "cm") },
     ],
-    flag: (l) => (l.slide >= SLIDE_BAD ? `trượt ${unit(l.slide, 1, "cm")}, từ ${SLIDE_BAD} cm` : null),
+    flag: (l) => (l.slide >= SLIDE_BAD ? t("slides {unit}, from {SLIDE_BAD} cm", { unit: unit(l.slide, 1, "cm"), SLIDE_BAD }) : null),
   });
   const fps = () => fpsOf(host.tl().current);
   const sourceSelect = selectField({
-    label: "Nguồn",
-    options: [{ value: "", label: "Chọn nguồn…" }, ...SOURCES.map((s) => ({ value: s.id, label: s.label })), { value: "file", label: "Tệp trên máy này…" }],
+    label: t("Source", "step"),
+    options: [{ value: "", label: t("Choose a source…") }, ...SOURCES.map((s) => ({ value: s.id, label: s.label })), { value: "file", label: t("A file on this computer…") }],
     class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0",
     onChange: (v) => void pickSource(v),
   });
-  const file = h("input", { type: "file", accept: ".glb,.gltf", hidden: true, "aria-label": "Tệp có clip", data: { attachFile: true } });
+  const file = h("input", { type: "file", accept: ".glb,.gltf", hidden: true, "aria-label": t("File with clips"), data: { attachFile: true } });
   const clipSelect = selectField({ label: "Clip", options: [], class: "grid-cols-[minmax(0,1fr)] [&_.ui-select]:w-full [&_.ui-select]:max-w-full [&_select]:w-full [&_select]:max-w-full [&_select]:min-w-0", onChange: () => drawAttach() });
   clipSelect.root.hidden = true;
-  const attachButton = button({ variant: "default", size: "sm", cmd: "anim.attach", attrs: { title: "Gắn clip đã chọn vào mục đang ở trên sân, khi tên xương trùng" } }, "Gắn");
-  const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: "Bỏ clip gắn, trả lại clip và đồng hồ của game" } }, "Bỏ gắn");
+  const attachButton = button({ variant: "default", size: "sm", cmd: "anim.attach", attrs: { title: t("Attach the chosen clip to the item on stage, when the bone names match") } }, t("Attach"));
+  const detachButton = button({ variant: "outline", size: "sm", cmd: "anim.detach", attrs: { title: t("Detach the clip and give back the game's clip and clock") } }, t("Detach"));
   const said = h("p", { class: "m-0 text-xs text-dim empty:hidden [overflow-wrap:anywhere]", role: "status", "aria-live": "polite" });
   const boneRow = h("div", { class: "flex items-end gap-2 [&>button]:w-auto" }, boneSelect.root, addBone);
   pane.append(
     h("section", { class: "flex flex-col gap-1", data: { ui: "clip-facts" } }, clipName, clipFacts),
-    h("section", { class: SECTION }, heading("Đường đi của xương", boneToggle), boneRow, chips),
+    h("section", { class: SECTION }, heading(t("Bone paths"), boneToggle), boneRow, chips),
     h(
       "section",
       { class: SECTION },
-      heading("Chân chạm đất", feetToggle),
+      heading(t("Foot contacts", "heading"), feetToggle),
       table.root,
       h("div", { class: "flex [&>button]:w-auto" }, bakeButton),
-      h("p", { class: "m-0 text-xs text-dim" }, `Vòng trên sàn: xanh trượt dưới ${SLIDE_OK} cm, vàng dưới ${SLIDE_BAD} cm, đỏ từ ${SLIDE_BAD} cm. Chạm đất là chân cách điểm thấp nhất của nó dưới 2,5 cm và lên xuống chậm hơn 0,3 m/s.`),
+      h("p", { class: "m-0 text-xs text-dim" }, t("Rings on the floor: green slides under {SLIDE_OK} cm, yellow under {SLIDE_BAD} cm, red from {SLIDE_BAD2} cm. A contact is a foot less than 2.5 cm above its lowest point and moving up or down slower than 0.3 m/s.", { SLIDE_OK, SLIDE_BAD, SLIDE_BAD2: SLIDE_BAD })),
     ),
-    h("section", { class: SECTION }, heading("Gắn clip khác"), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
+    h("section", { class: SECTION }, heading(t("Attach another clip")), sourceSelect.root, file, clipSelect.root, h("div", { class: "flex gap-2 [&>button]:w-auto" }, attachButton, detachButton), said),
   );
   file.addEventListener("change", () => {
     const f = file.files?.[0];
@@ -565,7 +566,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   });
   async function fill(p: Promise<ClipRef[]>) {
     clipSelect.root.hidden = false;
-    clipSelect.select.replaceChildren(h("option", { value: "" }, "Đang đọc…"));
+    clipSelect.select.replaceChildren(h("option", { value: "" }, t("Reading…")));
     drawAttach();
     try {
       const refs = await p;
@@ -573,7 +574,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     } catch (e) {
       clipSelect.select.replaceChildren();
       clipSelect.root.hidden = true;
-      toast("Không đọc được clip: " + (e as Error).message);
+      toast(t("Could not read the clip: {error}", { error: (e as Error).message }));
     }
     drawAttach();
   }
@@ -588,7 +589,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
           "span",
           { role: "listitem", class: "inline-flex items-center gap-1 rounded-sm border border-solid border-line pl-1.5 text-xs before:size-2 before:rounded-pill before:bg-(--dot) before:content-['']", style: `--dot: var(${BONE_INKS[i % BONE_INKS.length]})` },
           n,
-          button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: `Bỏ dấu của ${n}`, attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
+          button({ variant: "ghost", size: "sm", cmd: "anim.markers.remove", args: n, label: t("Remove the trace of {n}", { n }), attrs: { class: "h-[22px] min-h-0 w-auto px-1.5" } }, "×"),
         ),
       ),
     );
@@ -610,7 +611,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   }
   function drawReport() {
     const r = report;
-    const text = !r ? "" : r.ok ? `Khớp ${r.matched}/${r.total} xương (${Math.round((r.matched / Math.max(1, r.total)) * 100)} %).` : `Không gắn: ${r.reason}${r.missing.length ? ` Thiếu ${r.missing.length}: ${r.missing.slice(0, 6).join(", ")}${r.missing.length > 6 ? "…" : ""}.` : ""}`;
+    const text = !r ? "" : r.ok ? t("{matched}/{total} bones match ({matched2}%).", { matched: r.matched, total: r.total, matched2: Math.round((r.matched / Math.max(1, r.total)) * 100) }) : t("Not attached: {reason}{x}", { reason: r.reason, x: r.missing.length ? t(" Missing {n}: {missing}{x}.", { n: r.missing.length, missing: r.missing.slice(0, 6).join(", "), x: r.missing.length > 6 ? "…" : "" }) : "" });
     if (said.textContent !== text) said.textContent = text;
   }
   function drawAttach() {
@@ -627,15 +628,15 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     clipSeen = c;
     rateSeen = rate;
     if (host.shown.peek()) drawBones();
-    clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : "Chưa có clip trên thanh phát";
-    clipFacts.textContent = c ? `${c.dur.toFixed(2)} s · ${Math.round(c.dur * rate)} frame · ${rate} FPS` : "Chọn một clip trong danh sách.";
+    clipName.textContent = c ? (c.label ?? c.name.replace(/_/g, " ")) : t("No clip on the transport bar");
+    clipFacts.textContent = c ? t("{s} s · {n} frames · {rate} FPS", { s: c.dur.toFixed(2), n: Math.round(c.dur * rate), rate }) : t("Choose a clip in the list.");
   }
   drawChips();
   drawLocks();
   drawAttach();
 
   // ---- Commands ----------------------------------------------------------------------------------------------
-  const group = "Soi clip";
+  const group = t("Clip inspector");
   function setBones(on: boolean, names?: string[]) {
     marks.bonesOn = on;
     if (names) {
@@ -653,31 +654,31 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
   commands.add(
     {
       id: "anim.markers.bones",
-      title: "Dấu xương: bật hoặc tắt (kèm danh sách tên xương để đặt)",
+      title: t("Bone traces: on or off (with a list of bone names to set them)"),
       group,
       run(args) {
         const was = { on: marks.bonesOn, bones: marks.bones.slice() };
         const names = Array.isArray(args) ? args.map(String) : undefined;
         setBones(names ? names.length > 0 : !marks.bonesOn, names);
-        history.push({ label: "Dấu xương", undo: () => setBones(was.on, was.bones), redo: () => setBones(names ? names.length > 0 : !was.on, names) });
+        history.push({ label: t("Bone traces"), undo: () => setBones(was.on, was.bones), redo: () => setBones(names ? names.length > 0 : !was.on, names) });
         return marks.bonesOn;
       },
     },
     {
       id: "anim.markers.feet",
-      title: "Dấu khóa chân: bật hoặc tắt",
+      title: t("Foot lock traces: on or off"),
       group,
       run(args) {
         const was = marks.feet,
           to = typeof args === "boolean" ? args : !was;
         setFeet(to);
-        if (to !== was) history.push({ label: "Dấu khóa chân", undo: () => setFeet(was), redo: () => setFeet(to) });
+        if (to !== was) history.push({ label: t("Foot lock traces"), undo: () => setFeet(was), redo: () => setFeet(to) });
         return to;
       },
     },
     {
       id: "anim.markers.add",
-      title: "Thêm một xương vào dấu",
+      title: t("Add a bone to the traces"),
       group,
       enabled: () => marks.bones.length < MAX_BONES,
       run(args) {
@@ -685,28 +686,28 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
         if (!n || marks.bones.includes(n)) return false;
         const was = { on: marks.bonesOn, bones: marks.bones.slice() };
         setBones(true, [...marks.bones, n]);
-        history.push({ label: `Dấu ${n}`, undo: () => setBones(was.on, was.bones), redo: () => setBones(true, [...was.bones, n]) });
+        history.push({ label: t("Trace {n}", { n }), undo: () => setBones(was.on, was.bones), redo: () => setBones(true, [...was.bones, n]) });
         return true;
       },
     },
     {
       id: "anim.markers.remove",
-      title: "Bỏ một xương khỏi dấu",
+      title: t("Remove a bone from the traces"),
       group,
       run(args) {
         const n = String(args);
         if (!marks.bones.includes(n)) return false;
         const was = marks.bones.slice();
         setBones(marks.bonesOn, was.filter((x) => x !== n));
-        history.push({ label: `Bỏ dấu ${n}`, undo: () => setBones(marks.bonesOn, was), redo: () => setBones(marks.bonesOn, was.filter((x) => x !== n)) });
+        history.push({ label: t("Remove trace {n}", { n }), undo: () => setBones(marks.bonesOn, was), redo: () => setBones(marks.bonesOn, was.filter((x) => x !== n)) });
         return true;
       },
     },
     // U1.4: an exclusive job (it scrubs the timeline): off while Đo tất cả or another such job runs.
-    job({ id: "anim.markers.bake", title: "Lấy mọi frame của clip cho dấu", group, enabled: () => !!host.tl().current && on(), run: () => bake() }),
+    job({ id: "anim.markers.bake", title: t("Take every frame of the clip for the traces"), group, enabled: () => !!host.tl().current && on(), run: () => bake() }),
     {
       id: "anim.attach",
-      title: "Gắn clip của mục khác hay của tệp vào mục đang ở trên sân",
+      title: t("Attach a clip of another item or a file to the item on stage"),
       group,
       run(args) {
         const id = typeof args === "string" ? args : clipSelect.select.value;
@@ -714,7 +715,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
         return attach(id);
       },
     },
-    { id: "anim.detach", title: "Bỏ clip gắn", group, enabled: () => !!attached, run: () => detach() },
+    { id: "anim.detach", title: t("Detach the clip"), group, enabled: () => !!attached, run: () => detach() },
   );
 
   // ---- Each frame and on screen ------------------------------------------------------------------------------

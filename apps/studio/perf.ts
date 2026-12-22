@@ -1,6 +1,7 @@
 // The studio's cost meter: frame time, draw calls, triangles, shader programs, geometries and textures,
 // live and per move. It reads the renderer through the scene's render hooks (apps/studio/renderhooks.ts), so the game needs no hook.
 // See docs/studio/guide.md.
+import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -355,23 +356,23 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   // Studio v2 L5: one row per record, newest first until a column is sorted (apps/studio/ui/table.ts).
   const table = dataTable<Cost>({
     id: "perf",
-    label: "Số đo từng chiêu",
+    label: t("Measurements of each move"),
     class: "lab-table",
-    empty: "Chưa có số đo. Bấm một chiêu trong danh sách chiêu, hoặc Đo tất cả.",
+    empty: t("No measurements yet. Press a move in the move list, or Measure all."),
     columns: [
       // The item is in the row's tooltip: the name column stays short.
-      { id: "move", label: "Chiêu", value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },
-      { id: "p95", label: "p95", title: "Khoảng cách giữa hai khung, phân vị 95", num: true, value: (c) => c.ms.p95, cell: (c) => measure(c.ms.p95, 1, "ms") },
-      { id: "max", label: "max", title: "Khoảng cách dài nhất giữa hai khung", num: true, value: (c) => c.ms.max, cell: (c) => measure(c.ms.max, 1, "ms") },
-      { id: "slow", label: ">17 ms", title: "Số khung lâu hơn 17 ms", num: true, value: (c) => c.slow, cell: (c) => int(c.slow) },
-      { id: "calls", label: "Lệnh vẽ", title: "Số lệnh vẽ nhiều nhất trong một khung", num: true, value: (c) => c.calls.max, cell: (c) => int(c.calls.max) },
-      { id: "triangles", label: "Tam giác", title: "Số tam giác nhiều nhất trong một khung", num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
-      { id: "programs", label: "Shader", title: "Chương trình shader mới trong lúc chiêu chạy; phải là 0", num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
+      { id: "move", label: t("Move"), value: (c) => c.label.split(" · ").slice(1).join(" · ") || c.label },
+      { id: "p95", label: "p95", title: t("Time between two frames, 95th percentile"), num: true, value: (c) => c.ms.p95, cell: (c) => measure(c.ms.p95, 1, "ms") },
+      { id: "max", label: "max", title: t("Longest time between two frames"), num: true, value: (c) => c.ms.max, cell: (c) => measure(c.ms.max, 1, "ms") },
+      { id: "slow", label: ">17 ms", title: t("Frames longer than 17 ms"), num: true, value: (c) => c.slow, cell: (c) => int(c.slow) },
+      { id: "calls", label: t("Draw calls"), title: t("Most draw calls in one frame"), num: true, value: (c) => c.calls.max, cell: (c) => int(c.calls.max) },
+      { id: "triangles", label: t("Triangles"), title: t("Most triangles in one frame"), num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
+      { id: "programs", label: "Shader", title: t("New shader programs while the move plays; must be 0"), num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
     ],
-    flag: (c) => [c.programs > 0 && `${c.programs} shader mới`, c.slow > 0 && `${c.slow} khung quá 17 ms`].filter(Boolean).join(", ") || null,
-    title: (c) => `${c.label}: ${c.frames} khung, ${c.seconds} s, p50 ${c.ms.p50} ms, lệnh vẽ trung bình ${int(c.calls.mean)}`,
+    flag: (c) => [c.programs > 0 && t("{programs} new shaders", { programs: c.programs }), c.slow > 0 && t("{slow} frames over 17 ms", { slow: c.slow })].filter(Boolean).join(", ") || null,
+    title: (c) => t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) }),
   });
-  const foot = h("p", { class: "st-soon" }, "Bấm một chiêu trong danh sách chiêu (workspace Kỹ năng VFX) hoặc Đo tất cả: số đo hiện ở đây khi chiêu kết thúc. Chương trình shader mới trong lúc đánh phải là 0.");
+  const foot = h("p", { class: "st-soon" }, t("Press a move in the move list (the Skill VFX workspace) or Measure all: the numbers show here when the move ends. New shader programs during a fight must be 0."));
   const moves = h("div", null, table.root, foot);
   const itemBox = h("section", { data: { hook: "item-cost" }, class: "ch-cost flex flex-col gap-2 py-2", hidden: true });
   pane.append(head, itemBox, now, moves);
@@ -380,10 +381,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
     [
       ["fps", "FPS"],
       ["p95", "p95"],
-      ["calls", "Lệnh vẽ"],
-      ["triangles", "Tam giác"],
+      ["calls", t("Draw calls")],
+      ["triangles", t("Triangles")],
       ["programs", "Shader"],
-      ["geometries", "Hình học"],
+      ["geometries", t("Geometry")],
       ["textures", "Texture"],
     ] as const
   ).map(([k, label]) => {
@@ -396,7 +397,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   /** A button in the drawer's head, as a command (Studio v2 L1). */
   /** `exclusive`: the command starts an exclusive job (U1.4, ui/tasks.ts job()): off while another one runs. */
   const add = (id: string, text: string, title: string, act: () => void, exclusive = false) => {
-    const c = { id, title, group: "Hiệu năng", run: act };
+    const c = { id, title, group: t("Performance"), run: act };
     commands.add(exclusive ? job(c) : c);
     const b = button({ variant: "bare", cmd: id, attrs: { title } }, text);
     head.append(b);
@@ -410,9 +411,9 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
   /** UX7 (U3.10): in a workspace that plays no move, the cost of the item on stage in place of the moves' table: the
    *  same frame drawn with it and without it (cost()), again when the item changes. */
   function itemCost(o: { on: Read<boolean>; now(): { key: string; name: string; roots: T.Object3D[]; bytes: number } | null; hide: HTMLElement[] }) {
-    const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, "Chi phí của mục"),
+    const title = h("h4", { class: "m-0 text-sm font-semibold text-fg" }, t("Cost of the item")),
       list = h("dl", { class: "m-0 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2" });
-    itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, "So cùng một khung hình khi có và không có mục này, gồm cả lượt vẽ bóng. Đo lại mỗi khi mục đổi, lúc Khung xương và chế độ Rig đang tắt. Muốn đo từng chiêu, mở Kỹ năng VFX."));
+    itemBox.append(title, list, h("p", { class: "m-0 text-xs text-dim" }, t("Compares the same frame with and without this item, the shadow pass included. Measured again whenever the item changes, while Skeleton and the Rig modes are off. To measure each move, open Skill VFX.")));
     let done = "",
       last = "";
     function measureItem() {
@@ -420,10 +421,10 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
         c = n && cost(n.roots);
       if (!n || !c) return null;
       done = n.key;
-      title.textContent = "Chi phí của " + n.name;
+      title.textContent = t("Cost of {name}", { name: n.name });
       const tile = (stat: string, k: string, v: string) =>
         h("div", { class: "flex flex-col gap-0.5 rounded-xl bg-inset px-3 py-2" }, h("dt", { class: "text-xs text-dim" }, k), h("dd", { class: "m-0 text-md font-semibold tabular-nums", data: { cost: stat } }, v));
-      list.replaceChildren(tile("calls", "Lệnh vẽ", int(c.calls)), tile("triangles", "Tam giác mỗi khung", int(c.triangles)), tile("programs", "Shader", int(c.programs)), tile("bytes", "Texture trên GPU", measure(n.bytes / 1048576, 1, "MB")));
+      list.replaceChildren(tile("calls", t("Draw calls"), int(c.calls)), tile("triangles", t("Triangles per frame"), int(c.triangles)), tile("programs", "Shader", int(c.programs)), tile("bytes", t("Textures on the GPU"), measure(n.bytes / 1048576, 1, "MB")));
       return c;
     }
     effect(() => {

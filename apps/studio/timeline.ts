@@ -1,6 +1,7 @@
 // Studio timeline (step 4): the clip list of the fighter on the stage, a
 // scrub bar with frame steps, speed, loop and "in place", and ticks where the
 // clip swings, hits or cuts.
+import { num, t } from "./lang";
 import { commands, fire } from "./ui/commands";
 import { icon, setIcon } from "./ui/icons";
 import { h } from "./ui/dom";
@@ -13,8 +14,8 @@ import { fold } from "./ui/command";
 const FPS = 30;
 const SPEEDS: readonly (readonly [number, string])[] = [
   [1, "1x"],
-  [0.5, "0,5x"],
-  [0.25, "0,25x"],
+  [0.5, num(0.5) + "x"],
+  [0.25, num(0.25) + "x"],
 ];
 const PLAY =
   "st-tl-play inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-pill border-0 bg-inset p-0 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus";
@@ -51,7 +52,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
 
   // ---- Clip list ------------------------------------------------------------
   const search = h("input", { class: "st-search" });
-  search.placeholder = "Tìm clip…";
+  search.placeholder = t("Find a clip…");
   search.oninput = () => {
     // Studio U0.2: "bieu cam" finds "Biểu cảm", as in the tree and the palette.
     filter = fold(search.value.trim());
@@ -78,7 +79,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     for (const c of shown()) {
       if (c.group && c.group !== group) rows.append(h("h4", { data: { hook: "clip-group" }, class: "st-clipgroup" }, (group = c.group)));
       const b = button(
-        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: `${Math.round(c.dur * fpsOf(c))} frame ở ${fpsOf(c)} FPS`, data: { clip: c.name } } },
+        { variant: "bare", cmd: "clip.play", args: c.name, attrs: { class: "st-clip", title: t("{dur} frames at {c} FPS", { dur: Math.round(c.dur * fpsOf(c)), c: fpsOf(c) }), data: { clip: c.name } } },
         // Studio v3 F2: a clip code ("Victory Sheathe") is a name, not words to translate or read as Vietnamese.
         c.label ? h("span", null, c.label) : h("span", { translate: "no", lang: "en" }, c.name.replace(/_/g, " ")),
         h("em", { class: "flex-none whitespace-nowrap tabular-nums" }, c.dur.toFixed(2) + " s"),
@@ -91,13 +92,13 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   }
 
   // ---- Bar ------------------------------------------------------------------
-  const play = button({ variant: "bare", cmd: "play.toggle", attrs: { class: PLAY, data: { act: "play" }, title: "Dừng hoặc chạy tiếp (Space)" } }),
-    back = button({ variant: "bare", cmd: "time.back", attrs: { class: TOOL, data: { act: "back" }, title: "Lùi 1 frame (←)" } }),
-    fwd = button({ variant: "bare", cmd: "time.forward", attrs: { class: TOOL, data: { act: "fwd" }, title: "Tới 1 frame (→)" } }),
+  const play = button({ variant: "bare", cmd: "play.toggle", attrs: { class: PLAY, data: { act: "play" }, title: t("Pause or resume (Space)") } }),
+    back = button({ variant: "bare", cmd: "time.back", attrs: { class: TOOL, data: { act: "back" }, title: t("Back 1 frame (←)") } }),
+    fwd = button({ variant: "bare", cmd: "time.forward", attrs: { class: TOOL, data: { act: "fwd" }, title: t("Forward 1 frame (→)") } }),
     // Rule R2: per frame only the scrub's value (a property, no attribute) and this one text node are written, and
     // only when the frame shown changes (drawTime below); everything else waits for a change of state (sync).
     scrub = slider({
-      label: "Thời điểm trong clip",
+      label: t("Time in the clip"),
       look: "native",
       min: 0,
       max: 1,
@@ -112,11 +113,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Studio U3.2: the readout is a button (time.goto) that becomes a typed frame field in its place: no width of its
     // own. Its text is two lines, seconds over the frame, so the scrub keeps the row.
     label = button({ variant: "bare", cmd: "time.goto", attrs: { class: "st-tl-time w-24 flex-none cursor-pointer rounded-md border-0 bg-transparent px-1 py-0 text-center font-sans text-xs leading-[14px] whitespace-pre text-dim tabular-nums hover:bg-hover hover:text-fg", data: { act: "frame" } } }, timeText),
-    frameBox = h("input", { class: "ui-input st-tl-frame h-7 w-24 flex-none px-1.5 text-xs tabular-nums", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Tới frame", hidden: true, data: { act: "frame-field" } }),
+    frameBox = h("input", { class: "ui-input st-tl-frame h-7 w-24 flex-none px-1.5 text-xs tabular-nums", type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": t("Go to frame"), hidden: true, data: { act: "frame-field" } }),
     // UX5: one select. Its options carry [data-speed].
     speeds = select({
       size: "sm",
-      label: "Tốc độ",
+      label: t("Speed"),
       look: "min-w-0 rounded-pill pr-7 pl-2.5 tabular-nums",
       yields: true,
       options: SPEEDS.map(([r, text]) => ({ value: String(r), label: text })),
@@ -125,12 +126,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // On a narrow row only the icon shows.
     barToggle = (cmd: string, act: string, pic: "repeat" | "inPlace", word: string, what: string) =>
       button({ variant: "bare", cmd, label: word, attrs: { class: TOOL, data: { act }, title: what } }, icon(pic), h("span", { class: "@max-[719px]/transport:hidden" }, word)),
-    loopB = barToggle("play.loop", "loop", "repeat", "Lặp", "Lặp lại clip"),
-    stillB = barToggle("play.still", "still", "inPlace", "Tại chỗ", "Giữ nhân vật đứng yên một chỗ");
-  setIcon(back, "stepBack", "Lùi 1 frame");
-  setIcon(fwd, "stepForward", "Tới 1 frame");
+    loopB = barToggle("play.loop", "loop", "repeat", t("Loop"), t("Loop the clip")),
+    stillB = barToggle("play.still", "still", "inPlace", t("In place"), t("Keep the character on the spot"));
+  setIcon(back, "stepBack", t("Back 1 frame"));
+  setIcon(fwd, "stepForward", t("Forward 1 frame"));
   speeds.select.dataset.act = "speed";
-  speeds.select.title = "Tốc độ phát";
+  speeds.select.title = t("Playback speed");
   for (const o of speeds.select.options) o.dataset.speed = o.value;
   function setSpeed(r: number) {
     speed = r;
@@ -140,7 +141,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   const track = h("div", { class: "st-track relative flex min-w-12 flex-1 items-center" }, scrub.root);
   // Studio U3.2: the steps round the play button, the scrub takes what is left of the row, then the frame, then speed,
   // Lặp and Tại chỗ.
-  const rate = h("div", { data: { hook: "rate" }, class: "st-tl-rate flex flex-none items-center gap-1", role: "group", "aria-label": "Tốc độ, Lặp và Tại chỗ" }, speeds.root, loopB, stillB);
+  const rate = h("div", { data: { hook: "rate" }, class: "st-tl-rate flex flex-none items-center gap-1", role: "group", "aria-label": t("Speed, Loop and In place") }, speeds.root, loopB, stillB);
   bar.append(back, play, fwd, track, label, frameBox, rate);
   /** The typed frame field (U3.2): in the readout's place, the frame shown, selected. */
   function openFrame() {
@@ -231,22 +232,22 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   queueMicrotask(() => sync());
 
   // Studio v2 L1: the timeline's keys are commands (apps/studio/ui/keymap.ts), with the stage focused.
-  const time = { group: "Dòng thời gian", scope: "viewport" as const, enabled: () => !!clip };
+  const time = { group: t("Timeline"), scope: "viewport" as const, enabled: () => !!clip };
   commands.add(
-    { id: "play.toggle", title: "Dừng hoặc chạy tiếp", group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.(), keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
-    { ...time, id: "time.back", title: "Lùi 1 frame", keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
-    { ...time, id: "time.forward", title: "Tới 1 frame", keys: ["ArrowRight"], repeat: true, run: () => step(1) },
-    { ...time, id: "time.back10", title: "Lùi 10 frame", keys: ["[", ","], repeat: true, run: () => step(-10) },
-    { ...time, id: "time.forward10", title: "Tới 10 frame", keys: ["]", "."], repeat: true, run: () => step(10) },
-    { ...time, id: "time.start", title: "Frame đầu", keys: ["Home"], run: () => (stop(true), seek(0)) },
-    { ...time, id: "time.end", title: "Frame cuối", keys: ["End"], run: () => (stop(true), seek(clip!.dur)) },
+    { id: "play.toggle", title: t("Pause or resume"), group: time.group, scope: time.scope, enabled: () => !!clip || !!host.other?.(), keys: ["Space"], run: () => (host.other?.() ?? toggle)() },
+    { ...time, id: "time.back", title: t("Back 1 frame"), keys: ["ArrowLeft"], repeat: true, run: () => step(-1) },
+    { ...time, id: "time.forward", title: t("Forward 1 frame"), keys: ["ArrowRight"], repeat: true, run: () => step(1) },
+    { ...time, id: "time.back10", title: t("Back 10 frames"), keys: ["[", ","], repeat: true, run: () => step(-10) },
+    { ...time, id: "time.forward10", title: t("Forward 10 frames"), keys: ["]", "."], repeat: true, run: () => step(10) },
+    { ...time, id: "time.start", title: t("First frame"), keys: ["Home"], run: () => (stop(true), seek(0)) },
+    { ...time, id: "time.end", title: t("Last frame"), keys: ["End"], run: () => (stop(true), seek(clip!.dur)) },
     // Studio U3.2: with a frame number, hold the clip there; without one (the readout, the palette), the typed field.
-    { ...time, id: "time.goto", title: "Tới frame…", run: (f) => (f === undefined ? openFrame() : goFrame(Number(f))) },
-    { id: "clip.prev", title: "Clip trước", group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
-    { id: "clip.next", title: "Clip sau", group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
+    { ...time, id: "time.goto", title: t("Go to frame…"), run: (f) => (f === undefined ? openFrame() : goFrame(Number(f))) },
+    { id: "clip.prev", title: t("Previous clip"), group: time.group, scope: time.scope, keys: ["PageUp"], run: () => next(-1) },
+    { id: "clip.next", title: t("Next clip"), group: time.group, scope: time.scope, keys: ["PageDown"], run: () => next(1) },
     {
       id: "clip.play",
-      title: "Phát clip từ frame đầu",
+      title: t("Play the clip from its first frame"),
       group: time.group,
       run(name) {
         const c = host.clips().find((x) => x.name === name) ?? host.hidden(String(name));
@@ -257,20 +258,20 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     // Studio v2 L6: speed, loop and "Tại chỗ" go through the history as the command that takes them back.
     {
       id: "play.speed",
-      title: "Tốc độ 1x, 0,5x, 0,25x",
+      title: t("Speed 1x, 0.5x, 0.25x"),
       group: time.group,
       run(r) {
         const to = Number(r),
           was = speed;
         if (!SPEEDS.some(([s]) => s === to)) return false;
         setSpeed(to);
-        if (to !== was) history.push({ label: `Tốc độ ${to}x`, by: "workspace", undo: () => setSpeed(was), redo: () => setSpeed(to) });
+        if (to !== was) history.push({ label: t("Speed {to}x", { to }), by: "workspace", undo: () => setSpeed(was), redo: () => setSpeed(to) });
         return true;
       },
     },
     {
       id: "play.loop",
-      title: "Lặp lại clip",
+      title: t("Loop the clip"),
       group: time.group,
       run() {
         // U4.4: a bar setting is the workspace's; undone to the value before, not pressed again.
@@ -280,12 +281,12 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         };
         const was = loop;
         set(!was);
-        history.push({ label: "Lặp", by: "workspace", undo: () => set(was), redo: () => set(!was) });
+        history.push({ label: t("Loop"), by: "workspace", undo: () => set(was), redo: () => set(!was) });
       },
     },
     {
       id: "play.still",
-      title: "Giữ nhân vật đứng yên một chỗ",
+      title: t("Keep the character on the spot"),
       group: time.group,
       run() {
         const set = (on: boolean) => {
@@ -295,7 +296,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
         };
         const was = still;
         set(!was);
-        history.push({ label: "Tại chỗ", by: "workspace", undo: () => set(was), redo: () => set(!was) });
+        history.push({ label: t("In place"), by: "workspace", undo: () => set(was), redo: () => set(!was) });
       },
     },
   );
@@ -311,9 +312,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     const dur = clip?.dur ?? 0;
     scrub.range(0, dur || 1, 1 / fpsOf(clip));
     if (scrub.root.disabled !== !clip) scrub.root.disabled = !clip;
-    attr(label, "title", clip ? "Gõ số frame để tới (Enter)" : "Chọn một clip ở ngăn Hoạt ảnh");
+    attr(label, "title", clip ? t("Type a frame number to go to it (Enter)") : t("Choose a clip in the Animation panel"));
     if (!clip) closeFrame();
-    setIcon(play, stopped ? "play" : "pause", stopped ? "Chạy" : "Dừng");
+    setIcon(play, stopped ? "play" : "pause", stopped ? t("Play", "button") : t("Pause"));
     if (speeds.select.value !== String(speed)) speeds.select.value = String(speed);
     loopB.classList.toggle("on", loop);
     attr(loopB, "aria-pressed", String(loop));
@@ -332,8 +333,8 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
   /** Each frame (and after sync): the scrub's value and the time, only when the rounded frame changed. */
   function drawTime(force = false) {
     const n = host.now(),
-      t = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
-      f = clip ? Math.round(t * fpsOf(clip)) : -1;
+      at = clip && n.name === clip.name && n.t !== undefined ? n.t : 0,
+      f = clip ? Math.round(at * fpsOf(clip)) : -1;
     if (f === shownFrame && !force) return;
     const stamp = Number(document.timeline.currentTime ?? -1);
     if (f !== shownFrame && stamp === wroteAt) {
@@ -348,9 +349,9 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     }
     if (f !== shownFrame) wroteAt = stamp;
     shownFrame = f;
-    scrub.root.value = String(t);
+    scrub.root.value = String(at);
     // Two lines (U3.2): the seconds over the frame; read as one ("1.51 s frame 91/736") by the tests and a screen reader.
-    const s = clip ? `${t.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : "Chưa chọn clip";
+    const s = clip ? `${at.toFixed(2)} s\nframe ${f}/${Math.round(clip.dur * fpsOf(clip))}` : t("No clip chosen");
     if (timeText.data !== s) timeText.data = s;
   }
   /** A mark on the track at `at` seconds, `kind` its data-tick; a click goes there. */
@@ -369,11 +370,11 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
     track.querySelectorAll(".st-tl-tick").forEach((m) => m.remove());
     if (!clip) return;
     for (const [from, to] of clip.swings ?? [])
-      mark("swing", from, "Vung vũ khí").style.setProperty("--long", String((to - from) / clip.dur));
-    for (const t of clip.cuts ?? []) mark("cut", t, "Đổi góc máy");
+      mark("swing", from, t("Weapon swing")).style.setProperty("--long", String((to - from) / clip.dur));
+    for (const at of clip.cuts ?? []) mark("cut", at, t("Camera change"));
     for (const [at, long] of clip.stops ?? []) mark("stop", at, `Hit-stop ${Math.round(long * 1000)} ms`).style.setProperty("--long", String(long / clip.dur));
-    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("cancel", clip.cancel, "Hủy đòn được từ đây");
-    for (const t of clip.hits ?? []) mark("hit", t, "Trúng đòn");
+    if (clip.cancel !== undefined && clip.cancel < clip.dur - 1e-3) mark("cancel", clip.cancel, t("The move can be cancelled from here"));
+    for (const at of clip.hits ?? []) mark("hit", at, t("Hit"));
     // Numbered on the bar (the beats of a move sit close together), named in the tooltip.
     (clip.phases ?? []).forEach(([at, name], i) => (mark("phase", at, `${i + 1}. ${name}`).dataset.phase = String(i + 1)));
   }
@@ -461,7 +462,7 @@ export function timeline(host: TimelineHost, list: HTMLElement, bar: HTMLElement
       // Notes on this clip, as ticks above the bar.
       track.querySelectorAll(".st-tl-mark").forEach((m) => m.remove());
       if (!clip) return;
-      for (const t of times) mark("note", t, "Ghi chú");
+      for (const at of times) mark("note", at, t("Notes"));
     },
   };
 }

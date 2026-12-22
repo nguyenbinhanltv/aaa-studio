@@ -3,6 +3,7 @@
 // views drawn on a canvas, and the grey head and body meshes as small binary FBX 7.4 files, the format Tripo's models
 // reach the workshop in (read by packages/avatar/models.mjs like a real one). `version` 2 and up is what the agent's
 // redo gives back: other colours, a slightly different shape. Loaded only when the mock first needs it.
+import { t } from "../../lang";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -91,18 +92,18 @@ const once = <T>(key: string, make: () => Promise<T>) => {
 };
 
 /** The source picture: the whole character, front. */
-export const sourcePicture = () => once("source", () => picture(600, 800, (g) => body(g, 300, 70, 1, "front", HAIR[0]), "Ảnh nguồn mẫu"));
+export const sourcePicture = () => once("source", () => picture(600, 800, (g) => body(g, 300, 70, 1, "front", HAIR[0]), t("Sample source picture")));
 
 /** The 8 images and the three views, as the agent's images request (version 1) or a redo (2 and up) gives them. */
 export function sampleImages(version = 1) {
   return once("images" + version, async () => {
     const hair = HAIR[(version - 1) % HAIR.length];
-    const views: [string, string][] = [["front", "trước"], ["left", "trái"], ["right", "phải"], ["back", "sau"]];
+    const views: [string, string][] = [["front", t("front")], ["left", t("left")], ["right", t("right")], ["back", t("back")]];
     const images: Record<string, Pic> = {};
-    for (const [v, w] of views) images["head-" + v] = await picture(512, 512, (g) => head(g, 256, 270, 150, v, hair), `Mẫu · đầu ${w} · lần ${version}`);
-    for (const [v, w] of views) images["body-" + v] = await picture(512, 720, (g) => body(g, 256, 40, 1, v, hair), `Mẫu · thân ${w} · lần ${version}`);
+    for (const [v, w] of views) images["head-" + v] = await picture(512, 512, (g) => head(g, 256, 270, 150, v, hair), t("Sample · head {w} · take {version}", { w, version }));
+    for (const [v, w] of views) images["body-" + v] = await picture(512, 720, (g) => body(g, 256, 40, 1, v, hair), t("Sample · body {w} · take {version}", { w, version }));
     const threeViews: Record<string, { url: string }> = {};
-    for (const [k, v, w] of [["front", "front", "chính diện"], ["side", "right", "cạnh phải"], ["back", "back", "sau lưng"]]) threeViews[k] = { url: (await picture(480, 800, (g) => body(g, 240, 80, 0.85, v, hair), `Ba mặt · ${w}`)).url };
+    for (const [k, v, w] of [["front", "front", t("front view")], ["side", "right", t("right side")], ["back", "back", t("from behind")]]) threeViews[k] = { url: (await picture(480, 800, (g) => body(g, 240, 80, 0.85, v, hair), t("Three views · {w}", { w }))).url };
     return { images, threeViews };
   });
 }
@@ -265,6 +266,6 @@ export function sampleModel(which: "head" | "body", version = 1) {
     const file = fbx(which, geo);
     geo.dispose();
     const id = `${which}-${version}`;
-    return { id, name: `${which === "head" ? "Đầu" : "Thân"} ${version}`, path: `documents/production/${which}/${id}.fbx`, url: URL.createObjectURL(file), normalization: { scale: 1, offset: [0, 0, 0] }, orientation: null, resources: [] };
+    return { id, name: `${which === "head" ? t("Head") : t("Body")} ${version}`, path: `documents/production/${which}/${id}.fbx`, url: URL.createObjectURL(file), normalization: { scale: 1, offset: [0, 0, 0] }, orientation: null, resources: [] };
   });
 }

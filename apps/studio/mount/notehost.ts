@@ -1,5 +1,6 @@
 // What Ghi chú writes down of where the Studio is, how it holds the picture while one is written, and going back to a
 // note's place; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import { studioNotes, type Note } from "../notes";
 import type { ShellHost } from "../project/host";
 import type { StudioState } from "../state";
@@ -81,12 +82,12 @@ export function noteHost(o: {
         // A note about an item that was removed has no view to go back to.
         if (!it) return;
         // Picked in the list, the list stays open when the note's place is in another workspace.
-        const listed = o.panes.shown("Ghi chú")();
+        const listed = o.panes.shown("notes")();
         // Studio v2 L7: a note with the whole state goes back through it; one written before, the old way below.
         if (n.state)
           return void o.restore(n.state).then(() => {
-            if (listed) commands.run("ui.show", "tab:Ghi chú");
-            toast("Về chỗ ghi chú " + n.id);
+            if (listed) commands.run("ui.show", "tab:notes");
+            toast(t("Went to note {id}", { id: n.id }));
           });
         if (it !== cast.item) o.choose(it);
         if (n.backdrop) o.setArena(o.allowedKey(n.backdrop));
@@ -95,14 +96,14 @@ export function noteHost(o: {
         // A note written on an effect source (a room's, Studio v2 V2) goes back to it, and its room.
         if (n.vfx) void vfx.restore(n.vfx);
         o.sync();
-        toast("Về chỗ ghi chú " + n.id);
+        toast(t("Went to note {id}", { id: n.id }));
       },
     },
     o.pane,
     // The count of open notes shows on the top bar's button.
     () => o.button,
     // U1.5: the list is read again only while its tab shows.
-    o.panes.shown("Ghi chú"),
+    o.panes.shown("notes"),
   );
   frozenAt = 0;
   return notes;

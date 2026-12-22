@@ -5,6 +5,7 @@
 // Used by the Nét chém room (the ink masks, kept in alpha) and the Tứ Linh room (the opaque flow mask); since V8 by the
 // Nguyệt Môn room (an RGB mask painted one channel at a time, pad.channel) and the Tam Ấn room (grey ink on masks kept
 // in alpha) and the Cẩm Lý room (a flow map: the ink is the stroke's direction).
+import { t } from "../lang";
 import { h } from "../ui/dom";
 import type { LabCtx } from "./labhost";
 
@@ -83,7 +84,7 @@ export function paintPad(
   function count() {
     const n = surface ? memory().undo.length : 0;
     back.disabled = !n;
-    back.textContent = n ? `Hoàn tác (${n})` : "Hoàn tác";
+    back.textContent = n ? t("Undo ({n})", { n }) : t("Undo");
   }
   /** A change is finished: say so, and show how many steps can be undone. */
   function settle() {
@@ -159,7 +160,7 @@ export function paintPad(
     try {
       picture = await createImageBitmap(file, { colorSpaceConversion: "none" });
     } catch {
-      ctx.toast("Không đọc được tệp ảnh này");
+      ctx.toast(t("This image file cannot be read"));
       return;
     }
     const c = surface.canvas;
@@ -177,32 +178,32 @@ export function paintPad(
 
   const heading = h("strong", { data: { hook: "room-head" }, class: "vx-head" });
   const frame = h("div", { class: "vx-pad-frame" });
-  const erase = ctx.toggle("pad.erase", "Tẩy", false, (on) => (erasing = on), "Tẩy thay cho mực");
+  const erase = ctx.toggle("pad.erase", t("Erase"), false, (on) => (erasing = on), t("Erase in place of ink"));
   const back = ctx.command(
     "pad.undo",
-    "Hoàn tác",
+    t("Undo"),
     () => {
       const last = surface && memory().undo.pop();
       if (!last) return;
       put(last);
       settle();
     },
-    `Bỏ thay đổi vừa rồi (giữ ${UNDO} bước cho mỗi mặt nạ)`,
+    t("Take back the last change ({UNDO} steps are kept for each mask)", { UNDO }),
   );
   const reset = ctx.command(
     "pad.reset",
-    "Đặt lại",
+    t("Reset"),
     () => {
       if (!surface) return;
       push();
       put(memory().original);
       settle();
     },
-    "Về hình gốc của mặt nạ",
+    t("Back to the mask's original picture"),
   );
   const save = ctx.command(
     "pad.export",
-    "Xuất PNG",
+    t("Export PNG"),
     () =>
       surface?.canvas.toBlob((blob) => {
         if (!blob) return;
@@ -210,7 +211,7 @@ export function paintPad(
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       }, "image/png"),
-    "Lưu mặt nạ đang vẽ thành tệp PNG",
+    t("Save the mask being drawn as a PNG file"),
   );
   const file = h("input", { type: "file", accept: "image/png", hidden: true, data: { cmd: "pad.import" } });
   file.onchange = () => {
@@ -218,10 +219,10 @@ export function paintPad(
     file.value = "";
     if (f) void load(f);
   };
-  const open = ctx.command("pad.import", "Nhập PNG", () => file.click(), "Thay mặt nạ bằng một tệp PNG (hoàn tác được)");
-  const width = ctx.slider("pad.size", "Cỡ nét", { min: 2, max: 68, value: size }, (v) => (size = v), "Bề rộng nét, tính bằng điểm ảnh của mặt nạ");
-  const depth = ctx.slider("pad.shade", "Độ đậm", { min: 10, max: 255, value: shade }, (v) => (shade = v), "Mực đậm tới đâu: 255 là đặc");
-  const pick = o.channels && ctx.choice("pad.channel", "Kênh vẽ", o.channels.map((label, i) => ({ value: String(i), label })), "0", (v) => (channel = +v), "Kênh màu của mặt nạ mà nét vẽ thêm vào hay tẩy đi");
+  const open = ctx.command("pad.import", t("Import PNG"), () => file.click(), t("Replace the mask with a PNG file (can be undone)"));
+  const width = ctx.slider("pad.size", t("Brush size"), { min: 2, max: 68, value: size }, (v) => (size = v), t("The width of the stroke, in pixels of the mask"));
+  const depth = ctx.slider("pad.shade", t("Strength", "ink"), { min: 10, max: 255, value: shade }, (v) => (shade = v), t("How dense the ink is: 255 is solid"));
+  const pick = o.channels && ctx.choice("pad.channel", t("Channel"), o.channels.map((label, i) => ({ value: String(i), label })), "0", (v) => (channel = +v), t("The mask's colour channel the stroke adds to or erases from"));
   const root = h("div", { class: "vx-pad" }, heading, frame, h("div", { class: "chips" }, erase.root, back, reset, save, open, file), pick && pick.root, width.root, depth.root);
   count();
 
@@ -243,7 +244,7 @@ export function paintPad(
       next.canvas.dataset.hook = "paint-pad";
       listen(next.canvas, true);
       frame.replaceChildren(next.canvas);
-      heading.textContent = "Bảng vẽ · " + next.name;
+      heading.textContent = t("Drawing pad · {name}", { name: next.name });
       count();
     },
     info() {

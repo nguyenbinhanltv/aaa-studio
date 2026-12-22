@@ -77,7 +77,7 @@ try {
     // The drawer shows the live numbers and one row per record.
     await section(page, 'Hiệu năng')
     await wait(600)
-    const drawer = await page.evaluate(() => ({ live: [...document.querySelectorAll('#studio [data-hook="perf-now"] dd')].filter((d) => d.checkVisibility()).length, rows: document.querySelectorAll('#studio [data-pane="Hiệu năng"] table tr').length }))
+    const drawer = await page.evaluate(() => ({ live: [...document.querySelectorAll('#studio [data-hook="perf-now"] dd')].filter((d) => d.checkVisibility()).length, rows: document.querySelectorAll('#studio [data-pane="performance"] table tr').length }))
     assert(drawer.live === 7 && drawer.rows >= 4, 'cost drawer ' + JSON.stringify(drawer))
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
     await toggle(page, 'panel:dock')
@@ -477,7 +477,7 @@ try {
     await section(page, 'So sánh')
     await wait(300)
     const take = 'clip:hiyuki:' + CLIP
-    const listed = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="So sánh"] optgroup')].map((g) => ({ label: g.label, n: g.children.length, ids: [...g.children].map((o) => o.value) })))
+    const listed = await page.evaluate(() => [...document.querySelectorAll('#studio [data-pane="compare"] optgroup')].map((g) => ({ label: g.label, n: g.children.length, ids: [...g.children].map((o) => o.value) })))
     say('So sánh on HIYUKI', JSON.stringify(listed.map((g) => `${g.label}: ${g.n}`)))
     assert(listed.some((g) => g.ids.includes(take)), 'the take is not an entry of So sánh: ' + JSON.stringify(listed.map((g) => g.label)))
     const tSaved = await page.evaluate((id) => window.__studio.compare.save(id), take)
@@ -502,7 +502,7 @@ try {
   // ---- Plan C1: the reference video on the clip's frame ----
   // tests/fixtures/studio-ref.webm (30 fps, 4 s) shows its own frame number as eight black or white bars, low bit left.
   if (want('ref')) {
-    assert(tabs.includes('Tham khảo'), 'no reference drawer: ' + tabs)
+    assert(tabs.includes('reference'), 'no reference drawer: ' + tabs)
     await choose('hiyuki')
     await toggle(page, 'Tham khảo')
     await page.setInputFiles('#studio [data-act="ref-file"]', 'tests/fixtures/studio-ref.webm')
@@ -556,12 +556,12 @@ try {
     // Studio U0.3: on HIYUKI's 60 fps clip the readout's clip frame is the transport's frame, and a held video writes
     // nothing into the drawer (the readout is written only when its text changes).
     await page.evaluate(() => window.__studio.tl.seek(0.5)); await wait(400)
-    const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="Tham khảo"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
+    const readout = await page.evaluate(() => ({ ref: document.querySelector('#studio [data-pane="reference"] > [data-hook="ref-readout"]').textContent, bar: document.querySelector('#studio [data-cmd="time.goto"]').textContent, fps: window.__studio.tl.fps }))
     const clipFrame = +readout.ref.match(/clip frame (\d+)/)?.[1], barFrame = +readout.bar.match(/frame (\d+)\//)?.[1]
     const quiet = await page.evaluate(() => new Promise((ok) => {
       const seen = { childList: 0, all: 0 }
       const o = new MutationObserver((list) => { for (const r of list) { seen.all++; if (r.type === 'childList') seen.childList++ } })
-      o.observe(document.querySelector('#studio [data-pane="Tham khảo"]'), { childList: true, subtree: true, characterData: true, attributes: true })
+      o.observe(document.querySelector('#studio [data-pane="reference"]'), { childList: true, subtree: true, characterData: true, attributes: true })
       setTimeout(() => { o.disconnect(); ok(seen) }, 1000)
     }))
     say('ref readout', JSON.stringify({ ...readout, quiet }))

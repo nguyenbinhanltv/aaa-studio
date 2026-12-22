@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="data:,">
-    <title>AAA Studio · Dự án</title>
+    <title>AAA Studio</title>
   </head>
   <body class="project-home">
     <header class="flex items-center gap-3 px-6 py-3">
@@ -15,15 +15,15 @@
       <button id="home-theme" data-page-theme type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"></button>
     </header>
     <main class="mx-auto box-border w-full max-w-[1120px] flex-1 px-6 pt-10 pb-12">
-      <h1 class="m-0 text-xl font-semibold">Dự án</h1>
-      <p id="home-hint" role="status" class="mt-1 mb-6 text-dim">Chọn dự án để bắt đầu chỉnh sửa.</p>
+      <h1 class="m-0 text-xl font-semibold"><span data-l="en">Projects</span><span data-l="vi">Dự án</span></h1>
+      <p id="home-hint" role="status" class="mt-1 mb-6 text-dim"><span data-l="en">Choose a project to start editing.</span><span data-l="vi">Chọn dự án để bắt đầu chỉnh sửa.</span></p>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
-        <section id="project-list" class="contents" aria-label="Dự án trên máy"></section>
+        <section id="project-list" class="contents" aria-label="Projects on this machine" data-vi="Dự án trên máy"></section>
         <form id="create-project" class="flex min-h-64 flex-col justify-center gap-3 rounded-2xl border border-dashed border-edge p-5">
-          <h2 class="m-0 text-md font-semibold">Dự án mới</h2>
-          <label for="project-name" class="text-dim">Tên dự án mới</label>
-          <input id="project-name" required maxlength="80" pattern=".*\S.*" autocomplete="off" placeholder="Dự án của tôi" class="h-10 w-full min-w-0 rounded-pill border border-edge bg-panel px-4 font-sans text-sm text-fg placeholder:text-dim hover:border-fg focus-visible:outline-2 focus-visible:outline-focus">
-          <button type="submit" class="h-10 cursor-pointer rounded-pill border border-edge bg-transparent px-6 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50 data-[main=true]:border-transparent data-[main=true]:bg-fill data-[main=true]:text-fill-text data-[main=true]:hover:bg-fill-hover">Tạo dự án trống</button>
+          <h2 class="m-0 text-md font-semibold"><span data-l="en">New project</span><span data-l="vi">Dự án mới</span></h2>
+          <label for="project-name" class="text-dim"><span data-l="en">Name of the new project</span><span data-l="vi">Tên dự án mới</span></label>
+          <input id="project-name" required maxlength="80" pattern=".*\S.*" autocomplete="off" placeholder="My project" data-vi="Dự án của tôi" class="h-10 w-full min-w-0 rounded-pill border border-edge bg-panel px-4 font-sans text-sm text-fg placeholder:text-dim hover:border-fg focus-visible:outline-2 focus-visible:outline-focus">
+          <button type="submit" class="h-10 cursor-pointer rounded-pill border border-edge bg-transparent px-6 font-sans text-sm font-medium text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50 data-[main=true]:border-transparent data-[main=true]:bg-fill data-[main=true]:text-fill-text data-[main=true]:hover:bg-fill-hover"><span data-l="en">Create an empty project</span><span data-l="vi">Tạo dự án trống</span></button>
         </form>
       </div>
       <template id="project-card">
@@ -35,14 +35,14 @@
               <p data-about class="m-0 mt-1 truncate text-dim"></p>
             </div>
             <div class="mt-auto flex flex-wrap gap-2">
-              <a id="open-project" href="/" class="inline-flex h-8 flex-1 items-center justify-center rounded-pill border border-edge px-4 font-medium whitespace-nowrap text-fg no-underline hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-[main=true]:border-transparent data-[main=true]:bg-fill data-[main=true]:text-fill-text data-[main=true]:hover:bg-fill-hover">Mở dự án</a>
-              <button id="manage-project" type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus">Tài nguyên</button>
+              <a id="open-project" href="/" class="inline-flex h-8 flex-1 items-center justify-center rounded-pill border border-edge px-4 font-medium whitespace-nowrap text-fg no-underline hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus data-[main=true]:border-transparent data-[main=true]:bg-fill data-[main=true]:text-fill-text data-[main=true]:hover:bg-fill-hover"><span data-l="en">Open the project</span><span data-l="vi">Mở dự án</span></a>
+              <button id="manage-project" type="button" class="h-8 cursor-pointer rounded-pill border border-transparent bg-inset px-4 font-sans text-sm font-medium whitespace-nowrap text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus"><span data-l="en">Assets</span><span data-l="vi">Tài nguyên</span></button>
             </div>
           </div>
         </article>
       </template>
     </main>
-    <footer class="px-6 py-4 text-xs text-dim">Dự án được lưu trên máy này.</footer>
+    <footer class="px-6 py-4 text-xs text-dim"><span data-l="en">Projects are saved on this machine.</span><span data-l="vi">Dự án được lưu trên máy này.</span></footer>
     <script type="module" src="/apps/studio/home.ts"></script>
   </body>
 </html>

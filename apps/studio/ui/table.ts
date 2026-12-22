@@ -6,6 +6,7 @@
 // `table.sort` with "<table id>:<column id>", so it carries data-cmd like every Studio button.
 // Also the Studio's number format: whole numbers grouped by a narrow no-break space (12 345), measures with a
 // decimal point and their unit (16.7 ms), never toLocaleString("vi") (its dot groups thousands and reads as a decimal).
+import { t } from "../lang";
 import "../styles/dock.css";
 import { h } from "./dom";
 import { button } from "./button";
@@ -55,8 +56,8 @@ export function dataTable<R>(o: {
   if (!commands.has("table.sort"))
     commands.add({
       id: "table.sort",
-      title: "Sắp xếp bảng theo cột",
-      group: "Bảng",
+      title: t("Sort the table by a column"),
+      group: t("Table"),
       run(args) {
         const [t, col] = String(args).split(":");
         tables.get(t)?.sort(col);
@@ -69,7 +70,7 @@ export function dataTable<R>(o: {
     h(
       "th",
       { scope: "col", class: c.num ? "ui-num" : undefined, "aria-sort": "none", data: { col: c.id } },
-      button({ variant: "bare", cmd: "table.sort", args: `${o.id}:${c.id}`, attrs: { class: "ui-th", title: c.title ? `${c.title}. Bấm để sắp xếp` : "Bấm để sắp xếp" } }, h("span", null, c.label), icon("sort")),
+      button({ variant: "bare", cmd: "table.sort", args: `${o.id}:${c.id}`, attrs: { class: "ui-th", title: c.title ? t("{title}. Click to sort", { title: c.title }) : t("Click to sort") } }, h("span", null, c.label), icon("sort")),
     ),
   );
   const body = h("tbody");

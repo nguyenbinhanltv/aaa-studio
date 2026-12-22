@@ -6,6 +6,7 @@
 // frame, the grid of 8 images, the two meshes, the meshes with the three frames, the figure with bones, the head, the
 // figure walking and the finished figure on its plinth. A step with tools of its own puts a builder in `builders`
 // (round A4: steps 1-3, apps/studio/avatar/steps/).
+import { t } from "../lang";
 import * as T from "three";
 import { placeName, type Place } from "./steps";
 
@@ -58,9 +59,9 @@ function placeholder(p: Place) {
   const g = new T.Group();
   const label = placeName(p);
   if (p === "source") {
-    g.add(at(card("Ảnh nguồn", 0.9, 1.2), 0, 0.95, 0));
+    g.add(at(card(t("Source picture"), 0.9, 1.2), 0, 0.95, 0));
   } else if (p === "images") {
-    const names = ["Đầu trước", "Đầu trái", "Đầu phải", "Đầu sau", "Thân trước", "Thân trái", "Thân phải", "Thân sau"];
+    const names = [t("Head, front"), t("Head, left"), t("Head, right"), t("Head, back"), t("Body, front"), t("Body, left"), t("Body, right"), t("Body, back")];
     names.forEach((n, i) => g.add(at(card(n, 0.42, 0.42), (i % 4) * 0.46 - 0.69, i < 4 ? 1.35 : 0.85, 0)));
   } else if (p === "candidates") {
     g.add(figure());
@@ -70,7 +71,7 @@ function placeholder(p: Place) {
     g.add(figure(), bones());
   } else if (p === "expressions") {
     g.add(at(solid(new T.SphereGeometry(0.3, 32, 24)), 0, 1.4, 0));
-    g.add(at(card("Biểu cảm", 0.6, 0.25), 0, 0.95, 0));
+    g.add(at(card(t("Expressions"), 0.6, 0.25), 0, 0.95, 0));
   } else if (p === "review") {
     const f = figure();
     f.rotation.y = 0.5;

@@ -4,6 +4,7 @@
 //   aria-valuemax, aria-controls; one Tab stop each; arrows move it by `step` % (Shift: 4x), Home and End to the
 //   limits; the pointer drags it. Hit area 8 px wide around a 1 px line.
 //   Sizes are percentages of the group, kept in localStorage under `storageKey` when given.
+import { t } from "../lang";
 import { h, uid } from "./dom";
 import { glyph } from "./bits";
 
@@ -35,7 +36,7 @@ export function resizable(o: { direction: "horizontal" | "vertical"; panels: Pan
         tabIndex: 0,
         "aria-orientation": horizontal ? "vertical" : "horizontal",
         "aria-controls": panels[i].id,
-        "aria-label": `${o.label}: ${o.panels[i].label ?? `vùng ${i + 1}`}`,
+        "aria-label": `${o.label}: ${o.panels[i].label ?? t("area {i}", { i: i + 1 })}`,
         "aria-valuemin": 0,
         "aria-valuemax": 100,
       },

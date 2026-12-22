@@ -9,6 +9,7 @@
 //                turned to a direction with the gaze range applied to the lookAt
 //   review       the motion: the walk VRMA, the idle sway, the rest pose or one of the user's VRMA
 //   finished     the same, and the expression the preview wears
+import { t } from "../../lang";
 import * as T from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { PreviewAvatar } from "../../../../packages/avatar/preview-avatar.mjs";
@@ -232,7 +233,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
     } catch (e) {
       if (!disposed && my === token) {
         s.facts.set(null);
-        c.toast("Không nạp được VRM xem thử: " + errorWords(e));
+        c.toast(t("Could not load the preview VRM: {e}", { e: errorWords(e) }));
       }
     } finally {
       loading--;
@@ -262,7 +263,7 @@ export function vrmStepView(place: LatePlace, s: LateState, c: LateContext) {
         p.playing = s.playing.peek();
       }
     } catch (e) {
-      if (!disposed && my === motionToken) c.toast("Không chạy được chuyển động này: " + errorWords(e));
+      if (!disposed && my === motionToken) c.toast(t("Could not play this motion: {e}", { e: errorWords(e) }));
     } finally {
       loading--;
     }

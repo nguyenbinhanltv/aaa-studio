@@ -12,13 +12,19 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 
 const root = new URL('..', import.meta.url)
 const { Store } = await import('../apps/api/db.ts')
 const { init } = await import('../apps/api/server.ts')
 const { editor, demoId } = await import('../apps/api/editor.ts')
 const { inspect, loadRevision } = await import('../apps/api/catalog.ts')
-const ext = await import('../apps/studio/project/extensions.ts')
+// Bundled, as in project-rebase.mjs: the file asks for the interface's words, which are English with no page.
+const { outputFiles } = await (await import('esbuild')).build({
+  entryPoints: [fileURLToPath(new URL('apps/studio/project/extensions.ts', root))],
+  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error',
+})
+const ext = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const home = mkdtempSync(join(tmpdir(), 'aaa-extensions-'))
 const s = new Store(home)
@@ -160,8 +166,8 @@ try {
     refusedSave.refused.map((r) => r.code),
     ['EXTENSION_LIMIT', 'BAD_EXTENSION'],
   )
-  assert.match(refusedSave.refused[0].message, /Bảng lớn vượt hạn mức .* chưa được lưu/)
-  assert.match(refusedSave.refused[1].message, /Bảng lạ có dữ liệu không hợp lệ/)
+  assert.match(refusedSave.refused[0].message, /Bảng lớn is over the limit of .* was not saved/)
+  assert.match(refusedSave.refused[1].message, /Bảng lạ holds data that is not valid/)
   assert.equal(refusedSave.parts['test.big'].data, 'saved', 'a refused part keeps its saved value')
   assert.equal(refusedSave.parts['test.odd'], undefined)
   assert.deepEqual(refusedSave.parts['test.tool'].data, tool, 'the other parts are saved')
@@ -184,7 +190,7 @@ try {
   assert.deepEqual(head(), before, 'a refused save changes nothing')
   const words = readFileSync(new URL('apps/studio/project/errors.ts', root), 'utf8')
   for (const code of ['EXTENSION_LIMIT', 'BAD_EXTENSION'])
-    assert.match(words, new RegExp(code + ": 'Dữ liệu của một công cụ [^']+'"), 'the panel names ' + code + ' in Vietnamese')
+    assert.match(words, new RegExp(code + `: t\\(["']A tool's data [^"]+["']\\)`), 'the panel says ' + code + ' in words')
   // A part saved by a newer build is kept, not overwritten by an older tool.
   remove = ext.registerExtension({ ...spec, apply: (d) => (applied = d) })
   const newer = { ...before.state.extensions, 'test.tool': { version: 9, data: { future: true } } }

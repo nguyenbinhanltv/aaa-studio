@@ -27,5 +27,5 @@ or remove anything a test could select. This page is the short version for build
 ## The removed ones
 
 Studio v3 F2 removed the first Studio's drawer and Lab attributes, the inspector's old class, `__studio.safe` and the old
-`ui` ids (`tab:Lab` is `panel:dock`, `tab:Cảnh` is `panel:scene`, `dock:Rig` is `tab:Rig`). Do not bring them back;
+`ui` ids (`tab:Lab` is `panel:dock`, `tab:Cảnh` is `panel:scene`, `dock:Rig` is `tab:rig`). Do not bring them back;
 `grep -rnE "data-tab([^l]|$)|data-lab|st-body|__studio\.safe" apps packages projects tests tools` stays at 0 lines.

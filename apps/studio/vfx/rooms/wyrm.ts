@@ -10,7 +10,7 @@
 // and wyrm-art.mjs, moved byte for byte into packages/vfx/library/. The quality tier sets the core's sphere and the flecks; the
 // pixel ratio is the room's (the screen's, at most 1.5), where the lab's tier set it too.
 // The library's pages: .agents/skills/aaa-combat-vfx/references/wyrm.md.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { shrine } from "../../../../packages/vfx/library/wyrm-stage.mjs";
 import { graphDefault, type Graph, type Quality } from "../../../../packages/vfx/library/wyrm-art.mjs";
@@ -30,35 +30,35 @@ const FPS = 60,
   TILE = 128;
 // The lab's eight buttons with their hints, in the order of shrine()'s `layers`.
 const LAYERS = [
-  { id: "slash", name: "31 Vệt chém", hint: "Tua 1.760–2.910 ms để so thân nét, mép sáng và sợi vàng." },
-  { id: "frames", name: "32 Vẽ từng khung", hint: "Mỗi ô giữ trong 1/12 giây. Bật Trúng đòn để xem." },
-  { id: "core", name: "33 Lõi năng lượng", hint: "Thử đổi nguồn vân và đường cong ở mục 39." },
-  { id: "dragon", name: "34 Linh long", hint: "Quan sát đường cong của thân, sừng và râu ở 1.900 ms." },
-  { id: "world", name: "35 Đổi cảnh", hint: "So nền núi tại 900 và 1.600 ms." },
-  { id: "rays", name: "36 Tia va chạm", hint: "Tia ở rìa màn hình chỉ xuất hiện khi trúng đòn trong 140 ms đầu.", on: false },
-  { id: "glow", name: "37 Ánh lên áo", hint: "Đổi màu lõi ở mục 39 rồi xem áo lúc 1.700 ms. Cần bật lớp 33." },
-  { id: "choreo", name: "38 Biên đạo", hint: "Tắt để giữ các lớp chính ở tư thế mở và khóa máy." },
+  { id: "slash", name: t("31 Slash trail"), hint: t("Scrub from 1,760 to 2,910 ms to compare the body of the stroke, its bright edge and the gold threads.") },
+  { id: "frames", name: t("32 Drawn frame by frame"), hint: t("Each cell stays for 1/12 of a second. Turn Hit on to see it.") },
+  { id: "core", name: t("33 Energy core"), hint: t("Try other pattern sources and curves in part 39.") },
+  { id: "dragon", name: "34 Linh long", hint: t("Watch the curves of the body, horns and whiskers at 1,900 ms.") },
+  { id: "world", name: t("35 Scene change"), hint: t("Compare the mountains behind at 900 and 1,600 ms.") },
+  { id: "rays", name: t("36 Impact rays"), hint: t("The rays at the edge of the screen show only on a hit, in the first 140 ms."), on: false },
+  { id: "glow", name: t("37 Light on the robe"), hint: t("Change the core's colour in part 39, then look at the robe at 1,700 ms. Needs layer 33 on.") },
+  { id: "choreo", name: t("38 Choreography"), hint: t("Turn it off to keep the main layers in their open pose and lock the camera.") },
 ];
 const QUALITY: { value: Quality; label: string }[] = [
-  { value: "low", label: "Thấp" },
-  { value: "medium", label: "Vừa" },
-  { value: "high", label: "Cao" },
+  { value: "low", label: t("Low") },
+  { value: "medium", label: t("Medium") },
+  { value: "high", label: t("High") },
 ];
 const SOURCES = [
-  { value: "veins", label: "Vân lửa" },
-  { value: "rings", label: "Sóng" },
-  { value: "storm", label: "Xoáy" },
+  { value: "veins", label: t("Fire pattern") },
+  { value: "rings", label: t("Waves") },
+  { value: "storm", label: t("Vortex") },
 ];
 const BLENDS = [
-  { value: "solo", label: "Chỉ A" },
+  { value: "solo", label: t("A only") },
   { value: "product", label: "A × B" },
   { value: "add", label: "A + B" },
   { value: "difference", label: "|A − B|" },
 ];
 const CURVES = [
-  { value: "smooth", label: "Mượt" },
-  { value: "steps", label: "Phân bậc" },
-  { value: "inverse", label: "Đảo" },
+  { value: "smooth", label: t("Smooth") },
+  { value: "steps", label: t("Steps", "curve") },
+  { value: "inverse", label: t("Inverted") },
 ];
 /** A note's state: the fixed camera, the quality tier, the core's graph and the onion skin. Not what was painted. */
 export interface WyrmState {
@@ -75,7 +75,7 @@ export function wyrmRoom(): LabHost {
   const look: WyrmState = { fixed: false, quality: "medium", graph: { ...graphDefault }, onion: true };
   return {
     id: "wyrm",
-    title: "Long Ấn",
+    title: "Long Ấn", // words: name
     async mount(_el, ctx) {
       const view = ctx.view,
         camera = view.camera,
@@ -121,14 +121,14 @@ export function wyrmRoom(): LabHost {
         pose();
         view.draw();
         const r = gl.info.render,
-          line = `${view.canvas.width} × ${view.canvas.height} · ${r.calls} lệnh vẽ · ${num(r.triangles)} △`;
+          line = t("{width} × {height} · {calls} draw calls · {triangles} △", { width: view.canvas.width, height: view.canvas.height, calls: r.calls, triangles: num(r.triangles) });
         if (line !== said) stats.value = said = line;
       };
       settle(scene, () => fx.seek(OPENING, { camera, aspect: camera.aspect, hit: true, layers: now.layers, motion: !look.fixed, quality: look.quality }));
       view.set({ draw: (r, c) => r.render(scene, c), resize: pose });
       source = stageSource({
         id: "lib:wyrm",
-        name: "Long Ấn",
+        name: "Long Ấn", // words: name
         fps: FPS,
         seconds: SECONDS,
         loop: true,
@@ -167,29 +167,29 @@ export function wyrmRoom(): LabHost {
       };
       ctx.toggle(
         "room.motion",
-        "Khóa máy",
+        t("Lock the camera"),
         look.fixed,
         (on) => {
           look.fixed = on;
           redraw();
         },
-        "Máy quay không tiến theo năng lượng của đòn",
+        t("The camera does not push in with the energy of the strike"),
       );
       ctx.choice(
         "room.quality",
-        "40 Chất lượng",
+        t("40 Quality"),
         QUALITY,
         look.quality,
         (v) => {
           look.quality = v as Quality;
           redraw();
         },
-        "Độ chi tiết của khối cầu lõi và số đốm sáng",
+        t("The detail of the core's sphere and the number of embers"),
       );
       ctx.panel.append(stats);
 
       // 32: the sheet the flipbook reads, and one canvas per frame for the pad (its own undo steps and original).
-      head("32 Vẽ từng khung");
+      head(t("32 Drawn frame by frame"));
       const sheet = fx.map.image as HTMLCanvasElement,
         paper = sheet.getContext("2d")!;
       const tiles = Array.from({ length: 6 }, (_, i) => {
@@ -208,7 +208,7 @@ export function wyrmRoom(): LabHost {
             ctx.seek((CONTACT + 0.001 + i / 12) * FPS);
             show(i);
           },
-          `Khung ${i + 1}: tới lúc nó hiện (đòn trúng) và đặt nó lên bảng vẽ`,
+          t("Frame {i}: go to the moment it shows (on a hit) and put it on the drawing pad", { i: i + 1 }),
         );
         const c = document.createElement("canvas");
         c.width = c.height = 64;
@@ -239,7 +239,7 @@ export function wyrmRoom(): LabHost {
         if (frame >= 0) tiles[frame].style.backgroundImage = "";
         frame = i;
         thumbs.forEach((t, j) => mark(t.b, j === i));
-        board.attach({ canvas: tiles[i], erase: "clear", file: `strike-${i + 1}.png`, name: `Khung ${i + 1} / 6` });
+        board.attach({ canvas: tiles[i], erase: "clear", file: `strike-${i + 1}.png`, name: t("Frame {n} / 6", { n: i + 1 }) });
         onion();
       }
       const board = (pad = paintPad(ctx, {
@@ -257,31 +257,31 @@ export function wyrmRoom(): LabHost {
       follow = show;
       ctx.toggle(
         "room.onion",
-        "Bóng khung trước",
+        t("Onion skin"),
         look.onion,
         (on) => {
           look.onion = on;
           onion();
         },
-        "Hiện mờ khung trước sau bảng vẽ",
+        t("Show the frame before faintly behind the drawing pad"),
       );
       ctx.command(
         "room.sheet",
-        "Tải 6 khung PNG",
+        t("Download the 6 frames as PNG"),
         () => sheet.toBlob((blob) => blob && download("strike.png", blob), "image/png"),
-        "Lưu cả tấm 6 khung (768 × 128) thành tệp PNG",
+        t("Save the whole sheet of 6 frames (768 × 128) as a PNG file"),
       );
-      note("Mỗi khung giữ 1/12 giây từ lúc chạm (2.250 ms). Chọn một khung để tới lúc nó hiện và vẽ lên nó.");
+      note(t("Each frame stays for 1/12 of a second from the hit (2,250 ms). Choose a frame to go to the moment it shows and draw on it."));
 
       // 39: the core's node graph as a form.
-      head("39 Vật liệu lõi");
+      head(t("39 Core material"));
       const form = {
-        source: ctx.choice("room.source", "Nguồn A", SOURCES, look.graph.source, (v) => edit({ source: v as Graph["source"] }), "Vân của nguồn A"),
-        blend: ctx.choice("room.blend", "Phép trộn", BLENDS, look.graph.blend, (v) => edit({ blend: v as Graph["blend"] }), "Cách trộn nguồn A với nguồn B"),
-        second: ctx.choice("room.second", "Nguồn B", SOURCES, look.graph.second, (v) => edit({ second: v as Graph["second"] }), "Vân của nguồn B"),
-        curve: ctx.choice("room.curve", "Đường cong", CURVES, look.graph.curve, (v) => edit({ curve: v as Graph["curve"] }), "Đường cong áp lên kết quả trộn"),
-        color: ctx.color("room.hue", "Màu", look.graph.color, (v) => edit({ color: v }), "Màu lõi; áo (37) ánh lên màu này"),
-        power: ctx.slider("room.power", "Cường độ", { min: 0, max: 4, step: 0.1, value: look.graph.power }, (v) => edit({ power: v }), "Độ sáng của lõi"),
+        source: ctx.choice("room.source", t("Source A"), SOURCES, look.graph.source, (v) => edit({ source: v as Graph["source"] }), t("The pattern of source A")),
+        blend: ctx.choice("room.blend", t("Blend"), BLENDS, look.graph.blend, (v) => edit({ blend: v as Graph["blend"] }), t("How source A is mixed with source B")),
+        second: ctx.choice("room.second", t("Source B"), SOURCES, look.graph.second, (v) => edit({ second: v as Graph["second"] }), t("The pattern of source B")),
+        curve: ctx.choice("room.curve", t("Curve"), CURVES, look.graph.curve, (v) => edit({ curve: v as Graph["curve"] }), t("The curve put on the result of the mix")),
+        color: ctx.color("room.hue", t("Colour"), look.graph.color, (v) => edit({ color: v }), t("The colour of the core; the robe (37) catches this light")),
+        power: ctx.slider("room.power", t("Strength"), { min: 0, max: 4, step: 0.1, value: look.graph.power }, (v) => edit({ power: v }), t("The brightness of the core")),
       };
       /** A new graph: compileGraph() checks it; a new source, blend or curve links a new program, as in the lab. */
       function edit(next: Partial<Graph>) {
@@ -289,7 +289,7 @@ export function wyrmRoom(): LabHost {
         try {
           fx.change(graph);
         } catch {
-          ctx.toast("Tệp vật liệu không hợp lệ.");
+          ctx.toast(t("The material file is not valid."));
           return false;
         }
         look.graph = graph;
@@ -299,24 +299,24 @@ export function wyrmRoom(): LabHost {
       }
       ctx.command(
         "room.graphSave",
-        "Tải JSON",
+        t("Download JSON"),
         () => download("core.json", new Blob([JSON.stringify(look.graph)], { type: "application/json" })),
-        "Lưu đồ thị vật liệu lõi thành tệp JSON",
+        t("Save the graph of the core material as a JSON file"),
       );
       ctx.file(
         "room.graphLoad",
-        "Nạp JSON",
+        t("Load JSON"),
         ".json,application/json",
         async (file) => {
           let graph: Graph;
           try {
             graph = JSON.parse(await file.text());
           } catch {
-            return ctx.toast("Tệp vật liệu không hợp lệ.");
+            return ctx.toast(t("The material file is not valid."));
           }
-          if (edit(graph)) ctx.toast("Đã nạp " + file.name);
+          if (edit(graph)) ctx.toast(t("Loaded {name}", { name: file.name }));
         },
-        "Thay đồ thị vật liệu lõi bằng một tệp JSON",
+        t("Replace the graph of the core material with a JSON file"),
       );
 
       unmount = () => {

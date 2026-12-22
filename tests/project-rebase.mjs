@@ -1,5 +1,6 @@
 // U4.5: joining two windows' edits of one project (apps/studio/project/rebase.ts) and when a view counts as another
-// place (place.ts), in Node with no browser or build: the modules are bundled in memory by esbuild.
+// place (place.ts), in Node with no browser or build: the modules are bundled in memory by esbuild,
+// and with no page there are no Vietnamese words, so they speak English.
 //   node tests/project-rebase.mjs
 // Proves, field by field: a change on one side is kept, whichever side; the same change on both is no question; two
 // different changes of one field are named with what each side has and never settled without a choice; the choice given
@@ -61,15 +62,15 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
 {
   const mine = { note: 'của tôi' }, theirs = { note: 'của họ' }
   const r = join(mine, theirs)
-  assert.deepEqual(r.conflicts, [{ field: 'note', label: 'Ghi chú dự án', mine: 'của tôi', theirs: 'của họ' }])
+  assert.deepEqual(r.conflicts, [{ field: 'note', label: 'Project notes', mine: 'của tôi', theirs: 'của họ' }])
   assert.equal(join(mine, theirs, { choices: { note: 'theirs' } }).state.note, 'của họ')
   assert.equal(join(mine, theirs, { choices: { note: 'mine' } }).state.note, 'của tôi')
   assert.deepEqual(join(mine, theirs, { choices: { note: 'mine' } }).conflicts, [])
-  assert.equal(join({ note: '' }, theirs).conflicts[0].mine, 'Để trống')
+  assert.equal(join({ note: '' }, theirs).conflicts[0].mine, 'Empty')
 }
 {
   const r = join({ labels: {} }, { labels: { a: 'A2' } }, { names: { asset: () => 'a.glb' } })
-  assert.deepEqual(r.conflicts, [{ field: 'labels.a', label: 'Tên của a.glb', mine: 'a.glb', theirs: 'A2' }], 'a name taken back here and changed there')
+  assert.deepEqual(r.conflicts, [{ field: 'labels.a', label: 'Name of a.glb', mine: 'a.glb', theirs: 'A2' }], 'a name taken back here and changed there')
 }
 
 // ---- models: the store's list, less what was deleted here, with the names given here
@@ -82,7 +83,7 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
   assert.deepEqual(swapped.conflicts, [])
   assert.deepEqual(swapped.state.models, [m2, { ...m1, label: 'Một mới', rev: 2 }], 'the new file with the name given here, at the revision the store has')
   const deleted = join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] })
-  assert.deepEqual(deleted.conflicts, [{ field: 'models.m1', label: 'Model Một', mine: 'Xóa', theirs: 'Thay tệp' }], 'deleted here, a new file there')
+  assert.deepEqual(deleted.conflicts, [{ field: 'models.m1', label: 'Model Một', mine: 'Delete', theirs: 'Replace the file' }], 'deleted here, a new file there')
   assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'mine' } }).state.models, [m2])
   assert.deepEqual(join({ models: [m2] }, { models: [m2, { ...m1, rev: 2 }] }, { choices: { 'models.m1': 'theirs' } }).state.models, [m2, { ...m1, rev: 2 }])
   const lost = join({ models: [{ ...m1, label: 'Một mới' }, m2] }, { models: [m2] })
@@ -97,7 +98,7 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
   assert.deepEqual(r.conflicts, [])
   assert.deepEqual(JSON.parse(r.state.extensions['test.presets'].data), { p: { n: 5 }, mine: 2 })
   const both = join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('') }))
-  assert.deepEqual(both.conflicts, [{ field: 'extensions.test.presets.p', label: 'Preset thử “p”', mine: 'Đã sửa', theirs: 'Đã xóa' }])
+  assert.deepEqual(both.conflicts, [{ field: 'extensions.test.presets.p', label: 'Preset thử “p”', mine: 'Changed', theirs: 'Deleted' }])
   assert.equal(join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('') }), { choices: { 'extensions.test.presets.p': 'theirs' } }).state.extensions['test.presets'].data, '', 'no entry left is the empty text')
   assert.deepEqual(join(ext({ 'test.presets': part('{"p":{"n":2}}') }), ext({ 'test.presets': part('{"p":{"n":2}, "q":1}') })).conflicts, [], 'the same entry on both sides')
   assert.deepEqual(join(ext({ 'test.levels': part({ hit: 0.5 }) }), ext({ 'test.levels': part({ hit: 0.8 }) }), { names: { entry: () => 'Trúng' } }).conflicts, [
@@ -168,7 +169,7 @@ assert.deepEqual(join({ removed: [] }, { removed: ['r1', 'r2'] }).state.removed,
 }
 
 // ---- what a window is told
-assert.deepEqual(differences(base, doc({ note: 'x', ...ext({ 'test.presets': part('') }) })), ['Ghi chú dự án', 'Preset thử'])
+assert.deepEqual(differences(base, doc({ note: 'x', ...ext({ 'test.presets': part('') }) })), ['Project notes', 'Preset thử'])
 assert.deepEqual(differences(base, doc({ removed: ['r1'], labels: { a: 'A' } })), [])
 assert.equal(canonical({ b: 1, a: { d: 1, c: 2 } }), canonical({ a: { c: 2, d: 1 }, b: 1 }), 'the order of keys is no change')
 

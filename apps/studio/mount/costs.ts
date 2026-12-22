@@ -1,4 +1,5 @@
 // The buttons of Hiệu năng that measure the item's moves; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type { studioPerf } from "../perf";
 import { icon } from "../ui/icons";
 import { lockWhileBusy } from "../ui/progress";
@@ -17,21 +18,21 @@ export function moveCosts(o: {
   async function measureAll() {
     const list = moves.of();
     moves.once();
-    const t = startTask("Đo tất cả", list.length);
+    const job = startTask(t("Measure all"), list.length);
     try {
       for (const f of list) {
-        if (t.signal.aborted) break;
+        if (job.signal.aborted) break;
         await moves.run(f);
-        t.step();
-        if (!t.signal.aborted) await new Promise((r) => setTimeout(r, 250));
+        job.step();
+        if (!job.signal.aborted) await new Promise((r) => setTimeout(r, 250));
       }
     } finally {
-      t.end();
+      job.end();
     }
-    return perf.costs.slice(0, t.done.peek()).reverse();
+    return perf.costs.slice(0, job.done.peek()).reverse();
   }
   let measuring = false;
-  const measureButton = perf.button("perf.measureAll", "Đo tất cả", "Phát lần lượt mọi chiêu của mục này và đo từng chiêu", () => {
+  const measureButton = perf.button("perf.measureAll", t("Measure all"), t("Play every move of this item in turn and measure each"), () => {
     if (measuring) return;
     measuring = true;
     void measureAll().finally(() => (measuring = false));
@@ -45,8 +46,8 @@ export function moveCosts(o: {
   });
   /** The buttons over the records, once So sánh is in: every button of the moves, hidden while the item's cost shows. */
   function records() {
-    const clearCosts = perf.button("perf.clear", "Xóa", "Xóa bảng số đo", () => perf.clear());
-    const saveCosts = perf.button("perf.save", "Tải JSON", "Lưu bảng số đo thành file JSON", () => perf.save());
+    const clearCosts = perf.button("perf.clear", t("Delete"), t("Clear the measurements"), () => perf.clear());
+    const saveCosts = perf.button("perf.save", t("Download JSON"), t("Save the measurements as a JSON file"), () => perf.save());
     perf.onRecords(clearCosts, saveCosts);
     return [measureButton, clearCosts, saveCosts];
   }

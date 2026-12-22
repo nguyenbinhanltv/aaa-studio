@@ -1,6 +1,6 @@
 # Interface languages: English and Vietnamese
 
-The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L1, the mechanism and the switch, and L7, the landing page; the default is still Vietnamese.**
+The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L0 to L7. Left: L8, where English becomes the default; until then the default is Vietnamese.**
 
 ## What was measured
 
@@ -43,7 +43,7 @@ Also found: dates and numbers are fixed to Vietnamese formats in about 20 places
 | Loading | A Vietnamese page gets the words as one plain script before its modules (`studioWords` in `vite.config.ts`, from `apps/studio/lang/vi.json`); English loads nothing extra | No flash of the other language, and `t()` works anywhere. One more file at start-up. An awaited import was tried first: one top-level `await` made Rollup cut the Studio into 19 more files |
 | Switching | The page reloads on the same item, clip, frame and camera, through the state the address already carries. Unsaved work asks first, as when a project closes | Redrawing 3,900 texts live would touch every panel; a reload cannot leave half a screen behind |
 | No library | About 100 lines of our own | Two languages, no grammar beyond a plural |
-| Project content | `packages/project-api` accepts `Text = string \| { en: string; vi: string }` for labels a project gives. A plain string shows as it is | A project written in one language keeps working |
+| Project content | A project writes its labels with `say("Crimson vortex", "Xoáy đỏ")` of `packages/project-api/words.ts`, which gives the text of the page's language. A plain string shows as it is | A project written in one language keeps working, and every place that takes a label still takes a string |
 | What the user wrote | Notes, project names, presets and characters are never translated | |
 | Requests to an agent | In the interface's language. The kit's own setting follows it | The user reads them before copying |
 
@@ -75,7 +75,7 @@ One pull request each. The interface stays Vietnamese by default until L8, so `m
 
 | Round | Work | Done when |
 |---|---|---|
-| L0 | **Identifiers.** Fixed ids for tabs, dock tabs and command groups; labels apart from them. Old names stay as aliases for links, notes, snapshots and `__studio.ui` | An old link and an old note with `tab=Soi clip` open the same place; no id contains a Vietnamese letter |
+| L0 | **Identifiers.** Fixed ids for tabs and dock tabs (`apps/studio/tabnames.ts`); labels apart from them. Old names stay as aliases for links, notes, snapshots and `__studio.ui` | An old link and an old note with `tab=Soi clip` open the same place; no id contains a Vietnamese letter |
 | L1 | **Language core.** `apps/studio/lang/`, the switch (rail foot, project list, Ctrl+K), `lang` on `<html>`, dates and numbers, the checker below | Both languages switch and come back after a reload on the same frame; load budget kept |
 | L2 | **Frame.** Shell, rail, top bar, palette, commands, guide, dialogs, errors, start-up, project list, project panel | The palette finds a command by its name in either language |
 | L3 | **Nhân vật, Hoạt ảnh.** Book, rig, materials, clip list, transport, timeline, clip inspector, notes, measuring | |

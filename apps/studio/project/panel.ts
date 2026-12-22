@@ -1,4 +1,4 @@
-import { when } from '../lang'
+import { when, t } from '../lang'
 import type { Project } from '../../../packages/project-api'
 import { emptyState } from '../ui/bits'
 import { button } from '../ui/button'
@@ -41,12 +41,12 @@ import {
 // save shows here at once, and a save joins the two, asking about a field both changed (conflicts.ts).
 
 const KINDS: Record<string, { label: string; icon: IconName }> = {
-  local: { label: 'Model của bạn', icon: 'user' },
+  local: { label: t('Your models'), icon: 'user' },
   models: { label: 'Model', icon: 'shirt' },
-  animations: { label: 'Hoạt ảnh', icon: 'film' },
-  audio: { label: 'Âm thanh', icon: 'audioLines' },
+  animations: { label: t('Animation'), icon: 'film' },
+  audio: { label: t('Sound'), icon: 'audioLines' },
   vfx: { label: 'VFX', icon: 'sparkles' },
-  environments: { label: 'Môi trường', icon: 'image' },
+  environments: { label: t('Environment'), icon: 'image' },
 }
 const MAX_BYTES = 22 * 1024 ** 2
 const CARD =
@@ -76,13 +76,13 @@ export async function openProject(inStudio: boolean) {
   const data = (name: string) => ({ data: { [name]: '' } })
 
   // ---- the parts ----
-  const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, 'Đang mở kho trên máy…')
-  const save = button({ disabled: true, attrs: data('save') }, 'Lưu trên máy')
-  const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, 'Đóng dự án')
-  const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, 'Bỏ thay đổi')
-  const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, 'Hủy đóng')
-  const proceed = button({ variant: 'destructive', attrs: data('proceed') }, 'Xác nhận')
-  const no = button({ variant: 'outline', attrs: data('stay') }, 'Hủy')
+  const status = h('p', { class: 'm-0 min-w-0 flex-1 text-sm text-dim', role: 'status', ...data('status') }, t('Opening the storage on this machine…'))
+  const save = button({ disabled: true, attrs: data('save') }, t('Save on this machine'))
+  const home = button({ variant: 'ghost', attrs: { ...data('home'), hidden: !inStudio }, onClick: () => close('project') }, t('Close the project'))
+  const discard = button({ variant: 'outline', attrs: { ...data('discard'), hidden: true }, onClick: () => (closing === 'project' && discardUnsaved(), leave(closing ?? 'panel')) }, t('Discard changes'))
+  const cancel = button({ variant: 'outline', attrs: { ...data('cancel'), hidden: true }, onClick: stay }, t('Keep it open'))
+  const proceed = button({ variant: 'destructive', attrs: data('proceed') }, t('Confirm'))
+  const no = button({ variant: 'outline', attrs: data('stay') }, t('Cancel'))
   const confirm = h('div', { class: 'flex gap-2', hidden: true, ...data('confirm') }, proceed, no)
 
   const file = h('input', { type: 'file', accept: '.glb,.vrm', multiple: true, hidden: true, ...data('file') })
@@ -91,17 +91,17 @@ export async function openProject(inStudio: boolean) {
     file.multiple = !replace
     file.click()
   }
-  const filter = searchField({ label: 'Tìm tài nguyên', placeholder: 'Tìm model, clip, âm thanh…', class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
+  const filter = searchField({ label: t('Search assets'), placeholder: t('Find a model, clip, sound…'), class: 'ui-input min-w-40 flex-1', onInput: () => rows() })
   filter.dataset.filter = ''
-  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: 'Thêm tệp GLB hoặc VRM tự chứa, tối đa 22 MiB mỗi tệp. Cũng có thể kéo tệp vào bảng này.' }, onClick: () => pick() }, icon('folder'), 'Thêm model')
+  const add = button({ variant: 'secondary', attrs: { ...data('add'), title: t('Add self-contained GLB or VRM files, 22 MiB each at most. You can also drag files onto this panel.') }, onClick: () => pick() }, icon('folder'), t('Add models'))
   const upload = h('div', { class: 'flex flex-wrap gap-1.5 empty:hidden', ...data('upload') })
   const kinds = tabs({
-    label: 'Loại tài nguyên',
+    label: t('Kinds of asset'),
     class: 'min-w-0',
     items: [
-      { id: 'all', label: 'Tất cả' },
+      { id: 'all', label: t('All') },
       ...Object.entries(KINDS).map(([id, k]) => ({ id, label: k.label })),
-      { id: 'removed', label: 'Đã gỡ', attrs: data('bin') },
+      { id: 'removed', label: t('Removed'), attrs: data('bin') },
     ],
     onChange: () => rows(),
   })
@@ -109,17 +109,17 @@ export async function openProject(inStudio: boolean) {
   const list = h('div', {
     class: 'grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(128px,1fr))] content-start gap-2 p-0.5',
     role: 'listbox',
-    'aria-label': 'Tài nguyên',
+    'aria-label': t('Assets'),
     ...data('list'),
   })
-  const none = emptyState({ compact: true, say: 'Không có tài nguyên nào khớp. Đổi từ khóa hoặc chọn Tất cả.', hidden: true })
-  const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': 'Tài nguyên đang chọn', ...data('detail') })
-  const note = textarea({ rows: 3, maxLength: 16000, placeholder: 'Ghi chú trên máy này…', ...data('note') })
+  const none = emptyState({ compact: true, say: t('No asset matches. Change the words or choose All.'), hidden: true })
+  const detail = h('section', { class: 'flex flex-col gap-3 rounded-xl bg-inset p-3', 'aria-label': t('Selected asset'), ...data('detail') })
+  const note = textarea({ rows: 3, maxLength: 16000, placeholder: t('Notes on this machine…'), ...data('note') })
   const slot = select({ size: 'sm', options: Object.entries(catalog.cues).map(([value, label]) => ({ value, label: label ?? value })), onChange: () => showLevel() })
   slot.select.dataset.slot = ''
   const level = h('output', { class: 'w-10 text-right text-xs text-dim tabular-nums', ...data('level') })
   const gain = slider({
-    label: 'Mức phát',
+    label: t('Level', 'sound'),
     min: 0,
     max: 200,
     value: 100,
@@ -131,31 +131,31 @@ export async function openProject(inStudio: boolean) {
       else change()
     },
   })
-  const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: 'Âm thanh dự án', control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
+  const sounds = h('div', { class: 'flex flex-col gap-2', hidden: !Object.keys(catalog.cues).length }, field({ label: t('Project sound'), control: slot.select }).root, h('div', { class: 'flex items-center gap-2' }, gain.root, level))
   const preset = h('p', { class: 'm-0 text-xs text-dim', ...data('preset') })
-  const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, 'Đặt lại dự án')
+  const reset = button({ variant: 'outline', size: 'sm', attrs: data('reset'), onClick: () => void write('reset') }, t('Reset the project'))
   const restore = h('ul', { class: 'm-0 flex list-none flex-col gap-1 p-0', ...data('restore') })
   const backups = h(
     'details',
     { class: 'text-sm' },
-    h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, 'Sao lưu và khôi phục'),
-    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, 'Đặt lại sẽ tạo bản sao lưu rồi đưa tài nguyên và thiết lập về trạng thái ban đầu.'), reset, restore),
+    h('summary', { class: 'min-h-6 cursor-pointer rounded-sm font-semibold text-fg focus-visible:outline-2 focus-visible:outline-focus' }, t('Backups and restore')),
+    h('div', { class: 'mt-2 flex flex-col items-start gap-2' }, h('p', { class: 'm-0 text-xs text-dim' }, t('A reset makes a backup, then puts the assets and settings back as they were at first.')), reset, restore),
   )
   const work = h(
     'div',
     { class: 'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-5 max-[760px]:grid-cols-1 max-[760px]:overflow-auto', hidden: true, ...data('work') },
     h('div', { class: 'flex min-h-0 min-w-0 flex-col gap-3' }, h('div', { class: 'flex flex-wrap gap-2' }, filter, add, file), kinds.root, upload, h('div', { class: 'min-h-0 flex-1 overflow-auto max-[760px]:max-h-80' }, list, none)),
-    h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: 'Ghi chú dự án', control: note }).root, sounds, preset, backups),
+    h('div', { class: 'flex min-h-0 flex-col gap-5 overflow-auto p-0.5' }, detail, field({ label: t('Project notes'), control: note }).root, sounds, preset, backups),
   )
-  const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, 'Thả tệp GLB hoặc VRM để thêm vào dự án')
+  const drop = h('div', { class: 'pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-accent bg-panel text-md font-semibold text-accent', hidden: true, ...data('drop') }, t('Drop GLB or VRM files to add them to the project'))
 
   // ---- the dialog ----
   const box = dialog({
-    title: 'Tài nguyên',
-    description: 'Dự án trên máy này',
+    title: t('Assets'),
+    description: t('Project on this machine'),
     name: 'project',
     className: 'project-editor flex h-[min(760px,calc(100vh-32px))] max-w-[1120px] flex-col gap-4 overflow-hidden p-5',
-    closeLabel: 'Đóng bảng',
+    closeLabel: t('Close the panel'),
     body: [status, work],
     footer: [home, discard, cancel, confirm, save],
     canClose: () => (close('panel'), false),
@@ -171,7 +171,7 @@ export async function openProject(inStudio: boolean) {
   box.content.querySelector<HTMLElement>('.ui-dialog-x')!.dataset.done = ''
   box.content.append(drop)
   box.open()
-  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren('Dự án ' + name))
+  void projectName().then((name) => name && box.content.querySelector('.ui-dialog-desc')!.replaceChildren(t('Project {name}', { name })))
 
   let dirty = false,
     busy = false,
@@ -196,20 +196,20 @@ export async function openProject(inStudio: boolean) {
     if (mode === 'project') location.replace('/studio')
   }
   /** What closing would lose: this panel's edits, and with the project what the Studio holds (its view, presets…). */
-  const pending = (mode: 'project' | 'panel') => [...(dirty ? ['Tài nguyên'] : []), ...(mode === 'project' ? unsaved() : [])]
+  const pending = (mode: 'project' | 'panel') => [...(dirty ? [t('Assets')] : []), ...(mode === 'project' ? unsaved() : [])]
   function close(mode: 'project' | 'panel') {
     if (busy) return
     const left = pending(mode)
     if (!left.length) return leave(mode)
     closing = mode
-    status.textContent = `Bạn có thay đổi chưa lưu: ${left.join(', ')}.`
+    status.textContent = t('You have unsaved changes: {left}.', { left: left.join(', ') })
     discard.hidden = cancel.hidden = false
     cancel.focus()
   }
   function stay() {
     closing = null
     discard.hidden = cancel.hidden = true
-    status.textContent = 'Tiếp tục chỉnh sửa.'
+    status.textContent = t('Go on editing.')
     save.focus()
   }
 
@@ -218,7 +218,7 @@ export async function openProject(inStudio: boolean) {
   } catch (e) {
     status.textContent = message(e)
     save.disabled = false
-    save.textContent = 'Thử lại'
+    save.textContent = t('Try again')
     save.onclick = () => {
       leave('panel')
       void openProject(inStudio)
@@ -233,7 +233,7 @@ export async function openProject(inStudio: boolean) {
   const change = () => {
     dirty = true
     attempt = undefined
-    status.textContent = 'Chưa lưu'
+    status.textContent = t('Not saved yet')
   }
   const levels = () => readPart(cueLevels, state.extensions[cueLevels.id])
   function showLevel() {
@@ -262,8 +262,8 @@ export async function openProject(inStudio: boolean) {
     const every = all(),
       live = every.filter((r) => !r.removed)
     const has = (id: string) => (id === 'removed' ? every.length - live.length : id === 'all' ? live.length : live.filter((r) => r.kind === id).length)
-    for (const id of ['all', ...Object.keys(KINDS)]) kinds.tab(id)!.textContent = (KINDS[id]?.label ?? 'Tất cả') + ' ' + has(id)
-    kinds.tab('removed')!.textContent = 'Đã gỡ (' + has('removed') + ')'
+    for (const id of ['all', ...Object.keys(KINDS)]) kinds.tab(id)!.textContent = (KINDS[id]?.label ?? t('All')) + ' ' + has(id)
+    kinds.tab('removed')!.textContent = t('Removed ({has})', { has: has('removed') })
     // Leaving a kind that just became empty calls this again through onChange.
     const was = kinds.value()
     kinds.available(['all', ...Object.keys(KINDS), 'removed'].filter((id) => id === 'all' || has(id) > 0))
@@ -328,7 +328,7 @@ export async function openProject(inStudio: boolean) {
   // ---- the chosen asset ----
   async function view(model: Model) {
     if (dirty) {
-      status.textContent = 'Lưu trước khi mở model.'
+      status.textContent = t('Save before opening the model.')
       return
     }
     try {
@@ -337,7 +337,7 @@ export async function openProject(inStudio: boolean) {
         leave('panel')
       } else location.assign('/?project=' + encodeURIComponent(activeProject()) + '&model=' + encodeURIComponent(model.id))
     } catch (e) {
-      status.textContent = message(e, 'Không mở được model này: tệp không đọc được. Dùng Thay tệp để đưa tệp khác vào.')
+      status.textContent = message(e, t('This model could not be opened: its file cannot be read. Use Replace file to put another one in.'))
     }
   }
   function showDetail() {
@@ -355,12 +355,12 @@ export async function openProject(inStudio: boolean) {
     const { model } = r
     detail.replaceChildren(
       h('h3', { class: HEAD }, KINDS[r.kind]?.label ?? r.kind),
-      field({ label: 'Tên', control: name, hint: r.name === r.label ? undefined : 'Tệp gốc: ' + r.name }).root,
+      field({ label: t('Name'), control: name, hint: r.name === r.label ? undefined : t('Original file: {name}', { name: r.name }) }).root,
       h(
         'div',
         { class: 'flex flex-wrap gap-2' },
-        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, 'Xem 3D'),
-        model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, 'Thay tệp'),
+        model && button({ variant: 'secondary', size: 'sm', attrs: data('view'), onClick: () => void view(model) }, t('View in 3D')),
+        model && button({ variant: 'outline', size: 'sm', attrs: data('replace'), onClick: () => pick(model.id) }, t('Replace the file')),
         button(
           {
             variant: 'outline',
@@ -377,7 +377,7 @@ export async function openProject(inStudio: boolean) {
               ;(detail.querySelector<HTMLElement>('[data-remove]') ?? filter).focus()
             },
           },
-          model ? 'Xóa' : r.removed ? 'Đưa lại' : 'Gỡ khỏi catalog',
+          model ? t('Delete') : r.removed ? t('Put back') : t('Remove from the catalog'),
         ),
       ),
     )
@@ -388,12 +388,12 @@ export async function openProject(inStudio: boolean) {
     upload.replaceChildren(
       ...queue.map((u) => {
         const old = u.replace && state.models.find((m) => m.id === u.replace)?.label
-        const say = old ? `Thay ${old} bằng ${u.file.name}` : 'Sẽ thêm ' + u.file.name
+        const say = old ? t('Replaces {old} with {name}', { old, name: u.file.name }) : t('Will add {name}', { name: u.file.name })
         return h(
           'span',
           { class: 'inline-flex max-w-full items-center gap-1 rounded-pill bg-tint py-0.5 pr-1 pl-3 text-xs text-accent' },
           h('span', { class: 'truncate' }, say),
-          button({ variant: 'bare', label: 'Bỏ ' + u.file.name, attrs: { class: 'grid size-6 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus' }, onClick: () => ((queue = queue.filter((x) => x !== u)), showQueue(), add.focus()) }, '×'),
+          button({ variant: 'bare', label: t('Leave out {name}', { name: u.file.name }), attrs: { class: 'grid size-6 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-accent hover:bg-hover focus-visible:outline-2 focus-visible:outline-focus' }, onClick: () => ((queue = queue.filter((x) => x !== u)), showQueue(), add.focus()) }, '×'),
         )
       }),
     )
@@ -411,7 +411,7 @@ export async function openProject(inStudio: boolean) {
     }
     if (taken) change()
     showQueue()
-    if (bad.length) status.textContent = 'Không nhận ' + bad.join(', ') + '. Chọn GLB hoặc VRM tối đa 22 MiB.'
+    if (bad.length) status.textContent = t('Not accepted: {bad}. Choose GLB or VRM files of 22 MiB at most.', { bad: bad.join(', ') })
   }
   file.onchange = () => {
     take(file.files ?? [], replacing)
@@ -452,22 +452,22 @@ export async function openProject(inStudio: boolean) {
     showQueue()
     rows()
     const left = unsaved()
-    status.textContent = left.length ? 'Chưa lưu: ' + left.join(', ') : doc.revision ? 'Đã lưu trên máy' : 'Sẵn sàng chỉnh sửa'
+    status.textContent = left.length ? t('Not saved: {left}', { left: left.join(', ') }) : doc.revision ? t('Saved on this machine') : t('Ready to edit')
     preset.textContent = !catalog.assets.length
-      ? 'Lưu kèm mô hình đang chọn, clip và thời điểm trên dòng thời gian.'
+      ? t('Saves the chosen model, clip and time on the timeline too.')
       : inStudio
-        ? 'Lưu kèm trạng thái sân và các preset đã tạo trong Kỹ năng VFX.'
-        : 'Gỡ khỏi catalog giữ tệp nguồn cho các chiêu đang dùng. Mở Studio để sửa preset VFX và tư thế.'
+        ? t('Saves the state of the stage and the presets made in Skill VFX too.')
+        : t('An asset removed from the catalog keeps its source file for the moves that use it. Open the Studio to edit VFX presets and poses.')
     reset.disabled = !doc.revision
     restore.replaceChildren(
       ...doc.backups.map((revision, i) => {
         const at = doc.backupTimes?.[i]
-        const name = 'Bản lưu ' + (at ? dated(at) : doc.backups.length - i)
+        const name = t('Backup {x}', { x: at ? dated(at) : doc.backups.length - i })
         return h(
           'li',
           { class: 'flex items-center gap-2 text-xs' },
           h('span', { class: 'text-fg tabular-nums' }, name),
-          button({ variant: 'outline', size: 'sm', label: 'Khôi phục ' + name.toLowerCase(), onClick: () => void write('restore', revision) }, 'Khôi phục'),
+          button({ variant: 'outline', size: 'sm', label: t('Restore {name}', { name: name.toLowerCase() }), onClick: () => void write('restore', revision) }, t('Restore')),
         )
       }),
     )
@@ -475,15 +475,15 @@ export async function openProject(inStudio: boolean) {
   async function write(action: 'save' | 'reset' | 'restore', revision?: number, confirmed = false) {
     if (busy) return
     if (action !== 'save' && dirty) {
-      status.textContent = 'Lưu hoặc bỏ thay đổi trước khi khôi phục.'
+      status.textContent = t('Save or discard your changes before restoring.')
       return
     }
     if (action !== 'save' && !confirmed) {
       const opener = document.activeElement,
         lost = unsaved()
       status.textContent =
-        (action === 'reset' ? 'Sao lưu rồi đặt lại dự án trên máy này?' : 'Thay trạng thái hiện tại bằng bản sao lưu?') +
-        (lost.length ? ` Phần chưa lưu sẽ mất: ${lost.join(', ')}.` : '')
+        (action === 'reset' ? t('Back up, then reset the project on this machine?') : t('Replace what is here now with the backup?')) +
+        (lost.length ? t(' What is not saved will be lost: {lost}.', { lost: lost.join(', ') }) : '')
       confirm.hidden = false
       save.hidden = true
       work.inert = true
@@ -494,7 +494,7 @@ export async function openProject(inStudio: boolean) {
       }
       no.onclick = () => {
         answered()
-        status.textContent = 'Đã hủy.'
+        status.textContent = t('Cancelled.')
         if (opener instanceof HTMLElement) opener.focus()
       }
       proceed.onclick = () => {
@@ -514,7 +514,7 @@ export async function openProject(inStudio: boolean) {
         rows()
         choose(nameless.id)
         detail.querySelector<HTMLElement>('[data-name]')?.focus()
-        status.textContent = 'Model này chưa có tên. Đặt tên rồi lưu.'
+        status.textContent = t('This model has no name yet. Name it, then save.')
         return
       }
     }
@@ -531,7 +531,7 @@ export async function openProject(inStudio: boolean) {
       // One file a request: the first carries the edits, each next one is added to what was just saved.
       do {
         const up = action === 'save' ? queue[0] : undefined
-        status.textContent = total > 1 && up ? `Đang lưu ${total - queue.length + 1}/${total}…` : 'Đang lưu…'
+        status.textContent = total > 1 && up ? t('Saving {total}/{total2}…', { total: total - queue.length + 1, total2: total }) : t('Saving…')
         const key = action + ':' + (revision ?? '')
         if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
         if (action === 'save') {
@@ -554,7 +554,7 @@ export async function openProject(inStudio: boolean) {
         if (up) queue.shift()
       } while (action === 'save' && queue.length)
       refresh()
-      if (joined.size) status.textContent += '. Đã ghép từ cửa sổ khác: ' + [...joined].join(', ')
+      if (joined.size) status.textContent += t('. Joined from another window: {x}', { x: [...joined].join(', ') })
       if (refused.length) status.textContent += '. ' + refused.join(' ')
       if (closing) leave(closing)
       // The address still holds the place from before: the bare one opens on what was brought back.
@@ -565,7 +565,10 @@ export async function openProject(inStudio: boolean) {
       if (stale) {
         await catchUp().catch(() => {})
         refresh()
-        status.textContent = `Dự án vừa được lưu ở cửa sổ khác nên chưa ${action === 'reset' ? 'đặt lại' : 'khôi phục'}. Bảng này đã nạp bản mới, xem lại rồi thử lần nữa.`
+        status.textContent =
+          action === 'reset'
+            ? t('The project was just saved in another window, so it was not reset. This panel now shows the new version: look at it, then try again.')
+            : t('The project was just saved in another window, so nothing was restored. This panel now shows the new version: look at it, then try again.')
       }
       showQueue()
     } finally {
@@ -584,15 +587,15 @@ export async function openProject(inStudio: boolean) {
       const what = differences(from, doc.state, samePlace).join(', ')
       if (!confirm.hidden) no.click()
       if (dirty) {
-        if (!closing) status.textContent = `Dự án vừa được lưu ở cửa sổ khác${what && ` (${what})`}. Thay đổi của bạn vẫn còn; lúc lưu, Studio ghép hai bản và hỏi nếu trùng.`
+        if (!closing) status.textContent = t('The project was just saved in another window{what}. Your changes are still here; when you save, the Studio joins the two and asks where they clash.', { what: what && ` (${what})` })
         return
       }
       refresh()
-      status.textContent = `Dự án vừa được lưu ở cửa sổ khác${what && ` (${what})`}. Bảng này đã nạp bản mới.`
+      status.textContent = t('The project was just saved in another window{what}. This panel now shows the new version.', { what: what && ` (${what})` })
     }),
   )
   if (!inStudio)
-    stops.push(followWindows((news) => 'error' in news && (status.textContent = 'Dự án vừa được lưu ở cửa sổ khác nhưng chưa đọc được bản mới. ' + message(news.error))))
+    stops.push(followWindows((news) => 'error' in news && (status.textContent = t('The project was just saved in another window, but the new version could not be read yet. {error}', { error: message(news.error) }))))
   filter.focus()
 }
 

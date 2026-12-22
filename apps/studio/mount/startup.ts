@@ -1,5 +1,6 @@
 // The Studio's first moments once every part is in: the shared stage, the address applied, the first item on stage, the
 // project's data; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import { PROJECT_ITEM } from "../characters/project";
 import type { ShellHost } from "../project/host";
 import type { ProjectSession } from "../project/lifecycle";
@@ -78,7 +79,7 @@ export function startUp(o: {
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = Promise.all([applied, initialAvatar]).then(async () => {
     markOpened(activeProject());
-    const resumed = await resumeProject().catch((e) => void toast(`Chưa nạp được dữ liệu của dự án. ${projectErrorWords(e)}`, { action: { label: "Mở Dự án", run: () => void commands.run("project.edit") } }));
+    const resumed = await resumeProject().catch((e) => void toast(t("The project's data could not be loaded. {e}", { e: projectErrorWords(e) }), { action: { label: t("Open Project"), run: () => void commands.run("project.edit") } }));
     // U4.5: from now on another view is unsaved work, and what another window saves is told at once.
     followProject({
       place: {
@@ -95,7 +96,7 @@ export function startUp(o: {
       toast,
       ...resumed,
     });
-    if (opened.has("manage")) await (await import("../project/panel")).openProject(true).catch((e) => report("Dự án", e));
+    if (opened.has("manage")) await (await import("../project/panel")).openProject(true).catch((e) => report(t("Project"), e));
   }).then(() => ({ item: cast.item.id, set: { ...host.items } }));
   /** U2.3: Tài nguyên's Xem 3D and ?model=: the saved model on stage, in Nhân vật unless Hoạt ảnh shows. False for a
    *  model the project pins (it opens as its character) or one not in the document. */

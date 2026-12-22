@@ -3,7 +3,8 @@
 // items, the view and uploaded models, plus the store's revision, backups and permissions. Anything a tool adds is a part,
 // `extensions[id] = { version, data }`. The editor server stores a part without reading it (it checks the id, the version
 // and the size) and keeps parts no tool on the page knows, so a new tool registers here and edits neither the document
-// type nor the API schema. This file imports nothing, so tests run it in Node (tests/project-extensions.mjs).
+// type nor the API schema. This file imports only the words, so tests run it in Node (tests/project-extensions.mjs).
+import { t } from "../lang";
 
 export type Part = { version: number; data: unknown }
 export type Parts = Record<string, Part>
@@ -90,13 +91,13 @@ export function writePart<T>(parts: Parts, ext: DocumentExtension<T>, data: T): 
 }
 
 function refusal(ext: DocumentExtension<any>, code: RefusalCode): Refusal {
-  const tail = ' Phần còn lại của dự án vẫn được lưu.'
+  const tail = t(" The rest of the project is still saved.")
   const message =
     code === 'EXTENSION_LIMIT'
-      ? `${ext.label} vượt hạn mức ${Math.round(ext.limit / 1000)} nghìn ký tự nên chưa được lưu, giữ bản đã lưu trước.` + tail
+      ? t("{label} is over the limit of {limit} thousand characters, so it was not saved; the copy saved before is kept.{tail}", { label: ext.label, limit: Math.round(ext.limit / 1000), tail })
       : code === 'BAD_EXTENSION'
-      ? `${ext.label} có dữ liệu không hợp lệ nên chưa được lưu, giữ bản đã lưu trước.` + tail
-      : `${ext.label} được lưu bằng bản Studio mới hơn nên giữ nguyên.` + tail
+      ? t("{label} holds data that is not valid, so it was not saved; the copy saved before is kept.{tail}", { label: ext.label, tail })
+      : t("{label} was saved by a newer Studio, so it stays as it is.{tail}", { label: ext.label, tail })
   return { id: ext.id, code, message }
 }
 

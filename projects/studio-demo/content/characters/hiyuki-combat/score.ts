@@ -1,3 +1,5 @@
+import { say } from "../../../../../packages/project-api/words";
+import { named } from "../hiyuki-words";
 import * as T from "three";
 import { kit, score, sequences, type Part } from "../../effects/hiyuki-combat/kit.mjs";
 import { contact, type Edge, type Impact } from "../../effects/hiyuki-combat/contact.mjs";
@@ -15,13 +17,13 @@ export function catalog(tools: Clip["tools"]) {
     mark(take, score(ids));
     takes.set(name, take);
   }
-  const group = "Tuyết Mai · Combat · Phối hợp";
+  const group = say("Tuyết Mai · Combat · Combos", "Tuyết Mai · Combat · Phối hợp");
   const [label, ids] = sequences[sequences.length - 1];
-  add("HYK_DEMO", label, group, ids);
-  add(MANUAL, "Tự nối đòn", group, "G");
-  sequences.slice(0, -1).forEach(([text, moves], i) => add("HYK_CHAIN_" + (i+1), text, group, moves));
+  add("HYK_DEMO", named(label), group, ids);
+  add(MANUAL, say("Chain moves yourself", "Tự nối đòn"), group, "G");
+  sequences.slice(0, -1).forEach(([text, moves], i) => add("HYK_CHAIN_" + (i+1), named(text), group, moves));
   for (const m of Object.values(kit)) {
-    add("HYK_" + m.id, m.id + " · " + m.label, "Tuyết Mai · Combat · Động tác", m.id);
+    add("HYK_" + m.id, m.id + " · " + named(m.label), say("Tuyết Mai · Combat · Moves", "Tuyết Mai · Combat · Động tác"), m.id);
   }
   return takes;
 }
@@ -34,7 +36,7 @@ export function mark(take: Take, parts: Step[]) {
   let prev = -Infinity;
   for (const m of parts) {
     if (m.end && parts.length > 1 && m.start - prev >= take.dur * 60 / 7) {
-      take.phases.push([m.start / 60, m.id + " · " + m.label]);
+      take.phases.push([m.start / 60, m.id + " · " + named(m.label)]);
       prev = m.start;
     }
   }

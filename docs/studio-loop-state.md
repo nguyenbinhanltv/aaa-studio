@@ -52,7 +52,7 @@ The [interface redesign](planning/studio-redesign.md) (rounds UX1 to UX15, appro
 | hooks-colours | Hooks documented, tokens for canvas colours | U4.10 | merged | 22 | #49 |
 | project-independence | Projects independent of the Studio: one registry, one boot, capability API and session, project-owned practice, attachments, controls, effects, sounds and data, boundary tests by code class | outside the plan (user task, 2026-12-22); overlaps U4.5, U4.6, U4.7 | doing | 5 | not self-merged: waits for the user |
 
-**Interface languages** ([plan](planning/languages.md), the Mac session): L1 is done (`apps/studio/lang/`, the switch, `tools/test/words.mjs`). From its merge on, new texts are written in English through `t()` with their Vietnamese in `apps/studio/lang/vi.json`; the gate stops a new Vietnamese text in the code. L7 (`projects/studio-demo/landing/`) is next; L0 (fixed ids for tabs and docks) starts once U4.2 is merged, because it touches `studio.ts`, `mount/` and `workspaces.ts`.
+**Interface languages** ([plan](planning/languages.md), the Mac session): L1 is done (`apps/studio/lang/`, the switch, `tools/test/words.mjs`). From its merge on, new texts are written in English through `t()` with their Vietnamese in `apps/studio/lang/vi.json`; the gate stops a new Vietnamese text in the code. L0 and L2 to L7 are built: a tab or a dock is addressed by its id (`apps/studio/tabnames.ts`: `clip`, `notes`, `performance`), never by the name on screen, and a project writes its labels with `say(english, vietnamese)`. L8, English by default, is next.
 
 The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 before the loop reached it.
 

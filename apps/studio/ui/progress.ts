@@ -6,6 +6,7 @@
 //   taskBadge(hide)           U1.4: the running task in the top bar, "Đo tất cả 3 / 12" (opens the bottom panel) and
 //                             Dừng, shown while `hide` is false: the shell's bottom panel, where the bars are, is closed
 // Writes go through store effects, so a task stepping many times in a frame redraws once.
+import { t } from "../lang";
 import { h, keyed, uid } from "./dom";
 import { effect, text, type Read } from "./store";
 import { progress } from "./bits";
@@ -14,23 +15,23 @@ import { busy, busyWhy, tasks, type Task } from "./tasks";
 
 const stops = new WeakMap<Element, () => void>();
 
-function bar(t: Task) {
-  const p = progress(t.label, t.total);
+function bar(task: Task) {
+  const p = progress(task.label, task.total);
   const count = h("span", { class: "ui-task-count" });
   const root = h(
     "div",
-    { class: "ui-task", data: { task: t.id } },
-    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, t.label), count, button({ variant: "outline", size: "sm", cmd: "task.cancel", args: t.id, attrs: { "data-stop": t.id } }, "Dừng")),
+    { class: "ui-task", data: { task: task.id } },
+    h("div", { class: "ui-task-head" }, h("span", { class: "ui-task-label" }, task.label), count, button({ variant: "outline", size: "sm", cmd: "task.cancel", args: task.id, attrs: { "data-stop": task.id } }, t("Stop"))),
     p.root,
   );
-  const a = text(count, () => `${t.done()} / ${t.total}`);
-  const b = effect(() => p.set(t.done()));
+  const a = text(count, () => `${task.done()} / ${task.total}`);
+  const b = effect(() => p.set(task.done()));
   stops.set(root, () => (a(), b()));
   return root;
 }
 
 export function taskPanel() {
-  const root = h("div", { data: { hook: "tasks" }, class: "ui-tasks", role: "region", "aria-label": "Việc đang chạy" });
+  const root = h("div", { data: { hook: "tasks" }, class: "ui-tasks", role: "region", "aria-label": t("Running tasks") });
   effect(() => {
     const now = tasks();
     for (const el of [...root.children]) if (!now.some((t) => t.id === (el as HTMLElement).dataset.task)) stops.get(el)?.();
@@ -63,22 +64,22 @@ export function lockWhileBusy(btn: HTMLButtonElement, why?: string) {
 export function taskBadge(hide: Read<boolean>) {
   const label = h("span", { class: "ui-taskbadge-label" }),
     count = h("span", { class: "ui-taskbadge-count" }),
-    open = button({ variant: "bare", cmd: "ui.show", args: "panel:dock", attrs: { class: "ui-taskbadge-open", title: "Mở bảng dưới: thanh tiến độ của việc đang chạy" } }, label, " ", count),
-    root = h("div", { class: "ui-taskbadge", role: "group", "aria-label": "Việc đang chạy", data: { ui: "tasks-top" }, hidden: true }, open);
+    open = button({ variant: "bare", cmd: "ui.show", args: "panel:dock", attrs: { class: "ui-taskbadge-open", title: t("Open the bottom panel: the progress of the running task") } }, label, " ", count),
+    root = h("div", { class: "ui-taskbadge", role: "group", "aria-label": t("Running tasks"), data: { ui: "tasks-top" }, hidden: true }, open);
   let shown: Task | null = null,
     stop: HTMLButtonElement | null = null;
   const first = () => busy() ?? tasks()[0] ?? null;
   effect(() => {
-    const t = first();
-    const off = !t || hide();
+    const task = first();
+    const off = !task || hide();
     if (root.hidden !== off) root.hidden = off;
-    if (t === shown) return;
-    shown = t;
+    if (task === shown) return;
+    shown = task;
     stop?.remove();
-    stop = t && button({ variant: "bare", cmd: "task.cancel", args: t.id, attrs: { class: "ui-taskbadge-stop", title: `Dừng ${t.label}` } }, "Dừng");
+    stop = task && button({ variant: "bare", cmd: "task.cancel", args: task.id, attrs: { class: "ui-taskbadge-stop", title: t("Stop {label}", { label: task.label }) } }, t("Stop"));
     if (stop) root.append(stop);
-    if (t) root.dataset.task = t.id;
-    if (label.textContent !== (t?.label ?? "")) label.textContent = t?.label ?? "";
+    if (task) root.dataset.task = task.id;
+    if (label.textContent !== (task?.label ?? "")) label.textContent = task?.label ?? "";
   });
   text(count, () => {
     const t = first();

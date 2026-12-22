@@ -7,6 +7,7 @@
 // UX15: it opens on the keys that do something where the user is; the search box looks through all of them, by key or by
 // what it does; key names are this computer's (⌘ on a Mac). Every row stays in the page, hidden or not, with the
 // documents' name of its key in data-key.
+import { t } from "./lang";
 import { bind, commands, type CommandInfo } from "./ui/commands";
 import { isSingle, keyLabel, keyText, scopeLabel, singleKeys } from "./ui/keymap";
 import { fold } from "./ui/command";
@@ -18,25 +19,25 @@ import { dialog } from "./ui/dialog";
 import { switchControl } from "./ui/toggle";
 
 /** The sections of the card, in this order; a group not named here comes after them. */
-const ORDER = ["Phát", "Dòng thời gian", "Ghi chú", "Sửa", "Điều hướng", "Âm thanh", "Sân", "Kiểm thử", "Phòng tập", "Trợ giúp"];
+const ORDER = [t("Playback"), t("Timeline"), t("Notes"), t("Edit"), t("Navigation"), t("Sound"), t("Stage"), t("Testing"), t("Training room"), t("Help")];
 /** What is not a command: the mouse and the keys a component keeps for itself. */
 const OTHER: [string, [string, string][]][] = [
   [
-    "Chuột",
+    t("Mouse"),
     [
-      ["Kéo trên khung hình", "Xoay quanh"],
-      ["Cuộn", "Zoom"],
-      ["Kéo mép bảng", "Đổi cỡ bảng; khi mép đang được chọn, phím mũi tên dịch 8 px (Shift: 32 px)"],
-      ["Kéo trên ảnh ghi chú", "Khoanh chỗ cần sửa"],
+      [t("Drag on the picture"), t("Turn the view round")],
+      [t("Scroll"), "Zoom"],
+      [t("Drag a panel's edge"), t("Resize the panel; with the edge focused, the arrow keys move it by 8 px (Shift: 32 px)")],
+      [t("Drag on a note's picture"), t("Circle what needs fixing")],
     ],
   ],
   [
-    "Trong thành phần",
+    t("Inside a control"),
     [
-      ["Cây mục", "↑ ↓ sang dòng, → ← mở hoặc gập nhóm, gõ vài chữ đầu để nhảy tới, Enter hoặc Space để chọn"],
-      ["Hàng tab", "Mũi tên sang tab kế và mở luôn; Home, End về đầu, cuối"],
-      ["Ô tìm", "Gõ tên chiêu, clip, âm, hiệu ứng hoặc lệnh (không cần dấu), ↑ ↓ chọn, Enter mở, Esc đóng"],
-      ["Phòng tập", "Phím đánh E Q F Shift, R là chiêu cuối, WASD: chỉ khi Phòng tập giữ điều khiển"],
+      [t("Item tree"), t("↑ ↓ change rows, → ← open or close a group, type the first letters to jump, Enter or Space to choose")],
+      [t("Row of tabs"), t("The arrows go to the next tab and open it; Home and End go to the first and the last")],
+      [t("Search box"), t("Type the name of a move, a clip, a sound, an effect or a command (accents do not matter), ↑ ↓ choose, Enter opens, Esc closes")],
+      [t("Training room"), t("The fight keys E Q F Shift, R for the ultimate, WASD: only while the Training room has the controls")],
     ],
   ],
 ];
@@ -53,7 +54,7 @@ function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
     let run = [c];
     while (numbered(c) && list[i + 1] && numbered(list[i + 1]) && list[i + 1].id.split(".")[0] === c.id.split(".")[0]) run.push(list[++i]);
     const where = scopeLabel(c.scope);
-    const tail = where && where !== "mọi chỗ trừ lúc gõ chữ" ? ` (${where})` : "";
+    const tail = where && where !== t("everywhere except while typing") ? ` (${where})` : "";
     // A numbered row names what the project has: a workspace it does not offer is left out.
     if (run.some(works)) run = run.filter(works);
     if (run.length > 1) {
@@ -62,7 +63,7 @@ function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
       const same = run.every((x) => x.title.startsWith(head + " "));
       const names = run.map((x) => (same ? x.title.slice(head.length + 1) : x.title)).join(", ");
       rows.push([`${keyLabel(run[0].keys[0])} … ${keyLabel(run.at(-1)!.keys[0])}`, (same ? `${head}: ${names}` : names) + tail, run.some((x) => isSingle(x.keys[0])), run.some(works)]);
-    } else rows.push([run[0].keys.map(keyLabel).join(" hoặc "), run[0].title + tail, run[0].keys.some(isSingle), works(run[0])]);
+    } else rows.push([run[0].keys.map(keyLabel).join(t(" or ")), run[0].title + tail, run[0].keys.some(isSingle), works(run[0])]);
   }
   return rows;
 }
@@ -71,13 +72,13 @@ function rowsOf(list: CommandInfo[], fight: boolean): Row[] {
 export function studioGuide(place: () => { label: string; fight: boolean }) {
   // Studio v2 L3b: a dialog of the kit (apps/studio/ui/dialog.ts): focus kept inside, Esc and a click beside it close
   // it, focus goes back to what had it. The content keeps the class `st-guide`.
-  const sw = switchControl({ label: "Tắt phím tắt một ký tự", attrs: { data: { act: "single-keys" } } });
+  const sw = switchControl({ label: t("Turn off single-key shortcuts"), attrs: { data: { act: "single-keys" } } });
   bind(sw.root, "keys.single");
   let everything = false,
     asked = "";
   const find = searchField({
-    label: "Tìm phím",
-    placeholder: "Tìm phím hoặc việc cần làm…",
+    label: t("Find a key"),
+    placeholder: t("Find a key or something to do…"),
     class: "ui-input min-w-0 flex-1",
     onInput(text) {
       asked = fold(text.trim());
@@ -92,14 +93,14 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     commands.run("guide.close");
   });
   const here = button({ variant: "outline", size: "sm", cmd: "guide.here" }, ""),
-    whole = button({ variant: "outline", size: "sm", cmd: "guide.all" }, "Mọi phím");
-  const head = h("div", { class: "flex flex-wrap items-center gap-2" }, find, h("div", { class: "flex gap-1", role: "group", "aria-label": "Phím hiện ra" }, here, whole));
-  const none = emptyState({ say: "Không có phím nào khớp. Thử tên khác, hoặc tìm lệnh ở ô tìm phía trên khung hình.", compact: true, hidden: true });
+    whole = button({ variant: "outline", size: "sm", cmd: "guide.all" }, t("Every key"));
+  const head = h("div", { class: "flex flex-wrap items-center gap-2" }, find, h("div", { class: "flex gap-1", role: "group", "aria-label": t("Keys shown") }, here, whole));
+  const none = emptyState({ say: t("No key matches. Try another name, or look for a command in the search box above the picture."), compact: true, hidden: true });
   const single = h(
     "label",
     { class: "flex items-center gap-3 rounded-lg bg-inset p-3 text-sm" },
     sw.root,
-    h("span", null, "Tắt phím tắt một ký tự", h("small", { class: "block text-xs text-dim" }, keyText("R, N, M, ?, 1 2 3…: khi tắt, chỉ còn phím có Ctrl, Alt, F6, Esc, mũi tên và ô tìm (Ctrl+K)").replace("Ctrl, Alt", keyText("Ctrl+, Alt+").replaceAll("+", "")))),
+    h("span", null, t("Turn off single-key shortcuts"), h("small", { class: "block text-xs text-dim" }, keyText(t("R, N, M, ?, 1 2 3…: when off, only keys with Ctrl, Alt, F6, Esc, the arrows and the search box (Ctrl+K) are left")).replace("Ctrl, Alt", keyText("Ctrl+, Alt+").replaceAll("+", "")))),
   );
   const cols = h("div", { class: "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-x-8 gap-y-5" });
   const section = (name: string, rows: Row[], src: string) =>
@@ -140,18 +141,18 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
   function draw() {
     sw.set(!singleKeys());
     const at = place();
-    here.textContent = "Ở " + at.label;
+    here.textContent = t("In {label}", { label: at.label });
     const groups = new Map<string, CommandInfo[]>();
     for (const c of commands.list()) if (c.keys.length) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
     const names = [...groups.keys()].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
     // The fight's own keys only for a project that has one.
     const fight = commands.list().some((c) => c.id === "practice.enter" && c.enabled);
-    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!, at.fight), "keymap")), ...OTHER.map(([g, rows]) => section(g, fight ? rows : rows.filter(([key]) => key !== "Phòng tập"), "other")));
+    cols.replaceChildren(...names.map((g) => section(g, rowsOf(groups.get(g)!, at.fight), "keymap")), ...OTHER.map(([g, rows]) => section(g, fight ? rows : rows.filter(([key]) => key !== t("Training room")), "other")));
     find.value = asked = "";
     everything = false;
     filter();
   }
-  const card = dialog({ title: "Hướng dẫn studio", name: "guide", className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, "Đóng") });
+  const card = dialog({ title: t("Studio guide"), name: "guide", className: "st-guide w-[min(860px,92vw)] max-w-none max-h-[90vh]", body: [h("div", { class: "flex flex-col gap-4" }, head, single, none, cols)], footer: button({ variant: "secondary", cmd: "guide.close" }, t("Close")) });
   const close = () => card.close();
   const pick = (all: boolean) => {
     everything = all;
@@ -159,9 +160,9 @@ export function studioGuide(place: () => { label: string; fight: boolean }) {
     filter();
   };
   commands.add(
-    { id: "guide.close", title: "Đóng hướng dẫn", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: close },
-    { id: "guide.here", title: "Phím dùng được ở màn đang mở", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: () => pick(false) },
-    { id: "guide.all", title: "Mọi phím của Studio", group: "Trợ giúp", dialog: true, enabled: () => card.opened, run: () => pick(true) },
+    { id: "guide.close", title: t("Close the guide"), group: t("Help"), dialog: true, enabled: () => card.opened, run: close },
+    { id: "guide.here", title: t("The keys that work on this screen"), group: t("Help"), dialog: true, enabled: () => card.opened, run: () => pick(false) },
+    { id: "guide.all", title: t("Every key of the Studio"), group: t("Help"), dialog: true, enabled: () => card.opened, run: () => pick(true) },
   );
   return {
     close,

@@ -9,9 +9,10 @@ import { history } from "./ui/history";
 import type { StudioState } from "./state";
 import type { Workspace } from "./workspaces";
 
-/** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:Ghi chú"),
- *  `dock:<dock tab>` ("dock:Hiệu năng"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
- *  A bare name finds a tab, a dock tab, a panel, then a workspace by id or label. The old drawers' ids ("tab:Lab",
+/** Panels by id (Studio v2 L4, the docked shell): `ws:<workspace>` ("ws:vfx"), `tab:<inspector tab>` ("tab:notes"),
+ *  `dock:<dock tab>` ("dock:performance"), `panel:<region or floating layer>` ("panel:inspector", "panel:scene").
+ *  A bare name finds a tab, a dock tab, a panel, then a workspace by id or label;
+ *  the ids of the tabs are in tabnames.ts, and their old Vietnamese names still open them. The old drawers' ids ("tab:Lab",
  *  "dock:Rig", ...) went in version 3. */
 export interface StudioUi {
   /** The component kit page (Studio v2 L3a), loaded on first call. */

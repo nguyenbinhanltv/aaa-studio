@@ -5,12 +5,13 @@
 // The effect follows an anchor each frame, at render time (the weapon point is the fight's own of that frame), plus an
 // offset and a scale, and plays on the time of the clip the timeline has, from its first frame. Reference only: the
 // scene goes through ACES and bloom, so the colours differ from the room, which stays the faithful view.
+import { t } from "../lang";
 import * as T from "three";
 import { renderHooks } from "../renderhooks";
 import { vendorSource, type VendorEntry } from "./adapters/vendor";
 
 export type AnchorKind = "pos" | "tip" | "hilt" | "socket";
-export const ANCHORS: Record<AnchorKind, string> = { pos: "Vị trí nhân vật", tip: "Mũi kiếm", hilt: "Chuôi", socket: "Điểm gắn" };
+export const ANCHORS: Record<AnchorKind, string> = { pos: t("Character position"), tip: t("Blade tip"), hilt: t("Hilt"), socket: t("Attachment points") };
 // The sockets of apps/studio/rig.ts (its SOCKET and FINGER patterns): bones of the hands, weapons and attach points.
 const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i,
   FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
@@ -54,7 +55,7 @@ let target: T.WebGLRenderTarget | null = null;
 
 export function placeEffect(entry: VendorEntry, make: (options: object) => unknown, host: PlaceHost, anchor: Anchor) {
   const d = host.device();
-  if (!d) throw Error("Cảnh Studio chưa vẽ khung nào");
+  if (!d) throw Error(t("The Studio's scene has not drawn a frame yet"));
   const { gl } = d,
     camera = d.camera as T.PerspectiveCamera;
   const here = new T.Vector3(),
@@ -87,7 +88,7 @@ export function placeEffect(entry: VendorEntry, make: (options: object) => unkno
   const group = src.root;
   if (!group) {
     src.dispose();
-    throw Error(entry.id + " không có group để đặt vào cảnh");
+    throw Error(t("{id} has no group to place in the scene", { id: entry.id }));
   }
   scale0 = group.scale.x;
   hideLights(group);

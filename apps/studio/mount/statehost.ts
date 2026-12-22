@@ -1,6 +1,7 @@
 // What the Studio is and how each part of a state is applied, taken out of apps/studio/studio.ts (U4.2).
 // apps/studio/state.ts: what the Studio is (read) and how each part of a state is applied, in its order. The URL, the
 // notes, the baselines and the Phòng tập all go through it.
+import { t } from "../lang";
 import type { Fx } from "../../../packages/project-api/effects";
 import { PROJECT_ITEM } from "../characters/project";
 import { isModelItem } from "../characters/saved";
@@ -107,9 +108,9 @@ export function stateHost(o: {
   }
   /** The parts of a state, in the words of the guide's link table, for the message naming what a restore skipped. */
   const PART_NAMES: Record<string, string> = {
-    ws: "workspace", item: "mục", arena: "sân", pal: "bảng màu", bloom: "Bloom", q: "Độ nét", dummy: "Hình nộm",
-    src: "nguồn hiệu ứng", clip: "clip", speed: "tốc độ", loop: "Lặp", still: "Tại chỗ", fx: "chiêu", shot: "góc máy",
-    cam: "máy quay", tab: "tab Thuộc tính", dock: "tab bảng dưới", held: "giá trị shader đang giữ", seed: "seed",
+    ws: "workspace", item: t("item"), arena: t("stage"), pal: t("palette"), bloom: "Bloom", q: t("Sharpness"), dummy: t("Dummy"),
+    src: t("effect source"), clip: "clip", speed: t("speed"), loop: t("Loop"), still: t("In place"), fx: t("move"), shot: t("camera angle"),
+    cam: t("camera"), tab: t("Inspector tab"), dock: t("bottom panel's tab"), held: t("held shader values"), seed: "seed",
   };
   const stateApi = studioState({
     read,
@@ -119,8 +120,8 @@ export function stateHost(o: {
     skipped(parts, errors) {
       // U2.4: the held uniforms name the "<material key>|<uniform>" that found nothing (apps/studio/shaderlab.ts).
       const missed = shader.missed();
-      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? ` và ${missed.length - 3} nữa` : ""})` : PART_NAMES[p] ?? p);
-      const text = "Không khôi phục được " + parts.map(name).join(", ");
+      const name = (p: string) => (p === "held" && missed.length ? `${PART_NAMES.held} (${missed.slice(0, 3).join(", ")}${missed.length > 3 ? t(" and {n} more", { n: missed.length - 3 }) : ""})` : PART_NAMES[p] ?? p);
+      const text = t("Could not restore {parts}", { parts: parts.map(name).join(", ") });
       if (errors.length) report(text, errors[0]);
       else toast(text + ".");
     },
@@ -214,9 +215,9 @@ export function stateHost(o: {
     const url = stateApi.link(s);
     try {
       await navigator.clipboard.writeText(url);
-      toast("Đã sao chép liên kết");
+      toast(t("Link copied"));
     } catch {
-      toast("Liên kết: " + url);
+      toast(t("Link: {url}", { url }));
     }
     return url;
   }

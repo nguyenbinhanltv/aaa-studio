@@ -15,6 +15,7 @@
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
+import { t } from "../lang";
 import { commands, fire, type Command, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
@@ -62,15 +63,15 @@ const MAC = /mac/i.test(navigator.platform);
 export const keyText = (text: string) => (MAC ? text.replaceAll("Ctrl+", "⌘").replaceAll("Alt+", "⌥").replaceAll("Shift+", "⇧") : text);
 /** Where a key works, in words, for a command's scopes (apps/studio/ui/commands.ts). */
 export function scopeLabel(s: readonly Scope[]) {
-  if (s.length === 1 && s[0] === "captured") return "khi Phòng tập giữ điều khiển";
+  if (s.length === 1 && s[0] === "captured") return t("while the Training room has control");
   const parts: string[] = [];
-  if (s.includes("global")) parts.push(s.includes("text") ? "mọi chỗ, cả lúc gõ chữ" : "mọi chỗ trừ lúc gõ chữ");
+  if (s.includes("global")) parts.push(s.includes("text") ? t("everywhere, even while typing") : t("everywhere except while typing"));
   else {
-    if (s.includes("viewport")) parts.push("trên khung hình và thanh phát");
-    if (s.includes("list")) parts.push("trong cây, danh sách, hàng tab");
-    if (s.includes("text")) parts.push("cả lúc gõ chữ");
+    if (s.includes("viewport")) parts.push(t("on the picture and the transport bar"));
+    if (s.includes("list")) parts.push(t("in trees, lists and tab rows"));
+    if (s.includes("text")) parts.push(t("even while typing"));
   }
-  if (s.includes("captured") && s.length > 1) parts.push("cả trong Phòng tập");
+  if (s.includes("captured") && s.length > 1) parts.push(t("in the Training room too"));
   return parts.join("; ");
 }
 
@@ -170,16 +171,16 @@ export function keymap(opts: {
   commands.add(
     {
       id: "keys.single",
-      title: "Bật hoặc tắt phím tắt một ký tự",
-      group: "Trợ giúp",
+      title: t("Turn single-character shortcuts on or off"),
+      group: t("Help"),
       run(on) {
         single = typeof on === "boolean" ? on : !single;
         localStorage.setItem(KEYS_KEY, JSON.stringify({ single }));
         return single;
       },
     },
-    { id: "list.next", title: "Dòng kế trong danh sách", group: "Điều hướng", keys: ["ArrowDown", "ArrowRight"], scope: "list", repeat: true, run: () => move(1) },
-    { id: "list.prev", title: "Dòng trước trong danh sách", group: "Điều hướng", keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
+    { id: "list.next", title: t("Next row in the list"), group: t("Navigation"), keys: ["ArrowDown", "ArrowRight"], scope: "list", repeat: true, run: () => move(1) },
+    { id: "list.prev", title: t("Previous row in the list"), group: t("Navigation"), keys: ["ArrowUp", "ArrowLeft"], scope: "list", repeat: true, run: () => move(-1) },
   );
 
   // A pointer click (detail > 0) on a button, the scrub bar or the lanes' scrub (U3.3): the focus goes back to the stage.

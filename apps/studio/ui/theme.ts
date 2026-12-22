@@ -8,12 +8,13 @@
 //   nextTheme()       the button's round: from Theo máy to the one not showing, then the other one, then Theo máy again
 //   onTheme(fn)       fn after the setting or the theme changed (here, in another tab, on the computer): canvases draw again
 // Loaded by the project page too, and by vite.config.ts: no kit, no store, nothing touches the page while it loads.
+import { t } from "../lang";
 export type Theme = "light" | "dark";
 export type ThemeSetting = "system" | Theme;
 
 const KEY = "aaa_studio_theme_v1";
 const LIGHT = "(prefers-color-scheme: light)";
-export const THEME_NAMES: Record<ThemeSetting, string> = { system: "Theo máy", light: "Sáng", dark: "Tối" };
+export const THEME_NAMES: Record<ThemeSetting, string> = { system: t("System"), light: t("Light"), dark: t("Dark") };
 
 export const THEME_BOOT = `(function(d,s){try{s=localStorage.getItem("${KEY}")}catch(e){}
 if(s!=="light"&&s!=="dark")s=matchMedia("${LIGHT}").matches?"light":"dark";

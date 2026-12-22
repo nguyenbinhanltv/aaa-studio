@@ -1,6 +1,7 @@
 // Tạ Hồi Yến's fighter module (Studio upgrade U4.6: one fighter contract). Her numbers, keys and sounds (health, the
 // dummy's distance, the flinch, the dash's cooldown, i-frames and exit, the cuts' power, shred, hit-stop and sound, her
 // run speed) are her data file, data.ts beside this; the opponent's hurt volume is the opponent's (tacet.data.ts).
+import { say } from "../../../../../../packages/project-api/words";
 import { MathUtils, Vector3, type Object3D } from "three";
 import { BUFFER, type FightState } from "../../../../runtime/combat/fightstate";
 import { yenTakes, yenTravel, type createYenMotion } from "../../../characters/ta-hoi-yen-motion";
@@ -155,7 +156,7 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
     id: data.id, name: data.name, data,
     reset, hurt, press, tick, release, tip, base, head,
     get speed() { return clip === run ? data.speeds.run * step : 0; },
-    get label() { return stun ? "Trúng đòn" : clip.label; },
+    get label() { return stun ? say("Hit", "Trúng đòn") : clip.label; },
     get damage() { return index >= 0 ? damage : 0; },
     get total() { return total; },
     now: () => ({ name: clip.name, t: time, dur: clip.dur }),

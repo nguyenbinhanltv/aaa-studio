@@ -2,10 +2,11 @@
 // neutral grey cyclorama, a dark floor disc with a faint grid, the fixed A1 lights, no fog, no sky; two modes, Sáng and
 // Tối, that change the backdrop only). The CSS side has the same values as tokens (apps/studio/styles/tokens.css,
 // --st-stage-*): tests/studio-stagekit.mjs checks that the two agree.
+import { t } from "../lang";
 
 /** The two approved modes. "light" is Sáng, "dark" is Tối (the names the arena book and old notes use). */
 export type StageMode = "light" | "dark";
-export const MODE_LABEL: Record<StageMode, string> = { light: "Sáng", dark: "Tối" };
+export const MODE_LABEL: Record<StageMode, string> = { light: t("Light"), dark: t("Dark") };
 
 /** The cyclorama: a vertical sweep in screen space (top, the horizon at 55 %, bottom), sRGB. */
 export const BACKDROP: Record<StageMode, { top: string; mid: string; bottom: string }> = {

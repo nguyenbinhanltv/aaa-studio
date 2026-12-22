@@ -175,7 +175,7 @@ Example: `?project=studio-demo&ws=vfx&item=tacet&fx=parry&step=30` opens Tacet C
 | `shot=portrait&cam=0.28,0.02,1` | camera angle (`full`, `portrait`, `back`) and camera: orbit angle, pitch, zoom |
 | `bloom=0&q=75` | Bloom, sharpness (`auto`, `full`, `75`); `pal` remains only to read old links and changes nothing |
 | `dummy=1` | the dummy in front of the character |
-| `tab=Shader&dock=Hiệu năng` | the open tab in Thuộc tính and in the bottom panel |
+| `tab=shader&dock=performance` | the open tab in Thuộc tính and in the bottom panel |
 | `held={...}` | uniforms held in the Shader tab, JSON `"<vật liệu>\|<uniform>": giá trị`; the material is its key in the Shader tab (`/<named parents>/<material>`), and keys from links made before 2026-12-22 are still found |
 | `seed=1` | the seed of fixed-step runs (Kỹ năng tab) |
 
@@ -402,8 +402,8 @@ The workshop where an agent builds a VRM avatar from one picture, step by step (
 
 `window.__studio` (version `"3.0.0"`) lets tests, tools and agents use the same commands as the interface. The list of `data-*` hooks, the members and how to change the contract are in [studio-hooks.md](../development/studio-hooks.md); agents doing interface work read the [studio-ui](../../.agents/skills/studio-ui/SKILL.md) skill.
 
-- `__studio.commands.list()`, `run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:Hiệu năng")`. Each button carries `data-cmd` with its command id.
-- `__studio.ui.list()`, `show(id)`, `toggle(id)`: `ws:vfx`, `tab:Ghi chú`, `dock:Hiệu năng`, `panel:inspector`, `panel:scene`; bare names work too (`show("Rig")`). `__studio.ui.viewport()` is the viewport box (`DOMRect`); the CSS variables `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` on `<html>` are that same box.
+- `__studio.commands.list()`, `run("play.replay")`, `run("fx.play", "E")`, `run("ui.show", "dock:performance")`. Each button carries `data-cmd` with its command id.
+- `__studio.ui.list()`, `show(id)`, `toggle(id)`: `ws:vfx`, `tab:notes`, `dock:performance`, `panel:inspector`, `panel:scene`; bare names work too (`show("Rig")`). `__studio.ui.viewport()` is the viewport box (`DOMRect`); the CSS variables `--vp-left`, `--vp-top`, `--vp-width`, `--vp-height` on `<html>` are that same box.
 - `__studio.snapshot()` gives the Studio state (workspace, item, stage, clip, time, move, step, speed, **Lặp**, **Tại chỗ**, camera angle, camera, Bloom, sharpness, dummy, tab, held uniforms); `restore(s)` returns to it and returns `{ applied, skipped }`; `link()` gives the address of it.
 - `__studio.history.undo()`, `redo()`, `list()` (the place you are in, U4.4), `rows()` (every step with its project, workspace, item and whether it is of this place); `__studio.palette.open(), `find("do tat")`, `run(id)`.
 - By panel: `__studio.rig`, `inspect`, `ref`, `measure`, `compare`, `replay`, `shader`, `skill`, `perf`, `qa`, `practice`, `characters`, `arena`, `stage`, `vfx`. `__studio.subject()` is what the timeline and the measuring tools take: its kind (`stand`, `prop`, `boss`, `fighter`), root, clip count, foot bones and where the stage floor stands; `__studio.motion.carry(samples)` is the **mang** of any samples.

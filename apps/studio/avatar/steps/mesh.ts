@@ -11,7 +11,7 @@
 //     (materials) needs both meshes.
 // The parsed meshes are kept on the CPU while the character is open; the stage frees their GPU buffers whenever
 // another step shows (apps/studio/avatar/stage.ts), and they upload again when this one comes back.
-import { num } from "../../lang";
+import { num, t } from "../../lang";
 import * as T from "three";
 import { h } from "../../ui/dom";
 import { button } from "../../ui/button";
@@ -24,9 +24,9 @@ import { errorWords, fileBytes } from "../api";
 import { RUNNING } from "../steps";
 import type { EarlyState, Workshop } from "./steps13";
 
-const GROUP = "Xưởng nhân vật";
+const GROUP = t("Character workshop");
 type Part = "head" | "body";
-const PART_NAMES: Record<Part, string> = { head: "Đầu", body: "Thân" };
+const PART_NAMES: Record<Part, string> = { head: t("Head"), body: t("Body") };
 /** The model file as GET …/early lists a candidate. */
 interface ModelFile {
   id: string;
@@ -189,7 +189,7 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
       put();
     } catch (e) {
       if (forId === id) status.set({ ...status.peek(), [p]: { key, state: "error", error: errorWords(e) } });
-      w.note(`Không đọc được mesh ${PART_NAMES[p].toLowerCase()}: ${errorWords(e)}`);
+      w.note(t("Could not read the {PART_NAMES} mesh: {e}", { PART_NAMES: PART_NAMES[p].toLowerCase(), e: errorWords(e) }));
     }
   }
   // New data: read what changed (only while the step shows; kept until the character changes).
@@ -247,13 +247,13 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
   });
 
   // ---- commands -----------------------------------------------------------------------------------------------------
-  const why = () => (!here() ? "chỉ ở bước Kiểm mesh" : !files() ? "chưa có mesh" : undefined);
+  const why = () => (!here() ? t("only in the Check meshes step") : !files() ? t("there is no mesh yet") : undefined);
   const list: Command[] = [
-    { id: "avatar.meshPart", title: "Xem mesh", group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
-    { id: "avatar.meshSpin", title: "Xoay chậm hoặc dừng xoay mesh", group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
+    { id: "avatar.meshPart", title: t("View the mesh"), group: GROUP, enabled: () => !why(), why, run: (p) => (p === "head" || p === "body" ? (part.set(p), p) : false) },
+    { id: "avatar.meshSpin", title: t("Turn the mesh slowly, or stop it"), group: GROUP, keys: ["Shift+Space"], enabled: () => !why(), why, run: () => (spin.set(!spin.peek()), spin.peek()) },
     {
       id: "avatar.meshFront",
-      title: "Quay mesh về chính diện",
+      title: t("Turn the mesh to the front"),
       group: GROUP,
       enabled: () => !why(),
       why,
@@ -263,18 +263,18 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
         return true;
       },
     },
-    { id: "avatar.meshWire", title: "Bật hoặc tắt wireframe của mesh", group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
+    { id: "avatar.meshWire", title: t("Turn the mesh's wireframe on or off"), group: GROUP, keys: ["Shift+L"], enabled: () => !why(), why, run: () => (wire.set(!wire.peek()), wire.peek()) },
   ];
   commands.add(...list);
   offer("avatar.meshPart", () => (["head", "body"] as const).map((p) => ({ args: p, label: PART_NAMES[p] })));
 
   // ---- the frame: which part, the turn, the wireframe ----------------------------------------------------------------
-  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.meshPart", args: p, attrs: { data: { part: p }, title: "Xem mesh " + PART_NAMES[p].toLowerCase() } }, PART_NAMES[p]));
-  const spinButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshSpin", attrs: { title: "Xoay chậm (Shift+Space)" } }, "Xoay chậm");
-  const frontButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshFront", attrs: { title: "Quay về chính diện" } }, "Chính diện");
+  const partButtons = (["head", "body"] as const).map((p) => button({ variant: "outline", size: "sm", cmd: "avatar.meshPart", args: p, attrs: { data: { part: p }, title: p === "head" ? t("View the head mesh") : t("View the body mesh") } }, PART_NAMES[p]));
+  const spinButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshSpin", attrs: { title: t("Turn slowly (Shift+Space)") } }, t("Turn slowly"));
+  const frontButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshFront", attrs: { title: t("Turn to the front") } }, t("Front view"));
   const wireButton = button({ variant: "outline", size: "sm", cmd: "avatar.meshWire", attrs: { title: "Wireframe (Shift+L)" } }, "Wireframe");
   const line = h("p", { class: "av-muted", "aria-live": "polite", data: { mesh: "status" } });
-  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": "Xem mesh" }, h("span", { class: "av-sws", role: "group", "aria-label": "Phần" }, partButtons), spinButton, frontButton, wireButton);
+  const tools = h("div", { class: "av-bar", role: "toolbar", "aria-label": t("View the mesh") }, h("span", { class: "av-sws", role: "group", "aria-label": t("Part") }, partButtons), spinButton, frontButton, wireButton);
   const view = h("div", { class: "av-mesh", data: { pane: "candidates" } }, tools, line);
   box.append(view);
   effect(() => {
@@ -287,30 +287,30 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
     for (const b of partButtons) pressed(b, b.dataset.part === part());
     pressed(spinButton, spin());
     pressed(wireButton, wire());
-    const t = !E.data()
-      ? "Đang tải dữ liệu của bước…"
+    const said = !E.data()
+      ? t("Loading the step's data…")
       : !f
-        ? "Chưa có mesh: agent dựng mesh đầu và thân ở bước Ảnh."
+        ? t("No meshes yet: the agent builds the head and body in the Images step.")
         : again
-          ? `Agent đang dựng lại ${PART_NAMES[again].toLowerCase()}; đây là bản cũ.`
+          ? t("The agent is building the {PART_NAMES} again; this is the old one.", { PART_NAMES: PART_NAMES[again].toLowerCase() })
           : s.state === "loading"
-            ? `Đang đọc mesh ${PART_NAMES[part()].toLowerCase()}…`
+            ? t("Reading the {PART_NAMES} mesh…", { PART_NAMES: PART_NAMES[part()].toLowerCase() })
             : s.state === "error"
-              ? `Không đọc được mesh ${PART_NAMES[part()].toLowerCase()}: ${s.error}`
+              ? t("Could not read the {PART_NAMES} mesh: {error}", { PART_NAMES: PART_NAMES[part()].toLowerCase(), error: s.error ?? "" })
               : s.state === "ready"
-                ? `Mesh ${PART_NAMES[part()].toLowerCase()}, xám trơn, thấy cả hai mặt.`
-                : `Chưa có mesh ${PART_NAMES[part()].toLowerCase()}.`;
-    if (line.textContent !== t) line.textContent = t;
+                ? t("The {PART_NAMES} mesh, plain grey, both sides visible.", { PART_NAMES: PART_NAMES[part()].toLowerCase() })
+                : t("No {PART_NAMES} mesh yet.", { PART_NAMES: PART_NAMES[part()].toLowerCase() });
+    if (line.textContent !== said) line.textContent = said;
   });
 
   // ---- the Bước pane: the numbers and the two remakes ------------------------------------------------------------------
   const nums = (["v", "t", "m"] as const).map((k) => [k, h("dd", { data: { stat: k } })] as const);
   const title = h("h4");
-  const dl = h("dl", { class: "av-kv" }, nums.map(([k, dd]) => [h("dt", null, k === "v" ? "Đỉnh" : k === "t" ? "Tam giác" : "Vật liệu"), dd]));
+  const dl = h("dl", { class: "av-kv" }, nums.map(([k, dd]) => [h("dt", null, k === "v" ? t("Vertices") : k === "t" ? t("Triangles") : t("Materials")), dd]));
   const regen = (["head", "body"] as const).map((p) =>
-    button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p }, title: `Chỉ dựng lại ${PART_NAMES[p].toLowerCase()} bằng Tripo; phần kia giữ nguyên` } }, `Nhờ agent: Dựng lại ${PART_NAMES[p].toLowerCase()}`),
+    button({ variant: "outline", cmd: "avatar.ask", args: { kind: "regenerate", input: { part: p } }, attrs: { data: { ask: "regenerate", part: p }, title: t("Build only the {PART_NAMES} again with Tripo; the other part stays", { PART_NAMES: PART_NAMES[p].toLowerCase() }) } }, t("Ask the agent: Build the {PART_NAMES} again", { PART_NAMES: PART_NAMES[p].toLowerCase() })),
   );
-  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": "Dựng lại" }, regen));
+  const pane = h("section", { class: "av-s13-pane av-sec", data: { pane: "candidates" }, "aria-label": "Mesh" }, title, dl, h("div", { class: "av-actions", role: "group", "aria-label": t("Build again") }, regen));
   w.stepTools.append(pane);
   effect(() => {
     const on = here(),
@@ -332,8 +332,8 @@ export function meshStep(w: Workshop, E: EarlyState, box: HTMLElement) {
 
   // The regenerate request has its two buttons here; materials needs both meshes (the kit's ftCandidates).
   w.askInput.regenerate = () => ({ part: part.peek() });
-  w.askGate.regenerate = () => ({ hidden: true, why: !both() ? "cần đủ mesh đầu và thân" : undefined });
-  w.askGate.materials = () => (!both() ? { why: "cần đủ mesh đầu và thân" } : {});
+  w.askGate.regenerate = () => ({ hidden: true, why: !both() ? t("both the head and body meshes are needed") : undefined });
+  w.askGate.materials = () => (!both() ? { why: t("both the head and body meshes are needed") } : {});
 
   return { state: () => ({ part: part.peek(), spin: spin.peek(), wire: wire.peek(), meshes: Object.fromEntries((["head", "body"] as const).map((p) => [p, { ...status.peek()[p] }])), turntable: onStage() ? table!.children.length : 0 }) };
 }

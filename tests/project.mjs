@@ -129,7 +129,7 @@ try {
   const words = (x) => /^assets\/index-[\w-]+\.js$/.test(x) && ((js) => js.length < 4096 && js.includes("studioWords"))(readFileSync(join(outDir, x), "utf8"));
   assert.deepEqual(
     requests.filter(
-      (x) => !words(x) && !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|setting-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
+      (x) => !words(x) && !/^($|studio$|\?|__studio\/projects$|assets\/(home-|theme-|page-theme-|opened-|lang-|vi-|preload-helper-|modulepreload-polyfill-))/.test(x),
     ),
     [],
   );
@@ -241,7 +241,7 @@ try {
     const api = window.__studio;
     await api.choose("tacet");
     await api.ui.show("ws:vfx");
-    await api.ui.show("tab:Kỹ năng");
+    await api.ui.show("tab:skill");
     await api.fx("parry");
   });
   await p.waitForFunction(() => !!window.__studio.skill?.current());

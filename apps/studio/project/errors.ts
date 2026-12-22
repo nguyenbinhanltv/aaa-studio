@@ -3,42 +3,43 @@
 // of apps/api/editor.ts, db.ts, server.ts and the Vite bridge (tools/vite-project.ts), and NO_ANSWER and SLOW_ANSWER of
 // session.ts request(). A code nobody listed is logged for the report and never shown as it is; an answer from the store
 // is never called a lost connection.
+import { t } from "../lang";
 const WORDS: Record<string, string> = {
-  NO_ANSWER: 'Chưa kết nối được kho trên máy. Kiểm tra dịch vụ local và thử lại.',
-  SLOW_ANSWER: 'Kho trên máy chưa trả lời sau 30 giây. Dữ liệu có thể lớn hoặc máy đang bận, thử lại.',
-  STALE_BASE: 'Dự án liên tục được lưu ở cửa sổ khác nên chưa ghép được. Thử lưu lại.',
-  SAVE_STOPPED: 'Chưa lưu. Thay đổi của bạn vẫn còn ở đây.',
-  PROFILE_CONFLICT: 'Mã dự án đang thuộc hồ sơ khác. Kiểm tra kho trên máy.',
-  PROJECT_CONFLICT: 'Dữ liệu trong kho không phải tài liệu của Studio. Kiểm tra kho trên máy, dự án chưa bị ghi đè.',
-  WRONG_PROJECT: 'Kho trả về dữ liệu của dự án khác. Tải lại trang rồi thử lại.',
-  UNKNOWN_MODEL: 'Một model trong danh sách không còn trong kho. Đóng bảng, mở lại rồi lưu.',
-  BAD_MODEL: 'Tệp của một model trong kho không đọc được. Dự án vẫn giữ bản đã lưu trước.',
-  NOT_FOUND: 'Không tìm thấy model này trong kho. Có thể nó vừa bị xóa ở cửa sổ khác.',
-  CHECKSUM_FAILED: 'Một tệp trong kho bị hỏng (sai mã kiểm). Khôi phục kho từ bản sao lưu rồi thử lại.',
-  INVALID_GLB: 'Tệp GLB hoặc VRM không hợp lệ.',
-  EXTERNAL_URI: 'Model cần đóng gói toàn bộ dữ liệu trong một tệp.',
-  DISK_FULL: 'Ổ đĩa không đủ chỗ.',
-  BODY_LIMIT: 'Dữ liệu vượt giới hạn cho một lần lưu.',
-  BACKUP_FAILED: 'Sao lưu không thành công. Dự án vẫn nguyên vẹn.',
-  NO_BACKUP: 'Không tìm thấy bản sao lưu.',
-  BAD_INPUT: 'Kho không nhận dữ liệu vừa gửi vì có phần sai định dạng. Dự án vẫn giữ bản đã lưu trước.',
-  EXTENSION_LIMIT: 'Dữ liệu của một công cụ vượt hạn mức lưu. Dự án vẫn giữ bản đã lưu trước.',
-  BAD_EXTENSION: 'Dữ liệu của một công cụ không hợp lệ. Dự án vẫn giữ bản đã lưu trước.',
-  STORE_UNAVAILABLE: 'Kho trên máy có trả lời nhưng không mở được dữ liệu. Kiểm tra ổ đĩa và thư mục kho rồi thử lại.',
-  WRITER_BUSY: 'Kho trên máy đang bận với một chương trình khác. Đợi một lát rồi thử lại.',
-  BUSY: 'Kho trên máy đang bận với một chương trình khác. Đợi một lát rồi thử lại.',
-  PROJECT_NOT_OPEN_IN_API: 'Dịch vụ local đang chạy chưa mở dự án này. Khởi động lại dịch vụ local rồi thử lại.',
-  UNAUTHORIZED: 'Dịch vụ local từ chối khóa phiên. Khởi động lại dịch vụ local rồi thử lại.',
-  FORBIDDEN: 'Trang này không được phép đọc kho. Mở Studio từ địa chỉ localhost.',
-  NOT_EDITABLE: 'Dự án chỉ có dữ liệu, không có không gian chỉnh sửa Studio.',
-  NO_STUDIO: 'Mở dự án trong Studio để xem model.',
+  NO_ANSWER: t("The store on this machine does not answer yet. Check the local service and try again."),
+  SLOW_ANSWER: t("The store on this machine has not answered for 30 seconds. The data may be large or the machine busy; try again."),
+  STALE_BASE: t("The project keeps being saved in another window, so it could not be joined. Try saving again."),
+  SAVE_STOPPED: t("Not saved. Your changes are still here."),
+  PROFILE_CONFLICT: t("This project's id belongs to another profile. Check the store on this machine."),
+  PROJECT_CONFLICT: t("The data in the store is not a document of the Studio. Check the store on this machine; the project was not overwritten."),
+  WRONG_PROJECT: t("The store returned another project's data. Reload the page and try again."),
+  UNKNOWN_MODEL: t("A model in the list is no longer in the store. Close the panel, open it again, then save."),
+  BAD_MODEL: t("The file of a model in the store cannot be read. The project keeps the copy saved before."),
+  NOT_FOUND: t("This model is not in the store. Another window may have just deleted it."),
+  CHECKSUM_FAILED: t("A file in the store is damaged (its checksum is wrong). Restore the store from a backup and try again."),
+  INVALID_GLB: t("The GLB or VRM file is not valid."),
+  EXTERNAL_URI: t("A model must hold all its data in one file."),
+  DISK_FULL: t("The disk is full."),
+  BODY_LIMIT: t("The data is over the limit for one save."),
+  BACKUP_FAILED: t("The backup failed. The project is unchanged."),
+  NO_BACKUP: t("The backup was not found."),
+  BAD_INPUT: t("The store refused the data because a part of it has the wrong form. The project keeps the copy saved before."),
+  EXTENSION_LIMIT: t("A tool's data is over its limit. The project keeps the copy saved before."),
+  BAD_EXTENSION: t("A tool's data is not valid. The project keeps the copy saved before."),
+  STORE_UNAVAILABLE: t("The store on this machine answers but cannot open its data. Check the disk and the store's folder, then try again."),
+  WRITER_BUSY: t("Another program is using the store on this machine. Wait a moment and try again."),
+  BUSY: t("Another program is using the store on this machine. Wait a moment and try again."),
+  PROJECT_NOT_OPEN_IN_API: t("The running local service has not opened this project. Restart the local service and try again."),
+  UNAUTHORIZED: t("The local service refused the session key. Restart the local service and try again."),
+  FORBIDDEN: t("This page may not read the store. Open the Studio from its localhost address."),
+  NOT_EDITABLE: t("The project has data only and no Studio workspace."),
+  NO_STUDIO: t("Open the project in the Studio to see the model."),
 }
 
 /** `otherwise`: what to say of an error that is not the store's (a model file that does not read). */
-export function projectErrorWords(error: unknown, otherwise = 'Kho trên máy báo một lỗi chưa rõ. Thử lại; nếu vẫn lỗi, xem chi tiết trong Console (F12).'): string {
+export function projectErrorWords(error: unknown, otherwise = t("The store on this machine reported an unknown error. Try again; if it stays, see the Console (F12) for details.")): string {
   const e = error as { name?: string; message?: string }
   if (e.message && Object.hasOwn(WORDS, e.message)) return WORDS[e.message]
-  if (e.name === 'QuotaExceededError') return 'Trình duyệt hết chỗ lưu nên chưa nhận được dữ liệu của dự án. Xóa bớt dữ liệu trang rồi thử lại.'
+  if (e.name === 'QuotaExceededError') return t("The browser has no storage left, so the project's data did not arrive. Delete some site data and try again.")
   console.error('project', error)
   return otherwise
 }

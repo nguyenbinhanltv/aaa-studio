@@ -1,3 +1,4 @@
+import { t } from "./lang"
 import {projectTool} from "./project/storage"
 import { renderHooks } from "./renderhooks";
 // Studio v2 A5: the testing tools (docs/studio/guide.md). Hit-stop on or off and the camera shake's gain for
@@ -145,7 +146,7 @@ export function studioQa(c: QaCtx) {
     if (await local()) {
       const r = await fetch(projectTool("qa") + "/file?name=" + encodeURIComponent(name), { method: "POST", headers: { "X-Studio": "1", "Content-Type": type }, body: blob });
       if (r.ok) return ((await r.json()) as { file: string }).file;
-      toast("Không ghi được " + name + ": " + r.status, { error: true });
+      toast(t("Could not write {name}: {status}", { name, status: r.status }), { error: true });
     }
     download(name, blob);
     return name.split("/").pop()!;
@@ -167,13 +168,13 @@ export function studioQa(c: QaCtx) {
       fps = c.fps(),
       frame = n.t !== undefined ? Math.round(n.t * fps) : 0;
     const s = await shoot(() => n.name || "none", frame, fps);
-    toast("Đã chụp " + s.file);
+    toast(t("Captured {file}", { file: s.file }));
     return s;
   }
   /** `n` fixed steps (1/60 s) from the start of what start() plays, one picture after each; at most 240. */
   async function sequence(n = 60) {
     const count = Math.max(1, Math.min(MOST, Math.round(Number(n) || 60)));
-    const task = startTask("Chuỗi frame", count),
+    const task = startTask(t("Frame sequence"), count),
       out: QaShot[] = [];
     // The clip the first step started, read after its frame was drawn: every picture of the run carries it.
     let clip = "";
@@ -191,25 +192,25 @@ export function studioQa(c: QaCtx) {
       replay.release();
       task.end();
     }
-    toast(`Đã chụp ${out.length} frame`);
+    toast(t("Captured {n} frames", { n: out.length }));
     return out;
   }
 
   // ---- Hit-stop and shake --------------------------------------------------------------------------------------------
-  const stopButton = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: "Hit-stop: trúng đòn thì trận đấu dừng một chút. Tắt để xem chiêu liền mạch." } }, "Hit-stop");
-  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "[&.on]:text-fg", title: "Rung camera khi trúng đòn: bật (1) hoặc tắt (0)" } }, "Rung");
+  const stopButton = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: t("Hit-stop: on a hit the fight pauses for a moment. Turn it off to see a move without the break.") } }, "Hit-stop");
+  const shakeButton = button({ variant: "bare", cmd: "arena.shake", attrs: { class: "[&.on]:text-fg", title: t("Camera shake on a hit: on (1) or off (0)") } }, t("Shake"));
   const shakeField = numberField({
-    label: "Rung camera",
+    label: t("Camera shake"),
     min: 0,
     max: 1,
     step: 0.05,
     value: tuning.shake,
-    reset: { label: "Về 1", cmd: "arena.shake", args: 1 },
+    reset: { label: t("Back to 1"), cmd: "arena.shake", args: 1 },
     attrs: { data: { qa: "shake" } },
     onInput: (v) => setShake(v, true),
     onCommit: () => history.seal(),
   });
-  const paneStop = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: "Hit-stop khi trúng đòn" } }, "Hit-stop");
+  const paneStop = button({ variant: "bare", cmd: "arena.hitstop", attrs: { class: "[&.on]:text-fg", title: t("Hit-stop on a hit") } }, "Hit-stop");
   function draw() {
     for (const b of [stopButton, paneStop]) pressed(b, tuning.stop);
     pressed(shakeButton, tuning.shake > 0);
@@ -220,7 +221,7 @@ export function studioQa(c: QaCtx) {
     tuning.stop = on;
     draw();
     // U4.4: the fight's tuning is the workspace's; undone to the value before, not pressed again.
-    history.push({ label: on ? "Bật hit-stop" : "Tắt hit-stop", by: "workspace", undo: () => setStop(!on), redo: () => setStop(on) });
+    history.push({ label: on ? t("Turn hit-stop on") : t("Turn hit-stop off"), by: "workspace", undo: () => setStop(!on), redo: () => setStop(on) });
   }
   function setShake(v: number, drag = false) {
     const was = tuning.shake,
@@ -228,7 +229,7 @@ export function studioQa(c: QaCtx) {
     if (was === now) return;
     tuning.shake = now;
     draw();
-    history.push({ label: `Rung ${now}`, by: "workspace", undo: () => setShake(was), redo: () => setShake(now), mergeKey: drag ? "qa.shake" : undefined });
+    history.push({ label: t("Shake {now}", { now }), by: "workspace", undo: () => setShake(was), redo: () => setShake(now), mergeKey: drag ? "qa.shake" : undefined });
   }
 
   // ---- The hit-stop and shake check ----------------------------------------------------------------------------------
@@ -313,24 +314,24 @@ export function studioQa(c: QaCtx) {
     const b = bundle();
     const at = b.when.slice(11, 19).replace(/:/g, "");
     const file = await put(`${day()}/qa-${slug(c.item())}-${at}.json`, new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }), "application/json");
-    toast("Đã xuất gói QA " + file);
+    toast(t("Exported the QA bundle {file}", { file }));
     return { file, bundle: b };
   }
   /** Why a file is not a QA bundle this Studio reads; null when it is one. */
   function invalid(v: unknown): string | null {
     const b = v as Partial<QaBundle> | null;
-    if (!b || typeof b !== "object") return "Tệp không phải JSON của một gói QA.";
-    if (b.schema !== "vesper-studio-qa") return `Sai schema: "${String(b.schema)}", cần "vesper-studio-qa".`;
-    if (b.version !== 1) return `Gói phiên bản ${String(b.version)}: Studio này chỉ đọc phiên bản 1.`;
-    if (!b.state || typeof b.state !== "object") return "Gói thiếu trạng thái (state).";
-    if (!Array.isArray(b.shots)) return "Gói thiếu danh sách ảnh (shots).";
+    if (!b || typeof b !== "object") return t("The file is not the JSON of a QA bundle.");
+    if (b.schema !== "vesper-studio-qa") return t("Wrong schema: \"{schema}\", it must be \"vesper-studio-qa\".", { schema: String(b.schema) });
+    if (b.version !== 1) return t("A bundle of version {version}: this Studio reads version 1 only.", { version: String(b.version) });
+    if (!b.state || typeof b.state !== "object") return t("The bundle has no state.");
+    if (!Array.isArray(b.shots)) return t("The bundle has no list of pictures (shots).");
     return null;
   }
   /** Check a bundle, put the Studio back in its state, hit-stop and shake, then hand over its presets. */
   async function load(v: unknown): Promise<{ ok: boolean; reason?: string; presets?: string }> {
     const why = invalid(v);
     if (why) {
-      toast("Không nhập được gói QA. " + why, { error: true });
+      toast(t("Could not import the QA bundle. {why}", { why }), { error: true });
       return { ok: false, reason: why };
     }
     const b = v as QaBundle;
@@ -343,9 +344,9 @@ export function studioQa(c: QaCtx) {
     let presets: string | undefined;
     if (b.presets?.length) {
       if (c.loadPresets) c.loadPresets(b.presets);
-      else presets = `${b.presets.length} preset chưa nạp: cần xưởng Kỹ năng VFX (A4).`;
+      else presets = t("{n} presets not loaded: they need the Skill VFX workshop (A4).", { n: b.presets.length });
     }
-    toast("Đã nhập gói QA" + (presets ? ". " + presets : ""));
+    toast([t("QA bundle imported."), presets].filter(Boolean).join(" "));
     return { ok: true, presets };
   }
   const picker = h("input", { type: "file", accept: "application/json,.json", hidden: true });
@@ -363,35 +364,35 @@ export function studioQa(c: QaCtx) {
   });
 
   // ---- Commands and controls -----------------------------------------------------------------------------------------
-  const group = "Kiểm thử";
+  const group = t("Testing");
   commands.add(
-    { id: "arena.hitstop", title: "Bật hoặc tắt hit-stop khi trúng đòn", group, run: (on) => setStop(typeof on === "boolean" ? on : !tuning.stop) },
-    { id: "arena.shake", title: "Rung camera khi trúng đòn: bật hoặc tắt, hoặc một mức từ 0 đến 1", group, run: (v) => setShake(typeof v === "number" ? v : tuning.shake > 0 ? 0 : 1) },
-    { id: "qa.shot", title: "Chụp khung hình thành PNG", group, keys: ["P"], run: () => shot() },
+    { id: "arena.hitstop", title: t("Turn hit-stop on a hit on or off"), group, run: (on) => setStop(typeof on === "boolean" ? on : !tuning.stop) },
+    { id: "arena.shake", title: t("Camera shake on a hit: on or off, or a level from 0 to 1"), group, run: (v) => setShake(typeof v === "number" ? v : tuning.shake > 0 ? 0 : 1) },
+    { id: "qa.shot", title: t("Capture the picture as a PNG"), group, keys: ["P"], run: () => shot() },
     // U1.4: an exclusive job (it holds the fight step by step): off while Đo tất cả or another such job runs.
-    job({ id: "qa.sequence", title: "Chụp chuỗi frame theo bước cố định (tối đa 240)", group, run: (n) => sequence(typeof n === "number" ? n : Number(countBox.value)) }),
-    { id: "qa.export", title: "Xuất gói QA (trạng thái, số hiệu năng, ảnh, preset)", group, run: () => exportBundle() },
-    { id: "qa.import", title: "Nhập gói QA từ tệp JSON", group, run: () => picker.click() },
+    job({ id: "qa.sequence", title: t("Capture a sequence of frames at a fixed step (240 at most)"), group, run: (n) => sequence(typeof n === "number" ? n : Number(countBox.value)) }),
+    { id: "qa.export", title: t("Export a QA bundle (state, performance numbers, pictures, presets)"), group, run: () => exportBundle() },
+    { id: "qa.import", title: t("Import a QA bundle from a JSON file"), group, run: () => picker.click() },
   );
   c.beside.append(stopButton, shakeButton);
-  const sequenceButton = button({ variant: "bare", cmd: "qa.sequence", attrs: { title: "Phát lại chiêu vừa xem (hoặc clip từ đầu) theo bước 1/60 s, một PNG mỗi bước" } }, "Chuỗi frame");
+  const sequenceButton = button({ variant: "bare", cmd: "qa.sequence", attrs: { title: t("Replay the move just seen (or the clip from its start) in steps of 1/60 s, one PNG a step") } }, t("Frame sequence"));
   lockWhileBusy(sequenceButton);
-  const countBox = h("input", { type: "number", class: "ui-input ui-number", min: "1", max: String(MOST), step: "1", value: "60", "aria-label": "Số frame của chuỗi (tối đa 240)" });
+  const countBox = h("input", { type: "number", class: "ui-input ui-number", min: "1", max: String(MOST), step: "1", value: "60", "aria-label": t("Frames in the sequence (240 at most)") });
   c.pane.append(
     h("div", { data: { hook: "qa" }, class: "lab-section qa-pane [&_.ui-number]:w-16 [&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-xs [&_h3]:font-semibold [&_h3]:text-dim" },
-      h("h3", null, "Trận đấu"),
+      h("h3", null, t("Fight")),
       h("div", { class: "chips" }, paneStop),
       shakeField.root,
-      h("h3", null, "Chụp ảnh"),
+      h("h3", null, t("Capture")),
       h("div", { class: "chips" },
-        button({ variant: "bare", cmd: "qa.shot", attrs: { title: "PNG đúng cỡ bộ đệm vẽ (P)" } }, "Chụp ảnh ", h("kbd", null, "P")),
+        button({ variant: "bare", cmd: "qa.shot", attrs: { title: t("A PNG at the size of the drawing buffer (P)") } }, t("Capture"), " ", h("kbd", null, "P")),
         sequenceButton,
         countBox),
-      h("p", { class: "st-soon" }, "Ở máy dev, ảnh vào thư mục QA của dự án theo ngày. Khi mở bản tĩnh, trình duyệt tải về."),
-      h("h3", null, "Gói QA"),
+      h("p", { class: "st-soon" }, t("On a dev machine the pictures go to the project's QA folder by date. In a static build the browser downloads them.")),
+      h("h3", null, t("QA bundle")),
       h("div", { class: "chips" },
-        button({ variant: "bare", cmd: "qa.export", attrs: { title: "Trạng thái, số hiệu năng, danh sách ảnh kèm sha256, preset" } }, "Xuất gói QA"),
-        button({ variant: "bare", cmd: "qa.import", attrs: { title: "Mở một gói QA: kiểm schema và phiên bản, rồi về đúng trạng thái" } }, "Nhập gói"),
+        button({ variant: "bare", cmd: "qa.export", attrs: { title: t("State, performance numbers, the pictures with their sha256, presets") } }, t("Export a QA bundle")),
+        button({ variant: "bare", cmd: "qa.import", attrs: { title: t("Open a QA bundle: check its schema and version, then go back to its exact state") } }, t("Import a bundle")),
         picker),
     ),
   );

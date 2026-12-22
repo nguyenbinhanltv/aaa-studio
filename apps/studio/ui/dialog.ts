@@ -6,6 +6,7 @@
 //   A press on the overlay closes a dialog or a sheet, not an alert. Dialogs stack: an alert over a sheet.
 // Replaces the browser's prompt and confirm boxes in loop L3b. The content element carries `data-dialog`, the
 // dialog's `name` when it has one: that is what a test looks for, not its class.
+import { t } from "../lang";
 import { h, layer, portal, tabbables, uid } from "./dom";
 import { glyph } from "./bits";
 
@@ -36,7 +37,7 @@ export function dialog(o: DialogOptions) {
   const close = () => {
     if (o.canClose?.() !== false) api.close();
   };
-  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", data: { hook: "dialog-close" }, class: "ui-dialog-x", "aria-label": o.closeLabel ?? "Đóng", on: { click: close } }, glyph("close")) : null;
+  const x = (o.closeButton ?? kind !== "alert") ? h("button", { type: "button", data: { hook: "dialog-close" }, class: "ui-dialog-x", "aria-label": o.closeLabel ?? t("Close"), on: { click: close } }, glyph("close")) : null;
   const content = h(
     "div",
     {

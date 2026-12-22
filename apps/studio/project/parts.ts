@@ -1,4 +1,5 @@
 // The Studio's own parts of the working document (extensions.ts), registered when the session loads.
+import { t } from '../lang'
 import { registerExtension, type DocumentExtension } from './extensions'
 import { resources } from './installed'
 import { projectKey } from './storage'
@@ -13,7 +14,7 @@ export function savingFrom(revision: () => number) {
 /** The levels of the project's named cues (Integration.resources().cues), 0 to 2, set in the project panel. */
 export const cueLevels: DocumentExtension<Record<string, number>> = {
   id: 'cue-levels',
-  label: 'Mức âm thanh dự án',
+  label: t('Project sound levels'),
   version: 1,
   limit: 64000,
   empty: () => ({}),
@@ -35,9 +36,9 @@ registerExtension(cueLevels)
 // saved, and a reset clears it. On a Studio page an opened document replaces them, and a save reads them; the launcher
 // reads them only for a project's first save. New tools keep their part through capture() and add no row here.
 const MIRRORED = [
-  ['vfx.presets', 'Preset Kỹ năng VFX', 'skillPresets'],
+  ['vfx.presets', t('Skill VFX presets'), 'skillPresets'],
   ['shader.presets', 'Preset Shader', 'shaderPresets'],
-  ['prism.presets', 'Ảnh chụp phòng Prism', 'prismPresets'],
+  ['prism.presets', t('Pictures of the Prism room'), 'prismPresets'],
 ] as const
 for (const [id, label, name] of MIRRORED) {
   // Read when used: the launcher names its project after this module loads (storage.ts manageOnPage).

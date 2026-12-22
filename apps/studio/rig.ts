@@ -7,6 +7,7 @@
 // See docs/studio/guide.md (modes, gaze, blendshape groups, the warm compile).
 // Studio v2 L6: a blendshape row is a apps/studio/ui/field.ts numberField (slider, number box, reset), and every hold goes
 // through the history (apps/studio/ui/history.ts); letting one go writes back the value it had when it was first held.
+import { t } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -33,10 +34,10 @@ export interface RigInfo {
 /** Gốc (the game's own look), Wireframe, Trọng số (one bone's weights), Xương chi phối (each vertex in its leading bone's colour). */
 export type RigMode = "base" | "wire" | "weight" | "segment";
 const MODES: [RigMode, string, string][] = [
-  ["base", "Gốc", "Vật liệu của game"],
-  ["wire", "Wireframe", "Lưới khung trên cùng bộ xương; thân gốc ẩn"],
-  ["weight", "Trọng số", "Tô màu trọng số skin của một xương"],
-  ["segment", "Xương chi phối", "Mỗi đỉnh mang màu của xương chi phối nó"],
+  ["base", t("Full"), t("The game's materials")],
+  ["wire", "Wireframe", t("Wireframe on the same skeleton; the body itself is hidden")],
+  ["weight", t("Weights"), t("Colours one bone's skin weights")],
+  ["segment", t("Leading bone"), t("Each vertex has the colour of the bone that leads it")],
 ];
 /** What the rig needs from the Studio beyond the scene. */
 export interface RigHost {
@@ -60,12 +61,12 @@ const SOCKET = /hand|weapon|socket|grip|tip|attach|holster|sheath/i;
 const FINGER = /(index|middle|ring|pinky|little|thumb)\d/i;
 // Blendshape groups by name: mắt, miệng, mày, then the rest. "eyebrow" is a brow, so brows are tested first.
 const FACE: [string, RegExp][] = [
-  ["Mày", /brow/i],
-  ["Mắt", /eye|blink|wink|lid|look/i],
-  ["Miệng", /mouth|jaw|lip|smile|smirk|purse|stretch|frown|cheek|^(ea_)?(a|i|u|e|o|aa|ih|ou|ee|oh)$/i],
+  [t("Brows"), /brow/i],
+  [t("Eyes"), /eye|blink|wink|lid|look/i],
+  [t("Mouth"), /mouth|jaw|lip|smile|smirk|purse|stretch|frown|cheek|^(ea_)?(a|i|u|e|o|aa|ih|ou|ee|oh)$/i],
 ];
-const FACE_ORDER = ["Mắt", "Miệng", "Mày", "Khác"];
-const faceGroup = (name: string) => FACE.find(([, re]) => re.test(name))?.[0] ?? "Khác";
+const FACE_ORDER = [t("Eyes"), t("Mouth"), t("Brows"), t("Other")];
+const faceGroup = (name: string) => FACE.find(([, re]) => re.test(name))?.[0] ?? t("Other");
 const DEG = 180 / Math.PI;
 
 const weightVertex = /* glsl */ `
@@ -261,7 +262,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     }
     weight.uniforms.uMode.value = m === "segment" ? 1 : 0;
     for (const { mesh } of skins) {
-      const o = overlay(mesh, weight, "trọng số");
+      const o = overlay(mesh, weight, t("weights"));
       mesh.add(o);
       overlays.push(o);
     }
@@ -366,7 +367,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return l;
   }
   function gazeHandle() {
-    const el = h("div", { class: "rig-gaze-handle", title: "Kéo để đổi điểm nhìn", "aria-hidden": "true" });
+    const el = h("div", { class: "rig-gaze-handle", title: t("Drag to move the point it looks at"), "aria-hidden": "true" });
     let id = -1;
     const plane = new T.Plane(),
       caster = new T.Raycaster(),
@@ -407,7 +408,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     const off = gf.angleTo(gd) * DEG;
     reading = { head: head.name, yaw: +yaw.toFixed(1), pitch: +pitch.toFixed(1), off: +off.toFixed(1), target: target.toArray().map((v) => +v.toFixed(3)) };
     // The readout: two text nodes, written only when the rounded numbers change.
-    const a = `${reading.yaw}° ngang · ${reading.pitch}° dọc · ${reading.off}° lệch`;
+    const a = t("{yaw}° across · {pitch}° up or down · {off}° off", { yaw: reading.yaw, pitch: reading.pitch, off: reading.off });
     if (gazeText.data !== a) gazeText.data = a;
     if (handle && device) {
       const s = gd.copy(target).project(device.camera),
@@ -493,19 +494,19 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
 
   // ---- Drawer ----------------------------------------------------------------
   const head0 = h("div", { class: "chips", data: { hook: "rig-actions" } });
-  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-label": "Chế độ vật liệu" });
+  const modeRow = h("div", { class: "chips rig-modes", data: { hook: "rig-modes" }, role: "group", "aria-label": t("Material mode") });
   const summary = h("dl", { class: "lab-now" });
-  const boneField = selectField({ label: "Xương xem trọng số", class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
+  const boneField = selectField({ label: t("Bone whose weights show"), class: "ui-numfield lab-body", options: [], onChange: (v) => pickBone(v) });
   const boneSelect = boneField.select;
   const weightRow = boneField.root;
   const gazeText = document.createTextNode("");
   const gazeRow = h("div", { class: "rig-gaze" }, h("p", null, gazeText));
   const shapes = h("div");
-  pane.append(head0, modeRow, weightRow, gazeRow, shapes, h("details", { data: { fold: "rig" } }, h("summary", null, "Số liệu rig"), summary));
+  pane.append(head0, modeRow, weightRow, gazeRow, shapes, h("details", { data: { fold: "rig" } }, h("summary", null, t("Rig numbers")), summary));
   const toggles: [string, string, string, () => boolean, (on: boolean) => void][] = [
-    ["rig.skeleton", "Khung xương", "Vẽ khung xương lên trên cơ thể", () => skeletonOn, setSkeleton],
-    ["rig.sockets", "Điểm gắn", "Trục ở các xương tay, vũ khí, điểm gắn", () => socketsOn, setSockets],
-    ["rig.gaze", "Hướng nhìn", "Tia từ xương đầu tới một điểm kéo được trong khung nhìn, và góc lệch", () => gazeOn, setGaze],
+    ["rig.skeleton", t("Skeleton", "drawn"), t("Draw the skeleton over the body"), () => skeletonOn, setSkeleton],
+    ["rig.sockets", t("Attachment points"), t("Axes at the hand bones, weapons and attachment points"), () => socketsOn, setSockets],
+    ["rig.gaze", t("Facing"), t("A ray from the head bone to a point you can drag in the view, and how far off it is"), () => gazeOn, setGaze],
   ];
   // Studio v2 L1: every button runs a command.
   const toggleButtons = toggles.map(([id, text, title, get, set]) => {
@@ -532,7 +533,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   commands.add(
     {
       id: "rig.mode",
-      title: "Chế độ vật liệu: Gốc, Wireframe, Trọng số, Xương chi phối",
+      title: t("Material mode: Original, Wireframe, Weights, Leading bone"),
       group: "Rig",
       run(m) {
         if (!isMode(m)) return mode;
@@ -543,11 +544,11 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     },
     // The old toggle (docs/studio/guide.md): Trọng số on, or back to Gốc.
-    { id: "rig.weights", title: "Bật hoặc tắt chế độ Trọng số", group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
-    { id: "rig.reread", title: "Tìm lại rig của mục đang xem", group: "Rig", run: () => refresh(true) },
+    { id: "rig.weights", title: t("Turn the Weights mode on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "weight" ? "base" : "weight"), draw()) },
+    { id: "rig.reread", title: t("Find the rig of the item on view again"), group: "Rig", run: () => refresh(true) },
     {
       id: "rig.release",
-      title: "Trả một blendshape cho game",
+      title: t("Give a blendshape back to the game"),
       group: "Rig",
       run(a) {
         const { mesh, name } = a as { mesh: string; name: string };
@@ -560,14 +561,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   );
   // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there while the
   // item has a skeleton).
-  commands.add({ id: "rig.wire", title: "Bật hoặc tắt Wireframe trên sân", group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
+  commands.add({ id: "rig.wire", title: t("Turn Wireframe on the stage on or off"), group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
   const tool = (cmd: string, name: IconName, text: string, title: string) =>
     button({ variant: "bare", cmd, label: text, attrs: { class: TOOL, title } }, icon(name), h("span", { class: "hidden min-[1280px]:inline" }, text));
-  const boneTool = tool("rig.skeleton", "bone", "Khung xương", toggles[0][2]),
+  const boneTool = tool("rig.skeleton", "bone", t("Skeleton", "drawn"), toggles[0][2]),
     wireTool = tool("rig.wire", "box", "Wireframe", MODES[1][2]);
   const bar = h(
     "div",
-    { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": "Xem rig trên sân", hidden: true, data: { ui: "rig" } },
+    { class: "sh-rig pointer-events-auto absolute bottom-2 left-2 flex items-center gap-1 rounded-pill border border-solid border-line bg-panel p-1 shadow-float", role: "group", "aria-label": t("See the rig on stage"), hidden: true, data: { ui: "rig" } },
     boneTool,
     wireTool,
   );
@@ -576,7 +577,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     wireTool.setAttribute("aria-pressed", String(mode === "wire"));
   }
   drawBar();
-  head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: "Tìm lại rig của mục đang xem" } }, icon("refresh"), "Đọc lại"));
+  head0.append(button({ variant: "bare", cmd: "rig.reread", attrs: { title: t("Find the rig of the item on view again") } }, icon("refresh"), t("Read again")));
 
   function bones() {
     return skeletons()[0]?.bones ?? [];
@@ -599,12 +600,12 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     summary.replaceChildren();
     const add = (k: string, v: string | number) => summary.append(h("dt", null, k), h("dd", null, String(v)));
     add("Skin", r.meshes.length);
-    add("Bộ xương", r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || "không có");
-    add("Đỉnh", int(r.meshes.reduce((n, m) => n + m.vertices, 0)));
-    add("Tam giác", int(r.meshes.reduce((n, m) => n + m.triangles, 0)));
+    add(t("Skeleton"), r.skeletons.map((s) => `${s.root} ${s.joints}`).join(" · ") || t("none"));
+    add(t("Vertices"), int(r.meshes.reduce((n, m) => n + m.vertices, 0)));
+    add(t("Triangles"), int(r.meshes.reduce((n, m) => n + m.triangles, 0)));
     add("Blendshape", r.meshes.reduce((n, m) => n + m.morphs.length, 0));
-    add("Điểm gắn", sockets().length);
-    add("Đầu", head?.name ?? "không thấy");
+    add(t("Attachment points"), sockets().length);
+    add(t("Head"), head?.name ?? t("not found"));
     const list = bones();
     if (boneSelect.options.length !== list.length || boneSelect.options[0]?.value !== list[0]?.name) {
       boneSelect.replaceChildren(...list.map((b) => new Option(b.name, b.name)));
@@ -623,7 +624,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     for (const { mesh } of skins) {
       const names = Object.entries(mesh.morphTargetDictionary ?? {});
       if (!names.length) continue;
-      const d = h("details", { open: unfolded.includes(mesh.name), data: { mesh: mesh.name } }, h("summary", null, `${mesh.name || "lưới"}: ${names.length} blendshape`));
+      const d = h("details", { open: unfolded.includes(mesh.name), data: { mesh: mesh.name } }, h("summary", null, `${mesh.name || t("mesh")}: ${names.length} blendshape`));
       // Grouped by name (mắt, miệng, mày, khác); every slider still goes through hold().
       for (const group of FACE_ORDER) {
         const mine = names.filter(([n]) => faceGroup(n) === group);
@@ -639,7 +640,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
             step: 0.01,
             value: mesh.morphTargetInfluences?.[i] ?? 0,
             attrs: { data: { shape: name } },
-            reset: { label: "Trả blendshape này cho game", cmd: "rig.release", args: { mesh: mesh.name, name } },
+            reset: { label: t("Give this blendshape back to the game"), cmd: "rig.release", args: { mesh: mesh.name, name } },
             onInput: (v) => hold(mesh.name, name, v),
             onCommit: history.seal,
           });

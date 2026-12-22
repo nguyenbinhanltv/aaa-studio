@@ -9,6 +9,7 @@
 //   - read-only while looking back at a step already passed or while the agent works on the character.
 // The steps themselves are ./source.ts, ./images.ts and ./mesh.ts; they plug into the workspace's frame (the viewport's
 // foot, wide for the two picture steps), the Bước pane's step tools, the stage's builders and the agent buttons' gates.
+import { t } from "../../lang";
 import "./steps13.css";
 import { h } from "../../ui/dom";
 import { computed, effect, signal, type Read } from "../../ui/store";
@@ -124,8 +125,8 @@ export function earlyState(w: Workshop) {
       stamp = d.updatedAt;
     } catch (e) {
       if (forId === id && version === v) pend.marks = false;
-      w.toast("Không lưu được dấu: " + errorWords(e));
-      w.note("Không lưu được dấu: " + errorWords(e));
+      w.toast(t("Could not save the marks: {e}", { e: errorWords(e) }));
+      w.note(t("Could not save the marks: {e}", { e: errorWords(e) }));
       void w.refresh();
     }
   }
@@ -178,7 +179,7 @@ export function earlyState(w: Workshop) {
         await w.api.putOverlay(id, k, await overlayPng(imageUrl(k), on));
         sent.set(key, sig);
       } catch (e) {
-        w.note(`Không gửi được ảnh có dấu (${k}): ${errorWords(e)}`);
+        w.note(t("Could not send the marked image ({k}): {e}", { k, e: errorWords(e) }));
       }
     }
   }

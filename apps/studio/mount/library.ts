@@ -1,4 +1,5 @@
 // The two library workspaces in the shell, Thư viện VFX and Thư viện SFX; taken out of apps/studio/studio.ts (U4.2).
+import { t } from "../lang";
 import type { ProjectSession } from "../project/lifecycle";
 import { button } from "../ui/button";
 import type { Command } from "../ui/commands";
@@ -6,13 +7,14 @@ import { h } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { lazyPart } from "../ui/lazy";
 import { computed, effect } from "../ui/store";
+import { tabName } from "../tabnames";
 import type { WorkspaceId } from "../workspaces";
 import type { Player, Shell } from "./parts";
 
 /** Kéo để xoay, Cuộn để zoom: in the status bar while the picture shows. */
 export function pointerHints() {
   const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
-  for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
+  for (const [pic, word] of [["moveHorizontal", t("Drag to turn")], ["zoomIn", t("Scroll to zoom")]] as const) {
     const s = h("span", null, word);
     s.prepend(icon(pic));
     hints.append(s);
@@ -33,8 +35,8 @@ export function libraryWorkspace(o: {
   const casts = effects?.casts ?? [];
   const ROOMS = effects?.rooms ?? [];
   // Studio v3 W6, UX11: the Thư viện VFX: its groups here, the grid of effects and rooms in the main region.
-  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện VFX" } }), "rooms");
-  const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: "Đóng hiệu ứng đang xem và về lưới" } }, icon("grid"), "Về lưới");
+  const libGroups = sh.section(h("section", { class: "sh-panel", data: { pane: "rooms" } }), "rooms");
+  const libBack = button({ variant: "secondary", size: "sm", cmd: "lib.grid", attrs: { class: "sh-back pointer-events-auto absolute top-3 left-3 z-2 shadow-float", title: t("Close the effect on view and go back to the grid") } }, icon("grid"), t("Back to the grid"));
   sh.over(libBack);
   effect(() => {
     libBack.hidden = sh.ws() !== "library" || sh.mainNow() !== null;
@@ -45,9 +47,9 @@ export function libraryWorkspace(o: {
   function start(vfx: Player) {
     // The reference cards are the optional VFX library's: only for a project that declares it; its own rooms show without.
     return vfx.library({
-      main: sh.main("library", "Thư viện"),
+      main: sh.main("library", t("VFX library")),
       browser: libGroups,
-      inspector: sh.tabs.inspector.pane("Hiệu ứng"),
+      inspector: sh.tabs.inspector.pane("effect"),
       shown: computed(() => sh.ws() === "library"),
       casts,
       reference: session.declares("vfx-library"),
@@ -56,7 +58,7 @@ export function libraryWorkspace(o: {
   }
   const list: Command[] = [
     {
-      id: "vfx.room.open", title: "Mở phòng thử", group: "VFX",
+      id: "vfx.room.open", title: t("Open a test room"), group: "VFX",
       async run(id) {
         if (typeof id !== "string" || !ROOMS.some(r => r.id === id && r.ready)) return;
         o.setWorkspace("library");
@@ -74,15 +76,15 @@ export function libraryWorkspace(o: {
       },
     })),
     {
-      id: "lib.grid", title: "Về lưới hiệu ứng", group: "Thư viện VFX",
-      enabled: () => sh.ws.peek() === "library", why: () => "chỉ dùng trong Thư viện VFX",
+      id: "lib.grid", title: t("Back to the grid of effects"), group: t("VFX library"),
+      enabled: () => sh.ws.peek() === "library", why: () => t("only in the VFX library"),
       async run() {
         await o.vfx()?.stop();
         sh.stage(false);
       },
     },
-    { id: "vfx.cast.close", title: "Đóng phòng VFX", group: "VFX", run: () => o.vfx()?.api.close() },
-    { id: "vfx.vendor", title: "98 hiệu ứng tham khảo của 00GameDevs trong khung phòng", group: "VFX", enabled: () => session.declares("vfx-library"), why: () => "dự án không dùng thư viện VFX tham khảo", run: () => o.vfx()?.api.open("vendor") },
+    { id: "vfx.cast.close", title: t("Close the VFX room"), group: "VFX", run: () => o.vfx()?.api.close() },
+    { id: "vfx.vendor", title: t("The 98 reference effects of 00GameDevs in the room's frame"), group: "VFX", enabled: () => session.declares("vfx-library"), why: () => t("the project does not use the reference VFX library"), run: () => o.vfx()?.api.open("vendor") },
   ];
   return { rooms: ROOMS, start, commands: list };
 }
@@ -91,18 +93,18 @@ export function sfxWorkspace(o: { sh: Pick<Shell, "ws" | "section" | "main" | "t
   const { sh } = o;
   // Studio v3 W5: the Thư viện SFX (apps/studio/sfx/panel.ts), its own chunk, loaded the first time its workspace opens;
   // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "Thư viện SFX" } }), "sfx");
-  const sfxMain = sh.main("sfx", "Âm đang chọn");
+  const sfxPane = sh.section(h("section", { class: "sh-panel", data: { pane: "sounds" } }), "sfx");
+  const sfxMain = sh.main("sfx", tabName("sound"));
   return lazyPart({
     pane: sfxPane,
     shown: computed(() => sh.ws() === "sfx"),
-    what: "thư viện âm",
+    what: t("the sound library"),
     cmd: "sfx.load",
-    group: "Thư viện SFX",
+    group: t("SFX library"),
     // The project's library (its audio capability) comes with the panel's chunk.
     load: () =>
-      (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error("dự án không có âm thanh"))).then(([m, library]) =>
-        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("Âm đang chọn"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
+      (o.sounds ? Promise.all([import("../sfx/panel"), o.sounds.sounds()]) : Promise.reject(new Error(t("the project has no sound")))).then(([m, library]) =>
+        m.sfxLibrary({ browser: sfxPane, inspector: sh.tabs.inspector.pane("sound"), main: sfxMain, library, shown: () => sh.ws.peek() === "sfx", own: o.own }),
       ),
   });
 }
