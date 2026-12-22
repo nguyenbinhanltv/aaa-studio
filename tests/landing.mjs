@@ -1,6 +1,7 @@
 // The front page of `/` (docs/planning/landing.md), projects/studio-demo/landing/. Headless and muted.
-//   node tests/landing.mjs <build> [list|page|loops|links]   every part, or one
+//   node tests/landing.mjs <build> [list|dev|page|loops|links]   every part, or one
 //   list    page.html says the same as works.json in both languages, and every picture and loop is there
+//   dev     on the development server too (`npm run dev`, no build read) `/` has its styles, pictures and script
 //   page    addresses, first screen, widths, bytes, one loop at a time, the button that stops them, reduced motion, both
 //           languages and both themes with axe, English without scripts
 //   loops   no loop flashes more than three times in a second, its restart counted
@@ -14,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildDir, launch } from './lib/studio-page.mjs'
 
-const outDir = buildDir('node tests/landing.mjs <build> [list|page|loops|links]', true)
+const outDir = buildDir('node tests/landing.mjs <build> [list|dev|page|loops|links]', true)
 const part = process.argv[3]
 const does = (name) => !part || part === name
 const folder = 'projects/studio-demo/landing/'
@@ -58,7 +59,37 @@ if (part === 'list') process.exit(0)
 
 process.env.AAA_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-home-'))
 process.env.STUDIO_NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'landing-notes-'))
-const { preview } = await import('vite')
+const { createServer, preview } = await import('vite')
+
+if (does('dev')) {
+  const dev = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 14331 } })
+  await dev.listen()
+  const browser = await launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, studioLang: 'en' })).newPage()
+    const lost = []
+    // A file that is not there comes back as a page: Vite's answer to an address it does not know.
+    page.on('response', (r) => {
+      const { pathname } = new URL(r.url())
+      if (r.status() >= 400 || (/\.\w+$/.test(pathname) && /text\/html/.test(r.headers()['content-type'] ?? ''))) lost.push(r.status() + ' ' + pathname)
+    })
+    await page.goto(dev.resolvedUrls.local[0])
+    assert.deepEqual(lost, [], 'files the front page asks for and does not get in development')
+    await page.evaluate(() => document.querySelectorAll('img').forEach((i) => (i.loading = 'eager')))
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 20000 })
+    assert.deepEqual(lost, [], 'and further down')
+    assert.equal(await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).length), 0, 'broken pictures')
+    assert.match(await page.evaluate(() => getComputedStyle(document.body).fontFamily), /Be Vietnam Pro/, 'its styles')
+    await page.locator('.tile:has(img[src*="long-an"])').hover()
+    await page.waitForSelector('.tile.playing video[src*="long-an"]', { timeout: 10000 }) // its script runs
+    console.log('dev ok:', await page.evaluate(() => document.images.length), 'pictures')
+  } finally {
+    await browser.close()
+    await dev.close()
+  }
+}
+if (part === 'dev') process.exit(0)
+
 const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: Number(process.env.LANDING_PORT) || 14330 } })
 const base = server.resolvedUrls.local[0]
 const browser = await launch()
