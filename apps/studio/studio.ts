@@ -41,9 +41,8 @@ import { bind, commands, type Command } from "./ui/commands";
 import { studioApi } from "./api";
 import { keymap } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
-import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
-import { GROUP_NAMES, stepsOf } from "./vfx/sources";
+import { GROUP_NAMES } from "./vfx/sources";
 
 import { h } from "./ui/dom";
 import { studioShell } from "./ui/shell";
@@ -51,7 +50,6 @@ import { THEME_NAMES } from "./ui/theme";
 import { themeCommands } from "./ui/theme-switch";
 import { WORKSPACES, workspace, workspaceOf, type WorkspaceId } from "./workspaces";
 import { computed, effect, signal } from "./ui/store";
-import { lazyPart } from "./ui/lazy";
 import { startTask, taskInfo } from "./ui/tasks";
 import { lockWhileBusy, taskPanel } from "./ui/progress";
 import { history } from "./ui/history";
@@ -79,6 +77,7 @@ import { labTools } from "./mount/lab";
 import { shellPanes } from "./mount/panes";
 import { libraryWorkspace, pointerHints, sfxWorkspace } from "./mount/library";
 import { noteHost } from "./mount/notehost";
+import { effectPlayer } from "./mount/effects";
 import { itemStage } from "./mount/onstage";
 import { cameraBar, topBar } from "./mount/topbar";
 import { stageModes } from "./mount/stagemode";
@@ -104,7 +103,6 @@ export function mount(session: ProjectSession) {
   session.own(ctl.watch());
   const access = workspaceAccess(session);
   const STRIKES = host.boss?.clips ?? [];
-  const showcaseClip = characters?.showcase?.clip ?? "";
   const book = characterBook(characters);
   const characterOf = book.characterOf;
   const root = document.documentElement;
@@ -482,123 +480,21 @@ export function mount(session: ProjectSession) {
   perf.onRecords(clearCosts, saveCosts);
   const measureItem = character.cost(perf, [measureButton, clearCosts, saveCosts]);
 
-  // ---- Studio v2 A4: the layers of a move (apps/studio/vfx/layers.ts) ------------------------------------------------
-  const moveLayers = skillLayers({
-    scene: host.scene,
-    shader,
-    // The shake's gain is A5's field (studioCtl.shake), written as it is.
-    shake: { get: () => host.tuning.shake, set: (v) => void (host.tuning.shake = v) },
-    set: effects?.layers,
+  // The effect player, the Kỹ năng tab and Hồ sơ (apps/studio/mount/effects.ts), then the grid of Thư viện VFX.
+  const player = effectPlayer({
+    session, sh, host, cast, cam, subject, panes, moves, runs, rows, replay, perf, shader, onStage, sourcesRev,
+    pane: fx,
+    rooms: library.rooms,
+    now: nowOf,
+    tl: () => tl,
+    bones: () => rig.bones(),
+    fight: () => fightFirst(),
+    setWorkspace,
   });
-
-  // U2.2: the scrubbable source that started last (the player's began).
-  let begun = "";
-  // ---- Effect sources (Studio v2 V1) -------------------------------------------
-  // U4.3: two hosts of at most ten members (tests/studio-vfx-hosts.mjs): the player's, then the test rooms'.
-  vfx = studioVfx(
-    {
-      // Where a scene source stands, and what a placed reference effect follows (Studio v2 V4).
-      stage: {
-        scene: host.scene,
-        device: () => perf.device,
-        at: () => subject.at,
-        tip: host.tip,
-        hilt: host.hilt,
-        bones: () => rig.bones(),
-        now: () => ((n) => (n.t === undefined ? null : { t: n.t }))(nowOf()),
-      },
-      item: () => cast.item.id,
-      moves: {
-        list: () => moves.of(),
-        run: (f) => {
-          moves.once();
-          moves.fresh(f);
-        },
-        hold: (f, n) => fightFirst().then(() => replay.holdAt(() => (moves.once(), moves.fresh(f)), n)),
-        layers: moveLayers.layers,
-        setLayer: (id, on) => (moveLayers.set(id, on), skill?.sync()),
-      },
-      clips: {
-        // Clips whose effects run on the clip's time: those with hit-stops or effect cues.
-        list: () => avatarOn(cast.item) ? avatar.clips().filter(c => c.name === showcaseClip || c.fps === 60 && !!c.hits)
-          : isBoss() || apart() ? [] : host.clips().filter((c) => !!c.cues?.length || !!c.stops?.length),
-        playClip: name => avatarOn(cast.item) ? avatar.play(name) : host.playClip(name),
-        seek: t => avatarOn(cast.item) ? avatar.seek(t) : host.seek(t),
-      },
-      takes: effects?.takes,
-      replay,
-      timeline: () => tl,
-      cost: (r) => perf.cost(r),
-      shown: computed(() => sh.ws() === "vfx"),
-      // U2.2: the speed curve runs over a scrubbable source as over a move; the Kỹ năng tab and Phát lại name it.
-      began(s) {
-        runs.began(s, sh.ws.peek() === "vfx");
-        if (s.id === begun) return;
-        begun = s.id;
-        skill?.sync();
-        rows.chips();
-      },
-    },
-    {
-      viewport: sh.viewport,
-      rooms: library.rooms,
-      castRoom: effects?.castRoom ? (id) => effects.castRoom!(id) : undefined,
-      library: session.declares("vfx-library"),
-      rate: host.rate,
-      toast,
-      watch: (s) => perf.watch(s),
-      toRoom() {
-        if (sh.ws.peek() !== "library") setWorkspace("library");
-        sh.playing(true);
-      },
-    },
-  );
-  // U2.5: the move head first, then the source head and the takes, then the moves.
-  fx.insertBefore(vfx.root, rows.list);
-  sh.transport.append(vfx.holdChip);
-  {
-    // Studio v2 A4: the Kỹ năng tab: the move's layers, the blade, the seed, the speed curve and the presets.
-    const v = vfx;
-    skill = skillWorkshop({
-      layers: moveLayers,
-      replay,
-      shader,
-      // U2.2: any source on the bar, its length in fixed steps (a move's frames are steps already).
-      source() {
-        const a = v.api.active();
-        return a ? { id: a.id, name: a.name, frames: stepsOf(a) } : null;
-      },
-      // U2.5: the move layers, the shake and the blade belong to the fight's items.
-      gameLayers: () => !apart(),
-      changed: () => v.layersChanged(),
-      toast,
-      pane: sh.tabs.inspector.pane("Kỹ năng"),
-    });
-    const ks = panes.shown("Kỹ năng");
-    effect(() => {
-      onStage();
-      sourcesRev();
-      if (ks()) skill?.sync();
-    });
-  }
+  vfx = player.vfx;
+  skill = player.skill;
   const libraryPart = library.start(vfx);
-  // Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts), its own chunk, loaded the first time it shows;
-  // U1.2: with Thử lại when it does not load (apps/studio/ui/lazy.ts).
-  const dossierShown = panes.shown("Hồ sơ");
-  {
-    const v = vfx;
-    lazyPart({
-      pane: sh.tabs.dock.pane("Hồ sơ"),
-      shown: dossierShown,
-      what: "Hồ sơ",
-      cmd: "dossier.load",
-      group: "Hồ sơ VFX",
-      load: () => import("./vfx/dossier").then((m) => m.dossier(sh.tabs.dock.pane("Hồ sơ"), {
-        shown: dossierShown, item: () => cast.item.id, source: () => v.active, player: v.api, hold: () => tl?.stop(true), draws: () => perf.live(1).calls, perf,
-        canvas: () => v.canvas() ?? host.canvas, camera: { state: () => cam.state(), restore: (s) => (cam.restore(s), cam.cut()) }, toast,
-      })),
-    });
-  }
+  player.dossier();
 
   // Loading an item or the fight in the page, behind a cover over the viewport (apps/studio/mount/loading.ts).
   const { loaded, bring, needFight, fightFirst } = pageLoader({ host, box: () => sh.box(), waits: () => [tree.root, browser.picker, anim, tbar, rows.list], apart: () => apart() });
