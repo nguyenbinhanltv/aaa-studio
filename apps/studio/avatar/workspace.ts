@@ -37,6 +37,7 @@ import { lateSteps } from "./steps/late";
 const GROUP = "Xưởng nhân vật";
 const POLL_MS = 2000;
 const LOG_KEEP = 40;
+const NO_AUTHOR = "Xuất VRM cần Tác giả ở Thông tin VRM.";
 
 const INFO_CHOICES = {
   avatar: [
@@ -116,6 +117,8 @@ export function avatarWorkshop(o: {
   /** The chosen character is locked: the agent works on it. */
   const locked = computed(() => running() && request()!.characterId === chosenId());
   const reviewing = computed(() => !!view() && !!place() && view() !== place());
+  /** Thông tin VRM names an author: Xuất VRM needs one (U0.5). */
+  const hasAuthor = computed(() => !!info()?.author?.trim());
 
   const note = (line: string) => log.set([{ at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }), text: line }, ...log.peek()].slice(0, LOG_KEEP));
   const nameOf = (id: string) => list.peek().find((c) => c.id === id)?.name ?? id;
@@ -358,9 +361,11 @@ export function avatarWorkshop(o: {
       return true;
     }
   }
-  async function finish() {
+  /** Hoàn tất (Shift+F): asked first, unless `sure` (U0.5): it moves the character to Đã xong and keeps a new version. */
+  async function finish(sure = false) {
     const c = chosen();
     if (!c) return;
+    if (!sure && !(await confirmDialog(`Hoàn tất ${c.name}?`, "Nhân vật sang Đã xong và dự án giữ thêm một bản của nó. Xuất VRM cần Tác giả ở Thông tin VRM; muốn sửa tiếp thì làm lại từ một bước đã qua.", "Hoàn tất"))) return;
     if (await attempt("Chưa hoàn tất được", () => api.finishCharacter(c.id))) {
       note(`${c.name}: đã xong`);
       await refresh();
@@ -370,6 +375,8 @@ export function avatarWorkshop(o: {
   function exportFile(kind: "vrm" | "charakit") {
     const c = chosen();
     if (!c) return;
+    // U0.5: a VRM names its author; the server would write an empty one (avatar.exportVrm is off until then).
+    if (kind === "vrm" && !hasAuthor.peek()) return void o.toast(NO_AUTHOR);
     if (api.kind === "mock") return void o.toast("Bản giả lập không xuất tệp: cần server của dự án.");
     const a = h("a", { href: kind === "vrm" ? api.exportVrmUrl(c.id) : api.exportKitUrl(c.id), download: "" });
     a.click();
@@ -488,8 +495,16 @@ export function avatarWorkshop(o: {
       why: () => why() ?? "chỉ từ bước Biểu cảm",
       run: () => review(),
     },
-    { id: "avatar.finish", title: "Hoàn tất nhân vật", group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? "chỉ ở bước Chạy thử", run: () => finish() },
-    { id: "avatar.exportVrm", title: "Xuất VRM", group: GROUP, keys: ["Shift+E"], enabled: live(() => place() === "finished"), why: () => why() ?? "chỉ khi nhân vật đã xong", run: () => exportFile("vrm") },
+    { id: "avatar.finish", title: "Hoàn tất nhân vật", group: GROUP, keys: ["Shift+F"], enabled: live(() => writable() && place() === "review" && !reviewing()), why: () => why() ?? "chỉ ở bước Chạy thử", run: (sure) => finish(sure === true) },
+    {
+      id: "avatar.exportVrm",
+      title: "Xuất VRM",
+      group: GROUP,
+      keys: ["Shift+E"],
+      enabled: live(() => place() === "finished" && hasAuthor()),
+      why: () => why() ?? (place() !== "finished" ? "chỉ khi nhân vật đã xong" : !info() ? "đang tải Thông tin VRM" : "cần Tác giả ở Thông tin VRM"),
+      run: () => exportFile("vrm"),
+    },
     { id: "avatar.exportKit", title: "Xuất tệp .charakit", group: GROUP, keys: ["Shift+K"], enabled: live(() => !!chosen()), why, run: () => exportFile("charakit") },
   ];
   commands.add(...list_);
@@ -695,7 +710,15 @@ export function avatarWorkshop(o: {
     }
     const flows: [string, string, string][] = here && now === "expressions" ? [["avatar.review", "Sang Chạy thử", "Shift+C"]] : here && now === "review" ? [["avatar.finish", "Hoàn tất", "Shift+F"]] : here && now === "finished" ? [["avatar.exportVrm", "Xuất VRM", "Shift+E"], ["avatar.exportKit", "Xuất .charakit", "Shift+K"]] : [];
     keyed(flowButtons, flows, (f) => f[0], ([cmd, words, key]) => button({ variant: "outline", cmd, attrs: { title: `${words} (${key})` } }, words));
-    for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) b.disabled = lock;
+    // Off while locked; Xuất VRM also while Thông tin VRM names no author, with the reason as the title (U0.5).
+    const author = hasAuthor();
+    for (const b of flowButtons.querySelectorAll<HTMLButtonElement>("button")) {
+      const [, words, key] = flows.find((f) => f[0] === b.dataset.cmd)!;
+      const noAuthor = b.dataset.cmd === "avatar.exportVrm" && !author;
+      const title = noAuthor && !lock ? `${words}: cần Tác giả ở Thông tin VRM` : `${words} (${key})`;
+      b.disabled = lock || noAuthor;
+      if (b.title !== title) b.title = title;
+    }
     remakeButton.hidden = !c || v === now || v === "finished";
     remakeButton.disabled = lock;
     agentButtons.hidden = !agentButtons.childElementCount;

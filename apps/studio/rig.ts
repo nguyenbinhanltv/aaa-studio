@@ -17,6 +17,7 @@ import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
 import { icon } from "./ui/icons";
 import type { CharacterEntry } from "./characters/registry";
+import { isStudio, markStudio } from "./characters/model";
 
 interface Skin {
   mesh: T.SkinnedMesh;
@@ -143,7 +144,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     scene.traverseVisible((o) => {
       const m = o as T.SkinnedMesh;
       // A mesh off every layer is hidden too (a rig that runs hidden to drive another body).
-      if (!m.isSkinnedMesh || !m.skeleton || overlays.includes(m) || !m.layers.mask) return;
+      if (!m.isSkinnedMesh || !m.skeleton || isStudio(m) || !m.layers.mask) return;
       m.skeleton.bones[0].getWorldPosition(p);
       all.push({ mesh: m, skeleton: m.skeleton, d: Math.hypot(p.x - at.x, p.z - at.z) });
     });
@@ -201,12 +202,16 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
   function dropOverlays() {
     for (const o of overlays) o.removeFromParent();
     overlays.length = 0;
-    for (const [b, was] of bodies) b.visible = was;
+    for (const [b, was] of bodies) {
+      b.visible = was;
+      delete b.userData.studioHidden;
+    }
     bodies.clear();
   }
   /** A skinned mesh on the body's own skeleton, geometry and blendshapes, in another material. */
   function overlay(mesh: T.SkinnedMesh, material: T.Material, name: string) {
-    const o = new T.SkinnedMesh(mesh.geometry, material);
+    // The Studio's own (U0.1): the Sổ nhân vật, Vật liệu, LOD, find() and the GPU memory leave it out.
+    const o = markStudio(new T.SkinnedMesh(mesh.geometry, material));
     o.name = `${mesh.name} (${name})`;
     o.bindMode = mesh.bindMode;
     o.bind(mesh.skeleton, mesh.bindMatrix);
@@ -218,14 +223,14 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     return o;
   }
   function skeletonHelper(k: T.Skeleton) {
-    const h = new T.SkeletonHelper(k.bones[0]);
+    const h = markStudio(new T.SkeletonHelper(k.bones[0]));
     (h.material as T.Material).dispose();
     h.material = lines;
     h.renderOrder = 999;
     return h;
   }
   function axes() {
-    const a = new T.AxesHelper(0.12);
+    const a = markStudio(new T.AxesHelper(0.12));
     (a.material as T.Material).dispose();
     a.material = lines;
     a.renderOrder = 999;
@@ -245,6 +250,8 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
         mesh.parent?.add(o);
         overlays.push(o);
         bodies.set(mesh, mesh.visible);
+        // Hidden by the Studio, not by the game: the readers still count the body, not its wireframe.
+        if (mesh.visible) mesh.userData.studioHidden = true;
         mesh.visible = false;
       }
       return;
@@ -350,7 +357,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(8 * 3), 3));
     g.setAttribute("color", new T.BufferAttribute(new Float32Array(8 * 3).fill(1).map((v, i) => (i % 3 === 2 ? 0.2 : v)), 3));
-    const l = new T.LineSegments(g, lines);
+    const l = markStudio(new T.LineSegments(g, lines));
     l.frustumCulled = false;
     l.renderOrder = 999;
     return l;

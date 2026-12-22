@@ -21,8 +21,8 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 | Module | Scope | Plan items | Status | Round | PR |
 |---|---|---|---|---|---|
 | animation | Hoạt ảnh: clip list, Tham khảo, Dòng thời gian lanes, stage backdrop key | U0.2, U0.3, U0.6, U0.7 | doing | | |
-| characters | Nhân vật readouts and Xưởng nhân vật safety | U0.1, U0.5 | doing | | |
-| vfx-rooms | Thư viện VFX room open and close | U0.4 | merged | 1 | see the round log |
+| characters | Nhân vật readouts and Xưởng nhân vật safety | U0.1, U0.5 | merged | 2 | see the round log |
+| vfx-rooms | Thư viện VFX room open and close | U0.4 | merged | 1 | #14 |
 | errors | Error channel, lazy-load error states, toasts | U1.1, U1.2, U1.3 | todo | | |
 | tasks | Long tasks and the hold safety | U1.4, U1.7 | todo | | |
 | notes | Notes freshness and keyboard | U1.5 | todo | | |
@@ -51,8 +51,13 @@ Status: `todo`, `doing`, `merged`, `blocked`. The plan items are the IDs in the 
 
 The plan's U0.8 (two docs check errors) was fixed on `main` by PR #11 and #12 before the loop reached it.
 
+## Follow-ups found by the rounds
+
+- **avatar-client** (round 2): the server route behind Xuất VRM (`apps/api/avatar/server-late.mjs`) still writes an empty author when called directly; only the Studio's button and command are guarded.
+
 ## Round log
 
 | Round | Date | Module | Branch | Result |
 |---|---|---|---|---|
 | 1 | 2026-12-22 | vfx-rooms | `feat/studio-vfx-rooms-1` | Room open and close undo every step on a throw and toast the reason; `tests/vfx-prism.mjs` part `fail` |
+| 2 | 2026-12-22 | characters | `feat/studio-characters-2` | Rig overlays carry `userData.studio` and leave Sổ nhân vật, Vật liệu and the GPU memory unchanged; Xuất VRM needs an author, Hoàn tất asks first, Chép lời nhờ copies only an accepted request |

@@ -5,7 +5,8 @@
 // its work. Nothing calls a paid service. Checks:
 //   dialog     Nhờ agent: the route between steps, the server's text (edit, Đặt lại, edit), Chép lời nhờ copies the
 //              edited text (clipboard) and makes the request with it; the dialog waits (Chép lại, Rút lại, Đóng);
-//              closing it keeps the request; avatar.recopy; axe on the dialog
+//              closing it keeps the request; avatar.recopy; axe on the dialog; a request the server refuses
+//              (request_busy) shows the reason and leaves the clipboard as it was (U0.5)
 //   lock       begin: the dialog closes, the character locks (strip, rename), a task, the notice
 //   progress   the work list in Vietnamese (the server sends its store's English), the step, the line, the task
 //   stop       avatar.stop asks first (Hủy keeps the work), then stops: the request ends, the agent is told to stop
@@ -189,10 +190,21 @@ try {
   await page.click('.av-request [data-act="reset-request"]')
   assert.equal(await v(() => document.querySelector('.av-request [data-field="request-text"]').value), original, 'Đặt lại does not bring the server\'s text back')
   await page.fill('.av-request [data-field="request-text"]', edited)
-  await page.click('.av-request [data-act="copy-request"]')
-  await page.waitForSelector('.av-request[data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
   // Windows' clipboard keeps line ends as CRLF.
   const clipboard = async () => (await v(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
+  // U0.5: the server keeps the request before it is copied. Refused (request_busy here), the dialog says why and the
+  // clipboard keeps what it held.
+  const requestsRoute = '**/studio-api/v1/projects/studio-demo/avatars/requests'
+  await v(() => navigator.clipboard.writeText('giữ nguyên'))
+  await page.route(requestsRoute, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'request_busy' } }) }) : route.fallback()))
+  await page.click('.av-request [data-act="copy-request"]')
+  await page.waitForSelector('.av-request .av-request-error:not([hidden])', { timeout: 5000 })
+  assert.equal(await v(() => document.querySelector('.av-request .av-request-error').textContent), 'Chưa nhờ được: Agent đang làm nhân vật khác. Chờ việc đó xong.', 'a refused request in words')
+  assert.equal(await clipboard(), 'giữ nguyên', 'a refused request reached the clipboard')
+  assert.equal(await v(() => document.querySelector('.av-request').dataset.stage), 'preview', 'a refused request left the draft')
+  await page.unroute(requestsRoute)
+  await page.click('.av-request [data-act="copy-request"]')
+  await page.waitForSelector('.av-request[data-stage="copied"] [data-act="recopy"]', { timeout: 10000 })
   assert.equal(await clipboard(), edited, 'the clipboard does not hold the edited text')
   let cur = (await http('GET', '/requests/current')).json
   assert(cur.stage === 'copied' && cur.id === parsed.requestId && cur.text === edited, 'the request is not the edited one: ' + JSON.stringify(cur))

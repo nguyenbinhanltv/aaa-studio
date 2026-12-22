@@ -3,14 +3,15 @@
 // made in code (packages/avatar/sample-vrm.mjs). Checks:
 //   finished  the finished character's VRM is on the stage and walks (the walk VRMA's clip time runs, the legs move);
 //             Tệp VRM shows the file's bones, swaying bones and 13 expressions; the export line asks for Tác giả;
-//             an expression from the grid shows on the preview
+//             an expression from the grid shows on the preview; Xuất VRM (avatar.exportVrm, its button) is off with
+//             its reason until Thông tin VRM names an author (U0.5)
 //   rig       on Rig the bones show and hide (Shift+B); a joint slider turns the arm by its degrees, Về tư thế đầu
 //             puts it back; Lắc thử moves the swaying hair
 //   faces     on Biểu cảm an expression moves its morph, at the strength set; the eyes turn left; blink switches
 //   flow      remake from Rig; the agent's expressions request (begin locks Độ xoay mắt, complete moves on); Độ xoay mắt
 //             scales the eyes' turn, is saved, undone (Ctrl+Z) and redone; Sang Chạy thử
 //   motion    Chạy thử: walk runs, pauses (Shift+U) and goes on, Đứng chờ and Đứng yên; a VRMA added runs; a file that
-//             is not a VRMA is refused with the Vietnamese words; Hoàn tất
+//             is not a VRMA is refused with the Vietnamese words; Hoàn tất asks first (Hủy keeps Chạy thử, U0.5)
 //   memory    going through Rig, Biểu cảm, Chạy thử and Đã xong three times leaves the renderer's geometries and
 //             textures where they were; one WebGL context; an idle Chạy thử writes no DOM; no page errors
 // Writes <buildDir>/studio-avatar-steps57.json and .png.
@@ -102,6 +103,26 @@ try {
   const facts = await v(() => Object.fromEntries([...document.querySelectorAll('#studio [data-late="file-facts"] [data-fact]')].map((d) => [d.dataset.fact, d.textContent])))
   assert.equal(facts.expressions, '13', 'Tệp VRM on screen: ' + JSON.stringify(facts))
   assert.match((await textOf('#studio [data-late="export-ready"]')) ?? '', /Xuất VRM cần Tác giả/)
+  // U0.5: no author, no Xuất VRM: the command and its button are off, with the reason; an author turns them on.
+  const exportVrm = () => v(() => {
+    const b = document.querySelector('#studio [data-cmd="avatar.exportVrm"]')
+    return { enabled: window.__studio.commands.list().find((c) => c.id === 'avatar.exportVrm').enabled, disabled: b?.disabled, title: b?.title }
+  })
+  const author = async (name) => {
+    await v((name) => {
+      const box = document.querySelector('#studio [data-info="author"]')
+      box.value = name
+      box.dispatchEvent(new Event('change'))
+    }, name)
+    await page.waitForFunction((on) => window.__studio.commands.list().find((c) => c.id === 'avatar.exportVrm').enabled === on, !!name, { timeout: 5000 })
+    await frames()
+  }
+  assert.deepEqual(await exportVrm(), { enabled: false, disabled: true, title: 'Xuất VRM: cần Tác giả ở Thông tin VRM' }, 'Xuất VRM with no author')
+  assert.equal(await run('avatar.exportVrm'), undefined, 'avatar.exportVrm ran with no author')
+  await author('Nhóm thử')
+  assert.deepEqual(await exportVrm(), { enabled: true, disabled: false, title: 'Xuất VRM (Shift+E)' }, 'Xuất VRM with an author')
+  await author('')
+  assert.equal((await exportVrm()).enabled, false, 'Xuất VRM after the author was taken out')
   assert(await shown('#studio [data-late="face-list"] [data-face]') >= 9, 'the grid of expressions')
   assert.equal(await shown('#studio [data-late="face-gaze"]'), 0, 'Đã xong shows the gaze tools')
   assert(await run('avatar.face', 'happy'))
@@ -248,7 +269,19 @@ try {
   report.idleChildList = quiet
   assert.equal(quiet, 0, 'Chạy thử writes the DOM while the walk plays')
 
-  assert(await run('avatar.finish'))
+  // U0.5: Hoàn tất asks first: Hủy keeps Chạy thử, the dialog's Hoàn tất finishes.
+  const dialogSel = '.ui-dialog[role="alertdialog"]'
+  let finishing = run('avatar.finish')
+  await page.waitForSelector(dialogSel, { timeout: 5000 })
+  assert.match((await textOf(dialogSel + ' .ui-dialog-title')) ?? '', /^Hoàn tất .+\?$/, 'the Hoàn tất dialog')
+  await page.click(dialogSel + ' [data-cancel]')
+  assert.equal(await finishing, undefined, 'Hủy still finished')
+  await refresh()
+  assert.equal((await st()).place, 'review', 'Hủy moved the character on')
+  finishing = run('avatar.finish')
+  await page.waitForSelector(dialogSel, { timeout: 5000 })
+  await page.click(dialogSel + ' .ui-dialog-footer button:has-text("Hoàn tất")')
+  assert(await finishing, 'Hoàn tất in the dialog')
   await refresh()
   assert.equal((await st()).place, 'finished')
   await loaded('finished')

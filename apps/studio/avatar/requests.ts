@@ -144,7 +144,8 @@ export function requestFlow(c: RequestContext) {
       copyButton.disabled = true;
       problem.hidden = true;
       const text = box.value.trim() ? box.value : draft.text;
-      const copied = await copyText(text, d.content);
+      // U0.5: the server keeps the request first; only a request it accepted reaches the clipboard, so a refused one
+      // (locked, another request live) is never pasted into an agent.
       try {
         const r = await api.requestJob(characterId, kind, { id: draft.request.id, text, input });
         made = r.request.id;
@@ -157,6 +158,7 @@ export function requestFlow(c: RequestContext) {
         c.note("Không gửi được lời nhờ: " + words);
         return;
       }
+      const copied = await copyText(text, d.content);
       if (kind === "free" && input.attach !== false) await sendPicture(made);
       draftView.hidden = true;
       waitView.hidden = false;
