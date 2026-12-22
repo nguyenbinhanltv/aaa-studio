@@ -23,8 +23,10 @@ export function installedProjects(skip: boolean): Project[] {
       !existsSync(base + '/studio/index.ts')
     )
       throw Error('Invalid package ' + id)
+    const catalog = base + '/catalog/assets.json'
+    const assets = existsSync(catalog) ? JSON.parse(readFileSync(catalog, 'utf8')).assets?.length : undefined
     return [
-      { id, name: meta.name, entry: meta.entry, legacy: meta.legacy === true, lightItem: meta.lightItem },
+      { id, name: meta.name, entry: meta.entry, legacy: meta.legacy === true, lightItem: meta.lightItem, assets },
     ]
   })
   if (packages.filter((p) => p.legacy).length > 1) throw Error('Multiple legacy packages')

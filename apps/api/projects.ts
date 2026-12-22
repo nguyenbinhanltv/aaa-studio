@@ -9,6 +9,7 @@ import { register } from './catalog.ts'
 
 // Only projects explicitly created in this editor are discoverable. Game profiles and
 // folders copied into AAA_HOME do not grant access through the local browser bridge.
+// `models` is how many models the saved workspace holds, for the project page's card; 0 before the first save.
 export function listProjects() {
   const file = guardPath(join(home(), 'studio.sqlite'))
   if (!existsSync(file)) return []
@@ -16,9 +17,29 @@ export function listProjects() {
   try {
     if (!db.prepare("select 1 from sqlite_master where type='table' and name='editor_projects'").get())
       return []
-    return db.prepare('select project as id, name from editor_projects order by rowid').all()
+    const saved = db.prepare(
+      `select f.hash from assets a join version_files f on f.project=a.project and f.asset=a.asset and f.rev=a.head
+       where a.project=? and a.asset='studio-editor' and f.name='workspace.json'`,
+    )
+    return db
+      .prepare('select project as id, name from editor_projects order by rowid')
+      .all()
+      .map((p) => {
+        const project = String(p.id)
+        return { id: project, name: String(p.name), models: countModels(project, saved.get(project)?.hash) }
+      })
   } finally {
     db.close()
+  }
+}
+
+function countModels(project: string, hash: unknown) {
+  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash)) return 0
+  try {
+    const file = guardPath(join(home(), 'projects', project, 'objects', hash))
+    return (JSON.parse(readFileSync(file, 'utf8')).models?.length as number) || 0
+  } catch {
+    return 0 // the list must open even when a file of one project is damaged
   }
 }
 

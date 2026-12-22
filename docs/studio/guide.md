@@ -4,15 +4,16 @@ The Studio is a tool for viewing and editing 3D characters, movesets and VFX. It
 
 ## Opening a project
 
-- `/` opens **Dự án**. Enter a name under **Tên dự án mới** and click **Tạo dự án trống**. The project opens on **Sân chung**. Its ID is independent of its name. In **Tài nguyên**, add a self-contained GLB or VRM and save. Pick it in **Nhân vật và vật thể**, select a clip under **Hoạt ảnh**, then use the timeline to play or scrub. Save again to restore the selection and playhead on the next visit.
+- `/` opens **Dự án**: a card per project with how much it holds and when this browser last opened it, the last opened one first with the red **Mở dự án**. In the card **Dự án mới**, enter a name under **Tên dự án mới** and click **Tạo dự án trống**. The project opens on **Sân chung**. Its ID is independent of its name. In **Tài nguyên**, add a self-contained GLB or VRM and save. Pick it in **Nhân vật và vật thể**, select a clip under **Hoạt ảnh**, then use the timeline to play or scrub. Save again to restore the selection and playhead on the next visit.
 - **Xưởng nhân vật** uses the current project's character store. Choose **Về sân chung** to see finished versions alongside imported models. **Dự án** returns to the project list. The game workspaces below belong to an installed package.
 - **Mở dự án** enters a project. The bundled **Studio Demo** opens directly with `?project=studio-demo`. An unrecognized project ID cannot open another project's data.
-- **Tài nguyên** (Assets, in the list) and the **Dự án · Studio Demo** button (at the head of the Studio's rail) open the same panel:
-  - search assets by name, rename, import a self-contained GLB model (at most 22 MiB); an imported model has **Xem 3D** (View 3D), **Thay tệp** (Replace file), **Xóa** (Delete);
-  - **Gỡ khỏi catalog** (Remove from catalog) a sample item and **Đưa lại** (Bring back) later; the source file still serves the moves that use it;
+- **Tài nguyên** (Assets, on the card) and the **Dự án · Studio Demo** button (at the head of the Studio's rail) open the same panel:
+  - the grid shows every asset; the tabs above it show one kind (**Âm thanh 34**) and the box searches by name. The arrow keys, Home and End walk the cards; the chosen one's name and actions are on the right;
+  - **Thêm model** (Add model), or files dropped anywhere on the panel, add self-contained GLB or VRM files, several at once, at most 22 MiB each; they wait under the tabs until the save. An added model has **Xem 3D** (View 3D; also Enter or a double click), **Thay tệp** (Replace file), **Xóa** (Delete);
+  - **Gỡ khỏi catalog** (Remove from catalog) a sample item and **Đưa lại** (Bring back) later, from the tab **Đã gỡ**; the source file still serves the moves that use it;
   - project notes, the playback level of each combat sound cue;
   - **Lưu trên máy** (Save on this machine): saves to the SQLite store on the machine; saving from inside the Studio also includes the stage state and the **Kỹ năng VFX** (VFX skills) presets;
-  - **Khôi phục dữ liệu** (Restore data): **Đặt lại demo** (Reset demo) backs up the saved version, then returns the catalog, notes, sounds and presets to their initial state; the backups are listed right below so you can get them back.
+  - **Sao lưu và khôi phục** (Back up and restore): **Đặt lại dự án** (Reset project) backs up the saved version, then returns the catalog, notes, sounds and presets to their initial state; the backups are listed right below with their date and time, each with **Khôi phục** (Restore).
 - **Đóng dự án** (Close project) returns to the list. If there are unsaved changes, choose **Lưu trên máy**, **Bỏ thay đổi** (Discard changes) or **Hủy đóng** (Cancel close). If it reports "Dự án đã thay đổi ở cửa sổ khác" (The project changed in another window), copy what you need to keep, reload the page, and only then continue editing.
 - The `?qa` test page is a bare fight that loads no Studio code. `?teamQA` opens the Studio as usual and writes Tạ Hồi Yến's fight in the **Phòng tập** to `canvas.dataset.team` for tests.
 

@@ -5,6 +5,8 @@ export interface Project {
   entry: string
   legacy?: boolean
   lightItem?: string
+  /** How many assets its catalogue lists; the project page shows it. */
+  assets?: number
 }
 
 export interface ProjectResources {

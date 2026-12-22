@@ -85,6 +85,7 @@ import { offer, palette } from "./ui/palette";
 import { finder } from "./finder";
 import { fixedFrame, viewSize } from "../../packages/core/view-size"; // Studio v2 L9: the canvas is the viewport cell
 import { projectKey } from "./project/storage";
+import { markOpened } from "./project/opened";
 
 import {sceneTools, type SceneItem as Item, type StudioHost, type SlotId} from "../../packages/project-api/scene"
 export type {StudioHost} from "../../packages/project-api/scene"
@@ -2074,6 +2075,7 @@ export function mount(host: StudioHost) {
   else if (first?.startsWith("skill:")) skills?.show(first.slice(6));
   // Studio v2 G9b: __studio.ready, the first item on stage and the address applied; what the page loaded.
   const ready = Promise.all([applied, initialAvatar]).then(async () => {
+    markOpened(activeProject());
     try {
       await (await import("./project/session")).resumeProject()
       if (new URLSearchParams(location.search).has("manage")) await (await import("./project/panel")).openProject(true)

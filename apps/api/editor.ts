@@ -97,18 +97,21 @@ export function editor(s: Store, contract: string, input?: unknown, project: str
     Number(s.get('select head from assets where project=? and asset=?', project, stateId)?.head ?? 0)
   const result = (revision: number) => {
     const state = at(s, project, revision)
+    const kept = s
+      .all(
+        "select detail, created from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
+        project,
+      )
+      .map((row) => ({ revision: JSON.parse(row.detail).revision as number, at: Number(row.created) }))
     return {
       project,
       revision,
       state,
       // Derived from the selected versions, never accepted as editable state.
       modelHashes: Object.fromEntries(state.models.map((m) => [m.id, modelHash(s, project, m)])),
-      backups: s
-        .all(
-          "select detail from audit_events where project=? and event='editor-reset' order by seq desc limit 20",
-          project,
-        )
-        .map((row) => JSON.parse(row.detail).revision as number),
+      backups: kept.map((b) => b.revision),
+      // When each of them was made (ms), in the same order.
+      backupTimes: kept.map((b) => b.at),
     }
   }
   if (input === undefined) return result(head())
