@@ -48,7 +48,9 @@ bảng **Chữ của game cũ** bị báo. Thêm dòng khi có từ mới; giữ
 | Khớp nhất, Vừa dùng | `Best match`, `Kết quả tốt nhất`, `Recent` | Nhóm của Ô tìm: các dòng khớp chữ đang gõ, tốt nhất trước (U3.12); các lệnh vừa chạy, khi chưa gõ gì. |
 | Hướng dẫn | `Help`, `Trợ giúp nhanh` | Thẻ của phím ?. Nhóm lệnh vẫn tên "Trợ giúp". |
 | Tắt tiếng, Bật tiếng | `Mute`, `Unmute` | Nút `#mute`, phím M. |
-| Âm lượng, Tổng, Hiệu ứng | `Volume`, `Master` | Lớp nổi Âm thanh. |
+| Âm lượng, Tổng, Hiệu ứng, Lời thoại | `Volume`, `Master`, `Voice` | Lớp nổi của nút Bảng âm lượng. |
+| Nghe, Nghe như trong trận | `Play`, `Nghe mẫu` | Thư viện SFX (UX12): mẫu gốc; qua bộ trộn của trận đấu với Mức phát của dự án. |
+| Mức phát | `Gain`, `Level` | Mức của một âm trong dự án, 0 đến 200 %. |
 | Hiển thị | `Display` | |
 | Giảm chớp | `Reduce flash` | `#reduceFlash`, lệnh `scene.reduceFlash`. |
 | Sân chung, Sáng, Tối | `Studio backdrop`, `Nền studio` | Sân nền của mọi workspace (`apps/studio/stagekit/`). |
