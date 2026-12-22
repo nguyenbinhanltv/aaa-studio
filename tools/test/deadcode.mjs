@@ -48,9 +48,9 @@ async function analyse(projects) {
 
   // ---- files
   const reached = new Set()
-  const result = await build({
+  const bundle = (entryPoints) => build({
     absWorkingDir: root,
-    entryPoints: ['apps/studio/boot.ts', 'apps/studio/home.ts', 'apps/studio/editor.ts', ...projects.map((p) => p + '/studio/index.ts')],
+    entryPoints,
     bundle: true,
     write: false,
     metafile: true,
@@ -79,7 +79,28 @@ async function analyse(projects) {
       },
     ],
   })
+  const result = await bundle(['apps/studio/boot.ts', 'apps/studio/home.ts', 'apps/studio/editor.ts', ...projects.map((p) => p + '/studio/index.ts')])
   for (const p of Object.keys(result.metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
+  // Vite's code globs (`import.meta.glob("../dir/*/file.ts")`, a registry of folders): esbuild does not expand them. A
+  // reached file's glob reaches every source it matches and what those import; each match counts as imported whole.
+  const globbed = new Set()
+  const slash = (p) => p.replaceAll('\\', '/')
+  const globOf = (dir, pattern) => {
+    const abs = slash(resolve(dir, pattern)).replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp('^' + abs.replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*') + '$')
+    return (p) => re.test(slash(p))
+  }
+  for (let fresh = [true]; fresh.length; ) {
+    fresh = []
+    for (const p of [...reached]) {
+      if (!/\.ts$/.test(p) || !existsSync(p)) continue
+      for (const m of readFileSync(p, 'utf8').matchAll(/import\.meta\.glob(?:<[^>]*>)?\(\s*["'](\.{1,2}\/[^"']*\*[^"']*\.[cm]?[jt]s)["']/g)) {
+        const hit = globOf(dirname(p), m[1])
+        for (const f of all) if (hit(f) && !globbed.has(f)) globbed.add(f), fresh.push(f)
+      }
+    }
+    if (fresh.length) for (const p of Object.keys((await bundle(fresh)).metafile.inputs)) if (!p.startsWith('asset:')) reached.add(resolve(root, p))
+  }
   const engineEntries = []
   const walkEngine = (d) => {
     if (!existsSync(join(root, d))) return
@@ -121,6 +142,7 @@ async function analyse(projects) {
   const need = (f) => imported.get(f) ?? imported.set(f, new Set()).get(f)
   // Vite generates the lazy registry from trusted manifests.
   for (const p of projects) need(resolve(root, p, 'studio/index.ts')).add('integration')
+  for (const f of globbed) need(f).add('*')
   const exported = new Map()
   for (const [file, sf] of parsed) {
     const names = new Map()
