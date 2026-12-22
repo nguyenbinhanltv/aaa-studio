@@ -93,8 +93,8 @@ export async function links({ open, browser, base, outDir, errors }) {
   assert.deepEqual(keptKeys, ['avatars', 'equip', 'iai', 'project', 'qa', 'rate', 'teamQA'], 'link() keeps other parameters than the kept list: ' + fromMixed)
   // A page opened with one-time flags and unknown parameters: its address keeps the kept ones; Dự án opens for manage.
   p = await visit(base + 'studio?item=w:xuyen-vu&manage=1&model=nope&story=0&foo=bar&rate=1&avatars=mock')
-  await p.waitForSelector('dialog.project-editor', { timeout: 15000 }).catch(() => {})
-  const managed = await p.evaluate(() => !!document.querySelector('dialog.project-editor'))
+  await p.waitForSelector('.project-editor', { timeout: 15000 }).catch(() => {})
+  const managed = await p.evaluate(() => !!document.querySelector('.project-editor'))
   const first = await look(p)
   await p.close()
   report.kept.page = { search: first.search, link: first.link.replace(base, '/'), managed }
