@@ -10,8 +10,8 @@
 // exposure of 1: the test above fails when they part.
 import * as T from "three";
 import { backdrop } from "./backdrop";
-import { GRID_LINES, R } from "./floor";
-import { BACKDROP, FLOOR, type StageMode } from "./palette";
+import { BLEND, GRID_LINES, R } from "./floor";
+import { BACKDROP, FLOOR, GRID, type StageMode } from "./palette";
 
 /** The main view's grade and vignette, then three.js's ACES Filmic at exposure 1, on a linear colour at a point of the
  *  frame (uv 0..1). uTone is 0 when the renderer tone maps by itself (it then applies its own ACES). */
@@ -57,7 +57,10 @@ void main() {
 // The floor and its grid as the main view blends them (./floor.ts: the grid's lines over the floor, in linear light).
 const FLOOR_FRAGMENT = `${LOOK}
 ${GRID_LINES}
+${BLEND}
 uniform vec3 uFloor;
+uniform sampler2D uSweep;
+uniform float uBlend;
 uniform vec3 uLine;
 uniform float uMinor;
 uniform float uMajor;
@@ -66,9 +69,12 @@ uniform vec2 uCentre;
 varying vec2 vXZ;
 varying vec3 vClip;
 void main() {
-  float fade = 1.0 - smoothstep(uRadius * 0.55, uRadius, length(vXZ - uCentre));
+  float r = length(vXZ - uCentre);
+  float fade = 1.0 - smoothstep(uRadius * 0.55, uRadius, r);
   float a = max(lines(vXZ, 0.5, 1.0) * uMinor, lines(vXZ, 1.0, 1.6) * uMajor) * fade;
-  gl_FragColor = vec4(stageLook(mix(uFloor, uLine, a), vClip.xy / vClip.z * 0.5 + 0.5), 1.0);
+  vec2 uv = vClip.xy / vClip.z * 0.5 + 0.5;
+  vec3 ground = mix(uFloor, texture2D(uSweep, uv).rgb, uBlend * blendAt(r));
+  gl_FragColor = vec4(stageLook(mix(ground, uLine, a), uv), 1.0);
 ${OUT}`;
 
 /** LOOK's stageLook() in JS, at the middle of the frame (no vignette) with ACES: the colour the cyclorama shows there.
@@ -138,10 +144,12 @@ export function ownStage(scene: T.Scene): OwnStage {
     fragmentShader: FLOOR_FRAGMENT,
     uniforms: {
       uTone: { value: 1 },
-      uFloor: { value: new T.Color(FLOOR.colour) },
-      uLine: { value: new T.Color(FLOOR.line) },
-      uMinor: { value: FLOOR.minor },
-      uMajor: { value: FLOOR.major },
+      uFloor: { value: new T.Color(FLOOR.light.colour) },
+      uSweep: { value: maps.light },
+      uBlend: { value: FLOOR.light.blend },
+      uLine: { value: new T.Color(FLOOR.light.line) },
+      uMinor: { value: GRID.minor },
+      uMajor: { value: GRID.major },
       uRadius: { value: R.grid },
       uCentre: { value: new T.Vector2() },
     },
@@ -165,6 +173,10 @@ export function ownStage(scene: T.Scene): OwnStage {
     setMode(m) {
       mode = m;
       sweepMaterial.uniforms.map.value = maps[m];
+      floorMaterial.uniforms.uFloor.value.set(FLOOR[m].colour);
+      floorMaterial.uniforms.uSweep.value = maps[m];
+      floorMaterial.uniforms.uBlend.value = FLOOR[m].blend;
+      floorMaterial.uniforms.uLine.value.set(FLOOR[m].line);
     },
     ground(y) {
       disc.position.y = y;

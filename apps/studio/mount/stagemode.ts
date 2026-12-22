@@ -10,6 +10,8 @@ import type { Command } from "../ui/commands";
 import { h } from "../ui/dom";
 import { pressed } from "../ui/field";
 import { history } from "../ui/history";
+import { signal } from "../ui/store";
+import { onTheme, themeShown } from "../ui/theme";
 import { projectKey } from "../project/storage";
 import type { WorkspaceId } from "../workspaces";
 import type { Stage } from "./parts";
@@ -30,7 +32,7 @@ export function stageModes(o: {
   const arenaCommand = (id: string) => "arena." + id.split("-")[0];
   const backdrop = h("div", { class: "chips st-backdrop", role: "group", "aria-label": "Phông thử của Phòng tập" });
   for (const a of stage.book.list) {
-    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", null, a.key)));
+    backdrop.append(button({ variant: "bare", cmd: arenaCommand(a.id), attrs: { data: { arena: a.id }, title: `${a.label} (phím ${a.key})` } }, a.label, h("kbd", { class: "ml-1.5 inline-block px-1 align-[1px] font-mono text-xs text-dim [.on>&]:text-current" }, a.key)));
   }
   const stageMode = h("div", { class: "chips st-stagemode", role: "group", "aria-label": "Sân chung" });
   const modeButtons = new Map<StageMode, HTMLButtonElement>();
@@ -39,6 +41,17 @@ export function stageModes(o: {
     modeButtons.set(m, b);
     stageMode.append(b);
   }
+  // UX14: the stage takes the interface's theme (off by default).
+  const FOLLOW = projectKey("stageTheme");
+  const follows = signal((() => {
+    try {
+      return localStorage.getItem(FOLLOW) === "1";
+    } catch {
+      return false;
+    }
+  })());
+  const followButton = button({ variant: "bare", cmd: "arena.follow", attrs: { title: "Phông theo giao diện: Sáng khi giao diện sáng, Tối khi giao diện tối" } }, "Theo giao diện");
+  stageMode.append(followButton);
   /** An arena by its id, its old name ("studio", "arena") or a note's key (apps/studio/stage.ts); false if unknown. */
   function setArena(to: string) {
     if (!stage.set(to)) return false;
@@ -64,9 +77,27 @@ export function stageModes(o: {
     }
   })();
   const knownKey = (k: string) => k === "studio" || k === "arena" || stage.ids.includes(k.split(":")[0]);
+  /** UX14, "Theo giao diện" (command arena.follow): the shared stage has the mode of the interface's theme in every
+   *  workspace; what each workspace had is kept for when it is off again. Kept in this browser per project. */
+  const themeStage = () => (themeShown() === "light" ? "studio" : "neutral-grid:dark");
+  function setFollows(on: boolean) {
+    follows.set(on);
+    try {
+      if (on) localStorage.setItem(FOLLOW, "1");
+      else localStorage.removeItem(FOLLOW);
+    } catch {
+      // A page without storage forgets on reload.
+    }
+  }
+  onTheme(() => {
+    if (!follows.peek() || stage.arena !== "neutral-grid") return;
+    stage.set(themeStage());
+    o.sync();
+  });
   /** The key a workspace opens on. */
   function stageFor(ws: WorkspaceId) {
     const k = stageMemory[ws];
+    if (follows.peek() && !(ws === "arena" && k && knownKey(k) && !isStageKey(k))) return themeStage();
     if (k && (ws === "arena" ? knownKey(k) : isStageKey(k))) return k;
     return fixedArena(ws);
   }
@@ -74,7 +105,11 @@ export function stageModes(o: {
   const allowedKey = (to: string) => (o.ws() === "arena" || isStageKey(to) ? to : stageFor(o.ws()));
   /** Keep what this workspace shows. */
   function remember() {
-    stageMemory[o.ws()] = stage.key;
+    if (follows.peek() && isStageKey(stage.key)) {
+      // The Phòng tập is off its test backdrop; elsewhere the mode is the theme's, not the workspace's.
+      if (o.ws() === "arena") delete stageMemory.arena;
+      else return;
+    } else stageMemory[o.ws()] = stage.key;
     try {
       localStorage.setItem(STAGE_MEMORY, JSON.stringify(stageMemory));
     } catch {
@@ -89,7 +124,8 @@ export function stageModes(o: {
   function draw() {
     for (const b of backdrop.querySelectorAll<HTMLElement>("[data-arena]")) pressed(b, b.dataset.arena === stage.arena);
     stageMode.hidden = stage.arena !== "neutral-grid";
-    for (const [m, b] of modeButtons) pressed(b, stage.book.groundOf === m);
+    for (const [m, b] of modeButtons) pressed(b, !follows() && stage.book.groundOf === m);
+    pressed(followButton, follows());
   }
   const list: Command[] = [
     // Studio U0.7: the old name goes through the same rule as a note or a link, so "arena" (Đấu trường cũ) is only taken
@@ -106,9 +142,28 @@ export function stageModes(o: {
       run(g) {
         const was = stage.book.groundOf,
           now = g === "light" || g === "dark" ? g : was === "dark" ? "light" : "dark";
-        const set = (to: typeof now) => (stage.ground(to), remember(), o.sync());
+        const followed = follows.peek();
+        const set = (to: typeof now, on = false) => (setFollows(on), stage.ground(to), remember(), o.sync());
         set(now);
-        if (now !== was) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was), redo: () => set(now) });
+        if (now !== was || followed) history.push({ label: "Sân " + modeLabel(now), undo: () => set(was, followed), redo: () => set(now) });
+      },
+    },
+    {
+      id: "arena.follow",
+      title: "Phông theo giao diện (sáng hoặc tối)",
+      group: "Sân",
+      run(on) {
+        const now = typeof on === "boolean" ? on : !follows.peek();
+        const set = (to: boolean) => {
+          if (to) remember();
+          setFollows(to);
+          const k = stageFor(o.ws());
+          if (stage.arena === "neutral-grid" && stage.key !== k && isStageKey(k)) stage.set(k);
+          o.sync();
+        };
+        if (now === follows.peek()) return;
+        set(now);
+        history.push({ label: now ? "Phông theo giao diện" : "Phông giữ riêng", undo: () => set(!now), redo: () => set(now) });
       },
     },
   ];

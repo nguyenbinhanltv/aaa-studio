@@ -1,10 +1,10 @@
 /* The project page, in the Studio's own look (UX6). It loads only its own files, so the tokens, the names for Tailwind
    and the kit's styles (the panel Tài nguyên opens here too) are inlined by Vite rather than shared with the Studio.
    Its markup is index.html, home.ts and project/panel.ts. */
-@layer theme, base, utilities;
+@layer theme, base, studio, utilities;
 @import './tokens.css';
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities) important source(none);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './theme.css';
 @import '../ui/ui.css';
 @source "../../../index.html";
@@ -12,10 +12,12 @@
 @source "../project/*.ts";
 @source "../ui/{bits,button,dialog,field,select,slider,tabs}.ts";
 
+@layer studio {
 body.project-home,
 body.project-home * {
   box-sizing: border-box;
 }
 body.project-home {
   @apply m-0 flex min-h-screen flex-col bg-ground font-sans text-sm text-fg;
+}
 }

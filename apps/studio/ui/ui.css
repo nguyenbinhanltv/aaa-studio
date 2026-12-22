@@ -1,8 +1,9 @@
+@reference "../styles/tailwind.css";
+@layer studio {
 /* The look of the component kit (apps/studio/ui/*.ts), in Tailwind CSS v4 on the Studio's tokens (UX3). A part a screen
    may still size or place with a rule of its own is written here with @apply, so that rule wins; what nothing overrides
    (button.ts, the empty state) carries its utilities in the TypeScript. What is chosen is a tinted pill with a soft
    glow; what floats has large corners and one soft shadow; fields have a 3:1 border. */
-@reference "../styles/tailwind.css";
 
 /* Kit-private: the 24 px target round a smaller control, and how fast a state changes. */
 .ui-glyph {
@@ -550,4 +551,5 @@
     animation: none !important;
     transition: none !important;
   }
+}
 }

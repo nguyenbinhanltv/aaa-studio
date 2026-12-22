@@ -1,3 +1,4 @@
+@layer studio {
 /* Studio v2 V5: the dock's "Hồ sơ" tab (apps/studio/vfx/dossier.ts). The lanes reuse the dock's own (styles/dock.css). */
 #studio .vx-dossier {
   display: flex;
@@ -270,4 +271,5 @@ html[data-vx-gray] .vx-view {
 #studio .vx-dz-md {
   font-size: var(--st-text-xs);
   font-variant-numeric: tabular-nums;
+}
 }

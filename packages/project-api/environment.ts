@@ -27,3 +27,20 @@ export interface EnvironmentCapability {
   /** What notes call each arena key. */
   names: Record<string, string>
 }
+
+const covers = new Set<T.Object3D>()
+/** A move that brings dark surroundings of its own (a sky round the character) names them here: while they are in the
+ *  scene and showing, the shared stage's floor is its dark one, whatever its mode (UX14). Returns the object. */
+export function darkSurroundings<O extends T.Object3D>(sky: O): O {
+  covers.add(sky)
+  return sky
+}
+/** Whether one of them shows in this scene now. */
+export function surroundedByDark(scene: T.Object3D): boolean {
+  for (const c of covers) {
+    let o: T.Object3D | null = c
+    while (o && o.visible && o !== scene) o = o.parent
+    if (o === scene) return true
+  }
+  return false
+}

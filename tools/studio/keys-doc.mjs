@@ -18,7 +18,7 @@ export async function guideTable(page) {
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('.st-guide section[data-src="keymap"]')].flatMap((s) => {
       const group = s.querySelector('h3').textContent
-      return [...s.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent, group])
+      return [...s.querySelectorAll('dt')].map((dt) => [dt.dataset.key, dt.nextElementSibling.textContent, group])
     }),
   )
   await page.evaluate(() => window.__studio.commands.run('guide.close'))

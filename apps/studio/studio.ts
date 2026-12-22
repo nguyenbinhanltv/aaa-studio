@@ -56,7 +56,7 @@ import { isOpponent, practicePanel, type Opponent } from "./arenas/practice-pane
 import { bind, commands, fire, type Command } from "./ui/commands";
 import { select } from "./ui/select";
 import { studioApi } from "./api";
-import { keymap } from "./ui/keymap";
+import { keymap, keyText } from "./ui/keymap";
 import { studioVfx } from "./vfx/player";
 import { skillLayers } from "./vfx/layers";
 import { skillWorkshop } from "./vfx/skill";
@@ -205,7 +205,7 @@ export function mount(session: ProjectSession) {
 
   // ---- Guide and keys -------------------------------------------------------
   const skills = import.meta.env.DEV && effects?.videos ? skillViewer(host.rate, effects.videos) : null;
-  const guide = studioGuide();
+  const guide = studioGuide(() => ({ label: workspace(sh.ws.peek()).label, fight: sh.ws.peek() === "arena" }));
   // The guide's button, the Studio's own, in the top bar's corner beside what the project's page brings there.
   const helpButton =
     (document.getElementById("help") as HTMLButtonElement | null) ??
@@ -377,7 +377,7 @@ export function mount(session: ProjectSession) {
   const picker = sh.section(itemPicker({ rows: () => ITEMS, kind: (id) => itemKind(id), kinds: () => workspace(sh.ws()).items, now: onStage }), "picker");
   const anim = sh.section(paneOf("Hoạt ảnh"), "clips");
   const fx = sh.section(paneOf("VFX"), "moves");
-  const hints = h("div", { class: "st-hints" });
+  const hints = h("div", { class: "st-hints [.pf-open_&]:hidden" });
   for (const [pic, word] of [["moveHorizontal", "Kéo để xoay"], ["zoomIn", "Cuộn để zoom"]] as const) {
     const s = h("span", null, word);
     s.prepend(icon(pic));
@@ -586,14 +586,14 @@ export function mount(session: ProjectSession) {
 
   const noteButton = button({ variant: "secondary", cmd: "notes.open", attrs: { class: "st-notebtn ml-2", title: "Ghi chú tại khung hình này (N)" } }, icon("pencil"), "Ghi chú");
   // Studio v2 L6: undo and redo (apps/studio/ui/history.ts), Ctrl+Z and Ctrl+Shift+Z; off while there is nothing to take back.
-  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: "Hoàn tác (Ctrl+Z)" } }, icon("undo"));
-  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: "Làm lại (Ctrl+Shift+Z)" } }, icon("redo"));
+  const undoButton = button({ variant: "ghost", size: "icon", cmd: "history.undo", label: "Hoàn tác", attrs: { title: keyText("Hoàn tác (Ctrl+Z)") } }, icon("undo"));
+  const redoButton = button({ variant: "ghost", size: "icon", cmd: "history.redo", label: "Làm lại", attrs: { title: keyText("Làm lại (Ctrl+Shift+Z)") } }, icon("redo"));
   const historyButtons = () => {
     const { undo, redo } = history.list();
     undoButton.disabled = !undo.length;
     redoButton.disabled = !redo.length;
-    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} (Ctrl+Z)` : "Không còn gì để hoàn tác";
-    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} (Ctrl+Shift+Z)` : "Không còn gì để làm lại";
+    undoButton.title = undo.length ? `Hoàn tác: ${undo.at(-1)} ${keyText("(Ctrl+Z)")}` : "Không còn gì để hoàn tác";
+    redoButton.title = redo.length ? `Làm lại: ${redo.at(-1)} ${keyText("(Ctrl+Shift+Z)")}` : "Không còn gì để làm lại";
   };
   history.watch(historyButtons);
   historyButtons();
@@ -619,7 +619,7 @@ export function mount(session: ProjectSession) {
   if (speaker) speaker.after(audioButton);
   else noteButton.before(audioButton);
   sh.popover({ id: "audio", label: "Âm lượng", anchor: audioButton, after: speaker ? sh.corner! : undefined, side: "below", align: "end" }, audio);
-  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, "Ctrl+\\ ẩn hoặc hiện các bảng")));
+  sh.status.append(hints, h("div", { class: "sh-keys" }, h("span", null, "F6 sang vùng kế"), h("span", null, keyText("Ctrl+\\ ẩn hoặc hiện các bảng"))));
   insp = studioInspect(sh.tabs.inspector.pane("Soi clip"), {
     scene: host.scene,
     tl: () => tl!,
