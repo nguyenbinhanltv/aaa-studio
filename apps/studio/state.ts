@@ -83,6 +83,8 @@ export interface StateHost {
   apply: Record<Part, (s: Partial<StudioState>) => unknown>;
   /** The URL follows the Studio only while this is true (not in the Phòng tập, not before the first restore). */
   follow(): boolean;
+  /** U1.1: the parts a restore could not apply (not those left for another page to open), and what they threw. */
+  skipped(parts: Part[], errors: unknown[]): void;
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -99,8 +101,10 @@ export function studioState(host: StateHost) {
   const snapshot = (): StudioState => host.read();
 
   async function restore(s: Partial<StudioState>) {
-    const applied: string[] = [],
-      skipped: string[] = [];
+    const applied: Part[] = [],
+      skipped: Part[] = [],
+      errors: unknown[] = [];
+    let moving = false;
     restoring++;
     try {
       for (const part of ORDER) {
@@ -110,11 +114,13 @@ export function studioState(host: StateHost) {
           ok = await host.apply[part](s);
         } catch (e) {
           console.warn("studio state: " + part, e);
+          errors.push(e);
           ok = false;
         }
         // The page is going to another address that holds the rest (an item this page could not load).
         if (ok === "reload") {
           skipped.push(...ORDER.slice(ORDER.indexOf(part)).filter((p) => FIELDS[p].some((k) => s[k] !== undefined)));
+          moving = true;
           break;
         }
         (ok === false ? skipped : applied).push(part);
@@ -122,6 +128,8 @@ export function studioState(host: StateHost) {
     } finally {
       restoring--;
     }
+    // Named to the person (U1.1), unless the page is going to the address that holds them.
+    if (skipped.length && !moving) host.skipped(skipped, errors);
     return { applied, skipped };
   }
 

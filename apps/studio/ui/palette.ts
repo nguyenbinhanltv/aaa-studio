@@ -9,6 +9,7 @@ import { command } from "./command";
 import { dialog } from "./dialog";
 import { h } from "./dom";
 import { projectKey } from "../project/storage";
+import { report } from "./errors";
 
 const RECENT = projectKey("palette"),
   KEEP = 6;
@@ -35,7 +36,7 @@ const recent = (): string[] => {
 /** "Ctrl+Shift+Z" as it is written on the keys. */
 const keyText = (k: string) => k.replace("Arrow", "").replace("Left", "←").replace("Right", "→").replace("Up", "↑").replace("Down", "↓").replace("Escape", "Esc");
 
-export function palette(o: { toast(text: string): void }) {
+export function palette() {
   let d: ReturnType<typeof dialog> | null = null;
   let list: ReturnType<typeof command> | null = null;
 
@@ -102,7 +103,8 @@ export function palette(o: { toast(text: string): void }) {
     localStorage.setItem(RECENT, JSON.stringify([r.id, ...recent().filter((x) => x !== r.id)].slice(0, KEEP)));
     Promise.resolve()
       .then(() => commands.run(r.cmd.id, r.args))
-      .catch((e) => o.toast(`${r.label}: ${e instanceof Error ? e.message : String(e)}`));
+      // U1.1: shown like a button's failure, as an error message with "Chép chi tiết" (apps/studio/ui/errors.ts).
+      .catch((e: unknown) => report(r.label, e));
   }
   function open() {
     if (d) return;

@@ -14,7 +14,7 @@
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.
-import { commands, type Scope } from "./commands";
+import { commands, fire, type Scope } from "./commands";
 import { mode } from "../arenas/mode";
 
 const SYMBOL: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
@@ -124,7 +124,7 @@ export function keymap(opts: {
           if (c.enabled && !c.enabled()) continue;
           e.preventDefault();
           e.stopImmediatePropagation();
-          if (!e.repeat || c.repeat) void commands.run(c.id);
+          if (!e.repeat || c.repeat) void fire(c.id);
           return;
         }
         return;
@@ -134,7 +134,7 @@ export function keymap(opts: {
         if (c.enabled && !c.enabled()) continue;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!e.repeat || c.repeat) void commands.run(c.id);
+        if (!e.repeat || c.repeat) void fire(c.id);
         return;
       }
       // Nothing reaches the stage from behind a card (typing in it still works: no preventDefault).

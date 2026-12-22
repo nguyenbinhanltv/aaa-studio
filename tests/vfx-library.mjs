@@ -11,6 +11,11 @@
 //            fighter's (the stand-in's, which stands still), not HIYUKI's katana: the anchor is checked, not the swing
 //   cost     the frame-contract sample at frame 44 adds 2 draw calls
 //   absent   no "Đặt vào cảnh" in the DOM for an effect outside tools/studio/vfx-scene-ok.json
+//   fail     (U1.2, a page of its own) the grid's, the dossier's and the rooms' chunks and one card's file, each
+//            blocked once: the grid's dock and the Hồ sơ tab show "Không mở được …" (role=alert, data-lazy="failed")
+//            with Thử lại (lib.load, dossier.load), a room's message has Thử lại, the card's Hiệu ứng tab shows
+//            data-fail with Thử lại (lib.pick); each Thử lại, with the file let through, opens what failed. Then two
+//            cards picked at once, the first one's file held back 1.5 s: the second stays the one shown
 //   node tests/vfx-library.mjs <buildDir>
 import { demoURL } from './lib/demo-url.mjs'
 import assert from 'node:assert/strict'
@@ -32,6 +37,99 @@ const say = (...a) => console.log('[vfx-library]', ...a)
   const bytes = statSync('vendor/thumbs/00gamedevs.webp').size
   assert(bytes <= 1.5 * 1024 * 1024, 'atlas ' + bytes + ' B')
   say('thumbs: 98 sha256 equal to manifest.json; atlas', bytes, 'B')
+}
+
+// ---- fail (U1.2): lazy chunks and card files that do not load, and fast picks ----
+async function failures() {
+  const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } })
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const v = (fn, arg) => p.evaluate(fn, arg)
+  const report = {}
+  /** Abort the requests whose path matches `re` until let through; returns the release. */
+  async function block(re) {
+    const hit = (u) => re.test(new URL(u).pathname)
+    const handler = (route) => route.abort()
+    await p.route(hit, handler)
+    return () => p.unroute(hit, handler)
+  }
+  try {
+    const lib = await block(/\/assets\/library-[^/]+\.js$/)
+    await p.goto(demoURL(base + 'studio?item=hiyuki'))
+    await p.waitForSelector('canvas[data-ready]', { timeout: 90000 })
+    await p.waitForFunction(() => window.__studio?.vfx, null, { timeout: 30000 })
+    // The grid's chunk.
+    await v(() => window.__studio.ui.show('panel:dock'))
+    await v(() => window.__studio.ui.show('ws:library'))
+    const grid = '#studio section[data-pane="Thư viện"] [data-lazy="failed"]'
+    await p.waitForSelector(grid, { timeout: 15000 })
+    report.grid = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, built: !!window.__studio.vfx.library() } }, grid)
+    assert.deepEqual(report.grid, { role: 'alert', text: 'Không mở được lưới hiệu ứng tham khảo.', retry: 'lib.load', built: false }, 'grid chunk blocked: ' + JSON.stringify(report.grid))
+    await lib()
+    await p.click(grid + ' button')
+    await p.waitForFunction(() => window.__studio.vfx.library(), null, { timeout: 15000 })
+    report.grid.again = await v(() => ({ cards: window.__studio.vfx.library().count(), left: document.querySelectorAll('#studio section[data-pane="Thư viện"] [data-lazy]').length }))
+    assert.deepEqual(report.grid.again, { cards: 98, left: 0 }, 'Thử lại on the grid: ' + JSON.stringify(report.grid.again))
+
+    // The dossier's chunk.
+    const dos = await block(/\/assets\/dossier-[^/]+\.js$/)
+    await v(() => window.__studio.ui.show('dock:Hồ sơ'))
+    const dossier = '#studio section[data-pane="Hồ sơ"] [data-lazy="failed"]'
+    await p.waitForSelector(dossier, { timeout: 15000 })
+    report.dossier = await v((sel) => ({ text: document.querySelector(sel + ' p').textContent, retry: document.querySelector(sel + ' button')?.dataset.cmd }), dossier)
+    assert.deepEqual(report.dossier, { text: 'Không mở được Hồ sơ.', retry: 'dossier.load' }, 'dossier chunk blocked: ' + JSON.stringify(report.dossier))
+    await dos()
+    await p.click(dossier + ' button')
+    await p.waitForFunction(() => { const s = document.querySelector('#studio section[data-pane="Hồ sơ"]'); return !s.querySelector('[data-lazy]') && s.children.length > 0 }, null, { timeout: 15000 })
+    report.dossier.again = await v(() => document.querySelector('#studio section[data-pane="Hồ sơ"]').children.length)
+
+    // The rooms' chunk: the message offers Thử lại.
+    await v(() => window.__studio.ui.show('ws:library'))
+    const rooms = await block(/\/assets\/rooms-[^/]+\.js$/)
+    report.room = { thrown: await v(() => window.__studio.vfx.open('eclipse').then(() => null, (e) => e.message)) }
+    const roomToast = p.locator('section[data-ui="toasts"] [role="alert"]', { hasText: 'Không mở được phòng' })
+    report.room.toast = await roomToast.first().textContent()
+    assert(report.room.thrown && /Thử lại$/.test(report.room.toast), 'room chunk blocked: ' + JSON.stringify(report.room))
+    await rooms()
+    await roomToast.first().getByRole('button', { name: 'Thử lại' }).click()
+    await p.waitForFunction(() => window.__studio.vfx.room()?.id === 'eclipse', null, { timeout: 15000 })
+    report.room.again = 'eclipse'
+    await v(() => window.__studio.vfx.close())
+
+    // One card's file.
+    const file = await block(/\/vfx-vendor\/00gamedevs\/fireball\.js$/)
+    report.card = { picked: await v(() => window.__studio.vfx.library().pick('fireball')) }
+    const fail = '#studio .vx-cardprops [data-fail="fireball"]'
+    await p.waitForSelector(fail, { timeout: 5000 })
+    report.card.state = await v((sel) => { const e = document.querySelector(sel); return { role: e.getAttribute('role'), text: e.querySelector('p').textContent, retry: e.querySelector('button')?.dataset.cmd, progress: [...document.querySelectorAll('.vx-progress')].filter((x) => !x.hidden && x.textContent.startsWith('Đang tải')).length } }, fail)
+    assert.equal(report.card.picked, false, 'a card whose file failed picked as ' + report.card.picked)
+    assert(report.card.state.role === 'alert' && report.card.state.text.startsWith('Không mở được ') && report.card.state.retry === 'lib.pick' && report.card.state.progress === 0, 'card file blocked: ' + JSON.stringify(report.card))
+    await file()
+    await p.click(fail + ' button')
+    await p.waitForFunction(() => window.__studio.vfx.room()?.state?.id === 'fireball', null, { timeout: 15000 })
+    report.card.again = await v(() => !document.querySelector('#studio .vx-cardprops [data-fail]'))
+    assert(report.card.again, 'the failure stayed after Thử lại')
+
+    // Two quick picks; the first one's file comes 1.5 s late. The last pick stays shown.
+    const [a, b] = manifest.assets.map((e) => e.id).filter((id) => id !== 'fireball').slice(0, 2)
+    const late = (u) => new URL(u).pathname === '/vfx-vendor/00gamedevs/' + a + '.js'
+    await p.route(late, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+    report.race = await v(async ([a, b]) => {
+      const L = window.__studio.vfx.library()
+      const first = L.pick(a)
+      await new Promise((r) => setTimeout(r, 50))
+      await Promise.all([first, L.pick(b)])
+      return { a, b, room: window.__studio.vfx.room()?.state?.id, picked: L.picked() }
+    }, [a, b])
+    await p.waitForTimeout(1800)
+    report.race.later = await v(() => ({ room: window.__studio.vfx.room()?.state?.id, picked: window.__studio.vfx.library().picked(), active: window.__studio.vfx.active()?.id ?? null }))
+    await p.unroute(late)
+    assert(report.race.room === b && report.race.picked === b && report.race.later.room === b && report.race.later.picked === b, 'fast picks: ' + JSON.stringify(report.race))
+    assert.deepEqual(errors, [], 'page errors in fail: ' + errors.slice(0, 3).join(' | '))
+    say('fail', JSON.stringify(report))
+  } finally {
+    await p.close()
+  }
 }
 
 const { preview } = await import('vite')
@@ -197,6 +295,9 @@ try {
   if (live) assert(live.whole, 'a live move is not reported as the whole frame: ' + JSON.stringify(live))
 
   assert.deepEqual(errors, [], 'page errors: ' + errors.slice(0, 3).join(' | '))
+  await page.close()
+  page = null
+  await failures()
   console.log('vfx-library passed')
 } catch (e) {
   console.error('FAILED', e.message)

@@ -17,6 +17,7 @@ import type { EffectSource, Outcome } from "./source";
 import type { RoomView } from "./viewport";
 import type { PadInfo } from "./paintpad";
 import { commands } from "../ui/commands";
+import { reported } from "../ui/errors";
 import { button } from "../ui/button";
 import { slider } from "../ui/slider";
 import { select } from "../ui/select";
@@ -155,8 +156,9 @@ export interface ShellHost {
   panel: HTMLElement;
   /** The game's playback rate: 0 while a room is open, back after. */
   rate(r?: number): number;
-  /** A short message; `error` for a room that could not open or close cleanly (apps/studio/toast.ts). */
-  toast(text: string, o?: { error?: boolean }): void;
+  /** A short message; `error` for a room that could not open or close cleanly, with **Thử lại** for one that could
+   *  not open (apps/studio/toast.ts). */
+  toast(text: string, o?: { error?: boolean; action?: { label: string; run(): void } }): void;
   /** Sample the room's frames in the Lab's cost meter (apps/studio/perf.ts); returns the undo. */
   watch(scene: T.Scene): () => void;
   add(s: EffectSource): void;
@@ -239,8 +241,10 @@ export function labShell(host: ShellHost) {
       if (open === t) open = null;
       // The reason to show is this throw; what undoing a half-mounted room may throw is left out.
       teardown(t);
-      host.toast(`Không mở được phòng ${t.room ? t.room.title : `"${id}"`}: ${reason(e)}`, { error: true });
-      throw e;
+      // U1.2: the message offers the same open again (a chunk or a file that did not load may load now). The command
+      // that asked for the room rejects with the same error, already shown (apps/studio/ui/errors.ts).
+      host.toast(`Không mở được phòng ${t.room ? t.room.title : `"${id}"`}: ${reason(e)}`, { error: true, action: { label: "Thử lại", run: () => void openQueued(id, state).catch(() => {}) } });
+      throw reported(e);
     }
   }
   async function mountRoom(t: Opened, state: unknown) {
@@ -527,8 +531,9 @@ export function labShell(host: ShellHost) {
     busy = run.catch(() => {});
     return run;
   };
+  const openQueued = queued(openRoom);
   return {
-    open: queued(openRoom),
+    open: openQueued,
     close: queued(closeRoom),
     get room() {
       return open?.room ?? null;
