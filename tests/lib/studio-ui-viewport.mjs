@@ -105,8 +105,9 @@ export async function viewport({ browser, base, outDir, errors }) {
     assert(want.viewport.every((v, i) => Math.abs(g.cell[2 + i] - v) <= 1), `${size}: the viewport cell is ${g.cell.slice(2)}, the table says ${want.viewport}`)
     const [cols, col] = want.inspector
     assert(Math.abs(g.inspector - cols * col) <= 1, `${size}: the inspector is ${g.inspector} px, the table says ${cols} x ${col}`)
-    // The parts of an open tab with several (Tham khảo: eight rows) sit in the inspector's columns.
-    await ui('show', 'tab:Tham khảo'); await settle(page)
+    // The parts of an open tab with several (Soi clip: its sections; UX9 left Tham khảo one button until a video is in)
+    // sit in the inspector's columns.
+    await ui('show', 'tab:Soi clip'); await settle(page)
     const notes = await look(page)
     assert.equal(notes.cols, cols, `${size}: the inspector's open tab (${notes.panel}) has ${notes.cols} columns, the table says ${cols}`)
     if (cols === 2) assert(notes.lefts >= 2, `${size}: the parts of ${notes.panel} do not sit side by side`)
