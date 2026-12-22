@@ -1496,7 +1496,7 @@ try {
     const takePerf = await v(() => Promise.race([window.__studio.commands.run('dossier.perf'), new Promise((_, no) => setTimeout(() => no(Error('dossier.perf on the take did not end in 180 s')), 180000))]))
     say('step 20 on a take', JSON.stringify({ added: takePerf?.added, runs: takePerf?.runs.map((r) => `${r.mode}/${r.run}: ${r.frames} frames, calls ${r.calls}`) }))
     assert(takePerf, 'step 20 refused the take')
-    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/nguội', 'full/lặp 1', 'full/lặp 2', 'full/lặp 3'])
+    assert.deepEqual(takePerf.runs.map((r) => r.mode + '/' + r.run), ['full/cold', 'full/repeat 1', 'full/repeat 2', 'full/repeat 3'])
     assert(takePerf.runs.every((r) => r.frames > 0 && r.calls > 0), 'a run of the take drew nothing')
     const takeMd = fs.readFileSync(path.join(jobsDir, 'perf.md'), 'utf8')
     assert.match(takeMd, /`clip:hiyuki:HYK_CHAIN_1`/)
