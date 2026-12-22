@@ -5,6 +5,7 @@ import type { VRM } from "@pixiv/three-vrm";
 import { freeVrm, loadVrm, loadVrma, studioLook, vrmLoader, vrmaClip } from "./characters/vrm";
 import { hold, letGo, putBack, takeOff, type TakenOff } from "./characters/attach";
 import type { Clip } from "./timeline";
+import { STAND_FLOOR } from "./stagekit/palette";
 
 /** One clip of a VRM character: the motion files it plays, in a chain when there are several. */
 type Row = VrmRow;
@@ -39,7 +40,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
   holder.position.copy(at);
   holder.visible = false;
   scene.add(holder);
-  const floorMaterial = new T.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.92 });
+  const floorMaterial = new T.MeshStandardMaterial({ color: STAND_FLOOR.light, roughness: 0.92 });
   const floor = new T.Mesh(new T.CircleGeometry(2.4, 64), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
@@ -350,7 +351,7 @@ export function vrmStand(scene: T.Scene, key: T.Light, character: VrmCharacter) 
       holder.position.y = y;
     },
     ground(dark: boolean) {
-      floorMaterial.color.set(dark ? 0x232427 : 0xd9dbe0);
+      floorMaterial.color.set(STAND_FLOOR[dark ? "dark" : "light"]);
     },
     clips(): Clip[] {
       return [...entries.values()].map((e) => ({ name: e.name, label: e.label, group: e.group ?? character.name, fps: e.fps ?? 30, dur: e.dur, ...e.marks }));

@@ -24,6 +24,7 @@ import { dialog } from "./ui/dialog";
 import { field, pressed, textarea } from "./ui/field";
 import { offer } from "./ui/palette";
 import { effect, every, type Read } from "./ui/store";
+import { tokenColour } from "./ui/token-colour";
 import type { StudioState } from "./state";
 import { projectKey } from "./project/storage";
 
@@ -374,7 +375,7 @@ export function studioNotes(host: NotesHost, pane: HTMLElement, tab: () => HTMLE
     };
     const paint = (extra?: { x: number; y: number; w: number; h: number }) => {
       g.clearRect(0, 0, ink.width, ink.height);
-      g.strokeStyle = "#ff2d55";
+      g.strokeStyle = tokenColour("--st-ink-pen");
       g.lineWidth = Math.max(3, ink.width / 320);
       for (const m of extra ? [...marks, extra] : marks) {
         g.beginPath();

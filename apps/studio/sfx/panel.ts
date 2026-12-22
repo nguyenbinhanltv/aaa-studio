@@ -23,6 +23,7 @@ import { effect, signal } from "../ui/store";
 import { measure as measureMeters } from "../ui/table";
 import { measure, type Measurement } from "./measure";
 import { onTheme } from "../ui/theme";
+import { tokenColour } from "../ui/token-colour";
 
 import { soundLevels } from "./levels";
 import type { SoundLibrary } from "../../../packages/project-api/audio"
@@ -226,7 +227,6 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
   const start = h("div", { class: "grid h-full place-items-center p-6" }, emptyState({ icon: icon("audioLines"), class: "sfx-empty", say: "Chọn một âm bên trái. Mũi tên để đi giữa các âm, Enter để chọn, Space để nghe." }));
   o.main.replaceChildren(h("div", { class: "sfx-main @container h-full overflow-auto font-sans" }, start, stage));
   let last: Measurement | null = null;
-  const css = (name: string) => getComputedStyle(o.main).getPropertyValue(name).trim() || "#888";
   function sized(c: HTMLCanvasElement) {
     const r = c.getBoundingClientRect(),
       k = devicePixelRatio || 1;
@@ -242,7 +242,7 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
     const m = last;
     {
       const { g, w, h: H } = sized(wave);
-      g.fillStyle = css("--st-highlight");
+      g.fillStyle = tokenColour("--st-highlight");
       const n = m.wave.max.length;
       for (let i = 0; i < n; i++) {
         const x = (i / n) * w,
@@ -250,19 +250,19 @@ export function sfxLibrary(o: { browser: HTMLElement; inspector: HTMLElement; ma
           bottom = H / 2 - m.wave.min[i] * (H / 2);
         g.fillRect(x, top, Math.max(1, w / n), Math.max(1, bottom - top));
       }
-      g.fillStyle = css("--border");
+      g.fillStyle = tokenColour("--border");
       g.fillRect(0, H / 2, w, 1);
     }
     {
       const { g, w, h: H, k } = sized(spec);
       const n = m.spectrum.length;
-      g.fillStyle = css("--st-highlight");
+      g.fillStyle = tokenColour("--st-highlight");
       for (let i = 0; i < n; i++) {
         // A strip over the bars holds the frequencies.
         const v = Math.max(0, 1 + m.spectrum[i] / 60) * (H - 18 * k);
         g.fillRect((i / n) * w, H - v, Math.max(1, w / n - 1), v);
       }
-      g.fillStyle = css("--muted-foreground");
+      g.fillStyle = tokenColour("--muted-foreground");
       g.font = `${12 * k}px system-ui, sans-serif`;
       for (const [hz, label] of [
         [100, "100 Hz"],

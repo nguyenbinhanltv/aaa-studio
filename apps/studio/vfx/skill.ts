@@ -19,6 +19,7 @@ import { icon } from "../ui/icons";
 import { FLAT, POINTS, RATE, SCHEMA, flat, keep, rampFault, rampSteps, rateAt, stepper, stored, validate, type Ramp, type SkillPreset } from "./preset";
 import type { skillLayers } from "./layers";
 import { onTheme } from "../ui/theme";
+import { tokenColour } from "../ui/token-colour";
 
 const STEP = 1 / 60;
 const copyRamp = (r: Ramp): Ramp => r.map(([t, v]) => [t, v]);
@@ -284,21 +285,20 @@ export function skillWorkshop(host: SkillHost) {
   function paint() {
     const g = plot.getContext("2d");
     if (!g) return;
-    const css = getComputedStyle(pane);
     g.setTransform(2, 0, 0, 2, 0, 0);
     g.clearRect(0, 0, W, H);
-    g.strokeStyle = css.getPropertyValue("--border") || "#444";
+    g.strokeStyle = tokenColour("--border");
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(8, toY(1));
     g.lineTo(W - 8, toY(1));
     g.stroke();
-    g.strokeStyle = css.getPropertyValue("--primary") || "#8cf";
+    g.strokeStyle = tokenColour("--primary");
     g.lineWidth = 2;
     g.beginPath();
     ramp.forEach(([t, r], i) => (i ? g.lineTo(toX(t), toY(r)) : g.moveTo(toX(t), toY(r))));
     g.stroke();
-    g.fillStyle = css.getPropertyValue("--foreground") || "#fff";
+    g.fillStyle = tokenColour("--foreground");
     for (const [t, r] of ramp) {
       g.beginPath();
       g.arc(toX(t), toY(r), 3.5, 0, Math.PI * 2);

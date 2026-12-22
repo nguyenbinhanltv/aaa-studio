@@ -27,5 +27,8 @@ export const FLOOR = {
 /** The turntable a prop stands on. */
 export const TURNTABLE = { colour: "#1b1c1f" } as const;
 
+/** The floor disc of a stand (a VRM, a local model), by the mode of the stage round it. */
+export const STAND_FLOOR: Record<StageMode, string> = { light: "#d9dbe0", dark: "#232427" };
+
 /** The fixed rig's lights (packages/core/lights.ts, Studio v2 A1) the stage fades to: the backdrop's front fill. */
 export const STAGE_LIGHTS = { fill: 0.9 } as const;

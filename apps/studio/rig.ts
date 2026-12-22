@@ -17,6 +17,7 @@ import { numberField, selectField } from "./ui/field";
 import { history } from "./ui/history";
 import { effect, type Read } from "./ui/store";
 import { int } from "./ui/table";
+import { tokenColour } from "./ui/token-colour";
 import { icon, type IconName } from "./ui/icons";
 import type { CharacterEntry } from "./characters/registry";
 import { isStudio, markStudio } from "./characters/model";
@@ -121,7 +122,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -4,
   });
-  const wire = new T.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true });
+  const wire = new T.MeshBasicMaterial({ color: tokenColour("--st-ink-wire"), wireframe: true });
   // One line material for the skeleton, the sockets and the gaze ray (the helpers' own, made shared).
   const lines = new T.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, toneMapped: false, transparent: true });
   const overlays: T.SkinnedMesh[] = [];
