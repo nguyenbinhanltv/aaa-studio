@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { VRMUtils, type VRM } from '@pixiv/three-vrm'
 import { vrmLoader } from './characters/vrm'
 import { readModel } from './characters/model'
+import { clipMixer, type ClipMixer } from './characters/mixer'
 import { stageKit } from './stagekit'
 import { timeline } from './timeline'
 import { activeProject } from './project/storage'
@@ -81,25 +82,15 @@ async function start() {
   const loader = vrmLoader().setMeshoptDecoder(MeshoptDecoder)
   let selected = '',
     serial = 0,
-    rate = 1,
-    current: T.AnimationAction | undefined
-  let mixer: T.AnimationMixer | undefined,
-    clips: T.AnimationClip[] = [],
+    rate = 1
+  // U2.6: the model's clips on the mixer the packaged Studio's local models share (apps/studio/characters/mixer.ts).
+  let mixer: ClipMixer | undefined,
     vrm: VRM | undefined
   let subject: T.Group | undefined
   let height = 1.8,
     selectedRev = 0,
     still = true
-  // Freeze horizontal root motion only. Keep the original take, vertical motion and all joint tracks.
-  let rootMotion: { node: T.Object3D; origin: T.Vector3; keys: T.KeyframeTrack } | undefined
-  function pose(delta: number) {
-    mixer?.update(delta)
-    if (still && rootMotion) {
-      const { node, origin } = rootMotion
-      node.position.x = origin.x
-      node.position.z = origin.z
-    }
-  }
+  const clips = () => mixer?.clips ?? []
   function focus() {
     const at = shown() ? spot.at : new T.Vector3()
     stage.place(at)
@@ -110,6 +101,7 @@ async function start() {
       if (!bounds.isEmpty()) {
         // Keep the full root translation in frame while scrubbing a jump or moving prop.
         // Offsets are local to the moving node. Cubic spline keys also contain two tangents.
+        const rootMotion = mixer?.motion
         if (rootMotion) {
           const { node, keys } = rootMotion
           const stride = keys.getValueSize()
@@ -142,43 +134,14 @@ async function start() {
   focus()
   const tl = timeline(
     {
-      clips: () => clips.map((c) => ({ name: c.name, dur: c.duration })),
+      clips: () => clips().map((c) => ({ name: c.name, dur: c.duration })),
       play(name) {
-        const clip = clips.find((c) => c.name === name)
-        if (!clip || !mixer) return
-        mixer.stopAllAction()
-        rootMotion = undefined
-        for (const keys of clip.tracks) {
-          if (!keys.name.endsWith('.position')) continue
-          const { nodeName } = T.PropertyBinding.parseTrackName(keys.name)
-          const node = T.PropertyBinding.findNode(subject!, nodeName) as T.Object3D | null
-          if (
-            node &&
-            (node === subject ||
-              node.parent === subject ||
-              (node instanceof T.Bone && !(node.parent instanceof T.Bone)))
-          ) {
-            rootMotion = { node, origin: node.position.clone(), keys }
-            break
-          }
-        }
-        current = mixer.clipAction(clip).reset().play()
-        current.clampWhenFinished = true
-        pose(0)
-        focus()
+        if (mixer?.play(name)) focus()
       },
-      now: () => ({
-        name: current?.getClip().name ?? '',
-        t: current?.time,
-        dur: current?.getClip().duration,
-      }),
+      now: () => mixer?.now() ?? { name: '' },
       hidden: () => undefined,
       seek(t) {
-        if (current && mixer) {
-          current.time = t
-          current.paused = false
-          pose(0)
-        }
+        mixer?.seek(t)
       },
       rate(value) {
         if (value !== undefined) rate = value
@@ -186,25 +149,22 @@ async function start() {
       },
       inPlace(on) {
         still = on
-        pose(0)
-        if (rootMotion) focus()
+        mixer?.inPlace(on)
+        if (mixer?.motion) focus()
       },
     },
     el('.st-clips'),
     el('.st-timeline'),
   )
   function clear() {
-    mixer?.stopAllAction()
+    mixer?.dispose()
     if (subject) {
-      mixer?.uncacheRoot(subject)
       subject.removeFromParent()
       VRMUtils.deepDispose(subject)
     }
     selected = ''
     selectedRev = 0
-    rootMotion = undefined
-    subject = vrm = mixer = current = undefined
-    clips = []
+    subject = vrm = mixer = undefined
     tl.reset()
     el('#selection').textContent = 'Chưa chọn đối tượng'
     el('dl').replaceChildren()
@@ -237,16 +197,14 @@ async function start() {
     const stats = readModel([subject])
     el('#selection').textContent = label
     el('#empty').hidden = true
-    clips = gltf.animations
-    clips.forEach((c, i) => {
-      if (!c.name) c.name = 'Clip ' + (i + 1)
-    })
+    mixer = clipMixer(subject, gltf.animations)
+    mixer.inPlace(still)
     for (const [title, value] of Object.entries({
       Lưới: stats.meshes,
       'Tam giác': stats.triangles,
       Xương: stats.bones,
       'Vật liệu': stats.materials.length,
-      Clip: clips.length,
+      Clip: clips().length,
     })) {
       const dt = document.createElement('dt'),
         dd = document.createElement('dd')
@@ -254,9 +212,8 @@ async function start() {
       dd.textContent = value.toLocaleString('vi')
       el('dl').append(dt, dd)
     }
-    mixer = new T.AnimationMixer(subject)
     tl.reset()
-    if (clips.length) tl.pick(clips[0].name)
+    if (clips().length) tl.pick(clips()[0].name)
     else focus()
     list()
     status(label)
@@ -356,7 +313,7 @@ async function start() {
     shell: el('#studio'),
   })
   function snapshot() {
-    return { item: selected, clip: tl.clip, t: current?.time ?? 0, mode: stage.mode }
+    return { item: selected, clip: tl.clip, t: mixer?.now().t ?? 0, mode: stage.mode }
   }
   async function restore(state: ReturnType<typeof snapshot>) {
     if (state.mode === 'dark' || state.mode === 'light') stage.setMode(state.mode)
@@ -399,8 +356,8 @@ async function start() {
     previous = now
     if (shown()) spot.tick()
     else {
-      if (current) current.setLoop(tl.loop ? T.LoopRepeat : T.LoopOnce, tl.loop ? Infinity : 1)
-      pose(dt * rate)
+      mixer?.loop(tl.loop)
+      mixer?.update(dt * rate)
       vrm?.update(dt * rate)
       tl.frame()
     }
