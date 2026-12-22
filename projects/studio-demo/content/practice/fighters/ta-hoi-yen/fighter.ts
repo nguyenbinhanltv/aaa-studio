@@ -1,10 +1,13 @@
-// Tạ Hồi Yến's fighter module (Studio upgrade U4.6: one fighter contract). Her numbers (health, the dummy's distance,
-// the three cuts' power, shred and hit-stop, her run speed) are her data file, data.ts beside this.
+// Tạ Hồi Yến's fighter module (Studio upgrade U4.6: one fighter contract). Her numbers, keys and sounds (health, the
+// dummy's distance, the flinch, the dash's cooldown, i-frames and exit, the cuts' power, shred, hit-stop and sound, her
+// run speed) are her data file, data.ts beside this; the opponent's hurt volume is the opponent's (tacet.data.ts).
 import { MathUtils, Vector3, type Object3D } from "three";
-import { BUFFER, type Action, type FightState } from "../../../../runtime/combat/fightstate";
+import { BUFFER, type FightState } from "../../../../runtime/combat/fightstate";
 import { yenTakes, yenTravel, type createYenMotion } from "../../../characters/ta-hoi-yen-motion";
-import type { FighterData, FighterInput, PracticeFighter } from "../../../../../../packages/project-api/practice";
+import type { FighterInput, FighterMove, FighterSound, PracticeFighter } from "../../../../../../packages/project-api/practice";
 import type { LentRig } from "../../../../../../packages/project-api/characters";
+import { TACET } from "../../tacet.data";
+import type { data as Data } from "./data";
 
 type Motion = ReturnType<typeof createYenMotion>;
 const take = (name: string) => yenTakes.find(c => c.name === name)!;
@@ -14,12 +17,12 @@ type Strike = (power: number, shred: number, heavy: boolean, stop: number, at: V
 // One owner of the action clock. A queued click commits one more stroke.
 // Holding through a cut connects to the next, never to a second full combo.
 /** Her fighter on the fighter's root `hero` (her lent body is already under it), facing `target`. */
-export function fighter({ hero, target, rig, data }: { hero: Object3D; target: Vector3; rig: LentRig; data: FighterData }): PracticeFighter<Action, FightState> {
+export function fighter({ hero, target, rig, data }: { hero: Object3D; target: Vector3; rig: LentRig; data: typeof Data }): PracticeFighter<FightState> {
   const motion = rig.player as Motion, release = rig.give;
   // Her cuts in combo order, from her move table.
-  const attacks = Object.values(data.moves);
-  const cuts = Object.keys(data.moves).map(take);
-  const runSpeed = data.speeds?.run ?? 0;
+  const attacks: FighterMove[] = Object.values(data.moves);
+  const cuts = Object.keys(data.moves).map(take), last = cuts.length - 1;
+  const dodge = data.actions.dash, body = TACET.body;
   const { sword, head } = motion;
   const base = sword.getObjectByName("Socket_Weapon_Base")!;
   const tip = sword.getObjectByName("Socket_Weapon_Tip")!;
@@ -47,15 +50,15 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
   function hurt() {
     change(idle, .13);
     evade = step = 0;
-    stun = .22;
+    stun = data.flinch;
   }
-  function press(action: Action) {
+  function press(action: string) {
     if (stun) return;
-    if (action === "Shift" && clip !== dash) {
+    if (action === "dash" && clip !== dash) {
       evade = BUFFER;
       queued = false;
     }
-    if (action === "attack" && (index !== 2 || time >= clip.cancel!)) queued = true;
+    if (action === "attack" && (index !== last || time >= clip.cancel!)) queued = true;
   }
 
   function turn(yaw: number, dt: number, rate: number) {
@@ -66,7 +69,7 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
     turn(Math.atan2(target.x - pos.x, target.z - pos.z), dt, 19);
   }
   function canExit() {
-    return clip.loop || (clip === dash ? time >= 31 / 60 : time >= clip.cancel!);
+    return clip.loop || (clip === dash ? time >= dodge.exit : time >= clip.cancel!);
   }
   // Intersect the posed blade with the opponent's upright hurt volume.
   // Sample exactly on the marker, even if a long frame straddled it.
@@ -80,7 +83,7 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
     const u = (delta.x * edge.x + delta.z * edge.z) / Math.max(1e-8, edge.x ** 2 + edge.z ** 2);
     point.addScaledVector(edge, MathUtils.clamp(u, 0, 1));
     delta.subVectors(point, target);
-    if (delta.y < .3 || delta.y > 2.35 || delta.x ** 2 + delta.z ** 2 > .56 ** 2) return;
+    if (delta.y < body.low || delta.y > body.high || delta.x ** 2 + delta.z ** 2 > body.radius ** 2) return;
     const before = S.life, hit = attacks[index];
     strike(hit.power, hit.shred, !!hit.heavy, hit.stop, point);
     damage = before - S.life;
@@ -88,18 +91,18 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
   }
 
   function tick(dt: number, { move, held }: FighterInput, S: FightState, strike: Strike,
-                sound: (cue: "dash" | "swing" | "heavy") => void) {
+                sound: (what: FighterSound | undefined) => void) {
     if (dt <= 0) return;
-    const moving = move.lengthSq() > .001;
+    const moving = move.lengthSq() > .001, chain = held("attack");
     stun = Math.max(0, stun - dt);
-    if (evade && canExit() && !S.cd.Shift) {
+    if (evade && canExit() && !S.cd.dash) {
       dashYaw = moving ? Math.atan2(move.x, move.z) : hero.rotation.y;
       change(dash, .08);
-      sound("dash");
+      sound(dodge.sound);
       evade = 0;
-      S.cd.Shift = .7;
-      S.invincible = .34;
-    } else if (queued && canExit() && (clip.loop || clip === dash || index === 2)) {
+      S.cd.dash = dodge.cooldown;
+      S.invincible = dodge.invincible;
+    } else if (queued && canExit() && (clip.loop || clip === dash || index === last)) {
       change(cuts[0], clip === run ? .12 : .08);
       total = 0;
     } else if (clip.loop && !stun && moving !== (clip === run)) {
@@ -124,7 +127,7 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
     } else if (index >= 0) {
       face(dt);
       const swing = clip.swings[0][0];
-      if (previous < swing && time >= swing) sound(index === 2 ? "heavy" : "swing");
+      if (previous < swing && time >= swing) sound(attacks[index].sound);
       if (previous < clip.hits[0] && time >= clip.hits[0]) {
         contact(S, strike);
         if (S.stop > 0) time = clip.hits[0];
@@ -133,9 +136,9 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
 
     if (clip.loop) {
       time %= clip.dur;
-    } else if (time >= clip.dur || (moving && canExit() && !queued && (!held || index === 2))) {
+    } else if (time >= clip.dur || (moving && canExit() && !queued && (!chain || index === last))) {
       const rest = Math.max(0, time - clip.dur);
-      if (index >= 0 && index < 2 && (queued || held)) {
+      if (index >= 0 && index < last && (queued || chain)) {
         // These cuts share the exact boundary pose, including cloth.
         change(cuts[index + 1], 0);
       } else {
@@ -151,7 +154,7 @@ export function fighter({ hero, target, rig, data }: { hero: Object3D; target: V
   return {
     id: data.id, name: data.name, data,
     reset, hurt, press, tick, release, tip, base, head,
-    get speed() { return clip === run ? runSpeed * step : 0; },
+    get speed() { return clip === run ? data.speeds.run * step : 0; },
     get label() { return stun ? "Trúng đòn" : clip.label; },
     get damage() { return index >= 0 ? damage : 0; },
     get total() { return total; },

@@ -13,10 +13,9 @@ import type { ItemSlot } from "../../../content/items";
 import type { Clip, Contributions } from "../../../../../packages/project-api";
 import type { PracticeCapability, PracticeFighter } from "../../../../../packages/project-api/practice";
 import type { StageFighter } from "../../characters";
-import type { Action, FightState } from "../../../runtime/combat/fightstate";
+import type { FightState } from "../../../runtime/combat/fightstate";
 import type { Fight } from "./runtime";
 import type { StandIn } from "../../../content/practice/stand-in";
-import type { Key } from "../../../runtime/combat/fightstate";
 import { TACET } from "../../../content/practice/tacet.data";
 import { Mv } from "./flags";
 import type { studioControl } from "./studio-ctl";
@@ -62,7 +61,7 @@ export function studioHost(ctx: {
   toggleTest(): void;
   preview(kind: string): void;
   reset(): void;
-  press(a: Action): void;
+  press(action: string): void;
 }) {
   const { scene, canvas, camera, S, studioCtl, rig, pos, target, tipNow, hero, enemy, rewind, standIn, slots, fx, vfx, kit, toggleTest, preview, press } = ctx;
   const { kickX, kickY, fovKick } = rig,
@@ -74,7 +73,8 @@ export function studioHost(ctx: {
     const fighter = studioCtl.fighter;
     if (fighter !== standIn) {
       fighter.reset();
-      S.stop = S.invincible = S.attackTime = S.cd.Shift = 0;
+      S.stop = S.invincible = S.attackTime = 0;
+      for (const k in S.cd) S.cd[k] = 0;
       S.vib = TACET.stagger;
     }
     studioCtl.boss = false;
@@ -98,10 +98,10 @@ export function studioHost(ctx: {
     studioCtl.fighter = next ?? standIn;
     ctx.reset();
   }
-  /** A game input ready to use: its cooldown refilled. */
-  function input(a: Action) {
-    if (a in S.cd) S.cd[a as Key] = 0;
-    press(a);
+  /** An action ready to use: its cooldown refilled. */
+  function input(action: string) {
+    S.cd[action] = 0;
+    press(action);
   }
   // The construct's strike playing (boss mode), for the Studio's timeline.
   let strike = "";

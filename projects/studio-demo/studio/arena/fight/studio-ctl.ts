@@ -3,7 +3,7 @@
 // fight's frame reads it only through the three hooks made beside it: studioBefore(raw), studioHold(dt) and
 // studioHide(). The "studio-N" tags name the feature each field or hook serves.
 import * as T from "three";
-import type { Action, FightState } from "../../../runtime/combat/fightstate";
+import type { FightState } from "../../../runtime/combat/fightstate";
 import type { PracticeFighter } from "../../../../../packages/project-api/practice";
 import { TACET } from "../../../content/practice/tacet.data";
 
@@ -13,7 +13,7 @@ export function studioControl(ctx: {
   /** The fight's shared state. */
   S: FightState;
   /** The fighter on stage until the Studio puts another on: the project's stand-in. */
-  standIn: PracticeFighter<Action, FightState>;
+  standIn: PracticeFighter<FightState>;
   /** The active fighter's ground position. */
   pos: T.Vector3;
   /** The boss's group. */
