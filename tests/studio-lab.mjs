@@ -77,7 +77,7 @@ try {
     // The drawer shows the live numbers and one row per record.
     await section(page, 'Hiệu năng')
     await wait(600)
-    const drawer = await page.evaluate(() => ({ live: document.querySelectorAll('#studio .lab-now dd').length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
+    const drawer = await page.evaluate(() => ({ live: [...document.querySelectorAll('#studio .lab-now dd')].filter((d) => d.checkVisibility()).length, rows: document.querySelectorAll('#studio .lab-table tr').length }))
     assert(drawer.live === 7 && drawer.rows >= 4, 'cost drawer ' + JSON.stringify(drawer))
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'lab-perf.jpg'), type: 'jpeg', quality: 80 })
     await toggle(page, 'panel:dock')
