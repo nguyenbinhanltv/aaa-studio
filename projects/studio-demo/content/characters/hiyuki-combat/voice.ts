@@ -35,7 +35,7 @@ export function battleVoice(model: T.Object3D) {
   const head = model.getObjectByName("Head") as T.Mesh;
   const mouth = head?.morphTargetDictionary?.EA_aa;
   const face = head?.morphTargetInfluences;
-  let active: { clip: AudioBuffer; handle?: AudioVoiceHandle; origin: number; offset: number } | undefined;
+  let active: { clip: AudioBuffer; key: string; handle?: AudioVoiceHandle; origin: number; offset: number } | undefined;
   let lastValue = -1, original = 0;
   function restore() {
     if (face && mouth !== undefined && face[mouth] === lastValue) face[mouth] = original;
@@ -57,7 +57,7 @@ export function battleVoice(model: T.Object3D) {
     const clip = cache.get(id);
     if (!clip || late >= clip.duration || combatAudio.isMuted || document.hidden) return;
     stop();
-    active = { clip, origin: 0, offset: late };
+    active = { clip, key: "hiyuki-combat-" + id, origin: 0, offset: late };
   }
   function tick() {
     restore();
@@ -66,7 +66,7 @@ export function battleVoice(model: T.Object3D) {
     const { clip } = active;
     if (!active.handle) {
       active.origin = now - active.offset;
-      active.handle = combatAudio.playDialogue(clip, .51, active.offset);
+      active.handle = combatAudio.playDialogue(clip, .51, active.offset, active.key);
     }
     const t = now - active.origin;
     if (t >= clip.duration || combatAudio.isMuted || document.hidden) {

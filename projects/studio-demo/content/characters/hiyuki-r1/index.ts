@@ -26,19 +26,17 @@ const catalog: Record<Id, { label: string; audio: URL; beats: [number, string][]
 function soundtrack() {
   const element = new Audio();
   element.preservesPitch = true;
-  let attached = false, failed = false;
+  let level: ((sound: string) => void) | undefined, failed = false;
   const pause = () => element.pause();
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
   return {
     duck(on: boolean) { element.volume = on ? .74 : 1; },
     pause,
-    select(url: URL) {
+    /** `sound`: the track's key in the sound registry, for the project's level. */
+    select(url: URL, sound: string) {
       pause();
       combatAudio.unlock();
-      if (!attached) {
-        combatAudio.attachStudioAudio(element);
-        attached = true;
-      }
+      (level ??= combatAudio.attachStudioAudio(element))(sound);
       if (element.src !== url.href) element.src = url.href;
       failed = false;
     },
@@ -128,8 +126,8 @@ export async function r1Skills(scene: T.Scene, model: T.Object3D, body: T.Group,
   }
   function selectSound() {
     if (!active) return;
-    sound.select(active.id === "hoa-luan" && mix.value === "A"
-      ? new URL("./hoa-luan-a.ogg", import.meta.url) : catalog[active.id].audio);
+    const a = active.id === "hoa-luan" && mix.value === "A";
+    sound.select(a ? new URL("./hoa-luan-a.ogg", import.meta.url) : catalog[active.id].audio, a ? "hiyuki-r1-hoa-luan-a" : "hiyuki-r1-" + active.id);
   }
   function play(name: string) {
     active = moves.get(name);

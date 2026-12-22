@@ -62,7 +62,7 @@ export function combatSound(model: T.Object3D, steel: ReturnType<typeof katanaSf
         const clip = steel.sample(key);
         if (!clip) return;
         const pitch = speed * take.pitch;
-        playing.set(combatAudio.playBuffer(clip, pitch, gain*take.gain, 8, "hiyuki-combat", 0, stroke(wind)),
+        playing.set(combatAudio.playBuffer(clip, pitch, gain*take.gain, 8, "hiyuki-combat", 0, stroke(wind), steel.cueOf(key)),
           now + clip.duration/pitch);
       }
       if (id === "IN" && crosses(16)) play("draw", .82, .83);
