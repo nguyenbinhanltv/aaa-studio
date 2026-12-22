@@ -1,6 +1,6 @@
 # Landing page: concept and plan
 
-A page shown before the Studio: what is made in it, and the way in. **Status: second concept, waiting for the user's approval (2026-12-22). Nothing is built.** The first concept, a page built as one timeline around the Huyết Hoa flower, was turned down; the user chose a wall of works in the spirit of niji・journey, without the red flower and with characters.
+A page shown before the Studio: what is made in it, and the way in. **Status: approved by the user and built on 2026-12-22.** The page is `projects/studio-demo/landing/`. An earlier concept, one timeline around the Huyết Hoa flower, was turned down; the user chose a wall of works in the spirit of niji・journey, without the red flower and with characters.
 
 The work is guided by the Hallmark design skill, installed on the user's Mac only and kept out of Git; inside the Studio, `$studio-ui` stays the only guide.
 
@@ -25,7 +25,7 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 
 ## The page, part by part
 
-| # | Part | Copy (draft) | What it shows and does |
+| # | Part | Copy | What it shows and does |
 |---|---|---|---|
 | 1 | The wall | "Làm nhân vật. Dựng chiêu. Đánh thử." / "Xưởng 3D chạy ngay trong trình duyệt của bạn." | Twelve pictures around the headline and **Vào Studio**, bleeding to both edges. One picture moves at a time; pointer, touch or focus chooses which. Names always show |
 | 2 | From picture to Studio | "Bấm một hình, chỉnh đúng khung đó." | One move beside the real Hoạt ảnh screen with its timeline and hit marks, in the visitor's theme |
@@ -40,13 +40,15 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 | HIYUKI | `guard_idle`, portrait shot, light stage | No |
 | Hồng Nguyệt (largest) | `Hiyuki_Moon`, 1.0 to 3.4 s | Yes |
 | Ngọc Liệt | `Hiyuki_Jade`, 10.0 to 11.2 s | Yes |
-| Hồng Tinh | `Hiyuki_Rose`, 2.0 to 3.6 s | Yes |
+| Hồng Tinh | `Hiyuki_Rose`, 2.0 to 3.5 s | Yes |
 | Lôi Giáng | `Hiyuki_Loi_Giang`, 4.0 to 5.8 s | Yes |
 | Hỏa Luân | `Hiyuki_Hoa_Luan`, 1.2 to 3.0 s | Yes |
-| Tinh Liên | `Hiyuki_Star`, 1.4 to 2.4 s, cropped to head and sword | Yes |
+| Tinh Liên | `Hiyuki_Star`, 1.75 to 2.45 s, cropped to head and sword | Yes |
 | Thủy Trảm | `Hiyuki_Water`, 5.0 to 6.8 s | Yes |
 | Lôi Trảm | `Hiyuki_Lightning`, 2.6 to 4.1 s | Yes |
-| Long Ấn, Nguyệt Môn, Tứ Linh | Effect rooms | Not in the sketch; loops wanted |
+| Long Ấn, Nguyệt Môn, Tứ Linh | Effect rooms `wyrm`, `moon`, `bloom` | Yes |
+
+The exact times, crops and frame rates are `landing/works.json`, the one list behind the wall, the four groups of HIYUKI and the screens. `node projects/studio-demo/pipelines/landing/capture.mjs <build> [id …]` makes every still, loop and screen again from a build that has HIYUKI's model (needs ffmpeg). After changing the list, change the same link in `page.html`; `tests/landing.mjs` fails while they differ.
 
 Ảnh Liệt is not used: its opponent is the construct. Pictures of HIYUKI are action or portrait shots, never suggestive ones.
 
@@ -58,6 +60,7 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 | Swordsman of Nguyệt Môn, casters of Long Ấn and Tứ Linh | Yes, made in this repository |
 | Tạ Hồi Yến, Tacet Construct | No: not allowed by the user |
 | The 98 reference effects of 00GameDevs | No: not the Studio's work |
+| Phudu, Be Vietnam Pro | Yes, SIL OFL 1.1 (`LICENSES/phudu.txt`, `LICENSES/be-vietnam-pro.txt`): Latin and Vietnamese subsets from the `@fontsource` packages 5.3.1 |
 | Testimonials, user counts, customer logos, prices | None exist, none shown |
 
 ## Behaviour
@@ -67,25 +70,25 @@ The work is guided by the Hallmark design skill, installed on the user's Mac onl
 - **Flashes.** White-out frames are cut when the loop is captured (Ngọc Liệt ends before its flash). Each loop must stay under three flashes a second.
 - **Phone.** Hồng Nguyệt first, then name and button, then two columns. The page says beside the button that the Studio needs a wide screen.
 - **Without JavaScript.** Pictures, names, text and links remain.
-- **Weight.** The eight loops of the sketch are 1.6 MB together at 720 px, H.264; each loads only when about to play. Target: under 900 KB before scrolling. No three.js on this page.
+- **Weight.** Loops are 720 px, H.264, 84 to 277 KB; each loads only when about to play. 868 KB before scrolling, under the target of 900. No three.js on this page.
 - **Accessibility.** Contrast at least 4.5:1 in both themes, names over a dark veil, axe with no serious finding, everything by keyboard.
 
 ## Addresses
 
-| Address | Today | After |
+| Address | Before | Now |
 |---|---|---|
 | `/` | Project list | Landing page |
 | `/studio` | Project list (same page) | Project list, unchanged |
 | `/?project=<id>` | Opens the project | Unchanged |
 | `/?project=<id>&ws=…` | Opens a place in the Studio | Unchanged; the pictures use it |
 
-Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links open the right move but play on and show "Không khôi phục được clip." (`?ws=library&room=huyet-hoa&src=lib:huyet-hoa:rose&t=1.2`); L4 fixes that.
+Checked on 2026-12-22 against a build of `main` at `15c3c9e0`: clip links open and hold the frame (`?ws=animation&item=hiyuki&clip=Hiyuki_Moon&t=1.4`). Room links hold it too when they name the clip as the Studio's own links do (`?ws=library&item=hiyuki&room=wyrm&clip=lib:wyrm&src=lib:wyrm&t=2.2`); an earlier version of this page said they play on, from an address without `clip`.
 
-On a machine without `HIYUKI.glb` the clip links cannot show HIYUKI. L4 decides what they open then; the wall itself does not depend on the model.
+On a machine without `HIYUKI.glb` the clip links open Hoạt ảnh with an empty stage and the Studio's own message naming the missing file. The page itself does not depend on the model.
 
 ## Steps
 
-One pull request each, after approval.
+One pull request, a commit for each piece.
 
 | Step | Work | Done when |
 |---|---|---|
@@ -95,10 +98,8 @@ One pull request each, after approval.
 | L4 | Parts 2 to 5; links to the exact frame; rooms hold the time a link asks for | Each picture opens the Studio on the same move and frame, paused |
 | L5 | Load budget, contrast, axe, flashes, Hallmark's checks, full gate | All green on macOS; Windows tried by its own session |
 
-Tests that touch the address `/`: `tests/project-server.mjs`, `project-registry.mjs`, `independent.mjs`, `no-game.mjs`, `projects-matrix.mjs`, `studio-boot.mjs`, `practice.mjs`, `studio-kit.mjs`.
+## Decided and open
 
-## For the user to decide
-
-1. **The wall.** Is this the direction, and is Hồng Nguyệt the right largest picture?
-2. **The root address.** Proposed: the landing page takes `/`; `/studio` is the daily bookmark.
-3. **Local or published.** Proposed: a local start page first. Publishing is separate work, since a public build must not contain HIYUKI's model.
+- **Decided by the user (2026-12-22):** the wall with Hồng Nguyệt as its largest picture, the landing page at `/` with `/studio` as the daily bookmark, and a local start page first.
+- **Phòng tập's picture shows the stand-in.** The only fighter there is Tạ Hồi Yến, who may not appear on the page.
+- **Publishing on the web** is separate work: a public build must not contain HIYUKI's model.
