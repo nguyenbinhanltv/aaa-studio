@@ -1,6 +1,6 @@
 # Interface languages: English and Vietnamese
 
-The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. No round is built yet.**
+The plan for an interface in two languages, English by default (user, 2026-12-22). **Status: approved by the user on 2026-12-22, with both choices at the end. Built: L1, the mechanism and the switch; the default is still Vietnamese.**
 
 ## What was measured
 
