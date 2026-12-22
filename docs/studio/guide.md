@@ -196,9 +196,9 @@ The page loads only the item set that `?item=` needs (`projects/studio-demo/cont
 
 The transport row under the viewport.
 
-- **Toàn thân** (Full body), **Chân dung** (Portrait), **Phía sau** (Back) (in a row narrower than 860 px: **Thân**, **Mặt**, **Sau**). For a boss the framing follows the boss's size; for a weapon "Chân dung" is a close-up of the hilt.
+- **Góc máy** (Camera angle), one select at the start of the row: **Toàn thân** (Full body), **Chân dung** (Portrait), **Phía sau** (Back). For a boss the framing follows the boss's size; for a weapon "Chân dung" is a close-up of the hilt. To reset the orbit to the angle you are on, run it again from the command palette (Ctrl+K, **Góc máy**).
 - Drag the mouse on the view to orbit, scroll to zoom. **Xoay** spins automatically (for a weapon the turntable turns and the camera stays still). The character always stays in the middle of the viewport box, even when panels change size.
-- Play/stop button, two 1-frame step buttons, drag to scrub, speed **1x ½ ¼**, **Lặp**, **Tại chỗ** (turn it off to see the character travel with the clip). In a row narrower than 1040 px, **Xoay**, **Lặp** and **Tại chỗ** show only icons.
+- The 1-frame step buttons round the play/stop button, then the scrub bar, which takes the rest of the row (at 1366x768 about 310 px, 40% of the row), then the readout, the seconds over the frame. Click the readout (or run **Tới frame…** from Ctrl+K) to type a frame number; **Enter** holds the clip on that frame, **Esc** or a click elsewhere puts the readout back. Last, one compact group: speed **1x ½ ¼**, **Lặp**, **Tại chỗ** (turn it off to see the character travel with the clip). In a row narrower than 1040 px, **Xoay**, **Lặp**, **Tại chỗ** and **Cảnh** show only icons.
 - Marks under the bar: orange is a hit, a blue band is a weapon swing, a red band is hit-stop, a green column is a cancel window; click a mark to jump to it. A clip without hit data has no marks.
 - Frame numbers follow the clip's own rate (`Clip.fps`; a clip without it is read from the GLB, 30 by default while waiting): a 60 fps clip steps 1/60 s, a 30 fps clip steps 1/30 s.
 
