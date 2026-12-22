@@ -6,7 +6,7 @@
 // Tacet Construct's two strikes (the stand-in fighter has none), the rig, the clips' ticks, the reference video and the
 // ruler are HIYUKI's. The motion lab measures HIYUKI's stand through the subject adapter (U2.1, apps/studio/subject.ts):
 // it is judged again (part motion). The part `dispose` went:
-// the fight, the only slot a page loads in the page, is never given back once in (apps/studio/studio.ts needFight()),
+// the fight, the only slot a page loads in the page, is never given back once in (apps/studio/mount/loading.ts needFight()),
 // and __studio.released() went with Suhsin's slot.
 import { demoURL } from './lib/demo-url.mjs'
 import { chromium } from 'playwright-core'
@@ -320,7 +320,7 @@ try {
       return out
     }, [target.key, uniform.name])
     assert(legacy.ok && Math.abs(legacy.value - 0.25) < 1e-6 && legacy.held.includes(`${target.key}|${uniform.name}`) && !legacy.missed.length, 'old key ' + JSON.stringify(legacy))
-    // Keys that find nothing are named: missed(), the line under the list, and the state's message (studio.ts skipped).
+    // Keys that find nothing are named: missed(), the line under the list, and the state's message (mount/statehost.ts skipped).
     const unmatched = await page.evaluate(async () => {
       const s = window.__studio.shader
       const ok = s.holdValues({ '/nope/Mat|uProgress': 1, 'OldMissing|uX': 2 })
@@ -382,7 +382,7 @@ try {
 
   // Since 2026-12-21 the construct's two strikes are the only entries, and they are not the same twice: a run already
   // differs from the one before at its first step (about 15% of the pixels, measured 2026-12-22), not by a
-  // step's offset. apps/studio/studio.ts runFx() puts a fighter back in its stance before an entry but does nothing for a
+  // step's offset. apps/studio/mount/moves.ts run() puts a fighter back in its stance before an entry but does nothing for a
   // boss, so the construct most likely starts each run wherever its own animation (fight/frame.ts animate()) had got to.
   // Until an entry of the construct starts from one state, the parts below record whether two runs match and do not
   // judge it; Qingxiao's entries, which did, went with her.

@@ -10,7 +10,7 @@
 // its `dialog` commands still run there (Ctrl+Enter saves a note, ? closes the guide), and Esc is always the popup's. A mouse click on a Studio button (or the scrub bar) gives the focus back to the stage, so Space and
 // the arrows reach the timeline again; Enter or Space on a focused button keeps it there.
 // Studio v2 L6: a treeitem with the focus keeps its arrows, Home, End and letters (not M); Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
-// (apps/studio/studio.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
+// (apps/studio/mount/commands.ts) are "global", so they undo and redo anywhere but in a text field, where the field's own undo runs.
 // Studio v3 F2 (v2 L8, WCAG 2.1.4): single-character shortcuts (a letter, digit or symbol with no Ctrl or Alt: R, N, M,
 // ?, 1, [) can be turned off with the command keys.single (the switch in the guide), kept in localStorage under
 // vesper_studio_keys_v1; the guide (apps/studio/guide.ts) and the key table of docs/studio/guide.md are made from this table.

@@ -143,7 +143,7 @@ try {
     // A live source: the scrub bar is struck through and does not move under the mouse.
     await show(page, 'VFX')
     // On a page opened on HIYUKI the fight loads first (behind the cover), and the strike plays then. The strike is
-    // the source while it plays: it goes through the timeline (studio.ts fxHost.strike), which must not drop it.
+    // the source while it plays: it goes through the timeline (mount/moves.ts fxHost), which must not drop it.
     await v(() => window.__studio.vfx.pick('game:tacet:parry'))
     await page.waitForFunction(() => window.__studio.vfx.active()?.id === 'game:tacet:parry', null, { timeout: 20000 }).catch(() => {})
     await page.waitForTimeout(400)

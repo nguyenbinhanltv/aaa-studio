@@ -59,7 +59,7 @@ interface CompareHost {
   run(id: string): void;
   /** Before the runs: the fight loaded, a source warmed and on the bar (U2.2). */
   ready?(id: string): Promise<unknown>;
-  /** Play it twice and compare (apps/studio/studio.ts). */
+  /** Play it twice and compare (apps/studio/mount/runs.ts). */
   twice(id: string, t?: Task): Promise<{ runs: Difference; still: Difference[] } | null>;
   /** The move's own steps: its hits and marks, and steps spaced to its end (one scouting run in fixed steps). */
   plan(id: string): Promise<number[]>;

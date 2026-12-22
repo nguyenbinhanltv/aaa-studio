@@ -1,5 +1,5 @@
 import type { Sound, AudioVoiceHandle } from "../../../packages/project-api/audio"
-// Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/studio.ts
+// Studio v3 W5: the Thư viện SFX workspace, loaded when the workspace first opens (its own chunk; apps/studio/mount/library.ts
 // imports it then), over the project's sound library (its audio capability, packages/project-api/audio.ts). Three parts:
 //   main     UX12: the picked sound in the main region: Nghe, Nghe như trong trận, Dừng, its takes, a large waveform with
 //            the playing position, the spectrum and the numbers (apps/studio/sfx/measure.ts, an OfflineAudioContext)

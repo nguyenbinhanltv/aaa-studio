@@ -182,7 +182,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
     }
     return p;
   }
-  /** The clips with the rate of their keys where they have none of their own (apps/studio/studio.ts's clip list). */
+  /** The clips with the rate of their keys where they have none of their own (apps/studio/mount/playback.ts). */
   function rated(item: string, list: Clip[]): Clip[] {
     if (list.every((c) => c.fps)) return list;
     const r = rates.get(item);
@@ -735,7 +735,7 @@ export function studioInspect(pane: HTMLElement, host: InspectHost) {
 
   return {
     rated,
-    /** For the timeline host (apps/studio/studio.ts): the attached clip stands in for the game's while it is on. */
+    /** For the timeline host (apps/studio/mount/playback.ts): the attached clip stands in for the game's while it is on. */
     now: () => (attached ? { name: attached.clip.name, t: time, dur: attached.clip.dur } : null),
     play(name: string) {
       if (!attached) return false;

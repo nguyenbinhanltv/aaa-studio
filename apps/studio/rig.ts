@@ -557,7 +557,7 @@ export function studioRig(scene: T.Scene, pane: HTMLElement, near: () => T.Vecto
       },
     },
   );
-  // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/studio.ts shows the bar there while the
+  // UX7: Khung xương and Wireframe on the picture itself, in Nhân vật (apps/studio/mount/character.ts shows the bar there while the
   // item has a skeleton).
   commands.add({ id: "rig.wire", title: "Bật hoặc tắt Wireframe trên sân", group: "Rig", run: () => (refresh(), setMode(mode === "wire" ? "base" : "wire"), draw()) });
   const tool = (cmd: string, name: IconName, text: string, title: string) =>

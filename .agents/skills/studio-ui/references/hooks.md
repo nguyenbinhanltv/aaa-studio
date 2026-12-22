@@ -13,7 +13,7 @@ or remove anything a test could select. This page is the short version for build
 | A part of the browser | `sh.section(el, "<part>")`, which sets `data-part`, and the part in each contract that shows it. |
 | A list row | `data-<thing>="<id>"` with a stable id (`data-item`, `data-clip`, `data-fx`, `data-sfx`), not the words it shows. |
 | A table | `dataTable({ id })` (`apps/studio/ui/table.ts`): `data-table="<id>"`, sortable headers with `data-col`. |
-| A state a test reads | a member of `__studio` (add it to `apps/studio/api.ts` or the v1 object in `apps/studio/studio.ts`) rather than a class to scrape. |
+| A state a test reads | a member of `__studio` (add it to `apps/studio/api.ts` or the v1 members in `apps/studio/mount/handle.ts`) rather than a class to scrape. |
 
 ## Do not hold on to
 

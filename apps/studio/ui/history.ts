@@ -4,7 +4,7 @@
 //   push(entry)   after the change; an entry with the mergeKey of the open one on top replaces its redo and keeps
 //                 its undo, so one drag of a slider (60 input events) is one entry until seal() closes it
 //   seal()        the gesture ended (the slider's change event, Enter in a number box)
-//   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/studio.ts's)
+//   undo(), redo() Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y outside text fields (the commands are apps/studio/mount/commands.ts's)
 //   take(entry)   the "Hoàn tác" of a message: undoes that entry even when newer ones lie on top of it
 // While an entry is undone or redone, push() is ignored, so the code it calls may record as it always does.
 // 100 entries deep; a new entry clears what could be redone.

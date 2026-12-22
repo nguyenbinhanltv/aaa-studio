@@ -26,7 +26,7 @@ export async function links({ open, browser, base, outDir, errors }) {
   const report = {}
   const say = (...a) => console.log('  links', ...a)
   /** A new page (a browser of its own: browser.newPage makes a new context) on `url` once its address is applied and
-   *  followed (the address bar writes every 300 ms), with `memory` as this browser's stage memory (apps/studio/studio.ts
+   *  followed (the address bar writes every 300 ms), with `memory` as this browser's stage memory (apps/studio/mount/stagemode.ts
    *  stageFor) or none. */
   const visit = async (url, memory = null) => {
     const p = await browser.newPage({ viewport: { width: 1366, height: 768 } })

@@ -63,7 +63,7 @@ export interface EffectCost {
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (n: number, d = 2) => +n.toFixed(d);
 
-/** `shown`: the drawer section is on screen (apps/studio/studio.ts); the live numbers are worked out only then. */
+/** `shown`: the drawer section is on screen (apps/studio/mount/panes.ts); the live numbers are worked out only then. */
 export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolean>) {
   let device: T.WebGLRenderer | null = null,
     eye: T.Camera | null = null;
