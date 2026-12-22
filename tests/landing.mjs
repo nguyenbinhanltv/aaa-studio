@@ -48,8 +48,9 @@ if (does('list')) {
   const said = (l) => [...html.matchAll(new RegExp(`<(\\w+) data-l="${l}"`, 'g'))].filter((m) => m[1] !== 'small').length
   assert.equal(said('en'), said('vi'), 'a text stands in one language only')
   for (const w of works.moves) check(w, moves.get(w.id)[3], moves.get(w.id)[2], moves.get(w.id)[5], moves.get(w.id)[4])
-  for (const s of works.screens) for (const t of ['light', 'dark']) assert(fs.existsSync(media(`man-${s.id}-${t}.jpg`)), s.id + ' ' + t)
-  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(works.screens.flatMap((s) => [`man-${s.id}-light.jpg`, `man-${s.id}-dark.jpg`])))
+  const shots = works.screens.flatMap((s) => ['en', 'vi'].flatMap((l) => ['light', 'dark'].map((t) => `man-${s.id}-${l}-${t}.jpg`)))
+  for (const f of shots) assert(fs.existsSync(media(f)) && html.includes('media/' + f), f)
+  const known = new Set([...works.works, ...works.moves].flatMap((w) => [w.id + '.jpg', w.id + '.mp4']).concat(shots))
   assert.deepEqual(fs.readdirSync(folder + 'media').filter((f) => !known.has(f)), [], 'media/ holds files no work names')
   console.log('list ok:', links.size, 'works,', moves.size, 'moves,', works.screens.length, 'screens')
 }

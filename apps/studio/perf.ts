@@ -1,7 +1,7 @@
 // The studio's cost meter: frame time, draw calls, triangles, shader programs, geometries and textures,
 // live and per move. It reads the renderer through the scene's render hooks (apps/studio/renderhooks.ts), so the game needs no hook.
 // See docs/studio/guide.md.
-import { t } from "./lang";
+import { t, tn } from "./lang";
 import * as T from "three";
 import { renderHooks } from "./renderhooks";
 import "./lab.css";
@@ -369,7 +369,7 @@ export function studioPerf(scene: T.Scene, pane: HTMLElement, shown: Read<boolea
       { id: "triangles", label: t("Triangles"), title: t("Most triangles in one frame"), num: true, value: (c) => c.triangles.max, cell: (c) => int(c.triangles.max) },
       { id: "programs", label: "Shader", title: t("New shader programs while the move plays; must be 0"), num: true, value: (c) => c.programs, cell: (c) => int(c.programs) },
     ],
-    flag: (c) => [c.programs > 0 && t("{programs} new shaders", { programs: c.programs }), c.slow > 0 && t("{slow} frames over 17 ms", { slow: c.slow })].filter(Boolean).join(", ") || null,
+    flag: (c) => [c.programs > 0 && tn("{n} new shader", "{n} new shaders", c.programs), c.slow > 0 && tn("{n} frame over 17 ms", "{n} frames over 17 ms", c.slow)].filter(Boolean).join(", ") || null,
     title: (c) => t("{label}: {frames} frames, {seconds} s, p50 {p50} ms, {mean} draw calls on average", { label: c.label, frames: c.frames, seconds: c.seconds, p50: c.ms.p50, mean: int(c.calls.mean) }),
   });
   const foot = h("p", { class: "st-soon" }, t("Press a move in the move list (the Skill VFX workspace) or Measure all: the numbers show here when the move ends. New shader programs during a fight must be 0."));

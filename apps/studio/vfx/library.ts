@@ -308,13 +308,13 @@ export function libraryPanel(ctx: LibraryCtx) {
     groupButtons.set(id, b);
     return b;
   };
-  const nameOf = (id: string) => (id === ROOMS_GROUP ? t("Test room") : id ? GROUPS[id] : t("Every effect"));
+  const nameOf = (id: string) => (id === ROOMS_GROUP ? t("Test rooms") : id ? GROUPS[id] : t("Every effect"));
   ctx.browser.append(
     h(
       "div",
       { class: "vx-groups flex flex-col gap-1", role: "group", "aria-label": t("Filter by group") },
       rooms.length ? groupButton(ROOMS_GROUP, nameOf(ROOMS_GROUP), rooms.length) : null,
-      effects.length ? h("h3", { class: HEAD + " px-3 pt-3 pb-1" }, t("Reference effect")) : null,
+      effects.length ? h("h3", { class: HEAD + " px-3 pt-3 pb-1" }, t("Reference effects")) : null,
       effects.length ? groupButton("", nameOf(""), effects.length) : null,
       ...Object.keys(GROUPS)
         .map((id) => [id, effects.filter((c) => c.group === id).length] as const)

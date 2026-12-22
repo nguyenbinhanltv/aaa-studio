@@ -227,7 +227,7 @@ export function characterPanel(
     figures.replaceChildren(
       tile("triangles", t("Triangles"), n(m.triangles)),
       tile("bones", t("Bones"), n(m.bones), m.skeletons.map((s) => `${s.root}: ${s.joints}`).join(" · ") || undefined),
-      tile("textures", "Texture", n(m.textures.length)),
+      tile("textures", t("Textures"), n(m.textures.length)),
       tile("materials", t("Materials"), n(m.materials.length)),
     );
     if (!m.meshes) {
@@ -257,7 +257,7 @@ export function characterPanel(
     }
     const { manifest, budgets } = assets;
     hint.textContent = t("From {schema}, written {written}. A red cell is over the budget in catalog/budgets.json.", { schema: manifest.schema, written: when(manifest.written) });
-    const head = h("tr", null, ...[t("Items"), "Byte", t("Triangles"), t("Bones"), "Texture"].map((t) => h("th", null, t)));
+    const head = h("tr", null, ...[t("Items"), t("Bytes"), t("Triangles"), t("Bones"), t("Textures")].map((t) => h("th", null, t)));
     const rows: HTMLElement[] = [];
     for (const e of CHARACTERS)
       for (const path of e.files) {

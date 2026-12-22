@@ -2,8 +2,9 @@
 // tab of the inspector and the dock, and the rooms of the Thư viện VFX.
 //   English     no Vietnamese in a text, a title, a name for screen readers or a placeholder, but for names, nor in a
 //               command's name or a room's, and axe finds nothing serious in any workspace
-//   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name),
-//               and the page does not scroll sideways
+//   both        no text is cut off by its box (one that ends in an ellipsis has its whole text in a title or a name), no
+//               placeholder is longer than its box, the page does not scroll sideways, and the moves of Kỹ năng VFX have
+//               the same parts and versions under them (they are joined by name)
 // Sizes: English at 1024x700 and 1366x768, Vietnamese at 1024x700; STUDIO_SIZES=1920x1080 gives others to both.
 import assert from 'node:assert/strict'
 import { demoURL } from './demo-url.mjs'
@@ -19,6 +20,7 @@ const ROOMS = ['huyet-hoa', 'eclipse', 'arts', 'brush', 'tempest', 'bloom', 'moo
 
 export async function screens({ browser, base, errors, colorScheme }) {
   const given = process.env.STUDIO_SIZES?.split(/[ ,]+/)
+  const joined = {}
   const run = async (lang, sizes, rooms) => {
     const page = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme, studioLang: lang })).newPage()
     page.on('pageerror', (e) => errors.push(e.message))
@@ -32,12 +34,17 @@ export async function screens({ browser, base, errors, colorScheme }) {
     const look = async (at) => {
       views++
       const seen = await page.evaluate(() => {
-        const texts = [], cuts = []
+        const texts = [], cuts = [], pen = document.createElement('canvas').getContext('2d')
         for (const e of document.querySelectorAll('body *')) {
           if (['SCRIPT', 'STYLE'].includes(e.tagName)) continue
           const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim())
           for (const n of own) texts.push(n.data.trim())
           for (const a of ['title', 'aria-label', 'placeholder', 'alt']) if (e.getAttribute(a)) texts.push(a + ': ' + e.getAttribute(a))
+          if (e.placeholder && !e.value && e.checkVisibility()) {
+            const s = getComputedStyle(e)
+            pen.font = s.font
+            if (pen.measureText(e.placeholder).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1) cuts.push('placeholder: ' + e.placeholder)
+          }
           if (!own.length || !e.closest('#studio, .ui-dialog') || e.clientWidth <= 1 || /sr-only/.test(e.className) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
           const range = document.createRange()
           range.selectNodeContents(e)
@@ -76,6 +83,7 @@ export async function screens({ browser, base, errors, colorScheme }) {
         await page.waitForTimeout(500)
         await look(`${size} ${ws}`)
         if (lang === 'en' && size === sizes.at(-1)) barred.push(...(await axe(page)).bad.map((v) => `${size} ${ws}: ${v.id}: ${v.nodes[0]}`))
+        if (ws === 'vfx') joined[lang] = await page.evaluate(() => [...document.querySelectorAll('#studio [data-move]')].map((m) => [m.dataset.move, ...['parts', 'versions'].map((k) => m.querySelectorAll(`[data-hook="move-${k}"] > button`).length)].join(' ')))
         await tabs(`${size} ${ws}`, 'inspector')
         await page.evaluate(() => window.__studio.ui.show('panel:dock')).catch(() => {}) // a workspace without a dock
         await page.waitForTimeout(200)
@@ -100,4 +108,6 @@ export async function screens({ browser, base, errors, colorScheme }) {
     await page.context().close()
   }
   await Promise.all([run('en', given ?? ['1024x700', '1366x768'], true), run('vi', given ?? ['1024x700'], false)])
+  assert(joined.vi.some((m) => /[1-9]\d* \d+$/.test(m)), 'no move has parts')
+  assert.deepEqual(joined.en, joined.vi, 'the parts and versions of the moves differ between the languages')
 }
