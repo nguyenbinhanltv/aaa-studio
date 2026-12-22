@@ -53,8 +53,15 @@ exclusive_ahead() {
   [ "$1" = v2 ] && pat='^v2 exclusive '
   [ -n "$(grep -lE "$pat" "$Q"/* 2>/dev/null | sed 's#.*/##' | awk -v me="${TICKET##*/}" '$0 < me')" ]
 }
-# Free memory in MB (Git Bash and Linux have /proc/meminfo; elsewhere report plenty).
-free_mb() { awk '/^MemFree:/ { print int($2 / 1024); f = 1 } END { if (!f) print 999999 }' /proc/meminfo 2>/dev/null || echo 999999; }
+# Free memory in MB: /proc/meminfo in Git Bash and on Linux; the system's own free share on macOS; elsewhere plenty.
+free_mb() {
+  local level
+  if level=$(sysctl -n kern.memorystatus_level 2>/dev/null) && [ -n "$level" ]; then
+    echo $((level * ($(sysctl -n hw.memsize) / 1048576) / 100))
+    return
+  fi
+  awk '/^MemFree:/ { print int($2 / 1024); f = 1 } END { if (!f) print 999999 }' /proc/meminfo 2>/dev/null || echo 999999
+}
 mine() { [ "$(cat "${SLOTS[$1]}" 2>/dev/null)" = "$MSG" ]; }
 SLOT=
 while :; do
